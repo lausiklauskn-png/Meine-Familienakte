@@ -1,4 +1,4 @@
-import { workspaceName, workspaceStorage } from "../lib/demo-workspace.ts";
+import { workspaceStorage } from "../lib/demo-workspace.ts";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Download, FileText, Undo2, Upload, X } from "lucide-react";
 import { DictationButton, InfoPopover, SuchFeld } from "./ui-controls";
