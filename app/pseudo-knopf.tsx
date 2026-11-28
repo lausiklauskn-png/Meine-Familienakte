@@ -16,6 +16,7 @@ import { zipBauen } from "../lib/zip-schreiben";
 import { auftragErledigt, auftragMerken, usePseudoAuftraege } from "./pseudo-auftrag-speicher";
 import { PdfSeite } from "./pseudo-pdf-seite";
 import { maskieren, zurueckfuehren, MARKE, type MaskeProfil } from "../lib/maske";
+import { rueckwegPruefen, type Punkt } from "../lib/pseudokern/rueckweg.ts";
 import { korrigieren, maskeAusProfilen, neueProfile, profilNummernImText, type MaskeProfile, type Regel } from "../lib/maske-profil";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { extractEmlAttachments } from "../lib/central-intake";
@@ -236,7 +237,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
   const [ansicht, setAnsicht] = useState<string | null>(null);
   const [abdecken, setAbdecken] = useState<string | null>(null);
   const [antwort, setAntwort] = useState("");
-  const [zurueck, setZurueck] = useState<{ text: string; betreff: string; offen: string[] } | null>(null);
+  const [zurueck, setZurueck] = useState<{ text: string; betreff: string; offen: string[]; bericht: Punkt[] } | null>(null);
   const [auftragId, setAuftragId] = useState<string | null>(null);
   const [wahlId, setWahlId] = useState<string | null>(null);
   const [schluessel, setSchluessel] = useState(() => { try { return localStorage.getItem(SCHLUESSEL_KEY) || ""; } catch { return ""; } });
@@ -498,7 +499,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
     if (!p) return;
     const r = zurueckfuehren(p, roh, m);
     const t = r.text.match(/^\s*BETREFF:\s*(.*)\n-{3,}\n?([\s\S]*)$/);
-    setZurueck({ text: (t ? t[2] : r.text).trim(), betreff: t ? t[1].trim() : "", offen: r.offen });
+    setZurueck({ text: (t ? t[2] : r.text).trim(), betreff: t ? t[1].trim() : "", offen: r.offen, bericht: rueckwegPruefen(roh, r.text, m, "").filter((x) => x.stufe !== "ok" && x.kennung !== "PLATZHALTER-UEBRIG" && x.kennung !== "PLATZHALTER-FEHLT") });
   };
   const gewaehlt = auftraege.liste.find((a) => a.id === wahlId) || passend?.auftrag || auftraege.liste.find((a) => a.id === auftragId) || null;
 
@@ -623,6 +624,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
       {meldung && <p className="pf-weg" role="status">{meldung}</p>}
       {zurueck && <>{zurueck.betreff && <b className="pf-betreff">{zurueck.betreff}</b>}<pre className="pf-klar" data-pseudo-klar>{zurueck.text}</pre>
         {zurueck.offen.length > 0 && <small>{zurueck.offen.length} Platzhalter kannte die App nicht: {zurueck.offen.join(" ")}</small>}
+        {zurueck.bericht.map((b) => <small key={b.kennung} className={b.stufe === "achtung" ? "form-error" : undefined} data-pseudo-rueckweg={b.kennung}>{b.satz}</small>)}
         <div className="pf-weiter"><button type="button" className="pf-kn" onClick={async () => { setMeldung(await textKopieren(zurueck.text) ? "Kopiert." : "Kopieren ging nicht."); }}><Copy size={14}/> Kopieren</button>
           <button type="button" className="pf-kn" onClick={() => void dateiAusgeben(new File([zurueck.text], "Antwort.txt", { type: "text/plain" }))}><Download size={14}/> Als Datei</button>
           {onEntwurf && <button type="button" className="pf-kn" disabled={busy} onClick={async () => { setBusy(true); try { await onEntwurf({ betreff: zurueck.betreff, text: zurueck.text }); setMeldung("Als Entwurf gespeichert – steht in der Korrespondenz (Assistenz)."); } catch (e) { setMeldung(e instanceof Error ? e.message : "Der Entwurf konnte nicht gespeichert werden."); } finally { setBusy(false); } }} data-pseudo-entwurf>Als Entwurf</button>}
