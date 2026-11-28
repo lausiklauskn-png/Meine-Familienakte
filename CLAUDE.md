@@ -485,7 +485,7 @@ sondern nur KimHub.“
 - Byte-1:1-Bausteine nie von Hand ändern: Workflow PDF über `tools/wfpdf-nachziehen.mjs` (Pins `public/wfpdf/HERKUNFT.json`),
   App-Klon über `tools/wfpdf-app-nachziehen.mjs` (Pins `public/apps/HERKUNFT.json`, Patch `tools/wfpdf-app-patch.mjs`),
   Pro-Ausgabe über `tools/pro-ausgabe-nachziehen.mjs`, übrige über `native/HERKUNFT.json` (`npm run check:herkunft`),
-  Modul 25 per Pin in `scripts/run-ki-auftrag-tests.mjs`. PDF-Kern 1.1.9 und Ausgabepin 1ea49db erhalten.
+  Modul 25 per Pin in `scripts/run-ki-auftrag-tests.mjs`. PDF-Kern seit 28.11.2026 1.1.11 (Workflow-PDF 40d0bc9: Erklärtexte hinter ⓘ, Update-Fähnchen), Ausgabepin 1ea49db erhalten. ⚠ `npm run update:pdf` hält bei Änderungen an CSS/HTML an (Designschutz); eine von Klaus gewollte Änderung wird dann mit `tools/wfpdf-app-nachziehen.mjs` und `tools/wfpdf-nachziehen.mjs` direkt übernommen.
 - Jede Sitzung endet mit einem Abschlussbrief (`BRIEF_ABSCHLUSS_<Datum>_….md`) mit Stundennachweis und Startauftrag als
   Codeblock. Ältere Briefe dabei nach `docs/briefe-archiv/` verschieben und diese Datei auf den aktuellen Stand kürzen.
 
