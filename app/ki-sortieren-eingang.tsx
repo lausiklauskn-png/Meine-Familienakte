@@ -8,6 +8,7 @@ import type { MaskeProfil } from "../lib/maske";
 import { FAMILY_CATEGORIES } from "../lib/family-categories";
 import { eingangAuftrag, eingangPlanLesen, alsVorschlag, lehrfaelle, type EingangAuftrag, type EingangPlanZeile, type EingangStueck } from "../lib/ki-sortieren-eingang.ts";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
+import { lehreAusText } from "../lib/sortier-vorschlag.ts";
 
 const ZIELE = [
   { name: "Claude", url: "https://claude.ai/new" },
@@ -62,7 +63,7 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onClose }: 
     if (!auftrag) return;
     const gewaehlt = zeilen.filter((z) => z.an);
     onVorschlaege(new Map(gewaehlt.map((z) => [z.eingangId, alsVorschlag(z, z.name, z.wahl)])));
-    try { const alt = JSON.parse(localStorage.getItem(LEHR) || "[]"); localStorage.setItem(LEHR, JSON.stringify([...alt, ...lehrfaelle(gewaehlt, auftrag)].slice(-2000))); } catch { /* ohne Speicher: nur nicht gemerkt */ }
+    try { const alt = JSON.parse(localStorage.getItem(LEHR) || "[]"); const neu = JSON.stringify([...alt, ...lehrfaelle(gewaehlt, auftrag)].slice(-2000)); localStorage.setItem(LEHR, neu); lehreAusText(neu); } catch { /* ohne Speicher: nur nicht gemerkt */ }
     onClose();
   };
   const setze = (k: string, teil: Partial<Zeile>) => setZeilen((l) => l.map((z) => (z.kennung === k ? { ...z, ...teil } : z)));
