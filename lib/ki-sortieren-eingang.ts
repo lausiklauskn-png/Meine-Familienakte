@@ -38,13 +38,13 @@ export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], pr
   return { id, text, map, idVon, fassung, zurueckgehalten: zurueck };
 }
 
-export type EingangPlanZeile = PlanEintrag & { eingangId: string; begruendungEcht: string };
+export type EingangPlanZeile = PlanEintrag & { eingangId: string; begruendungEcht: string; vorgangEcht: string };
 
 export function eingangPlanLesen(p: Pseudonymisierer, antwort: string, a: EingangAuftrag): { zeilen: EingangPlanZeile[]; meldungen: string[] } {
   const r = planPruefen(antwort, Object.keys(a.fassung), FAMILY_CATEGORIES);
   const gesendet = Object.values(a.fassung).join("\n");
   const rw = rueckwegPruefen(antwort, antwort, a.map, gesendet).filter((x) => x.stufe === "achtung" && x.kennung !== "PLATZHALTER-UEBRIG").map((x) => x.satz);
-  const zeilen = r.eintraege.map((e) => ({ ...e, eingangId: a.idVon[e.kennung], begruendungEcht: e.begruendung ? zurueckfuehren(p, e.begruendung, a.map).text : "" }));
+  const zeilen = r.eintraege.map((e) => ({ ...e, eingangId: a.idVon[e.kennung], begruendungEcht: e.begruendung ? zurueckfuehren(p, e.begruendung, a.map).text : "", vorgangEcht: e.vorgang ? zurueckfuehren(p, e.vorgang, a.map).text.trim() : "" }));
   return { zeilen, meldungen: [...r.meldungen, ...rw, ...(r.fehlen.length ? [`Ohne Plan: ${r.fehlen.length} Eingänge (bleiben, wie sie sind).`] : [])] };
 }
 
@@ -60,3 +60,51 @@ export function alsVorschlag(z: EingangPlanZeile, name: string, bereich = z.fach
 export function lehrfaelle(zeilen: Array<EingangPlanZeile & { wahl: string }>, a: EingangAuftrag): Lehrfall[] {
   return zeilen.map((z) => lehrfall(z, z.wahl, a.fassung[z.kennung] || ""));
 }
+
+/** „Alles übernehmen“ (Klaus 28.11.2026, Brief Datei-Organizer docs/BRIEF_SITZUNG_2026-11-30_ALLES-UEBERNEHMEN-FA-PA.md):
+ * was die KI selbst „niedrig“ nennt, bleibt Vorschlag; alles andere wird mit diesen Angaben direkt abgelegt. */
+export const direktAblegen = (z: Pick<PlanEintrag, "sicher">) => z.sicher !== "niedrig";
+
+export type KiAblage = { bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
+  vorgangAnlegen: boolean; fristen: Array<{ title: string; dueAt: string }>; notiz: string };
+
+const echt = (p: Pseudonymisierer, t: string | undefined, map: Record<string, string>) => (t ? zurueckfuehren(p, t, map).text.trim() : "");
+
+export function kiAblage(p: Pseudonymisierer, z: EingangPlanZeile & { wahl: string }, a: EingangAuftrag, name: string, vorgangAnlegen = false): KiAblage {
+  const absender = echt(p, z.absender, a.map) || null;
+  // betrifft: nur Platzhalter, die es im Auftrag gab – sonst nichts (keine geratenen Personen).
+  const betrifft = [...new Set((z.betrifft || []).filter((k) => k in a.map).map((k) => a.map[k]))];
+  const vorgang = z.vorgangEcht || null;
+  const fristen = z.fristen.map((f) => ({ title: `Frist: ${f.was ? echt(p, f.was, a.map) : name}`, dueAt: f.datum }));
+  const notiz = [`Große KI: ${z.wahl}`, z.art ? `Art: ${z.art}` : "", absender ? `Absender: ${absender}` : "", betrifft.length ? `Person: ${betrifft.join(", ")}` : "",
+    vorgang ? `Vorgang: ${vorgang}` : "", z.betrag ? `Betrag: ${z.betrag}${z.richtung ? ` (${z.richtung})` : ""}` : "", `Sicherheit: ${z.sicher}`].filter(Boolean).join(" · ");
+  return { bereich: z.wahl, art: z.art || null, absender, betrifft, vorgang, vorgangAnlegen: !!(vorgang && vorgangAnlegen), fristen, notiz };
+}
+
+/** Betrag „1.234,56 €“ → Cent; unlesbar → null (wird nicht mitgezählt). */
+export function cent(b: string | undefined): number | null {
+  if (!b) return null;
+  const t = b.replace(/[€\s]|EUR/gi, "");
+  const m = t.match(/^-?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?$/) || t.match(/^-?(\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/);
+  if (!m) return null;
+  const n = Number(m[1].replace(/[.,]/g, "")) * 100 + Number((m[2] || "0").padEnd(2, "0"));
+  return Number.isFinite(n) ? n : null;
+}
+
+export type VorgangGruppe<Z> = { vorgang: string; zeilen: Z[]; rein: number; raus: number };
+
+/** Plan nach Vorgang gruppiert, Summen je Vorgang (Betrag/Richtung) – nur auf dem Gerät gerechnet. */
+export function nachVorgang<Z extends Pick<PlanEintrag, "betrag" | "richtung"> & { vorgangEcht?: string }>(zeilen: Z[], ohne = "Ohne Vorgang"): VorgangGruppe<Z>[] {
+  const m = new Map<string, VorgangGruppe<Z>>();
+  for (const z of zeilen) {
+    const k = z.vorgangEcht?.trim() || ohne;
+    const g = m.get(k) || { vorgang: k, zeilen: [], rein: 0, raus: 0 };
+    const c = cent(z.betrag);
+    if (c !== null && z.richtung === "rein") g.rein += Math.abs(c);
+    if (c !== null && z.richtung === "raus") g.raus += Math.abs(c);
+    g.zeilen.push(z); m.set(k, g);
+  }
+  return [...m.values()].sort((x, y) => (x.vorgang === ohne ? 1 : y.vorgang === ohne ? -1 : x.vorgang.localeCompare(y.vorgang, "de")));
+}
+
+export const euro = (c: number) => (c / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });

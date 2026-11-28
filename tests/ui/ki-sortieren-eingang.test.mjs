@@ -27,7 +27,7 @@ try {
       window.__naechsterOrdner = "Eingang-KI";
     });
     await page.locator(".intake-desktop button.intake-source", { hasText: "Ordner auswählen" }).first().click();
-    await page.waitForFunction(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const db = r.result; const t = db.transaction("eingang"); const a = t.objectStore("eingang").getAll(); t.oncomplete = () => { db.close(); ok(a.result.length === 2 && a.result.every((e) => e.status !== "Analyse läuft")); }; }; }), null, { timeout: 60000, polling: 500 });
+    for (let i = 0; i < 120; i++) { const w = await eintraege(); if (w.length === 2 && w.every((e) => e.status !== "Analyse läuft")) break; await page.waitForTimeout(500); }
     const w = await eintraege(); return soll(w.length === 2, w) && "2 Eingänge";
   });
   await step("„Mit großer KI sortieren“: Auftrag pseudonymisiert, Firmen lesbar, kein Senden", async () => {
@@ -62,6 +62,30 @@ try {
     const lf = await page.evaluate(() => JSON.parse(localStorage.getItem("fa-lehrfaelle") || "[]"));
     soll(lf.length === 2 && lf.some((x) => x.geaendert) && !JSON.stringify(lf).includes("Mara"), lf);
     return "Vorschläge am Eingang, 2 Lehrfälle auf dem Gerät";
+  });
+  await step("„Alles übernehmen“: sicher → abgelegt mit Vorgang, „niedrig“ → Vorschlag", async () => {
+    const leiste = page.locator("[data-auswahl-leiste=Eingänge]"); await leiste.waitFor();
+    const kiKnopf = leiste.getByRole("button", { name: "Mit großer KI sortieren" }); if (!await kiKnopf.count()) { await leiste.locator("[data-auswahl-alle]").click(); await page.waitForTimeout(300); }
+    await leiste.getByRole("button", { name: "Mit großer KI sortieren" }).click();
+    const dlg = page.locator("[data-ki-sortieren]"); await dlg.waitFor();
+    const [dl] = await Promise.all([page.waitForEvent("download"), dlg.locator("[data-ki-datei]").click()]);
+    const t = await readFile(await dl.path(), "utf8");
+    const teile = t.split(/^=== (D\d+) ===$/m); const strom = teile[teile.findIndex((x) => /Stadtwerke/.test(x)) - 1], kasse = strom === "D01" ? "D02" : "D01";
+    const plan = { plan: [
+      { kennung: strom, bereich: "Energie & Versorgung", art: "Rechnung", absender: "Stadtwerke Beispielstadt GmbH", vorgang: "Strom Lindenweg", betrag: "84,00", richtung: "raus", fristen: [{ datum: "2027-01-15", was: "Abschlag zahlen" }], sicher: "hoch" },
+      { kennung: kasse, bereich: "Versicherungen", vorgang: "Strom Lindenweg", sicher: "niedrig" }] };
+    await dlg.locator("[data-ki-antwort]").fill("```json\n" + JSON.stringify(plan) + "\n```");
+    await dlg.locator("[data-ki-lesen]").click();
+    const g = dlg.locator("[data-ki-vorgang='Strom Lindenweg']"); await g.waitFor();
+    soll(/raus 84,00/.test(await g.innerText()) && await dlg.locator("[data-ki-niedrig]").count() === 1, await g.innerText());
+    await g.locator("[data-ki-vorgang-anlegen]").check();
+    await dlg.locator("[data-ki-alles]").click(); await dlg.waitFor({ state: "detached" });
+    for (let i = 0; i < 40 && !(await eintraege()).some((e) => e.status === "Übernommen"); i++) await page.waitForTimeout(500);
+    const w = await eintraege();
+    const s = w.find((x) => x.name === "Strom.txt"), k = w.find((x) => x.name === "Kasse.txt");
+    const note = await page.locator("[role=status], .notice, [data-notice]").allInnerTexts().catch(() => []);
+    soll(s?.status === "Übernommen", { s, k, note }); soll(k?.status !== "Übernommen" && k?.vorschlag?.lebensbereich === "Versicherungen", k);
+    return "1 abgelegt, 1 Vorschlag";
   });
   await step("Prüf-Fenster zeigt „Vorschläge aus „große KI““", async () => {
     const zeile = page.locator(".intake-queue-item", { hasText: "große KI" }).first(); await zeile.waitFor();

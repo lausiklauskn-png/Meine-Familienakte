@@ -38,6 +38,8 @@ import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { proDateiWeitergeben, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { proUebergabeAnnehmen } from "./pro-uebergabe";
 import { uebergabeVorschlaege, type UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
+import type { KiAblage } from "../lib/ki-sortieren-eingang";
+const QUELLE_GROSSE_KI = "große KI"; // = QUELLE_GROSSE_KI in lib/ki-sortieren-eingang.ts (nicht statisch laden, bleibt lazy)
 import { askConfirm } from "./page-dialogs";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { briefkopfAusText, quelleName, sammelDaten, sammelLage } from "./sammel-ablage";
@@ -117,7 +119,7 @@ import { KiAuftragDialog } from "./ki-auftrag-dialog";
 import { inventoryScanFeedback, inventoryAssignmentFeedback, inventoryArchiveFeedback, inventoryReleaseFeedback } from "../lib/ui-activity";
 import healthData from "./health-data.json";
 import { assessmentGroups, categories, coreDocuments, portalAreas } from "./portal-data";
-import { appendLocalFamilyRecordNote, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, restoreFullFamilyBackup, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, updateLocalScheduleStatus, updateLocalStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
+import { appendLocalFamilyRecordNote, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, restoreFullFamilyBackup, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, updateLocalScheduleStatus, updateLocalStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
 import { sicherungsOrdnerWaehlbar } from "./local-vault";
 import { createFamilyRecord, FamilyRecordUnion, FamilyRelation, type FamilyRecordType, formatFamilyRecordId, recordTypeDefinitions } from "@/lib/family-data-model";
 import { assignmentProposalHasNoAutomaticWrites, assignmentSequence, FAMILY_ASSIGNMENT_VERSION, proposeFamilyAssignment } from "@/lib/family-assignment";
@@ -919,9 +921,10 @@ function HealthPortalContent() {
     reportActivity({ kind: "info", text: `${ids.length} Eingang${ids.length === 1 ? " wurde" : "sfälle wurden"} als „${status}“ vorgemerkt. Es wurde keine Datei gespeichert oder gelöscht.` });
   };
   // Sammelbestätigung (2.28.39, Punkt 6): angehakte Eingänge nacheinander ablegen – dieselben Felder wie im Prüfdialog.
-  const sammelAblegen = async (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void) => {
-    if (!vaultHandle) { go("security"); return { abgelegt: 0, fehler: ["Bitte zuerst einen Speicherort verbinden."] }; }
+  const sammelAblegen = async (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void, ki?: Map<string, KiAblage>) => {
+    if (!vaultHandle) { go("security"); return { abgelegt: 0, fehler: ["Bitte zuerst einen Speicherort verbinden."], abgelegtIds: [] as string[] }; }
     const fehler: string[] = []; const neu: LocalDocument[] = []; const gespeichertAls = new Map<string, string>();
+    const kiVorgaenge = new Map<string, string[]>(); const kiOrgs = new Map<string, string>();
     let abgelegt = 0; let fristen = 0;
     for (const id of ids) {
       const queued = centralIntakeQueue.find((entry) => entry.id === id);
@@ -932,6 +935,8 @@ function HealthPortalContent() {
         const text = queued.analysis.contentHint?.trim() ? queued.analysis.contentHint : await dokumentTextLesen(file);
         const kopf = await briefkopfAusText(text);
         const daten = sammelDaten({ item: queued, text, briefTitel: kopf.titel, brief: kopf.brief, fristAnlegen: fristIds.includes(id), documents: [...localDocuments, ...neu, ...documents], records: familyRecords });
+        const kiA = ki?.get(id);
+        if (kiA) { daten.category = kiA.bereich; daten.notes = [daten.notes, kiA.notiz].filter(Boolean).join(" · "); daten.fristen = kiA.fristen.map((f) => ({ recordType: "deadline" as const, title: f.title, dueAt: f.dueAt })); }
         const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, proUebergabe: queued.proUebergabe });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
@@ -941,14 +946,45 @@ function HealthPortalContent() {
           try { await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: null, source: `Eingang: ${dokumentTitel(item)}`, notes: null, references: [{ recordType: "document", id: item.id, relationType: "basiert auf" }] }); fristen++; }
           catch (reason) { fehler.push(`Frist zu „${dokumentTitel(item)}“ nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); }
         }
+        if (kiA) {
+          const fehlerKi = await kiVerknuepfen(item.id, kiA, kiOrgs).catch((reason) => [reason instanceof Error ? reason.message : "Verknüpfung nicht angelegt"]);
+          fehler.push(...fehlerKi.map((m) => `„${dokumentTitel(item)}“: ${m}`));
+          if (kiA.vorgangAnlegen && kiA.vorgang) kiVorgaenge.set(kiA.vorgang, [...(kiVorgaenge.get(kiA.vorgang) || []), item.id]);
+        }
         if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: item.id, error: null } : entry))) fehler.push(`„${dokumentTitel(item)}“ ist abgelegt, der Arbeitsstand konnte noch nicht bestätigt werden.`);
         abgelegt++;
       } catch (reason) { fehler.push(`„${name}“: ${reason instanceof Error ? reason.message : "nicht abgelegt"}`); }
       fortschritt(abgelegt);
     }
+    for (const [titel, docIds] of kiVorgaenge) {
+      try {
+        const fall = await createLocalFamilyRecord(vaultHandle, { recordType: "case", data: { title: titel, caseType: "Vorgang" }, source: QUELLE_GROSSE_KI });
+        for (const d of docIds) await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: d, toType: "case", toId: fall.id, relationType: "gehört zu", source: QUELLE_GROSSE_KI, notes: null });
+      } catch (reason) { fehler.push(`Vorgang „${titel}“ nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); }
+    }
     if (abgelegt) await refreshLocal(vaultHandle);
     setNotice({ kind: fehler.length ? (abgelegt ? "info" : "error") : "success", issue: "eingang-pruefung", text: `${abgelegt ? `Gespeichert ✓ ${abgelegt} ${abgelegt === 1 ? "Dokument liegt" : "Dokumente liegen"} im Datentresor.${fristen ? ` ${fristen} ${fristen === 1 ? "Frist wurde" : "Fristen wurden"} mit dem Dokument verknüpft angelegt.` : ""}` : "Nichts abgelegt."}${fehler.length ? ` ${fehler.length} nicht abgelegt – bitte einzeln prüfen.` : ""} Originaldateien wurden nicht verschoben oder gelöscht.` });
-    return { abgelegt, fehler };
+    return { abgelegt, fehler, abgelegtIds: [...gespeichertAls.keys()] };
+  };
+  // „Alles übernehmen“ der großen KI: Absender als Organisation (vorhandene gleichen Namens, sonst neu), betrifft nur an vorhandene
+  // Personen gleichen Namens (keine Person wird geraten oder angelegt).
+  const kiVerknuepfen = async (docId: string, a: KiAblage, orgs: Map<string, string>): Promise<string[]> => {
+    if (!vaultHandle) return [];
+    const gleich = (x?: string, y?: string | null) => !!x && !!y && x.trim().toLocaleLowerCase("de") === y.trim().toLocaleLowerCase("de");
+    const fehlt: string[] = [];
+    if (a.absender) {
+      const k = a.absender.trim().toLocaleLowerCase("de");
+      let orgId = orgs.get(k) || familyRecords.find((r) => r.recordType === "organisation" && gleich((r.data as { name?: string }).name, a.absender))?.id;
+      if (!orgId) orgId = (await createLocalFamilyRecord(vaultHandle, { recordType: "organisation", data: { name: a.absender }, source: QUELLE_GROSSE_KI })).id;
+      orgs.set(k, orgId);
+      await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: docId, toType: "organisation", toId: orgId, relationType: "Absender", source: QUELLE_GROSSE_KI, notes: null });
+    }
+    for (const name of a.betrifft) {
+      const person = familyRecords.find((r) => r.recordType === "person" && gleich((r.data as { displayName?: string }).displayName, name));
+      if (person) await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: docId, toType: "person", toId: person.id, relationType: "betrifft", source: QUELLE_GROSSE_KI, notes: null });
+      else fehlt.push(`Person „${name}“ gibt es noch nicht – nur in der Notiz.`);
+    }
+    return fehlt;
   };
   // „Löschen“ im Eingang (Punkt 6): nur noch nicht abgelegte Eingänge, nach Rückfrage, wirklich aus der Warteschlange.
   const eingaengeLoeschen = async (ids: string[]) => {
@@ -1771,6 +1807,13 @@ function HealthPortalContent() {
         /></Suspense>{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint }))}
           profil={maskeProfil} onClose={() => setKiSortIds(null)}
+          onAblegen={(ablage, vorschlaege) => { void (async () => {
+            if (vorschlaege.size) await setCentralIntakeQueue((current) => current.map((item) => vorschlaege.has(item.id) ? { ...item, uebergabeVorschlag: vorschlaege.get(item.id), uebergabeHinweis: "Die große KI ist hier unsicher – im Prüf-Fenster ansehen und bestätigen." } : item));
+            const r = ablage.size ? await sammelAblegen([...ablage.keys()], [], () => undefined, ablage) : { abgelegtIds: [] as string[], fehler: [] as string[] };
+            const offen = [...ablage.keys()].filter((id) => !r.abgelegtIds.includes(id));
+            if (offen.length) await setCentralIntakeQueue((current) => current.map((item) => offen.includes(item.id) && ablage.has(item.id) ? { ...item, uebergabeVorschlag: { quelle: QUELLE_GROSSE_KI, name: item.analysis?.title || item.file.name, lebensbereich: ablage.get(item.id)!.bereich, hinweis: ablage.get(item.id)!.notiz }, uebergabeHinweis: "Vorschlag der großen KI – im Prüf-Fenster ansehen und bestätigen." } : item));
+            if (vorschlaege.size && !ablage.size) setNotice({ kind: "info", text: `${vorschlaege.size} unsichere Vorschläge der großen KI stehen an den Eingängen. Öffnen (✎) und bestätigen.` });
+          })(); }}
           onVorschlaege={(v) => { void setCentralIntakeQueue((current) => current.map((item) => v.has(item.id) ? { ...item, uebergabeVorschlag: v.get(item.id), uebergabeHinweis: "Vorschlag der großen KI – im Prüf-Fenster ansehen und bestätigen." } : item)); setNotice({ kind: "success", text: `${v.size} Vorschläge der großen KI stehen an den Eingängen. Öffnen (✎) und bestätigen.` }); }}/></Suspense>}<EmailWegeKarte aktiv={!!vaultHandle} onNotice={setNotice} onDateien={(files) => queueCentralIntakeFiles(files, "file-picker")} onSchreiben={() => go("assistant")}/><Inbox compact documents={documents} localDocuments={localDocuments.filter((d) => !d.aussortiert)} loading={loadingDocs} onUpload={openLocalUpload} onOpenDocument={openDocument} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onRefresh={async () => { await loadDocuments(); await refreshLocal(); }} onLocalStatus={async (id, status) => { if (!vaultHandle) return; await updateLocalStatus(vaultHandle, id, status); await refreshLocal(vaultHandle); }} onStatus={async (id, status) => {
           setBusy(true);
           try { await changeStatus(id, status); await loadDocuments(); setNotice({ kind: "success", text: `Bearbeitungsstand: ${statusLabel[status]}.` }); }
