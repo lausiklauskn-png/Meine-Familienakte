@@ -2,7 +2,8 @@
 // Firmen lesbar), gestellte KI-Antwort kommt als Vorschlag „große KI“ zurück, Fremdes wird verworfen. Kern und Rückweg mit Pin.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { eingangAuftrag, eingangPlanLesen, alsVorschlag, lehrfaelle, QUELLE_GROSSE_KI, kiAblage, direktAblegen, nachVorgang, cent } from "../lib/ki-sortieren-eingang.ts";
+import { kiWegAuftrag, kiWegZurueck, fragenKlar } from "../lib/ki-weg.ts";
+import { eingangAuftrag, eingangPlanLesen, fragenLesbar, alsVorschlag, lehrfaelle, QUELLE_GROSSE_KI, kiAblage, direktAblegen, nachVorgang, cent } from "../lib/ki-sortieren-eingang.ts";
 import { FAMILY_CATEGORIES } from "../lib/family-categories.ts";
 const w = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(w, w, w);
@@ -47,6 +48,25 @@ ok("Lehrfall: Korrektur, ohne Platzhalter", lf[0].geaendert && !JSON.stringify(l
   ok("Nach Vorgang gruppiert, Summen", g.length === 1 && g[0].rein === 120050 && g[0].raus === 8400, JSON.stringify(g.map((x) => [x.vorgang, x.rein, x.raus])));
   ok("Betrag lesen", cent("1.234,56 €") === 123456 && cent("84 EUR") === 8400 && cent("") === null);
 }
+{ // „KI fragt erst nach“ und „Wer ist wer?“ (28.11.)
+  const mit = eingangAuftrag(p, stapel, { personen: ["Mara Testfeld"], stellen: [] }, "2026-11-28", true);
+  ok("KI fragt erst nach: im Auftrag nur mit Haken", /Erst nachfragen/.test(mit.text) && !/Erst nachfragen/.test(a.text));
+  ok("Wer ist wer: Fragen mit echten Namen", !tok || fragenLesbar(p, `D01: Ist ${tok} die Kundin?`, a).includes("Mara Testfeld"));
+}
+{ // Ein Weg zur KI (✦ „Mit KI arbeiten“)
+  const prof = { personen: ["Mara Testfeld"], stellen: [] };
+  const k = kiWegAuftrag(p, { zweck: "brief", wunsch: "Antwort an Mara Testfeld wegen Kündigung", stuecke: [{ titel: "Brief", text: stapel[0].text }, { titel: "Kasse", text: stapel[1].text }], profil: prof, rueckfragen: true });
+  { const g = ["Mara", "Testfeld", "Lindenweg 12", "0170 1234567"].filter((x) => k.text.includes(x)); ok("✦ Hinweg: keine echten Angaben", !g.length && !k.leck, g.join(",")); }
+  ok("✦ Hinweg: Firmen lesbar, Stücke D01/D02, Rückfragen", k.text.includes("Stadtwerke Beispielstadt GmbH") && /=== D01 ===/.test(k.text) && /=== D02 ===/.test(k.text) && /Erst nachfragen/.test(k.text));
+  const t = Object.keys(k.map).find((x) => k.map[x] === "Mara Testfeld");
+  const z = kiWegZurueck(p, `Sehr geehrte ${t}, anbei die Kündigung. ⟦NAME-77⟧`, k);
+  ok("✦ Rückweg: echte Angaben zurück, Erfundenes gemeldet", (!t || z.text.includes("Mara Testfeld")) && z.meldungen.length > 0, z.meldungen.join(" | "));
+  ok("✦ Fragen lesbar", !t || fragenKlar(p, `1. Wer ist ${t}?`, k).includes("Mara Testfeld"));
+  const s = kiWegAuftrag(p, { zweck: "sortieren", wunsch: "", stuecke: [{ titel: "Brief", text: stapel[0].text }], profil: prof, rueckfragen: false });
+  ok("✦ Sortieren nimmt den Sortier-Auftrag", /Fachregel/.test(s.text) && /"bereich"/.test(s.text));
+  const app = kiWegAuftrag(p, { zweck: "app", wunsch: "TÜV-Termine", stuecke: [{ titel: "Brief", text: stapel[0].text }], profil: prof, rueckfragen: false, seite: "Fahrzeuge" });
+  ok("✦ App ändern: keine Unterlagen", !app.text.includes("Stadtwerke") && app.text.includes("TÜV-Termine"));
+}
 const q = readFileSync("lib/ki-sortieren-eingang.ts", "utf8").replace(/\/\/.*$/gm, "");
-ok("Kein Netzaufruf", !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(q));
+ok("Kein Netzaufruf", ![q, readFileSync("lib/ki-weg.ts", "utf8").replace(/\/\/.*$/gm, "")].some((x) => /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(x)) && !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(q));
 console.log(`KI-Sortieren Eingang: ${n} grün`);

@@ -1419,7 +1419,14 @@ function HealthPortalContent() {
   // Namen, die vor dem KI-Auftrag unkenntlich werden: Personen, Firmen, Objekte, Vertragsnummern und Empfänger der Akte.
   const maskeProfil = useMemo(() => profilAusAkte(familyRecords as unknown as Array<{ type?: string; data?: Record<string, unknown> }>), [familyRecords]);
   const kiNamen = useMemo(() => familyRecords.flatMap((r) => { const d = (r as unknown as { data?: Record<string, unknown> }).data || {}; return ["displayName", "name", "contractNumber", "recipient", "recipientEmail"].map((k) => d[k]).filter((v): v is string => typeof v === "string" && v.trim().length >= 3); }), [familyRecords]);
-  const openChatGPTEdit = (initialRequest = "") => { setActionState("chatgpt", "pending"); setEditInitialRequest(initialRequest); setEditOpen(true); };
+  // ✦ an einer Stelle mit Zielfeld (Klaus 28.11.): das zuletzt benutzte Textfeld der Seite nimmt das Ergebnis wieder auf.
+  const letztesFeld = useRef<{ el: HTMLTextAreaElement | HTMLInputElement; zeit: number } | null>(null);
+  const [kiZielFeld, setKiZielFeld] = useState<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  useEffect(() => {
+    const merk = (e: FocusEvent) => { const t = e.target; if ((t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.type === "text")) && !t.readOnly && !t.closest(".modal")) letztesFeld.current = { el: t, zeit: Date.now() }; };
+    document.addEventListener("focusin", merk); return () => document.removeEventListener("focusin", merk);
+  }, []);
+  const openChatGPTEdit = (initialRequest = "") => { const f = letztesFeld.current; setKiZielFeld(f && f.el.isConnected && Date.now() - f.zeit < 60000 ? f.el : null); setActionState("chatgpt", "pending"); setEditInitialRequest(initialRequest); setEditOpen(true); };
   const openDocumentLibrary = (request: Partial<Omit<DocumentLibraryRequest, "key">> = {}) => {
     navigation.navigate("documents", request.focusId || null, { area: request.area || "", query: request.query || "" });
     setMobileOpen(false); setMegaOpen(null);
@@ -1805,7 +1812,7 @@ function HealthPortalContent() {
           onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes}
           onGo={(id, targetId) => go(id, targetId)}
         /></Suspense>{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
-          stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint }))}
+          stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint, datei: item.file instanceof File ? item.file : undefined }))}
           profil={maskeProfil} onClose={() => setKiSortIds(null)}
           onAblegen={(ablage, vorschlaege) => { void (async () => {
             if (vorschlaege.size) await setCentralIntakeQueue((current) => current.map((item) => vorschlaege.has(item.id) ? { ...item, uebergabeVorschlag: vorschlaege.get(item.id), uebergabeHinweis: "Die große KI ist hier unsicher – im Prüf-Fenster ansehen und bestätigen." } : item));
@@ -2012,7 +2019,7 @@ function HealthPortalContent() {
         onVormerken={async (info) => { await setLocalDocumentAusfuellen(vaultHandle, fillDocument.id, info); await refreshLocal(vaultHandle); }}
         onErgebnis={(file, modus, info, quelle) => saveFillResult(fillDocument, file, modus, info, quelle)}
         onClose={() => setFillDocId(null)} onNotice={setNotice}/></Suspense>}
-      {editOpen && <KiAuftragDialog seiteId={active} seite={sectionLabels[active] || "Startseite"} initialRequest={editInitialRequest} documents={localDocuments} namen={kiNamen} readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
+      {editOpen && <KiAuftragDialog seiteId={active} seite={sectionLabels[active] || "Startseite"} initialRequest={editInitialRequest} documents={localDocuments} profil={maskeProfil} zielFeld={kiZielFeld} readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
       <Seitenleiste seite={active} zurStartseite={() => go("overview")} zurAuswahl={() => go("directory")} zurHilfe={() => go("help")} zurueck={() => { window.familienakteZurueck?.(); }} kannZurueck={navigation.canBack}/>
       <button type="button" className="ki-fab" onClick={() => openChatGPTEdit()} aria-label="Mit KI arbeiten" title={`Mit KI arbeiten – Seite „${sectionLabels[active] || "Startseite"}“`}><Sparkles size={20}/></button>
       {memoryReviewOpen && memoryDraft && vaultHandle && <MemoryReviewDialog

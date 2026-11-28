@@ -1,12 +1,13 @@
 // Eingang „Mit großer KI sortieren“ (Klaus 28.11.2026): die gewählten Eingänge gehen pseudonymisiert mit den Bereichen der Akte und
 // der Fachregel an eine große KI (Klick: kopieren + Seite öffnet sich, kein eigener Netzweg). Zurück kommt ein Sortierplan; nach der
 // Prüfung stehen die Vorschläge als „große KI“ am Eingang und werden wie die Vorschläge anderer Apps im Prüf-Fenster bestätigt.
-import { useState } from "react";
-import { Copy, Download, X } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { Copy, Download, Eye, X } from "lucide-react";
+import { openFile } from "./file-viewer";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
 import { FAMILY_CATEGORIES } from "../lib/family-categories";
-import { eingangAuftrag, eingangPlanLesen, alsVorschlag, lehrfaelle, kiAblage, direktAblegen, nachVorgang, euro, type KiAblage, type EingangAuftrag, type EingangPlanZeile, type EingangStueck } from "../lib/ki-sortieren-eingang.ts";
+import { eingangAuftrag, eingangPlanLesen, fragenLesbar, alsVorschlag, lehrfaelle, kiAblage, direktAblegen, nachVorgang, euro, type KiAblage, type EingangAuftrag, type EingangPlanZeile, type EingangStueck } from "../lib/ki-sortieren-eingang.ts";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import { lehreAusText } from "../lib/sortier-vorschlag.ts";
 import { dateiTeilen } from "./teilen";
@@ -25,7 +26,8 @@ async function kopieren(text: string): Promise<boolean> {
   }
 }
 
-type Zeile = EingangPlanZeile & { name: string; wahl: string; an: boolean };
+type Zeile = EingangPlanZeile & { name: string; wahl: string; an: boolean; auge?: boolean };
+const RUECK = "fa-ki-rueckfragen";
 
 export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, onClose }: {
   stuecke: EingangStueck[];
@@ -36,13 +38,19 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
   onClose: () => void;
 }) {
   const p = (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym;
-  const [auftrag] = useState<EingangAuftrag | null>(() => (p && stuecke.length ? eingangAuftrag(p, stuecke, profil) : null));
+  // Klaus 28.11.: „KI fragt erst nach“ (ab Werk an, gemerkt) – die KI stellt bei Unklarem erst Fragen, der Plan kommt danach.
+  const [rueckfragen, setRueckfragen] = useState(() => { try { return localStorage.getItem(RUECK) !== "aus"; } catch { return true; } });
+  const rueckfragenSetzen = (b: boolean) => { setRueckfragen(b); try { localStorage.setItem(RUECK, b ? "an" : "aus"); } catch { /* nur für diese Sitzung */ } };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const auftrag = useMemo<EingangAuftrag | null>(() => (p && stuecke.length ? eingangAuftrag(p, stuecke, profil, undefined, rueckfragen) : null), [rueckfragen]);
+  const [fragen, setFragen] = useState("");
   const [antwort, setAntwort] = useState("");
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
   const [meldungen, setMeldungen] = useState<string[]>([]);
   const [info, setInfo] = useState("");
   const [neueVorgaenge, setNeueVorgaenge] = useState<Set<string>>(new Set());
   const name = (id: string) => stuecke.find((s) => s.id === id)?.name || id;
+  const stueck = (id: string) => stuecke.find((s) => s.id === id);
 
   const zurKi = async (url?: string) => {
     if (!auftrag) return;
@@ -97,10 +105,27 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
         <p>{auftrag ? `${Object.keys(auftrag.fassung).length} Eingänge pseudonymisiert${auftrag.zurueckgehalten ? ` · ${auftrag.zurueckgehalten} zurückgehalten` : ""}. Namen, Anschriften und Nummern sind Platzhalter, Firmen und Stellen bleiben lesbar.` : "Pseudonymisieren nicht verfügbar – es geht nichts hinaus."}</p></div>
         <button className="icon-button" onClick={onClose} aria-label="Schließen"><X/></button></div>
       {auftrag && <>
+        <label style={{ display: "inline-flex", gap: 6, alignItems: "center", marginBottom: 6 }} title="Die KI stellt bei Unklarem erst Fragen und schickt den Plan nach deinen Antworten. Antworte dort mit den Platzhaltern (z. B. ⟦NAME-1⟧), nicht mit Namen.">
+          <input type="checkbox" checked={rueckfragen} onChange={(e) => rueckfragenSetzen(e.target.checked)} data-ki-rueckfragen/> KI fragt erst nach</label>
         <div className="button-row" data-ki-wege>
           {ZIELE.map((z) => <button key={z.name} type="button" className="button secondary" onClick={() => void zurKi(z.url)} data-ki-ziel={z.name}><Copy size={15}/> {z.name}</button>)}
           <button type="button" className="button secondary" onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/> Nur kopieren</button>
           <button type="button" className="button secondary" onClick={alsDatei} data-ki-datei><Download size={15}/> Als Datei</button>
+        </div>
+        {/* Klaus 28.11.: sehen, was die KI bekommt (genau der kopierte Text), und wer hinter den Platzhaltern steht (nur auf dem Gerät). */}
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start", marginTop: 10 }}>
+          <details style={{ flex: "1 1 260px", minWidth: 0 }} data-ki-sieht>
+            <summary>Was sieht die KI?</summary>
+            <textarea readOnly rows={10} value={auftrag.text} onFocus={(e) => e.currentTarget.select()} aria-label="Das sieht die KI" style={{ width: "100%", boxSizing: "border-box", fontFamily: "ui-monospace, monospace", fontSize: 12, marginTop: 6 }} data-ki-sieht-text/>
+          </details>
+          {Object.keys(auftrag.map).length > 0 && <details style={{ flex: "1 1 260px", minWidth: 0 }} data-ki-wer>
+            <summary>Wer ist wer? ({Object.keys(auftrag.map).length})</summary>
+            <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{Object.entries(auftrag.map).sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true })).map(([t, w]) => <li key={t}><code>{t}</code> = {w}</li>)}</ul>
+            <label className="field-label" style={{ display: "block" }}>Fragen der KI hier einfügen – sie erscheinen mit den echten Angaben
+              <textarea rows={3} value={fragen} onChange={(e) => setFragen(e.target.value)} style={{ width: "100%" }} data-ki-fragen/></label>
+            {fragen.trim() && p && <p style={{ whiteSpace: "pre-wrap" }} data-ki-fragen-klar>{fragenLesbar(p, fragen, auftrag)}</p>}
+            <p className="form-hint">Bei der KI antwortest du mit den Platzhaltern, nicht mit den Namen.</p>
+          </details>}
         </div>
         <label className="field-label" style={{ display: "block", marginTop: 12 }}>Antwort der KI
           <textarea rows={4} value={antwort} onChange={(e) => setAntwort(e.target.value)} placeholder="Antwort hier einfügen …" style={{ width: "100%" }} data-ki-antwort/></label>
@@ -114,12 +139,17 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
             <small>{g.zeilen.length}{g.rein ? ` · rein ${euro(g.rein)}` : ""}{g.raus ? ` · raus ${euro(g.raus)}` : ""}</small>
             {g.zeilen[0].vorgangEcht && onAblegen && <label style={{ marginLeft: "auto" }}><input type="checkbox" checked={neueVorgaenge.has(g.vorgang)} data-ki-vorgang-anlegen
               onChange={(e) => setNeueVorgaenge((alt) => { const n = new Set(alt); if (e.target.checked) n.add(g.vorgang); else n.delete(g.vorgang); return n; })}/> als Vorgang anlegen</label>}</div>
-          {g.zeilen.map((z) => <div key={z.kennung} className="ki-sort-zeile" data-ki-zeile={z.kennung} data-ki-niedrig={z.sicher === "niedrig" || undefined} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--line, #e3e8ef)", background: z.sicher === "niedrig" ? "var(--warn-bg, #fff7d6)" : undefined }}>
+          {g.zeilen.map((z) => <Fragment key={z.kennung}><div className="ki-sort-zeile" data-ki-zeile={z.kennung} data-ki-niedrig={z.sicher === "niedrig" || undefined} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--line, #e3e8ef)", background: z.sicher === "niedrig" ? "var(--warn-bg, #fff7d6)" : undefined }}>
             <input type="checkbox" checked={z.an} onChange={(e) => setze(z.kennung, { an: e.target.checked })} aria-label={`${z.name} übernehmen`}/>
             <div style={{ flex: 1, minWidth: 0 }}><strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{z.name}</strong>
               <small>{[z.art, z.fristen[0] ? `Frist ${z.fristen[0].datum.split("-").reverse().join(".")}` : "", z.betrag ? `${z.betrag} €` : "", z.sicher === "niedrig" ? "prüfen" : z.sicher, z.begruendungEcht].filter(Boolean).join(" · ")}</small></div>
+            <button type="button" className="icon-button" onClick={() => setze(z.kennung, { auge: !z.auge })} aria-label="Ansehen" title="Ansehen" aria-pressed={!!z.auge} data-ki-auge-knopf><Eye size={16}/></button>
             <select value={z.wahl} onChange={(e) => setze(z.kennung, { wahl: e.target.value })} aria-label="Bereich" data-ki-bereich>{FAMILY_CATEGORIES.map((b) => <option key={b} value={b}>{b}</option>)}</select>
-          </div>)}
+          </div>
+          {z.auge && <div data-ki-auge={z.kennung} style={{ padding: "6px 0 8px 28px" }}>
+            <pre style={{ whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto", fontSize: 12, margin: 0 }}>{(stueck(z.eingangId)?.text || "").slice(0, 2000)}</pre>
+            {stueck(z.eingangId)?.datei && <button type="button" className="button secondary" style={{ marginTop: 6 }} onClick={() => openFile(stueck(z.eingangId)!.datei!, z.name)} data-ki-auge-oeffnen>Datei öffnen</button>}
+          </div>}</Fragment>)}
         </div>)}
         <div className="modal-actions">
           {onAblegen && <button type="button" className="button primary" disabled={!an} onClick={allesUebernehmen} data-ki-alles>Alles übernehmen ({direkt}{an > direkt ? ` + ${an - direkt} prüfen` : ""})</button>}

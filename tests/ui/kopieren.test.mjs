@@ -39,12 +39,13 @@ try {
   await step("ChatGPT-Dialog: „Auftrag kopieren“ kopiert den vorbereiteten Auftrag samt Wunsch", async () => {
     await page.locator(".footer-directory button", { hasText: "Mit KI arbeiten" }).click();
     await page.waitForSelector(".modal");
+    await page.locator(".modal [data-ki-zweck=app]").click();
     await page.locator(".modal textarea").first().fill("Ergänze im Bereich Fahrzeuge einen Unterpunkt für TÜV-Termine.");
     await page.locator(".modal button", { hasText: "Auftrag kopieren" }).click(); await page.waitForTimeout(300);
     const clip = await page.evaluate(() => navigator.clipboard.readText());
-    const link = await page.locator('.modal button', { hasText: "In ChatGPT öffnen" }).count();
+    const link = await page.locator('.modal [data-ki-ziel=ChatGPT]').count();
     await schliesseDialoge(page);
-    return clip.includes("Ändere die App") && clip.includes("TÜV-Termine") && link === 1 ? "Auftrag kopiert; „In ChatGPT öffnen“ steht bereit" : false;
+    return clip.includes("Ändere die App") && clip.includes("TÜV-Termine") && link === 1 ? "Auftrag kopiert; „ChatGPT“ steht bereit" : false;
   });
   await step("Assistenz: Schreiben vorbereiten → „Kopieren“ legt Betreff + Entwurf in die Zwischenablage", async () => {
     await openMenu(page, 0, "Assistenzzentrale");

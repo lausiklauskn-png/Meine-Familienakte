@@ -73,7 +73,7 @@ try {
     check(errors.length === vorher, `Fußzeile „${eintrag}“ ohne Fehler`, errors.slice(vorher).join(" | "));
   }
   // Dialoge aus der Fußzeile
-  for (const [eintrag, erwartet] of [["Mit KI arbeiten", "Das sieht die KI"], ["Familienakte exportieren", "Export"]]) {
+  for (const [eintrag, erwartet] of [["Mit KI arbeiten", "Was sieht die KI?"], ["Familienakte exportieren", "Export"]]) {
     await page.locator(".footer-directory button", { hasText: eintrag }).first().click();
     const modal = page.locator(".modal").last();
     const ok = await modal.isVisible().catch(() => false);
