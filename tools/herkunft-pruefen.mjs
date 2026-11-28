@@ -28,6 +28,15 @@ for (const pinDatei of ["public/pro-verbund/pro-verbund.herkunft.json", "public/
     else { rot++; console.log(`🔴 lib/sortierkern/${datei} weicht ab: ${ist} statt ${sha}`); }
   }
 }
+// Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, nachgezogen mit tools/sortierkern-nachziehen.mjs)
+{
+  const pin = JSON.parse(readFileSync(path.join(root, "lib/pseudokern/HERKUNFT.json"), "utf8"));
+  for (const [datei, sha] of Object.entries(pin.dateien)) {
+    const ist = createHash("sha256").update(readFileSync(path.join(root, "lib/pseudokern", datei))).digest("hex");
+    if (ist === sha) console.log(`🟢 lib/pseudokern/${datei} byte-gleich mit ${pin.quelle}/${pin.pfad}${datei} @ ${pin.commit.slice(0, 7)}`);
+    else { rot++; console.log(`🔴 lib/pseudokern/${datei} weicht ab: ${ist} statt ${sha}`); }
+  }
+}
 // Seite „Discovery“ des Datei-Organizers (public/discovery/, nachgezogen mit tools/discovery-nachziehen.mjs): Hilfe › Discovery.
 // Geprüft wird auch, dass im Ordner nichts liegt, was nicht in den Pins steht.
 {
