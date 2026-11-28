@@ -1,0 +1,56 @@
+name: Pro-Marktplatz – Dateien am Release v<Fassung>
+
+# Nur von Hand, von main (Nachtauftrag 28./29.11.2026, Klaus: „fertige APK und Windows-Dateien zur Verfügung stellen, damit sie im
+# Pro-Marktplatz angeboten und heruntergeladen werden können“). Der Marktplatz holt die Dateien am Release v<Fassung>. Holt APK und
+# Installer aus den schon veröffentlichten Releases android-v<F> und windows-v<F>, legt sie unverändert an v<Fassung> und
+# prüft sie von außen gegen die Prüfsummen. Baut nichts, signiert nichts, überschreibt nichts.
+on:
+  workflow_dispatch:
+    inputs:
+      fassung:
+        description: 'Fassung, z. B. 1.2.3'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: marktplatz-release
+  cancel-in-progress: false
+
+jobs:
+  anhaengen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: APK und Installer an v<Fassung> legen und nachprüfen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          F: ${{ inputs.fassung }}
+        run: |
+          set -euo pipefail
+          [[ "$F" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Fassung ungültig"; exit 1; }
+          test "$(node -p "require('./package.json').version")" = "$F" || { echo "::error::main trägt nicht $F"; exit 1; }
+          A="android-v<F>"; A="${A//<F>/$F}"; W="windows-v<F>"; W="${W//<F>/$F}"; Z="v$F"
+          mkdir -p dl
+          gh release download "$A" -R "$GITHUB_REPOSITORY" --dir dl --pattern '*.apk'
+          gh release download "$W" -R "$GITHUB_REPOSITORY" --dir dl --pattern '*.exe'
+          test "$(ls dl/*.apk | wc -l)" = 1 && test "$(ls dl/*.exe | wc -l)" = 1 || { echo "::error::genau eine APK und ein Installer erwartet"; ls dl; exit 1; }
+          (cd dl && sha256sum *.apk *.exe > SHA256SUMS-marktplatz && cat SHA256SUMS-marktplatz)
+          if ! gh release view "$Z" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            printf 'Familienakte Pro %s – Android-APK und Windows-Installer für den Pro-Marktplatz (dieselben Dateien wie %s und %s).\n' "$F" "$A" "$W" > notes.md
+            gh release create "$Z" -R "$GITHUB_REPOSITORY" --target main --title "Familienakte Pro $F" --notes-file notes.md --latest=false
+          fi
+          vorhanden=$(gh release view "$Z" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name')
+          for d in dl/*.apk dl/*.exe dl/SHA256SUMS-marktplatz; do
+            n=$(basename "$d")
+            if grep -qx "$n" <<< "$vorhanden"; then echo "$n liegt schon an $Z"; else gh release upload "$Z" "$d" -R "$GITHUB_REPOSITORY"; fi
+          done
+          for d in dl/*.apk dl/*.exe; do
+            n=$(basename "$d")
+            curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$Z/$n" | cmp - "$d"
+            echo "Download: https://github.com/$GITHUB_REPOSITORY/releases/download/$Z/$n $(sha256sum "$d" | cut -d' ' -f1) $(stat -c %s "$d")"
+          done
