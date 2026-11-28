@@ -16,6 +16,7 @@ Plan zurück mit Rückweg-Prüfung, Vorschläge „große KI“ am Eingang, Best
 Kern mit Pin: `lib/sortierkern/ki-sortieren.ts` (Datei-Organizer), `lib/pseudokern/` (PseudoDoc), beide über `tools/sortierkern-nachziehen.mjs`.
 Pseudo-Fenster zeigt die Rückweg-Prüfung. Maske: Telefon am Satzende. Proben `run-ki-sortieren-eingang-tests` (11), UI `ki-sortieren-eingang`.
 Kette und Offenes: Datei-Organizer `docs/BRIEF_SITZUNG_2026-11-29_KETTE-PSEUDO-KI-SORTIEREN.md`. Am Gerät ungeprüft.
+**Alles übernehmen (28.11. abends, Fassung 2 des Kerns, nicht ausgegeben):** Plan nach Vorgang gruppiert mit Summen rein/raus (`nachVorgang`), „Alles übernehmen“ legt hoch/mittel direkt ab (`kiAblage` → `sammelAblegen(…, ki)`: Bereich, Notiz mit Art/Betrag, Fristen, Absender als Organisation – vorhandene gleichen Namens, sonst neu –, betrifft nur an vorhandene Personen), „niedrig“ bleibt Vorschlag (gelb „prüfen“); Vorgang (case) nur mit Haken „als Vorgang anlegen“. Proben `run-ki-sortieren-eingang-tests` 16, UI `ki-sortieren-eingang` 6 (Organisation/Vorgang im Register nur im Code, nicht in der UI-Probe gelesen).
 
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
 

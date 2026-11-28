@@ -6,7 +6,7 @@ import { Copy, Download, X } from "lucide-react";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
 import { FAMILY_CATEGORIES } from "../lib/family-categories";
-import { eingangAuftrag, eingangPlanLesen, alsVorschlag, lehrfaelle, type EingangAuftrag, type EingangPlanZeile, type EingangStueck } from "../lib/ki-sortieren-eingang.ts";
+import { eingangAuftrag, eingangPlanLesen, alsVorschlag, lehrfaelle, kiAblage, direktAblegen, nachVorgang, euro, type KiAblage, type EingangAuftrag, type EingangPlanZeile, type EingangStueck } from "../lib/ki-sortieren-eingang.ts";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import { lehreAusText } from "../lib/sortier-vorschlag.ts";
 
@@ -26,10 +26,12 @@ async function kopieren(text: string): Promise<boolean> {
 
 type Zeile = EingangPlanZeile & { name: string; wahl: string; an: boolean };
 
-export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onClose }: {
+export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, onClose }: {
   stuecke: EingangStueck[];
   profil: MaskeProfil;
   onVorschlaege: (v: Map<string, UebergabeVorschlag>) => void;
+  /** „Alles übernehmen“: hoch/mittel direkt ablegen, „niedrig“ bleibt Vorschlag. */
+  onAblegen?: (ablage: Map<string, KiAblage>, vorschlaege: Map<string, UebergabeVorschlag>) => void;
   onClose: () => void;
 }) {
   const p = (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym;
@@ -38,6 +40,7 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onClose }: 
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
   const [meldungen, setMeldungen] = useState<string[]>([]);
   const [info, setInfo] = useState("");
+  const [neueVorgaenge, setNeueVorgaenge] = useState<Set<string>>(new Set());
   const name = (id: string) => stuecke.find((s) => s.id === id)?.name || id;
 
   const zurKi = async (url?: string) => {
@@ -59,13 +62,24 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onClose }: 
     setMeldungen(r.meldungen);
     setInfo(r.zeilen.length ? `${r.zeilen.length} Vorschläge gelesen. Prüfen, ändern, übernehmen.` : "Kein brauchbarer Sortierplan in der Antwort.");
   };
-  const uebernehmen = () => {
+  const merken = (gewaehlt: Zeile[]) => {
     if (!auftrag) return;
+    try { const alt = JSON.parse(localStorage.getItem(LEHR) || "[]"); const neu = JSON.stringify([...alt, ...lehrfaelle(gewaehlt, auftrag)].slice(-2000)); localStorage.setItem(LEHR, neu); lehreAusText(neu); } catch { /* ohne Speicher: nur nicht gemerkt */ }
+  };
+  const uebernehmen = () => {
     const gewaehlt = zeilen.filter((z) => z.an);
     onVorschlaege(new Map(gewaehlt.map((z) => [z.eingangId, alsVorschlag(z, z.name, z.wahl)])));
-    try { const alt = JSON.parse(localStorage.getItem(LEHR) || "[]"); const neu = JSON.stringify([...alt, ...lehrfaelle(gewaehlt, auftrag)].slice(-2000)); localStorage.setItem(LEHR, neu); lehreAusText(neu); } catch { /* ohne Speicher: nur nicht gemerkt */ }
-    onClose();
+    merken(gewaehlt); onClose();
   };
+  const allesUebernehmen = () => {
+    if (!auftrag || !p || !onAblegen) return;
+    const gewaehlt = zeilen.filter((z) => z.an);
+    const ablage = new Map(gewaehlt.filter(direktAblegen).map((z) => [z.eingangId, kiAblage(p, z, auftrag, z.name, neueVorgaenge.has(z.vorgangEcht))]));
+    const vorschlaege = new Map(gewaehlt.filter((z) => !direktAblegen(z)).map((z) => [z.eingangId, alsVorschlag(z, z.name, z.wahl)]));
+    onAblegen(ablage, vorschlaege); merken(gewaehlt); onClose();
+  };
+  const gruppen = nachVorgang(zeilen);
+  const direkt = zeilen.filter((z) => z.an && direktAblegen(z)).length;
   const setze = (k: string, teil: Partial<Zeile>) => setZeilen((l) => l.map((z) => (z.kennung === k ? { ...z, ...teil } : z)));
   const an = zeilen.filter((z) => z.an).length;
 
@@ -87,13 +101,21 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onClose }: 
       {info && <p role="status" data-ki-info>{info}</p>}
       {meldungen.length > 0 && <ul className="form-hint" data-ki-meldungen>{meldungen.slice(0, 12).map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {zeilen.length > 0 && <div data-ki-plan>
-        {zeilen.map((z) => <div key={z.kennung} className="ki-sort-zeile" data-ki-zeile={z.kennung} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--line, #e3e8ef)" }}>
-          <input type="checkbox" checked={z.an} onChange={(e) => setze(z.kennung, { an: e.target.checked })} aria-label={`${z.name} übernehmen`}/>
-          <div style={{ flex: 1, minWidth: 0 }}><strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{z.name}</strong>
-            <small>{[z.fristen[0] ? `Frist ${z.fristen[0].datum.split("-").reverse().join(".")}` : "", z.sicher, z.begruendungEcht].filter(Boolean).join(" · ")}</small></div>
-          <select value={z.wahl} onChange={(e) => setze(z.kennung, { wahl: e.target.value })} aria-label="Bereich" data-ki-bereich>{FAMILY_CATEGORIES.map((b) => <option key={b} value={b}>{b}</option>)}</select>
+        {gruppen.map((g) => <div key={g.vorgang} data-ki-vorgang={g.vorgang} style={{ marginTop: 8 }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><strong>{g.vorgang}</strong>
+            <small>{g.zeilen.length}{g.rein ? ` · rein ${euro(g.rein)}` : ""}{g.raus ? ` · raus ${euro(g.raus)}` : ""}</small>
+            {g.zeilen[0].vorgangEcht && onAblegen && <label style={{ marginLeft: "auto" }}><input type="checkbox" checked={neueVorgaenge.has(g.vorgang)} data-ki-vorgang-anlegen
+              onChange={(e) => setNeueVorgaenge((alt) => { const n = new Set(alt); if (e.target.checked) n.add(g.vorgang); else n.delete(g.vorgang); return n; })}/> als Vorgang anlegen</label>}</div>
+          {g.zeilen.map((z) => <div key={z.kennung} className="ki-sort-zeile" data-ki-zeile={z.kennung} data-ki-niedrig={z.sicher === "niedrig" || undefined} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--line, #e3e8ef)", background: z.sicher === "niedrig" ? "var(--warn-bg, #fff7d6)" : undefined }}>
+            <input type="checkbox" checked={z.an} onChange={(e) => setze(z.kennung, { an: e.target.checked })} aria-label={`${z.name} übernehmen`}/>
+            <div style={{ flex: 1, minWidth: 0 }}><strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{z.name}</strong>
+              <small>{[z.art, z.fristen[0] ? `Frist ${z.fristen[0].datum.split("-").reverse().join(".")}` : "", z.betrag ? `${z.betrag} €` : "", z.sicher === "niedrig" ? "prüfen" : z.sicher, z.begruendungEcht].filter(Boolean).join(" · ")}</small></div>
+            <select value={z.wahl} onChange={(e) => setze(z.kennung, { wahl: e.target.value })} aria-label="Bereich" data-ki-bereich>{FAMILY_CATEGORIES.map((b) => <option key={b} value={b}>{b}</option>)}</select>
+          </div>)}
         </div>)}
-        <div className="modal-actions"><button type="button" className="button primary" disabled={!an} onClick={uebernehmen} data-ki-uebernehmen>Als Vorschläge übernehmen ({an})</button></div>
+        <div className="modal-actions">
+          {onAblegen && <button type="button" className="button primary" disabled={!an} onClick={allesUebernehmen} data-ki-alles>Alles übernehmen ({direkt}{an > direkt ? ` + ${an - direkt} prüfen` : ""})</button>}
+          <button type="button" className={onAblegen ? "button secondary" : "button primary"} disabled={!an} onClick={uebernehmen} data-ki-uebernehmen>Als Vorschläge übernehmen ({an})</button></div>
       </div>}
     </div>
   </div>;
