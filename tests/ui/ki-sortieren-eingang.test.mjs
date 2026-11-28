@@ -63,14 +63,7 @@ try {
     soll(lf.length === 2 && lf.some((x) => x.geaendert) && !JSON.stringify(lf).includes("Mara"), lf);
     return "Vorschläge am Eingang, 2 Lehrfälle auf dem Gerät";
   });
-  await step("Prüf-Fenster zeigt „Vorschläge aus „große KI““", async () => {
-    const zeile = page.locator(".intake-queue-item", { hasText: "große KI" }).first(); await zeile.waitFor();
-    await zeile.getByRole("button", { name: "Zuordnung prüfen", exact: true }).click();
-    const karte = page.locator("[data-uebergabe-vorschlag]"); await karte.waitFor();
-    return soll(/Vorschläge aus „große KI“/.test(await karte.innerText()), await karte.innerText()) && "im Prüf-Fenster";
-  });
   await step("„Alles übernehmen“: sicher → abgelegt mit Vorgang, „niedrig“ → Vorschlag", async () => {
-    await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); await footer(page, "Eingangszentrale");
     const leiste = page.locator("[data-auswahl-leiste=Eingänge]"); await leiste.waitFor();
     const kiKnopf = leiste.getByRole("button", { name: "Mit großer KI sortieren" }); if (!await kiKnopf.count()) { await leiste.locator("[data-auswahl-alle]").click(); await page.waitForTimeout(300); }
     await leiste.getByRole("button", { name: "Mit großer KI sortieren" }).click();
@@ -93,6 +86,12 @@ try {
     const note = await page.locator("[role=status], .notice, [data-notice]").allInnerTexts().catch(() => []);
     soll(s?.status === "Übernommen", { s, k, note }); soll(k?.status !== "Übernommen" && k?.vorschlag?.lebensbereich === "Versicherungen", k);
     return "1 abgelegt, 1 Vorschlag";
+  });
+  await step("Prüf-Fenster zeigt „Vorschläge aus „große KI““", async () => {
+    const zeile = page.locator(".intake-queue-item", { hasText: "große KI" }).first(); await zeile.waitFor();
+    await zeile.getByRole("button", { name: "Zuordnung prüfen", exact: true }).click();
+    const karte = page.locator("[data-uebergabe-vorschlag]"); await karte.waitFor();
+    return soll(/Vorschläge aus „große KI“/.test(await karte.innerText()), await karte.innerText()) && "im Prüf-Fenster";
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
