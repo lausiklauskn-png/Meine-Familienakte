@@ -5,6 +5,8 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**Nächste Sitzung (Klaus 28.11.2026): Eingang mit großer KI sortieren, pseudonymisiert** – Sortier-Kern und Maske sind hier, die Organizer-App nicht; es fehlt die Verbindung im Eingang (Hinweg über die Maske, Sortierplan zurück mit Rückweg-Prüfung, bestätigen). [Bauplan F0–F4](docs/BRIEF_SITZUNG_2026-11-29_KI-SORTIEREN-EINGANG.md).
+
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
 
 - **2.28.75 Familienakte übersichtlich (Klaus 19.11., Freibrief; Brief im Repo Private-Akte
