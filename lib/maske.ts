@@ -3,7 +3,7 @@
 // Geburtsdatum, ICD-Code mit Gruppe, Marke gegen doppeltes Pseudonymisieren, Stellen dürfen bleiben), geht später als
 // Modul 25 Gen. 3 nach Sage zurück. Reine Rechnung: KEIN Netz, kein DOM, kein Speicher – die Probe prüft das am Quelltext.
 
-import { FAMILIEN_MUSTER, type Pseudonymisierer } from "./ki-auftrag.ts";
+import { FAMILIEN_MUSTER, bekannteEinsetzen, type Pseudonymisierer } from "./ki-auftrag.ts";
 import { namenImText } from "./namensmuster.ts";
 
 export const MARKE = "⟦PSEUDONYMISIERT v1⟧";
@@ -144,9 +144,8 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   }
   const funde = maskeFunde(text);
   const werte = [...funde, ...namen].sort((a, b) => b.value.length - a.value.length);
-  let vorher = text;
-  // Werte früherer Texte gleich ersetzen – außer was inzwischen bleiben darf.
-  for (const [tok, wert] of Object.entries(map).sort((a, b) => b[1].length - a[1].length)) if (!nie.has(wert.trim().toLowerCase())) vorher = vorher.split(wert).join(tok);
+  // Werte früherer Texte gleich ersetzen (nur ganze Wörter) – außer was inzwischen bleiben darf.
+  const vorher = bekannteEinsetzen(text, map, (wert) => nie.has(wert.trim().toLowerCase()));
   const r = p.pseudonymize(vorher, {
     values: werte, map,
     types: ["SCHLUESSEL", "MAIL", "IBAN", "RECHNUNG", "TELEFON"],
@@ -209,5 +208,8 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   t("Kleinunternehmen verdeckt", !klein.text.includes("Sommer"), klein.text);
   const satz = maskieren(p, "Bei Fragen erreichen Sie uns unter Telefon 0170 1234567. Fax: 030 / 123 456 78.", { personen: [], stellen: [] });
   t("Telefon am Satzende", !satz.text.includes("1234567") && !satz.text.includes("123 456 78") && satz.leck === null, satz.text);
+  // Ein gelernter Name gilt nur als ganzes Wort (Klaus 28.11.2026: „Stadtwerke ⟦NAME-2⟧stadt“).
+  const gelernt = maskieren(p, "Stadtwerke Beispielstadt, Frau Beispiel ruft an.", { personen: [], stellen: ["Stadtwerke Beispielstadt"] }, { "⟦NAME-2⟧": "Beispiel" });
+  t("Gelernter Name nur als ganzes Wort", gelernt.text.includes("Stadtwerke Beispielstadt") && gelernt.text.includes("Frau ⟦NAME-2⟧"), gelernt.text);
   return tests;
 }
