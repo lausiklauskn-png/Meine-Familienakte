@@ -12,7 +12,7 @@ const DATEIEN = ["typen.ts", "kategorien.ts", "erkennen.ts", "gehalt.ts", "eml.t
   // HTML als lesbarer Text (Datei-Organizer 0.4.24, Klaus 21.11.2026)
   "htmltext.ts",
   // „Mit großer KI sortieren“: Auftrag, Plan-Prüfung, Lehrfall (Datei-Organizer, Klaus 28.11.2026)
-  "ki-sortieren.ts"];
+  "ki-sortieren.ts", "lehrmodell.ts"];
 const git = (...a) => execFileSync("git", ["-C", quelle, ...a], { encoding: "utf8" }).trim();
 if (git("status", "--porcelain", "--", "lib")) { console.error("Quelle hat ungesicherte Änderungen in lib/ – erst dort einchecken."); process.exit(1); }
 const commit = git("log", "-1", "--format=%H", "--", "lib"); mkdirSync(ziel, { recursive: true });

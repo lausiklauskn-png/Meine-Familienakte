@@ -1,7 +1,7 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "c5f885ca6ad4dac135718e6c7b0cde7d5bb329bb",
+ "commit": "02a8d99d409e9e8b855a31ffd89d9e4da188f3a4",
  "stand": "2026-11-28",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
@@ -21,6 +21,7 @@
   "fristwahl.ts": "38a957f95a1a87b69d35802fcf1c9451c5669efe7b591b758fb1043afe2910c1",
   "fristwahl-daten.ts": "46ea4609f7c20ab759553e7898a3f543210e56be57588175299e55d1f50aae97",
   "htmltext.ts": "d56cde6580d29e10a03839fc99cda7b19460e04d518f9bbc1fc830c7fbb49822",
-  "ki-sortieren.ts": "0e68188005bdc087406e446f983944a3b3f99b302c1368aaaed661e02b1fdc84"
+  "ki-sortieren.ts": "657e22333c0fde28c14a4aa0d33b1a4fff83c9a802d074f33255c9989de1c9dc",
+  "lehrmodell.ts": "4bb5a4e3d33b4b7941e99b2996cf05e57688bc35960604cd65b80344f1cd5b28"
  }
 }

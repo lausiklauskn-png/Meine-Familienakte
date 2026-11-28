@@ -7,6 +7,18 @@
 import { siebe } from "./sortierkern/siebe.ts";
 import { erkenneDatum, erkenneFrist } from "./sortierkern/erkennen.ts";
 import type { Datei } from "./sortierkern/typen.ts";
+import { lehrAnwenden, lehrModell, type LehrModell, type LehrfallKurz } from "./sortierkern/lehrmodell.ts";
+
+// Lernen aus Lehrfällen (Klaus 28.11.2026): bestätigte Pläne der großen KI („fa-lehrfaelle“, nur auf dem Gerät) werden ein kleines
+// Wortmodell; es schlägt den Bereich nur vor, wo der Kern unsicher ist (lib/sortierkern/lehrmodell.ts, Pin aus dem Datei-Organizer).
+let lehre: LehrModell | null = null, lehreStand = "", lehreGeladen = false;
+/** Aus dem App-Speicher (Text der Lehrfälle); neu gerechnet nur, wenn er sich geändert hat. */
+export function lehreAusText(roh: string | null | undefined): void {
+  const t = roh || "";
+  if (t === lehreStand) return;
+  lehreStand = t; lehreGeladen = true;
+  try { lehre = t ? lehrModell(JSON.parse(t) as LehrfallKurz[]) : null; } catch { lehre = null; }
+}
 
 /** Ab dieser Textlänge gilt der Kern; darunter (Dateiname, kurzer Hinweis) bleibt die bisherige Zuordnung. */
 export const KERN_AB_ZEICHEN = 200;
@@ -17,7 +29,8 @@ export function kernVorschlag(name: string, text: string): KernVorschlag | null 
   const voll = String(text || "");
   if (voll.trim().length < KERN_AB_ZEICHEN) return null;
   const d: Datei = { pfad: name, name, groesse: voll.length, geaendert: 0, art: "text", volltext: voll, kopfText: voll.slice(0, 1500), textQuelle: "text", stufe: 0, felder: {} };
-  const f = siebe(d, 5).felder || {};
+  if (!lehreGeladen) { lehreGeladen = true; try { if (typeof localStorage !== "undefined") lehreAusText(localStorage.getItem("fa-lehrfaelle")); } catch { /* ohne Speicher */ } }
+  const f = lehrAnwenden(siebe(d, 5), lehre).felder || {};
   const bereich = f.kategorie?.wert && f.kategorie.wert !== "Archiv" ? f.kategorie.wert : null;
   const absender = f.absender?.wert && f.absender.wert !== "unbekannt" ? f.absender.wert : null;
   return { bereich, bereichSicher: !!f.kategorie?.sicher, schriftstueck: f.schriftstueck?.wert || null, absender, frist: f.frist?.wert || null, grund: f.kategorie?.grund || "" };
