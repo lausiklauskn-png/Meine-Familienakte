@@ -10,7 +10,6 @@ export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datent
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   // 2.28.80: ein Weg zur KI – ✦ und Eingang „Mit großer KI sortieren“ mit Rückfragen, „Was sieht die KI?“, „Wer ist wer?“, Rückweg-Prüfung.
-  "ki-austausch": { stand: "fertig", seit: "2.28.80" },
   // Gerätetest 09.11. (2.28.51): Tresor in eigenem Ordner im Gerät; Karten live (Gerätezustand als Fläche).
   "tresor-einschritt": { stand: "fertig", seit: "2.28.51" },
   // Brücken 09.11. (2.28.50): Kurzfassung im Pro-Tresor, E-Mail-Anlagen beliebig tief, Antworten im eigenen Netz.
@@ -23,7 +22,7 @@ export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   // 2.28.70: Sortier-Kern mit gelernter Art, Absender- und Frist-Wahl (Datei-Organizer, rekursive Verbesserung).
   // 2.28.69: Pseudo-Fenster – Aufträge gemerkt, „An KI“ an Unterlage/Auswahl/Eingang, Briefweg im Fenster, PDF-Seitenbild, ZIP.
   // 2.28.68: Knopf „Pseudo“ mit verbesserter Maske (lib/maske.ts auf Modul 25).
-  "aus-pseudo": { stand: "fertig", seit: "2.28.68" },
+  "aus-pseudo": { stand: "fertig", seit: "2.28.80" },
   // 2.28.67: Eingang – Absender und Titel aus dem Sortier-Kern.
   // 2.28.65: Sicherung an einem zweiten Ort, Cloud-Ordner hereinholen, E-Mail-Wege (Private Brain als Empfang, Mail-App, Microsoft).
   "aus-zweiter-ort": { stand: "fertig", seit: "2.28.65" },
