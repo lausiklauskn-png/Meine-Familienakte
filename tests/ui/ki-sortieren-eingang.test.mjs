@@ -68,6 +68,9 @@ try {
     const kiKnopf = leiste.getByRole("button", { name: "Mit großer KI sortieren" }); if (!await kiKnopf.count()) { await leiste.locator("[data-auswahl-alle]").click(); await page.waitForTimeout(300); }
     await leiste.getByRole("button", { name: "Mit großer KI sortieren" }).click();
     const dlg = page.locator("[data-ki-sortieren]"); await dlg.waitFor();
+    soll(/^2 Lehrfälle/.test(await dlg.locator("[data-ki-lehr]").innerText()), "Lehrfälle-Zeile fehlt");
+    const [lehrDl] = await Promise.all([page.waitForEvent("download"), dlg.locator("[data-ki-lehr-speichern]").click()]);
+    soll(/^lehrfaelle-familienakte-\d{4}-\d\d-\d\d\.json$/.test(lehrDl.suggestedFilename()) && JSON.parse(await readFile(await lehrDl.path(), "utf8")).length === 2, lehrDl.suggestedFilename());
     const [dl] = await Promise.all([page.waitForEvent("download"), dlg.locator("[data-ki-datei]").click()]);
     const t = await readFile(await dl.path(), "utf8");
     const teile = t.split(/^=== (D\d+) ===$/m); const strom = teile[teile.findIndex((x) => /Stadtwerke/.test(x)) - 1], kasse = strom === "D01" ? "D02" : "D01";

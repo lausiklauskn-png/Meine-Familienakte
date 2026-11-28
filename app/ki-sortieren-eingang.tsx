@@ -9,6 +9,7 @@ import { FAMILY_CATEGORIES } from "../lib/family-categories";
 import { eingangAuftrag, eingangPlanLesen, alsVorschlag, lehrfaelle, kiAblage, direktAblegen, nachVorgang, euro, type KiAblage, type EingangAuftrag, type EingangPlanZeile, type EingangStueck } from "../lib/ki-sortieren-eingang.ts";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import { lehreAusText } from "../lib/sortier-vorschlag.ts";
+import { dateiTeilen } from "./teilen";
 
 const ZIELE = [
   { name: "Claude", url: "https://claude.ai/new" },
@@ -78,6 +79,13 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
     const vorschlaege = new Map(gewaehlt.filter((z) => !direktAblegen(z)).map((z) => [z.eingangId, alsVorschlag(z, z.name, z.wahl)]));
     onAblegen(ablage, vorschlaege); merken(gewaehlt); onClose();
   };
+  // Lehrfälle als Datei (Klaus 28.11.: unten im Fenster, für fehlermuster.mjs im Datei-Organizer). Die Datei bleibt beim Nutzer.
+  const lehrZahl = (() => { try { return (JSON.parse(localStorage.getItem(LEHR) || "[]") as unknown[]).length; } catch { return 0; } })();
+  const lehrSpeichern = async () => {
+    const name = `lehrfaelle-familienakte-${new Date().toISOString().slice(0, 10)}.json`;
+    try { const r = await dateiTeilen(new File([localStorage.getItem(LEHR) || "[]"], name, { type: "application/json" })); setInfo(r === "abgebrochen" ? "Nicht gespeichert." : `${name} gespeichert.`); }
+    catch { setInfo("Nicht gespeichert."); }
+  };
   const gruppen = nachVorgang(zeilen);
   const direkt = zeilen.filter((z) => z.an && direktAblegen(z)).length;
   const setze = (k: string, teil: Partial<Zeile>) => setZeilen((l) => l.map((z) => (z.kennung === k ? { ...z, ...teil } : z)));
@@ -117,6 +125,7 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
           {onAblegen && <button type="button" className="button primary" disabled={!an} onClick={allesUebernehmen} data-ki-alles>Alles übernehmen ({direkt}{an > direkt ? ` + ${an - direkt} prüfen` : ""})</button>}
           <button type="button" className={onAblegen ? "button secondary" : "button primary"} disabled={!an} onClick={uebernehmen} data-ki-uebernehmen>Als Vorschläge übernehmen ({an})</button></div>
       </div>}
+      {lehrZahl > 0 && <p className="form-hint" style={{ fontSize: 12, marginTop: 10 }} data-ki-lehr>{lehrZahl} Lehrfälle · <button type="button" className="link-button" onClick={() => void lehrSpeichern()} data-ki-lehr-speichern style={{ border: 0, padding: 0, background: "transparent", font: "inherit", textDecoration: "underline", cursor: "pointer" }}>Als Datei speichern</button></p>}
     </div>
   </div>;
 }
