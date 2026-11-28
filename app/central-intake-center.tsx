@@ -55,6 +55,7 @@ export function CentralIntakeCenter({
   onSammelAblegen,
   onLoeschen,
   onKi,
+  onKiSortieren,
   grenzeBytes = Infinity,
   onGo,
 }: {
@@ -85,6 +86,7 @@ export function CentralIntakeCenter({
   onLoeschen?: (ids: string[]) => Promise<boolean>;
   /** „An KI“: Eingänge (Mail mit allen Anlagen) pseudonymisiert ins Pseudo-Fenster. */
   onKi?: (ids: string[]) => void;
+  onKiSortieren?: (ids: string[]) => void;
   /** Sichere Dateigröße dieses Geräts; darüber nur einzeln (Verkleinern). */
   grenzeBytes?: number;
   onGo: (id: "help" | "documents" | "security" | "reminders", targetId?: string) => void;
@@ -168,6 +170,7 @@ export function CentralIntakeCenter({
         aktionen={[
           ...(onSammelAblegen ? [{ key: "ablegen", haupt: true, disabled: !ablegbarIds.length || sammel.laeuft || !storageReady, title: storageReady ? "Legt die angehakten Eingänge mit den Angaben aus der Zeile ab" : "Zuerst einen Speicherort verbinden", label: sammel.laeuft ? `Wird abgelegt … ${sammel.fertig} von ${sammel.gesamt}` : `✓ ${ablegbarIds.length} ausgewählte ablegen`, onClick: () => void sammelAblegen() }] : []),
           ...(selectedImages.length > 1 && selectedImages.length === selectedIds.length ? [{ key: "scan", label: "Als gemeinsames Scan-Dokument prüfen", onClick: () => onScanQueued(selectedImages.map((item) => item.id)) }] : []),
+          ...(onKiSortieren ? [{ key: "kisort", label: "Mit großer KI sortieren", title: "Pseudonymisiert mit den Bereichen der Akte an eine große KI; zurück kommen Vorschläge, die du bestätigst", onClick: () => onKiSortieren(selectedIds) }] : []),
           ...(onKi ? [{ key: "ki", label: "An KI", title: "Pseudonymisiert ins Pseudo-Fenster (Mails mit allen Anlagen)", onClick: () => onKi(selectedIds) }] : []),
           { key: "zurueck", label: "Zurückstellen", onClick: () => onSetStatus(selectedIds, "Zurückgestellt") },
           { key: "nicht", label: "Nicht übernehmen", onClick: () => onSetStatus(selectedIds, "Nicht übernommen") },

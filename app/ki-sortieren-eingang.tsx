@@ -1,0 +1,99 @@
+// Eingang „Mit großer KI sortieren“ (Klaus 28.11.2026): die gewählten Eingänge gehen pseudonymisiert mit den Bereichen der Akte und
+// der Fachregel an eine große KI (Klick: kopieren + Seite öffnet sich, kein eigener Netzweg). Zurück kommt ein Sortierplan; nach der
+// Prüfung stehen die Vorschläge als „große KI“ am Eingang und werden wie die Vorschläge anderer Apps im Prüf-Fenster bestätigt.
+import { useState } from "react";
+import { Copy, Download, X } from "lucide-react";
+import type { Pseudonymisierer } from "../lib/ki-auftrag";
+import type { MaskeProfil } from "../lib/maske";
+import { FAMILY_CATEGORIES } from "../lib/family-categories";
+import { eingangAuftrag, eingangPlanLesen, alsVorschlag, lehrfaelle, type EingangAuftrag, type EingangPlanZeile, type EingangStueck } from "../lib/ki-sortieren-eingang.ts";
+import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
+
+const ZIELE = [
+  { name: "Claude", url: "https://claude.ai/new" },
+  { name: "ChatGPT", url: "https://chatgpt.com/" },
+  { name: "Gemini", url: "https://gemini.google.com/app" },
+];
+const LEHR = "fa-lehrfaelle";
+
+async function kopieren(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select();
+    const ok = document.execCommand("copy"); t.remove(); return ok;
+  }
+}
+
+type Zeile = EingangPlanZeile & { name: string; wahl: string; an: boolean };
+
+export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onClose }: {
+  stuecke: EingangStueck[];
+  profil: MaskeProfil;
+  onVorschlaege: (v: Map<string, UebergabeVorschlag>) => void;
+  onClose: () => void;
+}) {
+  const p = (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym;
+  const [auftrag] = useState<EingangAuftrag | null>(() => (p && stuecke.length ? eingangAuftrag(p, stuecke, profil) : null));
+  const [antwort, setAntwort] = useState("");
+  const [zeilen, setZeilen] = useState<Zeile[]>([]);
+  const [meldungen, setMeldungen] = useState<string[]>([]);
+  const [info, setInfo] = useState("");
+  const name = (id: string) => stuecke.find((s) => s.id === id)?.name || id;
+
+  const zurKi = async (url?: string) => {
+    if (!auftrag) return;
+    const ok = await kopieren(auftrag.text);
+    setInfo(ok ? "Auftrag kopiert – bei der KI einfügen und senden, dann die Antwort hier einfügen." : "Kopieren ging nicht – „Als Datei“ nehmen.");
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+  };
+  const alsDatei = () => {
+    if (!auftrag) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([auftrag.text], { type: "text/markdown;charset=utf-8" }));
+    a.download = `Sortieren-${auftrag.id}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  const lesen = () => {
+    if (!auftrag || !p) return;
+    const r = eingangPlanLesen(p, antwort, auftrag);
+    setZeilen(r.zeilen.map((z) => ({ ...z, name: name(z.eingangId), wahl: z.fach, an: true })));
+    setMeldungen(r.meldungen);
+    setInfo(r.zeilen.length ? `${r.zeilen.length} Vorschläge gelesen. Prüfen, ändern, übernehmen.` : "Kein brauchbarer Sortierplan in der Antwort.");
+  };
+  const uebernehmen = () => {
+    if (!auftrag) return;
+    const gewaehlt = zeilen.filter((z) => z.an);
+    onVorschlaege(new Map(gewaehlt.map((z) => [z.eingangId, alsVorschlag(z, z.name, z.wahl)])));
+    try { const alt = JSON.parse(localStorage.getItem(LEHR) || "[]"); localStorage.setItem(LEHR, JSON.stringify([...alt, ...lehrfaelle(gewaehlt, auftrag)].slice(-2000))); } catch { /* ohne Speicher: nur nicht gemerkt */ }
+    onClose();
+  };
+  const setze = (k: string, teil: Partial<Zeile>) => setZeilen((l) => l.map((z) => (z.kennung === k ? { ...z, ...teil } : z)));
+  const an = zeilen.filter((z) => z.an).length;
+
+  return <div className="modal-backdrop" role="presentation">
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="ki-sort-titel" data-ki-sortieren>
+      <div className="modal-head"><div><span className="badge neutral">große KI</span><h2 id="ki-sort-titel">Mit großer KI sortieren</h2>
+        <p>{auftrag ? `${Object.keys(auftrag.fassung).length} Eingänge pseudonymisiert${auftrag.zurueckgehalten ? ` · ${auftrag.zurueckgehalten} zurückgehalten` : ""}. Namen, Anschriften und Nummern sind Platzhalter, Firmen und Stellen bleiben lesbar.` : "Pseudonymisieren nicht verfügbar – es geht nichts hinaus."}</p></div>
+        <button className="icon-button" onClick={onClose} aria-label="Schließen"><X/></button></div>
+      {auftrag && <>
+        <div className="button-row" data-ki-wege>
+          {ZIELE.map((z) => <button key={z.name} type="button" className="button secondary" onClick={() => void zurKi(z.url)} data-ki-ziel={z.name}><Copy size={15}/> {z.name}</button>)}
+          <button type="button" className="button secondary" onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/> Nur kopieren</button>
+          <button type="button" className="button secondary" onClick={alsDatei} data-ki-datei><Download size={15}/> Als Datei</button>
+        </div>
+        <label className="field-label" style={{ display: "block", marginTop: 12 }}>Antwort der KI
+          <textarea rows={4} value={antwort} onChange={(e) => setAntwort(e.target.value)} placeholder="Antwort hier einfügen …" style={{ width: "100%" }} data-ki-antwort/></label>
+        <div className="button-row"><button type="button" className="button primary" disabled={!antwort.trim()} onClick={lesen} data-ki-lesen>Plan lesen</button></div>
+      </>}
+      {info && <p role="status" data-ki-info>{info}</p>}
+      {meldungen.length > 0 && <ul className="form-hint" data-ki-meldungen>{meldungen.slice(0, 12).map((m, i) => <li key={i}>{m}</li>)}</ul>}
+      {zeilen.length > 0 && <div data-ki-plan>
+        {zeilen.map((z) => <div key={z.kennung} className="ki-sort-zeile" data-ki-zeile={z.kennung} style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 0", borderTop: "1px solid var(--line, #e3e8ef)" }}>
+          <input type="checkbox" checked={z.an} onChange={(e) => setze(z.kennung, { an: e.target.checked })} aria-label={`${z.name} übernehmen`}/>
+          <div style={{ flex: 1, minWidth: 0 }}><strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{z.name}</strong>
+            <small>{[z.fristen[0] ? `Frist ${z.fristen[0].datum.split("-").reverse().join(".")}` : "", z.sicher, z.begruendungEcht].filter(Boolean).join(" · ")}</small></div>
+          <select value={z.wahl} onChange={(e) => setze(z.kennung, { wahl: e.target.value })} aria-label="Bereich" data-ki-bereich>{FAMILY_CATEGORIES.map((b) => <option key={b} value={b}>{b}</option>)}</select>
+        </div>)}
+        <div className="modal-actions"><button type="button" className="button primary" disabled={!an} onClick={uebernehmen} data-ki-uebernehmen>Als Vorschläge übernehmen ({an})</button></div>
+      </div>}
+    </div>
+  </div>;
+}

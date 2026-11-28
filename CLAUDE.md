@@ -7,6 +7,16 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 
 **Nächste Sitzung (Klaus 28.11.2026): Eingang mit großer KI sortieren, pseudonymisiert** – Sortier-Kern und Maske sind hier, die Organizer-App nicht; es fehlt die Verbindung im Eingang (Hinweg über die Maske, Sortierplan zurück mit Rückweg-Prüfung, bestätigen). [Bauplan F0–F4](docs/BRIEF_SITZUNG_2026-11-29_KI-SORTIEREN-EINGANG.md).
 
+**Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten und nicht als Befund behandeln, auch der
+Briefkasten `docs/fremdpruefung/` ruht. Ersetzt die beiden Codex-Regeln unter „Weitere feste Regeln“.
+
+**Mit großer KI sortieren (28.11.2026, nicht ausgegeben, Fassung nicht erhöht):** Eingang › Auswahl › „Mit großer KI sortieren“
+(`app/ki-sortieren-eingang.tsx`, `lib/ki-sortieren-eingang.ts`): Hinweg über die Maske (Firmen/Stellen lesbar), Klick zur KI oder Datei,
+Plan zurück mit Rückweg-Prüfung, Vorschläge „große KI“ am Eingang, Bestätigen im Prüf-Fenster, Lehrfälle `fa-lehrfaelle` im App-Speicher.
+Kern mit Pin: `lib/sortierkern/ki-sortieren.ts` (Datei-Organizer), `lib/pseudokern/` (PseudoDoc), beide über `tools/sortierkern-nachziehen.mjs`.
+Pseudo-Fenster zeigt die Rückweg-Prüfung. Maske: Telefon am Satzende. Proben `run-ki-sortieren-eingang-tests` (11), UI `ki-sortieren-eingang`.
+Kette und Offenes: Datei-Organizer `docs/BRIEF_SITZUNG_2026-11-29_KETTE-PSEUDO-KI-SORTIEREN.md`. Am Gerät ungeprüft.
+
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
 
 - **2.28.75 Familienakte übersichtlich (Klaus 19.11., Freibrief; Brief im Repo Private-Akte
