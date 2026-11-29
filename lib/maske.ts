@@ -242,7 +242,8 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // jedes Wort eines verdeckten Namens aus mehreren Teilen wird überall im Text verdeckt, auch wo es allein steht. Nur Namen, die
   // sicher Namen sind: mit Anrede/Feldwort, aus dem Profil, oder ein früher verdeckter Name, der hier ganz wieder vorkommt. Bloße
   // „zwei großgeschriebene Wörter“ („Zahnarzt Termin“) nicht – sonst würde „Zahnarzt“ überall verdeckt (Probe der Privaten Akte).
-  const ausMap = namenAusMap(map).filter((v) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(v)}(?![\\p{L}\\p{N}])`, "u").test(text));
+  const nurUnsicher = new Set(unsicher.map((u) => u.toLowerCase()));
+  const ausMap = namenAusMap(map).filter((v) => !nurUnsicher.has(v.trim().toLowerCase()) && new RegExp(`(?<![\\p{L}\\p{N}])${esc(v)}(?![\\p{L}\\p{N}])`, "u").test(text));
   for (const teil of namensTeile([...sicher, ...ausMap], nie, nieWoerter, text)) {
     namen.push({ value: teil, type: "NAME" });
   }
@@ -328,8 +329,10 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   t("Keine Fehlalarme", !/KENNZEICHEN|ADRESSE/.test(nicht.text) && nicht.text.includes("Haus über") && nicht.text.includes("Sonnig"), nicht.text);
   const gemein = maskieren(p, "Laborwerte vom 23.10.2026. Alle Werte im Referenzbereich, Rabatt auf alle Sofas. Post an mara.testfeld@example.org, Frau Mara Testfeld.", { personen: [], stellen: [] });
   t("Allerweltswort wird kein Namensteil", gemein.text.includes("auf alle Sofas") && !gemein.text.includes("Testfeld") && !Object.values(gemein.map).some((v) => /^(?:alle|Alle|Werte)$/.test(v)), gemein.text);
-  const unsich = maskieren(p, "Zahnarzt Termin am 03.12.2026. Danach ruft der Zahnarzt an.", { personen: [], stellen: [] });
-  t("Unsichere Zwei-Wort-Namen werden nicht zerlegt", unsich.text.includes("der Zahnarzt an"), unsich.text);
+  const unsichText = "Ihr Versicherungsschein Hausrat am 03.12.2026. Anbei Ihren Versicherungsschein, Frau Lea Testfeld.";
+  const unsich = maskieren(p, unsichText, { personen: [], stellen: [] });
+  const unsich2 = maskieren(p, unsichText, { personen: [], stellen: [] }, unsich.map); // zweiter Durchgang mit gemerkter Zuordnung
+  t("Unsichere Zwei-Wort-Namen werden nicht zerlegt", [unsich, unsich2].every((r) => r.text.includes("Ihren Versicherungsschein,") && !r.text.includes("Testfeld")), unsich2.text);
   t("Leck: nur als Wort, auch gebeugt", leckSuchen("Die Annahme liegt vor.", { "⟦NAME-1⟧": "Anna" }) === null && leckSuchen("Brief an Mara Testfelds Bank", { "⟦NAME-1⟧": "Mara Testfeld" }) === "Mara Testfeld" && leckSuchen("Gruß Anna", { "⟦NAME-1⟧": "Anna" }) === "Anna", "„Annahme“ ist kein Leck, „Testfelds“ schon");
   t("Umlaute der Texterkennung", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b, Haus über") === "Märchenweg14, Ärmelweg 4b, Haus über", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b"));
   return tests;
