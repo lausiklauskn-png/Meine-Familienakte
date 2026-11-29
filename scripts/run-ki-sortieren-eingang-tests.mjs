@@ -85,6 +85,21 @@ ok("Lehrfall: Korrektur, ohne Platzhalter", lf[0].geaendert && !JSON.stringify(l
   const app = kiWegAuftrag(p, { zweck: "app", wunsch: "TÜV-Termine", stuecke: [{ titel: "Brief", text: stapel[0].text }], profil: prof, rueckfragen: false, seite: "Fahrzeuge" });
   ok("✦ App ändern: keine Unterlagen", !app.text.includes("Stadtwerke") && app.text.includes("TÜV-Termine"));
 }
+{ // Klaus 29.11.2026: gefundene Angaben gleich mit verdecken statt Dateien zurückzuhalten; Rest als Liste; Antwort an die Auftragsnummer gebunden
+  const st = [{ id: "a", name: "bau.pdf", text: "Rechnung der Testfeld Bau GmbH an Frau Mara Testfeld, Lindenweg 12, über 120,00 € bis 01.12.2026." },
+    { id: "b", name: "strom.pdf", text: "Stromrechnung Stadtwerke Beispielstadt GmbH für Mara Testfeld, 80,00 €, fällig 15.12.2026." }];
+  const v = eingangAuftrag(p, st, { personen: ["Mara Testfeld"], stellen: ["Testfeld Bau GmbH"] }, "2026-11-29");
+  ok("Leck in lesbarer Firma: gleich mit verdeckt, keine Datei zurück", v.zurueck.length === 0 && Object.keys(v.fassung).length === 2 && !v.text.includes("Testfeld") && v.verdeckt.includes("Testfeld"), JSON.stringify(v.zurueck));
+  ok("Andere Firma bleibt lesbar", v.text.includes("Stadtwerke Beispielstadt GmbH"));
+  const rest = eingangAuftrag(p, [...st, { id: "c", name: "bank.pdf", text: "Konto von Mara Testfelds Bank, Stand 03.11.2026." }], { personen: ["Mara Testfeld"], stellen: [] }, "2026-11-29");
+  ok("Was bleibt, steht mit Datei und Angabe in der Liste", rest.zurueck.length === 1 && rest.zurueck[0].name === "bank.pdf" && rest.zurueckgehalten === 1 && !Object.values(rest.fassung).some((t) => /Testfeld/.test(t)), JSON.stringify(rest.zurueck));
+  const fremd = eingangPlanLesen(p, "```json\n" + JSON.stringify({ auftrag: "EALT123", plan: [{ kennung: "D01", bereich: "Versicherungen", sicher: "hoch" }] }) + "\n```", v);
+  ok("Antwort eines anderen Auftrags wird abgewiesen", fremd.zeilen.length === 0 && fremd.meldungen.some((m) => /anderen Auftrag/.test(m)), fremd.meldungen.join(" | "));
+  const eigen = eingangPlanLesen(p, "```json\n" + JSON.stringify({ auftrag: v.id, plan: [{ kennung: "D01", bereich: "Versicherungen", sicher: "hoch" }] }) + "\n```", v);
+  ok("Antwort mit eigener Auftragsnummer wird gelesen", eigen.zeilen.length === 1, eigen.meldungen.join(" | "));
+  const ab = eingangPlanLesen(p, '```json\n{"auftrag":"' + v.id + '","plan":[{"kennung":"D01","bereich":"Versicherungen","sicher":"hoch"},{"kennung":"D02","bereich":"Ener', v);
+  ok("Abgeschnittene Antwort: vollständige Einträge zählen", ab.zeilen.length === 1 && ab.meldungen.some((m) => /abgeschnitten/.test(m)), ab.meldungen.join(" | "));
+}
 const q = readFileSync("lib/ki-sortieren-eingang.ts", "utf8").replace(/\/\/.*$/gm, "");
 ok("Kein Netzaufruf", ![q, readFileSync("lib/ki-weg.ts", "utf8").replace(/\/\/.*$/gm, "")].some((x) => /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(x)) && !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(q));
 console.log(`KI-Sortieren Eingang: ${n} grün`);
