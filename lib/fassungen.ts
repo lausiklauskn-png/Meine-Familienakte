@@ -6,6 +6,7 @@
 export type Fassung = { fassung: string; datum: string; inhalt: string };
 
 export const FASSUNGEN: Fassung[] = [
+  { fassung: "2.28.82", datum: "29.11.2026", inhalt: "Pseudonymisieren: Vorname allein, Straßen aus der Texterkennung und Kfz-Kennzeichen werden verdeckt; Firmen und Berufe halten beim Sortieren mit großer KI keine Unterlage mehr zurück." },
   { fassung: "2.28.81", datum: "29.11.2026", inhalt: "Mit großer KI sortieren: fehlende nachfordern, Übernommenes ist fertig, „von KI“; KI-Fenster kompakt." },
   { fassung: "2.28.80", datum: "28.11.2026", inhalt: "Mit großer KI: Im Eingang sortiert eine große KI (Claude, ChatGPT, Gemini) die gewählten Unterlagen – Namen und Nummern gehen nur als Platzhalter hinaus, Firmen bleiben lesbar. „KI fragt erst nach“, „Was sieht die KI?“ und „Wer ist wer?“ zeigen, was hinausgeht und wer hinter einem Platzhalter steht; das Auge zeigt die Unterlage. Der Knopf ✦ „Mit KI arbeiten“ geht denselben Weg für Briefe, E-Mails, Sortieren und Dokumentation, mit mehreren Dateien, und das Ergebnis kommt in das Feld zurück, aus dem du gekommen bist." },
   { fassung: "2.28.79", datum: "26.11.2026", inhalt: "Neue Symbole: Die Pro-App (Android und Windows) trägt das dunkle Symbol mit Verlauf, die Web-App das helle – auch oben in der Kopfleiste. Bis dahin war es genau vertauscht." },
