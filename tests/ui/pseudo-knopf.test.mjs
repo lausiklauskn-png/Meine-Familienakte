@@ -52,6 +52,13 @@ try {
       const zweite = await page.locator('[data-pseudo-stueck="D02"]').innerText();
       return soll(kopie.startsWith("⟦PSEUDONYMISIERT v1⟧") && /=== D01/.test(kopie) && !KLAR.some((k) => kopie.includes(k)) && !kopie.includes("Brief Mara") && /schon pseudonymisiert/.test(zweite), { anfang: kopie.slice(0, 80), zweite });
     });
+    await step(`${name}: „KI fragt erst nach“ (ab Werk an) steht im Kopierten, „Was sieht die KI?“ ist genau das Kopierte, „Wer ist wer?“ nennt die echten Angaben`, async () => {
+      await page.locator("[data-pseudo-kopieren]").click(); const jetzt = await page.evaluate(() => navigator.clipboard.readText());
+      const was = await page.locator("[data-pseudo-was-sieht] textarea").inputValue();
+      const wer = await page.locator("[data-pseudo-wer-ist-wer]").evaluate((d) => { d.open = true; return d.innerText; });
+      const an = await page.locator("[data-pseudo-ki] [data-ki-rueckfragen]").isChecked();
+      return soll(an && /Erst nachfragen/.test(jetzt) && was === jetzt && KLAR.some((k) => wer.includes(k)) && !KLAR.some((k) => was.includes(k)), { an, gleich: was === jetzt, wer: wer.slice(0, 80) });
+    });
     await step(`${name}: Meldung steht bei den Knöpfen; ohne Zwischenablage-Erlaubnis kopiert der Ersatzweg`, async () => {
       const r = await page.evaluate(async () => {
         const alt = navigator.clipboard.writeText; let ersatz = 0; const cmd = document.execCommand;
