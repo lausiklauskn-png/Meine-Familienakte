@@ -1742,6 +1742,13 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 .ki-liste li label span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ki-liste li small { color: var(--muted, #5b6b78); white-space: nowrap; }
 .ki-datei { cursor: pointer; }
+/* Klaus 29.11. (Bild vom Tablet): Haken in einer Zeile, Knöpfe flach, Symbol und Wort nebeneinander – keine Zeile verschenken. */
+.ki-dialog .ki-haken { display: flex; align-items: center; gap: 6px; margin-top: 10px; white-space: nowrap; font-size: .9rem; }
+.ki-dialog .ki-haken input { width: auto; min-width: 0; flex: none; margin: 0; }
+.ki-dialog .button { min-height: 32px; padding: 4px 11px; font-size: .86rem; gap: 5px; }
+.ki-dialog label.ki-datei { display: inline-flex; align-items: center; flex-direction: row; gap: 6px; margin-top: 0; }
+.ki-rueckweg > strong { display: inline-flex; align-items: center; gap: 6px; color: var(--navy); }
+.ki-dialog .modal-actions { margin-top: 8px; gap: 6px; }
 .ki-sitzung, .ki-rueckweg { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; display: grid; gap: 4px; }
 .ki-sitzung label { display: inline-flex; gap: 6px; align-items: center; font-size: .86rem; }
 .ki-rueckweg textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }

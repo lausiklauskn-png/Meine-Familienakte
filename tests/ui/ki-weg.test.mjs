@@ -32,6 +32,18 @@ try {
     await dlg.locator("[data-ki-ziel=Gemini]").click(); await page.waitForTimeout(300);
     return soll((await page.evaluate(() => window.__offen.join())) === "https://gemini.google.com/app", "nicht geöffnet") && "ohne echte Angaben";
   });
+  for (const [name, vp] of [["Tablet", { width: 1000, height: 560 }], ["Handy", { width: 390, height: 800 }]]) await step(`${name}: Haken einzeilig, Knöpfe flach, Symbol neben dem Wort (Klaus 29.11.)`, async () => {
+    await page.setViewportSize(vp); await page.waitForTimeout(200);
+    const m = await page.evaluate(() => {
+      const d = document.querySelector("[data-ki-weg]"), h = (q) => d.querySelector(q)?.getBoundingClientRect();
+      const zeile = (el) => { const r = el.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(el).lineHeight) || 20; return r.height < lh * 1.8 + 10; };
+      const svgNeben = (el) => { const s = el.querySelector("svg").getBoundingClientRect(), t = el.getBoundingClientRect(); return Math.abs((s.top + s.bottom) / 2 - (t.top + t.bottom) / 2) < 6; };
+      const knoepfe = [...d.querySelectorAll("[data-ki-wege] .button")].map((b) => Math.round(b.getBoundingClientRect().height));
+      return { haken: Math.round(h("label.ki-haken").height), datei: svgNeben(d.querySelector("label.ki-datei")) && zeile(d.querySelector("label.ki-datei")), antwort: svgNeben(d.querySelector(".ki-rueckweg > strong")) && zeile(d.querySelector(".ki-rueckweg > strong")), knoepfe };
+    });
+    soll(m.haken <= 28 && m.datei && m.antwort && m.knoepfe.every((x) => x <= 36), m);
+    await page.setViewportSize(DESKTOP.viewport); return true;
+  });
   await step("Antwort zurück: echte Angaben, Prüfung, ins Feld", async () => {
     const dlg = page.locator("[data-ki-weg]");
     const tok = (auftrag.match(/⟦(?!PSEUDO)[A-Z]+-\d+⟧/) || [""])[0]; soll(tok, "kein Platzhalter");
