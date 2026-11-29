@@ -157,7 +157,7 @@ export function KiAuftragDialog({ seite, initialRequest, documents, profil, ziel
       {gewaehlt.length > 0 && <p className="fine-print" data-ki-stuecke>{gewaehlt.map((g, i) => `D${String(i + 1).padStart(2, "0")} ${g.titel}${g.lesbar ? g.ocr ? " (per Texterkennung gelesen — bitte prüfen)" : "" : " (kein lesbarer Text, geht nicht mit)"}`).join(" · ")}</p>}
     </div>}
 
-    <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={rueckfragen} onChange={(e) => rueckfragenSetzen(e.target.checked)} data-ki-rueckfragen/> KI fragt erst nach</label>
+    <label className="ki-haken"><input type="checkbox" checked={rueckfragen} onChange={(e) => rueckfragenSetzen(e.target.checked)} data-ki-rueckfragen/> KI fragt erst nach</label>
     {!p && <p className="fine-print">Der Baustein zum Unkenntlichmachen ist nicht geladen. Ohne ihn geht nichts hinaus.</p>}
     {auftrag?.leck && <p className="fine-print" data-ki-leck>Achtung: „{auftrag.leck}“ steht noch im Klartext, so geht nichts hinaus.</p>}
     {auftrag && auftrag.zurueckgehalten.length > 0 && <p className="fine-print">Zurückgehalten: {auftrag.zurueckgehalten.join(", ")}</p>}
