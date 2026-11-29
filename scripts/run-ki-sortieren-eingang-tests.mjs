@@ -93,6 +93,9 @@ ok("Lehrfall: Korrektur, ohne Platzhalter", lf[0].geaendert && !JSON.stringify(l
   ok("Andere Firma bleibt lesbar", v.text.includes("Stadtwerke Beispielstadt GmbH"));
   const rest = eingangAuftrag(p, [...st, { id: "c", name: "bank.pdf", text: "Konto von Mara Testfelds Bank, Stand 03.11.2026." }], { personen: ["Mara Testfeld"], stellen: [] }, "2026-11-29");
   ok("Was bleibt, steht mit Datei und Angabe in der Liste", rest.zurueck.length === 1 && rest.zurueck[0].name === "bank.pdf" && rest.zurueckgehalten === 1 && !Object.values(rest.fassung).some((t) => /Testfeld/.test(t)), JSON.stringify(rest.zurueck));
+  const firma = eingangAuftrag(p, [{ id: "d", name: "anwalt.pdf", text: "Kolex Rechtsanwalt\nIhr Zeichen 12/2026, Schreiben vom 03.11.2026 wegen Mietrecht." },
+    { id: "e", name: "kosten.pdf", text: "Kosten des Kolex Rechtsanwalts laut Allgemeine Versicherungsbedingungen. Der Rechtsanwalts-Termin ist am 05.12.2026." }], { personen: [], stellen: [] }, "2026-11-29");
+  ok("Firma und Beruf halten keine Datei zurück (Gerätetest 0.4.28)", firma.zurueck.length === 0 && Object.keys(firma.fassung).length === 2, JSON.stringify(firma.zurueck));
   const fremd = eingangPlanLesen(p, "```json\n" + JSON.stringify({ auftrag: "EALT123", plan: [{ kennung: "D01", bereich: "Versicherungen", sicher: "hoch" }] }) + "\n```", v);
   ok("Antwort eines anderen Auftrags wird abgewiesen", fremd.zeilen.length === 0 && fremd.meldungen.some((m) => /anderen Auftrag/.test(m)), fremd.meldungen.join(" | "));
   const eigen = eingangPlanLesen(p, "```json\n" + JSON.stringify({ auftrag: v.id, plan: [{ kennung: "D01", bereich: "Versicherungen", sicher: "hoch" }] }) + "\n```", v);
