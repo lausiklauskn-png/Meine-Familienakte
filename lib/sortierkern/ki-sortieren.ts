@@ -71,7 +71,7 @@ export function sortierAuftrag(stuecke: SortierStueck[], o: AuftragOptionen = {}
     ...FACHREGEL.map((r, i) => `${i + 1}. ${r.fall} → ${r.fach}, zweites: ${r.zweitfach}`), FACHREGEL_RESTE,
     "", "Arten (nur diese):", ...KI_ARTEN.map((a) => `- ${a}`),
     ...(o.rueckfragen ? ["", "Erst nachfragen: Ist dir bei einzelnen Schriftstücken etwas unklar (Fach, Art, Frist, Vorgang, ob doppelt), stelle zuerst höchstens 8 kurze, nummerierte Fragen, jeweils mit der Kennung (z. B. „D07: …“), und warte auf meine Antworten. Platzhalter bleiben Platzhalter. Ist nichts unklar, gleich den Plan.", "Nach meinen Antworten (oder wenn nichts unklar ist):"] : []),
-    "", o.rueckfragen ? "Antwort: nur ein JSON-Block mit dem ganzen Plan, sonst nichts:" : "Antwort: nur ein JSON-Block, sonst nichts:", "```json",
+    "", "Der Plan enthält jedes Schriftstück genau einmal – alle Kennungen, auch die ohne Frage oder ohne Zweifel.", o.rueckfragen ? "Antwort: nur ein JSON-Block mit dem ganzen Plan, sonst nichts:" : "Antwort: nur ein JSON-Block, sonst nichts:", "```json",
     `{"plan":[{"kennung":"D01","${feld}":"…","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"…","fristen":[{"datum":"JJJJ-MM-TT","was":"…"}],"art":"…","absender":"…","vorgang":"…","betrifft":["⟦NAME-1⟧"],"betrag":"0,00","richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`, "```",
     "", "Schriftstücke:");
   for (const s of stuecke) {

@@ -46,7 +46,7 @@ export function lehrVorschlag(m: LehrModell, merkmale: readonly string[], minFae
 /** Schwelle aus scripts/lehrmodell-messen.mjs (28.11.2026, Richtwert an vier Stapeln, je 50 gelernt): Abstand 4 = über 50-mal wahrscheinlicher. */
 export const LEHR_ABSTAND = 4;
 
-type DateiTeil = { volltext?: string; kopfText?: string; bestaetigt?: Partial<Record<string, boolean>>; felder: { kategorie?: { wert: string; sicher: boolean; grund: string; quelle: "regel" | "gelernt" | "du"; vorher?: string } } };
+type DateiTeil = { volltext?: string; kopfText?: string; bestaetigt?: Partial<Record<string, boolean>>; felder: { kategorie?: { wert: string; sicher: boolean; grund: string; quelle: "regel" | "gelernt" | "du" | "ki"; vorher?: string } } };
 /** Nur wo der Kern beim Bereich unsicher ist und nichts von Hand gesetzt oder gelernt wurde: Vorschlag aus den Lehrfällen, bleibt „bitte prüfen“. */
 export function lehrAnwenden<T extends DateiTeil>(d: T, m: LehrModell | null, abstand = LEHR_ABSTAND): T {
   const k = d.felder.kategorie;

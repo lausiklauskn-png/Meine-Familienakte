@@ -13,6 +13,8 @@ import { FAMILY_CATEGORIES } from "./family-categories.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege.ts";
 
 export const QUELLE_GROSSE_KI = "große KI";
+/** Sichtbare Herkunft (Klaus 29.11.2026: „von KI müsste da stehen“, nicht „unsicher“/„bitte prüfen“). Gespeichert bleibt QUELLE_GROSSE_KI. */
+export const KI_HERKUNFT = "von KI";
 
 export type EingangStueck = { id: string; name: string; text: string; datei?: File };
 export type EingangAuftrag = { id: string; text: string; map: Record<string, string>; idVon: Record<string, string>; fassung: Record<string, string>; zurueckgehalten: number };
@@ -45,12 +47,29 @@ export function fragenLesbar(p: Pseudonymisierer, fragen: string, a: EingangAuft
 
 export type EingangPlanZeile = PlanEintrag & { eingangId: string; begruendungEcht: string; vorgangEcht: string };
 
-export function eingangPlanLesen(p: Pseudonymisierer, antwort: string, a: EingangAuftrag): { zeilen: EingangPlanZeile[]; meldungen: string[] } {
+/** Kennungen ohne Plan, nachdem schon geantwortet wurde (gelesen = Kennungen, die einen Plan hatten). */
+export function fehlendeKennungen(a: EingangAuftrag, gelesen: ReadonlySet<string>): string[] {
+  return gelesen.size ? Object.keys(a.fassung).filter((k) => !gelesen.has(k)) : [];
+}
+
+/** Nachfrage an die KI für die Kennungen ohne Plan (Klaus 29.11.2026, wie im Datei-Organizer). Nur Kennungen, keine Inhalte. */
+export function nachforderText(fehlend: string[]): string {
+  return `Im Plan fehlen noch ${fehlend.length} Schriftstücke: ${fehlend.join(", ")}. Schicke bitte den Plan für genau diese Kennungen – nur ein JSON-Block wie oben, sonst nichts.`;
+}
+
+/** Ein Nachtrag ersetzt nur die Zeilen derselben Kennungen; schon gelesene, noch nicht übernommene bleiben stehen. */
+export function planErgaenzen<Z extends { kennung: string }>(alt: Z[], neu: Z[]): Z[] {
+  const k = new Set(neu.map((z) => z.kennung));
+  return [...alt.filter((z) => !k.has(z.kennung)), ...neu];
+}
+
+export function eingangPlanLesen(p: Pseudonymisierer, antwort: string, a: EingangAuftrag, schonGelesen: ReadonlySet<string> = new Set()): { zeilen: EingangPlanZeile[]; meldungen: string[] } {
   const r = planPruefen(antwort, Object.keys(a.fassung), FAMILY_CATEGORIES);
   const gesendet = Object.values(a.fassung).join("\n");
   const rw = rueckwegPruefen(antwort, antwort, a.map, gesendet).filter((x) => x.stufe === "achtung" && x.kennung !== "PLATZHALTER-UEBRIG").map((x) => x.satz);
   const zeilen = r.eintraege.map((e) => ({ ...e, eingangId: a.idVon[e.kennung], begruendungEcht: e.begruendung ? zurueckfuehren(p, e.begruendung, a.map).text : "", vorgangEcht: e.vorgang ? zurueckfuehren(p, e.vorgang, a.map).text.trim() : "" }));
-  return { zeilen, meldungen: [...r.meldungen, ...rw, ...(r.fehlen.length ? [`Ohne Plan: ${r.fehlen.length} Eingänge (bleiben, wie sie sind).`] : [])] };
+  const fehlen = r.fehlen.filter((k) => !schonGelesen.has(k));
+  return { zeilen, meldungen: [...r.meldungen, ...rw, ...(fehlen.length ? [`Ohne Plan: ${fehlen.length} Eingänge – „Fehlende nachfordern“.`] : [])] };
 }
 
 const deutsch = (iso: string) => iso.split("-").reverse().join(".");
@@ -66,8 +85,9 @@ export function lehrfaelle(zeilen: Array<EingangPlanZeile & { wahl: string }>, a
   return zeilen.map((z) => lehrfall(z, z.wahl, a.fassung[z.kennung] || ""));
 }
 
-/** „Alles übernehmen“ (Klaus 28.11.2026, Brief Datei-Organizer docs/BRIEF_SITZUNG_2026-11-30_ALLES-UEBERNEHMEN-FA-PA.md):
- * was die KI selbst „niedrig“ nennt, bleibt Vorschlag; alles andere wird mit diesen Angaben direkt abgelegt. */
+/** Haken ab Werk (Klaus 28.11.2026, Brief Datei-Organizer docs/BRIEF_SITZUNG_2026-11-30_ALLES-UEBERNEHMEN-FA-PA.md): was die KI
+ * selbst „niedrig“ nennt, steht ohne Haken. „Alles übernehmen“ legt alles Angehakte ab (Klaus 29.11.2026: übernommen heißt fertig –
+ * auch, was nach beantworteten Fragen von Hand angehakt wurde). */
 export const direktAblegen = (z: Pick<PlanEintrag, "sicher">) => z.sicher !== "niedrig";
 
 export type KiAblage = { bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
@@ -81,8 +101,8 @@ export function kiAblage(p: Pseudonymisierer, z: EingangPlanZeile & { wahl: stri
   const betrifft = [...new Set((z.betrifft || []).filter((k) => k in a.map).map((k) => a.map[k]))];
   const vorgang = z.vorgangEcht || null;
   const fristen = z.fristen.map((f) => ({ title: `Frist: ${f.was ? echt(p, f.was, a.map) : name}`, dueAt: f.datum }));
-  const notiz = [`Große KI: ${z.wahl}`, z.art ? `Art: ${z.art}` : "", absender ? `Absender: ${absender}` : "", betrifft.length ? `Person: ${betrifft.join(", ")}` : "",
-    vorgang ? `Vorgang: ${vorgang}` : "", z.betrag ? `Betrag: ${z.betrag}${z.richtung ? ` (${z.richtung})` : ""}` : "", `Sicherheit: ${z.sicher}`].filter(Boolean).join(" · ");
+  const notiz = [`Von KI eingeordnet: ${z.wahl}`, z.art ? `Art: ${z.art}` : "", absender ? `Absender: ${absender}` : "", betrifft.length ? `Person: ${betrifft.join(", ")}` : "",
+    vorgang ? `Vorgang: ${vorgang}` : "", z.betrag ? `Betrag: ${z.betrag}${z.richtung ? ` (${z.richtung})` : ""}` : ""].filter(Boolean).join(" · ");
   return { bereich: z.wahl, art: z.art || null, absender, betrifft, vorgang, vorgangAnlegen: !!(vorgang && vorgangAnlegen), fristen, notiz };
 }
 

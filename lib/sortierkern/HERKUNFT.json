@@ -1,11 +1,11 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "4eb01801318ed29e96349c52326fcd03ffd68ae0",
- "stand": "2026-11-28",
+ "commit": "ef65bb442a906106e47d1eaacb7d797ccedb23ef",
+ "stand": "2026-11-29",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
-  "typen.ts": "b0314ab7ca6b2025bd2b724a5b6ad1bfc47fcfef8e65f93b1d23d882cf8957d0",
+  "typen.ts": "2c8c6fa34d30b7a79bc52969119487ac7737d786276aec18270966dbdf421994",
   "kategorien.ts": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
   "erkennen.ts": "4036d50e2931c81287b6b101eb352a52fd73d9768885aa06dcbef183cc1537d3",
   "gehalt.ts": "81b68eae61b07d2fd4128749feb2054888cc4372a84bd1b3f88962e2e549b833",
@@ -21,7 +21,7 @@
   "fristwahl.ts": "38a957f95a1a87b69d35802fcf1c9451c5669efe7b591b758fb1043afe2910c1",
   "fristwahl-daten.ts": "46ea4609f7c20ab759553e7898a3f543210e56be57588175299e55d1f50aae97",
   "htmltext.ts": "d56cde6580d29e10a03839fc99cda7b19460e04d518f9bbc1fc830c7fbb49822",
-  "ki-sortieren.ts": "0f05eb604d5e61e978369239e6c9d2bbb8ba56a77562f0a26a6eead8f5001ece",
-  "lehrmodell.ts": "842a07dce2f40dca3a8da0df4438c57603fe3979e308e00c9dd5291cbcb8d524"
+  "ki-sortieren.ts": "b307ed20980823b1fd1c1a6395dd5ece879609d50202aa85520ad2851df4270d",
+  "lehrmodell.ts": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c"
  }
 }
