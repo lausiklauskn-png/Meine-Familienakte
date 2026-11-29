@@ -4,7 +4,7 @@
  * Plan-Prüfung aus dem Datei-Organizer (lib/sortierkern/ki-sortieren.ts, Pin), Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, Pin).
  * Ergebnis sind Vorschläge an den Eingängen („große KI“), die erst im Prüf-Fenster bestätigt werden. Kein Netzweg, kein DOM.
  */
-import { maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
+import { leckSuchen, mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
@@ -17,27 +17,49 @@ export const QUELLE_GROSSE_KI = "große KI";
 export const KI_HERKUNFT = "von KI";
 
 export type EingangStueck = { id: string; name: string; text: string; datei?: File };
-export type EingangAuftrag = { id: string; text: string; map: Record<string, string>; idVon: Record<string, string>; fassung: Record<string, string>; zurueckgehalten: number };
+export type EingangAuftrag = { id: string; text: string; map: Record<string, string>; idVon: Record<string, string>; fassung: Record<string, string>; zurueckgehalten: number;
+  /** Was nach dem Verdecken noch eine echte Angabe enthielt und darum nicht an die KI geht (Liste bleibt auf dem Gerät). */
+  zurueck: Array<{ id: string; name: string; wert: string }>;
+  /** Angaben, die zusätzlich verdeckt wurden (gefunden von der Prüfung oder per Knopf). */
+  verdeckt: string[] };
 
 const kennung = (i: number) => `D${String(i + 1).padStart(2, "0")}`;
 
-export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], profil: MaskeProfil, heute = new Date().toISOString().slice(0, 10), rueckfragen = false): EingangAuftrag {
-  const firmen = [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])];
-  const fs = firmenSchuetzen(firmen);
-  const p2: MaskeProfil = { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] };
-  let map: Record<string, string> = {};
-  const idVon: Record<string, string> = {}, fassung: Record<string, string> = {};
-  let zurueck = 0;
-  stuecke.forEach((s, i) => {
-    const r = maskieren(p, fs.schuetzen(s.text), p2, map);
-    map = r.map;
-    if (r.leck) { zurueck++; return; }
-    const k = kennung(i);
-    idVon[k] = s.id; fassung[k] = fs.zurueck(r.text);
-  });
+/** Auftrag bauen. Klaus 29.11.2026 (Gerätetest im Datei-Organizer: 10 von 12 Dateien blieben zurück): was die Prüfung nach dem
+ *  Verdecken noch findet, wird gleich mit verdeckt und neu gerechnet (höchstens dreimal; Firmen, die den Wert enthalten, bleiben dann
+ *  nicht lesbar). Zurück bleibt nur, was danach noch durchscheint – mit Datei und Angabe. `extra` = zusätzlich zu verdecken (Knopf). */
+export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], profil: MaskeProfil, heute = new Date().toISOString().slice(0, 10), rueckfragen = false, extra: string[] = []): EingangAuftrag {
+  const alleFirmen = [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])];
+  const bau = (verdecken: string[]) => {
+    const firmen = alleFirmen.filter((f) => !verdecken.some((v) => f.includes(v)));
+    const fs = firmenSchuetzen(firmen);
+    const p2: MaskeProfil = { ...profil, stellen: profil.stellen.filter((f) => firmen.includes(f)), zusatz: [...(profil.zusatz || []), ...verdecken], nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] };
+    let map: Record<string, string> = {};
+    const idVon: Record<string, string> = {}, fassung: Record<string, string> = {};
+    const zurueck: Array<{ id: string; name: string; wert: string }> = [];
+    stuecke.forEach((s, i) => {
+      const r = maskieren(p, fs.schuetzen(s.text), p2, map);
+      map = r.map;
+      // Geprüft wird auch der Text mit den lesbaren Firmen – steckt ein verdeckter Name in einer Firma („Testfeld Bau GmbH“), ist das ein Leck.
+      const fertig = fs.zurueck(r.text);
+      const leck = r.leck || leckSuchen(fertig, mitNamensTeilen(map));
+      if (leck) { zurueck.push({ id: s.id, name: s.name, wert: leck }); return; }
+      const k = kennung(i);
+      idVon[k] = s.id; fassung[k] = fertig;
+    });
+    return { map, idVon, fassung, zurueck };
+  };
+  let verdecken = [...new Set(extra)];
+  let b = bau(verdecken);
+  for (let runde = 0; runde < 3; runde++) {
+    const neu = [...new Set(b.zurueck.map((z) => z.wert).filter((w) => w && !verdecken.includes(w)))];
+    if (!neu.length) break;
+    verdecken = [...verdecken, ...neu];
+    b = bau(verdecken);
+  }
   const id = `E${Date.now().toString(36).toUpperCase()}`;
-  const text = sortierAuftrag(Object.entries(fassung).map(([k, t]) => ({ kennung: k, text: t })), { faecher: FAMILY_CATEGORIES, wort: "Bereich", heute, auftragId: id, rueckfragen });
-  return { id, text, map, idVon, fassung, zurueckgehalten: zurueck };
+  const text = sortierAuftrag(Object.entries(b.fassung).map(([k, t]) => ({ kennung: k, text: t })), { faecher: FAMILY_CATEGORIES, wort: "Bereich", heute, auftragId: id, rueckfragen });
+  return { id, text, map: b.map, idVon: b.idVon, fassung: b.fassung, zurueckgehalten: b.zurueck.length, zurueck: b.zurueck, verdeckt: verdecken };
 }
 
 /** „Wer ist wer?“: Fragen der KI mit den echten Angaben lesbar machen (nur auf dem Gerät). */
@@ -64,7 +86,7 @@ export function planErgaenzen<Z extends { kennung: string }>(alt: Z[], neu: Z[])
 }
 
 export function eingangPlanLesen(p: Pseudonymisierer, antwort: string, a: EingangAuftrag, schonGelesen: ReadonlySet<string> = new Set()): { zeilen: EingangPlanZeile[]; meldungen: string[] } {
-  const r = planPruefen(antwort, Object.keys(a.fassung), FAMILY_CATEGORIES);
+  const r = planPruefen(antwort, Object.keys(a.fassung), FAMILY_CATEGORIES, a.id);
   const gesendet = Object.values(a.fassung).join("\n");
   const rw = rueckwegPruefen(antwort, antwort, a.map, gesendet).filter((x) => x.stufe === "achtung" && x.kennung !== "PLATZHALTER-UEBRIG").map((x) => x.satz);
   const zeilen = r.eintraege.map((e) => ({ ...e, eingangId: a.idVon[e.kennung], begruendungEcht: e.begruendung ? zurueckfuehren(p, e.begruendung, a.map).text : "", vorgangEcht: e.vorgang ? zurueckfuehren(p, e.vorgang, a.map).text.trim() : "" }));

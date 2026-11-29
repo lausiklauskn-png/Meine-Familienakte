@@ -55,7 +55,7 @@ total invoice amount date due payment thank you dear regards sincerely best kind
 
 const ADRESSE_RE = /(?:straße|strasse|str\.|weg|platz|gasse|allee|ring|damm|ufer|chaussee)$/iu;
 
-function istStopp(wort: string) {
+export function istStopp(wort: string) {
   const w = String(wort || '').toLowerCase().replace(/\.$/, '');
   return STOPP.has(w) || ADRESSE_RE.test(w);
 }
