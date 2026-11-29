@@ -19,6 +19,11 @@ Kette und Offenes: Datei-Organizer `docs/BRIEF_SITZUNG_2026-11-29_KETTE-PSEUDO-K
 **Alles übernehmen (28.11. abends, Fassung 2 des Kerns, nicht ausgegeben):** Plan nach Vorgang gruppiert mit Summen rein/raus (`nachVorgang`), „Alles übernehmen“ legt hoch/mittel direkt ab (`kiAblage` → `sammelAblegen(…, ki)`: Bereich, Notiz mit Art/Betrag, Fristen, Absender als Organisation – vorhandene gleichen Namens, sonst neu –, betrifft nur an vorhandene Personen), „niedrig“ bleibt Vorschlag (gelb „prüfen“); Vorgang (case) nur mit Haken „als Vorgang anlegen“. Proben `run-ki-sortieren-eingang-tests` 16, UI `ki-sortieren-eingang` 6 (Organisation/Vorgang im Register nur im Code, nicht in der UI-Probe gelesen).
 **Ein Weg zur KI, Fassung 2.28.80 (28.11. nachts, nicht ausgegeben):** Kern nachgezogen (`rueckfragen`); Eingang-Fenster mit „KI fragt erst nach“ (ab Werk an, `fa-ki-rueckfragen`), „Was sieht die KI?“, „Wer ist wer?“ (Fragen lesbar), Auge an der Plan-Zeile. ✦ „Mit KI arbeiten“ (`app/ki-auftrag-dialog.tsx`) auf denselben Weg: `lib/ki-weg.ts` (Maske + Firmen lesbar, Sortier-Auftrag bei „Sortieren“, Rückweg-Prüfung), wofür Brief/E-Mail/Sortieren/Dokumentation/App, mehrere Dateien D01 …, Ergebnis zurück ins zuletzt benutzte Textfeld (`letztesFeld` in `health-portal.tsx`), sonst kopieren/Entwurf; gemerkte KI-Sitzungen entfallen. Proben `run-ki-sortieren-eingang-tests` 24, UI `ki-weg` (neu), `ki-sortieren-eingang`. Am Gerät ungeprüft.
 
+**Pseudo-Fenster auf dem einen Weg (29.11.2026, nicht ausgegeben, Fassung nicht erhöht):** unter „1 Zur KI“ Haken „KI fragt erst nach“ (gleicher
+Merker `fa-ki-rueckfragen` wie Eingang und ✦), „Was sieht die KI?“ (genau der kopierte Auftrag) und „Wer ist wer?“ (nur auf dem Gerät). Mistral
+(ein Schuss über die Schnittstelle) bekommt den Satz nicht. Mail-Versand braucht keinen eigenen KI-Schritt: ✦ schreibt ins zuletzt benutzte Textfeld.
+UI `pseudo-knopf` 22 grün, Gegenprobe (Satz weg) 2 rot mit Namen. Am Gerät ungeprüft.
+
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
 
 - **2.28.75 Familienakte übersichtlich (Klaus 19.11., Freibrief; Brief im Repo Private-Akte
