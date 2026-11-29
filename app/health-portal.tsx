@@ -40,6 +40,8 @@ import { proUebergabeAnnehmen } from "./pro-uebergabe";
 import { uebergabeVorschlaege, type UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import type { KiAblage } from "../lib/ki-sortieren-eingang";
 const QUELLE_GROSSE_KI = "große KI"; // = QUELLE_GROSSE_KI in lib/ki-sortieren-eingang.ts (nicht statisch laden, bleibt lazy)
+/** Sichtbar heißt die Herkunft „von KI“ (Klaus 29.11.2026), gespeichert bleibt QUELLE_GROSSE_KI. */
+const quelleSichtbar = (q: string) => (q === QUELLE_GROSSE_KI ? "von KI" : q);
 import { askConfirm } from "./page-dialogs";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { briefkopfAusText, quelleName, sammelDaten, sammelLage } from "./sammel-ablage";
@@ -936,7 +938,8 @@ function HealthPortalContent() {
         const kopf = await briefkopfAusText(text);
         const daten = sammelDaten({ item: queued, text, briefTitel: kopf.titel, brief: kopf.brief, fristAnlegen: fristIds.includes(id), documents: [...localDocuments, ...neu, ...documents], records: familyRecords });
         const kiA = ki?.get(id);
-        if (kiA) { daten.category = kiA.bereich; daten.notes = [daten.notes, kiA.notiz].filter(Boolean).join(" · "); daten.fristen = kiA.fristen.map((f) => ({ recordType: "deadline" as const, title: f.title, dueAt: f.dueAt })); }
+        // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
+        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t))].join(" · "); daten.fristen = kiA.fristen.map((f) => ({ recordType: "deadline" as const, title: f.title, dueAt: f.dueAt })); }
         const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, proUebergabe: queued.proUebergabe });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
@@ -1812,16 +1815,16 @@ function HealthPortalContent() {
           onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes}
           onGo={(id, targetId) => go(id, targetId)}
         /></Suspense>{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
-          stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint, datei: item.file instanceof File ? item.file : undefined }))}
+          stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.status !== "Übernommen" && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint, datei: item.file instanceof File ? item.file : undefined }))}
           profil={maskeProfil} onClose={() => setKiSortIds(null)}
           onAblegen={(ablage, vorschlaege) => { void (async () => {
-            if (vorschlaege.size) await setCentralIntakeQueue((current) => current.map((item) => vorschlaege.has(item.id) ? { ...item, uebergabeVorschlag: vorschlaege.get(item.id), uebergabeHinweis: "Die große KI ist hier unsicher – im Prüf-Fenster ansehen und bestätigen." } : item));
+            if (vorschlaege.size) await setCentralIntakeQueue((current) => current.map((item) => vorschlaege.has(item.id) ? { ...item, uebergabeVorschlag: vorschlaege.get(item.id), uebergabeHinweis: "Vorschlag von KI – im Prüf-Fenster ansehen und bestätigen." } : item));
             const r = ablage.size ? await sammelAblegen([...ablage.keys()], [], () => undefined, ablage) : { abgelegtIds: [] as string[], fehler: [] as string[] };
             const offen = [...ablage.keys()].filter((id) => !r.abgelegtIds.includes(id));
-            if (offen.length) await setCentralIntakeQueue((current) => current.map((item) => offen.includes(item.id) && ablage.has(item.id) ? { ...item, uebergabeVorschlag: { quelle: QUELLE_GROSSE_KI, name: item.analysis?.title || item.file.name, lebensbereich: ablage.get(item.id)!.bereich, hinweis: ablage.get(item.id)!.notiz }, uebergabeHinweis: "Vorschlag der großen KI – im Prüf-Fenster ansehen und bestätigen." } : item));
-            if (vorschlaege.size && !ablage.size) setNotice({ kind: "info", text: `${vorschlaege.size} unsichere Vorschläge der großen KI stehen an den Eingängen. Öffnen (✎) und bestätigen.` });
+            if (offen.length) await setCentralIntakeQueue((current) => current.map((item) => offen.includes(item.id) && ablage.has(item.id) ? { ...item, uebergabeVorschlag: { quelle: QUELLE_GROSSE_KI, name: item.analysis?.title || item.file.name, lebensbereich: ablage.get(item.id)!.bereich, hinweis: ablage.get(item.id)!.notiz }, uebergabeHinweis: "Vorschlag von KI – ließ sich nicht von selbst ablegen, im Prüf-Fenster ansehen." } : item));
+            if (vorschlaege.size && !ablage.size) setNotice({ kind: "info", text: `${vorschlaege.size} Vorschläge von KI stehen an den Eingängen. Öffnen (✎) und bestätigen.` });
           })(); }}
-          onVorschlaege={(v) => { void setCentralIntakeQueue((current) => current.map((item) => v.has(item.id) ? { ...item, uebergabeVorschlag: v.get(item.id), uebergabeHinweis: "Vorschlag der großen KI – im Prüf-Fenster ansehen und bestätigen." } : item)); setNotice({ kind: "success", text: `${v.size} Vorschläge der großen KI stehen an den Eingängen. Öffnen (✎) und bestätigen.` }); }}/></Suspense>}<EmailWegeKarte aktiv={!!vaultHandle} onNotice={setNotice} onDateien={(files) => queueCentralIntakeFiles(files, "file-picker")} onSchreiben={() => go("assistant")}/><Inbox compact documents={documents} localDocuments={localDocuments.filter((d) => !d.aussortiert)} loading={loadingDocs} onUpload={openLocalUpload} onOpenDocument={openDocument} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onRefresh={async () => { await loadDocuments(); await refreshLocal(); }} onLocalStatus={async (id, status) => { if (!vaultHandle) return; await updateLocalStatus(vaultHandle, id, status); await refreshLocal(vaultHandle); }} onStatus={async (id, status) => {
+          onVorschlaege={(v) => { void setCentralIntakeQueue((current) => current.map((item) => v.has(item.id) ? { ...item, uebergabeVorschlag: v.get(item.id), uebergabeHinweis: "Vorschlag von KI – im Prüf-Fenster ansehen und bestätigen." } : item)); setNotice({ kind: "success", text: `${v.size} Vorschläge von KI stehen an den Eingängen. Öffnen (✎) und bestätigen.` }); }}/></Suspense>}<EmailWegeKarte aktiv={!!vaultHandle} onNotice={setNotice} onDateien={(files) => queueCentralIntakeFiles(files, "file-picker")} onSchreiben={() => go("assistant")}/><Inbox compact documents={documents} localDocuments={localDocuments.filter((d) => !d.aussortiert)} loading={loadingDocs} onUpload={openLocalUpload} onOpenDocument={openDocument} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onRefresh={async () => { await loadDocuments(); await refreshLocal(); }} onLocalStatus={async (id, status) => { if (!vaultHandle) return; await updateLocalStatus(vaultHandle, id, status); await refreshLocal(vaultHandle); }} onStatus={async (id, status) => {
           setBusy(true);
           try { await changeStatus(id, status); await loadDocuments(); setNotice({ kind: "success", text: `Bearbeitungsstand: ${statusLabel[status]}.` }); }
           catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Speichern nicht möglich." }); }
@@ -4288,6 +4291,7 @@ function quelleAnzeige(source: string | null | undefined, records: FamilyRecordU
     return { text: `Aus ${recordTypeDefinitions[r.recordType]?.label || "Eintrag"} „${bezugName(r.recordType, r.id, records, documents)}“`, ziel };
   }
   if (s === "Tagebuch & Erinnerungsprotokoll") return { text: "Tagebuch" };
+  if (s === QUELLE_GROSSE_KI) return { text: quelleSichtbar(s) };
   // Eine Kennnummer ohne Datensatz (gelöscht) zeigt nichts; freie Angaben („Lokaler Datentresor“, „Kalender“) bleiben lesbar.
   if (/^[A-Z]{2,}[-_]\d{3,}/.test(s)) return null;
   return { text: s };
@@ -5021,14 +5025,14 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     {zuGross && file && <section className="card zu-gross-karte" data-zu-gross role="alert" aria-label="Datei zu groß für dieses Gerät"><strong>Die Datei hat {mbText(file.size)}. Dieses Gerät schafft sicher {mbText(grenze.bytes)}.</strong>{verkleinerbar(file) ? <ul><li>Verkleinern behält mindestens 300 dpi.</li><li>Danach liest die Texterkennung beide Fassungen; leidet der Text, wird die kleine verworfen.</li></ul> : <p>Diese Datei besteht nicht aus Fotos und lässt sich nicht verkleinern. Bitte am Rechner ablegen.</p>}{kleinSchritt && <p aria-live="polite" data-verkleinern-schritt>{kleinSchritt}</p>}{kleinFehler && <p className="form-error" data-verkleinern-fehler>{kleinFehler}</p>}<div className="button-row">{verkleinerbar(file) && !kleinFehler && <button type="button" className="button primary" data-verkleinern disabled={kleinLaeuft} onClick={() => void kleinMachen()}>{kleinLaeuft ? "Verkleinert …" : "Verkleinern"}</button>}<button type="button" className="button secondary" data-zu-gross-abbrechen disabled={kleinLaeuft} onClick={() => selectFile(null)}>Abbrechen</button></div></section>}
     {kleinNotiz && <p className="badge success" data-verkleinert>{kleinNotiz}</p>}
     {file && file === initialFile && uebergabeVorschlag && <section className="card" data-uebergabe-vorschlag aria-label="Vorschläge der anderen App">
-      <strong>Vorschläge aus „{uebergabeVorschlag.quelle}“</strong>
+      <strong>{uebergabeVorschlag.quelle === QUELLE_GROSSE_KI ? "Vorschläge von KI" : `Vorschläge aus „${uebergabeVorschlag.quelle}“`}</strong>
       <p>Diese Angaben kommen aus einer anderen App. Prüfe sie selbst; sie bestätigen weder den Inhalt noch die Ablage.</p>
       <dl>{([['lebensbereich', 'Lebensbereich'], ['dokumentart', 'Dokumentenart'], ['vorgang', 'Vorgang'], ['hinweis', 'Hinweis']] as const).map(([key, label]) => uebergabeVorschlag[key] && <div key={key}><dt>{label}</dt><dd>{uebergabeVorschlag[key]}</dd></div>)}</dl>
       <button type="button" className="button secondary" disabled={fremdVerwendet} onClick={() => {
         if (!selbstGewaehlt.current) waehle("");
         if (uebergabeVorschlag.lebensbereich) applyChoice("lifeArea", uebergabeVorschlag.lebensbereich);
         if (uebergabeVorschlag.dokumentart) applyChoice("documentType", uebergabeVorschlag.dokumentart);
-        const hint = [uebergabeVorschlag.vorgang ? `Vorgang laut ${uebergabeVorschlag.quelle}: ${uebergabeVorschlag.vorgang}` : "", uebergabeVorschlag.hinweis].filter(Boolean).join(" · ");
+        const hint = [uebergabeVorschlag.vorgang ? `Vorgang laut ${quelleSichtbar(uebergabeVorschlag.quelle)}: ${uebergabeVorschlag.vorgang}` : "", uebergabeVorschlag.hinweis].filter(Boolean).join(" · ");
         if (hint) setNotes(previous => [previous, hint].filter(Boolean).join(" · "));
         setFremdVerwendet(true);
       }}>{fremdVerwendet ? "Vorschläge im Formular – weiter änderbar" : "Vorschläge in das Formular übernehmen"}</button>

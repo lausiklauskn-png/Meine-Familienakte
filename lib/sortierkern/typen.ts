@@ -2,7 +2,8 @@
 
 export type DateiArt = "pdf" | "bild" | "email" | "office" | "text" | "archiv" | "programm" | "unbekannt";
 
-export type Quelle = "regel" | "gelernt" | "du";
+/** „ki“: aus dem Sortierplan einer großen KI, vom Nutzer mit „Alles übernehmen“ angenommen (Klaus 29.11.2026). */
+export type Quelle = "regel" | "gelernt" | "du" | "ki";
 
 /** Ein erkannter Wert mit Sicherheit und Grund – nie ohne Grund. */
 export type Wert = { wert: string; sicher: boolean; grund: string; quelle: Quelle; vorher?: string };

@@ -43,6 +43,14 @@ test("Organizer: Doppelte bleiben im Ordner, wenn das Gegenstück dort liegt", (
   const ohne = organizerUebernahme(index(liste), [kopie], BEREICHE);
   assert.equal(ohne.doppelt.size, 0, "fehlt das Gegenstück im Ordner, wird die Datei geholt");
 });
+test("Organizer: mit großer KI sortiert (Index „von dir“) gilt als bestätigt, auch eine neue Kategorie", () => {
+  // Datei-Organizer 29.11.2026: was mit „Alles übernehmen“ aus dem Plan einer großen KI kam, steht im Index als „von dir“.
+  const alle = { kategorie: "von dir", schriftstueck: "von dir", absender: "von dir", frist: "von dir" };
+  const r = organizerUebernahme(index([eintrag(brief.name, 1200, { kategorie: "Ehrenamt Musterverein", schriftstueck: "Rechnung", absender: "Musterverein e. V.", frist: "2027-01-15", sicherheit: alle })]), [brief], BEREICHE);
+  const v = r.vorschlaege.get(organizerSchluessel(brief)).vorschlag;
+  assert.equal(v.lebensbereich, "Ehrenamt Musterverein");
+  assert.match(v.hinweis, /von dir bestätigt: Bereich/); assert.doesNotMatch(v.hinweis, /unsicher/);
+});
 test("Organizer: gesperrte Datei kommt mit Warnung", () => {
   const r = organizerUebernahme(index([eintrag(brief.name, 1200, { pruefstand: "auffällig", auffaellig: "Endung passt nicht zum Inhalt" })]), [brief], BEREICHE);
   assert.match(r.vorschlaege.get(organizerSchluessel(brief)).hinweis, /gesperrt: Endung passt nicht zum Inhalt/);

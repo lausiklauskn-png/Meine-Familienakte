@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar } from "../lib/ki-weg.ts";
-import { eingangAuftrag, eingangPlanLesen, fragenLesbar, alsVorschlag, lehrfaelle, QUELLE_GROSSE_KI, kiAblage, direktAblegen, nachVorgang, cent } from "../lib/ki-sortieren-eingang.ts";
+import { eingangAuftrag, eingangPlanLesen, fragenLesbar, alsVorschlag, lehrfaelle, QUELLE_GROSSE_KI, kiAblage, direktAblegen, nachVorgang, cent, fehlendeKennungen, nachforderText, planErgaenzen } from "../lib/ki-sortieren-eingang.ts";
 import { FAMILY_CATEGORIES } from "../lib/family-categories.ts";
 const w = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(w, w, w);
@@ -18,6 +18,7 @@ const a = eingangAuftrag(p, stapel, { personen: ["Mara Testfeld"], stellen: ["Wo
 ok("Hinweg: Firmen und Stellen lesbar", a.text.includes("Stadtwerke Beispielstadt GmbH") && a.text.includes("Wolkenkasse Krankenversicherung"));
 ok("Hinweg: Bereiche der Akte als feste Liste", FAMILY_CATEGORIES.every((b) => a.text.includes(`- ${b}`)) && /"bereich"/.test(a.text));
 ok("Hinweg: keine Dateinamen", !a.text.includes("brief.pdf"));
+ok("Hinweg: Plan mit allen Kennungen verlangt", /jedes Schriftstück genau einmal – alle Kennungen/.test(a.text));
 const tok = Object.keys(a.map).find((k) => a.map[k] === "Mara Testfeld");
 const antwort = "```json\n" + JSON.stringify({ plan: [
   { kennung: "D01", bereich: "Energie & Versorgung", fristen: [{ datum: "2027-01-15", was: "Abschlag zahlen" }], begruendung: `Abschlag für ${tok || "die Kundin"}.`, sicher: "hoch" },
@@ -43,10 +44,27 @@ ok("Lehrfall: Korrektur, ohne Platzhalter", lf[0].geaendert && !JSON.stringify(l
   const ab = kiAblage(p, { ...r2.zeilen[0], wahl: r2.zeilen[0].fach }, a, "brief.pdf", true);
   ok("Alles übernehmen: Bereich, Absender, Person echt, Frist", ab.bereich === "Energie & Versorgung" && ab.absender === "Stadtwerke Beispielstadt GmbH" && (!tok || ab.betrifft.join() === "Mara Testfeld") && ab.fristen[0]?.dueAt === "2027-01-15" && ab.vorgangAnlegen, JSON.stringify(ab));
   ok("Alles übernehmen: erfundene Person verworfen", !ab.betrifft.some((x) => /⟦/.test(x)));
-  ok("„niedrig“ bleibt Vorschlag", direktAblegen(r2.zeilen[0]) && !direktAblegen(r2.zeilen[1]));
+  ok("„niedrig“ ab Werk ohne Haken", direktAblegen(r2.zeilen[0]) && !direktAblegen(r2.zeilen[1]));
+  // Klaus 29.11.: übernommen heißt fertig – auch „niedrig“, einmal angehakt; die Notiz nennt „von KI“, nicht „unsicher“/„Sicherheit“.
+  const ab2 = kiAblage(p, { ...r2.zeilen[1], wahl: r2.zeilen[1].fach }, a, "kasse.pdf");
+  ok("Übernommen = fertig: Notiz „Von KI“, ohne Sicherheit/prüfen", /^Von KI eingeordnet: Gesundheit & Pflege/.test(ab2.notiz) && !/Sicherheit|niedrig|prüfen|unsicher/.test(ab2.notiz + ab.notiz), ab2.notiz);
   const g = nachVorgang(r2.zeilen);
   ok("Nach Vorgang gruppiert, Summen", g.length === 1 && g[0].rein === 120050 && g[0].raus === 8400, JSON.stringify(g.map((x) => [x.vorgang, x.rein, x.raus])));
   ok("Betrag lesen", cent("1.234,56 €") === 123456 && cent("84 EUR") === 8400 && cent("") === null);
+}
+{ // Fehlende nachfordern (Klaus 29.11.): erste Antwort nur mit D01, Nachtrag mit D02 ergänzt
+  const nur1 = "```json\n" + JSON.stringify({ plan: [{ kennung: "D01", bereich: "Energie & Versorgung", sicher: "hoch" }] }) + "\n```";
+  const r1 = eingangPlanLesen(p, nur1, a);
+  const g = new Set(r1.zeilen.map((z) => z.kennung));
+  ok("Nachfordern: D02 fehlt", fehlendeKennungen(a, g).join() === "D02" && fehlendeKennungen(a, new Set()).length === 0 && r1.meldungen.some((m) => /Ohne Plan: 1/.test(m)), r1.meldungen.join(" | "));
+  const t = nachforderText(["D02"]);
+  ok("Nachfordern: Text nennt nur Kennungen", /D02/.test(t) && /JSON/.test(t) && !/Mara|Stadtwerke/.test(t));
+  const nach = "```json\n" + JSON.stringify({ plan: [{ kennung: "D02", bereich: "Versicherungen", sicher: "niedrig" }] }) + "\n```";
+  const r2 = eingangPlanLesen(p, nach, a, g);
+  ok("Nachtrag: keine falsche „Ohne Plan“-Meldung", !r2.meldungen.some((m) => /Ohne Plan/.test(m)), r2.meldungen.join(" | "));
+  const alle = planErgaenzen(r1.zeilen, r2.zeilen);
+  ok("Nachtrag ergänzt die Zeilen", alle.map((z) => z.kennung).sort().join() === "D01,D02" && fehlendeKennungen(a, new Set(alle.map((z) => z.kennung))).length === 0);
+  ok("Nachtrag ersetzt dieselbe Kennung", planErgaenzen(alle, [{ ...r2.zeilen[0], fach: "Archiv" }]).filter((z) => z.kennung === "D02").map((z) => z.fach).join() === "Archiv");
 }
 { // „KI fragt erst nach“ und „Wer ist wer?“ (28.11.)
   const mit = eingangAuftrag(p, stapel, { personen: ["Mara Testfeld"], stellen: [] }, "2026-11-28", true);

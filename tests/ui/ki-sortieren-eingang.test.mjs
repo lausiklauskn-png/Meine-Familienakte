@@ -69,7 +69,7 @@ try {
     soll(lf.length === 2 && lf.some((x) => x.geaendert) && !JSON.stringify(lf).includes("Mara"), lf);
     return "Vorschläge am Eingang, 2 Lehrfälle auf dem Gerät";
   });
-  await step("„Alles übernehmen“: sicher → abgelegt mit Vorgang, „niedrig“ → Vorschlag", async () => {
+  await step("Fehlende nachfordern, „Alles übernehmen“: sicher → abgelegt mit Vorgang, „niedrig“ ohne Haken bleibt", async () => {
     const leiste = page.locator("[data-auswahl-leiste=Eingänge]"); await leiste.waitFor();
     const kiKnopf = leiste.getByRole("button", { name: "Mit großer KI sortieren" }); if (!await kiKnopf.count()) { await leiste.locator("[data-auswahl-alle]").click(); await page.waitForTimeout(300); }
     await leiste.getByRole("button", { name: "Mit großer KI sortieren" }).click();
@@ -83,8 +83,19 @@ try {
     const plan = { plan: [
       { kennung: strom, bereich: "Energie & Versorgung", art: "Rechnung", absender: "Stadtwerke Beispielstadt GmbH", vorgang: "Strom Lindenweg", betrag: "84,00", richtung: "raus", fristen: [{ datum: "2027-01-15", was: "Abschlag zahlen" }], sicher: "hoch" },
       { kennung: kasse, bereich: "Versicherungen", vorgang: "Strom Lindenweg", sicher: "niedrig" }] };
-    await dlg.locator("[data-ki-antwort]").fill("```json\n" + JSON.stringify(plan) + "\n```");
+    // Klaus 29.11.: die KI nennt erst nur eine Kennung – die fehlende wird mit einem Tipp nachgefordert, der Nachtrag kommt dazu.
+    await dlg.locator("[data-ki-antwort]").fill("```json\n" + JSON.stringify({ plan: [plan.plan[0]] }) + "\n```");
     await dlg.locator("[data-ki-lesen]").click();
+    const nf = dlg.locator("[data-ki-nachfordern]"); await nf.waitFor();
+    soll(/\(1\)/.test(await nf.innerText()) && await dlg.locator("[data-ki-zeile]").count() === 1, await nf.innerText());
+    await nf.click(); await page.waitForTimeout(300);
+    const zw = await page.evaluate(() => navigator.clipboard.readText());
+    soll(zw.includes(kasse) && !zw.includes(strom) && !/Mara|Stadtwerke/.test(zw), zw);
+    soll(!(await dlg.locator("[data-ki-antwort]").inputValue()), "Antwortfeld nicht geleert");
+    await dlg.locator("[data-ki-antwort]").fill("```json\n" + JSON.stringify({ plan: [plan.plan[1]] }) + "\n```");
+    await dlg.locator("[data-ki-lesen]").click();
+    soll(await dlg.locator("[data-ki-zeile]").count() === 2 && !await dlg.locator("[data-ki-nachfordern]").count(), "Nachtrag nicht ergänzt");
+    soll(!await dlg.locator(`[data-ki-zeile=${kasse}] input[type=checkbox]`).isChecked(), "„niedrig“ ist angehakt");
     const g = dlg.locator("[data-ki-vorgang='Strom Lindenweg']"); await g.waitFor();
     soll(/raus 84,00/.test(await g.innerText()) && await dlg.locator("[data-ki-niedrig]").count() === 1, await g.innerText());
     await g.locator("[data-ki-vorgang-anlegen]").check();
@@ -94,13 +105,33 @@ try {
     const s = w.find((x) => x.name === "Strom.txt"), k = w.find((x) => x.name === "Kasse.txt");
     const note = await page.locator("[role=status], .notice, [data-notice]").allInnerTexts().catch(() => []);
     soll(s?.status === "Übernommen", { s, k, note }); soll(k?.status !== "Übernommen" && k?.vorschlag?.lebensbereich === "Versicherungen", k);
-    return "1 abgelegt, 1 Vorschlag";
+    return "nachgefordert, 1 abgelegt, 1 Vorschlag";
   });
-  await step("Prüf-Fenster zeigt „Vorschläge aus „große KI““", async () => {
-    const zeile = page.locator(".intake-queue-item", { hasText: "große KI" }).first(); await zeile.waitFor();
+  await step("Prüf-Fenster zeigt „Vorschläge von KI“", async () => {
+    const zeile = page.locator(".intake-queue-item", { hasText: "Vorschläge von KI" }).first(); await zeile.waitFor();
     await zeile.getByRole("button", { name: "Zuordnung prüfen", exact: true }).click();
     const karte = page.locator("[data-uebergabe-vorschlag]"); await karte.waitFor();
-    return soll(/Vorschläge aus „große KI“/.test(await karte.innerText()), await karte.innerText()) && "im Prüf-Fenster";
+    soll(/Vorschläge von KI/.test(await karte.innerText()), await karte.innerText());
+    await page.locator(".modal").filter({ has: karte }).getByRole("button", { name: "Fenster schließen" }).click(); await karte.waitFor({ state: "detached" });
+    return "im Prüf-Fenster";
+  });
+  await step("„niedrig“ angehakt und übernommen = fertig, Notiz „Von KI“", async () => {
+    const leiste = page.locator("[data-auswahl-leiste=Eingänge]"); await leiste.waitFor();
+    const kiKnopf = leiste.getByRole("button", { name: "Mit großer KI sortieren" }); if (!await kiKnopf.count()) { await leiste.locator("[data-auswahl-alle]").click(); await page.waitForTimeout(300); }
+    await leiste.getByRole("button", { name: "Mit großer KI sortieren" }).click();
+    const dlg = page.locator("[data-ki-sortieren]"); await dlg.waitFor();
+    const [dl] = await Promise.all([page.waitForEvent("download"), dlg.locator("[data-ki-datei]").click()]);
+    const t = await readFile(await dl.path(), "utf8"); const kasse = (t.match(/^=== (D\d+) ===$/m) || [])[1];
+    soll(kasse && !/Stadtwerke/.test(t.split("Schriftstücke:").pop()) && (t.match(/^=== D\d+ ===$/gm) || []).length === 1, "Abgelegtes wieder im Auftrag: " + (t.match(/^=== D\d+ ===$/gm) || []).join());
+    await dlg.locator("[data-ki-antwort]").fill("```json\n" + JSON.stringify({ plan: [{ kennung: kasse, bereich: "Versicherungen", sicher: "niedrig" }] }) + "\n```");
+    await dlg.locator("[data-ki-lesen]").click();
+    const box = dlg.locator(`[data-ki-zeile=${kasse}] input[type=checkbox]`); soll(!await box.isChecked(), "„niedrig“ ab Werk angehakt");
+    await box.check(); await dlg.locator("[data-ki-alles]").click(); await dlg.waitFor({ state: "detached" });
+    for (let i = 0; i < 40 && (await eintraege()).some((e) => e.status !== "Übernommen"); i++) await page.waitForTimeout(500);
+    const w = await eintraege(); soll(w.every((e) => e.status === "Übernommen"), w);
+    const notiz = await page.evaluate(async () => { const root = await navigator.storage.getDirectory(); const texte = []; const lauf = async (d) => { for await (const [n, h] of d.entries()) { if (h.kind === "directory") await lauf(h); else if (/\.json$/.test(n)) texte.push(await (await h.getFile()).text()); } }; await lauf(root); return texte.join("\n"); });
+    soll(/Von KI eingeordnet: Versicherungen/.test(notiz), "Notiz „Von KI“ nicht im Register gefunden");
+    return "alle fertig, ohne „bitte prüfen“";
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
