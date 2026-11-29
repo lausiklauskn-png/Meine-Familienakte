@@ -154,11 +154,18 @@ export function festeEinsetzen(text: string, feste: Array<{ token: string; werte
 const KEIN_NAMENSTEIL = new Set(`kontoinhaber kontoinhaberin inhaber inhaberin versicherte versicherter versicherungsnehmer versicherungsnehmerin
 antragsteller antragstellerin unterschrift name vorname nachname familienname geburtsname ehepartner ehepartnerin ehefrau ehemann
 sohn tochter kind vater mutter eltern partner partnerin beteiligte beteiligter halter halterin fahrer fahrerin schuldner schuldnerin
-gläubiger gläubigerin zahler zahlerin mitglied herrn frau familie eheleute`.split(/\s+/).filter(Boolean));
+gläubiger gläubigerin zahler zahlerin mitglied herrn frau familie eheleute
+alle allen aller alles neue neuer neues weitere weiterer viele vielen einige beste bester liebe lieber werte wert werten
+sonstige sonstiges gesamte gesamter erste erster zweite letzte letzter nächste nächster gute guter neu alt alte alter`.split(/\s+/).filter(Boolean));
 
 /** Die einzelnen Wörter mehrteiliger Namen (ab 3 Buchstaben, großgeschrieben, keine Anrede, kein Feld- oder Firmenwort,
  *  nichts, was bleiben darf). */
-export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWoerter: Set<string> = new Set()): string[] {
+// Endungen von Hauptwörtern („Werte“, „Rechnung“, „Gesundheit“) – solche Wörter sind als Namensteil zu riskant.
+const HAUPTWORT_ENDE = /(?:ung|ungen|heit|keit|schaft|tion|ität|nis|tum|ment|ismus|werte|wert|ende|enden)$/i;
+
+/** `text`: ein Wort, das im Text auch kleingeschrieben steht („alle“), ist kein Name – Modul 25 verdeckt ohne Rücksicht auf
+ *  Groß-/Kleinschreibung, so würde aus „auf alle Sofas“ ein Platzhalter. */
+export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWoerter: Set<string> = new Set(), text = ""): string[] {
   const out = new Set<string>();
   for (const name of namen) {
     const teile = name.replace(/⟦[^⟧]*⟧/g, " ").split(/[\s,]+/).filter(Boolean);
@@ -166,7 +173,8 @@ export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWo
     for (const teil of teile) {
       const w = teil.replace(/[.,;:]+$/, "");
       const k = w.toLowerCase();
-      if (w.length < 3 || !/^\p{Lu}\p{Ll}/u.test(w) || istStopp(w) || KEIN_NAMENSTEIL.has(k) || nie.has(k) || nieWoerter.has(k)) continue;
+      if (w.length < 3 || !/^\p{Lu}\p{Ll}/u.test(w) || istStopp(w) || KEIN_NAMENSTEIL.has(k) || HAUPTWORT_ENDE.test(w) || nie.has(k) || nieWoerter.has(k)) continue;
+      if (text && new RegExp(`(?<![\\p{L}\\p{N}@._-])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}@._-])`, "u").test(text)) continue;
       if ([...nie].some((n) => n.split(/\s+/).includes(k))) continue;
       out.add(w);
     }
@@ -227,7 +235,7 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   }
   // Namensteile einzeln (Klaus 29.11.2026, Gerätetest: „Herrn Klaus ⟦NAME-11⟧“ – der Vorname stand allein noch da):
   // jedes Wort eines verdeckten Namens aus mehreren Teilen wird überall im Text verdeckt, auch wo es allein steht.
-  for (const teil of namensTeile([...namen.filter((n) => n.type !== "FIRMA").map((n) => n.value), ...namenAusMap(map)], nie, nieWoerter)) {
+  for (const teil of namensTeile([...namen.filter((n) => n.type !== "FIRMA").map((n) => n.value), ...namenAusMap(map)], nie, nieWoerter, text)) {
     namen.push({ value: teil, type: "NAME" });
   }
   const funde = maskeFunde(text);
@@ -310,6 +318,8 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   t("Vorname vor gelerntem Nachnamen", !frueher.text.includes("Mara") && frueher.text.includes("⟦NAME-11⟧"), frueher.text.replace(/\n/g, " / "));
   const nicht = maskieren(p, "Nach § 37 SGB V 12 Wochen, KW 12, DIN EN 1234, Kfz-Steuer 2026. Die Haus über Nacht. Frau Sonnig grüßt.", { personen: [], stellen: [], nieVerdecken: ["Frau Sonnig"] });
   t("Keine Fehlalarme", !/KENNZEICHEN|ADRESSE/.test(nicht.text) && nicht.text.includes("Haus über") && nicht.text.includes("Sonnig"), nicht.text);
+  const gemein = maskieren(p, "Laborwerte vom 23.10.2026. Alle Werte im Referenzbereich, Rabatt auf alle Sofas. Post an mara.testfeld@example.org, Frau Mara Testfeld.", { personen: [], stellen: [] });
+  t("Allerweltswort wird kein Namensteil", gemein.text.includes("auf alle Sofas") && !gemein.text.includes("Testfeld") && !Object.values(gemein.map).some((v) => /^(?:alle|Alle|Werte)$/.test(v)), gemein.text);
   t("Leck: nur als Wort, auch gebeugt", leckSuchen("Die Annahme liegt vor.", { "⟦NAME-1⟧": "Anna" }) === null && leckSuchen("Brief an Mara Testfelds Bank", { "⟦NAME-1⟧": "Mara Testfeld" }) === "Mara Testfeld" && leckSuchen("Gruß Anna", { "⟦NAME-1⟧": "Anna" }) === "Anna", "„Annahme“ ist kein Leck, „Testfelds“ schon");
   t("Umlaute der Texterkennung", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b, Haus über") === "Märchenweg14, Ärmelweg 4b, Haus über", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b"));
   return tests;
