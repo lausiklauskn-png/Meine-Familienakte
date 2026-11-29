@@ -14,12 +14,12 @@ import type { UebergabeVorschlag } from "./uebergabe-vorschlaege.ts";
 
 export const QUELLE_GROSSE_KI = "große KI";
 
-export type EingangStueck = { id: string; name: string; text: string };
+export type EingangStueck = { id: string; name: string; text: string; datei?: File };
 export type EingangAuftrag = { id: string; text: string; map: Record<string, string>; idVon: Record<string, string>; fassung: Record<string, string>; zurueckgehalten: number };
 
 const kennung = (i: number) => `D${String(i + 1).padStart(2, "0")}`;
 
-export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], profil: MaskeProfil, heute = new Date().toISOString().slice(0, 10)): EingangAuftrag {
+export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], profil: MaskeProfil, heute = new Date().toISOString().slice(0, 10), rueckfragen = false): EingangAuftrag {
   const firmen = [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])];
   const fs = firmenSchuetzen(firmen);
   const p2: MaskeProfil = { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] };
@@ -34,8 +34,13 @@ export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], pr
     idVon[k] = s.id; fassung[k] = fs.zurueck(r.text);
   });
   const id = `E${Date.now().toString(36).toUpperCase()}`;
-  const text = sortierAuftrag(Object.entries(fassung).map(([k, t]) => ({ kennung: k, text: t })), { faecher: FAMILY_CATEGORIES, wort: "Bereich", heute, auftragId: id });
+  const text = sortierAuftrag(Object.entries(fassung).map(([k, t]) => ({ kennung: k, text: t })), { faecher: FAMILY_CATEGORIES, wort: "Bereich", heute, auftragId: id, rueckfragen });
   return { id, text, map, idVon, fassung, zurueckgehalten: zurueck };
+}
+
+/** „Wer ist wer?“: Fragen der KI mit den echten Angaben lesbar machen (nur auf dem Gerät). */
+export function fragenLesbar(p: Pseudonymisierer, fragen: string, a: EingangAuftrag): string {
+  return zurueckfuehren(p, fragen, a.map).text.replace(/^⟦PSEUDONYMISIERT v1⟧\s*/, "");
 }
 
 export type EingangPlanZeile = PlanEintrag & { eingangId: string; begruendungEcht: string; vorgangEcht: string };

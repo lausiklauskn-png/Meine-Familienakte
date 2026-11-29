@@ -19,13 +19,13 @@ try {
   })).split(",")[1], "base64");
   await step("„Mit KI arbeiten“ → Unterlage bearbeiten → Foto wählen: Texterkennung liest es", async () => {
     await page.locator(".ki-fab").click();
-    await page.locator("button[role=radio]", { hasText: "Unterlage bearbeiten" }).click();
+    await page.locator("[data-ki-zweck=doku]").click();
     await page.locator(".ki-datei input[type=file]").setInputFiles([{ name: "Brief_Foto_erfunden.png", mimeType: "image/png", buffer: foto }]);
     await page.locator("p.fine-print", { hasText: "per Texterkennung gelesen" }).waitFor({ timeout: 90000 });
   });
   await step("Vorschau „Das sieht die KI“: Text aus dem Foto, der Name unkenntlich", async () => {
     await page.locator("textarea").first().fill("Bitte fasse den Brief kurz zusammen.");
-    const vorschau = await page.locator(".edit-prompt-preview textarea").inputValue();
+    const vorschau = await page.locator("[data-ki-sieht-text]").inputValue();
     if (!/Bewohnerparkausweis/i.test(vorschau)) throw new Error(vorschau.replace(/\s+/g, " ").slice(0, 300));
     if (/Flinkfuss/.test(vorschau)) throw new Error("Name im Klartext: " + vorschau.replace(/\s+/g, " ").slice(0, 300));
     return vorschau.replace(/\s+/g, " ").match(/Herr[^,]{0,40}/)?.[0] || "gelesen";

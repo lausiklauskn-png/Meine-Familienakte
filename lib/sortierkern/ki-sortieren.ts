@@ -43,7 +43,9 @@ export type PlanEintrag = { kennung: string; fach: string; zweitfach?: string; f
 export type PlanErgebnis = { eintraege: PlanEintrag[]; meldungen: string[]; fehlen: string[] };
 
 export type SortierStueck = { kennung: string; text: string };
-export type AuftragOptionen = { faecher?: readonly string[]; wort?: "Fach" | "Bereich"; heute?: string; auftragId?: string; maxZeichen?: number };
+export type AuftragOptionen = { faecher?: readonly string[]; wort?: "Fach" | "Bereich"; heute?: string; auftragId?: string; maxZeichen?: number;
+  /** Klaus 28.11.: die KI soll bei Unklarem erst nachfragen und den Plan erst nach den Antworten schicken. */
+  rueckfragen?: boolean };
 
 const UNSICHTBAR = /[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]|[\u{E0000}-\u{E007F}]/gu;
 const STEUER = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -68,7 +70,8 @@ export function sortierAuftrag(stuecke: SortierStueck[], o: AuftragOptionen = {}
     "", "Fachregel: Die Sache entscheidet, nicht der Absender. Passt ein Schriftstück in zwei, gilt:",
     ...FACHREGEL.map((r, i) => `${i + 1}. ${r.fall} → ${r.fach}, zweites: ${r.zweitfach}`), FACHREGEL_RESTE,
     "", "Arten (nur diese):", ...KI_ARTEN.map((a) => `- ${a}`),
-    "", "Antwort: nur ein JSON-Block, sonst nichts:", "```json",
+    ...(o.rueckfragen ? ["", "Erst nachfragen: Ist dir bei einzelnen Schriftstücken etwas unklar (Fach, Art, Frist, Vorgang, ob doppelt), stelle zuerst höchstens 8 kurze, nummerierte Fragen, jeweils mit der Kennung (z. B. „D07: …“), und warte auf meine Antworten. Platzhalter bleiben Platzhalter. Ist nichts unklar, gleich den Plan.", "Nach meinen Antworten (oder wenn nichts unklar ist):"] : []),
+    "", o.rueckfragen ? "Antwort: nur ein JSON-Block mit dem ganzen Plan, sonst nichts:" : "Antwort: nur ein JSON-Block, sonst nichts:", "```json",
     `{"plan":[{"kennung":"D01","${feld}":"…","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"…","fristen":[{"datum":"JJJJ-MM-TT","was":"…"}],"art":"…","absender":"…","vorgang":"…","betrifft":["⟦NAME-1⟧"],"betrag":"0,00","richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`, "```",
     "", "Schriftstücke:");
   for (const s of stuecke) {

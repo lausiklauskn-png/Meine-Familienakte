@@ -1,19 +1,32 @@
-import { workspaceName, workspaceStorage } from "../lib/demo-workspace.ts";
+import { workspaceStorage } from "../lib/demo-workspace.ts";
 import { useEffect, useMemo, useState } from "react";
-import { Copy, ExternalLink, FileText, Sparkles, Undo2, Upload, X } from "lucide-react";
+import { Copy, Download, FileText, Undo2, Upload, X } from "lucide-react";
 import { DictationButton, InfoPopover, SuchFeld } from "./ui-controls";
 import { loadPdfJs, pdfText } from "./file-viewer";
 import { ocrZeilen } from "./wfpdf-kern";
 import { inventoryTextHint, type LocalDocument } from "./local-vault";
-import { auftragAnonym, KI_ZIELE, oeffnenAdresse, sitzungGueltig, zurueckSetzen, type Anonymisiert, type KiArt, type KiZiel, type Pseudonymisierer } from "../lib/ki-auftrag";
+import type { Pseudonymisierer } from "../lib/ki-auftrag";
+import type { MaskeProfil } from "../lib/maske";
+import { kiWegAuftrag, kiWegZurueck, fragenKlar, KI_ZWECKE, type KiZweck } from "../lib/ki-weg";
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
 type ActionState = "pending" | "success" | "failed";
 type Gewaehlt = { key: string; titel: string; text: string; lesbar: boolean; ocr?: boolean };
 
-const SITZUNGEN_KEY = "familienakte_ki_sitzungen_v1";
-const WAHL_KEY = "familienakte_ki_wahl_v1";
-const MAX_DOKUMENTE = 5;
+const WAHL_KEY = "familienakte_ki_zweck_v1";
+const RUECK = "fa-ki-rueckfragen";
+const MAX_DOKUMENTE = 12;
+const ZIELE = [
+  { name: "Claude", url: "https://claude.ai/new" },
+  { name: "ChatGPT", url: "https://chatgpt.com/" },
+  { name: "Gemini", url: "https://gemini.google.com/app" },
+];
+const ZWECK_REIHE: KiZweck[] = ["brief", "email", "sortieren", "doku", "app"];
+/** Ergebnis zurück in das Feld, aus dem ✦ geöffnet wurde (React-gesteuert: über den Setter des Elements und ein input-Ereignis). */
+function insFeld(el: HTMLTextAreaElement | HTMLInputElement, text: string) {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set?.call(el, text);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
 
 function lesen<T>(key: string, vorgabe: T): T { try { return { ...vorgabe, ...JSON.parse(workspaceStorage.getItem(key) || "{}") }; } catch { return vorgabe; } }
 function schreiben(key: string, wert: unknown) { try { workspaceStorage.setItem(key, JSON.stringify(wert)); } catch { /* ohne Speicher geht es weiter */ } }
@@ -50,37 +63,34 @@ export async function dokumentText(file: File): Promise<string> {
   return (await inventoryTextHint(file)).textHint;
 }
 
-/** Fenster „Mit KI arbeiten“ (Klaus 2026-10-31): App ändern ohne Unterlagen, oder ausgewählte Unterlagen bearbeiten.
- *  Hinaus geht nur, was in „Das sieht die KI“ steht — unkenntlich gemacht über Modul 25; der Rückweg setzt die Klartexte
- *  auf dem Gerät wieder ein. */
-export function KiAuftragDialog({ seiteId, seite, initialRequest, documents, namen, readDocument, onSaveAnswer, onClose, onNotice, onStateChange }: {
-  seiteId: string; seite: string; initialRequest?: string;
-  documents: LocalDocument[]; namen: string[];
+/** Fenster „Mit KI arbeiten“ (✦): derselbe Weg zur KI wie „Mit großer KI sortieren“ und das Pseudo-Fenster (Klaus 28.11.2026).
+ *  Ein Feld (wofür: Brief, E-Mail, Sortieren, Dokumentation, App), Unterlagen D01, D02 … in einem Auftrag, pseudonymisiert über
+ *  die Maske (Firmen lesbar), Klick zur KI oder „Als Datei“, Antwort einfügen → Rückweg-Prüfung → echte Angaben zurück ins Feld,
+ *  aus dem ✦ geöffnet wurde, sonst kopieren oder als Entwurf. */
+export function KiAuftragDialog({ seite, initialRequest, documents, profil, zielFeld, readDocument, onSaveAnswer, onClose, onNotice, onStateChange }: {
+  seiteId?: string; seite: string; initialRequest?: string;
+  documents: LocalDocument[]; profil: MaskeProfil; zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
   onSaveAnswer: (file: File) => void;
   onClose: () => void; onNotice: (n: Notice) => void; onStateChange: (s: ActionState) => void;
 }) {
-  const start = lesen(WAHL_KEY, { ziel: "chatgpt" as KiZiel });
-  const [ziel, setZiel] = useState<KiZiel>(KI_ZIELE[start.ziel] ? start.ziel : "chatgpt");
-  const [art, setArt] = useState<KiArt>("app");
+  const feldText = zielFeld?.isConnected ? zielFeld.value.trim() : "";
+  const [zweck, setZweck] = useState<KiZweck>(() => { const z = lesen(WAHL_KEY, { zweck: "brief" as KiZweck }).zweck; return KI_ZWECKE[z] ? z : "brief"; });
   const [wunsch, setWunsch] = useState(initialRequest || "");
   const [suche, setSuche] = useState("");
-  const [gewaehlt, setGewaehlt] = useState<Gewaehlt[]>([]);
+  const [gewaehlt, setGewaehlt] = useState<Gewaehlt[]>(() => feldText ? [{ key: "feld", titel: "Text aus dem Feld", text: feldText, lesbar: true }] : []);
   const [lade, setLade] = useState(false);
-  const [sitzungen, setSitzungen] = useState<Record<string, string>>(() => lesen(SITZUNGEN_KEY, {} as Record<string, string>));
-  const [sitzungNeu, setSitzungNeu] = useState("");
-  const [gemerkteNehmen, setGemerkteNehmen] = useState(true);
+  const [rueckfragen, setRueckfragen] = useState(() => { try { return localStorage.getItem(RUECK) !== "aus"; } catch { return true; } });
+  const [fragen, setFragen] = useState("");
   const [antwort, setAntwort] = useState("");
-  const [zurueck, setZurueck] = useState("");
-  const [map, setMap] = useState<Record<string, string>>({});
-  const sitzKey = `${ziel}:${seiteId}`;
-  const gemerkt = sitzungen[sitzKey] || "";
+  const [zurueck, setZurueck] = useState<{ text: string; meldungen: string[]; offen: string[] } | null>(null);
   const p = pseudo();
 
-  useEffect(() => { schreiben(WAHL_KEY, { ziel }); }, [ziel]);
+  useEffect(() => { schreiben(WAHL_KEY, { zweck }); }, [zweck]);
+  const rueckfragenSetzen = (b: boolean) => { setRueckfragen(b); try { localStorage.setItem(RUECK, b ? "an" : "aus"); } catch { /* nur für diese Sitzung */ } };
 
-  const namenAlle = namen;
-  const anon: Anonymisiert | null = useMemo(() => (p ? auftragAnonym(p, art, seite, wunsch, gewaehlt.filter((g) => g.lesbar).map((g) => ({ titel: g.titel, text: g.text })), namenAlle) : null), [p, art, seite, wunsch, gewaehlt, namenAlle]);
+  const stuecke = useMemo(() => gewaehlt.filter((g) => g.lesbar).map((g) => ({ titel: g.titel, text: g.text })), [gewaehlt]);
+  const auftrag = useMemo(() => (p ? kiWegAuftrag(p, { zweck, wunsch, stuecke, profil, rueckfragen, seite }) : null), [p, zweck, wunsch, stuecke, profil, rueckfragen, seite]);
 
   const treffer = useMemo(() => {
     const q = suche.trim().toLocaleLowerCase("de");
@@ -104,84 +114,84 @@ export function KiAuftragDialog({ seiteId, seite, initialRequest, documents, nam
       onNotice({ kind: "error", text: `„${titel}“ konnte nicht gelesen werden: ${(e as Error).message}` });
     } finally { setLade(false); }
   };
+  const dateienHinzu = async (files: File[]) => { for (const f of files) await hinzu(`datei:${f.name}:${f.size}`, f.name, async () => f); };
 
   const kopieren = async (text: string, meldung: string) => {
     try { await navigator.clipboard.writeText(text); onStateChange("success"); onNotice({ kind: "success", text: meldung }); return true; }
-    catch { onStateChange("failed"); onNotice({ kind: "error", text: "Der Auftrag konnte nicht automatisch kopiert werden. Bitte markiere den Text und kopiere ihn von Hand." }); return false; }
+    catch { onStateChange("failed"); onNotice({ kind: "error", text: "Der Auftrag konnte nicht automatisch kopiert werden. Bitte markiere den Text unter „Was sieht die KI?“ und kopiere ihn von Hand." }); return false; }
   };
-
-  const bereit = Boolean(anon) && !anon?.leck && wunsch.trim().length > 0 && (art === "app" || gewaehlt.some((g) => g.lesbar));
-
-  const oeffnen = async () => {
-    if (!anon || !bereit) return;
-    const sitzung = gemerkteNehmen && gemerkt ? gemerkt : undefined;
-    const { url, textInAdresse } = oeffnenAdresse(ziel, anon.text, sitzung);
-    if (art === "dokument") { setMap(anon.map); try { sessionStorage.setItem(workspaceName("familienakte_ki_map"), JSON.stringify(anon.map)); } catch { /* nur im Fenster */ } }
-    if (!textInAdresse) await kopieren(anon.text, `Auftrag kopiert. In ${KI_ZIELE[ziel].name} ins Eingabefeld einfügen.`);
-    const fenster = window.open(url, "_blank", "noopener");
-    if (!fenster && textInAdresse) onNotice({ kind: "info", text: "Das Fenster wurde nicht geöffnet (Internet aus oder vom Browser blockiert). Der Auftrag kann kopiert werden." });
-    else onStateChange("success");
+  const bereit = Boolean(auftrag) && !auftrag?.leck && (zweck === "sortieren" ? stuecke.length > 0 : wunsch.trim().length > 0 || stuecke.length > 0);
+  const zurKi = async (url?: string) => {
+    if (!auftrag || !bereit) return;
+    await kopieren(auftrag.text, "Auftrag kopiert – bei der KI einfügen und senden, dann die Antwort hier einfügen.");
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
   };
-
-  const sitzungMerken = () => {
-    if (!sitzungGueltig(sitzungNeu, ziel)) { onNotice({ kind: "error", text: `Das ist kein Link zu ${KI_ZIELE[ziel].name}. Erwartet: ${KI_ZIELE[ziel].hosts.map((h) => `https://${h}/…`).join(" oder ")}` }); return; }
-    const neu = { ...sitzungen, [sitzKey]: sitzungNeu.trim() };
-    setSitzungen(neu); schreiben(SITZUNGEN_KEY, neu); setSitzungNeu(""); setGemerkteNehmen(true);
-    onNotice({ kind: "success", text: `Sitzung für „${seite}“ gemerkt.` });
+  const alsDatei = () => {
+    if (!auftrag || !bereit) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([auftrag.text], { type: "text/markdown;charset=utf-8" }));
+    a.download = `KI-Auftrag-${auftrag.id}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
-  const sitzungVergessen = () => { const neu = { ...sitzungen }; delete neu[sitzKey]; setSitzungen(neu); schreiben(SITZUNGEN_KEY, neu); };
-
-  const zuordnung = Object.keys(map).length ? map : (() => { try { return JSON.parse(sessionStorage.getItem(workspaceName("familienakte_ki_map")) || "{}"); } catch { return {}; } })();
-  const rueckweg = () => { if (p) setZurueck(zurueckSetzen(p, antwort, zuordnung)); };
-  const ablegen = () => {
-    const titel = `KI-Ergebnis ${seite} ${new Date().toISOString().slice(0, 10)}.txt`;
-    onSaveAnswer(new File([zurueck], titel, { type: "text/plain" }));
+  const rueckweg = () => { if (p && auftrag) setZurueck(kiWegZurueck(p, antwort, auftrag)); };
+  const insZiel = () => { if (zielFeld?.isConnected && zurueck) { insFeld(zielFeld, zurueck.text); onNotice({ kind: "success", text: "Ergebnis ins Feld übernommen." }); onClose(); } };
+  const alsEntwurf = () => {
+    if (!zurueck) return;
+    onSaveAnswer(new File([zurueck.text], `KI-Ergebnis ${KI_ZWECKE[zweck].name} ${new Date().toISOString().slice(0, 10)}.txt`, { type: "text/plain" }));
     onClose();
   };
+  const mitUnterlagen = zweck !== "app";
+  const zahl = auftrag ? Object.keys(auftrag.map).length : 0;
 
-  const funde = anon ? Object.entries(anon.funde.reduce<Record<string, number>>((acc, f) => { acc[f.type] = (acc[f.type] || 0) + 1; return acc; }, {})) : [];
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div className="modal edit-dialog ki-dialog" role="dialog" aria-modal="true" aria-labelledby="ki-title" data-ki-weg>
+    <div className="modal-head"><div><span className="ui-heading-help"><h2 id="ki-title">Mit KI arbeiten</h2><InfoPopover label="Mit KI arbeiten erklären" text="Du schreibst oder sprichst deinen Wunsch und nimmst Unterlagen dazu. Namen, Anschriften und Nummern werden zu Platzhaltern, Firmen und Stellen bleiben lesbar. Ein Tipp auf die KI kopiert den Auftrag und öffnet die Seite. Die Antwort fügst du hier ein; die echten Angaben kommen nur auf diesem Gerät zurück. „KI fragt erst nach“: antworte dort mit den Platzhaltern, nicht mit Namen."/></span><span className="ki-seite">Seite: <strong>{seite}</strong></span></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
 
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div className="modal edit-dialog ki-dialog" role="dialog" aria-modal="true" aria-labelledby="ki-title">
-    <div className="modal-head"><div><span className="badge success">Ohne kostenpflichtige API</span><span className="ui-heading-help"><h2 id="ki-title">Mit KI arbeiten</h2><InfoPopover label="Mit KI arbeiten erklären" text="Du beschreibst deinen Wunsch. Die Familienakte baut daraus einen Auftrag, macht Namen, Anschriften, Geburtsdaten, IBAN, Telefon, E-Mail, Vertrags- und Versichertennummern unkenntlich und öffnet die gewählte KI. Die Zuordnung der Platzhalter bleibt auf diesem Gerät."/></span></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
+    <div className="ki-zeile" role="radiogroup" aria-label="Wofür">{ZWECK_REIHE.map((z) => <button key={z} type="button" role="radio" aria-checked={zweck === z} className={`ki-wahl ${zweck === z ? "aktiv" : ""}`} onClick={() => setZweck(z)} data-ki-zweck={z}>{KI_ZWECKE[z].name}</button>)}</div>
 
-    <div className="ki-zeile" role="radiogroup" aria-label="KI wählen">{(Object.keys(KI_ZIELE) as KiZiel[]).map((z) => <button key={z} type="button" role="radio" aria-checked={ziel === z} className={`ki-wahl ${ziel === z ? "aktiv" : ""}`} onClick={() => setZiel(z)} title={KI_ZIELE[z].hinweis}>{KI_ZIELE[z].name}</button>)}</div>
-    <div className="ki-zeile" role="radiogroup" aria-label="Art des Auftrags">
-      <button type="button" role="radio" aria-checked={art === "app"} className={`ki-wahl ${art === "app" ? "aktiv" : ""}`} onClick={() => setArt("app")}><Sparkles size={15}/> App ändern</button>
-      <button type="button" role="radio" aria-checked={art === "dokument"} className={`ki-wahl ${art === "dokument" ? "aktiv" : ""}`} onClick={() => setArt("dokument")}><FileText size={15}/> Unterlage bearbeiten</button>
-      <span className="ki-seite">Seite: <strong>{seite}</strong></span>
-    </div>
-    <p className="fine-print">{art === "app" ? "Es gehen keine Unterlagen mit. Die KI baut nur an der App." : "Nur die gewählten Unterlagen gehen mit, unkenntlich gemacht. Alle anderen bleiben auf dem Gerät."}</p>
+    <label><span>{KI_ZWECKE[zweck].frage}</span><div className="dictation-field"><textarea rows={4} value={wunsch} onChange={(event) => setWunsch(event.target.value)} data-ki-wunsch/><DictationButton value={wunsch} onChange={setWunsch} label="Wunsch"/></div></label>
 
-    <label><span>{art === "app" ? "Was soll an der App geändert werden?" : "Was soll mit der Unterlage passieren?"}</span><div className="dictation-field"><textarea rows={4} value={wunsch} onChange={(event) => setWunsch(event.target.value)} placeholder={art === "app" ? "Zum Beispiel: Ergänze im Bereich Fahrzeuge einen Unterpunkt für TÜV-Termine." : "Zum Beispiel: Schreibe eine höfliche Antwort auf dieses Schreiben und bitte um Fristverlängerung."}/><DictationButton value={wunsch} onChange={setWunsch} label="Wunsch"/></div></label>
-
-    {art === "dokument" && <div className="ki-dokumente">
+    {mitUnterlagen && <div className="ki-dokumente">
       <div className="ki-zeile"><SuchFeld className="ki-suche-feld" lupe value={suche} onChange={setSuche} placeholder="Unterlage suchen …" ariaLabel="Unterlage suchen" speechLabel="Unterlagensuche" inputProps={{ className: "ki-suche" }}/>
-        <label className="button secondary ki-datei"><Upload size={16}/> Datei wählen<input type="file" hidden accept=".pdf,.txt,.eml,.docx,.doc,.msg,text/*,image/*" onChange={(event) => { const f = event.target.files?.[0]; if (f) void hinzu(`datei:${f.name}:${f.size}`, f.name, async () => f); event.target.value = ""; }}/></label></div>
-      <ul className="ki-liste" aria-label="Unterlagen der Akte">{treffer.map((d) => { const an = gewaehlt.some((g) => g.key === d.id); return <li key={d.id}><label><input type="checkbox" checked={an} disabled={lade} onChange={() => void hinzu(d.id, d.originalName, () => readDocument(d.id))}/> <span>{d.originalName}</span><small>{d.category}{d.documentDate ? ` · ${d.documentDate}` : ""}</small></label></li>; })}
-        {!treffer.length && <li className="fine-print">Keine Unterlage gefunden.</li>}</ul>
-      {gewaehlt.length > 0 && <p className="fine-print">Gewählt: {gewaehlt.map((g) => `${g.titel}${g.lesbar ? g.ocr ? " (per Texterkennung gelesen — bitte in der Vorschau prüfen)" : "" : " (kein lesbarer Text, geht nicht mit)"}`).join(" · ")}</p>}
-      <p className="fine-print">Gelesen wird der Text von PDF (Textebene), Word, E-Mail und Textdateien. Fotos und gescannte Seiten ohne Text gehen nicht mit.</p>
+        <label className="button secondary ki-datei"><Upload size={16}/> Dateien hinzufügen<input type="file" hidden multiple accept=".pdf,.txt,.eml,.docx,.doc,.msg,text/*,image/*" onChange={(event) => { const f = [...(event.target.files || [])]; event.target.value = ""; void dateienHinzu(f); }}/></label></div>
+      {suche.trim() && <ul className="ki-liste" aria-label="Unterlagen der Akte">{treffer.map((d) => { const an = gewaehlt.some((g) => g.key === d.id); return <li key={d.id}><label><input type="checkbox" checked={an} disabled={lade} onChange={() => void hinzu(d.id, d.originalName, () => readDocument(d.id))}/> <span>{d.originalName}</span><small>{d.category}{d.documentDate ? ` · ${d.documentDate}` : ""}</small></label></li>; })}
+        {!treffer.length && <li className="fine-print">Keine Unterlage gefunden.</li>}</ul>}
+      {gewaehlt.length > 0 && <p className="fine-print" data-ki-stuecke>{gewaehlt.map((g, i) => `D${String(i + 1).padStart(2, "0")} ${g.titel}${g.lesbar ? g.ocr ? " (per Texterkennung gelesen — bitte prüfen)" : "" : " (kein lesbarer Text, geht nicht mit)"}`).join(" · ")}</p>}
     </div>}
 
-    <div className="ki-sitzung"><strong>Sitzung</strong>
-      {gemerkt ? <><label><input type="radio" checked={gemerkteNehmen} onChange={() => setGemerkteNehmen(true)}/> Gemerkte Sitzung für „{seite}“</label><label><input type="radio" checked={!gemerkteNehmen} onChange={() => setGemerkteNehmen(false)}/> Neue Sitzung</label><button type="button" className="text-link" onClick={sitzungVergessen}>vergessen</button></>
-        : <span className="fine-print">Neue Sitzung. Einen Sitzungs-Link für diese Seite kannst du unten merken.</span>}
-      <div className="ki-zeile"><input value={sitzungNeu} onChange={(event) => setSitzungNeu(event.target.value)} placeholder={`Link einer ${KI_ZIELE[ziel].name}-Sitzung einfügen`} aria-label="Sitzungs-Link"/><button type="button" className="button secondary" onClick={sitzungMerken} disabled={!sitzungNeu.trim()}>Merken</button></div>
+    <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={rueckfragen} onChange={(e) => rueckfragenSetzen(e.target.checked)} data-ki-rueckfragen/> KI fragt erst nach</label>
+    {!p && <p className="fine-print">Der Baustein zum Unkenntlichmachen ist nicht geladen. Ohne ihn geht nichts hinaus.</p>}
+    {auftrag?.leck && <p className="fine-print" data-ki-leck>Achtung: „{auftrag.leck}“ steht noch im Klartext, so geht nichts hinaus.</p>}
+    {auftrag && auftrag.zurueckgehalten.length > 0 && <p className="fine-print">Zurückgehalten: {auftrag.zurueckgehalten.join(", ")}</p>}
+    <div className="modal-actions" data-ki-wege style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
+      {ZIELE.map((z) => <button key={z.name} type="button" className="button secondary" disabled={!bereit} onClick={() => void zurKi(z.url)} data-ki-ziel={z.name}><Copy size={15}/> {z.name}</button>)}
+      <button type="button" className="button secondary" disabled={!auftrag || Boolean(auftrag.leck)} onClick={() => auftrag && void kopieren(auftrag.text, "Auftrag kopiert – bei der KI einfügen und senden.")} data-ki-kopieren><Copy size={15}/> Auftrag kopieren</button>
+      <button type="button" className="button secondary" disabled={!bereit} onClick={alsDatei} data-ki-datei><Download size={15}/> Als Datei</button>
     </div>
 
-    <div className="edit-prompt-preview"><strong>Das sieht die KI</strong>
-      {anon ? <textarea readOnly rows={6} value={anon.text} onFocus={(event) => event.currentTarget.select()}/> : <p className="fine-print">Der Baustein zum Unkenntlichmachen ist nicht geladen. Ohne ihn geht nichts hinaus.</p>}
-      {anon && <p className="fine-print" data-ki-funde>{funde.length ? `Unkenntlich gemacht: ${funde.map(([t, n]) => `${n} × ${t}`).join(", ")}` : "Nichts zum Unkenntlichmachen gefunden."}{anon.leck ? ` · Achtung: „${anon.leck}“ steht noch im Klartext, so geht nichts hinaus.` : ""}</p>}
-    </div>
-    <p className="fine-print">Hier wird keine API verwendet. Erst in {KI_ZIELE[ziel].name} entscheidest du, ob du den Auftrag absendest. Was ein Name ist, erkennt die Familienakte aus den Personen, Firmen und Objekten der Akte und nach Mustern — prüfe die Vorschau.</p>
-    <div className="modal-actions"><button type="button" className="button secondary" disabled={!anon || Boolean(anon.leck)} onClick={() => anon && void kopieren(anon.text, `Auftrag kopiert. Öffne jetzt ${KI_ZIELE[ziel].name} und füge ihn dort ein.`)}><Copy size={17}/> Auftrag kopieren</button><button type="button" className="button primary" disabled={!bereit} onClick={() => void oeffnen()}><ExternalLink size={17}/> In {KI_ZIELE[ziel].name} öffnen</button></div>
-
-    {art === "dokument" && <div className="ki-rueckweg"><strong><Undo2 size={16}/> Rückweg</strong>
-      <p className="fine-print">Antwort der KI hier einfügen. Die Platzhalter werden auf diesem Gerät wieder durch die echten Angaben ersetzt.</p>
-      <textarea rows={4} value={antwort} onChange={(event) => setAntwort(event.target.value)} placeholder="Antwort aus der KI-Sitzung einfügen …" aria-label="Antwort der KI"/>
-      <div className="modal-actions"><button type="button" className="button secondary" disabled={!antwort.trim() || !p || !Object.keys(zuordnung).length} onClick={rueckweg}>Echte Angaben einsetzen</button></div>
-      {zurueck && <><textarea readOnly rows={5} value={zurueck} aria-label="Ergebnis mit echten Angaben"/>
-        <div className="modal-actions"><button type="button" className="button secondary" onClick={() => void kopieren(zurueck, "Ergebnis kopiert.")}><Copy size={17}/> Kopieren</button><button type="button" className="button primary" onClick={ablegen}><FileText size={17}/> In die Eingangszentrale</button></div></>}
+    {auftrag && <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
+      <details className="edit-prompt-preview" style={{ flex: "1 1 260px", minWidth: 0 }} data-ki-sieht>
+        <summary>Was sieht die KI?</summary>
+        <textarea readOnly rows={8} value={auftrag.text} onFocus={(event) => event.currentTarget.select()} aria-label="Das sieht die KI" style={{ width: "100%", fontFamily: "ui-monospace, monospace", fontSize: 12 }} data-ki-sieht-text/>
+      </details>
+      {zahl > 0 && <details style={{ flex: "1 1 260px", minWidth: 0 }} data-ki-wer>
+        <summary>Wer ist wer? ({zahl})</summary>
+        <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{Object.entries(auftrag.map).sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true })).map(([t, w]) => <li key={t}><code>{t}</code> = {w}</li>)}</ul>
+        <label>Fragen der KI hier einfügen – sie erscheinen mit den echten Angaben<textarea rows={3} value={fragen} onChange={(e) => setFragen(e.target.value)} data-ki-fragen/></label>
+        {fragen.trim() && p && <p style={{ whiteSpace: "pre-wrap" }} data-ki-fragen-klar>{fragenKlar(p, fragen, auftrag)}</p>}
+        <p className="fine-print">Bei der KI antwortest du mit den Platzhaltern, nicht mit den Namen.</p>
+      </details>}
     </div>}
+
+    <div className="ki-rueckweg"><strong><Undo2 size={16}/> Antwort der KI</strong>
+      <textarea rows={4} value={antwort} onChange={(event) => setAntwort(event.target.value)} placeholder="Antwort hier einfügen …" aria-label="Antwort der KI" data-ki-antwort/>
+      <div className="modal-actions"><button type="button" className="button secondary" disabled={!antwort.trim() || !p || !auftrag} onClick={rueckweg} data-ki-zurueck>Echte Angaben einsetzen</button></div>
+      {zurueck && <>
+        {zurueck.meldungen.length > 0 && <ul className="fine-print" data-ki-meldungen>{zurueck.meldungen.slice(0, 8).map((m, i) => <li key={i}>{m}</li>)}</ul>}
+        {zurueck.offen.length > 0 && <p className="fine-print">Unbekannte Platzhalter: {zurueck.offen.join(", ")}</p>}
+        <textarea rows={6} value={zurueck.text} onChange={(e) => setZurueck({ ...zurueck, text: e.target.value })} aria-label="Ergebnis mit echten Angaben" data-ki-ergebnis/>
+        <div className="modal-actions">
+          {zielFeld?.isConnected && <button type="button" className="button primary" onClick={insZiel} data-ki-ins-feld>Ins Feld übernehmen</button>}
+          <button type="button" className="button secondary" onClick={() => void kopieren(zurueck.text, "Ergebnis kopiert.")}><Copy size={17}/> Kopieren</button>
+          <button type="button" className={zielFeld?.isConnected ? "button secondary" : "button primary"} onClick={alsEntwurf} data-ki-entwurf><FileText size={17}/> Als Entwurf ablegen</button></div></>}
+    </div>
   </div></div>;
 }

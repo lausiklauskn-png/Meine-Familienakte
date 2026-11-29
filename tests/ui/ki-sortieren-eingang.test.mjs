@@ -53,6 +53,12 @@ try {
     await dlg.locator("[data-ki-lesen]").click();
     soll(await dlg.locator("[data-ki-zeile]").count() === 2);
     const m = await dlg.locator("[data-ki-meldungen]").innerText(); soll(/D07/.test(m) && /befehl/.test(m), m);
+    // 28.11.: KI fragt erst nach (ab Werk an), „Was sieht die KI?“ = kopierter Text, „Wer ist wer?“, Auge an der Zeile
+    soll(await dlg.locator("[data-ki-rueckfragen]").isChecked() && /Erst nachfragen/.test(auftrag), "Rückfragen nicht an");
+    await dlg.locator("[data-ki-sieht] summary").click(); soll((await dlg.locator("[data-ki-sieht-text]").inputValue()) === auftrag, "Was sieht die KI ≠ Datei");
+    await dlg.locator("[data-ki-wer] summary").click(); const tok = (auftrag.match(/⟦(?!PSEUDO)[A-Z]+-\d+⟧/) || [""])[0];
+    await dlg.locator("[data-ki-fragen]").fill(`1. Ist ${tok} die Kundin?`); { const k = await dlg.locator("[data-ki-fragen-klar]").innerText(); soll(tok && !k.includes(tok) && /Ist .+ die Kundin/.test(k), tok + " → " + k); }
+    await dlg.locator(`[data-ki-zeile=${strom}] [data-ki-auge-knopf]`).click(); soll(/Stadtwerke/.test(await dlg.locator(`[data-ki-auge=${strom}]`).innerText()), "Auge leer");
     await dlg.locator(`[data-ki-zeile=${kasse}] [data-ki-bereich]`).selectOption("Versicherungen");
     await dlg.locator("[data-ki-uebernehmen]").click(); await dlg.waitFor({ state: "detached" }); await page.waitForTimeout(600);
     const w = await eintraege();
