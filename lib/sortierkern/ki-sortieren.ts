@@ -261,3 +261,32 @@ export function firmenSchuetzen(firmen: readonly string[]): { schuetzen: (t: str
     zurueck: (t) => t.replace(/⟦F(\d+)⟧/g, (m, n) => liste[+n - 1] ?? m),
   };
 }
+
+// Berufe und Firmenwörter, die keine Person sind (Klaus 29.11.2026, Gerätetest 0.4.28: 10 von 12 Dateien blieben zurück wegen
+// „Bulex Rechtsanwalt“, „Rechtsanwalt“, „Allgemeine Vers“ – die Maske hatte sie als Firma verdeckt, die Leck-Prüfung hielt sie dann
+// für eine echte Angabe). Firmen und Stellen bleiben für die KI lesbar; gehen sie durch, ist das kein Leck.
+const FIRMENWORT = /(?:rechtsanw|anwalt|anwält|kanzlei|notar|steuerberat|versicher|\bvers\b|krankenkasse|\bkasse\b|bank|sparkasse|stadtwerk|\bamt\b|finanzamt|behörde|verwaltung|gmbh|\bag\b|\bkg\b|\bohg\b|\bug\b|e\.\s?v\.|\bse\b|mbh|\binc\b|\bltd\b|praxis|klinik|verlag|verein|service|agentur|kammer|schule|gemeinde|landkreis)/i;
+
+/** Ist ein verdeckter Wert eine Firma, Stelle oder ein Beruf (und keine Person)? Platzhalter ⟦FIRMA-n⟧, ein Firmen- oder
+ *  Berufswort im Wert, oder genau eine lesbare Firma aus dem Auftrag. */
+export function istFirmenWert(platzhalter: string, wert: string, firmen: readonly string[] = []): boolean {
+  if (/^⟦FIRMA-\d+⟧$/.test(platzhalter)) return true;
+  const w = wert.trim().toLowerCase();
+  if (!w) return true;
+  if (FIRMENWORT.test(w)) return true;
+  // Nur die ganze Firma – ein Nachname in einer Firma („Testfeld Bau“ zu „Mara Testfeld“) bleibt ein Leck.
+  return firmen.some((f) => f.trim().toLowerCase() === w);
+}
+
+/** Echte Angaben, die im verdeckten Text noch stehen: jeder Wert der Zuordnung als ganzes Wort (auch gebeugt), nicht in einem
+ *  Platzhalter – ohne Firmen, Stellen und Berufe (`istFirmenWert`). Anders als die Leck-Prüfung der Maske werden alle Werte
+ *  geprüft, nicht nur der erste Treffer: eine Firma vorn darf einen Namen dahinter nicht verdecken. */
+export function echteLecks(text: string, map: Readonly<Record<string, string>>, firmen: readonly string[] = []): string[] {
+  const aus: string[] = [];
+  for (const [tok, wert] of Object.entries(map)) {
+    if (typeof wert !== "string" || !wert.trim() || istFirmenWert(tok, wert, firmen)) continue;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${wert.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "u");
+    if (re.test(text) && !aus.includes(wert)) aus.push(wert);
+  }
+  return aus;
+}

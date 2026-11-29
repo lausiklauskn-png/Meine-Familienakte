@@ -4,9 +4,9 @@
  * Plan-Prüfung aus dem Datei-Organizer (lib/sortierkern/ki-sortieren.ts, Pin), Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, Pin).
  * Ergebnis sind Vorschläge an den Eingängen („große KI“), die erst im Prüf-Fenster bestätigt werden. Kein Netzweg, kein DOM.
  */
-import { leckSuchen, mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
+import { mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
-import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
+import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, echteLecks, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
 import { kernVorschlag } from "./sortier-vorschlag.ts";
 import { FAMILY_CATEGORIES } from "./family-categories.ts";
@@ -40,9 +40,11 @@ export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], pr
     stuecke.forEach((s, i) => {
       const r = maskieren(p, fs.schuetzen(s.text), p2, map);
       map = r.map;
-      // Geprüft wird auch der Text mit den lesbaren Firmen – steckt ein verdeckter Name in einer Firma („Testfeld Bau GmbH“), ist das ein Leck.
+      // Geprüft wird der Text mit den lesbaren Firmen – steckt ein verdeckter Name in einer Firma („Testfeld Bau GmbH“), ist das ein Leck.
+      // Firmen, Stellen und Berufe selbst sind keins (Klaus 29.11., Gerätetest im Datei-Organizer: „Bulex Rechtsanwalt“, „Rechtsanwalt“,
+      // „Allgemeine Vers“ hielten 10 von 12 Dateien zurück) – `echteLecks` aus dem Sortier-Kern prüft alle Werte, nicht nur den ersten.
       const fertig = fs.zurueck(r.text);
-      const leck = r.leck || leckSuchen(fertig, mitNamensTeilen(map));
+      const leck = echteLecks(fertig, mitNamensTeilen(map), firmen)[0] ?? null;
       if (leck) { zurueck.push({ id: s.id, name: s.name, wert: leck }); return; }
       const k = kennung(i);
       idVon[k] = s.id; fassung[k] = fertig;
