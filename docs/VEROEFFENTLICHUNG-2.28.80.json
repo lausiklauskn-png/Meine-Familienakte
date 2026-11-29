@@ -1,0 +1,18 @@
+{
+  "version": "2.28.80",
+  "source": "976f179a189ff3c9ea791fdda859103eaa371074",
+  "pullRequest": [245],
+  "recordedUtc": "2026-11-29T02:00:00Z",
+  "freigabe": "Klaus 28.11.2026 abends (Nachtauftrag im Datei-Organizer docs/BRIEF_NACHT_2026-11-28_AUSGABE.md): „fertige APK und Windows-Dateien zur Verfügung stellen, damit sie im Pro-Marktplatz angeboten und heruntergeladen werden können“.",
+  "inhalt": "Ein Weg zur KI: Sortier-Kern mit Rückfragen; Eingang „Mit großer KI sortieren“ mit „KI fragt erst nach“, „Was sieht die KI?“, „Wer ist wer?“, Auge; ✦ „Mit KI arbeiten“ über lib/ki-weg.ts (Maske, Firmen lesbar, Diktat, Dateien D01 …, Rückweg-Prüfung, Ergebnis ins Textfeld).",
+  "releases": [
+    { "tag": "android-v2.28.80", "run": 46210633960, "conclusion": "success", "updateServer": "server=ja" },
+    { "tag": "windows-v2.28.80", "run": 46211091404, "conclusion": "success", "updateServer": "server=ja" },
+    { "tag": "v2.28.80", "run": 46212462275, "conclusion": "success", "zweck": "Pro-Marktplatz: dieselben Dateien an v<Fassung> (marktplatz-release.yml)" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.80.apk", "bytes": 82371795, "sha256": "1f2289bb63870cd781b1e8e3e81e37610bd42d1d36137b3756936f1df8a77142", "matchesSHA256SUMS": true, "quelle": "ohne Anmeldung von v2.28.80 geladen, gleich SHA256SUMS von android-v2.28.80" },
+    { "name": "Familienakte-Windows-2.28.80-x64-setup.exe", "bytes": 96631281, "sha256": "94ac8312f7cb0c3654688350ca5a591acc5fe042d845f83046fc4334269e2458", "matchesSHA256SUMS": true, "quelle": "ohne Anmeldung von v2.28.80 geladen, gleich SHA256SUMS von windows-v2.28.80" }
+  ],
+  "grenzen": "Am Gerät ungeprüft. Nicht erneut ausgeben; nächste freie Fassung 2.28.81."
+}
