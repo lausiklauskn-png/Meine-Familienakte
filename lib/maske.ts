@@ -182,9 +182,12 @@ export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWo
   return [...out];
 }
 
-/** Für die Leck-Prüfung: die Namensteile der verdeckten Namen als eigene Einträge (ein Nachname in einer lesbaren Firma ist ein Leck). */
+/** Für die Leck-Prüfung: die Nachnamen (letztes Wort) der verdeckten Namen als eigene Einträge – ein Nachname in einer lesbaren
+ *  Firma („Testfeld Bau GmbH“ zu „Mara Testfeld“) ist ein Leck. */
 export function mitNamensTeilen(map: Record<string, string>): Record<string, string> {
-  return { ...map, ...Object.fromEntries(namensTeile(namenAusMap(map)).map((t, i) => [`⟦TEIL-${i + 1}⟧`, t])) };
+  const nach = namenAusMap(map).map((v) => v.trim().split(/\s+/)).filter((t) => t.length > 1).map((t) => t.join(" "));
+  const teile = namensTeile(nach).filter((t) => nach.some((v) => v.endsWith(" " + t)));
+  return { ...map, ...Object.fromEntries(teile.map((t, i) => [`⟦TEIL-${i + 1}⟧`, t])) };
 }
 
 /** Namen aus früheren Texten (Platzhalter NAME/PERSON), damit ihre Teile auch in diesem Text verdeckt werden. */
@@ -219,23 +222,28 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   const muster = namenImText(text);
   const unsicher: string[] = [];
   const namen: Array<{ value: string; type: string }> = [];
+  const sicher: string[] = []; // Namen mit Anrede oder Feldwort („Herrn …“, „z. Hd. …“) – nur deren Teile werden einzeln verdeckt
   for (const t of muster) {
     const w = t.wert.trim();
     if (w.length < 3 || /^⟦/.test(w) || nie.has(w.toLowerCase()) || w.split(/\s+/).some((x) => nie.has(x.toLowerCase())) || nieWoerter.has(w.toLowerCase())) continue;
     if (t.grund === "firma" && STELLE_BLEIBT.test(w)) continue;
     if (t.grund === "zweiWoerter") unsicher.push(w);
+    else if (t.grund !== "firma") sicher.push(w);
     namen.push({ value: w, type: t.grund === "firma" ? "FIRMA" : "NAME" });
   }
   for (const n of [...profil.personen, ...(profil.zusatz || [])]) {
     const w = n.trim();
-    if (w.length >= 3 && !nie.has(w.toLowerCase())) namen.push({ value: w, type: "PERSON" });
+    if (w.length >= 3 && !nie.has(w.toLowerCase())) { namen.push({ value: w, type: "PERSON" }); sicher.push(w); }
     // Nachname allein (letztes Wort ab 4 Zeichen) gehört zur Person aus der Akte.
     const teile = w.split(/\s+/);
     if (teile.length > 1 && teile[teile.length - 1].length >= 4) namen.push({ value: teile[teile.length - 1], type: "PERSON" });
   }
   // Namensteile einzeln (Klaus 29.11.2026, Gerätetest: „Herrn Klaus ⟦NAME-11⟧“ – der Vorname stand allein noch da):
-  // jedes Wort eines verdeckten Namens aus mehreren Teilen wird überall im Text verdeckt, auch wo es allein steht.
-  for (const teil of namensTeile([...namen.filter((n) => n.type !== "FIRMA").map((n) => n.value), ...namenAusMap(map)], nie, nieWoerter, text)) {
+  // jedes Wort eines verdeckten Namens aus mehreren Teilen wird überall im Text verdeckt, auch wo es allein steht. Nur Namen, die
+  // sicher Namen sind: mit Anrede/Feldwort, aus dem Profil, oder ein früher verdeckter Name, der hier ganz wieder vorkommt. Bloße
+  // „zwei großgeschriebene Wörter“ („Zahnarzt Termin“) nicht – sonst würde „Zahnarzt“ überall verdeckt (Probe der Privaten Akte).
+  const ausMap = namenAusMap(map).filter((v) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(v)}(?![\\p{L}\\p{N}])`, "u").test(text));
+  for (const teil of namensTeile([...sicher, ...ausMap], nie, nieWoerter, text)) {
     namen.push({ value: teil, type: "NAME" });
   }
   const funde = maskeFunde(text);
@@ -320,6 +328,8 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   t("Keine Fehlalarme", !/KENNZEICHEN|ADRESSE/.test(nicht.text) && nicht.text.includes("Haus über") && nicht.text.includes("Sonnig"), nicht.text);
   const gemein = maskieren(p, "Laborwerte vom 23.10.2026. Alle Werte im Referenzbereich, Rabatt auf alle Sofas. Post an mara.testfeld@example.org, Frau Mara Testfeld.", { personen: [], stellen: [] });
   t("Allerweltswort wird kein Namensteil", gemein.text.includes("auf alle Sofas") && !gemein.text.includes("Testfeld") && !Object.values(gemein.map).some((v) => /^(?:alle|Alle|Werte)$/.test(v)), gemein.text);
+  const unsich = maskieren(p, "Zahnarzt Termin am 03.12.2026. Danach ruft der Zahnarzt an.", { personen: [], stellen: [] });
+  t("Unsichere Zwei-Wort-Namen werden nicht zerlegt", unsich.text.includes("der Zahnarzt an"), unsich.text);
   t("Leck: nur als Wort, auch gebeugt", leckSuchen("Die Annahme liegt vor.", { "⟦NAME-1⟧": "Anna" }) === null && leckSuchen("Brief an Mara Testfelds Bank", { "⟦NAME-1⟧": "Mara Testfeld" }) === "Mara Testfeld" && leckSuchen("Gruß Anna", { "⟦NAME-1⟧": "Anna" }) === "Anna", "„Annahme“ ist kein Leck, „Testfelds“ schon");
   t("Umlaute der Texterkennung", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b, Haus über") === "Märchenweg14, Ärmelweg 4b, Haus über", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b"));
   return tests;
