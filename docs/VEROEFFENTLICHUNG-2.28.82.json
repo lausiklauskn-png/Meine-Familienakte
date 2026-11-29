@@ -1,0 +1,49 @@
+{
+ "version": "2.28.82",
+ "source": "96e1cde363c16284a16cdd994feeb7c561a229ea",
+ "pullRequest": [
+  252,
+  253,
+  254
+ ],
+ "recordedUtc": "2026-11-29T23:40:00Z",
+ "freigabe": "Klaus 29.11.2026 abends: „So, wenn fertig, bitte merken und zum Download bereitstellen.“ (Pro-Fassungen Datei-Organizer 0.4.29, Private Akte 0.9.15, Familienakte 2.28.82).",
+ "inhalt": "Pseudonymisieren: Vorname allein, Straßen aus der Texterkennung und Kfz-Kennzeichen werden verdeckt; Firmen und Berufe halten beim Sortieren mit großer KI keine Unterlage mehr zurück.",
+ "releases": [
+  {
+   "tag": "android-v2.28.82",
+   "run": 46320078391,
+   "conclusion": "success",
+   "updateServer": "server=ja"
+  },
+  {
+   "tag": "windows-v2.28.82",
+   "run": 46320644309,
+   "conclusion": "success",
+   "updateServer": "server=ja"
+  },
+  {
+   "tag": "v2.28.82",
+   "run": 46322172053,
+   "conclusion": "success",
+   "zweck": "Pro-Marktplatz: dieselben Dateien an v<Fassung> (marktplatz-release.yml)"
+  }
+ ],
+ "downloadProof": [
+  {
+   "name": "Familienakte-android-v2.28.82.apk",
+   "bytes": 82371795,
+   "sha256": "3c4410f209da8c36347b2ca9fecd55a50e233ff0ac0b63037494a6337cfefde8",
+   "matchesSHA256SUMS": true,
+   "quelle": "ohne Anmeldung von v2.28.82 geladen, gleich SHA256SUMS von android-v2.28.82; assets/public/version.json nennt 2.28.82, Commit 96e1cde"
+  },
+  {
+   "name": "Familienakte-Windows-2.28.82-x64-setup.exe",
+   "bytes": 96639181,
+   "sha256": "b57cb4fdb1a129081bd478bd0113284d022e07caae581d08326458cce0983f17",
+   "matchesSHA256SUMS": true,
+   "quelle": "ohne Anmeldung von v2.28.82 geladen, gleich SHA256SUMS von windows-v2.28.82"
+  }
+ ],
+ "grenzen": "Am Gerät ungeprüft. Update-Server aus der Sitzung nicht erreichbar (Proxy), die Läufe prüfen dort selbst. Die APK ist wieder gleich lang wie 2.28.81 (Prüfsumme verschieden). Nicht erneut ausgeben; nächste freie Fassung 2.28.83."
+}
