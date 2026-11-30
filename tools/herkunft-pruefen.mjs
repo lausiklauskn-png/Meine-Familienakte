@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 // Prüft, dass die byte-gleich übernommenen Bausteine (native/HERKUNFT.json) unverändert sind. Rückgabe 1 bei Abweichung.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -50,4 +51,7 @@ for (const pinDatei of ["public/pro-verbund/pro-verbund.herkunft.json", "public/
   for (const datei of alle(path.join(root, ordner))) if (datei !== "HERKUNFT.json" && !(datei in pin.dateien)) { ab++; console.log(`🔴 ${ordner}/${datei} steht nicht in den Pins`); }
   if (ab) rot += ab; else console.log(`🟢 ${ordner}/ (${Object.keys(pin.dateien).length} Dateien) byte-gleich mit ${pin.quelle}/${pin.pfad} @ ${pin.commit.slice(0, 7)}`);
 }
+// E-Mail-Technik von Private Brain Pro (public/apps/pb-mail/ und Java, nachgezogen mit tools/pbmail-nachziehen.mjs)
+try { execFileSync(process.execPath, [path.join(root, "tools/pbmail-nachziehen.mjs"), "--pruefen"], { stdio: "inherit" }); }
+catch { rot++; console.log("🔴 pb-mail weicht vom Pin ab"); }
 process.exit(rot ? 1 : 0);

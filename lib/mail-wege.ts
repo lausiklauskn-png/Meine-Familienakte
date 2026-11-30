@@ -13,7 +13,7 @@ export function wahlLesen(text: string | null | undefined): MailWahl {
   try {
     const w = JSON.parse(text || "null") as Partial<MailWahl> | null;
     return {
-      empfang: (["brain", "teilen", "microsoft", "eigen"] as const).includes(w?.empfang as Empfang) && w?.empfang !== "eigen" ? w!.empfang as Empfang : MAIL_VORGABE.empfang,
+      empfang: (["brain", "teilen", "microsoft", "eigen"] as const).includes(w?.empfang as Empfang) ? w!.empfang as Empfang : MAIL_VORGABE.empfang,
       versand: w?.versand === "microsoft" ? "microsoft" : "mailapp",
       brainAuto: w?.brainAuto !== false,
     };

@@ -85,7 +85,11 @@ public final class FamilyModels implements AutoCloseable {
         return out;
     }
 
-    public static void setOffline(boolean offline) { AppNetwork.apply(offline); }
+    /** Ein Internetschalter für die ganze Akte: auch die E-Mail-Technik von Private Brain Pro (AppNetwork, dieselbe Einstellung
+     *  „app-network“/„offline“) folgt ihm sofort und bricht offene Verbindungen ab (Klaus 30.11.2026). */
+    public static void setOffline(android.content.Context context, boolean offline) {
+        try { AppNetwork.setOffline(context, offline); } catch (java.io.IOException ignored) { /* Einstellung schreibt die Akte selbst */ }
+    }
 
     private Slot slot(String stage) throws IOException {
         Slot slot = models.get(stage); if (slot == null || closed) throw new IOException("MODEL_STAGE_INVALID"); return slot;

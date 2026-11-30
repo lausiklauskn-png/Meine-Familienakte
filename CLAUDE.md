@@ -45,6 +45,20 @@ Proben `run-organizer-uebernahme-tests` 13, UI `organizer-uebernahme` 7 (Gegenpr
 verdeckt die Maske Namen (nur verdecken, ohne Maske geht nichts hinaus), danach grau „geteilt am …“. `lib/app-vorschlaege.ts`, `app/app-vorschlaege.tsx`.
 Proben `run-app-vorschlaege-tests` (Gegenprobe ohne Verdecken rot), UI `app-vorschlaege` 5. Am Gerät ungeprüft.
 
+**E-Mail in der Akte (Klaus 30.11.2026, Ja 1–3: zuerst Android, Gmail bis zum eigenen Google-Zugang mit App-Passwort, nur gelesene Mails bleiben beim Anbieter; „das komplette E-Mail-Programm 1:1, mit allem drum und dran“; nicht ausgegeben, Fassung nicht erhöht):**
+Das Postfach von Private Brain Pro (Konten, „Alle Konten“, Ordner, Liste, Lesen, Schreiben mit „Schreibhilfe“/KI und Maske, Anhänge, Prüfung,
+Anordnung, „Nach Absender“, „Aufräumen“, Strichsymbole) läuft unverändert als schlanke Seite `public/apps/pb-mail/` (byte-gleich, Pin `HERKUNFT.json`,
+nur über `node tools/pbmail-nachziehen.mjs --quelle ../Privat-Brain-Pro`, `--pruefen` in `check:herkunft`; `pb-stil.css` = die `<style>`-Blöcke seiner
+Hauptseite wortgleich). Eigene Teile der Akte: `pb-mail/index.html`, `apps/fa-pbmail-bruecke.js` (Capacitor des Hauptfensters, kein Katalog,
+„An Familienakte“ heißt „In die Akte“ und legt die .eml über Nachricht `fa-pbmail-eingang` in den Eingang), `apps/fa-pbmail-thema.css` (Vollbild,
+Katalog/Import/„Exportiert“ aus), `app/postfach.tsx` (Vollbild-Rahmen), Wahl „E-Mail in der Akte“ in `app/email-wege-karte.tsx` (nur wo `ProMail` da ist).
+Android: `MainActivity` erbt von der MainActivity aus Private Brain Pro (ProMail holt Gmail darüber), `registerPlugin` lässt von dort nur
+`ProMailPlugin`/`ProLinksPlugin` zu (ProNetwork/ProDevice/ProSpeech heißen in beiden Apps gleich – die der Akte gelten), danach eigener Worker-Weg;
+`FamilyModels.setOffline(context, …)` stellt den Internetschalter auch für die Mail. Gradle: android-mail/activation 1.6.8, play-services-auth 22.0.0.
+Proben UI `postfach` 5 (Gegenprobe ohne Brücke rot), `email-wege`, `run-mail-wege-tests`. **Ungeprüft:** Gradle nur in der CI, alles am Gerät;
+Gmail braucht bei Google einen OAuth-Client „Android“ für `de.familyprojekt.familienakte` (SHA-1 der Signier-Identität, mit Klaus anlegen).
+Windows (Java-Engine von Private Brain Pro) noch nicht gebaut.
+
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
 
 - **2.28.75 Familienakte übersichtlich (Klaus 19.11., Freibrief; Brief im Repo Private-Akte

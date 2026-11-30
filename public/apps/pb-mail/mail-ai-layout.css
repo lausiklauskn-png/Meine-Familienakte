@@ -1,0 +1,87 @@
+/* Writing help only: the mail form's full-width input rule must not stretch
+   its radio buttons. Keep the preview and privacy choices in the same order. */
+#pb-mail-ai.mail-ai-panel {
+  grid-template-columns:minmax(0,1fr);
+  min-width:0;
+  max-width:100%;
+  gap:8px;
+  padding:10px;
+}
+#pb-mail-ai>.mail-reader-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 10px;
+  min-width:0;
+  margin:0;
+}
+#pb-mail-ai>.mail-reader-actions:has(>.mail-ai-mode) { gap:2px 16px; }
+#pb-mail-ai .mail-ai-mode {
+  display:inline-flex;
+  flex:0 1 auto;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+  max-width:100%;
+  min-height:44px;
+  margin:0;
+  padding:4px 0;
+  color:var(--ink);
+  font-size:.9rem;
+  line-height:1.4;
+  white-space:normal;
+  overflow-wrap:normal;
+  word-break:normal;
+  cursor:pointer;
+}
+#pb-mail-ai .mail-ai-mode>input[type=radio] {
+  display:block;
+  flex:0 0 18px;
+  width:18px;
+  min-width:18px;
+  max-width:18px;
+  height:18px;
+  min-height:18px;
+  margin:0;
+  padding:0;
+  accent-color:var(--acc);
+}
+#pb-mail-ai .mail-ai-names {
+  min-width:0;
+  margin:0;
+  gap:6px;
+  font-size:.85rem;
+  line-height:1.4;
+}
+#pb-mail-ai textarea {
+  min-width:0;
+  min-height:4.5em;
+  margin:0;
+  padding:6px 8px;
+  font-size:.9rem;
+  line-height:1.45;
+}
+#pb-mail-ai .mail-ai-answer { min-height:8em; }
+#pb-mail-ai>.mail-muted,#pb-mail-ai-preview { margin:0; }
+#pb-mail-ai-preview { font-size:.9rem;line-height:1.5; }
+#pb-mail-ai>.mail-reader-actions>button {
+  min-height:44px;
+  max-width:100%;
+  padding:6px 9px;
+  font-size:.85rem;
+  line-height:1.4;
+  white-space:normal;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+/* 28.11.2026: Weg zur KI wie im Datei-Organizer – Haken „KI fragt erst nach“, zwei Klappfenster, Rückweg-Prüfung. */
+#pb-mail-ai .mail-ai-ruck { display:inline-flex; align-items:center; gap:6px; min-height:44px; margin:0; font-size:.9rem; cursor:pointer; }
+#pb-mail-ai .mail-ai-ruck>input[type=checkbox] { flex:0 0 18px; width:18px; height:18px; margin:0; }
+#pb-mail-ai .mail-ai-looks { display:flex; flex-wrap:wrap; gap:8px 16px; min-width:0; }
+#pb-mail-ai .mail-ai-looks>details { flex:1 1 260px; min-width:0; }
+#pb-mail-ai .mail-ai-looks summary { cursor:pointer; font-size:.9rem; }
+#pb-mail-ai .mail-ai-sees pre { max-height:16rem; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; font-size:.8rem; }
+#pb-mail-ai .mail-ai-who ul { margin:6px 0; padding-left:18px; font-size:.85rem; overflow-wrap:anywhere; }
+#pb-mail-ai .mail-ai-questions-clear { white-space:pre-wrap; margin:4px 0; }
+#pb-mail-ai .mail-ai-rueckweg { margin:0; padding-left:18px; font-size:.9rem; }
+#pb-mail-ai .mail-ai-punkt.achtung { color:var(--danger,#b3261e); font-weight:600; }

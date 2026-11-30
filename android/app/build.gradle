@@ -28,6 +28,15 @@ android {
     }
 }
 
+android {
+    packaging {
+        resources {
+            // Wie Private Brain Pro: gleiche Lizenztexte der Mail-Bibliotheken.
+            pickFirsts += ['META-INF/LICENSE.md', 'META-INF/NOTICE.md']
+        }
+    }
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
@@ -42,6 +51,10 @@ dependencies {
     implementation project(':capacitor-android')
     // Ed25519-Prüfung der Update-Unterschrift (Android prüft Ed25519 erst ab 13 selbst; Tab S6 hat 12). Wie BookLedgerPro.
     implementation "net.i2p.crypto:eddsa:0.3.0"
+    // E-Mail-Technik von Private Brain Pro (Klaus 30.11.2026): IMAP/SMTP und Gmail-Anmeldung, dieselben Fassungen wie dort.
+    implementation 'com.sun.mail:android-mail:1.6.8'
+    implementation 'com.sun.mail:android-activation:1.6.8'
+    implementation 'com.google.android.gms:play-services-auth:22.0.0'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
