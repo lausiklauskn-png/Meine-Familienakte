@@ -141,7 +141,7 @@ import { buildDocumentLibraryItems, filterDocumentLibraryItems, runDocumentLibra
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, targetForRelation, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
-import { analyzeCentralIntakeFile, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
+import { analyzeCentralIntakeFile, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
 import { runDocumentScanSelfTests, type DocumentScanPdfFile } from "@/lib/document-scan";
@@ -986,7 +986,9 @@ function HealthPortalContent() {
       try {
         const file = await eingangDatei(queued);
         const text = queued.analysis.contentHint?.trim() ? queued.analysis.contentHint : await dokumentTextLesen(file);
-        const kopf = await briefkopfAusText(text);
+        const kopf = queued.analysis.fileKind === "E-Mail (.eml)"
+          ? await file.text().then((roh) => { const m = emailAngaben(roh); return { titel: m.titel, brief: m.brief as BriefAngaben | null }; })
+          : await briefkopfAusText(text);
         const daten = sammelDaten({ item: queued, text, briefTitel: kopf.titel, brief: kopf.brief, fristAnlegen: fristIds.includes(id), documents: [...localDocuments, ...neu, ...documents], records: familyRecords });
         const kiA = ki?.get(id);
         // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
@@ -4913,6 +4915,15 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     if (!briefHand) { setBrief(null); setBriefNummern(""); }
     if (!textHint.trim()) return () => { aus = true; };
     void (async () => {
+      if (file && detectCentralIntakeFileKind(file) === "E-Mail (.eml)") {
+        // E-Mail: Absender, Betreff, Datum aus dem Mailkopf – der Briefkopf-Leser passt nur zu Briefen (Klaus 30.11.2026).
+        const m = emailAngaben(await file.text());
+        if (aus) return;
+        if (m.titel) setBriefTitelHint(m.titel);
+        if (!briefHand) { setBrief(m.brief); setBriefNummern(""); }
+        if (m.brief.datum) setDocumentDate((d) => d || m.brief.datum);
+        return;
+      }
       const { briefkopfLesen } = await import("./wfpdf-kern");
       const { mitKernAbsender } = await import("../lib/sortier-vorschlag");
       // Titel „Brief von …“ nur, wenn der Briefkopf-Baustein selbst einen Briefkopf fand (wie bis 2.28.66) – ein Kassenbon oder

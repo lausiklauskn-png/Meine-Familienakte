@@ -39,7 +39,10 @@
     familienakteOeffnen: async () => true,
     mailAnFamilienakte: async (_at, meta) => {
       try { if (meta?.pruefen) await meta.pruefen(); } catch { /* Befund steht im Eingang */ }
-      const bytes = b64Bytes(meta?.sourceBase64);
+      // In der App liefert die Liste/Leseansicht den Rohtext nicht mit: dann die Mail beim Gerät holen (wie Private Brain Pro).
+      let b64 = typeof meta?.sourceBase64 === 'string' ? meta.sourceBase64 : '';
+      if (!b64) { try { b64 = (await window.PBMailDevice?.original?.(_at))?.sourceBase64 || ''; } catch { b64 = ''; } }
+      const bytes = b64Bytes(b64);
       if (!bytes.length) return { ergebnis: 'fehler', grund: 'laden' };
       return (await anAkte(meta?.name || 'E-Mail.eml', bytes)) ? { ergebnis: 'uebergeben', begleit: 'ja' } : { ergebnis: 'fehler', grund: 'fehler' };
     },
