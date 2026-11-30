@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.84: Organizer-Sortierung nie als Unterlage, Bestätigtes direkt abgelegt, Pakete über den Pro-Tresor.
   // 2.28.83: große KI in Teilen zu 20, je Eingang 3000 Zeichen, Leck-Prüfung in einem Durchgang.
   // 2.28.82: Maske korrigiert (Vorname, OCR-Straßen, Kennzeichen); Firmen und Berufe sind beim KI-Sortieren kein Leck.
   // 2.28.81: Mit großer KI sortieren – fehlende nachfordern, Übernommenes ist fertig „von KI“; KI-Fenster kompakt; Pseudo-Fenster mit Rückfragen.
@@ -21,7 +22,7 @@ export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   "notiz": { stand: "fertig", seit: "2.28.49" },
   "aus-antwort": { stand: "fertig", seit: "2.28.49" },
   // 2.28.71: Übernahme aus dem Datei-Organizer (organizer-index.json im Eingangsordner → Vorschlag im Prüf-Fenster).
-  "datei-organizer": { stand: "fertig", seit: "2.28.71" },
+  "datei-organizer": { stand: "fertig", seit: "2.28.84" },
   // 2.28.70: Sortier-Kern mit gelernter Art, Absender- und Frist-Wahl (Datei-Organizer, rekursive Verbesserung).
   // 2.28.69: Pseudo-Fenster – Aufträge gemerkt, „An KI“ an Unterlage/Auswahl/Eingang, Briefweg im Fenster, PDF-Seitenbild, ZIP.
   // 2.28.68: Knopf „Pseudo“ mit verbesserter Maske (lib/maske.ts auf Modul 25).
