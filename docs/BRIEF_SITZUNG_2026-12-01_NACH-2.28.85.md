@@ -41,15 +41,37 @@ Klaus' Wort. Codex ist raus. Sparsam mit Tokens. Mein Rezeptbuch und Mein Mixari
    - Werkzeug „Auskunft nach Art. 15“ (`BRIEF_SITZUNG_2026-11-29_AUSKUNFT-ART15.md`, Freibrief ohne Vorschau laut Brief). Danach über den
      Mail-Kern auch in Familienakte (Pin `public/apps/pb-mail/` nachziehen) und Private Akte (Klon).
    - Lokaler Assistent L0–L5 (`BRIEF_SITZUNG_2026-11-29_LOKALER-ASSISTENT.md`): L0 braucht Klaus' Ja zur Vorschau.
-   - **Widerspruch „Einträge im Katalog“ (Klaus 30.11., Bilder vom Tablet, 1.0.61):** Übersicht zeigt 451, Explorer und Kategorien
-     sind leer, der Tipp auf die Kachel führt in den leeren Explorer. Ursache (im Code nachgesehen): die Kachel zählt `CATALOG.length`
-     (`index.html`, `kpiFiles`), also auch die Mails aus „Alle Konten“ (`r.mailIndex`); Explorer und Kategorien lassen genau diese
-     bewusst weg (`assets/workspace.js`, `entries()`). Vorschlag: Kachel teilt in „Dateien“ und „Mails“ (je eigene Zahl, Tipp auf Mails
-     → Mail › Alle Konten, auf Dateien → Explorer); gehört zu E10/E13. Erst Vorschau.
-   - Einfachheit E1–E15 (`BRIEF_SITZUNG_2026-11-16_EINFACHHEIT-E1-E15.md`), offen seit 16.11.
+   - Einfachheit E1–E16: eigener Plan unten (Abschnitt „Plan Einfachheit“).
 9. **Spracherkennung in den übrigen Pro-Apps** (Sammlung Punkt 3: Datei-Organizer, Private Akte, dann Private Brain Pro, Workflow PDF Pro,
    BookLedgerPro), nachdem der Kern steht – byte-gleich mit Pin.
 10. **Lokales großes Sprachmodell (LLM)** (Sammlung Punkt 4) – gehört zum Lokalen Assistenten, nach Whisper.
+
+## Plan Einfachheit E1–E16 (Private Brain Pro, Stand 1.0.61 am 30.11. geprüft)
+
+Grundlage: Privat-Brain-Pro `BRIEF_SITZUNG_2026-11-16_EINFACHHEIT-E1-E15.md` (Klaus' Antworten je Punkt), Übersicht als Bild:
+Familienakte-Sitzung 30.11. (`einfachheit-e1-e15.html`, nicht im Repo). Seit 16.11. ist **kein** Einfachheit-Punkt gebaut worden
+(git log Privat-Brain-Pro). Geprüft am Code 30.11.: **noch aktuell** E4 („weitergeben“ 6×, „An Pro-App …“, „ablegen“), E5 („Tresorordner“
+noch sichtbar, z. B. „Tresorordner sperren“, „In den Tresorordner legen“), E6 (getrennte Knöpfe „An Familienakte“, „An BookLedgerPro“,
+„Original teilen“), E7 (Mond noch eigener Ort), E10 (Überschrift „Explorer“ unter dem Reiter „Dateien“, Bild 30.11.), E11 (Start heißt
+noch „Was möchtest du finden?“ ohne Bubbles). **Nicht einzeln nachgeprüft, vermutlich offen:** E1, E2, E3, E8, E9, E12–E15 – vor dem
+Bau in der App nachsehen und im Plan abhaken, was es nicht mehr gibt.
+
+**Neu E16 (Klaus 30.11., Bilder vom Tablet):** Übersicht „Einträge im Katalog 451“, Explorer und Kategorien leer, Tipp auf die Kachel
+führt in den leeren Explorer. Ursache: die Kachel zählt `CATALOG.length` (`index.html`, `kpiFiles`) samt Mails aus „Alle Konten“
+(`r.mailIndex`), Explorer/Kategorien lassen sie bewusst weg (`assets/workspace.js`, `entries()`). Vorschlag: Kachel geteilt „Dateien n ·
+Mails m“, Tipp auf Mails → Mail › Alle Konten, auf Dateien → Dateien.
+
+Reihenfolge (je Schritt: Vorschau mit echten Vorher-Nachher-Bildern aus der App → Klaus' Ja → bauen → Probe rot/grün + Gegenprobe;
+keine Funktion geht verloren; DE/EN/RU/PL; gepinnte Bausteine nicht hier ändern):
+1. Wörter: E4 „Teilen“, E5 „Pro-Tresor“ (Ort/Name von selbst), E10 „Dateien“/„Mail“.
+2. E16 Kachel Dateien/Mails (klein, sofort sichtbar).
+3. Dateien und Kategorien: E1, E2 (Sitzung entscheidet, Sortierung nicht verletzen), E3.
+4. Teilen: E6 mit E13 (ein Knopf mit Zielwahl, jede Rückmeldung mit Grund).
+5. Einstellungen: E7 (Mond/Sonne hinein), E8, E9, E12.
+6. Start: E11 „Was möchtest du tun?“ mit Bubbles.
+7. Fleiß: E14 Übersetzen, E15 Tastatur/Vorlesen.
+Danach Private Brain Pro 1.0.62 ausgeben (nur auf Klaus' Wort) und den Klon in der Privaten Akte sowie die Mail-Seite der
+Familienakte (`tools/pbmail-nachziehen.mjs`) nachziehen.
 
 ## Hinweise aus dieser Sitzung
 
