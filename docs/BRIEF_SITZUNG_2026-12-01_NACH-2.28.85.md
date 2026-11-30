@@ -34,7 +34,11 @@ Klaus' Wort. Codex ist raus. Sparsam mit Tokens. Mein Rezeptbuch und Mein Mixari
    zuerst `git log` in Sage-Protokol, Mein-Rezeptbuch lesen). Android, dann Windows, dann PWA.
 5. **E-Mail unter Windows** in der Familienakte (Java-Engine von Private Brain Pro, `windows/engine` dort). Gmail braucht dort einen
    Google-Eintrag vom Typ „Desktop“ (ohne Fingerabdruck); prüfen, ob der vorhandene „Private Brain Pro Windows“ (Projekt `privat-brain-pro`)
-   mitbenutzt werden kann, sonst mit Klaus einen eigenen anlegen. Erst prüfen, wie die Private
+   mitbenutzt werden kann, sonst mit Klaus einen eigenen anlegen.
+   **Mit prüfen (Klaus 30.11.): Mail unter Windows in allen Pro-Apps.** Private Brain Pro Windows hat Mail nativ (Java-Engine, Google-Eintrag
+   „Desktop“ seit 23.10.) – mit Klaus am PC bestätigen (Telekom, info@, Gmail). Private Akte Pro Windows nimmt Private Brain laut deren
+   `CLAUDE.md` noch als Web-Seite (Mail nur über eigenen Mail-Dienst, keine Geräte-Mail) – dort fehlt die Windows-Mail wie in der
+   Familienakte; beide auf demselben Weg nachziehen (einmal bauen, dann in beide). Erst prüfen, wie die Private
    Akte das macht (dort ebenfalls noch offen).
 6. **Nachweise nachtragen** (aus `Datei-Organizer/docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md` Punkt 5): Familienakte
    `docs/VEROEFFENTLICHUNG-2.28.83.json`, Datei-Organizer `docs/VEROEFFENTLICHUNG-0.4.30.json`, Private Akte `docs/VEROEFFENTLICHUNG-0.9.16.md`
