@@ -1,0 +1,30 @@
+// Typ-Hülle der Familienakte für den gepinnten Sprachkern (nicht gepinnt, nur Typen; die .mjs bleibt byte-gleich).
+import type { Stufe } from "./spracherkennung.mjs";
+export type Paket = { art: string; ordner: string; unter: string; name: string; modell: string; revision: string; gross: Record<string, [string, number]>; klein: string[] };
+export type Nativ = {
+  basis: string; url: (p: string) => string; stand: () => Promise<{ gewaehlt: boolean; ort?: string; schreiben?: boolean; binaer?: boolean }>; wahl: () => Promise<{ ort?: string }>;
+  info: (p: string) => Promise<{ da: boolean; groesse: number }>; pruefsumme: (p: string) => Promise<string>; liesText: (p: string) => Promise<string | null>;
+  schreibeText: (p: string, t: string) => Promise<unknown>; loeschen: (p: string) => Promise<unknown>; umbenennen: (p: string, n: string) => Promise<{ ok: boolean; vorhanden?: boolean }>;
+  schreiber: (p: string) => Promise<{ schreibe: (u8: Uint8Array) => Promise<unknown>; zu: () => Promise<unknown> }>;
+};
+export const WHISPER_ORDNER: string;
+export const BEDEUTUNG_ORDNER: string;
+export const STUFEN_ORDNER: Record<Stufe, string>;
+export const BEDEUTUNG: { modell: string; revision: string; dateien: Record<string, [string, number]>; klein: string[] };
+export const ANDROID_BASIS: string;
+export function paket(art: Stufe | "bedeutung"): Paket;
+export function paketGroesse(p: Paket): number;
+export function alleDateien(p: Paket): string[];
+export function hfUrl(p: Paket, datei: string, host?: string): string;
+export function liesmichText(ordner: string, stand?: { apps?: string[]; geladen?: Record<string, string> }): string;
+export function liesmichLesen(t: string): { apps: string[]; geladen: Record<string, string> };
+export function eintragen(nativ: Nativ, ordner: string, app: string, o?: { unter?: string; von?: string | null }): Promise<unknown>;
+export function andereApps(nativ: Nativ, ordner: string, app: string): Promise<string[]>;
+export function geladenVon(nativ: Nativ, p: Paket): Promise<string>;
+export function vorhanden(nativ: Nativ, p: Paket, wo?: string): Promise<"ja" | "nein" | "falsch">;
+export function holen(nativ: Nativ, p: Paket, o: { app: string; quelle: (datei: string) => Promise<Response>; fortschritt?: (anteil: number, g: number, t: number) => void }): Promise<"vorhanden" | "geladen">;
+export function entfernen(nativ: Nativ, p: Paket, app: string): Promise<void>;
+export function umziehen(nativ: Nativ, p: Paket, o: { app: string; cache: Cache | null; urls?: (d: string) => string[]; fortschritt?: (anteil: number, g: number, t: number) => void; netz?: (d: string) => Promise<Response> }): Promise<"umgezogen" | "vorhanden" | "nichts">;
+export function nativAndroid(g?: unknown): Nativ | null;
+export function mikroErlaubnis(o?: { wo?: string; speicher?: Storage; g?: unknown; vorher?: () => void; schluessel?: string }): Promise<boolean>;
+export function weiterNachStart(o?: { speicher?: Storage; schluessel?: string; jetzt?: number }): { wo: string; zeit: number } | null;

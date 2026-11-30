@@ -18,6 +18,11 @@ on:
         required: false
         default: 'nein'
         type: string
+      nur_anhang:
+        description: 'Nur signiert bauen, ohne Release und ohne Server: die APK liegt als Anhang des Laufs (genau "ja"; Nachtsitzung 01.12.2026)'
+        required: false
+        default: 'nein'
+        type: string
 
 permissions:
   contents: write
@@ -123,7 +128,19 @@ jobs:
             echo
             echo "SHA-256:"; echo '```'; cat SHA256SUMS; echo '```'
           } > notes.md
+      # Nur signiert bauen (Klaus' Freibrief 01.12.2026: „updatefähig signiert bauen, nicht veröffentlichen“): kein Tag, kein Release,
+      # kein Update-Server – die APK und ihre Prüfsumme liegen nur als Anhang dieses Laufs.
+      - name: Nur als Lauf-Anhang hochladen
+        if: inputs.nur_anhang == 'ja'
+        uses: actions/upload-artifact@v4
+        with:
+          name: familienakte-apk-signiert-${{ inputs.tag }}
+          path: |
+            ${{ runner.temp }}/Familienakte-${{ inputs.tag }}.apk
+            ${{ runner.temp }}/SHA256SUMS
+          if-no-files-found: error
       - name: Release anlegen
+        if: inputs.nur_anhang != 'ja'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -133,7 +150,7 @@ jobs:
       # Updates vom eigenen Server (Klaus 2026-10-28, Vorbild BookLedgerPro): dieselbe APK nach family-projekt.de/updates/familienakte/,
       # Feed unterschrieben (Ed25519) und gegen den in der App eingebauten Schlüssel geprüft. Nur Android-Dateien werden abgeglichen.
       - name: Update-Datei bauen, unterschreiben, gegen den Schlüssel der App prüfen
-        if: inputs.server == 'ja'
+        if: inputs.server == 'ja' && inputs.nur_anhang != 'ja'
         env:
           SIGNIERSCHLUESSEL: ${{ secrets.UPDATE_SIGNING_KEY }}
           ART: ${{ steps.signing.outputs.art }}
@@ -153,7 +170,7 @@ jobs:
           openssl pkeyutl -verify -rawin -pubin -inkey "$RUNNER_TEMP/pub.pem" -in hoch/aktuell-android.json -sigfile "$RUNNER_TEMP/sig.bin"
           ls -la hoch
       - name: Auf family-projekt.de hochladen und von außen prüfen
-        if: inputs.server == 'ja'
+        if: inputs.server == 'ja' && inputs.nur_anhang != 'ja'
         env:
           HOCHLADESCHLUESSEL: ${{ secrets.UPDATE_UPLOAD_KEY }}
         run: |

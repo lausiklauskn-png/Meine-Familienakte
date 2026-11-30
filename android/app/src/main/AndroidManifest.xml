@@ -76,8 +76,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- E-Mail-Technik von Private Brain Pro (30.11.2026): der Schutz lädt große Listen nur im WLAN (isActiveNetworkMetered). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Kamera nur für „Dokument fotografieren“ (Dateiwahl mit Aufnahme); kein Mikrofon: das Diktat nutzt Androids Sprachfenster. -->
+    <!-- Kamera nur für „Dokument fotografieren“ (Dateiwahl mit Aufnahme). -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Spracherkennung auf dem Gerät (Whisper, Nachtsitzung 01.12.2026, von Klaus freigegeben): die WebView nimmt selbst auf.
+         Gefragt wird erst beim ersten Whisper-Diktat bzw. im Testfeld (Plugin ModellAblage, Erlaubnis „mikrofon“). Google bleibt
+         ab Werk und nutzt weiter Androids Sprachfenster. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Fristen in den Gerätekalender (Klaus 2026-11-05); erfragt erst beim Verbinden. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />

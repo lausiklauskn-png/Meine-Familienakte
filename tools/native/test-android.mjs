@@ -17,7 +17,13 @@ check("versionName im Gradle = package.json", gradle.includes(`versionName "${pk
 check("versionCode aus FAMILIENAKTE_BUILD_NUMBER", gradle.includes("FAMILIENAKTE_BUILD_NUMBER"));
 check("Manifest: keine Android-Sicherung des App-Speichers, kein Klartext-HTTP", manifest.includes('android:allowBackup="false"') && manifest.includes('android:usesCleartextTraffic="false"'));
 check("Manifest: Teilen (SEND, SEND_MULTIPLE) und Öffnen mit (VIEW) für PDF, Bilder, E-Mail", ["android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE", "android.intent.action.VIEW", 'android:mimeType="application/pdf"', 'android:mimeType="image/*"', 'android:mimeType="message/rfc822"'].every((s) => manifest.includes(s)));
-check("Manifest: keine Mikrofon-Berechtigung (Diktat über das Sprachfenster)", !manifest.includes("RECORD_AUDIO"));
+// Tafel-Evolution (benannt, Nachtsitzung 01.12.2026, Klaus' Freigabe): bis 2.28.86 galt „kein Mikrofon-Recht“. Für Whisper auf dem
+// Gerät nimmt die WebView selbst auf; Google bleibt ab Werk über Androids Sprachfenster.
+const ablage = existsSync(path.join(root, "android/app/src/main/java/de/familyprojekt/familienakte/ModellAblagePlugin.java")) ? read("android/app/src/main/java/de/familyprojekt/familienakte/ModellAblagePlugin.java") : "";
+check("Manifest: RECORD_AUDIO und MODIFY_AUDIO_SETTINGS (Whisper auf dem Gerät)", manifest.includes("android.permission.RECORD_AUDIO") && manifest.includes("android.permission.MODIFY_AUDIO_SETTINGS"));
+check("Gradle: androidx.webkit (Schreibkanal der Ablage)", /implementation\s+"androidx\.webkit:webkit:/.test(gradle));
+check("ModellAblage: Plugin da, angemeldet, Erlaubnis „mikrofon“, Schreibkanal MxAblageSchreiben", ablage.includes('name = "ModellAblage"') && ablage.includes('alias = "mikrofon"') && ablage.includes('"MxAblageSchreiben"') && main.includes("registerPlugin(ModellAblagePlugin.class)"));
+check("ModellAblage: Lesen /_modellablage/ im WebViewClient UND im ServiceWorkerClient der Akte (kein zweiter WebViewClient)", (main.match(/ModellAblagePlugin\.abfangen\(/g) || []).length === 2 && !ablage.includes("setWebViewClient") && main.includes("FamilyMailLinks.istMailLink"));
 check("Manifest: Kamera nur optional (Dokument fotografieren)", manifest.includes("android.permission.CAMERA") && manifest.includes('android:required="false"'));
 check("MainActivity registriert ProNetwork, ProSpeech, FamilienakteShare", ["FamilienakteNetworkPlugin", "FamilienakteSpeechPlugin", "FamilienakteSharePlugin"].every((p) => main.includes(`registerPlugin(${p}.class)`)));
 check("Internetschalter: Standard aus in AppNetwork", read("android/app/src/main/java/de/familyprojekt/familienakte/AppNetwork.java").includes('getBoolean("offline", true)'));
