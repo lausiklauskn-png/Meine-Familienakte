@@ -79,9 +79,35 @@ Reihenfolge: zuerst **Pro für Android und Windows**, die PWAs danach (sie teile
     `MODIFY_AUDIO_SETTINGS` ins Manifest. Bisher haben die Apps **bewusst kein** Mikrofon-Recht (Androids Sprachfenster hört zu).
     Das ist eine sichtbare Änderung (Android fragt nach dem Mikrofon) und braucht Klaus' Ja, bevor sie in eine App kommt.
 
+## Messung am Tab S6 (Klaus 30.11.2026, 20:46–21:08; Schritt a erledigt)
+
+Gemessen in Mein Mixarium Pro 10.0.0-vor52 (APK), Galaxy Tab S6 mit DeX, „Gerätespeicher laut Browser: 4 GB · passt“. Klaus hat Bilder
+vom Testfeld geschickt.
+
+- **Mittel herunterladen:** 249 MB, rund 6 bis 8 Minuten. Danach „geladen · belegt 252 MB“. Der Ort war nicht wählbar, das Modell liegt im
+  Speicher der App, im Ordner „Downloads“ war nichts.
+- **Mittel erkennt gut, aber langsam:** je Satz 38 bis 67 s vom Ende des Sprechens bis zum Text. Beispiele:
+  - „Für 4 Gläser 200 Milliliter Ananassaft, 2 Zentiliter Limettensaft und 6 Minzblätter 30 Sekunden shaken.“ → 65,9 s, 53 % und
+    67,1 s, 67 %;
+  - „Zwei Barlöffel Holunderblütensirup …“ → 65,6 s, 58 %.
+  **Für den Alltag zu langsam.** Klein wurde nicht gemessen. Zu prüfen: WebGPU, Mehrstrang (Isolation), kürzere Aufnahme, Klein als
+  Vorgabe am Tab S6.
+- **Google: in jedem Versuch „Google hat nichts erkannt“.** Fehler im Testfeld bzw. im Google-Weg der APK. Vermutlich hört Google nicht
+  dieselbe Aufnahme oder bekommt das Mikrofon nicht, während die App selbst aufnimmt. Muss vor dem Nachziehen behoben sein.
+- **Die Trefferquote rechnet falsch:** „Im Metten saft Sirup mit Eiswürfeln und Bakadirum auf Kokosblocken zur Kasirop Basis.“ gegen
+  „Limettensaftsirup mit Eiswürfeln und Bacardi Rum auf Kokosflockenzuckersirup Basis“ ergab **0 %**, obwohl „mit“, „Eiswürfeln“,
+  „und“, „auf“ und „Basis“ stimmen. Ein anderer Satz bekam bei 38,2 s ebenfalls 0 %. Vermutlich vergleicht die Rechnung Wörter an fester
+  Stelle statt nach Vorkommen. Die Rechnung im Küchen-Kern prüfen (Proben `test/kern-spracherkennung.test.js`) und mit diesen Sätzen
+  als Fall nachstellen.
+- **Bedeutungssuche lädt ein eigenes Modell:** beim ersten Suchen „Sprachmodell wird geladen: … von 129 MB“, danach „Sinn-Suche wird
+  vorbereitet: 12 von 20 Getränken“ (79 s). Die Eingabe ging schnell, die Treffer stimmten. **Auch dieses Modell gehört in die gemeinsame
+  Ablage** (Ordner z. B. `Bedeutungsmodelle/` neben `Whisper-Sprachmodelle/`, gleiche Regeln: vorher prüfen, ob schon da, nur nach
+  Prüfsumme benutzen). Sonst lädt jede Pro-App auch das neu. In der Familienakte und in Private Brain Pro gibt es dafür schon Lader
+  (`FamilyModels`, `ProMeaning`), die bisher in den eigenen Speicher laden.
+
 ## Reihenfolge
 
-a) **Am Tab S6 messen** (Klaus' Gerät): Läuft Whisper in der WebView der neuen APKs (Rezeptbuch v0.21.0, Mixarium v10.0.52)? Wie schnell
+a) **Am Tab S6 messen** (erledigt 30.11., siehe „Messung am Tab S6“; offen: Klein messen, Google-Weg und Trefferquote reparieren): Läuft Whisper in der WebView der neuen APKs (Rezeptbuch v0.21.0, Mixarium v10.0.52)? Wie schnell
    sind Klein und Mittel? Ohne diese Messung nicht weiterbauen.
 b) **Gemeinsame Ablage einmal bauen**, in Rezeptbuch und Mixarium: Android-Baustein, „Ablage wählen“, `LIESMICH.txt`, die Prüfung
    „schon da?“ vor jedem Download (oben). Dann in Sage `docs/BAUREGEL_WHISPER_ABLAGE.md` auf „gebaut“ setzen und die Engine „geraet“ in
