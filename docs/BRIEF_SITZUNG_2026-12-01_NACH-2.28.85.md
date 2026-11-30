@@ -16,7 +16,9 @@ Klaus' Wort. Codex ist raus. Sparsam mit Tokens. Mein Rezeptbuch und Mein Mixari
 
 ## Offene Punkte (Reihenfolge = Vorschlag)
 
-1. **Gerätetest 2.28.85 mit Klaus** (Android): Postfach öffnen, Konto (Telekom) verbinden, lesen, schreiben mit „Schreibhilfe“/KI,
+1. **Gerätetest 2.28.85 mit Klaus** (Android; Klaus 30.11.: Postfach läuft am Tablet mit T-Online und info@family-projekt.de;
+   Gmail brach ab, weil der Google-Eintrag „Android“ fehlte – Anleitung im Chat gegeben, Paket `de.familyprojekt.familienakte`,
+   SHA-1 `DA:70:27:EC:DD:76:9C:F1:60:F4:25:3C:52:19:C1:4A:2F:30:58:51`; Gmail hat im Postfach keinen App-Passwort-Weg). Weiter prüfen: Postfach öffnen, Konto (Telekom) verbinden, lesen, schreiben mit „Schreibhilfe“/KI,
    „In die Akte“, Internetschalter aus/an, „App ändern“. Befunde zuerst beheben.
 2. **Gmail in der Akte:** bei Google einen OAuth-Client „Android“ für `de.familyprojekt.familienakte` anlegen (SHA-1 aus der
    Signier-Identität, Lauf „Dauerhafte Familienakte-Signieridentität“ › check). Nur mit Klaus, Schritt für Schritt. Bis dahin Gmail mit
@@ -30,7 +32,9 @@ Klaus' Wort. Codex ist raus. Sparsam mit Tokens. Mein Rezeptbuch und Mein Mixari
    Lader und Gerätecheck der Bedeutungs-Modelle wiederverwenden (`FamilyModels.java`, `app/browser-modelle.ts`). Den Kern einmal bauen
    (gemeinsam mit der Rezeptbuch/Mixarium-Sitzung abstimmen: dort entsteht der dritte Weg in Sage Modul 21 – nicht doppelt bauen;
    zuerst `git log` in Sage-Protokol, Mein-Rezeptbuch lesen). Android, dann Windows, dann PWA.
-5. **E-Mail unter Windows** in der Familienakte (Java-Engine von Private Brain Pro, `windows/engine` dort). Erst prüfen, wie die Private
+5. **E-Mail unter Windows** in der Familienakte (Java-Engine von Private Brain Pro, `windows/engine` dort). Gmail braucht dort einen
+   Google-Eintrag vom Typ „Desktop“ (ohne Fingerabdruck); prüfen, ob der vorhandene „Private Brain Pro Windows“ (Projekt `privat-brain-pro`)
+   mitbenutzt werden kann, sonst mit Klaus einen eigenen anlegen. Erst prüfen, wie die Private
    Akte das macht (dort ebenfalls noch offen).
 6. **Nachweise nachtragen** (aus `Datei-Organizer/docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md` Punkt 5): Familienakte
    `docs/VEROEFFENTLICHUNG-2.28.83.json`, Datei-Organizer `docs/VEROEFFENTLICHUNG-0.4.30.json`, Private Akte `docs/VEROEFFENTLICHUNG-0.9.16.md`
