@@ -16,7 +16,8 @@ const a = { id: "a-1", nr: 1, titel: "D01 PDF · D02 Mail", aufgabe: "Antwortbri
 
 const v = await verschluesseln(a, key, k);
 const roh = ablageAlsText(ablegen(leereAblage(), v));
-assert.ok(!/Testfeld|DE89|Antwortbrief|D01/.test(roh), "Klartext in der Ablage");
+// Ganze Klartexte mit Leerzeichen suchen: kurze Stücke wie „D01“ kommen in den verschlüsselten Zeichen (Base64) zufällig vor (CI 30.11.2026).
+assert.ok(!/Mara Testfeld|DE89 3704|Antwortbrief schreiben|D01 PDF/.test(roh) && !roh.includes(" Testfeld"), "Klartext in der Ablage");
 ok("Ablage enthält keinen Klartext (Name, IBAN, Titel)");
 
 const zurueck = await entschluesseln(ablageAusText(roh).eintraege[0], key);
