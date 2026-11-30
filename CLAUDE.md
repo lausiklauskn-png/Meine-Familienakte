@@ -50,8 +50,9 @@ Proben `run-app-vorschlaege-tests` (Gegenprobe ohne Verdecken rot), UI `app-vors
 `PBMailDevice.original`. Eingang: `.eml` = Mailkopf + lesbarer Text (`emailLesetext`, `emailAngaben` in `lib/central-intake.ts`), Prüf-Fenster und
 Sammelablage nehmen Absender/Betreff/Datum aus dem Mailkopf, nicht aus dem Briefkopf-Leser. Mail-Ansicht in der Dokumentvorschau (`MailAnsicht` in
 `app/file-viewer.tsx`: Kopf, Text, Anhänge) mit „Als PDF ablegen“ (PDF-Fassung neben der .eml, verknüpft „PDF-Fassung“). **Keine Abdeckung in der
-App:** „Geschützter Eingang“ und verdeckte Ausweisnummern im Steckbrief sind weg (der Tresor verschlüsselt; verdeckt wird nur, was hinausgeht). Offen:
-der „Gesundheitsinhalt geschützt“-Sichtschutz in Cockpit/Bestand (`isSensitiveHealthText`) ist noch da. UI `mail-ansicht` (neu), `postfach`, `uebersichtlich`.
+App:** „Geschützter Eingang“, verdeckte Ausweisnummern und der Gesundheits-Sichtschutz (Klaus: „Gesundheitsschutz auch weg“) sind weg – `protectedFamilyLabel`/
+`-Summary` geben den Text zurück, Cockpit (`buildSensitiveIds` leer), Bibliothek, Suche, Bestandsvorschau ohne Abdeckung. Bleibt: kein KI-Weg bei Gesundheit
+(`isSensitiveHealthText` beim Ausfüllen, Kalender-Notizen nach draußen). Fassung **2.28.86**. UI `mail-ansicht` (neu), `postfach`, `uebersichtlich`.
 
 **Ausgegeben 30.11. als Fassung 2.28.85 (Android, Windows, PWA; Nachweis `docs/VEROEFFENTLICHUNG-2.28.85.json`, nicht erneut ausgeben; nächste 2.28.86):** „App ändern“ und E-Mail in der Akte (unten). **Nächste Sitzung:** `docs/BRIEF_SITZUNG_2026-12-01_NACH-2.28.85.md`; Rezeptbuch/Mixarium eigene Sitzung `docs/BRIEF_SITZUNG_2026-12-01_WHISPER-REZEPTBUCH-MIXARIUM.md`.
 

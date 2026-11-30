@@ -11,10 +11,7 @@ export function protectedFamilyLabel(input: {
   sensitive?: boolean;
   protectedHealthContext?: boolean;
 }) {
-  if (input.protectedHealthContext) return input.label;
-  if (input.sensitive || isSensitiveHealthText(input.label, input.category, input.notes)) {
-    return "Geschützte Gesundheitsunterlage";
-  }
+  // Keine Abdeckung in der App (Klaus 30.11.2026): der Tresor verschlüsselt; verdeckt wird nur, was hinausgeht (KI, Teilen, Kalender-Notizen).
   return input.label;
 }
 
@@ -23,6 +20,5 @@ export function protectedFamilySummary(input: {
   sensitive?: boolean;
   protectedHealthContext?: boolean;
 }) {
-  if (input.protectedHealthContext || !input.sensitive) return input.text;
-  return "Gesundheitsbezogene Unterlage – Einzelheiten sind nur im geschützten Gesundheitsbereich sichtbar.";
+  return input.text; // keine Abdeckung in der App (Klaus 30.11.2026)
 }

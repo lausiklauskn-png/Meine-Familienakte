@@ -133,7 +133,7 @@ export type InventorySummary = {
 export type InventoryPreviewMode = "pdf" | "image" | "text" | "email" | "protected" | "unsupported";
 
 export function inventoryPreviewMode(item: Pick<InventoryItem, "originalName" | "mimeType" | "privacyClass">): InventoryPreviewMode {
-  if (item.privacyClass === "besonders geschützt") return "protected";
+  // Keine Abdeckung in der App (Klaus 30.11.2026): auch „besonders geschützt“ wird nach Dateiart gezeigt.
   const name = item.originalName.toLocaleLowerCase("de");
   if (item.mimeType === "application/pdf" || name.endsWith(".pdf")) return "pdf";
   if (item.mimeType.startsWith("image/")) return "image";
@@ -149,7 +149,7 @@ export function runInventoryPreviewSelfTests() {
     { id: "Foto-/Scan-Vorschau", expected: "image", item: { ...base, originalName: "Scan.jpg", mimeType: "image/jpeg" } },
     { id: "Word-/Text-Vorschau", expected: "text", item: { ...base, originalName: "Schreiben.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" } },
     { id: "E-Mail-Vorschau", expected: "email", item: { ...base, originalName: "Nachricht.eml", mimeType: "message/rfc822" } },
-    { id: "Geschützte Gesundheitsvorschau", expected: "protected", item: { originalName: "Befund.pdf", mimeType: "application/pdf", privacyClass: "besonders geschützt" } },
+    { id: "Gesundheitsvorschau ohne Abdeckung", expected: "pdf", item: { originalName: "Befund.pdf", mimeType: "application/pdf", privacyClass: "besonders geschützt" } },
     { id: "Unbekannter Dateityp", expected: "unsupported", item: { ...base, originalName: "Daten.bin", mimeType: "application/octet-stream" } },
   ];
   return cases.map((test) => ({ id: test.id, label: test.id, passed: inventoryPreviewMode(test.item) === test.expected, summary: inventoryPreviewMode(test.item) === test.expected ? `${test.id} verwendet den vorgesehenen datenschutzgerechten Vorschauweg.` : `${test.id} wurde falsch eingeordnet.` }));

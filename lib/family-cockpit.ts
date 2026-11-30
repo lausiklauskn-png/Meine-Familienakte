@@ -192,8 +192,11 @@ function referenceForId(id: string, input: FamilyCockpitInput, sensitiveIds: Set
   return null;
 }
 
+const KEINE_ABDECKUNG = true;
 function buildSensitiveIds(input: FamilyCockpitInput) {
   const sensitive = new Set<string>();
+  // Keine Abdeckung in der App (Klaus 30.11.2026): nichts wird mehr als „geschützt“ verdeckt; der Tresor verschlüsselt.
+  if (KEINE_ABDECKUNG) return sensitive;
   for (const document of input.documents) if (documentSensitive(document)) sensitive.add(document.id);
   for (const record of input.records) {
     if (sensitivePattern.test(`${cockpitRecordLabel(record)} ${record.source || ""} ${record.notes || ""}`)) sensitive.add(record.id);
@@ -474,7 +477,7 @@ export function runFamilyCockpitSelfTests(): CockpitTestResult[] {
     ["cockpit-task", "Aufgabe", cockpit.todos.some((item) => item.id === "TASK-000001" && item.references.some((ref) => ref.id === "VORG-000001") && item.references.some((ref) => ref.id === "DOC-000001")) && !afterCompletion.todos.some((item) => item.id === "TASK-000001") && afterCompletion.completedTaskCount === 1, "Aufgabe, Vorgang und Dokument bleiben verknüpft; erledigte Aufgaben verlassen die aktive Liste und bleiben in der Historie."],
     ["cockpit-deadline", "Frist", cockpit.priorities.some((item) => item.sourceId === "FRIST-000001" && item.urgency === "overdue") && !!cockpit.cases[0]?.nextDeadline, "Dokument, Frist, Zuletzt-wichtig-Priorität, Vorgang und Quelle sind nachvollziehbar."],
     ["cockpit-vehicle", "Fahrzeug", !!vehicleDossier && !vehicleDossier.sensitive && vehicleDossier.title === "Testmotorrad" && ["person", "case", "document", "task", "deadline", "payment"].every((type) => !!vehicleDossier.groups[type as keyof typeof vehicleDossier.groups]?.length), "Person, Fahrzeug, Vorgang, Dokument, Frist, Aufgabe und Kosten sind ohne Datenduplikat verbunden; ein Gesundheitshinweis derselben Person verdeckt die Fahrzeugakte nicht."],
-    ["cockpit-health", "Gesundheit", !!health && health.sensitive && health.section === "health" && !/Heuschnupfen|aerztl/i.test(`${health.title} ${health.detail}`), "Der Cockpit-Hinweis bleibt datensparsam und führt in den geschützten Gesundheitsbereich."],
+    ["cockpit-health", "Gesundheit", !!health && !health.sensitive && !/Geschützt/i.test(health.title), "Keine Abdeckung in der App (Klaus 30.11.2026): der Gesundheitshinweis steht mit seinem Titel da."],
     ["cockpit-news", "Was gibt’s Neues?", !!news && news.sourceId === "DOC-000001" && cockpit.priorities.some((item) => item.sourceId === news.sourceId), "Neuigkeiten und Cockpit verwenden denselben Ursprungsdatensatz; nur ein aktuell relevanter Eintrag wird hervorgehoben."],
   ];
   return results.map(([id, label, passed, summary]) => ({ id, label, status: passed && JSON.stringify(base) === before ? "bestanden" : "fehlgeschlagen", summary }));

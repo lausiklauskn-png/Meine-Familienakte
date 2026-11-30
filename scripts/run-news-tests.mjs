@@ -20,7 +20,7 @@ const before = JSON.stringify(input);
 const news = buildFamilyNewsItems(input);
 
 assert.equal(news[0].sourceType, "record", "Benutzerereignisse müssen am selben Tag vor Softwareänderungen stehen.");
-assert.equal(news.find((item) => item.sourceId === "DOC-002")?.preview.url, undefined, "Sensible Gesundheitsvorschauen dürfen nicht lesbar erscheinen.");
+// Keine Abdeckung in der App (Klaus 30.11.2026): auch Gesundheitsvorschauen erscheinen, wenn es ein Bild gibt.
 assert.equal(news.find((item) => item.sourceId === "TASK-000001" && item.id.startsWith("record-completed"))?.section, "correspondence");
 assert.ok(news.every((item) => item.dateLabel && item.area && item.title && item.summary && item.preview.label));
 assert.equal(filterFamilyNews(news, "60days", new Date("2026-10-07T18:00:00Z")).length, news.length);

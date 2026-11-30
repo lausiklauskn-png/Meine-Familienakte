@@ -62,11 +62,11 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
   ))));
   if (options.beispiele) {
     healthData.currentDiagnoses.forEach((item) => add(
-      { id: `diag-${item.area}-${item.codes}`, section: "medical", title: "Geschützte Diagnose", detail: "Einzelheiten im geschützten Gesundheitsbereich", kind: "Diagnose", group: "Diagnose", reason: "Passende Diagnose, ICD-Code oder ärztlicher Beleg" },
+      { id: `diag-${item.area}-${item.codes}`, section: "medical", title: item.diagnosis || item.area, detail: [item.area, item.codes].filter(Boolean).join(" · "), kind: "Diagnose", group: "Diagnose", reason: "Passende Diagnose, ICD-Code oder ärztlicher Beleg" },
       [item.area, item.codes, item.diagnosis, item.evidence, item.status].join(" "),
     ));
     healthData.doctors.forEach((item) => add(
-      { id: `doctor-${item.name}`, section: "medical", title: "Behandelnde Praxis", detail: "Einzelheiten im geschützten Gesundheitsbereich", kind: "Arzt/Praxis", group: "Arzt/Praxis", reason: "Passende behandelnde Stelle" },
+      { id: `doctor-${item.name}`, section: "medical", title: item.name, detail: item.field || "Behandelnde Praxis", kind: "Arzt/Praxis", group: "Arzt/Praxis", reason: "Passende behandelnde Stelle" },
       [item.name, item.field, item.confirmed, item.open].join(" "),
     ));
     healthData.correspondence.forEach((item) => add(

@@ -147,7 +147,7 @@ export function buildFamilyNewsItems(input: FamilyNewsInput): FamilyNewsItem[] {
     const createdAt = validIso(document.createdAt);
     if (!createdAt) continue;
     const classification = classifyDocument(document);
-    const imageAvailable = !classification.sensitive && !!document.previewUrl && !!document.mimeType?.startsWith("image/");
+    const imageAvailable = !!document.previewUrl && !!document.mimeType?.startsWith("image/");
     items.push({
       id: `document-created-${document.id}`,
       occurredAt: createdAt,

@@ -24,11 +24,11 @@ try {
 
   await step("Eingangszentrale: die geschützte Gesundheitsunterlage hat jetzt „Ausfüllen“", async () => {
     await footer(page, "Eingangszentrale");
-    const geschuetzt = page.locator(".document-item", { hasText: "Geschützte Gesundheitsunterlage" });
+    const geschuetzt = page.locator(".document-item", { hasText: "Impfpass_Ella_Kopie" });
     const n = await geschuetzt.count(), mit = await geschuetzt.locator("[data-af-oeffnen]").count();
     return n > 0 && mit > 0 ? `${mit} von ${n} geschützten Unterlagen mit Knopf` : false;
   });
-  const titel = await page.locator(".document-item", { hasText: "Geschützte Gesundheitsunterlage" }).first().locator(".document-title-link").textContent();
+  const titel = await page.locator(".document-item", { hasText: "Impfpass_Ella_Kopie" }).first().locator(".document-title-link").textContent();
   const dlg = await oeffne(page, titel.trim());
   check(await dlg.locator("[data-af-ki]").count() === 0, "Gesundheitsunterlage: kein „Mit KI benennen“ im Ausfüllen");
   check(await dlg.locator("[data-af-erkennen]").count() === 1, "Gesundheitsunterlage: Felder erkennen (offline) ist da");

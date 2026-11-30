@@ -1,6 +1,6 @@
 // Stück 1 (Klaus 2026-10-31): „Überall suchen in der eigenen Akte“ ist die vorhandene breite Suchleiste.
 // Die Probe sichert ab, dass sie aus allen drei Quellen findet — Dokumente, Memory, Vorgänge — und dass jeder
-// Treffer an seine Stelle führt. Geschützte Gesundheitsangaben erscheinen nur datensparsam (Titel verdeckt).
+// Treffer an seine Stelle führt. Gesundheitsangaben erscheinen lesbar (keine Abdeckung in der App, Klaus 30.11.2026).
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors } from "./_harness.mjs";
 
 async function suchen(page, frage) {
@@ -43,7 +43,8 @@ try {
 
   const geschuetzt = await suchen(page, "Brille Mattis");
   const diag = geschuetzt.filter((t) => t.art === "Diagnose");
-  check(diag.length > 0 && diag.every((t) => t.titel === "Geschützte Diagnose" && !/Brille|Mattis/.test(`${t.titel} ${t.detail}`)), "Gesundheit datensparsam: Treffer heißt „Geschützte Diagnose“, ohne Inhalt", diag.map((t) => `${t.titel} · ${t.detail}`).join(" | "));
+  // Keine Abdeckung in der App (Klaus 30.11.2026): der Treffer nennt die Diagnose selbst.
+  check(diag.length > 0 && diag.every((t) => t.titel !== "Geschützte Diagnose" && !/geschützten Gesundheitsbereich/.test(t.detail)), "Gesundheit lesbar: Treffer nennt die Diagnose", diag.map((t) => `${t.titel} · ${t.detail}`).join(" | "));
 
   const nichts = await suchen(page, "Quarkzwiebelsuppenrezept");
   check(nichts.length === 0 && await page.locator(".search-results .empty-state").count() === 1, "Unbekanntes Wort: keine erfundenen Treffer, klare Leer-Anzeige");
