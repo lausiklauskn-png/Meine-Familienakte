@@ -1,0 +1,59 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vorschau – App ändern: Vorschläge sammeln</title>
+<style>
+:root{--blau:#0e3a63;--rand:#d6dde6;--gelb:#fffdf0;--text:#1d2733;--grau:#6b7785}
+body{margin:0;background:#e9eef3;font:15px/1.45 system-ui,sans-serif;color:var(--text);padding:16px}
+.fenster{max-width:720px;margin:0 auto;background:#fff;border-radius:18px;padding:18px 20px;box-shadow:0 8px 30px #0002}
+h1{font-size:19px;margin:0 0 4px;color:var(--blau)} .klein{font-size:12px;color:var(--grau)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chip{border:1px solid var(--rand);border-radius:99px;padding:5px 12px}.chip.an{background:var(--blau);color:#fff}
+label{font-weight:600;font-size:13px;display:block;margin:10px 0 4px}
+.zeile{display:flex;gap:8px;align-items:flex-start}textarea{flex:1;min-height:60px;border:1px solid var(--rand);border-radius:8px;background:var(--gelb);padding:8px;font:inherit}
+button{font:inherit;font-size:13px;border:1px solid var(--rand);background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer}
+button.haupt{background:var(--blau);color:#fff;border-color:var(--blau)} .mic{width:40px;height:40px}
+.neu{background:#fff3c4;border-color:#e6c84f}
+.liste{border:1px solid var(--rand);border-radius:10px;margin-top:12px}
+.kopf{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--rand);font-weight:600}
+.v{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-bottom:1px solid #eef1f4}.v:last-child{border:0}
+.v .t{flex:1}.v .t small{display:block;color:var(--grau);font-size:11px}.ik{border:0;padding:2px 5px;background:none;font-size:15px}
+.geteilt{opacity:.55}
+.leiste{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.block{margin-top:12px;border:1px dashed var(--blau);border-radius:10px;padding:10px;background:#f6f9fc;white-space:pre-wrap;font-size:14px}
+.anm{max-width:720px;margin:16px auto;background:#fff;border-radius:12px;padding:12px 16px;font-size:14px}
+.anm li{margin:4px 0}
+</style></head><body>
+<div class="fenster">
+ <h1>Mit KI arbeiten</h1><div class="klein">Seite: Assistenz</div>
+ <div class="chips"><span class="chip">Brief</span><span class="chip">E-Mail</span><span class="chip">Sortieren</span><span class="chip">Dokumentation</span><span class="chip an">App ändern</span></div>
+ <label>Was soll an der App geändert werden?</label>
+ <div class="zeile"><textarea>Nach einem Neustart soll „So fängst du an“ nicht wieder „Speicherort wählen“ zeigen.</textarea><button class="mic">🎤</button></div>
+ <div class="leiste"><button class="neu">＋ Als Vorschlag merken</button></div>
+
+ <div class="liste">
+  <div class="kopf"><span><input type="checkbox" checked> Meine Vorschläge (4)</span><span class="klein">3 gewählt</span></div>
+  <div class="v"><input type="checkbox" checked><div class="t">Der Knopf „Sortierung speichern“ soll in der Privaten Akte verschwinden.<small>30.11. 10:42 · Seite Dokumente</small></div><button class="ik">✎</button><button class="ik">🗑</button></div>
+  <div class="v"><input type="checkbox" checked><div class="t">Abgelaufene Fristen einfach ablegen, ohne Erinnerung.<small>30.11. 10:45 · Seite Termine &amp; Aufgaben</small></div><button class="ik">✎</button><button class="ik">🗑</button></div>
+  <div class="v"><input type="checkbox" checked><div class="t">Spracherkennung auf dem Gerät als Wahl neben Google.<small>30.11. 10:51 · Seite Assistenz</small></div><button class="ik">✎</button><button class="ik">🗑</button></div>
+  <div class="v geteilt"><input type="checkbox"><div class="t">Kalender soll die Woche zeigen.<small>28.11. · geteilt am 29.11.</small></div><button class="ik">✎</button><button class="ik">🗑</button></div>
+ </div>
+
+ <div class="leiste"><button class="haupt">Bündeln (3)</button></div>
+ <div class="block">Verbesserungsvorschläge Familienakte 2.28.83 – 30.11.2026
+
+1. Der Knopf „Sortierung speichern“ soll in der Privaten Akte verschwinden. (Seite Dokumente)
+2. Abgelaufene Fristen einfach ablegen, ohne Erinnerung. (Seite Termine &amp; Aufgaben)
+3. Spracherkennung auf dem Gerät als Wahl neben Google. (Seite Assistenz)</div>
+ <div class="leiste"><button class="haupt">Teilen …</button><button>Kopieren</button><button>An KI (Auftrag)</button><button>Als Datei</button></div>
+</div>
+
+<div class="anm"><b>So würde es gehen (Vorschau, nichts gebaut):</b><ul>
+<li>Nur bei „App ändern“: einsprechen oder tippen → <b>„Als Vorschlag merken“</b> speichert ihn einzeln, das Feld wird leer für den nächsten.</li>
+<li>Jeder Vorschlag mit Zeit und Seite, auf der man gerade war; <b>Stift</b> zum Nacharbeiten, <b>Papierkorb</b> zum Löschen.</li>
+<li><b>Bündeln</b> fasst die angehakten zu einem nummerierten Block zusammen; der Block lässt sich vor dem Senden noch ändern.</li>
+<li><b>Teilen …</b> = Teilen-Fenster des Geräts (Signal usw.), dazu Kopieren, Als Datei und weiter „An KI“ über die Maske.</li>
+<li>Gespeichert auf dem Gerät im Speicher der App, nicht im Tresor. Nach dem Teilen bleiben sie mit „geteilt am …“ grau stehen.</li>
+</ul>
+<b>Zwei Fragen an dich:</b><ol>
+<li>Geteilte Vorschläge grau stehen lassen (wie oben) – oder nach dem Teilen von selbst löschen?</li>
+<li>Beim Teilen über Signal den Text so lassen, wie gesprochen – oder vorher Namen verdecken wie beim Weg zur KI?</li>
+</ol></div>
+</body></html>

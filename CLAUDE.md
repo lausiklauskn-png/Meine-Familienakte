@@ -39,6 +39,12 @@ Erinnerung 3 Tage vorher, abgelaufene nur als „Frist war“ in der Notiz; Unsi
 (Tresor-Paket Workflow PDF Pro @ 13911c8), Sortierung als eigene Übergabe → `app/pro-organizer.ts` (merken, quittieren, abgleichen, Reihenfolge egal).
 Proben `run-organizer-uebernahme-tests` 13, UI `organizer-uebernahme` 7 (Gegenprobe ohne „fertig“ rot), `pro-organizer` 2.
 
+**„App ändern“ – Vorschläge merken, bündeln, teilen (Klaus 30.11.2026, Vorschau `docs/vorschau/app-aendern-vorschlaege.html` „genau so“; nicht ausgegeben, Fassung nicht erhöht):**
+✦ „Mit KI arbeiten“ › „App ändern“: „Als Vorschlag merken“ (Zeit, Seite; Feld wird leer), Liste mit Haken/Stift/Papierkorb im Speicher der App
+(`fa-app-vorschlaege-v1`, nicht im Tresor), „Bündeln (n)“ → nummerierter Block (änderbar) → Teilen …/Kopieren/Als Datei/An KI; beim Hinausgeben
+verdeckt die Maske Namen (nur verdecken, ohne Maske geht nichts hinaus), danach grau „geteilt am …“. `lib/app-vorschlaege.ts`, `app/app-vorschlaege.tsx`.
+Proben `run-app-vorschlaege-tests` (Gegenprobe ohne Verdecken rot), UI `app-vorschlaege` 5. Am Gerät ungeprüft.
+
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
 
 - **2.28.75 Familienakte übersichtlich (Klaus 19.11., Freibrief; Brief im Repo Private-Akte

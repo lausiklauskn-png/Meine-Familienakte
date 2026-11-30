@@ -7,6 +7,7 @@ import { ocrZeilen } from "./wfpdf-kern";
 import { inventoryTextHint, type LocalDocument } from "./local-vault";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
+import { AppVorschlaege } from "./app-vorschlaege";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar, KI_ZWECKE, type KiZweck } from "../lib/ki-weg";
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
@@ -148,6 +149,8 @@ export function KiAuftragDialog({ seite, initialRequest, documents, profil, ziel
     <div className="ki-zeile" role="radiogroup" aria-label="Wofür">{ZWECK_REIHE.map((z) => <button key={z} type="button" role="radio" aria-checked={zweck === z} className={`ki-wahl ${zweck === z ? "aktiv" : ""}`} onClick={() => setZweck(z)} data-ki-zweck={z}>{KI_ZWECKE[z].name}</button>)}</div>
 
     <label><span>{KI_ZWECKE[zweck].frage}</span><div className="dictation-field"><textarea rows={4} value={wunsch} onChange={(event) => setWunsch(event.target.value)} data-ki-wunsch/><DictationButton value={wunsch} onChange={setWunsch} label="Wunsch"/></div></label>
+
+    {zweck === "app" && <AppVorschlaege seite={seite} wunsch={wunsch} setWunsch={setWunsch} profil={profil} onNotice={onNotice}/>}
 
     {mitUnterlagen && <div className="ki-dokumente">
       <div className="ki-zeile"><SuchFeld className="ki-suche-feld" lupe value={suche} onChange={setSuche} placeholder="Unterlage suchen …" ariaLabel="Unterlage suchen" speechLabel="Unterlagensuche" inputProps={{ className: "ki-suche" }}/>
