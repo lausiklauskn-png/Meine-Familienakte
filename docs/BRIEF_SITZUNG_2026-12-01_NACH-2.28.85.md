@@ -45,6 +45,13 @@ Klaus' Wort. Codex ist raus. Sparsam mit Tokens. Mein Rezeptbuch und Mein Mixari
    (Läufe und Prüfsummen stehen dort).
 7. **Private Akte:** Person/Akte umbenennen und entfernen (Unterlagen bleiben); Unterlagen per langem Druck auf Person/Akte ziehen.
    Erst Vorschau.
+   **Private Akte Pro vollständig (Klaus 30.11.: „von vornherein so vorgesehen“):** APK und Windows-App mit allem drum und dran; eng
+   integriert sind Workflow PDF, Private Brain (mit Mail), Portemonnaie und Datei-Organizer – unter Windows fehlt davon heute die
+   Geräte-Mail (Private Brain dort nur als Web-Seite, siehe Punkt 5); jedes integrierte Tool in beiden Fassungen prüfen und Lücken nennen.
+   **Familienbüro ist nicht integriert** (eigene App, AGPL). In der Privaten Akte dafür eine Karte „Familienbüro“: kurz erklärt, was es
+   ist, mit Bildern, Links zum Herunterladen (Pro: APK und Windows, dazu die Web-App), wer will, holt es sich. Wer mit einem anderen
+   Büro-Programm arbeitet, kann stattdessen dieses in der Privaten Akte verknüpfen – so wie heute das Familienbüro verknüpft ist
+   (`RAHMEN`/Aufruf in `app.js` der Privaten Akte nachsehen). Erst Vorschau.
 8. **Private Brain Pro:**
    - Werkzeug „Auskunft nach Art. 15“ (`BRIEF_SITZUNG_2026-11-29_AUSKUNFT-ART15.md`, Freibrief ohne Vorschau laut Brief). Danach über den
      Mail-Kern auch in Familienakte (Pin `public/apps/pb-mail/` nachziehen) und Private Akte (Klon).
