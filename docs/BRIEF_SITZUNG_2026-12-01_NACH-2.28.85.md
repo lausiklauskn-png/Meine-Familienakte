@@ -20,7 +20,7 @@ Klaus' Wort. Codex ist raus. Sparsam mit Tokens. Mein Rezeptbuch und Mein Mixari
    Gmail brach ab, weil der Google-Eintrag „Android“ fehlte – Anleitung im Chat gegeben, Paket `de.familyprojekt.familienakte`,
    SHA-1 `DA:70:27:EC:DD:76:9C:F1:60:F4:25:3C:52:19:C1:4A:2F:30:58:51`; Gmail hat im Postfach keinen App-Passwort-Weg). Weiter prüfen: Postfach öffnen, Konto (Telekom) verbinden, lesen, schreiben mit „Schreibhilfe“/KI,
    „In die Akte“, Internetschalter aus/an, „App ändern“. Befunde zuerst beheben.
-2. **Gmail in der Akte:** bei Google einen OAuth-Client „Android“ für `de.familyprojekt.familienakte` anlegen (SHA-1 aus der
+2. ~~**Gmail in der Akte:**~~ **Erledigt 30.11.:** Klaus hat den Google-Eintrag „Android“ angelegt; Gmail läuft in der Akte mit der richtigen Anzahl Mails. Ursprünglich: bei Google einen OAuth-Client „Android“ für `de.familyprojekt.familienakte` anlegen (SHA-1 aus der
    Signier-Identität, Lauf „Dauerhafte Familienakte-Signieridentität“ › check). Nur mit Klaus, Schritt für Schritt. Bis dahin Gmail mit
    App-Passwort.
 3. **„Alle Konten“ legt ein Verzeichnis auf dem Gerät an** (Kopfzeilen und Text der letzten 12 Monate, wie in Private Brain Pro). Klaus hatte

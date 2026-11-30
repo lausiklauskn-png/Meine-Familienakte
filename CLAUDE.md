@@ -58,7 +58,7 @@ Android: `MainActivity` erbt von der MainActivity aus Private Brain Pro (ProMail
 `ProMailPlugin`/`ProLinksPlugin` zu (ProNetwork/ProDevice/ProSpeech heißen in beiden Apps gleich – die der Akte gelten), danach eigener Worker-Weg;
 `FamilyModels.setOffline(context, …)` stellt den Internetschalter auch für die Mail. Gradle: android-mail/activation 1.6.8, play-services-auth 22.0.0.
 Proben UI `postfach` 5 (Gegenprobe ohne Brücke rot), `email-wege`, `run-mail-wege-tests`. **Ungeprüft:** Gradle nur in der CI, alles am Gerät;
-Gmail braucht bei Google einen OAuth-Client „Android“ für `de.familyprojekt.familienakte` (SHA-1 der Signier-Identität, mit Klaus anlegen).
+Gmail: OAuth-Client „Android“ für `de.familyprojekt.familienakte` (SHA-1 `DA:70:27:EC:…:58:51`) von Klaus am 30.11. angelegt – am Tablet bestätigt: Gmail, T-Online und info@family-projekt.de laufen.
 Windows (Java-Engine von Private Brain Pro) noch nicht gebaut.
 
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
