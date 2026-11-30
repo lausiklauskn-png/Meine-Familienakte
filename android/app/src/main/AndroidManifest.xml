@@ -74,6 +74,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- E-Mail-Technik von Private Brain Pro (30.11.2026): der Schutz lädt große Listen nur im WLAN (isActiveNetworkMetered). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Kamera nur für „Dokument fotografieren“ (Dateiwahl mit Aufnahme); kein Mikrofon: das Diktat nutzt Androids Sprachfenster. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Fristen in den Gerätekalender (Klaus 2026-11-05); erfragt erst beim Verbinden. -->

@@ -1744,6 +1744,17 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 .ki-datei { cursor: pointer; }
 /* Klaus 29.11. (Bild vom Tablet): Haken in einer Zeile, Knöpfe flach, Symbol und Wort nebeneinander – keine Zeile verschenken. */
 .ki-dialog .ki-haken { display: flex; align-items: center; gap: 6px; margin-top: 10px; white-space: nowrap; font-size: .9rem; }
+.vorschlag-liste { border: 1px solid #d6dde6; border-radius: 10px; margin-top: 8px; }
+.vorschlag-kopf { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid #d6dde6; font-weight: 700; }
+.vorschlag-kopf label { display: flex; align-items: center; gap: 6px; margin: 0; }
+.vorschlag-zeile { display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px; border-bottom: 1px solid #eef1f4; }
+.vorschlag-zeile:last-child { border-bottom: 0; }
+.vorschlag-zeile.geteilt { opacity: .55; }
+.vorschlag-text { flex: 1; min-width: 0; }
+.vorschlag-text small { display: block; color: #6b7785; font-size: .75rem; }
+.vorschlag-text textarea { width: 100%; }
+.vorschlag-zeile .icon-button { width: 30px; height: 30px; }
+.vorschlag-block { width: 100%; margin-top: 8px; border: 1px dashed var(--navy); border-radius: 10px; background: #f6f9fc; font: inherit; padding: 8px; }
 .ki-dialog .ki-haken input { width: auto; min-width: 0; flex: none; margin: 0; }
 .ki-dialog .button { min-height: 32px; padding: 4px 11px; font-size: .86rem; gap: 5px; }
 .ki-dialog label.ki-datei { display: inline-flex; align-items: center; flex-direction: row; gap: 6px; margin-top: 0; }

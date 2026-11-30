@@ -8,6 +8,7 @@ import { microsoftMailAngemeldet, microsoftMailAnmelden } from "./kalender-anbie
 import type { Empfang, MailWahl, Versand } from "../lib/mail-wege";
 import { demoActive } from "../lib/demo-workspace";
 import { begleitSatz } from "../lib/pro-begleitdatei";
+import { PostfachRahmen, postfachDa } from "./postfach";
 
 type Notice = { kind: "success" | "error" | "info"; text: string; laeuft?: boolean } | null;
 export const MAIL_HILFE = {
@@ -50,6 +51,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
   const [w, setW] = useState<MailWahl>(mailWahl);
   const [laeuft, setLaeuft] = useState(false);
   const [liste, setListe] = useState<{ mails: MailKopf[]; gewaehlt: Set<string> } | null>(null);
+  const [postfach, setPostfach] = useState(false);
   useEffect(() => { const f = () => setW(mailWahl()); window.addEventListener("familienakte:mail-wahl", f); return () => window.removeEventListener("familienakte:mail-wahl", f); }, []);
   if (demoActive()) return null;
   const setzen = (neu: Partial<MailWahl>) => { const x = { ...w, ...neu }; setW(x); mailWahlSetzen(x); };
@@ -75,7 +77,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
     { wert: "brain", titel: "Private Brain Pro (empfohlen)", satz: "Dort „An Familienakte teilen“ – kommt über den Pro-Tresor.", icon: <Brain size={18}/> },
     { wert: "teilen", titel: "Teilen aus der Mail-App", satz: "In der Mail-App „Teilen → Familienakte“.", icon: <Share2 size={18}/> },
     { wert: "microsoft", titel: "Microsoft-Postfach", satz: "Auf Tipp die letzten 30 Tage holen.", icon: <Mail size={18}/> },
-    { wert: "eigen", titel: "Eigenes Mail-Programm", satz: "Geplant – Postfach direkt in der Familienakte.", icon: <Wrench size={18}/>, aus: true },
+    { wert: "eigen", titel: "E-Mail in der Akte", satz: postfachDa() ? "Alle Konten, lesen, schreiben mit KI – „In die Akte“ legt Mails in den Eingang." : "Nur in der Android-App.", icon: <Wrench size={18}/>, aus: !postfachDa() },
   ];
   const raus: Array<{ wert: Versand; titel: string; satz: string; icon: React.ReactNode }> = [
     { wert: "mailapp", titel: "Mail-App öffnen", satz: "Abschicken tust du in deiner Mail-App.", icon: <Send size={18}/> },
@@ -90,6 +92,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
         {w.empfang === "brain" && <><label className="checkbox-row" data-mail-brain-auto><input type="checkbox" checked={w.brainAuto} onChange={(e) => setzen({ brainAuto: e.target.checked })}/> Von selbst abholen, sobald der Pro-Tresor offen ist</label>
           <div className="button-row"><button className="button primary" disabled={!aktiv || laeuft} onClick={() => void brainJetzt()} data-mail-brain-jetzt>Jetzt abholen</button></div></>}
         {w.empfang === "teilen" && <p className="entscheid-zustand" data-mail-teilen>In der Mail-App: Mail öffnen › Teilen › Familienakte.</p>}
+        {w.empfang === "eigen" && postfachDa() && <div className="button-row"><button className="button primary" onClick={() => setPostfach(true)} data-postfach-oeffnen>Postfach öffnen</button></div>}
         {w.empfang === "microsoft" && <div className="button-row"><button className="button primary" disabled={!aktiv || laeuft} onClick={() => void microsoftHolen()} data-mail-microsoft-holen>{laeuft ? "Läuft …" : "Mails holen …"}</button></div>}
       </section>
       <section className="entscheid-block" data-block="mail-raus">
@@ -98,6 +101,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
         <div className="button-row"><button className="button secondary" onClick={onSchreiben} data-mail-schreiben>Zur Korrespondenzzentrale</button></div>
       </section>
     </div>
+    {postfach && <PostfachRahmen onDateien={async (files) => { const ok = await onDateien(files); if (ok) onNotice({ kind: "success", text: `„${files[0].name}“ liegt in der Eingangszentrale.` }); return ok; }} onClose={() => setPostfach(false)}/>}
     {liste && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setListe(null)}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mail-liste-titel" data-mail-liste>
         <div className="modal-head"><div><span className="badge">Microsoft-Postfach</span><h2 id="mail-liste-titel">E-Mails abholen</h2></div><button className="icon-button" onClick={() => setListe(null)} aria-label="Fenster schließen"><X/></button></div>

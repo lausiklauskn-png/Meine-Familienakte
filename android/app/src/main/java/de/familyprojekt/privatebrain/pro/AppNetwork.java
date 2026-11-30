@@ -1,36 +1,47 @@
 package de.familyprojekt.privatebrain.pro;
 
+import android.content.Context;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.WeakHashMap;
 
-/** Family adapter for the unchanged SemanticModel. The existing app internet
- * switch is the only authority; the initial state is offline. No preferences or UI here. */
+/** App-only internet gate. No Wi-Fi changes, account changes or automatic retries. */
 final class AppNetwork {
     static final class Blocked extends IOException { Blocked() { super("APP_OFFLINE"); } }
-    private static boolean offline = true;
-    private static long generation;
-    private static final HashSet<AutoCloseable> active = new HashSet<>();
-    static synchronized long epoch() { return generation; }
-    static synchronized void check(long expected) throws Blocked {
-        if (offline || generation != expected) throw new Blocked();
+    private static volatile boolean offline;
+    private static long epoch;
+    private static final WeakHashMap<AutoCloseable, Boolean> active = new WeakHashMap<>();
+    static synchronized void initialize(Context context) {
+        offline = context.getSharedPreferences("app-network", Context.MODE_PRIVATE).getBoolean("offline", false);
     }
+    static boolean isOffline() { return offline; }
+    static synchronized long epoch() { return epoch; }
+    static void check() throws Blocked { if (offline) throw new Blocked(); }
+    static synchronized void check(long started) throws Blocked { if (offline || started != epoch) throw new Blocked(); }
     static synchronized <T extends AutoCloseable> T track(T resource) throws Blocked {
-        if (offline) { close(resource); throw new Blocked(); }
-        active.add(resource); return resource;
+        if (offline) { close(resource);throw new Blocked(); }
+        active.put(resource, Boolean.TRUE);return resource;
     }
     static synchronized void release(AutoCloseable resource) { active.remove(resource); }
-    static void apply(boolean value) {
+    static void setOffline(Context context, boolean value) throws IOException {
         ArrayList<AutoCloseable> cancel;
         synchronized (AppNetwork.class) {
-            if (value == offline) return;
-            offline = value; generation++;
-            cancel = value ? new ArrayList<>(active) : new ArrayList<>();
+            if (!context.getSharedPreferences("app-network", Context.MODE_PRIVATE).edit().putBoolean("offline", value).commit())
+                throw new IOException("Network setting unavailable");
+            if (offline == value) return;
+            offline = value;epoch++;
+            cancel = value ? new ArrayList<>(active.keySet()) : new ArrayList<>();
             if (value) active.clear();
         }
         for (AutoCloseable resource : cancel) close(resource);
     }
-    private static void close(AutoCloseable resource) {
-        try { resource.close(); } catch (Exception ignored) { /* closing is best effort; epoch stays revoked */ }
+    private static void close(AutoCloseable resource) { try { if(resource!=null)resource.close(); } catch(Exception ignored) { } }
+    static boolean external(String value) {
+        try {
+            java.net.URI uri = java.net.URI.create(value);
+            String scheme = uri.getScheme();
+            return scheme != null && (scheme.equals("http") || scheme.equals("https") || scheme.equals("ws") || scheme.equals("wss"))
+                && !((scheme.equals("https") || scheme.equals("http")) && "localhost".equals(uri.getHost()) && uri.getPort() == -1);
+        } catch(Exception ignored) { return true; }
     }
 }

@@ -1,0 +1,38 @@
+/* Familienakte: Mail-Seite von Private Brain Pro im Rahmen der Akte. Nur Farben und das Ausblenden dessen, was in der Akte
+   keinen Platz hat (Katalog von Private Brain, Mails in dessen Katalog importieren, „Exportiert“). Maße und Lage bleiben. */
+body.fa-pbmail { margin: 0; background: #f4f7fa; --accent: #0e3a63; }
+body.fa-pbmail [data-live-text="catalogOne"], body.fa-pbmail [data-live-text="catalog"],
+body.fa-pbmail [data-mail-text="import"], body.fa-pbmail [data-live-text="import"], body.fa-pbmail [data-shared-text="import"], body.fa-pbmail [data-mail-folder="exported"] { display: none !important; }
+/* Immer Vollbild wie das Postfach von Private Brain Pro (Klaus 30.11.2026): die Mail füllt das ganze Fenster. */
+html, body.fa-pbmail { height: 100%; }
+body.fa-pbmail > main { height: 100vh; height: 100dvh; display: flex; flex-direction: column; box-sizing: border-box; padding: 6px 8px; }
+body.fa-pbmail #panel-mail { flex: 1; min-height: 0; display: flex; }
+body.fa-pbmail #mailWorkspace { flex: 1; }
+body.fa-pbmail .fa-pb-gerust, body.fa-pbmail .native-toolbar-row, body.fa-pbmail #mailTab { display: none !important; }
+body.fa-pbmail #mailWorkspace > .mail-account-bar { flex: none; }
+
+/* Aussehen der Familienakte (Klaus 30.11.2026: „ich soll das Gefühl haben, dass ich mich in der Familienakte befinde“): Schrift Arial,
+   Farben der Akte (Navy, Linien, Fläche), Knöpfe flach wie in der Akte – weiß mit Rand, Hauptknopf Navy, Schrift fett. Aufbau und
+   Größen bleiben die des Postfachs. Gilt in jedem Thema von Private Brain (html:root schlägt :root[data-pb-theme=…]). */
+html:root[data-pb-theme] {
+  --bg: #f2f7fa; --bg2: #edf5fb; --card: #ffffff; --card2: #edf5fb; --field: #ffffff;
+  --line: #d8e2ea; --ink: #15283a; --mut: #627181; --mut2: #627181;
+  --acc: #0b3154; --acc2: #164f7d; --gold: #0b3154; --good: #167249; --warn: #8a5b08; --bad: #8f252b;
+  --pb-on-accent: #ffffff; --pb-focus: #164f7d; --pb-border-control: #8aa0b4;
+  --sans: Arial, Helvetica, sans-serif; --head: Arial, Helvetica, sans-serif;
+  --radius: 12px; --radius-sm: 9px; --grad: #0b3154; --rainbow: #0b3154;
+  --shadow-xs: none; --shadow-sm: 0 9px 30px rgba(16, 52, 83, .08); --shadow: 0 9px 30px rgba(16, 52, 83, .08);
+  color-scheme: light;
+}
+html body.fa-pbmail, html body.fa-pbmail :is(button, input, select, textarea) { font-family: Arial, Helvetica, sans-serif; }
+html body.fa-pbmail { background: #f2f7fa; color: #15283a; }
+html body.fa-pbmail :is(.mail-button, .compact-tool, .mail-account-bar button, .mail-account-bar select) {
+  background: #ffffff; background-image: none; color: #0b3154; border: 1px solid #d8e2ea; box-shadow: none; font-weight: 700;
+}
+html body.fa-pbmail :is(.mail-button, .compact-tool):hover { background: #edf5fb; }
+html body.fa-pbmail :is(.mail-primary, .mail-button.mail-primary, [data-live-text="compose"], [data-live-text="send"]) {
+  background: #0b3154; background-image: none; color: #ffffff; border-color: #0b3154;
+}
+html body.fa-pbmail :is(.mail-primary, [data-live-text="compose"], [data-live-text="send"]) svg { color: #ffffff; stroke: currentColor; }
+html body.fa-pbmail :is(h2, h3) { color: #174f7b; font-family: Arial, Helvetica, sans-serif; font-weight: 800; }
+html body.fa-pbmail .mail-folders [aria-current="true"], html body.fa-pbmail .mail-folders .on { color: #0b3154; background: #edf5fb; }

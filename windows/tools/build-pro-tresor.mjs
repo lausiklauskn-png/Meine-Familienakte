@@ -9,7 +9,8 @@ const ziel = path.join(root, "windows/src-tauri/pro-tresor");
 const klassen = path.join(root, "work/pro-tresor-klassen");
 const basis = "android/app/src/main/java/de/familyprojekt/";
 const quellen = readdirSync(path.join(root, basis, "tresor")).filter((f) => f.endsWith(".java") && f !== "SafAblage.java").map((f) => basis + "tresor/" + f);
-const models = ["AppNetwork.java", "SemanticModel.java", "FamilyModels.java"].map(f => basis + "privatebrain/pro/" + f);
+const models = ["SemanticModel.java", "FamilyModels.java"].map(f => basis + "privatebrain/pro/" + f);
+models.push("windows/java/de/familyprojekt/privatebrain/pro/AppNetwork.java"); // ohne Android (die App nimmt die aus Private Brain Pro)
 models.push("windows/java/de/familyprojekt/privatebrain/pro/DesktopGeraet.java", "windows/java/de/familyprojekt/privatebrain/pro/FamilyModelsEngine.java");
 const jsonJar = await jsonDependency();
 mkdirSync(ziel, { recursive: true }); rmSync(klassen, { recursive: true, force: true }); mkdirSync(klassen, { recursive: true });

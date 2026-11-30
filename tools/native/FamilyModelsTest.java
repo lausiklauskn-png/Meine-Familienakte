@@ -88,11 +88,11 @@ public final class FamilyModelsTest {
         Path root = Files.createTempDirectory("familienakte-model-probe-").toRealPath();
         Source source = new Source(); JSONObject[] pins = fixture(source);
         try {
-            FamilyModels.setOffline(true);
+            AppNetwork.apply(true);
             try (FamilyModels models = new FamilyModels(root.toFile(), pins[0], pins[1], source)) {
                 check(source.ranges.isEmpty(), "status and construction cause no download");
                 rejects(() -> models.install("klein"), "existing offline switch blocks native download");
-                FamilyModels.setOffline(false); source.mode = "interrupt";
+                AppNetwork.apply(false); source.mode = "interrupt";
                 models.install("klein"); done(models, "klein");
                 check(!stage(models, "klein").getBoolean("installed"), "partial download never becomes installed");
                 check(stage(models, "klein").getLong("present") == 65536, "interrupted bytes remain for restart");
@@ -114,17 +114,17 @@ public final class FamilyModelsTest {
                 models.install("mittel"); check(source.started.await(3, TimeUnit.SECONDS), "new model starts separate native download");
                 rejects(() -> models.remove("klein"), "active job prevents removal race");
                 check(models.asset("klein", "model/config.json").isFile(), "previous model remains usable during model change");
-                FamilyModels.setOffline(true); done(models, "mittel");
+                AppNetwork.apply(true); done(models, "mittel");
                 check(!stage(models, "mittel").getBoolean("installed"), "offline toggle disconnects in-flight download");
                 check(stage(models, "klein").getBoolean("installed"), "offline interruption preserves previous complete model");
-                FamilyModels.setOffline(false); source.mode = "block"; source.started = new CountDownLatch(1);
+                AppNetwork.apply(false); source.mode = "block"; source.started = new CountDownLatch(1);
                 models.install("gross"); check(source.started.await(3, TimeUnit.SECONDS), "explicit download can start after re-enabling internet");
                 models.cancel("gross"); source.mode = "ok"; done(models, "gross");
                 check(!stage(models, "gross").getBoolean("installed"), "cancel never installs partial model");
                 models.remove("klein"); check(!stage(models, "klein").getBoolean("installed"), "explicit removal clears only requested model");
                 check(stage(models, "mittel").getInt("dim") == 768, "other model identity remains intact");
             }
-        } finally { FamilyModels.setOffline(true); erase(root); }
+        } finally { AppNetwork.apply(true); erase(root); }
         System.out.println(checks + " model adapter checks passed (invented HTTP and files)");
     }
 }

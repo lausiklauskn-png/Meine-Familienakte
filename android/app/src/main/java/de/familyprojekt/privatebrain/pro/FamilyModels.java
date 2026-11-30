@@ -85,7 +85,6 @@ public final class FamilyModels implements AutoCloseable {
         return out;
     }
 
-    public static void setOffline(boolean offline) { AppNetwork.apply(offline); }
 
     private Slot slot(String stage) throws IOException {
         Slot slot = models.get(stage); if (slot == null || closed) throw new IOException("MODEL_STAGE_INVALID"); return slot;
