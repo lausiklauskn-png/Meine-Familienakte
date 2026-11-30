@@ -99,6 +99,11 @@ vom Testfeld geschickt.
   „und“, „auf“ und „Basis“ stimmen. Ein anderer Satz bekam bei 38,2 s ebenfalls 0 %. Vermutlich vergleicht die Rechnung Wörter an fester
   Stelle statt nach Vorkommen. Die Rechnung im Küchen-Kern prüfen (Proben `test/kern-spracherkennung.test.js`) und mit diesen Sätzen
   als Fall nachstellen.
+- **Im Suchfeld (Klaus 30.11. abends):** Whisper erkennt dort besser als im Testfeld, aber es dauert lange. Dabei ist **nichts zu
+  sehen**: kein „erkennt …“, keine Bewegung. Eine Anzeige mit laufender Zeit muss an jedes Mikrofon, nicht nur ins Testfeld.
+  **Google ging in der Suche schnell.** „Google hat nichts erkannt“ ist also ein Fehler des Testfelds, nicht des Google-Wegs. Klaus nimmt
+  vorerst Google. Das passt zur Bauregel: ab Werk Google, „Auf dem Gerät“ nur als Wahl. Die Langsamkeit liegt vermutlich am Tab S6
+  (4 GB, wasm ohne Grafikchip).
 - **Bedeutungssuche lädt ein eigenes Modell:** beim ersten Suchen „Sprachmodell wird geladen: … von 129 MB“, danach „Sinn-Suche wird
   vorbereitet: 12 von 20 Getränken“ (79 s). Die Eingabe ging schnell, die Treffer stimmten. **Auch dieses Modell gehört in die gemeinsame
   Ablage** (Ordner z. B. `Bedeutungsmodelle/` neben `Whisper-Sprachmodelle/`, gleiche Regeln: vorher prüfen, ob schon da, nur nach
