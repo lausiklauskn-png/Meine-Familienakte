@@ -14,6 +14,18 @@ function uebersprungenLesen(): ErsterSchritt[] {
   try { const v = JSON.parse(workspaceStorage.getItem(ERSTE_SCHRITTE_SCHLUESSEL) || "[]"); return Array.isArray(v) ? v.filter((x): x is ErsterSchritt => ["speicher", "dokument", "erinnerung"].includes(x)) : []; } catch { return []; }
 }
 
+/** Einmal erledigt bleibt erledigt (Klaus 30.11.2026: nach Update/Neustart stand wieder „Speicherort wählen“, obwohl längst gewählt –
+ *  der Speicher war nur noch nicht wieder verbunden). Dafür gibt es „Datentresor erneut verbinden“; hier wird nichts wieder angeboten. */
+export const ERSTE_SCHRITTE_ERLEDIGT = "familienakte-erste-schritte-erledigt-v1";
+export function ersteSchritteGemerkt(erledigt: Record<ErsterSchritt, boolean>): Record<ErsterSchritt, boolean> {
+  let alt: ErsterSchritt[] = [];
+  try { const v = JSON.parse(workspaceStorage.getItem(ERSTE_SCHRITTE_ERLEDIGT) || "[]"); if (Array.isArray(v)) alt = v.filter((x): x is ErsterSchritt => ["speicher", "dokument", "erinnerung"].includes(x)); } catch { /* neu */ }
+  // Nur der Speicherort wird gemerkt: Dokument und Erinnerung zählen live (Beispielakten dürfen sie nicht dauerhaft abhaken).
+  const speicher = erledigt.speicher || alt.includes("speicher");
+  if (speicher && !alt.includes("speicher")) try { workspaceStorage.setItem(ERSTE_SCHRITTE_ERLEDIGT, JSON.stringify(["speicher"])); } catch { /* nur für diese Sitzung */ }
+  return { ...erledigt, speicher };
+}
+
 /** Wie viele Schritte noch offen sind (nicht erledigt, nicht übersprungen) – 0 heißt: Kasten fällt weg. */
 export function ersteSchritteOffen(erledigt: Record<ErsterSchritt, boolean>) {
   const weg = uebersprungenLesen();

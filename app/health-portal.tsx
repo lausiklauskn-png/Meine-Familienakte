@@ -95,7 +95,7 @@ import { zurKarte, zurStelle } from "./ablaufbild";
 import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-teil";
 import { NotizKnopf } from "./notiz-knopf";
 import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
-import { ErsteSchritte, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
+import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte } from "./klapp-karte";
 import { PersonenAnsicht, personVorwaehlen } from "./personen-ansicht";
 import { UpdateFahne, PwaAktualisieren } from "./update-fahne";
@@ -2163,7 +2163,7 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName, lo
   // U6/U10/U11: jeder genannte Punkt öffnet genau diesen Punkt an seinem Zuhause (Termin → Fristen, Dokument → Bibliothek).
   const oeffne = (art: string, id: string, geschuetzt = false) => { const ziel = datensatzZiel(familyRecords, art, id, geschuetzt); onGo(ziel.section as SectionId, ziel.targetId); };
   // 2.28.39 (Klaus 08.11.2026): „So fängst du an“ ganz oben – Speicherort, erstes Dokument, erste Erinnerung.
-  const ersteSchritte = { speicher: vaultConnected, dokument: localDocuments.length + documents.length > 0, erinnerung: familyRecords.some((r) => ["reminder", "deadline", "task"].includes(r.recordType)) };
+  const ersteSchritte = ersteSchritteGemerkt({ speicher: vaultConnected, dokument: localDocuments.length + documents.length > 0, erinnerung: familyRecords.some((r) => ["reminder", "deadline", "task"].includes(r.recordType)) });
   // 2.28.75 (Klaus 19.11.2026, Brief „Familienakte übersichtlich“ Punkt 1–3, 7): jede Karte ist ein Knopf mit Überschrift und Zahl,
   // ab Werk zu; was passiert ist, steht als kurze Zeile unter dem Knopf. Systemprüfung und gelbe Sicherungs-Leiste stehen
   // nicht mehr auf der Startseite (Systemprüfung: Hilfe › Systemprüfung; Sicherung: Karte „Datentresor & Sicherung“).
