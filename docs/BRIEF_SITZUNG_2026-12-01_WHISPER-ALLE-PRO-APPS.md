@@ -7,6 +7,15 @@
 > Durchgang.“ Dazu: „der Test des Sprachmodells innerhalb der App“ und „klare Regeln für das Ablegen des Whisper-Modells, da, wo alle
 > Apps zugreifen können, auf ein einziges Modell. Liegt es zum Beispiel auf der SD-Karte, kann jede Pro-App darauf zugreifen.“
 
+**Jede App prüft vorher, ob das Modell schon da ist (Klaus 30.11.):** Jede beliebige Pro-App darf als erste herunterladen. Bevor eine
+App lädt, sieht sie im gemeinsamen Ordner nach: Liegt die Stufe mit passender Prüfsumme dort, übernimmt sie sie ohne Download und
+trägt sich in `LIESMICH.txt` ein. Nur wenn sie fehlt oder die Prüfsumme nicht stimmt, lädt die App selbst. Die anderen Apps sehen
+danach „ist schon da“. Die Anzeige je Stufe heißt also „vorhanden (von {App} geladen)“ oder „Herunterladen“. Das gilt auch, wenn
+gleichzeitig zwei Apps laden wollen: Es wird erst in einen Unterordner `.laedt-<App>` geschrieben, nach der Prüfsumme umbenannt. Liegt
+die Stufe beim Umbenennen schon da, gewinnt die vorhandene, der eigene Download wird verworfen.
+
+Ergänzt nach der Übergabe der Sitzung Rezeptbuch/Mixarium (30.11. abends); deren Punkte stehen unten in „Worauf achten“ und „Reihenfolge“.
+
 Reihenfolge: zuerst **Pro für Android und Windows**, die PWAs danach (sie teilen sich unter derselben Adresse schon den Browser-Speicher).
 
 ## Bauplan, verbindlich (im Repo Sage-Protokol, zuerst lesen)
@@ -34,6 +43,13 @@ Reihenfolge: zuerst **Pro für Android und Windows**, die PWAs danach (sie teile
      eingetragen ist;
    - Windows: ein gewählter Ordner im Dateisystem, gleiche Namen, gleiche `LIESMICH.txt`;
    - Prüfsumme beim Laden und ein kurzer Start je APK bleiben Pflicht.
+   - Stand: Die Erkennung ist gebaut und gemessen in Mein Rezeptbuch Pro v0.21.0 und Mein Mixarium Pro v10.0.52 (APK und Windows,
+     dort mit `RECORD_AUDIO`/`MODIFY_AUDIO_SETTINGS` über `paket/android/nachbessern.mjs`). **Die gemeinsame Ablage ist noch nicht gebaut**
+     (Bauregel „geplant“).
+   - Rezeptbuch und Mixarium haben Whisper im **Küchen-Kern**. Für die übrigen Apps sieht die Bauregel Whisper als dritte Engine
+     „geraet“ **in Modul 21** vor (neben `browser` und `eu`). Modul 21 **nie in einer App ändern**: erst in Sage bauen, dann mit Pin nachziehen.
+   - Stufen, Revisions und Prüfsummen stehen in `STUFEN` im Küchen-Kern. Von dort übernehmen, nicht neu abschreiben. Eine fremd
+     abgelegte Datei im gemeinsamen Ordner wird nur nach Prüfsumme benutzt.
 3. **Vorlage für den Code:** Küchen-Kern `kern/oberflaeche/spracherkennung.mjs` (Rechnungen ohne DOM, Laden, Aufnahme) und
    `neu/spracherkennung.mjs` in Mein Rezeptbuch und Mein Mixarium (Gruppe, Testfeld). Proben dort: `test/kern-spracherkennung.test.js`,
    `tests/smoke_spracherkennung.mjs`, `tests/smoke_neu_spracherkennung.mjs`, Gegenprobe `tests/gegenprobe_neu_spracherkennung.py`.
@@ -58,14 +74,37 @@ Reihenfolge: zuerst **Pro für Android und Windows**, die PWAs danach (sie teile
     `MODIFY_AUDIO_SETTINGS` ins Manifest. Bisher haben die Apps **bewusst kein** Mikrofon-Recht (Androids Sprachfenster hört zu).
     Das ist eine sichtbare Änderung (Android fragt nach dem Mikrofon) und braucht Klaus' Ja, bevor sie in eine App kommt.
 
-## Reihenfolge der Apps (je eigener Zweig und PR, kleine geprüfte Stücke)
+## Reihenfolge
 
-1. **Familienakte Pro** (Android, Windows): Gruppe „Spracherkennung“ in den Einstellungen im Design der Akte, Ablage wählen, Stufen,
-   Testfeld.
-2. **Private Brain Pro:** dort leben `ProSpeech` und der Lader der Bedeutungsmodelle.
-3. **Private Akte Pro:** Sie nimmt ProSpeech aus dem Klon Private Brain Pro und bekommt den Weg über den Klon. Danach hier nur nachziehen.
-4. **Datei-Organizer Pro**, dann **Workflow PDF Pro** und **BookLedgerPro** (nachsehen, wo es dort ein Mikrofon gibt).
-5. Danach die PWAs aller Apps, wo es geht. Nicht gekonnt wird gemessen und benannt, nicht geschätzt.
+a) **Am Tab S6 messen** (Klaus' Gerät): Läuft Whisper in der WebView der neuen APKs (Rezeptbuch v0.21.0, Mixarium v10.0.52)? Wie schnell
+   sind Klein und Mittel? Ohne diese Messung nicht weiterbauen.
+b) **Gemeinsame Ablage einmal bauen**, in Rezeptbuch und Mixarium: Android-Baustein, „Ablage wählen“, `LIESMICH.txt`, die Prüfung
+   „schon da?“ vor jedem Download (oben). Dann in Sage `docs/BAUREGEL_WHISPER_ABLAGE.md` auf „gebaut“ setzen und die Engine „geraet“ in
+   Modul 21 bauen.
+c) **Danach jede Pro-App** mit Whisper nach der Bauregel, gemeinsamem Ordner, Mikrofon-Erlaubnis und Testfeld, je eigener Zweig und PR:
+   1. Familienakte: an `browser-modelle.ts`/`FamilyModels` anbauen. Hier ist „Auf dem Gerät“ der eigentliche Weg, denn
+      `webkitSpeechRecognition` lief in der WebView nicht (2.28.78).
+   2. Private Brain Pro: an `pro-geraet.js`/`meaning-models.json` anbauen.
+   3. Private Akte: über den Klon Private Brain Pro.
+   4. Datei-Organizer Pro, Workflow PDF Pro, BookLedgerPro.
+   5. Danach die PWAs. Dort gibt es keine Ordnerwahl, sie behalten den gemeinsamen Cache Storage `transformers-cache` unter
+      `lausiklauskn-png.github.io`.
+d) Bei Gelegenheit: Modul 18 (Tool-PWA) in Rezeptbuch und Mixarium ist eine Fassung zurück (Sage PFLEGE-LISTE #38). Klein, mit Probenlauf.
+
+## Worauf achten (aus Rezeptbuch/Mixarium, jede Zeile hat dort etwas gekostet)
+
+- **Pin:** Die Revision steht in der Adresse, denn transformers.js 4.3.2 reicht `revision` nicht an `config.json` weiter (gemessen).
+  SHA-256 der zwei großen Dateien prüfen, bei Abweichung löschen und es sagen.
+- **Hinweise während des Diktats** dürfen die Seite nicht neu zeichnen. Im Mixarium schrieb Whisper sonst in ein ersetztes Feld
+  (behoben mit `meldeLeise`).
+- **Wörter:** Knopf „Herunterladen“ (nicht „Laden“), Spalten „Erkennung“ und „Trefferquote“ (nicht „Weg“, „Treffer“).
+- **Kontrast** in jeder Farbe, hell, dunkel und mit hohem Kontrast messen (Vorlage `tests/smoke_neu_spracherkennung.mjs` im Mixarium;
+  dort waren Knöpfe in zwei Themen zu schwach).
+- **Die Gruppe in den Einstellungen braucht `min-width:0`**, sonst läuft die Seite am Handy quer (gemessen 56 px).
+- Am Handy ohne SD-Slot einen internen Ordner wählen, z. B. `Dokumente/Whisper`.
+- **Quelle:** Hugging Face und jsDelivr direkt. Ein eigener Server davor wie bei Modul 03 wäre möglich, mit denselben Pins.
+- Klaus: „nicht groß testen“. Trotzdem sind Prüfsumme beim Laden und ein kurzer Start je APK Pflicht. Stufe Groß ist nirgends gemessen
+  und bleibt „knapp“.
 
 In jeder App gilt:
 - Aussehen und Themen der jeweiligen App;
@@ -77,7 +116,7 @@ In jeder App gilt:
 
 - Rechnungen (Stille, Urteil, Trefferquote) mit Sabotage-Gegenprobe;
 - Ablage: Ordner gewählt, `LIESMICH.txt` wortgleich, zweite App findet die Stufe ohne Download, falsche Prüfsumme wird gelöscht und
-  gemeldet;
+  gemeldet; zwei Apps laden gleichzeitig → nur eine Stufe bleibt, die andere übernimmt sie;
 - Testfeld mit gestellter Aufnahme;
 - `test-native`/Gradle in der CI;
 - ein echter Start je APK.
@@ -92,11 +131,11 @@ keine gleichzeitigen Uploads).
 ## Startauftrag zum Einfügen
 
 ```
-Neue Sitzung (Repos Meine-Familienakte, Privat-Brain-Pro, Private-Akte, Datei-Organizer; Sage-Protokol, Mein-Rezeptbuch, Mein-Mixarium
-lesend dazuholen). Lies zuerst im Repo Meine-Familienakte docs/BRIEF_SITZUNG_2026-12-01_WHISPER-ALLE-PRO-APPS.md, dann in Sage-Protokol
-docs/components/21_spracheingabe.md („Dritter Weg“) und docs/BAUREGEL_WHISPER_ABLAGE.md. Zieh Whisper (Spracherkennung auf dem Gerät)
-in alle Pro-Apps für Android und Windows nach, genau wie in Mein Rezeptbuch und Mein Mixarium, mit Testfeld und gemeinsamer Ablage
-„Whisper-Sprachmodelle“ für alle Apps (z. B. auf der SD-Karte). Zuerst nachsehen und mir kurz den Stand sagen (läuft es in der APK von
-Rezeptbuch/Mixarium, ist die gemeinsame Ablage dort gebaut), das Mikrofon-Recht in der APK braucht mein Ja. Dann der Reihe nach bauen,
-je App ein PR. Veröffentlichen nur auf mein Wort. Codex ist raus. Bitte sparsam mit Tokens arbeiten.
+Neue Sitzung (Repos Mein-Rezeptbuch, Mein-Mixarium, Sage-Protokol, Meine-Familienakte, Privat-Brain-Pro, Private-Akte, Datei-Organizer).
+Lies zuerst im Repo Meine-Familienakte docs/BRIEF_SITZUNG_2026-12-01_WHISPER-ALLE-PRO-APPS.md, dann in Sage-Protokol
+docs/components/21_spracheingabe.md („Dritter Weg“) und docs/BAUREGEL_WHISPER_ABLAGE.md. Ziel: Whisper (Spracherkennung auf dem Gerät)
+in allen Pro-Apps für Android und Windows, mit Testfeld und EINER gemeinsamen Ablage „Whisper-Sprachmodelle“ (z. B. SD-Karte): jede App
+prüft vorher, ob das Modell schon da ist, und lädt nur, wenn nicht. Reihenfolge laut Brief: a) mein Messen am Tab S6, b) gemeinsame
+Ablage in Rezeptbuch/Mixarium bauen und in Sage auf „gebaut“ setzen, c) dann jede Pro-App, je ein PR. Das Mikrofon-Recht in einer App
+braucht mein Ja. Veröffentlichen nur auf mein Wort. Codex ist raus. Bitte sparsam mit Tokens arbeiten.
 ```
