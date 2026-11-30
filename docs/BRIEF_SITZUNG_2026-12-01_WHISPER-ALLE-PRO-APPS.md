@@ -104,6 +104,13 @@ vom Testfeld geschickt.
   **Google ging in der Suche schnell.** „Google hat nichts erkannt“ ist also ein Fehler des Testfelds, nicht des Google-Wegs. Klaus nimmt
   vorerst Google. Das passt zur Bauregel: ab Werk Google, „Auf dem Gerät“ nur als Wahl. Die Langsamkeit liegt vermutlich am Tab S6
   (4 GB, wasm ohne Grafikchip).
+- **Ursache „Google hat nichts erkannt“ im Testfeld (Klaus 30.11. abends):** Oben war nur eines wählbar, Google oder „Auf dem Gerät“.
+  Google und Whisper hören also nicht dieselbe Aufnahme. Unter Android hat das Mikrofon nur einer zur Zeit, und Google nimmt keine
+  fertige Aufnahme an, nur das laufende Mikrofon. **„Einmal sprechen, alle nebeneinander“ geht so nicht.** Umbau: Das Testfeld misst
+  nacheinander, denselben Satz zweimal sprechen (erst Google, dann jede geladene Stufe). Darüber steht der Hinweis „zweimal sprechen“.
+- **App ging nach der Mikrofon-Erlaubnis kurz zu:** Nach „Bei Nutzung der App zulassen“ schloss sich das Mixarium und musste neu
+  geöffnet werden, danach verhielt sich Google anders. Vermutlich baut Android die Seite bei der Erlaubnis neu auf. Prüfen und abfangen
+  (Zustand merken, nach der Rückkehr weitermachen), bevor das Mikrofon-Recht in weitere Apps kommt.
 - **Bedeutungssuche lädt ein eigenes Modell:** beim ersten Suchen „Sprachmodell wird geladen: … von 129 MB“, danach „Sinn-Suche wird
   vorbereitet: 12 von 20 Getränken“ (79 s). Die Eingabe ging schnell, die Treffer stimmten. **Auch dieses Modell gehört in die gemeinsame
   Ablage** (Ordner z. B. `Bedeutungsmodelle/` neben `Whisper-Sprachmodelle/`, gleiche Regeln: vorher prüfen, ob schon da, nur nach
