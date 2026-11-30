@@ -1,0 +1,63 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vorschau – Spracherkennung auf dem Gerät</title>
+<style>
+:root{--navy:#0b3154;--navy2:#164f7d;--ink:#15283a;--mut:#627181;--line:#d8e2ea;--canvas:#f2f7fa;--blue:#edf5fb;--green:#167249;--gsoft:#eaf7f0;--amber:#8a5b08;--asoft:#fff4dc}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 Arial,Helvetica,sans-serif;padding:16px}
+.karte{max-width:760px;margin:0 auto 16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 9px 30px rgba(16,52,83,.08)}
+h2{font-size:17px;margin:0 0 8px;color:#174f7b;background:#edf5fc;border:1px solid #c9dceb;border-radius:9px;padding:6px 10px}
+h3{font-size:14px;margin:14px 0 6px;color:var(--navy)}
+.wahl{display:flex;gap:8px;flex-wrap:wrap}.wahl label{flex:1 1 200px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:flex-start}
+.wahl label.an{border-color:var(--navy);background:var(--blue)}.wahl small{display:block;color:var(--mut)}
+.stufen{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stufe{border:1px solid var(--line);border-radius:12px;padding:8px}.stufe.an{border-color:var(--navy);background:var(--blue)}
+.stufe b{display:block}.stufe small{color:var(--mut);display:block}
+.mk{display:inline-block;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700}.ok{background:var(--gsoft);color:var(--green)}.knapp{background:var(--asoft);color:var(--amber)}.nein{background:#f8e5e6;color:#8f252b}
+button{font:inherit;font-weight:800;border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:12px;padding:6px 12px}button.h{background:var(--navy);color:#fff;border-color:var(--navy)}
+.leiste{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.balken{height:8px;background:var(--blue);border-radius:9px;overflow:hidden;flex:1}.balken i{display:block;height:100%;width:62%;background:var(--navy2)}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600}
+.satz{background:var(--blue);border-radius:9px;padding:8px;margin:6px 0}.mut{color:var(--mut);font-size:13px}
+.anm{max-width:760px;margin:0 auto;background:#fff;border-radius:12px;padding:12px 16px;font-size:14px}
+@media(max-width:560px){.stufen{grid-template-columns:1fr}}
+.info summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1.5px solid var(--navy2);border-radius:50%;color:var(--navy2);font:700 13px Georgia,serif;cursor:pointer;margin-top:8px}.info summary::-webkit-details-marker{display:none}
+</style></head><body>
+<div class="karte">
+ <h2>Spracherkennung fürs Mikrofon</h2>
+ <div class="wahl">
+  <label><input type="radio" name="w"> <span><b>Google</b><small>Androids Sprachfenster, braucht Internet. Nichts zu laden.</small></span></label>
+  <label class="an"><input type="radio" name="w" checked> <span><b>Auf dem Gerät (Whisper)</b><small>Ohne Internet, nichts verlässt das Handy.</small></span></label>
+ </div>
+ <h3>Stufe <span class="mut">– Gerätecheck: 6 GB Arbeitsspeicher, rund 2 GB frei</span></h3>
+ <div class="stufen">
+  <div class="stufe"><b>Klein</b><small>Whisper base · ≈ 80 MB</small><small>≈ 300 MB Arbeitsspeicher</small><span class="mk ok">passt</span></div>
+  <div class="stufe an"><b>Mittel ✓</b><small>Whisper small, quantisiert · ≈ 250 MB</small><small>≈ 0,6–1 GB Arbeitsspeicher</small><span class="mk ok">empfohlen</span></div>
+  <div class="stufe"><b>Groß</b><small>large-v3-turbo · ≈ 550 MB</small><small>≈ 1,5–2,5 GB Arbeitsspeicher</small><span class="mk knapp">knapp</span></div>
+ </div>
+ <div class="leiste"><span>Speicherort:</span><label><input type="radio" name="o" checked> App-Speicher</label><label><input type="radio" name="o"> SD-Karte</label></div>
+ <div class="leiste"><span class="mut">Mittel wird geladen … 155 von 250 MB</span><div class="balken"><i></i></div><button>Abbrechen</button></div>
+ <details class="info"><summary aria-label="Erklärung zum Arbeitsspeicher">i</summary><p class="mut">Im Arbeitsspeicher nur, solange du diktierst oder die App vorne ist und genug frei ist – im Hintergrund wird es freigegeben. Ist zu wenig frei, nimmt die App für dieses Mal Google und sagt es.</p></details>
+ <div class="leiste"><button>Entfernen</button></div>
+</div>
+<div class="karte">
+ <h2>Testfeld</h2>
+ <p class="mut">Sprich den Satz einmal ein – die App lässt ihn von jeder geladenen Stufe erkennen und zeigt nebeneinander, was herauskommt und wie lange es dauert.</p>
+ <div class="satz">„Am Dienstag um halb drei Zahnarzt Dr. Sonnig, Rechnung über 84,50 Euro an die Krankenkasse schicken.“ <button>Anderer Satz</button></div>
+ <div class="leiste"><button class="h">🎤 Aufnehmen</button><span class="mut">oder eigenen Satz eintippen und sprechen</span></div>
+ <table><tr><th>Weg</th><th>Erkannt</th><th>Zeit</th><th>Treffer</th></tr>
+  <tr><td>Google</td><td>am Dienstag um halb drei Zahnarzt Dr. Sonnig Rechnung über 84,50 € an die Krankenkasse schicken</td><td>0,8 s</td><td><span class="mk ok">96 %</span></td></tr>
+  <tr><td>Klein</td><td>Am Dienstag um halb drei Zahnarzt Doktor Sonnich, Rechnung über 84 50 Euro an die Krankenkasse schicken.</td><td>1,9 s</td><td><span class="mk knapp">84 %</span></td></tr>
+  <tr><td>Mittel</td><td>Am Dienstag um halb drei Zahnarzt Dr. Sonnig, Rechnung über 84,50 Euro an die Krankenkasse schicken.</td><td>3,4 s</td><td><span class="mk ok">100 %</span></td></tr>
+ </table>
+ <div class="leiste"><button class="h">Mittel nehmen</button><button>Ergebnis kopieren</button></div>
+ <p class="mut">Zahlen in dieser Vorschau sind erfunden – gemessen wird erst am Gerät.</p>
+</div>
+<div class="anm"><b>So würde es gehen (Vorschau, nichts gebaut):</b><ul>
+<li>Ort: Sicherheit &amp; Einstellungen, neben den Bedeutungs-Modellen – derselbe Gerätecheck und Lader (fortsetzbar, Prüfsumme, Internetschalter gilt).</li>
+<li>Jedes Mikrofon der Akte (Suche, Notiz, Eingang, ✦ KI, Postfach) nimmt den gewählten Weg; Google bleibt immer als Rückfall.</li>
+<li>Whisper bekommt die Sprache der App mitgegeben; Stille wird vorher erkannt, damit keine Wörter erfunden werden.</li>
+<li>Erst Android, danach Windows (dort ersetzt Whisper die schwächere Windows-Erkennung).</li>
+<li>Der Baustein wird einmal gebaut und dann unverändert in Rezeptbuch, Mixarium und die übrigen Pro-Apps übernommen.</li></ul>
+<b>Drei Fragen:</b><ol>
+<li>Ab Werk Google, und „Auf dem Gerät“ erst nach dem Laden einer Stufe – so?</li>
+<li>Testfeld mit einem festen Beispielsatz und „Anderer Satz“ – oder lieber nur eigener Satz?</li>
+<li>Stufe „Groß“ am Tablet anbieten (als „knapp“ markiert) oder dort ganz ausblenden?</li></ol></div>
+</body></html>
