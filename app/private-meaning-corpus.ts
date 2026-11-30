@@ -57,7 +57,7 @@ export async function readMeaningCorpus(handle: FileSystemDirectoryHandle, check
     const sensitive = isSensitiveHealthText(title, record.source, record.notes, content);
     if (content.length > 300000) partial++;
     documents.push({ id, text: [title, record.recordType, record.status, record.notes, content.slice(0, 300000)].filter(Boolean).join("\n") });
-    targets.set(id, { targetId: record.id, section: sensitive ? "health" : memoryData(record) ? "memory" : "cockpit", title: sensitive ? "Geschützter Gesundheitseintrag" : title });
+    targets.set(id, { targetId: record.id, section: sensitive ? "health" : memoryData(record) ? "memory" : "cockpit", title }); // keine Abdeckung in der App (Klaus 30.11.2026)
   }
   check(); if ((await getVaultSummary(handle)).vaultId !== scope) throw Error("INDEX_SCOPE_CHANGED");
   return { scope, documents, targets, metadataOnly, partial };

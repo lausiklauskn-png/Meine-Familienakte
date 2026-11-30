@@ -54,8 +54,9 @@ try {
     await page.locator(".document-item", { hasText: "Garantiebeleg_Waschautomat_Lavorix" }).first().waitFor({ timeout: 20000 });
     return true;
   });
-  const geschuetzt = page.locator(".document-item", { hasText: "Geschützte Gesundheitsunterlage" });
-  check(await geschuetzt.count() > 0 && await geschuetzt.locator("[data-wfpdf-oeffnen]").count() === 0, "Geschützte Gesundheitsunterlage: kein „In Workflow PDF öffnen“", `${await geschuetzt.count()} geschützte`);
+  const geschuetzt = page.locator(".document-item", { hasText: "Impfpass_Ella_Kopie" });
+  // Keine Abdeckung in der App (Klaus 30.11.2026): auch eine Gesundheitsunterlage lässt sich in Workflow PDF (in der App) bearbeiten.
+  check(await geschuetzt.count() > 0 && await geschuetzt.locator("[data-wfpdf-oeffnen]").count() > 0, "Gesundheitsunterlage: „In Workflow PDF öffnen“ wie jede Unterlage", `${await geschuetzt.count()} gefunden`);
   let klon;
   await step("Manueller PDF-Import ohne Aktenquelle behält den normalen Eingangsweg", async () => {
     await page.evaluate(() => { window.__halteWfpdfImport = false; window.scrollTo(0,0); });

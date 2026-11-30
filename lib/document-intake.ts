@@ -104,7 +104,11 @@ function organisationHints(fileName: string, textHint = "") {
 
 export async function extractDocumentIntakeTextHint(file: File): Promise<string> {
   const lowerName = file.name.toLocaleLowerCase("de");
-  if (lowerName.endsWith(".eml") || file.type === "message/rfc822") return (await file.text()).slice(0, 300000);
+  if (lowerName.endsWith(".eml") || file.type === "message/rfc822") {
+    // Kopf und lesbarer Text statt der rohen Mail (Kopfzeilen, Base64, Stil) – sonst wurde „Return-Path“ zum Absender.
+    const { emailAngaben } = await import("./central-intake.ts");
+    return emailAngaben(await file.text()).text;
+  }
   if (lowerName.endsWith(".msg")) {
     const bytes = await file.arrayBuffer();
     return new TextDecoder("utf-16le", { fatal: false }).decode(bytes).replace(/\0/g, " ").replace(/\s+/g, " ").slice(0, 300000);

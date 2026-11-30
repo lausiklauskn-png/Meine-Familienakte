@@ -18,7 +18,8 @@ try {
       async accounts() { await new Promise((r) => setTimeout(r, 80)); return { items: [konto] }; },
       async folders() { return { items: [{ path: "INBOX", name: "INBOX", specialUse: "", total: 1 }] }; },
       async messages() { return { validity: "123", total: 1, items: [{ uid: 7, subject: "Abschlag", from: "Stadtwerke <werk@beispiel.invalid>", date: new Date().toISOString(), flags: [], size: 500 }] }; },
-      async message(a) { window.__mail.push(a); return { subject: "Abschlag", from: "werk@beispiel.invalid", to: konto.email, date: new Date().toISOString(), text: "Ihre Rechnung", html: "", attachments: [], sourceBase64: btoa(eml) }; },
+      async message(a) { window.__mail.push(a); return { subject: "Abschlag", from: "werk@beispiel.invalid", to: konto.email, date: new Date().toISOString(), text: "Ihre Rechnung", html: "", attachments: [] }; },
+      async original() { return { sourceBase64: btoa(eml) }; },
       async action() { return { ok: true }; }, async actions() { return { ok: true, done: 1 }; },
       async saved() { return { items: [] }; }, async savedDraft() { return null; },
     };

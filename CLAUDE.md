@@ -45,6 +45,15 @@ Proben `run-organizer-uebernahme-tests` 13, UI `organizer-uebernahme` 7 (Gegenpr
 verdeckt die Maske Namen (nur verdecken, ohne Maske geht nichts hinaus), danach grau „geteilt am …“. `lib/app-vorschlaege.ts`, `app/app-vorschlaege.tsx`.
 Proben `run-app-vorschlaege-tests` (Gegenprobe ohne Verdecken rot), UI `app-vorschlaege` 5. Am Gerät ungeprüft.
 
+**Mail lesbar, keine Abdeckung (Klaus 30.11.2026 abends, nach dem Gerätetest 2.28.85; PR #263, nicht ausgegeben):** Links aus Mails öffnen den Browser
+(`FamilyMailLinks.java` fängt `/_pb_mail_link/` ab – die Hülle ersetzt den WebViewClient von Private Brain Pro), „In die Akte“ holt die Mail über
+`PBMailDevice.original`. Eingang: `.eml` = Mailkopf + lesbarer Text (`emailLesetext`, `emailAngaben` in `lib/central-intake.ts`), Prüf-Fenster und
+Sammelablage nehmen Absender/Betreff/Datum aus dem Mailkopf, nicht aus dem Briefkopf-Leser. Mail-Ansicht in der Dokumentvorschau (`MailAnsicht` in
+`app/file-viewer.tsx`: Kopf, Text, Anhänge) mit „Als PDF ablegen“ (PDF-Fassung neben der .eml, verknüpft „PDF-Fassung“). **Keine Abdeckung in der
+App:** „Geschützter Eingang“, verdeckte Ausweisnummern und der Gesundheits-Sichtschutz (Klaus: „Gesundheitsschutz auch weg“) sind weg – `protectedFamilyLabel`/
+`-Summary` geben den Text zurück, Cockpit (`buildSensitiveIds` leer), Bibliothek, Suche, Bestandsvorschau ohne Abdeckung. Bleibt: kein KI-Weg bei Gesundheit
+(`isSensitiveHealthText` beim Ausfüllen, Kalender-Notizen nach draußen). Fassung **2.28.86**. UI `mail-ansicht` (neu), `postfach`, `uebersichtlich`.
+
 **Ausgegeben 30.11. als Fassung 2.28.85 (Android, Windows, PWA; Nachweis `docs/VEROEFFENTLICHUNG-2.28.85.json`, nicht erneut ausgeben; nächste 2.28.86):** „App ändern“ und E-Mail in der Akte (unten). **Nächste Sitzung:** `docs/BRIEF_SITZUNG_2026-12-01_NACH-2.28.85.md`; Rezeptbuch/Mixarium eigene Sitzung `docs/BRIEF_SITZUNG_2026-12-01_WHISPER-REZEPTBUCH-MIXARIUM.md`.
 
 **E-Mail in der Akte (Klaus 30.11.2026, Ja 1–3: zuerst Android, Gmail bis zum eigenen Google-Zugang mit App-Passwort, nur gelesene Mails bleiben beim Anbieter; „das komplette E-Mail-Programm 1:1, mit allem drum und dran“; nicht ausgegeben, Fassung nicht erhöht):**

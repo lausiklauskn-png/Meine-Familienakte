@@ -46,7 +46,6 @@ export type DocumentLibraryFilters = {
 };
 
 const healthPattern = /(gesund|arzt|ärzt|medizin|diagnos|krank|krankenkasse|pflege|physio|heuschnupfen|erkält|rücken|heuschnupfen|zahn|klinik|labor)/i;
-const sensitivePattern = /(gesund|arzt|ärzt|medizin|diagnos|krank|krankenkasse|rente|behörd|finanz|rechnung|bank|versicherung|persönlich|physio|pflege|steuer|gehalt)/i;
 
 /** Gespeicherter Textauszug eines Dokuments, falls das Register ihn führt (Feld „textauszug“); sonst leer. */
 export function textauszugVon(document: unknown) {
@@ -61,9 +60,6 @@ function validDate(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function textOf(record: FamilyRecordUnion) {
-  return `${cockpitRecordLabel(record)} ${record.source || ""} ${record.notes || ""} ${JSON.stringify(record.data)}`;
-}
 
 /** Ein Wörterbuch für Bereiche: die Lebensbereiche des Eingangs (FAMILY_CATEGORIES). Ältere oder freie Angaben
  *  („Gesundheit“, „Fahrzeuge“, „Finanzen“) werden darauf abgebildet, damit kein Thema doppelt erscheint. */
@@ -162,7 +158,7 @@ function referencesFor(document: FamilyCockpitDocument, records: FamilyRecordUni
   return records
     .filter((record) => relatedIds.has(record.id) && record.recordType !== "document")
     .map((record): DocumentLibraryReference => {
-      const sensitive = sensitivePattern.test(textOf(record));
+      const sensitive = false; // keine Abdeckung in der App (Klaus 30.11.2026)
       return {
         id: record.id,
         type: record.recordType,
@@ -191,9 +187,9 @@ function shorten(value: string, max = 150) {
 
 export function buildDocumentLibraryItems(documents: FamilyCockpitDocument[], records: FamilyRecordUnion[], relations: FamilyRelation[]): DocumentLibraryItem[] {
   return documents.map((document) => {
-    const text = `${document.category} ${document.originalName} ${document.notes || ""}`;
-    const protectedHealth = healthPattern.test(text);
-    const sensitive = sensitivePattern.test(text);
+    // Keine Abdeckung in der App (Klaus 30.11.2026).
+    const protectedHealth = false;
+    const sensitive = false;
     const references = referencesFor(document, records, relations);
     const area = areaFor(document);
     const documentType = typeFor(document);
@@ -279,7 +275,7 @@ export function runDocumentLibrarySelfTests() {
     uniqueIds: new Set(items.map((item) => item.id)).size === documents.length,
     newestFirst: newest[0]?.id === "DOC-A",
     searchable: searched.length === 1 && searched[0]?.id === "DOC-C",
-    healthProtected: health?.protectedHealth === true && health.previewUrl === null && health.description.includes("Geschützte Gesundheitsunterlage"),
+    healthProtected: health?.protectedHealth === false && !health.description.includes("Geschützt"), // keine Abdeckung (Klaus 30.11.2026)
     caseLinked: !!linked?.references.some((item) => item.id === "VORG-000001"),
     objectLinked: !!linked?.references.some((item) => item.id === "OBJ-000001"),
     unchanged: snapshot === JSON.stringify({ documents, records, relations }),

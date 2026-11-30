@@ -1,6 +1,8 @@
 import type { KiAblage } from "./ki-sortieren-eingang";
 import type { ProUebergabe } from "./pro-verbund-vertrag";
 import { kernFrist } from "./sortier-vorschlag.ts";
+import { htmlText } from "./sortierkern/htmltext.ts";
+import type { BriefAngaben } from "./briefkopf-titel.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 import {
@@ -163,8 +165,55 @@ export function parseEmlText(raw: string): { metadata: IntakeEmailMetadata; body
       threadHint: references || (subject ? normalize(subject).replace(/^(re|aw|fw|wg):\s*/i, "") : null),
       attachmentNames,
     },
-    bodyText: cleanedBody,
+    bodyText: emailLesetext(raw).replace(/\s+/g, " ").trim() || cleanedBody,
   };
+}
+
+/** Lesbarer Text einer E-Mail (Klaus 30.11.2026: im Eingang „sah das nicht mehr aus wie eine E-Mail“): erster Textteil, text/plain vor
+ *  text/html, Übertragung und Zeichensatz dekodiert, HTML ohne Stil und Tags. Anlagen zählen nicht. */
+export function emailLesetext(raw: string): string {
+  let plain = "", html = "";
+  const besuchen = (roh: string, tiefe: number) => {
+    if (tiefe > 12 || plain) return;
+    const { kopf, koerper } = mimeTeilen(roh);
+    const typZeile = rohKopf(kopf, "Content-Type") || "text/plain";
+    const typ = typZeile.split(";")[0].trim().toLowerCase();
+    if (typ.startsWith("multipart/")) {
+      const boundary = mimeParameter(typZeile, "boundary");
+      if (!boundary) return;
+      const marke = new RegExp(`(?:^|\\r?\\n)--${boundary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=--|[ \\t]*\\r?\\n|$)`);
+      const stuecke = koerper.split(marke);
+      for (let i = 1; i < stuecke.length; i++) { if (stuecke[i].startsWith("--")) break; besuchen(stuecke[i].replace(/^[ \t]*\r?\n/, ""), tiefe + 1); }
+      return;
+    }
+    if (/^\s*attachment/i.test(rohKopf(kopf, "Content-Disposition")) || (typ !== "text/plain" && typ !== "text/html")) return;
+    let text = "";
+    try {
+      const bytes = decodedAttachmentBody(koerper, rohKopf(kopf, "Content-Transfer-Encoding"));
+      const zs = mimeParameter(typZeile, "charset") || "utf-8";
+      try { text = new TextDecoder(zs, { fatal: false }).decode(bytes); } catch { text = new TextDecoder("utf-8", { fatal: false }).decode(bytes); }
+    } catch { return; }
+    if (typ === "text/plain") plain = text; else if (!html) html = text;
+  };
+  besuchen(raw, 0);
+  return (plain || (html ? htmlText(html) : "")).replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Name aus „Name <adresse>“, sonst die Adresse. */
+function absenderName(von: string) {
+  const name = von.replace(/<[^>]*>/g, "").replace(/^["'\s]+|["'\s]+$/g, "").trim();
+  return name || von.replace(/[<>]/g, "").trim();
+}
+
+/** Angaben einer E-Mail für das Prüf-Fenster: aus dem Mailkopf, nicht aus dem Briefkopf-Leser. */
+export function emailAngaben(raw: string): { titel: string; brief: BriefAngaben; text: string } {
+  const { metadata } = parseEmlText(raw);
+  const d = metadata.sentAt ? new Date(metadata.sentAt) : null;
+  const datum = d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
+  const von = absenderName(metadata.sender);
+  const an = metadata.recipients[0] ? absenderName(metadata.recipients[0]) : "";
+  const kopf = [`Von: ${metadata.sender}`, metadata.recipients.length ? `An: ${metadata.recipients.join(", ")}` : "", `Betreff: ${metadata.subject}`, datum ? `Datum: ${deutschesDatum(datum)}` : ""].filter(Boolean).join("\n");
+  return { titel: metadata.subject, brief: { absender: von, empfaenger: an, datum, nummern: [], thema: "", betreff: metadata.subject }, text: `${kopf}\n\n${emailLesetext(raw)}`.slice(0, 300000) };
 }
 
 function quotedPrintableBytes(value: string) {
@@ -399,7 +448,8 @@ export function initialCentralIntakeStatus(analysis: CentralIntakeAnalysis): Cen
 }
 
 export function centralIntakeDisplayTitle(analysis: CentralIntakeAnalysis) {
-  return analysis.plan.privacyClass === "besonders geschützt" ? "Geschützter Eingang" : analysis.title;
+  // Keine Abdeckung in der App (Klaus 30.11.2026): verschlüsselt ist der Tresor; verdeckt wird nur, was hinausgeht (KI, Teilen).
+  return analysis.title;
 }
 
 export async function runCentralIntakeSelfTests() {
@@ -420,9 +470,15 @@ export async function runCentralIntakeSelfTests() {
     ["a.zip", "application/zip", "Archivdatei"], ["a.xyz", "application/octet-stream", "Unbekannter Dateityp"],
   ];
   const typeTests = kinds.map(([name, type, expected], index) => ({ id: `central-type-${index + 1}`, label: `Dateityp ${expected}`, passed: detectCentralIntakeFileKind({ name, type, size: 1 }) === expected, summary: `${expected} wird ohne Vorabauswahl erkannt.` }));
+  const mehrteilig = ["Return-Path: <nr165@versand.beispiel.invalid>", "From: =?UTF-8?Q?Kundenkarte_Beispiel?= <info@karte.beispiel.invalid>", "To: Nutzer <nutzer@beispiel.invalid>",
+    "Subject: =?UTF-8?Q?Die_Karte_sagt_Tsch=C3=BCss?=", "Date: Mon, 30 Nov 2026 11:36:00 +0100", "Content-Type: multipart/alternative; boundary=\"b1\"", "",
+    "This is a multi-part message", "--b1", "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: quoted-printable", "",
+    "<html><head><style>p{color:red}</style></head><body><p>Liebe Kundin, wir verabschieden uns. Gr=C3=BC=C3=9Fe</p></body></html>", "--b1--", ""].join("\r\n");
+  const mail = emailAngaben(mehrteilig);
   return [
     ...typeTests,
     { id: "central-eml", label: "EML-Erfassung", passed: emlAnalysis.email?.sender === "service@example.de" && emlAnalysis.email.subject === "Rechnung und Antwort erforderlich", summary: "Absender und Betreff werden aus der Original-E-Mail gelesen." },
+    { id: "central-email-lesbar", label: "E-Mail lesbar", passed: mail.brief.absender === "Kundenkarte Beispiel" && mail.titel === "Die Karte sagt Tschüss" && mail.brief.datum === "2026-11-30" && mail.text.includes("wir verabschieden uns. Grüße") && !/Return-Path|color:red|<p>|=C3/.test(mail.text), summary: "Mehrteilige Mail: Absender, Betreff, Datum aus dem Mailkopf, Text dekodiert und ohne Stil." },
     { id: "central-email-task", label: "E-Mail-Aufgabe", passed: Boolean(emlAnalysis.possibleTask), summary: "Handlungsbedarf wird nur als möglicher Vorschlag gekennzeichnet." },
     { id: "central-email-deadline", label: "E-Mail-Frist", passed: Boolean(emlAnalysis.possibleDeadline?.includes("20.10.2026")), summary: "Eine mögliche Frist wird erkannt (TT.MM.JJJJ), aber nicht gespeichert." },
     { id: "central-deadline-bis", label: "Frist nach „bis zum“", passed: erkenneFristen("Rechnung vom 03.11.2026. Bitte zahlen Sie bis zum 01.12.2026.").find((f) => f.art === "frist")?.datum === "2026-12-01", summary: "Das Datum nach „bis zum“ gilt, nicht das Rechnungsdatum." },

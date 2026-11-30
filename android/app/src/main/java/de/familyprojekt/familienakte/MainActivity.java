@@ -69,11 +69,19 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         bridge.getWebView().setNetworkAvailable(!AppNetwork.isOffline());
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (de.familyprojekt.privatebrain.pro.FamilyMailLinks.istMailLink(request.getUrl()))
+                    return new android.webkit.WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream(new byte[0]));
                 var local = FamilienakteModelsPlugin.asset(MainActivity.this, request.getUrl());
                 return local != null ? local : super.shouldInterceptRequest(view, request);
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (de.familyprojekt.privatebrain.pro.FamilyMailLinks.istMailLink(uri)) {
+                    // Link aus einer Mail: nie das Fenster der Akte verlassen, nur den Browser öffnen.
+                    try { de.familyprojekt.privatebrain.pro.FamilyMailLinks.oeffnen(MainActivity.this, uri, request.hasGesture()); }
+                    catch (Exception none) { android.widget.Toast.makeText(MainActivity.this, "Browser nicht verfügbar", android.widget.Toast.LENGTH_SHORT).show(); }
+                    return true;
+                }
                 if ("https".equals(uri.getScheme()) && "localhost".equals(uri.getHost()) && uri.getPort() == -1)
                     return super.shouldOverrideUrlLoading(view, request);
                 boolean erlaubt = request.isForMainFrame() && Arrays.asList("http", "https", "mailto", "tel").contains(uri.getScheme()) && request.hasGesture() && !AppNetwork.isOffline();

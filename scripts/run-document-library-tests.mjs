@@ -30,8 +30,8 @@ assert.equal(filterDocumentLibraryItems(items, { sort: "oldest" })[0].id, "DOC-0
 assert.equal(filterDocumentLibraryItems(items, { query: "Aktenzeichen HU-2026" })[0].id, "DOC-001", "Die vorhandene lokale Suchlogik muss Dokumentmetadaten finden.");
 assert.equal(filterDocumentLibraryItems(items, { area: "Haus & Wohnung" }).length, 1, "Bereichsfilter muss funktionieren.");
 assert.equal(filterDocumentLibraryItems(items, { documentType: "PDF" }).length, 3, "Dokumentartfilter muss funktionieren.");
-assert.equal(items.find((item) => item.id === "DOC-002")?.previewUrl, null, "Sensible Gesundheitsvorschauen dürfen nicht lesbar erscheinen.");
-assert.equal(items.find((item) => item.id === "DOC-002")?.protectedHealth, true, "Gesundheitsdokumente müssen in den geschützten Kontext führen.");
+// Keine Abdeckung in der App (Klaus 30.11.2026): Gesundheitsdokumente erscheinen wie alle anderen.
+assert.equal(items.find((item) => item.id === "DOC-002")?.protectedHealth, false, "Gesundheitsdokumente werden nicht mehr verdeckt.");
 assert.deepEqual(items.find((item) => item.id === "DOC-001")?.references.map((item) => item.id).sort(), ["OBJ-000001", "PER-000001", "VORG-000001"].sort(), "Person, Objekt und Vorgang müssen über vorhandene Beziehungen erreichbar bleiben.");
 assert.equal(JSON.stringify({ documents, records, relations }), before, "Die Bibliothek darf Dokumente, Datensätze oder Beziehungen nicht verändern.");
 const custom = buildDocumentLibraryItems([{ id: "DOC-CUSTOM", originalName: "Privat.pdf", category: "Eigener Bereich", documentDate: "2026-10-12", status: "geprüft", createdAt: "2026-10-12T10:00:00Z", mimeType: "application/pdf", notes: "FaWoGa: Mein privater Lebensbereich · Dokumentart: Persönliche Dokumentenart · Datenschutz: vertraulich" }], [], [])[0];

@@ -66,7 +66,7 @@ import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { copyLocalDocumentToPro } from "./local-vault";
 import { eingangDatei } from "./eingang-ablage";
-import { openFile } from "./file-viewer";
+import { openFile, pdfAblageSetzen } from "./file-viewer";
 import { dateiTeilen, dateiOeffnenNativ, teilenText } from "./teilen";
 import { lazy, Suspense } from "react";
 import { PracticalAcceptance, StoredUserAcceptance } from "./practical-acceptance";
@@ -141,7 +141,7 @@ import { buildDocumentLibraryItems, filterDocumentLibraryItems, runDocumentLibra
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, targetForRelation, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
-import { analyzeCentralIntakeFile, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
+import { analyzeCentralIntakeFile, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
 import { runDocumentScanSelfTests, type DocumentScanPdfFile } from "@/lib/document-scan";
@@ -327,7 +327,7 @@ type FillState = { stand: string; marke: string | null; fuellbar: boolean };
 const fillStateOf = (item: LocalDocument): FillState => ({ stand: item.ausfuellen?.stand || "", marke: ausfuellMarke(item), fuellbar: (/^application\/pdf$|^image\/(jpeg|png|webp)$/.test(item.mimeType) || /\.(pdf|jpe?g|png|webp)$/i.test(item.originalName)) });
 /** Titel eines lokalen Dokuments: der im Prüfdialog bestätigte Titel, sonst der Dateiname. Geschützte Unterlagen behalten den Dateinamen. */
 const dokumentTitel = (item: { originalName: string; category?: string | null; notes?: string | null; titel?: string | null }) =>
-  item.titel && !isSensitiveHealthText(item.originalName, item.category, item.notes) ? item.titel : item.originalName;
+  item.titel ? item.titel : item.originalName;
 const visibleDocumentTitle = (item: { originalName: string; category?: string | null; notes?: string | null; titel?: string | null }) => protectedFamilyLabel({ label: dokumentTitel(item), category: item.category, notes: item.notes, sensitive: isSensitiveHealthText(item.originalName, item.category, item.notes) });
 
 type SystemCheckBackup = {
@@ -986,7 +986,9 @@ function HealthPortalContent() {
       try {
         const file = await eingangDatei(queued);
         const text = queued.analysis.contentHint?.trim() ? queued.analysis.contentHint : await dokumentTextLesen(file);
-        const kopf = await briefkopfAusText(text);
+        const kopf = queued.analysis.fileKind === "E-Mail (.eml)"
+          ? await file.text().then((roh) => { const m = emailAngaben(roh); return { titel: m.titel, brief: m.brief as BriefAngaben | null }; })
+          : await briefkopfAusText(text);
         const daten = sammelDaten({ item: queued, text, briefTitel: kopf.titel, brief: kopf.brief, fristAnlegen: fristIds.includes(id), documents: [...localDocuments, ...neu, ...documents], records: familyRecords });
         const kiA = ki?.get(id);
         // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
@@ -1611,6 +1613,18 @@ function HealthPortalContent() {
     await refreshLocal(vaultHandle);
     setNotice({ kind: "success", text: input.status === "Versendet" ? "Das geprüfte Schreiben wurde als versendet dokumentiert und mit dem Vorgang verknüpft. Es wurde nicht automatisch verschickt." : `Der geprüfte Korrespondenzeintrag wurde als „${input.status}“ im vorhandenen Familienaktenregister gespeichert.` });
   };
+  // „Als PDF ablegen“ in der Mail-Ansicht (Klaus 30.11.2026): PDF-Fassung neben die Mail, verknüpft; die .eml bleibt das Original.
+  useEffect(() => {
+    if (!vaultHandle) { pdfAblageSetzen(null); return; }
+    pdfAblageSetzen(async (mailId, pdf) => {
+      const mail = localDocuments.find((d) => d.id === mailId);
+      if (!mail) throw new Error("Die Mail ist nicht mehr in der Akte.");
+      const item = await saveLocalDocument(vaultHandle, pdf, { category: mail.category, documentDate: mail.documentDate, notes: "PDF-Fassung der E-Mail", assignmentLinks: [], titel: mail.titel || null, textAuszug: mail.textAuszug || null });
+      await linkLocalDocuments(vaultHandle, mailId, item.id, "PDF-Fassung").catch(() => undefined);
+      await refreshLocal(vaultHandle);
+    });
+    return () => pdfAblageSetzen(null);
+  }, [vaultHandle, localDocuments]); // eslint-disable-line react-hooks/exhaustive-deps
   const openDocument = async (id: string) => {
     const local = localDocuments.find((item) => item.id === id);
     if (!local || !vaultHandle) { go("inbox"); setNotice({ kind: "error", text: "Bitte den zugehörigen Datentresor verbinden und das Dokument im Dokumenteneingang öffnen." }); return; }
@@ -1618,9 +1632,9 @@ function HealthPortalContent() {
       const file = await readLocalDocumentFile(vaultHandle, id);
       // In der Android-App gehen Dateien, die die App selbst nicht zeigen kann (HTML, Office …), an „Öffnen mit“ (Klaus 21.11.2026:
       // eine HTML-Datei bot nur „Speichern“ an); PDF, Bilder und Text bleiben in der eigenen Vorschau.
-      const typ = file.type || local.mimeType || "", selbst = /^(application\/pdf|image\/|text\/plain)/.test(typ) || /\.(pdf|png|jpe?g|webp|gif|txt)$/i.test(local.originalName);
+      const typ = file.type || local.mimeType || "", selbst = /^(application\/pdf|image\/|text\/plain|message\/rfc822)/.test(typ) || /\.(pdf|png|jpe?g|webp|gif|txt|eml)$/i.test(local.originalName);
       if (!selbst && await dateiOeffnenNativ(new File([file], local.originalName, { type: typ }))) return;
-      openFile(file, local.originalName);
+      openFile(/\.eml$/i.test(local.originalName) && !file.type ? new File([file], local.originalName, { type: "message/rfc822" }) : file, local.originalName, id);
     } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Das Dokument konnte nicht geöffnet werden." }); }
   };
   // Stufe H: „Teilen“ an der Unterlage – die Datei geht an die App, die der Nutzer wählt; die Akte verschickt nichts von selbst.
@@ -1732,9 +1746,9 @@ function HealthPortalContent() {
     if (!id || active === "health") return null;
     const record = familyRecords.find((item) => item.id === id);
     if (!record) return null;
-    if (isMemoryRecord(record)) { const m = memoryData(record); return m?.sensitive ? "Geschützter Eintrag" : m?.title || null; }
+    if (isMemoryRecord(record)) { const m = memoryData(record); return m?.title || null; }
     const name = cockpitRecordLabel(record);
-    return isSensitiveHealthText(name, record.notes || "") ? "Geschützter Eintrag" : name;
+    return name;
   })();
 
   const demoGesperrt = sampleBusy || vaultBusy || intakeBusy || inventoryBusy || !vaultHandle;
@@ -2493,7 +2507,7 @@ function MemoryCenter({ documents, records, relations, drafts, initialFocusId, v
 </section>
     {openPoints.length > 0 && <section className="card" id="memory-open-points"><div className="card-heading"><div><span className="ui-heading-help"><h2>Rückfragen zu gespeicherten Einträgen</h2><InfoPopover label="Rückfragen zu gespeicherten Einträgen erklären" text={UI_HELP["Rückfragen zu gespeicherten Einträgen"]}/></span></div><span className="badge neutral">{openPoints.length}</span></div>{openPoints.length ? <div className="memory-open-list">{openPoints.map((point) => <article key={point.eventId}><button onClick={() => point.sensitive ? onGo("health") : zeigeEintrag(point.eventId)}><span><strong>{point.title}</strong><small>{point.lifeArea} · {memoryStatusLabel[point.status]}</small><small>{point.sensitive ? "Einzelheiten im geschützten Gesundheitsbereich" : point.question}</small></span><ChevronRight/></button><div><button className="text-link" onClick={() => void changeOpenStatus(point.eventId, "erledigt")}>Als erledigt bestätigen</button><button className="text-link" onClick={() => void changeOpenStatus(point.eventId, "weitere_beobachtung")}>Weiter beobachten</button></div></article>)}</div> : <div className="empty-state compact-empty"><CheckCircle2 size={28}/><strong>Keine Rückfragen</strong></div>}</section>}
     <section className="memory-history"><article className="card" id="memory-chronologie"><div className="card-heading"><div><span className="ui-heading-help"><h2>Chronologie</h2><InfoPopover label="Chronologie erklären" text={UI_HELP["Chronologie"]}/></span></div><span className="badge neutral">{memories.length}</span></div>{memories.length ? <div className="memory-event-list">{memories.map((record) => { const data = memoryData(record)!; return <div className={`memory-event-zeile${notizAuf === record.id ? " offen" : ""}`} key={record.id}>{(() => { const titel = data.sensitive ? "Geschützter Gesundheitseintrag" : data.title; const wann = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.eventAt)); const glocke = erinnerungZu(record.id); const auf = notizAuf === record.id; return <><div className="fz-kopf fz-voll"><button className={selectedId === record.id ? "active" : ""} onClick={() => data.sensitive ? onGo("health") : zeigeEintrag(record.id)}><span className="memory-event-icon">{data.media.some((item) => item.kind === "video") ? <Video/> : data.media.length ? <Camera/> : <BookHeart/>}</span><span className="mk-text"><strong><FlachText text={titel} ganz={auf}/></strong><small>{wann} · {data.lifeArea}{glocke ? <span className="memory-glocke" data-memory-glocke> · 🔔 {glocke}</span> : null}</small></span></button>{!data.sensitive && <KnopfLeiste titel={titel}>{vaultHandle && <StiftKnopf titel={titel} onClick={() => { setSelectedId(record.id); setBearbeiten(true); }} data-memory-aendern={record.id}/>}{vaultHandle && <NotizLoeschen id={record.id} titel={data.title} vaultHandle={vaultHandle} onGeloescht={async (text) => { setNotizAuf(null); if (selectedId === record.id) setSelectedId(null); await onRefresh(); onNotice({ kind: "success", text }); }}/>}<AugeKnopf offen={auf} titel={titel} onClick={() => setNotizAuf(auf ? null : record.id)} data-memory-auge/></KnopfLeiste>}</div>{auf && <div className="fz-offen" data-memory-offen><div className="button-row"><button type="button" className="button secondary" onClick={() => zeigeEintrag(record.id)}><BookHeart size={16}/> Öffnen</button></div></div>}</>; })()}</div>; })}</div> : <div className="empty-state"><BookHeart size={32}/><strong>Noch keine Tagebuch-Einträge</strong><span>Neue Einträge werden erst nach deiner Bestätigung angelegt.</span></div>}</article>
-    <article className="card memory-detail" data-sprung-ziel={selected?.id}>{selectedData && selected ? <><span className="eyebrow dark">{selectedData.eventType}</span><h2>{selectedData.sensitive ? "Geschützter Gesundheitseintrag" : selectedData.title}</h2>{selectedData.sensitive ? <div className="protected-dossier"><ShieldCheck/><div><strong>Medizinische Einzelheiten bleiben geschützt</strong><p>Öffne den Gesundheitsbereich für diesen Inhalt.</p><button className="button secondary" onClick={() => onGo("health")}>Gesundheitsakte öffnen</button></div></div> : <><div className="memory-original"><strong>Originaltext</strong><p>{selectedData.originalText || "Kein Text hinterlegt"}</p></div><dl className="memory-meta"><div><dt>Lebensbereich</dt><dd>{selectedData.lifeArea}</dd></div><div><dt>Aufgenommen</dt><dd>{new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedData.eventAt))}</dd></div><div><dt>Einordnung</dt><dd>{selectedData.confidence}</dd></div></dl><ErinnerungKasten aufgaben={verknuepfteAufgaben} onAendern={() => void editSavedMemory()}/>{selectedData.media.length > 0 && <div className="memory-media-list"><h3>Lokale Medien</h3>{selectedData.media.map((item) => <button key={item.id} onClick={() => void openMedia(selected.id, item.id)}>{item.kind === "video" ? <Video/> : <Camera/>}<span><strong>{item.name}</strong><small>{fmtBytes(item.sizeBytes)} · lokal öffnen</small></span></button>)}</div>}{selectedData.openPoint && <div className="memory-review-summary"><strong>{memoryStatusLabel[selectedData.openPoint.status]}</strong><span>{selectedData.openPoint.question}</span><small>{selectedData.openPoint.reason}</small></div>}<RelatedContextPanel sourceType="event" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange} onTermin={(id) => setTerminId(id)}/></>}<div className="memory-completion-actions"><button className="button secondary" onClick={() => void editSavedMemory()}>Eintrag ändern</button><button className="button secondary danger-link" onClick={() => void deleteSavedMemory()}>Eintrag löschen</button></div>{terminRecord && vaultHandle && <TerminBearbeiten record={terminRecord} vaultHandle={vaultHandle} onZu={() => setTerminId(null)} onGespeichert={async (text) => { await onRefresh(); onNotice({ kind: "success", text }); }}/>}{bearbeiten && vaultHandle && <MemoryBearbeiten event={selected} data={selectedData} aufgaben={verknuepfteAufgaben} vaultHandle={vaultHandle} onZu={() => setBearbeiten(false)} onGespeichert={async (text) => { await onRefresh(); onNotice({ kind: "success", text }); }}/>}</> : <div className="empty-state"><CircleHelp size={32}/><strong>Ein Ereignis auswählen</strong><span>Hier erscheinen Originaltext, Einordnung, Medien und offene Punkte.</span></div>}</article></section>
+    <article className="card memory-detail" data-sprung-ziel={selected?.id}>{selectedData && selected ? <><span className="eyebrow dark">{selectedData.eventType}</span><h2>{selectedData.title}</h2><><div className="memory-original"><strong>Originaltext</strong><p>{selectedData.originalText || "Kein Text hinterlegt"}</p></div><dl className="memory-meta"><div><dt>Lebensbereich</dt><dd>{selectedData.lifeArea}</dd></div><div><dt>Aufgenommen</dt><dd>{new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(selectedData.eventAt))}</dd></div><div><dt>Einordnung</dt><dd>{selectedData.confidence}</dd></div></dl><ErinnerungKasten aufgaben={verknuepfteAufgaben} onAendern={() => void editSavedMemory()}/>{selectedData.media.length > 0 && <div className="memory-media-list"><h3>Lokale Medien</h3>{selectedData.media.map((item) => <button key={item.id} onClick={() => void openMedia(selected.id, item.id)}>{item.kind === "video" ? <Video/> : <Camera/>}<span><strong>{item.name}</strong><small>{fmtBytes(item.sizeBytes)} · lokal öffnen</small></span></button>)}</div>}{selectedData.openPoint && <div className="memory-review-summary"><strong>{memoryStatusLabel[selectedData.openPoint.status]}</strong><span>{selectedData.openPoint.question}</span><small>{selectedData.openPoint.reason}</small></div>}<RelatedContextPanel sourceType="event" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange} onTermin={(id) => setTerminId(id)}/></><div className="memory-completion-actions"><button className="button secondary" onClick={() => void editSavedMemory()}>Eintrag ändern</button><button className="button secondary danger-link" onClick={() => void deleteSavedMemory()}>Eintrag löschen</button></div>{terminRecord && vaultHandle && <TerminBearbeiten record={terminRecord} vaultHandle={vaultHandle} onZu={() => setTerminId(null)} onGespeichert={async (text) => { await onRefresh(); onNotice({ kind: "success", text }); }}/>}{bearbeiten && vaultHandle && <MemoryBearbeiten event={selected} data={selectedData} aufgaben={verknuepfteAufgaben} vaultHandle={vaultHandle} onZu={() => setBearbeiten(false)} onGespeichert={async (text) => { await onRefresh(); onNotice({ kind: "success", text }); }}/>}</> : <div className="empty-state"><CircleHelp size={32}/><strong>Ein Ereignis auswählen</strong><span>Hier erscheinen Originaltext, Einordnung, Medien und offene Punkte.</span></div>}</article></section>
     <PapierkorbKarte vaultHandle={vaultHandle} stand={records} onRefresh={onRefresh} onNotice={onNotice}/>
   </>;
 }
@@ -2592,7 +2606,7 @@ function InventoryThumbnail({ item, sourceHandle }: { item: InventoryItem; sourc
   const host = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
   const [url, setUrl] = useState("");
-  const protectedItem = inventoryPreviewMode(item) === "protected" || isSensitiveHealthText(`${item.lifeArea} ${item.originalName}`);
+  const protectedItem = inventoryPreviewMode(item) === "protected";
   useEffect(() => {
     if (!host.current || visible) return;
     const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { setVisible(true); observer.disconnect(); } }, { rootMargin: "120px" });
@@ -2622,7 +2636,7 @@ function InventoryPreviewDialog({ item, sourceHandle, areaOptions, records, busy
   const [preview, setPreview] = useState<{ url: string; text: string; changed: boolean; textReadable: boolean; detectedEncoding: string; requiresManualReview: boolean } | null>(null);
   const [error, setError] = useActivityMessage("error", "Dokumentvorschau");
   const mode = inventoryPreviewMode(item);
-  const sensitive = mode === "protected" || isSensitiveHealthText(`${item.lifeArea} ${item.originalName}`);
+  const sensitive = mode === "protected";
   useEffect(() => {
     let active = true; let objectUrl = "";
     if (!sourceHandle) { setError("Der ursprüngliche Analyseordner ist derzeit nicht verbunden."); return; }
@@ -4219,7 +4233,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
           { key: "loeschen", gefahr: true, disabled: sammelLaeuft, label: "Endgültig löschen …", title: "Papierkorb leeren: nach Rückfrage endgültig entfernen", onClick: () => setPapierkorb(aussortiert.filter((d) => rausWahl.has(d.id)).map((d) => d.id)) }]}/>}
       {papierkorb && sammel && <PapierkorbLeerenDialog anzahl={papierkorb.length} onClose={() => setPapierkorb(null)} onLoeschen={async () => { const ids = papierkorb; setPapierkorb(null); await fuehre("aussortiert", async () => { const r = await sammel.loeschen(ids); setRausWahl(new Set()); return `${r.geloescht} ${r.geloescht === 1 ? "Dokument" : "Dokumente"} endgültig gelöscht, ${r.dateienEntfernt} ${r.dateienEntfernt === 1 ? "Datei" : "Dateien"} entfernt.${r.dateiBlieb.length ? ` Datei blieb liegen: ${r.dateiBlieb.join(", ")}.` : ""}${r.fehler.length ? ` ${r.fehler.join(" · ")}` : ""}`; }); }}/>}
       {sammelMeldung?.wo === "aussortiert" && <p className={sammelMeldung.ok ? "notiz-gespeichert" : "form-error"} role="status" data-aussortiert-meldung>{sammelMeldung.text}</p>}
-      <div className="library-zeilen">{aussortiert.map((d) => { const titel = isSensitiveHealthText(d.originalName, d.category, d.notes) ? "Geschützte Gesundheitsunterlage" : visibleDocumentTitle(d); return <article className="library-zeile" key={d.id} data-aussortiert-zeile={d.id}>
+      <div className="library-zeilen">{aussortiert.map((d) => { const titel = visibleDocumentTitle(d); return <article className="library-zeile" key={d.id} data-aussortiert-zeile={d.id}>
         {sammel ? <AuswahlKaestchen an={rausWahl.has(d.id)} titel={titel} onWechsel={() => setRausWahl((alt) => { const neu = new Set(alt); if (neu.has(d.id)) neu.delete(d.id); else neu.add(d.id); return neu; })} data-aussortiert-wahl={d.id}/> : <span className="auswahl-platz"/>}
         <span className="library-zeile-datum">{d.documentDate ? fmtDate(d.documentDate) : "ohne Datum"}</span>
         <span className="library-zeile-titel"><FlachText text={titel}/></span>
@@ -4240,7 +4254,7 @@ function Inbox({ documents, localDocuments, loading, onUpload, onOpenDocument, o
     {!compact && <PageTitle icon={<Upload/>} title="Eingangszentrale" text="Neue Unterlagen bleiben im lokalen Tresor auf deinem PC oder USB-Stick." />}
     <section className="card action-row"><div><h2>{compact ? "Übernommene Unterlagen" : "Neue Unterlage lokal hinzufügen"}</h2><p>{compact ? "Bereits bestätigte Eingänge erscheinen im gemeinsamen Dokumentregister." : "Die Originaldatei wird unverändert im gewählten Ordner gespeichert. Sie wird nicht an den Webserver übertragen."}</p></div><div className="button-row"><button className="button primary" onClick={onUpload}><Plus size={18}/> Einzelne Unterlage prüfen</button><button className="button secondary" onClick={onRefresh}><RefreshCw size={18}/> Neu laden</button></div></section>
     <section className="card"><div className="card-heading"><div><span className="ui-heading-help"><h2>Lokale Unterlagen</h2><InfoPopover label="Lokale Unterlagen erklären" text={UI_HELP["Lokale Unterlagen"]}/></span></div><span className="badge success">{localDocuments.length} lokal</span></div>
-      {localDocuments.length === 0 ? <div className="empty-state"><HardDrive size={34}/><strong>Noch keine lokale Unterlage</strong><span>Verbinde zuerst den lokalen Tresor im Sicherheitscenter.</span></div> : <div className="document-list">{localDocuments.slice(0, lokalGezeigt).map((item) => { const sensitive = isSensitiveHealthText(item.originalName, item.category, item.notes); return <article className="document-item" key={item.id}><div className="file-icon"><FileText size={22}/></div><div className="document-copy"><button className="document-title-link" onClick={() => void onOpenDocument(item.id)}>{visibleDocumentTitle(item)}</button><span>{sensitive ? "Geschützte Gesundheitsunterlage" : item.category} · {fmtDate(item.documentDate)} · {fmtBytes(item.sizeBytes)}</span>{sensitive ? <small>Speicherort und Einzelheiten sind nur im geschützten Gesundheitsbereich sichtbar.</small> : <><small>{istProOriginal(item.storedPath) ? "Gemeinsamer Pro-Tresor · Original verschlüsselt" : item.storedPath}</small>{item.notes && <small>{item.notes}</small>}</>}</div><span className={`badge status-${item.status}`}>{statusLabel[item.status]}</span>{!sensitive && ausfuellMarke(item) && <span className={`badge af-marke af-marke-${item.ausfuellen?.stand}`} data-af-marke>{ausfuellMarke(item)}</span>}<div className="document-actions">{onFill && fillStateOf(item).fuellbar && <button disabled={busy} onClick={() => onFill(item.id)} data-af-oeffnen>Ausfüllen</button>}{onWfpdf && !sensitive && fillStateOf(item).fuellbar && <button disabled={busy} onClick={() => onWfpdf(item.id)} data-wfpdf-oeffnen>In Workflow PDF öffnen</button>}{item.status === "hochgeladen" && <button disabled={busy} onClick={() => onLocalStatus(item.id, "abgleich_offen")}>Abgleich vormerken</button>}{item.status === "abgleich_offen" && <button disabled={busy} onClick={() => onLocalStatus(item.id, "geprüft")}>Als geprüft bestätigen</button>}{item.status === "geprüft" && <button disabled={busy} onClick={() => onLocalStatus(item.id, "eingearbeitet")}>Als eingearbeitet bestätigen</button>}</div></article>; })}<WeitereAnzeigen gezeigt={lokalGezeigt} gesamt={localDocuments.length} onMehr={lokalMehr}/></div>}
+      {localDocuments.length === 0 ? <div className="empty-state"><HardDrive size={34}/><strong>Noch keine lokale Unterlage</strong><span>Verbinde zuerst den lokalen Tresor im Sicherheitscenter.</span></div> : <div className="document-list">{localDocuments.slice(0, lokalGezeigt).map((item) => { const sensitive = false; /* keine Abdeckung in der App (Klaus 30.11.2026) */ return <article className="document-item" key={item.id}><div className="file-icon"><FileText size={22}/></div><div className="document-copy"><button className="document-title-link" onClick={() => void onOpenDocument(item.id)}>{visibleDocumentTitle(item)}</button><span>{sensitive ? "Geschützte Gesundheitsunterlage" : item.category} · {fmtDate(item.documentDate)} · {fmtBytes(item.sizeBytes)}</span>{sensitive ? <small>Speicherort und Einzelheiten sind nur im geschützten Gesundheitsbereich sichtbar.</small> : <><small>{istProOriginal(item.storedPath) ? "Gemeinsamer Pro-Tresor · Original verschlüsselt" : item.storedPath}</small>{item.notes && <small>{item.notes}</small>}</>}</div><span className={`badge status-${item.status}`}>{statusLabel[item.status]}</span>{!sensitive && ausfuellMarke(item) && <span className={`badge af-marke af-marke-${item.ausfuellen?.stand}`} data-af-marke>{ausfuellMarke(item)}</span>}<div className="document-actions">{onFill && fillStateOf(item).fuellbar && <button disabled={busy} onClick={() => onFill(item.id)} data-af-oeffnen>Ausfüllen</button>}{onWfpdf && !sensitive && fillStateOf(item).fuellbar && <button disabled={busy} onClick={() => onWfpdf(item.id)} data-wfpdf-oeffnen>In Workflow PDF öffnen</button>}{item.status === "hochgeladen" && <button disabled={busy} onClick={() => onLocalStatus(item.id, "abgleich_offen")}>Abgleich vormerken</button>}{item.status === "abgleich_offen" && <button disabled={busy} onClick={() => onLocalStatus(item.id, "geprüft")}>Als geprüft bestätigen</button>}{item.status === "geprüft" && <button disabled={busy} onClick={() => onLocalStatus(item.id, "eingearbeitet")}>Als eingearbeitet bestätigen</button>}</div></article>; })}<WeitereAnzeigen gezeigt={lokalGezeigt} gesamt={localDocuments.length} onMehr={lokalMehr}/></div>}
     </section>
     <section className="card"><div className="card-heading"><div><span className="ui-heading-help"><h2>Online-Altbestand</h2><InfoPopover label="Online-Altbestand erklären" text={UI_HELP["Online-Altbestand"]}/></span></div><span className="badge warning">{documents.length} online</span></div>
       {loading ? <div className="empty-state">Unterlagen werden geladen …</div> : documents.length === 0 ? <div className="empty-state"><FolderHeart size={34}/><strong>Noch keine Unterlage über diese Seite hochgeladen</strong><span>Bereits vorhandene Aktenbestandteile findest du unter „Unterlagen“.</span></div> : <div className="document-list">{documents.map((item) => { const sensitive = isSensitiveHealthText(item.originalName, item.category, item.notes); return <article className="document-item" key={item.id}><div className="file-icon"><FileText size={22}/></div><div className="document-copy"><button className="document-title-link" onClick={() => void onOpenDocument(item.id)}>{visibleDocumentTitle(item)}</button><span>{sensitive ? "Geschützte Gesundheitsunterlage" : item.category} · {fmtDate(item.documentDate)} · {fmtBytes(item.sizeBytes)}</span>{!sensitive && item.notes && <small>{item.notes}</small>}</div><span className={`badge status-${item.status}`}>{statusLabel[item.status]}</span><div className="document-actions"><a className="icon-button" href={item.downloadUrl} title="Originaldatei herunterladen"><Download size={18}/></a>{item.status === "hochgeladen" && <button disabled={busy} onClick={() => onStatus(item.id, "abgleich_offen")}>Abgleich vormerken</button>}{item.status === "abgleich_offen" && <button disabled={busy} onClick={() => onStatus(item.id, "geprüft")}>Als geprüft bestätigen</button>}{item.status === "geprüft" && <button disabled={busy} onClick={() => onStatus(item.id, "eingearbeitet")}>Als eingearbeitet bestätigen</button>}</div></article>; })}</div>}
@@ -4385,7 +4399,6 @@ function referenzKurz(reference: CockpitReference, records: FamilyRecordUnion[])
 }
 /** Aufgeklappter Teil einer Verknüpfung (Vorschau B): das Wichtigste ohne Seitenwechsel. */
 function referenzDetail(reference: CockpitReference, records: FamilyRecordUnion[], vorgabe: ErinnerungsWahl[]) {
-  if (reference.sensitive) return <small>Einzelheiten nur im geschützten Gesundheitsbereich.</small>;
   const r = records.find((x) => x.id === reference.id);
   if (!r) return <small>{cockpitRecordTypeLabel[reference.type] || "Dokument"} · {reference.label}</small>;
   const tag = terminTag(r);
@@ -4913,6 +4926,15 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     if (!briefHand) { setBrief(null); setBriefNummern(""); }
     if (!textHint.trim()) return () => { aus = true; };
     void (async () => {
+      if (file && detectCentralIntakeFileKind(file) === "E-Mail (.eml)") {
+        // E-Mail: Absender, Betreff, Datum aus dem Mailkopf – der Briefkopf-Leser passt nur zu Briefen (Klaus 30.11.2026).
+        const m = emailAngaben(await file.text());
+        if (aus) return;
+        if (m.titel) setBriefTitelHint(m.titel);
+        if (!briefHand) { setBrief(m.brief); setBriefNummern(""); }
+        if (m.brief.datum) setDocumentDate((d) => d || m.brief.datum);
+        return;
+      }
       const { briefkopfLesen } = await import("./wfpdf-kern");
       const { mitKernAbsender } = await import("../lib/sortier-vorschlag");
       // Titel „Brief von …“ nur, wenn der Briefkopf-Baustein selbst einen Briefkopf fand (wie bis 2.28.66) – ein Kassenbon oder
