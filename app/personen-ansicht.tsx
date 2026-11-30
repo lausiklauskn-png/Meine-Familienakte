@@ -4,12 +4,12 @@
 // Vorbild „Akten“ der Privaten Akte (vAkten: links Baum, rechts Inhalt mit Pfad). Die Logik der Familienakte bleibt:
 // Bereich → Akte (Vorgang) → Person oder Familie gemeinsam → Unterlagen, Fristen, Tagebuch – hier nur sichtbar gemacht.
 import { useEffect, useMemo, useState } from "react";
-import { Camera, ChevronRight, Eye, EyeOff, FileText, Pencil, Plus, Trash2, UserRound, Users } from "lucide-react";
+import { Camera, ChevronRight, FileText, Pencil, Plus, Trash2, UserRound, Users } from "lucide-react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { buildCockpitDossier, cockpitRecordLabel, type CockpitReference, type FamilyCockpitDocument } from "../lib/family-cockpit";
 import { stammLesen } from "../lib/familie-stamm";
 import { KONTAKT_BESCHRIFTUNG, KONTAKT_FELDER, kontaktPruefen, type PersonKontakt } from "../lib/person-kontakt";
-import { AUSWEIS_ARTEN, ausweisStand, nummerVerdeckt, steckbriefLesen, steckbriefPruefen, type Ausweis, type Steckbrief, type SteckbriefEintrag } from "../lib/person-steckbrief";
+import { AUSWEIS_ARTEN, ausweisStand, steckbriefLesen, steckbriefPruefen, type Ausweis, type Steckbrief, type SteckbriefEintrag } from "../lib/person-steckbrief";
 import { readLocalDocumentFile, saveLocalDocument, saveLocalStammRecord, updateLocalPersonSteckbrief } from "./local-vault";
 import { KlappKarte, klappSetzen } from "./klapp-karte";
 import { InfoPopover, VoiceInput } from "./ui-controls";
@@ -104,7 +104,6 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
   const [sb, setSb] = useState<Steckbrief>(() => steckbriefLesen(daten));
   const [geaendert, setGeaendert] = useState<"" | "kontakt" | "steckbrief">("");
   const [arbeit, setArbeit] = useState(false);
-  const [offenNr, setOffenNr] = useState<string[]>([]);
   const kontaktZahl = KONTAKT_FELDER.filter((k) => String(daten[k] ?? "").trim()).length;
   const gespeichert = steckbriefLesen(daten);
 
@@ -150,18 +149,16 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
 
     <KlappKarte id="person-ausweise" titel="Ausweise & Nummern" zahl={gespeichert.ausweise.length || null} unter={abgelaufen ? `${abgelaufen} abgelaufen` : undefined} unterArt="warnung"
       hilfe="Personalausweis, Führerschein, Sozialversicherung, Steuer-ID, Reisepass, Krankenkasse … je mit Nummer und „gültig bis“. Fotos der Ausweise liegen als Unterlage im Tresor bei der Person. Alles nur im verschlüsselten Tresor und im Backup.">
-      {sb.ausweise.map((a) => { const stand = ausweisStand(a.gueltigBis); const zeigen = offenNr.includes(a.id); return <div className="ausweis-zeile" key={a.id} data-ausweis={a.art}>
+      {sb.ausweise.map((a) => { const stand = ausweisStand(a.gueltigBis); return <div className="ausweis-zeile" key={a.id} data-ausweis={a.art}>
         <label><span>Art</span><VoiceInput list="fa-ausweis-arten" value={a.art} speechLabel="Art" onValueChange={(v) => ausweisSetzen(a.id, { art: v })} autoComplete="off" data-ausweis-art/></label>
-        <label><span>Nummer</span><span className="ausweis-nummer">
-          {zeigen ? <VoiceInput value={a.nummer} speechLabel="Nummer" onValueChange={(v) => ausweisSetzen(a.id, { nummer: v })} autoComplete="off" data-ausweis-nummer/> : <input readOnly value={a.nummer ? nummerVerdeckt(a.nummer) : ""} placeholder="—" onFocus={() => setOffenNr((o) => [...o, a.id])} data-ausweis-nummer-verdeckt/>}
-          <button type="button" className="icon-button" onClick={() => setOffenNr((o) => zeigen ? o.filter((x) => x !== a.id) : [...o, a.id])} aria-label={zeigen ? "Nummer verdecken" : "Nummer zeigen"}>{zeigen ? <EyeOff size={15}/> : <Eye size={15}/>}</button></span></label>
+        {/* Keine Abdeckung in der App (Klaus 30.11.2026): der Tresor verschlüsselt, verdeckt wird nur, was hinausgeht. */}<label><span>Nummer</span><VoiceInput value={a.nummer} speechLabel="Nummer" onValueChange={(v) => ausweisSetzen(a.id, { nummer: v })} autoComplete="off" data-ausweis-nummer/></label>
         <label><span>Gültig bis</span><input type="date" value={a.gueltigBis} onChange={(e) => ausweisSetzen(a.id, { gueltigBis: e.target.value })} data-ausweis-gueltig/>{stand === "abgelaufen" ? <em className="ausweis-stand rot">abgelaufen</em> : stand === "bald" ? <em className="ausweis-stand gelb">läuft bald ab</em> : null}</label>
         <div className="ausweis-fotos">{(a.dokumentIds || []).map((id) => <AusweisFoto key={id} id={id} vaultHandle={vaultHandle} onOeffne={() => onOeffne({ id, type: "document", label: a.art, section: "documents", sensitive: false })}/>)}
           <label className="button secondary compact-button ausweis-foto-knopf"><Camera size={15}/> Foto<input type="file" accept="image/*,application/pdf" className="sr-only" disabled={arbeit || !vaultHandle} onChange={(e) => { const f = e.target.files?.[0]; e.currentTarget.value = ""; if (f) void fotoAblegen(a, f); }} data-ausweis-foto/></label>
           <button type="button" className="icon-button" onClick={() => { setSb((s) => ({ ...s, ausweise: s.ausweise.filter((x) => x.id !== a.id) })); setGeaendert("steckbrief"); }} aria-label={`${a.art || "Ausweis"} entfernen`}><Trash2 size={15}/></button></div>
       </div>; })}
       <datalist id="fa-ausweis-arten">{AUSWEIS_ARTEN.map((a) => <option key={a} value={a}/>)}</datalist>
-      <div className="button-row"><button type="button" className="button secondary compact-button" onClick={() => { const id = neueId(); setSb((s) => ({ ...s, ausweise: [...s.ausweise, { id, art: "", nummer: "", gueltigBis: "" }] })); setOffenNr((o) => [...o, id]); }} data-ausweis-neu><Plus size={15}/> Ausweis</button>
+      <div className="button-row"><button type="button" className="button secondary compact-button" onClick={() => { const id = neueId(); setSb((s) => ({ ...s, ausweise: [...s.ausweise, { id, art: "", nummer: "", gueltigBis: "" }] })); }} data-ausweis-neu><Plus size={15}/> Ausweis</button>
         {geaendert === "steckbrief" && <button type="button" className="button primary compact-button" disabled={arbeit} onClick={() => void sbSpeichern()} data-steckbrief-speichern>Speichern</button>}</div>
     </KlappKarte>
 

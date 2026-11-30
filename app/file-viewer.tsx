@@ -3,10 +3,18 @@
 // Bilder und Text werden direkt gezeigt, PDFs Seite für Seite gezeichnet.
 
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, LoaderCircle, X } from "lucide-react";
+import { ExternalLink, FileDown, LoaderCircle, Paperclip, X } from "lucide-react";
 import { htmlText, istHtml } from "../lib/sortierkern/htmltext.ts";
+import { deutschesDatum, emailAngaben, extractEmlAttachments } from "../lib/central-intake.ts";
+import { textAlsPdf } from "../lib/text-pdf.ts";
 
-type ViewRequest = { id: number; file: File; title: string };
+type ViewRequest = { id: number; file: File; title: string; dokumentId?: string };
+const istEml = (file: File) => file.type === "message/rfc822" || /\.eml$/i.test(file.name);
+
+/** „Als PDF ablegen“ an einer Mail (Klaus 30.11.2026): die Akte stellt den Speicherweg (PDF neben die Mail, verknüpft). */
+type PdfAblage = (mailId: string, pdf: File) => Promise<void>;
+let pdfAblage: PdfAblage | null = null;
+export function pdfAblageSetzen(fn: PdfAblage | null) { pdfAblage = fn; }
 let nextId = 1;
 let current: ViewRequest | null = null;
 const listeners = new Set<() => void>();
@@ -15,19 +23,20 @@ const notify = () => listeners.forEach((listener) => listener());
 const embedded = () => { try { return window.self !== window.top; } catch { return true; } };
 
 /** Öffnet eine Datei: normal in einem neuen Fenster, eingebettet in einer Vorschau innerhalb der Seite. */
-export function openFile(file: File, title = file.name) {
-  if (!embedded()) {
+export function openFile(file: File, title = file.name, dokumentId?: string) {
+  // Eine E-Mail zeigt die Akte selbst (Kopf, Text, Anhänge) – ein Browserfenster könnte eine .eml nicht lesen.
+  if (!embedded() && !istEml(file)) {
     const url = URL.createObjectURL(file);
     const opened = window.open(url, "_blank", "noopener,noreferrer");
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     if (opened !== null || !isPreviewable(file)) return;
   }
-  current = { id: nextId++, file, title };
+  current = { id: nextId++, file, title, dokumentId };
   notify();
 }
 
 function isPreviewable(file: File) {
-  return file.type.startsWith("image/") || file.type === "application/pdf" || file.type.startsWith("text/") || /\.(pdf|txt|json|csv|png|jpe?g|webp|gif)$/i.test(file.name);
+  return istEml(file) || file.type.startsWith("image/") || file.type === "application/pdf" || file.type.startsWith("text/") || /\.(pdf|txt|json|csv|png|jpe?g|webp|gif)$/i.test(file.name);
 }
 
 // pdf.js 3.11.174, siehe public/vendor/pdfjs/HERKUNFT.md
@@ -114,7 +123,44 @@ function PdfPages({ file }: { file: File }) {
   </>;
 }
 
-function Body({ file }: { file: File }) {
+/** Lesbare Mail-Ansicht: Kopf, Text, Anhänge; „Als PDF ablegen“ legt eine PDF-Fassung neben die Mail (die .eml bleibt das Original). */
+function MailAnsicht({ file, dokumentId }: { file: File; dokumentId?: string }) {
+  const [mail, setMail] = useState<ReturnType<typeof emailAngaben> | null>(null);
+  const [anlagen, setAnlagen] = useState<File[]>([]);
+  const [lage, setLage] = useState("");
+  useEffect(() => {
+    let aus = false;
+    void file.text().then((roh) => { if (!aus) setMail(emailAngaben(roh)); });
+    void extractEmlAttachments(file).then((a) => { if (!aus) setAnlagen(a); }, () => undefined);
+    return () => { aus = true; };
+  }, [file]);
+  if (!mail) return <div className="empty-state"><LoaderCircle className="file-viewer-spin" size={28}/><strong>E-Mail wird gelesen …</strong></div>;
+  const [kopf, ...rest] = mail.text.split("\n\n");
+  const text = rest.join("\n\n");
+  const ablegen = async () => {
+    if (!pdfAblage || !dokumentId) return;
+    setLage("PDF wird abgelegt …");
+    try {
+      const pdf = textAlsPdf(`${kopf}\n\n${text}${anlagen.length ? `\n\nAnhänge: ${anlagen.map((a) => a.name).join(", ")}` : ""}`, mail.titel || "E-Mail");
+      const name = `${(mail.titel || file.name.replace(/\.eml$/i, "")).replace(/[\\/:*?"<>|]/g, "_").slice(0, 100)}.pdf`;
+      await pdfAblage(dokumentId, new File([new Uint8Array(pdf)], name, { type: "application/pdf" }));
+      setLage("Als PDF abgelegt und mit der Mail verknüpft.");
+    } catch (e) { setLage(e instanceof Error ? e.message : "Das PDF konnte nicht abgelegt werden."); }
+  };
+  return <div className="mail-ansicht" data-mail-ansicht>
+    <dl className="mail-ansicht-kopf">
+      <div><dt>Von</dt><dd>{mail.brief.absender || "unbekannt"}</dd></div>
+      {mail.brief.empfaenger && <div><dt>An</dt><dd>{mail.brief.empfaenger}</dd></div>}
+      <div><dt>Betreff</dt><dd>{mail.titel || "(ohne Betreff)"}</dd></div>
+      {mail.brief.datum && <div><dt>Datum</dt><dd>{deutschesDatum(mail.brief.datum)}</dd></div>}
+    </dl>
+    {anlagen.length > 0 && <ul className="mail-ansicht-anlagen" aria-label="Anhänge">{anlagen.map((a, i) => <li key={i}><button type="button" className="text-link" onClick={() => openFile(a, a.name)}><Paperclip size={14}/> {a.name}</button></li>)}</ul>}
+    <pre className="file-viewer-text mail-ansicht-text">{text || "(kein Text)"}</pre>
+    {pdfAblage && dokumentId && <p className="mail-ansicht-pdf"><button type="button" className="button secondary" data-mail-als-pdf onClick={() => void ablegen()} disabled={lage === "PDF wird abgelegt …"}><FileDown size={16}/> Als PDF ablegen</button> {lage && <span role="status">{lage}</span>}</p>}
+  </div>;
+}
+
+function Body({ file, dokumentId }: { file: File; dokumentId?: string }) {
   const [text, setText] = useState<string | null>(null);
   const [url, setUrl] = useState<string>("");
   const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
@@ -127,6 +173,7 @@ function Body({ file }: { file: File }) {
   }, [file, isImage]);
   // HTML als lesbarer Text, nicht als Code (Klaus 21.11.2026; Baustein aus dem Datei-Organizer, lib/sortierkern/htmltext.ts)
   useEffect(() => { if (isText) void file.text().then((value) => setText((istHtml(file.name, value) ? htmlText(value) : value).slice(0, 200000))); }, [file, isText]);
+  if (istEml(file)) return <MailAnsicht file={file} dokumentId={dokumentId}/>;
   if (isPdf) return <PdfPages file={file}/>;
   if (isImage) return url ? <img className="file-viewer-image" src={url} alt={file.name}/> : null;
   if (isText) return <pre className="file-viewer-text">{text ?? "Wird geladen …"}</pre>;
@@ -152,7 +199,7 @@ export function FileViewerHost() {
   return <div className="modal-backdrop file-viewer-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
     <div className="modal file-viewer" role="dialog" aria-modal="true" aria-labelledby={`file-viewer-${view.id}`}>
       <div className="modal-head"><div><span className="badge neutral">Dokumentvorschau</span><h2 id={`file-viewer-${view.id}`}>{view.title}</h2><p>{view.file.name} · {(view.file.size / 1024).toLocaleString("de-DE", { maximumFractionDigits: 0 })} KB</p></div><button className="icon-button" onClick={close} aria-label="Vorschau schließen" autoFocus><X/></button></div>
-      <div className="file-viewer-body"><Body key={view.id} file={view.file}/></div>
+      <div className="file-viewer-body"><Body key={view.id} file={view.file} dokumentId={view.dokumentId}/></div>
       <div className="modal-actions"><button type="button" className="button secondary" onClick={openOutside}><ExternalLink size={16}/> In neuem Fenster versuchen</button><button type="button" className="button primary" onClick={close}>Schließen</button></div>
     </div>
   </div>;

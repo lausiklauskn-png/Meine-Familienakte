@@ -66,7 +66,7 @@ import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { copyLocalDocumentToPro } from "./local-vault";
 import { eingangDatei } from "./eingang-ablage";
-import { openFile } from "./file-viewer";
+import { openFile, pdfAblageSetzen } from "./file-viewer";
 import { dateiTeilen, dateiOeffnenNativ, teilenText } from "./teilen";
 import { lazy, Suspense } from "react";
 import { PracticalAcceptance, StoredUserAcceptance } from "./practical-acceptance";
@@ -1613,6 +1613,18 @@ function HealthPortalContent() {
     await refreshLocal(vaultHandle);
     setNotice({ kind: "success", text: input.status === "Versendet" ? "Das geprüfte Schreiben wurde als versendet dokumentiert und mit dem Vorgang verknüpft. Es wurde nicht automatisch verschickt." : `Der geprüfte Korrespondenzeintrag wurde als „${input.status}“ im vorhandenen Familienaktenregister gespeichert.` });
   };
+  // „Als PDF ablegen“ in der Mail-Ansicht (Klaus 30.11.2026): PDF-Fassung neben die Mail, verknüpft; die .eml bleibt das Original.
+  useEffect(() => {
+    if (!vaultHandle) { pdfAblageSetzen(null); return; }
+    pdfAblageSetzen(async (mailId, pdf) => {
+      const mail = localDocuments.find((d) => d.id === mailId);
+      if (!mail) throw new Error("Die Mail ist nicht mehr in der Akte.");
+      const item = await saveLocalDocument(vaultHandle, pdf, { category: mail.category, documentDate: mail.documentDate, notes: "PDF-Fassung der E-Mail", assignmentLinks: [], titel: mail.titel || null, textAuszug: mail.textAuszug || null });
+      await linkLocalDocuments(vaultHandle, mailId, item.id, "PDF-Fassung").catch(() => undefined);
+      await refreshLocal(vaultHandle);
+    });
+    return () => pdfAblageSetzen(null);
+  }, [vaultHandle, localDocuments]); // eslint-disable-line react-hooks/exhaustive-deps
   const openDocument = async (id: string) => {
     const local = localDocuments.find((item) => item.id === id);
     if (!local || !vaultHandle) { go("inbox"); setNotice({ kind: "error", text: "Bitte den zugehörigen Datentresor verbinden und das Dokument im Dokumenteneingang öffnen." }); return; }
@@ -1620,9 +1632,9 @@ function HealthPortalContent() {
       const file = await readLocalDocumentFile(vaultHandle, id);
       // In der Android-App gehen Dateien, die die App selbst nicht zeigen kann (HTML, Office …), an „Öffnen mit“ (Klaus 21.11.2026:
       // eine HTML-Datei bot nur „Speichern“ an); PDF, Bilder und Text bleiben in der eigenen Vorschau.
-      const typ = file.type || local.mimeType || "", selbst = /^(application\/pdf|image\/|text\/plain)/.test(typ) || /\.(pdf|png|jpe?g|webp|gif|txt)$/i.test(local.originalName);
+      const typ = file.type || local.mimeType || "", selbst = /^(application\/pdf|image\/|text\/plain|message\/rfc822)/.test(typ) || /\.(pdf|png|jpe?g|webp|gif|txt|eml)$/i.test(local.originalName);
       if (!selbst && await dateiOeffnenNativ(new File([file], local.originalName, { type: typ }))) return;
-      openFile(file, local.originalName);
+      openFile(/\.eml$/i.test(local.originalName) && !file.type ? new File([file], local.originalName, { type: "message/rfc822" }) : file, local.originalName, id);
     } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Das Dokument konnte nicht geöffnet werden." }); }
   };
   // Stufe H: „Teilen“ an der Unterlage – die Datei geht an die App, die der Nutzer wählt; die Akte verschickt nichts von selbst.

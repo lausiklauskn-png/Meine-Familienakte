@@ -448,7 +448,8 @@ export function initialCentralIntakeStatus(analysis: CentralIntakeAnalysis): Cen
 }
 
 export function centralIntakeDisplayTitle(analysis: CentralIntakeAnalysis) {
-  return analysis.plan.privacyClass === "besonders geschützt" ? "Geschützter Eingang" : analysis.title;
+  // Keine Abdeckung in der App (Klaus 30.11.2026): verschlüsselt ist der Tresor; verdeckt wird nur, was hinausgeht (KI, Teilen).
+  return analysis.title;
 }
 
 export async function runCentralIntakeSelfTests() {

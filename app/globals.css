@@ -1712,6 +1712,12 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 .file-viewer-pages canvas { max-width: 100%; height: auto !important; border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); background: white; }
 .file-viewer-image { display: block; max-width: 100%; margin: 0 auto; border-radius: 8px; }
 .file-viewer-text { max-height: 70vh; overflow: auto; white-space: pre-wrap; border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--canvas); font-size: .88rem; }
+.mail-ansicht-kopf { display: grid; gap: 2px 12px; margin: 0 0 10px; }
+.mail-ansicht-kopf > div { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; }
+.mail-ansicht-kopf dt { font-weight: 700; color: var(--muted, #50606f); }
+.mail-ansicht-kopf dd { margin: 0; overflow-wrap: anywhere; }
+.mail-ansicht-anlagen { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.mail-ansicht-pdf { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .file-viewer-spin { animation: file-viewer-spin 1s linear infinite; }
 @keyframes file-viewer-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .file-viewer-spin { animation: none; } }

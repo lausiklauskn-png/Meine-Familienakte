@@ -64,7 +64,7 @@ try {
     const gruppen = await page.locator("[data-person-steckbrief] .klapp-titel").allInnerTexts();
     return soll(gruppen.includes("Kontakt") && gruppen.includes("Ausweise & Nummern") && gruppen.some((g) => /Akten|Unterlagen|Termine|Tagebuch/.test(g)), gruppen);
   });
-  await step("Ausweis und weiteren Eintrag speichern; nach Neuladen da, Nummer verdeckt", async () => {
+  await step("Ausweis und weiteren Eintrag speichern; nach Neuladen da, Nummer lesbar", async () => {
     const sb = page.locator("[data-person-steckbrief]");
     if ((await sb.locator('[data-klapp="person-ausweise"]').getAttribute("data-klapp-offen")) !== "ja") await sb.locator('[data-klapp-knopf="person-ausweise"]').click();
     await sb.locator("[data-ausweis-neu]").click();
@@ -85,9 +85,10 @@ try {
     await page.locator(".mega-menu button", { hasText: "Personen" }).first().click();
     await page.locator(`[data-person-zeile="${name}"]`).click();
     const sb2 = page.locator("[data-person-steckbrief]"); await sb2.waitFor();
-    const verdeckt = await sb2.locator("[data-ausweis-nummer-verdeckt]").first().inputValue();
+    const nummer = await sb2.locator("[data-ausweis-nummer]").first().inputValue();
     const eintrag = await sb2.locator("[data-eintrag-wert]").first().inputValue();
-    return soll(verdeckt === "•••• 0129" && eintrag === "12345" && !meldungen.includes("T22000129"), { verdeckt, eintrag });
+    // Keine Abdeckung in der App (Klaus 30.11.2026): die Nummer steht lesbar da, in Meldungen nie.
+    return soll(nummer === "T22000129" && eintrag === "12345" && !meldungen.includes("T22000129"), { nummer, eintrag });
   });
   await step("Suche nach dem Vornamen: oben „Alles zu …“, Tipp öffnet den Steckbrief", async () => {
     const vorname = (name || "").split(/\s+/)[0];
