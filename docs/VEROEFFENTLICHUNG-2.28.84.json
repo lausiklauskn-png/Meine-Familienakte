@@ -1,0 +1,17 @@
+{
+ "version": "2.28.84",
+ "source": "adefce0",
+ "recordedUtc": "2026-11-30T12:45:00Z",
+ "freigabe": "Klaus 30.11.2026: Freibrief fürs Mergen und Öffentlichstellen.",
+ "inhalt": "Sortierung aus dem Datei-Organizer ist nie eine Unterlage; im Organizer bestätigt = fertig abgelegt (kommende Frist mit Erinnerung, abgelaufene nur in der Notiz); Pro-Tresor-Eingang vom Datei-Organizer; „So fängst du an“ bleibt nach dem Neustart erledigt (#258).",
+ "releases": [
+  {"tag": "android-v2.28.84", "run": 46415861114, "updateServer": "server=ja"},
+  {"tag": "windows-v2.28.84", "run": 46416907374, "updateServer": "server=ja"},
+  {"tag": "v2.28.84", "run": 46420029861, "zweck": "Pro-Marktplatz: dieselben Dateien an v<Fassung> (marktplatz-release.yml)"}
+ ],
+ "downloadProof": [
+  {"name": "Familienakte-android-v2.28.84.apk", "bytes": 82375983, "sha256": "eb67aa92d650881494c3e2a78771406f47de8cd3a7ae1ab3f4ce9240358b8055", "quelle": "Asset-Angaben von v2.28.84, SHA256SUMS-marktplatz ohne Anmeldung geladen und gleich"},
+  {"name": "Familienakte-Windows-2.28.84-x64-setup.exe", "bytes": 96636664, "sha256": "eb5684d0ad8c52727dd58951869ba8ee7def08b4960ea71f3c3d20a6a546509d", "quelle": "Asset-Angaben von v2.28.84, SHA256SUMS-marktplatz ohne Anmeldung geladen und gleich"}
+ ],
+ "grenzen": "Am Gerät ungeprüft. Nicht erneut ausgeben; nächste freie Fassung 2.28.85."
+}
