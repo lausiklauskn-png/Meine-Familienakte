@@ -116,7 +116,7 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
   return <div className="modal-backdrop" role="presentation">
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="ki-sort-titel" data-ki-sortieren>
       <div className="modal-head"><div><span className="badge neutral">{KI_HERKUNFT}</span><h2 id="ki-sort-titel">Mit großer KI sortieren</h2>
-        <p>{auftrag ? `${Object.keys(auftrag.fassung).length} Eingänge pseudonymisiert${auftrag.zurueckgehalten ? ` · ${auftrag.zurueckgehalten} nicht an die KI gegangen (Liste unten)` : ""}. Namen, Anschriften und Nummern sind Platzhalter, Firmen und Stellen bleiben lesbar.` : "Pseudonymisieren nicht verfügbar – es geht nichts hinaus."}</p></div>
+        <p>{auftrag ? `${Object.keys(auftrag.fassung).length} Eingänge pseudonymisiert${auftrag.zurueckgehalten ? ` · ${auftrag.zurueckgehalten} nicht an die KI gegangen (Liste unten)` : ""}. Namen, Anschriften und Nummern sind Platzhalter, Firmen und Stellen bleiben lesbar.${auftrag.rest ? ` Noch ${auftrag.rest} gewählte Eingänge gehen mit dem nächsten Auftrag.` : ""}` : "Pseudonymisieren nicht verfügbar – es geht nichts hinaus."}</p></div>
         <button className="icon-button" onClick={onClose} aria-label="Schließen"><X/></button></div>
       {auftrag && auftrag.zurueck.length > 0 && <div className="notice warning" data-ki-zurueck-liste>
         <strong>Nicht an die KI gegangen ({auftrag.zurueck.length})</strong> – darin stand nach dem Verdecken noch eine echte Angabe. Die Liste bleibt auf diesem Gerät.

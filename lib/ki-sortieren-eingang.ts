@@ -21,14 +21,20 @@ export type EingangAuftrag = { id: string; text: string; map: Record<string, str
   /** Was nach dem Verdecken noch eine echte Angabe enthielt und darum nicht an die KI geht (Liste bleibt auf dem Gerät). */
   zurueck: Array<{ id: string; name: string; wert: string }>;
   /** Angaben, die zusätzlich verdeckt wurden (gefunden von der Prüfung oder per Knopf). */
-  verdeckt: string[] };
+  verdeckt: string[];
+  /** Gewählte Eingänge, die erst mit dem nächsten Auftrag gehen (höchstens KI_TEIL je Auftrag). */
+  rest: number };
 
+export const KI_TEIL = 20, KI_TEXT = 3000;
 const kennung = (i: number) => `D${String(i + 1).padStart(2, "0")}`;
 
 /** Auftrag bauen. Klaus 29.11.2026 (Gerätetest im Datei-Organizer: 10 von 12 Dateien blieben zurück): was die Prüfung nach dem
  *  Verdecken noch findet, wird gleich mit verdeckt und neu gerechnet (höchstens dreimal; Firmen, die den Wert enthalten, bleiben dann
  *  nicht lesbar). Zurück bleibt nur, was danach noch durchscheint – mit Datei und Angabe. `extra` = zusätzlich zu verdecken (Knopf). */
 export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], profil: MaskeProfil, heute = new Date().toISOString().slice(0, 10), rueckfragen = false, extra: string[] = []): EingangAuftrag {
+  // Klaus 30.11. (Tablet stürzte ab 33 Dateien beim Pseudonymisieren ab): höchstens KI_TEIL je Auftrag, je Eingang der Anfang des Texts.
+  const rest = Math.max(0, stuecke.length - KI_TEIL);
+  stuecke = stuecke.slice(0, KI_TEIL).map((s) => ({ ...s, text: s.text.slice(0, KI_TEXT) }));
   const alleFirmen = [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])];
   const bau = (verdecken: string[]) => {
     const firmen = alleFirmen.filter((f) => !verdecken.some((v) => f.includes(v)));
@@ -61,7 +67,7 @@ export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], pr
   }
   const id = `E${Date.now().toString(36).toUpperCase()}`;
   const text = sortierAuftrag(Object.entries(b.fassung).map(([k, t]) => ({ kennung: k, text: t })), { faecher: FAMILY_CATEGORIES, wort: "Bereich", heute, auftragId: id, rueckfragen });
-  return { id, text, map: b.map, idVon: b.idVon, fassung: b.fassung, zurueckgehalten: b.zurueck.length, zurueck: b.zurueck, verdeckt: verdecken };
+  return { id, text, map: b.map, idVon: b.idVon, fassung: b.fassung, zurueckgehalten: b.zurueck.length, zurueck: b.zurueck, verdeckt: verdecken, rest };
 }
 
 /** „Wer ist wer?“: Fragen der KI mit den echten Angaben lesbar machen (nur auf dem Gerät). */
