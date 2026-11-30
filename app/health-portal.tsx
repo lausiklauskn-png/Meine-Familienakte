@@ -31,6 +31,7 @@ import { beginLocalPdfEdit, saveLocalPdfEdit } from "./local-vault";
 import type { PdfQuelle } from "../lib/pdf-bearbeitung";
 import type { SectionId, UploadedDocument } from "./portal-types";
 import { PrivateMeaningPanel } from "./private-meaning-panel";
+import { SpracherkennungKarte } from "./spracherkennung-karte";
 import { ProGeraetetransportPanel } from "./pro-geraetetransport-panel";
 import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
@@ -4284,6 +4285,7 @@ function SecurityCenter({ aktenHandle, onDokumente, onMeaningOpen, onProChange, 
   return <><PageTitle icon={<ShieldCheck/>} title="Sicherheit & lokaler Tresor" text="Du wählst, wo neue Originalunterlagen abgelegt werden. Die Familienakte lädt sie nicht in den Webspeicher dieser Seite hoch."/>
     <ProTresorAnschluss aktenHandle={aktenHandle} onChange={onProChange} onDokumente={onDokumente}/>
     <PrivateMeaningPanel handle={aktenHandle} onOpen={onMeaningOpen}/>
+    <SpracherkennungKarte/>
     <ProGeraetetransportPanel handle={aktenHandle} onEingang={onEingang}/>
     {maskeProfileKarte}
     {!demoActive() && browserStorage && !proDestination && <section className="card browser-storage-notice"><span className="ui-heading-help"><h2>Lokaler Browserspeicher</h2><InfoPopover label="Lokaler Browserspeicher erklären" text="Deine bisherigen Unterlagen bleiben auf diesem Gerät gespeichert. Ein eigener Datentresor für Originalunterlagen ist noch nicht gewählt. Wähle unten einen eigenen Ordner oder oben in der Pro-App den gemeinsamen Pro-Tresor. Vorhandene Dateien werden nicht automatisch verschoben."/></span><span className="badge warning">Noch kein eigener Datentresor</span></section>}

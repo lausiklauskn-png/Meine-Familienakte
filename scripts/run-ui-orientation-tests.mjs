@@ -57,7 +57,10 @@ const controls = read("app/ui-controls.tsx"), portal = read("app/health-portal.t
 const dataModule = (source) => `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
 const compile = (source, custom = {}) => ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/from "([^"]+)"/g, (_all, specifier) => `from ${JSON.stringify(custom[specifier] || (specifier === "../lib/browser-dictation" ? new URL("../lib/browser-dictation.ts", import.meta.url).href : import.meta.resolve(specifier)))}`);
 const activityModule = dataModule('export const useActivity = () => () => {};');
-const ui = await import(dataModule(compile(controls, { "./ui-activity": activityModule })));
+// Spracherkennung auf dem Gerät (01.12.2026): hier bleibt das heutige Mikrofon (Google) – Whisper gestellt als „nicht gewählt“.
+const srModule = dataModule("export const EREIGNIS = 'familienakte:spracherkennung'; export const geraetAktiv = () => false; export const mikro = async () => true; export const srStandEinmal = async () => ({}); export const whisperKonstruktor = () => null;");
+const denktModule = dataModule("export const denkt = () => {};");
+const ui = await import(dataModule(compile(controls, { "./ui-activity": activityModule, "./spracherkennung": srModule, "./denkt": denktModule })));
 check("Echte React-Ausgabe: Freitext mit einem Mikrofon, Namen und Pflichtfeld erhalten", () => {
   const html = renderToStaticMarkup(React.createElement(ui.VoiceInput, { value: "Beispiel", onValueChange: () => {}, speechLabel: "Notiz", name: "notes", required: true }));
   assert.match(html, /name="notes"/); assert.match(html, /required=""/); assert.match(html, /value="Beispiel"/); assert.equal((html.match(/class="dictation-button /g) || []).length, 1); assert.match(html, /type="button"/);
@@ -82,7 +85,7 @@ const fakeReact = dataModule('export const {useState,useRef,useId,useEffect,useL
 const fakeReactDom = dataModule('export const createPortal=(node)=>node;');
 const fakeJSX = dataModule('export const jsx=(type,props)=>({type,props}); export const jsxs=jsx;');
 const fakeIcons = dataModule('export const CircleHelp="help",Mic="mic",MicOff="mic-off",Search="search",X="close";');
-const simulated = await import(dataModule(compile(controls, { react: fakeReact, "react-dom": fakeReactDom, "react/jsx-runtime": fakeJSX, "lucide-react": fakeIcons, "./ui-activity": activityModule })));
+const simulated = await import(dataModule(compile(controls, { react: fakeReact, "react-dom": fakeReactDom, "react/jsx-runtime": fakeJSX, "lucide-react": fakeIcons, "./ui-activity": activityModule, "./spracherkennung": srModule, "./denkt": denktModule })));
 const rerender = () => { cleanups.splice(0).forEach((cleanup) => cleanup?.()); return simulated.InfoPopover({ text: "Erklärung", label: "Hilfe" }); };
 const clickInfo = (view) => view.props.children[0].props.onClick({ stopPropagation() {} });
 check("Fragezeichen: Öffnen, derselbe Button schließt, Inhalt sichtbar", () => { let view = rerender(); clickInfo(view); view = rerender(); assert.equal(hookState, true); assert.equal(view.props.children[1].props.role, "note"); clickInfo(view); assert.equal(hookState, false); });

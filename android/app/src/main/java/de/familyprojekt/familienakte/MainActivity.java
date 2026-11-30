@@ -55,6 +55,8 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         registerPlugin(FamilienakteOrdnerPlugin.class);
         registerPlugin(FamilienakteArbeitPlugin.class);
         registerPlugin(FamilienakteNetzPlugin.class);
+        // Gemeinsame Ablage der Sprachmodelle (Nachtsitzung 01.12.2026), erzeugt aus der Vorlage im Mixarium.
+        registerPlugin(ModellAblagePlugin.class);
         eigene = false;
         super.onCreate(state);
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) workerWeg();
@@ -71,6 +73,9 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (de.familyprojekt.privatebrain.pro.FamilyMailLinks.istMailLink(request.getUrl()))
                     return new android.webkit.WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream(new byte[0]));
+                // Gemeinsame Ablage (https://localhost/_modellablage/…): Datei aus dem gewählten Ordner als Datenstrom.
+                var ablage = ModellAblagePlugin.abfangen(request.getUrl());
+                if (ablage != null) return ablage;
                 var local = FamilienakteModelsPlugin.asset(MainActivity.this, request.getUrl());
                 return local != null ? local : super.shouldInterceptRequest(view, request);
             }
@@ -151,6 +156,8 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         c.getServiceWorkerWebSettings().setBlockNetworkLoads(AppNetwork.isOffline());
         c.setServiceWorkerClient(new android.webkit.ServiceWorkerClient() {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                var ablage = ModellAblagePlugin.abfangen(request.getUrl());
+                if (ablage != null) return ablage;
                 var local = FamilienakteModelsPlugin.asset(MainActivity.this, request.getUrl());
                 return local != null ? local : bridge.getLocalServer().shouldInterceptRequest(request);
             }

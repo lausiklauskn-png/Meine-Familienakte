@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProp
 import { createPortal } from "react-dom";
 import { CircleHelp, Mic, MicOff, Search, X } from "lucide-react";
 import { createDictationSession, microphoneBlockedReason, speechConstructor, type SpeechBrowser } from "../lib/browser-dictation";
+import { EREIGNIS as SR_EREIGNIS, geraetAktiv, mikro, srStandEinmal, whisperKonstruktor } from "./spracherkennung";
+import { denkt } from "./denkt";
 import { useActivity } from "./ui-activity";
 import { fettStuecke, hinweisTeile } from "../lib/hinweis-text.ts";
 
@@ -87,30 +89,41 @@ export function DictationButton({ value, onChange, label, append = true, onDicta
   const [available, setAvailable] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
   const sessionRef = useRef<ReturnType<typeof createDictationSession> | null>(null);
+  const ortRef = useRef<HTMLSpanElement | null>(null);
+  const whisperRef = useRef<{ stop: () => void } | null>(null);
   useEffect(() => {
-    const supported = () => !!speechConstructor(window as unknown as SpeechBrowser);
+    // Spracherkennung (Nachtsitzung 01.12.2026): bei „Auf dem Gerät“ erkennt Whisper (app/spracherkennung.ts), sonst das heutige
+    // Mikrofon. Während Laden/Erkennen stehen drei drehende Punkte mit laufender Zeit am Feld (denkt, ohne Neuzeichnen).
+    const phase = (p: string) => denkt(ortRef.current, p === "laedt" ? "Modell lädt …" : p === "erkennt" ? "Modell erkennt …" : "");
+    const erkennung = () => (whisperKonstruktor(phase, (e) => { whisperRef.current = e; }) as unknown as ReturnType<typeof speechConstructor>) || speechConstructor(window as unknown as SpeechBrowser);
+    const supported = () => geraetAktiv() || !!speechConstructor(window as unknown as SpeechBrowser);
     // Internetschalter der App (Standard aus): Browser-Diktat nur mit eingeschaltetem Internet; ein natives Diktat
     // (Android/Windows, window.FamilienakteDiktat) arbeitet auf dem Gerät und bleibt auch bei „aus“ erlaubt.
-    const online = () => { const w = window as unknown as { PBNetwork?: { ready: boolean; offline: boolean }; FamilienakteDiktat?: { offlineFaehig?: boolean } }; if (w.FamilienakteDiktat?.offlineFaehig) return true; if (navigator.onLine === false) return false; return !w.PBNetwork || (w.PBNetwork.ready && !w.PBNetwork.offline); };
-    const session = createDictationSession({ constructor: () => speechConstructor(window as unknown as SpeechBrowser), online, onText: (text) => latest.current.onChange(text), onState: setListening, onHint: (text, error) => { setHint(text); if (text && error) latest.current.report({ kind: "error", text: `Spracheingabe · ${text}` }); } });
+    const online = () => { if (geraetAktiv()) return true; const w = window as unknown as { PBNetwork?: { ready: boolean; offline: boolean }; FamilienakteDiktat?: { offlineFaehig?: boolean } }; if (w.FamilienakteDiktat?.offlineFaehig) return true; if (navigator.onLine === false) return false; return !w.PBNetwork || (w.PBNetwork.ready && !w.PBNetwork.offline); };
+    const session = createDictationSession({ constructor: erkennung, online, onText: (text) => latest.current.onChange(text), onState: (an) => { setListening(an); if (!an) whisperRef.current = null; }, onHint: (text, error) => { setHint(text); if (text && error) latest.current.report({ kind: "error", text: `Spracheingabe · ${text}` }); } });
     sessionRef.current = session;
     const availability = () => { const reason = microphoneBlockedReason(); setBlocked(reason); setAvailable(supported() && online() && !reason); setHint(!online() ? (navigator.onLine !== false && (window as unknown as { PBNetwork?: { offline: boolean } }).PBNetwork?.offline ? "Internet für die App ist aus – oben einschalten oder tippen." : "Offline – bitte tippen.") : !supported() ? "Sprache nicht verfügbar – bitte tippen." : ""); };
     const offline = () => { session.offline(); availability(); };
     const other = (event: Event) => { if ((event as CustomEvent<string>).detail !== id) session.stop(); };
     const typed = () => session.stop();
-    availability();
+    availability(); void srStandEinmal().then(availability);
+    window.addEventListener(SR_EREIGNIS, availability);
     window.addEventListener("online", availability); window.addEventListener("offline", offline); window.addEventListener("pb:network", availability);
     window.addEventListener("family-dictation-start", other); window.addEventListener("family-dictation-typed", typed);
-    return () => { session.dispose(); sessionRef.current = null; window.removeEventListener("online", availability); window.removeEventListener("offline", offline); window.removeEventListener("pb:network", availability); window.removeEventListener("family-dictation-start", other); window.removeEventListener("family-dictation-typed", typed); };
+    return () => { session.dispose(); sessionRef.current = null; denkt(ortRef.current, ""); window.removeEventListener(SR_EREIGNIS, availability); window.removeEventListener("online", availability); window.removeEventListener("offline", offline); window.removeEventListener("pb:network", availability); window.removeEventListener("family-dictation-start", other); window.removeEventListener("family-dictation-typed", typed); };
   }, [id]);
   const toggle = () => {
     const session = sessionRef.current;
     if (!session) return;
-    if (session.active) { session.stop(); return; }
+    if (session.active) { const w = whisperRef.current; if (w) { w.stop(); return; } session.stop(); return; }
+    whisperRef.current = null;
     window.dispatchEvent(new CustomEvent("family-dictation-start", { detail: id }));
-    onDictationStart?.(); session.start(value, append);
+    onDictationStart?.();
+    // Whisper braucht die Aufnahme in der WebView: Erlaubnis vorher über die APK holen (geht die App dabei zu, verliert sie nichts).
+    if (geraetAktiv()) { void mikro("diktat").then((ja) => { if (ja) session.start(value, append); else setHint("Ohne Mikrofon-Erlaubnis geht es nicht – bitte tippen."); }); return; }
+    session.start(value, append);
   };
-  return <span className="dictation-control">
+  return <span className="dictation-control" ref={ortRef}>
     <button type="button" className={`dictation-button ${listening ? "listening" : ""}`} disabled={!available} onClick={toggle} aria-pressed={listening} aria-label={`${label}: ${listening ? "Diktat beenden" : "Diktat starten"}`} title={blocked || hint || (listening ? "Aufnahme läuft bis zum Ausschalten – hier beenden" : "Diktat starten")}>
       {available ? <Mic size={19}/> : <MicOff size={19}/>}
     </button>

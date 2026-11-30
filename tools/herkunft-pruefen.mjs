@@ -54,4 +54,9 @@ for (const pinDatei of ["public/pro-verbund/pro-verbund.herkunft.json", "public/
 // E-Mail-Technik von Private Brain Pro (public/apps/pb-mail/ und Java, nachgezogen mit tools/pbmail-nachziehen.mjs)
 try { execFileSync(process.execPath, [path.join(root, "tools/pbmail-nachziehen.mjs"), "--pruefen"], { stdio: "inherit" }); }
 catch { rot++; console.log("🔴 pb-mail weicht vom Pin ab"); }
+// Sprachkern (Whisper, Ablage) aus Mein Rezeptbuch und das daraus erzeugte Android-Plugin „ModellAblage“ (Nachtsitzung 01.12.2026)
+for (const werkzeug of ["tools/sprachkern-nachziehen.mjs", "tools/native/modellablage-plugin.mjs"]) {
+  try { execFileSync(process.execPath, [path.join(root, werkzeug), "--pruefen"], { stdio: "inherit" }); }
+  catch { rot++; console.log(`🔴 ${werkzeug} --pruefen: Abweichung vom Pin`); }
+}
 process.exit(rot ? 1 : 0);
