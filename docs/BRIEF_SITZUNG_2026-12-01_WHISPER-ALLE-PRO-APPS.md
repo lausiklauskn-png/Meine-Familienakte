@@ -108,6 +108,10 @@ vom Testfeld geschickt.
   Google und Whisper hören also nicht dieselbe Aufnahme. Unter Android hat das Mikrofon nur einer zur Zeit, und Google nimmt keine
   fertige Aufnahme an, nur das laufende Mikrofon. **„Einmal sprechen, alle nebeneinander“ geht so nicht.** Umbau: Das Testfeld misst
   nacheinander, denselben Satz zweimal sprechen (erst Google, dann jede geladene Stufe). Darüber steht der Hinweis „zweimal sprechen“.
+- **Nachtest (Klaus 30.11. abends):** Auch mit „Google“ allein gewählt hat das Testfeld **nicht Google, sondern das Modell** gemessen. Das
+  Testfeld beachtet die Wahl oben nicht, der Google-Weg läuft dort nie. Vor dem Umbau „nacheinander“ zuerst nachsehen, warum Google im
+  Testfeld nicht aufgerufen wird. In der Suche selbst geht Google. Probe dazu: Testfeld mit „Google“ → es muss die Google-Erkennung
+  laufen, nicht Whisper.
 - **App ging nach der Mikrofon-Erlaubnis kurz zu:** Nach „Bei Nutzung der App zulassen“ schloss sich das Mixarium und musste neu
   geöffnet werden, danach verhielt sich Google anders. Vermutlich baut Android die Seite bei der Erlaubnis neu auf. Prüfen und abfangen
   (Zustand merken, nach der Rückkehr weitermachen), bevor das Mikrofon-Recht in weitere Apps kommt.
