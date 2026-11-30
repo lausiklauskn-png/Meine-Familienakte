@@ -29,7 +29,7 @@ public final class FamilyModelsEngine {
                         case "remove" -> models.remove(stage);
                         case "measure" -> DesktopGeraet.measure(root);
                         case "network" -> {
-                            boolean offline = request.getBoolean("offline"); FamilyModels.setOffline(offline);
+                            boolean offline = request.getBoolean("offline"); AppNetwork.apply(offline);
                             yield new JSONObject().put("offline", offline);
                         }
                         case "asset" -> new JSONObject().put("path", models.asset(stage, request.getString("path")).toString());
