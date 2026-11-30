@@ -36,8 +36,8 @@ export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   "mail-ms": { stand: "aktivieren", seit: "2.28.65" },
   "mssend": { stand: "aktivieren", seit: "2.28.65" },
   "mailapp": { stand: "fertig", seit: "2.28.65" },
-  // Eigenes Mail-Programm (Weg H): nur vorbereitet.
-  "mail-imap": { stand: "geplant", seit: "2.28.65" },
+  // 2.28.85: E-Mail in der Akte – Postfach von Private Brain Pro (Android).
+  "mail-imap": { stand: "fertig", seit: "2.28.85" },
   // E-Mail (Plan Sitzung 3, nicht gebaut)
   "mail-gmail": { stand: "geplant", seit: "2.28.35" },
   "pruefung": { stand: "geplant", seit: "2.28.35" },

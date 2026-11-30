@@ -6,6 +6,7 @@
 export type Fassung = { fassung: string; datum: string; inhalt: string };
 
 export const FASSUNGEN: Fassung[] = [
+  { fassung: "2.28.85", datum: "30.11.2026", inhalt: "E-Mail in der Akte (Android): das Postfach von Private Brain Pro – alle Konten, Ordner, lesen, schreiben mit KI und Verdecken der Namen – im Vollbild und im Aussehen der Akte; „In die Akte“ legt Mails in den Eingang. Dazu „App ändern“: Vorschläge merken, bündeln und verdeckt teilen." },
   { fassung: "2.28.84", datum: "30.11.2026", inhalt: "Datei-Organizer: die Sortierung ist nie eine Unterlage; dort Bestätigtes wird gleich abgelegt (kommende Frist mit Erinnerung, abgelaufene ohne), auch direkt über den Pro-Tresor. „So fängst du an“ fragt nach einem Neustart nicht wieder nach dem Speicherort." },
   { fassung: "2.28.83", datum: "30.11.2026", inhalt: "Mit großer KI sortieren in Teilen zu höchstens 20 Eingängen, je Eingang der Anfang des Texts – damit das Pseudonymisieren auch am Tablet durchläuft." },
   { fassung: "2.28.82", datum: "29.11.2026", inhalt: "Pseudonymisieren: Vorname allein, Straßen aus der Texterkennung und Kfz-Kennzeichen werden verdeckt; Firmen und Berufe halten beim Sortieren mit großer KI keine Unterlage mehr zurück." },
