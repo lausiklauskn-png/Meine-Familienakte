@@ -282,11 +282,11 @@ export function istFirmenWert(platzhalter: string, wert: string, firmen: readonl
  *  Platzhalter – ohne Firmen, Stellen und Berufe (`istFirmenWert`). Anders als die Leck-Prüfung der Maske werden alle Werte
  *  geprüft, nicht nur der erste Treffer: eine Firma vorn darf einen Namen dahinter nicht verdecken. */
 export function echteLecks(text: string, map: Readonly<Record<string, string>>, firmen: readonly string[] = []): string[] {
+  // Ein Suchmuster für alle Werte (schneller als Wert für Wert, Klaus 30.11.: 33 Dateien brachten das Tablet zum Absturz).
+  const werte = [...new Set(Object.entries(map).filter(([tok, w]) => typeof w === "string" && w.trim() && !istFirmenWert(tok, w, firmen)).map(([, w]) => w.trim()))].sort((a, b) => b.length - a.length);
+  if (!werte.length) return [];
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${werte.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu");
   const aus: string[] = [];
-  for (const [tok, wert] of Object.entries(map)) {
-    if (typeof wert !== "string" || !wert.trim() || istFirmenWert(tok, wert, firmen)) continue;
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${wert.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "u");
-    if (re.test(text) && !aus.includes(wert)) aus.push(wert);
-  }
+  for (const m of text.matchAll(re)) if (!aus.includes(m[1])) aus.push(m[1]);
   return aus;
 }
