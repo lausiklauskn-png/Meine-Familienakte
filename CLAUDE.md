@@ -32,8 +32,12 @@ UI `pseudo-knopf` 22 grün, Gegenprobe (Satz weg) 2 rot mit Namen. Am Gerät ung
 Teilen, Dateiauswahl oder Ziehen ist nie ein Eingang: ihre Angaben gehen als Vorschlag an die mitgebrachten Dateien und an schon wartende
 Eingänge ohne Vorschlag (`organizerSortierungAnwenden` in `queueCentralIntakeFiles`), allein ohne Treffer kurzer Hinweis
 (`ORGANIZER_INDEX_ALLEIN`). Schon als Eingang gelandete Sortierungen werden beim Laden einmal angewendet und aus der Warteschlange genommen.
-Proben `run-organizer-uebernahme-tests` 13, UI `organizer-uebernahme` 6 (Gegenprobe ohne Erkennung 2 rot). Offen aus dem Brief
-(Datei-Organizer `docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md`): direkter Weg über den Pro-Tresor und Übernahme „bestätigt = fertig“.
+Proben `run-organizer-uebernahme-tests` 13, UI `organizer-uebernahme` (Gegenprobe ohne Erkennung 2 rot).
+**Bestätigt = fertig und Pro-Tresor (Klaus 30.11.):** im Organizer „von dir“ bestätigte Kategorie ohne offenes Feld, nicht gesperrt →
+`organizerFertig` (KiAblage, Quelle „Datei-Organizer“) am Eingang, ein Effekt legt nach dem Lesen über `sammelAblegen` ab; kommende Frist mit
+Erinnerung 3 Tage vorher, abgelaufene nur als „Frist war“ in der Notiz; Unsicheres bleibt im Eingang. Pro-Tresor: Quelle `datei-organizer`
+(Tresor-Paket Workflow PDF Pro @ 13911c8), Sortierung als eigene Übergabe → `app/pro-organizer.ts` (merken, quittieren, abgleichen, Reihenfolge egal).
+Proben `run-organizer-uebernahme-tests` 13, UI `organizer-uebernahme` 7 (Gegenprobe ohne „fertig“ rot), `pro-organizer` 2.
 
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
 

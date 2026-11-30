@@ -1,3 +1,4 @@
+import type { KiAblage } from "./ki-sortieren-eingang";
 import type { ProUebergabe } from "./pro-verbund-vertrag";
 import { kernFrist } from "./sortier-vorschlag.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
@@ -67,6 +68,8 @@ export type CentralIntakeQueueItem = {
   proUebergabe?: ProUebergabe;
   uebergabeVorschlag?: UebergabeVorschlag;
   uebergabeHinweis?: string;
+  /** Im Datei-Organizer bestätigt (Klaus 30.11.2026): wird ohne zweites Gegenlesen abgelegt. */
+  organizerFertig?: KiAblage;
   id: string;
   file: Pick<File, "name" | "type" | "size" | "lastModified">;
   source: DocumentIntakeSource;

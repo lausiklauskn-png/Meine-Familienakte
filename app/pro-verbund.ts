@@ -3,7 +3,10 @@ import { proUebergabeAnnehmen, proUebergabeBauen, type ProApp, type ProQuittung,
 import { proTresor, proTresorUebergaben } from "./pro-tresor";
 import { istProBegleitdatei, type BegleitStand } from "../lib/pro-begleitdatei";
 import { proBegleitAbgleichen, proBegleitAnnehmen, proBegleitStand } from "./pro-begleit";
-export type ProZiel = Exclude<ProApp, "familienakte">;
+import { proUebergabePruefen } from "./pro-uebergabe";
+/** Datei-Organizer Pro sendet nur, er empfängt nichts aus der Familienakte. */
+const ORGANIZER_APP = "datei-organizer";
+export type ProZiel = Exclude<ProApp, "familienakte" | "datei-organizer">;
 export const PRO_ZIELE: Record<ProZiel,string> = { "workflow-pdf-pro": "Workflow PDF Pro", "private-brain": "Private Brain Pro", bookledgerpro: "BookLedgerPro" };
 export function proVerbundFehler(error: unknown): string {
   const wert = typeof error === "string" ? error : error && typeof error === "object" ? String((error as { code?: string; message?: string }).code || (error as { message?: string }).message || "") : "";
@@ -59,7 +62,7 @@ export async function proEingangLesen() {
   const vaultId=await offen();return {vaultId,...await proTresorUebergaben.eingang(vaultId)};
 }
 /** Ergebnis einer Vorsortierung aus Private Brain Pro: kein Dokument, nur ein Vorschlag an der passenden Mail. */
-export type ProBegleitErgebnis = { begleit: true; stand: BegleitStand; grund: string };
+export type ProBegleitErgebnis = { begleit: true; stand: BegleitStand; grund: string; meldung?: string };
 export const PRO_BEGLEIT_MELDUNG: Record<BegleitStand,string> = {
   zugeordnet: "Die Vorsortierung aus Private Brain Pro steht als Vorschlag an der Mail. Sie gilt erst nach deiner Prüfung.",
   wartet: "Die Vorsortierung aus Private Brain Pro ist gemerkt. Sie erscheint als Vorschlag, sobald die Mail dazu im Eingang ist.",
@@ -78,10 +81,25 @@ export async function proEingangAufnehmen(vaultId: string,entryId: string): Prom
     const stand=lauf.staende[gemerkt.id]||await proBegleitStand(gemerkt.id)||{stand:"wartet" as const,grund:""};
     return {begleit:true,stand:stand.stand,grund:stand.grund};
   }
+  // Sortierung aus Datei-Organizer Pro: nie ein Dokument. Erst merken, dann quittieren, dann an die Eingänge legen.
+  // Erst bei einer Übergabe vom Organizer laden (hält den Verbund-Kern schlank).
+  const organizer=(vertrag as {quelle?:string}).quelle===ORGANIZER_APP?await import("./pro-organizer"):null;
+  if(organizer) {
+    const {proOrganizerMerken,proOrganizerAbgleichen}=organizer;
+    const text=await (await import("../lib/organizer-uebernahme")).organizerIndexText(file);
+    if(text) {
+      const m=await proUebergabePruefen(vertrag,file,"familienakte");
+      await proOrganizerMerken(m,text);
+      await proTresorUebergaben.quittieren(vaultId,entryId,m.sha256);
+      const n=await proOrganizerAbgleichen();
+      return {begleit:true,stand:"zugeordnet",grund:"",meldung:n?`Sortierung aus dem Datei-Organizer: ${n} ${n===1?"Eingang hat":"Eingänge haben"} jetzt einen Vorschlag; was dort bestätigt ist, wird abgelegt.`:"Sortierung aus dem Datei-Organizer gemerkt. Sie gilt, sobald die Dateien dazu im Eingang sind."};
+    }
+  }
   // Empfang erst nach bestätigter Datei + Datensatz + wiederholbarer Quittung.
   const quittung=await proUebergabeAnnehmen(vertrag,file);
   await proTresorUebergaben.quittieren(vaultId,entryId,quittung.sha256);
   // Eine Vorsortierung, die vor ihrer Mail kam, wird jetzt zugeordnet. Scheitert das, bleibt die Mail trotzdem aufgenommen.
   if(quittung.quelle==="private-brain") await proBegleitAbgleichen().catch(()=>null);
+  if(organizer) await organizer.proOrganizerAbgleichen().catch(()=>0);
   return quittung;
 }

@@ -3,7 +3,7 @@ export type { ProApp, ProUebergabe, ProQuittung } from "../lib/pro-verbund-vertr
 import { stapelDatenbank } from "./stapel-ablage";
 import type { CentralIntakeQueueItem } from "../lib/central-intake";
 
-export const PRO_APPS = ["familienakte", "workflow-pdf-pro", "private-brain", "bookledgerpro"] as const;
+export const PRO_APPS = ["familienakte", "workflow-pdf-pro", "private-brain", "bookledgerpro", "datei-organizer"] as const;
 const text = (v: unknown, max: number) => typeof v === "string" && v.length > 0 && v.length <= max && !/[\u0000-\u001f]/.test(v);
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 export async function proUebergabeBauen(file: File, quelle: ProApp, ziel: ProApp, dokumentId: string, id: string = crypto.randomUUID()): Promise<ProUebergabe> {
