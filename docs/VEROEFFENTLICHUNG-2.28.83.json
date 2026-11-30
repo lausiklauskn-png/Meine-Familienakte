@@ -1,0 +1,39 @@
+{
+ "version": "2.28.83",
+ "source": "2abd8b4",
+ "recordedUtc": "2026-11-30T21:00:00Z",
+ "freigabe": "Klaus 30.11.2026 (Pro-Fassungen Datei-Organizer 0.4.30, Private Akte 0.9.16, Familienakte 2.28.83).",
+ "inhalt": "Mit großer KI sortieren in Teilen zu 20 Unterlagen mit je 3000 Zeichen (Absturz ab 33 Dateien am Tab S6).",
+ "releases": [
+  {
+   "tag": "android-v2.28.83",
+   "run": 46339052226,
+   "updateServer": "server=ja"
+  },
+  {
+   "tag": "windows-v2.28.83",
+   "run": 46339723360,
+   "updateServer": "server=ja"
+  },
+  {
+   "tag": "v2.28.83",
+   "run": 46341561883,
+   "zweck": "Pro-Marktplatz: dieselben Dateien an v<Fassung> (marktplatz-release.yml)"
+  }
+ ],
+ "downloadProof": [
+  {
+   "name": "Familienakte-android-v2.28.83.apk",
+   "bytes": 82375891,
+   "sha256": "ab50af516e9021522df93a450fb7b3b99b2f0135cdb3719d9227639345450784",
+   "quelle": "Asset-Angaben von v2.28.83"
+  },
+  {
+   "name": "Familienakte-Windows-2.28.83-x64-setup.exe",
+   "bytes": 96636757,
+   "sha256": "e520f74641b3f79277f4529c95e39a3ad85dcd80a8e4e6125920cf3d9f5744b7",
+   "quelle": "Asset-Angaben von v2.28.83"
+  }
+ ],
+ "grenzen": "Downloads am 30.11. ohne Anmeldung geprüft (Sitzung der Ausgabe); hier aus den Asset-Angaben übernommen. Am Gerät ungeprüft. Nicht erneut ausgeben; nächste freie Fassung 2.28.84."
+}

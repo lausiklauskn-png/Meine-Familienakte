@@ -6,6 +6,7 @@
 export type Fassung = { fassung: string; datum: string; inhalt: string };
 
 export const FASSUNGEN: Fassung[] = [
+  { fassung: "2.28.84", datum: "30.11.2026", inhalt: "Datei-Organizer: die Sortierung ist nie eine Unterlage; dort Bestätigtes wird gleich abgelegt (kommende Frist mit Erinnerung, abgelaufene ohne), auch direkt über den Pro-Tresor. „So fängst du an“ fragt nach einem Neustart nicht wieder nach dem Speicherort." },
   { fassung: "2.28.83", datum: "30.11.2026", inhalt: "Mit großer KI sortieren in Teilen zu höchstens 20 Eingängen, je Eingang der Anfang des Texts – damit das Pseudonymisieren auch am Tablet durchläuft." },
   { fassung: "2.28.82", datum: "29.11.2026", inhalt: "Pseudonymisieren: Vorname allein, Straßen aus der Texterkennung und Kfz-Kennzeichen werden verdeckt; Firmen und Berufe halten beim Sortieren mit großer KI keine Unterlage mehr zurück." },
   { fassung: "2.28.81", datum: "29.11.2026", inhalt: "Mit großer KI sortieren: fehlende nachfordern, Übernommenes ist fertig, „von KI“; KI-Fenster kompakt." },

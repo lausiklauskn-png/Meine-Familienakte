@@ -6,6 +6,7 @@
  * Rein, ohne Browser. Der Index ist fremder Inhalt: nur schlichte Texte, feste Längen, keine Pfade.
  */
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
+import type { KiAblage } from "./ki-sortieren-eingang";
 
 export const ORGANIZER_INDEX = "organizer-index.json";
 export const ORGANIZER_QUELLE = "Datei-Organizer";
@@ -16,7 +17,7 @@ export type OrganizerDatei = { name: string; size: number };
 export type OrganizerUebernahme = {
   ok: boolean; grund?: string;
   /** Schlüssel `name|größe` (Name klein geschrieben). */
-  vorschlaege: Map<string, { vorschlag: UebergabeVorschlag; hinweis: string }>;
+  vorschlaege: Map<string, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>;
   /** Dateien, die der Organizer als doppelt markiert hat und deren Gegenstück im selben Ordner liegt. */
   doppelt: Set<string>;
 };
@@ -27,7 +28,12 @@ const datum = (v: unknown) => { const s = plain(v, 40); const m = /^(\d{4})-(\d{
 const leer = (): OrganizerUebernahme => ({ ok: false, vorschlaege: new Map(), doppelt: new Set() });
 const FELD_NAME: Record<string, string> = { kategorie: "Bereich", schriftstueck: "Art", absender: "Absender", datum: "Datum", frist: "Frist", betrag: "Betrag", betrifft: "Person" };
 
-export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[], bereiche: readonly string[]): OrganizerUebernahme {
+export const ORGANIZER_ABLAGE_QUELLE = "Datei-Organizer";
+const isoTag = (v: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof v === "string" ? v : ""); return m ? `${m[1]}-${m[2]}-${m[3]}` : ""; };
+/** Erinnerung drei Tage vor der Frist um 9 Uhr, ist das schon vorbei, am Tag selbst um 9 Uhr. */
+export function erinnerungVor(frist: string, heute: string): string { const d = new Date(`${frist}T09:00:00`); const vor = new Date(d.getTime() - 3 * 86400000); return (vor.toISOString().slice(0, 10) > heute ? vor : d).toISOString(); }
+
+export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[], bereiche: readonly string[], heute: string = new Date().toISOString().slice(0, 10)): OrganizerUebernahme {
   const aus = leer();
   if (indexText.length > ORGANIZER_INDEX_MAX) return { ...aus, grund: "Index des Datei-Organizers ist zu groß." };
   let roh: unknown;
@@ -82,8 +88,34 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (pruefen.length) teile.push(`Dort noch unsicher: ${pruefen.join(", ")}`);
     if (teile.length) vorschlag.hinweis = teile.join(" · ").slice(0, 1000);
     if (!vorschlag.lebensbereich && !vorschlag.dokumentart && !vorschlag.hinweis) continue;
-    aus.vorschlaege.set(k, { vorschlag, hinweis: gesperrt ? `Der Datei-Organizer hat diese Datei gesperrt: ${gesperrt}. Bitte vor dem Ablegen ansehen.` : "" });
+    // Klaus 30.11.2026: im Organizer von dir (oder von der großen KI) bestätigt = fertig, direkt abgelegt. Abgelaufene Frist: nur ablegen,
+    // keine offene Frist; kommende Frist mit Erinnerung. Unsicheres (ein Feld „bitte prüfen“, gesperrt, ohne Bereich) bleibt im Eingang.
+    let fertig: KiAblage | undefined;
+    if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
+      const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
+      fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null,
+        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: null, vorgangAnlegen: false, quelle: ORGANIZER_ABLAGE_QUELLE,
+        fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute) }] : [],
+        notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
+          betrag ? `Betrag: ${betrag}` : "", frist && !kommt ? `Frist war: ${datum(r.frist)}` : "", nummer ? `Archivnummer: ${nummer}` : ""].filter(Boolean).join(" · ") };
+    }
+    aus.vorschlaege.set(k, { vorschlag, fertig, hinweis: gesperrt ? `Der Datei-Organizer hat diese Datei gesperrt: ${gesperrt}. Bitte vor dem Ablegen ansehen.` : "" });
   }
   aus.ok = true;
   return aus;
 }
+
+/**
+ * Kommt der Index nicht über den Eingangsordner, sondern einzeln herein (Download, Teilen, Dateiauswahl – Klaus 30.11.2026,
+ * Bild 2.28.83: „organizer index – unbekannter Dateityp“), ist er nie eine Unterlage. Erkannt am Inhalt, nicht am Namen:
+ * ein heruntergeladener Index heißt oft „organizer-index (1).json“. Gibt den Text zurück, sonst null.
+ */
+export async function organizerIndexText(f: { name: string; size: number; text(): Promise<string> }): Promise<string | null> {
+  if (!/\.json$/i.test(f.name) || f.size > ORGANIZER_INDEX_MAX) return null;
+  try {
+    const text = await f.text();
+    const o = JSON.parse(text) as { format?: unknown };
+    return o && typeof o === "object" && o.format === "datei-organizer-index" ? text : null;
+  } catch { return null; }
+}
+export const ORGANIZER_INDEX_ALLEIN = "Das ist die Sortierung aus dem Datei-Organizer, keine Unterlage. Zu ihr passt noch kein Eingang. Gib sie zusammen mit den Dateien herein, dann stehen ihre Angaben als Vorschlag an den Eingängen.";

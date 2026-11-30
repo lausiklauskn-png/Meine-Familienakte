@@ -96,20 +96,21 @@ export async function proEingangAbholen(): Promise<ProEingangLauf> {
   const stand = await proTresor.zustand().catch(() => null);
   if (!stand || stand.status !== "offen" || !stand.uebergaben) return { geholt: 0, fehler: 0, offen: false, vorschlaege: 0, wartend: 0, ohneWirkung: 0 };
   const { vaultId, items } = await proEingangLesen();
-  let geholt = 0, fehler = 0, vorschlaege = 0, wartend = 0, ohneWirkung = 0;
+  let geholt = 0, fehler = 0, vorschlaege = 0, wartend = 0, ohneWirkung = 0, sortierung = false;
   const reihe = [...items.filter((e) => !istProBegleitdatei(e.vertrag)), ...items.filter((e) => istProBegleitdatei(e.vertrag))];
   for (const e of reihe) {
     if (e.fehler || !e.vertrag) { fehler++; continue; }
     try {
       const r = await proEingangAufnehmen(vaultId, e.entryId);
       if (!("begleit" in r)) geholt++;
+      else if (r.meldung) sortierung = true; // Sortierung aus dem Datei-Organizer: kein Dokument, keine Vorsortierung aus Private Brain
       else if (r.stand === "zugeordnet") vorschlaege++; else if (r.stand === "wartet") wartend++; else ohneWirkung++;
     } catch { fehler++; }
   }
   // Früher gemerkte Vorsortierungen: zuordnen, was inzwischen passt, und nach 30 Tagen ohne Mail entfallen lassen.
   const rest = await proBegleitAbgleichen().catch(() => null);
   if (rest) { vorschlaege += rest.zugeordnet; ohneWirkung += rest.ohneWirkung; }
-  if (geholt) window.dispatchEvent(new Event("familienakte:pro-eingang"));
+  if (geholt || sortierung) window.dispatchEvent(new Event("familienakte:pro-eingang"));
   return { geholt, fehler, offen: true, vorschlaege, wartend, ohneWirkung };
 }
 

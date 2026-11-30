@@ -1,5 +1,5 @@
 /** Reine Datentypen der freiwilligen Pro-Übergabe; Metadaten sind keine Arbeitsanweisungen. */
-export type ProApp = "familienakte" | "workflow-pdf-pro" | "private-brain" | "bookledgerpro";
+export type ProApp = "familienakte" | "workflow-pdf-pro" | "private-brain" | "bookledgerpro" | "datei-organizer";
 export type ProUebergabe = {
   vertrag: "familienakte-uebergabe/1"; id: string; quelle: ProApp; ziel: ProApp;
   dokumentId: string; name: string; mime: string; groesse: number; sha256: string;

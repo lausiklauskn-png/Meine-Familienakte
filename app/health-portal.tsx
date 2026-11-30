@@ -16,7 +16,8 @@ import { ZweiterOrtKarte, useZweiterOrtAuto } from "./zweiter-ort-karte";
 import { CloudOrdnerKarte, useCloudOrdnerAuto } from "./cloud-ordner-karte";
 import type { Hereinholen } from "./cloud-ordner";
 import { EmailWegeKarte, useMailBrainAuto } from "./email-wege-karte";
-import { ORGANIZER_INDEX, ORGANIZER_INDEX_MAX, organizerSchluessel, organizerUebernahme, type OrganizerUebernahme } from "../lib/organizer-uebernahme";
+import { eingangPruefbar } from "../lib/pro-begleitdatei";
+import { ORGANIZER_INDEX, ORGANIZER_INDEX_ALLEIN, ORGANIZER_INDEX_MAX, organizerIndexText, organizerSchluessel, organizerUebernahme, type OrganizerUebernahme } from "../lib/organizer-uebernahme";
 import { BLOCK, blockText, dateiSchluessel, gesehenMerken, inBloecke, mbText as mbBlock, neueImOrdner, speicherReicht } from "../lib/eingang-bloecke";
 import { arbeitDienst } from "./arbeit-dienst";
 import { eingangOrdnerLeserSetzen } from "./eingang-ablage";
@@ -94,7 +95,7 @@ import { zurKarte, zurStelle } from "./ablaufbild";
 import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-teil";
 import { NotizKnopf } from "./notiz-knopf";
 import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
-import { ErsteSchritte, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
+import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte } from "./klapp-karte";
 import { PersonenAnsicht, personVorwaehlen } from "./personen-ansicht";
 import { UpdateFahne, PwaAktualisieren } from "./update-fahne";
@@ -849,14 +850,39 @@ function HealthPortalContent() {
       setNotice({ kind: "error", text: "Mindestens ein Eingang konnte nicht vollständig analysiert werden. Die Originaldateien blieben unverändert." });
     } finally { setIntakeBusy(false); }
   };
-  const queueCentralIntakeFiles = async (files: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string }>) => {
-    if (!files.length) return false;
+  // Sortierung aus dem Datei-Organizer, die einzeln hereinkommt (Klaus 30.11.2026): nie als Unterlage, sondern als Vorschlag an
+  // die passenden Eingänge – an die mitgebrachten und an die schon wartenden, die noch keinen Vorschlag tragen.
+  const organizerSortierungAnwenden = async (files: File[]) => {
+    const texte: string[] = [], rest: File[] = [];
+    for (const f of files) { const t = await organizerIndexText(f); if (t) texte.push(t); else rest.push(f); }
+    if (!texte.length) return { rest, zusatz: new Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>(), meldung: "" };
+    const zusatz = new Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>(), anAlten = new Map<string, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>();
+    const wartend = centralIntakeQueue.filter((i) => eingangPruefbar(i) && !i.uebergabeVorschlag);
+    for (const text of texte) {
+      const neu = organizerUebernahme(text, rest, FAWOGA_LIFE_AREAS);
+      for (const f of rest) { const v = neu.vorschlaege.get(organizerSchluessel(f)); if (v && !zusatz.has(f)) zusatz.set(f, v); }
+      const alt = organizerUebernahme(text, wartend.map((i) => i.file), FAWOGA_LIFE_AREAS);
+      for (const i of wartend) { const v = alt.vorschlaege.get(organizerSchluessel(i.file)); if (v && !anAlten.has(i.id)) anAlten.set(i.id, v); }
+    }
+    if (anAlten.size) await setCentralIntakeQueue((current) => current.map((i) => anAlten.has(i.id) && eingangPruefbar(i) && !i.uebergabeVorschlag ? { ...i, uebergabeVorschlag: anAlten.get(i.id)!.vorschlag, uebergabeHinweis: anAlten.get(i.id)!.hinweis || i.uebergabeHinweis, ...(anAlten.get(i.id)!.fertig ? { organizerFertig: anAlten.get(i.id)!.fertig } : {}) } : i));
+    const n = zusatz.size + anAlten.size;
+    return { rest, zusatz, meldung: n ? `Sortierung aus dem Datei-Organizer erkannt: ${n} ${n === 1 ? "Eingang hat" : "Eingänge haben"} jetzt einen Vorschlag.` : ORGANIZER_INDEX_ALLEIN };
+  };
+  const queueCentralIntakeFiles = async (eingegeben: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>) => {
+    if (!eingegeben.length) return false;
+    const sortierung = await organizerSortierungAnwenden(eingegeben);
+    const files = sortierung.rest;
+    if (sortierung.meldung) setNotice({ kind: "info", text: sortierung.meldung });
+    if (!files.length) return true;
     const metadata = await uebergabeVorschlaege(files);
+    const fertigMap = new Map<File, KiAblage>();
+    for (const [file, z] of [...sortierung.zusatz, ...(zusatz || [])]) if (z.fertig) fertigMap.set(file, z.fertig);
+    for (const [file, z] of sortierung.zusatz) { metadata.vorschlaege.set(file, z.vorschlag); metadata.hinweise.set(file, z.hinweis); }
     // 2.28.65 (Cloud-Ordner): Herkunft und „neue Fassung“ stehen an der Karte; die Datei liegt als Kopie im Arbeitsspeicher.
     for (const [file, z] of zusatz || []) { metadata.vorschlaege.set(file, z.vorschlag); metadata.hinweise.set(file, z.hinweis); }
     // Stufe E: Dateien aus dem Eingangsordner bleiben dort und werden bei Bedarf gelesen – keine zweite Kopie im Arbeitsspeicher.
     const ordnerDatei = source === "local-inbox" ? (file: File) => file.name : () => null;
-    const placeholders: CentralIntakeQueueItem[] = files.map((file) => ({ id: crypto.randomUUID(), file, source, status: "Analyse läuft", selected: false, addedAt: new Date().toISOString(), analysis: null, error: null, parentQueueId, ordnerDatei: ordnerDatei(file), uebergabeVorschlag: metadata.vorschlaege.get(file), uebergabeHinweis: metadata.hinweise.get(file) }));
+    const placeholders: CentralIntakeQueueItem[] = files.map((file) => ({ id: crypto.randomUUID(), file, source, status: "Analyse läuft", selected: false, addedAt: new Date().toISOString(), analysis: null, error: null, parentQueueId, ordnerDatei: ordnerDatei(file), uebergabeVorschlag: metadata.vorschlaege.get(file), uebergabeHinweis: metadata.hinweise.get(file), ...(fertigMap.get(file) ? { organizerFertig: fertigMap.get(file) } : {}) }));
     placeholders.forEach((item) => intakeAnalyses.current.add(item.id));
     // Erst die bestätigte Transaktion darf den Stapel freigeben; Analyse darf später fertig werden.
     if (!await setCentralIntakeQueue((current) => [...placeholders, ...current], stapelIds)) return false;
@@ -869,6 +895,31 @@ function HealthPortalContent() {
     if (!pending.length) return;
     pending.forEach((item) => intakeAnalyses.current.add(item.id));
     void resumeIntake.current(pending);
+  }, [centralIntakeQueue]);
+  // Im Datei-Organizer bestätigt = fertig (Klaus 30.11.2026): sobald der Eingang gelesen ist, ohne zweites Gegenlesen ablegen.
+  // Jeder Eingang wird nur einmal versucht; was nicht abgelegt werden kann, bleibt in der Eingangszentrale.
+  const organizerVersucht = useRef(new Set<string>());
+  const sammelAblegenRef = useRef<typeof sammelAblegen | null>(null);
+  useEffect(() => {
+    if (!vaultHandle || demoActive() || intakeBusy) return;
+    const bereit = centralIntakeQueue.filter((i) => i.organizerFertig && i.analysis && i.status !== "Analyse läuft" && eingangPruefbar(i) && !organizerVersucht.current.has(i.id));
+    if (!bereit.length || !sammelAblegenRef.current) return;
+    bereit.forEach((i) => organizerVersucht.current.add(i.id));
+    void sammelAblegenRef.current(bereit.map((i) => i.id), [], () => undefined, new Map(bereit.map((i) => [i.id, i.organizerFertig!])));
+  }, [centralIntakeQueue, vaultHandle, intakeBusy]);
+  // Schon früher als Eingang gelandete Sortierungen des Datei-Organizers (bis 2.28.83): einmal anwenden und aus der Warteschlange nehmen.
+  const sortierungAufraeumen = useRef(false);
+  useEffect(() => {
+    if (sortierungAufraeumen.current) return;
+    const alte = centralIntakeQueue.filter((i) => eingangPruefbar(i) && /\.json$/i.test(i.file.name) && i.status !== "Analyse läuft");
+    if (!alte.length) return;
+    sortierungAufraeumen.current = true;
+    void (async () => {
+      const weg = new Set<string>(), dateien: File[] = [];
+      for (const i of alte) { try { const f = await eingangDatei(i); if (await organizerIndexText(f)) { weg.add(i.id); dateien.push(f); } } catch { /* bleibt, wie es ist */ } }
+      if (!weg.size) return;
+      if (await setCentralIntakeQueue((current) => current.filter((i) => !weg.has(i.id)))) await queueFromShell.current(dateien, "file-picker");
+    })();
   }, [centralIntakeQueue]);
   // Dateien aus der Hülle (Android „Teilen → Familienakte“, PWA share_target, Windows „Öffnen mit“): wie Dateiauswahl
   // in die Eingangszentrale, nichts wird ohne Bestätigung übernommen. Klebstoff: public/native/familienakte-app.js.
@@ -939,14 +990,14 @@ function HealthPortalContent() {
         const daten = sammelDaten({ item: queued, text, briefTitel: kopf.titel, brief: kopf.brief, fristAnlegen: fristIds.includes(id), documents: [...localDocuments, ...neu, ...documents], records: familyRecords });
         const kiA = ki?.get(id);
         // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
-        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t))].join(" · "); daten.fristen = kiA.fristen.map((f) => ({ recordType: "deadline" as const, title: f.title, dueAt: f.dueAt })); }
+        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t))].join(" · "); daten.fristen = kiA.fristen.map((f) => ({ recordType: "deadline" as const, title: f.title, dueAt: f.dueAt, reminderAt: f.reminderAt })); }
         const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, proUebergabe: queued.proUebergabe });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
         for (const kind of centralIntakeQueue.filter((entry) => entry.parentQueueId === id && entry.savedDocumentId)) await linkLocalDocuments(vaultHandle, item.id, kind.savedDocumentId!, "enthält Anlage").catch(() => undefined);
         for (const frist of daten.fristen) {
-          try { await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: null, source: `Eingang: ${dokumentTitel(item)}`, notes: null, references: [{ recordType: "document", id: item.id, relationType: "basiert auf" }] }); fristen++; }
+          try { await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: (frist as { reminderAt?: string }).reminderAt ?? null, source: `Eingang: ${dokumentTitel(item)}`, notes: null, references: [{ recordType: "document", id: item.id, relationType: "basiert auf" }] }); fristen++; }
           catch (reason) { fehler.push(`Frist zu „${dokumentTitel(item)}“ nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); }
         }
         if (kiA) {
@@ -969,6 +1020,7 @@ function HealthPortalContent() {
     setNotice({ kind: fehler.length ? (abgelegt ? "info" : "error") : "success", issue: "eingang-pruefung", text: `${abgelegt ? `Gespeichert ✓ ${abgelegt} ${abgelegt === 1 ? "Dokument liegt" : "Dokumente liegen"} im Datentresor.${fristen ? ` ${fristen} ${fristen === 1 ? "Frist wurde" : "Fristen wurden"} mit dem Dokument verknüpft angelegt.` : ""}` : "Nichts abgelegt."}${fehler.length ? ` ${fehler.length} nicht abgelegt – bitte einzeln prüfen.` : ""} Originaldateien wurden nicht verschoben oder gelöscht.` });
     return { abgelegt, fehler, abgelegtIds: [...gespeichertAls.keys()] };
   };
+  sammelAblegenRef.current = sammelAblegen;
   // „Alles übernehmen“ der großen KI: Absender als Organisation (vorhandene gleichen Namens, sonst neu), betrifft nur an vorhandene
   // Personen gleichen Namens (keine Person wird geraten oder angelegt).
   const kiVerknuepfen = async (docId: string, a: KiAblage, orgs: Map<string, string>): Promise<string[]> => {
@@ -978,13 +1030,13 @@ function HealthPortalContent() {
     if (a.absender) {
       const k = a.absender.trim().toLocaleLowerCase("de");
       let orgId = orgs.get(k) || familyRecords.find((r) => r.recordType === "organisation" && gleich((r.data as { name?: string }).name, a.absender))?.id;
-      if (!orgId) orgId = (await createLocalFamilyRecord(vaultHandle, { recordType: "organisation", data: { name: a.absender }, source: QUELLE_GROSSE_KI })).id;
+      if (!orgId) orgId = (await createLocalFamilyRecord(vaultHandle, { recordType: "organisation", data: { name: a.absender }, source: a.quelle || QUELLE_GROSSE_KI })).id;
       orgs.set(k, orgId);
-      await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: docId, toType: "organisation", toId: orgId, relationType: "Absender", source: QUELLE_GROSSE_KI, notes: null });
+      await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: docId, toType: "organisation", toId: orgId, relationType: "Absender", source: a.quelle || QUELLE_GROSSE_KI, notes: null });
     }
     for (const name of a.betrifft) {
       const person = familyRecords.find((r) => r.recordType === "person" && gleich((r.data as { displayName?: string }).displayName, name));
-      if (person) await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: docId, toType: "person", toId: person.id, relationType: "betrifft", source: QUELLE_GROSSE_KI, notes: null });
+      if (person) await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: docId, toType: "person", toId: person.id, relationType: "betrifft", source: a.quelle || QUELLE_GROSSE_KI, notes: null });
       else fehlt.push(`Person „${name}“ gibt es noch nicht – nur in der Notiz.`);
     }
     return fehlt;
@@ -1990,7 +2042,7 @@ function HealthPortalContent() {
           let fristenAngelegt = 0; let fristFehler = "";
           for (const frist of fristen) {
             try {
-              await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: null, source: `Eingang: ${dokumentTitel(item)}`, notes: null,
+              await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: (frist as { reminderAt?: string }).reminderAt ?? null, source: `Eingang: ${dokumentTitel(item)}`, notes: null,
                 references: [{ recordType: "document", id: item.id, relationType: "basiert auf" }, { recordType: "case", id: vorgangId, relationType: "gehört zu" }] });
               fristenAngelegt++;
             } catch (reason) { fristFehler = reason instanceof Error ? reason.message : "Frist konnte nicht angelegt werden."; }
@@ -2111,7 +2163,7 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName, lo
   // U6/U10/U11: jeder genannte Punkt öffnet genau diesen Punkt an seinem Zuhause (Termin → Fristen, Dokument → Bibliothek).
   const oeffne = (art: string, id: string, geschuetzt = false) => { const ziel = datensatzZiel(familyRecords, art, id, geschuetzt); onGo(ziel.section as SectionId, ziel.targetId); };
   // 2.28.39 (Klaus 08.11.2026): „So fängst du an“ ganz oben – Speicherort, erstes Dokument, erste Erinnerung.
-  const ersteSchritte = { speicher: vaultConnected, dokument: localDocuments.length + documents.length > 0, erinnerung: familyRecords.some((r) => ["reminder", "deadline", "task"].includes(r.recordType)) };
+  const ersteSchritte = ersteSchritteGemerkt({ speicher: vaultConnected, dokument: localDocuments.length + documents.length > 0, erinnerung: familyRecords.some((r) => ["reminder", "deadline", "task"].includes(r.recordType)) });
   // 2.28.75 (Klaus 19.11.2026, Brief „Familienakte übersichtlich“ Punkt 1–3, 7): jede Karte ist ein Knopf mit Überschrift und Zahl,
   // ab Werk zu; was passiert ist, steht als kurze Zeile unter dem Knopf. Systemprüfung und gelbe Sicherungs-Leiste stehen
   // nicht mehr auf der Startseite (Systemprüfung: Hilfe › Systemprüfung; Sicherung: Karte „Datentresor & Sicherung“).

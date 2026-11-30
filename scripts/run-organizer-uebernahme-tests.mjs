@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { organizerUebernahme, organizerSchluessel, ORGANIZER_INDEX_MAX } from "../lib/organizer-uebernahme.ts";
+import { organizerUebernahme, organizerIndexText, organizerSchluessel, ORGANIZER_INDEX_MAX } from "../lib/organizer-uebernahme.ts";
 
 // Erfundene Beispiele. Der Index hat die Form, die der Datei-Organizer schreibt (lib/index-format.ts dort).
 const BEREICHE = ["Wohnen", "Versicherungen", "Archiv"];
@@ -65,4 +65,10 @@ test("Organizer: fremde, neuere, kaputte und zu große Indexe werden abgewiesen"
     assert.equal(r.ok, false); assert.ok(r.grund); assert.equal(r.vorschlaege.size, 0); assert.equal(r.doppelt.size, 0);
   }
 });
+// Klaus 30.11.2026: einzeln hereingekommen (Download „organizer-index (1).json“) wird der Index am Inhalt erkannt, nie als Unterlage.
+const datei = (name, text) => ({ name, size: text.length, text: async () => text });
+for (const [name, text, soll] of [["organizer-index (1).json", index([]), true], ["sortierung.json", index([]), true], ["organizer-index.json", JSON.stringify({ format: "anders" }), false], ["notiz.json", "{", false], ["organizer-index.txt", index([]), false]]) {
+  const r = await organizerIndexText(datei(name, text));
+  assert.equal(!!r, soll, `${name} ${soll ? "ist" : "ist kein"} Index`); count++;
+}
 console.log(`Organizer-Übernahme: ${count} grün`);

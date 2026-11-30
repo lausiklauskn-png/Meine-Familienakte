@@ -60,6 +60,14 @@ try {
     return soll(weg && (await kasten.count()) === 0, "Kasten noch da");
   });
 
+  await step("Einmal erledigt bleibt erledigt: nach Neustart ohne verbundenen Speicher kein „Speicherort wählen“ (Klaus 30.11.)", async () => {
+    // Übersprungenes vergessen, nur „erledigt“ merken – der Kasten darf trotzdem nicht wieder „Speicherort wählen“ anbieten.
+    await page.evaluate(() => { localStorage.removeItem("familienakte-erste-schritte-v1"); localStorage.setItem("familienakte-erste-schritte-erledigt-v1", JSON.stringify(["speicher"])); });
+    await neuLaden();
+    const st = await page.locator('[data-erster-schritt="speicher"]').getAttribute("data-stand").catch(() => null);
+    return soll(st === null || st === "erledigt", st) && `Speicher: ${st || "Kasten weg"}`;
+  });
+
   // --- 2 · Ablegen im Kopf ---
   await step("Kopf: „Ablegen“ (Fach mit Pfeil), kein Drucker, kein ⟳", async () => soll(
     (await page.locator("[data-ablegen-knopf]").isVisible()) && (await page.locator(".header-actions .drucken-knopf, .header-actions .aktualisieren-knopf").count()) === 0,
