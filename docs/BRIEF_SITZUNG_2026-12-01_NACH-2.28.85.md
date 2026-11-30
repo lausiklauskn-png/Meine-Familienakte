@@ -61,7 +61,10 @@ führt in den leeren Explorer. Ursache: die Kachel zählt `CATALOG.length` (`ind
 (`r.mailIndex`), Explorer/Kategorien lassen sie bewusst weg (`assets/workspace.js`, `entries()`). Vorschlag: Kachel geteilt „Dateien n ·
 Mails m“, Tipp auf Mails → Mail › Alle Konten, auf Dateien → Dateien.
 
-Reihenfolge (je Schritt: Vorschau mit echten Vorher-Nachher-Bildern aus der App → Klaus' Ja → bauen → Probe rot/grün + Gegenprobe;
+**Klaus 30.11.: einverstanden mit diesem Plan und allen Vorschlägen (E1–E16, auch E16); „Ja“ heißt: Vorschlag angenommen.**
+Eine Vorschau braucht es nur noch, wo die Sitzung selbst entscheidet (E2, die Bubble-Variante bei E11) – sonst gleich bauen.
+
+Reihenfolge (je Schritt: bauen → Probe rot/grün + Gegenprobe;
 keine Funktion geht verloren; DE/EN/RU/PL; gepinnte Bausteine nicht hier ändern):
 1. Wörter: E4 „Teilen“, E5 „Pro-Tresor“ (Ort/Name von selbst), E10 „Dateien“/„Mail“.
 2. E16 Kachel Dateien/Mails (klein, sofort sichtbar).
