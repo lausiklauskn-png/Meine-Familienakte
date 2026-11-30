@@ -14,6 +14,11 @@ danach „ist schon da“. Die Anzeige je Stufe heißt also „vorhanden (von {A
 gleichzeitig zwei Apps laden wollen: Es wird erst in einen Unterordner `.laedt-<App>` geschrieben, nach der Prüfsumme umbenannt. Liegt
 die Stufe beim Umbenennen schon da, gewinnt die vorhandene, der eigene Download wird verworfen.
 
+**Schon geladene Stufen umziehen (Klaus 30.11. abends am Tablet):** Rezeptbuch 0.21.0 und Mixarium 10.0.52 laden das Modell in den
+eigenen Speicher der App, ohne Wahl des Ortes. Wird später „Ablage wählen“ getippt, zieht die App eine dort schon geladene Stufe in den
+gemeinsamen Ordner um: erst kopieren, Prüfsumme, dann im App-Speicher löschen. Sie lädt nichts neu, und nichts liegt doppelt. Der Ort ist
+frei wählbar: SD-Karte, interner Ordner, unter Windows auch eine andere Festplatte.
+
 Ergänzt nach der Übergabe der Sitzung Rezeptbuch/Mixarium (30.11. abends); deren Punkte stehen unten in „Worauf achten“ und „Reihenfolge“.
 
 Reihenfolge: zuerst **Pro für Android und Windows**, die PWAs danach (sie teilen sich unter derselben Adresse schon den Browser-Speicher).
