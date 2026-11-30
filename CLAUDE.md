@@ -5,6 +5,8 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**Nächste Sitzung (Klaus 30.11.2026): Whisper in alle Pro-Apps (Android, Windows), mit Testfeld und gemeinsamer Ablage** – [Brief](docs/BRIEF_SITZUNG_2026-12-01_WHISPER-ALLE-PRO-APPS.md).
+
 **Nächste Sitzung (Klaus 28.11.2026): Eingang mit großer KI sortieren, pseudonymisiert** – Sortier-Kern und Maske sind hier, die Organizer-App nicht; es fehlt die Verbindung im Eingang (Hinweg über die Maske, Sortierplan zurück mit Rückweg-Prüfung, bestätigen). [Bauplan F0–F4](docs/BRIEF_SITZUNG_2026-11-29_KI-SORTIEREN-EINGANG.md).
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten und nicht als Befund behandeln, auch der
