@@ -60,6 +60,26 @@ try {
     const formular = await page.locator(".intake-modal").innerText();
     return soll(/Vorschläge im Formular/.test(formular) && /Versicherungen/.test(formular), formular.slice(0, 300)) && "Bereich und Art im Formular";
   });
+  // Klaus 30.11.2026 (Bild 2.28.83): einzeln hereingegebene Sortierung („organizer-index (1).json“) ist nie eine Unterlage.
+  await step("Sortierung allein (Teilen/Dateiauswahl): keine Unterlage, kurzer Hinweis", async () => {
+    await page.keyboard.press("Escape").catch(() => {});
+    const vorher = (await eintraege()).length;
+    await page.evaluate(() => { const t = JSON.stringify({ format: "datei-organizer-index", fassung: 1, dateien: [] }); window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [new File([t], "organizer-index (1).json", { type: "application/json" })] } })); });
+    await page.waitForFunction(() => /Sortierung aus dem Datei-Organizer, keine Unterlage/.test([...document.querySelectorAll("[aria-live]")].map((x) => x.textContent).join(" ")), null, { timeout: 15000 }).catch(async () => { throw new Error("Hinweis fehlt: " + (await nachrichten()).slice(0, 400)); });
+    await page.waitForTimeout(800);
+    const w = await eintraege(); return soll(w.length === vorher && !w.some((x) => /\.json$/.test(x.name)), w.map((x) => x.name)) && "kein Eingang, Hinweis da";
+  });
+  await step("Sortierung zusammen mit einer Datei: die Datei trägt den Vorschlag, die Sortierung nicht", async () => {
+    await page.evaluate(() => {
+      const text = "Erfundene Unterlage C."; const c = new File([text], "Unterlage C.txt", { type: "text/plain" });
+      const t = JSON.stringify({ format: "datei-organizer-index", fassung: 1, dateien: [{ pfad: "Unterlage C.txt", groesse: c.size, kategorie: "Versicherungen", schriftstueck: "Rechnung", sicherheit: { kategorie: "von dir" } }] });
+      window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [new File([t], "sortierung.json", { type: "application/json" }), c] } }));
+    });
+    await page.waitForFunction(() => /1 Eingang hat jetzt einen Vorschlag/.test([...document.querySelectorAll("[aria-live]")].map((x) => x.textContent).join(" ")), null, { timeout: 15000 }).catch(async () => { throw new Error("Meldung fehlt: " + (await nachrichten()).slice(0, 400)); });
+    await page.waitForTimeout(800);
+    const w = await eintraege(), c = w.find((x) => x.name === "Unterlage C.txt");
+    return soll(!w.some((x) => /\.json$/.test(x.name)) && c?.vorschlag?.quelle === "Datei-Organizer" && c.vorschlag.lebensbereich === "Versicherungen", w) && "Vorschlag an Unterlage C";
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }

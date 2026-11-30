@@ -87,3 +87,18 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
   aus.ok = true;
   return aus;
 }
+
+/**
+ * Kommt der Index nicht über den Eingangsordner, sondern einzeln herein (Download, Teilen, Dateiauswahl – Klaus 30.11.2026,
+ * Bild 2.28.83: „organizer index – unbekannter Dateityp“), ist er nie eine Unterlage. Erkannt am Inhalt, nicht am Namen:
+ * ein heruntergeladener Index heißt oft „organizer-index (1).json“. Gibt den Text zurück, sonst null.
+ */
+export async function organizerIndexText(f: { name: string; size: number; text(): Promise<string> }): Promise<string | null> {
+  if (!/\.json$/i.test(f.name) || f.size > ORGANIZER_INDEX_MAX) return null;
+  try {
+    const text = await f.text();
+    const o = JSON.parse(text) as { format?: unknown };
+    return o && typeof o === "object" && o.format === "datei-organizer-index" ? text : null;
+  } catch { return null; }
+}
+export const ORGANIZER_INDEX_ALLEIN = "Das ist die Sortierung aus dem Datei-Organizer, keine Unterlage. Zu ihr passt noch kein Eingang. Gib sie zusammen mit den Dateien herein, dann stehen ihre Angaben als Vorschlag an den Eingängen.";

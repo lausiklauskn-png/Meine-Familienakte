@@ -16,7 +16,8 @@ import { ZweiterOrtKarte, useZweiterOrtAuto } from "./zweiter-ort-karte";
 import { CloudOrdnerKarte, useCloudOrdnerAuto } from "./cloud-ordner-karte";
 import type { Hereinholen } from "./cloud-ordner";
 import { EmailWegeKarte, useMailBrainAuto } from "./email-wege-karte";
-import { ORGANIZER_INDEX, ORGANIZER_INDEX_MAX, organizerSchluessel, organizerUebernahme, type OrganizerUebernahme } from "../lib/organizer-uebernahme";
+import { eingangPruefbar } from "../lib/pro-begleitdatei";
+import { ORGANIZER_INDEX, ORGANIZER_INDEX_ALLEIN, ORGANIZER_INDEX_MAX, organizerIndexText, organizerSchluessel, organizerUebernahme, type OrganizerUebernahme } from "../lib/organizer-uebernahme";
 import { BLOCK, blockText, dateiSchluessel, gesehenMerken, inBloecke, mbText as mbBlock, neueImOrdner, speicherReicht } from "../lib/eingang-bloecke";
 import { arbeitDienst } from "./arbeit-dienst";
 import { eingangOrdnerLeserSetzen } from "./eingang-ablage";
@@ -849,9 +850,32 @@ function HealthPortalContent() {
       setNotice({ kind: "error", text: "Mindestens ein Eingang konnte nicht vollständig analysiert werden. Die Originaldateien blieben unverändert." });
     } finally { setIntakeBusy(false); }
   };
-  const queueCentralIntakeFiles = async (files: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string }>) => {
-    if (!files.length) return false;
+  // Sortierung aus dem Datei-Organizer, die einzeln hereinkommt (Klaus 30.11.2026): nie als Unterlage, sondern als Vorschlag an
+  // die passenden Eingänge – an die mitgebrachten und an die schon wartenden, die noch keinen Vorschlag tragen.
+  const organizerSortierungAnwenden = async (files: File[]) => {
+    const texte: string[] = [], rest: File[] = [];
+    for (const f of files) { const t = await organizerIndexText(f); if (t) texte.push(t); else rest.push(f); }
+    if (!texte.length) return { rest, zusatz: new Map<File, { vorschlag: UebergabeVorschlag; hinweis: string }>(), meldung: "" };
+    const zusatz = new Map<File, { vorschlag: UebergabeVorschlag; hinweis: string }>(), anAlten = new Map<string, { vorschlag: UebergabeVorschlag; hinweis: string }>();
+    const wartend = centralIntakeQueue.filter((i) => eingangPruefbar(i) && !i.uebergabeVorschlag);
+    for (const text of texte) {
+      const neu = organizerUebernahme(text, rest, FAWOGA_LIFE_AREAS);
+      for (const f of rest) { const v = neu.vorschlaege.get(organizerSchluessel(f)); if (v && !zusatz.has(f)) zusatz.set(f, v); }
+      const alt = organizerUebernahme(text, wartend.map((i) => i.file), FAWOGA_LIFE_AREAS);
+      for (const i of wartend) { const v = alt.vorschlaege.get(organizerSchluessel(i.file)); if (v && !anAlten.has(i.id)) anAlten.set(i.id, v); }
+    }
+    if (anAlten.size) await setCentralIntakeQueue((current) => current.map((i) => anAlten.has(i.id) && eingangPruefbar(i) && !i.uebergabeVorschlag ? { ...i, uebergabeVorschlag: anAlten.get(i.id)!.vorschlag, uebergabeHinweis: anAlten.get(i.id)!.hinweis || i.uebergabeHinweis } : i));
+    const n = zusatz.size + anAlten.size;
+    return { rest, zusatz, meldung: n ? `Sortierung aus dem Datei-Organizer erkannt: ${n} ${n === 1 ? "Eingang hat" : "Eingänge haben"} jetzt einen Vorschlag.` : ORGANIZER_INDEX_ALLEIN };
+  };
+  const queueCentralIntakeFiles = async (eingegeben: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string }>) => {
+    if (!eingegeben.length) return false;
+    const sortierung = await organizerSortierungAnwenden(eingegeben);
+    const files = sortierung.rest;
+    if (sortierung.meldung) setNotice({ kind: "info", text: sortierung.meldung });
+    if (!files.length) return true;
     const metadata = await uebergabeVorschlaege(files);
+    for (const [file, z] of sortierung.zusatz) { metadata.vorschlaege.set(file, z.vorschlag); metadata.hinweise.set(file, z.hinweis); }
     // 2.28.65 (Cloud-Ordner): Herkunft und „neue Fassung“ stehen an der Karte; die Datei liegt als Kopie im Arbeitsspeicher.
     for (const [file, z] of zusatz || []) { metadata.vorschlaege.set(file, z.vorschlag); metadata.hinweise.set(file, z.hinweis); }
     // Stufe E: Dateien aus dem Eingangsordner bleiben dort und werden bei Bedarf gelesen – keine zweite Kopie im Arbeitsspeicher.
@@ -869,6 +893,20 @@ function HealthPortalContent() {
     if (!pending.length) return;
     pending.forEach((item) => intakeAnalyses.current.add(item.id));
     void resumeIntake.current(pending);
+  }, [centralIntakeQueue]);
+  // Schon früher als Eingang gelandete Sortierungen des Datei-Organizers (bis 2.28.83): einmal anwenden und aus der Warteschlange nehmen.
+  const sortierungAufraeumen = useRef(false);
+  useEffect(() => {
+    if (sortierungAufraeumen.current) return;
+    const alte = centralIntakeQueue.filter((i) => eingangPruefbar(i) && /\.json$/i.test(i.file.name) && i.status !== "Analyse läuft");
+    if (!alte.length) return;
+    sortierungAufraeumen.current = true;
+    void (async () => {
+      const weg = new Set<string>(), dateien: File[] = [];
+      for (const i of alte) { try { const f = await eingangDatei(i); if (await organizerIndexText(f)) { weg.add(i.id); dateien.push(f); } } catch { /* bleibt, wie es ist */ } }
+      if (!weg.size) return;
+      if (await setCentralIntakeQueue((current) => current.filter((i) => !weg.has(i.id)))) await queueFromShell.current(dateien, "file-picker");
+    })();
   }, [centralIntakeQueue]);
   // Dateien aus der Hülle (Android „Teilen → Familienakte“, PWA share_target, Windows „Öffnen mit“): wie Dateiauswahl
   // in die Eingangszentrale, nichts wird ohne Bestätigung übernommen. Klebstoff: public/native/familienakte-app.js.

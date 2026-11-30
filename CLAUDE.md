@@ -27,6 +27,14 @@ UI `pseudo-knopf` 22 grün, Gegenprobe (Satz weg) 2 rot mit Namen. Am Gerät ung
 
 **Maske korrigiert (Klaus 29.11.2026, Gerätetest mit echten Unterlagen im Datei-Organizer; nicht ausgegeben, Fassung nicht erhöht):** `lib/maske.ts` verdeckt jetzt (1) jeden Teil eines mehrteiligen Namens überall, auch den Vornamen allein und vor einem früher gelernten Nachnamen (`namensTeile`, ohne Anrede-/Feld-/Firmenwörter und ohne „darf bleiben“), (2) Straßen aus der Texterkennung („M ä rchenweg14“: `ocrUmlauteZusammen`, tolerantes `STRASSE_RE`), (3) Kfz-Kennzeichen ⟦KENNZEICHEN-n⟧ (`kennzeichenFunde`: mit Feldwort auch „XY AB 1234 XY C 1932“, „XY SW3065“; ohne nur mit Trenner; nicht „SGB V 12“, „KW 12“, „DIN EN 1234“). Leck-Prüfung `leckSuchen` nur als Wort (auch gebeugt „Testfelds“; „Anna“ in „Annahme“ ist keins). Eingang „Mit großer KI sortieren“ wie Datei-Organizer #105: Sortier-Kern @ c65ca3b (abgeschnittene Antwort, `auftrag`-Nummer), was die Prüfung noch findet wird bis zu dreimal mit verdeckt (Firma mit dem Namen fällt aus „lesbar“), der Rest steht als Liste „Nicht an die KI gegangen“ mit Knopf „Diese Angaben auch verdecken und neu erstellen“. Proben `run-maske-tests` (+6), `run-ki-sortieren-eingang-tests` 37. Datei-Organizer und Private Akte ziehen nach.
 
+**Sortierung aus dem Datei-Organizer einzeln hereingegeben (Klaus 30.11.2026, Bild 2.28.83; nicht ausgegeben, Fassung nicht erhöht):** eine
+`organizer-index.json` (auch „organizer-index (1).json“, erkannt am Inhalt `format: datei-organizer-index`, `organizerIndexText`) über
+Teilen, Dateiauswahl oder Ziehen ist nie ein Eingang: ihre Angaben gehen als Vorschlag an die mitgebrachten Dateien und an schon wartende
+Eingänge ohne Vorschlag (`organizerSortierungAnwenden` in `queueCentralIntakeFiles`), allein ohne Treffer kurzer Hinweis
+(`ORGANIZER_INDEX_ALLEIN`). Schon als Eingang gelandete Sortierungen werden beim Laden einmal angewendet und aus der Warteschlange genommen.
+Proben `run-organizer-uebernahme-tests` 13, UI `organizer-uebernahme` 6 (Gegenprobe ohne Erkennung 2 rot). Offen aus dem Brief
+(Datei-Organizer `docs/BRIEF_SITZUNG_2026-12-01_SAMMLUNG.md`): direkter Weg über den Pro-Tresor und Übernahme „bestätigt = fertig“.
+
 ## Aktueller Stand (20.11.2026, Fassung 2.28.75 – übersichtlich)
 
 - **2.28.75 Familienakte übersichtlich (Klaus 19.11., Freibrief; Brief im Repo Private-Akte
