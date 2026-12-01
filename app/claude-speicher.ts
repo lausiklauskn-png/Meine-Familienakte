@@ -102,6 +102,14 @@ export async function protokollMerken(eintrag: ProtokollEintrag): Promise<{ list
   return { liste, dauerhaft: false };
 }
 
+/** Trägt an einem Auftrag nach, was der Nutzer bestätigt oder zurückgenommen hat. */
+export async function protokollNachtragen(id: string, zeile: string): Promise<ProtokollEintrag[]> {
+  const bisher = await protokollLaden();
+  const e = bisher.find((x) => x.id === id);
+  if (!e) return bisher;
+  return (await protokollMerken({ ...e, geaendert: [...(e.geaendert || []), zeile].slice(-20) })).liste;
+}
+
 export function protokollLeeren() {
   sitzungProtokoll = [];
   try { localStorage.removeItem(PROTOKOLL_KEY); } catch { /* nichts gespeichert */ }

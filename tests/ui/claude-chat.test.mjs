@@ -71,7 +71,7 @@ try {
     soll((await fenster.locator("[data-claude-modus=maske]").getAttribute("aria-pressed")) === "true", "Maske nicht an");
     soll(!(await fenster.locator("[data-claude-hilfe-text]").count()), "Erklärung steht offen da");
     await fenster.locator("[data-claude-hilfe]").click();
-    soll(/Claude sieht nur nach und ändert nichts/.test(await fenster.locator("[data-claude-hilfe-text]").innerText()), "Erklärung fehlt");
+    soll(/Geändert wird erst, wenn du an der Karte bestätigst/.test(await fenster.locator("[data-claude-hilfe-text]").innerText()), "Erklärung fehlt");
     await fenster.locator("[data-claude-hilfe]").click(); return true;
   });
   await step("Internetschalter aus: es geht nichts hinaus, die App sagt warum", async () => {
@@ -98,7 +98,7 @@ try {
     soll(/Nachzahlung: 84,17/.test(letztesErgebnis(anfragen[2].body)) && /<daten quelle=\\"U\d+\\" art=\\"unterlage\\"/.test(JSON.stringify(anfragen[2].body.messages)), "Text der Unterlage kam nicht an");
     const a = anfragen[0];
     soll([a.kopf["x-api-key"], a.kopf.authorization].includes(SCHLUESSEL) || a.kopf.authorization === `Bearer ${SCHLUESSEL}`, "Schlüssel fehlt in der Anfrage");
-    soll(/server-side-fallback-2026-07-01/.test(a.kopf["anthropic-beta"] || "") && a.body.model === "claude-opus-5-5" && a.body.stream === true && a.body.tools.length === 3 && a.body.thinking.type === "adaptive" && a.body.output_config.effort === "medium" && a.body.fallbacks === "default" && !("tool_choice" in a.body), JSON.stringify({ ...a.body, messages: 0, tools: 0, system: 0 }));
+    soll(/server-side-fallback-2026-07-01/.test(a.kopf["anthropic-beta"] || "") && a.body.model === "claude-opus-5-5" && a.body.stream === true && a.body.tools.length === 6 && a.body.thinking.type === "adaptive" && a.body.output_config.effort === "medium" && a.body.fallbacks === "default" && !("tool_choice" in a.body), JSON.stringify({ ...a.body, messages: 0, tools: 0, system: 0 }));
     soll(JSON.stringify(anfragen[1].body.messages.slice(0, 1)) === JSON.stringify(anfragen[0].body.messages) && anfragen[2].body.system[0].text === anfragen[0].body.system[0].text, "Anfang des Gesprächs hat sich geändert");
     const antwortText = await fenster.locator("[data-claude-antwort] .cl-text").last().innerText();
     soll(/84,17/.test(antwortText) && !/⟦/.test(antwortText), antwortText);
@@ -178,6 +178,22 @@ try {
     await fragen("Hallo?"); await fertig();
     const m = await fenster.locator("[data-claude-meldung]").last().innerText();
     return soll(/Schlüssel abgelehnt/.test(m) && !m.includes("Probe_"), m);
+  });
+  await step("Modell: oben wählbar; ein Wechsel beginnt ein neues Gespräch und gilt für die nächste Anfrage", async () => {
+    const wahl = fenster.locator("[data-claude-modell-oben]");
+    soll((await wahl.locator("option").allInnerTexts()).join("|") === "Opus 5.5 · gründlich|Sonnet 5.5 · ausgewogen|Haiku 5.5 · günstig" && (await wahl.inputValue()) === "claude-opus-5-5", await wahl.inputValue());
+    soll((await fenster.locator("[data-claude-du]").count()) > 0, "kein Gespräch offen");
+    await wahl.selectOption("claude-haiku-5-5");
+    soll(!(await fenster.locator("[data-claude-du]").count()), "das alte Gespräch läuft mit dem neuen Modell weiter");
+    const v = anfragen.length; drehbuch = () => antwort([text("Hallo.")]);
+    await fragen("Hallo"); await fertig();
+    const a = anfragen[v].body;
+    soll(a.model === "claude-haiku-5-5" && !("fallbacks" in a) && a.messages.length === 1, JSON.stringify({ m: a.model, n: a.messages.length }));
+    await fenster.locator("[data-claude-protokoll] > summary").click();
+    soll(/Haiku 5\.5 · 1 Anfrage/.test(await fenster.locator("[data-claude-p-kosten]").innerText()), "Protokoll nennt das Modell nicht");
+    await fenster.locator("[data-claude-protokoll] > summary").click();
+    await wahl.selectOption("claude-opus-5-5");
+    return soll((await fenster.locator("[data-claude-modell]").inputValue()) === "claude-opus-5-5", "Einstellungen zeigen ein anderes Modell");
   });
   await step("Handy: nichts läuft quer, Knöpfe bleiben erreichbar", async () => {
     await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(200);

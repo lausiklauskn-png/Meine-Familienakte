@@ -19,6 +19,16 @@ export type AkteZugang = {
 };
 export type Freigabe = (titel: string) => Promise<boolean>;
 
+/** Die Schreibwege der Akte für bestätigte Vorschläge (Stufe K2). Die Hauptseite reicht sie herein; jeder gibt den Weg zurück
+ *  mit (Rückgängig) oder null, wenn es keinen gibt. Aufgerufen werden sie nur aus dem Tipp auf „Bestätigen“. */
+export type Rueckweg = (() => Promise<void>) | null;
+export type Schreiber = {
+  bereiche: string[];
+  termin: (e: { art: "frist" | "aufgabe"; titel: string; datum: string; uhrzeit: string; docId: string | null }) => Promise<Rueckweg>;
+  notiz: (text: string) => Promise<Rueckweg>;
+  einordnen: (docId: string, bereich: string, alt: string) => Promise<Rueckweg>;
+};
+
 const istPdf = (f: File) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
 
 async function pdfSeiten(file: File): Promise<{ text: string; gelesen: number; gesamt: number }> {

@@ -7,7 +7,7 @@ import { interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchTex
 import { familyDocumentSearchText, familyRecordKindLabel, familyRecordSearchText } from "./family-search-text.ts";
 import { cockpitRecordLabel } from "./family-cockpit.ts";
 import { isSensitiveHealthText } from "./family-privacy.ts";
-import type { Sperre, Stueck, WerkzeugErgebnis } from "./claudekern/lauf.ts";
+import type { Sperre, Stueck, Vorschlag, WerkzeugErgebnis } from "./claudekern/lauf.ts";
 
 export type AkteDokument = { id: string; originalName: string; titel?: string | null; category?: string | null; documentDate?: string | null; addedAt?: string | null; notes?: string | null; textAuszug?: string | null; aussortiert?: unknown };
 
@@ -134,4 +134,32 @@ export function akteUebersicht(dokumente: AkteDokument[], records: FamilyRecordU
     termine.length > sichtbar.length ? `${termine.length - sichtbar.length} Fristen aus dem Bereich Gesundheit sind nicht gezeigt.` : "",
   ];
   return { stuecke: [{ kennung: "Akte", art: "uebersicht", titel: "Überblick über die Akte", text: zeilen.filter(Boolean).join("\n") }], gesperrt: [] };
+}
+
+// ── Vorschläge (Stufe K2) ─────────────────────────────────────────────────────────────────────────────────────────────────
+/** Ein geprüfter Vorschlag, mit dem, was die Karte zeigt und was beim Bestätigen gebraucht wird. Geändert wird hier nichts. */
+export type VorschlagBereit =
+  | { art: "termin"; docId: string | null; docTitel: string | null }
+  | { art: "notiz" }
+  | { art: "einordnen"; docId: string; docTitel: string; bereich: string; alt: string };
+const bereichKern = (b: string) => b.toLocaleLowerCase("de").replace(/&/g, " und ").replace(/[^a-z0-9äöüß]+/g, " ").trim();
+
+/** Prüft einen Vorschlag gegen die Akte. Unbekannte Kennung, unbekannter Bereich, Gesundheit: nicht möglich, mit Grund. */
+export function vorschlagAufloesen(v: Vorschlag, dokumente: AkteDokument[], kennungen: Kennungen, bereiche: string[]): { ok: true; bereit: VorschlagBereit } | { ok: false; grund: string; daten?: string } {
+  const finde = (kennung: string) => { const id = kennungen.id(kennung); return id ? dokumente.find((d) => d.id === id && !d.aussortiert) || null : null; };
+  const fehlt = (kennung: string) => ({ ok: false as const, grund: `Die Kennung ${kennung} gibt es in diesem Gespräch nicht. Erst mit suchen nachsehen.` });
+  if (v.art === "notiz") return { ok: true, bereit: { art: "notiz" } };
+  if (v.art === "termin") {
+    if (!v.kennung) return { ok: true, bereit: { art: "termin", docId: null, docTitel: null } };
+    const d = finde(v.kennung);
+    return d ? { ok: true, bereit: { art: "termin", docId: d.id, docTitel: dokumentTitel(d) } } : fehlt(v.kennung);
+  }
+  const d = finde(v.kennung);
+  if (!d) return fehlt(v.kennung);
+  // Wer eine Unterlage aus „Gesundheit“ herausnimmt, nimmt ihr die Sperre. Das schlägt Claude nicht vor.
+  if (istGesundheit(d)) return { ok: false, grund: "Gesundheit: solche Unterlagen ordnet die App auf Vorschlag nicht um." };
+  const ziel = bereiche.find((b) => bereichKern(b) === bereichKern(v.bereich));
+  if (!ziel) return { ok: false, grund: "Diesen Bereich gibt es nicht. Vorhanden sind:", daten: bereiche.join(", ") };
+  if (bereichKern(ziel) === bereichKern(d.category || "")) return { ok: false, grund: "Die Unterlage liegt schon in diesem Bereich." };
+  return { ok: true, bereit: { art: "einordnen", docId: d.id, docTitel: dokumentTitel(d), bereich: ziel, alt: d.category || "" } };
 }

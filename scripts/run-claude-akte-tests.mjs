@@ -1,7 +1,7 @@
 // Werkzeuge suchen und uebersicht (lib/claude-akte.ts, Stufe K1) an einer erfundenen kleinen Akte: was Claude als Treffer und
 // Überblick bekäme – und was wegen Gesundheit gesperrt bleibt. Ohne Dateien, ohne Browser, ohne Netz.
 import assert from "node:assert/strict";
-import { Kennungen, akteSuchen, akteUebersicht, istGesundheit, dokumentTitel, pruefSperre, GESUNDHEIT_GRUND, TREFFER_UNTERLAGEN } from "../lib/claude-akte.ts";
+import { Kennungen, akteSuchen, akteUebersicht, istGesundheit, dokumentTitel, pruefSperre, vorschlagAufloesen, GESUNDHEIT_GRUND, TREFFER_UNTERLAGEN } from "../lib/claude-akte.ts";
 
 let n = 0;
 const ok = (name, bed, mehr = "") => { assert.ok(bed, `${name}${mehr ? ` – ${mehr}` : ""}`); n++; console.log(`🟢 ${name}`); };
@@ -56,5 +56,23 @@ ok("Schleuse: nur „sauber“ geht hinaus; Warnung, ungeprüft und Unbekanntes 
   && pruefSperre({ stand: "warnung", funde: [{ name: "Unsichtbarer Text" }, { name: "Anweisung an eine KI" }], hinweise: [] }) === "Warnung der Prüfung: Unsichtbarer Text, Anweisung an eine KI"
   && pruefSperre({ stand: "warnung", funde: [] }) === "Warnung der Prüfung: Auffälligkeit" && pruefSperre({ stand: "ungeprueft", funde: [], hinweise: ["Die Prüfung lief nicht: Baustein fehlt"] }) === "ungeprüft (Die Prüfung lief nicht: Baustein fehlt)"
   && pruefSperre({ stand: "irgendwas" }) === "ungeprüft" && pruefSperre(null) === "ungeprüft" && pruefSperre({}) === "ungeprüft");
+
+// ── K2 · Vorschläge gegen die Akte prüfen (ändert nichts) ────────────────────────────────────────────────────────────────────
+{ const k = new Kennungen(); const u1 = k.fuer("DOC-1"), u3 = k.fuer("DOC-3"), u5 = k.fuer("DOC-5"), u2 = k.fuer("DOC-2");
+  const bereiche = ["Energie & Versorgung", "Gesundheit & Pflege", "Haus & Wohnung", "Versicherungen"];
+  const pr = (v) => vorschlagAufloesen({ nr: "V1", ...v }, dokumente, k, bereiche);
+  const t = { art: "termin", wie: "frist", titel: "Nachzahlung überweisen", datum: "2026-12-17", uhrzeit: "" };
+  const mit = pr({ ...t, kennung: u1 }), ohne = pr({ ...t, kennung: "" });
+  ok("Vorschlag Termin: mit und ohne Unterlage möglich, die Karte bekommt den Titel", mit.ok && mit.bereit.docId === "DOC-1" && mit.bereit.docTitel === "Nebenkostenabrechnung 2025" && ohne.ok && ohne.bereit.docId === null);
+  ok("Vorschlag Termin: unbekannte Kennung und Aussortiertes gehen nicht", !pr({ ...t, kennung: "U99" }).ok && !pr({ ...t, kennung: u5 }).ok);
+  ok("Vorschlag Notiz: immer möglich", pr({ art: "notiz", text: "Zähler abgelesen" }).ok);
+  const e = pr({ art: "einordnen", kennung: u2, bereich: "haus und wohnung" });
+  ok("Vorschlag Einordnen: Schreibweise des Bereichs egal, die Karte nennt alt und neu", e.ok && e.bereit.bereich === "Haus & Wohnung" && e.bereit.alt === "Versicherungen" && e.bereit.docId === "DOC-2");
+  const fremd = pr({ art: "einordnen", kennung: u2, bereich: "Geheimes Fach" });
+  ok("Vorschlag Einordnen: neuen Bereich erfindet Claude nicht", !fremd.ok && /gibt es nicht/.test(fremd.grund) && /^Energie/.test(fremd.daten) && !/Energie/.test(fremd.grund));
+  ok("Vorschlag Einordnen: schon im Bereich – nichts zu tun", !pr({ art: "einordnen", kennung: u1, bereich: "Haus & Wohnung" }).ok);
+  const ges = pr({ art: "einordnen", kennung: u3, bereich: "Versicherungen" });
+  ok("Vorschlag Einordnen: aus Gesundheit heraus geht nicht (die Sperre bliebe sonst nicht)", !ges.ok && /Gesundheit/.test(ges.grund) && !/Impfpass/.test(ges.grund) && !ges.daten);
+}
 
 console.log(`Claude-Werkzeuge an der Akte: ${n} grün`);

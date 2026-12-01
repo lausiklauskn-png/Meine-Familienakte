@@ -3334,6 +3334,8 @@ button.pf-daumen { cursor: pointer; }
 .cl-knopf:focus-visible, .cl-eingabe textarea:focus-visible, .cl-protokoll summary:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 2px; }
 .cl-knopf.cl-rund { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; flex: none; }
 .cl-knopf.cl-ja { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+.cl-wahlzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cl-modell { font: inherit; font-size: .84rem; color: var(--navy); background: #fff; border: 1px solid var(--cl-rand); border-radius: 999px; min-height: 34px; padding: 4px 10px; max-width: 100%; }
 .cl-schalter { display: inline-flex; align-self: flex-start; border: 1px solid var(--cl-rand); border-radius: 999px; overflow: hidden; }
 .cl-schalter button { font: inherit; font-size: .84rem; color: var(--navy); background: #fff; border: 0; min-height: 34px; padding: 4px 12px; cursor: pointer; }
 .cl-schalter button[aria-pressed="true"] { background: var(--cl-petrol); color: #fff; font-weight: 600; }
@@ -3348,6 +3350,15 @@ button.pf-daumen { cursor: pointer; }
 .cl-halt { color: var(--cl-rot); }
 .cl-karte { border: 1px solid var(--cl-rand); border-left: 4px solid var(--cl-petrol); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cl-karte-titel { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-petrol); }
+.cl-karte.getan { border-left-color: #1c7448; }
+.cl-karte.getan .cl-karte-titel { color: #1c7448; }
+.cl-karte.blass { border-left-color: var(--cl-rand); color: var(--cl-leise); }
+.cl-karte.blass .cl-karte-titel { color: var(--cl-leise); }
+.cl-ort { font-size: .84rem; color: var(--cl-leise); align-self: center; }
+.cl-dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: .9rem; }
+.cl-dl dt { color: var(--cl-leise); }
+.cl-dl dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.cl-brief { background: var(--cl-gelb); border: 1px solid #e8dfb5; border-radius: 8px; padding: 8px 10px; white-space: pre-line; overflow-wrap: anywhere; font-size: .9rem; }
 .cl-karte label, .cl-einstell label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
 .cl-karte input, .cl-einstell input, .cl-einstell select { font: inherit; border: 1px solid var(--cl-rand); border-radius: 8px; padding: 7px 9px; min-width: 0; max-width: 100%; }
 .cl-taten { display: flex; flex-wrap: wrap; gap: 8px; }

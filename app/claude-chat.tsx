@@ -1,7 +1,8 @@
 "use client";
-// ✦ „Mit KI arbeiten“ › „Direkt mit Claude“ (Stufe K1, Vorschau docs/vorschau/sternchen-fenster-claude.html, Klaus 01.12.2026
-// „passt so“). Gespräch mit Claude über den eigenen API-Schlüssel. Claude sieht in der Akte nach (suchen, unterlage_lesen,
-// uebersicht) und ändert nichts. Was hinausgeht, geht durch Schleuse und Maske im Kern (lib/claudekern/lauf.ts).
+// ✦ „Mit KI arbeiten“ › „Direkt mit Claude“ (Stufen K1 und K2, Vorschau docs/vorschau/sternchen-fenster-claude.html, Klaus
+// 01.12.2026 „passt so“). Gespräch mit Claude über den eigenen API-Schlüssel. Claude sieht in der Akte nach (suchen,
+// unterlage_lesen, uebersicht) und kann Termin, Notiz und Einordnen VORSCHLAGEN. Geändert wird nur hier, im Tipp auf
+// „Bestätigen“ an der Karte (bestaetigen); der Kern hat dafür keinen Weg. Was hinausgeht, geht durch Schleuse und Maske im Kern.
 // Entschieden (Klaus 01.12.2026): Gesundheit gesperrt, je Auftrag nach Ja frei · jeder Auftrag beginnt mit Maske · Grenze je
 // Auftrag und je Tag, änderbar. Das Gespräch selbst wird nicht gespeichert; es endet mit dem Schließen des Fensters.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,14 +13,14 @@ import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
 import type { MaskeProfil } from "../lib/maske";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { claudeTor, anweisungPruefer } from "../lib/claude-tor.ts";
-import { Kennungen } from "../lib/claude-akte.ts";
-import { auftragFahren, spur, type Modus, type Nachricht, type ProtokollEintrag, type Schritt, type Tor } from "../lib/claudekern/lauf.ts";
+import { Kennungen, vorschlagAufloesen, type VorschlagBereit } from "../lib/claude-akte.ts";
+import { auftragFahren, spur, vorschlagKurz, type Modus, type Nachricht, type ProtokollEintrag, type Schritt, type Tor, type Vorschlag } from "../lib/claudekern/lauf.ts";
 import { GRENZE_MAX, GRENZE_MIN, MODELLE_WAEHLBAR, PREISE, PREISE_STAND, eurText, type ModellId } from "../lib/claudekern/kosten.ts";
 import { schluesselEnde } from "../lib/claudekern/schluessel.ts";
-import { claudeAusfuehrer, type AkteZugang } from "./claude-werkzeuge";
+import { claudeAusfuehrer, type AkteZugang, type Rueckweg, type Schreiber } from "./claude-werkzeuge";
 import { prueflisteLaden } from "./wfpdf-kern";
 import { useMaskeProfile } from "./maske-profil-speicher";
-import { einstellungenLesen, einstellungenSchreiben, protokollLaden, protokollLeeren, protokollMerken, schluesselLaden, schluesselLoeschen, schluesselSpeichern, tagBuchen, tagLesen, type Einstellungen, type SchluesselStand } from "./claude-speicher";
+import { einstellungenLesen, einstellungenSchreiben, protokollLaden, protokollLeeren, protokollMerken, protokollNachtragen, schluesselLaden, schluesselLoeschen, schluesselSpeichern, tagBuchen, tagLesen, type Einstellungen, type SchluesselStand } from "./claude-speicher";
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
 type Beitrag =
@@ -27,13 +28,19 @@ type Beitrag =
   | { art: "claude"; text: string; hinweise: string[]; offen: string[] }
   | { art: "spur"; gelesen: string[] }
   | { art: "halt"; titel: string; grund: string }
-  | { art: "meldung"; text: string };
+  | { art: "meldung"; text: string }
+  | { art: "vorschlag"; v: Vorschlag; bereit: VorschlagBereit; auftrag: string; stand: KartenStand; meldung?: string };
+type KartenStand = "offen" | "laeuft" | "getan" | "verworfen" | "zurueck";
+const STAND_WORT: Record<KartenStand, string> = { offen: "offen", laeuft: "offen", getan: "bestätigt", verworfen: "verworfen", zurueck: "zurückgenommen" };
+const tagText = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
 type Anlass = { art: "grenze"; grund: "auftrag" | "tag"; eur: number } | { art: "gesundheit"; titel: string };
 type Rueckfrage = Anlass & { antworten: (ja: boolean) => void };
 
 const pseudo = () => (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym;
 /** Ohne Maske (offen): der Text bleibt, wie er ist. Platzhalter aus früheren Aufträgen des Gesprächs führt die Maske weiter zurück. */
 const OFFEN_TOR: Tor = { verdecken: (text, map) => ({ text, map, leck: null }), zurueck: (text) => ({ text, offen: [] }), pruefen: () => [] };
+/** Kurzwort je Modell für die Auswahl oben (Klaus 01.12.2026: die Wahl soll sichtbar sein – schwierige Aufgaben mit Opus). */
+const MODELL_WORT: Record<string, string> = { "claude-opus-5-5": "gründlich", "claude-sonnet-5-5": "ausgewogen", "claude-haiku-5-5": "günstig" };
 const zeit = (ms: number) => new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const zahl = (n: number) => n.toLocaleString("de-DE");
 const ORT_TEXT: Record<SchluesselStand["ort"], string> = {
@@ -48,10 +55,12 @@ function insFeld(el: HTMLTextAreaElement | HTMLInputElement, text: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, onNotice, onClose }: {
+export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, onNotice, onClose }: {
   seite: string; documents: LocalDocument[]; records: FamilyRecordUnion[]; profil: MaskeProfil; basic: boolean;
   zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
+  /** Schreibwege der Akte für bestätigte Vorschläge. Fehlen sie (kein Tresor offen), macht Claude keine Vorschläge. */
+  schreiber?: Schreiber;
   onNotice: (n: Notice) => void; onClose: () => void;
 }) {
   const profilOrt = useMaskeProfile(basic).ort;
@@ -68,7 +77,9 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   const [auftragEur, setAuftragEur] = useState<number | null>(null);
   const [heuteEur, setHeuteEur] = useState(() => tagLesen().eur);
   const [protokoll, setProtokoll] = useState<ProtokollEintrag[]>([]);
-  const gespraech = useRef<{ verlauf: Nachricht[]; map: Record<string, string>; kennungen: Kennungen }>({ verlauf: [], map: {}, kennungen: new Kennungen() });
+  const gespraech = useRef<{ verlauf: Nachricht[]; map: Record<string, string>; kennungen: Kennungen; vorschlaege: number }>({ verlauf: [], map: {}, kennungen: new Kennungen(), vorschlaege: 0 });
+  const rueckwege = useRef(new Map<string, Rueckweg>());
+  const schreibRef = useRef(schreiber); schreibRef.current = schreiber;
   const freigegeben = useRef(new Set<string>());
   const abbruch = useRef<AbortController | null>(null);
   const akte = useRef<AkteZugang>({ documents, records, readDocument }); akte.current = { documents, records, readDocument };
@@ -92,7 +103,42 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   };
   const schluesselWeg = () => { schluesselLoeschen(); setStand((s) => (s ? { ...s, schluessel: null } : s)); };
   const einstellen = (e: Einstellungen) => { setEinstellungen(e); einstellungenSchreiben(e); };
-  const neuesGespraech = () => { gespraech.current = { verlauf: [], map: {}, kennungen: new Kennungen() }; setBeitraege([]); setAuftragEur(null); };
+  // Das Modell gilt für ein ganzes Gespräch. Wer mittendrin wechselt, beginnt ein neues (die Akte bleibt, wie sie ist).
+  const modellWaehlen = (m: ModellId) => {
+    if (m === einstellungen.modell || laeuft) return;
+    const mitten = beitraege.length > 0;
+    einstellen({ ...einstellungen, modell: m });
+    if (mitten) { neuesGespraech(); onNotice({ kind: "info", text: `Neues Gespräch mit ${PREISE[m].name}.` }); }
+  };
+  const neuesGespraech = () => { gespraech.current = { verlauf: [], map: {}, kennungen: new Kennungen(), vorschlaege: 0 }; rueckwege.current.clear(); setBeitraege([]); setAuftragEur(null); };
+
+  // ── Vorschläge (K2): die EINZIGE Stelle, an der nach einem Vorschlag von Claude etwas in der Akte geändert wird. ──
+  const karte = (nr: string, neu: Partial<Extract<Beitrag, { art: "vorschlag" }>>) => setBeitraege((alt) => alt.map((b) => (b.art === "vorschlag" && b.v.nr === nr ? { ...b, ...neu } : b)));
+  const bestaetigen = async (b: Extract<Beitrag, { art: "vorschlag" }>) => {
+    const sch = schreibRef.current;
+    if (b.stand !== "offen" || !sch) return;
+    karte(b.v.nr, { stand: "laeuft", meldung: undefined });
+    try {
+      // Noch einmal gegen den Stand von jetzt prüfen: seit dem Vorschlag kann sich die Akte geändert haben.
+      const r = vorschlagAufloesen(b.v, akte.current.documents, gespraech.current.kennungen, sch.bereiche);
+      if (!r.ok) throw new Error(`${r.grund}${r.daten ? ` ${r.daten}` : ""}`);
+      const v = b.v, bereit = r.bereit;
+      const rueck = v.art === "termin" && bereit.art === "termin" ? await sch.termin({ art: v.wie, titel: v.titel, datum: v.datum, uhrzeit: v.uhrzeit, docId: bereit.docId })
+        : v.art === "notiz" ? await sch.notiz(v.text)
+        : v.art === "einordnen" && bereit.art === "einordnen" ? await sch.einordnen(bereit.docId, bereit.bereich, bereit.alt) : null;
+      rueckwege.current.set(v.nr, rueck);
+      karte(v.nr, { stand: "getan", bereit });
+      setProtokoll(await protokollNachtragen(b.auftrag, `${vorschlagKurz(v)} – bestätigt`));
+    } catch (e) { karte(b.v.nr, { stand: "offen", meldung: `Das ging nicht: ${e instanceof Error ? e.message : String(e)}` }); }
+  };
+  const verwerfen = (b: Extract<Beitrag, { art: "vorschlag" }>) => { if (b.stand === "offen") karte(b.v.nr, { stand: "verworfen", meldung: undefined }); };
+  const zuruecknehmen = async (b: Extract<Beitrag, { art: "vorschlag" }>) => {
+    const rueck = rueckwege.current.get(b.v.nr);
+    if (b.stand !== "getan" || !rueck) return;
+    karte(b.v.nr, { stand: "laeuft", meldung: undefined });
+    try { await rueck(); rueckwege.current.delete(b.v.nr); karte(b.v.nr, { stand: "zurueck" }); setProtokoll(await protokollNachtragen(b.auftrag, `${vorschlagKurz(b.v)} – zurückgenommen`)); }
+    catch (e) { karte(b.v.nr, { stand: "getan", meldung: `Rückgängig ging nicht: ${e instanceof Error ? e.message : String(e)}` }); }
+  };
 
   const senden = async () => {
     const text = frage.trim();
@@ -104,21 +150,27 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     setLaeuft(true); setFrage(""); setAuftragEur(0); anhaengen({ art: "du", text });
     try {
       const [{ claudeBote }, liste] = await Promise.all([import("./claude-bote"), prueflisteLaden()]);
-      const g = gespraech.current, tag = tagLesen();
+      const g = gespraech.current, tag = tagLesen(), sch = schreibRef.current;
+      const bereit = new Map<string, VorschlagBereit>();
+      const frueher = beitraege.filter((b): b is Extract<Beitrag, { art: "vorschlag" }> => b.art === "vorschlag").map((b) => `${b.v.nr} ${STAND_WORT[b.stand]}`).join(", ");
       const gemeldet = new Set<string>();
       const aufSchritt = (s: Schritt) => { for (const x of s.gesperrt) if (!gemeldet.has(x.kennung)) { gemeldet.add(x.kennung); anhaengen({ art: "halt", titel: x.titel, grund: x.grund }); } };
       const r = await auftragFahren({
         bote: claudeBote(stand.schluessel), modell: einstellungen.modell, modus, verlauf: g.verlauf, map: g.map, frage: text,
-        lage: `Heute: ${new Date().toISOString().slice(0, 10)} · Geöffnete Seite der App: ${seite}`,
+        lage: `Heute: ${new Date().toISOString().slice(0, 10)} · Geöffnete Seite der App: ${seite}${frueher ? ` · Deine Vorschläge bisher: ${frueher}` : ""}`,
         ausfuehrer: claudeAusfuehrer(() => akte.current, g.kennungen, (titel) => fragen({ art: "gesundheit", titel }), freigegeben.current),
         tor: p ? claudeTor(p, profil) : OFFEN_TOR, anweisung: anweisungPruefer(liste),
         grenzeAuftragEur: einstellungen.grenzen.jeAuftragEur, tagRestEur: einstellungen.grenzen.jeTagEur - tag.eur,
         weiter: (grund, eur) => fragen({ art: "grenze", grund, eur }), aufSchritt, signal: ab.signal,
+        // Prüft nur; geändert wird erst in bestaetigen().
+        vorschlagPruefen: sch ? (v) => { const u = vorschlagAufloesen(v, akte.current.documents, g.kennungen, sch.bereiche); if (u.ok) bereit.set(v.nr, u.bereit); return u.ok ? { ok: true } : u; } : undefined,
+        vorschlagZahl: g.vorschlaege,
       });
-      gespraech.current = { ...g, verlauf: r.verlauf, map: r.map };
+      gespraech.current = { ...g, verlauf: r.verlauf, map: r.map, vorschlaege: g.vorschlaege + r.vorschlaege.length };
       const s = spur(r.protokoll.schritte);
       if (s.gelesen.length) anhaengen({ art: "spur", gelesen: s.gelesen });
       if (r.antwort) anhaengen({ art: "claude", text: r.antwort, hinweise: r.hinweise, offen: r.offen });
+      for (const v of r.vorschlaege) { const b = bereit.get(v.nr); if (b) anhaengen({ art: "vorschlag", v, bereit: b, auftrag: r.protokoll.id, stand: "offen" }); }
       if (r.meldung) anhaengen({ art: "meldung", text: r.meldung });
       setAuftragEur(r.protokoll.eur);
       if (r.kosten.aufrufe > 0) setHeuteEur(tagBuchen(r.protokoll.eur).eur);
@@ -142,15 +194,20 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
         <button type="button" className="cl-knopf cl-rund" onClick={() => setHilfe((h) => !h)} aria-expanded={hilfe} aria-label="Erklärung zu Maske und offen" data-claude-hilfe>?</button>
       </span>
     </div>
-    <div className="cl-schalter" role="group" aria-label="Was Claude sieht">
-      <button type="button" aria-pressed={modus === "maske"} disabled={laeuft} onClick={() => setModus("maske")} data-claude-modus="maske">durch die Maske</button>
-      <button type="button" aria-pressed={modus === "offen"} disabled={laeuft} onClick={() => setModus("offen")} data-claude-modus="offen">offen</button>
+    <div className="cl-wahlzeile">
+      <div className="cl-schalter" role="group" aria-label="Was Claude sieht">
+        <button type="button" aria-pressed={modus === "maske"} disabled={laeuft} onClick={() => setModus("maske")} data-claude-modus="maske">durch die Maske</button>
+        <button type="button" aria-pressed={modus === "offen"} disabled={laeuft} onClick={() => setModus("offen")} data-claude-modus="offen">offen</button>
+      </div>
+      <select className="cl-modell" value={einstellungen.modell} disabled={laeuft} onChange={(e) => modellWaehlen(e.target.value as ModellId)} aria-label="Modell" data-claude-modell-oben>
+        {MODELLE_WAEHLBAR.map((m) => <option key={m} value={m}>{PREISE[m].name} · {MODELL_WORT[m] || ""}</option>)}</select>
     </div>
     {hilfe && <div className="cl-hilfe" data-claude-hilfe-text><ul>
       <li>„durch die Maske“: Namen und Nummern gehen verdeckt hinaus und kommen auf dem Gerät zurück.</li>
       <li>„offen“: Claude sieht den Text, wie er ist. Gilt für einen Auftrag, danach steht wieder die Maske.</li>
-      <li>Claude sieht nur nach und ändert nichts.</li>
+      <li>Claude sieht nach und schlägt vor. Geändert wird erst, wenn du an der Karte bestätigst.</li>
       <li>Was Warnungen trägt oder nicht geprüft ist, geht nicht hinaus. Gesundheit nur nach deinem Ja.</li>
+      <li>Modell: Opus 5.5 für Schwieriges (am teuersten), Sonnet 5.5 dazwischen, Haiku 5.5 für Einfaches (am günstigsten). Ein Wechsel beginnt ein neues Gespräch.</li>
       <li>Kosten: gerechnet aus der Antwort von Anthropic (Preisliste vom {PREISE_STAND.split("-").reverse().join(".")}), ein Dollar zählt wie ein Euro. Es gilt die Rechnung von Anthropic.</li>
     </ul></div>}
   </>;
@@ -181,6 +238,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
         : b.art === "spur" ? <div key={i} className="cl-spur" data-claude-spur>Gelesen: {b.gelesen.join(" · ")}</div>
         : b.art === "halt" ? <div key={i} className="cl-spur cl-halt" data-claude-halt>Nicht gelesen: „{b.titel}“ – {b.grund}</div>
         : b.art === "meldung" ? <div key={i} className="cl-spur cl-halt" data-claude-meldung>{b.text}</div>
+        : b.art === "vorschlag" ? <VorschlagKarte key={i} b={b} gesperrt={laeuft} kannZurueck={Boolean(rueckwege.current.get(b.v.nr))} onJa={() => void bestaetigen(b)} onNein={() => verwerfen(b)} onZurueck={() => void zuruecknehmen(b)}/>
         : <div key={i} className="cl-claude" data-claude-antwort>
             <div className="cl-text">{b.text}</div>
             {b.hinweise.length > 0 && <ul className="cl-liste fine-print" data-claude-hinweise>{b.hinweise.slice(0, 6).map((h, j) => <li key={j}>{h}</li>)}</ul>}
@@ -231,15 +289,47 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
         <div>Schlüssel: <code>{schluesselEnde(stand.schluessel)}</code> <button type="button" className="cl-knopf" onClick={schluesselWeg} disabled={laeuft} data-claude-schluessel-weg>Entfernen</button></div>
         <p className="fine-print" data-claude-ort={stand.ort}>{ORT_TEXT[stand.ort]}</p>
         <label>Modell
-          <select value={einstellungen.modell} disabled={laeuft || beitraege.length > 0} onChange={(e) => einstellen({ ...einstellungen, modell: e.target.value as ModellId })} data-claude-modell>
+          <select value={einstellungen.modell} disabled={laeuft} onChange={(e) => modellWaehlen(e.target.value as ModellId)} data-claude-modell>
             {MODELLE_WAEHLBAR.map((m) => <option key={m} value={m}>{PREISE[m].name}</option>)}</select></label>
-        {beitraege.length > 0 && <p className="fine-print">Das Modell lässt sich für ein neues Gespräch ändern.</p>}
+        {beitraege.length > 0 && <p className="fine-print">Ein anderes Modell beginnt ein neues Gespräch.</p>}
         <label>Grenze je Auftrag (€)
           <input type="number" inputMode="decimal" min={GRENZE_MIN} max={GRENZE_MAX} step={0.05} value={einstellungen.grenzen.jeAuftragEur} disabled={laeuft} onChange={(e) => einstellen({ ...einstellungen, grenzen: { ...einstellungen.grenzen, jeAuftragEur: Number(e.target.value) } })} data-claude-grenze-auftrag/></label>
         <label>Grenze je Tag (€)
           <input type="number" inputMode="decimal" min={GRENZE_MIN} max={GRENZE_MAX} step={0.5} value={einstellungen.grenzen.jeTagEur} disabled={laeuft} onChange={(e) => einstellen({ ...einstellungen, grenzen: { ...einstellungen.grenzen, jeTagEur: Number(e.target.value) } })} data-claude-grenze-tag/></label>
       </div>
     </details>
+  </div>;
+}
+
+/** Karte zu einem Vorschlag von Claude. Erst „Bestätigen“ ändert etwas; danach gibt es „Rückgängig“. */
+function VorschlagKarte({ b, gesperrt, kannZurueck, onJa, onNein, onZurueck }: {
+  b: Extract<Beitrag, { art: "vorschlag" }>; gesperrt: boolean; kannZurueck: boolean; onJa: () => void; onNein: () => void; onZurueck: () => void;
+}) {
+  const v = b.v, bereit = b.bereit;
+  const sorte = v.art === "termin" ? (v.wie === "frist" ? "Frist" : "Aufgabe") : v.art === "notiz" ? "Notiz" : "Einordnen";
+  const kopf = b.stand === "getan" ? `Erledigt · ${sorte}` : b.stand === "verworfen" ? `Verworfen · ${sorte}` : b.stand === "zurueck" ? `Zurückgenommen · ${sorte}` : `Vorschlag · ${sorte}`;
+  return <div className={`cl-karte ${b.stand === "getan" ? "getan" : ""} ${b.stand === "verworfen" || b.stand === "zurueck" ? "blass" : ""}`} data-claude-vorschlag={v.nr} data-claude-vorschlag-art={v.art} data-claude-vorschlag-stand={b.stand}>
+    <div className="cl-karte-titel">{kopf}</div>
+    {v.art === "termin" && <dl className="cl-dl">
+      <dt>Was</dt><dd>{v.titel}</dd>
+      <dt>Wann</dt><dd>{tagText(v.datum)}{v.uhrzeit ? `, ${v.uhrzeit} Uhr` : ""}</dd>
+      {bereit.art === "termin" && bereit.docTitel && <><dt>Zu</dt><dd>{bereit.docTitel}</dd></>}
+    </dl>}
+    {v.art === "notiz" && <div className="cl-brief">{v.text}</div>}
+    {v.art === "einordnen" && bereit.art === "einordnen" && <dl className="cl-dl">
+      <dt>Unterlage</dt><dd>{bereit.docTitel}</dd>
+      <dt>Bisher</dt><dd>{bereit.alt || "ohne Bereich"}</dd>
+      <dt>Neu</dt><dd>{bereit.bereich}</dd>
+    </dl>}
+    {b.meldung && <p className="cl-halt" data-claude-vorschlag-meldung>{b.meldung}</p>}
+    {(b.stand === "offen" || b.stand === "laeuft") && <div className="cl-taten">
+      <button type="button" className="cl-knopf cl-ja" disabled={gesperrt || b.stand === "laeuft"} onClick={onJa} data-claude-vorschlag-ja>Bestätigen</button>
+      <button type="button" className="cl-knopf" disabled={gesperrt || b.stand === "laeuft"} onClick={onNein} data-claude-vorschlag-nein>Verwerfen</button>
+    </div>}
+    {b.stand === "getan" && <div className="cl-taten">
+      <span className="cl-ort">{v.art === "termin" ? "Steht in „Mein Kalender“." : v.art === "notiz" ? "Steht im Tagebuch." : "Bereich geändert."}</span>
+      {kannZurueck && <button type="button" className="cl-knopf" disabled={gesperrt} onClick={onZurueck} data-claude-vorschlag-zurueck>Rückgängig</button>}
+    </div>}
   </div>;
 }
 
@@ -254,7 +344,7 @@ function ProtokollZeilen({ e }: { e: ProtokollEintrag }) {
       {e.platzhalter.length > 0 && <> ({e.platzhalter.slice(0, 4).map((t) => <span key={t} className="cl-maske-wort">{t}</span>)}{e.platzhalter.length > 4 ? " …" : ""})</>}
       {texte.length > 0 && <details data-claude-p-text><summary>Text ansehen</summary>{texte.map((x, i) => <pre key={i} className="cl-hinaus">{x.hinaus}</pre>)}</details>}</li>
     {s.gesperrt.length > 0 && <li className="cl-halt" data-claude-p-gesperrt>Nicht hinausgegangen: {s.gesperrt.map((g) => `„${g.titel}“ (${g.grund})`).join(" · ")}</li>}
-    <li>Vorschläge: {e.vorschlaege} · geändert: nichts</li>
+    <li data-claude-p-vorschlaege>Vorschläge: {e.vorschlaege} · geändert: {e.geaendert?.length ? e.geaendert.join(" · ") : "nichts"}</li>
     <li data-claude-p-kosten>Modell und Kosten: {PREISE[e.modell]?.name || e.modell} · {e.kosten.aufrufe} {e.kosten.aufrufe === 1 ? "Anfrage" : "Anfragen"} · {zahl(e.kosten.ein + e.kosten.cacheLesen + e.kosten.cacheSchreiben)} Token hinein, {zahl(e.kosten.aus)} heraus · {eurText(e.eur)}{e.kosten.sicher ? "" : " (Modell ohne Preis in der Liste, hoch angesetzt)"}</li>
     {e.meldung && <li>{e.meldung}</li>}
   </ul>;

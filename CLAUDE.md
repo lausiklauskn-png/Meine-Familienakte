@@ -52,7 +52,30 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   ohne Antwort greift der Rückfall des Anbieters auf ein anderes Modell (`fallbacks: "default"`, nicht bei Haiku) · Landkarte, Hilfe,
   `lib/app-stand.ts`, `lib/fassungen.ts` nicht nachgezogen · Datenschutzseite trägt eine neue Zeile (Klaus' Ja offen).
 
-**Plan Claude-Zugang (Klaus 01.12.2026; K1 gebaut, siehe oben):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
+**Vorschläge von Claude (K2, Bausitzung 01.12.2026; im selben PR #274, nicht ausgegeben):**
+- Drei weitere Werkzeuge im Kern (`lib/claudekern/werkzeuge.ts`, Liste `VORSCHLAG`): `termin_vorschlagen` (Frist oder Aufgabe, Tag als
+  JJJJ-MM-TT, Uhrzeit und Unterlage freiwillig), `notiz_vorschlagen`, `einordnen_vorschlagen`. **Der Kern führt sie nicht aus:** aus
+  einem Aufruf wird ein Eintrag in `Ergebnis.vorschlaege` (nur bei „fertig“; höchstens 5 je Auftrag; mit Maske kommen die echten Angaben
+  vorher zurück, erfundene Platzhalter werden abgewiesen). Die App prüft jeden Vorschlag gegen die Akte, ohne etwas zu ändern
+  (`vorschlagAufloesen` in `lib/claude-akte.ts`: Kennung bekannt, Bereich vorhanden – Claude erfindet keinen –, nichts aus Gesundheit
+  heraus). Feste Sätze der App gehen lesbar hinaus (`grund`), Angaben aus der Akte nur durch die Maske (`daten`).
+- **Geändert wird an genau einer Stelle:** `bestaetigen()` in `app/claude-chat.tsx`, ausgelöst vom Tipp auf „Bestätigen“ an der Karte
+  (`VorschlagKarte`: Vorschlag · Frist/Aufgabe/Notiz/Einordnen → Erledigt mit „Rückgängig“, oder Verworfen). Die Schreibwege reicht
+  `app/health-portal.tsx` herein (`Schreiber`: `createLocalScheduleBundle`, `createLocalMemoryBundle`, `dokumenteBereichSetzen`, Quelle
+  „Vorschlag von Claude, bestätigt“); Rückgängig = Termin in den Papierkorb, Notiz löschen, alter Bereich. Ohne offenen Tresor keine
+  Vorschläge. Claude erfährt in der nächsten Frage nur „V1 bestätigt, V2 verworfen …“. Das Protokoll nennt Vorschläge und was bestätigt
+  oder zurückgenommen wurde (`protokollNachtragen`).
+- Proben: `run-claudekern-tests` 82, `run-claude-akte-tests` 22, UI `claude-vorschlag` 10 (neu; liest über Claudes eigene Suche, ob
+  etwas in der Akte steht), `claude-chat` 13, `claude-schluessel` 6; gestellte Schnittstelle in `tests/ui/_claude.mjs`. Gegenproben von
+  Hand: Kern/Akte 15/15 rot, Oberfläche 3/3 rot (Karte bestätigt sich nicht von selbst, Rückgängig nimmt zurück, Verwerfen trägt nichts ein).
+- **Modellwahl oben (Klaus 01.12.: „eine Auswahl lassen … Opus 5.5 für schwierigere Aufgaben“):** neben dem Schalter steht die Auswahl
+  Opus 5.5 · gründlich / Sonnet 5.5 · ausgewogen / Haiku 5.5 · günstig (`modellWaehlen`); ein Wechsel mitten im Gespräch beginnt ein
+  neues. Ab Werk Opus 5.5 – ob ein günstigeres Modell die Vorgabe wird, entscheidet Klaus.
+- **Benannte Grenzen:** ein Termin geht nicht in den verbundenen Kalender und trägt keine Erinnerung (im Stift nachtragen) · „Rückgängig“
+  gilt, solange das Fenster offen ist · Vorschläge für Person, Absender, Vorgang gibt es nicht · die Maske hält auch erfundene Titel für
+  Namen (Claude sieht dann ⟦NAME-n⟧; auf der Karte steht der echte Text) · nicht am Gerät, nicht gegen die echte Schnittstelle.
+
+**Plan Claude-Zugang (Klaus 01.12.2026; K1 und K2 gebaut, siehe oben):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
 (Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor),
 dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Große Dateien: verschlüsseltes Lager als Release-Anhang in einem privaten Repo. Daten nie unverschlüsselt in ein Repo, Schlüssel nie in ein Repo. Kurze Wege für Mail über das ✦-Fenster (M1–M4). Entschieden: zuerst der API-Schlüssel; Vorschau `docs/vorschau/sternchen-fenster-claude.html` (Klaus 01.12.: „passt so“). Dazu (letzte Idee): Familienakte und Private Brain Pro bekommen die API-Variante, verbunden über das gemeinsame Postfach im Pro-Tresor („Gibt es Post?“), Brief an die Bausitzung aus „App ändern“. [Plan mit Stufen K0–K7, M1–M4, M3a, V1–V4, S0–S3, L1–L2 und Fragen F1–F10](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md); Abschluss und Startauftrag: `BRIEF_ABSCHLUSS_2026-12-01_PLAN-CLAUDE-ZUGANG.md`.
 

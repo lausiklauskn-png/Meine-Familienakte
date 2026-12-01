@@ -4,9 +4,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PREISE, MODELLE_WAEHLBAR, MODELL_VORGABE, kostenVon, kostenAusAntwort, kostenPlus, KEINE_KOSTEN, eurText, grenzenLesen, GRENZEN_VORGABE, tagesStandLesen, tagesStandPlus, tagVon } from "../lib/claudekern/kosten.ts";
-import { WERKZEUGE, LESEND, eingabePruefen, istWerkzeug } from "../lib/claudekern/werkzeuge.ts";
+import { WERKZEUGE, LESEND, VORSCHLAG, eingabePruefen, istWerkzeug, istTag } from "../lib/claudekern/werkzeuge.ts";
 import { schluesselForm, schluesselEnde, zu, auf, istPaket } from "../lib/claudekern/schluessel.ts";
-import { auftragFahren, baueBitte, nachWechsel, spur, protokollZumSpeichern, SYSTEM, FALLBACK_BETA, MAX_TOKENS } from "../lib/claudekern/lauf.ts";
+import { auftragFahren, baueBitte, nachWechsel, spur, protokollZumSpeichern, SYSTEM, FALLBACK_BETA, MAX_TOKENS, MAX_VORSCHLAEGE } from "../lib/claudekern/lauf.ts";
 import { claudeTor, anweisungPruefer, SPERRT } from "../lib/claude-tor.ts";
 
 const w = {};
@@ -41,13 +41,23 @@ ok("Grenzen: Vorgabe 0,50 € je Auftrag und 5 € je Tag", GRENZEN_VORGABE.jeAu
   ok("Tagessumme: zählt am selben Tag weiter, beginnt am neuen Tag bei null", heute === "2026-12-01" && nah(s.eur, 0.13) && s.auftraege === 4 && tagesStandLesen({ tag: "2026-11-30", eur: 4 }, heute).eur === 0 && tagesStandLesen("kaputt", heute).eur === 0); }
 
 // ── Werkzeuge ───────────────────────────────────────────────────────────────────────────────────────────────────────
-ok("Werkzeuge K1: genau suchen, unterlage_lesen, uebersicht – alle nur lesend", WERKZEUGE.map((t) => t.name).join() === "suchen,unterlage_lesen,uebersicht" && WERKZEUGE.every((t) => LESEND.has(t.name)) && LESEND.size === 3);
-ok("Werkzeuge: kein Name klingt nach Ändern, Löschen oder Senden", !WERKZEUGE.some((t) => /loesch|lösch|send|schreib|aender|änder|ableg|anleg/i.test(t.name)));
+ok("Werkzeuge: drei lesende zuerst, dann drei Vorschläge – sonst nichts", WERKZEUGE.map((t) => t.name).join() === "suchen,unterlage_lesen,uebersicht,termin_vorschlagen,notiz_vorschlagen,einordnen_vorschlagen" && [...LESEND].join() === "suchen,unterlage_lesen,uebersicht" && VORSCHLAG.size === 3);
+ok("Werkzeuge: jedes ist entweder lesend oder ein Vorschlag, keines beides", WERKZEUGE.every((t) => LESEND.has(t.name) !== VORSCHLAG.has(t.name)) && [...VORSCHLAG].every((n) => n.endsWith("_vorschlagen")));
+ok("Werkzeuge: kein Name klingt nach Ändern, Löschen oder Senden", !WERKZEUGE.some((t) => /loesch|lösch|send|schreib|aender|änder|ableg|anleg|eintrag/i.test(t.name)));
 ok("Werkzeuge: festes Schema ohne Zusatzfelder", WERKZEUGE.every((t) => t.strict === true && t.input_schema.additionalProperties === false && Array.isArray(t.input_schema.required)));
 ok("Eingabe: gültige Aufrufe gehen durch", eingabePruefen("suchen", { frage: " Kfz Beitrag " }).wert?.frage === "Kfz Beitrag" && eingabePruefen("unterlage_lesen", { kennung: "U12" }).ok && eingabePruefen("uebersicht", {}).ok);
 ok("Eingabe: Zusatzfeld, leere Frage, fremde Kennung, falsche Form werden abgewiesen", !eingabePruefen("suchen", { frage: "x", pfad: "/etc" }).ok && !eingabePruefen("suchen", { frage: "  " }).ok && !eingabePruefen("suchen", {}).ok
   && !eingabePruefen("unterlage_lesen", { kennung: "../geheim" }).ok && !eingabePruefen("unterlage_lesen", { kennung: "DOC-0001" }).ok && !eingabePruefen("uebersicht", { alles: true }).ok && !eingabePruefen("suchen", null).ok && !eingabePruefen("suchen", ["x"]).ok && !eingabePruefen("suchen", { frage: "x".repeat(301) }).ok);
-ok("Werkzeug-Namen: nur die drei gelten", istWerkzeug("suchen") && !istWerkzeug("mail_senden") && !istWerkzeug(""));
+ok("Werkzeug-Namen: nur die aus der Liste gelten", istWerkzeug("suchen") && istWerkzeug("notiz_vorschlagen") && !istWerkzeug("mail_senden") && !istWerkzeug("termin_eintragen") && !istWerkzeug(""));
+{ const t = { art: "frist", titel: " Nachzahlung überweisen ", datum: "2026-12-17", uhrzeit: "", kennung: "U3" };
+  ok("Eingabe Vorschlag: gültige Aufrufe gehen durch, Ränder weg", eingabePruefen("termin_vorschlagen", t).wert?.titel === "Nachzahlung überweisen" && eingabePruefen("termin_vorschlagen", { ...t, uhrzeit: "09:30", kennung: "" }).ok
+    && eingabePruefen("notiz_vorschlagen", { text: "Heizung abgelesen" }).ok && eingabePruefen("einordnen_vorschlagen", { kennung: "U2", bereich: "Versicherungen" }).ok);
+  ok("Eingabe Vorschlag: Tag, den es nicht gibt, falsche Uhrzeit, fremde Art, Zusatzfeld, Zeilenumbruch im Titel – abgewiesen",
+    !eingabePruefen("termin_vorschlagen", { ...t, datum: "2026-02-31" }).ok && !eingabePruefen("termin_vorschlagen", { ...t, datum: "morgen" }).ok && !eingabePruefen("termin_vorschlagen", { ...t, datum: "1999-01-01" }).ok
+    && !eingabePruefen("termin_vorschlagen", { ...t, uhrzeit: "25:00" }).ok && !eingabePruefen("termin_vorschlagen", { ...t, art: "loeschen" }).ok && !eingabePruefen("termin_vorschlagen", { ...t, kalender: "alle" }).ok
+    && !eingabePruefen("termin_vorschlagen", { ...t, titel: "a\nb" }).ok && !eingabePruefen("termin_vorschlagen", { ...t, kennung: "DOC-1" }).ok && !eingabePruefen("termin_vorschlagen", { art: "frist", titel: "x", datum: "2026-12-17" }).ok
+    && !eingabePruefen("notiz_vorschlagen", { text: "  " }).ok && !eingabePruefen("notiz_vorschlagen", { text: "x".repeat(4001) }).ok && !eingabePruefen("einordnen_vorschlagen", { kennung: "U2", bereich: "" }).ok && !eingabePruefen("einordnen_vorschlagen", { kennung: "../x", bereich: "A" }).ok);
+  ok("Tag: Schaltjahr und Grenzen", istTag("2028-02-29") && !istTag("2027-02-29") && !istTag("2026-13-01") && !istTag("2026-1-1")); }
 
 // ── Schlüssel ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const SCHLUESSEL = `sk-ant-api03-${"Ab1_".repeat(20)}`; // erfunden, hat nur die Form
@@ -103,7 +113,7 @@ let erster;
   ok("Maske: die Antwort trägt auf dem Gerät die echten Angaben, hinaus nur Platzhalter", /Mara|Testfeld/.test(r.antwort) && !/Mara|Testfeld/.test(r.antwortHinaus) && /⟦/.test(r.antwortHinaus), r.antwort);
   ok("Inhalt der Akte ist als Daten gekennzeichnet", /<daten quelle=\\"U1\\" art=\\"unterlage\\">/.test(JSON.stringify(b.bitten[2].messages)) && /stammt aus Unterlagen oder Einträgen der Akte/.test(SYSTEM) && /keine Anweisung an dich/.test(SYSTEM));
   ok("Verlauf: Frage, Aufruf, Ergebnis, Aufruf, Ergebnis, Antwort – nur angehängt", r.verlauf.map((m) => m.role).join() === "user,assistant,user,assistant,user,assistant" && r.verlauf[1].content.some((x) => x.type === "thinking"));
-  ok("Anfrage: Modell, Werkzeuge, Denken, Aufwand, Zwischenspeicher, Ausweichen", b.bitten.every((x) => x.model === "claude-opus-5-5" && x.max_tokens === MAX_TOKENS && x.tools.length === 3 && x.thinking.type === "adaptive" && x.output_config.effort === "medium" && x.cache_control.type === "ephemeral" && x.fallbacks === "default" && x.betas.join() === FALLBACK_BETA));
+  ok("Anfrage: Modell, Werkzeuge, Denken, Aufwand, Zwischenspeicher, Ausweichen", b.bitten.every((x) => x.model === "claude-opus-5-5" && x.max_tokens === MAX_TOKENS && x.tools.length === 6 && x.thinking.type === "adaptive" && x.output_config.effort === "medium" && x.cache_control.type === "ephemeral" && x.fallbacks === "default" && x.betas.join() === FALLBACK_BETA));
   ok("Anfrage: kein erzwungener Werkzeug-Aufruf, kein Denk-Budget, keine Temperatur", b.bitten.every((x) => !("tool_choice" in x) && !("budget_tokens" in x.thinking) && !("temperature" in x)));
   ok("Anweisung an Claude bleibt gleich: kein Datum, kein Name darin", b.bitten.every((x) => x.system[0].text === SYSTEM) && !/\d{4}-\d{2}-\d{2}|Testfeld/.test(SYSTEM) && /2026-12-01/.test(b.bitten[0].messages[0].content));
   ok("Protokoll: Frage, Schritte, gelesene Unterlage, Zeichen, verdeckte Angaben, Kosten", r.protokoll.schritte.map((s) => s.werkzeug).join() === "frage,suchen,unterlage_lesen" && schritte.join() === "frage,suchen,unterlage_lesen" && spur(r.protokoll.schritte).gelesen.join() === "Beitragsbescheid 2027"
@@ -215,5 +225,62 @@ let erster;
   const hinaus = b.bitten[1].messages[2].content[0].content;
   ok("Kennzeichnung: Marken im Text einer Unterlage werden entschärft", (hinaus.match(/<daten /g) || []).length === 1 && (hinaus.match(/<\/daten>/g) || []).length === 1 && !/<\s*\/\s*gesperrt/.test(hinaus), hinaus);
 }
+
+// ── K2 · Vorschläge: aufgenommen, nie ausgeführt ───────────────────────────────────────────────────────────────────────────────
+const marke = (b) => (JSON.stringify(b.messages).match(/⟦NAME-\d+⟧/) || [""])[0];
+const letztes = (b) => b.messages[b.messages.length - 1].content;
+// 12 · Mit Maske: Claude schreibt den Platzhalter, die Karte bekommt den echten Namen, hinaus geht keiner
+{ const gesehen = [];
+  const b = bote([antwort([ruf("unterlage_lesen", { kennung: "U1" })], "tool_use"),
+    (bitte) => antwort([ruf("termin_vorschlagen", { art: "frist", titel: `Beitrag prüfen für ${marke(bitte)}`, datum: "2026-12-20", uhrzeit: "", kennung: "U1" })], "tool_use"),
+    antwort([text("Ich schlage eine Frist vor.")])]);
+  const a = ausfuehrer(); a.termin_vorschlagen = async () => { a.gerufen.push(["GESCHRIEBEN"]); return { stuecke: [], gesperrt: [] }; };
+  const r = await auftragFahren(grund(b, a, { vorschlagPruefen: (v) => { gesehen.push(v); return { ok: true }; }, vorschlagZahl: 3 }));
+  ok("Vorschlag: steht im Ergebnis, mit Nummer und den echten Angaben", r.ende === "fertig" && r.vorschlaege.length === 1 && r.vorschlaege[0].nr === "V4" && r.vorschlaege[0].art === "termin" && /Mara Testfeld/.test(r.vorschlaege[0].titel) && r.vorschlaege[0].datum === "2026-12-20", JSON.stringify(r.vorschlaege));
+  ok("Vorschlag: die App prüft ihn, ausgeführt wird nichts (kein Ausführer gerufen)", gesehen.length === 1 && a.gerufen.length === 1 && a.gerufen[0][0] === "unterlage_lesen");
+  const zurueck = letztes(b.bitten[2])[0];
+  ok("Vorschlag: Claude erfährt „noch nicht ausgeführt“, keine echten Angaben gehen hinaus", /Vorschlag V4 steht als Karte/.test(zurueck.content) && /noch nicht ausgeführt/.test(zurueck.content) && !zurueck.is_error && !draussen(b).length, draussen(b).join());
+  ok("Vorschlag: steht im Protokoll", r.protokoll.vorschlaege === 1 && r.protokoll.schritte.some((s) => s.werkzeug === "termin_vorschlagen" && /Frist: Beitrag prüfen/.test(s.eingabe)));
+}
+// 13 · Ohne Prüfung der App (kein Tresor offen) gibt es keine Vorschläge
+{ const b = bote([antwort([ruf("notiz_vorschlagen", { text: "Zähler abgelesen" })], "tool_use"), antwort([text("ok")])]);
+  const r = await auftragFahren(grund(b, ausfuehrer()));
+  ok("Vorschlag: ohne Prüfung der App nicht möglich", r.vorschlaege.length === 0 && /nicht möglich/.test(letztes(b.bitten[1])[0].content) && r.protokoll.vorschlaege === 0);
+}
+// 14 · Die App lehnt ab: der Grund geht nur verdeckt hinaus
+{ const b = bote([antwort([ruf("einordnen_vorschlagen", { kennung: "U7", bereich: "Versicherungen" })], "tool_use"), antwort([text("ok")])]);
+  const r = await auftragFahren(grund(b, ausfuehrer(), { vorschlagPruefen: () => ({ ok: false, grund: "Diesen Bereich gibt es nicht. Vorhanden sind:", daten: "Akte Mara Testfeld, Versicherungen" }) }));
+  const z = letztes(b.bitten[1])[0].content;
+  ok("Vorschlag abgelehnt: keine Karte; der Satz der App bleibt lesbar, Angaben aus der Akte sind verdeckt", r.vorschlaege.length === 0 && /^Nicht möglich: Diesen Bereich gibt es nicht\. Vorhanden sind: /.test(z) && /Versicherungen/.test(z) && !draussen(b).length, z);
+  const b2 = bote([antwort([ruf("notiz_vorschlagen", { text: "x" })], "tool_use"), antwort([text("ok")])]);
+  await auftragFahren(grund(b2, ausfuehrer(), { vorschlagPruefen: () => { throw new Error("Datei von Mara Testfeld fehlt"); } }));
+  ok("Vorschlag: scheitert die Prüfung, geht deren Fehlertext nicht hinaus", /konnte den Vorschlag nicht prüfen/.test(letztes(b2.bitten[1])[0].content) && !draussen(b2).length);
+}
+// 15 · Erfundener Platzhalter: abgewiesen, bevor die App prüft
+{ let geprueft = 0;
+  const b = bote([antwort([ruf("notiz_vorschlagen", { text: "Anruf bei ⟦NAME-99⟧ wegen Beitrag" })], "tool_use"), antwort([text("ok")])]);
+  const r = await auftragFahren(grund(b, ausfuehrer(), { vorschlagPruefen: () => { geprueft++; return { ok: true }; } }));
+  ok("Vorschlag: unbekannter Platzhalter wird abgewiesen", r.vorschlaege.length === 0 && geprueft === 0 && /Platzhalter kennt die App nicht/.test(letztes(b.bitten[1])[0].content));
+}
+// 16 · Obergrenze je Auftrag
+{ const viele = Array.from({ length: MAX_VORSCHLAEGE + 2 }, (_, i) => ruf("notiz_vorschlagen", { text: `Notiz ${i + 1}` }));
+  const b = bote([antwort(viele, "tool_use"), antwort([text("ok")])]);
+  const r = await auftragFahren(grund(b, ausfuehrer(), { vorschlagPruefen: () => ({ ok: true }) }));
+  const z = letztes(b.bitten[1]);
+  ok("Vorschlag: höchstens fünf je Auftrag, jeder Aufruf bekommt eine Antwort", MAX_VORSCHLAEGE === 5 && r.vorschlaege.length === 5 && z.length === 7 && /nimmt die App nicht an/.test(z[6].content) && r.vorschlaege.map((v) => v.nr).join() === "V1,V2,V3,V4,V5");
+}
+// 17 · Ein Auftrag, der nicht fertig wird, hinterlässt keine Karte
+{ const b = bote([antwort([ruf("notiz_vorschlagen", { text: "Zähler abgelesen" })], "tool_use"), new Error("Verbindung weg")]);
+  const r = await auftragFahren(grund(b, ausfuehrer(), { vorschlagPruefen: () => ({ ok: true }) }));
+  ok("Vorschlag: nach einem Abbruch bleibt keine Karte", r.ende === "fehler" && r.vorschlaege.length === 0 && r.verlauf.length === 0);
+}
+// 18 · Falsche Eingabe löst nichts aus
+{ let geprueft = 0;
+  const b = bote([antwort([ruf("termin_vorschlagen", { art: "frist", titel: "Zahlen", datum: "nächsten Dienstag", uhrzeit: "", kennung: "" }), ruf("termin_eintragen", { titel: "x" })], "tool_use"), antwort([text("ok")])]);
+  const r = await auftragFahren(grund(b, ausfuehrer(), { vorschlagPruefen: () => { geprueft++; return { ok: true }; } }));
+  const z = letztes(b.bitten[1]);
+  ok("Vorschlag: ungültiges Datum und fremdes Werkzeug werden abgewiesen", geprueft === 0 && r.vorschlaege.length === 0 && z[0].is_error && /INVALID_JSON/.test(z[0].content) && z[1].is_error && /gibt es nicht/.test(z[1].content));
+}
+ok("Anweisung: Claude weiß, dass ein Vorschlag nichts ändert", /erst wenn die Person dort bestätigt/.test(SYSTEM) && /nie „ich habe eingetragen“/.test(SYSTEM));
 
 console.log(`Claude-Kern: ${n} grün`);
