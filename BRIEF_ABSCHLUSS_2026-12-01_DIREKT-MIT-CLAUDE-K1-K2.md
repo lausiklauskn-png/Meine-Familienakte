@@ -54,7 +54,8 @@ anderen Sitzung (2.28.88) wäre 2.28.89.
 | | UTC | Ortszeit |
 |---|---|---|
 | Sitzungsbeginn (erste Nachricht) | 14:11 | 15:11 |
-| Dieser Brief geschrieben | 15:51 | 16:51 |
+| Erste Fassung dieses Briefs (K1, K2) | 15:51 | 16:51 |
+| Ergänzt nach dem schwebenden Fenster | 16:13 | 17:13 |
 
 Ein Block ohne Lücke über 30 Minuten, aus dem Sitzungsverlauf. Darin liegen Wartezeiten auf Antworten. Klaus' eigene Angabe geht vor.
 
