@@ -6,7 +6,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -252,7 +252,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 8.11.2026",
+    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 11.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -270,7 +270,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 26",
+    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 29",
     "disabled": false,
     "cls": ""
    },
@@ -630,7 +630,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -1008,7 +1008,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -1386,7 +1386,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -1740,7 +1740,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -1938,7 +1938,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 8.11.2026",
+    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 11.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -1956,7 +1956,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 26",
+    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 29",
     "disabled": false,
     "cls": ""
    },
@@ -2010,7 +2010,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden Fällig: 26.11.2026 · Priorität hoch Ob",
+    "text": "Zählerstände an die Hausverwaltung melden Fällig: 29.11.2026 · Priorität hoch Ob",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2028,7 +2028,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 01.12.2026 · Priorität mittel",
+    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 04.12.2026 · Priorität mittel",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2046,7 +2046,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 03.12.2026 · P",
+    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 06.12.2026 · P",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2064,7 +2064,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 04.12.2026 · Priorität mit",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 07.12.2026 · Priorität mit",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2082,7 +2082,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 09.12.2026 · Priorität norm",
+    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 12.12.2026 · Priorität norm",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2100,7 +2100,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 12.12.2026 · Priorität normal Person",
+    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 15.12.2026 · Priorität normal Person",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2244,25 +2244,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Beim Ar",
+    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Beim Arb",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 28.11.2026 Nächste A",
+    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 1.12.2026 Nächste Au",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Z",
+    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Zä",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 28.11.2026 Nächste Aufgabe:",
+    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: ",
     "disabled": false,
     "cls": ""
    },
@@ -2334,19 +2334,19 @@
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Antrag auf Teilzeit 28.11.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
+    "text": "EREIGNISSE Antrag auf Teilzeit 01.12.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 28.11.2026 · Einzelheiten nu",
+    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 01.12.2026 · Einzelheiten nu",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 28.11.2026 · D",
+    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 01.12.2026 · D",
     "disabled": false,
     "cls": ""
    },
@@ -2358,7 +2358,7 @@
    },
    {
     "art": "Knopf",
-    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 28.11.",
+    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 01.12.",
     "disabled": false,
     "cls": ""
    },
@@ -2502,7 +2502,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -2700,7 +2700,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 8.11.2026",
+    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 11.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -2718,7 +2718,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 26",
+    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 29",
     "disabled": false,
     "cls": ""
    },
@@ -2772,7 +2772,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden Fällig: 26.11.2026 · Priorität hoch Ob",
+    "text": "Zählerstände an die Hausverwaltung melden Fällig: 29.11.2026 · Priorität hoch Ob",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2790,7 +2790,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 01.12.2026 · Priorität mittel",
+    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 04.12.2026 · Priorität mittel",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2808,7 +2808,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 03.12.2026 · P",
+    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 06.12.2026 · P",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2826,7 +2826,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 04.12.2026 · Priorität mit",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 07.12.2026 · Priorität mit",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2844,7 +2844,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 09.12.2026 · Priorität norm",
+    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 12.12.2026 · Priorität norm",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -2862,7 +2862,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 12.12.2026 · Priorität normal Person",
+    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 15.12.2026 · Priorität normal Person",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -3006,25 +3006,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Beim Ar",
+    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Beim Arb",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 28.11.2026 Nächste A",
+    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 1.12.2026 Nächste Au",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Z",
+    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Zä",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 28.11.2026 Nächste Aufgabe:",
+    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: ",
     "disabled": false,
     "cls": ""
    },
@@ -3096,19 +3096,19 @@
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Antrag auf Teilzeit 28.11.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
+    "text": "EREIGNISSE Antrag auf Teilzeit 01.12.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 28.11.2026 · Einzelheiten nu",
+    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 01.12.2026 · Einzelheiten nu",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 28.11.2026 · D",
+    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 01.12.2026 · D",
     "disabled": false,
     "cls": ""
    },
@@ -3120,7 +3120,7 @@
    },
    {
     "art": "Knopf",
-    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 28.11.",
+    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 01.12.",
     "disabled": false,
     "cls": ""
    },
@@ -3260,11 +3260,11 @@
  {
   "ort": "TERMINE & AUFGABEN › Fristen und Aufgaben",
   "umgebung": "desktop",
-  "anzahl": 216,
+  "anzahl": 217,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -3444,7 +3444,7 @@
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Mo., 09:00",
+    "text": "App-Glocke an · nächste Do., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -3506,11 +3506,11 @@
     "art": "Knopf",
     "text": "1",
     "disabled": false,
-    "cls": "mk-tag  "
+    "cls": "mk-tag gewaehlt heute"
    },
    {
     "art": "Knopf",
-    "text": "2",
+    "text": "2 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -3522,7 +3522,7 @@
    },
    {
     "art": "Knopf",
-    "text": "4",
+    "text": "4 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -3534,13 +3534,13 @@
    },
    {
     "art": "Knopf",
-    "text": "6",
+    "text": "6 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
-    "text": "7",
+    "text": "7 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -3570,7 +3570,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12",
+    "text": "12 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -3588,7 +3588,7 @@
    },
    {
     "art": "Knopf",
-    "text": "15",
+    "text": "15 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -3600,7 +3600,7 @@
    },
    {
     "art": "Knopf",
-    "text": "17",
+    "text": "17 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -3630,7 +3630,7 @@
    },
    {
     "art": "Knopf",
-    "text": "22",
+    "text": "22 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -3668,17 +3668,23 @@
     "art": "Knopf",
     "text": "28",
     "disabled": false,
-    "cls": "mk-tag gewaehlt heute"
+    "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
-    "text": "29 1",
+    "text": "29",
     "disabled": false,
     "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
     "text": "30",
+    "disabled": false,
+    "cls": "mk-tag  "
+   },
+   {
+    "art": "Knopf",
+    "text": "31 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -3894,7 +3900,7 @@
    },
    {
     "art": "Auswahlliste",
-    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 13.11.2026 Fahrzeugschein_Brummwer",
+    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 16.11.2026 Fahrzeugschein_Brummwer",
     "disabled": false,
     "cls": ""
    },
@@ -4562,11 +4568,11 @@
  {
   "ort": "TERMINE & AUFGABEN › Mein Kalender",
   "umgebung": "desktop",
-  "anzahl": 217,
+  "anzahl": 218,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -4752,7 +4758,7 @@
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Mo., 09:00",
+    "text": "App-Glocke an · nächste Do., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -4814,11 +4820,11 @@
     "art": "Knopf",
     "text": "1",
     "disabled": false,
-    "cls": "mk-tag  "
+    "cls": "mk-tag gewaehlt heute"
    },
    {
     "art": "Knopf",
-    "text": "2",
+    "text": "2 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -4830,7 +4836,7 @@
    },
    {
     "art": "Knopf",
-    "text": "4",
+    "text": "4 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -4842,13 +4848,13 @@
    },
    {
     "art": "Knopf",
-    "text": "6",
+    "text": "6 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
-    "text": "7",
+    "text": "7 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -4878,7 +4884,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12",
+    "text": "12 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -4896,7 +4902,7 @@
    },
    {
     "art": "Knopf",
-    "text": "15",
+    "text": "15 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -4908,7 +4914,7 @@
    },
    {
     "art": "Knopf",
-    "text": "17",
+    "text": "17 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -4938,7 +4944,7 @@
    },
    {
     "art": "Knopf",
-    "text": "22",
+    "text": "22 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -4976,17 +4982,23 @@
     "art": "Knopf",
     "text": "28",
     "disabled": false,
-    "cls": "mk-tag gewaehlt heute"
+    "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
-    "text": "29 1",
+    "text": "29",
     "disabled": false,
     "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
     "text": "30",
+    "disabled": false,
+    "cls": "mk-tag  "
+   },
+   {
+    "art": "Knopf",
+    "text": "31 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -5202,7 +5214,7 @@
    },
    {
     "art": "Auswahlliste",
-    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 13.11.2026 Fahrzeugschein_Brummwer",
+    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 16.11.2026 Fahrzeugschein_Brummwer",
     "disabled": false,
     "cls": ""
    },
@@ -5874,7 +5886,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -6162,7 +6174,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 22.11.2026, 19:00 · Reis",
+    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 25.11.2026, 19:00 · Reis",
     "disabled": false,
     "cls": "active"
    },
@@ -6186,7 +6198,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 19.11.2026, 19:00 · Technik, Ge",
+    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 22.11.2026, 19:00 · Technik, Ge",
     "disabled": false,
     "cls": ""
    },
@@ -6210,7 +6222,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 16.11.2026, 19:00 ·",
+    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 19.11.2026, 19:00 ·",
     "disabled": false,
     "cls": ""
    },
@@ -6234,7 +6246,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 29.09.202",
+    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 02.10.202",
     "disabled": false,
     "cls": ""
    },
@@ -6258,7 +6270,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 23.10.2025, 19:00 · Haus & Wohnu",
+    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 26.10.2025, 19:00 · Haus & Wohnu",
     "disabled": false,
     "cls": ""
    },
@@ -6456,7 +6468,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -6804,7 +6816,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -7212,7 +7224,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -7560,7 +7572,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -7920,7 +7932,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8298,7 +8310,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8652,7 +8664,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -9354,7 +9366,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10056,7 +10068,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10440,7 +10452,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10956,7 +10968,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11316,7 +11328,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11676,7 +11688,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -12036,7 +12048,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -12396,7 +12408,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -12756,7 +12768,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -13116,7 +13128,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -13476,7 +13488,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -13836,7 +13848,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -14196,7 +14208,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -14556,7 +14568,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -14916,7 +14928,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -15276,7 +15288,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -15606,7 +15618,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -15618,19 +15630,19 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -15642,13 +15654,13 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -15882,7 +15894,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -15894,19 +15906,19 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -15918,13 +15930,13 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -16302,7 +16314,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -16632,7 +16644,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -16644,19 +16656,19 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -16668,13 +16680,13 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -16908,7 +16920,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -16920,19 +16932,19 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -16944,13 +16956,13 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -17328,7 +17340,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -17648,11 +17660,11 @@
  {
   "ort": "DOKUMENTE › Eingangszentrale",
   "umgebung": "desktop",
-  "anzahl": 130,
+  "anzahl": 132,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -18084,7 +18096,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "document-title-link"
    },
@@ -18096,13 +18108,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "document-title-link"
    },
    {
     "art": "Knopf",
     "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
     "disabled": false,
     "cls": ""
    },
@@ -18438,7 +18462,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -18738,7 +18762,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -19064,11 +19088,11 @@
  {
   "ort": "DOKUMENTE › Sicherheit & lokaler Tresor",
   "umgebung": "desktop",
-  "anzahl": 93,
+  "anzahl": 100,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -19243,6 +19267,48 @@
    {
     "art": "Knopf",
     "text": "Gerät, Modelle und Suchindex",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Spracherkennung erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Google",
+    "disabled": false,
+    "cls": "chip"
+   },
+   {
+    "art": "Knopf",
+    "text": "Auf dem Gerät",
+    "disabled": true,
+    "cls": "chip"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button secondary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button primary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button secondary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Testfeld",
     "disabled": false,
     "cls": "button secondary"
    },
@@ -19632,7 +19698,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -20028,7 +20094,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -20598,7 +20664,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -21150,9 +21216,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Eigenes Mail-Programm (geplant, abzusprechen) – Verbindungen zeigen",
+    "text": "Eigenes Mail-Programm (fertig) – Verbindungen zeigen",
     "disabled": false,
-    "cls": "lk-chip s-geplant"
+    "cls": "lk-chip s-fertig"
    },
    {
     "art": "Knopf",
@@ -22416,7 +22482,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -22968,9 +23034,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Eigenes Mail-Programm (geplant, abzusprechen) – Verbindungen zeigen",
+    "text": "Eigenes Mail-Programm (fertig) – Verbindungen zeigen",
     "disabled": false,
-    "cls": "lk-chip s-geplant"
+    "cls": "lk-chip s-fertig"
    },
    {
     "art": "Knopf",
@@ -24234,7 +24300,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24726,7 +24792,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24918,19 +24984,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -25098,19 +25164,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Kfz-Versicherung – Kündigungsfrist prüfen",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Kfz-Versicherung – Kündigungsfrist prüfen",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Kfz-Versicherung – Kündigungsfrist prüfen öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -25206,19 +25272,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Nebenkostenabrechnung mit Vorjahr vergleichen",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -25332,55 +25398,55 @@
    },
    {
     "art": "Knopf",
-    "text": "Datenschutzgerechtes Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Datenschutzgerechtes Bereichssymbol: Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Gehaltsabrechnung_Jonna.pdf öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Datenschutzgerechtes Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Datenschutzgerechtes Bereichssymbol: Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Beleg_Brille_Mattis.pdf öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Datenschutzgerechtes Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Datenschutzgerechtes Bereichssymbol: Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Impfpass_Ella_Kopie.pdf öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -25404,19 +25470,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Datenschutzgerechtes Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Datenschutzgerechtes Bereichssymbol: Ummeldung_Buergerbuero_Wolkenhain.pdf",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -25476,55 +25542,55 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Kinderrad Speichenwind Flitzer 20",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Kinderrad Speichenwind Flitzer 20",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Kinderrad Speichenwind Flitzer 20 öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Fahrtgeld Schulausflug",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Fahrtgeld Schulausflug",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Fahrtgeld Schulausflug öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Nachzahlung Nebenkosten 2025",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Nachzahlung Nebenkosten 2025",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Nachzahlung Nebenkosten 2025 öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -25584,37 +25650,37 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Kfz-Versicherung Brummwerk Kombi 300",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Kfz-Versicherung Brummwerk Kombi 300",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Kfz-Versicherung Brummwerk Kombi 300 öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Hausratversicherung",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Hausratversicherung",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Hausratversicherung öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -25674,19 +25740,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Nebenkostenabrechnung 2025",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Nebenkostenabrechnung 2025",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Nebenkostenabrechnung 2025 öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -25950,7 +26016,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -26246,11 +26312,11 @@
  {
   "ort": "HILFE › Sicherheit & lokaler Tresor",
   "umgebung": "desktop",
-  "anzahl": 93,
+  "anzahl": 100,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -26425,6 +26491,48 @@
    {
     "art": "Knopf",
     "text": "Gerät, Modelle und Suchindex",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Spracherkennung erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Google",
+    "disabled": false,
+    "cls": "chip"
+   },
+   {
+    "art": "Knopf",
+    "text": "Auf dem Gerät",
+    "disabled": true,
+    "cls": "chip"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button secondary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button primary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button secondary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Testfeld",
     "disabled": false,
     "cls": "button secondary"
    },
@@ -26814,7 +26922,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -27012,7 +27120,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 8.11.2026",
+    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 11.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -27030,7 +27138,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 26",
+    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 29",
     "disabled": false,
     "cls": ""
    },
@@ -27084,7 +27192,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden Fällig: 26.11.2026 · Priorität hoch Ob",
+    "text": "Zählerstände an die Hausverwaltung melden Fällig: 29.11.2026 · Priorität hoch Ob",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -27102,7 +27210,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 01.12.2026 · Priorität mittel",
+    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 04.12.2026 · Priorität mittel",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -27120,7 +27228,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 03.12.2026 · P",
+    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 06.12.2026 · P",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -27138,7 +27246,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 04.12.2026 · Priorität mit",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 07.12.2026 · Priorität mit",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -27156,7 +27264,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 09.12.2026 · Priorität norm",
+    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 12.12.2026 · Priorität norm",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -27174,7 +27282,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 12.12.2026 · Priorität normal Person",
+    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 15.12.2026 · Priorität normal Person",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -27318,25 +27426,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Beim Ar",
+    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Beim Arb",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 28.11.2026 Nächste A",
+    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 1.12.2026 Nächste Au",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Z",
+    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Zä",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 28.11.2026 Nächste Aufgabe:",
+    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: ",
     "disabled": false,
     "cls": ""
    },
@@ -27408,19 +27516,19 @@
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Antrag auf Teilzeit 28.11.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
+    "text": "EREIGNISSE Antrag auf Teilzeit 01.12.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 28.11.2026 · Einzelheiten nu",
+    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 01.12.2026 · Einzelheiten nu",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 28.11.2026 · D",
+    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 01.12.2026 · D",
     "disabled": false,
     "cls": ""
    },
@@ -27432,7 +27540,7 @@
    },
    {
     "art": "Knopf",
-    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 28.11.",
+    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 01.12.",
     "disabled": false,
     "cls": ""
    },
@@ -27576,7 +27684,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -27864,7 +27972,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 22.11.2026, 19:00 · Reis",
+    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 25.11.2026, 19:00 · Reis",
     "disabled": false,
     "cls": "active"
    },
@@ -27888,7 +27996,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 19.11.2026, 19:00 · Technik, Ge",
+    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 22.11.2026, 19:00 · Technik, Ge",
     "disabled": false,
     "cls": ""
    },
@@ -27912,7 +28020,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 16.11.2026, 19:00 ·",
+    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 19.11.2026, 19:00 ·",
     "disabled": false,
     "cls": ""
    },
@@ -27936,7 +28044,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 29.09.202",
+    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 02.10.202",
     "disabled": false,
     "cls": ""
    },
@@ -27960,7 +28068,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 23.10.2025, 19:00 · Haus & Wohnu",
+    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 26.10.2025, 19:00 · Haus & Wohnu",
     "disabled": false,
     "cls": ""
    },
@@ -28154,11 +28262,11 @@
  {
   "ort": "Fußzeile › Fristen und Aufgaben",
   "umgebung": "desktop",
-  "anzahl": 216,
+  "anzahl": 217,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -28338,7 +28446,7 @@
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Mo., 09:00",
+    "text": "App-Glocke an · nächste Do., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -28400,11 +28508,11 @@
     "art": "Knopf",
     "text": "1",
     "disabled": false,
-    "cls": "mk-tag  "
+    "cls": "mk-tag gewaehlt heute"
    },
    {
     "art": "Knopf",
-    "text": "2",
+    "text": "2 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -28416,7 +28524,7 @@
    },
    {
     "art": "Knopf",
-    "text": "4",
+    "text": "4 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -28428,13 +28536,13 @@
    },
    {
     "art": "Knopf",
-    "text": "6",
+    "text": "6 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
-    "text": "7",
+    "text": "7 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -28464,7 +28572,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12",
+    "text": "12 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -28482,7 +28590,7 @@
    },
    {
     "art": "Knopf",
-    "text": "15",
+    "text": "15 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -28494,7 +28602,7 @@
    },
    {
     "art": "Knopf",
-    "text": "17",
+    "text": "17 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -28524,7 +28632,7 @@
    },
    {
     "art": "Knopf",
-    "text": "22",
+    "text": "22 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -28562,17 +28670,23 @@
     "art": "Knopf",
     "text": "28",
     "disabled": false,
-    "cls": "mk-tag gewaehlt heute"
+    "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
-    "text": "29 1",
+    "text": "29",
     "disabled": false,
     "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
     "text": "30",
+    "disabled": false,
+    "cls": "mk-tag  "
+   },
+   {
+    "art": "Knopf",
+    "text": "31 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -28788,7 +28902,7 @@
    },
    {
     "art": "Auswahlliste",
-    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 13.11.2026 Fahrzeugschein_Brummwer",
+    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 16.11.2026 Fahrzeugschein_Brummwer",
     "disabled": false,
     "cls": ""
    },
@@ -29460,7 +29574,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -30030,7 +30144,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -30288,7 +30402,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 8.11.2026",
+    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 11.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -30306,7 +30420,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 26",
+    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 29",
     "disabled": false,
     "cls": ""
    },
@@ -30666,7 +30780,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -30996,7 +31110,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -31008,19 +31122,19 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -31032,13 +31146,13 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -31272,7 +31386,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -31284,19 +31398,19 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
@@ -31308,13 +31422,13 @@
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -31688,11 +31802,11 @@
  {
   "ort": "Fußzeile › Eingangszentrale",
   "umgebung": "desktop",
-  "anzahl": 130,
+  "anzahl": 132,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -32124,7 +32238,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "document-title-link"
    },
@@ -32136,13 +32250,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "document-title-link"
    },
    {
     "art": "Knopf",
     "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
     "disabled": false,
     "cls": ""
    },
@@ -32478,7 +32604,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -32802,7 +32928,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -32994,19 +33120,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -33174,19 +33300,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Kfz-Versicherung – Kündigungsfrist prüfen",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Kfz-Versicherung – Kündigungsfrist prüfen",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Kfz-Versicherung – Kündigungsfrist prüfen öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -33282,19 +33408,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Nebenkostenabrechnung mit Vorjahr vergleichen",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -33408,55 +33534,55 @@
    },
    {
     "art": "Knopf",
-    "text": "Datenschutzgerechtes Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Datenschutzgerechtes Bereichssymbol: Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Gehaltsabrechnung_Jonna.pdf öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Datenschutzgerechtes Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Datenschutzgerechtes Bereichssymbol: Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Beleg_Brille_Mattis.pdf öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Datenschutzgerechtes Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Datenschutzgerechtes Bereichssymbol: Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Impfpass_Ella_Kopie.pdf öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -33480,19 +33606,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Datenschutzgerechtes Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Datenschutzgerechtes Bereichssymbol: Ummeldung_Buergerbuero_Wolkenhain.pdf",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -33552,55 +33678,55 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Kinderrad Speichenwind Flitzer 20",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Kinderrad Speichenwind Flitzer 20",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Kinderrad Speichenwind Flitzer 20 öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Fahrtgeld Schulausflug",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Fahrtgeld Schulausflug",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Fahrtgeld Schulausflug öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Nachzahlung Nebenkosten 2025",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Nachzahlung Nebenkosten 2025",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Nachzahlung Nebenkosten 2025 öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -33660,37 +33786,37 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Kfz-Versicherung Brummwerk Kombi 300",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Kfz-Versicherung Brummwerk Kombi 300",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Kfz-Versicherung Brummwerk Kombi 300 öffnen",
     "disabled": false,
     "cls": "news-open"
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Hausratversicherung",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Hausratversicherung",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Hausratversicherung öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -33750,19 +33876,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Bereichssymbol: Geschützte Gesundheitsunterlage",
+    "text": "Bereichssymbol: Nebenkostenabrechnung 2025",
     "disabled": false,
     "cls": "news-preview sensitive"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Nebenkostenabrechnung 2025",
     "disabled": false,
     "cls": "news-title-link"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage öffnen",
+    "text": "Nebenkostenabrechnung 2025 öffnen",
     "disabled": false,
     "cls": "news-open"
    },
@@ -34026,7 +34152,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -34602,9 +34728,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Eigenes Mail-Programm (geplant, abzusprechen) – Verbindungen zeigen",
+    "text": "Eigenes Mail-Programm (fertig) – Verbindungen zeigen",
     "disabled": false,
-    "cls": "lk-chip s-geplant"
+    "cls": "lk-chip s-fertig"
    },
    {
     "art": "Knopf",
@@ -35844,7 +35970,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -36336,7 +36462,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -36824,11 +36950,11 @@
  {
   "ort": "Fußzeile › Sicherheitscenter",
   "umgebung": "desktop",
-  "anzahl": 93,
+  "anzahl": 100,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -37003,6 +37129,48 @@
    {
     "art": "Knopf",
     "text": "Gerät, Modelle und Suchindex",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Spracherkennung erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Google",
+    "disabled": false,
+    "cls": "chip"
+   },
+   {
+    "art": "Knopf",
+    "text": "Auf dem Gerät",
+    "disabled": true,
+    "cls": "chip"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button secondary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button primary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button secondary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Testfeld",
     "disabled": false,
     "cls": "button secondary"
    },
@@ -37392,7 +37560,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -37692,7 +37860,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -38024,11 +38192,11 @@
  {
   "ort": "Dialog › Mit KI arbeiten",
   "umgebung": "desktop",
-  "anzahl": 72,
+  "anzahl": 76,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -38351,9 +38519,33 @@
    },
    {
     "art": "Knopf",
+    "text": "Klein: nur die Eingabe",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "Vollbild",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
     "text": "Fenster schließen",
     "disabled": false,
     "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "Kopieren und einfügen",
+    "disabled": false,
+    "cls": "ki-wahl aktiv"
+   },
+   {
+    "art": "Knopf",
+    "text": "✦ Direkt mit Claude",
+    "disabled": false,
+    "cls": "ki-wahl "
    },
    {
     "art": "Knopf",
@@ -38466,7 +38658,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -38904,7 +39096,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -39090,7 +39282,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 8.11.2026",
+    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 11.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -39108,7 +39300,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 26",
+    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 29",
     "disabled": false,
     "cls": ""
    },
@@ -39474,7 +39666,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -39792,7 +39984,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -39924,7 +40116,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 8.11.2026",
+    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 11.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -39942,7 +40134,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 26",
+    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 29",
     "disabled": false,
     "cls": ""
    },
@@ -39996,7 +40188,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden Fällig: 26.11.2026 · Priorität hoch Ob",
+    "text": "Zählerstände an die Hausverwaltung melden Fällig: 29.11.2026 · Priorität hoch Ob",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -40014,7 +40206,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 01.12.2026 · Priorität mittel",
+    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 04.12.2026 · Priorität mittel",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -40032,7 +40224,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 03.12.2026 · P",
+    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 06.12.2026 · P",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -40050,7 +40242,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 04.12.2026 · Priorität mit",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 07.12.2026 · Priorität mit",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -40068,7 +40260,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 09.12.2026 · Priorität norm",
+    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 12.12.2026 · Priorität norm",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -40086,7 +40278,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 12.12.2026 · Priorität normal Person",
+    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 15.12.2026 · Priorität normal Person",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -40230,25 +40422,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Beim Ar",
+    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Beim Arb",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 28.11.2026 Nächste A",
+    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 1.12.2026 Nächste Au",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Z",
+    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Zä",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 28.11.2026 Nächste Aufgabe:",
+    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: ",
     "disabled": false,
     "cls": ""
    },
@@ -40320,19 +40512,19 @@
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Antrag auf Teilzeit 28.11.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
+    "text": "EREIGNISSE Antrag auf Teilzeit 01.12.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 28.11.2026 · Einzelheiten nu",
+    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 01.12.2026 · Einzelheiten nu",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 28.11.2026 · D",
+    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 01.12.2026 · D",
     "disabled": false,
     "cls": ""
    },
@@ -40344,7 +40536,7 @@
    },
    {
     "art": "Knopf",
-    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 28.11.",
+    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 01.12.",
     "disabled": false,
     "cls": ""
    },
@@ -40494,7 +40686,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -40842,7 +41034,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -41484,7 +41676,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -41784,7 +41976,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -42084,7 +42276,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -42384,7 +42576,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -42618,37 +42810,37 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -42846,37 +43038,37 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -43206,7 +43398,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -43338,7 +43530,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 8.11.2026",
+    "text": "Antrag auf Teilzeit überfällig · Termin · überfällig · 11.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -43356,7 +43548,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 26",
+    "text": "Zählerstände an die Hausverwaltung melden überfällig · Aufgabe · überfällig · 29",
     "disabled": false,
     "cls": ""
    },
@@ -43410,7 +43602,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Zählerstände an die Hausverwaltung melden Fällig: 26.11.2026 · Priorität hoch Ob",
+    "text": "Zählerstände an die Hausverwaltung melden Fällig: 29.11.2026 · Priorität hoch Ob",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -43428,7 +43620,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 01.12.2026 · Priorität mittel",
+    "text": "Beim Arbeitgeber wegen Teilzeit nachfragen Fällig: 04.12.2026 · Priorität mittel",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -43446,7 +43638,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 03.12.2026 · P",
+    "text": "Reparaturtermin Waschmaschine – jemand muss zu Hause sein Fällig: 06.12.2026 · P",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -43464,7 +43656,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 04.12.2026 · Priorität mit",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen Fällig: 07.12.2026 · Priorität mit",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -43482,7 +43674,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 09.12.2026 · Priorität norm",
+    "text": "12 € Fahrtgeld für den Schulausflug mitgeben Fällig: 12.12.2026 · Priorität norm",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -43500,7 +43692,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 12.12.2026 · Priorität normal Person",
+    "text": "Vorsorgetermin für Ella vereinbaren Fällig: 15.12.2026 · Priorität normal Person",
     "disabled": false,
     "cls": "cockpit-todo-main"
    },
@@ -43644,25 +43836,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Beim Ar",
+    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Beim Arb",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 28.11.2026 Nächste A",
+    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 1.12.2026 Nächste Au",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 28.11.2026 Nächste Aufgabe: Z",
+    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: Zä",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 28.11.2026 Nächste Aufgabe:",
+    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 1.12.2026 Nächste Aufgabe: ",
     "disabled": false,
     "cls": ""
    },
@@ -43734,19 +43926,19 @@
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Antrag auf Teilzeit 28.11.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
+    "text": "EREIGNISSE Antrag auf Teilzeit 01.12.2026 · Das Ereignis „Antrag auf Teilzeit“ w",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 28.11.2026 · Einzelheiten nu",
+    "text": "GESUNDHEIT & PERSÖNLICHES Neuer geschützter Eintrag 01.12.2026 · Einzelheiten nu",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 28.11.2026 · D",
+    "text": "EREIGNISSE Garantiefall Waschmaschine Schleuderling Waschwunder 7 01.12.2026 · D",
     "disabled": false,
     "cls": ""
    },
@@ -43758,7 +43950,7 @@
    },
    {
     "art": "Knopf",
-    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 28.11.",
+    "text": "REISEN & FREIZEIT Ella freut sich sehr auf den Schulausflug zum Wolkensee 01.12.",
     "disabled": false,
     "cls": ""
    },
@@ -43908,7 +44100,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -44142,37 +44334,37 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -44370,37 +44562,37 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ an KI (pseudonymisiert)",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
     "disabled": false,
     "cls": "icon-button an-ki-knopf"
    },
    {
     "art": "Knopf",
-    "text": "„Geschützte Gesundheitsunterlage“ ganz ansehen",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
    },
@@ -44720,7 +44912,7 @@
  {
   "ort": "Fußzeile › Eingangszentrale",
   "umgebung": "handy",
-  "anzahl": 120,
+  "anzahl": 122,
   "elemente": [
    {
     "art": "Knopf",
@@ -44730,7 +44922,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -45096,7 +45288,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "Beleg_Brille_Mattis.pdf",
     "disabled": false,
     "cls": "document-title-link"
    },
@@ -45108,13 +45300,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Geschützte Gesundheitsunterlage",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "document-title-link"
    },
    {
     "art": "Knopf",
     "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
     "disabled": false,
     "cls": ""
    },
@@ -45446,7 +45650,7 @@
  {
   "ort": "Fußzeile › Sicherheitscenter",
   "umgebung": "handy",
-  "anzahl": 83,
+  "anzahl": 90,
   "elemente": [
    {
     "art": "Knopf",
@@ -45456,7 +45660,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -45565,6 +45769,48 @@
    {
     "art": "Knopf",
     "text": "Gerät, Modelle und Suchindex",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Spracherkennung erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Google",
+    "disabled": false,
+    "cls": "chip"
+   },
+   {
+    "art": "Knopf",
+    "text": "Auf dem Gerät",
+    "disabled": true,
+    "cls": "chip"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button secondary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button primary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Herunterladen",
+    "disabled": false,
+    "cls": "button secondary sr-klein"
+   },
+   {
+    "art": "Knopf",
+    "text": "Testfeld",
     "disabled": false,
     "cls": "button secondary"
    },
@@ -45950,7 +46196,7 @@
  {
   "ort": "Fußzeile › Fristen und Aufgaben",
   "umgebung": "handy",
-  "anzahl": 146,
+  "anzahl": 147,
   "elemente": [
    {
     "art": "Knopf",
@@ -45960,7 +46206,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -46074,7 +46320,7 @@
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Mo., 09:00",
+    "text": "App-Glocke an · nächste Do., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -46136,11 +46382,11 @@
     "art": "Knopf",
     "text": "1",
     "disabled": false,
-    "cls": "mk-tag  "
+    "cls": "mk-tag gewaehlt heute"
    },
    {
     "art": "Knopf",
-    "text": "2",
+    "text": "2 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -46152,7 +46398,7 @@
    },
    {
     "art": "Knopf",
-    "text": "4",
+    "text": "4 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -46164,13 +46410,13 @@
    },
    {
     "art": "Knopf",
-    "text": "6",
+    "text": "6 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
-    "text": "7",
+    "text": "7 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -46200,7 +46446,7 @@
    },
    {
     "art": "Knopf",
-    "text": "12",
+    "text": "12 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -46218,7 +46464,7 @@
    },
    {
     "art": "Knopf",
-    "text": "15",
+    "text": "15 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -46230,7 +46476,7 @@
    },
    {
     "art": "Knopf",
-    "text": "17",
+    "text": "17 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -46260,7 +46506,7 @@
    },
    {
     "art": "Knopf",
-    "text": "22",
+    "text": "22 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -46298,17 +46544,23 @@
     "art": "Knopf",
     "text": "28",
     "disabled": false,
-    "cls": "mk-tag gewaehlt heute"
+    "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
-    "text": "29 1",
+    "text": "29",
     "disabled": false,
     "cls": "mk-tag  "
    },
    {
     "art": "Knopf",
     "text": "30",
+    "disabled": false,
+    "cls": "mk-tag  "
+   },
+   {
+    "art": "Knopf",
+    "text": "31 1",
     "disabled": false,
     "cls": "mk-tag  "
    },
@@ -46416,7 +46668,7 @@
    },
    {
     "art": "Auswahlliste",
-    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 13.11.2026 Fahrzeugschein_Brummwer",
+    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 16.11.2026 Fahrzeugschein_Brummwer",
     "disabled": false,
     "cls": ""
    },
@@ -46842,7 +47094,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -47064,7 +47316,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 22.11.2026, 19:00 · Reis",
+    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 25.11.2026, 19:00 · Reis",
     "disabled": false,
     "cls": "active"
    },
@@ -47076,7 +47328,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 19.11.2026, 19:00 · Technik, Ge",
+    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 22.11.2026, 19:00 · Technik, Ge",
     "disabled": false,
     "cls": ""
    },
@@ -47088,7 +47340,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 16.11.2026, 19:00 ·",
+    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 19.11.2026, 19:00 ·",
     "disabled": false,
     "cls": ""
    },
@@ -47100,7 +47352,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 29.09.202",
+    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 02.10.202",
     "disabled": false,
     "cls": ""
    },
@@ -47112,7 +47364,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 23.10.2025, 19:00 · Haus & Wohnu",
+    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 26.10.2025, 19:00 · Haus & Wohnu",
     "disabled": false,
     "cls": ""
    },
@@ -47304,7 +47556,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -47850,9 +48102,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Eigenes Mail-Programm (geplant, abzusprechen) – Verbindungen zeigen",
+    "text": "Eigenes Mail-Programm (fertig) – Verbindungen zeigen",
     "disabled": false,
-    "cls": "lk-chip s-geplant"
+    "cls": "lk-chip s-fertig"
    },
    {
     "art": "Knopf",
@@ -49062,7 +49314,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.80",
+    "text": "FAMILIENAKTE Basic Version 2.28.89",
     "disabled": false,
     "cls": "site-brand"
    },
