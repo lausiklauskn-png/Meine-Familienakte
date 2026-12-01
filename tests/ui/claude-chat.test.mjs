@@ -98,7 +98,7 @@ try {
     soll(/Nachzahlung: 84,17/.test(letztesErgebnis(anfragen[2].body)) && /<daten quelle=\\"U\d+\\" art=\\"unterlage\\"/.test(JSON.stringify(anfragen[2].body.messages)), "Text der Unterlage kam nicht an");
     const a = anfragen[0];
     soll([a.kopf["x-api-key"], a.kopf.authorization].includes(SCHLUESSEL) || a.kopf.authorization === `Bearer ${SCHLUESSEL}`, "Schlüssel fehlt in der Anfrage");
-    soll(/server-side-fallback-2026-07-01/.test(a.kopf["anthropic-beta"] || "") && a.body.model === "claude-opus-5-5" && a.body.stream === true && a.body.tools.length === 6 && a.body.thinking.type === "adaptive" && a.body.output_config.effort === "medium" && a.body.fallbacks === "default" && !("tool_choice" in a.body), JSON.stringify({ ...a.body, messages: 0, tools: 0, system: 0 }));
+    soll(/server-side-fallback-2026-07-01/.test(a.kopf["anthropic-beta"] || "") && a.body.model === "claude-opus-5-5" && a.body.stream === true && a.body.tools.length === 11 && a.body.thinking.type === "adaptive" && a.body.output_config.effort === "medium" && a.body.fallbacks === "default" && !("tool_choice" in a.body), JSON.stringify({ ...a.body, messages: 0, tools: 0, system: 0 }));
     soll(JSON.stringify(anfragen[1].body.messages.slice(0, 1)) === JSON.stringify(anfragen[0].body.messages) && anfragen[2].body.system[0].text === anfragen[0].body.system[0].text, "Anfang des Gesprächs hat sich geändert");
     const antwortText = await fenster.locator("[data-claude-antwort] .cl-text").last().innerText();
     soll(/84,17/.test(antwortText) && !/⟦/.test(antwortText), antwortText);

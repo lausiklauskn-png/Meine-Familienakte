@@ -309,7 +309,7 @@ const POST = [
 const MAILS = { M1: { kennung: "M1", art: "mail", titel: "Terminvorschlag Ablesung", text: "Von: Mara Testfeld <mara.testfeld@beispiel.invalid> · Datum: 28.11.2026\n\nGuten Tag, passt der 10.12.? Rückruf 0170 1234567." } };
 const mitPost = () => { const a = ausfuehrer();
   a.post_nachsehen = async (e) => { a.gerufen.push(["post_nachsehen", e]); return { stuecke: POST, gesperrt: [{ kennung: "P3", titel: "Befund Orthopädie", grund: "Gesundheit oder besonders geschützt: wird hier nicht gezeigt" }] }; };
-  a.mail_suchen = async (e) => { a.gerufen.push(["mail_suchen", e]); return { stuecke: [{ kennung: "M1", art: "mail", titel: MAILS.M1.titel, text: "Von: Mara Testfeld <mara.testfeld@beispiel.invalid> · Datum: 28.11.2026" }], gesperrt: [] }; };
+  a.mail_suchen = async (e) => { a.gerufen.push(["mail_suchen", e]); return { stuecke: [{ kennung: "M1", art: "mail", titel: MAILS.M1.titel, text: "von: Mara Testfeld <mara.testfeld@beispiel.invalid> · datum: 28.11.2026" }, { kennung: "M2", art: "mail", titel: "Rabattwoche", text: "von: Laden <werbung@beispiel.invalid> · datum: 30.11.2026" }], gesperrt: [] }; };
   a.mail_lesen = async (e) => { a.gerufen.push(["mail_lesen", e]); return { stuecke: [MAILS[e.kennung]], gesperrt: [] }; };
   return a; };
 

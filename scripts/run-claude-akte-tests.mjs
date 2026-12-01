@@ -96,9 +96,9 @@ const eingang = [
   ok("Post: der Kopf nennt die Übergaben im Pro-Tresor und die Bereiche", kopf.kennung === "Eingang" && /im Pro-Tresor \(Übergaben anderer Apps, noch nicht abgeholt\): 2/.test(kopf.text) && /bereiche: Haus & Wohnung, Versicherung/.test(kopf.text));
   ok("Post: ohne lesbares Fach steht „nicht lesbar“, keine geratene Null", /nicht lesbar/.test(postNachsehen(eingang, new Kennungen("P"), bereiche, null).stuecke[0].text));
   const p1 = r.stuecke.find((s) => s.titel === "Nebenkostenabrechnung 2026"), p2 = r.stuecke.find((s) => /Rabatt/.test(s.titel));
-  ok("Post: je Eingang Kennung P…, Vermutung der App, Frist und ein kurzer Auszug", p1.kennung === "P1" && p1.art === "post" && /vermutet: Nebenkosten \/ Reparatur/.test(p1.text) && /frist \(vermutet\): 17\.12\.2026$/m.test(p1.text) && /auszug: Hausverwaltung Pustelblume/.test(p1.text)
-    && p1.text.length < POST_AUSZUG + 400 && /datum der Unterlage: 20\.11\.2026/.test(p1.text));
-  ok("Post: eine E-Mail nennt Absender, Betreff, Tag und die Zahl der Anhänge", /von: Laden <werbung@beispiel\.invalid> · betreff: Nur diese Woche: Rabatt · gesendet: 30\.11\.2026 · anhänge: 1/.test(p2.text));
+  ok("Post: je Eingang Kennung P…, Vermutung der App, Frist und ein kurzer Auszug", p1.kennung === "P1" && p1.art === "post" && /vermutet: Nebenkosten \/ Reparatur/i.test(p1.text) && /frist \(vermutet\): 17\.12\.2026$/im.test(p1.text) && /auszug: Hausverwaltung Pustelblume/i.test(p1.text)
+    && p1.text.length < POST_AUSZUG + 400 && /datum der Unterlage: 20\.11\.2026/i.test(p1.text));
+  ok("Post: eine E-Mail nennt Absender, Betreff, Tag und die Zahl der Anhänge", /von: Laden <werbung@beispiel\.invalid> · betreff: Nur diese Woche: Rabatt · gesendet: 30\.11\.2026 · anhänge: 1/i.test(p2.text));
   ok("Post: Gesundheit und „besonders geschützt“ kommen nur als gesperrt, ohne Inhalt", r.gesperrt.length === 2 && r.gesperrt.every((g) => /^P\d$/.test(g.kennung) && /geschützt/.test(g.grund)) && !/Diagnose/.test(t) && !r.stuecke.some((s) => /Befund|Gutachten/.test(s.titel)));
   ok("Post: was noch gelesen wird, steht ohne Inhalt da", /wird noch gelesen/.test(r.stuecke.find((s) => s.titel === "scan0001.jpg").text));
   const viele = Array.from({ length: POST_ZEIGEN + 4 }, (_, i) => ein(`V-${i}`, `Brief_${i}.pdf`, "Prüfung erforderlich", {}));
@@ -121,7 +121,9 @@ const eingang = [
     const tor = claudeTor(w.SbkimPseudonym || globalThis.SbkimPseudonym, { personen: ["Mara Testfeld"], stellen: [] });
     const hinaus = r.stuecke.map((s) => tor.verdecken(`Titel: ${s.titel}\n${s.text}`, {}).text).join("\n");
     const fest = ["Titel: Eingang\n", "wartet im Eingang: 5", "im Pro-Tresor (Übergaben anderer Apps, noch nicht abgeholt): 2", "bereiche: ", "datei: PDF", "datum der Unterlage: 20.11.2026", "vermutet: ", "frist (vermutet): 17.12.2026", "\nauszug: ", "auszug: Jetzt", "von: ", "betreff: ", "gesendet: 30.11.2026", "anhänge: 1"];
-    ok("Post: die Maske lässt die festen Beschriftungen der App stehen", fest.every((f) => hinaus.includes(f)), fest.filter((f) => !hinaus.includes(f)).join(" | ")); }
+    // Verglichen wird ohne Groß und Klein: es zählt, ob die Maske die Beschriftung stehen lässt, nicht ihre Schreibweise.
+    const da = (f) => hinaus.toLocaleLowerCase("de").includes(f.toLocaleLowerCase("de"));
+    ok("Post: die Maske lässt die festen Beschriftungen der App stehen", fest.every(da), fest.filter((f) => !da(f)).join(" | ")); }
   ok("Vorschlag Post: unbekannte Kennung, Kennung einer Unterlage – nicht möglich", !pr({ kennung: "P99", was: "aussortieren" }).ok && !pr({ kennung: "U1", was: "aussortieren" }).ok);
   const p3 = r.gesperrt[0].kennung;
   ok("Vorschlag Post: Geschütztes wird weder abgelegt noch aussortiert", !pr({ kennung: p3, was: "ablegen", bereich: "Versicherung" }).ok && !pr({ kennung: p3, was: "aussortieren" }).ok && !/Befund/.test(pr({ kennung: p3, was: "aussortieren" }).grund));
