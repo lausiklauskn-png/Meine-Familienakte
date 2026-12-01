@@ -119,7 +119,7 @@ ausgegeben, Fassung nicht erhöht):**
 - **Maske** (`lib/maske.ts`): Rufnummer ohne Stichwort direkt vor dem Satzende („Rückruf 0170 1234567.“) wurde nicht verdeckt – gefunden
   an der Mail-Probe, behoben (Regel nur für 0…/+… mit mindestens neun Ziffern, nicht in IBAN). Die festen Beschriftungen der neuen
   Werkzeuge sind einzelne, klein geschriebene Wörter, weil die Maske Wortpaare in Großschreibung für Namen hält.
-- Proben: `run-claudekern-tests` 100, `run-claude-akte-tests` 52, `run-maske-tests` (+1), UI `claude-post` 9, `claude-mail` 7 (ProMail
+- Proben: `run-claudekern-tests` 103, `run-claude-akte-tests` 52, `run-maske-tests` (+1), UI `claude-post` 9, `claude-mail` 7 (ProMail
   gestellt), dazu `claude-chat` 14, `claude-vorschlag`, `claude-schluessel`, `ki-fenster-fliegend`, `postfach`, `ki-weg` grün.
   Gegenproben von Hand: Kern/Akte/Maske 28 von 28 rot, Oberfläche 5 von 5 rot.
 - **Benannte Grenzen:** nie gegen die echte Schnittstelle, nie am Gerät, nie mit echtem Postfach · mit Maske sieht Claude Betreff und

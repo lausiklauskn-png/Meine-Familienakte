@@ -19,7 +19,6 @@ try {
   const fertig = async () => { await fenster.locator("[data-claude-senden]").waitFor(); };
   const fragen = async (t) => { await fenster.locator("[data-claude-frage-feld]").fill(t); await fenster.locator("[data-claude-senden]").click(); };
   const karte = (nr) => fenster.locator(`[data-claude-vorschlag="${nr}"]`);
-  const standVon = (nr) => karte(nr).getAttribute("data-claude-vorschlag-stand");
   const eingang = () => page.evaluate(() => new Promise((ok, nein) => { const r = indexedDB.open("FamilienakteStapel1"); r.onerror = () => nein(r.error);
     r.onsuccess = () => { const db = r.result; const t = db.transaction("eingang"); const a = t.objectStore("eingang").getAll(); t.oncomplete = () => { db.close(); ok(a.result.map((e) => ({ name: e.file?.name || e.name, status: e.status, doc: e.savedDocumentId || null }))); }; }; }));
   const von = async (name) => (await eingang()).find((e) => e.name === name);
