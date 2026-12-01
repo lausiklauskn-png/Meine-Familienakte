@@ -47,9 +47,9 @@ Nur Plan und Vorführungen. An der App ist nichts geändert, nichts ausgegeben, 
 |---|---|---|
 | Sitzungsbeginn (erste Nachricht) | 11:13 | 12:13 |
 | erster Commit | 12:05 | 13:05 |
-| letzter Commit | siehe Git-Verlauf des Zweigs `ccr-14d13f41-hdn09d` (dieser Brief) | |
+| dieser Brief (Commit `bba3da9`) | 14:08 | 15:08 |
 
-Spanne erste Nachricht bis zu diesem Brief: rund 3 Stunden (11:13 bis etwa 14:15 UTC). Pausen sind nicht abgezogen. Neun Commits, alle Doku.
+Spanne erste Nachricht bis zu diesem Brief: **2 h 55 min** (11:13 bis 14:08 UTC), davon vom ersten bis zum letzten Commit 2 h 03 min. Pausen sind nicht abgezogen. Zehn Commits, alle Doku (diese Zeile kam mit einem elften nach).
 
 ## Startauftrag für die Bausitzung
 
