@@ -119,13 +119,17 @@ export const SYSTEM = [
   "Antworten: auf Deutsch, kurz, in einfachen Worten, ohne Technik-Begriffe. Nenne Daten, Beträge und Fristen so, wie sie in der Unterlage stehen, und sag dazu, aus welcher Unterlage (Kennung und Titel). Was du nicht gefunden hast, benenne als nicht gefunden, statt zu vermuten. Entwürfe (Brief, E-Mail) schreibst du vollständig aus, damit die Person sie übernehmen kann.",
 ].join("\n\n");
 
+/** Was eine andere App am Kern anders einstellt (Private Brain Pro): ihre eigene Anweisung und eine Auswahl aus der festen
+ *  Werkzeug-Liste (gleiche Namen und Schemata, eigene Beschreibung erlaubt). Ohne Angabe gilt, was für die Familienakte gilt. */
+export type Zuschnitt = { system?: string; werkzeuge?: Anthropic.Beta.BetaTool[] };
+
 /** Baut die Anfrage. Eine Stelle, damit die Probe genau das prüft, was hinausgeht. */
-export function baueBitte(modell: ModellId, verlauf: Nachricht[]): Bitte {
+export function baueBitte(modell: ModellId, verlauf: Nachricht[], zuschnitt: Zuschnitt = {}): Bitte {
   return {
     model: modell,
     max_tokens: MAX_TOKENS,
-    system: [{ type: "text", text: SYSTEM }],
-    tools: WERKZEUGE,
+    system: [{ type: "text", text: zuschnitt.system || SYSTEM }],
+    tools: zuschnitt.werkzeuge || WERKZEUGE,
     messages: verlauf,
     thinking: { type: "adaptive" },
     output_config: { effort: "medium" },
@@ -170,6 +174,8 @@ export type AuftragEingang = {
   vorschlagZahl?: number;
   maxRunden?: number; signal?: AbortSignal;
   jetzt?: () => number; id?: string;
+  /** Eigene Anweisung und Auswahl der Werkzeuge (für eine andere App). Was nicht in der Auswahl steht, kann Claude nicht aufrufen. */
+  zuschnitt?: Zuschnitt;
 };
 
 /** Fährt einen Auftrag. Wirft nicht: jedes Ende steht im Ergebnis und im Protokoll. */
@@ -178,6 +184,9 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
   const start = o.verlauf, verlauf: Nachricht[] = [...o.verlauf];
   let map = { ...o.map }, kosten: Kosten = { ...KEINE_KOSTEN };
   const schritte: Schritt[] = [], gesendet: string[] = [], vorschlaege: Vorschlag[] = [];
+  // Angeboten wird nur, was in der festen Liste steht – eine Auswahl kann sie kürzen, nie erweitern.
+  const angeboten = new Set((o.zuschnitt?.werkzeuge || WERKZEUGE).map((w) => w.name).filter(istWerkzeug));
+  const zuschnitt: Zuschnitt = o.zuschnitt?.werkzeuge ? { ...o.zuschnitt, werkzeuge: o.zuschnitt.werkzeuge.filter((w) => angeboten.has(w.name as WerkzeugName)) } : o.zuschnitt || {};
   const schritt = (s: Schritt) => { schritte.push(s); gesendet.push(s.hinaus); try { o.aufSchritt?.(s); } catch { /* die Anzeige hält den Lauf nicht auf */ } };
 
   const schluss = (ende: Ende, mehr: { antwortHinaus?: string; meldung?: string } = {}): Ergebnis => {
@@ -217,7 +226,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
     if (runde === (o.maxRunden ?? MAX_RUNDEN)) return schluss("runden", { meldung: "Claude hat sehr oft nachgesehen, ohne fertig zu werden. Der Auftrag wurde angehalten." });
 
     let a: Antwort;
-    try { a = await o.bote.sende(baueBitte(o.modell, verlauf), o.signal); }
+    try { a = await o.bote.sende(baueBitte(o.modell, verlauf, zuschnitt), o.signal); }
     catch (e) {
       if (o.signal?.aborted) return schluss("abgebrochen", { meldung: "Angehalten." });
       return schluss("fehler", { meldung: e instanceof Error ? e.message : String(e) });
@@ -239,7 +248,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
     for (const ruf of aufrufe) {
       if (o.signal?.aborted) return schluss("abgebrochen", { meldung: "Angehalten." });
       const fehler = (inhalt: string) => ergebnisse.push({ type: "tool_result", tool_use_id: ruf.id, is_error: true, content: inhalt });
-      if (!istWerkzeug(ruf.name)) { fehler("Dieses Werkzeug gibt es nicht."); continue; }
+      if (!istWerkzeug(ruf.name) || !angeboten.has(ruf.name)) { fehler("Dieses Werkzeug gibt es nicht."); continue; }
       const ein = eingabePruefen(ruf.name, ruf.input);
       if (!ein.ok) { fehler(JSON.stringify({ INVALID_JSON: JSON.stringify(ruf.input ?? null).slice(0, 400) })); continue; }
 

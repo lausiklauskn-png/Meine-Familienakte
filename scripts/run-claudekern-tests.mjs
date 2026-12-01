@@ -362,6 +362,17 @@ const mitPost = () => { const a = ausfuehrer();
   const b2 = bote([() => antwort([ruf("notiz_vorschlagen", { text: "Zähler abgelesen" })], "tool_use"), () => antwort([text("ok")])]);
   const r2 = await auftragFahren(grund(b2, mitPost(), { vorschlagPruefen: () => ({ ok: true, vorschlag: { nr: "V1", art: "mail", an: "x@beispiel.invalid", betreff: "x", text: "x", kennung: "" } }) }));
   ok("Vorschlag: die Prüfung der App kann die Art nicht vertauschen", r2.vorschlaege.length === 1 && r2.vorschlaege[0].art === "notiz"); }
+// Zuschnitt für eine andere App (Private Brain Pro): eigene Anweisung, Auswahl aus der festen Liste – nie mehr als die Liste
+{ const auswahl = WERKZEUGE.filter((t) => ["suchen", "unterlage_lesen", "mail_vorschlagen"].includes(t.name)).map((t) => ({ ...t, description: `${t.description} (für diese App)` }));
+  const fremd = { name: "datei_loeschen", description: "x", strict: true, input_schema: { type: "object", properties: {}, required: [], additionalProperties: false } };
+  const b = bote([() => antwort([ruf("post_nachsehen", {}), ruf("datei_loeschen", {}), ruf("suchen", { frage: "Beitrag" })], "tool_use"), () => antwort([text("ok")])]);
+  const a = mitPost();
+  const r = await auftragFahren(grund(b, a, { zuschnitt: { system: "Du hilfst in einer anderen App.", werkzeuge: [...auswahl, fremd] } }));
+  const z = letztes(b.bitten[1]);
+  ok("Zuschnitt: eigene Anweisung und die Auswahl gehen hinaus – ein Werkzeug außerhalb der festen Liste nicht", r.ende === "fertig" && b.bitten[0].system[0].text === "Du hilfst in einer anderen App." && b.bitten[0].tools.map((t) => t.name).join() === "suchen,unterlage_lesen,mail_vorschlagen" && / \(für diese App\)$/.test(b.bitten[0].tools[0].description));
+  ok("Zuschnitt: was nicht in der Auswahl steht, führt die App nicht aus, auch wenn es in der festen Liste steht", z[0].is_error && /gibt es nicht/.test(z[0].content) && z[1].is_error && !z[2].is_error && a.gerufen.map((g) => g[0]).join() === "suchen");
+  const ohne = bote([() => antwort([text("ok")])]); await auftragFahren(grund(ohne, mitPost()));
+  ok("Zuschnitt: ohne Angabe gilt die Anweisung und die ganze Liste der Familienakte", ohne.bitten[0].system[0].text === SYSTEM && ohne.bitten[0].tools.length === WERKZEUGE.length); }
 ok("Anweisung: Claude weiß, dass nur die Person sendet und dass Ablegen ein Vorschlag bleibt", /eine E-Mail sendet nur die Person selbst/.test(SYSTEM) && /nie „ich habe eingetragen“, „abgelegt“ oder „gesendet“/.test(SYSTEM) && /post_nachsehen/.test(SYSTEM));
 
 console.log(`Claude-Kern: ${n} grün`);
