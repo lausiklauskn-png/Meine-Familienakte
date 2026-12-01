@@ -97,6 +97,37 @@ Konnektor in claude.ai braucht einen öffentlich über HTTPS erreichbaren Server
 Heimnetz sind so nicht erreichbar. Eine Durchreiche dafür wäre eine Adresse im offenen Netz, die bis in die Akte reicht; nicht geplant.
 Den Claude-Chat in eine eigene Seite oder App einbetten geht nicht.
 
+## Kurze Wege für Mail – das ✦-Fenster als Einstieg (Klaus 01.12.2026, Nachtrag nach der Vorführung)
+
+Vorgeführt an der Beispielfamilie (Claude bediente die Web-Fassung 2.28.87 in seiner Sitzung): bis zum Schreibfenster der
+Korrespondenzzentrale sind es **acht Schritte** (Hauptmenü › Assistenz › Assistenzzentrale › „Vorgang oder Termin vorbereiten“ › Text ›
+„Familienakte prüfen …“ › „Schreiben vorbereiten“ › Schreibentyp „E-Mail“). Klaus: „eine Katastrophe – ein einziger Satz würde reichen“;
+das ✦-Fenster unten rechts soll der Ort dafür werden.
+
+Stand, im Code nachgesehen:
+
+| Wo | Mail lesen | Mail schreiben und senden |
+|---|---|---|
+| Android-App | echtes Postfach aus Private Brain Pro in der Akte (kein Nachbau nötig) | im Postfach direkt; Korrespondenzzentrale übergibt an die Mail-App |
+| Web-Fassung (PWA) | nur einzeln geteilte Mails (`share_target` nimmt `.eml`) | Korrespondenzzentrale › „In der Mail-App öffnen“ |
+| Akte → Postfach | – | **fehlt:** die Brücke kennt nur „Mail in die Akte“ (`fa-pbmail-eingang`), keinen Entwurf ins Schreibfenster |
+| Akte/PWA → Private Brain Pro (eigene App) | – | **fehlt:** Private Brain Pro nimmt Geteiltes an, meldet sich aber nicht als Mail-App (`mailto:`) |
+
+Ein nachgebautes („simuliertes“) Postfach in der PWA geht nicht live: eine Web-Seite sieht die Mails von Private Brain Pro nicht, nur was
+einzeln geteilt wird.
+
+| Stufe | Was | Wo |
+|---|---|---|
+| M1 | ✦-Fenster als Einstieg: „E-Mail schreiben“ und „Auf diese Mail antworten“ mit einem Tipp ins Schreibfenster (Android: Postfach, sonst Korrespondenzzentrale), ohne KI | Familienakte, erst Vorschau |
+| M2 | Brücke Akte → Postfach: Entwurf (An, Betreff, Text, Bezug) öffnet das Schreibfenster vorausgefüllt; an einer abgelegten Mail „Antworten“ | Familienakte (Brücke), Haken im Postfach-Kern in Private Brain Pro |
+| M3 | Private Brain Pro meldet sich als Mail-App: „In der Mail-App öffnen“ landet in seinem Schreibfenster | Private Brain Pro |
+| M4 | Mit dem Kern (K3): ein Satz im ✦-Fenster, Claude schreibt den Entwurf, die App öffnet das Schreibfenster; gesendet wird mit eigenem Tipp | Familienakte |
+
+Weitere Funde der Vorführung für „App ändern“: Frist „Kündigung muss bis zum 31.12.2026 eingehen“ wurde im Eingang nicht erkannt ·
+als Zusammenhang wurde ein unpassender Vorgang vorgeschlagen · beim Ablegen ist ein Vertrag nicht wählbar, nur Vorgänge · eine Mail mit
+einer Anweisung an einen Assistenten galt als „sicherer Vorschlag“ (der Eingang prüft Mails nicht auf solche Anweisungen – Schleuse, K1/K5) ·
+in Handybreite war der Knopf „Erinnerung“ nicht auffindbar · eine automatische Weiterleitung aller Mails gibt es im Postfach nicht (nur je Mail).
+
 ## Der Spiegelklon bei Claude – der vierte Weg (Klaus 01.12.2026, Nachtrag)
 
 Klaus' Gedanke: wie bei der ersten Fassung der Akte, die ganz beim KI-Anbieter lief und sich dort „fernbedienen“ ließ – aber **nur auf
