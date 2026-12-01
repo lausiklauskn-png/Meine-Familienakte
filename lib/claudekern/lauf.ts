@@ -14,7 +14,7 @@ import { LESEND, WERKZEUGE, eingabePruefen, istWerkzeug, type Eingabe, type Werk
 
 export type Nachricht = Anthropic.Beta.BetaMessageParam;
 export type Antwort = Anthropic.Beta.BetaMessage;
-export type Bitte = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
+export type Bitte = Parameters<Anthropic["beta"]["messages"]["stream"]>[0];
 export type Modus = "maske" | "offen";
 
 /** Der einzige Weg zu Claude. Die App bringt ihn mit (app/claude-bote.ts); die Probe stellt ihn. */
@@ -51,6 +51,8 @@ export type ProtokollEintrag = {
   id: string; zeit: number; modell: string; modus: Modus; ende: Ende;
   frage: string; schritte: Schritt[];
   hinausZeichen: number; verdeckt: number;
+  /** Die in diesem Auftrag neu vergebenen Platzhalter (nur die Marken, nie die Angaben dahinter). */
+  platzhalter: string[];
   antwort: string; hinweise: string[];
   /** K1 hat keine schreibenden Werkzeuge: immer 0. Steht da, damit das Protokoll die Zeile „Vorschläge“ ehrlich zeigt. */
   vorschlaege: number;
@@ -151,7 +153,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
     const hinausZeichen = schritte.reduce((a, s) => a + s.hinausZeichen, 0);
     const protokoll: ProtokollEintrag = {
       id: o.id || `C${jetzt().toString(36).toUpperCase()}`, zeit: jetzt(), modell: o.modell, modus: o.modus, ende,
-      frage: o.frage, schritte, hinausZeichen, verdeckt: Object.keys(map).length - Object.keys(o.map).length,
+      frage: o.frage, schritte, hinausZeichen, verdeckt: Object.keys(map).length - Object.keys(o.map).length, platzhalter: Object.keys(map).filter((t) => !(t in o.map)),
       antwort: r.text.trim(), hinweise, vorschlaege: 0, kosten, eur: eurVon(kosten.usd), ...(mehr.meldung ? { meldung: mehr.meldung } : {}),
     };
     return { ende, antwort: r.text.trim(), antwortHinaus, offen: r.offen, hinweise, ...(mehr.meldung ? { meldung: mehr.meldung } : {}),

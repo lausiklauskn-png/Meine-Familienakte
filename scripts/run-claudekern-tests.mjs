@@ -35,8 +35,8 @@ ok("Kosten: Summe zählt Aufrufe und bleibt unsicher, wenn ein Teil unsicher ist
 ok("Kosten: Anzeige rundet auf den vollen Cent auf", eurText(0.0101) === "0,02 €" && eurText(0.02) === "0,02 €" && eurText(0) === "0,00 €", eurText(0.0101));
 ok("Modelle: drei wählbar, Vorgabe Opus 5.5", MODELLE_WAEHLBAR.join() === "claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5" && MODELL_VORGABE === "claude-opus-5-5" && !PREISE["claude-haiku-5-5"].fallback);
 ok("Grenzen: Vorgabe 0,50 € je Auftrag und 5 € je Tag", GRENZEN_VORGABE.jeAuftragEur === 0.5 && GRENZEN_VORGABE.jeTagEur === 5);
-{ const g = grenzenLesen({ jeAuftragEur: 0, jeTagEur: "viel" }), g2 = grenzenLesen({ jeAuftragEur: 1.257, jeTagEur: 20 }), g3 = grenzenLesen(null), g4 = grenzenLesen({ jeAuftragEur: Infinity, jeTagEur: -1 });
-  ok("Grenzen: Unbrauchbares fällt auf die Vorgabe, nie auf „keine Grenze“", g.jeAuftragEur === 0.5 && g.jeTagEur === 5 && g2.jeAuftragEur === 1.26 && g2.jeTagEur === 20 && g3.jeTagEur === 5 && g4.jeAuftragEur === 0.5 && g4.jeTagEur === 5, JSON.stringify([g, g2, g4])); }
+{ const g = grenzenLesen({ jeAuftragEur: 0, jeTagEur: "viel" }), g2 = grenzenLesen({ jeAuftragEur: 1.257, jeTagEur: 20 }), g3 = grenzenLesen(null), g4 = grenzenLesen({ jeAuftragEur: Infinity, jeTagEur: -1 }), g5 = grenzenLesen({ jeAuftragEur: 1e9, jeTagEur: 100.01 });
+  ok("Grenzen: Unbrauchbares fällt auf die Vorgabe, nie auf „keine Grenze“", g.jeAuftragEur === 0.5 && g.jeTagEur === 5 && g2.jeAuftragEur === 1.26 && g2.jeTagEur === 20 && g3.jeTagEur === 5 && g4.jeAuftragEur === 0.5 && g4.jeTagEur === 5 && g5.jeAuftragEur === 0.5 && g5.jeTagEur === 5, JSON.stringify([g, g2, g4, g5])); }
 { const heute = tagVon(new Date(2026, 11, 1, 23, 30)), s = tagesStandPlus(tagesStandLesen({ tag: heute, eur: 0.11, auftraege: 3 }, heute), 0.02);
   ok("Tagessumme: zählt am selben Tag weiter, beginnt am neuen Tag bei null", heute === "2026-12-01" && nah(s.eur, 0.13) && s.auftraege === 4 && tagesStandLesen({ tag: "2026-11-30", eur: 4 }, heute).eur === 0 && tagesStandLesen("kaputt", heute).eur === 0); }
 
@@ -51,9 +51,9 @@ ok("Werkzeug-Namen: nur die drei gelten", istWerkzeug("suchen") && !istWerkzeug(
 
 // ── Schlüssel ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const SCHLUESSEL = `sk-ant-api03-${"Ab1_".repeat(20)}`; // erfunden, hat nur die Form
-{ const f1 = schluesselForm(`  ${SCHLUESSEL}\n`), f2 = schluesselForm(`export ANTHROPIC_API_KEY=${SCHLUESSEL}`), f3 = schluesselForm("sk-ant-kurz"), f4 = schluesselForm(""), f5 = schluesselForm(`${SCHLUESSEL} ${SCHLUESSEL}`);
-  ok("Schlüssel: Form wird geprüft, Ränder abgeschnitten", f1.ok && f1.wert === SCHLUESSEL && !f2.ok && !f3.ok && !f4.ok && !f5.ok);
-  ok("Schlüssel: keine Meldung nennt den Schlüssel", ![f2, f3, f4, f5].some((f) => f.grund.includes("Ab1_")) && schluesselEnde(SCHLUESSEL) === "… Ab1_"); }
+{ const f1 = schluesselForm(`  ${SCHLUESSEL}\n`), f2 = schluesselForm(`export ANTHROPIC_API_KEY=${SCHLUESSEL}`), f3 = schluesselForm("sk-ant-kurz"), f4 = schluesselForm(""), f5 = schluesselForm(`${SCHLUESSEL} ${SCHLUESSEL}`), f6 = schluesselForm(SCHLUESSEL.slice(7)), f7 = schluesselForm(`${SCHLUESSEL}§`);
+  ok("Schlüssel: Form wird geprüft, Ränder abgeschnitten", f1.ok && f1.wert === SCHLUESSEL && !f2.ok && !f3.ok && !f4.ok && !f5.ok && !f6.ok && !f7.ok);
+  ok("Schlüssel: keine Meldung nennt den Schlüssel", ![f2, f3, f4, f5, f6, f7].some((f) => f.grund.includes("Ab1_")) && schluesselEnde(SCHLUESSEL) === "… Ab1_"); }
 { const geheim = "ab".repeat(32), anderes = "cd".repeat(32);
   const paket = await zu(geheim, "k1", "schluessel", SCHLUESSEL);
   ok("Ablage: das Paket trägt den Schlüssel nicht im Klartext", istPaket(paket) && !JSON.stringify(paket).includes("sk-ant") && !JSON.stringify(paket).includes("Ab1_"));

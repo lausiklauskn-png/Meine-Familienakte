@@ -156,6 +156,15 @@ export async function briefkopfLesen(zeilen: string[]) {
 // den Stand nach derselben Regel: ein Befund aus WARN = Warnung, sonst sauber, und was nicht lief, heißt „ungeprüft“ mit Grund.
 type PruefKern = { pruefe: (name: string, b: Uint8Array) => Promise<{ befunde: Array<{ kennung: string; satz: string }>; hinweise: string[]; art: string; bildUngeprueft?: boolean }>;
   pfade: (p: Record<string, string>) => unknown };
+/** Prüfliste für Texte (pruefer-mail.js im Klon von Workflow PDF, byte-1:1): findet Anweisungen an eine KI und unsichtbare
+ *  Zeichen. „Direkt mit Claude“ prüft damit jedes Stück, bevor es hinausgeht (lib/claude-tor.ts). Fehlt sie: null. */
+export async function prueflisteLaden(): Promise<{ pruefeMail: (roh: string) => { stellen?: Array<{ kennung: string }> } } | null> {
+  try {
+    await skript(new URL("apps/workflow-pdf/assets/pruefer-mail.js", document.baseURI).href);
+    return (window as Window & { PrueferMail?: { pruefeMail: (roh: string) => { stellen?: Array<{ kennung: string }> } } }).PrueferMail || null;
+  } catch { return null; }
+}
+
 export type PruefErgebnis = { stand: "warnung" | "sauber" | "ungeprueft"; funde: Array<{ kennung: string; name: string; satz: string }>; hinweise: string[]; zeit: string };
 export async function dateiPruefen(name: string, daten: Blob): Promise<PruefErgebnis> {
   const zeit = new Date().toISOString();

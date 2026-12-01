@@ -1,5 +1,5 @@
 import { workspaceStorage } from "../lib/demo-workspace.ts";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Copy, Download, FileText, Undo2, Upload, X } from "lucide-react";
 import { DictationButton, InfoPopover, SuchFeld } from "./ui-controls";
 import { loadPdfJs, pdfText } from "./file-viewer";
@@ -9,12 +9,18 @@ import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
 import { AppVorschlaege } from "./app-vorschlaege";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar, KI_ZWECKE, type KiZweck } from "../lib/ki-weg";
+import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
+
+// „Direkt mit Claude“ (Stufe K1) wird erst geladen, wenn der Weg gewählt ist: der Baustein von Anthropic bleibt aus dem Startpaket.
+const ClaudeChat = lazy(() => import("./claude-chat"));
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
 type ActionState = "pending" | "success" | "failed";
 type Gewaehlt = { key: string; titel: string; text: string; lesbar: boolean; ocr?: boolean };
 
 const WAHL_KEY = "familienakte_ki_zweck_v1";
+const WEG_KEY = "familienakte_ki_weg_v1";
+type KiWeg = "kopieren" | "claude";
 const RUECK = "fa-ki-rueckfragen";
 const MAX_DOKUMENTE = 12;
 const ZIELE = [
@@ -68,15 +74,17 @@ export async function dokumentText(file: File): Promise<string> {
  *  Ein Feld (wofür: Brief, E-Mail, Sortieren, Dokumentation, App), Unterlagen D01, D02 … in einem Auftrag, pseudonymisiert über
  *  die Maske (Firmen lesbar), Klick zur KI oder „Als Datei“, Antwort einfügen → Rückweg-Prüfung → echte Angaben zurück ins Feld,
  *  aus dem ✦ geöffnet wurde, sonst kopieren oder als Entwurf. */
-export function KiAuftragDialog({ seite, initialRequest, documents, profil, zielFeld, readDocument, onSaveAnswer, onClose, onNotice, onStateChange }: {
+export function KiAuftragDialog({ seite, initialRequest, documents, records = [], basic = true, profil, zielFeld, readDocument, onSaveAnswer, onClose, onNotice, onStateChange }: {
   seiteId?: string; seite: string; initialRequest?: string;
-  documents: LocalDocument[]; profil: MaskeProfil; zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
+  documents: LocalDocument[]; records?: FamilyRecordUnion[]; basic?: boolean; profil: MaskeProfil; zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
   onSaveAnswer: (file: File) => void;
   onClose: () => void; onNotice: (n: Notice) => void; onStateChange: (s: ActionState) => void;
 }) {
   const feldText = zielFeld?.isConnected ? zielFeld.value.trim() : "";
   const [zweck, setZweck] = useState<KiZweck>(() => { const z = lesen(WAHL_KEY, { zweck: "brief" as KiZweck }).zweck; return KI_ZWECKE[z] ? z : "brief"; });
+  const [weg, setWeg] = useState<KiWeg>(() => { try { return localStorage.getItem(WEG_KEY) === "claude" ? "claude" : "kopieren"; } catch { return "kopieren"; } });
+  const wegSetzen = (w: KiWeg) => { setWeg(w); try { localStorage.setItem(WEG_KEY, w); } catch { /* nur für dieses Fenster */ } };
   const [wunsch, setWunsch] = useState(initialRequest || "");
   const [suche, setSuche] = useState("");
   const [gewaehlt, setGewaehlt] = useState<Gewaehlt[]>(() => feldText ? [{ key: "feld", titel: "Text aus dem Feld", text: feldText, lesbar: true }] : []);
@@ -146,6 +154,12 @@ export function KiAuftragDialog({ seite, initialRequest, documents, profil, ziel
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div className="modal edit-dialog ki-dialog" role="dialog" aria-modal="true" aria-labelledby="ki-title" data-ki-weg>
     <div className="modal-head"><div><span className="ui-heading-help"><h2 id="ki-title">Mit KI arbeiten</h2><InfoPopover label="Mit KI arbeiten erklären" text="Du schreibst oder sprichst deinen Wunsch und nimmst Unterlagen dazu. Namen, Anschriften und Nummern werden zu Platzhaltern, Firmen und Stellen bleiben lesbar. Ein Tipp auf die KI kopiert den Auftrag und öffnet die Seite. Die Antwort fügst du hier ein; die echten Angaben kommen nur auf diesem Gerät zurück. „KI fragt erst nach“: antworte dort mit den Platzhaltern, nicht mit Namen."/></span><span className="ki-seite">Seite: <strong>{seite}</strong></span></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
 
+    <div className="ki-zeile" role="radiogroup" aria-label="Weg zur KI" data-ki-weg-wahl>
+      <button type="button" role="radio" aria-checked={weg === "kopieren"} className={`ki-wahl ${weg === "kopieren" ? "aktiv" : ""}`} onClick={() => wegSetzen("kopieren")} data-ki-weg-knopf="kopieren">Kopieren und einfügen</button>
+      <button type="button" role="radio" aria-checked={weg === "claude"} className={`ki-wahl ${weg === "claude" ? "aktiv" : ""}`} onClick={() => wegSetzen("claude")} data-ki-weg-knopf="claude">✦ Direkt mit Claude</button>
+    </div>
+    {weg === "claude" ? <Suspense fallback={<p className="fine-print">Wird geladen …</p>}><ClaudeChat seite={seite} documents={documents} records={records} profil={profil} basic={basic} zielFeld={zielFeld} readDocument={readDocument} onNotice={onNotice} onClose={onClose}/></Suspense> : <>
+
     <div className="ki-zeile" role="radiogroup" aria-label="Wofür">{ZWECK_REIHE.map((z) => <button key={z} type="button" role="radio" aria-checked={zweck === z} className={`ki-wahl ${zweck === z ? "aktiv" : ""}`} onClick={() => setZweck(z)} data-ki-zweck={z}>{KI_ZWECKE[z].name}</button>)}</div>
 
     <label><span>{KI_ZWECKE[zweck].frage}</span><div className="dictation-field"><textarea rows={4} value={wunsch} onChange={(event) => setWunsch(event.target.value)} data-ki-wunsch/><DictationButton value={wunsch} onChange={setWunsch} label="Wunsch"/></div></label>
@@ -196,5 +210,6 @@ export function KiAuftragDialog({ seite, initialRequest, documents, profil, ziel
           <button type="button" className="button secondary" onClick={() => void kopieren(zurueck.text, "Ergebnis kopiert.")}><Copy size={17}/> Kopieren</button>
           <button type="button" className={zielFeld?.isConnected ? "button secondary" : "button primary"} onClick={alsEntwurf} data-ki-entwurf><FileText size={17}/> Als Entwurf ablegen</button></div></>}
     </div>
+    </>}
   </div></div>;
 }
