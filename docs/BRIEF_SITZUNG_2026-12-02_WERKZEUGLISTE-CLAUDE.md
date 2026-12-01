@@ -39,7 +39,7 @@ gibt und läuft, bleibt an; **jedes neue Werkzeug kommt ausgeschaltet** und wird
 
 Die Namen der neuen Werkzeuge im Kern stehen nach dem Bau in `lib/claudekern/werkzeuge.ts` der Familienakte; dort nachlesen, nicht raten.
 
-Möglich für später, nicht gebaut: Person, Absender oder Vorgang zuordnen · Termin in den verbundenen Kalender · Erinnerung setzen ·
+Möglich für später, nicht gebaut: Im Internet recherchieren · Dokument aus dem Internet holen (beides unten) · Person, Absender oder Vorgang zuordnen · Termin in den verbundenen Kalender · Erinnerung setzen ·
 Unterlage umbenennen · Newsletter abmelden · Mail als gelesen markieren · „Ausfüllen“ vorschlagen.
 
 ## Senden und Löschen: Haken und Go (Klaus 01.12. abends)
@@ -69,6 +69,22 @@ was ein anderer Nutzer für einen Anbieter wählt.“
   Anbieter. Der Kern darf dafür keine Namen oder Formen eines Anbieters in Werkzeugliste, Haken oder Protokoll tragen.
 - Für die Bausitzung, die den zweiten Anbieter anschließt: zuerst eine Vorschau der Anbieter-Wahl, dann ein Bote je Anbieter mit
   denselben Proben wie für Claude (gestellte Schnittstelle), keine zweite Werkzeugliste.
+
+## Internet: recherchieren und ein Dokument hereinholen (Klaus 01.12. abends) – nicht gebaut, eigene Stufe
+
+Klaus: „Ein Werkzeug fehlt noch: direkter Internetzugang für Recherche. Wenn ich Dokumente benötige für ein Schreiben an eine Behörde,
+möchte ich Claude sagen: hole mir dieses Dokument herein, um es auszufüllen. Oder: Recherche über neue Gesetze, entwirf dann eine
+E-Mail zum Thema.“ („E-Mail schreiben“ gibt es: „E-Mail entwerfen“ ist an, „E-Mail senden“ kommt mit Haken und Go.)
+
+Zwei Werkzeuge für die Liste, beide ab Werk aus:
+
+| Werkzeug | Was es tut | Was vorher zu klären ist |
+|---|---|---|
+| Im Internet recherchieren | Die KI sucht und liest öffentliche Seiten und nennt die Quellen. | Die Suche läuft beim Anbieter der KI, nicht in der App: Suchwörter gehen hinaus (mit Maske nur Platzhalter). Fremde Seiten kommen dabei **nicht** durch die Prüfliste der App – eine Seite kann Anweisungen an eine KI enthalten. Suchen kosten zusätzlich und gehören in die Kostenzeile. |
+| Dokument aus dem Internet holen | Vorschlag-Karte mit der Adresse; nach dem Tipp lädt die **App** die Datei, prüft sie wie jeden Eingang und legt sie in den Eingang (zum Ausfüllen in Workflow PDF). | Zweiter Netzweg der App neben dem Boten (fragt den Internetschalter). Nur https, nur nach Tipp, Größe begrenzt, Prüfung vor dem Öffnen. In der Web-App (PWA) verbieten viele Seiten den Abruf; dort bleibt der Link zum Selbst-Laden. |
+
+Reihenfolge für die Bausitzung: erst Vorschau (Karte mit Quellen, Karte „Dokument holen“, Kostenzeile), dann Kern (Server-Werkzeug des
+Anbieters als eigener Eintrag der Liste, Kosten je Suche), dann der Abruf in der App mit Proben und Gegenproben.
 
 ## So wird es gebaut
 
