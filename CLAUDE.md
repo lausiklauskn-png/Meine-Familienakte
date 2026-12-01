@@ -29,7 +29,7 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 
 **Plan Claude-Zugang (Klaus 01.12.2026, nur Plan, nichts gebaut):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
 (Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor),
-dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Daten nie in ein Repo. [Plan mit Stufen K0–K7, S0–S3 und Fragen F1–F7](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md).
+dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Große Dateien: verschlüsseltes Lager als Release-Anhang in einem privaten Repo. Daten nie unverschlüsselt in ein Repo, Schlüssel nie in ein Repo. [Plan mit Stufen K0–K7, S0–S3, L1 und Fragen F1–F8](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md).
 
 **Nächste Sitzung (Klaus 28.11.2026): Eingang mit großer KI sortieren, pseudonymisiert** – Sortier-Kern und Maske sind hier, die Organizer-App nicht; es fehlt die Verbindung im Eingang (Hinweg über die Maske, Sortierplan zurück mit Rückweg-Prüfung, bestätigen). [Bauplan F0–F4](docs/BRIEF_SITZUNG_2026-11-29_KI-SORTIEREN-EINGANG.md).
 

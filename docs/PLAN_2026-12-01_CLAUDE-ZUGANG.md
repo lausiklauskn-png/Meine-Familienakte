@@ -15,7 +15,7 @@ auf `main`, gesammelt als eine Fassung ausgeben (nächste freie Fassung 2.28.88)
 | **Daten** | Claude arbeitet mit Unterlagen, Fristen, Mails | in der App, über eine der drei Türen unten |
 | **App-Bau** | Claude ändert den Code der App | GitHub, Bausitzung wie bisher |
 
-**Feste Regel: Daten aus der Akte kommen nie in ein Repo** – auch nicht kurz, auch nicht in ein privates. Die Lehre steht in Kimhub
+**Feste Regel: Daten aus der Akte kommen nie unverschlüsselt in ein Repo** – auch nicht kurz, auch nicht in ein privates (verschlüsselt: siehe „Das Lager“ unten). Die Lehre steht in Kimhub
 (22.08.2026): eine Rechnungsliste lag im privaten Repo und war über GitHub Pages ohne Anmeldung lesbar. Dort gilt seitdem: Wohnort ist
 der Speicher der App, hinaus geht nur eine Datei.
 
@@ -136,6 +136,29 @@ bekommt · Originale über 20 MB bleiben draußen (der Textauszug kommt mit) · 
 hängt an den Einstellungen des Kontos · Schleuse und Maske gibt es im Spiegel zunächst nicht (dort liegt das Register offen) – auch
 dort schlägt Claude nur vor, übernommen wird in der Akte nach dem Ja.
 
+## Das Lager – verschlüsselte Ablage für große Dateien (Klaus 01.12.2026, Nachtrag)
+
+Klaus' Gedanke: ein privates Repo auf GitHub, dessen Inhalt zusätzlich verschlüsselt ist, als Ablage für alles, was größer ist als die
+20 MB des Spiegels. Claude holt sich die Dateien in einer Sitzung, entschlüsselt und verarbeitet sie.
+
+Das passt zur Lehre aus Kimhub („Verstecken ist kein Schützen – Verschlüsseln schon“): eine verschlüsselte Datei ist auch dann nutzlos,
+wenn das Repo einmal offen steht. Vier Festlegungen:
+
+1. **Keine selbst erfundene Verschlüsselung.** Genommen wird, was die Akte schon hat (`lib/sicherung-krypto`, dieselbe Verschlüsselung
+   wie Vollsicherung und Paket). Eine selbst gebaute Regel ist von einem Rechner in Sekunden gelöst und spart nichts.
+2. **Der Schlüssel liegt nie in einem Repo und nie im Chat.** Ein Schlüssel-Repo neben dem Daten-Repo ist der Schlüssel unter der
+   Fußmatte: wer das GitHub-Konto hat, hat beides. Für Claudes Sitzungen trägt der Nutzer das Passwort selbst in die Einstellungen der
+   Cloud-Umgebung ein (Umgebungsvariable einer persönlichen Umgebung); es liegt dann bei Anthropic.
+3. **Verschlüsselt ist das Lager und der Weg, nicht die Arbeit.** Zum Lesen muss Claude entschlüsseln; der Inhalt liegt dann für die
+   Dauer der Sitzung offen in Claudes Arbeitsumgebung und im Gespräch.
+4. **Große Dateien als Anhang einer Veröffentlichung (Release), nicht im Verlauf des Repos.** Im Repo selbst nimmt GitHub höchstens
+   100 MB je Datei, und der Verlauf vergisst nichts. Release-Anhänge gehen bis 2 GB je Datei (so läuft schon „Geschenkbox und
+   Sicherung“ der Privaten Akte in Teilen zu 1,9 GB) und lassen sich wieder löschen. Ein Terabyte ist das nicht.
+
+Offen und beim Bau zu prüfen: wie die Datei vom Handy ins Lager kommt (zuerst von Hand oder über Termux, später aus der App mit einem
+auf dieses eine Repo beschränkten Zugang) · ob Claude aus einer Sitzung Release-Anhänge hochladen kann oder das Ergebnis als
+verschlüsselte Datei ins Repo legt · Gesamtgröße, die GitHub duldet.
+
 **Bleibt daneben:** der Weg über die Datei. Claude gibt in einer Sitzung eine Datei heraus (Sortierung, Paket), die Akte liest sie ein.
 
 ## Stufen
@@ -154,6 +177,7 @@ dort schlägt Claude nur vor, übernommen wird in der Akte nach dem Ja.
 | S1 | Spiegel liest ein Paket der Akte (Gerät „Claude“) | am Handy |
 | S2 | Spiegel schreibt ein Paket zurück; „Paket einlesen“ übernimmt nach Vorschau, ohne Löschungen | am Handy |
 | S3 | Mail im Spiegel über den Gmail-Konnektor (Entwurf) | am Handy |
+| L1 | Lager: verschlüsselte Vollsicherung als Release-Anhang in einem privaten Repo; Claude holt, entschlüsselt, arbeitet, gibt ein Paket zurück | eine Sitzung mit erfundenen Daten |
 
 ## Offene Fragen an Klaus
 
@@ -164,6 +188,7 @@ dort schlägt Claude nur vor, übernommen wird in der Akte nach dem Ja.
 - **F4 Briefkasten.** Auf dem vorhandenen Server; Aufträge und Antworten nach dem Abholen sofort löschen, spätestens nach 24 Stunden.
 - **F5 Reihenfolge.** K1–K3 vor K4, oder Tür 2 früher? Und: Spiegelklon (S0–S2) vor dem Kern, weil er am wenigsten Bau braucht?
 - **F6 Spiegel.** Nur Register und Textauszüge, oder auch die Originale (bis 20 MB je Stück)? Vorschlag: zuerst ohne Originale.
+- **F8 Lager.** Soll das Passwort des Lagers in der Cloud-Umgebung liegen (bequem, liegt bei Anthropic) oder je Sitzung fehlen und Claude arbeitet dann nur mit dem Spiegel?
 - **F7 Spiegel und Gesundheit.** Gehen Einträge aus „Gesundheit“ in den Spiegel? Vorschlag: nur, wenn Klaus es beim Paket anhakt.
 
 ## Nicht geprüft und benannte Grenzen
