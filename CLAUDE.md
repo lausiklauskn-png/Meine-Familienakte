@@ -5,6 +5,10 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**✦ Werkzeugliste und Sammlung 2.28.92 (01.12.2026 abends, PR #279, nicht ausgegeben):** Abschluss `BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-WERKZEUGLISTE-2.28.92.md`.
+Claude bekommt nur angehakte Werkzeuge (✦ › „Werkzeuge“; bisherige 11 an, 7 neue aus); Senden/Papierkorb nur mit Haken **und** Tipp an der Karte;
+„löschen“ im Postfach setzt nur Haken; enge Maske (Profil liest jetzt `recordType`). Briefe für die Private Akte: `docs/BRIEF_SITZUNG_2026-12-02_*`.
+
 **Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026, Fassung 2.28.87 – **veröffentlicht 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.87.json`, nicht erneut auslösen; nächste 2.28.88**; erledigt den Brief `docs/BRIEF_SITZUNG_2026-12-01_WHISPER-ALLE-PRO-APPS.md`):**
 - **Sprachkern byte-gleich** aus Mein Rezeptbuch @ `43f935b` (Kern 0.36.0): `lib/sprachkern/{sprache,spracherkennung,modellablage}.mjs`, Pin `HERKUNFT.json`, nur über
   `node tools/sprachkern-nachziehen.mjs [--quelle ../Mein-Rezeptbuch] [--stand …]`; `--pruefen` läuft in `check:herkunft` (CI). Die `*.d.mts` daneben sind
