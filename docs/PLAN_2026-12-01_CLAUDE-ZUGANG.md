@@ -160,6 +160,24 @@ eigenem Tipp. Es fehlen M2 oder M3 und, damit es ohne Handarbeit geht, das Paket
 Korrespondenzzentrale im Paket mitreisen. Denkbar statt des eigenen Servers (Tür 2): eine geplante Claude-Sitzung, die stündlich im Lager
 nachsieht – braucht das Passwort des Lagers in der Cloud-Umgebung (F8).
 
+**Mail-Schleife über Private Brain Pro und eine `.eml` (Klaus 01.12.2026: „Wie wäre es mit einem Link zu Private Brain?“; vorgeführt
+am selben Tag mit einer erfundenen Mail).** Private Brain Pro kann beides schon als Datei: eine Mail hinausgeben („Original teilen /
+sichern“ im Geräte-Postfach, sonst „Entwurf als .eml übergeben“) und eine `.eml` einlesen („Mails importieren“). Vorgeführt an einer
+Kopie der Pro-Seite 1.0.62 in Claudes Sitzung (gebaut mit dem unveränderten `prepare-web.mjs`, gestellte Gerätebrücke, kein Mailkonto,
+ohne Anleitungsfilm): Mail eingelesen → geöffnet → „Was die KI sieht“ → Antwort ins Feld „KI-Antwort einfügen“ → „Als Antwortentwurf
+übernehmen“ (An, Betreff „Re: …“ und Text stehen im Schreibfenster) → „Entwurf speichern“ → „Entwurf als .eml übergeben“ (Datei mit
+`X-Unsent: 1`). Gemessen dabei:
+
+- **Der Rückweg als Datei fehlt.** Eine `.eml` mit `X-Unsent: 1`, wieder eingelesen, landet im **Posteingang** wie eine erhaltene Mail
+  (Knöpfe „Antworten“, „Weiterleiten“; kein „Bearbeiten“, kein „Für Versand vormerken“). Für M3 braucht Private Brain Pro genau das:
+  eine eingelesene `.eml` mit `X-Unsent: 1` wird ein **Entwurf** (Ordner „Entwürfe“, bearbeitbar, sendbar über das verbundene Konto).
+- Der Antwortentwurf enthält den Text der ursprünglichen Mail nicht als Zitat.
+- In der Kopie hieß die herausgegebene Datei „download“ ohne Endung (in der APK geht der Weg über das Teilen des Geräts – ungeprüft).
+- Ohne Originalquelle meldet die Prüfung „nur gespeicherter Text geprüft; Original-Header und Anhänge ungeprüft“.
+- Was es heute ohne Bau gibt: Mail in Private Brain Pro über „Original teilen / sichern“ an die Claude-App teilen, Claudes Antwort
+  kopieren und im Schreibfenster einfügen (bzw. „KI beim Schreiben“ › Antwort einfügen), dort senden. Am Gerät mit verbundenem Konto
+  ungeprüft; Claudes Kopie hatte kein Mailkonto (die Ansicht mit „Alle Konten“ sah Claude nur auf Klaus' Bild).
+
 Weitere Funde der Vorführung für „App ändern“: Frist „Kündigung muss bis zum 31.12.2026 eingehen“ wurde im Eingang nicht erkannt ·
 als Zusammenhang wurde ein unpassender Vorgang vorgeschlagen · beim Ablegen ist ein Vertrag nicht wählbar, nur Vorgänge · eine Mail mit
 einer Anweisung an einen Assistenten galt als „sicherer Vorschlag“ (der Eingang prüft Mails nicht auf solche Anweisungen – Schleuse, K1/K5) ·
@@ -243,6 +261,7 @@ verschlüsselte Datei ins Repo legt · Gesamtgröße, die GitHub duldet.
 | K5 | Schleuse ohne Seitengrenze, im Hintergrund; dieselbe Prüfung im Datei-Organizer für große Mengen | am Handy |
 | K6 | Tür 3: Erweiterung für Claude Desktop | fremder PC |
 | K7 | Private Brain Pro und Private Akte ziehen den Kern nach (Baustein mit Pin, wie das Tresor-Paket) | – |
+| M3a | Private Brain Pro: eine eingelesene `.eml` mit `X-Unsent: 1` wird ein Entwurf (Ordner „Entwürfe“, „Bearbeiten“, senden über das Konto); dazu „An Claude teilen“ an der Mail. Bau im Repo Privat-Brain-Pro, die Akte zieht `pb-mail` nach | am Handy |
 | S0 | Spiegelklon, Prototyp mit **erfundenen** Unterlagen: Register, Suche, Chat mit Werkzeugen | am Handy, sofort |
 | S1 | Spiegel liest ein Paket der Akte (Gerät „Claude“) | am Handy |
 | S2 | Spiegel schreibt ein Paket zurück; „Paket einlesen“ übernimmt nach Vorschau, ohne Löschungen | am Handy |
