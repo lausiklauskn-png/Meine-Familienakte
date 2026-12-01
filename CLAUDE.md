@@ -27,8 +27,8 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   Pin-Gegenprobe (ein Byte) rot. Am Tab S6 nicht gemessen.
 - Signierter Bau ohne Veröffentlichen: `android-release.yml` mit `nur_anhang = ja` (kein Tag, kein Release, kein Server; APK als Lauf-Anhang).
 
-**Mail-Teil nachgezogen (01.12.2026, Gesamtplan der Privaten Akte 2.3/3.1; nicht ausgegeben, Fassung nicht erhöht):** `public/apps/pb-mail/` @ Private Brain Pro
-`433a709` (PR #180 dort): „Alle Postfächer“ statt „Alle Konten“ (auch in der Karte „E-Mail-Wege“), gelöschte Mails verlassen das Verzeichnis (Klaus: Verzeichnis
+**Mail-Teil nachgezogen (01.12.2026, Gesamtplan der Privaten Akte 2.3/3.1; Fassung 2.28.88, Ausgabe auf Klaus' Wort 01.12.):** `public/apps/pb-mail/` @ Private Brain Pro
+`40ec8b0` (main nach PR #180 dort, 1.0.63): „Alle Postfächer“ statt „Alle Konten“ (auch in der Karte „E-Mail-Wege“), gelöschte Mails verlassen das Verzeichnis (Klaus: Verzeichnis
 12 Monate bleibt), „KI beim Schreiben“ mit der Maske dieser Akte. `tools/pbmail-nachziehen.mjs` nimmt dafür `assets/maske/*.js` mit; mit dem Stand kommen
 `MainActivity`/`ProSemanticPlugin`/`ModellAblageZugang` aus 1.0.62 (Ablage nur per Reflexion, hier aus). Proben UI `postfach` 5, `pro-verbund` 9, `email-wege`,
 `run-mail-wege-tests`, `check:herkunft` grün; Gradle nur CI. **Offen:** nach einer Straße fehlt im verdeckten Text das Leerzeichen („⟦ADRESSE-1⟧in Kiel“,
