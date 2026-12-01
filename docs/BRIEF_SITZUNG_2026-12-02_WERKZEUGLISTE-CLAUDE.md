@@ -34,11 +34,29 @@ gibt und läuft, bleibt an; **jedes neue Werkzeug kommt ausgeschaltet** und wird
 | | Mail in die Akte geben | neu | **aus** |
 | | Mails zum Löschen markieren (setzt Haken im Postfach; den Mülleimer tippt Klaus) | neu | **aus** |
 | | Aus der Akte nehmen (Kopie; lässt sich zurückholen) | neu | **aus** |
+| **Neu, mit Haken und Go** (zwei Stufen) | E-Mail senden | neu | **aus** |
+| | Mails in den Papierkorb legen | neu | **aus** |
 
 Die Namen der neuen Werkzeuge im Kern stehen nach dem Bau in `lib/claudekern/werkzeuge.ts` der Familienakte; dort nachlesen, nicht raten.
 
 Möglich für später, nicht gebaut: Person, Absender oder Vorgang zuordnen · Termin in den verbundenen Kalender · Erinnerung setzen ·
 Unterlage umbenennen · Newsletter abmelden · Mail als gelesen markieren · „Ausfüllen“ vorschlagen.
+
+## Senden und Löschen: Haken und Go (Klaus 01.12. abends)
+
+Klaus: „Er soll auch E-Mails bearbeiten können und er soll auch E-Mails versenden können. Allerdings nur, wenn er mein Go bekommt oder
+wenn ich das Werkzeug aktiviert habe und explizit nochmal gesagt habe, dass er es machen darf. Er darf auch gern darum bitten.“
+
+Das **ersetzt** die bisherige Regel „es gibt kein Werkzeug, das sendet oder löscht“ – aber nur hinter zwei Stufen:
+
+1. **Haken** in der Werkzeugliste (ab Werk aus).
+2. **Go je Tat:** Claude bittet mit einer Karte („E-Mail senden an …“, „3 Mails in den Papierkorb“); die App sendet oder verschiebt erst
+   nach dem Tipp auf den Knopf der Karte („Jetzt senden“, „In den Papierkorb“). Das Go ist der Tipp, nicht ein Satz im Chat: einen Satz
+   könnte auch eine fremde Mail vortäuschen, einen Tipp nicht.
+
+Dazu: gesendet wird über das Konto des Postfachs, genau der Text der Karte; nach unklarem Ergebnis wird nie von selbst wiederholt.
+„Papierkorb“ heißt Papierkorb beim Anbieter, nie endgültig. „Alle bestätigen“ gilt für diese zwei nie. Ohne Haken bleibt es wie bisher:
+Entwurf ins Schreibfenster, Haken an den Mails.
 
 ## So wird es gebaut
 
@@ -50,7 +68,7 @@ Unterlage umbenennen · Newsletter abmelden · Mail als gelesen markieren · „
    bevor die App etwas tut. Die Liste im Kern bleibt fest; die Haken können nur wegnehmen, nie etwas hinzufügen.
 4. **Claude sagt, was fehlt:** die Namen der ausgeschalteten Werkzeuge gehen als feste Zeile in die Lage zur Frage (nicht in die
    gleichbleibende Anweisung). Verlangt Klaus etwas, dessen Werkzeug aus ist, nennt Claude das Werkzeug und den Ort des Hakens.
-5. **Unverändert:** jede Tat erst nach dem Tipp an der Karte; gelöscht und gesendet wird nie von Claude; Gesundheit nur nach Ja.
+5. **Unverändert:** jede Tat erst nach dem Tipp an der Karte; ohne Haken und Go wird nichts gesendet und nichts in den Papierkorb gelegt; Gesundheit nur nach Ja.
 6. **Proben:** ausgeschaltetes Werkzeug steht nicht in der Anfrage · ein Aufruf wird abgewiesen und nichts geschieht · Haken bleibt
    nach Neustart · ab Werk sind alle neuen aus und die bisherigen an. Je Zusicherung eine Gegenprobe.
 
