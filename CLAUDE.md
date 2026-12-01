@@ -27,7 +27,7 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   Pin-Gegenprobe (ein Byte) rot. Am Tab S6 nicht gemessen.
 - Signierter Bau ohne Veröffentlichen: `android-release.yml` mit `nur_anhang = ja` (kein Tag, kein Release, kein Server; APK als Lauf-Anhang).
 
-**Direkt mit Claude (K1, Bausitzung 01.12.2026; PR #274 Entwurf, nicht ausgegeben, Fassung nicht erhöht – wäre 2.28.89):**
+**Direkt mit Claude (K1, Bausitzung 01.12.2026; PR #274, Fassung 2.28.89 – Ausgabe auf Klaus' Wort 01.12.: „Ja zu allen Punkten, bitte mergen und ausgeben“):**
 - ✦ „Mit KI arbeiten“ hat oben zwei Hälften: „Kopieren und einfügen“ (wie bisher, Vorgabe) und „✦ Direkt mit Claude“ (eigener
   API-Schlüssel, `app/claude-chat.tsx`, nach der Vorschau `docs/vorschau/sternchen-fenster-claude.html`; Bilder der gebauten Fassung
   `docs/vorschau/direkt-mit-claude-k1/`). Klaus' Antworten F1–F3, F9, F10 stehen im Plan („Entschieden für K1“).
@@ -50,9 +50,9 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   gemessen · die Maske verdeckt in der Beispiel-Abrechnung zu viel (auch die Hausverwaltung) · der Chat nimmt das Profil aus der Akte,
   nicht die festen Platzhalter der Maske-Profile · „offen“ schickt Text, keine Bilder/PDFs · nur Wortsuche · Gespräch nicht gespeichert ·
   ohne Antwort greift der Rückfall des Anbieters auf ein anderes Modell (`fallbacks: "default"`, nicht bei Haiku) · Landkarte, Hilfe,
-  `lib/app-stand.ts`, `lib/fassungen.ts` nicht nachgezogen · Datenschutzseite trägt eine neue Zeile (Klaus' Ja offen).
+  `lib/app-stand.ts`, `lib/fassungen.ts` nicht nachgezogen · Datenschutzseite trägt eine neue Zeile (Klaus' Ja 01.12.).
 
-**Vorschläge von Claude (K2, Bausitzung 01.12.2026; im selben PR #274, nicht ausgegeben):**
+**Vorschläge von Claude (K2, Bausitzung 01.12.2026; im selben PR #274, in 2.28.89):**
 - Drei weitere Werkzeuge im Kern (`lib/claudekern/werkzeuge.ts`, Liste `VORSCHLAG`): `termin_vorschlagen` (Frist oder Aufgabe, Tag als
   JJJJ-MM-TT, Uhrzeit und Unterlage freiwillig), `notiz_vorschlagen`, `einordnen_vorschlagen`. **Der Kern führt sie nicht aus:** aus
   einem Aufruf wird ein Eintrag in `Ergebnis.vorschlaege` (nur bei „fertig“; höchstens 5 je Auftrag; mit Maske kommen die echten Angaben
@@ -76,7 +76,7 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   Namen (Claude sieht dann ⟦NAME-n⟧; auf der Karte steht der echte Text) · nicht am Gerät, nicht gegen die echte Schnittstelle.
 
 **✦-Fenster schwebend (Klaus 01.12.2026 in der Bausitzung: „zu einem Flying Widget … beiseite räumen, um etwas zu sehen“, „groß und klein
-ziehen … Vollbild“, „so klein, dass man nur noch das Spracheingabefeld hat“ wie der kleine Copilot; im selben PR #274, nicht ausgegeben):**
+ziehen … Vollbild“, „so klein, dass man nur noch das Spracheingabefeld hat“ wie der kleine Copilot; im selben PR #274, in 2.28.89):**
 - `app/fliegend.tsx`: `useVerschiebbar` (am Griff ziehen, Platz je Gerät gemerkt, Doppeltipp setzt zurück; nach rechts/unten bleiben
   72 px im Bild, nach links 240 px, weil rechts im Kopf die Knöpfe stehen), `useFensterGroesse` (Stufen **klein · normal · voll**, am
   Desktop in „normal“ an der Ecke ziehbar über CSS `resize`, Maß gemerkt; Höhe als `--ki-h` für das Gespräch), `KiKnopf` (der ✦-Knopf
