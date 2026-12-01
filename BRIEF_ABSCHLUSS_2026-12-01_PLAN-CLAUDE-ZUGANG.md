@@ -49,7 +49,7 @@ Nur Plan und Vorführungen. An der App ist nichts geändert, nichts ausgegeben, 
 | erster Commit | 12:05 | 13:05 |
 | dieser Brief (Commit `bba3da9`) | 14:08 | 15:08 |
 
-Spanne erste Nachricht bis zu diesem Brief: **2 h 55 min** (11:13 bis 14:08 UTC), davon vom ersten bis zum letzten Commit 2 h 03 min. Pausen sind nicht abgezogen. Zehn Commits, alle Doku (diese Zeile kam mit einem elften nach).
+Spanne erste Nachricht bis zu diesem Brief: **2 h 55 min** (11:13 bis 14:08 UTC), davon vom ersten bis zum letzten Commit 2 h 03 min. Pausen sind nicht abgezogen. Alle Commits der Sitzung sind Doku (Zweig `ccr-14d13f41-hdn09d`).
 
 ## Startauftrag für die Bausitzung
 
