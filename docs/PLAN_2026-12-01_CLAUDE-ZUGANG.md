@@ -249,6 +249,46 @@ verschlüsselte Datei ins Repo legt · Gesamtgröße, die GitHub duldet.
 
 **Bleibt daneben:** der Weg über die Datei. Claude gibt in einer Sitzung eine Datei heraus (Sortierung, Paket), die Akte liest sie ein.
 
+## Mehrere Apps, ein gemeinsames Postfach, Brief an die Bausitzung (Klaus 01.12.2026, letzte Idee der Plansitzung)
+
+Klaus: die API-Variante kommt in die Familienakte und in Private Brain Pro („kostet es, was es wolle“ – die gesparte Zeit ist es wert);
+der Datei-Organizer braucht sie voraussichtlich nicht, weil die Akte Dateien selbst hereinnimmt und sortiert. Frage: können sich die
+Claude-Sitzungen der Apps miteinander verknüpfen?
+
+**Antwort: nicht die Sitzungen, sondern die Ablage dazwischen.** Ein Aufruf über die API weiß nichts von einem anderen; jede App führt
+ihren eigenen Chat. Verbunden werden sie über etwas, das beide lesen – und das gibt es schon: die Fächer im Pro-Tresor auf dem Gerät.
+
+| Stück | Was | Stand |
+|---|---|---|
+| Gemeinsames Postfach | Private Brain Pro legt Mails ins Fach `eingang-familienakte`, die Akte holt sie von selbst | gebaut (2.28.65, Vorsortierung 2.28.71) |
+| „Gibt es Post?“ | Werkzeug `post_nachsehen` im Kern der Akte: zählt und nennt, was im Fach und im Eingang wartet; Claude schlägt je Mail vor: ablegen (Bereich, Person, Frist), Newsletter/Werbung aussortieren, liegen lassen | neu (V1) |
+| Vorfilter in Private Brain Pro | Claude dort ordnet neue Mails: wichtig → ins Fach, Newsletter → Ordner oder Papierkorb als Vorschlag; schreibt je Mail einen kurzen Zettel dazu (Art, Absender, Frist, „Antwort nötig?“) in die Übergabe, die die Akte schon liest (`familienakte-uebergabe.json`) | neu (V2), Bau im Repo Privat-Brain-Pro |
+| Übergabezettel zwischen den Claudes | dieselbe Übergabe trägt ein Feld „von Claude“ (was getan wurde, was offen ist); so weiß Claude in der Akte, was Claude in Private Brain Pro schon erledigt hat, ohne dass sich die Sitzungen kennen | neu (V2) |
+| Ein Schlüssel für beide | der API-Schlüssel liegt einmal verschlüsselt im Pro-Tresor (eigenes Fach wie `profile`), beide Apps lesen ihn; ohne Tresor je App im App-Speicher | neu (V3), Fach im Tresor-Paket (Quelle Workflow PDF Pro) |
+| Dateien sortieren | in der Akte über den Eingang (Sortier-Kern, „Mit großer KI sortieren“) – mit dem Kern ohne Kopieren. Der Datei-Organizer bleibt für sehr große Mengen ohne KI; die API-Variante dort erst, wenn sie fehlt (K7) | – |
+
+**Maske wie bei PseudoDoc (Klaus 01.12.2026: „Dateien rein, pseudonymisieren und mit KI arbeiten – innerhalb der App“).** Das ist der
+Schalter „durch die Maske“ des Kerns: dieselbe Maske wie im Pseudo-Fenster (`lib/maske.ts`, Profile, Zuordnung je Auftrag verschlüsselt
+auf dem Gerät), nur ohne Kopieren – Claude bekommt D01 … mit Platzhaltern, die Antwort kommt durch die Rückweg-Prüfung mit den echten
+Angaben zurück. Gilt für Unterlagen, Mails aus dem Fach und für „Gibt es Post?“. Bilder verdeckt die Maske nicht (Grenze unten).
+
+**Brief an die Bausitzung.** Die Liste „App ändern“ gibt es (merken, bündeln, teilen, Namen verdeckt). Neu:
+
+1. Claude in der App schreibt aus dem, was Klaus sagt oder woran er hängen bleibt, einen Vorschlag mit Seite, Schritt und dem, was
+   erwartet war (`app_vorschlag_merken`, Stufe A1) – nie mit Inhalten aus der Akte.
+2. „Bündeln“ ergibt den Brief. Weg zur Bausitzung im Abo: heute von Hand (Teilen an die Claude-App, dort in die Sitzung des Repos);
+   von selbst (V4): die App legt den Brief als Issue im Repo der App ab, eine geplante Claude-Sitzung holt offene Issues ab und baut
+   einen Entwurfs-PR. Braucht in der App einen Zugang, der nur Issues in diesem einen Repo anlegen darf – und der Brief liegt dann im
+   Repo: bei öffentlichem Repo für jeden lesbar, darum immer durch die Maske und ohne Akteninhalt.
+3. Rückmeldung: die Bausitzung schreibt in `lib/fassungen.ts` zu jeder Fassung, welche Vorschläge (Nummer) sie umgesetzt hat. Nach
+   dem Update liest Claude in der App die Fassungszeilen, hält sie gegen die offenen Vorschläge und fragt Klaus an der Stelle selbst:
+   „Vorschlag 7 soll erledigt sein – stimmt es so?“ Ja → erledigt, Nein → geht mit dem Grund wieder in den nächsten Brief.
+
+Grenzen, benannt: Claude in der App sieht den Code nicht – „umgesetzt“ kann es nur an der Fassungszeile und am Verhalten ablesen, das
+letzte Wort hat Klaus. Veröffentlicht wird weiter nur auf Klaus' Wort; eine Bausitzung, die von selbst baut, endet beim Entwurfs-PR.
+Kosten: nicht gemessen. „Gibt es Post?“ mit zehn Mails ist nach der Tabelle oben ein kleiner Auftrag; teuer wird nur eine Schleife,
+die niemand anhält – darum ein Deckel je Tag (F9), auch wenn der Preis sonst keine Rolle spielt.
+
 ## Stufen
 
 | Stufe | Was | Prüfbar |
@@ -262,6 +302,10 @@ verschlüsselte Datei ins Repo legt · Gesamtgröße, die GitHub duldet.
 | K6 | Tür 3: Erweiterung für Claude Desktop | fremder PC |
 | K7 | Private Brain Pro und Private Akte ziehen den Kern nach (Baustein mit Pin, wie das Tresor-Paket) | – |
 | M3a | Private Brain Pro: eine eingelesene `.eml` mit `X-Unsent: 1` wird ein Entwurf (Ordner „Entwürfe“, „Bearbeiten“, senden über das Konto); dazu „An Claude teilen“ an der Mail. Bau im Repo Privat-Brain-Pro, die Akte zieht `pb-mail` nach | am Handy |
+| V1 | Akte: Werkzeug `post_nachsehen` („Gibt es Post?“) – Fach und Eingang zählen, je Mail ein Vorschlag (ablegen, aussortieren, liegen lassen) | am Handy |
+| V2 | Private Brain Pro: Kern mit Tür 1, Vorfilter für neue Mails, Zettel „von Claude“ in der Übergabe an die Akte | am Handy |
+| V3 | Ein API-Schlüssel für beide Apps im Pro-Tresor | am Handy |
+| V4 | Brief an die Bausitzung von selbst (Issue im Repo, geplante Sitzung, Entwurfs-PR) und Rückmeldung über die Fassungszeilen | am Handy und im Repo |
 | S0 | Spiegelklon, Prototyp mit **erfundenen** Unterlagen: Register, Suche, Chat mit Werkzeugen | am Handy, sofort |
 | S1 | Spiegel liest ein Paket der Akte (Gerät „Claude“) | am Handy |
 | S2 | Spiegel schreibt ein Paket zurück; „Paket einlesen“ übernimmt nach Vorschau, ohne Löschungen | am Handy |
@@ -279,6 +323,8 @@ verschlüsselte Datei ins Repo legt · Gesamtgröße, die GitHub duldet.
 - **F5 Reihenfolge.** K1–K3 vor K4, oder Tür 2 früher? Und: Spiegelklon (S0–S2) vor dem Kern, weil er am wenigsten Bau braucht?
 - **F6 Spiegel.** Nur Register und Textauszüge, oder auch die Originale (bis 20 MB je Stück)? Vorschlag: zuerst ohne Originale.
 - **F8 Lager.** Soll das Passwort des Lagers in der Cloud-Umgebung liegen (bequem, liegt bei Anthropic) oder je Sitzung fehlen und Claude arbeitet dann nur mit dem Spiegel?
+- **F9 Deckel je Tag.** Auch wenn der Preis keine Rolle spielt: eine Obergrenze je Tag gegen eine Schleife, die niemand anhält? Vorschlag: ja, in den Einstellungen änderbar.
+- **F10 Brief an die Bausitzung.** Von Hand über „Teilen“ (geht heute) oder von selbst als Issue im Repo (V4, Brief liegt dann im Repo)?
 - **F7 Spiegel und Gesundheit.** Gehen Einträge aus „Gesundheit“ in den Spiegel? Vorschlag: nur, wenn Klaus es beim Paket anhakt.
 
 ## Nicht geprüft und benannte Grenzen
@@ -294,11 +340,14 @@ verschlüsselte Datei ins Repo legt · Gesamtgröße, die GitHub duldet.
 ## Startauftrag für die Bausitzung
 
 ```
-Repo Meine-Familienakte. Lies CLAUDE.md und docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md.
-Je nach Klaus' Antwort auf F5 zuerst S0 (Spiegelklon als Seite auf claude.ai, nur erfundene Unterlagen) oder K0.
-K0: HTML-Vorschau unter docs/vorschau/ für den Chat in der Akte
-(✦ „Mit KI arbeiten“ › „Direkt mit Claude“): Chat, Schalter „offen / durch die Maske“,
-Vorschlag mit Bestätigen, Protokoll „Was hat Claude gesehen und getan“, Kosten je Auftrag.
-Handy zuerst, wenig Text, Erklärungen hinter „?“. Nichts an der App ändern, bevor Klaus Ja sagt.
-Offene Fragen F1–F7 aus dem Plan mit Klaus klären. Keine Daten in ein Repo.
+Repo Meine-Familienakte. Lies CLAUDE.md, BRIEF_ABSCHLUSS_2026-12-01_PLAN-CLAUDE-ZUGANG.md und
+docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md. Entschieden (Klaus 01.12.2026): zuerst Tür 1 (eigener API-Schlüssel)
+in der Android-App; die Vorschau docs/vorschau/sternchen-fenster-claude.html gilt („passt so“).
+Baue K1: Kern im ✦-Fenster „Mit KI arbeiten“ › „Direkt mit Claude“ mit den Werkzeugen suchen,
+unterlage_lesen, uebersicht; Schlüssel verschlüsselt auf dem Gerät; Schleuse (Prüfkern) und Maske vor
+jedem Hinausgehen, Schalter „durch die Maske / offen“; Protokoll „Was hat Claude gesehen und getan“;
+Kosten je Auftrag aus der Antwort der API. Schreiben nur als Vorschlag mit Bestätigen. Danach K2, K3
+und V1 („Gibt es Post?“). Für die claude-API zuerst die Skill claude-api lesen.
+Fragen F1–F3, F9, F10 mit Klaus klären. Keine Daten aus der Akte und kein Schlüssel in ein Repo.
+Proben mit der Beispielfamilie; nichts ausgeben ohne Klaus' Wort.
 ```
