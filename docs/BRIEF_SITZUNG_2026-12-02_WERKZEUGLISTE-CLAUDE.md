@@ -58,6 +58,18 @@ Dazu: gesendet wird über das Konto des Postfachs, genau der Text der Karte; nac
 „Papierkorb“ heißt Papierkorb beim Anbieter, nie endgültig. „Alle bestätigen“ gilt für diese zwei nie. Ohne Haken bleibt es wie bisher:
 Entwurf ins Schreibfenster, Haken an den Mails.
 
+## Der Werkzeugkasten gehört der App, nicht einer KI (Klaus 01.12. abends)
+
+Klaus: „Dieser Werkzeugkasten soll jede KI bekommen, die innerhalb der App arbeiten möchte. Auch ChatGPT oder Gemini, je nachdem,
+was ein anderer Nutzer für einen Anbieter wählt.“
+
+- Liste, Haken, Go, Schleuse, Maske und Protokoll liegen im Kern und in der App. Sie hängen an keinem Anbieter.
+- Heute gibt es eine Tür: Claude mit eigenem Schlüssel. **Nicht gebaut:** weitere Anbieter. Jeder braucht einen eigenen Boten, der
+  Fragen, Werkzeug-Aufrufe und Antworten in die Form dieses Anbieters übersetzt, und den eigenen Schlüssel des Nutzers bei diesem
+  Anbieter. Der Kern darf dafür keine Namen oder Formen eines Anbieters in Werkzeugliste, Haken oder Protokoll tragen.
+- Für die Bausitzung, die den zweiten Anbieter anschließt: zuerst eine Vorschau der Anbieter-Wahl, dann ein Bote je Anbieter mit
+  denselben Proben wie für Claude (gestellte Schnittstelle), keine zweite Werkzeugliste.
+
 ## So wird es gebaut
 
 1. **Ort:** im ✦-Fenster unter „Einstellungen“ ein Abschnitt „Werkzeuge“ – je Werkzeug ein Haken mit seinem Namen, in den drei Gruppen
