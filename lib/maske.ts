@@ -326,6 +326,8 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
     const m = maskieren(p, "Was muss Ilva Sandmoor an die Hausverwaltung Pustelblume zahlen?", pa);
     const e = maskieren(p, "Stadtwerke Beispielstadt GmbH\nAn Ole Fennbrink, Birkenstraße 3\nAn Stadtwerke Nordheim GmbH\nBitte zahlen.", { personen: [], stellen: [] });
     t("Enge Maske: Name in der Empfängerzeile („An …,“) wird verdeckt, eine Firma dort nicht", !/Ole|Fennbrink/.test(e.text) && /Stadtwerke Nordheim GmbH/.test(e.text), e.text);
+    const ad = maskieren(p, "Er wohnt Lindenweg 12 in Kiel. Frau Ilva Sandmoor wohnt Am Mühlenweg 3b, Kiel.", { personen: [], stellen: [] });
+    t("Adresse: nur Straße und Nummer, Satzanfang und Leerzeichen bleiben", /Er wohnt ⟦ADRESSE-\d+⟧ in Kiel\./.test(ad.text) && /wohnt ⟦ADRESSE-\d+⟧, Kiel/.test(ad.text) && !/Lindenweg|Mühlenweg/.test(ad.text), ad.text);
     t("Enge Maske: das Profil kennt die Personen der Akte (Einträge mit recordType)", pa.personen.includes("Ilva Sandmoor") && pa.personen.includes("Tore Wiek") && pa.stellen.includes("Hausverwaltung Pustelblume") && !/Ilva|Sandmoor/.test(m.text), `${pa.personen.join("|")} · ${m.text}`);
   }
   // Erfundene Nummern mit stimmender Prüfziffer (hier berechnet), dazu je eine mit falscher Prüfziffer.

@@ -5,7 +5,13 @@ import { maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { firmenSchuetzen } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
-import type { Tor } from "./claudekern/lauf.ts";
+/** Form der Maske, wie der Kern sie erwartet (gleich wie `Tor` in claudekern/lauf.ts). Steht hier selbst, damit eine andere App
+ *  diese Datei mit Pin übernehmen kann, ohne den Kern der Familienakte mitzunehmen (Brief Familienbüro, 01.12.2026). */
+export type Tor = {
+  verdecken: (text: string, map: Record<string, string>) => { text: string; map: Record<string, string>; leck: string | null };
+  zurueck: (text: string, map: Record<string, string>) => { text: string; offen: string[] };
+  pruefen: (antwort: string, klar: string, map: Record<string, string>, gesendet: string) => string[];
+};
 
 const ohneMarke = (t: string) => t.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "");
 
