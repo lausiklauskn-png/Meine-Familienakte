@@ -26,6 +26,18 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ProMeaningPlugin.class);
         registerPlugin(ProTranslationPlugin.class);
         registerPlugin(de.familyprojekt.hintergrund.ProHintergrundPlugin.class);
+        // Gemeinsame Ablage der Modelle (Whisper, Bedeutungsmodell), nur wenn die Klasse in der App steckt (ModellAblageZugang).
+        Class<? extends com.getcapacitor.Plugin> ablage = ModellAblageZugang.plugin();
+        if (ablage != null) registerPlugin(ablage);
+        // Update-Fähnchen über family-projekt.de (DoUpdates, byte-gleich aus dem Datei-Organizer). Nur in Private Brain Pro selbst:
+        // Familienakte und Private Akte erben diese Klasse und bringen ihren eigenen Update-Teil mit (Private Akte meldet DoUpdates selbst an).
+        if (getClass() == MainActivity.class) {
+            try {
+                @SuppressWarnings("unchecked") Class<? extends com.getcapacitor.Plugin> upd =
+                    (Class<? extends com.getcapacitor.Plugin>) Class.forName("de.familyprojekt.dateiorganizer.DoUpdatesPlugin");
+                registerPlugin(upd);
+            } catch (Throwable e) { /* ohne den Update-Teil bleibt der GitHub-Weg */ }
+        }
         super.onCreate(state);
         google = new GmailAuthorization(this);
         // Leitfaden § 1.8 (Klaus 2026-10-29, wie BookLedgerPro): die WebView übernimmt sonst Androids Systemschrift (textZoom) und
@@ -47,7 +59,16 @@ public class MainActivity extends BridgeActivity {
             }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
                 android.webkit.WebResourceResponse local = interceptAppRequest(request);
-                return local != null ? local : super.shouldInterceptRequest(view, request);
+                if (local != null) return local;
+                android.webkit.WebResourceResponse w = super.shouldInterceptRequest(view, request);
+                // Whisper auf mehreren Kernen (Nachtsitzung 01.12.2026): COOP/COEP credentialless auf der Hauptseite, nur wenn die Seite es
+                // bei der Wahl „Auf dem Gerät“ eingeschaltet hat (ModellAblage.isolation). Sonst bleibt alles wie bisher.
+                if (w != null && request.isForMainFrame() && "localhost".equals(request.getUrl().getHost()) && ModellAblageZugang.isolation(MainActivity.this)) {
+                    java.util.Map<String, String> k = w.getResponseHeaders() == null ? new java.util.HashMap<>() : new java.util.HashMap<>(w.getResponseHeaders());
+                    k.put("Cross-Origin-Opener-Policy", "same-origin"); k.put("Cross-Origin-Embedder-Policy", "credentialless");
+                    w.setResponseHeaders(k);
+                }
+                return w;
             }
             // Android calls this only from 8.0 (API 26) on; older devices keep the old behaviour.
             @android.annotation.TargetApi(android.os.Build.VERSION_CODES.O)
@@ -82,6 +103,14 @@ public class MainActivity extends BridgeActivity {
     /** The document and worker contexts must see the same checked files and internet gate. */
     private android.webkit.WebResourceResponse interceptAppRequest(android.webkit.WebResourceRequest request) {
         String address = request.getUrl().toString();
+        android.webkit.WebResourceResponse ablage = ModellAblageZugang.antwort(this, request.getUrl());
+        if (ablage != null) return ablage;
+        // Bedeutungsmodell: hat die App selbst keins geladen, liegt es aber geprüft in der gemeinsamen Ablage, kommt es von dort.
+        if (BundledLibrary.coversModel(address) && !ProSemanticPlugin.model(this).installed()) {
+            String rest = BundledLibrary.modelPath(address);
+            android.webkit.WebResourceResponse geteilt = rest == null ? null : ModellAblageZugang.bedeutung(this, rest.substring("model/".length()));
+            if (geteilt != null) return geteilt;
+        }
         if (TranslationModels.covers(address)) return TranslationAssets.respond(this, address);
         if (BundledLibrary.covers(address)) return BundledLibrary.respond(getAssets(), address, ProSemanticPlugin.model(this), ProCaptionPlugin.model(this),
             ProMeaningPlugin.model(this, "mittel"), ProMeaningPlugin.model(this, "gross"));
