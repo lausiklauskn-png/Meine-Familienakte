@@ -25,6 +25,9 @@ Entscheidungen, damit die Private Akte (ein Co-Pilot für alle Tools, Brief dort
 | F10 | Verschoben wird nur in Ordner, die es schon gibt; Claude legt keinen Ordner an. |
 | F11 | Höchstens 20 Mails je Auftrag (verschieben, in die Akte geben, markieren). |
 
+**F12 – Werkzeugliste zum Abhaken** (Klaus 01.12. abends, nach der Vorschau): eigener Brief
+`docs/BRIEF_SITZUNG_2026-12-02_WERKZEUGLISTE-CLAUDE.md`. Nur angehakte Werkzeuge gehen an Claude; jedes neue Werkzeug kommt ausgeschaltet.
+
 Weiter gilt unverändert: Claude schlägt nur vor; geändert wird an genau einer Stelle nach dem Tipp an der Karte; gesendet wird nie
 von der App; was Warnungen trägt oder nicht geprüft ist, geht nicht hinaus; der Schlüssel steht in keiner Meldung.
 

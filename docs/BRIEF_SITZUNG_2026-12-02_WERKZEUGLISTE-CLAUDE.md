@@ -1,0 +1,64 @@
+# Brief: Werkzeugliste zum Abhaken für „Direkt mit Claude“ (F12)
+
+Von der Sitzung Familienakte, 01.12.2026 abends. Ergänzt `docs/BRIEF_SITZUNG_2026-12-02_PRIVATE-AKTE-CLAUDE-F1-F11.md`.
+Für die Sitzung Private Akte (und jede andere App mit dem Claude-Kern): genauso bauen wie in der Familienakte.
+
+## Klaus' Auftrag
+
+„Gib mir eine mögliche Werkzeugliste, die eingefügt wird und auf die Claude zugreifen kann, wenn ich ihm den entsprechenden Befehl
+gebe. Ich möchte das Abhaken dieser Werkzeugliste, und nur wenn die aktiviert sind, kann Claude das auch umsetzen.“
+
+Hintergrund: Claude bekommt mit einem Satz im Chat kein neues Werkzeug. Er kann nur, was die App ihm fest mitgibt. Welche davon
+gelten, bestimmt Klaus mit Haken.
+
+Klaus dazu: „Auf Deutsch gesagt: eine nicht aktivierte Werkzeugliste, die aktiviert wird, je nach Bedarf.“ Also: was es heute schon
+gibt und läuft, bleibt an; **jedes neue Werkzeug kommt ausgeschaltet** und wird bei Bedarf angehakt.
+
+## Die Liste
+
+| | Werkzeug (Name für Klaus) | im Kern | ab Werk |
+|---|---|---|---|
+| **Lesen** | In der Akte suchen | `suchen` | an |
+| | Unterlage lesen | `unterlage_lesen` | an |
+| | Überblick über die Akte | `uebersicht` | an |
+| | Eingang ansehen („Gibt es Post?“) | `post_nachsehen` | an |
+| | Im Postfach suchen | `mail_suchen` | an |
+| | Mail lesen | `mail_lesen` | an |
+| **Vorschlagen** (Karte, erst nach „Bestätigen“) | Frist oder Aufgabe eintragen | `termin_vorschlagen` | an |
+| | Notiz ins Tagebuch | `notiz_vorschlagen` | an |
+| | Unterlage einordnen | `einordnen_vorschlagen` | an |
+| | Eingang ablegen oder aussortieren | `post_vorschlagen` | an |
+| | E-Mail entwerfen (auch mit Anlage) | `mail_vorschlagen` | an |
+| **Neu, bei Bedarf anhaken** (Karte, erst nach „Bestätigen“) | In Workflow PDF öffnen | neu | **aus** |
+| | Mails verschieben | neu | **aus** |
+| | Mail in die Akte geben | neu | **aus** |
+| | Mails zum Löschen markieren (setzt Haken im Postfach; den Mülleimer tippt Klaus) | neu | **aus** |
+| | Aus der Akte nehmen (Kopie; lässt sich zurückholen) | neu | **aus** |
+
+Die Namen der neuen Werkzeuge im Kern stehen nach dem Bau in `lib/claudekern/werkzeuge.ts` der Familienakte; dort nachlesen, nicht raten.
+
+Möglich für später, nicht gebaut: Person, Absender oder Vorgang zuordnen · Termin in den verbundenen Kalender · Erinnerung setzen ·
+Unterlage umbenennen · Newsletter abmelden · Mail als gelesen markieren · „Ausfüllen“ vorschlagen.
+
+## So wird es gebaut
+
+1. **Ort:** im ✦-Fenster unter „Einstellungen“ ein Abschnitt „Werkzeuge“ – je Werkzeug ein Haken mit seinem Namen, in den drei Gruppen
+   oben; Erklärung hinter „?“. Gemerkt je Gerät. Ein neues Werkzeug einer späteren Fassung kommt immer ausgeschaltet dazu.
+2. **Nur Angehaktes geht an Claude:** der Kern bekommt die Liste der eingeschalteten Werkzeuge und schickt Claude nur deren
+   Beschreibung. Ein ausgeschaltetes Werkzeug sieht Claude nicht.
+3. **Zweiter Riegel im Kern:** ruft Claude trotzdem ein ausgeschaltetes Werkzeug, weist der Kern den Aufruf ab („ausgeschaltet“),
+   bevor die App etwas tut. Die Liste im Kern bleibt fest; die Haken können nur wegnehmen, nie etwas hinzufügen.
+4. **Claude sagt, was fehlt:** die Namen der ausgeschalteten Werkzeuge gehen als feste Zeile in die Lage zur Frage (nicht in die
+   gleichbleibende Anweisung). Verlangt Klaus etwas, dessen Werkzeug aus ist, nennt Claude das Werkzeug und den Ort des Hakens.
+5. **Unverändert:** jede Tat erst nach dem Tipp an der Karte; gelöscht und gesendet wird nie von Claude; Gesundheit nur nach Ja.
+6. **Proben:** ausgeschaltetes Werkzeug steht nicht in der Anfrage · ein Aufruf wird abgewiesen und nichts geschieht · Haken bleibt
+   nach Neustart · ab Werk sind alle neuen aus und die bisherigen an. Je Zusicherung eine Gegenprobe.
+
+## Startauftrag (Zusatz)
+
+```
+Zusatz zum Brief F1–F11: Werkzeugliste zum Abhaken (F12) nach docs/BRIEF_SITZUNG_2026-12-02_WERKZEUGLISTE-CLAUDE.md der Familienakte.
+Im ✦-Fenster unter „Einstellungen“ der Abschnitt „Werkzeuge“ mit einem Haken je Werkzeug (drei Gruppen: Lesen · Vorschlagen ·
+Neu, bei Bedarf anhaken). Nur Angehaktes geht an Claude; der Kern weist den Aufruf eines ausgeschalteten Werkzeugs ab. Was es bisher
+gab, bleibt an; jedes neue Werkzeug kommt ausgeschaltet (Klaus: „eine nicht aktivierte Werkzeugliste, die aktiviert wird, je nach Bedarf“). Kern von main der Familienakte nachziehen, nicht nachbauen.
+```

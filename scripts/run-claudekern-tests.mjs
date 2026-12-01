@@ -228,7 +228,8 @@ let erster;
 }
 
 // ── K2 · Vorschläge: aufgenommen, nie ausgeführt ───────────────────────────────────────────────────────────────────────────────
-const marke = (b) => (JSON.stringify(b.messages).match(/⟦NAME-\d+⟧/) || [""])[0];
+// Platzhalter eines Namens: aus dem Profil ⟦PERSON-n⟧, nach Anrede ⟦NAME-n⟧ (seit der engen Maske kommt der Name der Frage aus dem Profil).
+const marke = (b) => (JSON.stringify(b.messages).match(/⟦(?:NAME|PERSON)-\d+⟧/) || [""])[0];
 const letztes = (b) => b.messages[b.messages.length - 1].content;
 // 12 · Mit Maske: Claude schreibt den Platzhalter, die Karte bekommt den echten Namen, hinaus geht keiner
 { const gesehen = [];
