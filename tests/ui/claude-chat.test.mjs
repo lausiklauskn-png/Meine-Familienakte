@@ -107,14 +107,14 @@ try {
   });
   await step("Kosten und Protokoll: aus der Antwort gerechnet, mit dem Text, der hinausging", async () => {
     const k = await fenster.locator("[data-claude-kosten]").innerText();
-    // 3 Anfragen zu 2000 hinein / 150 heraus auf Opus 5.5 = 0,033 $ → aufgerundet 0,04 €
-    soll(/Dieser Auftrag: 0,04 €/.test(k) && /heute: 0,04 €/.test(k) && /Grenze je Auftrag: 0,50 €/.test(k), k);
+    // 3 Anfragen zu 2000 hinein / 150 heraus auf Opus 5.5 = 0,033 $ → unter 10 Cent mit drei Stellen: 0,033 € (Liste und Tagessumme passen zusammen)
+    soll(/Dieser Auftrag: 0,033 €/.test(k) && /heute: 0,033 €/.test(k) && /Grenze je Auftrag: 0,50 €/.test(k), k);
     await fenster.locator("[data-claude-protokoll] > summary").click();
     const p = fenster.locator("[data-claude-protokoll-auftrag]");
     soll(/1 Unterlage \(Nebenkostenabrechnung_2025\.pdf\)/.test(await p.locator("[data-claude-p-gelesen]").innerText()), "gelesen");
     const hinaus = await p.locator("[data-claude-p-hinaus]").innerText();
     soll(/Zeichen, \d+ Angaben? verdeckt/.test(hinaus) && /⟦/.test(hinaus), hinaus);
-    soll(/Opus 5\.5 · 3 Anfragen · 6\.000 Token hinein, 450 heraus · 0,04 €/.test(await p.locator("[data-claude-p-kosten]").innerText()), await p.locator("[data-claude-p-kosten]").innerText());
+    soll(/Opus 5\.5 · 3 Anfragen · 6\.000 Token hinein, 450 heraus · 0,033 €/.test(await p.locator("[data-claude-p-kosten]").innerText()), await p.locator("[data-claude-p-kosten]").innerText());
     await p.locator("[data-claude-p-text] > summary").click();
     const gezeigt = (await p.locator(".cl-hinaus").allInnerTexts()).join("\n");
     soll(gezeigt.includes(letztesErgebnis(anfragen[2].body).slice(0, 200)) && !FAMILIE.some((g) => gezeigt.includes(g)), "gezeigter Text ≠ gesendeter Text");
@@ -147,14 +147,20 @@ try {
     soll(/<daten quelle="U\d+" art="unterlage">/.test(ja) && !FAMILIE.some((g) => ja.includes(g)), ja.slice(0, 300));
     return "Nein: gesperrt · Ja: gelesen, weiter durch die Maske";
   });
-  await step("Offen: gilt für einen Auftrag, danach steht wieder die Maske", async () => {
+  await step("Offen: die Wahl bleibt nach dem Abschicken, bis man sie umstellt (Klaus 01.12., Gerätetest)", async () => {
     const vorher = anfragen.length;
-    drehbuch = (body, n) => (n === vorher + 1 ? antwort([ruf("uebersicht", {})], "tool_use") : antwort([text("Fünf Personen.")]));
+    drehbuch = (body, n) => (n === vorher + 1 || n === vorher + 3 ? antwort([ruf("uebersicht", {})], "tool_use") : antwort([text("Fünf Personen.")]));
     await fenster.locator("[data-claude-modus=offen]").click();
     await fragen("Wer gehört zur Familie?"); await fertig();
     const offen = letztesErgebnis(anfragen[vorher + 1].body);
     soll(/Jonna Lindqvist-Arenberg/.test(offen) && /Personen:/.test(offen), offen.slice(0, 300));
-    soll((await fenster.locator("[data-claude-modus=maske]").getAttribute("aria-pressed")) === "true", "Schalter blieb auf offen");
+    soll((await fenster.locator("[data-claude-modus=offen]").getAttribute("aria-pressed")) === "true", "Schalter sprang nach dem Abschicken auf die Maske zurück");
+    await fragen("Und noch einmal: wer gehört dazu?"); await fertig();
+    const zweite = letztesErgebnis(anfragen[vorher + 3].body);
+    soll(/Jonna Lindqvist-Arenberg/.test(zweite), `zweiter Auftrag ging nicht offen hinaus: ${zweite.slice(0, 200)}`);
+    soll((await page.evaluate(() => localStorage.getItem("familienakte-claude-modus-v1"))) === '"offen"', "Wahl nicht gemerkt");
+    await fenster.locator("[data-claude-modus=maske]").click();
+    soll((await fenster.locator("[data-claude-modus=maske]").getAttribute("aria-pressed")) === "true" && (await page.evaluate(() => localStorage.getItem("familienakte-claude-modus-v1"))) === '"maske"', "Zurückstellen auf die Maske ging nicht");
     await fenster.locator("[data-claude-protokoll] > summary").click();
     soll(/offen/.test(await fenster.locator("[data-claude-protokoll-auftrag] li").first().innerText()) && /unverdeckt/.test(await fenster.locator("[data-claude-p-hinaus]").innerText()), "Protokoll nennt „offen“ nicht");
     await fenster.locator("[data-claude-protokoll] > summary").click(); return true;

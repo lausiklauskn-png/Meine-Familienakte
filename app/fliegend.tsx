@@ -4,6 +4,7 @@
 // und merkt sich den Platz je Gerät. Doppeltipp auf den Griff setzt es an seinen Platz ab Werk zurück.
 // Gemerkt wird nur die Verschiebung in Pixeln (keine Daten aus der Akte).
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { Sparkles } from "lucide-react";
 
 type Lage = { x: number; y: number };
@@ -126,6 +127,10 @@ export function useFensterGroesse<T extends HTMLElement>(ref: { current: T | nul
 /** Der ✦-Knopf: ein Tipp öffnet „Mit KI arbeiten“, Ziehen setzt ihn an einen anderen Platz (bleibt ganz im Fenster). */
 export function KiKnopf({ titel, onOeffnen }: { titel: string; onOeffnen: () => void }) {
   const flug = useVerschiebbar<HTMLButtonElement>("familienakte_ki_knopf_lage_v1", { ganz: true, auchAufSteuer: true });
-  return <button type="button" ref={flug.ref} className="ki-fab" style={flug.style} {...flug.griff} onDoubleClick={undefined}
+  const [da, setDa] = useState(false);
+  useEffect(() => { setDa(true); }, []);
+  // Am <body>, damit der Knopf auch über Vollbild-Rahmen (Postfach, Discovery) und Dialogen bleibt (Klaus 01.12.2026: „immer oben“).
+  const knopf = <button type="button" ref={flug.ref} className="ki-fab" style={flug.style} {...flug.griff} onDoubleClick={undefined}
     onClick={() => { if (flug.warTipp()) onOeffnen(); }} aria-label="Mit KI arbeiten" title={titel} data-ki-knopf-verschoben={flug.verschoben ? "ja" : undefined}><Sparkles size={20}/></button>;
+  return da ? createPortal(knopf, document.body) : null;
 }

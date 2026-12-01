@@ -29,7 +29,7 @@ export async function anthropicStellen(page) {
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const body = JSON.parse(req.postData() || "{}");
     buch.anfragen.push({ url: req.url(), kopf: req.headers(), body });
-    const a = buch.drehbuch(body, buch.anfragen.length);
+    const a = await buch.drehbuch(body, buch.anfragen.length); // darf warten (Probe „Claude rechnet“)
     if (a.status) return route.fulfill({ status: a.status, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify(a.body) });
     return route.fulfill({ status: 200, headers: { ...cors, "content-type": "text/event-stream" }, body: strom(a) });
   });
