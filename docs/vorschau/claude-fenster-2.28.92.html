@@ -1,0 +1,527 @@
+<title>Claude-Fenster 2.28.92</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!-- Quelle der Vorschau zur Sammlung aus dem Gerätetest 2.28.91 (Klaus 01.12.2026). Nichts davon ist gebaut. Alle Angaben erfunden. -->
+<style>
+/* Layout: oben die Wahl von Punkt (1–6) und Breite (Handy/Tablet), darunter die Akte mit dem ✦-Fenster, darunter Regeln und Fragen zum Punkt.
+   Farben und Formen der Familienakte, ein fester heller Auftritt (die App hat nur diesen). */
+:root {
+  color-scheme: light;
+  --navy: #0b3154; --blau: #1d5b94; --petrol: #2a7f86; --rot: #b42318; --gruen: #1c7448; --gelb: #fffdf0; --ocker: #8a5a00;
+  --marke: #ffe36b; --marke-rand: #c79a00; --frei: #dff3e6;
+  --grund: #e9eef3; --flaeche: #ffffff; --hell: #f2f8fa; --rand: #c8d9e2; --text: #1d2733; --leise: #4f6472;
+  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fest: ui-monospace, Menlo, Consolas, monospace;
+}
+[hidden] { display: none !important; }
+body { background: var(--grund); color: var(--text); font: 15px/1.45 var(--schrift); }
+.seite { max-width: 860px; margin: 0 auto; padding-block: 14px 48px; display: flex; flex-direction: column; gap: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.hinweis { background: #fff4d6; color: #5c3d00; border: 1px solid #e6c36a; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+h1 { font-size: 1.25rem; margin: 0; color: var(--navy); text-wrap: balance; }
+h2 { font-size: 1rem; margin: 0; color: var(--navy); }
+p { margin: 0; }
+button, select { font: inherit; color: var(--navy); background: var(--flaeche); border: 1px solid var(--rand); border-radius: 10px; padding: 7px 12px; min-height: 38px; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: default; }
+.wahl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wahl button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+.wahl .trenner { flex: 1; }
+.wahl-titel { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--leise); width: 100%; }
+
+.rahmen { overflow-x: auto; padding-bottom: 4px; }
+.geraet { width: 100%; max-width: 400px; margin: 0 auto; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+.geraet[data-breite="tablet"] { max-width: none; width: 820px; }
+.akte-kopf { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--rand); }
+.akte-zeichen { width: 28px; height: 28px; border-radius: 8px; background: var(--navy); flex: none; }
+.akte-name { font-weight: 700; color: var(--navy); letter-spacing: .02em; font-size: 13px; }
+.akte-ort { font-size: 12px; color: var(--leise); overflow-wrap: anywhere; }
+.buehne { display: flex; flex-direction: column; background: var(--hell); }
+.geraet[data-breite="tablet"] .buehne { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 12px; padding: 12px; align-items: start; }
+.dahinter { padding: 8px 14px; color: var(--leise); font-size: 13px; border-bottom: 1px solid var(--rand); min-width: 0; }
+.dahinter .ganz { display: none; }
+.geraet[data-breite="tablet"] .dahinter { border: 1px solid var(--rand); border-radius: 12px; background: var(--flaeche); padding: 12px; }
+.geraet[data-breite="tablet"] .dahinter .ganz { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.dahinter strong { color: var(--navy); }
+.zeile { display: flex; gap: 8px; align-items: baseline; border: 1px solid var(--rand); border-radius: 8px; padding: 6px 9px; background: var(--flaeche); color: var(--text); min-width: 0; }
+.zeile span { min-width: 0; overflow-wrap: anywhere; }
+.zeile .neben { margin-left: auto; color: var(--leise); font-size: 12px; white-space: nowrap; }
+.zeile.weg { opacity: .45; text-decoration: line-through; }
+.zeile.neu { border-color: var(--gruen); background: var(--frei); }
+.blatt { border: 1px solid var(--rand); border-radius: 6px; background: #fff; padding: 12px; font-size: 12.5px; line-height: 1.6; color: var(--text); }
+.blatt b { color: var(--navy); }
+
+.fenster { background: var(--flaeche); display: flex; flex-direction: column; gap: 9px; padding: 12px 14px 14px; min-width: 0; }
+.geraet[data-breite="tablet"] .fenster { border: 1px solid var(--rand); border-radius: 16px; box-shadow: 0 10px 28px rgba(11,49,84,.18); }
+.f-kopf { display: flex; align-items: center; gap: 6px; }
+.f-kopf .titel { background: #e3eef6; color: var(--navy); font-weight: 700; border-radius: 8px; padding: 3px 9px; }
+.f-kopf .rechts { margin-left: auto; display: flex; gap: 5px; }
+.klein-knopf { min-height: 32px; width: 34px; padding: 0; border-radius: 8px; }
+.wege { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--rand); border-radius: 999px; overflow: hidden; font-size: 12.5px; text-align: center; }
+.wege span { padding: 5px 8px; }
+.wege .an { background: var(--navy); color: #fff; font-weight: 600; }
+.c-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stern { width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: 15px; flex: none; }
+.c-kopf strong { color: var(--navy); }
+.tuer { font-size: 12px; color: var(--leise); border: 1px solid var(--rand); border-radius: 999px; padding: 1px 8px; }
+.wahlzeile { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.schalter { display: inline-flex; border: 1px solid var(--rand); border-radius: 999px; overflow: hidden; }
+.schalter button { border: 0; border-radius: 0; min-height: 34px; padding: 4px 11px; font-size: 13px; }
+.schalter button[aria-pressed="true"] { background: var(--petrol); color: #fff; font-weight: 600; }
+.schalter button[data-wert="offen"][aria-pressed="true"] { background: var(--ocker); }
+.pille { border-radius: 999px; min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.pille.neu-teil { border-color: var(--petrol); box-shadow: 0 0 0 2px #cfe9e8; }
+select.modell { min-height: 34px; padding: 4px 8px; font-size: 13px; max-width: 150px; }
+.neu-marke { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff; background: var(--petrol); border-radius: 4px; padding: 0 5px; }
+
+.verlauf { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.du { align-self: flex-end; max-width: 88%; background: var(--navy); color: #fff; border-radius: 14px 14px 4px 14px; padding: 7px 12px; }
+.claude { align-self: flex-start; max-width: 96%; background: var(--hell); border-radius: 14px 14px 14px 4px; padding: 8px 12px; }
+.spur { font-size: 12.5px; color: var(--leise); }
+.spur.halt { color: var(--rot); }
+.karte { border: 1px solid var(--rand); border-left: 4px solid var(--petrol); border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.karte-titel { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--petrol); }
+.karte.getan { border-left-color: var(--gruen); } .karte.getan .karte-titel { color: var(--gruen); }
+.karte.rot { border-left-color: var(--rot); } .karte.rot .karte-titel { color: var(--rot); }
+.karte.aus { opacity: .55; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 14px; }
+dt { color: var(--leise); } dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.liste { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.taten { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ja { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+.ja.rot { background: var(--rot); border-color: var(--rot); }
+.ort { font-size: 13px; color: var(--gruen); }
+.brief { background: var(--gelb); border: 1px solid #e8dfb5; border-radius: 8px; padding: 7px 10px; white-space: pre-line; font-size: 14px; }
+
+.kasten { border: 1px solid var(--rand); border-radius: 12px; padding: 9px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.kasten > summary, details > summary { cursor: pointer; color: var(--navy); font-weight: 600; }
+.hinaus { margin: 0; background: #eef4f7; border-radius: 8px; padding: 8px 10px; font: 12.5px/1.65 var(--fest); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mw { background: #dff1f0; border-radius: 4px; padding: 0 3px; font-family: var(--fest); font-size: 12.5px; }
+.gelb { background: var(--marke); box-shadow: inset 0 -2px 0 var(--marke-rand); color: #2b2200; border-radius: 3px; padding: 0 3px; }
+button.gelb { min-height: 0; border: 0; font: inherit; font-family: var(--fest); font-size: 12.5px; line-height: inherit; }
+.frei { background: var(--frei); box-shadow: inset 0 -2px 0 var(--gruen); border-radius: 3px; padding: 0 3px; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--leise); }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.zwei > div { border: 1px solid var(--rand); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.zwei h3 { margin: 0 0 4px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--leise); }
+.zwei ul { margin: 0; padding-left: 16px; font-size: 13.5px; }
+.wer { display: flex; flex-direction: column; gap: 0; }
+.wer-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rand); }
+.wer-zeile .was { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.wer-zeile .was small { color: var(--leise); display: block; }
+.darf { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--leise); white-space: nowrap; }
+.darf input { width: 20px; height: 20px; accent-color: var(--gruen); }
+
+.kurz { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.kurz button { white-space: nowrap; border-radius: 999px; min-height: 34px; padding: 4px 12px; font-size: 13.5px; }
+.offen-zeile { display: flex; align-items: center; gap: 8px; border: 1px solid var(--petrol); background: #eef8f7; border-radius: 10px; padding: 5px 6px 5px 10px; font-size: 13px; min-width: 0; }
+.offen-zeile span { min-width: 0; overflow-wrap: anywhere; }
+.offen-zeile button { margin-left: auto; min-height: 30px; width: 32px; padding: 0; border-radius: 8px; flex: none; }
+.anlagen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.daumen { width: 62px; height: 62px; border-radius: 8px; border: 1px solid var(--rand); position: relative; flex: none;
+  background: linear-gradient(160deg, #cfe3ee 0 45%, #9fc1d4 45% 60%, #e9d9a6 60% 100%); }
+.daumen.zwei-b { background: linear-gradient(20deg, #f1f1ee 0 30%, #d9dee2 30% 34%, #f6f6f3 34% 70%, #d9dee2 70% 74%, #f1f1ee 74%); }
+.daumen button { position: absolute; top: -8px; right: -8px; min-height: 24px; width: 24px; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; }
+.bild-hinweis { background: #fff4d6; color: #5c3d00; border: 1px solid #e6c36a; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.du .daumen { width: 96px; height: 72px; border-color: rgba(255,255,255,.5); margin-bottom: 6px; display: block; }
+.eingabe { display: flex; gap: 6px; align-items: flex-end; }
+.eingabe textarea { flex: 1; min-width: 0; min-height: 42px; resize: vertical; font: inherit; color: var(--text); background: var(--gelb); border: 1px solid var(--rand); border-radius: 12px; padding: 9px 11px; box-sizing: border-box; }
+.rund { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; flex: none; }
+.kosten { font-size: 12px; color: var(--leise); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+
+.unten { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.tafel { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tafel ul, .tafel ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+.tafel li { max-width: 62ch; }
+.tafel ol.fragen { list-style: none; padding-left: 0; }
+.fragen strong { color: var(--navy); }
+.rat { color: var(--gruen); font-weight: 600; white-space: nowrap; }
+.grenze { color: var(--leise); font-size: 13.5px; }
+@media (max-width: 420px) { .zwei { grid-template-columns: 1fr; } }
+</style>
+
+<div class="seite">
+  <div class="hinweis">Vorschau. Nichts davon ist gebaut. Namen, Mails, Konten und Beträge sind erfunden.</div>
+  <h1>✦-Fenster „Direkt mit Claude“: sechs Punkte für 2.28.92</h1>
+
+  <div class="wahl" role="group" aria-label="Punkt wählen" id="punkte">
+    <span class="wahl-titel">Punkt</span>
+    <button type="button" data-szene="maske" aria-pressed="true">1 Maske enger</button>
+    <button type="button" data-szene="wer" aria-pressed="false">2 Profil · Wer ist wer?</button>
+    <button type="button" data-szene="gelb" aria-pressed="false">3 Gelb im Protokoll</button>
+    <button type="button" data-szene="bild" aria-pressed="false">4 Bilder</button>
+    <button type="button" data-szene="offen" aria-pressed="false">5 Was offen ist</button>
+    <button type="button" data-szene="mail" aria-pressed="false">6 Mails ordnen</button>
+  </div>
+  <div class="wahl" role="group" aria-label="Breite wählen" id="breiten">
+    <span class="wahl-titel">Gerät</span>
+    <button type="button" data-breite="handy" aria-pressed="true">Handy</button>
+    <button type="button" data-breite="tablet" aria-pressed="false">Tablet</button>
+    <span class="trenner"></span>
+    <button type="button" id="neu-start">Punkt neu starten</button>
+  </div>
+
+  <div class="rahmen">
+    <div class="geraet" id="geraet" data-breite="handy">
+      <div class="akte-kopf">
+        <div class="akte-zeichen" aria-hidden="true"></div>
+        <div>
+          <div class="akte-name">FAMILIENAKTE</div>
+          <div class="akte-ort" id="ort">Dokumente</div>
+        </div>
+      </div>
+      <div class="buehne">
+        <div class="dahinter" id="dahinter"></div>
+
+        <div class="fenster">
+          <div class="f-kopf">
+            <span class="titel">Mit KI arbeiten</span>
+            <span class="rechts"><button class="klein-knopf" type="button" aria-label="klein" disabled>–</button><button class="klein-knopf" type="button" aria-label="Vollbild" disabled>⤢</button><button class="klein-knopf" type="button" aria-label="Schließen" disabled>✕</button></span>
+          </div>
+          <div class="wege" aria-hidden="true"><span>Kopieren und einfügen</span><span class="an">✦ Direkt mit Claude</span></div>
+          <div class="c-kopf"><span class="stern" aria-hidden="true">✦</span><strong>Claude</strong><span class="tuer">eigener Schlüssel</span></div>
+          <div class="wahlzeile">
+            <div class="schalter" role="group" aria-label="Was Claude sieht">
+              <button type="button" data-wert="maske" aria-pressed="true">durch die Maske</button>
+              <button type="button" data-wert="offen" aria-pressed="false">offen</button>
+            </div>
+            <button type="button" class="pille" id="profil-knopf" data-neu-in="wer">Profil</button>
+            <select class="modell" id="modell" aria-label="Modell"><option>Opus 5.5 · gründlich</option><option>Sonnet 5.5 · ausgewogen</option><option>Haiku 5.5 · günstig</option></select>
+          </div>
+
+          <!-- 1 Maske enger -->
+          <div class="verlauf" data-fuer="maske">
+            <div class="du">Welche Bereiche habe ich, und was ist bei der Hausverwaltung offen?</div>
+            <div class="kasten">
+              <div class="wahl" role="group" aria-label="Fassung der Maske" id="fassung">
+                <strong style="color:var(--navy)">Was sieht Claude?</strong><span class="trenner"></span>
+                <button type="button" data-fassung="heute" aria-pressed="false">heute</button>
+                <button type="button" data-fassung="neu" aria-pressed="true">neu</button>
+              </div>
+              <pre class="hinaus" id="m-heute" hidden>Bereiche: <span class="mw">⟦NAME-1⟧</span> / Befund · <span class="mw">⟦NAME-2⟧</span> / Reparatur · Energie / Versorgung
+Titel: <span class="mw">⟦NAME-3⟧</span> 2025
+Absender: <span class="mw">⟦NAME-4⟧</span> Beispiel GmbH
+Betreff: <span class="mw">⟦NAME-5⟧</span> zur Belegeinsicht
+Mieterin: <span class="mw">⟦NAME-6⟧</span>, <span class="mw">⟦ADRESSE-1⟧</span>, <span class="mw">⟦ORT-1⟧</span>
+Nachzahlung: 184,20 € bis 15.12.2026
+Konto: <span class="mw">⟦IBAN-1⟧</span> · Rückruf <span class="mw">⟦TELEFON-1⟧</span></pre>
+              <pre class="hinaus" id="m-neu">Bereiche: Arzt / Befund · Nebenkosten / Reparatur · Energie / Versorgung
+Titel: Nebenkostenabrechnung 2025
+Absender: Hausverwaltung Beispiel GmbH
+Betreff: Termin zur Belegeinsicht
+Mieterin: <span class="mw">⟦NAME-1⟧</span>, <span class="mw">⟦ADRESSE-1⟧</span>
+Nachzahlung: 184,20 € bis 15.12.2026
+Konto: <span class="mw">⟦KONTO-1⟧</span> · Rückruf <span class="mw">⟦TELEFON-1⟧</span></pre>
+              <div class="zwei">
+                <div><h3>Wird verdeckt</h3><ul><li>Personen: Name, Vorname</li><li>Anschrift</li><li>Telefon, E-Mail-Adresse</li><li>Konto</li><li>Nummern: Steuer, Kasse, Ausweis, Kennzeichen</li><li>Geburtsdatum</li></ul></div>
+                <div><h3>Bleibt lesbar</h3><ul><li>Bereiche</li><li>Titel, Betreff</li><li>Firmen, Behörden</li><li>Beträge, Daten</li></ul></div>
+              </div>
+            </div>
+            <div class="claude">Du hast drei Bereiche. Bei der Hausverwaltung Beispiel GmbH ist die Nachzahlung von 184,20 € bis 15.12.2026 offen, dazu der Termin zur Belegeinsicht.</div>
+          </div>
+
+          <!-- 2 Profil, Wer ist wer? -->
+          <div class="verlauf" data-fuer="wer">
+            <div class="spur" id="profil-meldung" hidden>Die Seite „Profile für die Maske“ ist geöffnet. Das Fenster bleibt offen, das Gespräch bleibt.</div>
+            <details class="kasten" open>
+              <summary>Wer ist wer? <span class="neu-marke">neu</span></summary>
+              <p class="spur">Bleibt auf dem Gerät. Geht nie hinaus.</p>
+              <div class="wer" id="wer-liste">
+                <div class="wer-zeile"><div class="was"><span class="mw">⟦NAME-1⟧</span> Jonna Beispiel<small>Name 1 · du</small></div><label class="darf"><input type="checkbox" id="frei-name1" data-frei="name1"> darf Claude sehen</label></div>
+                <div class="wer-zeile"><div class="was"><span class="mw">⟦NAME-2⟧</span> Mika Beispiel<small>Name 2 · Familie</small></div><label class="darf"><input type="checkbox" id="frei-name2" data-frei="name2"> darf Claude sehen</label></div>
+                <div class="wer-zeile"><div class="was"><span class="mw">⟦ADRESSE-1⟧</span> Lindenweg 12, 24103 Kiel<small>Anschrift 1</small></div><label class="darf"><input type="checkbox" id="frei-adresse1" data-frei="adresse1"> darf Claude sehen</label></div>
+                <div class="wer-zeile"><div class="was"><span class="mw">⟦KONTO-1⟧</span> DE00 1234 5678 9012 3456 78<small>Konto 1 · dein Konto</small></div><label class="darf"><input type="checkbox" id="frei-konto1" data-frei="konto1"> darf Claude sehen</label></div>
+                <div class="wer-zeile"><div class="was"><span class="mw">⟦TELEFON-1⟧</span> 0170 1234567<small>Telefon 1</small></div><label class="darf"><input type="checkbox" id="frei-telefon1" data-frei="telefon1"> darf Claude sehen</label></div>
+              </div>
+            </details>
+            <div class="kasten">
+              <strong style="color:var(--navy)">So geht es hinaus</strong>
+              <pre class="hinaus">Mieterin: <span data-zeigt="name1" data-echt="Jonna Beispiel" class="mw">⟦NAME-1⟧</span>, <span data-zeigt="adresse1" data-echt="Lindenweg 12, 24103 Kiel" class="mw">⟦ADRESSE-1⟧</span>
+Mitbewohner: <span data-zeigt="name2" data-echt="Mika Beispiel" class="mw">⟦NAME-2⟧</span>
+Erstattung auf: <span data-zeigt="konto1" data-echt="DE00 1234 5678 9012 3456 78" class="mw">⟦KONTO-1⟧</span>
+Rückruf: <span data-zeigt="telefon1" data-echt="0170 1234567" class="mw">⟦TELEFON-1⟧</span></pre>
+              <div class="legende"><span><span class="mw">⟦…⟧</span> verdeckt</span><span><span class="frei">Text</span> von dir freigegeben</span></div>
+            </div>
+          </div>
+
+          <!-- 3 Gelb im Protokoll -->
+          <div class="verlauf" data-fuer="gelb">
+            <div class="du">Was muss ich bei den Nebenkosten zahlen?</div>
+            <div class="claude">184,20 € bis 15.12.2026 an die Hausverwaltung Beispiel GmbH.</div>
+            <details class="kasten" open>
+              <summary>Was hat Claude gesehen und getan?</summary>
+              <p class="spur">01.12., 21:58 · durch die Maske · gelesen: 1 Unterlage · 4 Angaben verdeckt</p>
+              <pre class="hinaus">Titel: Nebenkostenabrechnung 2025
+Absender: Hausverwaltung Beispiel GmbH
+An: <button type="button" class="gelb" data-hinter="Mika Beispiel">⟦NAME-2⟧</button> und <span class="frei">Jonna Beispiel</span>
+<button type="button" class="gelb" data-hinter="Lindenweg 12, 24103 Kiel">⟦ADRESSE-1⟧</button>
+Nachzahlung 184,20 € bis 15.12.2026
+auf das Konto <button type="button" class="gelb" data-hinter="DE00 9876 5432 1098 7654 32">⟦KONTO-2⟧</button>
+Rückfragen: <button type="button" class="gelb" data-hinter="0431 555 01 23">⟦TELEFON-2⟧</button></pre>
+              <p class="spur" id="hinter" aria-live="polite">Tipp auf ein gelbes Feld zeigt, was dahinter steht.</p>
+              <div class="legende"><span><span class="gelb">⟦…⟧</span> verdeckt, Claude sah nur den Platzhalter</span><span><span class="frei">Text</span> von dir freigegeben</span></div>
+              <p class="spur">Vorschläge: 0 · geändert: nichts · Opus 5.5 · 0,038 €</p>
+            </details>
+          </div>
+
+          <!-- 4 Bilder -->
+          <div class="verlauf" data-fuer="bild">
+            <div id="bild-gespraech" class="verlauf" hidden>
+              <div class="du"><span class="daumen" role="img" aria-label="Foto vom Zählerstand"></span>Welcher Zählerstand steht auf dem Foto?</div>
+              <div class="spur">Hinausgegangen: 1 Bild, unverdeckt, verkleinert, ohne Aufnahmeort</div>
+              <div class="claude">Auf dem Zähler steht 48 213,7 kWh. Die Zählernummer am Rand ist nicht scharf genug zum Lesen.</div>
+            </div>
+            <p class="spur" id="bild-leer">Ein Bild kommt hinein über Einfügen, Hineinziehen oder den Knopf mit der Büroklammer.</p>
+          </div>
+
+          <!-- 5 Was offen ist -->
+          <div class="verlauf" data-fuer="offen">
+            <div class="du">Was muss ich hier zahlen, und bis wann?</div>
+            <div class="spur" id="offen-spur">Gelesen: die offene Unterlage „Nebenkostenabrechnung 2025“</div>
+            <div class="claude">184,20 € bis 15.12.2026. Du kannst die Abrechnung in Workflow PDF markieren oder der Hausverwaltung mit der Abrechnung als Anlage schreiben.</div>
+            <div class="karte" id="k-wf">
+              <div class="karte-titel">Weg · in Workflow PDF öffnen</div>
+              <dl><dt>Unterlage</dt><dd>Nebenkostenabrechnung 2025</dd><dt>Dort</dt><dd>markieren, ausfüllen, unterschreiben</dd></dl>
+              <div class="taten"><button class="ja" type="button" data-tun="wf">Öffnen</button><button type="button" data-lassen="k-wf">Verwerfen</button></div>
+            </div>
+            <div class="karte" id="k-anl">
+              <div class="karte-titel">Weg · in eine E-Mail legen</div>
+              <dl><dt>An</dt><dd>Hausverwaltung Beispiel GmbH</dd><dt>Betreff</dt><dd>Nebenkostenabrechnung 2025 – Rückfrage</dd><dt>Anlage</dt><dd>Nebenkostenabrechnung_2025.pdf</dd></dl>
+              <div class="brief">Guten Tag,
+
+zur Abrechnung 2025 habe ich eine Rückfrage zur Position Hauswart. Die Abrechnung liegt bei.</div>
+              <div class="taten"><button class="ja" type="button" data-tun="anl">Im Schreibfenster öffnen</button><button type="button" data-lassen="k-anl">Verwerfen</button></div>
+            </div>
+          </div>
+
+          <!-- 6 Mails ordnen -->
+          <div class="verlauf" data-fuer="mail">
+            <div class="du">Räum den Posteingang auf.</div>
+            <div class="spur">Gelesen: 24 Mails (Absender und Betreff)</div>
+            <div class="claude">Drei Mails sind Werbung, eine gehört in die Akte. Löschen schlage ich nicht vor. Sag mir genau, welche Mails weg sollen.</div>
+            <div class="karte" id="k-versch">
+              <div class="karte-titel">Vorschlag · Mails verschieben</div>
+              <dl><dt>Nach</dt><dd>Ordner „Werbung“</dd></dl>
+              <ul class="liste"><li>Rabattwoche · „Nur heute: 20 %“ · 28.11.</li><li>Rabattwoche · „Dein Gutschein wartet“ · 21.11.</li><li>Möbelhaus Beispiel · „Winterkatalog“ · 19.11.</li></ul>
+              <div class="taten"><button class="ja" type="button" data-tun="versch">Bestätigen</button><button type="button" data-lassen="k-versch">Verwerfen</button></div>
+            </div>
+            <div class="karte" id="k-akte">
+              <div class="karte-titel">Vorschlag · in die Akte geben</div>
+              <dl><dt>Mail</dt><dd>Stadtwerke Beispiel · „Abschlag Strom 2027“ · 27.11.</dd><dt>Bereich</dt><dd>Energie / Versorgung</dd><dt>Mit</dt><dd>1 Anhang (PDF)</dd></dl>
+              <div class="taten"><button class="ja" type="button" data-tun="akte">Bestätigen</button><button type="button" data-lassen="k-akte">Verwerfen</button></div>
+            </div>
+            <div class="taten" style="justify-content:flex-end" id="alle-zeile"><button class="ja" type="button" id="alle-ja">Alle 2 bestätigen</button></div>
+
+            <div class="du">Lösch die zwei Mails von Rabattwoche.</div>
+            <div class="karte rot" id="k-loesch">
+              <div class="karte-titel">Löschen · auf deine Anweisung</div>
+              <ul class="liste"><li>Rabattwoche · „Nur heute: 20 %“ · 28.11.</li><li>Rabattwoche · „Dein Gutschein wartet“ · 21.11.</li></ul>
+              <p class="spur">Kommt in den Papierkorb beim Anbieter. Von dort lässt sie sich zurückholen.</p>
+              <div class="taten"><button class="ja rot" type="button" data-tun="loesch">In den Papierkorb</button><button type="button" data-lassen="k-loesch">Verwerfen</button></div>
+            </div>
+          </div>
+
+          <div class="offen-zeile" id="offen-zeile" data-fuer="offen"><span><strong>Offen:</strong> Nebenkostenabrechnung 2025 · Vorschau</span><button type="button" id="offen-weg" aria-label="Nicht mitgeben">✕</button></div>
+          <div class="kurz" aria-label="Kurze Wege">
+            <button type="button" disabled>Gibt es Post?</button><button type="button" disabled>E-Mail schreiben</button>
+            <button type="button" disabled data-fuer="mail">Posteingang aufräumen</button>
+            <button type="button" disabled data-fuer="offen">Zu dieser Unterlage</button>
+          </div>
+          <div class="anlagen" id="anlagen" data-fuer="bild" hidden></div>
+          <div class="bild-hinweis" id="bild-hinweis" data-fuer="bild" hidden>Das Bild geht hinaus, wie es ist. In einem Bild kann die Maske nichts verdecken.</div>
+          <div class="eingabe">
+            <textarea id="frage" rows="1" aria-label="Frage an Claude" placeholder="Frag etwas zu deinen Unterlagen …"></textarea>
+            <button type="button" class="rund" id="klammer" data-fuer="bild" aria-label="Bild dazulegen">＋</button>
+            <button type="button" class="rund" aria-label="Mikrofon" disabled>●</button>
+            <button type="button" class="rund ja" id="senden" aria-label="Senden">➤</button>
+          </div>
+          <div class="kosten"><span>Dieser Auftrag: 0,038 €</span><span>heute: 0,21 €</span><span>Grenze je Auftrag: 0,50 €</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="unten">
+    <div class="tafel"><h2 id="regel-titel">So ist es gedacht</h2><ul id="regeln"></ul><p class="grenze" id="grenze"></p></div>
+    <div class="tafel"><h2>Fragen an dich</h2><ol class="fragen" id="fragen"></ol></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var alle = function (s, w) { return Array.prototype.slice.call((w || document).querySelectorAll(s)); };
+  var geraet = $("geraet"), szene = "maske";
+
+  var TEXT = {
+    maske: {
+      ort: "Dokumente", regeln: [
+        "Verdeckt wird nur, was zu einer Person gehört. Bereiche, Titel, Betreff, Firmen und Behörden bleiben lesbar.",
+        "Ein Name wird erkannt, wenn die Akte oder dein Profil ihn kennt, oder wenn eine Anrede davor steht („Frau …“).",
+        "Steht ein bekannter Name in einem Titel, wird nur der Name verdeckt, der Rest des Titels bleibt.",
+        "Zwei großgeschriebene Wörter gelten nicht mehr von selbst als Name. Das war der Grund für „⟦NAME-1⟧ / Befund“."],
+      grenze: "Grenze: Ein fremder Name ohne Anrede, den die Akte nicht kennt, bleibt dann lesbar.",
+      fragen: [
+        ["F1", "Die Maske verdeckt nur noch Angaben zu Personen, wie oben in zwei Spalten. Passt die Aufteilung?", "Vorschlag: Ja"],
+        ["F2", "Die enge Maske gilt für alle KI-Wege der Akte: ✦-Fenster, „Kopieren und einfügen“, Pseudo-Fenster, „Mit großer KI sortieren“.", "Vorschlag: Ja, eine Maske"]]
+    },
+    wer: {
+      ort: "Dokumente", regeln: [
+        "„Profil“ steht neben „durch die Maske / offen“ und öffnet Sicherheitscenter › Profile für die Maske. Das Fenster und das Gespräch bleiben.",
+        "„Wer ist wer?“ zeigt jeden Platzhalter mit dem, was dahinter steht. Die Liste bleibt auf dem Gerät.",
+        "Mit „darf Claude sehen“ geht diese eine Angabe ab der nächsten Frage lesbar hinaus, zum Beispiel dein Name und dein Konto zum Ausfüllen.",
+        "Die Freigabe bleibt, bis du den Haken wieder wegnimmst. Sie steht auch auf der Profil-Seite."],
+      grenze: "Die Liste füllt sich mit dem Gespräch. Vor der ersten Frage stehen dort die Einträge aus deinem Profil.",
+      fragen: [
+        ["F3", "Die Freigabe gilt dauerhaft, bis du sie zurücknimmst, und nur für „Direkt mit Claude“ (nicht für den Kopierweg zu anderen KIs).", "Vorschlag: Ja"],
+        ["F4", "Angaben aus dem Bereich Gesundheit lassen sich hier nicht freigeben. Dort bleibt es beim Ja je Auftrag.", "Vorschlag: Ja"]]
+    },
+    gelb: {
+      ort: "Dokumente", regeln: [
+        "Unter „Was hat Claude gesehen und getan?“ ist jede verdeckte Stelle kräftig gelb.",
+        "Grün unterlegt ist, was du selbst freigegeben hast.",
+        "Ein Tipp auf ein gelbes Feld zeigt nur hier auf dem Gerät, was dahinter steht."],
+      grenze: "Das Protokoll speichert weiter nur, was hinausging. Was hinter Gelb steht, kommt aus dem laufenden Gespräch und ist nach dem Schließen nicht mehr aufzudecken.",
+      fragen: [["F5", "Gelb für verdeckt, Grün für freigegeben, Tipp deckt auf. So richtig?", "Vorschlag: Ja"]]
+    },
+    bild: {
+      ort: "Dokumente", regeln: [
+        "Ein Bild kommt hinein über Einfügen, Hineinziehen oder die Büroklammer. Bis zu vier Bilder je Frage.",
+        "Vor dem Senden steht der gelbe Hinweis da. Die Akte verkleinert das Bild und zeichnet es neu, dabei fallen Aufnahmeort und Gerät weg.",
+        "Das Protokoll hält fest: wie viele Bilder, unverdeckt. Das Bild selbst wird nicht gespeichert.",
+        "Bilder zählen in die Kosten des Auftrags."],
+      grenze: "Grenze: Die Akte kann nicht prüfen, was auf einem Bild zu sehen ist. Auch Gesundheit erkennt sie in einem Bild nicht.",
+      fragen: [
+        ["F6", "Es reicht der gelbe Hinweis vor dem Senden, ohne zusätzliche Rückfrage. Bei „durch die Maske“ heißt der Senden-Knopf dann „Mit Bild senden“.", "Vorschlag: Ja"]]
+    },
+    offen: {
+      ort: "Dokumente › Vorschau", regeln: [
+        "Über der Eingabe steht, was gerade offen ist: die Unterlage in der Vorschau, in „Ausfüllen“, in Workflow PDF oder die offene Mail.",
+        "Claude erfährt davon zuerst nur Titel, Art und Bereich. Den Inhalt liest Claude erst auf deine Frage, mit Prüfung und Maske wie bisher.",
+        "Mit ✕ gibst du die Zeile nicht mit. Gesundheit steht dort als „gesperrt“.",
+        "„In Workflow PDF öffnen“ und „in eine E-Mail legen“ sind Karten. Erst nach dem Tipp springt die App dorthin. Die Anlage hängt die App an; gesendet wird nur mit deinem Tipp auf „Senden“."],
+      grenze: "Grenze: Eine Datei, die du in Workflow PDF selbst geöffnet hast (nicht aus der Akte), kennt Claude nicht.",
+      fragen: [
+        ["F7", "Die Zeile „Offen: …“ ist von selbst an und lässt sich mit ✕ abwählen.", "Vorschlag: Ja"],
+        ["F8", "„In eine E-Mail legen“ öffnet das Schreibfenster mit Text und der Unterlage als Anlage.", "Vorschlag: Ja"]]
+    },
+    mail: {
+      ort: "Eingang › E-Mail in der Akte", regeln: [
+        "Bei offenem Postfach schlägt Claude vor: verschieben in einen vorhandenen Ordner, in die Akte geben. Jede Tat erst nach „Bestätigen“.",
+        "Verschieben lässt sich zurücknehmen. „In die Akte“ legt die Mail mit Anhängen in den Eingang.",
+        "Eine Lösch-Karte gibt es nur, wenn du in deiner Frage ausdrücklich Löschen verlangst, und nur für genau die genannten Mails.",
+        "Gelöscht heißt: Papierkorb beim Anbieter. „Alle bestätigen“ gilt nie für Löschen."],
+      grenze: "Grenze: Claude sieht Absender und Betreff des Posteingangs, den Text einer Mail erst beim Lesen. Anhänge liest Claude nicht.",
+      fragen: [
+        ["F9", "Löschen = Papierkorb beim Anbieter, mit „Zurückholen“ an der Karte. Endgültig löscht die Akte nie.", "Vorschlag: Ja"],
+        ["F10", "Verschoben wird nur in Ordner, die es schon gibt. Claude legt keinen neuen Ordner an.", "Vorschlag: Ja"],
+        ["F11", "Höchstens 20 Mails je Auftrag als Vorschlag, beim Löschen höchstens die von dir genannten.", "Vorschlag: Ja"]]
+    }
+  };
+
+  var MAILS = [
+    ["Rabattwoche", "Nur heute: 20 %", "28.11.", "m1"], ["Stadtwerke Beispiel", "Abschlag Strom 2027", "27.11.", "m2"],
+    ["Hausverwaltung Beispiel GmbH", "Termin zur Belegeinsicht", "25.11.", "m3"], ["Rabattwoche", "Dein Gutschein wartet", "21.11.", "m4"],
+    ["Möbelhaus Beispiel", "Winterkatalog", "19.11.", "m5"]];
+
+  function dahinter(art) {
+    var d = $("dahinter"), h = "";
+    if (art === "liste") h = "<strong>Dokumente</strong> · 3 Unterlagen<div class='ganz'><div class='zeile'><span>Nebenkostenabrechnung 2025</span><span class='neben'>19.11.</span></div><div class='zeile'><span>Abschlag Strom 2027</span><span class='neben'>27.11.</span></div><div class='zeile'><span>Mietvertrag Lindenweg</span><span class='neben'>02.03.</span></div></div>";
+    if (art === "profil") h = "<strong>Sicherheitscenter › Profile für die Maske</strong><div class='ganz'><div class='zeile neu'><span>Ich: Jonna Beispiel</span><span class='neben'>⟦NAME-1⟧</span></div><div class='zeile'><span>Familie: Mika Beispiel</span><span class='neben'>⟦NAME-2⟧</span></div><div class='zeile'><span>Darf Claude sehen</span><span class='neben' id='frei-zahl'>0 Angaben</span></div></div>";
+    if (art === "vorschau") h = "<strong>Vorschau:</strong> Nebenkostenabrechnung 2025<div class='ganz'><div class='blatt'><b>Hausverwaltung Beispiel GmbH</b><br>Nebenkostenabrechnung 2025<br><br>Vorauszahlungen 1.920,00 €<br>Kosten 2.104,20 €<br><b>Nachzahlung 184,20 €</b> bis 15.12.2026<br><br>Hauswart 312,00 € · Müll 148,60 € · Wasser 421,90 €</div></div>";
+    if (art === "wf") h = "<strong>Workflow PDF</strong> · Nebenkostenabrechnung 2025<div class='ganz'><div class='zeile neu'><span>Werkzeuge: Markieren · Ausfüllen · Unterschrift</span></div><div class='blatt'><b>Nachzahlung 184,20 €</b> bis 15.12.2026<br>Hauswart 312,00 €</div></div>";
+    if (art === "schreiben") h = "<strong>Postfach › Verfassen</strong><div class='ganz'><div class='zeile'><span>An: Hausverwaltung Beispiel GmbH</span></div><div class='zeile'><span>Betreff: Nebenkostenabrechnung 2025 – Rückfrage</span></div><div class='zeile neu'><span>Anlage: Nebenkostenabrechnung_2025.pdf</span></div><div class='zeile'><span>Senden</span><span class='neben'>nur mit deinem Tipp</span></div></div>";
+    if (art === "postfach") h = "<strong>Posteingang</strong> · alle Postfächer<div class='ganz'>" + MAILS.map(function (m) { return "<div class='zeile' data-mail='" + m[3] + "'><span>" + m[0] + " · " + m[1] + "</span><span class='neben'>" + m[2] + "</span></div>"; }).join("") + "</div>";
+    d.innerHTML = h;
+  }
+  function mailZeile(id, klasse, neben) { var z = document.querySelector("[data-mail='" + id + "']"); if (!z) return; z.className = "zeile " + klasse; if (neben) z.querySelector(".neben").textContent = neben; }
+
+  function fuellen() {
+    var t = TEXT[szene];
+    $("ort").textContent = t.ort;
+    $("regeln").innerHTML = t.regeln.map(function (r) { return "<li>" + r + "</li>"; }).join("");
+    $("grenze").textContent = t.grenze;
+    $("fragen").innerHTML = t.fragen.map(function (f) { return "<li><strong>" + f[0] + "</strong> · " + f[1] + " <span class='rat'>" + f[2] + "</span></li>"; }).join("");
+    alle("[data-fuer]").forEach(function (e) { e.hidden = e.getAttribute("data-fuer") !== szene; });
+    $("profil-knopf").classList.toggle("neu-teil", szene === "wer");
+    dahinter(szene === "mail" ? "postfach" : szene === "offen" ? "vorschau" : "liste");
+    zurueck();
+  }
+
+  // Ausgangslage je Punkt
+  function zurueck() {
+    alle(".karte").forEach(function (k) { k.classList.remove("getan", "aus"); var f = k.querySelector(".fertig"); if (f) f.remove(); var t = k.querySelector(".taten"); if (t) t.hidden = false; });
+    $("alle-zeile").hidden = szene !== "mail";
+    $("profil-meldung").hidden = true;
+    alle("[data-frei]").forEach(function (c) { c.checked = false; }); freiZeigen();
+    $("hinter").textContent = "Tipp auf ein gelbes Feld zeigt, was dahinter steht.";
+    bilder = 0; bildZeigen(); $("bild-gespraech").hidden = true; $("bild-leer").hidden = false;
+    $("frage").value = szene === "bild" ? "Welcher Zählerstand steht auf dem Foto?" : "";
+    if (szene === "offen") { $("offen-zeile").hidden = false; $("offen-spur").textContent = "Gelesen: die offene Unterlage „Nebenkostenabrechnung 2025“"; }
+    fassung("neu");
+  }
+
+  function getan(id, satz, zurueckText) {
+    var k = $(id); k.classList.add("getan"); k.querySelector(".taten").hidden = true;
+    var z = document.createElement("div"); z.className = "taten fertig";
+    z.innerHTML = "<span class='ort'>" + satz + "</span>" + (zurueckText ? "<button type='button'>" + zurueckText + "</button>" : "");
+    k.appendChild(z);
+    if (zurueckText) z.querySelector("button").addEventListener("click", function () { k.classList.remove("getan"); z.remove(); k.querySelector(".taten").hidden = false; if (id === "k-versch") { mailZeile("m1", ""); mailZeile("m4", ""); mailZeile("m5", ""); } if (id === "k-loesch") { mailZeile("m1", "", "28.11."); mailZeile("m4", "", "21.11."); } alleZeile(); });
+  }
+  function alleZeile() { $("alle-zeile").hidden = $("k-versch").classList.contains("getan") || $("k-akte").classList.contains("getan") || $("k-versch").classList.contains("aus") || $("k-akte").classList.contains("aus"); }
+  var TUN = {
+    wf: function () { getan("k-wf", "Geöffnet in Workflow PDF. Das Fenster bleibt offen."); dahinter("wf"); $("ort").textContent = "Workflow PDF"; },
+    anl: function () { getan("k-anl", "Liegt im Schreibfenster. Gesendet wird erst mit deinem Tipp dort."); dahinter("schreiben"); $("ort").textContent = "Eingang › E-Mail in der Akte"; },
+    versch: function () { getan("k-versch", "Verschoben nach „Werbung“.", "Rückgängig"); ["m1", "m4", "m5"].forEach(function (m) { mailZeile(m, "weg", "→ Werbung"); }); alleZeile(); },
+    akte: function () { getan("k-akte", "Liegt im Eingang der Akte."); mailZeile("m2", "neu", "in der Akte"); alleZeile(); },
+    loesch: function () { getan("k-loesch", "Im Papierkorb beim Anbieter.", "Zurückholen"); ["m1", "m4"].forEach(function (m) { mailZeile(m, "weg", "Papierkorb"); }); }
+  };
+  alle("[data-tun]").forEach(function (b) { b.addEventListener("click", function () { TUN[b.getAttribute("data-tun")](); }); });
+  alle("[data-lassen]").forEach(function (b) { b.addEventListener("click", function () { var k = $(b.getAttribute("data-lassen")); k.classList.add("aus"); k.querySelector(".taten").hidden = true; var z = document.createElement("div"); z.className = "taten fertig"; z.innerHTML = "<span class='spur'>Verworfen. Nichts geändert.</span>"; k.appendChild(z); if (szene === "mail") alleZeile(); }); });
+  $("alle-ja").addEventListener("click", function () { TUN.versch(); TUN.akte(); });
+
+  // 1 heute / neu
+  function fassung(f) { $("m-heute").hidden = f !== "neu" ? false : true; $("m-neu").hidden = f !== "neu"; alle("#fassung [data-fassung]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-fassung") === f)); }); }
+  alle("#fassung [data-fassung]").forEach(function (b) { b.addEventListener("click", function () { fassung(b.getAttribute("data-fassung")); }); });
+
+  // 2 Profil und Freigaben
+  $("profil-knopf").addEventListener("click", function () { if (szene !== "wer") return; $("profil-meldung").hidden = false; dahinter("profil"); $("ort").textContent = "Sicherheitscenter › Profile für die Maske"; freiZeigen(); });
+  function freiZeigen() {
+    var n = 0;
+    alle("[data-frei]").forEach(function (c) {
+      var s = document.querySelector("[data-zeigt='" + c.getAttribute("data-frei") + "']"); if (!s) return;
+      if (!s.getAttribute("data-maske")) s.setAttribute("data-maske", s.textContent);
+      s.textContent = c.checked ? s.getAttribute("data-echt") : s.getAttribute("data-maske"); s.className = c.checked ? "frei" : "mw"; if (c.checked) n++;
+    });
+    var z = $("frei-zahl"); if (z) z.textContent = n === 1 ? "1 Angabe" : n + " Angaben";
+  }
+  alle("[data-frei]").forEach(function (c) { c.addEventListener("change", freiZeigen); });
+
+  // 3 gelb aufdecken
+  alle("button.gelb").forEach(function (b) { b.addEventListener("click", function () { $("hinter").textContent = b.textContent + " = " + b.getAttribute("data-hinter") + " (steht nur hier auf dem Gerät)"; }); });
+
+  // 4 Bilder
+  var bilder = 0;
+  function bildZeigen() {
+    var a = $("anlagen"); a.innerHTML = "";
+    for (var i = 0; i < bilder; i++) { var d = document.createElement("span"); d.className = "daumen" + (i % 2 ? " zwei-b" : ""); d.setAttribute("role", "img"); d.setAttribute("aria-label", "Bild " + (i + 1)); var x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Bild " + (i + 1) + " entfernen"); x.addEventListener("click", function () { bilder--; bildZeigen(); }); d.appendChild(x); a.appendChild(d); }
+    a.hidden = szene !== "bild" || bilder === 0; $("bild-hinweis").hidden = a.hidden;
+    $("bild-hinweis").textContent = (bilder === 1 ? "Das Bild geht" : "Die " + bilder + " Bilder gehen") + " hinaus, wie " + (bilder === 1 ? "es ist" : "sie sind") + ". In einem Bild kann die Maske nichts verdecken.";
+  }
+  function bildDazu() { if (szene !== "bild" || bilder >= 4) return; bilder++; bildZeigen(); }
+  $("klammer").addEventListener("click", bildDazu);
+  $("frage").addEventListener("paste", function (e) { var d = e.clipboardData; if (d && d.files && d.files.length) { e.preventDefault(); bildDazu(); } });
+  geraet.addEventListener("dragover", function (e) { e.preventDefault(); });
+  geraet.addEventListener("drop", function (e) { e.preventDefault(); bildDazu(); });
+  $("senden").addEventListener("click", function () { if (szene !== "bild" || !bilder) return; $("bild-gespraech").hidden = false; $("bild-leer").hidden = true; bilder = 0; bildZeigen(); $("frage").value = ""; });
+
+  // 5 Zusammenhang abwählen
+  $("offen-weg").addEventListener("click", function () { $("offen-zeile").hidden = true; $("offen-spur").textContent = "Die offene Unterlage wird nicht mehr mitgegeben. Ab der nächsten Frage weiß Claude nicht, was offen ist."; });
+
+  // Maske / offen (nur Anzeige), Punkt, Breite
+  alle(".schalter button").forEach(function (b) { b.addEventListener("click", function () { alle(".schalter button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }); });
+  alle("#punkte [data-szene]").forEach(function (b) { b.addEventListener("click", function () { szene = b.getAttribute("data-szene"); alle("#punkte [data-szene]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); fuellen(); }); });
+  alle("#breiten [data-breite]").forEach(function (b) { b.addEventListener("click", function () { geraet.setAttribute("data-breite", b.getAttribute("data-breite")); alle("#breiten [data-breite]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); }); });
+  $("neu-start").addEventListener("click", fuellen);
+  fuellen();
+})();
+</script>
