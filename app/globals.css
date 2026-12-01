@@ -3363,6 +3363,10 @@ button.pf-daumen { cursor: pointer; }
 .cl-karte label, .cl-einstell label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
 .cl-karte input, .cl-einstell input, .cl-einstell select { font: inherit; border: 1px solid var(--cl-rand); border-radius: 8px; padding: 7px 9px; min-width: 0; max-width: 100%; }
 .cl-taten { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Kurze Wege über der Eingabe (Vorschau: „Kurze Wege“): eine Zeile, seitlich zu schieben. */
+.cl-kurz { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; scrollbar-width: none; }
+.cl-kurz .cl-knopf { white-space: nowrap; border-radius: 999px; flex: 0 0 auto; }
+.cl-alle { justify-content: flex-end; }
 .cl-eingabe { display: flex; gap: 8px; align-items: flex-end; }
 .cl-eingabe textarea { flex: 1; min-width: 0; min-height: 44px; resize: vertical; font: inherit; color: var(--ink); background: var(--cl-gelb); border: 1px solid var(--cl-rand); border-radius: 12px; padding: 10px 12px; box-sizing: border-box; }
 .cl-kosten { font-size: .8rem; color: var(--cl-leise); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 4px 12px; }
