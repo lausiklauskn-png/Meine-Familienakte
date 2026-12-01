@@ -35,7 +35,7 @@ def seite(d):
     body += ast("1 · ", "ast-farbe-ohne", "Ohne KI", "alles auf dem Gerät", d["ohne"]) + "\n"
     body += ast("2 · ", "ast-farbe-maske", "Mit KI, durch die Maske", d.get("maske_klein", ""), d["maske"]) + "\n"
     body += ast("3 · ", "ast-farbe-offen", "Mit KI, offen", d.get("offen_klein", ""), d["offen"]) + "\n"
-    body += ast("4 · ", "", "Zusammen mit anderen Apps", "möglich, nicht nötig", d["apps"]) + "\n"
+    body += ast("4 · ", "", "Zusammen mit anderen Apps", "wählbar, nicht nötig", d["apps"]) + "\n"
     body += ast("", "", "Wo sie läuft", "", d["laeuft"]) + "\n"
     body += f'  <footer>{html.escape(d["stand"])} Alle Beispiele erfunden.</footer>\n</div>\n\n'
     return t + body + skript
