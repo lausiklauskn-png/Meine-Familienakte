@@ -222,7 +222,7 @@ const TITEL_NAME_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:Dr|Prof)\\.(?:[ \\t]*(?:
 const GRUSS_NAME_RE = new RegExp(`(?:Gr(?:ü|ue)(?:ß|ss)en?|Gru(?:ß|ss)|Hochachtungsvoll|gez\\.|i\\.\\s?A\\.|i\\.\\s?V\\.)[,!.]?\\s+(${N_WORT}(?:[ \\t]+${N_WORT}){1,2})[ \\t]*(?=\\n|$)`, "gu");
 /** Empfängerzeile eines Briefs: am Zeilenanfang „An“, „z. Hd.“ oder „Empfänger:“ und danach zwei oder drei Namenswörter bis zum
  *  Komma oder Zeilenende („An Mara Testfeld, Lindenweg 12“). Firmen und Stellen fallen weg (FIRMA_IN_ZEILE). */
-const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An|z\.\s?Hd\.?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
+const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An|z\\.\\s?Hd\\.?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
 const FIRMA_IN_ZEILE = /\b(?:GmbH|AG|KG|OHG|UG|e\.\s?V|mbH|Stadtwerke|Verwaltung|Versicherung|Kasse|Bank|Amt|Gericht|Beh(?:ö|oe)rde|Praxis|Klinik|Schule|Verein|Gemeinde|Stadt)\b/u;
 /** Namen an Stellen, an denen nur ein Name stehen kann: nach einem Titel, unter einer Grußformel, in der Empfängerzeile. */
 export function namenNachStelle(text: string): string[] {
