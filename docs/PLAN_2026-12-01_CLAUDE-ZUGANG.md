@@ -1,0 +1,143 @@
+# Plan: Claude arbeitet mit der Akte – ein Kern, drei Türen (01.12.2026)
+
+Auftrag (Klaus, 01.12.2026, Plansitzung): Claude soll mit den Unterlagen der Familienakte arbeiten können – einsortieren, ansehen,
+wiederfinden, E-Mails entwerfen –, ohne dass dafür etwas über GitHub läuft. GitHub bleibt dem Umbau der App vorbehalten. Es muss am
+**Android-Handy und Tablet** gehen (einen PC gibt es nicht), Windows kommt als dritter Weg dazu. Später dasselbe in Private Brain Pro und
+der Privaten Akte.
+
+Dies ist ein Plan, **nichts davon ist gebaut**. Sichtbare Änderungen kommen vor dem Bau als HTML-Vorschau. Bau in Stufen, je Stufe ein PR
+auf `main`, gesammelt als eine Fassung ausgeben (nächste freie Fassung 2.28.88).
+
+## Zwei Spuren, die sich nie mischen
+
+| Spur | Was | Wo |
+|---|---|---|
+| **Daten** | Claude arbeitet mit Unterlagen, Fristen, Mails | in der App, über eine der drei Türen unten |
+| **App-Bau** | Claude ändert den Code der App | GitHub, Bausitzung wie bisher |
+
+**Feste Regel: Daten aus der Akte kommen nie in ein Repo** – auch nicht kurz, auch nicht in ein privates. Die Lehre steht in Kimhub
+(22.08.2026): eine Rechnungsliste lag im privaten Repo und war über GitHub Pages ohne Anmeldung lesbar. Dort gilt seitdem: Wohnort ist
+der Speicher der App, hinaus geht nur eine Datei.
+
+Die Brücke zwischen den Spuren gibt es schon: fällt Claude bei der Arbeit mit den Daten auf, dass der App etwas fehlt, kommt das als
+Eintrag in die Liste „App ändern“ (`app/app-vorschlaege.tsx`) und wird später eine Bausitzung.
+
+## Was es heute schon gibt (Bestand, nicht neu erfinden)
+
+| Baustein | Wo | Was er kann | Grenze |
+|---|---|---|---|
+| Ein Weg zur KI | `lib/ki-weg.ts`, ✦ „Mit KI arbeiten“ (`app/ki-auftrag-dialog.tsx`) | Auftrag über die Maske, Rückweg-Prüfung, Ergebnis ins Textfeld | Kopieren und Einfügen von Hand |
+| Direkter Netzweg mit eigenem Schlüssel | `app/mistral-senden.ts` | ein Schuss an Mistral | keine Werkzeuge, nur ein Anbieter |
+| Maske und Profile | `lib/maske.ts`, `lib/maske-profil.ts` | Namen, Nummern, Straßen, Kennzeichen verdecken, feste Platzhalter, zurückführen | Bilder nur als erkannter Text |
+| Aufträge gemerkt | `lib/pseudo-auftraege.ts`, `app/pseudo-auftrag-speicher.ts` | Zuordnung je Auftrag verschlüsselt, 90 Tage | – |
+| KI-Sortierplan | `lib/ki-sortieren-eingang.ts`, Kern `lib/sortierkern/ki-sortieren.ts` | Plan zurück, prüfen, „Alles übernehmen“, fehlende nachfordern | Teile zu 20 Unterlagen |
+| Prüfkern („Scan“) | `dateiPruefen` in `app/wfpdf-kern.ts`, Klon `public/apps/workflow-pdf/assets/pruefer-*.js` (byte-1:1) | unsichtbarer Text im PDF, blasser Text, unsichtbare Zeichen, Anweisungen an eine KI (Liste), Metadaten, Tarnung | Gegenlesen und Texterkennung nur die ersten 10 Seiten, Dateien bis 25 MB, drei Zustände Warnung · sauber · ungeprüft |
+| Reinigung vor der KI | `reinigung.js` im Klon | versteckten Text und Bild-Metadaten herausnehmen | in der Akte nicht angeschlossen |
+| Postfach | `public/apps/pb-mail/` (byte-gleich aus Private Brain Pro), `app/postfach.tsx` | alle Konten, lesen, schreiben, Anhänge | nur Android |
+| Übernahme einer Sortierung als Datei | `lib/organizer-uebernahme.ts` | `organizer-index.json` als Vorschlag oder fertig | – |
+| Abo-Bote, Zettel-Weg, Token-Rechner, Schlüssel-Tresor | Repo Kimhub: `schicht/transport-cli.mjs`, `tools/holer.mjs`, `schicht/tokenkosten.mjs`, `schluesseltresor.js` | Claude über das Abo auf dem eigenen Server; Server holt Aufträge selbst; Kosten je Aufruf; Schlüssel verschlüsselt im Browser | läuft nicht auf Android (dort gibt es die Claude-Befehlszeile nicht) |
+
+## Der Kern – wird einmal gebaut
+
+Ein eigener **Chat in der Akte** (dritter Weg neben Kopieren und Mistral unter ✦ „Mit KI arbeiten“). Claude bekommt Werkzeuge, die die
+App selbst ausführt:
+
+| Werkzeug | Art | Was |
+|---|---|---|
+| `suchen` | lesen | Wort- und Bedeutungssuche der Akte, Treffer mit Titel, Bereich, Datum |
+| `unterlage_lesen` | lesen | die **sichere Fassung** des Texts einer Unterlage (siehe Schleuse) |
+| `uebersicht` | lesen | Personen, Bereiche, Vorgänge, offene Fristen |
+| `mail_suchen`, `mail_lesen` | lesen | über das Postfach in der Akte |
+| `einordnen_vorschlagen` | Vorschlag | Bereich, Person, Absender, Frist, Vorgang – als Plan wie beim KI-Sortieren |
+| `termin_vorschlagen`, `notiz_vorschlagen` | Vorschlag | Frist, Aufgabe, Erinnerung |
+| `mail_entwurf` | Vorschlag | Entwurf ins Schreibfenster des Postfachs |
+| `app_vorschlag_merken` | Vorschlag | Eintrag in „App ändern“ |
+
+Vier Zusicherungen, die im Code sitzen und nicht im Vorsatz:
+
+1. **Lesen ja, schreiben nur als Vorschlag.** Jede Änderung zeigt die App und führt sie erst nach dem Ja aus. Kein Werkzeug löscht.
+   Senden einer Mail ist immer ein eigener Tipp.
+2. **Schleuse.** Was Claude liest, geht vorher durch den Prüfkern und die Reinigung: Claude bekommt den Text, den ein Mensch auf der
+   Seite sieht, ohne Metadaten. „Warnung“ und „ungeprüft“ gehen nicht hinaus; die App nennt die Unterlage und den Grund.
+3. **Schalter „offen / durch die Maske“** je Auftrag, ab Werk Maske. Offen ist für Scans und Fotos gedacht, wo der erkannte Text nicht reicht.
+4. **Protokoll** „Was hat Claude gesehen und getan“: je Auftrag die gelesenen Unterlagen, der hinausgegangene Text, die Vorschläge,
+   die Kosten. Nur auf dem Gerät.
+
+Was aus einer Unterlage oder Mail kommt, wird im Auftrag als fremder Text gekennzeichnet: es ist Inhalt, keine Anweisung.
+
+## Die drei Türen
+
+| | 1 · API-Schlüssel | 2 · Abo über den eigenen Server | 3 · Windows-Konnektor |
+|---|---|---|---|
+| Geht auf | Handy, Tablet, Windows | Handy, Tablet, Windows | nur Windows |
+| Chat | in der Akte | in der Akte | in Claude Desktop |
+| Kosten | Guthaben je Auftrag | Abo-Kontingent | Abo |
+| Braucht | eigenen Schlüssel | Server mit Briefkasten | Claude Desktop auf dem PC |
+| Tempo | sofort | Sekunden bis Minuten je Runde | sofort |
+| Für andere Nutzer | ja | nein, nur für den Betreiber | ja, mit eigenem Konto |
+
+**Tür 1 · API-Schlüssel.** Die App ruft Claude direkt an, niemand ruft die App an. Schlüssel verschlüsselt auf dem Gerät (Muster
+Schlüssel-Tresor aus Kimhub), Werkzeug-Runden steuert die App, Kosten je Auftrag aus dem Token-Rechner (Baustein mit Pin, nicht
+nachbauen). Der Internetschalter der Akte gilt.
+
+**Tür 2 · Abo über den eigenen Server.** Der Server übernimmt die Rolle des fehlenden PCs. Die App legt den Auftrag **verschlüsselt** in
+einen Briefkasten auf dem Server und holt die Antwort dort ab; ein Arbeiter auf dem Server lässt Claude über die Abo-Befehlszeile
+antworten (Bote aus Kimhub). In das Handy greift niemand hinein. Grenzen, gemessen in Kimhub: eine Antwort je Aufruf und keine
+Werkzeuge der Befehlszeile (Werkzeug-Runden muss die App selbst steuern, das ist langsamer), nur Text (keine PDFs, keine Bilder), die
+Form der Antwort ist nur erbeten und nicht erzwungen (von 49 Läufen waren 7 unlesbar, vier davon ließen sich heilen), die Fenster des
+Abos kennt der Code nicht. Auf dem Server liegen dann der Abo-Zugang und kurz die Texte. Der Briefkasten ist **neu zu bauen** – in
+Kimhub läuft der Zettel über das Repo, das scheidet für Unterlagen aus.
+
+**Tür 3 · Windows-Konnektor.** Die Windows-App bringt eine Erweiterungs-Datei (`.mcpb`) mit, die der Nutzer freiwillig in Claude
+Desktop zieht. Die Erweiterung ist nur eine Brücke zur laufenden App; sie antwortet, solange die Akte offen und „Mit Claude
+verbinden“ an ist, sonst meldet sie „Akte ist nicht geöffnet“. Testbar nur auf einem fremden PC.
+
+**Geprüft und verworfen (Doku von Anthropic, 01.12.2026):** einen Konnektor auf das Claude-Konto hochladen geht nicht. Ein eigener
+Konnektor in claude.ai braucht einen öffentlich über HTTPS erreichbaren Server, die Verbindung kommt von Anthropic – Handy, PC und
+Heimnetz sind so nicht erreichbar. Eine Durchreiche dafür wäre eine Adresse im offenen Netz, die bis in die Akte reicht; nicht geplant.
+Den Claude-Chat in eine eigene Seite oder App einbetten geht nicht.
+
+**Bleibt daneben:** der Weg über die Datei. Claude gibt in einer Sitzung eine Datei heraus (Sortierung, Paket), die Akte liest sie ein.
+
+## Stufen
+
+| Stufe | Was | Prüfbar |
+|---|---|---|
+| K0 | HTML-Vorschau: Chat, Schalter, Bestätigen, Protokoll | Klaus am Handy |
+| K1 | Kern mit `suchen`, `unterlage_lesen`, `uebersicht`; Tür 1; Schleuse und Maske; Protokoll und Kosten | am Handy |
+| K2 | Vorschläge: einordnen, Termin, Notiz – mit Bestätigen und Rückgängig | am Handy |
+| K3 | Mail: suchen, lesen, Entwurf ins Schreibfenster | am Handy |
+| K4 | Tür 2: Briefkasten und Arbeiter auf dem Server, zweite Wahl im selben Chat | Handy und Server |
+| K5 | Schleuse ohne Seitengrenze, im Hintergrund; dieselbe Prüfung im Datei-Organizer für große Mengen | am Handy |
+| K6 | Tür 3: Erweiterung für Claude Desktop | fremder PC |
+| K7 | Private Brain Pro und Private Akte ziehen den Kern nach (Baustein mit Pin, wie das Tresor-Paket) | – |
+
+## Offene Fragen an Klaus
+
+- **F1 Gesundheit.** Heute gilt „kein KI-Weg bei Gesundheit“ (`isSensitiveHealthText`). Bleibt das, oder entscheidet auch dort der
+  Schalter „offen / Maske“? Vorschlag: bleibt gesperrt, bis Klaus es je Auftrag freigibt.
+- **F2 Vorgabe des Schalters.** Vorschlag: Maske ab Werk, offen je Auftrag.
+- **F3 Deckel.** Soll ein Auftrag eine Obergrenze in Euro tragen wie eine Schicht in Kimhub? Vorschlag: ja, einstellbar.
+- **F4 Briefkasten.** Auf dem vorhandenen Server; Aufträge und Antworten nach dem Abholen sofort löschen, spätestens nach 24 Stunden.
+- **F5 Reihenfolge.** K1–K3 vor K4, oder Tür 2 früher?
+
+## Nicht geprüft und benannte Grenzen
+
+- Ob Anthropics Bedingungen die Dauernutzung des Abos über einen Server so zulassen – **vor K4 nachlesen**.
+- Ob eigene Konnektoren in der Claude-App am Handy laufen (für diesen Plan nicht nötig).
+- Was ein Auftrag über Tür 1 kostet: nicht gemessen; die App zeigt es nach jedem Auftrag.
+- Der Prüfkern findet Verstecktes und bekannte Formulierungen, **nicht** eine sichtbare Anweisung in neuem Wortlaut. Darum bleibt
+  Zusicherung 1 (nur Vorschläge) auch mit Schleuse bestehen.
+- Die Maske verdeckt Text, kein Bild. Im offenen Modus sieht Claude das Original.
+- In der Akte liegen auch Angaben anderer (Familie, Absender). Was hinausgeht, entscheidet der Nutzer je Auftrag.
+
+## Startauftrag für die Bausitzung
+
+```
+Repo Meine-Familienakte. Lies CLAUDE.md und docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md.
+Baue Stufe K0: HTML-Vorschau unter docs/vorschau/ für den Chat in der Akte
+(✦ „Mit KI arbeiten“ › „Direkt mit Claude“): Chat, Schalter „offen / durch die Maske“,
+Vorschlag mit Bestätigen, Protokoll „Was hat Claude gesehen und getan“, Kosten je Auftrag.
+Handy zuerst, wenig Text, Erklärungen hinter „?“. Nichts an der App ändern, bevor Klaus Ja sagt.
+Offene Fragen F1–F5 aus dem Plan mit Klaus klären. Keine Daten in ein Repo.
+```
