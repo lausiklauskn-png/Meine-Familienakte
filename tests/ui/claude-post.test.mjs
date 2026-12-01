@@ -64,7 +64,7 @@ try {
     await fenster.locator('[data-claude-kurz="post"]').click(); await fertig();
     soll((await fenster.locator("[data-claude-du]").last().innerText()).trim() === "Gibt es Post?", "Frage");
     if (process.env.ZEIG) console.log("GEZEIGT>>>\n" + gezeigt + "\n<<<");
-    soll(/Titel: Eingang\nwartet im Eingang: 3/.test(gezeigt) && /\nBereiche: /.test(gezeigt) && /<daten quelle="P\d" art="post">\nTitel: [^\n]*Stromabschlag/.test(gezeigt) && /\nAuszug: Stadtwerke/.test(gezeigt) && /Frist \(vermutet\): /.test(gezeigt) && bereich, gezeigt.slice(0, 900));
+    soll(/Titel: Eingang\nwartet im Eingang: 3/.test(gezeigt) && /\nbereiche: /.test(gezeigt) && /<daten quelle="P\d" art="post">\nTitel: [^\n]*Stromabschlag/.test(gezeigt) && /\nauszug: Stadtwerke/.test(gezeigt) && /\nauszug: Nur diese Woche/.test(gezeigt) && /\nfrist \(vermutet\): 15\.01\.2027\n/.test(gezeigt) && bereich, gezeigt.slice(0, 900));
     const hinaus = JSON.stringify(buch.anfragen.map((a) => a.body.messages));
     soll(!ECHT.some((g) => hinaus.includes(g)), "im Klartext hinaus: " + ECHT.filter((g) => hinaus.includes(g)).join(", "));
     soll(/<gesperrt quelle="P\d">Gesundheit oder besonders geschützt/.test(gezeigt) && !/Schulterprellung|Orthop/.test(hinaus), "Befund nicht gesperrt");
@@ -103,12 +103,13 @@ try {
 
   await step("Die abgelegte Rechnung steht im Bereich und trägt die Frist; Claude findet sie über seine Suche", async () => {
     const vorher = buch.anfragen.length;
-    buch.drehbuch = (body, n) => (n === vorher + 1 ? antwort([ruf("suchen", { frage: "Stromabschlag" })], "tool_use") : antwort([text("Nachgesehen.")]));
+    buch.drehbuch = (body, n) => (n === vorher + 1 ? antwort([ruf("suchen", { frage: "Stadtwerke Abschlagsrechnung" }), ruf("suchen", { frage: "Abschlag bezahlen" })], "tool_use") : antwort([text("Nachgesehen.")]));
     await fragen("Liegt die Stromrechnung jetzt in der Akte?"); await fertig();
     const r = letztesErgebnis(buch.anfragen[vorher + 1].body);
     if (process.env.ZEIG) console.log("SUCHE>>>\n" + r + "\n<<<");
-    soll(new RegExp(`<daten quelle="U\\d+" art="treffer">\\nTitel: [^\\n]*Stromabschlag[^\\n]*\\nBereich: ${bereich.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(r), r.slice(0, 500));
-    soll(/Frist: Abschlag bezahlen|Abschlag bezahlen/.test(r) && /15\.01\.2027/.test(r), "Frist fehlt: " + r.slice(0, 900));
+    const fest = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    soll(new RegExp(`<daten quelle="U\\d+" art="treffer">\\nTitel: [^\\n]*Stadtwerke[^\\n]*\\nBereich: ${fest(bereich)} · [^\\n]*Von Claude vorgeschlagen, bestätigt`).test(r), r.slice(0, 500));
+    soll(/art="eintrag">\nTitel: Frist: [^\n]*\n[^\n]*fällig 15\.01\.2027/.test(r), "Frist fehlt: " + r.slice(-600));
     const lage = String(buch.anfragen[vorher].body.messages.at(-1).content);
     return soll(/V1 bestätigt, V2 bestätigt/.test(lage), lage.slice(0, 300));
   });
@@ -130,4 +131,4 @@ try {
 
   await step("Keine Seitenfehler", async () => !errors.filter((e) => !/favicon|ERR_|net::/i.test(e)).length || soll(false, errors.slice(0, 3).join(" | ")));
 } finally { await browser.close(); await app.stop(); }
-summary("Direkt mit Claude: Gibt es Post?");
+process.exit(summary("Direkt mit Claude – Gibt es Post? (V1)"));

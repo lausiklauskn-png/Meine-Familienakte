@@ -83,7 +83,7 @@ const ein = (id, name, status, a) => ({ id, file: { name, type: "application/pdf
   analysis: a ? { fileKind: "PDF", title: name.replace(/\.\w+$/, ""), date: null, contentReadable: true, contentHint: "", email: null, possibleDeadline: null, plan: plan("Haus & Wohnung", "Nebenkosten / Reparatur"), ...a } : null });
 const eingang = [
   ein("Q-1", "Nebenkosten_2026.pdf", "Bereit zur Übernahme", { title: "Nebenkostenabrechnung 2026", date: "2026-11-20", contentHint: `Hausverwaltung Pustelblume. Nachzahlung 214,30 Euro bis 17.12.2026. ${"Weiterer Text. ".repeat(60)}`, possibleDeadline: "Nachzahlung bis 17.12.2026" }),
-  ein("Q-2", "Angebot.eml", "Prüfung erforderlich", { fileKind: "E-Mail (.eml)", title: "Nur diese Woche: Rabatt", contentHint: "Jetzt zugreifen.", email: { sender: "Laden <werbung@beispiel.invalid>", recipients: [], cc: [], subject: "Nur diese Woche: Rabatt", sentAt: "2026-11-30T08:00:00Z", messageId: null, threadHint: null, attachmentNames: ["flyer.pdf"] }, plan: plan("Archiv", "Werbung") }),
+  ein("Q-2", "Angebot.eml", "Prüfung erforderlich", { fileKind: "E-Mail (.eml)", title: "Nur diese Woche: Rabatt", contentHint: "Jetzt zugreifen.", email: { sender: "Laden <werbung@beispiel.invalid>", recipients: [], cc: [], subject: "Nur diese Woche: Rabatt", sentAt: "2026-11-30T08:00:00Z", messageId: null, threadHint: null, attachmentNames: ["flyer.pdf"] }, plan: plan("Haus & Wohnung", "Haus / Wohnung / Vermieter") }),
   ein("Q-3", "Befund.pdf", "Prüfung erforderlich", { title: "Befund Orthopädie", contentHint: "Diagnose …", plan: plan("Gesundheit & Pflege", "Ärztliche Unterlage / Befund", "besonders geschützt") }),
   ein("Q-4", "scan0001.jpg", "Analyse läuft", null),
   { ...ein("Q-5", "alt.pdf", "Übernommen", { title: "Schon abgelegt" }), savedDocumentId: "DOC-9" },
@@ -93,14 +93,14 @@ const eingang = [
 { const pk = new Kennungen("P"), bereiche = ["Haus & Wohnung", "Versicherung"];
   const r = postNachsehen(eingang, pk, bereiche, 2), t = alles(r), kopf = r.stuecke[0];
   ok("Post: gezählt wird, was wartet – Abgelegtes und Aussortiertes nicht", eingang.filter(postWartet).length === 5 && /wartet im Eingang: 5/.test(kopf.text) && !/Schon abgelegt|Schon aussortiert/.test(t));
-  ok("Post: der Kopf nennt die Übergaben im Pro-Tresor und die Bereiche", kopf.kennung === "Eingang" && /im Pro-Tresor \(Übergaben anderer Apps, noch nicht abgeholt\): 2/.test(kopf.text) && /Bereiche: Haus & Wohnung, Versicherung/.test(kopf.text));
+  ok("Post: der Kopf nennt die Übergaben im Pro-Tresor und die Bereiche", kopf.kennung === "Eingang" && /im Pro-Tresor \(Übergaben anderer Apps, noch nicht abgeholt\): 2/.test(kopf.text) && /bereiche: Haus & Wohnung, Versicherung/.test(kopf.text));
   ok("Post: ohne lesbares Fach steht „nicht lesbar“, keine geratene Null", /nicht lesbar/.test(postNachsehen(eingang, new Kennungen("P"), bereiche, null).stuecke[0].text));
   const p1 = r.stuecke.find((s) => s.titel === "Nebenkostenabrechnung 2026"), p2 = r.stuecke.find((s) => /Rabatt/.test(s.titel));
-  ok("Post: je Eingang Kennung P…, Vermutung der App, Frist und ein kurzer Auszug", p1.kennung === "P1" && p1.art === "post" && /vermutet: Nebenkosten \/ Reparatur/.test(p1.text) && /Frist \(vermutet\): Nachzahlung bis 17\.12\.2026/.test(p1.text) && /Auszug: Hausverwaltung Pustelblume/.test(p1.text)
-    && p1.text.length < POST_AUSZUG + 400 && /Datum der Unterlage: 20\.11\.2026/.test(p1.text));
-  ok("Post: eine E-Mail nennt Absender, Betreff, Tag und die Zahl der Anhänge", /Von: Laden <werbung@beispiel\.invalid> · Betreff: Nur diese Woche: Rabatt · Gesendet: 30\.11\.2026 · Anhänge: 1/.test(p2.text));
+  ok("Post: je Eingang Kennung P…, Vermutung der App, Frist und ein kurzer Auszug", p1.kennung === "P1" && p1.art === "post" && /vermutet: Nebenkosten \/ Reparatur/.test(p1.text) && /frist \(vermutet\): 17\.12\.2026$/m.test(p1.text) && /auszug: Hausverwaltung Pustelblume/.test(p1.text)
+    && p1.text.length < POST_AUSZUG + 400 && /datum der Unterlage: 20\.11\.2026/.test(p1.text));
+  ok("Post: eine E-Mail nennt Absender, Betreff, Tag und die Zahl der Anhänge", /von: Laden <werbung@beispiel\.invalid> · betreff: Nur diese Woche: Rabatt · gesendet: 30\.11\.2026 · anhänge: 1/.test(p2.text));
   ok("Post: Gesundheit und „besonders geschützt“ kommen nur als gesperrt, ohne Inhalt", r.gesperrt.length === 2 && r.gesperrt.every((g) => /^P\d$/.test(g.kennung) && /geschützt/.test(g.grund)) && !/Diagnose/.test(t) && !r.stuecke.some((s) => /Befund|Gutachten/.test(s.titel)));
-  ok("Post: was noch gelesen wird, steht ohne Inhalt da", /Wird noch gelesen/.test(r.stuecke.find((s) => s.titel === "scan0001.jpg").text));
+  ok("Post: was noch gelesen wird, steht ohne Inhalt da", /wird noch gelesen/.test(r.stuecke.find((s) => s.titel === "scan0001.jpg").text));
   const viele = Array.from({ length: POST_ZEIGEN + 4 }, (_, i) => ein(`V-${i}`, `Brief_${i}.pdf`, "Prüfung erforderlich", {}));
   const rv = postNachsehen(viele, new Kennungen("P"), bereiche, 0);
   ok("Post: höchstens zwanzig Eingänge, der Rest wird genannt", rv.stuecke.length === POST_ZEIGEN + 1 && /4 weitere Eingänge/.test(rv.stuecke.at(-1).hinweis) && /wartet im Eingang: 24/.test(rv.stuecke[0].text));
@@ -120,7 +120,7 @@ const eingang = [
     const w = {}; new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(w, w, w);
     const tor = claudeTor(w.SbkimPseudonym || globalThis.SbkimPseudonym, { personen: ["Mara Testfeld"], stellen: [] });
     const hinaus = r.stuecke.map((s) => tor.verdecken(`Titel: ${s.titel}\n${s.text}`, {}).text).join("\n");
-    const fest = ["Titel: Eingang\n", "wartet im Eingang: 5", "im Pro-Tresor (Übergaben anderer Apps, noch nicht abgeholt): 2", "Bereiche: ", "Datei: PDF", "Datum der Unterlage: 20.11.2026", "vermutet: ", "Frist (vermutet): ", "Auszug: ", "Von: ", "Betreff: ", "Gesendet: 30.11.2026", "Anhänge: 1"];
+    const fest = ["Titel: Eingang\n", "wartet im Eingang: 5", "im Pro-Tresor (Übergaben anderer Apps, noch nicht abgeholt): 2", "bereiche: ", "datei: PDF", "datum der Unterlage: 20.11.2026", "vermutet: ", "frist (vermutet): 17.12.2026", "\nauszug: ", "auszug: Jetzt", "von: ", "betreff: ", "gesendet: 30.11.2026", "anhänge: 1"];
     ok("Post: die Maske lässt die festen Beschriftungen der App stehen", fest.every((f) => hinaus.includes(f)), fest.filter((f) => !hinaus.includes(f)).join(" | ")); }
   ok("Vorschlag Post: unbekannte Kennung, Kennung einer Unterlage – nicht möglich", !pr({ kennung: "P99", was: "aussortieren" }).ok && !pr({ kennung: "U1", was: "aussortieren" }).ok);
   const p3 = r.gesperrt[0].kennung;
@@ -138,7 +138,7 @@ const eingang = [
     z(4, "Praxis Dr. Beispiel <praxis@beispiel.invalid>", "Ihr Befund und die Diagnose", 29), z(1, "Stadtwerke <werk@beispiel.invalid>", "Abschlag", 27, "K2")];
   const m = new MailMerker();
   const r = mailTreffer(zeilen, "Hausverwaltung", m);
-  ok("Mail suchen: Wörter aus Absender oder Betreff, neueste zuerst, Kennungen M…", r.stuecke.map((s) => s.titel).join() === "Terminvorschlag Ablesung,Nebenkosten 2025" && r.stuecke[0].kennung === "M1" && r.stuecke[0].art === "mail" && /Von: Hausverwaltung Pustelblume .* · Datum: 28\.11\.2026 · Postfach: nutzer@beispiel\.invalid/.test(r.stuecke[0].text));
+  ok("Mail suchen: Wörter aus Absender oder Betreff, neueste zuerst, Kennungen M…", r.stuecke.map((s) => s.titel).join() === "Terminvorschlag Ablesung,Nebenkosten 2025" && r.stuecke[0].kennung === "M1" && r.stuecke[0].art === "mail" && /von: Hausverwaltung Pustelblume .* · datum: 28\.11\.2026 · postfach: nutzer@beispiel\.invalid/.test(r.stuecke[0].text));
   ok("Mail suchen: dieselbe Mail behält ihre Kennung, gleiche Nummer in einem anderen Postfach ist eine andere Mail", mailTreffer(zeilen, "Terminvorschlag", m).stuecke[0].kennung === "M1" && mailTreffer(zeilen, "Abschlag", m).stuecke[0].kennung === "M3" && m.zeile("M3").konto === "K2" && m.zeile("M99") === null);
   const alle = mailTreffer(zeilen, "", new MailMerker());
   ok("Mail suchen: ohne Wörter die neuesten; Gesundheit nur als gesperrt", alle.stuecke[0].titel === "Rabatt" && alle.gesperrt.length === 1 && alle.gesperrt[0].grund === GESUNDHEIT_GRUND && !alle.stuecke.some((s) => /Befund/.test(s.titel)));
@@ -147,7 +147,7 @@ const eingang = [
   const viele = Array.from({ length: MAIL_TREFFER + 5 }, (_, i) => z(100 + i, "Bank <bank@beispiel.invalid>", `Kontoauszug ${i}`, 1 + (i % 20)));
   ok("Mail suchen: höchstens zehn Treffer, der Rest wird genannt", mailTreffer(viele, "Kontoauszug", new MailMerker()).stuecke.length === MAIL_TREFFER && /5 weitere Mails/.test(mailTreffer(viele, "Kontoauszug", new MailMerker()).stuecke.at(-1).hinweis));
   const s = mailStueck("M1", zeilen[0], "Guten Tag,\r\n\r\n\r\n\r\npasst der 10.12.?   \nViele Grüße", ["plan.pdf"]);
-  ok("Mail lesen: Kopf, Text ohne Leerzeilen-Berge, Namen der Anhänge", /^Von: Hausverwaltung/.test(s.text) && /Guten Tag,\n\npasst der 10\.12\.\?\nViele Grüße/.test(s.text) && /Anhänge: plan\.pdf$/.test(s.text) && s.titel === "Terminvorschlag Ablesung" && !s.hinweis);
+  ok("Mail lesen: Kopf, Text ohne Leerzeilen-Berge, Namen der Anhänge", /^von: Hausverwaltung/.test(s.text) && /Guten Tag,\n\npasst der 10\.12\.\?\nViele Grüße/.test(s.text) && /anhänge: plan\.pdf$/.test(s.text) && s.titel === "Terminvorschlag Ablesung" && !s.hinweis);
   ok("Mail lesen: sehr lange Mail wird gekürzt, und das steht dabei", /gekürzt/.test(mailStueck("M1", zeilen[0], "x".repeat(MAIL_ZEICHEN + 50), []).hinweis) && /kein lesbarer Text/.test(mailStueck("M1", zeilen[0], "  ", []).text));
   ok("Adresse aus dem Absender", mailAdresse("Hausverwaltung Pustelblume <hv@beispiel.invalid>") === "hv@beispiel.invalid" && mailAdresse("hv@beispiel.invalid") === "hv@beispiel.invalid" && mailAdresse("ohne Adresse") === "");
   const e = (v) => mailVorschlagAufloesen({ nr: "V1", art: "mail", an: "", betreff: "Termin passt", text: "Guten Tag …", kennung: "", ...v }, m);

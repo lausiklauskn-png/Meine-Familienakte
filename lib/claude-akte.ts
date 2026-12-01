@@ -173,8 +173,9 @@ export function vorschlagAufloesen(v: Exclude<Vorschlag, { art: "post" | "mail" 
 // ── „Gibt es Post?“ (Stufe V1) ────────────────────────────────────────────────────────────────────────────────────────────
 // Der Eingang der Akte: was hereingekommen und noch nicht abgelegt ist. Claude bekommt je Eingang Kopf und einen kurzen Auszug
 // (durch Prüfliste und Maske im Kern), nie die Datei. Gesundheit und „besonders geschützt“ werden nur gezählt.
-// Die festen Beschriftungen sind mit Absicht einzelne Wörter: die Maske hält zwei großgeschriebene Wörter hintereinander
-// („Mögliche Frist“, „Eingang der Akte“) für einen Namen und verdeckt sie – Claude sähe dann nur ⟦NAME-n⟧ statt der Beschriftung.
+// Die festen Beschriftungen sind mit Absicht einzelne, klein geschriebene Wörter: die Maske hält zwei großgeschriebene Wörter
+// hintereinander für einen Namen („Mögliche Frist“, „Eingang der Akte“) – auch über ein Zeilenende hinweg („… Vermieter“ und
+// darunter „Auszug:“) – und verdeckt sie; Claude sähe dann nur ⟦NAME-n⟧ statt der Beschriftung.
 export type PostEingang = Pick<CentralIntakeQueueItem, "id" | "file" | "status" | "analysis" | "savedDocumentId">;
 export const POST_ZEIGEN = 20, POST_AUSZUG = 300;
 export const POST_GESPERRT = "Gesundheit oder besonders geschützt: wird hier nicht gezeigt";
@@ -190,21 +191,23 @@ export function postNachsehen(eingang: PostEingang[], kennungen: Kennungen, bere
   const kopf = [
     `wartet im Eingang: ${wartend.length}`,
     fach === null ? "im Pro-Tresor (Übergaben anderer Apps, noch nicht abgeholt): nicht lesbar, kein Tresor offen" : `im Pro-Tresor (Übergaben anderer Apps, noch nicht abgeholt): ${fach}`,
-    bereiche.length ? `Bereiche: ${bereiche.join(", ")}` : "",
+    bereiche.length ? `bereiche: ${bereiche.join(", ")}` : "",
   ];
   stuecke.push({ kennung: "Eingang", art: "post", titel: "Eingang", text: kopf.filter(Boolean).join("\n") });
   for (const e of wartend.slice(0, POST_ZEIGEN)) {
     const kennung = kennungen.fuer(e.id), a = e.analysis;
     if (postGeschuetzt(e)) { gesperrt.push({ kennung, titel: postTitel(e), grund: POST_GESPERRT }); continue; }
-    if (!a || e.status === "Analyse läuft") { stuecke.push({ kennung, art: "post", titel: postTitel(e), text: "Wird noch gelesen. Später noch einmal nachsehen." }); continue; }
+    if (!a || e.status === "Analyse läuft") { stuecke.push({ kennung, art: "post", titel: postTitel(e), text: "wird noch gelesen, später noch einmal nachsehen" }); continue; }
     const m = a.email;
+    // Von der vermuteten Frist nur der Tag: der Satz der App dazu („… erst nach Bestätigung anlegen“) sagt Claude nichts.
+    const fristTag = /\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/.exec(a.possibleDeadline || "")?.[0] || "";
     const zeilen = [
-      `Datei: ${a.fileKind}${e.status === "Zurückgestellt" ? " · Stand: zurückgestellt" : ""}`,
-      m ? [m.sender ? `Von: ${m.sender}` : "", m.subject ? `Betreff: ${m.subject}` : "", datum(m.sentAt) ? `Gesendet: ${datum(m.sentAt)}` : "", m.attachmentNames.length ? `Anhänge: ${m.attachmentNames.length}` : ""].filter(Boolean).join(" · ") : "",
-      datum(a.date) ? `Datum der Unterlage: ${datum(a.date)}` : "",
+      `datei: ${a.fileKind}${e.status === "Zurückgestellt" ? " · stand: zurückgestellt" : ""}`,
+      m ? [m.sender ? `von: ${m.sender}` : "", m.subject ? `betreff: ${m.subject}` : "", datum(m.sentAt) ? `gesendet: ${datum(m.sentAt)}` : "", m.attachmentNames.length ? `anhänge: ${m.attachmentNames.length}` : ""].filter(Boolean).join(" · ") : "",
+      datum(a.date) ? `datum der Unterlage: ${datum(a.date)}` : "",
       a.plan.category ? `vermutet: ${a.plan.category}` : "",
-      a.possibleDeadline ? `Frist (vermutet): ${kurz(a.possibleDeadline, 120)}` : "",
-      a.contentReadable && a.contentHint.trim() ? `Auszug: ${kurz(a.contentHint, POST_AUSZUG)}` : "Text nicht gelesen (Scan, Foto oder unbekannte Datei).",
+      a.possibleDeadline ? `frist (vermutet): ${fristTag || kurz(a.possibleDeadline, 120)}` : "",
+      a.contentReadable && a.contentHint.trim() ? `auszug: ${kurz(a.contentHint, POST_AUSZUG)}` : "text nicht gelesen (Scan, Foto oder unbekannte Datei)",
     ];
     stuecke.push({ kennung, art: "post", titel: postTitel(e), text: zeilen.filter(Boolean).join("\n") });
   }
@@ -266,7 +269,7 @@ export function mailTreffer(zeilen: MailZeile[], frage: string, merker: MailMerk
   for (const z of treffer.slice(0, MAIL_TREFFER)) {
     const kennung = merker.fuer(z);
     if (mailGesundheit(z)) { gesperrt.push({ kennung, titel: z.betreff || "(ohne Betreff)", grund: GESUNDHEIT_GRUND }); continue; }
-    stuecke.push({ kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", text: [`Von: ${z.von}`, tagZeit(z.datum) ? `Datum: ${tagZeit(z.datum)}` : "", `Postfach: ${z.kontoName}`].filter(Boolean).join(" · ") });
+    stuecke.push({ kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", text: [`von: ${z.von}`, tagZeit(z.datum) ? `datum: ${tagZeit(z.datum)}` : "", `postfach: ${z.kontoName}`].filter(Boolean).join(" · ") });
   }
   const mehr = Math.max(0, treffer.length - MAIL_TREFFER);
   const zusatz = [ungefaehr ? "Mit allen Suchwörtern gab es nichts; das sind Mails mit einem Teil der Wörter." : "", mehr ? `${mehr} weitere Mails passen; enger suchen zeigt sie.` : ""].filter(Boolean).join(" ");
@@ -278,8 +281,8 @@ export function mailTreffer(zeilen: MailZeile[], frage: string, merker: MailMerk
 export function mailStueck(kennung: string, z: MailZeile, text: string, anhaenge: string[]): Stueck {
   const flach = text.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const gekuerzt = flach.length > MAIL_ZEICHEN;
-  const kopf = [`Von: ${z.von}`, tagZeit(z.datum) ? `Datum: ${tagZeit(z.datum)}` : "", `Postfach: ${z.kontoName}`].filter(Boolean).join(" · ");
-  return { kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", text: [kopf, flach || "(kein lesbarer Text in dieser Mail)", anhaenge.length ? `Anhänge: ${anhaenge.slice(0, 20).join(", ")}` : ""].filter(Boolean).join("\n\n"),
+  const kopf = [`von: ${z.von}`, tagZeit(z.datum) ? `datum: ${tagZeit(z.datum)}` : "", `postfach: ${z.kontoName}`].filter(Boolean).join(" · ");
+  return { kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", text: [kopf, flach || "(kein lesbarer Text in dieser Mail)", anhaenge.length ? `anhänge: ${anhaenge.slice(0, 20).join(", ")}` : ""].filter(Boolean).join("\n\n"),
     ...(gekuerzt ? { hinweis: `gekürzt auf ${MAIL_ZEICHEN.toLocaleString("de-DE")} Zeichen` } : {}) };
 }
 
