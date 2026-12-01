@@ -80,7 +80,7 @@ import {
   FileText, Folder, FolderHeart, HeartPulse, Home, Landmark, Menu, PackageCheck,
   Network, Plus, Printer, RefreshCw, Search, ShieldCheck, ShoppingBag, Upload, 
   Users, X, HardDrive, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
-  Copy, ExternalLink, BookHeart, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, Sparkles,
+  Copy, ExternalLink, BookHeart, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, 
   PenLine, CalendarDays, Check, Pencil, Share2,
 } from "lucide-react";
 import { DictationButton, InfoPopover, InfoZeile, SuchFeld, VoiceInput, VoiceTextarea } from "./ui-controls";
