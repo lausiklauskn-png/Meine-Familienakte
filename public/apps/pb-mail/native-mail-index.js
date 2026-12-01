@@ -7,12 +7,12 @@
   if (!device || !shared || !host || typeof CATALOG === 'undefined') return;
   const languages = ['de', 'en', 'ru', 'pl'];
   const labels = {
-    open: ['👥 Alle Konten', '👥 All accounts', '👥 Все аккаунты', '👥 Wszystkie konta'],
+    open: ['👥 Alle Postfächer', '👥 All mailboxes', '👥 Все почтовые ящики', '👥 Wszystkie skrzynki'],
     close: ['← Zurück', '← Back', '← Назад', '← Wstecz'],
     closeLong: ['Zurück zum Postfach', 'Back to mailbox', 'Назад к почте', 'Wróć do poczty'],
     chooseAccount: ['Konto wählen', 'Choose account', 'Выбрать аккаунт', 'Wybierz konto'],
-    title: ['Alle Konten', 'All accounts', 'Все аккаунты', 'Wszystkie konta'],
-    fetch: ['📥 Alle Konten abrufen und einordnen', '📥 Fetch and sort all accounts', '📥 Загрузить и упорядочить все аккаунты', '📥 Pobierz i uporządkuj wszystkie konta'],
+    title: ['Alle Postfächer', 'All mailboxes', 'Все почтовые ящики', 'Wszystkie skrzynki'],
+    fetch: ['📥 Alle Postfächer abrufen und einordnen', '📥 Fetch and sort all mailboxes', '📥 Загрузить и упорядочить все почтовые ящики', '📥 Pobierz i uporządkuj wszystkie skrzynki'],
     refresh: ['Jetzt aktualisieren', 'Update now', 'Обновить сейчас', 'Aktualizuj teraz'],
     stop: ['Anhalten', 'Stop', 'Остановить', 'Zatrzymaj'],
     older: ['Ältere nachholen (weitere 12 Monate)', 'Fetch older (another 12 months)', 'Загрузить старше (ещё 12 месяцев)', 'Pobierz starsze (kolejne 12 miesięcy)'],
@@ -279,8 +279,12 @@
     all[acc.id] = { email: acc.email, at: Date.now(), list: folders.map(f => ({ path: f.path, name: f.name || f.path, specialUse: f.specialUse || '', collection: Boolean(f.collection), role: roleOf.get(f.path) || '', total: Number.isSafeInteger(f.total) ? f.total : null })) };
     store(KEYS.folders, all);
   }
+  // Klaus 01.12.2026: „wenn ich sie gelöscht habe, sind sie auch da weg“. A folder is read completely (headers only, no text) at
+  // least once a week; what the provider no longer has in it is forgotten there, and a mail left without any place leaves the index.
+  const FULL = 7 * DAY;
   async function syncFolder(acc, folder, ctx, states) {
     const key = await stateKey(acc.id, folder.path), st = states[key] || {};
+    const full = st.complete == null || !st.full || Date.now() - st.full > FULL, seen = full ? new Set() : null;
     let before = 0;
     while (!stopRequested) {
       const page = await device.index({ account: acc.id, folder: folder.path, since: ctx.since, before });
@@ -289,6 +293,7 @@
       const need = [];
       let fresh = 0, changed = false;
       for (const item of page.items) {
+        if (seen) seen.add(locKey(acc.id, folder.path, page.validity, item.uid));
         const known = ctx.known.get(locKey(acc.id, folder.path, page.validity, item.uid));
         if (known) { if (overwrite(known, item, null, loc(item.uid), acc.email)) { await idbPut('catalog', known); changed = true; } continue; }
         fresh++;
@@ -314,11 +319,38 @@
       if (changed) { rebuildIndex(); refreshAll(); draw(); progressed(); }
       if (stopRequested) break;
       // A folder read completely once only needs its newest page until a known mail appears.
-      if (!fresh && st.complete != null && st.complete <= ctx.since) break;
-      if (page.next == null) { st.complete = ctx.since; break; }
+      if (!full && !fresh && st.complete != null && st.complete <= ctx.since) break;
+      if (page.next == null) {
+        st.complete = ctx.since;
+        if (seen && !stopRequested) { await pruneFolder(acc.id, folder.path, seen, ctx); st.full = Date.now(); }
+        break;
+      }
       before = page.next;
     }
     states[key] = st; store(KEYS.state, states);
+  }
+  /** After a complete read of one folder: places there that the provider no longer lists are forgotten (only mails inside the
+   *  fetched period – older ones were not listed). A mail without any place left is removed from the index on this device. */
+  async function pruneFolder(account, folder, seen, ctx) {
+    let changed = false;
+    for (const rec of indexed()) {
+      if ((rec.date || 0) < ctx.since) continue;
+      const here = (rec.mailRemotes || []).filter(l => l.account === account && l.folder === folder && !seen.has(locKey(l.account, l.folder, l.validity, l.uid)));
+      if (!here.length) continue;
+      for (const l of here) ctx.known.delete(locKey(l.account, l.folder, l.validity, l.uid));
+      rec.mailRemotes = rec.mailRemotes.filter(l => !here.includes(l));
+      await dropOrKeep(rec, ctx); changed = true;
+    }
+    if (changed) { rebuildIndex(); refreshAll(); draw(); }
+  }
+  async function dropOrKeep(rec, ctx) {
+    if (rec.mailRemotes?.length) {
+      rec.mailRemote = { base: device.base, ...rec.mailRemotes[0] };
+      await idbPut('catalog', rec); return false;
+    }
+    if (ctx && rec.mailMessageId && ctx.byId.get(rec.mailMessageId) === rec) ctx.byId.delete(rec.mailMessageId);
+    await idbDelete('catalog', rec.hash); HASHSET.delete(rec.hash); CATALOG = CATALOG.filter(r => r !== rec);
+    return true;
   }
   function remember(rec, ctx) {
     for (const l of rec.mailRemotes || []) ctx.known.set(locKey(l.account, l.folder, l.validity, l.uid), rec);
@@ -611,14 +643,17 @@
     return out.sort((a, b) => (b.rec.date || 0) - (a.rec.date || 0));
   }
   const findPlace = (account, folder, uid) => { for (const rec of indexed()) { const l = (rec.mailRemotes || []).find(x => x.account === account && x.folder === folder && x.uid === uid); if (l) return { rec, loc: l }; } return null; };
-  /** A mail left a folder (moved, deleted, gone on the server): that place is forgotten. The catalog entry stays. */
-  async function forget(list) {
+  /** A mail left a folder (moved, deleted, gone on the server): that place is forgotten. With `gone` (deleted, or the provider no
+   *  longer has it – Klaus 01.12.2026) a mail without any place left also leaves the index; after a move it stays until the next
+   *  fetch finds its new place. */
+  async function forget(list, gone = false) {
     let changed = 0;
     for (const { account, folder, uid } of list) {
       const hit = findPlace(account, folder, uid); if (!hit) continue;
       hit.rec.mailRemotes = hit.rec.mailRemotes.filter(l => l !== hit.loc);
-      hit.rec.mailRemote = hit.rec.mailRemotes[0] ? { base: device.base, ...hit.rec.mailRemotes[0] } : null;
-      await idbPut('catalog', hit.rec); changed++;
+      if (gone) await dropOrKeep(hit.rec);
+      else { hit.rec.mailRemote = hit.rec.mailRemotes[0] ? { base: device.base, ...hit.rec.mailRemotes[0] } : null; await idbPut('catalog', hit.rec); }
+      changed++;
     }
     if (changed) { rebuildIndex(); refreshAll(); draw(); announce(); }
     return changed;

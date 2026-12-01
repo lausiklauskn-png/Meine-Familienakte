@@ -53,7 +53,7 @@ function sortierAuftrag(stuecke, o = {}) {
     "Der Plan enth\xE4lt jedes Schriftst\xFCck genau einmal \u2013 alle Kennungen, auch die ohne Frage oder ohne Zweifel.",
     o.rueckfragen ? "Antwort: nur ein JSON-Block mit dem ganzen Plan, sonst nichts:" : "Antwort: nur ein JSON-Block, sonst nichts:",
     "```json",
-    `{"plan":[{"kennung":"D01","${feld}":"\u2026","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"\u2026","fristen":[{"datum":"JJJJ-MM-TT","was":"\u2026"}],"art":"\u2026","absender":"\u2026","vorgang":"\u2026","betrifft":["\u27E6NAME-1\u27E7"],"betrag":"0,00","richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`,
+    `{${o.auftragId ? `"auftrag":"${o.auftragId}",` : ""}"plan":[{"kennung":"D01","${feld}":"\u2026","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"\u2026","fristen":[{"datum":"JJJJ-MM-TT","was":"\u2026"}],"art":"\u2026","absender":"\u2026","vorgang":"\u2026","betrifft":["\u27E6NAME-1\u27E7"],"betrag":"0,00","richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`,
     "```",
     "",
     "Schriftst\xFCcke:"
@@ -83,7 +83,36 @@ function jsonAus(text) {
     } catch {
     }
   }
-  return void 0;
+  const teile = ganzeEintraege(block ?? t);
+  return teile.length ? { plan: teile, [ABGESCHNITTEN]: true } : void 0;
+}
+const ABGESCHNITTEN = "\0abgeschnitten";
+function ganzeEintraege(t) {
+  const aus = [];
+  for (let i = t.indexOf("{"); i >= 0; i = t.indexOf("{", i + 1)) {
+    if (!/^\{\s*"kennung"/.test(t.slice(i, i + 30))) continue;
+    let tiefe = 0, inStr = false, esc = false;
+    for (let j = i; j < t.length; j++) {
+      const c = t[j];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === "\\") esc = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') inStr = true;
+      else if (c === "{") tiefe++;
+      else if (c === "}" && --tiefe === 0) {
+        try {
+          aus.push(JSON.parse(t.slice(i, j + 1)));
+        } catch {
+        }
+        i = j;
+        break;
+      }
+    }
+  }
+  return aus;
 }
 function datumIso(s) {
   if (typeof s !== "string") return null;
@@ -115,7 +144,7 @@ function betragAus(v) {
   return `${String(+ganz)},${(m[2] || "00").padEnd(2, "0")}`;
 }
 const VERDAECHTIG = /(?:^|\s)(?:\/|[A-Za-z]:\\|\.\.\/)|\b(?:rm|del|mv|cp|curl|wget|powershell|bash|sudo)\s|<script|javascript:|https?:\/\//i;
-function planPruefen(antwort, kennungen, faecher = KATEGORIEN) {
+function planPruefen(antwort, kennungen, faecher = KATEGORIEN, auftragId) {
   const meldungen = [];
   const raus = new Map(faecher.map((f) => [kern(f), f]));
   const fachAus = (s) => typeof s === "string" ? raus.get(kern(s)) ?? null : null;
@@ -124,7 +153,12 @@ function planPruefen(antwort, kennungen, faecher = KATEGORIEN) {
   const liste = Array.isArray(roh) ? roh : roh && typeof roh === "object" ? roh.plan : void 0;
   if (!Array.isArray(liste)) return { eintraege: [], meldungen: ["Kein Sortierplan gefunden (erwartet: JSON mit \u201Eplan\u201C)."], fehlen: [...offen] };
   if (roh && typeof roh === "object" && !Array.isArray(roh)) {
-    const fremd = Object.keys(roh).filter((k) => k !== "plan");
+    if (roh[ABGESCHNITTEN]) meldungen.push("Die Antwort war abgeschnitten \u2013 gelesen ist, was vollst\xE4ndig ankam. Den Rest mit \u201EFehlende nachfordern\u201C holen.");
+    const nr = roh.auftrag;
+    if (auftragId && typeof nr === "string" && nr.trim() && nr.trim() !== auftragId) {
+      return { eintraege: [], meldungen: [`Diese Antwort geh\xF6rt zu einem anderen Auftrag (${kurz(nr, 20)}). Bitte den aktuellen Auftrag an die KI geben und deren neue Antwort einf\xFCgen.`], fehlen: [...offen] };
+    }
+    const fremd = Object.keys(roh).filter((k) => k !== "plan" && k !== "auftrag" && k !== ABGESCHNITTEN);
     if (fremd.length) meldungen.push(`Fremde Felder verworfen: ${fremd.slice(0, 5).join(", ")}.`);
   }
   const eintraege = [];
@@ -251,14 +285,32 @@ function firmenSchuetzen(firmen) {
     zurueck: (t) => t.replace(/⟦F(\d+)⟧/g, (m, n) => liste[+n - 1] ?? m)
   };
 }
+const FIRMENWORT = /(?:rechtsanw|anwalt|anwält|kanzlei|notar|steuerberat|versicher|\bvers\b|krankenkasse|\bkasse\b|bank|sparkasse|stadtwerk|\bamt\b|finanzamt|behörde|verwaltung|gmbh|\bag\b|\bkg\b|\bohg\b|\bug\b|e\.\s?v\.|\bse\b|mbh|\binc\b|\bltd\b|praxis|klinik|verlag|verein|service|agentur|kammer|schule|gemeinde|landkreis)/i;
+function istFirmenWert(platzhalter, wert, firmen = []) {
+  if (/^⟦FIRMA-\d+⟧$/.test(platzhalter)) return true;
+  const w = wert.trim().toLowerCase();
+  if (!w) return true;
+  if (FIRMENWORT.test(w)) return true;
+  return firmen.some((f) => f.trim().toLowerCase() === w);
+}
+function echteLecks(text, map, firmen = []) {
+  const werte = [...new Set(Object.entries(map).filter(([tok, w]) => typeof w === "string" && w.trim() && !istFirmenWert(tok, w, firmen)).map(([, w]) => w.trim()))].sort((a, b) => b.length - a.length);
+  if (!werte.length) return [];
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${werte.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?:s|es|n|['\u2019]s)?(?![\\p{L}\\p{N}])(?![^\u27E6\u27E7]*\u27E7)`, "gu");
+  const aus = [];
+  for (const m of text.matchAll(re)) if (!aus.includes(m[1])) aus.push(m[1]);
+  return aus;
+}
 export {
   FACHREGEL,
   FACHREGEL_RESTE,
   KI_ARTEN,
   KI_ARTEN_FEIN,
   KI_SORTIEREN_FASSUNG,
+  echteLecks,
   firmenBleiben,
   firmenSchuetzen,
+  istFirmenWert,
   lehrfall,
   planPruefen,
   sortierAuftrag,

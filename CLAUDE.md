@@ -27,6 +27,13 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   Pin-Gegenprobe (ein Byte) rot. Am Tab S6 nicht gemessen.
 - Signierter Bau ohne Veröffentlichen: `android-release.yml` mit `nur_anhang = ja` (kein Tag, kein Release, kein Server; APK als Lauf-Anhang).
 
+**Mail-Teil nachgezogen (01.12.2026, Gesamtplan der Privaten Akte 2.3/3.1; nicht ausgegeben, Fassung nicht erhöht):** `public/apps/pb-mail/` @ Private Brain Pro
+`29b5643` (PR #180 dort): „Alle Postfächer“ statt „Alle Konten“ (auch in der Karte „E-Mail-Wege“), gelöschte Mails verlassen das Verzeichnis (Klaus: Verzeichnis
+12 Monate bleibt), „KI beim Schreiben“ mit der Maske dieser Akte. `tools/pbmail-nachziehen.mjs` nimmt dafür `assets/maske/*.js` mit; mit dem Stand kommen
+`MainActivity`/`ProSemanticPlugin`/`ModellAblageZugang` aus 1.0.62 (Ablage nur per Reflexion, hier aus). Proben UI `postfach` 5, `pro-verbund` 9, `email-wege`,
+`run-mail-wege-tests`, `check:herkunft` grün; Gradle nur CI. **Offen:** nach einer Straße fehlt im verdeckten Text das Leerzeichen („⟦ADRESSE-1⟧in Kiel“,
+gefunden in Private Brain Pro; Ursache vermutlich Modul 25, nicht `STRASSE_RE`).
+
 **Nächste Sitzung (Klaus 28.11.2026): Eingang mit großer KI sortieren, pseudonymisiert** – Sortier-Kern und Maske sind hier, die Organizer-App nicht; es fehlt die Verbindung im Eingang (Hinweg über die Maske, Sortierplan zurück mit Rückweg-Prüfung, bestätigen). [Bauplan F0–F4](docs/BRIEF_SITZUNG_2026-11-29_KI-SORTIEREN-EINGANG.md).
 
 **Codex ist raus (Klaus 28.11.2026):** keine Codex-Prüfungen, Codex-Kommentare an PRs nicht abwarten und nicht als Befund behandeln, auch der

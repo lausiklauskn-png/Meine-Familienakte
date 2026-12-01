@@ -118,7 +118,8 @@ public class ProSemanticPlugin extends Plugin {
         SemanticModel m = model(getContext());
         SharedPreferences p = prefs(getContext());
         return new JSObject()
-            .put("installed", m.installed())
+            .put("installed", m.installed() || ModellAblageZugang.bedeutungDa(getContext()))
+            .put("ablage", !m.installed() && ModellAblageZugang.bedeutungDa(getContext()))
             .put("running", running.get())
             .put("present", m.present())
             .put("total", m.total())
@@ -133,6 +134,8 @@ public class ProSemanticPlugin extends Plugin {
         if (!running.compareAndSet(false, true)) { call.reject("Already loading", "BUSY"); return; }
         SemanticModel m = model(getContext());
         worker.execute(() -> {
+            // Gemeinsame Ablage (Nachtsitzung 01.12.2026): erst dort nachsehen; liegt das Modell geprüft im Ordner, wird nichts geladen.
+            if (!m.installed() && ModellAblageZugang.bedeutungDa(getContext())) { running.set(false); call.resolve(state()); return; }
             long[] last = {0};
             try {
                 m.install((done, total, file, source) -> {
