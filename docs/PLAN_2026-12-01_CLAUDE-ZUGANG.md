@@ -8,6 +8,34 @@ der Privaten Akte.
 Dies ist ein Plan, **nichts davon ist gebaut**. Sichtbare Änderungen kommen vor dem Bau als HTML-Vorschau. Bau in Stufen, je Stufe ein PR
 auf `main`, gesammelt als eine Fassung ausgeben (nächste freie Fassung 2.28.88).
 
+## Entschieden und Kosten (Klaus 01.12.2026)
+
+**Entschieden:** zuerst Tür 1 (eigener API-Schlüssel); das Abo über den Server kommt als zweite Tür dazu. **Vorschau K0/M1** liegt vor:
+`docs/vorschau/sternchen-fenster-claude.html` (als Seite: https://claude.ai/artifact/7zmojujXx4am2YVPm3GZHD) – das ✦-Fenster als Gespräch,
+drei Szenen (Mail antworten, Einordnen, App ändern), Schalter Maske/offen, Kosten je Auftrag, Protokoll. Klaus' Ja steht aus.
+
+**Bauen und Benutzen sind zwei Rechnungen.** Der Bau läuft in Claudes Sitzungen über das Abo und kostet kein API-Guthaben. Guthaben
+kostet nur das Benutzen von Claude in der App, je Auftrag.
+
+Gerechnet, **nicht gemessen** (Listenpreise Stand 03.11.2026, je Million Token Eingabe/Ausgabe: Haiku 5.5 0,10/0,50 $ · Sonnet 5.5 2/10 $ ·
+Opus 5.5 4/20 $; Annahme je Auftrag rund 30.000 Token Eingabe über vier Werkzeug-Runden und 1.500 Token Ausgabe, ohne Zwischenspeicher):
+
+| | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
+|---|---|---|---|
+| ein Auftrag (suchen, zwei Unterlagen lesen, Vorschlag oder Mail-Entwurf) | unter 1 Cent | rund 8 Cent | rund 15 Cent |
+| 100 Unterlagen einordnen (je 3.000 Zeichen) | rund 3 Cent | rund 0,50 $ | rund 1 $ |
+| 20 Aufträge am Tag, ein Monat | rund 3 $ | rund 45 $ | rund 90 $ |
+
+Die App zeigt nach jedem Auftrag, was er gekostet hat, und trägt eine Grenze je Auftrag und je Monat (F3). Das Modell ist wählbar;
+welches für welche Aufgabe reicht, zeigt erst der Gebrauch.
+
+**Sprechen:** die Claude-Schnittstelle nimmt, soweit die Doku es zeigt, keinen Ton an. Gesprochen wird in der App wie heute über Google
+oder Whisper auf dem Gerät (2.28.87); Claude bekommt den erkannten Text und versteht ihn auch mit Erkennungsfehlern.
+
+**App ändern aus dem ✦-Fenster (Stufe A1):** Vorschlag mit Seite **und Bild der Seite**, Claude fragt nach, bis der Wunsch eindeutig ist;
+der gebündelte Vorschlag geht ohne Kopieren an die Bausitzung (Ablage wie beim Paket-Fähnchen, L2). Gebaut wird in GitHub, erst Vorschau,
+dann nächste Fassung – Claude in der App ändert die App nicht.
+
 ## Zwei Spuren, die sich nie mischen
 
 | Spur | Was | Wo |
