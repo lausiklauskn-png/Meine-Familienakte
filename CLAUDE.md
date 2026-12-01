@@ -121,7 +121,7 @@ ausgegeben, Fassung nicht erhöht):**
   Werkzeuge sind einzelne, klein geschriebene Wörter, weil die Maske Wortpaare in Großschreibung für Namen hält.
 - Proben: `run-claudekern-tests` 100, `run-claude-akte-tests` 52, `run-maske-tests` (+1), UI `claude-post` 9, `claude-mail` 7 (ProMail
   gestellt), dazu `claude-chat` 14, `claude-vorschlag`, `claude-schluessel`, `ki-fenster-fliegend`, `postfach`, `ki-weg` grün.
-  Gegenproben von Hand: Kern/Akte/Maske 28 von 28 rot, Oberfläche siehe PR.
+  Gegenproben von Hand: Kern/Akte/Maske 28 von 28 rot, Oberfläche 5 von 5 rot.
 - **Benannte Grenzen:** nie gegen die echte Schnittstelle, nie am Gerät, nie mit echtem Postfach · mit Maske sieht Claude Betreff und
   Absender oft nur als Platzhalter (Wortpaare), der Text bleibt lesbar; auf der Karte steht alles echt · gesucht wird nur im
   Posteingang, nur Absender und Betreff · der Auszug eines Eingangs geht durch die Prüfliste, nicht durch den Prüfkern der Datei ·
