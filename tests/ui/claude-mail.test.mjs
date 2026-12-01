@@ -46,6 +46,8 @@ try {
   const karte = (nr, f = fenster) => f.locator(`[data-claude-vorschlag="${nr}"]`);
   const rufe = () => page.evaluate(() => [...window.__mailRufe]);
   let treffer = "", gelesen = "";
+  /** Bilder für docs/vorschau (nur mit BILDER=<Ordner>): das ✦-Fenster oder die ganze Seite. */
+  const bild = async (name, ganz = false) => { if (!process.env.BILDER) return; await page.waitForTimeout(300); await (ganz ? page : page.locator(".ki-fliegend")).screenshot({ path: `${process.env.BILDER}/${name}.png` }); };
 
   await step("✦ › Direkt mit Claude in der App mit Postfach; „E-Mail schreiben“ steht bei den kurzen Wegen", async () => {
     await page.locator(".ki-fab").click(); await page.locator("[data-ki-weg-knopf=claude]").click();
@@ -81,6 +83,7 @@ try {
     const t = await karte("V1").innerText();
     soll(/VORSCHLAG · E-MAIL/i.test(t) && t.includes("hv@beispiel.invalid") && t.includes("Re: Terminvorschlag Ablesung") && t.includes("der 10.12. um 9 Uhr passt") && /Antwort auf/i.test(t) && /Im Schreibfenster öffnen/.test(t), t);
     soll((await page.locator("[data-postfach]").count()) === 0, "Postfach schon offen");
+    await karte("V1").scrollIntoViewIfNeeded(); await bild("15-mail-entwurf-karte");
     return soll(/Vorschlag V1 steht als Karte/.test(letztesErgebnis(buch.anfragen[3].body)), "Rückmeldung an Claude");
   });
 
@@ -93,6 +96,7 @@ try {
     await page.locator('[data-postfach-entwurf="offen"]').waitFor({ timeout: 40000 });
     const felder = { an: await f.locator("#pb-live-to").inputValue(), betreff: await f.locator("#pb-live-subject").inputValue(), text: await f.locator("#pb-live-text").inputValue() };
     soll(felder.an === "hv@beispiel.invalid" && felder.betreff === "Re: Terminvorschlag Ablesung" && felder.text === ENTWURF, felder);
+    await bild("16-mail-schreibfenster", true);
     const r = await rufe();
     soll(!r.some((x) => /send|submit|queue|action|draft$/i.test(x)), "Aufruf am Gerät: " + r.join(","));
     await page.locator("[data-postfach-schliessen]").click();

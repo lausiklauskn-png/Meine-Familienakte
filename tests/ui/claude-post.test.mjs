@@ -25,6 +25,8 @@ try {
   const von = async (name) => (await eingang()).find((e) => e.name === name);
   const kennung = (ergebnis, titel) => (ergebnis.match(new RegExp(`<daten quelle="(P\\d+)" art="post">\\nTitel: [^\\n]*${titel}`)) || [])[1];
   let gezeigt = "", bereich = "";
+  /** Bilder für docs/vorschau (nur mit BILDER=<Ordner>): das ✦-Fenster oder die ganze Seite. */
+  const bild = async (name, ganz = false) => { if (!process.env.BILDER) return; await page.waitForTimeout(300); await (ganz ? page : page.locator(".ki-fliegend")).screenshot({ path: `${process.env.BILDER}/${name}.png` }); };
 
   await step("Drei Dateien kommen in den Eingang (Rechnung, Werbung, Befund)", async () => {
     await page.evaluate(() => {
@@ -74,6 +76,7 @@ try {
     soll(/VORSCHLAG · EINGANG AUSSORTIEREN/i.test(k2) && /nicht gelöscht/.test(k2), k2);
     const spur = await fenster.locator("[data-claude-spur]").last().innerText();
     soll(/2 Eingänge/.test(spur), spur);
+    await karte("V1").scrollIntoViewIfNeeded(); await bild("13-post-karten");
     const e = await eingang();
     return soll(e.every((x) => !x.doc && x.status !== "Übernommen" && x.status !== "Nicht übernommen"), e) && "ohne Tipp ist nichts geschehen";
   });
@@ -98,6 +101,7 @@ try {
     soll(strom.status === "Übernommen" && strom.doc && werbung.status === "Nicht übernommen" && !werbung.doc && !befund.doc && befund.status !== "Übernommen" && befund.status !== "Nicht übernommen", { strom, werbung, befund });
     const k1 = await karte("V1").innerText(), k2 = await karte("V2").innerText();
     soll(/ERLEDIGT · EINGANG ABLEGEN/i.test(k1) && k1.includes(`Liegt in der Akte unter „${bereich}“`) && /Aussortiert\. Die Datei wurde nicht gelöscht/.test(k2), k1 + k2);
+    await karte("V1").scrollIntoViewIfNeeded(); await bild("14-post-bestaetigt");
     return soll((await fenster.locator("[data-claude-alle-ja]").count()) === 0, "Sammelknopf noch da");
   });
 

@@ -92,7 +92,44 @@ ziehen … Vollbild“, „so klein, dass man nur noch das Spracheingabefeld hat
 - Probe UI `ki-fenster-fliegend` 11 (ziehen, Grenzen, gemerkter Platz, Vollbild, Maß, klein mit Frage/Vorschlag/Rückfrage, Knopf
   versetzen, Finger am Handy). Am Gerät ungeprüft. Gilt nur für dieses Fenster; die übrigen Dialoge der Akte sind unverändert.
 
-**Plan Claude-Zugang (Klaus 01.12.2026; K1 und K2 gebaut, siehe oben):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
+**„Gibt es Post?“ (V1) und Mail (K3) im ✦-Fenster (Klaus 01.12.2026: „Danach bitte K3 und V1 bauen“; eigener PR nach 2.28.89, nicht
+ausgegeben, Fassung nicht erhöht):**
+- **Kern** (`lib/claudekern/`): drei weitere lesende Werkzeuge – `post_nachsehen` (Eingang), `mail_suchen`, `mail_lesen` (Postfach) – und
+  zwei weitere Vorschläge – `post_vorschlagen` (Eingang ablegen mit Bereich, Person, Frist – oder aussortieren) und `mail_vorschlagen`
+  (Entwurf einer E-Mail). Die Liste ist fest: sechs lesende, fünf Vorschläge. **Es gibt kein Werkzeug, das sendet, ablegt oder löscht.**
+  Post-Vorschläge haben eine eigene Grenze (20 je Auftrag, die anderen 5). Die App darf einen Vorschlag bei der Prüfung ergänzen
+  (Empfänger einer Antwort), aber weder Nummer noch Art vertauschen.
+- **Eingang** (`lib/claude-akte.ts` `postNachsehen`, `postVorschlagAufloesen`): gezeigt wird, was wartet (nicht Abgelegtes, nicht
+  Aussortiertes), je Eingang P1 … mit Datei-Art, Mailkopf, vermutetem Bereich, vermuteter Frist (nur der Tag) und 300 Zeichen Auszug –
+  durch Prüfliste und Maske des Kerns. Gesundheit und „besonders geschützt“: nur „gesperrt“, kein Vorschlag möglich. Dazu die Zahl der
+  noch nicht abgeholten Übergaben im Pro-Tresor (`proEingangLesen`; ohne Tresor „nicht lesbar“, keine geratene Null). Bereich: einer
+  der Akte oder der, den die App für diesen Eingang selbst vermutet; Person nur, wenn es sie gibt.
+- **Bestätigen** (weiter die einzige Stelle: `bestaetigen()` in `app/claude-chat.tsx`): ablegen = `sammelAblegen` mit `KiAblage`
+  (Quelle „Vorschlag von Claude, bestätigt“, kein Rückgängig – die Unterlage lässt sich aus der Akte nehmen); aussortieren = Stand
+  „Nicht übernommen“ mit Rückgängig, nichts wird gelöscht. Bei zwei und mehr offenen Karten „Alle n Eingänge bestätigen“.
+  Kurze Wege über der Eingabe: „Gibt es Post?“ (fragt gleich) und „E-Mail schreiben“ (füllt das Feld vor).
+- **Mail** (`app/claude-mail.ts`, nur wo es das Postfach gibt = Android-App): die App holt aus dem Hauptfenster über `ProMail` die
+  Kopfzeilen des Posteingangs jedes Kontos (höchstens 300 je Konto, Zeitraum in Tagen) und filtert Absender und Betreff
+  (`mailTreffer`, M1 …); `mail_lesen` holt den Text über `indexText` (nichts gilt als gelesen). Gesundheit im Betreff: gesperrt, je
+  Auftrag nach Ja frei. Ohne Postfach sagt das Werkzeug es.
+- **Entwurf:** Karte „E-Mail“ (An, Betreff, Text; bei einer Antwort setzt die App den Absender der Mail ein). „Im Schreibfenster
+  öffnen“ → Android: `PostfachRahmen` mit `entwurf`, die Brücke `public/apps/fa-pbmail-bruecke.js` (eigene Datei der Akte) öffnet
+  „Verfassen“ und trägt die Felder ein (Nachricht `fa-pbmail-entwurf`); sonst `inMailAppOeffnen` (Mail-App des Geräts). **Gesendet wird
+  nie von der Akte** – nur mit dem eigenen Tipp auf „Senden“ dort. `public/apps/pb-mail/` ist unverändert (Pin).
+- **Maske** (`lib/maske.ts`): Rufnummer ohne Stichwort direkt vor dem Satzende („Rückruf 0170 1234567.“) wurde nicht verdeckt – gefunden
+  an der Mail-Probe, behoben (Regel nur für 0…/+… mit mindestens neun Ziffern, nicht in IBAN). Die festen Beschriftungen der neuen
+  Werkzeuge sind einzelne, klein geschriebene Wörter, weil die Maske Wortpaare in Großschreibung für Namen hält.
+- Proben: `run-claudekern-tests` 100, `run-claude-akte-tests` 52, `run-maske-tests` (+1), UI `claude-post` 9, `claude-mail` 7 (ProMail
+  gestellt), dazu `claude-chat` 14, `claude-vorschlag`, `claude-schluessel`, `ki-fenster-fliegend`, `postfach`, `ki-weg` grün.
+  Gegenproben von Hand: Kern/Akte/Maske 28 von 28 rot, Oberfläche siehe PR.
+- **Benannte Grenzen:** nie gegen die echte Schnittstelle, nie am Gerät, nie mit echtem Postfach · mit Maske sieht Claude Betreff und
+  Absender oft nur als Platzhalter (Wortpaare), der Text bleibt lesbar; auf der Karte steht alles echt · gesucht wird nur im
+  Posteingang, nur Absender und Betreff · der Auszug eines Eingangs geht durch die Prüfliste, nicht durch den Prüfkern der Datei ·
+  Anhänge einer Mail liest Claude nicht · Entwurf ohne Anhänge, nur „An“ (kein Cc) · außerhalb von Android kürzt die Mail-App-Adresse
+  den Text auf 1800 Zeichen · Übergaben im Pro-Tresor werden nur gezählt, nicht gezeigt · Datenschutzseite: die Zeile zu Claude nennt
+  jetzt auch Eingang und Postfach (Klaus' Blick offen).
+
+**Plan Claude-Zugang (Klaus 01.12.2026; K1, K2, K3 und V1 gebaut, siehe oben):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
 (Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor),
 dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Große Dateien: verschlüsseltes Lager als Release-Anhang in einem privaten Repo. Daten nie unverschlüsselt in ein Repo, Schlüssel nie in ein Repo. Kurze Wege für Mail über das ✦-Fenster (M1–M4). Entschieden: zuerst der API-Schlüssel; Vorschau `docs/vorschau/sternchen-fenster-claude.html` (Klaus 01.12.: „passt so“). Dazu (letzte Idee): Familienakte und Private Brain Pro bekommen die API-Variante, verbunden über das gemeinsame Postfach im Pro-Tresor („Gibt es Post?“), Brief an die Bausitzung aus „App ändern“. [Plan mit Stufen K0–K7, M1–M4, M3a, V1–V4, S0–S3, L1–L2 und Fragen F1–F10](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md); Abschluss der Plansitzung: `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_PLAN-CLAUDE-ZUGANG.md`; Abschluss der Bausitzung mit Startauftrag: `BRIEF_ABSCHLUSS_2026-12-01_DIREKT-MIT-CLAUDE-K1-K2.md`.
 
