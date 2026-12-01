@@ -58,13 +58,15 @@
     "check:pdf-update": "node scripts/run-pdf-abgleich-tests.mjs && node scripts/run-pdf-update-tests.mjs && node scripts/run-pdf-pr-tests.mjs && node scripts/run-pdf-funktions-tests.mjs && node scripts/run-pdf-schutz-tests.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.15.0",
+    "@capacitor/android": "8.5.3",
+    "@capacitor/core": "8.5.3",
     "lucide-react": "1.31.0",
     "react": "19.2.6",
-    "react-dom": "19.2.6",
-    "@capacitor/android": "8.5.3",
-    "@capacitor/core": "8.5.3"
+    "react-dom": "19.2.6"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.5.3",
     "@eslint/js": "^9.39.5",
     "@tailwindcss/vite": "4.2.1",
     "@types/node": "22.19.19",
@@ -79,7 +81,6 @@
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.72.1",
-    "vite": "6.4.1",
-    "@capacitor/cli": "8.5.3"
+    "vite": "6.4.1"
   }
 }
