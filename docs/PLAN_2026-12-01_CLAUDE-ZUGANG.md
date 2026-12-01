@@ -12,7 +12,9 @@ auf `main`, gesammelt als eine Fassung ausgeben (nächste freie Fassung 2.28.88)
 
 **Entschieden:** zuerst Tür 1 (eigener API-Schlüssel); das Abo über den Server kommt als zweite Tür dazu. **Vorschau K0/M1** liegt vor:
 `docs/vorschau/sternchen-fenster-claude.html` (als Seite: https://claude.ai/artifact/7zmojujXx4am2YVPm3GZHD) – das ✦-Fenster als Gespräch,
-drei Szenen (Mail antworten, Einordnen, App ändern), Schalter Maske/offen, Kosten je Auftrag, Protokoll. Klaus' Ja steht aus.
+drei Szenen (Mail antworten, Einordnen, App ändern), Schalter Maske/offen, Kosten je Auftrag, Protokoll. **Klaus 01.12.2026: „Ja, die Vorschau passt so.“**
+
+**Aufteilung (Klaus 01.12.2026):** API-Schlüssel = Weg der Android-App · Windows über den Konnektor (Tür 3), parallel zu bauen, derselbe Kern · über das Abo arbeitet Claude in einer Sitzung auf einer Kopie der Web-Fassung.
 
 **Bauen und Benutzen sind zwei Rechnungen.** Der Bau läuft in Claudes Sitzungen über das Abo und kostet kein API-Guthaben. Guthaben
 kostet nur das Benutzen von Claude in der App, je Auftrag.
@@ -150,6 +152,13 @@ einzeln geteilt wird.
 | M2 | Brücke Akte → Postfach: Entwurf (An, Betreff, Text, Bezug) öffnet das Schreibfenster vorausgefüllt; an einer abgelegten Mail „Antworten“ | Familienakte (Brücke), Haken im Postfach-Kern in Private Brain Pro |
 | M3 | Private Brain Pro meldet sich als Mail-App: „In der Mail-App öffnen“ landet in seinem Schreibfenster | Private Brain Pro |
 | M4 | Mit dem Kern (K3): ein Satz im ✦-Fenster, Claude schreibt den Entwurf, die App öffnet das Schreibfenster; gesendet wird mit eigenem Tipp | Familienakte |
+
+**Mail-Schleife über das Abo (Klaus 01.12.2026):** Private Brain Pro holt die Mail und gibt sie an die Akte (das gibt es: Fach
+`eingang-familienakte`). Von dort reist sie mit dem Paket zu Claudes Kopie; Claude schreibt die Antwort als Entwurf; der Entwurf kommt mit
+dem Paket zurück; die Akte legt ihn ins Schreibfenster des Postfachs (M2) oder übergibt ihn an Private Brain Pro (M3); gesendet wird dort mit
+eigenem Tipp. Es fehlen M2 oder M3 und, damit es ohne Handarbeit geht, das Paket-Fähnchen (L2). Zu prüfen: ob Entwürfe der
+Korrespondenzzentrale im Paket mitreisen. Denkbar statt des eigenen Servers (Tür 2): eine geplante Claude-Sitzung, die stündlich im Lager
+nachsieht – braucht das Passwort des Lagers in der Cloud-Umgebung (F8).
 
 Weitere Funde der Vorführung für „App ändern“: Frist „Kündigung muss bis zum 31.12.2026 eingehen“ wurde im Eingang nicht erkannt ·
 als Zusammenhang wurde ein unpassender Vorgang vorgeschlagen · beim Ablegen ist ein Vertrag nicht wählbar, nur Vorgänge · eine Mail mit
