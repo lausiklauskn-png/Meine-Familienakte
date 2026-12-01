@@ -27,6 +27,75 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   Pin-Gegenprobe (ein Byte) rot. Am Tab S6 nicht gemessen.
 - Signierter Bau ohne Veröffentlichen: `android-release.yml` mit `nur_anhang = ja` (kein Tag, kein Release, kein Server; APK als Lauf-Anhang).
 
+**Direkt mit Claude (K1, Bausitzung 01.12.2026; PR #274, Fassung 2.28.89 – Ausgabe auf Klaus' Wort 01.12.: „Ja zu allen Punkten, bitte mergen und ausgeben“):**
+- ✦ „Mit KI arbeiten“ hat oben zwei Hälften: „Kopieren und einfügen“ (wie bisher, Vorgabe) und „✦ Direkt mit Claude“ (eigener
+  API-Schlüssel, `app/claude-chat.tsx`, nach der Vorschau `docs/vorschau/sternchen-fenster-claude.html`; Bilder der gebauten Fassung
+  `docs/vorschau/direkt-mit-claude-k1/`). Klaus' Antworten F1–F3, F9, F10 stehen im Plan („Entschieden für K1“).
+- **Kern** `lib/claudekern/` (ohne DOM, ohne Netz; für Private Brain Pro gedacht, K7/V2): `lauf.ts` (ein Auftrag: Frage durch die Maske,
+  Werkzeuge, jedes Stück durch Prüfliste und Maske, Grenzen mit Rückfrage, Protokoll; bei Abbruch wird das Gespräch zurückgesetzt),
+  `werkzeuge.ts` (`suchen`, `unterlage_lesen`, `uebersicht` – nur lesend, Eingabe wird selbst geprüft), `kosten.ts` (Preise Stand
+  03.11.2026, 1 $ zählt wie 1 €, Grenzen ab Werk 0,50 € je Auftrag und 5 € je Tag), `schluessel.ts` (AES-GCM, HKDF aus dem Geheimnis
+  der Profile). SDK `@anthropic-ai/sdk` 1.15.0, Modell ab Werk `claude-opus-5-5` (wählbar Sonnet 5.5, Haiku 5.5), Strom, adaptives Denken.
+- **Anschluss** `lib/claude-tor.ts` (Maske der Akte, Stellen lesbar, Rückweg-Prüfung; Prüfliste `pruefer-mail.js`: KI-Anweisung,
+  unsichtbare Zeichen, versteckter Text → geht nicht hinaus; ohne Liste „ungeprüft“ → geht nicht hinaus), `lib/claude-akte.ts`
+  (Suche über `family-search`, Kennungen U1 … je Gespräch, Gesundheit gesperrt), `app/claude-werkzeuge.ts` (Prüfkern `dateiPruefen` muss
+  „sauber“ melden; PDF: die ersten 10 Seiten, höchstens 40.000 Zeichen), `app/claude-bote.ts` (**einziger Netzweg**, fragt den
+  Internetschalter), `app/claude-speicher.ts` (Schlüssel und Protokoll verschlüsselt; Basic, Demo, gesperrter Tresor: nur für die Sitzung).
+- **Regeln:** K1 schreibt nichts in die Akte. „offen“ gilt für einen Auftrag. Der Schlüssel steht in keiner Meldung und in keinem
+  Protokoll. Antworten werden nicht gespeichert; das Protokoll hält, was hinausging (Zahlen, Platzhalter, Kosten), höchstens 50 Aufträge.
+- Proben: `run-claudekern-tests` 66, `run-claude-akte-tests` 15 (beide in `npm run build`/`check`), UI `claude-chat` 13 (Anthropic
+  gestellt, Beispielfamilie), `claude-schluessel` 6. Gegenproben von Hand: Kern 22/22, Akte 8/8 rot; UI 3 von 4 (der Internetschalter ist
+  doppelt gesichert: `claude-bote` und das Tor in `native-network.js`).
+- **Benannte Grenzen:** nie gegen die echte Schnittstelle und nie am Gerät gelaufen (kein Schlüssel in der Sitzung), Kosten nicht
+  gemessen · die Maske verdeckt in der Beispiel-Abrechnung zu viel (auch die Hausverwaltung) · der Chat nimmt das Profil aus der Akte,
+  nicht die festen Platzhalter der Maske-Profile · „offen“ schickt Text, keine Bilder/PDFs · nur Wortsuche · Gespräch nicht gespeichert ·
+  ohne Antwort greift der Rückfall des Anbieters auf ein anderes Modell (`fallbacks: "default"`, nicht bei Haiku) · Landkarte, Hilfe,
+  `lib/app-stand.ts`, `lib/fassungen.ts` nicht nachgezogen · Datenschutzseite trägt eine neue Zeile (Klaus' Ja 01.12.).
+
+**Vorschläge von Claude (K2, Bausitzung 01.12.2026; im selben PR #274, in 2.28.89):**
+- Drei weitere Werkzeuge im Kern (`lib/claudekern/werkzeuge.ts`, Liste `VORSCHLAG`): `termin_vorschlagen` (Frist oder Aufgabe, Tag als
+  JJJJ-MM-TT, Uhrzeit und Unterlage freiwillig), `notiz_vorschlagen`, `einordnen_vorschlagen`. **Der Kern führt sie nicht aus:** aus
+  einem Aufruf wird ein Eintrag in `Ergebnis.vorschlaege` (nur bei „fertig“; höchstens 5 je Auftrag; mit Maske kommen die echten Angaben
+  vorher zurück, erfundene Platzhalter werden abgewiesen). Die App prüft jeden Vorschlag gegen die Akte, ohne etwas zu ändern
+  (`vorschlagAufloesen` in `lib/claude-akte.ts`: Kennung bekannt, Bereich vorhanden – Claude erfindet keinen –, nichts aus Gesundheit
+  heraus). Feste Sätze der App gehen lesbar hinaus (`grund`), Angaben aus der Akte nur durch die Maske (`daten`).
+- **Geändert wird an genau einer Stelle:** `bestaetigen()` in `app/claude-chat.tsx`, ausgelöst vom Tipp auf „Bestätigen“ an der Karte
+  (`VorschlagKarte`: Vorschlag · Frist/Aufgabe/Notiz/Einordnen → Erledigt mit „Rückgängig“, oder Verworfen). Die Schreibwege reicht
+  `app/health-portal.tsx` herein (`Schreiber`: `createLocalScheduleBundle`, `createLocalMemoryBundle`, `dokumenteBereichSetzen`, Quelle
+  „Vorschlag von Claude, bestätigt“); Rückgängig = Termin in den Papierkorb, Notiz löschen, alter Bereich. Ohne offenen Tresor keine
+  Vorschläge. Claude erfährt in der nächsten Frage nur „V1 bestätigt, V2 verworfen …“. Das Protokoll nennt Vorschläge und was bestätigt
+  oder zurückgenommen wurde (`protokollNachtragen`).
+- Proben: `run-claudekern-tests` 82, `run-claude-akte-tests` 22, UI `claude-vorschlag` 10 (neu; liest über Claudes eigene Suche, ob
+  etwas in der Akte steht), `claude-chat` 13, `claude-schluessel` 6; gestellte Schnittstelle in `tests/ui/_claude.mjs`. Gegenproben von
+  Hand: Kern/Akte 15/15 rot, Oberfläche 3/3 rot (Karte bestätigt sich nicht von selbst, Rückgängig nimmt zurück, Verwerfen trägt nichts ein).
+- **Modellwahl oben (Klaus 01.12.: „eine Auswahl lassen … Opus 5.5 für schwierigere Aufgaben“):** neben dem Schalter steht die Auswahl
+  Opus 5.5 · gründlich / Sonnet 5.5 · ausgewogen / Haiku 5.5 · günstig (`modellWaehlen`); ein Wechsel mitten im Gespräch beginnt ein
+  neues. Ab Werk Opus 5.5 – ob ein günstigeres Modell die Vorgabe wird, entscheidet Klaus.
+- **Benannte Grenzen:** ein Termin geht nicht in den verbundenen Kalender und trägt keine Erinnerung (im Stift nachtragen) · „Rückgängig“
+  gilt, solange das Fenster offen ist · Vorschläge für Person, Absender, Vorgang gibt es nicht · die Maske hält auch erfundene Titel für
+  Namen (Claude sieht dann ⟦NAME-n⟧; auf der Karte steht der echte Text) · nicht am Gerät, nicht gegen die echte Schnittstelle.
+
+**✦-Fenster schwebend (Klaus 01.12.2026 in der Bausitzung: „zu einem Flying Widget … beiseite räumen, um etwas zu sehen“, „groß und klein
+ziehen … Vollbild“, „so klein, dass man nur noch das Spracheingabefeld hat“ wie der kleine Copilot; im selben PR #274, in 2.28.89):**
+- `app/fliegend.tsx`: `useVerschiebbar` (am Griff ziehen, Platz je Gerät gemerkt, Doppeltipp setzt zurück; nach rechts/unten bleiben
+  72 px im Bild, nach links 240 px, weil rechts im Kopf die Knöpfe stehen), `useFensterGroesse` (Stufen **klein · normal · voll**, am
+  Desktop in „normal“ an der Ecke ziehbar über CSS `resize`, Maß gemerkt; Höhe als `--ki-h` für das Gespräch), `KiKnopf` (der ✦-Knopf
+  lässt sich versetzen, bleibt ganz im Bild; Ziehen öffnet nichts).
+- `app/ki-auftrag-dialog.tsx`: das Fenster „Mit KI arbeiten“ hat **keinen dunklen Schleier mehr**, die Seite dahinter bleibt bedienbar;
+  geschlossen wird nur mit ✕ (ein Tipp daneben schließt nicht). Kopf = Griff (`.ki-griff`), drei Knöpfe für die Stufen. Wird es an
+  seinem Platz größer (klein → normal), kommt es von selbst ganz ins Bild (`einholen`).
+- **Klein** (`klein` in `app/claude-chat.tsx`): nur Kopf, eine Zeile Stand (letzte Antwort, „Claude sieht nach …“ oder „n Vorschläge
+  warten“) und die Eingabe mit Mikrofon. Braucht Claude ein Ja (Gesundheit, Grenze), klappt das Fenster von selbst auf. Im Kopierweg
+  zeigt „klein“ nur den Kopf.
+- **Links zur Schlüssel-Seite** (Klaus: „wie bei meinem Rezeptbuch … immer wichtig“): Anthropic `SCHLUESSEL_SEITE` in
+  `lib/claudekern/schluessel.ts` (beim Eintragen und in den Einstellungen), Mistral im Pseudo-Fenster neben dem Schlüsselfeld.
+- Probe UI `ki-fenster-fliegend` 11 (ziehen, Grenzen, gemerkter Platz, Vollbild, Maß, klein mit Frage/Vorschlag/Rückfrage, Knopf
+  versetzen, Finger am Handy). Am Gerät ungeprüft. Gilt nur für dieses Fenster; die übrigen Dialoge der Akte sind unverändert.
+
+**Plan Claude-Zugang (Klaus 01.12.2026; K1 und K2 gebaut, siehe oben):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
+(Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor),
+dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Große Dateien: verschlüsseltes Lager als Release-Anhang in einem privaten Repo. Daten nie unverschlüsselt in ein Repo, Schlüssel nie in ein Repo. Kurze Wege für Mail über das ✦-Fenster (M1–M4). Entschieden: zuerst der API-Schlüssel; Vorschau `docs/vorschau/sternchen-fenster-claude.html` (Klaus 01.12.: „passt so“). Dazu (letzte Idee): Familienakte und Private Brain Pro bekommen die API-Variante, verbunden über das gemeinsame Postfach im Pro-Tresor („Gibt es Post?“), Brief an die Bausitzung aus „App ändern“. [Plan mit Stufen K0–K7, M1–M4, M3a, V1–V4, S0–S3, L1–L2 und Fragen F1–F10](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md); Abschluss der Plansitzung: `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_PLAN-CLAUDE-ZUGANG.md`; Abschluss der Bausitzung mit Startauftrag: `BRIEF_ABSCHLUSS_2026-12-01_DIREKT-MIT-CLAUDE-K1-K2.md`.
+
 **Mail-Teil nachgezogen (01.12.2026, Gesamtplan der Privaten Akte 2.3/3.1; Fassung 2.28.88 – **veröffentlicht 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.88.json`, nicht erneut auslösen; nächste 2.28.89**):** `public/apps/pb-mail/` @ Private Brain Pro
 `40ec8b0` (main nach PR #180 dort, 1.0.63): „Alle Postfächer“ statt „Alle Konten“ (auch in der Karte „E-Mail-Wege“), gelöschte Mails verlassen das Verzeichnis (Klaus: Verzeichnis
 12 Monate bleibt), „KI beim Schreiben“ mit der Maske dieser Akte. `tools/pbmail-nachziehen.mjs` nimmt dafür `assets/maske/*.js` mit; mit dem Stand kommen

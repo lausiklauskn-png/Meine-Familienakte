@@ -1742,6 +1742,9 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 .ki-zeile input:not([type]) , .ki-zeile .ki-suche { flex: 1 1 180px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; }
 .ki-wahl { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #c8d5de; border-radius: 999px; padding: 5px 12px; background: white; color: var(--navy); font-weight: 800; font-size: .82rem; cursor: pointer; }
 .ki-wahl.aktiv { background: var(--navy); border-color: var(--navy); color: white; }
+/* Weg zur KI: zwei Knöpfe in einer Zeile, auch am Handy (ein Feld, zwei Hälften). */
+.ki-weg-wahl { display: flex; max-width: 100%; margin: 6px 0; border: 1px solid #c8d5de; border-radius: 999px; overflow: hidden; }
+.ki-weg-wahl .ki-wahl { flex: 1 1 auto; justify-content: center; min-width: 0; border: 0; border-radius: 0; padding: 5px 6px; white-space: nowrap; font-size: clamp(.68rem, 3.3vw, .82rem); }
 .ki-seite { margin-left: auto; font-size: .8rem; color: var(--muted, #5b6b78); }
 .ki-liste { list-style: none; margin: 4px 0; padding: 0; max-height: 200px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
 .ki-liste li label { display: flex; align-items: baseline; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
@@ -3317,3 +3320,81 @@ button.pf-daumen { cursor: pointer; }
 .denkt .punkte b:nth-child(3) { transform: rotate(240deg); transform-origin: 2.5px 9px; opacity: .5; }
 @keyframes denkt-drehen { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .denkt .punkte { animation-duration: 3s; } }
+
+/* ✦ „Direkt mit Claude“ (Stufe K1) – nach der Vorschau docs/vorschau/sternchen-fenster-claude.html (Klaus 01.12.2026). */
+.cl-fenster { --cl-petrol: #2a7f86; --cl-ocker: #8a5a00; --cl-rot: #b42318; --cl-hell: #f2f8fa; --cl-rand: #c8d9e2; --cl-gelb: #fffdf0; --cl-leise: #4f6472;
+  display: flex; flex-direction: column; gap: 10px; margin-top: 8px; min-width: 0; }
+.cl-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cl-kopf strong { color: var(--navy); font-size: 1rem; }
+.cl-stern { width: 34px; height: 34px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: 17px; flex: none; }
+.cl-tuer { font-size: .78rem; color: var(--cl-leise); border: 1px solid var(--cl-rand); border-radius: 999px; padding: 2px 8px; }
+.cl-rechts { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.cl-knopf { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font: inherit; font-size: .88rem; color: var(--navy); background: #fff; border: 1px solid var(--cl-rand); border-radius: 10px; padding: 6px 12px; min-height: 36px; cursor: pointer; text-decoration: none; }
+.cl-knopf:disabled { opacity: .5; cursor: default; }
+.cl-knopf:focus-visible, .cl-eingabe textarea:focus-visible, .cl-protokoll summary:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 2px; }
+.cl-knopf.cl-rund { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; flex: none; }
+.cl-knopf.cl-ja { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+.cl-wahlzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cl-fenster .cl-modell { width: auto; flex: 0 1 auto; min-width: 0; }
+.cl-modell { font: inherit; font-size: .84rem; color: var(--navy); background: #fff; border: 1px solid var(--cl-rand); border-radius: 999px; min-height: 34px; padding: 4px 10px; max-width: 100%; }
+.cl-schalter { display: inline-flex; align-self: flex-start; border: 1px solid var(--cl-rand); border-radius: 999px; overflow: hidden; }
+.cl-schalter button { font: inherit; font-size: .84rem; color: var(--navy); background: #fff; border: 0; min-height: 34px; padding: 4px 12px; cursor: pointer; }
+.cl-schalter button[aria-pressed="true"] { background: var(--cl-petrol); color: #fff; font-weight: 600; }
+.cl-schalter button[data-claude-modus="offen"][aria-pressed="true"] { background: var(--cl-ocker); }
+.cl-hilfe { background: var(--cl-hell); border-radius: 10px; padding: 10px 12px; font-size: .84rem; }
+.cl-hilfe ul, .cl-liste { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.cl-verlauf { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; min-width: 0; }
+.cl-du { align-self: flex-end; max-width: 88%; background: var(--navy); color: #fff; border-radius: 14px 14px 4px 14px; padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cl-claude { align-self: flex-start; max-width: 94%; background: var(--cl-hell); border-radius: 14px 14px 14px 4px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cl-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cl-spur { font-size: .8rem; color: var(--cl-leise); overflow-wrap: anywhere; }
+.cl-halt { color: var(--cl-rot); }
+.cl-karte { border: 1px solid var(--cl-rand); border-left: 4px solid var(--cl-petrol); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cl-karte-titel { font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cl-petrol); }
+.cl-karte.getan { border-left-color: #1c7448; }
+.cl-karte.getan .cl-karte-titel { color: #1c7448; }
+.cl-karte.blass { border-left-color: var(--cl-rand); color: var(--cl-leise); }
+.cl-karte.blass .cl-karte-titel { color: var(--cl-leise); }
+.cl-ort { font-size: .84rem; color: var(--cl-leise); align-self: center; }
+.cl-dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: .9rem; }
+.cl-dl dt { color: var(--cl-leise); }
+.cl-dl dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.cl-brief { background: var(--cl-gelb); border: 1px solid #e8dfb5; border-radius: 8px; padding: 8px 10px; white-space: pre-line; overflow-wrap: anywhere; font-size: .9rem; }
+.cl-karte label, .cl-einstell label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
+.cl-karte input, .cl-einstell input, .cl-einstell select { font: inherit; border: 1px solid var(--cl-rand); border-radius: 8px; padding: 7px 9px; min-width: 0; max-width: 100%; }
+.cl-taten { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-eingabe { display: flex; gap: 8px; align-items: flex-end; }
+.cl-eingabe textarea { flex: 1; min-width: 0; min-height: 44px; resize: vertical; font: inherit; color: var(--ink); background: var(--cl-gelb); border: 1px solid var(--cl-rand); border-radius: 12px; padding: 10px 12px; box-sizing: border-box; }
+.cl-kosten { font-size: .8rem; color: var(--cl-leise); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.cl-protokoll { border-top: 1px solid var(--cl-rand); padding-top: 8px; font-size: .84rem; }
+.cl-protokoll summary { cursor: pointer; color: var(--navy); font-weight: 600; min-height: 32px; }
+.cl-protokoll > .cl-liste, .cl-einstell { margin-top: 6px; }
+.cl-einstell { display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
+.cl-maske-wort { background: #dff1f0; border-radius: 4px; padding: 0 3px; margin-right: 3px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; }
+.cl-hinaus { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--cl-hell); border-radius: 8px; padding: 8px; font-size: .76rem; max-height: 220px; overflow-y: auto; margin: 6px 0 0; }
+
+/* ── ✦-Fenster als schwebendes Fenster (Klaus 01.12.2026): am Kopf ziehen, drei Größen, die Seite dahinter bleibt bedienbar ── */
+.modal-backdrop.ki-schwebt { background: transparent; pointer-events: none; }
+.modal-backdrop.ki-schwebt > .modal { pointer-events: auto; box-shadow: 0 12px 44px rgba(6,28,46,.34), 0 0 0 1px rgba(11,49,84,.2); }
+.ki-griff { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ki-griff:active { cursor: grabbing; }
+.ki-kopf-knoepfe { display: inline-flex; gap: 6px; flex: none; }
+.ki-fab { touch-action: none; }
+.ki-fliegend .cl-verlauf { max-height: max(46vh, calc(var(--ki-h, 0px) - 360px)); }
+@media (min-width: 900px) and (pointer: fine) {
+  .ki-fliegend.ki-normal { resize: both; min-width: 360px; min-height: 260px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
+}
+.ki-fliegend.ki-voll { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; }
+.ki-fliegend.ki-voll .cl-verlauf { max-height: none; flex: 1 1 auto; }
+.ki-fliegend.ki-voll .cl-fenster { min-height: calc(100vh - 150px); }
+/* Klein: nur der Kopf zum Ziehen und die Eingabezeile. */
+.ki-fliegend.ki-klein { width: min(430px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 16px; overflow: visible; }
+.ki-fliegend.ki-klein > :not(.modal-head):not(.cl-fenster) { display: none; }
+.ki-fliegend.ki-klein .modal-head { align-items: center; gap: 8px; }
+.ki-fliegend.ki-klein .modal-head h2 { margin: 0; font-size: .95rem; background: none; border: 0; padding: 0; }
+.ki-fliegend.ki-klein .modal-head .ki-seite, .ki-fliegend.ki-klein .modal-head .ui-heading-help > :not(h2) { display: none; }
+.ki-fliegend.ki-klein .icon-button { width: 34px; height: 34px; }
+.cl-klein { gap: 6px; margin-top: 6px; }
+.cl-stand { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font: inherit; font-size: .84rem; color: var(--cl-leise); background: var(--cl-hell); border: 1px solid var(--cl-rand); border-radius: 10px; padding: 5px 10px; text-align: left; cursor: pointer; min-width: 0; }
+.cl-stand > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cl-stand.wartet { color: var(--navy); border-color: var(--cl-petrol); font-weight: 600; }

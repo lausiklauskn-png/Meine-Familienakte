@@ -1,6 +1,7 @@
 import { workspaceStorage } from "../lib/demo-workspace.ts";
-import { useEffect, useMemo, useState } from "react";
-import { Copy, Download, FileText, Undo2, Upload, X } from "lucide-react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Copy, Download, FileText, Maximize2, Minimize2, Minus, Square, Undo2, Upload, X } from "lucide-react";
+import { useFensterGroesse, useVerschiebbar } from "./fliegend";
 import { DictationButton, InfoPopover, SuchFeld } from "./ui-controls";
 import { loadPdfJs, pdfText } from "./file-viewer";
 import { ocrZeilen } from "./wfpdf-kern";
@@ -9,12 +10,18 @@ import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
 import { AppVorschlaege } from "./app-vorschlaege";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar, KI_ZWECKE, type KiZweck } from "../lib/ki-weg";
+import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
+
+// „Direkt mit Claude“ (Stufe K1) wird erst geladen, wenn der Weg gewählt ist: der Baustein von Anthropic bleibt aus dem Startpaket.
+const ClaudeChat = lazy(() => import("./claude-chat"));
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
 type ActionState = "pending" | "success" | "failed";
 type Gewaehlt = { key: string; titel: string; text: string; lesbar: boolean; ocr?: boolean };
 
 const WAHL_KEY = "familienakte_ki_zweck_v1";
+const WEG_KEY = "familienakte_ki_weg_v1";
+type KiWeg = "kopieren" | "claude";
 const RUECK = "fa-ki-rueckfragen";
 const MAX_DOKUMENTE = 12;
 const ZIELE = [
@@ -68,15 +75,25 @@ export async function dokumentText(file: File): Promise<string> {
  *  Ein Feld (wofür: Brief, E-Mail, Sortieren, Dokumentation, App), Unterlagen D01, D02 … in einem Auftrag, pseudonymisiert über
  *  die Maske (Firmen lesbar), Klick zur KI oder „Als Datei“, Antwort einfügen → Rückweg-Prüfung → echte Angaben zurück ins Feld,
  *  aus dem ✦ geöffnet wurde, sonst kopieren oder als Entwurf. */
-export function KiAuftragDialog({ seite, initialRequest, documents, profil, zielFeld, readDocument, onSaveAnswer, onClose, onNotice, onStateChange }: {
+export function KiAuftragDialog({ seite, initialRequest, documents, records = [], basic = true, profil, zielFeld, readDocument, schreiber, onSaveAnswer, onClose, onNotice, onStateChange }: {
   seiteId?: string; seite: string; initialRequest?: string;
-  documents: LocalDocument[]; profil: MaskeProfil; zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
+  documents: LocalDocument[]; records?: FamilyRecordUnion[]; basic?: boolean; profil: MaskeProfil; zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
+  /** Schreibwege für bestätigte Vorschläge von Claude; ohne sie sind Vorschläge nicht möglich. */
+  schreiber?: import("./claude-werkzeuge").Schreiber;
   onSaveAnswer: (file: File) => void;
   onClose: () => void; onNotice: (n: Notice) => void; onStateChange: (s: ActionState) => void;
 }) {
+  const flugRef = useRef<HTMLDivElement | null>(null);
+  const groesse = useFensterGroesse(flugRef, "familienakte_ki_fenster_groesse_v1");
+  const flug = useVerschiebbar<HTMLDivElement>("familienakte_ki_fenster_lage_v1", { sichtbar: 72, sichtbarLinks: 240, aus: groesse.stufe === "voll", ref: flugRef });
+  // Wird das Fenster an seinem Platz größer (klein → normal), kommt es ganz ins Bild; beiseite schiebt man es danach selbst.
+  const { einholen } = flug, stufe = groesse.stufe, erstesMal = useRef(true);
+  useLayoutEffect(() => { if (erstesMal.current) { erstesMal.current = false; return; } if (stufe === "normal") einholen(); }, [stufe, einholen]);
   const feldText = zielFeld?.isConnected ? zielFeld.value.trim() : "";
   const [zweck, setZweck] = useState<KiZweck>(() => { const z = lesen(WAHL_KEY, { zweck: "brief" as KiZweck }).zweck; return KI_ZWECKE[z] ? z : "brief"; });
+  const [weg, setWeg] = useState<KiWeg>(() => { try { return localStorage.getItem(WEG_KEY) === "claude" ? "claude" : "kopieren"; } catch { return "kopieren"; } });
+  const wegSetzen = (w: KiWeg) => { setWeg(w); try { localStorage.setItem(WEG_KEY, w); } catch { /* nur für dieses Fenster */ } };
   const [wunsch, setWunsch] = useState(initialRequest || "");
   const [suche, setSuche] = useState("");
   const [gewaehlt, setGewaehlt] = useState<Gewaehlt[]>(() => feldText ? [{ key: "feld", titel: "Text aus dem Feld", text: feldText, lesbar: true }] : []);
@@ -143,8 +160,21 @@ export function KiAuftragDialog({ seite, initialRequest, documents, profil, ziel
   const mitUnterlagen = zweck !== "app";
   const zahl = auftrag ? Object.keys(auftrag.map).length : 0;
 
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div className="modal edit-dialog ki-dialog" role="dialog" aria-modal="true" aria-labelledby="ki-title" data-ki-weg>
-    <div className="modal-head"><div><span className="ui-heading-help"><h2 id="ki-title">Mit KI arbeiten</h2><InfoPopover label="Mit KI arbeiten erklären" text="Du schreibst oder sprichst deinen Wunsch und nimmst Unterlagen dazu. Namen, Anschriften und Nummern werden zu Platzhaltern, Firmen und Stellen bleiben lesbar. Ein Tipp auf die KI kopiert den Auftrag und öffnet die Seite. Die Antwort fügst du hier ein; die echten Angaben kommen nur auf diesem Gerät zurück. „KI fragt erst nach“: antworte dort mit den Platzhaltern, nicht mit Namen."/></span><span className="ki-seite">Seite: <strong>{seite}</strong></span></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
+  // Schwebendes Fenster (Klaus 01.12.2026): am Kopf ziehen, drei Größen. Die Seite dahinter bleibt sichtbar und bedienbar;
+  // geschlossen wird mit ✕ (ein Tipp daneben schließt nicht mehr – sonst wäre das Fenster beim Nachsehen weg).
+  return <div className="modal-backdrop ki-schwebt" role="presentation"><div ref={flugRef} className={`modal edit-dialog ki-dialog ki-fliegend ki-${groesse.stufe}`} role="dialog" aria-modal="false" aria-labelledby="ki-title"
+    style={groesse.stufe === "voll" ? groesse.style : { ...flug.style, ...groesse.style }} data-ki-weg data-ki-stufe={groesse.stufe}>
+    <div className="modal-head ki-griff" {...flug.griff} title="Ziehen verschiebt das Fenster. Doppeltipp setzt es zurück."><div><span className="ui-heading-help"><h2 id="ki-title">Mit KI arbeiten</h2><InfoPopover label="Mit KI arbeiten erklären" text="Du schreibst oder sprichst deinen Wunsch und nimmst Unterlagen dazu. Namen, Anschriften und Nummern werden zu Platzhaltern, Firmen und Stellen bleiben lesbar. Ein Tipp auf die KI kopiert den Auftrag und öffnet die Seite. Die Antwort fügst du hier ein; die echten Angaben kommen nur auf diesem Gerät zurück. „KI fragt erst nach“: antworte dort mit den Platzhaltern, nicht mit Namen."/></span><span className="ki-seite">Seite: <strong>{seite}</strong></span></div><span className="ki-kopf-knoepfe">
+      {groesse.stufe !== "klein" && <button type="button" className="icon-button" onClick={() => groesse.setStufe("klein")} aria-label="Klein: nur die Eingabe" title="Klein: nur die Eingabe" data-ki-stufe-knopf="klein"><Minus/></button>}
+      {groesse.stufe !== "normal" && <button type="button" className="icon-button" onClick={() => groesse.setStufe("normal")} aria-label="Normale Größe" title="Normale Größe" data-ki-stufe-knopf="normal">{groesse.stufe === "voll" ? <Minimize2/> : <Square/>}</button>}
+      {groesse.stufe !== "voll" && <button type="button" className="icon-button" onClick={() => groesse.setStufe("voll")} aria-label="Vollbild" title="Vollbild" data-ki-stufe-knopf="voll"><Maximize2/></button>}
+      <button type="button" className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></span></div>
+
+    <div className="ki-weg-wahl" role="radiogroup" aria-label="Weg zur KI" data-ki-weg-wahl>
+      <button type="button" role="radio" aria-checked={weg === "kopieren"} className={`ki-wahl ${weg === "kopieren" ? "aktiv" : ""}`} onClick={() => wegSetzen("kopieren")} data-ki-weg-knopf="kopieren">Kopieren und einfügen</button>
+      <button type="button" role="radio" aria-checked={weg === "claude"} className={`ki-wahl ${weg === "claude" ? "aktiv" : ""}`} onClick={() => wegSetzen("claude")} data-ki-weg-knopf="claude">✦ Direkt mit Claude</button>
+    </div>
+    {weg === "claude" ? <Suspense fallback={<p className="fine-print">Wird geladen …</p>}><ClaudeChat seite={seite} documents={documents} records={records} profil={profil} basic={basic} zielFeld={zielFeld} readDocument={readDocument} schreiber={schreiber} klein={groesse.stufe === "klein"} onGross={() => groesse.setStufe("normal")} onNotice={onNotice} onClose={onClose}/></Suspense> : <>
 
     <div className="ki-zeile" role="radiogroup" aria-label="Wofür">{ZWECK_REIHE.map((z) => <button key={z} type="button" role="radio" aria-checked={zweck === z} className={`ki-wahl ${zweck === z ? "aktiv" : ""}`} onClick={() => setZweck(z)} data-ki-zweck={z}>{KI_ZWECKE[z].name}</button>)}</div>
 
@@ -196,5 +226,6 @@ export function KiAuftragDialog({ seite, initialRequest, documents, profil, ziel
           <button type="button" className="button secondary" onClick={() => void kopieren(zurueck.text, "Ergebnis kopiert.")}><Copy size={17}/> Kopieren</button>
           <button type="button" className={zielFeld?.isConnected ? "button secondary" : "button primary"} onClick={alsEntwurf} data-ki-entwurf><FileText size={17}/> Als Entwurf ablegen</button></div></>}
     </div>
+    </>}
   </div></div>;
 }

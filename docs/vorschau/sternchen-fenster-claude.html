@@ -1,0 +1,248 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<!-- Quelle der Vorschau; als Seite auf claude.ai veröffentlicht am 01.12.2026 (Plan docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md, Stufe K0/M1). -->
+<title>Claude im Sternchen-Fenster</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: oben die Wahl der Szene, darunter die Akte in Handybreite mit dem aufgeklappten Sternchen-Fenster. Farben der Familienakte, ein fester heller Auftritt. */
+:root {
+  color-scheme: light;
+  --navy: #0b3154; --blau: #1d5b94; --petrol: #2a7f86; --rot: #b42318; --gruen: #1c7448; --gelb: #fffdf0; --ocker: #8a5a00;
+  --grund: #e9eef3; --flaeche: #ffffff; --hell: #f2f8fa; --rand: #c8d9e2; --text: #1d2733; --leise: #4f6472;
+  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+body { background: var(--grund); color: var(--text); font: 15px/1.45 var(--schrift); }
+.seite { max-width: 460px; margin: 0 auto; padding-block: 14px 40px; display: flex; flex-direction: column; gap: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.hinweis { background: #fff4d6; color: #5c3d00; border: 1px solid #e6c36a; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+h1 { font-size: 1.2rem; margin: 0; color: var(--navy); text-wrap: balance; }
+button { font: inherit; color: var(--navy); background: var(--flaeche); border: 1px solid var(--rand); border-radius: 10px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+.szenen { display: flex; flex-wrap: wrap; gap: 8px; }
+.szenen button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+
+.geraet { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+.akte-kopf { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--rand); }
+.akte-zeichen { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #2e8fe0, var(--blau)); flex: none; }
+.akte-name { font-weight: 700; color: var(--navy); letter-spacing: .02em; font-size: 14px; }
+.akte-ort { font-size: 12px; color: var(--leise); overflow-wrap: anywhere; }
+.akte-seite { padding: 10px 14px; background: var(--hell); color: var(--leise); font-size: 13px; border-bottom: 1px solid var(--rand); }
+
+.fenster { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
+.fenster-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stern { width: 34px; height: 34px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-size: 17px; flex: none; }
+.fenster-kopf strong { color: var(--navy); font-size: 16px; }
+.tuer { font-size: 12px; color: var(--leise); border: 1px solid var(--rand); border-radius: 999px; padding: 2px 8px; }
+.rechts { margin-left: auto; display: flex; gap: 6px; }
+.rund { width: 40px; padding: 0; border-radius: 50%; }
+.schalter { display: inline-flex; align-self: flex-start; border: 1px solid var(--rand); border-radius: 999px; overflow: hidden; }
+.schalter button { border: 0; border-radius: 0; min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.schalter button[aria-pressed="true"] { background: var(--petrol); color: #fff; font-weight: 600; }
+.schalter button[data-wert="offen"][aria-pressed="true"] { background: var(--ocker); }
+.kurz { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.kurz button { white-space: nowrap; border-radius: 999px; min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.hilfe { background: var(--hell); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.hilfe ul { margin: 0; padding-left: 18px; }
+
+.verlauf { display: flex; flex-direction: column; gap: 8px; }
+.du { align-self: flex-end; max-width: 88%; background: var(--navy); color: #fff; border-radius: 14px 14px 4px 14px; padding: 8px 12px; }
+.claude { align-self: flex-start; max-width: 94%; background: var(--hell); border-radius: 14px 14px 14px 4px; padding: 8px 12px; }
+.spur { font-size: 12.5px; color: var(--leise); display: flex; gap: 6px; align-items: baseline; }
+.spur.halt { color: var(--rot); }
+.karte { border: 1px solid var(--rand); border-left: 4px solid var(--petrol); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.karte.getan { border-left-color: var(--gruen); }
+.karte-titel { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--petrol); }
+.karte.getan .karte-titel { color: var(--gruen); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; }
+dt { color: var(--leise); } dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.brief { background: var(--gelb); border: 1px solid #e8dfb5; border-radius: 8px; padding: 8px 10px; white-space: pre-line; }
+.liste { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.taten { display: flex; flex-wrap: wrap; gap: 8px; }
+.ja { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
+.bild { height: 84px; border: 1px dashed var(--rand); border-radius: 8px; background: repeating-linear-gradient(135deg, #f2f8fa, #f2f8fa 8px, #e6eef3 8px, #e6eef3 16px); display: grid; place-items: center; color: var(--leise); font-size: 12.5px; }
+
+.eingabe { display: flex; gap: 8px; align-items: flex-end; }
+.eingabe textarea { flex: 1; min-width: 0; min-height: 44px; resize: vertical; font: inherit; color: var(--text); background: var(--gelb); border: 1px solid var(--rand); border-radius: 12px; padding: 10px 12px; box-sizing: border-box; }
+.kosten { font-size: 12.5px; color: var(--leise); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+details.protokoll { border-top: 1px solid var(--rand); padding-top: 8px; font-size: 13px; }
+details.protokoll summary { cursor: pointer; color: var(--navy); font-weight: 600; min-height: 32px; }
+.protokoll .liste { color: var(--text); margin-top: 6px; }
+.maske-wort { background: #dff1f0; border-radius: 4px; padding: 0 3px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+</style>
+
+<div class="seite">
+  <div class="hinweis">Vorschau. Nichts davon ist gebaut. Namen, Mails und Beträge sind erfunden.</div>
+  <h1>Claude im Sternchen-Fenster</h1>
+  <div class="szenen" role="group" aria-label="Szene wählen">
+    <button type="button" data-szene="mail" aria-pressed="true">Mail antworten</button>
+    <button type="button" data-szene="ordnen" aria-pressed="false">Einordnen</button>
+    <button type="button" data-szene="app" aria-pressed="false">App ändern</button>
+  </div>
+
+  <div class="geraet">
+    <div class="akte-kopf">
+      <div class="akte-zeichen" aria-hidden="true"></div>
+      <div>
+        <div class="akte-name">FAMILIENAKTE</div>
+        <div class="akte-ort" id="ort">Dokumente › Termin zur Belegeinsicht</div>
+      </div>
+    </div>
+    <div class="akte-seite" id="seitentext">Geöffnet: Mail der Hausverwaltung vom 30.11.2026</div>
+
+    <div class="fenster">
+      <div class="fenster-kopf">
+        <span class="stern" aria-hidden="true">✦</span>
+        <strong>Claude</strong>
+        <span class="tuer">eigener Schlüssel</span>
+        <span class="rechts">
+          <button class="rund" type="button" id="hilfe-knopf" aria-expanded="false" aria-controls="hilfe" aria-label="Erklärung">?</button>
+        </span>
+      </div>
+      <div class="schalter" role="group" aria-label="Was Claude sieht">
+        <button type="button" data-wert="maske" aria-pressed="true">durch die Maske</button>
+        <button type="button" data-wert="offen" aria-pressed="false">offen</button>
+      </div>
+      <div class="hilfe" id="hilfe" hidden>
+        <ul>
+          <li>„durch die Maske“: Namen und Nummern gehen verdeckt hinaus und kommen auf dem Gerät zurück.</li>
+          <li>„offen“: Claude sieht den Text, wie er ist.</li>
+          <li>Claude schlägt nur vor. Geändert und gesendet wird erst nach deinem Tipp.</li>
+          <li>Was Warnungen trägt oder nicht geprüft ist, geht nicht hinaus.</li>
+        </ul>
+      </div>
+      <div class="kurz" aria-label="Kurze Wege">
+        <button type="button">E-Mail schreiben</button>
+        <button type="button">Auf diese Mail antworten</button>
+        <button type="button">Einordnen</button>
+        <button type="button">App ändern</button>
+      </div>
+
+      <!-- Szene: Mail antworten -->
+      <div class="verlauf" data-fuer="mail">
+        <div class="du">Bestätige der Hausverwaltung den Termin.</div>
+        <div class="spur">Gelesen: diese Mail · Vorgang „Nebenkostenabrechnung 2025“</div>
+        <div class="claude">Der Termin ist am 09.12.2026 um 14 Uhr. Zu bestätigen bis 04.12.</div>
+        <div class="karte" id="k-mail">
+          <div class="karte-titel">Entwurf einer E-Mail</div>
+          <dl>
+            <dt>An</dt><dd><span data-maske="⟦KONTAKT-2⟧" data-offen="Hausverwaltung Beispiel">⟦KONTAKT-2⟧</span></dd>
+            <dt>Betreff</dt><dd>Nebenkostenabrechnung 2025 – Termin zur Belegeinsicht</dd>
+          </dl>
+          <div class="brief">Guten Tag,
+
+vielen Dank für Ihr Angebot. Den Termin zur Belegeinsicht am 09.12.2026 um 14:00 Uhr in Ihrem Büro bestätige ich hiermit.
+
+Mit freundlichen Grüßen
+<span data-maske="⟦ICH-1⟧" data-offen="Jonna Beispiel">⟦ICH-1⟧</span></div>
+          <div class="taten" data-vor>
+            <button class="ja" type="button" data-tun="k-mail">Ins Schreibfenster</button>
+            <button type="button">Ändern</button>
+            <button type="button">Verwerfen</button>
+          </div>
+          <div data-nach hidden>Liegt im Schreibfenster des Postfachs, mit den echten Namen. Senden tippst du dort selbst.</div>
+        </div>
+      </div>
+
+      <!-- Szene: Einordnen -->
+      <div class="verlauf" data-fuer="ordnen" hidden>
+        <div class="du">Die Mail von der Versicherung gehört zum Auto. Leg die Frist an.</div>
+        <div class="spur">Gelesen: 1 Mail · Vertrag „Kfz-Versicherung“ · 1 Fahrzeug</div>
+        <div class="spur halt">Nicht gelesen: „Ihr Paket wartet“ – enthält eine Anweisung an eine KI</div>
+        <div class="claude">Der Beitrag steigt zum 01.01.2027. Sonderkündigung bis 31.12.2026. Die vorgeschlagene Verknüpfung „Fahrradkauf“ passt nicht.</div>
+        <div class="karte" id="k-ordnen">
+          <div class="karte-titel">Vorschlag: 4 Änderungen</div>
+          <ul class="liste">
+            <li>Verknüpfen mit dem Auto und dem Vertrag „Kfz-Versicherung“</li>
+            <li>Absender: <span data-maske="⟦STELLE-1⟧" data-offen="Schirmchen Versicherungsverein">⟦STELLE-1⟧</span></li>
+            <li>Frist 31.12.2026: Sonderkündigung entscheiden</li>
+            <li>Erinnerung 15.12.2026, 9 Uhr</li>
+          </ul>
+          <div class="taten" data-vor>
+            <button class="ja" type="button" data-tun="k-ordnen">Ja, so übernehmen</button>
+            <button type="button">Ändern</button>
+            <button type="button">Nein</button>
+          </div>
+          <div data-nach hidden>Übernommen. <button type="button">Rückgängig</button></div>
+        </div>
+      </div>
+
+      <!-- Szene: App ändern -->
+      <div class="verlauf" data-fuer="app" hidden>
+        <div class="du">Hier fehlt der Vertrag in der Auswahl.</div>
+        <div class="claude">Meinst du die Auswahl „Anderen Vorgang wählen“ beim Ablegen? Dort stehen nur Vorgänge.</div>
+        <div class="du">Ja. Verträge sollen dort auch stehen.</div>
+        <div class="karte" id="k-app">
+          <div class="karte-titel">Vorschlag für die App</div>
+          <dl>
+            <dt>Seite</dt><dd>Eingangszentrale › Zuordnung prüfen</dd>
+            <dt>Wunsch</dt><dd>In „Anderen Vorgang wählen“ auch Verträge anbieten.</dd>
+          </dl>
+          <div class="bild">Bild dieser Seite</div>
+          <div class="taten" data-vor>
+            <button class="ja" type="button" data-tun="k-app">Als Vorschlag merken</button>
+            <button type="button">Ändern</button>
+          </div>
+          <div data-nach hidden>Gemerkt (1). Geht mit dem nächsten Bündel an die Bausitzung. Du bekommst zuerst eine Vorschau.</div>
+        </div>
+      </div>
+
+      <div class="eingabe">
+        <textarea id="satz" rows="1" placeholder="Sag, was du brauchst" aria-label="Nachricht an Claude"></textarea>
+        <button class="rund" type="button" aria-label="Sprechen">🎤</button>
+        <button class="rund ja" type="button" aria-label="Senden">➤</button>
+      </div>
+      <div class="kosten">
+        <span>Dieser Auftrag: <b id="preis">0,02 €</b></span><span>heute: 0,11 €</span><span>Grenze je Auftrag: 0,50 €</span>
+      </div>
+      <details class="protokoll">
+        <summary>Was hat Claude gesehen und getan?</summary>
+        <ul class="liste" id="protokoll">
+          <li>Gelesen: 1 Mail, 1 Vorgang</li>
+          <li id="p-hinaus">Hinausgegangen: 1.840 Zeichen, 3 Namen verdeckt (<span class="maske-wort">⟦ICH-1⟧</span> <span class="maske-wort">⟦KONTAKT-2⟧</span> …)</li>
+          <li>Vorschläge: 1 · geändert: nichts</li>
+          <li>Modell und Kosten: Beispielzahlen</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var ORTE = {
+    mail: ["Dokumente › Termin zur Belegeinsicht", "Geöffnet: Mail der Hausverwaltung vom 30.11.2026"],
+    ordnen: ["Eingangszentrale", "Im Eingang: 3 Mails, 1 davon mit Warnung"],
+    app: ["Eingangszentrale › Zuordnung prüfen", "Geöffnet: Fenster „Neue Unterlage prüfen und lokal ablegen“"]
+  };
+  var alle = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  function szene(name) {
+    alle("[data-szene]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-szene") === name)); });
+    alle("[data-fuer]").forEach(function (v) { v.hidden = v.getAttribute("data-fuer") !== name; });
+    document.getElementById("ort").textContent = ORTE[name][0];
+    document.getElementById("seitentext").textContent = ORTE[name][1];
+  }
+  alle("[data-szene]").forEach(function (b) { b.addEventListener("click", function () { szene(b.getAttribute("data-szene")); }); });
+  alle("[data-wert]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var wert = b.getAttribute("data-wert");
+      alle("[data-wert]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      alle("[data-maske]").forEach(function (e) { e.textContent = e.getAttribute(wert === "offen" ? "data-offen" : "data-maske"); });
+      document.getElementById("p-hinaus").textContent = wert === "offen"
+        ? "Hinausgegangen: 1.840 Zeichen, nichts verdeckt"
+        : "Hinausgegangen: 1.840 Zeichen, 3 Namen verdeckt (⟦ICH-1⟧ ⟦KONTAKT-2⟧ …)";
+    });
+  });
+  alle("[data-tun]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var k = document.getElementById(b.getAttribute("data-tun"));
+      k.classList.add("getan");
+      k.querySelector("[data-vor]").hidden = true;
+      k.querySelector("[data-nach]").hidden = false;
+    });
+  });
+  document.getElementById("hilfe-knopf").addEventListener("click", function () {
+    var h = document.getElementById("hilfe"); h.hidden = !h.hidden; this.setAttribute("aria-expanded", String(!h.hidden));
+  });
+})();
+</script>
+</body></html>
