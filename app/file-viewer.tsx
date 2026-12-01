@@ -20,6 +20,10 @@ let current: ViewRequest | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
+/** Was die Vorschau gerade zeigt (für „Direkt mit Claude“, Zeile „Offen: …“). Nur Unterlagen der Akte tragen eine Kennung. */
+export const offeneVorschau = (): { dokumentId: string; titel: string } | null => (current?.dokumentId ? { dokumentId: current.dokumentId, titel: current.title } : null);
+export function vorschauBeobachten(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
+
 const embedded = () => { try { return window.self !== window.top; } catch { return true; } };
 
 /** Öffnet eine Datei: normal in einem neuen Fenster, eingebettet in einer Vorschau innerhalb der Seite. */

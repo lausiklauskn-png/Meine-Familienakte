@@ -108,6 +108,28 @@ const MODUS_KEY = "familienakte-claude-modus-v1";
 export const modusLesen = (): "maske" | "offen" => (lesen(MODUS_KEY) === "offen" ? "offen" : "maske");
 export const modusSchreiben = (m: "maske" | "offen") => { schreiben(MODUS_KEY, m); };
 
+// ── Werkzeugliste zum Abhaken (Klaus 01.12.2026) ─────────────────────────────────────────────────────────────────────
+// Die Haken je Gerät. Gemerkt wird nur, was die Person selbst gesetzt hat; alles andere gilt wie ab Werk (Kern: WERKZEUG_LISTE) –
+// ein neues Werkzeug einer späteren Fassung kommt deshalb ausgeschaltet dazu.
+const WERKZEUG_KEY = "familienakte-claude-werkzeuge-v1";
+export function werkzeugWahlLesen(): Record<string, boolean> {
+  const r = lesen(WERKZEUG_KEY), aus: Record<string, boolean> = {};
+  if (r && typeof r === "object" && !Array.isArray(r)) for (const [k, v] of Object.entries(r as Record<string, unknown>)) if (typeof v === "boolean" && /^[a-z_]{3,40}$/.test(k)) aus[k] = v;
+  return aus;
+}
+export const werkzeugWahlSchreiben = (w: Record<string, boolean>) => { schreiben(WERKZEUG_KEY, w); };
+
+// ── „Darf Claude sehen“ (Klaus 01.12.2026) ─────────────────────────────────────────────────────────────────────────────
+// Angaben, die die Person für „Direkt mit Claude“ dauerhaft freigegeben hat (zum Beispiel den eigenen Namen und das eigene Konto zum
+// Ausfüllen). Sie bleiben auf dem Gerät im Speicher der App und gelten nur für diesen Weg, nicht für den Kopierweg zu anderen KIs.
+const FREIGABE_KEY = "familienakte-claude-freigaben-v1";
+export const FREIGABEN_MAX = 200;
+export function freigabenLesen(): string[] {
+  const r = lesen(FREIGABE_KEY);
+  return Array.isArray(r) ? [...new Set(r.filter((x): x is string => typeof x === "string" && x.trim().length >= 2 && x.length <= 200).map((x) => x.trim()))].slice(0, FREIGABEN_MAX) : [];
+}
+export const freigabenSchreiben = (liste: string[]) => { schreiben(FREIGABE_KEY, [...new Set(liste.map((x) => x.trim()).filter((x) => x.length >= 2))].slice(0, FREIGABEN_MAX)); };
+
 // ── Tagessumme ──────────────────────────────────────────────────────────────────────────────────────────────────────
 export const tagLesen = (jetzt = new Date()): TagesStand => tagesStandLesen(lesen(TAG_KEY), tagVon(jetzt));
 export function tagBuchen(eur: number, jetzt = new Date()): TagesStand { const s = tagesStandPlus(tagLesen(jetzt), eur); schreiben(TAG_KEY, s); return s; }

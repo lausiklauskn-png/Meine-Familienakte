@@ -76,7 +76,7 @@ export async function dokumentText(file: File): Promise<string> {
  *  Ein Feld (wofür: Brief, E-Mail, Sortieren, Dokumentation, App), Unterlagen D01, D02 … in einem Auftrag, pseudonymisiert über
  *  die Maske (Firmen lesbar), Klick zur KI oder „Als Datei“, Antwort einfügen → Rückweg-Prüfung → echte Angaben zurück ins Feld,
  *  aus dem ✦ geöffnet wurde, sonst kopieren oder als Entwurf. */
-export function KiAuftragDialog({ seite, initialRequest, documents, records = [], basic = true, profil, zielFeld, readDocument, schreiber, eingang, postFach, mailEntwurf, onSaveAnswer, onClose, onNotice, onStateChange }: {
+export function KiAuftragDialog({ seite, initialRequest, documents, records = [], basic = true, profil, zielFeld, readDocument, schreiber, eingang, postFach, mailEntwurf, offen, inWorkflowPdf, mailInAkte, onProfil, onSaveAnswer, onClose, onNotice, onStateChange }: {
   seiteId?: string; seite: string; initialRequest?: string;
   documents: LocalDocument[]; records?: FamilyRecordUnion[]; basic?: boolean; profil: MaskeProfil; zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
@@ -84,6 +84,8 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
   schreiber?: import("./claude-werkzeuge").Schreiber;
   /** Für „Direkt mit Claude“: der Eingang der Akte, die Zahl der wartenden Übergaben im Pro-Tresor, das Schreibfenster für einen E-Mail-Entwurf. */
   eingang?: import("../lib/claude-akte.ts").PostEingang[]; postFach?: () => Promise<number>; mailEntwurf?: import("./claude-werkzeuge").MailEntwurf;
+  /** Für „Direkt mit Claude“ (2.28.92): was gerade offen ist, der Weg nach Workflow PDF, Mails in den Eingang, die Seite der Masken-Profile. */
+  offen?: { docId: string; wo: string } | null; inWorkflowPdf?: (docId: string) => Promise<void> | void; mailInAkte?: (dateien: File[]) => Promise<boolean>; onProfil?: () => void;
   onSaveAnswer: (file: File) => void;
   onClose: () => void; onNotice: (n: Notice) => void; onStateChange: (s: ActionState) => void;
 }) {
@@ -179,7 +181,7 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
       <button type="button" role="radio" aria-checked={weg === "kopieren"} className={`ki-wahl ${weg === "kopieren" ? "aktiv" : ""}`} onClick={() => wegSetzen("kopieren")} data-ki-weg-knopf="kopieren">Kopieren und einfügen</button>
       <button type="button" role="radio" aria-checked={weg === "claude"} className={`ki-wahl ${weg === "claude" ? "aktiv" : ""}`} onClick={() => wegSetzen("claude")} data-ki-weg-knopf="claude">✦ Direkt mit Claude</button>
     </div>
-    {weg === "claude" ? <Suspense fallback={<p className="fine-print">Wird geladen …</p>}><ClaudeChat seite={seite} documents={documents} records={records} profil={profil} basic={basic} zielFeld={zielFeld} readDocument={readDocument} schreiber={schreiber} eingang={eingang} postFach={postFach} mailEntwurf={mailEntwurf} klein={groesse.stufe === "klein"} onGross={() => groesse.setStufe("normal")} onNotice={onNotice} onClose={onClose}/></Suspense> : <>
+    {weg === "claude" ? <Suspense fallback={<p className="fine-print">Wird geladen …</p>}><ClaudeChat seite={seite} documents={documents} records={records} profil={profil} basic={basic} zielFeld={zielFeld} readDocument={readDocument} schreiber={schreiber} eingang={eingang} postFach={postFach} mailEntwurf={mailEntwurf} offen={offen} inWorkflowPdf={inWorkflowPdf} mailInAkte={mailInAkte} onProfil={onProfil} klein={groesse.stufe === "klein"} onGross={() => groesse.setStufe("normal")} onNotice={onNotice} onClose={onClose}/></Suspense> : <>
 
     <div className="ki-zeile" role="radiogroup" aria-label="Wofür">{ZWECK_REIHE.map((z) => <button key={z} type="button" role="radio" aria-checked={zweck === z} className={`ki-wahl ${zweck === z ? "aktiv" : ""}`} onClick={() => setZweck(z)} data-ki-zweck={z}>{KI_ZWECKE[z].name}</button>)}</div>
 

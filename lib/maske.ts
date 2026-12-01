@@ -220,10 +220,15 @@ export type MaskeErgebnis = { text: string; map: Record<string, string>; funde: 
 const N_WORT = "\\p{Lu}\\p{Ll}+(?:[-']\\p{Lu}?\\p{Ll}+)*";
 const TITEL_NAME_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:Dr|Prof)\\.(?:[ \\t]*(?:Dr|Prof|med|dent|jur|rer|nat|phil|h\\.\\s?c|Ing|habil)\\.)*[ \\t]+(${N_WORT}(?:[ \\t]+${N_WORT}){0,2})`, "gu");
 const GRUSS_NAME_RE = new RegExp(`(?:Gr(?:ü|ue)(?:ß|ss)en?|Gru(?:ß|ss)|Hochachtungsvoll|gez\\.|i\\.\\s?A\\.|i\\.\\s?V\\.)[,!.]?\\s+(${N_WORT}(?:[ \\t]+${N_WORT}){1,2})[ \\t]*(?=\\n|$)`, "gu");
-/** Namen an Stellen, an denen nur ein Name stehen kann: nach einem Titel, unter einer Grußformel. */
+/** Empfängerzeile eines Briefs: am Zeilenanfang „An“, „z. Hd.“ oder „Empfänger:“ und danach zwei oder drei Namenswörter bis zum
+ *  Komma oder Zeilenende („An Mara Testfeld, Lindenweg 12“). Firmen und Stellen fallen weg (FIRMA_IN_ZEILE). */
+const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An|z\.\s?Hd\.?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
+const FIRMA_IN_ZEILE = /\b(?:GmbH|AG|KG|OHG|UG|e\.\s?V|mbH|Stadtwerke|Verwaltung|Versicherung|Kasse|Bank|Amt|Gericht|Beh(?:ö|oe)rde|Praxis|Klinik|Schule|Verein|Gemeinde|Stadt)\b/u;
+/** Namen an Stellen, an denen nur ein Name stehen kann: nach einem Titel, unter einer Grußformel, in der Empfängerzeile. */
 export function namenNachStelle(text: string): string[] {
   const out: string[] = [];
-  for (const re of [TITEL_NAME_RE, GRUSS_NAME_RE]) for (const m of text.matchAll(re)) {
+  for (const re of [TITEL_NAME_RE, GRUSS_NAME_RE, ADRESS_NAME_RE]) for (const m of text.matchAll(re)) {
+    if (re === ADRESS_NAME_RE && FIRMA_IN_ZEILE.test(m[1])) continue;
     const w = (m[1] || "").trim();
     if (w && !w.split(/\s+/).some((x) => istStopp(x))) out.push(w);
   }
@@ -298,9 +303,12 @@ export function zurueckfuehren(p: Pseudonymisierer, antwort: string, map: Record
 }
 
 /** Profil aus der Akte: Personen werden verdeckt, Organisationen (Stellen) dürfen bleiben. */
-export function profilAusAkte(records: Array<{ type?: string; data?: Record<string, unknown> }>): MaskeProfil {
+/** Die Einträge der Akte nennen ihre Art `recordType`; ältere Aufrufer geben `type`. Beide gelten (01.12.2026: mit `type` allein
+ *  fand das Profil keine einzige Person der Akte – die breite Maske hatte das überdeckt, die enge nicht mehr). */
+export function profilAusAkte(records: Array<{ type?: string; recordType?: string; data?: Record<string, unknown> }>): MaskeProfil {
   const personen: string[] = [], stellen: string[] = [];
-  for (const r of records) {
+  for (const roh of records) {
+    const r = { type: roh.type || roh.recordType, data: roh.data };
     const d = r.data || {};
     const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string).trim() : "");
     if (r.type === "person") { for (const k of ["displayName", "street", "email", "phone"]) if (s(k).length >= 3) personen.push(s(k)); }
@@ -313,6 +321,13 @@ export function profilAusAkte(records: Array<{ type?: string; data?: Record<stri
 export function runMaskeSelfTests(p: Pseudonymisierer) {
   const tests: Array<{ label: string; passed: boolean; summary: string }> = [];
   const t = (label: string, passed: boolean, summary: string) => tests.push({ label, passed, summary });
+  {
+    const pa = profilAusAkte([{ recordType: "person", data: { displayName: "Ilva Sandmoor" } }, { recordType: "organisation", data: { name: "Hausverwaltung Pustelblume" } }, { type: "person", data: { displayName: "Tore Wiek" } }]);
+    const m = maskieren(p, "Was muss Ilva Sandmoor an die Hausverwaltung Pustelblume zahlen?", pa);
+    const e = maskieren(p, "Stadtwerke Beispielstadt GmbH\nAn Ole Fennbrink, Birkenstraße 3\nAn Stadtwerke Nordheim GmbH\nBitte zahlen.", { personen: [], stellen: [] });
+    t("Enge Maske: Name in der Empfängerzeile („An …,“) wird verdeckt, eine Firma dort nicht", !/Ole|Fennbrink/.test(e.text) && /Stadtwerke Nordheim GmbH/.test(e.text), e.text);
+    t("Enge Maske: das Profil kennt die Personen der Akte (Einträge mit recordType)", pa.personen.includes("Ilva Sandmoor") && pa.personen.includes("Tore Wiek") && pa.stellen.includes("Hausverwaltung Pustelblume") && !/Ilva|Sandmoor/.test(m.text), `${pa.personen.join("|")} · ${m.text}`);
+  }
   // Erfundene Nummern mit stimmender Prüfziffer (hier berechnet), dazu je eine mit falscher Prüfziffer.
   const mitPruef = (basis: string, test: (v: string) => boolean) => { for (let d = 0; d < 10; d++) if (test(basis + d)) return basis + d; return ""; };
   const stid = mitPruef("4715820369", istSteuerId);

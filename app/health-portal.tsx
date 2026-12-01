@@ -39,7 +39,7 @@ import { buildPortalSearchResults, groupSearchResults, SEARCH_AREA_GROUP, type S
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { inMailAppOeffnen } from "./mail-wege";
-import { PostfachRahmen, postfachDa } from "./postfach";
+import { PostfachRahmen, postfachDa, type PostfachEntwurf } from "./postfach";
 import { proUebergabeAnnehmen } from "./pro-uebergabe";
 import { uebergabeVorschlaege, type UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import type { KiAblage } from "../lib/ki-sortieren-eingang";
@@ -69,7 +69,7 @@ import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { copyLocalDocumentToPro } from "./local-vault";
 import { eingangDatei } from "./eingang-ablage";
-import { openFile, pdfAblageSetzen } from "./file-viewer";
+import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten } from "./file-viewer";
 import { dateiTeilen, dateiOeffnenNativ, teilenText } from "./teilen";
 import { lazy, Suspense } from "react";
 import { PracticalAcceptance, StoredUserAcceptance } from "./practical-acceptance";
@@ -591,7 +591,10 @@ function HealthPortalContent() {
   const [lastMemoryReceipt, setLastMemoryReceipt] = useState<MemoryReceipt | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   // Ein von Claude vorgeschlagener, vom Nutzer bestätigter E-Mail-Entwurf: öffnet das Postfach mit dem Schreibfenster (K3).
-  const [postfachEntwurf, setPostfachEntwurf] = useState<{ an: string; betreff: string; text: string } | null>(null);
+  const [postfachEntwurf, setPostfachEntwurf] = useState<PostfachEntwurf | null>(null);
+  // Für „Direkt mit Claude“, Zeile „Offen: …“: die Unterlage, die die Vorschau gerade zeigt.
+  const [vorschauOffen, setVorschauOffen] = useState<string | null>(null);
+  useEffect(() => { const lesen = () => setVorschauOffen(offeneVorschau()?.dokumentId || null); lesen(); return vorschauBeobachten(lesen); }, []);
   const [editInitialRequest, setEditInitialRequest] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
   const [demoPlan, setDemoPlan] = useState<Awaited<ReturnType<typeof demoUebernahmePlan>> | null>(null);
@@ -2123,11 +2126,21 @@ function HealthPortalContent() {
             await setCentralIntakeStatus([itemId], "Nicht übernommen");
             return async () => { await setCentralIntakeStatus([itemId], standVorher as CentralIntakeStatus); };
           },
+          // „Aus der Akte nehmen“ (Werkzeugliste, 2.28.92): derselbe Weg wie in der Bibliothek – die Unterlage kommt zu „Aussortiert“.
+          entfernen: async (docId) => {
+            const r = await dokumenteAussortieren(vaultHandle, [docId]); await refreshLocal(vaultHandle);
+            if (!(r.verschoben + r.nurArchiviert)) throw new Error(r.fehler[0] || "Die Unterlage wurde nicht aus der Akte genommen.");
+            return async () => { await dokumenteZurueckholen(vaultHandle, [docId]); await refreshLocal(vaultHandle); };
+          },
         } : undefined}
+        offen={fillDocId ? { docId: fillDocId, wo: "Ausfüllen" } : active === "workflowpdf" && wfpdfSitzung ? { docId: wfpdfSitzung.quelle.dokumentId, wo: "Workflow PDF" } : vorschauOffen ? { docId: vorschauOffen, wo: "Vorschau" } : null}
+        inWorkflowPdf={demoActive() ? undefined : inWorkflowPdf}
+        mailInAkte={async (dateien) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: dateien } })); return true; }}
+        onProfil={() => go("security", undefined, { ziel: "[data-maske-profile]" })}
         eingang={centralIntakeQueue} postFach={async () => (await proEingangLesen()).items.length}
         mailEntwurf={async (e) => {
-          if (postfachDa()) { setPostfachEntwurf(e); return "postfach"; }
-          await inMailAppOeffnen({ an: e.an, betreff: e.betreff, text: e.text, anlagen: [] });
+          if (postfachDa()) { setPostfachEntwurf({ an: e.an, betreff: e.betreff, text: e.text, ...(e.anlage ? { anlage: { name: e.anlage.name, typ: e.anlage.type || "application/octet-stream", bytes: new Uint8Array(await e.anlage.arrayBuffer()) } } : {}) }); return "postfach"; }
+          await inMailAppOeffnen({ an: e.an, betreff: e.betreff, text: e.text, anlagen: e.anlage ? [e.anlage] : [] });
           return "mailapp";
         }}
         readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
