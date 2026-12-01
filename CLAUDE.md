@@ -75,6 +75,23 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   gilt, solange das Fenster offen ist · Vorschläge für Person, Absender, Vorgang gibt es nicht · die Maske hält auch erfundene Titel für
   Namen (Claude sieht dann ⟦NAME-n⟧; auf der Karte steht der echte Text) · nicht am Gerät, nicht gegen die echte Schnittstelle.
 
+**✦-Fenster schwebend (Klaus 01.12.2026 in der Bausitzung: „zu einem Flying Widget … beiseite räumen, um etwas zu sehen“, „groß und klein
+ziehen … Vollbild“, „so klein, dass man nur noch das Spracheingabefeld hat“ wie der kleine Copilot; im selben PR #274, nicht ausgegeben):**
+- `app/fliegend.tsx`: `useVerschiebbar` (am Griff ziehen, Platz je Gerät gemerkt, Doppeltipp setzt zurück; nach rechts/unten bleiben
+  72 px im Bild, nach links 240 px, weil rechts im Kopf die Knöpfe stehen), `useFensterGroesse` (Stufen **klein · normal · voll**, am
+  Desktop in „normal“ an der Ecke ziehbar über CSS `resize`, Maß gemerkt; Höhe als `--ki-h` für das Gespräch), `KiKnopf` (der ✦-Knopf
+  lässt sich versetzen, bleibt ganz im Bild; Ziehen öffnet nichts).
+- `app/ki-auftrag-dialog.tsx`: das Fenster „Mit KI arbeiten“ hat **keinen dunklen Schleier mehr**, die Seite dahinter bleibt bedienbar;
+  geschlossen wird nur mit ✕ (ein Tipp daneben schließt nicht). Kopf = Griff (`.ki-griff`), drei Knöpfe für die Stufen. Wird es an
+  seinem Platz größer (klein → normal), kommt es von selbst ganz ins Bild (`einholen`).
+- **Klein** (`klein` in `app/claude-chat.tsx`): nur Kopf, eine Zeile Stand (letzte Antwort, „Claude sieht nach …“ oder „n Vorschläge
+  warten“) und die Eingabe mit Mikrofon. Braucht Claude ein Ja (Gesundheit, Grenze), klappt das Fenster von selbst auf. Im Kopierweg
+  zeigt „klein“ nur den Kopf.
+- **Links zur Schlüssel-Seite** (Klaus: „wie bei meinem Rezeptbuch … immer wichtig“): Anthropic `SCHLUESSEL_SEITE` in
+  `lib/claudekern/schluessel.ts` (beim Eintragen und in den Einstellungen), Mistral im Pseudo-Fenster neben dem Schlüsselfeld.
+- Probe UI `ki-fenster-fliegend` 11 (ziehen, Grenzen, gemerkter Platz, Vollbild, Maß, klein mit Frage/Vorschlag/Rückfrage, Knopf
+  versetzen, Finger am Handy). Am Gerät ungeprüft. Gilt nur für dieses Fenster; die übrigen Dialoge der Akte sind unverändert.
+
 **Plan Claude-Zugang (Klaus 01.12.2026; K1 und K2 gebaut, siehe oben):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
 (Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor),
 dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Große Dateien: verschlüsseltes Lager als Release-Anhang in einem privaten Repo. Daten nie unverschlüsselt in ein Repo, Schlüssel nie in ein Repo. Kurze Wege für Mail über das ✦-Fenster (M1–M4). Entschieden: zuerst der API-Schlüssel; Vorschau `docs/vorschau/sternchen-fenster-claude.html` (Klaus 01.12.: „passt so“). Dazu (letzte Idee): Familienakte und Private Brain Pro bekommen die API-Variante, verbunden über das gemeinsame Postfach im Pro-Tresor („Gibt es Post?“), Brief an die Bausitzung aus „App ändern“. [Plan mit Stufen K0–K7, M1–M4, M3a, V1–V4, S0–S3, L1–L2 und Fragen F1–F10](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md); Abschluss der Plansitzung: `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_PLAN-CLAUDE-ZUGANG.md`; Abschluss der Bausitzung mit Startauftrag: `BRIEF_ABSCHLUSS_2026-12-01_DIREKT-MIT-CLAUDE-K1-K2.md`.

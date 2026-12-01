@@ -14,13 +14,17 @@ anderen Sitzung (2.28.88) wäre 2.28.89.
   danach gibt es „Rückgängig“. Der Kern hat keinen Weg, etwas zu ändern.
 - **Modellwahl oben** (Klaus in der Sitzung): Opus 5.5 · gründlich / Sonnet 5.5 · ausgewogen / Haiku 5.5 · günstig; ein Wechsel beginnt
   ein neues Gespräch. Ab Werk Opus 5.5.
+- **✦-Fenster schwebend** (Klaus in der Sitzung): am Kopf ziehen, drei Größen (klein = nur die Eingabe wie der kleine Copilot ·
+  normal, am Desktop an der Ecke ziehbar · Vollbild), kein dunkler Schleier, die Seite dahinter bleibt bedienbar; der ✦-Knopf lässt
+  sich versetzen. Platz und Größe merkt sich das Gerät.
+- **Links direkt zur Schlüssel-Seite:** Anthropic im Claude-Fenster, Mistral im Pseudo-Fenster.
 - Klaus' Antworten F1–F3, F9, F10 stehen im Plan („Entschieden für K1“). Bilder: `docs/vorschau/direkt-mit-claude-k1/` (neun Stück,
   Handybreite, Beispielfamilie, Antworten gestellt). Einzelheiten und Dateien: `CLAUDE.md`.
 
 ## Proben
 
 - `npm run build` grün (alle Fachprüfungen, darin `run-claudekern-tests` 82 und `run-claude-akte-tests` 22)
-- Oberfläche: `claude-chat` 14, `claude-vorschlag` 10, `claude-schluessel` 6; Nachbarn `ki-weg` 5, `app-vorschlaege` 5
+- Oberfläche: `claude-chat` 14, `claude-vorschlag` 10, `claude-schluessel` 6, `ki-fenster-fliegend` 11; Nachbarn `ki-weg` 5, `app-vorschlaege` 5
 - Gegenproben von Hand (Fehler einbauen, Probe muss rot werden): K1 Kern 22/22, Akte 8/8, Oberfläche 3 von 4 (der Internetschalter ist
   doppelt gesichert); K2 Kern und Akte 15/15, Oberfläche 3/3
 
@@ -43,6 +47,7 @@ anderen Sitzung (2.28.88) wäre 2.28.89.
 2. Die neue Zeile in der Datenschutzerklärung zu „Direkt mit Claude“ (Anthropic, Anbieter in den USA, nur mit eigenem Schlüssel).
 3. Die Kurzwörter an der Modellwahl (gründlich / ausgewogen / günstig) und ob Opus 5.5 die Vorgabe bleibt.
 4. Die Texte der Karten (Vorschlag · Frist …, Bestätigen, Verwerfen, Rückgängig).
+5. Das schwebende Fenster: ohne dunklen Schleier, ein Tipp daneben schließt nicht mehr (nur ✕) – so gewollt?
 
 ## Stundennachweis (gemessen)
 

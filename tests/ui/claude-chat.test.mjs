@@ -82,7 +82,7 @@ try {
   });
   await step("Mit Maske: suchen → lesen → Antwort; keine Namen der Familie in einer Anfrage", async () => {
     // Der Schalter liegt hinter dem Fenster: kurz schließen, einschalten, wieder öffnen (der Schlüssel gilt weiter).
-    await page.locator("[data-ki-weg] .modal-head .icon-button").click(); await internetAn(page);
+    await page.locator("[data-ki-weg] button[aria-label=\"Fenster schließen\"]").click(); await internetAn(page);
     await page.locator(".ki-fab").click(); await page.locator("[data-claude-bereit]").waitFor();
     drehbuch = (body, n) => {
       const zuletzt = letztesErgebnis(body);

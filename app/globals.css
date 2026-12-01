@@ -3372,3 +3372,29 @@ button.pf-daumen { cursor: pointer; }
 .cl-einstell { display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
 .cl-maske-wort { background: #dff1f0; border-radius: 4px; padding: 0 3px; margin-right: 3px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; }
 .cl-hinaus { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--cl-hell); border-radius: 8px; padding: 8px; font-size: .76rem; max-height: 220px; overflow-y: auto; margin: 6px 0 0; }
+
+/* ── ✦-Fenster als schwebendes Fenster (Klaus 01.12.2026): am Kopf ziehen, drei Größen, die Seite dahinter bleibt bedienbar ── */
+.modal-backdrop.ki-schwebt { background: transparent; pointer-events: none; }
+.modal-backdrop.ki-schwebt > .modal { pointer-events: auto; box-shadow: 0 12px 44px rgba(6,28,46,.34), 0 0 0 1px rgba(11,49,84,.2); }
+.ki-griff { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ki-griff:active { cursor: grabbing; }
+.ki-kopf-knoepfe { display: inline-flex; gap: 6px; flex: none; }
+.ki-fab { touch-action: none; }
+.ki-fliegend .cl-verlauf { max-height: max(46vh, calc(var(--ki-h, 0px) - 360px)); }
+@media (min-width: 900px) and (pointer: fine) {
+  .ki-fliegend.ki-normal { resize: both; min-width: 360px; min-height: 260px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
+}
+.ki-fliegend.ki-voll { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; }
+.ki-fliegend.ki-voll .cl-verlauf { max-height: none; flex: 1 1 auto; }
+.ki-fliegend.ki-voll .cl-fenster { min-height: calc(100vh - 150px); }
+/* Klein: nur der Kopf zum Ziehen und die Eingabezeile. */
+.ki-fliegend.ki-klein { width: min(430px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 16px; overflow: visible; }
+.ki-fliegend.ki-klein > :not(.modal-head):not(.cl-fenster) { display: none; }
+.ki-fliegend.ki-klein .modal-head { align-items: center; gap: 8px; }
+.ki-fliegend.ki-klein .modal-head h2 { margin: 0; font-size: .95rem; background: none; border: 0; padding: 0; }
+.ki-fliegend.ki-klein .modal-head .ki-seite, .ki-fliegend.ki-klein .modal-head .ui-heading-help > :not(h2) { display: none; }
+.ki-fliegend.ki-klein .icon-button { width: 34px; height: 34px; }
+.cl-klein { gap: 6px; margin-top: 6px; }
+.cl-stand { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font: inherit; font-size: .84rem; color: var(--cl-leise); background: var(--cl-hell); border: 1px solid var(--cl-rand); border-radius: 10px; padding: 5px 10px; text-align: left; cursor: pointer; min-width: 0; }
+.cl-stand > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cl-stand.wartet { color: var(--navy); border-color: var(--cl-petrol); font-weight: 600; }

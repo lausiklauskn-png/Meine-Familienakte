@@ -7,6 +7,8 @@
 // das die Akte schon hat (am Handy kein zweites Passwort). Reine Rechnung ohne DOM und ohne Netz.
 
 export const SCHLUESSEL_FORMAT = "familyprojekt-claude-ablage";
+/** Direkt zur Seite, auf der man einen Schlüssel anlegt (Klaus 01.12.2026: „wie bei meinem Rezeptbuch … immer wichtig“). */
+export const SCHLUESSEL_SEITE = "https://console.anthropic.com/settings/keys";
 export type Paket = { format: typeof SCHLUESSEL_FORMAT; v: 1; zweck: string; k: string; iv: string; daten: string };
 
 const subtle = () => { const s = globalThis.crypto?.subtle; if (!s) throw new Error("Verschlüsselung ist in dieser Umgebung nicht verfügbar."); return s; };

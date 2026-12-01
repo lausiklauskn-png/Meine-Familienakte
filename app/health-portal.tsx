@@ -120,6 +120,7 @@ import { kalenderEinstLesen } from "./kalender-abgleich";
 import { fristAusHinweis, fristVorschlagNehmen, KalenderAnmeldeHinweis, KalenderFormTeil, KalenderVerbinden, type KalenderWahl, useKalenderAutoAbgleich, useKalenderEinst } from "./kalender-karte";
 import { ERINNERUNG_VORGABE, erinnerungsName, erinnerungsZeiten, kalenderFelder, type ErinnerungsWahl } from "../lib/kalender";
 import { KiAuftragDialog } from "./ki-auftrag-dialog";
+import { KiKnopf } from "./fliegend";
 import { inventoryScanFeedback, inventoryAssignmentFeedback, inventoryArchiveFeedback, inventoryReleaseFeedback } from "../lib/ui-activity";
 import healthData from "./health-data.json";
 import { assessmentGroups, categories, coreDocuments, portalAreas } from "./portal-data";
@@ -2109,7 +2110,7 @@ function HealthPortalContent() {
         } : undefined}
         readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
       <Seitenleiste seite={active} zurStartseite={() => go("overview")} zurAuswahl={() => go("directory")} zurHilfe={() => go("help")} zurueck={() => { window.familienakteZurueck?.(); }} kannZurueck={navigation.canBack}/>
-      <button type="button" className="ki-fab" onClick={() => openChatGPTEdit()} aria-label="Mit KI arbeiten" title={`Mit KI arbeiten – Seite „${sectionLabels[active] || "Startseite"}“`}><Sparkles size={20}/></button>
+      <KiKnopf titel={`Mit KI arbeiten – Seite „${sectionLabels[active] || "Startseite"}“ (ziehen verschiebt den Knopf)`} onOeffnen={() => openChatGPTEdit()}/>
       {memoryReviewOpen && memoryDraft && vaultHandle && <MemoryReviewDialog
         draft={memoryDraft} documents={contextDocuments(documents, localDocuments)} records={familyRecords} relations={familyRelations} decisions={linkDecisions}
         onOpenDocument={openDocument}

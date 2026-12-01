@@ -16,7 +16,7 @@ import { claudeTor, anweisungPruefer } from "../lib/claude-tor.ts";
 import { Kennungen, vorschlagAufloesen, type VorschlagBereit } from "../lib/claude-akte.ts";
 import { auftragFahren, spur, vorschlagKurz, type Modus, type Nachricht, type ProtokollEintrag, type Schritt, type Tor, type Vorschlag } from "../lib/claudekern/lauf.ts";
 import { GRENZE_MAX, GRENZE_MIN, MODELLE_WAEHLBAR, PREISE, PREISE_STAND, eurText, type ModellId } from "../lib/claudekern/kosten.ts";
-import { schluesselEnde } from "../lib/claudekern/schluessel.ts";
+import { SCHLUESSEL_SEITE, schluesselEnde } from "../lib/claudekern/schluessel.ts";
 import { claudeAusfuehrer, type AkteZugang, type Rueckweg, type Schreiber } from "./claude-werkzeuge";
 import { prueflisteLaden } from "./wfpdf-kern";
 import { useMaskeProfile } from "./maske-profil-speicher";
@@ -55,12 +55,14 @@ function insFeld(el: HTMLTextAreaElement | HTMLInputElement, text: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, onNotice, onClose }: {
+export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, klein = false, onGross, onNotice, onClose }: {
   seite: string; documents: LocalDocument[]; records: FamilyRecordUnion[]; profil: MaskeProfil; basic: boolean;
   zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
   /** Schreibwege der Akte für bestätigte Vorschläge. Fehlen sie (kein Tresor offen), macht Claude keine Vorschläge. */
   schreiber?: Schreiber;
+  /** Kleine Stufe des Fensters: nur die Eingabezeile und eine Zeile Stand. `onGross` stellt die normale Größe her. */
+  klein?: boolean; onGross?: () => void;
   onNotice: (n: Notice) => void; onClose: () => void;
 }) {
   const profilOrt = useMaskeProfile(basic).ort;
@@ -90,7 +92,10 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   useEffect(() => { ende.current?.scrollIntoView({ block: "nearest" }); }, [beitraege, rueckfrage]);
 
   const anhaengen = (b: Beitrag) => setBeitraege((alt) => [...alt, b]);
+  const grossRef = useRef(onGross); grossRef.current = onGross;
   const fragen = useCallback((r: Anlass) => new Promise<boolean>((fertig) => {
+    // Eine Rückfrage braucht die Antwort des Nutzers: aus der kleinen Stufe klappt das Fenster dafür von selbst auf.
+    grossRef.current?.();
     setRueckfrage({ ...r, antworten: (ja: boolean) => { setRueckfrage(null); fertig(ja); } });
   }), []);
 
@@ -214,6 +219,8 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
 
   if (!stand) return <div className="cl-fenster" data-claude>{kopf}<p className="fine-print">Wird geladen …</p></div>;
 
+  if (!stand.schluessel && klein) return <div className="cl-fenster cl-klein" data-claude data-claude-klein>
+    <button type="button" className="cl-stand wartet" onClick={() => onGross?.()} data-claude-stand><span>Für Claude fehlt noch dein Schlüssel</span><span aria-hidden="true">›</span></button></div>;
   if (!stand.schluessel) return <div className="cl-fenster" data-claude data-claude-ohne-schluessel>
     {kopf}
     <div className="cl-karte">
@@ -225,10 +232,30 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       <p className="fine-print" data-claude-ort={stand.ort}>{ORT_TEXT[stand.ort]}</p>
       <div className="cl-taten">
         <button type="button" className="cl-knopf cl-ja" disabled={!neuerSchluessel.trim()} onClick={() => void schluesselEintragen()} data-claude-schluessel-speichern>Speichern</button>
-        <a className="cl-knopf" href="https://console.anthropic.com/" target="_blank" rel="noopener noreferrer">Schlüssel bei Anthropic holen</a>
+        <a className="cl-knopf" href={SCHLUESSEL_SEITE} target="_blank" rel="noopener noreferrer" data-claude-schluessel-seite>Schlüssel bei Anthropic holen ↗</a>
       </div>
     </div>
   </div>;
+
+  const eingabe = <div className="cl-eingabe">
+      <textarea rows={klein ? 1 : 2} value={frage} onChange={(e) => setFrage(e.target.value)} placeholder="Frag etwas zu deinen Unterlagen …" aria-label="Frage an Claude" disabled={laeuft} data-claude-frage-feld
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void senden(); } }}/>
+      <DictationButton value={frage} onChange={setFrage} label="Frage an Claude"/>
+      {laeuft ? <button type="button" className="cl-knopf cl-rund" onClick={anhalten} aria-label="Anhalten" data-claude-anhalten><Square size={16}/></button>
+        : <button type="button" className="cl-knopf cl-rund cl-ja" onClick={() => void senden()} disabled={!frage.trim()} aria-label="Senden" data-claude-senden><Send size={16}/></button>}
+    </div>;
+
+  // Kleine Stufe (Klaus 01.12.2026: „nur noch das Spracheingabefeld … als Flying Widget“): Eingabe, darüber eine Zeile Stand.
+  // Das Gespräch läuft weiter wie in groß; ein Tipp auf die Zeile zeigt es ganz.
+  if (klein) {
+    const offeneKarten = beitraege.filter((b) => b.art === "vorschlag" && b.stand === "offen").length;
+    const letzte = [...beitraege].reverse().find((b) => b.art === "claude" || b.art === "meldung");
+    const standText = laeuft ? "Claude sieht nach …" : offeneKarten ? `${offeneKarten} ${offeneKarten === 1 ? "Vorschlag wartet" : "Vorschläge warten"} auf dich` : letzte ? (letzte as { text: string }).text.replace(/\s+/g, " ") : "";
+    return <div className="cl-fenster cl-klein" data-claude data-claude-bereit data-claude-klein>
+      {standText && <button type="button" className={`cl-stand ${offeneKarten && !laeuft ? "wartet" : ""}`} onClick={() => onGross?.()} title="Gespräch ganz zeigen" data-claude-stand><span>{standText}</span><span aria-hidden="true">›</span></button>}
+      {eingabe}
+    </div>;
+  }
 
   const letzter = protokoll[0];
   return <div className="cl-fenster" data-claude data-claude-bereit>
@@ -262,13 +289,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       <div ref={ende}/>
     </div>
 
-    <div className="cl-eingabe">
-      <textarea rows={2} value={frage} onChange={(e) => setFrage(e.target.value)} placeholder="Frag etwas zu deinen Unterlagen …" aria-label="Frage an Claude" disabled={laeuft} data-claude-frage-feld
-        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void senden(); } }}/>
-      <DictationButton value={frage} onChange={setFrage} label="Frage an Claude"/>
-      {laeuft ? <button type="button" className="cl-knopf cl-rund" onClick={anhalten} aria-label="Anhalten" data-claude-anhalten><Square size={16}/></button>
-        : <button type="button" className="cl-knopf cl-rund cl-ja" onClick={() => void senden()} disabled={!frage.trim()} aria-label="Senden" data-claude-senden><Send size={16}/></button>}
-    </div>
+    {eingabe}
     <div className="cl-kosten" data-claude-kosten>
       <span>Dieser Auftrag: {auftragEur === null ? "–" : eurText(auftragEur)}</span><span>heute: {eurText(heuteEur)}</span><span>Grenze je Auftrag: {eurText(einstellungen.grenzen.jeAuftragEur)}</span>
     </div>
@@ -286,7 +307,8 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     <details className="cl-protokoll" data-claude-einstellungen>
       <summary>Schlüssel, Modell und Grenzen</summary>
       <div className="cl-einstell">
-        <div>Schlüssel: <code>{schluesselEnde(stand.schluessel)}</code> <button type="button" className="cl-knopf" onClick={schluesselWeg} disabled={laeuft} data-claude-schluessel-weg>Entfernen</button></div>
+        <div>Schlüssel: <code>{schluesselEnde(stand.schluessel)}</code> <button type="button" className="cl-knopf" onClick={schluesselWeg} disabled={laeuft} data-claude-schluessel-weg>Entfernen</button>
+          {" "}<a className="cl-knopf" href={SCHLUESSEL_SEITE} target="_blank" rel="noopener noreferrer" data-claude-schluessel-seite>Schlüssel-Seite bei Anthropic ↗</a></div>
         <p className="fine-print" data-claude-ort={stand.ort}>{ORT_TEXT[stand.ort]}</p>
         <label>Modell
           <select value={einstellungen.modell} disabled={laeuft} onChange={(e) => modellWaehlen(e.target.value as ModellId)} data-claude-modell>

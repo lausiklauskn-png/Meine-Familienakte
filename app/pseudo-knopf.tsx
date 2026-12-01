@@ -594,6 +594,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
           </div>
           {ki === "mistral" && <details className="pf-schluessel" open={!schluessel}><summary>Eigener Schlüssel (Mistral, EU)</summary>
             <input type="password" autoComplete="off" value={schluessel} onChange={(e) => setSchluessel(e.target.value)} placeholder="API-Schlüssel" aria-label="Mistral-Schlüssel" data-pseudo-schluessel/>
+            <a className="pf-kn" href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" data-pseudo-schluessel-seite>Schlüssel bei Mistral holen ↗</a>
             <label className="pf-eine"><input type="checkbox" checked={merken} onChange={(e) => { setMerken(e.target.checked); if (!e.target.checked) { try { localStorage.removeItem(SCHLUESSEL_KEY); } catch { /* egal */ } } }}/> Auf diesem Gerät merken (sonst bis zum Schließen; nie im Tresor, nie in der Sicherung)</label>
           </details>}
           {mistralFrage && <p className="pf-frage" data-pseudo-mistral-frage>{mit.reduce((a, s) => a + s.funde, 0)} Angaben sind verdeckt. Jetzt an Mistral (EU) senden?
