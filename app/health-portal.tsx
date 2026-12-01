@@ -62,6 +62,7 @@ import { AppLandkarteHilfe, landkarteAufmachen } from "./app-landkarte-hilfe";
 import { DEMO_VERLASSEN, useLiveZustand } from "./live-zustand";
 import { ProVerbundHilfe } from "./pro-verbund-hilfe";
 import { DiscoveryHilfe, DiscoveryKnopf } from "./discovery-hilfe";
+import { WasKannHilfe } from "./was-kann-hilfe";
 import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
@@ -3099,6 +3100,7 @@ function HelpCenter({ onGo, onSearch, demo, datentresor, herkunft, letzteSicheru
     karten: SEITEN_KARTEN[seite] || [], hin: sprung(onGo, seite, karte) });
   const VORSCHAU_NEU: Record<string, [SectionId, string?]> = { "mein-kalender": ["reminders", "Mein Kalender"], "app-glocke": ["reminders", "Mein Kalender"], "umzug": ["security", "Vollständige Sicherung"], "internet": ["overview"], "zu-gross": ["inbox", "Eingänge prüfen"], "notiz": ["overview"], "auge": ["reminders", "Offene Fristen und Aufgaben"], "loeschen": ["reminders", "Offene Fristen und Aufgaben"], "einklappen": ["reminders", "Offene Fristen und Aufgaben"], "neu": ["overview"], "update": ["overview"], "teilen": ["inbox", "Neue Unterlagen erfassen"], "workflow-pdf": ["workflowpdf"], "drucken": ["overview"] };
   const themen: HilfeThemaEl[] = [
+    { id: "was-kann", titel: "Was kann die Familienakte?", el: <WasKannHilfe/> },
     { id: "wo-liegt-was", titel: "Wo liegt was?", el: <ProTresorWoLiegtWas onVerbinden={() => onGo("security")} onDokumente={() => onGo("documents")}/> },
     { id: "akten-sichern", titel: "Akten sichern – Plan zum Abhaken", el: <AktensicherungHilfe onSicherheit={(ziel) => onGo("security", undefined, ziel ? { ziel } : undefined)} onDokumente={() => onGo("documents")} datentresor={datentresor} live={live}/> },
     { id: "fristen-kalender", titel: "Fristen im Kalender", el: <KalenderHilfe zurKarte={() => onGo("reminders", undefined, { ziel: () => zurStelle("#kalender-verbinden", { sofort: true }) })}/> },
