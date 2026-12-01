@@ -1,13 +1,13 @@
 {
   "quelle": "lausiklauskn-png/Privat-Brain-Pro",
-  "stand": "29b564304dc9bdec942a8b1c53d6ee112d2070cb",
+  "stand": "433a709e3fc973323dacf6c79f9e22f7a3af0dea",
   "dateien": {
     "public/apps/pb-mail/native-mail.js": "0c80b2555d3b2c7fc70f0579f80e8a4a2eb106b706bc53a36db1d581c0ae363c",
     "public/apps/pb-mail/native-mail-view.js": "8e41848cd0c8046270d3dac33f581b1fb310024c6bd899cdcb19945f37da46b8",
     "public/apps/pb-mail/native-mail-folders.js": "8169436864a420cb0feb89b9850db047d1140dbc7016c6ad35ed2b3f66c1072d",
     "public/apps/pb-mail/native-mail-expiry.js": "8bc07faf372e0b02a3bc92fad6ffef60e32f5deaef17a37648d6eadc8b1a7592",
     "public/apps/pb-mail/native-unsubscribe.js": "04620ec5224027f36ebf4dd348fc39f349463dfd6ddf4c2f5f85c5d6ef4ecc90",
-    "public/apps/pb-mail/native-mail-index.js": "632ba451696ef2909ac2d0816f5fe802a5ac3d77e61044937152ed8446f49454",
+    "public/apps/pb-mail/native-mail-index.js": "7746cf7650ded92f9c84ed9238e3369fee5eaccc7f3bed80ef9aaa150933e5b4",
     "public/apps/pb-mail/native-mail-ai.js": "58f3e08c069c6647260618004fc138190d0c93b8f9c859402541f7ae7cda75e6",
     "public/apps/pb-mail/native-activity.js": "3a5e63cd6213f4bfc578916544318f05714de86bfc9210bef3781c6f213f1fcc",
     "public/apps/pb-mail/native-text-input.js": "eed3c0f140a6691944045c2288440d625fd4c6a4cd468cafc4495a5af9c63266",

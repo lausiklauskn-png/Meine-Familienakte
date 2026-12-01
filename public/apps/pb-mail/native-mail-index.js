@@ -12,7 +12,7 @@
     closeLong: ['Zurück zum Postfach', 'Back to mailbox', 'Назад к почте', 'Wróć do poczty'],
     chooseAccount: ['Konto wählen', 'Choose account', 'Выбрать аккаунт', 'Wybierz konto'],
     title: ['Alle Postfächer', 'All mailboxes', 'Все почтовые ящики', 'Wszystkie skrzynki'],
-    fetch: ['📥 Alle Postfächer abrufen und einordnen', '📥 Fetch and sort all mailboxes', '📥 Загрузить и упорядочить все почтовые ящики', '📥 Pobierz i uporządkuj wszystkie skrzynki'],
+    fetch: ['📥 Postfächer abrufen und einordnen', '📥 Fetch and sort all mailboxes', '📥 Загрузить и упорядочить все почтовые ящики', '📥 Pobierz i uporządkuj wszystkie skrzynki'],
     refresh: ['Jetzt aktualisieren', 'Update now', 'Обновить сейчас', 'Aktualizuj teraz'],
     stop: ['Anhalten', 'Stop', 'Остановить', 'Zatrzymaj'],
     older: ['Ältere nachholen (weitere 12 Monate)', 'Fetch older (another 12 months)', 'Загрузить старше (ещё 12 месяцев)', 'Pobierz starsze (kolejne 12 miesięcy)'],
