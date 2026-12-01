@@ -1,5 +1,6 @@
 import { workspaceStorage } from "../lib/demo-workspace.ts";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Copy, Download, FileText, Maximize2, Minimize2, Minus, Square, Undo2, Upload, X } from "lucide-react";
 import { useFensterGroesse, useVerschiebbar } from "./fliegend";
 import { DictationButton, InfoPopover, SuchFeld } from "./ui-controls";
@@ -164,7 +165,9 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
 
   // Schwebendes Fenster (Klaus 01.12.2026): am Kopf ziehen, drei Größen. Die Seite dahinter bleibt sichtbar und bedienbar;
   // geschlossen wird mit ✕ (ein Tipp daneben schließt nicht mehr – sonst wäre das Fenster beim Nachsehen weg).
-  return <div className="modal-backdrop ki-schwebt" role="presentation"><div ref={flugRef} className={`modal edit-dialog ki-dialog ki-fliegend ki-${groesse.stufe}`} role="dialog" aria-modal="false" aria-labelledby="ki-title"
+  // Immer oben (Klaus 01.12.2026, Gerätetest 2.28.89: das offene Postfach verdeckte Fenster und Knopf): das Fenster hängt direkt am
+  // <body> und liegt über jedem Vollbild-Rahmen und jedem anderen Dialog der Akte.
+  const fenster = <div className="modal-backdrop ki-schwebt" role="presentation"><div ref={flugRef} className={`modal edit-dialog ki-dialog ki-fliegend ki-${groesse.stufe}`} role="dialog" aria-modal="false" aria-labelledby="ki-title"
     style={groesse.stufe === "voll" ? groesse.style : { ...flug.style, ...groesse.style }} data-ki-weg data-ki-stufe={groesse.stufe}>
     <div className="modal-head ki-griff" {...flug.griff} title="Ziehen verschiebt das Fenster. Doppeltipp setzt es zurück."><div><span className="ui-heading-help"><h2 id="ki-title">Mit KI arbeiten</h2><InfoPopover label="Mit KI arbeiten erklären" text="Du schreibst oder sprichst deinen Wunsch und nimmst Unterlagen dazu. Namen, Anschriften und Nummern werden zu Platzhaltern, Firmen und Stellen bleiben lesbar. Ein Tipp auf die KI kopiert den Auftrag und öffnet die Seite. Die Antwort fügst du hier ein; die echten Angaben kommen nur auf diesem Gerät zurück. „KI fragt erst nach“: antworte dort mit den Platzhaltern, nicht mit Namen."/></span><span className="ki-seite">Seite: <strong>{seite}</strong></span></div><span className="ki-kopf-knoepfe">
       {groesse.stufe !== "klein" && <button type="button" className="icon-button" onClick={() => groesse.setStufe("klein")} aria-label="Klein: nur die Eingabe" title="Klein: nur die Eingabe" data-ki-stufe-knopf="klein"><Minus/></button>}
@@ -230,4 +233,5 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
     </div>
     </>}
   </div></div>;
+  return typeof document !== "undefined" ? createPortal(fenster, document.body) : fenster;
 }

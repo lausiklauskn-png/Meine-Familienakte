@@ -5,7 +5,7 @@
 // VORSCHLAGEN: Termin, Notiz, Einordnen, einen Eingang ablegen oder aussortieren, den Entwurf einer E-Mail. Geändert wird nur
 // hier, im Tipp an der Karte (bestaetigen); der Kern hat dafür keinen Weg. Eine E-Mail legt die App nur ins Schreibfenster –
 // gesendet wird dort, von der Person. Was hinausgeht, geht durch Schleuse und Maske im Kern.
-// Entschieden (Klaus 01.12.2026): Gesundheit gesperrt, je Auftrag nach Ja frei · jeder Auftrag beginnt mit Maske · Grenze je
+// Entschieden (Klaus 01.12.2026): Gesundheit gesperrt, je Auftrag nach Ja frei · die Wahl Maske/offen bleibt, bis man sie umstellt (Klaus 01.12., Gerätetest; vorher: jeder Auftrag beginnt mit Maske) · Grenze je
 // Auftrag und je Tag, änderbar. Das Gespräch selbst wird nicht gespeichert; es endet mit dem Schließen des Fensters.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, Send, Square } from "lucide-react";
@@ -21,8 +21,9 @@ import { GRENZE_MAX, GRENZE_MIN, MODELLE_WAEHLBAR, PREISE, PREISE_STAND, eurText
 import { SCHLUESSEL_SEITE, schluesselEnde } from "../lib/claudekern/schluessel.ts";
 import { claudeAusfuehrer, neueKennungen, type AkteZugang, type GespraechKennungen, type MailEntwurf, type Rueckweg, type Schreiber } from "./claude-werkzeuge";
 import { prueflisteLaden } from "./wfpdf-kern";
-import { useMaskeProfile } from "./maske-profil-speicher";
-import { einstellungenLesen, einstellungenSchreiben, protokollLaden, protokollLeeren, protokollMerken, protokollNachtragen, schluesselLaden, schluesselLoeschen, schluesselSpeichern, tagBuchen, tagLesen, type Einstellungen, type SchluesselStand } from "./claude-speicher";
+import { profileLaden, useMaskeProfile } from "./maske-profil-speicher";
+import { proTresor } from "./pro-tresor";
+import { einstellungenLesen, einstellungenSchreiben, modusLesen, modusSchreiben, protokollLaden, protokollLeeren, protokollMerken, protokollNachtragen, schluesselLaden, schluesselLoeschen, schluesselSpeichern, tagBuchen, tagLesen, type Einstellungen, type SchluesselStand } from "./claude-speicher";
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
 type Beitrag =
@@ -45,11 +46,15 @@ const OFFEN_TOR: Tor = { verdecken: (text, map) => ({ text, map, leck: null }), 
 const MODELL_WORT: Record<string, string> = { "claude-opus-5-5": "gründlich", "claude-sonnet-5-5": "ausgewogen", "claude-haiku-5-5": "günstig" };
 const zeit = (ms: number) => new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const zahl = (n: number) => n.toLocaleString("de-DE");
+/** Kleine Beträge mit drei Stellen (Klaus 01.12.2026, Gerätetest: jeder Auftrag stand aufgerundet mit „0,01 €“ da, die Tagessumme
+ *  zählte genau – das sah falsch gerechnet aus). Unter 10 Cent auf den Zehntelcent, sonst wie überall auf den Cent; nie abgerundet. */
+const eurGenau = (eur: number) => (eur > 0 && eur < 0.0995
+  ? `${(Math.ceil(eur * 1000 - 1e-9) / 1000).toLocaleString("de-DE", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €` : eurText(eur));
 const ORT_TEXT: Record<SchluesselStand["ort"], string> = {
-  tresor: "Der Schlüssel wird verschlüsselt abgelegt. Ist der Pro-Tresor gesperrt, ist er nicht lesbar.",
-  geraet: "Der Schlüssel wird verschlüsselt im Speicher der App auf diesem Gerät abgelegt. Mit einem Pro-Tresor ist er besser geschützt.",
+  tresor: "Der Schlüssel bleibt verschlüsselt im Speicher der App auf diesem Gerät – auch nach einem Update.",
+  geraet: "Der Schlüssel bleibt verschlüsselt im Speicher der App auf diesem Gerät – auch nach einem Update.",
   sitzung: "In dieser Fassung bleibt der Schlüssel nur, bis die App geschlossen wird.",
-  gesperrt: "Der Pro-Tresor ist gesperrt. Der Schlüssel gilt bis zum Schließen der App; gespeichert wird er erst mit offenem Tresor.",
+  gesperrt: "Dein früher gespeicherter Schlüssel liegt noch hinter dem Pro-Tresor. Entsperre den Tresor einmal – oder trag den Schlüssel hier neu ein; er bleibt dann auf diesem Gerät.",
 };
 
 function insFeld(el: HTMLTextAreaElement | HTMLInputElement, text: string) {
@@ -77,7 +82,8 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   const [neuerSchluessel, setNeuerSchluessel] = useState("");
   const [schluesselMeldung, setSchluesselMeldung] = useState("");
   const [einstellungen, setEinstellungen] = useState<Einstellungen>(() => einstellungenLesen());
-  const [modus, setModus] = useState<Modus>("maske");
+  const [modus, setModusRoh] = useState<Modus>(() => modusLesen());
+  const setModus = (m: Modus) => { setModusRoh(m); modusSchreiben(m); };
   const [hilfe, setHilfe] = useState(false);
   const [frage, setFrage] = useState("");
   const [beitraege, setBeitraege] = useState<Beitrag[]>([]);
@@ -115,6 +121,13 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     setNeuerSchluessel(""); setSchluesselMeldung("");
     setStand(await schluesselLaden());
     onNotice({ kind: "success", text: r.dauerhaft ? "Schlüssel verschlüsselt gespeichert." : "Schlüssel gilt, bis die App geschlossen wird." });
+  };
+  // Direkt von hier zum Tresor (Klaus 01.12.2026, Gerätetest: „von da aus direkt Button zum Tresor“).
+  const tresorEntsperren = async () => {
+    try { await proTresor.entsperren(); } catch { /* abgebrochen oder nicht verbunden: der Hinweis bleibt stehen */ }
+    window.dispatchEvent(new Event("familienakte:pro-tresor"));
+    await profileLaden(basic).catch(() => null);
+    setStand(await schluesselLaden());
   };
   const schluesselWeg = () => { schluesselLoeschen(); setStand((s) => (s ? { ...s, schluessel: null } : s)); };
   const einstellen = (e: Einstellungen) => { setEinstellungen(e); einstellungenSchreiben(e); };
@@ -215,7 +228,6 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       anhaengen({ art: "meldung", text: `Das ging nicht: ${e instanceof Error ? e.message : String(e)}` });
     } finally {
       abbruch.current = null; setLaeuft(false); setRueckfrage(null);
-      setModus("maske"); // jeder Auftrag beginnt mit Maske (Klaus 01.12.2026)
     }
   };
   const anhalten = () => { abbruch.current?.abort(); rueckfrage?.antworten(false); };
@@ -240,7 +252,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     </div>
     {hilfe && <div className="cl-hilfe" data-claude-hilfe-text><ul>
       <li>„durch die Maske“: Namen und Nummern gehen verdeckt hinaus und kommen auf dem Gerät zurück.</li>
-      <li>„offen“: Claude sieht den Text, wie er ist. Gilt für einen Auftrag, danach steht wieder die Maske.</li>
+      <li>„offen“: Claude sieht den Text, wie er ist. Die Wahl bleibt, bis du sie umstellst.</li>
       <li>Claude sieht nach und schlägt vor. Geändert wird erst, wenn du an der Karte bestätigst.</li>
       <li>Post und E-Mail: Claude sieht im Eingang und im Postfach nach. Abgelegt oder aussortiert wird erst nach deinem Tipp. Einen E-Mail-Entwurf legt die App ins Schreibfenster; gesendet wird nur von dir.</li>
       <li>Was Warnungen trägt oder nicht geprüft ist, geht nicht hinaus. Gesundheit nur nach deinem Ja.</li>
@@ -263,6 +275,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       {stand.fehler && <p className="cl-halt">{stand.fehler}</p>}
       <p className="fine-print" data-claude-ort={stand.ort}>{ORT_TEXT[stand.ort]}</p>
       <div className="cl-taten">
+        {stand.ort === "gesperrt" && <button type="button" className="cl-knopf" onClick={() => void tresorEntsperren()} data-claude-tresor-entsperren>Tresor entsperren</button>}
         <button type="button" className="cl-knopf cl-ja" disabled={!neuerSchluessel.trim()} onClick={() => void schluesselEintragen()} data-claude-schluessel-speichern>Speichern</button>
         <a className="cl-knopf" href={SCHLUESSEL_SEITE} target="_blank" rel="noopener noreferrer" data-claude-schluessel-seite>Schlüssel bei Anthropic holen ↗</a>
       </div>
@@ -282,9 +295,9 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   if (klein) {
     const offeneKarten = beitraege.filter((b) => b.art === "vorschlag" && b.stand === "offen").length;
     const letzte = [...beitraege].reverse().find((b) => b.art === "claude" || b.art === "meldung");
-    const standText = laeuft ? "Claude sieht nach …" : offeneKarten ? `${offeneKarten} ${offeneKarten === 1 ? "Vorschlag wartet" : "Vorschläge warten"} auf dich` : letzte ? (letzte as { text: string }).text.replace(/\s+/g, " ") : "";
+    const standText = laeuft ? "Claude rechnet …" : offeneKarten ? `${offeneKarten} ${offeneKarten === 1 ? "Vorschlag wartet" : "Vorschläge warten"} auf dich` : letzte ? (letzte as { text: string }).text.replace(/\s+/g, " ") : "";
     return <div className="cl-fenster cl-klein" data-claude data-claude-bereit data-claude-klein>
-      {standText && <button type="button" className={`cl-stand ${offeneKarten && !laeuft ? "wartet" : ""}`} onClick={() => onGross?.()} title="Gespräch ganz zeigen" data-claude-stand><span>{standText}</span><span aria-hidden="true">›</span></button>}
+      {standText && <button type="button" className={`cl-stand ${offeneKarten && !laeuft ? "wartet" : ""}`} onClick={() => onGross?.()} title="Gespräch ganz zeigen" data-claude-stand>{laeuft && <i className="cl-punkte" aria-hidden="true"><b></b><b></b><b></b></i>}<span>{standText}</span><span aria-hidden="true">›</span></button>}
       {eingabe}
     </div>;
   }
@@ -308,7 +321,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
               <button type="button" className="cl-knopf" onClick={() => void kopieren(b.text)} data-claude-kopieren><Copy size={15}/> Kopieren</button>
             </div>
           </div>)}
-      {laeuft && !rueckfrage && <div className="cl-spur" data-claude-laeuft>Claude sieht nach …</div>}
+      {laeuft && !rueckfrage && <Rechnet/>}
       {rueckfrage?.art === "gesundheit" && <div className="cl-karte" data-claude-frage="gesundheit">
         <div className="cl-karte-titel">Gesundheit</div>
         <div>Claude möchte „{rueckfrage.titel}“ lesen. Für diesen Auftrag freigeben?</div>
@@ -329,7 +342,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     </div>}
     {eingabe}
     <div className="cl-kosten" data-claude-kosten>
-      <span>Dieser Auftrag: {auftragEur === null ? "–" : eurText(auftragEur)}</span><span>heute: {eurText(heuteEur)}</span><span>Grenze je Auftrag: {eurText(einstellungen.grenzen.jeAuftragEur)}</span>
+      <span>Dieser Auftrag: {auftragEur === null ? "–" : eurGenau(auftragEur)}</span><span>heute: {eurGenau(heuteEur)}</span><span>Grenze je Auftrag: {eurText(einstellungen.grenzen.jeAuftragEur)}</span>
     </div>
 
     <details className="cl-protokoll" data-claude-protokoll>
@@ -337,7 +350,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       {!letzter ? <p className="fine-print">Noch kein Auftrag.</p> : <>
         <ProtokollZeilen e={letzter}/>
         {protokoll.length > 1 && <details className="cl-frueher"><summary>Frühere Aufträge ({protokoll.length - 1})</summary>
-          <ul className="cl-liste">{protokoll.slice(1, 21).map((e) => <li key={e.id}>{zeit(e.zeit)} · {e.modus === "offen" ? "offen" : "Maske"} · {e.schritte.reduce((a, s) => a + s.gelesen.filter((g) => g.art === "unterlage").length, 0)} gelesen · {eurText(e.eur)}</li>)}</ul></details>}
+          <ul className="cl-liste">{protokoll.slice(1, 21).map((e) => <li key={e.id}>{zeit(e.zeit)} · {e.modus === "offen" ? "offen" : "Maske"} · {e.schritte.reduce((a, s) => a + s.gelesen.filter((g) => g.art === "unterlage").length, 0)} gelesen · {eurGenau(e.eur)}</li>)}</ul></details>}
         <button type="button" className="cl-knopf" onClick={() => { protokollLeeren(); setProtokoll([]); }} data-claude-protokoll-leeren>Protokoll leeren</button>
       </>}
     </details>
@@ -362,6 +375,15 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
 }
 
 /** Karte zu einem Vorschlag von Claude. Erst „Bestätigen“ ändert etwas; danach gibt es „Rückgängig“. */
+/** „Claude rechnet“ – groß und dort, wo gleich die Antwort steht (Klaus 01.12.2026, Gerätetest: der kleine Text war nicht zu sehen).
+ *  Drei drehende Punkte und die laufende Zeit; sagt Vorlesern einmal Bescheid, nicht jede Sekunde. */
+function Rechnet() {
+  const [s, setS] = useState(0);
+  useEffect(() => { const start = Date.now(); const t = setInterval(() => setS(Math.floor((Date.now() - start) / 1000)), 500); return () => clearInterval(t); }, []);
+  return <div className="cl-rechnet" role="status" aria-label="Claude rechnet" data-claude-laeuft>
+    <i className="cl-punkte gross" aria-hidden="true"><b></b><b></b><b></b></i><span>Claude rechnet … <span className="cl-sek" aria-hidden="true">{s} s</span></span></div>;
+}
+
 function VorschlagKarte({ b, gesperrt, kannZurueck, onJa, onNein, onZurueck }: {
   b: Extract<Beitrag, { art: "vorschlag" }>; gesperrt: boolean; kannZurueck: boolean; onJa: () => void; onNein: () => void; onZurueck: () => void;
 }) {
@@ -419,7 +441,7 @@ function ProtokollZeilen({ e }: { e: ProtokollEintrag }) {
       {texte.length > 0 && <details data-claude-p-text><summary>Text ansehen</summary>{texte.map((x, i) => <pre key={i} className="cl-hinaus">{x.hinaus}</pre>)}</details>}</li>
     {s.gesperrt.length > 0 && <li className="cl-halt" data-claude-p-gesperrt>Nicht hinausgegangen: {s.gesperrt.map((g) => `„${g.titel}“ (${g.grund})`).join(" · ")}</li>}
     <li data-claude-p-vorschlaege>Vorschläge: {e.vorschlaege} · geändert: {e.geaendert?.length ? e.geaendert.join(" · ") : "nichts"}</li>
-    <li data-claude-p-kosten>Modell und Kosten: {PREISE[e.modell]?.name || e.modell} · {e.kosten.aufrufe} {e.kosten.aufrufe === 1 ? "Anfrage" : "Anfragen"} · {zahl(e.kosten.ein + e.kosten.cacheLesen + e.kosten.cacheSchreiben)} Token hinein, {zahl(e.kosten.aus)} heraus · {eurText(e.eur)}{e.kosten.sicher ? "" : " (Modell ohne Preis in der Liste, hoch angesetzt)"}</li>
+    <li data-claude-p-kosten>Modell und Kosten: {PREISE[e.modell]?.name || e.modell} · {e.kosten.aufrufe} {e.kosten.aufrufe === 1 ? "Anfrage" : "Anfragen"} · {zahl(e.kosten.ein + e.kosten.cacheLesen + e.kosten.cacheSchreiben)} Token hinein, {zahl(e.kosten.aus)} heraus · {eurGenau(e.eur)}{e.kosten.sicher ? "" : " (Modell ohne Preis in der Liste, hoch angesetzt)"}</li>
     {e.meldung && <li>{e.meldung}</li>}
   </ul>;
 }

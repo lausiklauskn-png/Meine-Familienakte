@@ -40,8 +40,8 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   unsichtbare Zeichen, versteckter Text → geht nicht hinaus; ohne Liste „ungeprüft“ → geht nicht hinaus), `lib/claude-akte.ts`
   (Suche über `family-search`, Kennungen U1 … je Gespräch, Gesundheit gesperrt), `app/claude-werkzeuge.ts` (Prüfkern `dateiPruefen` muss
   „sauber“ melden; PDF: die ersten 10 Seiten, höchstens 40.000 Zeichen), `app/claude-bote.ts` (**einziger Netzweg**, fragt den
-  Internetschalter), `app/claude-speicher.ts` (Schlüssel und Protokoll verschlüsselt; Basic, Demo, gesperrter Tresor: nur für die Sitzung).
-- **Regeln:** K1 schreibt nichts in die Akte. „offen“ gilt für einen Auftrag. Der Schlüssel steht in keiner Meldung und in keinem
+  Internetschalter), `app/claude-speicher.ts` (Schlüssel und Protokoll verschlüsselt; Basic und Demo: nur für die Sitzung; seit 2.28.91 bleibt der Schlüssel in der Pro-App auch bei gesperrtem Tresor, siehe oben).
+- **Regeln:** K1 schreibt nichts in die Akte. „offen“ galt bis 2.28.90 für einen Auftrag, seit 2.28.91 bleibt die Wahl (siehe oben). Der Schlüssel steht in keiner Meldung und in keinem
   Protokoll. Antworten werden nicht gespeichert; das Protokoll hält, was hinausging (Zahlen, Platzhalter, Kosten), höchstens 50 Aufträge.
 - Proben: `run-claudekern-tests` 66, `run-claude-akte-tests` 15 (beide in `npm run build`/`check`), UI `claude-chat` 13 (Anthropic
   gestellt, Beispielfamilie), `claude-schluessel` 6. Gegenproben von Hand: Kern 22/22, Akte 8/8 rot; UI 3 von 4 (der Internetschalter ist
@@ -92,8 +92,38 @@ ziehen … Vollbild“, „so klein, dass man nur noch das Spracheingabefeld hat
 - Probe UI `ki-fenster-fliegend` 11 (ziehen, Grenzen, gemerkter Platz, Vollbild, Maß, klein mit Frage/Vorschlag/Rückfrage, Knopf
   versetzen, Finger am Handy). Am Gerät ungeprüft. Gilt nur für dieses Fenster; die übrigen Dialoge der Akte sind unverändert.
 
+**Gerätetest am Tablet, Eil-Korrektur 2.28.91 (Klaus 01.12.2026 abends, erster Lauf von „Direkt mit Claude“ mit echtem Schlüssel in
+2.28.89/2.28.90; Ausgabe auf Klaus' Wort: „es geht sofort, ich will ja weiter testen“):**
+- **Die Wahl „durch die Maske“ / „offen“ bleibt, bis man sie umstellt** – auch nach dem Abschicken, nach dem Schließen des Fensters und
+  nach einem Neustart (`modusLesen`/`modusSchreiben` in `app/claude-speicher.ts`, je Gerät `familienakte-claude-modus-v1`; ab Werk Maske).
+  Ersetzt Klaus' frühere Antwort „jeder Auftrag beginnt mit Maske“ (er am Gerät: „Blödsinn … die Auswahl muss auch offen bleiben“).
+  Gesundheit bleibt je Auftrag nach Ja.
+- **✦-Fenster und ✦-Knopf immer oben:** beide hängen jetzt direkt am `<body>` (Portal in `app/ki-auftrag-dialog.tsx`, `KiKnopf` in
+  `app/fliegend.tsx`), Ebene 1050/1040 – über Vollbild-Rahmen (Postfach, Discovery: 90), „Ausfüllen“ (90), Vorschau (110) und den
+  Dialogen (120/130); darunter bleiben nur Hinweisblasen, Pseudo-Vollbild und die Abmeldeseite. Vorher verdeckte das offene Postfach beide.
+- **Der Schlüssel bleibt auf dem Gerät, auch nach einem Update:** in der Pro-App liegt er verschlüsselt im Speicher der App, mit einem
+  Geheimnis dieses Geräts (`familienakte_claude_geraet_v1`, Paket `k: "geraet"`), nicht mehr hinter dem Pro-Tresor (Klaus: der Schlüssel war
+  nach dem Update weg; „hier ist es gar nicht nötig“). Eine Ablage von 2.28.89/90 (Geheimnis der Profile) wird beim ersten Lesen umgezogen;
+  ist der Tresor dafür gesperrt, steht „Tresor entsperren“ direkt am Hinweis (`proTresor.entsperren()`). Schutz = der eigene Speicher der
+  App. Das Protokoll hängt weiter am Geheimnis der Profile. Basic und Demo: weiter nur bis zum Schließen.
+- **„Claude rechnet“ groß:** drei drehende Punkte (34 px) mit laufender Zeit im Gespräch an der Stelle der kommenden Antwort (`Rechnet` in
+  `app/claude-chat.tsx`, `.cl-rechnet`), im kleinen Fenster Punkte in der Stand-Zeile (Klaus: der kleine Text war nicht zu sehen).
+- **Beträge unter 10 Cent mit drei Stellen** (`eurGenau`): jeder Auftrag stand aufgerundet mit „0,01 €“ da, die Tagessumme zählte die genauen
+  Beträge – zwölf Aufträge und „heute: 0,04 €“ sahen falsch gerechnet aus. Gerechnet wurde richtig; die Grenzen zeigen weiter zwei Stellen.
+- **Erster echter Lauf:** Klaus hat am 01.12. abends mit eigenem Schlüssel am Tablet gefragt (Opus 5.5 und Haiku 5.5, Maske und offen,
+  Gesundheit gesperrt) – „Direkt mit Claude“ läuft gegen die echte Schnittstelle. Mail-Werkzeuge (2.28.90) am Gerät noch nicht bestätigt.
+- Datenschutzseite: der Satz zu „offen“ und zum Ablageort des Schlüssels ist nachgezogen (Klaus' Blick offen).
+- Proben: UI `claude-chat` 14 (Wahl bleibt), `ki-fenster-fliegend` 13 (2 neu: immer oben, gemessen gegen sechs Ebenen; „Claude rechnet“ groß), `claude-schluessel` 7
+  (gesperrt lesbar, Umzug nach „Tresor entsperren“), dazu `claude-vorschlag`, `claude-post`, `claude-mail`, `ki-weg` grün.
+- **Klaus' Sammlung für die Fassung danach (nicht gebaut):** Bilder per Einfügen oder Hineinziehen ins ✦-Fenster (gehen unverdeckt, mit
+  Hinweis) · kurzer Weg vom ✦-Fenster zur Spracherkennung „Auf dem Gerät“ (Claudes Schnittstelle nimmt keine Sprache an; Google soll nicht
+  anspringen) · Claude kennt, was gerade offen ist (Unterlage in der Vorschau, in „Ausfüllen“, in Workflow PDF, die offene Mail) und schlägt
+  vor „in Workflow PDF öffnen“ / „in eine E-Mail legen“ und springt nach dem Tipp dorthin · der Datei-Organizer ist in der Familienakte nicht
+  eingebaut (nur sein Sortier-Kern) · dasselbe Werkzeug als ein Co-Pilot in der Privaten Akte: Brief dort
+  `docs/BRIEF_SITZUNG_2026-12-02_MIT-KI-ARBEITEN-COPILOT.md`.
+
 **„Gibt es Post?“ (V1) und Mail (K3) im ✦-Fenster (Klaus 01.12.2026: „Danach bitte K3 und V1 bauen“; PR #276, Fassung **2.28.90** –
-Ausgabe auf Klaus' Wort 01.12.: „Wenn alles grün ist, bitte mergen und ausgeben“; nächste 2.28.91):**
+**veröffentlicht 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.90.json`, nicht erneut auslösen**):**
 - **Kern** (`lib/claudekern/`): drei weitere lesende Werkzeuge – `post_nachsehen` (Eingang), `mail_suchen`, `mail_lesen` (Postfach) – und
   zwei weitere Vorschläge – `post_vorschlagen` (Eingang ablegen mit Bereich, Person, Frist – oder aussortieren) und `mail_vorschlagen`
   (Entwurf einer E-Mail). Die Liste ist fest: sechs lesende, fünf Vorschläge. **Es gibt kein Werkzeug, das sendet, ablegt oder löscht.**
@@ -507,9 +537,9 @@ Windows (Java-Engine von Private Brain Pro) noch nicht gebaut.
   (2.28.35, `docs/landkarte/`), Landkarte der App mit **Stand je Kasten in `lib/app-stand.ts` – bei jeder Fassung eintragen** (2.28.36),
   Hilfe-Themen als Bild, Vorschaufenster (2.28.37), Listenzeilen mit `KnopfLeiste`, Kopfleiste (2.28.38).
   Proben-Hinweise: `step()` wertet einen zurückgegebenen Text als grün, deshalb `soll()`; Seitentitel sind keine Sprungziele.
-- **Fassungen und Nachweise:** `docs/VEROEFFENTLICHUNG-<fassung>.json` für 2.28.89, 2.28.88, 2.28.87, 2.28.86, 2.28.85, 2.28.84, 2.28.82, 2.28.81, 2.28.80, 2.28.79, 2.28.78, 2.28.77, 2.28.76, 2.28.74, 2.28.71, 2.28.70, 2.28.69, 2.28.68, 2.28.67, 2.28.66, 2.28.65, 2.28.64, 2.28.61, 2.28.60, 2.28.59, 2.28.58, 2.28.57, 2.28.56, 2.28.55, 2.28.54, 2.28.53, 2.28.52, 2.28.51, 2.28.49, 2.28.48, 2.28.39 … 2.28.22
+- **Fassungen und Nachweise:** `docs/VEROEFFENTLICHUNG-<fassung>.json` für 2.28.90, 2.28.89, 2.28.88, 2.28.87, 2.28.86, 2.28.85, 2.28.84, 2.28.82, 2.28.81, 2.28.80, 2.28.79, 2.28.78, 2.28.77, 2.28.76, 2.28.74, 2.28.71, 2.28.70, 2.28.69, 2.28.68, 2.28.67, 2.28.66, 2.28.65, 2.28.64, 2.28.61, 2.28.60, 2.28.59, 2.28.58, 2.28.57, 2.28.56, 2.28.55, 2.28.54, 2.28.53, 2.28.52, 2.28.51, 2.28.49, 2.28.48, 2.28.39 … 2.28.22
   (2.28.50 ausgegeben, aber ohne eigenen Nachweis; 2.28.40–2.28.47 waren Zwischenstände). Keine davon erneut ausgeben;
-  **nächste freie Fassung 2.28.91** (2.28.90 = „Gibt es Post?“ und Mail im ✦-Fenster, Ausgabe auf Klaus' Wort 01.12.; 2.28.89 = Direkt mit Claude, Vorschläge, ✦-Fenster schwebend, ausgegeben 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.89.json`, auch am Release `v2.28.89`; 2.28.88 = Mail-Teil nachgezogen: „Alle Postfächer“, gelöschte Mails, neue Maske, ausgegeben 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.88.json`, auch am Release `v2.28.88`; 2.28.87 = Whisper und gemeinsame Ablage, ausgegeben 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.87.json`, auch am Release `v2.28.87`; 2.28.86 = Mail lesbar, keine Abdeckung, ausgegeben 30.11. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.86.json`; 2.28.85 = E-Mail in der Akte und „App ändern“, ausgegeben 30.11. Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.85.json`, auch am Release `v2.28.85`; 2.28.84 = Organizer-Sortierung fertig ablegen, Pro-Tresor vom Datei-Organizer, ausgegeben 30.11. Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.84.json`, auch am Release `v2.28.84`; 2.28.83 = große KI in Teilen zu 20, Ausgabe auf Klaus' Wort 30.11.; 2.28.82 = Maske korrigiert, Firmen/Berufe kein Leck beim KI-Sortieren, ausgegeben 29.11. abends Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.82.json`, auch am Release `v2.28.82`; 2.28.81 = fehlende nachfordern, Übernommenes fertig „von KI“, KI-Fenster kompakt, ausgegeben 29.11. Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.81.json`, auch am Release `v2.28.81`; 2.28.80 = ein Weg zur KI, ausgegeben 29.11. Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.80.json`, auch am Release `v2.28.80` für den Pro-Marktplatz; 2.28.79 = Symbole Pro dunkel/Basic hell, 26.11.; 2.28.78 = Diktat in Workflow PDF, 24.11.; 2.28.77 = HTML-Dateien, 21.11.; 2.28.76 = Kalender je Person und flacher Fuß, 20.11.) (2.28.62 und 2.28.63 nie ausgegeben). **Klaus 11.11.: nicht nach jedem Umbau veröffentlichen** – Änderungen
+  **nächste freie Fassung 2.28.92** (2.28.91 = Eil-Korrektur aus dem Gerätetest: Wahl Maske/offen bleibt, ✦ immer oben, Schlüssel bleibt auf dem Gerät, Ausgabe auf Klaus' Wort 01.12.; 2.28.90 = „Gibt es Post?“ und Mail im ✦-Fenster, ausgegeben 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.90.json`, auch am Release `v2.28.90`; 2.28.89 = Direkt mit Claude, Vorschläge, ✦-Fenster schwebend, ausgegeben 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.89.json`, auch am Release `v2.28.89`; 2.28.88 = Mail-Teil nachgezogen: „Alle Postfächer“, gelöschte Mails, neue Maske, ausgegeben 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.88.json`, auch am Release `v2.28.88`; 2.28.87 = Whisper und gemeinsame Ablage, ausgegeben 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.87.json`, auch am Release `v2.28.87`; 2.28.86 = Mail lesbar, keine Abdeckung, ausgegeben 30.11. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.86.json`; 2.28.85 = E-Mail in der Akte und „App ändern“, ausgegeben 30.11. Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.85.json`, auch am Release `v2.28.85`; 2.28.84 = Organizer-Sortierung fertig ablegen, Pro-Tresor vom Datei-Organizer, ausgegeben 30.11. Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.84.json`, auch am Release `v2.28.84`; 2.28.83 = große KI in Teilen zu 20, Ausgabe auf Klaus' Wort 30.11.; 2.28.82 = Maske korrigiert, Firmen/Berufe kein Leck beim KI-Sortieren, ausgegeben 29.11. abends Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.82.json`, auch am Release `v2.28.82`; 2.28.81 = fehlende nachfordern, Übernommenes fertig „von KI“, KI-Fenster kompakt, ausgegeben 29.11. Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.81.json`, auch am Release `v2.28.81`; 2.28.80 = ein Weg zur KI, ausgegeben 29.11. Android, Windows, PWA, Nachweis `docs/VEROEFFENTLICHUNG-2.28.80.json`, auch am Release `v2.28.80` für den Pro-Marktplatz; 2.28.79 = Symbole Pro dunkel/Basic hell, 26.11.; 2.28.78 = Diktat in Workflow PDF, 24.11.; 2.28.77 = HTML-Dateien, 21.11.; 2.28.76 = Kalender je Person und flacher Fuß, 20.11.) (2.28.62 und 2.28.63 nie ausgegeben). **Klaus 11.11.: nicht nach jedem Umbau veröffentlichen** – Änderungen
   sammeln, Proben laufen lassen, gesammelt als eine Fassung ausgeben (ersetzt „jede neue Funktion gleich ausgeben“ vom 06.11.).
   Neue Fassung oben in `lib/fassungen.ts` eintragen. Die Versionszeile zeigt die technische Fassung aus `package.json`;
   `APP_VERSION` 2.28.1 in `app/health-portal.tsx` bleibt interner Prüf-, Hilfe- und Changelog-Stand.

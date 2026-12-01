@@ -105,6 +105,26 @@ try {
     soll(gross.x >= 0 && gross.y >= 0 && gross.x + gross.w <= DESKTOP.viewport.width && gross.y + gross.h <= DESKTOP.viewport.height, gross);
     return soll((await dlg.getAttribute("data-ki-stufe")) === "normal" && /84,17/.test(await dlg.locator("[data-claude-antwort] .cl-text").innerText()), "Gespräch fehlt nach dem Aufklappen");
   });
+  await step("Claude rechnet: drei große drehende Punkte mit Zeit an der Stelle der Antwort; klein: Punkte in der Zeile (Klaus 01.12., Gerätetest)", async () => {
+    let los; const warten = new Promise((r) => { los = r; });
+    buch.drehbuch = async () => { await warten; return antwort([text("Fertig gerechnet.")]); };
+    await dlg.locator("[data-claude-frage-feld]").fill("Rechne bitte nach."); await dlg.locator("[data-claude-senden]").click();
+    const anzeige = dlg.locator("[data-claude-laeuft]"); await anzeige.waitFor();
+    const m = await anzeige.evaluate((e) => { const p = e.querySelector(".cl-punkte"), b = p.getBoundingClientRect(), s = getComputedStyle(e), ps = getComputedStyle(p);
+      // „an der Stelle der Antwort“: nach der Anzeige steht im Gespräch kein Text mehr, davor die eigene Frage.
+      let n = e.nextElementSibling, danach = ""; while (n) { danach += n.innerText || ""; n = n.nextElementSibling; }
+      return { punkte: p.querySelectorAll("b").length, breite: Math.round(b.width), schrift: parseFloat(s.fontSize), dreht: ps.animationName, dauer: ps.animationDuration, amEnde: !danach.trim() && /Rechne bitte nach/.test(e.previousElementSibling?.innerText || ""), text: e.innerText }; });
+    soll(m.punkte === 3 && m.breite >= 30 && m.schrift >= 16 && m.dreht !== "none" && m.amEnde && /Claude rechnet/.test(m.text), m);
+    await page.waitForFunction(() => /[1-9]\d* s/.test(document.querySelector("[data-claude-laeuft]")?.textContent || ""), null, { timeout: 5000 });
+    await dlg.locator('[data-ki-stufe-knopf="klein"]').click();
+    const zeile = dlg.locator("[data-claude-stand]"); await zeile.waitFor();
+    soll(/Claude rechnet/.test(await zeile.innerText()) && (await zeile.locator(".cl-punkte b").count()) === 3 && (await zeile.locator(".cl-punkte").isVisible()), "klein: keine Punkte in der Zeile");
+    los();
+    await zeile.filter({ hasText: "Fertig gerechnet" }).waitFor();
+    soll(!(await zeile.locator(".cl-punkte").count()), "Punkte drehen nach der Antwort weiter");
+    await dlg.locator('[data-ki-stufe-knopf="normal"]').click();
+    return soll(!(await dlg.locator("[data-claude-laeuft]").count()), "Anzeige bleibt nach der Antwort stehen");
+  });
   await step("Klein: braucht Claude ein Ja (Gesundheit), klappt das Fenster von selbst auf; ein Vorschlag meldet sich in der Zeile", async () => {
     await dlg.locator('[data-ki-stufe-knopf="klein"]').click(); await page.locator("[data-claude-klein]").waitFor();
     let v = buch.anfragen.length;
@@ -137,6 +157,36 @@ try {
     const wieder = await box(fab);
     soll(Math.abs(wieder.x - rand.x) <= 2 && Math.abs(wieder.y - rand.y) <= 2, { rand, wieder });
     await fab.click(); await dlg.waitFor(); return "Tipp öffnet weiter";
+  });
+  await step("Immer oben: Knopf und Fenster liegen über Vollbild-Rahmen (Postfach) und über jedem anderen Dialog (Klaus 01.12., Gerätetest)", async () => {
+    // Gemessen wird mit den echten Ebenen der Akte: je eine Fläche mit der Klasse des Rahmens bzw. Dialogs über die ganze Seite gelegt,
+    // dann gefragt, was an der Stelle von Knopf und Fensterkopf oben liegt. Selbst-Riegel: die Fläche deckt die Seite wirklich zu.
+    const EBENEN = ["pro-verbund-rahmen", "af-backdrop", "file-viewer-backdrop", "page-dialog-backdrop", "intake-choice-backdrop", "modal-backdrop"];
+    const messen = (was) => page.evaluate(([klassen, sel]) => {
+      const ziel = document.querySelector(sel); const b = ziel.getBoundingClientRect();
+      const x = b.left + Math.min(b.width / 2, 24), y = b.top + Math.min(b.height / 2, 14);
+      const aus = [];
+      for (const k of klassen) {
+        const d = document.createElement("div"); d.className = k; d.style.position = "fixed"; d.style.inset = "0"; document.body.appendChild(d);
+        const oben = document.elementFromPoint(x, y);
+        // Riegel: irgendwo abseits von Knopf und Fenster liegt die Fläche oben (sonst mäße die Zeile nichts).
+        let deckt = false;
+        for (const [px, py] of [[6, 6], [innerWidth / 2, 6], [6, innerHeight / 2], [innerWidth - 6, 6]]) { const e = document.elementFromPoint(px, py); if (e === d) deckt = true; }
+        aus.push({ k, oben: Boolean(oben && (oben === ziel || ziel.contains(oben))), deckt });
+        d.remove();
+      }
+      return aus;
+    }, [EBENEN, was]);
+    if (await dlg.isVisible()) await dlg.locator("[data-ki-schliessen], .modal-head button[aria-label='Schließen']").first().click().catch(() => {});
+    const amBody = async (sel) => page.evaluate((s2) => { const e = document.querySelector(s2); return Boolean(e && (e.parentElement === document.body || e.closest(".modal-backdrop")?.parentElement === document.body)); }, sel);
+    const knopf = await messen(".ki-fab");
+    soll(knopf.every((e) => e.deckt), `Riegel: Fläche deckt nicht ${JSON.stringify(knopf.filter((e) => !e.deckt))}`);
+    soll(knopf.every((e) => e.oben), `Knopf verdeckt von ${knopf.filter((e) => !e.oben).map((e) => e.k).join(", ")}`);
+    soll(await amBody(".ki-fab"), "Knopf hängt nicht am <body>");
+    if (!(await dlg.isVisible())) { await fab.click(); await dlg.waitFor(); }
+    const fenster = await messen("[data-ki-weg] .modal-head");
+    soll(fenster.every((e) => e.oben), `Fenster verdeckt von ${fenster.filter((e) => !e.oben).map((e) => e.k).join(", ")}`);
+    return soll(await amBody("[data-ki-weg]"), "Fenster hängt nicht am <body>");
   });
   await step("Keine Seitenfehler", async () => !errors.filter((e) => !/favicon|ERR_|net::/i.test(e)).length || errors.slice(0, 2).join(" | "));
 
