@@ -27,7 +27,32 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
   Pin-Gegenprobe (ein Byte) rot. Am Tab S6 nicht gemessen.
 - Signierter Bau ohne Veröffentlichen: `android-release.yml` mit `nur_anhang = ja` (kein Tag, kein Release, kein Server; APK als Lauf-Anhang).
 
-**Plan Claude-Zugang (Klaus 01.12.2026, nur Plan, nichts gebaut):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
+**Direkt mit Claude (K1, Bausitzung 01.12.2026; PR #274 Entwurf, nicht ausgegeben, Fassung nicht erhöht – wäre 2.28.89):**
+- ✦ „Mit KI arbeiten“ hat oben zwei Hälften: „Kopieren und einfügen“ (wie bisher, Vorgabe) und „✦ Direkt mit Claude“ (eigener
+  API-Schlüssel, `app/claude-chat.tsx`, nach der Vorschau `docs/vorschau/sternchen-fenster-claude.html`; Bilder der gebauten Fassung
+  `docs/vorschau/direkt-mit-claude-k1/`). Klaus' Antworten F1–F3, F9, F10 stehen im Plan („Entschieden für K1“).
+- **Kern** `lib/claudekern/` (ohne DOM, ohne Netz; für Private Brain Pro gedacht, K7/V2): `lauf.ts` (ein Auftrag: Frage durch die Maske,
+  Werkzeuge, jedes Stück durch Prüfliste und Maske, Grenzen mit Rückfrage, Protokoll; bei Abbruch wird das Gespräch zurückgesetzt),
+  `werkzeuge.ts` (`suchen`, `unterlage_lesen`, `uebersicht` – nur lesend, Eingabe wird selbst geprüft), `kosten.ts` (Preise Stand
+  03.11.2026, 1 $ zählt wie 1 €, Grenzen ab Werk 0,50 € je Auftrag und 5 € je Tag), `schluessel.ts` (AES-GCM, HKDF aus dem Geheimnis
+  der Profile). SDK `@anthropic-ai/sdk` 1.15.0, Modell ab Werk `claude-opus-5-5` (wählbar Sonnet 5.5, Haiku 5.5), Strom, adaptives Denken.
+- **Anschluss** `lib/claude-tor.ts` (Maske der Akte, Stellen lesbar, Rückweg-Prüfung; Prüfliste `pruefer-mail.js`: KI-Anweisung,
+  unsichtbare Zeichen, versteckter Text → geht nicht hinaus; ohne Liste „ungeprüft“ → geht nicht hinaus), `lib/claude-akte.ts`
+  (Suche über `family-search`, Kennungen U1 … je Gespräch, Gesundheit gesperrt), `app/claude-werkzeuge.ts` (Prüfkern `dateiPruefen` muss
+  „sauber“ melden; PDF: die ersten 10 Seiten, höchstens 40.000 Zeichen), `app/claude-bote.ts` (**einziger Netzweg**, fragt den
+  Internetschalter), `app/claude-speicher.ts` (Schlüssel und Protokoll verschlüsselt; Basic, Demo, gesperrter Tresor: nur für die Sitzung).
+- **Regeln:** K1 schreibt nichts in die Akte. „offen“ gilt für einen Auftrag. Der Schlüssel steht in keiner Meldung und in keinem
+  Protokoll. Antworten werden nicht gespeichert; das Protokoll hält, was hinausging (Zahlen, Platzhalter, Kosten), höchstens 50 Aufträge.
+- Proben: `run-claudekern-tests` 66, `run-claude-akte-tests` 15 (beide in `npm run build`/`check`), UI `claude-chat` 13 (Anthropic
+  gestellt, Beispielfamilie), `claude-schluessel` 6. Gegenproben von Hand: Kern 22/22, Akte 8/8 rot; UI 3 von 4 (der Internetschalter ist
+  doppelt gesichert: `claude-bote` und das Tor in `native-network.js`).
+- **Benannte Grenzen:** nie gegen die echte Schnittstelle und nie am Gerät gelaufen (kein Schlüssel in der Sitzung), Kosten nicht
+  gemessen · die Maske verdeckt in der Beispiel-Abrechnung zu viel (auch die Hausverwaltung) · der Chat nimmt das Profil aus der Akte,
+  nicht die festen Platzhalter der Maske-Profile · „offen“ schickt Text, keine Bilder/PDFs · nur Wortsuche · Gespräch nicht gespeichert ·
+  ohne Antwort greift der Rückfall des Anbieters auf ein anderes Modell (`fallbacks: "default"`, nicht bei Haiku) · Landkarte, Hilfe,
+  `lib/app-stand.ts`, `lib/fassungen.ts` nicht nachgezogen · Datenschutzseite trägt eine neue Zeile (Klaus' Ja offen).
+
+**Plan Claude-Zugang (Klaus 01.12.2026; K1 gebaut, siehe oben):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
 (Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor),
 dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Große Dateien: verschlüsseltes Lager als Release-Anhang in einem privaten Repo. Daten nie unverschlüsselt in ein Repo, Schlüssel nie in ein Repo. Kurze Wege für Mail über das ✦-Fenster (M1–M4). Entschieden: zuerst der API-Schlüssel; Vorschau `docs/vorschau/sternchen-fenster-claude.html` (Klaus 01.12.: „passt so“). Dazu (letzte Idee): Familienakte und Private Brain Pro bekommen die API-Variante, verbunden über das gemeinsame Postfach im Pro-Tresor („Gibt es Post?“), Brief an die Bausitzung aus „App ändern“. [Plan mit Stufen K0–K7, M1–M4, M3a, V1–V4, S0–S3, L1–L2 und Fragen F1–F10](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md); Abschluss und Startauftrag: `BRIEF_ABSCHLUSS_2026-12-01_PLAN-CLAUDE-ZUGANG.md`.
 

@@ -313,7 +313,24 @@ die niemand anhält – darum ein Deckel je Tag (F9), auch wenn der Preis sonst 
 | L1 | Lager: verschlüsselte Vollsicherung als Release-Anhang in einem privaten Repo; Claude holt, entschlüsselt, arbeitet, gibt ein Paket zurück | eine Sitzung mit erfundenen Daten |
 | L2 | Paket-Fähnchen (Klaus 01.12.: „so ähnlich wie das Fähnchen“): die Akte sieht im Lager nach, ob ein Paket von „Claude“ für dieses Gerät da ist, zeigt ein Fähnchen, ein Tipp öffnet die Vorschau von „Paket einlesen“; ebenso legt sie ihr eigenes Paket dort ab. Braucht in der App einen auf dieses eine Repo beschränkten Zugang. Ohne L2 gibt Claude das Paket als Datei im Chat, eingelesen wird von Hand | am Handy |
 
+## Entschieden für K1 (Klaus 01.12.2026, Bausitzung)
+
+- **F1 Gesundheit:** gesperrt; je Auftrag nach einem Ja frei (die App fragt mit dem Namen der Unterlage).
+- **F2 Schalter:** jeder Auftrag beginnt mit der Maske; „offen“ gilt für einen Auftrag.
+- **F3 und F9 Deckel:** beide Grenzen, ab Werk 0,50 € je Auftrag und 5 € je Tag, in den Einstellungen änderbar. Ist eine erreicht,
+  hält Claude an und fragt.
+- **F10 Brief an die Bausitzung:** von Hand über „Teilen“ (V4 später).
+
+**Gebaut als K1 (nicht ausgegeben):** siehe `CLAUDE.md`, Abschnitt „Direkt mit Claude (K1)“. Benannte Abweichungen vom Plan:
+- Preise: eigene Liste im Kern (`lib/claudekern/kosten.ts`, Stand 03.11.2026) statt der Liste aus KimHub – dort fehlen die Modelle 5.5.
+- Schlüssel: verschlüsselt mit dem Geheimnis der Profile (wie die Zuordnung der Pseudo-Aufträge) statt eines eigenen Passworts je
+  Besuch – am Handy kein zweites Passwort; ist der Tresor gesperrt, ist auch der Schlüssel nicht lesbar.
+- „Kurze Wege“ (M1–M4) und die Vorschlags-Karten aus der Vorschau gehören zu K2/K3 und fehlen in K1.
+
 ## Offene Fragen an Klaus
+
+(F1–F3, F9, F10 sind oben entschieden.)
+
 
 - **F1 Gesundheit.** Heute gilt „kein KI-Weg bei Gesundheit“ (`isSensitiveHealthText`). Bleibt das, oder entscheidet auch dort der
   Schalter „offen / Maske“? Vorschlag: bleibt gesperrt, bis Klaus es je Auftrag freigibt.

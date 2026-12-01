@@ -154,7 +154,7 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div className="modal edit-dialog ki-dialog" role="dialog" aria-modal="true" aria-labelledby="ki-title" data-ki-weg>
     <div className="modal-head"><div><span className="ui-heading-help"><h2 id="ki-title">Mit KI arbeiten</h2><InfoPopover label="Mit KI arbeiten erklären" text="Du schreibst oder sprichst deinen Wunsch und nimmst Unterlagen dazu. Namen, Anschriften und Nummern werden zu Platzhaltern, Firmen und Stellen bleiben lesbar. Ein Tipp auf die KI kopiert den Auftrag und öffnet die Seite. Die Antwort fügst du hier ein; die echten Angaben kommen nur auf diesem Gerät zurück. „KI fragt erst nach“: antworte dort mit den Platzhaltern, nicht mit Namen."/></span><span className="ki-seite">Seite: <strong>{seite}</strong></span></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
 
-    <div className="ki-zeile" role="radiogroup" aria-label="Weg zur KI" data-ki-weg-wahl>
+    <div className="ki-weg-wahl" role="radiogroup" aria-label="Weg zur KI" data-ki-weg-wahl>
       <button type="button" role="radio" aria-checked={weg === "kopieren"} className={`ki-wahl ${weg === "kopieren" ? "aktiv" : ""}`} onClick={() => wegSetzen("kopieren")} data-ki-weg-knopf="kopieren">Kopieren und einfügen</button>
       <button type="button" role="radio" aria-checked={weg === "claude"} className={`ki-wahl ${weg === "claude" ? "aktiv" : ""}`} onClick={() => wegSetzen("claude")} data-ki-weg-knopf="claude">✦ Direkt mit Claude</button>
     </div>
