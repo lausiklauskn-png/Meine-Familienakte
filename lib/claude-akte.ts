@@ -8,6 +8,8 @@ import { familyDocumentSearchText, familyRecordKindLabel, familyRecordSearchText
 import { cockpitRecordLabel } from "./family-cockpit.ts";
 import { isSensitiveHealthText } from "./family-privacy.ts";
 import type { Sperre, Stueck, Vorschlag, WerkzeugErgebnis } from "./claudekern/lauf.ts";
+import { istAdressen } from "./claudekern/werkzeuge.ts";
+import type { CentralIntakeQueueItem } from "./central-intake.ts";
 
 export type AkteDokument = { id: string; originalName: string; titel?: string | null; category?: string | null; documentDate?: string | null; addedAt?: string | null; notes?: string | null; textAuszug?: string | null; aussortiert?: unknown };
 
@@ -25,13 +27,15 @@ export function pruefSperre(p: { stand?: string; funde?: Array<{ name?: string }
   return `ungeprüft${p?.hinweise?.[0] ? ` (${p.hinweise[0]})` : ""}`;
 }
 
-/** Kurze Kennungen für ein Gespräch (U1, U2 …): Claude sieht nie die inneren Nummern der Akte. */
+/** Kurze Kennungen für ein Gespräch (U1, U2 … für Unterlagen, P1 … für Eingänge): Claude sieht nie die inneren Nummern der Akte. */
 export class Kennungen {
   private nachId = new Map<string, string>();
   private nachKennung = new Map<string, string>();
+  private vor: "U" | "P";
+  constructor(vor: "U" | "P" = "U") { this.vor = vor; }
   fuer(id: string): string {
     let k = this.nachId.get(id);
-    if (!k) { k = `U${this.nachId.size + 1}`; this.nachId.set(id, k); this.nachKennung.set(k, id); }
+    if (!k) { k = `${this.vor}${this.nachId.size + 1}`; this.nachId.set(id, k); this.nachKennung.set(k, id); }
     return k;
   }
   id(kennung: string): string | null { return this.nachKennung.get(kennung) || null; }
@@ -141,11 +145,13 @@ export function akteUebersicht(dokumente: AkteDokument[], records: FamilyRecordU
 export type VorschlagBereit =
   | { art: "termin"; docId: string | null; docTitel: string | null }
   | { art: "notiz" }
-  | { art: "einordnen"; docId: string; docTitel: string; bereich: string; alt: string };
+  | { art: "einordnen"; docId: string; docTitel: string; bereich: string; alt: string }
+  | { art: "post"; itemId: string; titel: string; was: "ablegen" | "aussortieren"; bereich: string; person: string; fristTitel: string; fristDatum: string; standVorher: string }
+  | { art: "mail"; bezug: string | null };
 const bereichKern = (b: string) => b.toLocaleLowerCase("de").replace(/&/g, " und ").replace(/[^a-z0-9äöüß]+/g, " ").trim();
 
 /** Prüft einen Vorschlag gegen die Akte. Unbekannte Kennung, unbekannter Bereich, Gesundheit: nicht möglich, mit Grund. */
-export function vorschlagAufloesen(v: Vorschlag, dokumente: AkteDokument[], kennungen: Kennungen, bereiche: string[]): { ok: true; bereit: VorschlagBereit } | { ok: false; grund: string; daten?: string } {
+export function vorschlagAufloesen(v: Exclude<Vorschlag, { art: "post" | "mail" }>, dokumente: AkteDokument[], kennungen: Kennungen, bereiche: string[]): { ok: true; bereit: VorschlagBereit } | { ok: false; grund: string; daten?: string } {
   const finde = (kennung: string) => { const id = kennungen.id(kennung); return id ? dokumente.find((d) => d.id === id && !d.aussortiert) || null : null; };
   const fehlt = (kennung: string) => ({ ok: false as const, grund: `Die Kennung ${kennung} gibt es in diesem Gespräch nicht. Erst mit suchen nachsehen.` });
   if (v.art === "notiz") return { ok: true, bereit: { art: "notiz" } };
@@ -162,4 +168,133 @@ export function vorschlagAufloesen(v: Vorschlag, dokumente: AkteDokument[], kenn
   if (!ziel) return { ok: false, grund: "Diesen Bereich gibt es nicht. Vorhanden sind:", daten: bereiche.join(", ") };
   if (bereichKern(ziel) === bereichKern(d.category || "")) return { ok: false, grund: "Die Unterlage liegt schon in diesem Bereich." };
   return { ok: true, bereit: { art: "einordnen", docId: d.id, docTitel: dokumentTitel(d), bereich: ziel, alt: d.category || "" } };
+}
+
+// ── „Gibt es Post?“ (Stufe V1) ────────────────────────────────────────────────────────────────────────────────────────────
+// Der Eingang der Akte: was hereingekommen und noch nicht abgelegt ist. Claude bekommt je Eingang Kopf und einen kurzen Auszug
+// (durch Prüfliste und Maske im Kern), nie die Datei. Gesundheit und „besonders geschützt“ werden nur gezählt.
+// Die festen Beschriftungen sind mit Absicht einzelne, klein geschriebene Wörter: die Maske hält zwei großgeschriebene Wörter
+// hintereinander für einen Namen („Mögliche Frist“, „Eingang der Akte“) – auch über ein Zeilenende hinweg („… Vermieter“ und
+// darunter „Auszug:“) – und verdeckt sie; Claude sähe dann nur ⟦NAME-n⟧ statt der Beschriftung.
+export type PostEingang = Pick<CentralIntakeQueueItem, "id" | "file" | "status" | "analysis" | "savedDocumentId">;
+export const POST_ZEIGEN = 20, POST_AUSZUG = 300;
+export const POST_GESPERRT = "Gesundheit oder besonders geschützt: wird hier nicht gezeigt";
+export const postWartet = (e: PostEingang) => !e.savedDocumentId && e.status !== "Übernommen" && e.status !== "Nicht übernommen";
+export const postTitel = (e: PostEingang) => (e.analysis?.title && e.analysis.title.trim()) || e.file.name;
+export const postGeschuetzt = (e: PostEingang) => e.analysis?.plan.privacyClass === "besonders geschützt" || e.analysis?.plan.lifeArea === GESUNDHEIT_BEREICH
+  || isSensitiveHealthText(e.file.name, e.analysis?.title, e.analysis?.plan.category, e.analysis?.email?.subject);
+
+/** Werkzeug post_nachsehen. `fach`: Zahl der Übergaben anderer Apps, die im Pro-Tresor noch nicht abgeholt sind; null = nicht lesbar. */
+export function postNachsehen(eingang: PostEingang[], kennungen: Kennungen, bereiche: string[], fach: number | null): WerkzeugErgebnis {
+  const wartend = eingang.filter(postWartet);
+  const stuecke: Stueck[] = [], gesperrt: Sperre[] = [];
+  const kopf = [
+    `wartet im Eingang: ${wartend.length}`,
+    fach === null ? "im Pro-Tresor (Übergaben anderer Apps, noch nicht abgeholt): nicht lesbar, kein Tresor offen" : `im Pro-Tresor (Übergaben anderer Apps, noch nicht abgeholt): ${fach}`,
+    bereiche.length ? `bereiche: ${bereiche.join(", ")}` : "",
+  ];
+  stuecke.push({ kennung: "Eingang", art: "post", titel: "Eingang", text: kopf.filter(Boolean).join("\n") });
+  for (const e of wartend.slice(0, POST_ZEIGEN)) {
+    const kennung = kennungen.fuer(e.id), a = e.analysis;
+    if (postGeschuetzt(e)) { gesperrt.push({ kennung, titel: postTitel(e), grund: POST_GESPERRT }); continue; }
+    if (!a || e.status === "Analyse läuft") { stuecke.push({ kennung, art: "post", titel: postTitel(e), text: "wird noch gelesen, später noch einmal nachsehen" }); continue; }
+    const m = a.email;
+    // Von der vermuteten Frist nur der Tag: der Satz der App dazu („… erst nach Bestätigung anlegen“) sagt Claude nichts.
+    const fristTag = /\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/.exec(a.possibleDeadline || "")?.[0] || "";
+    const zeilen = [
+      `datei: ${a.fileKind}${e.status === "Zurückgestellt" ? " · stand: zurückgestellt" : ""}`,
+      m ? [m.sender ? `von: ${m.sender}` : "", m.subject ? `betreff: ${m.subject}` : "", datum(m.sentAt) ? `gesendet: ${datum(m.sentAt)}` : "", m.attachmentNames.length ? `anhänge: ${m.attachmentNames.length}` : ""].filter(Boolean).join(" · ") : "",
+      datum(a.date) ? `datum der Unterlage: ${datum(a.date)}` : "",
+      a.plan.category ? `vermutet: ${a.plan.category}` : "",
+      a.possibleDeadline ? `frist (vermutet): ${fristTag || kurz(a.possibleDeadline, 120)}` : "",
+      a.contentReadable && a.contentHint.trim() ? `auszug: ${kurz(a.contentHint, POST_AUSZUG)}` : "text nicht gelesen (Scan, Foto oder unbekannte Datei)",
+    ];
+    stuecke.push({ kennung, art: "post", titel: postTitel(e), text: zeilen.filter(Boolean).join("\n") });
+  }
+  if (wartend.length > POST_ZEIGEN) stuecke[stuecke.length - 1] = { ...stuecke[stuecke.length - 1], hinweis: `${wartend.length - POST_ZEIGEN} weitere Eingänge sind nicht gezeigt.` };
+  return { stuecke, gesperrt };
+}
+
+/** Prüft einen Vorschlag zu einem Eingang. Geändert wird hier nichts. Personen: nur Namen, die es in der Akte gibt. */
+export function postVorschlagAufloesen(v: Extract<Vorschlag, { art: "post" }>, eingang: PostEingang[], kennungen: Kennungen, bereiche: string[], personen: string[]): { ok: true; bereit: Extract<VorschlagBereit, { art: "post" }> } | { ok: false; grund: string; daten?: string } {
+  const id = kennungen.id(v.kennung), e = id ? eingang.find((x) => x.id === id) : undefined;
+  if (!e) return { ok: false, grund: `Die Kennung ${v.kennung} gibt es in diesem Gespräch nicht. Erst mit post_nachsehen nachsehen.` };
+  if (!postWartet(e)) return { ok: false, grund: "Dieser Eingang wartet nicht mehr (schon abgelegt oder aussortiert)." };
+  if (postGeschuetzt(e)) return { ok: false, grund: "Gesundheit oder besonders geschützt: solche Eingänge prüft die Person selbst." };
+  const grund = { itemId: e.id, titel: postTitel(e), standVorher: e.status };
+  if (v.was === "aussortieren") return { ok: true, bereit: { art: "post", ...grund, was: "aussortieren", bereich: "", person: "", fristTitel: "", fristDatum: "" } };
+  if (!e.analysis || e.status === "Analyse läuft") return { ok: false, grund: "Dieser Eingang wird noch gelesen. Später noch einmal vorschlagen." };
+  // Erlaubt sind die Bereiche der Akte und der Bereich, den die App für diesen Eingang selbst vermutet (damit legt sie auch von Hand ab).
+  const erlaubt = [...bereiche, ...(e.analysis.plan.category ? [e.analysis.plan.category] : [])];
+  const ziel = erlaubt.find((b) => bereichKern(b) === bereichKern(v.bereich));
+  if (!ziel) return { ok: false, grund: "Diesen Bereich gibt es nicht. Vorhanden sind:", daten: [...new Set(erlaubt)].join(", ") };
+  let person = "";
+  if (v.person) {
+    const gleich = (a: string, b: string) => a.trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
+    person = personen.find((p) => gleich(p, v.person)) || "";
+    if (!person) return { ok: false, grund: "Diese Person gibt es in der Akte nicht. Lass das Feld person leer oder nimm einen Namen aus uebersicht." };
+  }
+  return { ok: true, bereit: { art: "post", ...grund, was: "ablegen", bereich: ziel, person, fristTitel: v.fristTitel, fristDatum: v.fristDatum } };
+}
+
+// ── Mail (Stufe K3) ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// Reine Rechnung auf Kopfzeilen, die die App aus dem Postfach geholt hat (app/claude-mail.ts). Gesucht wird in Absender und Betreff.
+export type MailZeile = { konto: string; kontoName: string; ordner: string; validity: string; uid: number; von: string; betreff: string; datum: number };
+export const MAIL_TREFFER = 10, MAIL_ZEICHEN = 20_000;
+/** Kennungen M1, M2 … für Mails eines Gesprächs. */
+export class MailMerker {
+  private nachOrt = new Map<string, string>();
+  private zeilen = new Map<string, MailZeile>();
+  fuer(z: MailZeile): string {
+    const ort = `${z.konto}\n${z.ordner}\n${z.validity}\n${z.uid}`;
+    let k = this.nachOrt.get(ort);
+    if (!k) { k = `M${this.nachOrt.size + 1}`; this.nachOrt.set(ort, k); }
+    this.zeilen.set(k, z);
+    return k;
+  }
+  zeile(kennung: string): MailZeile | null { return this.zeilen.get(kennung) || null; }
+}
+const tagZeit = (ms: number) => { const d = new Date(ms); return Number.isFinite(ms) && ms > 0 ? `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}` : ""; };
+export const mailAdresse = (von: string) => (/<([^<>\s]+@[^<>\s]+)>/.exec(von)?.[1] || /[^\s<>,;"]+@[^\s<>,;"]+/.exec(von)?.[0] || "").trim();
+export const mailGesundheit = (z: MailZeile) => isSensitiveHealthText(z.betreff, z.von);
+
+/** Werkzeug mail_suchen: alle Wörter müssen in Absender oder Betreff stehen; sonst zählen Mails mit einem Teil der Wörter. Neueste zuerst. */
+export function mailTreffer(zeilen: MailZeile[], frage: string, merker: MailMerker): WerkzeugErgebnis {
+  const woerter = normalizeFamilySearch(frage).split(/\s+/).filter((w) => w.length >= 2);
+  const zahl = (z: MailZeile) => { const t = normalizeFamilySearch(`${z.von} ${z.betreff}`); return woerter.filter((w) => t.includes(w)).length; };
+  const neu = [...zeilen].sort((a, b) => b.datum - a.datum);
+  let treffer = woerter.length ? neu.filter((z) => zahl(z) === woerter.length) : neu, ungefaehr = false;
+  if (!treffer.length && woerter.length > 1) { ungefaehr = true; treffer = neu.map((z) => ({ z, n: zahl(z) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || b.z.datum - a.z.datum).map((x) => x.z); }
+  const stuecke: Stueck[] = [], gesperrt: Sperre[] = [];
+  for (const z of treffer.slice(0, MAIL_TREFFER)) {
+    const kennung = merker.fuer(z);
+    if (mailGesundheit(z)) { gesperrt.push({ kennung, titel: z.betreff || "(ohne Betreff)", grund: GESUNDHEIT_GRUND }); continue; }
+    stuecke.push({ kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", text: [`von: ${z.von}`, tagZeit(z.datum) ? `datum: ${tagZeit(z.datum)}` : "", `postfach: ${z.kontoName}`].filter(Boolean).join(" · ") });
+  }
+  const mehr = Math.max(0, treffer.length - MAIL_TREFFER);
+  const zusatz = [ungefaehr ? "Mit allen Suchwörtern gab es nichts; das sind Mails mit einem Teil der Wörter." : "", mehr ? `${mehr} weitere Mails passen; enger suchen zeigt sie.` : ""].filter(Boolean).join(" ");
+  if (zusatz && stuecke.length) stuecke[stuecke.length - 1] = { ...stuecke[stuecke.length - 1], hinweis: zusatz };
+  return { stuecke, gesperrt, leer: zeilen.length ? "Keine Mail mit diesen Wörtern in Absender oder Betreff. Andere Wörter oder mehr Tage versuchen." : "Im Posteingang liegt in diesem Zeitraum keine Mail." };
+}
+
+/** Der Text einer Mail als Stück für Claude (Kopf, Text, Namen der Anhänge). */
+export function mailStueck(kennung: string, z: MailZeile, text: string, anhaenge: string[]): Stueck {
+  const flach = text.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const gekuerzt = flach.length > MAIL_ZEICHEN;
+  const kopf = [`von: ${z.von}`, tagZeit(z.datum) ? `datum: ${tagZeit(z.datum)}` : "", `postfach: ${z.kontoName}`].filter(Boolean).join(" · ");
+  return { kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", text: [kopf, flach || "(kein lesbarer Text in dieser Mail)", anhaenge.length ? `anhänge: ${anhaenge.slice(0, 20).join(", ")}` : ""].filter(Boolean).join("\n\n"),
+    ...(gekuerzt ? { hinweis: `gekürzt auf ${MAIL_ZEICHEN.toLocaleString("de-DE")} Zeichen` } : {}) };
+}
+
+/** Prüft den Entwurf einer E-Mail. Bei einer Antwort ohne Empfänger setzt die App den Absender der Mail ein. Gesendet wird hier nie. */
+export function mailVorschlagAufloesen(v: Extract<Vorschlag, { art: "mail" }>, merker: MailMerker): { ok: true; vorschlag: Extract<Vorschlag, { art: "mail" }>; bereit: Extract<VorschlagBereit, { art: "mail" }> } | { ok: false; grund: string } {
+  let an = v.an, bezug: string | null = null;
+  if (v.kennung) {
+    const z = merker.zeile(v.kennung);
+    if (!z) return { ok: false, grund: `Die Kennung ${v.kennung} gibt es in diesem Gespräch nicht. Erst mit mail_suchen nachsehen.` };
+    bezug = z.betreff || "(ohne Betreff)";
+    if (!an) an = mailAdresse(z.von);
+  }
+  if (an && !istAdressen(an)) return { ok: false, grund: "Der Empfänger ist keine gültige E-Mail-Adresse. Lass das Feld leer, wenn du sie nicht kennst; die Person trägt sie dann selbst ein." };
+  return { ok: true, vorschlag: { ...v, an }, bereit: { art: "mail", bezug } };
 }

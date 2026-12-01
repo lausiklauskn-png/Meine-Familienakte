@@ -10,6 +10,7 @@ export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datent
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   // 2.28.84: Organizer-Sortierung nie als Unterlage, Bestätigtes direkt abgelegt, Pakete über den Pro-Tresor.
+  // 2.28.90: ✦ „Gibt es Post?“ (Eingang ansehen, Ablegen als Vorschlag) und E-Mail suchen, lesen, Entwurf vorschlagen (Android).
   // 2.28.89: ✦ „Direkt mit Claude“ (eigener Schlüssel, Werkzeuge, Vorschläge als Karte); ✦-Fenster schwebend in drei Größen.
   // 2.28.83: große KI in Teilen zu 20, je Eingang 3000 Zeichen, Leck-Prüfung in einem Durchgang.
   // 2.28.82: Maske korrigiert (Vorname, OCR-Straßen, Kennzeichen); Firmen und Berufe sind beim KI-Sortieren kein Leck.

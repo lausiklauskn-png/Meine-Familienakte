@@ -37,7 +37,9 @@ import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
 import { buildPortalSearchResults, groupSearchResults, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
-import { proDateiWeitergeben, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
+import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
+import { inMailAppOeffnen } from "./mail-wege";
+import { PostfachRahmen, postfachDa } from "./postfach";
 import { proUebergabeAnnehmen } from "./pro-uebergabe";
 import { uebergabeVorschlaege, type UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import type { KiAblage } from "../lib/ki-sortieren-eingang";
@@ -588,6 +590,8 @@ function HealthPortalContent() {
   const [memoryReviewOpen, setMemoryReviewOpen] = useState(false);
   const [lastMemoryReceipt, setLastMemoryReceipt] = useState<MemoryReceipt | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  // Ein von Claude vorgeschlagener, vom Nutzer bestätigter E-Mail-Entwurf: öffnet das Postfach mit dem Schreibfenster (K3).
+  const [postfachEntwurf, setPostfachEntwurf] = useState<{ an: string; betreff: string; text: string } | null>(null);
   const [editInitialRequest, setEditInitialRequest] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
   const [demoPlan, setDemoPlan] = useState<Awaited<ReturnType<typeof demoUebernahmePlan>> | null>(null);
@@ -2107,8 +2111,27 @@ function HealthPortalContent() {
             await dokumenteBereichSetzen(vaultHandle, [docId], bereich); await refreshLocal(vaultHandle);
             return alt ? async () => { await dokumenteBereichSetzen(vaultHandle, [docId], alt); await refreshLocal(vaultHandle); } : null;
           },
+          // „Gibt es Post?“ (V1): derselbe Weg wie „ablegen“ in der Eingangszentrale; aussortieren ändert nur den Stand.
+          postAblegen: async (itemId, a) => {
+            const ki: KiAblage = { bereich: a.bereich, art: null, absender: null, betrifft: a.person ? [a.person] : [], vorgang: null, vorgangAnlegen: false,
+              fristen: a.fristDatum ? [{ title: `Frist: ${a.fristTitel}`, dueAt: a.fristDatum }] : [], notiz: `Von Claude vorgeschlagen, bestätigt: ${a.bereich}`, quelle: "Vorschlag von Claude, bestätigt" };
+            const r = await sammelAblegen([itemId], [], () => undefined, new Map([[itemId, ki]]));
+            if (!r.abgelegt) throw new Error(r.fehler[0] || "Der Eingang wurde nicht abgelegt.");
+            return null;
+          },
+          postAussortieren: async (itemId, standVorher) => {
+            await setCentralIntakeStatus([itemId], "Nicht übernommen");
+            return async () => { await setCentralIntakeStatus([itemId], standVorher as CentralIntakeStatus); };
+          },
         } : undefined}
+        eingang={centralIntakeQueue} postFach={async () => (await proEingangLesen()).items.length}
+        mailEntwurf={async (e) => {
+          if (postfachDa()) { setPostfachEntwurf(e); return "postfach"; }
+          await inMailAppOeffnen({ an: e.an, betreff: e.betreff, text: e.text, anlagen: [] });
+          return "mailapp";
+        }}
         readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
+      {postfachEntwurf && <PostfachRahmen entwurf={postfachEntwurf} onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => setPostfachEntwurf(null)}/>}
       <Seitenleiste seite={active} zurStartseite={() => go("overview")} zurAuswahl={() => go("directory")} zurHilfe={() => go("help")} zurueck={() => { window.familienakteZurueck?.(); }} kannZurueck={navigation.canBack}/>
       <KiKnopf titel={`Mit KI arbeiten – Seite „${sectionLabels[active] || "Startseite"}“ (ziehen verschiebt den Knopf)`} onOeffnen={() => openChatGPTEdit()}/>
       {memoryReviewOpen && memoryDraft && vaultHandle && <MemoryReviewDialog

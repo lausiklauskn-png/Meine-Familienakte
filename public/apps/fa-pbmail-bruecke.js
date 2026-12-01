@@ -3,6 +3,8 @@
      in seinen Katalog legt, geht hier ins Leere; „An Familienakte“ legt Mail und Anhänge in den Eingang der Akte (Nachricht an das
      Fenster darüber, nur gleiche Adresse).
    - Capacitor 8 nimmt Aufrufe nur aus dem Hauptfenster an: im Rahmen nimmt die Seite die Brücke des Hauptfensters (wie die Private Akte).
+   - Entwurf aus der Akte (01.12.2026, „Direkt mit Claude“ K3): die Akte schickt An, Betreff und Text; die Brücke öffnet das
+     Schreibfenster und trägt sie ein. Gesendet wird nie von hier, nur mit dem eigenen Tipp auf „Senden“.
    Die Dateien von Private Brain Pro bleiben unverändert; hier wird nur gestellt, was sonst dessen Hauptseite stellt. */
 (() => {
   'use strict';
@@ -49,6 +51,29 @@
   };
   Object.defineProperty(window, 'PBProVerbund', { get: () => verbund, set: () => {}, configurable: false });
   window.FamilienakteMail = { anAkte };
+
+  // Entwurf aus der Akte: warten, bis das Postfach steht, „Verfassen“ öffnen, Felder füllen (als wäre getippt worden).
+  addEventListener('message', (e) => {
+    if (!oben || e.origin !== location.origin || e.source !== oben || e.data?.typ !== 'fa-pbmail-entwurf') return;
+    const kurz = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    const werte = { to: kurz(e.data.an, 400).replace(/[\r\n]/g, ' '), subject: kurz(e.data.betreff, 200).replace(/[\r\n]/g, ' '), text: kurz(e.data.text, 8000) };
+    const melden = (ok) => oben.postMessage({ typ: 'fa-pbmail-entwurf-offen', ok }, location.origin);
+    let warten = 0;
+    const oeffnen = () => {
+      const knopf = [...document.querySelectorAll('[data-live-text="compose"]')].find((b) => !b.disabled && b.getClientRects().length);
+      if (!knopf) { if (++warten > 80) melden(false); else setTimeout(oeffnen, 250); return; }
+      knopf.click();
+      let n = 0;
+      const fuellen = () => {
+        const felder = { to: document.getElementById('pb-live-to'), subject: document.getElementById('pb-live-subject'), text: document.getElementById('pb-live-text') };
+        if (!felder.to || !felder.subject || !felder.text) { if (++n > 40) melden(false); else setTimeout(fuellen, 100); return; }
+        for (const k of ['to', 'subject', 'text']) { felder[k].value = werte[k]; felder[k].dispatchEvent(new Event('input', { bubbles: true })); }
+        melden(true);
+      };
+      fuellen();
+    };
+    oeffnen();
+  });
 
   // In der Akte heißt „An Familienakte“ „In die Akte“ (nur die Beschriftung; der Weg ist oben gestellt).
   const WORT = 'In die Akte';

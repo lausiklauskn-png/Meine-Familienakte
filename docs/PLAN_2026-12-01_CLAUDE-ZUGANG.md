@@ -296,13 +296,13 @@ die niemand anhält – darum ein Deckel je Tag (F9), auch wenn der Preis sonst 
 | K0 | HTML-Vorschau: Chat, Schalter, Bestätigen, Protokoll | Klaus am Handy |
 | K1 | Kern mit `suchen`, `unterlage_lesen`, `uebersicht`; Tür 1; Schleuse und Maske; Protokoll und Kosten | am Handy |
 | K2 | Vorschläge: einordnen, Termin, Notiz – mit Bestätigen und Rückgängig | am Handy |
-| K3 | Mail: suchen, lesen, Entwurf ins Schreibfenster | am Handy |
+| K3 | Mail: suchen, lesen, Entwurf ins Schreibfenster – **gebaut 01.12.2026** (Posteingang, Absender und Betreff; Entwurf als Karte, gesendet wird nur von der Person) | am Handy |
 | K4 | Tür 2: Briefkasten und Arbeiter auf dem Server, zweite Wahl im selben Chat | Handy und Server |
 | K5 | Schleuse ohne Seitengrenze, im Hintergrund; dieselbe Prüfung im Datei-Organizer für große Mengen | am Handy |
 | K6 | Tür 3: Erweiterung für Claude Desktop | fremder PC |
 | K7 | Private Brain Pro und Private Akte ziehen den Kern nach (Baustein mit Pin, wie das Tresor-Paket) | – |
 | M3a | Private Brain Pro: eine eingelesene `.eml` mit `X-Unsent: 1` wird ein Entwurf (Ordner „Entwürfe“, „Bearbeiten“, senden über das Konto); dazu „An Claude teilen“ an der Mail. Bau im Repo Privat-Brain-Pro, die Akte zieht `pb-mail` nach | am Handy |
-| V1 | Akte: Werkzeug `post_nachsehen` („Gibt es Post?“) – Fach und Eingang zählen, je Mail ein Vorschlag (ablegen, aussortieren, liegen lassen) | am Handy |
+| V1 | Akte: Werkzeug `post_nachsehen` („Gibt es Post?“) – Fach und Eingang zählen, je Mail ein Vorschlag (ablegen, aussortieren, liegen lassen) – **gebaut 01.12.2026** (das Fach im Pro-Tresor wird gezählt, nicht gezeigt) | am Handy |
 | V2 | Private Brain Pro: Kern mit Tür 1, Vorfilter für neue Mails, Zettel „von Claude“ in der Übergabe an die Akte | am Handy |
 | V3 | Ein API-Schlüssel für beide Apps im Pro-Tresor | am Handy |
 | V4 | Brief an die Bausitzung von selbst (Issue im Repo, geplante Sitzung, Entwurfs-PR) und Rückmeldung über die Fassungszeilen | am Handy und im Repo |
