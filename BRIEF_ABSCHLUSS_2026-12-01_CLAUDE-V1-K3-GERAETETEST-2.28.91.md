@@ -27,6 +27,28 @@ gelaufen“ gilt damit nicht mehr; die Mail-Werkzeuge (Postfach suchen, lesen, E
 6. Private Brain Pro 1.0.63 konnte das Update nicht laden: im Manifest stand der Schlüssel für den Server, die Liste wurde aber nur
    beim falschen Kanal hochgeladen. Behoben im Ablauf; die Liste für 1.0.64 ist nachgeliefert.
 
+## Prüfliste am Gerät (2.28.91) – zuerst testen, Befunde gehen vor
+
+Gebaut und mit gestellten Daten geprüft, am Tablet noch nicht bestätigt. Jede Zeile einmal durchgehen; was nicht stimmt, wird vor
+allem Neuen behoben.
+
+1. **Immer vorn:** ✦-Knopf und ✦-Fenster bleiben sichtbar und bedienbar auf der Startseite, bei offenem Postfach, in der Ansicht einer
+   Unterlage (Auge/Vorschau), in „Ausfüllen“, in Workflow PDF und über jedem anderen Fenster – klein, normal und im Vollbild. Das
+   Gespräch bleibt dabei dasselbe.
+2. **Wahl bleibt:** „offen“ wählen, abschicken, Fenster schließen und öffnen, App neu starten – es steht weiter „offen“ (und umgekehrt).
+3. **Schlüssel bleibt:** einmal neu eintragen; danach App schließen, Tresor gesperrt lassen, nächstes Update einspielen – der
+   Schlüssel ist noch da.
+4. **„Claude rechnet“** ist deutlich zu sehen (drei drehende Punkte, Zeit), auch im kleinen Fenster; kleine Beträge stehen mit drei
+   Stellen da und passen zur Tagessumme.
+5. **E-Mail:** Postfach öffnen, im ✦-Fenster „Such im Postfach nach …“ – Claude findet Mails und liest eine; „E-Mail schreiben“ –
+   die Karte öffnet nach dem Tipp das Schreibfenster mit dem Entwurf; gesendet wird nur mit dem eigenen Tipp auf „Senden“.
+6. **„Gibt es Post?“** mit einer echten Mail: im Postfach „In die Akte“, dann fragen – Claude schlägt Bereich (und Frist) vor,
+   „Bestätigen“ legt ab; „Aussortieren“ lässt sich zurücknehmen.
+7. **Vorschläge:** eine Frist, eine Notiz, ein anderer Bereich – bestätigen, in der Akte nachsehen, „Rückgängig“.
+8. **Gesundheit:** bleibt gesperrt, bis das Ja für diesen Auftrag kommt.
+9. **Private Brain Pro:** Update über die Versionsnummer lädt 1.0.64; ✦-Knopf da und versetzbar; „Kopieren und einfügen“ (Claude,
+   ChatGPT, Gemini); „Direkt mit Claude“ (dafür „Nur EU-Anbieter zulassen“ ausschalten), Entwurf einer Mail ins Schreibfenster.
+
 ## Klaus' Sammlung für die nächste Fassung (2.28.92) – nicht gebaut, erst Vorschau
 
 1. **Maske enger fassen:** nur Angaben zu Personen verdecken (Namen, Anschrift, Telefon, Konto, Nummern); Bereiche, Titel, Betreff,
@@ -77,7 +99,9 @@ geht vor.
 Repo Meine-Familienakte, dazu Privat-Brain-Pro und Kimhub. Lies CLAUDE.md (Abschnitt „Gerätetest am Tablet, Eil-Korrektur 2.28.91“
 mit Klaus' Sammlung) und BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-V1-K3-GERAETETEST-2.28.91.md.
 Stand: Familienakte 2.28.91 und Private Brain Pro 1.0.64 sind veröffentlicht; „Direkt mit Claude“ läuft bei Klaus am Tablet.
-1. Klaus fragen, was der Test mit 2.28.91 ergeben hat (Postfach mit Claude, Schlüssel nach Update, Update von Private Brain Pro).
+1. Mit Klaus die „Prüfliste am Gerät (2.28.91)“ aus dem Brief durchgehen (immer vorn – auch in der Ansicht einer Unterlage und bei
+   offenem Postfach; Wahl bleibt; Schlüssel bleibt; „Claude rechnet“; Mail suchen, lesen, Entwurf; „Gibt es Post?“; Update von
+   Private Brain Pro). Was dabei nicht stimmt, zuerst beheben.
 2. Vorschau (HTML, Handy und Tablet) für die Sammlung, in dieser Reihenfolge: Maske enger fassen · Knopf „Profil“ und Liste
    „Wer ist wer?“ mit „darf Claude sehen“ · gelbe Markierung im Protokoll · Bilder einfügen · offene Unterlage/Mail als Zusammenhang
    mit „in Workflow PDF öffnen“ / „in eine E-Mail legen“ · Mail-Vorschläge (löschen, verschieben, in die Akte).
