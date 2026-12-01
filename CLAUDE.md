@@ -28,8 +28,8 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 - Signierter Bau ohne Veröffentlichen: `android-release.yml` mit `nur_anhang = ja` (kein Tag, kein Release, kein Server; APK als Lauf-Anhang).
 
 **Plan Claude-Zugang (Klaus 01.12.2026, nur Plan, nichts gebaut):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
-(Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor).
-Daten nie in ein Repo. [Plan mit Stufen K0–K7 und Fragen F1–F5](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md).
+(Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor),
+dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Daten nie in ein Repo. [Plan mit Stufen K0–K7, S0–S3 und Fragen F1–F7](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md).
 
 **Nächste Sitzung (Klaus 28.11.2026): Eingang mit großer KI sortieren, pseudonymisiert** – Sortier-Kern und Maske sind hier, die Organizer-App nicht; es fehlt die Verbindung im Eingang (Hinweg über die Maske, Sortierplan zurück mit Rückweg-Prüfung, bestätigen). [Bauplan F0–F4](docs/BRIEF_SITZUNG_2026-11-29_KI-SORTIEREN-EINGANG.md).
 

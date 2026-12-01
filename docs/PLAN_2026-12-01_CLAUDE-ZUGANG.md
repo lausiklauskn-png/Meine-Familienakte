@@ -1,4 +1,4 @@
-# Plan: Claude arbeitet mit der Akte – ein Kern, drei Türen (01.12.2026)
+# Plan: Claude arbeitet mit der Akte – ein Kern, drei Türen und ein Spiegelklon (01.12.2026)
 
 Auftrag (Klaus, 01.12.2026, Plansitzung): Claude soll mit den Unterlagen der Familienakte arbeiten können – einsortieren, ansehen,
 wiederfinden, E-Mails entwerfen –, ohne dass dafür etwas über GitHub läuft. GitHub bleibt dem Umbau der App vorbehalten. Es muss am
@@ -97,6 +97,45 @@ Konnektor in claude.ai braucht einen öffentlich über HTTPS erreichbaren Server
 Heimnetz sind so nicht erreichbar. Eine Durchreiche dafür wäre eine Adresse im offenen Netz, die bis in die Akte reicht; nicht geplant.
 Den Claude-Chat in eine eigene Seite oder App einbetten geht nicht.
 
+## Der Spiegelklon bei Claude – der vierte Weg (Klaus 01.12.2026, Nachtrag)
+
+Klaus' Gedanke: wie bei der ersten Fassung der Akte, die ganz beim KI-Anbieter lief und sich dort „fernbedienen“ ließ – aber **nur auf
+einem Spiegelklon**. Das Original bleibt auf dem Gerät und bleibt die Wahrheit; Claude arbeitet auf einer zweiten, parallelen Akte.
+
+**Der Spiegel ist ein weiteres Gerät.** Den Abgleich dafür gibt es schon: „Paket per Teilen“ (`app/paket.ts`, Datei `.fav`, immer
+verschlüsselt, nur die Änderungen seit dem letzten Abgleich mit genau diesem Gerät, Drei-Wege-Abgleich `lib/abgleich`, Vorschau vor dem
+Übernehmen). Der Spiegel wird in der Akte als Gerät „Claude“ geführt.
+
+| Schritt | Was |
+|---|---|
+| hin | Akte › Paket für „Claude“ erstellen › Datei in die Spiegel-Seite geben |
+| arbeiten | Claude sucht, ordnet ein, legt Fristen und Notizen an – im Spiegel, sofort, mit Chat und Werkzeugen |
+| zurück | Spiegel-Seite › Paket herunterladen › Akte › „Paket einlesen“ zeigt die Änderungen, übernommen wird nach dem Ja |
+
+**Wo der Spiegel liegt:** als Seite auf claude.ai (Artefakt), nur für den Nutzer sichtbar. Für Klaus' Konto freigeschaltet (nachgesehen
+01.12.2026): eigener Speicher für Datensätze, Dateien bis 20 MB je Stück, Claude in der Seite mit Werkzeugen der Seite, Aufruf der
+eigenen Konnektoren (z. B. Gmail), Diktieren, Herunterladen. Claude kann den Speicher der Seite auch aus jeder Sitzung lesen und
+beschreiben – ohne GitHub. Läuft über das Abo, ohne API-Schlüssel und ohne eigenen Server.
+
+Der Spiegel ist **nicht die Familienakte selbst** (Tresor, Texterkennung, Postfach passen dort nicht hinein), sondern eine schlanke Seite
+mit demselben Register (Unterlagen mit Textauszug, Personen, Vorgänge, Fristen, Notizen, Verknüpfungen) und demselben Abgleich-Kern.
+Variante für einen einzelnen großen Auftrag: die echte Akte in Claudes Sitzung starten und eine Sicherung einlesen – dort ist nach dem
+Ende der Sitzung alles weg.
+
+| | Spiegelklon | zum Vergleich: Tür 1–3 |
+|---|---|---|
+| Daten | liegen **dauerhaft** bei Anthropic, ohne Tresor | gehen je Auftrag hinaus |
+| Kosten | Abo | Guthaben · Abo mit eigenem Server · Abo mit PC |
+| Aktualität | so frisch wie das letzte Paket, je Richtung zwei Tipps | sofort |
+| Bau an der Akte | fast keiner (Paket gibt es) | der Kern |
+| Andere Nutzer | brauchen ein eigenes Claude-Konto | je nach Tür |
+
+Grenzen und was beim Bau zu prüfen ist: ob Diktieren und Claude in der Seite am Handy laufen · wie viel Speicher die Seite insgesamt
+bekommt · Originale über 20 MB bleiben draußen (der Textauszug kommt mit) · **Löschungen aus dem Spiegel dürfen im Original nie
+übernommen werden** · das Paket-Passwort wird nur in der Seite eingegeben, nie im Chat · ob Anthropic die Daten zum Lernen verwendet,
+hängt an den Einstellungen des Kontos · Schleuse und Maske gibt es im Spiegel zunächst nicht (dort liegt das Register offen) – auch
+dort schlägt Claude nur vor, übernommen wird in der Akte nach dem Ja.
+
 **Bleibt daneben:** der Weg über die Datei. Claude gibt in einer Sitzung eine Datei heraus (Sortierung, Paket), die Akte liest sie ein.
 
 ## Stufen
@@ -111,6 +150,10 @@ Den Claude-Chat in eine eigene Seite oder App einbetten geht nicht.
 | K5 | Schleuse ohne Seitengrenze, im Hintergrund; dieselbe Prüfung im Datei-Organizer für große Mengen | am Handy |
 | K6 | Tür 3: Erweiterung für Claude Desktop | fremder PC |
 | K7 | Private Brain Pro und Private Akte ziehen den Kern nach (Baustein mit Pin, wie das Tresor-Paket) | – |
+| S0 | Spiegelklon, Prototyp mit **erfundenen** Unterlagen: Register, Suche, Chat mit Werkzeugen | am Handy, sofort |
+| S1 | Spiegel liest ein Paket der Akte (Gerät „Claude“) | am Handy |
+| S2 | Spiegel schreibt ein Paket zurück; „Paket einlesen“ übernimmt nach Vorschau, ohne Löschungen | am Handy |
+| S3 | Mail im Spiegel über den Gmail-Konnektor (Entwurf) | am Handy |
 
 ## Offene Fragen an Klaus
 
@@ -119,7 +162,9 @@ Den Claude-Chat in eine eigene Seite oder App einbetten geht nicht.
 - **F2 Vorgabe des Schalters.** Vorschlag: Maske ab Werk, offen je Auftrag.
 - **F3 Deckel.** Soll ein Auftrag eine Obergrenze in Euro tragen wie eine Schicht in Kimhub? Vorschlag: ja, einstellbar.
 - **F4 Briefkasten.** Auf dem vorhandenen Server; Aufträge und Antworten nach dem Abholen sofort löschen, spätestens nach 24 Stunden.
-- **F5 Reihenfolge.** K1–K3 vor K4, oder Tür 2 früher?
+- **F5 Reihenfolge.** K1–K3 vor K4, oder Tür 2 früher? Und: Spiegelklon (S0–S2) vor dem Kern, weil er am wenigsten Bau braucht?
+- **F6 Spiegel.** Nur Register und Textauszüge, oder auch die Originale (bis 20 MB je Stück)? Vorschlag: zuerst ohne Originale.
+- **F7 Spiegel und Gesundheit.** Gehen Einträge aus „Gesundheit“ in den Spiegel? Vorschlag: nur, wenn Klaus es beim Paket anhakt.
 
 ## Nicht geprüft und benannte Grenzen
 
@@ -135,9 +180,10 @@ Den Claude-Chat in eine eigene Seite oder App einbetten geht nicht.
 
 ```
 Repo Meine-Familienakte. Lies CLAUDE.md und docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md.
-Baue Stufe K0: HTML-Vorschau unter docs/vorschau/ für den Chat in der Akte
+Je nach Klaus' Antwort auf F5 zuerst S0 (Spiegelklon als Seite auf claude.ai, nur erfundene Unterlagen) oder K0.
+K0: HTML-Vorschau unter docs/vorschau/ für den Chat in der Akte
 (✦ „Mit KI arbeiten“ › „Direkt mit Claude“): Chat, Schalter „offen / durch die Maske“,
 Vorschlag mit Bestätigen, Protokoll „Was hat Claude gesehen und getan“, Kosten je Auftrag.
 Handy zuerst, wenig Text, Erklärungen hinter „?“. Nichts an der App ändern, bevor Klaus Ja sagt.
-Offene Fragen F1–F5 aus dem Plan mit Klaus klären. Keine Daten in ein Repo.
+Offene Fragen F1–F7 aus dem Plan mit Klaus klären. Keine Daten in ein Repo.
 ```
