@@ -186,6 +186,8 @@ wenn das Repo einmal offen steht. Vier Festlegungen:
    100 MB je Datei, und der Verlauf vergisst nichts. Release-Anhänge gehen bis 2 GB je Datei (so läuft schon „Geschenkbox und
    Sicherung“ der Privaten Akte in Teilen zu 1,9 GB) und lassen sich wieder löschen. Ein Terabyte ist das nicht.
 
+Der Rückweg der **Daten** ist ein Paket (klein, in Sekunden eingelesen) und braucht keine neue Fassung der App; eine neue Fassung braucht nur ein Umbau der App selbst.
+
 Offen und beim Bau zu prüfen: wie die Datei vom Handy ins Lager kommt (zuerst von Hand oder über Termux, später aus der App mit einem
 auf dieses eine Repo beschränkten Zugang) · ob Claude aus einer Sitzung Release-Anhänge hochladen kann oder das Ergebnis als
 verschlüsselte Datei ins Repo legt · Gesamtgröße, die GitHub duldet.
@@ -209,6 +211,7 @@ verschlüsselte Datei ins Repo legt · Gesamtgröße, die GitHub duldet.
 | S2 | Spiegel schreibt ein Paket zurück; „Paket einlesen“ übernimmt nach Vorschau, ohne Löschungen | am Handy |
 | S3 | Mail im Spiegel über den Gmail-Konnektor (Entwurf) | am Handy |
 | L1 | Lager: verschlüsselte Vollsicherung als Release-Anhang in einem privaten Repo; Claude holt, entschlüsselt, arbeitet, gibt ein Paket zurück | eine Sitzung mit erfundenen Daten |
+| L2 | Paket-Fähnchen (Klaus 01.12.: „so ähnlich wie das Fähnchen“): die Akte sieht im Lager nach, ob ein Paket von „Claude“ für dieses Gerät da ist, zeigt ein Fähnchen, ein Tipp öffnet die Vorschau von „Paket einlesen“; ebenso legt sie ihr eigenes Paket dort ab. Braucht in der App einen auf dieses eine Repo beschränkten Zugang. Ohne L2 gibt Claude das Paket als Datei im Chat, eingelesen wird von Hand | am Handy |
 
 ## Offene Fragen an Klaus
 
