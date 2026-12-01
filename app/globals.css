@@ -3335,6 +3335,7 @@ button.pf-daumen { cursor: pointer; }
 .cl-knopf.cl-rund { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; flex: none; }
 .cl-knopf.cl-ja { background: var(--navy); color: #fff; border-color: var(--navy); font-weight: 600; }
 .cl-wahlzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cl-fenster .cl-modell { width: auto; flex: 0 1 auto; min-width: 0; }
 .cl-modell { font: inherit; font-size: .84rem; color: var(--navy); background: #fff; border: 1px solid var(--cl-rand); border-radius: 999px; min-height: 34px; padding: 4px 10px; max-width: 100%; }
 .cl-schalter { display: inline-flex; align-self: flex-start; border: 1px solid var(--cl-rand); border-radius: 999px; overflow: hidden; }
 .cl-schalter button { font: inherit; font-size: .84rem; color: var(--navy); background: #fff; border: 0; min-height: 34px; padding: 4px 12px; cursor: pointer; }
