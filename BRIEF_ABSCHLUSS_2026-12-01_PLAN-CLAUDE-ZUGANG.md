@@ -1,6 +1,6 @@
 # Abschlussbrief 01.12.2026 – Plansitzung „Claude arbeitet mit der Akte“
 
-Nur Plan und Vorführungen. An der App ist nichts geändert, nichts ausgegeben, Fassung nicht erhöht (nächste bleibt 2.28.88).
+Nur Plan und Vorführungen. An der App ist nichts geändert, nichts ausgegeben, Fassung nicht erhöht (2.28.88 hat inzwischen die Parallelsitzung „Mail-Teil“ belegt, #273).
 
 ## Ergebnis
 

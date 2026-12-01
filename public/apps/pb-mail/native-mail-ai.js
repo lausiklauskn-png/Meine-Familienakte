@@ -23,7 +23,7 @@
       leak: 'Im verdeckten Text steht noch eine echte Angabe. Nichts wurde weitergegeben.', empty: 'Die Mail ist noch leer.',
       notReady: 'Die Prüfung ist noch nicht bereit. Nichts wurde weitergegeben.', offline: 'Die App ist vom Internet getrennt. Kopieren geht trotzdem.', failed: 'Die KI hat nicht geantwortet: ',
       confirm: n => `${n} Angabe(n) sind verdeckt. Diesen Auftrag jetzt an Mistral (EU) senden?`,
-      limit: 'Was kein festes Muster hat (Straße, „die Chefin in Kiel“), bleibt stehen, wenn du es nicht oben einträgst. Firmen und Behörden bleiben lesbar. Pseudonymisiert ist nicht anonym. Anhänge gehen nie an die KI.',
+      limit: 'Was kein festes Muster hat (z. B. „die Chefin in Kiel“), bleibt stehen, wenn du es nicht oben einträgst. Firmen und Behörden bleiben lesbar. Pseudonymisiert ist nicht anonym. Anhänge gehen nie an die KI.',
       waiting: 'Die KI schreibt …' },
     en: { open: 'AI', title: 'AI while writing', proof: 'Proofread (spelling)', draft: 'Let AI write a draft',
       ask: 'What should the mail say? (draft only)', names: 'Also mask these words (one per line)',
@@ -39,7 +39,7 @@
       leak: 'The masked text still contains a real detail. Nothing was shared.', empty: 'The mail is still empty.',
       notReady: 'The check is not ready yet. Nothing was shared.', offline: 'The app is cut off from the internet. Copying still works.', failed: 'The AI did not answer: ',
       confirm: n => `${n} detail(s) are masked. Send this request to Mistral (EU) now?`,
-      limit: 'Anything without a fixed pattern (street, "the manager in Kiel") stays unless you add it above. Companies and authorities stay readable. Pseudonymised is not anonymous. Attachments never go to the AI.',
+      limit: 'Anything without a fixed pattern (e.g. "the manager in Kiel") stays unless you add it above. Companies and authorities stay readable. Pseudonymised is not anonymous. Attachments never go to the AI.',
       waiting: 'The AI is writing …' },
     ru: { open: 'ИИ', title: 'ИИ при написании', proof: 'Проверить орфографию', draft: 'Пусть ИИ напишет черновик',
       ask: 'О чём письмо? (только для черновика)', names: 'Дополнительно скрыть эти слова (по одному в строке)',
@@ -55,7 +55,7 @@
       leak: 'В скрытом тексте ещё есть настоящие данные. Ничего не передано.', empty: 'Письмо ещё пустое.',
       notReady: 'Проверка ещё не готова. Ничего не передано.', offline: 'Приложение отключено от интернета. Копировать можно.', failed: 'ИИ не ответил: ',
       confirm: n => `Скрыто данных: ${n}. Отправить запрос в Mistral (ЕС)?`,
-      limit: 'Всё без постоянного шаблона (улица, «начальник в Киле») остаётся, если не добавить выше. Фирмы и ведомства остаются читаемыми. Псевдонимизация – не анонимность. Вложения никогда не уходят к ИИ.',
+      limit: 'Всё без постоянного шаблона (например, «начальник в Киле») остаётся, если не добавить выше. Фирмы и ведомства остаются читаемыми. Псевдонимизация – не анонимность. Вложения никогда не уходят к ИИ.',
       waiting: 'ИИ пишет …' },
     pl: { open: 'AI', title: 'AI przy pisaniu', proof: 'Sprawdź pisownię', draft: 'Niech AI napisze szkic',
       ask: 'Co ma być w mailu? (tylko szkic)', names: 'Ukryj też te słowa (po jednym w wierszu)',
@@ -71,7 +71,7 @@
       leak: 'Ukryty tekst nadal zawiera prawdziwe dane. Nic nie udostępniono.', empty: 'Mail jest jeszcze pusty.',
       notReady: 'Sprawdzanie nie jest jeszcze gotowe. Nic nie udostępniono.', offline: 'Aplikacja jest odłączona od internetu. Kopiowanie działa.', failed: 'AI nie odpowiedziała: ',
       confirm: n => `Ukryte dane: ${n}. Wysłać teraz zlecenie do Mistrala (UE)?`,
-      limit: 'Wszystko bez stałego wzoru (ulica, „kierownik w Kilonii”) zostaje, chyba że dodasz to powyżej. Firmy i urzędy pozostają czytelne. Pseudonimizacja to nie anonimizacja. Załączniki nigdy nie trafiają do AI.',
+      limit: 'Wszystko bez stałego wzoru (np. „kierownik w Kilonii”) zostaje, chyba że dodasz to powyżej. Firmy i urzędy pozostają czytelne. Pseudonimizacja to nie anonimizacja. Załączniki nigdy nie trafiają do AI.',
       waiting: 'AI pisze …' }
   };
   // Russian and Polish carry every key of the English set (2026-11-29); a missing key still falls back to German.
@@ -80,8 +80,10 @@
   const RUCK = 'pb-mail-ai-rueckfragen';
   // Pseudo-Kern (PseudoDoc) and the company rule of the sorting core, both byte-identical with a pin; loaded once.
   let K = null;
-  const kernLaden = Promise.all([import('./assets/pseudokern/rueckweg.js'), import('./assets/sortierkern/ki-sortieren.js')])
-    .then(([r, k]) => { K = { rueckwegPruefen: r.rueckwegPruefen, firmenBleiben: k.firmenBleiben, firmenSchuetzen: k.firmenSchuetzen }; return K; })
+  // Klaus 01.12.2026 (Gesamtplan 3.1): the mask of Familienakte (assets/maske/, pinned) on top of Modul 25 – first name alone,
+  // OCR streets, number plates; companies, authorities and professions are no leak (echteLecks, like the Datei-Organizer).
+  const kernLaden = Promise.all([import('./assets/pseudokern/rueckweg.js'), import('./assets/sortierkern/ki-sortieren.js'), import('./assets/maske/maske.js')])
+    .then(([r, k, m]) => { K = { rueckwegPruefen: r.rueckwegPruefen, firmenBleiben: k.firmenBleiben, firmenSchuetzen: k.firmenSchuetzen, echteLecks: k.echteLecks, maskieren: m.maskieren, MARKE: m.MARKE }; return K; })
     .catch(() => null);
   const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const button = (key, fn) => { const b = make('button', 'ghost', t(key)); b.type = 'button'; b.dataset.mailAi = key; b.onclick = fn; return b; };
@@ -166,16 +168,31 @@
       if (!P || !K) { masked = null; preview.textContent = '—'; who({}); return null; }
       const known = knownNames([field('to')?.value, field('cc')?.value, field('bcc')?.value], src.body);
       // Companies and authorities stay readable (like the Datei-Organizer); people, numbers and addresses are masked.
-      const firmen = K.firmenBleiben([...known, ...ownWords()].filter(n => !ownWords().includes(n)));
+      let firmen = K.firmenBleiben([...known, ...ownWords()].filter(n => !ownWords().includes(n)));
       const firm = new Set(firmen.map(f => f.toLowerCase()));
-      const values = [...known.filter(n => !firm.has(n.toLowerCase())), ...phoneNumbers(src.text), ...ownWords()];
-      const fs = K.firmenSchuetzen(firmen);
-      if (src.text.trim()) { const r = P.pseudonymize(fs.schuetzen(src.text), { values }); masked = { text: fs.zurueck(r.text), map: r.map }; }
-      else masked = null;
+      const values = [...known.filter(n => !firm.has(n.toLowerCase())), ...ownWords()], phones = phoneNumbers(src.text);
+      const bauen = extra => {
+        const fs = K.firmenSchuetzen(firmen);
+        const r = K.maskieren(P, fs.schuetzen(src.text), { personen: [...values, ...extra], stellen: [], nieVerdecken: firmen, zusatz: phones }, {});
+        let text = fs.zurueck(r.text); if (text.startsWith(K.MARKE + '\n')) text = text.slice(K.MARKE.length + 1);
+        return { text, map: r.map, lecks: K.echteLecks(text, r.map, firmen) };
+      };
+      // Like the Datei-Organizer (Klaus 29.11.): what the check still finds is masked too (at most three rounds); a company that
+      // contains it loses its protection. Only what still shows after that stops the request.
+      if (src.text.trim()) {
+        let extra = [], m = bauen(extra);
+        for (let runde = 0; runde < 3 && m.lecks.length; runde++) {
+          const neu = m.lecks.filter(x => !extra.includes(x) || firmen.some(f => f.includes(x)));
+          if (!neu.length) break;
+          extra = [...new Set([...extra, ...neu])]; firmen = firmen.filter(f => !neu.some(n => f.includes(n)));
+          m = bauen(extra);
+        }
+        masked = m;
+      } else masked = null;
       preview.textContent = masked ? request(masked) : t('empty');
       who(masked?.map);
       chips.replaceChildren(make('span', 'mail-muted', t('suggest')));
-      const taken = new Set([...values, ...firmen].map(v => v.toLowerCase()));
+      const taken = new Set([...values, ...firmen, ...Object.values(masked?.map || {})].map(v => String(v).trim().toLowerCase()));
       const offers = [...new Set((P.suggestNames?.(src.text) || []).map(s => s.name))].filter(n => !taken.has(n.toLowerCase())).slice(0, 12);
       for (const name of offers) { const c = make('button', 'mail-ai-chip', '+ ' + name); c.type = 'button'; c.onclick = () => { names.value = (names.value.trim() ? names.value.trim() + '\n' : '') + name; mask(); }; chips.append(c); }
       chips.hidden = !offers.length;
@@ -186,7 +203,7 @@
       if (!K) { status.textContent = t('notReady'); return null; }
       const m = mask();
       if (!m) { status.textContent = t('empty'); return null; }
-      if (window.SbkimPseudonym.findLeak(m.text, m.map)) { status.textContent = t('leak'); return null; }
+      if (m.lecks.length) { status.textContent = t('leak') + ' (' + m.lecks.join(', ') + ')'; return null; }
       const funde = window.KiReinigung?.textPruefen ? window.KiReinigung.textPruefen(source().text) : [];
       if (funde.length && !(await window.KiReinigung.halt('anweisung', field('subject')?.value || 'E-Mail', funde))) return null;
       return m;

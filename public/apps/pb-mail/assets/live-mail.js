@@ -298,7 +298,7 @@
     famWhyVault: ["Pro-Tresor nicht offen", "Pro vault not open", "сейф Pro не открыт", "sejf Pro nie jest otwarty"],
     famWhyOther: ["Übergabe fehlgeschlagen", "handover failed", "передача не удалась", "przekazanie nie powiodło się"],
     // Klaus 22.11.2026: „Alle Konten“ als drittes Konto im Postfach.
-    allAccounts: ["Alle Konten", "All accounts", "Все аккаунты", "Wszystkie konta"],
+    allAccounts: ["Alle Postfächer", "All mailboxes", "Все почтовые ящики", "Wszystkie skrzynki"],
     allTools: ["Werkzeuge", "Tools", "Инструменты", "Narzędzia"],
     allSenders: ["Nach Absender", "By sender", "По отправителям", "Według nadawcy"],
     allClean: ["Aufräumen", "Clean up", "Уборка", "Porządki"],
@@ -937,7 +937,7 @@
         touched.add(acc);
       } catch (error) { failed = error; }
     }
-    if (done.length) await PBMailIndex.forget(done.map((x) => ({ account: x.account, folder: x.folder, uid: x.uid })));
+    if (done.length) await PBMailIndex.forget(done.map((x) => ({ account: x.account, folder: x.folder, uid: x.uid })), type === "delete");
     if (touched.size) void PBMailIndex.sync(true, [...touched]).catch(() => {}); // the new places on the server
     await loadList();
     if (skipped) notice.textContent += " · " + skipped + " " + T("allSkipped");
@@ -1378,7 +1378,7 @@
       target,
     });
     if (allMode && (type === "move" || type === "delete")) {
-      await PBMailIndex.forget([{ account, folder, uid: current.uid }]);
+      await PBMailIndex.forget([{ account, folder, uid: current.uid }], type === "delete");
       void PBMailIndex.sync(true, [account]).catch(() => {});
     }
     await loadList();
@@ -1508,7 +1508,7 @@
     catch (error) {
       // Im Index gemerkt, beim Anbieter aber nicht mehr da (anderswo verschoben oder gelöscht): Platz vergessen, Liste neu.
       if (!allMode || !/MESSAGE_MISSING|FOLDER_CHANGED/.test(String(error?.code || "") + " " + String(error?.message || error))) throw error;
-      await PBMailIndex.forget([{ account: item.account, folder: item.folder, uid: item.uid }]);
+      await PBMailIndex.forget([{ account: item.account, folder: item.folder, uid: item.uid }], true);
       await loadList();
       notice.textContent = T("allGone");
       return;

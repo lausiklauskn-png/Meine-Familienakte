@@ -50,6 +50,8 @@ if (args.includes("--pruefen")) {
   for (const [von, nach] of WEB_DATEIEN) schreib(von, WEB + nach);
   // Sortier-Kern (ki-sortieren.js und was es lädt) ganz, wie in Private Brain Pro.
   for (const p of execFileSync("git", ["ls-tree", "--name-only", stand, "assets/sortierkern/"], { cwd: quelle, encoding: "utf8" }).split("\n").filter((p) => p.endsWith(".js"))) schreib(p, WEB + p);
+  // Maske der Familienakte (Klaus 01.12.2026, „KI beim Schreiben“ lädt sie): die JS-Fassung aus Private Brain Pro, wie dort.
+  for (const p of execFileSync("git", ["ls-tree", "--name-only", stand, "assets/maske/"], { cwd: quelle, encoding: "utf8" }).split("\n").filter((p) => p.endsWith(".js"))) schreib(p, WEB + p);
   for (const p of javaListe(quelle, stand)) schreib(p, p);
   for (const p of execFileSync("git", ["ls-tree", "-r", "--name-only", stand, "android/app/src/main/java/de/familyprojekt/hintergrund/"], { cwd: quelle, encoding: "utf8" }).split("\n").filter(Boolean)) schreib(p, p);
   // Gestaltung der Hauptseite von Private Brain Pro: ihre <style>-Blöcke wortgleich als eigene Datei (sonst steht das Postfach ungestaltet da).
