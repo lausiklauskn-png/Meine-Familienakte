@@ -104,6 +104,29 @@ try {
     await page.waitForFunction(() => /Kopiert/.test(document.querySelector("[data-ki-kopieren]")?.textContent || ""), null, { timeout: 5000 });
     return soll(r.h >= 48 && r.trifft, r) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
   });
+  await step("Suche findet Orte zuerst: „Arbeit und Anträge“ → Anträge & Bescheide, ein Tipp führt hin", async () => {
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    await page.locator(".global-search input").first().fill("Arbeit und Anträge");
+    const g = page.locator('[data-such-gruppe]').first(); await g.waitFor();
+    const kopf = await g.locator("h3").innerText(), zeilen = await g.locator("article strong").allInnerTexts();
+    soll(/^Orte in der Familienakte/i.test(kopf) && zeilen.includes("Anträge & Bescheide"), { kopf, zeilen });
+    await g.locator("article", { hasText: "Anträge & Bescheide" }).locator("button").first().click();
+    await page.waitForFunction(() => /Anträge & Bescheide/.test(document.querySelector("main h1, main h2")?.textContent || ""), null, { timeout: 8000 });
+    return zeilen.join(" · ");
+  });
+  await step("„wo ist der Ordner für die Krankenakten“ und „Postfach“ finden ihren Ort; Postfach springt an die E-Mail-Karte", async () => {
+    const feld = page.locator(".global-search input").first();
+    await feld.fill("wo ist der Ordner für die Krankenakten");
+    const erst = page.locator('[data-such-gruppe] article strong').first(); await erst.waitFor();
+    const krank = await erst.innerText();
+    soll(/Diagnosen/.test(krank), krank);
+    await feld.fill("Postfach");
+    const z = page.locator('[data-such-gruppe] article', { hasText: "Postfach (E-Mail)" }).first(); await z.waitFor();
+    await z.locator("button").first().click();
+    const ok = await page.waitForFunction(() => document.querySelector("[data-email-wege]")?.classList.contains("zurueck-hier"), null, { timeout: 8000 }).then(() => true, () => false);
+    soll(ok, await page.evaluate(() => ({ karte: !!document.querySelector("[data-email-wege]"), h: document.querySelector("main h1, main h2")?.textContent, such: !!document.querySelector("[data-such-gruppe]") })));
+    return `${krank} · Postfach → E-Mail-Karte markiert`;
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource|favicon/.test(x)); return soll(!e.length, e.join(" | ")); });
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Gerätetest 02.12.2026"));

@@ -2622,7 +2622,7 @@ function SearchPanel({ query, results, interpretation, onOpen, onDocuments }: {
   query: string;
   results: SearchResult[];
   interpretation: FamilySearchInterpretation;
-  onOpen: (id: SectionId, targetId?: string) => void;
+  onOpen: (id: SectionId, targetId?: string, zusatz?: NavigationsZusatz) => void;
   onDocuments: OpenDocumentLibrary;
 }) {
   const [, setStand] = useState(0);
@@ -2631,14 +2631,14 @@ function SearchPanel({ query, results, interpretation, onOpen, onDocuments }: {
   const mehr = (gruppe: string, anzahl: number) => { suchMehr.set(`${query}\u0000${gruppe}`, anzahl); setStand((n) => n + 1); };
   const datenTreffer = results.filter((item) => item.group !== SEARCH_AREA_GROUP).length;
   const datumHinweis = interpretation.date || interpretation.alternatives.find((part) => part.date)?.date || null;
-  const oeffnen = (item: SearchResult) => { if (item.section === "family" && item.targetId) personVorwaehlen(item.targetId); return item.library ? onDocuments({ area: item.library.area || "", query: item.library.query || "" }) : onOpen(item.section, item.targetId); };
+  const oeffnen = (item: SearchResult) => { if (item.section === "family" && item.targetId) personVorwaehlen(item.targetId); return item.library ? onDocuments({ area: item.library.area || "", query: item.library.query || "" }) : onOpen(item.section, item.targetId, item.ziel ? { ziel: item.ziel } : undefined); };
   return <><PageTitle icon={<Search/>} title={`Suche nach „${query}“`} text="Die Suche versteht häufige Alltagssätze, gleichbedeutende Wörter (Bankauszug = Kontoauszug), Monate und deutsche Daten. Mehrere Wörter grenzen ein, „oder“ verbindet. Ausgewertet wird nur innerhalb der Familienakte; es werden keine Daten an einen externen KI-Dienst gesendet."/>
     <section className="search-privacy"><ShieldCheck size={18}/><span><strong>Lokale interaktive Suche</strong> · berücksichtigt ähnliche Begriffe, Kategorien, Zeiträume, Dokumentbeschreibungen und gespeicherte Textauszüge.</span></section>
     {(interpretation.labels.length > 0 || datumHinweis) && <section className="search-interpretation" aria-live="polite"><strong>Verstanden als:</strong><div>{interpretation.labels.map((label) => <span key={label}>{label}</span>)}{datumHinweis && <span data-such-datum>Zeitraum: {datumHinweis.label}</span>}</div></section>}
     <section className="card search-results" data-such-anzahl={datenTreffer}>{results.length ? <>
       <p className="search-total" data-such-gesamt>{datenTreffer ? `${datenTreffer} Treffer in der Akte` : "Keine Einträge in der Akte gefunden"}{results.length > datenTreffer ? ` · ${results.length - datenTreffer} passende Bereiche der App` : ""} · nach Art getrennt, neueste zuerst</p>
       {groups.map((group) => { const n = zeigen(group.name); const rest = group.items.length - n; return <div className="search-group" key={group.name} data-such-gruppe={group.name}>
-        <h3 className="eyebrow dark">{group.name} ({group.items.length})</h3>
+        <h3 className="eyebrow dark">{group.name === SEARCH_AREA_GROUP ? "Orte in der Familienakte" : group.name} ({group.items.length})</h3>
         {/* Punkt 9 (2.28.39): eine kompakte Zeile je Treffer – Datum · Titel · Bereich bzw. Art. Die Art steht in der Gruppe. */}
         {group.items.slice(0, n).map((item) => <article key={item.id} className="such-zeile" data-such-art={item.kind}><button className="such-zeile-knopf" onClick={() => oeffnen(item)} title={item.reason}><span className="such-datum">{item.date ? fmtDate(item.date.slice(0, 10)) : ""}</span><strong>{item.title}</strong><small>{item.bereich || item.kind}</small><ChevronRight size={16}/></button>{item.contextCaseId && <button className="text-link context-open-link such-zusammenhang" onClick={() => onOpen("cockpit", item.contextCaseId)} aria-label={`Zusammenhang zu „${item.title}“ öffnen`}>Zusammenhang <ChevronRight size={14}/></button>}</article>)}
         {(rest > 0 || (group.name === "Dokumente" && group.items.length > 1)) && <div className="button-row search-more">{rest > 0 && <button className="button secondary" data-such-mehr onClick={() => mehr(group.name, n + SUCH_MEHR)}>Weitere Ergebnisse ({rest})</button>}{group.name === "Dokumente" && group.items.length > 1 && <button className="text-link" onClick={() => onDocuments({ query })}>Alle in der Dokumentenbibliothek <ChevronRight size={15}/></button>}</div>}
