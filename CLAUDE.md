@@ -17,7 +17,7 @@ Auto-Backup, Seite „Tresor & Backup“ (feste Ersetzungsliste; technische Name
 „Verfassen“. Gesundheit ohne Reste. „Geräte abgleichen“ als Knopf. Proben: neu `kalender-ansichten` (9), `run-einrichten-tests`, `run-bereiche-ordnen-tests`.
 **Kopfleiste selbst einrichten** (`app/kopfleiste.tsx`, Klaus' Ja 02.12.): lange drücken/ziehen, Pfeil-Menü, am Handy max. 3 oben ohne Wörter,
 nicht bunt (Menü weiß/aktiviert hellgrau), Kästen der Startseite nach oben ziehbar; Probe `kopfleiste-einrichten`. „E-Mails n neu“ (`app/mail-neu.ts`).
-Am Gerät ungeprüft. **Proben-Hinweis:** die UI-Proben bauen `dist` nur, wenn es fehlt (`UI_BUILD=1` erzwingt) und bündeln `app/local-vault.ts`/`app/sample-family.ts`
+PR #288 auf main (`5ec322b`), Abschluss mit Prüfliste und Startauftrag: `BRIEF_ABSCHLUSS_2026-12-03_VEREINFACHEN-2.28.95.md`. Am Gerät ungeprüft. **Proben-Hinweis:** die UI-Proben bauen `dist` nur, wenn es fehlt (`UI_BUILD=1` erzwingt) und bündeln `app/local-vault.ts`/`app/sample-family.ts`
 aus dem Quelltext – nach Änderungen erst `npx vite build && node scripts/build-pwa.mjs`, sonst Mischstand.
 
 **Plansitzung 02.12.2026 mit der Privaten Akte (PR #285, Fassung 2.28.94 – **veröffentlicht 02.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.94.json`, nicht erneut auslösen; nächste 2.28.95**; Plan `docs/PLAN_2026-12-02_VEREINFACHEN.md`,
@@ -39,7 +39,7 @@ nur `tools/spracheingabe-nachziehen.mjs`, in `check:herkunft`): AndroidDiktat oh
 Prüf-Anleitung für alle Apps: `docs/ANLEITUNG_2026-12-02_GLEICHSTAND-PRUEFEN.md`. **Windows-Mikrofon (Klaus 02.12.: SAPI schlecht, angeschlossene Mikrofone nicht angesprochen; Claude entschieden):** der erste Weg heißt
 in der Windows-App „Windows“ (SAPI, nur Standardmikrofon), die Karte rät zu „Auf dem Gerät“ (Whisper in WebView2 mit gewähltem Mikrofon);
 `whisperKonstruktor` schaltet die Mikrofon-Wahl jetzt in jedem Feld vor (vorher nur nach Besuch der Karte). SAPI mit Mikrofonwahl (wie Private
-Brain Pro `speech.rs`) nicht übernommen. Proben `geraetetest-0212` 16, `spracheingabe-android` 5, `windows-mikrofon` 6. Am Gerät ungeprüft. **Abschluss mit Startauftrag:** `BRIEF_ABSCHLUSS_2026-12-02_GERAETETEST-WEGE-2.28.93.md`.
+Brain Pro `speech.rs`) nicht übernommen. Proben `geraetetest-0212` 16, `spracheingabe-android` 5, `windows-mikrofon` 6. Am Gerät ungeprüft. **Abschluss mit Startauftrag:** `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-02_GERAETETEST-WEGE-2.28.93.md`.
 
 **✦ Werkzeugliste und Sammlung 2.28.92 (01.12.2026 abends, PR #279 – **veröffentlicht 02.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.92.json`, nicht erneut auslösen; nächste 2.28.93**):** Abschluss `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-WERKZEUGLISTE-2.28.92.md`.
 Claude bekommt nur angehakte Werkzeuge (✦ › „Werkzeuge“; bisherige 11 an, 7 neue aus); Senden/Papierkorb nur mit Haken **und** Tipp an der Karte;
