@@ -19,6 +19,10 @@ try {
     }
     assert.equal(page.url(),first);assert.equal(await page.locator(".app-shell").count(),1);
     await cdp.detach();
+    // 2.28.95 (Plan P9): Zurück am Anfang = „schließen“ – mit fälligem Backup fragt die App einmal; „Nein, heute nicht“ gilt für die Sitzung.
+    await page.locator("[data-schliessen-frage]").waitFor();await page.locator("[data-schliessen-nein]").click();
+    await page.evaluate(()=>window.familienakteZurueck());await page.waitForTimeout(300);
+    assert.equal(await page.locator("[data-schliessen-frage]").count(),0);
   });
   await step("Zurück schließt zuerst die Dokumentvorschau und erhält die Listenposition",async()=>{
     await footer(page,"Dokumentenbibliothek");

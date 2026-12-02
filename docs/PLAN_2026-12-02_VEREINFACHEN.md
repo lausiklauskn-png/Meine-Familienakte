@@ -93,8 +93,8 @@ Wörter unter den Zeichen am PC/Tablet immer, **am Handy (bis 600 px) keine Wör
 Versionszeile (Tipp = Update) ganz sichtbar bleiben. **Nicht bunt:** oben alle Knöpfe wie bisher mit gleichem Hover (das grüne Leuchten an
 „Ablegen“ entfällt); im Menü nicht aktivierte **weiß**, aktivierte, die oben nicht hinpassen, **hellgrau** (statt Punkt). Das Menü öffnet ein
 **Pfeil** (⋯ sah am Handy aus wie das Menü der Navigation), es ist klein (5 Spalten). Kästen der Startseite lassen sich nach oben ziehen
-und bleiben dort (Termine & Fristen, E-Mails = Post, Eingang, Unterlagen). Ab Werk oben: Post · Netz · Ablegen · Erinnerung · Kalender ·
-Schrift · Discovery (am Handy Post · Netz · Ablegen); im Menü Tagebuch, Mit KI arbeiten, Drucken, Tresor & Backup, Spracherkennung, Fristen,
+und bleiben dort (Termine & Fristen, E-Mails = Post, Eingang, Unterlagen). Ab Werk oben: Erinnerung · Kalender · Ablegen · Post · Netz ·
+Schrift · Discovery (am Handy Erinnerung · Kalender · Ablegen – die meistgebrauchten; Post und Internet hinter dem Pfeil); im Menü Tagebuch, Mit KI arbeiten, Drucken, Tresor & Backup, Spracherkennung, Fristen,
 Eingang, Unterlagen, Hilfe, Abmelden (nur Menü), „Installieren“ (Web-App). Tagebuch-Zeichen überall das aufgeschlagene Buch (zwei gleiche
 Seiten, Klaus: das schmale Buch sah aus wie „Felder teilen“); das Verzeichnis hat dafür das Baum-Zeichen. Merker `familienakte-kopfleiste-v1`.
 Code: `app/kopfleiste.tsx`, Ziehen über `app/ordnen.ts` (Gruppen `kopf`, `kopfmenue`, `ak`). Probe `kopfleiste-einrichten`.
