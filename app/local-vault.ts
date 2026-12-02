@@ -7,6 +7,7 @@ import { erinnerungenUmziehen } from "../lib/erinnerung-umzug.ts";
 import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf, type Tresor } from "../lib/sicherung-krypto.ts";
 import { fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
 import { kalenderAnbieterNamen } from "../lib/kalender.ts";
+import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
 import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -186,6 +187,10 @@ export type CreateScheduleInput = {
   references: ScheduleReference[];
   /** Kalender (Klaus 2026-11-05): Uhrzeit frei, Erinnerungs-Chips, Haken „In den Kalender eintragen“. */
   dueTime?: string | null;
+  /** „von – bis“ und Farbe (Klaus 02.12.2026). */
+  bisTag?: string | null;
+  endeZeit?: string | null;
+  farbe?: string | null;
   erinnerungen?: ErinnerungsWahl[];
   kalenderEintragen?: boolean;
   /** Eigener Kalender nur für diesen Eintrag; fehlt = der aus „Kalender verbinden“. */
@@ -4003,7 +4008,7 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
     status: "offen",
     source: input.source || "Manuelle Eingabe",
     notes: input.notes || null,
-    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe(input), ...(input.familie ? familienEingabe(input.familie) : {}) },
+    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe({ ...input, dueAt: input.dueAt }), ...(input.familie ? familienEingabe(input.familie) : {}) },
     now,
   }) as FamilyRecordUnion;
   index.records.push(schedule);
@@ -4025,10 +4030,13 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
   return { schedule, reminder };
 }
 
-function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerungen" | "kalenderEintragen" | "kalenderWahl">): KalenderFelder {
+function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerungen" | "kalenderEintragen" | "kalenderWahl"> & Partial<Pick<CreateScheduleInput, "bisTag" | "endeZeit" | "farbe">> & { dueAt?: string }): KalenderFelder {
   const felder: KalenderFelder = {};
   const zeit = gueltigeUhrzeit(input.dueTime);
   if (zeit) felder.dueTime = zeit;
+  if (typeof input.bisTag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.bisTag) && (!input.dueAt || input.bisTag > input.dueAt)) felder.bisTag = input.bisTag;
+  const ende = gueltigeUhrzeit(input.endeZeit); if (ende) felder.endeZeit = ende;
+  if (istFarbe(input.farbe)) felder.farbe = input.farbe;
   if (Array.isArray(input.erinnerungen)) felder.erinnerungen = erinnerungenOrdnen(input.erinnerungen);
   if (typeof input.kalenderEintragen === "boolean") felder.kalenderEintragen = input.kalenderEintragen;
   const w = input.kalenderWahl;
@@ -4483,10 +4491,10 @@ export async function updateLocalScheduleFamilie(handle: FileSystemDirectoryHand
   });
 }
 
-export async function updateLocalScheduleTermin(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean }) {
+export async function updateLocalScheduleTermin(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
   return beiKonfliktErneut(() => updateLocalScheduleTerminEinmal(handle, id, changes));
 }
-async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean }) {
+async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const erinnerung = index.records.find((item) => item.id === id && item.recordType === "reminder");
@@ -4519,6 +4527,11 @@ async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle
   if (changes.erinnerungen !== undefined) data.erinnerungen = erinnerungenOrdnen(changes.erinnerungen);
   if (typeof changes.kalenderEintragen === "boolean") data.kalenderEintragen = changes.kalenderEintragen;
   if (changes.kalenderWahl !== undefined) { const w = kalenderEingabe({ kalenderWahl: changes.kalenderWahl }).kalenderWahl; if (w) data.kalenderWahl = w; else delete data.kalenderWahl; }
+  // „von – bis“ und Farbe (02.12.2026): null entfernt; „bis“ nur nach dem Beginn.
+  if (changes.bisTag !== undefined) { if (changes.bisTag && /^\d{4}-\d{2}-\d{2}$/.test(changes.bisTag) && data.dueAt && changes.bisTag > data.dueAt) data.bisTag = changes.bisTag; else delete data.bisTag; }
+  else if (data.bisTag && data.dueAt && data.bisTag <= data.dueAt) delete data.bisTag;
+  if (changes.endeZeit !== undefined) { const z = gueltigeUhrzeit(changes.endeZeit); if (z) data.endeZeit = z; else delete data.endeZeit; }
+  if (changes.farbe !== undefined) { if (istFarbe(changes.farbe)) data.farbe = changes.farbe; else delete data.farbe; }
   const now = new Date().toISOString();
   record.updatedAt = now;
   index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin geändert", recordId: record.id, details: `${record.id}: Termin nach ausdrücklicher Benutzeraktion geändert.` });

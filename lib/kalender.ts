@@ -109,6 +109,10 @@ export type KalenderQuelle = { anbieter: KalenderAnbieter; kalenderId: string; e
 
 export type KalenderFelder = {
   dueTime?: string;
+  /** Klaus 02.12.2026: Termin „von – bis“ – letzter Tag (JJJJ-MM-TT, nach dueAt) und Uhrzeit des Endes; Farbe (Schlüssel aus FARBEN). */
+  bisTag?: string;
+  endeZeit?: string;
+  farbe?: string;
   kalenderQuelle?: KalenderQuelle | null;
   erinnerungen?: ErinnerungsWahl[];
   /** true = in den Kalender eintragen (Haken im Formular oder „Vorhandene übernehmen“); fehlt = nie still eintragen. */
@@ -199,7 +203,12 @@ export function kalenderEintrag(record: FamilyRecordUnion, opt: EintragOptionen 
   const uhrzeit = gueltigeUhrzeit(felder.dueTime) || STANDARD_UHRZEIT;
   const beginn = ortszeit(record.data.dueAt, uhrzeit);
   if (Number.isNaN(beginn.getTime())) return null;
-  const ende = new Date(beginn.getTime() + DAUER_MINUTEN * 60000);
+  // „von – bis“ (02.12.2026): Ende am letzten Tag zur Ende-Uhrzeit (sonst Beginn-Uhrzeit + 30 Min.); ohne „bis“ wie bisher 30 Minuten.
+  const bis = typeof felder.bisTag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(felder.bisTag) && felder.bisTag > record.data.dueAt.slice(0, 10) ? felder.bisTag : null;
+  const endeUhr = gueltigeUhrzeit(felder.endeZeit);
+  let ende = new Date(beginn.getTime() + DAUER_MINUTEN * 60000);
+  if (bis) { const e = endeUhr ? ortszeit(bis, endeUhr) : new Date(ortszeit(bis, uhrzeit).getTime() + DAUER_MINUTEN * 60000); if (!Number.isNaN(e.getTime()) && e > beginn) ende = e; }
+  else if (endeUhr) { const e = ortszeit(record.data.dueAt, endeUhr); if (!Number.isNaN(e.getTime()) && e > beginn) ende = e; }
   const geschuetzt = opt.geschuetzt === true;
   const art = record.recordType === "deadline" ? "Frist" : "Aufgabe";
   const titel = geschuetzt ? art : (record.data.title || art).trim().slice(0, 200);
