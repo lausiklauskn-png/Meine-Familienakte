@@ -84,7 +84,7 @@ try {
     await page.locator("button", { hasText: "Neue Unterlage ablegen" }).first().click();
     const dlg = page.locator(".intake-modal"); await dlg.waitFor();
     soll(await dlg.locator("[data-upload-mehrere]").isVisible(), "Hinweis auf mehrere Dateien/Ordner fehlt");
-    soll(await dlg.locator("[data-upload-ordner-eingabe]").count() === 1, "Ordner-Wahl fehlt");
+    soll(await dlg.locator("[data-upload-ordner]").count() === 1 && await dlg.locator('input[type="file"]').count() === 1, "Ordner-Wahl fehlt oder zweites Datei-Feld im Fenster");
     await dlg.locator('input[type="file"]').first().setInputFiles([
       { name: "Erfunden_Brief_A.txt", mimeType: "text/plain", buffer: Buffer.from("Erfundener Brief A") },
       { name: "Erfunden_Brief_B.txt", mimeType: "text/plain", buffer: Buffer.from("Erfundener Brief B") },
