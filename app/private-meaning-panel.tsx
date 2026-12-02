@@ -6,6 +6,7 @@ import { MeaningRuntime, MEANING_MODELS, MODEL_STAGES, browserModelleEinhaengen,
 import { browserModelle, browserModelleMoeglich } from "./browser-modelle";
 import type { SectionId } from "./portal-types";
 import { InfoPopover, SuchFeld } from "./ui-controls";
+import { ablageGewaehlt, ablageNativ, bedeutungAndereApps, bedeutungAusAblage, bedeutungUmziehen } from "./spracherkennung";
 
 const mb = (bytes: number) => (bytes / 1048576).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " MiB";
 function errorText(error: unknown) {
@@ -45,6 +46,22 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
     return () => { live = false; clearInterval(timer); window.removeEventListener("familienakte:modelle", read); };
   }, [expanded]);
   const [indexStand, setIndexStand] = useState<{ done: number; total: number } | null>(null);
+  // Gemeinsame Ablage (Brief 02.12.2026): nur in der APK mit Plugin „ModellAblage“. Ist ein Ordner gewählt, zieht ein neu geladenes
+  // Modell nach dem Download von selbst dorthin um (kopieren, prüfen, erst dann im App-Speicher räumen).
+  const ablageMoeglich = Boolean(ablageNativ()), [ablage, setAblage] = useState(false), nachDownload = useRef<ModelStage | null>(null);
+  useEffect(() => { if (expanded && ablageMoeglich) void ablageGewaehlt().then(setAblage); }, [expanded, ablageMoeglich]);
+  const umziehen = (st: ModelStage) => action(async () => {
+    setMessage("Modell wird in die gemeinsame Ablage gelegt …");
+    const r = await bedeutungUmziehen(st, (text) => setMessage(text));
+    await refresh();
+    setMessage(r === "nichts" ? "Im Speicher dieser App liegt diese Stufe nicht vollständig." : r === "vorhanden" ? "Das Modell lag schon geprüft in der gemeinsamen Ablage; der Speicher dieser App ist geräumt." : "Das Modell liegt jetzt in der gemeinsamen Ablage; der Speicher dieser App ist geräumt.");
+  });
+  useEffect(() => {
+    const st = nachDownload.current, m = st && state?.models[st];
+    if (!st || !m || m.running || !ablage) return;
+    nachDownload.current = null;
+    if (m.installed && m.ort === "app") void umziehen(st);
+  }, [state, ablage]);
 
   async function action(work: (signal: AbortSignal) => Promise<void>) {
     if (operation.current) return;
@@ -58,7 +75,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
     const device = modelDevice(); if (!device || !modelPlugin()) throw Error("MODEL_NATIVE_UNAVAILABLE");
     const measured = await device.messen(); setMeasurement(measured);
     if (!(await device.vorDemLaden(deviceModelName(stage))).weiter) return;
-    const next = await modelPlugin()!.install({ stage }); setState(next);
+    const next = await modelPlugin()!.install({ stage }); setState(next); nachDownload.current = stage;
     setMessage("Download läuft. Du kannst ihn anhalten und später fortsetzen. Der bisherige Suchindex bleibt erhalten.");
   });
   const build = () => action(async signal => {
@@ -108,13 +125,23 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
         {measurement && <p>Geräteempfehlung: {({ passt: "passt", knapp: "knapp", nein: "nicht empfohlen" })[modelDevice()?.urteil(measurement, deviceModelName(stage)).stand as "passt" | "knapp" | "nein"] || "nicht bestimmbar"}. Die Werte sind eine Orientierung; die Messung am eigenen Gerät bleibt entscheidend.</p>}
         {selected && <p>{selected.installed ? "Modell vollständig abgelegt" : selected.running ? "Modell wird geladen" : "Modell noch nicht vollständig"}: {mb(selected.present)} von etwa {mb(selected.total)}. {selected.error && (selected.error === "CANCELLED" ? "Download angehalten; später fortsetzbar." : selected.error === "APP_OFFLINE" ? "Internet ausgeschaltet; später fortsetzbar." : "Download nicht abgeschlossen. Verbindung und freien Speicher prüfen; später fortsetzen.")}</p>}
         {selected && (selected.running || (!selected.installed && selected.present > 0)) && selected.total > 0 && <div className="modell-fortschritt" data-modell-fortschritt={Math.round(Math.min(selected.running ? selected.done : selected.present, selected.total) / selected.total * 100)}><progress max={selected.total} value={Math.min(selected.running ? selected.done : selected.present, selected.total)} aria-label="Download des Modells"/><span>{Math.round(Math.min(selected.running ? selected.done : selected.present, selected.total) / selected.total * 100)} % · {mb(selected.running ? selected.done : selected.present)} von {mb(selected.total)}{selected.source ? ` · von ${selected.source}` : ""}</span></div>}
+        {selected && ablageMoeglich && <p className="fine-print" data-modell-ort={selected.ort || "keiner"}>{selected.ort === "ablage" ? "Liegt in der gemeinsamen Ablage (KI-Modelle › Bedeutungsmodelle) – andere Pro-Apps nutzen es mit." : selected.ort === "app" ? "Liegt nur in dieser App." : ablage ? "Wird beim Laden in die gemeinsame Ablage gelegt." : "Ohne gewählte Ablage bleibt es nur in dieser App (Sicherheitscenter › Spracherkennung › Ablage wählen)."}</p>}
+        {selected?.ablage === "falsch" && <p className="form-error" data-ablage-falsch>In der gemeinsamen Ablage liegt diese Stufe, aber eine Datei trägt nicht den festen Fingerabdruck. Sie wird nicht benutzt.</p>}
         {selected?.error === "MODEL_CHECKSUM" && <p className="form-error" data-modell-pruefsumme>Eine Modelldatei trug nicht den festen Fingerabdruck und wurde verworfen. Bitte erneut laden; passt es wieder nicht, stimmt die Quelle nicht.</p>}
         {indexStand && indexStand.total > 0 && <div className="modell-fortschritt" data-index-fortschritt={Math.round(indexStand.done / indexStand.total * 100)}><progress max={indexStand.total} value={indexStand.done} aria-label="Aufbau des Suchindex"/><span>{Math.round(indexStand.done / indexStand.total * 100)} % · {indexStand.done} von {indexStand.total} Abschnitten</span></div>}
         {state && !state.localAssets && <p>Die lokale Modellbereitstellung ist in dieser Hülle nicht verfügbar. Die Akte und die Wortsuche bleiben nutzbar.</p>}
         <div className="button-row">
           <button className="button secondary" disabled={busy || Boolean(downloading) || !state?.localAssets} onClick={install}>{selected?.installed ? "Modelldateien erneut prüfen" : "Gewähltes Modell laden / fortsetzen"}</button>
           <button className="button secondary" disabled={!selected?.running} onClick={() => action(async () => { await modelPlugin()!.cancel({ stage }); await refresh(); })}>Download anhalten</button>
-          <button className="button secondary" disabled={busy || Boolean(downloading) || !selected?.present} onClick={() => action(async () => { runtime.current.stop(); await modelPlugin()!.remove({ stage }); await refresh(); })}>Gewähltes Modell entfernen</button>
+          {ablage && selected?.ort === "app" && <button className="button secondary" data-ablage-umzug disabled={busy || Boolean(downloading)} onClick={() => umziehen(stage)}>In die gemeinsame Ablage legen</button>}
+          <button className="button secondary" disabled={busy || Boolean(downloading) || !(selected?.present || selected?.ort === "ablage")} onClick={() => action(async () => {
+            if (selected?.ort === "ablage") {
+              const andere = await bedeutungAndereApps();
+              if (!window.confirm(andere.length ? `Das Modell liegt in der gemeinsamen Ablage und wird auch von ${andere.join(", ")} benutzt. Trotzdem löschen?` : "Das Modell aus der gemeinsamen Ablage löschen?")) return;
+              runtime.current.stop(); await bedeutungAusAblage(stage);
+            } else runtime.current.stop();
+            await modelPlugin()!.remove({ stage }); await refresh();
+          })}>Gewähltes Modell entfernen</button>
         </div>
         <span className="ui-heading-help"><strong>Suchindex</strong><InfoPopover label="Suchindex erklären" text="Der Suchindex wird aus deinen Unterlagen und dem gewählten Modell gebaut. Wechselst du das Modell, wird er neu gebaut; ein abgebrochener Wechsel lässt den bisherigen nutzbar. Gescannte Seiten ohne Textebene: der beim Eingang erkannte Text zählt mit; fehlt er, liest die Texterkennung beim Aufbau einmal auf diesem Gerät (auch Gesundheitsunterlagen – nur für den Index, nichts verlässt das Gerät)."/></span>
         <div className="button-row"><button className="button primary" disabled={busy || !handle || !selected?.installed || Boolean(downloading)} onClick={build}>Index aufbauen / fortsetzen</button><button className="button secondary" disabled={busy || !handle} onClick={clear}>Privaten Index löschen</button></div>

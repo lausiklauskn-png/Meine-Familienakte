@@ -21,12 +21,14 @@ public final class FamilyModelsTest {
     static final class Source implements SemanticModel.Opener {
         final Map<String, byte[]> content = new HashMap<>();
         final List<String> ranges = new CopyOnWriteArrayList<>();
+        final List<String> asked = new CopyOnWriteArrayList<>();
         volatile String mode = "ok";
         volatile boolean cut;
         volatile CountDownLatch started = new CountDownLatch(1);
         public HttpURLConnection open(URL url) {
             String name = url.getPath().substring(url.getPath().lastIndexOf('/') + 1);
             byte[] bytes = content.get(name); if (bytes == null) throw new AssertionError("unknown pinned source " + url);
+            asked.add(url.toString());
             return new HttpURLConnection(url) {
                 volatile boolean disconnected;
                 @Override public void disconnect() { disconnected = true; }
@@ -84,6 +86,67 @@ public final class FamilyModelsTest {
     static void erase(Path dir) throws Exception {
         try (var paths = Files.walk(dir)) { for (Path p : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p); }
     }
+    /** Gestellte gemeinsame Ablage: ein Ordner auf der Platte, Prüfsumme jedes Mal frisch gerechnet. */
+    static final class OrdnerAblage implements FamilyModels.Ablage {
+        final Path wurzel; OrdnerAblage(Path w) { wurzel = w; }
+        public long groesse(String pfad) throws Exception { Path f = wurzel.resolve(pfad); return Files.isRegularFile(f) ? Files.size(f) : -1; }
+        public String sha256(String pfad) throws Exception { return SemanticModel.hex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(wurzel.resolve(pfad)))); }
+        public InputStream oeffne(String pfad) throws Exception { return Files.newInputStream(wurzel.resolve(pfad)); }
+    }
+    static void legeInAblage(Path ablage, JSONObject pins, Source source, String stage) throws Exception {
+        JSONObject m = pins.getJSONObject("models").getJSONObject(stage);
+        for (String name : m.getJSONObject("files").keySet()) {
+            Path f = ablage.resolve("Bedeutungsmodelle/" + m.getString("id") + "/" + name); Files.createDirectories(f.getParent());
+            Files.write(f, source.content.get(name.substring(name.lastIndexOf('/') + 1)));
+        }
+    }
+    static boolean modellGeladen(Source source) { return source.asked.stream().anyMatch(u -> u.contains("/models/") || u.contains("huggingface")); }
+    static byte[] lies(InputStream in) throws Exception { try (in) { return in.readAllBytes(); } }
+
+    /** Brief 02.12.2026: Lader findet das Modell in der Ablage, kein zweiter Download; falscher Fingerabdruck abgewiesen; Umzug. */
+    static void ablageProben(JSONObject[] pins, Source source) throws Exception {
+        Path root = Files.createTempDirectory("familienakte-ablage-probe-").toRealPath(), ablage = root.resolve("KI-Modelle");
+        try {
+            AppNetwork.apply(false); source.mode = "ok"; source.asked.clear();
+            legeInAblage(ablage, pins[0], source, "gross");
+            try (FamilyModels models = new FamilyModels(root.resolve("app").toFile(), pins[0], pins[1], source)) {
+                check(stage(models, "gross").getString("ablage").equals("nein") && !stage(models, "gross").getBoolean("installed"), "ohne gewählte Ablage weiß der Lader nichts von ihr");
+                models.setAblage(new OrdnerAblage(ablage));
+                check(stage(models, "gross").getString("ablage").equals("ja"), "Groß liegt geprüft in der Ablage");
+                models.install("gross"); done(models, "gross");
+                check(!modellGeladen(source), "kein zweiter Download des Modells (nur die Bibliothek)");
+                check(source.asked.stream().allMatch(u -> u.contains("transformers")), "geladen wurde nur die Bibliothek");
+                check(stage(models, "gross").getBoolean("installed") && stage(models, "gross").getString("ort").equals("ablage"), "Karte erfährt: installiert, Ort Ablage");
+                check(Arrays.equals(lies(models.oeffne("gross", "model/onnx/model_quantized.onnx")), source.content.get("model_quantized.onnx")), "Modelldatei kommt aus der Ablage");
+                check(Arrays.equals(lies(models.oeffne("gross", "lib/transformers.min.js")), source.content.get("transformers.min.js")), "Bibliothek kommt aus dem gemeinsamen Bibliotheksordner");
+                rejects(() -> models.oeffne("gross", "../../outside"), "kein beliebiger Pfad in die Ablage");
+                rejects(() -> models.oeffne("mittel", "model/config.json"), "Mittel liegt nirgends: nicht lesbar");
+                // Gegenprobe: ein Byte in der Ablage anders
+                Path onnx = ablage.resolve("Bedeutungsmodelle/Xenova/multilingual-e5-large/onnx/model_quantized.onnx");
+                byte[] b = Files.readAllBytes(onnx); b[3] ^= 1; Files.write(onnx, b);
+                check(stage(models, "gross").getString("ablage").equals("falsch"), "falscher Fingerabdruck wird gemeldet");
+                check(!stage(models, "gross").getBoolean("installed"), "falscher Fingerabdruck: nicht benutzt");
+                rejects(() -> models.oeffne("gross", "model/onnx/model_quantized.onnx"), "falscher Fingerabdruck: Datei wird nicht ausgeliefert");
+                check(Files.isRegularFile(onnx), "fremde Datei der Ablage wird nicht gelöscht");
+                b[3] ^= 1; Files.write(onnx, b);
+                // Umzug: Klein liegt im App-Speicher, die Seite kopiert die Modelldateien, nurAblage räumt erst nach dem Prüfen
+                models.install("klein"); done(models, "klein");
+                rejects(() -> models.nurAblage("klein"), "Umzug ohne vollständige Kopie in der Ablage abgewiesen");
+                check(stage(models, "klein").getString("ort").equals("app"), "abgewiesener Umzug lässt den App-Speicher stehen");
+                legeInAblage(ablage, pins[0], source, "klein"); source.asked.clear();
+                models.nurAblage("klein");
+                check(stage(models, "klein").getString("ort").equals("ablage") && stage(models, "klein").getBoolean("installed"), "nach dem Umzug: Ort Ablage, weiter nutzbar");
+                check(!Files.exists(root.resolve("app").resolve("klein-" + pins[0].getJSONObject("models").getJSONObject("klein").getString("revision"))), "App-Speicher der Stufe geräumt");
+                check(source.asked.isEmpty(), "Umzug lädt nichts");
+            }
+            // Neustart: dieselbe Ablage, frischer Lader
+            try (FamilyModels models = new FamilyModels(root.resolve("app").toFile(), pins[0], pins[1], source)) {
+                models.setAblage(new OrdnerAblage(ablage));
+                check(stage(models, "gross").getBoolean("installed") && stage(models, "klein").getBoolean("installed"), "nach dem Neustart findet der Lader beide Stufen in der Ablage");
+            }
+        } finally { erase(root); }
+    }
+
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("familienakte-model-probe-").toRealPath();
         Source source = new Source(); JSONObject[] pins = fixture(source);
@@ -103,6 +166,7 @@ public final class FamilyModelsTest {
                 check(source.ranges.contains("bytes=65536-"), "restart requests the stored range");
                 check(stage(models, "klein").getBoolean("installed"), "all fixed files accepted after complete install");
                 File asset = models.asset("klein", "model/config.json");
+                check(stage(models, "klein").getString("ort").equals("app"), "ohne Ablage: Ort App-Speicher wie bisher");
                 check(Arrays.equals(Files.readAllBytes(asset.toPath()), source.content.get("config.json")), "local route reopens exact checked model bytes");
                 rejects(() -> models.asset("klein", "../../outside"), "no arbitrary path through model asset boundary");
                 byte[] corrupt = Files.readAllBytes(asset.toPath()); corrupt[0] ^= 1; Files.write(asset.toPath(), corrupt);
@@ -124,6 +188,7 @@ public final class FamilyModelsTest {
                 models.remove("klein"); check(!stage(models, "klein").getBoolean("installed"), "explicit removal clears only requested model");
                 check(stage(models, "mittel").getInt("dim") == 768, "other model identity remains intact");
             }
+            ablageProben(pins, source);
         } finally { AppNetwork.apply(true); erase(root); }
         System.out.println(checks + " model adapter checks passed (invented HTTP and files)");
     }
