@@ -5,6 +5,24 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**Bedeutungsmodell in der gemeinsamen Ablage (Sitzung 02.12.2026 nachts, Brief `docs/BRIEF_SITZUNG_2026-12-02_BEDEUTUNGSMODELL-GEMEINSAME-ABLAGE.md`; nicht ausgegeben, Fassung nicht erhöht):**
+- **Geklärt:** `FamilyModels.java` ist eine **eigene Datei der Akte** (nicht gepinnt); byte-gleich aus Private Brain Pro ist nur `SemanticModel.java` daneben.
+  Die Zeile „Lader byte-gleich aus Private Brain Pro“ weiter unten war ungenau.
+- **Kern** nachgezogen: Mein Rezeptbuch @ `a351a4d` (Kern 0.38.0, PR #570 dort, Zweig – noch nicht auf main): `paket('bedeutung-klein|mittel|gross')` →
+  `KI-Modelle/Bedeutungsmodelle/Xenova/multilingual-e5-<small|base|large>/`, LIESMICH nennt alle drei. Pins = `public/native/meaning-models.json` (gleich in PBP).
+- **Lader** (`FamilyModels`): Schnittstelle `Ablage` (Größe, SHA-256, öffnen), Android `FamilienakteAblage.java` (liest den Ordner, den „ModellAblage“ gewählt hat,
+  Prüfsumme gemerkt nach Pfad/Größe/Datum, schreibt nie). Liegt eine Stufe geprüft in der Ablage, ist sie „installiert“ (`ort: "ablage"`), `install` lädt nur noch
+  die Bibliothek (gemeinsamer Ordner `lib-2.17.2`, rund 20 MB), `/_fa_models/<stufe>/model/…` kommt aus der Ablage. Falscher Fingerabdruck → `ablage: "falsch"`,
+  nicht benutzt, nicht gelöscht. `nurAblage(stufe)` = Umzug: erst alle vier Dateien in der Ablage prüfen, Bibliothek übernehmen, dann App-Speicher räumen.
+- **Karte „Private Bedeutungssuche“:** Ort („gemeinsame Ablage“ / „nur in dieser App“), Knopf „In die gemeinsame Ablage legen“ (`bedeutungUmziehen` in
+  `app/spracherkennung.ts`: Sprachkern kopiert und prüft, dann `nurAblage`), nach einem Download mit gewählter Ablage zieht das Modell von selbst um, Mülleimer fragt
+  nach den anderen Apps aus LIESMICH. „Ablage wählen“ (Spracherkennung) zieht jetzt alle drei Stufen um (vorher nur Klein, als Kopie).
+- Proben: `tools/native/test-models.mjs` 47 (22 neu; Gegenproben SHA-Prüfung weg / Umzug ohne Prüfen / Ablage beim Laden übersehen → je rot), UI `bedeutung-ablage` 4
+  (Gegenproben ohne `nurAblage` 3 rot, ohne andere Apps 1 rot), `spracherkennung` 9, `bedeutung-browser` 6, `check:android` 26, `check:herkunft` grün.
+- **Benannte Grenzen:** Gradle und Gerät ungeprüft · „gleich in die Ablage“ heißt: erst in den App-Speicher, dann geprüfter Umzug (braucht kurz doppelten Platz) ·
+  erstes Lesen nach der Ablagewahl rechnet die Prüfsumme (Groß 562 MB) einmal · Windows und PWA ohne Ablage (eigener Modellordner bzw. OPFS) · Klaus' schon geladenes
+  „Groß“ zieht mit „In die gemeinsame Ablage legen“ (oder beim Wählen der Ablage) um – kein zweiter Download.
+
 **Whisper und gemeinsame Ablage (Nachtsitzung 01.12.2026, Fassung 2.28.87 – **veröffentlicht 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.87.json`, nicht erneut auslösen; nächste 2.28.88**; erledigt den Brief `docs/BRIEF_SITZUNG_2026-12-01_WHISPER-ALLE-PRO-APPS.md`):**
 - **Sprachkern byte-gleich** aus Mein Rezeptbuch @ `43f935b` (Kern 0.36.0): `lib/sprachkern/{sprache,spracherkennung,modellablage}.mjs`, Pin `HERKUNFT.json`, nur über
   `node tools/sprachkern-nachziehen.mjs [--quelle ../Mein-Rezeptbuch] [--stand …]`; `--pruefen` läuft in `check:herkunft` (CI). Die `*.d.mts` daneben sind
