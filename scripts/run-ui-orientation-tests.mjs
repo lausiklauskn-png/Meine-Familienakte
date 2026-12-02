@@ -60,7 +60,9 @@ const activityModule = dataModule('export const useActivity = () => () => {};');
 // Spracherkennung auf dem Gerät (01.12.2026): hier bleibt das heutige Mikrofon (Google) – Whisper gestellt als „nicht gewählt“.
 const srModule = dataModule("export const EREIGNIS = 'familienakte:spracherkennung'; export const geraetAktiv = () => false; export const mikro = async () => true; export const srStandEinmal = async () => ({}); export const whisperKonstruktor = () => null;");
 const denktModule = dataModule("export const denkt = () => {};");
-const ui = await import(dataModule(compile(controls, { "./ui-activity": activityModule, "./spracherkennung": srModule, "./denkt": denktModule })));
+// Spracheingabe aus dem Familienbüro (02.12.2026): im Browser gibt es „Android“ nicht.
+const androidModule = dataModule("export const ANDROID_EREIGNIS = 'familienakte:android-diktat'; export const androidAktiv = () => false; export const androidKonstruktor = () => undefined;");
+const ui = await import(dataModule(compile(controls, { "./ui-activity": activityModule, "./spracherkennung": srModule, "./denkt": denktModule, "./android-erkennung": androidModule })));
 check("Echte React-Ausgabe: Freitext mit einem Mikrofon, Namen und Pflichtfeld erhalten", () => {
   const html = renderToStaticMarkup(React.createElement(ui.VoiceInput, { value: "Beispiel", onValueChange: () => {}, speechLabel: "Notiz", name: "notes", required: true }));
   assert.match(html, /name="notes"/); assert.match(html, /required=""/); assert.match(html, /value="Beispiel"/); assert.equal((html.match(/class="dictation-button /g) || []).length, 1); assert.match(html, /type="button"/);
@@ -85,7 +87,7 @@ const fakeReact = dataModule('export const {useState,useRef,useId,useEffect,useL
 const fakeReactDom = dataModule('export const createPortal=(node)=>node;');
 const fakeJSX = dataModule('export const jsx=(type,props)=>({type,props}); export const jsxs=jsx;');
 const fakeIcons = dataModule('export const CircleHelp="help",Mic="mic",MicOff="mic-off",Search="search",X="close";');
-const simulated = await import(dataModule(compile(controls, { react: fakeReact, "react-dom": fakeReactDom, "react/jsx-runtime": fakeJSX, "lucide-react": fakeIcons, "./ui-activity": activityModule, "./spracherkennung": srModule, "./denkt": denktModule })));
+const simulated = await import(dataModule(compile(controls, { react: fakeReact, "react-dom": fakeReactDom, "react/jsx-runtime": fakeJSX, "lucide-react": fakeIcons, "./ui-activity": activityModule, "./spracherkennung": srModule, "./denkt": denktModule, "./android-erkennung": androidModule })));
 const rerender = () => { cleanups.splice(0).forEach((cleanup) => cleanup?.()); return simulated.InfoPopover({ text: "Erklärung", label: "Hilfe" }); };
 const clickInfo = (view) => view.props.children[0].props.onClick({ stopPropagation() {} });
 check("Fragezeichen: Öffnen, derselbe Button schließt, Inhalt sichtbar", () => { let view = rerender(); clickInfo(view); view = rerender(); assert.equal(hookState, true); assert.equal(view.props.children[1].props.role, "note"); clickInfo(view); assert.equal(hookState, false); });
