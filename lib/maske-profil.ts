@@ -287,4 +287,4 @@ export function alsEigene(p: MaskeProfile, schreiber = "familienakte"): MaskePro
   return { ...p, schreiber, geaendert: Date.now(), eintraege: p.eintraege.map((e) => ({ ...e, quelle: e.quelle === "akte" ? "akte" : "uebernommen" })) };
 }
 
-export const APP_NAMEN: Record<string, string> = { "familienakte": "Familienakte", "private-brain": "Private Brain Pro", "workflow-pdf-pro": "Workflow PDF Pro", "bookledgerpro": "BookLedgerPro", "private-brain-v3": "Private Brain V3" };
+export const APP_NAMEN: Record<string, string> = { "familienakte": "Familienakte", "private-brain": "Private Brain Pro", "workflow-pdf-pro": "Workflow PDF Pro", "bookledgerpro": "BookLedgerPro", "private-brain-v3": "Private Brain V3", "familienbuero": "Familienbüro Pro", "private-akte": "Private Akte" };

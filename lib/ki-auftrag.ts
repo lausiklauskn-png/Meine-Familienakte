@@ -42,7 +42,9 @@ export function oeffnenAdresse(ziel: KiZiel, text: string, sitzung?: string): { 
 
 // Was Modul 25 nicht kennt, aber in einer Familienakte steht: Anschriften, Kennzeichen, Versicherten- und Vertragsnummern.
 export const FAMILIEN_MUSTER: Array<{ type: string; regex: RegExp }> = [
-  { type: "ADRESSE", regex: /\b[A-ZÄÖÜ][a-zäöüß.-]+(?:[ -][A-ZÄÖÜ]?[a-zäöüß.-]+)*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s+\d+\s?[a-z]?\b/g },
+  // Straße mit Hausnummer. Jedes Wort davor groß („Alte Gasse 3“) – sonst nahm das Muster den Satzanfang mit („Er wohnt Lindenweg 12“),
+  // und der Buchstabe hinter der Nummer nur, wenn kein Wort folgt – sonst fehlte danach das Leerzeichen („⟦ADRESSE-1⟧in Kiel“, 01.12.2026).
+  { type: "ADRESSE", regex: /(?<![A-Za-zÄÖÜäöüß])[A-ZÄÖÜ][a-zäöüß.-]+(?:[ -][A-ZÄÖÜ][a-zäöüß.-]+)*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s+\d+(?:\s?[a-z](?![a-zäöüß]))?(?![\d])/g },
   { type: "ORT", regex: /\b\d{5}\s+[A-ZÄÖÜ][a-zäöüß]+(?:[ -][A-ZÄÖÜ]?[a-zäöüß]+)*/g },
   { type: "TELEFON", regex: /(?<![\d.])(?:\+\d{2}\s?|0)\d{2,4}(?:[ /-]\d{2,}){1,3}(?![\d.])/g },
   { type: "KENNZEICHEN", regex: /\b[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}\s?\d{1,4}[EH]?\b/g },

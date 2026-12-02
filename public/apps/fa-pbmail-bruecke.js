@@ -5,6 +5,9 @@
    - Capacitor 8 nimmt Aufrufe nur aus dem Hauptfenster an: im Rahmen nimmt die Seite die Brücke des Hauptfensters (wie die Private Akte).
    - Entwurf aus der Akte (01.12.2026, „Direkt mit Claude“ K3): die Akte schickt An, Betreff und Text; die Brücke öffnet das
      Schreibfenster und trägt sie ein. Gesendet wird nie von hier, nur mit dem eigenen Tipp auf „Senden“.
+   - Anlage zum Entwurf, Haken an Mails, Liste neu laden (01.12.2026, Werkzeugliste): die Akte schickt, was zu tun ist; die Brücke
+     bedient nur das, was die Person auch selbst antippen könnte (Datei wählen, Haken setzen, „Aktualisieren“). Sie löscht, verschiebt
+     und sendet nichts.
    Die Dateien von Private Brain Pro bleiben unverändert; hier wird nur gestellt, was sonst dessen Hauptseite stellt. */
 (() => {
   'use strict';
@@ -57,7 +60,7 @@
     if (!oben || e.origin !== location.origin || e.source !== oben || e.data?.typ !== 'fa-pbmail-entwurf') return;
     const kurz = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
     const werte = { to: kurz(e.data.an, 400).replace(/[\r\n]/g, ' '), subject: kurz(e.data.betreff, 200).replace(/[\r\n]/g, ' '), text: kurz(e.data.text, 8000) };
-    const melden = (ok) => oben.postMessage({ typ: 'fa-pbmail-entwurf-offen', ok }, location.origin);
+    const melden = (ok, hinweis) => oben.postMessage({ typ: 'fa-pbmail-entwurf-offen', ok, hinweis: hinweis || '' }, location.origin);
     let warten = 0;
     const oeffnen = () => {
       const knopf = [...document.querySelectorAll('[data-live-text="compose"]')].find((b) => !b.disabled && b.getClientRects().length);
@@ -68,11 +71,54 @@
         const felder = { to: document.getElementById('pb-live-to'), subject: document.getElementById('pb-live-subject'), text: document.getElementById('pb-live-text') };
         if (!felder.to || !felder.subject || !felder.text) { if (++n > 40) melden(false); else setTimeout(fuellen, 100); return; }
         for (const k of ['to', 'subject', 'text']) { felder[k].value = werte[k]; felder[k].dispatchEvent(new Event('input', { bubbles: true })); }
+        // Anlage: als hätte die Person die Datei gewählt (das Postfach prüft Größe und Inhalt wie bei jeder Anlage).
+        const a = e.data.anlage;
+        if (a && a.bytes instanceof Uint8Array && a.bytes.length && typeof a.name === 'string') {
+          const wahl = document.querySelector('.mail-reader input[type="file"]');
+          if (!wahl) { melden(true, 'ohne-anlage'); return; }
+          try {
+            const dt = new DataTransfer();
+            dt.items.add(new File([a.bytes], a.name.replace(/[\\/:*?"<>|]/g, '_').slice(0, 120), { type: typeof a.typ === 'string' ? a.typ : 'application/octet-stream' }));
+            wahl.files = dt.files; wahl.dispatchEvent(new Event('change', { bubbles: true }));
+          } catch { melden(true, 'ohne-anlage'); return; }
+        }
         melden(true);
       };
       fuellen();
     };
     oeffnen();
+  });
+
+  // Haken an Mails der gezeigten Liste setzen oder wegnehmen (Vorschlag „zum Löschen markieren“). Gezählt wird, was wirklich
+  // einen Haken bekam: eine Mail, die nicht in der Liste steht, bleibt unberührt. Gelöscht wird hier nie – den Mülleimer tippt die Person.
+  const kontoJetzt = () => { const w = document.querySelector('select[aria-label="Mailkonto"]'); return w ? w.value : ''; };
+  const haken = (mails, an) => {
+    let gesetzt = 0;
+    for (const m of mails) {
+      if (!m || !Number.isSafeInteger(m.uid)) continue;
+      for (const knopf of document.querySelectorAll('.live-mail .mail-list [data-live-uid="' + m.uid + '"]')) {
+        const zeile = knopf.closest('.mail-item'), kasten = zeile && zeile.querySelector('input[type="checkbox"]');
+        if (!kasten || kasten.disabled) continue;
+        // Dieselbe Nummer gibt es in jedem Ordner und Konto: Konto und Betreff müssen passen.
+        const konto = knopf.dataset.liveAccount || kontoJetzt();
+        const betreff = (knopf.querySelector('.mail-subject')?.textContent || '').replace(/^★ /, '').trim();
+        if (konto !== m.konto || (typeof m.betreff === 'string' && m.betreff.trim() && betreff !== m.betreff.trim())) continue;
+        if (kasten.checked !== an) { kasten.checked = an; kasten.dispatchEvent(new Event('change', { bubbles: true })); }
+        gesetzt++; break;
+      }
+    }
+    return gesetzt;
+  };
+  addEventListener('message', (e) => {
+    if (!oben || e.origin !== location.origin || e.source !== oben) return;
+    if (e.data?.typ === 'fa-pbmail-markieren' && Array.isArray(e.data.mails)) {
+      const mails = e.data.mails.slice(0, 20), gesetzt = haken(mails, e.data.an !== false);
+      oben.postMessage({ typ: 'fa-pbmail-markiert', id: e.data.id, gesetzt, fehlt: mails.length - gesetzt }, location.origin);
+    }
+    if (e.data?.typ === 'fa-pbmail-neu') {
+      const knopf = [...document.querySelectorAll('[data-live-text="refresh"]')].find((b) => !b.disabled);
+      if (knopf) knopf.click();
+    }
   });
 
   // In der Akte heißt „An Familienakte“ „In die Akte“ (nur die Beschriftung; der Weg ist oben gestellt).

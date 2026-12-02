@@ -7,7 +7,7 @@ import { interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchTex
 import { familyDocumentSearchText, familyRecordKindLabel, familyRecordSearchText } from "./family-search-text.ts";
 import { cockpitRecordLabel } from "./family-cockpit.ts";
 import { isSensitiveHealthText } from "./family-privacy.ts";
-import type { Sperre, Stueck, Vorschlag, WerkzeugErgebnis } from "./claudekern/lauf.ts";
+import type { Offen, Sperre, Stueck, Vorschlag, WerkzeugErgebnis } from "./claudekern/lauf.ts";
 import { istAdressen } from "./claudekern/werkzeuge.ts";
 import type { CentralIntakeQueueItem } from "./central-intake.ts";
 
@@ -42,6 +42,8 @@ export class Kennungen {
 }
 
 const datum = (iso?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? `${m[3]}.${m[2]}.${m[1]}` : ""; };
+/** Wie `kurz`, behält aber die Zeilen: die Maske erkennt einen Namen in der Empfängerzeile („An …“) nur am Zeilenanfang. */
+const kurzZeilen = (t: string, n: number) => { const s = t.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); return s.length > n ? `${s.slice(0, n)} …` : s; };
 const kurz = (t: string, n: number) => { const s = t.replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n)} …` : s; };
 
 /** Ausschnitt um das erste Suchwort herum, sonst der Anfang. */
@@ -147,11 +149,15 @@ export type VorschlagBereit =
   | { art: "notiz" }
   | { art: "einordnen"; docId: string; docTitel: string; bereich: string; alt: string }
   | { art: "post"; itemId: string; titel: string; was: "ablegen" | "aussortieren"; bereich: string; person: string; fristTitel: string; fristDatum: string; standVorher: string }
-  | { art: "mail"; bezug: string | null };
+  | { art: "mail"; bezug: string | null; /** Konto und Ort der Mail, auf die geantwortet wird (für „Jetzt senden“). */ bezugOrt: MailZeile | null; anlageId: string | null; anlageTitel: string | null }
+  | { art: "oeffnen"; docId: string; docTitel: string }
+  | { art: "entfernen"; docId: string; docTitel: string }
+  /** `ziele`: je Konto der Ordner beim Anbieter, in den verschoben wird (verschieben, Papierkorb). */
+  | { art: "mails"; was: "verschieben" | "akte" | "markieren" | "papierkorb"; mails: Array<{ kennung: string; zeile: MailZeile }>; ordner: string; ziele: Record<string, string> };
 const bereichKern = (b: string) => b.toLocaleLowerCase("de").replace(/&/g, " und ").replace(/[^a-z0-9äöüß]+/g, " ").trim();
 
 /** Prüft einen Vorschlag gegen die Akte. Unbekannte Kennung, unbekannter Bereich, Gesundheit: nicht möglich, mit Grund. */
-export function vorschlagAufloesen(v: Exclude<Vorschlag, { art: "post" | "mail" }>, dokumente: AkteDokument[], kennungen: Kennungen, bereiche: string[]): { ok: true; bereit: VorschlagBereit } | { ok: false; grund: string; daten?: string } {
+export function vorschlagAufloesen(v: Exclude<Vorschlag, { art: "post" | "mail" | "mails" }>, dokumente: AkteDokument[], kennungen: Kennungen, bereiche: string[]): { ok: true; bereit: VorschlagBereit } | { ok: false; grund: string; daten?: string } {
   const finde = (kennung: string) => { const id = kennungen.id(kennung); return id ? dokumente.find((d) => d.id === id && !d.aussortiert) || null : null; };
   const fehlt = (kennung: string) => ({ ok: false as const, grund: `Die Kennung ${kennung} gibt es in diesem Gespräch nicht. Erst mit suchen nachsehen.` });
   if (v.art === "notiz") return { ok: true, bereit: { art: "notiz" } };
@@ -162,6 +168,11 @@ export function vorschlagAufloesen(v: Exclude<Vorschlag, { art: "post" | "mail" 
   }
   const d = finde(v.kennung);
   if (!d) return fehlt(v.kennung);
+  if (v.art === "oeffnen") {
+    if (!/\.pdf$/i.test(d.originalName)) return { ok: false, grund: "Workflow PDF öffnet nur PDF-Dateien. Diese Unterlage ist keine." };
+    return { ok: true, bereit: { art: "oeffnen", docId: d.id, docTitel: dokumentTitel(d) } };
+  }
+  if (v.art === "entfernen") return { ok: true, bereit: { art: "entfernen", docId: d.id, docTitel: dokumentTitel(d) } };
   // Wer eine Unterlage aus „Gesundheit“ herausnimmt, nimmt ihr die Sperre. Das schlägt Claude nicht vor.
   if (istGesundheit(d)) return { ok: false, grund: "Gesundheit: solche Unterlagen ordnet die App auf Vorschlag nicht um." };
   const ziel = bereiche.find((b) => bereichKern(b) === bereichKern(v.bereich));
@@ -207,7 +218,7 @@ export function postNachsehen(eingang: PostEingang[], kennungen: Kennungen, bere
       datum(a.date) ? `datum der Unterlage: ${datum(a.date)}` : "",
       a.plan.category ? `vermutet: ${a.plan.category}` : "",
       a.possibleDeadline ? `frist (vermutet): ${fristTag || kurz(a.possibleDeadline, 120)}` : "",
-      a.contentReadable && a.contentHint.trim() ? `auszug: ${kurz(a.contentHint, POST_AUSZUG)}` : "text nicht gelesen (Scan, Foto oder unbekannte Datei)",
+      a.contentReadable && a.contentHint.trim() ? `auszug: ${kurzZeilen(a.contentHint, POST_AUSZUG)}` : "text nicht gelesen (Scan, Foto oder unbekannte Datei)",
     ];
     stuecke.push({ kennung, art: "post", titel: postTitel(e), text: zeilen.filter(Boolean).join("\n") });
   }
@@ -239,7 +250,7 @@ export function postVorschlagAufloesen(v: Extract<Vorschlag, { art: "post" }>, e
 
 // ── Mail (Stufe K3) ───────────────────────────────────────────────────────────────────────────────────────────────────────
 // Reine Rechnung auf Kopfzeilen, die die App aus dem Postfach geholt hat (app/claude-mail.ts). Gesucht wird in Absender und Betreff.
-export type MailZeile = { konto: string; kontoName: string; ordner: string; validity: string; uid: number; von: string; betreff: string; datum: number };
+export type MailZeile = { konto: string; kontoName: string; ordner: string; validity: string; uid: number; von: string; betreff: string; datum: number; /** Message-ID, wenn das Gerät sie nennt (zum Wiederfinden nach dem Verschieben). */ messageId?: string };
 export const MAIL_TREFFER = 10, MAIL_ZEICHEN = 20_000;
 /** Kennungen M1, M2 … für Mails eines Gesprächs. */
 export class MailMerker {
@@ -286,15 +297,71 @@ export function mailStueck(kennung: string, z: MailZeile, text: string, anhaenge
     ...(gekuerzt ? { hinweis: `gekürzt auf ${MAIL_ZEICHEN.toLocaleString("de-DE")} Zeichen` } : {}) };
 }
 
-/** Prüft den Entwurf einer E-Mail. Bei einer Antwort ohne Empfänger setzt die App den Absender der Mail ein. Gesendet wird hier nie. */
-export function mailVorschlagAufloesen(v: Extract<Vorschlag, { art: "mail" }>, merker: MailMerker): { ok: true; vorschlag: Extract<Vorschlag, { art: "mail" }>; bereit: Extract<VorschlagBereit, { art: "mail" }> } | { ok: false; grund: string } {
-  let an = v.an, bezug: string | null = null;
+/** Prüft den Entwurf einer E-Mail. Bei einer Antwort ohne Empfänger setzt die App den Absender der Mail ein. Eine Anlage muss eine
+ *  Unterlage dieses Gesprächs sein. Gesendet wird hier nie; „senden“ braucht einen Empfänger, sonst gibt es nichts zu bestätigen. */
+export function mailVorschlagAufloesen(v: Extract<Vorschlag, { art: "mail" }>, merker: MailMerker, dokumente: AkteDokument[] = [], kennungen: Kennungen | null = null): { ok: true; vorschlag: Extract<Vorschlag, { art: "mail" }>; bereit: Extract<VorschlagBereit, { art: "mail" }> } | { ok: false; grund: string } {
+  let an = v.an, bezug: string | null = null, bezugOrt: MailZeile | null = null;
   if (v.kennung) {
     const z = merker.zeile(v.kennung);
     if (!z) return { ok: false, grund: `Die Kennung ${v.kennung} gibt es in diesem Gespräch nicht. Erst mit mail_suchen nachsehen.` };
-    bezug = z.betreff || "(ohne Betreff)";
+    bezug = z.betreff || "(ohne Betreff)"; bezugOrt = z;
     if (!an) an = mailAdresse(z.von);
   }
   if (an && !istAdressen(an)) return { ok: false, grund: "Der Empfänger ist keine gültige E-Mail-Adresse. Lass das Feld leer, wenn du sie nicht kennst; die Person trägt sie dann selbst ein." };
-  return { ok: true, vorschlag: { ...v, an }, bereit: { art: "mail", bezug } };
+  if (v.senden && !an) return { ok: false, grund: "Zum Senden fehlt der Empfänger. Frag die Person nach der Adresse." };
+  let anlageId: string | null = null, anlageTitel: string | null = null;
+  if (v.anlage) {
+    const id = kennungen?.id(v.anlage), d = id ? dokumente.find((x) => x.id === id && !x.aussortiert) : null;
+    if (!d) return { ok: false, grund: `Die Kennung ${v.anlage} gibt es in diesem Gespräch nicht. Erst mit suchen nachsehen.` };
+    anlageId = d.id; anlageTitel = dokumentTitel(d);
+  }
+  return { ok: true, vorschlag: { ...v, an }, bereit: { art: "mail", bezug, bezugOrt, anlageId, anlageTitel } };
+}
+
+/** Ein Ordner des Postfachs, wie das Gerät ihn nennt. */
+export type MailOrdner = { path: string; name?: string; specialUse?: string; collection?: boolean; noSelect?: boolean };
+const ordnerKern = (t: string) => t.toLocaleLowerCase("de").replace(/^\[[^\]]*\]\//, "").replace(/[^a-z0-9äöüß]+/g, " ").trim();
+const istPapierkorb = (f: MailOrdner) => f.specialUse === "\\Trash" || /^(papierkorb|trash|gelöscht(e elemente)?|deleted( items| messages)?|bin)$/.test(ordnerKern(f.name || f.path));
+/** Sucht den Ordner eines Kontos nach seinem Namen (ohne Rücksicht auf Groß-/Kleinschreibung). Nie ein Sammelordner. */
+export function ordnerFinden(ordner: MailOrdner[], name: string): MailOrdner | null {
+  const k = ordnerKern(name), waehlbar = ordner.filter((f) => !f.collection && !f.noSelect);
+  return waehlbar.find((f) => ordnerKern(f.name || "") === k || ordnerKern(f.path) === k) || null;
+}
+export const papierkorbFinden = (ordner: MailOrdner[]) => ordner.filter((f) => !f.collection && !f.noSelect).find(istPapierkorb) || null;
+
+/** Prüft einen Vorschlag für mehrere Mails. `ordner`: die Ordner je Konto, wie das Gerät sie gerade nennt (nur für verschieben und
+ *  Papierkorb nötig). `postfachOffen`: Haken setzen kann die App nur im geöffneten Postfach. Geändert wird hier nichts. */
+export function mailsVorschlagAufloesen(v: Extract<Vorschlag, { art: "mails" }>, merker: MailMerker, lage: { postfachOffen: boolean; ordner: Record<string, MailOrdner[]> }): { ok: true; bereit: Extract<VorschlagBereit, { art: "mails" }> } | { ok: false; grund: string; daten?: string } {
+  const mails: Array<{ kennung: string; zeile: MailZeile }> = [];
+  for (const k of v.kennungen) {
+    const z = merker.zeile(k);
+    if (!z) return { ok: false, grund: `Die Kennung ${k} gibt es in diesem Gespräch nicht. Erst mit mail_suchen nachsehen.` };
+    mails.push({ kennung: k, zeile: z });
+  }
+  if (v.was === "markieren" && !lage.postfachOffen) return { ok: false, grund: "Das Postfach ist nicht geöffnet. Haken setzt die App nur dort. Bitte die Person, das Postfach zu öffnen." };
+  const ziele: Record<string, string> = {};
+  if (v.was === "verschieben" || v.was === "papierkorb") {
+    for (const konto of new Set(mails.map((m) => m.zeile.konto))) {
+      const liste = lage.ordner[konto] || [];
+      const ziel = v.was === "papierkorb" ? papierkorbFinden(liste) : ordnerFinden(liste, v.ordner);
+      if (!ziel) return v.was === "papierkorb" ? { ok: false, grund: "Bei einem der Konten hat die App keinen Papierkorb gefunden." }
+        : { ok: false, grund: "Diesen Ordner gibt es im Postfach nicht. Vorhanden sind:", daten: [...new Set(liste.filter((f) => !f.collection && !f.noSelect).map((f) => f.name || f.path))].slice(0, 40).join(", ") };
+      if (mails.some((m) => m.zeile.konto === konto && m.zeile.ordner === ziel.path)) return { ok: false, grund: "Mindestens eine der Mails liegt schon in diesem Ordner." };
+      ziele[konto] = ziel.path;
+    }
+  }
+  return { ok: true, bereit: { art: "mails", was: v.was, mails, ordner: v.was === "verschieben" ? v.ordner : "", ziele } };
+}
+
+/** Was die Person gerade offen hat, für den Kern: Kennung dieses Gesprächs, Titel, Bereich und wo es gezeigt wird. Gesundheit
+ *  bleibt gesperrt, bis sie für diesen Auftrag freigegeben ist (dann liest Claude sie ohnehin erst mit unterlage_lesen). */
+export function offenFuerUnterlage(d: AkteDokument, kennungen: Kennungen, wo: string, freigegeben: boolean): Offen {
+  const kennung = kennungen.fuer(d.id);
+  if (istGesundheit(d) && !freigegeben) return { kennung, art: "unterlage", titel: dokumentTitel(d), gesperrt: GESUNDHEIT_GRUND };
+  return { kennung, art: "unterlage", titel: dokumentTitel(d), mehr: `bereich: ${d.category || "ohne"} · gezeigt in: ${wo}` };
+}
+export function offenFuerMail(z: MailZeile, merker: MailMerker): Offen {
+  const kennung = merker.fuer(z);
+  if (mailGesundheit(z)) return { kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", gesperrt: GESUNDHEIT_GRUND };
+  return { kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", mehr: `von: ${z.von} · gezeigt in: postfach` };
 }

@@ -3375,6 +3375,31 @@ button.pf-daumen { cursor: pointer; }
 .cl-protokoll > .cl-liste, .cl-einstell { margin-top: 6px; }
 .cl-einstell { display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
 .cl-maske-wort { background: #dff1f0; border-radius: 4px; padding: 0 3px; margin-right: 3px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; }
+/* 2.28.92: Verdecktes kräftig gelb, selbst Freigegebenes grün (Klaus 01.12.2026). Gelb im Protokoll ist ein Knopf: Tipp zeigt nur auf dem Gerät, was dahinter steht. */
+.cl-gelb { background: #ffd84d; color: #3a2c00; border: 0; border-radius: 4px; padding: 0 4px; margin-right: 3px; font: inherit; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; font-weight: 600; }
+button.cl-gelb { cursor: pointer; margin: 0; font-size: inherit; }
+button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 1px; }
+.cl-gruen { background: #cdeed8; color: #0f4a2b; border-radius: 4px; padding: 0 4px; }
+.cl-wer ul { list-style: none; padding-left: 0; gap: 6px; }
+.cl-wer li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cl-wer-wert { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.cl-wer label, .cl-werkzeuge label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.cl-wer li label { margin-left: auto; }
+.cl-wer input, .cl-werkzeuge input { width: 18px; height: 18px; flex: none; accent-color: var(--cl-petrol); }
+.cl-frei { display: inline-flex; align-items: center; gap: 2px; margin: 0 4px 2px 0; }
+.cl-frei button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; display: inline-flex; }
+.cl-werkzeuge { border: 0; border-top: 1px solid var(--cl-rand); margin: 8px 0 0; padding: 6px 0 0; display: flex; flex-direction: column; min-width: 0; }
+.cl-werkzeuge legend { font-size: .75rem; font-weight: 700; color: var(--cl-leise); padding: 0 6px 0 0; }
+.cl-offen { display: flex; align-items: center; gap: 8px; background: var(--cl-hell); border: 1px solid var(--cl-rand); border-radius: 10px; padding: 4px 6px 4px 10px; font-size: .84rem; min-width: 0; }
+.cl-offen > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cl-knopf.cl-rund.cl-mini { width: 28px; min-height: 28px; }
+.cl-bilder { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.cl-bild { position: relative; display: inline-flex; }
+.cl-bild img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--cl-rand); }
+.cl-bild button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--cl-rand); background: #fff; color: var(--navy); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.cl-warn { flex: 1 1 180px; margin: 0; background: #fff3c2; border: 1px solid #e3c55a; border-radius: 8px; padding: 6px 9px; font-size: .82rem; color: #4a3800; }
+.cl-du-bild { opacity: .8; font-size: .82rem; }
+.cl-mails { font-size: .88rem; }
 .cl-hinaus { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--cl-hell); border-radius: 8px; padding: 8px; font-size: .76rem; max-height: 220px; overflow-y: auto; margin: 6px 0 0; }
 
 /* ── ✦-Fenster als schwebendes Fenster (Klaus 01.12.2026): am Kopf ziehen, drei Größen, die Seite dahinter bleibt bedienbar ── */

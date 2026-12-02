@@ -129,8 +129,6 @@ export function maskeFunde(text: string): Fund[] {
   return out;
 }
 
-const STELLE_BLEIBT = /\s(?:GmbH|AG|SE|KG|KGaA|OHG|e\.\s?V\.|mbH|Ltd\.?|Inc\.?|LLC|S\.A\.|B\.V\.|N\.V\.)(?:\s*&\s*Co\.?\s*KG)?$/;
-
 export type MaskeProfil = {
   personen: string[];     // immer verdecken (Personen der Akte, eigene Zusatzwörter)
   stellen: string[];      // dürfen stehen bleiben (Organisationen der Akte)
@@ -210,13 +208,38 @@ export function leckSuchen(text: string, map: Record<string, string>): string | 
   return null;
 }
 
-export type MaskeErgebnis = { text: string; map: Record<string, string>; funde: Fund[]; leck: string | null; unsicher: string[]; schonPseudonymisiert: boolean };
+/** `unsicher`: seit der engen Maske immer leer (es wird nichts mehr „im Zweifel“ verdeckt); `moeglich`: großgeschriebene Wortpaare,
+ *  die ein Name sein könnten und lesbar geblieben sind. */
+export type MaskeErgebnis = { text: string; map: Record<string, string>; funde: Fund[]; leck: string | null; unsicher: string[]; moeglich: string[]; schonPseudonymisiert: boolean };
+
+// ── Enge Maske (Klaus 01.12.2026, Gerätetest „Direkt mit Claude“: in der Liste der Bereiche stand „⟦NAME-1⟧ / Befund“) ──
+// Verdeckt wird nur, was zu einer Person gehört. Ein Name gilt als Name, wenn die Akte oder das Profil ihn kennt, wenn eine Anrede
+// oder ein Feldwort davor steht (Namensmuster „anrede“/„kontext“), wenn ein Titel davor steht („Dr. Lena Vogel“) oder wenn er unter
+// einer Grußformel steht. Zwei großgeschriebene Wörter allein („Arzt Befund“, „Nebenkosten Reparatur“) sind kein Name mehr, und eine
+// Firma mit Rechtsform bleibt lesbar – außer es steckt ein so erkannter Name darin (dann wird nur der Name verdeckt).
+const N_WORT = "\\p{Lu}\\p{Ll}+(?:[-']\\p{Lu}?\\p{Ll}+)*";
+const TITEL_NAME_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:Dr|Prof)\\.(?:[ \\t]*(?:Dr|Prof|med|dent|jur|rer|nat|phil|h\\.\\s?c|Ing|habil)\\.)*[ \\t]+(${N_WORT}(?:[ \\t]+${N_WORT}){0,2})`, "gu");
+const GRUSS_NAME_RE = new RegExp(`(?:Gr(?:ü|ue)(?:ß|ss)en?|Gru(?:ß|ss)|Hochachtungsvoll|gez\\.|i\\.\\s?A\\.|i\\.\\s?V\\.)[,!.]?\\s+(${N_WORT}(?:[ \\t]+${N_WORT}){1,2})[ \\t]*(?=\\n|$)`, "gu");
+/** Empfängerzeile eines Briefs: am Zeilenanfang „An“, „z. Hd.“ oder „Empfänger:“ und danach zwei oder drei Namenswörter bis zum
+ *  Komma oder Zeilenende („An Mara Testfeld, Lindenweg 12“). Firmen und Stellen fallen weg (FIRMA_IN_ZEILE). */
+const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An|z\\.\\s?Hd\\.?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
+const FIRMA_IN_ZEILE = /\b(?:GmbH|AG|KG|OHG|UG|e\.\s?V|mbH|Stadtwerke|Verwaltung|Versicherung|Kasse|Bank|Amt|Gericht|Beh(?:ö|oe)rde|Praxis|Klinik|Schule|Verein|Gemeinde|Stadt)\b/u;
+/** Namen an Stellen, an denen nur ein Name stehen kann: nach einem Titel, unter einer Grußformel, in der Empfängerzeile. */
+export function namenNachStelle(text: string): string[] {
+  const out: string[] = [];
+  for (const re of [TITEL_NAME_RE, GRUSS_NAME_RE, ADRESS_NAME_RE]) for (const m of text.matchAll(re)) {
+    if (re === ADRESS_NAME_RE && FIRMA_IN_ZEILE.test(m[1])) continue;
+    const w = (m[1] || "").trim();
+    if (w && !w.split(/\s+/).some((x) => istStopp(x))) out.push(w);
+  }
+  return [...new Set(out)];
+}
 
 /** Pseudonymisiert einen Text (ein Klick „Pseudo“). Daten und Beträge bleiben stehen (Sortieren, Fristen), Firmen mit
  *  großer Rechtsform und Stellen aus der Akte bleiben, alles Persönliche wird ⟦TYP-n⟧. Schon Pseudonymisiertes bleibt
  *  byte-gleich. `map` setzt Platzhalter aus früheren Texten fort. */
 export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string> = {}): MaskeErgebnis {
-  if (istPseudonymisiert(text)) return { text, map, funde: [], leck: null, unsicher: [], schonPseudonymisiert: true };
+  if (istPseudonymisiert(text)) return { text, map, funde: [], leck: null, unsicher: [], moeglich: [], schonPseudonymisiert: true };
   const nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((w) => w.trim().toLowerCase()).filter(Boolean));
   // Teil einer „darf bleiben“-Wendung („Frau Sonnig“ → auch „Sonnig“ allein, wie das Namensmuster es findet).
   const nieWoerter = new Set([...nie].filter((n) => n.includes(" ")).flatMap((n) => n.split(/\s+/)).filter((x) => x.length >= 3));
@@ -224,16 +247,22 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   const fest = festeEinsetzen(text, profil.feste || [], map);
   text = fest.text; map = fest.map;
   const muster = namenImText(text);
-  const unsicher: string[] = [];
+  const unsicher: string[] = [], moeglich: string[] = [];
   const namen: Array<{ value: string; type: string }> = [];
   const sicher: string[] = []; // Namen mit Anrede oder Feldwort („Herrn …“, „z. Hd. …“) – nur deren Teile werden einzeln verdeckt
   for (const t of muster) {
     const w = t.wert.trim();
     if (w.length < 3 || /^⟦/.test(w) || nie.has(w.toLowerCase()) || w.split(/\s+/).some((x) => nie.has(x.toLowerCase())) || nieWoerter.has(w.toLowerCase())) continue;
-    if (t.grund === "firma" && STELLE_BLEIBT.test(w)) continue;
-    if (t.grund === "zweiWoerter") unsicher.push(w);
-    else if (t.grund !== "firma") sicher.push(w);
-    namen.push({ value: w, type: t.grund === "firma" ? "FIRMA" : "NAME" });
+    // Enge Maske: Firmen bleiben lesbar, zwei großgeschriebene Wörter allein sind kein Name (nur noch als „möglich“ gemeldet).
+    if (t.grund === "firma") continue;
+    if (t.grund === "zweiWoerter") { moeglich.push(w); continue; }
+    sicher.push(w);
+    namen.push({ value: w, type: "NAME" });
+  }
+  for (const w of namenNachStelle(text)) {
+    if (w.length < 3 || nie.has(w.toLowerCase()) || w.split(/\s+/).some((x) => nie.has(x.toLowerCase())) || nieWoerter.has(w.toLowerCase())) continue;
+    sicher.push(w);
+    namen.push({ value: w, type: "NAME" });
   }
   for (const n of [...profil.personen, ...(profil.zusatz || [])]) {
     const w = n.trim();
@@ -246,8 +275,7 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // jedes Wort eines verdeckten Namens aus mehreren Teilen wird überall im Text verdeckt, auch wo es allein steht. Nur Namen, die
   // sicher Namen sind: mit Anrede/Feldwort, aus dem Profil, oder ein früher verdeckter Name, der hier ganz wieder vorkommt. Bloße
   // „zwei großgeschriebene Wörter“ („Zahnarzt Termin“) nicht – sonst würde „Zahnarzt“ überall verdeckt (Probe der Privaten Akte).
-  const nurUnsicher = new Set(unsicher.map((u) => u.toLowerCase()));
-  const ausMap = namenAusMap(map).filter((v) => !nurUnsicher.has(v.trim().toLowerCase()) && new RegExp(`(?<![\\p{L}\\p{N}])${esc(v)}(?![\\p{L}\\p{N}])`, "u").test(text));
+  const ausMap = namenAusMap(map).filter((v) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(v)}(?![\\p{L}\\p{N}])`, "u").test(text));
   for (const teil of namensTeile([...sicher, ...ausMap], nie, nieWoerter, text)) {
     namen.push({ value: teil, type: "NAME" });
   }
@@ -264,7 +292,7 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // ICD: Platzhalter bekommt die Gruppe dazu, damit eine KI nach Gesundheitsbereich sortieren kann.
   const mitGruppe = r.text.replace(/⟦ICD-\d+⟧(?! \[)/g, (tok) => `${tok} [${icdGruppe(ganz[tok] || "Z")}]`);
   const fertig = `${MARKE}\n${mitGruppe}`;
-  return { text: fertig, map: ganz, funde: r.findings.map((f) => ({ type: f.type, value: f.value })), leck: leckSuchen(fertig, ganz), unsicher: [...new Set(unsicher)], schonPseudonymisiert: false };
+  return { text: fertig, map: ganz, funde: r.findings.map((f) => ({ type: f.type, value: f.value })), leck: leckSuchen(fertig, ganz), unsicher, moeglich: [...new Set(moeglich)].filter((w) => fertig.includes(w)), schonPseudonymisiert: false };
 }
 
 /** Zurückführen: Platzhalter einer KI-Antwort wieder durch die echten Angaben ersetzen (nur auf dem Gerät). */
@@ -275,9 +303,12 @@ export function zurueckfuehren(p: Pseudonymisierer, antwort: string, map: Record
 }
 
 /** Profil aus der Akte: Personen werden verdeckt, Organisationen (Stellen) dürfen bleiben. */
-export function profilAusAkte(records: Array<{ type?: string; data?: Record<string, unknown> }>): MaskeProfil {
+/** Die Einträge der Akte nennen ihre Art `recordType`; ältere Aufrufer geben `type`. Beide gelten (01.12.2026: mit `type` allein
+ *  fand das Profil keine einzige Person der Akte – die breite Maske hatte das überdeckt, die enge nicht mehr). */
+export function profilAusAkte(records: Array<{ type?: string; recordType?: string; data?: Record<string, unknown> }>): MaskeProfil {
   const personen: string[] = [], stellen: string[] = [];
-  for (const r of records) {
+  for (const roh of records) {
+    const r = { type: roh.type || roh.recordType, data: roh.data };
     const d = r.data || {};
     const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string).trim() : "");
     if (r.type === "person") { for (const k of ["displayName", "street", "email", "phone"]) if (s(k).length >= 3) personen.push(s(k)); }
@@ -290,6 +321,15 @@ export function profilAusAkte(records: Array<{ type?: string; data?: Record<stri
 export function runMaskeSelfTests(p: Pseudonymisierer) {
   const tests: Array<{ label: string; passed: boolean; summary: string }> = [];
   const t = (label: string, passed: boolean, summary: string) => tests.push({ label, passed, summary });
+  {
+    const pa = profilAusAkte([{ recordType: "person", data: { displayName: "Ilva Sandmoor" } }, { recordType: "organisation", data: { name: "Hausverwaltung Pustelblume" } }, { type: "person", data: { displayName: "Tore Wiek" } }]);
+    const m = maskieren(p, "Was muss Ilva Sandmoor an die Hausverwaltung Pustelblume zahlen?", pa);
+    const e = maskieren(p, "Stadtwerke Beispielstadt GmbH\nAn Ole Fennbrink, Birkenstraße 3\nAn Stadtwerke Nordheim GmbH\nBitte zahlen.", { personen: [], stellen: [] });
+    t("Enge Maske: Name in der Empfängerzeile („An …,“) wird verdeckt, eine Firma dort nicht", !/Ole|Fennbrink/.test(e.text) && /Stadtwerke Nordheim GmbH/.test(e.text), e.text);
+    const ad = maskieren(p, "Er wohnt Lindenweg 12 in Kiel. Frau Ilva Sandmoor wohnt Am Mühlenweg 3b, Kiel.", { personen: [], stellen: [] });
+    t("Adresse: nur Straße und Nummer, Satzanfang und Leerzeichen bleiben", /Er wohnt ⟦ADRESSE-\d+⟧ in Kiel\./.test(ad.text) && /wohnt ⟦ADRESSE-\d+⟧, Kiel/.test(ad.text) && !/Lindenweg|Mühlenweg/.test(ad.text), ad.text);
+    t("Enge Maske: das Profil kennt die Personen der Akte (Einträge mit recordType)", pa.personen.includes("Ilva Sandmoor") && pa.personen.includes("Tore Wiek") && pa.stellen.includes("Hausverwaltung Pustelblume") && !/Ilva|Sandmoor/.test(m.text), `${pa.personen.join("|")} · ${m.text}`);
+  }
   // Erfundene Nummern mit stimmender Prüfziffer (hier berechnet), dazu je eine mit falscher Prüfziffer.
   const mitPruef = (basis: string, test: (v: string) => boolean) => { for (let d = 0; d < 10; d++) if (test(basis + d)) return basis + d; return ""; };
   const stid = mitPruef("4715820369", istSteuerId);
@@ -340,6 +380,19 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   const unsich2 = maskieren(p, unsichText, { personen: [], stellen: [] }, unsich.map); // zweiter Durchgang mit gemerkter Zuordnung
   t("Unsichere Zwei-Wort-Namen werden nicht zerlegt", [unsich, unsich2].every((r) => r.text.includes("Ihren Versicherungsschein,") && !r.text.includes("Testfeld")), unsich2.text);
   t("Leck: nur als Wort, auch gebeugt", leckSuchen("Die Annahme liegt vor.", { "⟦NAME-1⟧": "Anna" }) === null && leckSuchen("Brief an Mara Testfelds Bank", { "⟦NAME-1⟧": "Mara Testfeld" }) === "Mara Testfeld" && leckSuchen("Gruß Anna", { "⟦NAME-1⟧": "Anna" }) === "Anna", "„Annahme“ ist kein Leck, „Testfelds“ schon");
+  // Enge Maske (Klaus 01.12.2026): nur Angaben zu Personen; Bereiche, Titel, Betreff, Firmen und Behörden bleiben lesbar.
+  const engText = "Bereiche: Arzt Befund / Nebenkosten Reparatur · Energie Versorgung\nTitel: Nebenkostenabrechnung Hausverwaltung 2025\nAbsender: Hausverwaltung Beispiel GmbH, Finanzamt Musterstadt\nBetreff: Termin Belegeinsicht Dezember\nMieterin: Mara Testfeld, Lindenweg 12, 12345 Musterstadt\nNachzahlung 184,20 € bis 15.12.2026, Rückruf 0170 1234567.";
+  const eng = maskieren(p, engText, { personen: ["Mara Testfeld"], stellen: [] });
+  const engBleibt = ["Arzt Befund", "Nebenkosten Reparatur", "Energie Versorgung", "Nebenkostenabrechnung Hausverwaltung 2025", "Hausverwaltung Beispiel GmbH", "Finanzamt Musterstadt", "Termin Belegeinsicht Dezember", "184,20 €", "15.12.2026"].filter((x) => !eng.text.includes(x));
+  const engWeg = ["Mara", "Testfeld", "Lindenweg 12", "0170 1234567"].filter((x) => eng.text.includes(x));
+  t("Enge Maske: Bereiche, Titel, Betreff, Firma, Behörde bleiben lesbar", engBleibt.length === 0, engBleibt.length ? `verdeckt: ${engBleibt.join(", ")}` : "neun Angaben lesbar");
+  t("Enge Maske: Person, Anschrift, Telefon bleiben verdeckt", engWeg.length === 0 && eng.leck === null, engWeg.length ? `noch im Klartext: ${engWeg.join(", ")}` : eng.text.replace(/\n/g, " / "));
+  const imTitel = maskieren(p, "Titel: Abrechnung Mara Testfeld 2025 · Testfeld Bau GmbH", { personen: ["Mara Testfeld"], stellen: [] });
+  t("Enge Maske: im Titel und in einer Firma wird nur der bekannte Name verdeckt", !/Mara|Testfeld/.test(imTitel.text) && /Titel: Abrechnung ⟦[A-Z]+-\d+⟧ 2025/.test(imTitel.text) && imTitel.text.includes("Bau GmbH"), imTitel.text);
+  const stelleName = maskieren(p, "Befund von Dr. med. Lena Vogel, Praxis am Markt.\nViele Grüße\nOle Brink\n\nGruß Tom Kiesel", { personen: [], stellen: [] });
+  t("Enge Maske: Name nach Titel und unter der Grußformel wird verdeckt", !/Lena|Vogel|Ole|Brink|Tom|Kiesel/.test(stelleName.text) && stelleName.text.includes("Praxis am Markt"), stelleName.text.replace(/\n/g, " / "));
+  const fremd = maskieren(p, "Gespräch mit Jonas Kiefer am 03.11.2026 wegen der Heizung.", { personen: [], stellen: [] });
+  t("Enge Maske: fremder Name ohne Anrede bleibt lesbar und wird als „möglich“ gemeldet (benannte Grenze)", fremd.text.includes("Jonas Kiefer") && fremd.moeglich.includes("Jonas Kiefer") && fremd.unsicher.length === 0, `möglich: ${fremd.moeglich.join(", ")}`);
   t("Umlaute der Texterkennung", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b, Haus über") === "Märchenweg14, Ärmelweg 4b, Haus über", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b"));
   return tests;
 }

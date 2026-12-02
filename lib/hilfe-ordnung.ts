@@ -59,6 +59,7 @@ export const HILFE_ORDNUNG: Record<string, HilfeEintrag> = {
   "umzug": { gruppe: "arbeiten", schritt: 5, seiten: ["security"], worte: ["neues handy", "gerät wechseln", "umziehen", "übertragen", "anderes gerät", "zwei geräte", "abgleich", "synchronisieren", "tablet und handy", "auf beiden geräten", "aufs tablet", "aufs handy", "auf das tablet", "auf das handy", "anderes tablet"] },
   "mehrere-orte": { gruppe: "arbeiten", schritt: 5, seiten: ["security"], worte: ["doppelt", "kopie", "mehrere orte", "usb"] },
   // Allgemeines
+  "was-kann": { gruppe: "allgemein", seiten: ["help", "overview"], worte: ["was kann", "funktionen", "überblick", "übersicht", "ohne ki", "mit ki", "maske", "kann die app", "werbung", "erklärung"] },
   "pro-verbund": { gruppe: "allgemein", seiten: ["help", "security"], worte: ["verbund", "pro-apps", "andere apps", "bookledgerpro", "bookledger", "workflow pdf pro", "private brain", "zusammenarbeit", "landkarte", "wege zwischen den apps"] },
   "discovery": { gruppe: "allgemein", seiten: ["help"], worte: ["discovery", "sortier-kern", "sortierkern", "trainiert", "training", "gelernt", "lernen", "kreislauf", "kurzfilme", "film", "sprecher", "landkarte", "erfundene städte"] },
   "internet": { gruppe: "allgemein", seiten: ["overview", "netz"], worte: ["internet", "offline", "online", "wlan", "internet ausschalten", "internet einschalten", "ohne internet", "netz"] },

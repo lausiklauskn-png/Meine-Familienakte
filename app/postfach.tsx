@@ -8,24 +8,49 @@ import { X } from "lucide-react";
 
 export const POSTFACH_ADRESSE = "apps/pb-mail/index.html";
 export const postfachDa = () => Boolean((window as unknown as { Capacitor?: { Plugins?: { ProMail?: unknown } } }).Capacitor?.Plugins?.ProMail);
+export type PostfachEntwurf = { an: string; betreff: string; text: string; anlage?: { name: string; typ: string; bytes: Uint8Array } };
+
+// Das geöffnete Postfach, für „Direkt mit Claude“ (Werkzeugliste, 01.12.2026): Haken an Mails der gezeigten Liste setzen und die Liste
+// neu laden. Beides bedient nur, was die Person selbst antippen könnte; gelöscht, verschoben oder gesendet wird darüber nichts.
+let offenerRahmen: HTMLIFrameElement | null = null;
+export const postfachOffen = () => Boolean(offenerRahmen?.isConnected && offenerRahmen.contentWindow);
+export function postfachNeuLaden() { if (postfachOffen()) offenerRahmen!.contentWindow!.postMessage({ typ: "fa-pbmail-neu" }, location.origin); }
+/** Setzt (oder nimmt) die Haken an diesen Mails. Antwort: wie viele wirklich einen Haken bekamen und wie viele nicht in der Liste standen. */
+export function postfachMarkieren(mails: Array<{ konto: string; uid: number; betreff: string }>, an = true): Promise<{ gesetzt: number; fehlt: number }> {
+  return new Promise((fertig, fehler) => {
+    const fenster = postfachOffen() ? offenerRahmen!.contentWindow! : null;
+    if (!fenster) { fehler(new Error("Das Postfach ist nicht geöffnet.")); return; }
+    const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const zeit = window.setTimeout(() => { window.removeEventListener("message", an2); fehler(new Error("Das Postfach hat nicht geantwortet.")); }, 5000);
+    const an2 = (e: MessageEvent) => {
+      const d = (e.data || {}) as { typ?: string; id?: string; gesetzt?: number; fehlt?: number };
+      if (e.origin !== location.origin || e.source !== fenster || d.typ !== "fa-pbmail-markiert" || d.id !== id) return;
+      window.clearTimeout(zeit); window.removeEventListener("message", an2);
+      fertig({ gesetzt: Number(d.gesetzt) || 0, fehlt: Number(d.fehlt) || 0 });
+    };
+    window.addEventListener("message", an2);
+    fenster.postMessage({ typ: "fa-pbmail-markieren", id, mails, an }, location.origin);
+  });
+}
 
 /** `entwurf`: das Postfach öffnet gleich sein Schreibfenster mit An, Betreff und Text (bestätigter Vorschlag aus „Direkt mit
  *  Claude“). Die Brücke trägt nur ein; gesendet wird dort mit eigenem Tipp. */
-export function PostfachRahmen({ onDateien, onClose, entwurf }: { onDateien: (files: File[]) => Promise<boolean>; onClose: () => void; entwurf?: { an: string; betreff: string; text: string } }) {
+export function PostfachRahmen({ onDateien, onClose, entwurf }: { onDateien: (files: File[]) => Promise<boolean>; onClose: () => void; entwurf?: PostfachEntwurf }) {
   const rahmen = useRef<HTMLIFrameElement>(null);
   const knopf = useRef<HTMLButtonElement>(null);
   const [src] = useState(() => new URL(POSTFACH_ADRESSE, document.baseURI).href);
   const ablegen = useRef(onDateien); ablegen.current = onDateien;
-  const [entwurfStand, setEntwurfStand] = useState<"" | "offen" | "fehler">("");
-  const entwurfSenden = () => { if (entwurf) rahmen.current?.contentWindow?.postMessage({ typ: "fa-pbmail-entwurf", an: entwurf.an, betreff: entwurf.betreff, text: entwurf.text }, location.origin); };
+  const [entwurfStand, setEntwurfStand] = useState<"" | "offen" | "ohne-anlage" | "fehler">("");
+  const entwurfSenden = () => { if (entwurf) rahmen.current?.contentWindow?.postMessage({ typ: "fa-pbmail-entwurf", an: entwurf.an, betreff: entwurf.betreff, text: entwurf.text, ...(entwurf.anlage ? { anlage: entwurf.anlage } : {}) }, location.origin); };
+  useEffect(() => { offenerRahmen = rahmen.current; return () => { offenerRahmen = null; }; }, []);
   useEffect(() => {
     knopf.current?.focus();
     const taste = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     const zurueck = (e: Event) => { e.preventDefault(); onClose(); };
     const an = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== rahmen.current?.contentWindow) return;
-      const d = (e.data || {}) as { typ?: string; id?: string; name?: string; bytes?: Uint8Array; ok?: boolean };
-      if (d.typ === "fa-pbmail-entwurf-offen") { setEntwurfStand(d.ok === false ? "fehler" : "offen"); return; }
+      const d = (e.data || {}) as { typ?: string; id?: string; name?: string; bytes?: Uint8Array; ok?: boolean; hinweis?: string };
+      if (d.typ === "fa-pbmail-entwurf-offen") { setEntwurfStand(d.ok === false ? "fehler" : d.hinweis === "ohne-anlage" ? "ohne-anlage" : "offen"); return; }
       if (d.typ !== "fa-pbmail-eingang" || typeof d.id !== "string" || !(d.bytes instanceof Uint8Array) || !d.bytes.length) return;
       const name = (typeof d.name === "string" && d.name.trim() ? d.name.trim() : "E-Mail.eml").replace(/[\\/:*?"<>|]/g, "_").slice(0, 120);
       const file = new File([new Uint8Array(d.bytes)], /\.eml$/i.test(name) ? name : `${name}.eml`, { type: "message/rfc822" });
@@ -42,6 +67,7 @@ export function PostfachRahmen({ onDateien, onClose, entwurf }: { onDateien: (fi
     <div className="pro-verbund-kopf">
       <strong>E-Mail</strong>
       {entwurf && entwurfStand === "fehler" && <span className="fine-print" role="status" data-postfach-entwurf="fehler">Das Schreibfenster ließ sich nicht öffnen. Der Entwurf steht weiter an der Karte bei Claude.</span>}
+      {entwurf && entwurfStand === "ohne-anlage" && <span className="fine-print" role="status" data-postfach-entwurf="ohne-anlage">Entwurf eingetragen, die Anlage ließ sich nicht anhängen. Bitte dort selbst anhängen.</span>}
       {entwurf && entwurfStand === "offen" && <span className="fine-print" role="status" data-postfach-entwurf="offen">Entwurf eingetragen. Gesendet wird erst mit deinem Tipp.</span>}
       <button ref={knopf} type="button" className="button secondary" data-postfach-schliessen onClick={onClose} aria-label="E-Mail schließen"><X size={16}/> Schließen</button>
     </div>

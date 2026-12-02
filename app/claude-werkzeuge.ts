@@ -38,9 +38,11 @@ export type Schreiber = {
   /** Einen Eingang ablegen (wie „ablegen“ in der Eingangszentrale) oder aussortieren (Stand „Nicht übernommen“, nichts wird gelöscht). */
   postAblegen: (itemId: string, a: { bereich: string; person: string; fristTitel: string; fristDatum: string }) => Promise<Rueckweg>;
   postAussortieren: (itemId: string, standVorher: string) => Promise<Rueckweg>;
+  /** Eine Unterlage aus der Akte nehmen (kommt zu „Aussortiert“; der Rückweg holt sie zurück). */
+  entfernen?: (docId: string) => Promise<Rueckweg>;
 };
 /** Öffnet das Schreibfenster mit einem Entwurf (Postfach der Akte oder die Mail-App des Geräts). Gesendet wird dort, von der Person. */
-export type MailEntwurf = (e: { an: string; betreff: string; text: string }) => Promise<"postfach" | "mailapp">;
+export type MailEntwurf = (e: { an: string; betreff: string; text: string; anlage?: File | null }) => Promise<"postfach" | "mailapp">;
 
 const istPdf = (f: File) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
 
