@@ -85,7 +85,7 @@ try {
   const p2 = await handy.newPage();
   await p2.goto(app.base, { waitUntil: "networkidle" }); await ready(p2);
   await step("Handy: Ansichten als Reihe über dem Kalender mit kurzen Wörtern, Balken ohne Text, nichts ragt hinaus", async () => {
-    await p2.locator("[data-mein-kalender-knopf]").click(); const k = p2.locator("[data-mein-kalender]"); await k.waitFor();
+    if (!(await p2.locator("[data-mein-kalender-knopf]").isVisible())) await p2.locator("[data-kopf-auf]").click(); /* Handy: Kalender hinter dem Pfeil */ await p2.locator("[data-mein-kalender-knopf]").click(); const k = p2.locator("[data-mein-kalender]"); await k.waitFor();
     const reihe = await k.locator("[data-mk-ansichten]").evaluate((n) => getComputedStyle(n).flexDirection);
     const kurz = await k.locator('[data-mk-ansicht-knopf="w2"] .mk-kurz').isVisible();
     const breit = await p2.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);

@@ -86,6 +86,7 @@ try {
     });
     await step(`${name}: Fernrohr „Discovery“ in der Kopfleiste (${name === "Handy" ? "hinter „‹“" : "direkt sichtbar"}) öffnet denselben Rahmen; Zurück und Esc schließen ihn`, async () => {
       const knopf = page.locator(".header-actions [data-discovery-knopf]");
+      if (!(await knopf.count())) { await page.locator("[data-kopf-auf]").click(); await page.waitForTimeout(300); } // Handy: hinter dem Pfeil
       soll(await knopf.count() === 1 && await knopf.getAttribute("aria-label") === "Discovery" && await knopf.locator("svg").count() === 1, "Knopf fehlt oder ohne Strichsymbol/aria-label");
       soll(!/\p{Extended_Pictographic}/u.test(await knopf.innerText()), "Emoji im Knopf");
       const auf = async () => {

@@ -55,6 +55,8 @@ try {
   });
   await step("Mit Angebot des Browsers (beforeinstallprompt gestellt): Tipp ruft den Dialog, danach „Installiert“", async () => {
     await page.evaluate(() => { const e = new Event("beforeinstallprompt"); e.prompt = () => { window.__promptCalled = true; }; e.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(e); });
+    // Die Erklärung vom Schritt davor liegt über dem Menü – wie ein Nutzer schließt die Probe sie zuerst.
+    await page.evaluate(() => { const m = document.getElementById("install-meldung"); m?.querySelector("button")?.click(); });
     if ((await page.getAttribute("[data-kopf-leiste]", "data-kopf-leiste")) !== "auf") await page.locator("[data-kopf-auf]").click();
     const lage = await page.getAttribute(".header-actions [data-install-knopf]", "data-lage");
     await page.click(".header-actions [data-install-knopf]");
