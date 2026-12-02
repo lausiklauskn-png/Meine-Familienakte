@@ -5,7 +5,7 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
-**Plansitzung 02.12.2026 mit der Privaten Akte (PR #285, Fassung 2.28.94; Plan `docs/PLAN_2026-12-02_VEREINFACHEN.md`,
+**Plansitzung 02.12.2026 mit der Privaten Akte (PR #285, Fassung 2.28.94 – **veröffentlicht 02.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.94.json`, nicht erneut auslösen; nächste 2.28.95**; Plan `docs/PLAN_2026-12-02_VEREINFACHEN.md`,
 Gesamtplan im Repo Private-Akte `docs/PLAN_2026-12-02_RUECKMELDUNG.md`):** Familienakte vereinfachen – kurze Wege, ein Wort je Sache, direkter Sprung, nichts doppelt;
 Bauphase: Familienakte und Private Akte arbeiten zusammen (Pins bleiben), später muss die Private Akte ohne Familienakte gehen. Gebaut: Backup mit Fortschritt
 (`writeFullFamilyBackup` `fortschritt`, Warnung im Pro-Tresor-Ordner `istProTresorOrdner`, abgebrochenes Backup `backupAbgebrochen`) · Abgleich-Karten (Meine Geräte,
