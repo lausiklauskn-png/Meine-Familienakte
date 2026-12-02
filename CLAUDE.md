@@ -16,9 +16,9 @@ nur `tools/spracheingabe-nachziehen.mjs`, in `check:herkunft`): AndroidDiktat oh
 Prüf-Anleitung für alle Apps: `docs/ANLEITUNG_2026-12-02_GLEICHSTAND-PRUEFEN.md`. **Windows-Mikrofon (Klaus 02.12.: SAPI schlecht, angeschlossene Mikrofone nicht angesprochen; Claude entschieden):** der erste Weg heißt
 in der Windows-App „Windows“ (SAPI, nur Standardmikrofon), die Karte rät zu „Auf dem Gerät“ (Whisper in WebView2 mit gewähltem Mikrofon);
 `whisperKonstruktor` schaltet die Mikrofon-Wahl jetzt in jedem Feld vor (vorher nur nach Besuch der Karte). SAPI mit Mikrofonwahl (wie Private
-Brain Pro `speech.rs`) nicht übernommen. Proben `geraetetest-0212` 16, `spracheingabe-android` 5, `windows-mikrofon` 6. Am Gerät ungeprüft.
+Brain Pro `speech.rs`) nicht übernommen. Proben `geraetetest-0212` 16, `spracheingabe-android` 5, `windows-mikrofon` 6. Am Gerät ungeprüft. **Abschluss mit Startauftrag:** `BRIEF_ABSCHLUSS_2026-12-02_GERAETETEST-WEGE-2.28.93.md`.
 
-**✦ Werkzeugliste und Sammlung 2.28.92 (01.12.2026 abends, PR #279 – **veröffentlicht 02.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.92.json`, nicht erneut auslösen; nächste 2.28.93**):** Abschluss `BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-WERKZEUGLISTE-2.28.92.md`.
+**✦ Werkzeugliste und Sammlung 2.28.92 (01.12.2026 abends, PR #279 – **veröffentlicht 02.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.92.json`, nicht erneut auslösen; nächste 2.28.93**):** Abschluss `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-WERKZEUGLISTE-2.28.92.md`.
 Claude bekommt nur angehakte Werkzeuge (✦ › „Werkzeuge“; bisherige 11 an, 7 neue aus); Senden/Papierkorb nur mit Haken **und** Tipp an der Karte;
 „löschen“ im Postfach setzt nur Haken; enge Maske (Profil liest jetzt `recordType`). Briefe für die Private Akte: `docs/BRIEF_SITZUNG_2026-12-02_*`.
 
@@ -111,7 +111,7 @@ ziehen … Vollbild“, „so klein, dass man nur noch das Spracheingabefeld hat
 
 **Gerätetest am Tablet, Eil-Korrektur 2.28.91 (Klaus 01.12.2026 abends, erster Lauf von „Direkt mit Claude“ mit echtem Schlüssel in
 2.28.89/2.28.90; **veröffentlicht 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.91.json`, nicht erneut
-auslösen; nächste 2.28.92**; Abschluss mit Startauftrag `BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-V1-K3-GERAETETEST-2.28.91.md`):**
+auslösen; nächste 2.28.92**; Abschluss mit Startauftrag `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-V1-K3-GERAETETEST-2.28.91.md`):**
 - **Die Wahl „durch die Maske“ / „offen“ bleibt, bis man sie umstellt** – auch nach dem Abschicken, nach dem Schließen des Fensters und
   nach einem Neustart (`modusLesen`/`modusSchreiben` in `app/claude-speicher.ts`, je Gerät `familienakte-claude-modus-v1`; ab Werk Maske).
   Ersetzt Klaus' frühere Antwort „jeder Auftrag beginnt mit Maske“ (er am Gerät: „Blödsinn … die Auswahl muss auch offen bleiben“).
@@ -182,7 +182,7 @@ auslösen; nächste 2.28.92**; Abschluss mit Startauftrag `BRIEF_ABSCHLUSS_2026-
 
 **Plan Claude-Zugang (Klaus 01.12.2026; K1, K2, K3 und V1 gebaut, siehe oben):** Claude arbeitet mit den Unterlagen über einen Chat in der Akte – ein Kern
 (Werkzeuge, Schleuse, Maske, Protokoll; schreiben nur als Vorschlag), drei Türen (API-Schlüssel · Abo über den eigenen Server · Windows-Konnektor),
-dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Große Dateien: verschlüsseltes Lager als Release-Anhang in einem privaten Repo. Daten nie unverschlüsselt in ein Repo, Schlüssel nie in ein Repo. Kurze Wege für Mail über das ✦-Fenster (M1–M4). Entschieden: zuerst der API-Schlüssel; Vorschau `docs/vorschau/sternchen-fenster-claude.html` (Klaus 01.12.: „passt so“). Dazu (letzte Idee): Familienakte und Private Brain Pro bekommen die API-Variante, verbunden über das gemeinsame Postfach im Pro-Tresor („Gibt es Post?“), Brief an die Bausitzung aus „App ändern“. [Plan mit Stufen K0–K7, M1–M4, M3a, V1–V4, S0–S3, L1–L2 und Fragen F1–F10](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md); Abschluss der Plansitzung: `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_PLAN-CLAUDE-ZUGANG.md`; Abschluss der Bausitzung: `BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-V1-K3-GERAETETEST-2.28.91.md` (mit Startauftrag; der erste Teil liegt unter `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_DIREKT-MIT-CLAUDE-K1-K2.md`).
+dazu ein Spiegelklon als Seite auf claude.ai, abgeglichen über „Paket per Teilen“ als Gerät „Claude“. Große Dateien: verschlüsseltes Lager als Release-Anhang in einem privaten Repo. Daten nie unverschlüsselt in ein Repo, Schlüssel nie in ein Repo. Kurze Wege für Mail über das ✦-Fenster (M1–M4). Entschieden: zuerst der API-Schlüssel; Vorschau `docs/vorschau/sternchen-fenster-claude.html` (Klaus 01.12.: „passt so“). Dazu (letzte Idee): Familienakte und Private Brain Pro bekommen die API-Variante, verbunden über das gemeinsame Postfach im Pro-Tresor („Gibt es Post?“), Brief an die Bausitzung aus „App ändern“. [Plan mit Stufen K0–K7, M1–M4, M3a, V1–V4, S0–S3, L1–L2 und Fragen F1–F10](docs/PLAN_2026-12-01_CLAUDE-ZUGANG.md); Abschluss der Plansitzung: `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_PLAN-CLAUDE-ZUGANG.md`; Abschluss der Bausitzung: `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-V1-K3-GERAETETEST-2.28.91.md` (mit Startauftrag; der erste Teil liegt unter `docs/briefe-archiv/BRIEF_ABSCHLUSS_2026-12-01_DIREKT-MIT-CLAUDE-K1-K2.md`).
 
 **Mail-Teil nachgezogen (01.12.2026, Gesamtplan der Privaten Akte 2.3/3.1; Fassung 2.28.88 – **veröffentlicht 01.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.88.json`, nicht erneut auslösen; nächste 2.28.89**):** `public/apps/pb-mail/` @ Private Brain Pro
 `40ec8b0` (main nach PR #180 dort, 1.0.63): „Alle Postfächer“ statt „Alle Konten“ (auch in der Karte „E-Mail-Wege“), gelöschte Mails verlassen das Verzeichnis (Klaus: Verzeichnis
