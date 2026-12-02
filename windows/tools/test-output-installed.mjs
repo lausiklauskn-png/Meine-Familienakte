@@ -14,10 +14,10 @@ try {
  await page.reload();await openDemoFixture(page);
  // 2.28.61: alte Einzelübergabe ist ohne gespeicherte Übergaben ausgeblendet; die Probe schaltet sie ein.
  await page.evaluate(()=>localStorage.setItem('familienakte-alte-einzeluebergabe','an'));
- await page.locator('.footer-directory button',{hasText:'Sicherheitscenter'}).click();const panel=page.locator('.pro-geraetetransport');await panel.locator('select option').nth(1).waitFor({state:'attached'});
+ await page.locator('.footer-directory button',{hasText:'Tresor & Backup'}).click();const panel=page.locator('.pro-geraetetransport');await panel.locator('select option').nth(1).waitFor({state:'attached'});
  await panel.locator('select').selectOption(await panel.locator('select option').nth(1).getAttribute('value'));await panel.getByLabel('Empfänger oder Zielgerät').fill('Erfundenes anderes Gerät');
  await Promise.all([dialog(),panel.getByRole('button',{name:'Übergabepaket speichern',exact:true}).click()]);await panel.getByRole('status').filter({hasText:'abgebrochen'}).waitFor();report.checks.push('Actual save dialog cancellation leaves pending outgoing');
- await page.reload();await openDemoFixture(page);await page.locator('.footer-directory button',{hasText:'Sicherheitscenter'}).click();
+ await page.reload();await openDemoFixture(page);await page.locator('.footer-directory button',{hasText:'Tresor & Backup'}).click();
  const target=join(out,'native-output.familienakte-paket');
  await Promise.all([dialog(target),panel.getByRole('button',{name:'Dasselbe Paket erneut speichern',exact:true}).click()]);await panel.getByRole('status').filter({hasText:'Datei gespeichert'}).waitFor({timeout:30000});
  const bytes=await readFile(target),length=bytes.readUInt32BE(8),header=JSON.parse(bytes.subarray(12,12+length));assert.deepEqual([...bytes.subarray(0,8)],[70,65,80,82,79,49,10,0]);assert.equal(createHash('sha256').update(bytes.subarray(12+length)).digest('hex'),header.vertrag.sha256);assert.equal(bytes.length-12-length,header.vertrag.groesse);assert.equal(header.vertrag.ziel,'familienakte');

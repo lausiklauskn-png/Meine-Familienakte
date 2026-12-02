@@ -48,7 +48,7 @@ try {
   });
   await step("Tablet: PC-/USB-Karte ohne toten Verbinden-Knopf, mit Weg", async () => {
     const t = await page.locator("[data-usb-tablet-weg]").innerText();
-    soll(/Pro-Tresor/.test(t) && /zweiten Ort/.test(t), t);
+    soll(/Pro-Tresor/.test(t) && /Auto-Backup|zweiten Ort/.test(t), t);
     return soll(await page.locator("button", { hasText: /^PC-\/USB-Ordner verbinden$/ }).count() === 0, "toter Knopf noch da") && t.slice(0, 90);
   });
   await step("Tresor prüfen: Ladeanzeige, Ergebnis bleibt stehen, „Letzte Prüfung … – erfolgreich“", async () => {
@@ -81,7 +81,8 @@ try {
   });
   await step("„Neue Unterlage“: mehrere Dateien gehen in den Eingang", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); await allesAufklappen(page);
-    await page.locator("button", { hasText: "Neue Unterlage ablegen" }).first().click();
+    // 2.28.95: kein Kasten „Datentresor & Sicherung“ mehr auf der Startseite – „Neue Unterlage“ in den Dokumenten (Kasten „Unterlagen“).
+    await page.locator('[data-ak="unt"]').click(); await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
     const dlg = page.locator(".intake-modal"); await dlg.waitFor();
     soll(await dlg.locator("[data-upload-mehrere]").isVisible(), "Hinweis auf mehrere Dateien/Ordner fehlt");
     soll(await dlg.locator("[data-upload-ordner]").count() === 1 && await dlg.locator('input[type="file"]').count() === 1, "Ordner-Wahl fehlt oder zweites Datei-Feld im Fenster");
