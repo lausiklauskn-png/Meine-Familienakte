@@ -50,19 +50,32 @@ Gebaut wird in einer eigenen Sitzung (nächste freie Fassung 2.28.94).
 - **Vorhaben:** Knopf deutlich benennen („Schnell ausfüllen“), Feld löschen mit einem Tipp; Markieren nicht doppelt bauen,
   sondern über Workflow PDF (nach F1) – prüfen, ob der Klon Markieren hat.
 
-### F6 – Karte der Unterlage verschwendet Platz, keine Vorschau
-- **Gesehen (geteilter Bildschirm, halbe Breite):** Titel, „Lebensbereich: Gesundheit & Pflege · Dokumentart … · Datenschutz …
-  · Eingang …“ als lange Zeilen; sechs Knöpfe über vier Zeilen; kein Vorschaubild. Vorschau nur über das Herz-Symbol,
-  das niemand als Vorschau erkennt.
-- **Vorhaben:** Angaben kürzen (Bereich/Art als Schlagwort, Rest hinter „?“ oder „Mehr“), Knöpfe in eine Zeile
-  (`KnopfLeiste`, Seltenes hinter „…“), Vorschaubild links (erste Seite/Bild) – Tipp darauf öffnet die Vorschau.
-  Erst als HTML-Vorschau zeigen (Oberflächenregel).
+### F6 – Bibliothek: ein Dokument füllt die ganze Seite (Liste + Detail statt gestapelter Kästen)
+- **Gesehen (geteilter Bildschirm, halbe Breite):** nach dem Tipp auf eine Unterlage steht dieselbe Unterlage mehrfach
+  untereinander: Suche · „INFO Datensparsame Dokumentvorschau“ · „Ausgewähltes Dokument / Direkter Treffer“ (große Karte) ·
+  leerer Kasten · „Vollständige Dokumentansicht“ mit fünf Filtern · „Gefilterter Bestand“ mit derselben Unterlage als Zeile.
+  Die große Karte: lange Angaben-Zeile („Lebensbereich: … · Dokumentart: … · Datenschutz: … · Eingang: …“), Speicherort,
+  dann sechs Knöpfe über vier Zeilen (Pfad kopieren · Teilen · Ziel-App + Weitergeben · Schließen · In Workflow PDF öffnen ·
+  Ausfüllen). Kein Vorschaubild; Vorschau nur über das Herz, das niemand als Vorschau erkennt.
+- **Klaus:** „Ich habe die App geöffnet, will darin arbeiten.“ Tippe ich auf mein letztes Dokument, will ich **dieses**
+  Dokument: Ansicht, wo es liegt, was ich damit machen kann – an einer Stelle, nicht in mehreren Kästen.
+- **Wie es andere machen (Dateien-Apps, Mail, Drive):** Liste und Detail. Breit: Liste links, Detail rechts. Schmal
+  (halber Bildschirm, Handy): Tipp öffnet das Detail als eigene Seite, „Zurück“ führt zur Liste an dieselbe Stelle.
+  Im Detail oben Name und eine Zeile Schlagworte, darunter **groß die Vorschau** (PDF erste Seite, Bild), eine Knopfreihe
+  mit Symbolen (Öffnen/Workflow PDF · Ausfüllen · Teilen · An Pro-App · Mehr …), Speicherort und Angaben eingeklappt.
+- **Vorhaben:**
+  - Bibliothek = Suche + Filterzeile (Filter hinter einem Knopf „Filter“) + Liste. Kein „Direkter Treffer“-Kasten über
+    der Liste; ein Treffer ist in der Liste markiert und sein Detail offen.
+  - Ein Detail (eine Komponente), das jeder Sprung zu einer Unterlage öffnet: „neu“, Suche, Cockpit, Vorgang (erledigt F2 mit).
+  - INFO-Kasten „Datensparsame Dokumentvorschau“ und der leere Kasten fallen weg (Erklärung hinter „?“).
+  - Vorschaubild in der Zeile (klein) und im Detail (groß); Tipp darauf = Vollansicht. Das Herz als Platzhalter entfällt.
+  - Erst als HTML-Vorschau (schmal und breit) zeigen, Klaus' Ja, dann bauen.
 
 ## Reihenfolge (wird mit jedem neuen Punkt neu gesetzt)
 
 1. **F1** – Grundfunktion gesperrt, klein, Ursache klar. Danach ist Workflow PDF der Weg zum Bearbeiten (wichtig für F5).
 2. **F3** – Daten gehen scheinbar verloren; braucht einen Blick in Workflow PDF Pro. Hier zuerst ehrliche Meldung.
-3. **F2** – Tipp führt ins Leere; trifft jeden Weg zu einer Unterlage.
-4. **F4** – baut auf F3 auf.
-5. **F6** – Gestaltung, braucht Vorschau und Klaus' Ja; danach in einem Zug bauen.
-6. **F5** – Benennung und Komfort; Markieren kommt mit F1 über Workflow PDF.
+3. **F6 + F2** – Bibliothek als Liste + Detail; der Sprung zur Unterlage (F2) landet im Detail. Größter Gewinn im Alltag.
+   Vorschau zuerst (kann noch in dieser Plansitzung entstehen), Bau danach in einem Zug.
+4. **F4** – Knopf zur Ziel-App und Stand der Übergabe; gehört ins neue Detail, baut auf F3 auf.
+5. **F5** – Benennung und Komfort; Markieren kommt mit F1 über Workflow PDF.
