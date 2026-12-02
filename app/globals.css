@@ -3490,3 +3490,8 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .notiz-reiter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .notiz-reiter-knopf { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line, #d5dfe8); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .notiz-reiter-knopf:hover, .notiz-reiter-knopf:focus-visible { border-color: #0f7c80; }
+/* Wegweiser im ✦-Fenster (Gerätetest 02.12.2026, Entwurf Punkt 6). */
+.wegweiser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 2px; }
+.wegweiser-titel { font-size: .8rem; font-weight: 700; color: #0f7c80; }
+.wegweiser-knopf { display: inline-flex; align-items: center; gap: 3px; min-height: 36px; padding: 4px 10px; border: 1px solid #b9dcda; border-radius: 999px; background: #e3f3f2; color: #0d5b5e; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.wegweiser-knopf:hover, .wegweiser-knopf:focus-visible { border-color: #0f7c80; }

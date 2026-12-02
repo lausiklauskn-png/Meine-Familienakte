@@ -35,7 +35,7 @@ import { SpracherkennungKarte } from "./spracherkennung-karte";
 import { ProGeraetetransportPanel } from "./pro-geraetetransport-panel";
 import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
-import { buildPortalSearchResults, groupSearchResults, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
+import { buildPortalSearchResults, groupSearchResults, orteSuchen, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { inMailAppOeffnen } from "./mail-wege";
@@ -2150,7 +2150,7 @@ function HealthPortalContent() {
         onVormerken={async (info) => { await setLocalDocumentAusfuellen(vaultHandle, fillDocument.id, info); await refreshLocal(vaultHandle); }}
         onErgebnis={(file, modus, info, quelle) => saveFillResult(fillDocument, file, modus, info, quelle)}
         onClose={() => setFillDocId(null)} onNotice={setNotice}/></Suspense>}
-      {editOpen && <KiAuftragDialog seiteId={active} seite={sectionLabels[active] || "Startseite"} initialRequest={editInitialRequest} documents={localDocuments} records={familyRecords} basic={APP_VARIANTE === "Basic"} profil={maskeProfil} zielFeld={kiZielFeld}
+      {editOpen && <KiAuftragDialog wegweiser={{ finden: (text) => orteSuchen(topNavigation, text), gehen: (ort) => { setQuery(""); go(ort.section, ort.targetId, ort.ziel ? { ziel: ort.ziel } : undefined); } }} seiteId={active} seite={sectionLabels[active] || "Startseite"} initialRequest={editInitialRequest} documents={localDocuments} records={familyRecords} basic={APP_VARIANTE === "Basic"} profil={maskeProfil} zielFeld={kiZielFeld}
         schreiber={vaultHandle ? {
           bereiche: [...new Set([...categories, ...localDocuments.map((d) => d.category)])].filter(Boolean).sort((a, b) => a.localeCompare(b, "de")),
           termin: async (e) => {

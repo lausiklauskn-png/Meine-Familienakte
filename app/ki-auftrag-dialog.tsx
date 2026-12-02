@@ -11,6 +11,7 @@ import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
 import { AppVorschlaege } from "./app-vorschlaege";
 import { grossesKiFenster } from "./pseudo-knopf";
+import { WegweiserZeile, type Wegweiser } from "./wegweiser";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar, KI_ZWECKE, type KiZweck } from "../lib/ki-weg";
 import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
 
@@ -77,8 +78,10 @@ export async function dokumentText(file: File): Promise<string> {
  *  Ein Feld (wofür: Brief, E-Mail, Sortieren, Dokumentation, App), Unterlagen D01, D02 … in einem Auftrag, pseudonymisiert über
  *  die Maske (Firmen lesbar), Klick zur KI oder „Als Datei“, Antwort einfügen → Rückweg-Prüfung → echte Angaben zurück ins Feld,
  *  aus dem ✦ geöffnet wurde, sonst kopieren oder als Entwurf. */
-export function KiAuftragDialog({ seite, initialRequest, documents, records = [], basic = true, profil, zielFeld, readDocument, schreiber, eingang, postFach, mailEntwurf, offen, inWorkflowPdf, mailInAkte, onProfil, onSaveAnswer, onClose, onNotice, onStateChange }: {
+export function KiAuftragDialog({ seite, initialRequest, documents, records = [], basic = true, profil, zielFeld, readDocument, schreiber, eingang, postFach, mailEntwurf, offen, inWorkflowPdf, mailInAkte, onProfil, onSaveAnswer, onClose, onNotice, onStateChange, wegweiser }: {
   seiteId?: string; seite: string; initialRequest?: string;
+  /** Orte der App zum Text (Entwurf Punkt 6), ohne KI und Netz. */
+  wegweiser?: Wegweiser;
   documents: LocalDocument[]; records?: FamilyRecordUnion[]; basic?: boolean; profil: MaskeProfil; zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
   /** Schreibwege für bestätigte Vorschläge von Claude; ohne sie sind Vorschläge nicht möglich. */
@@ -184,11 +187,12 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
       <button type="button" role="radio" aria-checked={weg === "kopieren"} className={`ki-wahl ${weg === "kopieren" ? "aktiv" : ""}`} onClick={() => wegSetzen("kopieren")} data-ki-weg-knopf="kopieren">Kopieren und einfügen</button>
       <button type="button" role="radio" aria-checked={weg === "claude"} className={`ki-wahl ${weg === "claude" ? "aktiv" : ""}`} onClick={() => wegSetzen("claude")} data-ki-weg-knopf="claude">✦ Direkt mit Claude</button>
     </div>
-    {weg === "claude" ? <Suspense fallback={<p className="fine-print">Wird geladen …</p>}><ClaudeChat seite={seite} documents={documents} records={records} profil={profil} basic={basic} zielFeld={zielFeld} readDocument={readDocument} schreiber={schreiber} eingang={eingang} postFach={postFach} mailEntwurf={mailEntwurf} offen={offen} inWorkflowPdf={inWorkflowPdf} mailInAkte={mailInAkte} onProfil={onProfil} klein={groesse.stufe === "klein"} onGross={() => groesse.setStufe("normal")} onNotice={onNotice} onClose={onClose}/></Suspense> : <>
+    {weg === "claude" ? <Suspense fallback={<p className="fine-print">Wird geladen …</p>}><ClaudeChat seite={seite} documents={documents} records={records} profil={profil} basic={basic} zielFeld={zielFeld} readDocument={readDocument} schreiber={schreiber} eingang={eingang} postFach={postFach} mailEntwurf={mailEntwurf} offen={offen} inWorkflowPdf={inWorkflowPdf} mailInAkte={mailInAkte} onProfil={onProfil} klein={groesse.stufe === "klein"} onGross={() => groesse.setStufe("normal")} onNotice={onNotice} onClose={onClose} wegweiser={wegweiser}/></Suspense> : <>
 
     <div className="ki-zeile" role="radiogroup" aria-label="Wofür">{ZWECK_REIHE.map((z) => <button key={z} type="button" role="radio" aria-checked={zweck === z} className={`ki-wahl ${zweck === z ? "aktiv" : ""}`} onClick={() => setZweck(z)} data-ki-zweck={z}>{KI_ZWECKE[z].name}</button>)}</div>
 
     <label><span>{KI_ZWECKE[zweck].frage}</span><div className="dictation-field"><textarea rows={4} value={wunsch} onChange={(event) => setWunsch(event.target.value)} data-ki-wunsch/><DictationButton value={wunsch} onChange={setWunsch} label="Wunsch"/></div></label>
+    <WegweiserZeile text={wunsch} wegweiser={wegweiser}/>
 
     {zweck === "app" && <AppVorschlaege seite={seite} wunsch={wunsch} setWunsch={setWunsch} profil={profil} onNotice={onNotice}/>}
 

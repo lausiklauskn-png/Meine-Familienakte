@@ -12,6 +12,7 @@
 // „Wer ist wer?“ mit „darf Claude sehen“, Bilder zur Frage (bis vier, unverdeckt, mit Hinweis) und die Zeile „Offen: …“.
 // Entschieden (Klaus 01.12.2026): Gesundheit gesperrt, je Auftrag nach Ja frei · die Wahl Maske/offen bleibt, bis man sie umstellt (Klaus 01.12., Gerätetest; vorher: jeder Auftrag beginnt mit Maske) · Grenze je
 // Auftrag und je Tag, änderbar. Das Gespräch selbst wird nicht gespeichert; es endet mit dem Schließen des Fensters.
+import { WegweiserZeile, type Wegweiser } from "./wegweiser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Paperclip, Send, Square, Trash2, X } from "lucide-react";
 import { DictationButton } from "./ui-controls";
@@ -101,8 +102,10 @@ function insFeld(el: HTMLTextAreaElement | HTMLInputElement, text: string) {
 }
 
 const KEIN_EINGANG: PostEingang[] = [];
-export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, eingang = KEIN_EINGANG, postFach, mailEntwurf, offen = null, inWorkflowPdf, mailInAkte, onProfil, klein = false, onGross, onNotice, onClose }: {
+export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, eingang = KEIN_EINGANG, postFach, mailEntwurf, offen = null, inWorkflowPdf, mailInAkte, onProfil, klein = false, onGross, onNotice, onClose, wegweiser }: {
   seite: string; documents: LocalDocument[]; records: FamilyRecordUnion[]; profil: MaskeProfil; basic: boolean;
+  /** Orte der App zur getippten Frage (Entwurf Punkt 6). */
+  wegweiser?: Wegweiser;
   zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
   /** Schreibwege der Akte für bestätigte Vorschläge. Fehlen sie (kein Tresor offen), macht Claude keine Vorschläge. */
@@ -489,6 +492,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       {laeuft ? <button type="button" className="cl-knopf cl-rund" onClick={anhalten} aria-label="Anhalten" data-claude-anhalten><Square size={16}/></button>
         : <button type="button" className="cl-knopf cl-rund cl-ja" onClick={() => void senden()} disabled={!frage.trim() && !bilder.length} aria-label="Senden" data-claude-senden><Send size={16}/></button>}
     </div>
+    <WegweiserZeile text={frage} wegweiser={wegweiser}/>
   </>;
 
   // Kleine Stufe (Klaus 01.12.2026: „nur noch das Spracheingabefeld … als Flying Widget“): Eingabe, darüber eine Zeile Stand.

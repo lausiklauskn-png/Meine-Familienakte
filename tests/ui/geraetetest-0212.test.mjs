@@ -155,6 +155,17 @@ try {
     soll(ok, await page.evaluate(() => ({ karte: !!document.querySelector("[data-email-wege]"), h: document.querySelector("main h1, main h2")?.textContent, such: !!document.querySelector("[data-such-gruppe]") })));
     return `${krank} · Postfach → E-Mail-Karte markiert`;
   });
+  await step("✦-Fenster als Wegweiser: „Wo finde ich Anträge?“ → „Dorthin: Anträge & Bescheide“, ein Tipp führt hin", async () => {
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    await page.locator(".ki-fab").click();
+    const dlg = page.locator("[data-ki-weg]"); await dlg.waitFor();
+    await dlg.locator("[data-ki-weg-knopf=kopieren]").click();
+    await dlg.locator("[data-ki-wunsch]").fill("Wo finde ich Arbeit und Anträge?");
+    const ort = dlg.locator('[data-wegweiser-ort="Anträge & Bescheide"]'); await ort.waitFor();
+    await ort.click();
+    await page.waitForFunction(() => location.hash === "#assessment", null, { timeout: 8000 });
+    return soll(await page.locator("[data-ki-weg]").count() === 1, "✦-Fenster ging zu") && "hingeführt, ✦ bleibt offen";
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource|favicon/.test(x)); return soll(!e.length, e.join(" | ")); });
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Gerätetest 02.12.2026"));
