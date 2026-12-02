@@ -27,3 +27,9 @@ Gebaut wird erst nach Klaus' Ja, Sichtbares zuerst als Vorschau.
 - [ ] **Tagebuch per Sprache** (Plan PA Punkt 5): „Tagebucheintrag …“, „Eintrag ins Tagebuch“, „was habe ich heute gemacht“ im
       Erinnerungs-Fenster → Reiter Tagebuch (`erinnerungAusText`, `lib/family-memory.ts`).
 - [ ] **Kalender-Seite:** Kästen einklappbar, Notizen/Tagebuch als Knöpfe oben (Plan PA Punkt 7) – prüfen, ob es in der Familienakte passt.
+- [ ] **Einrichten-Leiste wie in der Privaten Akte** (Klaus 02.12., Bild: Familienakte 2.28.93 Startseite mit aufgeklapptem Kasten
+      „Datentresor & Sicherung“): der Kasten „Datentresor & Sicherung“ auf der Startseite entfällt. Stattdessen oben über dem Suchfeld schmale
+      Pillen (schmaler, nicht so fett wie in der Privaten Akte): rot = noch nicht eingerichtet, grün = läuft. Tipp öffnet genau den
+      zugehörigen Kasten zum Ändern; danach wird die Pille grün; sind alle grün, verschwindet die Leiste und man ist wieder auf der
+      Startseite. Vorlage: `einrichtenLeiste`/`einrSchritte` in `app.js` der Privaten Akte (0.9.23). Schritte hier: Datentresor, Backup,
+      Spracherkennung, KI-Schlüssel, Auto-Backup (zweiter Ort).
