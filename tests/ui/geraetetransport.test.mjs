@@ -23,7 +23,7 @@ async function start(i){
  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(app.base))external.push(r.url());});
  await page.goto(app.base);await ready(page);await footer(page,'Sicherheitscenter');
  // 2.28.61: ohne gespeicherte Übergaben ist die alte Karte weg (Gegenprobe); die Probe schaltet sie für den Rest ein.
- await page.locator('[data-meine-geraete]').waitFor();await page.waitForTimeout(500);
+ await page.locator('[data-zweiter-ort]').first().waitFor();await page.waitForTimeout(500); // 02.12.2026: Meine Geräte nur noch, wenn eingerichtet
  if(!await page.evaluate(()=>localStorage.getItem('familienakte-alte-einzeluebergabe'))){
   assert.equal(await page.locator('.pro-geraetetransport').count(),0,'alte Einzelübergabe sichtbar ohne gespeicherte Übergaben');
   await page.evaluate(()=>localStorage.setItem('familienakte-alte-einzeluebergabe','an'));
