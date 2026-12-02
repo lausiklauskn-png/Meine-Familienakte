@@ -13,7 +13,8 @@ export async function jsonDependency() {
   if (!checked(bytes)) {
     // Dieselbe fest gepinnte Maven-Central-Datei; keine ungeprüfte Ersatzabhängigkeit.
     // 02.12.2026: Maven Central drosselt die CI mit 429 – mehr Versuche, längere Pausen, „Retry-After“ beachten (höchstens 60 s).
-    const hosts = ["repo.maven.apache.org", "repo1.maven.org", "repo.maven.apache.org", "repo1.maven.org", "repo.maven.apache.org", "repo1.maven.org"];
+    // Dazu Googles Spiegel von Maven Central (gleiche Datei, gleiche Prüfsumme).
+    const hosts = ["repo.maven.apache.org", "maven-central.storage-download.googleapis.com", "repo1.maven.org", "maven-central-eu.storage-download.googleapis.com", "repo.maven.apache.org", "maven-central.storage-download.googleapis.com"];
     for (const [attempt, host] of hosts.entries()) {
       let response;
       try { response = await fetch(`https://${host}/maven2/org/json/json/20250517/${JSON_NAME}`, { signal: AbortSignal.timeout(60000) }); }
