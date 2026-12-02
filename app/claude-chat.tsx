@@ -154,7 +154,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     gespraech.current = { verlauf: g.verlauf as Nachricht[], map: { ...g.map }, kennungen: { unterlagen: Kennungen.ausListe("U", g.unterlagen), post: Kennungen.ausListe("P", g.post), mail: MailMerker.ausListe(g.mail) }, vorschlaege: g.vorschlaege || 0 };
     rueckwege.current.clear(); setBeitraege(g.beitraege as Beitrag[]); setAuftragEur(null); setGespraecheZeigen(false);
   };
-  useEffect(() => { let aus = false; void gespraecheLaden().then((l) => { if (aus) return; setGespraeche(l); if (l[0]) gespraechLaden(l[0]); }); return () => { aus = true; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let aus = false; void gespraecheLaden().then((l) => { if (aus) return; setGespraeche(l); if (l[0]) gespraechLaden(l[0]); }); return () => { aus = true; }; }, []);
   useEffect(() => {
     if (laeuft || !beitraege.some((b) => b.art === "claude")) return;
     const g = gespraech.current, erste = beitraege.find((b) => b.art === "du");
