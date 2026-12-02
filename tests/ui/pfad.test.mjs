@@ -53,8 +53,10 @@ try {
       const b = await lage(p);
       return pruefe(b, `Startseite › Termine & Aufgaben › Cockpit › ${titel}`, b.pfadImBild);
     });
-    await weg("W2 Start → Neue Unterlage ablegen (Dialog über der Startseite)", async (p) => {
-      await p.locator("main button", { hasText: "Neue Unterlage ablegen" }).first().click(); await p.waitForTimeout(800);
+    // 2.28.95: der Kasten „Datentresor & Sicherung“ ist weg; „Ablegen“ steht im Kopf (am Handy notfalls hinter dem Pfeil).
+    await weg("W2 Start → Ablegen im Kopf (Auswahl über der Startseite)", async (p) => {
+      const k = p.locator("[data-ablegen-knopf]"); if (!(await k.isVisible())) await p.locator("[data-kopf-auf]").click();
+      await k.click(); await p.locator("[data-ablegen-auswahl]").waitFor(); await p.waitForTimeout(300);
       return pruefe(await lage(p), "Startseite");
     });
     // 2.28.75: Lebensbereiche als kleine Knöpfe oben; „Dokumenteneingang“ ist keine Lebensbereich-Kachel mehr (Karte „Neue Dokumente erfassen“).
