@@ -203,9 +203,14 @@ public final class FamilyModels implements AutoCloseable {
             for (SemanticModel.Entry e : lib.entries()) {
                 File von = checked(s.model, e.path), nach = new File(lib.dir(), e.path);
                 if (!nach.getParentFile().isDirectory() && !nach.getParentFile().mkdirs()) throw new IOException("MODEL_STORAGE");
-                java.nio.file.Files.copy(von.toPath(), nach.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                // Ohne java.nio.file: die App läuft ab Android 7 (API 24), java.nio.file gibt es erst ab API 26.
+                try (InputStream in = new FileInputStream(von); java.io.OutputStream out = new java.io.FileOutputStream(nach)) {
+                    byte[] b = new byte[1 << 16]; for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+                }
             }
-            java.nio.file.Files.writeString(new File(lib.dir(), SemanticModel.MARKER).toPath(), lib.expectedMarker());
+            try (java.io.OutputStream out = new java.io.FileOutputStream(new File(lib.dir(), SemanticModel.MARKER))) {
+                out.write(lib.expectedMarker().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
             for (SemanticModel.Entry e : lib.entries()) checked(lib, e.path);
         }
         s.model.remove(); s.done = 0; s.error = "";
