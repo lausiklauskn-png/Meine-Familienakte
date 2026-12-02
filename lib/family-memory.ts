@@ -206,6 +206,19 @@ const ortsDatum = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pa
  * Erkennt einen Erinnerungswunsch („erinnere mich“, „nicht vergessen“, „denk dran“) und einen Zeitpunkt in der Zukunft
  * (heute/morgen/übermorgen, Wochentag, Datum, „um 20 Uhr“). Ortszeit des Geräts. Nichts wird ohne Bestätigung angelegt.
  */
+/** Plan 02.12.2026 P5 (Klaus: „Tagebucheintrag“ gesagt → ein Tagebucheintrag statt einer Erinnerung, ohne den großen Eingabeblock).
+ *  Erkannt werden „Tagebuch“, „Tagebucheintrag“, „Eintrag ins Tagebuch“, „mach (mir) einen Tagebucheintrag“, „ins Tagebuch: …“ und
+ *  „was habe ich heute gemacht“. Steht zugleich ein Erinnerungswunsch im Satz („erinnere mich …“), bleibt es eine Erinnerung.
+ *  `rest` ist der Text ohne das Schlagwort am Anfang – das wird gespeichert. */
+const TAGEBUCH_ANFANG = /^\s*(?:(?:bitte\s+)?(?:mach|mache|schreib|schreibe)\s+(?:mir\s+)?(?:bitte\s+)?(?:einen\s+|ein\s+|eine\s+|neuen\s+)?|(?:neuer|neuen)\s+)?(?:tagebuch(?:eintrag|-eintrag|\s+eintrag)?|eintrag\s+ins\s+tagebuch|ins\s+tagebuch)\b(?:\s+(?:machen|schreiben|anlegen))?\s*[:,.\-–]?\s*/i;
+export function tagebuchAusText(text: string): { tagebuch: boolean; rest: string } {
+  const t = text || "";
+  if (/(erinner|nicht vergessen|wecke? mich)/i.test(t)) return { tagebuch: false, rest: t };
+  const m = t.match(TAGEBUCH_ANFANG);
+  if (m) return { tagebuch: true, rest: t.slice(m[0].length).replace(/^./, (c) => c.toUpperCase()) };
+  if (/\b(?:eintrag\s+ins\s+tagebuch|ins\s+tagebuch\s+(?:schreiben|eintragen)|was\s+(?:habe|hab)\s+ich\s+heute\s+gemacht)\b/i.test(t)) return { tagebuch: true, rest: t.trim() };
+  return { tagebuch: false, rest: t };
+}
 export function erinnerungAusText(text: string, now: Date = new Date()): ErinnerungsVorschlag | null {
   const wunsch = /(erinner|nicht vergessen|denk\w*\s+(?:mich\s+)?(?:da|d)?ran|wecke? mich)/i.test(text);
   const zeit = text.match(/\bum\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?\b/i) || text.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*uhr\b/i);
