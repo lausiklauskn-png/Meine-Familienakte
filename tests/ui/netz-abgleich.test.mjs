@@ -13,7 +13,7 @@ const browser = await launchBrowser();
 const netz = netzBruecke();
 async function geraet() {
   const context = await browser.newContext(DESKTOP);
-  await context.addInitScript(capacitorStub + "\n" + ordnerStub("android") + "\n" + netzStub);
+  await context.addInitScript(capacitorStub + "\n" + ordnerStub("android") + "\n" + netzStub + "\n" + "try{localStorage.setItem('familienakte-abgleich-zeigen','an')}catch{}");
   const page = await context.newPage(); page.setDefaultTimeout(15000);
   await context.exposeFunction("__netz", netz.handler(page));
   return { context, page, errors: collectErrors(page) };

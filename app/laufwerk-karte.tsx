@@ -22,6 +22,17 @@ const AUTO_ABSTAND = 5 * 60 * 1000;
 
 type Offen = { fund: Fund; daten: CryptoKey; vorschau: AbgleichVorschau; auto: boolean };
 
+/** Plan 02.12.2026 P3 (Klaus: „doppelte Abgleich-Karten verschwinden, wir nehmen Abkürzungen“): Meine Geräte, gemeinsame Festplatte,
+ *  eigenes Netz und Paket per Teilen stehen nur noch da, wenn auf diesem Gerät schon einer dieser Wege eingerichtet ist – dann läuft er
+ *  weiter wie bisher. Neu einrichten geht später über einen Knopf „Gerätesynchronisation“. Für die Proben: Schalter „familienakte-abgleich-zeigen“. */
+export function abgleichZeigenErzwungen() { try { return localStorage.getItem("familienakte-abgleich-zeigen") === "an"; } catch { return false; } }
+export function LaufwerkKarteWennEingerichtet(p: Parameters<typeof LaufwerkKarte>[0]) {
+  const [da, setDa] = useState<boolean | null>(abgleichZeigenErzwungen() ? true : null);
+  useEffect(() => { if (da !== null) return; let lebt = true;
+    void Promise.all([gemerkteLaufwerke().catch(() => []), paketPartnerAlle().catch(() => [])]).then(([l, pp]) => { if (lebt) setDa(l.length > 0 || pp.length > 0); });
+    return () => { lebt = false; }; }, [da]);
+  return da ? <LaufwerkKarte {...p}/> : null;
+}
 export function LaufwerkKarte({ aktiv, appVersion, busy, onBusy, onNotice, onRefresh, onDrucken }: {
   aktiv: FileSystemDirectoryHandle | null; appVersion: string; busy: boolean; onBusy: (b: boolean) => void;
   onNotice: (n: { kind: "success" | "error" | "info"; text: string } | null) => void; onRefresh: () => Promise<void>; onDrucken: () => void;

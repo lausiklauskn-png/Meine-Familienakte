@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { claudeTor } from "../lib/claude-tor.ts";
-import { Kennungen, MailMerker, akteSuchen, akteUebersicht, istGesundheit, dokumentTitel, pruefSperre, vorschlagAufloesen, postNachsehen, postVorschlagAufloesen, postWartet, mailTreffer, mailStueck, mailAdresse, mailVorschlagAufloesen, GESUNDHEIT_GRUND, TREFFER_UNTERLAGEN, POST_ZEIGEN, POST_AUSZUG, MAIL_TREFFER, MAIL_ZEICHEN } from "../lib/claude-akte.ts";
+import { gesundheitVerdecken, gesundheitVerdeckenSetzen, Kennungen, MailMerker, akteSuchen, akteUebersicht, istGesundheit, dokumentTitel, pruefSperre, vorschlagAufloesen, postNachsehen, postVorschlagAufloesen, postWartet, mailTreffer, mailStueck, mailAdresse, mailVorschlagAufloesen, GESUNDHEIT_GRUND, TREFFER_UNTERLAGEN, POST_ZEIGEN, POST_AUSZUG, MAIL_TREFFER, MAIL_ZEICHEN } from "../lib/claude-akte.ts";
 
 let n = 0;
 const ok = (name, bed, mehr = "") => { assert.ok(bed, `${name}${mehr ? ` – ${mehr}` : ""}`); n++; console.log(`🟢 ${name}`); };
@@ -158,5 +158,18 @@ const eingang = [
   ok("Entwurf: ein genannter Empfänger bleibt; ohne Empfänger und ohne Bezug trägt ihn die Person ein", e({ kennung: "M1", an: "andere@beispiel.invalid" }).vorschlag.an === "andere@beispiel.invalid" && e({}).ok && e({}).vorschlag.an === "" && e({}).bereit.bezug === null);
   ok("Entwurf: unbekannte Kennung oder ein Name statt einer Adresse – nicht möglich", !e({ kennung: "M99" }).ok && !e({ an: "Hausverwaltung Pustelblume" }).ok && !/Pustelblume/.test(e({ an: "Hausverwaltung Pustelblume" }).grund));
 }
+
+// Klaus 02.12.2026: Schalter „Gesundheit verdecken“ statt Rückfrage – ab Werk an (oben geprüft), ausgeschaltet geht Gesundheit wie alles
+// andere hinaus (die Maske verdeckt Namen im Kern). Gespeichert je Gerät.
+{ const speicher = new Map(); globalThis.localStorage = { getItem: (k) => speicher.get(k) ?? null, setItem: (k, v) => speicher.set(k, String(v)) };
+  ok("Schalter: ab Werk „verdeckt“", gesundheitVerdecken() === true);
+  gesundheitVerdeckenSetzen(false);
+  ok("Schalter aus: gemerkt, Gesundheit nicht mehr erkannt als gesperrt", gesundheitVerdecken() === false && !istGesundheit(dokumente[2]) && speicher.get("familienakte-ki-gesundheit-v1") === "frei");
+  const r = akteSuchen("Impfpass", dokumente, records, new Kennungen());
+  ok("Schalter aus: der Impfpass kommt als Treffer, nichts gesperrt", r.gesperrt.length === 0 && r.stuecke.some((x) => x.art === "treffer"), alles(r));
+  ok("Schalter aus: der Überblick nennt Gesundheit ohne „gesperrt“", !/gesperrt|nicht gezeigt/.test(akteUebersicht(dokumente, records).stuecke[0].text));
+  gesundheitVerdeckenSetzen(true);
+  ok("Schalter wieder an: Impfpass gesperrt", akteSuchen("Impfpass", dokumente, records, new Kennungen()).gesperrt.length === 1);
+  delete globalThis.localStorage; }
 
 console.log(`Claude-Werkzeuge an der Akte: ${n} grün`);

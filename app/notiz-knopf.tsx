@@ -1,7 +1,7 @@
 import { CalendarDays, Camera, Check, BellPlus, NotebookPen, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
-import { buildMemoryAnalysis, erinnerungAusText, erinnerungsTitel, memoryData } from "../lib/family-memory";
+import { buildMemoryAnalysis, erinnerungAusText, erinnerungsTitel, memoryData, STIMMUNGEN, tagebuchAusText, type Stimmung } from "../lib/family-memory";
 import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-teil";
 import { createLocalMemoryBundle, readLocalVaultData, updateLocalScheduleStatus } from "./local-vault";
 import { NotizLoeschen } from "./loesch-knopf";
@@ -62,6 +62,9 @@ function NotizFenster({ vaultHandle, records, relations, onZu, onGespeichert, on
   const geaendert = useRef(false);
   const feld = useRef<HTMLDivElement>(null);
   const erkannt = useMemo(() => erinnerungAusText(text), [text]);
+  // Plan 02.12.2026 P5: „Tagebucheintrag …“ gesagt → ein Tagebucheintrag (ohne Erinnerung), dazu freiwillig Stimmung und Foto.
+  const tb = useMemo(() => tagebuchAusText(text), [text]);
+  const [stimmung, setStimmung] = useState<Stimmung | null>(null);
   const analyse = useMemo(() => text.trim() ? buildMemoryAnalysis({ originalText: text, captureType: "text", records, relations }) : null, [text, records, relations]);
   // Klaus 2026-11-06: das Mikrofon startet NICHT mehr von selbst (fremde Nutzer erschraken). Erst der Tipp auf das Mikrofon
   // nimmt Sprache auf; beim Öffnen steht nur der Cursor im Textfeld.
@@ -82,13 +85,15 @@ function NotizFenster({ vaultHandle, records, relations, onZu, onGespeichert, on
     if (!vaultHandle) return setFehler("Bitte zuerst im Sicherheitscenter einen Datentresor verbinden.");
     setBusy(true); setFehler("");
     try {
-      const r = await createLocalMemoryBundle(vaultHandle, { originalText: text.trim(), captureType: fotos.length ? (text.trim() ? "kombination" : "foto") : "text", analysis: analyseJetzt, mediaFiles: fotos, selectedReferences: [], erinnerung: erinnerung || undefined });
+      const tagebuch = tb.tagebuch, inhalt = tagebuch ? tb.rest.trim() : text.trim(), erinnern = tagebuch ? null : erinnerung;
+      const analyseFuer = tagebuch && inhalt ? buildMemoryAnalysis({ originalText: inhalt, captureType: "text", records, relations }) : analyseJetzt;
+      const r = await createLocalMemoryBundle(vaultHandle, { originalText: inhalt, captureType: fotos.length ? (inhalt ? "kombination" : "foto") : "text", analysis: analyseFuer, mediaFiles: fotos, selectedReferences: [], erinnerung: erinnern || undefined, ...(tagebuch && stimmung ? { stimmung } : {}) });
       // Wo es gelandet ist (Klaus 2026-11-05): die Notiz im Tagebuch, die Erinnerung in „Mein Kalender“ (und im verbundenen).
-      const wann = erinnerung ? `🔔 ${new Date(`${erinnerung.dueAt}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}${erinnerung.dueTime ? `, ${erinnerung.dueTime} Uhr` : ""} · in Mein Kalender${erinnerung.kalenderEintragen && kalender ? ` und ${kalenderZiel(kalender)}` : ""}` : "im Tagebuch, ohne Erinnerung";
+      const wann = tagebuch ? `📖 im Tagebuch${stimmung ? ` · ${STIMMUNGEN.find((x) => x.wert === stimmung)?.zeichen}` : ""}` : erinnerung ? `🔔 ${new Date(`${erinnerung.dueAt}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}${erinnerung.dueTime ? `, ${erinnerung.dueTime} Uhr` : ""} · in Mein Kalender${erinnerung.kalenderEintragen && kalender ? ` und ${kalenderZiel(kalender)}` : ""}` : "im Tagebuch, ohne Erinnerung";
       geaendert.current = true;
       if (erinnerung) glockeEinschalten(); // Klaus 2026-11-06: Erinnerung gespeichert = Glocke an, ohne extra Tipp
-      setListe((l) => [{ id: r.event.id, titel: erinnerung?.titel || (text.trim() ? analyseJetzt.title : `Foto-Notiz (${fotos.length})`), wann: fotos.length ? `📷 ${fotos.length} · ${wann}` : wann, tag: erinnerung?.dueAt, aufgabe: erinnerung && r.task ? r.task.id : undefined }, ...l]);
-      setText(""); setFotos([]); setErinnerung(null); setRunde((x) => x + 1);
+      setListe((l) => [{ id: r.event.id, titel: (!tagebuch && erinnerung?.titel) || (inhalt ? analyseFuer.title : `Foto-Notiz (${fotos.length})`), wann: fotos.length ? `📷 ${fotos.length} · ${wann}` : wann, tag: erinnerung?.dueAt, aufgabe: erinnerung && r.task ? r.task.id : undefined }, ...l]);
+      setText(""); setFotos([]); setErinnerung(null); setStimmung(null); setRunde((x) => x + 1);
       feld.current?.querySelector("textarea")?.focus();
     } catch (g) { const t = g instanceof Error ? g.message : String(g); setFehler(t); onFehler(t); }
     finally { setBusy(false); }
@@ -121,7 +126,8 @@ function NotizFenster({ vaultHandle, records, relations, onZu, onGespeichert, on
       </div>
       {fotos.length > 0 && <ul className="notiz-fotos" aria-label="Fotos zur Notiz" data-notiz-fotos>{fotos.map((f, i) => <li key={`${f.name}-${i}`}><FotoVorschau datei={f}/><button type="button" onClick={() => setFotos((l) => l.filter((_, j) => j !== i))} aria-label={`Foto ${i + 1} entfernen`} title="Foto entfernen" data-notiz-foto-weg><X size={14}/></button></li>)}</ul>}
       {/* Ohne Text keine Erinnerung – woran sollte sie erinnern? (Klaus 2026-11-05) */}
-      {text.trim() && <ErinnernTeil key={runde} erkannt={erkannt} titelVorschlag={erkannt?.wunsch ? erinnerungsTitel(text) : analyse?.taskProposal || analyse?.title || text.trim().slice(0, 80)} onChange={setErinnerung} onKalender={zumKalender}/>}
+      {tb.tagebuch && <div className="notiz-tagebuch" data-notiz-tagebuch-modus><span className="badge success"><NotebookPen size={14}/> Tagebucheintrag</span><span className="notiz-stimmung" role="group" aria-label="Stimmung (freiwillig)">{STIMMUNGEN.map((x) => <button key={x.wert} type="button" className={`notiz-stimmung-knopf${stimmung === x.wert ? " an" : ""}`} aria-pressed={stimmung === x.wert} aria-label={`Stimmung: ${x.wort}`} title={x.wort} onClick={() => setStimmung(stimmung === x.wert ? null : x.wert)} data-notiz-stimmung={x.wert}>{x.zeichen}</button>)}</span></div>}
+      {text.trim() && !tb.tagebuch && <ErinnernTeil key={runde} erkannt={erkannt} titelVorschlag={erkannt?.wunsch ? erinnerungsTitel(text) : analyse?.taskProposal || analyse?.title || text.trim().slice(0, 80)} onChange={setErinnerung} onKalender={zumKalender}/>}
       {fehler && <p className="form-error" role="alert">{fehler}</p>}
       {liste.length > 0 && <ul className="notiz-liste" aria-label="Gespeicherte Notizen" data-notiz-liste>
         {liste.map((n) => { const auf = listeAuf === n.id; return <li key={n.id} data-notiz-eintrag={n.id} className={auf ? "offen" : undefined}><div className="fz-kopf fz-voll"><Check size={16}/><span className="mk-text"><strong><FlachText text={n.titel} ganz={auf}/></strong><small>{n.wann}</small></span><KnopfLeiste titel={n.titel}>{vaultHandle && n.aufgabe && !n.erledigt && <button type="button" className="icon-button" disabled={busy} onClick={() => void erledigen(n.id, n.aufgabe!)} aria-label={`Erinnerung „${n.titel}“ als erledigt markieren`} title="Als erledigt markieren" data-notiz-erledigt={n.id}><Check size={18}/></button>}{vaultHandle && <StiftKnopf titel={n.titel} disabled={busy} onClick={() => void aendernOeffnen(n.id)} data-notiz-aendern={n.id}/>}{vaultHandle && <NotizLoeschen id={n.id} titel={n.titel} vaultHandle={vaultHandle} onGeloescht={() => { geaendert.current = true; setListe((l) => l.filter((x) => x.id !== n.id)); }}/>}<AugeKnopf offen={auf} titel={n.titel} onClick={() => setListeAuf(auf ? null : n.id)} data-notiz-auge/></KnopfLeiste></div>

@@ -103,6 +103,20 @@ await probe("Pro-Ablage: Vollsicherung mit Scan-Originalen ist ohne Pro-Anschlus
   assert.equal(await (await vault.readLocalDocumentFile(restore.root, saved.id)).text(), await datei().text());
   assert.ok(restore.root.find(docs[0].scanOriginalsPath), "Scan-Original wiederhergestellt");
 });
+await probe("Vollsicherung meldet Fortschritt (Plan 02.12.2026 P1): Schlüssel, jede Datei n von gesamt, Register", async () => {
+  const f = await vorbereitet(), ziel = fs("Fortschritts-Sicherung");
+  await vault.saveLocalDocument(f.root, datei(), { ...eingabe, scanOriginals: [new File(["Erfundenes Bild"], "Seite.png", { type: "image/png" })] });
+  const stand = [];
+  const backup = await vault.writeFullFamilyBackup({ source: f.root, destination: ziel.root, appVersion: "2.28.94", passwort: "erfundenes-Passwort-12", fortschritt: (x) => stand.push({ ...x }) });
+  assert.equal(stand[0].phase, "schluessel", "zuerst der Schlüssel");
+  const d = stand.filter((x) => x.phase === "dateien" && x.n > 0);
+  assert.equal(d.length, backup.manifest.files.length, "jede gesicherte Datei gemeldet");
+  assert.deepEqual(d.map((x) => x.n), d.map((_, i) => i + 1), "fortlaufend gezählt");
+  assert.ok(d.every((x) => x.gesamt >= x.n && x.gesamt === d.at(-1).gesamt), "gesamt bleibt fest und ist nie kleiner als n");
+  assert.equal(stand.at(-1).phase, "register", "zuletzt das Register");
+  const still = await vault.writeFullFamilyBackup({ source: f.root, destination: fs("Ohne-Fortschritt").root, appVersion: "2.28.94", fortschritt: () => { throw new Error("Anzeige kaputt"); } });
+  assert.equal(still.manifest.files.length, backup.manifest.files.length, "eine kaputte Anzeige stört die Sicherung nicht");
+});
 await probe("Pro-Ablage: Entfernen löscht nur Aktenverweis, keine kanonischen Originale", async () => {
   const f = await vorbereitet(); const saved = await vault.saveLocalDocument(f.root, datei(), eingabe);
   const r = await vault.removeVaultEntries(f.root, new Set([saved.id]));

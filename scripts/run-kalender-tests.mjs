@@ -216,4 +216,15 @@ assert.deepEqual(k.erinnerungenVerschieben(["1d", "@2026-11-28T10:00"], -2), ["1
 assert.equal(k.tageZwischen("2026-11-30", "2026-12-02"), 2);
 gruen("Erinnerungsdatum als eigene Zeit, zieht beim Verschieben mit");
 
+// Plan 02.12.2026 P5: „Tagebucheintrag …“ gesagt → Tagebuch statt Erinnerung, Schlagwort fällt weg.
+const tb = (t) => m.tagebuchAusText(t);
+assert.deepEqual(tb("Tagebucheintrag heute war ich beim Arzt"), { tagebuch: true, rest: "Heute war ich beim Arzt" });
+assert.deepEqual(tb("Mach mir bitte einen Tagebucheintrag, wir waren im Zoo"), { tagebuch: true, rest: "Wir waren im Zoo" });
+assert.deepEqual(tb("Eintrag ins Tagebuch – Oma hat angerufen"), { tagebuch: true, rest: "Oma hat angerufen" });
+assert.equal(tb("Was habe ich heute gemacht? Garten").tagebuch, true);
+assert.equal(tb("Erinnere mich morgen ans Tagebuch").tagebuch, false, "Erinnerungswunsch geht vor");
+assert.equal(tb("Ein Tagebuch kaufen").tagebuch, false, "nur ein Wort im Satz ist kein Auftrag");
+assert.equal(tb("Termin beim Arzt morgen um 9").tagebuch, false);
+gruen("Tagebuch per Sprache: Schlagwort erkannt, Erinnerung geht vor");
+
 console.log(`Kalender-Kern: ${n} grün · 0 rot`);

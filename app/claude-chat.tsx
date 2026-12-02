@@ -21,7 +21,7 @@ import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
 import type { MaskeProfil } from "../lib/maske";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { claudeTor, anweisungPruefer, freigabeSatz, istFreigegeben } from "../lib/claude-tor.ts";
-import { Kennungen, MailMerker, mailVorschlagAufloesen, mailsVorschlagAufloesen, offenFuerUnterlage, postVorschlagAufloesen, vorschlagAufloesen, type MailZeile, type PostEingang, type VorschlagBereit } from "../lib/claude-akte.ts";
+import { Kennungen, MailMerker, gesundheitVerdecken, gesundheitVerdeckenSetzen, mailVorschlagAufloesen, mailsVorschlagAufloesen, offenFuerUnterlage, postVorschlagAufloesen, vorschlagAufloesen, type MailZeile, type PostEingang, type VorschlagBereit } from "../lib/claude-akte.ts";
 import { MAX_BILDER, auftragFahren, spur, vorschlagKurz, type Bild, type Modus, type Nachricht, type ProtokollEintrag, type Schritt, type Tor, type Vorschlag, type VorschlagUrteil } from "../lib/claudekern/lauf.ts";
 import { WERKZEUG_LISTE, aktiveWerkzeuge, ausgeschaltet, istAn, type WerkzeugGruppe, type WerkzeugWahl } from "../lib/claudekern/werkzeuge.ts";
 import { KEIN_POSTFACH, mailAlsDatei, mailGeraet, mailKonten, mailOrdnerHolen, mailSenden, mailsVerschieben, mailsZuruecklegen } from "./claude-mail";
@@ -135,6 +135,8 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   const setModus = (m: Modus) => { setModusRoh(m); modusSchreiben(m); };
   const [hilfe, setHilfe] = useState(false);
   const [werIstWer, setWerIstWer] = useState(false);
+  // Klaus 02.12.2026: „Gesundheit verdecken“ statt einer Rückfrage je Auftrag – ab Werk an, ein Tipp gibt sie frei (dann durch die Maske).
+  const [gesundheitAn, setGesundheitAn] = useState(() => gesundheitVerdecken());
   const [werkzeugWahl, setWerkzeugWahl] = useState<WerkzeugWahl>(() => werkzeugWahlLesen());
   const [freigaben, setFreigaben] = useState<string[]>(() => freigabenLesen());
   const [bilder, setBilder] = useState<BildZurFrage[]>([]);
@@ -430,6 +432,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
         <button type="button" aria-pressed={modus === "maske"} disabled={laeuft} onClick={() => setModus("maske")} data-claude-modus="maske">durch die Maske</button>
         <button type="button" aria-pressed={modus === "offen"} disabled={laeuft} onClick={() => setModus("offen")} data-claude-modus="offen">offen</button>
       </div>
+      <button type="button" className="cl-knopf" aria-pressed={gesundheitAn} disabled={laeuft} onClick={() => { gesundheitVerdeckenSetzen(!gesundheitAn); setGesundheitAn(!gesundheitAn); }} title={gesundheitAn ? "Gesundheit geht nicht an Claude – tippen gibt sie frei (dann durch die Maske)" : "Gesundheit geht durch die Maske an Claude – tippen verdeckt sie wieder"} data-claude-gesundheit={gesundheitAn ? "verdeckt" : "frei"}>{gesundheitAn ? "Gesundheit verdeckt" : "Gesundheit frei"}</button>
       {onProfil && <button type="button" className="cl-knopf" onClick={onProfil} title="Masken-Profile: wer und was verdeckt wird" data-claude-profil>Profil</button>}
       {modus === "maske" && <button type="button" className="cl-knopf" onClick={() => setWerIstWer((w) => !w)} aria-expanded={werIstWer} data-claude-wer>Wer ist wer?</button>}
       <select className="cl-modell" value={einstellungen.modell} disabled={laeuft} onChange={(e) => modellWaehlen(e.target.value as ModellId)} aria-label="Modell" data-claude-modell-oben>
@@ -445,7 +448,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       <li>Claude sieht nach und schlägt vor. Geändert wird erst, wenn du an der Karte bestätigst.</li>
       <li>Post und E-Mail: Claude sieht im Eingang und im Postfach nach. Abgelegt oder aussortiert wird erst nach deinem Tipp. Einen E-Mail-Entwurf legt die App ins Schreibfenster; gesendet wird dort von dir. Nur mit dem Haken „E-Mail senden“ und deinem Tipp auf „Jetzt senden“ sendet die App selbst.</li>
       <li>Löschen: Claude löscht nie. „Zum Löschen markieren“ setzt nur die Haken im geöffneten Postfach; den Mülleimer tippst du.</li>
-      <li>Was Warnungen trägt oder nicht geprüft ist, geht nicht hinaus. Gesundheit nur nach deinem Ja.</li>
+      <li>Was Warnungen trägt oder nicht geprüft ist, geht nicht hinaus. „Gesundheit verdeckt“: Unterlagen und Mails zu Gesundheit gehen nicht an Claude; ein Tipp gibt sie frei, dann durch die Maske.</li>
       <li>Modell: Opus 5.5 für Schwieriges (am teuersten), Sonnet 5.5 dazwischen, Haiku 5.5 für Einfaches (am günstigsten). Ein Wechsel beginnt ein neues Gespräch.</li>
       <li>Kosten: gerechnet aus der Antwort von Anthropic (Preisliste vom {PREISE_STAND.split("-").reverse().join(".")}), ein Dollar zählt wie ein Euro. Es gilt die Rechnung von Anthropic.</li>
     </ul></div>}

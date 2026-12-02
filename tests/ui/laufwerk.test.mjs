@@ -12,7 +12,7 @@ const app = await startApp();
 const browser = await launchBrowser();
 async function geraet() {
   const context = await browser.newContext(DESKTOP);
-  await context.addInitScript(capacitorStub + "\n" + ordnerStub("android"));
+  await context.addInitScript(capacitorStub + "\n" + ordnerStub("android") + "\n" + "try{localStorage.setItem('familienakte-abgleich-zeigen','an')}catch{}");
   const page = await context.newPage(); page.setDefaultTimeout(15000);
   return { context, page, errors: collectErrors(page) };
 }

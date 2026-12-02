@@ -70,10 +70,8 @@ export function claudeAusfuehrer(akte: () => AkteZugang, k: GespraechKennungen, 
     if (!d) return { stuecke: [], gesperrt: [], leer: `Die Kennung ${kennung} gibt es in diesem Gespräch nicht. Erst mit suchen nachsehen.` };
     const titel = dokumentTitel(d as AkteDokument);
     const sperre = (grund: string): WerkzeugErgebnis => ({ stuecke: [], gesperrt: [{ kennung, titel, grund }] });
-    if (istGesundheit(d as AkteDokument) && !freigegeben.has(d.id)) {
-      if (!(await freigabe(titel))) return sperre("Gesundheit: von der Person für diesen Auftrag nicht freigegeben");
-      freigegeben.add(d.id);
-    }
+    // Klaus 02.12.2026: keine Rückfrage mehr – der Schalter „Gesundheit verdecken“ im Fenster entscheidet (an: nicht lesen).
+    if (istGesundheit(d as AkteDokument) && !freigegeben.has(d.id)) return sperre(GESUNDHEIT_GRUND);
     let datei: File;
     try { datei = await a.readDocument(d.id); } catch (e) { return sperre(`Datei nicht erreichbar (${e instanceof Error ? e.message : String(e)})`); }
     const nichtSauber = pruefSperre(await dateiPruefen(datei.name, datei));
@@ -118,10 +116,7 @@ export function claudeAusfuehrer(akte: () => AkteZugang, k: GespraechKennungen, 
       const g = mailGeraet();
       if (!g) return nichts(KEIN_POSTFACH);
       const titel = z.betreff || "(ohne Betreff)", merk = `mail:${kennung}`;
-      if (mailGesundheit(z) && !freigegeben.has(merk)) {
-        if (!(await freigabe(titel))) return { stuecke: [], gesperrt: [{ kennung, titel, grund: GESUNDHEIT_GRUND }] };
-        freigegeben.add(merk);
-      }
+      if (mailGesundheit(z) && !freigegeben.has(merk)) return { stuecke: [], gesperrt: [{ kennung, titel, grund: GESUNDHEIT_GRUND }] };
       const m = await mailTextHolen(g, z);
       return { stuecke: [mailStueck(kennung, z, m.text, m.anhaenge)], gesperrt: [] };
     },
