@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { CircleHelp, Mic, MicOff, Search, X } from "lucide-react";
 import { createDictationSession, microphoneBlockedReason, speechConstructor, type SpeechBrowser } from "../lib/browser-dictation";
 import { EREIGNIS as SR_EREIGNIS, geraetAktiv, mikro, srStandEinmal, whisperKonstruktor } from "./spracherkennung";
+import { ANDROID_EREIGNIS, androidAktiv, androidKonstruktor } from "./android-erkennung";
 import { denkt } from "./denkt";
 import { useActivity } from "./ui-activity";
 import { fettStuecke, hinweisTeile } from "../lib/hinweis-text.ts";
@@ -95,11 +96,13 @@ export function DictationButton({ value, onChange, label, append = true, onDicta
     // Spracherkennung (Nachtsitzung 01.12.2026): bei „Auf dem Gerät“ erkennt Whisper (app/spracherkennung.ts), sonst das heutige
     // Mikrofon. Während Laden/Erkennen stehen drei drehende Punkte mit laufender Zeit am Feld (denkt, ohne Neuzeichnen).
     const phase = (p: string) => denkt(ortRef.current, p === "laedt" ? "Modell lädt …" : p === "erkennt" ? "Modell erkennt …" : "");
-    const erkennung = () => (whisperKonstruktor(phase, (e) => { whisperRef.current = e; }) as unknown as ReturnType<typeof speechConstructor>) || speechConstructor(window as unknown as SpeechBrowser);
-    const supported = () => geraetAktiv() || !!speechConstructor(window as unknown as SpeechBrowser);
+    // 02.12.2026 (Spracheingabe aus dem Familienbüro): in der Android-App ab Werk „Android“ – ohne Fenster, Pausen erlaubt,
+    // gewähltes Mikrofon (app/android-erkennung.ts). „Auf dem Gerät“ (Whisper) geht vor, sonst Google wie bisher.
+    const erkennung = () => (whisperKonstruktor(phase, (e) => { whisperRef.current = e; }) as unknown as ReturnType<typeof speechConstructor>) || (androidAktiv(geraetAktiv()) ? androidKonstruktor() : speechConstructor(window as unknown as SpeechBrowser));
+    const supported = () => geraetAktiv() || androidAktiv(false) || !!speechConstructor(window as unknown as SpeechBrowser);
     // Internetschalter der App (Standard aus): Browser-Diktat nur mit eingeschaltetem Internet; ein natives Diktat
     // (Android/Windows, window.FamilienakteDiktat) arbeitet auf dem Gerät und bleibt auch bei „aus“ erlaubt.
-    const online = () => { if (geraetAktiv()) return true; const w = window as unknown as { PBNetwork?: { ready: boolean; offline: boolean }; FamilienakteDiktat?: { offlineFaehig?: boolean } }; if (w.FamilienakteDiktat?.offlineFaehig) return true; if (navigator.onLine === false) return false; return !w.PBNetwork || (w.PBNetwork.ready && !w.PBNetwork.offline); };
+    const online = () => { if (geraetAktiv() || androidAktiv(false)) return true; const w = window as unknown as { PBNetwork?: { ready: boolean; offline: boolean }; FamilienakteDiktat?: { offlineFaehig?: boolean } }; if (w.FamilienakteDiktat?.offlineFaehig) return true; if (navigator.onLine === false) return false; return !w.PBNetwork || (w.PBNetwork.ready && !w.PBNetwork.offline); };
     const session = createDictationSession({ constructor: erkennung, online, onText: (text) => latest.current.onChange(text), onState: (an) => { setListening(an); if (!an) whisperRef.current = null; }, onHint: (text, error) => { setHint(text); if (text && error) latest.current.report({ kind: "error", text: `Spracheingabe · ${text}` }); } });
     sessionRef.current = session;
     const availability = () => { const reason = microphoneBlockedReason(); setBlocked(reason); setAvailable(supported() && online() && !reason); setHint(!online() ? (navigator.onLine !== false && (window as unknown as { PBNetwork?: { offline: boolean } }).PBNetwork?.offline ? "Internet für die App ist aus – oben einschalten oder tippen." : "Offline – bitte tippen.") : !supported() ? "Sprache nicht verfügbar – bitte tippen." : ""); };
@@ -107,10 +110,10 @@ export function DictationButton({ value, onChange, label, append = true, onDicta
     const other = (event: Event) => { if ((event as CustomEvent<string>).detail !== id) session.stop(); };
     const typed = () => session.stop();
     availability(); void srStandEinmal().then(availability);
-    window.addEventListener(SR_EREIGNIS, availability);
+    window.addEventListener(SR_EREIGNIS, availability); window.addEventListener(ANDROID_EREIGNIS, availability);
     window.addEventListener("online", availability); window.addEventListener("offline", offline); window.addEventListener("pb:network", availability);
     window.addEventListener("family-dictation-start", other); window.addEventListener("family-dictation-typed", typed);
-    return () => { session.dispose(); sessionRef.current = null; denkt(ortRef.current, ""); window.removeEventListener(SR_EREIGNIS, availability); window.removeEventListener("online", availability); window.removeEventListener("offline", offline); window.removeEventListener("pb:network", availability); window.removeEventListener("family-dictation-start", other); window.removeEventListener("family-dictation-typed", typed); };
+    return () => { session.dispose(); sessionRef.current = null; denkt(ortRef.current, ""); window.removeEventListener(SR_EREIGNIS, availability); window.removeEventListener(ANDROID_EREIGNIS, availability); window.removeEventListener("online", availability); window.removeEventListener("offline", offline); window.removeEventListener("pb:network", availability); window.removeEventListener("family-dictation-start", other); window.removeEventListener("family-dictation-typed", typed); };
   }, [id]);
   const toggle = () => {
     const session = sessionRef.current;
