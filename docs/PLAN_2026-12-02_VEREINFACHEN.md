@@ -40,5 +40,8 @@ Gebaut wird erst nach Klaus' Ja, Sichtbares zuerst als Vorschau.
       2.28.93): Kasten „Gesundheitsinhalt geschützt“ statt der Einzelheiten im Dossier (`protected-dossier`, health-portal.tsx ~2804),
       Hinweis „Gesundheitsbezug: Anzeige … datensparsam“ (~2534), „Datensparsame Dokumentvorschau“ ohne Miniaturen bei Gesundheit/Behörde/
       Finanzen (~4348), Hilfe-Thema „Wie werden Gesundheitsangaben geschützt?“ und Sätze „Gesundheit bleibt im geschützten Bereich“.
-      Vorschlag: alles in der App lesbar wie jede andere Unterlage; nur auf dem Weg zur KI die Maske. Offen bei Klaus: die heutige
-      KI-Sperre „Gesundheit gesperrt, je Auftrag nach Ja“ (`lib/claude-akte.ts`, ✦-Fenster) – fallen lassen (nur Maske) oder behalten?
+      **Gebaut 02.12.:** Hinweis „Datensparsame Dokumentvorschau“ weg, Dossier-Titel offen, Gesundheit geht in Workflow PDF wie jede
+      Unterlage. **KI (Klaus 02.12.: „Die Sperre ergibt keinen Sinn … ein Button, Gesundheitsakten werden priorisiert verdeckt, man kann sie
+      wegklicken“):** keine Rückfrage je Auftrag mehr; im ✦-Fenster der Schalter „Gesundheit verdeckt / frei“ (ab Werk verdeckt, je Gerät
+      gemerkt, `GESUNDHEIT_SCHALTER` in `lib/claude-akte.ts`). Frei = Gesundheit geht wie alles andere durch die Maske. Gilt auch für
+      „Mit KI benennen“ beim Ausfüllen.

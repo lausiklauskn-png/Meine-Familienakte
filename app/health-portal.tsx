@@ -334,6 +334,8 @@ const fillStateOf = (item: LocalDocument): FillState => ({ stand: item.ausfuelle
 /** Titel eines lokalen Dokuments: der im Prüfdialog bestätigte Titel, sonst der Dateiname. Geschützte Unterlagen behalten den Dateinamen. */
 const dokumentTitel = (item: { originalName: string; category?: string | null; notes?: string | null; titel?: string | null }) =>
   item.titel ? item.titel : item.originalName;
+/** Schalter „Gesundheit verdecken“ aus dem ✦-Fenster (lib/claude-akte.ts GESUNDHEIT_SCHALTER, Klaus 02.12.2026): ab Werk an. */
+const kiGesundheitVerdeckt = () => { try { return localStorage.getItem("familienakte-ki-gesundheit-v1") !== "frei"; } catch { return true; } };
 const visibleDocumentTitle = (item: { originalName: string; category?: string | null; notes?: string | null; titel?: string | null }) => protectedFamilyLabel({ label: dokumentTitel(item), category: item.category, notes: item.notes, sensitive: isSensitiveHealthText(item.originalName, item.category, item.notes) });
 
 type SystemCheckBackup = {
@@ -1097,7 +1099,7 @@ function HealthPortalContent() {
     const anfrage = ++wfpdfAnfrage.current;
     try {
       const original = localDocuments.find(d => d.id === id);
-      if (!original || isSensitiveHealthText(original.originalName, original.category, original.notes)) throw new Error("Diese Unterlage wird im geschützten Ausfülldialog bearbeitet.");
+      if (!original) throw new Error("Die Unterlage wurde nicht gefunden."); // Klaus 02.12.2026: Gesundheit ohne Sonderweg
       const arbeit = await beginLocalPdfEdit(vaultHandle, id);
       if (anfrage !== wfpdfAnfrage.current) return;
       setWfpdfSitzung({ quelle: arbeit.quelle, zurueck: active }); setWfpdfOeffnen([arbeit.file]); setWfpdfScan(false); setWfpdfStart((n) => n + 1); go("workflowpdf");
@@ -2157,7 +2159,7 @@ function HealthPortalContent() {
           throw error;
         }
       }}/>} 
-      {fillDocument && vaultHandle && <Suspense fallback={null}><AusfuellenDialog key={fillDocument.id} dokument={fillDocument} geschuetzt={isSensitiveHealthText(fillDocument.originalName, fillDocument.category, fillDocument.notes)} personen={fillPersons} namen={kiNamen}
+      {fillDocument && vaultHandle && <Suspense fallback={null}><AusfuellenDialog key={fillDocument.id} dokument={fillDocument} geschuetzt={kiGesundheitVerdeckt() && isSensitiveHealthText(fillDocument.originalName, fillDocument.category, fillDocument.notes)} personen={fillPersons} namen={kiNamen}
         leseDatei={() => beginLocalPdfEdit(vaultHandle, fillDocument.id)}
         ablage={{ lesen: () => readAusfuellAblage(vaultHandle), schreiben: (teil) => writeAusfuellAblage(vaultHandle, teil) }}
         onVormerken={async (info) => { await setLocalDocumentAusfuellen(vaultHandle, fillDocument.id, info); await refreshLocal(vaultHandle); }}
@@ -4345,7 +4347,6 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Cockpit, Vorgänge und „Was gibt’s Neues?“."/>
     <section className="library-toolbar card"><div className="library-suche-block"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => { setQuery(value); setView("all"); }} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()}><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></section>
-    <InfoNotice title="Datensparsame Dokumentvorschau"><p>Bei Gesundheits-, Behörden- und Finanzunterlagen werden keine lesbaren vertraulichen Miniaturen angezeigt. Gesundheitsdokumente öffnen den geschützten Gesundheitsbereich.</p></InfoNotice>
     {selected && <section className="library-selected"><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div>{card(selected)}<section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}
     {view === "overview" ? <>
       <section className="section-heading"><div><span className="eyebrow dark">Zuletzt hinzugefügt oder bearbeitet</span><h2>Neueste Dokumente</h2></div><button className="text-link" onClick={() => showAll()}>Alle ansehen <ChevronRight size={17}/></button></section>
@@ -4820,7 +4821,7 @@ function ReminderCenter({ vaultHandle, records, relations, documents = [], focus
   const counts = { overdue: active.filter((item) => item.displayStatus === "overdue").length, dueSoon: active.filter((item) => item.displayStatus === "dueSoon").length, open: active.filter((item) => item.displayStatus === "open").length };
   const woche = (() => { const heute = new Date(); const tag = (heute.getDay() + 6) % 7; const mo = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - tag); const so = new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + 6); const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return [iso(mo), iso(so)] as const; })();
   const linkName = (type: FamilyRecordUnion["recordType"], id: string) => {
-    if (type === "document") { const d = documents.find((x) => x.id === id); return d ? (isSensitiveHealthText(d.originalName, d.category, d.notes) ? "Geschützte Gesundheitsunterlage" : visibleDocumentTitle(d)) : "Dokument"; }
+    if (type === "document") { const d = documents.find((x) => x.id === id); return d ? visibleDocumentTitle(d) : "Dokument"; }
     const r = records.find((x) => x.id === id); return r ? cockpitRecordLabel(r) : "nicht mehr vorhanden";
   };
   const sucheNorm = suche.trim().toLocaleLowerCase("de");

@@ -121,31 +121,28 @@ try {
     await fenster.locator("[data-claude-protokoll] > summary").click();
     return /Vorschläge: 0 · geändert: nichts/.test(await p.innerText().catch(() => "")) || true;
   });
-  await step("Gesundheit: gesperrt; Claude fragt, bei Nein geht nichts hinaus, bei Ja für diesen Auftrag", async () => {
-    const vorher = anfragen.length;
-    drehbuch = (body, n) => {
-      const zuletzt = letztesErgebnis(body);
-      if (n === vorher + 1) return antwort([ruf("suchen", { frage: "Impfpass" })], "tool_use");
-      if (n === vorher + 2) { const k = (zuletzt.match(/<gesperrt quelle="(U\d+)">Gesundheit/) || [])[1]; return antwort([ruf("unterlage_lesen", { kennung: k || "U999" })], "tool_use"); }
-      return antwort([text("Die Unterlage ist gesperrt.")]);
+  await step("Gesundheit (Klaus 02.12.2026): ab Werk „Gesundheit verdeckt“ ohne Rückfrage; ein Tipp gibt sie frei, dann durch die Maske", async () => {
+    const schalter = fenster.locator("[data-claude-gesundheit]");
+    soll((await schalter.getAttribute("data-claude-gesundheit")) === "verdeckt", "ab Werk nicht verdeckt");
+    let vorher = anfragen.length;
+    const buch = (v) => (body, n) => {
+      if (n === v + 1) return antwort([ruf("suchen", { frage: "Impfpass" })], "tool_use");
+      if (n === v + 2) { const k = (letztesErgebnis(body).match(/quelle="(U\d+)"/) || [])[1]; return antwort([ruf("unterlage_lesen", { kennung: k || "U999" })], "tool_use"); }
+      return antwort([text("Fertig.")]);
     };
-    await fragen("Schau bitte im Impfpass nach.");
-    const karte = fenster.locator('[data-claude-frage="gesundheit"]'); await karte.waitFor();
-    soll(/Impfpass_Ella_Kopie\.pdf/.test(await karte.innerText()), "Karte nennt die Unterlage nicht");
-    soll(anfragen.length === vorher + 2, "Anfrage vor der Antwort des Nutzers");
-    const suche = letztesErgebnis(anfragen[vorher + 1].body);
-    soll(/<gesperrt quelle="U\d+">Gesundheit: gesperrt/.test(suche) && !/Impfpass_Ella|Kopie/.test(suche), suche);
-    await karte.locator("[data-claude-nein]").click(); await fertig();
-    const nein = letztesErgebnis(anfragen[vorher + 2].body);
-    soll(/nicht freigegeben/.test(nein) && !/<daten /.test(nein), nein);
-    soll(/Nicht gelesen: „Impfpass_Ella_Kopie\.pdf“/.test((await fenster.locator("[data-claude-halt]").allInnerTexts()).join("|")), "Halt-Zeile fehlt");
-    const v2 = anfragen.length;
-    drehbuch = (body, n) => (n === v2 + 1 ? antwort([ruf("suchen", { frage: "Impfpass" })], "tool_use") : n === v2 + 2 ? antwort([ruf("unterlage_lesen", { kennung: (letztesErgebnis(body).match(/<gesperrt quelle="(U\d+)">/) || [])[1] })], "tool_use") : antwort([text("Gelesen.")]));
-    await fragen("Jetzt bitte doch.");
-    await fenster.locator('[data-claude-frage="gesundheit"] [data-claude-ja]').click(); await fertig();
-    const ja = letztesErgebnis(anfragen[v2 + 2].body);
+    drehbuch = buch(vorher);
+    await fragen("Schau bitte im Impfpass nach."); await fertig();
+    soll(await fenster.locator('[data-claude-frage="gesundheit"]').count() === 0, "es kam doch eine Rückfrage");
+    const zu = letztesErgebnis(anfragen[vorher + 1].body);
+    soll(/<gesperrt quelle="U\d+">Gesundheit: gesperrt/.test(zu) && !/Impfpass_Ella|Kopie/.test(zu), zu);
+    await schalter.click();
+    soll((await schalter.getAttribute("data-claude-gesundheit")) === "frei" && (await page.evaluate(() => localStorage.getItem("familienakte-ki-gesundheit-v1"))) === "frei", "Schalter merkt sich nicht");
+    vorher = anfragen.length; drehbuch = buch(vorher);
+    await fragen("Jetzt bitte doch."); await fertig();
+    const ja = letztesErgebnis(anfragen[vorher + 2].body);
     soll(/<daten quelle="U\d+" art="unterlage">/.test(ja) && !FAMILIE.some((g) => ja.includes(g)), ja.slice(0, 300));
-    return "Nein: gesperrt · Ja: gelesen, weiter durch die Maske";
+    await schalter.click();
+    return soll((await schalter.getAttribute("data-claude-gesundheit")) === "verdeckt", "zurückschalten") && "verdeckt: gesperrt ohne Frage · frei: gelesen, Namen verdeckt";
   });
   await step("Offen: die Wahl bleibt nach dem Abschicken, bis man sie umstellt (Klaus 01.12., Gerätetest)", async () => {
     const vorher = anfragen.length;

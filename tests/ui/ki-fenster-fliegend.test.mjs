@@ -125,23 +125,23 @@ try {
     await dlg.locator('[data-ki-stufe-knopf="normal"]').click();
     return soll(!(await dlg.locator("[data-claude-laeuft]").count()), "Anzeige bleibt nach der Antwort stehen");
   });
-  await step("Klein: braucht Claude ein Ja (Gesundheit), klappt das Fenster von selbst auf; ein Vorschlag meldet sich in der Zeile", async () => {
+  await step("Klein: braucht Claude ein Ja (Grenze), klappt das Fenster von selbst auf; ein Vorschlag meldet sich in der Zeile", async () => {
     await dlg.locator('[data-ki-stufe-knopf="klein"]').click(); await page.locator("[data-claude-klein]").waitFor();
     let v = buch.anfragen.length;
     buch.drehbuch = (body, n) => (n === v + 1 ? antwort([ruf("notiz_vorschlagen", { text: "Zählerstand notieren" })], "tool_use") : antwort([text("Ich schlage eine Notiz vor.")]));
     await dlg.locator("[data-claude-frage-feld]").fill("Notier das bitte."); await dlg.locator("[data-claude-senden]").click();
     await dlg.locator("[data-claude-stand].wartet").waitFor();
     soll(/1 Vorschlag wartet/.test(await dlg.locator("[data-claude-stand]").innerText()), await dlg.locator("[data-claude-stand]").innerText());
-    v = buch.anfragen.length;
-    buch.drehbuch = (body, n) => {
-      if (n === v + 1) return antwort([ruf("suchen", { frage: "Impfpass" })], "tool_use");
-      if (n === v + 2) return antwort([ruf("unterlage_lesen", { kennung: (JSON.stringify(body.messages).match(/<gesperrt quelle=\\"(U\d+)\\">Gesundheit/) || [])[1] || "U999" })], "tool_use");
-      return antwort([text("Nicht gelesen.")]);
-    };
-    await dlg.locator("[data-claude-frage-feld]").fill("Schau in den Impfpass."); await dlg.locator("[data-claude-senden]").click();
-    const karte = dlg.locator('[data-claude-frage="gesundheit"]'); await karte.waitFor();
+    // Seit 02.12.2026 fragt Claude bei Gesundheit nicht mehr nach; ein Ja braucht es noch an der Grenze je Auftrag.
+    await dlg.locator('[data-ki-stufe-knopf="normal"]').click();
+    await dlg.locator("[data-claude-einstellungen] > summary").click(); await dlg.locator("[data-claude-grenze-auftrag]").fill("0.05"); await dlg.locator("[data-claude-einstellungen] > summary").click();
+    await dlg.locator('[data-ki-stufe-knopf="klein"]').click(); await page.locator("[data-claude-klein]").waitFor();
+    buch.drehbuch = () => antwort([ruf("uebersicht", {})], "tool_use", { input_tokens: 20000, output_tokens: 1000 });
+    await dlg.locator("[data-claude-frage-feld]").fill("Noch einmal der Überblick."); await dlg.locator("[data-claude-senden]").click();
+    const karte = dlg.locator('[data-claude-frage="grenze"]'); await karte.waitFor();
     soll((await dlg.getAttribute("data-ki-stufe")) === "normal", "Fenster blieb klein, die Frage wäre nicht zu sehen");
-    await karte.locator("[data-claude-nein]").click(); await dlg.locator("[data-claude-senden]").waitFor(); return true;
+    await karte.locator("[data-claude-nein]").click(); await dlg.locator("[data-claude-senden]").waitFor();
+    await dlg.locator("[data-claude-einstellungen] > summary").click(); await dlg.locator("[data-claude-grenze-auftrag]").fill("0.5"); await dlg.locator("[data-claude-einstellungen] > summary").click(); return true;
   });
   await step("✦-Knopf versetzen: Ziehen öffnet nichts, der Platz bleibt nach dem Neuladen", async () => {
     await dlg.locator('button[aria-label="Fenster schließen"]').click(); await dlg.waitFor({ state: "detached" });

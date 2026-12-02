@@ -28,12 +28,9 @@ try {
   });
 
   await footer(page, "Dokumentenbibliothek");
-  await step("B2: Bibliothek zeigt „Info · Datensparsame Dokumentvorschau“ als eine Zeile, Tipp klappt den Text auf", async () => {
-    const z = page.locator('[data-info-zeile="Datensparsame Dokumentvorschau"]'); await z.waitFor();
-    const h0 = (await z.boundingBox()).height; const zu = await z.locator(".info-zeile-text").count();
-    await z.locator(".info-zeile-kopf").click();
-    const auf = await z.locator(".info-zeile-text").innerText();
-    return soll(h0 < 60 && zu === 0 && /Gesundheits/.test(auf), { h0, zu, auf: auf.slice(0, 40) });
+  await step("B2: Bibliothek ohne Hinweis „Datensparsame Dokumentvorschau“ (Klaus 02.12.2026: Gesundheit nicht extra schützen)", async () => {
+    await page.locator(".library-toolbar").waitFor();
+    return soll(await page.locator('[data-info-zeile="Datensparsame Dokumentvorschau"]').count() === 0, "Hinweis steht noch da");
   });
   await step("B3: Bibliothekssuche ohne Lupe im Feld (die Überschrift trägt sie), Mikrofon daneben", async () => {
     const r = await page.evaluate(() => { const f = document.querySelector(".library-search.such-feld"); return { lupe: f?.querySelectorAll(".such-eingabe svg").length ?? -1, mik: f?.querySelectorAll(":scope > .dictation-control").length ?? 0, kopf: !!f?.closest(".library-suche-block")?.querySelector("label > span svg") }; });
