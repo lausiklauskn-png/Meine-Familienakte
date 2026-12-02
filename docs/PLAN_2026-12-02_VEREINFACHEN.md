@@ -76,3 +76,7 @@ Brief `docs/BRIEF_SITZUNG_2026-12-03_FAMILIENAKTE-VEREINFACHEN.md`, Vorbild die 
 6. **Gesundheit** – keine Abdeckung mehr in der Bestandsvorschau, Cockpit-Karte ohne „Geschützter Fachbereich“, Hilfe-Thema heißt
    „Gesundheit und KI“ (in der App kein Sonderweg, zur KI der Schalter). Die Kennung `gesundheit-schutz` bleibt (Sprungziele).
 7. **Geräte abgleichen** – ein Knopf auf „Tresor & Backup“ und als Pille; ein Tipp schaltet Meine Geräte, Festplatte, Netz und Paket frei.
+
+**Vermerk Klaus 02.12.2026 abends:** Als Erstes die Private Akte wegen der eigenen Kopfleiste (Plan Punkt 10, dort Punkt 10 „Leiste oben selbst
+einrichten“) prüfen und einen Entwurf machen – Klaus will sehen, was Claude sich dabei gedacht hat. Stand Private Akte (`main` @ `c32b455`): nur
+geplant („Vorschau zuerst“), nicht gebaut, keine Vorschau. Entwurf der Familienakte: `docs/vorschau/kopfleiste-2026-12-03.html` (nicht gebaut).

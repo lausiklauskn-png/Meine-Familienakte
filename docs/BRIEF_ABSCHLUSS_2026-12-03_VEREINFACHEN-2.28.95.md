@@ -41,6 +41,7 @@ PRUEFLISTE
 ## Startauftrag (nächste Sitzung)
 
 ```
-Bausitzung Familienakte. Lies CLAUDE.md und docs/BRIEF_ABSCHLUSS_2026-12-03_VEREINFACHEN-2.28.95.md. Nimm Klaus' Rückmeldung aus dem
+Bausitzung Familienakte. Lies CLAUDE.md und docs/BRIEF_ABSCHLUSS_2026-12-03_VEREINFACHEN-2.28.95.md. Als Erstes: die Private Akte wegen
+der eigenen Kopfleiste prüfen (ihr Plan Punkt 10) und Klaus' Rückmeldung zum Entwurf docs/vorschau/kopfleiste-2026-12-03.html aufnehmen. Dann nimm Klaus' Rückmeldung aus dem
 Gerätetest von 2.28.95 auf (Prüfliste im Brief), behebe, was nicht passt, und sammle es für 2.28.96. Veröffentlichen nur auf Klaus' Wort.
 ```
