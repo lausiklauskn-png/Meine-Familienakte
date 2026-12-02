@@ -33,3 +33,5 @@ Gebaut wird erst nach Klaus' Ja, Sichtbares zuerst als Vorschau.
       zugehörigen Kasten zum Ändern; danach wird die Pille grün; sind alle grün, verschwindet die Leiste und man ist wieder auf der
       Startseite. Vorlage: `einrichtenLeiste`/`einrSchritte` in `app.js` der Privaten Akte (0.9.23). Schritte hier: Datentresor, Backup,
       Spracherkennung, KI-Schlüssel, Auto-Backup (zweiter Ort).
+- [ ] **Leiste oben selbst einrichten** (Plan PA Punkt 10): Knöpfe verschiebbar, aus dem Menü in die Kopfleiste ziehen (z. B. Drucker,
+      Schriftgröße), dort mit eigener Farbe, im Menü Standardfarbe; je Gerät gemerkt.
