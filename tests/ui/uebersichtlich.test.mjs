@@ -1,6 +1,6 @@
 // 2.28.75 „Familienakte übersichtlich“ (Klaus 19.11.2026): Karten der Startseite ab Werk zu, schlanker Kopf, Lebensbereiche als
 // kleine Knöpfe, keine Systemprüfung auf der Startseite, Personen mit Steckbrief (speichern, bleibt nach Neuladen), Suche nach Person.
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, summary, collectErrors, karten_ab_werk, allesAufklappen } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, summary, collectErrors, karten_ab_werk, allesAufklappen, grossesKiFenster } from "./_harness.mjs";
 
 karten_ab_werk();
 const app = await startApp();
@@ -39,8 +39,8 @@ try {
     await page.locator("[data-kopf-zu]").click();
     return soll(weg === 0 && !vorher && nachher, { weg, vorher, nachher });
   });
-  await step("Briefumschlag öffnet weiter das Pseudo-Fenster", async () => {
-    await page.locator("[data-brief-knopf]").click();
+  await step("✦ › „Großes Fenster“ öffnet das Pseudo-Fenster; der Briefumschlag führt ins Postfach", async () => {
+    await grossesKiFenster(page);
     await page.locator("[data-pseudo-antwort], .pf-blatt, [data-pseudo-fenster]").first().waitFor({ state: "attached" }).catch(() => undefined);
     const da = await page.evaluate(() => localStorage.getItem("familienakte_pseudo_v1"));
     await page.evaluate(() => { localStorage.setItem("familienakte_pseudo_v1", "aus"); window.dispatchEvent(new Event("familienakte:pseudo")); });

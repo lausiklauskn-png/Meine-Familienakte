@@ -3,7 +3,7 @@
 // Seitenbild mit Kästen; ZIP ohne Klartext; „An KI“ am Eingang (Mail mit Anlage) und aus der Assistenz. Pro-App mit gestelltem
 // Pro-Tresor. Alle Daten erfunden.
 import { capacitorStub } from "./_capacitor-stub.mjs";
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, check, summary, collectErrors, footer } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, check, summary, collectErrors, footer, grossesKiFenster } from "./_harness.mjs";
 import { textAlsPdf } from "../../lib/text-pdf.ts";
 
 const BRIEF = "Sehr geehrte Frau Mara Testfeld,\nIhre IBAN DE89 3704 0044 0532 0130 00 ist hinterlegt.\nFrist 31.12.2026.";
@@ -145,7 +145,7 @@ try {
   await seite.goto(app.base, { waitUntil: "networkidle" }); await ready(seite);
   await step("Handy: Briefumschlag im Kopf (2.28.75: nicht mehr in der Assistenz) öffnet das Pseudo-Fenster (Antwortbrief, Textfeld) – keine zweite Bedienung", async () => {
     await seite.evaluate(() => window.scrollTo(0, 0));
-    await seite.locator("[data-brief-knopf]").click();
+    await grossesKiFenster(seite);
     await seite.locator("[data-pseudo-text]").waitFor();
     await seite.locator("[data-pseudo-text]").fill("Sehr geehrte Frau Mara Testfeld, bitte zahlen Sie.");
     await seite.locator("[data-pseudo-los]").click();

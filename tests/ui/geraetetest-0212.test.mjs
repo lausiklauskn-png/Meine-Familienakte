@@ -116,6 +116,14 @@ try {
     await page.waitForFunction(() => document.querySelector("[data-email-wege]")?.classList.contains("zurueck-hier"), null, { timeout: 8000 });
     return `${n} Wege · ${jetzt} in „Jetzt dran“`;
   });
+  await step("Briefumschlag im Kopf führt ins Postfach (ohne Postfach-App: Karte „E-Mail-Wege“), nicht mehr ins KI-Fenster", async () => {
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    soll(await page.locator("[data-brief-knopf]").count() === 0, "alter Briefumschlag noch da");
+    const k = page.locator("[data-postfach-knopf]"); if (!(await k.isVisible())) await page.locator("[data-kopf-auf]").click().catch(() => {});
+    await page.locator("[data-postfach-knopf]").click();
+    await page.waitForFunction(() => document.querySelector("[data-email-wege]")?.classList.contains("zurueck-hier"), null, { timeout: 8000 });
+    return soll(!(await page.locator("[data-pseudo-text]").count()), "KI-Fenster ging auf") && "E-Mail-Karte markiert";
+  });
   await step("Suche findet Orte zuerst: „Arbeit und Anträge“ → Anträge & Bescheide, ein Tipp führt hin", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     await page.locator(".global-search input").first().fill("Arbeit und Anträge");

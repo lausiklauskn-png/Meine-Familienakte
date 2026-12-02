@@ -10,6 +10,7 @@ import { inventoryTextHint, type LocalDocument } from "./local-vault";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
 import { AppVorschlaege } from "./app-vorschlaege";
+import { grossesKiFenster } from "./pseudo-knopf";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar, KI_ZWECKE, type KiZweck } from "../lib/ki-weg";
 import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
 
@@ -207,6 +208,7 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
       {ZIELE.map((z) => <button key={z.name} type="button" className="button secondary" disabled={!bereit} onClick={() => void zurKi(z.url)} data-ki-ziel={z.name}><Copy size={15}/> {z.name}</button>)}
       <button type="button" className="button secondary" disabled={!auftrag || Boolean(auftrag.leck)} onClick={() => auftrag && void kopieren(auftrag.text, "Auftrag kopiert – bei der KI einfügen und senden.")} data-ki-kopieren>{kopiertAn === "auftrag" ? <><Check size={15}/> Kopiert</> : <><Copy size={15}/> Auftrag kopieren</>}</button>
       <button type="button" className="button secondary" disabled={!bereit} onClick={alsDatei} data-ki-datei><Download size={15}/> Als Datei</button>
+      <button type="button" className="button secondary" onClick={() => { onClose(); grossesKiFenster(); }} title="Mehr Platz: ganze Ordner, Fotos, Wörter von Hand verdecken, Bildstellen abdecken, Mistral mit eigenem Schlüssel" data-ki-gross><Maximize2 size={15}/> Großes Fenster</button>
     </div>
 
     {auftrag && <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>

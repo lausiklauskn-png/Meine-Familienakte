@@ -8,7 +8,7 @@
 // in Basic nur für die Sitzung. Bilder: Flächen 100 % schwarz, neu gezeichnet ohne Metadaten.
 // Die Maske (lib/maske.ts auf Modul 25) hat keinen Netzweg; hinaus gehen nur Fassungen, Dateinamen nur als D01 ….
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Camera, ChevronDown, Mail, Copy, Download, Eye, FileText, FolderOpen, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
+import { Camera, ChevronDown, Copy, Download, Eye, FileText, FolderOpen, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { oeffnenAdresse, type KiZiel } from "../lib/ki-auftrag";
 import { mistralSenden } from "./mistral-senden";
 import { passendster, restTage, type Auftrag } from "../lib/pseudo-auftraege";
@@ -46,12 +46,15 @@ export function PseudoKnopf() {
   </button>;
 }
 
-/** Briefumschlag im Kopf (Klaus 14.11.): „Brief schreiben mit KI“ – öffnet das Pseudo-Fenster mit Aufgabe Antwortbrief und Textfeld. */
-const BRIEF_EREIGNIS = "familienakte:pseudo-brief";
-export function BriefKnopf() {
-  const [, setzen] = usePseudo();
-  return <button type="button" className="icon-button brief-knopf" onClick={() => { setzen(true); window.setTimeout(() => window.dispatchEvent(new Event(BRIEF_EREIGNIS)), 0); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-    title="Brief oder Dokument mit KI schreiben (pseudonymisiert)" aria-label="Brief mit KI schreiben" data-brief-knopf><Mail size={18}/><span className="kopf-wort" aria-hidden="true">Brief</span></button>;
+/** Das große KI-Fenster (Dateien, Ordner, Foto, Wörter verdecken, Bild abdecken, Mistral, Austauschordner). Bis 02.12.2026 hing es
+ *  am Briefumschlag im Kopf; seit dem Gerätetest (Entwurf Punkt 4: Briefumschlag = Postfach, keine zwei KI-Fenster für eine Sache)
+ *  öffnet es ✦ „Mit KI arbeiten“ › „Kopieren und einfügen“ › „Großes Fenster“. */
+export const BRIEF_EREIGNIS = "familienakte:pseudo-brief";
+export function grossesKiFenster() {
+  try { localStorage.setItem(KEY, "an"); } catch { /* nur für diese Sitzung */ }
+  window.dispatchEvent(new Event(EREIGNIS));
+  window.setTimeout(() => window.dispatchEvent(new Event(BRIEF_EREIGNIS)), 0);
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 /** „An KI“ an Unterlage, Auswahl, Eingang und Briefweg (Klaus 14.11.): schaltet Pseudo an und füllt das Fenster.

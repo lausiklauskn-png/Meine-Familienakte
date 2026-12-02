@@ -145,3 +145,11 @@ export async function neuKnopf(page) {
   if (!(await k.isVisible())) { const a = page.locator("[data-kopf-auf]"); if (await a.isVisible()) { await a.click(); await page.waitForTimeout(250); } }
   return k;
 }
+
+/** Gerätetest 02.12.2026 (Entwurf Punkt 4): das große KI-Fenster öffnet ✦ › „Kopieren und einfügen“ › „Großes Fenster“
+ *  (bis dahin der Briefumschlag im Kopf, der jetzt ins Postfach führt). */
+export async function grossesKiFenster(page) {
+  await page.locator(".ki-fab").click();
+  await page.locator('[data-ki-weg-knopf="kopieren"]').click();
+  await page.locator("[data-ki-gross]").click();
+}

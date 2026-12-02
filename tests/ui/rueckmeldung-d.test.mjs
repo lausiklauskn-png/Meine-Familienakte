@@ -1,7 +1,7 @@
 // Rückmeldung 09.11., Abschnitt D (Klaus: d1–d4 Ja): Assistenz mit drei ehrlichen Wegen; „Brief oder E-Mail beantworten“
 // verdeckt wie in Private Brain Pro (Modul 25), Kopieren, Direktlink (ChatGPT), eigener Schlüssel an Mistral (gestellt),
 // Antwort mit echten Angaben zurück, als Entwurf speichern, als PDF in Workflow PDF. Am Handy (390 px).
-import { startApp, launchBrowser, HANDY, ready, step, soll, check, summary, collectErrors, internetAn } from "./_harness.mjs";
+import { startApp, launchBrowser, HANDY, ready, step, soll, check, summary, collectErrors, internetAn, grossesKiFenster } from "./_harness.mjs";
 
 const BRIEF = "Sehr geehrter Herr Brandt,\nfür Ihre Kundennummer KD-2024-118833 ist ein Betrag von 412,50 € offen. Bitte überweisen Sie bis 20.11.2026 auf DE89 3704 0044 0532 0130 00.\nMit freundlichen Grüßen\nHeike Sommer";
 const KLAR = ["Brandt", "KD-2024-118833", "DE89", "Heike Sommer"];
@@ -41,7 +41,7 @@ try {
   await step("Briefweg (2.28.75: nur noch am Briefumschlag im Kopf) öffnet das Pseudo-Fenster mit Textfeld", async () => {
     const felder = 0;
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.locator("[data-brief-knopf]").click();
+    await grossesKiFenster(page);
     await page.locator("[data-pseudo-text]").waitFor();
     await page.locator("[data-pseudo-text]").fill(BRIEF);
     await page.locator("[data-pseudo-los]").click();
