@@ -1,0 +1,179 @@
+<title>Familienakte Wegeplan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: eine Spalte zum Lesen, oben der Entwurf der Startseite als klickbares Modell, darunter Abgleich und Entscheidungen. */
+:root {
+  --bg: #f3f6f9; --card: #ffffff; --fg: #12263a; --muted: #55697d; --line: #d5dfe8;
+  --navy: #0d3a63; --teal: #0f7c80; --teal-soft: #e3f3f2; --amber: #9a5b00; --amber-soft: #fff4dc; --red: #a3262a; --red-soft: #fde8e8;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --text: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1620; --card: #16222f; --fg: #e6eef5; --muted: #9db0c2; --line: #2a3a4b;
+  --navy: #9cc8f0; --teal: #5fd0c6; --teal-soft: #173634; --amber: #f2c46a; --amber-soft: #3a2e14; --red: #ff9a9a; --red-soft: #3d1c1d; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1620; --card: #16222f; --fg: #e6eef5; --muted: #9db0c2; --line: #2a3a4b;
+  --navy: #9cc8f0; --teal: #5fd0c6; --teal-soft: #173634; --amber: #f2c46a; --amber-soft: #3a2e14; --red: #ff9a9a; --red-soft: #3d1c1d; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--text); line-height: 1.5; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--display); color: var(--navy); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.7rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1rem; }
+p { margin: 0; max-width: 68ch; } .muted { color: var(--muted); font-size: .9rem; }
+section { display: grid; gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+/* Modell der Startseite */
+.app { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); }
+.kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.kopf strong { font-family: var(--display); color: var(--navy); margin-right: auto; }
+.such { flex: 1 1 260px; min-width: 0; display: flex; gap: 6px; }
+.such input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; background: var(--bg); color: var(--fg); }
+.k { border: 1px solid var(--line); background: var(--card); color: var(--navy); border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer; min-height: 40px; }
+.k:hover, .k:focus-visible { border-color: var(--teal); outline: none; }
+.k.stern { background: var(--navy); color: var(--card); border-color: var(--navy); }
+.menue { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.menue .k { min-height: 34px; padding: 5px 10px; font-size: .9rem; }
+.innen { padding: 14px; display: grid; gap: 14px; }
+.jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.zeile { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); text-align: left; font: inherit; color: var(--fg); cursor: pointer; width: 100%; }
+.zeile b { display: block; } .zeile small { color: var(--muted); }
+.zeile:hover { border-color: var(--teal); }
+.pille { flex: none; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.p-rot { background: var(--red-soft); color: var(--red); } .p-gelb { background: var(--amber-soft); color: var(--amber); } .p-gruen { background: var(--teal-soft); color: var(--teal); }
+.bereiche { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.ziel { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--teal-soft); color: var(--teal); font-weight: 600; min-height: 1.5em; }
+/* Tabellen */
+.tab { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+.zahl { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--red); }
+/* ✦ Wegweiser */
+.dialog { display: grid; gap: 8px; }
+.du, .ki { padding: 9px 12px; border-radius: 12px; max-width: 520px; }
+.du { background: var(--bg); justify-self: end; } .ki { background: var(--teal-soft); }
+.ki .k { margin-top: 6px; }
+ol.entsch { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:6px">
+    <h1>Familienakte: kürzere Wege</h1>
+    <p class="muted">Entwurf zum Gerätetest vom 02.12.2026 · nichts davon ist gebaut · erfundene Beispiele</p>
+  </header>
+
+  <section>
+    <h2>So sähe die Startseite aus</h2>
+    <p class="muted">Klickbar: jeder Knopf sagt unten, wohin er führt.</p>
+    <div class="app" id="modell">
+      <div class="kopf">
+        <strong>Familienakte</strong>
+        <div class="such"><input id="suche" aria-label="Suchen oder fragen" placeholder="Suchen – oder fragen: „Ich möchte eine E-Mail schreiben“"><button class="k stern" data-z="✦ Wegweiser: nennt das Ziel und springt mit einem Tipp hin">✦</button></div>
+        <button class="k" data-z="Ablegen: Foto · Dateien · Ordner · Mail · Cloud-Ordner → alles in die Eingangszentrale">Ablegen</button>
+        <button class="k" data-z="Glocke: Erinnerungen und Fristen – das einzige Erinnerungsfenster">🔔 2</button>
+      </div>
+      <nav class="menue" aria-label="Hauptmenü">
+        <button class="k" data-z="Start">Start</button>
+        <button class="k" data-z="Kalender: Termine, Fristen, Aufgaben und Pläne an einem Ort">Kalender</button>
+        <button class="k" data-z="Eingangszentrale: alles, was noch geprüft und abgelegt werden muss">Eingang 4</button>
+        <button class="k" data-z="Post: E-Mails lesen und schreiben, Briefe (heute „Assistenz › Anfragen & Antworten“)">Post</button>
+        <button class="k" data-z="Bereiche: Gesundheit, Familie, Wohnen, Fahrzeuge, Käufe, Dokumente – wie die Knöpfe unten">Bereiche ▾</button>
+        <button class="k" data-z="Sicherheit & Sicherung: Pro-Tresor, Sicherung, Wiederherstellung">Sicherung</button>
+        <button class="k" data-z="Hilfe">Hilfe</button>
+      </nav>
+      <div class="innen">
+        <div class="card">
+          <h3>Jetzt dran</h3>
+          <div class="jetzt">
+            <button class="zeile" data-z="Öffnet die Frist im Kalender, markiert"><span class="pille p-rot">überfällig</span><span><b>Antrag Teilzeit</b><small>Frist 12.11.</small></span></button>
+            <button class="zeile" data-z="Öffnet die Unterlage in der Dokumentenbibliothek, markiert"><span class="pille p-gelb">neu</span><span><b>Arztbrief Dr. Beispiel</b><small>Gesundheit · gestern</small></span></button>
+            <button class="zeile" data-z="Öffnet den Plan im Kalender (Pläne = Termine ohne festes Datum)"><span class="pille p-gruen">als Nächstes</span><span><b>Autoversicherung vergleichen</b><small>Plan · diese Woche</small></span></button>
+          </div>
+        </div>
+        <div class="bereiche">
+          <button class="k" data-z="Bereich Gesundheit & Arbeit">Gesundheit</button>
+          <button class="k" data-z="Bereich Familie & Personen">Familie</button>
+          <button class="k" data-z="Bereich Wohnen">Wohnen</button>
+          <button class="k" data-z="Bereich Fahrzeuge">Fahrzeuge</button>
+          <button class="k" data-z="Bereich Käufe & Garantien">Käufe</button>
+          <button class="k" data-z="Dokumentenbibliothek: alle Unterlagen">Dokumente</button>
+        </div>
+        <p class="ziel" id="ziel" role="status">Tippe einen Knopf an.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Was heute doppelt ist</h2>
+    <div class="card tab">
+      <table>
+        <thead><tr><th>Heute</th><th>Führt nach</th><th>Doppelt mit</th><th>Im Entwurf</th></tr></thead>
+        <tbody>
+          <tr><td>„Zuletzt wichtig“ (blaues Feld) und Karte „Zuletzt wichtig“</td><td>Tagebuch / eigene Liste</td><td>einander, Cockpit</td><td>eine Karte „Jetzt dran“</td></tr>
+          <tr><td>„Arbeitsübersicht öffnen“, Knopf „Cockpit“</td><td>Cockpit</td><td>Startseite</td><td>Cockpit geht in „Jetzt dran“ auf</td></tr>
+          <tr><td>Assistenz › „Was möchtest du klären?“</td><td>eigene Frage-Maske</td><td>✦-Fenster</td><td>nur noch ✦</td></tr>
+          <tr><td>Assistenz › Anfragen & Antworten, Gesundheit › Anfragen & Antworten</td><td>dieselbe Seite</td><td>einander</td><td>„Post“ im Menü</td></tr>
+          <tr><td>„Abgleich durchführen“</td><td>Neue Unterlage / Eingang</td><td>Eingang</td><td>entfällt</td></tr>
+          <tr><td>Neue Unterlage, Neue Dokumente erfassen, Ablegen (Kopf), Stapel, Eingangsordner</td><td>fünf Fenster</td><td>einander</td><td>ein Knopf „Ablegen“</td></tr>
+          <tr><td>„Erinnern lassen“ (Tagebuch), Glocke, Mein Kalender</td><td>drei Fenster</td><td>einander</td><td>Glocke + Kalender</td></tr>
+          <tr><td>Bereich-Knöpfe auf der Startseite und Bereiche im Menü</td><td>dieselben Seiten</td><td>einander</td><td>bleibt doppelt (Klaus: kurzer Weg mit der Maus)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Abgleich mit der Private Akte: eine Datei hereinholen</h2>
+    <div class="card tab">
+      <table>
+        <thead><tr><th>Schritt</th><th>Private Akte</th><th>Familienakte heute</th></tr></thead>
+        <tbody>
+          <tr><td>Hereinholen</td><td>ein Knopf „Importieren“ (Datei, Ordner, Organizer, Pro-Tresor)</td><td class="zahl">5 Eingänge</td></tr>
+          <tr><td>Was noch offen ist</td><td>„Eingang“ = Unterlagen ohne Akte, Zahl am Menü</td><td>Eingangszentrale + Stapel + „Neue Dokumente erfassen“</td></tr>
+          <tr><td>Mit der Unterlage arbeiten</td><td>Steckbrief klappt unter der Zeile auf: Vorschau, Teilen, Termin, Workflow PDF, Öffnen</td><td>Karte mit Auge, eigene Seiten für Termin und Workflow PDF</td></tr>
+          <tr><td>Was wichtig ist</td><td>„Fällig“ auf der Startseite</td><td>blaues Feld, Zuletzt wichtig, Cockpit, Fristenliste</td></tr>
+          <tr><td>Erklärungen</td><td>keine Sätze unter Bildern, nur „?“</td><td>viele Sätze auf den Seiten</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">Die Private Akte hat die kürzeren Wege. Der Entwurf übernimmt ihr Muster: ein Eingang, eine Liste „Jetzt dran“, Arbeit an der Unterlage direkt an der Zeile.</p>
+  </section>
+
+  <section>
+    <h2>✦ als Wegweiser</h2>
+    <div class="card dialog">
+      <div class="du">Kannst du mich zu den E-Mails führen? Ich möchte eine schreiben.</div>
+      <div class="ki">Das geht im Postfach.<br><button class="k" data-z="Springt zu Post › Neue E-Mail und öffnet das Schreibfenster">Zu „Neue E-Mail“</button></div>
+      <div class="du">Wo mache ich eine Sicherung?</div>
+      <div class="ki">Unter Sicherung, Kasten „Vollständig sichern“.<br><button class="k" data-z="Springt zu Sicherung › Vollständig sichern und markiert den Kasten">Dorthin</button></div>
+    </div>
+    <p class="muted">Die App bringt eine Karte ihrer Ziele mit (Name, andere Wörter dafür, Sprung). Ohne Netz sucht ✦ darin selbst; mit Claude bekommt Claude dieselbe Karte als Werkzeug „hinführen“ und schlägt den Sprung vor.</p>
+  </section>
+
+  <section>
+    <h2>Deine Entscheidung</h2>
+    <div class="card">
+      <ol class="entsch">
+        <li>Menü oben auf 7 Punkte: Start · Kalender · Eingang · Post · Bereiche ▾ · Sicherung · Hilfe</li>
+        <li>„Jetzt dran“ ersetzt blaues Feld, Zuletzt wichtig und Cockpit</li>
+        <li>„Assistenz“ entfällt: Fragen über ✦, Korrespondenz unter „Post“</li>
+        <li>Ein Knopf „Ablegen“ für alles Hereinholen; „Abgleich durchführen“ entfällt</li>
+        <li>Pläne („als Nächstes“) als Kalendereintrag ohne festes Datum</li>
+        <li>✦ als Wegweiser mit der Karte der Ziele, auch ohne Netz</li>
+      </ol>
+      <p class="muted">Je Punkt Ja oder Nein genügt. Danach baue ich Punkt für Punkt, jeder mit Probe.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-z]"); if (!b) return;
+  const ziel = document.getElementById("ziel"); ziel.textContent = "→ " + b.dataset.z;
+  if (!document.getElementById("modell").contains(b)) ziel.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+document.getElementById("suche").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return; const t = e.target.value.toLowerCase();
+  const z = /mail|brief|schreib/.test(t) ? "Post › Neue E-Mail" : /sicher|backup/.test(t) ? "Sicherung › Vollständig sichern" : /frist|termin|erinner/.test(t) ? "Kalender" : /ablegen|foto|scan|datei/.test(t) ? "Ablegen" : "Suchergebnisse in der Akte";
+  document.getElementById("ziel").textContent = "✦ Wegweiser → " + z;
+});
+</script>
