@@ -99,14 +99,15 @@ try {
   // --- Objekt-Cockpit / Aktionen ---
   await step("Objekt-Cockpit-Kachel führt ins Cockpit", async () => { await page.locator("button", { hasText: "Aktive Objekte" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
   await page.locator(".site-brand").click();
-  await step("„Arbeitsübersicht öffnen“ führt ins Cockpit", async () => { await page.locator("button", { hasText: "Arbeitsübersicht öffnen" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
+  await step("„Cockpit“ im blauen Feld führt ins Cockpit", async () => { await page.locator("[data-hero-cockpit]").first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
   await page.locator(".site-brand").click();
   await step("ⓘ „erklären“ öffnet und schließt den Hinweis", async () => {
-    await page.locator('button[aria-label="Zuletzt wichtig erklären"]').click();
+    await page.locator('button[aria-label="Datentresor & Sicherung erklären"]').click();
     const offen = (await page.locator(".start-info-panel").count()) === 1;
     await page.locator(".start-info-panel .info-close").click();
     return offen && (await page.locator(".start-info-panel").count()) === 0;
   });
+
   await step("Überfälliger Termin auf der Startseite öffnet das Cockpit", async () => { await page.locator("button", { hasText: "Antrag auf Teilzeit" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
   await page.locator(".site-brand").click();
   await step("„Neue Unterlage ablegen“ (Statuskachel) öffnet den Ablage-Dialog", async () => {
@@ -115,15 +116,8 @@ try {
     await page.locator('.modal button[aria-label="Fenster schließen"]').last().click().catch(() => {});
     return offen;
   });
-  await step("„Abgleich durchführen“ meldet Ergebnis ohne Fehler", async () => {
-    await schliesseDialoge(page);
-    await page.locator('button[aria-label^="Abgleich durchführen"], button:has-text("Abgleich durchführen. Status")').first().click();
-    await page.waitForTimeout(800);
-    const modal = await page.locator(".modal").count();
-    const text = modal ? await page.locator(".modal").last().innerText() : "";
-    await schliesseDialoge(page);
-    return modal ? `öffnet Dialog: ${text.split("\n")[0].slice(0, 50)}` : "ohne Dialog";
-  });
+  await step("„Abgleich durchführen“ steht nicht mehr auf der Startseite (Gerätetest 02.12.2026)", async () => soll(await page.locator('button[aria-label^="Abgleich durchführen"]').count() === 0, "noch da"));
+
 
   // --- Dokumenteneingang-Kacheln ---
   await step("„Datei auswählen“ öffnet die Dateiauswahl (Datei-Eingang vorhanden)", async () => {

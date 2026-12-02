@@ -80,7 +80,7 @@ import { UI_HELP } from "../lib/ui-help";
 
 import {
   Archive, BookOpen, BriefcaseMedical, Building2, Car, CheckCircle2,
-  ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ClipboardCheck, Download, FileClock,
+  ArrowLeft, ArrowRight, Mail, Inbox as InboxIcon, ChevronDown, ChevronRight, ClipboardCheck, Download, FileClock,
   FileText, Folder, FolderHeart, HeartPulse, Home, Landmark, Menu, PackageCheck,
   Network, Plus, Printer, RefreshCw, Search, ShieldCheck, ShoppingBag, Upload, 
   Users, X, HardDrive, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
@@ -594,6 +594,7 @@ function HealthPortalContent() {
   const [editOpen, setEditOpen] = useState(false);
   // Ein von Claude vorgeschlagener, vom Nutzer bestätigter E-Mail-Entwurf: öffnet das Postfach mit dem Schreibfenster (K3).
   const [postfachEntwurf, setPostfachEntwurf] = useState<PostfachEntwurf | null>(null);
+  const [postfachLesen, setPostfachLesen] = useState(false);
   // Für „Direkt mit Claude“, Zeile „Offen: …“: die Unterlage, die die Vorschau gerade zeigt.
   const [vorschauOffen, setVorschauOffen] = useState<string | null>(null);
   useEffect(() => { const lesen = () => setVorschauOffen(offeneVorschau()?.dokumentId || null); lesen(); return vorschauBeobachten(lesen); }, []);
@@ -1605,6 +1606,13 @@ function HealthPortalContent() {
   };  /** Gerätetest 02.12.2026 (Klaus: „gleich dahin, wo der Befehl eingegeben werden soll“): fehlt der Tresor, springt die App
    *  direkt an den Kasten, in dem man ihn verbindet – am Tablet der Pro-Tresor, sonst der Datentresor. */
   const zumTresor = () => go("security", undefined, { ziel: androidApp() || proDestination ? "[data-pro-tresor]" : '[data-hilfe-ziel="datentresor"]' });
+  /** Schnelle Wege (Gerätetest 02.12.2026): Postfach von Private Brain Pro in der Android-App, sonst die Karte „E-Mail-Wege“
+   *  bzw. zum Schreiben die Mail-App des Geräts. */
+  const postfachZeigen = (schreiben: boolean) => {
+    if (postfachDa()) { if (schreiben) setPostfachEntwurf({ an: "", betreff: "", text: "" }); else setPostfachLesen(true); return; }
+    if (schreiben) { void inMailAppOeffnen({ an: "", betreff: "", text: "", anlagen: [] }); return; }
+    go("inbox", undefined, { ziel: "[data-email-wege]" });
+  };
 
   useEffect(() => { setMobileOpen(false); setMegaOpen(null); }, [navigation.visitKey]);
   // Pfad bleibt beim Scrollen sichtbar: er klebt direkt unter dem (ebenfalls festen) Kopf, dessen Höhe hier gemessen wird.
@@ -1882,7 +1890,7 @@ function HealthPortalContent() {
           onQueueMemory={queueMemoryDraft} onReviewMemory={reviewMemoryDraft} onOpenMemoryQueue={() => go("memory", undefined, { ziel: "#memory-draft-queue" })} lastMemoryReceipt={lastMemoryReceipt}
           onErsterSchritt={(schritt) => { if (schritt === "speicher") go("security"); else if (schritt === "dokument") window.dispatchEvent(new Event(ABLEGEN_OEFFNEN)); else go("reminders", undefined, kalenderZiel()); }}
           letzteSicherung={letzteSicherung} onSichern={() => { go("security"); runFullBackup(); }}
-        />}
+         schnell={{ mail: () => postfachZeigen(true), postfach: () => postfachZeigen(false), ki: () => openChatGPTEdit() }}/>}
         {!query && active === "health" && <HealthHub onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} navigation={navigation}
           documents={cockpitDocuments(documents, localDocuments)} records={familyRecords} relations={familyRelations}
@@ -2189,6 +2197,7 @@ function HealthPortalContent() {
           return "mailapp";
         }}
         readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
+      {postfachLesen && !postfachEntwurf && <PostfachRahmen onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => setPostfachLesen(false)}/>}
       {postfachEntwurf && <PostfachRahmen entwurf={postfachEntwurf} onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => setPostfachEntwurf(null)}/>}
       <Seitenleiste seite={active} zurStartseite={() => go("overview")} zurAuswahl={() => go("directory")} zurHilfe={() => go("help")} zurueck={() => { window.familienakteZurueck?.(); }} kannZurueck={navigation.canBack}/>
       <KiKnopf titel={`Mit KI arbeiten – Seite „${sectionLabels[active] || "Startseite"}“ (ziehen verschiebt den Knopf)`} onOeffnen={() => openChatGPTEdit()}/>
@@ -2239,7 +2248,7 @@ function HealthPortalContent() {
   );
 }
 
-function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName, localVaultName, oneDriveReachable, localVaultReachable, vaultRemembered, proDestination = null, familyRecords, familyRelations, busy, actionStates, onCompare, onUpdate, onGo, onOpenLifeArea, systemReport: _systemReport, onStartIntake, onSelectInbox, onScanInbox, onScanOneDrive, onStartDocumentScan, storageReady, inboxFolderName, incomingFiles, intakeBusy, intakeCheckedAt, lastIntakeReceipt, memoryDrafts, memoryEditDraft, memorySuggestedCaseId, openMemoryPoints, onQueueMemory, onReviewMemory, onOpenMemoryQueue, lastMemoryReceipt, onErsterSchritt, letzteSicherung = null, onSichern }: {
+function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName, localVaultName, oneDriveReachable, localVaultReachable, vaultRemembered, proDestination = null, familyRecords, familyRelations, busy, actionStates, onCompare: _onCompare, onUpdate, onGo, onOpenLifeArea, systemReport: _systemReport, onStartIntake, onSelectInbox, onScanInbox, onScanOneDrive, onStartDocumentScan, storageReady, inboxFolderName, incomingFiles, intakeBusy, intakeCheckedAt, lastIntakeReceipt, memoryDrafts, memoryEditDraft, memorySuggestedCaseId, openMemoryPoints, onQueueMemory, onReviewMemory, onOpenMemoryQueue, lastMemoryReceipt, onErsterSchritt, letzteSicherung = null, onSichern, schnell }: {
   documents: UploadedDocument[]; localDocuments: LocalDocument[]; oneDriveSummary: VaultSummary | null;
   oneDriveName: string; localVaultName: string; oneDriveReachable: boolean; localVaultReachable: boolean; vaultRemembered: boolean; proDestination?: ProDestination | null;
   familyRecords: FamilyRecordUnion[]; familyRelations: FamilyRelation[];
@@ -2254,6 +2263,8 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName, lo
   onQueueMemory: (draft: MemoryDraft) => Promise<MemoryDraftEntry | null>; onReviewMemory: (draft?: MemoryDraft | null) => Promise<void>; onOpenMemoryQueue: () => void; lastMemoryReceipt: MemoryReceipt | null;
   onErsterSchritt: (schritt: ErsterSchritt) => void;
   letzteSicherung?: string | null; onSichern?: () => void;
+  /** Schnelle Wege (Gerätetest 02.12.2026, Entwurf Punkt 1): ein Tipp führt hin, gehandelt wird dort. */
+  schnell?: { mail: () => void; postfach: () => void; ki: () => void };
 }) {
   const vaultConnected = demoActive() ? storageReady : proDestination ? proDestination.ready : oneDriveReachable || localVaultReachable;
   const connectedVaultDetails = demoActive() ? "Getrennter lokaler Demobestand" : proDestination ? (proDestination.ready ? "Gewählter Pro-Tresor · Originalablage verbunden" : "Gewählten Pro-Tresor verbinden und entsperren") : [
@@ -2261,7 +2272,6 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName, lo
     localVaultReachable ? `USB-/PC-Tresor${localVaultName ? `: ${localVaultName}` : ""}` : "",
   ].filter(Boolean).join(" · ");
   const vaultActionState: ActionState = vaultConnected ? "success" : vaultRemembered ? "failed" : "pending";
-  const newDocumentCount = documents.filter((item) => item.status === "hochgeladen").length;
   const reviewedDocumentCount = documents.filter((item) => item.status === "geprüft").length;
   const cockpit = buildFamilyCockpit({ records: familyRecords, relations: familyRelations, documents: cockpitDocuments(documents, localDocuments), versions: versionHistory, now: new Date() });
   const important = cockpit.priorities.slice(0, 6);
@@ -2284,6 +2294,7 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName, lo
   // nicht mehr auf der Startseite (Systemprüfung: Hilfe › Systemprüfung; Sicherung: Karte „Datentresor & Sicherung“).
   const ersteOffen = ersteSchritteOffen(ersteSchritte);
   const faelligJetzt = important.filter((item) => item.urgency === "overdue" || item.urgency === "today").length;
+  const jetztDran = important.slice(0, 3);
   const sicherungTage = tageSeitSicherung(letzteSicherung);
   const sicherungNoetig = sicherungFaellig(letzteSicherung, localDocuments.length + familyRecords.length > 0);
   const tresorText = demoActive() ? "Demo-Ablage" : vaultConnected ? "Datentresor verbunden" : vaultRemembered ? "Datentresor erneut verbinden" : "Noch kein eigener Datentresor gewählt";
@@ -2293,25 +2304,29 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName, lo
     <section className="family-hero hero-flach" data-hero>
       <div className="hero-flach-kopf"><div><span className="eyebrow">Privater Aktenschrank</span><h1>Alles Wichtige an einem Ort</h1></div>
         <button type="button" className="hero-cockpit-link" onClick={() => onGo("cockpit")} data-hero-cockpit><FolderHeart size={18}/> Cockpit{openCases.length ? ` · ${openCases.length} offen` : ""} <ChevronRight size={16}/></button></div>
-      {hasCockpitData && <div className="hero-cockpit-grid hero-flach-zahlen"><button type="button" onClick={() => onGo("cockpit", undefined, { ziel: "#cockpit-objects" })} data-hero-ziel="objekte"><small>Aktive Objekte</small><strong>{cockpit.objects.length}</strong></button><button type="button" onClick={() => onGo("cockpit", undefined, { ziel: "#cockpit-cases" })} data-hero-ziel="vorgaenge"><small>Offene Vorgänge</small><strong>{openCases.length}</strong></button>{nextTask && <button type="button" onClick={() => oeffne("task", nextTask.id, nextTask.sensitive)} data-hero-ziel="aufgabe"><small>Nächste Aufgabe</small><strong>{nextTask.title}</strong></button>}{nextDeadline && <button type="button" onClick={() => oeffne(nextDeadline.sourceType, nextDeadline.sourceId, nextDeadline.sensitive)} data-hero-ziel="frist"><small>Nächste Frist</small><strong>{nextDeadline.title}</strong></button>}{latestNews && <button type="button" onClick={() => oeffne(latestNews.sourceType, latestNews.sourceId, latestNews.sensitive)} data-hero-ziel="neu"><small>Zuletzt wichtig</small><strong>{latestNews.sensitive ? "Geschützter neuer Eintrag" : latestNews.title}</strong></button>}<span><small>Aktualisiert</small><strong>{latestUpdate}</strong></span></div>}
+      {hasCockpitData && <div className="hero-cockpit-grid hero-flach-zahlen"><button type="button" onClick={() => onGo("cockpit", undefined, { ziel: "#cockpit-objects" })} data-hero-ziel="objekte"><small>Aktive Objekte</small><strong>{cockpit.objects.length}</strong></button><button type="button" onClick={() => onGo("cockpit", undefined, { ziel: "#cockpit-cases" })} data-hero-ziel="vorgaenge"><small>Offene Vorgänge</small><strong>{openCases.length}</strong></button>{nextTask && <button type="button" onClick={() => oeffne("task", nextTask.id, nextTask.sensitive)} data-hero-ziel="aufgabe"><small>Nächste Aufgabe</small><strong>{nextTask.title}</strong></button>}{nextDeadline && <button type="button" onClick={() => oeffne(nextDeadline.sourceType, nextDeadline.sourceId, nextDeadline.sensitive)} data-hero-ziel="frist"><small>Nächste Frist</small><strong>{nextDeadline.title}</strong></button>}{latestNews && <button type="button" onClick={() => oeffne(latestNews.sourceType, latestNews.sourceId, latestNews.sensitive)} data-hero-ziel="neu"><small>Zuletzt eingetragen</small><strong>{latestNews.title}</strong></button>}<span><small>Aktualisiert</small><strong>{latestUpdate}</strong></span></div>}
+      {/* Gerätetest 02.12.2026 (Entwurf Punkt 3): „Jetzt dran“ steht im blauen Feld statt einer zweiten Karte „Zuletzt wichtig“. */}
+      {jetztDran.length > 0 && <div className="hero-jetzt priority-recent" data-jetzt-dran>{jetztDran.map((item) => <button type="button" key={item.id} onClick={() => oeffne(item.sourceType, item.sourceId, item.sourceType === "document" ? false : item.sensitive)} data-jetzt-art={item.urgency}><span className={`hero-pille urgency-${item.urgency}`}>{cockpitUrgencyLabel[item.urgency]}</span><span><strong>{item.title}</strong><small>{item.detail}</small></span><ChevronRight size={16}/></button>)}</div>}
     </section>
+    {schnell && <nav className="schnell-wege" aria-label="Schnelle Wege" data-schnell-wege>
+      <button type="button" onClick={schnell.mail} data-schnell="mail"><Mail size={18}/> E-Mail schreiben</button>
+      <button type="button" onClick={schnell.postfach} data-schnell="postfach"><InboxIcon size={18}/> Postfach</button>
+      <button type="button" onClick={() => onGo("inbox")} data-schnell="post"><FileClock size={18}/> Post ansehen{incomingFiles.length ? ` (${incomingFiles.length})` : ""}</button>
+      <button type="button" onClick={() => onGo("reminders")} data-schnell="fristen"><CalendarDays size={18}/> Fristen & Termine{faelligJetzt ? ` (${faelligJetzt})` : ""}</button>
+      <button type="button" onClick={() => onStartIntake()} data-schnell="ablegen"><Upload size={18}/> Neue Unterlage</button>
+      <button type="button" onClick={() => onGo("memory")} data-schnell="tagebuch"><NotebookPen size={18}/> Tagebuch</button>
+      <button type="button" onClick={schnell.ki} data-schnell="ki"><span aria-hidden="true">✦</span> Assistenz</button>
+    </nav>}
     <ChipRaster label="Lebensbereiche">
       {bereiche.map(({ key, titel, Icon, zahl, los }) => <button type="button" className="bereich-chip" key={key} onClick={los} data-bereich-chip={titel}><Icon size={16}/><span>{titel}</span>{zahl !== null && <small>{zahl}</small>}</button>)}
       <button type="button" className="bereich-chip bereich-chip-alle" onClick={() => onGo("directory")} data-bereich-chip="alle">Alle Unterbereiche <ChevronRight size={14}/></button>
     </ChipRaster>
     {ersteOffen > 0 && <KlappKarte id="erste-schritte" titel="So fängst du an" zahl={`${3 - ersteOffen}/3`} unter={`${ersteOffen} Schritt${ersteOffen === 1 ? "" : "e"} offen`}><ErsteSchritte erledigt={ersteSchritte} onSchritt={onErsterSchritt}/></KlappKarte>}
-    <KlappKarte id="zuletzt-wichtig" className="recent-card priority-recent" titel="Zuletzt wichtig" zahl={important.length || null}
-      unter={faelligJetzt ? `${faelligJetzt} überfällig oder heute fällig` : undefined} unterArt="warnung"
-      hilfe="Punkte, die jetzt oder bald deine Aufmerksamkeit brauchen. Überfälliges und heute Fälliges steht zuerst. Ein Tipp öffnet den Punkt an seinem Platz. Erledigtes steht hier nicht.">
-      {important.length ? important.map((item) => <button onClick={() => oeffne(item.sourceType, item.sourceId, item.sourceType === "document" ? false : item.sensitive)} key={item.id}><span className={`priority-dot urgency-${item.urgency}`} aria-hidden="true"/><span><strong>{item.title}</strong><small>{cockpitUrgencyLabel[item.urgency]} · {item.detail}</small></span><ChevronRight/></button>) : <p className="muted">Nichts Dringendes.</p>}
-      <div className="recent-heading-actions"><button className="button secondary compact-button" onClick={() => onGo("cockpit")}>Arbeitsübersicht öffnen</button></div>
-    </KlappKarte>
     <KlappKarte id="tresor" titel="Datentresor & Sicherung" unter={sicherungNoetig ? (sicherungTage === null ? "Noch nie vollständig gesichert" : `Letzte Sicherung vor ${sicherungTage} Tagen`) : tresorText} unterArt={sicherungNoetig || !vaultConnected ? "warnung" : "gut"}
-      hilfe="Datentresor verbinden, Unterlage ablegen, Abgleich durchführen und bestätigte Änderungen übernehmen. Gelb = offen, Grün = erledigt.">
+      hilfe="Datentresor verbinden, Unterlage ablegen und bestätigte Änderungen übernehmen. Gelb = offen, Grün = erledigt.">
       <div className="quick-strip vault-action-strip" aria-label="Datentresor und Sicherung">
         <div className="vault-action-item"><button className={`vault-action state-${vaultActionState}`} onClick={() => onGo("security")} aria-label={`${demoActive() ? "Demo-Ablage bereit" : vaultConnected ? "Datentresor verbunden" : vaultRemembered ? "Datentresor erneut verbinden" : "Eigenen Datentresor wählen"}. Status: ${actionStateLabel[vaultActionState]}`}><HardDrive/><span><strong>{demoActive() ? "Demo-Ablage bereit" : vaultConnected ? "Datentresor verbunden" : vaultRemembered ? "Erneut verbinden" : "Eigenen Datentresor wählen"}</strong><small>{demoActive() || proDestination || vaultConnected ? connectedVaultDetails : vaultRemembered ? "Zugriff erneut freigeben" : "Noch kein eigener Datentresor gewählt"}</small></span></button></div>
         <div className="vault-action-item"><button className={`state-${actionStates.upload}`} onClick={() => onStartIntake()} aria-label={`Neue Unterlage ablegen. Status: ${actionStateLabel[actionStates.upload]}`}><Upload/><span><strong>Neue Unterlage ablegen</strong></span></button></div>
-        <div className="vault-action-item"><button className={`state-${actionStates.compare}`} onClick={onCompare} disabled={busy} aria-label={`Abgleich durchführen. Status: ${actionStateLabel[actionStates.compare]}`}><ClipboardCheck/><span><strong>Abgleich durchführen</strong><small>{newDocumentCount ? `${newDocumentCount} neue Datei${newDocumentCount === 1 ? "" : "en"}` : ""}</small></span></button><InfoPopover label="Abgleich durchführen erklären" text="Prüft den verbundenen Ordner einschließlich seiner Unterordner auf neue oder geänderte Dateien. Originaldateien bleiben unverändert."/></div>
         <div className="vault-action-item"><button className={`state-${actionStates.update}`} onClick={onUpdate} disabled={busy} aria-label={`Akte aktualisieren. Status: ${actionStateLabel[actionStates.update]}`}><RefreshCw/><span><strong>Akte aktualisieren</strong><small>{reviewedDocumentCount ? `${reviewedDocumentCount} geprüft` : ""}</small></span></button><InfoPopover label="Akte aktualisieren erklären" text="Übernimmt ausschließlich bereits bestätigte Änderungen und Zuordnungen in die vorhandene Familienakte. Es entsteht keine zweite Dokumenten- oder Registerlogik."/></div>
       </div>
       {onSichern && <SicherungErinnerung letzte={letzteSicherung} hatDaten={localDocuments.length + familyRecords.length > 0} onSichern={onSichern} kompakt/>}

@@ -55,9 +55,9 @@ try {
       return soll(m.hash === "#reminders" && m.imBild && m.markiert && ohneHochRunter(m), m);
     });
 
-    await step(`${geraet}: U6/U10 Startseite „Zuletzt wichtig“ → Aufgabe öffnet in „Fristen und Aufgaben“, nicht im Cockpit`, async () => {
+    await step(`${geraet}: U6/U10 Startseite „Nächste Aufgabe“ → Aufgabe öffnet in „Fristen und Aufgaben“, nicht im Cockpit`, async () => {
       await start();
-      const knopf = page.locator("main .priority-recent .klapp-inhalt > button").filter({ hasText: "Zählerstände an die Hausverwaltung" }).first();
+      const knopf = page.locator('main [data-hero-ziel="aufgabe"]').first();
       const m = await springe(page, knopf, "main .schedule-item.zurueck-hier");
       return soll(m.hash === "#reminders" && m.imBild && m.markiert, m);
     });

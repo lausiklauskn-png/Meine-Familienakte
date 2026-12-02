@@ -23,9 +23,9 @@ try {
   await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
   await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
 
-  await step("„Zuletzt wichtig“: keine Abdeckung „Neue geschützte Unterlage“, echte Titel", async () => {
+  await step("„Jetzt dran“: keine Abdeckung „Neue geschützte Unterlage“, echte Titel", async () => {
     await allesAufklappen(page);
-    const t = await page.locator("[data-klapp-karte=zuletzt-wichtig], #zuletzt-wichtig, .priority-recent").first().innerText().catch(() => "");
+    const t = await page.locator("[data-jetzt-dran]").first().innerText().catch(() => "");
     return soll(!/geschützte Unterlage|geschützten Fachbereich/.test(t), t.slice(0, 200)) && t.replace(/\s+/g, " ").slice(0, 100);
   });
 
@@ -103,6 +103,18 @@ try {
     await k.click();
     await page.waitForFunction(() => /Kopiert/.test(document.querySelector("[data-ki-kopieren]")?.textContent || ""), null, { timeout: 5000 });
     return soll(r.h >= 48 && r.trifft, r) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
+  });
+  await step("Startseite: „Jetzt dran“ im blauen Feld, sieben schnelle Wege, ein Tipp führt hin", async () => {
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    const n = await page.locator("[data-schnell-wege] button").count();
+    const jetzt = await page.locator("[data-jetzt-dran] > button").count();
+    soll(n === 7 && jetzt >= 1 && jetzt <= 3 && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), { n, jetzt });
+    await page.locator('[data-schnell="fristen"]').click();
+    await page.waitForFunction(() => location.hash === "#reminders", null, { timeout: 8000 });
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    await page.locator('[data-schnell="postfach"]').click(); // ohne ProMail: zur Karte „E-Mail-Wege“
+    await page.waitForFunction(() => document.querySelector("[data-email-wege]")?.classList.contains("zurueck-hier"), null, { timeout: 8000 });
+    return `${n} Wege · ${jetzt} in „Jetzt dran“`;
   });
   await step("Suche findet Orte zuerst: „Arbeit und Anträge“ → Anträge & Bescheide, ein Tipp führt hin", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);

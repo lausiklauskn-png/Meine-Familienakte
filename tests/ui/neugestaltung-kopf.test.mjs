@@ -25,7 +25,7 @@ try {
   const kasten = page.locator("[data-erste-schritte]");
   await step("Startseite: „So fängst du an“ (2.28.75: Klappkarte gleich unter Cockpit-Band und Lebensbereichen) mit drei Schritten", async () => {
     const schritte = await page.locator("[data-erster-schritt]").evaluateAll((l) => l.map((e) => e.getAttribute("data-erster-schritt")));
-    const vorHero = await page.evaluate(() => { const k = document.querySelector('[data-klapp="erste-schritte"]'); const z = document.querySelector('[data-klapp="zuletzt-wichtig"]'); return !!k && !!z && !!(k.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); });
+    const vorHero = await page.evaluate(() => { const k = document.querySelector('[data-klapp="erste-schritte"]'); const z = document.querySelector('[data-klapp="tresor"]'); return !!k && !!z && !!(k.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); });
     return soll((await kasten.isVisible()) && schritte.join() === "speicher,dokument,erinnerung" && vorHero, { schritte, vorHero });
   });
   // Neu laden ohne ready(): ready() legt die Beispielfamilie wieder an.

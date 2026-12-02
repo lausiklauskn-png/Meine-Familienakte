@@ -94,7 +94,7 @@ export const ready = async (page) => {
 let aufgeklapptLassen = false;
 /** Für Proben, die den Zustand „ab Werk zu“ prüfen. */
 export function karten_ab_werk() { aufgeklapptLassen = true; }
-export const KLAPP_IDS = ["erste-schritte", "zuletzt-wichtig", "tresor", "eingang", "heute", "familie-stamm"];
+export const KLAPP_IDS = ["erste-schritte", "tresor", "eingang", "heute", "familie-stamm"];
 export async function allesAufklappen(page) {
   await page.evaluate((ids) => {
     try { const alt = JSON.parse(localStorage.getItem("fa_klapp") || "{}"); localStorage.setItem("fa_klapp", JSON.stringify({ ...alt, ...Object.fromEntries(ids.map((id) => [id, true])) })); } catch { /* egal */ }

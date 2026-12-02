@@ -3470,3 +3470,19 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .ki-schwebt > .modal { touch-action: manipulation; isolation: isolate; }
 .ki-dialog .button[data-ki-kopieren], .ki-dialog .button[data-ki-ergebnis-kopieren], .cl-fenster .cl-knopf.cl-kopieren { min-height: 48px; min-width: 48px; }
 .ki-dialog [data-ki-wege] { align-items: center; }
+
+/* Gerätetest 02.12.2026 (Entwurf Punkt 1 und 3): „Jetzt dran“ im blauen Feld, schnelle Wege darunter. */
+.hero-jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 7px; margin-top: 8px; }
+.hero-jetzt > button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: #41799f; color: white; font: inherit; text-align: left; cursor: pointer; }
+.hero-jetzt > button:hover, .hero-jetzt > button:focus-visible { border-color: rgba(255,255,255,.55); }
+.hero-jetzt > button > span:nth-child(2) { flex: 1; min-width: 0; }
+.hero-jetzt strong, .hero-jetzt small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-jetzt strong { font-size: .8rem; }
+.hero-jetzt small { color: #dcecf3; font-size: .68rem; }
+.hero-pille { flex: none; padding: 2px 8px; border-radius: 999px; font-size: .66rem; font-weight: 700; background: #e3f3f2; color: #0d5b5e; }
+.hero-pille.urgency-overdue { background: #fde8e8; color: #9b1c20; }
+.hero-pille.urgency-today, .hero-pille.urgency-dueSoon, .hero-pille.urgency-new { background: #fff4dc; color: #7a4a00; }
+.schnell-wege { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; margin: 10px 0 4px; }
+.schnell-wege > button { display: flex; align-items: center; gap: 7px; min-height: 44px; min-width: 0; padding: 8px 11px; border: 1px solid var(--line, #d5dfe8); border-radius: 10px; background: var(--card, #fff); color: var(--navy, #0d3a63); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.schnell-wege > button:hover, .schnell-wege > button:focus-visible { border-color: #0f7c80; }
+.schnell-wege > button > span[aria-hidden] { font-size: 1.05rem; line-height: 1; }
