@@ -43,7 +43,7 @@ export function runCoreConsolidationSelfTests(): ConsolidationTestResult[] {
 
   return [
     { id: "register-corruption", label: "Beschädigtes Register", passed: !safeRegisterWritePlan("{kaputt", JSON.stringify(register)).allowed, summary: "Ein beschädigtes vorhandenes Register blockiert jeden Überschreibversuch." },
-    { id: "backup-restore", label: "Vollständige Sicherung und Wiederherstellung", passed: verifyFamilyBackupRestore(backup, structuredClone(backup)).ok && backup.counts.records === 3, summary: "Register, Relationen und Dateiprüfsummen stimmen nach der Testwiederherstellung überein." },
+    { id: "backup-restore", label: "Backup und Wiederherstellung", passed: verifyFamilyBackupRestore(backup, structuredClone(backup)).ok && backup.counts.records === 3, summary: "Register, Relationen und Dateiprüfsummen stimmen nach der Testwiederherstellung überein." },
     { id: "health-redaction", label: "Gesundheitsschutz", passed: protectedFamilyLabel({ label: "Ärztlicher_Bericht_Erkältung.pdf" }) === "Ärztlicher_Bericht_Erkältung.pdf", summary: "Keine Abdeckung in der App (Klaus 30.11.2026): der Name bleibt lesbar; verdeckt wird nur, was hinausgeht." },
     { id: "relation-resolution", label: "Vorgang → Memory → Aufgabe", passed: connectedFamilyIds(caseRecord.id, relations, 3).has(task.id), summary: "Aufgaben und Fristen werden über Memory-Verknüpfungen im Vorgang aufgelöst." },
     { id: "open-point-match", label: "Passende Memory-Frage", passed: openMatches.length === 1 && openMatches[0] === "EVENT-RECHNUNG", summary: "Nur die inhaltlich passende offene Frage wird vorgeschlagen." },

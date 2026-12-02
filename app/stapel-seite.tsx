@@ -1,7 +1,7 @@
 import { workspaceStorage } from "../lib/demo-workspace.ts";
 // Seite „Stapel“ (Klaus 2026-11-01): „erstmal sauber der Scan“ — viele Fotos/Scans auf einmal übernehmen, Blatt automatisch finden
 // und gerade ziehen (Workflow PDF), als schlanke Liste ablegen. Große Vorschau erst beim Antippen einer Zeile; dort anpassen/zuschneiden/
-// prüfen in Workflow PDF. „Einordnen“ (rechts oben) gibt die gewählten oder alle an die Eingangszentrale (Text lesen, Einordnen, Zusammenhang).
+// prüfen in Workflow PDF. „Einordnen“ (rechts oben) gibt die gewählten oder alle an den Eingang (Text lesen, Einordnen, Zusammenhang).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, GripVertical, Layers, Pause, Play, Square, Trash2, Upload } from "lucide-react";
 import { FILTER_NAMEN, STAPEL_VORGABE, pdfsZusammenfuegen, stapelAbbrechen, stapelAnhalten, stapelHoeren, stapelLauf, stapelStarten, stapelWeiter, type StapelEinst, type StapelErgebnis, type StapelLauf } from "./stapel";

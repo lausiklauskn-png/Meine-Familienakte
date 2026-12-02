@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.95: Einrichten-Leiste, Aktenschrank mit Kästen, Kalender-Ansichten (von–bis, Farben, Vollbild), ein Wort je Sache.
   // 2.28.84: Organizer-Sortierung nie als Unterlage, Bestätigtes direkt abgelegt, Pakete über den Pro-Tresor.
   // 2.28.91: ✦ Wahl Maske/offen bleibt, Fenster und Knopf immer oben, Schlüssel bleibt auf dem Gerät (auch nach Update).
   // 2.28.90: ✦ „Gibt es Post?“ (Eingang ansehen, Ablegen als Vorschlag) und E-Mail suchen, lesen, Entwurf vorschlagen (Android).
@@ -31,7 +32,7 @@ export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   // 2.28.68: Knopf „Pseudo“ mit verbesserter Maske (lib/maske.ts auf Modul 25).
   "aus-pseudo": { stand: "fertig", seit: "2.28.83" },
   // 2.28.67: Eingang – Absender und Titel aus dem Sortier-Kern.
-  // 2.28.65: Sicherung an einem zweiten Ort, Cloud-Ordner hereinholen, E-Mail-Wege (Private Brain als Empfang, Mail-App, Microsoft).
+  // 2.28.65: Auto-Backup, Cloud-Ordner hereinholen, E-Mail-Wege (Private Brain als Empfang, Mail-App, Microsoft).
   "aus-zweiter-ort": { stand: "fertig", seit: "2.28.65" },
   "cloud-ordner": { stand: "fertig", seit: "2.28.65" },
   "mail-brain": { stand: "fertig", seit: "2.28.65" },
@@ -62,7 +63,7 @@ export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   // 2.28.61: „Meine Geräte“ – dieses Gerät per Knopf benennen, andere erscheinen von selbst; alte Einzelübergabe ausgeblendet.
   "anderes-geraet": { stand: "fertig", seit: "2.28.61" },
   // Stufe A (Plan 08.11.): Sicherung einlesen führt in eine benutzte Akte zusammen.
-  // Stufe B: verschlüsselte Vollsicherung mit Notfallblatt, Erinnerung nach 7 Tagen, Papierkorb leeren.
+  // Stufe B: verschlüsseltes Backup mit Notfallblatt, Erinnerung nach 7 Tagen, Papierkorb leeren.
   "sicherungsordner": { stand: "fertig", seit: "2.28.65" },
   "aus-sicherung": { stand: "fertig", seit: "2.28.41" },
   // Neugestaltung 2.28.39 (Punkt 2): ein Einstieg zum Ablegen im Kopf; Drucken nur noch über das Menü.

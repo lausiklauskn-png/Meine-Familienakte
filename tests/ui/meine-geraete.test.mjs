@@ -14,7 +14,7 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
   await page.reload({ waitUntil: "networkidle" }); await ready(page);
-  await footer(page, "Sicherheitscenter");
+  await footer(page, "Tresor & Backup");
   const k = page.locator("[data-meine-geraete]");
 
   await step("Meine Geräte: neues Gerät fragt „Wie heißt dieses Gerät?“ mit Handy/Tablet/PC/Laptop; ohne Wahl kein Speichern", async () => {
@@ -26,7 +26,7 @@ try {
   });
   await step("Laptop + Zusatz speichern; nach Neuladen bleibt der Name, keine Frage mehr", async () => {
     await k.locator('[data-geraet-art="Laptop"]').click(); await k.locator("[data-geraet-zusatz]").fill("im Büro"); await k.locator("[data-geraet-speichern]").click();
-    await page.reload({ waitUntil: "networkidle" }); await ready(page); await footer(page, "Sicherheitscenter"); await k.waitFor();
+    await page.reload({ waitUntil: "networkidle" }); await ready(page); await footer(page, "Tresor & Backup"); await k.waitFor();
     const name = await k.locator("[data-geraet-name]").innerText();
     soll(name === "Laptop im Büro" && !(await k.locator("[data-geraet-benennen]").count()), name);
     await k.locator("[data-geraet-aendern]").click();

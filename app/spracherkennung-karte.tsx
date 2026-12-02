@@ -1,5 +1,5 @@
 "use client";
-// Sicherheitscenter › Karte „Spracherkennung“ (Nachtsitzung 01.12.2026): Wahl Google / Auf dem Gerät, Stufen Klein/Mittel/Groß,
+// Tresor & Backup › Karte „Spracherkennung“ (Nachtsitzung 01.12.2026): Wahl Google / Auf dem Gerät, Stufen Klein/Mittel/Groß,
 // „Dieses Gerät“, gemeinsame Ablage (nur Android-APK) und das Testfeld. Vorbild: Mein Mixarium neu/spracherkennung.mjs, im
 // Aussehen der Familienakte (Karte, Knöpfe, Info hinter dem Fragezeichen – anfangs zu). Im Testfeld nur gemessene Werte.
 import { useEffect, useRef, useState } from "react";

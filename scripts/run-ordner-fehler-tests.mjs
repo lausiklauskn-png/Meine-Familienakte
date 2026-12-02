@@ -1,4 +1,4 @@
-// Ordnerfehler aus der App-Hülle (Gerätetest 11.11.2026, Vollsicherung auf SD-Karte): der Grund aus Java („Größe … statt …“)
+// Ordnerfehler aus der App-Hülle (Gerätetest 11.11.2026, Backup auf SD-Karte): der Grund aus Java („Größe … statt …“)
 // steht in der Meldung; ohne Grund bleibt der bisherige Satz. Der Java-Teil (FamilienakteOrdnerPlugin.pruefenMitGeduld) misst
 // Größe und Prüfsumme beim Zurücklesen selbst und wartet bei Abweichung kurz – nur am Gerät prüfbar.
 import assert from "node:assert/strict";

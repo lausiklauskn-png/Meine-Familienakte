@@ -1,4 +1,4 @@
-// 2.28.39 (U10, Plan 08.11.): Fehlt in einer Vollsicherung ein Original, das das Register nennt, meldet die Probe das als
+// 2.28.39 (U10, Plan 08.11.): Fehlt in einer Backup ein Original, das das Register nennt, meldet die Probe das als
 // Warnung – nicht als „bestanden“ ohne Einschränkung. In einer vollen Akte wird zusammengeführt (Stufe A, Plan 08.11.).
 // Gestellt: Android-App mit nativem Ordner-Plugin; aus dem Manifest der Sicherung wird ein Eintrag entfernt (Datei fehlt).
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -17,11 +17,11 @@ const page = await context.newPage(); page.setDefaultTimeout(10000);
 const errors = collectErrors(page);
 const dialog = page.locator("[data-sicherung-einlesen]");
 try {
-  await step("Akte mit erfundener Familie, Vollsicherung erstellt", async () => {
+  await step("Akte mit erfundener Familie, Backup erstellt", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
     await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await vollsicherungStarten(page);
     await page.waitForFunction(() => /Installationsdatei/.test(document.body.innerText), null, { timeout: 60000 });
     return soll(await page.locator("[data-zwei-wege]").count() === 1, "Satz zu den zwei Wegen zurück fehlt");

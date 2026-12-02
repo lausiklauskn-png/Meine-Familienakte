@@ -53,8 +53,10 @@ try {
       const b = await lage(p);
       return pruefe(b, `Startseite › Termine & Aufgaben › Cockpit › ${titel}`, b.pfadImBild);
     });
-    await weg("W2 Start → Neue Unterlage ablegen (Dialog über der Startseite)", async (p) => {
-      await p.locator("main button", { hasText: "Neue Unterlage ablegen" }).first().click(); await p.waitForTimeout(800);
+    // 2.28.95: der Kasten „Datentresor & Sicherung“ ist weg; „Ablegen“ steht im Kopf (am Handy notfalls hinter dem Pfeil).
+    await weg("W2 Start → Ablegen im Kopf (Auswahl über der Startseite)", async (p) => {
+      const k = p.locator("[data-ablegen-knopf]"); if (!(await k.isVisible())) await p.locator("[data-kopf-auf]").click();
+      await k.click(); await p.locator("[data-ablegen-auswahl]").waitFor(); await p.waitForTimeout(300);
       return pruefe(await lage(p), "Startseite");
     });
     // 2.28.75: Lebensbereiche als kleine Knöpfe oben; „Dokumenteneingang“ ist keine Lebensbereich-Kachel mehr (Karte „Neue Dokumente erfassen“).
@@ -79,9 +81,9 @@ try {
       await menue(p, "Dokumente", "Gesamtes Verzeichnis");
       const a = await lage(p); return pruefe(a, "Startseite › Dokumente › Gesamtes Verzeichnis", a.h1 === "Gesamtes Verzeichnis");
     });
-    await weg("W6 Menü Hilfe → Sicherheit & lokaler Tresor: Bereich Hilfe, Titel wie Menü", async (p) => {
-      await menue(p, "Hilfe", "Sicherheit & lokaler Tresor");
-      const a = await lage(p); return pruefe(a, "Startseite › Hilfe › Sicherheit & lokaler Tresor", a.h1 === "Sicherheit & lokaler Tresor");
+    await weg("W6 Menü Hilfe → Tresor & Backup: Bereich Hilfe, Titel wie Menü", async (p) => {
+      await menue(p, "Hilfe", "Tresor & Backup");
+      const a = await lage(p); return pruefe(a, "Startseite › Hilfe › Tresor & Backup", a.h1 === "Tresor & Backup");
     });
     await weg("W7 Menü Gesundheit → Anfragen & Antworten", async (p) => {
       await menue(p, "Gesundheit", "Anfragen & Antworten");
@@ -104,22 +106,22 @@ try {
       await footer(p, "Fristen und Aufgaben");
       const a = await lage(p); return pruefe(a, "Startseite › Termine & Aufgaben › Fristen und Aufgaben", a.h1 === "Fristen und Aufgaben");
     });
-    await weg("W11 Hilfe → Thema Eingangszentrale → Ziel → Zurück mit Marke", async (p) => {
+    await weg("W11 Hilfe → Thema Eingang → Ziel → Zurück mit Marke", async (p) => {
       await footer(p, "Hilfe");
       const d = p.locator('details[data-hilfe-thema="eingangszentrale"]'); await d.locator(":scope > summary").click(); await p.waitForTimeout(300);
       await d.locator(".hilfe-bild-ziel, .ablauf-link").first().click(); await p.waitForTimeout(900);
-      pruefe(await lage(p), "Startseite › Dokumente › Eingangszentrale");
+      pruefe(await lage(p), "Startseite › Dokumente › Eingang");
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1300);
       const b = await lage(p); return soll(b.hash === "#help" && b.marken >= 1, b);
     });
     await weg("W12 Hilfe → App-Landkarte → Kasten → Hingehen › → Zurück: Karte offen, Stelle markiert", async (p) => {
       await footer(p, "Hilfe");
       await p.locator("[data-app-landkarte-knopf]").click(); await p.waitForTimeout(300);
-      const k = p.locator('[data-landkarte="app"] .lk-kasten', { hasText: /^\s*Eingangszentrale/ }).first(); await k.scrollIntoViewIfNeeded(); await k.click(); await p.waitForTimeout(300);
+      const k = p.locator('[data-landkarte="app"] .lk-kasten', { hasText: /^\s*Eingang/ }).first(); await k.scrollIntoViewIfNeeded(); await k.click(); await p.waitForTimeout(300);
       const h = p.locator('[data-landkarte="app"] [data-karte-info] button', { hasText: "Hingehen" }).first(); await h.scrollIntoViewIfNeeded(); await ruhig(p);
       const y0 = await p.evaluate(() => Math.round(scrollY));
       await h.click(); await p.waitForTimeout(900);
-      pruefe(await lage(p), "Startseite › Dokumente › Eingangszentrale");
+      pruefe(await lage(p), "Startseite › Dokumente › Eingang");
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1500);
       const b = await lage(p);
       const offen = await p.locator("[data-app-landkarte]").getAttribute("data-app-landkarte");
@@ -137,30 +139,30 @@ try {
       return pruefe(await lage(p), "Startseite › Dokumente › Dokumentenbibliothek");
     });
     await weg("W15 Dokumente → Sicherheit gescrollt: Pfad bleibt sichtbar; Glied „Dokumente“ → Zurück an dieselbe Stelle", async (p) => {
-      await menue(p, "Dokumente", "Sicherheit & lokaler Tresor");
+      await menue(p, "Dokumente", "Tresor & Backup");
       await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight * 0.5)); await p.waitForTimeout(300);
       const a = await lage(p); soll(a.pfadImBild && a.y > 500, { ...a, grund: "Pfad nicht im Bild" });
       await p.locator(".breadcrumb [data-pfad-bereich]").click(); await p.waitForTimeout(700);
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1300);
       const b = await lage(p); return soll(b.hash === "#security" && Math.abs(b.y - a.y) < 300, { vorher: a.y, nachher: b.y });
     });
-    await weg("W16 Fußzeile Gesamtes Verzeichnis → Eingangszentrale", async (p) => {
+    await weg("W16 Fußzeile Gesamtes Verzeichnis → Eingang", async (p) => {
       await footer(p, "Gesamtes Verzeichnis");
       pruefe(await lage(p), "Startseite › Dokumente › Gesamtes Verzeichnis");
-      const b = p.locator("main button", { hasText: "Eingangszentrale" }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800);
-      return pruefe(await lage(p), "Startseite › Dokumente › Eingangszentrale");
+      const b = p.locator("main button", { hasText: "Eingang" }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800);
+      return pruefe(await lage(p), "Startseite › Dokumente › Eingang");
     });
     await weg("W17 Kopf „Mein Kalender“: „Mein Kalender“ ist das letzte Glied, Pfad im Bild", async (p) => {
       if (handy && !(await p.locator("[data-mein-kalender-knopf]").isVisible())) await p.locator("[data-kopf-auf]").click();
       await p.locator("[data-mein-kalender-knopf]").click(); await p.waitForTimeout(900);
       const a = await lage(p); return pruefe(a, "Startseite › Termine & Aufgaben › Fristen und Aufgaben › Mein Kalender", a.pfadImBild);
     });
-    await weg("W18 Eingangszentrale gescrollt → Seitenleiste Startseite → Zurück an dieselbe Stelle", async (p) => {
-      await footer(p, "Eingangszentrale"); await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(300);
+    await weg("W18 Eingang gescrollt → Seitenleiste Startseite → Zurück an dieselbe Stelle", async (p) => {
+      await footer(p, "Eingang"); await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(300);
       await p.locator(".seitenleiste-griff").click(); await p.waitForTimeout(200);
       await p.locator('[data-leiste="start"]').click(); await p.waitForTimeout(800);
       await p.locator(".seitenleiste-griff").click(); await p.locator('[data-leiste="zurueck"]').click(); await p.waitForTimeout(1300);
-      const b = await lage(p); return pruefe(b, "Startseite › Dokumente › Eingangszentrale", Math.abs(b.y - 900) < 120);
+      const b = await lage(p); return pruefe(b, "Startseite › Dokumente › Eingang", Math.abs(b.y - 900) < 120);
     });
     await step(`${geraet}: Pfad stimmt für mindestens 10 der Wege`, async () => soll(gestimmt >= 10, `${gestimmt} Wege`) && `${gestimmt} von 19 Wegen`);
   }

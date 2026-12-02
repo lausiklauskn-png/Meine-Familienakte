@@ -1,5 +1,5 @@
 // E-Mail in der Akte (Klaus 30.11.2026): das Postfach von Private Brain Pro (public/apps/pb-mail, Pin) im Vollbild; „In die Akte“
-// legt die Mail als .eml in die Eingangszentrale. Mail-Technik ProMail gestellt; Adressen erfunden.
+// legt die Mail als .eml in den Eingang. Mail-Technik ProMail gestellt; Adressen erfunden.
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors } from "./_harness.mjs";
 
@@ -46,7 +46,7 @@ try {
     const katalog = await f.locator('[data-live-text="catalogOne"]:visible, [data-live-text="catalog"]:visible').count();
     return soll(ordner && ki && katalog === 0, { ordner, ki, katalog }) && "drei Bereiche, KI da, kein Katalog";
   });
-  await step("„In die Akte“ legt die Mail als .eml in die Eingangszentrale", async () => {
+  await step("„In die Akte“ legt die Mail als .eml in den Eingang", async () => {
     await f.locator('.live-mail [data-live-uid="7"] input[type=checkbox], .live-mail input[type=checkbox]').first().check();
     const knopf = f.locator('.live-mail [data-native-selection="familienakte"]');
     soll((await knopf.getAttribute("aria-label")) === "In die Akte", "Beschriftung");

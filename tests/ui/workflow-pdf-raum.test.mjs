@@ -31,7 +31,7 @@ try {
     await sammle(await navigator.storage.getDirectory()); return out;
   });
   await page.goto(app.base, { waitUntil: 'networkidle' }); await ready(page);
-  await footer(page, 'Eingangszentrale');
+  await footer(page, 'Eingang');
   await page.locator('.central-intake input[type=file]:not([accept])').setInputFiles([FORM]);
   await page.locator('.intake-queue-item', { hasText: 'Garantiebeleg' }).first().locator('button', { hasText: 'Zuordnung prüfen' }).click();
   await page.locator('.intake-modal button[type=submit]').click();

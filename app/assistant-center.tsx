@@ -112,7 +112,7 @@ export function AssistantCenter({ records, relations, documents, initialCaseId, 
 
   const save = async (status: "Entwurf" | "Versandbereit" | "Versendet") => {
     if (!analysis || !confirmed) return onNotice({ kind: "info", text: "Bitte bestätige zuerst Inhalt, Empfänger und Zuordnung." });
-    if (!vaultReady) return onNotice({ kind: "info", text: "Bitte zuerst den lokalen Datentresor verbinden." });
+    if (!vaultReady) return onNotice({ kind: "info", text: "Bitte zuerst den lokalen Tresor verbinden." });
     setBusy(true);
     try {
       await onSaveCorrespondence({ status, kind, recipient, subject, body, caseId: analysis.caseId, documentIds: analysis.sourceDocumentIds, sentAt: status === "Versendet" ? new Date().toISOString() : null });

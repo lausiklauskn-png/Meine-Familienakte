@@ -1,4 +1,4 @@
-// Stufe C (Plan Pseudonymisieren): Profile für die Maske im Pro-Tresor (gestellt). Profilseite im Sicherheitscenter: selbst
+// Stufe C (Plan Pseudonymisieren): Profile für die Maske im Pro-Tresor (gestellt). Profilseite unter „Tresor & Backup“: selbst
 // anlegen, Schreibweise, Nummer nur als Fingerabdruck (gespeicherter Text ohne die Nummer), Regel umschalten, aus einer anderen
 // Pro-App übernehmen. Pseudo-Fenster: Profil wirkt (fester Platzhalter, Großschreibung, Nummer ohne Feldwort), „Korrigieren“
 // merkt ins Profil und rechnet neu, kein Netzaufruf. Alle Namen und Nummern erfunden.
@@ -35,7 +35,7 @@ try {
   const karte = page.locator("[data-maske-profile]");
   const letzter = () => page.evaluate(() => { const g = window.__profil.geschrieben; return g[g.length - 1] || ""; });
 
-  await step("Profilseite im Sicherheitscenter: Pro-Tresor, Schloss-Zeile, drei Wege", async () => {
+  await step("Profilseite unter „Tresor & Backup“: Pro-Tresor, Schloss-Zeile, drei Wege", async () => {
     await karte.waitFor();
     const r = { ort: await karte.getAttribute("data-maske-profile"), text: await karte.innerText() };
     return soll(r.ort === "tresor" && /verlassen dieses Gerät nie/.test(r.text) && /Selbst anlegen/.test(r.text) && /Aus meiner Akte vorschlagen/.test(r.text) && /anderen Pro-App übernehmen \(1\)/.test(r.text), r);

@@ -27,13 +27,13 @@ async function fensterZu(page, ms = 120000) {
 const einlesenFertig = async (page) => { const v = page.locator("[data-paket-vorschau]"); await v.waitFor({ timeout: 60000 }); return v; };
 try {
   const a = await geraet(); let vorher, paket, personId;
-  await step("Gerät 1: Karte „Paket per Teilen“ im Sicherheitscenter, noch kein Partner", async () => {
+  await step("Gerät 1: Karte „Paket per Teilen“ unter „Tresor & Backup“, noch kein Partner", async () => {
     await a.page.goto(app.base, { waitUntil: "networkidle" }); await ready(a.page); await vaultFixture(a.page);
     await a.page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
     await a.page.reload({ waitUntil: "networkidle" }); await ready(a.page); await vaultFixture(a.page);
     vorher = await zaehlen(a.page);
     personId = await a.page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return d.records.find((r) => r.recordType === "person").id; });
-    await footer(a.page, "Sicherheitscenter");
+    await footer(a.page, "Tresor & Backup");
     const karte = a.page.locator("[data-paket-karte]"); await karte.waitFor();
     return soll((await karte.getAttribute("data-paket-karte")) === "0", "Partner vorhanden") && `${vorher.dokumente} Dokumente, ${vorher.eintraege} Einträge`;
   });
@@ -66,7 +66,7 @@ try {
   await step("Gerät 2 (leer): falsches Passwort abgewiesen, richtiges liest alles ein – Einträge und Originale stimmen", async () => {
     await b.page.goto(app.base, { waitUntil: "networkidle" }); await b.page.waitForSelector(".site-brand-version", { timeout: 120000 }); await vaultFixture(b.page);
     soll((await zaehlen(b.page)).dokumente === 0, "Gerät 2 nicht leer");
-    await footer(b.page, "Sicherheitscenter");
+    await footer(b.page, "Tresor & Backup");
     const k = b.page.locator("[data-meine-geraete]"); await k.waitFor();
     await k.locator('[data-geraet-art="Tablet"]').click(); await k.locator("[data-geraet-zusatz]").fill("im Wohnzimmer"); await k.locator("[data-geraet-speichern]").click();
     soll(await k.locator("[data-geraet-name]").innerText() === "Tablet im Wohnzimmer", "Name mit Zusatz");

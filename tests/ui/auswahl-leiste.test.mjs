@@ -80,8 +80,8 @@ try {
     const r = (await register()).relations.filter((x) => x.fromId === ids.c && x.toId === ids.person && x.relationType === "betrifft");
     return soll(optionen.some((o) => /Mila Sonnenweg/.test(o)) && !optionen.some((o) => o.includes(ids.person)) && r.length === 1, { optionen, r: r.length });
   });
-  await step("Eingangszentrale nutzt dieselbe Leiste", async () => {
-    await footer(page, "Eingangszentrale");
+  await step("Eingang nutzt dieselbe Leiste", async () => {
+    await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([{ name: "Notiz_Ahornweg.txt", mimeType: "text/plain", buffer: Buffer.from("Notiz Ahornweg (erfunden)") }]);
     const l = page.locator('[data-auswahl-leiste="Eingänge"]'); await l.waitFor();
     return soll(await l.locator("[data-auswahl-alle]").count() === 1, "keine gemeinsame Leiste");

@@ -24,14 +24,14 @@ async function rows() { return page.evaluate(() => new Promise((resolve, reject)
     t.oncomplete = async () => { db.close(); resolve({ rows: e.result, files: await Promise.all(f.result.map(async x => ({ id: x.id, name: x.file.name, text: await x.file.text() }))) }); }; t.onabort = () => reject(t.error); };
 })); }
 async function open() {
-  await footer(page, "Eingangszentrale");
+  await footer(page, "Eingang");
   await page.locator(".intake-queue-item", { hasText: "Fremde Einordnungsvorschläge" }).getByRole("button", { name: "Zuordnung prüfen", exact: true }).click();
   await page.locator("[data-uebergabe-vorschlag]").waitFor();
 }
 try {
   await start(); await ready(page);
   await step("Metadaten: Auswahl speichert Originale und Vorschläge getrennt von der Akte", async () => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([file, companion]);
     await page.getByText("Fremde Einordnungsvorschläge", { exact: false }).waitFor();
     const r = await rows(); assert.equal(r.rows.length, 2); assert.equal(r.rows.filter(x => x.savedDocumentId).length, 0);

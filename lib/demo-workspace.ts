@@ -18,7 +18,7 @@ export async function resetDemoStorage() {
   const prefix = "Familienakte-Demo-v1:";
   if (typeof navigator.storage?.getDirectory === "function") {
     const root = await navigator.storage.getDirectory();
-    try { await root.removeEntry(`${prefix}Browser-Datentresor`, { recursive: true }); }
+    try { await root.removeEntry(`${prefix}Browser-Tresor`, { recursive: true }); }
     catch (error) { if (!(error instanceof DOMException) || error.name !== "NotFoundError") throw error; }
   }
   for (const name of ["mmi-local-vault", "mmi-browser-dateien", "FamilienakteStapel1", "FamilienakteBedeutung1"]) {

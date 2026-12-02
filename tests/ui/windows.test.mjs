@@ -1,5 +1,5 @@
 // Windows-Hülle (gestellte Tauri-Brücke): Internetschalter über localStorage, Diktat über SAPI, Startdateien
-// („Öffnen mit“) in die Eingangszentrale, Update-Prüfung über die Versionszeile (nur bei Internet an).
+// („Öffnen mit“) in den Eingang, Update-Prüfung über die Versionszeile (nur bei Internet an).
 import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors } from "./_harness.mjs";
 import { tauriStub } from "./_tauri-stub.mjs";
 
@@ -49,7 +49,7 @@ try {
     if (nachher !== vorher || await page.locator(".familienakte-hinweis button:not(.familienakte-hinweis-zu):not([hidden])").count()) throw new Error("trotzdem Laden angeboten");
     return "abgewiesen";
   });
-  await step("„Öffnen mit“: eine zweite Instanz reicht die Datei weiter, sie landet in der Eingangszentrale", async () => {
+  await step("„Öffnen mit“: eine zweite Instanz reicht die Datei weiter, sie landet im Eingang", async () => {
     await page.evaluate(() => window.__tauriEmit("familienakte:startdateien", { dateien: [{ name: "Garantiebeleg_Velotrix.txt", size: 20, data: btoa("Fahrradkauf Velotrix, erfunden") }] }));
     await page.waitForFunction(() => /1 Eingang wurde erkannt/.test(document.body.innerText) && document.querySelectorAll(".queue-title-row").length >= 1, null, { timeout: 15000 });
     return (await page.locator(".queue-title-row").first().innerText()).split("\n")[0];

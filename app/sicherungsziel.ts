@@ -1,4 +1,4 @@
-/** Gerätetest 02.12.2026 (Klaus: „Gleich hin, ablegen, fertig“): der Ordner für die Vollsicherung wird beim ersten Mal
+/** Gerätetest 02.12.2026 (Klaus: „Gleich hin, ablegen, fertig“): der Ordner für das Backup wird beim ersten Mal
  *  gewählt und gemerkt (Android/Windows: dauerhafte Freigabe; Browser: Ordner-Handle). Danach gehen Sicherung und
  *  „Wiederherstellung testen“ ohne Ordnerwahl dorthin; „Anderen Ordner wählen“ wechselt ihn. */
 import { gemerktenOrdnerOeffnen, ortMerken } from "./laufwerk";

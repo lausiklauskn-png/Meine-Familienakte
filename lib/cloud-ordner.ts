@@ -1,5 +1,5 @@
 /** 2.28.65 (Startbrief 11.11.2026, Punkte 3 und 4): Cloud-Ordner hereinholen – reine Regeln ohne Dateizugriff.
- *  Der Ordner wird nur gelesen. Was neu oder geändert ist, wird als Kopie in die Eingangszentrale gelegt; der Ordner ist
+ *  Der Ordner wird nur gelesen. Was neu oder geändert ist, wird als Kopie in den Eingang gelegt; der Ordner ist
  *  danach nur noch Herkunft („OneDrive › Auto › Versicherung“). Pakete vom Handy (Familienakte-Paket_….fav) gehen nicht in
  *  den Eingang, sondern zum Paket-Einlesen (Zusammenführen, nichts wird gelöscht). */
 
@@ -39,7 +39,7 @@ export function herkunft(ordnerName: string, pfad: string): string {
   return [ordnerName, ...teile].join(" › ");
 }
 
-/** Hinweis an der Karte in der Eingangszentrale. */
+/** Hinweis an der Karte im Eingang. */
 export function hinweisFuer(ordnerName: string, g: Gefunden, geaendert: boolean): string {
   return `Aus dem Cloud-Ordner: ${herkunft(ordnerName, g.pfad)}${geaendert ? ` · neue Fassung von „${g.name}“ – die bisherige bleibt in der Akte` : ""}`;
 }

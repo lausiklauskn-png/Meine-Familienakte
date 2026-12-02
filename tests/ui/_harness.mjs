@@ -21,7 +21,12 @@ export function fail(name, detail = "") { rot++; rote.push(name); console.log(`�
 export function check(cond, name, detail = "") { (cond ? ok : fail)(name, detail); return !!cond; }
 // Browser-Diktat braucht seit dem Internetschalter (PR #10, Standard aus) ein eingeschaltetes Internet.
 export async function internetAn(page) {
+  // Kopfleiste (2.28.95): am Handy steht der Internet-Schalter hinter dem Pfeil – dann kurz das Menü öffnen und wieder schließen.
+  await page.waitForSelector(".kopfleiste", { timeout: 120000 }).catch(() => {});
+  const zu = (await page.locator(".netz-schalter").count()) === 0;
+  if (zu) { await page.click("[data-kopf-auf]"); await page.waitForSelector(".netz-schalter"); }
   if ((await page.getAttribute(".netz-schalter", "data-netz")) === "aus") { await page.click(".netz-schalter"); await page.waitForSelector('.netz-schalter[data-netz="an"]'); }
+  if (zu) await page.click("[data-kopf-zu]").catch(() => {});
 }
 export async function step(name, fn) {
   try { const r = await fn(); if (r === false) fail(name); else ok(name, typeof r === "string" ? r : ""); return r; }
@@ -94,7 +99,7 @@ export const ready = async (page) => {
 let aufgeklapptLassen = false;
 /** Für Proben, die den Zustand „ab Werk zu“ prüfen. */
 export function karten_ab_werk() { aufgeklapptLassen = true; }
-export const KLAPP_IDS = ["erste-schritte", "tresor", "eingang", "heute", "familie-stamm"];
+export const KLAPP_IDS = ["erste-schritte", "eingang", "heute", "familie-stamm"];
 export async function allesAufklappen(page) {
   await page.evaluate((ids) => {
     try { const alt = JSON.parse(localStorage.getItem("fa_klapp") || "{}"); localStorage.setItem("fa_klapp", JSON.stringify({ ...alt, ...Object.fromEntries(ids.map((id) => [id, true])) })); } catch { /* egal */ }
@@ -109,7 +114,7 @@ export async function openMenu(page, navIndex, itemText) {
   await page.locator(".mega-menu button", { hasText: itemText }).first().click();
   await page.waitForTimeout(400);
 }
-/** Fußzeilen-Verzeichnis („Cockpit“, „Dokumentenbibliothek“, „Eingangszentrale“, „Sicherheitscenter“, „Hilfe“ …). */
+/** Fußzeilen-Verzeichnis („Cockpit“, „Dokumentenbibliothek“, „Eingang“, „Tresor & Backup“, „Hilfe“ …). */
 // Wartet, bis das sanfte Rollen (go() rollt nach oben mit behavior: smooth) zur Ruhe gekommen ist – sonst meldet
 // Playwright „Element is outside of the viewport“, wenn der Knopf während der Animation wegrutscht (Wackler in der CI).
 export async function ruhig(page, maxMs = 2000) {
@@ -129,9 +134,9 @@ export function collectErrors(page) {
   return errors;
 }
 
-/** Stufe B: „Vollständige Sicherung erstellen“ öffnet erst die Wahl verschlüsselt/lesbar. Klickt den Knopf und wählt. */
+/** Stufe B: „Backup erstellen“ öffnet erst die Wahl verschlüsselt/lesbar. Klickt den Knopf und wählt. */
 export async function vollsicherungStarten(page, art = "lesbar", passwort = "") {
-  await page.locator("button", { hasText: "Vollständige Sicherung erstellen" }).click();
+  await page.locator("button", { hasText: "Backup erstellen" }).click();
   const dialog = page.locator("[data-sicherung-anlegen]");
   await dialog.waitFor({ timeout: 10000 });
   await dialog.locator(`[data-sicherung-art="${art}"] input`).check();

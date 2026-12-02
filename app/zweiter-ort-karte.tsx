@@ -1,4 +1,4 @@
-/** 2.28.65 (Startbrief 11.11.2026): Karte „Sicherung an einem zweiten Ort“ auf der Sicherheitsseite.
+/** 2.28.65 (Startbrief 11.11.2026): Karte „Auto-Backup“ auf der Sicherheitsseite.
  *  Gestaltung nach Klaus: je Entscheidung ein Block mit Überschrift, Zustand in einer Zeile und nur seinen Knöpfen,
  *  Wahlen als getrennte Felder, höchstens ein Hauptknopf je Block, Seltenes hinter „Mehr“, Erklärungen hinter dem „?“.
  *  Am Handy untereinander, am PC nebeneinander (CSS .entscheid-bloecke). */
@@ -74,7 +74,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
 
   const fehler = (e: unknown, text: string) => { if ((e as DOMException)?.name !== "AbortError") onNotice({ kind: "error", text: e instanceof Error ? e.message : text }); };
   const sichern = async (zz: ZweiterOrt) => {
-    if (!akte) { onNotice({ kind: "error", text: "Bitte zuerst den Datentresor verbinden." }); return; }
+    if (!akte) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
     onBusy(true); onNotice({ kind: "info", laeuft: true, text: "Sicherung läuft: jede Datei wird geschrieben, zurückgelesen und per Prüfsumme bestätigt." });
     try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.() }); if (r) onNotice({ kind: r.zweit.ok ? "success" : "error", text: ergebnisText(r, zz.name) }); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
     catch (e) { fehler(e, "Die Sicherung ist nicht gelungen."); }
@@ -85,7 +85,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     try {
       const r = await zweiterOrtEinrichten({ handle, verschluesselt: art === "verschluesselt", passwort, modus, appVersion });
       await laden();
-      onNotice({ kind: "success", text: `Zweiter Ort „${r.ort.name}“ eingerichtet.${r.synchronHinweis ? ` ${r.synchronHinweis}` : ""} Die erste Sicherung startet jetzt.` });
+      onNotice({ kind: "success", text: `Auto-Backup „${r.ort.name}“ eingerichtet.${r.synchronHinweis ? ` ${r.synchronHinweis}` : ""} Die erste Sicherung startet jetzt.` });
       if (r.notfall) setNotfall({ notfall: r.notfall, ordner: r.ort.name, erstellt: r.ort.angelegt });
       onBusy(false);
       await sichern(r.ort);
@@ -122,13 +122,13 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   };
   const beenden = async () => {
     if (!window.confirm("Zweiten Ort beenden? Die Sicherungen dort bleiben liegen; dieses Gerät sichert nur nicht mehr dorthin.")) return;
-    await zweiterOrtBeenden(); await laden(); onNotice({ kind: "info", text: "Zweiter Ort beendet. Die Sicherungen dort bleiben erhalten." });
+    await zweiterOrtBeenden(); await laden(); onNotice({ kind: "info", text: "Auto-Backup beendet. Die Sicherungen dort bleiben erhalten." });
   };
 
   const satz = zustandSatz({ eingerichtet: Boolean(z), name: z?.name, letzte: z?.letzte || null, letzteGelungen: z?.letzteGelungen || null, jetzt: Date.now() });
   const fehlerZustand = Boolean(z?.letzte && !z.letzte.ok);
   return <article className="card security-action-card zweiter-ort-karte" data-zweiter-ort data-hilfe-ziel="zweiter-ort">
-    <div className="security-card-heading"><h2>Sicherung an einem zweiten Ort</h2><InfoPopover label="Sicherung an einem zweiten Ort erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
+    <div className="security-card-heading"><h2>Auto-Backup</h2><InfoPopover label="Auto-Backup erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
     <p className="fine-print">Von selbst, wenn sich etwas geändert hat – und auf Knopf.</p>
     {!kann.ordner ? <p className="sync-message warning" data-zweiter-ort-nicht-hier>{kann.satz}</p> : <div className="entscheid-bloecke">
       <section className="entscheid-block" data-block="wo">

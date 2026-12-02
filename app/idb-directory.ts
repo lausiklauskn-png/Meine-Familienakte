@@ -1,8 +1,8 @@
 import { workspaceName } from "../lib/demo-workspace.ts";
-// Datentresor-Ordner auf Basis von IndexedDB.
+// Tresor-Ordner auf Basis von IndexedDB.
 // Wird verwendet, wenn der Browser keinen beschreibbaren Dateispeicher (OPFS mit createWritable)
 // anbietet – etwa ältere Safari-Versionen auf iPhone/iPad oder eingebettete Seiten.
-// Bildet genau die Teile der File-System-Access-API nach, die der Datentresor benutzt.
+// Bildet genau die Teile der File-System-Access-API nach, die der Tresor benutzt.
 
 const DB_NAME = "mmi-browser-dateien";
 const STORE = "eintraege";
@@ -203,7 +203,7 @@ function guessType(name: string) {
   return ({ pdf: "application/pdf", json: "application/json", txt: "text/plain", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", csv: "text/csv", html: "text/html" } as Record<string, string>)[extension] || "";
 }
 
-/** Wurzelordner des IndexedDB-Datentresors. */
+/** Wurzelordner des IndexedDB-Tresors. */
 export async function idbRootDirectory(name: string): Promise<FileSystemDirectoryHandle> {
   const path = `/${name}`;
   if (!(await getEntry(path))) await putEntry({ path, parent: "", name, kind: "directory", lastModified: Date.now() });

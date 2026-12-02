@@ -55,17 +55,19 @@ try {
       return soll(m.hash === "#reminders" && m.imBild && m.markiert && ohneHochRunter(m), m);
     });
 
-    await step(`${geraet}: U6/U10 Startseite „Nächste Aufgabe“ → Aufgabe öffnet in „Fristen und Aufgaben“, nicht im Cockpit`, async () => {
+    await step(`${geraet}: U6/U10 Startseite Kasten „Termine & Fristen“ → Aufgabe öffnet in „Fristen und Aufgaben“, nicht im Cockpit`, async () => {
       await start();
-      const knopf = page.locator('main [data-hero-ziel="aufgabe"]').first();
+      if (!(await page.locator("main [data-ak-termin]").count())) await page.locator('main [data-ak="kal"]').click(); // Plan 02.12. P5: Kasten „Termine & Fristen“
+      const knopf = page.locator('main [data-ak-termin][data-ak-art="task"]').first();
       const m = await springe(page, knopf, "main .schedule-item.zurueck-hier");
       return soll(m.hash === "#reminders" && m.imBild && m.markiert, m);
     });
 
-    await step(`${geraet}: U11 Kopf-Kasten „Nächste Frist“ öffnet genau diese Frist`, async () => {
+    await step(`${geraet}: U11 Kasten „Termine & Fristen“: eine Frist öffnet genau diese Frist`, async () => {
       await start();
-      const knopf = page.locator('main [data-hero-ziel="frist"]');
-      const titel = (await knopf.locator("strong").innerText()).trim();
+      if (!(await page.locator("main [data-ak-termin]").count())) await page.locator('main [data-ak="kal"]').click();
+      const knopf = page.locator('main [data-ak-termin][data-ak-art="deadline"]').first();
+      const titel = (await knopf.locator(".ak-titel").innerText()).trim();
       const m = await springe(page, knopf, "main .schedule-item.zurueck-hier");
       const zeile = await page.locator("main .schedule-item.zurueck-hier").innerText().catch(() => "");
       return soll(m.hash === "#reminders" && m.imBild && zeile.includes(titel.slice(0, 12)), { m, titel });
@@ -128,8 +130,8 @@ try {
       return soll(links.length > 0 && roh.length === 0, { links: links.slice(0, 6), roh });
     });
 
-    await step(`${geraet}: U8 Eingangszentrale – Zähler mit 0 sind kein Knopf`, async () => {
-      await footer(page, "Eingangszentrale");
+    await step(`${geraet}: U8 Eingang – Zähler mit 0 sind kein Knopf`, async () => {
+      await footer(page, "Eingang");
       const knoepfe = await page.locator(".queue-summary button").count();
       const leer = await page.locator(".queue-summary [data-eingang-filter-leer]").count();
       return soll(knoepfe + leer === 3 && leer >= 1, { knoepfe, leer });

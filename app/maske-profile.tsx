@@ -1,5 +1,5 @@
 "use client";
-// Profilseite „Profile für die Maske“ im Sicherheitscenter (Plan Pseudonymisieren, Stufe C; Vorschau
+// Profilseite „Profile für die Maske“ unter „Tresor & Backup“ (Plan Pseudonymisieren, Stufe C; Vorschau
 // docs/vorschau/maske-profile-stufe-c.html). Ich · Familie · Kontakte · Stellen, verknüpft mit der Akte, Schreibweisen,
 // Nummern nur als Fingerabdruck, „immer verdecken“/„darf bleiben“, Übernehmen aus anderer Pro-App oder selbst anlegen.
 import { useMemo, useState } from "react";

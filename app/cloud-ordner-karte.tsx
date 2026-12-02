@@ -10,12 +10,12 @@ import { paketKopfLesen } from "./paket";
 import { demoActive } from "../lib/demo-workspace";
 
 type Notice = { kind: "success" | "error" | "info"; text: string; laeuft?: boolean } | null;
-export const CLOUD_HILFE = "Cloud-Ordner hereinholen\n• Die App liest den gewählten Ordner mit allen Unterordnern – sie ändert, verschiebt und löscht dort nichts.\n• **Wird kopiert oder nur verwiesen?** Kopiert: jede neue Datei kommt als Kopie in die Eingangszentrale und nach dem Prüfen in die Akte. Fällt OneDrive weg, fehlt in der Akte nichts.\n• Der Unterordner steht als Herkunft dabei, z. B. „OneDrive › Auto › Versicherung“.\n• Geänderte Datei = neue Fassung; die bisherige bleibt in der Akte. Schon Bekanntes kommt nicht noch einmal.\n• **Warum fehlt eine Datei?** OneDrive hält Dateien oft nur „bei Bedarf“. Ordner im Explorer auf „Immer auf diesem Gerät behalten“ stellen. Was sich nicht lesen lässt, wird gemeldet.\n• **Vom Handy:** Paket teilen → OneDrive-App → in diesen Ordner. Der PC findet das Paket hier und führt es zusammen.\n• „Trennen“ beendet die Verbindung; die Akte behält alles.";
+export const CLOUD_HILFE = "Cloud-Ordner hereinholen\n• Die App liest den gewählten Ordner mit allen Unterordnern – sie ändert, verschiebt und löscht dort nichts.\n• **Wird kopiert oder nur verwiesen?** Kopiert: jede neue Datei kommt als Kopie in den Eingang und nach dem Prüfen in die Akte. Fällt OneDrive weg, fehlt in der Akte nichts.\n• Der Unterordner steht als Herkunft dabei, z. B. „OneDrive › Auto › Versicherung“.\n• Geänderte Datei = neue Fassung; die bisherige bleibt in der Akte. Schon Bekanntes kommt nicht noch einmal.\n• **Warum fehlt eine Datei?** OneDrive hält Dateien oft nur „bei Bedarf“. Ordner im Explorer auf „Immer auf diesem Gerät behalten“ stellen. Was sich nicht lesen lässt, wird gemeldet.\n• **Vom Handy:** Paket teilen → OneDrive-App → in diesen Ordner. Der PC findet das Paket hier und führt es zusammen.\n• „Trennen“ beendet die Verbindung; die Akte behält alles.";
 
 const zeit = (iso?: string | null) => { if (!iso) return "noch nie"; const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }); };
 export function cloudErgebnisText(r: CloudErgebnis, name: string) {
   if (r.nichtErreichbar) return `„${name}“ ist gerade nicht erreichbar (Freigabe fehlt oder Laufwerk nicht da).`;
-  const teile = [r.geholt ? `${r.geholt} Datei${r.geholt === 1 ? "" : "en"} als Kopie in die Eingangszentrale geholt` : "Nichts Neues im Cloud-Ordner"];
+  const teile = [r.geholt ? `${r.geholt} Datei${r.geholt === 1 ? "" : "en"} als Kopie in den Eingang geholt` : "Nichts Neues im Cloud-Ordner"];
   if (r.weitere > 0) teile.push(`${r.weitere} weitere folgen Block für Block`);
   if (r.unlesbar.length) teile.push(`${r.unlesbar.length} ließen sich nicht lesen`);
   if (r.pakete.length) teile.push(`${r.pakete.length} Paket${r.pakete.length === 1 ? "" : "e"} vom Handy warten`);
@@ -83,7 +83,7 @@ export function CloudOrdnerKarte({ aktiv, dokumente, hereinholen, busy, onNotice
   const sperre = busy || laeuft || !aktiv;
   return <article className="card security-action-card cloud-ordner-karte" data-cloud-ordner data-hilfe-ziel="cloud-ordner">
     <div className="security-card-heading"><h2>Cloud-Ordner hereinholen</h2><InfoPopover label="Cloud-Ordner hereinholen erklären" text={CLOUD_HILFE}/></div>
-    <p className="fine-print">Neue Dateien aus einem Ordner (z. B. OneDrive) kommen als Kopie in die Eingangszentrale.</p>
+    <p className="fine-print">Neue Dateien aus einem Ordner (z. B. OneDrive) kommen als Kopie in den Eingang.</p>
     {!geraet.geht ? <p className="sync-message warning" data-cloud-nicht-hier>{geraet.satz}</p> : <section className="entscheid-block" data-block="cloud">
       <h3><Cloud size={17}/> {c ? `„${c.name}“` : "Welcher Ordner?"}</h3>
       <p className="entscheid-zustand" data-cloud-zustand>{c ? `Zuletzt nachgesehen: ${zeit(c.letzteSuche)}${c.wartend ? ` · ${c.wartend} warten noch` : ""}.` : "Noch kein Cloud-Ordner gewählt."}</p>
@@ -92,7 +92,7 @@ export function CloudOrdnerKarte({ aktiv, dokumente, hereinholen, busy, onNotice
       <div className="button-row">{c
         ? <button className="button primary" disabled={sperre} onClick={() => void nachsehen()} data-cloud-nachsehen><RefreshCw size={16}/> {laeuft ? "Sieht nach …" : "Jetzt nachsehen"}</button>
         : <button className="button primary" disabled={sperre} onClick={() => void waehlen()} data-cloud-waehlen><Cloud size={16}/> Ordner wählen …</button>}
-        {c && <button className="button secondary" onClick={onEingang} data-cloud-eingang>Zur Eingangszentrale</button>}</div>
+        {c && <button className="button secondary" onClick={onEingang} data-cloud-eingang>Zum Eingang</button>}</div>
       <details className="pro-tresor-mehr" data-cloud-mehr><summary>Mehr</summary>
         <p className="fine-print">{geraet.satz}</p>
         {c && <><p className="fine-print">Verbunden seit {zeit(c.verbunden)} · {Object.keys(c.bekannt).length} Dateien bekannt.</p>

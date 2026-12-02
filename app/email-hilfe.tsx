@@ -6,7 +6,7 @@ import { KartenLegende, Landkarte, type KartenGruppe, type KartenKante, type Kar
 
 /**
  * Hilfe „E-Mail in die Familienakte“ (Klaus 07.11.2026, Sitzung 3) im Stil der Landkarte (Vorbild Sage-Modul-Topologie):
- * links die Wege hinein als kleine Knöpfe im Container „Mail einfügen“, in der Mitte Eingangszentrale und Prüfung, rechts Akte
+ * links die Wege hinein als kleine Knöpfe im Container „Mail einfügen“, in der Mitte Eingang und Prüfung, rechts Akte
  * und Antworten. Was noch nicht gebaut ist, steht gestrichelt mit „geplant“ (2.28.65: Private Brain, Mail-App und Microsoft gebaut).
  * Wege hinein und Stand kommen aus lib/app-landkarte.ts und lib/app-stand.ts (eine Liste für alle Karten).
  * Die Prüfung soll den Prüfkern aus Workflow PDF nutzen (dateiPruefen in app/wfpdf-kern.ts), keine zweite Fassung.
@@ -16,18 +16,18 @@ export function EmailHilfe({ onEingang, onSchreiben }: { onEingang: () => void; 
     const gruppen: KartenGruppe[] = [
       { id: "mail", titel: "Mail einfügen", wo: "aus der Mail-App oder dem Postfach", spalte: 0, chips: MAIL_WEGE },
       { id: "antwort", titel: "Antworten", wo: "Assistenz › Schreiben / E-Mail", spalte: 5, chips: [
-        { id: "antwort-entwurf", titel: "Entwurf schreiben und prüfen", wo: "Korrespondenzzentrale", ziel: onSchreiben, zielText: "Zur Korrespondenzzentrale", mehr: "Entwurf, Prüf-Haken, dann „In der Mail-App öffnen“ oder „Über Microsoft senden“ (Wahl unter Eingangszentrale › E-Mail). Die App verschickt nie still." },
+        { id: "antwort-entwurf", titel: "Entwurf schreiben und prüfen", wo: "Korrespondenzzentrale", ziel: onSchreiben, zielText: "Zur Korrespondenzzentrale", mehr: "Entwurf, Prüf-Haken, dann „In der Mail-App öffnen“ oder „Über Microsoft senden“ (Wahl unter Eingang › E-Mail). Die App verschickt nie still." },
       ] },
     ];
     const knoten: KartenKnoten[] = [
-      { id: "eingang", titel: "Eingangszentrale", wo: "Dokumente › Eingangszentrale", unter: "alles kommt zuerst hier an · Anhänge einzeln", spalte: 1, mitte: true, ziel: onEingang, zielText: "Zur Eingangszentrale",
+      { id: "eingang", titel: "Eingang", wo: "Dokumente › Eingang", unter: "alles kommt zuerst hier an · Anhänge einzeln", spalte: 1, mitte: true, ziel: onEingang, zielText: "Zum Eingang",
         mehr: "Das Original bleibt unverändert. Doppelte Dateien werden erkannt. Die Mail selbst wird nur als Text gezeigt: kein Skript, keine Bilder aus dem Netz, kein Link öffnet sich von selbst." },
-      { id: "pruefung", titel: "Prüfung jeder Anlage", wo: "in der Eingangszentrale", unter: "Prüfer aus Workflow PDF", spalte: 2,
+      { id: "pruefung", titel: "Prüfung jeder Anlage", wo: "im Eingang", unter: "Prüfer aus Workflow PDF", spalte: 2,
         mehr: "Sucht Skripte und Startaktionen im PDF, eingebettete Dateien, Makros, getarnte Endungen (z. B. „rechnung.pdf.exe“) und Programme. Kein Virenscanner: die App öffnet nichts von selbst und sagt, was sie findet." },
-      { id: "echt", titel: "Echtes PDF, ohne Befund", wo: "Eingangszentrale › Zuordnung", unter: "Text direkt lesen · ohne Workflow PDF", spalte: 3, mehr: "Ein PDF mit Textebene (Amt, Kasse, Praxis) braucht keinen Umweg über Workflow PDF." },
-      { id: "scan", titel: "Scan oder Foto", wo: "Eingangszentrale › Zuordnung", unter: "Texterkennung wie heute", spalte: 3, mehr: "Auf Wunsch vorher in Workflow PDF gerade ziehen." },
-      { id: "befund", titel: "Befund gefunden", wo: "in der Eingangszentrale", unter: "nicht geöffnet · du entscheidest", spalte: 3, warn: true, mehr: "Der Grund steht dabei. Als Datei ablegen (ohne Vorschau) oder weglassen." },
-      { id: "programm", titel: "Programm (.exe, .apk …)", wo: "in der Eingangszentrale", unter: "wird nicht übernommen", spalte: 3, warn: true },
+      { id: "echt", titel: "Echtes PDF, ohne Befund", wo: "Eingang › Zuordnung", unter: "Text direkt lesen · ohne Workflow PDF", spalte: 3, mehr: "Ein PDF mit Textebene (Amt, Kasse, Praxis) braucht keinen Umweg über Workflow PDF." },
+      { id: "scan", titel: "Scan oder Foto", wo: "Eingang › Zuordnung", unter: "Texterkennung wie heute", spalte: 3, mehr: "Auf Wunsch vorher in Workflow PDF gerade ziehen." },
+      { id: "befund", titel: "Befund gefunden", wo: "im Eingang", unter: "nicht geöffnet · du entscheidest", spalte: 3, warn: true, mehr: "Der Grund steht dabei. Als Datei ablegen (ohne Vorschau) oder weglassen." },
+      { id: "programm", titel: "Programm (.exe, .apk …)", wo: "im Eingang", unter: "wird nicht übernommen", spalte: 3, warn: true },
       { id: "akte", titel: "In der Akte", wo: "Gesundheit, Familie, Wohnen …", unter: "Vorschlag, dann ein Tipp · Mail und Anhänge verknüpft", spalte: 4, mitte: true, mehr: "Person, Vorgang, Dokumentart und mögliche Frist werden vorgeschlagen. Eine Frist wird nur nach deinem Ja zur Erinnerung. Speicher wie gewählt." },
       { id: "mailapp", titel: "Mail-App des Geräts", wo: "öffnet sich vorbereitet", unter: "abschicken tust du dort", spalte: 6, mehr: "Empfänger, Betreff, Text und Anlagen werden vorbereitet. Danach fragt die App, ob du abgeschickt hast." },
       { id: "mssend", titel: "Microsoft-Postfach", wo: "nach „Jetzt senden?“", unter: "liegt dann in „Gesendete Elemente“", spalte: 6 },
@@ -54,7 +54,7 @@ export function EmailHilfe({ onEingang, onSchreiben }: { onEingang: () => void; 
         <li><strong>Nichts geht still hinaus.</strong> Gesendet wird nur auf deinen Befehl.</li>
         <li><strong>Keine Virenprüfung.</strong> Die App öffnet keine Anlage von selbst. Prüfen kann der Stapel auf Wahl.</li>
         <li><strong>Gesundheit im Betreff</strong> lieber neutral halten; E-Mails sind unterwegs nicht verschlüsselt – die App meldet solche Wörter.</li>
-        <li><strong>Wege wählen</strong> unter Eingangszentrale › E-Mail: Private Brain Pro (empfohlen), Teilen, Microsoft; hinaus über die Mail-App oder Microsoft.</li>
+        <li><strong>Wege wählen</strong> unter Eingang › E-Mail: Private Brain Pro (empfohlen), Teilen, Microsoft; hinaus über die Mail-App oder Microsoft.</li>
       </ul>
     </div>
   </details>;

@@ -1,5 +1,6 @@
 import { hierZumZiel } from "./sprung";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Maximize2, Minimize2, NotebookPen, Plus, X } from "lucide-react";
+import { isMemoryRecord, memoryData } from "../lib/family-memory";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { GlockenEinstellung, GlockenSchalter, glockeEinschalten } from "./app-glocke";
@@ -16,46 +17,62 @@ import { InfoPopover, VoiceInput } from "./ui-controls";
 import { handyBesitzerSetzen, useHandyBesitzer } from "./handy-besitzer";
 import { stammLesen } from "../lib/familie-stamm";
 import { familienFelder, gehoertMir, personFarbe, terminStand, ueberschneidungen } from "../lib/kalender-familie";
+import { FarbWahl } from "./farb-wahl";
+import { ANSICHTEN, bisTag, farbWert, imRaum, istAnsicht, kw, montagVon, plusTage, schritt, tageZwischenEin, wochenBalken, zeitraum, type Ansicht } from "../lib/kalender-ansicht";
 
 /** Öffnet „Mein Kalender“ an einem Tag (z. B. nach dem Speichern einer Notiz mit Erinnerung). */
 export const MEIN_KALENDER_OEFFNEN = "familienakte:mein-kalender";
 /** id: Eintrag aufklappen und kurz markieren (U14, z. B. „Ansehen“ an der App-Glocke). */
-export function meinKalenderOeffnen(tag?: string, id?: string) { window.dispatchEvent(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: { tag, id } })); }
+/** `alle`: Liste aller offenen Einträge statt des Zeitraums (Sprung aus „Alle … im Kalender ansehen“, Plan Private Akte 15b). */
+// Ein Sprung, der vor dem Aufbau des Kalenders kommt (Seitenwechsel), wird gemerkt und beim Aufbau nachgeholt – kein Zeitgeber nötig.
+let wartend: { tag?: string; id?: string; alle?: boolean } | null = null;
+export function meinKalenderOeffnen(tag?: string, id?: string, alle = false) { wartend = { tag, id, alle }; window.dispatchEvent(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: { tag, id, alle } })); }
 
 const HILFE = "• Alle offenen Fristen und Aufgaben nach Tag, mit Uhrzeit und Erinnerung.\n• Tag antippen, „+ Eintrag“: Titel einsprechen oder tippen, Uhrzeit, Erinnerung.\n• ✓: erledigt (mit „Rückgängig“). Stift: Tag, Uhrzeit, Erinnerung oder Kalender ändern.\n• Die Erinnerung gehört zur Aufgabe: eine Zeile je Aufgabe, mit allen Erinnerungszeiten.\n• Ist ein Kalender verbunden, stehen die Einträge auch dort und erinnern über das Handy.\n• App-Glocke: ab Werk an, solange kein Kalender verbunden ist; geht beim Speichern einer Erinnerung von selbst an. Läutet in der App; in der Android-App kommt zusätzlich eine Benachrichtigung, auch wenn die App zu ist (Android kann sie um einige Minuten verschieben).\n• Ausschalten: Knopf „App-Glocke an“ antippen.";
 const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const tagSchluessel = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const offen = (r: FamilyRecordUnion) => !["erledigt", "zurückgestellt", "archiviert"].includes(r.status);
 
-type Eintrag = { record: FamilyRecordUnion; tag: string; zeit: string; titel: string; erinnerungen: ErinnerungsWahl[] | null; imKalender: boolean; eingetragen: boolean; frei?: boolean };
+type Eintrag = { record: FamilyRecordUnion; tag: string; bis: string; zeit: string; endeZeit: string; titel: string; farbe: string; erinnerungen: ErinnerungsWahl[] | null; imKalender: boolean; eingetragen: boolean; frei?: boolean };
 
 function eintraege(records: FamilyRecordUnion[], relations: FamilyRelation[] = [], ich: string | null = null): Eintrag[] {
   return records.filter((r) => istTermin(r) && offen(r) && gehoertMir(r, relations, ich) && /^\d{4}-\d{2}-\d{2}/.test(String((r.data as { dueAt?: string }).dueAt || "")))
     .map((r) => {
-      const k = kalenderFelder(r);
-      return { record: r, tag: String((r.data as { dueAt: string }).dueAt).slice(0, 10), zeit: k.dueTime || "", titel: (r.data as { title: string }).title, erinnerungen: Array.isArray(k.erinnerungen) ? k.erinnerungen : null, imKalender: k.kalenderEintragen === true, eingetragen: (k.kalender || []).length > 0 };
+      const k = kalenderFelder(r); const tag = String((r.data as { dueAt: string }).dueAt).slice(0, 10);
+      return { record: r, tag, bis: bisTag(tag, k.bisTag), zeit: k.dueTime || "", endeZeit: k.endeZeit || "", titel: (r.data as { title: string }).title, farbe: farbWert(k.farbe, r.recordType === "deadline" ? "frist" : "aufgabe"), erinnerungen: Array.isArray(k.erinnerungen) ? k.erinnerungen : null, imKalender: k.kalenderEintragen === true, eingetragen: (k.kalender || []).length > 0 };
     })
     // Freie Erinnerungen (ohne Aufgabe) stehen an ihrem Tag mit 🔔 – dieselbe Antwort wie in der Fristenliste (U4).
     .concat(records.filter((r) => r.recordType === "reminder" && offen(r) && /^\d{4}-\d{2}-\d{2}/.test(String((r.data as { remindAt?: string }).remindAt || "")))
-      .map((r) => { const at = String((r.data as { remindAt: string }).remindAt); return { record: r, tag: at.slice(0, 10), zeit: at.slice(11, 16), titel: (r.data as { title: string }).title, erinnerungen: null, imKalender: false, eingetragen: false, frei: true }; }))
+      .map((r) => { const at = String((r.data as { remindAt: string }).remindAt); return { record: r, tag: at.slice(0, 10), bis: at.slice(0, 10), zeit: at.slice(11, 16), endeZeit: "", titel: (r.data as { title: string }).title, farbe: farbWert(null, "erinnerung"), erinnerungen: null, imKalender: false, eingetragen: false, frei: true }; }))
     .sort((a, b) => `${a.tag}${a.zeit || "99"}`.localeCompare(`${b.tag}${b.zeit || "99"}`));
 }
+const ANSICHT_SPEICHER = "familienakte-kalender-ansicht-v1";
+const ansichtLesen = (): Ansicht => { try { const a = localStorage.getItem(ANSICHT_SPEICHER); return istAnsicht(a) ? a : "monat"; } catch { return "monat"; } };
+const minuten = (z: string) => { const [h, m] = z.split(":").map(Number); return h * 60 + (m || 0); };
+const kurzTag = (t: string) => new Date(`${t}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
 
 /**
- * „Mein Kalender“ (Klaus 2026-11-05): alle offenen Fristen und Aufgaben als Monat und Tagesliste, mit Uhrzeit und Erinnerung,
- * direkt änderbar; neue Einträge an einem Tag, auf Wunsch eingesprochen. Mit verbundenem Kalender gehen sie dorthin
- * (gleiche Daten, gleicher Abgleich); die App-Glocke läutet zu denselben Zeiten.
+ * „Mein Kalender“ (Klaus 2026-11-05; Ansichten 02.12.2026): alle offenen Fristen und Aufgaben, wählbar als Tag, Woche, 2 oder 3 Wochen,
+ * Monat oder Jahr; darunter immer die Einträge genau des gezeigten Zeitraums (rollt in sich). Termine „von – bis“ laufen als ein
+ * Balken über die Tage, jeder Termin in seiner Farbe. Vollbild: Kalender oben groß, Liste unten. Mit verbundenem Kalender gehen die
+ * Einträge dorthin (gleiche Daten, gleicher Abgleich); die App-Glocke läutet zu denselben Zeiten.
  */
-export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNotice }: {
+export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNotice, onTagebuch }: {
   vaultHandle: FileSystemDirectoryHandle | null; records: FamilyRecordUnion[]; relations: FamilyRelation[];
+  /** P7 (Klaus 02.12.): Tagebuch als Knopf oben in der Leiste des Kalenders. */ onTagebuch?: () => void;
   onRefresh: () => Promise<void>; onNotice: (n: { kind: "success" | "error"; text: string }) => void;
 }) {
   const heute = tagSchluessel(new Date());
-  const [tag, setTag] = useState(heute);
-  const [monat, setMonat] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  // Ein gemerkter Sprung gilt auch, wenn der Kalender gleich danach neu aufgebaut wird.
+  const [tag, setTag] = useState(() => wartend?.tag && /^\d{4}-\d{2}-\d{2}$/.test(wartend.tag) ? wartend.tag : heute);
+  const letzterTagebuch = useMemo(() => { const t = records.filter((r) => isMemoryRecord(r) && r.status !== "archiviert").map((r) => memoryData(r)?.eventAt || "").filter(Boolean).sort().pop(); return t ? new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : ""; }, [records]);
+  const [ansicht, setAnsichtRoh] = useState<Ansicht>(ansichtLesen);
+  const setAnsicht = (a: Ansicht) => { setAnsichtRoh(a); try { localStorage.setItem(ANSICHT_SPEICHER, a); } catch { /* gilt dann nur jetzt */ } };
+  const [voll, setVoll] = useState(false);
+  useEffect(() => { if (!voll) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setVoll(false); }; window.addEventListener("keydown", esc); document.body.classList.add("mk-voll-an"); return () => { window.removeEventListener("keydown", esc); document.body.classList.remove("mk-voll-an"); }; }, [voll]);
   const [bearbeiten, setBearbeiten] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
-  const [offen, setOffen] = useState<string | null>(null); // Auge: ganzer Eintrag
+  const [offen, setOffen] = useState<string | null>(() => wartend?.id || null); // Auge: ganzer Eintrag
   const kalenderEinst = useKalenderEinst();
   const [busy, setBusy] = useState(false);
   const [erledigt, setErledigt] = useState<{ id: string; titel: string } | null>(null);
@@ -74,35 +91,42 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const ichName = personen.find((p) => p.id === ich)?.name || null;
   const [wer, setWer] = useState(false);
   const alle = useMemo(() => eintraege(records, relations, ichName ? ich : null), [records, relations, ich, ichName]);
-  const proTag = useMemo(() => { const m = new Map<string, Eintrag[]>(); for (const e of alle) m.set(e.tag, [...(m.get(e.tag) || []), e]); return m; }, [alle]);
+  const spannen = useMemo(() => alle.map((e) => ({ ...e, id: e.record.id, von: e.tag })), [alle]);
+  const amTagZahl = (t: string) => spannen.filter((e) => imRaum(e, t, t)).length;
   useEffect(() => {
-    const auf = (ev: Event) => { klappOeffnen("kalender"); const { tag: t, id } = (ev as CustomEvent<{ tag?: string; id?: string }>).detail || {}; if (t && /^\d{4}-\d{2}-\d{2}$/.test(t)) { setTag(t); setMonat(new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1, 1)); }
+    const auf = (ev: Event) => { window.setTimeout(() => { wartend = null; }, 3000); klappOeffnen("kalender"); const { tag: t, id, alle: allesOffen } = (ev as CustomEvent<{ tag?: string; id?: string; alle?: boolean }>).detail || {}; if (t && /^\d{4}-\d{2}-\d{2}$/.test(t)) setTag(t);
+      setAlleZeigen(allesOffen === true);
       if (id) setOffen(id);
       // Gemeinsamer Sprungweg: im nächsten Bild zum Eintrag (sonst zum Kalender), einmal hin und markieren.
       window.requestAnimationFrame(() => { const el = id ? box.current?.querySelector<HTMLElement>(`[data-mk-eintrag="${CSS.escape(id)}"]`) : null; hierZumZiel(el || box.current); }); };
     window.addEventListener(MEIN_KALENDER_OEFFNEN, auf);
+    if (wartend) auf(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: wartend }));
     // Erst wenn der Kalender zuhört, darf ein Sprung „Mein Kalender öffnen“ auslösen.
     if (box.current) box.current.dataset.mkBereit = "ja";
     return () => window.removeEventListener(MEIN_KALENDER_OEFFNEN, auf);
   }, []);
-  const ersterTag = (monat.getDay() + 6) % 7;
-  const tageImMonat = new Date(monat.getFullYear(), monat.getMonth() + 1, 0).getDate();
-  const zellen: Array<string | null> = [...Array(ersterTag).fill(null), ...Array.from({ length: tageImMonat }, (_, i) => tagSchluessel(new Date(monat.getFullYear(), monat.getMonth(), i + 1)))];
-  const amTag = proTag.get(tag) || [];
-  const kommend = alle.filter((e) => e.tag >= heute && e.tag !== tag).slice(0, 5); // Klaus 2026-11-06: nicht doppelt zur Tagesliste
-  const ueberfaellig = alle.filter((e) => e.tag < heute && e.tag !== tag); // U15: Versäumtes nicht nur in der Fristenliste
+  const [von, bis] = zeitraum(ansicht, tag);
+  const [alleZeigen, setAlleZeigen] = useState(() => wartend?.alle === true);
+  const imZeitraum = spannen.filter((e) => imRaum(e, von, bis));
+  const liste = alleZeigen ? spannen : imZeitraum;
+  const ueberfaellig = alle.filter((e) => e.bis < heute && !imRaum({ von: e.tag, bis: e.bis, id: "" }, von, bis)); // U15: Versäumtes nicht nur in der Fristenliste
   const tagName = new Date(`${tag}T00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" });
+  const titelText = ansicht === "monat" ? new Date(`${von}T00:00`).toLocaleDateString("de-DE", { month: "long", year: "numeric" })
+    : ansicht === "jahr" ? von.slice(0, 4) : ansicht === "tag" ? new Date(`${von}T00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    : `${kurzTag(von)} – ${kurzTag(bis)} · KW ${kw(von)}${kw(von) !== kw(bis) ? `–${kw(bis)}` : ""}`;
   const bearbeitet = bearbeiten ? records.find((r) => r.id === bearbeiten) || null : null;
+  const zeigeEintrag = (e: Eintrag) => { setTag(e.tag >= von && e.tag <= bis ? e.tag : von); setOffen(e.record.id); window.requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`[data-mk-eintrag="${CSS.escape(e.record.id)}"]`)?.scrollIntoView({ block: "nearest" })); };
   // Zeile (Klaus 2026-11-08): Zeit, ganzer Text, Zusatzzeile; Stift, Mülleimer und Auge direkt (breit eine Reihe, schmal darunter).
   const zeile = (e: Eintrag) => { const auf = offen === e.record.id; const art = e.frei ? "Erinnerung" : e.record.recordType === "deadline" ? "Frist" : "Aufgabe";
     const glocke = e.frei ? "🔔" : e.erinnerungen ? (e.erinnerungen.length ? `🔔 ${e.erinnerungen.map(erinnerungsName).join(", ")}` : "🔕 ohne Erinnerung") : `🔔 ${(kalenderEinst?.erinnerungen || ERINNERUNG_VORGABE).map(erinnerungsName).join(", ")}`;
     const kal = e.imKalender ? (e.eingetragen ? "im Kalender" : "geht in den Kalender") : "";
     const stand = e.frei ? "fest" : terminStand(e.record); const ff = e.frei ? null : familienFelder(e.record);
     const mit = ff ? (ff.fuer || []).filter((p) => p !== ich).map((p) => personen.find((x) => x.id === p)?.name.split(" ")[0]).filter(Boolean).join(", ") : "";
-    return <li key={e.record.id} data-mk-eintrag={e.record.id} data-mk-stand={stand} className={[auf ? "offen" : "", stand === "vorläufig" ? "mk-vorlaeufig" : "", stand === "abgelehnt" ? "mk-abgelehnt" : ""].filter(Boolean).join(" ") || undefined}>
+    const amGewaehlten = imRaum({ id: "", von: e.tag, bis: e.bis }, tag, tag);
+    return <li key={e.record.id} data-mk-eintrag={e.record.id} data-mk-stand={stand} style={{ "--mk-farbe": e.farbe } as React.CSSProperties} className={[auf ? "offen" : "", amGewaehlten && ansicht !== "tag" ? "mk-am-tag" : "", stand === "vorläufig" ? "mk-vorlaeufig" : "", stand === "abgelehnt" ? "mk-abgelehnt" : ""].filter(Boolean).join(" ") || undefined}>
     <div className="fz-kopf fz-voll">
-      <span className="mk-zeit">{new Date(`${e.tag}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}{e.zeit && <small>{e.zeit}</small>}</span>
-      <span className="mk-text"><strong><FlachText text={e.titel} ganz={auf}/></strong><small>{auf ? `${new Date(`${e.tag}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" })}${e.zeit ? `, ${e.zeit} Uhr` : ""} · ` : ""}{[stand !== "fest" ? stand : "", ff?.privat ? "privat" : "", mit ? `mit ${mit}` : "", art, glocke, kal].filter(Boolean).join(" · ")}</small></span>
+      <span className="mk-zeit">{kurzTag(e.tag)}{e.bis > e.tag ? <small>bis {kurzTag(e.bis)}</small> : e.zeit && <small>{e.zeit}{e.endeZeit ? `–${e.endeZeit}` : ""}</small>}</span>
+      <span className="mk-text"><strong><FlachText text={e.titel} ganz={auf}/></strong><small>{auf ? `${new Date(`${e.tag}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" })}${e.zeit ? `, ${e.zeit} Uhr` : ""}${e.bis > e.tag ? ` bis ${new Date(`${e.bis}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}` : ""} · ` : ""}{[stand !== "fest" ? stand : "", ff?.privat ? "privat" : "", mit ? `mit ${mit}` : "", art, e.bis > e.tag ? `${tageZwischenEin(e.tag, e.bis) + 1} Tage` : "", glocke, kal].filter(Boolean).join(" · ")}</small></span>
       <KnopfLeiste titel={e.titel}>
         {vaultHandle && <button type="button" className="icon-button" disabled={busy} onClick={() => void status(e.record.id, e.titel, "erledigt")} aria-label={`„${e.titel}“ als erledigt markieren`} title="Als erledigt markieren" data-mk-erledigt={e.record.id}><Check size={18}/></button>}
         {vaultHandle && <StiftKnopf titel={e.titel} onClick={() => setBearbeiten(e.record.id)} data-mk-aendern/>}
@@ -113,29 +137,59 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
     {/* B6 (09.11.): aufgeklappt wird die Zeile selbst zur vollen Ansicht (Titel ganz, Tag mit Jahr); keine zweite Kopie darunter. */}
     {auf && <span hidden data-mk-offen/>}
   </li>; };
-  return <section ref={box} className="card mein-kalender" id="mein-kalender" data-mein-kalender data-klapp="kalender">
-    <div className="card-heading"><div><span className="ui-heading-help"><h2><CalendarDays size={20}/> {ichName ? <>Kalender von <button type="button" className="text-link mk-ich" onClick={() => setWer(true)} title="Anderen Besitzer wählen" data-mk-ich>{ichName.split(" ")[0]}</button></> : "Mein Kalender"}</h2><InfoPopover label="Mein Kalender erklären" text={HILFE}/></span></div><GlockenSchalter records={records} relations={relations}/></div>
+  // Ein Tag als Feld (Zahl oben links, rote Zahl der Einträge) – in Monat, 2 und 3 Wochen.
+  const tagFeld = (t: string, fremd: boolean, so: boolean) => <button type="button" key={t} className={`mk-tag ${t === tag ? "gewaehlt" : ""} ${t === heute ? "heute" : ""} ${fremd ? "fremd" : ""} ${so ? "so" : ""}`} onClick={() => setTag(t)} data-mk-tag={t} aria-pressed={t === tag}><span className="mk-nr">{Number(t.slice(8))}</span>{amTagZahl(t) > 0 && <i className="mk-punkt" aria-label={`${amTagZahl(t)} Einträge`}>{amTagZahl(t)}</i>}</button>;
+  const balken = (montag: string, mitText: boolean) => wochenBalken(spannen, montag).filter((b) => b.bahn < 4).map((b) => <button type="button" key={b.e.id + montag} className={`mk-balken${b.weiterLinks ? " weiter-l" : ""}${b.weiterRechts ? " weiter-r" : ""}`} style={{ gridColumn: `${b.spalte + 1} / span ${b.laenge}`, gridRow: b.bahn + 1, background: b.e.farbe }} onClick={() => zeigeEintrag(b.e)} title={b.e.titel} data-mk-balken={b.e.id}>{mitText ? <>{b.e.zeit && b.laenge === 1 ? `${b.e.zeit} ` : ""}{b.e.titel}</> : null}</button>);
+  const wochenZeilen = (erster: string, letzter: string, monatNr: number | null) => { const wochen: string[] = []; for (let m = montagVon(erster); m <= letzter; m = plusTage(m, 7)) wochen.push(m);
+    return <div className={`mk-wochen${monatNr !== null ? " mk-wochen-monat" : ""}`}>{WOCHENTAGE.map((w, i) => <span key={w} className={`mk-wt${i === 6 ? " so" : ""}`}>{w}</span>)}
+      {wochen.map((m) => <div className="mk-woche" key={m}><div className="mk-zellen">{Array.from({ length: 7 }, (_, i) => { const t = plusTage(m, i); return tagFeld(t, monatNr !== null && Number(t.slice(5, 7)) - 1 !== monatNr, i === 6); })}</div><div className="mk-balkenzeile">{balken(m, true)}</div></div>)}</div>; };
+  const raster = (tage: string[]) => { const VON = 7, BIS = 21;
+    const ganz = wochenBalken(spannen.filter((e) => !e.zeit || e.bis > e.tag), tage[0]).filter((b) => b.spalte < tage.length);
+    return <div className="mk-raster-zeit" style={{ "--mk-spalten": tage.length } as React.CSSProperties}>
+      <div className="mk-rkopf"><span/>{tage.map((t) => <button type="button" key={t} className={`${t === heute ? "heute" : ""}${t === tag ? " gewaehlt" : ""}${d(t).getDay() === 0 ? " so" : ""}`} onClick={() => setTag(t)} data-mk-tag={t} aria-pressed={t === tag}>{WOCHENTAGE[(d(t).getDay() + 6) % 7]}<b>{Number(t.slice(8))}</b></button>)}</div>
+      <div className="mk-rganz"><span className="mk-rlabel">ganzt.</span>{ganz.map((b) => <button type="button" key={b.e.id} className={`mk-balken${b.weiterLinks ? " weiter-l" : ""}${b.weiterRechts ? " weiter-r" : ""}`} style={{ gridColumn: `${b.spalte + 2} / span ${Math.min(b.laenge, tage.length - b.spalte)}`, gridRow: b.bahn + 1, background: b.e.farbe }} onClick={() => zeigeEintrag(b.e)} title={b.e.titel} data-mk-balken={b.e.id}>{b.e.titel}</button>)}</div>
+      <div className="mk-rkoerper"><div className="mk-stunden">{Array.from({ length: BIS - VON }, (_, i) => <span key={i}>{VON + i}</span>)}</div>
+        {tage.map((t) => <div className="mk-spalte" key={t}>{t === heute && new Date().getHours() >= VON && new Date().getHours() < BIS && <i className="mk-jetzt" style={{ top: `${(new Date().getHours() * 60 + new Date().getMinutes() - VON * 60) / ((BIS - VON) * 60) * 100}%` }}/>}
+          {spannen.filter((e) => e.zeit && e.tag === t && e.bis === e.tag).map((e) => { const a = minuten(e.zeit), z = e.endeZeit ? minuten(e.endeZeit) : a + 60; const oben = Math.max(0, (a - VON * 60) / ((BIS - VON) * 60) * 100), hoch = Math.max(4, (Math.min(z, BIS * 60) - Math.max(a, VON * 60)) / ((BIS - VON) * 60) * 100);
+            return <button type="button" key={e.id} className="mk-block" style={{ top: `${Math.min(oben, 96)}%`, height: `${hoch}%`, background: e.farbe }} onClick={() => zeigeEintrag(e)} title={`${e.zeit} ${e.titel}`} data-mk-balken={e.id}><span>{e.titel}</span><small>{e.zeit}{e.endeZeit ? `–${e.endeZeit}` : ""}</small></button>; })}</div>)}</div>
+    </div>; };
+  const jahrAnsicht = () => { const j = Number(von.slice(0, 4)); return <div className="mk-jahr">{Array.from({ length: 12 }, (_, m) => { const erster = tagSchluessel(new Date(j, m, 1)), leer = (new Date(j, m, 1).getDay() + 6) % 7, n = new Date(j, m + 1, 0).getDate();
+    return <button type="button" key={m} className="mk-jm" onClick={() => { setTag(erster); setAnsicht("monat"); }} data-mk-jahr-monat={erster}><b>{new Date(j, m, 1).toLocaleDateString("de-DE", { month: "short" })}</b><span className="mk-jraster">{Array.from({ length: leer }, (_, i) => <span key={`l${i}`}/>)}{Array.from({ length: n }, (_, i) => { const t = tagSchluessel(new Date(j, m, i + 1)); const e = spannen.find((x) => imRaum(x, t, t)); return <span key={t} className={`${t === heute ? "heute" : ""}${new Date(j, m, i + 1).getDay() === 0 ? " so" : ""}`}>{i + 1}{e && <i style={{ background: e.farbe }}/>}</span>; })}</span></button>; })}</div>; };
+  const kalenderFlaeche = ansicht === "tag" ? raster([tag]) : ansicht === "woche" ? raster(Array.from({ length: 7 }, (_, i) => plusTage(von, i)))
+    : ansicht === "jahr" ? jahrAnsicht() : wochenZeilen(von, bis, ansicht === "monat" ? Number(von.slice(5, 7)) - 1 : null);
+  const zurueck = ansicht === "monat" ? "Voriger Monat" : "Zurück", weiter = ansicht === "monat" ? "Nächster Monat" : "Weiter";
+  return <section ref={box} className={`card mein-kalender${voll ? " mk-voll" : ""}`} id="mein-kalender" data-mein-kalender data-klapp="kalender" data-mk-ansicht={ansicht}>
+    <div className="card-heading"><div><span className="ui-heading-help"><h2><CalendarDays size={20}/> {ichName ? <>Kalender von <button type="button" className="text-link mk-ich" onClick={() => setWer(true)} title="Anderen Besitzer wählen" data-mk-ich>{ichName.split(" ")[0]}</button></> : "Mein Kalender"}</h2><InfoPopover label="Mein Kalender erklären" text={HILFE}/></span></div><span className="mk-kopf-knoepfe">
+      <button type="button" className="button secondary" onClick={() => document.querySelector<HTMLButtonElement>("[data-notiz-knopf]")?.click()} title="Notizen und Erinnerungen" data-mk-notizen><NotebookPen size={16}/> Notizen</button>
+      {onTagebuch && <button type="button" className="button secondary" onClick={onTagebuch} title={letzterTagebuch ? `Tagebuch – letzter Eintrag: ${letzterTagebuch}` : "Tagebuch"} data-mk-tagebuch><BookOpen size={16}/> Tagebuch{letzterTagebuch && <small> · letzter Eintrag: {letzterTagebuch}</small>}</button>}
+      <GlockenSchalter records={records} relations={relations}/></span></div>
     <GlockenEinstellung/>
     {(wer || (!ichName && personen.length > 0)) && <div className="mk-ich-wahl" data-mk-ich-wahl><strong>Wem gehört dieses Handy?</strong>
       <span className="mk-ich-liste">{personen.map((p) => <button type="button" key={p.id} className={`chip-knopf${p.id === ich ? " aktiv" : ""}`} onClick={() => { handyBesitzerSetzen(p.id); setWer(false); }} data-mk-ich-person={p.id}><i className="mk-farbe" style={{ background: personFarbe(personen.map((x) => x.id), p.id) }}/>{p.name}</button>)}</span>
       {wer && <button type="button" className="text-link" onClick={() => setWer(false)}>Abbrechen</button>}</div>}
     <div className="mk-monat">
-      <div className="mk-kopf"><button type="button" className="icon-button" onClick={() => setMonat(new Date(monat.getFullYear(), monat.getMonth() - 1, 1))} aria-label="Voriger Monat"><ChevronLeft size={18}/></button><strong data-mk-monat>{monat.toLocaleDateString("de-DE", { month: "long", year: "numeric" })}</strong><button type="button" className="icon-button" onClick={() => setMonat(new Date(monat.getFullYear(), monat.getMonth() + 1, 1))} aria-label="Nächster Monat"><ChevronRight size={18}/></button></div>
-      <div className="mk-raster" role="grid">{WOCHENTAGE.map((w) => <span key={w} className="mk-wt">{w}</span>)}
-        {zellen.map((z, i) => z ? <button type="button" key={z} className={`mk-tag ${z === tag ? "gewaehlt" : ""} ${z === heute ? "heute" : ""}`} onClick={() => setTag(z)} data-mk-tag={z} aria-pressed={z === tag}>{Number(z.slice(8))}{proTag.has(z) && <i className="mk-punkt" aria-label={`${proTag.get(z)!.length} Einträge`}>{proTag.get(z)!.length}</i>}</button> : <span key={`l${i}`}/>)}
+      <nav className="mk-ansichten" aria-label="Ansicht wählen" data-mk-ansichten>{ANSICHTEN.map((a) => <button type="button" key={a.id} className={a.id === ansicht ? "an" : ""} aria-pressed={a.id === ansicht} onClick={() => setAnsicht(a.id)} title={a.wort} data-mk-ansicht-knopf={a.id}><i className="mk-kasten" aria-hidden="true"/><span className="mk-wort">{a.wort}</span><span className="mk-kurz">{a.kurz}</span></button>)}
+        <button type="button" className="mk-neu-knopf" onClick={() => setNeu(true)} disabled={!vaultHandle} data-mk-neu-leiste><Plus size={16}/><span>Termin</span></button></nav>
+      <div className="mk-flaeche">
+        <div className="mk-kopf"><button type="button" className="icon-button" onClick={() => setTag(schritt(ansicht, tag, -1))} aria-label={zurueck}><ChevronLeft size={18}/></button><strong data-mk-monat>{titelText}</strong>
+          <button type="button" className="button secondary mk-heute" onClick={() => setTag(heute)} data-mk-heute>Heute</button>
+          <button type="button" className="icon-button" onClick={() => setTag(schritt(ansicht, tag, 1))} aria-label={weiter}><ChevronRight size={18}/></button>
+          <button type="button" className="icon-button" onClick={() => setVoll(!voll)} aria-label={voll ? "Vollbild verlassen" : "Vollbild"} title={voll ? "Vollbild verlassen" : "Vollbild"} data-mk-voll>{voll ? <Minimize2 size={18}/> : <Maximize2 size={18}/>}</button></div>
+        {kalenderFlaeche}
       </div>
     </div>
     <div className="mk-tagesliste">
-      <div className="mk-tag-kopf"><strong>{tagName}</strong><button type="button" className="button secondary" onClick={() => setNeu(true)} disabled={!vaultHandle} data-mk-neu><Plus size={16}/> Eintrag</button></div>
+      <div className="mk-tag-kopf"><strong>{alleZeigen ? "Alle offenen" : ansicht === "tag" ? tagName : "In diesem Zeitraum"}</strong>
+        <span className="mk-umfang" role="group" aria-label="Welche Einträge"><button type="button" className={`chip-knopf${!alleZeigen ? " aktiv" : ""}`} aria-pressed={!alleZeigen} onClick={() => setAlleZeigen(false)} data-mk-umfang="zeitraum">{ansicht === "tag" ? "Tag" : "Zeitraum"} ({imZeitraum.length})</button><button type="button" className={`chip-knopf${alleZeigen ? " aktiv" : ""}`} aria-pressed={alleZeigen} onClick={() => setAlleZeigen(true)} data-mk-umfang="alle">Alle offenen ({spannen.length})</button></span><button type="button" className="button secondary" onClick={() => setNeu(true)} disabled={!vaultHandle} data-mk-neu><Plus size={16}/> Eintrag</button></div>
       {erledigt && <p className="erledigt-meldung" role="status" data-mk-erledigt-meldung><Check size={16}/><span><strong>Erledigt:</strong> <FlachText text={erledigt.titel}/></span><button type="button" className="button secondary" disabled={busy} onClick={() => void status(erledigt.id, erledigt.titel, "offen")} data-mk-rueckgaengig>Rückgängig</button></p>}
       {neu && vaultHandle && <NeuerEintrag tag={tag} vaultHandle={vaultHandle} records={records} relations={relations} ich={ichName ? ich : null} personen={personen} onZu={() => setNeu(false)} onGespeichert={async (t) => { await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
-      {amTag.length ? <ul className="mk-liste">{amTag.map((e) => zeile(e))}</ul> : !neu && <p className="muted">Nichts an diesem Tag.</p>}
-      {ueberfaellig.length > 0 && <details className="mk-kommend mk-ueberfaellig" data-mk-ueberfaellig><summary>Überfällig ({ueberfaellig.length})</summary><ul className="mk-liste">{ueberfaellig.map((e) => zeile(e))}</ul></details>}
-      {kommend.length > 0 && <details className="mk-kommend"><summary>Als Nächstes ({kommend.length})</summary><ul className="mk-liste">{kommend.map((e) => zeile(e))}</ul></details>}
+      {liste.length ? <ul className="mk-liste mk-zeitraum" data-mk-liste={alleZeigen ? "alle" : "zeitraum"}>{liste.map((e) => zeile(e))}</ul> : !neu && <p className="muted">{alleZeigen ? "Nichts offen." : ansicht === "tag" ? "Nichts an diesem Tag." : "Nichts in diesem Zeitraum."}</p>}
+      {!alleZeigen && ueberfaellig.length > 0 && <details className="mk-kommend mk-ueberfaellig" data-mk-ueberfaellig><summary>Überfällig ({ueberfaellig.length})</summary><ul className="mk-liste">{ueberfaellig.map((e) => zeile(e))}</ul></details>}
     </div>
     {bearbeitet && vaultHandle && <TerminBearbeiten record={bearbeitet} vaultHandle={vaultHandle} onZu={() => setBearbeiten(null)} onGespeichert={async (t) => { await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
   </section>;
 }
+const d = (t: string) => new Date(`${t}T12:00`);
 
 function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZu, onGespeichert }: { tag: string; vaultHandle: FileSystemDirectoryHandle; records: FamilyRecordUnion[]; relations: FamilyRelation[]; ich: string | null; personen: Array<{ id: string; name: string }>; onZu: () => void; onGespeichert: (t: string) => Promise<void> }) {
   const [vorlaeufig, setVorlaeufig] = useState(false);
@@ -145,6 +199,9 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
   const kalender = useKalenderEinst();
   const [titel, setTitel] = useState("");
   const [zeit, setZeit] = useState("");
+  const [bisT, setBisT] = useState("");
+  const [ende, setEnde] = useState("");
+  const [farbe, setFarbe] = useState<string | null>(null);
   const [wahl, setWahl] = useState<ErinnerungsWahl[]>(["15m"]);
   const kollision = zeit ? ueberschneidungen(records, relations, { tag, zeit, personen: wer }) : [];
   const [busy, setBusy] = useState(false);
@@ -153,7 +210,7 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
     if (!titel.trim()) return setFehler("Bitte eintragen, woran erinnert werden soll.");
     setBusy(true); setFehler("");
     try {
-      await createLocalScheduleBundle(vaultHandle, { recordType: "task", title: titel.trim(), dueAt: tag, dueTime: zeit || null, erinnerungen: wahl, kalenderEintragen: kalender && !privat ? true : undefined, source: "Mein Kalender", references: [],
+      await createLocalScheduleBundle(vaultHandle, { recordType: "task", title: titel.trim(), dueAt: tag, dueTime: zeit || null, bisTag: bisT > tag ? bisT : null, endeZeit: ende || null, farbe, erinnerungen: wahl, kalenderEintragen: kalender && !privat ? true : undefined, source: "Mein Kalender", references: [],
         familie: { fuer: wer, von: ich || undefined, vorlaeufig, privat } });
       glockeEinschalten();
       await onGespeichert(`Eingetragen: ${titel.trim()} – ${new Date(`${tag}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}${zeit ? `, ${zeit} Uhr` : ""}${kalender ? ` · ${kalenderZiel(kalender)}` : ""}.`);
@@ -162,7 +219,9 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
   };
   return <div className="mk-neu" data-mk-formular>
     <label><span>Woran erinnern</span><VoiceInput value={titel} onValueChange={setTitel} speechLabel="Eintrag" placeholder="z. B. Arzt anrufen" data-mk-titel/></label>
-    <label><span>Uhrzeit</span><DatumFeld art="time" value={zeit} onChange={(e) => setZeit(e.target.value)} data-mk-uhr/></label>
+    <div className="mk-von-bis"><label><span>Von {kurzTag(tag)}, Uhrzeit</span><DatumFeld art="time" value={zeit} onChange={(e) => setZeit(e.target.value)} data-mk-uhr/></label><label><span>Bis Uhrzeit</span><DatumFeld art="time" value={ende} onChange={(e) => setEnde(e.target.value)} data-mk-ende/></label>
+      <label><span>Bis Tag (mehrere Tage)</span><DatumFeld value={bisT} min={plusTage(tag, 1)} onChange={(e) => setBisT(e.target.value)} data-mk-bis/></label></div>
+    <FarbWahl wert={farbe} onChange={(f) => setFarbe(f === farbe ? null : f)}/>
     <ErinnerungsChips wert={wahl} onChange={setWahl} schnell={[...KURZ_ERINNERUNGEN, "1d"]} name="Erinnern"/>
     <span className="mk-wahl" role="group" aria-label="Fest oder vorläufig"><button type="button" className={`chip-knopf${!vorlaeufig ? " aktiv" : ""}`} aria-pressed={!vorlaeufig} onClick={() => setVorlaeufig(false)} data-mk-fest>fest</button><button type="button" className={`chip-knopf${vorlaeufig ? " aktiv" : ""}`} aria-pressed={vorlaeufig} onClick={() => setVorlaeufig(true)} data-mk-vorlaeufig>vorläufig</button><label className="mk-privat"><input type="checkbox" checked={privat} onChange={(e) => setPrivat(e.target.checked)} data-mk-privat/> privat</label></span>
     {personen.filter((p) => p.id !== ich).length > 0 && <span className="mk-wahl" role="group" aria-label="Für wen noch"><small>Für wen noch</small>{personen.filter((p) => p.id !== ich).map((p) => { const an = mit.includes(p.id); return <button type="button" key={p.id} className={`chip-knopf${an ? " aktiv" : ""}`} aria-pressed={an} onClick={() => setMit(an ? mit.filter((x) => x !== p.id) : [...mit, p.id])} data-mk-mit={p.id}><i className="mk-farbe" style={{ background: personFarbe(personen.map((x) => x.id), p.id) }}/>{p.name.split(" ")[0]}</button>; })}</span>}

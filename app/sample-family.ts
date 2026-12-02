@@ -77,7 +77,7 @@ type DocSpec = {
 
 let runningSeed: Promise<boolean> | null = null;
 
-/** Legt die Beispielfamilie in einem leeren Datentresor an. Bereits vorhandene Daten bleiben unberührt.
+/** Legt die Beispielfamilie in einem leeren Tresor an. Bereits vorhandene Daten bleiben unberührt.
  *  Gleichzeitige Aufrufe (z. B. doppelter Seitenstart) teilen sich denselben Vorgang. */
 export function seedSampleFamily(handle: FileSystemDirectoryHandle, options: { force?: boolean } = {}) {
   if (!runningSeed) runningSeed = seedOnce(handle, options).finally(() => { runningSeed = null; });

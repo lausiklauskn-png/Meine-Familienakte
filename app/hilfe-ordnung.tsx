@@ -17,7 +17,7 @@ import { VoiceInput } from "./ui-controls";
 export type HilfeThemaEl = { id: string; titel: string; el: ReactNode };
 const SORT_KEY = "familienakte.hilfe.sortierung.v1";
 const SEITENNAME: Partial<Record<SectionId, string>> = {
-  reminders: "Fristen und Aufgaben", security: "Sicherheit", inbox: "Eingangszentrale", documents: "Dokumente", memory: "Tagebuch",
+  reminders: "Fristen und Aufgaben", security: "Sicherheit", inbox: "Eingang", documents: "Dokumente", memory: "Tagebuch",
   cockpit: "Cockpit", inventory: "Bestand prüfen", overview: "Startseite", systemcheck: "Systemprüfung", assistant: "Assistenz",
   workflowpdf: "Workflow PDF", stapel: "Stapel", health: "Gesundheit", medical: "Gesundheit", sources: "Unterlagen", directory: "Alle Bereiche",
   changelog: "Was gibt’s Neues?", versions: "Versionshistorie", correspondence: "Korrespondenz",

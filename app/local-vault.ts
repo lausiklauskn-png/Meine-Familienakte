@@ -7,6 +7,7 @@ import { erinnerungenUmziehen } from "../lib/erinnerung-umzug.ts";
 import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf, type Tresor } from "../lib/sicherung-krypto.ts";
 import { fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
 import { kalenderAnbieterNamen } from "../lib/kalender.ts";
+import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
 import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -161,7 +162,7 @@ export type LocalVaultData = {
   linkDecisions: ContextLinkDecision[];
   inventoryItems: InventoryItem[];
   auditLog: VaultAuditEntry[];
-  /** Stufe B: Zeitpunkt der letzten Vollsicherung aus dieser Akte (für die Erinnerung nach 7 Tagen); null = nie. */
+  /** Stufe B: Zeitpunkt dem letzten Backup aus dieser Akte (für die Erinnerung nach 7 Tagen); null = nie. */
   letzteVollsicherung: string | null;
 };
 
@@ -186,6 +187,10 @@ export type CreateScheduleInput = {
   references: ScheduleReference[];
   /** Kalender (Klaus 2026-11-05): Uhrzeit frei, Erinnerungs-Chips, Haken „In den Kalender eintragen“. */
   dueTime?: string | null;
+  /** „von – bis“ und Farbe (Klaus 02.12.2026). */
+  bisTag?: string | null;
+  endeZeit?: string | null;
+  farbe?: string | null;
   erinnerungen?: ErinnerungsWahl[];
   kalenderEintragen?: boolean;
   /** Eigener Kalender nur für diesen Eintrag; fehlt = der aus „Kalender verbinden“. */
@@ -226,7 +231,7 @@ function db(): Promise<IDBDatabase> {
 
 // Gerätetest 02.12.2026: neuere Android-WebViews melden showDirectoryPicker, die Ordnerwahl dahinter kommt in der App
 // aber nie an (Knöpfe ohne Wirkung). In der Android-App gilt sie darum als nicht vorhanden; dort führen Pro-Tresor,
-// „Sicherung an einem zweiten Ort“ und die native Ordnerwahl (Sicherung, Einlesen) zum Ziel.
+// „Auto-Backup“ und die native Ordnerwahl (Sicherung, Einlesen) zum Ziel.
 export const androidApp = () => nativePlattform() === "android";
 /** Ordnername einer Sicherung in Ortszeit (Klaus 02.12.2026): 2026-12-02_07-57 statt 2026-12-02T06-57-18-157Z. */
 export function ortszeitFuerName(iso: string): string {
@@ -236,11 +241,11 @@ export function ortszeitFuerName(iso: string): string {
 export const folderPickerSupported = () => typeof window !== "undefined" && !androidApp() && !!(window as PickerWindow).showDirectoryPicker;
 const browserStorageSupported = () => (typeof navigator !== "undefined" && typeof navigator.storage?.getDirectory === "function") || idbStorageSupported();
 export const vaultSupported = () => folderPickerSupported() || browserStorageSupported();
-/** Ordner für Vollsicherung, Wiederherstellungstest, Einlesen und Export wählbar: native Ordnerwahl (Android-, Windows-App) oder Chrome/Edge am PC. */
+/** Ordner für Backup, Wiederherstellungstest, Einlesen und Export wählbar: native Ordnerwahl (Android-, Windows-App) oder Chrome/Edge am PC. */
 export const sicherungsOrdnerWaehlbar = () => !!ordnerPlugin() || folderPickerSupported();
-export const BROWSER_VAULT_NAME = workspaceName("Browser-Datentresor");
+export const BROWSER_VAULT_NAME = workspaceName("Browser-Tresor");
 
-/** Datentresor im geschützten Speicher dieses Browsers (Origin Private File System).
+/** Tresor im geschützten Speicher dieses Browsers (Origin Private File System).
  *  Funktioniert ohne Ordnerauswahl in allen aktuellen Browsern; die Daten verlassen das Gerät nicht. */
 let browserVaultPromise: Promise<FileSystemDirectoryHandle> | null = null;
 export function browserVault(): Promise<FileSystemDirectoryHandle> {
@@ -268,7 +273,7 @@ async function openBrowserVault(): Promise<FileSystemDirectoryHandle> {
       rememberBrowserStorage("opfs");
       return vault;
     } catch (error) {
-      if (remembered === "opfs") throw new Error(`Der Browser-Datentresor (Dateispeicher) ist gerade nicht erreichbar (${error instanceof Error ? error.message : "unbekannt"}). Es wird nicht auf einen anderen Speicher gewechselt. Bitte den Browser neu starten; die Daten bleiben erhalten.`);
+      if (remembered === "opfs") throw new Error(`Der Browser-Tresor (Dateispeicher) ist gerade nicht erreichbar (${error instanceof Error ? error.message : "unbekannt"}). Es wird nicht auf einen anderen Speicher gewechselt. Bitte den Browser neu starten; die Daten bleiben erhalten.`);
       /* erste Entscheidung: weiter mit IndexedDB */
     }
   }
@@ -279,7 +284,7 @@ const BROWSER_STORAGE_CHOICE_KEY = "mmi-browser-speicher";
 function rememberBrowserStorage(kind: "opfs" | "indexeddb") {
   try { if (workspaceStorage.getItem(BROWSER_STORAGE_CHOICE_KEY) !== kind) { workspaceStorage.setItem(BROWSER_STORAGE_CHOICE_KEY, kind); workspaceStorage.setItem(`${BROWSER_STORAGE_CHOICE_KEY}-seit`, new Date().toISOString()); } } catch { /* optional */ }
 }
-/** Welcher Browser-Speicher den Datentresor trägt (A2), oder null vor der ersten Entscheidung. */
+/** Welcher Browser-Speicher den Tresor trägt (A2), oder null vor der ersten Entscheidung. */
 export function browserStorageKind(): "opfs" | "indexeddb" | null {
   try { const value = workspaceStorage.getItem(BROWSER_STORAGE_CHOICE_KEY); return value === "opfs" || value === "indexeddb" ? value : null; } catch { return null; }
 }
@@ -452,7 +457,7 @@ export async function chooseExportDestination(titel = "Zielordner für Sicherung
 
 export async function requestVaultPermission(handle: FileSystemDirectoryHandle): Promise<boolean> {
   const permissionHandle = handle as PermissionHandle;
-  // Der Browser-Datentresor braucht keine Freigabe – er gehört immer zu dieser App.
+  // Der Browser-Tresor braucht keine Freigabe – er gehört immer zu dieser App.
   if (!permissionHandle.queryPermission) return true;
   if (await permissionHandle.queryPermission?.({ mode: "readwrite" }) === "granted") return true;
   return await permissionHandle.requestPermission?.({ mode: "readwrite" }) === "granted";
@@ -948,7 +953,7 @@ async function unusedTargetPath(handle: FileSystemDirectoryHandle, storedPath: s
 async function vaultIdentity(handle: FileSystemDirectoryHandle, storageKind?: "local" | "onedrive") {
   const directory = await registerDir(handle);
   try {
-    const file = await directory.getFileHandle("Datentresor_Kennung.json");
+    const file = await directory.getFileHandle("Tresor_Kennung.json");
     const identity = JSON.parse(await (await file.getFile()).text()) as VaultIdentity;
     if (!identity.storageKind && storageKind) {
       identity.storageKind = storageKind;
@@ -957,7 +962,7 @@ async function vaultIdentity(handle: FileSystemDirectoryHandle, storageKind?: "l
     return identity;
   } catch {
     const identity = { vaultId: crypto.randomUUID(), vaultName: handle.name, storageKind: storageKind || "local", createdAt: new Date().toISOString() };
-    const file = await directory.getFileHandle("Datentresor_Kennung.json", { create: true });
+    const file = await directory.getFileHandle("Tresor_Kennung.json", { create: true });
     const writable = await file.createWritable(); await writable.write(JSON.stringify(identity, null, 2)); await writable.close();
     return identity;
   }
@@ -1329,8 +1334,8 @@ export async function inspectTestWorkspace(handle: FileSystemDirectoryHandle, pr
   const granted = await permission.queryPermission?.({ mode: "read" }) === "granted" || await permission.requestPermission?.({ mode: "read" }) === "granted";
   if (!granted) throw new Error("Der Testordner wurde nicht zum Lesen freigegeben.");
   const relationship = protectedRegister ? await directoryRelationship(handle, protectedRegister) : { same: false, registerWithinSource: null, sourceWithinRegister: null };
-  if (relationship.same) throw new Error("Test-Hauptordner und Familienakten-Datentresor sind derselbe Ordner. Bitte als Test-Hauptordner den übergeordneten „SOFTWARE TESTORDNER“ oder einen getrennten Testbestand auswählen.");
-  if (relationship.sourceWithinRegister) throw new Error(`Der Test-Hauptordner liegt innerhalb des Datentresors („${relationship.sourceWithinRegister}“). Bitte einen getrennten Test-Hauptordner außerhalb des Datentresors auswählen.`);
+  if (relationship.same) throw new Error("Test-Hauptordner und Familienakten-Tresor sind derselbe Ordner. Bitte als Test-Hauptordner den übergeordneten „SOFTWARE TESTORDNER“ oder einen getrennten Testbestand auswählen.");
+  if (relationship.sourceWithinRegister) throw new Error(`Der Test-Hauptordner liegt innerhalb des Tresors („${relationship.sourceWithinRegister}“). Bitte einen getrennten Test-Hauptordner außerhalb des Tresors auswählen.`);
   const excludedPaths = relationship.registerWithinSource ? [relationship.registerWithinSource] : [];
   const accessIssues: DirectoryAccessIssue[] = [];
   const files = await listInventoryFiles(handle, "", [], { excludedPaths, issues: accessIssues });
@@ -1394,7 +1399,7 @@ export async function prepareTestRegisterPreview(input: {
   const registerGranted = await verifiedDirectoryPermission(input.register, "readwrite", `Testdatentresor ${input.register.name}`);
   if (!registerGranted) throw new Error("Der aktive Testdatentresor wurde nicht freigegeben. Bitte „FaWoGa_Test_2.28.1“ erneut verbinden.");
   const relationship = await verifiedDirectoryRelationship(input.source, input.register);
-  if (relationship.same) throw new Error("Analysequelle und Testdatentresor sind derselbe Ordner. Bitte „FAMILIENAKTE_TESTBESTAND“ als Quelle und „FaWoGa_Test_2.28.1“ als eigenständigen Datentresor verwenden.");
+  if (relationship.same) throw new Error("Analysequelle und Testdatentresor sind derselbe Ordner. Bitte „FAMILIENAKTE_TESTBESTAND“ als Quelle und „FaWoGa_Test_2.28.1“ als eigenständigen Tresor verwenden.");
   if (relationship.sourceWithinRegister) throw new Error("Die Analysequelle liegt innerhalb des Testdatentresors. Bitte beide Bereiche getrennt auswählen.");
   const excludedPaths = relationship.registerWithinSource ? [relationship.registerWithinSource] : [];
   const accessIssues: DirectoryAccessIssue[] = [];
@@ -1436,7 +1441,7 @@ export async function savePreparedTestRegister(input: {
   preview: PreparedTestRegister;
 }): Promise<PreparedTestRegisterSaveResult> {
   if (!(await requestVaultPermission(input.register))) throw new Error("Der aktive Testdatentresor wurde nicht freigegeben.");
-  if (input.preview.vaultName !== input.register.name) throw new Error(`Das vorbereitete Testregister gehört zum Datentresor „${input.preview.vaultName}“. Bitte diesen Datentresor erneut verbinden.`);
+  if (input.preview.vaultName !== input.register.name) throw new Error(`Das vorbereitete Testregister gehört zum Tresor „${input.preview.vaultName}“. Bitte diesen Tresor erneut verbinden.`);
   const index = await readIndex(input.register);
   const byPath = new Map(index.inventoryItems.map((item) => [`${item.sourceRootName}\u0000${item.sourceRelativePath}`, item]));
   let added = 0; let reused = 0;
@@ -1476,8 +1481,8 @@ export function runTestWorkspaceSelfTests() {
     { id: "test-workspace-versions", passed: report.latestVersion === "2.28.1" && report.historicalVersions.includes("2.27.2"), summary: "Aktuelle und historische Teststände werden unterschieden." },
     { id: "test-workspace-duplicates", passed: report.possibleDuplicateFiles >= 1, summary: "Mögliche doppelte Testdateien werden als Hinweis erkannt." },
     { id: "test-workspace-reuse", passed: report.recommendedRelativePath === "2.28.1", summary: "Der passendste vorhandene Testbestand wird zur Wiederverwendung vorgeschlagen." },
-    { id: "test-workspace-vault-exclusion", passed: inventoryPathIsExcluded("FaWoGa_Test_2.28.1/00_Register/Familienakte_Register.json", ["FaWoGa_Test_2.28.1"]), summary: "Ein innerhalb der Analysequelle liegender Datentresor wird vollständig geschützt ausgeschlossen." },
-    { id: "test-workspace-unrelated-path", passed: !inventoryPathIsExcluded("ABLAGE/Rechnung.pdf", ["FaWoGa_Test_2.28.1"]), summary: "Normale Testunterlagen außerhalb des Datentresors bleiben in der Analyse." },
+    { id: "test-workspace-vault-exclusion", passed: inventoryPathIsExcluded("FaWoGa_Test_2.28.1/00_Register/Familienakte_Register.json", ["FaWoGa_Test_2.28.1"]), summary: "Ein innerhalb der Analysequelle liegender Tresor wird vollständig geschützt ausgeschlossen." },
+    { id: "test-workspace-unrelated-path", passed: !inventoryPathIsExcluded("ABLAGE/Rechnung.pdf", ["FaWoGa_Test_2.28.1"]), summary: "Normale Testunterlagen außerhalb des Tresors bleiben in der Analyse." },
     { id: "test-workspace-missing-path", passed: missingPathMessage.includes("ABLAGE/alt.pdf") && missingPathMessage.includes("erneut auswählen"), summary: "Nicht mehr vorhandene Datei- oder Ordnerreferenzen erhalten einen deutschen, pfadbezogenen Lösungshinweis." },
     { id: "test-workspace-permission", passed: deniedPathMessage.includes("ABLAGE/gesperrt") && deniedPathMessage.includes("Browserfreigabe"), summary: "Verweigerte Browserberechtigungen werden eindeutig und pfadbezogen erklärt." },
   ];
@@ -2327,8 +2332,8 @@ export async function scanInventoryFolder(input: {
   if (!granted) throw new Error("Der ausgewählte Test- oder Bestandsordner wurde nicht zum Lesen freigegeben.");
   if (!(await requestVaultPermission(input.register))) throw new Error("Der führende Familienakten-Tresor wurde nicht freigegeben.");
   const relationship = await directoryRelationship(input.source, input.register);
-  if (relationship.same) throw new Error("Analysequelle und Familienakten-Datentresor sind derselbe Ordner. Der Datentresor wird zum Schutz nicht als eigene Quelle durchsucht. Bitte als Analysequelle einen getrennten Ordner wählen (z. B. deinen bisherigen Dokumentenordner) oder einen übergeordneten Ordner – der Datentresor wird darin geschützt ausgeschlossen. Den Tresor selbst prüft „Jetzt Abgleich durchführen“ im Sicherheitscenter.");
-  if (relationship.sourceWithinRegister) throw new Error(`Die Analysequelle liegt innerhalb des Datentresors („${relationship.sourceWithinRegister}“). Bitte einen getrennten Ordner außerhalb des Datentresors oder einen übergeordneten Ordner als Analysequelle wählen.`);
+  if (relationship.same) throw new Error("Analysequelle und Familienakten-Tresor sind derselbe Ordner. Der Tresor wird zum Schutz nicht als eigene Quelle durchsucht. Bitte als Analysequelle einen getrennten Ordner wählen (z. B. deinen bisherigen Dokumentenordner) oder einen übergeordneten Ordner – der Tresor wird darin geschützt ausgeschlossen. Den Tresor selbst prüft „Jetzt Abgleich durchführen“ unter „Tresor & Backup“.");
+  if (relationship.sourceWithinRegister) throw new Error(`Die Analysequelle liegt innerhalb des Tresors („${relationship.sourceWithinRegister}“). Bitte einen getrennten Ordner außerhalb des Tresors oder einen übergeordneten Ordner als Analysequelle wählen.`);
   const excludedPaths = relationship.registerWithinSource ? [relationship.registerWithinSource] : [];
   const accessIssues: DirectoryAccessIssue[] = [];
   const index = await readIndex(input.register);
@@ -2381,7 +2386,7 @@ export async function scanInventoryFolder(input: {
   } else index.inventoryItems = analyzed;
   const now = new Date().toISOString();
   const currentItems = index.inventoryItems.filter((item) => item.sourceRootName === input.source.name);
-  const exclusionNote = excludedPaths.length ? ` Der verbundene Datentresor „${excludedPaths.join(" · ")}“ wurde als geschützter Systemordner nicht mitanalysiert.` : "";
+  const exclusionNote = excludedPaths.length ? ` Der verbundene Tresor „${excludedPaths.join(" · ")}“ wurde als geschützter Systemordner nicht mitanalysiert.` : "";
   const issueNote = accessIssues.length ? ` ${accessIssues.length} nicht erreichbare${accessIssues.length === 1 ? "r Pfad wurde" : " Pfade wurden"} protokolliert; deshalb wurden keine fehlenden Dateien abgeleitet.` : "";
   index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: paused ? "FaWoGa 2.28.1 Bestandsanalyse pausiert" : `FaWoGa 2.28.1 ${sourceKind === "onedrive" ? "OneDrive-" : "lokaler "}Bestand inkrementell analysiert`, details: `${files.length} von ${sourceFiles.length} Datei${sourceFiles.length === 1 ? "" : "en"} aus „${input.source.name}“ wurden nur lesend geprüft; ${skippedContentAnalysis} unveränderte Datei${skippedContentAnalysis === 1 ? " wurde" : "en wurden"} nicht erneut inhaltlich analysiert.${exclusionNote}${issueNote} Keine Originaldatei wurde verändert.` });
   await writeIndex(input.register, index, { diagnostics: input.registerDiagnostics });
@@ -2748,7 +2753,7 @@ export async function readLocalSystemSnapshot(handle: FileSystemDirectoryHandle)
     confirmedInventoryAssignmentCount: index.inventoryItems.filter((item) => !!item.assignmentConfirmedAt).length,
     inventoryLearningSignalCount: index.inventoryLearningSignals.length,
     pausedInventoryScanCount: index.auditLog.filter((entry) => entry.action === "FaWoGa 2.28.1 Bestandsanalyse pausiert").length,
-    centralIntakeDocumentCount: index.documents.filter((item) => /Eingangszentrale(?: 2\.28\.0)?: /.test(item.notes || "")).length,
+    centralIntakeDocumentCount: index.documents.filter((item) => /Eingang(?: 2\.28\.0)?: /.test(item.notes || "")).length,
     completedOneDriveScanCounts: index.auditLog
       .filter((entry) => entry.action === "FaWoGa 2.28.1 OneDrive-Bestand inkrementell analysiert"
         || entry.action === "FaWoGa 2.28.1 lokaler Bestand inkrementell analysiert")
@@ -2815,9 +2820,9 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     mimeType: file.type || "application/octet-stream", sizeBytes: file.size, status: "hochgeladen", notes: data.notes,
     addedAt, updatedAt: addedAt, storedPath, relativePath: storedPath,
     storageType, oneDrivePath: !proId && identity.storageKind === "onedrive" ? storedPath : null,
-    source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Datentresor" : "Lokaler Datentresor",
+    source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor",
     checksum, ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
-    storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Datentresor" : "Lokaler Datentresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
+    storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
     scanPageCount: data.scanPageCount, scanOriginalCount: scanOriginals.length, scanOriginalsPath, ...(proId ? { proScanOriginals } : {}),
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),
     ...(data.textAuszug?.trim() ? { textAuszug: data.textAuszug.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX) } : {}) };
@@ -3016,7 +3021,7 @@ export async function linkLocalDocuments(handle: FileSystemDirectoryHandle, from
   const existing = index.relations.find((relation) => relation.fromType === "document" && relation.fromId === fromDocumentId && relation.toType === "document" && relation.toId === toDocumentId && relation.relationType === relationType);
   if (existing) return existing;
   const createdAt = new Date().toISOString();
-  const relation: FamilyRelation = { id: crypto.randomUUID(), fromType: "document", fromId: fromDocumentId, toType: "document", toId: toDocumentId, relationType, createdAt, source: "Bestätigte Eingangszentrale 2.28.0", notes: null };
+  const relation: FamilyRelation = { id: crypto.randomUUID(), fromType: "document", fromId: fromDocumentId, toType: "document", toId: toDocumentId, relationType, createdAt, source: "Bestätigte Eingang 2.28.0", notes: null };
   index.relations.push(relation);
   index.auditLog.unshift({ id: crypto.randomUUID(), at: createdAt, action: "E-Mail und Anlage verknüpft", recordId: fromDocumentId, details: `${fromDocumentId} wurde als ${relationType} mit ${toDocumentId} verbunden. Beide Dokumentdatensätze bleiben eigenständig.` });
   await writeIndex(handle, index);
@@ -3080,7 +3085,7 @@ export async function writeFamilyArchiveExport(input: {
   let originalsMissing = 0;
   if (input.includeOriginals) {
     if (!input.source || !(await requestVaultPermission(input.source))) {
-      warnings.push("Originaldokumente konnten nicht einbezogen werden, weil kein freigegebener lokaler Datentresor vorhanden war.");
+      warnings.push("Originaldokumente konnten nicht einbezogen werden, weil kein freigegebener lokaler Tresor vorhanden war.");
     } else {
       const originalDirectory = await directory.getDirectoryHandle("Originaldokumente", { create: true });
       const index = await readIndex(input.source);
@@ -3126,10 +3131,10 @@ type FullBackupResult = {
   notfall?: string;
 };
 
-/** Schreibweg einer Vollsicherung: lesbar (Datei unter ihrem Pfad) oder verschlüsselt (Dateien/00001.fav …, Pfad nur im
+/** Schreibweg einer Backup: lesbar (Datei unter ihrem Pfad) oder verschlüsselt (Dateien/00001.fav …, Pfad nur im
  *  verschlüsselten Manifest). Jede geschriebene Datei wird zurückgelesen und per Prüfsumme bestätigt. */
 type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: () => void };
-/** Fortschritt einer Vollsicherung (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
+/** Fortschritt einer Backup (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
 export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number };
 async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<number> {
   let n = 0;
@@ -3247,8 +3252,8 @@ export async function writeFullFamilyBackup(input: {
   fortschritt?: (stand: SicherungsFortschritt) => void;
 }): Promise<FullBackupResult & { ausgelassen: number }> {
   if (!(await requestVaultPermission(input.source)) || !(await requestVaultPermission(input.destination))) throw new Error("Quell- und Sicherungsordner müssen ausdrücklich freigegeben sein.");
-  // Ein nativer Ordner (Android/Windows, P5) ist nie derselbe wie der Browser-Datentresor; der Browser lehnt den Vergleich dann ab.
-  if (!istNativerOrdner(input.destination) && await (input.source as ComparableHandle).isSameEntry?.(input.destination)) throw new Error("Die vollständige Sicherung benötigt einen getrennten Zielordner.");
+  // Ein nativer Ordner (Android/Windows, P5) ist nie derselbe wie der Browser-Tresor; der Browser lehnt den Vergleich dann ab.
+  if (!istNativerOrdner(input.destination) && await (input.source as ComparableHandle).isSameEntry?.(input.destination)) throw new Error("Die Backup benötigt einen getrennten Zielordner.");
   const index = await readIndex(input.source);
   // Bsp.-Akten weglassen: Einträge, Bezüge und Dokumente samt ihrer Dateien.
   const ohne = input.ohne && input.ohne.size ? input.ohne : null;
@@ -3291,7 +3296,7 @@ export async function writeFullFamilyBackup(input: {
       if (!isNotFoundError(error)) throw error;
     }
   }
-  // Portable Vollsicherung: Pro-Verweise werden nur in DIESER Sicherung durch geprüfte Dateien
+  // Portable Backup: Pro-Verweise werden nur in DIESER Sicherung durch geprüfte Dateien
   // ersetzt. Die aktive Akte und ihre kanonischen Originale bleiben unverändert.
   for (const document of index.documents) {
     if (!istProOriginal(document.storedPath)) continue;
@@ -3329,7 +3334,7 @@ export async function writeFullFamilyBackup(input: {
     await writeTextFile(backup.handle, "Vollsicherung_Manifest.json", JSON.stringify(manifest, null, 2));
   }
   if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.fertig);
-  // Stufe B (Entscheidung 7): Zeitpunkt der letzten Vollsicherung im Register merken, für die Erinnerung nach 7 Tagen.
+  // Stufe B (Entscheidung 7): Zeitpunkt dem letzten Backup im Register merken, für die Erinnerung nach 7 Tagen.
   try { const aktuell = await readIndex(input.source); aktuell.letzteVollsicherung = createdAt; aktuell.letzteVollsicherungVerschluesselt = Boolean(tresor); await writeIndex(input.source, aktuell, { preserveTimestamp: true }); }
   catch { /* die Sicherung selbst ist fertig; der Merker ist nur für die Erinnerung */ }
   return { folderName: backup.name, manifest, notfall: tresor?.notfall || undefined, ausgelassen };
@@ -3423,7 +3428,7 @@ export async function restoreFullFamilyBackup(input: {
 }
 
 /** P6 (Plan 07.11., Punkt 2b): Sicherung einlesen. Erst eine Probe ohne Schreiben, dann nur in eine leere Akte (Frage d).
- *  Gewählt werden darf der Sicherungsordner selbst oder der Ordner darüber (dann die jüngste Vollsicherung darin). */
+ *  Gewählt werden darf der Sicherungsordner selbst oder der Ordner darüber (dann das jüngste Backup darin). */
 export type EinleseProbe = {
   ordner: string; hinweis: string; erstellt: string; appVersion: string;
   dateien: number; bytes: number; zaehlung: FamilyBackupManifest["counts"];
@@ -3445,7 +3450,7 @@ async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ h
   if (await dateiVorhanden(gewaehlt, KOPF_DATEI)) return { handle: gewaehlt, name: gewaehlt.name, hinweis: "", verschluesselt: true };
   const kandidaten: string[] = [];
   for await (const entry of (gewaehlt as DirectoryWithEntries).values()) if (entry.kind === "directory" && entry.name.startsWith(SICHERUNGS_PRAEFIX)) kandidaten.push(entry.name);
-  if (!kandidaten.length) throw new Error("In diesem Ordner liegt keine Vollsicherung (Vollsicherung_Manifest.json oder Vollsicherung_Verschluesselt.json fehlt). Bitte den Ordner „Familienakte_Vollsicherung_…“ wählen.");
+  if (!kandidaten.length) throw new Error("In diesem Ordner liegt kein Backup (Vollsicherung_Manifest.json odes Backups_Verschluesselt.json fehlt). Bitte den Ordner „Familienakte_Vollsicherung_…“ wählen.");
   kandidaten.sort();
   const name = kandidaten[kandidaten.length - 1];
   const handle = await gewaehlt.getDirectoryHandle(name);
@@ -3566,11 +3571,11 @@ export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv
   return (await sicherungPruefen(gewaehlt, aktiv, zugang)).probe;
 }
 
-/** Liest eine geprüfte Vollsicherung in die laufende Akte. Leere Akte: alles kopieren. Volle Akte: zusammenführen (Stufe A,
+/** Liest ein geprüftes Backup in die laufende Akte. Leere Akte: alles kopieren. Volle Akte: zusammenführen (Stufe A,
  *  Plan 08.11.) mit der Wahl je Konflikt. Überschreibt nie eine vorhandene Datei; bricht vor dem ersten Schreiben ab. */
 export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number } }> {
   if (demoActive()) throw new Error("In der Demo wird keine Sicherung eingelesen. Bitte zuerst die Demo verlassen.");
-  if (!(await requestVaultPermission(aktiv))) throw new Error("Der Datentresor wurde nicht freigegeben.");
+  if (!(await requestVaultPermission(aktiv))) throw new Error("Der Tresor wurde nicht freigegeben.");
   const { probe, manifest, index, quelle } = await sicherungPruefen(gewaehlt, aktiv, zugang);
   if (!probe.ok || !index) throw new Error(`Die Sicherung hat die Probe nicht bestanden: ${probe.fehler.slice(0, 3).join(" · ")}`);
   if (!probe.akteLeer) return sicherungZusammenfuehren(aktiv, probe, manifest, index, quelle, wahl, erwarteteRevision);
@@ -3596,14 +3601,14 @@ export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, akt
   if (!akteIstLeer(aktuell)) throw new Error("Die Akte wurde während des Einlesens verändert. Das Register wurde nicht ersetzt.");
   index.proTresorId = null;
   index.revision = aktuell.revision ?? 0;
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Vollsicherung eingelesen", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)} (Fassung ${probe.appVersion}${probe.verschluesselt ? ", verschlüsselt" : ""}) in die leere Akte eingelesen: ${kopiert.length} Dateien per Prüfsumme bestätigt.` });
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Backup eingelesen", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)} (Fassung ${probe.appVersion}${probe.verschluesselt ? ", verschlüsselt" : ""}) in die leere Akte eingelesen: ${kopiert.length} Dateien per Prüfsumme bestätigt.` });
   await writeIndex(aktiv, index, { preserveTimestamp: true });
   const nachher = await readIndex(aktiv);
   if (nachher.documents.length !== manifest.counts.documents || nachher.records.length !== manifest.counts.records) throw new Error("Nach dem Einlesen stimmen die Zahlen nicht mit der Sicherung überein.");
   return { ...probe, akteLeer: false, kopiert: kopiert.length };
 }
 
-/** Stufe A: Vollsicherung in eine volle Akte zusammenführen. Dateien, die schon da sind, bleiben unberührt; neue werden kopiert
+/** Stufe A: Backup in eine volle Akte zusammenführen. Dateien, die schon da sind, bleiben unberührt; neue werden kopiert
  *  und per Prüfsumme bestätigt. Das bisherige Register sichert writeIndex vorher (00_Register/Sicherungen). */
 async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe: EinleseProbe, manifest: FamilyBackupManifest, index: VaultIndex, quelle: SicherungsQuelle, wahl: Record<string, AbgleichSeite>, erwarteteRevision?: number) {
   const vorher = await readIndex(aktiv);
@@ -3630,7 +3635,7 @@ async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe:
   const { akte } = abgleichAnwenden(plan, wahl);
   const neu = { ...aktuell, ...akte } as unknown as VaultIndex;
   const konflikteDort = plan.konflikte.filter((k) => wahl[k.schluessel] === "dort").length;
-  neu.auditLog = [{ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Vollsicherung zusammengeführt", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)}${probe.verschluesselt ? " (verschlüsselt)" : ""} zusammengeführt: ${plan.zaehlung.neu} neu, ${plan.zaehlung.konflikte} Unterschiede (${konflikteDort} aus der Sicherung übernommen), ${kopiert} Dateien kopiert. Nichts wurde gelöscht; das vorige Register liegt unter 00_Register/Sicherungen.` }, ...(neu.auditLog || [])];
+  neu.auditLog = [{ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Backup zusammengeführt", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)}${probe.verschluesselt ? " (verschlüsselt)" : ""} zusammengeführt: ${plan.zaehlung.neu} neu, ${plan.zaehlung.konflikte} Unterschiede (${konflikteDort} aus der Sicherung übernommen), ${kopiert} Dateien kopiert. Nichts wurde gelöscht; das vorige Register liegt unter 00_Register/Sicherungen.` }, ...(neu.auditLog || [])];
   await writeIndex(aktiv, neu);
   return { ...probe, warnungen, kopiert, zusammengefuehrt: { neu: plan.zaehlung.neu, uebernommen: plan.zaehlung.uebernommen, konflikteDort, dateienVorhanden } };
 }
@@ -3643,7 +3648,7 @@ export async function akteFuerAbgleich(handle: FileSystemDirectoryHandle): Promi
 }
 /** Schreibt das Ergebnis eines Abgleichs; bricht ab, wenn die Akte seit dem Lesen geändert wurde (nichts wird halb geschrieben). */
 export async function akteNachAbgleichSchreiben(handle: FileSystemDirectoryHandle, akte: AbgleichAkte, revisionVorher: number, action: string, details: string) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der Datentresor wurde nicht freigegeben.");
+  if (!(await requestVaultPermission(handle))) throw new Error("Der Tresor wurde nicht freigegeben.");
   const aktuell = await readIndex(handle);
   if ((aktuell.revision ?? 0) !== revisionVorher) throw new Error("Die Akte wurde während des Abgleichs verändert. Es wurde nichts geschrieben; bitte erneut abgleichen.");
   const neu = { ...aktuell, ...akte } as unknown as VaultIndex;
@@ -3739,7 +3744,7 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
 
 /** P7 (Plan 07.11., Punkt 3): Demo als Kopie der eigenen Daten. Läuft in der echten Akte, bevor die Demo startet:
  *  Register und Dateien kommen in den getrennten Demo-Bereich; das Original bleibt unverändert. Ohne eigene Daten: Beispielfamilie. */
-const DEMO_TRESOR = `${DEMO_PRAEFIX}Browser-Datentresor`;
+const DEMO_TRESOR = `${DEMO_PRAEFIX}Browser-Tresor`;
 async function demoTresor(anlegen: boolean) {
   const opfs = await navigator.storage.getDirectory();
   return opfs.getDirectoryHandle(DEMO_TRESOR, { create: anlegen });
@@ -4037,7 +4042,7 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
     status: "offen",
     source: input.source || "Manuelle Eingabe",
     notes: input.notes || null,
-    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe(input), ...(input.familie ? familienEingabe(input.familie) : {}) },
+    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe({ ...input, dueAt: input.dueAt }), ...(input.familie ? familienEingabe(input.familie) : {}) },
     now,
   }) as FamilyRecordUnion;
   index.records.push(schedule);
@@ -4059,10 +4064,13 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
   return { schedule, reminder };
 }
 
-function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerungen" | "kalenderEintragen" | "kalenderWahl">): KalenderFelder {
+function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerungen" | "kalenderEintragen" | "kalenderWahl"> & Partial<Pick<CreateScheduleInput, "bisTag" | "endeZeit" | "farbe">> & { dueAt?: string }): KalenderFelder {
   const felder: KalenderFelder = {};
   const zeit = gueltigeUhrzeit(input.dueTime);
   if (zeit) felder.dueTime = zeit;
+  if (typeof input.bisTag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.bisTag) && (!input.dueAt || input.bisTag > input.dueAt)) felder.bisTag = input.bisTag;
+  const ende = gueltigeUhrzeit(input.endeZeit); if (ende) felder.endeZeit = ende;
+  if (istFarbe(input.farbe)) felder.farbe = input.farbe;
   if (Array.isArray(input.erinnerungen)) felder.erinnerungen = erinnerungenOrdnen(input.erinnerungen);
   if (typeof input.kalenderEintragen === "boolean") felder.kalenderEintragen = input.kalenderEintragen;
   const w = input.kalenderWahl;
@@ -4517,10 +4525,10 @@ export async function updateLocalScheduleFamilie(handle: FileSystemDirectoryHand
   });
 }
 
-export async function updateLocalScheduleTermin(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean }) {
+export async function updateLocalScheduleTermin(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
   return beiKonfliktErneut(() => updateLocalScheduleTerminEinmal(handle, id, changes));
 }
-async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean }) {
+async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const erinnerung = index.records.find((item) => item.id === id && item.recordType === "reminder");
@@ -4553,6 +4561,11 @@ async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle
   if (changes.erinnerungen !== undefined) data.erinnerungen = erinnerungenOrdnen(changes.erinnerungen);
   if (typeof changes.kalenderEintragen === "boolean") data.kalenderEintragen = changes.kalenderEintragen;
   if (changes.kalenderWahl !== undefined) { const w = kalenderEingabe({ kalenderWahl: changes.kalenderWahl }).kalenderWahl; if (w) data.kalenderWahl = w; else delete data.kalenderWahl; }
+  // „von – bis“ und Farbe (02.12.2026): null entfernt; „bis“ nur nach dem Beginn.
+  if (changes.bisTag !== undefined) { if (changes.bisTag && /^\d{4}-\d{2}-\d{2}$/.test(changes.bisTag) && data.dueAt && changes.bisTag > data.dueAt) data.bisTag = changes.bisTag; else delete data.bisTag; }
+  else if (data.bisTag && data.dueAt && data.bisTag <= data.dueAt) delete data.bisTag;
+  if (changes.endeZeit !== undefined) { const z = gueltigeUhrzeit(changes.endeZeit); if (z) data.endeZeit = z; else delete data.endeZeit; }
+  if (changes.farbe !== undefined) { if (istFarbe(changes.farbe)) data.farbe = changes.farbe; else delete data.farbe; }
   const now = new Date().toISOString();
   record.updatedAt = now;
   index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin geändert", recordId: record.id, details: `${record.id}: Termin nach ausdrücklicher Benutzeraktion geändert.` });
@@ -4647,12 +4660,12 @@ export type VaultHoldingsCheck = {
 };
 
 /**
- * „Jetzt Abgleich durchführen“ für den verbundenen Datentresor selbst: nur lesend.
+ * „Jetzt Abgleich durchführen“ für den verbundenen Tresor selbst: nur lesend.
  * Register lesbar? Jede registrierte Originaldatei vorhanden und unverändert? Der Tresor wird dabei NICHT
  * als eigene Analysequelle durchsucht (Selbstanalyse-Schutz in scanInventoryFolder bleibt unberührt).
  */
 export async function checkVaultHoldings(handle: FileSystemDirectoryHandle, onProgress?: (done: number, total: number) => void): Promise<VaultHoldingsCheck> {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der Familienakten-Datentresor wurde nicht freigegeben. Bitte im Sicherheitscenter erneut verbinden.");
+  if (!(await requestVaultPermission(handle))) throw new Error("Der Familienakten-Tresor wurde nicht freigegeben. Bitte unter „Tresor & Backup“ erneut verbinden.");
   const snapshot = await readLocalSystemSnapshot(handle);
   const result: VaultHoldingsCheck = { registerState: snapshot.registerState, documentCount: snapshot.documentCount, confirmed: 0, missing: [], changed: [], proNotCheckable: 0, integrityLevel: snapshot.integrityLevel, integrityIssues: snapshot.integrityIssues };
   if (snapshot.registerState === "corrupted") return result;
@@ -4683,7 +4696,7 @@ export async function checkVaultHoldings(handle: FileSystemDirectoryHandle, onPr
 }
 
 export async function compareVaults(source: FileSystemDirectoryHandle, target: FileSystemDirectoryHandle): Promise<VaultSyncPreview> {
-  if (!(await requestVaultPermission(source)) || !(await requestVaultPermission(target))) throw new Error("Beide Datentresore müssen freigegeben sein.");
+  if (!(await requestVaultPermission(source)) || !(await requestVaultPermission(target))) throw new Error("Beide Tresore müssen freigegeben sein.");
   if (await (source as ComparableHandle).isSameEntry?.(target)) throw new Error("OneDrive und Sicherung zeigen auf denselben Ordner. Bitte einen getrennten PC- oder USB-Ordner wählen.");
   const sourceIndex = await readIndex(source); const targetIndex = await readIndex(target);
   const proOrte = (index: VaultIndex) => new Set([proZiel(index), ...index.documents.filter((d) => istProOriginal(d.storedPath)).map((d) => proOriginalVaultId(d.storedPath))].filter(Boolean));

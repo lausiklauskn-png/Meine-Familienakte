@@ -55,8 +55,8 @@ try {
     const r = await page.evaluate(() => ({ zeilen: document.querySelectorAll("[data-bibliothek-zeile]").length, mit: document.querySelectorAll("[data-bibliothek-zeile] [data-bsp-ecke]").length }));
     return soll(r.zeilen > 0 && r.mit > 0, r);
   });
-  // Klaus 11.11.: die Vollsicherung lässt Bsp.-Akten weg – die Vorlage steckt in der App.
-  await step("Vollsicherung mit Bsp.-Akten in der Akte: Register und Dateien ohne Beispiele, eigene Person dabei", async () => {
+  // Klaus 11.11.: das Backup lässt Bsp.-Akten weg – die Vorlage steckt in der App.
+  await step("Backup mit Bsp.-Akten in der Akte: Register und Dateien ohne Beispiele, eigene Person dabei", async () => {
     await vaultFixture(page);
     const r = await page.evaluate(async () => {
       const f = window.__vaultFixture; const quelle = await f.browserVault();

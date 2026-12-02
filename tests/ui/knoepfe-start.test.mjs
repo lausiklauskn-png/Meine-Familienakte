@@ -97,12 +97,12 @@ try {
   await suche.fill(""); await page.locator(".site-brand").click();
 
   // --- Objekt-Cockpit / Aktionen ---
-  await step("Objekt-Cockpit-Kachel führt ins Cockpit", async () => { await page.locator("button", { hasText: "Aktive Objekte" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
+  await step("Kasten „Unterlagen“ führt in die Dokumente", async () => { await page.locator('[data-ak="unt"]').click(); await page.waitForFunction(() => location.hash === "#documents", null, { timeout: 8000 }); return true; });
   await page.locator(".site-brand").click();
   await step("„Cockpit“ im blauen Feld führt ins Cockpit", async () => { await page.locator("[data-hero-cockpit]").first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
   await page.locator(".site-brand").click();
   await step("ⓘ „erklären“ öffnet und schließt den Hinweis", async () => {
-    await page.locator('button[aria-label="Datentresor & Sicherung erklären"]').click();
+    await page.locator('button[aria-label="Neue Dokumente erfassen erklären"]').click();
     const offen = (await page.locator(".start-info-panel").count()) === 1;
     await page.locator(".start-info-panel .info-close").click();
     return offen && (await page.locator(".start-info-panel").count()) === 0;
@@ -110,10 +110,10 @@ try {
 
   await step("Überfälliger Termin auf der Startseite öffnet das Cockpit", async () => { await page.locator("button", { hasText: "Antrag auf Teilzeit" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
   await page.locator(".site-brand").click();
-  await step("„Neue Unterlage ablegen“ (Statuskachel) öffnet den Ablage-Dialog", async () => {
-    await page.locator("button", { hasText: "Neue Unterlage ablegen. Status" }).first().click().catch(async () => page.locator('button[aria-label^="Neue Unterlage ablegen"]').first().click());
-    const offen = (await page.locator(".modal").count()) >= 1;
-    await page.locator('.modal button[aria-label="Fenster schließen"]').last().click().catch(() => {});
+  // Plan 02.12.2026 P5/P9: kein Kasten „Tresor & Sicherung“ mehr – „Ablegen“ steht im Kopf.
+  await step("„Ablegen“ im Kopf öffnet die Auswahl Fotografieren / Dateien", async () => {
+    const k = page.locator("[data-ablegen-knopf]"); if (!(await k.isVisible())) await page.locator("[data-kopf-auf]").click().catch(() => {});
+    await k.click(); const offen = await page.locator("[data-ablegen-auswahl]").isVisible(); await k.click();
     return offen;
   });
   await step("„Abgleich durchführen“ steht nicht mehr auf der Startseite (Gerätetest 02.12.2026)", async () => soll(await page.locator('button[aria-label^="Abgleich durchführen"]').count() === 0, "noch da"));
@@ -141,11 +141,11 @@ try {
     await page.waitForTimeout(600);
     return (await page.locator("text=Posteingang-Probe").count()) > 0;
   });
-  await step("„OneDrive-Ordner prüfen“ ohne Verbindung führt ins Sicherheitscenter", async () => {
+  await step("„OneDrive-Ordner prüfen“ ohne Verbindung führt zu „Tresor & Backup“", async () => {
     await page.locator("button", { hasText: "OneDrive-Ordner prüfen" }).first().click();
     await page.waitForTimeout(400);
     const crumb = await page.locator(".breadcrumb").innerText();
-    return crumb.includes("Sicherheit") || (await page.locator(".notice").count()) > 0;
+    return crumb.includes("Tresor & Backup") || crumb.includes("Sicherheit") || (await page.locator(".notice").count()) > 0;
   });
   await page.locator(".site-brand").click();
 

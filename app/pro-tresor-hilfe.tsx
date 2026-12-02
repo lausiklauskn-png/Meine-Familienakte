@@ -7,7 +7,7 @@ import { TresorLeserKnopf } from "./tresor-leser-knopf";
  *  Seit 2026-11-04 als Ordnerbaum, drei Merkpunkte und Pfadangabe (auf einen Blick statt Fließtext). */
 export const PRO_TRESOR_FACH = "Familienakte";
 export const PRO_TRESOR_EINGANG = "Eingang-Familienakte";
-export const PRO_TRESOR_MENUEWEG = "Dokumente → Sicherheit & lokaler Tresor → Karte „Gemeinsamer Pro-Tresor“ → „Vorhandenen Pro-Tresor verbinden …“";
+export const PRO_TRESOR_MENUEWEG = "Dokumente → Tresor & Backup → Karte „Gemeinsamer Pro-Tresor“ → „Vorhandenen Pro-Tresor verbinden …“";
 const VERBINDEN = "[data-pro-tresor-einrichten], [data-pro-tresor-verbinden]";
 
 /** Lage des Tresors für die Anzeige: grün = entsperrt, rot = gesperrt / nicht verbunden / nicht erreichbar. */
@@ -44,7 +44,7 @@ export function ProTresorWoLiegtWas({ open = false, onVerbinden, onDokumente, st
       <li><strong>Ersatzschlüssel</strong> ausdrucken oder getrennt aufbewahren, nie in den Tresor.</li>
     </ul>
     <p className="pfad-titel"><strong>Verbinden</strong> (nur in der Android- und der Windows-App; die Web-App „Basic“ zeigt keinen Pro-Tresor):</p>
-    <Pfad teile={[{ text: "Dokumente" }, { text: "Sicherheit & lokaler Tresor" }, { text: "Gemeinsamer Pro-Tresor" }, { text: "Verbinden …", ziel: verbinden }]}/>
+    <Pfad teile={[{ text: "Dokumente" }, { text: "Tresor & Backup" }, { text: "Gemeinsamer Pro-Tresor" }, { text: "Verbinden …", ziel: verbinden }]}/>
     <TresorLeserKnopf/>
     <p className="sr-only">Ein Passwort gilt für alle Pro-Apps. Weg: {PRO_TRESOR_MENUEWEG}</p>
   </details>;

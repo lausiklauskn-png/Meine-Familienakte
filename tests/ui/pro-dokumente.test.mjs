@@ -50,7 +50,7 @@ try {
   }
   page.setDefaultTimeout(15000);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  await footer(page, "Sicherheitscenter");
+  await footer(page, "Tresor & Backup");
   await page.evaluate(() => { window.__naechsterOrdner = "Pro-Akten-Probe"; });
   await page.getByRole("button", { name: /(?:PC-\/USB-Ordner verbinden|Anderen PC-\/USB-Ordner wählen)/ }).click();
   await page.locator("main", { hasText: "Pro-Akten-Probe" }).waitFor();
@@ -108,7 +108,7 @@ try {
     await schliesseDialoge(page);
   });
   await probe("Pro-Dokumente: Neustart behält Zuordnung, Original nach Entsperren wieder lesbar", async () => {
-    await page.reload({ waitUntil: "networkidle" }); await page.locator(".site-brand-version").first().waitFor(); await footer(page, "Sicherheitscenter");
+    await page.reload({ waitUntil: "networkidle" }); await page.locator(".site-brand-version").first().waitFor(); await footer(page, "Tresor & Backup");
     await panel.getByText("Gesperrt", { exact: true }).waitFor();
     await panel.locator('[data-pro-ablage][data-tresor-id="erfundener-tresor-a"]').waitFor();
     assert.equal(await panel.locator("[data-pro-ablage]").getAttribute("data-tresor-id"), "erfundener-tresor-a");
@@ -119,7 +119,7 @@ try {
     assert.ok(await page.evaluate(() => window.__proDok.reads > 0)); await schliesseDialoge(page);
   });
   await probe("Pro-Dokumente: anderer Akten-Arbeitsstand übernimmt die Ablagewahl nicht", async () => {
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await page.evaluate(() => { window.__naechsterOrdner = "Pro-Anderer-Arbeitsstand"; });
     await page.getByRole("button", { name: /(?:PC-\/USB-Ordner verbinden|Anderen PC-\/USB-Ordner wählen)/ }).click();
     await page.locator("main", { hasText: "Pro-Anderer-Arbeitsstand" }).waitFor();

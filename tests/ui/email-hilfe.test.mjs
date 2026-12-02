@@ -22,14 +22,14 @@ try {
       beideAnfang: Boolean(d.querySelector('path[data-ast="mail-ms>eingang"]')?.getAttribute("marker-start")),
       geplant: d.querySelectorAll(".s-geplant[data-karte-id]").length,
       breiteSeite: document.documentElement.scrollWidth <= innerWidth + 1,
-      // Ast endet am Kasten: letzter Punkt des Pfads liegt am linken Rand der Eingangszentrale
+      // Ast endet am Kasten: letzter Punkt des Pfads liegt am linken Rand des Eingangs
       trifft: (() => { const p = d.querySelector('path[data-ast="mail-anhang>eingang"]'); const e = d.querySelector('[data-karte-knoten="eingang"]'); if (!p || !e) return false;
         const z = p.getAttribute("d").trim().split(/[ CM]+/).filter(Boolean).map(Number); const x = z[z.length - 2], y = z[z.length - 1];
         return Math.abs(x - e.offsetLeft) < 4 && y >= e.offsetTop && y <= e.offsetTop + e.offsetHeight; })(),
     }));
     check(lage.offen && lage.kaesten >= 17 && lage.aeste >= 15, `${name}: Landkarte aufgeklappt (${lage.kaesten} Kästen, ${lage.aeste} Äste)`);
     check(lage.beide === "beide" && lage.beideAnfang && lage.hin === "hin", `${name}: Pfeile auf den Ästen – Microsoft ⇄, Anhang teilen → (${lage.beide}/${lage.hin})`);
-    check(lage.trifft, `${name}: der Ast endet direkt am Kasten der Eingangszentrale`);
+    check(lage.trifft, `${name}: der Ast endet direkt am Kasten des Eingangs`);
     check(lage.geplant >= 5, `${name}: Geplantes ist als geplant gekennzeichnet (seit 2.28.85 ist „Eigenes Mail-Programm“ fertig) (${lage.geplant})`);
     check(lage.breiteSeite, `${name}: die Seite läuft nicht quer (die Karte rollt in ihrem Rahmen)`);
     await step(`${name}: Tipp auf „Echtes PDF, ohne Befund“ hebt seine Äste hervor und nennt woher und wohin`, async () => {
@@ -46,13 +46,13 @@ try {
       const text = await thema.locator(".lk-info").textContent();
       await thema.locator('[data-karte-id="mail-ms"]').click();
       const an = await thema.locator("path.lk-ast.an").count();
-      return /⇄ Eingangszentrale/.test(text) && an === 0 ? true : `${text} / ${an}`;
+      return /⇄ Eingang/.test(text) && an === 0 ? true : `${text} / ${an}`;
     });
-    await step(`${name}: Eingangszentrale führt zur Eingangszentrale`, async () => {
+    await step(`${name}: Eingang führt zum Eingang`, async () => {
       await thema.locator('[data-karte-id="eingang"]').click();
-      await thema.locator(".lk-info button", { hasText: "Zur Eingangszentrale" }).click();
+      await thema.locator(".lk-info button", { hasText: "Zum Eingang" }).click();
       await page.waitForTimeout(600);
-      return await page.locator("body").evaluate(() => /Eingangszentrale/.test(document.querySelector("main")?.innerText || ""));
+      return await page.locator("body").evaluate(() => /Eingang/.test(document.querySelector("main")?.innerText || ""));
     });
     await step(`${name}: „Wie kann ich dir helfen?“ findet das Thema über „Anhang aus der Mail“`, async () => {
       await footer(page, "Hilfe");

@@ -1,4 +1,4 @@
-// 2.28.65: Sicherung an einem zweiten Ort – Aufbewahrung, eigene Kennung, Fälligkeit. Reine Regeln; der Ablauf mit echten
+// 2.28.65: Auto-Backup – Aufbewahrung, eigene Kennung, Fälligkeit. Reine Regeln; der Ablauf mit echten
 // Ordnern läuft in der UI-Probe `zweiter-ort` (Browser-Dateispeicher), der native Löschbefehl in SicherungEntfernenTest (JUnit).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,7 +20,7 @@ gruen("Die neue Sicherung wird nie entfernt, auch wenn sie in der Liste fehlt");
 
 const fremd = [
   { name: "Fotos", marke: null },
-  { name: name(a), marke: null },                       // eigene Form, aber keine Kennungsdatei (z. B. Vollsicherung von Hand)
+  { name: name(a), marke: null },                       // eigene Form, aber keine Kennungsdatei (z. B. Backup von Hand)
   { name: name(b), marke: m(b, "99999999-0000-0000-0000-000000000000") }, // anderes Gerät / andere Einrichtung
   { name: "Familienakte_Vollsicherung_x", marke: m(a) }, // Kennung passt, Name nicht
 ];

@@ -51,7 +51,7 @@ export function ProGeraetetransportPanel({ handle, onEingang }: { handle: FileSy
     if (!handle || !visible) throw Error("Bitte zuerst deine Akte öffnen.");
     const id = existing?.vertrag.dokumentId || selected, document = visible.documents.find(d => d.id === id);
     if (!document) throw Error("Bitte eine vorhandene Unterlage auswählen.");
-    if (!fuerUebergabe(document)) throw Error("Gesundheitsunterlagen gehen nicht als unverschlüsseltes Paket hinaus. Sie kommen mit der Vollsicherung auf eigenen Speicher.");
+    if (!fuerUebergabe(document)) throw Error("Gesundheitsunterlagen gehen nicht als unverschlüsseltes Paket hinaus. Sie kommen mit dem Backup auf eigenen Speicher.");
     const stored = await readLocalDocumentFile(handle, id);
     // The vault's internal filename may contain a checksum/prefix. Transfer the
     // document's original name and type with exactly the same stored bytes.
@@ -80,7 +80,7 @@ export function ProGeraetetransportPanel({ handle, onEingang }: { handle: FileSy
       }}/></label>
         {packet && <div className="uebergabe-vorschau"><p>{packet.name} · {packet.size.toLocaleString("de-DE")} Bytes · für: {packet.recipient}</p><button className="button primary" onClick={() => void run(async () => {
           await geraetePaketAnnehmen(packet.file); setPacket(null); window.dispatchEvent(new Event("familienakte:pro-eingang")); setImEingang(true);
-          return "Dauerhaft im Eingang abgelegt. Einordnen (Bereich, Person, Frist) in der Eingangszentrale; die Einordnung vom anderen Gerät kommt nicht mit. Danach die Empfangsdatei speichern und über denselben Weg zurückgeben.";
+          return "Dauerhaft im Eingang abgelegt. Einordnen (Bereich, Person, Frist) im Eingang; die Einordnung vom anderen Gerät kommt nicht mit. Danach die Empfangsdatei speichern und über denselben Weg zurückgeben.";
         })}>Dauerhaft in den Eingang übernehmen</button></div>}</>, busy)}
       {schritt(5, "Empfangsdatei zurückschicken", "dort", visible?.incoming.length
         ? <>{visible.incoming.map(entry => <div key={entry.id} className="uebergabe-zeile"><span>{entry.vertrag.name} · {entry.rueckkanal.empfaenger}</span><button className="button secondary" disabled={busy} onClick={() => void run(async () => await output(geraeteQuittung(entry)) + " Bitte an die sendende Familienakte zurückgeben.")}>Empfangsdatei speichern</button></div>)}</>
@@ -92,6 +92,6 @@ export function ProGeraetetransportPanel({ handle, onEingang }: { handle: FileSy
         {visible?.outgoing.map(entry => <div key={entry.id} className="uebergabe-zeile"><span>{entry.vertrag.name} → {entry.rueckkanal.empfaenger}: {entry.stand === "im-eingang" ? "im Eingang bestätigt" : "Empfang offen"}</span>{entry.stand === "offen" && <button className="button secondary" disabled={busy} onClick={() => void run(() => send(entry))}>Dasselbe Paket erneut speichern</button>}</div>)}</>, busy || !visible?.vaultId)}
     </ol>
     {message && <p role="status">{message}</p>}
-    {imEingang && onEingang && <button type="button" className="button secondary" data-uebergabe-zum-eingang onClick={onEingang}>Zur Eingangszentrale ›</button>}
+    {imEingang && onEingang && <button type="button" className="button secondary" data-uebergabe-zum-eingang onClick={onEingang}>Zum Eingang ›</button>}
   </section>;
 }

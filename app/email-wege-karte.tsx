@@ -1,4 +1,4 @@
-/** 2.28.65: Kasten „E-Mail“ in der Eingangszentrale – zwei Blöcke je Entscheidung: Wie kommen Mails herein? Wie gehen sie hinaus?
+/** 2.28.65: Kasten „E-Mail“ im Eingang – zwei Blöcke je Entscheidung: Wie kommen Mails herein? Wie gehen sie hinaus?
  *  Je Wahl ein getrenntes Feld, höchstens ein Hauptknopf, Erklärungen hinter dem „?“. */
 import { useEffect, useRef, useState } from "react";
 import { Brain, Inbox, Mail, Send, Share2, Wrench, X } from "lucide-react";
@@ -12,7 +12,7 @@ import { PostfachRahmen, postfachDa } from "./postfach";
 
 type Notice = { kind: "success" | "error" | "info"; text: string; laeuft?: boolean } | null;
 export const MAIL_HILFE = {
-  rein: "Wie kommen Mails herein?\n• **Private Brain Pro (empfohlen):** dort einmal am Postfach anmelden. Bei einer geöffneten Mail „An Familienakte teilen“ – die Mail mit allen Anhängen geht über den gemeinsamen Pro-Tresor (Fach „Eingang-Familienakte“) hierher. Ist der Haken gesetzt, holt die Familienakte sie von selbst ab.\n• **Teilen aus der Mail-App:** in jeder Mail-App „Teilen → Familienakte“ (auch .eml und .msg).\n• **Microsoft-Postfach:** Anmeldung wie beim Kalender; nur auf Tipp, die letzten 30 Tage, im Postfach wird nichts verändert. Microsoft muss die Rechte für die App freigeben – fehlt das noch, sagt es die App.\n• **Eigenes Mail-Programm:** geplant (Postfach direkt in der Familienakte).\n• Alles landet in der Eingangszentrale zum Prüfen; Anhänge lassen sich dort herauslösen.",
+  rein: "Wie kommen Mails herein?\n• **Private Brain Pro (empfohlen):** dort einmal am Postfach anmelden. Bei einer geöffneten Mail „An Familienakte teilen“ – die Mail mit allen Anhängen geht über den gemeinsamen Pro-Tresor (Fach „Eingang-Familienakte“) hierher. Ist der Haken gesetzt, holt die Familienakte sie von selbst ab.\n• **Teilen aus der Mail-App:** in jeder Mail-App „Teilen → Familienakte“ (auch .eml und .msg).\n• **Microsoft-Postfach:** Anmeldung wie beim Kalender; nur auf Tipp, die letzten 30 Tage, im Postfach wird nichts verändert. Microsoft muss die Rechte für die App freigeben – fehlt das noch, sagt es die App.\n• **Eigenes Mail-Programm:** geplant (Postfach direkt in der Familienakte).\n• Alles landet im Eingang zum Prüfen; Anhänge lassen sich dort herauslösen.",
   raus: "Wie gehen Mails hinaus?\n• Schreiben entsteht in der Korrespondenzzentrale (Assistenz). Erst nach dem Haken „geprüft“ geht es weiter.\n• **Mail-App öffnen:** Empfänger, Betreff, Text und Anlagen werden übergeben; abschicken tust du dort. Danach fragt die App, ob du gesendet hast.\n• **Microsoft:** senden nach einem Bestätigungsfenster; die Mail liegt danach in „Gesendete Elemente“.\n• **Ist das verschlüsselt?** Nein. E-Mails sind unterwegs nicht Ende-zu-Ende verschlüsselt. Gesundheitswörter im Betreff meldet die App; ändern tust du.\n• Gmail senden folgt erst nach Googles Zustimmung; bis dahin über die Mail-App.",
 };
 
@@ -35,7 +35,7 @@ export function useMailBrainAuto(aktiv: boolean, onNotice: (n: Notice) => void) 
       laeuft = true;
       try {
         const r = await proEingangAbholen(), zusatz = begleitSatz({ ...r, wartend: 0 });
-        if ((r.geholt || zusatz) && lebt) cb.current({ kind: "info", text: [r.geholt ? `${r.geholt} Übergabe${r.geholt === 1 ? "" : "n"} aus dem Pro-Tresor (z. B. Mails aus Private Brain) in die Eingangszentrale geholt.` : "", zusatz].filter(Boolean).join(" ") });
+        if ((r.geholt || zusatz) && lebt) cb.current({ kind: "info", text: [r.geholt ? `${r.geholt} Übergabe${r.geholt === 1 ? "" : "n"} aus dem Pro-Tresor (z. B. Mails aus Private Brain) in den Eingang geholt.` : "", zusatz].filter(Boolean).join(" ") });
       }
       catch (e) { console.warn("Pro-Eingang", e); } finally { laeuft = false; }
     };
@@ -58,7 +58,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
   const tun = async (f: () => Promise<void>, fehler: string) => { setLaeuft(true); try { await f(); } catch (e) { onNotice({ kind: "error", text: e instanceof Error ? e.message : fehler }); } finally { setLaeuft(false); } };
   const brainJetzt = () => tun(async () => {
     const r = await proEingangAbholen();
-    onNotice(!r.offen ? { kind: "info", text: "Der Pro-Tresor ist nicht offen. Unter Sicherheit › Pro-Tresor entsperren, dann kommen die Mails aus Private Brain." } : { kind: r.geholt ? "success" : "info", text: [r.geholt ? `${r.geholt} Übergabe${r.geholt === 1 ? "" : "n"} in die Eingangszentrale geholt.` : "Keine neuen Mails aus Private Brain.", begleitSatz(r)].filter(Boolean).join(" ") });
+    onNotice(!r.offen ? { kind: "info", text: "Der Pro-Tresor ist nicht offen. Unter Sicherheit › Pro-Tresor entsperren, dann kommen die Mails aus Private Brain." } : { kind: r.geholt ? "success" : "info", text: [r.geholt ? `${r.geholt} Übergabe${r.geholt === 1 ? "" : "n"} in den Eingang geholt.` : "Keine neuen Mails aus Private Brain.", begleitSatz(r)].filter(Boolean).join(" ") });
   }, "Der Pro-Eingang konnte nicht gelesen werden.");
   const microsoftHolen = () => tun(async () => {
     if (!microsoftMailAngemeldet()) await microsoftMailAnmelden();
@@ -70,7 +70,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
     const files: File[] = [];
     for (const m of liste.mails.filter((x) => liste.gewaehlt.has(x.id))) files.push(await microsoftMailAlsEml(m));
     setListe(null);
-    if (files.length && await onDateien(files)) onNotice({ kind: "success", text: `${files.length} Mail${files.length === 1 ? "" : "s"} als .eml in die Eingangszentrale gelegt. Im Postfach wurde nichts verändert.` });
+    if (files.length && await onDateien(files)) onNotice({ kind: "success", text: `${files.length} Mail${files.length === 1 ? "" : "s"} als .eml in den Eingang gelegt. Im Postfach wurde nichts verändert.` });
   }, "Die Mails konnten nicht geholt werden.");
 
   const rein: Array<{ wert: Empfang; titel: string; satz: string; icon: React.ReactNode; aus?: boolean }> = [
@@ -101,13 +101,13 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
         <div className="button-row"><button className="button secondary" onClick={onSchreiben} data-mail-schreiben>Zur Korrespondenzzentrale</button></div>
       </section>
     </div>
-    {postfach && <PostfachRahmen onDateien={async (files) => { const ok = await onDateien(files); if (ok) onNotice({ kind: "success", text: `„${files[0].name}“ liegt in der Eingangszentrale.` }); return ok; }} onClose={() => setPostfach(false)}/>}
+    {postfach && <PostfachRahmen onDateien={async (files) => { const ok = await onDateien(files); if (ok) onNotice({ kind: "success", text: `„${files[0].name}“ liegt im Eingang.` }); return ok; }} onClose={() => setPostfach(false)}/>}
     {liste && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && setListe(null)}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mail-liste-titel" data-mail-liste>
         <div className="modal-head"><div><span className="badge">Microsoft-Postfach</span><h2 id="mail-liste-titel">E-Mails abholen</h2></div><button className="icon-button" onClick={() => setListe(null)} aria-label="Fenster schließen"><X/></button></div>
         {!liste.mails.length ? <p>Keine Mails in den letzten 30 Tagen.</p> : <div className="mail-liste">{liste.mails.map((m) => <label key={m.id} className="checkbox-row" data-mail-eintrag><input type="checkbox" checked={liste.gewaehlt.has(m.id)} onChange={(e) => { const g = new Set(liste.gewaehlt); if (e.target.checked) g.add(m.id); else g.delete(m.id); setListe({ ...liste, gewaehlt: g }); }}/><span><strong>{m.betreff}</strong> <small>{m.von} · {m.empfangen.slice(0, 10).split("-").reverse().join(".")}{m.anhaenge ? " · 📎" : ""}</small></span></label>)}</div>}
-        <p className="fine-print">Gewählte Mails gehen als .eml in die Eingangszentrale. Im Postfach wird nichts gelöscht, verschoben oder als gelesen markiert.</p>
-        <div className="modal-actions"><button className="button secondary" onClick={() => setListe(null)}>Abbrechen</button><button className="button primary" disabled={laeuft || !liste.gewaehlt.size} onClick={() => void uebernehmen()} data-mail-uebernehmen>{liste.gewaehlt.size} in die Eingangszentrale</button></div>
+        <p className="fine-print">Gewählte Mails gehen als .eml in den Eingang. Im Postfach wird nichts gelöscht, verschoben oder als gelesen markiert.</p>
+        <div className="modal-actions"><button className="button secondary" onClick={() => setListe(null)}>Abbrechen</button><button className="button primary" disabled={laeuft || !liste.gewaehlt.size} onClick={() => void uebernehmen()} data-mail-uebernehmen>{liste.gewaehlt.size} in den Eingang</button></div>
       </div>
     </div>}
   </section>;

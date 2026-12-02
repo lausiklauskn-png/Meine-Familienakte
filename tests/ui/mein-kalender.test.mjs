@@ -207,7 +207,7 @@ try {
   const p2 = await handy.newPage();
   await p2.goto(app.base, { waitUntil: "networkidle" }); await ready(p2);
   await step("Handy: Kalender-Knopf im Kopf sichtbar, Monat passt in die Breite", async () => {
-    await p2.locator("[data-mein-kalender-knopf]").click(); await p2.locator("[data-mein-kalender]").waitFor();
+    if (!(await p2.locator("[data-mein-kalender-knopf]").isVisible())) await p2.locator("[data-kopf-auf]").click(); /* Handy: Kalender hinter dem Pfeil */ await p2.locator("[data-mein-kalender-knopf]").click(); await p2.locator("[data-mein-kalender]").waitFor();
     const breit = await p2.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     return breit;
   });

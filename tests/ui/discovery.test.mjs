@@ -85,11 +85,13 @@ try {
       return true;
     });
     await step(`${name}: Fernrohr „Discovery“ in der Kopfleiste (${name === "Handy" ? "hinter „‹“" : "direkt sichtbar"}) öffnet denselben Rahmen; Zurück und Esc schließen ihn`, async () => {
-      const knopf = page.locator(".header-actions > [data-discovery-knopf]");
+      const knopf = page.locator(".header-actions [data-discovery-knopf]");
+      if (!(await knopf.count())) { await page.locator("[data-kopf-auf]").click(); await page.waitForTimeout(300); } // Handy: hinter dem Pfeil
       soll(await knopf.count() === 1 && await knopf.getAttribute("aria-label") === "Discovery" && await knopf.locator("svg").count() === 1, "Knopf fehlt oder ohne Strichsymbol/aria-label");
       soll(!/\p{Extended_Pictographic}/u.test(await knopf.innerText()), "Emoji im Knopf");
       const auf = async () => {
-        if (await page.locator("[data-kopf-auf]").isVisible()) { soll(!(await knopf.isVisible()), "am Handy schon vor „‹“ sichtbar"); await page.locator("[data-kopf-auf]").click(); await page.waitForTimeout(300); }
+        // Kopfleiste (Plan Punkt 10): am Handy stehen höchstens drei Knöpfe oben, Discovery dann hinter dem Pfeil.
+        if (!(await knopf.isVisible())) { await page.locator("[data-kopf-auf]").click(); await page.waitForTimeout(300); }
         soll(await knopf.isVisible(), "Knopf nicht sichtbar");
         await knopf.click();
         await page.locator("[data-discovery-rahmen]").waitFor({ state: "visible", timeout: 5000 });

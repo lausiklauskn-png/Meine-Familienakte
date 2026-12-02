@@ -112,7 +112,7 @@ function UnterschriftFeld({ onFertig, onAbbrechen }: { onFertig: (png: string) =
 
 export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, personen, namen, ablage, onVormerken, onErgebnis, onClose, onNotice: meldeAussen }: {
   dokument: LocalDocument;
-  /** Geschützte Gesundheitsunterlage (Klaus 2026-10-31: ausfüllen erlaubt): kein Weg zur KI, auch nicht unkenntlich. */
+  /** Gesundheitsunterlage (Klaus 2026-10-31: ausfüllen erlaubt): kein Weg zur KI, auch nicht unkenntlich. */
   geschuetzt?: boolean;
   leseDatei: () => Promise<{ quelle: PdfQuelle; file: File }>;
   personen: AusfuellPerson[];
@@ -308,7 +308,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
     const S = await kernSchloss();
     const neu = { ...unterschriften, [usSchluessel]: await S.zu(usPasswort, png) };
     await ablage.schreiben({ unterschriften: neu }); setUnterschriften(neu); setUsPasswort(""); setUsPasswort2("");
-    onNotice({ kind: "success", text: "Unterschrift verschlüsselt im Datentresor gemerkt. Ohne das Passwort lässt sie sich nicht öffnen." });
+    onNotice({ kind: "success", text: "Unterschrift verschlüsselt im Tresor gemerkt. Ohne das Passwort lässt sie sich nicht öffnen." });
   };
   const usVergessen = async () => {
     const neu = { ...unterschriften }; delete neu[usSchluessel];
@@ -435,7 +435,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
           {usGemerkt && <div className="af-us-gemerkt"><span>Gespeichert (verschlüsselt).</span><input type="password" placeholder="Passwort" value={usPasswort} onChange={(e) => setUsPasswort(e.target.value)} aria-label="Passwort der Unterschrift" data-af-us-passwort/><button className="button primary compact-button" disabled={!usPasswort} onClick={() => void usEinsetzen(pad).then((ok) => { if (ok) setPad(null); })} data-af-us-einsetzen>Einsetzen</button><button className="text-link" onClick={() => void usVergessen()}>Gespeicherte löschen</button></div>}
           <UnterschriftFeld onAbbrechen={() => setPad(null)} onFertig={(png) => { aendern(pad, { value: png }); if (usPasswort && usPasswort2) void usMerken(png); setPad(null); }}/>
           <details className="af-us-merken"><summary>Diese Unterschrift verschlüsselt merken</summary>
-            <p className="fine-print">Der Datentresor der Familienakte ist selbst nicht verschlüsselt. Deshalb bekommt die Unterschrift ein eigenes Passwort (mindestens 8 Zeichen). Es wird nirgends gespeichert; ohne es lässt sich die Unterschrift nicht öffnen.</p>
+            <p className="fine-print">Der Tresor der Familienakte ist selbst nicht verschlüsselt. Deshalb bekommt die Unterschrift ein eigenes Passwort (mindestens 8 Zeichen). Es wird nirgends gespeichert; ohne es lässt sich die Unterschrift nicht öffnen.</p>
             <input type="password" placeholder="Passwort" value={usPasswort} onChange={(e) => setUsPasswort(e.target.value)} aria-label="Neues Passwort" data-af-us-neu1/>
             <input type="password" placeholder="Passwort wiederholen" value={usPasswort2} onChange={(e) => setUsPasswort2(e.target.value)} aria-label="Passwort wiederholen" data-af-us-neu2/>
             <p className="fine-print">Beim „Übernehmen“ oben wird sie dann gemerkt.</p>

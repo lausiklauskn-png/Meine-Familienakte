@@ -17,16 +17,16 @@ const parsed = parseEmlText("From: service@example.de\r\nTo: lindqvist@example.d
 assert.equal(parsed.metadata.subject, "Testnachricht");
 assert.equal(parsed.metadata.messageId, "<test@example.de>");
 
-assert.ok(portal.includes('active === "inbox"') && portal.includes("<CentralIntakeCenter"), "Die Eingangszentrale ist nicht im vorhandenen Dokumentenbereich eingebunden.");
+assert.ok(portal.includes('active === "inbox"') && portal.includes("<CentralIntakeCenter"), "Der Eingang ist nicht im vorhandenen Dokumentenbereich eingebunden.");
 assert.ok(component.includes("Dateien hier hineinziehen") && component.includes("multiple") && component.includes("Eingänge prüfen"), "Mehrfach-Drag-&-Drop oder Warteschlange fehlt.");
 assert.ok(component.includes("Als gemeinsames Scan-Dokument prüfen") && portal.includes("DocumentScanDialog"), "Die bestehende Mehrseiten-Scan-Funktion wird nicht wiederverwendet.");
 assert.ok(portal.includes("extractEmlAttachments") && vault.includes("linkLocalDocuments") && portal.includes("enthält Anlage"), "E-Mail-Anlagen oder ihre bestätigte Dokumentrelation fehlen.");
 assert.ok(portal.includes("scanLocalInbox") && portal.includes("scanOneDriveInbox"), "Lokaler Ordner und OneDrive verwenden nicht die vorhandenen bewussten Eingangswege.");
-assert.ok(styles.includes(".central-drop") && styles.includes(".intake-queue-item") && styles.includes("@media (max-width: 560px)"), "Responsive Darstellung der Eingangszentrale fehlt.");
+assert.ok(styles.includes(".central-drop") && styles.includes(".intake-queue-item") && styles.includes("@media (max-width: 560px)"), "Responsive Darstellung des Eingangs fehlt.");
 assert.ok(manifest.completedCapabilities.includes("Zentrale Eingangszentrale mit gemeinsamer Inhaltsanalyse 2.28.0"));
-assert.equal(manifest.centralIntakeReuse.length, 8, "Die Eingangszentrale muss acht vorhandene Kernfunktionen wiederverwenden.");
-assert.ok(manifest.centralIntakeSafety.length >= 8, "Die Schutzgrenzen der Eingangszentrale sind unvollständig.");
-assert.ok(!portal.includes("OPENAI_API_KEY") && !portal.includes("api.openai.com"), "Die Eingangszentrale darf keine kostenpflichtige externe API verwenden.");
+assert.equal(manifest.centralIntakeReuse.length, 8, "Der Eingang muss acht vorhandene Kernfunktionen wiederverwenden.");
+assert.ok(manifest.centralIntakeSafety.length >= 8, "Die Schutzgrenzen des Eingangs sind unvollständig.");
+assert.ok(!portal.includes("OPENAI_API_KEY") && !portal.includes("api.openai.com"), "Der Eingang darf keine kostenpflichtige externe API verwenden.");
 
 // E-Mail-Anlagen in beliebiger Tiefe und mit kodierten Namen (erfundene Mails, 2026-11-09).
 const pdfB64 = Buffer.from("%PDF-1.4 erfundene Rechnung Muster-Apotheke").toString("base64");
@@ -105,13 +105,13 @@ assert.deepEqual((await extractEmlAttachments(flach)).map((f) => f.name), ["Alt.
 console.log("🟢 E-Mail-Anlagen: verschachtelt (related in mixed), weitergeleitete Mail, kodierte Dateinamen, einfache Mail");
 
 const tests = await runCentralIntakeSelfTests();
-assert.ok(tests.length >= 20, "Mindestens zwanzig technische Eingangszentrale-Praxistests sind erforderlich.");
+assert.ok(tests.length >= 20, "Mindestens zwanzig technische Eingangs-Praxistests sind erforderlich.");
 for (const test of tests) {
   assert.equal(test.passed, true, `${test.label}: ${test.summary}`);
   console.log(`🟢 ${test.label}: ${test.summary}`);
 }
 
-console.log(`🟢 ${tests.length} Eingangszentrale-Tests bestanden`);
+console.log(`🟢 ${tests.length} Eingangs-Tests bestanden`);
 console.log("🟢 Integrationsprüfung: bestehender Dokumentenkern, Suche, Kategorien, Vorgänge, Memory, Fristen, Datenschutz und Archivierung werden wiederverwendet");
 console.log("🟢 Originalschutz: keine automatische Verschiebung, Umbenennung, Überschreibung oder Löschung");
 

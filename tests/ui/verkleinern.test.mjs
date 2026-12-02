@@ -28,7 +28,7 @@ await context.addInitScript(() => { try { Object.defineProperty(Navigator.protot
 const page = await context.newPage(); page.setDefaultTimeout(8000);
 const errors = collectErrors(page);
 try {
-  await step("Eingangszentrale öffnen", async () => { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingangszentrale"); await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor(); });
+  await step("Eingang öffnen", async () => { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingang"); await page.locator("h1", { hasText: "Eingang" }).waitFor(); });
   const box = page.locator(".intake-modal [data-zu-gross]");
   await step("Foto über 15 MB: Ansage nennt Dateigröße und sichere Größe", async () => {
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([FOTO]);

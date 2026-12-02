@@ -89,7 +89,7 @@ await probe("Pro-Ablage: Registerabbruch behält Quelle und native Fassung, Wied
   assert.equal(nativ.dateien.size, 1); assert.equal((await readIndex(f.root)).documents.length, 1);
   assert.equal(await (await vault.readLocalDocumentFile(f.root, saved.id)).text(), await quelle.text());
 });
-await probe("Pro-Ablage: Vollsicherung mit Scan-Originalen ist ohne Pro-Anschluss wiederherstellbar", async () => {
+await probe("Pro-Ablage: Backup mit Scan-Originalen ist ohne Pro-Anschluss wiederherstellbar", async () => {
   const f = await vorbereitet(), ziel = fs("Sicherungen"), restore = fs("Leerer Test");
   const saved = await vault.saveLocalDocument(f.root, datei(), { ...eingabe, scanOriginals: [new File(["Erfundenes Bild"], "Seite.png", { type: "image/png" })] });
   const backup = await vault.writeFullFamilyBackup({ source: f.root, destination: ziel.root, appVersion: "2.28.14" });
@@ -103,7 +103,7 @@ await probe("Pro-Ablage: Vollsicherung mit Scan-Originalen ist ohne Pro-Anschlus
   assert.equal(await (await vault.readLocalDocumentFile(restore.root, saved.id)).text(), await datei().text());
   assert.ok(restore.root.find(docs[0].scanOriginalsPath), "Scan-Original wiederhergestellt");
 });
-await probe("Vollsicherung meldet Fortschritt (Plan 02.12.2026 P1): Schlüssel, jede Datei n von gesamt, Register", async () => {
+await probe("Backup meldet Fortschritt (Plan 02.12.2026 P1): Schlüssel, jede Datei n von gesamt, Register", async () => {
   const f = await vorbereitet(), ziel = fs("Fortschritts-Sicherung");
   await vault.saveLocalDocument(f.root, datei(), { ...eingabe, scanOriginals: [new File(["Erfundenes Bild"], "Seite.png", { type: "image/png" })] });
   const stand = [];
@@ -156,7 +156,7 @@ await probe("Pro-Prüfung: Verweis und Aktenregister müssen denselben Inhalt be
   await assert.rejects(() => vault.writeFullFamilyBackup({ source: f.root, destination: fs("Sicherung").root, appVersion: "2.28.14" }), /nicht dieselbe Originaldatei/);
   assert.equal(nativ.dateien.size, 1, "beschädigte Metadaten verändern keine Originale");
 });
-await probe("Pro-Herkunft: Register und Vollsicherung erhalten Bezug; falsche Originalbytes werden vor Ablage abgelehnt", async () => {
+await probe("Pro-Herkunft: Register und Backup erhalten Bezug; falsche Originalbytes werden vor Ablage abgelehnt", async () => {
   const f = await vorbereitet(), file = datei(), ziel = fs("Herkunfts-Sicherung"), restore = fs("Herkunfts-Wiederherstellung");
   const m = { vertrag: "familienakte-uebergabe/1", id: "transfer-17", quelle: "private-brain", ziel: "familienakte", dokumentId: "doc-17", name: file.name, mime: file.type, groesse: file.size, sha256: summe(Buffer.from(await file.arrayBuffer())), bezug: "vorher-9" };
   await assert.rejects(() => vault.saveLocalDocument(f.root, file, { ...eingabe, proUebergabe: { ...m, sha256: "0".repeat(64) } }), /Herkunft passt nicht/);
@@ -168,9 +168,9 @@ await probe("Pro-Herkunft: Register und Vollsicherung erhalten Bezug; falsche Or
   const neu = await vault.saveLocalDocument(f.root, new File(["Bearbeitete Fassung"], "Bearbeitet.txt"), { ...eingabe, proBezug: m.id });
   assert.equal(neu.proBezug, m.id); assert.equal(neu.proUebergabe, undefined);
 });
-// ---- Abgleich des Datentresors selbst (Sicherheitscenter „Jetzt Abgleich durchführen“, 2026-11-03) ----
-await probe("Tresor-Abgleich: Datentresor prüft sich selbst – vorhanden, verändert, fehlend, nichts geschrieben", async () => {
-  const f = fs("Browser-Datentresor");
+// ---- Abgleich des Tresors selbst (Tresor & Backup „Jetzt Abgleich durchführen“, 2026-11-03) ----
+await probe("Tresor-Abgleich: Tresor prüft sich selbst – vorhanden, verändert, fehlend, nichts geschrieben", async () => {
+  const f = fs("Browser-Tresor");
   const a = await vault.saveLocalDocument(f.root, new File(["Erfundener Brief A"], "Brief-A.txt"), eingabe);
   const b = await vault.saveLocalDocument(f.root, new File(["Erfundener Brief B"], "Brief-B.txt"), eingabe);
   const c = await vault.saveLocalDocument(f.root, new File(["Erfundener Brief C"], "Brief-C.txt"), eingabe);
@@ -198,7 +198,7 @@ await probe("Tresor-Abgleich: Pro-Originale nur bei entsperrtem passendem Tresor
   assert.equal(r.changed.length, 1, "veränderte Pro-Bytes werden gemeldet");
 });
 await probe("Selbstanalyse-Schutz bleibt, produktive Meldung verordnet keinen „SOFTWARE TESTORDNER“", async () => {
-  const f = fs("Browser-Datentresor"); await writeIndex(f.root, await readIndex(f.root));
+  const f = fs("Browser-Tresor"); await writeIndex(f.root, await readIndex(f.root));
   f.root.queryPermission = async () => "granted"; f.root.isSameEntry = async (o) => o === f.root;
   const fehler = await vault.scanInventoryFolder({ source: f.root, register: f.root }).then(() => null, (e) => e);
   assert.ok(fehler, "dieselbe Quelle wie Register wird weiterhin abgewiesen");

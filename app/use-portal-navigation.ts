@@ -150,6 +150,8 @@ export function usePortalNavigation(sections: Record<SectionId, string>) {
       if (!window.dispatchEvent(new Event("familienakte:zurueck", { cancelable: true }))) return true;
       // Never abandon a form or a confirmation by navigating behind its dialog.
       if (document.querySelector('[role="dialog"],.modal')) return true;
+      // Plan 02.12.2026 P9: Zurück am Anfang = „schließen“ – die Einrichten-Leiste darf dann einmal nach dem Backup fragen.
+      if (index.current === 0) { window.dispatchEvent(new Event("familienakte:am-anfang", { cancelable: true })); return true; }
       back();
       return true; // The beginning is a stop, never an instruction to quit.
     };

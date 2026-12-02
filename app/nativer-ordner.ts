@@ -1,7 +1,7 @@
 /** P5 (Plan 07.11., Punkt 2a): frei gewählter Ordner in der Android- und der Windows-App (Gerät, SD-Karte, USB, Netzordner),
  *  getrennt vom Pro-Tresor. Der native Teil (Android `FamilienakteOrdnerPlugin`, Windows `FamilyFolders.java`) gibt nur eine
  *  Kennung je Ordner heraus; hier wird daraus ein kleiner Ordner-Handle mit genau den Teilen der Dateisystem-Schnittstelle,
- *  die Vollsicherung, Export und Einlesen brauchen. So laufen dieselben geprüften Abläufe wie am PC. */
+ *  das Backup, Export und Einlesen brauchen. So laufen dieselben geprüften Abläufe wie am PC. */
 type Eintrag = { name: string; art: "datei" | "ordner"; groesse: number };
 export type OrdnerPlugin = {
   ordnerWaehlen(a: { titel?: string }): Promise<{ token?: string; name?: string; cancelled?: boolean }>;

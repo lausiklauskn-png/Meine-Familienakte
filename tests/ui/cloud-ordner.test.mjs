@@ -31,10 +31,10 @@ try {
   await schreiben("Familienakte-Paket_Galaxy_2026-11-11-10-00.fav", "kein echtes Paket");
 
   await step("Kasten „Cloud-Ordner hereinholen“ eigenständig, ein Hauptknopf, Erklärung hinter dem „?“", async () => {
-    await footer(page, "Eingangszentrale"); await karte.waitFor();
+    await footer(page, "Eingang"); await karte.waitFor();
     return soll(await karte.locator(".button.primary").count() === 1 && /Noch kein Cloud-Ordner/.test(await karte.innerText()) && await karte.locator("[aria-label='Cloud-Ordner hereinholen erklären']").count() === 1, await karte.innerText());
   });
-  await step("Ordner wählen: zwei Dateien aus Unterordnern als Kopie in die Eingangszentrale, Herkunft dabei; Verstecktes und eigene Sicherungen übergangen", async () => {
+  await step("Ordner wählen: zwei Dateien aus Unterordnern als Kopie in den Eingang, Herkunft dabei; Verstecktes und eigene Sicherungen übergangen", async () => {
     await page.evaluate(() => { window.__naechsterOrdner = "OneDrive"; });
     await karte.locator("[data-cloud-waehlen]").click();
     await page.waitForFunction(() => /2 Dateien als Kopie/.test(document.body.innerText), null, { timeout: 30000 });
@@ -61,7 +61,7 @@ try {
     const w = await warteschlange();
     return soll(w.filter((e) => e.name === "Police.txt").length === 2 && w.some((e) => /neue Fassung/.test(e.hinweis)), w);
   });
-  await step("„Trennen“ (hinter „Mehr“): Verbindung weg, die Eingangszentrale behält alles", async () => {
+  await step("„Trennen“ (hinter „Mehr“): Verbindung weg, den Eingang behält alles", async () => {
     page.once("dialog", (d) => d.accept());
     await karte.locator("[data-cloud-mehr] summary").click(); await karte.locator("[data-cloud-trennen]").click();
     await karte.locator("[data-cloud-waehlen]").waitFor();

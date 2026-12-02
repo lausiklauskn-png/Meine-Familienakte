@@ -40,7 +40,7 @@ try {
   await search.fill("Garantie");
   const sort = page.locator('.library-filter-grid select').last();
   await sort.selectOption("title");
-  const security = page.locator('.footer-directory button', { hasText: "Sicherheitscenter" }).first();
+  const security = page.locator('.footer-directory button', { hasText: "Tresor & Backup" }).first();
   await security.scrollIntoViewIfNeeded();
   const libraryY = await page.evaluate(() => window.scrollY);
   await security.click();
@@ -68,7 +68,7 @@ try {
     await global.fill("");
   });
   await step("Zehn aufeinanderfolgende Rückschritte bleiben innerhalb der App", async () => {
-    const sequence = ["Cockpit", "Eingangszentrale", "Dokumentenbibliothek", "Sicherheitscenter", "Hilfe", "Cockpit", "Eingangszentrale", "Dokumentenbibliothek", "Sicherheitscenter", "Hilfe"];
+    const sequence = ["Cockpit", "Eingang", "Dokumentenbibliothek", "Tresor & Backup", "Hilfe", "Cockpit", "Eingang", "Dokumentenbibliothek", "Tresor & Backup", "Hilfe"];
     const urls = [page.url()];
     for (const name of sequence) { await footer(page, name); urls.push(page.url()); }
     for (let i = sequence.length - 1; i >= 0; i--) { await page.goBack(); await page.waitForURL(urls[i]); }
@@ -83,12 +83,12 @@ try {
     assert.equal(await page.locator('.activity-empty').count(), 0);
   });
   await step("Neuladen und ältere Browser-Einträge öffnen weiter den passenden Bereich", async () => {
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await footer(page, "Hilfe");
     await page.reload({ waitUntil: "networkidle" });
     await page.locator(".breadcrumb .pfad > span", { hasText: "Hilfe" }).waitFor();
     await page.goBack();
-    await page.locator(".breadcrumb .pfad > span", { hasText: "Sicherheit & lokaler Tresor" }).waitFor();
+    await page.locator(".breadcrumb .pfad > span", { hasText: "Tresor & Backup" }).waitFor();
     assert.ok(page.url().endsWith("#security"));
     await page.goForward();
     await page.locator(".breadcrumb .pfad > span", { hasText: "Hilfe" }).waitFor();

@@ -1,4 +1,4 @@
-// 2.28.65: Sicherung an einem zweiten Ort (Android-App gestellt): Blöcke, Einrichten mit Passwort und Notfallblatt,
+// 2.28.65: Auto-Backup (Android-App gestellt): Blöcke, Einrichten mit Passwort und Notfallblatt,
 // Aufbewahrung (dort 1, Gerät 2), fremde Ordner bleiben, Abbruch lässt die alte heil, nicht erreichbarer Ort.
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
@@ -17,7 +17,7 @@ try {
   await vaultFixture(page);
   await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
   await page.reload({ waitUntil: "networkidle" }); await ready(page);
-  await footer(page, "Sicherheitscenter");
+  await footer(page, "Tresor & Backup");
   const karte = page.locator("[data-zweiter-ort]");
   // Eigene Sicherungen je Speicher: R = gewählter Ordner, G = App-Ordner „sicherungen“.
   const stand = () => page.evaluate(() => {

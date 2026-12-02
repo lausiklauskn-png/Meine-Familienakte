@@ -34,13 +34,13 @@ async function abgleichFertig(page, ms = 180000) {
 try {
   const a = await geraet();
   let vorher, personId;
-  await step("Gerät 1: erfundene Familie, Karte „Gemeinsame Festplatte“ im Sicherheitscenter ohne gemerkte Platte", async () => {
+  await step("Gerät 1: erfundene Familie, Karte „Gemeinsame Festplatte“ unter „Tresor & Backup“ ohne gemerkte Platte", async () => {
     await a.page.goto(app.base, { waitUntil: "networkidle" }); await ready(a.page); await vaultFixture(a.page);
     await a.page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
     await a.page.reload({ waitUntil: "networkidle" }); await ready(a.page); await vaultFixture(a.page);
     vorher = await zaehlen(a.page);
     personId = await a.page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return d.records.find((r) => r.recordType === "person").id; });
-    await footer(a.page, "Sicherheitscenter");
+    await footer(a.page, "Tresor & Backup");
     const karte = a.page.locator("[data-laufwerk-karte]"); await karte.waitFor();
     soll((await karte.getAttribute("data-laufwerk-karte")) === "0", "schon eine Platte gemerkt");
     return `${vorher.dokumente} Dokumente, ${vorher.eintraege} Einträge`;
@@ -101,7 +101,7 @@ try {
     await b.page.goto(app.base, { waitUntil: "networkidle" }); await b.page.waitForSelector(".site-brand-version", { timeout: 120000 }); await vaultFixture(b.page);
     await b.page.evaluate((d) => window.__ordnerEinsetzen(d, "T9"), platte);
     const leer = await zaehlen(b.page); soll(leer.dokumente === 0, leer);
-    await footer(b.page, "Sicherheitscenter");
+    await footer(b.page, "Tresor & Backup");
     await b.page.locator("[data-laufwerk-verbinden]").click();
     const pw = b.page.locator("[data-sicherung-passwort-dialog]"); await pw.waitFor({ timeout: 30000 });
     soll(/Reise-SSD/.test(await pw.innerText()) && (await pw.locator("[data-laufwerk-merken] input").isChecked()), "Name oder Merken fehlt");
@@ -154,8 +154,8 @@ try {
   await step("Gerät 1 nach Neuladen: Platte wird an der Kennung erkannt; abgezogen → „nicht angeschlossen“, ehrliche Meldung", async () => {
     await a.page.reload({ waitUntil: "networkidle" }); await ready(a.page); await vaultFixture(a.page);
     await a.page.evaluate((d) => window.__ordnerEinsetzen(d, "T1"), platte);
-    await footer(a.page, "Sicherheitscenter");
-    // Die App öffnet nach dem Neuladen gleich das Sicherheitscenter; die Platte „kommt“ erst danach (wie beim Anstecken).
+    await footer(a.page, "Tresor & Backup");
+    // Die App öffnet nach dem Neuladen gleich „Tresor & Backup“; die Platte „kommt“ erst danach (wie beim Anstecken).
     await a.page.evaluate(() => window.dispatchEvent(new Event("familienakte:laufwerk-pruefen")));
     const zeile = a.page.locator("[data-laufwerk]"); await zeile.waitFor();
     await a.page.waitForFunction(() => document.querySelector("[data-laufwerk]")?.getAttribute("data-laufwerk-da") === "ja", null, { timeout: 30000 }).catch(() => {});
@@ -163,7 +163,7 @@ try {
     await a.page.evaluate(() => { window.__ordner.angesteckt = false; });
     await a.page.reload({ waitUntil: "networkidle" }); await ready(a.page); await vaultFixture(a.page);
     await a.page.evaluate(() => { window.__ordner.angesteckt = false; window.dispatchEvent(new Event("familienakte:laufwerk-pruefen")); });
-    await footer(a.page, "Sicherheitscenter");
+    await footer(a.page, "Tresor & Backup");
     await a.page.locator("[data-laufwerk]").waitFor();
     await a.page.locator("[data-laufwerk-abgleichen]").click();
     await warteMeldung(a.page, /nicht angeschlossen/);

@@ -1,4 +1,4 @@
-// Dokumentenbibliothek, Eingangszentrale, Ablage-Dialog, Dokument fotografieren, Vorschau, Statuswechsel.
+// Dokumentenbibliothek, Eingang, Ablage-Dialog, Dokument fotografieren, Vorschau, Statuswechsel.
 import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer } from "./_harness.mjs";
 import { windowStub, schliesseDialoge, aufraeumen, bekannt } from "./_stubs.mjs";
 import { probePdf, probePng, probeTxt, probeEml } from "./_dateien.mjs";
@@ -151,16 +151,16 @@ try {
     return (await page.locator(".modal").count()) === 0;
   });
 
-  // ---------- Eingangszentrale ----------
-  await footer(page, "Eingangszentrale");
-  await step("Eingangszentrale: Dateien auswählen (PDF, PNG, TXT, EML) füllt die Warteschlange", async () => {
+  // ---------- Eingang ----------
+  await footer(page, "Eingang");
+  await step("Eingang: Dateien auswählen (PDF, PNG, TXT, EML) füllt die Warteschlange", async () => {
     await page.locator('.central-intake-center input[type="file"], input[type="file"]').first().setInputFiles([probePdf(), probePng(), probeTxt(), probeEml()]);
     await page.waitForTimeout(2500);
     const text = await page.locator("body").innerText();
     const m = text.match(/(\d+) Eingänge/);
     return m && Number(m[1]) >= 4 ? `${m[1]} Eingänge` : (console.log("   ↳", text.slice(text.indexOf("Eingänge prüfen"), text.indexOf("Eingänge prüfen") + 300).replace(/\n/g, " / ")), false);
   });
-  await step("Eingangszentrale: E-Mail → „Anlagen in Warteschlange prüfen“ legt die Anlage an", async () => {
+  await step("Eingang: E-Mail → „Anlagen in Warteschlange prüfen“ legt die Anlage an", async () => {
     const b = page.locator("button", { hasText: "Anlagen in Warteschlange prüfen" }).first();
     if (!(await b.count())) return false;
     await b.click(); await page.waitForTimeout(1500);
@@ -168,13 +168,13 @@ try {
     const m = text.match(/(\d+) Eingänge/);
     return /Anlage[_ ]Probe/.test(text) && m && Number(m[1]) >= 5 ? `${m[1]} Eingänge, Anlage als eigener Eingang` : false;
   });
-  await step("Eingangszentrale: „Zurückstellen“ und „Weiterbearbeiten“", async () => {
+  await step("Eingang: „Zurückstellen“ und „Weiterbearbeiten“", async () => {
     await page.locator("button", { hasText: "Zurückstellen" }).first().click(); await page.waitForTimeout(300);
     const z = (await page.locator("body").innerText()).match(/(\d+) zurückgestellt/);
     await page.locator("button", { hasText: "Weiterbearbeiten" }).first().click(); await page.waitForTimeout(300);
     return z && Number(z[1]) >= 1;
   });
-  await step("Eingangszentrale: Eingang ankreuzen → Sammelknöpfe; „Nicht übernehmen“ nimmt ihn aus der Prüfung", async () => {
+  await step("Eingang: Eingang ankreuzen → Sammelknöpfe; „Nicht übernehmen“ nimmt ihn aus der Prüfung", async () => {
     const vorher = (await page.locator("body").innerText()).match(/(\d+) Eingänge/)[1];
     // 2.28.39: gemeinsame Auswahl-Leiste; sichere Vorschläge stehen schon angehakt, darum zuerst „Alle“ abwählen.
     const leiste = page.locator('[data-auswahl-leiste="Eingänge"]');
@@ -186,14 +186,14 @@ try {
     const nachher = (await page.locator("body").innerText()).match(/(\d+) Eingänge/)[1];
     return `${vorher} → ${nachher}; Sammelknöpfe nach Ankreuzen: ${sammel ? "ja" : "nein"}`;
   });
-  await step("Eingangszentrale: „Zuordnung prüfen“ öffnet den Ablage-Dialog mit der Datei", async () => {
+  await step("Eingang: „Zuordnung prüfen“ öffnet den Ablage-Dialog mit der Datei", async () => {
     await page.locator("button", { hasText: "Zuordnung prüfen" }).first().click();
     await page.waitForSelector(".modal");
     const text = await page.locator(".modal").last().innerText();
     await schliesseDialoge(page);
     return text.includes("Probe") || text.includes("Zuordnung");
   });
-  await step("Eingangszentrale: „✓ N ausgewählte ablegen“ / „Als gemeinsames Scan-Dokument prüfen“", async () => {
+  await step("Eingang: „✓ N ausgewählte ablegen“ / „Als gemeinsames Scan-Dokument prüfen“", async () => {
     await aufraeumen(page);
     // 2.28.39: „Sichere Vorschläge vormerken“ ist in der Sammelbestätigung aufgegangen; hier nur sichtbar, abgelegt wird in sammelablage.
     const leiste = page.locator('[data-auswahl-leiste="Eingänge"]');
@@ -204,15 +204,15 @@ try {
     if (sVorhanden) { await scan.click(); await page.waitForTimeout(500); await schliesseDialoge(page); }
     return `ablegen: ${aVorhanden ? "da" : "nicht sichtbar"}, Scan-Sammel: ${sVorhanden ? "da" : "nicht sichtbar (keine 2 Bilder)"}`;
   });
-  await step("Eingangszentrale: Bestandsliste „Abgleich vormerken“ / „Als geprüft bestätigen“ / „Als eingearbeitet bestätigen“", async () => {
+  await step("Eingang: Bestandsliste „Abgleich vormerken“ / „Als geprüft bestätigen“ / „Als eingearbeitet bestätigen“", async () => {
     await aufraeumen(page);
     const b = page.locator("button", { hasText: "Als geprüft bestätigen" }).first();
     if (!(await b.count())) return "kein Dokument mit diesem Status";
     await b.click(); await page.waitForTimeout(600);
     return (await page.locator("body").innerText()).includes("geprüft");
   });
-  await step("Eingangszentrale: „Neu laden“ ohne Fehler", async () => { await page.locator("button", { hasText: "Neu laden" }).first().click(); await page.waitForTimeout(600); return true; });
-  await step("Eingangszentrale: „Einzelne Unterlage prüfen“ öffnet den Ablage-Dialog", async () => {
+  await step("Eingang: „Neu laden“ ohne Fehler", async () => { await page.locator("button", { hasText: "Neu laden" }).first().click(); await page.waitForTimeout(600); return true; });
+  await step("Eingang: „Einzelne Unterlage prüfen“ öffnet den Ablage-Dialog", async () => {
     await page.locator("button", { hasText: "Einzelne Unterlage prüfen" }).first().click();
     await page.waitForSelector(".modal"); await schliesseDialoge(page); return true;
   });
@@ -221,8 +221,8 @@ try {
   await step("„Dokument fotografieren“ mit zwei Bildern → Seiten, Drehen, Reihenfolge, PDF bauen → Ablage-Dialog", async () => {
     await aufraeumen(page);
     // Seit 2.28.39 steht im Kopf der Knopf „Ablegen“ mit eigener Kamera-Eingabe (geht in die Warteschlange, nicht in den Scan-Dialog);
-    // gemeint ist hier die Kamera der Eingangszentrale.
-    await footer(page, "Eingangszentrale");
+    // gemeint ist hier die Kamera des Eingangs.
+    await footer(page, "Eingang");
     const kamera = page.locator('.central-intake input[type="file"][capture]').first();
     await kamera.setInputFiles([probePng("Seite1.png"), probePng("Seite2.png", 48, 64)]);
     await page.waitForSelector(".modal");

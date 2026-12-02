@@ -15,7 +15,7 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   const modal = page.locator(".intake-modal");
   const oeffne = async (name, text) => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([{ ...probePdf(text), name }]);
     await page.waitForTimeout(800);
     const q = page.locator(".intake-queue-item").filter({ has: page.locator("button", { hasText: "Zuordnung prüfen" }) }).first();

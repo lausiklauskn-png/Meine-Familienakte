@@ -1,6 +1,6 @@
-// Klaus 2026-10-31 (Tablet, geteilte Ansicht ≈ 1000 px): „ich finde nicht mal das Wort Eingangszentrale“. Ursache: zwischen 901 und
+// Klaus 2026-10-31 (Tablet, geteilte Ansicht ≈ 1000 px): „ich finde nicht mal das Wort Eingang“. Ursache: zwischen 901 und
 // 1000 px lief die Menüleiste rechts aus dem Fenster (1090 px), „Käufe & Garantien“, „Dokumente“ und „Hilfe“ waren unsichtbar.
-// Jetzt bricht sie dort wie bei 1001–1439 px in zwei Reihen um. Geprüft: alle neun Menüs (seit 2.28.39 mit „Termine & Aufgaben“) ganz im Fenster, Eingangszentrale erreichbar.
+// Jetzt bricht sie dort wie bei 1001–1439 px in zwei Reihen um. Geprüft: alle neun Menüs (seit 2.28.39 mit „Termine & Aufgaben“) ganz im Fenster, Eingang erreichbar.
 import { startApp, launchBrowser, ready, check, step, summary, collectErrors } from "./_harness.mjs";
 
 const app = await startApp();
@@ -38,9 +38,9 @@ try {
         if (await assistenz.getAttribute("aria-expanded") === "true") await assistenz.click();
       }
     });
-    await step(`${breite} px: Dokumente → Eingangszentrale erreichbar`, async () => {
+    await step(`${breite} px: Dokumente → Eingang erreichbar`, async () => {
       await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click();
-      await page.locator(".mega-menu button", { hasText: "Eingangszentrale" }).first().click();
+      await page.locator(".mega-menu button", { hasText: "Eingang" }).first().click();
       await page.locator("[data-formular-scannen]").waitFor();
       return true;
     });

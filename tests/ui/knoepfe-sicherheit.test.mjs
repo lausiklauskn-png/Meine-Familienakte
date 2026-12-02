@@ -1,4 +1,4 @@
-// Sicherheitscenter, Export, Sicherung/Wiederherstellung, Bestand prüfen, Systemprüfung, Praktische Abnahme, Hilfe-Knöpfe.
+// Tresor & Backup, Export, Sicherung/Wiederherstellung, Bestand prüfen, Systemprüfung, Praktische Abnahme, Hilfe-Knöpfe.
 // Ordnerauswahl ist mit echten OPFS-Ordnern gestellt (window.showDirectoryPicker).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,11 +22,11 @@ try {
   const errors = collectErrors(page);
   await step("Start", async () => { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); });
 
-  // ---------- Sicherheitscenter ----------
-  await footer(page, "Sicherheitscenter");
-  await step("Sicherheitscenter: Browserspeicher ist ohne eigene Auswahl kein verbundener eigener Tresor", async () => {
+  // ---------- Tresor & Backup ----------
+  await footer(page, "Tresor & Backup");
+  await step("Tresor & Backup: Browserspeicher ist ohne eigene Auswahl kein verbundener eigener Tresor", async () => {
     const card = page.locator(".security-compare-card");
-    return (await card.innerText()).includes("Noch kein eigener Datentresor gewählt") && await card.locator(".badge.success").count() === 0;
+    return (await card.innerText()).includes("Noch kein eigener Tresor gewählt") && await card.locator(".badge.success").count() === 0;
   });
   await step("Eigener Ordner wird bewusst gewählt; erfundene Fachprobe dort ausdrücklich vorbereiten", async () => {
     await vaultFixture(page);
@@ -42,16 +42,16 @@ try {
   });
   // Früher gab der Knopf den Tresor zugleich als Analysequelle und Register an die Bestandsanalyse – deren
   // Selbstanalyse-Schutz lehnte das jedes Mal ab („derselbe Ordner … SOFTWARE TESTORDNER“). Jetzt prüft er den Tresor selbst.
-  await step("„Datentresor jetzt prüfen“ prüft den bewusst gewählten eigenen Tresor selbst: Register und Originale, ohne Selbstanalyse-Fehler", async () => {
-    await page.locator("button", { hasText: "Datentresor jetzt prüfen" }).click();
-    await page.waitForFunction(() => /Prüfung (abgeschlossen|des Datentresors)|derselbe Ordner|nicht geprüft werden/.test([...document.querySelectorAll("[aria-live], .notice")].map((e) => e.innerText).join(" ")), null, { timeout: 20000 }).catch(() => {});
+  await step("„Tresor jetzt prüfen“ prüft den bewusst gewählten eigenen Tresor selbst: Register und Originale, ohne Selbstanalyse-Fehler", async () => {
+    await page.locator("button", { hasText: "Tresor jetzt prüfen" }).click();
+    await page.waitForFunction(() => /Prüfung (abgeschlossen|des Tresors)|derselbe Ordner|nicht geprüft werden/.test([...document.querySelectorAll("[aria-live], .notice")].map((e) => e.innerText).join(" ")), null, { timeout: 20000 }).catch(() => {});
     const crumb = (await page.locator(".breadcrumb").innerText()).replace(/\n/g, " › ");
     const m = await meldung(page);
     check(!/derselbe Ordner|SOFTWARE TESTORDNER/.test(m), "Abgleich: kein Selbstanalyse-Fehler, kein Testordner-Hinweis", m.slice(0, 160));
-    check(/Prüfung abgeschlossen: Datentresor „Eigener-Tresor-Probe“ – Register lesbar, \d+ von \d+ Originalen? vorhanden und unverändert/.test(m), "Abgleich: tatsächlicher Prüfstand mit Zahlen", m.slice(0, 220));
-    check(!/Bestand prüfen$/.test(crumb), "Abgleich: bleibt im Sicherheitscenter statt nach „Bestand prüfen“ zu springen", crumb);
+    check(/Prüfung abgeschlossen: Tresor „Eigener-Tresor-Probe“ – Register lesbar, \d+ von \d+ Originalen? vorhanden und unverändert/.test(m), "Abgleich: tatsächlicher Prüfstand mit Zahlen", m.slice(0, 220));
+    check(!/Bestand prüfen$/.test(crumb), "Abgleich: bleibt unter „Tresor & Backup“ statt nach „Bestand prüfen“ zu springen", crumb);
     await schliesseDialoge(page);
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     return `Meldung: ${m.slice(0, 160)}`;
   });
   await step("„Export vorbereiten“ öffnet den Export-Dialog; Start ist bis Zielordner + Umfang gesperrt", async () => {
@@ -73,7 +73,7 @@ try {
     await schliesseDialoge(page);
     return dateien.length > 0 ? `${dateien.length} Einträge im Zielordner (${dateien.slice(0, 3).join(", ")})` : (console.log("   ↳", text.slice(0, 300)), false);
   });
-  await step("„Vollständige Sicherung erstellen“ schreibt eine Sicherung in den gewählten Ordner", async () => {
+  await step("„Backup erstellen“ schreibt eine Sicherung in den gewählten Ordner", async () => {
     await page.evaluate(() => { window.__naechsterOrdner = "Sicherung-Probe"; });
     await vollsicherungStarten(page);
     // Nicht die Meldung „Sicherung läuft“ nehmen (CI-Wettlauf): warten, bis die Sicherung fertig gemeldet ist und der Ordner Inhalt hat.
@@ -135,13 +135,13 @@ try {
     const m = await meldung(page);
     return m.includes("gesperrt") || m.includes("nicht gelöscht") ? m.slice(0, 100) : false;
   });
-  await step("Nach dem Sperren: Startseite verlangt wieder einen Datentresor (Beispieldaten-Hinweis weg)", async () => {
+  await step("Nach dem Sperren: Startseite verlangt wieder einen Tresor (Beispieldaten-Hinweis weg)", async () => {
     await page.locator(".site-brand").click(); await page.waitForTimeout(500);
     return (await page.locator(".sample-data-notice").count()) === 0;
   });
-  await step("„Hilfe“ im Sicherheitscenter führt zur Hilfe", async () => { await footer(page, "Sicherheitscenter"); await page.locator("main button", { hasText: "Hilfe" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Hilfe"); });
+  await step("„Hilfe“ unter „Tresor & Backup“ führt zur Hilfe", async () => { await footer(page, "Tresor & Backup"); await page.locator("main button", { hasText: "Hilfe" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Hilfe"); });
 
-  // ---------- Neu laden: Browser-Datentresor wieder da? ----------
+  // ---------- Neu laden: Browser-Tresor wieder da? ----------
   await step("Nach Neuladen ist der lokale Browserspeicher wieder verfügbar (Beispieldaten erhalten)", async () => {
     await page.reload({ waitUntil: "networkidle" });
     await ready(page);

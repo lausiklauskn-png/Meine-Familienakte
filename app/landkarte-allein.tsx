@@ -34,7 +34,7 @@ function Seite() {
       <p>{FASSUNG ? `Stand Fassung ${FASSUNG}. ` : ""}Tipp auf einen Kasten zeigt seine Wege. Tipp auf ein Feld der Legende hebt alle Kästen dieser Art hervor.</p>
     </header>
     <KartenLegende fuer="app" ohneGeraet/>
-    <Landkarte id="app" label="Landkarte der ganzen App: von den Wegen hinein über Eingangszentrale und Akte bis zu Speicher und Ausgabe"
+    <Landkarte id="app" label="Landkarte der ganzen App: von den Wegen hinein über Eingang und Akte bis zu Speicher und Ausgabe"
       gruppen={gruppen} knoten={knoten} kanten={APP_KANTEN} breiten={APP_BREITEN} spalten={APP_SPALTEN}/>
   </main>;
 }

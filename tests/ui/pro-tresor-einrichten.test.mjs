@@ -17,7 +17,7 @@ try {
       entsperren: async () => ({ ...window.__proStand }), sperren: async () => { window.__proStand.status = 'gesperrt'; },
     };`);
   const page = await context.newPage(); const errors = collectErrors(page);
-  await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Sicherheitscenter");
+  await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Tresor & Backup");
   const panel = page.locator("[data-pro-tresor]"); await panel.waitFor();
   check(await page.evaluate(() => window.__proCalls.length === 0), "Einrichten: nichts startet von selbst");
   await step("Einrichten: ein Knopf „Tresor einrichten – nur Speicher wählen …“ statt „Vorhandenen Pro-Tresor verbinden“", async () => {

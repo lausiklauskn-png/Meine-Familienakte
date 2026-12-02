@@ -1,4 +1,4 @@
-// Stufe B (Plan 08.11.2026, Entscheidungen 4a, 5, 7): verschlüsselte Vollsicherung in der Android-App (natives Ordner-Plugin gestellt).
+// Stufe B (Plan 08.11.2026, Entscheidungen 4a, 5, 7): verschlüsseltes Backup in der Android-App (natives Ordner-Plugin gestellt).
 // Erinnerung „noch nie gesichert“ vorher, Notfallblatt nachher; im Ordner nur Geheimdateien ohne Klartext; Einlesen mit falschem
 // Passwort abgewiesen, mit richtigem Passwort in die leere Akte; danach mit dem Notfallschlüssel in die volle Akte (nichts zu tun).
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -18,19 +18,20 @@ const dialog = page.locator("[data-sicherung-einlesen]");
 const zaehlen = () => page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return { dokumente: d.documents.length, eintraege: d.records.length, letzte: d.letzteVollsicherung }; });
 try {
   let vorher, notfall, sicherung;
-  await step("Akte mit erfundener Familie: Erinnerung „noch nie gesichert“ im Sicherheitscenter und auf der Startseite", async () => {
+  await step("Akte mit erfundener Familie: Erinnerung „noch nie gesichert“ unter „Tresor & Backup“ und auf der Startseite", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
     await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
     vorher = await zaehlen();
-    const start = await page.locator("[data-sicherung-erinnerung]").first().getAttribute("data-sicherung-erinnerung");
-    await footer(page, "Sicherheitscenter");
+    // Startseite (Plan 02.12.2026 P9): Pille „Backup“ in der Einrichten-Leiste ist rot.
+    const start = await page.locator('[data-einrichten-pille="backup"]').getAttribute("data-stand") === "rot" ? "nie" : "?";
+    await footer(page, "Tresor & Backup");
     const text = (await page.locator("[data-sicherung-erinnerung]").first().innerText()).replace(/\s+/g, " ");
     soll(start === "nie" && /noch nie vollständig gesichert/.test(text), { start, text });
     return `${vorher.dokumente} Dokumente · ${text.slice(0, 60)}`;
   });
   await step("Wahl: verschlüsselt ist vorgewählt; zu kurzes Passwort wird abgewiesen", async () => {
-    await page.locator("button", { hasText: "Vollständige Sicherung erstellen" }).click();
+    await page.locator("button", { hasText: "Backup erstellen" }).click();
     const w = page.locator("[data-sicherung-anlegen]"); await w.waitFor();
     soll(await w.locator('[data-sicherung-art="verschluesselt"] input').isChecked(), "verschlüsselt nicht vorgewählt");
     await w.locator("[data-passwort]").fill("kurz"); await w.locator("[data-passwort-wieder]").fill("kurz"); await w.locator("[data-sicherung-los]").click();
@@ -54,6 +55,9 @@ try {
     const nach = await zaehlen();
     soll(typeof nach.letzte === "string" && (await page.locator("[data-sicherung-erinnerung]").count()) === 0, nach);
     const letzte = await page.locator("[data-letzte-sicherung]").innerText();
+    // Plan 02.12.2026 P9: auf der Startseite ist die Pille „Backup“ jetzt grün.
+    await page.locator(".site-brand").click(); await page.locator('[data-einrichten-pille="backup"][data-stand="gruen"]').waitFor({ timeout: 15000 });
+    await footer(page, "Tresor & Backup");
     sicherung = await page.evaluate(() => window.__ordnerSichern());
     return `Notfallschlüssel ${notfall.slice(0, 9)}… · ${letzte}`;
   });
@@ -96,7 +100,7 @@ try {
     await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version", { timeout: 120000 });
     await vaultFixture(page);
     await page.evaluate((d) => window.__ordnerEinsetzen(d, "T2"), sicherung);
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await page.locator("[data-sicherung-einlesen-knopf]").click();
     const frage = page.locator(".page-dialog"); await frage.waitFor({ timeout: 10000 });
     soll(/Diesen Ordner verwenden/.test(await frage.innerText()) && /nur gelesen/.test(await frage.innerText()), "Vorab-Satz zum Einlesen fehlt");

@@ -126,7 +126,7 @@ try {
   await step("Eingang: „An KI“ an einer Mail füllt das Fenster mit Text und Anlage", async () => {
     await page.locator("[data-pseudo-knopf]").dispatchEvent("click"); // aus
     const eml = ["From: Mara Testfeld <mara@example.org>", "To: info@example.org", "Subject: Rueckfrage", "MIME-Version: 1.0", 'Content-Type: multipart/mixed; boundary="X"', "", "--X", "Content-Type: text/plain; charset=utf-8", "", "Hallo, anbei die Liste. Mara Testfeld", "--X", 'Content-Type: text/plain; name="liste.txt"', 'Content-Disposition: attachment; filename="liste.txt"', "", "Anlage: Kundennummer bei Frau Mara Testfeld", "--X--", ""].join("\r\n");
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles({ name: "Rueckfrage.eml", mimeType: "message/rfc822", buffer: Buffer.from(eml) });
     await page.locator("[data-eingang-ki]").first().click();
     const zeile = page.locator('[data-pseudo-fenster] [data-pseudo-stueck]').filter({ hasText: "Mail" }).first();

@@ -5,7 +5,7 @@ import type { DocumentIntakeSource } from "@/lib/document-intake";
 /**
  * Ein Einstieg zum Ablegen (2.28.39, Klaus 08.11.2026, Vorschau neugestaltung-2.28.39 Punkt 2): Knopf „Ablegen“ im Kopf
  * (offenes Fach mit Pfeil nach unten) klappt eine Auswahl auf – 📷 Fotografieren · 📄 Dateien wählen · 📁 Ordner. Alle drei
- * enden in derselben Eingangszentrale mit Prüfliste; abgelegt wird erst nach Bestätigung dort.
+ * enden in demselben Eingang mit Prüfliste; abgelegt wird erst nach Bestätigung dort.
  */
 export const ABLEGEN_OEFFNEN = "familienakte:ablegen-oeffnen";
 export type AblegenWahl = "foto" | "dateien" | "ordner";
@@ -49,7 +49,7 @@ export function AblegenKnopf({ onDateien }: { onDateien: (files: File[], quelle:
       <button type="button" role="menuitem" onClick={waehlen(foto)} data-ablegen="foto"><Camera size={18}/><span><strong>Fotografieren</strong><small>Kamera öffnen</small></span></button>
       <button type="button" role="menuitem" onClick={waehlen(dateien)} data-ablegen="dateien"><FileText size={18}/><span><strong>Dateien wählen</strong><small>PDF, Fotos, Word, E-Mails</small></span></button>
       <button type="button" role="menuitem" onClick={waehlen(ordner)} data-ablegen="ordner"><FolderOpen size={18}/><span><strong>Ordner</strong><small>alle Dateien eines Ordners</small></span></button>
-      <p className="ablegen-auswahl-ziel">Alles landet in der Eingangszentrale zur Prüfung.</p>
+      <p className="ablegen-auswahl-ziel">Alles landet im Eingang zur Prüfung.</p>
     </div>}
     <input ref={foto} type="file" accept="image/*" capture="environment" multiple hidden onChange={gewaehlt("foto")} data-ablegen-eingabe="foto"/>
     <input ref={dateien} type="file" multiple hidden onChange={gewaehlt("dateien")} data-ablegen-eingabe="dateien"/>

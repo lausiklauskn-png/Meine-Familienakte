@@ -7,13 +7,13 @@ import type { SectionId } from "../app/portal-types";
  * ein Sprung dorthin führt nur zur Seite (der Rahmen säße sonst auf dem kleinen „?“).
  */
 export const SEITEN_KARTEN: Partial<Record<SectionId, string[]>> = {
-  overview: ["Datentresor & Sicherung", "Neue Dokumente erfassen", "Was ist heute passiert?"],
+  overview: ["Neue Dokumente erfassen", "Was ist heute passiert?"],
   inventory: ["Nur Neues prüfen"],
   cockpit: ["Was ist jetzt wichtig?", "To-do-Liste", "Dokumente, Tagebuch-Einträge und Vorgänge", "Offene Vorgänge", "Objektakten", "Neu hinzugekommen"],
   memory: ["Was ist heute passiert?", "Heute im Überblick", "Chronologie"],
   reminders: ["Mein Kalender", "Frist oder Aufgabe anlegen", "Offene Fristen und Aufgaben"],
   inbox: ["Neue Unterlagen erfassen", "Eingänge prüfen", "Lokale Unterlagen", "Online-Altbestand"],
-  security: ["Datentresor prüfen", "Vollständige Sicherung", "Export", "OneDrive auf PC oder USB sichern", "Private Bedeutungssuche"],
+  security: ["Tresor prüfen", "Backup", "Export", "OneDrive auf PC oder USB sichern", "Private Bedeutungssuche"],
   changelog: ["Was gibt’s Neues in der Familienakte?", "Technische Änderungen"],
   systemcheck: ["Praktische Benutzerabnahme", "Stand der Fassung", "Freigabeprüfung", "Prüfberichte"],
 };

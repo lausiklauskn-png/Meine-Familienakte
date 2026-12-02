@@ -44,7 +44,7 @@ export const NEUE_HILFE_THEMEN: HilfeThema[] = [
     "Das Auge zeigt den ganzen Text und weitere Angaben, in der Fristenliste auch Zurückstellen und Wieder öffnen.",
   ] },
   { id: "loeschen", titel: "Löschen mit dem Mülleimer", symbol: <Trash2/>, weg: "an Erinnerungen und Notizen", ablauf: [{ titel: "Mülleimer" }, { titel: "Archiviert", unter: "aus den Listen, bleibt im Register", art: "gut" }, { titel: "Kalender-Eintrag", unter: "wird mit entfernt" }], merk: [<><b>Löschen heißt archivieren:</b> der Eintrag verschwindet aus den Listen, bleibt aber im Register und in der Sicherung.</>, <><b>Zurückholen</b> in der App geht noch nicht.</>], punkte: [
-    "Gilt für Erinnerungen und Notizen mit Mülleimer: Der Eintrag verschwindet aus den Listen, bleibt aber als „archiviert“ im Register und kommt mit der Vollsicherung mit.",
+    "Gilt für Erinnerungen und Notizen mit Mülleimer: Der Eintrag verschwindet aus den Listen, bleibt aber als „archiviert“ im Register und kommt mit dem Backup mit.",
     "Eine Ansicht zum Ansehen oder Zurückholen archivierter Einträge gibt es noch nicht.",
     "Aussortierte Dokumente: Bibliothek › „Aussortiert“ › Haken › „Zurückholen“ oder „Endgültig löschen …“ (Papierkorb leeren, nur nach Rückfrage; nicht rückgängig).",
     "Ein verbundener Kalender-Eintrag wird dabei entfernt.",
@@ -72,9 +72,9 @@ export const NEUE_HILFE_THEMEN: HilfeThema[] = [
     "In der Android- und der Windows-App prüft auch ein Tipp auf die Versionszeile selbst, wie bisher. Ist das Internet aus, sagt die App das.",
     "Die Web-App heißt „Basic“; eine neue Fassung lädt sie mit einem Tipp auf das Fähnchen neu. Die Apps heißen „Pro“.",
   ] },
-  { id: "teilen", titel: "Teilen an die Familienakte", symbol: <Share2/>, weg: "andere App › Teilen › Familienakte", ablauf: [{ titel: "Andere App › Teilen" }, { titel: "Familienakte wählen" }, { titel: "Eingangszentrale", unter: "zur Prüfung", art: "gut" }], merk: [<><b>Keine Anmeldung nötig</b>; geht mit jedem Mail-Anbieter.</>, <><b>PDF, Fotos, Word, Excel, .eml</b> werden angenommen; .msg (Outlook) am Rechner hineinziehen.</>], punkte: [
-    "Aus Mail-App, Galerie, Kamera oder Scanner-App: PDF, Fotos, Word, Excel, E-Mails als .eml. In der Web-App auch .msg; in der Android-App eine .msg-Datei am Rechner in die Eingangszentrale ziehen.",
-    "Alles landet zuerst in der Eingangszentrale zur Prüfung.",
+  { id: "teilen", titel: "Teilen an die Familienakte", symbol: <Share2/>, weg: "andere App › Teilen › Familienakte", ablauf: [{ titel: "Andere App › Teilen" }, { titel: "Familienakte wählen" }, { titel: "Eingang", unter: "zur Prüfung", art: "gut" }], merk: [<><b>Keine Anmeldung nötig</b>; geht mit jedem Mail-Anbieter.</>, <><b>PDF, Fotos, Word, Excel, .eml</b> werden angenommen; .msg (Outlook) am Rechner hineinziehen.</>], punkte: [
+    "Aus Mail-App, Galerie, Kamera oder Scanner-App: PDF, Fotos, Word, Excel, E-Mails als .eml. In der Web-App auch .msg; in der Android-App eine .msg-Datei am Rechner in den Eingang ziehen.",
+    "Alles landet zuerst im Eingang zur Prüfung.",
     "Keine Anmeldung nötig; geht mit jedem Mail-Anbieter.",
     "Auch andersherum: „Teilen“ an einer Unterlage in der Bibliothek gibt die Datei an eine App deiner Wahl (Mail, Messenger, Dateien). Die Akte verschickt nie von selbst; geschützte Gesundheitsunterlagen haben keinen Teilen-Knopf.",
   ] },
@@ -89,7 +89,7 @@ export const NEUE_HILFE_THEMEN: HilfeThema[] = [
     "Am Handy und Tablet: Menü (☰) › „Seite drucken“. Am PC im Browser: Strg+P. Im Kopf steht kein Drucker-Knopf mehr.",
     "Android druckt über den Druckdienst des Geräts.",
   ] },
-  { id: "zu-gross", titel: "Datei zu groß für dieses Gerät", symbol: <Minimize2/>, weg: "Eingangszentrale › Zuordnung prüfen", ablauf: ablaufZuGross, merk: [<><b>Sichere Größe:</b> 15, 20 oder 40 MB je nach Gerät; Pro-Tresor 20 MB.</>, <><b>Nur „Verkleinern“ oder „Abbrechen“</b>; das große Original wird nicht aufbewahrt.</>, <><b>PDF mit Textebene</b> lässt sich nicht verkleinern: am Rechner ablegen.</>], punkte: [
+  { id: "zu-gross", titel: "Datei zu groß für dieses Gerät", symbol: <Minimize2/>, weg: "Eingang › Zuordnung prüfen", ablauf: ablaufZuGross, merk: [<><b>Sichere Größe:</b> 15, 20 oder 40 MB je nach Gerät; Pro-Tresor 20 MB.</>, <><b>Nur „Verkleinern“ oder „Abbrechen“</b>; das große Original wird nicht aufbewahrt.</>, <><b>PDF mit Textebene</b> lässt sich nicht verkleinern: am Rechner ablegen.</>], punkte: [
     "Jedes Gerät hat eine sichere Größe je Datei, aus der Geräteprüfung: unter 3 GB Arbeitsspeicher 15 MB, 3–6 GB 20 MB, ab 6 GB 40 MB. Im Pro-Tresor höchstens 20 MB.",
     "Ist eine Datei größer, erscheint „Die Datei hat X MB. Dieses Gerät schafft sicher Y MB.“ mit zwei Knöpfen: Verkleinern · Abbrechen.",
     "Verkleinern geht bei Fotos und bei PDF, die nur aus Fotos bestehen: erst Qualität, dann Auflösung, nie unter 300 dpi.",
@@ -97,12 +97,12 @@ export const NEUE_HILFE_THEMEN: HilfeThema[] = [
     "Am Eintrag steht „verkleinert von X MB, Text geprüft“. Das große Original wird nicht aufbewahrt.",
     "Ein PDF mit eigener Textebene lässt sich nicht verkleinern: bitte am Rechner ablegen.",
   ] },
-  { id: "umzug", titel: "Auf ein neues Gerät umziehen", symbol: <Smartphone/>, weg: "Sicherheit › Familienakte vollständig sichern und testen › Sicherung einlesen", ablauf: ablaufUmzug, merk: [<><b>Ganze Akte:</b> Vollsicherung, dann auf dem neuen Gerät „Sicherung einlesen“. Ist die Akte schon benutzt, wird zusammengeführt.</>, <><b>Weg frei wählbar:</b> USB-Stick, SD-Karte oder Ordner.</>, <><b>Zwei benutzte Geräte:</b> gemeinsame Festplatte (erkennt die Platte an ihrer Kennung) oder Sicherung einlesen; gelöscht wird nichts.</>], punkte: [
-    "Die ganze Akte von einem Gerät auf ein anderes bringen: auf dem alten Gerät „Vollständige Sicherung erstellen“, den Sicherungsordner über einen frei gewählten Weg (USB-Stick, SD-Karte, Ordner) mitnehmen, auf dem neuen Gerät „Sicherung einlesen“.",
+  { id: "umzug", titel: "Auf ein neues Gerät umziehen", symbol: <Smartphone/>, weg: "Sicherheit › Familienakte vollständig sichern und testen › Sicherung einlesen", ablauf: ablaufUmzug, merk: [<><b>Ganze Akte:</b> Backup, dann auf dem neuen Gerät „Sicherung einlesen“. Ist die Akte schon benutzt, wird zusammengeführt.</>, <><b>Weg frei wählbar:</b> USB-Stick, SD-Karte oder Ordner.</>, <><b>Zwei benutzte Geräte:</b> gemeinsame Festplatte (erkennt die Platte an ihrer Kennung) oder Sicherung einlesen; gelöscht wird nichts.</>], punkte: [
+    "Die ganze Akte von einem Gerät auf ein anderes bringen: auf dem alten Gerät „Backup erstellen“, den Sicherungsordner über einen frei gewählten Weg (USB-Stick, SD-Karte, Ordner) mitnehmen, auf dem neuen Gerät „Sicherung einlesen“.",
     "In eine leere Akte wird alles eingelesen. In eine benutzte Akte wird zusammengeführt: Neues kommt dazu, bei Unterschieden wählst du die Fassung (vorgewählt die jüngere), gelöscht wird nichts.",
     "Verschlüsselt (empfohlen): Passwort mit mindestens 10 Zeichen; danach ein Notfallblatt mit einem Schlüssel, der die Sicherung auch ohne Passwort öffnet – ausdrucken, zu den Papieren legen, nie auf dieselbe Festplatte. Ohne Passwort und Blatt sind die Daten unlesbar.",
     "Lesbar bleibt wählbar: dann kann jeder mit dem Ordner alle Unterlagen öffnen – nur für einen Speicher, der zu Hause bleibt.",
-    "Nach 7 Tagen ohne Vollsicherung erinnert die App auf der Startseite und im Sicherheitscenter.",
+    "Nach 7 Tagen ohne Backup erinnert die App auf der Startseite und unter „Tresor & Backup“.",
     "Sichern und Einlesen brauchen eine Ordnerwahl: in der Android- oder Windows-App oder am PC in Chrome oder Edge. Die Web-App am Handy oder Tablet kann das nicht.",
     "Nur eine einzelne Unterlage? An der Unterlage „Teilen“. Die ganze Akte gleichst du über „Meine Geräte“ ab: Paket, Festplatte oder eigenes Netz.",
     "Zwei benutzte Geräte abgleichen – am einfachsten über eine gemeinsame Festplatte: Sicherheit › „Gemeinsame Festplatte“ › einmal „Festplatte vorbereiten“ (Passwort, Notfallblatt), an jedem anderen Gerät „Vorhandene Festplatte verbinden“. Danach erkennt jedes Gerät die Platte an ihrer Kennung und gleicht beim Anstecken ab; bei Unterschieden fragt die App, gelöscht wird nichts.",

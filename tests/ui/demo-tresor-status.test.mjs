@@ -12,9 +12,11 @@ const errors=[];
 const profile=mkdtempSync(path.join(tmpdir(),'familienakte-eigene-ordner-'));
 let context;
 async function ready(page){await demoBereit(page);await allesAufklappen(page);}
-async function ownHome(page){await page.locator('.main-navigation > button').first().click();await allesAufklappen(page);await page.locator('.vault-action').waitFor();}
+async function ownHome(page){await page.locator('.main-navigation > button').first().click();await allesAufklappen(page);await page.locator('[data-einrichten-pille="tresor"]').waitFor();}
 async function switchDemo(page,active){await demoUmschalten(page,active);}
-async function neutral(page){await page.locator('.vault-action.state-pending').waitFor();assert.match(await page.locator('.vault-action').innerText(),/Eigenen Datentresor wählen/);}
+/* Einrichten-Leiste (Plan 02.12.2026 P9) statt Kasten „Tresor & Sicherung“: Pille „Tresor“ rot/grün. */
+const pille=(page,stand)=>page.locator(`[data-einrichten-pille="tresor"][data-stand="${stand}"]`);
+async function neutral(page){await pille(page,'rot').waitFor();assert.equal((await pille(page,'rot').innerText()).trim(),'Tresor');}
 try{
  // Reales dauerhaftes Profil: OPFS-Ordnerhandles im Register über Seitenwechsel erhalten.
  context=await chromium.launchPersistentContext(profile,{...DESKTOP,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -22,19 +24,19 @@ try{
  await page.goto(app.base,{waitUntil:'networkidle'});await ready(page);
  await step('Eigener Start: automatischer Browserspeicher ist kein grün verbundener Tresor',async()=>{
   await neutral(page);assert.equal(await page.locator('.demo-knopf-schalter').count(),0);assert.equal(await page.locator('.site-header.demo-mode').count(),0);
-  await page.locator('.vault-action').click();await page.getByRole('heading',{name:'Lokaler Browserspeicher',exact:true}).waitFor();
-  const card=page.locator('.security-compare-card');assert.match(await card.innerText(),/Noch kein eigener Datentresor gewählt/);assert.equal(await card.locator('.badge.success').count(),0);
+  await page.locator('[data-einrichten-pille="tresor"]').click();await page.getByRole('heading',{name:'Lokaler Browserspeicher',exact:true}).waitFor();
+  const card=page.locator('.security-compare-card');assert.match(await card.innerText(),/Noch kein eigener Tresor gewählt/);assert.equal(await card.locator('.badge.success').count(),0);
  });
  await switchDemo(page,true);
  await step('Demo: roter Rahmen und Wort DEMO bleiben oben sichtbar',async()=>{
-  await page.locator('.vault-action.state-success').waitFor();assert.match(await page.locator('.vault-action').innerText(),/Demo-Ablage bereit/);
+  await page.locator('.demo-knopf-schalter').waitFor();assert.equal(await page.locator('[data-einrichten]').count(),0);
   const header=page.locator('.site-header.demo-mode');assert.equal((await header.locator('.demo-knopf-schalter').innerText()).trim(),'DEMO');
   const frame=await header.evaluate(e=>{const s=getComputedStyle(e);return {color:s.borderTopColor,width:s.borderTopWidth};});assert.equal(frame.color,'rgb(180, 35, 24)');assert.equal(frame.width,'3px');
   await page.screenshot({path:'work/demo-status-21-desktop.png'});
  });
  await step('Demo-Sicherheit: vorhandene Demo-Ablage erklären, keine eigenen Ordner verbinden anbieten',async()=>{
-  await footer(page,'Sicherheitscenter');await page.locator('.demo-storage-card .badge.success').waitFor();
-  assert.match(await page.locator('.demo-storage-card').innerText(),/keinen eigenen Datentresor anlegen/);
+  await footer(page,'Tresor & Backup');await page.locator('.demo-storage-card .badge.success').waitFor();
+  assert.match(await page.locator('.demo-storage-card').innerText(),/keinen eigenen Tresor anlegen/);
   assert.equal(await page.getByRole('button',{name:/^(Anderen )?PC-\/USB-Ordner|^OneDrive-Ordner verbinden/}).count(),0);
   await page.screenshot({path:'work/demo-status-21-sicherheit.png'});
  });
@@ -45,10 +47,10 @@ try{
  await step('Bewusst gewählter eigener Ordner bleibt nach Demo und Neustart verbunden',async()=>{
   // Nur der OS-Auswahldialog ist gestellt; Handle, Dateien und IDB sind tatsächlich Chromium-OPFS.
   await page.evaluate(async()=>{window.showDirectoryPicker=async()=> {const h=await (await navigator.storage.getDirectory()).getDirectoryHandle('Erfundener-eigener-Auswahlordner',{create:true});const file=await h.getFileHandle('Eigenes-Original.txt',{create:true});const w=await file.createWritable();await w.write('Erfundenes eigenes Original außerhalb des Aktenregisters.');await w.close();return h;};});
-  await page.locator('.vault-action').click();await page.getByRole('button',{name:'PC-/USB-Ordner verbinden',exact:true}).click();
-  await ownHome(page);await page.locator('.vault-action.state-success').waitFor();assert.match(await page.locator('.vault-action').innerText(),/Erfundener-eigener-Auswahlordner/);
-  await switchDemo(page,true);await switchDemo(page,false);await page.locator('.vault-action.state-success').waitFor();assert.match(await page.locator('.vault-action').innerText(),/Erfundener-eigener-Auswahlordner/);
-  await page.reload({waitUntil:'networkidle'});await ready(page);await page.locator('.vault-action.state-success').waitFor();
+  await page.locator('[data-einrichten-pille="tresor"]').click();await page.getByRole('button',{name:'PC-/USB-Ordner verbinden',exact:true}).click();
+  await ownHome(page);await pille(page,'gruen').waitFor();
+  await switchDemo(page,true);await switchDemo(page,false);await pille(page,'gruen').waitFor();
+  await page.reload({waitUntil:'networkidle'});await ready(page);await pille(page,'gruen').waitFor();
   assert.equal(await page.evaluate(async()=>{const h=await (await navigator.storage.getDirectory()).getDirectoryHandle('Erfundener-eigener-Auswahlordner');return (await (await h.getFileHandle('Eigenes-Original.txt')).getFile()).text();}),'Erfundenes eigenes Original außerhalb des Aktenregisters.');
  });
  const mobile=await(await browser.newContext(HANDY)).newPage();const mobileErrors=collectErrors(mobile);await mobile.goto(app.base+'?demo=1',{waitUntil:'networkidle'});await ready(mobile);
@@ -68,19 +70,19 @@ try{
   };`);
  const pro=await native.newPage();const proErrors=collectErrors(pro);await pro.goto(app.base,{waitUntil:'networkidle'});await ready(pro);await neutral(pro);
  await step('Nativer Anschluss allein wird nicht als gewählte Originalablage ausgegeben',async()=>{
-  await pro.locator('.vault-action').click();await pro.getByRole('button',{name:'Vorhandenen Pro-Tresor verbinden …',exact:true}).click();
+  await pro.locator('[data-einrichten-pille="tresor"]').click();await pro.getByRole('button',{name:'Vorhandenen Pro-Tresor verbinden …',exact:true}).click();
   await pro.locator('[data-pro-tresor-status]').getByText('Entsperrt',{exact:true}).waitFor();await ownHome(pro);await neutral(pro);
  });
  await step('Bewusst zugeordneter offener Pro-Tresor zeigt Grün und bleibt nach Neuladen gewählt',async()=>{
-  await pro.locator('.vault-action').click();await pro.getByRole('button',{name:'Neue Originale in diesem Pro-Tresor ablegen',exact:true}).click();
-  await ownHome(pro);await pro.locator('.vault-action.state-success').waitFor();assert.match(await pro.locator('.vault-action').innerText(),/Gewählter Pro-Tresor/);
+  await pro.locator('[data-einrichten-pille="tresor"]').click();await pro.getByRole('button',{name:'Neue Originale in diesem Pro-Tresor ablegen',exact:true}).click();
+  await ownHome(pro);await pille(pro,'gruen').waitFor();
   // Der native Zustand bleibt über den Seitenneustart offen, wie beim laufenden nativen Prozess.
-  await pro.reload({waitUntil:'networkidle'});await ready(pro);await pro.locator('.vault-action.state-success').waitFor();
+  await pro.reload({waitUntil:'networkidle'});await ready(pro);await pille(pro,'gruen').waitFor();
  });
  await step('Gesperrtes Pro-Ziel wird nicht grün; Demo-Wechsel erhält die eigene Zuordnung',async()=>{
-  await pro.locator('.vault-action').click();await pro.getByRole('button',{name:'Pro-Tresor sperren',exact:true}).click();await ownHome(pro);await pro.locator('.vault-action.state-failed').waitFor();
-  await switchDemo(pro,true);await pro.locator('.vault-action.state-success').waitFor();assert.match(await pro.locator('.vault-action').innerText(),/Demo-Ablage/);
-  await switchDemo(pro,false);await pro.locator('.vault-action.state-failed').waitFor();assert.match(await pro.locator('.vault-action').innerText(),/Gewählten Pro-Tresor verbinden und entsperren/);
+  await pro.locator('[data-einrichten-pille="tresor"]').click();await pro.getByRole('button',{name:'Pro-Tresor sperren',exact:true}).click();await ownHome(pro);await pro.locator('[data-einrichten-pille="tresor"]',{hasText:'Tresor entsperren'}).waitFor();
+  await switchDemo(pro,true);await pro.locator('.demo-knopf-schalter').waitFor();assert.equal(await pro.locator('[data-einrichten]').count(),0);
+  await switchDemo(pro,false);await pro.locator('[data-einrichten-pille="tresor"]',{hasText:'Tresor entsperren'}).waitFor();
  });
  errors.push(...pageErrors,...mobileErrors,...proErrors);await step('Keine Seiten- oder Konsolenfehler im Statuswechsel',()=>assert.deepEqual(errors,[]));
 }finally{await context?.close();await browser.close();await app.stop();rmSync(profile,{recursive:true,force:true});}

@@ -5,6 +5,21 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**Bausitzung 03.12.2026 „vereinfachen“ (Fassung 2.28.95; Brief `docs/BRIEF_SITZUNG_2026-12-03_FAMILIENAKTE-VEREINFACHEN.md`, Entscheidungen im Plan
+`docs/PLAN_2026-12-02_VEREINFACHEN.md` › „Bausitzung 03.12.2026“; PR #288 Kalender, danach Startseite/Wörter):** Vorbild die Private Akte.
+**Kalender** (`lib/kalender-ansicht.ts`, `app/mein-kalender.tsx`, `app/farb-wahl.tsx`): Tag · Woche · 2/3 Wochen · Monat · Jahr, von–bis (`bisTag`, `endeZeit`),
+20 Farben (`farbe`), Vollbild, Liste je Zeitraum oder „Alle offenen“ (`meinKalenderOeffnen(tag, id, true)`), Notizen/Tagebuch oben, „Kalender verbinden“ unten.
+**Einrichten-Leiste** (`lib/einrichten.ts`, `app/einrichten-leiste.tsx`) statt Kasten „Datentresor & Sicherung“: Tresor · Backup · Spracherkennung · KI-Schlüssel ·
+Auto-Backup · Geräte abgleichen; Backup rot nur ohne Backup der letzten 30 Tage und mit Änderung; Frage beim Schließen (`familienakte:am-anfang`, Tauri
+`onCloseRequested`, Recht `core:window:allow-destroy`). **Aktenschrank** auf der Startseite: Kästen Termine & Fristen · E-Mails · Eingang · Unterlagen, Ziehen
+(`app/ordnen.ts`, Merker `familienakte-reihe-*-v1`), Lebensbereiche sortierbar (`lib/bereiche-ordnen.ts`). **Ein Wort je Sache:** Tresor, Eingang, Backup,
+Auto-Backup, Seite „Tresor & Backup“ (feste Ersetzungsliste; technische Namen wie `Familienakte_Vollsicherung_…` bleiben). E-Mail: Brücke wartet bis 90 s auf
+„Verfassen“. Gesundheit ohne Reste. „Geräte abgleichen“ als Knopf. Proben: neu `kalender-ansichten` (9), `run-einrichten-tests`, `run-bereiche-ordnen-tests`.
+**Kopfleiste selbst einrichten** (`app/kopfleiste.tsx`, Klaus' Ja 02.12.): lange drücken/ziehen, Pfeil-Menü, am Handy max. 3 oben ohne Wörter,
+nicht bunt (Menü weiß/aktiviert hellgrau), Kästen der Startseite nach oben ziehbar; Probe `kopfleiste-einrichten`. „E-Mails n neu“ (`app/mail-neu.ts`).
+Am Gerät ungeprüft. **Proben-Hinweis:** die UI-Proben bauen `dist` nur, wenn es fehlt (`UI_BUILD=1` erzwingt) und bündeln `app/local-vault.ts`/`app/sample-family.ts`
+aus dem Quelltext – nach Änderungen erst `npx vite build && node scripts/build-pwa.mjs`, sonst Mischstand.
+
 **Plansitzung 02.12.2026 mit der Privaten Akte (PR #285, Fassung 2.28.94 – **veröffentlicht 02.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.94.json`, nicht erneut auslösen; nächste 2.28.95**; Plan `docs/PLAN_2026-12-02_VEREINFACHEN.md`,
 Gesamtplan im Repo Private-Akte `docs/PLAN_2026-12-02_RUECKMELDUNG.md`):** Familienakte vereinfachen – kurze Wege, ein Wort je Sache, direkter Sprung, nichts doppelt;
 Bauphase: Familienakte und Private Akte arbeiten zusammen (Pins bleiben), später muss die Private Akte ohne Familienakte gehen. Gebaut: Backup mit Fortschritt

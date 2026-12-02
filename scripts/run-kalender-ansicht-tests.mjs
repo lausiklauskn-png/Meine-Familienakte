@@ -1,0 +1,26 @@
+// Kalender-Ansichten (Klaus 02.12.2026): Zeiträume, Blättern, KW, Balken über mehrere Tage, 20 Farben in vollen Reihen.
+const assert = (await import("node:assert/strict")).default;
+const k = await import("../lib/kalender-ansicht.ts");
+let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
+assert.deepEqual(k.zeitraum("tag", "2026-12-02"), ["2026-12-02", "2026-12-02"]);
+assert.deepEqual(k.zeitraum("woche", "2026-12-02"), ["2026-11-30", "2026-12-06"]);
+assert.deepEqual(k.zeitraum("w3", "2026-12-02"), ["2026-11-30", "2026-12-20"]);
+assert.deepEqual(k.zeitraum("monat", "2026-12-17"), ["2026-12-01", "2026-12-31"]);
+assert.deepEqual(k.zeitraum("jahr", "2026-12-17"), ["2026-01-01", "2026-12-31"]);
+gruen("Zeitraum je Ansicht (Woche ab Montag)");
+assert.equal(k.schritt("w2", "2026-12-02", 1), "2026-12-16"); assert.equal(k.schritt("monat", "2026-12-17", 1), "2027-01-01"); assert.equal(k.schritt("tag", "2026-12-31", 1), "2027-01-01");
+gruen("‹ › blättert um einen ganzen Zeitraum");
+assert.equal(k.kw("2026-12-02"), 49); assert.equal(k.kw("2027-01-01"), 53);
+gruen("Kalenderwoche nach ISO");
+assert.equal(k.bisTag("2026-12-05", "2026-12-06"), "2026-12-06"); assert.equal(k.bisTag("2026-12-05", "2026-12-01"), "2026-12-05"); assert.equal(k.bisTag("2026-12-05", "x"), "2026-12-05");
+gruen("„bis“ gilt nur nach dem Beginn");
+const b = k.wochenBalken([{ id: "U", von: "2026-12-21", bis: "2026-12-28" }, { id: "W", von: "2026-12-24", bis: "2026-12-26" }, { id: "E", von: "2026-12-22", bis: "2026-12-22" }], "2026-12-21");
+const u = b.find((x) => x.e.id === "U"), w = b.find((x) => x.e.id === "W"), e = b.find((x) => x.e.id === "E");
+assert.equal(u.spalte, 0); assert.equal(u.laenge, 7); assert.equal(u.weiterRechts, true); assert.equal(u.bahn, 0);
+assert.equal(w.spalte, 3); assert.equal(w.laenge, 3); assert.equal(w.bahn, 1); assert.equal(e.bahn, 1);
+gruen("Balken: mehrtägig oben durch, nächste Woche geht weiter, keine Überlappung");
+assert.equal(k.FARBEN.length, 20); assert.equal(new Set(k.FARBEN.map((f) => f.wert)).size, 20);
+assert.deepEqual(k.farbReihen(336), { jeReihe: 10, zeigen: 20 }); assert.deepEqual(k.farbReihen(270), { jeReihe: 9, zeigen: 18 });
+assert.equal(k.farbWert("gruen"), "#3f8a3a"); assert.equal(k.farbWert(undefined, "frist"), "#b43a3a");
+gruen("20 verschiedene Farben, zwei volle Reihen, Vorgabe nach Art");
+console.log(`Kalender-Ansichten: ${n} grün`);

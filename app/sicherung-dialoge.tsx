@@ -1,4 +1,4 @@
-/** Stufe B (Plan 08.11.2026): Fenster rund um die verschlüsselte Vollsicherung.
+/** Stufe B (Plan 08.11.2026): Fenster rund um das verschlüsselte Backup.
  *  - SicherungAnlegenDialog: verschlüsselt (empfohlen) oder lesbar, Passwort ≥ 10 Zeichen zweimal.
  *  - NotfallblattDialog: Notfallschlüssel zum Drucken, Speichern oder Kopieren; schließt erst nach Bestätigung.
  *  - SicherungPasswortDialog: Passwort oder Notfallschlüssel zum Einlesen einer verschlüsselten Sicherung.
@@ -11,7 +11,7 @@ import { dateiAusgeben } from "./dateiausgabe";
 
 export const SICHERUNG_ERINNERUNG_TAGE = 7;
 
-export function SicherungAnlegenDialog({ onStart, onClose }: { onStart: (passwort: string | null) => void; onClose: () => void }) {
+export function SicherungAnlegenDialog({ onStart, onClose, onHeuteNicht }: { onStart: (passwort: string | null) => void; onClose: () => void; /** Einrichten-Leiste: Backup für diese Sitzung nicht mehr anmahnen. */ onHeuteNicht?: () => void }) {
   const [art, setArt] = useState<"verschluesselt" | "lesbar">("verschluesselt");
   const [pw, setPw] = useState(""); const [pw2, setPw2] = useState(""); const [zeigen, setZeigen] = useState(false); const [fehler, setFehler] = useState("");
   const los = () => {
@@ -22,7 +22,7 @@ export function SicherungAnlegenDialog({ onStart, onClose }: { onStart: (passwor
   };
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="sicherung-anlegen-titel" data-sicherung-anlegen>
-      <div className="modal-head"><div><span className="badge">Vollsicherung</span><h2 id="sicherung-anlegen-titel">Wie soll gesichert werden?</h2></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
+      <div className="modal-head"><div><span className="badge">Backup</span><h2 id="sicherung-anlegen-titel">Wie soll gesichert werden?</h2></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
       <div className="sicherung-arten">
         <label className={`sicherung-art${art === "verschluesselt" ? " gewaehlt" : ""}`} data-sicherung-art="verschluesselt"><input type="radio" name="sicherung-art" checked={art === "verschluesselt"} onChange={() => setArt("verschluesselt")}/><ShieldCheck size={20}/><span><strong>Verschlüsselt (empfohlen)</strong><small>Nur mit Passwort oder Notfallblatt lesbar. Richtig für Festplatten, die mitgenommen werden.</small></span></label>
         <label className={`sicherung-art${art === "lesbar" ? " gewaehlt" : ""}`} data-sicherung-art="lesbar"><input type="radio" name="sicherung-art" checked={art === "lesbar"} onChange={() => setArt("lesbar")}/><TriangleAlert size={20}/><span><strong>Lesbar</strong><small>Jeder, der den Ordner hat, kann alle Unterlagen öffnen – auch ohne die App.</small></span></label>
@@ -34,7 +34,7 @@ export function SicherungAnlegenDialog({ onStart, onClose }: { onStart: (passwor
         <p className="fine-print">Das Passwort wird nirgends gespeichert. Danach bekommst du ein <strong>Notfallblatt</strong> mit einem Schlüssel, der die Sicherung auch ohne Passwort öffnet – ausdrucken und zu den Papieren legen.</p>
       </div> : <p className="sync-message warning" data-sicherung-lesbar-hinweis><strong>Lesbar heißt: ohne Schutz.</strong> Wer diesen Ordner findet, liest alle Dokumente. Nur sinnvoll für einen Speicher, der zu Hause bleibt.</p>}
       {fehler && <p className="form-error" data-sicherung-fehler>{fehler}</p>}
-      <div className="modal-actions"><button className="button secondary" onClick={onClose}>Abbrechen</button><button className="button primary" data-sicherung-los onClick={los}>{art === "verschluesselt" ? "Verschlüsselt sichern" : "Lesbar sichern"}</button></div>
+      <div className="modal-actions"><button className="button secondary" onClick={onClose}>Abbrechen</button>{onHeuteNicht && <button className="button secondary" onClick={onHeuteNicht} data-sicherung-nein>Nein, heute nicht</button>}<button className="button primary" data-sicherung-los onClick={los}>{art === "verschluesselt" ? "Verschlüsselt sichern" : "Lesbar sichern"}</button></div>
     </div>
   </div>;
 }
@@ -114,7 +114,7 @@ export function PapierkorbLeerenDialog({ anzahl, onLoeschen, onClose }: { anzahl
   </div>;
 }
 
-/** Tage seit der letzten Vollsicherung; null = nie gesichert. */
+/** Tage seit dem letzten Backup; null = nie gesichert. */
 export function tageSeitSicherung(letzte: string | null | undefined, jetzt = Date.now()) {
   if (!letzte) return null;
   const t = new Date(letzte).getTime(); if (Number.isNaN(t)) return null;
@@ -129,7 +129,7 @@ export function sicherungFaellig(letzte: string | null | undefined, hatDaten: bo
 export function SicherungErinnerung({ letzte, hatDaten, onSichern, kompakt = false }: { letzte: string | null | undefined; hatDaten: boolean; onSichern: () => void; kompakt?: boolean }) {
   if (!sicherungFaellig(letzte, hatDaten)) return null;
   const tage = tageSeitSicherung(letzte);
-  const text = tage === null ? "Deine Akte wurde noch nie vollständig gesichert." : `Die letzte Vollsicherung ist ${tage} Tage her.`;
+  const text = tage === null ? "Deine Akte wurde noch nie vollständig gesichert." : `Die letzte Backup ist ${tage} Tage her.`;
   return <section className={`sync-message warning sicherung-erinnerung${kompakt ? " kompakt" : ""}`} role="status" data-sicherung-erinnerung={tage === null ? "nie" : String(tage)}>
     <TriangleAlert size={18}/><span><strong>{text}</strong> Eine Sicherung auf eine Festplatte oder SD-Karte schützt vor Verlust des Geräts.</span>
     <button type="button" className="button secondary" onClick={onSichern} data-sicherung-erinnerung-los>Jetzt sichern ›</button>

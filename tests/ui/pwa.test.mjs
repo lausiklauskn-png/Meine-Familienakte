@@ -38,12 +38,12 @@ try {
     await page.click(".familienakte-hinweis-zu");
     return text === "Probe-Hinweis" && (await page.locator(".familienakte-hinweis").count()) === 0;
   });
-  await step("Installieren-Knopf (Kanon installieren.js) steht hinten in den Kopfleisten-Aktionen", async () => {
+  await step("Installieren-Knopf (Kanon installieren.js) steht im Menü der Kopfleiste (Plan Punkt 10)", async () => {
     const k = page.locator(".header-actions [data-install-knopf]");
     await page.evaluate(() => window.scrollTo(0, 0));
     if ((await page.getAttribute("[data-kopf-leiste]", "data-kopf-leiste")) !== "auf") await page.locator("[data-kopf-auf]").click(); // 2.28.75: hinter „‹“
     await k.waitFor({ timeout: 8000 });
-    const letzter = await page.evaluate(() => document.querySelector(".header-actions").lastElementChild?.hasAttribute("data-install-knopf"));
+    const letzter = await page.evaluate(() => document.querySelector(".kl-menue-liste").lastElementChild?.hasAttribute("data-install-knopf"));
     const text = (await k.innerText()).replace(/\s+/g, " ").trim();
     if (!(letzter && /Installieren/.test(text) && (await k.isVisible()))) throw new Error(`letzter=${letzter} „${text}“`);
     return `„${text}“, Lage ${await k.getAttribute("data-lage")}`;
@@ -55,6 +55,9 @@ try {
   });
   await step("Mit Angebot des Browsers (beforeinstallprompt gestellt): Tipp ruft den Dialog, danach „Installiert“", async () => {
     await page.evaluate(() => { const e = new Event("beforeinstallprompt"); e.prompt = () => { window.__promptCalled = true; }; e.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(e); });
+    // Die Erklärung vom Schritt davor liegt über dem Menü – wie ein Nutzer schließt die Probe sie zuerst.
+    await page.evaluate(() => { const m = document.getElementById("install-meldung"); m?.querySelector("button")?.click(); });
+    if ((await page.getAttribute("[data-kopf-leiste]", "data-kopf-leiste")) !== "auf") await page.locator("[data-kopf-auf]").click();
     const lage = await page.getAttribute(".header-actions [data-install-knopf]", "data-lage");
     await page.click(".header-actions [data-install-knopf]");
     await page.waitForFunction(() => window.__promptCalled === true && /Installiert/.test(document.querySelector("#install-meldung-text")?.textContent || ""));

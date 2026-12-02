@@ -1,6 +1,6 @@
 // Stück 2 (Klaus 2026-11-01): Brücke zwischen der Akte und dem Klon von Workflow PDF.
 // Geprüft: Unterlage → „In Workflow PDF öffnen“ legt sie in die Bibliothek des Klons · „📤 Teilen“ im Klon legt das PDF in die
-// Eingangszentrale der Akte (kein Teilen-Fenster des Geräts) · „Fotofunktion öffnen“ öffnet den Klon mit dem Scanner, „PDF erstellen“
+// Eingang der Akte (kein Teilen-Fenster des Geräts) · „Fotofunktion öffnen“ öffnet den Klon mit dem Scanner, „PDF erstellen“
 // gibt den Scan gleich an die Prüfung der Akte · geschützte Gesundheitsunterlagen haben den Knopf nicht.
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -45,7 +45,7 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
 
   await step("Unterlage in der Akte ablegen", async () => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([FORM]);
     const q = page.locator(".intake-queue-item", { hasText: "Garantiebeleg" }).first();
     await q.locator("button", { hasText: "Zuordnung prüfen" }).click();
@@ -74,9 +74,9 @@ try {
     await klon.locator('.dok', {hasText:'Garantiebeleg'}).first().waitFor();
     return true;
   });
-  await step("„📤 Teilen“ im Klon legt das PDF in die Eingangszentrale der Akte", async () => {
+  await step("„📤 Teilen“ im Klon legt das PDF in den Eingang der Akte", async () => {
     await klon.locator(".dok", { hasText: "Garantiebeleg" }).first().locator("[data-teilen]").click();
-    await page.getByText("aus Workflow PDF liegen in der Eingangszentrale").first().waitFor({ timeout: 20000 });
+    await page.getByText("aus Workflow PDF liegen im Eingang").first().waitFor({ timeout: 20000 });
     return (await klon.evaluate(() => window.__wfpdfTeilen && window.__wfpdfTeilen.geteilt)) === true ? "über die Brücke, nicht übers Gerät" : false;
   });
   await step("Brücke: Teilen bleibt bis zur dauerhaften Eingangsquittung offen", async () => {
@@ -111,8 +111,8 @@ try {
     if(await count()!==vorher) throw new Error('Doppelter Eingang');
     return true;
   });
-  await step("Die Datei steht in der Eingangszentrale zur Prüfung", async () => {
-    await footer(page, "Eingangszentrale");
+  await step("Die Datei steht im Eingang zur Prüfung", async () => {
+    await footer(page, "Eingang");
     await page.locator(".intake-queue-item", { hasText: "Garantiebeleg" }).first().waitFor({ timeout: 20000 });
     return true;
   });

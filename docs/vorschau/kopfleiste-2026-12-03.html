@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kopfleiste selbst einrichten</title>
+<style>
+/* Entwurf Plan Punkt 10 (Familienakte), Vorbild Plan Punkt 10 der Privaten Akte. Nicht gebaut. Farben der Familienakte. */
+:root { --navy:#0b3154; --navy2:#164f7d; --ink:#15283a; --muted:#627181; --line:#d8e2ea; --canvas:#f2f7fa; --paper:#fff; --teal:#087f7a; --tealsoft:#e8f6f5; --red:#b42318; color-scheme:light; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--canvas); color:var(--ink); font:15px/1.45 Arial, Helvetica, sans-serif; }
+button { font:inherit; color:inherit; cursor:pointer; }
+.kopf { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px; min-height:64px; padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left)); background:#f3f7fa; border-bottom:1px solid var(--line); }
+.marke { display:flex; align-items:center; gap:10px; flex:none; }
+.marke i { width:36px; height:36px; border-radius:10px; background:var(--navy); display:block; }
+.marke b { display:block; color:var(--navy); font-size:15px; letter-spacing:.04em; }
+.marke small { color:var(--muted); font-size:11px; }
+.leiste { flex:1; min-width:0; display:flex; justify-content:flex-start; align-items:center; gap:6px; overflow:hidden; min-height:48px; border-radius:12px; padding:2px; }
+.leiste > .k:first-child { margin-left:auto; }
+.leiste.ziel { outline:2px dashed var(--teal); outline-offset:2px; background:var(--tealsoft); }
+.k { flex:none; display:grid; justify-items:center; gap:2px; width:52px; padding:5px 2px 3px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--navy); -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:pan-y; }
+.k svg { width:19px; height:19px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.k span { font-size:9.5px; font-weight:700; white-space:nowrap; }
+/* Farbe erst, wenn der Knopf oben liegt (Klaus 02.12.: „im Menü die Standardfarbe“) */
+.leiste .k[data-farbe] { color:#fff; border-color:transparent; background:linear-gradient(160deg, var(--a), var(--b)); }
+.mehr-knopf { flex:none; width:36px; height:44px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--navy); font-weight:700; }
+.menue { position:fixed; z-index:30; top:66px; right:max(12px,env(safe-area-inset-right)); width:min(300px, calc(100vw - 24px)); background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 14px 34px rgba(11,49,84,.2); padding:8px; }
+.menue.ziel { outline:2px dashed var(--teal); outline-offset:2px; }
+.menue h3 { margin:2px 6px 6px; font-size:11px; letter-spacing:.08em; color:var(--muted); }
+.menue .liste { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; justify-items:center; min-height:56px; }
+.menue .liste .k { width:100%; }
+.menue hr { border:0; border-top:1px solid var(--line); margin:8px 2px; }
+.menue .zeile { display:block; width:100%; text-align:left; border:0; background:none; padding:7px 8px; border-radius:8px; color:var(--navy); font-weight:700; font-size:13px; }
+.menue .zeile:hover { background:var(--tealsoft); }
+.geist { position:fixed; z-index:50; pointer-events:none; transform:translate(-50%,-60%) scale(1.08); box-shadow:0 10px 24px rgba(0,0,0,.25); }
+.k.gezogen { opacity:.35; }
+.k.marke-vor { box-shadow:-4px 0 0 0 var(--teal); }
+.k.marke-nach { box-shadow:4px 0 0 0 var(--teal); }
+main { max-width:980px; margin:0 auto; padding:18px max(16px,env(safe-area-inset-left)) 40px; display:grid; gap:14px; }
+.karte { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+.karte h2 { margin:0 0 8px; font-size:17px; color:var(--navy); }
+.karte ul { margin:0; padding-left:18px; }
+.karte li { margin:4px 0; }
+.status { font-size:13px; color:var(--muted); min-height:1.4em; }
+.breite { display:flex; gap:6px; flex-wrap:wrap; }
+.breite button { border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 12px; font-size:13px; font-weight:700; color:var(--navy); }
+.breite button.an { background:var(--navy); color:#fff; border-color:var(--navy); }
+.rahmen { margin:0 auto; }
+.frage { border-left:4px solid var(--teal); padding:6px 10px; background:var(--tealsoft); border-radius:6px; margin:6px 0; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="rahmen" id="rahmen">
+<header class="kopf">
+  <div class="marke"><i></i><div><b>FAMILIENAKTE</b><small>Pro · Version 2.28.95</small></div></div>
+  <div class="leiste" id="leiste" data-ort="leiste" aria-label="Kopfleiste"></div>
+  <button class="mehr-knopf" id="mehr" aria-expanded="false" aria-label="Weitere Knöpfe">⋯</button>
+</header>
+<div class="menue" id="menue" data-ort="menue" hidden>
+  <h3>WEITERE KNÖPFE – LANGE DRÜCKEN UND NACH OBEN ZIEHEN</h3>
+  <div class="liste" id="menueliste"></div>
+  <hr>
+  <button class="zeile" id="zuruecksetzen">Leiste zurücksetzen</button>
+</div>
+</div>
+<main>
+  <section class="karte">
+    <h2>Ausprobieren</h2>
+    <p class="status" id="status">Kurz tippen = der Knopf tut, was er tut. Lange drücken (½ s) = er hebt sich ab; oben ablegen = in der Leiste, im ⋯-Menü ablegen = zurück ins Menü.</p>
+    <div class="breite" role="group" aria-label="Breite"><button data-b="100%" class="an">PC / Tablet quer</button><button data-b="760px">Teilansicht</button><button data-b="390px">Handy</button></div>
+  </section>
+  <section class="karte">
+    <h2>Was ich mir dabei gedacht habe</h2>
+    <ul>
+      <li><b>Eine Leiste, ein ⋯-Menü.</b> Heute gibt es in der Familienakte drei Orte für dieselben Knöpfe: die Reihe oben, das „‹“ am Handy und die Fußzeile. Künftig: oben, was du oft brauchst; alles andere hinter ⋯. Der Fuß bleibt nur für Impressum und Verzeichnis.</li>
+      <li><b>Dasselbe Ziehen wie auf der Startseite.</b> Lange drücken, ziehen, loslassen – genau wie bei den Kästen des Aktenschranks und den Lebensbereichen (2.28.95). Kein zweites Bedienkonzept, kein Bearbeiten-Modus.</li>
+      <li><b>Farbe erst oben.</b> Im Menü sind alle Knöpfe gleich (weiß, dunkelblau), oben bekommt jeder seine Farbe, damit man ihn ohne Lesen findet. Die Farbe kommt aus derselben Familie wie im Aktenschrank (Post koralle, Ablegen grün, Kalender violett …).</li>
+      <li><b>Nichts geht verloren.</b> Passt die Leiste nicht in die Breite (Handy, geteilter Bildschirm), wandern die hintersten Knöpfe von selbst hinter ⋯ – sie stehen dort oben in der Liste mit einem Punkt. Schaltet man auf breit zurück, kommen sie wieder.</li>
+      <li><b>Fest bleiben:</b> das Logo links (= Startseite) und ⋯ rechts. Abmelden lässt sich nicht nach oben ziehen (aus Versehen tippen wäre ärgerlich). ✦ bleibt der schwebende Knopf unten rechts; nach oben ziehen kann man „Mit KI arbeiten“ trotzdem.</li>
+      <li><b>Abgestimmt mit der Privaten Akte</b> (dort schon gebaut, Zweig <code>ccr-9c318bd5-kltcn0</code>, noch nicht ausgegeben): gleiches Verhalten – lange drücken verschiebt, aus ⋯ nach oben = mit Farbe, nach unten aus der Leiste gezogen = zurück ins Menü, was nicht passt, steht zuerst hinter ⋯, „Leiste zurücksetzen“ erst, wenn man etwas geändert hat. Eigener Merker je App (dort <code>pa_leiste_v1</code>, hier <code>familienakte-kopfleiste-v1</code>), weil die Knöpfe verschieden sind.</li>
+      <li><b>Je Gerät gemerkt</b> (Handy anders als PC), „Leiste zurücksetzen“ ganz unten im Menü. Ab Werk steht oben, was heute oben steht – wer nichts ändert, merkt nichts.</li>
+    </ul>
+  </section>
+  <section class="karte">
+    <h2>Offene Fragen an dich</h2>
+    <p class="frage"><b>1.</b> Wörter unter den Symbolen immer (wie hier) oder nur am Tablet/PC?</p>
+    <p class="frage"><b>2.</b> Die Private Akte hat die Leiste schon gebaut – soll die Familienakte sie jetzt genauso bekommen (mein Vorschlag), oder erst nach deinem Test dort?</p>
+    <p class="frage"><b>3.</b> Sollen auch die Kästen der Startseite (Termine, E-Mails …) nach oben gezogen werden können, oder nur Knöpfe aus dem ⋯-Menü?</p>
+  </section>
+</main>
+<script>
+const I = {
+  post:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  ablegen:'<path d="M12 4v11m-4-4 4 4 4-4M5 19h14"/>',
+  erinnerung:'<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  kalender:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/>',
+  tagebuch:'<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4Z"/><path d="M8 4v16"/>',
+  netz:'<path d="M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r="1"/>',
+  ki:'<path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/>',
+  drucken:'<path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
+  tresor:'<path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5Z"/>',
+  schrift:'<path d="M4 20 9 6l5 14M6 15h6M15 20l3-8 3 8"/>',
+  hilfe:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
+  suche:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  sprache:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  discovery:'<path d="m3 17 8-4 2 4-8 4ZM11 13l7-7 3 3-7 7"/>',
+  abmelden:'<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>'
+};
+const K = {
+  post:['Post','#f08a4b','#c43e1c'], ablegen:['Ablegen','#2bb673','#107c41'], erinnerung:['Erinnern','#f0b93a','#b77a0c'], kalender:['Kalender','#9a7bd6','#5b3aa6'],
+  tagebuch:['Tagebuch','#e2596b','#9b1f38'], netz:['Netz','#5fd0c6','#16867f'], ki:['Mit KI','#3fb8b0','#087f7a'], drucken:['Drucken','#8a97a6','#4b5a6a'],
+  tresor:['Tresor','#3d6c99','#0b3154'], schrift:['Schrift','#7aa7d9','#2c5f95'], hilfe:['Hilfe','#61b4ef','#2c79c5'], suche:['Suche','#6f8fe0','#33519c'],
+  sprache:['Sprache','#b69be6','#7550c2'], discovery:['Discovery','#d79a5a','#8a5a1e'], abmelden:['Abmelden',null,null]
+};
+const AB_WERK = { leiste:['post','ablegen','erinnerung','kalender','netz'], menue:['tagebuch','ki','drucken','tresor','schrift','sprache','hilfe','suche','discovery','abmelden'] };
+const FEST_IM_MENUE = new Set(['abmelden']);
+const MERK = 'entwurf-kopfleiste-v1';
+let stand; try { stand = JSON.parse(localStorage.getItem(MERK)) || null; } catch { stand = null; }
+if (!stand) stand = structuredClone(AB_WERK);
+const merken = () => { try { localStorage.setItem(MERK, JSON.stringify(stand)); } catch {} };
+const $ = (id) => document.getElementById(id);
+const knopf = (id) => { const [wort, a, b] = K[id]; const el = document.createElement('button'); el.className = 'k'; el.dataset.id = id; if (a) { el.dataset.farbe = ''; el.style.setProperty('--a', a); el.style.setProperty('--b', b); }
+  el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${I[id]}</svg><span>${wort}</span>`; el.setAttribute('aria-label', wort); return el; };
+function zeichnen() {
+  const l = $('leiste'), m = $('menueliste'); l.replaceChildren(); m.replaceChildren();
+  stand.leiste.forEach((id) => l.append(knopf(id)));
+  // Was oben nicht passt, wandert hinter ⋯ (mit Punkt), ohne die Wahl zu ändern.
+  const ueber = [];
+  while (l.scrollWidth > l.clientWidth + 1 && l.children.length) { const k = l.lastElementChild; ueber.unshift(k.dataset.id); k.remove(); }
+  ueber.forEach((id) => { const k = knopf(id); delete k.dataset.farbe; k.querySelector('span').textContent += ' •'; k.title = 'Passt oben gerade nicht hin'; m.append(k); });
+  stand.menue.forEach((id) => m.append(knopf(id)));
+  if (ueber.length) $('status').textContent = `${ueber.length} Knopf/Knöpfe passen oben gerade nicht hin und stehen hinter ⋯ (mit Punkt).`;
+}
+$('mehr').onclick = () => { const m = $('menue'); m.hidden = !m.hidden; $('mehr').setAttribute('aria-expanded', String(!m.hidden)); };
+$('zuruecksetzen').onclick = () => { stand = structuredClone(AB_WERK); merken(); zeichnen(); $('status').textContent = 'Leiste zurückgesetzt.'; };
+document.querySelectorAll('.breite button').forEach((b) => b.onclick = () => { document.querySelectorAll('.breite button').forEach((x) => x.classList.toggle('an', x === b)); $('rahmen').style.maxWidth = b.dataset.b; requestAnimationFrame(zeichnen); });
+// Ziehen: ½ s lange drücken, Finger still; dann folgt ein Geist dem Finger. Ziel = Leiste oder Menü, Stelle = Knopf unter dem Finger.
+let warte = null, zug = null, x0 = 0, y0 = 0, schluck = false;
+const ortVon = (el) => el?.closest?.('[data-ort]')?.dataset.ort || null;
+document.addEventListener('pointerdown', (e) => { const k = e.target.closest('.k'); if (!k || e.button > 0) return; x0 = e.clientX; y0 = e.clientY;
+  warte = setTimeout(() => { warte = null; const id = k.dataset.id;
+    if (FEST_IM_MENUE.has(id)) { $('status').textContent = '„Abmelden“ bleibt im Menü (aus Versehen tippen wäre ärgerlich).'; return; }
+    $('menue').hidden = false; const g = knopf(id); g.classList.add('geist'); document.body.append(g); k.classList.add('gezogen');
+    zug = { id, g, quelle: k }; bewegen(e.clientX, e.clientY); navigator.vibrate?.(20); }, 450); });
+function bewegen(x, y) { if (!zug) return; zug.g.style.left = x + 'px'; zug.g.style.top = y + 'px';
+  document.querySelectorAll('.ziel,.marke-vor,.marke-nach').forEach((el) => el.classList.remove('ziel', 'marke-vor', 'marke-nach'));
+  zug.g.hidden = true; const unter = document.elementFromPoint(x, y); zug.g.hidden = false;
+  const ort = ortVon(unter); zug.ort = ort; zug.vor = null; if (!ort) return;
+  (ort === 'leiste' ? $('leiste') : $('menue')).classList.add('ziel');
+  const k = unter.closest('.k'); if (k && k !== zug.quelle) { const r = k.getBoundingClientRect(); const nach = x > r.left + r.width / 2; k.classList.add(nach ? 'marke-nach' : 'marke-vor'); zug.vor = { id: k.dataset.id, nach }; } }
+document.addEventListener('pointermove', (e) => { if (warte && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) { clearTimeout(warte); warte = null; } if (zug) { e.preventDefault(); bewegen(e.clientX, e.clientY); } }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (zug) e.preventDefault(); }, { passive: false });
+document.addEventListener('pointerup', () => { clearTimeout(warte); warte = null; if (!zug) return; const { id, ort, vor, g } = zug; g.remove(); zug = null; schluck = true; setTimeout(() => schluck = false, 300);
+  document.querySelectorAll('.ziel,.marke-vor,.marke-nach,.gezogen').forEach((el) => el.classList.remove('ziel', 'marke-vor', 'marke-nach', 'gezogen'));
+  if (!ort) return zeichnen();
+  stand.leiste = stand.leiste.filter((x) => x !== id); stand.menue = stand.menue.filter((x) => x !== id);
+  const liste = stand[ort]; let i = vor ? liste.indexOf(vor.id) : -1; if (i < 0) i = ort === 'leiste' ? liste.length : 0; else if (vor.nach) i++;
+  liste.splice(i, 0, id); merken(); zeichnen();
+  $('status').textContent = ort === 'leiste' ? `„${K[id][0]}“ liegt jetzt oben – mit Farbe.` : `„${K[id][0]}“ ist zurück im Menü.`; });
+document.addEventListener('click', (e) => { if (schluck) { e.stopPropagation(); e.preventDefault(); return; } const k = e.target.closest('.k'); if (k && !k.classList.contains('geist')) $('status').textContent = `Tipp auf „${K[k.dataset.id][0]}“: öffnet, was der Knopf öffnet (im Entwurf nur diese Zeile).`; }, true);
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('.k')) e.preventDefault(); });
+addEventListener('resize', zeichnen);
+zeichnen();
+</script>
+</body>
+</html>

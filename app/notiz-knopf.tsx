@@ -82,7 +82,7 @@ function NotizFenster({ vaultHandle, records, relations, onZu, onGespeichert, on
   const speichern = async () => {
     if (!text.trim() && !fotos.length) return setFehler("Bitte eine Notiz eingeben, einsprechen oder ein Foto machen.");
     const analyseJetzt = analyse || buildMemoryAnalysis({ originalText: "Foto-Notiz", captureType: "foto", records, relations });
-    if (!vaultHandle) return setFehler("Bitte zuerst im Sicherheitscenter einen Datentresor verbinden.");
+    if (!vaultHandle) return setFehler("Bitte zuerst unter „Tresor & Backup“ einen Tresor verbinden.");
     setBusy(true); setFehler("");
     try {
       const tagebuch = tb.tagebuch, inhalt = tagebuch ? tb.rest.trim() : text.trim(), erinnern = tagebuch ? null : erinnerung;

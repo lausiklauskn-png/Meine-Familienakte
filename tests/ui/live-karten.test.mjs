@@ -28,7 +28,7 @@ try {
         legende: k.querySelector("[data-live-legende]")?.textContent || "" }));
       return soll(r.ansicht === "karte" && r.aeste >= 40 && /eingerichtet/.test(r.legende) && /fehlt/.test(r.legende) && /gesperrt/.test(r.legende) && /freiwillig/.test(r.legende), r);
     });
-    await step(`${name}: Pro-Tresor gesperrt = gelb, Datentresor (gesperrt bzw. nur im App-Speicher) = gelb statt rot, Kalender = grau, Demo aus = grau`, async () => {
+    await step(`${name}: Pro-Tresor gesperrt = gelb, Tresor (gesperrt bzw. nur im App-Speicher) = gelb statt rot, Kalender = grau, Demo aus = grau`, async () => {
       const farbe = (id) => karte.locator(`[data-karte-id="${id}"]`).first().getAttribute("data-live");
       const r = { pro: await farbe("protresor"), daten: await farbe("datentresor"), kalender: await farbe("kalender"), demo: await farbe("aus-demo") };
       // 2.28.63 (rote Kästen Fall 1/2): eingerichtet, aber gesperrt bzw. nur in der App – nichts fehlt, darum gelb mit einem Weg.

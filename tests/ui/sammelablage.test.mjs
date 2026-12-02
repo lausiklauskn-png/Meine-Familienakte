@@ -1,4 +1,4 @@
-// 2.28.39 (Punkt 6): Sammelbestätigung in der Eingangszentrale. Sichere Vorschläge stehen angehakt, unsichere abgewählt;
+// 2.28.39 (Punkt 6): Sammelbestätigung im Eingang. Sichere Vorschläge stehen angehakt, unsichere abgewählt;
 // „✓ N ausgewählte ablegen“ speichert dieselben Felder wie der Einzel-Prüfdialog (Titel, Datum, Bereich, Textauszug,
 // Hinweise), eine erkannte Frist nur mit eigenem Haken. Nichts ohne Bestätigung; „Gespeichert ✓“ an der Stelle.
 // „Löschen“ entfernt noch nicht abgelegte Eingänge nach Rückfrage wirklich aus der Warteschlange. Alle Dateien erfunden.
@@ -37,7 +37,7 @@ try {
   const zeile = (text) => page.locator(".intake-queue-item", { hasText: text }).first();
   const leiste = page.locator('[data-auswahl-leiste="Eingänge"]');
 
-  await footer(page, "Eingangszentrale");
+  await footer(page, "Eingang");
   await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([STROM, WASCH, SCAN, WERBUNG]);
   for (const t of ["Stadtwerke Wolkenfeld", "Waschmaschine Lavorix", "scan 0003", "Werbung Sonderangebot"]) await zeile(t).locator(".badge:not(:has-text('läuft'))").first().waitFor({ timeout: 30000 });
 
@@ -78,7 +78,7 @@ try {
   const wasch = nachher.documents.find((d) => d.originalName === WASCH.name);
   await step("Register: genau zwei neue Dokumente, Scan nicht abgelegt", async () => soll(nachher.documents.length === vorher.documents.length + 2 && strom && wasch && !nachher.documents.some((d) => d.originalName === SCAN.name), nachher.documents.map((d) => d.originalName)));
   await step("Felder wie im Prüfdialog: Titel, Dokumentdatum, Bereich, Textauszug, Hinweise", async () => soll(
-    strom.titel && strom.documentDate === "2026-11-02" && /Kundennummer 778899/.test(strom.textAuszug || "") && strom.category && /Eingangszentrale: PDF · kontrolliert bestätigt/.test(strom.notes || "") && /FaWoGa:/.test(strom.notes || "")
+    strom.titel && strom.documentDate === "2026-11-02" && /Kundennummer 778899/.test(strom.textAuszug || "") && strom.category && /Eingang: PDF · kontrolliert bestätigt/.test(strom.notes || "") && /FaWoGa:/.test(strom.notes || "")
     && wasch.titel && wasch.documentDate === "2026-07-14" && /LAV-5521-ZZ/.test(wasch.textAuszug || ""),
     { strom: [strom.titel, strom.documentDate, strom.category, strom.notes], wasch: [wasch.titel, wasch.documentDate] }));
   await step("Frist nur, wo angehakt: eine Frist 16.11.2026, mit dem Dokument verknüpft; keine weitere Verknüpfung", async () => {
@@ -109,7 +109,7 @@ try {
     await page.locator(".page-dialog button", { hasText: "Ja, fortfahren" }).click();
     await zeile("Werbung Sonderangebot").waitFor({ state: "detached" });
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await zeile("scan 0003").waitFor();
     const werbung = await zeile("Werbung Sonderangebot").count();
     const docs = (await register()).documents.length;
