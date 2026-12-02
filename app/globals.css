@@ -3658,3 +3658,55 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .seitenleiste-knoepfe { gap: 1px; padding: 6px; }
 .seitenleiste-knoepfe button { min-height: 34px; padding: 3px 10px; font-size: .88rem; }
 .seitenleiste-knoepfe .seitenleiste-zu { min-height: 28px; padding: 2px 6px; }
+/* Kopfleiste selbst einrichten (Plan Punkt 10, Klaus 02.12.2026): oben alle Knöpfe gleich wie bisher (nicht bunt, gleicher Hover),
+   im Menü grau, bis man darauf zeigt; eingeschaltete Zustände (Netz an, Glocke an) behalten ihre Farbe. Das Menü öffnet ein Pfeil. */
+.kopfleiste { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.kl-reihe { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.kl-k { display: inline-flex; flex: none; -webkit-touch-callout: none; }
+.kopfleiste .kl-k :is(.icon-button, a.icon-button):hover, .kopfleiste .kl-mehr:hover { background: #eef2f6; color: var(--navy); border-color: var(--line); }
+.kl-knopf { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: auto; min-width: 38px; padding: 0 4px; }
+.kl-mehr { flex: none; }
+.kl-mehr .kl-pfeil { transition: transform .15s; }
+.kl-mehr[aria-expanded="true"] .kl-pfeil { transform: rotate(180deg); }
+.kl-menue { position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: min(320px, calc(100vw - 24px)); background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 34px rgba(11, 49, 84, .2); padding: 8px; }
+.kl-menue-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 6px; }
+.kl-menue-kopf small { color: var(--muted); font-size: .72rem; }
+.kl-menue-kopf .icon-button { width: 28px; height: 28px; }
+.kl-menue-liste { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; justify-items: center; min-height: 48px; }
+.kl-menue-liste .kl-k :is(.icon-button, a.icon-button) { color: #8593a1; border-color: #e3e9ee; background: #f7f9fa; }
+.kl-menue-liste .kl-k :is(.icon-button, a.icon-button) .kopf-wort { color: #8593a1; }
+.kl-menue-liste .kl-k :is(.icon-button, a.icon-button):hover { color: var(--navy); background: #eef2f6; }
+.kl-menue-liste .kl-k :is(.icon-button, a.icon-button):hover .kopf-wort { color: var(--navy); }
+.kl-menue-liste .kl-k .kopf-wort { display: block; font-size: .52rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+.kl-menue-liste .kl-ueber { position: relative; }
+/* Aktiviert (oben gewählt), passt aber gerade nicht in die Leiste (Klaus 02.12., Bild vom Handy): graues Feld statt Punkt. */
+.kl-menue-liste .kl-ueber :is(.icon-button, a.icon-button) { background: #e3e8ed; border-color: #cfd8e0; color: var(--navy); }
+.kl-menue-liste .kl-ueber :is(.icon-button, a.icon-button) .kopf-wort { color: var(--navy); }
+.kl-zurueck { display: block; margin: 8px 4px 2px; font-size: .82rem; }
+.kopfleiste.zieh-ziel, .kl-reihe.zieh-ziel, .kl-menue-liste.zieh-ziel { outline: 2px dashed var(--teal); outline-offset: 3px; border-radius: 10px; }
+.zieh-geist { position: fixed; z-index: 2000; pointer-events: none; transform: translate(-50%, -60%) scale(1.05); box-shadow: 0 10px 24px rgba(0, 0, 0, .25); opacity: .95; }
+/* Wörter unter den Zeichen immer (Klaus 02.12.: Entwurf „in Ordnung“). */
+.kopfleiste .kl-k :is(.icon-button, a.icon-button) { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: auto; min-width: 38px; padding: 0 4px; }
+.kopfleiste .kopf-wort { display: block; font-size: .52rem; font-weight: 700; line-height: 1; letter-spacing: -.01em; white-space: nowrap; color: inherit; }
+/* Schmal (Handy, geteilter Bildschirm; Klaus 02.12.: Schrift in der Leiste schlecht zu sehen): oben nur Zeichen, Wörter stehen im Menü. */
+@media (max-width: 600px) { .kopfleiste .kl-reihe .kopf-wort { display: none; } .kopfleiste .kl-reihe .kl-k :is(.icon-button, a.icon-button) { min-width: 32px; width: 32px; height: 32px; padding: 0; } }
+/* Menü: alle Felder gleich groß (Bild 02.12.: ungleich breit/hoch). */
+.kl-menue-liste .kl-k { width: 100%; }
+.kl-menue-liste .kl-k :is(.icon-button, a.icon-button) { width: 100%; min-width: 0; height: 54px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 2px; }
+.kl-menue-liste .kl-k > :not(.icon-button):not(a) { width: 100%; }
+.kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { content: "Abmelden"; font-size: .52rem; font-weight: 700; line-height: 1; }
+.startbloecke > * { min-width: 0; }
+/* Klaus 02.12. (Bild vom Handy): nicht aktivierte weiß (stärkerer Kontrast), aktivierte hellgrau; das Menü um einiges kleiner. */
+.kl-menue { width: min(250px, calc(100vw - 24px)); padding: 6px; border-radius: 12px; }
+.kl-menue-kopf { margin: 0 2px 4px; }
+.kl-menue-kopf small { font-size: .64rem; }
+.kl-menue-kopf .icon-button { width: 24px; height: 24px; }
+.kl-menue-liste { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; min-height: 38px; }
+.kl-menue-liste .kl-k :is(.icon-button, a.icon-button) { height: 40px; gap: 2px; border-radius: 8px; background: #fff; border-color: #dfe6ec; color: #5f6d7b; }
+.kl-menue-liste .kl-k :is(.icon-button, a.icon-button) svg { width: 16px; height: 16px; }
+.kl-menue-liste .kl-k .kopf-wort, .kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { font-size: .46rem; letter-spacing: -.02em; color: #5f6d7b; }
+.kl-menue-liste .kl-ueber :is(.icon-button, a.icon-button) { background: #e3e8ed; border-color: #cfd8e0; color: var(--navy); }
+.kl-menue-liste .kl-ueber :is(.icon-button, a.icon-button) .kopf-wort { color: var(--navy); }
+.kl-zurueck { margin: 6px 4px 0; font-size: .72rem; }
+/* „Installieren“ (nur Web-App) steht im Menü der Kopfleiste. */
+.kl-menue-liste .familienakte-install { grid-column: 1 / -1; width: 100%; justify-content: center; height: 32px; padding: 0 8px; font-size: .72rem; }

@@ -87,3 +87,14 @@ mit den Bausteinen dieses Klons. **Übernommen (Claude entschieden):** „n neu�
 höchstens alle 15 Min., ohne Internet keine Zahl). Der Kopfleisten-Entwurf folgt ihrem Verhalten. **Für die Private Akte von hier:** Kalender
 (Ansichten, von–bis, Farben, Vollbild, `meinKalenderOeffnen(…, true)`) und die Frage beim Schließen unter Windows (`onCloseRequested` in JS mit Recht
 `core:window:allow-destroy` – keine Rust-Änderung nötig).
+
+**Kopfleiste gebaut (Klaus 02.12. abends: Entwurf „abgesegnet“, Antworten im Gespräch; danach Freibrief „Fragen selbst beantworten“):**
+Wörter unter den Zeichen am PC/Tablet immer, **am Handy (bis 600 px) keine Wörter und höchstens drei Knöpfe oben**, damit Name und
+Versionszeile (Tipp = Update) ganz sichtbar bleiben. **Nicht bunt:** oben alle Knöpfe wie bisher mit gleichem Hover (das grüne Leuchten an
+„Ablegen“ entfällt); im Menü nicht aktivierte **weiß**, aktivierte, die oben nicht hinpassen, **hellgrau** (statt Punkt). Das Menü öffnet ein
+**Pfeil** (⋯ sah am Handy aus wie das Menü der Navigation), es ist klein (5 Spalten). Kästen der Startseite lassen sich nach oben ziehen
+und bleiben dort (Termine & Fristen, E-Mails = Post, Eingang, Unterlagen). Ab Werk oben: Post · Netz · Ablegen · Erinnerung · Kalender ·
+Schrift · Discovery (am Handy Post · Netz · Ablegen); im Menü Tagebuch, Mit KI arbeiten, Drucken, Tresor & Backup, Spracherkennung, Fristen,
+Eingang, Unterlagen, Hilfe, Abmelden (nur Menü), „Installieren“ (Web-App). Tagebuch-Zeichen überall das aufgeschlagene Buch (zwei gleiche
+Seiten, Klaus: das schmale Buch sah aus wie „Felder teilen“); das Verzeichnis hat dafür das Baum-Zeichen. Merker `familienakte-kopfleiste-v1`.
+Code: `app/kopfleiste.tsx`, Ziehen über `app/ordnen.ts` (Gruppen `kopf`, `kopfmenue`, `ak`). Probe `kopfleiste-einrichten`.

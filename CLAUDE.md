@@ -15,6 +15,8 @@ Auto-Backup · Geräte abgleichen; Backup rot nur ohne Backup der letzten 30 Tag
 (`app/ordnen.ts`, Merker `familienakte-reihe-*-v1`), Lebensbereiche sortierbar (`lib/bereiche-ordnen.ts`). **Ein Wort je Sache:** Tresor, Eingang, Backup,
 Auto-Backup, Seite „Tresor & Backup“ (feste Ersetzungsliste; technische Namen wie `Familienakte_Vollsicherung_…` bleiben). E-Mail: Brücke wartet bis 90 s auf
 „Verfassen“. Gesundheit ohne Reste. „Geräte abgleichen“ als Knopf. Proben: neu `kalender-ansichten` (9), `run-einrichten-tests`, `run-bereiche-ordnen-tests`.
+**Kopfleiste selbst einrichten** (`app/kopfleiste.tsx`, Klaus' Ja 02.12.): lange drücken/ziehen, Pfeil-Menü, am Handy max. 3 oben ohne Wörter,
+nicht bunt (Menü weiß/aktiviert hellgrau), Kästen der Startseite nach oben ziehbar; Probe `kopfleiste-einrichten`. „E-Mails n neu“ (`app/mail-neu.ts`).
 Am Gerät ungeprüft. **Proben-Hinweis:** die UI-Proben bauen `dist` nur, wenn es fehlt (`UI_BUILD=1` erzwingt) und bündeln `app/local-vault.ts`/`app/sample-family.ts`
 aus dem Quelltext – nach Änderungen erst `npx vite build && node scripts/build-pwa.mjs`, sonst Mischstand.
 

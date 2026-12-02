@@ -1,5 +1,5 @@
 import { hierZumZiel } from "./sprung";
-import { BookHeart, CalendarDays, Check, ChevronLeft, ChevronRight, Maximize2, Minimize2, NotebookPen, Plus, X } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Maximize2, Minimize2, NotebookPen, Plus, X } from "lucide-react";
 import { isMemoryRecord, memoryData } from "../lib/family-memory";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
@@ -157,7 +157,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   return <section ref={box} className={`card mein-kalender${voll ? " mk-voll" : ""}`} id="mein-kalender" data-mein-kalender data-klapp="kalender" data-mk-ansicht={ansicht}>
     <div className="card-heading"><div><span className="ui-heading-help"><h2><CalendarDays size={20}/> {ichName ? <>Kalender von <button type="button" className="text-link mk-ich" onClick={() => setWer(true)} title="Anderen Besitzer wählen" data-mk-ich>{ichName.split(" ")[0]}</button></> : "Mein Kalender"}</h2><InfoPopover label="Mein Kalender erklären" text={HILFE}/></span></div><span className="mk-kopf-knoepfe">
       <button type="button" className="button secondary" onClick={() => document.querySelector<HTMLButtonElement>("[data-notiz-knopf]")?.click()} title="Notizen und Erinnerungen" data-mk-notizen><NotebookPen size={16}/> Notizen</button>
-      {onTagebuch && <button type="button" className="button secondary" onClick={onTagebuch} title={letzterTagebuch ? `Tagebuch – letzter Eintrag: ${letzterTagebuch}` : "Tagebuch"} data-mk-tagebuch><BookHeart size={16}/> Tagebuch{letzterTagebuch && <small> · letzter Eintrag: {letzterTagebuch}</small>}</button>}
+      {onTagebuch && <button type="button" className="button secondary" onClick={onTagebuch} title={letzterTagebuch ? `Tagebuch – letzter Eintrag: ${letzterTagebuch}` : "Tagebuch"} data-mk-tagebuch><BookOpen size={16}/> Tagebuch{letzterTagebuch && <small> · letzter Eintrag: {letzterTagebuch}</small>}</button>}
       <GlockenSchalter records={records} relations={relations}/></span></div>
     <GlockenEinstellung/>
     {(wer || (!ichName && personen.length > 0)) && <div className="mk-ich-wahl" data-mk-ich-wahl><strong>Wem gehört dieses Handy?</strong>

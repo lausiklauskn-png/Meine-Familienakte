@@ -16,7 +16,7 @@ try {
   await step("Startseite: Karten sind Knöpfe und ab Werk zu", async () => {
     const zu = await page.locator('main [data-klapp][data-klapp-offen="nein"]').count();
     const offen = await page.locator('main [data-klapp][data-klapp-offen="ja"]').count();
-    return soll(zu >= 4 && offen === 0, { zu, offen });
+    return soll(zu >= 3 && offen === 0, { zu, offen }); // 2.28.95: Kasten „Datentresor & Sicherung“ ist die Einrichten-Leiste
   });
   await step("„Jetzt dran“ im blauen Feld nennt Überfälliges (Gerätetest 02.12.2026: keine eigene Karte „Zuletzt wichtig“)", async () => soll(/überfällig|heute/.test(await page.locator("[data-jetzt-dran]").innerText()) && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), "keine Zeile"));
   await step("Aufklappen zeigt den Inhalt, Zustand wird gemerkt", async () => {
@@ -31,11 +31,11 @@ try {
     await page.locator('[data-bereich-chip="Fahrzeuge"]').click(); await page.waitForTimeout(400);
     return soll(chips >= 6 && /Fahrzeuge/.test(await page.locator(".breadcrumb").innerText()), { chips });
   });
-  await step("Kopf: kein „Neu“, kein „Pseudo“, kein „Buch“; Schrift und Abmelden hinter „‹“", async () => {
+  await step("Kopf: kein „Neu“, kein „Pseudo“; Abmelden hinter dem Pfeil (Kopfleiste, Plan Punkt 10)", async () => {
     const weg = (await page.locator(".header-actions .neu-knopf-schalter, .header-actions [data-tagebuch-knopf]").count()) + Number(await page.locator("[data-pseudo-knopf]").isVisible());
-    const vorher = await page.locator(".header-actions .fa-schrift").isVisible();
+    const vorher = await page.locator(".kl-reihe :is(.logout-button, .login-button)").isVisible();
     await page.locator("[data-kopf-auf]").click();
-    const nachher = await page.locator(".header-actions .fa-schrift").isVisible();
+    const nachher = await page.locator(".kl-menue :is(.logout-button, .login-button)").isVisible();
     await page.locator("[data-kopf-zu]").click();
     return soll(weg === 0 && !vorher && nachher, { weg, vorher, nachher });
   });

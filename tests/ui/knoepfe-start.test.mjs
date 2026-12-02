@@ -145,7 +145,7 @@ try {
     await page.locator("button", { hasText: "OneDrive-Ordner prüfen" }).first().click();
     await page.waitForTimeout(400);
     const crumb = await page.locator(".breadcrumb").innerText();
-    return crumb.includes("Sicherheit") || (await page.locator(".notice").count()) > 0;
+    return crumb.includes("Tresor & Backup") || crumb.includes("Sicherheit") || (await page.locator(".notice").count()) > 0;
   });
   await page.locator(".site-brand").click();
 
