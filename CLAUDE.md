@@ -5,6 +5,14 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**Plansitzung 02.12.2026 mit der Privaten Akte (PR #285, auf `main`, nicht ausgegeben, Fassung nicht erhöht; Plan `docs/PLAN_2026-12-02_VEREINFACHEN.md`,
+Gesamtplan im Repo Private-Akte `docs/PLAN_2026-12-02_RUECKMELDUNG.md`):** Familienakte vereinfachen – kurze Wege, ein Wort je Sache, direkter Sprung, nichts doppelt;
+Bauphase: Familienakte und Private Akte arbeiten zusammen (Pins bleiben), später muss die Private Akte ohne Familienakte gehen. Gebaut: Backup mit Fortschritt
+(`writeFullFamilyBackup` `fortschritt`, Warnung im Pro-Tresor-Ordner `istProTresorOrdner`, abgebrochenes Backup `backupAbgebrochen`) · Abgleich-Karten (Meine Geräte,
+Festplatte, Netz, Paket) nur noch, wenn eingerichtet (`LaufwerkKarteWennEingerichtet`, Proben-Schalter `familienakte-abgleich-zeigen`), Cloud-Ordner in der Eingangszentrale ·
+„Tagebucheintrag …“ im Erinnerungs-Fenster (`tagebuchAusText`, Stimmung) · **Gesundheit:** in der App kein Sonderweg mehr; zur KI ein Schalter „Gesundheit verdeckt / frei“
+im ✦-Fenster statt der Rückfrage je Auftrag (`GESUNDHEIT_SCHALTER` in `lib/claude-akte.ts`, ab Werk verdeckt; gilt auch für „Mit KI benennen“). Proben grün (siehe PR). Am Gerät ungeprüft.
+
 **Gerätetest 02.12.2026 → Fassung 2.28.93 (PR #282; Klaus: „Du kannst 1 bis 6 bauen“, „abschließend als echte APK und Windows hochladen“):**
 Wiederherstellung testen/Datentresor prüfen mit bleibendem Ergebnis, Sicherung in den gemerkten Ordner (`app/sicherungsziel.ts`), Ordnername in Ortszeit,
 Schrittfolge, Notfallblatt, OneDrive/PC-USB am Tablet mit Weg statt totem Knopf, jeder „Bitte zuerst …“ springt an den Kasten, letzte drei Claude-Gespräche,
