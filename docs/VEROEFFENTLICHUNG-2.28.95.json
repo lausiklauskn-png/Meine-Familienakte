@@ -1,0 +1,41 @@
+{
+  "version": "2.28.95",
+  "source": "5ec322b",
+  "recordedUtc": "2026-12-02T23:37:37Z",
+  "freigabe": "Klaus 02.12.2026 abends: „Du kannst eigenständig veröffentlichen, brauchst nicht auf mein Wort warten … veröffentlichen dann, wenn es fertig ist.“",
+  "inhalt": "Vereinfachen nach dem Vorbild der Privaten Akte: Einrichten-Leiste, Aktenschrank mit Kästen, Kopfleiste selbst einrichten, Kalender-Ansichten (von–bis, 20 Farben, Vollbild), ein Wort je Sache, E-Mails n neu, Gesundheit ohne Reste, Geräte abgleichen (PR #288).",
+  "releases": [
+    {
+      "tag": "android-v2.28.95",
+      "run": 46993487840,
+      "updateServer": "server=ja",
+      "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success"
+    },
+    {
+      "tag": "windows-v2.28.95",
+      "run": 46993492062,
+      "updateServer": "server=ja",
+      "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success"
+    },
+    {
+      "tag": "v2.28.95",
+      "run": 46996173311,
+      "zweck": "Pro-Marktplatz"
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.95.apk",
+      "bytes": 84558741,
+      "sha256": "adac03a6fe3f2020c8334405aee81d4e540170ad041cc4002f28db581cc05c05",
+      "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.95 @ 5ec322b"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.95-x64-setup.exe",
+      "bytes": 97640751,
+      "sha256": "da38e3ded282a1e75c8e95d318d34178a9a575cbcdc7d56f3b9c747c01c26a34",
+      "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; latest.json nennt 2.28.95"
+    }
+  ],
+  "geraet": "nicht am Gerät geprüft; family-projekt.de aus der Sitzung nicht erreichbar (Netzregel), der Lauf prüfte von außen"
+}

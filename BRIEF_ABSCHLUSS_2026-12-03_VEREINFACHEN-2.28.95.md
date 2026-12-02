@@ -25,7 +25,8 @@ Entscheidungen mit Freibrief: `docs/PLAN_2026-12-02_VEREINFACHEN.md` › „Baus
 8. **Kopfleiste selbst einrichten** (Plan Punkt 10, Klaus' Ja zum Entwurf `docs/vorschau/kopfleiste-2026-12-03.html`): lange drücken und ziehen,
    Pfeil-Menü mit dem Rest, Kästen der Startseite nach oben ziehbar, am Handy höchstens drei oben (Erinnerung · Kalender · Ablegen) ohne
    Wörter, nicht bunt (Menü weiß, aktiviert hellgrau), Tagebuch-Zeichen = aufgeschlagenes Buch. Dazu „E-Mails n neu“ wie in der Privaten Akte.
-9. Fassung **2.28.95**, CLAUDE.md nachgezogen, PR #288 auf main (`5ec322b`).
+9. Fassung **2.28.95**, PR #288 auf main (`5ec322b`), **veröffentlicht 03.12.** (Android, Windows, Update-Server, Marktplatz; Nachweis
+   `docs/VEROEFFENTLICHUNG-2.28.95.json`, Downloads anonym per SHA-256 geprüft). Nächste freie Fassung 2.28.96.
 
 ## Proben
 
