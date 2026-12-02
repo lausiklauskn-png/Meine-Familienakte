@@ -4,7 +4,7 @@
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { ordnerStub } from "./_ordner-stub.mjs";
-import { startApp, launchBrowser, DESKTOP, ready, footer, step, fail, summary, collectErrors, vollsicherungStarten } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, footer, step, fail, summary, collectErrors, vollsicherungStarten, einlesenStarten } from "./_harness.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -28,7 +28,7 @@ try {
     return `${vorher.dokumente} Dokumente, ${vorher.eintraege} Einträge`;
   });
   await step("Probe in der vollen Akte mit gleichem Stand: zusammenführen, nichts zu tun", async () => {
-    await page.locator("[data-sicherung-einlesen-knopf]").click();
+    await einlesenStarten(page);
     await dialog.waitFor({ timeout: 60000 }).catch(async () => { throw new Error(((await page.locator("[aria-live], .notice").allInnerTexts()).join(" ")).slice(0, 300)); });
     const text = (await dialog.innerText()).replace(/\s+/g, " ");
     if (!/per Prüfsumme geprüft/.test(text) || /Fehler/.test(await dialog.locator("[data-einlesen-dateien]").innerText())) throw new Error(text.slice(0, 300));
@@ -50,7 +50,7 @@ try {
   await step("Beschädigte Datei: Probe nennt den Fehler, Einlesen wird nicht angeboten, nichts geschrieben", async () => {
     const schluessel = await page.evaluate(() => { const S = window.__ordner; const k = [...S.dateien.keys()].find((x) => x.includes("/Dateien/01_Dokumente/")); const u = S.dateien.get(k); S.__alt = u; const v = u.slice(); v[0] ^= 1; S.dateien.set(k, v); return k; });
     await footer(page, "Sicherheitscenter");
-    await page.locator("[data-sicherung-einlesen-knopf]").click(); await dialog.waitFor({ timeout: 60000 });
+    await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
     const f = await dialog.locator("[data-einlesen-fehler]").innerText();
     if (await dialog.locator("[data-einlesen-start]").count()) throw new Error("Einlesen trotz Fehler angeboten");
     await dialog.locator("button", { hasText: "Abbrechen" }).click();
@@ -59,7 +59,7 @@ try {
     return f.split("\n").slice(0, 2).join(" · ");
   });
   await step("Leere Akte: Probe bestanden, „Jetzt einlesen“ übernimmt alles, Zahlen stimmen", async () => {
-    await page.locator("[data-sicherung-einlesen-knopf]").click(); await dialog.waitFor({ timeout: 60000 });
+    await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
     await dialog.locator("[data-einlesen-start]").click();
     await dialog.waitFor({ state: "detached", timeout: 120000 });
     const nachher = await zaehlen();
@@ -90,7 +90,7 @@ try {
     const vorZ = await zaehlen();
     // Ohne Neuladen: der gestellte SD-Ordner lebt nur in dieser Seite.
     await footer(page, "Sicherheitscenter");
-    await page.locator("[data-sicherung-einlesen-knopf]").click(); await dialog.waitFor({ timeout: 60000 });
+    await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
     if (!(await dialog.locator("[data-einlesen-zusammen]").count())) throw new Error("kein Zusammenführen");
     const zahl = await dialog.locator("[data-einlesen-zaehlung]").innerText();
     if (!(await dialog.locator("[data-einlesen-konflikte]").count())) throw new Error(`keine Frage zum geänderten Eintrag: ${zahl}`);

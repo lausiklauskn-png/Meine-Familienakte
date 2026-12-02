@@ -43,6 +43,8 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         registerPlugin(de.familyprojekt.workflowpdf.pro.ProFilesPlugin.class);
         registerPlugin(FamilienakteNetworkPlugin.class);
         registerPlugin(FamilienakteSpeechPlugin.class);
+        // Spracheingabe ohne Fenster und Mikrofon-Wahl (Familienbüro, Pin lib/sprache/HERKUNFT.json; 02.12.2026)
+        registerPlugin(AndroidDiktatPlugin.class);
         registerPlugin(FamilienakteSharePlugin.class);
         registerPlugin(FamilienakteUpdatesPlugin.class);
         registerPlugin(FamilienakteTresorPlugin.class);

@@ -10,6 +10,7 @@ public class SicherungEntfernenTest {
         assertTrue(FamilienakteOrdnerPlugin.SICHERUNG_NAME.matcher("Familienakte_Vollsicherung_2026-11-11T20-30-00-000Z").matches());
         assertTrue(FamilienakteOrdnerPlugin.SICHERUNG_NAME.matcher("Familienakte_Vollsicherung_2026-11-11T20-30-00-000Z_verschluesselt").matches());
         assertTrue(FamilienakteOrdnerPlugin.SICHERUNG_NAME.matcher("Familienakte_Vollsicherung_2026-11-11T20-30-00-000Z_verschluesselt_2").matches());
+        assertTrue(FamilienakteOrdnerPlugin.SICHERUNG_NAME.matcher("Familienakte_Vollsicherung_2026-12-02_07-57_verschluesselt").matches()); // Ortszeit seit 02.12.2026
     }
     @Test public void fremdeNamenNie() {
         for (String fremd : new String[] { "", "Fotos", "Familienakte_Vollsicherung_", "Familienakte_Vollsicherung_2026/../x",

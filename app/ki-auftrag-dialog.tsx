@@ -1,7 +1,7 @@
 import { workspaceStorage } from "../lib/demo-workspace.ts";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Download, FileText, Maximize2, Minimize2, Minus, Square, Undo2, Upload, X } from "lucide-react";
+import { Check, Copy, Download, FileText, Maximize2, Minimize2, Minus, Square, Undo2, Upload, X } from "lucide-react";
 import { useFensterGroesse, useVerschiebbar } from "./fliegend";
 import { DictationButton, InfoPopover, SuchFeld } from "./ui-controls";
 import { loadPdfJs, pdfText } from "./file-viewer";
@@ -10,6 +10,8 @@ import { inventoryTextHint, type LocalDocument } from "./local-vault";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
 import { AppVorschlaege } from "./app-vorschlaege";
+import { grossesKiFenster } from "./pseudo-knopf";
+import { WegweiserZeile, type Wegweiser } from "./wegweiser";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar, KI_ZWECKE, type KiZweck } from "../lib/ki-weg";
 import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
 
@@ -76,8 +78,10 @@ export async function dokumentText(file: File): Promise<string> {
  *  Ein Feld (wofür: Brief, E-Mail, Sortieren, Dokumentation, App), Unterlagen D01, D02 … in einem Auftrag, pseudonymisiert über
  *  die Maske (Firmen lesbar), Klick zur KI oder „Als Datei“, Antwort einfügen → Rückweg-Prüfung → echte Angaben zurück ins Feld,
  *  aus dem ✦ geöffnet wurde, sonst kopieren oder als Entwurf. */
-export function KiAuftragDialog({ seite, initialRequest, documents, records = [], basic = true, profil, zielFeld, readDocument, schreiber, eingang, postFach, mailEntwurf, offen, inWorkflowPdf, mailInAkte, onProfil, onSaveAnswer, onClose, onNotice, onStateChange }: {
+export function KiAuftragDialog({ seite, initialRequest, documents, records = [], basic = true, profil, zielFeld, readDocument, schreiber, eingang, postFach, mailEntwurf, offen, inWorkflowPdf, mailInAkte, onProfil, onSaveAnswer, onClose, onNotice, onStateChange, wegweiser }: {
   seiteId?: string; seite: string; initialRequest?: string;
+  /** Orte der App zum Text (Entwurf Punkt 6), ohne KI und Netz. */
+  wegweiser?: Wegweiser;
   documents: LocalDocument[]; records?: FamilyRecordUnion[]; basic?: boolean; profil: MaskeProfil; zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
   /** Schreibwege für bestätigte Vorschläge von Claude; ohne sie sind Vorschläge nicht möglich. */
@@ -139,8 +143,10 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
   };
   const dateienHinzu = async (files: File[]) => { for (const f of files) await hinzu(`datei:${f.name}:${f.size}`, f.name, async () => f); };
 
-  const kopieren = async (text: string, meldung: string) => {
-    try { await navigator.clipboard.writeText(text); onStateChange("success"); onNotice({ kind: "success", text: meldung }); return true; }
+  // Gerätetest 02.12.2026: „Kopiert“ steht sichtbar am Knopf selbst (die Meldung oben lag am Tablet hinter dem Fenster).
+  const [kopiertAn, setKopiertAn] = useState<string | null>(null);
+  const kopieren = async (text: string, meldung: string, knopf = "auftrag") => {
+    try { await navigator.clipboard.writeText(text); onStateChange("success"); onNotice({ kind: "success", text: meldung }); setKopiertAn(knopf); window.setTimeout(() => setKopiertAn((k) => (k === knopf ? null : k)), 2500); return true; }
     catch { onStateChange("failed"); onNotice({ kind: "error", text: "Der Auftrag konnte nicht automatisch kopiert werden. Bitte markiere den Text unter „Was sieht die KI?“ und kopiere ihn von Hand." }); return false; }
   };
   const bereit = Boolean(auftrag) && !auftrag?.leck && (zweck === "sortieren" ? stuecke.length > 0 : wunsch.trim().length > 0 || stuecke.length > 0);
@@ -181,11 +187,12 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
       <button type="button" role="radio" aria-checked={weg === "kopieren"} className={`ki-wahl ${weg === "kopieren" ? "aktiv" : ""}`} onClick={() => wegSetzen("kopieren")} data-ki-weg-knopf="kopieren">Kopieren und einfügen</button>
       <button type="button" role="radio" aria-checked={weg === "claude"} className={`ki-wahl ${weg === "claude" ? "aktiv" : ""}`} onClick={() => wegSetzen("claude")} data-ki-weg-knopf="claude">✦ Direkt mit Claude</button>
     </div>
-    {weg === "claude" ? <Suspense fallback={<p className="fine-print">Wird geladen …</p>}><ClaudeChat seite={seite} documents={documents} records={records} profil={profil} basic={basic} zielFeld={zielFeld} readDocument={readDocument} schreiber={schreiber} eingang={eingang} postFach={postFach} mailEntwurf={mailEntwurf} offen={offen} inWorkflowPdf={inWorkflowPdf} mailInAkte={mailInAkte} onProfil={onProfil} klein={groesse.stufe === "klein"} onGross={() => groesse.setStufe("normal")} onNotice={onNotice} onClose={onClose}/></Suspense> : <>
+    {weg === "claude" ? <Suspense fallback={<p className="fine-print">Wird geladen …</p>}><ClaudeChat seite={seite} documents={documents} records={records} profil={profil} basic={basic} zielFeld={zielFeld} readDocument={readDocument} schreiber={schreiber} eingang={eingang} postFach={postFach} mailEntwurf={mailEntwurf} offen={offen} inWorkflowPdf={inWorkflowPdf} mailInAkte={mailInAkte} onProfil={onProfil} klein={groesse.stufe === "klein"} onGross={() => groesse.setStufe("normal")} onNotice={onNotice} onClose={onClose} wegweiser={wegweiser}/></Suspense> : <>
 
     <div className="ki-zeile" role="radiogroup" aria-label="Wofür">{ZWECK_REIHE.map((z) => <button key={z} type="button" role="radio" aria-checked={zweck === z} className={`ki-wahl ${zweck === z ? "aktiv" : ""}`} onClick={() => setZweck(z)} data-ki-zweck={z}>{KI_ZWECKE[z].name}</button>)}</div>
 
     <label><span>{KI_ZWECKE[zweck].frage}</span><div className="dictation-field"><textarea rows={4} value={wunsch} onChange={(event) => setWunsch(event.target.value)} data-ki-wunsch/><DictationButton value={wunsch} onChange={setWunsch} label="Wunsch"/></div></label>
+    <WegweiserZeile text={wunsch} wegweiser={wegweiser}/>
 
     {zweck === "app" && <AppVorschlaege seite={seite} wunsch={wunsch} setWunsch={setWunsch} profil={profil} onNotice={onNotice}/>}
 
@@ -203,8 +210,9 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
     {auftrag && auftrag.zurueckgehalten.length > 0 && <p className="fine-print">Zurückgehalten: {auftrag.zurueckgehalten.join(", ")}</p>}
     <div className="modal-actions" data-ki-wege style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
       {ZIELE.map((z) => <button key={z.name} type="button" className="button secondary" disabled={!bereit} onClick={() => void zurKi(z.url)} data-ki-ziel={z.name}><Copy size={15}/> {z.name}</button>)}
-      <button type="button" className="button secondary" disabled={!auftrag || Boolean(auftrag.leck)} onClick={() => auftrag && void kopieren(auftrag.text, "Auftrag kopiert – bei der KI einfügen und senden.")} data-ki-kopieren><Copy size={15}/> Auftrag kopieren</button>
+      <button type="button" className="button secondary" disabled={!auftrag || Boolean(auftrag.leck)} onClick={() => auftrag && void kopieren(auftrag.text, "Auftrag kopiert – bei der KI einfügen und senden.")} data-ki-kopieren>{kopiertAn === "auftrag" ? <><Check size={15}/> Kopiert</> : <><Copy size={15}/> Auftrag kopieren</>}</button>
       <button type="button" className="button secondary" disabled={!bereit} onClick={alsDatei} data-ki-datei><Download size={15}/> Als Datei</button>
+      <button type="button" className="button secondary" onClick={() => { onClose(); grossesKiFenster(); }} title="Mehr Platz: ganze Ordner, Fotos, Wörter von Hand verdecken, Bildstellen abdecken, Mistral mit eigenem Schlüssel" data-ki-gross><Maximize2 size={15}/> Großes Fenster</button>
     </div>
 
     {auftrag && <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
@@ -230,7 +238,7 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
         <textarea rows={6} value={zurueck.text} onChange={(e) => setZurueck({ ...zurueck, text: e.target.value })} aria-label="Ergebnis mit echten Angaben" data-ki-ergebnis/>
         <div className="modal-actions">
           {zielFeld?.isConnected && <button type="button" className="button primary" onClick={insZiel} data-ki-ins-feld>Ins Feld übernehmen</button>}
-          <button type="button" className="button secondary" onClick={() => void kopieren(zurueck.text, "Ergebnis kopiert.")}><Copy size={17}/> Kopieren</button>
+          <button type="button" className="button secondary" onClick={() => void kopieren(zurueck.text, "Ergebnis kopiert.", "ergebnis")} data-ki-ergebnis-kopieren>{kopiertAn === "ergebnis" ? <><Check size={17}/> Kopiert</> : <><Copy size={17}/> Kopieren</>}</button>
           <button type="button" className={zielFeld?.isConnected ? "button secondary" : "button primary"} onClick={alsEntwurf} data-ki-entwurf><FileText size={17}/> Als Entwurf ablegen</button></div></>}
     </div>
     </>}

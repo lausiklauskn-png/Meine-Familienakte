@@ -3440,3 +3440,58 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .cl-stand { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font: inherit; font-size: .84rem; color: var(--cl-leise); background: var(--cl-hell); border: 1px solid var(--cl-rand); border-radius: 10px; padding: 5px 10px; text-align: left; cursor: pointer; min-width: 0; }
 .cl-stand > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cl-stand.wartet { color: var(--navy); border-color: var(--cl-petrol); font-weight: 600; }
+
+/* Gerätetest 02.12.2026: bleibende Meldung, Ladeanzeige und Schrittfolge an Sichern/Testen/Prüfen. */
+.pruef-ergebnis { margin-top: 8px; }
+.pruef-ergebnis:empty { display: none; }
+.pruef-laeuft { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; font-weight: 600; color: var(--blue, #164a78); }
+.pruef-punkte { display: inline-flex; gap: 5px; }
+.pruef-punkte i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: pruefPunkt 1s infinite ease-in-out; }
+.pruef-punkte i:nth-child(2) { animation-delay: .15s; } .pruef-punkte i:nth-child(3) { animation-delay: .3s; }
+@keyframes pruefPunkt { 0%, 80%, 100% { opacity: .25; transform: scale(.75); } 40% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pruef-punkte i { animation: none; opacity: .7; } }
+.pruef-box { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; }
+.pruef-box > span { flex: 1; min-width: 0; }
+.pruef-zu { flex: none; min-width: 32px; min-height: 32px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 1.2rem; cursor: pointer; }
+.sicherung-schritte { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0; padding: 0; font-size: .85rem; }
+.sicherung-schritte li[aria-hidden] { opacity: .55; }
+.sprung-markiert { outline: 3px solid var(--blue, #164a78); outline-offset: 3px; transition: outline-color .4s; }
+.text-button { border: 0; background: none; padding: 6px 4px; min-height: 32px; color: var(--blue, #164a78); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.text-button:disabled { opacity: .5; cursor: default; }
+/* Letzte Gespräche im Claude-Fenster (Klaus 02.12.2026). */
+.cl-gespraeche { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.cl-gespraeche li { display: flex; gap: 6px; align-items: center; }
+.cl-gespraeche li.aktiv .cl-gespraech-auf { border-color: var(--teal); background: #eef7f7; }
+.cl-gespraech-auf { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 40px; padding: 6px 10px; font: inherit; font-size: .88rem; text-align: left; color: var(--navy); background: #fff; border: 1px solid var(--cl-rand); border-radius: 10px; cursor: pointer; }
+.cl-gespraech-auf span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-gespraech-auf small { flex: none; opacity: .7; }
+.upload-mehrere { margin: 6px 0 0; font-size: .88rem; }
+/* Gerätetest 02.12.2026: Kopieren im KI-Fenster mindestens 48 px hoch; das schwebende Fenster nimmt jeden Tipp selbst an. */
+.ki-schwebt > .modal { touch-action: manipulation; isolation: isolate; }
+.ki-dialog .button[data-ki-kopieren], .ki-dialog .button[data-ki-ergebnis-kopieren], .cl-fenster .cl-knopf.cl-kopieren { min-height: 48px; min-width: 48px; }
+.ki-dialog [data-ki-wege] { align-items: center; }
+
+/* Gerätetest 02.12.2026 (Entwurf Punkt 1 und 3): „Jetzt dran“ im blauen Feld, schnelle Wege darunter. */
+.hero-jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 7px; margin-top: 8px; }
+.hero-jetzt > button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: #41799f; color: white; font: inherit; text-align: left; cursor: pointer; }
+.hero-jetzt > button:hover, .hero-jetzt > button:focus-visible { border-color: rgba(255,255,255,.55); }
+.hero-jetzt > button > span:nth-child(2) { flex: 1; min-width: 0; }
+.hero-jetzt strong, .hero-jetzt small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-jetzt strong { font-size: .8rem; }
+.hero-jetzt small { color: #dcecf3; font-size: .68rem; }
+.hero-pille { flex: none; padding: 2px 8px; border-radius: 999px; font-size: .66rem; font-weight: 700; background: #e3f3f2; color: #0d5b5e; }
+.hero-pille.urgency-overdue { background: #fde8e8; color: #9b1c20; }
+.hero-pille.urgency-today, .hero-pille.urgency-dueSoon, .hero-pille.urgency-new { background: #fff4dc; color: #7a4a00; }
+.schnell-wege { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; margin: 10px 0 4px; }
+.schnell-wege > button { display: flex; align-items: center; gap: 7px; min-height: 44px; min-width: 0; padding: 8px 11px; border: 1px solid var(--line, #d5dfe8); border-radius: 10px; background: var(--card, #fff); color: var(--navy, #0d3a63); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.schnell-wege > button:hover, .schnell-wege > button:focus-visible { border-color: #0f7c80; }
+.schnell-wege > button > span[aria-hidden] { font-size: 1.05rem; line-height: 1; }
+/* Gerätetest 02.12.2026 (Entwurf Punkt 5): Glocken-Fenster mit zweitem Reiter „Tagebuch“. */
+.notiz-reiter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.notiz-reiter-knopf { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line, #d5dfe8); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.notiz-reiter-knopf:hover, .notiz-reiter-knopf:focus-visible { border-color: #0f7c80; }
+/* Wegweiser im ✦-Fenster (Gerätetest 02.12.2026, Entwurf Punkt 6). */
+.wegweiser { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 2px; }
+.wegweiser-titel { font-size: .8rem; font-weight: 700; color: #0f7c80; }
+.wegweiser-knopf { display: inline-flex; align-items: center; gap: 3px; min-height: 36px; padding: 4px 10px; border: 1px solid #b9dcda; border-radius: 999px; background: #e3f3f2; color: #0d5b5e; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.wegweiser-knopf:hover, .wegweiser-knopf:focus-visible { border-color: #0f7c80; }

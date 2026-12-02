@@ -2,7 +2,7 @@
 // 👁 zeigt die Seite (KI sieht / Original); Nur kopieren nimmt nur die Fassung (Marke, D01, kein Klarname, kein Dateiname);
 // zweiter Durchlauf unverändert; ein KI-Knopf mit Wahl (öffnet nur die Seite der KI); 2 Zurück; Briefumschlag öffnet mit
 // Textfeld. Kein einziger Netzaufruf. Handy und PC. Alle Daten erfunden.
-import { startApp, launchBrowser, HANDY, DESKTOP, ready, step, soll, check, summary, collectErrors } from "./_harness.mjs";
+import { startApp, launchBrowser, HANDY, DESKTOP, ready, step, soll, check, summary, collectErrors, grossesKiFenster } from "./_harness.mjs";
 
 const BRIEF = "Sehr geehrte Frau Mara Testfeld,\nLindenweg 12, 12345 Musterstadt, geb. 03.04.1981\nSteuer-ID 47158203699, KVNR T528173648\nIBAN DE89 3704 0044 0532 0130 00\nDiagnose: I10.9\nFrist 31.12.2026, Betrag 412,50 €.";
 const KLAR = ["Mara Testfeld", "Lindenweg 12", "Musterstadt", "03.04.1981", "47158203699", "T528173648", "DE89", "I10.9"];
@@ -115,7 +115,7 @@ try {
     });
     if (name === "PC") await step("PC: Briefumschlag im Kopf öffnet das Fenster mit Antwortbrief und Textfeld", async () => {
       await knopf.dispatchEvent("click"); // aus
-      await page.locator("[data-brief-knopf]").click();
+      await grossesKiFenster(page);
       await page.locator("[data-pseudo-text]").waitFor();
       await page.waitForFunction(() => document.activeElement?.hasAttribute("data-pseudo-text"), null, { timeout: 3000 }).catch(() => {});
       const r = { an: await knopf.getAttribute("data-pseudo-knopf"), fokus: await page.evaluate(() => document.activeElement?.hasAttribute("data-pseudo-text")) };

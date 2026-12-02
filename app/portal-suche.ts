@@ -2,7 +2,7 @@ import healthData from "./health-data.json";
 import type { SectionId, UploadedDocument } from "./portal-types";
 import type { LocalDocument } from "./local-vault";
 import { fmtDate } from "./portal-format";
-import { hasFamilySearchContent, interpretFamilySearchQuery, scoreFamilySearchText } from "../lib/family-search";
+import { hasFamilySearchContent, interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchText } from "../lib/family-search";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { isSensitiveHealthText } from "../lib/family-privacy";
 import { cockpitRecordLabel } from "../lib/family-cockpit";
@@ -12,14 +12,82 @@ import { zielFuerDatensatz } from "../lib/menu-optimization";
 import { istStammArt, stammLesen } from "../lib/familie-stamm";
 import { familyDocumentSearchText, familyRecordKindLabel, familyRecordSearchText } from "../lib/family-search-text";
 
-export type SearchNavigation = Array<{ id: string; label: string; groups: Array<{ title: string; items: Array<{ id: SectionId; label: string; detail: string }> }> }>;
+export type SearchNavigation = Array<{ id: string; label: string; landing?: SectionId; groups: Array<{ title: string; items: Array<{ id: SectionId; label: string; detail: string }> }> }>;
 /** library: Treffer öffnet die Dokumentenbibliothek mit diesem Filter (z. B. zusammengefasste Gesundheitsunterlagen). */
-export type SearchResult = { id: string; section: SectionId; targetId?: string; contextCaseId?: string; title: string; detail: string; kind: string; group: string; reason: string; score: number; date?: string | null; /** kurze Angabe für die Trefferzeile (Bereich oder Art), 2.28.39 */ bereich?: string; library?: { area?: string; query?: string } };
+export type SearchResult = { id: string; section: SectionId; targetId?: string; contextCaseId?: string; title: string; detail: string; kind: string; group: string; reason: string; score: number; date?: string | null; /** kurze Angabe für die Trefferzeile (Bereich oder Art), 2.28.39 */ bereich?: string; library?: { area?: string; query?: string }; /** Stelle auf der Zielseite (Selektor), angesprungen und markiert */ ziel?: string };
 export type SearchResultGroup = { name: string; items: SearchResult[] };
 /** beispiele: nur in der Demo bzw. bei vorhandener Beispielfamilie werden die festen Beispielangaben (health-data.json) durchsucht. */
 export type PortalSearchOptions = { beispiele?: boolean; now?: Date };
 
 export const SEARCH_AREA_GROUP = "Bereiche der App";
+
+/** Gerätetest 02.12.2026 (Klaus: „wo ist der Ordner für die Krankenakten?“, „Arbeit und Anträge – da würde ich ewig suchen“):
+ * die Suche findet auch Orte in der Familienakte, zuerst vor den Unterlagen. Gesucht wird in Menüpunkt, Gruppe und
+ * Alltagswörtern je Ort; Fragewörter („wo ist der Ordner für …“) zählen nicht. Nur Hülle, die Wortsuche bleibt unverändert. */
+const ORT_WOERTER: Record<string, string> = {
+  "Diagnosen, AU & ICD-Codes": "krankenakte gesundheitsakte gesundheit krank krankheit arzt aerzte arztbrief befund befunde",
+  "Krankenkasse & Leistungen": "krankengeld kasse zuschuss",
+  "Arbeit & Arbeitgeber": "job beruf urlaub krankmeldung gehalt lohn",
+  "Anträge & Bescheide": "antrag antraege amt aemter behoerde rente teilzeit widerspruch",
+  "Anfragen & Antworten": "brief briefe schreiben schriftverkehr korrespondenz",
+  "Personen": "familie person kinder steckbrief ausweis",
+  "Fristen und Aufgaben": "frist fristen termin termine aufgabe aufgaben erledigen",
+  "Mein Kalender": "kalender termin termine",
+  "Tagebuch": "notiz notizen erinnerung tagebucheintrag",
+  "Cockpit": "uebersicht wichtig",
+  "Eingangszentrale": "post eingang posteingang ablegen scannen",
+  "Dokumentenbibliothek": "dokument dokumente unterlage unterlagen datei dateien ablage",
+  "Sicherheit & lokaler Tresor": "sicherung backup sichern tresor passwort",
+  "Workflow PDF": "scannen scan formular ausfuellen pdf",
+  "Käufe & Rechnungen": "quittung kassenbon kassenzettel beleg belege",
+  "Garantie & Reparatur": "garantie garantien defekt",
+  "Miet- & Vermieterunterlagen": "mietvertrag miete",
+  "Fahrzeugpapiere": "auto kfz zulassung fahrzeugschein fuehrerschein",
+};
+/** Orte, die kein eigener Menüpunkt sind. */
+const WEITERE_ORTE: Array<{ id: string; section: SectionId; title: string; pfad: string; ziel: string; woerter: string }> = [
+  { id: "ort-postfach", section: "inbox", title: "Postfach (E-Mail)", pfad: "Dokumente › Eingangszentrale", ziel: "[data-email-wege]", woerter: "postfach email mail mails nachricht nachrichten posteingang schreiben senden" },
+  { id: "ort-vollsicherung", section: "security", title: "Vollständige Sicherung", pfad: "Dokumente › Sicherheit & lokaler Tresor", ziel: '[data-hilfe-ziel="vollsicherung"]', woerter: "sicherung backup sichern vollsicherung wiederherstellen einlesen" },
+];
+const ORT_FUELLWOERTER = new Set("wo ist sind der die das den dem des ein eine einen ich mein meine meinen meiner meines mir finde finden suche such suchen zeig zeige ordner bereich bereiche fur fuer und oder mit von zu zum zur in im am an auf bitte gibt es wie komme kommt hin akte akten liegt liegen alle was dort da".split(" "));
+const ortWoerter = (text: string) => normalizeFamilySearch(text).split(/\s+/).filter((w) => w.length >= 2);
+function ortPasst(token: string, wort: string): number {
+  if (token === wort) return 3;
+  return Math.min(token.length, wort.length) >= 4 && (wort.startsWith(token) || token.startsWith(wort)) ? 2 : 0;
+}
+/** Orte in der Familienakte zu einer Frage; zuerst die, auf die alle Wörter passen, sonst die mit den meisten. */
+export function orteSuchen(topNavigation: SearchNavigation, query: string): SearchResult[] {
+  const tokens = [...new Set(ortWoerter(query).filter((t) => !ORT_FUELLWOERTER.has(t) && t.length >= 2))];
+  if (!tokens.length) return [];
+  const kandidaten: Array<{ r: SearchResult; treffer: number; punkte: number }> = [];
+  const pruefen = (r: SearchResult, genau: string[], allgemein: string[]) => {
+    let treffer = 0, punkte = 0;
+    for (const t of tokens) {
+      const g = Math.max(0, ...genau.map((w) => ortPasst(t, w))), a = Math.max(0, ...allgemein.map((w) => ortPasst(t, w)));
+      if (g || a) { treffer += 1; punkte += Math.max(g * 2, a); }
+    }
+    if (treffer) kandidaten.push({ r, treffer, punkte });
+  };
+  // Der Hauptbereich selbst („Gesundheit & Arbeit“, „Käufe & Garantien“) ist auch ein Ort: seine Übersichtsseite.
+  topNavigation.forEach((area) => { const landing = area.landing; if (landing) pruefen(
+    { id: `bereich-${area.id}`, section: landing, title: area.label, detail: "Übersicht des Bereichs", kind: "Ort", group: SEARCH_AREA_GROUP, reason: `Übersicht „${area.label}“`, score: 0, bereich: "Hauptbereich" },
+    ortWoerter(area.label), [],
+  ); });
+  topNavigation.forEach((area) => area.groups.forEach((group) => group.items.forEach((item) => pruefen(
+    { id: `nav-${area.id}-${item.label}`, section: item.id, title: item.label, detail: `${area.label} › ${group.title} · ${item.detail}`, kind: "Ort", group: SEARCH_AREA_GROUP, reason: item.detail, score: 0, bereich: group.title === area.label || group.title === item.label ? area.label : `${area.label} › ${group.title}` },
+    ortWoerter(`${item.label} ${ORT_WOERTER[item.label] || ""}`), ortWoerter(`${area.label} ${group.title}`),
+  ))));
+  WEITERE_ORTE.forEach((ort) => pruefen({ id: ort.id, section: ort.section, title: ort.title, detail: ort.pfad, kind: "Ort", group: SEARCH_AREA_GROUP, reason: ort.pfad, score: 0, bereich: ort.pfad, ziel: ort.ziel }, ortWoerter(`${ort.title} ${ort.woerter}`), ortWoerter(ort.pfad)));
+  // Ein Menüpunkt kann zweimal stehen (z. B. auch unter „Hilfe“): der erste Ort gilt.
+  const gesehen = new Set<string>();
+  const einmal = kandidaten.filter((k) => { const key = `${k.r.section}-${k.r.title}`; if (gesehen.has(key)) return false; gesehen.add(key); return true; });
+  kandidaten.length = 0; kandidaten.push(...einmal);
+  const beste = Math.max(0, ...kandidaten.map((k) => k.treffer));
+  const alle = kandidaten.filter((k) => k.treffer === tokens.length);
+  return (alle.length ? alle : kandidaten.filter((k) => k.treffer === beste))
+    .sort((a, b) => b.punkte - a.punkte || a.r.title.localeCompare(b.r.title, "de")).slice(0, 6)
+    .map((k, i) => ({ ...k.r, score: 300 - i }));
+}
 
 function linkedCaseId(sourceId: string, relations: FamilyRelation[]) {
   const link = relations.find((relation) => (relation.fromId === sourceId && relation.toType === "case") || (relation.toId === sourceId && relation.fromType === "case"));
@@ -49,7 +117,8 @@ export function buildPortalSearchResults(topNavigation: SearchNavigation, query:
 }
 
 function suchenEinmal(topNavigation: SearchNavigation, query: string, documents: UploadedDocument[], localDocuments: LocalDocument[], records: FamilyRecordUnion[] = [], relations: FamilyRelation[] = [], options: PortalSearchOptions = {}): SearchResult[] {
-  const interpretation = interpretFamilySearchQuery(query, options.now); if (!hasFamilySearchContent(interpretation) && !interpretation.intents.length) return [];
+  const orte = orteSuchen(topNavigation, query);
+  const interpretation = interpretFamilySearchQuery(query, options.now); if (!hasFamilySearchContent(interpretation) && !interpretation.intents.length) return orte;
   const candidates: SearchResult[] = [];
   const add = (result: Omit<SearchResult, "score">, searchable: string, dates: Array<string | null | undefined> = []) => { const score = scoreFamilySearchText(searchable, interpretation, dates); if (score) candidates.push({ ...result, score }); };
   interpretation.intents.forEach((intent, index) => candidates.push({
@@ -167,13 +236,14 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
   if (healthRecords) candidates.push({ id: "health-records", section: "health", title: `${healthRecords} geschützte${healthRecords === 1 ? "r" : ""} Gesundheitseintr${healthRecords === 1 ? "ag" : "äge"}`, detail: "Einzelheiten im geschützten Gesundheitsbereich", kind: "Gesundheit", group: "Gesundheit", reason: "Passende Gesundheitseinträge, zusammengefasst", score: healthRecordScore });
   // „Erinnerung: X“ neben der Frist/Aufgabe „X“ verdoppelt nur die Liste; die Erinnerung steht bei ihrer Frist.
   const terminTitel = new Set(candidates.filter((item) => item.kind === "Frist" || item.kind === "Aufgabe").map((item) => item.title));
+  candidates.push(...orte);
   const ohneDoppel = candidates.filter((item) => !(item.kind === "Erinnerung" && terminTitel.has(item.title.replace(/^Erinnerung:\s*/, ""))));
   const unique = [...new Map(ohneDoppel.map((item) => [`${item.section}-${item.targetId || ""}-${item.title}`, item])).values()];
   // Neueste zuerst bei gleicher Punktzahl; alle Treffer bleiben erreichbar (keine Kappung).
   return unique.sort((a, b) => b.score - a.score || (b.date || "").localeCompare(a.date || "") || a.title.localeCompare(b.title, "de"));
 }
 
-/** Treffer nach Art gruppieren; Datengruppen nach bestem Treffer, die Bereiche der App zuletzt.
+/** Treffer nach Art gruppieren; zuerst die Orte in der Familienakte (Gerätetest 02.12.2026), dann Datengruppen nach bestem Treffer.
  * Innerhalb einer Datengruppe neueste zuerst (Punkt 9, 2.28.39); Einträge ohne Datum danach, nach Treffergüte. */
 export function groupSearchResults(results: SearchResult[]): SearchResultGroup[] {
   const groups = new Map<string, SearchResult[]>();
@@ -181,5 +251,5 @@ export function groupSearchResults(results: SearchResult[]): SearchResultGroup[]
   groups.forEach((items, name) => { if (name !== SEARCH_AREA_GROUP) items.sort((a, b) => Number(!a.date) - Number(!b.date) || (b.date || "").localeCompare(a.date || "") || b.score - a.score || a.title.localeCompare(b.title, "de")); });
   const best = (items: SearchResult[]) => Math.max(...items.map((item) => item.score));
   return [...groups.entries()].map(([name, items]) => ({ name, items }))
-    .sort((a, b) => Number(a.name === SEARCH_AREA_GROUP) - Number(b.name === SEARCH_AREA_GROUP) || best(b.items) - best(a.items) || a.name.localeCompare(b.name, "de"));
+    .sort((a, b) => Number(b.name === SEARCH_AREA_GROUP) - Number(a.name === SEARCH_AREA_GROUP) || best(b.items) - best(a.items) || a.name.localeCompare(b.name, "de"));
 }

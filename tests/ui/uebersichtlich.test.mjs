@@ -1,6 +1,6 @@
 // 2.28.75 „Familienakte übersichtlich“ (Klaus 19.11.2026): Karten der Startseite ab Werk zu, schlanker Kopf, Lebensbereiche als
 // kleine Knöpfe, keine Systemprüfung auf der Startseite, Personen mit Steckbrief (speichern, bleibt nach Neuladen), Suche nach Person.
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, summary, collectErrors, karten_ab_werk, allesAufklappen } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, summary, collectErrors, karten_ab_werk, allesAufklappen, grossesKiFenster } from "./_harness.mjs";
 
 karten_ab_werk();
 const app = await startApp();
@@ -18,12 +18,12 @@ try {
     const offen = await page.locator('main [data-klapp][data-klapp-offen="ja"]').count();
     return soll(zu >= 4 && offen === 0, { zu, offen });
   });
-  await step("Zeile unter dem Knopf: „Zuletzt wichtig“ nennt Überfälliges", async () => soll(/überfällig|heute fällig/.test(await page.locator('[data-klapp-unter="zuletzt-wichtig"]').innerText()), "keine Zeile"));
+  await step("„Jetzt dran“ im blauen Feld nennt Überfälliges (Gerätetest 02.12.2026: keine eigene Karte „Zuletzt wichtig“)", async () => soll(/überfällig|heute/.test(await page.locator("[data-jetzt-dran]").innerText()) && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), "keine Zeile"));
   await step("Aufklappen zeigt den Inhalt, Zustand wird gemerkt", async () => {
-    await page.locator('[data-klapp-knopf="zuletzt-wichtig"]').click();
-    const n = await page.locator('[data-klapp="zuletzt-wichtig"] .klapp-inhalt > button').count();
-    await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector('[data-klapp="zuletzt-wichtig"]');
-    return soll(n > 0 && (await page.getAttribute('[data-klapp="zuletzt-wichtig"]', "data-klapp-offen")) === "ja", { n });
+    await page.locator('[data-klapp-knopf="tresor"]').click();
+    const n = await page.locator('[data-klapp="tresor"] .klapp-inhalt button').count();
+    await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector('[data-klapp="tresor"]');
+    return soll(n > 0 && (await page.getAttribute('[data-klapp="tresor"]', "data-klapp-offen")) === "ja", { n });
   });
   await step("Keine Systemprüfung und keine gelbe Sicherungsleiste auf der Startseite", async () => soll(!(await page.locator("main .system-status-bar").count()) && !(await page.locator("main > .sicherung-erinnerung").count()), "noch da"));
   await step("Lebensbereiche als kleine Knöpfe; Tipp öffnet den Bereich", async () => {
@@ -39,8 +39,8 @@ try {
     await page.locator("[data-kopf-zu]").click();
     return soll(weg === 0 && !vorher && nachher, { weg, vorher, nachher });
   });
-  await step("Briefumschlag öffnet weiter das Pseudo-Fenster", async () => {
-    await page.locator("[data-brief-knopf]").click();
+  await step("✦ › „Großes Fenster“ öffnet das Pseudo-Fenster; der Briefumschlag führt ins Postfach", async () => {
+    await grossesKiFenster(page);
     await page.locator("[data-pseudo-antwort], .pf-blatt, [data-pseudo-fenster]").first().waitFor({ state: "attached" }).catch(() => undefined);
     const da = await page.evaluate(() => localStorage.getItem("familienakte_pseudo_v1"));
     await page.evaluate(() => { localStorage.setItem("familienakte_pseudo_v1", "aus"); window.dispatchEvent(new Event("familienakte:pseudo")); });

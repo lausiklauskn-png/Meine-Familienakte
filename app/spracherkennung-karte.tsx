@@ -14,15 +14,18 @@ import {
 import { WHISPER_ORDNER, andereApps, entfernen, hfUrl, holen, paket, weiterNachStart } from "../lib/sprachkern/modellablage.mjs";
 import {
   APP_NAME, EREIGNIS, WEITER_SCHLUESSEL, ablageNativ, ablageWaehlen, aktuellerStand, bedeutungImApp, bedeutungInAblage, bedeutungTeilen,
-  mikro, srStand, wahl, wahlSetzen, type SrStand,
+  mikro, srStand, wahl, wahlSetzen, windowsSapi, type SrStand,
 } from "./spracherkennung";
+import { ANDROID_EREIGNIS, androidGewaehlt, androidKonstruktor, androidWaehlen } from "./android-erkennung";
+import { androidMoeglich } from "../lib/sprache/android-diktat";
+import { mikrofonSichern, mikrofonVorschalten, mikrofonWahl, mikrofone, type Mikrofon } from "../lib/sprache/mikrofon";
 
 const MODELL: Record<Stufe, string> = { klein: "Whisper base", mittel: "Whisper small", gross: "Whisper large-v3-turbo" };
 const SPRACHEN: Array<[string, string]> = [["de-DE", "Deutsch"], ["en-GB", "English"], ["ru-RU", "Русский"], ["tr-TR", "Türkçe"], ["pl-PL", "Polski"], ["uk-UA", "Українська"], ["ar-SA", "العربية"], ["fr-FR", "Français"], ["es-ES", "Español"], ["it-IT", "Italiano"], ["pt-PT", "Português"]];
-const HILFE = "Welche Erkennung schreibt, was du ins Mikrofon sprichst.\n• Google (ab Werk): das heutige Mikrofon der App – in der Android-App das Sprachfenster von Android, im Browser die Erkennung von Google. Der Ton geht dafür an Google.\n• Auf dem Gerät: ein Whisper-Modell rechnet in diesem Gerät, ohne Netz. Es wird einmal geladen (fester Stand, Prüfsumme). In den Arbeitsspeicher kommt es nur, wenn du sprichst; ist die App im Hintergrund, wird es freigegeben. Whisper rechnet nach dem Sprechen, je nach Gerät dauert das Sekunden bis über eine Minute. Ruhe geht nicht an das Modell, weil Whisper sonst Sätze erfindet.\n• Mittel ist empfohlen. Groß ist genauer, aber deutlich langsamer und braucht viel Speicher.\n• Testfeld: denselben Satz zweimal sprechen, einmal für Google, einmal für Whisper. Dort stehen nur gemessene Werte.";
+const HILFE = "Welche Erkennung schreibt, was du ins Mikrofon sprichst.\n• Android (nur in der Android-App, dort ab Werk): Androids Erkennung ohne Fenster – hört, bis du noch einmal tippst, Pausen sind erlaubt, und nimmt das gewählte Mikrofon (auch Bluetooth).\n• Google (ab Werk im Browser): das heutige Mikrofon der App – in der Android-App das Sprachfenster von Android, im Browser die Erkennung von Google. Der Ton geht dafür an Google.\n• Windows (nur in der Windows-App): die Spracherkennung von Windows, ganz auf dem Gerät, hört nur das Standardmikrofon. Unter Windows ist „Auf dem Gerät“ meist deutlich besser und nimmt das gewählte Mikrofon.\n• Auf dem Gerät: ein Whisper-Modell rechnet in diesem Gerät, ohne Netz. Es wird einmal geladen (fester Stand, Prüfsumme). In den Arbeitsspeicher kommt es nur, wenn du sprichst; ist die App im Hintergrund, wird es freigegeben. Whisper rechnet nach dem Sprechen, je nach Gerät dauert das Sekunden bis über eine Minute. Ruhe geht nicht an das Modell, weil Whisper sonst Sätze erfindet.\n• Mittel ist empfohlen. Groß ist genauer, aber deutlich langsamer und braucht viel Speicher.\n• Testfeld: denselben Satz zweimal sprechen, einmal für Google, einmal für Whisper. Dort stehen nur gemessene Werte.";
 const ABLAGE_HILFE = "Gemeinsame Ablage für alle Pro-Apps (nur in der Android-App): Lege in der Ordnerwahl einen Ordner „KI-Modelle“ an (z. B. auf der SD-Karte) und wähle ihn. Alle Apps wählen denselben. Darin liegen „Whisper-Sprachmodelle“ und „Bedeutungsmodelle“ mit einer Notiz LIESMICH.txt. Vor jedem Download sieht die App dort nach; was schon da ist, wird ohne Download übernommen. Schon geladene Stufen ziehen beim Wählen aus dem Speicher der App um. Beim Deinstallieren bleibt der Ordner stehen, damit die anderen Apps das Modell behalten.";
 
-type Zeile = { weg: "google" | Stufe; text?: string; ms?: number | null; quote?: number; kerne?: number; hinten?: boolean; hinweis?: string };
+type Zeile = { weg: "google" | "android" | Stufe; text?: string; ms?: number | null; quote?: number; kerne?: number; hinten?: boolean; hinweis?: string };
 
 export function SpracherkennungKarte() {
   const [s, setS] = useState<SrStand>(aktuellerStand());
@@ -34,7 +37,22 @@ export function SpracherkennungKarte() {
   const [sprache, setSprache] = useState("de-DE");
   const [nr, setNr] = useState(0);
   const [eigen, setEigen] = useState<string | null>(null);
-  const [laeuft, setLaeuft] = useState<"" | "google" | "hoert" | "rechnet">("");
+  const [laeuft, setLaeuft] = useState<"" | "google" | "android" | "hoert" | "rechnet">("");
+  // Spracheingabe aus dem Familienbüro (02.12.2026): „Android“ ohne Fenster und die Wahl des Mikrofons (auch Bluetooth).
+  const androidDa = androidMoeglich(window);
+  // Windows-App (02.12.2026): dort ist der erste Weg die Windows-Spracherkennung, nicht Google.
+  const winDa = windowsSapi(), G = winDa ? "Windows" : "Google";
+  const [androidAn, setAndroidAn] = useState(androidGewaehlt);
+  const [mikros, setMikros] = useState<Mikrofon[]>([]);
+  const [mikroId, setMikroId] = useState(mikrofonWahl);
+  useEffect(() => {
+    mikrofonVorschalten(window);
+    const lesen = () => void mikrofone(window).then(setMikros);
+    const an = () => setAndroidAn(androidGewaehlt());
+    lesen(); navigator.mediaDevices?.addEventListener?.("devicechange", lesen); window.addEventListener(ANDROID_EREIGNIS, an);
+    return () => { navigator.mediaDevices?.removeEventListener?.("devicechange", lesen); window.removeEventListener(ANDROID_EREIGNIS, an); };
+  }, []);
+  const androidJetzt = androidDa && androidAn;
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
   const aufn = useRef<Aufnahme | null>(null), goo = useRef<{ stop: () => void } | null>(null), losRef = useRef<HTMLDivElement | null>(null);
   const nativ = ablageNativ();
@@ -101,13 +119,13 @@ export function SpracherkennungKarte() {
   const setzeZeile = (z: Zeile) => setZeilen((alt) => alt.filter((y) => y.weg !== z.weg).concat(z));
   /** Google über DENSELBEN Weg wie das Diktat der App (createDictationSession mit der Erkennung des Fensters): am Tab S6 ging Google
    *  im Testfeld des Mixariums mit einer eigenen Erkennung nie. Dauer: zwischen den letzten zwei Ergebnissen (sonst „—“). */
-  function googleLos() {
+  function googleLos(art: "google" | "android" = "google") {
     const k = sprache.split("-")[0];
     let text = "", letzte = 0, davor = 0, fehler = "", ende = false;
-    setLaeuft("google");
-    const fertig = () => { if (ende) return; ende = true; goo.current = null; setLaeuft(""); setzeZeile(zeile("google", text ? { text, ms: davor && letzte ? letzte - davor : null } : { hinweis: fehler || "Google hat nichts erkannt" }, k)); };
+    setLaeuft(art);
+    const fertig = () => { if (ende) return; ende = true; goo.current = null; setLaeuft(""); setzeZeile(zeile(art, text ? { text, ms: davor && letzte ? letzte - davor : null } : { hinweis: fehler || (art === "android" ? "Android hat nichts erkannt" : `${G} hat nichts erkannt`) }, k)); };
     const sitzung = createDictationSession({
-      constructor: () => speechConstructor(window as unknown as SpeechBrowser), online: () => true,
+      constructor: () => art === "android" ? androidKonstruktor() : speechConstructor(window as unknown as SpeechBrowser), online: () => true,
       onText: (t) => { text = t; davor = letzte; letzte = Date.now(); },
       onState: (an) => { if (!an && text) setTimeout(fertig, 400); },
       onHint: (t, err) => { if (err) { fehler = t; setTimeout(fertig, 0); } },
@@ -136,15 +154,17 @@ export function SpracherkennungKarte() {
     setLaeuft("");
   }
   const stopp = () => { aufn.current?.stopp(); goo.current?.stop(); };
-  const nehmen = (weg: Zeile["weg"]) => { if (weg === "google") setzen({ weg: "google" }); else setzen({ weg: "geraet", stufe: weg }); setMeldung(weg === "google" ? "Spracherkennung: Google" : `Spracherkennung: ${stufenName(weg)} auf dem Gerät`); };
+  const nehmen = (weg: Zeile["weg"]) => { if (weg === "google" || weg === "android") { setzen({ weg: "google" }); androidWaehlen(weg === "android"); } else setzen({ weg: "geraet", stufe: weg }); setMeldung(weg === "google" ? "Spracherkennung: Google" : weg === "android" ? "Spracherkennung: Android" : `Spracherkennung: ${stufenName(weg)} auf dem Gerät`); };
   const sek = (ms?: number | null) => ms == null ? "—" : `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
-  const reihen: Array<Zeile["weg"]> = w.weg === "geraet" ? [...geladen, "google"] : ["google", ...geladen];
+  const oben: Array<Zeile["weg"]> = androidDa ? (androidJetzt ? ["android", "google"] : ["google", "android"]) : ["google"];
+  const reihen: Array<Zeile["weg"]> = w.weg === "geraet" ? [...geladen, ...oben] : [...oben, ...geladen];
 
   return <section className="card spracherkennung-karte" data-spracherkennung>
     <div className="card-heading"><span className="ui-heading-help"><h2>Spracherkennung</h2><InfoPopover label="Spracherkennung erklären" text={HILFE}/></span>
-      <span className="badge">{w.weg === "geraet" && s.da[w.stufe] ? `${stufenName(w.stufe)} auf dem Gerät` : "Google"}</span></div>
+      <span className="badge">{w.weg === "geraet" && s.da[w.stufe] ? `${stufenName(w.stufe)} auf dem Gerät` : androidJetzt ? "Android" : G}</span></div>
     <div className="sr-wahl" role="radiogroup" aria-label="Spracherkennung">
-      <button type="button" className="chip" role="radio" aria-checked={w.weg !== "geraet"} data-sr-weg="google" onClick={() => setzen({ weg: "google" })}>Google</button>
+      <button type="button" className="chip" role="radio" aria-checked={w.weg !== "geraet" && !androidJetzt} data-sr-weg="google" onClick={() => { setzen({ weg: "google" }); if (androidDa) androidWaehlen(false); }}>{G}</button>
+      {androidDa && <button type="button" className="chip" role="radio" aria-checked={w.weg !== "geraet" && androidJetzt} data-sr-weg="android" onClick={() => { setzen({ weg: "google" }); androidWaehlen(true); }}>Android</button>}
       <button type="button" className="chip" role="radio" aria-checked={w.weg === "geraet"} data-sr-weg="geraet" disabled={!irgendeine} onClick={() => setzen({ weg: "geraet", stufe: s.da[w.stufe] ? w.stufe : STUFEN_FOLGE.find((x) => s.da[x]) || "mittel" })}>Auf dem Gerät</button>
       {!irgendeine && <small>„Auf dem Gerät“ wird wählbar, sobald eine Stufe geladen ist.</small>}
     </div>
@@ -160,7 +180,9 @@ export function SpracherkennungKarte() {
         </li>;
       })}
     </ul>
-    <p className="sr-zeile" data-sr-geraet><strong>Dieses Gerät:</strong> {urteilText(speicherUrteil(w.stufe, gb), gb)}{speicherUrteil(w.stufe, gb) === "zu-wenig" ? " · Die Erkennung kann scheitern; dann bleibt Google." : ""}</p>
+    <label className="sr-zeile sr-mikrofon" data-sr-mikrofon><strong>Mikrofon:</strong> <select value={mikroId} onChange={(e) => { const id = e.currentTarget.value; mikrofonSichern(id); setMikroId(id); }} aria-label="Mikrofon"><option value="">Mikrofon des Geräts</option>{mikros.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>{w.weg !== "geraet" && !androidJetzt && mikroId ? <small> {winDa ? "Windows hört nur das Standardmikrofon von Windows; das gewählte nimmt „Auf dem Gerät“." : "Google hört das Mikrofon des Geräts."}</small> : null}</label>
+    {winDa && w.weg !== "geraet" && <p className="sr-zeile sr-windows" data-sr-windows><strong>Unter Windows besser:</strong> „Auf dem Gerät“ (Mittel laden). Die Windows-Spracherkennung erkennt schlecht und hört nur das Standardmikrofon; Whisper rechnet auf dem Gerät und nimmt das oben gewählte Mikrofon (USB, Bluetooth, Headset).</p>}
+    <p className="sr-zeile" data-sr-geraet><strong>Dieses Gerät:</strong> {urteilText(speicherUrteil(w.stufe, gb), gb)}{speicherUrteil(w.stufe, gb) === "zu-wenig" ? ` · Die Erkennung kann scheitern; dann bleibt ${G}.` : ""}</p>
     {nativ && <div className="sr-ablage" data-sr-ablage>
       <p className="sr-zeile"><FolderOpen size={16} aria-hidden="true"/> <strong>Ablage:</strong> {s.ablage.gewaehlt ? `„${WHISPER_ORDNER}“ in ${s.ablage.ort || "?"}` : "Speicher dieser App"} <InfoPopover label="Gemeinsame Ablage erklären" text={ABLAGE_HILFE}/></p>
       {!s.ablage.gewaehlt && <p className="sr-hin">Lege einen Ordner <strong>KI-Modelle</strong> an und wähle ihn. Alle Apps wählen denselben.</p>}
@@ -180,20 +202,20 @@ export function SpracherkennungKarte() {
       {eigen != null ? <textarea className="sr-eigen" rows={2} dir="auto" aria-label="Eigener Satz" value={eigen} onChange={(e) => setEigen(e.currentTarget.value)}/> : <p className="sr-satz" dir="auto" data-sr-satz>„{satz}“</p>}
       <p className="sr-hin">Tippe auf „Google“ und sprich den Satz, dann auf „Fertig“. Danach dasselbe mit „Whisper“. Es hört erst auf, wenn du „Fertig“ tippst.</p>
       <div className="sr-los button-row" ref={losRef}>{laeuft
-        ? <><button type="button" className="button primary" disabled><Mic size={17}/> {laeuft === "google" ? "Google hört zu …" : laeuft === "hoert" ? "Whisper hört zu …" : "Erkennt …"}</button>{(laeuft === "hoert" || laeuft === "google") && <button type="button" className="button secondary" data-sr-fertig onClick={stopp}>Fertig</button>}</>
-        : <><button type="button" className="button primary" data-sr-los="google" disabled={!googleDa || !satz.trim()} onClick={googleLos}><Mic size={17}/> Google</button><button type="button" className="button primary" data-sr-los="geraet" disabled={!geladen.length || !satz.trim()} onClick={() => void whisperLos()}><Mic size={17}/> Whisper</button></>}</div>
+        ? <><button type="button" className="button primary" disabled><Mic size={17}/> {laeuft === "google" ? `${G} hört zu …` : laeuft === "android" ? "Android hört zu …" : laeuft === "hoert" ? "Whisper hört zu …" : "Erkennt …"}</button>{(laeuft === "hoert" || laeuft === "google" || laeuft === "android") && <button type="button" className="button secondary" data-sr-fertig onClick={stopp}>Fertig</button>}</>
+        : <><button type="button" className="button primary" data-sr-los="google" disabled={!googleDa || !satz.trim()} onClick={() => googleLos("google")}><Mic size={17}/> {G}</button>{androidDa && <button type="button" className="button primary" data-sr-los="android" disabled={!satz.trim()} onClick={() => googleLos("android")}><Mic size={17}/> Android</button>}<button type="button" className="button primary" data-sr-los="geraet" disabled={!geladen.length || !satz.trim()} onClick={() => void whisperLos()}><Mic size={17}/> Whisper</button></>}</div>
       <div className="sr-ergebnisse">{reihen.map((weg) => {
-        const r = zeilen.find((z) => z.weg === weg) || { weg } as Zeile, name = weg === "google" ? "Google" : stufenName(weg);
+        const r = zeilen.find((z) => z.weg === weg) || { weg } as Zeile, name = weg === "google" ? G : weg === "android" ? "Android" : stufenName(weg);
         return <article key={weg} className="sr-karte" data-sr-ergebnis={weg}>
           <h3>{name}</h3>
           <p className="sr-text" dir="auto">{r.text != null ? (r.text || "—") : <span className="sr-leer">{r.hinweis || (weg === "google" && !googleDa ? "gibt es hier nicht" : "noch nicht gesprochen")}</span>}</p>
           <dl className="sr-werte"><div><dt>Dauer</dt><dd>{r.text ? sek(r.ms) : "—"}</dd></div><div><dt>Trefferquote</dt><dd data-sr-quote>{r.text && r.quote != null ? `${Math.round(r.quote * 100)} %` : "—"}</dd></div>
             {r.kerne ? <div><dt>Kerne</dt><dd>{r.kerne}{r.kerne === 1 ? " · mehr lässt das Gerät nicht zu" : ""}{r.hinten ? "" : " · im Vordergrund"}</dd></div> : null}
-            <div><dt>Platz</dt><dd>{weg === "google" ? "—" : s.platz[weg] ? `${mb(s.platz[weg])} MB` : "—"}</dd></div></dl>
-          {r.text && <button type="button" className="button secondary sr-klein" onClick={() => nehmen(weg)}>{weg === "google" ? "Google nehmen" : "Diese Stufe nehmen"}</button>}
+            <div><dt>Platz</dt><dd>{weg === "google" || weg === "android" ? "—" : s.platz[weg] ? `${mb(s.platz[weg])} MB` : "—"}</dd></div></dl>
+          {r.text && <button type="button" className="button secondary sr-klein" onClick={() => nehmen(weg)}>{weg === "google" ? `${G} nehmen` : weg === "android" ? "Android nehmen" : "Diese Stufe nehmen"}</button>}
         </article>;
       })}</div>
-      <p className="fine-print">{geladen.length ? "" : "Noch keine Stufe geladen: im Vergleich steht nur Google. "}Nur gemessene Werte. Dauer: bei Whisper die Rechenzeit, bei Google die Zeit bis zum letzten Ergebnis. Trefferquote: Anteil der Wörter des Satzes, die richtig ankamen. Platz: was die Stufe im Speicher belegt.</p>
+      <p className="fine-print">{geladen.length ? "" : `Noch keine Stufe geladen: im Vergleich steht nur ${G}. `}Nur gemessene Werte. Dauer: bei Whisper die Rechenzeit, bei Google die Zeit bis zum letzten Ergebnis. Trefferquote: Anteil der Wörter des Satzes, die richtig ankamen. Platz: was die Stufe im Speicher belegt.</p>
     </div>}
   </section>;
 }

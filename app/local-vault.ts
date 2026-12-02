@@ -1,7 +1,7 @@
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
-import { istNativerOrdner, nativenOrdnerWaehlen, ordnerPlugin, NativerOrdner } from "./nativer-ordner.ts";
+import { istNativerOrdner, nativenOrdnerWaehlen, nativePlattform, ordnerPlugin, NativerOrdner } from "./nativer-ordner.ts";
 import { DEMO_PRAEFIX, eigeneDatenDa, wasAendertSich, type DemoQuelle } from "../lib/demo-kopie.ts";
 import { erinnerungenUmziehen } from "../lib/erinnerung-umzug.ts";
 import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf, type Tresor } from "../lib/sicherung-krypto.ts";
@@ -224,7 +224,16 @@ function db(): Promise<IDBDatabase> {
   });
 }
 
-export const folderPickerSupported = () => typeof window !== "undefined" && !!(window as PickerWindow).showDirectoryPicker;
+// Gerätetest 02.12.2026: neuere Android-WebViews melden showDirectoryPicker, die Ordnerwahl dahinter kommt in der App
+// aber nie an (Knöpfe ohne Wirkung). In der Android-App gilt sie darum als nicht vorhanden; dort führen Pro-Tresor,
+// „Sicherung an einem zweiten Ort“ und die native Ordnerwahl (Sicherung, Einlesen) zum Ziel.
+export const androidApp = () => nativePlattform() === "android";
+/** Ordnername einer Sicherung in Ortszeit (Klaus 02.12.2026): 2026-12-02_07-57 statt 2026-12-02T06-57-18-157Z. */
+export function ortszeitFuerName(iso: string): string {
+  const d = new Date(iso); const z = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}`;
+}
+export const folderPickerSupported = () => typeof window !== "undefined" && !androidApp() && !!(window as PickerWindow).showDirectoryPicker;
 const browserStorageSupported = () => (typeof navigator !== "undefined" && typeof navigator.storage?.getDirectory === "function") || idbStorageSupported();
 export const vaultSupported = () => folderPickerSupported() || browserStorageSupported();
 /** Ordner für Vollsicherung, Wiederherstellungstest, Einlesen und Export wählbar: native Ordnerwahl (Android-, Windows-App) oder Chrome/Edge am PC. */
@@ -3235,7 +3244,7 @@ export async function writeFullFamilyBackup(input: {
   const createdAt = input.createdAt || new Date().toISOString();
   const tresor: Tresor | null = input.tresorFest ? { kopf: input.tresorFest.kopf, daten: input.tresorFest.daten, notfall: "" }
     : input.passwort ? await tresorAnlegen(input.passwort, { appVersion: input.appVersion, createdAt }) : null;
-  const backup = await uniqueDirectory(input.destination, `Familienakte_Vollsicherung_${createdAt.replace(/[:.]/g, "-")}${tresor ? "_verschluesselt" : ""}`);
+  const backup = await uniqueDirectory(input.destination, `Familienakte_Vollsicherung_${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
   if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.anfang);
   const dataDirectory = await backup.handle.getDirectoryHandle("Dateien", { create: true });
   const sourceRoot = await root(input.source);
@@ -3384,6 +3393,8 @@ export async function restoreFullFamilyBackup(input: {
 export type EinleseProbe = {
   ordner: string; hinweis: string; erstellt: string; appVersion: string;
   dateien: number; bytes: number; zaehlung: FamilyBackupManifest["counts"];
+  /** Personen im Register der Sicherung (für die Meldung „… Unterlagen, … Personen“). */
+  personen?: number;
   fehler: string[]; warnungen: string[]; akteLeer: boolean; akteZaehlung: { dokumente: number; eintraege: number }; ok: boolean;
   /** Stufe B: die Sicherung war verschlüsselt und wurde mit Passwort oder Notfallschlüssel geöffnet. */
   verschluesselt?: boolean;
@@ -3506,6 +3517,7 @@ async function sicherungPruefen(gewaehlt: FileSystemDirectoryHandle, aktiv: File
     dateien: manifest.files.length, bytes, zaehlung: manifest.counts, fehler, warnungen,
     akteLeer: akteIstLeer(aktuell), akteZaehlung: { dokumente: aktuell.documents.length, eintraege: aktuell.records.length },
     ok: !fehler.length, verschluesselt: quelle.verschluesselt,
+    personen: index ? index.records.filter((r) => r.recordType === "person").length : 0,
   };
   if (index && !probe.akteLeer) {
     const plan = abgleichPlanen(aktuell as unknown as AbgleichAkte, index as unknown as AbgleichAkte);

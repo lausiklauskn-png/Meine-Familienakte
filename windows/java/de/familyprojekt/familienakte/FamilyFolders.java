@@ -195,7 +195,7 @@ final class FamilyFolders {
         }
     }
 
-    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("Familienakte_Vollsicherung_[0-9TZ-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?");
+    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?");
     static final String MARKE = "Zweiter_Ort.json";
 
     private Map<String, Object> beginnen(Path ziel, Path teil, boolean ausgabe, String name) throws IOException {

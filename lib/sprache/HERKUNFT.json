@@ -1,0 +1,11 @@
+{
+  "quelle": "lausiklauskn-png/Familienbuero-Pro",
+  "commit": "5df95d11c74d6ada6e9a8b5f1e47ca6811905fcc",
+  "stand": "2026-12-02",
+  "bauanleitung": "docs/BAUANLEITUNG_SPRACHEINGABE.md",
+  "dateien": {
+    "handy/vorlagen/AndroidDiktatPlugin.java.vorlage": "9a3d4b275e280c983fabc958aa188166b896b5208e77725f44ec02f374328253",
+    "lib/sprache/android-diktat.ts": "3617ab15b477dc7b23a7e2847d7d702f6e6dac7e64f7af691c158fcc66374b96",
+    "lib/sprache/mikrofon.ts": "f137a585c0b82b8c25e9542ea2840ba7b46290f740b74950e7fe2f7ec3aa8349"
+  }
+}

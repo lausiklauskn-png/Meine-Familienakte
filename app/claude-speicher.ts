@@ -23,6 +23,7 @@ export type SchluesselStand = { schluessel: string | null; ort: SchluesselOrt; d
 
 let sitzungSchluessel: string | null = null;
 let sitzungProtokoll: ProtokollEintrag[] = [];
+let sitzungGespraeche: GespeichertesGespraech[] = [];
 
 const dauerhaftOrt = (o: ProfilOrt) => o === "tresor" || o === "geraet";
 const lesen = (key: string): unknown => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } };
@@ -169,4 +170,37 @@ export async function protokollNachtragen(id: string, zeile: string): Promise<Pr
 export function protokollLeeren() {
   sitzungProtokoll = [];
   try { localStorage.removeItem(PROTOKOLL_KEY); } catch { /* nichts gespeichert */ }
+}
+
+// ── Letzte Gespräche (Klaus 02.12.2026: „wenn ich oben auf X drücke … die ganze Arbeit umsonst“; die letzten 3) ─────────────
+/** Ein Gespräch, wie es im Fenster stand, mit dem Stand für Claude (Verlauf mit Platzhaltern, Zuordnung, Kennungen).
+ *  Enthält echte Angaben aus der Akte: dauerhaft nur verschlüsselt mit dem Geheimnis der Profile, sonst bis zum Schließen der App. */
+export type GespeichertesGespraech = { id: string; zeit: number; titel: string; beitraege: unknown[]; verlauf: unknown[]; map: Record<string, string>; unterlagen: string[]; post: string[]; mail: unknown[]; vorschlaege: number };
+export const GESPRAECHE_MAX = 3;
+const GESPRAECH_KEY = "familienakte-claude-gespraeche-v1";
+export async function gespraecheLaden(): Promise<GespeichertesGespraech[]> {
+  const ids = new Set(sitzungGespraeche.map((g) => g.id));
+  let alt: GespeichertesGespraech[] = [];
+  const paket = lesen(GESPRAECH_KEY);
+  if (istPaket(paket)) {
+    const hex = geheimnisFuer(paket.k);
+    if (hex) try { const l = JSON.parse(await auf(hex, "gespraeche", paket)) as unknown; if (Array.isArray(l)) alt = (l as GespeichertesGespraech[]).filter((g) => g && typeof g.id === "string" && Array.isArray(g.beitraege)); } catch { /* nicht lesbar: nur die Sitzung */ }
+  }
+  return [...sitzungGespraeche, ...alt.filter((g) => !ids.has(g.id))].sort((a, b) => b.zeit - a.zeit).slice(0, GESPRAECHE_MAX);
+}
+export async function gespraechMerken(g: GespeichertesGespraech): Promise<{ liste: GespeichertesGespraech[]; dauerhaft: boolean }> {
+  const bisher = await gespraecheLaden();
+  const liste = [g, ...bisher.filter((x) => x.id !== g.id)].slice(0, GESPRAECHE_MAX);
+  sitzungGespraeche = liste;
+  try {
+    const gh = await geheimnis(false);
+    if (gh && schreiben(GESPRAECH_KEY, await zu(gh.hex, gh.k, "gespraeche", JSON.stringify(liste)))) return { liste, dauerhaft: true };
+  } catch { /* bleibt in der Sitzung */ }
+  return { liste, dauerhaft: false };
+}
+export async function gespraechLoeschen(id: string): Promise<GespeichertesGespraech[]> {
+  const liste = (await gespraecheLaden()).filter((g) => g.id !== id);
+  sitzungGespraeche = liste;
+  try { const gh = await geheimnis(false); if (gh) { if (liste.length) schreiben(GESPRAECH_KEY, await zu(gh.hex, gh.k, "gespraeche", JSON.stringify(liste))); else localStorage.removeItem(GESPRAECH_KEY); } } catch { /* nur Sitzung */ }
+  return liste;
 }

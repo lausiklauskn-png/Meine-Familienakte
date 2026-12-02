@@ -30,7 +30,7 @@ export const ordnerStub = (plattform = "android") => `(() => {
     async dateiFertig({ id, size }) { const s = offen.get(id); if (!s || size !== s.size) throw fehler('FA_STUECK_UNGUELTIG'); if (S.fertigScheitert && s.key.startsWith(S.fertigScheitert)) { offen.delete(id); throw Object.assign(new Error('Größe 0 statt ' + s.size + ' Bytes'), { code: 'FA_AUSGABE_PRUEFSUMME' }); } const u = new Uint8Array(s.size); let o = 0; for (const t of s.teile) { u.set(t, o); o += t.length; } S.dateien.set(s.key, u); S.selbst.add(s.key); offen.delete(id); return { size: s.size, sha256: await hex(u) }; },
     // 2.28.65: wie FamilienakteOrdnerPlugin.sicherungEntfernen – nur eigener Sicherungsordner mit Kennungsdatei und passender Kennung.
     async sicherungEntfernen({ token, pfad, kennung }) {
-      if (!/^Familienakte_Vollsicherung_[0-9TZ-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/.test(pfad) || !/^[A-Za-z0-9-]{8,80}$/.test(kennung) || !S.ordner.has(k(token, pfad))) throw fehler('FA_NICHT_ERLAUBT');
+      if (!/^Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/.test(pfad) || !/^[A-Za-z0-9-]{8,80}$/.test(kennung) || !S.ordner.has(k(token, pfad))) throw fehler('FA_NICHT_ERLAUBT');
       const m = S.dateien.get(k(token, pfad + '/Zweiter_Ort.json')); const t = m ? new TextDecoder().decode(m) : '';
       if (!t.includes('"familienakte-zweiter-ort"') || !t.includes('"' + kennung + '"')) throw fehler('FA_NICHT_ERLAUBT');
       const vor = k(token, pfad); let n = 0;

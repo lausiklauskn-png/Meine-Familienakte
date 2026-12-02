@@ -12,15 +12,16 @@
 // „Wer ist wer?“ mit „darf Claude sehen“, Bilder zur Frage (bis vier, unverdeckt, mit Hinweis) und die Zeile „Offen: …“.
 // Entschieden (Klaus 01.12.2026): Gesundheit gesperrt, je Auftrag nach Ja frei · die Wahl Maske/offen bleibt, bis man sie umstellt (Klaus 01.12., Gerätetest; vorher: jeder Auftrag beginnt mit Maske) · Grenze je
 // Auftrag und je Tag, änderbar. Das Gespräch selbst wird nicht gespeichert; es endet mit dem Schließen des Fensters.
+import { WegweiserZeile, type Wegweiser } from "./wegweiser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Paperclip, Send, Square, X } from "lucide-react";
+import { Check, Copy, Paperclip, Send, Square, Trash2, X } from "lucide-react";
 import { DictationButton } from "./ui-controls";
 import type { LocalDocument } from "./local-vault";
 import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
 import type { MaskeProfil } from "../lib/maske";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { claudeTor, anweisungPruefer, freigabeSatz, istFreigegeben } from "../lib/claude-tor.ts";
-import { mailVorschlagAufloesen, mailsVorschlagAufloesen, offenFuerUnterlage, postVorschlagAufloesen, vorschlagAufloesen, type MailZeile, type PostEingang, type VorschlagBereit } from "../lib/claude-akte.ts";
+import { Kennungen, MailMerker, mailVorschlagAufloesen, mailsVorschlagAufloesen, offenFuerUnterlage, postVorschlagAufloesen, vorschlagAufloesen, type MailZeile, type PostEingang, type VorschlagBereit } from "../lib/claude-akte.ts";
 import { MAX_BILDER, auftragFahren, spur, vorschlagKurz, type Bild, type Modus, type Nachricht, type ProtokollEintrag, type Schritt, type Tor, type Vorschlag, type VorschlagUrteil } from "../lib/claudekern/lauf.ts";
 import { WERKZEUG_LISTE, aktiveWerkzeuge, ausgeschaltet, istAn, type WerkzeugGruppe, type WerkzeugWahl } from "../lib/claudekern/werkzeuge.ts";
 import { KEIN_POSTFACH, mailAlsDatei, mailGeraet, mailKonten, mailOrdnerHolen, mailSenden, mailsVerschieben, mailsZuruecklegen } from "./claude-mail";
@@ -31,9 +32,10 @@ import { claudeAusfuehrer, neueKennungen, type AkteZugang, type GespraechKennung
 import { prueflisteLaden } from "./wfpdf-kern";
 import { profileLaden, useMaskeProfile } from "./maske-profil-speicher";
 import { proTresor } from "./pro-tresor";
-import { einstellungenLesen, einstellungenSchreiben, freigabenLesen, freigabenSchreiben, modusLesen, modusSchreiben, werkzeugWahlLesen, werkzeugWahlSchreiben, protokollLaden, protokollLeeren, protokollMerken, protokollNachtragen, schluesselLaden, schluesselLoeschen, schluesselSpeichern, tagBuchen, tagLesen, type Einstellungen, type SchluesselStand } from "./claude-speicher";
+import { gespraecheLaden, gespraechLoeschen, gespraechMerken, GESPRAECHE_MAX, type GespeichertesGespraech, einstellungenLesen, einstellungenSchreiben, freigabenLesen, freigabenSchreiben, modusLesen, modusSchreiben, werkzeugWahlLesen, werkzeugWahlSchreiben, protokollLaden, protokollLeeren, protokollMerken, protokollNachtragen, schluesselLaden, schluesselLoeschen, schluesselSpeichern, tagBuchen, tagLesen, type Einstellungen, type SchluesselStand } from "./claude-speicher";
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
+const neueGespraechId = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `g-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 type Beitrag =
   | { art: "du"; text: string; bilder?: number }
   | { art: "claude"; text: string; hinweise: string[]; offen: string[] }
@@ -100,8 +102,10 @@ function insFeld(el: HTMLTextAreaElement | HTMLInputElement, text: string) {
 }
 
 const KEIN_EINGANG: PostEingang[] = [];
-export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, eingang = KEIN_EINGANG, postFach, mailEntwurf, offen = null, inWorkflowPdf, mailInAkte, onProfil, klein = false, onGross, onNotice, onClose }: {
+export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, eingang = KEIN_EINGANG, postFach, mailEntwurf, offen = null, inWorkflowPdf, mailInAkte, onProfil, klein = false, onGross, onNotice, onClose, wegweiser }: {
   seite: string; documents: LocalDocument[]; records: FamilyRecordUnion[]; profil: MaskeProfil; basic: boolean;
+  /** Orte der App zur getippten Frage (Entwurf Punkt 6). */
+  wegweiser?: Wegweiser;
   zielFeld?: HTMLTextAreaElement | HTMLInputElement | null;
   readDocument: (id: string) => Promise<File>;
   /** Schreibwege der Akte für bestätigte Vorschläge. Fehlen sie (kein Tresor offen), macht Claude keine Vorschläge. */
@@ -144,6 +148,22 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   const [protokoll, setProtokoll] = useState<ProtokollEintrag[]>([]);
   const gespraech = useRef<{ verlauf: Nachricht[]; map: Record<string, string>; kennungen: GespraechKennungen; vorschlaege: number }>({ verlauf: [], map: {}, kennungen: neueKennungen(), vorschlaege: 0 });
   const rueckwege = useRef(new Map<string, Rueckweg>());
+  // Die letzten 3 Gespräche bleiben (Klaus 02.12.2026): ✕ schließt nur das Fenster; beim nächsten Öffnen steht das letzte wieder da.
+  const gespraechId = useRef<string>(neueGespraechId());
+  const [gespraeche, setGespraeche] = useState<GespeichertesGespraech[]>([]);
+  const [gespraecheZeigen, setGespraecheZeigen] = useState(false);
+  const gespraechLaden = (g: GespeichertesGespraech) => {
+    gespraechId.current = g.id;
+    gespraech.current = { verlauf: g.verlauf as Nachricht[], map: { ...g.map }, kennungen: { unterlagen: Kennungen.ausListe("U", g.unterlagen), post: Kennungen.ausListe("P", g.post), mail: MailMerker.ausListe(g.mail) }, vorschlaege: g.vorschlaege || 0 };
+    rueckwege.current.clear(); setBeitraege(g.beitraege as Beitrag[]); setAuftragEur(null); setGespraecheZeigen(false);
+  };
+  useEffect(() => { let aus = false; void gespraecheLaden().then((l) => { if (aus) return; setGespraeche(l); if (l[0]) gespraechLaden(l[0]); }); return () => { aus = true; }; }, []);
+  useEffect(() => {
+    if (laeuft || !beitraege.some((b) => b.art === "claude")) return;
+    const g = gespraech.current, erste = beitraege.find((b) => b.art === "du");
+    void gespraechMerken({ id: gespraechId.current, zeit: Date.now(), titel: (erste && erste.art === "du" ? erste.text : "Gespräch").replace(/\s+/g, " ").slice(0, 70), beitraege, verlauf: g.verlauf, map: g.map, unterlagen: g.kennungen.unterlagen.liste(), post: g.kennungen.post.liste(), mail: g.kennungen.mail.liste(), vorschlaege: g.vorschlaege }).then((r) => setGespraeche(r.liste));
+  }, [beitraege, laeuft]);
+  const gespraechWeg = async (id: string) => { setGespraeche(await gespraechLoeschen(id)); if (id === gespraechId.current) neuesGespraech(); };
   const schreibRef = useRef(schreiber); schreibRef.current = schreiber;
   const mailRef = useRef(mailEntwurf); mailRef.current = mailEntwurf;
   const pdfRef = useRef(inWorkflowPdf); pdfRef.current = inWorkflowPdf;
@@ -215,7 +235,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     for (const d of nur.slice(0, Math.max(0, frei))) { try { neu.push(await bildVorbereiten(d)); } catch { onNotice({ kind: "error", text: `„${d.name || "Bild"}“ ließ sich nicht als Bild lesen.` }); } }
     if (neu.length) setBilder((alt) => [...alt, ...neu].slice(0, MAX_BILDER));
   };
-  const neuesGespraech = () => { gespraech.current = { verlauf: [], map: {}, kennungen: neueKennungen(), vorschlaege: 0 }; rueckwege.current.clear(); setBeitraege([]); setAuftragEur(null); };
+  const neuesGespraech = () => { gespraechId.current = neueGespraechId(); gespraech.current = { verlauf: [], map: {}, kennungen: neueKennungen(), vorschlaege: 0 }; rueckwege.current.clear(); setBeitraege([]); setAuftragEur(null); };
 
   /** Prüft einen Vorschlag gegen den Stand von jetzt (Akte, Eingang, Mails des Gesprächs, Ordner des Postfachs). Ändert nichts. */
   const aufloesen = async (v: Vorschlag): Promise<Geprueft> => {
@@ -388,17 +408,23 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     }
   };
   const anhalten = () => { abbruch.current?.abort(); rueckfrage?.antworten(false); };
-  const kopieren = async (text: string) => { try { await navigator.clipboard.writeText(text); onNotice({ kind: "success", text: "Kopiert." }); } catch { onNotice({ kind: "error", text: "Kopieren ging nicht. Bitte den Text markieren und von Hand kopieren." }); } };
+  const [kopiertNr, setKopiertNr] = useState<number | null>(null);
+  const kopieren = async (text: string, nr?: number) => { try { await navigator.clipboard.writeText(text); onNotice({ kind: "success", text: "Kopiert." }); if (nr !== undefined) { setKopiertNr(nr); window.setTimeout(() => setKopiertNr((k) => (k === nr ? null : k)), 2500); } } catch { onNotice({ kind: "error", text: "Kopieren ging nicht. Bitte den Text markieren und von Hand kopieren." }); } };
   const insZiel = (text: string) => { if (zielFeld?.isConnected) { insFeld(zielFeld, text); onNotice({ kind: "success", text: "Ins Feld übernommen." }); onClose(); } };
 
   const kopf = <>
     <div className="cl-kopf">
       <span className="cl-stern" aria-hidden="true">✦</span><strong>Claude</strong><span className="cl-tuer">eigener Schlüssel</span>
       <span className="cl-rechts">
+        {gespraeche.length > 0 && !laeuft && <button type="button" className="cl-knopf" onClick={() => setGespraecheZeigen((z) => !z)} aria-expanded={gespraecheZeigen} data-claude-gespraeche>Letzte Gespräche ({gespraeche.length})</button>}
         {beitraege.length > 0 && !laeuft && <button type="button" className="cl-knopf" onClick={neuesGespraech} data-claude-neu>Neues Gespräch</button>}
         <button type="button" className="cl-knopf cl-rund" onClick={() => setHilfe((h) => !h)} aria-expanded={hilfe} aria-label="Erklärung zu Maske und offen" data-claude-hilfe>?</button>
       </span>
     </div>
+    {gespraecheZeigen && <ul className="cl-gespraeche" data-claude-gespraeche-liste aria-label={`Die letzten ${GESPRAECHE_MAX} Gespräche`}>{gespraeche.map((g) => <li key={g.id} className={g.id === gespraechId.current ? "aktiv" : ""}>
+      <button type="button" className="cl-gespraech-auf" onClick={() => gespraechLaden(g)} data-claude-gespraech-auf><span>{g.titel || "Gespräch"}</span><small>{new Date(g.zeit).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}</small></button>
+      <button type="button" className="cl-knopf cl-rund" aria-label={`Gespräch „${g.titel}“ löschen`} title="Gespräch löschen" onClick={() => void gespraechWeg(g.id)} data-claude-gespraech-weg><Trash2 size={15}/></button>
+    </li>)}</ul>}
     <div className="cl-wahlzeile">
       <div className="cl-schalter" role="group" aria-label="Was Claude sieht">
         <button type="button" aria-pressed={modus === "maske"} disabled={laeuft} onClick={() => setModus("maske")} data-claude-modus="maske">durch die Maske</button>
@@ -466,6 +492,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       {laeuft ? <button type="button" className="cl-knopf cl-rund" onClick={anhalten} aria-label="Anhalten" data-claude-anhalten><Square size={16}/></button>
         : <button type="button" className="cl-knopf cl-rund cl-ja" onClick={() => void senden()} disabled={!frage.trim() && !bilder.length} aria-label="Senden" data-claude-senden><Send size={16}/></button>}
     </div>
+    <WegweiserZeile text={frage} wegweiser={wegweiser}/>
   </>;
 
   // Kleine Stufe (Klaus 01.12.2026: „nur noch das Spracheingabefeld … als Flying Widget“): Eingabe, darüber eine Zeile Stand.
@@ -496,7 +523,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
             {b.offen.length > 0 && <p className="fine-print">Unbekannte Platzhalter: {b.offen.join(", ")}</p>}
             <div className="cl-taten">
               {zielFeld?.isConnected && <button type="button" className="cl-knopf cl-ja" onClick={() => insZiel(b.text)} data-claude-ins-feld>Ins Feld übernehmen</button>}
-              <button type="button" className="cl-knopf" onClick={() => void kopieren(b.text)} data-claude-kopieren><Copy size={15}/> Kopieren</button>
+              <button type="button" className="cl-knopf cl-kopieren" onClick={() => void kopieren(b.text, i)} data-claude-kopieren>{kopiertNr === i ? <><Check size={15}/> Kopiert</> : <><Copy size={15}/> Kopieren</>}</button>
             </div>
           </div>)}
       {laeuft && !rueckfrage && <Rechnet/>}

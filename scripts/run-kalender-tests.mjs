@@ -55,12 +55,13 @@ assert.match(k.kalenderUid(frist()), /^fa-frist-000007-[0-9a-f]{8}@familienakte$
 gruen("UID stabil je Frist, verschieden bei gleicher Nummer in neuer Akte");
 
 // Gesundheit (Klaus 2026-11-05): echter Titel; Notizen nie; neutral nur auf ausdrücklichen Wunsch.
-const g = frist({ source: "Hausarzt", notes: "Diagnose geheim 4711" }, { title: "Rezept Physiotherapie abholen" });
+const g = frist({ source: "Hausarzt", notes: "Diagnose geheim QZX-Notiz" }, { title: "Rezept Physiotherapie abholen" });
 assert.equal(k.terminGeschuetzt(g), true, "Gesundheitsbezug wird weiter erkannt (nur Auskunft)");
 const ge = k.kalenderEintrag(g);
 assert.equal(ge.titel, "Rezept Physiotherapie abholen", "echter Titel geht hinaus");
 assert.equal(ge.geschuetzt, false);
-assert.ok(!/Diagnose|4711/.test(JSON.stringify([ge, k.googleEreignis(ge), k.graphEreignis(ge), k.icsDatei([ge])])), "Notizen nie");
+// Merkzeichen ohne Ziffern: „4711“ stand einmal im Zeitstempel der ICS-Datei (Lauf um 09:47:11, 02.12.2026).
+assert.ok(!/Diagnose|QZX-Notiz/.test(JSON.stringify([ge, k.googleEreignis(ge), k.graphEreignis(ge), k.icsDatei([ge])])), "Notizen nie");
 const neutral = k.kalenderEintrag(g, { geschuetzt: true });
 assert.equal(neutral.titel, "Frist");
 assert.equal(k.kalenderEintrag(frist({ recordType: "task" }, { title: "Zahnarzt anrufen" }), { geschuetzt: true }).titel, "Aufgabe");

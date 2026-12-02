@@ -1,4 +1,4 @@
-import { CalendarDays, Camera, Check, BellPlus, X } from "lucide-react";
+import { CalendarDays, Camera, Check, BellPlus, NotebookPen, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { buildMemoryAnalysis, erinnerungAusText, erinnerungsTitel, memoryData } from "../lib/family-memory";
@@ -17,23 +17,25 @@ import { AugeKnopf, FlachText, KnopfLeiste, StiftKnopf } from "./flach-zeile";
  * lassen“ entsteht dazu eine Aufgabe mit Termin, auf Wunsch im Kalender. Gespeichert wird als Erinnerungseintrag (Memory)
  * – erst nach dem Tipp auf „Speichern“.
  */
-export function NotizKnopf({ vaultHandle, records, relations, onGespeichert, onFehler, onKalender }: {
+export function NotizKnopf({ vaultHandle, records, relations, onGespeichert, onFehler, onKalender, onTagebuch }: {
   vaultHandle: FileSystemDirectoryHandle | null; records: FamilyRecordUnion[]; relations: FamilyRelation[];
   onGespeichert: (text: string) => Promise<void> | void; onFehler: (text: string) => void; onKalender?: (tag: string) => void;
+  /** Gerätetest 02.12.2026 (Entwurf Punkt 5): zweiter Reiter „Tagebuch“ im Glocken-Fenster. */
+  onTagebuch?: () => void;
 }) {
   const [offen, setOffen] = useState(false);
   return <>
     <button type="button" className="icon-button notiz-knopf-schalter" onClick={() => setOffen(true)} title="Erinnerung einsprechen oder schreiben" aria-label="Erinnerung" aria-haspopup="dialog" data-notiz-knopf><BellPlus size={18}/><span className="kopf-wort" aria-hidden="true">Erinnerung</span></button>
-    {offen && <NotizFenster vaultHandle={vaultHandle} records={records} relations={relations} onZu={() => setOffen(false)} onGespeichert={onGespeichert} onFehler={onFehler} onKalender={onKalender}/>}
+    {offen && <NotizFenster vaultHandle={vaultHandle} records={records} relations={relations} onZu={() => setOffen(false)} onGespeichert={onGespeichert} onFehler={onFehler} onKalender={onKalender} onTagebuch={onTagebuch}/>}
   </>;
 }
 
 /** Entwurf über das Schließen hinaus (z. B. nach dem Sprung zu „Kalender verbinden“), nur im Speicher. */
 let entwurf = "";
 
-function NotizFenster({ vaultHandle, records, relations, onZu, onGespeichert, onFehler, onKalender }: {
+function NotizFenster({ vaultHandle, records, relations, onZu, onGespeichert, onFehler, onKalender, onTagebuch }: {
   vaultHandle: FileSystemDirectoryHandle | null; records: FamilyRecordUnion[]; relations: FamilyRelation[];
-  onZu: () => void; onGespeichert: (text: string) => Promise<void> | void; onFehler: (text: string) => void; onKalender?: (tag: string) => void;
+  onZu: () => void; onGespeichert: (text: string) => Promise<void> | void; onFehler: (text: string) => void; onKalender?: (tag: string) => void; onTagebuch?: () => void;
 }) {
   const kalender = useKalenderEinst();
   const [text, setTextRoh] = useState(entwurf);
@@ -110,7 +112,7 @@ function NotizFenster({ vaultHandle, records, relations, onZu, onGespeichert, on
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) void schliessen(); }}>
     <section className="modal notiz-fenster" role="dialog" aria-modal="true" aria-labelledby="notiz-titel" data-notiz-fenster>
-      <div className="modal-head"><div><h2 id="notiz-titel"><BellPlus size={18}/> Erinnerung</h2></div><button type="button" className="icon-button" onClick={() => void schliessen()} aria-label="Schließen" disabled={busy} data-notiz-schliessen><X size={18}/></button></div>
+      <div className="modal-head"><div className="notiz-reiter"><h2 id="notiz-titel"><BellPlus size={18}/> Erinnerung</h2>{onTagebuch && <button type="button" className="notiz-reiter-knopf" onClick={() => void schliessen(true).then(() => onTagebuch())} data-notiz-tagebuch><NotebookPen size={16}/> Tagebuch</button>}</div><button type="button" className="icon-button" onClick={() => void schliessen()} aria-label="Schließen" disabled={busy} data-notiz-schliessen><X size={18}/></button></div>
       <div ref={feld} className="notiz-text"><VoiceTextarea rows={3} value={text} onValueChange={setText} placeholder={liste.length ? "Nächste Erinnerung …" : "Zum Beispiel: Erinnere mich morgen um 9 Uhr, Jens anzurufen"} speechLabel="Notiz" data-notiz-eingabe/>
         {(text || fotos.length > 0) && <button type="button" className="notiz-leeren" onClick={() => { setText(""); setFotos([]); setErinnerung(null); setRunde((x) => x + 1); feld.current?.querySelector("textarea")?.focus(); }} aria-label="Text und Erinnerung löschen" title="Text und Erinnerung löschen" data-notiz-leeren><X size={14}/></button>}
         <input ref={kamera} className="sr-only" type="file" accept="image/*" capture="environment" multiple onChange={(e) => { const neu = Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/")); setFotos((f) => [...f, ...neu].slice(0, 12)); e.currentTarget.value = ""; }} data-notiz-kamera-eingabe/>

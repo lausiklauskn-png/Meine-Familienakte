@@ -38,10 +38,10 @@ try {
       const d = document.querySelector("[data-ki-weg]"), h = (q) => d.querySelector(q)?.getBoundingClientRect();
       const zeile = (el) => { const r = el.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(el).lineHeight) || 20; return r.height < lh * 1.8 + 10; };
       const svgNeben = (el) => { const s = el.querySelector("svg").getBoundingClientRect(), t = el.getBoundingClientRect(); return Math.abs((s.top + s.bottom) / 2 - (t.top + t.bottom) / 2) < 6; };
-      const knoepfe = [...d.querySelectorAll("[data-ki-wege] .button")].map((b) => Math.round(b.getBoundingClientRect().height));
+      const knoepfe = [...d.querySelectorAll("[data-ki-wege] .button:not([data-ki-kopieren])")].map((b) => Math.round(b.getBoundingClientRect().height));
       return { haken: Math.round(h("label.ki-haken").height), datei: svgNeben(d.querySelector("label.ki-datei")) && zeile(d.querySelector("label.ki-datei")), antwort: svgNeben(d.querySelector(".ki-rueckweg > strong")) && zeile(d.querySelector(".ki-rueckweg > strong")), knoepfe };
     });
-    soll(m.haken <= 28 && m.datei && m.antwort && m.knoepfe.every((x) => x <= 36), m);
+    soll(m.haken <= 28 && m.datei && m.antwort && m.knoepfe.every((x) => x <= 36), m); // „Auftrag kopieren“ ist seit 02.12.2026 mind. 48 px (Gerätetest), eigene Probe
     await page.setViewportSize(DESKTOP.viewport); return true;
   });
   await step("Antwort zurück: echte Angaben, Prüfung, ins Feld", async () => {

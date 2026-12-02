@@ -45,8 +45,8 @@ try {
     };
     const pruefe = (l, text, extra = true) => soll(gleich(l.pfad, text) && extra, { pfad: l.pfad, soll: erwartet(text), h1: l.h1 });
 
-    await weg("W1 Start → Arbeitsübersicht → Akte: Akte als letztes Glied", async (p) => {
-      await p.locator("main button", { hasText: "Arbeitsübersicht öffnen" }).first().click(); await p.waitForTimeout(700);
+    await weg("W1 Start → Cockpit → Akte: Akte als letztes Glied", async (p) => {
+      await p.locator("main [data-hero-cockpit]").first().click(); await p.waitForTimeout(700);
       const a = await lage(p); soll(gleich(a.pfad, "Startseite › Termine & Aufgaben › Cockpit"), a);
       const akte = p.locator("#cockpit-cases .cockpit-case-list button").first(); const titel = (await akte.locator("strong").innerText()).trim();
       await akte.click(); await p.locator("[data-stamm-akte]").click(); await p.waitForTimeout(900); // A5: über das Bearbeiten-Fenster

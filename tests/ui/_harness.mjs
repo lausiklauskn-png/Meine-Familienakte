@@ -94,7 +94,7 @@ export const ready = async (page) => {
 let aufgeklapptLassen = false;
 /** Für Proben, die den Zustand „ab Werk zu“ prüfen. */
 export function karten_ab_werk() { aufgeklapptLassen = true; }
-export const KLAPP_IDS = ["erste-schritte", "zuletzt-wichtig", "tresor", "eingang", "heute", "familie-stamm"];
+export const KLAPP_IDS = ["erste-schritte", "tresor", "eingang", "heute", "familie-stamm"];
 export async function allesAufklappen(page) {
   await page.evaluate((ids) => {
     try { const alt = JSON.parse(localStorage.getItem("fa_klapp") || "{}"); localStorage.setItem("fa_klapp", JSON.stringify({ ...alt, ...Object.fromEntries(ids.map((id) => [id, true])) })); } catch { /* egal */ }
@@ -144,4 +144,20 @@ export async function neuKnopf(page) {
   const k = page.locator(".neu-knopf-schalter");
   if (!(await k.isVisible())) { const a = page.locator("[data-kopf-auf]"); if (await a.isVisible()) { await a.click(); await page.waitForTimeout(250); } }
   return k;
+}
+
+/** Gerätetest 02.12.2026 (Entwurf Punkt 4): das große KI-Fenster öffnet ✦ › „Kopieren und einfügen“ › „Großes Fenster“
+ *  (bis dahin der Briefumschlag im Kopf, der jetzt ins Postfach führt). */
+export async function grossesKiFenster(page) {
+  await page.locator(".ki-fab").click();
+  await page.locator('[data-ki-weg-knopf="kopieren"]').click();
+  await page.locator("[data-ki-gross]").click();
+}
+
+/** Gerätetest 02.12.2026: „Sicherung einlesen“ fragt erst nach (Seiten-Dialog „Ja, fortfahren“), dann kommt die Ordnerwahl. */
+export async function einlesenStarten(page) {
+  await page.locator("[data-sicherung-einlesen-knopf]").click();
+  const frage = page.locator(".page-dialog");
+  await frage.waitFor({ timeout: 10000 });
+  await frage.locator("button", { hasText: "Ja, fortfahren" }).click();
 }

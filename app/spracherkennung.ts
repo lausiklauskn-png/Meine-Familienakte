@@ -9,6 +9,11 @@ import {
 import {
   BEDEUTUNG_ORDNER, WHISPER_ORDNER, eintragen, geladenVon, holen, mikroErlaubnis, nativAndroid, paket, paketGroesse, umziehen, vorhanden, type Nativ,
 } from "../lib/sprachkern/modellablage.mjs";
+import { mikrofonVorschalten } from "../lib/sprache/mikrofon";
+
+/** Windows-App: das Mikrofon der Felder ist die Windows-Spracherkennung (SAPI) – sie hört nur das Standardmikrofon
+ *  (Klaus 02.12.2026: schlecht, angeschlossene Mikrofone wurden nicht angesprochen). */
+export const windowsSapi = () => typeof window !== "undefined" && (window as unknown as { FamilienakteDiktat?: { art?: string } }).FamilienakteDiktat?.art === "windows-sapi";
 
 /** Name der App in LIESMICH.txt (jede App trägt sich ein). */
 export const APP_NAME = "Familienakte";
@@ -64,6 +69,8 @@ export const geraetAktiv = (sprache = "de-DE") => { const w = wahl(); return weg
  *  (dann bleibt das heutige Mikrofon). Einmal-Erkennung (oneShot): ein Satz je Tipp, wie das Sprachfenster der App. */
 export function whisperKonstruktor(beiPhase: (p: "hoert" | "laedt" | "erkennt" | "") => void, merken: (e: { stop: () => void } | null) => void = () => {}) {
   if (!geraetAktiv()) return null;
+  // Das gewählte Mikrofon (auch USB/Bluetooth unter Windows) gilt in jedem Feld, nicht nur nach dem Besuch der Karte (02.12.2026).
+  mikrofonVorschalten(window);
   const Basis = geraetErkennung({ stufe: wahl().stufe, beiPhase });
   // merken: der Knopf beendet bei Whisper nur die AUFNAHME (stop), das Ergebnis kommt danach noch. Die Sitzung selbst zu beenden
   // hängte vorher die Rückrufe ab – der gesprochene Satz ging verloren (gefunden von der Probe).

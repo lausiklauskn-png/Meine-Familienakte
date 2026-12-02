@@ -12,6 +12,9 @@ try {
   // Die Probe prüft die native Ablage und die Vorschau in der Akte. Ein zusätzliches
   // Blob-Fenster gehört zur gesonderten Fensterprobe; dort gelten keine App-Rechte.
   await context.addInitScript(`(() => { if (location.origin !== ${JSON.stringify(new URL(app.base).origin)}) return;` + capacitorStub + directoryPickerStub + windowStub + `
+    // Seit 02.12.2026 gibt es in der Android-App keine Ordnerwahl des Browsers mehr (sie kam nie an). Geprüft wird hier der
+    // Umzug aus einem gewählten Ordner in den Pro-Tresor – der Weg der Windows-App, die die Ordnerwahl hat.
+    window.Capacitor.getPlatform = () => 'windows';
     const gespeichert = JSON.parse(localStorage.getItem('pro-test-ort') || 'null');
     window.__proDok = { status: gespeichert ? 'gesperrt' : 'getrennt', id: gespeichert?.id, ort: 'content://erfunden/Pro-Tresor', reads: 0, writes: 0 };
     const daten = () => JSON.parse(localStorage.getItem('pro-test-originale') || '{}');
