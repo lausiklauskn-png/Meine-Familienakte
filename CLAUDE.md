@@ -13,7 +13,10 @@ blauen Feld, „Jetzt dran“ im blauen Feld (Karte „Zuletzt wichtig“, „Ar
 (`orteSuchen` in `app/portal-suche.ts`), Briefumschlag = Postfach / großes KI-Fenster über ✦ › „Großes Fenster“ (`grossesKiFenster`), Tagebuch-Reiter an der
 Glocke, ✦ als Wegweiser „Dorthin“ (`app/wegweiser.tsx`). **Spracheingabe aus dem Familienbüro** (Pin `lib/sprache/HERKUNFT.json`, Familienbuero-Pro @ 5df95d1,
 nur `tools/spracheingabe-nachziehen.mjs`, in `check:herkunft`): AndroidDiktat ohne Fenster, Mikrofon wählen; Klebstoff `app/android-erkennung.ts`.
-Prüf-Anleitung für alle Apps: `docs/ANLEITUNG_2026-12-02_GLEICHSTAND-PRUEFEN.md`. Proben `geraetetest-0212` 16, `spracheingabe-android` 5. Am Gerät ungeprüft.
+Prüf-Anleitung für alle Apps: `docs/ANLEITUNG_2026-12-02_GLEICHSTAND-PRUEFEN.md`. **Windows-Mikrofon (Klaus 02.12.: SAPI schlecht, angeschlossene Mikrofone nicht angesprochen; Claude entschieden):** der erste Weg heißt
+in der Windows-App „Windows“ (SAPI, nur Standardmikrofon), die Karte rät zu „Auf dem Gerät“ (Whisper in WebView2 mit gewähltem Mikrofon);
+`whisperKonstruktor` schaltet die Mikrofon-Wahl jetzt in jedem Feld vor (vorher nur nach Besuch der Karte). SAPI mit Mikrofonwahl (wie Private
+Brain Pro `speech.rs`) nicht übernommen. Proben `geraetetest-0212` 16, `spracheingabe-android` 5, `windows-mikrofon` 6. Am Gerät ungeprüft.
 
 **✦ Werkzeugliste und Sammlung 2.28.92 (01.12.2026 abends, PR #279 – **veröffentlicht 02.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.92.json`, nicht erneut auslösen; nächste 2.28.93**):** Abschluss `BRIEF_ABSCHLUSS_2026-12-01_CLAUDE-WERKZEUGLISTE-2.28.92.md`.
 Claude bekommt nur angehakte Werkzeuge (✦ › „Werkzeuge“; bisherige 11 an, 7 neue aus); Senden/Papierkorb nur mit Haken **und** Tipp an der Karte;
