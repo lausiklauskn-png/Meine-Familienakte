@@ -2,178 +2,190 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
-/* Layout: eine Spalte zum Lesen, oben der Entwurf der Startseite als klickbares Modell, darunter Abgleich und Entscheidungen. */
+/* Layout: oben der Entwurf der Startseite als klickbares Modell (Aufbau wie heute), darunter Antworten, Doppelungen und Entscheidungen. */
 :root {
   --bg: #f3f6f9; --card: #ffffff; --fg: #12263a; --muted: #55697d; --line: #d5dfe8;
-  --navy: #0d3a63; --teal: #0f7c80; --teal-soft: #e3f3f2; --amber: #9a5b00; --amber-soft: #fff4dc; --red: #a3262a; --red-soft: #fde8e8;
+  --navy: #0d3a63; --navy-2: #12507f; --on-navy: #ffffff; --tile: rgba(255,255,255,.13);
+  --teal: #0f7c80; --teal-soft: #e3f3f2; --amber: #9a5b00; --amber-soft: #fff4dc; --red: #a3262a; --red-soft: #fde8e8;
   --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --text: "Inter", "Segoe UI", system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0e1620; --card: #16222f; --fg: #e6eef5; --muted: #9db0c2; --line: #2a3a4b;
-  --navy: #9cc8f0; --teal: #5fd0c6; --teal-soft: #173634; --amber: #f2c46a; --amber-soft: #3a2e14; --red: #ff9a9a; --red-soft: #3d1c1d; color-scheme: dark } }
+  --bg: #0e1620; --card: #16222f; --fg: #e6eef5; --muted: #9db0c2; --line: #2a3a4b; --navy: #9cc8f0; --navy-2: #1d4a73; --on-navy: #ffffff; --tile: rgba(255,255,255,.1);
+  --teal: #5fd0c6; --teal-soft: #173634; --amber: #f2c46a; --amber-soft: #3a2e14; --red: #ff9a9a; --red-soft: #3d1c1d; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #0e1620; --card: #16222f; --fg: #e6eef5; --muted: #9db0c2; --line: #2a3a4b;
-  --navy: #9cc8f0; --teal: #5fd0c6; --teal-soft: #173634; --amber: #f2c46a; --amber-soft: #3a2e14; --red: #ff9a9a; --red-soft: #3d1c1d; color-scheme: dark }
+  --bg: #0e1620; --card: #16222f; --fg: #e6eef5; --muted: #9db0c2; --line: #2a3a4b; --navy: #9cc8f0; --navy-2: #1d4a73; --on-navy: #ffffff; --tile: rgba(255,255,255,.1);
+  --teal: #5fd0c6; --teal-soft: #173634; --amber: #f2c46a; --amber-soft: #3a2e14; --red: #ff9a9a; --red-soft: #3d1c1d; color-scheme: dark }
 body { background: var(--bg); color: var(--fg); font-family: var(--text); line-height: 1.5; }
-.wrap { max-width: 980px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+.wrap { max-width: 1000px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
 h1, h2, h3 { font-family: var(--display); color: var(--navy); text-wrap: balance; margin: 0; }
 h1 { font-size: 1.7rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1rem; }
-p { margin: 0; max-width: 68ch; } .muted { color: var(--muted); font-size: .9rem; }
+p { margin: 0; max-width: 70ch; } .muted { color: var(--muted); font-size: .9rem; }
 section { display: grid; gap: 12px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
-/* Modell der Startseite */
-.app { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); }
-.kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
-.kopf strong { font-family: var(--display); color: var(--navy); margin-right: auto; }
-.such { flex: 1 1 260px; min-width: 0; display: flex; gap: 6px; }
-.such input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; background: var(--bg); color: var(--fg); }
-.k { border: 1px solid var(--line); background: var(--card); color: var(--navy); border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 600; cursor: pointer; min-height: 40px; }
+.k { border: 1px solid var(--line); background: var(--card); color: var(--navy); border-radius: 10px; padding: 7px 11px; font: inherit; font-weight: 600; cursor: pointer; min-height: 38px; }
 .k:hover, .k:focus-visible { border-color: var(--teal); outline: none; }
-.k.stern { background: var(--navy); color: var(--card); border-color: var(--navy); }
-.menue { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.menue .k { min-height: 34px; padding: 5px 10px; font-size: .9rem; }
-.innen { padding: 14px; display: grid; gap: 14px; }
-.jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-.zeile { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); text-align: left; font: inherit; color: var(--fg); cursor: pointer; width: 100%; }
-.zeile b { display: block; } .zeile small { color: var(--muted); }
-.zeile:hover { border-color: var(--teal); }
-.pille { flex: none; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
-.p-rot { background: var(--red-soft); color: var(--red); } .p-gelb { background: var(--amber-soft); color: var(--amber); } .p-gruen { background: var(--teal-soft); color: var(--teal); }
-.bereiche { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.ziel { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--teal-soft); color: var(--teal); font-weight: 600; min-height: 1.5em; }
-/* Tabellen */
+/* Modell */
+.app { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--bg); }
+.kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+.kopf strong { font-family: var(--display); color: var(--navy); margin-right: auto; }
+.kopf .k { min-width: 40px; }
+.menue { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; background: #0d3a63; }
+.menue button { background: none; border: 0; color: #ffffff; font: inherit; font-weight: 600; font-size: .85rem; letter-spacing: .03em; text-transform: uppercase; cursor: pointer; padding: 4px 0; }
+.innen { padding: 12px; display: grid; gap: 12px; }
+.such { display: flex; gap: 6px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; flex-wrap: wrap; }
+.such label { font-weight: 600; font-size: .85rem; color: var(--navy); }
+.such input { flex: 1 1 220px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; background: #fffbe8; color: #12263a; }
+.vorschlaege { display: grid; gap: 4px; }
+.vorschlaege button { text-align: left; }
+.pfad { font-size: .8rem; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pfad b { color: var(--navy); font-weight: 600; }
+.schrank { background: linear-gradient(135deg, #0d3a63, #12507f); border-radius: 14px; padding: 14px; display: grid; gap: 10px; color: #ffffff; }
+.schrank small { letter-spacing: .08em; text-transform: uppercase; font-size: .72rem; opacity: .85; }
+.schrank h3 { color: #ffffff; font-size: 1.15rem; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.kachel { background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 8px 10px; color: #ffffff; text-align: left; font: inherit; cursor: pointer; min-width: 0; }
+.kachel small { display: block; font-size: .72rem; text-transform: none; letter-spacing: 0; opacity: .85; }
+.kachel b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pille { flex: none; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.p-rot { background: #fde8e8; color: #a3262a; } .p-gelb { background: #fff4dc; color: #9a5b00; } .p-gruen { background: #e3f3f2; color: #0f7c80; }
+.kachel .zeile { display: flex; gap: 8px; align-items: center; }
+.schnell { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.schnell .k { min-height: 52px; font-size: 1rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips .k { border-radius: 999px; }
+.fuss { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; background: #0d3a63; color: #ffffff; font-size: .82rem; }
+.fuss button { background: none; border: 0; color: #ffffff; font: inherit; cursor: pointer; padding: 2px 0; }
+.ziel { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--teal-soft); color: var(--teal); font-weight: 600; }
 .tab { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: .92rem; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
-.zahl { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--red); }
-/* ✦ Wegweiser */
-.dialog { display: grid; gap: 8px; }
-.du, .ki { padding: 9px 12px; border-radius: 12px; max-width: 520px; }
-.du { background: var(--bg); justify-self: end; } .ki { background: var(--teal-soft); }
-.ki .k { margin-top: 6px; }
+th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 ol.entsch { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
 <div class="wrap">
   <header style="display:grid;gap:6px">
     <h1>Familienakte: kürzere Wege</h1>
-    <p class="muted">Entwurf zum Gerätetest vom 02.12.2026 · nichts davon ist gebaut · erfundene Beispiele</p>
+    <p class="muted">Entwurf 2 zum Gerätetest vom 02.12.2026 · Aufbau der Startseite bleibt · nichts gebaut · erfundene Beispiele</p>
   </header>
 
   <section>
-    <h2>So sähe die Startseite aus</h2>
-    <p class="muted">Klickbar: jeder Knopf sagt unten, wohin er führt.</p>
+    <h2>Die Startseite mit schnellen Wegen</h2>
+    <p class="muted">Klickbar. Tipp ins Suchfeld zum Beispiel „Mail“, „Frist“ oder „Tagebuch“.</p>
     <div class="app" id="modell">
       <div class="kopf">
         <strong>Familienakte</strong>
-        <div class="such"><input id="suche" aria-label="Suchen oder fragen" placeholder="Suchen – oder fragen: „Ich möchte eine E-Mail schreiben“"><button class="k stern" data-z="✦ Wegweiser: nennt das Ziel und springt mit einem Tipp hin">✦</button></div>
-        <button class="k" data-z="Ablegen: Foto · Dateien · Ordner · Mail · Cloud-Ordner → alles in die Eingangszentrale">Ablegen</button>
-        <button class="k" data-z="Glocke: Erinnerungen und Fristen – das einzige Erinnerungsfenster">🔔 2</button>
+        <button class="k" data-z="Schrift größer/kleiner">A··A</button>
+        <button class="k" aria-label="Postfach" data-z="Briefumschlag → Postfach (Private Brain Pro in der Akte), dort „Neue E-Mail“">✉</button>
+        <button class="k" data-z="Ablegen: Foto · Dateien · Ordner → Eingangszentrale">Ablegen</button>
+        <button class="k" data-z="Glocke: Erinnerungen und Fristen; zweiter Reiter „Tagebuch“ mit den letzten Einträgen">🔔</button>
+        <button class="k" data-z="Kalender">📅</button>
       </div>
-      <nav class="menue" aria-label="Hauptmenü">
-        <button class="k" data-z="Start">Start</button>
-        <button class="k" data-z="Kalender: Termine, Fristen, Aufgaben und Pläne an einem Ort">Kalender</button>
-        <button class="k" data-z="Eingangszentrale: alles, was noch geprüft und abgelegt werden muss">Eingang 4</button>
-        <button class="k" data-z="Post: E-Mails lesen und schreiben, Briefe (heute „Assistenz › Anfragen & Antworten“)">Post</button>
-        <button class="k" data-z="Bereiche: Gesundheit, Familie, Wohnen, Fahrzeuge, Käufe, Dokumente – wie die Knöpfe unten">Bereiche ▾</button>
-        <button class="k" data-z="Sicherheit & Sicherung: Pro-Tresor, Sicherung, Wiederherstellung">Sicherung</button>
-        <button class="k" data-z="Hilfe">Hilfe</button>
+      <nav class="menue" aria-label="Hauptmenü (bleibt)">
+        <button data-z="Startseite">Startseite</button><button data-z="Assistenz">Assistenz</button><button data-z="Termine & Aufgaben">Termine & Aufgaben</button><button data-z="Gesundheit & Arbeit">Gesundheit & Arbeit</button><button data-z="Familie & Personen">Familie & Personen</button><button data-z="Wohnen">Wohnen</button><button data-z="Fahrzeuge">Fahrzeuge</button><button data-z="Käufe & Garantien">Käufe & Garantien</button><button data-z="Dokumente">Dokumente</button><button data-z="Hilfe">Hilfe</button>
       </nav>
       <div class="innen">
-        <div class="card">
-          <h3>Jetzt dran</h3>
-          <div class="jetzt">
-            <button class="zeile" data-z="Öffnet die Frist im Kalender, markiert"><span class="pille p-rot">überfällig</span><span><b>Antrag Teilzeit</b><small>Frist 12.11.</small></span></button>
-            <button class="zeile" data-z="Öffnet die Unterlage in der Dokumentenbibliothek, markiert"><span class="pille p-gelb">neu</span><span><b>Arztbrief Dr. Beispiel</b><small>Gesundheit · gestern</small></span></button>
-            <button class="zeile" data-z="Öffnet den Plan im Kalender (Pläne = Termine ohne festes Datum)"><span class="pille p-gruen">als Nächstes</span><span><b>Autoversicherung vergleichen</b><small>Plan · diese Woche</small></span></button>
+        <div class="such">
+          <label for="suche">In der Familienakte suchen</label>
+          <input id="suche" autocomplete="off" placeholder="Unterlagen, Personen – oder wohin: „E-Mail schreiben“">
+          <button class="k" aria-label="Sprechen" data-z="Mikrofon: dasselbe Feld, gesprochen">🎤</button>
+        </div>
+        <div class="vorschlaege" id="vorschlaege" hidden></div>
+        <div class="pfad" aria-label="Pfad (bleibt)"><span>← Zurück</span> <b>Startseite</b></div>
+        <div class="schrank">
+          <small>Privater Aktenschrank</small>
+          <h3>Alles Wichtige an einem Ort</h3>
+          <div class="kacheln">
+            <button class="kachel" data-z="Liste der aktiven Objekte"><small>Aktive Objekte</small><b>3</b></button>
+            <button class="kachel" data-z="Liste der offenen Vorgänge"><small>Offene Vorgänge</small><b>2</b></button>
+            <button class="kachel" data-z="Tagebuch, neuester Eintrag aufgeklappt"><small>Zuletzt eingetragen</small><b>Brille abgeholt</b></button>
+            <button class="kachel" data-z="Aktualisieren"><small>Aktualisiert</small><b>02.12.2026</b></button>
+          </div>
+          <div class="kacheln">
+            <button class="kachel" data-z="Frist im Kalender, markiert"><span class="zeile"><span class="pille p-rot">überfällig</span><span><b>Antrag Teilzeit</b><small>Frist 12.11.</small></span></span></button>
+            <button class="kachel" data-z="Unterlage in der Bibliothek, markiert"><span class="zeile"><span class="pille p-gelb">neu</span><span><b>Arztbrief Dr. Beispiel</b><small>Gesundheit · gestern</small></span></span></button>
+            <button class="kachel" data-z="Plan im Kalender (ohne festes Datum)"><span class="zeile"><span class="pille p-gruen">als Nächstes</span><span><b>Versicherung vergleichen</b><small>Plan · diese Woche</small></span></span></button>
           </div>
         </div>
-        <div class="bereiche">
-          <button class="k" data-z="Bereich Gesundheit & Arbeit">Gesundheit</button>
-          <button class="k" data-z="Bereich Familie & Personen">Familie</button>
-          <button class="k" data-z="Bereich Wohnen">Wohnen</button>
-          <button class="k" data-z="Bereich Fahrzeuge">Fahrzeuge</button>
-          <button class="k" data-z="Bereich Käufe & Garantien">Käufe</button>
-          <button class="k" data-z="Dokumentenbibliothek: alle Unterlagen">Dokumente</button>
+        <div class="schnell" aria-label="Schnellknöpfe">
+          <button class="k" data-z="Postfach › Neue E-Mail: das Schreibfenster öffnet sich">E-Mail schreiben</button>
+          <button class="k" data-z="Postfach (Private Brain Pro)">Postfach</button>
+          <button class="k" data-z="Eingangszentrale">Post ansehen</button>
+          <button class="k" data-z="Fristen und Aufgaben / Mein Kalender">Fristen & Termine</button>
+          <button class="k" data-z="Ablegen: Foto · Dateien · Ordner">Neue Unterlage</button>
+          <button class="k" data-z="Tagebuch">Tagebuch</button>
+          <button class="k" data-z="✦ Mit KI arbeiten (Assistenz)">Assistenz ✦</button>
+        </div>
+        <div class="chips" aria-label="Bereiche (bleiben)">
+          <button class="k" data-z="Gesundheit & Leistung">Gesundheit & Leistung</button><button class="k" data-z="Familie & Personen">Familie & Personen</button><button class="k" data-z="Haus & Wohnung">Haus & Wohnung</button><button class="k" data-z="Fahrzeuge">Fahrzeuge</button><button class="k" data-z="Käufe & Garantien">Käufe & Garantien</button>
         </div>
         <p class="ziel" id="ziel" role="status">Tippe einen Knopf an.</p>
       </div>
+      <div class="fuss" aria-label="Fußleiste (bleibt)"><b>FAMILIENAKTE Pro</b><button data-z="Cockpit">Cockpit</button><button data-z="Tagebuch">Tagebuch</button><button data-z="Fristen und Aufgaben">Fristen und Aufgaben</button><button data-z="Gesamtes Verzeichnis">Gesamtes Verzeichnis</button><button data-z="Dokumentenbibliothek">Dokumentenbibliothek</button></div>
     </div>
   </section>
 
   <section>
-    <h2>Was heute doppelt ist</h2>
+    <h2>Deine Fragen</h2>
+    <div class="card">
+      <h3>Tagebuch – wie komme ich hin?</h3>
+      <p>Heute nur über Termine & Aufgaben › Tagebuch oder unten in der Fußleiste. Im Entwurf: Schnellknopf „Tagebuch“, im blauen Feld „Zuletzt eingetragen“, und in der Glocke ein zweiter Reiter „Tagebuch“ neben den Erinnerungen.</p>
+    </div>
+    <div class="card">
+      <h3>Briefumschlag oben</h3>
+      <p>Er öffnet heute das Fenster „Brief mit KI schreiben“ (1 Zur KI · 2 Zurück) – nicht das Postfach. Das ist eine Doppelung: dasselbe kann ✦ › „Kopieren und einfügen“ (verdecken, zur KI, Antwort zurück). Im Entwurf führt der Briefumschlag ins Postfach von Private Brain Pro, wo dein Konto angeschlossen ist; das Brief-mit-KI-Fenster geht in ✦ auf.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Was doppelt ist</h2>
     <div class="card tab">
       <table>
-        <thead><tr><th>Heute</th><th>Führt nach</th><th>Doppelt mit</th><th>Im Entwurf</th></tr></thead>
+        <thead><tr><th>Heute</th><th>Im Entwurf</th></tr></thead>
         <tbody>
-          <tr><td>„Zuletzt wichtig“ (blaues Feld) und Karte „Zuletzt wichtig“</td><td>Tagebuch / eigene Liste</td><td>einander, Cockpit</td><td>eine Karte „Jetzt dran“</td></tr>
-          <tr><td>„Arbeitsübersicht öffnen“, Knopf „Cockpit“</td><td>Cockpit</td><td>Startseite</td><td>Cockpit geht in „Jetzt dran“ auf</td></tr>
-          <tr><td>Assistenz › „Was möchtest du klären?“</td><td>eigene Frage-Maske</td><td>✦-Fenster</td><td>nur noch ✦</td></tr>
-          <tr><td>Assistenz › Anfragen & Antworten, Gesundheit › Anfragen & Antworten</td><td>dieselbe Seite</td><td>einander</td><td>„Post“ im Menü</td></tr>
-          <tr><td>„Abgleich durchführen“</td><td>Neue Unterlage / Eingang</td><td>Eingang</td><td>entfällt</td></tr>
-          <tr><td>Neue Unterlage, Neue Dokumente erfassen, Ablegen (Kopf), Stapel, Eingangsordner</td><td>fünf Fenster</td><td>einander</td><td>ein Knopf „Ablegen“</td></tr>
-          <tr><td>„Erinnern lassen“ (Tagebuch), Glocke, Mein Kalender</td><td>drei Fenster</td><td>einander</td><td>Glocke + Kalender</td></tr>
-          <tr><td>Bereich-Knöpfe auf der Startseite und Bereiche im Menü</td><td>dieselben Seiten</td><td>einander</td><td>bleibt doppelt (Klaus: kurzer Weg mit der Maus)</td></tr>
+          <tr><td>„Zuletzt wichtig“ im blauen Feld und als eigene Karte darunter</td><td>„Jetzt dran“ steht im blauen Feld; die Karte entfällt</td></tr>
+          <tr><td>„Arbeitsübersicht öffnen“ und Knopf „Cockpit“</td><td>ein Knopf „Cockpit“ (Fußleiste und oben im Feld)</td></tr>
+          <tr><td>Briefumschlag = Brief mit KI; ✦ = Kopieren und einfügen</td><td>Briefumschlag = Postfach; Brief mit KI nur in ✦</td></tr>
+          <tr><td>Assistenz › „Was möchtest du klären?“ und ✦</td><td>Schnellknopf „Assistenz ✦“ öffnet ✦</td></tr>
+          <tr><td>„Abgleich durchführen“</td><td>entfällt</td></tr>
+          <tr><td>Neue Unterlage, Neue Dokumente erfassen, Ablegen, Stapel</td><td>ein Weg „Ablegen“ (Schnellknopf „Neue Unterlage“)</td></tr>
+          <tr><td>„Erinnern lassen“ im Tagebuch, Glocke</td><td>ein Erinnerungsfenster: das der Glocke</td></tr>
         </tbody>
       </table>
     </div>
-  </section>
-
-  <section>
-    <h2>Abgleich mit der Private Akte: eine Datei hereinholen</h2>
-    <div class="card tab">
-      <table>
-        <thead><tr><th>Schritt</th><th>Private Akte</th><th>Familienakte heute</th></tr></thead>
-        <tbody>
-          <tr><td>Hereinholen</td><td>ein Knopf „Importieren“ (Datei, Ordner, Organizer, Pro-Tresor)</td><td class="zahl">5 Eingänge</td></tr>
-          <tr><td>Was noch offen ist</td><td>„Eingang“ = Unterlagen ohne Akte, Zahl am Menü</td><td>Eingangszentrale + Stapel + „Neue Dokumente erfassen“</td></tr>
-          <tr><td>Mit der Unterlage arbeiten</td><td>Steckbrief klappt unter der Zeile auf: Vorschau, Teilen, Termin, Workflow PDF, Öffnen</td><td>Karte mit Auge, eigene Seiten für Termin und Workflow PDF</td></tr>
-          <tr><td>Was wichtig ist</td><td>„Fällig“ auf der Startseite</td><td>blaues Feld, Zuletzt wichtig, Cockpit, Fristenliste</td></tr>
-          <tr><td>Erklärungen</td><td>keine Sätze unter Bildern, nur „?“</td><td>viele Sätze auf den Seiten</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="muted">Die Private Akte hat die kürzeren Wege. Der Entwurf übernimmt ihr Muster: ein Eingang, eine Liste „Jetzt dran“, Arbeit an der Unterlage direkt an der Zeile.</p>
-  </section>
-
-  <section>
-    <h2>✦ als Wegweiser</h2>
-    <div class="card dialog">
-      <div class="du">Kannst du mich zu den E-Mails führen? Ich möchte eine schreiben.</div>
-      <div class="ki">Das geht im Postfach.<br><button class="k" data-z="Springt zu Post › Neue E-Mail und öffnet das Schreibfenster">Zu „Neue E-Mail“</button></div>
-      <div class="du">Wo mache ich eine Sicherung?</div>
-      <div class="ki">Unter Sicherung, Kasten „Vollständig sichern“.<br><button class="k" data-z="Springt zu Sicherung › Vollständig sichern und markiert den Kasten">Dorthin</button></div>
-    </div>
-    <p class="muted">Die App bringt eine Karte ihrer Ziele mit (Name, andere Wörter dafür, Sprung). Ohne Netz sucht ✦ darin selbst; mit Claude bekommt Claude dieselbe Karte als Werkzeug „hinführen“ und schlägt den Sprung vor.</p>
   </section>
 
   <section>
     <h2>Deine Entscheidung</h2>
     <div class="card">
       <ol class="entsch">
-        <li>Menü oben auf 7 Punkte: Start · Kalender · Eingang · Post · Bereiche ▾ · Sicherung · Hilfe</li>
-        <li>„Jetzt dran“ ersetzt blaues Feld, Zuletzt wichtig und Cockpit</li>
-        <li>„Assistenz“ entfällt: Fragen über ✦, Korrespondenz unter „Post“</li>
-        <li>Ein Knopf „Ablegen“ für alles Hereinholen; „Abgleich durchführen“ entfällt</li>
-        <li>Pläne („als Nächstes“) als Kalendereintrag ohne festes Datum</li>
-        <li>✦ als Wegweiser mit der Karte der Ziele, auch ohne Netz</li>
+        <li>Schnellknöpfe unter dem blauen Feld: E-Mail schreiben · Postfach · Post ansehen · Fristen & Termine · Neue Unterlage · Tagebuch · Assistenz ✦</li>
+        <li>Das Suchfeld findet auch Funktionen („Mail“, „Brief schreiben“, „Termin“) und zeigt sie zuerst; ein Tipp führt hin, gehandelt wird dort</li>
+        <li>„Jetzt dran“ (überfällig · neu · als Nächstes) ins blaue Feld; die Karte „Zuletzt wichtig“ und „Arbeitsübersicht öffnen“ entfallen</li>
+        <li>Briefumschlag → Postfach; „Brief mit KI“ nur noch in ✦</li>
+        <li>Tagebuch: Schnellknopf, Kachel „Zuletzt eingetragen“, Reiter in der Glocke</li>
+        <li>Plan der Seiten für ✦ (später): ✦ nennt den Weg und bietet „Dorthin“ an, wie die vorhandenen Karten</li>
       </ol>
-      <p class="muted">Je Punkt Ja oder Nein genügt. Danach baue ich Punkt für Punkt, jeder mit Probe.</p>
+      <p class="muted">Leiste oben, Pfad, Bereiche und Fußleiste bleiben wie heute. Senden, Löschen und Ablegen bestätigst du weiter selbst.</p>
     </div>
   </section>
 </div>
 
 <script>
-document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-z]"); if (!b) return;
-  const ziel = document.getElementById("ziel"); ziel.textContent = "→ " + b.dataset.z;
-  if (!document.getElementById("modell").contains(b)) ziel.scrollIntoView({ behavior: "smooth", block: "center" });
-});
-document.getElementById("suche").addEventListener("keydown", (e) => {
-  if (e.key !== "Enter") return; const t = e.target.value.toLowerCase();
-  const z = /mail|brief|schreib/.test(t) ? "Post › Neue E-Mail" : /sicher|backup/.test(t) ? "Sicherung › Vollständig sichern" : /frist|termin|erinner/.test(t) ? "Kalender" : /ablegen|foto|scan|datei/.test(t) ? "Ablegen" : "Suchergebnisse in der Akte";
-  document.getElementById("ziel").textContent = "✦ Wegweiser → " + z;
+const ZIELE = [
+  ["E-Mail schreiben", "Postfach › Neue E-Mail", /mail|brief.*schreib|schreib|nachricht/],
+  ["Postfach öffnen", "Postfach (Private Brain Pro)", /mail|postfach|posteingang/],
+  ["Post ansehen", "Eingangszentrale", /post|eingang|neu/],
+  ["Fristen & Termine", "Fristen und Aufgaben / Kalender", /frist|termin|kalender|erinner/],
+  ["Neue Unterlage ablegen", "Ablegen", /ablegen|unterlage|foto|scan|datei/],
+  ["Tagebuch", "Tagebuch", /tagebuch|notiz|eintrag/],
+  ["Sicherung", "Sicherheit › Vollständig sichern", /sicher|backup/],
+];
+const zeige = (t) => { const z = document.getElementById("ziel"); z.textContent = "→ " + t; };
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (b) zeige(b.dataset.z); });
+const feld = document.getElementById("suche"), liste = document.getElementById("vorschlaege");
+feld.addEventListener("input", () => {
+  const t = feld.value.toLowerCase().trim();
+  const treffer = t.length < 2 ? [] : ZIELE.filter(([, , re]) => re.test(t));
+  liste.hidden = !treffer.length;
+  liste.innerHTML = treffer.map(([name, ziel]) => `<button class="k" data-z="${ziel}">${name} ›</button>`).join("");
 });
 </script>
