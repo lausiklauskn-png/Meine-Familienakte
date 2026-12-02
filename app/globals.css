@@ -3499,3 +3499,126 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .wegweiser-titel { font-size: .8rem; font-weight: 700; color: #0f7c80; }
 .wegweiser-knopf { display: inline-flex; align-items: center; gap: 3px; min-height: 36px; padding: 4px 10px; border: 1px solid #b9dcda; border-radius: 999px; background: #e3f3f2; color: #0d5b5e; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .wegweiser-knopf:hover, .wegweiser-knopf:focus-visible { border-color: #0f7c80; }
+
+/* Kalender-Ansichten (Klaus 02.12.2026, Vorschau „Kalender mit Ansichten“ Fassung 5): Leiste links (schmal: Reihe oben),
+   Tag/Woche als Zeitraster, 2/3 Wochen und Monat als Wochenzeilen mit flachen Farbbalken, Jahr; darunter die Liste des Zeitraums. */
+.mein-kalender { container: mk / inline-size; }
+.mk-monat { display: grid; gap: 10px; }
+.mk-ansichten { display: flex; gap: 4px; overflow-x: auto; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.mk-ansichten > button { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; white-space: nowrap; }
+.mk-ansichten > button:hover { background: var(--blue-soft); }
+.mk-ansichten > button.an { background: #0c79d8; border-color: #0c79d8; color: #fff; font-weight: 700; }
+.mk-ansichten .mk-kasten { display: none; flex: none; width: 16px; height: 16px; border-radius: 5px; border: 1.6px solid #9fb3c1; background: #fff; }
+.mk-ansichten > button.an .mk-kasten { border-color: #fff; box-shadow: inset 0 0 0 4px #0c79d8; }
+.mk-ansichten .mk-wort { display: none; }
+.mk-ansichten .mk-neu-knopf { margin-left: auto; background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; gap: 4px; }
+.mk-ansichten .mk-neu-knopf:disabled { opacity: .5; cursor: default; }
+@container mk (min-width: 900px) {
+  .mk-monat { grid-template-columns: 150px minmax(0, 1fr); align-items: start; }
+  .mk-ansichten { flex-direction: column; overflow: visible; padding: 8px; position: sticky; top: 80px; }
+  .mk-ansichten > button { width: 100%; border-color: transparent; height: 38px; }
+  .mk-ansichten .mk-kasten, .mk-ansichten .mk-wort { display: inline-block; }
+  .mk-ansichten .mk-kurz { display: none; }
+  .mk-ansichten .mk-neu-knopf { margin: 8px 0 0; justify-content: center; }
+}
+.mk-flaeche { min-width: 0; }
+.mk-kopf { justify-content: flex-start; }
+.mk-kopf strong { flex: 1; text-align: center; text-transform: none; }
+.mk-kopf .mk-heute { min-height: 34px; padding: 0 10px; }
+/* Wochenzeilen (2/3 Wochen, Monat): Zahl oben links, rote Zahl der Einträge, Balken darunter */
+.mk-wochen { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.mk-wochen > .mk-wt { padding-bottom: 4px; }
+.mk-wt.so { color: #b42318; }
+.mk-woche { grid-column: 1 / -1; position: relative; border-top: 1px solid var(--line); min-height: 74px; }
+.mk-zellen { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.mk-zellen .mk-tag { min-height: 0; height: 100%; border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 3px 4px; display: flex; align-items: flex-start; justify-content: flex-start; background: transparent; }
+.mk-zellen .mk-tag:first-child { border-left: 0; }
+.mk-tag .mk-nr { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; font-size: .82rem; font-weight: 700; }
+.mk-tag.fremd .mk-nr { color: #b4bfc9; }
+.mk-tag.so .mk-nr { color: #b42318; }
+.mk-zellen .mk-tag.heute { font-weight: 700; }
+.mk-zellen .mk-tag.heute .mk-nr { background: #0c79d8; color: #fff; }
+.mk-zellen .mk-tag.gewaehlt { background: var(--blue-soft); color: var(--ink); }
+.mk-zellen .mk-punkt { top: 4px; right: 4px; }
+.mk-balkenzeile { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 18px; row-gap: 3px; padding: 30px 0 6px; pointer-events: none; }
+.mk-balken { pointer-events: auto; min-width: 0; margin: 0 3px; border: 0; border-radius: 5px; color: #fff; font: inherit; font-size: .74rem; line-height: 18px; padding: 0 6px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.mk-balken.weiter-l { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.mk-balken.weiter-r { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* Monat: flache Balken ohne Text (lesbar steht alles in der Liste); im Vollbild mit Titel */
+.mk-wochen-monat .mk-balkenzeile { grid-auto-rows: 6px; padding-top: 30px; }
+.mk-wochen-monat .mk-balken { font-size: 0; line-height: 6px; height: 6px; padding: 0; }
+@container mk (max-width: 600px) {
+  .mk-balkenzeile { grid-auto-rows: 6px; }
+  .mk-balken { font-size: 0; line-height: 6px; height: 6px; padding: 0; }
+  .mk-woche { min-height: 58px; }
+}
+/* Zeitraster (Tag, Woche) 7–21 Uhr */
+.mk-raster-zeit { --mk-sp: var(--mk-spalten, 7); overflow-x: auto; }
+.mk-rkopf, .mk-rganz, .mk-rkoerper { display: grid; grid-template-columns: 34px repeat(var(--mk-sp), minmax(0, 1fr)); }
+.mk-rkopf button { border: 0; background: transparent; font: inherit; font-size: .76rem; color: var(--muted); padding: 4px 0; cursor: pointer; }
+.mk-rkopf button b { display: block; font-size: 1.05rem; color: var(--ink); border-radius: 8px; width: 30px; margin: 2px auto 0; }
+.mk-rkopf button.heute b { background: #0c79d8; color: #fff; }
+.mk-rkopf button.gewaehlt { background: var(--blue-soft); border-radius: 8px; }
+.mk-rkopf button.so, .mk-rkopf button.so b { color: #b42318; }
+.mk-rganz { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); grid-auto-rows: 18px; row-gap: 3px; padding: 4px 0; min-height: 28px; }
+.mk-rlabel { grid-row: 1 / span 4; grid-column: 1; font-size: .66rem; color: var(--muted); align-self: center; }
+.mk-rkoerper { position: relative; }
+.mk-stunden { display: grid; grid-auto-rows: 44px; }
+.mk-stunden span { border-top: 1px dashed #e3eaf0; font-size: .66rem; color: var(--muted); text-align: right; padding-right: 4px; }
+.mk-spalte { position: relative; border-left: 1px solid var(--line); }
+.mk-block { position: absolute; left: 3px; right: 3px; border: 0; border-radius: 6px; color: #fff; font: inherit; font-size: .76rem; line-height: 1.25; padding: 3px 6px; text-align: left; overflow: hidden; cursor: pointer; }
+.mk-block span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-block small { display: block; opacity: .85; font-size: .68rem; }
+.mk-jetzt { position: absolute; left: 0; right: 0; height: 2px; background: #b42318; z-index: 1; }
+@container mk (max-width: 600px) {
+  .mk-block { font-size: 0; padding: 0; left: 25%; right: 25%; border-radius: 4px; }
+  .mk-block small { display: none; }
+  .mk-rganz { grid-auto-rows: 6px; }
+  .mk-rganz .mk-balken { font-size: 0; padding: 0; height: 6px; margin: 0 2px; }
+}
+/* Jahr */
+.mk-jahr { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.mk-jm { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.mk-jm:hover { background: var(--blue-soft); }
+.mk-jm b { color: var(--navy); font-size: .9rem; }
+.mk-jraster { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; font-size: .68rem; text-align: center; font-variant-numeric: tabular-nums; }
+.mk-jraster span { position: relative; padding: 2px 0 5px; }
+.mk-jraster span.so { color: #b42318; }
+.mk-jraster span.heute { background: #0c79d8; color: #fff; border-radius: 5px; }
+.mk-jraster span i { position: absolute; left: 25%; right: 25%; bottom: 1px; height: 3px; border-radius: 2px; }
+/* Liste des Zeitraums: rollt in sich, Farbstreifen links */
+.mk-zeitraum { max-height: 360px; overflow: auto; padding-right: 2px; }
+.mk-liste li[style] { border-left: 6px solid var(--mk-farbe); }
+.mk-liste li.mk-am-tag { box-shadow: 0 0 0 2px #0c79d8; }
+.mk-umfang { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.mk-tag-kopf { flex-wrap: wrap; }
+/* Vollbild: Kalender oben groß, Liste unten lesbar und rollbar; Esc oder derselbe Knopf schließt */
+body.mk-voll-an { overflow: hidden; }
+.mein-kalender.mk-voll { position: fixed; inset: 0; z-index: 1000; margin: 0; border-radius: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.mk-voll > .card-heading, .mk-voll > .glocken-einstellung { display: none; }
+.mk-voll .mk-monat { flex: 3; min-height: 0; overflow: auto; }
+.mk-voll .mk-tagesliste { flex: 2; min-height: 0; display: flex; flex-direction: column; margin-top: 0; }
+.mk-voll .mk-zeitraum { max-height: none; flex: 1; min-height: 0; }
+.mk-voll .mk-wochen-monat .mk-balkenzeile, .mk-voll .mk-balkenzeile { grid-auto-rows: 18px; }
+.mk-voll .mk-wochen-monat .mk-balken, .mk-voll .mk-balken { font-size: .74rem; line-height: 18px; height: 18px; padding: 0 5px; }
+.mk-voll .mk-wochen-monat .mk-punkt { display: none; }
+.mk-voll .mk-block { font-size: .84rem; left: 3px; right: 3px; padding: 3px 6px; }
+.mk-voll .mk-block span { white-space: normal; }
+.mk-voll .mk-block small { display: block; }
+/* Farbwahl: 20 Punkte in zwei vollen Reihen über die ganze Breite */
+.mk-farben { display: grid; gap: 6px 0; justify-items: center; padding: 2px 0; }
+.mk-fpunkt { width: 20px; height: 20px; padding: 0; border-radius: 99px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.mk-fpunkt.an { box-shadow: 0 0 0 2px var(--ink); }
+.mk-von-bis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mk-von-bis label { display: grid; gap: 4px; }
+.mk-kopf-knoepfe { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mk-kopf-knoepfe .button small { font-weight: 400; color: var(--muted); }
+/* Einrichten-Leiste (Plan 02.12.2026 P9, Vorbild Private Akte): rot = fehlt, grün = läuft, grau = nicht nötig; seitlich zu schieben. */
+.einr { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 2px; margin-bottom: 8px; scrollbar-width: none; }
+.einr::-webkit-scrollbar { display: none; }
+.einr-k { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 13px; border-radius: 999px; font: inherit; font-weight: 700; font-size: .82rem; white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  border: 1px solid color-mix(in srgb, #b42318 50%, transparent); color: #b42318; background: color-mix(in srgb, #b42318 9%, #fff); }
+.einr-k[data-stand="gruen"] { border-color: color-mix(in srgb, #1f7a4d 50%, transparent); color: #1f7a4d; background: color-mix(in srgb, #1f7a4d 10%, #fff); }
+.einr-k[data-stand="grau"] { border-color: var(--line); color: var(--muted); background: color-mix(in srgb, var(--muted) 8%, #fff); font-weight: 500; }
+.einr-bereit { margin: 4px 0 8px; padding: 6px 12px; border-radius: 999px; display: inline-flex; font-weight: 700; font-size: .82rem; color: #1f7a4d; background: color-mix(in srgb, #1f7a4d 10%, #fff); }

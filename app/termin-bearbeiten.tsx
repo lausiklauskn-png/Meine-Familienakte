@@ -8,6 +8,8 @@ import { ErinnerungsChips, KalenderAuswahl, kalenderZiel, useKalenderEinst, type
 import { updateLocalScheduleTermin } from "./local-vault";
 import { ErinnerungLoeschen } from "./loesch-knopf";
 import { VoiceInput } from "./ui-controls";
+import { FarbWahl } from "./farb-wahl";
+import { plusTage } from "../lib/kalender-ansicht";
 
 /**
  * Termin einer Aufgabe oder Frist an Ort und Stelle ändern (Klaus 2026-11-05: „Erinnerung sehen, bearbeiten, speichern“,
@@ -23,6 +25,10 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
   const [titel, setTitel] = useState(d.title || "");
   const [datum, setDatum] = useState(nurErinnerung ? String(d.remindAt || "").slice(0, 10) : d.dueAt || "");
   const [zeit, setZeit] = useState(nurErinnerung ? String(d.remindAt || "").slice(11, 16) : k.dueTime || "");
+  // „von – bis“ und Farbe (Klaus 02.12.2026); „bis“ rückt beim Verschieben des Tags mit.
+  const [bisT, setBisT] = useState(k.bisTag || "");
+  const [ende, setEnde] = useState(k.endeZeit || "");
+  const [farbe, setFarbe] = useState<string | null>(k.farbe || null);
   // Gezeigt wird, was gilt (eigene Zeiten, sonst die Vorgabe – auch das Erinnerungsdatum steht hier als eigener Chip, U7).
   const [anfang] = useState(() => ({ wahl: k.erinnerungen || kalender?.erinnerungen || ERINNERUNG_VORGABE, imKalender: k.kalenderEintragen === true, kal: k.kalenderWahl || null }));
   const [wahl, setWahl] = useState<ErinnerungsWahl[]>(anfang.wahl);
@@ -30,7 +36,7 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
   const [imKalender, setImKalender] = useState(anfang.imKalender);
   const [kalenderGetippt, setKalenderGetippt] = useState(false);
   // U7: Tag verschoben – eigene Erinnerungszeiten ziehen sichtbar mit.
-  const tagSetzen = (neu: string) => { if (!nurErinnerung && datum && /^\d{4}-\d{2}-\d{2}$/.test(neu)) setWahl((w) => erinnerungenVerschieben(w, tageZwischen(datum, neu))); setDatum(neu); };
+  const tagSetzen = (neu: string) => { if (!nurErinnerung && datum && /^\d{4}-\d{2}-\d{2}$/.test(neu)) { const n = tageZwischen(datum, neu); setWahl((w) => erinnerungenVerschieben(w, n)); if (bisT) setBisT(plusTage(bisT, n)); } setDatum(neu); };
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState("");
   const speichern = async () => {
@@ -40,6 +46,7 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
       const gleich = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
       await updateLocalScheduleTermin(vaultHandle, record.id, nurErinnerung ? { title: titel, dueAt: datum, dueTime: zeit || null } : {
         title: titel, dueAt: datum, dueTime: zeit || null,
+        bisTag: bisT && bisT > datum ? bisT : null, endeZeit: ende || null, farbe,
         ...(gleich(wahl, anfang.wahl) ? {} : { erinnerungen: wahl }),
         ...(gleich(kal, anfang.kal) ? {} : { kalenderWahl: kal }),
         ...(kalenderGetippt && imKalender !== anfang.imKalender ? { kalenderEintragen: imKalender } : {}),
@@ -56,7 +63,10 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
         <label className="memory-erinnern-titel"><span>Woran erinnern</span><VoiceInput value={titel} onValueChange={setTitel} speechLabel="Titel" data-tb-titel/></label>
         <label><span>Tag</span><DatumFeld value={datum} required onChange={(e) => tagSetzen(e.target.value)} data-tb-tag/></label>
         <label><span>Uhrzeit</span><DatumFeld art="time" value={zeit} onChange={(e) => setZeit(e.target.value)} data-tb-uhr/></label>
-        {!nurErinnerung && <><button type="button" className={`memory-erinnern-kalender kalender-ampel ${kalender && imKalender ? "gruen" : "rot"}`} onClick={() => { if (!kalender) { onZu(); window.dispatchEvent(new Event(KALENDER_OEFFNEN)); } else { setKalenderGetippt(true); setImKalender((x) => !x); } }} data-tb-kalender={kalender ? (imKalender ? "an" : "aus") : "keiner"}>
+        {!nurErinnerung && <>
+        <label><span>Bis Tag (mehrere Tage)</span><DatumFeld value={bisT} min={datum ? plusTage(datum, 1) : undefined} onChange={(e) => setBisT(e.target.value)} data-tb-bis/></label>
+        <label><span>Bis Uhrzeit</span><DatumFeld art="time" value={ende} onChange={(e) => setEnde(e.target.value)} data-tb-ende/></label>
+        <div className="memory-erinnern-titel"><span className="muted">Farbe</span><FarbWahl wert={farbe} onChange={(f) => setFarbe(f === farbe ? null : f)}/></div><button type="button" className={`memory-erinnern-kalender kalender-ampel ${kalender && imKalender ? "gruen" : "rot"}`} onClick={() => { if (!kalender) { onZu(); window.dispatchEvent(new Event(KALENDER_OEFFNEN)); } else { setKalenderGetippt(true); setImKalender((x) => !x); } }} data-tb-kalender={kalender ? (imKalender ? "an" : "aus") : "keiner"}>
           {kalender && imKalender ? <CalendarCheck size={18}/> : <CalendarX size={18}/>}<span><strong>{!kalender ? "Kein Kalender verbunden" : imKalender ? "In den Kalender" : "Nicht in den Kalender"}</strong><small>{!kalender ? "tippen zum Verbinden" : imKalender ? `${kalenderZiel(kalender)} – tippen zum Abwählen` : "tippen, um einzutragen"}</small></span>
         </button>
         {kalender && imKalender && <KalenderAuswahl einst={kalender} wert={kal} onChange={setKal}/>}
