@@ -105,6 +105,7 @@ import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
 import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte, klappOffen, klappSetzen } from "./klapp-karte";
 import { NACH_ORDNEN, ordnenEinrichten, useReihe } from "./ordnen";
+import { useMailNeu } from "./mail-neu";
 import { BEREICHE_SORT, bereicheOrdnen, istBereichSort, type BereichSort } from "../lib/bereiche-ordnen";
 import { readIntakeMetadata } from "../lib/document-intake-metadata";
 import { PersonenAnsicht, personVorwaehlen } from "./personen-ansicht";
@@ -2337,6 +2338,7 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName: _o
   const bereiche = bereicheOrdnen([...objectAreas.filter((a) => a.id !== "inbox").map((a) => ({ key: a.id, titel: a.title, Icon: a.Icon, zahl: null as number | null, frist: null as string | null, zuletzt: null as string | null, los: () => onGo(a.id) })),
     ...personalLifeAreas.map((a) => ({ key: `p-${a.name}`, titel: a.name, Icon: FolderHeart, zahl: a.documentCount as number | null, frist: bereichDaten.frist.get(a.name) || null, zuletzt: bereichDaten.zuletzt.get(a.name) || null, los: () => onOpenLifeArea(a.name) }))], bereichSort, eigeneBereiche);
   const startReihe = useReihe("start", ["ak", "bereiche"]);
+  const mailNeu = useMailNeu();
   const akReihe = useReihe("ak", ["kal", "mail", "eingang", "unt"]);
   const offeneTermine = useMemo(() => familyRecords.filter((rec) => ["deadline", "task"].includes(rec.recordType) && !["erledigt", "archiviert", "zurückgestellt"].includes(rec.status) && /^\d{4}-\d{2}-\d{2}/.test(String((rec.data as { dueAt?: string }).dueAt || "")))
     .map((rec) => ({ id: rec.id, art: rec.recordType, tag: String((rec.data as { dueAt: string }).dueAt).slice(0, 10), titel: String((rec.data as { title?: string }).title || "") })).sort((a, b) => a.tag.localeCompare(b.tag)), [familyRecords]);
@@ -2350,7 +2352,7 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName: _o
       {/* Plan 02.12.2026 Punkt 5 (Vorbild Aktenschrank der Privaten Akte): Kästen statt Zahlenband und schneller Wege; lange drücken = ziehen. */}
       <div className="ak-reihe" data-zieh-gruppe="ak">{akReihe.map((k) => k === "kal"
         ? <button type="button" key={k} className={`ak-z${termineAuf ? " auf" : ""}`} aria-expanded={termineAuf} onClick={() => termineUmschalten()} data-zieh="kal" data-ak="kal"><b>Termine & Fristen</b><small>{faelligJetzt ? <span className="rot">{faelligJetzt} fällig</span> : "nichts fällig"}</small><em>{offeneTermine.length}</em><i className="ak-pfeil" aria-hidden="true">{termineAuf ? "▾" : "▸"}</i></button>
-        : k === "mail" ? <button type="button" key={k} className="ak-z" onClick={() => schnell?.postfach()} data-zieh="mail" data-ak="mail"><b>E-Mails</b><small>alle Postfächer</small><em/><i className="ak-pfeil" aria-hidden="true">›</i></button>
+        : k === "mail" ? <button type="button" key={k} className="ak-z" onClick={() => schnell?.postfach()} data-zieh="mail" data-ak="mail"><b>E-Mails</b><small>alle Postfächer</small><em data-ak-mail-neu>{mailNeu === null ? "" : `${mailNeu} neu`}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>
         : k === "eingang" ? <button type="button" key={k} className="ak-z" onClick={() => onGo("inbox")} data-zieh="eingang" data-ak="eingang"><b>Eingang</b><small>noch nicht abgelegt</small><em>{incomingFiles.length + eingangZahl}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>
         : <button type="button" key={k} className="ak-z" onClick={() => onGo("documents")} data-zieh="unt" data-ak="unt"><b>Unterlagen</b><small>in der Akte</small><em>{localDocuments.filter((d) => !d.aussortiert).length + documents.length}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>)}</div>
       {termineAuf && <div className="ak-auf ak-termine" data-ak-termine>{offeneTermine.length ? <>{offeneTermine.map((t) => <button type="button" key={t.id} className={`ak-zeile${t.tag < heuteTag ? " vorbei" : ""}`} onClick={() => oeffne(t.art, t.id)} data-ak-termin={t.id} data-ak-art={t.art}><span className="ak-datum">{new Date(`${t.tag}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</span><span className="ak-titel">{t.titel}</span><ChevronRight size={14}/></button>)}

@@ -80,3 +80,10 @@ Brief `docs/BRIEF_SITZUNG_2026-12-03_FAMILIENAKTE-VEREINFACHEN.md`, Vorbild die 
 **Vermerk Klaus 02.12.2026 abends:** Als Erstes die Private Akte wegen der eigenen Kopfleiste (Plan Punkt 10, dort Punkt 10 „Leiste oben selbst
 einrichten“) prüfen und einen Entwurf machen – Klaus will sehen, was Claude sich dabei gedacht hat. Stand Private Akte (`main` @ `c32b455`): nur
 geplant („Vorschau zuerst“), nicht gebaut, keine Vorschau. Entwurf der Familienakte: `docs/vorschau/kopfleiste-2026-12-03.html` (nicht gebaut).
+
+**Abgleich mit der Privaten Akte, Zweig `ccr-9c318bd5-kltcn0` (02.12. spät, noch nicht auf main/ausgegeben):** dort gebaut P10 Leiste selbst einrichten
+(`pa_leiste_v1`, Überlauf hinter ⋯, „Leiste zurücksetzen“ nur nach eigener Änderung), P4 „E-Mails n neu“, P5/P7 Tagebuch/Kalender-Kästen, P1 Backup
+mit den Bausteinen dieses Klons. **Übernommen (Claude entschieden):** „n neu“ am Kasten E-Mails (`app/mail-neu.ts`, gleiche Regel: ProMail, INBOX,
+höchstens alle 15 Min., ohne Internet keine Zahl). Der Kopfleisten-Entwurf folgt ihrem Verhalten. **Für die Private Akte von hier:** Kalender
+(Ansichten, von–bis, Farben, Vollbild, `meinKalenderOeffnen(…, true)`) und die Frage beim Schließen unter Windows (`onCloseRequested` in JS mit Recht
+`core:window:allow-destroy` – keine Rust-Änderung nötig).
