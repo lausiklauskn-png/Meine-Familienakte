@@ -24,7 +24,9 @@ import { ANSICHTEN, bisTag, farbWert, imRaum, istAnsicht, kw, montagVon, plusTag
 export const MEIN_KALENDER_OEFFNEN = "familienakte:mein-kalender";
 /** id: Eintrag aufklappen und kurz markieren (U14, z. B. „Ansehen“ an der App-Glocke). */
 /** `alle`: Liste aller offenen Einträge statt des Zeitraums (Sprung aus „Alle … im Kalender ansehen“, Plan Private Akte 15b). */
-export function meinKalenderOeffnen(tag?: string, id?: string, alle = false) { window.dispatchEvent(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: { tag, id, alle } })); }
+// Ein Sprung, der vor dem Aufbau des Kalenders kommt (Seitenwechsel), wird gemerkt und beim Aufbau nachgeholt – kein Zeitgeber nötig.
+let wartend: { tag?: string; id?: string; alle?: boolean } | null = null;
+export function meinKalenderOeffnen(tag?: string, id?: string, alle = false) { wartend = { tag, id, alle }; window.dispatchEvent(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: { tag, id, alle } })); }
 
 const HILFE = "• Alle offenen Fristen und Aufgaben nach Tag, mit Uhrzeit und Erinnerung.\n• Tag antippen, „+ Eintrag“: Titel einsprechen oder tippen, Uhrzeit, Erinnerung.\n• ✓: erledigt (mit „Rückgängig“). Stift: Tag, Uhrzeit, Erinnerung oder Kalender ändern.\n• Die Erinnerung gehört zur Aufgabe: eine Zeile je Aufgabe, mit allen Erinnerungszeiten.\n• Ist ein Kalender verbunden, stehen die Einträge auch dort und erinnern über das Handy.\n• App-Glocke: ab Werk an, solange kein Kalender verbunden ist; geht beim Speichern einer Erinnerung von selbst an. Läutet in der App; in der Android-App kommt zusätzlich eine Benachrichtigung, auch wenn die App zu ist (Android kann sie um einige Minuten verschieben).\n• Ausschalten: Knopf „App-Glocke an“ antippen.";
 const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -61,7 +63,8 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   onRefresh: () => Promise<void>; onNotice: (n: { kind: "success" | "error"; text: string }) => void;
 }) {
   const heute = tagSchluessel(new Date());
-  const [tag, setTag] = useState(heute);
+  // Ein gemerkter Sprung gilt auch, wenn der Kalender gleich danach neu aufgebaut wird.
+  const [tag, setTag] = useState(() => wartend?.tag && /^\d{4}-\d{2}-\d{2}$/.test(wartend.tag) ? wartend.tag : heute);
   const letzterTagebuch = useMemo(() => { const t = records.filter((r) => isMemoryRecord(r) && r.status !== "archiviert").map((r) => memoryData(r)?.eventAt || "").filter(Boolean).sort().pop(); return t ? new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : ""; }, [records]);
   const [ansicht, setAnsichtRoh] = useState<Ansicht>(ansichtLesen);
   const setAnsicht = (a: Ansicht) => { setAnsichtRoh(a); try { localStorage.setItem(ANSICHT_SPEICHER, a); } catch { /* gilt dann nur jetzt */ } };
@@ -69,7 +72,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   useEffect(() => { if (!voll) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setVoll(false); }; window.addEventListener("keydown", esc); document.body.classList.add("mk-voll-an"); return () => { window.removeEventListener("keydown", esc); document.body.classList.remove("mk-voll-an"); }; }, [voll]);
   const [bearbeiten, setBearbeiten] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
-  const [offen, setOffen] = useState<string | null>(null); // Auge: ganzer Eintrag
+  const [offen, setOffen] = useState<string | null>(() => wartend?.id || null); // Auge: ganzer Eintrag
   const kalenderEinst = useKalenderEinst();
   const [busy, setBusy] = useState(false);
   const [erledigt, setErledigt] = useState<{ id: string; titel: string } | null>(null);
@@ -91,18 +94,19 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const spannen = useMemo(() => alle.map((e) => ({ ...e, id: e.record.id, von: e.tag })), [alle]);
   const amTagZahl = (t: string) => spannen.filter((e) => imRaum(e, t, t)).length;
   useEffect(() => {
-    const auf = (ev: Event) => { klappOeffnen("kalender"); const { tag: t, id, alle: allesOffen } = (ev as CustomEvent<{ tag?: string; id?: string; alle?: boolean }>).detail || {}; if (t && /^\d{4}-\d{2}-\d{2}$/.test(t)) setTag(t);
+    const auf = (ev: Event) => { window.setTimeout(() => { wartend = null; }, 3000); klappOeffnen("kalender"); const { tag: t, id, alle: allesOffen } = (ev as CustomEvent<{ tag?: string; id?: string; alle?: boolean }>).detail || {}; if (t && /^\d{4}-\d{2}-\d{2}$/.test(t)) setTag(t);
       setAlleZeigen(allesOffen === true);
       if (id) setOffen(id);
       // Gemeinsamer Sprungweg: im nächsten Bild zum Eintrag (sonst zum Kalender), einmal hin und markieren.
       window.requestAnimationFrame(() => { const el = id ? box.current?.querySelector<HTMLElement>(`[data-mk-eintrag="${CSS.escape(id)}"]`) : null; hierZumZiel(el || box.current); }); };
     window.addEventListener(MEIN_KALENDER_OEFFNEN, auf);
+    if (wartend) auf(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: wartend }));
     // Erst wenn der Kalender zuhört, darf ein Sprung „Mein Kalender öffnen“ auslösen.
     if (box.current) box.current.dataset.mkBereit = "ja";
     return () => window.removeEventListener(MEIN_KALENDER_OEFFNEN, auf);
   }, []);
   const [von, bis] = zeitraum(ansicht, tag);
-  const [alleZeigen, setAlleZeigen] = useState(false);
+  const [alleZeigen, setAlleZeigen] = useState(() => wartend?.alle === true);
   const imZeitraum = spannen.filter((e) => imRaum(e, von, bis));
   const liste = alleZeigen ? spannen : imZeitraum;
   const ueberfaellig = alle.filter((e) => e.bis < heute && !imRaum({ von: e.tag, bis: e.bis, id: "" }, von, bis)); // U15: Versäumtes nicht nur in der Fristenliste
