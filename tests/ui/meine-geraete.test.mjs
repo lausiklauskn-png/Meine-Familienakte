@@ -8,6 +8,7 @@ const app = await startApp();
 const browser = await launchBrowser();
 try {
   const context = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" });
+  await context.addInitScript("try{localStorage.setItem('familienakte-abgleich-zeigen','an')}catch{}");
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: app.base });
   const page = await context.newPage(); page.setDefaultTimeout(20000); const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);

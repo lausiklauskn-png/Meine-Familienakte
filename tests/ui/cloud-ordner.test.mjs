@@ -31,7 +31,7 @@ try {
   await schreiben("Familienakte-Paket_Galaxy_2026-11-11-10-00.fav", "kein echtes Paket");
 
   await step("Kasten „Cloud-Ordner hereinholen“ eigenständig, ein Hauptknopf, Erklärung hinter dem „?“", async () => {
-    await footer(page, "Sicherheitscenter"); await karte.waitFor();
+    await footer(page, "Eingangszentrale"); await karte.waitFor();
     return soll(await karte.locator(".button.primary").count() === 1 && /Noch kein Cloud-Ordner/.test(await karte.innerText()) && await karte.locator("[aria-label='Cloud-Ordner hereinholen erklären']").count() === 1, await karte.innerText());
   });
   await step("Ordner wählen: zwei Dateien aus Unterordnern als Kopie in die Eingangszentrale, Herkunft dabei; Verstecktes und eigene Sicherungen übergangen", async () => {

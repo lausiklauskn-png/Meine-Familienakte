@@ -12,6 +12,7 @@ const browser = await launchBrowser();
 try {
   // Web-App am Handy: keine Ordnerwahl des Browsers (wie Chrome auf Android), kein natives Ordner-Plugin.
   const handy = await browser.newContext(HANDY);
+  await handy.addInitScript("try{localStorage.setItem('familienakte-abgleich-zeigen','an')}catch{}");
   await handy.addInitScript(() => { try { delete window.showDirectoryPicker; } catch { /* */ } Object.defineProperty(window, "showDirectoryPicker", { value: undefined, configurable: true }); });
   const page = await handy.newPage(); page.setDefaultTimeout(15000);
   const errors = collectErrors(page);
@@ -77,7 +78,7 @@ try {
   await step("Handy: keine Seitenfehler", async () => soll(!errors.length, errors.join(" | ")));
 
   // Gegenprobe am PC (Chrome mit Ordnerwahl): dieselben Knöpfe sind bedienbar.
-  const pc = await (await browser.newContext(DESKTOP)).newPage(); pc.setDefaultTimeout(15000);
+  const pcCtx = await browser.newContext(DESKTOP); await pcCtx.addInitScript("try{localStorage.setItem('familienakte-abgleich-zeigen','an')}catch{}"); const pc = await pcCtx.newPage(); pc.setDefaultTimeout(15000);
   await pc.goto(app.base, { waitUntil: "networkidle" }); await ready(pc);
   await footer(pc, "Sicherheitscenter");
   await step("PC mit Ordnerwahl: Wiederherstellung testen, Einlesen und Export sind bedienbar, kein Sperrhinweis", async () => {

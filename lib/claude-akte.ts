@@ -14,10 +14,20 @@ import type { CentralIntakeQueueItem } from "./central-intake.ts";
 export type AkteDokument = { id: string; originalName: string; titel?: string | null; category?: string | null; documentDate?: string | null; addedAt?: string | null; notes?: string | null; textAuszug?: string | null; aussortiert?: unknown };
 
 export const GESUNDHEIT_BEREICH = "Gesundheit & Pflege";
-export const GESUNDHEIT_GRUND = "Gesundheit: gesperrt, bis die Person es für diesen Auftrag freigibt";
+export const GESUNDHEIT_GRUND = "Gesundheit: gesperrt – „Gesundheit verdecken“ ist an; die Person kann es im Fenster ausschalten";
 export const dokumentTitel = (d: AkteDokument) => (d.titel && d.titel.trim()) || d.originalName;
-export const istGesundheit = (d: AkteDokument) => d.category === GESUNDHEIT_BEREICH || isSensitiveHealthText(d.originalName, d.titel, d.category, d.notes);
-const eintragGesundheit = (r: FamilyRecordUnion) => isSensitiveHealthText(cockpitRecordLabel(r), r.notes, r.source) || (r.recordType === "event" && Boolean((r.data as { sensitive?: boolean }).sensitive));
+/** Klaus 02.12.2026: keine Rückfrage mehr je Auftrag („Die Sperre ergibt keinen Sinn“), sondern ein Schalter im ✦-Fenster:
+ *  „Gesundheit verdecken“ – ab Werk an (Gesundheit geht nicht an die KI), ein Tipp schaltet ihn aus (dann geht sie wie alles andere nur
+ *  durch die Maske). Gemerkt je Gerät. Ohne Speicher (Proben in Node) gilt „an“. */
+export const GESUNDHEIT_SCHALTER = "familienakte-ki-gesundheit-v1";
+export function gesundheitVerdecken(): boolean {
+  try { return (globalThis as { localStorage?: Storage }).localStorage?.getItem(GESUNDHEIT_SCHALTER) !== "frei"; } catch { return true; }
+}
+export function gesundheitVerdeckenSetzen(an: boolean) {
+  try { (globalThis as { localStorage?: Storage }).localStorage?.setItem(GESUNDHEIT_SCHALTER, an ? "an" : "frei"); } catch { /* nur Sitzung */ }
+}
+export const istGesundheit = (d: AkteDokument) => gesundheitVerdecken() && (d.category === GESUNDHEIT_BEREICH || isSensitiveHealthText(d.originalName, d.titel, d.category, d.notes));
+const eintragGesundheit = (r: FamilyRecordUnion) => gesundheitVerdecken() && (isSensitiveHealthText(cockpitRecordLabel(r), r.notes, r.source) || (r.recordType === "event" && Boolean((r.data as { sensitive?: boolean }).sensitive)));
 
 /** Schleuse beim Lesen einer Unterlage: nur was der Prüfkern als „sauber“ meldet, darf hinaus. Rückgabe: Grund der Sperre oder null.
  *  Alles Unbekannte gilt als ungeprüft (im Zweifel bleibt die Unterlage hier). */
@@ -132,7 +142,7 @@ export function akteUebersicht(dokumente: AkteDokument[], records: FamilyRecordU
   const sichtbar = termine.filter((t) => !eintragGesundheit(t.r));
   const zeilen = [
     `Unterlagen: ${offen.length}`,
-    `Bereiche: ${[...bereiche.entries()].sort((a, b) => b[1] - a[1]).map(([b, n]) => `${b} (${n}${b === GESUNDHEIT_BEREICH ? ", gesperrt" : ""})`).join(", ") || "keine"}`,
+    `Bereiche: ${[...bereiche.entries()].sort((a, b) => b[1] - a[1]).map(([b, n]) => `${b} (${n}${b === GESUNDHEIT_BEREICH && gesundheitVerdecken() ? ", gesperrt" : ""})`).join(", ") || "keine"}`,
     `Personen: ${namen("person")}`,
     `Stellen und Firmen: ${namen("organisation")}`,
     `Laufende Vorgänge: ${von("case").filter((r) => r.status !== "erledigt" && !eintragGesundheit(r)).map((r) => cockpitRecordLabel(r)).slice(0, 30).join(", ") || "keine"}`,
@@ -195,8 +205,8 @@ export const POST_ZEIGEN = 20, POST_AUSZUG = 300;
 export const POST_GESPERRT = "Gesundheit oder besonders geschützt: wird hier nicht gezeigt";
 export const postWartet = (e: PostEingang) => !e.savedDocumentId && e.status !== "Übernommen" && e.status !== "Nicht übernommen";
 export const postTitel = (e: PostEingang) => (e.analysis?.title && e.analysis.title.trim()) || e.file.name;
-export const postGeschuetzt = (e: PostEingang) => e.analysis?.plan.privacyClass === "besonders geschützt" || e.analysis?.plan.lifeArea === GESUNDHEIT_BEREICH
-  || isSensitiveHealthText(e.file.name, e.analysis?.title, e.analysis?.plan.category, e.analysis?.email?.subject);
+export const postGeschuetzt = (e: PostEingang) => gesundheitVerdecken() && (e.analysis?.plan.privacyClass === "besonders geschützt" || e.analysis?.plan.lifeArea === GESUNDHEIT_BEREICH
+  || isSensitiveHealthText(e.file.name, e.analysis?.title, e.analysis?.plan.category, e.analysis?.email?.subject));
 
 /** Werkzeug post_nachsehen. `fach`: Zahl der Übergaben anderer Apps, die im Pro-Tresor noch nicht abgeholt sind; null = nicht lesbar. */
 export function postNachsehen(eingang: PostEingang[], kennungen: Kennungen, bereiche: string[], fach: number | null): WerkzeugErgebnis {
@@ -273,7 +283,7 @@ export class MailMerker {
 }
 const tagZeit = (ms: number) => { const d = new Date(ms); return Number.isFinite(ms) && ms > 0 ? `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}` : ""; };
 export const mailAdresse = (von: string) => (/<([^<>\s]+@[^<>\s]+)>/.exec(von)?.[1] || /[^\s<>,;"]+@[^\s<>,;"]+/.exec(von)?.[0] || "").trim();
-export const mailGesundheit = (z: MailZeile) => isSensitiveHealthText(z.betreff, z.von);
+export const mailGesundheit = (z: MailZeile) => gesundheitVerdecken() && isSensitiveHealthText(z.betreff, z.von);
 
 /** Werkzeug mail_suchen: alle Wörter müssen in Absender oder Betreff stehen; sonst zählen Mails mit einem Teil der Wörter. Neueste zuerst. */
 export function mailTreffer(zeilen: MailZeile[], frage: string, merker: MailMerker): WerkzeugErgebnis {
