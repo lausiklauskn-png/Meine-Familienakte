@@ -206,7 +206,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             return new JSObject().put("ok", true).put("entfernt", n);
         });
     }
-    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("Familienakte_Vollsicherung_[0-9TZ-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?");
+    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?");
     static final String MARKE = "Zweiter_Ort.json";
     private static int baumLoeschen(Ablage a, String pfad, int tiefe) throws IOException {
         if (tiefe > 12) throw new IOException("FA_NICHT_ERLAUBT");

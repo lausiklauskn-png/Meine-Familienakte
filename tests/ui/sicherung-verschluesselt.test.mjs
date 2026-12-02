@@ -71,11 +71,25 @@ try {
       && r.namen.includes("Familienakte_Register.fav") && r.namen.includes("Vollsicherung_Manifest.fav") && !r.namen.includes("Familienakte_Register.json") && r.namen.some((n) => /\.apk$/.test(n)), r);
     return `${r.fav} Geheimdateien · daneben ${r.namen.join(", ")}`;
   });
-  await step("„Wiederherstellung testen“ sagt ehrlich, dass es das für verschlüsselte Sicherungen nicht gibt", async () => {
+  // Gerätetest 02.12.2026: „Wiederherstellung testen“ liest auch die verschlüsselte Sicherung (Passwort) – ohne Testordner,
+  // aus dem gemerkten Sicherungsordner – und das Ergebnis bleibt am Knopf stehen, mit „Letzter Test: … – erfolgreich“.
+  await step("„Wiederherstellung testen“: Passwort, dann bleibt „… ist lesbar – n Unterlagen, n Personen“ am Knopf stehen", async () => {
+    await page.evaluate(() => { window.__ordner.festerToken = window.__ordner.letzter; });
+    const gewaehltVorher = await page.evaluate(() => window.__ordner.gewaehlt.length);
     await page.locator("button", { hasText: "Wiederherstellung testen" }).click();
-    await page.waitForFunction(() => /gibt es dafür nicht/.test([...document.querySelectorAll("[aria-live], .notice")].map((e) => e.textContent).join(" ")), null, { timeout: 20000 });
-    const m = (await page.locator("[aria-live], .notice").allInnerTexts()).join(" ");
-    return soll(/Wiederherstellung testen“ gibt es dafür nicht/.test(m), m.slice(0, 200)) && m.match(/Diese Sicherung[^.]*\./)?.[0];
+    const pw = page.locator("[data-sicherung-passwort-dialog]"); await pw.waitFor({ timeout: 30000 });
+    await pw.locator("[data-zugang-wert]").fill(PASSWORT); await pw.locator("[data-zugang-los]").click();
+    const m = page.locator('[data-pruef="test"] [data-pruef-meldung]'); await m.waitFor({ timeout: 120000 });
+    const text = await m.innerText(), art = await m.getAttribute("data-pruef-meldung");
+    const letzte = await page.locator('[data-pruef="test"] [data-pruef-letzte]').innerText();
+    const gewaehltNach = await page.evaluate(() => window.__ordner.gewaehlt.length);
+    await page.evaluate(() => { window.__ordner.festerToken = null; });
+    await page.waitForTimeout(4000);
+    const nochDa = await m.isVisible();
+    soll(art === "ok" && /ist lesbar – \d+ Unterlagen?, \d+ Person/.test(text) && /Letzter Test: .* – erfolgreich/.test(letzte) && nochDa && gewaehltNach === gewaehltVorher, { art, text, letzte, nochDa, gewaehltVorher, gewaehltNach });
+    await page.locator('[data-pruef="test"] .pruef-zu').click();
+    soll(await page.locator('[data-pruef="test"] [data-pruef-meldung]').count() === 0 && await page.locator('[data-pruef="test"] [data-pruef-letzte]').count() === 1, "Schließen nahm die Zeile „Letzter Test“ mit oder ließ die Meldung stehen");
+    return `${text.slice(0, 120)} · ${letzte} · ohne Ordnerwahl`;
   });
   await step("Akte leeren; Einlesen fragt nach dem Passwort; falsch → Meldung, nichts geschrieben", async () => {
     await page.evaluate(async () => { const f = window.__vaultFixture; await (await navigator.storage.getDirectory()).removeEntry(f.BROWSER_VAULT_NAME, { recursive: true }); });
@@ -84,6 +98,9 @@ try {
     await page.evaluate((d) => window.__ordnerEinsetzen(d, "T2"), sicherung);
     await footer(page, "Sicherheitscenter");
     await page.locator("[data-sicherung-einlesen-knopf]").click();
+    const frage = page.locator(".page-dialog"); await frage.waitFor({ timeout: 10000 });
+    soll(/Diesen Ordner verwenden/.test(await frage.innerText()) && /nur gelesen/.test(await frage.innerText()), "Vorab-Satz zum Einlesen fehlt");
+    await frage.locator('button[type="submit"]').click();
     const pw = page.locator("[data-sicherung-passwort-dialog]"); await pw.waitFor({ timeout: 30000 });
     await pw.locator("[data-zugang-wert]").fill("Falsches-Passwort-1"); await pw.locator("[data-zugang-los]").click();
     await pw.locator("[data-zugang-fehler]").waitFor({ timeout: 30000 });
@@ -111,6 +128,7 @@ try {
   });
   await step("Nochmal einlesen mit dem Notfallschlüssel (klein geschrieben): öffnet, volle Akte → nichts zusammenzuführen", async () => {
     await page.locator("[data-sicherung-einlesen-knopf]").click();
+    await page.locator('.page-dialog button[type="submit"]').click();
     const pw = page.locator("[data-sicherung-passwort-dialog]"); await pw.waitFor({ timeout: 30000 });
     await pw.locator("[data-zugang-wechsel]").click();
     await pw.locator("[data-zugang-wert]").fill(notfall.toLowerCase()); await pw.locator("[data-zugang-los]").click();

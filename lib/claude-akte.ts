@@ -39,6 +39,9 @@ export class Kennungen {
     return k;
   }
   id(kennung: string): string | null { return this.nachKennung.get(kennung) || null; }
+  /** Ids in der Reihenfolge ihrer Kennungen (zum Speichern eines Gesprächs; `ausListe` stellt sie wieder her). */
+  liste(): string[] { return [...this.nachId.keys()]; }
+  static ausListe(vor: "U" | "P", ids: unknown): Kennungen { const k = new Kennungen(vor); if (Array.isArray(ids)) for (const id of ids) if (typeof id === "string") k.fuer(id); return k; }
 }
 
 const datum = (iso?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? `${m[3]}.${m[2]}.${m[1]}` : ""; };
@@ -264,6 +267,9 @@ export class MailMerker {
     return k;
   }
   zeile(kennung: string): MailZeile | null { return this.zeilen.get(kennung) || null; }
+  /** Gemerkte Mails in der Reihenfolge ihrer Kennungen (zum Speichern eines Gesprächs). */
+  liste(): MailZeile[] { return [...this.zeilen.values()]; }
+  static ausListe(zeilen: unknown): MailMerker { const m = new MailMerker(); if (Array.isArray(zeilen)) for (const z of zeilen) if (z && typeof z === "object") m.fuer(z as MailZeile); return m; }
 }
 const tagZeit = (ms: number) => { const d = new Date(ms); return Number.isFinite(ms) && ms > 0 ? `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}` : ""; };
 export const mailAdresse = (von: string) => (/<([^<>\s]+@[^<>\s]+)>/.exec(von)?.[1] || /[^\s<>,;"]+@[^\s<>,;"]+/.exec(von)?.[0] || "").trim();

@@ -1,0 +1,109 @@
+// Gerätetest 02.12.2026 (Klaus, Tablet im geteilten Bildschirm, Familienakte Pro 2.28.92): die Android-App mit gestelltem
+// Ordner-Plugin, Fensterbreite wie im geteilten Bildschirm. Geprüft wird:
+//  · OneDrive-/PC-USB-Karte nennen am Tablet den Weg und springen hin (die Ordnerwahl der WebView kam nie an)
+//  · „Datentresor prüfen“: Ergebnis bleibt am Knopf stehen, „Letzte Prüfung: …“
+//  · Schrittfolge Sichern → Testen → Einlesen steht da
+//  · Vollsicherung heißt nach Ortszeit, der Ordner wird gemerkt: die zweite Sicherung fragt nicht noch einmal
+//  · „Neue Unterlage“ nimmt mehrere Dateien und gibt sie an die Eingangszentrale
+//  · ✦-Fenster: „Kopiert“ steht am Knopf; der Knopf nimmt den Tipp selbst (nichts dahinter)
+//  · „Zuletzt wichtig“ zeigt keine Abdeckung „Neue geschützte Unterlage“ mehr
+import { vaultFixture } from "./_vault-fixture.mjs";
+import { capacitorStub } from "./_capacitor-stub.mjs";
+import { ordnerStub } from "./_ordner-stub.mjs";
+import { startApp, launchBrowser, ready, footer, step, summary, collectErrors, vollsicherungStarten, allesAufklappen, soll } from "./_harness.mjs";
+
+const app = await startApp();
+const browser = await launchBrowser();
+const context = await browser.newContext({ viewport: { width: 1000, height: 900 }, deviceScaleFactor: 1, locale: "de-DE", permissions: ["clipboard-read", "clipboard-write"] });
+await context.addInitScript(capacitorStub + "\n" + ordnerStub("android"));
+const page = await context.newPage(); page.setDefaultTimeout(15000);
+const errors = collectErrors(page);
+try {
+  await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
+  await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
+  await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
+
+  await step("„Zuletzt wichtig“: keine Abdeckung „Neue geschützte Unterlage“, echte Titel", async () => {
+    await allesAufklappen(page);
+    const t = await page.locator("[data-klapp-karte=zuletzt-wichtig], #zuletzt-wichtig, .priority-recent").first().innerText().catch(() => "");
+    return soll(!/geschützte Unterlage|geschützten Fachbereich/.test(t), t.slice(0, 200)) && t.replace(/\s+/g, " ").slice(0, 100);
+  });
+
+  await step("Startseite „OneDrive-Familienordner prüfen“ am Tablet: springt direkt an den Cloud-Ordner, nicht an den Seitenanfang", async () => {
+    await allesAufklappen(page);
+    await page.locator("button", { hasText: "OneDrive-Ordner prüfen" }).first().click();
+    await page.waitForFunction(() => { const el = document.querySelector("[data-cloud-ordner]"); if (!el) return false; const r = el.getBoundingClientRect(); return r.top >= -5 && r.top < window.innerHeight * 0.6; }, null, { timeout: 8000 });
+    return "Cloud-Ordner oben im Bild";
+  });
+  await footer(page, "Sicherheitscenter");
+  await step("Tablet: OneDrive-Karte nennt den Weg und springt zu „Sicherung an einem zweiten Ort“", async () => {
+    const karte = page.locator("[data-onedrive-tablet]"); await karte.waitFor();
+    const text = await karte.innerText();
+    soll(/Sicherung an einem zweiten Ort/.test(text) && /OneDrive/.test(text) && /Cloud-Ordner/.test(text), text);
+    soll(await page.locator("button", { hasText: /^OneDrive-Ordner verbinden$/ }).count() === 0, "toter Knopf „OneDrive-Ordner verbinden“ noch da");
+    await karte.locator("button", { hasText: "Zur Sicherung an einem zweiten Ort" }).click();
+    await page.waitForFunction(() => document.querySelector("[data-zweiter-ort]")?.classList.contains("sprung-markiert"), null, { timeout: 3000 });
+    const oben = await page.evaluate(() => { const r = document.querySelector("[data-zweiter-ort]").getBoundingClientRect(); return r.top < window.innerHeight && r.bottom > 0; });
+    return soll(oben, "zweiter Ort nicht im Bild") && "Weg steht da, Sprung trifft";
+  });
+  await step("Tablet: PC-/USB-Karte ohne toten Verbinden-Knopf, mit Weg", async () => {
+    const t = await page.locator("[data-usb-tablet-weg]").innerText();
+    soll(/Pro-Tresor/.test(t) && /zweiten Ort/.test(t), t);
+    return soll(await page.locator("button", { hasText: /^PC-\/USB-Ordner verbinden$/ }).count() === 0, "toter Knopf noch da") && t.slice(0, 90);
+  });
+  await step("Datentresor prüfen: Ladeanzeige, Ergebnis bleibt stehen, „Letzte Prüfung … – erfolgreich“", async () => {
+    await page.locator("button", { hasText: "Datentresor jetzt prüfen" }).click();
+    const m = page.locator('[data-pruef="tresor"] [data-pruef-meldung]'); await m.waitFor({ timeout: 60000 });
+    await page.waitForTimeout(9000); // Meldungen oben verschwinden nach 8 s – diese nicht
+    const text = await m.innerText(), letzte = await page.locator('[data-pruef="tresor"] [data-pruef-letzte]').innerText();
+    return soll(await m.isVisible() && /Prüfung/.test(text) && /Letzte Prüfung: .* – (erfolgreich|fehlgeschlagen)/.test(letzte), { text, letzte }) && letzte;
+  });
+  await step("Schrittfolge steht am Sicherungskasten", async () => {
+    const t = (await page.locator("[data-sicherung-schritte]").innerText()).replace(/\s+/g, " ");
+    return soll(/1\. Vollständige Sicherung erstellen → 2\. Wiederherstellung testen → 3\. Nur im Notfall: Sicherung einlesen/.test(t), t) && t;
+  });
+  await step("Vollsicherung: Ordnername in Ortszeit; Ordner gemerkt – die zweite fragt nicht noch einmal", async () => {
+    await page.evaluate(() => { window.__ordner.angesteckt = true; });
+    await vollsicherungStarten(page, "lesbar");
+    await page.waitForFunction(() => [...window.__ordner.ordner].some((o) => /\|Familienakte_Vollsicherung_[^/]+$/.test(o)), null, { timeout: 120000 });
+    await page.locator("[data-sicherungsziel] strong").waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => !document.querySelector("button[disabled]")?.textContent?.includes("Vollständige Sicherung erstellen"), null, { timeout: 120000 });
+    const s1 = await page.evaluate(() => ({ namen: [...window.__ordner.ordner].map((o) => o.split("|")[1]).filter((p) => /^Familienakte_Vollsicherung_[^/]+$/.test(p)), gewaehlt: window.__ordner.gewaehlt.length, token: window.__ordner.letzter }));
+    const jetzt = new Date(), z = (n) => String(n).padStart(2, "0");
+    const tag = `${jetzt.getFullYear()}-${z(jetzt.getMonth() + 1)}-${z(jetzt.getDate())}`;
+    soll(s1.namen.length === 1 && new RegExp(`^Familienakte_Vollsicherung_${tag}_\\d\\d-\\d\\d$`).test(s1.namen[0]), s1);
+    await page.evaluate((t) => { window.__ordner.festerToken = t; }, s1.token);
+    await page.waitForTimeout(61000 - (Date.now() % 60000)); // nächste Minute: sonst hängt der Name „_2“ an (eigener Fall)
+    await vollsicherungStarten(page, "lesbar");
+    await page.waitForFunction(() => [...window.__ordner.ordner].filter((o) => /\|Familienakte_Vollsicherung_[^/]+$/.test(o)).length === 2, null, { timeout: 120000 });
+    const g2 = await page.evaluate(() => window.__ordner.gewaehlt.length);
+    return soll(g2 === s1.gewaehlt, { vorher: s1.gewaehlt, nachher: g2 }) && `${s1.namen[0]} · zweite Sicherung ohne Ordnerwahl`;
+  });
+  await step("„Neue Unterlage“: mehrere Dateien gehen in die Eingangszentrale", async () => {
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); await allesAufklappen(page);
+    await page.locator("button", { hasText: "Neue Unterlage ablegen" }).first().click();
+    const dlg = page.locator(".intake-modal"); await dlg.waitFor();
+    soll(await dlg.locator("[data-upload-mehrere]").isVisible(), "Hinweis auf mehrere Dateien/Ordner fehlt");
+    soll(await dlg.locator("[data-upload-ordner-eingabe]").count() === 1, "Ordner-Wahl fehlt");
+    await dlg.locator('input[type="file"]').first().setInputFiles([
+      { name: "Erfunden_Brief_A.txt", mimeType: "text/plain", buffer: Buffer.from("Erfundener Brief A") },
+      { name: "Erfunden_Brief_B.txt", mimeType: "text/plain", buffer: Buffer.from("Erfundener Brief B") },
+    ]);
+    await dlg.waitFor({ state: "detached" });
+    await page.waitForFunction(() => /Erfunden_Brief_A|Erfundener Brief A/.test(document.querySelector("main")?.innerText || "") && /Erfunden_Brief_B|Erfundener Brief B/.test(document.querySelector("main")?.innerText || ""), null, { timeout: 30000 });
+    return "beide in der Eingangszentrale";
+  });
+  await step("✦-Fenster: „Kopiert“ am Knopf, der Knopf nimmt den Tipp selbst, mindestens 48 px", async () => {
+    await page.locator(".ki-fab").click();
+    const dlg = page.locator("[data-ki-weg]"); await dlg.waitFor();
+    await dlg.locator("[data-ki-weg-knopf=kopieren]").click();
+    await dlg.locator("textarea").first().fill("Bitte einen kurzen Brief an die Hausverwaltung entwerfen.");
+    const k = dlg.locator("[data-ki-kopieren]"); await k.waitFor();
+    const r = await k.evaluate((el) => { const b = el.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { h: b.height, w: b.width, trifft: !!t && (t === el || el.contains(t)) }; });
+    await k.click();
+    await page.waitForFunction(() => /Kopiert/.test(document.querySelector("[data-ki-kopieren]")?.textContent || ""), null, { timeout: 5000 });
+    return soll(r.h >= 48 && r.trifft, r) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
+  });
+  await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource|favicon/.test(x)); return soll(!e.length, e.join(" | ")); });
+} finally { await browser.close(); await app.stop(); }
+process.exit(summary("Gerätetest 02.12.2026"));

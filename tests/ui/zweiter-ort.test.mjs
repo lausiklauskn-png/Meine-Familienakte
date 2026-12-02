@@ -23,7 +23,7 @@ try {
   const stand = () => page.evaluate(() => {
     const S = window.__ordner, liste = (r) => [...S.ordner].filter((o) => o.startsWith(r + "|") && /^[RG]\|Familienakte_Vollsicherung_[^/]+$/.test(o)).map((o) => o.slice(2)).sort();
     const marke = (r, n) => { const u = S.dateien.get(`${r}|${n}/Zweiter_Ort.json`); return u ? JSON.parse(new TextDecoder().decode(u)) : null; };
-    return { R: liste("R"), G: liste("G"), fertigR: liste("R").map((n) => marke("R", n)?.fertig), apk: liste("R").filter((n) => [...S.dateien.keys()].some((d) => d.startsWith(`R|${n}/Familienakte-Pro-`))).length, fremd: S.dateien.has("R|Fotos/urlaub.jpg") && S.ordner.has("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") };
+    return { R: liste("R"), G: liste("G"), erstelltR: liste("R").map((n) => marke("R", n)?.erstellt || null), fertigR: liste("R").map((n) => marke("R", n)?.fertig), apk: liste("R").filter((n) => [...S.dateien.keys()].some((d) => d.startsWith(`R|${n}/Familienakte-Pro-`))).length, fremd: S.dateien.has("R|Fotos/urlaub.jpg") && S.ordner.has("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") };
   });
   const meldung = async () => (await page.locator("[aria-live], .notice").allInnerTexts()).join(" ").replace(/\s+/g, " ");
   const warteMeldung = (re) => page.waitForFunction((q) => new RegExp(q).test(document.body.innerText), re.source, { timeout: 60000 });
@@ -56,7 +56,10 @@ try {
   await step("Zweimal „Jetzt sichern“: dort genau eine (neueste), auf dem Gerät zwei; fremde Ordner bleiben", async () => {
     const vorher = await stand(); await jetzt(); await jetzt();
     const s = await stand();
-    return soll(s.R.length === 2 && s.R.includes("Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && !s.R.includes(vorher.R.find((n) => !n.startsWith("Familienakte_Vollsicherung_2020"))) && s.G.length === 2 && !s.G.includes(vorher.G[0]) && s.fremd, s) && `dort ${s.R.length - 1} eigene + 1 fremde, Gerät ${s.G.length}`;
+    // Seit 02.12.2026 heißen Sicherungen nach Ortszeit auf die Minute: zwei in derselben Minute können denselben Namen tragen.
+    // Darum wird die eigene Sicherung dort an ihrem Zeitstempel in der Kennungsdatei erkannt, nicht am Namen.
+    const alt = vorher.erstelltR.filter(Boolean), neu = s.erstelltR.filter(Boolean);
+    return soll(s.R.length === 2 && s.R.includes("Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && neu.length === 1 && !alt.includes(neu[0]) && s.G.length === 2 && s.fremd, s) && `dort ${s.R.length - 1} eigene + 1 fremde, Gerät ${s.G.length}`;
   });
   await step("Gegenprobe Abbruch: scheitert das Schreiben am zweiten Ort, bleibt die alte Sicherung dort heil und es kommt eine Fehlermeldung", async () => {
     const vorher = await stand();

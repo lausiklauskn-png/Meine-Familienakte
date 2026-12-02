@@ -3440,3 +3440,33 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .cl-stand { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font: inherit; font-size: .84rem; color: var(--cl-leise); background: var(--cl-hell); border: 1px solid var(--cl-rand); border-radius: 10px; padding: 5px 10px; text-align: left; cursor: pointer; min-width: 0; }
 .cl-stand > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cl-stand.wartet { color: var(--navy); border-color: var(--cl-petrol); font-weight: 600; }
+
+/* Gerätetest 02.12.2026: bleibende Meldung, Ladeanzeige und Schrittfolge an Sichern/Testen/Prüfen. */
+.pruef-ergebnis { margin-top: 8px; }
+.pruef-ergebnis:empty { display: none; }
+.pruef-laeuft { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; font-weight: 600; color: var(--blue, #164a78); }
+.pruef-punkte { display: inline-flex; gap: 5px; }
+.pruef-punkte i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: pruefPunkt 1s infinite ease-in-out; }
+.pruef-punkte i:nth-child(2) { animation-delay: .15s; } .pruef-punkte i:nth-child(3) { animation-delay: .3s; }
+@keyframes pruefPunkt { 0%, 80%, 100% { opacity: .25; transform: scale(.75); } 40% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pruef-punkte i { animation: none; opacity: .7; } }
+.pruef-box { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; }
+.pruef-box > span { flex: 1; min-width: 0; }
+.pruef-zu { flex: none; min-width: 32px; min-height: 32px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 1.2rem; cursor: pointer; }
+.sicherung-schritte { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0; padding: 0; font-size: .85rem; }
+.sicherung-schritte li[aria-hidden] { opacity: .55; }
+.sprung-markiert { outline: 3px solid var(--blue, #164a78); outline-offset: 3px; transition: outline-color .4s; }
+.text-button { border: 0; background: none; padding: 6px 4px; min-height: 32px; color: var(--blue, #164a78); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.text-button:disabled { opacity: .5; cursor: default; }
+/* Letzte Gespräche im Claude-Fenster (Klaus 02.12.2026). */
+.cl-gespraeche { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.cl-gespraeche li { display: flex; gap: 6px; align-items: center; }
+.cl-gespraeche li.aktiv .cl-gespraech-auf { border-color: var(--teal); background: #eef7f7; }
+.cl-gespraech-auf { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 40px; padding: 6px 10px; font: inherit; font-size: .88rem; text-align: left; color: var(--navy); background: #fff; border: 1px solid var(--cl-rand); border-radius: 10px; cursor: pointer; }
+.cl-gespraech-auf span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-gespraech-auf small { flex: none; opacity: .7; }
+.upload-mehrere { margin: 6px 0 0; font-size: .88rem; }
+/* Gerätetest 02.12.2026: Kopieren im KI-Fenster mindestens 48 px hoch; das schwebende Fenster nimmt jeden Tipp selbst an. */
+.ki-schwebt > .modal { touch-action: manipulation; isolation: isolate; }
+.ki-dialog .button[data-ki-kopieren], .ki-dialog .button[data-ki-ergebnis-kopieren], .cl-fenster .cl-knopf.cl-kopieren { min-height: 48px; min-width: 48px; }
+.ki-dialog [data-ki-wege] { align-items: center; }

@@ -207,6 +207,26 @@ try {
     await page.setViewportSize(DESKTOP.viewport);
     return soll(m.quer <= 1 && m.dlg <= 1 && m.senden >= 36, m);
   });
+  // Gerätetest 02.12.2026: ✕ schließt nur das Fenster; das Gespräch steht beim nächsten Öffnen wieder da (die letzten 3),
+  // jedes lässt sich löschen. In der Web-App (Basic) gilt das bis zum Schließen der App, nichts im Speicher der Seite.
+  await step("Gespräch übersteht ✕: wieder da nach dem Öffnen, unter „Letzte Gespräche“, löschbar", async () => {
+    drehbuch = () => antwort([text("Zum Auto liegen der Fahrzeugschein und die Versicherung in der Akte.")]);
+    await fragen("Was liegt zum Auto in der Akte?"); await fertig();
+    await fenster.locator("[data-claude-du]", { hasText: "zum Auto" }).waitFor();
+    await page.locator("[data-ki-weg] button[aria-label=\"Fenster schließen\"]").click();
+    await fenster.waitFor({ state: "detached" });
+    await page.locator(".ki-fab").click(); await page.locator("[data-claude-bereit]").waitFor();
+    await fenster.locator("[data-claude-du]", { hasText: "zum Auto" }).waitFor({ timeout: 10000 });
+    await fenster.locator("[data-claude-gespraeche]").click();
+    const liste = fenster.locator("[data-claude-gespraeche-liste] li"); const vorher = await liste.count();
+    soll(vorher >= 1 && vorher <= 3 && /zum Auto/.test(await liste.first().innerText()), { vorher });
+    await liste.first().locator("[data-claude-gespraech-weg]").click();
+    await page.waitForTimeout(300);
+    const nach = await fenster.locator("[data-claude-gespraeche-liste] li").count();
+    soll(nach === vorher - 1 && await fenster.locator("[data-claude-du]", { hasText: "zum Auto" }).count() === 0, { vorher, nach });
+    const speicher = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+    return soll(!/zum Auto|Fahrzeugschein/.test(speicher), "Gespräch offen im Speicher der Seite") && `${vorher} gemerkt, eins gelöscht`;
+  });
   await step("Schlüssel nie in der Seite sichtbar, nie im Speicher", async () => {
     const html = await page.content(), speicher = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
     return soll(!html.includes(SCHLUESSEL) && !speicher.includes("sk-ant") && !speicher.includes("Probe_"), "Schlüssel gefunden");
