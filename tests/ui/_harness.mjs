@@ -153,3 +153,11 @@ export async function grossesKiFenster(page) {
   await page.locator('[data-ki-weg-knopf="kopieren"]').click();
   await page.locator("[data-ki-gross]").click();
 }
+
+/** Gerätetest 02.12.2026: „Sicherung einlesen“ fragt erst nach (Seiten-Dialog „Ja, fortfahren“), dann kommt die Ordnerwahl. */
+export async function einlesenStarten(page) {
+  await page.locator("[data-sicherung-einlesen-knopf]").click();
+  const frage = page.locator(".page-dialog");
+  await frage.waitFor({ timeout: 10000 });
+  await frage.locator("button", { hasText: "Ja, fortfahren" }).click();
+}

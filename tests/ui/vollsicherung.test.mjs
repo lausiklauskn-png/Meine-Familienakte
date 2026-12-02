@@ -54,7 +54,7 @@ try {
     if (!r.regOk || r.ok !== r.dateien || !r.dateien) throw new Error(JSON.stringify(r));
     if (!r.daneben.includes("Familienakte-Pro-2.28.34.apk")) throw new Error(r.daneben.join(","));
     const titel = await a.page.evaluate(() => window.__ordner.gewaehlt.at(-1));
-    if (!/getrennt vom Pro-Tresor/.test(titel)) throw new Error(titel);
+    if (!/Vollsicherung wählen – wird gemerkt/.test(titel)) throw new Error(titel);
     return `${r.basis}: ${r.ok}/${r.dateien} Dateien per SHA-256 bestätigt; daneben ${r.daneben.join(", ")}`;
   });
   await step("Android: keine Seitenfehler", async () => { const e = a.errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); if (e.length) throw new Error(e.join(" | ")); });

@@ -4,7 +4,7 @@
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { ordnerStub } from "./_ordner-stub.mjs";
-import { startApp, launchBrowser, DESKTOP, ready, footer, step, fail, summary, collectErrors, vollsicherungStarten } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, footer, step, fail, summary, collectErrors, vollsicherungStarten, einlesenStarten } from "./_harness.mjs";
 
 // step() wertet einen zurückgegebenen Text als grün; darum scheitert soll() mit einer Ausnahme.
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
@@ -36,7 +36,7 @@ try {
       S.dateien.set(k, new TextEncoder().encode(JSON.stringify(m, null, 2)));
       return raus.path;
     });
-    await page.locator("[data-sicherung-einlesen-knopf]").click();
+    await einlesenStarten(page);
     await dialog.waitFor({ timeout: 60000 });
     const badge = await dialog.locator(".badge").first().innerText();
     const warn = await dialog.locator("[data-einlesen-warnungen]").innerText().catch(() => "");

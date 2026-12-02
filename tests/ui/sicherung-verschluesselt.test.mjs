@@ -4,7 +4,7 @@
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { ordnerStub } from "./_ordner-stub.mjs";
-import { startApp, launchBrowser, DESKTOP, ready, footer, step, fail, summary, collectErrors, vollsicherungStarten } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, footer, step, fail, summary, collectErrors, vollsicherungStarten, einlesenStarten } from "./_harness.mjs";
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 
 const PASSWORT = "Winterapfel-2026!";
@@ -97,7 +97,7 @@ try {
     await vaultFixture(page);
     await page.evaluate((d) => window.__ordnerEinsetzen(d, "T2"), sicherung);
     await footer(page, "Sicherheitscenter");
-    await page.locator("[data-sicherung-einlesen-knopf]").click();
+    await einlesenStarten(page);
     const frage = page.locator(".page-dialog"); await frage.waitFor({ timeout: 10000 });
     soll(/Diesen Ordner verwenden/.test(await frage.innerText()) && /nur gelesen/.test(await frage.innerText()), "Vorab-Satz zum Einlesen fehlt");
     await frage.locator('button[type="submit"]').click();
@@ -127,7 +127,7 @@ try {
     return soll(ok.gleich, ok) && `${nach.dokumente} Dokumente, ${nach.eintraege} Einträge · ${ok.name}`;
   });
   await step("Nochmal einlesen mit dem Notfallschlüssel (klein geschrieben): öffnet, volle Akte → nichts zusammenzuführen", async () => {
-    await page.locator("[data-sicherung-einlesen-knopf]").click();
+    await einlesenStarten(page);
     await page.locator('.page-dialog button[type="submit"]').click();
     const pw = page.locator("[data-sicherung-passwort-dialog]"); await pw.waitFor({ timeout: 30000 });
     await pw.locator("[data-zugang-wechsel]").click();
