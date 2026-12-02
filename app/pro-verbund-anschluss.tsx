@@ -19,7 +19,7 @@ export function ProVerbundAnschluss({ stand }: { stand: ProTresorZustand }) {
       {e.fehler?<p role="alert">{proVerbundFehler(e.fehler)} Quelle bleibt unverändert.</p>:<button type="button" className="button secondary" disabled={!offen||busy} data-pro-begleit={istProBegleitdatei(e.vertrag)||undefined} onClick={()=>void tun(async()=>{
         const r=await proEingangAufnehmen(eingang.vaultId,e.entryId);
         window.dispatchEvent(new Event("familienakte:pro-eingang"));
-        setEingang(await proEingangLesen());setMeldung("begleit" in r?(r.meldung||PRO_BEGLEIT_MELDUNG[r.stand]):"Dauerhaft im Eingang aufgenommen. Bitte in der Eingangszentrale die Zuordnung prüfen.");
+        setEingang(await proEingangLesen());setMeldung("begleit" in r?(r.meldung||PRO_BEGLEIT_MELDUNG[r.stand]):"Dauerhaft im Eingang aufgenommen. Bitte im Eingang die Zuordnung prüfen.");
       })}>{istProBegleitdatei(e.vertrag)?"Als Vorschlag übernehmen":"In Familienakte-Eingang aufnehmen"}</button>}
     </div>)}</div>}
     {ausgaenge.some(a=>a.vaultId===stand.id)&&<div><h4>Gemerkter Ausgang</h4>{ausgaenge.filter(a=>a.vaultId===stand.id).map(a=><div key={a.id}>

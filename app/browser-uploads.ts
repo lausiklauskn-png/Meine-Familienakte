@@ -1,6 +1,6 @@
 // Ersatz für die früheren Server-Schnittstellen /api/documents und /api/system-check.
 // Die App arbeitet vollständig im Browser: Es gibt keinen Online-Speicher mehr.
-// Unterlagen liegen im Datentresor (Browser-Speicher oder selbst gewählter Ordner).
+// Unterlagen liegen im Tresor (Browser-Speicher oder selbst gewählter Ordner).
 
 export type BrowserUpload = {
   id: string; originalName: string; category: string; documentDate: string | null;
@@ -15,7 +15,7 @@ export async function listBrowserUploads(): Promise<BrowserUpload[]> {
 
 export async function setBrowserUploadStatus(id: string, status: BrowserUpload["status"]): Promise<void> {
   void id; void status;
-  throw new Error("Unterlagen werden im Datentresor bearbeitet. Ein Online-Speicher wird nicht verwendet.");
+  throw new Error("Unterlagen werden im Tresor bearbeitet. Ein Online-Speicher wird nicht verwendet.");
 }
 
 export async function browserUploadSummary() {

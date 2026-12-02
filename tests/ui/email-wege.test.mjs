@@ -1,4 +1,4 @@
-// 2.28.65: E-Mail-Wege. Kasten in der Eingangszentrale mit zwei Blöcken; Wahl bleibt gemerkt; „Eigenes Mail-Programm“ geplant;
+// 2.28.65: E-Mail-Wege. Kasten im Eingang mit zwei Blöcken; Wahl bleibt gemerkt; „Eigenes Mail-Programm“ geplant;
 // Private Brain Pro übergibt eine Mail (.eml) über das Tresor-Fach – die Familienakte holt sie von selbst ab (Pro-Tresor gestellt).
 // Versand in der Korrespondenzzentrale: Gesundheitswort-Hinweis, „In der Mail-App öffnen“, Frage „abgeschickt?“. Adressen erfunden.
 import { capacitorStub } from "./_capacitor-stub.mjs";
@@ -31,14 +31,14 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   const eingang = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const db = r.result; const t = db.transaction("eingang"); const a = t.objectStore("eingang").getAll(); t.oncomplete = () => { db.close(); ok(a.result.map((e) => ({ name: e.file?.name, quelle: e.proUebergabe?.quelle || null }))); }; }; r.onerror = () => ok([]); }));
 
-  await step("Private Brain → Familienakte: die Mail aus dem Tresor-Fach kommt von selbst in die Eingangszentrale (einmal, quittiert)", async () => {
+  await step("Private Brain → Familienakte: die Mail aus dem Tresor-Fach kommt von selbst in den Eingang (einmal, quittiert)", async () => {
     await page.waitForFunction(() => window.__brain.quittiert >= 1, null, { timeout: 30000 });
     const e = await eingang();
     return soll(e.some((x) => x.name === "Rechnung Oktober.eml" && x.quelle === "private-brain") && e.filter((x) => x.name === "Rechnung Oktober.eml").length === 1, e) && "Rechnung Oktober.eml aus Private Brain";
   });
   await page.evaluate(() => { location.hash = "inbox"; });
   const karte = page.locator("[data-email-wege]");
-  await step("Eingangszentrale: Kasten „E-Mail“ mit zwei Blöcken; sechs Wahlfelder; „Eigenes Mail-Programm“ geplant und nicht wählbar", async () => {
+  await step("Eingang: Kasten „E-Mail“ mit zwei Blöcken; sechs Wahlfelder; „Eigenes Mail-Programm“ geplant und nicht wählbar", async () => {
     await karte.waitFor();
     const r = { bloecke: await karte.locator(".entscheid-block").count(), felder: await karte.locator("[data-wahl]").count(), eigen: await karte.locator('[data-wahl="mail-rein-eigen"] input').isDisabled(), brain: await karte.locator('[data-wahl="mail-rein-brain"] input').isChecked() };
     return soll(r.bloecke === 2 && r.felder === 6 && r.eigen && r.brain, r);

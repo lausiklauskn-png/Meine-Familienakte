@@ -22,8 +22,8 @@ try {
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   const modal = page.locator(".intake-modal");
-  await step("Eingangszentrale → „Dokument fotografieren“ öffnet den Scanner von Workflow PDF", async () => {
-    await footer(page, "Eingangszentrale");
+  await step("Eingang → „Dokument fotografieren“ öffnet den Scanner von Workflow PDF", async () => {
+    await footer(page, "Eingang");
     await page.locator(".central-intake [data-dokument-scannen]").click();
     await modal.waitFor();
     return (await page.locator("[data-wfpdf-seite]").count()) === 1 ? "Workflow PDF mit Scanner geöffnet, Scan in der Prüfung" : false;

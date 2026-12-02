@@ -19,7 +19,7 @@ try {
   page.on("request", (r) => { if (/pruefer-(anhang|mail|formate)\.js/.test(r.url())) kern.push(r.url()); });
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   await step("Zwei PDFs in den Stapel", async () => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator("[data-stapel-start]").setInputFiles([
       { name: "Testdatei-unsichtbarer-Text.pdf", mimeType: "application/pdf", buffer: readFileSync(TEST) },
       { name: "Garantiebeleg.pdf", mimeType: "application/pdf", buffer: readFileSync(SAUBER) }]);

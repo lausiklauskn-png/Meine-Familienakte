@@ -1,6 +1,6 @@
 /** Paket aus Datei-Organizer Pro über den gemeinsamen Pro-Tresor (Klaus 30.11.2026): Dateien kommen als gewöhnliche Übergaben,
  *  die Sortierung (`organizer-index.json`) als eigene Übergabe, nie als Unterlage. Sie wird gemerkt und an die Eingänge derselben
- *  Quelle gelegt (Name + Größe), egal in welcher Reihenfolge alles ankommt. Was dort bestätigt ist, legt die Eingangszentrale ab. */
+ *  Quelle gelegt (Name + Größe), egal in welcher Reihenfolge alles ankommt. Was dort bestätigt ist, legt den Eingang ab. */
 import type { CentralIntakeQueueItem } from "../lib/central-intake";
 import { FAWOGA_LIFE_AREAS } from "../lib/document-intake";
 import { eingangPruefbar } from "../lib/pro-begleitdatei";

@@ -1,6 +1,6 @@
 // Shared existing functional descriptions for cards and the Help page.
 export const UI_HELP: Readonly<Record<string, string>> = {
-  "Diagnosen und ICD-Codes": "Hier siehst du bereits dokumentierte Diagnosen im geschützten Gesundheitsbereich. Die Unterlagen bleiben unverändert.",
+  "Diagnosen und ICD-Codes": "Hier siehst du bereits dokumentierte Diagnosen im Gesundheitsbereich. Die Unterlagen bleiben unverändert.",
   "Behandelnde Ärzte und AU-Zuordnung": "Hier findest du vorhandene Ärzte und ihre Zuordnung zu Arbeitsunfähigkeitsunterlagen.",
   "Arbeitsunfähigkeitszeiten": "Hier findest du die vorhandenen Arbeitsunfähigkeitszeiten nach Datum.",
   "Leistungen der Krankenkasse": "Hier stehen dokumentierte Zeiträume und Beträge. Offene Fragen bleiben sichtbar.",
@@ -23,7 +23,7 @@ export const UI_HELP: Readonly<Record<string, string>> = {
   "Wie suche ich etwas?": "Du kannst einfache Wörter oder eine vollständige Frage eingeben. Die lokale interaktive Suche erkennt häufige Alltagssätze und ordnet sie einem passenden Bereich zu.",
   "Technische Änderungen": "Die vollständige Versionshistorie bleibt getrennt von dieser inhaltlichen Übersicht.",
   "Andere Lebensbereiche": "Haus/Wohnung, Fahrzeuge sowie Käufe und Garantien werden als eigene Objektakten geführt.",
-  "Neue Unterlage": "Dokument im freigegebenen lokalen Datentresor ablegen und anschließend zuordnen.",
+  "Neue Unterlage": "Dokument im freigegebenen lokalen Tresor ablegen und anschließend zuordnen.",
   "Alle ansehen": "Die Filter verändern keine Dokumente.",
   "Lokale Unterlagen": "Neueste Einträge stehen oben. Die Dateiliste stammt aus der lokalen Registerdatei.",
   "Online-Altbestand": "Diese Dateien stammen aus der bisherigen Online-Ablage. Sie bleiben bis zur geprüften lokalen Sicherung unverändert.",

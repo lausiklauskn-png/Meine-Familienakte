@@ -12,7 +12,7 @@ try {
   await step("A1: Startkopf-Kacheln deckend, nirgends ein Unschärfe-Filter", async () => {
     const r = await page.evaluate(() => {
       const deckend = (el) => { const c = getComputedStyle(el).backgroundColor; const m = c.match(/rgba?\(([^)]+)\)/); const t = m ? m[1].split(",").map(Number) : []; return t.length < 4 || t[3] === 1; };
-      const kacheln = [...document.querySelectorAll(".hero-cockpit, .hero-cockpit-grid > *")];
+      const kacheln = [...document.querySelectorAll(".hero-cockpit, .ak-z")];
       const filter = [...document.querySelectorAll("body *")].filter((e) => { const s = getComputedStyle(e); return (s.backdropFilter && s.backdropFilter !== "none") || (s.webkitBackdropFilter && s.webkitBackdropFilter !== "none"); }).length;
       return { kacheln: kacheln.length, durchscheinend: kacheln.filter((k) => !deckend(k)).length, filter };
     });

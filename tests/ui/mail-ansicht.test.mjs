@@ -19,7 +19,7 @@ const zeile = () => page.locator(".intake-queue-item", { hasText: "Die Karte sag
 
 try {
   await step("Eingang: Betreff und Absender lesbar, keine Abdeckung", async () => {
-    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingangszentrale");
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles({ name: "Die Karte sagt Tschuess.eml", mimeType: "message/rfc822", buffer: Buffer.from(eml) });
     await zeile().waitFor(); await zeile().locator(".badge:not(:has-text('läuft'))").first().waitFor();
     const t = await zeile().innerText();

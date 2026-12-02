@@ -31,7 +31,7 @@ try {
     const w = await eintraege(); return soll(w.length === 2, w) && "2 Eingänge";
   });
   await step("„Mit großer KI sortieren“: Auftrag pseudonymisiert, Firmen lesbar, kein Senden", async () => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     const leiste = page.locator("[data-auswahl-leiste=Eingänge]"); await leiste.waitFor();
     await leiste.locator("[data-auswahl-alle]").click(); await page.waitForTimeout(300);
     await leiste.getByRole("button", { name: "Mit großer KI sortieren" }).click();

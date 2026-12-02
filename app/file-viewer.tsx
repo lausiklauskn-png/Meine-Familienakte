@@ -121,7 +121,7 @@ function PdfPages({ file }: { file: File }) {
   }, [file]);
   return <>
     {state === "laden" && <div className="empty-state"><LoaderCircle className="file-viewer-spin" size={28}/><strong>PDF wird angezeigt …</strong></div>}
-    {state === "fehler" && <div className="empty-state"><strong>Die PDF-Vorschau ist hier nicht verfügbar.</strong><span>Die Datei liegt unverändert im Datentresor.</span></div>}
+    {state === "fehler" && <div className="empty-state"><strong>Die PDF-Vorschau ist hier nicht verfügbar.</strong><span>Die Datei liegt unverändert im Tresor.</span></div>}
     {state === "fertig" && pages > 30 && <p className="fine-print">Es werden die ersten 30 von {pages} Seiten angezeigt.</p>}
     <div className="file-viewer-pages" ref={holder}/>
   </>;
@@ -181,7 +181,7 @@ function Body({ file, dokumentId }: { file: File; dokumentId?: string }) {
   if (isPdf) return <PdfPages file={file}/>;
   if (isImage) return url ? <img className="file-viewer-image" src={url} alt={file.name}/> : null;
   if (isText) return <pre className="file-viewer-text">{text ?? "Wird geladen …"}</pre>;
-  return <div className="empty-state"><strong>Für diesen Dateityp gibt es hier keine Vorschau.</strong><span>{file.name} liegt unverändert im Datentresor.</span></div>;
+  return <div className="empty-state"><strong>Für diesen Dateityp gibt es hier keine Vorschau.</strong><span>{file.name} liegt unverändert im Tresor.</span></div>;
 }
 
 export function FileViewerHost() {

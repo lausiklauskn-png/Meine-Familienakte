@@ -298,7 +298,7 @@ export function buildCaseTimeline(caseId: string, input: ContextInput): CaseTime
     const memory = memoryData(record);
     const type: CaseTimelineItem["type"] = record.recordType === "task" ? "Aufgabe" : record.recordType === "deadline" ? "Frist" : memory?.eventType === "Termin" ? "Termin" : "Memory";
     const sensitive = memory?.sensitive || isSensitiveText(recordText(record));
-    const base: CaseTimelineItem = { id: record.id, sourceId: record.id, type, title: sensitive ? "Geschützter Gesundheitseintrag" : recordLabel(record), at: recordDate(record), recordType: record.recordType, sensitive };
+    const base: CaseTimelineItem = { id: record.id, sourceId: record.id, type, title: sensitive ? "Gesundheitseintrag" : recordLabel(record), at: recordDate(record), recordType: record.recordType, sensitive };
     const media = memory?.media.map((item) => ({ id: `${record.id}:${item.id}`, sourceId: record.id, type: "Foto" as const, title: sensitive ? "Geschütztes Medium" : item.name, at: dateValue(memory.eventAt), recordType: "event" as const, sensitive })) || [];
     return [base, ...media];
   });

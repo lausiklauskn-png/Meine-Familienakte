@@ -1,4 +1,4 @@
-/** Stufe C (Plan 08.11.2026): Karte „Gemeinsame Festplatte“ im Sicherheitscenter.
+/** Stufe C (Plan 08.11.2026): Karte „Gemeinsame Festplatte“ unter „Tresor & Backup“.
  *  Vorbereiten (Name, Passwort → Kennung + Notfallblatt), vorhandene Platte verbinden (Passwort oder Notfallschlüssel),
  *  Abgleich mit Vorschau (was kommt dazu, Unterschiede wählen, Originale holen/geben), automatisch beim Start und beim
  *  Zurückkehren in die App, wenn der Schlüssel gemerkt ist und es keine Frage gibt. */
@@ -26,11 +26,22 @@ type Offen = { fund: Fund; daten: CryptoKey; vorschau: AbgleichVorschau; auto: b
  *  eigenes Netz und Paket per Teilen stehen nur noch da, wenn auf diesem Gerät schon einer dieser Wege eingerichtet ist – dann läuft er
  *  weiter wie bisher. Neu einrichten geht später über einen Knopf „Gerätesynchronisation“. Für die Proben: Schalter „familienakte-abgleich-zeigen“. */
 export function abgleichZeigenErzwungen() { try { return localStorage.getItem("familienakte-abgleich-zeigen") === "an"; } catch { return false; } }
+/** Ist auf diesem Gerät ein Weg zum Abgleich eingerichtet oder gewählt (Einrichten-Leiste „Geräte abgleichen“)? */
+export async function abgleichEingerichtet(): Promise<boolean> {
+  if (abgleichZeigenErzwungen()) return true;
+  const [l, pp] = await Promise.all([gemerkteLaufwerke().catch(() => []), paketPartnerAlle().catch(() => [])]);
+  return l.length > 0 || pp.length > 0;
+}
+/** Knopf „Geräte abgleichen“ (Plan 02.12.2026, Lücke aus Punkt 3): einmal gewählt, stehen Meine Geräte, Festplatte, Netz und Paket im Tresor. */
+export function abgleichWaehlen() { try { localStorage.setItem("familienakte-abgleich-zeigen", "an"); } catch { /* gilt dann nur jetzt */ } }
 export function LaufwerkKarteWennEingerichtet(p: Parameters<typeof LaufwerkKarte>[0]) {
   const [da, setDa] = useState<boolean | null>(abgleichZeigenErzwungen() ? true : null);
   useEffect(() => { if (da !== null) return; let lebt = true;
     void Promise.all([gemerkteLaufwerke().catch(() => []), paketPartnerAlle().catch(() => [])]).then(([l, pp]) => { if (lebt) setDa(l.length > 0 || pp.length > 0); });
     return () => { lebt = false; }; }, [da]);
+  // Plan 02.12.2026 P7: ohne eingerichteten Weg ein Knopf „Geräte abgleichen“, der die Wahl öffnet (auch über die Einrichten-Leiste).
+  if (da === false) return <article className="card security-action-card" data-geraete-abgleichen-karte><div className="security-card-heading"><h2>Geräte abgleichen</h2></div>
+    <button type="button" className="button secondary" onClick={() => { abgleichWaehlen(); setDa(true); }} data-geraete-abgleichen>Geräte abgleichen …</button></article>;
   return da ? <LaufwerkKarte {...p}/> : null;
 }
 export function LaufwerkKarte({ aktiv, appVersion, busy, onBusy, onNotice, onRefresh, onDrucken }: {
@@ -64,7 +75,7 @@ export function LaufwerkKarte({ aktiv, appVersion, busy, onBusy, onNotice, onRef
 
   const abgleichStarten = useCallback(async (fund: Fund, daten: CryptoKey, auto: boolean) => {
     const { onBusy, onNotice, onRefresh } = cb.current;
-    if (!aktiv) { onNotice({ kind: "error", text: "Bitte zuerst den Datentresor verbinden." }); return; }
+    if (!aktiv) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
     if (sperre.current || (auto && fensterOffen.current)) return;
     sperre.current = true; onBusy(true);
     try {
@@ -266,7 +277,7 @@ function PaketKarte({ aktiv, appVersion, busy, onBusy, onNotice, onRefresh, onDr
     finally { setLaeuft(""); onBusy(false); }
   };
   const einlesen = async (file: File) => {
-    if (!aktiv) { onNotice({ kind: "error", text: "Bitte zuerst den Datentresor verbinden." }); return; }
+    if (!aktiv) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
     onBusy(true);
     try {
       const { kopf, geheim } = await paketKopfLesen(file);

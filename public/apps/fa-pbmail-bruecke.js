@@ -64,7 +64,13 @@
     let warten = 0;
     const oeffnen = () => {
       const knopf = [...document.querySelectorAll('[data-live-text="compose"]')].find((b) => !b.disabled && b.getClientRects().length);
-      if (!knopf) { if (++warten > 80) melden(false); else setTimeout(oeffnen, 250); return; }
+      // Plan 02.12.2026 P6: „Verfassen“ steht erst da, wenn das Postfach seine Konten geladen hat (mehrere Konten, langsames Netz:
+      // deutlich über 20 s). Bis 90 s warten, nach 2 s „lädt“ melden; ohne gespeichertes Konto (Anmeldeseite sichtbar) ehrlich sagen.
+      if (!knopf) {
+        const live = document.querySelector('.mail-app.live-mail'), anmelden = document.querySelector('.live-connect, [data-live-text="connect"]');
+        if (warten > 12 && live && live.hidden && anmelden && anmelden.getClientRects().length) { melden(false, 'kein-konto'); return; }
+        if (warten === 8) oben.postMessage({ typ: 'fa-pbmail-entwurf-offen', ok: true, hinweis: 'laedt' }, location.origin);
+        if (++warten > 360) melden(false); else setTimeout(oeffnen, 250); return; }
       knopf.click();
       let n = 0;
       const fuellen = () => {

@@ -31,7 +31,7 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   const m = page.locator(".intake-modal");
   const oeffnen = async (datei) => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([datei]);
     await page.locator(".intake-queue-item button", { hasText: "Zuordnung prüfen" }).first().click();
     await m.getByText("Text gelesen").first().waitFor({ timeout: 30000 });

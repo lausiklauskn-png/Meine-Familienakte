@@ -2,7 +2,7 @@
  *
  *  Auf der Platte liegt ein Ordner `Familienakte-Abgleich/`:
  *  - `Familienakte-Laufwerk.json`  Kopf mit fester Kennung und eingepacktem Datenschlüssel (Passwort und Notfallschlüssel wie bei
- *                                   der verschlüsselten Vollsicherung). Daran erkennt jedes Gerät die Platte, egal unter welchem Namen.
+ *                                   des verschlüsselten Backups). Daran erkennt jedes Gerät die Platte, egal unter welchem Namen.
  *  - `Stand/aktuell.json`           zeigt auf `stand-a.fav` oder `stand-b.fav` (zwei Plätze im Wechsel, nie halb überschrieben).
  *  - `Stand/stand-?.fav`            der gemeinsame Stand der Akte, verschlüsselt.
  *  - `Dateien/<Prüfsumme>.fav`      Originale, verschlüsselt, stückweise; dieselbe Datei liegt nur einmal.

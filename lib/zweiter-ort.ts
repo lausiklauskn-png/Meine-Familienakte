@@ -1,6 +1,6 @@
-/** 2.28.65 (Startbrief 11.11.2026, Punkt 1): Sicherung an einem zweiten Ort – reine Rechnung ohne Dateizugriff.
+/** 2.28.65 (Startbrief 11.11.2026, Punkt 1): Auto-Backup – reine Rechnung ohne Dateizugriff.
  *
- *  Jede selbsttätige Sicherung ist eine gewöhnliche Vollsicherung (Ordner „Familienakte_Vollsicherung_…“) mit einer
+ *  Jede selbsttätige Sicherung ist ein gewöhnliches Backup (Ordner „Familienakte_Vollsicherung_…“) mit einer
  *  Kennungsdatei `Zweiter_Ort.json`. Nur Ordner mit dieser Datei UND der Kennung dieser Einrichtung gelten als eigene
  *  Sicherung und dürfen beim Aufräumen entfernt werden – nie fremde Ordner oder Dateien, nie die gerade geschriebene.
  *  Aufbewahrung (Klaus): am zweiten Ort genau eine (die neueste), auf dem Gerät zwei; erst schreiben und prüfen, dann löschen. */

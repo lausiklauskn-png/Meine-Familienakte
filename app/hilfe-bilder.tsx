@@ -57,7 +57,7 @@ export const ablaufFoto = (onGo: Geh): AblaufKnoten[] => [
   { titel: "Dokumentenprüfung", unter: "Bereich, Vorgang, Doppeltes", art: "gut" },
 ];
 export const ablaufZuGross: AblaufKnoten[] = [
-  { titel: "Datei kommt an", unter: "Eingangszentrale" },
+  { titel: "Datei kommt an", unter: "Eingang" },
   { titel: "Größer als sicher?", unter: "Gerät schafft 15, 20 oder 40 MB", art: "warnung" },
   { titel: "Verkleinern", unter: "nie unter 300 dpi" },
   { titel: "Text gegenprüfen", unter: "mindestens 98 % gleich", art: "gut" },
@@ -68,7 +68,7 @@ export const ablaufExport = (onGo: Geh): AblaufKnoten[] => [
   { titel: "Neuer Ordner", unter: "Übersicht · Datendatei · Bericht", art: "gut" },
 ];
 export const ablaufUmzug: AblaufKnoten[] = [
-  { titel: "Altes Gerät: Vollsicherung", unter: "Sicherheit › Vollständige Sicherung erstellen" },
+  { titel: "Altes Gerät: Backup", unter: "Sicherheit › Backup erstellen" },
   { titel: "USB-Stick, SD-Karte oder Ordner", unter: "frei gewählter Weg" },
   { titel: "Neues Gerät: App installieren", unter: "Akte bleibt leer" },
   { titel: "Sicherung einlesen", unter: "Sicherheit › erst Probe, dann einlesen", art: "gut" },
@@ -94,12 +94,12 @@ export const ablaufAssistenz = (onGo: Geh): AblaufKnoten[] => [
 
 const mitStand = (eingerichtet: ReadonlySet<string>) => <T extends KartenPunkt>(p: T): T => ({ ...p, stand: p.stand || standVon(p.id, eingerichtet) });
 
-/** Karte „Sichern“: Vollsicherung, Export und Umzug auf einen Blick. */
+/** Karte „Sichern“: Backup, Export und Umzug auf einen Blick. */
 export function SichernKarte({ onGo }: { onGo: Geh }) {
   const s = () => onGo("security");
   const knoten: KartenKnoten[] = [
     { id: "s-akte", titel: "Deine Akte", wo: "Register, Einträge, Dateien", spalte: 0, mitte: true },
-    { id: "s-voll", titel: "Vollsicherung", wo: "Sicherheit › sichern und testen", unter: "alles, mit Prüfsummen", spalte: 1, ziel: s, zielText: "Hingehen" },
+    { id: "s-voll", titel: "Backup", wo: "Sicherheit › sichern und testen", unter: "alles, mit Prüfsummen", spalte: 1, ziel: s, zielText: "Hingehen" },
     { id: "s-export", titel: "Export", wo: "Sicherheit › exportieren", unter: "lesbare Übersicht", spalte: 1, ziel: s, zielText: "Hingehen" },
     { id: "s-ordner", titel: "Sicherungsordner", wo: "Gerät, SD-Karte, USB, Laufwerk", unter: "getrennt vom Tresor · Android mit APK", spalte: 2 },
     { id: "s-exportordner", titel: "Exportordner", wo: "frei gewählt", unter: "keine eigene Verschlüsselung", spalte: 2, warn: true },
@@ -107,7 +107,7 @@ export function SichernKarte({ onGo }: { onGo: Geh }) {
   ];
   const kanten: KartenKante[] = [{ von: "s-akte", nach: "s-voll" }, { von: "s-akte", nach: "s-export" }, { von: "s-voll", nach: "s-ordner" },
     { von: "s-export", nach: "s-exportordner" }, { von: "s-ordner", nach: "s-einlesen" }];
-  return <Landkarte id="sichern" label="Sichern: Vollsicherung, Export und Zurückholen" gruppen={[]} knoten={knoten} kanten={kanten} breiten={[150, 176, 196, 196]} spalten={["Deine Akte", "Sichern", "Wohin", "Zurückholen"]}/>;
+  return <Landkarte id="sichern" label="Sichern: Backup, Export und Zurückholen" gruppen={[]} knoten={knoten} kanten={kanten} breiten={[150, 176, 196, 196]} spalten={["Deine Akte", "Sichern", "Wohin", "Zurückholen"]}/>;
 }
 
 /** Karte „Fristen und Kalender“: woher Fristen kommen und wohin sie gehen. */
@@ -117,7 +117,7 @@ export function FristenKarte({ onGo, eingerichtet }: { onGo: Geh; eingerichtet: 
   const gruppen: KartenGruppe[] = [{ id: "f-hinein", titel: "Frist entsteht", spalte: 0, chips: [
     { id: "f-hand", titel: "Von Hand", wo: "+ Frist oder Aufgabe", nach: "f-liste" },
     { id: "f-notiz", titel: "Notiz mit Datum", wo: "nach deinem Ja", nach: "f-liste" },
-    { id: "f-brief", titel: "Erkannt im Brief", wo: "Eingangszentrale, nach deinem Ja", nach: "f-liste" },
+    { id: "f-brief", titel: "Erkannt im Brief", wo: "Eingang, nach deinem Ja", nach: "f-liste" },
   ].map(st) }];
   const knoten: KartenKnoten[] = [
     { id: "f-liste", titel: "Fristen und Aufgaben", wo: "Haken = erledigt · Mülleimer = archiviert", spalte: 1, mitte: true, ziel: f, zielText: "Hingehen" },
@@ -139,7 +139,7 @@ export function DatenmodellKarte({ onGo }: { onGo: Geh }) {
     { id: "d-modell", titel: "Gemeinsames Datenmodell", wo: "Grundlage im Hintergrund", spalte: 1, mitte: true },
     { id: "d-dokumente", titel: "Dokumente", wo: "Dokumentenbibliothek", spalte: 2, ...z("documents") },
     { id: "d-fristen", titel: "Fristen und Aufgaben", wo: "Fristen und Aufgaben", spalte: 2, ...z("reminders") },
-    { id: "d-nochnicht", titel: "Noch nicht eingeschaltet", wo: "automatisch einsortieren · OneDrive-Sortierung", unter: "Frist-Vorschläge gibt es: Eingangszentrale, nach deinem Ja", spalte: 2, stand: "geplant" },
+    { id: "d-nochnicht", titel: "Noch nicht eingeschaltet", wo: "automatisch einsortieren · OneDrive-Sortierung", unter: "Frist-Vorschläge gibt es: Eingang, nach deinem Ja", spalte: 2, stand: "geplant" },
   ];
   const kanten: KartenKante[] = [
     { von: "d-personen", nach: "d-modell", beide: true }, { von: "d-objekte", nach: "d-modell", beide: true }, { von: "d-vorgaenge", nach: "d-modell", beide: true },

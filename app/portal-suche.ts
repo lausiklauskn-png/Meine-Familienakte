@@ -35,9 +35,9 @@ const ORT_WOERTER: Record<string, string> = {
   "Mein Kalender": "kalender termin termine",
   "Tagebuch": "notiz notizen erinnerung tagebucheintrag",
   "Cockpit": "uebersicht wichtig",
-  "Eingangszentrale": "post eingang posteingang ablegen scannen",
+  "Eingang": "post eingang posteingang ablegen scannen",
   "Dokumentenbibliothek": "dokument dokumente unterlage unterlagen datei dateien ablage",
-  "Sicherheit & lokaler Tresor": "sicherung backup sichern tresor passwort",
+  "Tresor & Backup": "sicherung backup sichern tresor passwort",
   "Workflow PDF": "scannen scan formular ausfuellen pdf",
   "Käufe & Rechnungen": "quittung kassenbon kassenzettel beleg belege",
   "Garantie & Reparatur": "garantie garantien defekt",
@@ -46,8 +46,8 @@ const ORT_WOERTER: Record<string, string> = {
 };
 /** Orte, die kein eigener Menüpunkt sind. */
 const WEITERE_ORTE: Array<{ id: string; section: SectionId; title: string; pfad: string; ziel: string; woerter: string }> = [
-  { id: "ort-postfach", section: "inbox", title: "Postfach (E-Mail)", pfad: "Dokumente › Eingangszentrale", ziel: "[data-email-wege]", woerter: "postfach email mail mails nachricht nachrichten posteingang schreiben senden" },
-  { id: "ort-vollsicherung", section: "security", title: "Vollständige Sicherung", pfad: "Dokumente › Sicherheit & lokaler Tresor", ziel: '[data-hilfe-ziel="vollsicherung"]', woerter: "sicherung backup sichern vollsicherung wiederherstellen einlesen" },
+  { id: "ort-postfach", section: "inbox", title: "Postfach (E-Mail)", pfad: "Dokumente › Eingang", ziel: "[data-email-wege]", woerter: "postfach email mail mails nachricht nachrichten posteingang schreiben senden" },
+  { id: "ort-vollsicherung", section: "security", title: "Backup", pfad: "Dokumente › Tresor & Backup", ziel: '[data-hilfe-ziel="vollsicherung"]', woerter: "sicherung backup sichern vollsicherung wiederherstellen einlesen" },
 ];
 const ORT_FUELLWOERTER = new Set("wo ist sind der die das den dem des ein eine einen ich mein meine meinen meiner meines mir finde finden suche such suchen zeig zeige ordner bereich bereiche fur fuer und oder mit von zu zum zur in im am an auf bitte gibt es wie komme kommt hin akte akten liegt liegen alle was dort da".split(" "));
 const ortWoerter = (text: string) => normalizeFamilySearch(text).split(/\s+/).filter((w) => w.length >= 2);
@@ -151,7 +151,7 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
       [item.period, item.entry, item.assessment, "Arbeitgeber Arbeit Arbeitszeit"].join(" "),
     ));
   }
-  // Geschützte Gesundheitsunterlagen: ein zusammengefasster Treffer statt N gleich lautender Zeilen.
+  // Gesundheitsunterlagen: ein zusammengefasster Treffer statt N gleich lautender Zeilen.
   const healthDocs: Array<{ score: number; date: string | null }> = [];
   [...localDocuments, ...documents].forEach((item) => {
     const geschuetzt = isSensitiveHealthText(item.originalName, item.category, item.notes);
@@ -233,7 +233,7 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
       candidates.push({ id: `record-${rec.id}`, section: ziel.section as SectionId, targetId: ziel.targetId, contextCaseId: rec.recordType === "case" ? rec.id : linkedCaseId(rec.id, relations), title: titel, detail: kind, kind, group: kind, reason: `Gehört zu ${name}`, score: punkte + 1, bereich: kind });
     });
   });
-  if (healthRecords) candidates.push({ id: "health-records", section: "health", title: `${healthRecords} geschützte${healthRecords === 1 ? "r" : ""} Gesundheitseintr${healthRecords === 1 ? "ag" : "äge"}`, detail: "Einzelheiten im geschützten Gesundheitsbereich", kind: "Gesundheit", group: "Gesundheit", reason: "Passende Gesundheitseinträge, zusammengefasst", score: healthRecordScore });
+  if (healthRecords) candidates.push({ id: "health-records", section: "health", title: `${healthRecords} geschützte${healthRecords === 1 ? "r" : ""} Gesundheitseintr${healthRecords === 1 ? "ag" : "äge"}`, detail: "Einzelheiten im Gesundheitsbereich", kind: "Gesundheit", group: "Gesundheit", reason: "Passende Gesundheitseinträge, zusammengefasst", score: healthRecordScore });
   // „Erinnerung: X“ neben der Frist/Aufgabe „X“ verdoppelt nur die Liste; die Erinnerung steht bei ihrer Frist.
   const terminTitel = new Set(candidates.filter((item) => item.kind === "Frist" || item.kind === "Aufgabe").map((item) => item.title));
   candidates.push(...orte);

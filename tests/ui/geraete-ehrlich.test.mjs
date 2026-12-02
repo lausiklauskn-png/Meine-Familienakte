@@ -1,6 +1,6 @@
 // 2.28.39 (Plan 08.11., Geräte/Sicherung/Hilfe): Wege, die nach „anderes Gerät“ klingen, sagen ehrlich, was sie tun.
 // Web-App am Handy ohne Ordnerwahl: Sicherungsknöpfe sind vorher als nicht verfügbar erkennbar (U2). Die Übergabe bietet
-// keine Gesundheitsunterlagen unverschlüsselt an (U3) und nennt ihre Grenze (U1). Die Hilfe zeigt den Datentresor im selben
+// keine Gesundheitsunterlagen unverschlüsselt an (U3) und nennt ihre Grenze (U1). Die Hilfe zeigt den Tresor im selben
 // Zustand wie die Sicherheitsseite (H3), der Umzug führt zum Einlesen (H4), das Thema „Internet für die App“ gibt es (H5).
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, footer, step, summary, collectErrors } from "./_harness.mjs";
 
@@ -17,11 +17,11 @@ try {
   const page = await handy.newPage(); page.setDefaultTimeout(15000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  await footer(page, "Sicherheitscenter");
+  await footer(page, "Tresor & Backup");
 
   await step("Handy ohne Ordnerwahl: Sichern, Testen, Einlesen und Export sind aus, mit Satz, was stattdessen geht", async () => {
     const aus = async (text) => page.locator("button", { hasText: text }).first().isDisabled();
-    const knoepfe = { sichern: await aus("Vollständige Sicherung erstellen"), testen: await aus("Wiederherstellung testen"), einlesen: await aus("Sicherung einlesen"), export: await aus("Export vorbereiten") };
+    const knoepfe = { sichern: await aus("Backup erstellen"), testen: await aus("Wiederherstellung testen"), einlesen: await aus("Sicherung einlesen"), export: await aus("Export vorbereiten") };
     const satz = await page.locator("[data-sicherung-nicht-hier]").innerText().catch(() => "");
     soll(Object.values(knoepfe).every(Boolean) && /Pro-App/.test(satz) && /Chrome oder Edge/.test(satz), { knoepfe, satz });
     return satz;
@@ -37,15 +37,15 @@ try {
     soll(!/geplant, (aber )?noch nicht gebaut/.test(text), "veralteter Satz noch da");
     return true;
   });
-  await step("Datentresor prüfen: Karte heißt nicht mehr „Abgleich“ und meldet „nicht verbunden“ bei Browserspeicher", async () => {
+  await step("Tresor prüfen: Karte heißt nicht mehr „Abgleich“ und meldet „nicht verbunden“ bei Browserspeicher", async () => {
     const karte = await page.locator(".security-compare-card").innerText();
-    return soll(/Datentresor prüfen/.test(karte) && !/Abgleich/.test(karte) && /nicht verbunden/.test(karte), karte.slice(0, 200));
+    return soll(/Tresor prüfen/.test(karte) && !/Abgleich/.test(karte) && /nicht verbunden/.test(karte), karte.slice(0, 200));
   });
   await step("Menü: kein „Zwei-Faktor-Schutz“ und Netz ohne „Mit anderen Geräten verbinden“", async () => {
     const html = await page.content();
     return soll(!/Zwei-Faktor/.test(html) && !/Mit anderen Geräten verbinden/.test(html), "");
   });
-  await step("Hilfe: Datentresor mit Browserspeicher steht unter „Einrichten“, nicht unter „Schon eingerichtet“", async () => {
+  await step("Hilfe: Tresor mit Browserspeicher steht unter „Einrichten“, nicht unter „Schon eingerichtet“", async () => {
     await footer(page, "Hilfe");
     const einrichten = await page.locator('[data-hilfe-gruppe="einrichten"] [data-hilfe-id]').evaluateAll((l) => l.map((e) => e.dataset.hilfeId));
     const fertig = await page.locator('[data-hilfe-gruppe="eingerichtet"] [data-hilfe-id]').evaluateAll((l) => l.map((e) => e.dataset.hilfeId));
@@ -80,7 +80,7 @@ try {
   // Gegenprobe am PC (Chrome mit Ordnerwahl): dieselben Knöpfe sind bedienbar.
   const pcCtx = await browser.newContext(DESKTOP); await pcCtx.addInitScript("try{localStorage.setItem('familienakte-abgleich-zeigen','an')}catch{}"); const pc = await pcCtx.newPage(); pc.setDefaultTimeout(15000);
   await pc.goto(app.base, { waitUntil: "networkidle" }); await ready(pc);
-  await footer(pc, "Sicherheitscenter");
+  await footer(pc, "Tresor & Backup");
   await step("PC mit Ordnerwahl: Wiederherstellung testen, Einlesen und Export sind bedienbar, kein Sperrhinweis", async () => {
     const an = async (text) => !(await pc.locator("button", { hasText: text }).first().isDisabled());
     soll(await an("Wiederherstellung testen") && await an("Sicherung einlesen") && await an("Export vorbereiten"), "Knopf gesperrt");

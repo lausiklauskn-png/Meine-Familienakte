@@ -1,5 +1,5 @@
 // Hilfe „Akten sichern“ (Klaus 2026-11-05): Orte als Baum, Kästen abhaken (rot → grün → grau), gemerkt nach dem Neuladen,
-// Hinweise (⊘) nicht umschaltbar, Weg ins Sicherheitscenter.
+// Hinweise (⊘) nicht umschaltbar, Weg zu „Tresor & Backup“.
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, footer, collectErrors } from "./_harness.mjs";
 const app = await startApp();
 const browser = await launchBrowser();
@@ -46,14 +46,14 @@ try {
         const k = page.locator('[data-sicherung-punkt="kopie"]');
         return (await k.getAttribute("data-stand")) === "erledigt" && /✓/.test(await k.innerText());
       });
-      await step("Kasten „Pro-Tresor“ führt ins Sicherheitscenter (Karte nur in den Apps)", async () => {
+      await step("Kasten „Pro-Tresor“ führt zu „Tresor & Backup“ (Karte nur in den Apps)", async () => {
         await page.locator('details[data-aktensicherung] button[data-sicherung-ziel="pro-tresor"]').click();
         await page.waitForTimeout(700);
         const karte = page.locator("[data-pro-tresor]");
         if (await karte.count()) return await karte.first().isVisible();
-        return /Sicherheit/.test(await page.locator("h1").first().innerText());
+        return /Tresor & Backup|Sicherheit/.test(await page.locator("h1").first().innerText());
       });
-      await step("Mit verbundenem Datentresor: Kasten grün mit Namen und führt zur Akte", async () => {
+      await step("Mit verbundenem Tresor: Kasten grün mit Namen und führt zur Akte", async () => {
         await footer(page, "Hilfe"); await oeffnen(page);
         const k = page.locator('details[data-aktensicherung] .aktensicherung-ort > button').first();
         const gruen = await k.evaluate((e) => e.classList.contains("art-gut") && /Verbunden:/.test(e.innerText) && e.dataset.sicherungZiel === "akte");
@@ -61,7 +61,7 @@ try {
         await k.click(); await page.waitForTimeout(500);
         return /Dokumente/.test(await page.locator("h1").first().innerText());
       });
-      await step("Weg führt ins Sicherheitscenter", async () => {
+      await step("Weg führt zu „Tresor & Backup“", async () => {
         await footer(page, "Hilfe"); await oeffnen(page);
         await page.locator("details[data-aktensicherung] .pfadangabe button").click();
         await page.waitForTimeout(700);

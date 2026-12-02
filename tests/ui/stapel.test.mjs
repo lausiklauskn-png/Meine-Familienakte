@@ -30,11 +30,11 @@ try {
     { name: "Stapel-02.png", mimeType: "image/png", buffer: Buffer.from(bilder.ohne) },
     { name: "Stapel-03.pdf", mimeType: "application/pdf", buffer: readFileSync(PDF) },
   ];
-  await footer(page, "Eingangszentrale");
+  await footer(page, "Eingang");
   const kacheln = await page.evaluate(() => Object.fromEntries([["foto", "[data-dokument-scannen]"], ["stapel", "[data-stapel]"], ["formular", "[data-formular-scannen]"]].map(([k, sel]) => [k, document.querySelector(sel)?.querySelector("small")?.textContent || ""])));
   check(/^Import:/.test(kacheln.foto) && /^Import:/.test(kacheln.stapel) && /^Ausfüllen:/.test(kacheln.formular), "Kacheln sagen, wofür: Import (Foto, Stapel) · Ausfüllen (Formular)", JSON.stringify(kacheln));
-  await step("Eingangszentrale → „Stapel direkt übernehmen“: drei Dateien, Seite „Stapel“ mit Fortschritt", async () => {
-    await footer(page, "Eingangszentrale");
+  await step("Eingang → „Stapel direkt übernehmen“: drei Dateien, Seite „Stapel“ mit Fortschritt", async () => {
+    await footer(page, "Eingang");
     await page.locator("[data-stapel-start]").setInputFiles(dateien);
     await page.locator("[data-stapel-seite]").waitFor();
     await page.locator('[data-stapel-lauf="fertig"]').waitFor({ timeout: 90000 });
@@ -64,12 +64,12 @@ try {
     await page.locator("[data-stapel-zeile]").nth(2).waitFor();
     return `${await page.locator("[data-stapel-zeile]").count()} Zeilen`;
   });
-  await step("„Einordnen (3)“ rechts oben gibt alle an die Eingangszentrale, der Stapel ist leer", async () => {
+  await step("„Einordnen (3)“ rechts oben gibt alle an den Eingang, der Stapel ist leer", async () => {
     const k = page.locator("[data-stapel-einordnen]");
     if (!/Einordnen \(3\)/.test(await k.innerText())) throw new Error(await k.innerText());
     await k.click();
-    // Seit 2.28.39 (Prüfbericht M5) führt „Einordnen“ gleich in die Eingangszentrale; der Stapel wird danach geprüft.
-    await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor({ timeout: 30000 });
+    // Seit 2.28.39 (Prüfbericht M5) führt „Einordnen“ gleich in den Eingang; der Stapel wird danach geprüft.
+    await page.locator("h1", { hasText: "Eingang" }).waitFor({ timeout: 30000 });
     await page.locator(".intake-queue-item", { hasText: "Stapel 03" }).first().waitFor({ timeout: 60000 });
     const anzahl = await page.locator(".intake-queue-item", { hasText: "Stapel 0" }).count();
     const ecken = await page.locator(".intake-queue-item", { hasText: "Ecken prüfen" }).count();
@@ -77,8 +77,8 @@ try {
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
     await page.locator(".mega-menu button", { hasText: "Stapel (noch einordnen)" }).first().click();
     await page.locator(".fa-stapel-leer").waitFor();
-    if (ecken) throw new Error("„(Ecken prüfen)“ steht noch im Namen in der Eingangszentrale");
-    return `${anzahl} in der Eingangszentrale, Stapel leer`;
+    if (ecken) throw new Error("„(Ecken prüfen)“ steht noch im Namen im Eingang");
+    return `${anzahl} im Eingang, Stapel leer`;
   });
   await step("Anhalten · Weiter beim Einscannen", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));

@@ -71,7 +71,7 @@ export async function microsoftMailsListen(tage = 30): Promise<MailKopf[]> {
   const j = await r.json() as { value?: Array<{ id: string; subject?: string; from?: { emailAddress?: { name?: string; address?: string } }; receivedDateTime?: string; hasAttachments?: boolean }> };
   return (j.value || []).map((m) => ({ id: m.id, betreff: m.subject || "Ohne Betreff", von: m.from?.emailAddress?.name || m.from?.emailAddress?.address || "", empfangen: m.receivedDateTime || "", anhaenge: Boolean(m.hasAttachments) }));
 }
-/** Eine Mail unverändert (MIME mit Anhängen) als .eml – geht in die Eingangszentrale, Anhänge lassen sich dort herauslösen. */
+/** Eine Mail unverändert (MIME mit Anhängen) als .eml – geht in den Eingang, Anhänge lassen sich dort herauslösen. */
 export async function microsoftMailAlsEml(k: MailKopf): Promise<File> {
   const r = await microsoftMailAbruf(`${GRAPH}/messages/${encodeURIComponent(k.id)}/$value`);
   if (!r.ok) await graphFehler(r);
@@ -90,7 +90,7 @@ export async function microsoftMailSenden(m: { an: string[]; betreff: string; te
 
 // ---------- Weg F: Private Brain Pro übergibt Mails über das Tresor-Fach ----------
 export type ProEingangLauf = { geholt: number; fehler: number; offen: boolean } & BegleitZahlen;
-/** Holt offene Übergaben aus „eingang-familienakte“ in die Eingangszentrale (nur wenn der Pro-Tresor offen ist).
+/** Holt offene Übergaben aus „eingang-familienakte“ in den Eingang (nur wenn der Pro-Tresor offen ist).
  *  Eine Vorsortierung („familienakte-uebergabe.json“ aus Private Brain Pro) wird nie ein Dokument; Mails kommen zuerst dran. */
 export async function proEingangAbholen(): Promise<ProEingangLauf> {
   const stand = await proTresor.zustand().catch(() => null);

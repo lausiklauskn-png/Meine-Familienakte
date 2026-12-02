@@ -14,8 +14,8 @@ export function activityEntry(feedback: ActivityFeedback, id: number): ActivityE
   const prefix = kind === "success" ? "Erfolgreich" : kind === "error" ? "Fehlgeschlagen" : feedback.kind === "info" ? "Hinweis" : "Prüfung erforderlich";
   const safeMessage = isSensitiveHealthText(message)
     ? kind === "success"
-      ? "Gesundheitsbezogene Aktion ausgeführt. Einzelheiten bleiben im geschützten Gesundheitsbereich."
-      : "Gesundheitsbezogene Aktion erfordert Prüfung. Einzelheiten bleiben im geschützten Gesundheitsbereich."
+      ? "Gesundheitsbezogene Aktion ausgeführt. Einzelheiten bleiben im Gesundheitsbereich."
+      : "Gesundheitsbezogene Aktion erfordert Prüfung. Einzelheiten bleiben im Gesundheitsbereich."
     : message;
   return { id, kind, text: `${prefix}: ${safeMessage}`, ...(feedback.issue ? { issue: feedback.issue } : {}), ...(feedback.laeuft ? { vorlaeufig: true } : {}) };
 }
@@ -33,7 +33,7 @@ export async function copyActivityText(text: string, writeText: (text: string) =
 }
 
 export function inventoryScanFeedback(result: { paused: boolean; processed: number; discovered: number; unchanged: number; newFiles: number; changed: number; skippedContentAnalysis: number; excludedPaths: string[]; accessIssues: Array<{ reason: string }> }): ActivityFeedback {
-  const excluded = result.excludedPaths.length ? ` Datentresor von der Analyse ausgeschlossen: ${result.excludedPaths.join(" · ")}.` : "";
+  const excluded = result.excludedPaths.length ? ` Tresor von der Analyse ausgeschlossen: ${result.excludedPaths.join(" · ")}.` : "";
   const issues = result.accessIssues.length ? ` ${result.accessIssues.length} Pfade nicht lesbar: ${result.accessIssues[0].reason}` : "";
   return { kind: result.paused || result.accessIssues.length ? "warning" : "success", text: result.paused
     ? `Analyse nach ${result.processed} von ${result.discovered} Dateien pausiert und gespeichert. Mit „Analyse fortsetzen“ weiterarbeiten.${excluded}${issues}`

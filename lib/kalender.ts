@@ -1,7 +1,7 @@
 // Kalender-Kern (Klaus 2026-11-05): Fristen und Aufgaben mit eingeschalteter Erinnerung in einen Kalender eigener Wahl.
 // Rein und ohne Netz: aus einem Datensatz wird ein Kalendereintrag (stabile Kennung, Erinnerungen in Minuten), daraus eine
 // .ics-Datei oder die Nutzlast für Google, Microsoft oder den Android-Gerätekalender. Die Zuordnung (welcher Eintrag in
-// welchem Kalender) steht am Datensatz im Register und reist mit der Vollsicherung. Hinaus gehen Titel, Zeit und Erinnerung;
+// welchem Kalender) steht am Datensatz im Register und reist mit dem Backup. Hinaus gehen Titel, Zeit und Erinnerung;
 // Notizen nie. Gesundheitsfristen gehen mit ihrem echten Titel (Klaus 2026-11-05: „ich muss ja irgendwo eintragen“);
 // ein neutraler Titel („Frist“) bleibt als ausdrückliche Wahl (opt.geschuetzt) möglich, wird aber nicht mehr selbst gesetzt.
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";

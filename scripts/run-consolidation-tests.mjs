@@ -162,10 +162,10 @@ assert.equal(manifest.canonicalCategoryCount, 18);
 assert.ok(manifest.requiredAreaIds.includes("coreconsolidation"));
 assert.ok(manifest.completedCapabilities.includes("Konsolidierung, Datensicherheit und gemeinsame Kernlogik 2.27.1"));
 assert.ok(vault.includes("class VaultRegisterError"), "Beschädigte Register müssen ausdrücklich blockiert werden.");
-assert.ok(vault.includes("writeFullFamilyBackup") && vault.includes("restoreFullFamilyBackup"), "Vollständige Sicherung und Testwiederherstellung fehlen.");
+assert.ok(vault.includes("writeFullFamilyBackup") && vault.includes("restoreFullFamilyBackup"), "Backup und Testwiederherstellung fehlen.");
 assert.ok(vault.includes("deleteLocalMemoryRecord") && vault.includes("updateLocalMemoryRecord"), "Der vollständige Memory-Lebenszyklus fehlt.");
 assert.ok(portal.includes("Wie schützt die Familienakte meine Daten?"), "Die Hilfe zum Registerschutz fehlt.");
-assert.ok(portal.includes("Vollständige Sicherung und Wiederherstellung"), "Die Hilfe zur vollständigen Sicherung fehlt.");
+assert.ok(portal.includes("Backup und Wiederherstellung"), "Die Hilfe zur vollständigen Sicherung fehlt.");
 assert.ok(portal.includes("Was bedeuten GRÜN, GELB und ROT?"), "Die Hilfe zur Freigabebewertung fehlt.");
 
 const results = runCoreConsolidationSelfTests();

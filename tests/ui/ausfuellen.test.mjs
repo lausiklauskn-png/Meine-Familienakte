@@ -47,7 +47,7 @@ const feldMit = async (label) => dlg.locator(`[data-af-feld][aria-label="${label
 const TITEL = "Antrag Bewohnerparkausweis Musterstadt";
 const GLEICHES_DOKUMENT = /Antrag[ _]Bewohnerparkausweis[ _]Musterstadt/;   // Titel oder Dateiname – auch ein Zweiteintrag „(ausgefuellt …)“ fiele darunter
 const oeffneAusfuellen = async () => {
-  await footer(page, "Eingangszentrale");
+  await footer(page, "Eingang");
   // Seit 2.28.39 zeigt die Liste den Titel aus dem Eingang (Leerzeichen), nicht mehr den Dateinamen.
   const item = page.locator(".document-item", { hasText: TITEL }).filter({ hasNotText: "ausgefuellt" }).first();
   await item.locator("[data-af-oeffnen]").click();
@@ -57,7 +57,7 @@ const oeffneAusfuellen = async () => {
 try {
   await step("Start und Formular in der Akte ablegen", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([FORM]);
     const q = page.locator(".intake-queue-item", { hasText: "Antrag Bewohnerparkausweis Musterstadt" }).first();
     await q.locator("button", { hasText: "Zuordnung prüfen" }).click();
@@ -152,7 +152,7 @@ try {
     for (let i = 1; i < 20; i++) await page.mouse.move(c.x + 30 + i * 12, c.y + c.height * (0.6 - Math.sin(i / 3) * 0.25));
     await page.mouse.up();
     await dlg.locator("[data-af-pad-fertig]").click();
-    await dlg.locator("[data-af-hinweis]", { hasText: "verschlüsselt im Datentresor gemerkt" }).waitFor();
+    await dlg.locator("[data-af-hinweis]", { hasText: "verschlüsselt im Tresor gemerkt" }).waitFor();
     return (await dlg.locator(".af-feld.af-unterschrift img").count()) >= 1;
   });
   await step("Im Register liegt die Unterschrift nur verschlüsselt (kein PNG im Klartext)", async () => {

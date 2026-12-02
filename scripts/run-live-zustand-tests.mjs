@@ -8,17 +8,17 @@ const basis = { datentresor: "Familienakte", letzteSicherung: tage(2), pro: { st
 const z = liveBerechnen(basis);
 pruefe(["datentresor", "protresor", "tresor-einschritt", "datei-pro", "aus-sicherung", "sicherungsordner", "kalender", "glocke", "anderes-geraet"].every((k) => z[k].farbe === "gruen"), "alles eingerichtet: grün");
 pruefe(z["aus-demo"].farbe === "grau", "Demo aus: grau");
-pruefe(liveBerechnen({ ...basis, datentresor: undefined }).datentresor.farbe === "rot", "Datentresor fehlt: rot (nötig) mit Weg");
-pruefe(liveBerechnen({ ...basis, datentresor: undefined }).datentresor.ziel === '[data-hilfe-ziel="datentresor"]', "Datentresor: Sprung zur Karte im Sicherheitscenter");
+pruefe(liveBerechnen({ ...basis, datentresor: undefined }).datentresor.farbe === "rot", "Tresor fehlt: rot (nötig) mit Weg");
+pruefe(liveBerechnen({ ...basis, datentresor: undefined }).datentresor.ziel === '[data-hilfe-ziel="datentresor"]', "Tresor: Sprung zur Karte unter „Tresor & Backup“");
 const pro = (status) => liveBerechnen({ ...basis, pro: status ? { status } : null }).protresor.farbe;
 pruefe(pro(null) === "grau" && pro("getrennt") === "grau", "Pro-Tresor nie eingerichtet: grau (freiwillig, l2)");
 pruefe(pro("gesperrt") === "gelb" && pro("nicht_erreichbar") === "rot" && pro("offen") === "gruen", "Pro-Tresor gesperrt gelb, nicht erreichbar rot, entsperrt grün");
 pruefe(liveBerechnen({ ...basis, nativ: false }).protresor.farbe === "grau", "Web-App: Pro-Tresor grau (gibt es hier nicht)");
 const sich = (s) => liveBerechnen({ ...basis, letzteSicherung: s })["aus-sicherung"].farbe;
-pruefe(sich(tage(SICHERUNG_TAGE)) === "gruen" && sich(tage(SICHERUNG_TAGE + 1)) === "gelb" && sich(null) === "rot", "Vollsicherung: grün bis 7 Tage, dann gelb, nie = rot (l3)");
+pruefe(sich(tage(SICHERUNG_TAGE)) === "gruen" && sich(tage(SICHERUNG_TAGE + 1)) === "gelb" && sich(null) === "rot", "Backup: grün bis 7 Tage, dann gelb, nie = rot (l3)");
 pruefe(liveBerechnen({ ...basis, kalender: false, glocke: false, laufwerke: 0 }).kalender.farbe === "grau", "Kalender nicht verbunden: grau, nicht rot");
 const demo = liveBerechnen({ ...basis, demo: true, datentresor: undefined });
-pruefe(demo["aus-demo"].farbe === "rot" && demo.datentresor.farbe === "grau" && demo.protresor.farbe === "grau" && !demo.datentresor.los, "Demo an: rot; Datentresor und Pro-Tresor grau ohne Beheben (l4)");
+pruefe(demo["aus-demo"].farbe === "rot" && demo.datentresor.farbe === "grau" && demo.protresor.farbe === "grau" && !demo.datentresor.los, "Demo an: rot; Tresor und Pro-Tresor grau ohne Beheben (l4)");
 pruefe(Object.values(liveBerechnen({ ...basis, datentresor: undefined, pro: { status: "gesperrt" }, letzteSicherung: null })).filter((l) => l.farbe === "rot" || l.farbe === "gelb").every((l) => l.los && (l.seite || l.aktion)), "jedes Rot und Gelb hat einen Weg zum Beheben");
 // 2.28.63 (Klaus 11.11., rote Kästen 1–3 Ja)
 const ohne = { ...basis, datentresor: undefined };
@@ -31,7 +31,7 @@ pruefe(a2.farbe === "gelb" && a2.los === "Ordner wählen" && a2.ziel === '[data-
 const a3 = liveBerechnen({ ...ohne, speicher: "app", nativ: false, ordnerWahl: false }).datentresor;
 pruefe(a3.farbe === "gelb" && !a3.los, "Fall 2 (Browser am Handy): gelb ohne Knopf, der dort nichts ausrichten kann");
 pruefe(liveBerechnen(ohne).datentresor.farbe === "rot", "Gegenprobe: wirklich kein Speicher bleibt rot");
-pruefe(liveBerechnen({ ...ohne, speicher: "app", demo: true }).datentresor.farbe === "grau", "Gegenprobe: in der Demo bleibt der Datentresor grau");
+pruefe(liveBerechnen({ ...ohne, speicher: "app", demo: true }).datentresor.farbe === "grau", "Gegenprobe: in der Demo bleibt der Tresor grau");
 const d = liveBerechnen({ ...basis, demo: true })["aus-demo"];
 pruefe(d.farbe === "rot" && d.los === "Demo verlassen" && d.aktion === DEMO_VERLASSEN, "Fall 3: Demo-Kasten rot mit „Demo verlassen“");
 pruefe(!liveBerechnen(basis)["aus-demo"].los, "Gegenprobe: Demo aus → kein Knopf");

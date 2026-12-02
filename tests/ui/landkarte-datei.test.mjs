@@ -34,7 +34,7 @@ try {
       });
       return soll(r.geplant === r.geplantKaesten && Number(r.geplant) > 0 && r.fertig === r.fertigKaesten && r.beide === r.beideWege, r);
     });
-    await step(`${name}: Tipp auf Eingangszentrale hebt ihre Wege hervor und nennt sie`, async () => {
+    await step(`${name}: Tipp auf Eingang hebt ihre Wege hervor und nennt sie`, async () => {
       await page.locator('[data-karte-id="eingang"]').click();
       const r = await page.evaluate(() => ({ an: document.querySelectorAll("path.lk-ast.an").length, info: document.querySelector("[data-karte-info]")?.getAttribute("data-karte-info"),
         text: document.querySelector(".lk-info")?.textContent || "", knopf: document.querySelectorAll(".lk-info button").length }));

@@ -59,7 +59,7 @@ try {
     return soll(zuA.length === 1 && zuA[0].data.dueAt === (await page.evaluate(() => window.__zuk)) && (zuA[0].data.erinnerungen || []).some((e) => String(e).startsWith("@")) && zuD.length === 0, { zuA: zuA.map((x) => x.data), zuD: zuD.length }) && "A und D abgelegt, Frist nur bei A";
   });
   await step("Gesperrte Unterlage: Prüf-Fenster zeigt den Vorschlag mit Warnung", async () => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     const zeile = page.locator(".intake-queue-item", { hasText: "Fremde Einordnungsvorschläge aus „Datei-Organizer“" }).filter({ hasText: "Unterlage B" }).first();
     await zeile.getByRole("button", { name: "Zuordnung prüfen", exact: true }).click();
     const text = await page.locator("[data-uebergabe-vorschlag]").innerText();

@@ -1,7 +1,7 @@
 import { workspaceName } from "../lib/demo-workspace.ts";
 import type { DocumentScanPdfFile } from "../lib/document-scan";
 // Stapel-Ablage (Klaus 2026-11-01: „erstmal ungeprüft einpflegen und dann später, wenn ich Zeit habe, alle Dokumente einordnen“).
-// Eigene kleine Datenbank im Browser des Geräts: die gescannten PDFs bleiben hier, bis „Einordnen“ sie an die Eingangszentrale gibt.
+// Eigene kleine Datenbank im Browser des Geräts: die gescannten PDFs bleiben hier, bis „Einordnen“ sie an den Eingang gibt.
 // Kein Klartext verlässt das Gerät; Einordnen (Text lesen, Embedding, Zusammenhang) geschieht erst auf Knopfdruck.
 export type StapelOriginal = { blob: Blob; name: string; typ: string };
 export type StapelEintrag = { id: string; name: string; sicher: boolean; grund: string; quelle: string; groesse: number; zeit: string; pdf: Blob; vorschau?: Blob;
@@ -37,7 +37,7 @@ export const stapelLegen = (e: StapelEintrag) => tx("readwrite", (s) => s.put(e)
 export const stapelWeg = (id: string) => tx("readwrite", (s) => s.delete(id));
 export const stapelDatei = (e: StapelEintrag) => {
   const f = new File([e.pdf], e.name, { type: "application/pdf" }) as DocumentScanPdfFile;
-  // Die Originale wandern mit zur Eingangszentrale und werden beim Speichern als „Scan-Originale“ neben das PDF gelegt.
+  // Die Originale wandern mit zum Eingang und werden beim Speichern als „Scan-Originale“ neben das PDF gelegt.
   if (e.originale?.length || e.bearbeitung) f.documentScan = { source: "stapel", pageCount: Math.max(1, e.originale?.length || 1), keepOriginals: Boolean(e.originale?.length), originals: (e.originale || []).map((o) => new File([o.blob], o.name, { type: o.typ })), bearbeitung: e.bearbeitung };
   return f;
 };

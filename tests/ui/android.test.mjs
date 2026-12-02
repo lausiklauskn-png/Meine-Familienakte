@@ -1,5 +1,5 @@
 // Android-Hülle (gestellte Capacitor-Brücke): Internetschalter über das native Plugin, Diktat über das Sprachfenster,
-// „Teilen → Familienakte“ in die Eingangszentrale; dazu der PWA-Weg share_target über den Service Worker.
+// „Teilen → Familienakte“ in den Eingang; dazu der PWA-Weg share_target über den Service Worker.
 import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, summary, collectErrors } from "./_harness.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 
@@ -32,13 +32,13 @@ try {
     if (!(spoken.length === 1 && spoken[0] === "de-DE" && pressed === "false")) throw new Error(`spoken=${spoken.length}, pressed=${pressed}`);
     return `Wert: ${await field.inputValue()}`;
   });
-  await step("Teilen → Familienakte: geteilte Datei erscheint in der Eingangszentrale", async () => {
+  await step("Teilen → Familienakte: geteilte Datei erscheint im Eingang", async () => {
     await page.evaluate(() => window.__capShare("Garantiebeleg_Lavorix.txt", "text/plain", "Garantiebeleg Waschautomat Lavorix, Kauf 2026-03-02, erfunden."));
     await page.waitForFunction(() => /1 Eingang wurde erkannt/.test(document.body.innerText) && document.querySelectorAll(".queue-title-row").length >= 1, null, { timeout: 15000 });
     const done = await page.evaluate(() => window.__capState.done);
     const inbox = await page.locator("h1").allInnerTexts();
     const row = await page.locator(".queue-title-row").first().innerText();
-    if (!(done === 1 && inbox.some((t) => /Eingangszentrale/.test(t)))) throw new Error(`done=${done}`);
+    if (!(done === 1 && inbox.some((t) => /Eingang/.test(t)))) throw new Error(`done=${done}`);
     return `Eingang „${row.split("\n")[0]}“, Datei im Gerät freigegeben`;
   });
   await step("Teilweise unlesbarer Stapel: nur dauerhaft eingegangene Dateien freigeben", async () => {
@@ -50,7 +50,7 @@ try {
     const rest = await page.evaluate(() => window.__capState.shared.map(f => f.id));
     if (rest.length !== 1 || rest[0] !== 'defekt') throw new Error('Unlesbare Quelldatei wurde freigegeben');
     await page.reload(); await ready(page);
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.waitForFunction(() => /Notiz[ _]Übergabe/.test(document.body.innerText));
     return 'Erfolgreicher Eingang übersteht Neustart, defekte Quelle bleibt';
   });
@@ -110,7 +110,7 @@ try {
     });
     return /geteilt=1/.test(result.url) ? result.url : JSON.stringify(result);
   });
-  await step("PWA: nach ./?geteilt=1 liegt die Datei in der Eingangszentrale", async () => {
+  await step("PWA: nach ./?geteilt=1 liegt die Datei im Eingang", async () => {
     await pwa.goto(app.base + "?geteilt=1", { waitUntil: "networkidle" }); await ready(pwa);
     await pwa.waitForFunction(() => /1 Eingang wurde erkannt/.test(document.body.innerText) && document.querySelectorAll(".queue-title-row").length >= 1, null, { timeout: 15000 });
     const left = await pwa.evaluate(async () => (await (await caches.open("familienakte-geteilt")).keys()).length);

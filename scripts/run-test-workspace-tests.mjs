@@ -13,7 +13,7 @@ assert.ok(portal.includes("Testakte für Weiterentwicklung") && portal.includes(
 assert.ok(portal.includes("keine Online-Verbindung hergestellt") && portal.includes("Dateien werden nicht angelegt, verändert, verschoben oder gelöscht"), "Browsergrenzen oder Originalschutz werden nicht verständlich erklärt.");
 assert.ok(vault.includes("rememberedInventorySourceFolder") && vault.includes("INVENTORY_SOURCE_KEY"), "Der vorhandene gespeicherte Testordner wird nicht wiederverwendet.");
 assert.ok(vault.includes("inspectTestWorkspace") && vault.includes('listInventoryFiles(handle, "", [], { excludedPaths, issues: accessIssues })'), "Die rekursive lesende Testakten-Prüfung fehlt.");
-assert.ok(vault.includes("directoryRelationship") && vault.includes("inventoryPathIsExcluded") && vault.includes("readableDirectoryAccessError"), "Die Trennung von Analysequelle und Datentresor oder die pfadbezogene Fehlerbehandlung fehlt.");
+assert.ok(vault.includes("directoryRelationship") && vault.includes("inventoryPathIsExcluded") && vault.includes("readableDirectoryAccessError"), "Die Trennung von Analysequelle und Tresor oder die pfadbezogene Fehlerbehandlung fehlt.");
 assert.ok(manifest.completedCapabilities.includes("Testakte für Weiterentwicklung 2.28.1"), "Die Funktion fehlt im konsolidierten Entwicklungsstand.");
 
 console.log(`Testakte für Weiterentwicklung: ${tests.length + 6}/${tests.length + 6} Tests bestanden.`);

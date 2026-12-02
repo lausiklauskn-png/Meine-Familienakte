@@ -59,7 +59,7 @@ export function AppLandkarteHilfe({ onGo, eingerichtet, demo, live = {}, aktenSi
       <div className="hilfe-oben-karte-kopf"><KartenSymbol size={18}/><h3>Interaktive Landkarte der App</h3><InfoPopover label="Landkarte erklären" text={KARTE_HILFE}/></div>
       <DemoBand/>
       <KartenLegende live fuer="app"/>
-      <Landkarte id="app" label="Landkarte der ganzen App: von den Wegen hinein über Eingangszentrale und Akte bis zu Speicher und Ausgabe"
+      <Landkarte id="app" label="Landkarte der ganzen App: von den Wegen hinein über Eingang und Akte bis zu Speicher und Ausgabe"
         gruppen={gruppen} knoten={knoten} kanten={APP_KANTEN} breiten={APP_BREITEN} spalten={APP_SPALTEN} onFrisch={zaehlen} startAktiv={start?.kasten}/>
     </div>
   </section>;

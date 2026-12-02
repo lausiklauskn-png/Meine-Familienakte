@@ -484,7 +484,7 @@ export function buildTodayMemorySummary(records: FamilyRecordUnion[], now = new 
   const memories = records.filter(isMemoryRecord).filter((record) => memoryData(record)!.eventAt.slice(0, 10) === day).sort((a, b) => memoryData(a)!.eventAt.localeCompare(memoryData(b)!.eventAt));
   return {
     date: day,
-    events: memories.map((record) => ({ id: record.id, title: memoryData(record)!.sensitive ? "Geschützter Gesundheitseintrag" : memoryData(record)!.title, eventAt: memoryData(record)!.eventAt })),
+    events: memories.map((record) => ({ id: record.id, title: memoryData(record)!.sensitive ? "Gesundheitseintrag" : memoryData(record)!.title, eventAt: memoryData(record)!.eventAt })),
     openCount: memories.filter((record) => !!memoryData(record)!.openPoint && !["erledigt", "keine_weitere_erinnerung"].includes(memoryData(record)!.openPoint!.status)).length,
     completedCount: memories.filter((record) => ["erledigt", "keine_weitere_erinnerung"].includes(memoryData(record)!.openPoint?.status || "")).length,
   };

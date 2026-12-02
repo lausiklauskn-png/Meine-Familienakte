@@ -1,4 +1,4 @@
-// Stufe B (Plan 08.11.2026): verschlüsselte Vollsicherung – reine Rechnung (AES-GCM, PBKDF2, Notfallschlüssel, Stücke).
+// Stufe B (Plan 08.11.2026): verschlüsseltes Backup – reine Rechnung (AES-GCM, PBKDF2, Notfallschlüssel, Stücke).
 const assert = (await import("node:assert/strict")).default;
 const k = await import("../lib/sicherung-krypto.ts");
 let n = 0;

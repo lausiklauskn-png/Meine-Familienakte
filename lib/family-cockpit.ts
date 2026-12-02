@@ -182,7 +182,7 @@ function referenceForId(id: string, input: FamilyCockpitInput, sensitiveIds: Set
   const record = input.records.find((item) => item.id === id);
   if (record) {
     const sensitive = sensitiveIds.has(id);
-    return { id, type: record.recordType, label: sensitive ? "Geschützter Gesundheitseintrag" : cockpitRecordLabel(record), section: cockpitSectionForRecord(record, sensitive), sensitive };
+    return { id, type: record.recordType, label: sensitive ? "Gesundheitseintrag" : cockpitRecordLabel(record), section: cockpitSectionForRecord(record, sensitive), sensitive };
   }
   const document = input.documents.find((item) => item.id === id);
   if (document) {

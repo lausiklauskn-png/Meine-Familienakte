@@ -19,11 +19,12 @@ try {
   await step("Leere Akte: Startseite zeigt 0 Objekte/Vorgänge und keine Fristen", async () => {
     await page.locator(".site-brand").click(); await page.waitForTimeout(400);
     const text = await page.locator("main").innerText();
-    if (!text.includes("Aktive Objekte")) return "Objekt-Cockpit wird ohne Daten gar nicht angezeigt";
-    return /Aktive Objekte\s*0/.test(text) ? "Objekt-Cockpit 0" : false;
+    void text; // Plan 02.12. P5: Kasten „Termine & Fristen“ statt Zahlenband
+    const zahl = (await page.locator('[data-ak="kal"] em').innerText()).trim();
+    return zahl === "0" ? "Termine & Fristen 0" : false;
   });
   // 2.28.39: neue Gruppe „Termine & Aufgaben“ an zweiter Stelle (Cockpit, Fristen, Mein Kalender, Tagebuch); die übrigen rücken eins weiter.
-  const seiten = [[0, "Assistenzzentrale"], [0, "Korrespondenz"], [1, "Cockpit"], [1, "Fristen und Aufgaben"], [1, "Tagebuch"], [2, "Diagnosen, AU & ICD-Codes"], [3, "Personen"], [4, "Miet- & Vermieterunterlagen"], [7, "Dokumentenbibliothek"], [7, "Bestand prüfen"], [7, "Eingangszentrale"], [7, "Sicherheit & lokaler Tresor"], [7, "Unterlagen & Quellen"], [8, "Hilfe & erste Schritte"], [8, "Systemprüfung"], [8, "Was gibt’s Neues?"]];
+  const seiten = [[0, "Assistenzzentrale"], [0, "Korrespondenz"], [1, "Cockpit"], [1, "Fristen und Aufgaben"], [1, "Tagebuch"], [2, "Diagnosen, AU & ICD-Codes"], [3, "Personen"], [4, "Miet- & Vermieterunterlagen"], [7, "Dokumentenbibliothek"], [7, "Bestand prüfen"], [7, "Eingang"], [7, "Tresor & Backup"], [7, "Unterlagen & Quellen"], [8, "Hilfe & erste Schritte"], [8, "Systemprüfung"], [8, "Was gibt’s Neues?"]];
   for (const [nav, eintrag] of seiten) {
     await step(`Leere Akte: „${eintrag}“ lädt ohne Fehler`, async () => {
       const vorher = errors.length;

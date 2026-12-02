@@ -46,7 +46,7 @@ async function eingang() {
   // Nach einem echten Profil-Neustart ist der Beispieldaten-Hinweis kein Bereitschaftssignal.
   // Die Probe wartet danach auf den konkreten wiederhergestellten Eingang und seine Bytes.
   await page.waitForSelector(".site-brand-version");
-  await footer(page, "Eingangszentrale");
+  await footer(page, "Eingang");
 }
 try {
   await starten();
@@ -71,13 +71,13 @@ try {
   });
   await probe("Einordnen bestätigt Originaldatei und Arbeitsstand zusammen", async () => {
     await page.locator("[data-stapel-einordnen]").click();
-    // Seit 2.28.39 (Prüfbericht M5) führt „Einordnen“ gleich in die Eingangszentrale.
-    await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor();
+    // Seit 2.28.39 (Prüfbericht M5) führt „Einordnen“ gleich in den Eingang.
+    await page.locator("h1", { hasText: "Eingang" }).waitFor();
     const state = await lesen();
     assert.equal(state.eingang.length, 1); assert.equal(state.dateien.length, 1); assert.equal(state.stapel.length, 0);
     assert.equal(state.eingang[0].file.size, pdf.length);
     assert.deepEqual(Object.keys(state.eingang[0].file).sort(), ["lastModified", "name", "size", "type"]);
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.waitForFunction(() => document.querySelector(".intake-queue-item button.primary")?.disabled === false);
   });
   await context.close();
@@ -145,7 +145,7 @@ try {
     await page.locator(".global-activity-row.activity-error").first().waitFor();
     assert.deepEqual(await lesen(), vorher);
     assert.equal(await page.locator("[data-stapel-zeile]").count(), 1);
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     assert.equal(await page.locator(".intake-queue-item", { hasText: "Speicherfehler" }).count(), 0);
   });
   await probe("Reihenfolge einer Dateiauswahl bleibt nach Neuladen erhalten", async () => {

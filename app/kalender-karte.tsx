@@ -264,7 +264,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   const erinnerungSetzen = (w: ErinnerungsWahl[]) => { setErinnerungen(w); if (einst) kalenderEinstSchreiben({ ...einst, erinnerungen: w }); };
 
   const vorhandeneUebernehmen = () => tun("uebernehmen", async () => {
-    if (!vaultHandle) throw new Error("Bitte zuerst einen Datentresor verbinden.");
+    if (!vaultHandle) throw new Error("Bitte zuerst einen Tresor verbinden.");
     if (!ohneHaken.length) return;
     if (!(await askConfirm(`${ohneHaken.length} offene Frist${ohneHaken.length === 1 ? "" : "en"} und Aufgaben in den Kalender eintragen?`))) return;
     await updateLocalScheduleKalender(vaultHandle, ohneHaken.map((r) => ({ id: r.id, kalenderEintragen: true })));

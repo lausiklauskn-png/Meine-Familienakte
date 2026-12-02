@@ -13,7 +13,7 @@ export type Live = { farbe: LiveFarbe; text: string; los?: string; seite?: Secti
 export const DEMO_VERLASSEN = "familienakte:demo-verlassen";
 export type LiveZustand = Readonly<Record<string, Live>>;
 
-/** Tage, nach denen eine Vollsicherung als veraltet gilt (gleich der Erinnerung auf der Startseite). */
+/** Tage, nach denen ein Backup als veraltet gilt (gleich der Erinnerung auf der Startseite). */
 export const SICHERUNG_TAGE = 7;
 const TAG = 86400000;
 
@@ -21,7 +21,7 @@ const TAG = 86400000;
  *  ordnerWahl: der Browser kann einen Ordner wählen (Chrome/Edge am PC). */
 export type LiveEingaben = { datentresor?: string; speicher?: "pro-gesperrt" | "app"; ordnerWahl?: boolean; letzteSicherung?: string | null; pro: { status: "getrennt" | "offen" | "gesperrt" | "nicht_erreichbar"; ort?: string } | null; nativ: boolean;
   kalender: boolean; glocke: boolean; laufwerke: number; demo: boolean; jetzt?: number;
-  /** 2.28.65: Sicherung an einem zweiten Ort – Name, letzte gelungene Sicherung, Fehler der letzten. */
+  /** 2.28.65: Auto-Backup – Name, letzte gelungene Sicherung, Fehler der letzten. */
   zweiterOrt?: { name: string; letzteGelungen: string | null; fehler: string | null } | null; cloudOrdner?: string | null };
 
 const SICHERHEIT: SectionId = "security";

@@ -113,7 +113,7 @@ try {
   await step("Demo-Import über die echte Oberfläche überlebt Neuladen", async () => {
     await page.reload({ waitUntil: "networkidle" }); assert.ok((await documents()).some(d => d.name === "Nur_Demo_Import.txt"));
   });
-  await step("Vollsicherung und Wiederherstellung in leerem getrenntem Browserziel", async () => {
+  await step("Backup und Wiederherstellung in leerem getrenntem Browserziel", async () => {
     await fixture();
     const result = await page.evaluate(async () => {
       const f = window.__vaultFixture, h = await f.browserVault();
@@ -185,7 +185,7 @@ try {
   await mobile.goto(app.base + "?demo=1", { waitUntil: "networkidle" });
   // Die laufende Demo steht als roter Knopf „DEMO ▾“ hinter dem Namen (2026-11-04), auch am Handy.
   await mobile.locator('.demo-knopf-schalter').waitFor({ timeout: 120000 });
-  await footer(mobile, "Sicherheitscenter");
+  await footer(mobile, "Tresor & Backup");
   await step("Gestellte Android-Brücke: Demo liest weder echten Tresor noch Teilen-Eingang", async () => {
     await mobile.waitForTimeout(1800);
     assert.equal(await mobile.evaluate(() => window.__demoNativeCalls), 0);

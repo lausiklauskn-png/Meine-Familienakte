@@ -130,7 +130,7 @@ try {
     return soll(/Vorgang: Reparatur Silberpfeil/.test(links) && !/VORG-\d/.test(links), links);
   });
   await step("Prüfdialog „Zuordnung“: Organisation mit Namen wählbar und wird verknüpft", async () => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([pdf("Rechnung_Wolkenstein.pdf", "Rechnung Hausarztpraxis (erfunden)")]);
     const zeile = page.locator(".intake-queue-item", { hasText: "Wolkenstein" }).first();
     await zeile.locator(".badge:not(:has-text('läuft'))").first().waitFor({ timeout: 30000 });

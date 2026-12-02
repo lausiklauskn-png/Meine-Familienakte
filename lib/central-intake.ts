@@ -494,11 +494,11 @@ export async function runCentralIntakeSelfTests() {
     { id: "central-health", label: "Gesundheitsschutz", passed: (await analyzeCentralIntakeFile({ file: named("Ärztlicher_Bericht_Erkältung.pdf", "application/pdf"), source: "drag-drop", documents: [], records: [] })).plan.privacyClass === "besonders geschützt", summary: "Sensible Unterlagen verwenden den vorhandenen Gesundheitsschutz." },
     { id: "central-onedrive", label: "OneDrive bewusst", passed: (await analyzeCentralIntakeFile({ file: named("Rechnung.pdf", "application/pdf"), source: "onedrive-inbox", documents: [], records: [] })).source === "onedrive-inbox", summary: "OneDrive bleibt ein bewusst ausgelöster Eingangsweg." },
     { id: "central-local-folder", label: "Lokaler Ordner bewusst", passed: (await analyzeCentralIntakeFile({ file: named("Brief.pdf", "application/pdf"), source: "local-inbox", documents: [], records: [] })).source === "local-inbox", summary: "Lokale Ordner bleiben ein bewusst ausgelöster Eingangsweg." },
-    { id: "central-no-paid-api", label: "Keine kostenpflichtige API", passed: emlAnalysis.safeguards.includes("keine kostenpflichtige externe API"), summary: "Die Eingangszentrale arbeitet ohne externen kostenpflichtigen Schlüssel." },
+    { id: "central-no-paid-api", label: "Keine kostenpflichtige API", passed: emlAnalysis.safeguards.includes("keine kostenpflichtige externe API"), summary: "Der Eingang arbeitet ohne externen kostenpflichtigen Schlüssel." },
   ];
 }
 
-/** Übergabepaket oder Empfangsdatei einer anderen Familienakte (U5): nicht hier ablegen, sondern im Sicherheitscenter öffnen. */
+/** Übergabepaket oder Empfangsdatei einer anderen Familienakte (U5): nicht hier ablegen, sondern unter „Tresor & Backup“ öffnen. */
 export function uebergabeHinweis(name: string): string | null {
   if (/\.familienakte-paket$/i.test(name)) return "Das ist ein Übergabepaket einer anderen Familienakte, keine Unterlage. Diese ältere Einzelübergabe gibt es nicht mehr: Bitte am anderen Gerät neu als Paket schicken (Sicherheit › „Paket per Teilen“).";
   if (/\.familienakte-quittung$/i.test(name)) return "Das ist eine Empfangsdatei zu einem Übergabepaket, keine Unterlage. Sie gehört zur älteren Einzelübergabe und wird nicht mehr gebraucht.";

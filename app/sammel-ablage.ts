@@ -1,4 +1,4 @@
-// Sammelbestätigung in der Eingangszentrale (2.28.39, Punkt 6): viele Eingänge mit einem Knopf ablegen, ohne für jeden den
+// Sammelbestätigung im Eingang (2.28.39, Punkt 6): viele Eingänge mit einem Knopf ablegen, ohne für jeden den
 // Prüfdialog zu öffnen. Abgelegt wird nur, was angehakt ist. Die Angaben entstehen genau wie im Einzel-Prüfdialog
 // (Titel aus dem Briefkopf, Dokumentdatum, Bereich, Textauszug, Gesundheitsschutz); nur von Hand Geändertes fehlt.
 import { briefAngaben, briefTitel, briefZeile, type BriefAngaben, type BriefkopfRoh } from "../lib/briefkopf-titel";

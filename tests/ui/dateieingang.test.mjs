@@ -50,7 +50,7 @@ const kinds = {};
 const closeModals = async () => { for (let i = 0; i < 3; i++) { const close = page.locator(".intake-modal button[aria-label='Fenster schließen'], .scan-modal button[aria-label*='schließen' i], .file-viewer button[aria-label='Vorschau schließen']").first(); if (!(await close.count())) break; await close.click().catch(() => {}); await page.waitForTimeout(200); } };
 
 try {
-  await step("Eingangszentrale öffnen", async () => { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingangszentrale"); await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor(); });
+  await step("Eingang öffnen", async () => { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingang"); await page.locator("h1", { hasText: "Eingang" }).waitFor(); });
   const picker = page.locator(".central-intake input[type=file]:not([accept])");
 
   // ---------- Dateiauswahl: alle Typen auf einmal ----------
@@ -129,7 +129,7 @@ try {
     await page.locator(".intake-modal").waitFor({ state: "detached", timeout: 20000 });
     await queueItem("Garantiebeleg_Waschautomat_Lavorix.pdf").locator(".badge", { hasText: "Übernommen" }).waitFor({ timeout: 20000 });
   });
-  await step("Übernommenes Dokument erscheint in der Liste unter der Eingangszentrale mit Speicherpfad", async () => {
+  await step("Übernommenes Dokument erscheint in der Liste unter des Eingangs mit Speicherpfad", async () => {
     const item = page.locator(".document-item", { hasText: "Garantiebeleg_Waschautomat_Lavorix" }).first();
     await item.waitFor({ timeout: 20000 });
     const text = await item.innerText();
@@ -146,7 +146,7 @@ try {
     const text = (await item.innerText()).replace(/\s+/g, " ");
     if (!text.includes("Mögliche Dublette")) {
       // Befund prüfen: liegt es am Sitzungsstand? Seite neu laden (Tresor wird neu gelesen) und erneut hinzufügen.
-      await page.reload({ waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingangszentrale");
+      await page.reload({ waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingang");
       await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([f("Garantiebeleg_Waschautomat_Lavorix.pdf")]);
       const again = page.locator(".intake-queue-item").first();
       await again.locator(".badge:not(:has-text('läuft'))").first().waitFor();
@@ -251,7 +251,7 @@ try {
   // ---------- Dokument fotografieren (Scan → PDF) ----------
   await closeModals();
   await step("„Dokument fotografieren“ mit zwei Fotos → PDF → Dokumenteneingang", async () => {
-    if (!(await page.locator("h1", { hasText: "Eingangszentrale" }).count())) { await footer(page, "Eingangszentrale"); await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor(); }
+    if (!(await page.locator("h1", { hasText: "Eingang" }).count())) { await footer(page, "Eingang"); await page.locator("h1", { hasText: "Eingang" }).waitFor(); }
     const camera = page.locator(".central-intake input[type=file][capture]");
     await camera.setInputFiles([f("Foto_Garantiebeleg_Lavorix.png"), f("Foto_Garantiebeleg_Lavorix_Seite2.jpg")]);
     try { await page.locator(".scan-modal").waitFor({ timeout: 20000 }); }
@@ -270,7 +270,7 @@ try {
     // Nach einem Kamera-Scan zeigt die App die Quittung auf der Startseite (uploadFromStart) – einen Augenblick nach dem
     // Schließen des Fensters. Erst dort ankommen, sonst sucht die Probe den Scan auf der falschen Seite (war ein Wackler).
     await page.waitForFunction(() => location.hash === "#startseite", null, { timeout: 10000 }).catch(() => {});
-    if (!(await page.locator("h1", { hasText: "Eingangszentrale" }).count())) { await footer(page, "Eingangszentrale"); await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor(); }
+    if (!(await page.locator("h1", { hasText: "Eingang" }).count())) { await footer(page, "Eingang"); await page.locator("h1", { hasText: "Eingang" }).waitFor(); }
     // Seit 2.28.39 zeigt die Liste den Titel aus dem Prüfdialog („Dokumentscan 2026-…“), nicht mehr den Dateinamen.
     const saved = page.locator(".document-item", { hasText: /Dokumentscan[ _]/ }).first();
     await saved.waitFor({ timeout: 20000 });
@@ -298,11 +298,11 @@ try {
     const nachher = await page.locator(".intake-queue-item").count();
     if (nachher !== vorher) throw new Error(`${vorher} → ${nachher}`);
   });
-  await step("OneDrive-Ordner prüfen ohne Verbindung → Hinweis, Sprung ins Sicherheitscenter", async () => {
+  await step("OneDrive-Ordner prüfen ohne Verbindung → Hinweis, Sprung zu „Tresor & Backup“", async () => {
     await page.locator(".central-source-grid button", { hasText: "OneDrive-Familienordner prüfen" }).click();
-    await page.locator(".security-center, h1:has-text('Sicherheit'), h1:has-text('Datentresor')").first().waitFor();
-    await page.locator(".footer-directory button", { hasText: "Eingangszentrale" }).first().click();
-    await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor();
+    await page.locator(".security-center, h1:has-text('Sicherheit'), h1:has-text('Tresor')").first().waitFor();
+    await page.locator(".footer-directory button", { hasText: "Eingang" }).first().click();
+    await page.locator("h1", { hasText: "Eingang" }).waitFor();
   });
 
   // ---------- Sammelaktionen ----------

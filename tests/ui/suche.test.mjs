@@ -44,7 +44,7 @@ try {
   const geschuetzt = await suchen(page, "Brille Mattis");
   const diag = geschuetzt.filter((t) => t.art === "Diagnose");
   // Keine Abdeckung in der App (Klaus 30.11.2026): der Treffer nennt die Diagnose selbst.
-  check(diag.length > 0 && diag.every((t) => t.titel !== "Geschützte Diagnose" && !/geschützten Gesundheitsbereich/.test(t.detail)), "Gesundheit lesbar: Treffer nennt die Diagnose", diag.map((t) => `${t.titel} · ${t.detail}`).join(" | "));
+  check(diag.length > 0 && diag.every((t) => t.titel !== "Geschützte Diagnose" && !/Gesundheitsbereich/.test(t.detail)), "Gesundheit lesbar: Treffer nennt die Diagnose", diag.map((t) => `${t.titel} · ${t.detail}`).join(" | "));
 
   const nichts = await suchen(page, "Quarkzwiebelsuppenrezept");
   check(nichts.length === 0 && await page.locator(".search-results .empty-state").count() === 1, "Unbekanntes Wort: keine erfundenen Treffer, klare Leer-Anzeige");

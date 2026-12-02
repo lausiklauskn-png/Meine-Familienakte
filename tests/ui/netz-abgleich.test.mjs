@@ -33,7 +33,7 @@ try {
     await a.page.reload({ waitUntil: "networkidle" }); await ready(a.page); await vaultFixture(a.page);
     vorher = await zaehlen(a.page);
     personId = await a.page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return d.records.find((r) => r.recordType === "person").id; });
-    await footer(a.page, "Sicherheitscenter");
+    await footer(a.page, "Tresor & Backup");
     await a.page.locator("[data-laufwerk-gastgeber]").waitFor();
     return soll((await a.page.locator('[data-laufwerk-netz="ja"]').count()) === 1 && (await a.page.locator("[data-laufwerk-gast]").count()) === 1, "Netz-Knöpfe fehlen") && `${vorher.dokumente} Dokumente`;
   });
@@ -60,7 +60,7 @@ try {
   await step("Gerät 2 (leer) findet den Gastgeber; falscher Code abgewiesen; richtiger Code koppelt und holt alles", async () => {
     await b.page.goto(app.base, { waitUntil: "networkidle" }); await b.page.waitForSelector(".site-brand-version", { timeout: 120000 }); await vaultFixture(b.page);
     soll((await zaehlen(b.page)).dokumente === 0, "Gerät 2 nicht leer");
-    await footer(b.page, "Sicherheitscenter");
+    await footer(b.page, "Tresor & Backup");
     await b.page.locator("[data-laufwerk-gast]").click();
     const d = b.page.locator("[data-laufwerk-gast-dialog]"); await d.waitFor();
     await d.locator("[data-gast-treffer]").waitFor({ timeout: 20000 });

@@ -1,7 +1,7 @@
 /** 2.28.65 (Startbrief 11.11.2026, Punkte 3 und 4): Cloud-Ordner hereinholen (Weg B, baut auf dem Eingangsordner auf).
  *  Befund vor dem Bau: der Eingangsordner (Stufe E) verweist bis zur Bestätigung nur auf die Datei im Ordner (`ordnerDatei`),
  *  erst „Übernehmen“ kopiert sie in die Akte. Für den Cloud-Ordner reicht das nicht – fällt OneDrive weg, darf nichts fehlen.
- *  Darum wird hier jede neue oder geänderte Datei sofort als Kopie in die Eingangszentrale gelegt (Arbeitsspeicher der App),
+ *  Darum wird hier jede neue oder geänderte Datei sofort als Kopie in den Eingang gelegt (Arbeitsspeicher der App),
  *  beim Übernehmen dann wie jede Unterlage in den Speicher der Akte. Im Cloud-Ordner wird nichts geändert. */
 import { CLOUD_BLOCK, MAX_DATEIEN, MAX_TIEFE, bekanntMerken, einordnen, geraetSatz, hinweisFuer, uebergehen, type Bekannt, type Gefunden } from "../lib/cloud-ordner";
 import { folderPickerSupported, type LocalDocument } from "./local-vault";
@@ -111,7 +111,7 @@ export type Hereinholen = (dateien: Array<{ file: File; vorschlag: UebergabeVors
 export type CloudErgebnis = { geholt: number; neu: number; geaendert: number; weitere: number; unlesbar: string[]; pakete: Gefunden[]; schonInAkte: number; nichtErreichbar?: boolean };
 
 let laeuft = false;
-/** Nachsehen: neue und geänderte Dateien (höchstens ein Block zu 20) als Kopie in die Eingangszentrale, Pakete merken. */
+/** Nachsehen: neue und geänderte Dateien (höchstens ein Block zu 20) als Kopie in den Eingang, Pakete merken. */
 export async function cloudOrdnerPruefen(a: { mitTipp: boolean; dokumente: LocalDocument[]; hereinholen: Hereinholen }): Promise<CloudErgebnis | null> {
   if (laeuft || demoActive()) return null;
   const c = await cloudOrdnerLesen(); if (!c) return null;
@@ -131,7 +131,7 @@ export async function cloudOrdnerPruefen(a: { mitTipp: boolean; dokumente: Local
       const hinweis = hinweisFuer(c.name, g, geaendert);
       dateien.push({ file, hinweis, vorschlag: { quelle: "Cloud-Ordner", name: g.name, hinweis } }); geholt.push(g);
     }
-    if (dateien.length && !(await a.hereinholen(dateien))) throw new Error("Die Eingangszentrale hat die Dateien nicht angenommen.");
+    if (dateien.length && !(await a.hereinholen(dateien))) throw new Error("Der Eingang hat die Dateien nicht angenommen.");
     // Bekannt erst, wenn die Kopie sicher im Eingang liegt. Schon in der Akte Vorhandenes zählt auch als bekannt.
     const schonDa = gefunden.filter((g) => !c.bekannt[g.pfad] && inAkte.has(`${g.name.toLocaleLowerCase("de")}|${g.size}`));
     const pakete = [...c.pakete.filter((p) => !e.pakete.some((g) => g.pfad === p.pfad)), ...e.pakete];

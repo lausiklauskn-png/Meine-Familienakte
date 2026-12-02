@@ -47,7 +47,7 @@ try {
     await panel.getByRole("button", { name: "Gemeinsamer Pro-Tresor erklären", exact: true }).click();
     const hilfe = page.locator("[data-hinweis-mehr] [data-pro-tresor-hilfe]"); await hilfe.waitFor();
     const t = await hilfe.innerText(); await page.keyboard.press("Escape");
-    return ["tresorordner.json", "Nie den Unterordner „Tresorordner“", "Diese App: Familienakte", "Eingang: Eingang-Familienakte", "Sicherheit & lokaler Tresor"].every((w) => t.includes(w));
+    return ["tresorordner.json", "Nie den Unterordner „Tresorordner“", "Diese App: Familienakte", "Eingang: Eingang-Familienakte", "Tresor & Backup"].every((w) => t.includes(w));
   });
   for (const [code, erwartet] of [["FA_TRESOR_NICHT_VORHANDEN", /keine tresorordner\.json.*kein neuer Tresor angelegt/], ["FA_TRESOR_UNTERORDNER", /wie ein Ordner im Tresor.*Ebene höher/]]) {
     await step(`Pro-Tresor: falscher Ordner (${code}) wird verständlich gemeldet, bisheriger Tresor bleibt`, async () => {
@@ -105,7 +105,7 @@ try {
   const winContext = await browser.newContext(DESKTOP);
   await winContext.addInitScript(tauriStub);
   const win = await winContext.newPage();
-  await win.goto(app.base, { waitUntil: "networkidle" }); await ready(win); await footer(win, "Sicherheitscenter");
+  await win.goto(app.base, { waitUntil: "networkidle" }); await ready(win); await footer(win, "Tresor & Backup");
   const winPanel = win.locator("[data-pro-tresor]");
   await step("Windows: gleicher Anschluss über Tauri, kein automatisches Verbinden", async () => {
     await winPanel.waitFor();
@@ -121,7 +121,7 @@ try {
     await winPanel.getByText("Entsperrt", { exact: true }).waitFor(); return true;
   });
   const web = await (await browser.newContext(DESKTOP)).newPage();
-  await web.goto(app.base, { waitUntil: "networkidle" }); await ready(web); await footer(web, "Sicherheitscenter");
+  await web.goto(app.base, { waitUntil: "networkidle" }); await ready(web); await footer(web, "Tresor & Backup");
   check(await web.locator("[data-pro-tresor]").count() === 0, "PWA: kein vorgetäuschter nativer Tresor");
   await step("Hilfe: „Wo liegt was?“ auch ohne nativen Tresor in der Hilfe erreichbar", async () => {
     await footer(web, "Hilfe");

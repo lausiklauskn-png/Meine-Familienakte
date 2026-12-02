@@ -7,7 +7,7 @@ const app = await startApp();
 const browser = await launchBrowser();
 try {
   const oeffne = async (page, name) => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     const item = page.locator(".document-item", { has: page.locator(".document-title-link", { hasText: name }) }).first();
     await item.locator("[data-af-oeffnen]").click();
     const dlg = page.locator("[data-af]");
@@ -22,8 +22,8 @@ try {
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
 
-  await step("Eingangszentrale: die geschützte Gesundheitsunterlage hat jetzt „Ausfüllen“", async () => {
-    await footer(page, "Eingangszentrale");
+  await step("Eingang: die geschützte Gesundheitsunterlage hat jetzt „Ausfüllen“", async () => {
+    await footer(page, "Eingang");
     const geschuetzt = page.locator(".document-item", { hasText: "Impfpass_Ella_Kopie" });
     const n = await geschuetzt.count(), mit = await geschuetzt.locator("[data-af-oeffnen]").count();
     return n > 0 && mit > 0 ? `${mit} von ${n} geschützten Unterlagen mit Knopf` : false;

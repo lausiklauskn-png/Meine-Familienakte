@@ -15,7 +15,7 @@ function uebersprungenLesen(): ErsterSchritt[] {
 }
 
 /** Einmal erledigt bleibt erledigt (Klaus 30.11.2026: nach Update/Neustart stand wieder „Speicherort wählen“, obwohl längst gewählt –
- *  der Speicher war nur noch nicht wieder verbunden). Dafür gibt es „Datentresor erneut verbinden“; hier wird nichts wieder angeboten. */
+ *  der Speicher war nur noch nicht wieder verbunden). Dafür gibt es „Tresor erneut verbinden“; hier wird nichts wieder angeboten. */
 export const ERSTE_SCHRITTE_ERLEDIGT = "familienakte-erste-schritte-erledigt-v1";
 export function ersteSchritteGemerkt(erledigt: Record<ErsterSchritt, boolean>): Record<ErsterSchritt, boolean> {
   let alt: ErsterSchritt[] = [];

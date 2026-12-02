@@ -16,12 +16,12 @@ const dialog = page.locator("[data-sicherung-einlesen]");
 const zaehlen = () => page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return { dokumente: d.documents.length, eintraege: d.records.length }; });
 try {
   let vorher, sicherung;
-  await step("Akte mit erfundener Familie, Vollsicherung auf die SD-Karte", async () => {
+  await step("Akte mit erfundener Familie, Backup auf die SD-Karte", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
     await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
     vorher = await zaehlen();
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await vollsicherungStarten(page);
     await page.waitForFunction(() => /Installationsdatei/.test(document.body.innerText), null, { timeout: 60000 });
     sicherung = await page.evaluate(() => window.__ordnerSichern());
@@ -49,7 +49,7 @@ try {
   });
   await step("Beschädigte Datei: Probe nennt den Fehler, Einlesen wird nicht angeboten, nichts geschrieben", async () => {
     const schluessel = await page.evaluate(() => { const S = window.__ordner; const k = [...S.dateien.keys()].find((x) => x.includes("/Dateien/01_Dokumente/")); const u = S.dateien.get(k); S.__alt = u; const v = u.slice(); v[0] ^= 1; S.dateien.set(k, v); return k; });
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
     const f = await dialog.locator("[data-einlesen-fehler]").innerText();
     if (await dialog.locator("[data-einlesen-start]").count()) throw new Error("Einlesen trotz Fehler angeboten");
@@ -89,7 +89,7 @@ try {
     });
     const vorZ = await zaehlen();
     // Ohne Neuladen: der gestellte SD-Ordner lebt nur in dieser Seite.
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
     if (!(await dialog.locator("[data-einlesen-zusammen]").count())) throw new Error("kein Zusammenführen");
     const zahl = await dialog.locator("[data-einlesen-zaehlung]").innerText();

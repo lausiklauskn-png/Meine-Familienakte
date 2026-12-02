@@ -35,7 +35,7 @@ export type Schreiber = {
   termin: (e: { art: "frist" | "aufgabe"; titel: string; datum: string; uhrzeit: string; docId: string | null }) => Promise<Rueckweg>;
   notiz: (text: string) => Promise<Rueckweg>;
   einordnen: (docId: string, bereich: string, alt: string) => Promise<Rueckweg>;
-  /** Einen Eingang ablegen (wie „ablegen“ in der Eingangszentrale) oder aussortieren (Stand „Nicht übernommen“, nichts wird gelöscht). */
+  /** Einen Eingang ablegen (wie „ablegen“ im Eingang) oder aussortieren (Stand „Nicht übernommen“, nichts wird gelöscht). */
   postAblegen: (itemId: string, a: { bereich: string; person: string; fristTitel: string; fristDatum: string }) => Promise<Rueckweg>;
   postAussortieren: (itemId: string, standVorher: string) => Promise<Rueckweg>;
   /** Eine Unterlage aus der Akte nehmen (kommt zu „Aussortiert“; der Rückweg holt sie zurück). */

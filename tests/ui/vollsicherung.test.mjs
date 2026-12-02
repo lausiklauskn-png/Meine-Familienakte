@@ -1,4 +1,4 @@
-// P5 (Plan 07.11., Punkt 2a): Vollsicherung in der Android- und der Windows-App in einen frei gewählten Ordner,
+// P5 (Plan 07.11., Punkt 2a): Backup in der Android- und der Windows-App in einen frei gewählten Ordner,
 // mit Programm daneben (Android: APK; Windows: Lies-mich mit Download und SHA-256). Natives Ordner-Plugin gestellt.
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
@@ -36,7 +36,7 @@ const pruefeSicherung = (page) => page.evaluate(async () => {
 
 try {
   const a = await geraet("android");
-  await step("Android: Sicherheitscenter öffnet, Vollsicherung ist möglich", async () => { await footer(a.page, "Sicherheitscenter"); await a.page.locator("button", { hasText: "Vollständige Sicherung erstellen" }).waitFor(); return !(await a.page.locator("button", { hasText: "Vollständige Sicherung erstellen" }).isDisabled()); });
+  await step("Android: Tresor & Backup öffnet, Backup ist möglich", async () => { await footer(a.page, "Tresor & Backup"); await a.page.locator("button", { hasText: "Backup erstellen" }).waitFor(); return !(await a.page.locator("button", { hasText: "Backup erstellen" }).isDisabled()); });
   await step("Android: Abbrechen im Ordnerdialog schreibt nichts und meldet keinen Fehler", async () => {
     await a.page.evaluate(() => { window.__ordner.abbrechen = true; });
     await vollsicherungStarten(a.page);
@@ -46,7 +46,7 @@ try {
     if (n) throw new Error(`${n} Dateien geschrieben`);
     if (/konnte nicht/.test(await meldung(a.page))) throw new Error(await meldung(a.page));
   });
-  await step("Android: Vollsicherung in den gewählten Ordner (SD-Karte), mit Register, Manifest, allen Dateien und der APK", async () => {
+  await step("Android: Backup in den gewählten Ordner (SD-Karte), mit Register, Manifest, allen Dateien und der APK", async () => {
     await vollsicherungStarten(a.page);
     await a.page.waitForFunction(() => /Installationsdatei/.test(document.body.innerText), null, { timeout: 60000 }).catch(async () => { throw new Error((await meldung(a.page)).slice(0, 300) + " · " + JSON.stringify(await a.page.evaluate(() => [...window.__ordner.dateien.keys()].slice(0, 5)))); });
     const r = await pruefeSicherung(a.page);
@@ -54,15 +54,15 @@ try {
     if (!r.regOk || r.ok !== r.dateien || !r.dateien) throw new Error(JSON.stringify(r));
     if (!r.daneben.includes("Familienakte-Pro-2.28.34.apk")) throw new Error(r.daneben.join(","));
     const titel = await a.page.evaluate(() => window.__ordner.gewaehlt.at(-1));
-    if (!/Vollsicherung wählen – wird gemerkt/.test(titel)) throw new Error(titel);
+    if (!/Backup wählen – wird gemerkt/.test(titel)) throw new Error(titel);
     return `${r.basis}: ${r.ok}/${r.dateien} Dateien per SHA-256 bestätigt; daneben ${r.daneben.join(", ")}`;
   });
   await step("Android: keine Seitenfehler", async () => { const e = a.errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); if (e.length) throw new Error(e.join(" | ")); });
   await a.context.close();
 
   const w = await geraet("windows");
-  await step("Windows: Vollsicherung in den gewählten Ordner mit Lies-mich (Download und SHA-256)", async () => {
-    await footer(w.page, "Sicherheitscenter");
+  await step("Windows: Backup in den gewählten Ordner mit Lies-mich (Download und SHA-256)", async () => {
+    await footer(w.page, "Tresor & Backup");
     await vollsicherungStarten(w.page);
     await w.page.waitForFunction(() => /Lies-mich/.test(document.body.innerText), null, { timeout: 60000 });
     const r = await pruefeSicherung(w.page);
@@ -74,4 +74,4 @@ try {
   await w.context.close();
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }
-process.exit(summary("Vollsicherung"));
+process.exit(summary("Backup"));

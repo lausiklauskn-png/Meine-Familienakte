@@ -33,7 +33,7 @@ try {
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(app.base);await ready(page);
   await step('Start lädt kein Modell, misst nicht und baut keinen privaten Index',async()=>page.evaluate(()=>window.__meaningProbe.workers===0&&window.__meaningProbe.measure===0&&window.__meaningProbe.installs.length===0));
-  await footer(page,'Sicherheitscenter');
+  await footer(page,'Tresor & Backup');
   const panel=page.locator('.private-meaning');await panel.getByRole('button',{name:'Gerät, Modelle und Suchindex',exact:true}).click();
   await step('Geräteprüfung erfolgt auf Befehl über vorhandenen ProDevice-Baustein',async()=>{
     await panel.getByRole('button',{name:'Dieses Gerät prüfen',exact:true}).click();
@@ -64,12 +64,12 @@ try {
     await panel.locator('.search-results button').first().waitFor();
     return await page.evaluate(()=>window.__meaningProbe.embeds.includes('query: Waschautomat'))&&await panel.locator('.search-results button').count()>0;
   });
-  await step('Gefundene Unterlage lässt sich aus dem Sicherheitscenter öffnen',async()=>{
+  await step('Gefundene Unterlage lässt sich aus dem Tresor & Backup öffnen',async()=>{
     await panel.locator('.search-results button').first().click();
     await page.waitForFunction(()=>!document.querySelector('.private-meaning'));
     return true;
   });
-  await page.reload();await ready(page);await footer(page,'Sicherheitscenter');
+  await page.reload();await ready(page);await footer(page,'Tresor & Backup');
   await panel.getByRole('button',{name:'Gerät, Modelle und Suchindex',exact:true}).click();
   await step('Kaltstart verwendet den vorhandenen Index mit dessen Modell',async()=>{
     await panel.getByLabel('Wonach suchst du?').fill('Nebenkosten');

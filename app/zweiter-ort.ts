@@ -1,9 +1,9 @@
-/** 2.28.65 (Startbrief 11.11.2026, Punkte 1 und 2): Sicherung an einem zweiten Ort.
+/** 2.28.65 (Startbrief 11.11.2026, Punkte 1 und 2): Auto-Backup.
  *
  *  Einmal einrichten: Ordner wählen (OneDrive-Ordner am PC, USB-Stick, SD-Karte, Netzordner …), verschlüsselt (Vorgabe) oder
  *  lesbar, „Nur sichern“ (Vorgabe) oder „Synchron halten“ (gemeinsame Festplatte im selben Ordner, Sicherung läuft trotzdem mit).
  *  Danach von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und auf Knopf. Jede Sicherung ist eine gewöhnliche
- *  Vollsicherung mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
+ *  Backup mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) bleiben zwei. Schlüssel und Ort merkt sich nur dieses Gerät. */
 import { BEHALTEN, MARKE_DATEI, aufraeumen, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";

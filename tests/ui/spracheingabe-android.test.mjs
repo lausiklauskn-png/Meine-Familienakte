@@ -28,7 +28,7 @@ try {
   await page.evaluate(() => window.__capState && (window.__capState.offline = false));
   const karte = page.locator("[data-spracherkennung]");
   await step("Karte „Spracherkennung“: Google · Android · Auf dem Gerät, ab Werk „Android“; Mikrofon-Liste mit Bluetooth", async () => {
-    await footer(page, "Sicherheitscenter"); await karte.waitFor();
+    await footer(page, "Tresor & Backup"); await karte.waitFor();
     soll(await karte.locator('[data-sr-weg="android"][aria-checked="true"]').count() === 1 && await karte.locator('[data-sr-weg="google"][aria-checked="false"]').count() === 1, "ab Werk nicht Android");
     const opt = await karte.locator("[data-sr-mikrofon] option").allInnerTexts();
     return soll(opt.some((t) => /Funkgerät/.test(t)), opt) && opt.join(" · ");
@@ -56,7 +56,7 @@ try {
     return wert;
   });
   await step("Gegenrichtung: „Google“ gewählt – das Plugin wird nicht gestartet", async () => {
-    await footer(page, "Sicherheitscenter"); await karte.waitFor();
+    await footer(page, "Tresor & Backup"); await karte.waitFor();
     await karte.locator('[data-sr-weg="google"]').click();
     const vorher = await page.evaluate(() => window.__diktat.starts.length);
     await page.locator(".global-search .dictation-control button").first().click();

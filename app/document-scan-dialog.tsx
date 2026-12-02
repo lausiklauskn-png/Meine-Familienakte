@@ -99,7 +99,7 @@ export function DocumentScanDialog({ initialFiles, onClose, onComplete }: {
     setBuilding(true); setError("");
     try {
       const file = await createDocumentScanPdf({ pages, titleHint, keepOriginals });
-      reportActivity({ kind: "success", text: `PDF aus ${pages.length} geprüften Seiten erstellt und an den Dokumenteneingang übergeben. Noch nicht im Datentresor gespeichert.` });
+      reportActivity({ kind: "success", text: `PDF aus ${pages.length} geprüften Seiten erstellt und an den Dokumenteneingang übergeben. Noch nicht im Tresor gespeichert.` });
       onComplete(file);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Die PDF konnte nicht erstellt werden. Die aufgenommenen Seiten bleiben zur erneuten Prüfung erhalten.");

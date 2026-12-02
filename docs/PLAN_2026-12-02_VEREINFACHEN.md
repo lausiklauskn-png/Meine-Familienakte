@@ -45,3 +45,34 @@ Gebaut wird erst nach Klaus' Ja, Sichtbares zuerst als Vorschau.
       wegklicken“):** keine Rückfrage je Auftrag mehr; im ✦-Fenster der Schalter „Gesundheit verdeckt / frei“ (ab Werk verdeckt, je Gerät
       gemerkt, `GESUNDHEIT_SCHALTER` in `lib/claude-akte.ts`). Frei = Gesundheit geht wie alles andere durch die Maske. Gilt auch für
       „Mit KI benennen“ beim Ausfüllen.
+
+## Bausitzung 03.12.2026 – Entscheidungen (Claude entschieden, Freibrief)
+
+Brief `docs/BRIEF_SITZUNG_2026-12-03_FAMILIENAKTE-VEREINFACHEN.md`, Vorbild die Private Akte (nur gelesen, `main` @ `c32b455`).
+
+1. **Kalender (Punkt 15b–e der Privaten Akte, P7)** – gebaut wie in der Vorschau mit Klaus' Ja. Ansichten-Leiste links ab 900 px Kartenbreite
+   (gemessen an der Karte, nicht am Fenster: die Akte hat eine Seitenleiste), darunter eine Reihe mit kurzen Wörtern. „Alle offenen (n)“
+   als zweiter Chip neben „Zeitraum (n)“ statt eines eigenen Fensters; `meinKalenderOeffnen(tag, id, true)` öffnet gleich alle (15b) –
+   **Zeile für die Private Akte:** ihr Aktenschrank-Knopf „Alle n im Kalender ansehen“ kann `?alle=1` bzw. `meinKalenderOeffnen(undefined, undefined, true)` nutzen.
+   P7 in der Familienakte: der Kalender liegt auf „Fristen und Aufgaben“; Notizen und Tagebuch (mit „letzter Eintrag: TT.MM.“) als Knöpfe
+   oben neben der Glocke, „Kalender verbinden“ ganz unten. Die Karten der Seite sind schon einklappbar (`KlappLeiste`).
+2. **Einrichten-Leiste** – Pillen Tresor · Backup · Spracherkennung · KI-Schlüssel · Auto-Backup · **Geräte abgleichen** (grau, bis gewählt;
+   Punkt 7). Spracherkennung grün, sobald das Gerät diktieren kann (wie in der Privaten Akte), sonst grau. Tresor rot auch, wenn die Akte
+   nur im Speicher des Browsers liegt. In der Demo keine Leiste. Beim Schließen fragen: Android = Zurück am Anfang der Seiten
+   (`familienakte:am-anfang`), Windows = Fenster schließen (`onCloseRequested`, Recht `core:window:allow-destroy`); „Nein, heute nicht“
+   gilt für die Sitzung. Der Kasten „Datentresor & Sicherung“ und mit ihm „Akte aktualisieren“ fallen von der Startseite (Ablegen steht im Kopf).
+3. **Startseite** – vier Kästen im blauen Feld: Termine & Fristen (klappt auf, rollt in sich), E-Mails (Postfach), Eingang, Unterlagen
+   (springt in die Dokumente – ein Tipp statt Aufklappen, die Bibliothek ist die Liste). Das Zahlenband (Objekte, Vorgänge, nächste
+   Aufgabe/Frist) fällt weg: Termine stehen im Kasten, Vorgänge hinter „Cockpit · n offen“. „Jetzt dran“ bleibt (Klaus' Ja vom 02.12.).
+   Von den sieben schnellen Wegen bleibt nur „E-Mail schreiben“ – Postfach, Ablegen, Kalender, Tagebuch und ✦ stehen im Kopf.
+   Kästen, Aktenschrank/Lebensbereiche und Lebensbereiche selbst lange drücken und ziehen (gemerkt), Lebensbereiche sortierbar
+   (A–Z ab Werk). Seitenleiste 34 px je Zeile.
+4. **E-Mail** – Befund: die Brücke wartete nur 20 s auf „Verfassen“, das erst nach dem Laden der Konten erscheint. Jetzt bis 90 s,
+   „Postfach lädt …“ nach 2 s, ohne Konto „Noch kein Postfach eingerichtet“. Postfach und Schreiben je ein Tipp (Kopf, Kasten, „E-Mail schreiben“).
+5. **Ein Wort je Sache** – Tresor (statt Datentresor), Eingang (statt Eingangszentrale), Backup (statt Vollsicherung/vollständige Sicherung),
+   Auto-Backup (statt Sicherung an einem zweiten Ort), Seite „Tresor & Backup“ (statt Sicherheitscenter / Sicherheit & lokaler Tresor),
+   Tagebuch, ✦ „Mit KI arbeiten“. Umgestellt mit einer Liste fester Ersetzungen samt Artikel (die/der → den/des …), alte Fassungshinweise
+   bleiben wörtlich. „Assistenz“ bleibt als Bereich (Korrespondenz), der Weg zur KI heißt überall ✦.
+6. **Gesundheit** – keine Abdeckung mehr in der Bestandsvorschau, Cockpit-Karte ohne „Geschützter Fachbereich“, Hilfe-Thema heißt
+   „Gesundheit und KI“ (in der App kein Sonderweg, zur KI der Schalter). Die Kennung `gesundheit-schutz` bleibt (Sprungziele).
+7. **Geräte abgleichen** – ein Knopf auf „Tresor & Backup“ und als Pille; ein Tipp schaltet Meine Geräte, Festplatte, Netz und Paket frei.

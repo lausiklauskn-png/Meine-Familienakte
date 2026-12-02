@@ -1,4 +1,4 @@
-/** P5, Frage s: Programm zur Vollsicherung, getrennt von den Daten. Android legt die eigene APK in den Sicherungsordner,
+/** P5, Frage s: Programm zur Backup, getrennt von den Daten. Android legt die eigene APK in den Sicherungsordner,
  *  Windows einen Lies-mich mit Download-Adresse und SHA-256 des Setups. Im Browser nichts (die Web-App braucht keine Installation). */
 import { istNativerOrdner, liesMichWindows, nativePlattform } from "./nativer-ordner";
 

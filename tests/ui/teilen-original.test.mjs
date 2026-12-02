@@ -61,7 +61,7 @@ try {
     return Array.from(new Uint8Array(await (await new Promise((ok) => a.toBlob(ok, "image/png"))).arrayBuffer()));
   });
   await step("Stapel: das gerade gezogene Blatt trägt „bearbeitet · Original dabei“, der Vermerk nennt die Bearbeitung, das Original lässt sich ansehen", async () => {
-    await footer(page, "Eingangszentrale");
+    await footer(page, "Eingang");
     await page.locator("[data-stapel-start]").setInputFiles([{ name: "Original-Probe.png", mimeType: "image/png", buffer: Buffer.from(bild) }]);
     await page.locator("[data-stapel-seite]").waitFor();
     await page.locator('[data-stapel-lauf="fertig"]').waitFor({ timeout: 90000 });
@@ -76,7 +76,7 @@ try {
   });
   await step("Einordnen: das Original wandert mit in den Eingang (bleibt auch nach dem Neuladen am Arbeitsstand)", async () => {
     await page.locator("[data-stapel-einordnen]").click();
-    await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor({ timeout: 30000 });
+    await page.locator("h1", { hasText: "Eingang" }).waitFor({ timeout: 30000 });
     await page.locator(".intake-queue-item", { hasText: "Original-Probe" }).first().waitFor({ timeout: 60000 });
     const stand = await page.evaluate(() => new Promise((ok, nein) => {
       const r = indexedDB.open("FamilienakteStapel1"); r.onerror = () => nein(r.error);

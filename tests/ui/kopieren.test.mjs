@@ -14,7 +14,7 @@ try {
   await step("Start", async () => { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); });
   await step("Ohne Aktion gibt es keine leere Aktivitätszeile", async () => await page.locator('.global-activity-lines').count() === 0);
   await step("Nach einer Aktion: „Aktivitätszeile 1 kopieren“ legt genau den Zeilentext in die Zwischenablage", async () => {
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await page.locator("button", { hasText: "Export vorbereiten" }).click(); await page.waitForTimeout(300); await schliesseDialoge(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     const zeile = (await page.locator(".global-activity-row").first().locator(".global-activity-text").innerText()).trim();
@@ -66,7 +66,7 @@ try {
   const e2 = collectErrors(p2);
   await step("Ohne Berechtigung: Start", async () => { await p2.goto(app.base, { waitUntil: "networkidle" }); await ready(p2); });
   await step("Ohne Berechtigung: Aktivitätszeile zeigt „Kopieren fehlgeschlagen“ statt zu hängen", async () => {
-    await footer(p2, "Sicherheitscenter"); await p2.locator("button", { hasText: "Export vorbereiten" }).click(); await p2.waitForTimeout(300); await schliesseDialoge(p2);
+    await footer(p2, "Tresor & Backup"); await p2.locator("button", { hasText: "Export vorbereiten" }).click(); await p2.waitForTimeout(300); await schliesseDialoge(p2);
     await p2.evaluate(() => window.scrollTo(0, 0));
     const k = p2.locator('button[aria-label="Aktivitätszeile 1 kopieren"]'); await k.focus(); await p2.keyboard.press("Enter"); await p2.waitForTimeout(300);
     const status = await p2.locator(".global-activity-row").first().locator('[role="status"]').innerText();

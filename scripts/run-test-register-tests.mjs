@@ -31,7 +31,7 @@ assert.equal(accessIssues.length, 1, "Der Einzeldateifehler muss als technischer
 assert.match(accessIssues[0].reason, /ALT\/Verschoben\.pdf.*erneut auswählen/, "Der Fehlerhinweis muss den konkreten Pfad und die Lösung nennen.");
 assert.match(readableDirectoryAccessError(new DOMException("Referenz ungültig", "InvalidStateError"), "FAMILIENAKTE_TESTBESTAND", "Ordner lesen"), /gespeicherte Ordnerreferenz.*erneut auswählen/, "Ungültige gespeicherte Ordnerreferenzen benötigen einen deutschen Lösungshinweis.");
 assert.ok(vault.includes("verifiedDirectoryPermission") && vault.includes("verifiedDirectoryRelationship") && vault.includes("prepareReadableInventorySourceFiles"), "Berechtigungen, Ordnerbeziehungen und Einzeldateifehler werden nicht vollständig abgesichert.");
-assert.ok(portal.includes("Testdatentresor erneut verbinden") && portal.includes("Test-Hauptordner erneut auswählen"), "Die Oberfläche bietet keine gezielte Wiederfreigabe für Quelle und Datentresor an.");
+assert.ok(portal.includes("Testdatentresor erneut verbinden") && portal.includes("Test-Hauptordner erneut auswählen"), "Die Oberfläche bietet keine gezielte Wiederfreigabe für Quelle und Tresor an.");
 const upperActions = portal.slice(portal.indexOf('<div className="test-workspace-actions">'), portal.indexOf('{sourceHandle && <small className="test-workspace-saved">'));
 assert.ok(upperActions.includes("Testakte für Weiterentwicklung") && upperActions.includes("Testregister vorbereiten"), "Der Testregister-Button ist nicht dauerhaft direkt neben der Testakten-Auswahl angeordnet.");
 assert.match(upperActions, /button primary test-register-action/, "Der dauerhaft sichtbare Testregister-Button verwendet nicht die hervorgehobene dunkelblaue Hauptaktion.");

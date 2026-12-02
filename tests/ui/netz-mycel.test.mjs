@@ -71,7 +71,7 @@ try {
   await step("Seite verlassen schließt das Fenster", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await page.locator(".mega-menu button", { hasText: "Eingangszentrale" }).first().click();
+    await page.locator(".mega-menu button", { hasText: "Eingang" }).first().click();
     await page.waitForTimeout(500);
     return !(await page.locator("#sbkim-rdv-panel").isVisible());
   });

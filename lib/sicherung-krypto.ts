@@ -1,4 +1,4 @@
-/** Stufe B (Plan 08.11.2026, Entscheidung 4a/5): verschlüsselte Vollsicherung.
+/** Stufe B (Plan 08.11.2026, Entscheidung 4a/5): verschlüsseltes Backup.
  *
  *  Technik wie BookLedgerPro (`src/core/crypto.js`) und Private Brain Pro: AES-GCM-256, Schlüssel aus dem Passwort mit
  *  PBKDF2-SHA256 (600 000 Runden), Passwort mindestens 10 Zeichen. Dazu ein **Notfallschlüssel** (32 zufällige Bytes, auf dem

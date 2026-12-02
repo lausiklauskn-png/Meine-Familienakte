@@ -71,11 +71,11 @@ try {
       return soll(zahl >= 10 && an.gefiltert === "s-geplant" && an.treffer > 0 && an.alleGeplant && an.treffer === an.geplantGesamt && an.wege > 0 && Number(an.blass) < 0.5
         && an.gedrueckt === "true" && an.zahlAmKnopf === String(an.treffer) && !/hervorgehoben|Nochmal auf die Legende/.test(an.info) && !aus.gefiltert && aus.treffer === 0, { zahl, an, aus });
     });
-    await step(`${name}: Tipp auf Eingangszentrale nennt Wege, „Hingehen ›“ führt hin`, async () => {
+    await step(`${name}: Tipp auf Eingang nennt Wege, „Hingehen ›“ führt hin`, async () => {
       await karte.locator('[data-karte-id="eingang"]').click();
       const text = await karte.locator(".lk-info").textContent();
       await karte.locator(".lk-info button", { hasText: "Hingehen" }).click(); await page.waitForTimeout(600);
-      const da = await page.evaluate(() => /Eingangszentrale/.test(document.querySelector("main")?.innerText || ""));
+      const da = await page.evaluate(() => /Eingang/.test(document.querySelector("main")?.innerText || ""));
       return soll(/geht zu: Prüfung der Anlagen/.test(text) && da, text);
     });
     await step(`${name}: Geändertes golden bis zum Antippen, nach 14 Tagen weg`, async () => {
@@ -99,7 +99,7 @@ try {
         ausf: Boolean(e.querySelector("[data-hilfe-ausfuehrlich]")) })).catch(() => null);
       check(r && r.bild && r.merk >= 1 && r.merk <= 3 && r.ausf, `${name}: „${id}“ als Bild, ${r?.merk} Merkpunkte, Ausführlich eingeklappt`);
     }
-    await step(`${name}: die Suche findet den eingeklappten Text weiter („Message-ID“ → Eingangszentrale)`, async () => {
+    await step(`${name}: die Suche findet den eingeklappten Text weiter („Message-ID“ → Eingang)`, async () => {
       await page.locator("#hilfe-frage-feld").fill("eml Message-ID Anlagen"); await page.waitForTimeout(350);
       const ids = await page.locator("[data-hilfe-treffer]").evaluateAll((l) => l.map((e) => e.dataset.hilfeTreffer));
       return soll(ids.includes("eingangszentrale"), ids.join(","));

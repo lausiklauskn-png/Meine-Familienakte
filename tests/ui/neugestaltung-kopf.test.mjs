@@ -1,5 +1,5 @@
 // 2.28.39 (Klaus 08.11.2026, Vorschau neugestaltung-2.28.39 Punkte 1–5): „So fängst du an“ auf der Startseite (Überspringen,
-// gemerkt), Knopf „Ablegen“ im Kopf mit Auswahl → Eingangszentrale, rotes Fähnchen „Update verfügbar“ statt ⟳, ein Cockpit
+// gemerkt), Knopf „Ablegen“ im Kopf mit Auswahl → Eingang, rotes Fähnchen „Update verfügbar“ statt ⟳, ein Cockpit
 // (gefiltert aus einem Bereich) und Menügruppe „Termine & Aufgaben“ mit „Mein Kalender“.
 import { startApp, launchBrowser, DESKTOP, ready, step, summary, check, collectErrors, openMenu } from "./_harness.mjs";
 // step() wertet einen zurückgegebenen Text als grün; darum scheitert soll() mit einer Ausnahme.
@@ -25,7 +25,7 @@ try {
   const kasten = page.locator("[data-erste-schritte]");
   await step("Startseite: „So fängst du an“ (2.28.75: Klappkarte gleich unter Cockpit-Band und Lebensbereichen) mit drei Schritten", async () => {
     const schritte = await page.locator("[data-erster-schritt]").evaluateAll((l) => l.map((e) => e.getAttribute("data-erster-schritt")));
-    const vorHero = await page.evaluate(() => { const k = document.querySelector('[data-klapp="erste-schritte"]'); const z = document.querySelector('[data-klapp="tresor"]'); return !!k && !!z && !!(k.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); });
+    const vorHero = await page.evaluate(() => { const k = document.querySelector('[data-klapp="erste-schritte"]'); const z = document.querySelector('[data-klapp="eingang"]'); return !!k && !!z && !!(k.compareDocumentPosition(z) & Node.DOCUMENT_POSITION_FOLLOWING); });
     return soll((await kasten.isVisible()) && schritte.join() === "speicher,dokument,erinnerung" && vorHero, { schritte, vorHero });
   });
   // Neu laden ohne ready(): ready() legt die Beispielfamilie wieder an.
@@ -72,7 +72,7 @@ try {
   await step("Kopf: „Ablegen“ (Fach mit Pfeil), kein Drucker, kein ⟳", async () => soll(
     (await page.locator("[data-ablegen-knopf]").isVisible()) && (await page.locator(".header-actions .drucken-knopf, .header-actions .aktualisieren-knopf").count()) === 0,
     "Kopf falsch"));
-  await step("Ablegen › Dateien wählen: zwei Dateien landen in der Eingangszentrale zur Prüfung", async () => {
+  await step("Ablegen › Dateien wählen: zwei Dateien landen im Eingang zur Prüfung", async () => {
     await page.locator("[data-ablegen-knopf]").click();
     await page.locator("[data-ablegen-auswahl]").waitFor();
     await page.locator('[data-ablegen-eingabe="dateien"]').setInputFiles([
@@ -80,7 +80,7 @@ try {
       { name: "Ablegen-Probe-Brief.txt", mimeType: "text/plain", buffer: Buffer.from("Brief Beispielamt, erfunden") },
     ]);
     // In der CI (langsamer Rechner) brauchte die Prüfung der zwei Dateien mehr als 15 s; bei Zeitablauf den Stand der Seite nennen.
-    // Nach der Analyse zeigt die Eingangszentrale den erkannten Titel („Ablegen Probe Rechnung“, Bindestriche zu Leerzeichen) statt des
+    // Nach der Analyse zeigt den Eingang den erkannten Titel („Ablegen Probe Rechnung“, Bindestriche zu Leerzeichen) statt des
     // Dateinamens; auf einem schnellen Rechner ist der Platzhalter mit dem Dateinamen vor dem ersten Blick weg – beide Schreibweisen gelten.
     await page.waitForFunction(() => /Ablegen[- ]Probe[- ]Rechnung/.test(document.body.innerText) && /Ablegen[- ]Probe[- ]Brief/.test(document.body.innerText), null, { timeout: 45000 }).catch(async (e) => {
       const stand = await page.evaluate(() => ({ crumb: document.querySelector(".breadcrumb")?.textContent || "", auswahl: !!document.querySelector("[data-ablegen-auswahl]"), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 600) }));
@@ -88,7 +88,7 @@ try {
     });
     const crumb = await page.locator(".breadcrumb").innerText();
     const zu = (await page.locator("[data-ablegen-auswahl]").count()) === 0;
-    return soll(crumb.includes("Eingangszentrale") && zu, { crumb, zu });
+    return soll(crumb.includes("Eingang") && zu, { crumb, zu });
   });
 
   // --- 3 · Fähnchen „Update verfügbar“ ---
@@ -104,7 +104,7 @@ try {
     await page.evaluate(() => { window.__updates = 0; window.FamilienakteApp.aktualisieren = () => { window.__updates++; }; });
     await page.locator("[data-update-fahne]").click();
     const n = await page.evaluate(() => window.__updates);
-    return soll(n === 1 && (await page.locator(".breadcrumb").innerText()).includes("Eingangszentrale"), { n });
+    return soll(n === 1 && (await page.locator(".breadcrumb").innerText()).includes("Eingang"), { n });
   });
   await step("Nach dem Update (keine neue Fassung mehr) ist das Fähnchen weg", async () => {
     await page.evaluate(() => window.FamilienakteApp.fahne(false));

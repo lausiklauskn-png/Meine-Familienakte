@@ -24,10 +24,10 @@ try {
     await f.locator(":scope > summary").click(); // nur die Überschrift des Themas, nicht die von „Ausführlich“
     return await f.evaluate((d) => d.open && d.querySelector("div").innerText.length > 20);
   });
-  await step("Gesperrte Demo nennt den Grund (kein Datentresor gewählt)", async () => {
+  await step("Gesperrte Demo nennt den Grund (kein Tresor gewählt)", async () => {
     const knopf = page.locator(".demo-starten [data-demo-start]");
     if (!(await knopf.isDisabled())) return true; // mit Tresor: kein Grund nötig
-    return /Datentresor wählen/.test(await page.locator(".demo-starten [data-demo-grund]").innerText());
+    return /Tresor wählen/.test(await page.locator(".demo-starten [data-demo-grund]").innerText());
   });
   check(errors.length === 0, "Keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }

@@ -177,7 +177,7 @@ export function lesbareNotiz(notes: string) {
   return notes
     .replace(/FaWoGa:\s*/g, "Lebensbereich: ")
     .replace(/Eingang:\s*(file-picker|drag-drop|local-inbox|onedrive-inbox|camera-scan)\b/g, (_alles, quelle: string) => `Eingang: ${EINGANG_NAMEN[quelle]}`)
-    .replace(/Eingangszentrale 2\.28\.0:/g, "Eingangszentrale:");
+    .replace(/Eingang 2\.28\.0:/g, "Eingang:");
 }
 
 function shorten(value: string, max = 150) {
@@ -196,7 +196,7 @@ export function buildDocumentLibraryItems(documents: FamilyCockpitDocument[], re
     const date = document.documentDate || null;
     const updatedAt = document.updatedAt || document.createdAt || document.documentDate || "";
     const description = protectedHealth
-      ? "Geschützte Gesundheitsunterlage. Einzelheiten sind nur im Gesundheitsbereich sichtbar."
+      ? "Gesundheitsunterlage. Einzelheiten sind nur im Gesundheitsbereich sichtbar."
       : shorten(document.notes ? lesbareNotiz(document.notes) : `Das Dokument ist im Bereich „${area}“ gespeichert und mit seinem ursprünglichen Datensatz verknüpft.`);
     const searchable = [
       document.id, document.originalName, document.dateiname || "", protectedHealth ? "" : textauszugVon(document), document.category, documentType, date || "", document.status,

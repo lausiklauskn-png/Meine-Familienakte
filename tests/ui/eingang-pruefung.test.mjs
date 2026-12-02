@@ -37,7 +37,7 @@ try {
   const zeile = () => page.locator(".intake-queue-item", { hasText: "Beleg Kuehlschrank Frostling" }).first();
   const aktivitaet = () => page.locator(".global-activity-lines").innerText().catch(() => "");
 
-  await footer(page, "Eingangszentrale");
+  await footer(page, "Eingang");
   await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([BELEG]);
   await step("M7/K4: Warteschlange liest den PDF-Text und nennt die Frist als TT.MM.JJJJ", async () => {
     await zeile().locator(".badge:not(:has-text('läuft'))").first().waitFor({ timeout: 30000 });
@@ -116,7 +116,7 @@ try {
   });
 
   // ---------- H1: Dublette ansehen beendet die Prüfung nicht ----------
-  await footer(page, "Eingangszentrale");
+  await footer(page, "Eingang");
   await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([BELEG]);
   const dublette = page.locator(".intake-queue-item", { hasText: "Mögliche Dublette" }).first();
   await step("H1/K3: Dublettenwarnung nennt den Titel statt der Kennung", async () => {
@@ -144,9 +144,9 @@ try {
 
   // ---------- H4: Startseite nimmt mehrere Dateien ----------
   await footer(page, "Startseite").catch(async () => { await page.locator(".breadcrumb button", { hasText: "Startseite" }).click(); });
-  await step("H4: Startseite – zwei Dateien gehen beide in die Eingangszentrale", async () => {
+  await step("H4: Startseite – zwei Dateien gehen beide in den Eingang", async () => {
     await page.locator(".document-intake input[type=file]").first().setInputFiles([pdfZeilen("Start_Eins_Probe.pdf", ["Erste Probe (erfunden)"]), pdfZeilen("Start_Zwei_Probe.pdf", ["Zweite Probe (erfunden)"])]);
-    await page.locator("h1", { hasText: "Eingangszentrale" }).waitFor({ timeout: 15000 });
+    await page.locator("h1", { hasText: "Eingang" }).waitFor({ timeout: 15000 });
     await page.locator(".intake-queue-item", { hasText: "Start Zwei Probe" }).waitFor();
     return soll(await page.locator(".intake-queue-item", { hasText: "Start Eins Probe" }).count() === 1, "erste Datei fehlt");
   });

@@ -1,5 +1,5 @@
 // Plan 02.12.2026 (Klaus: „wir nehmen Abkürzungen“): ohne eingerichteten Abgleich stehen Meine Geräte, gemeinsame Festplatte, Netz und
-// Paket nicht mehr im Sicherheitscenter; der Cloud-Ordner steht in der Eingangszentrale. Im Erinnerungs-Fenster macht „Tagebucheintrag …“
+// Paket nicht mehr unter „Tresor & Backup“; der Cloud-Ordner steht im Eingang. Im Erinnerungs-Fenster macht „Tagebucheintrag …“
 // einen Tagebucheintrag mit Stimmung, ohne Erinnerung.
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, fail, summary, collectErrors } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -13,22 +13,22 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   await page.reload({ waitUntil: "networkidle" }); await ready(page);
 
-  await step("Sicherheitscenter ohne eingerichteten Abgleich: keine Karten für Geräte, Festplatte, Netz, Paket, Cloud-Ordner", async () => {
-    await footer(page, "Sicherheitscenter");
+  await step("Tresor & Backup ohne eingerichteten Abgleich: keine Karten für Geräte, Festplatte, Netz, Paket, Cloud-Ordner", async () => {
+    await footer(page, "Tresor & Backup");
     await page.locator("[data-zweiter-ort]").first().waitFor();
     await page.waitForTimeout(800);
     const n = await page.locator("[data-meine-geraete], [data-laufwerk-karte], [data-paket-karte], [data-cloud-ordner]").count();
     return soll(n === 0, `${n} Karten sichtbar`) && "aufgeräumt";
   });
-  await step("Cloud-Ordner steht in der Eingangszentrale", async () => {
-    await footer(page, "Eingangszentrale");
+  await step("Cloud-Ordner steht im Eingang", async () => {
+    await footer(page, "Eingang");
     await page.locator("[data-cloud-ordner]").first().waitFor();
     return "da";
   });
   await step("Mit Schalter (eingerichtet) kommt der Abgleich zurück", async () => {
     await page.evaluate(() => localStorage.setItem("familienakte-abgleich-zeigen", "an"));
     await page.reload({ waitUntil: "networkidle" }); await ready(page);
-    await footer(page, "Sicherheitscenter");
+    await footer(page, "Tresor & Backup");
     await page.locator("[data-meine-geraete]").first().waitFor();
     await page.evaluate(() => localStorage.removeItem("familienakte-abgleich-zeigen"));
     return "Meine Geräte sichtbar";

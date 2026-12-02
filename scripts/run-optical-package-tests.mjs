@@ -10,8 +10,8 @@ const security = portal.slice(portal.indexOf("function SecurityCenter"), portal.
 
 assert.ok(portal.includes("Website-Version 34 – harmonische Systemprüfung"), "Der harmonisierte Website-Stand 34 fehlt im Changelog.");
 assert.ok(styles.includes(".search-command-bar .global-search input") && styles.includes("border-radius: 999px"), "Das ovale Startseiten-Suchfeld fehlt.");
-assert.ok(security.includes("security-grid-three") && security.includes("security-grid-two") && !security.includes("Zwei-Faktor-Authentifizierung"), "Das Sicherheitscenter verwendet nicht die freigegebene Drei-plus-Zwei-Kartenstruktur oder enthält noch die entfernte 2FA-Infokarte.");
-assert.ok(security.includes("InfoPopover label=\"OneDrive-Verbindung erklären\"") && security.includes("InfoPopover label=\"Vollständige Sicherung erklären\""), "Die eigenständigen Hilfen im Sicherheitscenter fehlen.");
+assert.ok(security.includes("security-grid-three") && security.includes("security-grid-two") && !security.includes("Zwei-Faktor-Authentifizierung"), "Das Tresor & Backup verwendet nicht die freigegebene Drei-plus-Zwei-Kartenstruktur oder enthält noch die entfernte 2FA-Infokarte.");
+assert.ok(security.includes("InfoPopover label=\"OneDrive-Verbindung erklären\"") && security.includes("InfoPopover label=\"Backup erklären\""), "Die eigenständigen Hilfen unter „Tresor & Backup“ fehlen.");
 assert.ok(inventory.indexOf("inventory-steps") > -1 && inventory.indexOf("inventory-steps") < inventory.indexOf("{expertenModus && <section") && inventory.indexOf("{expertenModus && <section") < inventory.indexOf("test-workspace-actions") && inventory.indexOf("test-workspace-actions") < inventory.indexOf("storageDiagnosticReport &&"), "Quelle/Analyse/Archiv müssen vor und außerhalb des Expertenbereichs stehen (sonst sind sie in der App unsichtbar, Befund 2026-11-04); danach Testwerkzeuge → Windows-Diagnose.");
 assert.ok(styles.includes(".inventory-steps > div") && styles.includes("border-radius: 14px") && styles.includes("gap: 12px"), "Die vorhandenen drei Bestandskarten sind optisch nicht getrennt.");
 assert.ok(inventory.includes("Vorheriger Fehler – noch nicht erneut geprüft") && styles.includes(".button.critical-dependent:disabled"), "Frühere Fehler oder kritische Aktionssperren werden nicht eindeutig dargestellt.");
@@ -23,6 +23,6 @@ assert.ok(styles.includes("grid-template-columns: repeat(3,minmax(0,1fr))") && s
 assert.ok(styles.includes("@media (max-width: 1100px)") && styles.includes("@media (max-width: 900px)") && styles.includes("@media (max-width: 620px)"), "Die Desktop-, Tablet- oder Mobilanpassungen fehlen.");
 assert.ok(portal.includes('className="button primary" disabled={!preview || sensitive}') && styles.includes(".inventory-preview-modal"), "Die vorhandene Dokumentvorschau besitzt keine klare Hauptaktion.");
 
-console.log("🟢 Optisches Gesamtpaket: Startseite, Sicherheitscenter, Bestandsprüfung, Fehlerdarstellung, Systemprüfung und Vorschau geprüft");
+console.log("🟢 Optisches Gesamtpaket: Startseite, Tresor & Backup, Bestandsprüfung, Fehlerdarstellung, Systemprüfung und Vorschau geprüft");
 console.log("🟢 Bedienlogik: Hauptaktionen, Info-Hilfen, Statusfarben und kritische Sperren bleiben getrennt");
 console.log("🟢 Responsivität: Desktop-, Tablet- und Smartphone-Regeln vorhanden; keine neue Fach- oder Speicherlogik eingeführt");

@@ -3622,3 +3622,39 @@ body.mk-voll-an { overflow: hidden; }
 .einr-k[data-stand="gruen"] { border-color: color-mix(in srgb, #1f7a4d 50%, transparent); color: #1f7a4d; background: color-mix(in srgb, #1f7a4d 10%, #fff); }
 .einr-k[data-stand="grau"] { border-color: var(--line); color: var(--muted); background: color-mix(in srgb, var(--muted) 8%, #fff); font-weight: 500; }
 .einr-bereit { margin: 4px 0 8px; padding: 6px 12px; border-radius: 999px; display: inline-flex; font-weight: 700; font-size: .82rem; color: #1f7a4d; background: color-mix(in srgb, #1f7a4d 10%, #fff); }
+/* Aktenschrank (Plan 02.12.2026 Punkt 5, Vorbild Private Akte): Kästen im blauen Feld, Termine klappen auf und rollen in sich. */
+.ak-reihe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.ak-z { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px 22px 8px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ak-z b { font-size: .85rem; line-height: 1.2; color: var(--navy); }
+.ak-z small { font-size: .74rem; color: var(--muted); }
+.ak-z em { font-style: normal; font-size: 1.2rem; font-weight: 700; color: var(--navy); min-height: 1.2em; }
+.ak-z .rot { color: #b42318; font-weight: 700; }
+.ak-z .ak-pfeil { position: absolute; right: 8px; top: 8px; font-style: normal; color: var(--muted); }
+.ak-z.auf { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal-soft); }
+.ak-auf { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; color: var(--ink); }
+.ak-termine { display: grid; gap: 4px; max-height: min(60vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
+.ak-zeile { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.ak-zeile:hover { background: var(--blue-soft); }
+.ak-zeile .ak-datum { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ak-zeile .ak-titel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ak-zeile.vorbei .ak-datum { color: #b42318; }
+.ak-zeile.ak-alle { justify-content: space-between; color: var(--navy); }
+.ak-wege { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+@media (max-width: 560px) { .ak-reihe { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.startbloecke { display: grid; gap: 14px; }
+.start-bereiche-kopf { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1rem; color: var(--navy); }
+.start-bereiche-kopf > span { color: var(--muted); font-weight: 400; }
+.start-bereiche-kopf .bsort { margin-left: auto; font: inherit; font-size: .82rem; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+/* Ordnen durch Ziehen: lange drücken hebt ab, Markierung zeigt das Ziel */
+.zieh-kopf { cursor: grab; }
+[data-zieh] { -webkit-touch-callout: none; }
+body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.gezogen-ord { opacity: .55; outline: 2px dashed var(--teal); outline-offset: 2px; }
+.ziel-ord-vor { box-shadow: -4px 0 0 0 var(--teal) !important; }
+.ziel-ord-nach { box-shadow: 4px 0 0 0 var(--teal) !important; }
+.startbloecke > .ziel-ord-vor { box-shadow: 0 -4px 0 0 var(--teal) !important; }
+.startbloecke > .ziel-ord-nach { box-shadow: 0 4px 0 0 var(--teal) !important; }
+/* Seitenleiste enger (Plan 02.12.2026 Punkt 5, Vorbild Private Akte: 34 px je Zeile) */
+.seitenleiste-knoepfe { gap: 1px; padding: 6px; }
+.seitenleiste-knoepfe button { min-height: 34px; padding: 3px 10px; font-size: .88rem; }
+.seitenleiste-knoepfe .seitenleiste-zu { min-height: 28px; padding: 2px 6px; }
