@@ -48,7 +48,7 @@ try {
     const wort = await q.locator(".kl-reihe .kopf-wort").evaluateAll((l) => l.filter((e) => getComputedStyle(e).display !== "none").length);
     const version = await q.locator(".site-brand-version").evaluate((e) => { const r = e.getBoundingClientRect(); return e.scrollWidth <= e.clientWidth + 1 && r.right <= innerWidth; });
     await q.locator("[data-kopf-auf]").click();
-    const grau = await q.locator('.kl-menue-liste .kl-ueber[data-kl-id="kalender"] .icon-button').evaluate((e) => getComputedStyle(e).backgroundColor);
+    const grau = await q.locator('.kl-menue-liste .kl-ueber .icon-button').first().evaluate((e) => getComputedStyle(e).backgroundColor);
     const breit = await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     return soll(o.length <= 3 && wort === 0 && version && grau === "rgb(227, 232, 237)" && breit, { o, wort, version, grau, breit });
   });

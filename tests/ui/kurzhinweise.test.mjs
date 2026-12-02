@@ -61,13 +61,13 @@ try {
   // Finger: ein Tipp löst sofort aus, kein langer Druck, keine Blase.
   const handy = await (await browser.newContext(HANDY)).newPage(); const fehlerHandy = collectErrors(handy);
   await handy.goto(app.base, { waitUntil: "networkidle" }); await ready(handy);
-  await step("Handy: Finger auf „Mein Kalender“ 0,7 s – keine Blase, der Knopf löst aus", async () => {
+  await step("Handy: Finger auf „Mein Kalender“ 0,3 s – keine Blase, der Knopf löst aus (ab 0,45 s heißt lange drücken: verschieben, Kopfleiste 2.28.95)", async () => {
     const r = await handy.evaluate(async () => {
       const k = document.querySelector(".kalender-knopf-schalter"); let geklickt = 0;
       k.addEventListener("click", () => { geklickt++; });
       const kr = k.getBoundingClientRect(), o = { bubbles: true, pointerType: "touch", clientX: kr.x + 5, clientY: kr.y + 5 };
       k.dispatchEvent(new PointerEvent("pointerover", o)); k.dispatchEvent(new PointerEvent("pointerdown", o));
-      await new Promise((f) => setTimeout(f, 700));
+      await new Promise((f) => setTimeout(f, 300));
       const blase = document.querySelectorAll(".kurzhinweis-blase").length;
       k.dispatchEvent(new PointerEvent("pointerup", o)); k.click();
       return { blase, geklickt };

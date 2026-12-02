@@ -21,7 +21,12 @@ export function fail(name, detail = "") { rot++; rote.push(name); console.log(`�
 export function check(cond, name, detail = "") { (cond ? ok : fail)(name, detail); return !!cond; }
 // Browser-Diktat braucht seit dem Internetschalter (PR #10, Standard aus) ein eingeschaltetes Internet.
 export async function internetAn(page) {
+  // Kopfleiste (2.28.95): am Handy steht der Internet-Schalter hinter dem Pfeil – dann kurz das Menü öffnen und wieder schließen.
+  await page.waitForSelector(".kopfleiste", { timeout: 120000 }).catch(() => {});
+  const zu = (await page.locator(".netz-schalter").count()) === 0;
+  if (zu) { await page.click("[data-kopf-auf]"); await page.waitForSelector(".netz-schalter"); }
   if ((await page.getAttribute(".netz-schalter", "data-netz")) === "aus") { await page.click(".netz-schalter"); await page.waitForSelector('.netz-schalter[data-netz="an"]'); }
+  if (zu) await page.click("[data-kopf-zu]").catch(() => {});
 }
 export async function step(name, fn) {
   try { const r = await fn(); if (r === false) fail(name); else ok(name, typeof r === "string" ? r : ""); return r; }
