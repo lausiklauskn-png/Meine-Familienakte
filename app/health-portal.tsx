@@ -50,7 +50,7 @@ const QUELLE_GROSSE_KI = "große KI"; // = QUELLE_GROSSE_KI in lib/ki-sortieren-
 /** Sichtbar heißt die Herkunft „von KI“ (Klaus 29.11.2026), gespeichert bleibt QUELLE_GROSSE_KI. */
 const quelleSichtbar = (q: string) => (q === QUELLE_GROSSE_KI ? "von KI" : q);
 import { askConfirm } from "./page-dialogs";
-import { sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, type Sicherungsziel } from "./sicherungsziel";
+import { sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, type Sicherungsziel } from "./sicherungsziel";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { briefkopfAusText, quelleName, sammelDaten, sammelLage } from "./sammel-ablage";
 import { useEingang } from "./use-eingang";
@@ -1269,9 +1269,16 @@ function HealthPortalContent() {
     setVaultBusy(true);
     try {
       const ziel = await sicherungszielHolen("Ordner für das Backup wählen – wird gemerkt");
-      const destination = ziel.handle;
+      let destination = ziel.handle;
       if (ziel.vorher) reportActivity({ kind: "info", text: `Der gemerkte Sicherungsordner „${ziel.vorher}“ war nicht erreichbar; ab jetzt „${destination.name}“.` });
-      if (await istProTresorOrdner(destination) && !await askConfirm(`„${destination.name}“ ist der Ordner des Pro-Tresors – der Briefkasten der Pro-Apps. Ein Backup gehört besser daneben, z. B. in einen eigenen Ordner „Backups“ auf derselben Karte.\n\nTrotzdem hierhin sichern?`)) { setNotice(null); return; }
+      // Gerätetest 03.12. (Klaus): „Abbrechen“ bei dieser Warnung ist ein echtes Abbrechen des Ordners – er wird vergessen und die
+      // Ordnerwahl geht wieder auf; wer dort abbricht, bricht das Backup ab.
+      while (await istProTresorOrdner(destination) && !await askConfirm(`„${destination.name}“ ist der Ordner des Pro-Tresors – der Briefkasten der Pro-Apps. Ein Backup gehört besser daneben, z. B. in einen eigenen Ordner „Backups“ auf derselben Karte.\n\nTrotzdem hierhin sichern? „Abbrechen“ öffnet die Ordnerwahl für einen anderen Ordner.`)) {
+        sicherungszielVergessen(); setSicherungsziel(null);
+        try { destination = await chooseExportDestination("Anderen Ordner für das Backup wählen – wird gemerkt"); }
+        catch { setNotice(null); return; }
+        setSicherungsziel(await sicherungszielMerken(destination));
+      }
       backupLaeuftMerken({ ordner: destination.name, seit: new Date().toISOString() });
       setNotice({ kind: "info", laeuft: true, text: passwort ? "Sicherung läuft: jede Datei wird verschlüsselt, zurückgelesen und per Prüfsumme bestätigt." : "Sicherung läuft: jede Datei wird kopiert und per Prüfsumme bestätigt." });
       // Bsp.-Akten (Klaus 11.11.): nicht mitsichern – die Vorlage steckt in der App.
@@ -2327,6 +2334,7 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName: _o
   // U6/U10/U11: jeder genannte Punkt öffnet genau diesen Punkt an seinem Zuhause (Termin → Fristen, Dokument → Bibliothek).
   const oeffne = (art: string, id: string, geschuetzt = false) => { const ziel = datensatzZiel(familyRecords, art, id, geschuetzt); onGo(ziel.section as SectionId, ziel.targetId); };
   // 2.28.39 (Klaus 08.11.2026): „So fängst du an“ ganz oben – Speicherort, erstes Dokument, erste Erinnerung.
+  const [, ersteNeu] = useState(0);
   const ersteSchritte = ersteSchritteGemerkt({ speicher: vaultConnected, dokument: localDocuments.length + documents.length > 0, erinnerung: familyRecords.some((r) => ["reminder", "deadline", "task"].includes(r.recordType)) });
   // 2.28.75 (Klaus 19.11.2026, Brief „Familienakte übersichtlich“ Punkt 1–3, 7): jede Karte ist ein Knopf mit Überschrift und Zahl,
   // ab Werk zu; was passiert ist, steht als kurze Zeile unter dem Knopf. Systemprüfung und gelbe Sicherungs-Leiste stehen
@@ -2381,7 +2389,7 @@ function Overview({ documents, localDocuments, oneDriveSummary, oneDriveName: _o
         <button type="button" className="bereich-chip bereich-chip-alle" onClick={() => onGo("directory")} data-bereich-chip="alle">Alle Unterbereiche <ChevronRight size={14}/></button>
       </div>
     </section>)}</div>
-    {ersteOffen > 0 && <KlappKarte id="erste-schritte" titel="So fängst du an" zahl={`${3 - ersteOffen}/3`} unter={`${ersteOffen} Schritt${ersteOffen === 1 ? "" : "e"} offen`}><ErsteSchritte erledigt={ersteSchritte} onSchritt={onErsterSchritt}/></KlappKarte>}
+    {ersteOffen > 0 && <KlappKarte id="erste-schritte" titel="So fängst du an" zahl={`${3 - ersteOffen}/3`} unter={`${ersteOffen} Schritt${ersteOffen === 1 ? "" : "e"} offen`}><ErsteSchritte erledigt={ersteSchritte} onSchritt={onErsterSchritt} onAus={() => ersteNeu((n) => n + 1)}/></KlappKarte>}
     <KlappKarte id="eingang" titel="Neue Dokumente erfassen" zahl={incomingFiles.length || null}
       unter={incomingFiles.length ? `${incomingFiles.length} neue Datei${incomingFiles.length === 1 ? " wartet" : "en warten"} im Eingang` : lastIntakeReceipt ? `Gespeichert ✓ ${lastIntakeReceipt.title}` : undefined} unterArt={incomingFiles.length ? "warnung" : "gut"}
       hilfe="Dateien hineinziehen oder auswählen, Dokument fotografieren, Eingangsordner oder OneDrive-Ordner prüfen. Die Familienakte schlägt die Zuordnung vor, du bestätigst. Originale bleiben unverändert.">

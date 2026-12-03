@@ -347,7 +347,7 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
 
   const modelDatePriorities: CockpitPriorityItem[] = input.records.flatMap((record) => {
     const date = dueDateForRecord(record);
-    if (!date || ["erledigt", "archiviert"].includes(record.status)) return [];
+    if (!date || ["erledigt", "zurückgestellt", "archiviert"].includes(record.status)) return [];
     const remaining = daysUntil(date, now);
     if (remaining > 30) return [];
     const display = classifyDateUrgency(date, now);

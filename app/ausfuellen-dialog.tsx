@@ -4,6 +4,7 @@
 // Die Maschine ist Workflow PDF (public/wfpdf/, byte-1:1): Linien-Erkennung, Beschriftung, Export mit pdf-lib, Reinigung,
 // Schloss, Scanner, Texterkennung. Dieser Klebstoff ist Familienakte-eigen (React), Vorbild der Editor in Workflow PDF.
 import { dateiTeilen, teilenText } from "./teilen";
+import { PasswortZeigen } from "./ui-controls";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Check, Copy, Download, ExternalLink, LoaderCircle, PenLine, ScanLine, Share2, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { loadPdfJs } from "./file-viewer";
@@ -143,6 +144,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
   const [pad, setPad] = useState<string | null>(null);
   const [usPasswort, setUsPasswort] = useState("");
   const [usPasswort2, setUsPasswort2] = useState("");
+  const [usZeigen, setUsZeigen] = useState(false);
   const [usFuer, setUsFuer] = useState("");
   const [ki, setKi] = useState<{ text: string; map: Record<string, string>; leck: string | null } | null>(null);
   const [kiAntwort, setKiAntwort] = useState("");
@@ -432,12 +434,13 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
         {pad && <section className="af-pad card" data-af-unterschrift>
           <h3>Unterschrift</h3>
           <label className="af-werkzeug"><span>Unterschrift von</span><select value={usFuer} onChange={(e) => setUsFuer(e.target.value)}><option value="">Ich (ohne Person)</option>{personen.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-          {usGemerkt && <div className="af-us-gemerkt"><span>Gespeichert (verschlüsselt).</span><input type="password" placeholder="Passwort" value={usPasswort} onChange={(e) => setUsPasswort(e.target.value)} aria-label="Passwort der Unterschrift" data-af-us-passwort/><button className="button primary compact-button" disabled={!usPasswort} onClick={() => void usEinsetzen(pad).then((ok) => { if (ok) setPad(null); })} data-af-us-einsetzen>Einsetzen</button><button className="text-link" onClick={() => void usVergessen()}>Gespeicherte löschen</button></div>}
+          {usGemerkt && <div className="af-us-gemerkt"><span>Gespeichert (verschlüsselt).</span><input type={usZeigen ? "text" : "password"} placeholder="Passwort" value={usPasswort} onChange={(e) => setUsPasswort(e.target.value)} aria-label="Passwort der Unterschrift" data-af-us-passwort/><PasswortZeigen an={usZeigen} onChange={setUsZeigen} wort="anzeigen"/><button className="button primary compact-button" disabled={!usPasswort} onClick={() => void usEinsetzen(pad).then((ok) => { if (ok) setPad(null); })} data-af-us-einsetzen>Einsetzen</button><button className="text-link" onClick={() => void usVergessen()}>Gespeicherte löschen</button></div>}
           <UnterschriftFeld onAbbrechen={() => setPad(null)} onFertig={(png) => { aendern(pad, { value: png }); if (usPasswort && usPasswort2) void usMerken(png); setPad(null); }}/>
           <details className="af-us-merken"><summary>Diese Unterschrift verschlüsselt merken</summary>
             <p className="fine-print">Der Tresor der Familienakte ist selbst nicht verschlüsselt. Deshalb bekommt die Unterschrift ein eigenes Passwort (mindestens 8 Zeichen). Es wird nirgends gespeichert; ohne es lässt sich die Unterschrift nicht öffnen.</p>
-            <input type="password" placeholder="Passwort" value={usPasswort} onChange={(e) => setUsPasswort(e.target.value)} aria-label="Neues Passwort" data-af-us-neu1/>
-            <input type="password" placeholder="Passwort wiederholen" value={usPasswort2} onChange={(e) => setUsPasswort2(e.target.value)} aria-label="Passwort wiederholen" data-af-us-neu2/>
+            <input type={usZeigen ? "text" : "password"} placeholder="Passwort" value={usPasswort} onChange={(e) => setUsPasswort(e.target.value)} aria-label="Neues Passwort" data-af-us-neu1/>
+            <input type={usZeigen ? "text" : "password"} placeholder="Passwort wiederholen" value={usPasswort2} onChange={(e) => setUsPasswort2(e.target.value)} aria-label="Passwort wiederholen" data-af-us-neu2/>
+            <PasswortZeigen an={usZeigen} onChange={setUsZeigen}/>
             <p className="fine-print">Beim „Übernehmen“ oben wird sie dann gemerkt.</p>
           </details>
         </section>}

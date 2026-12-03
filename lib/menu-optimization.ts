@@ -6,7 +6,7 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // Klaus 08.11.2026 (Vorschau neugestaltung-2.28.39, Punkte 1 und 4): „So fängst du an“ ganz oben; ein Name „Cockpit“ statt „Objekt-Cockpit“.
 // 2.28.39 Navigation (U6, U10, U11): Punkte im Cockpit-Kasten und in „Zuletzt wichtig“ öffnen genau diesen Punkt.
 // Klaus 11.11.2026 (Textdurchsicht C): Unterzeile unter „Alles Wichtige an einem Ort“ gestrichen; Fußzeile ohne alten Namen.
-export const START_PAGE_REFERENCE_SHA256 = "6563ffc261fd7a8e7966dbfa58c8243163a23474e5ede2edf34bdd8655359b78";
+export const START_PAGE_REFERENCE_SHA256 = "9b6075c4c8c50847819fcb7782bff661650d9daf605df9beac64fb8c816a8a34";
 
 export type MenuSection =
   | "documents" | "inbox" | "medical" | "benefits" | "work" | "assessment"

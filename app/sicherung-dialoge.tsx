@@ -4,6 +4,7 @@
  *  - SicherungPasswortDialog: Passwort oder Notfallschlüssel zum Einlesen einer verschlüsselten Sicherung.
  *  - PapierkorbLeerenDialog: aussortierte Dokumente endgültig löschen, nur nach zwei Bestätigungen.
  *  - SicherungErinnerung: „lange nicht gesichert“ nach 7 Tagen (Entscheidung 7). */
+import { PasswortZeigen } from "./ui-controls";
 import { useState, type ReactNode } from "react";
 import { Copy, Download, Printer, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, notfallblattText, passwortPruefen } from "../lib/sicherung-krypto";
@@ -30,7 +31,7 @@ export function SicherungAnlegenDialog({ onStart, onClose, onHeuteNicht }: { onS
       {art === "verschluesselt" ? <div className="form-grid" data-sicherung-passwort>
         <label>Passwort (mindestens {PASSWORT_MINDESTLAENGE} Zeichen)<input type={zeigen ? "text" : "password"} value={pw} autoComplete="new-password" onChange={(e) => { setPw(e.target.value); setFehler(""); }} data-passwort/></label>
         <label>Passwort wiederholen<input type={zeigen ? "text" : "password"} value={pw2} autoComplete="new-password" onChange={(e) => { setPw2(e.target.value); setFehler(""); }} data-passwort-wieder/></label>
-        <label className="checkbox-row"><input type="checkbox" checked={zeigen} onChange={(e) => setZeigen(e.target.checked)}/> Passwort anzeigen</label>
+        <PasswortZeigen an={zeigen} onChange={setZeigen}/>
         <p className="fine-print">Das Passwort wird nirgends gespeichert. Danach bekommst du ein <strong>Notfallblatt</strong> mit einem Schlüssel, der die Sicherung auch ohne Passwort öffnet – ausdrucken und zu den Papieren legen.</p>
       </div> : <p className="sync-message warning" data-sicherung-lesbar-hinweis><strong>Lesbar heißt: ohne Schutz.</strong> Wer diesen Ordner findet, liest alle Dokumente. Nur sinnvoll für einen Speicher, der zu Hause bleibt.</p>}
       {fehler && <p className="form-error" data-sicherung-fehler>{fehler}</p>}
@@ -83,7 +84,7 @@ export function SicherungPasswortDialog({ ordner, fehler, laeuft, onZugang, onCl
       <p><strong>{ordner}</strong> ist verschlüsselt. Es wird nichts geschrieben; danach kommt die Probe.</p>
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); los(); }}>
         <label>{weg === "passwort" ? "Passwort" : "Notfallschlüssel vom Notfallblatt (52 Zeichen, Bindestriche egal)"}<input type={zeigen || weg === "notfall" ? "text" : "password"} value={wert} autoComplete="off" autoFocus onChange={(e) => setWert(e.target.value)} data-zugang-wert/></label>
-        {weg === "passwort" && <label className="checkbox-row"><input type="checkbox" checked={zeigen} onChange={(e) => setZeigen(e.target.checked)}/> Passwort anzeigen</label>}
+        {weg === "passwort" && <PasswortZeigen an={zeigen} onChange={setZeigen}/>}
         {extra}
         {fehler && <p className="form-error" data-zugang-fehler>{fehler}</p>}
         <div className="modal-actions">

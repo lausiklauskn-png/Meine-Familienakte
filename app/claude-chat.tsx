@@ -15,7 +15,7 @@
 import { WegweiserZeile, type Wegweiser } from "./wegweiser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Paperclip, Send, Square, Trash2, X } from "lucide-react";
-import { DictationButton } from "./ui-controls";
+import { DictationButton, PasswortZeigen } from "./ui-controls";
 import type { LocalDocument } from "./local-vault";
 import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
 import type { MaskeProfil } from "../lib/maske";
@@ -129,6 +129,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   const profilOrt = useMaskeProfile(basic).ort;
   const [stand, setStand] = useState<SchluesselStand | null>(null);
   const [neuerSchluessel, setNeuerSchluessel] = useState("");
+  const [schluesselZeigen, setSchluesselZeigen] = useState(false);
   const [schluesselMeldung, setSchluesselMeldung] = useState("");
   const [einstellungen, setEinstellungen] = useState<Einstellungen>(() => einstellungenLesen());
   const [modus, setModusRoh] = useState<Modus>(() => modusLesen());
@@ -463,7 +464,8 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
     <div className="cl-karte">
       <div className="cl-karte-titel">Eigener Schlüssel</div>
       <label>Schlüssel von Anthropic einfügen
-        <input type="password" autoComplete="off" spellCheck={false} value={neuerSchluessel} onChange={(e) => { setNeuerSchluessel(e.target.value); setSchluesselMeldung(""); }} placeholder="sk-ant-…" data-claude-schluessel/></label>
+        <input type={schluesselZeigen ? "text" : "password"} autoComplete="off" spellCheck={false} value={neuerSchluessel} onChange={(e) => { setNeuerSchluessel(e.target.value); setSchluesselMeldung(""); }} placeholder="sk-ant-…" data-claude-schluessel/></label>
+      <PasswortZeigen an={schluesselZeigen} onChange={setSchluesselZeigen} wort="Schlüssel anzeigen"/>
       {schluesselMeldung && <p className="cl-halt" data-claude-schluessel-meldung>{schluesselMeldung}</p>}
       {stand.fehler && <p className="cl-halt">{stand.fehler}</p>}
       <p className="fine-print" data-claude-ort={stand.ort}>{ORT_TEXT[stand.ort]}</p>

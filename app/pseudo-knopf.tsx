@@ -8,6 +8,7 @@
 // in Basic nur für die Sitzung. Bilder: Flächen 100 % schwarz, neu gezeichnet ohne Metadaten.
 // Die Maske (lib/maske.ts auf Modul 25) hat keinen Netzweg; hinaus gehen nur Fassungen, Dateinamen nur als D01 ….
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PasswortZeigen } from "./ui-controls";
 import { Camera, ChevronDown, Copy, Download, Eye, FileText, FolderOpen, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { oeffnenAdresse, type KiZiel } from "../lib/ki-auftrag";
 import { mistralSenden } from "./mistral-senden";
@@ -248,6 +249,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
   const [auftragId, setAuftragId] = useState<string | null>(null);
   const [wahlId, setWahlId] = useState<string | null>(null);
   const [schluessel, setSchluessel] = useState(() => { try { return localStorage.getItem(SCHLUESSEL_KEY) || ""; } catch { return ""; } });
+  const [schluesselZeigen, setSchluesselZeigen] = useState(false);
   const [merken, setMerken] = useState(() => { try { return Boolean(localStorage.getItem(SCHLUESSEL_KEY)); } catch { return false; } });
   const [mistralFrage, setMistralFrage] = useState(false);
   const [dateiArt, setDateiArt] = useState<"eine" | "zip" | "ordner">("eine");
@@ -596,7 +598,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
             </div>}
           </div>
           {ki === "mistral" && <details className="pf-schluessel" open={!schluessel}><summary>Eigener Schlüssel (Mistral, EU)</summary>
-            <input type="password" autoComplete="off" value={schluessel} onChange={(e) => setSchluessel(e.target.value)} placeholder="API-Schlüssel" aria-label="Mistral-Schlüssel" data-pseudo-schluessel/>
+            <input type={schluesselZeigen ? "text" : "password"} autoComplete="off" value={schluessel} onChange={(e) => setSchluessel(e.target.value)} placeholder="API-Schlüssel" aria-label="Mistral-Schlüssel" data-pseudo-schluessel/><PasswortZeigen an={schluesselZeigen} onChange={setSchluesselZeigen} wort="anzeigen"/>
             <a className="pf-kn" href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer" data-pseudo-schluessel-seite>Schlüssel bei Mistral holen ↗</a>
             <label className="pf-eine"><input type="checkbox" checked={merken} onChange={(e) => { setMerken(e.target.checked); if (!e.target.checked) { try { localStorage.removeItem(SCHLUESSEL_KEY); } catch { /* egal */ } } }}/> Auf diesem Gerät merken (sonst bis zum Schließen; nie im Tresor, nie in der Sicherung)</label>
           </details>}

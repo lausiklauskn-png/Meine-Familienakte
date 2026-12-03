@@ -2,6 +2,7 @@
  *  Gestaltung nach Klaus: je Entscheidung ein Block mit Überschrift, Zustand in einer Zeile und nur seinen Knöpfen,
  *  Wahlen als getrennte Felder, höchstens ein Hauptknopf je Block, Seltenes hinter „Mehr“, Erklärungen hinter dem „?“.
  *  Am Handy untereinander, am PC nebeneinander (CSS .entscheid-bloecke). */
+import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FolderSync, HardDrive, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, passwortPruefen } from "../lib/sicherung-krypto";
@@ -179,7 +180,7 @@ function PasswortNeuDialog({ synchron, onLos, onClose }: { synchron: boolean; on
       <div className="form-grid">
         <label>{synchron ? "Passwort" : `Passwort (mindestens ${PASSWORT_MINDESTLAENGE} Zeichen)`}<input type={zeigen ? "text" : "password"} value={pw} autoComplete={synchron ? "current-password" : "new-password"} onChange={(e) => { setPw(e.target.value); setF(""); }} data-passwort/></label>
         {!synchron && <label>Passwort wiederholen<input type={zeigen ? "text" : "password"} value={pw2} autoComplete="new-password" onChange={(e) => { setPw2(e.target.value); setF(""); }} data-passwort-wieder/></label>}
-        <label className="checkbox-row"><input type="checkbox" checked={zeigen} onChange={(e) => setZeigen(e.target.checked)}/> Passwort anzeigen</label>
+        <PasswortZeigen an={zeigen} onChange={setZeigen}/>
         {!synchron && <p className="fine-print">Wird nirgends gespeichert. Danach kommt das Notfallblatt.</p>}
       </div>
       {f && <p className="form-error">{f}</p>}

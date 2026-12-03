@@ -5,6 +5,12 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**Gerätetest 03.12.2026 → Fassung 2.28.96 (Klaus: „eigenständig veröffentlichen“; Entscheidungen im Plan `docs/PLAN_2026-12-02_VEREINFACHEN.md` › „Gerätetest 03.12.2026“):**
+Backup im Pro-Tresor-Ordner: „Abbrechen“ öffnet die Ordnerwahl neu (`sicherungszielVergessen`) · `PasswortZeigen` (`app/ui-controls.tsx`) an allen
+Passwort-/Schlüsselfeldern · Einrichten-Leiste ohne kurzes Rot (`zusatzZuletzt`, `useTresorStabil`) · Kalender: erledigt/zurückgestellt bleiben verblasst
+am Tag (`fertig` in `app/mein-kalender.tsx`, „Wieder öffnen“), Liste direkt unter dem Kalender, Ansichten-Leiste mit Pfeil einklappbar · „So fängst du an“
+› „Ausblenden“. Probe `geraetetest-0312` (10). Offen: Klaus' Bild „mehrere Fehlermeldungen hintereinander“ kam nicht an. Am Gerät ungeprüft.
+
 **Bausitzung 03.12.2026 „vereinfachen“ (Fassung 2.28.95 – **veröffentlicht 03.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.95.json`, nicht erneut auslösen; nächste 2.28.96**; Brief `docs/BRIEF_SITZUNG_2026-12-03_FAMILIENAKTE-VEREINFACHEN.md`, Entscheidungen im Plan
 `docs/PLAN_2026-12-02_VEREINFACHEN.md` › „Bausitzung 03.12.2026“; PR #288 Kalender, danach Startseite/Wörter):** Vorbild die Private Akte.
 **Kalender** (`lib/kalender-ansicht.ts`, `app/mein-kalender.tsx`, `app/farb-wahl.tsx`): Tag · Woche · 2/3 Wochen · Monat · Jahr, von–bis (`bisTag`, `endeZeit`),
