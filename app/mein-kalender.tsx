@@ -139,7 +139,10 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
       // sonst eine feste Zahl. Nie kleiner als „--mk-liste-min“ (ab Werk 360 px, wie bisher).
       const st = getComputedStyle(sec), r = l.getBoundingClientRect(), oben = r.top + window.scrollY;
       const restWert = st.getPropertyValue("--mk-liste-rest").trim();
-      const rest = restWert === "auto" ? Math.max(0, document.documentElement.scrollHeight - (oben + r.height)) : (parseFloat(restWert) || 16);
+      // „auto“: bis zum untersten Inhalt neben dem Kalender (nicht bis zum Seitenende – ist die Seite kürzer als das Fenster, wäre der leere Platz „Rest“).
+      const nachbarn = [...(sec.parentElement?.children || [])].filter((e) => e !== sec && (e as HTMLElement).offsetParent !== null);
+      const inhaltUnten = Math.max(r.bottom, ...nachbarn.map((e) => e.getBoundingClientRect().bottom));
+      const rest = restWert === "auto" ? Math.max(0, inhaltUnten - r.bottom + (parseFloat(getComputedStyle(sec.parentElement || sec).paddingBottom) || 0) + 8) : (parseFloat(restWert) || 16);
       const min = parseFloat(st.getPropertyValue("--mk-liste-min")) || LISTE_MIN;
       setGrund(Math.max(min, Math.round(window.innerHeight - oben - rest))); };
     messen(); window.addEventListener("resize", messen); return () => window.removeEventListener("resize", messen);
