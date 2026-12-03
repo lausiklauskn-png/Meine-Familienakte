@@ -122,3 +122,5 @@ Code: `app/kopfleiste.tsx`, Ziehen über `app/ordnen.ts` (Gruppen `kopf`, `kopfm
    Schritt bleibt.
 
 Probe neu `geraetetest-0312` (10). Am Gerät ungeprüft.
+11. **„Jetzt dran“ → „Als Nächstes“** (Klaus 03.12.: klang nach „der Termin ist genau jetzt“; sein Ja zu „Als Nächstes“): sichtbare Überschrift
+    im blauen Feld (`.hero-jetzt-kopf`, Hinweis nennt überfällig/heute/bald fällig/wartet/neu), Hilfe-Texte nachgezogen.

@@ -3728,3 +3728,5 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .mk-block.mk-fertig { text-decoration: none; }
 .erste-schritte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .erste-schritte-kopf .text-link { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
+/* Gerätetest 03.12. (Klaus): „Jetzt dran“ klang nach „läuft gerade“ – Überschrift „Als Nächstes“. */
+.hero-jetzt-kopf { grid-column: 1 / -1; color: #dcecf3; font-size: .72rem; font-weight: 600; letter-spacing: .02em; }
