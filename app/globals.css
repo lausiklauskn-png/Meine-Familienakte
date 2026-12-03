@@ -3764,3 +3764,15 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .library-zeile-karte .library-preview, .library-zeile-karte .library-card-open { display: none; }
 .library-zeile-loeschen { color: #9b2c2c; }
 .library-zeile-loeschen:hover { background: #fdecec; }
+
+/* Kalender-Liste (Klaus 03.12.2026, Punkt 7): Ziehgriff unten rechts – drei schräge, kürzer werdende Striche, dezent grau, beim Ziehen kräftiger.
+   Eigener Griff mit Pointer-Ereignissen (CSS-resize zieht am Android-Tablet nicht). Sprung zu einem Termin: kurz hervorgehoben. */
+.mk-liste-huelle { position: relative; }
+.mk-liste-huelle .mk-zeitraum { padding-bottom: 18px; }
+.mk-griff { position: absolute; right: 0; bottom: 0; z-index: 3; width: 34px; height: 34px; background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,.92) 50%); border-bottom-right-radius: 10px; display: grid; place-items: end; padding: 3px; cursor: ns-resize; touch-action: none; color: #9aa5b1; user-select: none; -webkit-user-select: none; }
+.mk-griff svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.mk-griff:hover, .mk-griff.zieht { color: #4b5563; }
+.mk-griff.zieht svg { stroke-width: 2.2; }
+.mk-liste li.mk-sprung { animation: mk-sprung 1.5s ease-out; }
+@keyframes mk-sprung { 0%, 40% { box-shadow: 0 0 0 3px var(--teal, #0b7f7a); background: #e6f6f4; } 100% { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .mk-liste li.mk-sprung { animation-duration: 3s; } }

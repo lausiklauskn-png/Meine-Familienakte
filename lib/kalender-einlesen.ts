@@ -50,22 +50,31 @@ export function lokaleFelder(record: FamilyRecordUnion): TerminFelder {
 }
 
 /** Eigene Einträge der Akte beim Anbieter erkennen (nicht noch einmal einlesen). */
-export function istEigener(t: FremdTermin, records: FamilyRecordUnion[], anbieter: KalenderAnbieter) {
+const geloescht = (r: FamilyRecordUnion) => Boolean((r.data as { geloeschtAm?: string }).geloeschtAm);
+export function istEigener(t: FremdTermin, records: FamilyRecordUnion[], anbieter: KalenderAnbieter, ohneGeloeschte = false) {
   if (t.familienakte || (t.uid && /^fa-.*@familienakte$/.test(t.uid))) return true;
   if (t.beschreibung && /Aus der Familienakte/.test(t.beschreibung)) return true;
-  return records.some((r) => (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId === t.eintragId && !kalenderFelder(r).kalenderQuelle));
+  return records.some((r) => !(ohneGeloeschte && geloescht(r)) && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId === t.eintragId && !kalenderFelder(r).kalenderQuelle));
 }
 
 /** Plant das Einlesen einer Liste fremder Termine eines Anbieters. */
-export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter): EinleseSchritt[] {
+/** `geloeschteNeu` (Klaus 04.12.2026, Bug: alles gelöscht, Kalender neu verbunden, „Jetzt holen“ – nichts kam): beim Tipp auf „Jetzt holen“ zählt ein
+ *  in der Akte gelöschter Termin (Papierkorb) nicht mehr als „schon da“; steht der Eintrag im Kalender noch, kommt er neu herein. Der automatische
+ *  Lauf lässt das aus – sonst käme ein gerade gelöschter Termin zurück, bevor der Abgleich ihn im Kalender entfernt hat. Ein lebender Termin mit
+ *  derselben Herkunft geht immer vor einem gelöschten. */
+export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean } = {}): EinleseSchritt[] {
   const plan: EinleseSchritt[] = [];
   const geplant = new Set<string>();
   const quelle = new Map<string, FamilyRecordUnion>();
-  for (const r of records) { const q = kalenderFelder(r).kalenderQuelle; if (q && q.anbieter === anbieter) quelle.set(q.eintragId, r); }
+  for (const r of records) {
+    const q = kalenderFelder(r).kalenderQuelle; if (!q || q.anbieter !== anbieter) continue;
+    if (optionen.geloeschteNeu && geloescht(r)) continue;
+    const da = quelle.get(q.eintragId); if (!da || (geloescht(da) && !geloescht(r))) quelle.set(q.eintragId, r);
+  }
   for (const t of termine) {
     const da = quelle.get(t.eintragId);
     if (!da) {
-      if (t.geloescht || istEigener(t, records, anbieter)) { if (!t.geloescht) plan.push({ art: "eigener", eintragId: t.eintragId }); continue; }
+      if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) plan.push({ art: "eigener", eintragId: t.eintragId }); continue; }
       const felder = felderAus(t), s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
       const vorhanden = schonDa(records, felder.title, felder.dueAt, felder.dueTime);
       if (vorhanden) { plan.push({ art: "doppelt", recordId: vorhanden, termin: t, felder }); continue; }

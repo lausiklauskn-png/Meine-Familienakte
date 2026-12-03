@@ -106,7 +106,7 @@ const geraet: Anbieter = {
     return geraetErlaubt;
   },
   async lesen(kalenderId) {
-    const p = geraetPlugin() as { lesen?: (a: { kalenderId: string; von: number; bis: number }) => Promise<{ termine?: Array<{ eintragId: string; titel?: string; beginn: number; ende?: number; ganztags?: boolean; beschreibung?: string; uid?: string; geaendert?: number }> }> } | null;
+    const p = geraetPlugin() as { lesen?: (a: { kalenderId: string; von: number; bis: number }) => Promise<{ termine?: Array<{ eintragId: string; titel?: string; beginn: number; ende?: number; ganztags?: boolean; beschreibung?: string; uid?: string; geaendert?: number; farbe?: string }> }> } | null;
     if (!p?.lesen) throw new KalenderFehler("plattform", "Diese Android-App kann den Gerätekalender noch nicht lesen (Fassung aktualisieren).");
     const f = leseFenster();
     const r = await p.lesen({ kalenderId, von: f.von.getTime(), bis: f.bis.getTime() }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); });
@@ -115,6 +115,7 @@ const geraet: Anbieter = {
       beginn: t.ganztags ? new Date(t.beginn).toISOString().slice(0, 10) : new Date(t.beginn).toISOString(),
       ende: t.ende ? (t.ganztags ? new Date(t.ende).toISOString().slice(0, 10) : new Date(t.ende).toISOString()) : null,
       beschreibung: t.beschreibung || null, uid: t.uid || null, geaendert: t.geaendert ? new Date(t.geaendert).toISOString() : null,
+      farbe: naechsteFarbe(t.farbe),
     }));
     return { termine, stand: null, voll: true };
   },

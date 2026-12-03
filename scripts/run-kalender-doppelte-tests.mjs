@@ -111,4 +111,26 @@ const anlegen = (h, title, farbe = null, zeit = "09:00", extra = {}) => V.create
   assert.equal(akte.records.length, 1); assert.equal(akte.records[0].data.farbe, "mint"); assert.equal(akte.relations[0].toId, "TASK-000001");
   gruen("Abgleich (Sicherung, Festplatte, Paket): Verknüpfung wandert zum vorhandenen Termin, Farbe ergänzt");
 }
+// 7. Bug Klaus 04.12.2026: alles gelöscht, Kalender neu verbunden, „Jetzt holen“ – nichts kam, weil die gelöschten Termine (Papierkorb) ihre Herkunft behielten.
+{
+  const h = new MemoryDirectoryHandle("B7");
+  const beginn = new Date(2026, 11, 7, 9, 0).toISOString();
+  const t = { eintragId: "dev-1", kalenderId: "cal", titel: "Zahnarzt", beginn, ganztags: false };
+  const plan1 = E.einlesePlan((await V.readLocalVaultData(h)).records, [t], "geraet");
+  await V.kalenderTermineEinlesen(h, plan1, "geraet", "My calendar");
+  const id = (await lebend(h))[0].id;
+  await V.deleteLocalScheduleRecord(h, id);
+  assert.equal((await lebend(h)).length, 0);
+  const alle = (await V.readLocalVaultData(h)).records;
+  assert.equal(E.einlesePlan(alle, [t], "geraet")[0].art, "gleich", "automatischer Lauf holt Gelöschtes nicht zurück");
+  const plan2 = E.einlesePlan(alle, [t], "geraet", { geloeschteNeu: true });
+  assert.equal(plan2[0].art, "anlegen", `„Jetzt holen“: ${plan2[0].art}`);
+  await V.kalenderTermineEinlesen(h, plan2, "geraet", "My calendar");
+  const nach = await V.readLocalVaultData(h);
+  assert.equal((await lebend(h)).length, 1);
+  const alt = nach.records.find((r) => r.id === id);
+  assert.ok(!alt.data.kalenderQuelle && !(alt.data.kalender || []).some((k) => k.eintragId === "dev-1"), "gelöschter Termin hält den Kalendereintrag nicht mehr");
+  assert.equal(E.einlesePlan(nach.records, [t], "geraet")[0].art, "gleich", "danach erkennt der automatische Lauf den neuen Termin");
+  gruen("Gelöscht, Kalender neu verbunden: „Jetzt holen“ holt den Termin zurück, der automatische Lauf nicht; der gelöschte gibt den Kalendereintrag frei");
+}
 console.log(`\nDoppelte Termine und Farben: ${n} Proben grün.`);

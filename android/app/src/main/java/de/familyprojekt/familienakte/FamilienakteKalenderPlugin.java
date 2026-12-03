@@ -119,7 +119,9 @@ public class FamilienakteKalenderPlugin extends Plugin {
         Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon();
         ContentUris.appendId(b, von); ContentUris.appendId(b, bis);
         String[] spalten = { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
-            CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.UID_2445 };
+            CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.UID_2445,
+            // Farbe des Termins, sonst die des Kalenders (Klaus 03.12.2026: sonst stehen geholte Termine alle rot da).
+            CalendarContract.Instances.DISPLAY_COLOR };
         JSArray termine = new JSArray();
         try (Cursor c = getContext().getContentResolver().query(b.build(), spalten, CalendarContract.Instances.CALENDAR_ID + " = ?", new String[] { kalenderId }, CalendarContract.Instances.BEGIN + " ASC")) {
             int n = 0;
@@ -127,6 +129,7 @@ public class FamilienakteKalenderPlugin extends Plugin {
                 JSObject t = new JSObject();
                 t.put("eintragId", String.valueOf(c.getLong(0))).put("titel", text(c, 1)).put("beginn", c.getLong(2)).put("ende", c.getLong(3))
                     .put("ganztags", c.getInt(4) == 1).put("beschreibung", text(c, 5)).put("uid", text(c, 6));
+                if (!c.isNull(7)) t.put("farbe", String.format("#%06X", 0xFFFFFF & c.getInt(7)));
                 termine.put(t);
             }
             call.resolve(new JSObject().put("termine", termine));

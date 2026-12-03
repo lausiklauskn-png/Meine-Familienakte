@@ -319,7 +319,8 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   };
   const jetztHolen = () => { setLauf({ text: "Termine werden geholt" }); return tun("holen", () => exklusiv(async () => {
     if (!einst || !vaultHandle || !einst.einlesen?.an) return;
-    const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst, setLauf);
+    // Tipp auf „Jetzt holen“: was im Kalender steht, in der Akte aber gelöscht wurde, kommt wieder herein (Klaus 04.12.2026).
+    const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst, setLauf, { geloeschteNeu: true });
     if (v.fehler.length && !v.schritte.length) throw new Error(v.fehler[0]);
     if (v.zaehlung.konflikte) { setHolVorschau(v); return; }
     const z = await einlesenAusfuehren(vaultHandle, einst, v, {}, setLauf); await onRefresh();

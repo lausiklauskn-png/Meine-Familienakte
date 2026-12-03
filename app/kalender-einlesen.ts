@@ -14,7 +14,7 @@ export function exklusiv<T>(fn: () => Promise<T>): Promise<T> { const p = kette.
 export type EinleseVorschau = { schritte: Array<EinleseSchritt & { kalenderName: string }>; zaehlung: ReturnType<typeof einleseZaehlung>; staende: Record<string, string | null>; fehler: string[] };
 
 /** Liest alle gewählten Kalender und plant; schreibt nichts. */
-export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: KalenderEinst, fortschritt?: (l: Lauf) => void): Promise<EinleseVorschau> {
+export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: KalenderEinst, fortschritt?: (l: Lauf) => void, optionen: { geloeschteNeu?: boolean } = {}): Promise<EinleseVorschau> {
   const a = ANBIETER[einst.anbieter];
   const e = einst.einlesen;
   if (!a.lesen || !e?.an || !e.kalender.length) return { schritte: [], zaehlung: einleseZaehlung([]), staende: e?.staende || {}, fehler: [] };
@@ -33,7 +33,7 @@ export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: K
           if (q && q.anbieter === einst.anbieter && q.kalenderId === k.id && !da.has(q.eintragId) && rec.status !== "archiviert") termine = [...termine, { eintragId: q.eintragId, kalenderId: k.id, titel: "", beginn: "", ganztags: false, geloescht: true }];
         }
       }
-      for (const s of einlesePlan(records, termine, einst.anbieter)) schritte.push({ ...s, kalenderName: k.name });
+      for (const s of einlesePlan(records, termine, einst.anbieter, optionen)) schritte.push({ ...s, kalenderName: k.name });
       staende[k.id] = r.stand;
     } catch (g) {
       fehler.push(`${k.name}: ${g instanceof Error ? g.message : String(g)}`);

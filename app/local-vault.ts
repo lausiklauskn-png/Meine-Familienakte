@@ -3753,6 +3753,13 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
         data: { title: s.felder.title, dueAt: s.felder.dueAt, ...(s.felder.dueTime ? { dueTime: s.felder.dueTime } : {}), ...(istFarbe(s.termin.farbe) ? { farbe: s.termin.farbe } : {}), kalenderEintragen: true, kalenderQuelle: quelle,
           kalender: [{ anbieter, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId, stand: quelle.stand, am: now }] } as never });
       index.records.push(record); z.angelegt++;
+      // Ein gelöschter Termin mit derselben Herkunft (Papierkorb) verliert die Verbindung zum Eintrag beim Anbieter – sonst entfernte ein
+      // späterer Abgleich den Eintrag im Kalender, den der neue Termin gerade übernommen hat (Klaus 04.12.2026).
+      for (const alt of index.records) {
+        const d = alt.data as KalenderFelder & Record<string, unknown>; if (alt === record || !d.geloeschtAm) continue;
+        if (d.kalenderQuelle && d.kalenderQuelle.anbieter === anbieter && d.kalenderQuelle.eintragId === s.termin.eintragId) d.kalenderQuelle = null;
+        if (Array.isArray(d.kalender)) d.kalender = d.kalender.filter((k) => !(k.anbieter === anbieter && k.eintragId === s.termin.eintragId));
+      }
       index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin aus dem Kalender eingelesen", recordId: id, details: `„${s.felder.title}“ (${s.felder.dueAt}${s.felder.dueTime ? ` ${s.felder.dueTime}` : ""}) aus ${kalenderName || kalenderAnbieterNamen[anbieter]}.` });
       continue;
     }
