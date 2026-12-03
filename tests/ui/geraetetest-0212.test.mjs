@@ -23,7 +23,7 @@ try {
   await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
   await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
 
-  await step("„Jetzt dran“: keine Abdeckung „Neue geschützte Unterlage“, echte Titel", async () => {
+  await step("„Als Nächstes“: keine Abdeckung „Neue geschützte Unterlage“, echte Titel", async () => {
     await allesAufklappen(page);
     const t = await page.locator("[data-jetzt-dran]").first().innerText().catch(() => "");
     return soll(!/geschützte Unterlage|Gesundheitsbereich/.test(t), t.slice(0, 200)) && t.replace(/\s+/g, " ").slice(0, 100);
@@ -105,7 +105,7 @@ try {
     await page.waitForFunction(() => /Kopiert/.test(document.querySelector("[data-ki-kopieren]")?.textContent || ""), null, { timeout: 5000 });
     return soll(r.h >= 48 && r.trifft, r) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
   });
-  await step("Startseite (Plan 02.12. P5): „Jetzt dran“ im blauen Feld, vier Kästen, ein Tipp führt hin", async () => {
+  await step("Startseite (Plan 02.12. P5): „Als Nächstes“ im blauen Feld, vier Kästen, ein Tipp führt hin", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     const n = await page.locator("[data-ak]").count();
     const jetzt = await page.locator("[data-jetzt-dran] > button").count();
@@ -116,7 +116,7 @@ try {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     await page.locator('[data-ak="mail"]').click(); // ohne ProMail: zur Karte „E-Mail-Wege“
     await page.waitForFunction(() => document.querySelector("[data-email-wege]")?.classList.contains("zurueck-hier"), null, { timeout: 8000 });
-    return `${n} Kästen · ${jetzt} in „Jetzt dran“`;
+    return `${n} Kästen · ${jetzt} in „Als Nächstes“`;
   });
   await step("Briefumschlag im Kopf führt ins Postfach (ohne Postfach-App: Karte „E-Mail-Wege“), nicht mehr ins KI-Fenster", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);

@@ -2,6 +2,7 @@
  *  Vorbereiten (Name, Passwort → Kennung + Notfallblatt), vorhandene Platte verbinden (Passwort oder Notfallschlüssel),
  *  Abgleich mit Vorschau (was kommt dazu, Unterschiede wählen, Originale holen/geben), automatisch beim Start und beim
  *  Zurückkehren in die App, wenn der Schlüssel gemerkt ist und es keine Frage gibt. */
+import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HardDrive, RefreshCw, X } from "lucide-react";
 import type { Seite } from "../lib/abgleich";
@@ -354,7 +355,7 @@ function PaketDialog({ partner, onStart, onClose }: { partner: PaketPartner[]; o
         {neu && <>
           <label>Passwort für das Paket (mindestens {PASSWORT_MINDESTLAENGE} Zeichen)<input type={zeigen ? "text" : "password"} value={pw} autoComplete="new-password" onChange={(e) => { setPw(e.target.value); setFehler(""); }} data-passwort/></label>
           <label>Passwort wiederholen<input type={zeigen ? "text" : "password"} value={pw2} autoComplete="new-password" onChange={(e) => { setPw2(e.target.value); setFehler(""); }} data-passwort-wieder/></label>
-          <label className="checkbox-row"><input type="checkbox" checked={zeigen} onChange={(e) => setZeigen(e.target.checked)}/> Passwort anzeigen</label>
+          <PasswortZeigen an={zeigen} onChange={setZeigen}/>
         </>}
         <label className="checkbox-row"><input type="checkbox" checked={originale} onChange={(e) => setOriginale(e.target.checked)} data-paket-originale/> Originaldateien beilegen (bis 100 MB; sonst nur Einträge und Notizen)</label>
         {!neu && <label className="checkbox-row"><input type="checkbox" checked={alles} onChange={(e) => setAlles(e.target.checked)} data-paket-alles-haken/> Alles senden, nicht nur Änderungen (wenn ein Paket verloren ging)</label>}
@@ -409,7 +410,7 @@ function VorbereitenDialog({ onStart, onClose }: { onStart: (name: string, passw
         <label>Name der Platte<input value={name} onChange={(e) => setName(e.target.value)} data-laufwerk-name/></label>
         <label>Passwort (mindestens {PASSWORT_MINDESTLAENGE} Zeichen)<input type={zeigen ? "text" : "password"} value={pw} autoComplete="new-password" onChange={(e) => { setPw(e.target.value); setFehler(""); }} data-passwort/></label>
         <label>Passwort wiederholen<input type={zeigen ? "text" : "password"} value={pw2} autoComplete="new-password" onChange={(e) => { setPw2(e.target.value); setFehler(""); }} data-passwort-wieder/></label>
-        <label className="checkbox-row"><input type="checkbox" checked={zeigen} onChange={(e) => setZeigen(e.target.checked)}/> Passwort anzeigen</label>
+        <PasswortZeigen an={zeigen} onChange={setZeigen}/>
       </div>
       {fehler && <p className="form-error" data-laufwerk-fehler>{fehler}</p>}
       <div className="modal-actions"><button className="button secondary" onClick={onClose}>Abbrechen</button><button className="button primary" onClick={los} data-laufwerk-los>Ordner wählen und vorbereiten</button></div>

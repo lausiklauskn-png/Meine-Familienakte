@@ -28,13 +28,23 @@ export function zuletztGeaendert(listen: Array<Array<{ updatedAt?: string; creat
   let m = ""; for (const l of listen) for (const x of l) { const t = String(x.updatedAt || x.addedAt || x.createdAt || ""); if (t > m) m = t; } return m || null;
 }
 
+// Gerätetest 03.12. (Klaus: „zurück auf die Startseite – oben kurz alles rot, auch der Tresor“): der zuletzt gelesene Stand bleibt über
+// den Seitenwechsel erhalten, und „Tresor nicht offen“ gilt erst, wenn es 1,5 s so bleibt (beim Laden ist der Pro-Tresor kurz unbekannt).
+let zusatzZuletzt = { ki: false, auto: false, geraete: false, sprache: false, n: 0 };
+let tresorZuletzt: "offen" | "gesperrt" | "fehlt" | null = null;
+function useTresorStabil(t: "offen" | "gesperrt" | "fehlt") {
+  const [s, setS] = useState<typeof t | null>(() => tresorZuletzt ?? (t === "offen" ? t : null));
+  useEffect(() => { if (t === "offen") { tresorZuletzt = t; setS(t); return; }
+    const z = window.setTimeout(() => { tresorZuletzt = t; setS(t); }, 1500); return () => window.clearTimeout(z); }, [t]);
+  return s;
+}
 function useZusatz() {
-  const [z, setZ] = useState({ ki: false, auto: false, geraete: false, sprache: false, n: 0 });
+  const [z, setZ] = useState(zusatzZuletzt);
   useEffect(() => { let lebt = true;
     // Jede Abfrage höchstens 1,5 s – ein hängender Speicher darf die Leiste nicht verschlucken.
     const bald = <T,>(p: Promise<T>, sonst: T) => Promise.race([p.catch(() => sonst), new Promise<T>((r) => window.setTimeout(() => r(sonst), 1500))]);
     const holen = () => void Promise.all([bald(schluesselLaden().then((s) => !!s.schluessel), false), bald(zweiterOrtLesen().then((o) => !!o), false), bald(abgleichEingerichtet(), false)])
-      .then(([ki, auto, geraete]) => { if (lebt) setZ((v) => ({ ki, auto, geraete, sprache: spracheDa(), n: v.n + 1 })); });
+      .then(([ki, auto, geraete]) => { if (lebt) setZ((v) => { zusatzZuletzt = { ki, auto, geraete, sprache: spracheDa(), n: v.n + 1 }; return zusatzZuletzt; }); });
     holen(); const t = window.setInterval(holen, 5000); const neu = () => holen();
     window.addEventListener(EINRICHTEN_NEU, neu); window.addEventListener("focus", neu);
     return () => { lebt = false; window.clearInterval(t); window.removeEventListener(EINRICHTEN_NEU, neu); window.removeEventListener("focus", neu); }; }, []);
@@ -46,15 +56,16 @@ export function EinrichtenLeiste({ tresor, backupMoeglich, letzteSicherung, geae
   ziele: Record<SchrittId, () => void>;
 }) {
   const z = useZusatz();
+  const tresorStabil = useTresorStabil(tresor);
   const [m, setM] = useState<Merker>(lesen);
   const [, neu] = useState(0);
   const [bereit, setBereit] = useState(false);
   useEffect(() => { const h = () => { setM(lesen()); neu((x) => x + 1); }; window.addEventListener(EINRICHTEN_NEU, h); return () => window.removeEventListener(EINRICHTEN_NEU, h); }, []);
   const druck = useRef<number | null>(null); const lang = useRef(false);
-  const liste = schritte({ tresor, backupMoeglich, backupNoetig: backupRegel(letzteSicherung, geaendert), sprache: z.sprache, ki: z.ki, auto: z.auto, geraete: z.geraete, weg: m.weg || {} });
+  const liste = schritte({ tresor: tresorStabil ?? "offen", backupMoeglich, backupNoetig: backupRegel(letzteSicherung, geaendert), sprache: z.sprache, ki: z.ki, auto: z.auto, geraete: z.geraete, weg: m.weg || {} });
   const { pillen, alleBereit } = zeigen(liste, !!m.fertig, backupHeuteNicht());
-  useEffect(() => { if (!z.n || m.fertig || !alleBereit) return; const n = { ...m, fertig: true }; schreiben(n); setM(n); setBereit(true); const t = window.setTimeout(() => setBereit(false), 1800); return () => window.clearTimeout(t); }, [alleBereit, m, z.n]);
-  if (!z.n) return null;
+  useEffect(() => { if (!z.n || tresorStabil === null || m.fertig || !alleBereit) return; const n = { ...m, fertig: true }; schreiben(n); setM(n); setBereit(true); const t = window.setTimeout(() => setBereit(false), 1800); return () => window.clearTimeout(t); }, [alleBereit, m, z.n, tresorStabil]);
+  if (!z.n || tresorStabil === null) return null;
   if (bereit) return <div className="einr-bereit" role="status" data-einrichten-bereit>✓ Alles bereit</div>;
   if (!pillen.length) return null;
   const langDruck = (id: SchrittId) => { const s = liste.find((x) => x.id === id); if (!s || s.pflicht || s.stand === "gruen") return; const n = { ...m, weg: { ...(m.weg || {}) } }; if (n.weg![id]) delete n.weg![id]; else n.weg![id] = true; schreiben(n); setM(n); };

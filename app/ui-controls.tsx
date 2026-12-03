@@ -174,3 +174,8 @@ export function SuchFeld({ value, onChange, placeholder, ariaLabel, speechLabel,
     <DictationButton value={value} onChange={onChange} label={speechLabel} append={false}/>
   </span>;
 }
+
+/** „Passwort anzeigen“ (Gerätetest 03.12., Klaus: überall, wo ein Passwort eingegeben wird; Kästchen direkt am Wort). */
+export function PasswortZeigen({ an, onChange, wort = "Passwort anzeigen" }: { an: boolean; onChange: (an: boolean) => void; wort?: string }) {
+  return <label className="passwort-zeigen" data-passwort-zeigen><input type="checkbox" checked={an} onChange={(e) => onChange(e.target.checked)}/><span>{wort}</span></label>;
+}

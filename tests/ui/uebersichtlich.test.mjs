@@ -18,7 +18,7 @@ try {
     const offen = await page.locator('main [data-klapp][data-klapp-offen="ja"]').count();
     return soll(zu >= 3 && offen === 0, { zu, offen }); // 2.28.95: Kasten „Datentresor & Sicherung“ ist die Einrichten-Leiste
   });
-  await step("„Jetzt dran“ im blauen Feld nennt Überfälliges (Gerätetest 02.12.2026: keine eigene Karte „Zuletzt wichtig“)", async () => soll(/überfällig|heute/.test(await page.locator("[data-jetzt-dran]").innerText()) && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), "keine Zeile"));
+  await step("„Als Nächstes“ im blauen Feld nennt Überfälliges (Gerätetest 02.12.2026: keine eigene Karte „Zuletzt wichtig“)", async () => soll(/überfällig|heute/.test(await page.locator("[data-jetzt-dran]").innerText()) && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), "keine Zeile"));
   await step("Aufklappen zeigt den Inhalt, Zustand wird gemerkt", async () => {
     await page.locator('[data-klapp-knopf="eingang"]').click();
     const n = await page.locator('[data-klapp="eingang"] .klapp-inhalt button').count();

@@ -3710,3 +3710,23 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .kl-zurueck { margin: 6px 4px 0; font-size: .72rem; }
 /* „Installieren“ (nur Web-App) steht im Menü der Kopfleiste. */
 .kl-menue-liste .familienakte-install { grid-column: 1 / -1; width: 100%; justify-content: center; height: 32px; padding: 0 8px; font-size: .72rem; }
+/* „Passwort anzeigen“: Kästchen direkt am Wort, eigene Zeile über die volle Breite (Gerätetest 03.12.). */
+.passwort-zeigen { grid-column: 1 / -1; justify-self: start; display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; font-size: .9rem; color: var(--ink); cursor: pointer; width: auto; }
+.passwort-zeigen input[type="checkbox"] { width: 18px !important; height: 18px; min-width: 0; flex: none; margin: 0; padding: 0; }
+.form-grid > .fine-print { grid-column: 1 / -1; }
+/* Gerätetest 03.12. (Klaus): Ansichten einklappbar; im Vollbild rückt die Liste direkt unter den Kalender (kein Leerraum in der Mitte). */
+.mk-leiste-pfeil { flex: none; display: inline-grid; place-items: center; width: 24px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #f3f6f9; color: var(--muted); cursor: pointer; }
+.mk-leiste-pfeil:hover { color: var(--navy); background: var(--blue-soft); }
+.mk-monat.mk-leiste-zu { grid-template-columns: minmax(0, 1fr) !important; }
+.mk-voll .mk-monat { flex: 0 1 auto; max-height: 75%; }
+.mk-voll .mk-tagesliste { flex: 1 1 auto; }
+/* Gerätetest 03.12.: erledigte und zurückgestellte Termine bleiben verblasst an ihrem Tag. */
+.mk-balken.mk-fertig, .mk-block.mk-fertig { opacity: .38; text-decoration: line-through; }
+.mein-kalender li.mk-fertig { opacity: .55; }
+.mein-kalender li[data-mk-fertig="erledigt"] .mk-text strong::after { content: " · erledigt"; font-weight: 400; color: var(--muted, #64748b); }
+.mein-kalender li[data-mk-fertig="zurückgestellt"] .mk-text strong::after { content: " · zurückgestellt"; font-weight: 400; color: var(--muted, #64748b); }
+.mk-block.mk-fertig { text-decoration: none; }
+.erste-schritte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.erste-schritte-kopf .text-link { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
+/* Gerätetest 03.12. (Klaus): „Jetzt dran“ klang nach „läuft gerade“ – Überschrift „Als Nächstes“. */
+.hero-jetzt-kopf { grid-column: 1 / -1; color: #dcecf3; font-size: .72rem; font-weight: 600; letter-spacing: .02em; }

@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.96: Gerätetest 03.12. – Backup-Abbrechen im Pro-Tresor-Ordner, Passwort anzeigen, erledigte Termine verblasst im Kalender.
   // 2.28.95: Einrichten-Leiste, Aktenschrank mit Kästen, Kalender-Ansichten (von–bis, Farben, Vollbild), ein Wort je Sache.
   // 2.28.84: Organizer-Sortierung nie als Unterlage, Bestätigtes direkt abgelegt, Pakete über den Pro-Tresor.
   // 2.28.91: ✦ Wahl Maske/offen bleibt, Fenster und Knopf immer oben, Schlüssel bleibt auf dem Gerät (auch nach Update).

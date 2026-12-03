@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, X } from "lucide-react";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
 
 /**
@@ -32,7 +32,7 @@ export function ersteSchritteOffen(erledigt: Record<ErsterSchritt, boolean>) {
   return (["speicher", "dokument", "erinnerung"] as ErsterSchritt[]).filter((id) => !erledigt[id] && !weg.includes(id)).length;
 }
 
-export function ErsteSchritte({ erledigt, onSchritt }: { erledigt: Record<ErsterSchritt, boolean>; onSchritt: (schritt: ErsterSchritt) => void }) {
+export function ErsteSchritte({ erledigt, onSchritt, onAus }: { erledigt: Record<ErsterSchritt, boolean>; onSchritt: (schritt: ErsterSchritt) => void; onAus?: () => void }) {
   const [uebersprungen, setUebersprungen] = useState<ErsterSchritt[]>(uebersprungenLesen);
   const schritte: Array<{ id: ErsterSchritt; titel: string; fertig: string }> = [
     { id: "speicher", titel: "Speicherort wählen", fertig: "Speicherort gewählt" },
@@ -44,9 +44,12 @@ export function ErsteSchritte({ erledigt, onSchritt }: { erledigt: Record<Erster
     const neu = [...new Set([...uebersprungen, id])];
     setUebersprungen(neu);
     try { workspaceStorage.setItem(ERSTE_SCHRITTE_SCHLUESSEL, JSON.stringify(neu)); } catch { /* nur für diese Sitzung */ }
+    onAus?.();
   };
   return <section className="card erste-schritte" aria-labelledby="erste-schritte-titel" data-erste-schritte>
-    <h2 id="erste-schritte-titel">So fängst du an</h2>
+    {/* Gerätetest 03.12. (Klaus): den ganzen Kasten auf einmal ausblenden – zählt wie „alle drei überspringen“. */}
+    <div className="erste-schritte-kopf"><h2 id="erste-schritte-titel">So fängst du an</h2>
+      <button type="button" className="text-link" onClick={() => { const neu: ErsterSchritt[] = ["speicher", "dokument", "erinnerung"]; setUebersprungen(neu); try { workspaceStorage.setItem(ERSTE_SCHRITTE_SCHLUESSEL, JSON.stringify(neu)); } catch { /* nur für diese Sitzung */ } onAus?.(); }} title="Diesen Kasten ausblenden – alle Schritte überspringen" data-erste-schritte-aus><X size={14}/> Ausblenden</button></div>
     <ol>{schritte.map((s, i) => {
       const fertig = erledigt[s.id]; const weg = !fertig && uebersprungen.includes(s.id);
       return <li key={s.id} className={fertig ? "fertig" : weg ? "uebersprungen" : "offen"} data-erster-schritt={s.id} data-stand={fertig ? "erledigt" : weg ? "übersprungen" : "offen"}>

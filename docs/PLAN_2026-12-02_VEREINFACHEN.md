@@ -98,3 +98,29 @@ Schrift · Discovery (am Handy Erinnerung · Kalender · Ablegen – die meistge
 Eingang, Unterlagen, Hilfe, Abmelden (nur Menü), „Installieren“ (Web-App). Tagebuch-Zeichen überall das aufgeschlagene Buch (zwei gleiche
 Seiten, Klaus: das schmale Buch sah aus wie „Felder teilen“); das Verzeichnis hat dafür das Baum-Zeichen. Merker `familienakte-kopfleiste-v1`.
 Code: `app/kopfleiste.tsx`, Ziehen über `app/ordnen.ts` (Gruppen `kopf`, `kopfmenue`, `ak`). Probe `kopfleiste-einrichten`.
+
+## Gerätetest 03.12.2026 (Klaus, 2.28.95 am Tablet) → Fassung 2.28.96 (Claude entschieden, Freibrief)
+
+1. **Backup im Ordner des Pro-Tresors:** „Abbrechen“ an der Rückfrage vergisst den gemerkten Ordner und öffnet sofort die Ordnerwahl neu
+   (`sicherungszielVergessen`, Schleife in `runFullBackupMit`); wer in der Ordnerwahl abbricht, bricht das Backup ab – nichts wird geschrieben.
+   Vorher blieb der Pro-Tresor-Ordner gemerkt und dieselbe Frage kam bei jedem Backup wieder.
+2. **Einrichten-Leiste kein kurzes Rot:** die Leiste merkt ihren letzten Stand über den Seitenwechsel (`zusatzZuletzt`) und zeigt den
+   Tresor erst, wenn sein Zustand 1,5 s stabil ist („offen“ sofort, `useTresorStabil`). Klaus' Bild zu „mehrere Fehlermeldungen
+   hintereinander“ kam nicht an – **offen**.
+3./4. **„Passwort anzeigen“** als ein Baustein (`PasswortZeigen` in `app/ui-controls.tsx`): Kästchen direkt am Wort, Hinweis darunter über die
+   volle Breite. An allen Passwort- und Schlüsselfeldern: Backup, Einlesen/Wiederherstellung (vorher schon), Festplatte, zweiter Ort,
+   „Ausfüllen“-Zugang (3 Felder), Claude-Schlüssel („Schlüssel anzeigen“), Mistral-Schlüssel im Pseudo-Fenster.
+5. **Liste unter dem Kalender:** im Vollbild nimmt der Kalender nur seine Höhe (höchstens 75 %), die Liste den Rest; kein fester 3:2-Anteil mehr.
+6. **Ansichten-Leiste einklappbar:** kleiner Doppelpfeil links im Kalenderkopf (`data-mk-leiste-pfeil`), gemerkt je Gerät
+   (`familienakte-kalender-leiste-zu`); zu = der Kalender bekommt die ganze Breite.
+7./9./10. **Erledigt und zurückgestellt bleiben im Kalender:** an ihrem Tag verblasst (Balken 38 %, Zeile 55 %, „· erledigt“ /
+   „· zurückgestellt“), nicht in der roten Tageszahl, nicht unter „Überfällig“, nicht in „Alle offenen“, keine Glocke (die Glocke plant nur
+   Offenes). In der Zeile statt des Hakens „Wieder öffnen“. Gelöscht (Papierkorb) und archiviert = weg. „Jetzt dran“ nimmt Zurückgestelltes
+   jetzt auch bei Gewährleistung/Vertrag/Ereignis heraus (`lib/family-cockpit.ts`). „Mehrfach überfällig“ waren verschiedene offene Termine –
+   die lassen sich jetzt abhaken, ohne aus dem Kalender zu verschwinden.
+8. **„So fängst du an“ › „Ausblenden“** oben rechts im Kasten nimmt ihn ganz weg (zählt wie „alle drei überspringen“); „Überspringen“ je
+   Schritt bleibt.
+
+Probe neu `geraetetest-0312` (10). Am Gerät ungeprüft.
+11. **„Jetzt dran“ → „Als Nächstes“** (Klaus 03.12.: klang nach „der Termin ist genau jetzt“; sein Ja zu „Als Nächstes“): sichtbare Überschrift
+    im blauen Feld (`.hero-jetzt-kopf`, Hinweis nennt überfällig/heute/bald fällig/wartet/neu), Hilfe-Texte nachgezogen.
