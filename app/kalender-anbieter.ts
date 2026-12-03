@@ -4,6 +4,7 @@
 import { KALENDER_KONTEN } from "../lib/kalender-konten";
 import { geraetEreignis, googleEreignis, graphEreignis, type KalenderAnbieter, type KalenderEintrag } from "../lib/kalender";
 import type { FremdTermin } from "../lib/kalender-einlesen";
+import { FARBEN } from "../lib/kalender-ansicht";
 
 export type KalenderInfo = { id: string; name: string; konto?: string; haupt?: boolean };
 export type AnbieterZustand = { bereit: true } | { bereit: false; grund: string; art: "einrichtung" | "plattform" | "internet" };
@@ -253,6 +254,17 @@ function kontoZustand(art: "google" | "microsoft"): AnbieterZustand {
 }
 
 const GOOGLE = "https://www.googleapis.com/calendar/v3";
+/** Google-Terminfarben (colorId 1–11) → nächste der 20 Farben der Akte. */
+const GOOGLE_FARBEN: Record<string, string> = { "1": "flieder", "2": "mint", "3": "lila", "4": "koralle", "5": "bernstein", "6": "orange", "7": "tuerkis", "8": "grau", "9": "blau", "10": "gruen", "11": "rot" };
+/** Hex-Farbe (#rrggbb) → nächste der 20 Farben der Akte (einfacher Abstand im RGB-Raum). */
+export function naechsteFarbe(hex: unknown): string | null {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || "")); if (!m) return null;
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16));
+  let best: string | null = null, abstand = Infinity;
+  for (const f of FARBEN) { const [fr, fg, fb] = rgb(f.wert); const d = (r - fr) ** 2 + (g - fg) ** 2 + (b - fb) ** 2; if (d < abstand) { abstand = d; best = f.id; } }
+  return best;
+}
 const google: Anbieter = {
   art: "google",
   zustand: () => kontoZustand("google"),
@@ -283,7 +295,10 @@ const google: Anbieter = {
   async lesen(kalenderId, stand) {
     const basis = `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events`;
     const f = leseFenster();
-    type Item = { id: string; status?: string; summary?: string; description?: string; updated?: string; iCalUID?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; extendedProperties?: { private?: Record<string, string> } };
+    // Farbe (Klaus 03.12.2026): Farbe des Termins, sonst die des Kalenders – sonst stünden alle geholten Termine als Frist rot da.
+    let kalenderFarbe: string | null = null;
+    try { const k = await api("google", `${GOOGLE}/users/me/calendarList/${encodeURIComponent(kalenderId)}`); if (k.ok) kalenderFarbe = naechsteFarbe(((await k.json()) as { backgroundColor?: string }).backgroundColor); } catch { /* ohne Kalenderfarbe */ }
+    type Item = { colorId?: string; id: string; status?: string; summary?: string; description?: string; updated?: string; iCalUID?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; extendedProperties?: { private?: Record<string, string> } };
     const lesen = async (mitStand: string | null) => {
       const termine: FremdTermin[] = []; let seite: string | null = null, neuerStand: string | null = null;
       do {
@@ -297,7 +312,8 @@ const google: Anbieter = {
         for (const e of j.items || []) {
           const ganztags = Boolean(e.start?.date);
           termine.push({ eintragId: e.id, kalenderId, titel: e.summary || "", ganztags, beginn: e.start?.date || e.start?.dateTime || "", ende: e.end?.date || e.end?.dateTime || null,
-            beschreibung: e.description || null, uid: e.iCalUID || null, geaendert: e.updated || null, geloescht: e.status === "cancelled", familienakte: e.extendedProperties?.private?.familienakte || null });
+            beschreibung: e.description || null, uid: e.iCalUID || null, geaendert: e.updated || null, geloescht: e.status === "cancelled", familienakte: e.extendedProperties?.private?.familienakte || null,
+            farbe: (e.colorId && GOOGLE_FARBEN[e.colorId]) || kalenderFarbe });
         }
         seite = j.nextPageToken || null; neuerStand = j.nextSyncToken || neuerStand;
       } while (seite);

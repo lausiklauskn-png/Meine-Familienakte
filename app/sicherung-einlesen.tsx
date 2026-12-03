@@ -4,18 +4,20 @@ import { useState } from "react";
 import { CheckCircle2, CircleAlert, X } from "lucide-react";
 import type { EinleseProbe } from "./local-vault";
 import type { Seite } from "../lib/abgleich";
+import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 
 const zeit = (z: string | null) => { if (!z) return "ohne Zeit"; const d = new Date(z); return Number.isNaN(d.getTime()) ? z : d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }); };
 const mb = (b: number) => `${(b / 1048576).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
 
-export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe: EinleseProbe; onEinlesen: (wahl: Record<string, Seite>) => Promise<void>; onClose: () => void; onEingang?: () => void }) {
-  const [laeuft, setLaeuft] = useState(false); const [fehler, setFehler] = useState("");
+export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe: EinleseProbe; onEinlesen: (wahl: Record<string, Seite>, fortschritt: (n: number, gesamt: number) => void) => Promise<void>; onClose: () => void; onEingang?: () => void }) {
+  const [laeuft, setLaeuft] = useState(false); const [lauf, setLauf] = useState<Lauf | null>(null); const [fehler, setFehler] = useState("");
   const z = probe.ok && !probe.akteLeer ? probe.zusammen : undefined;
   const [wahl, setWahl] = useState<Record<string, Seite>>(() => Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, k.vorschlag])));
   const alle = (s: Seite) => setWahl(Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, s])));
   const darf = probe.ok && (probe.akteLeer || Boolean(z));
   const nichtsZuTun = Boolean(z && !z.zaehlung.neu && !z.zaehlung.konflikte && !z.zaehlung.uebernommen);
-  const einlesen = async () => { setLaeuft(true); setFehler(""); try { await onEinlesen(wahl); } catch (e) { setFehler(e instanceof Error ? e.message : "Einlesen nicht möglich."); setLaeuft(false); } };
+  // Laufanzeige (Klaus 03.12.2026): Punkte sofort nach dem Tipp, dann „Datei n von N“ mit Balken.
+  const einlesen = async () => { setLaeuft(true); setLauf({ text: "Sicherung wird eingelesen" }); setFehler(""); try { await onEinlesen(wahl, (n, gesamt) => setLauf({ text: "Sicherung wird eingelesen: Datei", n, gesamt })); } catch (e) { setFehler(e instanceof Error ? e.message : "Einlesen nicht möglich."); setLaeuft(false); setLauf(null); } };
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !laeuft && onClose()}>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="einlesen-titel" data-sicherung-einlesen>
       <div className="modal-head"><div><span className={`badge ${!probe.ok ? "danger" : probe.warnungen.length ? "warning" : "success"}`}>Probe ohne Schreiben{probe.ok && probe.warnungen.length ? " · mit Warnung" : ""}</span><h2 id="einlesen-titel">Sicherung einlesen</h2></div><button className="icon-button" onClick={onClose} disabled={laeuft} aria-label="Fenster schließen"><X/></button></div>
@@ -48,6 +50,7 @@ export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe:
       </div>}
       {darf && <p data-einlesen-bereit>{probe.warnungen.length ? `Die Probe ist ohne Fehler durchgelaufen, aber mit ${probe.warnungen.length} Warnung${probe.warnungen.length === 1 ? "" : "en"} (siehe oben).` : "Die Probe ist bestanden."} {z ? (nichtsZuTun ? "Es gibt nichts zusammenzuführen – alles ist schon da." : "„Zusammenführen“ kopiert neue Dateien, prüft jede Kopie und übernimmt danach die Einträge.") : "„Jetzt einlesen“ kopiert alle Dateien in die leere Akte, prüft jede Kopie und übernimmt danach das Register."}</p>}
       {fehler && <p className="form-error">{fehler}</p>}
+      {laeuft && <LaufAnzeige lauf={lauf}/>}
       <div className="modal-actions"><button className="button secondary" onClick={onClose} disabled={laeuft}>{nichtsZuTun ? "Schließen" : "Abbrechen"}</button>{darf && !nichtsZuTun && <button className="button primary" data-einlesen-start disabled={laeuft} onClick={() => void einlesen()}>{laeuft ? (z ? "Wird zusammengeführt …" : "Wird eingelesen …") : (z ? "Zusammenführen" : "Jetzt einlesen")}</button>}</div>
     </div>
   </div>;

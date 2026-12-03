@@ -1,5 +1,5 @@
 import { hierZumZiel } from "./sprung";
-import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize2, Minimize2, NotebookPen, Plus, RotateCcw, X } from "lucide-react";
+import { BookOpen, CalendarDays, Copy, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize2, Minimize2, NotebookPen, Plus, RotateCcw, X } from "lucide-react";
 import { isMemoryRecord, memoryData } from "../lib/family-memory";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
@@ -18,6 +18,7 @@ import { handyBesitzerSetzen, useHandyBesitzer } from "./handy-besitzer";
 import { stammLesen } from "../lib/familie-stamm";
 import { familienFelder, gehoertMir, personFarbe, terminStand, ueberschneidungen } from "../lib/kalender-familie";
 import { FarbWahl } from "./farb-wahl";
+import { DOPPELTE_OEFFNEN, DoppelteTermine, useDoppelte } from "./doppelte-termine";
 import { ANSICHTEN, bisTag, farbWert, imRaum, istAnsicht, kw, montagVon, plusTage, schritt, tageZwischenEin, wochenBalken, zeitraum, type Ansicht } from "../lib/kalender-ansicht";
 
 /** Öffnet „Mein Kalender“ an einem Tag (z. B. nach dem Speichern einer Notiz mit Erinnerung). */
@@ -26,6 +27,9 @@ export const MEIN_KALENDER_OEFFNEN = "familienakte:mein-kalender";
 /** `alle`: Liste aller offenen Einträge statt des Zeitraums (Sprung aus „Alle … im Kalender ansehen“, Plan Private Akte 15b). */
 // Ein Sprung, der vor dem Aufbau des Kalenders kommt (Seitenwechsel), wird gemerkt und beim Aufbau nachgeholt – kein Zeitgeber nötig.
 let wartend: { tag?: string; id?: string; alle?: boolean } | null = null;
+let wartendDoppelte = false;
+/** Öffnet die Liste „Doppelte Termine“ (auch vor dem Aufbau des Kalenders, z. B. aus dem ⋯-Menü der Privaten Akte). */
+export function doppelteOeffnen() { wartendDoppelte = true; window.dispatchEvent(new Event(DOPPELTE_OEFFNEN)); }
 export function meinKalenderOeffnen(tag?: string, id?: string, alle = false) { wartend = { tag, id, alle }; window.dispatchEvent(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: { tag, id, alle } })); }
 
 const HILFE = "• Alle offenen Fristen und Aufgaben nach Tag, mit Uhrzeit und Erinnerung.\n• Tag antippen, „+ Eintrag“: Titel einsprechen oder tippen, Uhrzeit, Erinnerung.\n• ✓: erledigt (mit „Rückgängig“). Stift: Tag, Uhrzeit, Erinnerung oder Kalender ändern.\n• Die Erinnerung gehört zur Aufgabe: eine Zeile je Aufgabe, mit allen Erinnerungszeiten.\n• Ist ein Kalender verbunden, stehen die Einträge auch dort und erinnern über das Handy.\n• App-Glocke: ab Werk an, solange kein Kalender verbunden ist; geht beim Speichern einer Erinnerung von selbst an. Läutet in der App; in der Android-App kommt zusätzlich eine Benachrichtigung, auch wenn die App zu ist (Android kann sie um einige Minuten verschieben).\n• Ausschalten: Knopf „App-Glocke an“ antippen.";
@@ -78,6 +82,10 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   useEffect(() => { if (!voll) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setVoll(false); }; window.addEventListener("keydown", esc); document.body.classList.add("mk-voll-an"); return () => { window.removeEventListener("keydown", esc); document.body.classList.remove("mk-voll-an"); }; }, [voll]);
   const [bearbeiten, setBearbeiten] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
+  // Doppelte Termine (Klaus 03.12.2026): Knopf nur, wenn es welche gibt; öffnet die Liste zum Bestätigen. Auch von außen (⋯ › Doppelte).
+  const [doppelteAuf, setDoppelteAuf] = useState(() => wartendDoppelte);
+  const doppelte = useDoppelte(records, doppelteAuf ? 1 : 0);
+  useEffect(() => { const auf = () => { wartendDoppelte = false; setDoppelteAuf(true); }; window.addEventListener(DOPPELTE_OEFFNEN, auf); if (wartendDoppelte) auf(); return () => window.removeEventListener(DOPPELTE_OEFFNEN, auf); }, []);
   const [offen, setOffen] = useState<string | null>(() => wartend?.id || null); // Auge: ganzer Eintrag
   const kalenderEinst = useKalenderEinst();
   const [busy, setBusy] = useState(false);
@@ -170,6 +178,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
     <div className="card-heading"><div><span className="ui-heading-help"><h2><CalendarDays size={20}/> {ichName ? <>Kalender von <button type="button" className="text-link mk-ich" onClick={() => setWer(true)} title="Anderen Besitzer wählen" data-mk-ich>{ichName.split(" ")[0]}</button></> : "Mein Kalender"}</h2><InfoPopover label="Mein Kalender erklären" text={HILFE}/></span></div><span className="mk-kopf-knoepfe">
       <button type="button" className="button secondary" onClick={() => document.querySelector<HTMLButtonElement>("[data-notiz-knopf]")?.click()} title="Notizen und Erinnerungen" data-mk-notizen><NotebookPen size={16}/> Notizen</button>
       {onTagebuch && <button type="button" className="button secondary" onClick={onTagebuch} title={letzterTagebuch ? `Tagebuch – letzter Eintrag: ${letzterTagebuch}` : "Tagebuch"} data-mk-tagebuch><BookOpen size={16}/> Tagebuch{letzterTagebuch && <small> · letzter Eintrag: {letzterTagebuch}</small>}</button>}
+      {doppelte.length > 0 && <button type="button" className="button secondary" onClick={() => setDoppelteAuf(true)} title="Doppelte Termine zusammenführen" data-mk-doppelte={doppelte.length}><Copy size={16}/> Doppelte ({doppelte.length})</button>}
       <GlockenSchalter records={records} relations={relations}/></span></div>
     <GlockenEinstellung/>
     {(wer || (!ichName && personen.length > 0)) && <div className="mk-ich-wahl" data-mk-ich-wahl><strong>Wem gehört dieses Handy?</strong>
@@ -194,6 +203,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
       {liste.length ? <ul className="mk-liste mk-zeitraum" data-mk-liste={alleZeigen ? "alle" : "zeitraum"}>{liste.map((e) => zeile(e))}</ul> : !neu && <p className="muted">{alleZeigen ? "Nichts offen." : ansicht === "tag" ? "Nichts an diesem Tag." : "Nichts in diesem Zeitraum."}</p>}
       {!alleZeigen && ueberfaellig.length > 0 && <details className="mk-kommend mk-ueberfaellig" data-mk-ueberfaellig><summary>Überfällig ({ueberfaellig.length})</summary><ul className="mk-liste">{ueberfaellig.map((e) => zeile(e))}</ul></details>}
     </div>
+    {doppelteAuf && vaultHandle && <DoppelteTermine vaultHandle={vaultHandle} records={records} onZu={() => setDoppelteAuf(false)} onFertig={async (t) => { setDoppelteAuf(false); await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
     {bearbeitet && vaultHandle && <TerminBearbeiten record={bearbeitet} vaultHandle={vaultHandle} onZu={() => setBearbeiten(null)} onGespeichert={async (t) => { await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
   </section>;
 }

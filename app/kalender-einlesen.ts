@@ -5,6 +5,7 @@ import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { ANBIETER, KalenderFehler } from "./kalender-anbieter";
 import { kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
 import { kalenderTermineEinlesen } from "./local-vault";
+import type { Lauf } from "./lauf-anzeige";
 
 /** Nie zwei Kalenderläufe zugleich (automatischer Lauf und Knopf): jeder liest und schreibt das Register für sich. */
 let kette: Promise<unknown> = Promise.resolve();
@@ -13,13 +14,14 @@ export function exklusiv<T>(fn: () => Promise<T>): Promise<T> { const p = kette.
 export type EinleseVorschau = { schritte: Array<EinleseSchritt & { kalenderName: string }>; zaehlung: ReturnType<typeof einleseZaehlung>; staende: Record<string, string | null>; fehler: string[] };
 
 /** Liest alle gewählten Kalender und plant; schreibt nichts. */
-export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: KalenderEinst): Promise<EinleseVorschau> {
+export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: KalenderEinst, fortschritt?: (l: Lauf) => void): Promise<EinleseVorschau> {
   const a = ANBIETER[einst.anbieter];
   const e = einst.einlesen;
   if (!a.lesen || !e?.an || !e.kalender.length) return { schritte: [], zaehlung: einleseZaehlung([]), staende: e?.staende || {}, fehler: [] };
   if (!a.verbunden()) await a.verbinden();
   const schritte: EinleseVorschau["schritte"] = []; const staende = { ...e.staende }; const fehler: string[] = [];
-  for (const k of e.kalender) {
+  for (const [i, k] of e.kalender.entries()) {
+    fortschritt?.({ text: `Kalender „${k.name}“ wird gelesen:`, n: i, gesamt: e.kalender.length });
     try {
       const r = await a.lesen(k.id, staende[k.id] || null);
       let termine: FremdTermin[] = r.termine;
@@ -42,16 +44,18 @@ export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: K
 }
 
 /** Übernimmt die Vorschau (ohne Fragen oder mit Wahl), merkt die Stände. */
-export async function einlesenAusfuehren(handle: FileSystemDirectoryHandle, einst: KalenderEinst, vorschau: EinleseVorschau, wahl: Record<string, "hier" | "dort"> = {}) {
+export async function einlesenAusfuehren(handle: FileSystemDirectoryHandle, einst: KalenderEinst, vorschau: EinleseVorschau, wahl: Record<string, "hier" | "dort"> = {}, fortschritt?: (l: Lauf) => void) {
   const jeKalender = new Map<string, EinleseSchritt[]>();
   for (const s of vorschau.schritte) { const liste = jeKalender.get(s.kalenderName) || []; liste.push(s); jeKalender.set(s.kalenderName, liste); }
-  const summe = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0 };
+  const summe = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0 };
+  let n = 0;
   for (const [name, liste] of jeKalender) {
+    fortschritt?.({ text: "Termine werden übernommen: Kalender", n: n++, gesamt: jeKalender.size });
     const z = await kalenderTermineEinlesen(handle, liste, einst.anbieter, name, wahl);
     for (const k of Object.keys(summe) as Array<keyof typeof summe>) summe[k] += z[k];
   }
   kalenderEinstSchreiben({ ...einst, einlesen: { ...einst.einlesen!, staende: vorschau.staende, zuletzt: new Date().toISOString(), fehler: vorschau.fehler[0] || null } });
   return summe;
 }
-export const einleseText = (z: { angelegt: number; geaendert: number; archiviert: number; konflikteDort: number; konflikteHier: number }) =>
-  `${z.angelegt} neu aus dem Kalender, ${z.geaendert} geändert, ${z.archiviert} archiviert${z.konflikteDort || z.konflikteHier ? `, ${z.konflikteDort + z.konflikteHier} Unterschiede entschieden` : ""}.`;
+export const einleseText = (z: { angelegt: number; geaendert: number; archiviert: number; konflikteDort: number; konflikteHier: number; doppelt?: number }) =>
+  `${z.angelegt} neu aus dem Kalender, ${z.geaendert} geändert, ${z.archiviert} archiviert${z.konflikteDort || z.konflikteHier ? `, ${z.konflikteDort + z.konflikteHier} Unterschiede entschieden` : ""}${z.doppelt ? `, ${z.doppelt} waren schon da (nicht doppelt angelegt)` : ""}.`;

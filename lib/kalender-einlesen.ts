@@ -9,6 +9,7 @@
  *  Reine Rechnung ohne Netz und ohne Dateizugriff. */
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 import { kalenderFelder, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
+import { schonDa, terminSchluessel } from "./kalender-doppelte.ts";
 
 export type FremdTermin = {
   eintragId: string; kalenderId: string; titel: string;
@@ -17,6 +18,8 @@ export type FremdTermin = {
   beschreibung?: string | null; uid?: string | null; geaendert?: string | null; geloescht?: boolean;
   /** Eigener Vermerk der Familienakte beim Anbieter (Google extendedProperties). */
   familienakte?: string | null;
+  /** Farbe beim Anbieter, schon als Schlüssel aus FARBEN (Klaus 03.12.: „die Farben … sollen zurückkommen“). */
+  farbe?: string | null;
 };
 export type EinleseSchritt =
   | { art: "anlegen"; termin: FremdTermin; felder: TerminFelder }
@@ -24,7 +27,10 @@ export type EinleseSchritt =
   | { art: "archivieren"; recordId: string; termin: FremdTermin }
   | { art: "konflikt"; recordId: string; termin: FremdTermin; felder: TerminFelder; hier: TerminFelder; hierZeit: string | null; dortZeit: string | null; vorschlag: "hier" | "dort" }
   | { art: "gleich"; recordId: string }
-  | { art: "eigener"; eintragId: string };
+  | { art: "eigener"; eintragId: string }
+  /** Klaus 03.12.2026: gleicher Termin (Titel, Tag, Uhrzeit) liegt schon in der Akte oder kam im selben Lauf schon – nicht noch einmal anlegen.
+   *  recordId = der vorhandene Termin (bekommt die Herkunft, wenn er noch keine hat); null = im selben Lauf schon dabei. */
+  | { art: "doppelt"; recordId: string | null; termin: FremdTermin; felder: TerminFelder };
 export type TerminFelder = { title: string; dueAt: string; dueTime: string | null };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -53,13 +59,19 @@ export function istEigener(t: FremdTermin, records: FamilyRecordUnion[], anbiete
 /** Plant das Einlesen einer Liste fremder Termine eines Anbieters. */
 export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter): EinleseSchritt[] {
   const plan: EinleseSchritt[] = [];
+  const geplant = new Set<string>();
   const quelle = new Map<string, FamilyRecordUnion>();
   for (const r of records) { const q = kalenderFelder(r).kalenderQuelle; if (q && q.anbieter === anbieter) quelle.set(q.eintragId, r); }
   for (const t of termine) {
     const da = quelle.get(t.eintragId);
     if (!da) {
       if (t.geloescht || istEigener(t, records, anbieter)) { if (!t.geloescht) plan.push({ art: "eigener", eintragId: t.eintragId }); continue; }
-      plan.push({ art: "anlegen", termin: t, felder: felderAus(t) }); continue;
+      const felder = felderAus(t), s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
+      const vorhanden = schonDa(records, felder.title, felder.dueAt, felder.dueTime);
+      if (vorhanden) { plan.push({ art: "doppelt", recordId: vorhanden, termin: t, felder }); continue; }
+      if (s && geplant.has(s)) { plan.push({ art: "doppelt", recordId: null, termin: t, felder }); continue; }
+      if (s) geplant.add(s);
+      plan.push({ art: "anlegen", termin: t, felder }); continue;
     }
     const q = kalenderFelder(da).kalenderQuelle!;
     if (t.geloescht) { if (da.status !== "archiviert") plan.push({ art: "archivieren", recordId: da.id, termin: t }); else plan.push({ art: "gleich", recordId: da.id }); continue; }
@@ -77,7 +89,7 @@ export function quelleAus(t: FremdTermin, anbieter: KalenderAnbieter, felder: Te
   return { anbieter, kalenderId: t.kalenderId, eintragId: t.eintragId, stand: fremdStand(t), standLokal: lokalStand(felder), am: new Date().toISOString(), kalenderName: kalenderName || null };
 }
 export function einleseZaehlung(plan: EinleseSchritt[]) {
-  const z = { anlegen: 0, aendern: 0, archivieren: 0, konflikte: 0, gleich: 0, eigene: 0 };
-  for (const s of plan) { if (s.art === "anlegen") z.anlegen++; else if (s.art === "aendern") z.aendern++; else if (s.art === "archivieren") z.archivieren++; else if (s.art === "konflikt") z.konflikte++; else if (s.art === "gleich") z.gleich++; else z.eigene++; }
+  const z = { anlegen: 0, aendern: 0, archivieren: 0, konflikte: 0, gleich: 0, eigene: 0, doppelt: 0 };
+  for (const s of plan) { if (s.art === "doppelt") z.doppelt++; else if (s.art === "anlegen") z.anlegen++; else if (s.art === "aendern") z.aendern++; else if (s.art === "archivieren") z.archivieren++; else if (s.art === "konflikt") z.konflikte++; else if (s.art === "gleich") z.gleich++; else z.eigene++; }
   return z;
 }

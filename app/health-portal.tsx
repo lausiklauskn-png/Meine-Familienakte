@@ -1326,9 +1326,10 @@ function HealthPortalContent() {
     setVaultBusy(true); setPruefLaeuft("einlesen");
     try {
       const gewaehlt = await chooseExportDestination("Sicherung zum Einlesen wählen – es wird nur gelesen");
+      setNotice({ kind: "info", laeuft: true, text: "Sicherung wird geprüft: jede Datei per Prüfsumme …" });
       const art = await sicherungArt(gewaehlt);
       if (art.verschluesselt) { setPasswortDialog({ gewaehlt, name: art.name, fehler: "", laeuft: false, zweck: "einlesen" }); return; }
-      setEinlesen({ gewaehlt, probe: await sicherungProben(gewaehlt, vaultHandle) });
+      setEinlesen({ gewaehlt, probe: await sicherungProben(gewaehlt, vaultHandle) }); setNotice(null);
     } catch (error) { pruefMerken("einlesen", false, (error as DOMException)?.name === "AbortError" ? "Einlesen abgebrochen – kein Ordner gewählt. Es wurde nichts verändert." : `Einlesen fehlgeschlagen: ${error instanceof Error ? error.message : "Die Sicherung konnte nicht geprüft werden."}`); }
     finally { setVaultBusy(false); setPruefLaeuft(null); }
   };
@@ -1352,14 +1353,14 @@ function HealthPortalContent() {
       setPasswortDialog({ ...passwortDialog, laeuft: false, fehler: text === "PASSWORT_FALSCH" ? (zugang.notfall ? "Der Notfallschlüssel passt nicht zu dieser Sicherung." : "Das Passwort ist falsch.") : text || "Die Sicherung konnte nicht geöffnet werden." });
     }
   };
-  const runEinlesen = async (wahl: Record<string, "hier" | "dort">) => {
+  const runEinlesen = async (wahl: Record<string, "hier" | "dort">, fortschritt?: (n: number, gesamt: number) => void) => {
     if (!vaultHandle || !einlesen) return;
-    const r = await sicherungEinlesen(einlesen.gewaehlt, vaultHandle, wahl, einlesen.probe.zusammen?.revision, einlesen.zugang);
+    const r = await sicherungEinlesen(einlesen.gewaehlt, vaultHandle, wahl, einlesen.probe.zusammen?.revision, einlesen.zugang, fortschritt);
     setEinlesen(null); await refreshLocal();
     const z = r.zusammengefuehrt;
     pruefMerken("einlesen", true, z ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu, ${r.kopiert} Dateien kopiert. Nichts wurde gelöscht.` : `Sicherung „${r.ordner}“ eingelesen: ${r.zaehlung.documents} Unterlagen und ${r.zaehlung.records} Einträge.`);
     setNotice({ kind: "success", text: z
-      ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu${z.uebernommen ? `, ${z.uebernommen} übernommen` : ""}${z.konflikteDort ? `, ${z.konflikteDort} Fassungen aus der Sicherung gewählt` : ""}; ${r.kopiert} Dateien kopiert und per Prüfsumme bestätigt. Nichts wurde gelöscht.${r.warnungen.length ? ` ${r.warnungen.length} Hinweise: ${r.warnungen.slice(0, 2).join(" · ")}` : ""}`
+      ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu${z.schonHier ? `, ${z.schonHier} Termine lagen schon hier (nicht doppelt angelegt)` : ""}${z.uebernommen ? `, ${z.uebernommen} übernommen` : ""}${z.konflikteDort ? `, ${z.konflikteDort} Fassungen aus der Sicherung gewählt` : ""}; ${r.kopiert} Dateien kopiert und per Prüfsumme bestätigt. Nichts wurde gelöscht.${r.warnungen.length ? ` ${r.warnungen.length} Hinweise: ${r.warnungen.slice(0, 2).join(" · ")}` : ""}`
       : `Sicherung „${r.ordner}“ eingelesen: ${r.kopiert} Dateien per Prüfsumme bestätigt, ${r.zaehlung.documents} Dokumente und ${r.zaehlung.records} Einträge übernommen.` });
   };
   // P7: Übernehmen der Demo-Kopie – in der eigenen Akte, mit der Liste „Was ändert sich?“ vorher (Frage g).

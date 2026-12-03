@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.98: Kalender – keine doppelten Termine (Holen, Backup, Abgleich), „Doppelte (n)“ zusammenführen, Farben aus Google und aus der Sicherung, Laufanzeige.
   // 2.28.97: Gerätetest 03.12. mittags – Eingang als Zeilen, Bestätigen mit Grund, Löschen, ähnlich in der Akte, Fingerabdruck-Liste im Tresor.
   // 2.28.96: Gerätetest 03.12. – Backup-Abbrechen im Pro-Tresor-Ordner, Passwort anzeigen, erledigte Termine verblasst im Kalender.
   // 2.28.95: Einrichten-Leiste, Aktenschrank mit Kästen, Kalender-Ansichten (von–bis, Farben, Vollbild), ein Wort je Sache.

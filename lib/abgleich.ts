@@ -13,6 +13,8 @@
  *    Übernehmen der anderen Fassung erhalten (Stufe C: zwei Geräte legen dieselbe Datei an verschiedenen Pfaden ab). */
 
 /** Felder, die je Gerät verschieden sein dürfen, ohne dass der Eintrag als geändert gilt. */
+import { termineEntdoppeln } from "./kalender-doppelte.ts";
+
 export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe"] as const;
 export function ohneLokaleFelder(bereich: Bereich, x: Item): Item {
   if (bereich !== "documents") return x;
@@ -176,6 +178,9 @@ export function abgleichAnwenden(plan: AbgleichPlan, wahl: Record<string, Seite>
     for (const x of dort.values()) liste.push(x);
     ergebnis[bereich] = liste;
   }
+  // Doppelte Termine (Klaus 03.12.2026, in der Privaten Akte gefunden, in der Familienakte gleich): derselbe Termin unter anderer
+  // Kennung (z. B. auf beiden Geräten aus demselben Google-Kalender geholt) kommt nicht doppelt dazu.
+  const { schonHier } = termineEntdoppeln(plan.hier.records as never, ergebnis as never);
   ergebnis.sequences = plan.dortAngepasst.sequences;
   if (plan.hier.auditLog || plan.dortAngepasst.auditLog) {
     const ids = new Set<string>(), log: Item[] = [];
@@ -183,5 +188,5 @@ export function abgleichAnwenden(plan: AbgleichPlan, wahl: Record<string, Seite>
     log.sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
     ergebnis.auditLog = log;
   }
-  return { akte: ergebnis, basis: basisAus(ergebnis) };
+  return { akte: ergebnis, basis: basisAus(ergebnis), schonHier };
 }

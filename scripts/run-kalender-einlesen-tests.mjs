@@ -47,7 +47,7 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   assert.deepEqual(e.einlesePlan([recLokal], [t0], "google").map((s) => s.art), ["gleich"], "nur hier geändert → nichts einlesen");
   const p2 = e.einlesePlan([recLokal], [t1], "google"); assert.equal(p2[0].art, "konflikt"); assert.equal(p2[0].vorschlag, "dort", "jüngere Änderung vorgeschlagen");
   const p3 = e.einlesePlan([rec], [{ ...t0, geloescht: true }], "google"); assert.equal(p3[0].art, "archivieren");
-  assert.deepEqual(e.einleseZaehlung([...p1, ...p2, ...p3]), { anlegen: 0, aendern: 1, archivieren: 1, konflikte: 1, gleich: 0, eigene: 0 });
+  assert.deepEqual(e.einleseZaehlung([...p1, ...p2, ...p3]), { anlegen: 0, aendern: 1, archivieren: 1, konflikte: 1, gleich: 0, eigene: 0, doppelt: 0 });
   gruen("Quelle wiedererkannt: Kalender geändert → ändern, Akte geändert → nichts, beide → Frage (jüngere vorgeschlagen), gelöscht → archivieren");
 }
 
