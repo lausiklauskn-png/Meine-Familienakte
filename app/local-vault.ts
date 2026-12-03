@@ -269,10 +269,14 @@ async function openBrowserVault(): Promise<FileSystemDirectoryHandle> {
       const storageRoot = await navigator.storage.getDirectory();
       const vault = await storageRoot.getDirectoryHandle(BROWSER_VAULT_NAME, { create: true });
       // Probe: Manche Browser (z. B. ältere Safari-Versionen) können im Dateispeicher nicht schreiben.
-      const probe = await vault.getFileHandle(".schreibprobe", { create: true });
+      // Je Öffnen eine eigene Probe-Datei (03.12.2026): öffneten zwei Fenster/Rahmen (Kalender-Rahmen, Glocke) den Tresor zugleich,
+      // hielt eines die gemeinsame „.schreibprobe“ offen und removeEntry des anderen scheiterte mit „modifications are not allowed“ –
+      // das war die rote Meldung „Browser-Datentresor nicht erreichbar“, obwohl der Speicher in Ordnung war. Aufräumen nur bestmöglich.
+      const probeName = `${PROBE_PRAEFIX}${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const probe = await vault.getFileHandle(probeName, { create: true });
       if (typeof (probe as FileSystemFileHandle & { createWritable?: unknown }).createWritable !== "function") throw new Error("kein createWritable");
       const writable = await probe.createWritable(); await writable.write("ok"); await writable.close();
-      await vault.removeEntry(".schreibprobe");
+      await probeAufraeumen(vault, probeName);
       rememberBrowserStorage("opfs");
       return vault;
     } catch (error) {
@@ -282,6 +286,20 @@ async function openBrowserVault(): Promise<FileSystemDirectoryHandle> {
   }
   rememberBrowserStorage("indexeddb");
   return idbRootDirectory(BROWSER_VAULT_NAME);
+}
+const PROBE_PRAEFIX = ".schreibprobe";
+/** Entfernt die eigene Probe und liegengebliebene ältere (auch die frühere gemeinsame „.schreibprobe“); ein Fehler hier heißt nur
+ *  „gerade in Benutzung“ (anderes Fenster) – der Speicher ist erreichbar, darum nie als Fehler melden. */
+export async function probeAufraeumen(vault: FileSystemDirectoryHandle, eigene: string) {
+  try { await vault.removeEntry(eigene); } catch { /* anderes Fenster hält sie – beim nächsten Öffnen */ }
+  try {
+    const alt = Date.now() - 60_000;
+    for await (const name of (vault as FileSystemDirectoryHandle & { keys(): AsyncIterable<string> }).keys()) {
+      if (!name.startsWith(PROBE_PRAEFIX) || name === eigene) continue;
+      const zeit = parseInt(name.slice(PROBE_PRAEFIX.length).split("-")[0] || "0", 36);
+      if (name === PROBE_PRAEFIX || (zeit && zeit < alt)) { try { await vault.removeEntry(name); } catch { /* in Benutzung */ } }
+    }
+  } catch { /* Auflisten nicht möglich: nichts */ }
 }
 const BROWSER_STORAGE_CHOICE_KEY = "mmi-browser-speicher";
 function rememberBrowserStorage(kind: "opfs" | "indexeddb") {
