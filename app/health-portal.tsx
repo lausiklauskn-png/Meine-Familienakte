@@ -981,7 +981,7 @@ function HealthPortalContent() {
   // Punkt 12 (03.12.2026): die Unterlagen der Akte in der Form, die „ähnlich wie … in der Akte“ und die Fingerabdruck-Liste lesen.
   const aktenEintraege = useMemo<AktenEintrag[]>(() => localDocuments.filter((d) => !d.aussortiert).map((d) => ({ id: d.id, titel: dokumentTitel(d), sha256: d.checksum || null, pdfKennung: d.pdfKennung || null, absender: absenderAusNotiz(d.notes), datum: d.documentDate || null })), [localDocuments]);
   // 12b/12c: Fingerabdruck-Liste dieses Geräts im Fach „familienakte“ des Pro-Tresors (nur, wenn er offen ist).
-  const fingerabdruckQuelle = useMemo(() => localDocuments.filter((d) => !d.aussortiert).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes })), [localDocuments]);
+  const fingerabdruckQuelle = useMemo(() => { const bsp = beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }); return localDocuments.filter((d) => !d.aussortiert && !bsp.has(d.id)).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes })); }, [localDocuments, familyRecords, familyRelations]);
   useFingerabdruckListe(proDestination?.ready ? proDestination.id : null, fingerabdruckQuelle);
   const reviewCentralIntake = async (id: string, fristAngehakt = false) => {
     const item = centralIntakeQueue.find((candidate) => candidate.id === id);
