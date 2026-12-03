@@ -3776,3 +3776,6 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .mk-liste li.mk-sprung { animation: mk-sprung 1.5s ease-out; }
 @keyframes mk-sprung { 0%, 40% { box-shadow: 0 0 0 3px var(--teal, #0b7f7a); background: #e6f6f4; } 100% { box-shadow: none; } }
 @media (prefers-reduced-motion: reduce) { .mk-liste li.mk-sprung { animation-duration: 3s; } }
+/* Vollbild: die Hülle um die Liste (Ziehgriff) reicht die Höhe weiter, damit die Liste unten weiter in sich rollt. */
+.mk-voll .mk-liste-huelle { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.mk-voll .mk-liste-huelle .mk-zeitraum { flex: 1 1 0; min-height: 0; padding-bottom: 2px; }
