@@ -70,7 +70,9 @@ try {
       const FUSS = { inventory: "Bestand prüfen", cockpit: "Cockpit", memory: "Tagebuch", reminders: "Fristen und Aufgaben", inbox: "Eingang",
         documents: "Dokumentenbibliothek", security: "Tresor & Backup", changelog: "Was gibt’s Neues?", systemcheck: "Systemprüfung" };
       for (const [seite, karten] of Object.entries(SEITEN_KARTEN)) await step(`${name}: Skizze „${seite}“ passt zur App`, async () => {
-        if (seite === "overview") { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); } else await footer(page, FUSS[seite]);
+        if (seite === "overview") { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); }
+        else if (seite === "inventory") { await page.goto(app.base + "?experte=1", { waitUntil: "networkidle" }); await ready(page); await footer(page, FUSS[seite]); } // 2.28.97: nur im Expertenmodus
+        else await footer(page, FUSS[seite]);
         const da = await page.evaluate(() => [...document.querySelectorAll("main.site-main [aria-label$=' erklären']")].map((e) => e.getAttribute("aria-label").replace(/ erklären$/, "")));
         const fehlt = karten.filter((k) => !da.includes(k));
         return soll(fehlt.length === 0, `fehlt: ${fehlt.join(", ")}`);
