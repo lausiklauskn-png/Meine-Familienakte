@@ -1,11 +1,11 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "9867b9e2de969eb955b9d9a735ff4f8956f242ec",
- "stand": "2026-11-30",
+ "commit": "8dcdaff430a8a21e082af94282453a7d13e30f27",
+ "stand": "2026-12-03",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
-  "typen.ts": "2c8c6fa34d30b7a79bc52969119487ac7737d786276aec18270966dbdf421994",
+  "typen.ts": "0853822acbc3a84f06ad83ea023499f7bb616cb98bd214ef5fe98fa3bcbeb9b8",
   "kategorien.ts": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
   "erkennen.ts": "4036d50e2931c81287b6b101eb352a52fd73d9768885aa06dcbef183cc1537d3",
   "gehalt.ts": "81b68eae61b07d2fd4128749feb2054888cc4372a84bd1b3f88962e2e549b833",

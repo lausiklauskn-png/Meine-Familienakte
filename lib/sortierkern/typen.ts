@@ -27,6 +27,9 @@ export type Innen = { autor?: string; programm?: string; erzeuger?: string; tite
 /** Ähnliche Datei (kein exakt gleicher Inhalt): ältere Fassung, gleicher Text, gleicher Beleg, gleiches Foto, gleicher Name. */
 export type Aehnlich = { art: "fassung" | "inhalt" | "beleg" | "foto" | "name"; zu: string; grund: string };
 
+/** Treffer in der Fingerabdruck-Liste einer Akte (lib/akte-abgleich.ts): gleich = schon dort, aehnlich = andere Fassung o. Ä. */
+export type InAkte = { art: "gleich" | "aehnlich"; titel: string; grund: string };
+
 export type EmailMeta = { von?: string; an?: string; betreff?: string; datum?: string; anhaenge: string[] };
 
 export type Felder = {
@@ -57,6 +60,8 @@ export type Datei = {
   doppeltVon?: string;
   /** Ähnlich zu einer anderen Datei, aber nicht byte-gleich (bleibt sichtbar, wird nur markiert). */
   aehnlich?: Aehnlich;
+  /** Abgleich mit der Fingerabdruck-Liste der Familienakte (nur Pro mit Tresor). */
+  inAkte?: InAkte;
   /** Merkmale aus dem Datei-Innern (Prüfkern). */
   innen?: Innen;
   bild?: BildMeta;
