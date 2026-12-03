@@ -1,0 +1,18 @@
+{
+  "version": "2.28.96",
+  "source": "1a116f1",
+  "recordedUtc": "2026-12-03T11:58:12Z",
+  "freigabe": "Klaus 02.12.2026 abends: „Du kannst eigenständig veröffentlichen, brauchst nicht auf mein Wort warten … veröffentlichen dann, wenn es fertig ist.“; 03.12.: „Sag Bescheid, wenn … die App hochgeladen wird“.",
+  "inhalt": "Gerätetest 03.12.: Backup im Pro-Tresor-Ordner (Abbrechen öffnet Ordnerwahl neu), Passwort anzeigen an allen Feldern, Einrichten-Leiste ohne kurzes Rot, Kalender behält Erledigtes/Zurückgestelltes verblasst mit „Wieder öffnen“, Liste unter dem Kalender, Ansichten-Leiste einklappbar, „So fängst du an“ ausblenden, „Jetzt dran“ heißt „Als Nächstes“ (PR #290).",
+  "releases": [
+    { "tag": "android-v2.28.96", "run": 47098347841, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.96", "run": 47098375758, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.96", "run": 47100830922, "zweck": "Pro-Marktplatz" }
+  ],
+  "fehlstarts": "Läufe 47098233974 (Android, Tag v2.28.96 abgewiesen bei „Tag prüfen“) und 47098237875 (Windows, abgebrochen) ohne Bau und ohne Release.",
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.96.apk", "bytes": 84558741, "sha256": "6976a0fa90db2811c26834453eece371563d3898a7d5935f4ac3be242d05b792", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.96 @ 1a116f1" },
+    { "name": "Familienakte-Windows-2.28.96-x64-setup.exe", "bytes": 97643822, "sha256": "8b7299f83e0e795a88f27270045325f7e3c9d787e6ba2379224521d4cc140a93", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; latest.json nennt 2.28.96" }
+  ],
+  "geraet": "nicht am Gerät geprüft; family-projekt.de aus der Sitzung nicht erreichbar (Netzregel), der Lauf prüfte von außen"
+}

@@ -124,3 +124,23 @@ Code: `app/kopfleiste.tsx`, Ziehen über `app/ordnen.ts` (Gruppen `kopf`, `kopfm
 Probe neu `geraetetest-0312` (10). Am Gerät ungeprüft.
 11. **„Jetzt dran“ → „Als Nächstes“** (Klaus 03.12.: klang nach „der Termin ist genau jetzt“; sein Ja zu „Als Nächstes“): sichtbare Überschrift
     im blauen Feld (`.hero-jetzt-kopf`, Hinweis nennt überfällig/heute/bald fällig/wartet/neu), Hilfe-Texte nachgezogen.
+
+## Gerätetest 03.12. mittags (Klaus, 2.28.95 am Tablet, Eingangszentrale) → Sammlung für 2.28.97 (nicht gebaut)
+
+1. Eingang-Zeile: Knöpfe „Zuordnung prüfen“, „Zurückstellen“, „An KI“ zu hoch und zu groß (Klaus mit großer Schrift) – flacher, kleiner, nebeneinander.
+2. „Zuordnung prüfen“ scrollt nicht ganz nach oben (Fenster-Kopf abgeschnitten).
+3. Löschen fehlt: zu große Datei (z. B. Windows-Setup 93 MB, „Dieses Gerät schafft sicher 20 MB“) – nur „Abbrechen“, kein „Aus dem Eingang löschen“; auch im Prüf-Fenster kein Löschen. Gehört an Zeile und an das Prüf-Fenster.
+4. Neuer Lebensbereich / neue Dokumentenart beim Prüfen eintippen (Bsp. „Newsletter“): wird nicht angelegt – erscheint nicht unter den Lebensbereichen, keine neue Dokumentenart. Newsletter sollen später nach Ablaufdatum sortiert/aufgeräumt werden.
+5. „Lebensbereich“ und „Bereich“ im Prüf-Fenster wirken doppelt – Klaus: „brauchst du nicht ändern“ (nur notiert).
+6. Haken „Zuordnung stimmt“ gesetzt, aber „Bestätigen“ funktioniert nicht; nach Zurückgehen ist alles wieder weg (Eingaben gehen verloren).
+7. Eingangszentrale (Dokumente › Eingang): alle Kästen einklappbar (Neue Unterlagen erfassen, Eingänge prüfen, E-Mails/E-Mail-Wege, Eingangsordner, Cloud-Ordner …), wie die Klapp-Karten der Startseite; offen bleibt nur der Kasten, zu dem man von einer anderen Seite gesprungen ist. Wege zum Postfach bleiben wie sie sind (Klaus: „Lass es so. Nur einklappbar.“).
+8. Eingänge prüfen: jeder Eingang nur eine Zeile (Titel, Art, Bereich, Größe, Stand), Tipp klappt auf → dann Zuordnung prüfen/Zurückstellen/An KI/Löschen. Bei 100 Eingängen sonst zehnmal scrollen.
+9. Was über den Datei-Organizer schon eingeordnet kam (bestätigt), soll nicht „Prüfung erforderlich“ zeigen, sondern ehrlich: eingeordnet vom Organizer, ggf. „noch ansehen?“. Klaus' offene Frage: ist die Einordnung richtig? → sichtbar machen, was der Organizer vorgeschlagen hat, damit ein Blick reicht.
+10. Zwei Wege zu denselben Unterlagen (Eingangszentrale vs. Dokumentenbibliothek/„Stapel noch einordnen“) verwirren – beim Bau prüfen, ob „Stapel noch einordnen“ und „Eingänge prüfen“ eins werden können.
+11. „Bestand prüfen“ (Dokumente): altes FaWoGa-Pilotwerkzeug (2.27.2, 12.10.) zum einmaligen Durchsehen eines großen alten Ordners; Knöpfe brauchen die Ordnerwahl des Browsers (am Tablet tot), Info-Kasten „Testbestand/ZIP-Ausgangsdatei“ ist Pilot-Rest. Private Akte hat es nicht – dort kommt Altbestand über den Datei-Organizer. Vorschlag: aus dem Menü nehmen, in der Eingangszentrale ein Satz „Alten Ordner sortieren → Datei-Organizer“; Code bleibt still liegen (Proben/Systemprüfung beachten).
+12. Doppelungen: Gleiches erkennt der Eingang schon (Prüfsumme, „Nicht doppelt abgelegt“), der Organizer lässt eigene Doppelte im Ordner. Neu: „ähnlich wie … in der Akte“ am Eingang (Absender+Datum+Titel), Knopf Vergleichen, dazu Löschen (Punkt 3). Ersetzt den Dubletten-Teil von „Bestand prüfen“.
+12a. Fassungs-Erkennung aus dem Datei-Organizer (`lib/pdfkennung.ts`, PDF-/ID gleiche Herkunft, anderer Inhalt = „ähnlich: Fassung“) byte-gleich mit Pin übernehmen; am Eingang „ähnlich wie … in der Akte“ mit Auge, „Beide behalten“, Löschen – gleiche Bedienung wie im Organizer. Ohne PDF: Absender+Datum+Titel.
+12b. Abgleich vor der Übergabe über den Tresor: Akte legt eine verschlüsselte Fingerabdruck-Liste ins Tresor-Fach (je Unterlage SHA-256, PDF-Herkunftskennung, Absender/Datum/Titel – kein Inhalt), nach jedem Ablegen aktuell. Organizer liest nur diese Liste: „schon in der Akte“ (geht nicht mit) / „ähnlich wie … in der Akte“ (Beide behalten / Weglassen). Kein Vollzugriff des Organizers auf die Akte. Eingangsprüfung 12a bleibt zweite Sicherung. Brief an Datei-Organizer.
+12c. Je Gerät ein Tresor; Fingerabdruck-Liste gilt je Gerät, wird nach „Geräte abgleichen“ neu geschrieben. Tresor auf externer Festplatte möglich, aber nur erreichbar, wenn sie dranhängt – Rat: Festplatte als gemeinsamer Abgleich-Ort, nicht als einziger Tresor.
+
+Vorschläge von Claude, noch ohne Bau: „Bestand prüfen“ ist das alte Pilotwerkzeug (2.27.2) und gleicht keine Tresore ab; Abgleich Handy/PC = „Geräte abgleichen“ (Festplatte, eigenes Netz, Paket). Die Private Akte hat „Bestand prüfen“ nicht und noch keinen Geräteabgleich (Plan 02.12.: später ein runder Knopf).
