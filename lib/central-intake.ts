@@ -84,6 +84,10 @@ export type CentralIntakeQueueItem = {
   savedDocumentId?: string | null;
   /** Ausdrücklich als „Ist dasselbe“ abgeschlossen: kein neues Dokument, der Eingang zeigt auf das vorhandene. */
   dasselbe?: boolean;
+  /** Herkunftskennung der PDF (lib/pdfkennung), für „ähnlich wie … in der Akte“ (03.12.2026). */
+  pdfKennung?: string | null;
+  /** „Beide behalten“: dieses ähnliche Dokument der Akte wird an diesem Eingang nicht mehr gemeldet. */
+  aehnlichBehalten?: string[];
   /** Stufe E: die Datei liegt im Eingangsordner und wird von dort gelesen – keine zweite Kopie im Arbeitsspeicher. */
   ordnerDatei?: string | null;
 };

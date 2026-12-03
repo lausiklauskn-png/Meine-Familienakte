@@ -3,7 +3,7 @@ import { InfoPopover, InfoZeile } from "./ui-controls";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { sammelFrist, sammelLage } from "./sammel-ablage";
 
-import { Camera, CheckCircle2, ChevronDown, ChevronRight, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, ShieldCheck, Upload } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
   centralIntakeDisplayTitle,
@@ -14,6 +14,7 @@ import type { DocumentIntakeSource } from "@/lib/document-intake";
 import { gleichZumZiel } from "./sprung";
 import { KlappLeiste } from "./klapp";
 import { ORGANIZER_QUELLE } from "../lib/organizer-uebernahme";
+import { aehnlichInAkte, type AktenEintrag, type Aehnlich } from "../lib/aehnlich-in-akte";
 const ZEILEN_SCHLUESSEL = "familienakte-eingang-zeilen-v1";
 /** Gerätetest 03.12.2026 Punkt 7: alle Kästen der Eingangszentrale einklappbar; ab Werk offen nur „Eingänge prüfen“. Ein Sprung öffnet sein Ziel (umgebungOeffnen). */
 const EINGANG_ZU = ["neu", "email", "cloud", "lokal", "online"];
@@ -58,7 +59,7 @@ export function CentralIntakeCenter({
   onToggle,
   onSetStatus,
   onSammelAblegen,
-  onLoeschen,
+  onLoeschen, akte = [], onAnsehen, onBeideBehalten,
   onKi,
   onKiSortieren,
   grenzeBytes = Infinity,
@@ -89,6 +90,8 @@ export function CentralIntakeCenter({
   onSammelAblegen?: (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void) => Promise<{ abgelegt: number; fehler: string[] }>;
   /** Noch nicht abgelegte Eingänge aus der Warteschlange entfernen (nach Rückfrage beim Aufrufer). */
   onLoeschen?: (ids: string[]) => Promise<boolean>;
+  /** Punkt 12 (03.12.2026): Unterlagen der Akte für „ähnlich wie … in der Akte“, ansehen und „Beide behalten“. */
+  akte?: AktenEintrag[]; onAnsehen?: (docId: string) => void; onBeideBehalten?: (itemId: string, docId: string) => void;
   /** „An KI“: Eingänge (Mail mit allen Anlagen) pseudonymisiert ins Pseudo-Fenster. */
   onKi?: (ids: string[]) => void;
   onKiSortieren?: (ids: string[]) => void;
@@ -116,6 +119,11 @@ export function CentralIntakeCenter({
     : <div className="queue-summary-leer" data-eingang-filter-leer={f}><strong>0</strong><span>{wort}</span></div>;
   const selectedIds = activeQueue.filter((item) => item.selected).map((item) => item.id);
   const lage = useMemo(() => new Map(queue.map((item) => [item.id, sammelLage(item, grenzeBytes)])), [queue, grenzeBytes]);
+  const aehnlich = useMemo(() => new Map(queue.map((item): [string, Aehnlich | null] => {
+    if (istErledigt(item) || !item.analysis) return [item.id, null];
+    const a = aehnlichInAkte({ sha256: item.analysis.checksum, pdfKennung: item.pdfKennung, absender: item.analysis.email?.sender, datum: item.analysis.date, titel: centralIntakeDisplayTitle(item.analysis) }, akte);
+    return [item.id, a && !(item.aehnlichBehalten || []).includes(a.id) ? a : null];
+  })), [queue, akte]);
   const ablegbarIds = selectedIds.filter((id) => lage.get(id)?.ablegbar);
   const [fristAn, setFristAn] = useState<Set<string>>(() => new Set());
   const [sammel, setSammel] = useState<{ laeuft: boolean; fertig: number; gesamt: number; text: string; fehler: string[] }>({ laeuft: false, fertig: 0, gesamt: 0, text: "", fehler: [] });
@@ -209,6 +217,7 @@ export function CentralIntakeCenter({
               <button type="button" className="queue-zeile" aria-expanded={auf} onClick={() => umschalten(item.id)} data-eingang-zeile={item.id}>
                 <strong className="queue-zeile-titel">{titel}</strong>
                 <small className="queue-zeile-angaben">{analysis ? `${analysis.fileKind} · ${bereich} · ${fmtBytes(item.file.size)}` : `${fmtBytes(item.file.size)} · Analyse läuft`}{vomOrganizer && item.uebergabeVorschlag?.dokumentart ? ` · ${item.uebergabeVorschlag.dokumentart}` : ""}</small>
+                {aehnlich.get(item.id) && <span className="badge warning queue-aehnlich" data-aehnlich={item.id}>ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</span>}
                 <span className={`badge ${vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{stand}</span>
                 <ChevronDown size={16} className="queue-zeile-pfeil" aria-hidden="true"/>
               </button>
@@ -220,6 +229,8 @@ export function CentralIntakeCenter({
                 {item.error && <p className="form-error">{item.error}</p>}
                 {item.uebergabeVorschlag && <p>{item.uebergabeVorschlag.quelle === "große KI" ? "Vorschläge von KI" : `Fremde Einordnungsvorschläge aus „${item.uebergabeVorschlag.quelle}“`} sind in „Zuordnung prüfen“ verfügbar.</p>}
                 {item.uebergabeHinweis && <p>{item.uebergabeHinweis}</p>}
+                {aehnlich.get(item.id) && <div className="queue-aehnlich-block" data-aehnlich-block={item.id}><p><b>Ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</b> – {aehnlich.get(item.id)!.grund === "fassung" ? "dieselbe PDF in einer anderen Fassung (gleiche Herkunft, anderer Inhalt)" : "gleicher Absender, gleiches Datum, ähnlicher Titel"}.</p>
+                  <span className="button-row">{onAnsehen && <button type="button" className="button secondary klein" onClick={() => onAnsehen(aehnlich.get(item.id)!.id)} data-aehnlich-auge><Eye size={14} aria-hidden="true"/>Ansehen</button>}{onBeideBehalten && <button type="button" className="button secondary klein" onClick={() => onBeideBehalten(item.id, aehnlich.get(item.id)!.id)} data-aehnlich-behalten>Beide behalten</button>}{onLoeschen && <button type="button" className="button secondary klein gefahr" onClick={() => void onLoeschen([item.id])} data-aehnlich-loeschen><Trash2 size={14} aria-hidden="true"/>Löschen</button>}</span></div>}
                 {vomOrganizer && !erledigt && <p className="queue-organizer" data-organizer-zeile>Der Organizer schlägt vor: {[item.uebergabeVorschlag?.lebensbereich, item.uebergabeVorschlag?.dokumentart].filter(Boolean).join(" · ") || "ohne Angaben"}. Stimmt es, reicht „✓ ablegen“; sonst „Zuordnung prüfen“.</p>}
               </div>}
             </div>

@@ -1,3 +1,4 @@
+import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
@@ -67,6 +68,8 @@ export type LocalDocument = {
   proUebergabe?: ProUebergabe;
   proBezug?: string;
   checksum?: string | null; storageLocations?: DocumentStorageLocation[];
+  /** Herkunftskennung der PDF (erste /ID, lib/pdfkennung), für „ähnlich wie … in der Akte“ und die Fingerabdruck-Liste (03.12.2026). */
+  pdfKennung?: string | null;
   /** Ausfüllen (Sitzung F): Felder/Stand am Original, Verweis an der ausgefüllten Fassung. */
   ausfuellen?: AusfuellInfo | null;
   pdfRueckgabe?: PdfRueckgabe;
@@ -2816,12 +2819,13 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     scanOriginalsPath = `${ROOT}/${data.migration ? "02_Online-Bestand_gesichert" : "01_Dokumente"}/${clean(data.category)}/Scan-Originale/${id}`;
   }
   const storageType = proId ? "external" : identity.storageKind || "local";
+  const kennung = await pdfHerkunft(file);
   const item: LocalDocument = { id, originalName: file.name, category: data.category, documentDate: data.documentDate,
     mimeType: file.type || "application/octet-stream", sizeBytes: file.size, status: "hochgeladen", notes: data.notes,
     addedAt, updatedAt: addedAt, storedPath, relativePath: storedPath,
     storageType, oneDrivePath: !proId && identity.storageKind === "onedrive" ? storedPath : null,
     source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor",
-    checksum, ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
+    checksum, ...(kennung ? { pdfKennung: kennung } : {}), ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
     storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
     scanPageCount: data.scanPageCount, scanOriginalCount: scanOriginals.length, scanOriginalsPath, ...(proId ? { proScanOriginals } : {}),
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),

@@ -4,13 +4,14 @@
 import { startApp, launchBrowser, ready, footer, step, soll, summary, collectErrors } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
-function pdf(name, zeilen, fuell = 0) {
+function pdf(name, zeilen, fuell = 0, id = null) {
   const stream = zeilen.map((z, i) => `BT /F1 12 Tf 50 ${780 - i * 22} Td (${z}) Tj ET`).join("\n");
   const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>", `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
   let out = "%PDF-1.4\n"; const off = []; objs.forEach((o, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; }); const x = out.length;
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R${id ? ` /ID [<${id[0]}> <${id[1]}>]` : ""} >>\nstartxref\n${x}\n%%EOF\n`;
   return { name, mimeType: "application/pdf", buffer: Buffer.concat([Buffer.from(out, "latin1"), Buffer.alloc(fuell, 32)]) };
 }
+const HERKUNFT = "a1b2c3d4e5f60718a1b2c3d4e5f60718";
 const app = await startApp(); const browser = await launchBrowser();
 try {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 625 }, isMobile: true, hasTouch: true, locale: "de-DE" });
@@ -31,7 +32,7 @@ try {
     await page.locator('[data-klapp="neu"] h2').first().tap(); await page.waitForTimeout(200);
     return soll(!(await page.locator('[data-klapp="neu"]').getAttribute("class")).includes("klapp-zu"), "zu");
   });
-  await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([pdf("Newsletter_Muster.pdf", ["Newsletter Dezember (erfunden)", "Muster GmbH"]), pdf("Setup_gross.pdf", ["Setup (erfunden)"], 17 * 1024 * 1024)]);
+  await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([pdf("Newsletter_Muster.pdf", ["Newsletter Dezember (erfunden)", "Muster GmbH"], 0, [HERKUNFT, "11112222333344445555666677778888"]), pdf("Setup_gross.pdf", ["Setup (erfunden)"], 17 * 1024 * 1024)]);
   const zeile = (t) => page.locator(".intake-queue-item", { hasText: t }).first();
   await zeile("Newsletter").locator("[data-eingang-stand]:not(:has-text('läuft'))").waitFor({ timeout: 30000 });
   await zeile("Setup").locator("[data-eingang-stand]:not(:has-text('läuft'))").waitFor({ timeout: 30000 });
@@ -76,6 +77,15 @@ try {
     await modal.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
     const weg = await page.locator(".intake-queue-item", { hasText: "Setup" }).count();
     return soll(fehler.some((f) => /schafft sicher/.test(f)) && weg === 0, { fehler, weg });
+  });
+  await step("12: neue Fassung derselben PDF (gleiche Herkunft) zeigt „ähnlich wie … in der Akte“; „Beide behalten“ nimmt den Hinweis weg", async () => {
+    await page.locator('[data-klapp="neu"] input[type=file]:not([accept])').setInputFiles([pdf("Rundbrief_neu.pdf", ["Rundbrief Januar (erfunden)"], 0, [HERKUNFT, "99998888777766665555444433332222"])]);
+    await zeile("Rundbrief").locator("[data-eingang-stand]:not(:has-text('läuft'))").waitFor({ timeout: 30000 });
+    const hinweis = await zeile("Rundbrief").locator("[data-aehnlich]").innerText();
+    await zeile("Rundbrief").locator("[data-eingang-zeile]").tap();
+    await zeile("Rundbrief").locator("[data-aehnlich-behalten]").tap(); await page.waitForTimeout(300);
+    const danach = await zeile("Rundbrief").locator("[data-aehnlich]").count();
+    return soll(/ähnlich wie „.+“ in der Akte/.test(hinweis) && danach === 0, { hinweis, danach });
   });
   await step("7: Sprung zu den E-Mail-Wegen öffnet genau diesen Kasten", async () => {
     const da = await page.locator("[data-email-wege]").count(); if (!da) return true; // ohne Mail-Karte (Demo) nichts zu prüfen

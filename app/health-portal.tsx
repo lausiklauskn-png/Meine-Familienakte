@@ -111,6 +111,9 @@ import { useMailNeu } from "./mail-neu";
 import { BEREICHE_SORT, bereicheOrdnen, istBereichSort, type BereichSort } from "../lib/bereiche-ordnen";
 import { readIntakeMetadata } from "../lib/document-intake-metadata";
 import { FAMILY_CATEGORIES } from "../lib/family-categories";
+import { pdfHerkunft } from "./pdf-herkunft";
+import { useFingerabdruckListe } from "./fingerabdruck-liste";
+import { absenderAusNotiz, type AktenEintrag } from "../lib/aehnlich-in-akte";
 import { PersonenAnsicht, personVorwaehlen } from "./personen-ansicht";
 import { UpdateFahne, PwaAktualisieren } from "./update-fahne";
 import { HilfeThemaEintrag, NEUE_HILFE_THEMEN } from "./hilfe-themen";
@@ -854,8 +857,8 @@ function HealthPortalContent() {
           const platz = speicherReicht(stand ?? null, bytes);
           if (!platz.ok) { abbruch = `Zu wenig freier Speicher für ${blockText(bi + 1, bloecke.length, block.length)}: ${mbBlock(platz.frei || 0)} frei, ${mbBlock(platz.noetig)} nötig. Bitte Platz schaffen (Papierkorb leeren, Sicherung auf eine Festplatte) und erneut prüfen.`; break; }
           if (bloecke.length > 1) { setNotice({ kind: "info", laeuft: true, text: `Eingang: ${blockText(bi + 1, bloecke.length, block.length)} wird gelesen …` }); await arbeitDienst.update(`${blockText(bi + 1, bloecke.length, block.length)}`, bi, bloecke.length); }
-          const analyzedBlock: CentralIntakeAnalysis[] = [];
-          for (const item of block) { const file = await eingangDatei(item); analyzedBlock.push(await analyzeCentralIntakeFile({ file, source: item.source, documents: [...localDocuments, ...documents], records: familyRecords, gelesenerText: await textEbene(file) })); }
+          const analyzedBlock: CentralIntakeAnalysis[] = []; const kennungen = new Map<string, string | null>();
+          for (const item of block) { const file = await eingangDatei(item); kennungen.set(item.id, await pdfHerkunft(file)); analyzedBlock.push(await analyzeCentralIntakeFile({ file, source: item.source, documents: [...localDocuments, ...documents], records: familyRecords, gelesenerText: await textEbene(file) })); }
           const grouped = groupCentralIntakeAnalyses(analyzedBlock);
           grouped.forEach((a) => checksumCounts.set(a.checksum, (checksumCounts.get(a.checksum) || 0) + 1));
           analyzedAll.push(...grouped);
@@ -864,7 +867,7 @@ function HealthPortalContent() {
             if (position < 0 || item.status !== "Analyse läuft") return item;
             const analysis = grouped[position];
             const batchDuplicate = (checksumCounts.get(analysis.checksum) || 0) > 1;
-            const fertig: CentralIntakeQueueItem = { ...item, analysis, status: batchDuplicate ? "Prüfung erforderlich" : initialCentralIntakeStatus(analysis), error: batchDuplicate ? "Mögliche Dublette innerhalb dieser Auswahl – bitte vergleichen." : null };
+            const fertig: CentralIntakeQueueItem = { ...item, analysis, pdfKennung: kennungen.get(item.id) || null, status: batchDuplicate ? "Prüfung erforderlich" : initialCentralIntakeStatus(analysis), error: batchDuplicate ? "Mögliche Dublette innerhalb dieser Auswahl – bitte vergleichen." : null };
             // Sammelbestätigung: sichere Vorschläge stehen angehakt, unsichere abgewählt (2.28.39, Punkt 6).
             return { ...fertig, selected: sammelLage(fertig, aktuelleGrenze().bytes).sicher };
           }));
@@ -975,6 +978,11 @@ function HealthPortalContent() {
     window.dispatchEvent(new Event("familienakte:bereit"));
     return () => window.removeEventListener("familienakte:dateien", handler);
   }, []);
+  // Punkt 12 (03.12.2026): die Unterlagen der Akte in der Form, die „ähnlich wie … in der Akte“ und die Fingerabdruck-Liste lesen.
+  const aktenEintraege = useMemo<AktenEintrag[]>(() => localDocuments.filter((d) => !d.aussortiert).map((d) => ({ id: d.id, titel: dokumentTitel(d), sha256: d.checksum || null, pdfKennung: d.pdfKennung || null, absender: absenderAusNotiz(d.notes), datum: d.documentDate || null })), [localDocuments]);
+  // 12b/12c: Fingerabdruck-Liste dieses Geräts im Fach „familienakte“ des Pro-Tresors (nur, wenn er offen ist).
+  const fingerabdruckQuelle = useMemo(() => localDocuments.filter((d) => !d.aussortiert).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes })), [localDocuments]);
+  useFingerabdruckListe(proDestination?.ready ? proDestination.id : null, fingerabdruckQuelle);
   const reviewCentralIntake = async (id: string, fristAngehakt = false) => {
     const item = centralIntakeQueue.find((candidate) => candidate.id === id);
     if (!item) return;
@@ -1996,7 +2004,7 @@ function HealthPortalContent() {
           queue={centralIntakeQueue} storageReady={!!vaultHandle} oneDriveConnected={!!oneDriveHandle} inboxFolderName={inboxFolderName} busy={intakeBusy} checkedAt={intakeCheckedAt}
           onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
-          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes}
+          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes}
           onGo={(id, targetId) => go(id, targetId)}
         /></Suspense>{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.status !== "Übernommen" && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint, datei: item.file instanceof File ? item.file : undefined }))}
