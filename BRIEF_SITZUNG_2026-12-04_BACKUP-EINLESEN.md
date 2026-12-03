@@ -39,3 +39,14 @@ Einlesen der Vollsicherung in der Familienakte (`app/local-vault.ts`, Gegenstüc
 (es legt nur fehlende Katalog-Einträge und Originale nach Fingerabdruck zurück, Termine hat es nicht).
 
 Abgelegt von der Sitzung Private Brain Pro (03.12.); dieselbe Fassung liegt in Privat-Brain-Pro (PR 193). Die Private Akte übernimmt die Behebung von hier.
+
+## Erste Spur im Code (nur gelesen, nichts geändert)
+
+- `sicherungEinlesen` → bei nicht leerer Akte `sicherungZusammenfuehren` → `abgleichPlanen` (`lib/abgleich.ts`). Dokumente werden
+  dort auch über die **Prüfsumme** als gleich erkannt (`gleich-datei`), **Einträge/Termine nur über die `id`**. Hat derselbe Termin
+  in Akte und Sicherung verschiedene Kennungen (z. B. zweimal aus demselben Kalender eingelesen oder auf zwei Geräten angelegt),
+  kommt er doppelt herein. Hier fehlt ein zweiter Vergleich über den Inhalt (Titel + Zeitpunkt + Art).
+- Farbe: Termine tragen `farbe` am Eintrag (`istFarbe`, `lib/kalender-ansicht.ts`); Personenfarben stehen getrennt
+  (`PERSONEN_FARBEN`, `lib/kalender-familie.ts`). Prüfen, welche der beiden fehlt – liegt eine Zuordnung nur im App-Speicher des
+  Geräts (Einstellungen), gehört sie in die Sicherung. Am Bild sind alle Termine rot, auch künftige; auszuschließen ist, dass das
+  nur die Darstellung „fällig/doppelt“ ist.
