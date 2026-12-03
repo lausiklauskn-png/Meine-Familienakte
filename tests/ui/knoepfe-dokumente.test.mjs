@@ -78,9 +78,10 @@ try {
     }
     return soll(false, `keine der ${n} Zeilen zeigt „Ausfüllen“ und „In Workflow PDF öffnen“ in der Karte`);
   });
-  await step("Bibliothek: Umschalter „Karten“ zeigt wieder die großen Karten", async () => {
-    await page.locator('[data-ansicht="karten"]').click();
-    return (await page.locator("button.library-preview").count()) > 5 && (await page.locator("[data-bibliothek-zeile]").count()) === 0;
+  await step("Bibliothek: nur Zeilen (2.28.97, kein Karten-Umschalter); Auge klappt alle Karten ohne großes Vorschaubild auf", async () => {
+    if (await page.locator('[data-ansicht="karten"]').count()) return false;
+    for (const a of await page.locator('[data-bibliothek-auge]').all()) await a.click();
+    return (await page.locator("[data-bibliothek-karte]").count()) > 5 && !(await page.locator("[data-bibliothek-karte] button.library-preview").first().isVisible());
   });
   await step("Bibliothek: Verweis-Knopf „Vorgang …“ auf der Karte öffnet das Cockpit", async () => {
     const link = page.locator(".document-library-card button, article button", { hasText: /^Vorgang\s/ }).first();

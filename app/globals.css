@@ -3757,3 +3757,8 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .queue-organizer { color: #195a36; }
 .eingang-organizer-satz { margin-top: 10px; }
 .intake-queue-item.auf > .queue-actions { grid-column: 3 / -1; min-width: 0; justify-content: flex-start; }
+/* 2.28.97 (Klaus 03.12.): aufgeklappte Unterlage in der Zeile schlank wie in der Privaten Akte – ohne großes Vorschaubild, eine Spalte. */
+.library-zeile-karte .library-document-card { grid-template-columns: minmax(0,1fr); min-height: 0; padding: 10px 12px; box-shadow: none; }
+.library-zeile-karte .library-preview, .library-zeile-karte .library-card-open { display: none; }
+.library-zeile-loeschen { color: #9b2c2c; }
+.library-zeile-loeschen:hover { background: #fdecec; }
