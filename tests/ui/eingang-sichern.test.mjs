@@ -65,7 +65,7 @@ try {
   await eingang();
   await probe("Alte Stapel-Ablage wird ohne Verlust übernommen", async () => {
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await page.locator(".mega-menu button", { hasText: "Stapel (noch einordnen)" }).first().click();
+    await page.locator(".mega-menu button", { hasText: "Stapel scannen" }).first().click();
     await page.locator("[data-stapel-zeile]").waitFor();
     assert.equal(await page.locator("[data-stapel-zeile]").count(), 1);
   });

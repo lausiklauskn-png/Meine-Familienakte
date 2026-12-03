@@ -20,7 +20,7 @@ function abschnitte(knopf: HTMLElement | null) { return Array.from(seitenWurzel(
 function istZu(el: HTMLElement) { return el instanceof HTMLDetailsElement ? !el.open : el.classList.contains("klapp-zu"); }
 function setzen(el: HTMLElement, zu: boolean) {
   if (el instanceof HTMLDetailsElement) el.open = !zu;
-  else { el.classList.toggle("klapp-zu", zu); el.querySelector(".card-heading h2")?.setAttribute("aria-expanded", String(!zu)); }
+  else { el.classList.toggle("klapp-zu", zu); el.querySelector(".card-heading h2, .security-card-heading h2")?.setAttribute("aria-expanded", String(!zu)); }
   try { window.dispatchEvent(new Event(GEAENDERT)); } catch { /* ohne Fenster nichts zu melden */ }
 }
 
@@ -30,7 +30,8 @@ export function klappOeffnen(name: string) {
   if (el) { setzen(el, false); const seite = el.closest<HTMLElement>("[data-klapp-seite]")?.dataset.klappSeite; if (seite) { const s = lesen(seite); s[name] = false; schreiben(seite, s); } }
 }
 
-export function KlappLeiste({ seite }: { seite: string }) {
+/** vorgabeZu: Abschnitte, die zu sind, solange auf diesem Gerät noch nichts gemerkt ist (Eingangszentrale, Gerätetest 03.12.2026 Punkt 7). */
+export function KlappLeiste({ seite, vorgabeZu = [] }: { seite: string; vorgabeZu?: string[] }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [etwasZu, setEtwasZu] = useState(false);
   const pruefen = () => setEtwasZu(abschnitte(ref.current).some(istZu));
@@ -44,7 +45,8 @@ export function KlappLeiste({ seite }: { seite: string }) {
         if (!el.dataset.klappBereit) {
           el.dataset.klappBereit = "1";
           if (stand[el.dataset.klapp!] !== undefined) setzen(el, stand[el.dataset.klapp!]);
-          const h = el.querySelector<HTMLElement>(":scope > .card-heading h2");
+          else if (vorgabeZu.includes(el.dataset.klapp!)) setzen(el, true);
+          const h = el.querySelector<HTMLElement>(":scope > .card-heading h2, :scope > .security-card-heading h2");
           if (h) { h.setAttribute("role", "button"); h.tabIndex = 0; h.setAttribute("aria-expanded", String(!istZu(el))); h.title = "Antippen zum Auf- und Zuklappen"; }
         }
         if (el instanceof HTMLDetailsElement && !el.dataset.klappHoert) { el.dataset.klappHoert = "1"; el.addEventListener("toggle", merken); }
@@ -56,7 +58,7 @@ export function KlappLeiste({ seite }: { seite: string }) {
     const beobachter = new MutationObserver(vorbereiten); beobachter.observe(wurzel, { childList: true });
     const klick = (e: Event) => {
       if (e instanceof KeyboardEvent && e.key !== "Enter" && e.key !== " ") return;
-      const h = (e.target as HTMLElement).closest?.(".card-heading h2"); if (!h) return;
+      const h = (e.target as HTMLElement).closest?.(".card-heading h2, .security-card-heading h2"); if (!h) return;
       const el = h.closest<HTMLElement>("[data-klapp]"); if (!el || el instanceof HTMLDetailsElement || !wurzel.contains(el)) return;
       if ((e.target as HTMLElement).closest("button, a, input, select, [role=note]") && (e.target as HTMLElement) !== h) return;
       e.preventDefault(); setzen(el, !istZu(el)); merken();
