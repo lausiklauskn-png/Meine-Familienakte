@@ -5,6 +5,16 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**Kalender einlesen, beide Repos (03.12.2026 spät, Sitzungsbrief der Privaten Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINLESEN-BEIDE-REPOS.md`) → Fassung 2.28.98 (PR #296):**
+**Doppelte Termine:** Kern `lib/kalender-doppelte.ts` (gleich = gleiche Herkunft beim Anbieter oder Titel ohne Groß/Leerzeichen + Tag + Uhrzeit; behalten ab Werk der ältere,
+er bekommt Notiz/Farbe/Erinnerungen/Herkunft). Holen (`einlesePlan` Schritt `doppelt`) legt Vorhandenes nicht neu an. **Backup einlesen/Festplatte/Paket:** Klaus fand Doppelte in der
+Privaten Akte; hier nachgestellt (Backup aus anderer Akte mit demselben Termin → doppelt), behoben in `abgleichAnwenden` → `termineEntdoppeln` (gilt für alle Wege).
+„Doppelte (n)“ in Mein Kalender (`app/doppelte-termine.tsx`, „Beide behalten“ in `familienakte-doppelt-beide-v1`, von außen `doppelteOeffnen()`), der andere in den Papierkorb
+(`kalenderDoppelteZusammenfuehren`). **Farben:** Google `colorId`/Kalenderfarbe → nächste der 20 Farben (`naechsteFarbe`); Backup-Zusammenführen ergänzt fehlende Farbe.
+Backup-Runde selbst verlor keine Farben (nachgestellt). **Laufanzeige** `app/lauf-anzeige.tsx` (Punkte sofort, „n von N“, Balken): Kalender holen, Sicherung einlesen.
+Proben: `run-kalender-doppelte-tests` 6 (Gegenprobe ohne Entdoppeln rot), UI `kalender-doppelte` 4, `kalender-einlesen` 8. Grenzen: Farbe nur von Google; Probe-Ansicht vor dem
+Einlesen zählt Entdoppeltes noch als „kommt dazu“. Am Gerät ungeprüft.
+
 **Bausitzung 03.12.2026 abends → Fassung 2.28.97 (Klaus' Freibrief; **veröffentlicht 03.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.97.json`, nicht erneut auslösen; nächste 2.28.98**; PR #292; Abschluss `docs/BRIEF_ABSCHLUSS_2026-12-03_EINGANG-BIBLIOTHEK-2.28.97.md`):**
 Gerätetest 03.12. mittags gebaut: „Bestätigen“ sagt den Grund (Übergröße), Eingaben bleiben je Datei (`PRUEF_ENTWUERFE`), Löschen im Eingang/Prüf-Fenster,
 eigene Bereiche/Arten bleiben (`app/eigene-wahl.ts`), Eingang als Zeilen (`.queue-zeile`), Kästen einklappbar, „vom Organizer eingeordnet“, „Stapel scannen“,
