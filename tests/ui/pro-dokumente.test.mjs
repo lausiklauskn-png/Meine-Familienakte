@@ -25,7 +25,7 @@ try {
       entsperren: async () => { window.__proDok.status = 'offen'; return { ...window.__proDok }; },
       sperren: async () => { window.__proDok.status = 'gesperrt'; },
       speichern: async (a) => {
-        pruefen(a.vaultId); window.__proDok.writes++;
+        pruefen(a.vaultId); if (String(a.documentId).startsWith('fingerabdruecke-')) window.__proDok.listen = (window.__proDok.listen || 0) + 1; else window.__proDok.writes++; // Fingerabdruck-Liste (2.28.97) zählt nicht als Unterlage
         const bytes = Uint8Array.from(atob(a.data), (c) => c.charCodeAt(0));
         const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2,'0')).join('');
         const entryId = 'e-' + sha256.slice(0,36), files = daten(); files[entryId] = a.data;

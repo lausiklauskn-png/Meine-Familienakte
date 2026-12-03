@@ -204,7 +204,7 @@ try {
 
   // ---------- Größengrenze ----------
   await closeModals();
-  await step("Datei über der Gerätegrenze (4 GB → 20 MB): Ansage, nur Verkleinern oder Abbrechen", async () => {
+  await step("Datei über der Gerätegrenze (4 GB → 20 MB): Ansage, Verkleinern, Abbrechen oder Löschen, Bestätigen sagt den Grund", async () => {
     await picker.setInputFiles([GROSS]);
     const info = await queueInfo("Zu gross 21MB");
     await queueItem("Zu gross 21MB").locator("button", { hasText: "Zuordnung prüfen" }).click();
@@ -212,9 +212,15 @@ try {
     const box = page.locator(".intake-modal [data-zu-gross]");
     const text = await box.innerText({ timeout: 20000 });
     if (!/Die Datei hat 21 MB\. Dieses Gerät schafft sicher 20 MB\./.test(text)) throw new Error(text);
-    if (!(await page.locator(".intake-modal button[type=submit]").isDisabled())) throw new Error("Speichern trotz Übergröße möglich");
-    const knoepfe = await box.locator("button").allInnerTexts();
-    if (knoepfe.join("|") !== "Verkleinern|Abbrechen") throw new Error(`Knöpfe: ${knoepfe.join("|")}`);
+    // 2.28.97 (Punkt 6): „Bestätigen“ bleibt antippbar, speichert aber nicht und sagt den Grund (vorher still gesperrt).
+    const speichern = page.locator(".intake-modal button[type=submit]");
+    if ((await speichern.getAttribute("data-fehlt")) !== "ja") throw new Error(`data-fehlt: ${await speichern.getAttribute("data-fehlt")}`);
+    await speichern.click();
+    const grund = await page.locator(".intake-modal .form-error").first().innerText({ timeout: 10000 });
+    if (!/schafft sicher 20 MB/.test(grund)) throw new Error(`Grund: ${grund}`);
+    if (!(await page.locator(".intake-modal").count())) throw new Error("Speichern trotz Übergröße");
+    const knoepfe = (await box.locator("button").allInnerTexts()).map((t) => t.trim());
+    if (knoepfe.join("|") !== "Verkleinern|Abbrechen|Aus dem Eingang löschen") throw new Error(`Knöpfe: ${knoepfe.join("|")}`);
     // Kein echtes Foto-PDF: Verkleinern meldet sauber, dass es nicht geht, und bietet nur noch Abbrechen.
     await box.locator("[data-verkleinern]").click();
     const fehler = await box.locator("[data-verkleinern-fehler]").innerText({ timeout: 30000 });

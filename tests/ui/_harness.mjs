@@ -71,8 +71,23 @@ export async function startApp() {
   return { base, stop: async () => { try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); } } };
 }
 
+// 2.28.97 (Gerätetest 03.12.): Eingänge sind ab Werk eine Zeile, die Kästen der Eingangszentrale zu. Die älteren Proben arbeiten
+// mit aufgeklappten Zeilen und offenen Kästen; wer den Werkstand prüft, setzt „probe-werkstand“ (siehe geraetetest-0312-mittags).
+export function eingangOffenSkript() {
+  try {
+    if (localStorage.getItem("probe-werkstand")) return;
+    if (localStorage.getItem("familienakte-eingang-zeilen-v1") === null) localStorage.setItem("familienakte-eingang-zeilen-v1", "offen");
+    const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}") || {};
+    if (!k.eingang) { k.eingang = { neu: false, email: false, cloud: false, lokal: false, online: false }; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); }
+  } catch { /* ohne Speicher */ }
+}
 export async function launchBrowser(options = {}) {
-  return chromium.launch({ ...options, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, channel: undefined } : {}) });
+  const browser = await chromium.launch({ ...options, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, channel: undefined } : {}) });
+  const neu = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => { const c = await neu(...args); await c.addInitScript(eingangOffenSkript); return c; };
+  const seite = browser.newPage.bind(browser);
+  browser.newPage = async (...args) => { const pg = await seite(...args); await pg.addInitScript(eingangOffenSkript); return pg; };
+  return browser;
 }
 export const DESKTOP = { viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, locale: "de-DE" };
 export const HANDY = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "de-DE" };
