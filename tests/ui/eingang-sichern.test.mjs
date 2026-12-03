@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium, DESKTOP, ROOT, startApp, footer, step, summary } from "./_harness.mjs";
+import { eingangOffenSkript } from "./_harness.mjs";
 
 const app = await startApp();
 const profil = mkdtempSync(path.join(tmpdir(), "fa-eingang-"));
@@ -25,6 +26,7 @@ async function starten() {
     ...DESKTOP, serviceWorkers: "block",
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
   });
+  await context.addInitScript(eingangOffenSkript);
   page = context.pages()[0]; page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => fehler.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") konsole.push(m.text()); });
@@ -65,7 +67,7 @@ try {
   await eingang();
   await probe("Alte Stapel-Ablage wird ohne Verlust übernommen", async () => {
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await page.locator(".mega-menu button", { hasText: "Stapel (noch einordnen)" }).first().click();
+    await page.locator(".mega-menu button", { hasText: "Stapel scannen" }).first().click();
     await page.locator("[data-stapel-zeile]").waitFor();
     assert.equal(await page.locator("[data-stapel-zeile]").count(), 1);
   });
@@ -155,7 +157,7 @@ try {
       { name: "Reihenfolge-Beta.txt", mimeType: "text/plain", buffer: Buffer.from("Erfundener zweiter Brief") },
     ]);
     await page.waitForFunction(() => [...document.querySelectorAll(".intake-queue-item")].filter((e) => /Reihenfolge/.test(e.textContent) && e.querySelector("button.primary")?.disabled === false).length === 2);
-    const namen = () => page.locator(".intake-queue-item .queue-title-row > strong").allTextContents();
+    const namen = () => page.locator(".intake-queue-item .queue-zeile-titel").allTextContents();
     const vorher = await namen();
     assert.match(vorher[0], /Alpha/); assert.match(vorher[1], /Beta/);
     await eingang();

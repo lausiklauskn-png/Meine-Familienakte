@@ -3,7 +3,7 @@ import { InfoPopover, InfoZeile } from "./ui-controls";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { sammelFrist, sammelLage } from "./sammel-ablage";
 
-import { Camera, CheckCircle2, ChevronRight, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, ShieldCheck, Upload } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
   centralIntakeDisplayTitle,
@@ -12,6 +12,12 @@ import {
 } from "@/lib/central-intake";
 import type { DocumentIntakeSource } from "@/lib/document-intake";
 import { gleichZumZiel } from "./sprung";
+import { KlappLeiste } from "./klapp";
+import { ORGANIZER_QUELLE } from "../lib/organizer-uebernahme";
+import { aehnlichInAkte, type AktenEintrag, type Aehnlich } from "../lib/aehnlich-in-akte";
+const ZEILEN_SCHLUESSEL = "familienakte-eingang-zeilen-v1";
+/** Gerätetest 03.12.2026 Punkt 7: alle Kästen der Eingangszentrale einklappbar; ab Werk offen nur „Eingänge prüfen“. Ein Sprung öffnet sein Ziel (umgebungOeffnen). */
+const EINGANG_ZU = ["neu", "email", "cloud", "lokal", "online"];
 
 type QueueFilter = "alle" | "bereit" | "pruefen" | "zurueck";
 const FILTER_STATUS: Record<Exclude<QueueFilter, "alle">, CentralIntakeStatus> = { bereit: "Bereit zur Übernahme", pruefen: "Prüfung erforderlich", zurueck: "Zurückgestellt" };
@@ -53,7 +59,7 @@ export function CentralIntakeCenter({
   onToggle,
   onSetStatus,
   onSammelAblegen,
-  onLoeschen,
+  onLoeschen, akte = [], onAnsehen, onBeideBehalten,
   onKi,
   onKiSortieren,
   grenzeBytes = Infinity,
@@ -84,6 +90,8 @@ export function CentralIntakeCenter({
   onSammelAblegen?: (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void) => Promise<{ abgelegt: number; fehler: string[] }>;
   /** Noch nicht abgelegte Eingänge aus der Warteschlange entfernen (nach Rückfrage beim Aufrufer). */
   onLoeschen?: (ids: string[]) => Promise<boolean>;
+  /** Punkt 12 (03.12.2026): Unterlagen der Akte für „ähnlich wie … in der Akte“, ansehen und „Beide behalten“. */
+  akte?: AktenEintrag[]; onAnsehen?: (docId: string) => void; onBeideBehalten?: (itemId: string, docId: string) => void;
   /** „An KI“: Eingänge (Mail mit allen Anlagen) pseudonymisiert ins Pseudo-Fenster. */
   onKi?: (ids: string[]) => void;
   onKiSortieren?: (ids: string[]) => void;
@@ -92,6 +100,10 @@ export function CentralIntakeCenter({
   onGo: (id: "help" | "documents" | "security" | "reminders", targetId?: string) => void;
 }) {
   const [dragging, setDragging] = useState(false);
+  const [offen, setOffen] = useState<Set<string>>(() => new Set());
+  const [alleAuf, setAlleAuf] = useState(() => { try { return localStorage.getItem(ZEILEN_SCHLUESSEL) === "offen"; } catch { return false; } });
+  const umschalten = (id: string) => setOffen((alt) => { const n = new Set(alt); if (n.has(id) || alleAuf) { n.delete(id); if (alleAuf) { setAlleAuf(false); try { localStorage.setItem(ZEILEN_SCHLUESSEL, "zu"); } catch { /* nur jetzt */ } queue.forEach((q) => q.id !== id && n.add(q.id)); } } else n.add(id); return n; });
+  const alleUmschalten = () => { const n = !alleAuf; setAlleAuf(n); setOffen(new Set()); try { localStorage.setItem(ZEILEN_SCHLUESSEL, n ? "offen" : "zu"); } catch { /* nur jetzt */ } };
   // U8 (2.28.39): Zähler filtern die Liste nach Status; ein zweiter Tipp zeigt wieder alle.
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -107,6 +119,11 @@ export function CentralIntakeCenter({
     : <div className="queue-summary-leer" data-eingang-filter-leer={f}><strong>0</strong><span>{wort}</span></div>;
   const selectedIds = activeQueue.filter((item) => item.selected).map((item) => item.id);
   const lage = useMemo(() => new Map(queue.map((item) => [item.id, sammelLage(item, grenzeBytes)])), [queue, grenzeBytes]);
+  const aehnlich = useMemo(() => new Map(queue.map((item): [string, Aehnlich | null] => {
+    if (istErledigt(item) || !item.analysis) return [item.id, null];
+    const a = aehnlichInAkte({ sha256: item.analysis.checksum, pdfKennung: item.pdfKennung, absender: item.analysis.email?.sender, datum: item.analysis.date, titel: centralIntakeDisplayTitle(item.analysis) }, akte);
+    return [item.id, a && !(item.aehnlichBehalten || []).includes(a.id) ? a : null];
+  })), [queue, akte]);
   const ablegbarIds = selectedIds.filter((id) => lage.get(id)?.ablegbar);
   const [fristAn, setFristAn] = useState<Set<string>>(() => new Set());
   const [sammel, setSammel] = useState<{ laeuft: boolean; fertig: number; gesamt: number; text: string; fehler: string[] }>({ laeuft: false, fertig: 0, gesamt: 0, text: "", fehler: [] });
@@ -135,9 +152,10 @@ export function CentralIntakeCenter({
     <section className="page-title central-intake-title">
       <div className="page-title-icon"><Upload/></div>
       <span className="page-title-copy"><span className="eyebrow dark">Gemeinsame Verarbeitung</span><h1>Eingang</h1><p>Neue Unterlagen einfach hineinziehen, prüfen, verstehen und kontrolliert der Familienakte zuordnen.</p></span>
+      <span className="page-title-rechts"><KlappLeiste seite="eingang" vorgabeZu={EINGANG_ZU}/></span>
     </section>
 
-    <section className="card central-intake" aria-labelledby="central-intake-drop-title">
+    <section className="card central-intake" data-klapp="neu" aria-labelledby="central-intake-drop-title">
       <div className="card-heading"><div><span className="ui-heading-help"><h2 id="central-intake-drop-title">Neue Unterlagen erfassen</h2><InfoPopover label="Neue Unterlagen erfassen erklären" text={UI_HELP["Neue Unterlagen erfassen"]}/></span></div><button className="text-link" onClick={() => onGo("help")}>Hilfe <ChevronRight size={16}/></button></div>
       <input ref={inputRef} className="sr-only" type="file" multiple onChange={(event) => { add(event.target.files, "file-picker"); event.currentTarget.value = ""; }}/>
       <input ref={cameraRef} className="sr-only" type="file" accept="image/*" capture="environment" multiple onChange={(event) => { const files = event.target.files ? Array.from(event.target.files) : []; if (files.length) onStartDocumentScan(files); event.currentTarget.value = ""; }}/>
@@ -153,16 +171,18 @@ export function CentralIntakeCenter({
         <button type="button" className="intake-source" onClick={onScanOneDrive} disabled={busy}><Cloud/><span><strong>OneDrive-Familienordner prüfen</strong><small>{oneDriveConnected ? `Verbunden · letzte Prüfung: ${lastChecked}` : "Noch nicht verbunden"}</small></span><ChevronRight/></button>
       </div>
       {busy && <div className="intake-progress" role="status"><RefreshCw className="spin"/><span>Die ausgewählten Unterlagen werden nur lesend geprüft. Originaldateien bleiben unverändert.</span></div>}
+      <p className="fine-print eingang-organizer-satz" data-organizer-satz>Alten Ordner sortieren? Das macht der Datei-Organizer – danach kommt die Sortierung hierher in den Eingang.</p>
       <InfoZeile title="Keine Überwachung im Hintergrund" className="intake-info"><p>Die Familienakte überwacht weder Ordner noch Outlook dauerhaft. Eine Prüfung beginnt nur nach deinem Klick. Unbekannte Dateitypen bleiben erhalten und werden zur manuellen Prüfung vorgemerkt.</p></InfoZeile>
     </section>
 
-    <section className="card intake-queue" aria-labelledby="intake-queue-title">
+    <section className="card intake-queue" data-klapp="eingaenge" aria-labelledby="intake-queue-title">
       <div className="card-heading"><div><span className="eyebrow dark">Gemeinsame Warteschlange</span><span className="ui-heading-help"><h2 id="intake-queue-title">Eingänge prüfen</h2><InfoPopover label="Eingänge prüfen erklären" text={UI_HELP["Eingänge prüfen"]}/></span></div><span className="queue-total-reihe"><span className="badge neutral queue-total" data-queue-zahl>{counts.total} Eingänge · {activeQueue.length} offen</span></span></div>
       <div className="queue-summary">
         {zaehler("bereit", counts.ready, "bereit")}
         {zaehler("pruefen", counts.review, "prüfen")}
         {zaehler("zurueck", counts.deferred, "zurückgestellt")}
       </div>
+      {queue.length > 0 && <button type="button" className="text-link queue-alle-auf" onClick={alleUmschalten} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"}</button>}
       {filter !== "alle" && <p className="queue-filter-hinweis" data-queue-filter-an>Gezeigt: nur „{FILTER_STATUS[filter]}“ ({sichtbar.length}). <button type="button" className="text-link" onClick={() => setFilter("alle")}>Alle zeigen</button></p>}
       <AuswahlLeiste name="Eingänge" gesamt={activeQueue.length} gewaehlt={selectedIds.length}
         onAlle={(alle) => activeQueue.forEach((item) => item.selected !== alle && onToggle(item.id))}
@@ -183,28 +203,47 @@ export function CentralIntakeCenter({
           const erledigt = istErledigt(item);
           const l = lage.get(item.id);
           const fristTag = !erledigt && l?.ablegbar ? sammelFrist(item) : null;
-          return <article className={`intake-queue-item status-${statusClass[item.status]}${erledigt ? " erledigt" : ""}`} key={item.id} id={`eingang-${item.id}`}>
-            <span className="queue-select">{!erledigt && <AuswahlKaestchen an={item.selected} titel={analysis ? centralIntakeDisplayTitle(analysis) : item.file.name} onWechsel={() => onToggle(item.id)} data-queue-wahl={item.id}/>}</span>
+          const auf = alleAuf || offen.has(item.id);
+          const titel = analysis ? centralIntakeDisplayTitle(analysis) : item.file.name;
+          const vomOrganizer = item.uebergabeVorschlag?.quelle === ORGANIZER_QUELLE;
+          // Punkt 9: was der Datei-Organizer eingeordnet hat, heißt ehrlich so – mit seinem Vorschlag in der Zeile, damit ein Blick reicht.
+          const stand = vomOrganizer && !erledigt && item.status !== "Analyse läuft" && item.status !== "Zurückgestellt" ? "vom Organizer eingeordnet" : item.status;
+          const bereich = vomOrganizer && item.uebergabeVorschlag?.lebensbereich ? item.uebergabeVorschlag.lebensbereich : analysis?.plan.lifeArea;
+          return <article className={`intake-queue-item status-${statusClass[item.status]}${erledigt ? " erledigt" : ""}${auf ? " auf" : " zu"}${vomOrganizer ? " vom-organizer" : ""}`} key={item.id} id={`eingang-${item.id}`} data-eingang-auf={auf ? "ja" : "nein"}>
+            <span className="queue-select">{!erledigt && <AuswahlKaestchen an={item.selected} titel={titel} onWechsel={() => onToggle(item.id)} data-queue-wahl={item.id}/>}</span>
             <div className="queue-icon">{analysis?.email ? <Mail/> : <FileText/>}</div>
-            <div className="queue-copy"><div className="queue-title-row"><strong>{analysis ? centralIntakeDisplayTitle(analysis) : item.file.name}</strong><span className={`badge ${statusClass[item.status]}`}>{item.status}</span></div>
-              <small>{analysis ? `${analysis.fileKind} · ${analysis.plan.lifeArea} · ${fmtBytes(item.file.size)}` : `${fmtBytes(item.file.size)} · Analyse läuft`}</small>
-              {!erledigt && l?.grund && <p className={`queue-sammel${l.ablegbar ? "" : " einzeln"}`} data-sammel-grund={l.ablegbar ? "unsicher" : "einzeln"}>{l.grund}</p>}
-              {!erledigt && l?.sicher && <p className="queue-sammel sicher" data-sammel-grund="sicher">sicherer Vorschlag – wird mit „ablegen“ so gespeichert</p>}
-              {fristTag && <label className="check-row queue-frist-an" data-sammel-frist={item.id}><input type="checkbox" checked={fristAn.has(item.id)} onChange={(e) => setFristAn((alt) => { const n = new Set(alt); if (e.target.checked) n.add(item.id); else n.delete(item.id); return n; })}/><span>Frist {deutsch(fristTag)} beim Ablegen mit anlegen</span></label>}
-              {analysis && <><p>{analysis.contentMessage}</p>{analysis.groupHint && <p><b>Zusammenhang:</b> {analysis.groupHint}</p>}{analysis.email && <p><b>E-Mail:</b> {`${analysis.email.sender || "Absender unbekannt"}${analysis.email.sentAt && !Number.isNaN(new Date(analysis.email.sentAt).getTime()) ? ` · ${new Date(analysis.email.sentAt).toLocaleDateString("de-DE")}` : ""} · ${analysis.email.attachmentNames.length} Anlage${analysis.email.attachmentNames.length === 1 ? "" : "n"}`}</p>}{!erledigt && analysis.possibleTask && <p><b>Aufgabe:</b> {analysis.possibleTask}</p>}{!erledigt && analysis.possibleDeadline && <p><b>Frist:</b> {deutsch(analysis.possibleDeadline)} <button type="button" className="text-link" data-frist-uebernehmen disabled={item.status === "Analyse läuft"} onClick={() => onReview(item.id, true)} title="Öffnet die Prüfung mit angehakter Frist; Dokument und Frist werden zusammen gespeichert und verknüpft">Als Frist übernehmen</button></p>}{!erledigt && analysis.plan.duplicateIds.length > 0 && <p className="queue-warning"><b>Mögliche Dublette:</b> vorhandenes Dokument zuerst ansehen.</p>}</>}
-              {item.error && <p className="form-error">{item.error}</p>}
-              {item.uebergabeVorschlag && <p>{item.uebergabeVorschlag.quelle === "große KI" ? "Vorschläge von KI" : `Fremde Einordnungsvorschläge aus „${item.uebergabeVorschlag.quelle}“`} sind in „Zuordnung prüfen“ verfügbar.</p>}
-              {item.uebergabeHinweis && <p>{item.uebergabeHinweis}</p>}
+            <div className="queue-copy">
+              {/* Punkt 8 (03.12.2026): eine Zeile je Eingang – Titel, Art, Bereich, Größe, Stand; ein Tipp klappt auf. */}
+              <button type="button" className="queue-zeile" aria-expanded={auf} onClick={() => umschalten(item.id)} data-eingang-zeile={item.id}>
+                <strong className="queue-zeile-titel">{titel}</strong>
+                <small className="queue-zeile-angaben">{analysis ? `${analysis.fileKind} · ${bereich} · ${fmtBytes(item.file.size)}` : `${fmtBytes(item.file.size)} · Analyse läuft`}{vomOrganizer && item.uebergabeVorschlag?.dokumentart ? ` · ${item.uebergabeVorschlag.dokumentart}` : ""}</small>
+                {aehnlich.get(item.id) && <span className="badge warning queue-aehnlich" data-aehnlich={item.id}>ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</span>}
+                <span className={`badge ${vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{stand}</span>
+                <ChevronDown size={16} className="queue-zeile-pfeil" aria-hidden="true"/>
+              </button>
+              {auf && <div className="queue-details" data-eingang-details>
+                {!erledigt && l?.grund && <p className={`queue-sammel${l.ablegbar ? "" : " einzeln"}`} data-sammel-grund={l.ablegbar ? "unsicher" : "einzeln"}>{l.grund}</p>}
+                {!erledigt && l?.sicher && <p className="queue-sammel sicher" data-sammel-grund="sicher">sicherer Vorschlag – wird mit „ablegen“ so gespeichert</p>}
+                {fristTag && <label className="check-row queue-frist-an" data-sammel-frist={item.id}><input type="checkbox" checked={fristAn.has(item.id)} onChange={(e) => setFristAn((alt) => { const n = new Set(alt); if (e.target.checked) n.add(item.id); else n.delete(item.id); return n; })}/><span>Frist {deutsch(fristTag)} beim Ablegen mit anlegen</span></label>}
+                {analysis && <><p>{analysis.contentMessage}</p>{analysis.groupHint && <p><b>Zusammenhang:</b> {analysis.groupHint}</p>}{analysis.email && <p><b>E-Mail:</b> {`${analysis.email.sender || "Absender unbekannt"}${analysis.email.sentAt && !Number.isNaN(new Date(analysis.email.sentAt).getTime()) ? ` · ${new Date(analysis.email.sentAt).toLocaleDateString("de-DE")}` : ""} · ${analysis.email.attachmentNames.length} Anlage${analysis.email.attachmentNames.length === 1 ? "" : "n"}`}</p>}{!erledigt && analysis.possibleTask && <p><b>Aufgabe:</b> {analysis.possibleTask}</p>}{!erledigt && analysis.possibleDeadline && <p><b>Frist:</b> {deutsch(analysis.possibleDeadline)} <button type="button" className="text-link" data-frist-uebernehmen disabled={item.status === "Analyse läuft"} onClick={() => onReview(item.id, true)} title="Öffnet die Prüfung mit angehakter Frist; Dokument und Frist werden zusammen gespeichert und verknüpft">Als Frist übernehmen</button></p>}{!erledigt && analysis.plan.duplicateIds.length > 0 && <p className="queue-warning"><b>Mögliche Dublette:</b> vorhandenes Dokument zuerst ansehen.</p>}</>}
+                {item.error && <p className="form-error">{item.error}</p>}
+                {item.uebergabeVorschlag && <p>{item.uebergabeVorschlag.quelle === "große KI" ? "Vorschläge von KI" : `Fremde Einordnungsvorschläge aus „${item.uebergabeVorschlag.quelle}“`} sind in „Zuordnung prüfen“ verfügbar.</p>}
+                {item.uebergabeHinweis && <p>{item.uebergabeHinweis}</p>}
+                {aehnlich.get(item.id) && <div className="queue-aehnlich-block" data-aehnlich-block={item.id}><p><b>Ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</b> – {aehnlich.get(item.id)!.grund === "fassung" ? "dieselbe PDF in einer anderen Fassung (gleiche Herkunft, anderer Inhalt)" : "gleicher Absender, gleiches Datum, ähnlicher Titel"}.</p>
+                  <span className="button-row">{onAnsehen && <button type="button" className="button secondary klein" onClick={() => onAnsehen(aehnlich.get(item.id)!.id)} data-aehnlich-auge><Eye size={14} aria-hidden="true"/>Ansehen</button>}{onBeideBehalten && <button type="button" className="button secondary klein" onClick={() => onBeideBehalten(item.id, aehnlich.get(item.id)!.id)} data-aehnlich-behalten>Beide behalten</button>}{onLoeschen && <button type="button" className="button secondary klein gefahr" onClick={() => void onLoeschen([item.id])} data-aehnlich-loeschen><Trash2 size={14} aria-hidden="true"/>Löschen</button>}</span></div>}
+                {vomOrganizer && !erledigt && <p className="queue-organizer" data-organizer-zeile>Der Organizer schlägt vor: {[item.uebergabeVorschlag?.lebensbereich, item.uebergabeVorschlag?.dokumentart].filter(Boolean).join(" · ") || "ohne Angaben"}. Stimmt es, reicht „✓ ablegen“; sonst „Zuordnung prüfen“.</p>}
+              </div>}
             </div>
-            <div className="queue-actions">
+            {auf && <div className="queue-actions">
               {!erledigt && analysis?.email?.attachmentNames.length ? <button className="text-link" onClick={() => onExtractAttachments(item.id)}>Anlagen in Warteschlange prüfen</button> : null}
-              {!erledigt && <button className="button primary" disabled={item.status === "Analyse läuft"} onClick={() => onReview(item.id)} title="Einzeln prüfen: alle Angaben ansehen und ändern" data-einzeln-pruefen={item.id}><PenLine size={15} aria-hidden="true"/>Zuordnung prüfen</button>}
-              {!erledigt && <button className="button secondary" onClick={() => onSetStatus([item.id], "Zurückgestellt")}>Zurückstellen</button>}
-              {onKi && <button type="button" className="button secondary an-ki-knopf" onClick={() => onKi([item.id])} title={analysis?.email ? "Mail mit Text und allen Anlagen pseudonymisiert ins Pseudo-Fenster" : "Pseudonymisiert ins Pseudo-Fenster"} data-eingang-ki={item.id}>An KI</button>}
+              {!erledigt && <button className="button primary klein" disabled={item.status === "Analyse läuft"} onClick={() => onReview(item.id)} title="Einzeln prüfen: alle Angaben ansehen und ändern" data-einzeln-pruefen={item.id}><PenLine size={15} aria-hidden="true"/>Zuordnung prüfen</button>}
+              {!erledigt && <button className="button secondary klein" onClick={() => onSetStatus([item.id], "Zurückgestellt")}>Zurückstellen</button>}
+              {onKi && <button type="button" className="button secondary klein an-ki-knopf" onClick={() => onKi([item.id])} title={analysis?.email ? "Mail mit Text und allen Anlagen pseudonymisiert ins Pseudo-Fenster" : "Pseudonymisiert ins Pseudo-Fenster"} data-eingang-ki={item.id}>An KI</button>}
               {item.status === "Übernommen" && <span className="queue-gespeichert" data-gespeichert>{item.dasselbe ? "Nicht doppelt abgelegt ✓" : "Gespeichert ✓"}</span>}
               {item.status === "Übernommen" && item.savedDocumentId && <button type="button" className="text-link" data-zum-dokument onClick={() => onGo("documents", item.savedDocumentId!)}>Zum Dokument <ChevronRight size={15}/></button>}
-              {item.status === "Zurückgestellt" && <button className="button secondary" onClick={() => onSetStatus([item.id], analysis?.plan.requiresReview ? "Prüfung erforderlich" : "Bereit zur Übernahme")}>Weiterbearbeiten</button>}
-            </div>
+              {item.status === "Zurückgestellt" && <button className="button secondary klein" onClick={() => onSetStatus([item.id], analysis?.plan.requiresReview ? "Prüfung erforderlich" : "Bereit zur Übernahme")}>Weiterbearbeiten</button>}
+              {!erledigt && onLoeschen && <button type="button" className="button secondary klein gefahr" onClick={() => void onLoeschen([item.id])} data-eingang-loeschen={item.id}><Trash2 size={14} aria-hidden="true"/>Löschen</button>}
+            </div>}
           </article>;
         })}
       </div>}

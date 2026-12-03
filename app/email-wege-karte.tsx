@@ -83,7 +83,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
     { wert: "mailapp", titel: "Mail-App öffnen", satz: "Abschicken tust du in deiner Mail-App.", icon: <Send size={18}/> },
     { wert: "microsoft", titel: "Über Microsoft senden", satz: "Nach Bestätigung, liegt dann in „Gesendete Elemente“.", icon: <Mail size={18}/> },
   ];
-  return <section className="card email-wege-karte" data-email-wege data-hilfe-ziel="email-wege">
+  return <section className="card email-wege-karte" data-klapp="email" data-email-wege data-hilfe-ziel="email-wege">
     <div className="card-heading"><div><span className="ui-heading-help"><h2><Mail size={20}/> E-Mail</h2><InfoPopover label="E-Mail-Wege erklären" text={MAIL_HILFE.rein}/></span><p className="fine-print">Du wählst, wie Mails in die Akte kommen und wie du schreibst.</p></div></div>
     <div className="entscheid-bloecke">
       <section className="entscheid-block" data-block="mail-rein">

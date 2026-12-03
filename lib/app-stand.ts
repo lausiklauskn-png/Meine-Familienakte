@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.97: Gerätetest 03.12. mittags – Eingang als Zeilen, Bestätigen mit Grund, Löschen, ähnlich in der Akte, Fingerabdruck-Liste im Tresor.
   // 2.28.96: Gerätetest 03.12. – Backup-Abbrechen im Pro-Tresor-Ordner, Passwort anzeigen, erledigte Termine verblasst im Kalender.
   // 2.28.95: Einrichten-Leiste, Aktenschrank mit Kästen, Kalender-Ansichten (von–bis, Farben, Vollbild), ein Wort je Sache.
   // 2.28.84: Organizer-Sortierung nie als Unterlage, Bestätigtes direkt abgelegt, Pakete über den Pro-Tresor.
@@ -72,7 +73,7 @@ export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   // Ablaufprüfung 2.28.39: geänderte Wege golden markieren (Eingang mit Titel/Text/Sammelbestätigung, Frist mit Erinnerung
   // als Teil der Aufgabe, Suche nach Inhalt und Alltagswörtern, Personen anlegen, Glocke grün).
   // Stufe E: Eingangsordner in Blöcken zu 20, von selbst, ohne Zweitkopie, Speicherprüfung.
-  "eingang": { stand: "fertig", seit: "2.28.67" },
+  "eingang": { stand: "fertig", seit: "2.28.97" },
   "vorschlag": { stand: "fertig", seit: "2.28.39" },
   // Stufe H: Original-Foto bleibt im Stapel erhalten; „Teilen“ an der Unterlage.
   "scan-stapel": { stand: "fertig", seit: "2.28.47" },

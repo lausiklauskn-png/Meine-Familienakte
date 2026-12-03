@@ -1,3 +1,4 @@
+import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
@@ -67,6 +68,8 @@ export type LocalDocument = {
   proUebergabe?: ProUebergabe;
   proBezug?: string;
   checksum?: string | null; storageLocations?: DocumentStorageLocation[];
+  /** Herkunftskennung der PDF (erste /ID, lib/pdfkennung), für „ähnlich wie … in der Akte“ und die Fingerabdruck-Liste (03.12.2026). */
+  pdfKennung?: string | null;
   /** Ausfüllen (Sitzung F): Felder/Stand am Original, Verweis an der ausgefüllten Fassung. */
   ausfuellen?: AusfuellInfo | null;
   pdfRueckgabe?: PdfRueckgabe;
@@ -266,10 +269,14 @@ async function openBrowserVault(): Promise<FileSystemDirectoryHandle> {
       const storageRoot = await navigator.storage.getDirectory();
       const vault = await storageRoot.getDirectoryHandle(BROWSER_VAULT_NAME, { create: true });
       // Probe: Manche Browser (z. B. ältere Safari-Versionen) können im Dateispeicher nicht schreiben.
-      const probe = await vault.getFileHandle(".schreibprobe", { create: true });
+      // Je Öffnen eine eigene Probe-Datei (03.12.2026): öffneten zwei Fenster/Rahmen (Kalender-Rahmen, Glocke) den Tresor zugleich,
+      // hielt eines die gemeinsame „.schreibprobe“ offen und removeEntry des anderen scheiterte mit „modifications are not allowed“ –
+      // das war die rote Meldung „Browser-Datentresor nicht erreichbar“, obwohl der Speicher in Ordnung war. Aufräumen nur bestmöglich.
+      const probeName = `${PROBE_PRAEFIX}${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const probe = await vault.getFileHandle(probeName, { create: true });
       if (typeof (probe as FileSystemFileHandle & { createWritable?: unknown }).createWritable !== "function") throw new Error("kein createWritable");
       const writable = await probe.createWritable(); await writable.write("ok"); await writable.close();
-      await vault.removeEntry(".schreibprobe");
+      await probeAufraeumen(vault, probeName);
       rememberBrowserStorage("opfs");
       return vault;
     } catch (error) {
@@ -279,6 +286,20 @@ async function openBrowserVault(): Promise<FileSystemDirectoryHandle> {
   }
   rememberBrowserStorage("indexeddb");
   return idbRootDirectory(BROWSER_VAULT_NAME);
+}
+const PROBE_PRAEFIX = ".schreibprobe";
+/** Entfernt die eigene Probe und liegengebliebene ältere (auch die frühere gemeinsame „.schreibprobe“); ein Fehler hier heißt nur
+ *  „gerade in Benutzung“ (anderes Fenster) – der Speicher ist erreichbar, darum nie als Fehler melden. */
+export async function probeAufraeumen(vault: FileSystemDirectoryHandle, eigene: string) {
+  try { await vault.removeEntry(eigene); } catch { /* anderes Fenster hält sie – beim nächsten Öffnen */ }
+  try {
+    const alt = Date.now() - 60_000;
+    for await (const name of (vault as FileSystemDirectoryHandle & { keys(): AsyncIterable<string> }).keys()) {
+      if (!name.startsWith(PROBE_PRAEFIX) || name === eigene) continue;
+      const zeit = parseInt(name.slice(PROBE_PRAEFIX.length).split("-")[0] || "0", 36);
+      if (name === PROBE_PRAEFIX || (zeit && zeit < alt)) { try { await vault.removeEntry(name); } catch { /* in Benutzung */ } }
+    }
+  } catch { /* Auflisten nicht möglich: nichts */ }
 }
 const BROWSER_STORAGE_CHOICE_KEY = "mmi-browser-speicher";
 function rememberBrowserStorage(kind: "opfs" | "indexeddb") {
@@ -2816,12 +2837,13 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     scanOriginalsPath = `${ROOT}/${data.migration ? "02_Online-Bestand_gesichert" : "01_Dokumente"}/${clean(data.category)}/Scan-Originale/${id}`;
   }
   const storageType = proId ? "external" : identity.storageKind || "local";
+  const kennung = await pdfHerkunft(file);
   const item: LocalDocument = { id, originalName: file.name, category: data.category, documentDate: data.documentDate,
     mimeType: file.type || "application/octet-stream", sizeBytes: file.size, status: "hochgeladen", notes: data.notes,
     addedAt, updatedAt: addedAt, storedPath, relativePath: storedPath,
     storageType, oneDrivePath: !proId && identity.storageKind === "onedrive" ? storedPath : null,
     source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor",
-    checksum, ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
+    checksum, ...(kennung ? { pdfKennung: kennung } : {}), ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
     storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
     scanPageCount: data.scanPageCount, scanOriginalCount: scanOriginals.length, scanOriginalsPath, ...(proId ? { proScanOriginals } : {}),
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),

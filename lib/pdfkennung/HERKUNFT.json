@@ -1,0 +1,10 @@
+{
+ "quelle": "lausiklauskn-png/Datei-Organizer",
+ "pfad": "lib/",
+ "commit": "b391aaa44df79b1c9539e34eefc3ed5dd4260369",
+ "stand": "2026-12-03",
+ "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/pdfkennung-nachziehen.mjs",
+ "dateien": {
+  "pdfkennung.ts": "bdf72500bc5500f89785a1d3d5e0f9f7d09337881058751a58cc4a51d14eb62d"
+ }
+}

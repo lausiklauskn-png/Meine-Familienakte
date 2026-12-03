@@ -81,7 +81,7 @@ export function CloudOrdnerKarte({ aktiv, dokumente, hereinholen, busy, onNotice
     } catch (e) { onNotice({ kind: "error", text: e instanceof Error ? e.message : "Das Paket konnte nicht gelesen werden." }); }
   };
   const sperre = busy || laeuft || !aktiv;
-  return <article className="card security-action-card cloud-ordner-karte" data-cloud-ordner data-hilfe-ziel="cloud-ordner">
+  return <article className="card security-action-card cloud-ordner-karte" data-klapp="cloud" data-cloud-ordner data-hilfe-ziel="cloud-ordner">
     <div className="security-card-heading"><h2>Cloud-Ordner hereinholen</h2><InfoPopover label="Cloud-Ordner hereinholen erklären" text={CLOUD_HILFE}/></div>
     <p className="fine-print">Neue Dateien aus einem Ordner (z. B. OneDrive) kommen als Kopie in den Eingang.</p>
     {!geraet.geht ? <p className="sync-message warning" data-cloud-nicht-hier>{geraet.satz}</p> : <section className="entscheid-block" data-block="cloud">

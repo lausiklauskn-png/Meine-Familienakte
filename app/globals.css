@@ -2253,7 +2253,9 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 [data-klapp] > .card-heading h2[role="button"]::after { content: "▾"; font-size: .8em; color: var(--muted); transition: transform .15s; }
 [data-klapp].klapp-zu > .card-heading h2[role="button"]::after { transform: rotate(-90deg); }
 [data-klapp] > .card-heading h2[role="button"]:hover { color: var(--teal, #087f7a); }
-[data-klapp].klapp-zu > :not(.card-heading) { display: none !important; }
+[data-klapp].klapp-zu > :not(.card-heading):not(.security-card-heading) { display: none !important; }
+[data-klapp].klapp-zu > .security-card-heading { margin-bottom: 0; }
+[data-klapp] > .security-card-heading h2[role="button"] { cursor: pointer; }
 [data-klapp].klapp-zu > .card-heading { margin-bottom: 0; }
 /* Mülleimer an Erinnerungen (2026-11-06) */
 .loesch-knopf { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #e3b7b3; background: #fff; color: #b42318; cursor: pointer; font: inherit; font-weight: 700; transition: background-color .15s, border-color .15s; }
@@ -3730,3 +3732,33 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .erste-schritte-kopf .text-link { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; }
 /* Gerätetest 03.12. (Klaus): „Jetzt dran“ klang nach „läuft gerade“ – Überschrift „Als Nächstes“. */
 .hero-jetzt-kopf { grid-column: 1 / -1; color: #dcecf3; font-size: .72rem; font-weight: 600; letter-spacing: .02em; }
+
+/* Gerätetest 03.12.2026 mittags (2.28.97) */
+/* Punkt 2: Prüf-Fenster beginnt oben im sichtbaren Bild (Android: 100vh ist größer als das sichtbare Bild → Kopf war abgeschnitten). */
+.modal-backdrop:has(> .intake-modal) { place-items: start center; padding: max(8px, env(safe-area-inset-top)) 8px 8px; overflow-y: auto; }
+.intake-modal { max-height: calc(100vh - 16px); }
+@supports (height: 100dvh) { .intake-modal { max-height: calc(100dvh - 16px); } }
+.modal-actions .pruef-loeschen { margin-right: auto; }
+.button.gefahr { color: #92252d; border-color: #d7a3a7; }
+/* Punkt 1 und 8: Eingang als eine Zeile, Knöpfe flach und klein nebeneinander. */
+.intake-queue-item.zu { padding-top: 6px; padding-bottom: 6px; align-items: center; }
+.queue-zeile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "t s p" "a s p"; column-gap: 8px; width: 100%; align-items: center; }
+.queue-zeile:focus-visible { outline: 2px solid var(--teal, #087f7a); outline-offset: 2px; border-radius: 6px; }
+.queue-zeile-titel { grid-area: t; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-zeile-angaben { grid-area: a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.queue-zeile .badge { grid-area: s; white-space: nowrap; }
+.queue-zeile-pfeil { grid-area: p; color: var(--muted); transition: transform .15s; }
+.intake-queue-item.auf .queue-zeile-pfeil { transform: rotate(180deg); }
+.intake-queue-item.auf .queue-zeile-titel, .intake-queue-item.auf .queue-zeile-angaben { white-space: normal; }
+.queue-details { margin-top: 6px; }
+.queue-actions .button.klein { min-height: 30px; padding: 4px 10px; font-size: .82rem; line-height: 1.2; gap: 5px; box-shadow: none; }
+.queue-actions:has(.button.klein) { display: flex; flex-wrap: wrap; flex-direction: row; gap: 6px; align-items: center; }
+.queue-alle-auf { margin: 4px 0; font-size: .85rem; }
+.queue-organizer { color: #195a36; }
+.eingang-organizer-satz { margin-top: 10px; }
+.intake-queue-item.auf > .queue-actions { grid-column: 3 / -1; min-width: 0; justify-content: flex-start; }
+/* 2.28.97 (Klaus 03.12.): aufgeklappte Unterlage in der Zeile schlank wie in der Privaten Akte – ohne großes Vorschaubild, eine Spalte. */
+.library-zeile-karte .library-document-card { grid-template-columns: minmax(0,1fr); min-height: 0; padding: 10px 12px; box-shadow: none; }
+.library-zeile-karte .library-preview, .library-zeile-karte .library-card-open { display: none; }
+.library-zeile-loeschen { color: #9b2c2c; }
+.library-zeile-loeschen:hover { background: #fdecec; }

@@ -40,6 +40,14 @@ export const windowStub = `
     const open = window.open;
     window.open = (url, ...rest) => { window.__geoeffnet.push(String(url)); return null; };
     window.__neuGeladen = 0;
+    // 2.28.97 (Gerätetest 03.12.): Eingänge sind ab Werk eine Zeile, Kästen der Eingangszentrale zu. Ältere Proben arbeiten
+    // mit aufgeklappten Zeilen und offenen Kästen; die Probe „eingang-zeilen“ setzt den Werkstand selbst.
+    try {
+      if (localStorage.getItem("probe-werkstand")) return;
+      if (localStorage.getItem("familienakte-eingang-zeilen-v1") === null) localStorage.setItem("familienakte-eingang-zeilen-v1", "offen");
+      const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}") || {};
+      if (!k.eingang) { k.eingang = { neu: false, email: false, cloud: false, lokal: false, online: false }; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); }
+    } catch {}
   })();`;
 
 /** Zwischenablage sperren (simuliert fehlende Berechtigung). */
