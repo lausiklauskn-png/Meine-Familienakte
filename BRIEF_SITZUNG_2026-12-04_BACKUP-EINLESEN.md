@@ -59,3 +59,6 @@ komplette Kalender, wenn er richtig läuft.“
 1. In der Familienakte beheben (Punkte 1–3) und in Private Brain Pro die Laufanzeige (Punkt 1); beides geprüft und grün.
 2. Erst dann in der Privaten Akte nachziehen – nicht nur das Einlesen, sondern **den ganzen Kalender** der Familienakte
    (Ansicht, Farben, Termine & Fristen, Erinnerungen, Einlesen/Abgleich), sobald er dort richtig läuft.
+3. **Mit allen dazugehörigen Einstellungen, 1:1** (Klaus: „Mit den dazugehörigen Einstellungen, ne? Alles übernehmen, 1:1.“) –
+   App-Glocke, Ton und Dauer, Ansichten (Tag/Woche/2 Wochen …), Farben, Kalender verbinden usw.; keine eigene Fassung in der
+   Privaten Akte, sondern derselbe Stand wie in der Familienakte.
