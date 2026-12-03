@@ -1,5 +1,5 @@
 // Kalender-Liste (Klaus 03.12.2026, Punkt 7, Bilder vom Tablet): 7a Tipp auf einen Tag = nur dieser Tag in der Liste, zweiter Tipp / „Zeitraum“ = wieder alles;
-// 7b Tipp auf einen Termin im Kalender = die Liste springt zu ihm und hebt ihn hervor; 7c Liste mindestens 240 px (Grundhöhe nach freiem Platz),
+// 7b Tipp auf einen Termin im Kalender = die Liste springt zu ihm und hebt ihn hervor; 7c Liste mindestens 360 px (Grundhöhe nach freiem Platz),
 // Ziehgriff unten rechts (drei Striche) zieht sie höher, die Höhe bleibt nach dem Neuladen. Gegenprobe: GEGEN=1 → alter Stand (nur Zeitraum, fest 360 px) rot.
 import { startApp, launchBrowser, DESKTOP, ready, step, summary, collectErrors, soll } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -35,7 +35,7 @@ try {
     const r = await page.evaluate((id) => { const l = document.querySelector(".mk-zeitraum"), e = l?.querySelector(`[data-mk-eintrag="${CSS.escape(id)}"]`); if (!l || !e) return null; const a = l.getBoundingClientRect(), b = e.getBoundingClientRect(); return { drin: b.top >= a.top - 1 && b.bottom <= a.bottom + 1, sprung: e.classList.contains("mk-sprung") }; }, id);
     return soll(r && r.drin && r.sprung, r);
   });
-  await step("7c Liste mindestens 240 px; Ziehgriff (drei Striche) unten rechts zieht 200 px höher; nach Neuladen gleiche Höhe", async () => {
+  await step("7c Liste mindestens 360 px; Ziehgriff (drei Striche) unten rechts zieht 200 px höher; nach Neuladen gleiche Höhe", async () => {
     const l = kal.locator(".mk-zeitraum"); const h0 = (await l.boundingBox()).height;
     await kal.locator("[data-mk-griff]").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
     const g = await kal.locator("[data-mk-griff]").boundingBox();
@@ -44,7 +44,7 @@ try {
     const h1 = (await l.boundingBox()).height;
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await page.locator("[data-mein-kalender-knopf]").click(); await kal.waitFor();
     const h2 = (await kal.locator(".mk-zeitraum").boundingBox()).height;
-    return soll(h0 >= 239 && Math.abs(h1 - h0 - 200) < 12 && Math.abs(h2 - h1) < 3 && (striche.match(/M/g) || []).length === 3, { h0, h1, h2, striche });
+    return soll(h0 >= 359 && Math.abs(h1 - h0 - 200) < 12 && Math.abs(h2 - h1) < 3 && (striche.match(/M/g) || []).length === 3, { h0, h1, h2, striche });
   });
   await step("Keine Fehler in der Konsole", async () => soll(!errors.length, errors));
 } finally { await browser.close(); await app.stop(); }

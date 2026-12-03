@@ -56,7 +56,7 @@ function eintraege(records: FamilyRecordUnion[], relations: FamilyRelation[] = [
 const ANSICHT_SPEICHER = "familienakte-kalender-ansicht-v1";
 const ansichtLesen = (): Ansicht => { try { const a = localStorage.getItem(ANSICHT_SPEICHER); return istAnsicht(a) ? a : "monat"; } catch { return "monat"; } };
 const minuten = (z: string) => { const [h, m] = z.split(":").map(Number); return h * 60 + (m || 0); };
-const LISTE_SPEICHER = "familienakte-kalender-liste-hoehe-v1", LISTE_MIN = 240, LISTE_MIN_ZUG = 120;
+const LISTE_SPEICHER = "familienakte-kalender-liste-hoehe-v1", LISTE_MIN = 360, LISTE_MIN_ZUG = 120;
 const listeHoeheLesen = (): number | null => { try { const n = Number(localStorage.getItem(LISTE_SPEICHER)); return Number.isFinite(n) && n >= LISTE_MIN_ZUG ? n : null; } catch { return null; } };
 const listeHoeheMerken = (n: number | null) => { try { if (n) localStorage.setItem(LISTE_SPEICHER, String(n)); else localStorage.removeItem(LISTE_SPEICHER); } catch { /* gilt nur jetzt */ } };
 const kurzTag = (t: string) => new Date(`${t}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
@@ -135,9 +135,13 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const [grund, setGrund] = useState(LISTE_MIN);
   useLayoutEffect(() => {
     const messen = () => { const l = listeRef.current, sec = box.current; if (!l || !sec) return;
-      const rest = parseFloat(getComputedStyle(sec).getPropertyValue("--mk-liste-rest")) || 16;
-      // Freier Platz: Fensterhöhe minus Oberkante der Liste auf der Seite (ohne Rollstand) minus Rest darunter (in der Akte: die Kästen).
-      setGrund(Math.max(LISTE_MIN, Math.round(window.innerHeight - (l.getBoundingClientRect().top + window.scrollY) - rest))); };
+      // Freier Platz bis zum Fensterrand, abzüglich dessen, was unter der Liste steht: „--mk-liste-rest: auto“ misst es (Private Akte: die Kästen),
+      // sonst eine feste Zahl. Nie kleiner als „--mk-liste-min“ (ab Werk 360 px, wie bisher).
+      const st = getComputedStyle(sec), r = l.getBoundingClientRect(), oben = r.top + window.scrollY;
+      const restWert = st.getPropertyValue("--mk-liste-rest").trim();
+      const rest = restWert === "auto" ? Math.max(0, document.documentElement.scrollHeight - (oben + r.height)) : (parseFloat(restWert) || 16);
+      const min = parseFloat(st.getPropertyValue("--mk-liste-min")) || LISTE_MIN;
+      setGrund(Math.max(min, Math.round(window.innerHeight - oben - rest))); };
     messen(); window.addEventListener("resize", messen); return () => window.removeEventListener("resize", messen);
   }, [ansicht, von, voll, leisteZu, liste.length > 0]);
   const griffZiehen = (ev: React.PointerEvent<HTMLSpanElement>) => {
