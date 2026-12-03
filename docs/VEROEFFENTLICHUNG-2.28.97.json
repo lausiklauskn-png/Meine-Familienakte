@@ -1,0 +1,17 @@
+{
+  "version": "2.28.97",
+  "source": "41f7ac6",
+  "recordedUtc": "2026-12-03T17:55:00Z",
+  "freigabe": "Klaus 03.12.2026: „Freibrief: selbstständig, ohne Rückfragen, zusammenführen und veröffentlichen … Fassung 2.28.97, veröffentlichen (android-v2.28.97, windows-v2.28.97, server=ja, danach Marktplatz)“.",
+  "inhalt": "Gerätetest 03.12. mittags: Bestätigen sagt den Grund, Eingaben bleiben, Löschen im Eingang und Prüf-Fenster, neue Bereiche/Arten bleiben, Eingang als Zeilen, Kästen einklappbar, vom Organizer eingeordnet, „Bestand prüfen“ nur Experte, ähnlich wie … in der Akte (pdfkennung mit Pin b391aaa), Fingerabdruck-Liste im Tresor-Fach familienakte, keine rote Meldung „Browser-Datentresor nicht erreichbar“, Dokumentenbibliothek nur Zeilen mit Auge/Stift/Mülleimer (PR #292).",
+  "releases": [
+    { "tag": "android-v2.28.97", "run": 47161936786, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.97", "run": 47161942476, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.97", "run": 47165606084, "zweck": "Pro-Marktplatz" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.97.apk", "bytes": 84566933, "sha256": "f3f8913f96d82a4416a8001ecf970d0976a12e85a4552f3a8d938475befa1c2c", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.97 @ 41f7ac6" },
+    { "name": "Familienakte-Windows-2.28.97-x64-setup.exe", "bytes": 97622101, "sha256": "26aa354ef45703d1425657926dde555647b130f18b83ff6f23c9d6377bf5ca1b", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; latest.json nennt 2.28.97" }
+  ],
+  "geraet": "nicht am Gerät geprüft; family-projekt.de aus der Sitzung nicht erreichbar (Netzregel), der Lauf prüfte von außen"
+}
