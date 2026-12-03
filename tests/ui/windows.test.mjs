@@ -51,8 +51,8 @@ try {
   });
   await step("„Öffnen mit“: eine zweite Instanz reicht die Datei weiter, sie landet im Eingang", async () => {
     await page.evaluate(() => window.__tauriEmit("familienakte:startdateien", { dateien: [{ name: "Garantiebeleg_Velotrix.txt", size: 20, data: btoa("Fahrradkauf Velotrix, erfunden") }] }));
-    await page.waitForFunction(() => /1 Eingang wurde erkannt/.test(document.body.innerText) && document.querySelectorAll(".queue-title-row").length >= 1, null, { timeout: 15000 });
-    return (await page.locator(".queue-title-row").first().innerText()).split("\n")[0];
+    await page.waitForFunction(() => /1 Eingang wurde erkannt/.test(document.body.innerText) && document.querySelectorAll(".queue-zeile").length >= 1, null, { timeout: 15000 });
+    return (await page.locator(".queue-zeile").first().innerText()).split("\n")[0];
   });
   check(errors.filter((e) => !/APP_OFFLINE|ERR_FAILED|Failed to load resource/.test(e)).length === 0, "keine unerwarteten Seitenfehler", errors.join(" | ").slice(0, 300));
 } finally { await browser.close(); await app.stop(); }

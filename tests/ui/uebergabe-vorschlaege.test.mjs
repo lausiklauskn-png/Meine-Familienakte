@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium, DESKTOP, startApp, footer, ready, step, summary } from "./_harness.mjs";
+import { eingangOffenSkript } from "./_harness.mjs";
 
 const file = { name: "Unbekannte-Unterlage.txt", mimeType: "text/plain", buffer: Buffer.from("Erfundene Unterlage ohne automatische Einordnung.") };
 const hint = '<img src=x onerror="window.__fremd=true">';
@@ -15,6 +16,7 @@ let context, page;
 const errors = [];
 async function start() {
   context = await chromium.launchPersistentContext(profile, { ...DESKTOP, serviceWorkers: "block", ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+  await context.addInitScript(eingangOffenSkript);
   page = context.pages()[0]; page.setDefaultTimeout(20000); page.on("pageerror", e => errors.push(e.message));
   await page.goto(app.base); await page.waitForSelector(".site-brand-version");
 }
@@ -58,7 +60,9 @@ try {
     assert.equal((await rows()).rows.filter(x => x.savedDocumentId).length, 0);
     await m.locator("textarea[name=notes]").fill("Von mir geprüfter Hinweis");
     await m.getByRole("button", { name: "Fenster schließen", exact: true }).click();
-    await open(); assert.equal(await page.locator(".intake-modal textarea[name=notes]").inputValue(), "");
+    // 2.28.97 (Gerätetest 03.12., Punkt 6): Eingaben bleiben nach dem Schließen als Entwurf, gespeichert ist weiter nichts.
+    await open(); assert.equal(await page.locator(".intake-modal textarea[name=notes]").inputValue(), "Von mir geprüfter Hinweis");
+    assert.equal((await rows()).rows.filter(x => x.savedDocumentId).length, 0);
   });
   await step("Metadaten: Dateiaustausch trägt keinen fremden Hinweis in die neue Datei", async () => {
     const m = page.locator(".intake-modal");
