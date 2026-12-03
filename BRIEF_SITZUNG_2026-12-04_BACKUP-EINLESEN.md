@@ -50,3 +50,12 @@ Abgelegt von der Sitzung Private Brain Pro (03.12.); dieselbe Fassung liegt in P
   (`PERSONEN_FARBEN`, `lib/kalender-familie.ts`). Prüfen, welche der beiden fehlt – liegt eine Zuordnung nur im App-Speicher des
   Geräts (Einstellungen), gehört sie in die Sicherung. Am Bild sind alle Termine rot, auch künftige; auszuschließen ist, dass das
   nur die Darstellung „fällig/doppelt“ ist.
+
+## Reihenfolge (Klaus 03.12.2026, abends)
+
+„Wenn die Fehler in Familienakte und in Private Brain behoben sind, kann auch in Privatakte das nachgezogen werden. Und zwar der
+komplette Kalender, wenn er richtig läuft.“
+
+1. In der Familienakte beheben (Punkte 1–3) und in Private Brain Pro die Laufanzeige (Punkt 1); beides geprüft und grün.
+2. Erst dann in der Privaten Akte nachziehen – nicht nur das Einlesen, sondern **den ganzen Kalender** der Familienakte
+   (Ansicht, Farben, Termine & Fristen, Erinnerungen, Einlesen/Abgleich), sobald er dort richtig läuft.
