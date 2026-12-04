@@ -32,7 +32,7 @@ Auftrag: Brief im Repo Private-Akte `docs/BRIEF_SITZUNG_2026-12-05_KALENDER-BEID
 ## Proben
 
 - `scripts/run-kennungen-tests.mjs` 4 grün (in `build`/`check`); Gegenprobe mit altem `lib/abgleich.ts`: rot („Zähler deadline steht bei 1, belegt ist FRIST-000004“).
-- UI `kalender-tag-kennung` 10 grün (neu): A1, A2 zweiter Tipp + 2 s, A2 Balken, A2 2 Wochen, A3 Stift, A3 Erledigt, A4 Überfällig, Register eindeutig, Konsole.
+- UI `kalender-tag-kennung` 11 grün (neu): A1, A2 zweiter Tipp + 2 s, A2 Balken, A2 2 Wochen, A3 Stift, A3 Erledigt, A4 Überfällig, Register eindeutig, Konsole.
   Gegenprobe mit altem Stand von `app/mein-kalender.tsx`, `app/local-vault.ts`, `lib/abgleich.ts`: 8 rot (A3-Stift/Erledigt am alten Stand rot als Folgefehler des
   fehlenden Knopfs „Tag“; A4 und Register zeigen den Kennungsfehler direkt: 64 Einträge, 62 Kennungen).
 - Angepasst: `kalender-liste` (7a: „Zeitraum“ statt zweiter Tipp; 7c misst nach „Zeitraum“), `run-abgleich-tests` (Zähler je Art statt „PER“ – die alte Probe hielt den Fehler fest).
@@ -46,10 +46,11 @@ Auftrag: Brief im Repo Private-Akte `docs/BRIEF_SITZUNG_2026-12-05_KALENDER-BEID
 - Andere Kennungen (Dokumente, Verknüpfungen) werden nicht repariert. Die Private Akte hat eigene Einlese-Wege (`sicherung.importieren`) – dort prüft Sitzung B.
 - `windows/src-tauri/Cargo.lock` steht weiter auf 2.28.97 (war schon vorher nicht nachgezogen).
 
-## Offene Frage an Klaus (Frage 5, nicht gebaut)
+## Frage 5 – entschieden (Klaus 04.12., nach Korrektur), nichts geändert
 
-Sollen am angetippten Tag auch erledigte/zurückgestellte Einträge (heute verblasst) und mehrtägige Einträge (z. B. „Krankschreibung 26.08.–18.12.“ an jedem Tag) stehen?
-Heute: ja, beide; der rote Punkt am Tag zählt nur offene.
+Erst „Tag nur Offenes“, dann korrigiert: erledigte und zurückgestellte bleiben in der Tagesliste, blass (`li.mk-fertig`, opacity .55), „damit man sieht,
+was man vor Tagen gemacht hat, wenn man auf den Tag zurückblickt“; mehrtägige bleiben. Das war schon so – der kurz gebaute Umbau ist wieder heraus
+(Revert in #302). Probe-Schritt in `kalender-tag-kennung` prüft es (erledigter Eintrag blass in der Tagesliste, „Tag (2)“).
 
 ## Stundennachweis
 
@@ -59,6 +60,6 @@ Heute: ja, beide; der rote Punkt am Tag zählt nur offene.
 
 ```
 Lies CLAUDE.md. Stand: 2.28.100 (Kalender: Tag bleibt, doppelte Kennungen getrennt) ist ausgegeben, nicht erneut auslösen; nächste 2.28.101.
-Warte auf Klaus' Antwort zu Frage 5 (erledigte/mehrtägige Einträge am Tag zeigen?) und auf seinen Gerätetest von 2.28.100
+Warte auf Klaus’ Gerätetest von 2.28.100
 (Tag antippen, Balken antippen, 2 Wochen, Stift/Haken an einer Physio-Reihe nach Backup einlesen, „Doppelte Kennung getrennt“ im Protokoll).
 ```
