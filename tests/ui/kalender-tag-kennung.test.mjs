@@ -67,6 +67,16 @@ try {
     await kal.locator('[data-mk-ansicht-knopf="monat"]').click();
     return soll(vorher === nachher && /24\. Dezember/.test(r.titel) && r.chip === "true", r);
   });
+  await step("Ansicht wechseln: Tipp auf den 18. im Monat, dann „Tag“ – Kopf und Liste zeigen den 18. mit seinem Termin (Fund Sitzung B)", async () => {
+    await kal.locator('[data-mk-tag="2026-12-18"]').first().click();
+    await kal.locator('[data-mk-ansicht-knopf="tag"]').click();
+    const kopf = await kal.locator("[data-mk-monat]").innerText(), titel = await kal.locator("[data-mk-liste-titel]").innerText();
+    const texte = await kal.locator(".mk-zeitraum [data-mk-eintrag] strong").allInnerTexts().catch(() => []);
+    await kal.locator('[data-mk-ansicht-knopf="woche"]').click();
+    const woche = await kal.locator("[data-mk-monat]").innerText();
+    await kal.locator('[data-mk-ansicht-knopf="monat"]').click();
+    return soll(/18\. Dezember/.test(kopf) && /18\. Dezember/.test(titel) && texte.some((t) => /Physiotherapie/.test(t)) && /14\.12\. – 20\.12\./.test(woche), { kopf, titel, texte, woche });
+  });
   await step("A3 Stift am Termin vom 17.12. öffnet genau diesen (nicht den vom 04.12. mit derselben alten Kennung)", async () => {
     await kal.locator('[data-mk-tag="2026-12-17"]').first().click();
     const zeile = kal.locator(".mk-zeitraum [data-mk-eintrag]", { hasText: "Physiotherapie" }).first();
@@ -85,6 +95,12 @@ try {
     const r = await page.evaluate(async () => { const f = window.__vaultFixture, d = await f.readLocalVaultData(await f.browserVault());
       const p = d.records.filter((x) => x.data?.title === "Physiotherapie Schulter"); return { ids: p.map((x) => x.id), stand: Object.fromEntries(p.map((x) => [x.data.dueAt.slice(0, 10), x.status])) }; });
     return soll(new Set(r.ids).size === 3 && r.stand["2026-12-17"] === "erledigt" && r.stand["2026-12-04"] === "offen" && r.stand["2026-12-18"] === "offen", r);
+  });
+  await step("Frage 5 (Klaus 04.12.): der erledigte 17.12. bleibt in der Tagesliste – blass, mit „erledigt“ wie zurückgestellte", async () => {
+    const zeile = kal.locator("[data-mk-liste=\"tag\"] [data-mk-eintrag][data-mk-fertig=\"erledigt\"]", { hasText: "Physiotherapie" }).first();
+    const da = await zeile.count(); const deckung = da ? await zeile.evaluate((n) => Number(getComputedStyle(n).opacity)) : 1;
+    const chip = await tagChip.innerText();
+    return soll(da === 1 && deckung < 0.7 && /Tag \(2\)/.test(chip), { da, deckung, chip });
   });
   await step("A4 Überfällig: „Antrag Wohngeld“ (gleiche alte Kennung wie ein erledigter Termin) abhaken → nicht mehr unter „Überfällig“", async () => {
     const box = kal.locator("[data-mk-ueberfaellig]"); await box.locator("summary").click();
