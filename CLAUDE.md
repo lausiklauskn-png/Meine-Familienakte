@@ -17,7 +17,7 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
-**Ein Eingabefenster am Kalender (Klaus 04.12.2026, über die Hauptsitzung; nicht ausgegeben, Fassung nicht erhöht; Brief für die Private Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINGABE-PRIVATE-AKTE.md`):**
+**Ein Eingabefenster am Kalender (Klaus 04.12.2026, über die Hauptsitzung; Fassung **2.28.99** mit „Ein Arbeitsplatz“ (#297), PR #299, Ausgabe durch die Hauptsitzung; Brief für die Private Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINGABE-PRIVATE-AKTE.md`):**
 Glocke (Kopf), Buch (Kopf, Mein Kalender) und Notizen (Mein Kalender) öffnen DASSELBE Fenster (`NotizFensterHost` in `app/notiz-knopf.tsx`, einmal an der
 Seite; Einstieg nur über `eingabeOeffnen(art)`) mit Erinnerung/Tagebuch/Notiz vorgewählt. Chips mit Linien-Symbol schalten nur die Art, kein Seitenwechsel;
 Tagebuch speichert ohne Schlüsselwort (Platzhalter „Was war heute?“), „Tagebucheintrag …“ bleibt als Abkürzung; Notiz ohne Erinnerung, außer „erinnere mich …“.
