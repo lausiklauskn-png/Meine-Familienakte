@@ -96,6 +96,14 @@ try {
       const p = d.records.filter((x) => x.data?.title === "Physiotherapie Schulter"); return { ids: p.map((x) => x.id), stand: Object.fromEntries(p.map((x) => [x.data.dueAt.slice(0, 10), x.status])) }; });
     return soll(new Set(r.ids).size === 3 && r.stand["2026-12-17"] === "erledigt" && r.stand["2026-12-04"] === "offen" && r.stand["2026-12-18"] === "offen", r);
   });
+  await step("Frage 5 (Klaus): in „Tag“ nur Offenes – der erledigte 17.12. fällt aus der Tagesliste, im Zeitraum steht er verblasst", async () => {
+    const tag = await kal.locator(".mk-zeitraum [data-mk-eintrag] strong").allInnerTexts();
+    const chip = await tagChip.innerText();
+    await kal.locator('[data-mk-umfang="zeitraum"]').click();
+    const blass = await kal.locator(".mk-zeitraum [data-mk-eintrag][data-mk-fertig=\"erledigt\"]", { hasText: "Physiotherapie" }).count();
+    await tagChip.click();
+    return soll(!tag.some((t) => /Physiotherapie/.test(t)) && tag.some((t) => /Elternabend/.test(t)) && /Tag \(1\)/.test(chip) && blass >= 1, { tag, chip, blass });
+  });
   await step("A4 Überfällig: „Antrag Wohngeld“ (gleiche alte Kennung wie ein erledigter Termin) abhaken → nicht mehr unter „Überfällig“", async () => {
     const box = kal.locator("[data-mk-ueberfaellig]"); await box.locator("summary").click();
     const vorher = await box.locator("[data-mk-eintrag]", { hasText: "Antrag Wohngeld" }).count();

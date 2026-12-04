@@ -32,7 +32,7 @@ Auftrag: Brief im Repo Private-Akte `docs/BRIEF_SITZUNG_2026-12-05_KALENDER-BEID
 ## Proben
 
 - `scripts/run-kennungen-tests.mjs` 4 grün (in `build`/`check`); Gegenprobe mit altem `lib/abgleich.ts`: rot („Zähler deadline steht bei 1, belegt ist FRIST-000004“).
-- UI `kalender-tag-kennung` 10 grün (neu): A1, A2 zweiter Tipp + 2 s, A2 Balken, A2 2 Wochen, A3 Stift, A3 Erledigt, A4 Überfällig, Register eindeutig, Konsole.
+- UI `kalender-tag-kennung` 11 grün (neu): A1, A2 zweiter Tipp + 2 s, A2 Balken, A2 2 Wochen, A3 Stift, A3 Erledigt, A4 Überfällig, Register eindeutig, Konsole.
   Gegenprobe mit altem Stand von `app/mein-kalender.tsx`, `app/local-vault.ts`, `lib/abgleich.ts`: 8 rot (A3-Stift/Erledigt am alten Stand rot als Folgefehler des
   fehlenden Knopfs „Tag“; A4 und Register zeigen den Kennungsfehler direkt: 64 Einträge, 62 Kennungen).
 - Angepasst: `kalender-liste` (7a: „Zeitraum“ statt zweiter Tipp; 7c misst nach „Zeitraum“), `run-abgleich-tests` (Zähler je Art statt „PER“ – die alte Probe hielt den Fehler fest).
@@ -46,10 +46,11 @@ Auftrag: Brief im Repo Private-Akte `docs/BRIEF_SITZUNG_2026-12-05_KALENDER-BEID
 - Andere Kennungen (Dokumente, Verknüpfungen) werden nicht repariert. Die Private Akte hat eigene Einlese-Wege (`sicherung.importieren`) – dort prüft Sitzung B.
 - `windows/src-tauri/Cargo.lock` steht weiter auf 2.28.97 (war schon vorher nicht nachgezogen).
 
-## Offene Frage an Klaus (Frage 5, nicht gebaut)
+## Frage 5 – entschieden und gebaut (Klaus 04.12.)
 
-Sollen am angetippten Tag auch erledigte/zurückgestellte Einträge (heute verblasst) und mehrtägige Einträge (z. B. „Krankschreibung 26.08.–18.12.“ an jedem Tag) stehen?
-Heute: ja, beide; der rote Punkt am Tag zählt nur offene.
+„Tag ist eigentlich nur die Dinge, die an dem Tag noch offen sind.“ Die Tagesliste („Tag (n)“) zeigt keine erledigten Einträge mehr; im Zeitraum und im
+Kalenderfeld bleiben sie verblasst. Zurückgestellte bleiben blass in der Tagesliste, mehrtägige bleiben („die laufen ja an dem Tag“). Probe-Schritt in
+`kalender-tag-kennung` (11 grün; Gegenprobe ohne die Änderung rot), `geraetetest-0312` angepasst (prüft den erledigten Termin jetzt im Zeitraum).
 
 ## Stundennachweis
 
