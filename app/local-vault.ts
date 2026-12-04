@@ -18,6 +18,7 @@ import { kontaktPruefen, kontaktUebernehmen, type PersonKontakt } from "../lib/p
 import { steckbriefPruefen, steckbriefUebernehmen, type Steckbrief } from "../lib/person-steckbrief.ts";
 import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../lib/familie-stamm.ts";
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
+import { BACKUP_ORDNER } from "../lib/backup-ordner.ts";
 import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
 import { pruefePdfQuelle, type PdfQuelle, type PdfRueckgabe } from "../lib/pdf-bearbeitung.ts";
 import type { AusfuellInfo } from "../lib/ausfuellen";
@@ -2691,17 +2692,15 @@ export async function setProDocumentVault(handle: FileSystemDirectoryHandle, vau
   await writeIndex(handle, index);
 }
 
-/** Nur ein ausdrücklich gewähltes Bestandsdokument. Der alte Bestand wird beim Einzug nicht gelöscht. */
-export async function copyLocalDocumentToPro(handle: FileSystemDirectoryHandle, documentId: string, vaultId: string) {
-  const index = await readIndex(handle);
-  const document = index.documents.find((d) => d.id === documentId);
-  if (!document) throw new Error("Das gewählte Dokument fehlt im Aktenregister.");
-  if (istProOriginal(document.storedPath)) throw new Error("Dieses Original liegt bereits im Pro-Tresor.");
+/** Kopiert ein Original (und seine Scan-Bilder) in den Pro-Tresor und liest jede Kopie zurück (Größe und SHA-256 über
+ *  proOriginalLesen). Ändert weder Register noch Quelle – umgestellt wird erst danach. */
+async function inTresorKopieren(handle: FileSystemDirectoryHandle, document: LocalDocument, vaultId: string) {
   const source = await fileFromStoredPath(handle, document.storedPath);
   const checksum = await fileChecksum(source);
   if (source.size !== document.sizeBytes || (document.checksum && document.checksum !== checksum)) throw new Error("Die Quelldatei stimmt nicht mit dem Aktenregister überein.");
   const file = new File([source], document.originalName, { type: document.mimeType || "application/octet-stream" });
   const proPath = await proOriginalSpeichern(vaultId, file, checksum, document.documentDate ? Date.parse(document.documentDate) : 0, undefined, tresorKurzfassung(document));
+  await proOriginalLesen(proPath); // Ein Arbeitsplatz (03.12.2026): erst prüfen, dann umstellen
   const scanPaths: string[] = [];
   if (document.scanOriginalsPath) {
     const parts = document.scanOriginalsPath.split("/").filter(Boolean); if (parts[0] === ROOT) parts.shift();
@@ -2710,20 +2709,73 @@ export async function copyLocalDocumentToPro(handle: FileSystemDirectoryHandle, 
     for await (const entry of (folder as DirectoryWithEntries).values()) {
       if (entry.kind !== "file") continue;
       const bild = await (entry as FileSystemFileHandle).getFile();
-      scanPaths.push(await proOriginalSpeichern(vaultId, bild, await fileChecksum(bild)));
+      const pfad = await proOriginalSpeichern(vaultId, bild, await fileChecksum(bild));
+      await proOriginalLesen(pfad);
+      scanPaths.push(pfad);
     }
   }
-  const now = new Date().toISOString();
+  return { proPath, scanPaths, checksum, size: file.size };
+}
+function aufTresorUmstellen(document: LocalDocument, k: { proPath: string; scanPaths: string[]; checksum: string; size: number }, now: string) {
   document.storageLocations ||= [{ id: `LOC-${crypto.randomUUID()}`, storageType: document.storageType || "local", path: document.storedPath,
-    source: document.source || "Bisheriger Aktenordner", checksum, fileSize: file.size, verifiedAt: now }];
-  document.storageLocations.push({ id: `LOC-${crypto.randomUUID()}`, storageType: "external", path: proPath, source: "Gemeinsamer Pro-Tresor", checksum, fileSize: file.size, verifiedAt: now });
-  document.storedPath = proPath; document.relativePath = proPath; document.storageType = "external";
-  document.oneDrivePath = null; document.source = "Gemeinsamer Pro-Tresor"; document.checksum = checksum; document.updatedAt = now;
-  if (scanPaths.length) { document.proScanOriginals = scanPaths; document.scanOriginalsPath = null; }
+    source: document.source || "Bisheriger Aktenordner", checksum: k.checksum, fileSize: k.size, verifiedAt: now }];
+  document.storageLocations.push({ id: `LOC-${crypto.randomUUID()}`, storageType: "external", path: k.proPath, source: "Gemeinsamer Pro-Tresor", checksum: k.checksum, fileSize: k.size, verifiedAt: now });
+  document.storedPath = k.proPath; document.relativePath = k.proPath; document.storageType = "external";
+  document.oneDrivePath = null; document.source = "Gemeinsamer Pro-Tresor"; document.checksum = k.checksum; document.updatedAt = now;
+  if (k.scanPaths.length) { document.proScanOriginals = k.scanPaths; document.scanOriginalsPath = null; }
+}
+
+/** Nur ein ausdrücklich gewähltes Bestandsdokument. Der alte Bestand wird beim Einzug nicht gelöscht. */
+export async function copyLocalDocumentToPro(handle: FileSystemDirectoryHandle, documentId: string, vaultId: string) {
+  const index = await readIndex(handle);
+  const document = index.documents.find((d) => d.id === documentId);
+  if (!document) throw new Error("Das gewählte Dokument fehlt im Aktenregister.");
+  if (istProOriginal(document.storedPath)) throw new Error("Dieses Original liegt bereits im Pro-Tresor.");
+  const k = await inTresorKopieren(handle, document, vaultId);
+  const now = new Date().toISOString();
+  aufTresorUmstellen(document, k, now);
   index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Ausgewähltes Original in Pro-Tresor übernommen", recordId: documentId,
     details: "Datei und vorhandene Scan-Originale geprüft gespeichert. Der bisherige Bestand bleibt unverändert erhalten." });
   await writeIndex(handle, index);
   return document;
+}
+
+/** Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026): Originale, die noch außerhalb des Tresors liegen. Aussortierte und
+ *  Dokumente ohne Datei zählen nicht. */
+export const ausserhalbDesTresors = (documents: LocalDocument[]) => documents.filter((d) => d.storedPath && !istProOriginal(d.storedPath) && !d.aussortiert);
+export type TresorUmzug = { kopiert: number; fehler: string[]; uebrig: number };
+/** „In den Tresor umziehen“: jedes Original kopieren, zurücklesen und prüfen; erst danach stellt EIN Register-Schreiben die
+ *  geprüften Dokumente auf den Tresor um und neue Originale gehen künftig dorthin. Die Dateien im bisherigen Aktenordner bleiben
+ *  liegen, bis der Nutzer sie selbst löscht. Was nicht geprüft kopiert werden konnte, bleibt unverändert am alten Ort. */
+export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandle, vaultId: string, fortschritt?: (n: number, gesamt: number) => void): Promise<TresorUmzug> {
+  if (demoActive()) throw new Error("In der Demo wird nichts in den Tresor verschoben. Bitte zuerst die Demo verlassen.");
+  const stand = await proTresor.zustand();
+  if (stand.status !== "offen" || stand.id !== vaultId) throw new Error("Bitte zuerst den Pro-Tresor entsperren.");
+  const vorher = await readIndex(handle);
+  const offen = ausserhalbDesTresors(vorher.documents);
+  const fertig = new Map<string, { alt: string; k: Awaited<ReturnType<typeof inTresorKopieren>> }>();
+  const fehler: string[] = [];
+  let n = 0;
+  for (const d of offen) {
+    try { fortschritt?.(n, offen.length); } catch { /* Anzeige stört nie */ }
+    try { fertig.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId) }); }
+    catch (error) { fehler.push(`„${d.titel || d.originalName}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); }
+    n++;
+  }
+  try { fortschritt?.(offen.length, offen.length); } catch { /* Anzeige stört nie */ }
+  const now = new Date().toISOString();
+  let kopiert = 0;
+  const index = await readIndex(handle);
+  for (const d of index.documents) {
+    const f = fertig.get(d.id);
+    if (!f || d.storedPath !== f.alt) continue; // inzwischen anders abgelegt: nicht still umstellen
+    aufTresorUmstellen(d, f.k, now); kopiert++;
+  }
+  if (index.proTresorId == null) index.proTresorId = vaultId;
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Originale in den Tresor umgezogen",
+    details: `${kopiert} Original${kopiert === 1 ? "" : "e"} kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt${fehler.length ? `; ${fehler.length} blieben am alten Ort` : ""}. Die Dateien im bisherigen Aktenordner bleiben liegen.` });
+  await writeIndex(handle, index);
+  return { kopiert, fehler, uebrig: ausserhalbDesTresors(index.documents).length };
 }
 
 export async function readLocalSystemSnapshot(handle: FileSystemDirectoryHandle): Promise<LocalSystemSnapshot> {
@@ -3471,12 +3523,22 @@ async function dateiVorhanden(ordner: FileSystemDirectoryHandle, name: string) {
 async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ handle: FileSystemDirectoryHandle; name: string; hinweis: string; verschluesselt: boolean }> {
   if (await dateiVorhanden(gewaehlt, "Vollsicherung_Manifest.json")) return { handle: gewaehlt, name: gewaehlt.name, hinweis: "", verschluesselt: false };
   if (await dateiVorhanden(gewaehlt, KOPF_DATEI)) return { handle: gewaehlt, name: gewaehlt.name, hinweis: "", verschluesselt: true };
-  const kandidaten: string[] = [];
-  for await (const entry of (gewaehlt as DirectoryWithEntries).values()) if (entry.kind === "directory" && entry.name.startsWith(SICHERUNGS_PRAEFIX)) kandidaten.push(entry.name);
-  if (!kandidaten.length) throw new Error("In diesem Ordner liegt kein Backup (Vollsicherung_Manifest.json odes Backups_Verschluesselt.json fehlt). Bitte den Ordner „Familienakte_Vollsicherung_…“ wählen.");
-  kandidaten.sort();
-  const name = kandidaten[kandidaten.length - 1];
-  const handle = await gewaehlt.getDirectoryHandle(name);
+  // Ein Arbeitsplatz (Klaus 03.12.2026): man wählt nur den Speicher – gesucht wird dort und im festen Ordner „Familienakte_Backup“;
+  // genommen wird das jüngste Backup (der Name trägt die Zeit). Backups anderer Apps tragen einen anderen Namen und bleiben unberührt.
+  const kandidaten: { name: string; eltern: FileSystemDirectoryHandle }[] = [];
+  const sammeln = async (ordner: FileSystemDirectoryHandle) => {
+    for await (const entry of (ordner as DirectoryWithEntries).values()) if (entry.kind === "directory" && entry.name.startsWith(SICHERUNGS_PRAEFIX)) kandidaten.push({ name: entry.name, eltern: ordner });
+  };
+  await sammeln(gewaehlt);
+  if (gewaehlt.name !== BACKUP_ORDNER) {
+    let fest: FileSystemDirectoryHandle | null = null;
+    try { fest = await gewaehlt.getDirectoryHandle(BACKUP_ORDNER); } catch { /* kein fester Backup-Ordner auf diesem Speicher */ }
+    if (fest) await sammeln(fest);
+  }
+  if (!kandidaten.length) throw new Error("Auf diesem Speicher liegt kein Backup der Familienakte (weder hier noch im Ordner „Familienakte_Backup“). Bitte den Speicher mit dem Backup wählen.");
+  kandidaten.sort((a, b) => a.name.localeCompare(b.name));
+  const { name, eltern } = kandidaten[kandidaten.length - 1];
+  const handle = await eltern.getDirectoryHandle(name);
   const hinweis = kandidaten.length > 1 ? `${kandidaten.length} Sicherungen gefunden, die jüngste wird verwendet.` : "";
   if (await dateiVorhanden(handle, "Vollsicherung_Manifest.json")) return { handle, name, hinweis, verschluesselt: false };
   if (await dateiVorhanden(handle, KOPF_DATEI)) return { handle, name, hinweis, verschluesselt: true };

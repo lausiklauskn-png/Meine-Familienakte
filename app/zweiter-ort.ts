@@ -9,6 +9,7 @@ import { BEHALTEN, MARKE_DATEI, aufraeumen, fingerabdruck, istSicherungsName, je
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { folderPickerSupported, getVaultSummary, readLocalVaultData, sicherungNachpruefen, writeFullFamilyBackup } from "./local-vault";
 import { NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
+import { festerBackupOrdner } from "../lib/backup-ordner";
 import { laufwerkKopfLesen, laufwerkMerken, laufwerkOeffnen, laufwerkTx, laufwerkVergessen, laufwerkVorbereiten, ortMerken, type GemerktesLaufwerk } from "./laufwerk";
 import { programmBeilegen } from "./sicherung-programm";
 import { idbRootDirectory, idbStorageSupported } from "./idb-directory";
@@ -23,6 +24,9 @@ export type ZweiterOrt = {
   laufwerkKennung: string | null;
   letzte: Letzte; letzteGelungen: Letzte;
   geraet: { letzte: Letzte } | null;
+  /** Ein Arbeitsplatz (Klaus 03.12.2026): Backups gehen in den festen Ordner „Familienakte_Backup“ auf dem gewählten Speicher.
+   *  Nur bei Einrichtungen ab dieser Fassung; ältere sichern weiter direkt in den gewählten Ordner (ihre Sicherungen liegen dort). */
+  fest?: boolean;
 };
 const SCHLUESSEL = "zweiter-ort-einstellung";
 let sitzungsHandle: FileSystemDirectoryHandle | null = null;
@@ -66,7 +70,7 @@ export async function zweiterOrtEinrichten(a: { handle: FileSystemDirectoryHandl
   }
   const ort = await ortMerken(a.handle, HANDLE); sitzungsHandle = istNativerOrdner(a.handle) ? null : a.handle;
   const z: ZweiterOrt = { kennung, name: a.handle.name, ort, angelegt: new Date().toISOString(), verschluesselt, modus: a.modus, kopf, schluessel,
-    laufwerkKennung: null, letzte: null, letzteGelungen: null, geraet: alt?.geraet || null };
+    laufwerkKennung: null, letzte: null, letzteGelungen: null, geraet: alt?.geraet || null, fest: true };
   let synchronHinweis = "";
   if (a.modus === "synchron") synchronHinweis = await synchronAnschliessen(z, a.handle, a.passwort!, a.appVersion);
   if (alt?.laufwerkKennung && alt.laufwerkKennung !== z.laufwerkKennung) await laufwerkVergessen(alt.laufwerkKennung).catch(() => undefined);
@@ -159,7 +163,8 @@ async function entfernen(ordner: FileSystemDirectoryHandle, name: string, kennun
   if (istNativerOrdner(ordner)) {
     const p = ordnerPlugin() as (ReturnType<typeof ordnerPlugin> & { sicherungEntfernen?: (a: { token: string; pfad: string; kennung: string }) => Promise<unknown> }) | null;
     if (!p?.sicherungEntfernen) throw new Error("Diese App-Fassung kann ältere Sicherungen noch nicht aufräumen (bitte aktualisieren).");
-    await p.sicherungEntfernen({ token: (ordner as unknown as NativerOrdner).token, pfad: name, kennung });
+    const basis = (ordner as unknown as NativerOrdner).pfad; // fester Backup-Ordner (03.12.2026): Pfad vom gewählten Speicher aus
+    await p.sicherungEntfernen({ token: (ordner as unknown as NativerOrdner).token, pfad: basis ? `${basis}/${name}` : name, kennung });
     return;
   }
   await (ordner as FileSystemDirectoryHandle & { removeEntry: (n: string, o?: { recursive?: boolean }) => Promise<void> }).removeEntry(name, { recursive: true });
@@ -186,6 +191,8 @@ async function sicherungAn(ziel: Ziel, ordner: FileSystemDirectoryHandle, z: Zwe
   } catch (e) { return { ok: false, entfernt: 0, grund: ordnerFehlerText(e) }; }
 }
 
+/** Fester Backup-Ordner nur bei Einrichtungen ab 03.12.2026 (`fest`). */
+const festOderSo = async (handle: FileSystemDirectoryHandle, z: ZweiterOrt) => z.fest ? festerBackupOrdner(handle) : handle;
 let laeuft = false;
 /** Jetzt sichern (Knopf) oder von selbst (`auto`: nur wenn fällig, Browser ohne Erlaubnisfrage). */
 export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVersion: string, o: { auto: boolean; ohne?: ReadonlySet<string> }): Promise<LaufErgebnis | null> {
@@ -200,7 +207,7 @@ export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVers
     const schluessel = z.verschluesselt && z.schluessel ? await schluesselImportieren(z.schluessel) : null;
     if (z.verschluesselt && !schluessel) throw new Error("Der Schlüssel der Sicherung fehlt auf diesem Gerät. Bitte den zweiten Ort neu einrichten.");
     const handle = await ortOeffnen(z, !o.auto);
-    const zweit: LaufErgebnis["zweit"] = handle ? await sicherungAn("zweit", handle, z, akte, appVersion, schluessel, o.ohne)
+    const zweit: LaufErgebnis["zweit"] = handle ? await festOderSo(handle, z).then((ziel) => sicherungAn("zweit", ziel, z, akte, appVersion, schluessel, o.ohne), (e) => ({ ok: false, entfernt: 0, grund: ordnerFehlerText(e) }))
       : { ok: false, entfernt: 0, nichtErreichbar: true, grund: `„${z.name}“ ist gerade nicht erreichbar (Stick, SD-Karte oder Netz nicht da, oder die Freigabe fehlt). Die Sicherung auf dem Gerät läuft trotzdem.` };
     const go = await geraeteOrdner().catch(() => null);
     const geraet: LaufErgebnis["geraet"] = go ? await sicherungAn("geraet", go, z, akte, appVersion, schluessel, o.ohne) : { ok: false, entfernt: 0, grund: "Kein App-Speicher für Sicherungen auf diesem Gerät." };

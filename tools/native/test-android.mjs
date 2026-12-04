@@ -31,6 +31,18 @@ check("Plugin-Namen passen zum Klebstoff (ProNetwork, ProSpeech, FamilienakteSha
 check("Klebstoff liegt im Paket und ist in index.html eingebunden", existsSync(path.join(root, "public/native/familienakte-android.js")) && read("index.html").includes("native/familienakte-android.js") && read("index.html").includes("native/native-network.js"));
 check("Klebstoff läuft nur in der App (isNativePlatform)", read("public/native/familienakte-android.js").includes("isNativePlatform"));
 check("Startsymbole in allen Dichten", ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"].every((d) => existsSync(path.join(root, `android/app/src/main/res/mipmap-${d}/ic_launcher.png`))));
+// Ein Arbeitsplatz (Klaus 03.12.2026, Befund Private Brain Pro 1.0.67): keine Ordnerfreigabe zurückgeben, die ein anderer Teil benutzt.
+const javaOrdner = "android/app/src/main/java/de/familyprojekt/familienakte";
+const freigabeStellen = readdirSync(path.join(root, javaOrdner)).filter((n) => n.endsWith(".java")).flatMap((n) => {
+  const zeilen = read(`${javaOrdner}/${n}`).split("\n");
+  return zeilen.map((z, i) => ({ n, i, z })).filter((x) => x.z.includes("releasePersistableUriPermission"));
+});
+check("Freigaben: jede Rückgabe einer Ordnerfreigabe prüft vorher Freigaben.inGebrauch (Tresor, Modellablage, Backup, Festplatte, Eingang)",
+  freigabeStellen.length > 0 && freigabeStellen.every((x) => x.n === "Freigaben.java" ? read(`${javaOrdner}/Freigaben.java`).includes("inGebrauch(c, uri, ausser)) return false") : x.z.includes("Freigaben.inGebrauch(")),
+  freigabeStellen.filter((x) => x.n !== "Freigaben.java" && !x.z.includes("Freigaben.inGebrauch(")).map((x) => `${x.n}:${x.i + 1}`).join(", "));
+check("Freigaben: Tresor gibt nur über Freigaben zurück und schont vorher Freigegebenes; gemerkte Ordner werden eingetragen",
+  read(`${javaOrdner}/FamilienakteTresorPlugin.java`).includes("Freigaben.freigebenWennFrei(") && read(`${javaOrdner}/FamilienakteTresorPlugin.java`).includes("schonFreigegeben.contains(uri)")
+  && (read(`${javaOrdner}/FamilienakteOrdnerPlugin.java`).match(/Freigaben\.merken\(/g) || []).length >= 2);
 const kalJava = read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteKalenderPlugin.java");
 check("Kalender: Plugin FamilienakteKalender registriert, Rechte READ/WRITE_CALENDAR im Manifest und erst beim Verbinden erfragt", main.includes("registerPlugin(FamilienakteKalenderPlugin.class)") && kalJava.includes('name = "FamilienakteKalender"') && manifest.includes("android.permission.READ_CALENDAR") && manifest.includes("android.permission.WRITE_CALENDAR") && kalJava.includes('requestPermissionForAlias("kalender"'));
 check("Kalender: nur eigene Einträge über ihre Nummer, Erinnerungen über Reminders, keine Abfrage fremder Termine", kalJava.includes("CalendarContract.Reminders.CONTENT_URI") && kalJava.includes("withAppendedId(CalendarContract.Events.CONTENT_URI") && !/query\(CalendarContract\.Events\.CONTENT_URI/.test(kalJava));

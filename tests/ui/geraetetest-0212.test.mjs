@@ -65,17 +65,17 @@ try {
   await step("Backup: Ordnername in Ortszeit; Ordner gemerkt – die zweite fragt nicht noch einmal", async () => {
     await page.evaluate(() => { window.__ordner.angesteckt = true; });
     await vollsicherungStarten(page, "lesbar");
-    await page.waitForFunction(() => [...window.__ordner.ordner].some((o) => /\|Familienakte_Vollsicherung_[^/]+$/.test(o)), null, { timeout: 120000 });
+    await page.waitForFunction(() => [...window.__ordner.ordner].some((o) => /\|Familienakte_Backup\/Familienakte_Vollsicherung_[^/]+$/.test(o)), null, { timeout: 120000 });
     await page.locator("[data-sicherungsziel] strong").waitFor({ timeout: 30000 });
     await page.waitForFunction(() => !document.querySelector("button[disabled]")?.textContent?.includes("Backup erstellen"), null, { timeout: 120000 });
-    const s1 = await page.evaluate(() => ({ namen: [...window.__ordner.ordner].map((o) => o.split("|")[1]).filter((p) => /^Familienakte_Vollsicherung_[^/]+$/.test(p)), gewaehlt: window.__ordner.gewaehlt.length, token: window.__ordner.letzter }));
+    const s1 = await page.evaluate(() => ({ namen: [...window.__ordner.ordner].map((o) => o.split("|")[1]).filter((p) => /^Familienakte_Backup\/Familienakte_Vollsicherung_[^/]+$/.test(p)), gewaehlt: window.__ordner.gewaehlt.length, token: window.__ordner.letzter }));
     const jetzt = new Date(), z = (n) => String(n).padStart(2, "0");
     const tag = `${jetzt.getFullYear()}-${z(jetzt.getMonth() + 1)}-${z(jetzt.getDate())}`;
-    soll(s1.namen.length === 1 && new RegExp(`^Familienakte_Vollsicherung_${tag}_\\d\\d-\\d\\d$`).test(s1.namen[0]), s1);
+    soll(s1.namen.length === 1 && new RegExp(`^Familienakte_Backup/Familienakte_Vollsicherung_${tag}_\\d\\d-\\d\\d$`).test(s1.namen[0]), s1);
     await page.evaluate((t) => { window.__ordner.festerToken = t; }, s1.token);
     await page.waitForTimeout(61000 - (Date.now() % 60000)); // nächste Minute: sonst hängt der Name „_2“ an (eigener Fall)
     await vollsicherungStarten(page, "lesbar");
-    await page.waitForFunction(() => [...window.__ordner.ordner].filter((o) => /\|Familienakte_Vollsicherung_[^/]+$/.test(o)).length === 2, null, { timeout: 120000 });
+    await page.waitForFunction(() => [...window.__ordner.ordner].filter((o) => /\|Familienakte_Backup\/Familienakte_Vollsicherung_[^/]+$/.test(o)).length === 2, null, { timeout: 120000 });
     const g2 = await page.evaluate(() => window.__ordner.gewaehlt.length);
     return soll(g2 === s1.gewaehlt, { vorher: s1.gewaehlt, nachher: g2 }) && `${s1.namen[0]} · zweite Sicherung ohne Ordnerwahl`;
   });

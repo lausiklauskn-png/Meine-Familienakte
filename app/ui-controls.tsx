@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CircleHelp, Mic, MicOff, Search, X } from "lucide-react";
+import { Info, Mic, MicOff, Search, X } from "lucide-react";
 import { createDictationSession, microphoneBlockedReason, speechConstructor, type SpeechBrowser } from "../lib/browser-dictation";
 import { EREIGNIS as SR_EREIGNIS, geraetAktiv, mikro, srStandEinmal, whisperKonstruktor } from "./spracherkennung";
 import { ANDROID_EREIGNIS, androidAktiv, androidKonstruktor } from "./android-erkennung";
@@ -74,7 +74,8 @@ export function InfoPopover({ text, label = "Weitere Informationen", ziel, mehr 
   }, [open, text]);
   const fenster = open ? <span ref={panelRef} id={`${id}-panel`} className="start-info-panel info-angeheftet" role="note" style={lage}><strong>Hinweis</strong><HinweisText text={text}/>{mehr && <span className="hinweis-mehr" data-hinweis-mehr>{mehr}</span>}{ziel && <button type="button" className="text-link hinweis-ziel" onClick={(event) => { event.stopPropagation(); setOpen(false); ziel.los(); }} data-hinweis-ziel>{ziel.text || "Hingehen"} ›</button>}<button type="button" className="info-close" aria-label="Hinweis schließen" onClick={(event) => { event.stopPropagation(); setOpen(false); triggerRef.current?.focus(); }}><X size={16}/></button></span> : null;
   return <span ref={rootRef} className={`start-info-popover ${open ? "open" : ""}`}>
-    <button ref={triggerRef} type="button" className="start-info-trigger" aria-label={label} title={label} aria-expanded={open} aria-controls={`${id}-panel`} onClick={(event) => { event.stopPropagation(); if (!open) window.dispatchEvent(new CustomEvent("family-info-open", { detail: id })); setOpen(!open); }}><CircleHelp size={18}/></button>
+    {/* Ein Arbeitsplatz (Klaus 03.12.2026, Rückmeldung zu Private Brain Pro 1.0.67): Erklärtexte hinter einem ⓘ (i im Kreis). */}
+    <button ref={triggerRef} type="button" className="start-info-trigger" aria-label={label} title={label} aria-expanded={open} aria-controls={`${id}-panel`} onClick={(event) => { event.stopPropagation(); if (!open) window.dispatchEvent(new CustomEvent("family-info-open", { detail: id })); setOpen(!open); }}><Info size={18}/></button>
     {fenster && (typeof document !== "undefined" ? createPortal(fenster, document.body) : fenster)}
   </span>;
 }

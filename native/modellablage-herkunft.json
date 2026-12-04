@@ -3,7 +3,7 @@
  "datei": "paket/android/ModellAblagePlugin.java.vorlage",
  "commit": "76326c51eb15a399fcef3fbc56d195ddc83f270c",
  "vorlage": "f4c0ebc3378d11a2f65fc64d7084d7e8a5caac15eb2690e478f7c9611905c71b",
- "ergebnis": "fa78486a68b07fc2cd1aeb02d862efd51f9c63a0e6e9a5bf271df86524014635",
- "stand": "2026-11-30",
+ "ergebnis": "a29524fcec9d0bf697d1bd12106f2c2692972dbc541ce64e277639d1d0f3f279",
+ "stand": "2026-12-04",
  "hinweis": "erzeugt von tools/native/modellablage-plugin.mjs; Abweichungen dort benannt"
 }

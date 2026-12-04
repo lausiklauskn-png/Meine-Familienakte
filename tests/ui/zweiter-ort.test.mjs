@@ -21,9 +21,11 @@ try {
   const karte = page.locator("[data-zweiter-ort]");
   // Eigene Sicherungen je Speicher: R = gewählter Ordner, G = App-Ordner „sicherungen“.
   const stand = () => page.evaluate(() => {
-    const S = window.__ordner, liste = (r) => [...S.ordner].filter((o) => o.startsWith(r + "|") && /^[RG]\|Familienakte_Vollsicherung_[^/]+$/.test(o)).map((o) => o.slice(2)).sort();
+    const S = window.__ordner, liste = (r) => [...S.ordner].filter((o) => o.startsWith(r + "|") && /^[RG]\|(Familienakte_Backup\/)?Familienakte_Vollsicherung_[^/]+$/.test(o)).map((o) => o.slice(2)).sort();
     const marke = (r, n) => { const u = S.dateien.get(`${r}|${n}/Zweiter_Ort.json`); return u ? JSON.parse(new TextDecoder().decode(u)) : null; };
-    return { R: liste("R"), G: liste("G"), erstelltR: liste("R").map((n) => marke("R", n)?.erstellt || null), fertigR: liste("R").map((n) => marke("R", n)?.fertig), apk: liste("R").filter((n) => [...S.dateien.keys()].some((d) => d.startsWith(`R|${n}/Familienakte-Pro-`))).length, fremd: S.dateien.has("R|Fotos/urlaub.jpg") && S.ordner.has("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") };
+    return { R: liste("R"), G: liste("G"), erstelltR: liste("R").map((n) => marke("R", n)?.erstellt || null), fertigR: liste("R").map((n) => marke("R", n)?.fertig), apk: liste("R").filter((n) => [...S.dateien.keys()].some((d) => d.startsWith(`R|${n}/Familienakte-Pro-`))).length, fremd: S.dateien.has("R|Fotos/urlaub.jpg") && S.ordner.has("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && S.ordner.has("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z"),
+      // Ein Arbeitsplatz (03.12.2026): neue Sicherungen am zweiten Ort liegen im festen Ordner „Familienakte_Backup“.
+      fest: liste("R").filter((n) => !/_20(19|20)-/.test(n)).every((n) => n.startsWith("Familienakte_Backup/")) };
   });
   const meldung = async () => (await page.locator("[aria-live], .notice").allInnerTexts()).join(" ").replace(/\s+/g, " ");
   const warteMeldung = (re) => page.waitForFunction((q) => new RegExp(q).test(document.body.innerText), re.source, { timeout: 60000 });
@@ -44,14 +46,14 @@ try {
     await page.locator("text=Notfallblatt").first().waitFor({ timeout: 30000 });
     await warteMeldung(/erstellt und geprüft/);
     const s = await stand();
-    return soll(s.R.length === 1 && s.G.length === 1 && s.fertigR[0] === true && s.apk === 1 && /_verschluesselt$/.test(s.R[0]), s) && `dort ${s.R[0]}, Gerät ${s.G[0]}, APK daneben`;
+    return soll(s.R.length === 1 && s.G.length === 1 && s.fertigR[0] === true && s.apk === 1 && /_verschluesselt$/.test(s.R[0]) && s.fest && s.R[0].startsWith("Familienakte_Backup/"), s) && `dort ${s.R[0]}, Gerät ${s.G[0]}, APK daneben`;
   });
   await step("Notfallblatt schließt erst nach dem Haken", async () => {
     const blatt = page.locator("[data-notfallblatt]");
     await blatt.locator("[data-notfall-bestaetigung] input").check(); await blatt.locator("[data-notfall-fertig]").click();
     await blatt.waitFor({ state: "detached" }); return true;
   });
-  await page.evaluate(() => { const S = window.__ordner, u = new TextEncoder().encode("fremd"); S.ordner.add("R|Fotos"); S.dateien.set("R|Fotos/urlaub.jpg", u); S.ordner.add("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z"); S.dateien.set("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z/Vollsicherung_Manifest.json", u); });
+  await page.evaluate(() => { const S = window.__ordner, u = new TextEncoder().encode("fremd"); S.ordner.add("R|Fotos"); S.dateien.set("R|Fotos/urlaub.jpg", u); S.ordner.add("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z"); S.dateien.set("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z/Vollsicherung_Manifest.json", u); S.ordner.add("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z"); S.dateien.set("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z/Vollsicherung_Manifest.json", u); });
   const jetzt = async () => { await karte.locator("[data-zweiter-ort-jetzt]").click(); await page.waitForFunction(() => document.querySelector("[data-zweiter-ort-jetzt]")?.hasAttribute("disabled"), null, { timeout: 5000 }).catch(() => {}); await page.waitForFunction(() => !document.querySelector("[data-zweiter-ort-jetzt]")?.hasAttribute("disabled"), null, { timeout: 60000 }); await page.waitForTimeout(300); };
   await step("Zweimal „Jetzt sichern“: dort genau eine (neueste), auf dem Gerät zwei; fremde Ordner bleiben", async () => {
     const vorher = await stand(); await jetzt(); await jetzt();
@@ -59,14 +61,14 @@ try {
     // Seit 02.12.2026 heißen Sicherungen nach Ortszeit auf die Minute: zwei in derselben Minute können denselben Namen tragen.
     // Darum wird die eigene Sicherung dort an ihrem Zeitstempel in der Kennungsdatei erkannt, nicht am Namen.
     const alt = vorher.erstelltR.filter(Boolean), neu = s.erstelltR.filter(Boolean);
-    return soll(s.R.length === 2 && s.R.includes("Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && neu.length === 1 && !alt.includes(neu[0]) && s.G.length === 2 && s.fremd, s) && `dort ${s.R.length - 1} eigene + 1 fremde, Gerät ${s.G.length}`;
+    return soll(s.R.length === 3 && s.fest && s.R.includes("Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && neu.length === 1 && !alt.includes(neu[0]) && s.G.length === 2 && s.fremd, s) && `dort ${s.R.length - 2} eigene + 2 fremde, Gerät ${s.G.length}`;
   });
   await step("Gegenprobe Abbruch: scheitert das Schreiben am zweiten Ort, bleibt die alte Sicherung dort heil und es kommt eine Fehlermeldung", async () => {
     const vorher = await stand();
-    await page.evaluate(() => { window.__ordner.fertigScheitert = "R|Familienakte_Vollsicherung_" + new Date().getFullYear(); });
+    await page.evaluate(() => { window.__ordner.fertigScheitert = "R|Familienakte_Backup/Familienakte_Vollsicherung_" + new Date().getFullYear(); });
     await jetzt();
     await page.evaluate(() => { window.__ordner.fertigScheitert = null; });
-    const s = await stand(); const eigeneVorher = vorher.R.filter((n) => !n.startsWith("Familienakte_Vollsicherung_2020"));
+    const s = await stand(); const eigeneVorher = vorher.R.filter((n) => !/_20(19|20)-/.test(n));
     return soll(eigeneVorher.every((n) => s.R.includes(n)) && /Zweiter Ort:/.test(await meldung()), { vorher, s, m: (await meldung()).slice(0, 200) });
   });
   await step("Nicht erreichbar (Stick abgezogen): Satz statt Absturz, die Sicherung auf dem Gerät läuft trotzdem", async () => {
@@ -85,7 +87,7 @@ try {
     await d.locator("[data-passwort]").fill(PW); await d.locator("[data-zweiter-ort-pw-los]").click();
     await page.waitForFunction(() => window.__ordner.dateien.has("R|Familienakte-Abgleich/Familienakte-Laufwerk.json"), null, { timeout: 30000 });
     await page.locator("[data-zweiter-ort-synchron]").waitFor({ timeout: 15000 }).catch(() => {});
-    const r = await page.evaluate(() => { const S = window.__ordner, lies = (k) => JSON.parse(new TextDecoder().decode(S.dateien.get(k))); const lw = lies("R|Familienakte-Abgleich/Familienakte-Laufwerk.json"); const sich = [...S.dateien.keys()].find((k) => /^R\|Familienakte_Vollsicherung_2026[^/]+\/Vollsicherung_Verschluesselt\.json$/.test(k)); return { gleich: lw.kdf.salt === lies(sich).kdf.salt, synchron: document.querySelector("[data-zweiter-ort-synchron]") !== null }; });
+    const r = await page.evaluate(() => { const S = window.__ordner, lies = (k) => JSON.parse(new TextDecoder().decode(S.dateien.get(k))); const lw = lies("R|Familienakte-Abgleich/Familienakte-Laufwerk.json"); const sich = [...S.dateien.keys()].find((k) => /^R\|Familienakte_Backup\/Familienakte_Vollsicherung_2026[^/]+\/Vollsicherung_Verschluesselt\.json$/.test(k)); return { gleich: lw.kdf.salt === lies(sich).kdf.salt, synchron: document.querySelector("[data-zweiter-ort-synchron]") !== null }; });
     return soll(r.gleich && r.synchron, r) && "ein Passwort, ein Notfallblatt für Sicherung und Abgleich";
   });
   await step("Gegenprobe: falsches Passwort für „Synchron halten“ wird abgelehnt, die Wahl springt zurück", async () => {

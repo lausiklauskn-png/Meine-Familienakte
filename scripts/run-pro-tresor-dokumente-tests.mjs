@@ -230,5 +230,73 @@ await probe("Kurzfassung im Inhaltsverzeichnis: Titel · Bereich · Datum und Te
   assert.ok(lang.length <= 1000 && lang.endsWith("…"), "auf 1000 Zeichen gekürzt");
   assert.equal(kf.tresorKurzfassung({ originalName: "Arztbrief.pdf", category: "Korrespondenz", textAuszug: "Befund" }), "Arztbrief · Korrespondenz", "Gesundheitswort im Titel schützt auch außerhalb des Bereichs");
 });
+// ---------- Ein Arbeitsplatz, zwei Fragen (Klaus 03.12.2026) ----------
+await probe("Umzug in den Tresor: kopieren, zurücklesen, erst dann umstellen; alte Datei bleibt, Kaputtes bleibt am alten Ort", async () => {
+  const f = fs();
+  const a = await vault.saveLocalDocument(f.root, datei(), eingabe);
+  const b = await vault.saveLocalDocument(f.root, new File(["Zweiter erfundener Brief"], "Zweiter.txt", { type: "text/plain" }), eingabe);
+  f.root.find(b.storedPath).bytes = Buffer.from("verändert"); // Quelle passt nicht mehr zum Register
+  assert.equal(vault.ausserhalbDesTresors((await readIndex(f.root)).documents).length, 2);
+  const stand = [];
+  const r = await vault.originaleInTresorUmziehen(f.root, "tresor-a", (n, g) => stand.push([n, g]));
+  assert.equal(r.kopiert, 1); assert.equal(r.fehler.length, 1); assert.match(r.fehler[0], /stimmt nicht mit dem Aktenregister/); assert.equal(r.uebrig, 1);
+  const docs = (await readIndex(f.root)).documents;
+  assert.match(docs.find((d) => d.id === a.id).storedPath, /^pro-tresor:\/\/tresor-a\//);
+  assert.equal(docs.find((d) => d.id === b.id).storedPath, b.storedPath, "nicht geprüft kopiert → unverändert");
+  assert.ok(f.root.find(a.storedPath), "alte Datei bleibt im bisherigen Aktenordner");
+  assert.equal(await (await vault.readLocalDocumentFile(f.root, a.id)).text(), await datei().text());
+  assert.equal(await vault.readProDocumentVault(f.root), "tresor-a", "neue Originale gehen künftig in den Tresor");
+  assert.deepEqual(stand.at(-1), [2, 2], "Fortschritt bis zum Ende");
+});
+await probe("Umzug in den Tresor: stimmt das Zurückgelesene nicht, wird nichts umgestellt (Gegenprobe)", async () => {
+  const f = fs(); const a = await vault.saveLocalDocument(f.root, datei(), eingabe);
+  nativ.kaputt = true;
+  const r = await vault.originaleInTresorUmziehen(f.root, "tresor-a");
+  assert.equal(r.kopiert, 0); assert.equal(r.fehler.length, 1); assert.match(r.fehler[0], /stimmt nicht/);
+  assert.equal((await readIndex(f.root)).documents[0].storedPath, a.storedPath);
+});
+await probe("Umzug in den Tresor: gesperrt oder fremder Tresor ändert nichts", async () => {
+  const f = fs(); const a = await vault.saveLocalDocument(f.root, datei(), eingabe);
+  nativ.status = "gesperrt";
+  await assert.rejects(() => vault.originaleInTresorUmziehen(f.root, "tresor-a"), /entsperren/);
+  nativ.status = "offen";
+  await assert.rejects(() => vault.originaleInTresorUmziehen(f.root, "tresor-b"), /entsperren/);
+  assert.equal((await readIndex(f.root)).documents[0].storedPath, a.storedPath); assert.equal(nativ.aufrufe, 0);
+});
+await probe("Backup: nur Speicher wählen – fester Ordner „Familienakte_Backup“, Einlesen findet das jüngste darin", async () => {
+  const { festerBackupOrdner, BACKUP_ORDNER, zielAnzeige } = await import("../lib/backup-ordner.ts");
+  assert.equal(BACKUP_ORDNER, "Familienakte_Backup");
+  const f = fs(); await vault.saveLocalDocument(f.root, datei(), eingabe);
+  const ssd = fs("Erfundene SSD");
+  const fest = await festerBackupOrdner(ssd.root);
+  assert.equal(fest.name, "Familienakte_Backup"); assert.equal(await festerBackupOrdner(fest), fest, "gewählter Backup-Ordner bleibt er selbst");
+  assert.equal(zielAnzeige({ name: "Erfundene SSD", ort: null, seit: "" }), "Erfundene SSD › Familienakte_Backup");
+  const alt = await vault.writeFullFamilyBackup({ source: f.root, destination: ssd.root, appVersion: "2.28.97", createdAt: "2026-12-01T10:00:00.000Z" });
+  const neu = await vault.writeFullFamilyBackup({ source: f.root, destination: fest, appVersion: "2.28.97", createdAt: "2026-12-03T10:00:00.000Z" });
+  assert.ok(ssd.root.find(`Familienakte_Backup/${neu.folderName}`), "Backup liegt im festen Ordner");
+  const art = await vault.sicherungArt(ssd.root);
+  assert.equal(art.name, neu.folderName, "jüngstes Backup – auch wenn es im festen Ordner liegt");
+  assert.notEqual(art.name, alt.folderName);
+  assert.equal((await vault.sicherungArt(fest)).name, neu.folderName, "auch den festen Ordner selbst wählen geht");
+  const probe = await vault.sicherungProben(ssd.root, fs("Leer").root);
+  assert.ok(probe.ok, probe.fehler.join(" · "));
+  await assert.rejects(() => vault.sicherungArt(fs("Leere Karte").root), /kein Backup der Familienakte/);
+});
+await probe("Einlesen ergänzt nur: dasselbe Backup zweimal, gleiche Datei unter anderer Kennung – keine Doppelung", async () => {
+  const quelle = fs(); await vault.saveLocalDocument(quelle.root, datei(), eingabe);
+  await vault.saveLocalDocument(quelle.root, new File(["Noch ein erfundener Brief"], "Noch.txt", { type: "text/plain" }), eingabe);
+  const karte = fs("Erfundene Karte");
+  const { festerBackupOrdner } = await import("../lib/backup-ordner.ts");
+  await vault.writeFullFamilyBackup({ source: quelle.root, destination: await festerBackupOrdner(karte.root), appVersion: "2.28.97" });
+  const ziel = fs("Anderes Gerät");
+  await vault.saveLocalDocument(ziel.root, datei(), { ...eingabe, allowDuplicate: true }); // dieselbe Datei, eigene Kennung
+  for (let i = 0; i < 2; i++) {
+    const r = await vault.sicherungEinlesen(karte.root, ziel.root);
+    assert.equal(r.ok, true);
+  }
+  const docs = (await readIndex(ziel.root)).documents;
+  assert.equal(docs.length, 2, `zwei verschiedene Dateien, keine Doppelung (ist ${docs.length})`);
+  assert.equal(new Set(docs.map((d) => d.checksum)).size, 2);
+});
 console.log(`Pro-Tresor Dokumente: ${gruen} grün · ${rot} rot`);
 process.exitCode = rot ? 1 : 0;

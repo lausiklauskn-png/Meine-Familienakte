@@ -30,3 +30,5 @@ export async function sicherungszielOeffnen(): Promise<FileSystemDirectoryHandle
   }
   return gemerktenOrdnerOeffnen(KENNUNG).catch(() => null);
 }
+
+export { BACKUP_ORDNER, festerBackupOrdner, SPEICHER_HINWEIS, zielAnzeige } from "../lib/backup-ordner";

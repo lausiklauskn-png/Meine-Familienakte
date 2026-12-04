@@ -89,6 +89,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             Uri baum = baeume.get(call.getString("token", ""));
             if (baum == null) throw new IOException("FA_ORDNER_NICHT_ERREICHBAR");
             getContext().getContentResolver().takePersistableUriPermission(baum, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            Freigaben.merken(getContext(), baum.toString()); // Ein Arbeitsplatz: Tresor und Modellablage geben diesen Ort nie zurück
             return new JSObject().put("ort", baum.toString());
         });
     }
@@ -106,6 +107,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         arbeit(call, () -> {
             Uri baum = Uri.parse(call.getString("ort", ""));
             if (!freigegeben(baum)) return new JSObject().put("erreichbar", false).put("grund", "FA_FREIGABE_FEHLT");
+            Freigaben.merken(getContext(), baum.toString()); // vor 03.12.2026 gemerkte Orte nachtragen
             try {
                 SafAblage a = new SafAblage(getContext().getContentResolver(), baum); a.liste("");
                 String token = UUID.randomUUID().toString(); ordner.put(token, a); baeume.put(token, baum);
@@ -206,7 +208,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             return new JSObject().put("ok", true).put("entfernt", n);
         });
     }
-    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?");
+    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("(Familienakte_Backup/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner
     static final String MARKE = "Zweiter_Ort.json";
     private static int baumLoeschen(Ablage a, String pfad, int tiefe) throws IOException {
         if (tiefe > 12) throw new IOException("FA_NICHT_ERLAUBT");

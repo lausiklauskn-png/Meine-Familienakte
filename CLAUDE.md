@@ -5,6 +5,27 @@ Sie enthält nur den aktuellen Stand und die festen Regeln. Ältere Briefe und Z
 `docs/briefe-archiv/` (Klaus 2026-11-04: archivieren statt löschen); die Veröffentlichungsnachweise in
 `docs/VEROEFFENTLICHUNG-<fassung>.json`.
 
+**Feste Regel „Ein Arbeitsplatz, zwei Fragen“ (Klaus 03.12.2026, gilt für alle Pro-Apps; Plan und Kette im Repo Privat-Brain-Pro
+`docs/PLAN_2026-12-03_EIN-ARBEITSPLATZ-ZWEI-FRAGEN.md`, `docs/KETTE_2026-12-03_EIN-ARBEITSPLATZ.md`):** Ein Gerät, ein Arbeitsplatz. Jede Kopie
+auf einem anderen Datenträger. Von Gerät zu Gerät über das Backup. Der Nutzer wählt nur den **Speicher**, nie einen Ordner.
+„Wo arbeitest du?“ → Tresor einrichten (die App findet `Family-Projekt`/`Family_Projekt_de` am Inhalt oder legt ihn an); die Akte schreibt
+ihre Originale nur in ihren Unterordner, das Fach „Familienakte“ (Register und kleine Arbeitsstände bleiben im Aktenordner der App).
+„Wohin sicherst du?“ → fester Ordner **`Familienakte_Backup`** auf dem gewählten Speicher (`lib/backup-ordner.ts`); Backup, Auto-Backup
+(zweiter Ort, nur Einrichtungen ab jetzt: `fest`) und Einlesen gehen dorthin; Einlesen nimmt das jüngste Backup dort oder direkt im
+gewählten Ordner (`sicherungFinden`) und **ergänzt nur** (gleiche Kennung bzw. gleiche Prüfsumme = derselbe Eintrag, `lib/abgleich.ts`).
+Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePersistableUriPermission` ohne `Freigaben.inGebrauch`
+(`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
+jetzt das i im Kreis), keine Kästen im Kasten.
+
+**Ein Arbeitsplatz (04.12.2026, Welle B der Kette, PR #297; nicht ausgegeben, Fassung nicht erhöht; Abschluss `docs/BRIEF_ABSCHLUSS_2026-12-04_EIN-ARBEITSPLATZ.md`):**
+„In den Tresor umziehen“ an der Karte „Gemeinsamer Pro-Tresor“ (`originaleInTresorUmziehen` in `app/local-vault.ts`: kopieren, zurücklesen
+per Prüfsumme, erst dann EIN Register-Schreiben; Kaputtes bleibt am alten Ort; alte Dateien bleiben liegen) · Backup nur Speicher, fester
+Ordner `Familienakte_Backup` (Android/Windows-Löschbefehl des zweiten Orts erlaubt `Familienakte_Backup/…`) · Fehler aus Private Brain Pro
+1.0.67 gefunden und behoben: Tresor-Wahl und Modellablage gaben Freigaben zurück, die Backup/Modellablage/Tresor am selben Ordner brauchten
+(`Freigaben.java`; Modellablage über benannte Abweichung 4 in `tools/native/modellablage-plugin.mjs`). Proben: `run-pro-tresor-dokumente-tests`
++5, UI `ein-arbeitsplatz` 8 (neu), `check:android` +2, JUnit `FreigabenTest`; angepasst `vollsicherung`, `sicherung-verschluesselt`,
+`geraetetest-0212`, `geraetetest-0312`, `zweiter-ort`. Am Gerät ungeprüft.
+
 **Kalender einlesen, beide Repos (03.12.2026 spät, Sitzungsbrief der Privaten Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINLESEN-BEIDE-REPOS.md`) → Fassung 2.28.98 (PR #296):**
 **Doppelte Termine:** Kern `lib/kalender-doppelte.ts` (gleich = gleiche Herkunft beim Anbieter oder Titel ohne Groß/Leerzeichen + Tag + Uhrzeit; behalten ab Werk der ältere,
 er bekommt Notiz/Farbe/Erinnerungen/Herkunft). Holen (`einlesePlan` Schritt `doppelt`) legt Vorhandenes nicht neu an. **Backup einlesen/Festplatte/Paket:** Klaus fand Doppelte in der
