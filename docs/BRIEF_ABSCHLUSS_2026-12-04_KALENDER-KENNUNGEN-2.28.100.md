@@ -23,13 +23,16 @@ Auftrag: Brief im Repo Private-Akte `docs/BRIEF_SITZUNG_2026-12-05_KALENDER-BEID
     Nummer ihrer Art, Verknüpfungen werden für den neuen Eintrag kopiert (welche zu wem gehörte, ist nicht mehr zu erkennen), Protokoll „Doppelte Kennung getrennt“.
     Gleiche Datei → gleiches Ergebnis; gespeichert wird mit dem nächsten Schreiben.
   - (d) React-Schlüssel der Liste eindeutig (`mitSchluessel`), Sprung zum Eintrag sucht Kennung + Tag.
+- **Nachtrag vor der Ausgabe (Fund Sitzung B):** Tipp auf einen Tag im Monat, dann Ansicht „Tag“ – Kopf zeigte den alten Bezug, Liste den gewählten Tag. Behoben: beim
+  Wechsel der Ansicht richtet sich `bezug` nach dem gewählten Tag (`useLayoutEffect` auf `ansicht`), `tagName` aus `von`. Probe-Schritt dazu (Gegenprobe @ cb8e2a1 rot).
+  Die erste Ausgabe von #301 wurde dafür vor dem Veröffentlichen abgebrochen.
 - **A4 Überfällig abhaken** wirkt wieder (war Punkt A3: der Haken traf den gleichnamigen erledigten Eintrag). Eigene Probe.
 - **A6** Fassung 2.28.100 an allen Stellen, `lib/fassungen.ts`, `lib/app-stand.ts`, `CLAUDE.md`.
 
 ## Proben
 
 - `scripts/run-kennungen-tests.mjs` 4 grün (in `build`/`check`); Gegenprobe mit altem `lib/abgleich.ts`: rot („Zähler deadline steht bei 1, belegt ist FRIST-000004“).
-- UI `kalender-tag-kennung` 9 grün (neu): A1, A2 zweiter Tipp + 2 s, A2 Balken, A2 2 Wochen, A3 Stift, A3 Erledigt, A4 Überfällig, Register eindeutig, Konsole.
+- UI `kalender-tag-kennung` 10 grün (neu): A1, A2 zweiter Tipp + 2 s, A2 Balken, A2 2 Wochen, A3 Stift, A3 Erledigt, A4 Überfällig, Register eindeutig, Konsole.
   Gegenprobe mit altem Stand von `app/mein-kalender.tsx`, `app/local-vault.ts`, `lib/abgleich.ts`: 8 rot (A3-Stift/Erledigt am alten Stand rot als Folgefehler des
   fehlenden Knopfs „Tag“; A4 und Register zeigen den Kennungsfehler direkt: 64 Einträge, 62 Kennungen).
 - Angepasst: `kalender-liste` (7a: „Zeitraum“ statt zweiter Tipp; 7c misst nach „Zeitraum“), `run-abgleich-tests` (Zähler je Art statt „PER“ – die alte Probe hielt den Fehler fest).

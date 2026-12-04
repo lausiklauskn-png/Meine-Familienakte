@@ -67,6 +67,16 @@ try {
     await kal.locator('[data-mk-ansicht-knopf="monat"]').click();
     return soll(vorher === nachher && /24\. Dezember/.test(r.titel) && r.chip === "true", r);
   });
+  await step("Ansicht wechseln: Tipp auf den 18. im Monat, dann „Tag“ – Kopf und Liste zeigen den 18. mit seinem Termin (Fund Sitzung B)", async () => {
+    await kal.locator('[data-mk-tag="2026-12-18"]').first().click();
+    await kal.locator('[data-mk-ansicht-knopf="tag"]').click();
+    const kopf = await kal.locator("[data-mk-monat]").innerText(), titel = await kal.locator("[data-mk-liste-titel]").innerText();
+    const texte = await kal.locator(".mk-zeitraum [data-mk-eintrag] strong").allInnerTexts().catch(() => []);
+    await kal.locator('[data-mk-ansicht-knopf="woche"]').click();
+    const woche = await kal.locator("[data-mk-monat]").innerText();
+    await kal.locator('[data-mk-ansicht-knopf="monat"]').click();
+    return soll(/18\. Dezember/.test(kopf) && /18\. Dezember/.test(titel) && texte.some((t) => /Physiotherapie/.test(t)) && /14\.12\. – 20\.12\./.test(woche), { kopf, titel, texte, woche });
+  });
   await step("A3 Stift am Termin vom 17.12. öffnet genau diesen (nicht den vom 04.12. mit derselben alten Kennung)", async () => {
     await kal.locator('[data-mk-tag="2026-12-17"]').first().click();
     const zeile = kal.locator(".mk-zeitraum [data-mk-eintrag]", { hasText: "Physiotherapie" }).first();

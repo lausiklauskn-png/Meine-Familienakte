@@ -25,7 +25,7 @@ setzte den Tag zurück → jetzt wählt er den Tag darunter (`getippterTag`) · 
 (z. B. beim Holen einer Google-Serie) → Stift/Erledigt trafen den ersten. Kern `lib/kennungen.ts` (`zaehlerNachziehen`, `doppelteKennungenTrennen`: erster behält,
 weitere bekommen die nächste freie Nummer, Verknüpfungen als Kopie für beide, Protokoll „Doppelte Kennung getrennt“); angewendet in `readIndex` (deterministisch,
 gespeichert mit dem nächsten Schreiben) und am Ende von `abgleichAnwenden`. React-Schlüssel eindeutig (`mitSchluessel`). Proben `run-kennungen-tests` 4 (Gegenprobe
-alter Abgleich rot), UI `kalender-tag-kennung` 9 (Gegenprobe alter Stand 8 rot), angepasst `kalender-liste` (7a, 7c), `run-abgleich-tests` (Zähler je Art).
+alter Abgleich rot), UI `kalender-tag-kennung` 10 (Gegenprobe alter Stand rot; Ansichtswechsel nach Fund der Sitzung B), angepasst `kalender-liste` (7a, 7c), `run-abgleich-tests` (Zähler je Art).
 **Offen bei Klaus (Frage 5, nicht gebaut):** am Tag auch erledigte/zurückgestellte und mehrtägige Einträge zeigen (heute ja)? Am Gerät ungeprüft.
 
 **Ein Eingabefenster am Kalender (Klaus 04.12.2026, über die Hauptsitzung; Fassung **2.28.99** mit „Ein Arbeitsplatz“ (#297), PR #299; **veröffentlicht 04.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.99.json`, nicht erneut auslösen; nächste 2.28.100**; Brief für die Private Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINGABE-PRIVATE-AKTE.md`):**

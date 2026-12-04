@@ -82,6 +82,10 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const letzterTagebuch = useMemo(() => { const t = records.filter((r) => isMemoryRecord(r) && r.status !== "archiviert").map((r) => memoryData(r)?.eventAt || "").filter(Boolean).sort().pop(); return t ? new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : ""; }, [records]);
   const [ansicht, setAnsichtRoh] = useState<Ansicht>(ansichtLesen);
   const setAnsicht = (a: Ansicht) => { setAnsichtRoh(a); try { localStorage.setItem(ANSICHT_SPEICHER, a); } catch { /* gilt dann nur jetzt */ } };
+  // Wechsel der Ansicht: der Zeitraum richtet sich nach dem gewählten Tag (sonst zeigte „Tag“ nach einem Tipp im Monat den alten Bezug im Kopf und
+  // den gewählten Tag in der Liste – gefunden von der Sitzung Private Akte, 04.12.2026). Nach dem Bild, vor dem Zeichnen.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { setBezug(tag); }, [ansicht]);
   const [voll, setVoll] = useState(false);
   // Gerätetest 03.12. (Klaus): die Ansichten-Leiste lässt sich mit einem kleinen Pfeil einklappen (gemerkt).
   const [leisteZu, setLeisteZuRoh] = useState(() => { try { return localStorage.getItem("familienakte-kalender-leiste-zu") === "ja"; } catch { return false; } });
@@ -163,7 +167,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
     g.addEventListener("pointermove", zug); g.addEventListener("pointerup", los); g.addEventListener("pointercancel", los);
   };
   const ueberfaellig = alle.filter((e) => !e.fertig && e.bis < heute && !imRaum({ von: e.tag, bis: e.bis, id: "" }, von, bis)); // U15: Versäumtes nicht nur in der Fristenliste
-  const tagName = new Date(`${tag}T00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" });
+  const tagName = new Date(`${von}T00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" });
   const titelText = ansicht === "monat" ? new Date(`${von}T00:00`).toLocaleDateString("de-DE", { month: "long", year: "numeric" })
     : ansicht === "jahr" ? von.slice(0, 4) : ansicht === "tag" ? new Date(`${von}T00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
     : `${kurzTag(von)} – ${kurzTag(bis)} · KW ${kw(von)}${kw(von) !== kw(bis) ? `–${kw(bis)}` : ""}`;
