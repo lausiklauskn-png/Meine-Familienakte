@@ -26,7 +26,7 @@ Ordner `Familienakte_Backup` (Android/Windows-Löschbefehl des zweiten Orts erla
 +5, UI `ein-arbeitsplatz` 8 (neu), `check:android` +2, JUnit `FreigabenTest`; angepasst `vollsicherung`, `sicherung-verschluesselt`,
 `geraetetest-0212`, `geraetetest-0312`, `zweiter-ort`. Am Gerät ungeprüft.
 
-**Kalender einlesen, beide Repos (03.12.2026 spät, Sitzungsbrief der Privaten Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINLESEN-BEIDE-REPOS.md`) → Fassung 2.28.98 (PR #296):**
+**Kalender einlesen, beide Repos (03.12.2026 spät, Sitzungsbrief der Privaten Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINLESEN-BEIDE-REPOS.md`) → Fassung 2.28.98 (PR #296; **veröffentlicht 04.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.98.json`, nicht erneut auslösen; nächste 2.28.99**):**
 **Doppelte Termine:** Kern `lib/kalender-doppelte.ts` (gleich = gleiche Herkunft beim Anbieter oder Titel ohne Groß/Leerzeichen + Tag + Uhrzeit; behalten ab Werk der ältere,
 er bekommt Notiz/Farbe/Erinnerungen/Herkunft). Holen (`einlesePlan` Schritt `doppelt`) legt Vorhandenes nicht neu an. **Backup einlesen/Festplatte/Paket:** Klaus fand Doppelte in der
 Privaten Akte; hier nachgestellt (Backup aus anderer Akte mit demselben Termin → doppelt), behoben in `abgleichAnwenden` → `termineEntdoppeln` (gilt für alle Wege).
