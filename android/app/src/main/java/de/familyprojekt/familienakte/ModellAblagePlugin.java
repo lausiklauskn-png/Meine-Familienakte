@@ -184,7 +184,7 @@ public class ModellAblagePlugin extends Plugin {
         try {
             cr().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             String alt = prefs().getString("baum", null);
-            if (alt != null && !alt.equals(u.toString())) try { cr().releasePersistableUriPermission(Uri.parse(alt), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (Exception e) { }
+            if (alt != null && !alt.equals(u.toString()) && !Freigaben.inGebrauch(getContext(), alt, Freigaben.MODELLABLAGE)) try { cr().releasePersistableUriPermission(Uri.parse(alt), Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (Exception e) { }
             String ort = "";
             try (Cursor c = cr().query(DocumentsContract.buildDocumentUriUsingTree(u, wurzelId(u)), new String[] { Document.COLUMN_DISPLAY_NAME }, null, null, null)) { if (c != null && c.moveToFirst()) ort = c.getString(0); }
             if ("Whisper-Sprachmodelle".equals(ort) || "Bedeutungsmodelle".equals(ort)) { call.reject("Bitte den Ort darüber wählen, nicht den Ordner „" + ort + "“ selbst."); return; }

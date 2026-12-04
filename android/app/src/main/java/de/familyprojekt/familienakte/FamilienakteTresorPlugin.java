@@ -47,11 +47,16 @@ public class FamilienakteTresorPlugin extends Plugin {
         } catch (Exception nichtLesbar) { /* gemerkter Ort bleibt auch ohne Datenträger erkennbar */ }
         return uri;
     }
+    /** Orte, die vor der laufenden Wahl schon dauerhaft freigegeben waren (Backup, Modellablage, Eingangsordner …). */
+    private final java.util.Set<String> schonFreigegeben = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    /** Ein Arbeitsplatz (03.12.2026): nur zurückgeben, was kein anderer Teil der App benutzt (Freigaben.inGebrauch) und was
+     *  nicht schon vor dieser Wahl freigegeben war – sonst verlöre z. B. die Modellablage am selben Ordner den Zugriff. */
     private void ungenutztFreigeben(String uri) {
-        if (uri == null || uri.isEmpty() || uri.equals(prefs().getString("uri", ""))) return;
-        try { getContext().getContentResolver().releasePersistableUriPermission(Uri.parse(uri),
-            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); }
-        catch (SecurityException ignored) { /* keine ungenutzte Freigabe vorhanden */ }
+        if (uri == null || uri.isEmpty() || uri.equals(prefs().getString("uri", "")) || schonFreigegeben.contains(uri)) return;
+        Freigaben.freigebenWennFrei(getContext(), uri, null);
+    }
+    private void vorWahlMerken(Uri baum) {
+        if (Freigaben.schonFreigegeben(getContext(), baum)) schonFreigegeben.add(baum.toString());
     }
     /** Gemerkter Ort: Freigabe (uri) plus Hauptordner darunter (pfad, "" = der freigegebene Ordner selbst). */
     private Ablage ablage(String uri, String pfad) throws IOException {
@@ -105,6 +110,7 @@ public class FamilienakteTresorPlugin extends Plugin {
         String uri = data.getData().toString();
         try {
             int benoetigt = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            vorWahlMerken(data.getData());
             if ((data.getFlags() & benoetigt) != benoetigt) throw new IOException("FA_TRESOR_FREIGABE_FEHLT");
             getContext().getContentResolver().takePersistableUriPermission(data.getData(),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
@@ -193,6 +199,7 @@ public class FamilienakteTresorPlugin extends Plugin {
         String uri = data.getData().toString();
         try {
             int benoetigt = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            vorWahlMerken(data.getData());
             if ((data.getFlags() & benoetigt) != benoetigt) throw new IOException("FA_TRESOR_FREIGABE_FEHLT");
             getContext().getContentResolver().takePersistableUriPermission(data.getData(), benoetigt);
         } catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); return; }

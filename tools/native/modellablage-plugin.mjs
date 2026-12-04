@@ -6,6 +6,9 @@
 //  3. Darum auch KEIN COOP/COEP auf der Hauptseite: die Akte bettet Seiten in Rahmen ein (Workflow PDF, Postfach, Discovery) und öffnet
 //     Anmeldefenster (Kalender); „cross-origin isolated“ hätte diese Wege gefährdet. Folge: Whisper rechnet in der APK auf einem Kern
 //     (am Tab S6 ließ die WebView ohnehin nur einen zu, gemessen im Mixarium).
+//  4. Ein Arbeitsplatz (Klaus 03.12.2026, Befund Private Brain Pro 1.0.67): die Vorlage gibt beim Wechsel die alte Freigabe ohne
+//     Prüfung zurück. Hier nur, wenn kein anderer Teil der Akte denselben Ordner benutzt (Freigaben.inGebrauch: Pro-Tresor, Backup,
+//     zweiter Ort, Festplatte, Eingangsordner). Bedarf an der Vorlage im Mixarium im Abschlussbrief notiert.
 // Aufruf: node tools/native/modellablage-plugin.mjs [--quelle ../Mein-Mixarium] [--stand <commit>]   ·   --pruefen
 import { createHash } from "node:crypto"; import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync } from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
@@ -36,6 +39,9 @@ export function erzeugen(vorlage) {
     }
 
 ${k}`);
+  const frei = "            if (alt != null && !alt.equals(u.toString())) try { cr().releasePersistableUriPermission(";
+  if (!s.includes(frei)) throw new Error("Vorlage hat sich geändert: Rückgabe der alten Freigabe nicht gefunden");
+  s = s.replace(frei, "            if (alt != null && !alt.equals(u.toString()) && !Freigaben.inGebrauch(getContext(), alt, Freigaben.MODELLABLAGE)) try { cr().releasePersistableUriPermission(");
   return s;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
