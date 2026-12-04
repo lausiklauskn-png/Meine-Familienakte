@@ -33,10 +33,11 @@ try {
     await p.locator("[data-kl-zuruecksetzen]").click();
     return soll(ohne && (await oben(p)).join() === "erinnerung,kalender,ablegen,post,netz,schrift,discovery", await oben(p));
   });
-  await step("Ein Tipp auf einen Knopf im Menü tut, was er tut (Tagebuch öffnet das Tagebuch)", async () => {
+  await step("Ein Tipp auf einen Knopf im Menü tut, was er tut (Tagebuch öffnet das Eingabefenster als Tagebuch, 04.12.)", async () => {
     if ((await p.locator("[data-kopf-auf]").getAttribute("aria-expanded")) !== "true") await p.locator("[data-kopf-auf]").click();
     await p.locator('[data-kl-knopf="tagebuch"]').click();
-    await p.waitForFunction(() => location.hash === "#memory", null, { timeout: 8000 }); return true;
+    await p.waitForFunction(() => document.querySelector("[data-notiz-fenster] [data-notiz-art]")?.getAttribute("data-notiz-art") === "tagebuch", null, { timeout: 8000 });
+    await p.locator("[data-notiz-schliessen]").click(); return true;
   });
   await step("Browser: keine Seitenfehler", async () => soll(!errors.filter((e) => !/Failed to load resource/.test(e)).length, errors));
   await ctx.close();

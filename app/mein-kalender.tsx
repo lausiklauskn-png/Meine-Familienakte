@@ -1,4 +1,5 @@
 import { hierZumZiel } from "./sprung";
+import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { BookOpen, CalendarDays, Copy, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize2, Minimize2, NotebookPen, Plus, RotateCcw, X } from "lucide-react";
 import { isMemoryRecord, memoryData } from "../lib/family-memory";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -219,8 +220,8 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const zurueck = ansicht === "monat" ? "Voriger Monat" : "Zurück", weiter = ansicht === "monat" ? "Nächster Monat" : "Weiter";
   return <section ref={box} className={`card mein-kalender${voll ? " mk-voll" : ""}`} id="mein-kalender" data-mein-kalender data-klapp="kalender" data-mk-ansicht={ansicht}>
     <div className="card-heading"><div><span className="ui-heading-help"><h2><CalendarDays size={20}/> {ichName ? <>Kalender von <button type="button" className="text-link mk-ich" onClick={() => setWer(true)} title="Anderen Besitzer wählen" data-mk-ich>{ichName.split(" ")[0]}</button></> : "Mein Kalender"}</h2><InfoPopover label="Mein Kalender erklären" text={HILFE}/></span></div><span className="mk-kopf-knoepfe">
-      <button type="button" className="button secondary" onClick={() => document.querySelector<HTMLButtonElement>("[data-notiz-knopf]")?.click()} title="Notizen und Erinnerungen" data-mk-notizen><NotebookPen size={16}/> Notizen</button>
-      {onTagebuch && <button type="button" className="button secondary" onClick={onTagebuch} title={letzterTagebuch ? `Tagebuch – letzter Eintrag: ${letzterTagebuch}` : "Tagebuch"} data-mk-tagebuch><BookOpen size={16}/> Tagebuch{letzterTagebuch && <small> · letzter Eintrag: {letzterTagebuch}</small>}</button>}
+      <button type="button" className="button secondary" onClick={() => eingabeOeffnen("notiz")} title="Notiz sprechen oder schreiben" data-mk-notizen><NotebookPen size={16}/> Notizen</button>
+      <button type="button" className="button secondary" onClick={() => eingabeOeffnen("tagebuch")} title={letzterTagebuch ? `Tagebucheintrag sprechen oder schreiben – letzter Eintrag: ${letzterTagebuch}` : "Tagebucheintrag sprechen oder schreiben"} data-mk-tagebuch><BookOpen size={16}/> Tagebuch{letzterTagebuch && <small> · letzter Eintrag: {letzterTagebuch}</small>}</button>
       {doppelte.length > 0 && <button type="button" className="button secondary" onClick={() => setDoppelteAuf(true)} title="Doppelte Termine zusammenführen" data-mk-doppelte={doppelte.length}><Copy size={16}/> Doppelte ({doppelte.length})</button>}
       <GlockenSchalter records={records} relations={relations}/></span></div>
     <GlockenEinstellung/>

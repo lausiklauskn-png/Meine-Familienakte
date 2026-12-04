@@ -3494,6 +3494,8 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .notiz-reiter { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .notiz-reiter-knopf { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line, #d5dfe8); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .notiz-reiter-knopf:hover, .notiz-reiter-knopf:focus-visible { border-color: #0f7c80; }
+.notiz-reiter[data-notiz-arten] { margin: 0 0 8px; gap: 6px; }
+.notiz-reiter-knopf.an { border-color: #0f7c80; background: #e6f3f3; color: #0b5e61; }
 .notiz-tagebuch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 2px; }
 .notiz-stimmung { display: inline-flex; gap: 4px; }
 .notiz-stimmung-knopf { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line, #d5dfe8); background: #fff; font-size: 18px; line-height: 1; cursor: pointer; }

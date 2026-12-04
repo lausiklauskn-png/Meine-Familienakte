@@ -17,6 +17,14 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
+**Ein Eingabefenster am Kalender (Klaus 04.12.2026, über die Hauptsitzung; nicht ausgegeben, Fassung nicht erhöht; Brief für die Private Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINGABE-PRIVATE-AKTE.md`):**
+Glocke (Kopf), Buch (Kopf, Mein Kalender) und Notizen (Mein Kalender) öffnen DASSELBE Fenster (`NotizFensterHost` in `app/notiz-knopf.tsx`, einmal an der
+Seite; Einstieg nur über `eingabeOeffnen(art)`) mit Erinnerung/Tagebuch/Notiz vorgewählt. Chips mit Linien-Symbol schalten nur die Art, kein Seitenwechsel;
+Tagebuch speichert ohne Schlüsselwort (Platzhalter „Was war heute?“), „Tagebucheintrag …“ bleibt als Abkürzung; Notiz ohne Erinnerung, außer „erinnere mich …“.
+Zur Tagebuch-Liste nur der Link „Alle Tagebucheinträge ›“. **Kern `lib/kalender-eingabe.ts`** (ohne Importe; Quelle für Private Akte und später Private Brain Pro –
+dort nur byte-gleich mit Pin, nie in der Kopie ändern). Proben `run-kalender-eingabe-tests` 8, UI `kalender-eingabe` 6 (Gegenprobe ohne Änderung 5 rot); angepasst
+`geraetetest-0212`, `kopfleiste-einrichten`. Am Gerät ungeprüft.
+
 **Ein Arbeitsplatz (04.12.2026, Welle B der Kette, PR #297; nicht ausgegeben, Fassung nicht erhöht; Abschluss `docs/BRIEF_ABSCHLUSS_2026-12-04_EIN-ARBEITSPLATZ.md`):**
 „In den Tresor umziehen“ an der Karte „Gemeinsamer Pro-Tresor“ (`originaleInTresorUmziehen` in `app/local-vault.ts`: kopieren, zurücklesen
 per Prüfsumme, erst dann EIN Register-Schreiben; Kaputtes bleibt am alten Ort; alte Dateien bleiben liegen) · Backup nur Speicher, fester

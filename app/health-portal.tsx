@@ -102,7 +102,8 @@ import { DatumFeld } from "./datum-feld";
 import { KalenderHilfe } from "./kalender-hilfe";
 import { zurKarte, zurStelle } from "./ablaufbild";
 import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-teil";
-import { NotizKnopf } from "./notiz-knopf";
+import { NotizFensterHost, NotizKnopf } from "./notiz-knopf";
+import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
 import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte, klappOffen, klappSetzen } from "./klapp-karte";
@@ -1876,6 +1877,7 @@ function HealthPortalContent() {
           <button className="mobile-menu-button" onClick={() => setMobileOpen((value) => !value)} aria-label="Hauptmenü öffnen"><Menu size={22}/></button>
           <button className="site-brand" onClick={() => go("overview")}><span className="brand-symbol brand-symbol-icon" data-variante={APP_VARIANTE.toLowerCase()}><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 19.2727C22 20.779 20.779 22 19.2727 22H14.7273C13.221 22 12 20.779 12 19.2727V12H19.2727C20.779 12 22 13.221 22 14.7273V19.2727Z" fill="#68C4FF"/><path d="M20 2C21.1046 2 22 2.89543 22 4V7C22 8.10457 21.1046 9 20 9H17C15.8954 9 15 8.10457 15 7V4C15 2.89543 15.8954 2 17 2H20Z" fill="#0C79D8"/><path d="M7 15C8.10457 15 9 15.8954 9 17V20C9 21.1046 8.10457 22 7 22H4C2.89543 22 2 21.1046 2 20V17C2 15.8954 2.89543 15 4 15H7Z" fill="#0C79D8"/><path d="M12 12H4.72727C3.22104 12 2 10.779 2 9.27273V4.72727C2 3.22104 3.22104 2 4.72727 2H9.27273C10.779 2 12 3.22104 12 4.72727V12Z" fill="#2E9EFF"/></svg></span><span><strong ref={markenName}>FAMILIENAKTE</strong><span className="site-brand-zeile"><span className="site-brand-variante" data-variante={APP_VARIANTE.toLowerCase()}>{APP_VARIANTE}</span><small className="site-brand-version"><span className="version-wort">Version </span>{APP_FASSUNG}</small><UpdateFahne/></span></span></button>
           {demoActive() && <DemoKnopf gesperrt={demoGesperrt} verlassen={() => switchDemo(false)} zuruecksetzen={() => void demoZuruecksetzen()} loeschen={() => void demoLoeschen()} kopie={demoQuelleLesen(localStorage)?.art === "kopie"} uebernehmen={() => { try { sessionStorage.setItem(DEMO_UEBERNAHME_MERKER, "1"); } catch { /* ohne Merker kein Übernehmen */ } switchDemo(false); }}/>}
+          <NotizFensterHost vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} onGespeichert={async (text) => { if (vaultHandle) await refreshLocal(vaultHandle); reportActivity({ kind: "success", text }); }} onFehler={(text) => reportActivity({ kind: "error", text })} onKalender={(tag) => go("reminders", undefined, kalenderZiel(tag))} onTagebuch={() => go("memory")}/>
           <Kopfleiste abWerk={["erinnerung", "kalender", "ablegen", "post", "netz", "schrift", "discovery"]} meldung={(text) => reportActivity({ kind: "info", text })}
             fest={<><span hidden className="pseudo-verdeckt"><PseudoKnopf/></span><PwaAktualisieren/></>}
             eintraege={[
@@ -1883,10 +1885,10 @@ function HealthPortalContent() {
               { id: "post", wort: "Post", knoten: <button type="button" className="icon-button brief-knopf" onClick={() => postfachZeigen(false)} title="Postfach – E-Mails lesen und schreiben" aria-label="Postfach öffnen" data-postfach-knopf><Mail size={18}/><span className="kopf-wort" aria-hidden="true">Post</span></button> },
               { id: "netz", wort: "Netz", knoten: <NetzSchalter/> },
               { id: "ablegen", wort: "Ablegen", knoten: <AblegenKnopf onDateien={(files, quelle, wahl) => ablegenAusKopf(files, quelle, wahl)}/> },
-              { id: "erinnerung", wort: "Erinnerung", knoten: <NotizKnopf vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} onGespeichert={async (text) => { if (vaultHandle) await refreshLocal(vaultHandle); reportActivity({ kind: "success", text }); }} onFehler={(text) => reportActivity({ kind: "error", text })} onKalender={(tag) => go("reminders", undefined, kalenderZiel(tag))} onTagebuch={() => go("memory")}/> },
+              { id: "erinnerung", wort: "Erinnerung", knoten: <NotizKnopf/> },
               { id: "kalender", wort: "Kalender", knoten: <button type="button" className="icon-button kalender-knopf-schalter" onClick={() => go("reminders", undefined, kalenderZiel())} title="Mein Kalender" aria-label="Mein Kalender" data-mein-kalender-knopf><CalendarDays size={18}/><span className="kopf-wort" aria-hidden="true">Kalender</span></button> },
               { id: "discovery", wort: "Discovery", knoten: <DiscoveryKnopf/> },
-              { id: "tagebuch", wort: "Tagebuch", knoten: <KopfKnopf icon={<BookOpen size={18}/>} wort="Tagebuch" titel="Tagebuch" onClick={() => go("memory")} data-kl-knopf="tagebuch"/> },
+              { id: "tagebuch", wort: "Tagebuch", knoten: <KopfKnopf icon={<BookOpen size={18}/>} wort="Tagebuch" titel="Tagebucheintrag sprechen oder schreiben" onClick={() => eingabeOeffnen("tagebuch")} data-kl-knopf="tagebuch"/> },
               { id: "ki", wort: "Mit KI arbeiten", knoten: <KopfKnopf icon={<Sparkles size={18}/>} wort="Mit KI" titel="Mit KI arbeiten" onClick={() => openChatGPTEdit()} data-kl-knopf="ki"/> },
               { id: "drucken", wort: "Drucken", knoten: <KopfKnopf icon={<Printer size={18}/>} wort="Drucken" titel="Seite drucken" onClick={() => seiteDrucken()} data-kl-knopf="drucken"/> },
               { id: "tresor", wort: "Tresor & Backup", knoten: <KopfKnopf icon={<ShieldCheck size={18}/>} wort="Tresor" titel="Tresor & Backup" onClick={() => go("security")} data-kl-knopf="tresor"/> },
