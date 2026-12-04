@@ -126,10 +126,12 @@ try {
     await page.waitForFunction(() => document.querySelector("[data-email-wege]")?.classList.contains("zurueck-hier"), null, { timeout: 8000 });
     return soll(!(await page.locator("[data-pseudo-text]").count()), "KI-Fenster ging auf") && "E-Mail-Karte markiert";
   });
-  await step("Glocke oben: zweiter Reiter „Tagebuch“ führt ins Tagebuch", async () => {
+  await step("Glocke oben: Chip „Tagebuch“ schaltet nur die Art (04.12.), der Link „Alle Tagebucheinträge ›“ führt ins Tagebuch", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     const k = page.locator("[data-notiz-knopf]"); if (!(await k.isVisible())) await page.locator("[data-kopf-auf]").click().catch(() => {});
     await page.locator("[data-notiz-knopf]").click();
+    await page.locator('[data-notiz-art-wahl="tagebuch"]').click();
+    soll(await page.locator("[data-notiz-fenster]").count() === 1 && (await page.evaluate(() => location.hash)) !== "#memory", "Chip wechselte die Seite");
     await page.locator("[data-notiz-tagebuch]").click();
     await page.waitForFunction(() => location.hash === "#memory" && !document.querySelector("[data-notiz-fenster]"), null, { timeout: 8000 });
     return "Tagebuch offen";
