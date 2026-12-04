@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.100: Kalender – „Tag (n)“ bleibt, Tag greift beständig (zweiter Tipp, Balken, 2 Wochen); doppelte Kennungen getrennt, Zähler je Art nach dem Backup einlesen.
   // 2.28.99: Ein Eingabefenster am Kalender (Erinnerung · Tagebuch · Notiz, Art statt Schlüsselwort); ein Arbeitsplatz (Umzug in den Tresor, Backup-Ordner fest).
   // 2.28.98: Kalender – keine doppelten Termine (Holen, Backup, Abgleich), „Doppelte (n)“ zusammenführen, Farben aus Google und aus der Sicherung, Laufanzeige.
   // 2.28.97: Gerätetest 03.12. mittags – Eingang als Zeilen, Bestätigen mit Grund, Löschen, ähnlich in der Akte, Fingerabdruck-Liste im Tresor.
