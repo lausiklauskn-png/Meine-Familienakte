@@ -1,0 +1,17 @@
+{
+  "version": "2.28.98",
+  "source": "7ac283f",
+  "recordedUtc": "2026-12-04T07:25:00Z",
+  "freigabe": "Klaus 04.12.2026 in der Sitzung „Kalender einlesen, beide Repos“: „Hiermit gebe ich dir die Genehmigung für die Freigabe oder für die Veröffentlichung.“ (Reihenfolge: Familienakte 2.28.98, Private Brain Pro 1.0.68, Private Akte).",
+  "inhalt": "Kalender einlesen (PR #296): keine doppelten Termine beim Holen und beim Backup/Festplatte/Paket-Zusammenführen, „Doppelte (n)“ zusammenführen mit Bestätigung (Papierkorb), Farben aus Google und Gerätekalender, Laufanzeige beim Kalender-Holen und Backup-Einlesen, „Jetzt holen“ nach Löschen holt wieder, Liste mit Tag-Tipp, Sprung zum Termin und Ziehgriff. Dazu „Ein Arbeitsplatz, zwei Fragen“ (PR #297): Umzug in den Tresor, fester Backup-Ordner Familienakte_Backup, Freigaben-Schutz unter Android, ⓘ-Hinweise.",
+  "releases": [
+    { "tag": "android-v2.28.98", "run": 47285092616, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.98", "run": 47285095676, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.98", "run": 47287308365, "zweck": "Pro-Marktplatz" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.98.apk", "bytes": 84575125, "sha256": "e4784063a44083d74ee1789a941486867a838ddb9e2bc5f985714f50c641299f", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.98 @ 7ac283f" },
+    { "name": "Familienakte-Windows-2.28.98-x64-setup.exe", "bytes": 97653414, "sha256": "fdc7dd8b1c51fa1cd93710a0ad379d1ca6b412d407fe7530e9c8cedcfbcc9daa", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; latest.json nennt 2.28.98" }
+  ],
+  "geraet": "nicht am Gerät geprüft; family-projekt.de aus der Sitzung nicht erreichbar (Netzregel), der Lauf prüfte von außen"
+}
