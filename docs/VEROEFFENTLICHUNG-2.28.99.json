@@ -1,0 +1,17 @@
+{
+  "version": "2.28.99",
+  "source": "61a3e85",
+  "recordedUtc": "2026-12-04T11:20:00Z",
+  "freigabe": "Klaus 04.12.2026 über die Hauptsitzung: „die Sitzungen sollen eigenständig mergen … zusammenführen und veröffentlichen“; ausgelöst von der Hauptsitzung nach dem Merge von PR #299.",
+  "inhalt": "Ein Eingabefenster am Kalender (PR #299): Glocke, Buch und Notizen öffnen dasselbe Fenster mit Erinnerung/Tagebuch/Notiz vorgewählt, Chips schalten nur die Art, Tagebuch ohne Schlüsselwort; Kern lib/kalender-eingabe.ts als Quelle für die Private Akte. Dazu „Ein Arbeitsplatz“ (PR #297): „In den Tresor umziehen“, Backup in den festen Ordner Familienakte_Backup, Freigaben-Schutz unter Android.",
+  "releases": [
+    { "tag": "android-v2.28.99", "run": 47320551236, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.99", "run": 47320555082, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.99", "run": 47323655960, "zweck": "Pro-Marktplatz" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.99.apk", "bytes": 84575125, "sha256": "f369e56879f34ce38784521f761ab60c672b54dacd232c420144395574aff3dd", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.99 @ 61a3e85 (Größe zufällig gleich wie 2.28.98, Prüfsumme verschieden)" },
+    { "name": "Familienakte-Windows-2.28.99-x64-setup.exe", "bytes": 97634894, "sha256": "2a0b4daf0d9396ef595eac1a5e1dc13fdd6c118054a19e11ee0ac1c93e45b3ce", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; latest.json nennt 2.28.99" }
+  ],
+  "geraet": "nicht am Gerät geprüft; family-projekt.de aus der Sitzung nicht geprüft, der Lauf prüfte von außen"
+}
