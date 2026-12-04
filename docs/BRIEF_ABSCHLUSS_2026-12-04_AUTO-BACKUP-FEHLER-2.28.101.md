@@ -21,6 +21,12 @@ bzw. „kam beim Zurücklesen nicht unverändert an“; der Weg zum neuen Ordner
 - Grün: `npm run check`, tsc, eslint (0 Fehler), UI `pro-tresor`, `uebersichtlich`, `vereinfachen-0212`, `kopieren`, `person-kontakt`, `geraetetest-0212`,
   `zurueck-und-hinweise`, `geraetetransport`, `eingang-sichern`, `eingang-pruefung`, `ein-arbeitsplatz`, `einrichten`.
 
+## Ausgabe
+
+PR #303 → main `0380ecf`. Veröffentlicht 04.12.: Android (Lauf 47379003478), Windows (47379008022), beide `server=ja` mit Prüfung von außen grün,
+Marktplatz `v2.28.101` (47383071641). Downloads anonym geladen, SHA-256 = SHA256SUMS; Nachweis `docs/VEROEFFENTLICHUNG-2.28.101.json`.
+Zugleich Nachweis 2.28.100 (`docs/VEROEFFENTLICHUNG-2.28.100.json`).
+
 ## Benannte Grenzen
 
 - Am Gerät ungeprüft. Ob die Ordnerwahl nach dem Sprung im Browser ohne zweiten Tipp aufgeht, hängt an der Nutzergeste (Android-App: eigenes Fenster, kein Problem);
