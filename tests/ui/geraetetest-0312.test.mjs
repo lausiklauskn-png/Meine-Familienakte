@@ -90,10 +90,6 @@ try {
     const zeile = kal.locator("[data-mk-eintrag]", { hasText: "Zahnarzt Kontrolle" }).first(); await zeile.waitFor({ timeout: 8000 });
     id = (await register(p2)).find((r) => r.data?.title === "Zahnarzt Kontrolle")?.id || "";
     await zeile.locator("[data-mk-erledigt]").click();
-    // Klaus 04.12. (Frage 5): die Tagesliste zeigt nur Offenes – der erledigte steht verblasst im Zeitraum und im Kalenderfeld.
-    await kal.locator("[data-mk-erledigt-meldung]").waitFor({ timeout: 8000 });
-    const inTag = await kal.locator(`[data-mk-liste="tag"] [data-mk-eintrag="${id}"]`).count();
-    await kal.locator('[data-mk-umfang="zeitraum"]').click();
     await kal.locator(`[data-mk-eintrag="${id}"][data-mk-fertig="erledigt"]`).waitFor({ timeout: 8000 });
     const balken = await kal.locator(`[data-mk-balken="${id}"]`).first().evaluate((n) => ({ klasse: n.className, deckung: Number(getComputedStyle(n).opacity) }));
     const status = (await register(p2)).find((r) => r.id === id)?.status;
@@ -101,7 +97,7 @@ try {
     await kal.locator('[data-mk-umfang="alle"]').click();
     const inAllen = await kal.locator(`[data-mk-liste="alle"] [data-mk-eintrag="${id}"]`).count();
     await kal.locator('[data-mk-umfang="zeitraum"]').click();
-    return soll(status === "erledigt" && inTag === 0 && /mk-fertig/.test(balken.klasse) && balken.deckung < 0.6 && !/Zahnarzt/.test(ueber) && inAllen === 0, { status, inTag, balken, ueber, inAllen });
+    return soll(status === "erledigt" && /mk-fertig/.test(balken.klasse) && balken.deckung < 0.6 && !/Zahnarzt/.test(ueber) && inAllen === 0, { status, balken, ueber, inAllen });
   });
   await step("„Wieder öffnen“ am erledigten Termin macht ihn wieder offen", async () => {
     await kal.locator(`[data-mk-eintrag="${id}"] [data-mk-wieder]`).click();

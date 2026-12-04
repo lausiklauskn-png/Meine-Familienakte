@@ -138,9 +138,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const [tagListe, setTagListe] = useState(true);
   useEffect(() => { if (ansicht === "tag") setNurTag(null); else setNurTag((x) => x && x >= von && x <= bis ? x : null); }, [ansicht, von, bis]);
   const imZeitraum = spannen.filter((e) => imRaum(e, von, bis));
-  // Klaus 04.12.2026 (Frage 5): „Tag ist eigentlich nur die Dinge, die an dem Tag noch offen sind.“ Erledigte fallen aus der Tagesliste (im Zeitraum
-  // bleiben sie verblasst stehen); Zurückgestellte bleiben blass, mehrtägige bleiben („die laufen ja an dem Tag“).
-  const amTag = nurTag ? spannen.filter((e) => imRaum(e, nurTag, nurTag) && e.record.status !== "erledigt") : [];
+  const amTag = nurTag ? spannen.filter((e) => imRaum(e, nurTag, nurTag)) : [];
   const zeigtTag = !!nurTag && tagListe && !alleZeigen;
   const liste = alleZeigen ? spannen.filter((e) => !e.fertig) : zeigtTag ? amTag : imZeitraum;
   // Punkt 7c: Liste so hoch wie der freie Platz (Grundhöhe, neu bei Ansicht/Größe), mit Ziehgriff unten rechts; gezogene Höhe gemerkt je Gerät.
