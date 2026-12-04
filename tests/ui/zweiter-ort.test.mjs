@@ -69,7 +69,7 @@ try {
     await jetzt();
     await page.evaluate(() => { window.__ordner.fertigScheitert = null; });
     const s = await stand(); const eigeneVorher = vorher.R.filter((n) => !/_20(19|20)-/.test(n));
-    return soll(eigeneVorher.every((n) => s.R.includes(n)) && /Zweiter Ort:/.test(await meldung()), { vorher, s, m: (await meldung()).slice(0, 200) });
+    return soll(eigeneVorher.every((n) => s.R.includes(n)) && /Auto-Backup nach/.test(await meldung()), { vorher, s, m: (await meldung()).slice(0, 200) });
   });
   await step("Nicht erreichbar (Stick abgezogen): Satz statt Absturz, die Sicherung auf dem Gerät läuft trotzdem", async () => {
     const vorher = await stand();
@@ -80,6 +80,30 @@ try {
     return soll(/nicht erreichbar/.test(m) && s.G.length === 2 && JSON.stringify(s.G) !== JSON.stringify(vorher.G), { m: m.slice(0, 200), s });
   });
   await step("Zustand zeigt den Fehler in einer Zeile", async () => soll(/nicht gelungen/.test(await karte.locator("[data-zweiter-ort-zustand]").innerText()), await karte.locator("[data-zweiter-ort-zustand]").innerText()));
+  // Klaus 04.12.2026 (Tablet: „Oh Mann, wie sollen andere drauf kommen?“): EINE kurze Meldung mit Ort, Wohin-Satz und Knopf; der Weg steht an der Karte vorn.
+  await step("Nach zwei Fehlschlägen steht oben EINE Meldung: Ort, „anderer Datenträger … keine Cloud“, Knopf „Ordner neu wählen“", async () => {
+    const zeilen = page.locator(".global-activity-row.activity-error", { hasText: "Auto-Backup" });
+    const n = await zeilen.count(); const t = n ? (await zeilen.first().innerText()).replace(/\s+/g, " ") : "";
+    const knopf = n ? await zeilen.first().locator("[data-meldung-knopf]").count() : 0;
+    return soll(n === 1 && /„OneDrive“/.test(t) && /Tabletspeicher/.test(t) && /keine Cloud/.test(t) && knopf === 1, { n, t: t.slice(0, 240), knopf });
+  });
+  await step("An der Karte: bei Fehler „Anderen Ort wählen …“ direkt neben „Jetzt sichern“ (nicht hinter „Mehr“) und der Satz, wohin", async () => {
+    const direkt = karte.locator("[data-zweiter-ort-anderer-direkt]");
+    const sichtbar = await direkt.isVisible(); const imMehr = await karte.locator("[data-zweiter-ort-mehr] [data-zweiter-ort-anderer-direkt]").count();
+    const wohin = await karte.locator("[data-zweiter-ort-wohin]").innerText().catch(() => "");
+    return soll(sichtbar && imMehr === 0 && /USB-Stick oder Tabletspeicher/.test(wohin), { sichtbar, imMehr, wohin });
+  });
+  await step("„Ordner neu wählen“ in der Meldung – von einer anderen Seite aus: springt zur Karte und öffnet die Ordnerwahl", async () => {
+    const vorher = await page.evaluate(() => window.__ordner.gewaehlt.length);
+    await page.locator(".footer-directory button").filter({ hasNotText: "Tresor" }).first().click(); await page.waitForTimeout(400);
+    const weg = await karte.count();
+    await page.locator(".global-activity-row [data-meldung-knopf]").first().click();
+    await page.locator("[data-zweiter-ort-passwort]").waitFor({ timeout: 10000 });
+    const nachher = await page.evaluate(() => window.__ordner.gewaehlt.length);
+    const zeilenDanach = await page.locator(".global-activity-row.activity-error", { hasText: "Auto-Backup" }).count();
+    await page.locator("[data-zweiter-ort-passwort] .button.secondary", { hasText: "Abbrechen" }).click();
+    return soll(weg === 0 && nachher === vorher + 1 && await karte.isVisible() && zeilenDanach === 0, { weg, vorher, nachher, zeilenDanach });
+  });
   await step("„Synchron halten“: Passwort einmal → gemeinsame Festplatte im selben Ordner, gleicher Schlüssel wie die Sicherung", async () => {
     await karte.locator('[data-wahl="zweiter-ort-modus-synchron"] input').check();
     const d = page.locator("[data-zweiter-ort-passwort]"); await d.waitFor();
