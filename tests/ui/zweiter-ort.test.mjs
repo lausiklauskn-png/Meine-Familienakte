@@ -87,7 +87,7 @@ try {
     await d.locator("[data-passwort]").fill(PW); await d.locator("[data-zweiter-ort-pw-los]").click();
     await page.waitForFunction(() => window.__ordner.dateien.has("R|Familienakte-Abgleich/Familienakte-Laufwerk.json"), null, { timeout: 30000 });
     await page.locator("[data-zweiter-ort-synchron]").waitFor({ timeout: 15000 }).catch(() => {});
-    const r = await page.evaluate(() => { const S = window.__ordner, lies = (k) => JSON.parse(new TextDecoder().decode(S.dateien.get(k))); const lw = lies("R|Familienakte-Abgleich/Familienakte-Laufwerk.json"); const sich = [...S.dateien.keys()].find((k) => /^R\|Familienakte_Vollsicherung_2026[^/]+\/Vollsicherung_Verschluesselt\.json$/.test(k)); return { gleich: lw.kdf.salt === lies(sich).kdf.salt, synchron: document.querySelector("[data-zweiter-ort-synchron]") !== null }; });
+    const r = await page.evaluate(() => { const S = window.__ordner, lies = (k) => JSON.parse(new TextDecoder().decode(S.dateien.get(k))); const lw = lies("R|Familienakte-Abgleich/Familienakte-Laufwerk.json"); const sich = [...S.dateien.keys()].find((k) => /^R\|Familienakte_Backup\/Familienakte_Vollsicherung_2026[^/]+\/Vollsicherung_Verschluesselt\.json$/.test(k)); return { gleich: lw.kdf.salt === lies(sich).kdf.salt, synchron: document.querySelector("[data-zweiter-ort-synchron]") !== null }; });
     return soll(r.gleich && r.synchron, r) && "ein Passwort, ein Notfallblatt für Sicherung und Abgleich";
   });
   await step("Gegenprobe: falsches Passwort für „Synchron halten“ wird abgelehnt, die Wahl springt zurück", async () => {

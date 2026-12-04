@@ -56,7 +56,7 @@ Speicher, nie einen Ordner.
 - `check:android` 28 (2 neu: jede `releasePersistableUriPermission` hinter `Freigaben.inGebrauch`; Tresor/Ordner-Plugin verdrahtet).
   **Gegenprobe:** alte ModellAblagePlugin.java → rot („ModellAblagePlugin.java:187“). JUnit `FreigabenTest` (läuft nur in der CI/Gradle).
 - `run-zweiter-ort-tests` (Namensmuster mit `Familienakte_Backup/`), `npm run check` grün, `check:herkunft` grün, `tsc` grün.
-- UI angepasst und grün: `vollsicherung` 6, `sicherung-verschluesselt` 9, `geraetetest-0212`, `geraetetest-0312`, `zweiter-ort`,
+- UI angepasst und grün: `vollsicherung` 6, `sicherung-verschluesselt` 9, `geraetetest-0212`, `geraetetest-0312`, `zweiter-ort` 11,
   `pro-tresor`, `pro-tresor-einrichten`, `cloud-ordner` (Stand im PR).
 
 ## Benannte Grenzen
