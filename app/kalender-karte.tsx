@@ -7,6 +7,8 @@ import { abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERINNERUNG_VORGABE,
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
 import { kalenderAbgleichen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
+import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
+import { doppelteTermine } from "../lib/kalender-doppelte";
 import { einlesenAusfuehren, einlesenVorbereiten, einleseText, exklusiv, type EinleseVorschau } from "./kalender-einlesen";
 import { X } from "lucide-react";
 import { readLocalVaultData, updateLocalScheduleKalender } from "./local-vault";
@@ -161,7 +163,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
         await exklusiv(async () => {
           const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
           if (v.zaehlung.konflikte) { aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termine wurden hier und im Kalender geändert – in „Kalender verbinden“ › „Termine holen“ entscheiden.` }); return; }
-          if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
+          if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren + v.zaehlung.doppelt) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
           else if (v.fehler.length) aktuell.current.melden({ kind: "error", text: `Kalender holen: ${v.fehler[0]}` });
         });
       } catch (g) { aktuell.current.melden({ kind: "error", text: `Kalender holen: ${g instanceof Error ? g.message : String(g)}` }); }
@@ -222,6 +224,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   // Stufe D: Termine aus dem Kalender holen
   const [holListe, setHolListe] = useState<KalenderInfo[] | null>(null);
   const [holVorschau, setHolVorschau] = useState<EinleseVorschau | null>(null);
+  const [lauf, setLauf] = useState<Lauf | null>(null);
   const pl = plattform();
   const offen = records.filter((r) => istTermin(r) && !["erledigt", "zurückgestellt", "archiviert"].includes(r.status) && r.data.dueAt);
   const ohneHaken = offen.filter((r) => kalenderFelder(r).kalenderEintragen === undefined);
@@ -239,7 +242,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   const tun = useCallback(async (was: string, fn: () => Promise<void>) => {
     setBusy(was); setFehler("");
     try { await fn(); } catch (g) { setFehler(g instanceof Error ? g.message : String(g)); }
-    finally { setBusy(""); setTakt((x) => x + 1); }
+    finally { setBusy(""); setLauf(null); setTakt((x) => x + 1); }
   }, []);
 
   const anbieterWaehlen = (art: KalenderAnbieter) => tun("verbinden", async () => {
@@ -288,9 +291,9 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
       const r = await kalenderAbgleichen(vaultHandle, frisch.records, frisch.relations, einst);
       let geholt = "";
       if (einst.einlesen?.an && einst.einlesen.kalender.length) {
-        const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
+        const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst, setLauf);
         if (v.zaehlung.konflikte) setHolVorschau(v);
-        else if (v.schritte.length) { const z = await einlesenAusfuehren(vaultHandle, einst, v); geholt = ` Geholt: ${einleseText(z)}`; }
+        else if (v.schritte.length) { const z = await einlesenAusfuehren(vaultHandle, einst, v, {}, setLauf); geholt = ` Geholt: ${einleseText(z)}`; }
       }
       return { r, geholt };
     });
@@ -314,19 +317,21 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     const liste = einst.einlesen.kalender.filter((x) => x.id !== k.id);
     kalenderEinstSchreiben({ ...einst, einlesen: { ...einst.einlesen, kalender: an ? [...liste, { id: k.id, name: k.name }] : liste } });
   };
-  const jetztHolen = () => tun("holen", () => exklusiv(async () => {
+  const jetztHolen = () => { setLauf({ text: "Termine werden geholt" }); return tun("holen", () => exklusiv(async () => {
     if (!einst || !vaultHandle || !einst.einlesen?.an) return;
-    const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
+    // Tipp auf „Jetzt holen“: was im Kalender steht, in der Akte aber gelöscht wurde, kommt wieder herein (Klaus 04.12.2026).
+    const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst, setLauf, { geloeschteNeu: true });
     if (v.fehler.length && !v.schritte.length) throw new Error(v.fehler[0]);
     if (v.zaehlung.konflikte) { setHolVorschau(v); return; }
-    const z = await einlesenAusfuehren(vaultHandle, einst, v); await onRefresh();
-    onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}${v.fehler.length ? ` ${v.fehler[0]}` : ""}` });
-  }));
-  const holenEntscheiden = (wahl: Record<string, "hier" | "dort">) => tun("holen", () => exklusiv(async () => {
+    const z = await einlesenAusfuehren(vaultHandle, einst, v, {}, setLauf); await onRefresh();
+    const dopp = doppelteTermine((await readLocalVaultData(vaultHandle)).records).length;
+    onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}${dopp ? ` ${dopp} Termine sind doppelt – oben im Kalender „Doppelte (${dopp})“ zum Zusammenführen.` : ""}${v.fehler.length ? ` ${v.fehler[0]}` : ""}` });
+  })); };
+  const holenEntscheiden = (wahl: Record<string, "hier" | "dort">) => { setLauf({ text: "Termine werden übernommen" }); return tun("holen", () => exklusiv(async () => {
     if (!einst || !vaultHandle || !holVorschau) return;
-    const z = await einlesenAusfuehren(vaultHandle, einst, holVorschau, wahl); setHolVorschau(null); await onRefresh();
+    const z = await einlesenAusfuehren(vaultHandle, einst, holVorschau, wahl, setLauf); setHolVorschau(null); await onRefresh();
     onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}` });
-  }));
+  })); };
 
   const trennen = () => tun("trennen", async () => {
     if (!einst) return;
@@ -399,7 +404,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
         <button type="button" className="button primary" disabled={Boolean(busy) || !vaultHandle} onClick={() => void jetztAbgleichen()} data-kalender-abgleichen>{einst!.anbieter === "ics" ? <><Download size={16}/> Kalenderdatei ausgeben</> : !zugangDa && einst!.anbieter !== "geraet" ? <><LogIn size={16}/> Neu anmelden und abgleichen</> : <><RefreshCw size={16}/> Jetzt abgleichen</>}</button>
         <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => void trennen()} data-kalender-trennen><Link2Off size={16}/> Trennen</button>
       </div>}
-      {busy && <p className="fine-print" aria-live="polite">Bitte warten …</p>}
+      {busy && <LaufAnzeige lauf={lauf || { text: busy === "abgleich" ? "Kalender wird abgeglichen" : "Bitte warten" }}/>}
     </div>
   </details>;
 }

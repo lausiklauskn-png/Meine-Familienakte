@@ -28,7 +28,7 @@ try {
     const r = route.request(), url = new URL(r.url());
     if (r.headers().authorization !== "Bearer probe-zugang") return route.fulfill({ status: 401, body: "{}" });
     if (url.pathname.endsWith("/calendarList")) return route.fulfill({ json: { items: [{ id: "primary", summary: "Familie", primary: true }, { id: "arbeit@group", summary: "Arbeit" }] } });
-    if (r.method() === "GET" && /\/events$/.test(url.pathname)) { google.laeufe.push({ kalender: decodeURIComponent(url.pathname.split("/")[4]), sync: url.searchParams.get("syncToken"), timeMin: url.searchParams.get("timeMin") }); return route.fulfill({ json: google.antwort }); }
+    if (r.method() === "GET" && /\/events$/.test(url.pathname)) { if (google.warte) await new Promise((w) => setTimeout(w, google.warte)); google.laeufe.push({ kalender: decodeURIComponent(url.pathname.split("/")[4]), sync: url.searchParams.get("syncToken"), timeMin: url.searchParams.get("timeMin") }); return route.fulfill({ json: google.antwort }); }
     if (r.method() === "PUT") { google.puts.push({ id: url.pathname.split("/").pop(), body: r.postDataJSON() }); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
     if (r.method() === "POST") { google.posts.push(r.postDataJSON()); return route.fulfill({ json: { id: `ev${google.posts.length}` } }); }
     if (r.method() === "GET" && url.pathname.includes("/events/")) return route.fulfill({ json: { id: url.pathname.split("/").pop(), status: "confirmed" } });
@@ -59,20 +59,27 @@ try {
   await step("Jetzt holen: zwei fremde Termine werden Fristen (Zeit in Ortszeit, ganztägig ohne Uhrzeit), der eigene Eintrag nicht; Merker gespeichert", async () => {
     google.antwort = { items: [
       { id: "g-eigen", summary: "Antwort Krankenkasse", description: "Aus der Familienakte (FRI-000001).", start: { dateTime: "2026-11-20T08:00:00Z" }, end: { dateTime: "2026-11-20T08:30:00Z" }, extendedProperties: { private: { familienakte: "fa-x@familienakte" } } },
-      { id: "g-eltern", summary: "Elternabend", start: { dateTime: "2026-11-25T17:00:00Z" }, end: { dateTime: "2026-11-25T18:30:00Z" }, updated: "2026-11-08T10:00:00Z" },
+      { id: "g-eltern", summary: "Elternabend", colorId: "2", start: { dateTime: "2026-11-25T17:00:00Z" }, end: { dateTime: "2026-11-25T18:30:00Z" }, updated: "2026-11-08T10:00:00Z" },
       { id: "g-urlaub", summary: "Urlaub", start: { date: "2026-12-24" }, end: { date: "2026-12-27" } },
     ], nextSyncToken: "tok1" };
     // Wettlauf (#149): nach dem ersten Lauf kann die App von selbst noch einmal mit dem Merker holen; geprüft wird der erste Lauf.
     const vorher = google.laeufe.length;
+    // Laufanzeige (Klaus 03.12.2026): drehende Punkte sofort nach dem Tipp, dann „Kalender … n von N“ mit Balken.
+    google.warte = 1500;
     await karte.locator("[data-kalender-jetzt-holen]").click();
+    const anzeige = await karte.locator("[data-lauf-anzeige]").first().waitFor({ timeout: 1000 }).then(() => true, () => false);
+    const balken = await karte.locator("[data-lauf-anzeige] progress").waitFor({ timeout: 6000 }).then(() => 1, () => 0);
+    google.warte = 0;
+    soll(anzeige && balken === 1, { anzeige, balken });
     await warteMeldung(page, /Termine geholt/);
     const regs = await register();
     const eltern = regs.find((r) => r.data.title === "Elternabend"), urlaub = regs.find((r) => r.data.title === "Urlaub");
     soll(eltern && urlaub && !regs.some((r) => r.data.title === "Antwort Krankenkasse"), regs.map((r) => r.data.title));
     soll(eltern.data.dueAt === "2026-11-25" && eltern.data.dueTime === "18:00" && eltern.data.kalenderQuelle?.eintragId === "g-eltern" && eltern.data.kalenderEintragen === true && /Kalender: Familie/.test(eltern.source), eltern);
     soll(urlaub.data.dueAt === "2026-12-24" && !urlaub.data.dueTime, urlaub.data);
+    soll(eltern.data.farbe === "mint" && !urlaub.data.farbe, { farbe: eltern.data.farbe, urlaub: urlaub.data.farbe });
     const lauf = google.laeufe[vorher]; soll(lauf && lauf.kalender === "primary" && !lauf.sync && lauf.timeMin, google.laeufe.slice(vorher));
-    return `${regs.length} Fristen · Elternabend 25.11. 18:00 · Urlaub ganztägig`;
+    return `${regs.length} Fristen · Elternabend 25.11. 18:00 (Farbe Mint aus Google) · Urlaub ganztägig · Laufanzeige mit Balken`;
   });
   await step("Zweiter Lauf nutzt den Merker; Änderung im Kalender wird übernommen", async () => {
     google.antwort = { items: [{ id: "g-eltern", summary: "Elternabend Klasse 3", start: { dateTime: "2026-11-26T17:00:00Z" }, end: { dateTime: "2026-11-26T18:30:00Z" }, updated: "2026-11-08T11:00:00Z" }], nextSyncToken: "tok2" };

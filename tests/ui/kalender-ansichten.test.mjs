@@ -37,7 +37,7 @@ try {
     return soll(t?.data.bisTag === "2026-12-23" && t?.data.farbe === "gruen" && punkte % reihen === 0 && punkte / reihen === 2 && /span 3/.test(b.col) && b.farbe === "rgb(63, 138, 58)", { data: t?.data, punkte, reihen, b });
   });
   await step("Liste je Zeitraum: Monat zeigt den Termin, Woche davor nicht; ‹ › blättert; „Alle offenen“ zeigt alles", async () => {
-    const imMonat = await kal.locator('[data-mk-liste="zeitraum"] [data-mk-eintrag]', { hasText: "Urlaub" }).count();
+    const imMonat = await kal.locator('.mk-zeitraum [data-mk-eintrag]', { hasText: "Urlaub" }).count();
     await kal.locator('[data-mk-ansicht-knopf="woche"]').click();
     await kal.locator("[data-mk-heute]").click();
     const woche = await kal.locator("[data-mk-monat]").innerText();

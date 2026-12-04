@@ -3322,6 +3322,8 @@ button.pf-daumen { cursor: pointer; }
 .denkt .punkte b:nth-child(3) { transform: rotate(240deg); transform-origin: 2.5px 9px; opacity: .5; }
 @keyframes denkt-drehen { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .denkt .punkte { animation-duration: 3s; } }
+.lauf-anzeige { display: flex; flex-wrap: wrap; }
+.lauf-anzeige progress { flex: 1 1 100%; width: 100%; height: 8px; accent-color: var(--teal); }
 
 /* ✦ „Direkt mit Claude“ (Stufe K1) – nach der Vorschau docs/vorschau/sternchen-fenster-claude.html (Klaus 01.12.2026). */
 .cl-fenster { --cl-petrol: #2a7f86; --cl-ocker: #8a5a00; --cl-rot: #b42318; --cl-hell: #f2f8fa; --cl-rand: #c8d9e2; --cl-gelb: #fffdf0; --cl-leise: #4f6472;
@@ -3762,3 +3764,18 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .library-zeile-karte .library-preview, .library-zeile-karte .library-card-open { display: none; }
 .library-zeile-loeschen { color: #9b2c2c; }
 .library-zeile-loeschen:hover { background: #fdecec; }
+
+/* Kalender-Liste (Klaus 03.12.2026, Punkt 7): Ziehgriff unten rechts – drei schräge, kürzer werdende Striche, dezent grau, beim Ziehen kräftiger.
+   Eigener Griff mit Pointer-Ereignissen (CSS-resize zieht am Android-Tablet nicht). Sprung zu einem Termin: kurz hervorgehoben. */
+.mk-liste-huelle { position: relative; }
+.mk-liste-huelle .mk-zeitraum { padding-bottom: 18px; }
+.mk-griff { position: absolute; right: 0; bottom: 0; z-index: 3; width: 34px; height: 34px; background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,.92) 50%); border-bottom-right-radius: 10px; display: grid; place-items: end; padding: 3px; cursor: ns-resize; touch-action: none; color: #9aa5b1; user-select: none; -webkit-user-select: none; }
+.mk-griff svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.mk-griff:hover, .mk-griff.zieht { color: #4b5563; }
+.mk-griff.zieht svg { stroke-width: 2.2; }
+.mk-liste li.mk-sprung { animation: mk-sprung 1.5s ease-out; }
+@keyframes mk-sprung { 0%, 40% { box-shadow: 0 0 0 3px var(--teal, #0b7f7a); background: #e6f6f4; } 100% { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .mk-liste li.mk-sprung { animation-duration: 3s; } }
+/* Vollbild: die Hülle um die Liste (Ziehgriff) reicht die Höhe weiter, damit die Liste unten weiter in sich rollt. */
+.mk-voll .mk-liste-huelle { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.mk-voll .mk-liste-huelle .mk-zeitraum { flex: 1 1 0; min-height: 0; padding-bottom: 2px; }

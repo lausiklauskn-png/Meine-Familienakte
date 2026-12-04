@@ -9,6 +9,7 @@ import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, tex
 import { fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
 import { kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
+import { ergaenzung, lebenderTermin } from "../lib/kalender-doppelte.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
 import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -3657,12 +3658,13 @@ export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv
 
 /** Liest ein geprüftes Backup in die laufende Akte. Leere Akte: alles kopieren. Volle Akte: zusammenführen (Stufe A,
  *  Plan 08.11.) mit der Wahl je Konflikt. Überschreibt nie eine vorhandene Datei; bricht vor dem ersten Schreiben ab. */
-export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number } }> {
+export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang, fortschritt?: (n: number, gesamt: number) => void): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; schonHier?: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number } }> {
   if (demoActive()) throw new Error("In der Demo wird keine Sicherung eingelesen. Bitte zuerst die Demo verlassen.");
   if (!(await requestVaultPermission(aktiv))) throw new Error("Der Tresor wurde nicht freigegeben.");
   const { probe, manifest, index, quelle } = await sicherungPruefen(gewaehlt, aktiv, zugang);
   if (!probe.ok || !index) throw new Error(`Die Sicherung hat die Probe nicht bestanden: ${probe.fehler.slice(0, 3).join(" · ")}`);
-  if (!probe.akteLeer) return sicherungZusammenfuehren(aktiv, probe, manifest, index, quelle, wahl, erwarteteRevision);
+  fortschritt?.(0, manifest.files.length);
+  if (!probe.akteLeer) return sicherungZusammenfuehren(aktiv, probe, manifest, index, quelle, wahl, erwarteteRevision, fortschritt);
   const ziel = await root(aktiv);
   // Erst prüfen, dass keine Zieldatei schon da ist; dann erst schreiben.
   const zielOrdner = async (pfad: string, anlegen: boolean) => { const teile = pfad.split("/"); const name = teile.pop()!; let o = ziel; for (const t of teile) o = await o.getDirectoryHandle(t, { create: anlegen }); return { o, name }; };
@@ -3672,6 +3674,7 @@ export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, akt
   }
   const kopiert: FamilyBackupFile[] = [];
   for (const eintrag of manifest.files) {
+    fortschritt?.(kopiert.length + 1, manifest.files.length);
     const datei = await quelle.datei(eintrag);
     const { o, name } = await zielOrdner(eintrag.path, true);
     const handle = await o.getFileHandle(name, { create: true });
@@ -3694,13 +3697,14 @@ export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, akt
 
 /** Stufe A: Backup in eine volle Akte zusammenführen. Dateien, die schon da sind, bleiben unberührt; neue werden kopiert
  *  und per Prüfsumme bestätigt. Das bisherige Register sichert writeIndex vorher (00_Register/Sicherungen). */
-async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe: EinleseProbe, manifest: FamilyBackupManifest, index: VaultIndex, quelle: SicherungsQuelle, wahl: Record<string, AbgleichSeite>, erwarteteRevision?: number) {
+async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe: EinleseProbe, manifest: FamilyBackupManifest, index: VaultIndex, quelle: SicherungsQuelle, wahl: Record<string, AbgleichSeite>, erwarteteRevision?: number, fortschritt?: (n: number, gesamt: number) => void) {
   const vorher = await readIndex(aktiv);
   if (erwarteteRevision !== undefined && (vorher.revision ?? 0) !== erwarteteRevision) throw new Error("Die Akte wurde seit der Probe geändert. Bitte die Probe neu starten; es wurde nichts geschrieben.");
   const ziel = await root(aktiv);
   let kopiert = 0, dateienVorhanden = 0;
   const warnungen = [...probe.warnungen];
-  for (const eintrag of manifest.files) {
+  for (const [nr, eintrag] of manifest.files.entries()) {
+    fortschritt?.(nr + 1, manifest.files.length);
     const teile = eintrag.path.split("/"); const name = teile.pop()!;
     let o = ziel, da: File | null = null;
     try { for (const t of teile) o = await o.getDirectoryHandle(t); da = await (await o.getFileHandle(name)).getFile(); }
@@ -3716,12 +3720,18 @@ async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe:
   const aktuell = await readIndex(aktiv);
   if ((aktuell.revision ?? 0) !== (vorher.revision ?? 0)) throw new Error("Die Akte wurde während des Zusammenführens verändert. Das Register wurde nicht geändert; neu kopierte Dateien bleiben liegen.");
   const plan = abgleichPlanen(aktuell as unknown as AbgleichAkte, index as unknown as AbgleichAkte);
-  const { akte } = abgleichAnwenden(plan, wahl);
+  const { akte, schonHier: schonHierZahl } = abgleichAnwenden(plan, wahl);
   const neu = { ...aktuell, ...akte } as unknown as VaultIndex;
+  const schonHier = { size: schonHierZahl };
+  // Farben (Klaus 03.12.2026: „Die Farben der Termine sollen in die Sicherung und beim Einlesen zurückkommen“): wie beim Gelernten –
+  // was hier fehlt, kommt dazu, nichts wird überschrieben. Ein Termin, der hier ohne Farbe liegt, bekommt die Farbe aus der Sicherung.
+  const farbenDort = new Map(index.records.filter((r) => istFarbe((r.data as { farbe?: unknown }).farbe)).map((r) => [`${r.id}|${r.createdAt}`, (r.data as { farbe: string }).farbe]));
+  let farbenErgaenzt = 0;
+  for (const r of neu.records) { const d = r.data as { farbe?: unknown }; const f = farbenDort.get(`${r.id}|${r.createdAt}`); if (f && !istFarbe(d.farbe) && (r.recordType === "deadline" || r.recordType === "task")) { (r.data as Record<string, unknown>).farbe = f; farbenErgaenzt++; } }
   const konflikteDort = plan.konflikte.filter((k) => wahl[k.schluessel] === "dort").length;
-  neu.auditLog = [{ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Backup zusammengeführt", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)}${probe.verschluesselt ? " (verschlüsselt)" : ""} zusammengeführt: ${plan.zaehlung.neu} neu, ${plan.zaehlung.konflikte} Unterschiede (${konflikteDort} aus der Sicherung übernommen), ${kopiert} Dateien kopiert. Nichts wurde gelöscht; das vorige Register liegt unter 00_Register/Sicherungen.` }, ...(neu.auditLog || [])];
+  neu.auditLog = [{ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Backup zusammengeführt", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)}${probe.verschluesselt ? " (verschlüsselt)" : ""} zusammengeführt: ${plan.zaehlung.neu} neu, ${plan.zaehlung.konflikte} Unterschiede (${konflikteDort} aus der Sicherung übernommen), ${kopiert} Dateien kopiert${farbenErgaenzt ? `, ${farbenErgaenzt} Terminfarben ergänzt` : ""}${schonHier.size ? `, ${schonHier.size} Termine lagen schon hier und wurden nicht doppelt angelegt` : ""}. Nichts wurde gelöscht; das vorige Register liegt unter 00_Register/Sicherungen.` }, ...(neu.auditLog || [])];
   await writeIndex(aktiv, neu);
-  return { ...probe, warnungen, kopiert, zusammengefuehrt: { neu: plan.zaehlung.neu, uebernommen: plan.zaehlung.uebernommen, konflikteDort, dateienVorhanden } };
+  return { ...probe, warnungen, kopiert, zusammengefuehrt: { neu: plan.zaehlung.neu - schonHier.size, schonHier: schonHier.size, uebernommen: plan.zaehlung.uebernommen, konflikteDort, dateienVorhanden } };
 }
 
 /** Stufe C (Plan 08.11.): Akte für den Abgleich mit der gemeinsamen Festplatte – nur die Bereiche, die zwischen Geräten wandern. */
@@ -3790,7 +3800,7 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const now = new Date().toISOString();
-  const z = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0 };
+  const z = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0 };
   const setzen = (record: FamilyRecordUnion, felder: TerminFelder, termin: FremdTermin, standLokalVon: TerminFelder) => {
     const data = record.data as Record<string, unknown>;
     data.title = felder.title; data.dueAt = felder.dueAt; if (felder.dueTime) data.dueTime = felder.dueTime; else delete data.dueTime;
@@ -3802,13 +3812,36 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
       const { id, sequences } = nextFamilyRecordId("deadline", index.sequences); index.sequences = sequences;
       const quelle = quelleAus(s.termin, anbieter, s.felder, kalenderName);
       const record = createFamilyRecord({ id, recordType: "deadline", status: "offen", source: `Kalender: ${kalenderName || kalenderAnbieterNamen[anbieter]}`, notes: null, now,
-        data: { title: s.felder.title, dueAt: s.felder.dueAt, ...(s.felder.dueTime ? { dueTime: s.felder.dueTime } : {}), kalenderEintragen: true, kalenderQuelle: quelle,
+        data: { title: s.felder.title, dueAt: s.felder.dueAt, ...(s.felder.dueTime ? { dueTime: s.felder.dueTime } : {}), ...(istFarbe(s.termin.farbe) ? { farbe: s.termin.farbe } : {}), kalenderEintragen: true, kalenderQuelle: quelle,
           kalender: [{ anbieter, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId, stand: quelle.stand, am: now }] } as never });
       index.records.push(record); z.angelegt++;
+      // Ein gelöschter Termin mit derselben Herkunft (Papierkorb) verliert die Verbindung zum Eintrag beim Anbieter – sonst entfernte ein
+      // späterer Abgleich den Eintrag im Kalender, den der neue Termin gerade übernommen hat (Klaus 04.12.2026).
+      for (const alt of index.records) {
+        const d = alt.data as KalenderFelder & Record<string, unknown>; if (alt === record || !d.geloeschtAm) continue;
+        if (d.kalenderQuelle && d.kalenderQuelle.anbieter === anbieter && d.kalenderQuelle.eintragId === s.termin.eintragId) d.kalenderQuelle = null;
+        if (Array.isArray(d.kalender)) d.kalender = d.kalender.filter((k) => !(k.anbieter === anbieter && k.eintragId === s.termin.eintragId));
+      }
       index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin aus dem Kalender eingelesen", recordId: id, details: `„${s.felder.title}“ (${s.felder.dueAt}${s.felder.dueTime ? ` ${s.felder.dueTime}` : ""}) aus ${kalenderName || kalenderAnbieterNamen[anbieter]}.` });
       continue;
     }
     if (s.art === "eigener") continue;
+    if (s.art === "doppelt") {
+      // Klaus 03.12.2026: derselbe Termin liegt schon in der Akte – nicht noch einmal anlegen. Der vorhandene bekommt die Herkunft
+      // (und die Zuordnung zum Eintrag beim Anbieter), damit spätere Läufe ihn wiedererkennen und nichts doppelt hinausgeschrieben wird.
+      z.doppelt++;
+      const da = s.recordId ? index.records.find((r) => r.id === s.recordId) : null; if (!da) continue;
+      const d = da.data as KalenderFelder & Record<string, unknown>;
+      if (!d.kalenderQuelle) {
+        const quelle = quelleAus(s.termin, anbieter, lokaleFelder(da), kalenderName);
+        d.kalenderQuelle = quelle;
+        if (!(d.kalender || []).some((k) => k.anbieter === anbieter)) d.kalender = [...(d.kalender || []), { anbieter, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId, stand: quelle.stand, am: now }];
+        if (!d.farbe && istFarbe(s.termin.farbe)) d.farbe = s.termin.farbe;
+        da.updatedAt = now;
+        index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin beim Einlesen wiedererkannt", recordId: da.id, details: `„${s.felder.title}“ (${s.felder.dueAt}) lag schon in der Akte und wurde nicht doppelt angelegt.` });
+      }
+      continue;
+    }
     const record = index.records.find((r) => r.id === s.recordId); if (!record) continue;
     if (s.art === "aendern") { setzen(record, s.felder, s.termin, s.felder); z.geaendert++; continue; }
     if (s.art === "archivieren") {
@@ -3822,7 +3855,7 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
       else { (record.data as Record<string, unknown>).kalenderQuelle = quelleAus(s.termin, anbieter, lokaleFelder(record), kalenderName); z.konflikteHier++; }
     }
   }
-  if (z.angelegt + z.geaendert + z.archiviert + z.konflikteDort + z.konflikteHier) await writeIndex(handle, index);
+  if (z.angelegt + z.geaendert + z.archiviert + z.konflikteDort + z.konflikteHier + z.doppelt) await writeIndex(handle, index);
   return z;
 }
 
@@ -4241,6 +4274,60 @@ async function deleteLocalScheduleRecordEinmal(handle: FileSystemDirectoryHandle
   index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Erinnerung gelöscht", recordId: id, details: `${id} auf Befehl gelöscht (ausgeblendet; Kalendereintrag wird beim nächsten Abgleich entfernt).` });
   await writeIndex(handle, index);
   return record;
+}
+
+/**
+ * Doppelte Termine zusammenführen (Klaus 03.12.2026: „Doppelte zusammenführen, den du vorher bestätigst“). Je Gruppe bleibt `behalten`;
+ * er bekommt, was ihm fehlt (Notiz, Farbe, Erinnerungen, Herkunft beim Anbieter), die Verknüpfungen der anderen wandern zu ihm, die anderen
+ * gehen in den Papierkorb (wiederherstellbar, nichts endgültig). Eingelesene Einträge anderer Kalender werden dabei beim Anbieter nicht gelöscht.
+ */
+export async function kalenderDoppelteZusammenfuehren(handle: FileSystemDirectoryHandle, gruppen: Array<{ behalten: string; weg: string[] }>) {
+  return beiKonfliktErneut(() => kalenderDoppelteZusammenfuehrenEinmal(handle, gruppen));
+}
+async function kalenderDoppelteZusammenfuehrenEinmal(handle: FileSystemDirectoryHandle, gruppen: Array<{ behalten: string; weg: string[] }>) {
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  const index = await readIndex(handle);
+  const now = new Date().toISOString();
+  let zusammen = 0;
+  for (const g of gruppen) {
+    const bleibt = index.records.find((r) => r.id === g.behalten && lebenderTermin(r)); if (!bleibt) continue;
+    for (const wegId of g.weg) {
+      if (wegId === bleibt.id) continue;
+      const weg = index.records.find((r) => r.id === wegId && lebenderTermin(r)); if (!weg) continue;
+      const erg = ergaenzung(bleibt, weg);
+      Object.assign(bleibt.data as Record<string, unknown>, erg.data);
+      if (erg.notes) bleibt.notes = erg.notes;
+      bleibt.updatedAt = now;
+      // Eingelesen (Herkunft beim Anbieter): dessen Zuordnung nicht mitlöschen – sonst entfernte der nächste Abgleich den Eintrag dort.
+      const wd = weg.data as KalenderFelder & Record<string, unknown>;
+      if (wd.kalenderQuelle) {
+        const q = wd.kalenderQuelle; const bd = bleibt.data as KalenderFelder;
+        if (bd.kalenderQuelle === q && !(bd.kalender || []).some((k) => k.anbieter === q.anbieter)) bd.kalender = [...(bd.kalender || []), ...(wd.kalender || []).filter((k) => k.anbieter === q.anbieter && k.eintragId === q.eintragId)];
+        wd.kalender = (wd.kalender || []).filter((k) => !(k.anbieter === q.anbieter && k.eintragId === q.eintragId));
+      }
+      // Verknüpfungen umhängen (doppelte fallen weg); Erinnerungen des anderen bleiben bei ihm und gehen mit in den Papierkorb.
+      const schonDa = new Set(index.relations.map((r) => `${r.fromId}|${r.toId}|${r.relationType}`));
+      const umgehaengt: FamilyRelation[] = [];
+      for (const rel of index.relations) {
+        if (rel.fromType === "reminder" && rel.toId === weg.id) continue;
+        if (rel.fromId !== weg.id && rel.toId !== weg.id) continue;
+        const kopie = { ...rel, id: crypto.randomUUID(), fromId: rel.fromId === weg.id ? bleibt.id : rel.fromId, toId: rel.toId === weg.id ? bleibt.id : rel.toId };
+        const k = `${kopie.fromId}|${kopie.toId}|${kopie.relationType}`;
+        if (kopie.fromId === kopie.toId || schonDa.has(k)) continue;
+        schonDa.add(k); umgehaengt.push(kopie);
+      }
+      const wegIds = new Set([weg.id, ...index.relations.filter((r) => r.toId === weg.id && r.fromType === "reminder").map((r) => r.fromId)]);
+      const statusVorher: Record<string, string> = {};
+      for (const r of index.records) if (wegIds.has(r.id)) { statusVorher[r.id] = r.status; r.status = "archiviert"; r.updatedAt = now; (r.data as Record<string, unknown>).geloeschtAm = now; }
+      const verbindungen = index.relations.filter((r) => wegIds.has(r.fromId) || wegIds.has(r.toId));
+      index.relations = [...index.relations.filter((r) => !wegIds.has(r.fromId) && !wegIds.has(r.toId)), ...umgehaengt];
+      papierkorbAblegen(index, { id: crypto.randomUUID(), art: "termin", titel: String((weg.data as { title?: string }).title || weg.id), recordType: weg.recordType, geloeschtAm: now, recordIds: [...wegIds], statusVorher, records: [], relations: verbindungen, linkDecisions: [] });
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Doppelten Termin zusammengeführt", recordId: bleibt.id, details: `${weg.id} war doppelt zu ${bleibt.id} und liegt im Papierkorb (wiederherstellbar).` });
+      zusammen++;
+    }
+  }
+  if (zusammen) await writeIndex(handle, index);
+  return { zusammen };
 }
 
 /** Anschrift und Kontakt an einer Person (Klaus 2026-10-31): nur nach ausdrücklichem Speichern, mit Protokollzeile ohne Inhalte. */
