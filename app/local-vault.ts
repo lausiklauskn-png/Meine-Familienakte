@@ -10,6 +10,7 @@ import { fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTer
 import { kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { ergaenzung, lebenderTermin } from "../lib/kalender-doppelte.ts";
+import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
 import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -821,7 +822,15 @@ async function readExistingRegisterTextFromDirectory(directory: FileSystemDirect
 
 async function readIndex(handle: FileSystemDirectoryHandle): Promise<VaultIndex> {
   const contents = await readExistingRegisterText(handle);
-  return contents === null ? emptyIndex() : parseIndex(contents);
+  return contents === null ? emptyIndex() : kennungenEindeutig(parseIndex(contents));
+}
+
+/** Kalender-Fehler 04.12.2026 (Stift/Erledigt trafen den falschen Termin): zwei Einträge mit derselben Kennung werden beim Lesen getrennt,
+ *  der Zähler je Art steht nie unter der höchsten vergebenen Nummer. Gleiche Datei → gleiches Ergebnis; gespeichert mit dem nächsten Schreiben. */
+function kennungenEindeutig(index: VaultIndex): VaultIndex {
+  const umbenannt = doppelteKennungenTrennen(index);
+  for (const u of umbenannt) index.auditLog.unshift({ id: `kennung-getrennt-${u.neu}`, at: new Date().toISOString(), action: "Doppelte Kennung getrennt", recordId: u.neu, details: `„${u.titel}“ trug dieselbe Kennung wie ein anderer Eintrag (${u.alt}) und heißt jetzt ${u.neu}; Verknüpfungen gelten für beide.` });
+  return index;
 }
 
 async function pruneRegisterBackups(directory: FileSystemDirectoryHandle, keep = 5) {

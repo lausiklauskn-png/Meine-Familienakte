@@ -70,7 +70,7 @@ gruen("Fingerabdruck: gleiche Inhalte gleich, unabhängig von der Feldreihenfolg
   const { akte } = a.abgleichAnwenden(plan);
   assert.deepEqual(akte.records.map((r) => `${r.id}:${r.data.title}`), ["PER-000001:Anna", "PER-000002:Bert"]);
   assert.equal(akte.relations[0].toId, "PER-000002", "Verknüpfung zeigt auf den umbenannten Eintrag");
-  assert.equal(akte.sequences.PER, 2, "Zähler steht hinter der neuen Nummer");
+  assert.equal(akte.sequences.person, 2, "Zähler (je Art, wie nextFamilyRecordId ihn liest) steht hinter der neuen Nummer");
   gruen("Gleiche Nummer, andere Anlagezeit → neue Nummer, Verknüpfungen und Zähler mitgeführt");
 }
 

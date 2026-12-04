@@ -14,6 +14,7 @@
 
 /** Felder, die je Gerät verschieden sein dürfen, ohne dass der Eintrag als geändert gilt. */
 import { termineEntdoppeln } from "./kalender-doppelte.ts";
+import { doppelteKennungenTrennen, zaehlerNachziehen } from "./kennungen.ts";
 
 export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe"] as const;
 export function ohneLokaleFelder(bereich: Bereich, x: Item): Item {
@@ -131,7 +132,8 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
   const doppelt = new Set(Object.keys(umbenannt).filter((alt) => dort.documents.some((d) => d.id === alt)));
   const dortAngepasst = kennungenErsetzen({ ...dort, documents: dort.documents.filter((d) => !doppelt.has(d.id)) }, umbenannt) as Akte;
   for (const r of dortAngepasst.records) { const m = NUMMER.exec(r.id); if (m) seq[m[1]] = Math.max(seq[m[1]] || 0, Number(m[2])); }
-  dortAngepasst.sequences = { ...(hier.sequences || {}), ...Object.fromEntries(Object.entries(seq).map(([p, n]) => [p, Math.max(n, hier.sequences?.[p] || 0, dort.sequences?.[p] || 0)])) };
+  // Zähler je Art („deadline“), nicht je Präfix („FRIST“) – sonst vergab die Akte danach schon belegte Nummern (Kalender-Fehler 04.12.2026).
+  dortAngepasst.sequences = zaehlerNachziehen([...hier.records, ...dortAngepasst.records], hier.sequences, dort.sequences);
 
   // 3. Drei-Wege-Vergleich je Bereich.
   const konflikte: Konflikt[] = [];
@@ -182,6 +184,8 @@ export function abgleichAnwenden(plan: AbgleichPlan, wahl: Record<string, Seite>
   // Kennung (z. B. auf beiden Geräten aus demselben Google-Kalender geholt) kommt nicht doppelt dazu.
   const { schonHier } = termineEntdoppeln(plan.hier.records as never, ergebnis as never);
   ergebnis.sequences = plan.dortAngepasst.sequences;
+  // Nie zwei Einträge mit derselben Kennung im Ergebnis (auch nicht aus einem älteren Stand).
+  doppelteKennungenTrennen(ergebnis as never);
   if (plan.hier.auditLog || plan.dortAngepasst.auditLog) {
     const ids = new Set<string>(), log: Item[] = [];
     for (const e of [...(plan.hier.auditLog || []), ...(plan.dortAngepasst.auditLog || [])]) if (!ids.has(e.id)) { ids.add(e.id); log.push(e); }

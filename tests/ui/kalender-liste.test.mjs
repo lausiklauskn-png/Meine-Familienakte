@@ -1,4 +1,4 @@
-// Kalender-Liste (Klaus 03.12.2026, Punkt 7, Bilder vom Tablet): 7a Tipp auf einen Tag = nur dieser Tag in der Liste, zweiter Tipp / „Zeitraum“ = wieder alles;
+// Kalender-Liste (Klaus 03.12.2026, Punkt 7, Bilder vom Tablet): 7a Tipp auf einen Tag = nur dieser Tag in der Liste, „Zeitraum“ = wieder alles (seit 04.12.: zweiter Tipp bleibt beim Tag);
 // 7b Tipp auf einen Termin im Kalender = die Liste springt zu ihm und hebt ihn hervor; 7c Liste mindestens 360 px (Grundhöhe nach freiem Platz),
 // Ziehgriff unten rechts (drei Striche) zieht sie höher, die Höhe bleibt nach dem Neuladen. Gegenprobe: GEGEN=1 → alter Stand (nur Zeitraum, fest 360 px) rot.
 import { startApp, launchBrowser, DESKTOP, ready, step, summary, collectErrors, soll } from "./_harness.mjs";
@@ -18,11 +18,11 @@ try {
   await page.locator("[data-mein-kalender-knopf]").click(); await kal.waitFor();
   const zeilen = () => kal.locator('.mk-zeitraum [data-mk-eintrag]').count();
 
-  await step("7a Tipp auf den 5.12. (Monat): nur die Termine dieses Tages; zweiter Tipp: wieder der ganze Zeitraum", async () => {
+  await step("7a Tipp auf den 5.12. (Monat): nur die Termine dieses Tages; „Zeitraum“: wieder der ganze Zeitraum", async () => {
     const alle = await zeilen();
     await kal.locator('[data-mk-tag="2026-12-05"]').first().click();
     const tag = await zeilen(); const titel = await kal.locator("[data-mk-liste-titel]").innerText();
-    await kal.locator('[data-mk-tag="2026-12-05"]').first().click();
+    await kal.locator('[data-mk-umfang="zeitraum"]').click();
     const wieder = await zeilen();
     return soll(tag >= 3 && tag < alle && alle > 20 && wieder === alle && /05\. Dezember/.test(titel), { alle, tag, wieder, titel });
   });
@@ -36,6 +36,7 @@ try {
     return soll(r && r.drin && r.sprung, r);
   });
   await step("7c Liste mindestens 360 px; Ziehgriff (drei Striche) unten rechts zieht 200 px höher; nach Neuladen gleiche Höhe", async () => {
+    await kal.locator('[data-mk-umfang="zeitraum"]').click(); // seit 04.12. wählt der Balken in 7b den Tag – gemessen wird die lange Liste
     const l = kal.locator(".mk-zeitraum"); const h0 = (await l.boundingBox()).height;
     await kal.locator("[data-mk-griff]").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
     const g = await kal.locator("[data-mk-griff]").boundingBox();
