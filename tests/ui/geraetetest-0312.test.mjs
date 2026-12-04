@@ -49,7 +49,7 @@ try {
     await frage.waitFor({ state: "detached" });
     await page.waitForTimeout(300);
     const geschrieben = await page.evaluate(() => [...window.__ordner.dateien.keys()].filter((k) => /Vollsicherung/.test(k)).length);
-    return soll(/Pro-Tresors/.test(text1) && nachher === vorher + 1 && geschrieben === 0, { text1: text1.slice(0, 80), vorher, nachher, geschrieben });
+    return soll(/Pro-Tresor/.test(text1) && /anderen Datenträger/.test(text1) && nachher === vorher + 1 && geschrieben === 0, { text1: text1.slice(0, 80), vorher, nachher, geschrieben });
   });
   await step("Ein anderer Ordner: Backup läuft ohne Rückfrage durch", async () => {
     await page.evaluate(() => { window.__ordner.abbrechen = false; window.__ordner.dateien.delete("R|tresorordner.json"); });

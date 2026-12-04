@@ -64,7 +64,7 @@ try {
   await step("Im Ordner: Kopfdatei, Geheimdateien ohne Klartextnamen, kein lesbares Register, APK daneben", async () => {
     const r = await page.evaluate(async () => {
       const S = window.__ordner;
-      const ordner = [...S.ordner].map((o) => o.split("|")[1]).filter((p) => /^Familienakte_Vollsicherung_[^/]+$/.test(p));
+      const ordner = [...S.ordner].map((o) => o.split("|")[1]).filter((p) => /^Familienakte_Backup\/Familienakte_Vollsicherung_[^/]+$/.test(p));
       const basis = ordner[0]; const namen = [...S.dateien.keys()].map((d) => d.split("|")[1]).filter((p) => p.startsWith(basis + "/")).map((p) => p.slice(basis.length + 1));
       const kopf = S.dateien.get(`R|${basis}/Vollsicherung_Verschluesselt.json`);
       const fav = namen.filter((n) => /^Dateien\/\d{5}\.fav$/.test(n));

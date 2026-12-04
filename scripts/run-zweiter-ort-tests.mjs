@@ -47,7 +47,8 @@ const java = readFileSync(new URL("../android/app/src/main/java/de/familyprojekt
 const win = readFileSync(new URL("../windows/java/de/familyprojekt/familienakte/FamilyFolders.java", import.meta.url), "utf8");
 const muster = z.SICHERUNG_NAME.source.replace(/^\^|\$$/g, "");
 for (const [wo, text] of [["Android", java], ["Windows", win]]) {
-  assert.ok(text.includes(`Pattern.compile("${muster.replace(/\\/g, "\\\\")}")`), `${wo}: Namensmuster weicht ab`);
+  // Ein Arbeitsplatz (03.12.2026): auch im festen Backup-Ordner „Familienakte_Backup/…“ (ein Ordner tiefer, sonst gleich).
+  assert.ok(text.includes(`Pattern.compile("(Familienakte_Backup/)?${muster.replace(/\\/g, "\\\\")}")`), `${wo}: Namensmuster weicht ab`);
   assert.ok(text.includes('"familienakte-zweiter-ort\\""') && text.includes(`"${z.MARKE_DATEI}"`), `${wo}: prüft die Kennungsdatei nicht`);
 }
 assert.ok(/sicherungEntfernen/.test(readFileSync(new URL("../windows/src-tauri/src/pro_tresor.rs", import.meta.url), "utf8")));
