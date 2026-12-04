@@ -14,7 +14,7 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   // Physio-Reihe 04./17./18.12., dazu zwei im November (einer erledigt, einer überfällig). Dann wie in Klaus' Akte: 17.12. trägt die Kennung von 04.12.,
   // der überfällige die Kennung des erledigten (so entstand es durch den Zähler-Fehler beim Backup einlesen).
-  const ids = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     const f = window.__vaultFixture, h = await f.browserVault();
     const neu = async (title, dueAt, dueTime) => (await f.createLocalScheduleBundle(h, { recordType: "deadline", title, dueAt, dueTime, references: [] }));
     for (const [t, d, z] of [["Physiotherapie Schulter", "2026-12-04", "14:00"], ["Physiotherapie Schulter", "2026-12-17", "14:00"], ["Physiotherapie Schulter", "2026-12-18", "15:00"], ["Zahnarzt Kontrolle", "2026-11-05", "09:00"], ["Antrag Wohngeld abgeben", "2026-11-10", "10:00"], ["Elternabend", "2026-12-17", "19:00"]]) await neu(t, d, z);
@@ -24,7 +24,7 @@ try {
     const p4 = nach("Physiotherapie Schulter", "2026-12-04"), p17 = nach("Physiotherapie Schulter", "2026-12-17"), zahn = nach("Zahnarzt Kontrolle", "2026-11-05"), antrag = nach("Antrag Wohngeld abgeben", "2026-11-10");
     zahn.status = "erledigt"; p17.id = p4.id; antrag.id = zahn.id; reg.revision = (reg.revision || 0) + 1;
     const w = await datei.createWritable(); await w.write(JSON.stringify(reg, null, 2)); await w.close();
-    return { physio: p4.id, zahn: zahn.id };
+
   });
   await page.reload({ waitUntil: "networkidle" }); await ready(page);
   const kal = page.locator("[data-mein-kalender]");
