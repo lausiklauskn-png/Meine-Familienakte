@@ -82,7 +82,7 @@ Speicher, nie einen Ordner.
 
 ## Kette
 
-Familienakte fertig – PR siehe unten (Nummer im PR-Titel und im Abschlussbericht der Sitzung). Diese Sitzung ist das Ende ihrer Kette und
+**Familienakte fertig – PR #297.** Diese Sitzung ist das Ende ihrer Kette und
 startet keine weitere; die Sitzung „Ein Arbeitsplatz: Privat-Brain-Pro“ startet danach Private-Akte.
 
 ## Startauftrag für die nächste Sitzung in diesem Repo

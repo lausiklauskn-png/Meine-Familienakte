@@ -17,7 +17,7 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
-**Ein Arbeitsplatz (04.12.2026, Welle B der Kette; nicht ausgegeben, Fassung nicht erhöht; Abschluss `docs/BRIEF_ABSCHLUSS_2026-12-04_EIN-ARBEITSPLATZ.md`):**
+**Ein Arbeitsplatz (04.12.2026, Welle B der Kette, PR #297; nicht ausgegeben, Fassung nicht erhöht; Abschluss `docs/BRIEF_ABSCHLUSS_2026-12-04_EIN-ARBEITSPLATZ.md`):**
 „In den Tresor umziehen“ an der Karte „Gemeinsamer Pro-Tresor“ (`originaleInTresorUmziehen` in `app/local-vault.ts`: kopieren, zurücklesen
 per Prüfsumme, erst dann EIN Register-Schreiben; Kaputtes bleibt am alten Ort; alte Dateien bleiben liegen) · Backup nur Speicher, fester
 Ordner `Familienakte_Backup` (Android/Windows-Löschbefehl des zweiten Orts erlaubt `Familienakte_Backup/…`) · Fehler aus Private Brain Pro
