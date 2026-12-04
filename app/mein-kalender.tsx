@@ -68,9 +68,8 @@ const kurzTag = (t: string) => new Date(`${t}T00:00`).toLocaleDateString("de-DE"
  * Balken über die Tage, jeder Termin in seiner Farbe. Vollbild: Kalender oben groß, Liste unten. Mit verbundenem Kalender gehen die
  * Einträge dorthin (gleiche Daten, gleicher Abgleich); die App-Glocke läutet zu denselben Zeiten.
  */
-export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNotice, onTagebuch }: {
+export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNotice }: {
   vaultHandle: FileSystemDirectoryHandle | null; records: FamilyRecordUnion[]; relations: FamilyRelation[];
-  /** P7 (Klaus 02.12.): Tagebuch als Knopf oben in der Leiste des Kalenders. */ onTagebuch?: () => void;
   onRefresh: () => Promise<void>; onNotice: (n: { kind: "success" | "error"; text: string }) => void;
 }) {
   const heute = tagSchluessel(new Date());
