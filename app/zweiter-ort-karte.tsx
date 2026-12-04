@@ -12,7 +12,21 @@ import { NotfallblattDialog } from "./sicherung-dialoge";
 import { geraetKann, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtSichern, type LaufErgebnis, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { demoActive } from "../lib/demo-workspace";
 
-type Notice = { kind: "success" | "error" | "info"; text: string; laeuft?: boolean } | null;
+type Notice = { kind: "success" | "error" | "info"; text: string; laeuft?: boolean; issue?: string; knopf?: { text: string; ereignis: string } } | null;
+
+/** Klaus 04.12.2026 (Tablet: „Oh Mann, wie sollen andere drauf kommen?“): ein Fehler des Auto-Backups ist EINE kurze Meldung mit dem Ort und dem
+ *  Knopf „Ordner neu wählen“; der springt zur Karte und öffnet die Wahl. Neue Meldungen derselben Art ersetzen die alte (issue). */
+export const ORT_NEU_WAEHLEN = "familienakte:zweiter-ort-neu-waehlen";
+const ORT_NEU_JETZT = "familienakte:zweiter-ort-neu-jetzt";
+const MELDUNG = "auto-backup";
+let ortNeuWartend = false;
+/** Merkt die Wahl für die Karte vor (sie öffnet sie beim Aufbau) und sagt einer schon offenen Karte Bescheid. */
+export function zweiterOrtNeuAnfordern() { ortNeuWartend = true; window.dispatchEvent(new Event(ORT_NEU_JETZT)); }
+export const WOHIN = "Neuer Ort: ein anderer Datenträger als der Pro-Tresor – USB-Stick oder Tabletspeicher, keine Cloud.";
+export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
+  const was = r.zweit.nichtErreichbar ? "ist nicht erreichbar" : "ging nicht";
+  return { kind: "error", issue: MELDUNG, knopf: { text: "Ordner neu wählen", ereignis: ORT_NEU_WAEHLEN }, text: `Auto-Backup nach „${name}“ ${was}. ${WOHIN}` };
+}
 
 export const ZWEITER_ORT_HILFE = {
   wo: "Wozu ein zweiter Ort?\n• Geht das Gerät verloren oder kaputt, liegt die Akte noch dort – z. B. im OneDrive-Ordner am PC, auf einem USB-Stick, der SD-Karte oder einem Netzordner.\n• Die App sichert von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und mit „Jetzt sichern“.\n• **Was passiert mit älteren Sicherungen?** Am zweiten Ort bleibt genau eine (die neueste), auf dem Gerät bleiben zwei. Die neue wird erst ganz geschrieben und geprüft (Länge, SHA-256), dann wird die alte entfernt. Bricht etwas ab, bleibt die alte heil.\n• Entfernt werden nur Sicherungen, die die App selbst angelegt hat (Kennungsdatei „Zweiter_Ort.json“), nie fremde Dateien.\n• OneDrive hebt frühere Fassungen einer Datei selbst eine Zeit lang auf.\n• **Im Notfall an jedem PC:** App installieren (liegt bei Android als Datei daneben), „Sicherung einlesen“, Passwort oder Notfallblatt.",
@@ -40,7 +54,7 @@ export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVer
       try {
         const z = await zweiterOrtLesen(); if (!z) return;
         const r = await zweiterOrtSichern(akte, appVersion, { auto: true, ohne: await cb.current.ohne?.() });
-        if (r && lebt) cb.current.onNotice({ kind: r.zweit.ok ? "info" : "error", text: `Selbsttätige Sicherung: ${ergebnisText(r, z.name)}` });
+        if (r && lebt) cb.current.onNotice(r.zweit.ok ? { kind: "info", issue: MELDUNG, text: `Selbsttätige Sicherung: ${ergebnisText(r, z.name)}` } : fehlerMeldung(r, z.name));
       } catch (e) { console.warn("Zweiter Ort", e); }
     };
     const start = window.setTimeout(() => void lauf(), 20000);
@@ -71,13 +85,19 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const kann = geraetKann();
   const laden = useCallback(async () => { const w = await zweiterOrtLesen(); setZ(w); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
+  // „Ordner neu wählen“ aus der Meldung: nach dem Sprung hierher gleich die Wahl öffnen (geht sie nicht auf, steht der Knopf daneben).
+  const ortNeuRef = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(() => {
+    const f = () => { if (!ortNeuWartend || !geladen) return; ortNeuWartend = false; window.setTimeout(() => void ortNeuRef.current(), 50); };
+    f(); window.addEventListener(ORT_NEU_JETZT, f); return () => window.removeEventListener(ORT_NEU_JETZT, f);
+  }, [geladen]);
   if (demoActive()) return null;
 
   const fehler = (e: unknown, text: string) => { if ((e as DOMException)?.name !== "AbortError") onNotice({ kind: "error", text: e instanceof Error ? e.message : text }); };
   const sichern = async (zz: ZweiterOrt) => {
     if (!akte) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
     onBusy(true); onNotice({ kind: "info", laeuft: true, text: "Sicherung läuft: jede Datei wird geschrieben, zurückgelesen und per Prüfsumme bestätigt." });
-    try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.() }); if (r) onNotice({ kind: r.zweit.ok ? "success" : "error", text: ergebnisText(r, zz.name) }); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
+    try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.() }); if (r) onNotice(r.zweit.ok ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zz.name) } : fehlerMeldung(r, zz.name)); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
     catch (e) { fehler(e, "Die Sicherung ist nicht gelungen."); }
     finally { onBusy(false); await laden(); }
   };
@@ -126,6 +146,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     await zweiterOrtBeenden(); await laden(); onNotice({ kind: "info", text: "Auto-Backup beendet. Die Sicherungen dort bleiben erhalten." });
   };
 
+  ortNeuRef.current = ortNeu;
   const satz = zustandSatz({ eingerichtet: Boolean(z), name: z?.name, letzte: z?.letzte || null, letzteGelungen: z?.letzteGelungen || null, jetzt: Date.now() });
   const fehlerZustand = Boolean(z?.letzte && !z.letzte.ok);
   return <article className="card security-action-card zweiter-ort-karte" data-zweiter-ort data-hilfe-ziel="zweiter-ort">
@@ -137,8 +158,10 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
         <p className={`entscheid-zustand${fehlerZustand ? " warnung" : z?.letzteGelungen ? " gut" : ""}`} data-zweiter-ort-zustand>{geladen ? satz : "…"}</p>
         {z?.geraet?.letzte && <p className="fine-print" data-zweiter-ort-geraet>Auf dem Gerät: {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)} (zwei werden aufbewahrt)` : z.geraet.letzte.grund}</p>}
         <div className="button-row">{z
-          ? <button className="button primary" disabled={busy || !akte} onClick={() => void sichern(z)} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>
+          ? <><button className={`button ${fehlerZustand ? "secondary" : "primary"}`} disabled={busy || !akte} onClick={() => void sichern(z)} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>
+            {fehlerZustand && <button className="button primary" disabled={busy} onClick={() => void ortNeu()} data-zweiter-ort-anderer-direkt><HardDrive size={16}/> Anderen Ort wählen …</button>}</>
           : <button className="button primary" disabled={busy || !akte} onClick={() => void ortNeu()} data-zweiter-ort-waehlen><HardDrive size={16}/> Ort wählen …</button>}</div>
+        {fehlerZustand && <p className="fine-print" data-zweiter-ort-wohin>{WOHIN}</p>}
         {z && <details className="pro-tresor-mehr" data-zweiter-ort-mehr><summary>Mehr</summary>
           <p className="fine-print">Eingerichtet {zeit(z.angelegt)}{z.letzteGelungen ? ` · letzte Sicherung „${z.letzteGelungen.ordner}“` : ""}.</p>
           <div className="button-row"><button className="button secondary" disabled={busy} onClick={() => void ortNeu()} data-zweiter-ort-anderer>Anderen Ort wählen …</button><button className="button secondary" disabled={busy} onClick={() => void beenden()} data-zweiter-ort-beenden>Zweiten Ort beenden</button></div>

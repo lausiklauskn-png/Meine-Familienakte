@@ -15,7 +15,7 @@ import { LaufwerkKarteWennEingerichtet, abgleichWaehlen } from "./laufwerk-karte
 import { KopfKnopf, Kopfleiste } from "./kopfleiste";
 import { EINRICHTEN_NEU, EinrichtenLeiste, backupHeuteNichtSetzen, fensterSchliessen, istWindowsHuelle, useSchliessenFrage, zuletztGeaendert } from "./einrichten-leiste";
 import { backupNoetig } from "../lib/einrichten";
-import { ZweiterOrtKarte, useZweiterOrtAuto } from "./zweiter-ort-karte";
+import { ORT_NEU_WAEHLEN, ZweiterOrtKarte, useZweiterOrtAuto, zweiterOrtNeuAnfordern } from "./zweiter-ort-karte";
 import { CloudOrdnerKarte, useCloudOrdnerAuto } from "./cloud-ordner-karte";
 import type { Hereinholen } from "./cloud-ordner";
 import { EmailWegeKarte, useMailBrainAuto } from "./email-wege-karte";
@@ -194,7 +194,7 @@ import { BspEcke, BspProvider } from "./bsp-ecke";
 // in der Android- und der Windows-App „Pro“, im Browser (PWA) „Basic“ — wie BookLedgerPro / BookLedger Basic.
 const APP_VARIANTE: "Pro" | "Basic" = typeof window !== "undefined" && ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() || "__TAURI__" in window) ? "Pro" : "Basic";
 
-type Notice = { kind: "success" | "error" | "info"; text: string; issue?: string; laeuft?: boolean } | null;
+type Notice = { kind: "success" | "error" | "info"; text: string; issue?: string; laeuft?: boolean; knopf?: { text: string; ereignis: string } } | null;
 type ActionKey = "vault" | "upload" | "compare" | "update" | "chatgpt";
 type ActionState = "pending" | "success" | "failed";
 type DocumentLibraryRequest = { key: number; focusId: string | null; area: string; query: string };
@@ -1266,7 +1266,7 @@ function HealthPortalContent() {
   const cloudHereinholen: Hereinholen = async (dateien) => queueCentralIntakeFiles(dateien.map((d) => d.file), "onedrive-inbox", null, [], new Map(dateien.map((d) => [d.file, { vorschlag: d.vorschlag, hinweis: d.hinweis }])));
   useCloudOrdnerAuto(Boolean(vaultHandle), localDocuments, cloudHereinholen, (n) => { if (n) reportActivity({ kind: n.kind === "error" ? "error" : "info", text: n.text }); });
   useMailBrainAuto(Boolean(vaultHandle), (n) => { if (n) reportActivity({ kind: "info", text: n.text }); });
-  useZweiterOrtAuto(vaultHandle, APP_FASSUNG, (n) => { if (n) reportActivity({ kind: n.kind === "error" ? "error" : "info", text: n.text }); }, bspOhne);
+  useZweiterOrtAuto(vaultHandle, APP_FASSUNG, (n) => { if (n) reportActivity({ ...n, kind: n.kind === "error" ? "error" : "info" }); }, bspOhne);
   // Plan 02.12.2026 P1: ein Backup, das beim letzten Mal nicht fertig wurde (App geschlossen, abgestürzt), einmal ehrlich melden.
   useEffect(() => { const a = backupAbgebrochen(); if (!a) return; backupLaeuftMerken(null);
     reportActivity({ kind: "error", text: `Das Backup vom ${new Date(a.seit).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })} in „${a.ordner}“ ist nicht fertig geworden. Bitte noch einmal sichern – der halbe Ordner dort kann gelöscht werden.` }); }, []);
@@ -1642,6 +1642,9 @@ function HealthPortalContent() {
   // Einrichten-Leiste (Plan 02.12.2026 P9): jede Pille springt direkt an ihre Stelle.
   const tresorStand: "offen" | "gesperrt" | "fehlt" = demoActive() ? "offen" : proDestination ? (proDestination.ready ? "offen" : "gesperrt") : (oneDriveReachable || (localVaultReachable && !browserStorage)) ? "offen" : "fehlt";
   const geaendertZuletzt = useMemo(() => zuletztGeaendert([familyRecords as Array<{ updatedAt?: string; createdAt?: string }>, localDocuments as unknown as Array<{ updatedAt?: string; addedAt?: string }>]), [familyRecords, localDocuments]);
+  // Knopf „Ordner neu wählen“ in der Auto-Backup-Meldung (Klaus 04.12.2026): zur Karte springen, dort öffnet sich die Wahl.
+  const goOrtRef = useRef(go); goOrtRef.current = go;
+  useEffect(() => { const f = () => { zweiterOrtNeuAnfordern(); goOrtRef.current("security", undefined, { ziel: "[data-zweiter-ort]" }); }; window.addEventListener(ORT_NEU_WAEHLEN, f); return () => window.removeEventListener(ORT_NEU_WAEHLEN, f); }, []);
   const einrichtenZiele = {
     tresor: () => { if (tresorStand === "gesperrt") void proTresor.entsperren().then(() => refreshProDestination()).catch(() => zumTresor()); else zumTresor(); },
     backup: () => runFullBackup(),

@@ -84,7 +84,6 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const setAnsicht = (a: Ansicht) => { setAnsichtRoh(a); try { localStorage.setItem(ANSICHT_SPEICHER, a); } catch { /* gilt dann nur jetzt */ } };
   // Wechsel der Ansicht: der Zeitraum richtet sich nach dem gewählten Tag (sonst zeigte „Tag“ nach einem Tipp im Monat den alten Bezug im Kopf und
   // den gewählten Tag in der Liste – gefunden von der Sitzung Private Akte, 04.12.2026). Nach dem Bild, vor dem Zeichnen.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { setBezug(tag); }, [ansicht]);
   const [voll, setVoll] = useState(false);
   // Gerätetest 03.12. (Klaus): die Ansichten-Leiste lässt sich mit einem kleinen Pfeil einklappen (gemerkt).
