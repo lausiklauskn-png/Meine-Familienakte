@@ -59,6 +59,9 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
   const [annahme, setAnnahme] = useState("");
   const [hinweisWeg, setHinweisWeg] = useState(false);
   useEffect(() => { setHinweisWeg(false); }, [annahme, entwurfStand]);
+  // Hinweise zum Entwurf gehen nach kurzer Zeit von selbst (Geräte-Test 07.12.2026: „Schreibfenster ließ sich nicht öffnen“ stand dauerhaft im Kopf);
+  // „Postfach lädt …“ bleibt, solange geladen wird.
+  useEffect(() => { if (!entwurfStand || entwurfStand === "laedt") return; const z = window.setTimeout(() => setHinweisWeg(true), 12000); return () => window.clearTimeout(z); }, [entwurfStand]);
   const hallo = () => { rahmen.current?.contentWindow?.postMessage(akteHallo(annahmeBereiche, annahmeOrte), location.origin); };
   useEffect(() => {
     knopf.current?.focus();
