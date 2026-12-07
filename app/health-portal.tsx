@@ -337,6 +337,8 @@ const topNavigation: Array<{
       { id: "inbox", label: "Eingang", detail: "PDF, Word, Fotos, Scans und E-Mails gemeinsam prüfen" },
       { id: "workflowpdf", label: "Workflow PDF", detail: "Scannen, zuschneiden, Felder setzen, ausfüllen, prüfen, PDF ausgeben" },
       // S3 (07.12.2026): „Stapel scannen“ ist kein eigener Menüpunkt mehr; die Seite bleibt über „Ablegen › Fotografieren › Mehrere Seiten“ erreichbar.
+      // Ein Name je Stelle (Pfad-Regel 2): Menü, Pfad und Seitentitel heißen „Anfragen & Antworten“. (S1; beim Zusammenführen mit S3 verloren, wieder eingesetzt)
+      { id: "correspondence", label: "Anfragen & Antworten", detail: "Schriftverkehr: Entwürfe, versendete Schreiben und Antworten" },
       { id: "security", label: "Tresor & Backup", detail: "Speicherort, Sicherung, Export und Übergabe einer Unterlage" },
       // Plan HS 07.12.2026 (S1): „Unterlagen & Quellen“ aus dem Menü; „Gesamtes Verzeichnis“ ist in der Bibliothek aufgegangen (Regal).
     ] },
