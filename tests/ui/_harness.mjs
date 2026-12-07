@@ -77,6 +77,8 @@ export function eingangOffenSkript() {
   try {
     if (localStorage.getItem("probe-werkstand")) return;
     if (localStorage.getItem("familienakte-eingang-zeilen-v1") === null) localStorage.setItem("familienakte-eingang-zeilen-v1", "offen");
+    // Sicherung einfach (04.12.2026): „Mehr Möglichkeiten“ ist ab Werk zu; die älteren Proben arbeiten mit den Knöpfen darin.
+    if (localStorage.getItem("familienakte-mehr-moeglichkeiten-v1") === null) localStorage.setItem("familienakte-mehr-moeglichkeiten-v1", "offen");
     const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}") || {};
     if (!k.eingang) { k.eingang = { neu: false, email: false, cloud: false, lokal: false, online: false }; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); }
   } catch { /* ohne Speicher */ }

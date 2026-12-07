@@ -3785,3 +3785,19 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 /* Vollbild: die Hülle um die Liste (Ziehgriff) reicht die Höhe weiter, damit die Liste unten weiter in sich rollt. */
 .mk-voll .mk-liste-huelle { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .mk-voll .mk-liste-huelle .mk-zeitraum { flex: 1 1 0; min-height: 0; padding-bottom: 2px; }
+
+/* Sicherung einfach (Klaus 04.12.2026): eine Karte „Deine Akte ist sicher“, zwei Orte, zwei Knöpfe; Rest unter „Mehr Möglichkeiten“. */
+.sicherung-karte .sicherung-ampel { font-weight: 700; font-size: 1.05rem; margin: 0 0 10px; }
+.sicherung-karte.stufe-gut .sicherung-ampel { color: #15803d; }
+.sicherung-karte.stufe-rot .sicherung-ampel { color: #b91c1c; }
+.sicherung-karte.stufe-hinweis .sicherung-ampel { color: #8a5a00; font-weight: 600; }
+.sicherung-orte { margin: 0 0 8px; }
+.sicherung-orte > div { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line, #d5dfe8); flex-wrap: wrap; }
+.sicherung-orte dt { min-width: 170px; color: #64748b; font-weight: 600; }
+.sicherung-orte dd { margin: 0; overflow-wrap: anywhere; }
+.sicherung-beheben { background: #fff7e6; border: 1px solid #f5c26b; border-radius: 10px; padding: 8px 12px; margin: 10px 0 0; }
+.mehr-moeglichkeiten { padding: 12px 18px; }
+.mehr-moeglichkeiten > summary { cursor: pointer; color: var(--blue, #164a78); }
+.mehr-moeglichkeiten > summary small { color: #64748b; font-weight: 400; margin-left: 6px; }
+.mehr-moeglichkeiten-inhalt { display: grid; gap: 14px; margin-top: 12px; }
+.einstellungen-gruppe { margin: 18px 0 6px; font-size: 1.1rem; }

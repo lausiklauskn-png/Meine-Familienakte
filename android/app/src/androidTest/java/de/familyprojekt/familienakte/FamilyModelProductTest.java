@@ -34,7 +34,7 @@ public final class FamilyModelProductTest {
         until(app, "Boolean(window.PBNetwork?.ready&&window.Capacitor?.Plugins?.FamilyModels)", 120);
     }
     private void panel(ActivityScenario<MainActivity> app) throws Exception {
-        eval(app, "[...document.querySelectorAll('.footer-directory button')].find(b=>b.textContent.includes('Tresor & Backup')).click();true");
+        eval(app, "[...document.querySelectorAll('.footer-directory button')].find(b=>b.textContent.trim()==='Einstellungen').click();true");
         until(app, "Boolean(document.querySelector('.private-meaning button.button[aria-expanded]'))", 15);
         eval(app, "document.querySelector('.private-meaning button.button[aria-expanded]').click();true");
     }

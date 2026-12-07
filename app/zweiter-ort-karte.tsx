@@ -3,29 +3,46 @@
  *  Wahlen als getrennte Felder, höchstens ein Hauptknopf je Block, Seltenes hinter „Mehr“, Erklärungen hinter dem „?“.
  *  Am Handy untereinander, am PC nebeneinander (CSS .entscheid-bloecke). */
 import { PasswortZeigen } from "./ui-controls";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderSync, HardDrive, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, passwortPruefen } from "../lib/sicherung-krypto";
-import { zustandSatz } from "../lib/zweiter-ort";
+import { GLEICHER_SPEICHER, ortFreundlich, sicherungsAmpel, type Ampel } from "../lib/zweiter-ort";
+import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
+import { gemerkteLaufwerke } from "./laufwerk";
+import { paketPartnerAlle } from "./paket";
+import { abgleichZeigenErzwungen } from "./laufwerk-karte";
+import { hierZumZiel } from "./sprung";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { geraetKann, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtSichern, type LaufErgebnis, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { GleicherSpeicher, geraetKann, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtSichern, type LaufErgebnis, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { demoActive } from "../lib/demo-workspace";
 
 type Notice = { kind: "success" | "error" | "info"; text: string; laeuft?: boolean; issue?: string; knopf?: { text: string; ereignis: string } } | null;
 
-/** Klaus 04.12.2026 (Tablet: „Oh Mann, wie sollen andere drauf kommen?“): ein Fehler des Auto-Backups ist EINE kurze Meldung mit dem Ort und dem
- *  Knopf „Ordner neu wählen“; der springt zur Karte und öffnet die Wahl. Neue Meldungen derselben Art ersetzen die alte (issue). */
+/** Klaus 04.12.2026 (Tablet: „Oh Mann, wie sollen andere drauf kommen?“; Brief „Sicherung einfach“): eine rote Meldung ist EINE Meldung mit
+ *  „Beheben“; der Knopf springt auf die Karte, hebt genau den nächsten Knopf hervor und schreibt daneben, was zu tun ist.
+ *  Neue Meldungen derselben Art ersetzen die alte (issue). Ein nicht eingesteckter Speicher ist nur ein ruhiger Hinweis. */
 export const ORT_NEU_WAEHLEN = "familienakte:zweiter-ort-neu-waehlen";
+export const SICHERUNG_BEHEBEN = ORT_NEU_WAEHLEN;
 const ORT_NEU_JETZT = "familienakte:zweiter-ort-neu-jetzt";
 const MELDUNG = "auto-backup";
-let ortNeuWartend = false;
-/** Merkt die Wahl für die Karte vor (sie öffnet sie beim Aufbau) und sagt einer schon offenen Karte Bescheid. */
-export function zweiterOrtNeuAnfordern() { ortNeuWartend = true; window.dispatchEvent(new Event(ORT_NEU_JETZT)); }
+let behebenWartend = false;
+/** Merkt „Beheben“ für die Karte vor (sie zeigt beim Aufbau den nächsten Knopf) und sagt einer schon offenen Karte Bescheid. */
+export function zweiterOrtNeuAnfordern() { behebenWartend = true; window.dispatchEvent(new Event(ORT_NEU_JETZT)); }
 export const WOHIN = "Neuer Ort: ein anderer Datenträger als der Pro-Tresor – USB-Stick oder Tabletspeicher, keine Cloud.";
+const BEHEBEN_SATZ: Record<Ampel["ziel"], string> = {
+  jetzt: "Speicher einstecken und „Jetzt sichern“ tippen – oder einen anderen Speicher wählen (USB, Festplatte, Tabletspeicher – nicht die Karte der Akte, keine Cloud).",
+  anderer: "„Anderen Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
+  waehlen: "„Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
+};
 export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
   const was = r.zweit.nichtErreichbar ? "ist nicht erreichbar" : "ging nicht";
-  return { kind: "error", issue: MELDUNG, knopf: { text: "Ordner neu wählen", ereignis: ORT_NEU_WAEHLEN }, text: `Auto-Backup nach „${name}“ ${was}. ${WOHIN}` };
+  return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Sicherung nach „${name}“ ${was}. ${WOHIN}` };
+}
+const ampelMeldung = (a: Ampel): Notice => ({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: a.satz });
+export async function sicherungAmpelLesen(z?: ZweiterOrt | null): Promise<Ampel> {
+  const w = z === undefined ? await zweiterOrtLesen() : z;
+  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w?.name, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok ? w.geraet.letzte.zeit : null, jetzt: Date.now() });
 }
 
 export const ZWEITER_ORT_HILFE = {
@@ -48,13 +65,17 @@ export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVer
   const cb = useRef({ onNotice, ohne }); cb.current = { onNotice, ohne };
   useEffect(() => {
     if (!akte || demoActive()) return;
-    let lebt = true;
+    let lebt = true, rotGemeldet = false;
     const lauf = async () => {
       if (!lebt || document.visibilityState !== "visible") return;
       try {
         const z = await zweiterOrtLesen(); if (!z) return;
         const r = await zweiterOrtSichern(akte, appVersion, { auto: true, ohne: await cb.current.ohne?.() });
-        if (r && lebt) cb.current.onNotice(r.zweit.ok ? { kind: "info", issue: MELDUNG, text: `Selbsttätige Sicherung: ${ergebnisText(r, z.name)}` } : fehlerMeldung(r, z.name));
+        if (!lebt) return;
+        const a = await sicherungAmpelLesen();
+        if (a.stufe === "rot") { if (r || !rotGemeldet) cb.current.onNotice(ampelMeldung(a)); rotGemeldet = true; return; }
+        rotGemeldet = false;
+        if (r) cb.current.onNotice(r.zweit.ok ? { kind: "info", issue: MELDUNG, text: `Selbsttätige Sicherung: ${ergebnisText(r, z.name)}` } : { kind: "info", issue: MELDUNG, text: a.satz });
       } catch (e) { console.warn("Zweiter Ort", e); }
     };
     const start = window.setTimeout(() => void lauf(), 20000);
@@ -72,31 +93,64 @@ function Wahl<T extends string>({ name, wert, optionen, onWahl, gesperrt }: { na
     </label>)}</div>;
 }
 
-export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDrucken, ohne }: {
+const MEHR_MERKER = "familienakte-mehr-moeglichkeiten-v1";
+const mehrOffenLesen = () => { try { return localStorage.getItem(MEHR_MERKER) === "offen"; } catch { return false; } };
+/** „Mehr Möglichkeiten“: ein zugeklappter Bereich unter der Karte (Zustand je Gerät gemerkt). */
+export function MehrMoeglichkeiten({ children }: { children: ReactNode }) {
+  return <details className="card mehr-moeglichkeiten" data-mehr-moeglichkeiten open={mehrOffenLesen()} onToggle={(e) => { try { localStorage.setItem(MEHR_MERKER, (e.currentTarget as HTMLDetailsElement).open ? "offen" : "zu"); } catch { /* nur jetzt */ } }}>
+    <summary><strong>Mehr Möglichkeiten</strong> <small>Zurückholen, testen, mehrere Geräte, Export, Tresor</small></summary>
+    <div className="mehr-moeglichkeiten-inhalt">{children}</div>
+  </details>;
+}
+
+/** Sicherung einfach (Klaus 04.12.2026): EINE Karte „Deine Akte ist sicher“ – Ampel, „Hier arbeitest du“, „Hierhin wird gesichert“,
+ *  zwei Knöpfe. Verschlüsselt und „Nur sichern“ sind fest; „Lesbar“ und „Synchron halten“ (erst ab zwei Geräten) stehen unter „Mehr Möglichkeiten“. */
+export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDrucken, ohne, hier = "", mehr = null }: {
   akte: FileSystemDirectoryHandle | null; appVersion: string; busy: boolean; onBusy: (b: boolean) => void; onNotice: (n: Notice) => void; onDrucken: () => void;
   ohne?: () => Promise<ReadonlySet<string> | undefined>;
+  /** Wo die Akte liegt (Anzeige, falls kein Pro-Tresor) und was unter „Mehr Möglichkeiten“ steht. */
+  hier?: string; mehr?: ReactNode;
 }) {
   const [z, setZ] = useState<ZweiterOrt | null>(null);
+  const [ampel, setAmpel] = useState<Ampel | null>(null);
   const [geladen, setGeladen] = useState(false);
   const [art, setArt] = useState<"verschluesselt" | "lesbar">("verschluesselt");
   const [modus, setModus] = useState<Modus>("sichern");
   const [pw, setPw] = useState<{ zweck: "einrichten" | "synchron"; handle?: FileSystemDirectoryHandle } | null>(null);
   const [notfall, setNotfall] = useState<{ notfall: string; ordner: string; erstellt: string } | null>(null);
+  const [arbeitsort, setArbeitsort] = useState("");
+  const [mehrereGeraete, setMehrereGeraete] = useState(false);
+  const [beheben, setBeheben] = useState<string | null>(null);
   const kann = geraetKann();
-  const laden = useCallback(async () => { const w = await zweiterOrtLesen(); setZ(w); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
+  const laden = useCallback(async () => { const w = await zweiterOrtLesen(); setZ(w); setAmpel(await sicherungAmpelLesen(w)); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
-  // „Ordner neu wählen“ aus der Meldung: nach dem Sprung hierher gleich die Wahl öffnen (geht sie nicht auf, steht der Knopf daneben).
-  const ortNeuRef = useRef<() => Promise<void>>(async () => undefined);
   useEffect(() => {
-    const f = () => { if (!ortNeuWartend || !geladen) return; ortNeuWartend = false; window.setTimeout(() => void ortNeuRef.current(), 50); };
+    let lebt = true;
+    if (proTresorVerfuegbar()) void proTresor.zustand().then((s) => { if (lebt && s.ort) setArbeitsort(ortFreundlich(s.ort)); }).catch(() => undefined);
+    void Promise.all([paketPartnerAlle().catch(() => []), gemerkteLaufwerke().catch(() => [])]).then(([p, l]) => { if (lebt) setMehrereGeraete(abgleichZeigenErzwungen() || p.length + l.length > 0); });
+    return () => { lebt = false; };
+  }, []);
+  // „Beheben“ aus der Meldung oder der Einrichten-Leiste: nach dem Sprung hierher den nächsten Knopf hervorheben und daneben sagen, was zu tun ist.
+  useEffect(() => {
+    const f = () => {
+      if (!behebenWartend || !geladen || !ampel) return; behebenWartend = false;
+      const ziel = ampel.stufe === "leer" ? "waehlen" : ampel.ziel;
+      setBeheben(BEHEBEN_SATZ[ziel]);
+      const sel = ziel === "jetzt" ? "[data-zweiter-ort-jetzt]" : ziel === "anderer" ? "[data-zweiter-ort-anderer]" : "[data-zweiter-ort-waehlen]";
+      window.setTimeout(() => hierZumZiel(sel), 60);
+    };
     f(); window.addEventListener(ORT_NEU_JETZT, f); return () => window.removeEventListener(ORT_NEU_JETZT, f);
-  }, [geladen]);
-  if (demoActive()) return null;
+  }, [geladen, ampel]);
+  if (demoActive()) return mehr ? <MehrMoeglichkeiten>{mehr}</MehrMoeglichkeiten> : null;
 
-  const fehler = (e: unknown, text: string) => { if ((e as DOMException)?.name !== "AbortError") onNotice({ kind: "error", text: e instanceof Error ? e.message : text }); };
+  const fehler = (e: unknown, text: string) => {
+    if ((e as DOMException)?.name === "AbortError") return;
+    if (e instanceof GleicherSpeicher) { onNotice({ kind: "info", text: GLEICHER_SPEICHER }); setBeheben(GLEICHER_SPEICHER); window.setTimeout(() => hierZumZiel(z ? "[data-zweiter-ort-anderer]" : "[data-zweiter-ort-waehlen]"), 60); return; }
+    onNotice({ kind: "error", text: e instanceof Error ? e.message : text });
+  };
   const sichern = async (zz: ZweiterOrt) => {
     if (!akte) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
-    onBusy(true); onNotice({ kind: "info", laeuft: true, text: "Sicherung läuft: jede Datei wird geschrieben, zurückgelesen und per Prüfsumme bestätigt." });
+    onBusy(true); setBeheben(null); onNotice({ kind: "info", laeuft: true, text: "Sicherung läuft: jede Datei wird geschrieben, zurückgelesen und per Prüfsumme bestätigt." });
     try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.() }); if (r) onNotice(r.zweit.ok ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zz.name) } : fehlerMeldung(r, zz.name)); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
     catch (e) { fehler(e, "Die Sicherung ist nicht gelungen."); }
     finally { onBusy(false); await laden(); }
@@ -105,12 +159,12 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     onBusy(true);
     try {
       const r = await zweiterOrtEinrichten({ handle, verschluesselt: art === "verschluesselt", passwort, modus, appVersion });
-      await laden();
-      onNotice({ kind: "success", text: `Auto-Backup „${r.ort.name}“ eingerichtet.${r.synchronHinweis ? ` ${r.synchronHinweis}` : ""} Die erste Sicherung startet jetzt.` });
+      await laden(); setBeheben(null);
+      onNotice({ kind: "success", text: `Sicherung auf „${r.ort.name}“ eingerichtet.${r.synchronHinweis ? ` ${r.synchronHinweis}` : ""} Die erste Sicherung startet jetzt.` });
       if (r.notfall) setNotfall({ notfall: r.notfall, ordner: r.ort.name, erstellt: r.ort.angelegt });
       onBusy(false);
       await sichern(r.ort);
-    } catch (e) { fehler(e, "Der zweite Ort konnte nicht eingerichtet werden."); }
+    } catch (e) { fehler(e, "Der Speicher konnte nicht eingerichtet werden."); }
     finally { onBusy(false); }
   };
   const ortNeu = async () => {
@@ -120,7 +174,6 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
       else await einrichtenLos(handle, null);
     } catch (e) { fehler(e, "Der Ordner konnte nicht gewählt werden."); }
   };
-  // Wahl ändern, wenn schon eingerichtet: Art braucht eine neue Einrichtung am selben Ort, Modus nur das Passwort für „Synchron“.
   const artWaehlen = async (neu: "verschluesselt" | "lesbar") => {
     setArt(neu); if (!z || (neu === "verschluesselt") === z.verschluesselt) return;
     if (neu === "lesbar" && z.modus === "synchron") { setArt("verschluesselt"); onNotice({ kind: "info", text: "„Synchron halten“ ist immer verschlüsselt. Erst „Nur sichern“ wählen." }); return; }
@@ -142,50 +195,55 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     finally { onBusy(false); }
   };
   const beenden = async () => {
-    if (!window.confirm("Zweiten Ort beenden? Die Sicherungen dort bleiben liegen; dieses Gerät sichert nur nicht mehr dorthin.")) return;
-    await zweiterOrtBeenden(); await laden(); onNotice({ kind: "info", text: "Auto-Backup beendet. Die Sicherungen dort bleiben erhalten." });
+    if (!window.confirm("Sicherung an diesem Ort beenden? Die Sicherungen dort bleiben liegen; dieses Gerät sichert nur nicht mehr dorthin.")) return;
+    await zweiterOrtBeenden(); await laden(); onNotice({ kind: "info", text: "Sicherung an diesem Ort beendet. Die Sicherungen dort bleiben erhalten." });
   };
 
-  ortNeuRef.current = ortNeu;
-  const satz = zustandSatz({ eingerichtet: Boolean(z), name: z?.name, letzte: z?.letzte || null, letzteGelungen: z?.letzteGelungen || null, jetzt: Date.now() });
-  const fehlerZustand = Boolean(z?.letzte && !z.letzte.ok);
-  return <article className="card security-action-card zweiter-ort-karte" data-zweiter-ort data-hilfe-ziel="zweiter-ort">
-    <div className="security-card-heading"><h2>Auto-Backup</h2><InfoPopover label="Auto-Backup erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
-    <p className="fine-print">Von selbst, wenn sich etwas geändert hat – und auf Knopf.</p>
-    {!kann.ordner ? <p className="sync-message warning" data-zweiter-ort-nicht-hier>{kann.satz}</p> : <div className="entscheid-bloecke">
-      <section className="entscheid-block" data-block="wo">
-        <h3><HardDrive size={17}/> Wo liegt die zweite Sicherung?</h3>
-        <p className={`entscheid-zustand${fehlerZustand ? " warnung" : z?.letzteGelungen ? " gut" : ""}`} data-zweiter-ort-zustand>{geladen ? satz : "…"}</p>
-        {z?.geraet?.letzte && <p className="fine-print" data-zweiter-ort-geraet>Auf dem Gerät: {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)} (zwei werden aufbewahrt)` : z.geraet.letzte.grund}</p>}
-        <div className="button-row">{z
-          ? <><button className={`button ${fehlerZustand ? "secondary" : "primary"}`} disabled={busy || !akte} onClick={() => void sichern(z)} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>
-            {fehlerZustand && <button className="button primary" disabled={busy} onClick={() => void ortNeu()} data-zweiter-ort-anderer-direkt><HardDrive size={16}/> Anderen Ort wählen …</button>}</>
-          : <button className="button primary" disabled={busy || !akte} onClick={() => void ortNeu()} data-zweiter-ort-waehlen><HardDrive size={16}/> Ort wählen …</button>}</div>
-        {fehlerZustand && <p className="fine-print" data-zweiter-ort-wohin>{WOHIN}</p>}
-        {z && <details className="pro-tresor-mehr" data-zweiter-ort-mehr><summary>Mehr</summary>
-          <p className="fine-print">Eingerichtet {zeit(z.angelegt)}{z.letzteGelungen ? ` · letzte Sicherung „${z.letzteGelungen.ordner}“` : ""}.</p>
-          <div className="button-row"><button className="button secondary" disabled={busy} onClick={() => void ortNeu()} data-zweiter-ort-anderer>Anderen Ort wählen …</button><button className="button secondary" disabled={busy} onClick={() => void beenden()} data-zweiter-ort-beenden>Zweiten Ort beenden</button></div>
-        </details>}
-      </section>
+  const a = ampel;
+  const stufe = a?.stufe || "leer";
+  const wohinText = z ? `${z.name} · ${z.verschluesselt ? "verschlüsselt" : "lesbar"}${z.modus === "synchron" ? " · synchron" : ""}` : "noch nicht gewählt";
+  const zeigeSynchron = mehrereGeraete || z?.modus === "synchron";
+  return <>
+  <article className={`card security-action-card zweiter-ort-karte sicherung-karte stufe-${stufe}`} data-zweiter-ort data-sicherung-karte data-hilfe-ziel="zweiter-ort" data-ampel={stufe}>
+    <div className="security-card-heading"><h2>Deine Akte ist sicher</h2><InfoPopover label="Sicherung erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
+    <p className={`sicherung-ampel entscheid-zustand${stufe === "rot" ? " warnung" : stufe === "gut" ? " gut" : ""}`} role="status" data-zweiter-ort-zustand>{geladen && a ? a.satz : "…"}</p>
+    {!kann.ordner ? <p className="sync-message warning" data-zweiter-ort-nicht-hier>{kann.satz}</p> : <>
+      <dl className="sicherung-orte">
+        <div data-sicherung-hier><dt>Hier arbeitest du</dt><dd>{arbeitsort || hier || "noch kein Tresor gewählt"}</dd></div>
+        <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{wohinText}{z?.geraet?.letzte ? <small data-zweiter-ort-geraet> · auf dem Gerät {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}</small> : null}</dd></div>
+      </dl>
+      <div className="button-row">{z
+        ? <><button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "secondary" : "primary"}`} disabled={busy || !akte} onClick={() => void sichern(z)} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>
+          <button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "primary" : "secondary"}`} disabled={busy} onClick={() => void ortNeu()} data-zweiter-ort-anderer data-zweiter-ort-anderer-direkt><HardDrive size={16}/> Anderen Speicher wählen</button></>
+        : <button className="button primary" disabled={busy || !akte} onClick={() => void ortNeu()} data-zweiter-ort-waehlen><HardDrive size={16}/> Speicher wählen …</button>}
+        <InfoPopover label="Welcher Speicher erklären" text={`${WOHIN}\n• Du wählst nur den Speicher; die App legt dort „Familienakte_Backup“ an.\n• Ein schon benutzter Ordner (z. B. „Familienakte_Backup“) wird erkannt und weiterbenutzt.\n• Derselbe Datenträger wie die Akte wird abgewiesen.`}/></div>
+      {beheben && <p className="sicherung-beheben" role="status" data-sicherung-beheben>{beheben}</p>}
+    </>}
+  </article>
+  <MehrMoeglichkeiten>
+    {kann.ordner && z && <section className="card security-action-card entscheid-bloecke" data-sicherung-optionen>
       <section className="entscheid-block" data-block="art">
-        <span className="ui-heading-help"><h3><ShieldCheck size={17}/> Verschlüsselt oder lesbar?</h3><InfoPopover label="Verschlüsselt oder lesbar erklären" text={ZWEITER_ORT_HILFE.art}/></span>
+        <span className="ui-heading-help"><h3><ShieldCheck size={17}/> Lesbar statt verschlüsselt</h3><InfoPopover label="Verschlüsselt oder lesbar erklären" text={ZWEITER_ORT_HILFE.art}/></span>
         <Wahl name="zweiter-ort-art" wert={art} gesperrt={busy} onWahl={(w) => void artWaehlen(w)} optionen={[
           { wert: "verschluesselt", titel: "Verschlüsselt (empfohlen)", satz: "Nur mit Passwort oder Notfallblatt lesbar.", icon: <ShieldCheck size={18}/> },
           { wert: "lesbar", titel: "Lesbar", satz: "Unterlagen liegen offen beim Speicherort.", icon: <TriangleAlert size={18}/> },
         ]}/>
       </section>
-      <section className="entscheid-block" data-block="modus">
+      {zeigeSynchron && <section className="entscheid-block" data-block="modus">
         <span className="ui-heading-help"><h3><FolderSync size={17}/> Nur sichern oder synchron halten?</h3><InfoPopover label="Nur sichern oder synchron halten erklären" text={ZWEITER_ORT_HILFE.modus}/></span>
         <Wahl name="zweiter-ort-modus" wert={modus} gesperrt={busy} onWahl={(w) => void modusWaehlen(w)} optionen={[
           { wert: "sichern", titel: "Nur sichern", satz: "Eine Sicherung zum Zurückholen.", icon: <HardDrive size={18}/> },
           { wert: "synchron", titel: "Synchron halten", satz: "Andere Geräte gleichen über den Ordner ab.", icon: <FolderSync size={18}/> },
         ]}/>
-        {modus === "synchron" && z?.modus === "synchron" && <p className="fine-print" data-zweiter-ort-synchron>Abgleich unter „Gemeinsame Festplatte“ – die Sicherung läuft trotzdem mit.</p>}
-      </section>
-    </div>}
-    {pw && <PasswortNeuDialog synchron={pw.zweck === "synchron"} onLos={(p) => void pwLos(p)} onClose={() => { setPw(null); if (z) { setArt(z.verschluesselt ? "verschluesselt" : "lesbar"); setModus(z.modus); } }}/>}
-    {notfall && <NotfallblattDialog notfall={notfall.notfall} ordner={notfall.ordner} erstellt={notfall.erstellt} appVersion={appVersion} onDrucken={onDrucken} onClose={() => setNotfall(null)}/>}
-  </article>;
+        {modus === "synchron" && z.modus === "synchron" && <p className="fine-print" data-zweiter-ort-synchron>Abgleich unter „Gemeinsame Festplatte“ – die Sicherung läuft trotzdem mit.</p>}
+      </section>}
+      <p className="fine-print" data-zweiter-ort-mehr>Eingerichtet {zeit(z.angelegt)}{z.letzteGelungen ? ` · letzte Sicherung „${z.letzteGelungen.ordner}“` : ""}. <button type="button" className="text-button" disabled={busy} onClick={() => void beenden()} data-zweiter-ort-beenden>Sicherung an diesem Ort beenden</button></p>
+    </section>}
+    {mehr}
+  </MehrMoeglichkeiten>
+  {pw && <PasswortNeuDialog synchron={pw.zweck === "synchron"} onLos={(p) => void pwLos(p)} onClose={() => { setPw(null); if (z) { setArt(z.verschluesselt ? "verschluesselt" : "lesbar"); setModus(z.modus); } }}/>}
+  {notfall && <NotfallblattDialog notfall={notfall.notfall} ordner={notfall.ordner} erstellt={notfall.erstellt} appVersion={appVersion} onDrucken={onDrucken} onClose={() => setNotfall(null)}/>}
+  </>;
 }
 
 /** Neues Passwort (zweimal) – oder bei „Synchron halten“ das vorhandene Passwort der Sicherung (einmal). */

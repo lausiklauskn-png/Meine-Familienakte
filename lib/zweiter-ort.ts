@@ -45,7 +45,7 @@ export function aufraeumen(vorhanden: Vorhanden[], kennung: string, neu: string,
   return eigene.slice(Math.max(0, behalten - 1)).map((v) => v.name);
 }
 
-export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string } | null;
+export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean } | null;
 
 /** Soll jetzt von selbst gesichert werden? Nur mit Daten, nur bei Änderung seit der letzten gelungenen Sicherung,
  *  höchstens einmal je Abstand. Nach einem Fehler wird beim nächsten Anlass erneut versucht (wieder höchstens einmal am Tag). */
@@ -69,4 +69,51 @@ export function zustandSatz(a: { eingerichtet: boolean; name?: string; letzte: L
   const tage = Math.floor((a.jetzt - Date.parse(a.letzteGelungen.zeit)) / 86400000);
   const wann = tage <= 0 ? "heute" : tage === 1 ? "gestern" : `vor ${tage} Tagen`;
   return `„${a.name}“ · zuletzt gesichert ${wann}.`;
+}
+
+/** Sicherung einfach (Klaus 04.12.2026): rot erst, wenn so lange gar keine Sicherung außerhalb gelungen ist. */
+export const ROT_TAGE = 7;
+export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" };
+const wannText = (iso: string, jetzt: number) => {
+  const d = new Date(iso); const tage = Math.floor((new Date(jetzt).setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5);
+  const uhr = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  return tage <= 0 ? `heute ${uhr}` : tage === 1 ? `gestern ${uhr}` : `vor ${tage} Tagen`;
+};
+/** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */
+export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number }): Ampel {
+  if (!a.eingerichtet) return { stufe: "leer", satz: "Noch kein Speicher für die Sicherung gewählt.", ziel: "waehlen" };
+  const seit = Date.parse(a.letzteGelungen?.zeit || a.angelegt || "");
+  const alt = !Number.isFinite(seit) || a.jetzt - seit > ROT_TAGE * 864e5;
+  if (a.letzte && !a.letzte.ok) {
+    const tage = Number.isFinite(seit) ? Math.max(1, Math.floor((a.jetzt - seit) / 864e5)) : ROT_TAGE;
+    if (a.letzte.nichtErreichbar) {
+      if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
+      return { stufe: "rot", ziel: "jetzt", satz: `Sicherung auf „${a.name}“ ist seit ${tage} Tagen nicht gelungen.` };
+    }
+    return { stufe: "rot", ziel: "anderer", satz: `Sicherung auf „${a.name}“ nicht gelungen: ${a.letzte.grund || "unbekannter Grund"}` };
+  }
+  if (!a.letzteGelungen) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – noch keine Sicherung dort.` };
+  if (alt) return { stufe: "hinweis", ziel: "jetzt", satz: `Zuletzt gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)} – seitdem nichts geändert oder noch nicht wieder gesichert.` };
+  return { stufe: "gut", ziel: "jetzt", satz: `✓ Deine Akte ist sicher – gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}` };
+}
+
+/** Datenträger eines Orts: Android-Baum-URI (…/tree/3039-3234%3A…), Anzeige des Pro-Tresors („SD/USB (3039-3234)/…“, „Gerät/…“)
+ *  oder Windows-Pfad („E:\…“). null = unbekannt (dann entscheidet nur der Inhalt, `tresorordner.json`). */
+export function datentraeger(ort: string | null | undefined): string | null {
+  if (!ort) return null;
+  let s = ort; try { s = decodeURIComponent(ort); } catch { /* so lassen */ }
+  const baum = s.match(/\/(?:tree|document)\/([^/:]+):/); if (baum) return baum[1].toLowerCase();
+  const sd = s.match(/^SD\/USB \(([^)]+)\)/); if (sd) return sd[1].toLowerCase();
+  if (/^Gerät(\/|$)/.test(s)) return "primary";
+  const lw = s.match(/^([A-Za-z]):[\\/]/); if (lw) return `${lw[1].toLowerCase()}:`;
+  return null;
+}
+export const gleicherDatentraeger = (a: string | null | undefined, b: string | null | undefined) => { const x = datentraeger(a), y = datentraeger(b); return Boolean(x && y && x === y); };
+export const GLEICHER_SPEICHER = "Das ist derselbe Speicher wie deine Akte. Bitte einen anderen wählen (USB, Festplatte, Tabletspeicher).";
+/** „SD/USB (3039-3234)/Family_Projekt_de“ → „SD-Karte/USB · Family_Projekt_de“ (nur Anzeige). */
+export function ortFreundlich(ort: string | null | undefined): string {
+  if (!ort) return "";
+  const sd = ort.match(/^SD\/USB \([^)]+\)\/?(.*)$/); if (sd) return `SD-Karte/USB${sd[1] ? ` · ${sd[1]}` : ""}`;
+  const g = ort.match(/^Gerät\/?(.*)$/); if (g) return `Gerätespeicher${g[1] ? ` · ${g[1]}` : ""}`;
+  return ort.replace(/^content:\/\/[^/]+\/(tree\/)?/, "");
 }

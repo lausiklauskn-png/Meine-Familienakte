@@ -58,4 +58,31 @@ assert.match(z.zustandSatz({ eingerichtet: false, letzte: null, letzteGelungen: 
 assert.match(z.zustandSatz({ eingerichtet: true, name: "OneDrive", letzte: l("2026-11-12T08:00:00Z", fp, false), letzteGelungen: null, jetzt }), /nicht gelungen/);
 assert.match(z.zustandSatz({ eingerichtet: true, name: "OneDrive", letzte: l("2026-11-12T08:00:00Z"), letzteGelungen: l("2026-11-12T08:00:00Z"), jetzt }), /heute/);
 gruen("Zustand in einer Zeile");
+
+// Sicherung einfach (04.12.2026): Ampel, Datenträger.
+{
+  const J = Date.parse("2026-12-04T16:00:00");
+  const ok = (iso) => ({ zeit: iso, ordner: "x", ok: true, fingerabdruck: "f" });
+  const weg = (iso) => ({ zeit: iso, ordner: "", ok: false, grund: "nicht da", fingerabdruck: "f", nichtErreichbar: true });
+  assert.equal(z.sicherungsAmpel({ eingerichtet: false, letzte: null, letzteGelungen: null, jetzt: J }).stufe, "leer");
+  assert.equal(z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: ok("2026-12-04T10:00:00"), letzteGelungen: ok("2026-12-04T10:00:00"), jetzt: J }).stufe, "gut");
+  const h = z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: weg("2026-12-04T15:00:00"), letzteGelungen: ok("2026-12-02T10:00:00"), geraetOk: "2026-12-04T15:00:00", jetzt: J });
+  assert.equal(h.stufe, "hinweis"); assert.match(h.satz, /nicht eingesteckt – sichert beim nächsten Einstecken\. Auf dem Gerät ist gesichert/);
+  gruen("SSD steckt nicht, letzte Sicherung 2 Tage alt: ruhiger Hinweis, kein Rot");
+  const r = z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: weg("2026-12-04T15:00:00"), letzteGelungen: ok("2026-11-26T10:00:00"), jetzt: J });
+  assert.equal(r.stufe, "rot"); assert.equal(r.ziel, "jetzt"); assert.match(r.satz, /seit 8 Tagen/);
+  const f = z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: { ...ok("2026-12-04T15:00:00"), ok: false, grund: "kam nicht unverändert an" }, letzteGelungen: ok("2026-12-04T10:00:00"), jetzt: J });
+  assert.equal(f.stufe, "rot"); assert.equal(f.ziel, "anderer");
+  gruen("Gegenprobe: länger als 7 Tage nicht gesichert oder echter Fehler → rot mit nächstem Klick");
+  assert.equal(z.datentraeger("content://com.android.externalstorage.documents/tree/3039-3234%3AFamilienakte_Backup"), "3039-3234");
+  assert.equal(z.datentraeger("SD/USB (3039-3234)/Family_Projekt_de"), "3039-3234");
+  assert.equal(z.datentraeger("Gerät/Family-Projekt"), "primary");
+  assert.equal(z.datentraeger("content://com.android.externalstorage.documents/tree/primary%3ADownload"), "primary");
+  assert.ok(z.gleicherDatentraeger("content://com.android.externalstorage.documents/tree/3039-3234%3ASicherung", "SD/USB (3039-3234)/Family_Projekt_de"));
+  assert.ok(!z.gleicherDatentraeger("content://com.android.externalstorage.documents/tree/1A2B-3C4D%3ASicherung", "SD/USB (3039-3234)/Family_Projekt_de"));
+  assert.ok(!z.gleicherDatentraeger(null, "SD/USB (3039-3234)/x"));
+  assert.ok(z.gleicherDatentraeger("E:\\Backup", "e:\\Tresor"));
+  gruen("Gleicher Datenträger wird erkannt (SD-Karte der Akte), anderer und unbekannter nicht");
+  assert.equal(z.ortFreundlich("SD/USB (3039-3234)/Family_Projekt_de"), "SD-Karte/USB · Family_Projekt_de");
+}
 console.log(`\n${n} Gruppen grün.`);

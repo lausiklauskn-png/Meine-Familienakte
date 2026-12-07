@@ -126,7 +126,7 @@ try {
    return page.evaluate(name=>{const ids=JSON.parse(localStorage.getItem('fixture-sends'));if(window.__verbund.sends.at(-1).name!==name)throw Error('Originalname geht bei Pro-Übergabe verloren');return ids[2]===ids[3]},originalName);
  });
  await step('Tresor & Backup zeigt Pro-Eingang und gemerkten Ausgang mit offener Zielbestätigung',async()=>{
-   await footer(page,'Tresor & Backup');
+   await footer(page,'Einstellungen');
    const panel=page.locator('[data-pro-verbund]');await panel.waitFor();
    await panel.getByRole('button',{name:'Pro-Eingang prüfen',exact:true}).click();
    await panel.getByRole('heading',{name:'Gemerkter Ausgang',exact:true}).waitFor();
