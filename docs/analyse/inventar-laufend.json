@@ -10035,7 +10035,7 @@
  {
   "ort": "WOHNEN › + Unterpunkt",
   "umgebung": "desktop",
-  "anzahl": 47,
+  "anzahl": 46,
   "elemente": [
    {
     "art": "Knopf",
@@ -10312,12 +10312,6 @@
     "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
     "disabled": false,
     "cls": "seitenleiste-griff"
-   },
-   {
-    "art": "Knopf",
-    "text": "Mit KI arbeiten",
-    "disabled": false,
-    "cls": "ki-fab"
    }
   ]
  },
@@ -11360,7 +11354,7 @@
  {
   "ort": "FAHRZEUGE › + Unterpunkt",
   "umgebung": "desktop",
-  "anzahl": 47,
+  "anzahl": 46,
   "elemente": [
    {
     "art": "Knopf",
@@ -11637,12 +11631,6 @@
     "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
     "disabled": false,
     "cls": "seitenleiste-griff"
-   },
-   {
-    "art": "Knopf",
-    "text": "Mit KI arbeiten",
-    "disabled": false,
-    "cls": "ki-fab"
    }
   ]
  },
@@ -12685,7 +12673,7 @@
  {
   "ort": "KÄUFE & GARANTIEN › + Unterpunkt",
   "umgebung": "desktop",
-  "anzahl": 47,
+  "anzahl": 46,
   "elemente": [
    {
     "art": "Knopf",
@@ -12962,12 +12950,6 @@
     "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
     "disabled": false,
     "cls": "seitenleiste-griff"
-   },
-   {
-    "art": "Knopf",
-    "text": "Mit KI arbeiten",
-    "disabled": false,
-    "cls": "ki-fab"
    }
   ]
  },
