@@ -15,13 +15,13 @@ const { neueUnterlagenZaehlen, neueUnterlagenText, besuchGrenze, neuSeit, istUnb
 const { VORGAENGE_NAME, KALENDER_SEITE_NAME } = await import("../lib/vorgaenge-name.ts");
 assert.equal(VORGAENGE_NAME, "Vorgänge"); assert.equal(KALENDER_SEITE_NAME, "Kalender & Fristen");
 const eingang = [{ status: "Prüfung erforderlich" }, { status: "Übernommen", savedDocumentId: "D1" }, { status: "Nicht übernommen" }, { status: "Neu" }, { status: "Neu", dasselbe: true }];
-const fristOffen = { recordType: "deadline", status: "offen", data: { fristBestaetigt: false } };
-const z = neueUnterlagenZaehlen({ eingang, ordnerDateien: 1, tresorUebergaben: 2, records: [fristOffen, { recordType: "deadline", status: "erledigt", data: { fristBestaetigt: false } }, { recordType: "deadline", status: "offen", data: {} }] });
+const fristOffen = { recordType: "deadline", status: "offen", data: { fristPruefung: { stand: "erkannt" } } };
+const z = neueUnterlagenZaehlen({ eingang, ordnerDateien: 1, tresorUebergaben: 2, records: [fristOffen, { recordType: "deadline", status: "erledigt", data: { fristPruefung: { stand: "erkannt" } } }, { recordType: "task", status: "offen", data: { fristPruefung: { stand: "bestätigt" } } }, { recordType: "deadline", status: "offen", data: {} }] });
 assert.deepEqual(z, { eingang: 3, tresor: 2, fristen: 1, gesamt: 6 }, "Neue Unterlagen: nur Wartendes zählt (Eingang + Ordner + Pro-Tresor + unbestätigte Fristen).");
 assert.equal(neueUnterlagenZaehlen({ eingang: [], tresorUebergaben: null }).tresor, null, "Ohne offenen Tresor wird nichts geraten.");
 assert.equal(neueUnterlagenText(z), "3 im Eingang · 2 im Pro-Tresor · 1 Frist prüfen");
 assert.equal(neueUnterlagenText({ eingang: 0, tresor: null, fristen: 0, gesamt: 0 }), "nichts wartet");
-assert.ok(istUnbestaetigteFrist(fristOffen) && !istUnbestaetigteFrist({ recordType: "task", status: "offen", data: { fristBestaetigt: false } }));
+assert.ok(istUnbestaetigteFrist(fristOffen) && !istUnbestaetigteFrist({ recordType: "person", status: "offen", data: { fristPruefung: { stand: "erkannt" } } }));
 const jetzt = new Date("2026-12-07T12:00:00Z");
 assert.equal(besuchGrenze("2026-12-05T08:00:00.000Z", jetzt), "2026-12-05T08:00:00.000Z");
 assert.equal(besuchGrenze(null, jetzt), "2026-11-30T12:00:00.000Z", "Erster Besuch: die letzten 7 Tage.");

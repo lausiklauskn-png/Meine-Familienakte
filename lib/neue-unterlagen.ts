@@ -7,8 +7,9 @@
  *    nicht offen ist (dann wird nichts geraten),
  *  - erkannte Fristen: aus Unterlagen gelesene Fristen, die noch nicht bestätigt sind.
  *
- * Anschluss für Sitzung S4 („Fristen sicher“): eine aus einer Unterlage erkannte, noch nicht bestätigte Frist trägt in ihren
- * Daten `fristBestaetigt: false` (oder `bestaetigt: false`). Setzt S4 ein anderes Feld, nur `istUnbestaetigteFrist` anpassen.
+ * Anschluss für Sitzung S4 („Fristen sicher“, PR #317): eine aus einer Unterlage erkannte, noch nicht bestätigte Frist ist eine offene
+ * deadline/task mit `data.fristPruefung.stand === "erkannt"` (S4: `fristenZuBestaetigen` in lib/fristen-sicher.ts). Diese Hilfsfunktion
+ * liest dieselbe Regel, bis beim Zusammenführen auf S4s Funktion umgestellt wird.
  */
 
 export type NeueUnterlagenZahl = { eingang: number; tresor: number | null; fristen: number; gesamt: number };
@@ -22,9 +23,8 @@ export function eingangWartet(item: EingangEintrag | null | undefined): boolean 
 }
 
 export function istUnbestaetigteFrist(r: Datensatz): boolean {
-  if (r.recordType !== "deadline" || ["erledigt", "archiviert", "zurückgestellt"].includes(r.status)) return false;
-  const d = (r.data || {}) as { fristBestaetigt?: unknown; bestaetigt?: unknown };
-  return d.fristBestaetigt === false || d.bestaetigt === false;
+  if (!["deadline", "task"].includes(r.recordType) || ["erledigt", "archiviert", "zurückgestellt"].includes(r.status)) return false;
+  return ((r.data || {}) as { fristPruefung?: { stand?: unknown } }).fristPruefung?.stand === "erkannt";
 }
 
 export function neueUnterlagenZaehlen(input: { eingang: EingangEintrag[]; ordnerDateien?: number; tresorUebergaben?: number | null; records?: Datensatz[] }): NeueUnterlagenZahl {
