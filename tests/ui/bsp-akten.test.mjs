@@ -1,5 +1,5 @@
 // Bsp.-Akten (Klaus 11.11.2026, umgestellt 07.12.2026 „Beispiele nur noch in der Demo“): die Knöpfe „+/− Bsp.-Akten“ gibt es nicht mehr;
-// vorhandene Beispiele (nur mit Beispiel-Herkunft) nimmt die App beim Laden einmal je Akte heraus. Solange sie da sind (Proben-Schalter),
+// vorhandene Beispiele (nur mit Beispiel-Herkunft) nimmt die App immer heraus, wenn sie auftauchen (Laden, Sicherung einlesen). Solange sie da sind (Proben-Schalter),
 // trägt jede Beispielakte oben rechts ein rotes Dreieck; eigene Einträge haben keins und bleiben beim Entfernen erhalten.
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, footer, collectErrors, beispieleHeraus } from "./_harness.mjs";
@@ -70,13 +70,14 @@ try {
     const r = await page.evaluate(() => ({ namen: [...document.querySelectorAll("[data-stamm-zeile]")].map((z) => z.getAttribute("data-stamm-zeile")), ecken: document.querySelectorAll("[data-bsp-ecke]").length }));
     return soll(r.namen.includes("Eigene Probeperson") && r.namen.length === 1 && r.ecken === 0 && await page.locator(".sample-data-notice").count() === 0, r);
   });
-  await step("Merker je Akte: einmal herausgenommen, danach bleibt, was neu hineinkommt, unangetastet", async () => {
+  await step("Auch später hereingekommene Beispiele (z. B. aus einer eingelesenen Sicherung) werden wieder herausgenommen; Eigenes bleibt", async () => {
     await vaultFixture(page);
     await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
-    await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version"); await page.waitForTimeout(2500);
+    await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version");
+    await page.waitForFunction(() => !/Alle Daten sind Beispieldaten/.test(document.querySelector(".footer-meta")?.textContent || "x"), null, { timeout: 60000 });
     await vaultFixture(page);
-    const n = await page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return d.documents.filter((x) => x.notes?.startsWith("Beispieldaten – frei erfunden")).length; });
-    return soll(n > 10, { beispieleDa: n });
+    const r = await page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return { bsp: d.documents.filter((x) => x.notes?.startsWith("Beispieldaten – frei erfunden")).length + d.records.filter((x) => x.source === "Beispieldaten – frei erfunden").length, eigen: d.records.some((x) => x.data?.displayName === "Eigene Probeperson") }; });
+    return soll(r.bsp === 0 && r.eigen, r);
   });
   await step("Keine Seitenfehler", async () => soll(errors.length === 0, errors));
 } finally { await browser.close(); await app.stop(); }

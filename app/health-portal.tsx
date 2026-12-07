@@ -718,20 +718,16 @@ function HealthPortalContent() {
   const samplePresent = useMemo(() => sampleDataPresent({ documents: localDocuments, records: familyRecords }), [localDocuments, familyRecords]);
   // „Aus der Akte nehmen“ (2.28.39): aussortierte Dokumente fehlen in Suche, Assistenz, Cockpit und Bibliotheksliste.
   const aktenDokumente = useMemo(() => localDocuments.filter((d) => !d.aussortiert), [localDocuments]);
-  // Klaus 07.12.2026: Beispiele gibt es nur noch in der Demo. In einer echten Akte werden vorhandene Beispiele (nur mit Beispiel-Herkunft)
-  // einmal je Akte herausgenommen; Merker je Akte, dass es erledigt ist.
+  // Klaus 07.12.2026: Beispiele gibt es nur noch in der Demo. Sobald in einer echten Akte Beispiele stehen (beim Laden, nach Sicherung
+  // einlesen, Festplatte, Paket), nimmt die App sie heraus – nur Beispiel-Herkunft, nie Eigenes – und sagt es mit einem Hinweis.
   useEffect(() => {
     if (!vaultHandle || demoActive() || !samplePresent || sampleBusy) return;
-    const schluessel = "familienakte-beispiele-heraus-v1"; const akte = String((vaultHandle as { name?: string }).name || "akte");
-    let erledigt: string[] = []; try { erledigt = JSON.parse(localStorage.getItem(schluessel) || "[]"); } catch { /* ohne Merker */ }
     // Proben-Schalter: die Fachproben arbeiten in der echten Akte mit der Beispielfamilie (tests/ui/_harness.mjs); nur sie setzen ihn.
     try { if (localStorage.getItem("familienakte-probe-beispiele") === "bleiben") return; } catch { /* ohne Speicher */ }
-    if (erledigt.includes(akte)) return;
     let aktiv = true; setSampleBusy(true);
     void (async () => {
       try {
         await removeSampleFamily(vaultHandle); await refreshLocal(vaultHandle);
-        try { localStorage.setItem(schluessel, JSON.stringify([...erledigt, akte])); } catch { /* ohne Merker */ }
         if (aktiv) setNotice({ kind: "info", text: "Beispiele entfernt – sie gibt es jetzt nur noch in der Demo." });
       } catch (error) { if (aktiv) setNotice({ kind: "error", text: error instanceof Error ? error.message : "Die Beispiele konnten nicht entfernt werden." }); }
       finally { setSampleBusy(false); }

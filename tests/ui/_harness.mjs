@@ -115,9 +115,9 @@ export const ready = async (page) => {
   // der sie einmal aufgeklappt hat – der Zustand wird je Gerät gemerkt.
   if (!aufgeklapptLassen) await allesAufklappen(page);
 };
-/** Seit 07.12.2026 nehmen echte Akten Beispiele beim Laden einmal heraus (Merker je Akte): Schalter der Proben weg, neu laden, warten. */
+/** Seit 07.12.2026 nehmen echte Akten Beispiele beim Laden einmal heraus (immer, wenn sie auftauchen): Schalter der Proben weg, neu laden, warten. */
 export async function beispieleHeraus(page) {
-  await page.evaluate(() => { try { localStorage.removeItem("familienakte-probe-beispiele"); localStorage.removeItem("familienakte-beispiele-heraus-v1"); } catch { /* ohne Speicher */ } });
+  await page.evaluate(() => { try { localStorage.removeItem("familienakte-probe-beispiele"); } catch { /* ohne Speicher */ } });
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector(".site-brand-version");
   await page.waitForFunction(() => !/Alle Daten sind Beispieldaten/.test(document.querySelector(".footer-meta")?.textContent || "x"), null, { timeout: 60000 });
