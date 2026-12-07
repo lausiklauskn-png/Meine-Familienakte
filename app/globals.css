@@ -3814,3 +3814,24 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 
 /* Plan HS 07.12.2026 (S2): Dateien auf die Startseite ziehen → Eingang (ersetzt den Kasten „Neue Dokumente erfassen“). */
 .start-ziehen { position: fixed; inset: 12px; z-index: 95; display: flex; align-items: center; justify-content: center; gap: 12px; border: 3px dashed var(--blue, #1f5fbf); border-radius: 18px; background: rgba(255, 255, 255, .88); color: var(--blue, #1f5fbf); font-size: 1.2rem; font-weight: 600; pointer-events: none; }
+
+/* Gerätetest 07.12.2026 abends (Fold 7 außen, 412 px; HS → S2): Kalenderkopf in einer Zeile – Monat und „Heute“ brechen nicht um,
+   die Knöpfe werden schmaler statt umzubrechen. */
+.mk-kopf { flex-wrap: nowrap; min-width: 0; }
+.mk-kopf strong { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-kopf .mk-heute { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 560px) {
+  .mk-kopf { gap: 4px; }
+  .mk-kopf > .icon-button { flex: 0 0 auto; width: 34px; min-width: 34px; height: 34px; padding: 0; }
+  .mk-kopf strong { font-size: .95rem; }
+  .mk-kopf .mk-heute { padding: 0 8px; }
+}
+/* Zeilen mit Aufklappleiste in schmalen Listen (< 480 px, Bild 7: vom Titel blieb nur „D“): die aufgezogene Leiste legt sich nicht
+   über den Titel, sondern steht als zweite Zeile darunter – gleiche Knöpfe, „›“ schließt. Breitere Zeilen unverändert. */
+.fz-kopf.fz-voll:has(> .fz-leiste.auf) { flex-wrap: wrap; row-gap: 6px; }
+.fz-kopf.fz-voll:has(> .fz-leiste.auf) > .mk-text { flex: 1 1 0; }
+@container (max-width: 479px) {
+  .fz-griff[aria-expanded="true"] { display: none; }
+  .fz-leiste.auf { position: static; order: 99; flex: 1 0 100%; justify-content: flex-end; flex-wrap: wrap; transform: none; box-shadow: none; border-left: 0; padding: 0; background: transparent; }
+  .fz-leiste.auf > .fz-zu { margin-right: auto; align-self: auto; min-height: 36px; border-radius: 8px; border: 1px solid var(--line); }
+}
