@@ -1,7 +1,7 @@
 import { UI_HELP } from "../lib/ui-help";
 import { InfoPopover, InfoZeile } from "./ui-controls";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
-import { sammelFrist, sammelLage } from "./sammel-ablage";
+import { sammelFristBefund, sammelLage } from "./sammel-ablage";
 
 import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
@@ -218,7 +218,7 @@ export function CentralIntakeCenter({
           const analysis = item.analysis;
           const erledigt = istErledigt(item);
           const l = lage.get(item.id);
-          const fristTag = !erledigt && l?.ablegbar ? sammelFrist(item) : null;
+          const fristBefund = !erledigt && l?.ablegbar ? sammelFristBefund(item) : null; const fristTag = fristBefund ? fristBefund.vorschlag || fristBefund.frueherer : null;
           const auf = alleAuf || offen.has(item.id);
           const titelEingang = analysis ? centralIntakeDisplayTitle(analysis) : item.file.name;
           const vomOrganizer = item.uebergabeVorschlag?.quelle === ORGANIZER_QUELLE;
@@ -244,7 +244,7 @@ export function CentralIntakeCenter({
               {auf && <div className="queue-details" data-eingang-details>
                 {!erledigt && l?.grund && <p className={`queue-sammel${l.ablegbar ? "" : " einzeln"}`} data-sammel-grund={l.ablegbar ? "unsicher" : "einzeln"}>{l.grund}</p>}
                 {!erledigt && l?.sicher && <p className="queue-sammel sicher" data-sammel-grund="sicher">sicherer Vorschlag – wird mit „ablegen“ so gespeichert</p>}
-                {fristTag && <label className="check-row queue-frist-an" data-sammel-frist={item.id}><input type="checkbox" checked={fristAn.has(item.id)} onChange={(e) => setFristAn((alt) => { const n = new Set(alt); if (e.target.checked) n.add(item.id); else n.delete(item.id); return n; })}/><span>Frist {deutsch(fristTag)} beim Ablegen mit anlegen</span></label>}
+                {fristTag && <label className="check-row queue-frist-an" data-sammel-frist={item.id}><input type="checkbox" checked={fristAn.has(item.id)} onChange={(e) => setFristAn((alt) => { const n = new Set(alt); if (e.target.checked) n.add(item.id); else n.delete(item.id); return n; })}/><span>Frist {deutsch(fristTag)} beim Ablegen mit anlegen{fristBefund?.rot && <small className="frist-gegenlesen" data-sammel-frist-rot> · bitte gegenlesen – die zwei Lesungen stimmen nicht überein (✎ zeigt die Textstelle)</small>}</span></label>}
                 {analysis && <><p>{analysis.contentMessage}</p>{analysis.groupHint && <p><b>Zusammenhang:</b> {analysis.groupHint}</p>}{analysis.email && <p><b>E-Mail:</b> {`${analysis.email.sender || "Absender unbekannt"}${analysis.email.sentAt && !Number.isNaN(new Date(analysis.email.sentAt).getTime()) ? ` · ${new Date(analysis.email.sentAt).toLocaleDateString("de-DE")}` : ""} · ${analysis.email.attachmentNames.length} Anlage${analysis.email.attachmentNames.length === 1 ? "" : "n"}`}</p>}{!erledigt && analysis.possibleTask && <p><b>Aufgabe:</b> {analysis.possibleTask}</p>}{!erledigt && analysis.possibleDeadline && <p><b>Frist:</b> {deutsch(analysis.possibleDeadline)} <button type="button" className="text-link" data-frist-uebernehmen disabled={item.status === "Analyse läuft"} onClick={() => onReview(item.id, true)} title="Öffnet die Prüfung mit angehakter Frist; Dokument und Frist werden zusammen gespeichert und verknüpft">Als Frist übernehmen</button></p>}{!erledigt && analysis.plan.duplicateIds.length > 0 && <p className="queue-warning"><b>Mögliche Dublette:</b> vorhandenes Dokument zuerst ansehen.</p>}</>}
                 {item.uebergabeVorschlag?.mail && <p className="queue-herkunft" data-eingang-herkunft={item.id}>{herkunftSatz(item.uebergabeVorschlag.mail)}{item.uebergabeVorschlag.mail.betreff ? ` · „${item.uebergabeVorschlag.mail.betreff}“` : ""}{rueckwegMoeglich(item.uebergabeVorschlag.mail) && postfachDa() && <> · <button type="button" className="text-link" onClick={() => mailOeffnen(item.uebergabeVorschlag!.mail!)} data-mail-oeffnen={item.id}>Mail öffnen ›</button></>}</p>}
                 {item.error && <p className="form-error">{item.error}</p>}
