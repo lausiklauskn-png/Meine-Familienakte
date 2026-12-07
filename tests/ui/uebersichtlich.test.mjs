@@ -16,14 +16,14 @@ try {
   await step("Startseite: Karten sind Knöpfe und ab Werk zu", async () => {
     const zu = await page.locator('main [data-klapp][data-klapp-offen="nein"]').count();
     const offen = await page.locator('main [data-klapp][data-klapp-offen="ja"]').count();
-    return soll(zu >= 3 && offen === 0, { zu, offen }); // 2.28.95: Kasten „Datentresor & Sicherung“ ist die Einrichten-Leiste
+    return soll(zu >= 1 && offen === 0, { zu, offen }); // 2.28.95: Kasten „Datentresor & Sicherung“ ist die Einrichten-Leiste; S2 (07.12.2026): „Neue Dokumente erfassen“ und „Was ist heute passiert?“ entfallen, es bleibt „So fängst du an“
   });
   await step("„Als Nächstes“ im blauen Feld nennt Überfälliges (Gerätetest 02.12.2026: keine eigene Karte „Zuletzt wichtig“)", async () => soll(/überfällig|heute/.test(await page.locator("[data-jetzt-dran]").innerText()) && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), "keine Zeile"));
   await step("Aufklappen zeigt den Inhalt, Zustand wird gemerkt", async () => {
-    await page.locator('[data-klapp-knopf="eingang"]').click();
-    const n = await page.locator('[data-klapp="eingang"] .klapp-inhalt button').count();
-    await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector('[data-klapp="eingang"]');
-    return soll(n > 0 && (await page.getAttribute('[data-klapp="eingang"]', "data-klapp-offen")) === "ja", { n });
+    await page.locator('[data-klapp-knopf="erste-schritte"]').click();
+    const n = await page.locator('[data-klapp="erste-schritte"] .klapp-inhalt button').count();
+    await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector('[data-klapp="erste-schritte"]');
+    return soll(n > 0 && (await page.getAttribute('[data-klapp="erste-schritte"]', "data-klapp-offen")) === "ja", { n });
   });
   await step("Keine Systemprüfung und keine gelbe Sicherungsleiste auf der Startseite", async () => soll(!(await page.locator("main .system-status-bar").count()) && !(await page.locator("main > .sicherung-erinnerung").count()), "noch da"));
   await step("Lebensbereiche als kleine Knöpfe; Tipp öffnet den Bereich", async () => {
