@@ -116,19 +116,19 @@ try {
   await step("Menü: Gruppe „Termine & Aufgaben“ mit Cockpit · Fristen und Aufgaben · Mein Kalender · Tagebuch", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     const gruppen = await page.locator(".main-navigation .nav-cluster > button").allInnerTexts();
-    await page.locator(".main-navigation .nav-cluster > button").nth(1).click({ force: true });
+    // Plan HS 07.12.2026 (S1): ohne „Assistenz“ ist „Termine & Aufgaben“ die erste Gruppe.
+    await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
     const eintraege = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
-    await page.locator(".main-navigation .nav-cluster > button").nth(1).click({ force: true });
-    return soll(/Termine & Aufgaben/i.test(gruppen[1]) && eintraege.join("|") === "Cockpit|Fristen und Aufgaben|Mein Kalender|Tagebuch" && !gruppen.join("|").includes("Interaktives"), { gruppen, eintraege });
+    await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
+    return soll(/Termine & Aufgaben/i.test(gruppen[0]) && eintraege.join("|") === "Cockpit|Fristen und Aufgaben|Mein Kalender|Tagebuch" && !gruppen.join("|").includes("Interaktives"), { gruppen, eintraege });
   });
   await step("„Familie & Personen“: ein Eintrag Personen (2.28.75), Vollmachten, Versicherungen; kein zweiter Cockpit-Eintrag mehr", async () => {
-    await page.locator(".main-navigation .nav-cluster > button").nth(3).click({ force: true });
+    const familie = page.locator(".main-navigation .nav-cluster > button", { hasText: "Familie & Personen" });
+    await familie.click({ force: true });
     const eintraege = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
-    await page.locator(".main-navigation .nav-cluster > button").nth(3).click({ force: true });
-    await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
-    const assistenz = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
-    await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
-    return soll(eintraege.join("|") === "Personen|Vollmachten & Vorsorge|Versicherungen & Verträge" && !assistenz.some((x) => /Cockpit|weiterbearbeiten/.test(x)), { eintraege, assistenz });
+    await familie.click({ force: true });
+    const gruppen = await page.locator(".main-navigation .nav-cluster > button").allInnerTexts();
+    return soll(eintraege.join("|") === "Personen|Vollmachten & Vorsorge|Versicherungen & Verträge" && !gruppen.some((x) => /Assistenz/.test(x)), { eintraege, gruppen });
   });
   await step("„Mein Kalender“ im Menü öffnet Fristen und Aufgaben mit Mein Kalender", async () => {
     await openMenu(page, 1, "Mein Kalender");
@@ -138,8 +138,7 @@ try {
   await step("Cockpit heißt überall „Cockpit“", async () => {
     await openMenu(page, 1, "Cockpit");
     const titel = await page.locator(".page-title h1").first().innerText();
-    const fuss = await page.locator(".footer-directory button", { hasText: "Cockpit" }).first().innerText();
-    return soll(titel.trim() === "Cockpit" && fuss.trim() === "Cockpit" && !(await page.locator("body").innerText()).includes("Interaktives Cockpit"), { titel, fuss });
+    return soll(titel.trim() === "Cockpit" && !(await page.locator("body").innerText()).includes("Interaktives Cockpit"), { titel });
   });
   await step("„Im Cockpit anzeigen“ in Arbeit & Arbeitgeber öffnet das Cockpit gefiltert; „Alle anzeigen“ hebt auf", async () => {
     await openMenu(page, 2, "Arbeit & Arbeitgeber");

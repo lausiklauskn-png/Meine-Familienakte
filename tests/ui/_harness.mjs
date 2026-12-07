@@ -124,24 +124,64 @@ export async function allesAufklappen(page) {
   }, KLAPP_IDS);
   await page.waitForTimeout(100);
 };
-/** Hauptmenü (Index 0 = Assistenz, 1 = Termine & Aufgaben … 8 = Hilfe) und Eintrag im Mega-Menü. */
-export async function openMenu(page, navIndex, itemText) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.locator(".main-navigation .nav-cluster > button").nth(navIndex).click({ force: true });
-  await page.locator(".mega-menu button", { hasText: itemText }).first().click();
-  await page.waitForTimeout(400);
+/** Hauptmenü und Eintrag im Mega-Menü. Seit Plan HS 07.12.2026 (S1) gibt es das Menü „Assistenz“ nicht mehr; die alten
+ *  Nummern stimmen darum nicht mehr – der Eintrag wird am Namen gesucht (navIndex bleibt nur, damit alte Aufrufe laufen). */
+export async function openMenu(page, _navIndex, itemText) {
+  await menuEintrag(page, itemText);
 }
-/** Fußzeilen-Verzeichnis („Cockpit“, „Dokumentenbibliothek“, „Eingang“, „Tresor & Backup“, „Hilfe“ …). */
 // Wartet, bis das sanfte Rollen (go() rollt nach oben mit behavior: smooth) zur Ruhe gekommen ist – sonst meldet
 // Playwright „Element is outside of the viewport“, wenn der Knopf während der Animation wegrutscht (Wackler in der CI).
 export async function ruhig(page, maxMs = 2000) {
   await page.evaluate((max) => new Promise((resolve) => { const start = Date.now(); let last = window.scrollY; let still = 0; const tick = () => { if (window.scrollY === last) still += 1; else { still = 0; last = window.scrollY; } if (still >= 3 || Date.now() - start > max) return resolve(); setTimeout(tick, 60); }; tick(); }), maxMs);
 }
-export async function footer(page, text) {
+// Plan HS 07.12.2026 (S1, Klaus): der Fuß ist weg. footer() heißt aus Gewohnheit so (rund 100 Proben rufen es) und geht jetzt
+// über die blaue Menüleiste (am Handy über den Menü-Knopf). Alte Fuß-Wörter ohne gleichnamigen Menüeintrag stehen in MENUE_ALIAS.
+const MENUE_ALIAS = { "Hilfe": "Hilfe & erste Schritte", "Kalender": "Mein Kalender" };
+// Wo ein Eintrag steht (zuerst dort suchen, dann in allen Gruppen) – nur Abkürzung, keine Bedingung.
+const MENUE_GRUPPE = { "Eingang": "Dokumente", "Dokumentenbibliothek": "Dokumente", "Tresor & Backup": "Dokumente", "Bestand prüfen": "Dokumente",
+  "Gesamtes Verzeichnis": "Dokumente", "Anfragen & Antworten": "Dokumente", "Workflow PDF": "Dokumente", "Stapel scannen": "Dokumente",
+  "Hilfe & erste Schritte": "Hilfe", "Einstellungen": "Hilfe", "Systemprüfung": "Hilfe",
+  "Cockpit": "Termine & Aufgaben", "Fristen und Aufgaben": "Termine & Aufgaben", "Mein Kalender": "Termine & Aufgaben", "Tagebuch": "Termine & Aufgaben" };
+const regexGenau = (text) => new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`);
+async function menueBereit(page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const knopf = page.locator(".mobile-menu-button");
+  if (await knopf.isVisible()) { if (!(await page.locator(".main-navigation.mobile-open").count())) await knopf.click(); }
+  else if (await page.locator(".main-navigation.menue-zu").count()) await page.locator("[data-menue-einklappen]").click();
+}
+/** Eintrag der blauen Menüleiste am Namen öffnen („Eingang“, „Tresor & Backup“, „Hilfe“, „Startseite“ …). Wirft sofort, wenn es ihn nicht gibt. */
+export async function menuEintrag(page, text) {
   await ruhig(page);
-  await page.locator(".footer-directory button", { hasText: text }).first().click();
+  await menueBereit(page);
+  if (text === "Startseite") { await page.locator(".main-navigation > button", { hasText: "Startseite" }).first().click(); }
+  else {
+    const ziel = MENUE_ALIAS[text] || text;
+    const gruppen = page.locator(".main-navigation .nav-cluster > button");
+    const namen = (await gruppen.allInnerTexts()).map((t) => t.trim());
+    const reihe = namen.map((_, i) => i).sort((a, b) => Number(namen[b] === MENUE_GRUPPE[ziel]) - Number(namen[a] === MENUE_GRUPPE[ziel]));
+    let gefunden = false;
+    for (const genau of [true, false]) {
+      for (const i of reihe) {
+        if (!(await page.locator(".mega-menu").count()) || (await gruppen.nth(i).getAttribute("aria-expanded")) !== "true") await gruppen.nth(i).click({ force: true });
+        const eintrag = page.locator(".mega-menu button").filter({ has: page.locator("strong", { hasText: genau ? regexGenau(ziel) : ziel }) }).first();
+        if (await eintrag.count()) { await eintrag.click(); gefunden = true; break; }
+      }
+      if (gefunden) break;
+    }
+    if (!gefunden) { await page.keyboard.press("Escape").catch(() => {}); if (await page.locator(".mega-menu").count()) await page.locator(".main-navigation .nav-cluster > button[aria-expanded=true]").first().click({ force: true }).catch(() => {}); throw new Error(`Menüeintrag „${text}“ gibt es nicht.`); }
+  }
   await page.waitForTimeout(400);
   await page.evaluate(() => window.scrollTo(0, 0));
+}
+export async function footer(page, text) { await menuEintrag(page, text); }
+/** Seite ohne Menüeintrag öffnen (Plan HS 07.12.2026, S1: z. B. „Was gibt’s Neues?“ = changelog, bis S2 sie in den Startkasten
+ *  nimmt; Systemprüfung ohne Expertenmodus). Die Adresse „#<seite>“ wählt die Seite beim Laden; die Akte liegt im Tresor. */
+export async function zuSeite(page, seite) {
+  const url = new URL(page.url()); url.hash = seite;
+  await page.goto(url.href, { waitUntil: "domcontentloaded" });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator(".site-main h1").first().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(300);
 }
 /** Sammelt Konsolen-Fehler und Seitenfehler. */
 export function collectErrors(page) {

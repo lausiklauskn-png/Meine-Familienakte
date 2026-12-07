@@ -1,7 +1,7 @@
 // Rückmeldung 09.11., Abschnitt D (Klaus: d1–d4 Ja): Assistenz mit drei ehrlichen Wegen; „Brief oder E-Mail beantworten“
 // verdeckt wie in Private Brain Pro (Modul 25), Kopieren, Direktlink (ChatGPT), eigener Schlüssel an Mistral (gestellt),
 // Antwort mit echten Angaben zurück, als Entwurf speichern, als PDF in Workflow PDF. Am Handy (390 px).
-import { startApp, launchBrowser, HANDY, ready, step, soll, check, summary, collectErrors, internetAn, grossesKiFenster } from "./_harness.mjs";
+import { startApp, launchBrowser, HANDY, ready, step, soll, check, summary, collectErrors, internetAn, grossesKiFenster, footer } from "./_harness.mjs";
 
 const BRIEF = "Sehr geehrter Herr Brandt,\nfür Ihre Kundennummer KD-2024-118833 ist ein Betrag von 412,50 € offen. Bitte überweisen Sie bis 20.11.2026 auf DE89 3704 0044 0532 0130 00.\nMit freundlichen Grüßen\nHeike Sommer";
 const KLAR = ["Brandt", "KD-2024-118833", "DE89", "Heike Sommer"];
@@ -21,22 +21,9 @@ try {
   });
   await context.route("https://chatgpt.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>gestellt</p>" }));
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await internetAn(page);
-  await page.evaluate(() => scrollTo(0, 0));
-  await page.locator(".mobile-menu-button").click();
-  await page.locator(".main-navigation .nav-cluster > button").first().click();
-  await page.locator(".mega-menu button", { hasText: "Assistenzzentrale" }).first().click(); await page.waitForTimeout(400);
+  // Plan HS 07.12.2026 (S1): keine Assistenz-Seite mehr; gespeicherte Schreiben stehen unter „Anfragen & Antworten“.
+  await footer(page, "Anfragen & Antworten");
 
-  await step("D1: Wege mit Art (2.28.75: zwei – der Briefweg steht am Briefumschlag), kein Kasten „Aktuell recherchiert“, keine fünf Modus-Knöpfe", async () => {
-    const r = { wege: await page.locator("[data-assistenz-weg]").count(), alt: await page.locator("main", { hasText: "Ich habe ein Problem oder eine Frage" }).count(), b: await page.locator("main", { hasText: "Aktuell recherchiert" }).count() };
-    return soll(r.wege === 2 && (await page.locator('[data-assistenz-weg="brief"]').count()) === 0 && r.alt === 0 && r.b === 0, r);
-  });
-  await step("Weg „In der Akte nachsehen“: Antwort aus der Akte und „Hinweise (feste Regeln, keine KI)“, keine Vorlage", async () => {
-    await page.locator("textarea").first().fill("Reklamation Waschmaschine");
-    await page.locator("button", { hasText: "Familienakte prüfen und Vorschlag vorbereiten" }).click();
-    await page.locator(".evidence-card").first().waitFor();
-    const t = await page.locator("main").innerText();
-    return soll(/Aus meiner Familienakte/.test(t) && /Hinweise \(feste Regeln, keine KI\)/.test(t) && !/Praktische Einordnung/.test(t), "Kästen falsch");
-  });
   // Seit 2.28.69 (Klaus 14.11.: „ein Weg zur KI“): die Briefkarte öffnet nur das Pseudo-Fenster; alles Weitere geschieht dort.
   await step("Briefweg (2.28.75: nur noch am Briefumschlag im Kopf) öffnet das Pseudo-Fenster mit Textfeld", async () => {
     const felder = 0;
@@ -73,7 +60,7 @@ try {
   await step("Als Entwurf: steht in der gespeicherten Korrespondenz mit „In Workflow PDF öffnen“", async () => {
     await page.locator("[data-pseudo-entwurf]").click();
     await page.locator("[data-korrespondenz-pdf]").first().waitFor({ timeout: 8000 });
-    return soll((await page.locator(".assistant-history").innerText()).includes("Antwort"), "nicht in der Liste");
+    return soll((await page.locator("[data-gespeicherte-korrespondenz]").innerText()).includes("Antwort"), "nicht in der Liste");
   });
   await step("„PDF“ führt in den Arbeitsraum Workflow PDF", async () => {
     await page.locator("[data-pseudo-pdf]").click(); await page.waitForTimeout(1200);

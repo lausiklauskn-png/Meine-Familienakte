@@ -1,5 +1,5 @@
 // Leere Akte: Beispieldaten entfernen, dann alle Seiten und die wichtigsten Knöpfe ohne Daten prüfen (keine Fehler, ehrliche Leermeldungen).
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, openMenu } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, openMenu, zuSeite } from "./_harness.mjs";
 import { demoUmschalten } from "./_demo.mjs";
 import { windowStub, directoryPickerStub, schliesseDialoge } from "./_stubs.mjs";
 
@@ -25,11 +25,12 @@ try {
   });
   // 2.28.39: neue Gruppe „Termine & Aufgaben“ an zweiter Stelle (Cockpit, Fristen, Mein Kalender, Tagebuch); die übrigen rücken eins weiter.
   // 2.28.97: „Bestand prüfen“ steht nur noch im Expertenmodus (Probe bestand-sichtbar).
-  const seiten = [[0, "Assistenzzentrale"], [0, "Korrespondenz"], [1, "Cockpit"], [1, "Fristen und Aufgaben"], [1, "Tagebuch"], [2, "Diagnosen, AU & ICD-Codes"], [3, "Personen"], [4, "Miet- & Vermieterunterlagen"], [7, "Dokumentenbibliothek"], [7, "Eingang"], [7, "Tresor & Backup"], [7, "Unterlagen & Quellen"], [8, "Hilfe & erste Schritte"], [8, "Systemprüfung"], [8, "Was gibt’s Neues?"]];
+  // Plan HS 07.12.2026 (S1): ohne Assistenz, „Unterlagen & Quellen“; Systemprüfung und „Was gibt’s Neues?“ ohne Menüeintrag (#systemcheck, #changelog).
+  const seiten = [[0, "Anfragen & Antworten"], [1, "Cockpit"], [1, "Fristen und Aufgaben"], [1, "Tagebuch"], [2, "Diagnosen, AU & ICD-Codes"], [3, "Personen"], [4, "Miet- & Vermieterunterlagen"], [7, "Dokumentenbibliothek"], [7, "Eingang"], [7, "Tresor & Backup"], [8, "Hilfe & erste Schritte"], [8, "Einstellungen"], ["#", "systemcheck"], ["#", "changelog"]];
   for (const [nav, eintrag] of seiten) {
     await step(`Leere Akte: „${eintrag}“ lädt ohne Fehler`, async () => {
       const vorher = errors.length;
-      await openMenu(page, nav, eintrag);
+      if (nav === "#") await zuSeite(page, eintrag); else await openMenu(page, nav, eintrag);
       const n = await page.locator("main button").count();
       return errors.length === vorher ? `${n} Knöpfe` : false;
     });
@@ -68,7 +69,7 @@ try {
     return (await page.locator("main").innerText()).includes("Erste eigene Erinnerung");
   });
   await step("Leere Akte: Systemprüfung läuft und meldet ein Ergebnis", async () => {
-    await footer(page, "Systemprüfung");
+    await zuSeite(page, "systemcheck"); // seit S1 nur im Expertenmodus im Menü
     await page.locator("button", { hasText: "Systemprüfung starten" }).click();
     await page.waitForFunction(() => /offene Prüfpunkte/.test(document.body.innerText), null, { timeout: 25000 }).catch(() => {});
     const erg = (await page.locator("[aria-live]").allInnerTexts()).join(" ").match(/Systemprüfung abgeschlossen[^.]*\./);

@@ -8,7 +8,8 @@ const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ?
 
 const app = await startApp();
 const browser = await launchBrowser();
-const BEREICH = { Assistenz: 0, Termine: 1, Gesundheit: 2, Familie: 3, Wohnen: 4, Fahrzeuge: 5, Käufe: 6, Dokumente: 7, Hilfe: 8 };
+// Plan HS 07.12.2026 (S1): Menü „Assistenz“ entfällt, die übrigen rücken eins vor.
+const BEREICH = { Termine: 0, Gesundheit: 1, Familie: 2, Wohnen: 3, Fahrzeuge: 4, Käufe: 5, Dokumente: 6, Hilfe: 7 };
 
 try {
   for (const [geraet, profil] of [["Desktop", DESKTOP], ["Handy", HANDY]]) {
@@ -85,9 +86,9 @@ try {
       await menue(p, "Hilfe", "Tresor & Backup");
       const a = await lage(p); return pruefe(a, "Startseite › Hilfe › Tresor & Backup", a.h1 === "Tresor & Backup");
     });
-    await weg("W7 Menü Gesundheit → Anfragen & Antworten", async (p) => {
-      await menue(p, "Gesundheit", "Anfragen & Antworten");
-      const a = await lage(p); return pruefe(a, "Startseite › Gesundheit & Arbeit › Anfragen & Antworten", a.h1 === "Anfragen & Antworten");
+    await weg("W7 Menü Dokumente → Anfragen & Antworten (seit S1 nur noch dort)", async (p) => {
+      await menue(p, "Dokumente", "Anfragen & Antworten");
+      const a = await lage(p); return pruefe(a, "Startseite › Dokumente › Anfragen & Antworten", a.h1 === "Anfragen & Antworten");
     });
     await weg("W8 Menü Familie → Vollmachten & Vorsorge: der gewählte Eintrag steht im Pfad", async (p) => {
       await menue(p, "Familie", "Vollmachten");
@@ -102,7 +103,7 @@ try {
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1000);
       return soll((await p.inputValue(".global-search input")) === "Teilzeit", "Suchwort weg");
     });
-    await weg("W10 Fußzeile Fristen und Aufgaben", async (p) => {
+    await weg("W10 Menü Fristen und Aufgaben", async (p) => {
       await footer(p, "Fristen und Aufgaben");
       const a = await lage(p); return pruefe(a, "Startseite › Termine & Aufgaben › Fristen und Aufgaben", a.h1 === "Fristen und Aufgaben");
     });
@@ -134,7 +135,7 @@ try {
       await kachel.click(); await p.waitForTimeout(800);
       const a = await lage(p); return pruefe(a, "Startseite › Gesundheit & Arbeit › Diagnosen, AU & ICD-Codes", a.h1 === "Diagnosen, AU & ICD-Codes");
     });
-    await weg("W14 Fußzeile Dokumentenbibliothek", async (p) => {
+    await weg("W14 Menü Dokumentenbibliothek", async (p) => {
       await footer(p, "Dokumentenbibliothek");
       return pruefe(await lage(p), "Startseite › Dokumente › Dokumentenbibliothek");
     });
@@ -146,7 +147,7 @@ try {
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1300);
       const b = await lage(p); return soll(b.hash === "#security" && Math.abs(b.y - a.y) < 300, { vorher: a.y, nachher: b.y });
     });
-    await weg("W16 Fußzeile Gesamtes Verzeichnis → Eingang", async (p) => {
+    await weg("W16 Menü Gesamtes Verzeichnis → Eingang", async (p) => {
       await footer(p, "Gesamtes Verzeichnis");
       pruefe(await lage(p), "Startseite › Dokumente › Gesamtes Verzeichnis");
       const b = p.locator("main button", { hasText: "Eingang" }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800);

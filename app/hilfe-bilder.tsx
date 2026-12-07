@@ -85,11 +85,12 @@ export const ablaufGlocke: AblaufKnoten[] = [
   { titel: "Läutet", unter: "in der App · Android auch geschlossen", art: "gut" },
   { titel: "Ausschalten", unter: "Knopf „App-Glocke an“" },
 ];
+// Plan HS 07.12.2026 (S1): keine Seite „Assistenz“ mehr – Fragen und Vorgänge klärt ✦, Gespeichertes steht unter „Anfragen & Antworten“.
 export const ablaufAssistenz = (onGo: Geh): AblaufKnoten[] => [
-  { titel: "Frage oder Vorgang", unter: "Assistenz", ziel: zu(onGo, "assistant") },
-  { titel: "Antwort in drei Teilen", unter: "aus der Akte · recherchiert · Vorschlag" },
+  { titel: "Frage oder Vorgang", unter: "✦ Mit KI arbeiten", ziel: zu(onGo, "assistant") },
   { titel: "Entwurf prüfen", unter: "Empfänger, Inhalt, Anlagen", art: "hervor" },
-  { titel: "Selbst versenden", unter: "dann „Als versendet speichern“", art: "gut" },
+  { titel: "Selbst versenden", unter: "die Akte versendet nie selbst", art: "gut" },
+  { titel: "Gespeichert", unter: "Dokumente › Anfragen & Antworten", ziel: zu(onGo, "correspondence") },
 ];
 
 const mitStand = (eingerichtet: ReadonlySet<string>) => <T extends KartenPunkt>(p: T): T => ({ ...p, stand: p.stand || standVon(p.id, eingerichtet) });

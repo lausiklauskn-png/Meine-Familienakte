@@ -40,9 +40,11 @@ try {
   await search.fill("Garantie");
   const sort = page.locator('.library-filter-grid select').last();
   await sort.selectOption("title");
-  const security = page.locator('.footer-directory button', { hasText: "Tresor & Backup" }).first();
-  await security.scrollIntoViewIfNeeded();
+  // Plan HS 07.12.2026 (S1): kein Fuß – die Menüleiste bleibt beim Rollen oben (sticky), also von der gerollten Stelle aus.
+  await page.evaluate(() => window.scrollTo(0, 600)); await page.waitForTimeout(300);
   const libraryY = await page.evaluate(() => window.scrollY);
+  await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click();
+  const security = page.locator(".mega-menu button").filter({ has: page.locator("strong", { hasText: /^Tresor & Backup$/ }) }).first();
   await security.click();
   await page.waitForFunction(() => location.hash === "#security");
   await step("Browser-Zurück stellt Bibliothek samt Suche, Sortierung und Position wieder her", async () => {
