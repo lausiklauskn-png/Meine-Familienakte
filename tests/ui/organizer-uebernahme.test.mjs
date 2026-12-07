@@ -30,7 +30,9 @@ try {
         e("Unterlage A Kopie.txt", c, { pruefstand: "doppelt", doppeltVon: "Unterlage A.txt" }) ] }));
       window.__naechsterOrdner = "Eingang-Probe";
     });
-    await page.locator(".intake-desktop button.intake-source", { hasText: "Ordner auswählen" }).first().click();
+    // S2 (07.12.2026): der Startseiten-Kasten entfällt – der Eingangsordner wird im Eingang gewählt (gleicher Weg selectInboxFolder).
+    await footer(page, "Eingang");
+    await page.locator(".central-intake button.intake-source", { hasText: "Eingangsordner auswählen" }).first().click();
     await page.waitForFunction(() => /Eingangsordner „Eingang-Probe“/.test([...document.querySelectorAll("[aria-live]")].map((x) => x.textContent).join(" ")), null, { timeout: 30000 }).catch(async () => { throw new Error("Meldung fehlt: " + (await nachrichten()).slice(0, 500)); });
     const m = await nachrichten();
     soll(/3 Dateien aus dem Eingangsordner/.test(m) && /3 mit Vorschlag aus dem Datei-Organizer/.test(m) && /1 dort als doppelt markiert und nicht geholt/.test(m), m.slice(0, 400));
