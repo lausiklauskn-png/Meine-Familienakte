@@ -100,6 +100,8 @@ export const ready = async (page) => {
   // Die echte Akte startet jetzt leer. Bestehende Fachproben brauchen ausdrücklich
   // angelegte erfundene Fixtures, statt ungefragt erzeugter Nutzerdaten.
   if (!new URL(page.url()).searchParams.has("demo")) {
+    // Seit 07.12.2026 nimmt die App Beispiele aus echten Akten heraus; die Fachproben brauchen sie trotzdem (Schalter „bleiben“).
+    await page.evaluate(() => { try { localStorage.setItem("familienakte-probe-beispiele", "bleiben"); } catch { /* ohne Speicher */ } });
     await vaultFixture(page);
     const seeded = await page.evaluate(async () => {
       const f = window.__vaultFixture;
@@ -107,12 +109,19 @@ export const ready = async (page) => {
     });
     if (seeded) await page.reload({ waitUntil: "networkidle" });
   }
-  const notice = new URL(page.url()).searchParams.get("demo") === "1" ? "Alle Daten" : "Bsp.-Akten in deiner Akte";
-  await page.waitForSelector(`.sample-data-notice strong:has-text("${notice}")`, { timeout: 120000 });
+  if (new URL(page.url()).searchParams.get("demo") === "1") await page.waitForSelector('.sample-data-notice strong:has-text("Alle Daten")', { timeout: 120000 });
+  else await page.waitForSelector('.footer-meta span:has-text("Alle Daten sind Beispieldaten")', { timeout: 120000 });
   // 2.28.75: Die Karten der Startseite sind ab Werk zu (Probe klappkarten.test.mjs). Die Fachproben arbeiten wie ein Nutzer,
   // der sie einmal aufgeklappt hat – der Zustand wird je Gerät gemerkt.
   if (!aufgeklapptLassen) await allesAufklappen(page);
 };
+/** Seit 07.12.2026 nehmen echte Akten Beispiele beim Laden einmal heraus (Merker je Akte): Schalter der Proben weg, neu laden, warten. */
+export async function beispieleHeraus(page) {
+  await page.evaluate(() => { try { localStorage.removeItem("familienakte-probe-beispiele"); localStorage.removeItem("familienakte-beispiele-heraus-v1"); } catch { /* ohne Speicher */ } });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector(".site-brand-version");
+  await page.waitForFunction(() => !/Alle Daten sind Beispieldaten/.test(document.querySelector(".footer-meta")?.textContent || "x"), null, { timeout: 60000 });
+}
 let aufgeklapptLassen = false;
 /** Für Proben, die den Zustand „ab Werk zu“ prüfen. */
 export function karten_ab_werk() { aufgeklapptLassen = true; }

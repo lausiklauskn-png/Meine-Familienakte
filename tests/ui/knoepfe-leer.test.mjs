@@ -1,5 +1,5 @@
 // Leere Akte: Beispieldaten entfernen, dann alle Seiten und die wichtigsten Knöpfe ohne Daten prüfen (keine Fehler, ehrliche Leermeldungen).
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, openMenu } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, openMenu, beispieleHeraus } from "./_harness.mjs";
 import { demoUmschalten } from "./_demo.mjs";
 import { windowStub, directoryPickerStub, schliesseDialoge } from "./_stubs.mjs";
 
@@ -12,8 +12,7 @@ try {
   await step("Start und Beispieldaten entfernen", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     await page.evaluate(() => window.scrollTo(0, 0));
-    const k = page.locator("[data-bsp-weg]"); await k.focus(); await page.keyboard.press("Enter");
-    await page.waitForSelector(".sample-data-notice", { state: "detached", timeout: 30000 });
+    await beispieleHeraus(page);
     return true;
   });
   await step("Leere Akte: Startseite zeigt 0 Objekte/Vorgänge und keine Fristen", async () => {

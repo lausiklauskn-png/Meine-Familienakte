@@ -56,6 +56,16 @@ try {
     if (!e.includes("Abschlag.eml")) return soll(false, { e, meldung: await f.locator(".live-mail [role=alert], .live-mail .mail-notice").allInnerTexts() });
     return soll(e.includes("Abschlag.eml"), e) && "Abschlag.eml im Eingang";
   });
+  await step("`akte-zurueck` aus dem Rahmen („‹“ auf der Ordner-Ebene, Private Brain Pro 1.0.74) schließt das Postfach; dieselbe Nachricht aus fremder Quelle nicht", async () => {
+    await page.evaluate(() => window.postMessage({ typ: "akte-zurueck" }, location.origin)); // Quelle = die Seite selbst, nicht der Rahmen
+    await page.waitForTimeout(600);
+    const bleibt = await page.locator("[data-postfach]").count();
+    const rahmen = page.frames().find((fr) => /apps\/pb-mail\//.test(fr.url()));
+    await rahmen.evaluate(() => window.parent.postMessage({ typ: "akte-zurueck" }, location.origin));
+    await page.locator("[data-postfach]").waitFor({ state: "detached", timeout: 8000 });
+    await karte.locator("[data-postfach-oeffnen]").click(); await page.locator("[data-postfach]").waitFor();
+    return soll(bleibt === 1, { bleibt });
+  });
   await step("Schließen führt zurück in die Akte", async () => { await page.locator("[data-postfach-schliessen]").click(); return soll(await page.locator("[data-postfach]").count() === 0, "offen"); });
   await step("Keine Seitenfehler", async () => !errors.filter((e) => !/favicon|ERR_|net::/i.test(e)).length || errors.slice(0, 3).join(" | "));
 } finally { await browser.close(); await app.stop(); }

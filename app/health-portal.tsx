@@ -143,7 +143,7 @@ import { KiKnopf } from "./fliegend";
 import { inventoryScanFeedback, inventoryAssignmentFeedback, inventoryArchiveFeedback, inventoryReleaseFeedback } from "../lib/ui-activity";
 import healthData from "./health-data.json";
 /** Brief 2026-12-08 Punkt 14 (Klaus 07.12.: „Alle Beispieldokumente herausnehmen“): die festen Beispiele der Gesundheits-Seiten
- *  (health-data.json) gibt es nur in der Demo oder solange „+ Bsp.-Akten“ geholt sind – sonst ist der Bestand leer. */
+ *  (health-data.json) gibt es nur in der Demo – sonst ist der Bestand leer. */
 const GESUNDHEIT_LEER: typeof healthData = { ...healthData, meta: { ...healthData.meta, owner: "", title: "", privacy: "", note: "" }, keyFacts: [], currentDiagnoses: [], doctors: [], auTimeline: [], oldAuWithoutCodes: [], sickPay: [], blockCases: [], priorCases: [], employerPriorPeriods: [], workHistory: [], correspondence: [], openItems: [], sources: [] };
 import { assessmentGroups, categories, coreDocuments, portalAreas } from "./portal-data";
 import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, updateLocalScheduleStatus, updateLocalStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
@@ -718,22 +718,26 @@ function HealthPortalContent() {
   const samplePresent = useMemo(() => sampleDataPresent({ documents: localDocuments, records: familyRecords }), [localDocuments, familyRecords]);
   // „Aus der Akte nehmen“ (2.28.39): aussortierte Dokumente fehlen in Suche, Assistenz, Cockpit und Bibliotheksliste.
   const aktenDokumente = useMemo(() => localDocuments.filter((d) => !d.aussortiert), [localDocuments]);
-  const removeSampleData = async (fragen = true) => {
-    if (!vaultHandle) return;
-    if (fragen && !await askConfirm("Alle Beispieldaten entfernen?\n\nEntfernt werden nur die erfundenen Beispieleinträge und Beispieldokumente. Deine eigenen Unterlagen und Einträge bleiben erhalten.")) return;
-    setSampleBusy(true);
-    try { await removeSampleFamily(vaultHandle); await refreshLocal(vaultHandle); setNotice({ kind: "success", text: "Bsp.-Akten entfernt." }); }
-    catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Die Beispieldaten konnten nicht entfernt werden." }); }
-    finally { setSampleBusy(false); }
-  };
-  // Klaus 11.11.: „+ Bsp.-Akten“ legt die erfundene Beispielfamilie in die eigene Akte (gespeichert), „− Bsp.-Akten“ nimmt nur sie heraus.
-  const addSampleData = async () => {
-    if (!vaultHandle || demoActive()) return;
-    setSampleBusy(true);
-    try { await seedSampleFamily(vaultHandle, { force: true }); await refreshLocal(vaultHandle); setNotice({ kind: "success", text: "Bsp.-Akten angelegt." }); }
-    catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Die Bsp.-Akten konnten nicht angelegt werden." }); }
-    finally { setSampleBusy(false); }
-  };
+  // Klaus 07.12.2026: Beispiele gibt es nur noch in der Demo. In einer echten Akte werden vorhandene Beispiele (nur mit Beispiel-Herkunft)
+  // einmal je Akte herausgenommen; Merker je Akte, dass es erledigt ist.
+  useEffect(() => {
+    if (!vaultHandle || demoActive() || !samplePresent || sampleBusy) return;
+    const schluessel = "familienakte-beispiele-heraus-v1"; const akte = String((vaultHandle as { name?: string }).name || "akte");
+    let erledigt: string[] = []; try { erledigt = JSON.parse(localStorage.getItem(schluessel) || "[]"); } catch { /* ohne Merker */ }
+    // Proben-Schalter: die Fachproben arbeiten in der echten Akte mit der Beispielfamilie (tests/ui/_harness.mjs); nur sie setzen ihn.
+    try { if (localStorage.getItem("familienakte-probe-beispiele") === "bleiben") return; } catch { /* ohne Speicher */ }
+    if (erledigt.includes(akte)) return;
+    let aktiv = true; setSampleBusy(true);
+    void (async () => {
+      try {
+        await removeSampleFamily(vaultHandle); await refreshLocal(vaultHandle);
+        try { localStorage.setItem(schluessel, JSON.stringify([...erledigt, akte])); } catch { /* ohne Merker */ }
+        if (aktiv) setNotice({ kind: "info", text: "Beispiele entfernt – sie gibt es jetzt nur noch in der Demo." });
+      } catch (error) { if (aktiv) setNotice({ kind: "error", text: error instanceof Error ? error.message : "Die Beispiele konnten nicht entfernt werden." }); }
+      finally { setSampleBusy(false); }
+    })();
+    return () => { aktiv = false; };
+  }, [vaultHandle, samplePresent]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadSampleData = async () => {
     if (!vaultHandle) return;
     setSampleBusy(true);
@@ -1560,7 +1564,7 @@ function HealthPortalContent() {
   }, [query]);
 
   // Feste Beispielangaben (health-data.json) nur in der Demo bzw. solange die Beispielfamilie im Bestand ist.
-  const searchBeispiele = demoActive() || samplePresent;
+  const searchBeispiele = demoActive();
   // Bsp.-Akten (Klaus 11.11.): Kennungen für das rote Dreieck; in der Demo nicht nötig, dort ist alles Beispiel.
   const bspIds = useMemo<ReadonlySet<string>>(() => demoActive() || !samplePresent ? new Set() : new Set([...beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }), ...documents.map((d) => d.id)]),
     [samplePresent, localDocuments, familyRecords, familyRelations, documents]);
@@ -1983,7 +1987,6 @@ function HealthPortalContent() {
         </section>
         <ActivityLines/>
         {sampleBusy && !samplePresent && <section className="info-notice sample-data-notice" aria-live="polite"><span>Info</span><div><strong>Beispieldaten werden vorbereitet …</strong><div>Die Demo legt eine frei erfundene Beispielfamilie im getrennten Demobestand an. Das dauert nur wenige Sekunden.</div></div></section>}
-        {samplePresent && !demoActive() && <section className="info-notice sample-data-notice" aria-label="Hinweis zu Beispieldaten"><span>Info</span><div><strong>Bsp.-Akten in deiner Akte</strong></div><button type="button" className="button secondary" disabled={sampleBusy} onClick={() => void removeSampleData(false)} data-bsp-weg title="Alle Beispiele entfernen – deine eigenen Unterlagen und Einträge bleiben">− Bsp.-Akten</button></section>}
         <div className="breadcrumb">
           {(navigation.canBack || navigation.canForward) && <span className="navigation-history" aria-label="Ansichtsverlauf">
             <button type="button" onClick={navigation.back} disabled={!navigation.canBack} aria-label="Zur vorherigen Ansicht" title="Zurück (Strg+Z)"><ArrowLeft size={15}/><span>Zurück</span></button>
@@ -2154,7 +2157,7 @@ function HealthPortalContent() {
         {!query && active === "vehicles" && <PreparedArea kind="vehicles" onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "purchases" && <PreparedArea kind="purchases" onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "directory" && <Directory onGo={go}/>} 
-        {!query && active === "help" && <HelpCenter onGo={go} herkunft={navigation.vorher} letzteSicherung={letzteSicherung} speicher={demoActive() ? undefined : proDestination ? (proDestination.ready ? undefined : "pro-gesperrt") : !oneDriveReachable && localVaultReachable && browserStorage ? "app" : undefined} ordnerWahl={folderPickerSupported()} datentresor={demoActive() ? undefined : (proDestination ? (proDestination.ready ? "Pro-Tresor" : "") : oneDriveReachable ? (oneDriveName || "OneDrive") : localVaultReachable && !browserStorage ? localVaultName : "") || undefined} onSearch={(value) => { setQuery(value); window.scrollTo({ top: 0, behavior: "smooth" }); }} demo={<DemoStarten aktiv={demoActive()} gesperrt={demoGesperrt} grund={!vaultHandle ? "Zuerst unter „Tresor & Backup“ einen Tresor wählen, dann lässt sich die Demo starten." : undefined} starten={() => void loadSampleData()} bsp={{ da: samplePresent, busy: sampleBusy, umschalten: () => void (samplePresent ? removeSampleData(false) : addSampleData()) }}/>}/>} 
+        {!query && active === "help" && <HelpCenter onGo={go} herkunft={navigation.vorher} letzteSicherung={letzteSicherung} speicher={demoActive() ? undefined : proDestination ? (proDestination.ready ? undefined : "pro-gesperrt") : !oneDriveReachable && localVaultReachable && browserStorage ? "app" : undefined} ordnerWahl={folderPickerSupported()} datentresor={demoActive() ? undefined : (proDestination ? (proDestination.ready ? "Pro-Tresor" : "") : oneDriveReachable ? (oneDriveName || "OneDrive") : localVaultReachable && !browserStorage ? localVaultName : "") || undefined} onSearch={(value) => { setQuery(value); window.scrollTo({ top: 0, behavior: "smooth" }); }} demo={<DemoStarten aktiv={demoActive()} gesperrt={demoGesperrt} grund={!vaultHandle ? "Zuerst unter „Tresor & Backup“ einen Tresor wählen, dann lässt sich die Demo starten." : undefined} starten={() => void loadSampleData()}/>}/>} 
         {!query && active === "systemcheck" && <SystemCheck
           documents={documents}
           localDocuments={localDocuments}
@@ -5058,7 +5061,7 @@ function ReminderCenter({ vaultHandle, records, relations, documents = [], focus
   </>;
 }
 
-/** Brief 2026-12-08 Punkt 14: ohne Demo und ohne Bsp.-Akten zeigen die Seiten keine festen Beispiele, sondern den Weg zu den eigenen Unterlagen. */
+/** Brief 2026-12-08 Punkt 14: ohne Demo zeigen die Seiten keine festen Beispiele, sondern den Weg zu den eigenen Unterlagen. */
 function OhneBeispiele({ icon, titel, actions, onGo, onDocuments }: { icon: ReactNode; titel: string; actions: MenuAction[]; onGo: GehMitZiel; onDocuments: OpenDocumentLibrary }) {
   return <><PageTitle icon={icon} title={titel} text="Hier stehen nur deine eigenen Einträge – keine Beispiele."/>
     <SubpageActions actions={actions} onGo={onGo} onDocuments={onDocuments}/>
