@@ -22,11 +22,12 @@ Freibrief Klaus 07.12.2026: bauen, prüfen, zusammenführen, veröffentlichen.
 | 18 | Kalender holen ohne „bis“ | `felderAus` liefert `bisTag`/`endeZeit` (ganztags Ende minus ein Tag), Anlegen/Ändern speichert sie, schon geholte bekommen das Ende einmal nachgetragen (Schritt `ergaenzen`, Eigenes bleibt); Rückweg geht mit echtem Ende hinaus | `run-kalender-einlesen-tests` +3 (rot) |
 | 19 | Knöpfe im Termin-Fenster am Handy zu groß | flach in einer Reihe (≤ 40 px) | UI `kalender-handy-liste` (rot: 71 px) |
 | 20 | Tagesliste 500 px bei einem Eintrag | Ursache: gezogene Höhe setzte `height`, das Raster streckte die eine Zeile (bei Klaus' Bild nachgestellt: 482 px Zeile). Jetzt Höhe nach Inhalt, Obergrenze freier Platz/gezogene Höhe | UI (rot) |
+| (6, Wunsch Private Akte) | fester Backup-Ordner nur „Familienakte_Backup“ | `backupOrdnerSetzen("Private-Akte-Backup")` (nur bekannte Namen; Familienakte ruft es nie), nativer Löschbefehl Android/Windows erlaubt auch `Private-Akte-Backup/…` | `run-backup-ordner-tests`, JUnit `SicherungEntfernenTest` (CI) |
 | (neu) | Klaus 15:36: Mail im Vollbild, nur „‹ Zurück“ | Postfach-Rahmen der Akte: flache Zeile mit „‹ Zurück“, Hinweise per Tipp weg. Den Kopf in Private Brain Pro selbst nicht angefasst – als Punkt 26 an die Hauptsitzung/E-Mail-Sitzung | – |
 
 ## Nicht gebaut
 
-- **Punkte 4–9 (Private Akte 0.9.39):** `add_repo` für `lausiklauskn-png/Private-Akte` wurde in dieser Sitzung zweimal von der Freigabe-Prüfung abgewiesen. Gemeldet an die Hauptsitzung. Für Punkt 4 (Notfallblatt-Name) liegt das Muster hier in `notfallblattDateiname` (lib/sicherung-krypto.ts).
+- **Punkte 4–9 (Private Akte 0.9.39):** `add_repo` für `lausiklauskn-png/Private-Akte` wurde in dieser Sitzung zweimal von der Freigabe-Prüfung abgewiesen; laut Hauptsitzung übernimmt eine eigene Sitzung (session_01PwFFS4zXwF3xoEsofW1fFF) die Punkte. Für Punkt 6 liegt hier `backupOrdnerSetzen` bereit. Für Punkt 4 (Notfallblatt-Name) liegt das Muster hier in `notfallblattDateiname` (lib/sicherung-krypto.ts).
 - **Klon der Privaten Akte (Kalender):** aus demselben Grund nicht nachgezogen.
 - **Punkt 14, Entscheidung für Klaus:** Beispiele ganz aus der echten Akte (auch „+ Bsp.-Akten“ abschaffen, nur Demo)? Gewählt wurde der sichere Weg: nur Beispiele weg, nie Eigenes; „+ Bsp.-Akten“ bleibt.
 - **Punkt 10, Android-Freigabe:** ob die Freigabe des Ordners „Backup FamAkte“ verloren ging, lässt sich nur am Gerät sehen; die Meldung nennt jetzt den Grund.

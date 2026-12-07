@@ -208,7 +208,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             return new JSObject().put("ok", true).put("entfernt", n);
         });
     }
-    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("(Familienakte_Backup/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner
+    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner (07.12.2026: auch „Private-Akte-Backup/“ der Privaten Akte)
     static final String MARKE = "Zweiter_Ort.json";
     private static int baumLoeschen(Ablage a, String pfad, int tiefe) throws IOException {
         if (tiefe > 12) throw new IOException("FA_NICHT_ERLAUBT");

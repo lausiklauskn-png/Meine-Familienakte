@@ -195,7 +195,7 @@ final class FamilyFolders {
         }
     }
 
-    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("(Familienakte_Backup/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner
+    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner (07.12.2026: auch „Private-Akte-Backup/“ der Privaten Akte)
     static final String MARKE = "Zweiter_Ort.json";
 
     private Map<String, Object> beginnen(Path ziel, Path teil, boolean ausgabe, String name) throws IOException {
