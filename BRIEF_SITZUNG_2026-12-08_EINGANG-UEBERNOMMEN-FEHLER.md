@@ -84,3 +84,32 @@ Aus den Bildern gelesen (Hauptsitzung); Punkte mit „vermutet“ zuerst nachste
     schon geholte Termine beim nächsten Holen nachtragen (Stand ändert sich nicht → eigener Nachtrag nötig); Rückweg prüfen (Termin mit
     `bisTag` hinaus: `lib/kalender.ts` `e.ende`). Probe mit mehrtägigem Termin, Gegenprobe. Danach Klone Private Akte und Private Brain Pro nachziehen.
 19. **Knöpfe „Löschen · Abbrechen · Speichern“ im Fenster Termin/Erinnerung am Handy zu groß** (Klaus: „immer noch“). Flacher, eine Reihe.
+
+# Teil 6 – Tagesliste im Kalender viel zu hoch (Klaus 07.12.2026, 15:17, Tablet, 2.28.103)
+
+20. **Mein Kalender, Liste unter dem Kalender („Tag (1)“):** der Kasten mit EINEM Eintrag ist rund 500 px hoch (gemerkte/gezogene Höhe bzw.
+    Höhe „nach freiem Platz“), der Eintrag steht mittig in viel Leerraum; selbst kleiner gezogen bleibt er zu hoch. Soll: Höhe folgt dem Inhalt
+    (ein Eintrag = eine Zeile in Standardhöhe wie andere Zeilen/Knöpfe), höchstens bis zum freien Platz, dann rollen. Am Handy stimmt es schon.
+
+# Teil 7 – E-Mail im Handyformat wie Telekom Mail (Klaus 07.12.2026, 10 Bilder der Telekom-Mail-App im schmalen Fenster)
+
+Gebaut wird im **Privat-Brain-Pro** (Quelle des Postfachs, `assets/live-mail.js`, `native/*`), danach `public/apps/pb-mail/` hier und der Klon
+der Privaten Akte nachziehen. Eigene Teile der Akte: `apps/fa-pbmail-bruecke.js`, `apps/fa-pbmail-thema.css`, `app/postfach.tsx`.
+Klaus: „Übernimm, was technisch machbar und einfach zu handhaben ist. Das von Telekom ist eine sehr gute Lösung für die Handyansicht.“
+
+21. **Kopf des Postfachs in der Akte zu hoch:** die Zeile mit „Schließen“ und der Information ist dreimal so hoch wie die Felder darunter.
+    Soll: eine flache Zeile; „Schließen“ = Pfeil „‹ zurück“ zur Familienakte; Meldungen (Hinweis, Fehler) flach in ein bis zwei Zeilen,
+    verschwinden nach Tipp darauf.
+22. **Schmal (Handy, geteiltes Fenster): drei Ebenen statt geteiltem Bildschirm** (Klaus bevorzugt das): Ordnerliste (Posteingang, Entwürfe,
+    Spam, Gesendet, Papierkorb, eigene Ordner, je mit Zahl) → Liste der Mails → Mail im Vollbild. Oben nur: „‹“ zurück, „3 von 42“,
+    Weiterleiten-Pfeil, „⋯“ (Verschieben, Löschen, Spam melden, Als ungelesen, Drucken); Absender-Zeile aufklappbar (Von/An); Antworten als
+    runder Knopf unten rechts; auf der Ordner-Ebene dort „Neue Mail“. Dreimal zurück = wieder bei der Ordnerliste/Navigation. ☰ = Konten,
+    Einstellungen, Hilfe.
+23. **Schreiben im Vollbild:** oben ✕, Konto, Senden, „⋯“ (Entwurf speichern …); An mit Cc/Bcc, Betreff mit Büroklammer, darunter der ganze
+    Platz für den Text; Anhänge unten. Heute ist das Schreibfeld im Handyformat zu klein zum Schreiben.
+24. **Breit (Tablet/PC), Anordnung nebeneinander/übereinander/„Ordner anzeigen“:** Ordnerspalte minimierbar (Klick oder zusammenschieben →
+    nur Strich-Symbole, Klick öffnet wieder), auch wenn „Ordner anzeigen“ gewählt ist; in „übereinander“ dasselbe für die Leiste oben
+    (Symbole kleiner, ohne Text). Die Liste der Mails oben nur halb so hoch (rund drei Mails rollen), damit mehr von der Mail zu sehen ist –
+    ebenso beim Schreiben.
+25. **Weniger in der Anzeige oben**, Zurück-Knöpfe wie bei Telekom (ein Pfeil, immer an derselben Stelle). Erst Vorschau/Vorschläge für
+    Klaus (schmal: Weg 22; Alternative: geteilte Ansicht mit kleinerer Liste), dann bauen.
