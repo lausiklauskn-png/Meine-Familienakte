@@ -74,7 +74,7 @@ try {
     await vaultFixture(page);
     await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
     await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version");
-    await page.waitForFunction(() => !/Alle Daten sind Beispieldaten/.test(document.querySelector(".footer-meta")?.textContent || "x"), null, { timeout: 60000 });
+    await page.waitForSelector('.site-header[data-akte-beispiele="nein"]', { timeout: 60000 }); // Fuß weg (S1): Markierung am Kopf
     await vaultFixture(page);
     const r = await page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return { bsp: d.documents.filter((x) => x.notes?.startsWith("Beispieldaten – frei erfunden")).length + d.records.filter((x) => x.source === "Beispieldaten – frei erfunden").length, eigen: d.records.some((x) => x.data?.displayName === "Eigene Probeperson") }; });
     return soll(r.bsp === 0 && r.eigen, r);

@@ -112,7 +112,8 @@ export const ready = async (page) => {
     if (seeded) await page.reload({ waitUntil: "networkidle" });
   }
   if (new URL(page.url()).searchParams.get("demo") === "1") await page.waitForSelector('.sample-data-notice strong:has-text("Alle Daten")', { timeout: 120000 });
-  else await page.waitForSelector('.footer-meta span:has-text("Alle Daten sind Beispieldaten")', { timeout: 120000 });
+  // S1 nahm den Fuß (mit S8s Hinweis „Alle Daten sind Beispieldaten“) heraus – die Proben lesen die Markierung am Kopf.
+  else await page.waitForSelector('.site-header[data-akte-beispiele="ja"]', { timeout: 120000 });
   // 2.28.75: Die Karten der Startseite sind ab Werk zu (Probe klappkarten.test.mjs). Die Fachproben arbeiten wie ein Nutzer,
   // der sie einmal aufgeklappt hat – der Zustand wird je Gerät gemerkt.
   if (!aufgeklapptLassen) await allesAufklappen(page);
@@ -122,7 +123,7 @@ export async function beispieleHeraus(page) {
   await page.evaluate(() => { try { localStorage.removeItem("familienakte-probe-beispiele"); } catch { /* ohne Speicher */ } });
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector(".site-brand-version");
-  await page.waitForFunction(() => !/Alle Daten sind Beispieldaten/.test(document.querySelector(".footer-meta")?.textContent || "x"), null, { timeout: 60000 });
+  await page.waitForSelector('.site-header[data-akte-beispiele="nein"]', { timeout: 60000 });
 }
 let aufgeklapptLassen = false;
 /** Für Proben, die den Zustand „ab Werk zu“ prüfen. */
