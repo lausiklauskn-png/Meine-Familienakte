@@ -94,13 +94,47 @@ try {
   });
   await step("Tablet: keine Seitenfehler", async () => soll(!errors.length, errors));
 
-  const handy = await (await browser.newContext(HANDY)).newPage(); const hErrors = collectErrors(handy);
+  // HS 07.12.: dieselben Wege in Handybreite (412 px, Fold 7 außen) über das Handy-Menü – nicht nur am Desktop.
+  const handy = await (await browser.newContext({ ...HANDY, viewport: { width: 412, height: 915 } })).newPage(); const hErrors = collectErrors(handy);
   await handy.goto(app.base, { waitUntil: "networkidle" }); await ready(handy);
-  await footer(handy, "Dokumentenbibliothek");
-  await step("Handy: Regal eine Spalte, kein Querrollen", async () => {
+  await step("Handy 412 px: Bibliothek über das Handy-Menü; Neueste, Regal, Liste untereinander; Regal eine Spalte, kein Querrollen", async () => {
+    const menueKnopf = await handy.locator(".mobile-menu-button").isVisible();
+    await footer(handy, "Dokumentenbibliothek");
     const spalten = await handy.locator(".regal-raster").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
+    const lage = await handy.evaluate(() => ["[data-bibliothek-neueste]", "[data-bibliothek-regal]", "[data-bibliothek-liste]"].map((s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1));
     const ueber = await handy.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    return soll(spalten === 1 && ueber <= 1, { spalten, ueber });
+    return soll(menueKnopf && spalten === 1 && lage[0] < lage[1] && lage[1] < lage[2] && ueber <= 1, { menueKnopf, spalten, lage, ueber });
+  });
+  await step("Handy: „alle n ›“ im Kasten filtert die Liste", async () => {
+    const k = handy.locator("[data-regal-kasten='Haus & Wohnung']"); await k.scrollIntoViewIfNeeded();
+    const n = Number(await k.locator(".regal-anzahl").innerText());
+    await k.locator("[data-regal-alle]").click(); await handy.waitForTimeout(500);
+    const zahl = await handy.locator(".news-result-heading h2").innerText();
+    return soll((await handy.locator("[data-filter-aktiv]").innerText()).includes("Haus & Wohnung") && zahl.startsWith(`${n} `), { n, zahl });
+  });
+  await step("Handy: Kasten-Kopf geht eine Ebene tiefer, Pfad führt zurück", async () => {
+    const t = handy.locator("[data-regal-tiefer='personen']"); await t.scrollIntoViewIfNeeded(); await t.click();
+    const n = await handy.locator("[data-regal-kasten]").count();
+    await handy.locator("[data-regal-pfad] button", { hasText: "Regal" }).first().click();
+    return soll(n > 0 && (await handy.locator("[data-regal-pfad]").count()) === 0, n);
+  });
+  await step("Handy: eigenen Bereich anlegen (Dialog passt ins Bild), dann im Handy-Menü unter „Eigene Bereiche“ öffnen", async () => {
+    const neu = handy.locator("[data-bibliothek-regal] [data-bereich-neu]"); await neu.scrollIntoViewIfNeeded(); await neu.click();
+    const breit = await handy.locator("[data-bereich-dialog]").evaluate((d) => d.getBoundingClientRect().right <= window.innerWidth + 1);
+    await handy.locator("[data-bereich-name]").fill("Arbeit – Büro"); await handy.locator("[data-bereich-anlegen]").click(); await handy.waitForTimeout(300);
+    await handy.evaluate(() => window.scrollTo(0, 0)); await handy.locator(".mobile-menu-button").click();
+    const gruppen = await handy.locator(".main-navigation .nav-cluster > button").allInnerTexts();
+    await handy.locator(".mobile-menu-button").click();
+    await footer(handy, "Alles in „Arbeit – Büro“");
+    const t = await handy.locator("[data-filter-aktiv]").innerText();
+    return soll(breit && gruppen.some((g) => /Eigene Bereiche/i.test(g)) && /Arbeit – Büro/.test(t), { breit, gruppen, t });
+  });
+  await step("Handy: „+ Unterpunkt“ aus dem Handy-Menü (Wohnen) legt den Unterpunkt an", async () => {
+    await footer(handy, "+ Unterpunkt");
+    await handy.locator("[data-unterpunkt-name]").fill("Strom"); await handy.locator("[data-unterpunkt-suche]").fill("Strom");
+    await handy.locator("[data-unterpunkt-speichern]").click(); await handy.waitForTimeout(300);
+    await footer(handy, "Strom");
+    return soll(/Strom/.test(await handy.locator("[data-filter-aktiv]").innerText()), "Filter fehlt");
   });
   await step("Handy: keine Seitenfehler", async () => soll(!hErrors.length, hErrors));
 } catch (error) { console.log("Abbruch:", error?.message || error); process.exitCode = 1; }
