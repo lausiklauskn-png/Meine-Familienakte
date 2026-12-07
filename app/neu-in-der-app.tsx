@@ -2,6 +2,7 @@ import { Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { version as APP_FASSUNG } from "../package.json";
 import { FASSUNGEN, grundlegendSeit } from "../lib/fassungen";
+import { KastenReihe } from "./hilfe-bilder";
 
 /**
  * Plan HS 07.12.2026 (S1, Klaus): Versionshistorie und „Was gibt’s Neues?“ im Menü entfallen. Neues der App steht in der Hilfe unter
@@ -41,6 +42,7 @@ export function NeuInDerApp() {
     <summary><Sparkles/> Neu in der App</summary>
     <div>
       <p className="hilfe-weg">Diese Fassung: {APP_FASSUNG}. Neueste oben.</p>
+      <KastenReihe label="Die letzten Fassungen" knoten={FASSUNGEN.slice(0, 3).map((f) => ({ titel: f.fassung, unter: `${f.datum}${f.grundlegend ? " · grundlegend neu" : ""}`, art: f.grundlegend ? "hervor" as const : undefined }))}/>
       <ul className="fassungen-liste neu-in-der-app" data-neu-in-der-app>
         {liste.map((f) => <li key={f.fassung} data-fassung={f.fassung} data-grundlegend={f.grundlegend ? "ja" : undefined}>
           <strong>{f.fassung}</strong> <small>{f.datum}{f.grundlegend ? " · grundlegend neu" : ""}</small><span>{f.inhalt}</span>
