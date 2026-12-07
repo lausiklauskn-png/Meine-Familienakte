@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { dateiTeilen } from "./teilen";
-import { auswerten, berichtDatei, expertenAn, expertenSetzen, messungBis, messungEin, messungAus, puffer, pufferLeeren, TAGE_MESSUNG } from "./wege-messung";
+import { auswerten, berichteLesen, berichtDatei, berichtStand, SCHWELLEN, expertenAn, expertenSetzen, messungBis, messungEin, messungAus, puffer, pufferLeeren, TAGE_MESSUNG } from "./wege-messung";
 
 /** Ganz unten in den Einstellungen: Expertenmodus (mit Rückfrage), darunter nur dort „Wege mitmessen“ und der Wege-Bericht. */
 export function WegeKarte() {
@@ -27,6 +27,7 @@ function WegeBericht({ onMeldung, neu }: { onMeldung: (t: string) => void; neu: 
   const liste = (titel: string, zeilen: string[], leer: string) => <><h3>{titel}</h3>{zeilen.length ? <ul>{zeilen.map((z, i) => <li key={i}>{z}</li>)}</ul> : <p><small>{leer}</small></p>}</>;
   return <div data-wege-bericht>
     <h3>Wege-Bericht</h3>
+    <Stand/>
     <p><small>{a.anzahl} Einträge in den letzten 30 Tagen.</small></p>
     {liste("Häufigste Wege", a.haeufig.map((h) => `${h.k} (${h.s}): ${h.n}×`), "Noch nichts gemessen.")}
     {liste("Wege mit vielen Schritten", a.lange.map((l) => `${l.von} → ${l.zu}: bis ${l.maxSchritte} Schritte, im Mittel ${l.mittel} (${l.n}×)`), "Keine langen Wege.")}
@@ -36,5 +37,13 @@ function WegeBericht({ onMeldung, neu }: { onMeldung: (t: string) => void; neu: 
       <button type="button" className="button secondary" data-wege-teilen disabled={!a.anzahl} onClick={async () => { try { const r = await dateiTeilen(berichtDatei()); onMeldung(r === "abgebrochen" ? "" : r === "geteilt" ? "Bericht wurde an die gewählte App gegeben." : "Bericht wurde heruntergeladen."); } catch { onMeldung("Der Bericht konnte nicht geteilt werden."); } }}>Bericht teilen</button>
       <button type="button" className="button secondary" data-wege-leeren disabled={!a.anzahl} onClick={() => { pufferLeeren(); onMeldung("Gemessene Wege gelöscht."); neu(); }}>Messdaten löschen</button>
     </span>
+  </div>;
+}
+
+function Stand() {
+  const bis = messungBis(); const st = berichtStand(puffer(), bis ? bis - TAGE_MESSUNG * 86400000 : null); const b = berichteLesen().slice(-1)[0];
+  return <div data-wege-stand>
+    <p><small>{st.bereit || b ? "Genug Daten für einen aussagekräftigen Bericht." : `Noch nicht aussagekräftig: ${st.tage}/${SCHWELLEN.tageSeitStart} Tage · ${st.benutzteTage}/${SCHWELLEN.benutzteTage} Tage benutzt · ${st.klicks}/${SCHWELLEN.klicks} Klicks · ${st.ziele}/${SCHWELLEN.ziele} Ziele.`}</small></p>
+    {b && <><p data-wege-ampel={b.ampel}><strong>{b.ampel === "gruen" ? "Unauffällig" : "Verbesserungsvorschläge"}</strong> <small>(Bericht {b.nr}, {new Date(b.t).toLocaleDateString("de-DE")})</small></p>{b.vorschlaege.length > 0 && <ul>{b.vorschlaege.map((x, i) => <li key={i}>{x}</li>)}</ul>}</>}
   </div>;
 }

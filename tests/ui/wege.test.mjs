@@ -5,6 +5,7 @@
 // 3) Schalter in den Einstellungen: Expertenmodus mit Rückfrage, „Wege mitmessen“ nur dort, Bericht auf dem Gerät.
 import { readFileSync } from "node:fs";
 import { vaultFixture } from "./_vault-fixture.mjs";
+import { windowStub } from "./_stubs.mjs";
 import { startApp, launchBrowser, DESKTOP, HANDY, ROOT, ready, footer, ruhig, step, soll, check, summary, collectErrors } from "./_harness.mjs";
 
 const TABLET = { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "de-DE" };
@@ -20,6 +21,19 @@ const ZIELE = [
   { id: "ki", sel: 'button[aria-label="Mit KI arbeiten"]', name: "✦", fertig: () => document.querySelector("[data-ki-weg]") },
   { id: "ablegen", sel: "[data-ablegen-knopf]", name: "Ablegen", fertig: () => document.querySelector("[data-ablegen-auswahl]") },
 ];
+
+function pdf(name, zeilen) {
+  const stream = zeilen.map((z, i) => `BT /F1 12 Tf 50 ${780 - i * 22} Td (${z}) Tj ET`).join("\n");
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+  let out = "%PDF-1.4\n"; const off = [];
+  objs.forEach((o, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(out, "latin1") };
+}
+const EINS = pdf("Werkstatt_Rechnung_Probe.pdf", ["Rechnung Werkstatt Probe (erfunden)", "Rechnungsdatum 02.12.2026", "Betrag 120,00 EUR"]);
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -43,6 +57,25 @@ try {
     }
     await ctx.close();
   }
+
+  // Weg „Eingang → Zuordnung prüfen → Bestätigen“ (Handy), gezählt ab Startseite; Inhalt der Datei darf nicht im Puffer stehen
+  await step("Handy 390 px: Startseite → Eingang → Zuordnung prüfen → Bestätigen in höchstens 3 Tipps; Dateiname/Inhalt nicht im Puffer", async () => {
+    const c = await browser.newContext(HANDY); await c.addInitScript(messungAn); await c.addInitScript(windowStub);
+    const p = await c.newPage(); p.setDefaultTimeout(30000);
+    await p.goto(app.base, { waitUntil: "networkidle" }); await ready(p); await vaultFixture(p);
+    await p.evaluate(() => localStorage.removeItem("familienakte-wege-v1"));
+    const kn = p.locator('[data-kl-knopf="eingang"]').first(); if (!(await kn.isVisible().catch(() => false))) await p.locator("[data-kopf-auf]").click(); await kn.click();
+    await p.locator(".central-intake input[type=file]:not([accept])").setInputFiles([EINS]);
+    const zeile = p.locator(".intake-queue-item", { hasText: /Werkstatt|Rechnung/ }).first();
+    await zeile.locator("[data-eingang-stand]:not(:has-text('läuft'))").waitFor({ timeout: 30000 });
+    await zeile.locator("[data-einzeln-pruefen]").click(); const modal = p.locator(".intake-modal"); await modal.waitFor(); await p.waitForTimeout(1500);
+    await modal.locator("button[type=submit]").click(); await modal.waitFor({ state: "detached", timeout: 20000 }); await p.waitForTimeout(700);
+    const roh = await puffer(p); const l = JSON.parse(roh);
+    const tipps = l.filter((e) => e.typ === "klick").length; const ziel = l.some((e) => e.typ === "ziel" && e.k === "Zuordnung bestätigt");
+    const leck = /Werkstatt|Rechnung|Probe|Betrag|erfunden/.test(roh);
+    await c.close();
+    return soll(ziel && !leck && tipps <= GRENZE, { tipps, ziel, leck, grenze: GRENZE }) && `${tipps} Tipps`;
+  });
 
   // Datenschutz: Beispielfamilie, durch Seiten klicken, dann Puffer nach Namen durchsuchen
   const ctx = await browser.newContext(DESKTOP); await ctx.addInitScript(messungAn);
@@ -80,7 +113,7 @@ try {
     await p.locator(".footer-directory button", { hasText: "Einstellungen" }).first().click(); await p.locator("[data-wege-bericht]").waitFor();
     const bericht = (await p.locator("[data-wege-bericht]").innerText()).replace(/\s+/g, " ");
     await c2.close();
-    return soll(vorher === 0 && frage && messAb && tage >= 59 && tage <= 60 && /Häufigste Wege/.test(bericht) && /Bericht teilen/.test(bericht), { vorher, frage, messAb, tage, bericht: bericht.slice(0, 200) });
+    return soll(vorher === 0 && frage && messAb && tage >= 59 && tage <= 60 && /Häufigste Wege/.test(bericht) && /Noch nicht aussagekräftig/.test(bericht) && /Bericht teilen/.test(bericht), { vorher, frage, messAb, tage, bericht: bericht.slice(0, 200) });
   });
   await step("Browser: keine Seitenfehler", async () => soll(!errors.filter((e) => !/Failed to load resource/.test(e)).length, errors));
   await ctx.close();

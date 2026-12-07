@@ -10,7 +10,7 @@
  */
 import { workspaceStorage } from "../lib/demo-workspace.ts";
 
-export type WegTyp = "klick" | "seite" | "abbruch" | "wiederholung" | "fehler";
+export type WegTyp = "klick" | "seite" | "abbruch" | "wiederholung" | "fehler" | "ziel" | "fenster" | "gesucht";
 export type WegEreignis = { t: number; typ: WegTyp; s: string; k?: string; von?: string };
 export type WegAuswertung = {
   anzahl: number; von: number | null; bis: number | null;
@@ -20,12 +20,25 @@ export type WegAuswertung = {
   fehlschlaege: Array<{ k: string; art: "fehler" | "abbruch" | "wiederholung"; n: number }>;
 };
 
+/** Feste Grenzen (Klaus 07.12.2026): ab wann der Bericht „aussagekräftig“ ist und nach welchen Regeln er Vorschläge macht – nur hier ändern. */
+export const SCHWELLEN = {
+  tageSeitStart: 14, benutzteTage: 7, klicks: 1000, ziele: 30,
+  zweiterBerichtNachTagen: 30,
+  zielMittelSchritte: 4,
+  hinUndHerAnzahl: 3, hinUndHerMinuten: 2,
+  fehlerAnzahl: 2, fehlerMinuten: 10,
+  abbruchAnteil: 0.3, abbruchMinOeffnungen: 3,
+  gesuchtAnzahl: 5,
+} as const;
+export const ZIEL_NAMEN = ["Postfach", "Eingang", "Ablegen", "Backup", "Kalender", "Tagebuch", "✦", "Zuordnung bestätigt"] as const;
+const BERICHTE = "familienakte-wege-berichte-v1";
+export const WEGE_BERICHT_EREIGNIS = "familienakte:wege-bericht";
 const SPEICHER = "familienakte-wege-v1";
 const AN = "familienakte-wege-an-v1";
 const EXPERTE = "familienakte-experte";
 export const TAGE_PUFFER = 30;
 export const TAGE_MESSUNG = 60;
-const MAX = 2000;
+const MAX = 5000;
 const TAG = 86400000;
 
 const lies = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -66,7 +79,7 @@ function datenName(el: Element | null): string | null {
 }
 function kennung(btn: Element): string {
   const d = datenName(btn); if (d) return d;
-  const inZeile = !!btn.closest("article, li, tr, td, table, .queue-zeile, [role='row'], [role='listitem']");
+  const inZeile = !!btn.closest("article, li, tr, td, table, .queue-zeile, .intake-modal, .central-intake, [role='row'], [role='listitem']");
   if (!inZeile) {
     const text = nurWort((btn.getAttribute("aria-label") || btn.textContent || "").replace(/\s+/g, " "));
     if (text && text.length <= 24 && !/\d/.test(text)) return text;
@@ -88,9 +101,21 @@ export function seiteLesen(): string {
 }
 
 /* ---- Hörer ---- */
-let laeuft = false; let seite = "?"; let letzterKlick: { t: number; k: string; s: string; inDialog: Element | null; speichern: boolean } | null = null;
+let laeuft = false; let seite = "?"; let letzterKlick: { t: number; k: string; s: string; inDialog: Element | null; inMenue: Element | null; speichern: boolean } | null = null; let menues = new Set<Element>();
 let letzteWiederholung = ""; let dialoge = new Set<Element>(); let beobachter: MutationObserver | null = null; let timer = 0;
 const SPEICHERN = /^(speichern|ablegen|übernehmen|bestätigen|ok|fertig|anlegen|hinzufügen|senden|sichern|erledigt|ja|löschen)/i;
+const MENUE = "[role='menu'], .kl-menue-liste, .mega-menu";
+/** Ziele, die ein Tipp erreicht (nur der Abgleich mit festen Merkmalen, gespeichert wird nur der feste Zielname). */
+function zielVon(btn: Element): string | null {
+  if (btn.closest("[data-postfach-knopf]")) return "Postfach";
+  if (btn.closest("[data-ablegen-knopf]")) return "Ablegen";
+  if (btn.closest("[data-mein-kalender-knopf]")) return "Kalender";
+  if (btn.closest("[data-kl-knopf='tagebuch']")) return "Tagebuch";
+  if (btn.closest("[data-kl-knopf='eingang'], [data-kl-knopf='tresor'], [data-einrichten-pille='backup']")) return btn.closest("[data-kl-knopf='eingang']") ? "Eingang" : "Backup";
+  if (btn.getAttribute("aria-label") === "Mit KI arbeiten") return "✦";
+  if (btn.closest(".intake-modal") && btn.getAttribute("type") === "submit") return "Zuordnung bestätigt";
+  return null;
+}
 const FENSTER = "[role='dialog'], dialog[open], .modal, [aria-modal='true']";
 
 function seiteNachKlick(von: string, k: string) {
@@ -104,10 +129,11 @@ function beiKlick(ev: Event) {
   const k = kennung(btn); const jetzt = Date.now(); const s = seiteLesen();
   const text = nurWort(btn.textContent || "").slice(0, 24);
   ablegen({ t: jetzt, typ: "klick", s, k });
+  const z = zielVon(btn); if (z) ablegen({ t: jetzt, typ: "ziel", s, k: z });
   if (letzterKlick && letzterKlick.k === k && letzterKlick.s === s && jetzt - letzterKlick.t < 10000 && letzteWiederholung !== `${k}|${Math.floor(jetzt / 10000)}`) {
     letzteWiederholung = `${k}|${Math.floor(jetzt / 10000)}`; ablegen({ t: jetzt, typ: "wiederholung", s, k });
   }
-  letzterKlick = { t: jetzt, k, s, inDialog: btn.closest(FENSTER), speichern: btn.getAttribute("type") === "submit" || SPEICHERN.test(text) };
+  letzterKlick = { t: jetzt, k, s, inDialog: btn.closest(FENSTER), inMenue: btn.closest(MENUE), speichern: btn.getAttribute("type") === "submit" || SPEICHERN.test(text) };
   seite = s; seiteNachKlick(s, k);
 }
 function fensterPruefen() {
@@ -116,11 +142,15 @@ function fensterPruefen() {
     if (jetzt.has(d)) return;
     const lk = letzterKlick; const frisch = lk && Date.now() - lk.t < 1500;
     if (frisch && lk!.inDialog === d && lk!.speichern) return; // gespeichert/bestätigt
-    const name = datenName(d) || (Array.from(d.classList).find((c) => /^[a-z][a-z0-9-]{2,40}$/.test(c)) ? `.${Array.from(d.classList).find((c) => /^[a-z][a-z0-9-]{2,40}$/.test(c))}` : "fenster");
-    ablegen({ t: Date.now(), typ: "abbruch", s: seiteLesen(), k: name });
+    ablegen({ t: Date.now(), typ: "abbruch", s: seiteLesen(), k: fensterName(d) });
   });
+  jetzt.forEach((d) => { if (!dialoge.has(d)) ablegen({ t: Date.now(), typ: "fenster", s: seiteLesen(), k: fensterName(d) }); });
   dialoge = jetzt;
+  const m = new Set(Array.from(document.querySelectorAll(MENUE)));
+  menues.forEach((e) => { if (!m.has(e) && !(letzterKlick && Date.now() - letzterKlick.t < 1500 && letzterKlick.inMenue === e)) ablegen({ t: Date.now(), typ: "gesucht", s: seiteLesen(), k: fensterName(e) }); });
+  menues = m;
 }
+function fensterName(d: Element) { const kl = Array.from(d.classList).find((c) => /^[a-z][a-z0-9-]{2,40}$/.test(c)); return datenName(d) || (kl ? `.${kl}` : "fenster"); }
 /** Von der Meldungsstelle gerufen: nur die Kennung (issue), nie der Text. */
 export function wegFehler(art: string, issue?: string) {
   if (!messungAn() || art !== "error") return;
@@ -128,14 +158,14 @@ export function wegFehler(art: string, issue?: string) {
 }
 function starten() {
   if (laeuft || typeof document === "undefined") return; laeuft = true; seite = seiteLesen();
-  document.addEventListener("click", beiKlick, true);
-  dialoge = new Set(Array.from(document.querySelectorAll(FENSTER)));
+  document.addEventListener("click", beiKlick, { capture: true, passive: true });
+  dialoge = new Set(Array.from(document.querySelectorAll(FENSTER))); menues = new Set(Array.from(document.querySelectorAll(MENUE)));
   beobachter = new MutationObserver(() => fensterPruefen()); beobachter.observe(document.body, { childList: true, subtree: true });
 }
-function stoppen() { if (!laeuft) return; laeuft = false; document.removeEventListener("click", beiKlick, true); beobachter?.disconnect(); beobachter = null; }
+function stoppen() { if (!laeuft) return; laeuft = false; document.removeEventListener("click", beiKlick, { capture: true }); beobachter?.disconnect(); beobachter = null; }
 /** Beim Start der App aufrufen: nimmt die Messung wieder auf (oder beendet sie nach Ablauf). */
 export function wegeMessungStart() {
-  if (messungAn()) starten(); else { if (lies(AN)) schreibe(AN, null); stoppen(); }
+  if (messungAn()) { starten(); berichtPruefen(); window.setInterval(berichtPruefen, 3600000); } else { if (lies(AN)) schreibe(AN, null); stoppen(); }
 }
 
 /* ---- Auswertung auf dem Gerät ---- */
@@ -172,6 +202,57 @@ export function auswerten(liste: WegEreignis[]): WegAuswertung {
 }
 export function berichtDatei(): File {
   const l = puffer();
-  const inhalt = { format: "familienakte-wege-bericht", version: 1, erstellt: new Date().toISOString(), hinweis: "Nur Seiten, Knopf-Kennungen und Zeiten. Kein Inhalt der Akte.", auswertung: auswerten(l), ereignisse: l };
+  const inhalt = { format: "familienakte-wege-bericht", version: 1, erstellt: new Date().toISOString(), hinweis: "Nur Seiten, Knopf-Kennungen und Zeiten. Kein Inhalt der Akte.", auswertung: auswerten(l), berichte: berichteLesen(), ereignisse: l };
   return new File([JSON.stringify(inhalt, null, 2)], `Wege-Bericht_${new Date().toISOString().slice(0, 10)}.json`, { type: "application/json" });
+}
+
+/* ---- Bericht „aussagekräftig“ und feste Regeln (Klaus 07.12.2026) ---- */
+export type BerichtStand = { bereit: boolean; tage: number; benutzteTage: number; klicks: number; ziele: number };
+export function berichtStand(liste: WegEreignis[], start: number | null, jetzt = Date.now()): BerichtStand {
+  const tage = start === null ? 0 : Math.floor((jetzt - start) / TAG);
+  const benutzteTage = new Set(liste.map((e) => new Date(e.t).toDateString())).size;
+  const klicks = liste.filter((e) => e.typ === "klick").length; const ziele = liste.filter((e) => e.typ === "ziel").length;
+  return { bereit: tage >= SCHWELLEN.tageSeitStart && benutzteTage >= SCHWELLEN.benutzteTage && klicks >= SCHWELLEN.klicks && ziele >= SCHWELLEN.ziele, tage, benutzteTage, klicks, ziele };
+}
+export type Ampel = { ampel: "gruen" | "vorschlaege"; vorschlaege: string[] };
+export function regelnPruefen(liste: WegEreignis[]): Ampel {
+  const l = [...liste].sort((a, b) => a.t - b.t); const v: string[] = [];
+  // 1) Ziel braucht im Mittel mehr als 4 Schritte
+  const schritte = new Map<string, number[]>(); let n = 0, letzt = 0;
+  for (const e of l) {
+    if (e.typ === "klick") { n = e.t - letzt > 20000 ? 1 : n + 1; letzt = e.t; }
+    else if (e.typ === "ziel" && e.k) { const a = schritte.get(e.k) || []; a.push(Math.max(1, n)); schritte.set(e.k, a); n = 0; }
+  }
+  schritte.forEach((a, k) => { const m = a.reduce((x, y) => x + y, 0) / a.length; if (a.length >= 3 && m > SCHWELLEN.zielMittelSchritte) v.push(`Ziel „${k}“ braucht im Mittel ${Math.round(m * 10) / 10} Schritte.`); });
+  // 2) Hin und her zwischen zwei Seiten
+  const paare = new Map<string, number[]>();
+  for (const e of l) if (e.typ === "seite" && e.von) { const id = [e.von, e.s].sort().join(" ⇄ "); (paare.get(id) || paare.set(id, []).get(id)!).push(e.t); }
+  paare.forEach((ts, id) => { if (ts.some((t, i) => ts.filter((x, j) => j >= i && x - t <= SCHWELLEN.hinUndHerMinuten * 60000).length >= SCHWELLEN.hinUndHerAnzahl)) v.push(`Hin und her zwischen ${id}.`); });
+  // 3) dieselbe Fehlermeldung
+  const fehler = new Map<string, number[]>();
+  for (const e of l) if (e.typ === "fehler" && e.k) (fehler.get(e.k) || fehler.set(e.k, []).get(e.k)!).push(e.t);
+  fehler.forEach((ts, k) => { if (ts.some((t, i) => ts.filter((x, j) => j >= i && x - t <= SCHWELLEN.fehlerMinuten * 60000).length >= SCHWELLEN.fehlerAnzahl)) v.push(`Dieselbe Fehlermeldung „${k}“ mehrfach kurz hintereinander.`); });
+  // 4) Abbruch eines Fensters in mehr als 30 % der Öffnungen
+  const auf = new Map<string, number>(), ab = new Map<string, number>();
+  for (const e of l) if (e.k && (e.typ === "fenster" || e.typ === "abbruch")) { const m = e.typ === "fenster" ? auf : ab; m.set(e.k, (m.get(e.k) || 0) + 1); }
+  auf.forEach((o, k) => { const a = ab.get(k) || 0; if (o >= SCHWELLEN.abbruchMinOeffnungen && a / o > SCHWELLEN.abbruchAnteil) v.push(`Fenster ${k} wird in ${Math.round(a / o * 100)} % der Öffnungen ohne Speichern geschlossen.`); });
+  // 5) Knopf gesucht: Menü geöffnet, ohne zu wählen
+  const gesucht = new Map<string, number>();
+  for (const e of l) if (e.typ === "gesucht" && e.k) gesucht.set(e.k, (gesucht.get(e.k) || 0) + 1);
+  gesucht.forEach((c, k) => { if (c >= SCHWELLEN.gesuchtAnzahl) v.push(`Menü ${k} wurde ${c}× ohne Wahl geschlossen – ein Knopf wird gesucht.`); });
+  return { ampel: v.length ? "vorschlaege" : "gruen", vorschlaege: v };
+}
+export type GespeicherterBericht = { t: number; nr: number } & Ampel;
+export const berichteLesen = (): GespeicherterBericht[] => { try { const l = JSON.parse(lies(BERICHTE) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
+/** Einmalig (und ein zweites Mal nach 30 Tagen): Bericht festhalten und einen ruhigen Hinweis auslösen. */
+export function berichtPruefen(jetzt = Date.now()): GespeicherterBericht | null {
+  if (!messungAn()) return null;
+  const bis = messungBis(); const start = bis ? bis - TAGE_MESSUNG * TAG : null; const alt = berichteLesen();
+  if (alt.length >= 2) return null;
+  if (alt.length === 1 && jetzt - alt[0].t < SCHWELLEN.zweiterBerichtNachTagen * TAG) return null;
+  const l = puffer(); if (!berichtStand(l, start, jetzt).bereit) return null;
+  const b: GespeicherterBericht = { t: jetzt, nr: alt.length + 1, ...regelnPruefen(l) };
+  schreibe(BERICHTE, JSON.stringify([...alt, b]));
+  try { window.dispatchEvent(new CustomEvent(WEGE_BERICHT_EREIGNIS, { detail: { nr: b.nr, ampel: b.ampel } })); } catch { /* ohne Fenster */ }
+  return b;
 }
