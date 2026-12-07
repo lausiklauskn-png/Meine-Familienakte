@@ -19,9 +19,10 @@ try {
     const r = { erinnerung: await page.locator('[data-notiz-knopf][aria-label="Erinnerung"]').count(), buch: await page.locator("[data-tagebuch-knopf]").count(), notiz: await page.locator('.site-header button[aria-label="Notiz"]').count() };
     return soll(r.erinnerung === 1 && r.buch === 0 && r.notiz === 0, r);
   });
-  await step("Startseite: ein Erfassungsblock ohne Karten und ohne Zähler", async () => {
+  // S2 (07.12.2026): der Erfassungsblock steht nicht mehr auf der Startseite (Tagebuch im Kopf, ein Eingabefenster); geprüft wird er im Tagebuch.
+  await step("Startseite: kein Erfassungsblock, keine Karten, keine Zähler", async () => {
     const r = await page.evaluate(() => ({ block: document.querySelectorAll("main [data-tagebuch-erfassen]").length, karten: document.querySelectorAll("main .memory-function-grid").length, zaehler: document.querySelectorAll("main [data-tagebuch-zaehler], main .memory-counters").length }));
-    return soll(r.block === 1 && r.karten === 0 && r.zaehler === 0, r);
+    return soll(r.block === 0 && r.karten === 0 && r.zaehler === 0, r);
   });
   await step("Tagebuch über das Verzeichnis: Seite mit Feld „Was ist heute passiert?“", async () => {
     await footer(page, "Tagebuch");
