@@ -174,7 +174,8 @@ const VERGANGEN_NACH = /^\s*(?:\S+\s+){0,3}(?:abgelaufen|verstrichen|überschrit
  */
 export function fristenGegenlesen(roh: string, optionen: { heute?: string; briefdatum?: string | null } = {}): GegenLesung {
   const text = String(roh || "");
-  const t = text.replace(/[ \t\r]+/g, " ");
+  // Texterkennung: „u ̈“ / getrennte Umlaute zusammenführen; fehlende Umlaute (spatestens, fallig) fangen die Muster unten ab
+  const t = text.normalize("NFC").replace(/([aouAOU])\s?\u0308/g, (_, v: string) => ({ a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" } as Record<string, string>)[v]).replace(/[ \t\r]+/g, " ");
   const briefdatum = optionen.briefdatum !== undefined ? optionen.briefdatum : briefdatumLesen(t);
   const bezug = briefdatum || optionen.heute || null;
   const funde: GegenFrist[] = [];
@@ -191,7 +192,7 @@ export function fristenGegenlesen(roh: string, optionen: { heute?: string; brief
   const zeitraumVorher = (pos: number) => /\d{1,2}\.(?:\d{1,2}\.)?(?:\d{2,4})?\s*(?:–|-|bis)\s*(?:zum\s+)?(?:[a-z]{2}\.?,?\s+)?$/i.test(t.slice(Math.max(0, pos - 30), pos));
 
   // 1. Ausdrückliches Datum nach „bis (spätestens) zum“, „spätestens am“, „zahlbar bis“, „fällig am“, „Frist:“, „Zahlungsziel:“ …
-  const VOR = new RegExp(String.raw`(?:\bbis\s+(?:spätestens\s+|einschließlich\s+|zum\s+|zu[mr]\s+|am\s+)*|spätestens\s+(?:bis\s+)?(?:zum\s+|am\s+|den\s+)?|zahlbar\s+(?:bis\s+)?(?:zum\s+|am\s+)?|fällig(?:keit)?\s*(?:am|zum|bis(?:\s+zum)?|:)\s*|(?:frist|fristende|fristablauf|zahlungsziel|zahlungsfrist|abgabefrist|einsendeschluss|abgabetermin|stichtag|letzter\s+termin|einreichungsfrist|rückmeldefrist|anmeldeschluss)\s*:?\s*(?:bis\s+)?(?:zum\s+|am\s+)?|(?:frist|zahlungsfrist)\s+(?:endet|läuft)\s+(?:am|mit\s+ablauf\s+des)\s+|(?:muss|müssen)\s+(?:\S+\s+){0,4}(?:am|zum)\s+)` + WOCHENTAG_RE + "$", "i");
+  const VOR = new RegExp(String.raw`(?:\bbis\s+(?:sp(?:ä|a|ae)testens\s+|einschlie(?:ß|ss)lich\s+|zum\s+|zu[mr]\s+|am\s+)*|sp(?:ä|a|ae)testens\s+(?:bis\s+)?(?:zum\s+|am\s+|den\s+)?|zahlbar\s+(?:bis\s+)?(?:zum\s+|am\s+)?|f(?:ä|a|ae)llig(?:keit)?\s*(?:am|zum|bis(?:\s+zum)?|:)\s*|(?:frist|fristende|fristablauf|zahlungsziel|zahlungsfrist|abgabefrist|einsendeschluss|abgabetermin|stichtag|letzter\s+termin|einreichungsfrist|r(?:ü|u|ue)ckmeldefrist|anmeldeschluss)\s*:?\s*(?:bis\s+)?(?:zum\s+|am\s+)?|(?:frist|zahlungsfrist)\s+(?:endet|l(?:ä|a|ae)uft)\s+(?:am|mit\s+ablauf\s+des)\s+|(?:muss|müssen)\s+(?:\S+\s+){0,4}(?:am|zum)\s+)` + WOCHENTAG_RE + "$", "i");
   for (const s of stellen) {
     const davor = t.slice(Math.max(0, s.pos - 80), s.pos);
     const m = davor.match(VOR); if (!m) continue;

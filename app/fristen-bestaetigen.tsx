@@ -8,12 +8,15 @@ import { erkanntStand, FRIST_ART_NAME, FRIST_WEG_NAME, fristenZuBestaetigenListe
 import { useKalenderEinst } from "./kalender-karte";
 import { deleteLocalScheduleRecord, fristBestaetigen } from "./local-vault";
 import { DatumFeld } from "./datum-feld";
+import { mailOeffnen, postfachDa } from "./postfach";
 
 const deutsch = (d: string | null | undefined) => { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : "–"; };
 
 const OEFFNEN = "fa-frist-bestaetigen";
 /** Von Kalender, Fristenliste oder Startkasten: zur Bestätigung dieser (oder der ersten) erkannten Frist springen. */
+let wartend: string | null = null;
 export function fristBestaetigenOeffnen(id?: string) {
+  wartend = id || "";   // ist die Karte noch nicht da (anderer Bereich), nimmt sie den Wunsch beim Erscheinen
   window.dispatchEvent(new CustomEvent(OEFFNEN, { detail: id || "" }));
 }
 
@@ -36,7 +39,7 @@ export function FristenBestaetigen({ vaultHandle, records, onRefresh, onNotice }
   const kalender = useKalenderEinst();
   useEffect(() => {
     const auf = (e: Event) => {
-      const id = String((e as CustomEvent).detail || "");
+      const id = String((e as CustomEvent).detail || ""); wartend = null;
       window.setTimeout(() => {
         const ziel = (id && document.querySelector(`[data-frist-erkannt="${CSS.escape(id)}"]`)) || document.querySelector("[data-fristen-bestaetigen]");
         ziel?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -44,6 +47,7 @@ export function FristenBestaetigen({ vaultHandle, records, onRefresh, onNotice }
       }, 60);
     };
     window.addEventListener(OEFFNEN, auf);
+    if (wartend !== null) { const id = wartend; wartend = null; auf(new CustomEvent(OEFFNEN, { detail: id })); }
     return () => window.removeEventListener(OEFFNEN, auf);
   }, []);
   if (!liste.length) return null;
@@ -68,6 +72,7 @@ export function FristenBestaetigen({ vaultHandle, records, onRefresh, onNotice }
           : <p data-frist-einig>✓ Zwei Lesungen nennen denselben Tag.</p>}
         {p.zitat && <q data-frist-zitat>{p.zitat.replace(/^„|“$/g, "")}</q>}{p.seite ? <small> · Seite {p.seite}</small> : null}
         {p.zweiteZitat && p.zweiteZitat !== p.zitat && <q className="frist-zitat-zwei">{p.zweiteZitat}</q>}
+        {(p.teil || p.mail) && <small data-frist-herkunft>{p.teil ? `gelesen in: ${p.teil}` : ""}{p.mail && postfachDa() && (p.mail.messageId || p.mail.uid) ? <> · <button type="button" className="text-button" onClick={() => mailOeffnen(p.mail!)} data-frist-mail-oeffnen>Mail öffnen ›</button></> : null}</small>}
         <div className="frist-bestaetigen-knoepfe">
           {rot && [p.erste, p.zweite].filter((x): x is string => !!x).filter((x, i, a) => a.indexOf(x) === i).map((x) => <button key={x} type="button" className={tag === x ? "active" : ""} aria-pressed={tag === x} onClick={() => setWahl((w) => ({ ...w, [r.id]: x }))} data-frist-wahl={x}>{deutsch(x)}</button>)}
           <label><span className="sr-only">Tag</span><DatumFeld value={tag} onChange={(e) => setWahl((w) => ({ ...w, [r.id]: e.target.value }))} data-frist-tag={r.id}/></label>

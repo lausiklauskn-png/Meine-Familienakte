@@ -36,6 +36,10 @@ export type FristPruefung = {
   abgleich: FristAbgleich;
   erkanntAm: string;
   bestaetigtAm?: string;
+  /** Bei Ankunft gelesen (S4): Eingang, aus dem die Frist stammt, Teil (Anhang) und Rückweg zur Mail. */
+  eingangId?: string;
+  teil?: string;
+  mail?: { konto?: string; ordner?: string; validity?: string; uid?: string; messageId?: string; von?: string; betreff?: string; datum?: string };
 };
 
 export type Vorlauf = {

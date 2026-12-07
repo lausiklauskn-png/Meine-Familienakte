@@ -11,6 +11,8 @@ import { soll as kalenderSoll } from "../lib/kalender.ts";
 import { glockenZeiten } from "../lib/glocke.ts";
 import { erkanntStand } from "../lib/fristen-sicher.ts";
 import { organizerUebernahme, organizerSchluessel } from "../lib/organizer-uebernahme.ts";
+import { ankunftsFristen, hinweisFrist, LESBAR_AB } from "../lib/fristen-ankunft.ts";
+import { emailLesetext } from "../lib/central-intake.ts";
 
 let count = 0;
 const test = (name, fn) => { fn(); count++; console.log(`🟢 ${name}`); };
@@ -251,5 +253,54 @@ test("Große KI „Alles übernehmen“: Frist ohne Haken nie fest", () => {
   const a = fristenOhneBlick(STAPEL[0][1], [{ title: "Frist: Rechnung", dueAt: "2027-02-17" }], "ki", "Rechnung", { heute: "2027-02-04", jetzt: "t" });
   assert.equal(a[0].fristPruefung.stand, "erkannt"); assert.equal(a[0].fristPruefung.abgleich, "gleich");
 });
+
+// ---------- Bei Ankunft, je Eingangsweg (Klaus 07.12.: keine Frist darf übersehen werden) ----------
+const ANWALT = brief("Kanzlei Beispiel & Partner", "Kanzleistadt", "04.10.2030", "Forderung Elektro Gruber ./. Beispiel",
+  "namens und in Vollmacht unserer Mandantin fordern wir Sie auf, den offenen Betrag von 1.312,40 € bis spätestens zum 21.10.2030 auf unser Anderkonto zu überweisen. Nach fruchtlosem Fristablauf werden wir ohne weitere Ankündigung gerichtliche Schritte einleiten.");
+const ocrStoerung = (t) => t.replace(/ü/g, "u ̈").replace(/(\S{25})\s/g, "$1\n").replace(/ä/g, "a").replace(/ö/g, "o");   // Zeilenbruch und Umlaute wie aus der Texterkennung
+const MAIL_ROH = `From: Kanzlei Beispiel <info@kanzlei-beispiel.example>\r\nTo: familie@beispiel.example\r\nSubject: Forderung\r\nDate: Fri, 04 Oct 2030 09:12:00 +0200\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${ANWALT}`;
+const opt = { heute: "2030-10-05", jetzt: "2030-10-05T08:00:00Z" };
+const WEGE = [
+  ["Post, Scan-PDF (Texterkennung)", [{ name: "Scan Kanzlei.pdf", text: ANWALT }], []],
+  ["Post, Foto (Texterkennung mit Störungen)", [{ name: "Foto Kanzlei.jpg", text: ocrStoerung(ANWALT) }], []],
+  ["E-Mail, Mailtext", [{ name: "Forderung.eml", text: emailLesetext(MAIL_ROH) }], []],
+  ["E-Mail, Anhang PDF (Mailtext ohne Frist)", [{ name: "Anschreiben.eml", text: "Sehr geehrte Familie, anbei unser Schreiben als PDF. Mit freundlichen Grüßen, Kanzlei Beispiel" }, { name: "Anhang Forderung.pdf", text: ANWALT }], []],
+  ["Datei-Organizer, Index ohne Frist", [{ name: "Forderung.pdf", text: ANWALT }], []],
+  ["Private Brain Pro, Annahme", [{ name: "Forderung (aus Mail).pdf", text: ANWALT }], [{ dueAt: "2030-10-21", weg: "app" }]],
+  ["Pro-Tresor-Übergabe", [{ name: "Forderung.pdf", text: ANWALT }], []],
+];
+let wegeTreffer = 0;
+for (const [weg, teile, mit] of WEGE) {
+  test(`Ankunft – ${weg}: Frist 21.10.2030 „erkannt – bitte bestätigen“ mit Textstelle`, () => {
+    const e = ankunftsFristen(teile, mit, "Forderung", opt);
+    const f = e.fristen.find((x) => x.dueAt === "2030-10-21");
+    assert.ok(f, JSON.stringify(e)); assert.equal(f.fristPruefung.stand, "erkannt"); assert.ok(f.fristPruefung.zitat.length > 5);
+    assert.deepEqual(e.nichtPruefbar, teile.filter((t) => t.text.trim().length < LESBAR_AB).map((t) => t.name));
+    wegeTreffer++;
+  });
+}
+test("Ankunft – Mail-Anhang: die Frist nennt den Anhang als Fundstelle", () => {
+  const e = ankunftsFristen(WEGE[3][1], [], "Anschreiben", opt);
+  assert.equal(e.fristen[0].teil, "Anhang Forderung.pdf"); assert.match(e.fristen[0].title, /aus Anschreiben/);
+});
+test("Ankunft (Gegenprobe) – Scan ohne lesbaren Text: nicht still, „Frist nicht prüfbar“", () => {
+  const e = ankunftsFristen([{ name: "Scan leer.pdf", text: "  \n " }], [], "Scan leer", opt);
+  assert.equal(e.fristen.length, 0); assert.deepEqual(e.nichtPruefbar, ["Scan leer.pdf"]);
+});
+test("Ankunft (Gegenprobe) – Brief ohne Frist: keine Frist, kein Alarm", () => {
+  const e = ankunftsFristen([{ name: "Info.pdf", text: STAPEL[16][1] }], [], "Info", opt);
+  assert.equal(e.fristen.length, 0); assert.equal(e.nichtPruefbar.length, 0);
+});
+test("Ankunft – mitgebrachte Frist ersetzt die eigene Lesung nicht (unlesbarer Text → rot, beide Wege)", () => {
+  const e = ankunftsFristen([{ name: "Scan.pdf", text: "" }], [{ dueAt: "2030-10-21", weg: "organizer" }], "Scan", opt);
+  assert.equal(e.fristen[0].fristPruefung.abgleich, "nur-erste"); assert.deepEqual(e.nichtPruefbar, ["Scan.pdf"]);
+  const z = ankunftsFristen([{ name: "Brief.pdf", text: ANWALT }], [{ dueAt: "2030-10-28", weg: "organizer" }], "Brief", opt);
+  assert.deepEqual(z.fristen.map((x) => x.dueAt).sort(), ["2030-10-21"], "die eigene, frühere Lesung bleibt; Abweichung ist rot");
+  assert.equal(z.fristen[0].fristPruefung.abgleich, "gleich");
+});
+test("Organizer-Hinweis „Frist: TT.MM.JJJJ“ wird als mitgebrachte Lesung erkannt", () => {
+  assert.equal(hinweisFrist("Absender: X · Frist: 21.10.2030 · Betrag: 5 €"), "2030-10-21"); assert.equal(hinweisFrist("ohne"), null);
+});
+test("Fundquote über alle Eingangswege: 7 von 7", () => assert.equal(wegeTreffer, WEGE.length));
 
 console.log(`\n${count} Fristen-Proben grün.`);

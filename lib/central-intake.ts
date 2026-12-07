@@ -90,6 +90,8 @@ export type CentralIntakeQueueItem = {
   aehnlichBehalten?: string[];
   /** Stufe E: die Datei liegt im Eingangsordner und wird von dort gelesen – keine zweite Kopie im Arbeitsspeicher. */
   ordnerDatei?: string | null;
+  /** S4 (07.12.2026): Fristen bei Ankunft gelesen – angelegte „erkannte“ Fristen und nicht lesbare Teile („Frist nicht prüfbar“). */
+  fristLesung?: { ids: string[]; /** Tag je id (gleiche Reihenfolge) */ tage: string[]; nichtPruefbar: string[]; am: string };
 };
 
 type FileLike = Pick<File, "name" | "size" | "type">;

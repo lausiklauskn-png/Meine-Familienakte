@@ -2612,6 +2612,8 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .mein-kalender li.mk-erkannt-rot, .schedule-item.schedule-erkannt-rot { outline-color: #c62828; }
 .mk-balken.mk-erkannt, .mk-block.mk-erkannt { opacity: .6; outline: 2px dashed rgba(0,0,0,.45); outline-offset: -2px; }
 .frist-erkannt-marke { display: inline-block; margin: 2px 0; padding: 1px 8px; border: 1px dashed #6b7280; border-radius: 999px; background: #fff; font-size: .78rem; color: #374151; cursor: pointer; }
+.frist-nicht-pruefbar { margin: 2px 0; padding: 2px 8px; border-left: 3px solid #c62828; background: #fdecec; color: #b71c1c; font-size: .82rem; }
+.frist-ankunft { color: #b71c1c; font-weight: 600; }
 .frist-erkannt-marke.rot { border-color: #c62828; color: #b71c1c; background: #fdecec; }
 .queue-total-reihe { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .queue-summary button.active { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
