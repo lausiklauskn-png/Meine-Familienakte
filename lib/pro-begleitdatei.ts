@@ -37,7 +37,7 @@ export function begleitSatz(z: BegleitZahlen): string {
   ].filter(Boolean).join(" ");
 }
 
-const gleich = (a: UebergabeVorschlag, b: UebergabeVorschlag) => (["quelle", "name", "lebensbereich", "dokumentart", "vorgang", "hinweis"] as const).every(k => (a[k] || "") === (b[k] || ""));
+const gleich = (a: UebergabeVorschlag, b: UebergabeVorschlag) => (["quelle", "name", "lebensbereich", "dokumentart", "vorgang", "hinweis"] as const).every(k => (a[k] || "") === (b[k] || "")) && JSON.stringify(a.mail || null) === JSON.stringify(b.mail || null);
 
 /** Entscheidet für EINE Begleitdatei, was geschieht. Schreibt nichts; `datei` lädt die Arbeitsdatei eines Eingangs. */
 export async function begleitZuordnen(begleit: File, mails: BegleitMail[], datei: (eingangId: string) => Promise<File | null>, alterTage = 0): Promise<BegleitErgebnis> {

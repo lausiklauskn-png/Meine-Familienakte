@@ -133,4 +133,14 @@ await test("Pro-Begleitdatei: wird nie als Dokument aufgenommen und erst nach de
   assert.ok(begleitCode.includes("begleitZuordnen(") && !/JSON\.parse/.test(begleitCode), "Die App-Seite nutzt die eine Prüfung aus lib/, keine zweite Fassung.");
   assert.ok(/istProBegleitdatei/.test(wege), "Beim Abholen kommen Mails vor ihren Begleitdateien an die Reihe.");
 });
+// Annahme aus Private Brain Pro (04.12.2026): die Begleitdatei darf je Datei die Mail nennen, aus der der Anhang stammt.
+{
+  const mail = { konto: "k1", ordner: "INBOX", messageId: "<a@b>", von: "Stadtwerke <werk@beispiel.invalid>", betreff: "Abschlag", datum: "2026-11-12T08:00:00Z", pfad: "/fremd" };
+  const r = await uebergabeVorschlaege([original, sidecar([{ name: original.name, sha256: hash, mail }])]);
+  const v = r.vorschlaege.get(original);
+  assert.ok(v && v.mail && v.mail.messageId === "<a@b>" && v.mail.betreff === "Abschlag" && !("pfad" in v.mail), "Die Mail-Herkunft reist als Vorschlag mit, fremde Felder fallen weg.");
+  const ohne = await uebergabeVorschlaege([original, sidecar([{ name: original.name, sha256: hash, mail: "kein Objekt" }])]);
+  assert.equal(ohne.vorschlaege.get(original), undefined, "Gegenprobe: eine unbrauchbare Mail-Angabe ergibt keinen Vorschlag.");
+  count++; console.log("🟢 Begleitdatei: Mail-Herkunft je Anhang (Gegenprobe ohne brauchbare Angabe)");
+}
 console.log(`Metadaten: ${count} Proben bestanden`);

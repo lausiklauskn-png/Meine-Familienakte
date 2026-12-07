@@ -16,7 +16,7 @@ try {
     const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
     await route.fulfill({ contentType: 'text/javascript', body: outputText });
   });
-  await page.route(/\/lib\/(pro-begleitdatei|uebergabe-vorschlaege)(\.ts)?$/, async route => {
+  await page.route(/\/lib\/(pro-begleitdatei|uebergabe-vorschlaege|akte-annahme)(\.ts)?$/, async route => {
     const name = new URL(route.request().url()).pathname.split('/').pop().replace(/\.ts$/, '');
     const { outputText } = ts.transpileModule(readFileSync(`${ROOT}/lib/${name}.ts`, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
     await route.fulfill({ contentType: 'text/javascript', body: outputText });
