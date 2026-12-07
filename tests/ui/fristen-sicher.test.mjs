@@ -62,7 +62,9 @@ try {
     await modal.locator("button[type=submit]").click();
     await modal.waitFor({ state: "detached", timeout: 20000 });
     await page.waitForFunction(async (n) => { const f = window.__vaultFixture; return (await f.readLocalVaultData(await f.browserVault())).records.length > n; }, vorher, { timeout: 20000 });
-    const frist = (await register()).records.find((r) => r.recordType === "deadline" && r.data.dueAt === "2030-10-21");
+    const am21 = (await register()).records.filter((r) => r.recordType === "deadline" && r.data.dueAt === "2030-10-21");
+    soll(am21.length === 1, { doppelt: am21.length });
+    const frist = am21[0];
     const p = frist?.data.fristPruefung;
     const erinnerungen = JSON.stringify(frist?.data.erinnerungen || []);
     return soll(p && p.stand === "bestaetigt" && p.abgleich === "abweichend" && p.erste === "2030-11-13" && p.zweite === "2030-10-21" && p.zitat && /2030-10-0/.test(erinnerungen), { p, erinnerungen });
@@ -87,11 +89,13 @@ try {
     soll(kal === "rot", { kal });
     const zahl = await karte.getAttribute("data-fristen-bestaetigen");
     const text = await karte.innerText();
-    await karte.locator('[data-frist-wahl="2030-09-30"]').click();
-    await karte.locator("[data-frist-stimmt]").click();
-    await karte.waitFor({ state: "detached", timeout: 20000 });
+    const eintrag = karte.locator(`[data-frist-erkannt="${id}"]`);
+    await eintrag.locator('[data-frist-wahl="2030-09-30"]').click();
+    await eintrag.locator("[data-frist-stimmt]").click();
+    await eintrag.waitFor({ state: "detached", timeout: 20000 });
     const r = (await register()).records.find((x) => /Stromvertrag/.test(x.data.title || ""));
-    return soll(zahl === "1" && /Bitte gegenlesen/.test(text) && /Kündigungsfrist beträgt/.test(text) && r.data.fristPruefung.stand === "bestaetigt" && r.data.dueAt === "2030-09-30", { zahl, text: text.slice(0, 200), stand: r?.data.fristPruefung, due: r?.data.dueAt });
+    // dazu kommt die bei Ankunft gelesene, noch offene Frist der Ladung (Gerichtstermin) – nichts geht verloren
+    return soll(Number(zahl) >= 1 && /Bitte gegenlesen/.test(text) && /Kündigungsfrist beträgt/.test(text) && r.data.fristPruefung.stand === "bestaetigt" && r.data.dueAt === "2030-09-30", { zahl, text: text.slice(0, 200), stand: r?.data.fristPruefung, due: r?.data.dueAt });
   });
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }
