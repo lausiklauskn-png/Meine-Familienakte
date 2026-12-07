@@ -530,7 +530,13 @@
       const i = items.findIndex((x) => keyOf(x) === keyOf(current));
       return i < 0 ? "" : (i + 1) + " " + T("ebVon") + " " + Math.max(items.length, ordnerZahl());
     };
-    /** Ein Schritt zurück auf dieser Seite; false auf der Ordner-Ebene (dann verlässt Zurück das Postfach). */
+    // Im Rahmen einer Akte (sie hat sich mit „akte-hallo“ gemeldet, assets/akte.js) führt Zurück auf der Ordner-Ebene
+    // zur Navi der Akte: Nachricht „akte-zurueck“ an den Rahmen (Format mit der Familienakte vereinbart, ab FA 2.28.106).
+    const akteZurueck = () => {
+      if (window.parent === window || !window.PBAkte?.imRahmen?.()) return false;
+      try { window.parent.postMessage({ typ: "akte-zurueck" }, location.origin); return true; } catch { return false; }
+    };
+    /** Ein Schritt zurück auf dieser Seite; false auf der Ordner-Ebene (dann verlässt Zurück das Postfach) – im Rahmen einer Akte geht er zur Akte. */
     function schritt() {
       const s = app.dataset.ebene;
       if (!s || app.hidden || !host.closest(".panel")?.classList.contains("on")) return false;
@@ -539,7 +545,7 @@
         const back = im("back");
         if (back) back.click(); else if (leave()) backToList();
       } else if (s === "liste") { ordnerOffen = true; }
-      else return false;
+      else return akteZurueck();
       plane(); return true;
     }
     zurueck.onclick = () => {

@@ -78,6 +78,20 @@ try {
     return soll(bleibt === 1, { bleibt });
   });
   await step("Schließen führt zurück in die Akte", async () => { await page.locator("[data-postfach-schliessen]").click(); return soll(await page.locator("[data-postfach]").count() === 0, "offen"); });
+  await step("Echtes pb-mail (Private Brain Pro 1.0.74), Handy 412 px: „‹“ im Postfach geht Ebene für Ebene zurück und schließt auf der Ordner-Ebene den Rahmen", async () => {
+    await karte.locator("[data-postfach-oeffnen]").click(); await page.locator("[data-postfach]").waitFor();
+    await page.setViewportSize({ width: 412, height: 860 });
+    await page.waitForFunction(() => { const fr = document.querySelector("[data-postfach-frame]"); return !!fr?.contentWindow?.PBAkte?.imRahmen?.(); }, null, { timeout: 15000 });
+    let zu = false;
+    for (let i = 0; i < 5 && !zu; i++) {
+      const z = f.locator(".mail-ebene-zurueck:visible").first();
+      if (await z.count()) await z.click();
+      await page.waitForTimeout(500);
+      zu = (await page.locator("[data-postfach]").count()) === 0;
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    return soll(zu, "Postfach blieb offen");
+  });
   await step("Keine Seitenfehler", async () => !errors.filter((e) => !/favicon|ERR_|net::/i.test(e)).length || errors.slice(0, 3).join(" | "));
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("E-Mail in der Akte"));
