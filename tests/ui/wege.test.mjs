@@ -101,19 +101,19 @@ try {
     await p.goto(app.base, { waitUntil: "networkidle" }); await ready(p);
     await p.evaluate(() => { localStorage.removeItem("familienakte-experte"); localStorage.removeItem("familienakte-wege-an-v1"); });
     await p.reload({ waitUntil: "networkidle" }); await ready(p);
-    await p.locator(".footer-directory button", { hasText: "Einstellungen" }).first().click({ timeout: 4000 }).catch(async () => { await p.evaluate(() => { location.hash = "#einstellungen"; }); });
+    await footer(p, "Einstellungen"); // S1: kein Fuß mehr, Einstellungen über das Menü
     await p.locator("[data-experten-karte]").waitFor();
     const vorher = await p.locator("[data-wege-karte]").count();
     await p.locator("[data-experten-schalter]").click();
     const frage = await p.locator("[data-experten-frage]").isVisible();
     await p.locator("[data-experten-ja]").click(); await p.waitForLoadState("networkidle"); await ready(p);
-    await p.locator(".footer-directory button", { hasText: "Einstellungen" }).first().click(); await p.locator("[data-wege-karte]").waitFor();
+    await footer(p, "Einstellungen"); await p.locator("[data-wege-karte]").waitFor();
     const messAb = !(await p.locator("[data-wege-schalter]").isChecked());
     await p.locator("[data-wege-schalter]").click();
     const bis = await p.evaluate(() => Number(localStorage.getItem("familienakte-wege-an-v1")));
     const tage = Math.round((bis - Date.now()) / 86400000);
-    await p.locator(".footer-directory button", { hasText: "Hilfe" }).first().click().catch(() => {}); await p.waitForTimeout(500);
-    await p.locator(".footer-directory button", { hasText: "Einstellungen" }).first().click(); await p.locator("[data-wege-bericht]").waitFor();
+    await footer(p, "Hilfe").catch(() => {}); await p.waitForTimeout(500);
+    await footer(p, "Einstellungen"); await p.locator("[data-wege-bericht]").waitFor();
     const bericht = (await p.locator("[data-wege-bericht]").innerText()).replace(/\s+/g, " ");
     await c2.close();
     return soll(vorher === 0 && frage && messAb && tage >= 59 && tage <= 60 && /Häufigste Wege/.test(bericht) && /Noch nicht aussagekräftig/.test(bericht) && /Bericht teilen/.test(bericht), { vorher, frage, messAb, tage, bericht: bericht.slice(0, 200) });
