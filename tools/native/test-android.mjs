@@ -48,7 +48,7 @@ check("Freigaben: Tresor gibt nur über Freigaben zurück und schont vorher Frei
 // und schickt sie mit akte-hallo; die Methode gibt selbst nichts zurück.
 {
   const t = read(`${javaOrdner}/FamilienakteTresorPlugin.java`);
-  const orte = (t.match(/public void orte\(PluginCall call\) \{[\s\S]*?\n    \}/) || [""])[0];
+  const orte = (t.match(/public void orte\(PluginCall call\) \{[\s\S]*?\n {4}\}/) || [""])[0];
   check("Orte: FamilienakteTresor.orte meldet Tresor, Modellablage, gemerkte Ordner und Freigaben an FremdeOrte und an akte-hallo (ohne Rückgabe)",
     orte.includes('prefs().getString("uri"') && orte.includes("Freigaben.genutzt(getContext(), null)") && orte.includes("getPersistedUriPermissions()")
     && orte.includes('FremdeOrte.melden(getContext(), "familienakte"') && !orte.includes("releasePersistableUriPermission")
