@@ -27,10 +27,10 @@ Auftrag Klaus 07.12.: vereinfachen, nicht abspecken – keine doppelten Wege, ei
 - **„Unterlagen & Quellen“ weg** (Rest der Beispielakte, führt nur zur Bibliothek).
 - **Systemprüfung weg** aus Menü/Fuß (Selbstprüfung der Daten; Bedienung misst die Wegemessung; „Tresor prüfen“/„Wiederherstellung testen“ bleiben). Die CI nutzt sie weiter.
 - **Versionshistorie weg;** Fähnchen nur bei grundlegend Neuem, danach in der Hilfe „Neu in der App“.
-- **Blaue Menüleiste einklappbar**, ab Werk offen, Zustand je Gerät gemerkt; am Handy wie bisher hinter dem Menü. Kopfleiste (Strich-Symbole) bleibt.
+- **Blaue Menüleiste bleibt wie heute** (keine Design-Wahl); einklappbar, ab Werk offen, je Gerät gemerkt; am Handy wie bisher hinter dem Menü. Kopfleiste (Strich-Symbole) bleibt.
 - **Expertenmodus:** Schalter ganz unten in den Einstellungen (nicht Versionszeile – ein Tipp dort sucht Updates).
 - **KI:** KI-Knopf im Schreibfenster des Postfachs; ✦ unten = Assistent, der die offene Seite liest, Fragen beantwortet und bedient (z. B. sortieren). Pseudo-Fenster geht darin auf.
-- **„Gesamtes Verzeichnis“ bleibt und wird das „Regal“:** Übersicht aller **Inhalte** (nicht Kopie des Menüs) – je Akte/Lebensbereich ein halb offener Kasten mit Anzahl und den neuesten Einträgen, Tipp öffnet die nächste Ebene (Person → ihre Gesundheit …), „alle n ›“ öffnet die Bibliothek gefiltert; aus Daten erzeugt, kein Baum mit Linien. Vorschau zuerst (S1).
+- **Verzeichnis und Dokumentenbibliothek werden EINE Seite „Dokumentenbibliothek“** (Klaus, spät: „ein Ordner weniger“); Menüpunkt „Gesamtes Verzeichnis“ entfällt, Startkasten „Unterlagen“ führt dorthin. Aufbau: oben „Neueste / gerade in Arbeit“, darunter das Regal, darunter die Liste mit Filtern. Das Regal: Übersicht aller **Inhalte** (nicht Kopie des Menüs) – je Akte/Lebensbereich ein halb offener Kasten mit Anzahl und den neuesten Einträgen, Tipp öffnet die nächste Ebene (Person → ihre Gesundheit …), „alle n ›“ öffnet die Bibliothek gefiltert; aus Daten erzeugt, kein Baum mit Linien. Vorschau zuerst (S1).
 
 ### Noch abzustimmen (Stand vor dem Abend)
 - **A1** „Unterlagen & Quellen“ (zeigt in der echten Akte nur einen Knopf zur Bibliothek) und „Gesamtes Verzeichnis“ (wiederholt das Menü) aus dem Menü nehmen, im Fuß lassen?
