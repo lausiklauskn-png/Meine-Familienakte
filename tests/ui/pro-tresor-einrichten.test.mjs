@@ -62,11 +62,11 @@ try {
     await panel.getByRole("button", { name: "Tresor einrichten – nur Speicher wählen …", exact: true }).click();
     const t = await panel.locator("[data-pro-tresor-bestaetigung]").innerText();
     // Klaus 10.11.: „✓ Tresor eingerichtet“; Ort in der Zustandszeile, Kennung und LIES-MICH hinter „Mehr“.
-    const zeile = await panel.locator("[data-pro-tresor-status]").innerText(), mehr = await panel.locator("[data-pro-tresor-mehr]").textContent();
+    const zeile = await panel.locator("[data-pro-tresor-status]").innerText(), mehr = await page.locator("[data-pro-tresor-arbeitsplatz]").textContent();
     return t === "✓ Tresor eingerichtet" && zeile === "Entsperrt · SD/USB (1234-5678)/Family-Projekt" && /erfundener-neuer-tresor/.test(mehr || "") && (mehr || "").includes("LIES-MICH.txt") ? t : (console.log("   ↳", t, zeile), false);
   });
   await step("Einrichten: danach heißt der Knopf „Anderen Speicher wählen …“, Hinweis weg", async () =>
-    await panel.getByRole("button", { name: "Anderen Speicher wählen …", exact: true }).isVisible() && await panel.locator("[data-pro-tresor-einrichten-hinweis]").count() === 0);
+    await page.locator("[data-pro-tresor-arbeitsplatz]").getByRole("button", { name: "Anderen Speicher wählen …", exact: true }).isVisible() && await panel.locator("[data-pro-tresor-einrichten-hinweis]").count() === 0);
   // Klaus 10.11.: färbt sich die Hilfe nach dem Einrichten von selbst grün? Ohne Neuladen, ohne Handgriff.
   await step("Einrichten: die Landkarte in der Hilfe zeigt den Pro-Tresor danach von selbst grün (ohne Neuladen)", async () => {
     await footer(page, "Hilfe");

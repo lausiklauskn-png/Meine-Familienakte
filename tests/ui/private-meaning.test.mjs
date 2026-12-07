@@ -33,7 +33,7 @@ try {
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(app.base);await ready(page);
   await step('Start lädt kein Modell, misst nicht und baut keinen privaten Index',async()=>page.evaluate(()=>window.__meaningProbe.workers===0&&window.__meaningProbe.measure===0&&window.__meaningProbe.installs.length===0));
-  await footer(page,'Tresor & Backup');
+  await footer(page,'Einstellungen');
   const panel=page.locator('.private-meaning');await panel.getByRole('button',{name:'Gerät, Modelle und Suchindex',exact:true}).click();
   await step('Geräteprüfung erfolgt auf Befehl über vorhandenen ProDevice-Baustein',async()=>{
     await panel.getByRole('button',{name:'Dieses Gerät prüfen',exact:true}).click();
@@ -69,7 +69,7 @@ try {
     await page.waitForFunction(()=>!document.querySelector('.private-meaning'));
     return true;
   });
-  await page.reload();await ready(page);await footer(page,'Tresor & Backup');
+  await page.reload();await ready(page);await footer(page,'Einstellungen');
   await panel.getByRole('button',{name:'Gerät, Modelle und Suchindex',exact:true}).click();
   await step('Kaltstart verwendet den vorhandenen Index mit dessen Modell',async()=>{
     await panel.getByLabel('Wonach suchst du?').fill('Nebenkosten');

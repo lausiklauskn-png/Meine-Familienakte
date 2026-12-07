@@ -31,7 +31,7 @@ try {
   const netz = [];
   page.on("request", (r) => { const u = r.url(); if (!u.startsWith(app.base) && !u.startsWith("data:") && !u.startsWith("blob:")) netz.push(u); });
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  await page.evaluate(() => { location.hash = "security"; });
+  await page.evaluate(() => { location.hash = "einstellungen"; });
   const karte = page.locator("[data-maske-profile]");
   const letzter = () => page.evaluate(() => { const g = window.__profil.geschrieben; return g[g.length - 1] || ""; });
 

@@ -51,7 +51,7 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   const karte = page.locator("[data-spracherkennung]");
   await step("Tresor & Backup: Karte „Spracherkennung“, ab Werk Google, „Auf dem Gerät“ gesperrt, drei Stufen mit „Herunterladen“", async () => {
-    await footer(page, "Tresor & Backup"); await karte.waitFor();
+    await footer(page, "Einstellungen"); await karte.waitFor();
     const text = (await karte.innerText()).replace(/\s+/g, " ");
     soll(await karte.locator('[data-sr-weg="google"][aria-checked="true"]').count() === 1 && await karte.locator('[data-sr-weg="geraet"]').isDisabled(), "Wahl");
     soll(await karte.locator("[data-sr-laden]").count() === 3 && /Mittel · empfohlen/.test(text) && /Download 249 MB/.test(text), text.slice(0, 300));
@@ -92,7 +92,7 @@ try {
   await internetAn(p2);
   const k2 = p2.locator("[data-spracherkennung]");
   await step("APK: „Ablage wählen“ mit dem Satz zu KI-Modelle; nach der Wahl trägt sich die Akte in LIESMICH.txt ein (neben Mein Mixarium)", async () => {
-    await footer(p2, "Tresor & Backup"); await k2.waitFor();
+    await footer(p2, "Einstellungen"); await k2.waitFor();
     soll(/Lege einen Ordner KI-Modelle an und wähle ihn\. Alle Apps wählen denselben\./.test((await k2.innerText()).replace(/\s+/g, " ")), "Satz fehlt");
     await k2.locator("[data-sr-ablage-waehlen]").click();
     await p2.waitForFunction(() => /Ablage gewählt/.test(document.querySelector("[data-sr-meldung]")?.textContent || ""), null, { timeout: 15000 });

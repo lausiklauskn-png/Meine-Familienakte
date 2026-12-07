@@ -17,6 +17,7 @@ try {
   page.setDefaultTimeout(8000);
   // „Bestand prüfen“ ist seit B2 nur im Expertenmodus (?experte=1 / familienakte-experte) im Produkt sichtbar.
   await page.addInitScript(() => { try { localStorage.setItem("familienakte-experte", "1"); } catch { /* ohne Speicher */ } });
+  await page.addInitScript(() => { try { if (localStorage.getItem("familienakte-mehr-moeglichkeiten-v1") === null) localStorage.setItem("familienakte-mehr-moeglichkeiten-v1", "offen"); } catch { /* ohne Speicher */ } });
   await page.addInitScript(windowStub);
   await page.addInitScript(directoryPickerStub);
   const errors = collectErrors(page);
