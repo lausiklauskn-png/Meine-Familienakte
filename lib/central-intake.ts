@@ -90,6 +90,8 @@ export type CentralIntakeQueueItem = {
   aehnlichBehalten?: string[];
   /** Stufe E: die Datei liegt im Eingangsordner und wird von dort gelesen – keine zweite Kopie im Arbeitsspeicher. */
   ordnerDatei?: string | null;
+  /** S4 (07.12.2026): Fristen bei Ankunft gelesen – angelegte „erkannte“ Fristen und nicht lesbare Teile („Frist nicht prüfbar“). */
+  fristLesung?: { ids: string[]; /** Tag je id (gleiche Reihenfolge) */ tage: string[]; nichtPruefbar: string[]; am: string };
 };
 
 type FileLike = Pick<File, "name" | "size" | "type">;
@@ -342,7 +344,8 @@ export function deutschesDatum(iso: string) {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
 }
 
-export type ErkannteFrist = { art: "frist" | "garantie"; datum: string | null; ausschnitt: string };
+/** `quelle`: wer gelesen hat – Sortier-Kern (ganzer Text) oder die alte Wortregel (kurzer Text). Für den Abgleich in lib/fristen-sicher.ts. */
+export type ErkannteFrist = { art: "frist" | "garantie"; datum: string | null; ausschnitt: string; quelle?: "kern" | "regel" };
 
 const DATUM = String.raw`(?:(20\d{2})-(0[1-9]|1[0-2])-([0-2]\d|3[01])|([0-2]?\d|3[01])\.\s?(0?[1-9]|1[0-2])\.\s?(20\d{2}))`;
 const isoAus = (m: RegExpMatchArray, start: number) => m[start]
@@ -366,9 +369,9 @@ export function erkenneFristen(value: string): ErkannteFrist[] {
   // Klaus 2026-11-13: Bei ganzem Brieftext liest der Sortier-Kern die Frist (an sechs fremden Stapeln 86 % statt 51 % richtig, kaum
   // mehr falsche). Findet er keine Handlungsfrist, wird auch keine vorgeschlagen; kurze Texte (Titel, Hinweis) wie bisher.
   const ausKern = kernFrist(value);
-  if (ausKern) funde.push({ art: "frist", datum: ausKern.datum, ausschnitt: ausKern.grund.slice(0, 120) });
+  if (ausKern) funde.push({ art: "frist", datum: ausKern.datum, ausschnitt: ausKern.grund.slice(0, 120), quelle: "kern" });
   else if (ausKern === null) return funde;
-  else if (frist) funde.push({ art: "frist", datum: isoAus(frist, 2), ausschnitt: frist[0].trim().slice(0, 120) });
+  else if (frist) funde.push({ art: "frist", datum: isoAus(frist, 2), ausschnitt: frist[0].trim().slice(0, 120), quelle: "regel" });
   else if (/(frist|f(?:ä|ae)llig|sp(?:ä|ae)testens|bis zum|innerhalb)/i.test(ohneGarantie)) funde.push({ art: "frist", datum: null, ausschnitt: "" });
   return funde;
 }

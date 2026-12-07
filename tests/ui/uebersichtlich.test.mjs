@@ -1,6 +1,6 @@
 // 2.28.75 „Familienakte übersichtlich“ (Klaus 19.11.2026): Karten der Startseite ab Werk zu, schlanker Kopf, Lebensbereiche als
 // kleine Knöpfe, keine Systemprüfung auf der Startseite, Personen mit Steckbrief (speichern, bleibt nach Neuladen), Suche nach Person.
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, summary, collectErrors, karten_ab_werk, allesAufklappen, grossesKiFenster } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, summary, collectErrors, karten_ab_werk, allesAufklappen, grossesKiFenster, footer } from "./_harness.mjs";
 
 karten_ab_werk();
 const app = await startApp();
@@ -50,7 +50,7 @@ try {
   // --- Personen ---
   await step("Menü „Familie & Personen“ hat einen Eintrag „Personen“", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.locator(".main-navigation .nav-cluster > button").nth(3).click({ force: true });
+    await page.locator(".main-navigation .nav-cluster > button", { hasText: "Familie & Personen" }).first().click({ force: true });
     const eintraege = await page.locator(".mega-menu button strong").allInnerTexts();
     await page.locator(".mega-menu button", { hasText: "Personen" }).first().click();
     await page.locator("[data-personen-ansicht]").waitFor();
@@ -81,7 +81,7 @@ try {
     await page.waitForTimeout(800);
     const meldungen = await page.locator(".global-activity-lines").innerText().catch(() => "");
     await page.reload({ waitUntil: "networkidle" });
-    await page.locator(".main-navigation .nav-cluster > button").nth(3).click({ force: true });
+    await page.locator(".main-navigation .nav-cluster > button", { hasText: "Familie & Personen" }).first().click({ force: true });
     await page.locator(".mega-menu button", { hasText: "Personen" }).first().click();
     await page.locator(`[data-person-zeile="${name}"]`).click();
     const sb2 = page.locator("[data-person-steckbrief]"); await sb2.waitFor();
@@ -99,12 +99,15 @@ try {
     await page.locator(`[data-person-steckbrief="${name}"]`).waitFor();
     return soll(erste.startsWith("Alles zu"), erste);
   });
-  await step("Netz (Mycel) nicht im Menü, aber im Fuß", async () => {
+  // Plan HS 07.12.2026 (S1): kein Fuß – Netz (Mycel) steht in den Einstellungen unter „Über die App“.
+  await step("Netz (Mycel) nicht im Menü, aber in den Einstellungen", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.locator(".main-navigation .nav-cluster > button").nth(7).click({ force: true });
+    const hilfe = page.locator(".main-navigation .nav-cluster > button", { hasText: "Hilfe" }).first();
+    await hilfe.click({ force: true });
     const menue = await page.locator(".mega-menu").innerText();
-    await page.locator(".main-navigation .nav-cluster > button").nth(7).click({ force: true });
-    return soll(!/Mycel/.test(menue) && (await page.locator("[data-fuss-netz]").count()) === 1, "Mycel im Menü");
+    await hilfe.click({ force: true });
+    await footer(page, "Einstellungen");
+    return soll(!/Mycel/.test(menue) && (await page.locator("[data-einstellungen-netz]").count()) === 1, "Mycel im Menü");
   });
   await step("Desktop: keine Seitenfehler", async () => soll(!errors.filter((e) => !/favicon|net::ERR|Failed to load resource/.test(e)).length, errors));
 

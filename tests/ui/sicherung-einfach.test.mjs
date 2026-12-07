@@ -118,7 +118,7 @@ try {
   });
   await step("„Beheben“ von einer anderen Seite: springt auf die Karte, hebt „Jetzt sichern“ hervor, daneben der Satz, was zu tun ist – keine Ordnerwahl von selbst", async () => {
     const vorher = await page.evaluate(() => window.__ordner.gewaehlt.length);
-    await page.locator(".footer-directory button").filter({ hasNotText: /Tresor|Einstellungen/ }).first().click(); await page.waitForTimeout(400);
+    await footer(page, "Cockpit"); // seit Plan HS 07.12.2026 (S1) ohne Fuß
     const weg = await karte.count();
     await page.locator(".global-activity-row [data-meldung-knopf]").first().click();
     await karte.locator("[data-sicherung-beheben]").waitFor({ timeout: 10000 });

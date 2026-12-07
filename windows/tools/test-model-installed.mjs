@@ -1,4 +1,4 @@
-import {openDemoFixture} from './test-demo-fixture.mjs';
+import {appMenu,openDemoFixture} from './test-demo-fixture.mjs';
 // Actual installed Windows app, WebView2 and bundled 256 MiB Java process.
 // Uses only the invented sample family. No fake native plugin or model vectors.
 import assert from 'node:assert/strict';
@@ -50,7 +50,7 @@ try {
  await page.waitForFunction(()=>window.PBNetwork?.ready&&window.Capacitor?.Plugins?.FamilyModels);
  const initial=await page.evaluate(async()=>{await window.PBNetwork.setOffline(true);return {state:await window.Capacitor.Plugins.FamilyModels.getState(),device:await window.Capacitor.Plugins.ProDevice.measure(),blocked:await window.Capacitor.Plugins.FamilyModels.install({stage:'klein'}).then(()=>false,()=>true)};});
  assert.equal(initial.state.localAssets,true);assert.equal(initial.device.platform,'windows');assert.equal(initial.blocked,true);assert.equal(initial.state.models.klein.installed,false);report.checks.push('Actual native device, route and offline download gate');
- await page.locator('[data-fuss-einstellungen]').click();
+ await appMenu(page,'Hilfe','Einstellungen');
  const panel=page.locator('.private-meaning');await panel.getByRole('button',{name:'Gerät, Modelle und Suchindex',exact:true}).click();
  await panel.getByRole('button',{name:'Dieses Gerät prüfen',exact:true}).click();await panel.getByText(/Quelle: windows/).waitFor();
  await page.locator('.netz-schalter').click();await page.waitForSelector('.netz-schalter[data-netz="an"]');
@@ -63,7 +63,7 @@ try {
  await panel.getByRole('button',{name:'Index aufbauen / fortsetzen',exact:true}).click();await panel.getByRole('status').filter({hasText:'Suchindex bereit:'}).waitFor({timeout:240000});
  report.checks.push('Production Worker, actual pinned model and private IndexedDB activate the sample index');
  await page.reload();await openDemoFixture(page);
- await page.locator('[data-fuss-einstellungen]').click();await panel.getByRole('button',{name:'Gerät, Modelle und Suchindex',exact:true}).click();
+ await appMenu(page,'Hilfe','Einstellungen');await panel.getByRole('button',{name:'Gerät, Modelle und Suchindex',exact:true}).click();
  // Nach dem Neuladen öffnet die Demo-Akte asynchron; „Privaten Index löschen“ ist erst mit geöffneter Akte frei (wie „Nach Bedeutung suchen“).
  // Vorher tippte die Probe sofort und fand den Suchknopf in der CI gelegentlich 30 s lang gesperrt (09.11.: zweimal auf PR #144).
  await page.waitForFunction(()=>{const b=[...document.querySelectorAll('.private-meaning button')].find(x=>x.textContent.trim()==='Privaten Index löschen');return b&&!b.disabled;},null,{timeout:120000});

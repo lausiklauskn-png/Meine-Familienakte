@@ -9,6 +9,7 @@ import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./k
 import { kalenderAbgleichen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 import { doppelteTermine } from "../lib/kalender-doppelte";
+import { erkanntStand } from "../lib/fristen-sicher";
 import { einlesenAusfuehren, einlesenVorbereiten, einleseText, exklusiv, type EinleseVorschau } from "./kalender-einlesen";
 import { X } from "lucide-react";
 import { readLocalVaultData, updateLocalScheduleKalender } from "./local-vault";
@@ -227,7 +228,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   const [lauf, setLauf] = useState<Lauf | null>(null);
   const pl = plattform();
   const offen = records.filter((r) => istTermin(r) && !["erledigt", "zurückgestellt", "archiviert"].includes(r.status) && r.data.dueAt);
-  const ohneHaken = offen.filter((r) => kalenderFelder(r).kalenderEintragen === undefined);
+  const ohneHaken = offen.filter((r) => kalenderFelder(r).kalenderEintragen === undefined && !erkanntStand(r.data)); // S4: erkannte erst nach „Stimmt“
   const warten = offeneSchritte(records, relations, einst);
   const verbunden = Boolean(einst);
   const zugangDa = einst ? ANBIETER[einst.anbieter].verbunden() : false;

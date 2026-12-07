@@ -37,6 +37,17 @@ try {
     return soll(b && b.width >= v.width - 2 && b.height >= v.height - 2, { b, v }) && "Vollbild";
   });
   const f = page.frameLocator("[data-postfach-frame]");
+  await step("Handy 412 px (Fold 7 außen): Entwurf aus der Akte wird eingetragen, ohne „Noch kein Postfach“ und ohne „Schreibfenster ließ sich nicht öffnen“; Kopf flach, nichts läuft über", async () => {
+    await page.setViewportSize({ width: 412, height: 860 });
+    await page.evaluate(() => { window.__entwurfMeldungen = []; window.addEventListener("message", (e) => { if (e.data?.typ === "fa-pbmail-entwurf-offen") window.__entwurfMeldungen.push(e.data); }); });
+    await page.evaluate(() => document.querySelector("[data-postfach-frame]").contentWindow.postMessage({ typ: "fa-pbmail-entwurf", an: "wer@beispiel.invalid", betreff: "Probe", text: "Hallo" }, location.origin));
+    await page.waitForFunction(() => window.__entwurfMeldungen.some((m) => m.ok === true && m.hinweis === ""), null, { timeout: 15000 }).catch(async () => { const fr = page.frames().find((x) => /apps\/pb-mail\//.test(x.url())); throw new Error(JSON.stringify({ m: await page.evaluate(() => window.__entwurfMeldungen), ebene: await fr.evaluate(() => document.querySelector(".mail-app.live-mail")?.dataset.ebene), compose: await fr.evaluate(() => [...document.querySelectorAll('[data-live-text="compose"]')].map((b) => [b.disabled, b.getClientRects().length])), fab: await fr.evaluate(() => [...document.querySelectorAll('.mail-fab')].map((b) => [b.hidden, b.dataset.mailFab, b.getClientRects().length])), liveHidden: await fr.evaluate(() => document.querySelector('.mail-app.live-mail')?.hidden), connect: await fr.evaluate(() => [...document.querySelectorAll('.live-connect')].map((b) => b.getClientRects().length)), w: await fr.evaluate(() => innerWidth) })); });
+    const r = await page.evaluate(() => ({ m: window.__entwurfMeldungen.map((x) => `${x.ok}:${x.hinweis}`), kopf: document.querySelector(".postfach-kopf").getBoundingClientRect().height, breit: document.documentElement.scrollWidth <= innerWidth + 1 }));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator("[data-postfach-schliessen]").click(); await page.locator("[data-postfach]").waitFor({ state: "detached" });
+    await karte.locator("[data-postfach-oeffnen]").click(); await page.locator("[data-postfach]").waitFor();
+    return soll(!r.m.some((x) => /kein-konto|^false/.test(x)) && r.kopf < 60 && r.breit, r);
+  });
   await step("Postfach wie in Private Brain Pro: Ordner, Liste, Lesen, Verfassen mit KI", async () => {
     await f.locator('[data-live-uid="7"]').click();
     await f.locator(".live-mail .mail-reader .mail-text").waitFor();
@@ -56,7 +67,31 @@ try {
     if (!e.includes("Abschlag.eml")) return soll(false, { e, meldung: await f.locator(".live-mail [role=alert], .live-mail .mail-notice").allInnerTexts() });
     return soll(e.includes("Abschlag.eml"), e) && "Abschlag.eml im Eingang";
   });
+  await step("`akte-zurueck` aus dem Rahmen („‹“ auf der Ordner-Ebene, Private Brain Pro 1.0.74) schließt das Postfach; dieselbe Nachricht aus fremder Quelle nicht", async () => {
+    await page.evaluate(() => window.postMessage({ typ: "akte-zurueck" }, location.origin)); // Quelle = die Seite selbst, nicht der Rahmen
+    await page.waitForTimeout(600);
+    const bleibt = await page.locator("[data-postfach]").count();
+    const rahmen = page.frames().find((fr) => /apps\/pb-mail\//.test(fr.url()));
+    await rahmen.evaluate(() => window.parent.postMessage({ typ: "akte-zurueck" }, location.origin));
+    await page.locator("[data-postfach]").waitFor({ state: "detached", timeout: 8000 });
+    await karte.locator("[data-postfach-oeffnen]").click(); await page.locator("[data-postfach]").waitFor();
+    return soll(bleibt === 1, { bleibt });
+  });
   await step("Schließen führt zurück in die Akte", async () => { await page.locator("[data-postfach-schliessen]").click(); return soll(await page.locator("[data-postfach]").count() === 0, "offen"); });
+  await step("Echtes pb-mail (Private Brain Pro 1.0.74), Handy 412 px: „‹“ im Postfach geht Ebene für Ebene zurück und schließt auf der Ordner-Ebene den Rahmen", async () => {
+    await karte.locator("[data-postfach-oeffnen]").click(); await page.locator("[data-postfach]").waitFor();
+    await page.setViewportSize({ width: 412, height: 860 });
+    await page.waitForFunction(() => { const fr = document.querySelector("[data-postfach-frame]"); return !!fr?.contentWindow?.PBAkte?.imRahmen?.(); }, null, { timeout: 15000 });
+    let zu = false;
+    for (let i = 0; i < 5 && !zu; i++) {
+      const z = f.locator(".mail-ebene-zurueck:visible").first();
+      if (await z.count()) await z.click();
+      await page.waitForTimeout(500);
+      zu = (await page.locator("[data-postfach]").count()) === 0;
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    return soll(zu, "Postfach blieb offen");
+  });
   await step("Keine Seitenfehler", async () => !errors.filter((e) => !/favicon|ERR_|net::/i.test(e)).length || errors.slice(0, 3).join(" | "));
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("E-Mail in der Akte"));

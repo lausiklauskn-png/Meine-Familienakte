@@ -1,0 +1,182 @@
+[
+  {
+    "name": "Handwerkerrechnung 14 Tage ab Rechnungsdatum",
+    "text": "Haustechnik Brendel GmbH · Am Wiesengrund 7 · 34567 Lindenau\n\nHerrn\nTobias Werkmann\nKastanienallee 22\n34568 Lindenau-Ost\n\n                                              Lindenau, 12.04.2027\n\nRechnung Nr. 2027-0418\nKundennummer: 10872\nLeistungsdatum: 03.04.2027\nRechnungsdatum: 12.04.2027\n\nSehr geehrter Herr Werkmann,\n\nfür die Reparatur Ihrer Heizungsumwälzpumpe berechnen wir Ihnen wie folgt:\n\nPos. 1  Anfahrt pauschal                     45,00 €\nPos. 2  Arbeitszeit 2,5 Std. à 68,00 €      170,00 €\nPos. 3  Umwälzpumpe Typ HP 25-60            219,00 €\nNettobetrag                                  434,00 €\nzzgl. 19 % MwSt.                              82,46 €\nGesamtbetrag                                 516,46 €\n\nBitte überweisen Sie den Gesamtbetrag ohne Abzug innerhalb von 14 Tagen ab Rechnungsdatum auf unser Konto bei der Sparkasse Lindenau, IBAN DE00 1234 5678 9012 3456 78, unter Angabe der Rechnungsnummer.\n\nVielen Dank für Ihren Auftrag.\n\nMit freundlichen Grüßen\nHaustechnik Brendel GmbH\ni. A. Sandra Pohl",
+    "frist": "2027-04-26",
+    "warum": "Rechnung vom 12.04.2027, zahlbar innerhalb von 14 Tagen ab Rechnungsdatum → 26.04.2027 (Leistungsdatum 03.04. ist nur Information)."
+  },
+  {
+    "name": "Zweite Mahnung mit altem und neuem Datum",
+    "text": "Online-Versand Kreuzberger & Söhne KG\nPostfach 44 12 · 50999 Rheindorf\n\nFrau\nMelanie Ostrowski\nBirkenweg 3a\n27711 Moorhausen\n\nDatum: 01.03.2027\n\n2. Mahnung – Kundenkonto 556-2190\n\nSehr geehrte Frau Ostrowski,\n\nleider konnten wir bis heute keinen Zahlungseingang zu unserer Rechnung Nr. RE-88120 vom 01.02.2027 feststellen. Der Betrag war fällig am 15.02.2027. Auch auf unsere Zahlungserinnerung vom 22.02.2027 haben Sie nicht reagiert.\n\nOffener Rechnungsbetrag          129,90 €\nMahngebühr                         5,00 €\nZu zahlen                        134,90 €\n\nWir bitten Sie, den Gesamtbetrag nunmehr bis spätestens 10.03.2027 zu überweisen. Sollte die Zahlung bis dahin nicht eingehen, werden wir die Forderung ohne weitere Ankündigung an ein Inkassounternehmen abgeben, wodurch Ihnen weitere Kosten entstehen.\n\nSollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos.\n\nMit freundlichen Grüßen\nIhr Kundenservice",
+    "frist": "2027-03-10",
+    "warum": "Altes Fälligkeitsdatum 15.02.2027 ist vorbei; neue Zahlungsfrist bis spätestens 10.03.2027."
+  },
+  {
+    "name": "Abfallgebührenbescheid mit Fälligkeit und Widerspruch",
+    "text": "Gemeinde Hohenfelde\n– Der Bürgermeister –\nFachbereich Finanzen, Steuern und Abgaben\nRathausplatz 1, 24800 Hohenfelde\n\nEheleute\nJörg und Petra Lindqvist\nMühlenstraße 18\n24800 Hohenfelde\n\nHohenfelde, den 31.01.2027\nAktenzeichen: 20-61/4471\n\nBescheid über Abfallgebühren für das Jahr 2027\n\nSehr geehrte Eheleute Lindqvist,\n\naufgrund der Abfallgebührensatzung der Gemeinde Hohenfelde werden für das Grundstück Mühlenstraße 18 für den Zeitraum vom 01.01.2027 bis 31.12.2027 folgende Gebühren festgesetzt:\n\nRestmülltonne 120 l, 14-tägig      186,00 €\nBiotonne 120 l                      62,40 €\nFestgesetzte Gebühr gesamt         248,40 €\n\nDie Gebühr ist fällig am 15.03.2027 und unter Angabe des Aktenzeichens auf eines der unten genannten Konten der Gemeindekasse zu überweisen.\n\nRechtsbehelfsbelehrung:\nGegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Widerspruch erhoben werden. Der Widerspruch ist schriftlich oder zur Niederschrift bei der Gemeinde Hohenfelde, Rathausplatz 1, 24800 Hohenfelde, einzulegen. Ein Widerspruch hat keine aufschiebende Wirkung hinsichtlich der Zahlungspflicht.\n\nIm Auftrag\nKerstin Albers",
+    "frist": "2027-02-28",
+    "warum": "Zwei Fristen: Widerspruch einen Monat ab 31.01.2027 → 28.02.2027, Zahlung 15.03.2027; die frühere zählt."
+  },
+  {
+    "name": "Werkstatt-Erinnerung HU 03/28",
+    "text": "Autohaus Feldmann GmbH & Co. KG\nIndustriestraße 40 · 79876 Talbrunn\nTel. 07654 99880\n\nHerrn\nKemal Arslan\nRosenhang 9\n79877 Talbrunn-Oberdorf\n\nTalbrunn, 14.01.2028\n\nIhr Fahrzeug TB-KA 418 – Hauptuntersuchung steht an\n\nSehr geehrter Herr Arslan,\n\nlaut unseren Unterlagen ist die nächste Hauptuntersuchung (HU) Ihres Fahrzeugs fällig im 03/28. Die Plakette auf Ihrem hinteren Kennzeichen zeigt diesen Monat ebenfalls an.\n\nWir bieten Ihnen an, HU und Abgasuntersuchung bequem bei uns durchführen zu lassen. Die Prüfung wird durch einen Sachverständigen der Prüforganisation direkt in unserem Haus vorgenommen. Auf Wunsch übernehmen wir zugleich die kleine Inspektion und den Wechsel auf Sommerreifen.\n\nVereinbaren Sie einfach telefonisch oder online unter www.autohaus-feldmann-beispiel.de einen Termin.\n\nBitte beachten Sie: Wird die Frist um mehr als zwei Monate überschritten, wird eine Ergänzungsuntersuchung fällig, und es droht ein Verwarnungsgeld.\n\nMit freundlichen Grüßen\nIhr Service-Team Autohaus Feldmann",
+    "frist": "2028-03-31",
+    "warum": "HU fällig im 03/28 → letzter Tag des Monats, 31.03.2028."
+  },
+  {
+    "name": "Fitnessstudio Verlängerung, Kündigung drei Monate vorher",
+    "text": "FitWerk Studio Neuhafen · Hafenkante 12 · 26100 Neuhafen\n\nFrau\nLarissa Brömmel\nDeichstraße 41\n26101 Neuhafen\n\nNeuhafen, 02.06.2027\n\nIhre Mitgliedschaft Nr. 7731-B – Information zur Vertragslaufzeit\n\nLiebe Larissa,\n\nschön, dass Du seit fast zwei Jahren bei uns trainierst! Wir möchten Dich heute über den Stand Deiner Mitgliedschaft informieren.\n\nTarif: FitWerk Premium (24 Monate)\nMonatlicher Beitrag: 39,90 € (wird per Lastschrift eingezogen)\nVertragsbeginn: 01.01.2026\nEnde der Erstlaufzeit: 31.12.2027\n\nMöchtest Du Deine Mitgliedschaft nicht fortsetzen, muss uns Deine Kündigung spätestens drei Monate vor Ablauf der Laufzeit in Textform vorliegen. Geht keine Kündigung ein, läuft der Vertrag auf unbestimmte Zeit weiter und ist danach mit einer Frist von einem Monat kündbar.\n\nNatürlich würden wir uns freuen, wenn Du bleibst – frag an der Theke nach unserem Treue-Bonus.\n\nSportliche Grüße\nDein FitWerk-Team",
+    "frist": "2027-09-30",
+    "warum": "Laufzeitende 31.12.2027, Kündigung drei Monate vorher → 30.09.2027 (Monatsende bleibt Monatsende)."
+  },
+  {
+    "name": "Schule Elternabend mit Rückmeldezettel",
+    "text": "Grundschule am Lerchenfeld\nLerchenfeldweg 2, 09111 Steinbach\nSchulleitung: Frau Dr. U. Rehberg\n\nAn die Eltern der Klasse 3b\n\nSteinbach, 27.08.2027\n\nEinladung zum ersten Elternabend im Schuljahr 2027/28\n\nLiebe Eltern,\n\nwir laden Sie herzlich zum ersten Elternabend der Klasse 3b ein. Er findet statt am\n\nDonnerstag, 9. September 2027, um 19:30 Uhr im Klassenraum 1.12.\n\nTagesordnung:\n1. Begrüßung und Rückblick auf die Sommerferien\n2. Wahl der Klassenelternsprecher\n3. Klassenfahrt nach Wernsdorf (Kosten ca. 120 €)\n4. Verschiedenes\n\nBitte geben Sie den unteren Abschnitt bis 3.9. ausgefüllt über Ihr Kind zurück, damit wir die Teilnehmerzahl und Ihr Interesse an der Klassenfahrt planen können.\n\nMit freundlichen Grüßen\nJana Höfer, Klassenleitung\n\n- - - - - - - - - - - - - - - - - - - - - - - - - - - -\nName des Kindes: ______________\n[ ] Wir nehmen am Elternabend teil   [ ] Wir können nicht teilnehmen",
+    "frist": "2027-09-03",
+    "warum": "Rückmeldezettel bis 3.9. (Jahr aus Briefdatum 2027) ist früher als der Elternabend am 09.09.2027."
+  },
+  {
+    "name": "Facharzt Terminbestätigung geschriebener Monat",
+    "text": "Praxis für Orthopädie\nDr. med. Henrike Stellmach & Kollegen\nBahnhofstraße 55 · 66123 Saarbergen\n\nHerrn\nDieter Kowalczyk\nAm Hang 4\n66130 Saarbergen-Ost\n\nSaarbergen, 19. April 2027\n\nTerminbestätigung\n\nSehr geehrter Herr Kowalczyk,\n\nhiermit bestätigen wir Ihren Termin zur Erstuntersuchung:\n\nMontag, 3. Mai 2027, um 10:15 Uhr\n\nBitte bringen Sie Ihre elektronische Gesundheitskarte, die Überweisung Ihres Hausarztes sowie vorhandene Röntgen- oder MRT-Aufnahmen (auf CD) mit. Planen Sie bitte etwa 15 Minuten vor dem Termin für die Anmeldung ein.\n\nSollten Sie den Termin nicht wahrnehmen können, sagen Sie bitte mindestens 24 Stunden vorher ab, damit wir ihn an andere Patienten vergeben können. Nicht abgesagte Termine können wir Ihnen gegebenenfalls in Rechnung stellen.\n\nMit freundlichen Grüßen\nIhr Praxisteam",
+    "frist": "2027-05-03",
+    "warum": "Termin am 3. Mai 2027 um 10:15 Uhr wahrnehmen."
+  },
+  {
+    "name": "E-Mail Vermieterin Unterlagen ohne Jahr",
+    "text": "Von: Hausverwaltung Sonnleitner <info@sonnleitner-hv-beispiel.de>\nGesendet: Montag, 5. April 2027 09:12\nAn: f.morawetz@beispielpost.de\nBetreff: Ihr Mietvertrag Gartenstraße 14, Whg. 3 – fehlende Unterlagen\n\nSehr geehrte Frau Morawetz,\n\nvielen Dank für Ihre Rückmeldung und die bereits übersandten Unterlagen. Für den Abschluss des Mietvertrags über die Wohnung Gartenstraße 14, 2. OG links, fehlen uns leider noch:\n\n- Einkommensnachweise der letzten drei Monate\n- Mietschuldenfreiheitsbescheinigung Ihres bisherigen Vermieters\n- Kopie des Personalausweises (Vorder- und Rückseite)\n\nBitte senden Sie uns diese Unterlagen bis 15.04. per E-Mail oder per Post zu. Andernfalls müssen wir die Wohnung leider anderen Interessenten anbieten.\n\nDie Wohnungsübergabe ist wie besprochen für den 01.06.2027 vorgesehen.\n\nFreundliche Grüße\n\nMarkus Sonnleitner\nHausverwaltung Sonnleitner\nLudwigstraße 8\n80999 Altbach",
+    "frist": "2027-04-15",
+    "warum": "Unterlagen bis 15.04. (Jahr aus Gesendet-Datum 2027); Übergabe 01.06. ist später."
+  },
+  {
+    "name": "Rechnung mit zweistelliger Jahreszahl",
+    "text": "Gartenbau Hellwig\nInh. Rüdiger Hellwig\nFeldstr. 3 – 49999 Grünlingen\n\nFrau\nAnke Paschke\nWiesenring 17\n49998 Grünlingen\n\nRechnung\nRechnungs-Nr.: 27/0612\nDatum: 16.06.27\nAusführung: 07.06.27 – 09.06.27\n\nSehr geehrte Frau Paschke,\n\nfür die ausgeführten Arbeiten in Ihrem Garten erlauben wir uns zu berechnen:\n\nHeckenschnitt Thuja, ca. 28 lfd. m         336,00 EUR\nRasen vertikutieren und nachsäen           145,00 EUR\nEntsorgung Grünschnitt (2 Anhänger)         70,00 EUR\nSumme netto                                551,00 EUR\n19 % USt.                                  104,69 EUR\nRechnungsbetrag                            655,69 EUR\n\nZahlungsziel: 30.06.27 ohne Abzug.\n\nBankverbindung: Volksbank Grünlingen, IBAN DE11 2222 3333 4444 5555 66\n\nBitte beachten Sie: Gemäß § 35a EStG sind die Arbeitskosten steuerlich begünstigt.\n\nMit freundlichem Gruß\nR. Hellwig",
+    "frist": "2027-06-30",
+    "warum": "Zahlungsziel 30.06.27 → 30.06.2027."
+  },
+  {
+    "name": "Versicherungsbeitrag mit ISO-Datum",
+    "text": "Nordmark Versicherung AG\nKundenservice Sachversicherung\n22999 Hafenstadt\n\nHerrn\nLukas Templin\nBrunnengasse 2\n37555 Eichental\n\nVersicherungsnummer: HR-4410-882-01\nDatum: 2027-12-20\n\nBeitragsrechnung Hausratversicherung\n\nSehr geehrter Herr Templin,\n\nfür Ihre Hausratversicherung (Versicherungssumme 65.000 €) wird der Jahresbeitrag für den Versicherungszeitraum 2028-01-01 bis 2028-12-31 fällig.\n\nJahresbeitrag netto                        142,02 €\nVersicherungsteuer 19 %                     26,98 €\nZu zahlender Beitrag                       169,00 €\nFälligkeit: 2028-01-15\n\nDa uns kein SEPA-Lastschriftmandat vorliegt, bitten wir Sie, den Beitrag bis zur Fälligkeit unter Angabe der Versicherungsnummer zu überweisen. Bei verspäteter Zahlung besteht unter Umständen kein Versicherungsschutz.\n\nTipp: Erteilen Sie uns ein Lastschriftmandat im Kundenportal – dann müssen Sie sich um nichts mehr kümmern.\n\nMit freundlichen Grüßen\nNordmark Versicherung AG",
+    "frist": "2028-01-15",
+    "warum": "Kein Lastschriftmandat, Überweisung bis Fälligkeit 2028-01-15."
+  },
+  {
+    "name": "Krankenkasse Unterlagen binnen vier Wochen",
+    "text": "Gesundheitskasse Weserland\nGeschäftsstelle Bremerhöhe · Kaiserstraße 101 · 28999 Bremerhöhe\n\nFrau\nSabine Uhlendorf\nAm Mühlbach 6\n28990 Lilienbruch\n\nBremerhöhe, 18.11.2026\nVersichertennummer: X123456789\nIhr Zeichen: Krankengeld\n\nIhr Antrag auf Krankengeld – Mitwirkung erforderlich\n\nSehr geehrte Frau Uhlendorf,\n\nwir haben Ihren Antrag auf Krankengeld vom 02.11.2026 erhalten. Um über den Anspruch entscheiden zu können, benötigen wir noch die Entgeltbescheinigung Ihres Arbeitgebers sowie die Auszahlschein-Seite der ärztlichen Bescheinigung für den Zeitraum ab 26.10.2026.\n\nBitte reichen Sie die fehlenden Unterlagen binnen vier Wochen nach Erhalt dieses Schreibens ein. Sie können sie auch bequem über unsere App hochladen.\n\nGehen die Unterlagen nicht fristgerecht ein, können wir die Leistung nach § 66 SGB I ganz oder teilweise versagen.\n\nBei Fragen erreichen Sie uns montags bis freitags von 8 bis 18 Uhr.\n\nFreundliche Grüße\nIhre Gesundheitskasse Weserland",
+    "frist": "2026-12-16",
+    "warum": "Vier Wochen ab Briefdatum 18.11.2026 → 16.12.2026."
+  },
+  {
+    "name": "Betriebskosten-Nachzahlung Frist an Neujahr",
+    "text": "Wohnungsbaugenossenschaft Eintracht eG\nAm Markt 9 · 04999 Lindenthal\n\nHerrn und Frau\nOle und Mira Brandstätter\nSchillerstraße 31, WE 07\n04998 Lindenthal\n\nLindenthal, 01.12.2026\n\nBetriebskostenabrechnung für den Zeitraum 01.01.2025 bis 31.12.2025\n\nSehr geehrte Familie Brandstätter,\n\nanbei erhalten Sie die Abrechnung der Betriebs- und Heizkosten für Ihre Wohnung. Den ausführlichen Aufstellungen auf den Folgeseiten entnehmen Sie die Verteilung nach Wohnfläche und Verbrauch.\n\nIhre Vorauszahlungen 2025         2.160,00 €\nTatsächliche Kosten 2025          2.398,57 €\nNachzahlung                         238,57 €\n\nWir bitten Sie, den Nachzahlungsbetrag bis zum 01.01.2027 auf das Ihnen bekannte Konto der Genossenschaft zu überweisen. Ihre monatliche Vorauszahlung wird ab dem 01.02.2027 auf 200,00 € angepasst.\n\nEinwendungen gegen die Abrechnung können Sie innerhalb von zwölf Monaten nach Zugang geltend machen.\n\nMit genossenschaftlichen Grüßen\nAbteilung Betriebskosten",
+    "frist": "2027-01-01",
+    "warum": "Nachzahlung bis zum 01.01.2027 (Feiertag, trotzdem so wie geschrieben); Einwendungsfrist zwölf Monate ist später."
+  },
+  {
+    "name": "Anhörungsbogen Ordnungswidrigkeit eine Woche",
+    "text": "Landkreis Wiesenau\nZentrale Bußgeldstelle\nPostfach 1180 · 36999 Wiesenau\n\nFrau\nClaudia Reinsberg\nTalstraße 77\n36990 Hirschbach\n\nDatum: 08.02.2027\nAz.: 33.1-OW-2027-018834\n\nAnhörung im Bußgeldverfahren\n\nSehr geehrte Frau Reinsberg,\n\nIhnen wird vorgeworfen, am 21.01.2027 um 07:42 Uhr in Hirschbach, B 254, Höhe Ortseingang, als Führerin des PKW WI-CR 220 die zulässige Höchstgeschwindigkeit innerhalb geschlossener Ortschaften um 17 km/h überschritten zu haben (§§ 41, 49 StVO).\n\nEs ist beabsichtigt, gegen Sie ein Verwarnungsgeld bzw. Bußgeld festzusetzen.\n\nSie haben Gelegenheit, sich zu dem Vorwurf zu äußern. Senden Sie den beigefügten Anhörungsbogen bitte innerhalb einer Woche nach Zugang ausgefüllt zurück. Waren Sie nicht die Fahrerin, geben Sie bitte Namen und Anschrift der verantwortlichen Person an.\n\nHinweis: Sie sind nicht verpflichtet, Angaben zur Sache zu machen; Angaben zur Person sind jedoch Pflicht.\n\nMit freundlichen Grüßen\nIm Auftrag\nWeidemann",
+    "frist": "2027-02-15",
+    "warum": "Eine Woche ab Briefdatum 08.02.2027 → 15.02.2027 (Tattag 21.01. ist nur Sachverhalt)."
+  },
+  {
+    "name": "Steuerberater mit OCR-Rauschen",
+    "text": "Steuerkanzlei\nWittmann & Partner mbB\nSteuerberater · Rechtsbeistand\n\nWittmann & Partner · Grabenweg 4 · 93999 Donauried\n\nHerrn\nPhilipp Gerstenberg\nUlmenstr. 12\n\n93998 Donauried\n\n                                          Donauried, 11. Januar 2028\n\n\nEinkommensteuererklärung 2027\nUnser Zeichen: WP/gs-1188\n\nSehr geehrter Herr Gerstenberg,\n\nzur Erstellung Ihrer Einkommensteuererklärung 2027 benötigen\nwir von Ihnen folgende Unterlagen:\n\n- Lohnsteuerbescheinigung(en) 2027\n- Nachweise über Spenden und Mitgliedsbeiträge\n- Belege zu haushaltsnahen Dienstleistungen\n- Bescheinigung über Kapitalerträge\n\n\n                                                 Seite 1 von 2\n----------------------------------------------------------------------\n                                                 Seite 2 von 2\n\n- Kontoauszüge zur Riester-Zulage\n\nDamit wir die Erklärung fristgerecht abgeben können, bitten wir\nSie, uns die Unterlagen bis spätestens 28. Februar 2028 in unsere\nKanzlei zu bringen oder über das Mandantenportal hochzuladen.\n\nFür Rückfragen steht Ihnen Frau Sommer gern zur Verfügung.\n\nMit freundlichen Grüßen\n\nWittmann & Partner mbB",
+    "frist": "2028-02-28",
+    "warum": "Unterlagen bis spätestens 28. Februar 2028 (Text über Seitenumbruch)."
+  },
+  {
+    "name": "Steuerbescheid Einspruch ab 31. Januar",
+    "text": "Finanzamt Oberkirchen\nSteuernummer 111/222/33333\nPostfach 20 · 76999 Oberkirchen\n\nHerrn und Frau\nSven und Daniela Kirchhoff\nLindenplatz 8\n76990 Unterkirchen\n\nOberkirchen, 31.01.2028\n\nBescheid für 2026 über Einkommensteuer, Solidaritätszuschlag und Kirchensteuer\n\nFestsetzung                         Einkommensteuer     Solidaritätszuschlag\nfestgesetzt werden                     14.212,00 €              0,00 €\nabzüglich Steuerabzug vom Lohn         13.880,00 €              0,00 €\nverbleibende Beträge                      332,00 €              0,00 €\n\nAbrechnung: Der Betrag von 332,00 € wird zum Fälligkeitstag 03.03.2028 aufgrund des erteilten SEPA-Lastschriftmandats von Ihrem Konto eingezogen.\n\nErläuterungen: Die Aufwendungen für das häusliche Arbeitszimmer konnten nur in Höhe der Tagespauschale berücksichtigt werden.\n\nRechtsbehelfsbelehrung\nDer Bescheid kann mit dem Einspruch angefochten werden. Der Einspruch ist beim oben bezeichneten Finanzamt schriftlich einzureichen, diesem elektronisch zu übermitteln oder dort zur Niederschrift zu erklären. Die Frist für die Einlegung des Einspruchs beträgt einen Monat. Sie beginnt mit Ablauf des Tages, an dem Ihnen dieser Bescheid bekannt gegeben worden ist.",
+    "frist": "2028-02-29",
+    "warum": "Einspruch einen Monat ab 31.01.2028 → 29.02.2028 (Schaltjahr); Zahlung per Lastschrift, nichts zu tun."
+  },
+  {
+    "name": "Kita-Platzzusage Annahme binnen 10 Tagen",
+    "text": "Stadt Rosenau – Amt für Kinder, Jugend und Familie\nKita-Platzvergabe · Schulstraße 12 · 55999 Rosenau\n\nFamilie\nYilmaz-Hartmann\nKirschweg 23\n55998 Rosenau\n\nRosenau, 22.03.2027\n\nZusage eines Betreuungsplatzes für Ihr Kind Emil\n\nSehr geehrte Familie Yilmaz-Hartmann,\n\nwir freuen uns, Ihnen für Ihr Kind Emil einen Betreuungsplatz in der Kita „Sonnenblume“, Am Park 3, ab dem 01.08.2027 anbieten zu können. Betreuungsumfang: 35 Wochenstunden.\n\nBitte bestätigen Sie die Annahme des Platzes innerhalb von 10 Tagen ab Datum dieses Schreibens über das Elternportal oder mit dem beigefügten Antwortbogen. Erhalten wir keine Rückmeldung, gilt der Platz als abgelehnt und wird an die nächste Familie auf der Warteliste vergeben.\n\nDen Betreuungsvertrag schließen Sie anschließend direkt mit der Kita ab. Informationen zu den Elternbeiträgen erhalten Sie mit gesondertem Bescheid.\n\nMit freundlichen Grüßen\nIm Auftrag\nB. Nowak",
+    "frist": "2027-04-01",
+    "warum": "10 Tage ab 22.03.2027 → 01.04.2027; Betreuungsbeginn 01.08. ist keine Handlungsfrist."
+  },
+  {
+    "name": "Zahnarzt Behandlungstermin und HKP gültig bis",
+    "text": "Zahnarztpraxis Dr. Fenja Rautenberg\nMarktgasse 6 · 18999 Seeburg\nTelefon 03812 445566\n\nHerrn\nMalte Ehrhardt\nStrandweg 40\n18998 Seeburg\n\nSeeburg, 28.06.2027\n\nIhr Heil- und Kostenplan / Behandlungstermin\n\nSehr geehrter Herr Ehrhardt,\n\nanbei erhalten Sie den Heil- und Kostenplan für die geplante Versorgung mit einer Brücke im Oberkiefer (Zähne 24–26). Der Plan wurde von Ihrer Krankenkasse bereits genehmigt; der Festzuschuss beträgt 812,40 €. Ihr voraussichtlicher Eigenanteil liegt bei 1.135,00 €.\n\nBitte beachten Sie: Der genehmigte Heil- und Kostenplan ist gültig bis 30.12.2027. Die Behandlung muss innerhalb dieses Zeitraums abgeschlossen sein.\n\nWir haben für Sie folgenden Termin zur Präparation reserviert:\nMontag, 12.07.2027, 8:00 Uhr (Dauer ca. 90 Minuten)\n\nBitte essen Sie vor dem Termin noch eine Kleinigkeit.\n\nMit freundlichen Grüßen\nIhr Praxisteam Dr. Rautenberg",
+    "frist": "2027-07-12",
+    "warum": "Termin am 12.07.2027 um 8:00 Uhr; Gültigkeit bis 30.12.2027 ist keine Handlungsfrist."
+  },
+  {
+    "name": "Strompreiserhöhung Sonderkündigungsrecht",
+    "text": "Stadtwerke Kleinwalden GmbH\nEnergievertrieb · Werkstraße 1 · 15999 Kleinwalden\n\nFrau\nEdith Rosenkranz\nFöhrenweg 15\n15990 Kleinwalden\n\nKundennummer: 400 118 23\nKleinwalden, 15.01.2027\n\nAnpassung Ihrer Strompreise zum 1. März 2027\n\nSehr geehrte Frau Rosenkranz,\n\naufgrund gestiegener Netzentgelte und Beschaffungskosten müssen wir die Preise in Ihrem Tarif „KleinwaldenStrom Basis“ anpassen:\n\n                       bisher           ab 01.03.2027\nArbeitspreis       34,20 ct/kWh        37,85 ct/kWh\nGrundpreis          11,90 €/Monat       12,90 €/Monat\n\nIhr monatlicher Abschlag ändert sich dadurch von 78,00 € auf 86,00 €.\n\nSie sind berechtigt, den Vertrag ohne Einhaltung einer Kündigungsfrist zum Zeitpunkt des Wirksamwerdens der Preisänderung zu kündigen. Ihre Kündigung muss uns spätestens am 01.03.2027 in Textform erreichen. Kündigen Sie nicht, gelten die neuen Preise als vereinbart.\n\nMit energiegeladenen Grüßen\nIhre Stadtwerke Kleinwalden",
+    "frist": "2027-03-01",
+    "warum": "Sonderkündigung muss spätestens am 01.03.2027 eingehen."
+  },
+  {
+    "name": "Mobilfunkvertrag ein Monat zum Ende der Mindestlaufzeit",
+    "text": "Hallo Herr Dąbrowski,\n\nIhr Vertrag – kurze Info von Ihrem Mobilfunkanbieter FunkNetz\n\nFunkNetz Telekommunikation GmbH · Kundenbetreuung · 40999 Nordstadt\nKundennummer: 7019 2284\nRufnummer: 0170 ••••312\n\nDatum: 20.05.2027\n\nSehr geehrter Herr Dąbrowski,\n\ndie Mindestvertragslaufzeit Ihres Tarifs „FunkNetz Allnet 20 GB“ endet am 14.08.2027. Danach läuft Ihr Vertrag automatisch auf unbestimmte Zeit weiter und kann dann jederzeit mit einer Frist von einem Monat gekündigt werden.\n\nWenn Sie zum Ende der Mindestlaufzeit wechseln möchten, kündigen Sie mit einer Frist von einem Monat zum Ende der Mindestlaufzeit, zum Beispiel bequem über den Kündigungsbutton in Ihrem Kundenkonto.\n\nUnser Tipp: Bleiben Sie bei uns und sichern Sie sich jetzt den neuen Tarif „Allnet 40 GB“ für nur 2 € mehr im Monat.\n\nFreundliche Grüße\nIhr FunkNetz-Kundenservice\n\nFunkNetz Telekommunikation GmbH · Amtsgericht Nordstadt HRB 0000",
+    "frist": "2027-07-14",
+    "warum": "Mindestlaufzeit endet 14.08.2027, Kündigung einen Monat vorher → 14.07.2027."
+  },
+  {
+    "name": "Amtsgericht Ladung mit Stellungnahmefrist",
+    "text": "Amtsgericht Burgstetten\nGeschäftsstelle Abteilung 4\nSchlossplatz 2 · 71999 Burgstetten\n\nHerrn\nRainer Fliegenschmidt\nHopfenweg 5\n71990 Burgstetten\n\nBurgstetten, 29.09.2027\nAktenzeichen: 4 C 312/27\n\nIn dem Rechtsstreit\nElektro Gruber GmbH ./. Fliegenschmidt\nwegen Forderung\n\nLadung zum Termin\n\nSehr geehrter Herr Fliegenschmidt,\n\nin obiger Sache wird Termin zur Güteverhandlung und sich unmittelbar anschließenden mündlichen Verhandlung bestimmt auf\n\nMittwoch, den 17.11.2027, 9.30 Uhr, Saal 104, Erdgeschoss.\n\nDas persönliche Erscheinen der Parteien wird angeordnet.\n\nDem Beklagten wird aufgegeben, zu dem Schriftsatz der Klägerin vom 14.09.2027 bis zum 20.10.2027 schriftlich Stellung zu nehmen. Verspätetes Vorbringen kann zurückgewiesen werden (§ 296 ZPO).\n\nAuf Anordnung\nJakobi, Justizbeschäftigte\nals Urkundsbeamtin der Geschäftsstelle\n\nDieses Schreiben wurde maschinell erstellt und ist ohne Unterschrift gültig.",
+    "frist": "2027-10-20",
+    "warum": "Stellungnahme bis 20.10.2027 vor dem Gerichtstermin 17.11.2027."
+  },
+  {
+    "name": "Versicherung Schadenmeldung innerhalb von 2 Wochen",
+    "text": "Rheinauen Versicherung a. G.\nSchadenabteilung Haftpflicht\nRheinallee 200 · 53999 Uferstadt\n\nFrau\nJasmin Kühnapfel\nGartenstadtweg 11\n53990 Uferstadt\n\nUferstadt, 14.12.2026\nSchadennummer: HP-26-0091174\nSchadentag: 30.11.2026\n\nIhr Haftpflichtschaden vom 30.11.2026\n\nSehr geehrte Frau Kühnapfel,\n\nvielen Dank für Ihre Schadenmeldung. Sie haben uns mitgeteilt, dass Ihr Sohn beim Besuch bei Familie Ewert versehentlich einen Laptop beschädigt hat.\n\nUm den Schaden prüfen zu können, benötigen wir noch:\n• den Kaufbeleg bzw. eine Rechnung des Laptops\n• einen Kostenvoranschlag oder ein Gutachten zur Reparatur\n• Fotos des Schadens\n\nBitte senden Sie uns die Unterlagen innerhalb von 2 Wochen zu. Sie können sie auch unter Angabe der Schadennummer per E-Mail an schaden@rheinauen-beispiel.de schicken.\n\nBitte geben Sie gegenüber dem Geschädigten kein Schuldanerkenntnis ab.\n\nMit freundlichen Grüßen\nIhre Rheinauen Versicherung",
+    "frist": "2026-12-28",
+    "warum": "2 Wochen ab Briefdatum 14.12.2026 → 28.12.2026."
+  },
+  {
+    "name": "Zahlungserinnerung zum Jahreswechsel ohne Jahr",
+    "text": "Musikschule Tonleiter e. V.\nKonzertgasse 2 · 88999 Bergweiler\n\nFamilie\nThea und Bernd Okonkwo\nAm Steinbruch 19\n88990 Bergweiler\n\nBergweiler, 15.12.2026\n\nZahlungserinnerung Unterrichtsgebühren\n\nLiebe Familie Okonkwo,\n\nsicherlich ist es Ihrer Aufmerksamkeit entgangen: Die Unterrichtsgebühr für den Klavierunterricht Ihrer Tochter Ada für das 2. Halbjahr (September bis Dezember 2026) in Höhe von 312,00 € ist bei uns noch nicht eingegangen.\n\nWir bitten Sie, den Betrag bis zum 05.01. auf unser Konto bei der Raiffeisenbank Bergweiler zu überweisen (Verwendungszweck: Ada Okonkwo, Klavier).\n\nWenn Sie künftig am Lastschriftverfahren teilnehmen möchten, füllen Sie bitte das beiliegende Formular aus.\n\nWir wünschen Ihnen schöne Feiertage und freuen uns auf das neue Unterrichtsjahr!\n\nMit musikalischen Grüßen\nSekretariat der Musikschule Tonleiter",
+    "frist": "2027-01-05",
+    "warum": "„bis zum 05.01.“ ohne Jahr im Brief vom 15.12.2026 → nächster 5. Januar, 05.01.2027."
+  },
+  {
+    "name": "Lastschrift-Ankündigung",
+    "text": "GasNetz Mittelland Vertrieb GmbH\nPostfach 7700 · 39999 Börderode\n\nHerrn\nGregor Liebscher\nRübenweg 2\n39990 Börderode\n\nBörderode, 20.04.2027\nVertragskonto: 2003 4471 09\n\nAbschlagsplan und Vorabankündigung (Pre-Notification)\n\nSehr geehrter Herr Liebscher,\n\nfür Ihren Erdgasliefervertrag gelten ab Mai 2027 folgende monatliche Abschläge:\n\nAbschlag Mai 2027 bis April 2028       89,50 € monatlich\n\nDer Betrag von 89,50 € wird jeweils zum 2. eines Monats, erstmals am 02.05.2027, aufgrund des uns erteilten SEPA-Lastschriftmandats (Mandatsreferenz GM-2003447109, Gläubiger-ID DE00ZZZ00000000000) von Ihrem Konto IBAN DE•• •••• •••• •••• 4410 abgebucht.\n\nBitte sorgen Sie für ausreichende Deckung Ihres Kontos. Sie müssen nichts weiter veranlassen.\n\nIhre nächste Jahresverbrauchsabrechnung erhalten Sie nach der Ablesung im April 2028.\n\nMit freundlichen Grüßen\nGasNetz Mittelland Vertrieb GmbH",
+    "frist": null,
+    "warum": "Abbuchung per Lastschrift, nichts zu tun."
+  },
+  {
+    "name": "Angebot Dachdecker gilt bis",
+    "text": "Dachdeckerei Schwalbe GmbH\nMeisterbetrieb seit 1978\nZiegeleiweg 14 · 06999 Saalfelden\n\nFrau\nRenate Pfeiffer-Lohse\nAm Kirchberg 3\n06990 Saalfelden\n\nSaalfelden, 03.02.2027\n\nAngebot Nr. A-2027-044\nNeueindeckung Garagendach\n\nSehr geehrte Frau Pfeiffer-Lohse,\n\nvielen Dank für Ihre Anfrage und den freundlichen Empfang beim Ortstermin am 28.01.2027. Gerne unterbreiten wir Ihnen folgendes Angebot:\n\nPos. 1  Abbruch alte Bitumenbahn, ca. 32 m²        640,00 €\nPos. 2  Neue Abdichtung zweilagig, ca. 32 m²     2.240,00 €\nPos. 3  Dachrinne Zink, 8 lfd. m                   520,00 €\nPos. 4  Container und Entsorgung                   380,00 €\nAngebotssumme netto                             3.780,00 €\nzzgl. 19 % MwSt.                                  718,20 €\nAngebotssumme brutto                            4.498,20 €\n\nDieses Angebot gilt bis 31.03.2027. Die Ausführung ist ab KW 18 möglich. Über Ihren Auftrag würden wir uns sehr freuen.\n\nMit freundlichen Grüßen\nDachdeckerei Schwalbe GmbH\nThomas Schwalbe",
+    "frist": null,
+    "warum": "Angebot mit Gültigkeit, keine Pflicht zu handeln."
+  },
+  {
+    "name": "Kündigungsbestätigung",
+    "text": "Streamingdienst KinoWelt Plus\nKundenservice · 10999 Hauptstadt\nservice@kinowelt-beispiel.de\n\nGesendet: Dienstag, 9. März 2027 14:03\nAn: n.vogelsang@beispielpost.de\nBetreff: Bestätigung Ihrer Kündigung\n\nHallo Nadine Vogelsang,\n\nwir bestätigen den Eingang Ihrer Kündigung vom 08.03.2027 für Ihr Abonnement „KinoWelt Plus Familie“ (Kundennummer KW-55102).\n\nIhr Abonnement endet zum 30.04.2027. Bis dahin können Sie alle Inhalte wie gewohnt nutzen. Der letzte Monatsbeitrag von 12,99 € wird am 01.04.2027 wie gewohnt über Ihre hinterlegte Zahlungsart abgebucht. Danach erfolgen keine weiteren Abbuchungen.\n\nSchade, dass Sie gehen! Falls Sie es sich anders überlegen, können Sie Ihr Abo jederzeit mit einem Klick in Ihrem Konto wieder aktivieren.\n\nIhr KinoWelt-Plus-Team\n\nDiese E-Mail wurde automatisch erstellt. Bitte antworten Sie nicht darauf.",
+    "frist": null,
+    "warum": "Bestätigung, Vertragsende und Abbuchung – keine Handlung nötig."
+  },
+  {
+    "name": "Wasserabrechnung mit Guthaben",
+    "text": "Zweckverband Wasser und Abwasser Talgrund\nKläranlagenstraße 1 · 98999 Talgrund\n\nHerrn\nAlbrecht Wendland\nFichtenweg 26\n98990 Talgrund\n\nKundennummer: 61-0447\nTalgrund, 14.02.2027\n\nJahresverbrauchsabrechnung Trinkwasser / Schmutzwasser\n\nSehr geehrter Herr Wendland,\n\nwir haben Ihren Verbrauch für den Abrechnungszeitraum vom 01.01.2026 bis 31.12.2026 abgerechnet.\n\nZählerstand alt (01.01.2026)         1.204 m³\nZählerstand neu (31.12.2026)         1.293 m³\nVerbrauch                               89 m³\n\nKosten Trinkwasser und Grundgebühr   312,40 €\nKosten Schmutzwasser                 298,15 €\nSumme                                610,55 €\ngeleistete Abschläge                 660,00 €\nGuthaben                              49,45 €\n\nDas Guthaben wird Ihnen in den nächsten Tagen auf Ihr Konto erstattet. Die monatlichen Abschläge bleiben ab dem 15.03.2027 unverändert bei 55,00 € und werden weiterhin abgebucht.\n\nMit freundlichen Grüßen\nZweckverband Talgrund",
+    "frist": null,
+    "warum": "Guthaben wird erstattet, Abschläge werden abgebucht – nichts zu tun."
+  },
+  {
+    "name": "Garantiezertifikat Waschmaschine",
+    "text": "Hausgeräte Weißhaupt Handels-GmbH\nElektrostraße 9 · 45999 Ruhrfeld\n\nHerrn\nBastian Görlitz\nZechenweg 8\n45990 Ruhrfeld\n\nRuhrfeld, 14.05.2027\n\nIhr Garantiezertifikat – Herstellergarantie Plus\n\nSehr geehrter Herr Görlitz,\n\nvielen Dank für den Kauf Ihrer Waschmaschine „AquaClean 8400“ (Seriennummer AC84-5512-0927) am 14.05.2027 in unserer Filiale Ruhrfeld.\n\nMit der Registrierung haben Sie die verlängerte Herstellergarantie aktiviert:\n\nGarantiebeginn: 14.05.2027\nGarantie bis: 13.05.2032\n\nDie Garantie umfasst alle Material- und Fertigungsfehler einschließlich Arbeitszeit und Anfahrt. Bewahren Sie dieses Zertifikat bitte zusammen mit dem Kaufbeleg auf. Im Garantiefall wenden Sie sich an unsere Servicehotline 0800 000 0000.\n\nIhre gesetzlichen Gewährleistungsrechte bleiben unberührt.\n\nMit freundlichen Grüßen\nIhr Weißhaupt-Kundenservice",
+    "frist": null,
+    "warum": "Reine Garantieinformation."
+  },
+  {
+    "name": "Zahlungseingang bestätigt",
+    "text": "Zahnärztliche Abrechnungsstelle Südwest GmbH\nPostfach 33 33 · 67999 Pfalzheim\n\nFrau\nMartina Escher-Wolff\nRebenstraße 12\n67990 Pfalzheim\n\nPfalzheim, 22.02.2027\nRechnungsnummer: ZA-2027-00731\n\nBestätigung des Zahlungseingangs\n\nSehr geehrte Frau Escher-Wolff,\n\nwir bestätigen Ihnen den Eingang Ihrer Zahlung über 286,40 € am 12.02.2027 zu unserer Rechnung vom 18.01.2027 (Behandlung bei Dr. Saalbach vom 10.01.2027), die fällig war am 15.02.2027.\n\nDie Rechnung ist damit vollständig beglichen. Ein offener Betrag besteht nicht mehr.\n\nFür Ihre Unterlagen: Die Rechnung können Sie bei Ihrer privaten Krankenversicherung bzw. Beihilfestelle einreichen. Ein Duplikat stellen wir Ihnen auf Wunsch gern aus.\n\nMit freundlichen Grüßen\nZahnärztliche Abrechnungsstelle Südwest\nKundenbetreuung",
+    "frist": null,
+    "warum": "Zahlung bestätigt; die genannte Fälligkeit ist erledigt und vorbei."
+  },
+  {
+    "name": "Schul-Newsletter per E-Mail",
+    "text": "Von: Sekretariat Gesamtschule Waldfrieden <sekretariat@gs-waldfrieden-beispiel.de>\nGesendet: Freitag, 1. Oktober 2027 12:30\nAn: Eltern-Verteiler Jahrgang 7\nBetreff: Elternbrief Oktober – Herbstferien und Neuigkeiten\n\nLiebe Eltern des 7. Jahrgangs,\n\nein ereignisreicher September liegt hinter uns. Hier die wichtigsten Informationen für die kommenden Wochen:\n\n• Herbstferien: vom 18.10. bis 30.10.2027. Der Unterricht beginnt wieder am Montag, 01.11.2027, nach Stundenplan.\n• Die Mensa bietet ab November täglich ein vegetarisches Gericht an.\n• Unsere Schülerzeitung „Waldblatt“ erscheint Ende Oktober mit einem Bericht über die Projekttage.\n• Die Bauarbeiten an der Turnhalle dauern voraussichtlich bis Dezember. Der Sportunterricht findet bis dahin in der Halle am Sportplatz statt.\n\nWir wünschen Ihnen und Ihren Kindern erholsame Ferien!\n\nMit freundlichen Grüßen\nIhr Schulleitungsteam",
+    "frist": null,
+    "warum": "Reine Information über Ferien und Neuigkeiten."
+  },
+  {
+    "name": "Telefonrechnung wird abgebucht",
+    "text": "DSL & Festnetz Rheinmain GmbH\nKundenbetreuung · 63999 Mainstadt\n\nRechnung März 2027\nRechnungsdatum: 03.03.2027\nKundennummer: 0099-8812-44\nRechnungsnummer: 2703-77155\n\nFrau\nGisela Haberkorn\nLahnstraße 51\n63990 Mainstadt\n\nSehr geehrte Frau Haberkorn,\n\nhier ist Ihre aktuelle Rechnung für den Leistungszeitraum vom 01.03.2027 bis 31.03.2027.\n\nGrundgebühr Internet 100 MBit/s       34,99 €\nFestnetz-Flatrate                      0,00 €\nVerbindungen ins Ausland               2,17 €\nRechnungsbetrag inkl. 19 % USt.       37,16 €\n\nDer Rechnungsbetrag wird ab dem 08.03.2027 von Ihrem Konto IBAN DE•• •••• •••• •••• 9032 abgebucht. Sie brauchen nichts weiter zu tun.\n\nEinwendungen gegen die Höhe der Rechnung können Sie innerhalb von acht Wochen nach Zugang erheben.\n\nIhre Rechnungen finden Sie jederzeit online in Ihrem Kundencenter.\n\nMit freundlichen Grüßen\nIhr Rheinmain-Team",
+    "frist": null,
+    "warum": "Betrag wird abgebucht; Einwendungsrecht ist optional, keine Pflicht."
+  }
+]

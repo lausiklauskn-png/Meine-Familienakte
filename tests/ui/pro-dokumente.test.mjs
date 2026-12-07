@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync } from "node:fs";
+import { unterlageAblegenUndPruefen } from "./_ablegen.mjs";
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors } from "./_harness.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { directoryPickerStub, windowStub, schliesseDialoge } from "./_stubs.mjs";
@@ -64,8 +65,7 @@ try {
   });
   async function hochladen(name, inhalt) {
     await footer(page, "Dokumentenbibliothek");
-    await page.getByRole("button", { name: "Neue Unterlage", exact: true }).first().click();
-    await page.locator('.modal input[type="file"]').setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(inhalt) });
+    await unterlageAblegenUndPruefen(page, page.getByRole("button", { name: "Neue Unterlage", exact: true }).first(), { name, mimeType: "text/plain", buffer: Buffer.from(inhalt) });
     const modal = page.locator(".modal").last();
     const ohne = modal.getByRole("button", { name: "Nicht verknüpfen", exact: true });
     if (await ohne.count()) await ohne.click();

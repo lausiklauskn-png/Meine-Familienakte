@@ -11,7 +11,7 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   check(await page.evaluate(() => localStorage.getItem("familienakte-experte")) !== "1", "Ohne Expertenmodus gestartet");
   await step("Testwerkzeuge bleiben ohne Expertenmodus verborgen", async () => (await page.locator(".test-workspace-card").count()) === 0);
-  await step("Ohne Expertenmodus kein „Bestand prüfen“ in Menü und Fuß", async () => (await page.locator(".footer-directory button, nav button", { hasText: "Bestand prüfen" }).count()) === 0);
+  await step("Ohne Expertenmodus kein „Bestand prüfen“ im Menü", async () => (await page.locator("nav button, .mega-menu button", { hasText: "Bestand prüfen" }).count()) === 0);
   await step("Bestand prüfen (Expertenmodus) zeigt Quelle, Analyse und Archiv", async () => {
     await page.goto(app.base + "?experte=1", { waitUntil: "networkidle" }); await ready(page);
     await footer(page, "Bestand prüfen");

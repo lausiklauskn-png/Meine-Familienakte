@@ -4,7 +4,7 @@
 // nicht erlaubten Typ, danach Bibliothek, Suche, Cockpit, Vorschau und Statuswechsel.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, fail, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, fail, summary, collectErrors, ROOT, zuSeite } from "./_harness.mjs";
 
 const T = path.join(ROOT, "tests/testdateien");
 const f = (name) => path.join(T, name);
@@ -309,7 +309,7 @@ try {
   await step("OneDrive-Ordner prüfen ohne Verbindung → Hinweis, Sprung zu „Tresor & Backup“", async () => {
     await page.locator(".central-source-grid button", { hasText: "OneDrive-Familienordner prüfen" }).click();
     await page.locator(".security-center, h1:has-text('Sicherheit'), h1:has-text('Tresor')").first().waitFor();
-    await page.locator(".footer-directory button", { hasText: "Eingang" }).first().click();
+    await footer(page, "Eingang");
     await page.locator("h1", { hasText: "Eingang" }).waitFor();
   });
 
@@ -380,7 +380,7 @@ try {
     await page.locator(".search-results article", { hasText: /Lavorix/ }).first().waitFor({ timeout: 10000 });
   });
   await step("„Was gibt’s Neues?“ nennt die neue Unterlage", async () => {
-    await page.locator(".footer-directory button", { hasText: "Was gibt’s Neues" }).first().click();
+    await zuSeite(page, "changelog"); // seit S1 (Plan HS 07.12.2026) ohne Menüeintrag
     // 2.28.39: lange Listen seitenweise (50 je Seite) – „Weitere anzeigen“, bis die Unterlage dasteht.
     const ziel = page.locator("text=/Garantiebeleg[ _]Waschautomat[ _]Lavorix/").first();
     await page.locator(".news-list").first().waitFor({ timeout: 10000 });

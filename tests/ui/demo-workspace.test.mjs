@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createSamplePdf } from "../../lib/sample-pdf.ts";
 import { startApp, launchBrowser, chromium, DESKTOP, HANDY, check, step, summary, footer } from "./_harness.mjs";
+import { unterlageAblegenUndPruefen } from "./_ablegen.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { demoBereit, demoMenue, demoUmschalten } from "./_demo.mjs";
 const app = await startApp(), browser = await launchBrowser();
@@ -44,13 +45,12 @@ try {
   }
   async function importFile(name, buffer = bytes, mimeType = "application/pdf") {
     await footer(page, "Dokumentenbibliothek");
-    await page.getByRole("button", { name: "Neue Unterlage", exact: true }).first().click();
-    await page.locator('.modal input[type="file"]').setInputFiles({ name, mimeType, buffer });
+    await unterlageAblegenUndPruefen(page, page.getByRole("button", { name: "Neue Unterlage", exact: true }).first(), { name, mimeType, buffer });
     const modal = page.locator(".modal").last();
     const skip = modal.getByRole("button", { name: "Nicht verknüpfen", exact: true });
     if (await skip.count()) await skip.click();
     await modal.getByRole("button", { name: "Geprüft lokal speichern", exact: true }).click();
-    await page.locator('.modal input[type="file"]').waitFor({ state: "detached" });
+    await page.locator(".modal").first().waitFor({ state: "detached" });
   }
   await step("Eigene Akte startet ohne automatisch erzeugte Beispiele", async () => {
     assert.equal((await documents()).length, 0);

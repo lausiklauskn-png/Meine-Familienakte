@@ -1,8 +1,8 @@
 {
  "quelle": "lausiklauskn-png/PseudoDoc",
  "pfad": "lib/pseudo/",
- "commit": "adc1565f78719a9ee59a3c8046d474745cd6e177",
- "stand": "2026-11-28",
+ "commit": "430af582c715075131ab7852991f8e8743691413",
+ "stand": "2026-12-07",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
   "rueckweg.ts": "43712eb5032e43e88217c1351beb406154c46616db68f3283c7238e753d5a415",

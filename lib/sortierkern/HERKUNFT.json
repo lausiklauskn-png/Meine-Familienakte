@@ -1,8 +1,8 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "8dcdaff430a8a21e082af94282453a7d13e30f27",
- "stand": "2026-12-03",
+ "commit": "d52bb30803fd01b6519d43ae2bdf42facf92a747",
+ "stand": "2026-12-07",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
   "typen.ts": "0853822acbc3a84f06ad83ea023499f7bb616cb98bd214ef5fe98fa3bcbeb9b8",
@@ -18,7 +18,7 @@
   "artmodell-daten.ts": "f0e44c43ea3beb0942509d857e6b5957972eb62d0c3898547dfdc92a197f1f2c",
   "absenderwahl.ts": "656d873e47838e3086f404e78fb80044e9d250daf734aa0cddfdd5e6687e9846",
   "absenderwahl-daten.ts": "d576c7fbeb75447763716253aa4d645ae95f17c28702f7221e36853b4e8ad5b5",
-  "fristwahl.ts": "38a957f95a1a87b69d35802fcf1c9451c5669efe7b591b758fb1043afe2910c1",
+  "fristwahl.ts": "5f4e339f68bfdab1da53e9b9898351b38ed5bcef44a3c9d6bacfce81cd6411ab",
   "fristwahl-daten.ts": "46ea4609f7c20ab759553e7898a3f543210e56be57588175299e55d1f50aae97",
   "htmltext.ts": "d56cde6580d29e10a03839fc99cda7b19460e04d518f9bbc1fc830c7fbb49822",
   "ki-sortieren.ts": "91f4e65e279099747e2ecc75effaab325ef722e7a9ea9915f1481422619bf03a",

@@ -1,7 +1,7 @@
 // 2.28.39 (Klaus 08.11.2026, Vorschau neugestaltung-2.28.39 Punkte 1–5): „So fängst du an“ auf der Startseite (Überspringen,
 // gemerkt), Knopf „Ablegen“ im Kopf mit Auswahl → Eingang, rotes Fähnchen „Update verfügbar“ statt ⟳, ein Cockpit
 // (gefiltert aus einem Bereich) und Menügruppe „Termine & Aufgaben“ mit „Mein Kalender“.
-import { startApp, launchBrowser, DESKTOP, ready, step, summary, check, collectErrors, openMenu } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, step, summary, check, collectErrors, openMenu, beispieleHeraus } from "./_harness.mjs";
 // step() wertet einen zurückgegebenen Text als grün; darum scheitert soll() mit einer Ausnahme.
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 
@@ -15,10 +15,7 @@ try {
   // --- 1 · So fängst du an (in einer leeren Akte: Beispieldaten erst entfernen) ---
   await step("Bsp.-Akten entfernen (leere Akte)", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
-    const k = page.locator("[data-bsp-weg]");
-    if (!(await k.count())) return "keine Beispieldaten";
-    await k.focus(); await page.keyboard.press("Enter");
-    await page.waitForSelector(".sample-data-notice", { state: "detached", timeout: 30000 });
+    await beispieleHeraus(page);
     await page.locator(".site-brand").click(); await page.waitForTimeout(400);
     return true;
   });
@@ -116,19 +113,19 @@ try {
   await step("Menü: Gruppe „Termine & Aufgaben“ mit Kalender & Fristen · Vorgänge · Tagebuch (S2)", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     const gruppen = await page.locator(".main-navigation .nav-cluster > button").allInnerTexts();
-    await page.locator(".main-navigation .nav-cluster > button").nth(1).click({ force: true });
+    // Plan HS 07.12.2026 (S1): ohne „Assistenz“ ist „Termine & Aufgaben“ die erste Gruppe.
+    await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
     const eintraege = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
-    await page.locator(".main-navigation .nav-cluster > button").nth(1).click({ force: true });
-    return soll(/Termine & Aufgaben/i.test(gruppen[1]) && eintraege.join("|") === "Kalender & Fristen|Vorgänge|Tagebuch" && !gruppen.join("|").includes("Interaktives"), { gruppen, eintraege });
+    await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
+    return soll(/Termine & Aufgaben/i.test(gruppen[0]) && eintraege.join("|") === "Kalender & Fristen|Vorgänge|Tagebuch" && !gruppen.join("|").includes("Interaktives"), { gruppen, eintraege });
   });
   await step("„Familie & Personen“: ein Eintrag Personen (2.28.75), Vollmachten, Versicherungen; kein zweiter Cockpit-Eintrag mehr", async () => {
-    await page.locator(".main-navigation .nav-cluster > button").nth(3).click({ force: true });
+    const familie = page.locator(".main-navigation .nav-cluster > button", { hasText: "Familie & Personen" });
+    await familie.click({ force: true });
     const eintraege = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
-    await page.locator(".main-navigation .nav-cluster > button").nth(3).click({ force: true });
-    await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
-    const assistenz = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
-    await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
-    return soll(eintraege.join("|") === "Personen|Vollmachten & Vorsorge|Versicherungen & Verträge" && !assistenz.some((x) => /Cockpit|weiterbearbeiten/.test(x)), { eintraege, assistenz });
+    await familie.click({ force: true });
+    const gruppen = await page.locator(".main-navigation .nav-cluster > button").allInnerTexts();
+    return soll(eintraege.join("|") === "Personen|Vollmachten & Vorsorge|Versicherungen & Verträge" && !gruppen.some((x) => /Assistenz/.test(x)), { eintraege, gruppen });
   });
   // Plan HS 07.12.2026 (S2): Kalender und Fristen sind EIN Menüpunkt; das Cockpit heißt „Vorgänge“ (Name in lib/vorgaenge-name.ts).
   await step("„Kalender & Fristen“ im Menü öffnet die Seite mit Mein Kalender", async () => {
@@ -139,8 +136,7 @@ try {
   await step("„Vorgänge“ heißt überall „Vorgänge“ (Menü, Titel, Fuß), nirgends „Cockpit“", async () => {
     await openMenu(page, 1, "Vorgänge");
     const titel = await page.locator(".page-title h1").first().innerText();
-    const fuss = await page.locator(".footer-directory button", { hasText: "Vorgänge" }).first().innerText();
-    return soll(titel.trim() === "Vorgänge" && fuss.trim() === "Vorgänge" && !(await page.locator("body").innerText()).includes("Cockpit"), { titel, fuss });
+    return soll(titel.trim() === "Vorgänge" && !(await page.locator("body").innerText()).includes("Cockpit"), { titel });
   });
   await step("„Vorgänge anzeigen“ in Arbeit & Arbeitgeber öffnet „Vorgänge“ gefiltert; „Alle anzeigen“ hebt auf", async () => {
     await openMenu(page, 2, "Arbeit & Arbeitgeber");

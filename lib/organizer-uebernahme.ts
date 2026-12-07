@@ -95,7 +95,8 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
       fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null,
         betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: null, vorgangAnlegen: false, quelle: ORGANIZER_ABLAGE_QUELLE,
-        fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute) }] : [],
+        // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
+        fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
         notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
           betrag ? `Betrag: ${betrag}` : "", frist && !kommt ? `Frist war: ${datum(r.frist)}` : "", nummer ? `Archivnummer: ${nummer}` : ""].filter(Boolean).join(" · ") };
     }

@@ -1,5 +1,5 @@
 /**
- * Startkasten „Neue Unterlagen“ (Plan HS „vereinfachen“ 07.12.2026, B2; Sitzung S2). Ohne Importe.
+ * Startkasten „Neue Unterlagen“ (Plan HS „vereinfachen“ 07.12.2026, B2; Sitzung S2). Einziger Import: S4s Fristen-Zahl.
  *
  * Gezählt wird, was noch auf den Nutzer wartet:
  *  - Eingang: wartende Eingänge (nicht übernommen, nicht verworfen) und neue Dateien im Eingangsordner,
@@ -7,10 +7,9 @@
  *    nicht offen ist (dann wird nichts geraten),
  *  - erkannte Fristen: aus Unterlagen gelesene Fristen, die noch nicht bestätigt sind.
  *
- * Anschluss für Sitzung S4 („Fristen sicher“, PR #317): eine aus einer Unterlage erkannte, noch nicht bestätigte Frist ist eine offene
- * deadline/task mit `data.fristPruefung.stand === "erkannt"` (S4: `fristenZuBestaetigen` in lib/fristen-sicher.ts). Diese Hilfsfunktion
- * liest dieselbe Regel, bis beim Zusammenführen auf S4s Funktion umgestellt wird.
+ * Erkannte Fristen zählt S4 (`fristenZuBestaetigen` in lib/fristen-sicher.ts) – ein Weg, keine zweite Regel.
  */
+import { fristenZuBestaetigen } from "./fristen-sicher.ts";
 
 export type NeueUnterlagenZahl = { eingang: number; tresor: number | null; fristen: number; gesamt: number };
 
@@ -22,15 +21,10 @@ export function eingangWartet(item: EingangEintrag | null | undefined): boolean 
   return !!item && !!item.status && item.status !== "Übernommen" && item.status !== "Nicht übernommen" && !item.savedDocumentId && !item.dasselbe;
 }
 
-export function istUnbestaetigteFrist(r: Datensatz): boolean {
-  if (!["deadline", "task"].includes(r.recordType) || ["erledigt", "archiviert", "zurückgestellt"].includes(r.status)) return false;
-  return ((r.data || {}) as { fristPruefung?: { stand?: unknown } }).fristPruefung?.stand === "erkannt";
-}
-
 export function neueUnterlagenZaehlen(input: { eingang: EingangEintrag[]; ordnerDateien?: number; tresorUebergaben?: number | null; records?: Datensatz[] }): NeueUnterlagenZahl {
   const eingang = input.eingang.filter(eingangWartet).length + Math.max(0, input.ordnerDateien || 0);
   const tresor = typeof input.tresorUebergaben === "number" && input.tresorUebergaben >= 0 ? input.tresorUebergaben : null;
-  const fristen = (input.records || []).filter(istUnbestaetigteFrist).length;
+  const fristen = fristenZuBestaetigen(input.records || []);
   return { eingang, tresor, fristen, gesamt: eingang + (tresor || 0) + fristen };
 }
 

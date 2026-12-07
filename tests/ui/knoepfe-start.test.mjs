@@ -1,8 +1,8 @@
 // Startseite, Kopf- und Fußzeile: Suche, Diktat, Drucken, Ausloggen, Objekt-Cockpit, Erinnerung erfassen,
 // Dokumenteneingang-Kacheln, Beispieldaten entfernen/laden.
-import { startApp, launchBrowser, DESKTOP, ready, check, step, soll, summary, collectErrors, footer } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, soll, summary, collectErrors, footer, beispieleHeraus } from "./_harness.mjs";
 import { demoUmschalten } from "./_demo.mjs";
-import { speechStub, windowStub, directoryPickerStub, schliesseDialoge, bekannt, verdecktVon } from "./_stubs.mjs";
+import { speechStub, windowStub, directoryPickerStub, schliesseDialoge } from "./_stubs.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -233,17 +233,11 @@ try {
   await page.locator(".site-brand").click();
 
   // --- Beispieldaten ---
-  // Klaus 11.11.: „− Bsp.-Akten“ entfernt ohne Rückfrage (nur Beispiele, nie eigene Einträge).
-  await step("„− Bsp.-Akten“ oben ist mit der Maus erreichbar und entfernt die Beispielfamilie ohne Rückfrage", async () => {
+  // Klaus 07.12.2026: Beispiele gibt es nur noch in der Demo; echte Akten nehmen sie beim Laden einmal heraus (nie Eigenes).
+  await step("Beispielfamilie wird beim Laden einmal herausgenommen, ohne Rückfrage; Knopf „− Bsp.-Akten“ gibt es nicht mehr", async () => {
     await schliesseDialoge(page); await page.locator(".site-brand").click();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const knopf = page.locator("[data-bsp-weg]");
-    const darueber = await verdecktVon(page, knopf);
-    if (!darueber.startsWith("button")) bekannt("„− Bsp.-Akten“ ist mit der Maus nicht erreichbar", `darüber liegt ${darueber} (Zierkreis .family-hero:after); Tastatur (Tab + Enter) geht`);
-    await knopf.focus(); await page.keyboard.press("Enter");
-    await page.waitForSelector(".sample-data-notice", { state: "detached", timeout: 30000 });
-    await page.waitForTimeout(500);
-    return (await page.locator("text=Bsp.-Akten entfernt").count()) > 0 || (await page.locator(".sample-data-notice").count()) === 0;
+    await beispieleHeraus(page);
+    return soll((await page.locator("[data-bsp-weg]").count()) === 0 && (await page.locator(".sample-data-notice").count()) === 0, "Knopf/Hinweis noch da");
   });
   await step("Eigene Erinnerung bleibt nach dem Entfernen erhalten", async () => {
     await footer(page, "Tagebuch");

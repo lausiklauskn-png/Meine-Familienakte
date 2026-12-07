@@ -37,9 +37,9 @@ assert.ok(styles.includes("@media (max-width: 620px)") && styles.includes(".subp
 
 const requiredPages = [
   "HealthHub", "FamilyArea", "PreparedArea", "DocumentLibrary", "Inbox", "Medical",
-  "Benefits", "Work", "Assessment", "Correspondence", "Sources", "ReminderCenter",
-  "InteractiveCockpit", "WhatsNew", "HelpCenter", "SystemCheck", "VersionHistory",
-];
+  "Benefits", "Work", "Assessment", "Correspondence", "ReminderCenter",
+  "InteractiveCockpit", "WhatsNew", "HelpCenter", "SystemCheck",
+]; // Plan HS 07.12.2026 (S1): „Unterlagen & Quellen“ (Sources) und Versionshistorie (VersionHistory) entfallen.
 for (const page of requiredPages) assert.ok(portal.includes(`function ${page}`), `Unterseite ${page} ist nicht erreichbar.`);
 
 const tests = runMenuOptimizationSelfTests();
