@@ -143,6 +143,7 @@ try {
     return dublette && !/NEIN/.test(abgewiesen) ? `Dublette erkannt; Speichern ohne Haken abgewiesen: ${abgewiesen}; Verweis auf Vorhandenes: ${vorhanden}` : false;
   });
   await step("Ablage-Dialog: Abbrechen schließt ohne Speichern", async () => {
+    await footer(page, "Dokumentenbibliothek");
     await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
     await page.waitForSelector("[data-ablegen-auswahl]");
     await page.keyboard.press("Escape");

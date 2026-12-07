@@ -13,7 +13,10 @@ export async function unterlageAblegenUndPruefen(page, knopf, dateien) {
   await page.locator("[data-ablegen-auswahl]").waitFor();
   await page.locator('[data-ablegen-eingabe="dateien"]').setInputFiles(dateien);
   const pruefen = page.locator(".intake-queue-item button", { hasText: "Zuordnung prüfen" }).first();
-  await pruefen.waitFor({ timeout: 30000 });
+  await page.locator(".intake-queue-item").first().waitFor({ timeout: 30000 });
+  const auf = page.locator("button", { hasText: "Alle Zeilen aufklappen" }).first();
+  if (!(await pruefen.isVisible()) && (await auf.count())) await auf.click();
+  try { await pruefen.waitFor({ timeout: 30000 }); } catch (e) { console.log("EINGANG:", ((await page.locator("main").innerText()).replace(/\s+/g, " ")).slice(0, 700)); throw e; }
   await pruefen.click();
   await page.locator(".modal").first().waitFor();
 }

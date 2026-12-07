@@ -50,7 +50,7 @@ try {
     const skip = modal.getByRole("button", { name: "Nicht verknüpfen", exact: true });
     if (await skip.count()) await skip.click();
     await modal.getByRole("button", { name: "Geprüft lokal speichern", exact: true }).click();
-    await page.locator('.modal input[type="file"]').waitFor({ state: "detached" });
+    await page.locator(".modal").first().waitFor({ state: "detached" });
   }
   await step("Eigene Akte startet ohne automatisch erzeugte Beispiele", async () => {
     assert.equal((await documents()).length, 0);
