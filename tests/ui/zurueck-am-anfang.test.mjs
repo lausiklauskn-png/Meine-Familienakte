@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, footer, ruhig, step, summary } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 const app=await startApp(), browser=await launchBrowser();
 try {
@@ -27,6 +27,7 @@ try {
   await step("Zurück schließt zuerst die Dokumentvorschau und erhält die Listenposition",async()=>{
     await footer(page,"Dokumentenbibliothek");
     await page.getByRole("button",{name:"Alle ansehen",exact:true}).first().click();
+    await page.waitForTimeout(250); await ruhig(page); // S1 Teil B: „Alle ansehen“ rollt sanft zur Liste unter dem Regal – erst danach die Lage messen
     const preview=page.locator("button.library-preview, button.library-zeile-titel").first();await preview.scrollIntoViewIfNeeded();
     const y=await page.evaluate(()=>scrollY), url=page.url();await preview.click();
     await page.locator(".file-viewer").waitFor();
