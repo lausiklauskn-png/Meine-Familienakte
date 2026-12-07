@@ -35,6 +35,7 @@ import type { PdfQuelle } from "../lib/pdf-bearbeitung";
 import type { SectionId, UploadedDocument } from "./portal-types";
 import { PrivateMeaningPanel } from "./private-meaning-panel";
 import { SpracherkennungKarte } from "./spracherkennung-karte";
+import { WegeKarte } from "./wege-karte";
 import { ProGeraetetransportPanel } from "./pro-geraetetransport-panel";
 import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
@@ -4611,6 +4612,7 @@ function Einstellungen({ aktenHandle, onMeaningOpen, onEingang, maskeProfileKart
     <h2 className="einstellungen-gruppe" data-einstellungen-pro-apps>Pro-Apps</h2>
     <ProTresorAnschluss aktenHandle={aktenHandle} teil="proapps"/>
     <ProGeraetetransportPanel handle={aktenHandle} onEingang={onEingang}/>
+    <WegeKarte/>
   </>;
 }
 

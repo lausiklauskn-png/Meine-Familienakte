@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, CircleHelp, Copy, TriangleAlert, X } from "lucide-react";
+import { wegFehler, wegeMessungStart } from "./wege-messung";
 import { activityEntry, appendActivity, resolveActivity, copyActivityText, type ActivityEntry, type ActivityFeedback, type ActivityKind } from "../lib/ui-activity";
 
 const ActivityContext = createContext<{ entries: ActivityEntry[]; report: (feedback: ActivityFeedback) => void; resolve: (issue: string) => void; dismiss: (id: number) => void }>({ entries: [], report: () => {}, resolve: () => {}, dismiss: () => {} });
@@ -8,11 +9,13 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<ActivityEntry[]>([]);
   const sequence = useRef(0);
   const report = useCallback((feedback: ActivityFeedback) => {
+    wegFehler(feedback.kind, feedback.issue);
     const entry = activityEntry(feedback, ++sequence.current);
     setEntries((current) => appendActivity(current, entry));
   }, []);
   const resolve = useCallback((issue: string) => setEntries(current => resolveActivity(current, issue)), []);
   const dismiss = useCallback((id: number) => setEntries(current => current.filter(entry => entry.id !== id)), []);
+  useEffect(() => { wegeMessungStart(); }, []);
   return <ActivityContext.Provider value={{ entries, report, resolve, dismiss }}>{children}</ActivityContext.Provider>;
 }
 
