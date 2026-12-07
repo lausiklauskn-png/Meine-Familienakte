@@ -14,7 +14,7 @@ import { abgleichZeigenErzwungen } from "./laufwerk-karte";
 import { hierZumZiel } from "./sprung";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { GleicherSpeicher, geraetKann, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtSichern, type LaufErgebnis, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtSichern, type LaufErgebnis, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { demoActive } from "../lib/demo-workspace";
 
 type Notice = { kind: "success" | "error" | "info"; text: string; laeuft?: boolean; issue?: string; knopf?: { text: string; ereignis: string } } | null;
@@ -146,6 +146,8 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
 
   const fehler = (e: unknown, text: string) => {
     if ((e as DOMException)?.name === "AbortError") return;
+    // Kein Backup im Backup (Vorbild Private Akte 0.9.39): die Wahl wird erklärt abgewiesen, der Knopf für die nächste Wahl leuchtet.
+    if (e instanceof BackupImBackup) { onNotice({ kind: "info", text: e.message }); setBeheben(e.message); window.setTimeout(() => hierZumZiel(z ? "[data-zweiter-ort-anderer]" : "[data-zweiter-ort-waehlen]"), 60); return; }
     if (e instanceof GleicherSpeicher) { onNotice({ kind: "info", text: GLEICHER_SPEICHER }); setBeheben(GLEICHER_SPEICHER); window.setTimeout(() => hierZumZiel(z ? "[data-zweiter-ort-anderer]" : "[data-zweiter-ort-waehlen]"), 60); return; }
     onNotice({ kind: "error", text: e instanceof Error ? e.message : text });
   };
@@ -171,6 +173,14 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const ortNeu = async () => {
     try {
       const handle = await ortWaehlen();
+      if (await istBackupOrdner(handle)) throw new BackupImBackup(handle.name); // gleich nach der Wahl, vor jeder Passwortfrage
+      // Klaus 07.12.2026: „Anderen Speicher wählen“ verlangte ein neues Passwort und ein neues Notfallblatt. Jetzt wechselt nur der Ort –
+      // dasselbe Passwort, derselbe Notfallschlüssel – und es wird gleich einmal gesichert und zurückgelesen.
+      if (z && umziehbar(z) && art === "verschluesselt") {
+        onBusy(true); let neu: ZweiterOrt | null = null;
+        try { neu = await zweiterOrtUmziehen(handle); } finally { onBusy(false); }
+        if (neu) { await laden(); setBeheben(null); onNotice({ kind: "info", text: `Sicherung jetzt auf „${neu.name}“ – mit deinem bisherigen Passwort und Notfallblatt. Die erste Sicherung dort startet jetzt.` }); await sichern(neu); return; }
+      }
       if (art === "verschluesselt" || modus === "synchron") setPw({ zweck: "einrichten", handle });
       else await einrichtenLos(handle, null);
     } catch (e) { fehler(e, "Der Ordner konnte nicht gewählt werden."); }
@@ -217,7 +227,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
         ? <><button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "secondary" : "primary"}`} disabled={busy || !akte} onClick={() => void sichern(z)} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>
           <button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "primary" : "secondary"}`} disabled={busy} onClick={() => void ortNeu()} data-zweiter-ort-anderer data-zweiter-ort-anderer-direkt><HardDrive size={16}/> Anderen Speicher wählen</button></>
         : <button className="button primary" disabled={busy || !akte} onClick={() => void ortNeu()} data-zweiter-ort-waehlen><HardDrive size={16}/> Speicher wählen …</button>}
-        <InfoPopover label="Welcher Speicher erklären" text={`${WOHIN}\n• Du wählst nur den Speicher; die App legt dort „Familienakte_Backup“ an.\n• Ein schon benutzter Ordner (z. B. „Familienakte_Backup“) wird erkannt und weiterbenutzt.\n• Derselbe Datenträger wie die Akte wird abgewiesen.`}/></div>
+        <InfoPopover label="Welcher Speicher erklären" text={`${WOHIN}\n• Du wählst nur den Speicher; die App legt dort „Familienakte_Backup“ an.\n• Ein schon benutzter Ordner (z. B. „Familienakte_Backup“) wird erkannt und weiterbenutzt.\n• Derselbe Datenträger wie die Akte wird abgewiesen, ebenso ein Ordner, der selbst ein Backup ist (kein Backup im Backup).\n• „Anderen Speicher wählen“ behält dein Passwort und dein Notfallblatt; nur der Ort wechselt.`}/></div>
       {beheben && <p className="sicherung-beheben" role="status" data-sicherung-beheben>{beheben}</p>}
     </>}
   </article>

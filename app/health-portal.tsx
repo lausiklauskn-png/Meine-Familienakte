@@ -693,9 +693,10 @@ function HealthPortalContent() {
   useEffect(() => {
     const bereiche = [...FAWOGA_LIFE_AREAS, ...buildStoredPersonalLifeAreas(localDocuments).map((b) => b.name)];
     annahmeBereicheSetzen(bereiche);
-    // Android-Ordnerfreigaben der Akte (zweiter Ort, gemerkte Laufwerke): Private Brain gibt sie dann nie zurück.
-    void Promise.all([import("./zweiter-ort").then((m) => m.zweiterOrtLesen()).catch(() => null), import("./laufwerk").then((m) => m.gemerkteLaufwerke()).catch(() => [])])
-      .then(([z, l]) => annahmeBereicheSetzen(bereiche, [z?.ort, ...l.map((x) => x.ort)].filter((o): o is string => typeof o === "string")));
+    // Android-Ordnerfreigaben der Akte (Pro-Tresor, Modellablage, zweiter Ort, gemerkte Laufwerke, Eingang): Private Brain gibt sie dann nie
+    // zurück. Die Hülle meldet sie zugleich selbst in FremdeOrte, weil ProVault.orteMelden in der Akte nicht angemeldet ist.
+    void Promise.all([import("./zweiter-ort").then((m) => m.zweiterOrtLesen()).catch(() => null), import("./laufwerk").then((m) => m.gemerkteLaufwerke()).catch(() => []), import("./pro-tresor").then((m) => m.akteFreigabeOrte()).catch(() => [])])
+      .then(([z, l, n]) => annahmeBereicheSetzen(bereiche, [...n, z?.ort, ...l.map((x) => x.ort)].filter((o): o is string => typeof o === "string")));
   }, [localDocuments]);
   const [familyRecords, setFamilyRecords] = useState<FamilyRecordUnion[]>([]);
   const [familyRelations, setFamilyRelations] = useState<FamilyRelation[]>([]);

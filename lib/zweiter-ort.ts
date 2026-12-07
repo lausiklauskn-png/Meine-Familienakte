@@ -85,9 +85,23 @@ const wannText = (iso: string, jetzt: number) => {
   const uhr = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   return tage <= 0 ? `heute ${uhr}` : tage === 1 ? `gestern ${uhr}` : `vor ${tage} Tagen`;
 };
+/** „Nicht erreichbar“ ist ein ruhiger Hinweis (2.28.102). Ein Fehlschlag aus einer älteren Fassung trägt die Marke `nichtErreichbar` noch
+ *  nicht, nur den Satz „… ist gerade nicht erreichbar …“ – nach dem Update stand er darum rot da (Klaus 07.12.2026 in der Privaten Akte,
+ *  dort 0.9.39 `letzteLesen`). Hier wird die Marke beim Lesen nachgetragen; dann sieht die App auch still nach, ob der Speicher wieder da ist. */
+export function letzteLesen(l: Letzte): Letzte {
+  if (!l || l.ok || l.nichtErreichbar || !/nicht erreichbar/i.test(l.grund || "")) return l;
+  return { ...l, nichtErreichbar: true };
+}
+/** Ein Ordner, der selbst ein Backup ist (Vorbild Private Akte 0.9.39 `istBackupOrdner`, Klaus 07.12.2026: alter Backup-Ordner als
+ *  Speicher gewählt → Backup im Backup): eine Vollsicherung der Familienakte, ein Backup der Privaten Akte, oder ein Ordner mit der
+ *  Kennungsdatei einer Sicherung. Der feste Ordner „Familienakte_Backup“ selbst ist kein Backup, sondern der Speicherplatz (wird weiterbenutzt). */
+export const BACKUP_NAME = /^(familienakte_vollsicherung_.+|privatakte_backup_.+)$/i;
+export const istBackupName = (name: string) => BACKUP_NAME.test(name);
+export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein Backup. Bitte den Speicher wählen, auf dem es liegt (z. B. den USB-Stick oder die Festplatte selbst) – kein Backup im Backup.`;
 /** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */
 export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number }): Ampel {
   if (!a.eingerichtet) return { stufe: "leer", satz: "Noch kein Speicher für die Sicherung gewählt.", ziel: "waehlen" };
+  a = { ...a, letzte: letzteLesen(a.letzte) };
   const seit = Date.parse(a.letzteGelungen?.zeit || a.angelegt || "");
   const alt = !Number.isFinite(seit) || a.jetzt - seit > ROT_TAGE * 864e5;
   if (a.letzte && !a.letzte.ok) {

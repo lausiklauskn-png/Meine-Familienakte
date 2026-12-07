@@ -29,6 +29,11 @@ try {
       async original() { return { sourceBase64: "" }; }, async action() { return { ok: true }; }, async actions() { return { ok: true, done: 0 }; },
       async saved() { return { items: [] }; }, async savedDraft() { return null; },
     };
+    // S11 Punkt 4: die Hülle liefert die Ordnerfreigaben der Akte (Tresor, Backup …); ProVault gibt es in der Akte nicht.
+    window.Capacitor.Plugins.FamilienakteTresor = {
+      zustand: async () => ({ status: "getrennt" }),
+      orte: async () => ({ orte: ["content://com.android.externalstorage.documents/tree/3039-3234%3AFamily_Projekt_de", "content://com.android.externalstorage.documents/tree/1A2B-3C4D%3ASicherung", "file:///nicht/erlaubt"] }),
+    };
   });
   const page = await context.newPage(); page.setDefaultTimeout(15000);
   const errors = collectErrors(page);
@@ -73,6 +78,10 @@ try {
     await rahmen().waitForFunction(() => window.__akte.some((m) => m.typ === "akte-hallo"));
     const h = await rahmen().evaluate(() => window.__akte.find((m) => m.typ === "akte-hallo"));
     return soll(h.akte === "familienakte" && h.name === "Familienakte" && Array.isArray(h.bereiche) && h.bereiche.length >= 5 && Array.isArray(h.orte), h) && `${h.bereiche.length} Bereiche`;
+  });
+  await step("`akte-hallo.orte` trägt die Freigaben der Hülle (Pro-Tresor, Backup-Speicher) – nur content://-Adressen (Vorbild Private Akte `PaTresor.orte`)", async () => {
+    const o = await rahmen().evaluate(() => window.__akte.find((m) => m.typ === "akte-hallo").orte);
+    return soll(o.includes("content://com.android.externalstorage.documents/tree/3039-3234%3AFamily_Projekt_de") && o.includes("content://com.android.externalstorage.documents/tree/1A2B-3C4D%3ASicherung") && !o.some((x) => !x.startsWith("content://")), o);
   });
   const bereich = await rahmen().evaluate(() => window.__akte.find((m) => m.typ === "akte-hallo").bereiche[0]);
   await step("`akte-ablegen` mit einer Mail und zwei Anhängen (File-Objekte, dieselbe `herkunft`): zwei eigene Eingänge mit Vorschlag und Herkunft; Antwort `akte-abgelegt` { id, ok, text }", async () => {

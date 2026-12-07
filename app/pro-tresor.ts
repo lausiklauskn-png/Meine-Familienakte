@@ -18,6 +18,8 @@ interface ProTresorPlugin {
   /** Stufe C (Plan Pseudonymisieren): Profile für die Maske im gemeinsamen Fach „profile“ (je App die neueste Datei). */
   profilLesen?(args: { vaultId: string }): Promise<{ items: Array<{ schreiber: string; datum: number; sha256: string; text?: string; fehler?: string }> }>;
   profilSchreiben?(args: { vaultId: string; text: string }): Promise<{ vaultId: string; entryId: string; sha256: string; size: number }>;
+  /** Android-Ordnerfreigaben der Akte (Tresor, Modellablage, gemerkte Ordner) – für `akte-hallo`. */
+  orte?(): Promise<{ orte: string[] }>;
 
 }
 type NativeWindow = Window & { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: { FamilienakteTresor?: ProTresorPlugin } } };
@@ -35,6 +37,14 @@ async function aufrufen<K extends "zustand" | "verbinden" | "entsperren" | "sper
   const fn = plugin?.[name] as (() => Promise<unknown>) | undefined;
   if (!plugin || typeof fn !== "function") throw new Error("Pro-Tresor ist auf diesem Gerät nicht verfügbar.");
   return await fn.call(plugin) as Awaited<ReturnType<NonNullable<ProTresorPlugin[K]>>>;
+}
+/** Orte der Akte für `akte-hallo` (Vorbild Private Akte `akteOrte`): nur content://-Adressen; ohne Plugin oder ältere Hülle leer. Läuft auch
+ *  ohne geöffneten Tresor; in der Demo leer. */
+export async function akteFreigabeOrte(): Promise<string[]> {
+  if (demoActive()) return [];
+  const p = cap()?.Plugins?.FamilienakteTresor;
+  if (!p || typeof p.orte !== "function") return [];
+  try { const r = await p.orte(); return (Array.isArray(r?.orte) ? r.orte : []).filter((o): o is string => typeof o === "string" && o.startsWith("content://")); } catch { return []; }
 }
 /** Ein-Schritt-Weg nur dort, wo die App ihn kann (Android). Windows behält „Vorhandenen Pro-Tresor verbinden“. */
 export const proTresorEinrichtenVerfuegbar = () => proTresorVerfuegbar() && typeof cap()?.Plugins?.FamilienakteTresor?.einrichten === "function";
