@@ -17,7 +17,7 @@
  */
 import { interpretFamilySearchQuery, hasFamilySearchContent, normalizeFamilySearch, scoreFamilySearchText, type FamilySearchInterpretation } from "./family-search.ts";
 
-export const RANG = { BM25_K1: 1.5, BM25_B: 0.75, RRF_K: 60, VEKTOR_BODEN: 0.8, NAEHE_MIN: 0.1, MITTE_AB: 3 } as const;
+export const RANG = { BM25_K1: 1.5, BM25_B: 0.75, RRF_K: 60, VEKTOR_BODEN: 0.8, NAEHE_MIN: 0.1, MITTE_AB: 3, MINDESTENS: 3 } as const;
 
 export type RangAbschnitt = { id: string; text: string; vektor: Float32Array };
 export type RangTreffer = {
@@ -109,5 +109,20 @@ export function bedeutungRang(frage: string, frageVektor: Float32Array, abschnit
     da.imText ||= imText; da.teilweise ||= teilweise; da.wort ||= t.bm25 > 0; da.score = Math.max(da.score, t.score);
     if (naehe !== null) da.naehe = Math.max(da.naehe ?? -1, naehe);
   }
-  return [...je.values()].filter((e) => e.teilweise || e.naehe === null || e.naehe >= RANG.NAEHE_MIN).slice(0, max);
+  const treffer = [...je.values()].filter((e) => e.teilweise || e.naehe === null || e.naehe >= RANG.NAEHE_MIN).slice(0, max);
+  // Nie leer, solange der Index etwas hat: unter MINDESTENS Treffern füllen die nächstliegenden nach rohem Cosinus auf (hinten angehängt,
+  // die Spitze bleibt die Rangfolge oben). Gemessen mit e5-small (CI „models“): „When is our holiday at the lake?“ fand sonst nichts
+  // – Fragen ohne gemeinsames Wort liegen unter dem Boden 0,80 und bei kleinem Bestand zentriert unter 0,1.
+  if (treffer.length < Math.min(RANG.MINDESTENS, max)) {
+    const roh = new Map<string, number>();
+    for (const a of abschnitte) roh.set(a.id, Math.max(roh.get(a.id) ?? -2, cosinus(frageVektor, a.vektor)));
+    const da = new Set(treffer.map((t) => t.id));
+    for (const [id, score] of [...roh].sort((x, y) => y[1] - x[1])) {
+      if (treffer.length >= Math.min(RANG.MINDESTENS, max)) break;
+      if (da.has(id)) continue;
+      const e = je.get(id);
+      treffer.push(e ? { ...e, fused: 0 } : { id, fused: 0, score, naehe: mitte ? zentriert(frageVektor, abschnitte.find((a) => a.id === id)!.vektor, mitte) : null, wort: false, imText: false, teilweise: false });
+    }
+  }
+  return treffer;
 }

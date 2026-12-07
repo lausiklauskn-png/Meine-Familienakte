@@ -82,4 +82,6 @@ assert.ok(bedeutungRang("Garantie Waschmaschine", frageVek("Garantie Waschmaschi
 const treffer = bedeutungRang("Garantie Waschmaschine", frageVek("Garantie Waschmaschine"), abschnitte);
 assert.equal(treffer[0].id, "d1"); assert.ok(treffer[0].imText && treffer[0].wort, "Die Wörter stehen in der Unterlage.");
 assert.ok(treffer.length < abschnitte.length, "Fremdes ohne Wort und ohne Nähe fällt heraus.");
+const fremd = bedeutungRang("When is our holiday at the lake?", frageVek("When is our holiday at the lake?"), abschnitte);
+assert.ok(fremd.length >= 3 && fremd.every((t, i) => i === 0 || t.fused <= fremd[i - 1].fused || t.fused === 0), "Nie leer: ohne gemeinsames Wort füllen die nächstliegenden auf (hinten).");
 console.log("🟢 Bedeutungssuche: Rangfolge wie die Private Akte (BM25 + Vektor, RRF, zentriert).");
