@@ -69,7 +69,7 @@ export function UnterpunktDialog({ bereich, unterpunkt, arten, personen, onClose
   const [person, setPerson] = useState(unterpunkt?.person || "");
   const [fehler, setFehler] = useState("");
   const speichern = () => { const f = unterpunktSpeichern(bereich, { id: unterpunkt?.id, name, suche, art, person }); if (f) setFehler(f); else onClose(); };
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="unterpunkt-titel" data-unterpunkt-dialog>
       <div className="modal-head"><div><span className="eyebrow dark">{bereich}</span><h2 id="unterpunkt-titel">{unterpunkt ? "Unterpunkt ändern" : "Neuer Unterpunkt"}</h2></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); speichern(); }}>
@@ -93,7 +93,7 @@ export function UnterpunktDialog({ bereich, unterpunkt, arten, personen, onClose
 export function BereichDialog({ vorhanden, onClose }: { vorhanden: string[]; onClose: () => void }) {
   const [name, setName] = useState("");
   const [fehler, setFehler] = useState("");
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="bereich-titel" data-bereich-dialog>
       <div className="modal-head"><div><h2 id="bereich-titel">Eigener Bereich</h2></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); const f = eigenenBereichAnlegen(name, vorhanden); if (f) setFehler(f); else onClose(); }}>

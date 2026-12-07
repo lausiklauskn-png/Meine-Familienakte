@@ -58,6 +58,8 @@ try {
       await page.waitForTimeout(350);
       const crumb = await page.locator(".breadcrumb").innerText().catch(() => "");
       const n = await sammeln(page, `${clusters[i].trim()} › ${eintrag}`, "desktop"); seiten++;
+      // S1 Teil B: „+ Unterpunkt“ / „+ Eigenen Bereich anlegen“ öffnen einen Dialog statt einer Seite – wieder schließen.
+      if (await page.locator("[data-unterpunkt-dialog], [data-bereich-dialog]").count()) await page.locator("[data-unterpunkt-dialog] button[aria-label='Fenster schließen'], [data-bereich-dialog] button[aria-label='Fenster schließen']").first().click();
       check(errors.length === vorher, `Seite „${eintrag}“ ohne Fehler (${n} Elemente)`, errors.slice(vorher).join(" | ") || crumb.replace(/\n/g, " › "));
     }
   }
