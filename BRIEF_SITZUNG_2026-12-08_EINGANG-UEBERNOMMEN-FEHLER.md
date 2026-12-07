@@ -49,3 +49,13 @@ Aus den Bildern gelesen (Hauptsitzung); Punkte mit „vermutet“ zuerst nachste
 13. **Im Ordner „Backup FamAkte“ liegen sechs `Familienakte_Vollsicherung_…`** nebeneinander, dazu zwei gleichnamige
     `Notfallblatt_Backup FamAkte…` vom 03.12. – prüfen, ob das Auto-Backup dort wirklich nur eine behält (oder ob es einzelne Backups sind),
     und ob Notfallblätter gleichen Namens einander überschreiben oder verwechselt werden können (Name ohne Datum).
+
+# Teil 3 – Beispieldokumente heraus (Klaus 07.12.2026, Bild: Gesundheit & Arbeit › Diagnosen, AU & ICD-Codes, 2.28.103)
+
+14. **Klaus: „Alle Beispieldokumente herausnehmen.“** In seiner echten Akte stehen Beispiele: „Jährlicher Vorsorgetermin Ella –
+    Beispieleintrag“, „Neue Brille Mattis – Beispielbeleg“, „Impfpass Ella aktualisiert – Beispiel“, darunter „Gesundheitskontakt Nord ist
+    als Beispielkontakt hinterlegt“. Zu klären und zu bauen: (a) warum liegen Bsp.-Akten im eigenen Bestand (Regel: „keine automatischen
+    Beispiele im eigenen Bestand“; über „+ Bsp.-Akten“ selbst geholt oder von selbst?); (b) ein klarer Weg „Alle Beispiele entfernen“, der
+    wirklich alles nimmt (Einträge, Belege, Kontakte, Termine) und nichts Eigenes; (c) feste Beispiel-Sätze der Seite („… als Beispielkontakt
+    hinterlegt“) dürfen ohne Beispiele nicht stehen bleiben. Klaus' Wunsch ggf. weiter fassen: Beispiele gar nicht mehr in der echten Akte,
+    nur noch in der Demo – mit ihm klären.
