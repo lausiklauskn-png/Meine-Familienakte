@@ -4,7 +4,6 @@
 import { briefAngaben, briefTitel, briefZeile, type BriefAngaben, type BriefkopfRoh } from "../lib/briefkopf-titel";
 import { erkenneDokumentDatum, erkenneFristen, type CentralIntakeQueueItem } from "../lib/central-intake";
 import { buildDocumentIntakePlan, type DocumentIntakeSource, type IntakeDocumentReference } from "../lib/document-intake";
-import { isSensitiveHealthText } from "../lib/family-privacy";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { TEXTAUSZUG_MAX } from "./local-vault";
 
@@ -71,13 +70,13 @@ export function sammelDaten(input: {
   const plan = buildDocumentIntakePlan({ file: { name: item.file.name, size: item.file.size, type: item.file.type, lastModified: item.file.lastModified, textHint: text, titleHint: input.briefTitel || (item.analysis?.email ? item.analysis.title : undefined), brief }, source: item.source, documents: input.documents, records: input.records });
   const category = plan.category || "Sonstiges";
   const notes = [`FaWoGa: ${plan.lifeArea}`, `Dokumentart: ${plan.documentType}`, `Datenschutz: ${plan.privacyClass}`, `Eingang: ${quelleName(item.source)}`, "Intelligenter Vorschlag übernommen (Sammelbestätigung)", briefZeile(brief)].filter(Boolean).join(" · ");
-  const geschuetzt = plan.lifeArea === "Gesundheit & Pflege" || isSensitiveHealthText(item.file.name, category, plan.title, text.slice(0, TEXTAUSZUG_MAX));
   const datum = brief?.datum || erkenneDokumentDatum(text) || null;
   const frist = input.fristAnlegen ? erkenneFristen(text).find((f) => f.art === "frist" && f.datum) : undefined;
   return {
     category, documentDate: datum, notes, assignmentLinks: [],
-    titel: geschuetzt ? null : plan.title.trim() || null,
-    textAuszug: geschuetzt ? null : text.slice(0, TEXTAUSZUG_MAX) || null,
+    // Brief 2026-12-08 Punkt 17: keine Abdeckung in der App (Klaus 30.11.) – auch Gesundheit trägt Titel und Auszug, sonst zeigt die Bibliothek den Dateinamen.
+    titel: plan.title.trim() || null,
+    textAuszug: text.slice(0, TEXTAUSZUG_MAX) || null,
     fristen: frist?.datum ? [{ recordType: "deadline", title: `Frist: ${plan.title.trim() || item.file.name}`, dueAt: frist.datum }] : [],
   };
 }

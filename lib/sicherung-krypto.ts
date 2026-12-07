@@ -142,6 +142,14 @@ export async function textEntschluesseln(daten: CryptoKey, geheim: Blob) { const
 export const geheimerName = (nr: number) => `${String(nr).padStart(5, "0")}.fav`;
 
 /** Text des Notfallblatts (zum Drucken oder als Datei), ohne Passwort. */
+/** Brief 2026-12-08 Punkte 4/13: Dateiname des Notfallblatts mit Tag und Uhrzeit der Sicherung (Ortszeit) –
+ *  sonst heißen zwei Blätter für denselben Ordner gleich und lassen sich verwechseln oder überschreiben einander. */
+export function notfallblattDateiname(ordner: string, erstellt: string) {
+  const d = new Date(erstellt); const z = (n: number) => String(n).padStart(2, "0");
+  const stempel = Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}`;
+  const name = ordner.replace(/[\\/:*?"<>|]+/g, "_").trim() || "Sicherung";
+  return `Notfallblatt_${name}${stempel && !name.includes(stempel.slice(0, 10)) ? `_${stempel}` : ""}.txt`;
+}
 export function notfallblattText(angaben: { notfall: string; createdAt: string; ordner: string; appVersion: string }) {
   const datum = new Date(angaben.createdAt).toLocaleString("de-DE", { dateStyle: "long", timeStyle: "short" });
   return [

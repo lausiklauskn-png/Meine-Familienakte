@@ -163,7 +163,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
         await exklusiv(async () => {
           const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
           if (v.zaehlung.konflikte) { aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termine wurden hier und im Kalender geändert – in „Kalender verbinden“ › „Termine holen“ entscheiden.` }); return; }
-          if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren + v.zaehlung.doppelt) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
+          if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren + v.zaehlung.doppelt + v.zaehlung.ergaenzen) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
           else if (v.fehler.length) aktuell.current.melden({ kind: "error", text: `Kalender holen: ${v.fehler[0]}` });
         });
       } catch (g) { aktuell.current.melden({ kind: "error", text: `Kalender holen: ${g instanceof Error ? g.message : String(g)}` }); }

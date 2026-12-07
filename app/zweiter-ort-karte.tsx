@@ -6,7 +6,7 @@ import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderSync, HardDrive, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, passwortPruefen } from "../lib/sicherung-krypto";
-import { GLEICHER_SPEICHER, ortFreundlich, sicherungsAmpel, type Ampel } from "../lib/zweiter-ort";
+import { GLEICHER_SPEICHER, fehlschlagText, ortFreundlich, sicherungsAmpel, type Ampel } from "../lib/zweiter-ort";
 import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { gemerkteLaufwerke } from "./laufwerk";
 import { paketPartnerAlle } from "./paket";
@@ -36,7 +36,8 @@ const BEHEBEN_SATZ: Record<Ampel["ziel"], string> = {
   waehlen: "„Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
 };
 export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
-  const was = r.zweit.nichtErreichbar ? "ist nicht erreichbar" : "ging nicht";
+  // Brief 2026-12-08 Punkt 10: die Meldung nennt den Grund (nicht erreichbar, Freigabe, gleicher Datenträger, Schreibfehler …).
+  const was = fehlschlagText(r.zweit);
   return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Sicherung nach „${name}“ ${was}. ${WOHIN}` };
 }
 const ampelMeldung = (a: Ampel): Notice => ({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: a.satz });
@@ -76,7 +77,7 @@ export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVer
         if (a.stufe === "rot") { if (r || !rotGemeldet) cb.current.onNotice(ampelMeldung(a)); rotGemeldet = true; return; }
         rotGemeldet = false;
         if (r) cb.current.onNotice(r.zweit.ok ? { kind: "info", issue: MELDUNG, text: `Selbsttätige Sicherung: ${ergebnisText(r, z.name)}` } : { kind: "info", issue: MELDUNG, text: a.satz });
-      } catch (e) { console.warn("Zweiter Ort", e); }
+      } catch (e) { console.warn("Zweiter Ort", e); if (lebt) cb.current.onNotice({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Auto-Backup ging nicht: ${e instanceof Error ? e.message : String(e)}` }); }
     };
     const start = window.setTimeout(() => void lauf(), 20000);
     const takt = window.setInterval(() => void lauf(), 30 * 60 * 1000);

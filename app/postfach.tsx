@@ -4,7 +4,7 @@
  *  beim Anbieter. Nur in der Android-App (dort gibt es die Mail-Technik ProMail); Schließen, Esc und Android-Zurück schließen. */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { ANNAHME_QUELLE, akteAbgelegt, akteAblegenLesen, akteHallo, annahmeSatz, herkunftNotiz, herkunftSatz, rueckwegAnker, type MailHerkunft } from "../lib/akte-annahme";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 
@@ -57,6 +57,8 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
   const entwurfSenden = () => { if (entwurf) rahmen.current?.contentWindow?.postMessage({ typ: "fa-pbmail-entwurf", an: entwurf.an, betreff: entwurf.betreff, text: entwurf.text, ...(entwurf.anlage ? { anlage: entwurf.anlage } : {}) }, location.origin); };
   useEffect(() => { offenerRahmen = rahmen.current; return () => { offenerRahmen = null; }; }, []);
   const [annahme, setAnnahme] = useState("");
+  const [hinweisWeg, setHinweisWeg] = useState(false);
+  useEffect(() => { setHinweisWeg(false); }, [annahme, entwurfStand]);
   const hallo = () => { rahmen.current?.contentWindow?.postMessage(akteHallo(annahmeBereiche, annahmeOrte), location.origin); };
   useEffect(() => {
     knopf.current?.focus();
@@ -101,15 +103,17 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
     return () => { window.removeEventListener("keydown", taste); window.removeEventListener("familienakte:zurueck", zurueck); window.removeEventListener("message", an); document.body.style.overflow = vorher; };
   }, [onClose]);
   return createPortal(<div className="pro-verbund-rahmen postfach-rahmen" data-postfach role="dialog" aria-modal="true" aria-label="E-Mail">
-    <div className="pro-verbund-kopf">
-      <strong>E-Mail</strong>
-      {entwurf && entwurfStand === "laedt" && <span className="fine-print" role="status" data-postfach-entwurf="laedt">Postfach lädt …</span>}
-      {entwurf && entwurfStand === "kein-konto" && <span className="fine-print" role="status" data-postfach-entwurf="kein-konto">Noch kein Postfach eingerichtet – bitte erst ein Konto verbinden.</span>}
-      {entwurf && entwurfStand === "fehler" && <span className="fine-print" role="status" data-postfach-entwurf="fehler">Das Schreibfenster ließ sich nicht öffnen – bitte im Postfach „Verfassen“ tippen{entwurf.text ? "; der Entwurf steht weiter an der Karte bei Claude" : ""}.</span>}
-      {entwurf && entwurfStand === "ohne-anlage" && <span className="fine-print" role="status" data-postfach-entwurf="ohne-anlage">Entwurf eingetragen, die Anlage ließ sich nicht anhängen. Bitte dort selbst anhängen.</span>}
-      {entwurf && entwurfStand === "offen" && <span className="fine-print" role="status" data-postfach-entwurf="offen">Entwurf eingetragen. Gesendet wird erst mit deinem Tipp.</span>}
-      {annahme && <span className="fine-print" role="status" data-postfach-annahme>{annahme}</span>}
-      <button ref={knopf} type="button" className="button secondary" data-postfach-schliessen onClick={onClose} aria-label="E-Mail schließen"><X size={16}/> Schließen</button>
+    {/* Klaus 07.12.2026: Mail im Vollbild – oben nur „‹ Zurück“ (zurück zur Akte mit Navi-Leiste), eine flache Zeile; Hinweise gehen per Tipp weg. */}
+    <div className="pro-verbund-kopf postfach-kopf">
+      <button ref={knopf} type="button" className="button secondary klein postfach-zurueck" data-postfach-schliessen onClick={onClose} aria-label="E-Mail schließen, zurück zur Familienakte"><ChevronLeft size={16}/> Zurück</button>
+      {!hinweisWeg && <span className="postfach-hinweise" onClick={() => setHinweisWeg(true)}>
+        {entwurf && entwurfStand === "laedt" && <span className="fine-print" role="status" data-postfach-entwurf="laedt">Postfach lädt …</span>}
+        {entwurf && entwurfStand === "kein-konto" && <span className="fine-print" role="status" data-postfach-entwurf="kein-konto">Noch kein Postfach eingerichtet – bitte erst ein Konto verbinden.</span>}
+        {entwurf && entwurfStand === "fehler" && <span className="fine-print" role="status" data-postfach-entwurf="fehler">Das Schreibfenster ließ sich nicht öffnen – bitte im Postfach „Verfassen“ tippen{entwurf.text ? "; der Entwurf steht weiter an der Karte bei Claude" : ""}.</span>}
+        {entwurf && entwurfStand === "ohne-anlage" && <span className="fine-print" role="status" data-postfach-entwurf="ohne-anlage">Entwurf eingetragen, die Anlage ließ sich nicht anhängen. Bitte dort selbst anhängen.</span>}
+        {entwurf && entwurfStand === "offen" && <span className="fine-print" role="status" data-postfach-entwurf="offen">Entwurf eingetragen. Gesendet wird erst mit deinem Tipp.</span>}
+        {annahme && <span className="fine-print" role="status" data-postfach-annahme>{annahme}</span>}
+      </span>}
     </div>
     <iframe ref={rahmen} title="E-Mail" src={src} data-postfach-frame onLoad={() => { entwurfSenden(); hallo(); }}/>
   </div>, document.body);

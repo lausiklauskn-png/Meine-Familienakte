@@ -73,6 +73,12 @@ export function zustandSatz(a: { eingerichtet: boolean; name?: string; letzte: L
 
 /** Sicherung einfach (Klaus 04.12.2026): rot erst, wenn so lange gar keine Sicherung außerhalb gelungen ist. */
 export const ROT_TAGE = 7;
+/** Brief 2026-12-08 Punkt 10: wie ein Fehlschlag in der Meldung heißt – immer mit Grund. */
+export function fehlschlagText(z: { nichtErreichbar?: boolean; grund?: string }) {
+  if (z.nichtErreichbar) return "ist nicht erreichbar";
+  const grund = (z.grund || "").trim().replace(/\.$/, "");
+  return grund ? `ging nicht: ${grund}` : "ging nicht (ohne Angabe eines Grundes)";
+}
 export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" };
 const wannText = (iso: string, jetzt: number) => {
   const d = new Date(iso); const tage = Math.floor((new Date(jetzt).setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5);

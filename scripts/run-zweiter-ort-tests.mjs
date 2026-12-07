@@ -85,4 +85,11 @@ gruen("Zustand in einer Zeile");
   gruen("Gleicher Datenträger wird erkannt (SD-Karte der Akte), anderer und unbekannter nicht");
   assert.equal(z.ortFreundlich("SD/USB (3039-3234)/Family_Projekt_de"), "SD-Karte/USB · Family_Projekt_de");
 }
+{
+  // Brief 2026-12-08 Punkt 10: „Auto-Backup … ging nicht“ ohne Grund (Klaus 07.12.).
+  assert.equal(z.fehlschlagText({ grund: "Der gewählte Ordner ist nicht mehr erreichbar." }), "ging nicht: Der gewählte Ordner ist nicht mehr erreichbar");
+  assert.equal(z.fehlschlagText({}), "ging nicht (ohne Angabe eines Grundes)");
+  assert.equal(z.fehlschlagText({ nichtErreichbar: true, grund: "x" }), "ist nicht erreichbar");
+  gruen("Fehlschlag nennt immer den Grund (oder sagt, dass keiner da ist)");
+}
 console.log(`\n${n} Gruppen grün.`);

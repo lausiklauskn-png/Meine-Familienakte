@@ -132,6 +132,13 @@ try {
    await panel.getByRole('heading',{name:'Gemerkter Ausgang',exact:true}).waitFor();
    return /Zielbestätigung offen/.test(await panel.innerText());
  });
+ await step('Brief 2026-12-08 Punkt 12: gemerkter Ausgang lässt sich aus der Liste nehmen (nur der Merker)',async()=>{
+   const panel=page.locator('[data-pro-verbund]');
+   const vorher=await panel.locator('[data-ausgang-vergessen]').count();
+   await panel.locator('[data-ausgang-vergessen]').first().click();
+   await page.waitForFunction(n=>document.querySelectorAll('[data-pro-verbund] [data-ausgang-vergessen]').length===n-1,vorher);
+   return vorher>=1&&/Im Tresor und in der Ziel-App ändert sich nichts/.test(await panel.innerText());
+ });
  await step('Rückweg behält Bezug; geänderte Bytes bekommen eine eigene Fassung',async()=>page.evaluate(async()=>{
    const api=await import('/__pro_probe/pro-verbund');window.__verbund.failSend=false;
    const a=await api.proDateiWeitergeben(new File(['Original'],'Rueckweg.pdf',{type:'application/pdf'}),'neu-17','workflow-pdf-pro','rueck-17');

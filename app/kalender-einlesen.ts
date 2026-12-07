@@ -47,7 +47,7 @@ export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: K
 export async function einlesenAusfuehren(handle: FileSystemDirectoryHandle, einst: KalenderEinst, vorschau: EinleseVorschau, wahl: Record<string, "hier" | "dort"> = {}, fortschritt?: (l: Lauf) => void) {
   const jeKalender = new Map<string, EinleseSchritt[]>();
   for (const s of vorschau.schritte) { const liste = jeKalender.get(s.kalenderName) || []; liste.push(s); jeKalender.set(s.kalenderName, liste); }
-  const summe = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0 };
+  const summe = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0, ergaenzt: 0 };
   let n = 0;
   for (const [name, liste] of jeKalender) {
     fortschritt?.({ text: "Termine werden übernommen: Kalender", n: n++, gesamt: jeKalender.size });
@@ -57,5 +57,5 @@ export async function einlesenAusfuehren(handle: FileSystemDirectoryHandle, eins
   kalenderEinstSchreiben({ ...einst, einlesen: { ...einst.einlesen!, staende: vorschau.staende, zuletzt: new Date().toISOString(), fehler: vorschau.fehler[0] || null } });
   return summe;
 }
-export const einleseText = (z: { angelegt: number; geaendert: number; archiviert: number; konflikteDort: number; konflikteHier: number; doppelt?: number }) =>
-  `${z.angelegt} neu aus dem Kalender, ${z.geaendert} geändert, ${z.archiviert} archiviert${z.konflikteDort || z.konflikteHier ? `, ${z.konflikteDort + z.konflikteHier} Unterschiede entschieden` : ""}${z.doppelt ? `, ${z.doppelt} waren schon da (nicht doppelt angelegt)` : ""}.`;
+export const einleseText = (z: { angelegt: number; geaendert: number; archiviert: number; konflikteDort: number; konflikteHier: number; doppelt?: number; ergaenzt?: number }) =>
+  `${z.angelegt} neu aus dem Kalender, ${z.geaendert} geändert${z.ergaenzt ? `, bei ${z.ergaenzt} das Ende („bis“) nachgetragen` : ""}, ${z.archiviert} archiviert${z.konflikteDort || z.konflikteHier ? `, ${z.konflikteDort + z.konflikteHier} Unterschiede entschieden` : ""}${z.doppelt ? `, ${z.doppelt} waren schon da (nicht doppelt angelegt)` : ""}.`;

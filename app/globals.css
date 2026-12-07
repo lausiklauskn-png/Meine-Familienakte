@@ -2267,6 +2267,11 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .loesch-knopf.sicher { background: #b42318; border-color: #b42318; color: #fff; }
 .loesch-knopf:disabled { opacity: .5; cursor: default; }
 .termin-bearbeiten .modal-actions .loesch-knopf { margin-right: auto; }
+/* Brief 2026-12-08 Punkt 19 (Klaus: „immer noch zu groß“): am Handy Löschen · Abbrechen · Speichern flach in einer Reihe. */
+@media (max-width: 640px) {
+  .termin-bearbeiten .modal-actions { flex-wrap: nowrap; gap: 6px; margin-top: 10px; }
+  .termin-bearbeiten .modal-actions :is(.button, .loesch-knopf) { min-height: 34px; height: auto; padding: 4px 10px; font-size: .9rem; line-height: 1.2; width: auto; flex: 0 1 auto; white-space: nowrap; }
+}
 .glocken-einstellung { margin: 0 0 10px; }
 .glocken-einstellung summary { cursor: pointer; color: var(--muted); }
 .glocken-einstellung[open] { display: grid; gap: 8px; }
@@ -2914,6 +2919,11 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .pro-verbund-rahmen { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--paper); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .pro-verbund-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
 .pro-verbund-kopf small { font-weight: 400; color: var(--muted, #4f6472); margin-left: 6px; }
+/* Klaus 07.12.2026: Postfach im Vollbild – eine flache Zeile, links „‹ Zurück“, Hinweise daneben (Tipp blendet aus). */
+.postfach-kopf { justify-content: flex-start; padding: 2px 8px; min-height: 0; gap: 8px; }
+.postfach-kopf .postfach-zurueck { min-height: 32px; padding: 2px 10px; }
+.postfach-hinweise { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; cursor: pointer; }
+.postfach-hinweise .fine-print { margin: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pro-verbund-rahmen iframe { flex: 1; width: 100%; border: 0; display: block; background: #fff; }
 
 /* Papierkorb (Klaus 10.11.2026) */
@@ -3597,7 +3607,7 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .mk-jraster span.heute { background: #0c79d8; color: #fff; border-radius: 5px; }
 .mk-jraster span i { position: absolute; left: 25%; right: 25%; bottom: 1px; height: 3px; border-radius: 2px; }
 /* Liste des Zeitraums: rollt in sich, Farbstreifen links */
-.mk-zeitraum { max-height: 360px; overflow: auto; padding-right: 2px; }
+.mk-zeitraum { max-height: 360px; overflow: auto; padding-right: 2px; align-content: start; }
 .mk-liste li[style] { border-left: 6px solid var(--mk-farbe); }
 .mk-liste li.mk-am-tag { box-shadow: 0 0 0 2px #0c79d8; }
 .mk-umfang { display: inline-flex; gap: 4px; flex-wrap: wrap; }

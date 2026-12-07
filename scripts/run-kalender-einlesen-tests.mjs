@@ -13,7 +13,7 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   const d = new Date("2026-11-20T13:30:00.000Z");
   assert.equal(f.dueAt, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
   assert.equal(f.dueTime, `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
-  assert.deepEqual(e.felderAus(termin("2", "Urlaub", "2026-12-24", { ganztags: true })), { title: "Urlaub", dueAt: "2026-12-24", dueTime: null });
+  assert.deepEqual(e.felderAus(termin("2", "Urlaub", "2026-12-24", { ganztags: true })), { title: "Urlaub", dueAt: "2026-12-24", dueTime: null, bisTag: null, endeZeit: null });
   assert.equal(e.felderAus(termin("3", "   ", "2026-12-24", { ganztags: true })).title, "Termin");
   gruen("Fremder Termin → Frist: Datum und Uhrzeit in Ortszeit, ganztägig ohne Uhrzeit, leerer Titel wird „Termin“");
 }
@@ -47,7 +47,7 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   assert.deepEqual(e.einlesePlan([recLokal], [t0], "google").map((s) => s.art), ["gleich"], "nur hier geändert → nichts einlesen");
   const p2 = e.einlesePlan([recLokal], [t1], "google"); assert.equal(p2[0].art, "konflikt"); assert.equal(p2[0].vorschlag, "dort", "jüngere Änderung vorgeschlagen");
   const p3 = e.einlesePlan([rec], [{ ...t0, geloescht: true }], "google"); assert.equal(p3[0].art, "archivieren");
-  assert.deepEqual(e.einleseZaehlung([...p1, ...p2, ...p3]), { anlegen: 0, aendern: 1, archivieren: 1, konflikte: 1, gleich: 0, eigene: 0, doppelt: 0 });
+  assert.deepEqual(e.einleseZaehlung([...p1, ...p2, ...p3]), { anlegen: 0, aendern: 1, archivieren: 1, konflikte: 1, gleich: 0, eigene: 0, doppelt: 0, ergaenzen: 0 });
   gruen("Quelle wiedererkannt: Kalender geändert → ändern, Akte geändert → nichts, beide → Frage (jüngere vorgeschlagen), gelöscht → archivieren");
 }
 
@@ -72,6 +72,48 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   assert.deepEqual(k.abgleichPlan([vermerkt], ziel).map((s) => s.art), ["gleich"], "derselbe Stand wird nicht noch einmal hinausgeschrieben");
   assert.deepEqual(k.abgleichPlan([{ ...vermerkt, data: { ...vermerkt.data, title: "Elternabend 20 Uhr" } }], ziel).map((s) => s.art), ["aendern"], "eine weitere Änderung geht wieder hinaus");
   gruen("Hinausschreiben: ein geänderter eingelesener Termin geht einmal zurück, nicht endlos");
+}
+
+// Brief 2026-12-08 Punkt 18 (Klaus 07.12.: „bis“-Datum fehlt, Balken nicht durchgehend): das Ende kommt mit.
+{
+  const ortsTag = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const ortsUhr = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  // ganztags 24.–26.12.: Anbieter liefert Ende = 27.12. (Tag danach)
+  const g = e.felderAus(termin("m1", "Urlaub", "2026-12-24", { ganztags: true, ende: "2026-12-27" }));
+  assert.equal(g.bisTag, "2026-12-26"); assert.equal(g.endeZeit, null);
+  // ganztags ein Tag: Ende = Folgetag → kein „bis“
+  assert.equal(e.felderAus(termin("m2", "Feiertag", "2026-12-25", { ganztags: true, ende: "2026-12-26" })).bisTag, null);
+  // über Monatsgrenze
+  assert.equal(e.felderAus(termin("m3", "Reise", "2026-12-30", { ganztags: true, ende: "2027-01-03" })).bisTag, "2027-01-02");
+  // mit Uhrzeit, mehrtägig
+  const b = "2026-12-10T08:00:00.000Z", en = "2026-12-12T15:30:00.000Z";
+  const m = e.felderAus(termin("m4", "Seminar", b, { ende: en }));
+  assert.equal(m.bisTag, ortsTag(en)); assert.equal(m.endeZeit, ortsUhr(en));
+  // mit Uhrzeit, ein Tag: nur Ende-Uhrzeit
+  const k1 = e.felderAus(termin("m5", "Arzt", "2026-12-10T08:00:00.000Z", { ende: "2026-12-10T09:15:00.000Z" }));
+  assert.equal(k1.bisTag, ortsTag("2026-12-10T09:15:00.000Z") > ortsTag("2026-12-10T08:00:00.000Z") ? ortsTag("2026-12-10T09:15:00.000Z") : null); assert.equal(k1.endeZeit, ortsUhr("2026-12-10T09:15:00.000Z"));
+  gruen("18: Ende → „bis“-Tag (ganztags minus ein Tag) und Ende-Uhrzeit; ein Tag ohne „bis“");
+
+  // Schon geholter Termin ohne Ende (bis 2.28.103): gleicher Stand beim Anbieter → nur Ende nachtragen, einmal.
+  const t = termin("m6", "Urlaub", "2026-12-24", { ganztags: true, ende: "2026-12-27" });
+  const felder = e.felderAus(t);
+  const alt = frist("FRI-000050", { title: "Urlaub", dueAt: "2026-12-24", kalenderQuelle: e.quelleAus(t, "google", { title: "Urlaub", dueAt: "2026-12-24", dueTime: null }) });
+  const p1 = e.einlesePlan([alt], [t], "google");
+  assert.deepEqual(p1.map((s) => s.art), ["ergaenzen"]); assert.equal(p1[0].felder.bisTag, "2026-12-26");
+  assert.equal(e.einleseZaehlung(p1).ergaenzen, 1);
+  const neu = { ...alt, data: { ...alt.data, bisTag: "2026-12-26" } };
+  assert.deepEqual(e.einlesePlan([neu], [t], "google").map((s) => s.art), ["gleich"], "nach dem Nachtrag kein zweites Mal");
+  // Eigenes „bis“ in der Akte wird nicht überschrieben
+  const eigen = { ...alt, data: { ...alt.data, bisTag: "2026-12-31" } };
+  assert.deepEqual(e.einlesePlan([eigen], [t], "google").map((s) => s.art), ["gleich"]);
+  assert.equal(felder.bisTag, "2026-12-26");
+  gruen("18: schon geholte Termine bekommen das fehlende Ende einmal nachgetragen; ein eigenes „bis“ bleibt");
+
+  // Rückweg: Termin mit „bis“ geht mit dem richtigen Ende hinaus (nicht 30 Minuten).
+  const raus = k.kalenderEintrag(frist("FRI-000051", { title: "Seminar", dueAt: "2026-12-10", dueTime: "09:00", bisTag: "2026-12-12", endeZeit: "16:30" }));
+  const ende = new Date(raus.ende);
+  assert.equal(`${ende.getFullYear()}-${String(ende.getMonth() + 1).padStart(2, "0")}-${String(ende.getDate()).padStart(2, "0")} ${String(ende.getHours()).padStart(2, "0")}:${String(ende.getMinutes()).padStart(2, "0")}`, "2026-12-12 16:30");
+  gruen("18: Rückweg – Termin mit „bis“ geht mit dem echten Ende in den Kalender");
 }
 
 console.log(`\nKalender einlesen: ${n} Proben grün.`);
