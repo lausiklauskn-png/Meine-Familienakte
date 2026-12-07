@@ -84,11 +84,10 @@ try {
     const k = await page.locator("main button", { hasText: /^0\d/ }).count();
     return f >= 3 && k >= 3 ? `Fahrzeuge ${f}, Käufe ${k} Unterbereiche` : false;
   });
-  await step("Gesamtes Verzeichnis: jeder Eintrag ist ein Knopf und wechselt die Seite", async () => {
-    await footer(page, "Gesamtes Verzeichnis");
-    const n = await page.locator("main button:not(.start-info-trigger)").count();
-    await page.locator("main button:not(.start-info-trigger)", { hasText: "Fristen und Aufgaben" }).first().click(); await page.waitForTimeout(300);
-    return (await page.locator(".breadcrumb").innerText()).includes("Fristen") ? `${n} Einträge` : false;
+  // Plan HS 07.12.2026 (S1 Teil B): „Gesamtes Verzeichnis“ ist in der Dokumentenbibliothek (Regal) aufgegangen.
+  await step("Alte Adresse #directory öffnet die Dokumentenbibliothek mit Regal", async () => {
+    await zuSeite(page, "directory"); await page.waitForTimeout(400);
+    return (await page.locator("h1").first().innerText()).includes("Dokumentenbibliothek") && (await page.locator("[data-bibliothek-regal]").count()) === 1;
   });
   await step("Was gibt’s Neues: Vorschau-Karten öffnen die Quelle; geschützte Einträge führen in den Gesundheitsbereich", async () => {
     await zuSeite(page, "changelog"); // seit S1 ohne Menüeintrag

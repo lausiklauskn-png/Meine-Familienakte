@@ -78,9 +78,10 @@ try {
       const imBild = await p.locator("[data-personen-ansicht]").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; });
       return pruefe(a, "Startseite › Familie & Personen", imBild && a.h1 === "Familie & Personen"); // 2.28.75: Personen ist die Seite selbst
     });
-    await weg("W5 Menü Dokumente → Gesamtes Verzeichnis", async (p) => {
-      await menue(p, "Dokumente", "Gesamtes Verzeichnis");
-      const a = await lage(p); return pruefe(a, "Startseite › Dokumente › Gesamtes Verzeichnis", a.h1 === "Gesamtes Verzeichnis");
+    // S1 Teil B: „Gesamtes Verzeichnis“ ist in der Bibliothek (Regal) aufgegangen.
+    await weg("W5 Menü Dokumente → Dokumentenbibliothek", async (p) => {
+      await menue(p, "Dokumente", "Dokumentenbibliothek");
+      const a = await lage(p); return pruefe(a, "Startseite › Dokumente › Dokumentenbibliothek", a.h1 === "Dokumentenbibliothek");
     });
     await weg("W6 Menü Hilfe → Tresor & Backup: Bereich Hilfe, Titel wie Menü", async (p) => {
       await menue(p, "Hilfe", "Tresor & Backup");
@@ -147,11 +148,10 @@ try {
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1300);
       const b = await lage(p); return soll(b.hash === "#security" && Math.abs(b.y - a.y) < 300, { vorher: a.y, nachher: b.y });
     });
-    await weg("W16 Menü Gesamtes Verzeichnis → Eingang", async (p) => {
-      await footer(p, "Gesamtes Verzeichnis");
-      pruefe(await lage(p), "Startseite › Dokumente › Gesamtes Verzeichnis");
-      const b = p.locator("main button", { hasText: "Eingang" }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800);
-      return pruefe(await lage(p), "Startseite › Dokumente › Eingang");
+    await weg("W16 Bibliothek → Regal „alle n ›“: Pfad bleibt bei der Bibliothek", async (p) => {
+      await footer(p, "Dokumentenbibliothek");
+      const alle = p.locator("[data-regal-alle]").first(); await alle.scrollIntoViewIfNeeded(); await alle.click(); await p.waitForTimeout(800);
+      return pruefe(await lage(p), "Startseite › Dokumente › Dokumentenbibliothek");
     });
     await weg("W17 Kopf „Mein Kalender“: „Mein Kalender“ ist das letzte Glied, Pfad im Bild", async (p) => {
       if (handy && !(await p.locator("[data-mein-kalender-knopf]").isVisible())) await p.locator("[data-kopf-auf]").click();

@@ -139,7 +139,7 @@ export async function ruhig(page, maxMs = 2000) {
 const MENUE_ALIAS = { "Hilfe": "Hilfe & erste Schritte", "Kalender": "Mein Kalender" };
 // Wo ein Eintrag steht (zuerst dort suchen, dann in allen Gruppen) – nur Abkürzung, keine Bedingung.
 const MENUE_GRUPPE = { "Eingang": "Dokumente", "Dokumentenbibliothek": "Dokumente", "Tresor & Backup": "Dokumente", "Bestand prüfen": "Dokumente",
-  "Gesamtes Verzeichnis": "Dokumente", "Anfragen & Antworten": "Dokumente", "Workflow PDF": "Dokumente", "Stapel scannen": "Dokumente",
+  "Anfragen & Antworten": "Dokumente", "Workflow PDF": "Dokumente", "Stapel scannen": "Dokumente",
   "Hilfe & erste Schritte": "Hilfe", "Einstellungen": "Hilfe", "Systemprüfung": "Hilfe",
   "Cockpit": "Termine & Aufgaben", "Fristen und Aufgaben": "Termine & Aufgaben", "Mein Kalender": "Termine & Aufgaben", "Tagebuch": "Termine & Aufgaben" };
 const regexGenau = (text) => new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`);

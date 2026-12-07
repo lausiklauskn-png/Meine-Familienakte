@@ -123,6 +123,9 @@ import { HilfeThemaEintrag, NEUE_HILFE_THEMEN } from "./hilfe-themen";
 import { HilfeOrdnungAnsicht, hilfeEingerichtet, type HilfeThemaEl } from "./hilfe-ordnung";
 import { FASSUNGEN } from "../lib/fassungen";
 import { NeuFahne, NeuInDerApp, NEU_IN_DER_APP_ZIEL } from "./neu-in-der-app";
+import { BereichDialog, NeuesteInArbeit, Regal, UnterpunktDialog, bereichEntfernenFragen, type InArbeit } from "./bibliothek-regal";
+import { useEigeneBereiche } from "./bereiche-eigen";
+import { OHNE_BEREICH, regalFiltern, type Unterpunkt, type Unterpunkte } from "../lib/bibliothek-regal";
 import { BenutzerabnahmeHilfe } from "./benutzerabnahme-hilfe";
 import { UI_HELP_ZIEL } from "../lib/ui-help-ziele";
 import { Seitenleiste } from "./seitenleiste";
@@ -234,13 +237,32 @@ function datensatzZiel(records: FamilyRecordUnion[], art: string, id: string, ge
 /** „Mein Kalender“ öffnen, sobald „Fristen und Aufgaben“ gezeichnet ist (gemeinsamer Sprungweg statt 450-ms-Zeitgeber). */
 const kalenderZiel = (tag?: string, id?: string, alle = false): NavigationsZusatz => ({ detail: "Mein Kalender", ziel: () => { if (!document.querySelector("#mein-kalender[data-mk-bereit]")) return false; meinKalenderOeffnen(tag, id, alle); return true; } });
 
+/** Eintrag im Mega-Menü. bibliothek: öffnet die Dokumentenbibliothek gefiltert (Unterpunkt, eigener Bereich); aktion: öffnet einen
+ *  Dialog („+ Unterpunkt“, „+ Eigenen Bereich anlegen“) – Plan HS 07.12.2026, S1 Teil B. */
+type MenueEintrag = { id: SectionId; label: string; detail: string; kalender?: true; suche?: string; anker?: string;
+  bibliothek?: { area: string; query: string; art?: string; person?: string }; aktion?: "unterpunkt" | "bereich-neu"; bereich?: string };
+/** Bereich der Bibliothek hinter den Menügruppen mit Unterpunkten (Wohnen, Fahrzeuge, Käufe & Garantien). */
+const MENUE_BEREICH: Record<string, string> = { home: "Haus & Wohnung", vehicles: "Fahrzeuge", purchases: "Käufe & Garantien" };
+/** Menüleiste mit eigenen Unterpunkten und der Gruppe „Eigene Bereiche“ (nur, wenn es eigene gibt; vor „Dokumente“). */
+function menueMitEigenen(eigene: string[], unterpunkte: Unterpunkte): typeof topNavigation {
+  const upEintraege = (bereich: string): MenueEintrag[] => [...(unterpunkte[bereich] || []).map((u): MenueEintrag => ({ id: "documents", label: u.name, detail: u.suche ? `Gespeicherter Filter: ${u.suche}` : "Gespeicherter Filter", bibliothek: { area: bereich, query: u.suche, art: u.art, person: u.person } })),
+    { id: "documents", label: "+ Unterpunkt", detail: "Einen gespeicherten Filter mit Namen anlegen", aktion: "unterpunkt", bereich }];
+  const mit = topNavigation.map((area) => { const b = MENUE_BEREICH[area.id]; return b ? { ...area, groups: area.groups.map((g, i) => i === 0 ? { ...g, items: [...g.items, ...upEintraege(b)] } : g) } : area; });
+  if (!eigene.length) return mit;
+  const gruppe = { id: "eigene", label: "Eigene Bereiche", landing: "documents" as SectionId, groups: [
+    ...eigene.map((name) => ({ title: name, items: [{ id: "documents" as SectionId, label: `Alles in „${name}“`, detail: "Alle Unterlagen dieses Bereichs", bibliothek: { area: name, query: "" } }, ...upEintraege(name)] })),
+    { title: "Neu", items: [{ id: "documents" as SectionId, label: "+ Eigenen Bereich anlegen", detail: "z. B. Hobby oder Arbeit – Büro", aktion: "bereich-neu" as const }] },
+  ] };
+  const i = mit.findIndex((a) => a.id === "documents");
+  return [...mit.slice(0, i), gruppe, ...mit.slice(i)];
+}
 /** Merker je Gerät: blaue Menüleiste eingeklappt (Plan HS 07.12.2026, S1). */
 const MENUELEISTE_ZU = "familienakte-menueleiste-zu-v1";
 const topNavigation: Array<{
   id: string; label: string; landing: SectionId;
   // kalender: der Eintrag öffnet „Mein Kalender“ (Fenster über „Fristen und Aufgaben“), kein eigener Bereich.
   // suche: der Eintrag öffnet die Bibliothek mit dieser Suche (noch kein eigener Bereich); anker: Stelle auf der Zielseite.
-  groups: Array<{ title: string; items: Array<{ id: SectionId; label: string; detail: string; kalender?: true; suche?: string; anker?: string }> }>;
+  groups: Array<{ title: string; items: MenueEintrag[] }>;
 }> = [
   // Plan HS 07.12.2026 (S1, Klaus' Ja): Menü „Assistenz“ entfällt – Fragen und Vorgänge klärt ✦ (go("assistant") öffnet es),
   // „Anfragen & Antworten“ steht nur noch einmal im Menü (unter Dokumente).
@@ -297,7 +319,7 @@ const topNavigation: Array<{
   ] },
   { id: "documents", label: "Dokumente", landing: "documents", groups: [
     { title: "Dokumentenablage", items: [
-      { id: "documents", label: "Dokumentenbibliothek", detail: "Vorhandene Dokumente suchen, filtern und im Zusammenhang öffnen" },
+      { id: "documents", label: "Dokumentenbibliothek", detail: "Neueste, Regal aller Bereiche und die Liste mit Filtern" },
       // Gerätetest 03.12.2026 Punkt 11: altes Pilotwerkzeug (2.27.2) – nur noch im Expertenmodus; alter Ordner → Datei-Organizer.
       ...(istExpertenModus() ? [{ id: "inventory" as const, label: "Bestand prüfen", detail: "Ausgewählte Test-, PC- oder OneDrive-Ordner kontrolliert analysieren" }] : []),
       { id: "inbox", label: "Eingang", detail: "PDF, Word, Fotos, Scans und E-Mails gemeinsam prüfen" },
@@ -306,8 +328,7 @@ const topNavigation: Array<{
       // Ein Name je Stelle (Pfad-Regel 2): Menü, Pfad und Seitentitel heißen „Anfragen & Antworten“.
       { id: "correspondence", label: "Anfragen & Antworten", detail: "Schriftverkehr: Entwürfe, versendete Schreiben und Antworten" },
       { id: "security", label: "Tresor & Backup", detail: "Speicherort, Sicherung, Export und Übergabe einer Unterlage" },
-      // Plan HS 07.12.2026 (S1): „Unterlagen & Quellen“ aus dem Menü; „Gesamtes Verzeichnis“ geht mit Teil B in der Bibliothek auf.
-      { id: "directory", label: "Gesamtes Verzeichnis", detail: "Alle Bereiche: vollständige Navigationsstruktur" },
+      // Plan HS 07.12.2026 (S1): „Unterlagen & Quellen“ aus dem Menü; „Gesamtes Verzeichnis“ ist in der Bibliothek aufgegangen (Regal).
     ] },
   ] },
   { id: "help", label: "Hilfe", landing: "help", groups: [
@@ -1686,16 +1707,21 @@ function HealthPortalContent() {
     try { await deleteLocalMemoryDraft(vaultHandle, draftId); await refreshLocal(vaultHandle); setNotice({ kind: "success", text: "Nur der ausgewählte Entwurf wurde gelöscht. Andere Entwürfe und gespeicherte Erinnerungen blieben unverändert." }); }
     catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Der Entwurf konnte nicht gelöscht werden." }); }
   };
+  const { eigene: eigeneBereicheListe, unterpunkte: alleUnterpunkte } = useEigeneBereiche();
+  const menue = useMemo(() => menueMitEigenen(eigeneBereicheListe, alleUnterpunkte), [eigeneBereicheListe, alleUnterpunkte]);
+  const [menueDialog, setMenueDialog] = useState<{ bereich: string } | "bereich" | null>(null);
   const [menueZu, setMenueZu] = useState(() => { try { return localStorage.getItem(MENUELEISTE_ZU) === "1"; } catch { return false; } });
   const menueZuSetzen = (zu: boolean) => { setMenueZu(zu); setMegaOpen(null); try { if (zu) localStorage.setItem(MENUELEISTE_ZU, "1"); else localStorage.removeItem(MENUELEISTE_ZU); } catch { /* nur für diese Sitzung */ } };
   const go = (id: SectionId, targetId?: string, zusatz?: NavigationsZusatz) => {
     // Plan HS 07.12.2026 (S1, Klaus' Ja): keine Seite „Assistenz“ mehr – der Weg öffnet ✦, mit dem Vorgang, wo es einen gibt.
     if (id === "assistant") { kiMitVorgang(targetId); setMobileOpen(false); setMegaOpen(null); return; }
+    // S1 Teil B: „Gesamtes Verzeichnis“ ist in der Dokumentenbibliothek aufgegangen (Regal).
+    if (id === "directory") id = "documents";
     navigation.navigate(id, targetId || null, undefined, zusatz);
     setMobileOpen(false); setMegaOpen(null);
   };
   // Alte Adresse „#assistant“ (Lesezeichen, Verlauf): zur Startseite, ✦ öffnet sich.
-  useEffect(() => { if (active === "assistant") { navigation.navigate("overview", null); kiMitVorgang(); } }, [active]);  /** Gerätetest 02.12.2026 (Klaus: „gleich dahin, wo der Befehl eingegeben werden soll“): fehlt der Tresor, springt die App
+  useEffect(() => { if (active === "assistant") { navigation.navigate("overview", null); kiMitVorgang(); } else if (active === "directory") navigation.navigate("documents", null); }, [active]);  /** Gerätetest 02.12.2026 (Klaus: „gleich dahin, wo der Befehl eingegeben werden soll“): fehlt der Tresor, springt die App
    *  direkt an den Kasten, in dem man ihn verbindet – am Tablet der Pro-Tresor, sonst der Tresor. */
   const zumTresor = () => go("security", undefined, { ziel: androidApp() || proDestination ? "[data-pro-tresor]" : '[data-hilfe-ziel="datentresor"]' });
   // Einrichten-Leiste (Plan 02.12.2026 P9): jede Pille springt direkt an ihre Stelle.
@@ -1962,11 +1988,11 @@ function HealthPortalContent() {
         </div>
         <nav className={`main-navigation ${mobileOpen ? "mobile-open" : ""}${menueZu && !mobileOpen ? " menue-zu" : ""}`} aria-label="Hauptnavigation" data-menueleiste={menueZu ? "zu" : "offen"}>
           <button className={active === "overview" ? "active" : ""} onClick={() => go("overview")}><Home size={17}/> Startseite</button>
-          {topNavigation.map((area) => <div className="nav-cluster" key={area.id}>
+          {menue.map((area) => <div className="nav-cluster" key={area.id}>
             <button className={parentArea?.id === area.id ? "active" : ""} aria-expanded={megaOpen === area.id} onClick={() => setMegaOpen((value) => value === area.id ? null : area.id)}>{area.label}<ChevronDown size={15}/></button>
             {megaOpen === area.id && <div className="mega-menu">
               <div className="mega-intro"><span className="eyebrow">Hauptbereich</span><h2>{area.label}</h2><button className="text-link" onClick={() => go(area.landing, undefined, { bereich: area.id })}>Bereich öffnen <ChevronRight size={17}/></button></div>
-              {area.groups.map((group) => <div className="mega-group" key={group.title}><h3>{group.title}</h3>{group.items.map((item) => <button key={`${group.title}-${item.label}`} onClick={() => item.suche ? (navigation.navigate("documents", null, { area: "", query: item.suche }, { bereich: area.id, detail: item.label }), setMobileOpen(false), setMegaOpen(null)) : go(item.id, undefined, item.kalender ? { ...kalenderZiel(), bereich: area.id } : { bereich: area.id, ziel: item.anker, detail: item.anker ? item.label : undefined })}><strong>{item.label}</strong><small>{item.detail}</small></button>)}</div>)}
+              {area.groups.map((group) => <div className="mega-group" key={group.title}><h3>{group.title}</h3>{group.items.map((item) => <button key={`${group.title}-${item.label}`} data-menue-aktion={item.aktion} onClick={() => item.aktion ? (setMenueDialog(item.aktion === "unterpunkt" ? { bereich: item.bereich || "" } : "bereich"), setMobileOpen(false), setMegaOpen(null)) : item.bibliothek ? (navigation.navigate("documents", null, item.bibliothek, { bereich: area.id, detail: item.label }), setMobileOpen(false), setMegaOpen(null)) : item.suche ? (navigation.navigate("documents", null, { area: "", query: item.suche }, { bereich: area.id, detail: item.label }), setMobileOpen(false), setMegaOpen(null)) : go(item.id, undefined, item.kalender ? { ...kalenderZiel(), bereich: area.id } : { bereich: area.id, ziel: item.anker, detail: item.anker ? item.label : undefined })}><strong>{item.label}</strong><small>{item.detail}</small></button>)}</div>)}
             </div>}
           </div>)}
           {/* Plan HS 07.12.2026 (S1, Klaus): blaue Menüleiste einklappbar, ab Werk offen, je Gerät gemerkt; am Handy unverändert. */}
@@ -1979,6 +2005,8 @@ function HealthPortalContent() {
         </nav>
       </header>
       <main className="site-main">
+        {menueDialog === "bereich" && <BereichDialog vorhanden={eigeneBereicheListe} onClose={() => setMenueDialog(null)}/>}
+        {menueDialog && menueDialog !== "bereich" && <UnterpunktDialog bereich={menueDialog.bereich} arten={[...new Set(buildDocumentLibraryItems(cockpitDocuments(documents, localDocuments), familyRecords, familyRelations).map((i) => i.documentType))].sort((a, b) => a.localeCompare(b, "de"))} personen={familyRecords.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => ({ id: r.id, name: cockpitRecordLabel(r) }))} onClose={() => setMenueDialog(null)}/>}
         <PseudoFenster profil={maskeProfil} basic={APP_VARIANTE === "Basic"} records={familyRecords as unknown as Array<{ id?: string; type?: string; data?: Record<string, unknown> }>} onProfile={() => go("einstellungen", undefined, { ziel: "[data-maske-profile]" })}
           onEntwurf={vaultHandle ? async ({ betreff, text }) => { await saveAssistantCorrespondence({ status: "Entwurf", kind: "Antwort", recipient: "", subject: betreff || "Antwort", body: text, caseId: null, documentIds: [] }); } : undefined}
           onPdf={({ betreff, text }) => dateiInWorkflowPdf(new File([textAlsPdf(`${betreff ? `${betreff}\n\n` : ""}${text}`, betreff || "Antwort") as Uint8Array<ArrayBuffer>], `${(betreff || "Antwort").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Antwort"}.pdf`, { type: "application/pdf" }))}/>
@@ -2025,7 +2053,9 @@ function HealthPortalContent() {
         {!query && active === "health" && <HealthHub onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} navigation={navigation}
           documents={cockpitDocuments(documents, localDocuments)} records={familyRecords} relations={familyRelations}
-          initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query}
+          initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query} initialArt={documentLibraryRequest.art} initialPerson={documentLibraryRequest.person}
+          inArbeit={[...centralIntakeQueue.filter((i) => eingangPruefbar(i)).map((i): InArbeit => ({ id: i.id, titel: i.analysis?.title || i.file.name, marke: "im Eingang", art: "eingang", onOpen: () => go("inbox") })),
+            ...familyRecords.filter((r) => r.recordType === "event" && (r.data as Record<string, unknown>).entryKind === "correspondence" && (r.data as Record<string, unknown>).correspondenceStatus === "Entwurf").map((r): InArbeit => ({ id: r.id, titel: String((r.data as Record<string, unknown>).subject || "Schreiben"), marke: "Entwurf", art: "entwurf", onOpen: () => go("correspondence") }))]}
           onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
           fillStates={fillStates} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onOpenDocument={openDocument} onGo={go} onUpload={openLocalUpload} onUnlink={unlinkContext} onChange={changeContextLink}
           lokaleIds={new Set(localDocuments.filter((d) => !d.aussortiert).map((d) => d.id))} aussortiert={localDocuments.filter((d) => d.aussortiert)}
@@ -2139,7 +2169,6 @@ function HealthPortalContent() {
         {!query && active === "home" && <PreparedArea kind="home" onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "vehicles" && <PreparedArea kind="vehicles" onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "purchases" && <PreparedArea kind="purchases" onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
-        {!query && active === "directory" && <Directory onGo={go}/>} 
         {!query && active === "help" && <HelpCenter onGo={go} herkunft={navigation.vorher} letzteSicherung={letzteSicherung} speicher={demoActive() ? undefined : proDestination ? (proDestination.ready ? undefined : "pro-gesperrt") : !oneDriveReachable && localVaultReachable && browserStorage ? "app" : undefined} ordnerWahl={folderPickerSupported()} datentresor={demoActive() ? undefined : (proDestination ? (proDestination.ready ? "Pro-Tresor" : "") : oneDriveReachable ? (oneDriveName || "OneDrive") : localVaultReachable && !browserStorage ? localVaultName : "") || undefined} onSearch={(value) => { setQuery(value); window.scrollTo({ top: 0, behavior: "smooth" }); }} demo={<DemoStarten aktiv={demoActive()} gesperrt={demoGesperrt} grund={!vaultHandle ? "Zuerst unter „Tresor & Backup“ einen Tresor wählen, dann lässt sich die Demo starten." : undefined} starten={() => void loadSampleData()} bsp={{ da: samplePresent, busy: sampleBusy, umschalten: () => void (samplePresent ? removeSampleData(false) : addSampleData()) }}/>}/>} 
         {!query && active === "systemcheck" && <SystemCheck
           documents={documents}
@@ -3457,14 +3486,14 @@ function SystemCheck({ documents, localDocuments, vaultHandle, onCompleted }: {
 
       // Plan HS 07.12.2026 (S1): Assistenz (→ ✦), Unterlagen & Quellen, Was gibt’s Neues?, Versionshistorie nicht mehr im Menü;
       // Systemprüfung nur im Expertenmodus.
-      const ohneMenue: SectionId[] = ["assistant", "sources", "changelog", "versions", ...(istExpertenModus() ? [] : ["systemcheck" as const])];
+      const ohneMenue: SectionId[] = ["assistant", "sources", "directory", "changelog", "versions", ...(istExpertenModus() ? [] : ["systemcheck" as const])];
       const missingNavigation = expectedSections.filter((id) => id !== "overview" && !ohneMenue.includes(id) && !navigationIds.has(id));
       const helpMenu = topNavigation.find((area) => area.id === "help");
       const visibleSystemCheck = !istExpertenModus() || helpMenu?.groups.some((group) => group.items.some((item) => item.id === "systemcheck" && item.label === "Systemprüfung"));
       addArea({
         id: "navigation", label: "Navigation", level: missingNavigation.length || !visibleSystemCheck ? "red" : "green",
         summary: missingNavigation.length || !visibleSystemCheck ? "Mindestens ein erwarteter Navigationsweg fehlt." : "Alle Hauptwege sind vorhanden (Systemprüfung im Expertenmodus unter Hilfe).",
-        details: missingNavigation.length ? [`Nicht erreichbare Bereiche: ${missingNavigation.join(", ")}`] : ["Startseite, Hauptnavigation, Hilfe und Gesamtes Verzeichnis sind verknüpft.", "Der Eintrag „Systemprüfung“ ist unter Hilfe deutlich sichtbar."],
+        details: missingNavigation.length ? [`Nicht erreichbare Bereiche: ${missingNavigation.join(", ")}`] : ["Startseite, Hauptnavigation, Hilfe und Dokumentenbibliothek (mit Regal) sind verknüpft.", "Der Eintrag „Systemprüfung“ ist unter Hilfe deutlich sichtbar."],
       });
 
       addArea({
@@ -4238,11 +4267,6 @@ function PreparedArea({ kind, onUpload, onGo, onDocuments }: { kind: keyof typeo
   </>;
 }
 
-function Directory({ onGo }: { onGo: (id: SectionId) => void }) {
-  return <><PageTitle icon={<ListTree/>} title="Gesamtes Verzeichnis" text="Die vollständige Struktur der Familienakte – von den Hauptbereichen bis zu den vorbereiteten Unterthemen."/>
-    <section className="directory-grid">{topNavigation.map((area) => <article className="directory-card" key={area.id}><button className="directory-title" onClick={() => onGo(area.landing)}><Folder/><span><strong>{area.label}</strong><small>Hauptbereich öffnen</small></span><ChevronRight/></button>{area.groups.map((group) => <div className="directory-group" key={group.title}><h3>{group.title}</h3>{group.items.map((item) => <button key={`${group.title}-${item.label}`} onClick={() => { onGo(item.id); if (item.kalender) window.setTimeout(() => meinKalenderOeffnen(), 450); }}><span>{item.label}</span><small>{item.detail}</small></button>)}</div>)}</article>)}</section>
-  </>;
-}
 
 function DocumentLibraryAreaIcon({ area }: { area: string }) {
   if (["Gesundheit & Pflege", "Gesundheit"].includes(area)) return <HeartPulse aria-hidden="true"/>;
@@ -4334,8 +4358,12 @@ function aussortierText(r: AussortierErgebnis, zurueck: boolean) {
   ].filter(Boolean).join(" ");
 }
 
-function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onKi, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel }: {
+function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", inArbeit = [], navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onKi, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel }: {
   navigation: PortalNavigation;
+  /** Plan HS 07.12.2026 (S1 Teil B): Filter aus Regal/Unterpunkt/Menü und „Neueste / gerade in Arbeit“. */
+  initialArt?: string;
+  initialPerson?: string;
+  inArbeit?: InArbeit[];
   /** Nur Dokumente im eigenen Tresor sind für Sammelaktionen wählbar. */
   lokaleIds?: Set<string>;
   aussortiert?: LocalDocument[];
@@ -4362,24 +4390,28 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   onUnlink: (relationId: string) => void | Promise<void>;
   onChange: (sourceType: ContextSourceType, sourceId: string, previousRelationId: string | null, caseId: string) => void | Promise<void>;
 }) {
-  const gemerkt = navigation.readUi("library", { view: (initialFocusId || initialArea || initialQuery ? "all" : "overview") as "all" | "overview", query: initialQuery, area: initialArea, documentType: "", startDate: "", endDate: "", sort: "newest" as DocumentLibrarySort, anzahl: LISTEN_SEITE, ansicht: "zeilen" as "zeilen" | "karten" });
+  const gemerkt = navigation.readUi("library", { view: "all" as const, query: initialQuery, area: initialArea, person: initialPerson, documentType: initialArt, startDate: "", endDate: "", sort: "newest" as DocumentLibrarySort, anzahl: LISTEN_SEITE, ansicht: "zeilen" as "zeilen" | "karten" });
   // Brief 2026-12-08 Punkt 2: „Zum Dokument ›“ – ein gemerkter Filter darf das Ziel nicht verstecken.
-  const saved = initialFocusId ? { ...gemerkt, view: "all" as const, query: "", area: "", documentType: "", startDate: "", endDate: "" } : gemerkt;
-  const [view, setView] = useState(saved.view);
+  const saved = initialFocusId ? { ...gemerkt, query: "", area: "", person: "", documentType: "", startDate: "", endDate: "" } : gemerkt;
+  // Plan HS 07.12.2026 (S1 Teil B): eine Seite – Neueste, Regal, Liste; die frühere Umschaltung Übersicht/Alle entfällt.
   const [query, setQuery] = useState(saved.query);
   const [area, setArea] = useState(saved.area);
+  const [person, setPerson] = useState(saved.person || "");
+  const { eigene, unterpunkte } = useEigeneBereiche();
+  const [unterpunktFenster, setUnterpunktFenster] = useState<{ bereich: string; u?: Unterpunkt } | null>(null);
+  const [bereichFenster, setBereichFenster] = useState(false);
   const [documentType, setDocumentType] = useState(saved.documentType);
   const [startDate, setStartDate] = useState(saved.startDate);
   const [endDate, setEndDate] = useState(saved.endDate);
   const [sort, setSort] = useState(saved.sort);
   const saveUi = navigation.saveUi;
   const items = useMemo(() => buildDocumentLibraryItems(documents, records, relations), [documents, records, relations]);
-  const areas = useMemo(() => [...new Set(items.map((item) => item.area))].sort((a, b) => a.localeCompare(b, "de")), [items]);
+  const areas = useMemo(() => [...new Set([...items.map((item) => item.area), ...eigene])].sort((a, b) => a.localeCompare(b, "de")), [items, eigene]);
   const documentTypes = useMemo(() => [...new Set(items.map((item) => item.documentType))].sort((a, b) => a.localeCompare(b, "de")), [items]);
-  const visible = useMemo(() => filterDocumentLibraryItems(items, { query, area, documentType, startDate, endDate, sort }), [items, query, area, documentType, startDate, endDate, sort]);
+  const visible = useMemo(() => regalFiltern(filterDocumentLibraryItems(items, { query, documentType, startDate, endDate, sort }), { area, person }, eigene), [items, query, area, person, documentType, startDate, endDate, sort, eigene]);
   // Seitenweise: 50 je Seite, „Weitere anzeigen“; die Zahl bleibt beim Zurück erhalten.
-  const [gezeigt, mehrZeigen] = useSeiten(visible.length, [query, area, documentType, startDate, endDate, sort].join("|"), saved.anzahl || LISTEN_SEITE);
-  useEffect(() => { saveUi("library", { view, query, area, documentType, startDate, endDate, sort, anzahl: Math.max(gezeigt, LISTEN_SEITE) }); }, [saveUi, view, query, area, documentType, startDate, endDate, sort, gezeigt]);
+  const [gezeigt, mehrZeigen] = useSeiten(visible.length, [query, area, person, documentType, startDate, endDate, sort].join("|"), saved.anzahl || LISTEN_SEITE);
+  useEffect(() => { saveUi("library", { view: "all", query, area, person, documentType, startDate, endDate, sort, anzahl: Math.max(gezeigt, LISTEN_SEITE) }); }, [saveUi, query, area, person, documentType, startDate, endDate, sort, gezeigt]);
   // Mehrfachauswahl (Punkt 6/7): dieselbe Auswahl-Leiste wie im Eingang; gewählt werden nur sichtbare eigene Dokumente.
   const [wahl, setWahl] = useState<Set<string>>(() => new Set());
   const waehlbar = useMemo(() => sammel ? visible.slice(0, gezeigt).filter((item) => lokaleIds.has(item.id)).map((item) => item.id) : [], [sammel, visible, gezeigt, lokaleIds]);
@@ -4403,7 +4435,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     if (!await askConfirm(`${gewaehlt.length} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} aus der Akte nehmen?\n\nNichts wird gelöscht: die ${gewaehlt.length === 1 ? "Datei wandert" : "Dateien wandern"} in den Ordner „Aussortiert“ und ${gewaehlt.length === 1 ? "steht" : "stehen"} unten unter „Aussortiert“ mit „Zurückholen“. Liegt ein Original im gemeinsamen Pro-Tresor, bleibt es dort an seinem Platz.`)) return;
     await fuehre("liste", async () => aussortierText(await sammel.aussortieren(gewaehlt), false));
   };
-  const leiste = sammel && view === "all" ? <><AuswahlLeiste name="Dokumente" gesamt={waehlbar.length} gewaehlt={gewaehlt.length} onAlle={(alle) => setWahl(alle ? new Set(waehlbar) : new Set())}
+  const leiste = sammel ? <><AuswahlLeiste name="Dokumente" gesamt={waehlbar.length} gewaehlt={gewaehlt.length} onAlle={(alle) => setWahl(alle ? new Set(waehlbar) : new Set())}
     aktionen={[
       { key: "bereich", label: "Bereich ändern", disabled: sammelLaeuft, onClick: () => { setSammelForm("bereich"); setSammelWert(""); setSammelMeldung(null); } },
       { key: "person", label: "Person zuordnen", disabled: sammelLaeuft || !personen.length, title: personen.length ? undefined : "Noch keine Person angelegt", onClick: () => { setSammelForm("person"); setSammelWert(""); setSammelMeldung(null); } },
@@ -4416,13 +4448,14 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       <button type="submit" className="button primary" disabled={!sammelWert || sammelLaeuft} data-sammel-speichern>{sammelLaeuft ? "Wird gespeichert …" : "✓ Speichern"}</button>
     </form>}
   </AuswahlLeiste>{sammelMeldung?.wo === "liste" && <p className={sammelMeldung.ok ? "notiz-gespeichert" : "form-error"} role="status" data-bibliothek-meldung>{sammelMeldung.text}</p>}</> : null;
-  const filterText = [area && `Bereich „${area}“`, documentType && `Art „${documentType}“`, query && `Suche „${query}“`, (startDate || endDate) && `Zeitraum ${startDate ? fmtDate(startDate) : "…"} bis ${endDate ? fmtDate(endDate) : "…"}`].filter(Boolean).join(" · ");
+  const personName = person ? (personen.find((p) => p.id === person) ? cockpitRecordLabel(personen.find((p) => p.id === person)!) : "Person") : "";
+  const filterText = [area && `Bereich „${area}“`, person && `Person „${personName}“`, documentType && `Art „${documentType}“`, query && `Suche „${query}“`, (startDate || endDate) && `Zeitraum ${startDate ? fmtDate(startDate) : "…"} bis ${endDate ? fmtDate(endDate) : "…"}`].filter(Boolean).join(" · ");
   const selected = initialFocusId ? items.find((item) => item.id === initialFocusId) || null : null;
   const fokusAussortiert = initialFocusId && !selected ? aussortiert.find((d) => d.id === initialFocusId) || null : null;
   useEffect(() => { if (!initialFocusId) return; const t = window.setTimeout(() => document.querySelector(selected ? "[data-bibliothek-treffer]" : "[data-bibliothek-fehlt]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 120); return () => window.clearTimeout(t); }, [initialFocusId, !!selected]);
-  const grouped = useMemo(() => areas.map((name) => ({ name, items: filterDocumentLibraryItems(items, { area: name, sort: "newest" }) })).filter((group) => group.items.length), [areas, items]);
-  const showAll = (next: Partial<{ area: string; documentType: string; startDate: string; endDate: string; query: string }> = {}) => {
-    setSammelMeldung(null); setArea(next.area ?? ""); setDocumentType(next.documentType ?? ""); setStartDate(next.startDate ?? ""); setEndDate(next.endDate ?? ""); setQuery(next.query ?? ""); setSort("newest"); setView("all"); window.scrollTo({ top: 0, behavior: "smooth" });
+  const showAll = (next: Partial<{ area: string; person: string; documentType: string; startDate: string; endDate: string; query: string }> = {}) => {
+    setSammelMeldung(null); setArea(next.area ?? ""); setPerson(next.person ?? ""); setDocumentType(next.documentType ?? ""); setStartDate(next.startDate ?? ""); setEndDate(next.endDate ?? ""); setQuery(next.query ?? ""); setSort("newest");
+    window.setTimeout(() => document.querySelector("[data-bibliothek-liste]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
   };
   const openItem = (item: DocumentLibraryItem) => item.protectedHealth ? onGo("health") : void onOpenDocument(item.id);
   const openReference = (reference: DocumentLibraryReference) => onGo(reference.sensitive ? "health" : reference.section as SectionId, reference.id);
@@ -4432,7 +4465,6 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     await fuehre("liste", async () => aussortierText(await sammel.aussortieren([id]), false));
   };
   const bearbeiten = (id: string) => {
-    if (view !== "all") showAll();
     setWahl(new Set([id])); setSammelForm("bereich"); setSammelWert(""); setSammelMeldung(null);
     window.setTimeout(() => document.querySelector("[data-sammel-form]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
   };
@@ -4441,19 +4473,27 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const liste = (eintraege: DocumentLibraryItem[], mitWahl = false) => <section className="library-zeilen" data-bibliothek-ansicht="zeilen">{eintraege.map((item) => zeile(item, mitWahl))}</section>;
   const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Cockpit, Vorgänge und „Was gibt’s Neues?“."/>
-    <section className="library-toolbar card"><div className="library-suche-block"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => { setQuery(value); setView("all"); }} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()}><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></section>
     {initialFocusId && !selected && <section className="card library-fehlt" data-bibliothek-fehlt>{fokusAussortiert ? <><strong>„{visibleDocumentTitle(fokusAussortiert)}“ ist aus der Akte genommen.</strong><p>Es steht unten unter „Aussortiert“ und lässt sich dort zurückholen.</p><button type="button" className="button secondary" onClick={() => document.getElementById("aussortiert")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Zu „Aussortiert“</button></> : <><strong>Dieses Dokument ist nicht in der Akte.</strong><p>{items.length ? "Der Eingang hatte es übernommen, in der Bibliothek steht es nicht (mehr) – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. Im Eingang lässt es sich neu ablegen oder die Zeile löschen." : "Die Akte zeigt gerade keine Dokumente – ist der Tresor verbunden und entsperrt?"}</p></>}</section>}
     {selected && <section className="library-selected" data-bibliothek-treffer={selected.id}><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}
-    {view === "overview" ? <>
-      <section className="section-heading"><div><span className="eyebrow dark">Zuletzt hinzugefügt oder bearbeitet</span><h2>Neueste Dokumente</h2></div><button className="text-link" onClick={() => showAll()}>Alle ansehen <ChevronRight size={17}/></button></section>
-      {items.length ? <>{liste(filterDocumentLibraryItems(items, { sort: "updated" }).slice(0, 8))}</> : <section className="card empty-state"><Archive size={34}/><strong>Noch keine erreichbaren Dokumente</strong><span>Verbinde den lokalen Tresor oder füge eine neue Unterlage hinzu. Es werden keine Beispieldokumente erfunden.</span><button className="button primary" onClick={onUpload}><Plus size={17}/> Unterlage hinzufügen</button></section>}
-      {grouped.length > 0 && <><section className="section-heading"><div><span className="eyebrow dark">Nur vorhandene Bestände</span><h2>Dokumentbereiche</h2></div></section><section className="library-area-grid">{grouped.map((group) => <button key={group.name} onClick={() => showAll({ area: group.name })}><DocumentLibraryAreaIcon area={group.name}/><span><strong>{group.name}</strong><small>{group.items.length} Dokument{group.items.length === 1 ? "" : "e"} · Alle ansehen</small></span><ChevronRight/></button>)}</section>{grouped.map((group) => <section className="library-area-section" key={`group-${group.name}`}><div className="section-heading"><div><span className="eyebrow dark">{group.name}</span><h2>Aktuelle Dokumente</h2></div><button className="text-link" onClick={() => showAll({ area: group.name })}>Alle ansehen <ChevronRight size={17}/></button></div>{liste(group.items.slice(0, 3))}</section>)}</>}
-    </> : <>
-      <section className="card library-filters"><div className="card-heading"><div><span className="eyebrow dark">Vollständige Dokumentansicht</span><span className="ui-heading-help"><h2>Alle ansehen</h2><InfoPopover label="Alle ansehen erklären" text={UI_HELP["Alle ansehen"]}/></span></div><button className="text-link" onClick={() => { setView("overview"); setQuery(""); setArea(""); setDocumentType(""); setStartDate(""); setEndDate(""); }}>Zur Bibliotheksübersicht</button></div><div className="library-filter-grid"><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label><label><span>Sortierung</span><select value={sort} onChange={(event) => setSort(event.target.value as DocumentLibrarySort)}><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="title">Titel A–Z</option><option value="area">Bereich</option><option value="updated">Zuletzt bearbeitet</option></select></label></div></section>
+    {/* Plan HS 07.12.2026 (S1 Teil B, Klaus „passt“): eine Seite – oben Neueste / gerade in Arbeit, dann das Regal, dann die Liste. */}
+    <NeuesteInArbeit eintraege={[...inArbeit, ...filterDocumentLibraryItems(items, { sort: "updated" }).filter((i) => Date.now() - new Date(i.updatedAt || i.date || 0).getTime() < 7 * 86400000).map((i): InArbeit => ({ id: i.id, titel: i.title, marke: `neu · ${i.updatedAt ? new Date(i.updatedAt).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : ""}`, art: "neu", onOpen: () => openItem(i) }))]} onAlle={() => showAll()}/>
+    {items.length || eigene.length ? <Regal items={items} records={records} relations={relations} eigene={eigene} unterpunkte={unterpunkte} aktionen={{
+      onFilter: (f) => showAll({ area: f.area, query: f.query, documentType: f.art, person: f.person }),
+      onOeffnen: (id) => { const item = items.find((i) => i.id === id); if (item) openItem(item); },
+      onTermine: () => onGo("reminders"),
+      onUnterpunkt: (bereich, u) => setUnterpunktFenster({ bereich, u }),
+      onBereichNeu: () => setBereichFenster(true),
+      onBereichEntfernen: (name) => void bereichEntfernenFragen(name, askConfirm),
+    }}/> : <section className="card empty-state"><Archive size={34}/><strong>Noch keine erreichbaren Dokumente</strong><span>Verbinde den lokalen Tresor oder füge eine neue Unterlage hinzu. Es werden keine Beispieldokumente erfunden.</span><button type="button" className="text-link" onClick={() => setBereichFenster(true)} data-bereich-neu><Plus size={15}/> Eigener Bereich</button></section>}
+    <div className="bibliothek-liste" data-bibliothek-liste>
+    <section className="library-toolbar card"><div className="library-suche-block"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => setQuery(value)} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()}><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></section>
+      <section className="card library-filters"><div className="card-heading"><div><span className="eyebrow dark">Liste mit Filtern</span><span className="ui-heading-help"><h2>Alle Unterlagen</h2><InfoPopover label="Alle ansehen erklären" text={UI_HELP["Alle ansehen"]}/></span></div></div><div className="library-filter-grid"><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label><label><span>Sortierung</span><select value={sort} onChange={(event) => setSort(event.target.value as DocumentLibrarySort)}><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="title">Titel A–Z</option><option value="area">Bereich</option><option value="updated">Zuletzt bearbeitet</option></select></label></div></section>
       <section className="news-result-heading"><div><span className="eyebrow dark">Gefilterter Bestand</span><h2>{visible.length} Dokument{visible.length === 1 ? "" : "e"}</h2></div><button className="badge neutral library-count-button" onClick={() => showAll()}>{visible.length} Datensätze anzeigen</button></section>
       {filterText && <p className="library-filter-active" data-filter-aktiv><span>Gefiltert nach {filterText}</span><button className="text-link" onClick={() => showAll()}>Filter aufheben</button></p>}
       {visible.length ? <>{leiste}{liste(visible.slice(0, gezeigt), true)}<WeitereAnzeigen gezeigt={gezeigt} gesamt={visible.length} onMehr={mehrZeigen}/></> : <section className="card empty-state"><Search size={34}/><strong>Keine passenden Dokumente gefunden</strong><span>Ändere Suche oder Filter. Die Bibliothek erfindet keine Treffer.</span><button className="button secondary" onClick={() => showAll()}>Filter zurücksetzen</button></section>}
-    </>}
+    </div>
+    {unterpunktFenster && <UnterpunktDialog bereich={unterpunktFenster.bereich} unterpunkt={unterpunktFenster.u} arten={documentTypes} personen={personen.map((p) => ({ id: p.id, name: cockpitRecordLabel(p) }))} onClose={() => setUnterpunktFenster(null)}/>}
+    {bereichFenster && <BereichDialog vorhanden={[...eigene, ...areas]} onClose={() => setBereichFenster(false)}/>}
     {(aussortiert.length > 0 || sammelMeldung?.wo === "aussortiert") && <section className="card library-aussortiert" id="aussortiert" data-aussortiert={aussortiert.length}><details open={sammelMeldung?.wo === "aussortiert" || undefined}><summary><strong>Aussortiert ({aussortiert.length})</strong><small>aus der Akte genommen, nicht gelöscht</small></summary>
       {sammel && <AuswahlLeiste name="aussortierte Dokumente" gesamt={aussortiert.length} gewaehlt={aussortiert.filter((d) => rausWahl.has(d.id)).length} onAlle={(alle) => setRausWahl(alle ? new Set(aussortiert.map((d) => d.id)) : new Set())}
         aktionen={[{ key: "zurueckholen", haupt: true, disabled: sammelLaeuft, label: sammelLaeuft ? "Wird zurückgeholt …" : "Zurückholen", onClick: () => { const ids = aussortiert.filter((d) => rausWahl.has(d.id)).map((d) => d.id); void fuehre("aussortiert", async () => aussortierText(await sammel.zurueckholen(ids), true)); } },
@@ -4828,7 +4868,7 @@ function InteractiveCockpit({ documents, localDocuments, records, relations, dec
 
     {contextSuggestions.length > 0 && <section className="card context-review-list" id="context-review"><div className="card-heading"><div><span className="eyebrow dark">Mögliche Zusammenhänge prüfen</span><span className="ui-heading-help"><h2>Dokumente, Tagebuch-Einträge und Vorgänge</h2><InfoPopover label="Dokumente, Tagebuch-Einträge und Vorgänge erklären" text={UI_HELP["Dokumente, Tagebuch-Einträge und Vorgänge"]}/></span></div><span className="badge warning">{contextSuggestions.length}</span></div>{contextSuggestions.slice(0, 6).map((suggestion) => <article key={suggestion.id}><div><span className="badge neutral">{suggestion.confidence}</span><strong>{suggestion.sourceLabel}</strong><small>Wahrscheinlich zugehörig: {suggestion.caseLabel}</small><details><summary>Warum diese Zuordnung?</summary><ul>{suggestion.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></details></div><div className="button-row"><button className="button primary" onClick={() => void onConfirmContext(suggestion.sourceType, suggestion.sourceId, suggestion.caseId, suggestion.reasons.join(", "))}>Verknüpfen</button><button className="button secondary" onClick={() => focus(suggestion.caseId)}>Vorgang öffnen</button><button className="button secondary" onClick={() => void onRejectContext(suggestion)}>Nicht verknüpfen</button></div></article>)}</section>}
 
-    <section className="section-heading"><div><span className="eyebrow dark">Zusammenhänge</span><h2>Offene Vorgänge und Objektakten</h2></div><button className="text-link" onClick={() => onGo("directory")}>Gesamtes Verzeichnis</button></section>
+    <section className="section-heading"><div><span className="eyebrow dark">Zusammenhänge</span><h2>Offene Vorgänge und Objektakten</h2></div><button className="text-link" onClick={() => onGo("documents")}>Dokumentenbibliothek</button></section>
     <section className="cockpit-context-grid">
       <article className="card cockpit-panel" id="cockpit-cases"><div className="card-heading"><div><span className="ui-heading-help"><h2>Offene Vorgänge</h2><InfoPopover label="Offene Vorgänge erklären" text={UI_HELP["Offene Vorgänge"]}/></span></div><span className="badge neutral">{snapshot.cases.length}</span></div>{snapshot.cases.length ? <div className="cockpit-case-list">{snapshot.cases.slice(0, 6).map((item) => <button key={item.id} onClick={() => item.sensitive ? onGo("health") : bearbeiten(item.id)} data-cockpit-eintrag={item.id}><span><strong>{item.title}</strong><small>Status: {item.status} · zuletzt {new Intl.DateTimeFormat("de-DE").format(new Date(item.updatedAt))}</small><small>{item.nextTask ? `Nächste Aufgabe: ${item.nextTask.title}` : item.nextDeadline ? `Nächste Frist: ${item.nextDeadline.title}` : "Keine nächste Aufgabe oder Frist gespeichert"}</small></span><ChevronRight/></button>)}</div> : <div className="empty-state compact-empty"><Folder size={28}/><strong>Keine offenen Vorgänge gespeichert</strong><span>Es wird kein Aktenbestand vermutet.</span></div>}</article>
       <article className="card cockpit-panel" id="cockpit-objects"><div className="card-heading"><div><span className="ui-heading-help"><h2>Objektakten</h2><InfoPopover label="Objektakten erklären" text={UI_HELP["Objektakten"]}/></span></div><span className="badge neutral">{snapshot.objects.length}</span></div>{snapshot.objects.length ? <div className="cockpit-object-list">{snapshot.objects.slice(0, 6).map((item) => <button key={item.id} onClick={() => item.sensitive ? onGo("health") : bearbeiten(item.id)} data-cockpit-eintrag={item.id}><span><strong>{item.title}</strong><small>{item.objectType} · {item.caseCount} Vorgänge · {item.documentCount} Dokumente</small><small>{item.taskCount} Aufgaben · {item.deadlineCount} Fristen · {item.costCount} Kosten · {item.warrantyCount} Garantien</small></span><ChevronRight/></button>)}</div> : <div className="empty-state compact-empty"><Archive size={28}/><strong>Noch keine Objektakte angelegt</strong><span>Vorbereitete Lebensbereiche bleiben weiterhin erreichbar.</span></div>}</article>

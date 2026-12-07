@@ -91,11 +91,11 @@ try {
     await footer(page, "Dokumentenbibliothek");
     return ok;
   });
-  await step("Bibliothek: Lebensbereichs-Kachel (z. B. „HAUS & WOHNUNG“) filtert", async () => {
-    await page.locator("button", { hasText: "Zur Bibliotheksübersicht" }).click().catch(() => {});
-    await page.locator("button", { hasText: /Haus & Wohnung/i }).first().click();
-    await page.waitForTimeout(300);
-    return (await page.locator(".library-count-button").count()) === 1;
+  // Plan HS 07.12.2026 (S1 Teil B): die Bereichs-Kacheln sind die Kästen des Regals; „alle n ›“ filtert die Liste darunter.
+  await step("Bibliothek: Regal-Kasten „Haus & Wohnung“ – „alle n ›“ filtert die Liste", async () => {
+    await page.locator('[data-regal-alle="Haus & Wohnung"]').click();
+    await page.waitForTimeout(400);
+    return (await page.locator("[data-filter-aktiv]").innerText()).includes("Haus & Wohnung") && (await page.locator(".library-count-button").count()) === 1;
   });
 
   // ---------- Ablage-Dialog („Neue Unterlage“) ----------

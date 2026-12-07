@@ -22,3 +22,10 @@ export function mitEigenen(liste: string[], feld: EigeneWahlFeld): string[] {
   const seen = new Set(liste.map((v) => v.toLocaleLowerCase("de")));
   return [...liste, ...eigeneWahl(feld).filter((v) => { const k = v.toLocaleLowerCase("de"); if (seen.has(k)) return false; seen.add(k); return true; })];
 }
+/** Eigenen Eintrag wieder entfernen (Plan HS 07.12.2026, S1 Teil B: eigener Bereich entfernt – die Unterlagen bleiben). */
+export function eigeneWahlEntfernen(feld: EigeneWahlFeld, name: string) {
+  const s = lesen(); const k = name.toLocaleLowerCase("de");
+  s[feld] = s[feld].filter((v) => v.toLocaleLowerCase("de") !== k);
+  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(s)); } catch { /* nur in dieser Sitzung */ }
+  try { window.dispatchEvent(new CustomEvent(EIGENE_WAHL_EREIGNIS)); } catch { /* ohne Fenster */ }
+}
