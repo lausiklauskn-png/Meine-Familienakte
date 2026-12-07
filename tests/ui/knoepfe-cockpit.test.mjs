@@ -48,7 +48,7 @@ try {
     if (!(await assist.count())) return `nur ${n} Dossier-Knöpfe, kein „Vorgang klären“`;
     await assist.click(); await page.waitForTimeout(400);
     const feld = await page.locator("[data-ki-wunsch]").first().inputValue().catch(() => "");
-    const ok = (await page.locator(".ki-dialog").count()) > 0 && /^Vorgang „/.test(feld) && (await page.locator(".breadcrumb").innerText()).includes("Cockpit");
+    const ok = (await page.locator(".ki-dialog").count()) > 0 && /^Vorgang „/.test(feld) && (await page.locator(".breadcrumb").innerText()).includes("Vorgänge");
     await schliesseDialoge(page);
     await footer(page, "Cockpit"); // wie der frühere Schritt: frisches Cockpit für die nächsten Schritte
     return ok ? feld.slice(0, 60) : false;
