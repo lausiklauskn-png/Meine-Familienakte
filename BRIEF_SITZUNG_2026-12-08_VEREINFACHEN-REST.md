@@ -26,3 +26,9 @@ E-Mail schreiben wartet bis 90 s. W2 „Arbeitsübersicht öffnen“ gibt es nic
 7. **Wege-Prüfung als Probe:** jedes Ziel (Postfach, Eingang, Backup, Kalender, Tagebuch, ✦, Ablegen) von der Startseite in höchstens zwei
    Tipps; ein Knopf öffnet genau den Kasten. Eine UI-Probe, die das für alle Ziele zählt (Handy und Tablet), damit es nicht wieder wächst.
 8. Plan-Liste abhaken (mit Fassung), damit sichtbar ist, was erledigt ist.
+
+## Entschieden (Klaus 07.12.2026, abends)
+9. **Beispiele nur noch in der Demo.** In der echten Akte gibt es keine Beispiele mehr – auch keinen Knopf „+ Bsp.-Akten“ außerhalb der Demo.
+   Wer Beispiele sehen will, startet die Demo (Hilfe › Demo). Vorhandene Beispiele in echten Akten beim nächsten Start einmal herausnehmen
+   (nur Einträge mit Beispiel-Herkunft, nie Eigenes; Grundlage „− Bsp.-Akten“ aus 2.28.104). Hilfe, Landkarte und `app/bsp-ecke.tsx`
+   entsprechend anpassen. Probe + Gegenprobe.
