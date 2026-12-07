@@ -10,7 +10,10 @@ import { InfoPopover } from "./ui-controls";
 const ERKLAERUNG = "Verbindet einen vorhandenen Tresor von Workflow PDF Pro, Private Brain Pro oder BookLedgerPro. Der Ordner kann im Gerät, auf SD-Karte, USB oder in einem freigegebenen Laufwerk liegen, soweit das Betriebssystem ihn freigibt. Aktenregister und kleine Arbeitsstände bleiben im bisherigen Aktenordner. Vorhandene Dateien werden nicht automatisch verschoben. Backup und Export enthalten lesbare Originale im ausdrücklich gewählten Sicherungsordner.";
 
 /** Kleines eigenes Modul: bestehender Aktenbestand und nativer Pro-Anschluss bleiben unterscheidbar. */
-export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente }: { aktenHandle?: FileSystemDirectoryHandle | null; onChange?: () => void; onDokumente?: () => void }) {
+/** Sicherung einfach (Klaus 04.12.2026): auf „Tresor & Backup“ zeigt der Tresor nur Ort, Zustand und Sperren („kurz“); Kennung,
+ *  „Anderen Speicher wählen“ (= Arbeitsplatz umziehen, mit Warnsatz) und „Neue Originale wieder im bisherigen Aktenordner“ stehen unter
+ *  „Mehr Möglichkeiten“ („mehr“); die Zusammenarbeit mit den Pro-Apps unter Einstellungen › Pro-Apps („proapps“). Ohne `teil`: alles. */
+export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, teil }: { aktenHandle?: FileSystemDirectoryHandle | null; onChange?: () => void; onDokumente?: () => void; teil?: "kurz" | "mehr" | "proapps" }) {
   const resolveActivity = useResolveActivity();
   const [stand, setStand] = useState<ProTresorZustand>({ status: "getrennt" });
   const [busy, setBusy] = useState(false);
@@ -47,7 +50,8 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente }
     lesen();
     const sichtbar = () => { if (document.visibilityState === "visible") lesen(); };
     document.addEventListener("visibilitychange", sichtbar);
-    return () => { lebt = false; document.removeEventListener("visibilitychange", sichtbar); };
+    window.addEventListener("familienakte:pro-tresor", lesen);
+    return () => { lebt = false; document.removeEventListener("visibilitychange", sichtbar); window.removeEventListener("familienakte:pro-tresor", lesen); };
   }, [verfuegbar]);
   if (!verfuegbar && !ziel) return null;
   async function zielAendern(id: string | null) {
@@ -97,6 +101,24 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente }
   const statusText = stand.status === "nicht_erreichbar" && stand.code === "FA_TRESOR_FREMDE_KENNUNG" ? proTresorMeldung(stand.code)
     : stand.status === "nicht_erreichbar" && stand.code === "FA_TRESOR_UMGEZOGEN" ? proTresorMeldung(stand.code) : text[stand.status];
   const empfehlen = Boolean(aktenHandle && stand.status === "offen" && stand.id && ziel !== stand.id);
+  if (teil === "proapps") return <section className="card" data-pro-tresor-proapps><h3>Zusammenarbeit mit Pro-Apps</h3><ProVerbundAnschluss stand={stand}/></section>;
+  if (teil === "mehr") {
+    if (!stand.id && !(aktenHandle && ziel)) return null;
+    return <section className="card" data-pro-tresor-arbeitsplatz>
+      <span className="ui-heading-help"><h3>Arbeitsplatz (Pro-Tresor)</h3><InfoPopover label="Arbeitsplatz erklären" text={ERKLAERUNG}/></span>
+      {meldung && <p role={abgebrochen ? "status" : "alert"} className={abgebrochen ? "pro-tresor-hinweis" : "pro-tresor-meldung"} data-pro-tresor-meldung>{meldung}</p>}
+      {bestaetigung && <p role="status" data-pro-tresor-bestaetigung>{bestaetigung}</p>}
+      {stand.id && <p data-tresor-kennung>Tresorkennung: {stand.id}</p>}
+      {ziel && ziel !== stand.id && <p>Neue Originale gehen in den Pro-Tresor {ziel}.</p>}
+      {stand.id && <p>Die App merkt sich diesen Ort; nach einem Neustart wird höchstens das Passwort gefragt. Im Hauptordner liegt LIES-MICH.txt.</p>}
+      {verfuegbar && stand.id && <><p className="fine-print" data-arbeitsplatz-warnung>Achtung: ein anderer Speicher heißt, die Akte arbeitet künftig dort. Vorhandene Originale bleiben, wo sie sind.</p>
+        <div className="button-row">{einrichtenMoeglich
+          ? <button className="button secondary" type="button" data-pro-tresor-einrichten disabled={busy} onClick={() => void ausfuehren("einrichten")}>Anderen Speicher wählen …</button>
+          : <button className="button secondary" type="button" data-pro-tresor-verbinden disabled={busy} onClick={() => void ausfuehren("verbinden")}>Anderen Pro-Tresor wählen …</button>}</div></>}
+      {aktenHandle && ziel && <button className="button secondary" type="button" disabled={busy} onClick={() => void zielAendern(null)}>Neue Originale wieder im bisherigen Aktenordner ablegen</button>}
+    </section>;
+  }
+  const kurz = teil === "kurz";
   return <section className="card" data-pro-tresor>
     <span className="ui-heading-help"><h3>Gemeinsamer Pro-Tresor</h3><InfoPopover label="Gemeinsamer Pro-Tresor erklären" text={ERKLAERUNG} mehr={<ProTresorWoLiegtWas open stand={verfuegbar ? stand : undefined} zahlen={zahlen} onDokumente={onDokumente}/>}/></span>
     <p role="status" data-pro-tresor-status><span data-pro-tresor-zustand>{statusText}</span>{stand.ort && stand.status !== "getrennt" && <span className="pro-tresor-ort" style={{ overflowWrap: "anywhere" }}> · {stand.ort}</span>}</p>
@@ -110,7 +132,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente }
     <p data-pro-ablage data-tresor-id={ziel || undefined}>{ziel ? (ziel === stand.id ? "Neue Originale: verschlüsselt im Tresor." : "Neue Originale: verschlüsselt in einem anderen Pro-Tresor (siehe „Mehr“).") : "Neue Originale: im bisherigen Aktenordner."}</p>
     {ziel && (!verfuegbar || stand.id !== ziel || stand.status !== "offen") && <p>Für neue Originale und vorhandene Pro-Dateien bitte den zugeordneten Pro-Tresor in der Android- oder Windows-App verbinden und entsperren. Ohne ihn wird kein Ersatzbestand angelegt.</p>}
     {verfuegbar && <div className="button-row">
-      {einrichtenMoeglich
+      {kurz && stand.id ? null : einrichtenMoeglich
         ? <button className={stand.id ? "button secondary" : "button primary"} type="button" data-pro-tresor-einrichten disabled={busy} onClick={() => void ausfuehren("einrichten")}>{stand.id ? "Anderen Speicher wählen …" : "Tresor einrichten – nur Speicher wählen …"}</button>
         : <button className="button secondary" type="button" data-pro-tresor-verbinden disabled={busy} onClick={() => void ausfuehren("verbinden")}>{stand.id ? "Anderen Pro-Tresor wählen …" : "Vorhandenen Pro-Tresor verbinden …"}</button>}
       {stand.status === "gesperrt" && <button className="button primary" type="button" disabled={busy} onClick={() => void ausfuehren("entsperren")}>Pro-Tresor entsperren …</button>}
@@ -125,14 +147,14 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente }
       <InfoPopover label="Umzug in den Tresor erklären" text={"Ein Gerät, ein Arbeitsplatz: die Akte arbeitet im Tresor (Ordner „Familienakte“).\n• Jedes Original wird kopiert, zurückgelesen und per Prüfsumme bestätigt.\n• Erst danach stellt die Akte um; was nicht geprüft kopiert werden konnte, bleibt am alten Ort.\n• Die alten Dateien bleiben im bisherigen Aktenordner, bis du sie selbst löschst.\n• Schutz vor Verlust gibt das Backup auf einem anderen Datenträger."}/>
     </p>}
     {/* Klaus 10.11.: Technisches und Seltenes hinter „Mehr“ – die Kennung ist kein Schlüssel, gehört aber nicht in jeden Bildschirmfoto. */}
-    {(stand.id || (aktenHandle && ziel)) && <details className="pro-tresor-mehr" data-pro-tresor-mehr>
+    {!kurz && (stand.id || (aktenHandle && ziel)) && <details className="pro-tresor-mehr" data-pro-tresor-mehr>
       <summary>Mehr</summary>
       {stand.id && <p data-tresor-kennung>Tresorkennung: {stand.id}</p>}
       {ziel && ziel !== stand.id && <p>Neue Originale gehen in den Pro-Tresor {ziel}.</p>}
       {stand.id && <p>Die App merkt sich diesen Ort; nach einem Neustart wird höchstens das Passwort gefragt. Im Hauptordner liegt LIES-MICH.txt.</p>}
       {aktenHandle && ziel && <button className="button secondary" type="button" disabled={busy} onClick={() => void zielAendern(null)}>Neue Originale wieder im bisherigen Aktenordner ablegen</button>}
     </details>}
-    <ProVerbundAnschluss stand={stand}/>
+    {!kurz && <ProVerbundAnschluss stand={stand}/>}
     {einrichtenMoeglich && !stand.id && <p className="fine-print ui-heading-help" data-pro-tresor-einrichten-hinweis>Nur den Speicher wählen – die App findet „Family-Projekt“ oder legt ihn an.<InfoPopover label="Wo arbeitest du erklären" text={"Wo arbeitest du auf diesem Gerät? Gerät oder SD-Karte.\n• Die App findet den gemeinsamen Tresor am Inhalt (tresorordner.json) oder legt ihn an.\n• Darin hat jede Pro-App ihren eigenen Unterordner; die Familienakte schreibt nur in „Familienakte“.\n• Alle Pro-Apps nutzen denselben Tresor."}/></p>}
   </section>;
 }

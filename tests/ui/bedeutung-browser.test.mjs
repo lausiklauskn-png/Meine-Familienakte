@@ -22,7 +22,7 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   await internetAn(page);
   const panel = page.locator(".private-meaning");
-  const offen = async () => { await footer(page, "Suche").catch(() => {}); if (!(await panel.count())) await footer(page, "Tresor & Backup"); await panel.waitFor(); const k = panel.locator("button", { hasText: "Gerät, Modelle und Suchindex" }); if (await k.count()) await k.click(); };
+  const offen = async () => { await footer(page, "Suche").catch(() => {}); if (!(await panel.count())) await footer(page, "Einstellungen"); await panel.waitFor(); const k = panel.locator("button", { hasText: "Gerät, Modelle und Suchindex" }); if (await k.count()) await k.click(); };
 
   await step("Web-App: Modellablage im Browser angeboten (nicht mehr „nur Android/Windows“), Stufen wählbar", async () => {
     await offen();

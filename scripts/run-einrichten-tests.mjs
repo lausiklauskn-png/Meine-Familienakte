@@ -26,4 +26,8 @@ assert.equal(k.beimSchliessenFragen({ backupNoetig: true, auto: false, heuteNich
 assert.equal(k.beimSchliessenFragen({ backupNoetig: true, auto: true, heuteNicht: false }), false);
 assert.equal(k.beimSchliessenFragen({ backupNoetig: true, auto: false, heuteNicht: true }), false);
 gruen("Beim Schließen fragen nur bei Änderung und ohne Auto-Backup");
+// Sicherung einfach (04.12.2026): ein Sicherungsfehler färbt die Pille „Backup“ rot, auch wenn gerade gesichert wurde.
+assert.equal(k.schritte({ ...e, backupNoetig: false, backupFehler: true }).find((x) => x.id === "backup").stand, "rot");
+assert.equal(k.schritte({ ...e, backupNoetig: false }).find((x) => x.id === "backup").stand, "gruen");
+gruen("Sicherungsfehler macht „Backup“ rot (Gegenprobe ohne Fehler grün)");
 console.log(`Einrichten: ${n} grün`);

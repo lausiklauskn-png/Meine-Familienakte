@@ -17,7 +17,7 @@ export function plattform(): "android" | "windows" | "web" {
   if ("__TAURI__" in window || c?.getPlatform?.() === "windows") return "windows";
   return "web";
 }
-const internetAus = () => { const b = (window as unknown as { PBNetwork?: { ready: boolean; offline: boolean } }).PBNetwork; return !b || !b.ready || b.offline; };
+const internetAus = () => { const b = (window as unknown as { PBNetwork?: { ready: boolean; offline: boolean } }).PBNetwork; return !!b && (!b.ready || b.offline); };
 
 /** Öffentliche Kennungen; eine Seite kann sie zum Vorführen oder Prüfen ergänzen (window.FamilienakteKalenderKonten). */
 function konten() {

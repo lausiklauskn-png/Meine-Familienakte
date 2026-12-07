@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.102: Sicherung einfach – eine Karte „Deine Akte ist sicher“, „Mehr Möglichkeiten“, „Beheben“ an roten Meldungen, Seite „Einstellungen“.
   // 2.28.101: Auto-Backup-Fehler – eine Meldung mit Knopf „Ordner neu wählen“, „Anderen Ort wählen …“ an der Karte vorn, Satz wohin.
   // 2.28.100: Kalender – „Tag (n)“ bleibt, Tag greift beständig (zweiter Tipp, Balken, 2 Wochen); doppelte Kennungen getrennt, Zähler je Art nach dem Backup einlesen.
   // 2.28.99: Ein Eingabefenster am Kalender (Erinnerung · Tagebuch · Notiz, Art statt Schlüsselwort); ein Arbeitsplatz (Umzug in den Tresor, Backup-Ordner fest).

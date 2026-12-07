@@ -5,15 +5,20 @@
  *  Danach von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und auf Knopf. Jede Sicherung ist eine gewöhnliche
  *  Backup mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) bleiben zwei. Schlüssel und Ort merkt sich nur dieses Gerät. */
-import { BEHALTEN, MARKE_DATEI, aufraeumen, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
+import { BEHALTEN, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, gleicherDatentraeger, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
-import { folderPickerSupported, getVaultSummary, readLocalVaultData, sicherungNachpruefen, writeFullFamilyBackup } from "./local-vault";
+import { folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungNachpruefen, writeFullFamilyBackup } from "./local-vault";
 import { NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
 import { festerBackupOrdner } from "../lib/backup-ordner";
 import { laufwerkKopfLesen, laufwerkMerken, laufwerkOeffnen, laufwerkTx, laufwerkVergessen, laufwerkVorbereiten, ortMerken, type GemerktesLaufwerk } from "./laufwerk";
 import { programmBeilegen } from "./sicherung-programm";
 import { idbRootDirectory, idbStorageSupported } from "./idb-directory";
 import { demoActive, workspaceName } from "../lib/demo-workspace";
+import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
+
+/** Sicherung einfach (Klaus 04.12.2026): ein Backup gehört auf einen anderen Datenträger als die Akte. */
+export class GleicherSpeicher extends Error { constructor() { super(GLEICHER_SPEICHER); this.name = "GleicherSpeicher"; } }
+async function proTresorOrt(): Promise<string | null> { try { return proTresorVerfuegbar() ? (await proTresor.zustand()).ort || null : null; } catch { return null; } }
 
 export type Modus = "sichern" | "synchron";
 export type ZweiterOrt = {
@@ -68,7 +73,10 @@ export async function zweiterOrtEinrichten(a: { handle: FileSystemDirectoryHandl
     kopf = t.kopf; notfall = t.notfall;
     schluessel = await schluesselExportieren(await tresorOeffnen(t.kopf, { passwort: a.passwort! }, true));
   }
-  const ort = await ortMerken(a.handle, HANDLE); sitzungsHandle = istNativerOrdner(a.handle) ? null : a.handle;
+  if (await istProTresorOrdner(a.handle)) throw new GleicherSpeicher();
+  const ort = await ortMerken(a.handle, HANDLE);
+  if (gleicherDatentraeger(ort, await proTresorOrt())) throw new GleicherSpeicher();
+  sitzungsHandle = istNativerOrdner(a.handle) ? null : a.handle;
   const z: ZweiterOrt = { kennung, name: a.handle.name, ort, angelegt: new Date().toISOString(), verschluesselt, modus: a.modus, kopf, schluessel,
     laufwerkKennung: null, letzte: null, letzteGelungen: null, geraet: alt?.geraet || null, fest: true };
   let synchronHinweis = "";
@@ -201,7 +209,11 @@ export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVers
   const summary = await getVaultSummary(akte);
   const daten = await readLocalVaultData(akte);
   const fp = fingerabdruck({ ...summary, recordCount: daten.records.length });
-  if (o.auto && !jetztFaellig({ letzte: z.letzte, letzteGelungen: z.letzteGelungen, fingerabdruck: fp, hatDaten: daten.documents.length + daten.records.length > 0, jetzt: Date.now() })) return null;
+  // Sicherung einfach (04.12.2026): war der Speicher nicht eingesteckt, wird nur leise nachgesehen – steckt er wieder, sichert die App gleich
+  // (nicht erst einen Tag später); fehlt er weiter, bleibt alles still (die Karte zeigt den ruhigen Hinweis, rot erst nach 7 Tagen).
+  let wiederDa = false;
+  if (o.auto && z.letzte && !z.letzte.ok && z.letzte.nichtErreichbar) { if (!(await ortOeffnen(z, false).catch(() => null))) return null; wiederDa = true; }
+  if (o.auto && !jetztFaellig({ letzte: z.letzte, letzteGelungen: z.letzteGelungen, fingerabdruck: fp, hatDaten: daten.documents.length + daten.records.length > 0, jetzt: Date.now(), abstand: wiederDa ? 0 : undefined })) return null;
   laeuft = true;
   try {
     const schluessel = z.verschluesselt && z.schluessel ? await schluesselImportieren(z.schluessel) : null;
@@ -213,7 +225,7 @@ export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVers
     const geraet: LaufErgebnis["geraet"] = go ? await sicherungAn("geraet", go, z, akte, appVersion, schluessel, o.ohne) : { ok: false, entfernt: 0, grund: "Kein App-Speicher für Sicherungen auf diesem Gerät." };
     const jetzt = new Date().toISOString();
     const aktuell = (await zweiterOrtLesen()) || z;
-    const letzte: Letzte = { zeit: jetzt, ordner: zweit.ordner || "", ok: zweit.ok, grund: zweit.grund, fingerabdruck: fp };
+    const letzte: Letzte = { zeit: jetzt, ordner: zweit.ordner || "", ok: zweit.ok, grund: zweit.grund, fingerabdruck: fp, ...(zweit.nichtErreichbar ? { nichtErreichbar: true } : {}) };
     await merken({ ...aktuell, letzte, letzteGelungen: zweit.ok ? letzte : aktuell.letzteGelungen, geraet: { letzte: { zeit: jetzt, ordner: geraet.ordner || "", ok: geraet.ok, grund: geraet.grund, fingerabdruck: fp } } });
     window.dispatchEvent(new Event("familienakte:zweiter-ort"));
     return { zweit, geraet };

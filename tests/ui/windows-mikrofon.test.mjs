@@ -26,7 +26,7 @@ try {
     const errors = collectErrors(page);
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
     const karte = page.locator("[data-spracherkennung]");
-    await footer(page, "Tresor & Backup"); await karte.waitFor();
+    await footer(page, "Einstellungen"); await karte.waitFor();
     if (windows) {
       await step("Windows: erster Weg heißt „Windows“, Rat zu „Auf dem Gerät“", async () => {
         const chip = (await karte.locator('[data-sr-weg="google"]').innerText()).trim();
