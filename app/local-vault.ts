@@ -4227,7 +4227,7 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
  * Eine erkannte Frist bestätigen (Bausitzung S4): erst danach gilt sie als Frist. Mit `datum` wird zugleich der Tag gesetzt
  * (der Nutzer hat bei „bitte gegenlesen“ einen der beiden Werte oder einen eigenen gewählt); die Erinnerungen ziehen mit.
  */
-export async function fristBestaetigen(handle: FileSystemDirectoryHandle, id: string, datum?: string | null) {
+export async function fristBestaetigen(handle: FileSystemDirectoryHandle, id: string, datum?: string | null, kalenderEintragen?: boolean) {
   if (datum && !/^\d{4}-\d{2}-\d{2}$/.test(datum)) throw new Error("Bitte ein gültiges Datum wählen.");
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   return beiKonfliktErneut(async () => {
@@ -4244,6 +4244,8 @@ export async function fristBestaetigen(handle: FileSystemDirectoryHandle, id: st
       if (alt && Array.isArray(d.erinnerungen)) d.erinnerungen = erinnerungenVerschieben(d.erinnerungen, tageZwischen(alt, datum));
     }
     d.fristPruefung = { ...p, stand: "bestaetigt", bestaetigtAm: now };
+    // nach „Stimmt“ sofort feste Frist: ist ein Kalender verbunden, geht sie hinaus (vorher nie, siehe soll() in lib/kalender.ts)
+    if (kalenderEintragen && d.kalenderEintragen === undefined) d.kalenderEintragen = true;
     record.updatedAt = now;
     index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist bestätigt", recordId: record.id, details: `${record.id} wurde vom Nutzer bestätigt${datum && datum !== alt ? ` (Tag geändert von ${alt} auf ${datum})` : ""}.` });
     await writeIndex(handle, index);

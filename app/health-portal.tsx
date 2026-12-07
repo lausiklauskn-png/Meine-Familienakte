@@ -54,8 +54,8 @@ import { askConfirm } from "./page-dialogs";
 import { festerBackupOrdner, SPEICHER_HINWEIS, sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, zielAnzeige, type Sicherungsziel } from "./sicherungsziel";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { briefkopfAusText, heuteOrt, quelleName, sammelDaten, sammelLage } from "./sammel-ablage";
-import { FRIST_ART_NAME, FRIST_WEG_NAME, fristArtFuer, fristenLesen, fristenOhneBlick, fristPruefung, fristVorlauf, fristTitel, type FristBefund, type FristPruefung } from "@/lib/fristen-sicher";
-import { FristenBestaetigen } from "./fristen-bestaetigen";
+import { erkanntStand, FRIST_ART_NAME, FRIST_WEG_NAME, fristArtFuer, fristenLesen, fristenOhneBlick, fristPruefung, fristVorlauf, fristTitel, type FristBefund, type FristPruefung } from "@/lib/fristen-sicher";
+import { ErkanntMarke, FristenBestaetigen } from "./fristen-bestaetigen";
 import { useEingang } from "./use-eingang";
 import { usePortalNavigation, type NavigationsZusatz, type PortalNavigation } from "./use-portal-navigation";
 import { gleichZumZiel, hierZumZiel, type GehMitZiel } from "./sprung";
@@ -5020,10 +5020,10 @@ function ReminderCenter({ vaultHandle, records, relations, documents = [], focus
   const renderItem = (item: ReturnType<typeof buildScheduleItems>[number]) => { const famRec = records.find((x) => x.id === item.id); const famWer = famRec ? personenVon(famRec, relations) : []; const belegt = !!famRec && nurBelegt(famRec, relations, ich); const famStand = famRec && (famRec.recordType === "deadline" || famRec.recordType === "task") ? terminStand(famRec) : "fest"; const famNamen = famWer.map((p) => famPersonen.find((x) => x.id === p)?.name.split(" ")[0]).filter(Boolean).join(", ");
     if (belegt) item = { ...item, title: "belegt", notes: null, links: [] } as typeof item;
     const auf = aufIds.has(item.id); const art = item.recordType === "deadline" ? "Frist" : item.recordType === "task" ? "Aufgabe" : "Erinnerung"; const uhr = terminZeit(records, item.id).replace(/^, /, "").replace(/ Uhr$/, "");
-    return <article className={`schedule-item schedule-flach schedule-${item.displayStatus}${auf ? " offen" : ""}${famStand === "vorläufig" ? " fam-vorlaeufig" : famStand === "abgelehnt" ? " fam-abgelehnt" : ""}`} key={item.id} id={`termin-${item.id}`} data-fam-stand={famStand} {...(famWer.length ? { "data-fam-farbe": "", style: { ["--fam-farbe" as string]: personFarbe(famIds, famWer[0]) } } : {})}><BspEcke id={item.id}/>
+    return <article className={`schedule-item schedule-flach schedule-${item.displayStatus}${auf ? " offen" : ""}${famStand === "vorläufig" ? " fam-vorlaeufig" : famStand === "abgelehnt" ? " fam-abgelehnt" : ""}${famRec && erkanntStand(famRec.data) ? ` schedule-erkannt schedule-erkannt-${erkanntStand(famRec.data)}` : ""}`} key={item.id} id={`termin-${item.id}`} data-fam-stand={famStand} {...(famWer.length ? { "data-fam-farbe": "", style: { ["--fam-farbe" as string]: personFarbe(famIds, famWer[0]) } } : {})}><BspEcke id={item.id}/>
     <div className="fz-kopf fz-voll">
       <span className="mk-zeit">{item.date ? zeilenDatum(item.date.slice(0, 10)) : "–"}{uhr && <small>{uhr}</small>}</span>
-      <span className="mk-text"><strong><FlachText text={item.title} ganz={auf}/></strong><small>{[famNamen, famStand !== "fest" ? famStand : "", scheduleStatusLabels[item.displayStatus], arbeitsStand[item.status], art, belegt ? "" : terminGlockeKurz(records, item.id)].filter(Boolean).join(" · ")}</small></span>
+      <span className="mk-text"><strong>{famRec && erkanntStand(famRec.data) ? "? " : ""}<FlachText text={item.title} ganz={auf}/></strong>{famRec && !belegt && <ErkanntMarke record={famRec}/>}<small>{[famNamen, famStand !== "fest" ? famStand : "", scheduleStatusLabels[item.displayStatus], arbeitsStand[item.status], art, belegt ? "" : terminGlockeKurz(records, item.id)].filter(Boolean).join(" · ")}</small></span>
       <KnopfLeiste titel={item.title}>
         {item.displayStatus !== "done" && <button type="button" className="icon-button" disabled={busy} onClick={() => changeStatus(item.id, "erledigt")} aria-label={`„${item.title}“ als erledigt markieren`} title="Als erledigt markieren" data-termin-erledigt={item.id}><Check size={18}/></button>}
         {vaultHandle && <StiftKnopf titel={item.title} disabled={busy} onClick={() => setTerminId(item.id)} data-termin-aendern={item.id}/>}

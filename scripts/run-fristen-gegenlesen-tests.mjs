@@ -7,6 +7,9 @@ import { readFileSync } from "node:fs";
 import { fristenGegenlesen, briefdatumLesen, plusMonate, feiertage, keinWerktag, werktagDavor } from "../lib/fristen-gegenlesen.ts";
 import { fristAbgleichen, fristVorlauf, fristenOhneBlick, fristenZuBestaetigen, fristPruefung, fristenLesen } from "../lib/fristen-sicher.ts";
 import { kernFrist } from "../lib/sortier-vorschlag.ts";
+import { soll as kalenderSoll } from "../lib/kalender.ts";
+import { glockenZeiten } from "../lib/glocke.ts";
+import { erkanntStand } from "../lib/fristen-sicher.ts";
 
 let count = 0;
 const test = (name, fn) => { fn(); count++; console.log(`🟢 ${name}`); };
@@ -206,6 +209,19 @@ test("Zahl für den Startkasten: nur offene, erkannte Fristen", () => {
   ];
   assert.equal(fristenZuBestaetigen(records), 2);
   assert.equal(bestaetigt.fristPruefung.bestaetigtAm, "t"); assert.equal(erkannt.fristPruefung.bestaetigtAm, undefined);
+});
+
+test("Erkannte Frist: nicht in den verbundenen Kalender, Glocke erinnert ans Bestätigen; nach Bestätigung wie jede Frist", () => {
+  const b = fristenLesen(STAPEL[0][1], { datum: "2027-02-24" }, "ki");
+  const rec = (stand) => ({ id: "FRIST-1", recordType: "deadline", status: "offen", createdAt: "x", updatedAt: "x", source: "x", notes: null,
+    data: { title: "Frist: Stadtwerke", dueAt: "2030-02-17", kalenderEintragen: true, erinnerungen: ["1d"], fristPruefung: fristPruefung(b, stand, "t") } });
+  const erkannt = rec("erkannt"), fest = rec("bestaetigt");
+  assert.equal(erkanntStand(erkannt.data), "rot"); assert.equal(erkanntStand(fest.data), null);
+  assert.equal(kalenderSoll(erkannt), false, "erkannt geht nicht hinaus");
+  assert.equal(kalenderSoll(fest), true, "bestätigt geht hinaus");
+  const g1 = glockenZeiten([erkannt]), g2 = glockenZeiten([fest]);
+  assert.ok(g1.length && g1.every((z) => /^Frist bitte bestätigen: /.test(z.titel)), JSON.stringify(g1));
+  assert.ok(g2.length && g2.every((z) => z.titel === "Frist: Stadtwerke"));
 });
 
 console.log(`\n${count} Fristen-Proben grün.`);

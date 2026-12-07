@@ -10,6 +10,9 @@ import { fristenGegenlesen, plusTage, werktagDavor, werktageZurueck, type FristA
 
 export type { FristArt, GegenFrist, GegenLesung };
 
+/** Heute als JJJJ-MM-TT in Ortszeit. */
+export const heuteOrt = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 /** Woher die erste Lesung kommt. */
 export type FristWeg = "kern" | "ki" | "organizer" | "app" | "gegenlesen";
 export const FRIST_WEG_NAME: Record<FristWeg, string> = { kern: "Sortier-Kern", ki: "große KI", organizer: "Datei-Organizer", app: "andere App", gegenlesen: "zweite Lesung" };
@@ -202,3 +205,8 @@ export function fristPruefungVon(data: unknown): FristPruefung | null {
   return p && typeof p === "object" && ((p as FristPruefung).stand === "erkannt" || (p as FristPruefung).stand === "bestaetigt") ? p as FristPruefung : null;
 }
 const istErkannt = (data: unknown) => fristPruefungVon(data)?.stand === "erkannt";
+/** Für Kalender, Liste und Glocke: null = feste Frist; „gruen“ = erkannt, Lesungen einig; „rot“ = bitte gegenlesen. */
+export function erkanntStand(data: unknown): "gruen" | "rot" | null {
+  const p = fristPruefungVon(data); if (!p || p.stand !== "erkannt") return null;
+  return p.abgleich === "gleich" ? "gruen" : "rot";
+}

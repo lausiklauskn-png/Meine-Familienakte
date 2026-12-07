@@ -6,10 +6,8 @@ import { erkenneDokumentDatum, erkenneFristen, type CentralIntakeQueueItem } fro
 import { buildDocumentIntakePlan, type DocumentIntakeSource, type IntakeDocumentReference } from "../lib/document-intake";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { TEXTAUSZUG_MAX } from "./local-vault";
-import { fristenLesen, fristenOhneBlick, type FristBefund, type FristPruefung } from "../lib/fristen-sicher";
-
-/** Heute als JJJJ-MM-TT in Ortszeit. */
-export const heuteOrt = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+import { fristenLesen, fristenOhneBlick, heuteOrt, type FristBefund, type FristPruefung } from "../lib/fristen-sicher";
+export { heuteOrt };
 
 export const quelleName = (source: DocumentIntakeSource) => source === "camera-scan" ? "Foto oder Scan" : source === "onedrive-inbox" ? "OneDrive-Familienordner" : source === "local-inbox" ? "Lokaler Eingangsordner" : source === "drag-drop" ? "Hineingezogen" : "Dateiauswahl";
 

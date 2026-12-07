@@ -76,6 +76,15 @@ try {
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
     await footer(page, "Fristen");
     const karte = page.locator("[data-fristen-bestaetigen]"); await karte.waitFor();
+    // sofort sichtbar: Fristenliste und Mein Kalender zeigen sie gestrichelt mit „?“; Tipp auf die Marke führt zur Bestätigung
+    const id = (await register()).records.find((x) => /Stromvertrag/.test(x.data.title || "")).id;
+    const liste = await page.locator(`#termin-${id} [data-frist-erkannt-marke]`).getAttribute("data-frist-erkannt-marke");
+    await page.locator('[data-mk-umfang="alle"]').first().click();
+    const kal = await page.locator(`li[data-mk-eintrag="${id}"]`).first().getAttribute("data-mk-erkannt");
+    await page.locator(`#termin-${id} [data-frist-erkannt-marke]`).click();
+    await page.locator(`[data-frist-erkannt="${id}"].hell`).waitFor({ timeout: 5000 });
+    soll(liste === "rot", { liste });
+    soll(kal === "rot", { kal });
     const zahl = await karte.getAttribute("data-fristen-bestaetigen");
     const text = await karte.innerText();
     await karte.locator('[data-frist-wahl="2030-09-30"]').click();
