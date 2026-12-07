@@ -1,7 +1,7 @@
 // 2.28.39 (Klaus 08.11.2026, Vorschau neugestaltung-2.28.39 Punkte 1–5): „So fängst du an“ auf der Startseite (Überspringen,
 // gemerkt), Knopf „Ablegen“ im Kopf mit Auswahl → Eingang, rotes Fähnchen „Update verfügbar“ statt ⟳, ein Cockpit
 // (gefiltert aus einem Bereich) und Menügruppe „Termine & Aufgaben“ mit „Mein Kalender“.
-import { startApp, launchBrowser, DESKTOP, ready, step, summary, check, collectErrors, openMenu } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, step, summary, check, collectErrors, openMenu, beispieleHeraus } from "./_harness.mjs";
 // step() wertet einen zurückgegebenen Text als grün; darum scheitert soll() mit einer Ausnahme.
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 
@@ -15,10 +15,7 @@ try {
   // --- 1 · So fängst du an (in einer leeren Akte: Beispieldaten erst entfernen) ---
   await step("Bsp.-Akten entfernen (leere Akte)", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
-    const k = page.locator("[data-bsp-weg]");
-    if (!(await k.count())) return "keine Beispieldaten";
-    await k.focus(); await page.keyboard.press("Enter");
-    await page.waitForSelector(".sample-data-notice", { state: "detached", timeout: 30000 });
+    await beispieleHeraus(page);
     await page.locator(".site-brand").click(); await page.waitForTimeout(400);
     return true;
   });

@@ -61,21 +61,43 @@
     const kurz = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
     const werte = { to: kurz(e.data.an, 400).replace(/[\r\n]/g, ' '), subject: kurz(e.data.betreff, 200).replace(/[\r\n]/g, ' '), text: kurz(e.data.text, 8000) };
     const melden = (ok, hinweis) => oben.postMessage({ typ: 'fa-pbmail-entwurf-offen', ok, hinweis: hinweis || '' }, location.origin);
-    let warten = 0;
+    let warten = 0, keinKonto = 0, kontoGemeldet = false, zurueckGeklickt = 0;
     const oeffnen = () => {
-      const knopf = [...document.querySelectorAll('[data-live-text="compose"]')].find((b) => !b.disabled && b.getClientRects().length);
+      const knopf = [...document.querySelectorAll('[data-live-text="compose"]')].find((b) => !b.disabled && b.getClientRects().length)
+        // Handyformat: dort ersetzt der runde Knopf unten rechts („Neue Mail“) den Verfassen-Knopf der Kopfzeile.
+        || [...document.querySelectorAll('.mail-fab[data-mail-fab="compose"]')].find((b) => !b.disabled && b.getClientRects().length);
       // Plan 02.12.2026 P6: „Verfassen“ steht erst da, wenn das Postfach seine Konten geladen hat (mehrere Konten, langsames Netz:
       // deutlich über 20 s). Bis 90 s warten, nach 2 s „lädt“ melden; ohne gespeichertes Konto (Anmeldeseite sichtbar) ehrlich sagen.
       if (!knopf) {
         const live = document.querySelector('.mail-app.live-mail'), anmelden = document.querySelector('.live-connect, [data-live-text="connect"]');
-        if (warten > 12 && live && live.hidden && anmelden && anmelden.getClientRects().length) { melden(false, 'kein-konto'); return; }
-        if (warten === 8) oben.postMessage({ typ: 'fa-pbmail-entwurf-offen', ok: true, hinweis: 'laedt' }, location.origin);
-        if (++warten > 360) melden(false); else setTimeout(oeffnen, 250); return; }
+        // Geräte-Test 07.12.2026 (Handy): „Noch kein Postfach eingerichtet“ stand da, obwohl Konten verbunden waren – die Anmeldeseite ist
+        // auch kurz sichtbar, solange die Konten laden. Darum erst nach 15 s ununterbrochen Anmeldeseite ohne Konto melden, und das Warten
+        // geht weiter: erscheint „Verfassen“ doch noch, wird der Entwurf eingetragen und der Hinweis ersetzt.
+        const ohneKonto = warten > 12 && live && live.hidden && anmelden && anmelden.getClientRects().length && !document.querySelector('select[aria-label="Mailkonto"]');
+        // Schreibfenster schon offen (Verfassen-Knopf ist dann ausgeblendet): leer → Entwurf dort eintragen; sonst nichts überschreiben.
+        const offen = document.getElementById('pb-live-to');
+        if (offen && offen.getClientRects().length) {
+          if (!offen.value && !document.getElementById('pb-live-subject')?.value && !document.getElementById('pb-live-text')?.value) { fuellenSpaeter(); return; }
+          melden(false, 'besetzt'); return;
+        }
+        // Handyformat (Postfach in Ebenen): steht das Postfach auf der Mail-Ebene, ist „Verfassen“ nicht zu sehen – einen Schritt zurück auf die Liste.
+        const app = document.querySelector('.mail-app.live-mail');
+        if (app && app.dataset.ebene === 'mail' && warten > 0 && warten % 8 === 0 && zurueckGeklickt < 3) { const z = app.querySelector('.mail-ebene-zurueck'); if (z) { zurueckGeklickt++; z.click(); } }
+        keinKonto = ohneKonto ? keinKonto + 1 : 0;
+        if (keinKonto > 60 && !kontoGemeldet) { kontoGemeldet = true; melden(false, 'kein-konto'); }
+        if (warten === 8 && !kontoGemeldet) oben.postMessage({ typ: 'fa-pbmail-entwurf-offen', ok: true, hinweis: 'laedt' }, location.origin);
+        if (++warten > 360) { if (!kontoGemeldet) melden(false); } else setTimeout(oeffnen, 250); return; }
       knopf.click();
+      fuellenStart();
+    };
+    const fuellenSpaeter = () => fuellenStart();
+    const fuellenStart = () => {
       let n = 0;
       const fuellen = () => {
         const felder = { to: document.getElementById('pb-live-to'), subject: document.getElementById('pb-live-subject'), text: document.getElementById('pb-live-text') };
-        if (!felder.to || !felder.subject || !felder.text) { if (++n > 40) melden(false); else setTimeout(fuellen, 100); return; }
+        // Geräte-Test 07.12.2026: „Das Schreibfenster ließ sich nicht öffnen“ nach nur 4 s – auf dem Handy öffnet „Verfassen“ langsamer (Konten
+        // laden, Fenster baut sich auf). Jetzt 30 s; erst danach gilt es als echter Fehlschlag.
+        if (!felder.to || !felder.subject || !felder.text) { if (++n > 300) melden(false); else setTimeout(fuellen, 100); return; }
         for (const k of ['to', 'subject', 'text']) { felder[k].value = werte[k]; felder[k].dispatchEvent(new Event('input', { bubbles: true })); }
         // Anlage: als hätte die Person die Datei gewählt (das Postfach prüft Größe und Inhalt wie bei jeder Anlage).
         const a = e.data.anlage;

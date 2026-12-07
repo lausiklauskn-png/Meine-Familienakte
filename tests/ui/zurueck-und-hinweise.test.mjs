@@ -76,11 +76,10 @@ try {
     for (let i = sequence.length - 1; i >= 0; i--) { await page.goBack(); await page.waitForURL(urls[i]); }
     assert.equal(await search.inputValue(), "Garantie");
   });
-  await step("− Bsp.-Akten: Hinweis verschwindet, Erfolg wird danach platzsparend ausgeblendet", async () => {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.locator("[data-bsp-weg]").click();
-    await page.locator('.sample-data-notice').waitFor({ state: "detached" });
-    await page.locator('.global-activity-text', { hasText: "Bsp.-Akten entfernt" }).waitFor();
+  await step("Beispiele werden einmal herausgenommen: Hinweis, danach platzsparend ausgeblendet", async () => {
+    await page.evaluate(() => { try { localStorage.removeItem("familienakte-probe-beispiele"); } catch { /* ohne Speicher */ } });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator('.global-activity-text', { hasText: "Beispiele entfernt" }).waitFor({ timeout: 60000 });
     await page.locator('.global-activity-lines').waitFor({ state: "detached", timeout: 12000 });
     assert.equal(await page.locator('.activity-empty').count(), 0);
   });
