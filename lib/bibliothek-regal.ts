@@ -11,13 +11,13 @@ import { FAMILY_CATEGORIES } from "./family-categories.ts";
 import { DOCUMENT_AREA_GROUPS, documentAreaMatches, filterDocumentLibraryItems, type DocumentLibraryItem } from "./document-library.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import { cockpitRecordLabel } from "./family-cockpit.ts";
+import type { Unterpunkt, Unterpunkte } from "./akten-bereiche.ts";
 
 export const OHNE_BEREICH = "Ohne Bereich";
 export const REGAL_NEUESTE = 3;
 
-/** Unterpunkt eines Bereichs = gespeicherter Filter mit Namen. */
-export type Unterpunkt = { id: string; name: string; suche: string; art?: string; person?: string };
-export type Unterpunkte = Record<string, Unterpunkt[]>;
+/** Unterpunkt eines Bereichs = gespeicherter Filter mit Namen (gespeichert in der Akte, lib/akten-bereiche.ts). */
+export type { Unterpunkt, Unterpunkte };
 
 /** Filter, den „alle n ›“ an die Liste gibt (dieselben Felder wie die Bibliothek). */
 export type RegalFilter = { area: string; query: string; art: string; person: string };

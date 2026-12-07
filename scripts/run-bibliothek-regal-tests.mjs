@@ -76,4 +76,36 @@ alle = r.unterpunktEntfernen(alle, "Hobby", alle.Hobby[0].id);
 assert.deepEqual(alle, {});
 gruen("Unterpunkt anlegen, umbenennen (gleiche Kennung), doppelter Name und leerer Filter abgewiesen, entfernen");
 
+// HS 07.12.2026: eigene Bereiche und Unterpunkte gehören zur Akte – Zusammenführen ergänzt nur, Umbenennen nimmt Unterpunkte mit.
+const ab = await import("../lib/akten-bereiche.ts");
+const hier = { eigene: ["Hobby"], unterpunkte: { "Haus & Wohnung": [{ id: "u1", name: "Garten", suche: "garten" }] } };
+const dort = { eigene: ["hobby", "Arbeit – Büro"], unterpunkte: { "haus & wohnung": [{ id: "u9", name: "garten", suche: "anders" }, { id: "u2", name: "Strom", suche: "strom" }], "Arbeit – Büro": [{ id: "u3", name: "Gehalt", suche: "gehalt" }] } };
+const z = ab.aktenBereicheZusammenfuehren(hier, dort);
+assert.deepEqual(z.eigene, ["Hobby", "Arbeit – Büro"]);
+assert.deepEqual(z.unterpunkte["Haus & Wohnung"].map((u) => [u.name, u.suche]), [["Garten", "garten"], ["Strom", "strom"]]);
+assert.equal(z.unterpunkte["Arbeit – Büro"][0].name, "Gehalt");
+assert.equal(ab.aktenBereicheZusammenfuehren(null, undefined), null);
+assert.deepEqual(ab.aktenBereicheZusammenfuehren(undefined, dort).eigene, ["hobby", "Arbeit – Büro"]);
+gruen("Zusammenführen ergänzt nur: Gleiches (ohne Groß/Klein) bleibt wie hier, Neues von dort kommt dazu, nichts wird überschrieben");
+
+assert.deepEqual(ab.aktenBereicheLesen({ eigene: ["  Hobby ", "", 3, "hobby"], unterpunkte: { X: [{ id: 1, name: "a" }, { id: "b", name: " B ", suche: "x" }] } }), { eigene: ["Hobby"], unterpunkte: { X: [{ id: "b", name: "B", suche: "x" }] } });
+assert.deepEqual(ab.aktenBereicheLesen(undefined), { eigene: [], unterpunkte: {} });
+gruen("Lesen aus dem Register: ungültige Einträge fallen weg, nichts wirft");
+
+const u = ab.aktenBereichUmbenennen({ eigene: ["Hobby", "Arbeit"], unterpunkte: { Hobby: [{ id: "u1", name: "Verein", suche: "verein" }] } }, "hobby", "Sport & Hobby", ["Haus & Wohnung"]);
+assert.deepEqual(u, { eigene: ["Sport & Hobby", "Arbeit"], unterpunkte: { "Sport & Hobby": [{ id: "u1", name: "Verein", suche: "verein" }] } });
+assert.match(ab.aktenBereichUmbenennen(u, "Sport & Hobby", "arbeit"), /gibt es schon/);
+assert.match(ab.aktenBereichUmbenennen(u, "Sport & Hobby", "Haus & Wohnung", ["Haus & Wohnung"]), /gibt es schon/);
+assert.match(ab.aktenBereichUmbenennen(u, "Gibtsnicht", "Neu"), /kein eigener Bereich/);
+gruen("Umbenennen: Name und Unterpunkte ziehen mit; vorhandene Namen (auch feste Bereiche) werden abgewiesen");
+
+const abg = await import("../lib/abgleich.ts");
+const leer = { documents: [], records: [], relations: [], memoryDrafts: [], linkDecisions: [] };
+const plan = abg.abgleichPlanen({ ...leer, aktenBereiche: hier }, { ...leer, aktenBereiche: dort });
+const { akte } = abg.abgleichAnwenden(plan);
+assert.deepEqual(akte.aktenBereiche.eigene, ["Hobby", "Arbeit – Büro"]);
+assert.equal(akte.aktenBereiche.unterpunkte["Haus & Wohnung"].length, 2);
+assert.equal(abg.abgleichAnwenden(abg.abgleichPlanen({ ...leer }, { ...leer })).akte.aktenBereiche, undefined);
+gruen("Abgleich (Backup einlesen, Festplatte, Netz, Paket): eigene Bereiche und Unterpunkte reisen mit und werden ergänzt");
+
 console.log(`Bibliothek-Regal: ${n} grün`);

@@ -73,7 +73,7 @@ import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { copyLocalDocumentToPro, dokumenteTitelNachtragen } from "./local-vault";
+import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteTitelNachtragen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten } from "./file-viewer";
@@ -124,7 +124,8 @@ import { HilfeOrdnungAnsicht, hilfeEingerichtet, type HilfeThemaEl } from "./hil
 import { FASSUNGEN } from "../lib/fassungen";
 import { NeuFahne, NeuInDerApp, NEU_IN_DER_APP_ZIEL } from "./neu-in-der-app";
 import { BereichDialog, NeuesteInArbeit, Regal, UnterpunktDialog, bereichEntfernenFragen, type InArbeit } from "./bibliothek-regal";
-import { useEigeneBereiche } from "./bereiche-eigen";
+import { akteAnbinden, useEigeneBereiche } from "./bereiche-eigen";
+import type { AktenBereiche } from "../lib/akten-bereiche";
 import { OHNE_BEREICH, regalFiltern, type Unterpunkt, type Unterpunkte } from "../lib/bibliothek-regal";
 import { BenutzerabnahmeHilfe } from "./benutzerabnahme-hilfe";
 import { UI_HELP_ZIEL } from "../lib/ui-help-ziele";
@@ -192,7 +193,7 @@ import systemCheckManifest from "@/lib/system-check-manifest.json";
 import releaseSystemCheckReport from "@/lib/release-system-check-report.json";
 // Sichtbare Versionszeile oben/unten = technische Fassung der App (Klaus 2026-11-04); APP_VERSION bleibt der interne Prüfstand.
 import { version as APP_FASSUNG } from "../package.json";
-const GespeicherteKorrespondenz = lazy(() => import("./assistant-center").then((m) => ({ default: m.GespeicherteKorrespondenz })));
+const GespeicherteKorrespondenz = lazy(() => import("./gespeicherte-korrespondenz").then((m) => ({ default: m.GespeicherteKorrespondenz })));
 import { runFamilyAssistantSelfTests, type CorrespondenceKind } from "@/lib/family-assistant";
 import { createLocalCorrespondenceBundle } from "./local-vault";
 import { isBrowserVault, browserStorageKind, folderPickerSupported } from "./local-vault";
@@ -786,13 +787,25 @@ function HealthPortalContent() {
     try { const n = await erinnerungenInAufgabenUmziehen(handle, kalenderEinstLesen()?.erinnerungen || ERINNERUNG_VORGABE); if (n) setNotice({ kind: "info", text: `${n} Erinnerung${n === 1 ? "" : "en"} stehen jetzt direkt in ihrer Aufgabe oder Frist. Vorher wurde eine Sicherung des Registers angelegt.` }); }
     catch (error) { console.error("Umzug der Erinnerungen", error); }
   };
+  const [aktenBereicheStand, setAktenBereicheStand] = useState<AktenBereiche | null>(null);
   const applyLocalData = (data: Awaited<ReturnType<typeof readLocalVaultData>>) => {
     setLetzteSicherung(data.letzteVollsicherung ?? null);
+    setAktenBereicheStand(data.aktenBereiche);
     setLocalDocuments(data.documents); setFamilyRecords(data.records); setFamilyRelations(data.relations); setMemoryDrafts(data.memoryDrafts); setLinkDecisions(data.linkDecisions); setInventoryItems(data.inventoryItems); setVaultAuditLog(data.auditLog);
   };
 
+  // S1 (HS 07.12.2026): eigene Bereiche und Unterpunkte gehören zur Akte – die offene Akte meldet Stand und Schreibweg an
+  // (app/bereiche-eigen.ts); Umbenennen zieht die Unterlagen in einem Register-Schreiben mit. Ohne Akte gilt der Speicher der App.
+  useEffect(() => {
+    if (!vaultHandle || !aktenBereicheStand) { void akteAnbinden(null, null); return; }
+    const h = vaultHandle;
+    void akteAnbinden(aktenBereicheStand, (f) => aktenBereicheSpeichern(h, f), async (alt, neu) => {
+      await bereichInAkteUmbenennen(h, alt, neu, [...FAMILY_CATEGORIES]);
+      const data = await readLocalVaultData(h); applyLocalData(data); return data.aktenBereiche;
+    });
+  }, [vaultHandle, aktenBereicheStand]);
   const refreshLocal = async (handle = vaultHandle, kind: "onedrive" | "local" = oneDriveHandle ? "onedrive" : "local") => {
-    if (!handle) { setLocalDocuments([]); setFamilyRecords([]); setFamilyRelations([]); setMemoryDrafts([]); setLinkDecisions([]); setInventoryItems([]); setVaultAuditLog([]); return; }
+    if (!handle) { setAktenBereicheStand(null); setLocalDocuments([]); setFamilyRecords([]); setFamilyRelations([]); setMemoryDrafts([]); setLinkDecisions([]); setInventoryItems([]); setVaultAuditLog([]); return; }
     const summary = await getVaultSummary(handle);
     if (kind === "onedrive") setOneDriveSummary(summary); else setLocalVaultSummary(summary);
     if (kind === "onedrive" || !oneDriveHandle) {
@@ -4399,7 +4412,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const [person, setPerson] = useState(saved.person || "");
   const { eigene, unterpunkte } = useEigeneBereiche();
   const [unterpunktFenster, setUnterpunktFenster] = useState<{ bereich: string; u?: Unterpunkt } | null>(null);
-  const [bereichFenster, setBereichFenster] = useState(false);
+  const [bereichFenster, setBereichFenster] = useState<{ alt?: string } | null>(null);
   const [documentType, setDocumentType] = useState(saved.documentType);
   const [startDate, setStartDate] = useState(saved.startDate);
   const [endDate, setEndDate] = useState(saved.endDate);
@@ -4482,9 +4495,10 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       onOeffnen: (id) => { const item = items.find((i) => i.id === id); if (item) openItem(item); },
       onTermine: () => onGo("reminders"),
       onUnterpunkt: (bereich, u) => setUnterpunktFenster({ bereich, u }),
-      onBereichNeu: () => setBereichFenster(true),
+      onBereichNeu: () => setBereichFenster({}),
+      onBereichUmbenennen: (name) => setBereichFenster({ alt: name }),
       onBereichEntfernen: (name) => void bereichEntfernenFragen(name, askConfirm),
-    }}/> : <section className="card empty-state"><Archive size={34}/><strong>Noch keine erreichbaren Dokumente</strong><span>Verbinde den lokalen Tresor oder füge eine neue Unterlage hinzu. Es werden keine Beispieldokumente erfunden.</span><button type="button" className="text-link" onClick={() => setBereichFenster(true)} data-bereich-neu><Plus size={15}/> Eigener Bereich</button></section>}
+    }}/> : <section className="card empty-state"><Archive size={34}/><strong>Noch keine erreichbaren Dokumente</strong><span>Verbinde den lokalen Tresor oder füge eine neue Unterlage hinzu. Es werden keine Beispieldokumente erfunden.</span><button type="button" className="text-link" onClick={() => setBereichFenster({})} data-bereich-neu><Plus size={15}/> Eigener Bereich</button></section>}
     <div className="bibliothek-liste" data-bibliothek-liste>
     <section className="library-toolbar card"><div className="library-suche-block"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => setQuery(value)} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()}><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></section>
       <section className="card library-filters"><div className="card-heading"><div><span className="eyebrow dark">Liste mit Filtern</span><span className="ui-heading-help"><h2>Alle Unterlagen</h2><InfoPopover label="Alle ansehen erklären" text={UI_HELP["Alle ansehen"]}/></span></div></div><div className="library-filter-grid"><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label><label><span>Sortierung</span><select value={sort} onChange={(event) => setSort(event.target.value as DocumentLibrarySort)}><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="title">Titel A–Z</option><option value="area">Bereich</option><option value="updated">Zuletzt bearbeitet</option></select></label></div></section>
@@ -4493,7 +4507,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       {visible.length ? <>{leiste}{liste(visible.slice(0, gezeigt), true)}<WeitereAnzeigen gezeigt={gezeigt} gesamt={visible.length} onMehr={mehrZeigen}/></> : <section className="card empty-state"><Search size={34}/><strong>Keine passenden Dokumente gefunden</strong><span>Ändere Suche oder Filter. Die Bibliothek erfindet keine Treffer.</span><button className="button secondary" onClick={() => showAll()}>Filter zurücksetzen</button></section>}
     </div>
     {unterpunktFenster && <UnterpunktDialog bereich={unterpunktFenster.bereich} unterpunkt={unterpunktFenster.u} arten={documentTypes} personen={personen.map((p) => ({ id: p.id, name: cockpitRecordLabel(p) }))} onClose={() => setUnterpunktFenster(null)}/>}
-    {bereichFenster && <BereichDialog vorhanden={[...eigene, ...areas]} onClose={() => setBereichFenster(false)}/>}
+    {bereichFenster && <BereichDialog vorhanden={[...eigene, ...areas]} alt={bereichFenster.alt} onClose={() => setBereichFenster(null)}/>}
     {(aussortiert.length > 0 || sammelMeldung?.wo === "aussortiert") && <section className="card library-aussortiert" id="aussortiert" data-aussortiert={aussortiert.length}><details open={sammelMeldung?.wo === "aussortiert" || undefined}><summary><strong>Aussortiert ({aussortiert.length})</strong><small>aus der Akte genommen, nicht gelöscht</small></summary>
       {sammel && <AuswahlLeiste name="aussortierte Dokumente" gesamt={aussortiert.length} gewaehlt={aussortiert.filter((d) => rausWahl.has(d.id)).length} onAlle={(alle) => setRausWahl(alle ? new Set(aussortiert.map((d) => d.id)) : new Set())}
         aktionen={[{ key: "zurueckholen", haupt: true, disabled: sammelLaeuft, label: sammelLaeuft ? "Wird zurückgeholt …" : "Zurückholen", onClick: () => { const ids = aussortiert.filter((d) => rausWahl.has(d.id)).map((d) => d.id); void fuehre("aussortiert", async () => aussortierText(await sammel.zurueckholen(ids), true)); } },

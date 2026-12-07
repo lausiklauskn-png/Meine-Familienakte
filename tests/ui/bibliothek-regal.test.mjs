@@ -38,14 +38,15 @@ try {
     return soll(personen > 0 && pfad.split("›").length === 3 && unten.length > 0 && (await page.locator("[data-regal-pfad]").count()) === 0, { personen, pfad, unten: unten.length });
   });
 
-  await step("+ Eigener Bereich „Hobby“: steht im Regal (eigener Bereich), im Menü „Eigene Bereiche“ und in der Liste des Prüf-Fensters", async () => {
+  await step("+ Eigener Bereich „Hobby“: steht im Regal (eigener Bereich), im Menü „Eigene Bereiche“ und bei den Lebensbereichen (Prüf-Fenster)", async () => {
     await page.locator("[data-bibliothek-regal] [data-bereich-neu]").click();
     await page.locator("[data-bereich-name]").fill("Hobby"); await page.locator("[data-bereich-anlegen]").click(); await page.waitForTimeout(300);
     const kasten = await page.locator("[data-regal-kasten='Hobby']").innerText();
     const gruppe = page.locator(".main-navigation .nav-cluster > button", { hasText: "Eigene Bereiche" });
     await gruppe.click(); const menue = await page.locator(".mega-menu").innerText(); await gruppe.click();
-    const liste = await page.evaluate(() => JSON.parse(localStorage.getItem("familienakte-eigene-wahl-v1") || "{}").lifeArea || []);
-    return soll(/eigener Bereich/.test(kasten) && /Alles in „Hobby“/.test(menue) && /\+ Unterpunkt/.test(menue) && liste.includes("Hobby"), { kasten, menue, liste });
+    // Seit HS 07.12.: in der Akte (Register), dieselbe Liste wie im Prüf-Fenster – sichtbar bei den Lebensbereichen der Startseite.
+    await footer(page, "Startseite"); const start = await page.locator("#lebensbereiche").innerText(); await footer(page, "Dokumentenbibliothek");
+    return soll(/eigener Bereich/.test(kasten) && /Alles in „Hobby“/.test(menue) && /\+ Unterpunkt/.test(menue) && /Hobby/.test(start), { kasten, menue, start: start.slice(0, 200) });
   });
   await step("+ Unterpunkt „Garten“ in Haus & Wohnung: Knopf im Kasten, eine Ebene tiefer als Kasten, im Menü „Wohnen“", async () => {
     await page.locator("[data-regal-unterpunkt-neu='Haus & Wohnung']").click();
