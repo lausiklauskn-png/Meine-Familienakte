@@ -59,3 +59,17 @@ Aus den Bildern gelesen (Hauptsitzung); Punkte mit „vermutet“ zuerst nachste
     wirklich alles nimmt (Einträge, Belege, Kontakte, Termine) und nichts Eigenes; (c) feste Beispiel-Sätze der Seite („… als Beispielkontakt
     hinterlegt“) dürfen ohne Beispiele nicht stehen bleiben. Klaus' Wunsch ggf. weiter fassen: Beispiele gar nicht mehr in der echten Akte,
     nur noch in der Demo – mit ihm klären.
+
+# Teil 4 – Alte „Übernommen“-Einträge fehlen in der Bibliothek (Klaus 07.12.2026, 14:42, zwei Bilder, 2.28.103)
+
+15. **Klaus: früher eingefügte Dokumente stehen im Eingang als „Übernommen“, sind aber nicht in der Dokumentenbibliothek.** Neu eingefügte
+    kommen an (Bibliothek zeigt 11 Dokumente, Zuordnung und Termine im Kalender laut Klaus „sehr gut“). Im Eingang stehen daneben viele ältere
+    Einträge „Übernommen“ (u. a. Gutachten, Fragebogen, eine Werbe-Mail .eml, „data Röntgen Schulter“ zweimal), die in der Bibliothek fehlen;
+    „Zum Dokument ›“ führt dann ins Leere (= Punkt 2). Zu klären: zeigen die alten Eingänge auf Dokumente, die es nicht mehr gibt
+    (aus der Akte genommen, anderer Tresor/Arbeitsplatz nach „In den Tresor umziehen“, Backup eingelesen)? Eingang und Bibliothek müssen
+    denselben Bestand zeigen: ein „Übernommen“ ohne vorhandenes Dokument muss das sagen („Dokument nicht mehr in der Akte“) und sich
+    löschen oder neu ablegen lassen (= Punkt 1).
+16. **Bereich im Eingang ≠ Bereich in der Bibliothek:** dieselbe Unterlage (Schweigepflichtentbindung) steht im Eingang unter
+    „Auto & Mobilität“, in der Bibliothek unter „Gesundheit & Pflege“. Der Eingang soll den Bereich zeigen, unter dem wirklich abgelegt wurde.
+17. **Titel:** Bibliothek zeigt bei drei Unterlagen den rohen Dateinamen („…_ausg_….pdf“, „ohne Datum“), der Eingang einen lesbaren Titel.
+    „Nicht doppelt abgelegt ✓“ steht an einem Eintrag, der zweimal in der Liste steht – Wortlaut prüfen.
