@@ -10,6 +10,7 @@ import { kernFrist } from "../lib/sortier-vorschlag.ts";
 import { soll as kalenderSoll } from "../lib/kalender.ts";
 import { glockenZeiten } from "../lib/glocke.ts";
 import { erkanntStand } from "../lib/fristen-sicher.ts";
+import { organizerUebernahme, organizerSchluessel } from "../lib/organizer-uebernahme.ts";
 
 let count = 0;
 const test = (name, fn) => { fn(); count++; console.log(`🟢 ${name}`); };
@@ -222,6 +223,33 @@ test("Erkannte Frist: nicht in den verbundenen Kalender, Glocke erinnert ans Bes
   const g1 = glockenZeiten([erkannt]), g2 = glockenZeiten([fest]);
   assert.ok(g1.length && g1.every((z) => /^Frist bitte bestätigen: /.test(z.titel)), JSON.stringify(g1));
   assert.ok(g2.length && g2.every((z) => z.titel === "Frist: Stadtwerke"));
+});
+
+// Befund S9 (Datei-Organizer): der „fertig“-Weg legte Fristen fest an. Jetzt fest nur bei sicherheit.frist „von dir“, sonst „erkannt“.
+const orgIndex = (sicherheitFrist) => JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2027-02-04T08:00:00.000Z", app: "Datei-Organizer", hinweis: "", lernregeln: [], verlauf: [],
+  dateien: [{ pfad: "Rechnung Stadtwerke.pdf", name: "Rechnung Stadtwerke.pdf", groesse: 1200, pruefstand: "frei", gesiebt_bis: "Inhalt", dringlichkeit: "keine", nummern: [], kurzfassung: "", paperless: { tags: [] },
+    kategorie: "Wohnen", schriftstueck: "Rechnung", frist: "2027-02-17", gruende: { frist: "„bis zum 17.02.2027 auf das unten genannte Konto“" },
+    sicherheit: { kategorie: "von dir", schriftstueck: "sicher", frist: sicherheitFrist } }] });
+const orgFertig = (sicherheitFrist) => organizerUebernahme(orgIndex(sicherheitFrist), [{ name: "Rechnung Stadtwerke.pdf", size: 1200 }], ["Wohnen"], "2027-02-04").vorschlaege.get(organizerSchluessel({ name: "Rechnung Stadtwerke.pdf", size: 1200 })).fertig;
+test("Organizer „fertig“: Frist „von dir“ bestätigt → fest, mit Fundstelle aus gruende.frist", () => {
+  const f = orgFertig("von dir");
+  assert.equal(f.fristen[0].vonDir, true); assert.match(f.fristen[0].zitat, /17\.02\.2027/);
+  const a = fristenOhneBlick(STAPEL[0][1], f.fristen, "organizer", "Rechnung", { heute: "2027-02-04", jetzt: "t" });
+  assert.equal(a.length, 1); assert.equal(a[0].fristPruefung.stand, "bestaetigt"); assert.equal(a[0].dueAt, "2027-02-17"); assert.match(a[0].fristPruefung.zitat, /17\.02\.2027/);
+});
+test("Organizer „fertig“ (Gegenprobe): Frist nur „sicher“ → „erkannt“, Ablage selbst bleibt fertig", () => {
+  const f = orgFertig("sicher");
+  assert.ok(f, "Ablage ohne zusätzlichen Tipp bleibt"); assert.equal(f.fristen[0].vonDir, false);
+  const a = fristenOhneBlick(STAPEL[0][1], f.fristen, "organizer", "Rechnung", { heute: "2027-02-04", jetzt: "t" });
+  assert.equal(a[0].fristPruefung.stand, "erkannt"); assert.equal(a[0].fristPruefung.weg, "organizer");
+});
+test("Organizer „von dir“, zweite Lesung sieht anderen Tag: fester Tag bleibt, der andere kommt als „erkannt“ dazu", () => {
+  const a = fristenOhneBlick(STAPEL[0][1], [{ title: "Frist: Rechnung", dueAt: "2027-02-24", vonDir: true }], "organizer", "Rechnung", { heute: "2027-02-04", jetzt: "t" });
+  assert.deepEqual(a.map((x) => [x.dueAt, x.fristPruefung.stand]), [["2027-02-24", "bestaetigt"], ["2027-02-17", "erkannt"]]);
+});
+test("Große KI „Alles übernehmen“: Frist ohne Haken nie fest", () => {
+  const a = fristenOhneBlick(STAPEL[0][1], [{ title: "Frist: Rechnung", dueAt: "2027-02-17" }], "ki", "Rechnung", { heute: "2027-02-04", jetzt: "t" });
+  assert.equal(a[0].fristPruefung.stand, "erkannt"); assert.equal(a[0].fristPruefung.abgleich, "gleich");
 });
 
 console.log(`\n${count} Fristen-Proben grün.`);

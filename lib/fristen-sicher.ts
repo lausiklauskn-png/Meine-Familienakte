@@ -164,7 +164,7 @@ export type AutoFrist = { title: string; dueAt: string; reminderAt: string; fris
  * die der Weg nicht nennt, kommt auch sie dazu (nichts geht verloren). `bestaetigt` nur, wenn der Nutzer sie angehakt hat UND
  * beide Lesungen übereinstimmen.
  */
-export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: string; dueAt: string; zitat?: string }>, weg: FristWeg, name: string, optionen: { heute: string; jetzt: string; angehakt?: boolean; briefdatum?: string | null }): AutoFrist[] {
+export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: string; dueAt: string; reminderAt?: string; zitat?: string; vonDir?: boolean }>, weg: FristWeg, name: string, optionen: { heute: string; jetzt: string; angehakt?: boolean; briefdatum?: string | null }): AutoFrist[] {
   const lesung = fristenGegenlesen(text, { heute: optionen.heute, briefdatum: optionen.briefdatum });
   const aus: AutoFrist[] = [];
   const genutzt = new Set<string>();
@@ -179,6 +179,15 @@ export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: strin
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dueAt)) continue;
     const b = fristAbgleichen({ datum: f.dueAt, zitat: f.zitat }, lesung, weg, optionen.heute);
     if (!b) continue;
+    if (f.vonDir) {
+      // Im Datei-Organizer vom Nutzer selbst bestätigt: genau dieser Tag wird fest (Abgleich bleibt vermerkt). Sieht die zweite Lesung
+      // einen anderen Tag, kommt der unten als eigene „erkannte“ Frist dazu.
+      if (f.dueAt < optionen.heute || aus.some((a) => a.dueAt === f.dueAt)) continue;
+      const art = fristArtFuer(b, f.dueAt), vorlauf = fristVorlauf(art, f.dueAt, optionen.heute);
+      aus.push({ title: f.title || fristTitel(art, name), dueAt: f.dueAt, reminderAt: f.reminderAt || vorlauf.erinnerungAm, fristPruefung: fristPruefung(b, "bestaetigt", optionen.jetzt, f.dueAt) });
+      if (b.zweite?.datum === f.dueAt) genutzt.add(`${b.zweite.datum}|${b.zweite.art}`);
+      continue;
+    }
     if (b.zweite) genutzt.add(`${b.zweite.datum}|${b.zweite.art}`);
     machen(b, f.title);
   }
