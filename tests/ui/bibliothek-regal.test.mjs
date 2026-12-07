@@ -45,7 +45,7 @@ try {
     const gruppe = page.locator(".main-navigation .nav-cluster > button", { hasText: "Eigene Bereiche" });
     await gruppe.click(); const menue = await page.locator(".mega-menu").innerText(); await gruppe.click();
     // Seit HS 07.12.: in der Akte (Register), dieselbe Liste wie im Prüf-Fenster – sichtbar bei den Lebensbereichen der Startseite.
-    await footer(page, "Startseite"); const start = await page.locator("#lebensbereiche").innerText(); await footer(page, "Dokumentenbibliothek");
+    await footer(page, "Startseite"); const start = await page.locator("[data-start-bereiche]").innerText(); await footer(page, "Dokumentenbibliothek");
     return soll(/eigener Bereich/.test(kasten) && /Alles in „Hobby“/.test(menue) && /\+ Unterpunkt/.test(menue) && /Hobby/.test(start), { kasten, menue, start: start.slice(0, 200) });
   });
   await step("+ Unterpunkt „Garten“ in Haus & Wohnung: Knopf im Kasten, eine Ebene tiefer als Kasten, im Menü „Wohnen“", async () => {

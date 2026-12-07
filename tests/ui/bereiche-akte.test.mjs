@@ -34,7 +34,7 @@ try {
   });
   await step("Dieselbe Liste wie im Prüf-Fenster: „Hobby“ steht bei den Lebensbereichen der Startseite", async () => {
     await footer(page, "Startseite");
-    return soll(/Hobby/.test(await page.locator("#lebensbereiche").innerText()), "fehlt auf der Startseite");
+    return soll(/Hobby/.test(await page.locator("[data-start-bereiche]").innerText()), "fehlt auf der Startseite");
   });
   await step("Zwei Unterlagen nach „Hobby“ (Bereich ändern) → Kasten „Hobby“ zählt 2", async () => {
     hobbyIds = (await register()).docs.slice(0, 2).map((d) => d.id);
