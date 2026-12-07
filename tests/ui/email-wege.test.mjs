@@ -2,7 +2,7 @@
 // Private Brain Pro übergibt eine Mail (.eml) über das Tresor-Fach – die Familienakte holt sie von selbst ab (Pro-Tresor gestellt).
 // Versand in der Korrespondenzzentrale: Gesundheitswort-Hinweis, „In der Mail-App öffnen“, Frage „abgeschickt?“. Adressen erfunden.
 import { capacitorStub } from "./_capacitor-stub.mjs";
-import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors, fail, openMenu } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors, fail } from "./_harness.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();

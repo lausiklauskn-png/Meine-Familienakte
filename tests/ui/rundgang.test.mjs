@@ -3,7 +3,7 @@
 // und prüft, dass keine Seite einen Seitenfehler wirft.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, ROOT, ruhig, footer, zuSeite } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, ROOT, footer, zuSeite } from "./_harness.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();

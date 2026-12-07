@@ -162,7 +162,7 @@ import { istStammArt, stammLesen } from "../lib/familie-stamm";
 import type { PersonKontakt } from "@/lib/person-kontakt";
 import { buildCockpitDossier, buildFamilyCockpit, cockpitRecordLabel, FamilyCockpitDocument, runFamilyCockpitSelfTests, type CockpitPriorityItem, type CockpitReference, type CockpitTodoItem } from "@/lib/family-cockpit";
 import { interpretFamilySearchQuery, runFamilySearchSelfTests, type FamilySearchInterpretation } from "@/lib/family-search";
-import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems, runDocumentLibrarySelfTests, textauszugVon, type DocumentLibraryItem, type DocumentLibrarySort, type DocumentLibraryReference } from "@/lib/document-library";
+import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems, runDocumentLibrarySelfTests, type DocumentLibraryItem, type DocumentLibrarySort, type DocumentLibraryReference } from "@/lib/document-library";
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, targetForRelation, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
@@ -215,7 +215,6 @@ type UiAutomatedTestFailureReport = Omit<AutomatedTestFailureReport, "websiteVer
 
 
 const APP_VERSION = "2.28.1";
-const APP_VERSION_DATE = "15.10.2026";
 const HELP_CONTENT_VERSION = "2.28.1";
 const SYSTEM_CHECK_STORAGE_KEY = "mmi-family-system-check";
 const SYSTEM_CHECK_REPORTS_KEY = "mmi-family-system-check-reports";
@@ -4117,10 +4116,6 @@ versionHistory[0].newItems.push(
   "Ausdrücklich bestätigte Übernahme neuer Vorschläge ausschließlich als QUELLE_ANALYSIERT in das bestehende Register",
   "Automatische, wiederverwendbare Testumgebung mit synthetischen Dokumenten, getrenntem Testdatentresor, bestehendem Registerformat, Sicherung, Wiederherstellung und gespeichertem Prüfbericht",
 );
-
-function VersionCard({ item }: { item: VersionEntry }) {
-  return <article className="card"><div className="changelog-head"><div><span className="version-badge">Version {item.version}</span><h2>{item.label}</h2></div><time>{item.date}</time></div><div className="change-columns"><div><h3>Neu</h3><ul>{item.newItems.map((entry) => <li key={entry}><CheckCircle2/>{entry}</li>)}</ul></div><div><h3>Verbessert</h3><ul>{item.improved.map((entry) => <li key={entry}><RefreshCw/>{entry}</li>)}</ul></div></div><p className="change-note"><HelpCircle size={16}/><span><strong>Bitte beachten:</strong> {item.note}</span></p></article>;
-}
 
 function NewsPreview({ item, onOpen }: { item: FamilyNewsItem; onOpen: () => void }) {
   const [imageFailed, setImageFailed] = useState(false);

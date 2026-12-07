@@ -1,5 +1,5 @@
 // Anfragen & Antworten (seit Plan HS 07.12.2026 S1 ohne Assistenz-Seite), Gesundheit & Arbeit, Familie, Wohnen/Fahrzeuge/Käufe (vorbereitete Bereiche), Verzeichnis, Was gibt’s Neues.
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, internetAn, footer, openMenu, zuSeite } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, openMenu, zuSeite } from "./_harness.mjs";
 import { speechStub, windowStub, schliesseDialoge, aufraeumen, verdecktVon } from "./_stubs.mjs";
 
 const app = await startApp();
