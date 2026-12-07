@@ -1,5 +1,5 @@
 import { pdfHerkunft } from "./pdf-herkunft.ts";
-import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche";
+import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
