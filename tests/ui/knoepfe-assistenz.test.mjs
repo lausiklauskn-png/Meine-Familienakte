@@ -116,7 +116,7 @@ try {
     const u = page.locator("main button", { hasText: "Unterlage hinzufügen" }).first();
     try { await u.click(); } catch (e) { console.log("   ↳ darüber liegt:", await verdecktVon(page, u), "| Mega-Menü offen:", await page.locator(".mega-menu").count(), "| Dialoge:", await page.locator(".modal-backdrop").count()); throw e; }
     await page.waitForTimeout(300);
-    const offen = (await page.locator(".modal").count()) > 0; await schliesseDialoge(page);
+    const offen = (await page.locator("[data-ablegen-auswahl]").count()) > 0; await page.keyboard.press("Escape"); await schliesseDialoge(page);
     await page.locator("main button", { hasText: /01\s*Mietvertrag/ }).click(); await page.waitForTimeout(300);
     return offen && (await page.locator(".breadcrumb").innerText()).includes("Dokumentenbibliothek");
   });
