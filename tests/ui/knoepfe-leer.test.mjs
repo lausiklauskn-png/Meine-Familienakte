@@ -56,7 +56,7 @@ try {
     return (await page.locator("main").innerText()).includes("Erste eigene Frist");
   });
   await step("Leere Akte: Erinnerung erfassen und speichern", async () => {
-    await page.locator(".site-brand").click();
+    await footer(page, "Tagebuch"); // S2 (07.12.2026): der Erfassungsblock steht nur noch auf der Seite Tagebuch
     await page.locator(".memory-text textarea").fill("Erste eigene Erinnerung (erfunden).");
     await page.locator("button", { hasText: "Eintrag prüfen" }).click();
     await page.waitForSelector(".modal");

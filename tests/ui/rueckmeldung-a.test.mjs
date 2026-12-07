@@ -43,7 +43,11 @@ try {
   // sondern der Stift der Fristenliste (gleiches Fenster, Seite bleibt an der Stelle).
   await footer(page, "Fristen und Aufgaben");
   await step("A5: Stift an einer Aufgabe der Fristenliste öffnet direkt das Ändern-Fenster", async () => {
-    const knopf = page.locator("#offene-fristen [data-termin-aendern]").first();
+    // Am Handy liegt der Stift hinter dem Griff der Zeilenleiste (data-fz-griff).
+    const zeile = page.locator("#offene-fristen .schedule-item").filter({ has: page.locator("[data-termin-aendern]") }).first();
+    const griff = zeile.locator("[data-fz-griff]");
+    if (await griff.count() && await griff.isVisible()) await griff.click();
+    const knopf = zeile.locator("[data-termin-aendern]");
     await knopf.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
     await knopf.click(); const dlg = page.locator(".modal-backdrop .modal").last(); await dlg.waitFor({ timeout: 5000 });
     const text = await dlg.innerText();
