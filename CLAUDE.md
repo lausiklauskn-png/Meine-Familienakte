@@ -35,15 +35,16 @@ gespeichert mit dem nächsten Schreiben) und am Ende von `abgleichAnwenden`. Rea
 alter Abgleich rot), UI `kalender-tag-kennung` 11 (Gegenprobe alter Stand rot; Ansichtswechsel nach Fund der Sitzung B; erledigt blass am Tag), angepasst `kalender-liste` (7a, 7c), `run-abgleich-tests` (Zähler je Art).
 **Frage 5 entschieden (Klaus 04.12., nach Korrektur):** erledigte und zurückgestellte bleiben in der Tagesliste, blass (`li.mk-fertig`), „damit man sieht, was man vor Tagen gemacht hat“; mehrtägige bleiben – so war es schon, nichts geändert; Probe-Schritt dazu. Am Gerät ungeprüft.
 
-**Annahme aus Private Brain Pro (Klaus 04.12.2026, festgelegt: „Familienakte nimmt an wie die Private Akte“; Zweig `claude/annahme-private-brain`, nicht ausgegeben, Fassung vergibt die Hauptsitzung):**
-Kern `lib/akte-annahme.ts` (ohne Importe): Protokoll für den Postfach-Rahmen – `akte-hallo` (Akte nennt Name und Bereiche, auch auf `akte-bereit`), `akte-ablegen`
-(ein Paket je Mail, Anhänge einzeln, höchstens 30 Teile je 20 MB), Antwort `akte-abgelegt`, Rückweg `akte-mail-oeffnen`. `app/postfach.tsx` nimmt an: **jeder Teil wird ein
-eigener Eingang** mit Vorschlag (`UebergabeVorschlag`, Quelle „Private Brain Pro“, Bereich) und Mail-Herkunft (`vorschlag.mail`); nichts wird ungefragt abgelegt. Im Eingang
-(`app/central-intake-center.tsx`): Marke „aus Private Brain“, Zeile „aus Mail von …“ mit „Mail öffnen ›“ (`mailOeffnen` → Postfach mit `oeffne`), Filter „Nur aus Private Brain Pro (n)“.
-Über den Pro-Tresor (eigene PB-App) wie bisher je Datei eine Übergabe; die Begleitdatei darf je Eintrag `mail` tragen (`lib/uebergabe-vorschlaege.ts`).
-Format für die Gegenseite: `docs/BRIEF_PRIVATE-BRAIN-PRO_2026-12-07_ANNAHME-FORMAT.md`. Proben `run-akte-annahme-tests` 6, `run-uebergabe-vorschlaege-tests` 21 (1 neu), UI `akte-annahme` 8.
-**Offen:** Private Brain sendet die Nachrichten noch nicht (nur mit gestellten Nachrichten geprüft); `tools/pbmail-nachziehen.mjs --stand <Commit>` erst, wenn die Hauptsitzung den main-Commit nennt;
-Rückweg an der abgelegten Unterlage nur als Text in der Notiz. Am Gerät ungeprüft.
+**Annahme aus Private Brain Pro (Klaus 04.12.2026, festgelegt: „Familienakte nimmt an wie die Private Akte“; Zweig `claude/annahme-private-brain`, PR #306, nicht ausgegeben, Fassung vergibt die Hauptsitzung):**
+Es gilt das Protokoll von Private Brain Pro (dort `docs/ARBEITSTISCH.md`, `assets/akte.js`): `akte-bereit` → `akte-hallo` `{ akte: "familienakte", name, bereiche, orte }` →
+`akte-ablegen` `{ id, quelle, dateien: [{ datei: File, bereich, titel, datum, absender, text, notiz, herkunft }] }` → `akte-abgelegt` `{ id, ok, text }`. Kern `lib/akte-annahme.ts`
+(ohne Importe; höchstens 30 Dateien je 20 MB). `app/postfach.tsx` nimmt an: **jede Datei wird ein eigener Eingang** mit Vorschlag (`UebergabeVorschlag`, Quelle „Private Brain Pro“,
+Bereich) und Mail-Herkunft (`vorschlag.mail` aus `herkunft`); nichts wird ungefragt abgelegt. Im Eingang (`app/central-intake-center.tsx`): Marke „aus Private Brain“, Zeile
+„aus Mail von …“ mit „Mail öffnen ›“ (`mailOeffnen` → Postfach-Rahmen mit `#pb-mail=<JSON a,f,v,u,m>`, `rueckwegAnker`; aus `rueckweg` wird nur der Anker gelesen), Filter
+„Nur aus Private Brain Pro (n)“. Über den Pro-Tresor wie bisher je Datei eine Übergabe; die Begleitdatei darf je Eintrag `titel`, `datum`, `herkunft` tragen (`lib/uebergabe-vorschlaege.ts`).
+Was die Akte annimmt: `docs/BRIEF_PRIVATE-BRAIN-PRO_2026-12-07_ANNAHME-FORMAT.md`. Proben `run-akte-annahme-tests` 6, `run-uebergabe-vorschlaege-tests` 21 (1 neu), UI `akte-annahme` 8.
+**Offen:** das Postfach im Rahmen sendet die Nachrichten erst nach `tools/pbmail-nachziehen.mjs --stand <Commit>` (Hauptsitzung nennt den main-Commit); geprüft mit Nachrichten in
+der Form von Private Brain; Rückweg an der abgelegten Unterlage nur als Text in der Notiz. Am Gerät ungeprüft.
 
 **Ein Eingabefenster am Kalender (Klaus 04.12.2026, über die Hauptsitzung; Fassung **2.28.99** mit „Ein Arbeitsplatz“ (#297), PR #299; **veröffentlicht 04.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.99.json`, nicht erneut auslösen; nächste 2.28.100**; Brief für die Private Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINGABE-PRIVATE-AKTE.md`):**
 Glocke (Kopf), Buch (Kopf, Mein Kalender) und Notizen (Mein Kalender) öffnen DASSELBE Fenster (`NotizFensterHost` in `app/notiz-knopf.tsx`, einmal an der

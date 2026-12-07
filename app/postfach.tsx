@@ -5,14 +5,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { ANNAHME_QUELLE, akteAbgelegt, akteAblegenLesen, akteHallo, annahmeSatz, herkunftNotiz, herkunftSatz, type MailHerkunft } from "../lib/akte-annahme";
+import { ANNAHME_QUELLE, akteAbgelegt, akteAblegenLesen, akteHallo, annahmeSatz, herkunftNotiz, herkunftSatz, rueckwegAnker, type MailHerkunft } from "../lib/akte-annahme";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 
 // Annahme aus Private Brain Pro (Klaus 04.12.2026): die Akte meldet sich beim Rahmen (`akte-hallo` mit Name und Bereichen) und nimmt
 // `akte-ablegen` an – ein Paket je Mail, jeder Anhang wird ein eigener Eingang mit Vorschlag und Herkunft; Antwort `akte-abgelegt`.
-let annahmeBereiche: string[] = [];
-/** Die Bereiche der Akte für `akte-hallo` (setzt die Hauptseite, sobald sie sie kennt). */
-export function annahmeBereicheSetzen(liste: readonly string[]) { annahmeBereiche = [...liste]; if (postfachOffen()) offenerRahmen!.contentWindow!.postMessage(akteHallo(annahmeBereiche), location.origin); }
+let annahmeBereiche: string[] = [], annahmeOrte: string[] = [];
+/** Die Bereiche der Akte und ihre Android-Ordnerfreigaben für `akte-hallo` (setzt die Hauptseite, sobald sie sie kennt). */
+export function annahmeBereicheSetzen(liste: readonly string[], orte?: readonly string[]) { annahmeBereiche = [...liste]; if (orte) annahmeOrte = [...orte]; if (postfachOffen()) offenerRahmen!.contentWindow!.postMessage(akteHallo(annahmeBereiche, annahmeOrte), location.origin); }
 export const MAIL_OEFFNEN = "familienakte:mail-oeffnen";
 /** Rückweg „Mail öffnen ›“: öffnet das Postfach an genau dieser Mail (die Hauptseite hört auf das Ereignis). */
 export function mailOeffnen(mail: MailHerkunft) { window.dispatchEvent(new CustomEvent(MAIL_OEFFNEN, { detail: mail })); }
@@ -50,13 +50,14 @@ export function postfachMarkieren(mails: Array<{ konto: string; uid: number; bet
 export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDateien: (files: File[]) => Promise<boolean>; onClose: () => void; entwurf?: PostfachEntwurf; /** Rückweg: diese Mail gleich zeigen */ oeffne?: MailHerkunft | null }) {
   const rahmen = useRef<HTMLIFrameElement>(null);
   const knopf = useRef<HTMLButtonElement>(null);
-  const [src] = useState(() => new URL(POSTFACH_ADRESSE, document.baseURI).href);
+  // Rückweg „Mail öffnen ›“: dieselbe Seite mit dem Anker von Private Brain (`#pb-mail=…`), nie eine fremde Adresse.
+  const [src] = useState(() => new URL(POSTFACH_ADRESSE, document.baseURI).href + (oeffne ? rueckwegAnker(oeffne) : ""));
   const ablegen = useRef(onDateien); ablegen.current = onDateien;
   const [entwurfStand, setEntwurfStand] = useState<"" | "offen" | "ohne-anlage" | "fehler" | "laedt" | "kein-konto">("");
   const entwurfSenden = () => { if (entwurf) rahmen.current?.contentWindow?.postMessage({ typ: "fa-pbmail-entwurf", an: entwurf.an, betreff: entwurf.betreff, text: entwurf.text, ...(entwurf.anlage ? { anlage: entwurf.anlage } : {}) }, location.origin); };
   useEffect(() => { offenerRahmen = rahmen.current; return () => { offenerRahmen = null; }; }, []);
   const [annahme, setAnnahme] = useState("");
-  const hallo = () => { const w = rahmen.current?.contentWindow; if (!w) return; w.postMessage(akteHallo(annahmeBereiche), location.origin); if (oeffne) w.postMessage({ typ: "akte-mail-oeffnen", konto: oeffne.konto || "", ordner: oeffne.ordner || "", messageId: oeffne.messageId || "", betreff: oeffne.betreff || "" }, location.origin); };
+  const hallo = () => { rahmen.current?.contentWindow?.postMessage(akteHallo(annahmeBereiche, annahmeOrte), location.origin); };
   useEffect(() => {
     knopf.current?.focus();
     const taste = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -73,16 +74,15 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
         catch (fehler) { const text = fehler instanceof Error ? fehler.message : "Die Übergabe war nicht lesbar."; setAnnahme(text); fenster?.postMessage(akteAbgelegt(kennung, false, text), location.origin); return; }
         const zusatz: AnnahmeZusatz = new Map(); const files: File[] = [];
         for (const t of paket.teile) {
-          const file = new File([new Uint8Array(t.bytes)], t.name, { type: t.typ, ...(t.datum ? { lastModified: Date.parse(t.datum) } : {}) });
-          const hinweis = [herkunftNotiz(paket.mail), t.titel ? `Titel: ${t.titel}` : "", t.absender ? `Absender: ${t.absender}` : "", t.datum ? `Datum: ${t.datum.slice(0, 10)}` : ""].filter(Boolean).join(" · ");
-          zusatz.set(file, { vorschlag: { quelle: ANNAHME_QUELLE, name: t.name, ...(t.bereich ? { lebensbereich: t.bereich } : {}), ...(hinweis ? { hinweis } : {}), ...(paket.mail ? { mail: paket.mail } : {}) },
-            hinweis: `Aus Private Brain Pro${paket.mail ? ` (${herkunftSatz(paket.mail)})` : ""}. Der Vorschlag gilt erst nach deiner Prüfung.` });
-          files.push(file);
+          const hinweis = [herkunftNotiz(t.mail), t.titel ? `Titel: ${t.titel}` : "", t.absender ? `Absender: ${t.absender}` : "", t.datum ? `Datum: ${t.datum.slice(0, 10)}` : "", t.notiz || ""].filter(Boolean).join(" · ");
+          zusatz.set(t.datei, { vorschlag: { quelle: ANNAHME_QUELLE, name: t.name, ...(t.bereich ? { lebensbereich: t.bereich } : {}), ...(hinweis ? { hinweis } : {}), ...(t.mail ? { mail: t.mail } : {}) },
+            hinweis: `Aus Private Brain Pro${t.mail ? ` (${herkunftSatz(t.mail)})` : ""}. Der Vorschlag gilt erst nach deiner Prüfung.` });
+          files.push(t.datei);
         }
         const fertig = (ok: boolean) => {
           const text = ok ? annahmeSatz(files.length, paket.ausgelassen.length, paket.mail) : "Die Familienakte konnte die Übergabe nicht annehmen. In Private Brain bleibt alles, wie es ist.";
           setAnnahme(text);
-          fenster?.postMessage(akteAbgelegt(paket.id, ok, text, [...paket.teile.map((t) => ({ name: t.name, ok, ...(t.bereich ? { bereich: t.bereich } : {}), stand: ok ? "eingang" as const : "nicht-angenommen" as const })), ...paket.ausgelassen.map((a) => ({ name: a.name, ok: false, stand: "nicht-angenommen" as const, grund: a.grund }))]), location.origin);
+          fenster?.postMessage(akteAbgelegt(paket.id, ok, text), location.origin);
         };
         window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files, zusatz, bleiben: true, bestaetigen: fertig } }));
         return;

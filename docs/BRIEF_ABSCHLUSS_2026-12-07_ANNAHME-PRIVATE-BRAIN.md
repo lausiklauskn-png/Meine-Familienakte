@@ -6,13 +6,13 @@ keine Fassung erhöht (vergibt die Hauptsitzung).
 
 ## Gebaut
 
-- Protokoll-Kern `lib/akte-annahme.ts`: `akte-hallo`, `akte-ablegen`, `akte-abgelegt`, `akte-mail-oeffnen`; Prüfung, Herkunftssatz.
+- Protokoll-Kern `lib/akte-annahme.ts` nach dem Format von Private Brain Pro (`docs/ARBEITSTISCH.md` dort): `akte-bereit`, `akte-hallo`, `akte-ablegen`, `akte-abgelegt`; Prüfung, Herkunftssatz, Rückweg-Anker `#pb-mail=…`.
 - Postfach-Rahmen (`app/postfach.tsx`): meldet sich beim Rahmen, nimmt ein Paket je Mail an, jeder Anhang ein eigener Eingang mit Vorschlag
   und Herkunft; Antwort an den Rahmen; Meldung im Kopf; das Postfach bleibt offen.
 - Eingang: Marke „aus Private Brain“, „aus Mail von …“ mit „Mail öffnen ›“, Filter „Nur aus Private Brain Pro (n)“.
-- Pro-Tresor: Begleitdatei darf je Eintrag `mail` tragen (Herkunft und Rückweg), gilt für Mails und Dateien.
+- Pro-Tresor: Begleitdatei darf je Eintrag `titel`, `datum`, `herkunft` tragen (Herkunft und Rückweg), gilt für Mails und Dateien.
 - Kalender: nichts nachzuziehen (kommt hier aus dem eigenen Original).
-- Format für die Gegenseite: `docs/BRIEF_PRIVATE-BRAIN-PRO_2026-12-07_ANNAHME-FORMAT.md`.
+- Was die Akte annimmt (angeglichen an Private Brain Pro): `docs/BRIEF_PRIVATE-BRAIN-PRO_2026-12-07_ANNAHME-FORMAT.md`.
 
 ## Proben
 
@@ -22,7 +22,7 @@ keine Fassung erhöht (vergibt die Hauptsitzung).
 ## Offen
 
 - pb-mail-Nachzug (`tools/pbmail-nachziehen.mjs --stand <Commit>`), sobald die Hauptsitzung den main-Commit von Private Brain Pro nennt.
-- Private Brain sendet die neuen Nachrichten noch nicht; der Weg ist nur mit gestellten Nachrichten geprüft.
+- Das Postfach im Rahmen sendet die Nachrichten erst nach dem Nachzug; geprüft ist mit Nachrichten in der Form von Private Brain.
 - Rückweg an der abgelegten Unterlage nur als Text in der Notiz; Zusammenführen der Rückwege bei gleichem Anhang aus mehreren Mails fehlt.
 - Am Gerät ungeprüft.
 

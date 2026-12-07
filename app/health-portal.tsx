@@ -683,7 +683,13 @@ function HealthPortalContent() {
   const [oneDriveName, setOneDriveName] = useState("");
   const [localVaultName, setLocalVaultName] = useState("");
   const [localDocuments, setLocalDocuments] = useState<LocalDocument[]>([]);
-  useEffect(() => { annahmeBereicheSetzen([...FAWOGA_LIFE_AREAS, ...buildStoredPersonalLifeAreas(localDocuments).map((b) => b.name)]); }, [localDocuments]);
+  useEffect(() => {
+    const bereiche = [...FAWOGA_LIFE_AREAS, ...buildStoredPersonalLifeAreas(localDocuments).map((b) => b.name)];
+    annahmeBereicheSetzen(bereiche);
+    // Android-Ordnerfreigaben der Akte (zweiter Ort, gemerkte Laufwerke): Private Brain gibt sie dann nie zurück.
+    void Promise.all([import("./zweiter-ort").then((m) => m.zweiterOrtLesen()).catch(() => null), import("./laufwerk").then((m) => m.gemerkteLaufwerke()).catch(() => [])])
+      .then(([z, l]) => annahmeBereicheSetzen(bereiche, [z?.ort, ...l.map((x) => x.ort)].filter((o): o is string => typeof o === "string")));
+  }, [localDocuments]);
   const [familyRecords, setFamilyRecords] = useState<FamilyRecordUnion[]>([]);
   const [familyRelations, setFamilyRelations] = useState<FamilyRelation[]>([]);
   const [linkDecisions, setLinkDecisions] = useState<ContextLinkDecision[]>([]);
