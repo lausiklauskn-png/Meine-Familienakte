@@ -1,0 +1,17 @@
+{
+  "version": "2.28.103",
+  "source": "73fadad",
+  "recordedUtc": "2026-12-07T13:25:00Z",
+  "freigabe": "Klaus 04.12.2026, Freibrief der Hauptsitzung (Privat-Brain-Pro, BRIEF_HAUPTSITZUNG_2026-12-04_KALENDER-ARBEITSTISCH.md): „Das Go zur Veröffentlichung gibst du selbst“; ausgelöst von der Hauptsitzung nach dem Merge von PR #306.",
+  "inhalt": "Zwei Fassungen in einer Ausgabe. 2.28.102 (PR #305, nicht einzeln ausgegeben): „Tresor & Backup“ einfach – eine Karte mit Ampel, neue Seite „Einstellungen“, internetAus ohne PBNetwork = an. 2.28.103 (PR #306): Annahme aus Private Brain Pro – pb-mail @ 8e01226 (1.0.71), „An Familienakte“, Anhänge einzeln in den Eingang mit Herkunft, akte-hallo/akte-ablegen, „Mail öffnen ›“.",
+  "releases": [
+    { "tag": "android-v2.28.103", "run": 47824735874, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "windows-v2.28.103", "run": 47824739585, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "v2.28.103", "run": 47828812579, "zweck": "Pro-Marktplatz" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.103.apk", "bytes": 84620456, "sha256": "de95a8b9c1df16c57cf6c01b2cb02217ec3b9a25fbf5a9bbbf66a7603ed47b86", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS" },
+    { "name": "Familienakte-Windows-2.28.103-x64-setup.exe", "bytes": 97684321, "sha256": "c1408477dfabaa91b5b97db30a04b69c6ae90e9394e1e2424a529e87fca087bf", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS" }
+  ],
+  "geraet": "Klaus hat 2.28.103 am Tablet installiert (Bilder 07.12., 14:10); dabei gefunden: siehe BRIEF_SITZUNG_2026-12-08_EINGANG-UEBERNOMMEN-FEHLER.md. family-projekt.de aus der Sitzung nicht geprüft, der Lauf prüfte von außen."
+}

@@ -99,7 +99,9 @@ try {
   });
   await step("Gleicher Inhalt, anderer Name, im SELBEN Stapel: Dublette innerhalb der Auswahl wird gemeldet", async () => {
     const vorher = await page.locator(".intake-queue-item").count();
-    await picker.setInputFiles([f("Nebenkostenabrechnung_2025_Arenberg-Hof.pdf"), f("Kopie_Abrechnung_Pustelblume.pdf")]);
+    // Brief 2026-12-08 Punkt 3: dieselbe Datei (Name+Größe), die noch wartet, kommt nicht ein zweites Mal hinein – darum hier
+    // derselbe Inhalt unter neuem Namen; geprüft wird weiter die Dublette innerhalb der Auswahl.
+    await picker.setInputFiles([{ name: "Nebenkosten_zweiter_Stapel.pdf", mimeType: "application/pdf", buffer: readFileSync(f("Nebenkostenabrechnung_2025_Arenberg-Hof.pdf")) }, { name: "Kopie_Abrechnung_Pustelblume.pdf", mimeType: "application/pdf", buffer: readFileSync(f("Kopie_Abrechnung_Pustelblume.pdf")) }]);
     await page.waitForFunction((n) => document.querySelectorAll(".intake-queue-item").length === n + 2, vorher);
     await page.waitForFunction(() => [...document.querySelectorAll(".intake-queue-item")].slice(0, 2).every((e) => !e.querySelector(".badge")?.textContent?.includes("läuft")));
     const text = await page.locator(".intake-queue-item").first().innerText();

@@ -37,8 +37,9 @@ Freibrief Klaus 07.12.2026: bauen, prüfen, zusammenführen, veröffentlichen.
 Neu gelaufen und grün: `eingang-pruefung` 16, `postfach` 5, `akte-annahme` 10, `claude-mail` 7, `kalender-ansichten` 9, `kalender-einlesen` 8, `kalender-tag-kennung` 11,
 `mein-kalender` 17, `zweiter-ort` 13, `sicherung-einfach` 15, `bsp-akten` 9, `knoepfe-assistenz` 22, `knoepfe-leer` 24, `suche-finden` 15, `geraetetest-0312-mittags` 13,
 `organizer-uebernahme` 7, `kalender-liste` 4, `kalender-doppelte` 4, `kalender-eingabe` 6, `ein-arbeitsplatz` 8, `pro-verbund` 10, `datenschutz` 5, `uebersichtlich` 15; `check:android` 28.
-**Rot, schon auf main gleich rot (nicht von hier):** `bsp-akten-pro` Schritt 2 – ein Schreibversuch in den nachgestellten Pro-Tresor (`writes: 1`), die Beispiel-PDFs liegen
-aber alle im eigenen Ordner (`fremd: 0`); vermutlich die Fingerabdruck-Liste. Nicht untersucht.
+**In der CI rot, behoben:** `bsp-akten-pro` Schritt 2 war schon auf main rot (Lauf zu 73fadad abgebrochen, daher unbemerkt): der eine Schreibversuch war die
+Fingerabdruck-Liste `fingerabdruecke-familienakte.json` (2.28.97, gewollt), kein Beispiel-PDF – die Probe zählt sie jetzt nicht mehr mit. `dateieingang` „Dublette im SELBEN
+Stapel“ legte eine noch wartende Datei ein zweites Mal hinein, was Punkt 3 jetzt verhindert – die Probe nimmt denselben Inhalt unter neuem Namen (Absicht der Probe bleibt).
 
 ## Ungeprüft (Gerät)
 
