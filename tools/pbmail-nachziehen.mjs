@@ -20,7 +20,9 @@ const NATIV = ["native-mail.js", "native-mail-view.js", "native-mail-folders.js"
   "native-mail-index.js",   "native-mail-ai.js", "native-activity.js", "native-text-input.js", "native-protect.js", "native-check.js",
   "native-ocr.js", "native-ocr.css", "native.css", "design-tokens.css", "design-layout.css", "mail-ai-layout.css", "activity-layout.css",
   "native-content-icons.css", "native-toolbar.js", "native-panes.js", "panes-layout.css", "pb-arrange.js", "pb-arrange.css",
-  "native-help.js", "help-layout.css", "native-theme.js", "native-theme-early.js"];
+  "native-help.js", "help-layout.css", "native-theme.js", "native-theme-early.js",
+  // Postfach im Handyformat (Klaus 07.12.2026, Private Brain Pro 1.0.72): Ebenen, ein Zurück, einklappbare Ordner.
+  "mail-ebenen.css"];
 const WEB_DATEIEN = [
   ...NATIV.map((n) => [`native/${n}`, n]),
   // Arbeitstisch (07.12.2026): „An <Akte>“ mit Anhängen einzeln – akte.js und akte-mail.js laden vor live-mail.js.

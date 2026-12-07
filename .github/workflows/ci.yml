@@ -17,7 +17,7 @@ concurrency:
 jobs:
   pruefung:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75 # 07.12.2026: die Prüfung braucht inzwischen 53–60 min (Lauf zu 1683a6a nach 60 min ohne Rot abgebrochen)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

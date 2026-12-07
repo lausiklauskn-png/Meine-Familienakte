@@ -1,0 +1,124 @@
+/* Postfach im Handyformat (Klaus 07.12.2026, Brief Familienakte Teil 7, Punkte 21–26; Vorbild Telekom Mail).
+   Schmal (#mailWorkspace.pb-mail-schmal, gesetzt von assets/live-mail.js): drei Ebenen – Ordner → Mails → Mail bzw. Schreiben –,
+   je eine im ganzen Fenster; oben ein Kopf mit EINEM Zurück an derselben Stelle; runder Knopf unten rechts.
+   Breit: geteilte Ansicht wie bisher, Ordnerspalte auf Symbole zusammenklappbar, „übereinander“ mit kleinerer Liste.
+   Nur Darstellung – Ordner, Mails und Entwürfe bleiben dieselben Knoten. Höhere Bestimmtheit als pb-arrange.css (byte-gleich mit V3,
+   dort nicht geändert), damit eine gewählte Anordnung die Ebenen am Handy nicht aufhebt. */
+
+/* Schmal und breit hängen an der Fenstergröße selbst: beim Drehen oder Ziehen stimmt die Ansicht sofort, auch bevor live-mail.js die Ebene nachzieht. */
+@media (max-width:900px), (orientation:portrait) {
+/* ---------- Vollbild im Mail-Reiter (Punkt 26) ---------- */
+html.pb-mail-vollbild .wrap>header.top,
+html.pb-mail-vollbild .wrap>.native-toolbar-row,
+html.pb-mail-vollbild .wrap>.main-pages,
+html.pb-mail-vollbild .wrap>.workspace-tools { display:none!important; }
+html.pb-mail-vollbild #panel-mail { margin-top:0!important; padding-top:0!important; }
+
+}
+
+/* ---------- Kopf der Ebenen ---------- */
+#mailWorkspace>.mail-ebenen-kopf { display:flex; align-items:center; gap:4px; flex:none; min-height:44px; padding:4px 6px; border-bottom:1px solid var(--line); background:var(--card); }
+#mailWorkspace>.mail-ebenen-kopf[hidden] { display:none!important; }
+#mailWorkspace .mail-ebenen-kopf .mail-button { flex:none; display:inline-flex; align-items:center; justify-content:center; min-width:36px; min-height:36px; padding:0 8px; margin:0; border-radius:10px; }
+#mailWorkspace .mail-ebenen-kopf .mail-ebene-zurueck { border:0; background:transparent; }
+#mailWorkspace .mail-ebenen-kopf .compact-icon { width:20px; height:20px; }
+#mailWorkspace .mail-ebene-titel { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; font-size:1rem; color:var(--ink); }
+#mailWorkspace .mail-ebene-titel[data-zahl]:not([data-zahl=""])::after { content:" · " attr(data-zahl); font-weight:400; color:var(--mut); }
+#mailWorkspace .mail-ebenen-kopf[data-ebene=mail] .mail-ebene-titel { text-align:center; font-weight:500; color:var(--mut); font-size:.9rem; }
+#mailWorkspace .mail-ebene-knoepfe { display:flex; align-items:center; gap:4px; flex:none; }
+#mailWorkspace .mail-ebene-knoepfe .mail-primary { padding:0 12px; }
+
+@media (max-width:900px), (orientation:portrait) {
+/* ---------- Schmal: eine Ebene im ganzen Fenster ---------- */
+#mailWorkspace.pb-mail-schmal[data-mail-ebene]:not([data-mail-ebene=ordner])>.mail-account-bar { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene]:not([data-ebene=ordner])>.mail-head { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=ordner]>.mail-head :is([data-live-text=compose],.pb-arrange) { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-ordner-klappe { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-layout { display:flex!important; flex-direction:column!important; flex:1 1 auto; min-height:0; }
+/* Welche Ebene zu sehen ist, folgt sofort data-view (Liste/Leser) – so stimmt die Lage der Liste schon beim Zurück, bevor der Kopf nachzieht. */
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=ordner][data-view=list] .mail-layout>:not(.mail-folders),
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene][data-view=list]:not([data-ebene=ordner]) .mail-layout>:not(.mail-list),
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene][data-view=reader] .mail-layout>:not(.mail-reader) { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=ordner][data-view=list] .mail-layout>.mail-folders { display:flex!important; flex-direction:column; align-items:stretch; flex:1 1 auto; gap:2px; height:auto!important; max-height:none!important; min-height:0; padding:6px; border:0!important; overflow:auto; flex-wrap:nowrap!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=ordner][data-view=list] .mail-folders>* { flex:none!important; width:100%!important; display:flex; align-items:center; white-space:normal; min-height:44px; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=ordner][data-view=list] .mail-folders>.mail-folder>small { margin-left:auto; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene][data-view=list]:not([data-ebene=ordner]) .mail-layout>.mail-list { display:block!important; flex:1 1 auto!important; height:auto!important; min-height:0; overflow:auto; border:0!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene][data-view=reader] .mail-layout>.mail-reader { display:flex!important; flex-direction:column; flex:1 1 auto; height:auto!important; width:100%!important; min-height:0; overflow:auto; border:0!important; padding:10px 12px 88px; }
+#mailWorkspace.pb-mail-schmal .live-mail:is([data-ebene=mail],[data-ebene=schreiben]) .mail-reader>* { flex:none; }
+/* Der Weg zurück steht oben im Kopf; der alte Zurück-Knopf in der Mail fällt weg. */
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader>[data-live-text=back],
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions>[data-live-text=back] { display:none!important; }
+
+/* Mail: Betreff groß, Absender einzeilig (Tipp zeigt „An“). */
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=mail] .mail-reader>h3 { margin:2px 0 4px; font-size:1.15rem; line-height:1.3; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=mail] .mail-reader>h3+.mail-muted { margin:0 0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=mail] .mail-reader>h3+.mail-muted[data-offen] { white-space:normal; overflow-wrap:anywhere; }
+
+/* „⋯“: die Knöpfe der Mail bzw. des Schreibens als Liste unter dem Kopf. */
+#mailWorkspace.pb-mail-schmal .live-mail:is([data-ebene=mail],[data-ebene=schreiben]) .mail-reader>.mail-reader-actions:not([data-ebene-menu]) { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader>.mail-reader-actions[data-ebene-menu] { position:fixed; z-index:60; top:var(--pb-mail-menu-oben,52px); right:8px; left:auto; display:flex!important; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:2px; width:min(300px,calc(100vw - 16px)); max-height:calc(100dvh - var(--pb-mail-menu-oben,52px) - 16px); overflow:auto; margin:0; padding:6px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow,0 8px 24px rgba(0,0,0,.18)); }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions[data-ebene-menu]>:is([data-live-text=reply],[data-live-text=forward],[data-live-text=send]) { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions[data-ebene-menu] :is(button,select,summary) { width:100%; justify-content:flex-start; min-height:40px; height:auto; margin:0; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions[data-ebene-menu] select { flex:none; height:40px; min-height:40px; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions[data-ebene-menu] .compact-label { position:static!important; width:auto!important; height:auto!important; margin:0!important; clip-path:none!important; overflow:visible!important; white-space:normal!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions[data-ebene-menu] .compact-caption { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions[data-ebene-menu] .mail-message-tools>summary { display:none!important; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions[data-ebene-menu] .mail-message-tools { display:block; width:100%; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene] .mail-reader-actions[data-ebene-menu] .mail-message-menu { position:static!important; display:flex; flex-direction:column; gap:2px; width:auto!important; max-height:none!important; padding:0!important; border:0!important; box-shadow:none!important; background:transparent!important; }
+
+#mailWorkspace .live-mail>.mail-ebene-decke { position:fixed; inset:0; z-index:59; background:transparent; }
+#mailWorkspace .live-mail>.mail-ebene-decke[hidden] { display:none!important; }
+
+/* Schreiben im Vollbild: An, Cc/Bcc, Betreff mit Büroklammer, darunter der ganze Platz für den Text; Anhänge unten. */
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] .mail-reader { gap:4px; padding-bottom:12px; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] .mail-reader>p.mail-muted:first-of-type { margin:0; font-size:.8rem; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] [data-live-field] { position:relative; margin:0; font-size:.8rem; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] [data-live-field] :is(input,textarea) { margin-top:2px; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] [data-live-field=subject] input { padding-right:44px; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] .mail-copy-fields { margin:0; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] .mail-reader>[data-live-field=body] { flex:1 1 auto!important; display:flex; flex-direction:column; min-height:12rem; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] [data-live-field=body] textarea { flex:1 1 auto; min-height:10rem; resize:none; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] [data-live-field] .mail-ebene-feldknopf { position:absolute; right:4px; bottom:4px; min-width:36px; min-height:32px; padding:0 6px; border:0; background:transparent; display:inline-flex; align-items:center; justify-content:center; }
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] [data-live-field=body]>[data-diktat-leiste] { position:absolute; right:4px; top:0; }
+
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene=schreiben] .mail-reader>.mail-report:empty { display:none!important; }
+/* Die Ortszeile „Konto · Ordner“ steht schmal schon im Kopf; andere Meldungen bleiben. */
+#mailWorkspace.pb-mail-schmal .live-mail[data-ebene]>.mail-notice[data-mail-ort] { display:none!important; }
+
+/* Runder Knopf unten rechts: Antworten in der Mail, Neue Mail auf Ordner- und Listen-Ebene (über dem ✦-Knopf). */
+#mailWorkspace .live-mail>.mail-fab { position:fixed; z-index:50; right:max(16px,env(safe-area-inset-right)); bottom:calc(max(16px,env(safe-area-inset-bottom)) + 64px); width:56px; height:56px; min-width:56px; padding:0; border:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:var(--acc); color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.25); cursor:pointer; }
+#mailWorkspace .live-mail>.mail-fab[hidden] { display:none!important; }
+#mailWorkspace .live-mail>.mail-fab .compact-icon { width:24px; height:24px; stroke:currentColor; }
+
+}
+
+/* ---------- Meldungen flach (Punkt 21): höchstens zwei Zeilen, ein Tipp schließt ---------- */
+#mailWorkspace .mail-notice:not(:empty) { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.35; padding-top:3px; padding-bottom:3px; cursor:pointer; }
+#mailWorkspace .mail-notice[data-mail-zu] { display:none!important; }
+
+@media (min-width:901px) and (orientation:landscape) {
+/* ---------- Breit (Punkt 24): Ordnerspalte auf Symbole zusammenklappen ---------- */
+#mailWorkspace .mail-ordner-klappe { position:sticky; bottom:0; z-index:1; display:flex; align-items:center; justify-content:center; align-self:flex-end; min-width:28px; min-height:28px; width:28px; padding:0; margin:6px 0 0 auto; border:0; border-radius:8px; background:var(--card,transparent); color:var(--mut); }
+#mailWorkspace .mail-ordner-klappe .compact-icon { width:16px; height:16px; }
+#mailWorkspace .mail-layout[data-pb-arrange=stack] .mail-ordner-klappe { position:relative; margin:0 4px 0 0; align-self:center; order:-1; }
+#mailWorkspace .mail-layout[data-ordner-klein] { --pb-pane-folders:52px!important; --v3-col-a:52px!important; }
+#mailWorkspace .mail-layout[data-ordner-klein]:not([data-pb-arrange]) { grid-template-columns:52px var(--pb-pane-list,minmax(240px,30%)) minmax(0,1fr)!important; }
+#mailWorkspace .mail-layout[data-ordner-klein]>.mail-folders { overflow-x:hidden; }
+#mailWorkspace .mail-layout[data-ordner-klein]>.mail-folders>:is(.mail-folder,[data-mail-all]) { font-size:0!important; justify-content:center; padding-left:0!important; padding-right:0!important; min-width:0; gap:0; }
+#mailWorkspace .mail-layout[data-ordner-klein]>.mail-folders>:is(.mail-folder,[data-mail-all]) :is(.compact-icon,.native-folder-icon,.workspace-icon,svg) { font-size:16px; margin:0!important; }
+#mailWorkspace .mail-layout[data-ordner-klein]>.mail-folders>:is(.mail-folder,[data-mail-all])>small { display:none!important; }
+#mailWorkspace .mail-layout[data-ordner-klein]>.mail-folders>:not(.mail-folder):not([data-mail-all]):not(.mail-ordner-klappe) { display:none!important; }
+#mailWorkspace .mail-layout[data-ordner-klein]>.mail-folders>.mail-ordner-klappe { margin:6px auto 0; }
+#mailWorkspace .mail-layout[data-ordner-klein][data-pb-arrange=stack]>.mail-folders>.mail-ordner-klappe { margin:0 4px 0 0; }
+#mailWorkspace .mail-layout[data-ordner-klein][data-pb-arrange=stack]>.mail-folders { justify-content:flex-start; }
+#mailWorkspace .mail-layout[data-ordner-klein][data-pb-arrange=stack]>.mail-folders>:is(.mail-folder,[data-mail-all]) { width:32px!important; min-width:32px; height:32px; min-height:32px; }
+
+}
+
+/* „Übereinander“: die Liste oben nur etwa drei Mails hoch, damit mehr von der Mail (und vom Schreiben) zu sehen ist. */
+#mailWorkspace .mail-layout[data-pb-arrange=stack]>.mail-list { height:var(--pb-stack-size,clamp(230px,32vh,290px)); }
+#mailWorkspace .mail-layout[data-pb-arrange=stack]>.mail-list:has(>.mail-list-actions) { display:flex!important; flex-wrap:wrap; align-items:center; align-content:flex-start; column-gap:6px; }
+#mailWorkspace .mail-layout[data-pb-arrange=stack]>.mail-list>input[type=search] { flex:1 1 220px; width:auto; margin:4px 0; }
+#mailWorkspace .mail-layout[data-pb-arrange=stack]>.mail-list>.mail-list-actions { flex:0 1 auto; margin:4px 0; }
+#mailWorkspace .mail-layout[data-pb-arrange=stack]>.mail-list>.mail-count { flex:none; margin:0; }
+#mailWorkspace .mail-layout[data-pb-arrange=stack]>.mail-list>:not(input):not(.mail-list-actions):not(.mail-count) { flex:1 1 100%; min-width:0; }
