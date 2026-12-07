@@ -73,3 +73,14 @@ Aus den Bildern gelesen (Hauptsitzung); Punkte mit „vermutet“ zuerst nachste
     „Auto & Mobilität“, in der Bibliothek unter „Gesundheit & Pflege“. Der Eingang soll den Bereich zeigen, unter dem wirklich abgelegt wurde.
 17. **Titel:** Bibliothek zeigt bei drei Unterlagen den rohen Dateinamen („…_ausg_….pdf“, „ohne Datum“), der Eingang einen lesbaren Titel.
     „Nicht doppelt abgelegt ✓“ steht an einem Eintrag, der zweimal in der Liste steht – Wortlaut prüfen.
+
+# Teil 5 – Kalender holen nimmt das Ende nicht mit (Klaus 07.12.2026, Handy, 2.28.103)
+
+18. **Klaus: „Vorhandene Fristen und Termine aus dem anderen Kalender holen“ nimmt die Daten nicht vollständig mit – „bis“-Datum fehlt,
+    Balken („Striche“) im Kalender sind nicht durchgehend.** Ursache im Code gefunden (Hauptsitzung, nur gelesen): die Anbieter lesen das Ende
+    (`ende` in `FremdTermin`, `app/kalender-anbieter.ts` Google/Microsoft; Gerätekalender prüfen), aber beim Einlesen wird es nirgends zu
+    `bisTag`/`endeZeit` des Termins (`lib/kalender-einlesen.ts` nutzt `ende` nur für `fremdStand`; kein `bisTag` im Einlese-Weg). Zu bauen:
+    Ende → `bisTag` (mehrtägig; ganztags: Ende bei Google/Microsoft/ICS ist der Tag DANACH, also minus 1 Tag) und `endeZeit` (mit Uhrzeit);
+    schon geholte Termine beim nächsten Holen nachtragen (Stand ändert sich nicht → eigener Nachtrag nötig); Rückweg prüfen (Termin mit
+    `bisTag` hinaus: `lib/kalender.ts` `e.ende`). Probe mit mehrtägigem Termin, Gegenprobe. Danach Klone Private Akte und Private Brain Pro nachziehen.
+19. **Knöpfe „Löschen · Abbrechen · Speichern“ im Fenster Termin/Erinnerung am Handy zu groß** (Klaus: „immer noch“). Flacher, eine Reihe.
