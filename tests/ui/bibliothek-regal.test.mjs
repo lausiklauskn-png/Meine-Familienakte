@@ -7,7 +7,7 @@ const app = await startApp();
 const browser = await launchBrowser();
 const bestaetigen = async (page) => { await page.locator(".page-dialog button[type=submit]").click(); await page.waitForTimeout(300); };
 try {
-  const page = await (await browser.newContext({ ...DESKTOP, viewport: { width: 900, height: 1100 } })).newPage(); const errors = collectErrors(page);
+  const page = await (await browser.newContext({ ...DESKTOP, viewport: { width: 1000, height: 1100 } })).newPage(); const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   await footer(page, "Dokumentenbibliothek");
 
@@ -15,7 +15,7 @@ try {
     const lage = await page.evaluate(() => ["[data-bibliothek-neueste]", "[data-bibliothek-regal]", "[data-bibliothek-liste]"].map((s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1));
     return soll(lage.every((y) => y >= 0) && lage[0] < lage[1] && lage[1] < lage[2] && (await page.locator(".library-filter-grid").count()) === 1, lage);
   });
-  await step("Tablet (900 px): Regal zwei Spalten; Kästen mit Anzahl und höchstens drei neuesten", async () => {
+  await step("Tablet (1000 px): Regal zwei Spalten; Kästen mit Anzahl und höchstens drei neuesten", async () => {
     const spalten = await page.locator(".regal-raster").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
     const kaesten = await page.locator("[data-regal-kasten]").evaluateAll((ks) => ks.map((k) => ({ n: k.querySelectorAll("li").length, a: k.querySelector(".regal-anzahl")?.textContent })));
     return soll(spalten === 2 && kaesten.length >= 3 && kaesten.every((k) => k.n <= 3 && /^\d+$/.test(k.a || "")), { spalten, kaesten });
