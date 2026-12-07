@@ -65,12 +65,22 @@ Alles am Tablet/Handy: Löschen/„nicht mehr in der Akte“ mit Klaus' echten a
   Marktplatz `v2.28.104` (47879896593). Downloads anonym gegen SHA256SUMS geprüft; Nachweis `docs/VEROEFFENTLICHUNG-2.28.104.json`. **Nicht erneut ausgeben; nächste 2.28.105.**
 - Private Brain Pro: Kalender-Rahmen auf f346b19 nachgezogen (PR #207, Fassung 1.0.73) – Bauhinweis: aus einem Arbeitsbaum der Familienakte ohne `node_modules` bauen.
 
+## Danach in derselben Sitzung (Klaus' Wort)
+
+- **Private Brain Pro 1.0.73** (PR #207: Kalender-Rahmen auf FA f346b19; Versionsbump inkl. `windows/pruefung/upgrade.mjs` Version **und** Versionscode) –
+  veröffentlicht Android `v1.0.73`, Windows `windows-v1.0.73`, Marktplatz; Nachweis dort `docs/VEROEFFENTLICHUNG-1.0.73.md` (#209). Erste Ausgabeläufe rot,
+  weil vor Ende der main-Prüfung gestartet – Ausgabe erst nach grüner main-CI auslösen.
+- **Familienakte 2.28.105** (PR #311: pb-mail-Klon auf PBP 1.0.72 aus #309, Fassung, CI-Zeitgrenze 60 → 75 min) – veröffentlicht Android, Windows, Marktplatz;
+  Nachweis `docs/VEROEFFENTLICHUNG-2.28.105.json`. **Nächste freie Fassung 2.28.106.**
+- Offen benannt: „‹“ auf der Ordner-Ebene des Postfachs erreicht die Navigation der Akte nicht (`akte-zurueck` von pb-mail an `app/postfach.tsx`).
+
 ## Startauftrag nächste Sitzung
 
 ```
 Lies CLAUDE.md und docs/BRIEF_ABSCHLUSS_2026-12-07_EINGANG-BESTAND-2.28.104.md.
-1) Private Akte 0.9.39: Punkte 4–9 aus BRIEF_SITZUNG_2026-12-08_EINGANG-UEBERNOMMEN-FEHLER.md (Repo lausiklauskn-png/Private-Akte mit add_repo holen),
-   dazu den Kalender-Klon auf Familienakte 2.28.104 nachziehen (Ende beim Holen, Tagesliste, Handy-Knöpfe).
+1) Private Akte (0.9.39 ist draußen, ohne Punkt 6): Klon auf Familienakte 2.28.105 nachziehen, backupOrdnerSetzen("Private-Akte-Backup"),
+   Kalender-Ende mitnehmen → 0.9.40 (macht die Private-Akte-Sitzung).
+   Postfach: „‹“ auf der Ordner-Ebene → Nachricht akte-zurueck von pb-mail an app/postfach.tsx (Quelle Private Brain Pro).
 2) Klaus fragen: Beispiele ganz aus der echten Akte (nur Demo)?
 3) Gerätetest 2.28.104 mit Klaus: Eingang „Übernommen“, Bibliothek, Kalender holen (mehrtägig), Tagesliste am Tablet.
 ```
