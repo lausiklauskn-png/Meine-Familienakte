@@ -82,3 +82,7 @@ abhaken, Fassung **2.28.105**, Ausgabe nur auf Klaus' Wort.
 ### Ausgangswerte der Sortier-Proben auf main (07.12.2026, vor Welle 1)
 `run-organizer-uebernahme-tests` 13 · `run-ki-sortieren-eingang-tests` 38 · `run-document-intake-tests` grün · `run-uebergabe-vorschlaege-tests` 21 ·
 `check:herkunft` grün · UI `organizer-uebernahme` 7 · `ki-sortieren-eingang` 7 · `pro-organizer` 2 · `pro-uebergabe` 9 · `eingang-pruefung` 16 – alle 0 rot.
+
+### Präzisierungen 07.12. spät (Klaus)
+- **Fristen (S4):** erkannt → sofort sichtbar als Frist „erkannt – bitte bestätigen“ (Startkasten, Fristenliste, Kalender der App blass mit „?“, Glocke erinnert ans Bestätigen) → nach Bestätigen feste Frist im Kalender mit Erinnerungen und im verbundenen Kalender. Zwei Lesungen uneinig = rot „bitte gegenlesen“.
+- **Wegemessung (S5):** unsichtbar im Hintergrund. Bericht „aussagekräftig“ ab 14 Tagen seit Start, 7 Nutzungstagen, 1.000 Klicks und 30 erreichten Zielen → einmaliger Hinweis „Wege-Bericht fertig“: grün „unauffällig“ oder Verbesserungsvorschläge (Ziel > 4 Schritte im Mittel · Hin-und-her ≥ 3 in 2 Min. · gleiche Fehlermeldung ≥ 2 in 10 Min. · Abbruchquote > 30 % · Menü ≥ 5 Mal ohne Wahl). Zweiter Bericht nach 30 Tagen, Ende nach 60 Tagen. HS fragt am 29.12. nach dem Bericht (geplante Erinnerung).
