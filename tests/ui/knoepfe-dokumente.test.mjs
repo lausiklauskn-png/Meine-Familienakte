@@ -1,5 +1,6 @@
 // Dokumentenbibliothek, Eingang, Ablage-Dialog, Dokument fotografieren, Vorschau, Statuswechsel.
 import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer } from "./_harness.mjs";
+import { unterlageAblegenUndPruefen } from "./_ablegen.mjs";
 import { windowStub, schliesseDialoge, aufraeumen, bekannt } from "./_stubs.mjs";
 import { probePdf, probePng, probeTxt, probeEml } from "./_dateien.mjs";
 
@@ -100,9 +101,7 @@ try {
 
   // ---------- Ablage-Dialog („Neue Unterlage“) ----------
   await step("„Neue Unterlage“ öffnet den Ablage-Dialog; Datei auswählen zeigt Zuordnungsvorschlag", async () => {
-    await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
-    await page.waitForSelector(".modal");
-    await page.locator('.modal input[type="file"]').setInputFiles(probePdf());
+    await unterlageAblegenUndPruefen(page, page.locator("button", { hasText: "Neue Unterlage" }).first(), probePdf());
     await page.waitForTimeout(1500);
     const tabs = await page.locator('.modal button[aria-label="Lebensbereich auswählen"]').count();
     return tabs === 1;
@@ -126,9 +125,7 @@ try {
   });
   await step("Ablage-Dialog: dieselbe Datei erneut → „Mögliche Dublette“, „Trotzdem übernehmen“ nötig", async () => {
     await footer(page, "Dokumentenbibliothek");
-    await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
-    await page.waitForSelector(".modal");
-    await page.locator('.modal input[type="file"]').setInputFiles(probePdf());
+    await unterlageAblegenUndPruefen(page, page.locator("button", { hasText: "Neue Unterlage" }).first(), probePdf());
     await page.waitForTimeout(1500);
     const text = await page.locator(".modal").last().innerText();
     const dublette = text.includes("Dublette");
@@ -147,9 +144,9 @@ try {
   });
   await step("Ablage-Dialog: Abbrechen schließt ohne Speichern", async () => {
     await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
-    await page.waitForSelector(".modal");
-    await page.locator(".modal button", { hasText: "Abbrechen" }).click();
-    return (await page.locator(".modal").count()) === 0;
+    await page.waitForSelector("[data-ablegen-auswahl]");
+    await page.keyboard.press("Escape");
+    return (await page.locator("[data-ablegen-auswahl]").count()) === 0 && (await page.locator(".modal").count()) === 0;
   });
 
   // ---------- Eingang ----------
@@ -215,7 +212,7 @@ try {
   await step("Eingang: „Neu laden“ ohne Fehler", async () => { await page.locator("button", { hasText: "Neu laden" }).first().click(); await page.waitForTimeout(600); return true; });
   await step("Eingang: „Einzelne Unterlage prüfen“ öffnet den Ablage-Dialog", async () => {
     await page.locator("button", { hasText: "Einzelne Unterlage prüfen" }).first().click();
-    await page.waitForSelector(".modal"); await schliesseDialoge(page); return true;
+    await page.waitForSelector("[data-ablegen-auswahl]"); await page.keyboard.press("Escape"); return true;
   });
 
   // ---------- Dokument fotografieren ----------

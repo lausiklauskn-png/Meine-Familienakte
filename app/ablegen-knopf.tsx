@@ -67,7 +67,7 @@ export function AblegenKnopf({ onDateien, onStapel }: { onDateien: (files: File[
       <button type="button" role="menuitem" onClick={waehlen(ordner)} data-ablegen="ordner"><FolderOpen size={18}/><span><strong>Ordner</strong><small>alle Dateien eines Ordners</small></span></button>
       <p className="ablegen-auswahl-ziel">Alles landet im Eingang zur Prüfung.</p>
     </div>}
-    <input ref={foto} type="file" accept="image/*" capture="environment" hidden onChange={gewaehlt("foto")} data-ablegen-eingabe="foto"/>
+    <input ref={foto} type="file" accept="image/*" capture="environment" multiple hidden onChange={gewaehlt("foto")} data-ablegen-eingabe="foto"/>
     <input ref={stapel} type="file" accept="image/*" capture="environment" multiple hidden onChange={stapelGewaehlt} data-ablegen-eingabe="stapel"/>
     <input ref={dateien} type="file" multiple hidden onChange={gewaehlt("dateien")} data-ablegen-eingabe="dateien"/>
     <input ref={ordner} type="file" multiple hidden onChange={gewaehlt("ordner")} data-ablegen-eingabe="ordner"/>

@@ -5,3 +5,15 @@ export async function stapelSeiteOeffnen(page) {
   await page.locator('[data-ablegen="foto"]').click({ force: true });
   await page.locator('[data-ablegen="stapel-ansehen"]').click({ force: true });
 }
+
+/** „Neue Unterlage“ / „Unterlage hinzufügen“ öffnet das Ablegen-Menü (wie der Kopf-Knopf); Dateien gehen in den Eingang,
+ *  „Zuordnung prüfen“ öffnet dort denselben Prüfdialog wie früher das eigene Fenster. */
+export async function unterlageAblegenUndPruefen(page, knopf, dateien) {
+  await knopf.click();
+  await page.locator("[data-ablegen-auswahl]").waitFor();
+  await page.locator('[data-ablegen-eingabe="dateien"]').setInputFiles(dateien);
+  const pruefen = page.locator(".intake-queue-item button", { hasText: "Zuordnung prüfen" }).first();
+  await pruefen.waitFor({ timeout: 30000 });
+  await pruefen.click();
+  await page.locator(".modal").first().waitFor();
+}
