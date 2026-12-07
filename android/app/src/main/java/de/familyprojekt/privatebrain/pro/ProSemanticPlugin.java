@@ -128,6 +128,11 @@ public class ProSemanticPlugin extends Plugin {
             .put("lastGone", p.getString("lastGone", ""));
     }
 
+    /** Gibt es die Bibliothek (transformers.js 2.17.2) schon in einem Modellordner der App? Dieselben Fingerabdrücke in allen Pins. */
+    static boolean bibliothekDa(Context c) {
+        return model(c).installed() || ProMeaningPlugin.lib(c).installed() || ProMeaningPlugin.model(c, "mittel").installed() || ProMeaningPlugin.model(c, "gross").installed();
+    }
+
     @PluginMethod public void getState(PluginCall call) { call.resolve(state()); }
 
     @PluginMethod public void install(PluginCall call) {
@@ -135,10 +140,16 @@ public class ProSemanticPlugin extends Plugin {
         SemanticModel m = model(getContext());
         worker.execute(() -> {
             // Gemeinsame Ablage (Nachtsitzung 01.12.2026): erst dort nachsehen; liegt das Modell geprüft im Ordner, wird nichts geladen.
-            if (!m.installed() && ModellAblageZugang.bedeutungDa(getContext())) { running.set(false); call.resolve(state()); return; }
+            // Brief 02.12.2026: Modul 03 braucht dazu die Bibliothek (transformers.js); fehlt sie überall, wird nur sie geladen (rund 20 MB).
+            SemanticModel job = m;
+            if (!m.installed() && ModellAblageZugang.bedeutungDa(getContext())) {
+                if (bibliothekDa(getContext())) { running.set(false); call.resolve(state()); return; }
+                job = ProMeaningPlugin.lib(getContext());
+            }
+            SemanticModel laden = job;
             long[] last = {0};
             try {
-                m.install((done, total, file, source) -> {
+                laden.install((done, total, file, source) -> {
                     long now = System.currentTimeMillis();
                     if (now - last[0] < 250 && done < total) return;
                     last[0] = now;
@@ -161,7 +172,10 @@ public class ProSemanticPlugin extends Plugin {
         model(getContext()).cancel();
         worker.execute(() -> {
             try {
-                model(getContext()).remove();
+                // Liegt das Modell geprüft in der Ablage (Umzug), bleibt die Bibliothek für Modul 03 erhalten (geprüft kopiert, kein Download).
+                SemanticModel m = model(getContext());
+                if (m.installed() && ModellAblageZugang.bedeutungDa(getContext())) GeteilteStufe.libUebernehmen(m, ProMeaningPlugin.lib(getContext()));
+                m.remove();
                 prefs(getContext()).edit().clear().commit();
                 call.resolve(state());
             } catch (Exception error) { call.reject("Model could not be removed", "REMOVE_FAILED"); }

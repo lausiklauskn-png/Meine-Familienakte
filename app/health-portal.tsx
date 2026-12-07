@@ -42,7 +42,8 @@ import { buildPortalSearchResults, groupSearchResults, orteSuchen, SEARCH_AREA_G
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { inMailAppOeffnen } from "./mail-wege";
-import { PostfachRahmen, postfachDa, type PostfachEntwurf } from "./postfach";
+import { MAIL_OEFFNEN, PostfachRahmen, annahmeBereicheSetzen, postfachDa, type AnnahmeZusatz, type PostfachEntwurf } from "./postfach";
+import type { MailHerkunft } from "../lib/akte-annahme";
 import { proUebergabeAnnehmen } from "./pro-uebergabe";
 import { uebergabeVorschlaege, type UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import type { KiAblage } from "../lib/ki-sortieren-eingang";
@@ -600,6 +601,9 @@ function HealthPortalContent() {
   // Ein von Claude vorgeschlagener, vom Nutzer bestätigter E-Mail-Entwurf: öffnet das Postfach mit dem Schreibfenster (K3).
   const [postfachEntwurf, setPostfachEntwurf] = useState<PostfachEntwurf | null>(null);
   const [postfachLesen, setPostfachLesen] = useState(false);
+  // Annahme aus Private Brain Pro (04.12.2026): Rückweg „Mail öffnen ›“ öffnet das Postfach an der Mail; die Akte nennt dem Rahmen ihre Bereiche.
+  const [postfachMail, setPostfachMail] = useState<MailHerkunft | null>(null);
+  useEffect(() => { const f = (e: Event) => { if (!postfachDa()) return; setPostfachMail((e as CustomEvent<MailHerkunft>).detail || null); setPostfachLesen(true); }; window.addEventListener(MAIL_OEFFNEN, f); return () => window.removeEventListener(MAIL_OEFFNEN, f); }, []);
   // Für „Direkt mit Claude“, Zeile „Offen: …“: die Unterlage, die die Vorschau gerade zeigt.
   const [vorschauOffen, setVorschauOffen] = useState<string | null>(null);
   useEffect(() => { const lesen = () => setVorschauOffen(offeneVorschau()?.dokumentId || null); lesen(); return vorschauBeobachten(lesen); }, []);
@@ -680,6 +684,13 @@ function HealthPortalContent() {
   const [oneDriveName, setOneDriveName] = useState("");
   const [localVaultName, setLocalVaultName] = useState("");
   const [localDocuments, setLocalDocuments] = useState<LocalDocument[]>([]);
+  useEffect(() => {
+    const bereiche = [...FAWOGA_LIFE_AREAS, ...buildStoredPersonalLifeAreas(localDocuments).map((b) => b.name)];
+    annahmeBereicheSetzen(bereiche);
+    // Android-Ordnerfreigaben der Akte (zweiter Ort, gemerkte Laufwerke): Private Brain gibt sie dann nie zurück.
+    void Promise.all([import("./zweiter-ort").then((m) => m.zweiterOrtLesen()).catch(() => null), import("./laufwerk").then((m) => m.gemerkteLaufwerke()).catch(() => [])])
+      .then(([z, l]) => annahmeBereicheSetzen(bereiche, [z?.ort, ...l.map((x) => x.ort)].filter((o): o is string => typeof o === "string")));
+  }, [localDocuments]);
   const [familyRecords, setFamilyRecords] = useState<FamilyRecordUnion[]>([]);
   const [familyRelations, setFamilyRelations] = useState<FamilyRelation[]>([]);
   const [linkDecisions, setLinkDecisions] = useState<ContextLinkDecision[]>([]);
@@ -967,11 +978,12 @@ function HealthPortalContent() {
   const queueFromShell = useRef(queueCentralIntakeFiles); queueFromShell.current = queueCentralIntakeFiles;
   useEffect(() => {
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ files?: File[]; quelle?: DocumentIntakeSource; bestaetigen?: (ok: boolean) => void }>).detail;
+      const detail = (event as CustomEvent<{ files?: File[]; quelle?: DocumentIntakeSource; bestaetigen?: (ok: boolean) => void; zusatz?: AnnahmeZusatz; bleiben?: boolean }>).detail;
       const files = detail?.files || [];
       if (demoActive() || !files.length) { detail?.bestaetigen?.(false); return; }
-      go("inbox");
-      void queueFromShell.current(files, detail?.quelle || "file-picker").then(
+      // Annahme aus dem Postfach-Rahmen (`akte-ablegen`): das Postfach bleibt offen, die Eingänge tragen Vorschlag und Herkunft.
+      if (!detail?.bleiben) go("inbox");
+      void queueFromShell.current(files, detail?.quelle || "file-picker", null, [], detail?.zusatz).then(
         (ok) => detail?.bestaetigen?.(ok),
         () => detail?.bestaetigen?.(false),
       );
@@ -2269,7 +2281,7 @@ function HealthPortalContent() {
           return "mailapp";
         }}
         readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
-      {postfachLesen && !postfachEntwurf && <PostfachRahmen onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => setPostfachLesen(false)}/>}
+      {postfachLesen && !postfachEntwurf && <PostfachRahmen oeffne={postfachMail} onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => { setPostfachLesen(false); setPostfachMail(null); }}/>}
       {postfachEntwurf && <PostfachRahmen entwurf={postfachEntwurf} onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => setPostfachEntwurf(null)}/>}
       <Seitenleiste seite={active} zurStartseite={() => go("overview")} zurAuswahl={() => go("directory")} zurHilfe={() => go("help")} zurueck={() => { window.familienakteZurueck?.(); }} kannZurueck={navigation.canBack}/>
       <KiKnopf titel={`Mit KI arbeiten – Seite „${sectionLabels[active] || "Startseite"}“ (ziehen verschiebt den Knopf)`} onOeffnen={() => openChatGPTEdit()}/>

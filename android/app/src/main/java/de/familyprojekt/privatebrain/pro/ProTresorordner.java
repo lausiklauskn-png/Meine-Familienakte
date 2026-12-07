@@ -105,6 +105,9 @@ final class ProTresorordner {
         ablage = null;
     }
 
+    /** Für „Ablage in den Tresor umziehen“: die Freigabe und der Hauptordner des gemeinsamen Tresors (nur lesen der Adresse). */
+    synchronized Uri baumUri() { String b = prefs().getString("baum", null); return b == null ? null : Uri.parse(b); }
+    synchronized SafAblage hauptAblage() throws IOException { return ablage(); }
     synchronized boolean vorhanden() throws IOException { return TresorOrdner.vorhanden(ablage()); }
 
     /** Passt der gespeicherte Ordner (noch) zum entsperrten App-Tresor? */

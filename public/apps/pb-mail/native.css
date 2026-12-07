@@ -744,3 +744,34 @@ button.pb-leiste-pfeil:not(:disabled):active { transform:none; z-index:30; }
 .live-mail .mail-all-embedded { border:0; box-shadow:none; margin:0; padding:0; background:transparent; min-height:0; }
 .live-mail .mail-all-embedded > .mail-head { padding:6px 8px; }
 .live-mail label[data-mail-from], .live-mail .mail-reader > label.mail-muted select { margin-left:4px; }
+
+/* Erste Schritte unter der Suche (native-sicherung.js; Vorbild Familienakte .einr): rot = fehlt, grün = läuft, grau = nicht nötig,
+   gelb = Auto-Backup gewählt, Laufwerk steckt gerade nicht. Farben über die Schrift des Themas gemischt, damit es hell und dunkel liest. */
+.pb-einr { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 2px; margin: 6px 0 4px; scrollbar-width: none; }
+.pb-einr::-webkit-scrollbar { display: none; }
+.pb-einr-k { flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font: inherit; font-weight: 700; font-size: .8rem;
+  white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  border: 1px solid color-mix(in srgb, #b42318 50%, transparent); color: color-mix(in srgb, #b42318 80%, var(--ink)); background: color-mix(in srgb, #b42318 10%, var(--card)); }
+.pb-einr-k[data-stand="gruen"] { border-color: color-mix(in srgb, #1f7a4d 50%, transparent); color: color-mix(in srgb, #1f7a4d 80%, var(--ink)); background: color-mix(in srgb, #1f7a4d 10%, var(--card)); }
+.pb-einr-k[data-stand="grau"] { border-color: var(--line); color: var(--mut); background: color-mix(in srgb, var(--mut) 8%, var(--card)); font-weight: 500; }
+.pb-einr-k[data-stand="gelb"] { border-color: color-mix(in srgb, #a15c00 55%, transparent); color: color-mix(in srgb, #8a4b00 80%, var(--ink)); background: color-mix(in srgb, #e9a100 14%, var(--card)); }
+.pb-einr-bereit { display: inline-flex; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: .8rem; color: color-mix(in srgb, #1f7a4d 80%, var(--ink)); background: color-mix(in srgb, #1f7a4d 10%, var(--card)); }
+.pb-sicherung h4 { margin: 14px 0 4px; }
+.pb-sicherung-kopf { display: flex; align-items: center; gap: 6px; }
+.pb-sicherung-kopf > h3 { margin: 0; }
+.pb-sicherung-i { display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--mut, inherit); cursor: pointer; }
+.pb-sicherung-i svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.pb-sicherung-info { margin: 6px 0 4px; font-size: .88rem; }
+.pb-sicherung-info[hidden] { display: none; }
+.pb-sicherung-info > p { margin: 0 0 6px; }
+.pb-sicherung-info > b { display: block; margin: 6px 0 2px; font-weight: 600; }
+.pb-sicherung-stand { margin: 4px 0; }
+.pb-sicherung-meldung:empty { display: none; }
+.pb-sicherung-dialog { max-width: min(560px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+.pb-sicherung-dialog::backdrop { background: rgb(0 0 0 / .35); }
+.pb-sicherung-feld { display: grid; gap: 4px; margin: 8px 0; }
+.pb-sicherung-feld[hidden] { display: none; }
+.pb-sicherung-feld input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field, var(--card)); color: var(--ink); }
+.pb-sicherung-notfall { font-size: 1.05rem; font-weight: 700; letter-spacing: .04em; white-space: pre-wrap; word-break: break-all; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; user-select: all; }
+.pb-sicherung-haken { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.pb-sicherung-fehler { color: var(--bad); min-height: 1em; margin: 4px 0; }

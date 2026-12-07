@@ -16,10 +16,17 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ProFilesPlugin.class);
         registerPlugin(ProFoldersPlugin.class);
         registerPlugin(ProVaultPlugin.class);
+        registerPlugin(ProSicherungPlugin.class);
         registerPlugin(ProProtectPlugin.class);
         registerPlugin(ProLinksPlugin.class);
         registerPlugin(ProDuplicatesPlugin.class);
         registerPlugin(ProSpeechPlugin.class);
+        // Klaus 02.12.2026: Spracheingabe „Android“ ohne Fenster, byte-gleich aus dem Familienbüro (tools/native/diktat-nachziehen.mjs).
+        registerPlugin(AndroidDiktatPlugin.class);
+        // Kalender (Klaus 04.12.2026): „Kalender auf diesem Gerät“ für die Ansichten der Familienakte im Kalender-Rahmen; das Plugin der
+        // Familienakte byte-gleich (tools/native/geraetekalender-nachziehen.mjs). Nur in Private Brain Pro selbst – die Familienakte erbt
+        // diese Klasse und meldet ihr eigenes FamilienakteKalender an (gleicher Name, sonst doppelt).
+        if (getClass() == MainActivity.class) registerPlugin(FamilienakteKalenderPlugin.class);
         registerPlugin(ProSharePlugin.class);
         registerPlugin(ProSemanticPlugin.class);
         registerPlugin(ProCaptionPlugin.class);
@@ -113,10 +120,16 @@ public class MainActivity extends BridgeActivity {
         }
         if (TranslationModels.covers(address)) return TranslationAssets.respond(this, address);
         if (BundledLibrary.covers(address)) return BundledLibrary.respond(getAssets(), address, ProSemanticPlugin.model(this), ProCaptionPlugin.model(this),
-            ProMeaningPlugin.model(this, "mittel"), ProMeaningPlugin.model(this, "gross"));
+            ProMeaningPlugin.model(this, "mittel"), ProMeaningPlugin.model(this, "gross"), ProMeaningPlugin.lib(this));
         if (BundledLibrary.coversModel(address)) return BundledLibrary.respondModel(ProSemanticPlugin.model(this), address);
         if (BundledLibrary.coversCaptionModel(address)) return BundledLibrary.respondCaptionModel(ProCaptionPlugin.model(this), address);
         String meaning = BundledLibrary.meaningStage(address);
+        // Mittel/Groß aus der gemeinsamen Ablage (Brief 02.12.2026): nur wenn die App die Stufe selbst nicht hat und sie dort geprüft liegt.
+        if (meaning != null && ProMeaningPlugin.ueberAblage(this, meaning)) {
+            String rest = "gross".equals(meaning) ? BundledLibrary.meaningGrossPath(address) : BundledLibrary.meaningMittelPath(address);
+            try { return BundledLibrary.stream(rest, GeteilteStufe.datei(ModellAblageZugang.quelle(this), ProMeaningPlugin.id(meaning), ProMeaningPlugin.model(this, meaning).entries(), rest)); }
+            catch (Exception notThere) { return BundledLibrary.missing(); }
+        }
         if (meaning != null) return BundledLibrary.respondMeaningModel(ProMeaningPlugin.model(this, meaning), address);
         if (BundledLibrary.remoteModel(address)) return BundledLibrary.missing();
         if (AppNetwork.isOffline() && AppNetwork.external(address))

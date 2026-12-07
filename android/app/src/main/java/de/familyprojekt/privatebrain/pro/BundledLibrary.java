@@ -122,6 +122,12 @@ final class BundledLibrary {
         String stage = meaningStage(url);
         return respondFile(model, "gross".equals(stage) ? meaningGrossPath(url) : "mittel".equals(stage) ? meaningMittelPath(url) : null);
     }
+    /** A checked model file from the shared folder (GeteilteStufe), same headers as a local one. */
+    static WebResourceResponse stream(String path, InputStream in) {
+        if (path == null || in == null) return missing();
+        String type = path.endsWith(".json") ? "application/json" : "application/octet-stream";
+        return new WebResourceResponse(type, path.endsWith(".json") ? "UTF-8" : null, 200, "OK", headers(), in);
+    }
     private static WebResourceResponse respondFile(SemanticModel model, String path) {
         File f = path == null || model == null ? null : model.file(path);
         if (f == null) return missing();

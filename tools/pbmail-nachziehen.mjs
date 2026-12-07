@@ -23,7 +23,8 @@ const NATIV = ["native-mail.js", "native-mail-view.js", "native-mail-folders.js"
   "native-help.js", "help-layout.css", "native-theme.js", "native-theme-early.js"];
 const WEB_DATEIEN = [
   ...NATIV.map((n) => [`native/${n}`, n]),
-  ...["assets/mail-workspace.js", "assets/mail-workspace.css", "assets/live-mail.js", "modules/25_pseudonym.js", "modules/pruefer.js",
+  // Arbeitstisch (07.12.2026): „An <Akte>“ mit Anhängen einzeln – akte.js und akte-mail.js laden vor live-mail.js.
+  ...["assets/mail-workspace.js", "assets/mail-workspace.css", "assets/akte.js", "assets/akte-mail.js", "assets/arbeitstisch.css", "assets/live-mail.js", "modules/25_pseudonym.js", "modules/pruefer.js",
     "modules/pruefer-formate.js", "modules/pruefer-anhang.js", "modules/pruefer-mail.js", "assets/pseudokern/rueckweg.js",
     "assets/pseudokern/zeichen.js", "LICENSE"].map((p) => [p, p]),
 ];

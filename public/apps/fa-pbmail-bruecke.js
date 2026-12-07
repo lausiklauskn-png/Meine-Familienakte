@@ -1,7 +1,7 @@
 /* Familienakte: Brücke für die E-Mail-Technik von Private Brain Pro (Klaus 30.11.2026). Läuft als erstes Skript der Mail-Seite.
    - Die Akte bleibt der einzige Speicher: kein Katalog, keine Suche, kein Speicherort von Private Brain Pro. Was Private Brain sonst
      in seinen Katalog legt, geht hier ins Leere; „An Familienakte“ legt Mail und Anhänge in den Eingang der Akte (Nachricht an das
-     Fenster darüber, nur gleiche Adresse).
+     Fenster darüber, nur gleiche Adresse; seit 07.12.2026 je Anhang einzeln über assets/akte.js, „akte-ablegen“).
    - Capacitor 8 nimmt Aufrufe nur aus dem Hauptfenster an: im Rahmen nimmt die Seite die Brücke des Hauptfensters (wie die Private Akte).
    - Entwurf aus der Akte (01.12.2026, „Direkt mit Claude“ K3): die Akte schickt An, Betreff und Text; die Brücke öffnet das
      Schreibfenster und trägt sie ein. Gesendet wird nie von hier, nur mit dem eigenen Tipp auf „Senden“.
@@ -127,14 +127,7 @@
     }
   });
 
-  // In der Akte heißt „An Familienakte“ „In die Akte“ (nur die Beschriftung; der Weg ist oben gestellt).
-  const WORT = 'In die Akte';
-  const benennen = () => {
-    for (const b of document.querySelectorAll('[data-live-text="familienakte"], [data-native-selection="familienakte"]')) {
-      if (b.getAttribute('aria-label') !== WORT) { b.setAttribute('aria-label', WORT); b.title = WORT; }
-      const cap = b.querySelector('.compact-caption') || (b.children.length ? null : b);
-      if (cap && cap.textContent !== WORT) cap.textContent = WORT;
-    }
-  };
-  addEventListener('DOMContentLoaded', () => { benennen(); new MutationObserver(benennen).observe(document.body, { childList: true, subtree: true }); });
+  // Der Knopf heißt wie in Private Brain „An Familienakte“ (07.12.2026, Arbeitstisch): assets/akte.js öffnet das Fenster mit den
+  // Anhängen einzeln und übergibt per „akte-ablegen“ an die Akte darüber (app/postfach.tsx). Meldet sich die Akte nicht
+  // („akte-hallo“ bleibt aus), gilt weiter der Weg oben: die Mail als .eml in den Eingang.
 })();

@@ -133,4 +133,15 @@ await test("Pro-Begleitdatei: wird nie als Dokument aufgenommen und erst nach de
   assert.ok(begleitCode.includes("begleitZuordnen(") && !/JSON\.parse/.test(begleitCode), "Die App-Seite nutzt die eine Prüfung aus lib/, keine zweite Fassung.");
   assert.ok(/istProBegleitdatei/.test(wege), "Beim Abholen kommen Mails vor ihren Begleitdateien an die Reihe.");
 });
+// Annahme aus Private Brain Pro (04.12.2026): die Begleitdatei trägt je Datei `titel`, `datum` und die `herkunft` der Mail.
+{
+  const herkunft = { art: "mail", von: "Stadtwerke <werk@beispiel.invalid>", betreff: "Abschlag", datum: "2026-11-12T08:00:00Z", messageId: "<a@b>", rueckweg: "https://beispiel.invalid/#pb-mail=" + encodeURIComponent(JSON.stringify({ a: "k1", f: "INBOX", v: "1", u: 7, m: "<a@b>" })), pfad: "/fremd" };
+  const r = await uebergabeVorschlaege([original, sidecar([{ name: original.name, sha256: hash, titel: "Abschlag November", datum: "2026-11-12", herkunft }])]);
+  const v = r.vorschlaege.get(original);
+  assert.ok(v && v.mail && v.mail.messageId === "<a@b>" && v.mail.konto === "k1" && v.mail.uid === "7" && !("pfad" in v.mail) && !("rueckweg" in v.mail), "Die Herkunft reist als Vorschlag mit; aus dem Rückweg wird nur der Anker gelesen.");
+  assert.equal(v.hinweis, "Titel: Abschlag November · Datum: 2026-11-12");
+  const ohne = await uebergabeVorschlaege([original, sidecar([{ name: original.name, sha256: hash, herkunft: "kein Objekt" }])]);
+  assert.equal(ohne.vorschlaege.get(original), undefined, "Gegenprobe: eine unbrauchbare Herkunft ergibt keinen Vorschlag.");
+  count++; console.log("🟢 Begleitdatei: Titel, Datum und Herkunft der Mail je Datei (Gegenprobe ohne brauchbare Angabe)");
+}
 console.log(`Metadaten: ${count} Proben bestanden`);

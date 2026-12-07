@@ -1,0 +1,59 @@
+/* Arbeitstisch (Klaus 04.12.2026): eine Zeile wie in der Privaten Akte (app.css #echt .zeile, .ezeilemit) – nicht größer.
+   Hohe Spezifität mit #explorerFiles, weil native.css, design-layout.css und pb-arrange.css .explorer-row schon gestalten. */
+#explorerFiles .explorer-row.at-row{display:grid!important;grid-template-columns:26px minmax(0,1fr) auto!important;align-items:center!important;column-gap:8px!important;row-gap:0!important;
+  padding:4px 6px 4px 10px!important;margin:0!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;min-height:0!important;box-shadow:none!important}
+#explorerFiles .explorer-row.at-row:last-child{border-bottom:0!important}
+#explorerFiles .at-row .at-art{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:8.5px;font-weight:700;letter-spacing:.02em;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc);line-height:1;overflow:hidden}
+#explorerFiles .at-row .at-art[data-art="PDF"]{background:#fdeeee;color:#a43030}
+#explorerFiles .at-row .at-art:is([data-art="JPG"],[data-art="PNG"],[data-art="WEBP"],[data-art="HEIC"],[data-art="GIF"]){background:color-mix(in srgb,#0f766e 14%,transparent);color:#0f766e}
+#explorerFiles .at-row .at-art[data-art="MAIL"]{background:color-mix(in srgb,#b45309 14%,transparent);color:#9a4a07}
+#explorerFiles .at-row .at-art:is([data-art="DOCX"],[data-art="DOC"],[data-art="ODT"]){background:#e6f0fc;color:#185abd}
+html[data-theme="dunkel"] #explorerFiles .at-row .at-art[data-art="PDF"]{background:#4a1d22;color:#ffb4b4}
+html[data-theme="dunkel"] #explorerFiles .at-row .at-art:is([data-art="DOCX"],[data-art="DOC"],[data-art="ODT"]){background:#1b2f4d;color:#a9c8f5}
+#explorerFiles .at-row .at-art{grid-column:1;grid-row:1}
+#explorerFiles .at-row .at-knoepfe{grid-column:3;grid-row:1}
+#explorerFiles .at-row>:not(.at-art):not(.at-mitte):not(.at-knoepfe){grid-column:1/-1}
+#explorerFiles .at-row .at-mitte{grid-column:2;grid-row:1;min-width:0;cursor:pointer;display:block!important;margin:0!important;padding:0!important}
+#explorerFiles .at-row .at-name{display:block;font-size:13.5px!important;line-height:1.25!important;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0!important}
+#explorerFiles .at-row .at-unter{display:block;font-size:11.5px!important;line-height:1.25!important;color:var(--mut);margin:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#explorerFiles .at-row .at-marken{margin-left:6px}
+#explorerFiles .at-row .at-marke{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;font-size:10.5px;line-height:15px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc)}
+#explorerFiles .at-row .at-marke-ok{background:color-mix(in srgb,var(--good,#16794a) 14%,transparent);color:var(--good,#16794a)}
+#explorerFiles .at-row .at-marke-korb{background:color-mix(in srgb,var(--bad,#b42318) 12%,transparent);color:var(--bad,#b42318)}
+/* Zu: in der Mitte stehen nur Name und graue Zeile; alles andere (Prüfstand, Herkunft, Kategorie, Bildbeschreibung, Vorschau) erst unter dem Stift. */
+#explorerFiles .at-row:not(.at-offen) .at-mitte>:not(.at-name):not(.at-unter){display:none!important}
+#explorerFiles .at-row .pb-result-preview{display:none!important}
+#explorerFiles .at-row .at-knoepfe{display:flex;gap:2px;align-items:center}
+#explorerFiles .at-row .at-rund{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;padding:0!important;margin:0!important;border-radius:50%!important;border:1px solid transparent!important;background:transparent!important;
+  display:grid!important;place-items:center;color:var(--ink);box-shadow:none!important;font-size:0!important}
+#explorerFiles .at-row .at-rund svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#explorerFiles .at-row .at-rund:hover,#explorerFiles .at-row .at-rund:focus-visible{background:color-mix(in srgb,var(--acc) 10%,transparent)!important}
+#explorerFiles .at-row .at-rund[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 16%,transparent)!important;color:var(--acc)}
+#explorerFiles .at-row .at-rund[data-at="muell"]{color:var(--bad,#b42318)}
+#explorerFiles .at-row.at-offen{background:color-mix(in srgb,var(--acc) 4%,transparent)!important}
+#explorerFiles .at-row.at-offen .at-mitte>:not(.at-name):not(.at-unter){margin-top:4px}
+#explorerFiles .at-row .at-stift{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 10px;padding:6px 0 8px 34px;order:5}
+#explorerFiles .at-row .at-stift .at-feld{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--mut)}
+#explorerFiles .at-row .at-stift .at-feld :is(input,textarea){font:inherit;font-size:13px;color:var(--ink);padding:4px 6px;min-height:28px;border:1px solid var(--line);border-radius:6px;background:var(--field,var(--card))}
+#explorerFiles .at-row .at-stift .at-haken{display:flex;align-items:center;gap:6px;font-size:13px}
+#explorerFiles .at-row .at-stift .at-reihe{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+#explorerFiles .at-row .at-stift .at-reihe button{min-height:28px!important;height:28px;padding:0 12px!important;font-size:13px!important}
+#explorerFiles .at-row .at-stift .at-mehr-titel{grid-column:1/-1;margin:4px 0 0;font-size:11.5px;color:var(--mut)}
+/* Die Mitte steht beim Öffnen über die ganze Breite unter dem Stift (Prüfung, Herkunft, Kategorie …). */
+.at-ansicht{display:flex;gap:4px;flex-wrap:wrap;padding:2px 0 6px}
+.at-ansicht .at-chip{min-height:26px!important;height:26px;padding:0 10px!important;font-size:12px!important;border-radius:13px!important}
+.at-ansicht .at-chip[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 16%,transparent)!important;color:var(--acc);border-color:transparent!important}
+.at-dialog button{display:block;width:100%;text-align:left;margin:6px 0}
+.at-dialog button small{display:block;font-weight:400;opacity:.8;font-size:.8rem}
+/* Fenster „In die Akte“ an der Mail (Teil 4) */
+.akte-fenster{max-width:min(640px,94vw)}
+.akte-fenster .akte-kopf{font-size:13px;color:var(--mut);margin:0 0 8px}
+.akte-fenster .akte-teil{display:grid;grid-template-columns:auto 26px minmax(0,1fr);gap:4px 8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.akte-fenster .akte-teil .at-art{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:8.5px;font-weight:700;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc)}
+.akte-fenster .akte-teil strong{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.akte-fenster .akte-teil small{font-size:11.5px;color:var(--mut)}
+.akte-fenster .akte-felder{grid-column:3;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 140px;gap:4px}
+.akte-fenster .akte-felder input{font:inherit;font-size:12.5px;padding:3px 6px;min-height:26px;border:1px solid var(--line);border-radius:6px;min-width:0}
+@media(max-width:520px){.akte-fenster .akte-felder{grid-template-columns:1fr 1fr}.akte-fenster .akte-felder input[type=date]{grid-column:1/-1}}
+.akte-fenster .akte-unten{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.akte-fenster [role=status]{font-size:13px;margin:8px 0 0}

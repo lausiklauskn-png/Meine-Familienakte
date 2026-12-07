@@ -32,6 +32,19 @@ final class ModellAblageZugang {
     }
     static boolean isolation(Context c) { return Boolean.TRUE.equals(rufe("isolation", new Class<?>[] { Context.class }, c)); }
     static boolean bedeutungDa(Context c) { return Boolean.TRUE.equals(rufe("bedeutungDa", new Class<?>[] { Context.class }, c)); }
+    /** Lesezugang für Mittel/Groß der Bedeutungssuche (GeteilteStufe, Brief 02.12.2026); null ohne Plugin. */
+    static GeteilteStufe.Quelle quelle(Context c) {
+        if (K == null) return null;
+        return new GeteilteStufe.Quelle() {
+            public long groesse(String pfad) { Object r = rufe("groesse", new Class<?>[] { Context.class, String.class }, c, pfad); return r instanceof Long ? (Long) r : -1; }
+            public String sha256(String pfad) { Object r = rufe("sha256", new Class<?>[] { Context.class, String.class }, c, pfad); return r instanceof String ? (String) r : ""; }
+            public java.io.InputStream oeffne(String pfad) throws java.io.IOException {
+                Object r = rufe("oeffne", new Class<?>[] { Context.class, String.class }, c, pfad);
+                if (!(r instanceof java.io.InputStream)) throw new java.io.FileNotFoundException(pfad);
+                return (java.io.InputStream) r;
+            }
+        };
+    }
     /** Datei des Bedeutungsmodells aus dem Ordner, wenn die App selbst keins geladen hat. */
     static WebResourceResponse bedeutung(Context c, String rest) {
         return (WebResourceResponse) rufe("bedeutung", new Class<?>[] { Context.class, String.class }, c, rest);

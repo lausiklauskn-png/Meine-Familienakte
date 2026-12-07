@@ -38,6 +38,27 @@ public class ProMeaningPlugin extends Plugin {
     private static final AtomicReference<String> running = new AtomicReference<>();
 
     static boolean known(String stage) { return "mittel".equals(stage) || "gross".equals(stage); }
+    /** Kennung bei Hugging Face = Unterordner in der gemeinsamen Ablage (KI-Modelle/Bedeutungsmodelle/<id>/). */
+    static String id(String stage) { return "gross".equals(stage) ? "Xenova/multilingual-e5-large" : "Xenova/multilingual-e5-base"; }
+    private static SemanticModel lib;
+    /** Die Bibliothek für Stufen, die nur in der gemeinsamen Ablage liegen (Brief 02.12.2026): eigener Ordner files/meaning-lib. */
+    static synchronized SemanticModel lib(Context context) {
+        if (lib == null) {
+            List<SemanticModel.Entry> only = new ArrayList<>();
+            try { for (SemanticModel.Entry e : entries(context, "mittel")) if (e.path.startsWith("lib/")) only.add(e); } catch (Exception error) { /* ohne Pins */ }
+            lib = new SemanticModel(new File(context.getFilesDir(), "meaning-lib"), only, url -> (HttpURLConnection) url.openConnection());
+        }
+        return lib;
+    }
+    /** "ja" | "nein" | "falsch" – liegt die Stufe geprüft in der gemeinsamen Ablage? (Nur in der APK mit dem Plugin ModellAblage.) */
+    static String inAblage(Context context, String stage) {
+        if (!known(stage)) return "nein";
+        return GeteilteStufe.pruefe(ModellAblageZugang.quelle(context), id(stage), model(context, stage).entries());
+    }
+    /** Ist die Stufe im Speicher der App nicht da, liegt aber geprüft in der Ablage und gibt es eine Bibliothek, wird sie von dort gelesen. */
+    static boolean ueberAblage(Context context, String stage) {
+        return known(stage) && !model(context, stage).installed() && lib(context).installed() && "ja".equals(inAblage(context, stage));
+    }
     static String dir(String stage) { return "meaning-" + stage; }
 
     static synchronized SemanticModel model(Context context, String stage) {
@@ -79,8 +100,12 @@ public class ProMeaningPlugin extends Plugin {
     private JSObject stageState(String stage) {
         SemanticModel m = model(getContext(), stage);
         SharedPreferences p = prefs(getContext(), stage);
+        String ab = inAblage(getContext(), stage);
+        boolean app = m.installed(), ablage = "ja".equals(ab) && lib(getContext()).installed();
         return new JSObject()
-            .put("installed", m.installed())
+            .put("installed", app || ablage)
+            .put("ort", app ? "app" : ablage ? "ablage" : "")
+            .put("ablage", ab)
             .put("running", stage.equals(running.get()))
             .put("present", m.present())
             .put("total", m.total())
@@ -109,10 +134,12 @@ public class ProMeaningPlugin extends Plugin {
         SemanticModel m = model(getContext(), stage);
         if (m.entries().isEmpty()) { call.reject("No fingerprints for this meaning model in this build", "NO_PINS"); return; }
         if (!running.compareAndSet(null, stage)) { call.reject("Already loading", "BUSY"); return; }
+        // Gemeinsame Ablage: liegt die Stufe dort geprüft, wird das Modell nicht noch einmal geladen – höchstens die Bibliothek (rund 20 MB).
+        SemanticModel job = !m.installed() && "ja".equals(inAblage(getContext(), stage)) ? lib(getContext()) : m;
         worker.execute(() -> {
             long[] last = {0};
             try {
-                m.install((done, total, file, source) -> {
+                job.install((done, total, file, source) -> {
                     long now = System.currentTimeMillis();
                     if (now - last[0] < 250 && done < total) return;
                     last[0] = now;
@@ -131,7 +158,23 @@ public class ProMeaningPlugin extends Plugin {
 
     @PluginMethod public void cancel(PluginCall call) {
         String stage = stage(call); if (stage == null) return;
-        model(getContext(), stage).cancel(); call.resolve(state());
+        model(getContext(), stage).cancel(); lib(getContext()).cancel(); call.resolve(state());
+    }
+
+    /** Nach dem Umzug in die gemeinsame Ablage (die Seite hat die Modelldateien mit dem Sprachkern kopiert): erst prüfen, dass die Stufe
+     *  vollständig und mit den Fingerabdrücken dort liegt, die Bibliothek in files/meaning-lib übernehmen – erst dann im App-Speicher löschen. */
+    @PluginMethod public void nurAblage(PluginCall call) {
+        String stage = stage(call); if (stage == null) return;
+        if (running.get() != null) { call.reject("Already loading", "BUSY"); return; }
+        worker.execute(() -> {
+            try {
+                if (!"ja".equals(inAblage(getContext(), stage))) { call.reject("Not complete in the shared folder", "MODEL_NOT_IN_ABLAGE"); return; }
+                SemanticModel m = model(getContext(), stage);
+                if (!lib(getContext()).installed()) GeteilteStufe.libUebernehmen(m, lib(getContext()));
+                m.remove(); prefs(getContext(), stage).edit().clear().commit();
+                call.resolve(state());
+            } catch (Exception error) { call.reject("Move failed: " + error.getMessage(), "MOVE_FAILED"); }
+        });
     }
 
     @PluginMethod public void remove(PluginCall call) {

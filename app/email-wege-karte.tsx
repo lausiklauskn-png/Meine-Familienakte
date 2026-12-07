@@ -77,7 +77,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
     { wert: "brain", titel: "Private Brain Pro (empfohlen)", satz: "Dort „An Familienakte teilen“ – kommt über den Pro-Tresor.", icon: <Brain size={18}/> },
     { wert: "teilen", titel: "Teilen aus der Mail-App", satz: "In der Mail-App „Teilen → Familienakte“.", icon: <Share2 size={18}/> },
     { wert: "microsoft", titel: "Microsoft-Postfach", satz: "Auf Tipp die letzten 30 Tage holen.", icon: <Mail size={18}/> },
-    { wert: "eigen", titel: "E-Mail in der Akte", satz: postfachDa() ? "Alle Postfächer, lesen, schreiben mit KI – „In die Akte“ legt Mails in den Eingang." : "Nur in der Android-App.", icon: <Wrench size={18}/>, aus: !postfachDa() },
+    { wert: "eigen", titel: "E-Mail in der Akte", satz: postfachDa() ? "Alle Postfächer, lesen, schreiben mit KI – „An Familienakte“ legt Mail und Anhänge einzeln in den Eingang." : "Nur in der Android-App.", icon: <Wrench size={18}/>, aus: !postfachDa() },
   ];
   const raus: Array<{ wert: Versand; titel: string; satz: string; icon: React.ReactNode }> = [
     { wert: "mailapp", titel: "Mail-App öffnen", satz: "Abschicken tust du in deiner Mail-App.", icon: <Send size={18}/> },

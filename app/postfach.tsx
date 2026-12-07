@@ -1,10 +1,22 @@
 /** E-Mail in der Akte (Klaus 30.11.2026): das Postfach von Private Brain Pro – Konten, Ordner, Liste, Lesen, Schreiben mit KI,
  *  Anhänge – unverändert aus public/apps/pb-mail/ (Pin, tools/pbmail-nachziehen.mjs), immer im Vollbild über der App.
- *  Die Akte bleibt der einzige Speicher: „In die Akte“ legt Mail und Anhänge als .eml in den Eingang; gelesene Mails bleiben
+ *  Die Akte bleibt der einzige Speicher: „An Familienakte“ legt Mail und Anhänge (je Datei, akte-ablegen) in den Eingang; gelesene Mails bleiben
  *  beim Anbieter. Nur in der Android-App (dort gibt es die Mail-Technik ProMail); Schließen, Esc und Android-Zurück schließen. */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { ANNAHME_QUELLE, akteAbgelegt, akteAblegenLesen, akteHallo, annahmeSatz, herkunftNotiz, herkunftSatz, rueckwegAnker, type MailHerkunft } from "../lib/akte-annahme";
+import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
+
+// Annahme aus Private Brain Pro (Klaus 04.12.2026): die Akte meldet sich beim Rahmen (`akte-hallo` mit Name und Bereichen) und nimmt
+// `akte-ablegen` an – ein Paket je Mail, jeder Anhang wird ein eigener Eingang mit Vorschlag und Herkunft; Antwort `akte-abgelegt`.
+let annahmeBereiche: string[] = [], annahmeOrte: string[] = [];
+/** Die Bereiche der Akte und ihre Android-Ordnerfreigaben für `akte-hallo` (setzt die Hauptseite, sobald sie sie kennt). */
+export function annahmeBereicheSetzen(liste: readonly string[], orte?: readonly string[]) { annahmeBereiche = [...liste]; if (orte) annahmeOrte = [...orte]; if (postfachOffen()) offenerRahmen!.contentWindow!.postMessage(akteHallo(annahmeBereiche, annahmeOrte), location.origin); }
+export const MAIL_OEFFNEN = "familienakte:mail-oeffnen";
+/** Rückweg „Mail öffnen ›“: öffnet das Postfach an genau dieser Mail (die Hauptseite hört auf das Ereignis). */
+export function mailOeffnen(mail: MailHerkunft) { window.dispatchEvent(new CustomEvent(MAIL_OEFFNEN, { detail: mail })); }
+export type AnnahmeZusatz = Map<File, { vorschlag: UebergabeVorschlag; hinweis: string }>;
 
 export const POSTFACH_ADRESSE = "apps/pb-mail/index.html";
 export const postfachDa = () => Boolean((window as unknown as { Capacitor?: { Plugins?: { ProMail?: unknown } } }).Capacitor?.Plugins?.ProMail);
@@ -35,14 +47,17 @@ export function postfachMarkieren(mails: Array<{ konto: string; uid: number; bet
 
 /** `entwurf`: das Postfach öffnet gleich sein Schreibfenster mit An, Betreff und Text (bestätigter Vorschlag aus „Direkt mit
  *  Claude“). Die Brücke trägt nur ein; gesendet wird dort mit eigenem Tipp. */
-export function PostfachRahmen({ onDateien, onClose, entwurf }: { onDateien: (files: File[]) => Promise<boolean>; onClose: () => void; entwurf?: PostfachEntwurf }) {
+export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDateien: (files: File[]) => Promise<boolean>; onClose: () => void; entwurf?: PostfachEntwurf; /** Rückweg: diese Mail gleich zeigen */ oeffne?: MailHerkunft | null }) {
   const rahmen = useRef<HTMLIFrameElement>(null);
   const knopf = useRef<HTMLButtonElement>(null);
-  const [src] = useState(() => new URL(POSTFACH_ADRESSE, document.baseURI).href);
+  // Rückweg „Mail öffnen ›“: dieselbe Seite mit dem Anker von Private Brain (`#pb-mail=…`), nie eine fremde Adresse.
+  const [src] = useState(() => new URL(POSTFACH_ADRESSE, document.baseURI).href + (oeffne ? rueckwegAnker(oeffne) : ""));
   const ablegen = useRef(onDateien); ablegen.current = onDateien;
   const [entwurfStand, setEntwurfStand] = useState<"" | "offen" | "ohne-anlage" | "fehler" | "laedt" | "kein-konto">("");
   const entwurfSenden = () => { if (entwurf) rahmen.current?.contentWindow?.postMessage({ typ: "fa-pbmail-entwurf", an: entwurf.an, betreff: entwurf.betreff, text: entwurf.text, ...(entwurf.anlage ? { anlage: entwurf.anlage } : {}) }, location.origin); };
   useEffect(() => { offenerRahmen = rahmen.current; return () => { offenerRahmen = null; }; }, []);
+  const [annahme, setAnnahme] = useState("");
+  const hallo = () => { rahmen.current?.contentWindow?.postMessage(akteHallo(annahmeBereiche, annahmeOrte), location.origin); };
   useEffect(() => {
     knopf.current?.focus();
     const taste = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -50,6 +65,28 @@ export function PostfachRahmen({ onDateien, onClose, entwurf }: { onDateien: (fi
     const an = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== rahmen.current?.contentWindow) return;
       const d = (e.data || {}) as { typ?: string; id?: string; name?: string; bytes?: Uint8Array; ok?: boolean; hinweis?: string };
+      if (d.typ === "akte-bereit") { hallo(); return; }
+      if (d.typ === "akte-ablegen") {
+        const fenster = rahmen.current?.contentWindow;
+        const kennung = typeof d.id === "string" ? d.id : "";
+        let paket;
+        try { paket = akteAblegenLesen(e.data); }
+        catch (fehler) { const text = fehler instanceof Error ? fehler.message : "Die Übergabe war nicht lesbar."; setAnnahme(text); fenster?.postMessage(akteAbgelegt(kennung, false, text), location.origin); return; }
+        const zusatz: AnnahmeZusatz = new Map(); const files: File[] = [];
+        for (const t of paket.teile) {
+          const hinweis = [herkunftNotiz(t.mail), t.titel ? `Titel: ${t.titel}` : "", t.absender ? `Absender: ${t.absender}` : "", t.datum ? `Datum: ${t.datum.slice(0, 10)}` : "", t.notiz || ""].filter(Boolean).join(" · ");
+          zusatz.set(t.datei, { vorschlag: { quelle: ANNAHME_QUELLE, name: t.name, ...(t.bereich ? { lebensbereich: t.bereich } : {}), ...(hinweis ? { hinweis } : {}), ...(t.mail ? { mail: t.mail } : {}) },
+            hinweis: `Aus Private Brain Pro${t.mail ? ` (${herkunftSatz(t.mail)})` : ""}. Der Vorschlag gilt erst nach deiner Prüfung.` });
+          files.push(t.datei);
+        }
+        const fertig = (ok: boolean) => {
+          const text = ok ? annahmeSatz(files.length, paket.ausgelassen.length, paket.mail) : "Die Familienakte konnte die Übergabe nicht annehmen. In Private Brain bleibt alles, wie es ist.";
+          setAnnahme(text);
+          fenster?.postMessage(akteAbgelegt(paket.id, ok, text), location.origin);
+        };
+        window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files, zusatz, bleiben: true, bestaetigen: fertig } }));
+        return;
+      }
       if (d.typ === "fa-pbmail-entwurf-offen") { setEntwurfStand(d.ok === false ? (d.hinweis === "kein-konto" ? "kein-konto" : "fehler") : d.hinweis === "ohne-anlage" ? "ohne-anlage" : d.hinweis === "laedt" ? "laedt" : "offen"); return; }
       if (d.typ !== "fa-pbmail-eingang" || typeof d.id !== "string" || !(d.bytes instanceof Uint8Array) || !d.bytes.length) return;
       const name = (typeof d.name === "string" && d.name.trim() ? d.name.trim() : "E-Mail.eml").replace(/[\\/:*?"<>|]/g, "_").slice(0, 120);
@@ -71,8 +108,9 @@ export function PostfachRahmen({ onDateien, onClose, entwurf }: { onDateien: (fi
       {entwurf && entwurfStand === "fehler" && <span className="fine-print" role="status" data-postfach-entwurf="fehler">Das Schreibfenster ließ sich nicht öffnen – bitte im Postfach „Verfassen“ tippen{entwurf.text ? "; der Entwurf steht weiter an der Karte bei Claude" : ""}.</span>}
       {entwurf && entwurfStand === "ohne-anlage" && <span className="fine-print" role="status" data-postfach-entwurf="ohne-anlage">Entwurf eingetragen, die Anlage ließ sich nicht anhängen. Bitte dort selbst anhängen.</span>}
       {entwurf && entwurfStand === "offen" && <span className="fine-print" role="status" data-postfach-entwurf="offen">Entwurf eingetragen. Gesendet wird erst mit deinem Tipp.</span>}
+      {annahme && <span className="fine-print" role="status" data-postfach-annahme>{annahme}</span>}
       <button ref={knopf} type="button" className="button secondary" data-postfach-schliessen onClick={onClose} aria-label="E-Mail schließen"><X size={16}/> Schließen</button>
     </div>
-    <iframe ref={rahmen} title="E-Mail" src={src} data-postfach-frame onLoad={entwurfSenden}/>
+    <iframe ref={rahmen} title="E-Mail" src={src} data-postfach-frame onLoad={() => { entwurfSenden(); hallo(); }}/>
   </div>, document.body);
 }

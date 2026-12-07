@@ -1,7 +1,10 @@
 /** Optional sidecar metadata from another app. These are display suggestions,
  * never instructions, database IDs, permissions or a receipt. */
+import { mailHerkunftLesen, type MailHerkunft } from "./akte-annahme.ts";
 export type UebergabeVorschlag = {
   quelle: string; name: string; lebensbereich?: string; dokumentart?: string; vorgang?: string; hinweis?: string;
+  /** Annahme aus Private Brain Pro (04.12.2026): die Mail, aus der dieser Anhang stammt – Herkunft und Rückweg „Mail öffnen ›“. */
+  mail?: MailHerkunft;
 };
 const MAX = 64 * 1024;
 const plain = (v: unknown, max: number) => typeof v === "string" && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v) ? v.trim() : "";
@@ -39,7 +42,12 @@ export async function uebergabeVorschlaege(files: File[]) {
         for (const key of ["lebensbereich", "dokumentart", "vorgang", "hinweis"] as const) {
           const value = plain(e[key], key === "hinweis" ? 1000 : 100); if (value) suggestion[key] = value;
         }
-        if (!suggestion.lebensbereich && !suggestion.dokumentart && !suggestion.vorgang && !suggestion.hinweis) continue;
+        // Private Brain Pro (Arbeitstisch): `herkunft` der Mail, dazu Titel und Datum der Unterlage als Hinweis.
+        const mail = mailHerkunftLesen(e.herkunft); if (mail) suggestion.mail = mail;
+        const titel = plain(e.titel, 200), datum = plain(e.datum, 10);
+        const dazu = [titel ? `Titel: ${titel}` : "", /^\d{4}-\d{2}-\d{2}$/.test(datum) ? `Datum: ${datum}` : ""].filter(Boolean).join(" · ");
+        if (dazu) suggestion.hinweis = [suggestion.hinweis, dazu].filter(Boolean).join(" · ").slice(0, 1000);
+        if (!suggestion.lebensbereich && !suggestion.dokumentart && !suggestion.vorgang && !suggestion.hinweis && !suggestion.mail) continue;
         pending.push([file, suggestion]); attached++;
       }
       // Ein Lesefehler in derselben Begleitdatei darf keine halbe Auswertung hinterlassen.

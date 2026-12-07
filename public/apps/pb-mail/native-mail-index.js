@@ -62,6 +62,9 @@
     dupesHelp: ['Gleicher Absender und Betreff, aber anderer Text und keine Mail-Kennung. Nichts wurde überschrieben. Bitte entscheiden:', 'Same sender and subject, but different text and no message ID. Nothing was overwritten. Please decide:', 'Тот же отправитель и тема, но другой текст и нет идентификатора. Ничего не перезаписано. Решите:', 'Ten sam nadawca i temat, ale inny tekst i brak identyfikatora. Nic nie nadpisano. Zdecyduj:'],
     same: ['Gleich – zusammenlegen', 'Same – merge', 'Одинаковые – объединить', 'Takie same – połącz'],
     different: ['Verschieden – beide behalten', 'Different – keep both', 'Разные – оставить оба', 'Różne – zachowaj oba'],
+    dupesIdHelp: ['Gleiche Mail-Kennung – das ist dieselbe Mail, mehrfach im Katalog (zum Beispiel nach dem Einlesen eines Backups).', 'Same message ID – this is the same email, several times in the catalog (for example after restoring a backup).', 'Тот же идентификатор письма – это одно и то же письмо, несколько раз в каталоге (например, после восстановления резервной копии).', 'Ten sam identyfikator – to ta sama wiadomość, kilka razy w katalogu (np. po przywróceniu kopii zapasowej).'],
+    mergeAll: ['Alle gleichen zusammenlegen', 'Merge all identical', 'Объединить все одинаковые', 'Połącz wszystkie identyczne'],
+    mergeAllAsk: ['{n} doppelte Mails zusammenlegen? Je Mail bleibt der ältere Eintrag mit Ihren Markierungen; beim Anbieter bleibt alles.', 'Merge {n} duplicate emails? For each email the older entry with your marks stays; nothing changes at the provider.', 'Объединить {n} повторяющихся писем? Для каждого письма остаётся старая запись с вашими отметками; у провайдера ничего не меняется.', 'Połączyć {n} zduplikowanych wiadomości? Dla każdej zostaje starszy wpis z Twoimi oznaczeniami; u dostawcy nic się nie zmienia.'],
     merged: ['Zusammengelegt. Ihre Markierungen bleiben erhalten.', 'Merged. Your marks are kept.', 'Объединено. Ваши отметки сохранены.', 'Połączono. Twoje oznaczenia zostały zachowane.'],
     kept: ['Beide bleiben erhalten.', 'Both are kept.', 'Оба сохранены.', 'Oba zachowane.'],
     // Generalprüfung 16.11.2026: keine sichtbaren Emojis. Ein Zeichen am Anfang steht hier nur noch, wo native-toolbar.js daraus
@@ -126,7 +129,9 @@
     unnamed: ['(ohne Absender)', '(no sender)', '(без отправителя)', '(bez nadawcy)'],
     noSubject: ['(kein Betreff)', '(no subject)', '(без темы)', '(bez tematu)']
   };
-  const t = key => (labels[key] || [key])[Math.max(0, languages.indexOf(document.documentElement.lang.slice(0, 2)))] || labels[key]?.[0] || key;
+  const t0 = key => (labels[key] || [key])[Math.max(0, languages.indexOf(document.documentElement.lang.slice(0, 2)))] || labels[key]?.[0] || key;
+  // Arbeitstisch (04.12.2026): Name der Akte, in der Private Brain läuft (assets/akte.js).
+  const t = key => window.PBAkte ? PBAkte.wort(t0(key)) : t0(key);
   const DAY = 864e5, YEAR = 365 * DAY, INTERVAL = 30 * 60 * 1000;
   const KEYS = { since: 'pb_mail_index_since', state: 'pb_mail_index_state', view: 'pb_mail_index_view', last: 'pb_mail_index_last', unsubAuto: 'pb_mail_unsub_auto', folders: 'pb_mail_index_folders' };
   // Klaus 22.11.2026: der Index merkt alle Ordner (auch Gesendet, Entwürfe, Spam, Papierkorb) und die Angaben der Anhänge.
@@ -220,7 +225,9 @@
     const subject = item.subject || '';
     const key = item.messageId ? 'mail-id:' + item.messageId : 'mail:' + (item.from || '') + '|' + subject + '|' + (item.date || '') + '|' + text.slice(0, 4000);
     const hash = await hashText(key);
-    const existing = HASHSET.has(hash) && CATALOG.find(r => r.hash === hash);
+    // Klaus 03.12.2026: dieselbe Mail kann unter anderer Kennung im Katalog liegen (z. B. aus einem eingelesenen Backup, früher ohne
+    // Mail-Kennung abgelegt). Mit Mail-Kennung zählt sie als vorhanden – sonst entstünde bei jedem Abruf ein Doppel.
+    const existing = (HASHSET.has(hash) && CATALOG.find(r => r.hash === hash)) || (item.messageId ? CATALOG.find(r => r.mailIndex && r.mailMessageId === item.messageId) : null);
     if (existing) { overwrite(existing, item, body, loc, accountEmail); return existing; }
     const name = (subject || t('noSubject')).slice(0, 140);
     const rec = { hash, name, path: 'Mail/' + senderName(item.from).replace(/[<>\/\\]/g, ' ').trim().slice(0, 60) + '/' + name.slice(0, 80),
@@ -797,7 +804,7 @@
         if (line) { showFamNote(line); line.scrollIntoView?.({ block: 'nearest' }); } else draw();
       });
       fam.dataset.nativeSelection = 'familienakte'; fam.dataset.mailFamilienakte = ''; fam.dataset.mailCaption = 'true'; fam.hidden = true; tools.append(fam);
-      PBLiveMail.familienakteTresor().then(z => { fam.hidden = z?.vorhanden !== true; }, () => {});
+      if (window.PBAkte?.imRahmen()) fam.hidden = false; else PBLiveMail.familienakteTresor().then(z => { fam.hidden = z?.vorhanden !== true; }, () => {});
     }
     box.append(tools);
     const famLine = el('p', 'mail-notice'); famLine.setAttribute('role', 'status'); famLine.dataset.mailFamNote = ''; famLine.hidden = true;
@@ -918,22 +925,52 @@
   const dupesHost = document.getElementById('panel-dupes');
   const dupesBox = el('div', 'card mail-app mail-all-dupes'); dupesBox.id = 'pb-mail-dupes';
   if (dupesHost) dupesHost.append(dupesBox);
+  /** Klaus 03.12.2026: dieselbe Mail (gleiche Mail-Kennung) mehrfach im Katalog, etwa nach dem Einlesen eines Backups. Behalten wird der
+   *  ältere Eintrag (er trägt die Markierungen), der andere bringt seine Orte und Schlagwörter mit. Beim Anbieter ändert sich nichts. */
+  function idPairs() {
+    const groups = new Map();
+    for (const r of visible()) { if (!r.mailMessageId || r.mailDupeChecked) continue; const g = groups.get(r.mailMessageId) || []; g.push(r); groups.set(r.mailMessageId, g); }
+    const pairs = [];
+    for (const g of groups.values()) { if (g.length < 2) continue; const keep = g[0]; for (const other of g.slice(1)) pairs.push([keep, other]); }
+    return pairs;
+  }
+  async function mergePair(keep, other) {
+    // Keep the older entry (it carries the user's marks), add the other's places, drop the twin.
+    for (const l of other.mailRemotes || []) addLocation(keep, l);
+    keep.tags = [...new Set([...(keep.tags || []), ...(other.tags || [])])];
+    keep.mailStar = keep.mailStar || other.mailStar;
+    await idbPut('catalog', keep); await idbDelete('catalog', other.hash);
+    HASHSET.delete(other.hash); CATALOG = CATALOG.filter(r => r.hash !== other.hash);
+  }
   function drawDupes() {
     if (!dupesHost) return;
     const pairs = visible().filter(r => r.mailDupeOf && !r.mailDupeChecked).map(r => [CATALOG.find(x => x.hash === r.mailDupeOf), r]).filter(p => p[0]);
-    dupesBox.hidden = !pairs.length; dupesBox.replaceChildren();
-    if (!pairs.length) return;
-    dupesBox.append(el('div', 'fname', t('dupesTitle')), el('p', 'mail-muted', t('dupesHelp')));
+    const same = idPairs();
+    dupesBox.hidden = !pairs.length && !same.length; dupesBox.replaceChildren();
+    if (!pairs.length && !same.length) return;
+    dupesBox.append(el('div', 'fname', t('dupesTitle')));
+    if (same.length) {
+      dupesBox.append(el('p', 'mail-muted', t('dupesIdHelp')));
+      const all = button(t('mergeAll') + ' (' + same.length + ')', async () => {
+        if (!confirm(t('mergeAllAsk').replace('{n}', String(same.length)))) return;
+        for (const [keep, other] of idPairs()) await mergePair(keep, other);
+        rebuildIndex(); refreshAll(); drawDupes(); toast(t('merged'));
+      });
+      all.dataset.mailMergeAll = String(same.length); dupesBox.append(all);
+      for (const [keep, other] of same.slice(0, 30)) {
+        const row = el('div', 'mail-all-dupe'); row.dataset.mailDupe = other.hash; row.dataset.mailDupeId = '1';
+        row.append(el('strong', '', keep.name), el('p', 'mail-muted', senderName(keep.mail.from) + ' · ' + fmtTime(keep.date) + ' | ' + fmtTime(other.date)));
+        row.append(button(t('same'), async () => { await mergePair(keep, other); rebuildIndex(); refreshAll(); drawDupes(); toast(t('merged')); }),
+          button(t('different'), async () => { other.mailDupeChecked = 1; await idbPut('catalog', other); drawDupes(); toast(t('kept')); }));
+        dupesBox.append(row);
+      }
+    }
+    if (pairs.length) dupesBox.append(el('p', 'mail-muted', t('dupesHelp')));
     for (const [keep, other] of pairs) {
       const row = el('div', 'mail-all-dupe'); row.dataset.mailDupe = other.hash;
       row.append(el('strong', '', keep.name), el('p', 'mail-muted', senderName(keep.mail.from) + ' · ' + fmtTime(keep.date) + ' | ' + fmtTime(other.date)));
       row.append(button(t('same'), async () => {
-        // Keep the older entry (it carries the user's marks), add the other's places, drop the twin.
-        for (const l of other.mailRemotes || []) addLocation(keep, l);
-        keep.tags = [...new Set([...(keep.tags || []), ...(other.tags || [])])];
-        keep.mailStar = keep.mailStar || other.mailStar;
-        await idbPut('catalog', keep); await idbDelete('catalog', other.hash);
-        HASHSET.delete(other.hash); CATALOG = CATALOG.filter(r => r.hash !== other.hash);
+        await mergePair(keep, other);
         rebuildIndex(); refreshAll(); drawDupes(); toast(t('merged'));
       }), button(t('different'), async () => {
         other.mailDupeChecked = 1; await idbPut('catalog', other); drawDupes(); toast(t('kept'));

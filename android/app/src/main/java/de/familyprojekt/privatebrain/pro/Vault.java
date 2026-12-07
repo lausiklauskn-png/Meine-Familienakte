@@ -65,6 +65,7 @@ final class Vault {
     private JSONArray attachmentIndex, originalIndex;
     private final Map<String, String> dirs = new HashMap<>();
     private final Map<String, Pending> pending = new HashMap<>();
+    private final Map<String, JSONObject> restoreMeta = new HashMap<>();
     long attachmentLimit = MAX_ATTACHMENT;
 
     // Package-private: instrumented tests use separate preferences and Keystore aliases.
@@ -350,6 +351,18 @@ final class Vault {
         install(key, id);
         remember(rememberHere);
     }
+    /**
+     * Nach „Ablage in den Tresor umziehen“ (Klaus 03.12.2026): dieselbe Ablage (gleiche Kennung, gleicher Schlüssel) liegt jetzt
+     * unter {@code root} in der Freigabe {@code chosen}. Nur die Adresse wechselt; Kennung und gemerkter Schlüssel bleiben.
+     * Der Aufrufer hat kopiert und jede Datei geprüft; der alte Ordner bleibt unangetastet.
+     */
+    synchronized void umstellen(Uri chosen, String root) throws IOException {
+        if (!configured()) throw fail("VAULT_NOT_CONFIGURED");
+        if (!prefs().edit().putString("tree", chosen.toString()).putString("root", root)
+                .putString("name", displayName(chosen, DocumentsContract.getTreeDocumentId(chosen))).putString("location", location(context, chosen)).commit())
+            throw fail("VAULT_UNAVAILABLE");
+        tree = null; rootId = null; dirs.clear(); attachmentIndex = null; originalIndex = null;
+    }
     synchronized JSONObject unlock(CharSequence password, boolean rememberHere) throws Exception {
         bind();
         JSONObject settings = settings();
@@ -502,6 +515,43 @@ final class Vault {
         }
         return reference(entry);
     }
+    /**
+     * „Backup einlesen“ legt Mail-Anhänge zurück (Klaus 03.12.2026, Plan „Ein Arbeitsplatz, zwei Fragen“, Schritt 4). Feste Kennung
+     * ist der SHA-256 des Inhalts; dazu Mail und Teil, wenn die Sicherung sie trägt. Schon da (gleicher Fingerabdruck oder gleiche
+     * Mail + Teil) → nichts geschrieben ({@code null}). Einlesen ergänzt nur, überschreibt nie.
+     */
+    synchronized String attachmentRestoreBegin(JSONObject meta) throws Exception {
+        requireUnlocked();
+        String sha = meta.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
+        if (!sha.matches("^[0-9a-f]{64}$")) throw fail("INVALID_INPUT");
+        JSONArray items = attachments();
+        for (int i = 0; i < items.length(); i++) if (sha.equals(items.optJSONObject(i).optString("sha256"))) return null;
+        String mail = meta.optString("mail", ""); int part = meta.optInt("part", -1);
+        if (!mail.isEmpty() && part >= 0 && attachment(mail, part) != null) return null;
+        if (pending.size() >= 2) throw fail("VAULT_BUSY");
+        String id = UUID.randomUUID().toString();
+        Pending p = begin(ATTACHMENTS, id + ".pbv", "att/" + id, attachmentLimit);
+        String ticket = UUID.randomUUID().toString();
+        pending.put(ticket, p); restoreMeta.put(ticket, new JSONObject(meta.toString()).put("id", id).put("sha256", sha));
+        return ticket;
+    }
+    void attachmentRestoreAppend(String ticket, long offset, byte[] data) throws Exception { catalogAppend(ticket, offset, data); }
+    synchronized JSONObject attachmentRestoreFinish(String ticket) throws Exception {
+        Pending p = pending.remove(ticket); JSONObject m = restoreMeta.remove(ticket);
+        if (p == null || m == null) throw fail("INVALID_INPUT");
+        commit(p);
+        if (!m.getString("sha256").equals(p.writer.digestHex())) { delete(p.id); throw fail("VAULT_DAMAGED"); }
+        String mail = m.optString("mail", ""); int part = m.optInt("part", -1);
+        JSONObject entry = new JSONObject().put("id", m.getString("id")).put("name", m.optString("name", "Anhang")).put("type", m.optString("type", BINARY))
+            .put("size", p.writer.size()).put("sha256", p.writer.digestHex())
+            .put("mail", mail.isEmpty() ? "backup/" + m.getString("sha256") : mail).put("part", part >= 0 ? part : 0)
+            .put("account", m.optString("account")).put("from", m.optString("from")).put("subject", m.optString("subject"))
+            .put("date", m.optString("date")).put("stored", System.currentTimeMillis()).put("ausBackup", true);
+        attachments().put(entry);
+        try { saveAttachments(); } catch (IOException error) { attachmentIndex = null; delete(p.id); throw error; }
+        return new JSONObject().put("ok", true).put("id", entry.getString("id"));
+    }
+    synchronized void attachmentRestoreAbort(String ticket) { restoreMeta.remove(ticket); Pending p = pending.remove(ticket); if (p != null) abort(p); }
     MailMime.Sink sink(String mail, String account) {
         return (part, index, name, type, head) -> {
             JSONObject existing = attachment(mail, index);

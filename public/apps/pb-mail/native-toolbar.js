@@ -16,8 +16,9 @@
   const captions={de:['Finden','Hinzufügen','Dateien','Mail','Übersicht','Kategorien','Doppelte','Einstellungen'],en:['Find','Add','Files','Mail','Overview','Categories','Duplicates','Settings'],ru:['Поиск','Добавить','Файлы','Почта','Обзор','Категории','Дубликаты','Настройки'],pl:['Szukaj','Dodaj','Pliki','Poczta','Pulpit','Kategorie','Duplikaty','Ustawienia']};
   const writingWords={de:'Schreibhilfe',en:'Writing help',ru:'Помощь с текстом',pl:'Pomoc w pisaniu'};
   const pages=['search','intake','explorer','mail','dash','order','dupes','settings'];
-  const ICON_ONLY=new Set(['search','settings']);
+  const ICON_ONLY=new Set(['search','settings','kalender']);   // Kalender (Klaus 04.12.2026): Symbol neben dem Zahnrad, Name als Hinweis
   const paths={
+    kalender:'M5.5 5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M3.5 10h17 M8 3v4 M16 3v4',
     search:'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
     intake:'M12 3v12m-4-4 4 4 4-4 M4 14v7h16v-7',
     explorer:'M3 7V4h6l2 3h10v13H3Z',mail:'M3 5h18v14H3Z m0 0 9 7 9-7',
@@ -269,7 +270,7 @@
     const opened=options.open?options:null;
     if(opened){event.preventDefault();opened.open=false;opened.querySelector('summary').focus();}
   });
-  const keys={refresh:'refresh',compose:'compose',bookledger:'share',familienakte:'share',import:'intake',reply:'reply',forward:'forward',back:'back',tools:'more',messageTools:'more',
+  const keys={refresh:'refresh',compose:'compose',bookledger:'share',familienakte:'share',familienakteSend:'share',import:'intake',reply:'reply',forward:'forward',back:'back',tools:'more',messageTools:'more',
     trash:'trash',delete:'trash',permanent:'trash',selectAll:'all',all:'all',read:'read',star:'star',archive:'archive',save:'save',draft:'save',connect:'mail',account:'mail',saved:'save',disconnect:'close',renewPassword:'lock',removeAccount:'trash',local:'mail',remote:'mail',catalog:'order',catalogOne:'order',download:'download',send:'send',cancel:'close',check:'check',attach:'attach',attachments:'attach',folder:'folder',newFolder:'folder',restore:'undo',undo:'undo',edit:'compose',queue:'send',export:'external',copy:'share',notSpam:'read',notspam:'read',spam:'warning'};
   for(const [id,page] of [['kpiFiles','explorer'],['kpiCats','order'],['kpiDupes','dupes']]){
     const tile=document.getElementById(id)?.closest('.tile');if(!tile)continue;

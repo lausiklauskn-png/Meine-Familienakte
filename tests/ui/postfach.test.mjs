@@ -46,10 +46,10 @@ try {
     const katalog = await f.locator('[data-live-text="catalogOne"]:visible, [data-live-text="catalog"]:visible').count();
     return soll(ordner && ki && katalog === 0, { ordner, ki, katalog }) && "drei Bereiche, KI da, kein Katalog";
   });
-  await step("„In die Akte“ legt die Mail als .eml in den Eingang", async () => {
+  await step("„An Familienakte“ legt die Mail als .eml in den Eingang", async () => {
     await f.locator('.live-mail [data-live-uid="7"] input[type=checkbox], .live-mail input[type=checkbox]').first().check();
     const knopf = f.locator('.live-mail [data-native-selection="familienakte"]');
-    soll((await knopf.getAttribute("aria-label")) === "In die Akte", "Beschriftung");
+    soll(/^An Familienakte/.test((await knopf.getAttribute("aria-label")) || (await knopf.innerText())), "Beschriftung");
     await knopf.click();
     const namen = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { try { const q = r.result.transaction("eingang").objectStore("eingang").getAll(); q.onsuccess = () => ok(q.result.map((x) => x.file?.name)); } catch { ok([]); } }; r.onerror = () => ok([]); }));
     let e = []; for (let i = 0; i < 40 && !e.includes("Abschlag.eml"); i++) { await page.waitForTimeout(500); e = await namen(); }
