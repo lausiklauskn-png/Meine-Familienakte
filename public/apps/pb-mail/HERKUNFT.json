@@ -1,6 +1,6 @@
 {
   "quelle": "lausiklauskn-png/Privat-Brain-Pro",
-  "stand": "8e0122621b4e9a884f9c53c28d83fb291fa5ef58",
+  "stand": "e52872b7f77e799943370098d8eec830b641a0c2",
   "dateien": {
     "public/apps/pb-mail/native-mail.js": "0c80b2555d3b2c7fc70f0579f80e8a4a2eb106b706bc53a36db1d581c0ae363c",
     "public/apps/pb-mail/native-mail-view.js": "8e41848cd0c8046270d3dac33f581b1fb310024c6bd899cdcb19945f37da46b8",
@@ -30,12 +30,13 @@
     "public/apps/pb-mail/help-layout.css": "015a1614c2cb234d212583cd4ad08888a00addb94e4a2e73238e16cb0dcc7ef9",
     "public/apps/pb-mail/native-theme.js": "7a436085c144940116146a9aa522edca65e9fa4aa9da7aa2f53fa5a53c3478ad",
     "public/apps/pb-mail/native-theme-early.js": "ac30a4de054e9e95020a50e48106a92da2fd3f3ccfd8e65b73e31526ec4f0342",
+    "public/apps/pb-mail/mail-ebenen.css": "a24da7984526ac65984f4a79014560577adb4c2b554d9de3e6325189c7a624a4",
     "public/apps/pb-mail/assets/mail-workspace.js": "ba0307c995582020d6cb167963e0418bbe8106ee4c2cadc32b331950f7039c0a",
     "public/apps/pb-mail/assets/mail-workspace.css": "24f123938ba00cb5ffa3ea02ff8c4afd3c546bf679c0b08e2cea28da12844778",
     "public/apps/pb-mail/assets/akte.js": "daaba427c24a3b139f2bdbcad384696af48fd389d5f5f83ed0c82378904a6364",
     "public/apps/pb-mail/assets/akte-mail.js": "7feba745eee3a16a67ba0518b53b6af2baf27730695af488c3b74c66484ed5af",
     "public/apps/pb-mail/assets/arbeitstisch.css": "ec2cb78b81b6e56a2cd97e665c169335f80bee37586f6c9990f3d83814b47be3",
-    "public/apps/pb-mail/assets/live-mail.js": "45f8ba5b503717b9b31bc839f0d8b2689c1082c50326bc9df858a1216feadd77",
+    "public/apps/pb-mail/assets/live-mail.js": "2c3283f81fed1c4084ab75c03b73b9562ff133b92060881763f90c01c922df8f",
     "public/apps/pb-mail/modules/25_pseudonym.js": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7",
     "public/apps/pb-mail/modules/pruefer.js": "9b004f0c76bf8d79b75d361b5b8d4cae87d2b2becd229f2d37391e93566300fd",
     "public/apps/pb-mail/modules/pruefer-formate.js": "c7206f163521fd3cf1b09845a7e547e912564838ff1bf899c2575366764d15cd",

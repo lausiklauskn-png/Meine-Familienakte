@@ -320,6 +320,14 @@
     allRunning: ["Wird abgerufen …", "Fetching …", "Загрузка …", "Pobieranie …"],
     allSkipped: ["nicht verschoben (dieser Ordner gehört zu einem anderen Konto oder fehlt dort)", "not moved (this folder belongs to another account or is missing there)", "не перемещено (папка принадлежит другому аккаунту или отсутствует)", "nie przeniesiono (folder należy do innego konta lub go brak)"],
     allGone: ["Diese Mail liegt dort nicht mehr. Die Liste ist aktualisiert.", "This email is no longer there. The list is updated.", "Этого письма там больше нет. Список обновлён.", "Tej wiadomości już tam nie ma. Lista została zaktualizowana."],
+    // Klaus 07.12.2026: Postfach im Handyformat (Ebenen, ein Zurück, runder Knopf).
+    ebZurueck: ["Zurück", "Back", "Назад", "Wstecz"],
+    ebSchliessen: ["Schließen", "Close", "Закрыть", "Zamknij"],
+    ebVon: ["von", "of", "из", "z"],
+    ebNeueMail: ["Neue Mail", "New email", "Новое письмо", "Nowa wiadomość"],
+    ebMeldungZu: ["Tippen schließt die Meldung", "Tap to close this message", "Нажмите, чтобы закрыть", "Dotknij, aby zamknąć"],
+    ebOrdnerZu: ["Ordner einklappen", "Collapse folders", "Свернуть папки", "Zwiń foldery"],
+    ebOrdnerAuf: ["Ordner ausklappen", "Expand folders", "Развернуть папки", "Rozwiń foldery"],
     files: ["Anhang", "attachment", "вложение", "załącznik"],
     filesMany: ["Anhänge", "attachments", "вложения", "załączniki"],
     filter: [
@@ -478,6 +486,180 @@
   }
   layout.append(nav, list, reader);
   app.append(head, notice, layout);
+  // Klaus 07.12.2026 (Brief Familienakte Teil 7, Punkte 21–26; Vorbild Telekom Mail im schmalen Fenster). Nur in der App:
+  // schmal (Handy, geteiltes Fenster, Hochformat) drei Ebenen statt geteiltem Bildschirm – Ordnerliste → Mails → Mail im Vollbild,
+  // dazu Schreiben im Vollbild. Oben EIN Kopf mit EINEM Zurück immer an derselben Stelle („3 von 42“, Weiterleiten, „⋯“);
+  // Antworten bzw. Neue Mail als runder Knopf unten rechts. Der Reiter steht dabei im Vollbild (Kopf und Reiterleiste der App weg);
+  // auf der Ordner-Ebene führt Zurück dorthin (wie Androids Zurück, native-navigation.js fragt PBMailEbenen.zurueck).
+  // Breit bleibt die geteilte Ansicht; die Ordnerspalte klappt auf Strich-Symbole zusammen. Meldungen: flach, ein Tipp schließt.
+  // Nur Darstellung: die Knöpfe im Kopf drücken die vorhandenen Knöpfe – Ordner, Mails, Entwürfe und Senden bleiben dieselben Wege.
+  if (native) (() => {
+    const schmal = matchMedia("(max-width:900px), (orientation:portrait)"), KLEIN = "pb_mail_ordner_klein_v1";
+    let ordnerOffen = false, geplant = false, zuletzt = "";
+    const kopf = el("div", "mail-ebenen-kopf"), zurueck = el("button", "mail-button mail-ebene-zurueck"),
+      titel = el("span", "mail-ebene-titel"), knoepfe = el("span", "mail-ebene-knoepfe"), fab = el("button", "mail-fab");
+    kopf.hidden = true; kopf.dataset.mailEbenenKopf = ""; zurueck.type = "button"; zurueck.dataset.mailZurueck = "";
+    titel.setAttribute("aria-live", "polite");
+    fab.type = "button"; fab.dataset.mailFab = ""; fab.hidden = true;
+    // Unter dem offenen „⋯“: eine unsichtbare Decke – ein Tipp daneben schließt, auch über der Mail (ihr Rahmen gibt keine Tipps weiter).
+    const decke = el("div", "mail-ebene-decke"); decke.hidden = true; decke.dataset.mailEbeneDecke = "";
+    kopf.append(zurueck, titel, knoepfe);
+    host.prepend(kopf); // vor allem anderen: der Zurück-Pfeil steht immer an derselben Stelle
+    app.append(fab, decke);
+    const symbol = (node, key, label) => {
+      const s = window.PBIcons?.create?.(key);
+      node.replaceChildren(s || document.createTextNode(label));
+      node.setAttribute("aria-label", label); node.title = label;
+      return node;
+    };
+    const knopf = (key, icon, label, fn) => {
+      const b = el("button", "mail-button mail-ebene-knopf"); b.type = "button"; b.dataset.mailEbeneKnopf = key;
+      b.onclick = fn; return symbol(b, icon, label);
+    };
+    const aktionen = () => reader.querySelector(":scope > .mail-reader-actions");
+    const im = (key) => aktionen()?.querySelector('[data-live-text="' + key + '"]') || reader.querySelector(':scope > [data-live-text="' + key + '"]');
+    const drueck = (node) => { if (node && !node.disabled) node.click(); };
+    const menuZu = () => { decke.hidden = true; const a = aktionen(); if (a) delete a.dataset.ebeneMenu; for (const b of knoepfe.querySelectorAll("[data-mail-ebene-knopf=mehr]")) b.setAttribute("aria-expanded", "false"); };
+    const stufe = () => app.dataset.view === "reader" ? (reader.querySelector("#pb-live-text") ? "schreiben" : "mail") : ordnerOffen ? "ordner" : "liste";
+    const ordnerName = () => allMode
+      ? (String(viewKey).startsWith("tool:") ? T(viewKey === "tool:clean" ? "allClean" : "allSenders") : entries.find((e) => e.id === viewKey)?.name || T("allAccounts"))
+      : folderTitle(folder);
+    const ordnerZahl = () => Number(nav.querySelector('[aria-current="true"] > small')?.textContent) || 0;
+    const stelle = () => {
+      if (!current) return "";
+      const i = items.findIndex((x) => keyOf(x) === keyOf(current));
+      return i < 0 ? "" : (i + 1) + " " + T("ebVon") + " " + Math.max(items.length, ordnerZahl());
+    };
+    /** Ein Schritt zurück auf dieser Seite; false auf der Ordner-Ebene (dann verlässt Zurück das Postfach). */
+    function schritt() {
+      const s = app.dataset.ebene;
+      if (!s || app.hidden || !host.closest(".panel")?.classList.contains("on")) return false;
+      menuZu();
+      if (s === "mail" || s === "schreiben") {
+        const back = im("back");
+        if (back) back.click(); else if (leave()) backToList();
+      } else if (s === "liste") { ordnerOffen = true; }
+      else return false;
+      plane(); return true;
+    }
+    zurueck.onclick = () => {
+      if (schritt()) return;
+      if (!window.PBNavigation?.back?.()) (window.PBWorkspace?.navigate || (() => {}))("search");
+    };
+    fab.onclick = () => { menuZu(); if (fab.dataset.mailFab === "reply") drueck(im("reply")); else compose(); };
+    // Ein Tipp auf einen Ordner öffnet dessen Mails (der Ordner selbst lädt wie bisher über seinen eigenen Knopf).
+    nav.addEventListener("click", (event) => {
+      const b = event.target.closest("button");
+      if (b && (b.matches("[data-mail-folder],[data-live-folder],[data-mail-tool],[data-mail-all]") || b.closest("[data-mail-all]"))) { ordnerOffen = false; plane(); }
+    });
+    // „⋯“ zeigt die Knöpfe der Mail bzw. des Schreibens als Liste unter dem Kopf; ein Tipp daneben oder auf einen Eintrag schließt sie.
+    reader.addEventListener("click", (event) => {
+      const a = aktionen();
+      if (a?.hasAttribute("data-ebene-menu") && a.contains(event.target) && event.target.closest("button")) setTimeout(menuZu, 0);
+    }, true);
+    decke.addEventListener("click", menuZu);
+    reader.addEventListener("change", (event) => { if (event.target.closest(".mail-reader-actions[data-ebene-menu]")) menuZu(); });
+    // Absender-Zeile: erst nur „Von“, ein Tipp zeigt auch „An“ (wie bei Telekom).
+    reader.addEventListener("click", (event) => {
+      const line = event.target.closest(".mail-reader > h3 + .mail-muted");
+      if (line && app.dataset.ebene === "mail") line.toggleAttribute("data-offen");
+    });
+    // Meldungen: ein Tipp schließt; kommt ein neuer Satz, steht er wieder da.
+    for (const n of [notice, nativeNotice].filter(Boolean)) {
+      n.title = T("ebMeldungZu");
+      n.addEventListener("click", () => { if (n.textContent.trim()) n.dataset.mailZu = ""; });
+      new MutationObserver(() => { delete n.dataset.mailZu; }).observe(n, { childList: true, characterData: true, subtree: true });
+    }
+    // Breit: Ordnerspalte auf Symbole zusammenklappen (gemerkt); auch durch Zusammenschieben am Trenner.
+    const klappe = el("button", "mail-button mail-ordner-klappe"); klappe.type = "button"; klappe.dataset.mailOrdnerKlappe = "";
+    const klein = (an) => {
+      if (an !== undefined) { try { localStorage.setItem(KLEIN, an ? "1" : "0"); } catch { /* nur Vorliebe */ } }
+      let k = false; try { k = localStorage.getItem(KLEIN) === "1"; } catch { /* nur Vorliebe */ }
+      layout.toggleAttribute("data-ordner-klein", k && !app.dataset.ebene);
+      symbol(klappe, k ? "next" : "back", T(k ? "ebOrdnerAuf" : "ebOrdnerZu"));
+      klappe.setAttribute("aria-expanded", String(!k));
+      return k;
+    };
+    klappe.onclick = () => klein(!klein());
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => {
+      const w = nav.getBoundingClientRect().width;
+      if (!app.dataset.ebene && w > 0 && w < 96 && !layout.hasAttribute("data-ordner-klein") && getComputedStyle(nav).display !== "none" && layout.dataset.pbArrange !== "stack") {
+        layout.style.removeProperty("--pb-pane-folders"); klein(true);
+      }
+    }).observe(nav);
+    function zeichne() {
+      geplant = false;
+      const an = schmal.matches && !app.hidden;
+      const offen = Boolean(host.closest(".panel")?.classList.contains("on"));
+      host.classList.toggle("pb-mail-schmal", an);
+      document.documentElement.classList.toggle("pb-mail-vollbild", an && offen);
+      if (nav.lastElementChild !== klappe) nav.append(klappe); // zuletzt: die Ordner selbst bleiben in ihrer Reihenfolge
+      if (!an) {
+        if (app.dataset.ebene) { delete app.dataset.ebene; menuZu(); }
+        delete host.dataset.mailEbene;
+        kopf.hidden = true; fab.hidden = true; klein(); zuletzt = ""; return;
+      }
+      const s = stufe();
+      app.dataset.ebene = s; host.dataset.mailEbene = s; kopf.dataset.ebene = s; kopf.hidden = false; klein();
+      if (s !== "mail" && s !== "schreiben") menuZu();
+      if (s === "schreiben") {
+        // Büroklammer am Betreff, Mikrofon am Text – dieselben Knöpfe wie in der Leiste (das Mikrofon zieht um, die Klammer drückt „Anhänge“).
+        const betreff = reader.querySelector('[data-live-field="subject"]'), text = reader.querySelector('[data-live-field="body"]');
+        if (betreff && !betreff.querySelector(".mail-ebene-feldknopf") && im("attach")) {
+          const klammer = knopf("anhang", "attach", T("attach"), () => drueck(im("attach")));
+          klammer.classList.add("mail-ebene-feldknopf"); betreff.append(klammer);
+        }
+        const mic = aktionen()?.querySelector(":scope > [data-diktat-leiste]");
+        if (mic && text) text.append(mic);
+      }
+      symbol(zurueck, s === "schreiben" ? "close" : "back", T(s === "schreiben" ? "ebSchliessen" : "ebZurueck"));
+      titel.textContent = s === "ordner" ? S("mail") : s === "liste" ? ordnerName() : s === "mail" ? stelle() : T("ebNeueMail");
+      const ort = allMode ? T("allAccounts") + " · " + ordnerName() : (accounts.find((a) => a.id === account)?.email || "") + " · " + folderTitle(folder);
+      notice.toggleAttribute("data-mail-ort", notice.textContent === ort || notice.textContent === accounts.find((a) => a.id === account)?.email);
+      const zahl = s === "liste" ? ordnerZahl() : 0;
+      titel.dataset.zahl = zahl ? String(zahl) : "";
+      const art = s + "|" + Boolean(im("forward")) + "|" + Boolean(aktionen()) + "|" + Boolean(im("send")) + "|" + document.documentElement.lang;
+      if (art !== zuletzt) {
+        zuletzt = art;
+        const mehr = () => knopf("mehr", "more", T(s === "schreiben" ? "tools" : "messageTools"), (event) => {
+          event.stopPropagation();
+          const a = aktionen(); if (!a) return;
+          const auf = !a.hasAttribute("data-ebene-menu");
+          if (auf) {
+            a.style.setProperty("--pb-mail-menu-oben", Math.round(kopf.getBoundingClientRect().bottom + 4) + "px");
+            a.dataset.ebeneMenu = ""; decke.hidden = false; const d = a.querySelector(".mail-message-tools"); if (d) d.open = true;
+          } else menuZu();
+          event.currentTarget.setAttribute("aria-expanded", String(auf));
+        });
+        const liste = [];
+        if (s === "liste") liste.push(knopf("refresh", "refresh", T("refresh"), () => drueck(accountTools.querySelector('[data-live-text="refresh"]'))));
+        if (s === "mail" && im("forward")) liste.push(knopf("forward", "forward", T("forward"), () => drueck(im("forward"))));
+        if (s === "schreiben" && im("send")) {
+          const send = knopf("send", "send", T("send"), () => drueck(im("send")));
+          send.classList.add("mail-primary"); liste.push(send);
+        }
+        if ((s === "mail" || s === "schreiben") && aktionen()) { const m = mehr(); m.setAttribute("aria-expanded", "false"); m.setAttribute("aria-haspopup", "true"); liste.push(m); }
+        knoepfe.replaceChildren(...liste);
+      }
+      // Gespiegelt: was beim Prüfen der Anhänge gesperrt ist, ist es oben auch.
+      for (const b of knoepfe.querySelectorAll("[data-mail-ebene-knopf=forward],[data-mail-ebene-knopf=send]")) b.disabled = Boolean(im(b.dataset.mailEbeneKnopf)?.disabled);
+      const antwort = s === "mail" && im("reply");
+      fab.hidden = s === "schreiben" || s === "mail" && !antwort;
+      fab.dataset.mailFab = antwort ? "reply" : "compose";
+      symbol(fab, antwort ? "reply" : "compose", T(antwort ? "reply" : "ebNeueMail"));
+    }
+    function plane() { if (!geplant) { geplant = true; requestAnimationFrame(zeichne); } }
+    schmal.addEventListener?.("change", plane);
+    new MutationObserver(plane).observe(app, { attributes: true, attributeFilter: ["data-view", "hidden"] });
+    new MutationObserver(plane).observe(reader, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+    new MutationObserver(plane).observe(nav, { childList: true, subtree: true, characterData: true });
+    new MutationObserver(plane).observe(notice, { childList: true, subtree: true, characterData: true });
+    const panel = host.closest(".panel");
+    if (panel) new MutationObserver(plane).observe(panel, { attributes: true, attributeFilter: ["class"] });
+    new MutationObserver(plane).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+    window.PBMailEbenen = Object.freeze({ zurueck: schritt, stufe: () => app.dataset.ebene || "", ordner: () => { ordnerOffen = true; plane(); } });
+    plane();
+  })();
   function btn(key, fn) {
     const b = el("button", "mail-button", T(key));
     b.type = "button";
