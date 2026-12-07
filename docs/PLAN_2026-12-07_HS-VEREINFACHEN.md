@@ -1,0 +1,63 @@
+# Plan der Hauptsitzung „HS Familienakte“ – Bedienung vereinfachen (07.12.2026)
+
+Auftrag Klaus 07.12.: vereinfachen, nicht abspecken – keine doppelten Wege, ein Wort je Sache, ein sinnvoller Weg zu jedem Ziel
+(nicht stur „3 Klicks“). Grundlage: `docs/PLAN_2026-12-02_VEREINFACHEN.md`, `docs/VORSCHLAG_2026-12-02_WEGE-STARTSEITE.md`,
+`BRIEF_SITZUNG_2026-12-08_VEREINFACHEN-REST.md` (Zweig `ccr-6e4e8ce8-goo79d`). Vorschlagsliste 1–12 und Klaus' Antworten im Chat der HS.
+
+## Stand der Abstimmung (Klaus' Antworten 07.12.)
+
+| # | Punkt | Stand |
+|---|---|---|
+| 1 | Menü „Assistenz“ → ✦ | Ja |
+| 2 | Gesundheits-Unterseiten | bleiben; bekommen später **echte Einträge** (ICD/AU automatisch ausgelesen, je Person zugeordnet oder nachgefragt) → Welle 2 |
+| 3 | Wohnen/Fahrzeuge/Käufe | **anders als vorgeschlagen:** Bereiche und Unterpunkte bleiben und werden **erweiterbar** (eigener Bereich „Hobby“, mehrere „Arbeit“, Unterpunkte je Bereich hinzufügen/umbenennen) |
+| 4 | Doppelte Seiten | Fuß darf doppelt bleiben (Gestaltung, wie Private Akte); „Unterlagen & Quellen“/„Gesamtes Verzeichnis“ → **offen (A1)** |
+| 5 | Hilfe | Versionshistorie weg; „Neu“ nur bei grundlegend Neuem; Systemprüfung → **offen (A2)** |
+| 6 | Offene Listen | Startkasten bleibt als Blickfang; Cockpit heißt **„Vorgänge“** (Name „Cockpit“ bleibt als Option offen) |
+| 7 | Tagebuch-Block Startseite | Ja (ein Eingabefenster) |
+| 8 | Ablegen/Scannen | Ja; der Startkasten „Neue Unterlagen“ bleibt als Blickfang (siehe B2); **neu:** Drucker prüfen |
+| 9 | E-Mail ein Schreibweg | Ja |
+| 10 | KI | **anders:** KI-Knopf direkt im Schreibfenster des Postfachs; ✦ bleibt klein → **offen (A3)** |
+| 11 | Brief-Reste | erledigt |
+| 12 | Wege-Probe | **erweitert:** Wegemessung im Expertenmodus (nur Klicks/Wege, kein Inhalt) |
+| neu | Fristen aus Unterlagen | „darf kein Fehler passieren“ – doppelt gelesen, gegengelesen, lieber mehr Zeit/Geld |
+
+### Noch abzustimmen
+- **A1** „Unterlagen & Quellen“ (zeigt in der echten Akte nur einen Knopf zur Bibliothek) und „Gesamtes Verzeichnis“ (wiederholt das Menü) aus dem Menü nehmen, im Fuß lassen?
+- **A2** Systemprüfung = interne Selbstprüfung (30 Prüfbereiche: Register, Sicherung, Eingang, Suche, Verknüpfungen …), liest nur. Für Nutzer ohne Nutzen → nur Expertenmodus?
+- **A3** KI im Postfach: `public/apps/pb-mail/` ist byte-gleich aus Private Brain Pro (Pin). Ein „Mit KI schreiben“-Knopf im Schreibfenster muss **dort** gebaut und hierher nachgezogen werden (Abstimmung mit der Sitzung Private Brain Pro). Bleiben Pseudo-Fenster und „An KI“ an den Zeilen daneben bestehen?
+- **A4** „Was gibt’s Neues?“ zeigt heute **neue Unterlagen und Vorgänge der eigenen Akte** (Zeitraum), nicht Neuheiten der App. Vorschlag: das wandert in den Startkasten („neu seit …“), die Seite entfällt; Neuheiten der App nur als Fähnchen nach einem Update, wenn die Fassung in `lib/fassungen.ts` als `grundlegend` markiert ist.
+- **A5** Expertenmodus in der APK einschalten: heute nur `?experte=1` (Adresse, in der APK nicht erreichbar). Vorschlag: siebenmal auf die Versionszeile tippen (wie Android-Entwickleroptionen), Schalter in Einstellungen.
+
+## Bausitzungen (Welle 1, parallel)
+
+Regeln für alle: eigener Zweig `claude/hs-<kürzel>` von `main`, je Sitzung ein Entwurfs-PR, **keine Fassung erhöhen, nichts ausgeben**,
+Byte-gleiche Bausteine nie anfassen, nur die betroffenen Proben laufen lassen (`node tests/run-ui.mjs <filter>`, betroffene
+`scripts/run-*-tests.mjs`), volle CI läuft im PR. Sichtbares Neues zuerst als HTML-Vorschau nur, wo unten „Vorschau“ steht.
+Abschlussbrief je Sitzung kurz (Gebaut · Proben · Grenzen · Dateien). `app/health-portal.tsx` ist der Engpass: jede Sitzung ändert
+dort nur ihre benannten Stellen; die HS führt nacheinander zusammen.
+
+| Sitzung | Inhalt | Dateien (Schwerpunkt) | Modell |
+|---|---|---|---|
+| **S1 Menü & Bereiche** | 1 Assistenz → ✦ (Kasten „Was möchtest du klären?“ öffnet ✦ mit Vorgang; Korrespondenz bleibt erhalten unter Dokumente/Vorgang) · 3 **Bereiche erweiterbar**: Unterpunkte je Bereich = gespeicherte Filter, „+ Unterpunkt“, umbenennen, eigene Bereiche im Menü (an `app/eigene-wahl.ts`/Lebensbereiche anschließen); **Vorschau zuerst** · 4/5 nach A1/A2 · Versionshistorie weg | `topNavigation`, `PreparedArea`, `Directory`, `VersionHistory` in `app/health-portal.tsx`, `app/assistant-center.tsx`, `lib/menu-optimization.ts`, `app/hilfe-ordnung.tsx` | Opus |
+| **S2 Start & Termine** | 6 Cockpit → „Vorgänge“ (nur Vorgänge, Objektakten, Ausfüllen, Rückfragen; „Was ist wichtig/To-do“ entfällt, steht im Startkasten/Kalender) · Kalender und „Fristen und Aufgaben“ ein Ort · 7 Block „Was ist heute passiert?“ weg, „Erinnern lassen“ öffnet `eingabeOeffnen` · **B2 Startkasten „Neue Unterlagen“**: Eingang + noch nicht abgeholte Übergaben im Pro-Tresor (Datei-Organizer, Private Brain Pro) + aus Unterlagen erkannte Fristen · A4 | `Overview`, `InteractiveCockpit`, `ReminderCenter`, `MemoryCenter` in `app/health-portal.tsx`, `app/memory-bearbeiten.tsx`, `app/pro-*.ts` (nur lesen) | Opus |
+| **S3 Ablegen & Drucken** | 8 ein Ablegen-Dialog überall („Fotografieren: eine Seite / mehrere (Stapel)“; „Stapel scannen“ kein eigener Menüpunkt) · **Drucker prüfen:** heute druckt nur „Seite drucken“ (Android `FamilienakteDruckPlugin` → Druckdienst, Windows `window.print`); fehlt: **Unterlage drucken** (PDF/Bild aus der Vorschau), Kasten „Drucker“ in Einstellungen mit Sprung in Androids Druckeinstellungen (`Settings.ACTION_PRINT_SETTINGS`; USB/WLAN/Netz/Bluetooth kommen dort über Druckdienst-Plugins wie Mopria/Hersteller) und Windows (`ms-settings:printers`); Bericht, was am Gerät zu prüfen ist | `app/ablegen-knopf.tsx`, `app/stapel*.tsx`, `app/file-viewer.tsx`, `FamilienakteDruckPlugin.java`, `windows/src-tauri` | Sonnet |
+| **S4 Fristen sicher** | Jede aus einer Unterlage erkannte Frist (TÜV, Kündigung, Vertrag, Bescheid) trägt die **Textstelle** und gilt erst nach Bestätigung · zweite unabhängige Lesung (Kern `erkenneFristen` + Briefkopf/Datumsregeln; mit KI-Sortierung zusätzlich deren Frist) – weichen sie ab: rot „bitte gegenlesen“ · Kündigungsfrist rechnet Termin **und** Vorlauf (Erinnerung so früh, dass die Kündigung noch geht) · Prüfstapel mit erfundenen Briefen, Messung Treffer/Fehler. Byte-gleicher Sortier-Kern bleibt unverändert (Anschluss in `lib/sortier-vorschlag.ts`) | `lib/sortier-vorschlag.ts`, `lib/fristen-*.ts` (neu), Prüf-Fenster in `app/central-intake-center.tsx`/`UploadDialog`, Proben | Opus |
+| **S5 Wegemessung** | 12 Expertenmodus (A5) · Schalter „Wege mitmessen“ (ab Werk aus, endet von selbst nach 60 Tagen) · erfasst nur: Seite, Knopf-Kennung (`data-*`/Beschriftung), Zeit, Sprung, Abbruch, Wiederholung, Fehlermeldung (Kennung, kein Text mit Daten) – **kein Inhalt, keine Dateinamen, keine Namen** · Ringpuffer im App-Speicher (höchstens 30 Tage) · „Wege-Bericht teilen“ (JSON) · Auswertung: Wege mit vielen Schritten, Hin-und-her, wiederholte Fehlschläge (z. B. Backup-Ordner nicht gefunden) · dazu die UI-Probe „Wege zählen“ (Postfach, Eingang, Backup, Kalender, Tagebuch, ✦, Ablegen; Handy und Tablet) | `app/wege-messung.ts` (neu), `app/einstellungen`, `tests/ui/wege.mjs` (neu) | Sonnet |
+
+Reihenfolge des Zusammenführens: S5 → S3 → S4 → S1 → S2 (kleine Berührung zuerst). Danach ein Sammelzweig, volle CI, Plan-Liste
+abhaken, Fassung **2.28.105**, Ausgabe nur auf Klaus' Wort.
+
+## Welle 2 (nach Welle 1 und Klaus' Ja)
+- **S6 KI im Postfach (A3):** Brief an die Sitzung Private Brain Pro („Mit KI schreiben“ im Schreibfenster: Mail mit Anhängen durch die Maske, Auftrag
+  sprechen/tippen, Kopieren oder an Claude, Antwort zurück ins Schreibfenster; am Handy eigenes Fenster), danach `tools/pbmail-nachziehen.mjs`.
+  ✦ in der Akte bleibt das kleine Fenster (Textfeld, Mikrofon, Kopieren, an KI).
+- **S7 Gesundheit echte Einträge (2):** ICD-/AU-Erkennung aus Unterlagen, je Person zugeordnet (erkannt → Vorschlag, bei Unsicherheit Rückfrage),
+  Seiten Diagnosen/AU/Krankenkasse/Arbeit/Anträge aus echten Daten. Eigener Plan und Vorschau.
+- Auswertung der Wegemessung nach zwei bis vier Wochen → nächste Vereinfachungsrunde.
+
+## Kosten sparen
+- Jede Sitzung bekommt nur ihren Brief und die genannten Dateien, nicht die ganze Vorgeschichte; CLAUDE.md liest sie ohnehin.
+- Mechanisches (S3, S5) mit Sonnet; Entwurf/Abwägung (S1, S2, S4) mit Opus.
+- Keine vollen UI-Läufe lokal; die CI im PR prüft alles einmal. Vorschauen nur für S1 (Bereiche erweiterbar) und S6.
+- HS fragt die Sitzungen nur über ihren Abschlussbrief/PR ab, kein Mitlesen der Abläufe.
