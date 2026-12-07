@@ -59,4 +59,13 @@ assert.ok(blatt.includes(t.notfall) && /Passwort vergessen/.test(blatt) && !/Som
 assert.equal(k.geheimerName(7), "00007.fav");
 gruen("Notfallblatt nennt den Notfallschlüssel und den Weg, nie das Passwort");
 
+{
+  // Brief 2026-12-08 Punkte 4/13: zwei Blätter für denselben Ordner heißen nie gleich; Ordnerdatum wird nicht doppelt angehängt.
+  const a = k.notfallblattDateiname("Backup FamAkte", new Date(2026, 11, 3, 9, 5).toISOString());
+  const b = k.notfallblattDateiname("Backup FamAkte", new Date(2026, 11, 7, 14, 30).toISOString());
+  assert.equal(a, "Notfallblatt_Backup FamAkte_2026-12-03_09-05.txt"); assert.notEqual(a, b);
+  assert.equal(k.notfallblattDateiname("Familienakte_Vollsicherung_2026-12-07_14-30", new Date(2026, 11, 7, 14, 30).toISOString()), "Notfallblatt_Familienakte_Vollsicherung_2026-12-07_14-30.txt");
+  assert.equal(k.notfallblattDateiname("a/b:c", "kaputt"), "Notfallblatt_a_b_c.txt");
+  gruen("Notfallblatt-Name trägt Tag und Uhrzeit der Sicherung (nicht nur den Ordnernamen)");
+}
 console.log(`\nSicherung verschlüsselt: ${n} Proben grün.`);

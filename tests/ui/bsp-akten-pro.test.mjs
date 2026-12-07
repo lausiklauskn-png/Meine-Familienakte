@@ -13,7 +13,7 @@ try {
     window.Capacitor.Plugins.FamilienakteTresor = {
       zustand: async () => ({ ...window.__proDok }),
       entsperren: async () => ({ ...window.__proDok }), sperren: async () => {},
-      speichern: async (a) => { window.__proDok.writes++; localStorage.setItem('bsp-pro-writes', String(window.__proDok.writes)); return { vaultId: a.vaultId, entryId: 'e-' + window.__proDok.writes, sha256: 'x', size: 1 }; },
+      speichern: async (a) => { if (a.name === 'fingerabdruecke-familienakte.json') return { vaultId: a.vaultId, entryId: 'fp', sha256: 'x', size: 1 }; /* Fingerabdruck-Liste der Akte (2.28.97), kein Beispiel-PDF */ window.__proDok.writes++; localStorage.setItem('bsp-pro-writes', String(window.__proDok.writes)); return { vaultId: a.vaultId, entryId: 'e-' + window.__proDok.writes, sha256: 'x', size: 1 }; },
       lesen: async () => ({ data: '' }),
     }; })();`);
   const page = await context.newPage(); const errors = collectErrors(page);

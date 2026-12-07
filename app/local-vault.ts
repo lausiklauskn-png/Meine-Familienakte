@@ -3061,8 +3061,27 @@ export async function dokumenteBereichSetzen(handle: FileSystemDirectoryHandle, 
     if (document.category === wert) continue;
     index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Bereich geändert", recordId: document.id, details: `„${document.category}“ → „${wert}“ (Sammelaktion).` });
     document.category = wert; document.updatedAt = am; n++;
+    // Brief 2026-12-08 Punkt 16: Bibliothek und Eingang zeigen den beim Ablegen gewählten Lebensbereich („FaWoGa: …“ in der Notiz) –
+    // ohne diese Zeile blieb „Bereich ändern“ unsichtbar.
+    if (document.notes && /(^|·\s*)FaWoGa: [^·]*/.test(document.notes)) document.notes = document.notes.replace(/((?:^|·\s*)FaWoGa: )[^·]*?(\s*(?:·|$))/, `$1${wert}$2`);
   }
   await writeIndex(handle, index);
+  return n;
+}
+
+/** Brief 2026-12-08 Punkt 17: Titel nachtragen, wo ein Dokument ohne eigenen Titel abgelegt wurde (bis 2.28.103 bei Gesundheit). Nur wo noch keiner steht. */
+export async function dokumenteTitelNachtragen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
+  if (!titel.length) return 0;
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+  for (const { id, titel: wert } of titel) {
+    const document = index.documents.find((d) => d.id === id);
+    const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!document || document.titel || !neu) continue;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel nachgetragen", recordId: document.id, details: `„${neu}“ aus dem Eingang.` });
+    document.titel = neu; n++;
+  }
+  if (n) await writeIndex(handle, index);
   return n;
 }
 
@@ -3809,10 +3828,12 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const now = new Date().toISOString();
-  const z = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0 };
+  const z = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0, ergaenzt: 0 };
+  // Brief 2026-12-08 Punkt 18: das Ende aus dem Kalender („bis“-Tag, Ende-Uhrzeit) geht mit in die Akte.
+  const endeSetzen = (data: Record<string, unknown>, felder: TerminFelder) => { if (felder.bisTag) data.bisTag = felder.bisTag; else delete data.bisTag; if (felder.endeZeit) data.endeZeit = felder.endeZeit; else delete data.endeZeit; };
   const setzen = (record: FamilyRecordUnion, felder: TerminFelder, termin: FremdTermin, standLokalVon: TerminFelder) => {
     const data = record.data as Record<string, unknown>;
-    data.title = felder.title; data.dueAt = felder.dueAt; if (felder.dueTime) data.dueTime = felder.dueTime; else delete data.dueTime;
+    data.title = felder.title; data.dueAt = felder.dueAt; if (felder.dueTime) data.dueTime = felder.dueTime; else delete data.dueTime; endeSetzen(data, felder);
     data.kalenderQuelle = quelleAus(termin, anbieter, standLokalVon, kalenderName);
     record.updatedAt = now;
   };
@@ -3821,7 +3842,7 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
       const { id, sequences } = nextFamilyRecordId("deadline", index.sequences); index.sequences = sequences;
       const quelle = quelleAus(s.termin, anbieter, s.felder, kalenderName);
       const record = createFamilyRecord({ id, recordType: "deadline", status: "offen", source: `Kalender: ${kalenderName || kalenderAnbieterNamen[anbieter]}`, notes: null, now,
-        data: { title: s.felder.title, dueAt: s.felder.dueAt, ...(s.felder.dueTime ? { dueTime: s.felder.dueTime } : {}), ...(istFarbe(s.termin.farbe) ? { farbe: s.termin.farbe } : {}), kalenderEintragen: true, kalenderQuelle: quelle,
+        data: { title: s.felder.title, dueAt: s.felder.dueAt, ...(s.felder.dueTime ? { dueTime: s.felder.dueTime } : {}), ...(s.felder.bisTag ? { bisTag: s.felder.bisTag } : {}), ...(s.felder.endeZeit ? { endeZeit: s.felder.endeZeit } : {}), ...(istFarbe(s.termin.farbe) ? { farbe: s.termin.farbe } : {}), kalenderEintragen: true, kalenderQuelle: quelle,
           kalender: [{ anbieter, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId, stand: quelle.stand, am: now }] } as never });
       index.records.push(record); z.angelegt++;
       // Ein gelöschter Termin mit derselben Herkunft (Papierkorb) verliert die Verbindung zum Eintrag beim Anbieter – sonst entfernte ein
@@ -3853,6 +3874,15 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
     }
     const record = index.records.find((r) => r.id === s.recordId); if (!record) continue;
     if (s.art === "aendern") { setzen(record, s.felder, s.termin, s.felder); z.geaendert++; continue; }
+    if (s.art === "ergaenzen") {
+      // Nur fehlende Felder; Titel, Tag, Uhrzeit und die Merker bleiben, wie sie sind.
+      const d = record.data as Record<string, unknown>;
+      if (s.felder.bisTag && !d.bisTag) d.bisTag = s.felder.bisTag;
+      if (s.felder.endeZeit && !d.endeZeit) d.endeZeit = s.felder.endeZeit;
+      record.updatedAt = now; z.ergaenzt++;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Ende aus dem Kalender nachgetragen", recordId: record.id, details: `„${(d.title as string) || record.id}“ bis ${s.felder.bisTag || s.felder.dueAt}${s.felder.endeZeit ? ` ${s.felder.endeZeit}` : ""}.` });
+      continue;
+    }
     if (s.art === "archivieren") {
       if (record.status !== "archiviert") { record.status = "archiviert"; record.updatedAt = now; z.archiviert++; }
       (record.data as Record<string, unknown>).kalenderQuelle = { ...((record.data as KalenderFelder).kalenderQuelle || quelleAus(s.termin, anbieter, lokaleFelder(record), kalenderName)), stand: fremdStand(s.termin), am: now };
@@ -3864,7 +3894,7 @@ export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle,
       else { (record.data as Record<string, unknown>).kalenderQuelle = quelleAus(s.termin, anbieter, lokaleFelder(record), kalenderName); z.konflikteHier++; }
     }
   }
-  if (z.angelegt + z.geaendert + z.archiviert + z.konflikteDort + z.konflikteHier + z.doppelt) await writeIndex(handle, index);
+  if (z.angelegt + z.geaendert + z.archiviert + z.konflikteDort + z.konflikteHier + z.doppelt + z.ergaenzt) await writeIndex(handle, index);
   return z;
 }
 

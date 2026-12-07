@@ -58,6 +58,12 @@ export async function proAusgangPruefen(auftrag: ProAusgang): Promise<ProAusgang
   if(!bestaetigt) return auftrag;
   return ausgangAendern(auftrag.id,alt=>{if(!alt || alt.entryId!==auftrag.entryId)throw new Error("Ausgang verändert.");return {...alt,stand:"im-eingang"};});
 }
+/** Brief 2026-12-08 Punkt 12: einen gemerkten Ausgang aus der Liste nehmen (nur der Merker auf diesem Gerät; im Tresor ändert sich nichts). */
+export async function proAusgangVergessen(id: string): Promise<void> {
+  const db=await stapelDatenbank();
+  try {await new Promise<void>((resolve,reject)=>{const t=db.transaction("uebergaben","readwrite");t.objectStore("uebergaben").delete(id);t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error);});}
+  finally {db.close();}
+}
 export async function proEingangLesen() {
   const vaultId=await offen();return {vaultId,...await proTresorUebergaben.eingang(vaultId)};
 }

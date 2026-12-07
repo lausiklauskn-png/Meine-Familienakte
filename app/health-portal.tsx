@@ -73,7 +73,8 @@ import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { copyLocalDocumentToPro } from "./local-vault";
+import { copyLocalDocumentToPro, dokumenteTitelNachtragen } from "./local-vault";
+import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten } from "./file-viewer";
 import { dateiTeilen, dateiOeffnenNativ, teilenText } from "./teilen";
@@ -141,6 +142,9 @@ import { KiAuftragDialog } from "./ki-auftrag-dialog";
 import { KiKnopf } from "./fliegend";
 import { inventoryScanFeedback, inventoryAssignmentFeedback, inventoryArchiveFeedback, inventoryReleaseFeedback } from "../lib/ui-activity";
 import healthData from "./health-data.json";
+/** Brief 2026-12-08 Punkt 14 (Klaus 07.12.: „Alle Beispieldokumente herausnehmen“): die festen Beispiele der Gesundheits-Seiten
+ *  (health-data.json) gibt es nur in der Demo oder solange „+ Bsp.-Akten“ geholt sind – sonst ist der Bestand leer. */
+const GESUNDHEIT_LEER: typeof healthData = { ...healthData, meta: { ...healthData.meta, owner: "", title: "", privacy: "", note: "" }, keyFacts: [], currentDiagnoses: [], doctors: [], auTimeline: [], oldAuWithoutCodes: [], sickPay: [], blockCases: [], priorCases: [], employerPriorPeriods: [], workHistory: [], correspondence: [], openItems: [], sources: [] };
 import { assessmentGroups, categories, coreDocuments, portalAreas } from "./portal-data";
 import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, updateLocalScheduleStatus, updateLocalStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
 import { sicherungsOrdnerWaehlbar } from "./local-vault";
@@ -157,11 +161,11 @@ import { istStammArt, stammLesen } from "../lib/familie-stamm";
 import type { PersonKontakt } from "@/lib/person-kontakt";
 import { buildCockpitDossier, buildFamilyCockpit, cockpitRecordLabel, FamilyCockpitDocument, runFamilyCockpitSelfTests, type CockpitPriorityItem, type CockpitReference, type CockpitTodoItem } from "@/lib/family-cockpit";
 import { interpretFamilySearchQuery, runFamilySearchSelfTests, type FamilySearchInterpretation } from "@/lib/family-search";
-import { buildDocumentLibraryItems, filterDocumentLibraryItems, runDocumentLibrarySelfTests, textauszugVon, type DocumentLibraryItem, type DocumentLibrarySort, type DocumentLibraryReference } from "@/lib/document-library";
+import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems, runDocumentLibrarySelfTests, textauszugVon, type DocumentLibraryItem, type DocumentLibrarySort, type DocumentLibraryReference } from "@/lib/document-library";
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, targetForRelation, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
-import { analyzeCentralIntakeFile, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
+import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
 import { runDocumentScanSelfTests, type DocumentScanPdfFile } from "@/lib/document-scan";
@@ -923,8 +927,11 @@ function HealthPortalContent() {
   const queueCentralIntakeFiles = async (eingegeben: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>) => {
     if (!eingegeben.length) return false;
     const sortierung = await organizerSortierungAnwenden(eingegeben);
-    const files = sortierung.rest;
-    if (sortierung.meldung) setNotice({ kind: "info", text: sortierung.meldung });
+    // Brief 2026-12-08 Punkt 3: dieselbe Datei (Name und Größe) kommt nicht ein zweites Mal in den Eingang.
+    const doppelt = parentQueueId ? [] : sortierung.rest.filter((file) => schonImEingang(file, centralIntakeQueue));
+    const files = sortierung.rest.filter((file) => !doppelt.includes(file));
+    if (doppelt.length) setNotice({ kind: "info", text: `${doppelt.length === 1 ? `„${doppelt[0].name}“ ist` : `${doppelt.length} Dateien sind`} schon im Eingang – nicht noch einmal aufgenommen.` });
+    else if (sortierung.meldung) setNotice({ kind: "info", text: sortierung.meldung });
     if (!files.length) return true;
     const metadata = await uebergabeVorschlaege(files);
     const fertigMap = new Map<File, KiAblage>();
@@ -994,6 +1001,28 @@ function HealthPortalContent() {
   }, []);
   // Punkt 12 (03.12.2026): die Unterlagen der Akte in der Form, die „ähnlich wie … in der Akte“ und die Fingerabdruck-Liste lesen.
   const aktenEintraege = useMemo<AktenEintrag[]>(() => localDocuments.filter((d) => !d.aussortiert).map((d) => ({ id: d.id, titel: dokumentTitel(d), sha256: d.checksum || null, pdfKennung: d.pdfKennung || null, absender: absenderAusNotiz(d.notes), datum: d.documentDate || null })), [localDocuments]);
+  // Brief 2026-12-08: der Bestand der Akte für den Eingang – nur bei verbundener Akte (sonst sähe alles „fehlt“ aus).
+  const eingangBestand = useMemo<Map<string, BestandsDokument> | null>(() => !vaultHandle ? null : new Map([
+    // Bereich nach derselben Regel wie die Bibliothek (gewählter Lebensbereich vor Kategorie), sonst zeigten Eingang und Bibliothek wieder Verschiedenes.
+    ...localDocuments.map((d): [string, BestandsDokument] => [d.id, { id: d.id, titel: dokumentTitel(d), bereich: dokumentBereich({ id: d.id, originalName: dokumentTitel(d), category: d.category, documentDate: d.documentDate, status: d.status, createdAt: d.addedAt, updatedAt: d.updatedAt, mimeType: d.mimeType, notes: d.notes }), aussortiert: !!d.aussortiert, eigenerTitel: !!d.titel }]),
+    ...documents.map((d): [string, BestandsDokument] => [d.id, { id: d.id, titel: d.originalName, bereich: dokumentBereich({ id: d.id, originalName: d.originalName, category: d.category, documentDate: d.documentDate, status: d.status, createdAt: d.uploadedAt, updatedAt: null, mimeType: d.mimeType, notes: d.notes }), aussortiert: false, eigenerTitel: true }]),
+  ]), [vaultHandle, localDocuments, documents]);
+  // Erledigte Zeilen nach 30 Tagen und doppelte „Übernommen“ auf dasselbe Dokument gehen einmal je Sitzung aus der Liste (nie Dokumente).
+  const eingangGeraeumt = useRef(false);
+  useEffect(() => {
+    if (eingangGeraeumt.current || !centralIntakeQueue.length) return;
+    eingangGeraeumt.current = true;
+    const weg = eingangAufraeumen(centralIntakeQueue, new Date());
+    if (weg.size) void setCentralIntakeQueue((current) => current.filter((item) => !weg.has(item.id)));
+  }, [centralIntakeQueue]);
+  // Punkt 17: Titel, die bis 2.28.103 bei Gesundheit nicht gespeichert wurden, aus dem Eingang nachtragen (einmal je Sitzung).
+  const titelNachgetragen = useRef(false);
+  useEffect(() => {
+    if (titelNachgetragen.current || !vaultHandle || demoActive() || !eingangBestand || !localDocuments.length) return;
+    const liste = titelNachtragen(centralIntakeQueue, eingangBestand, (item) => item.analysis ? centralIntakeDisplayTitle(item.analysis) : "");
+    titelNachgetragen.current = true;
+    if (liste.length) void dokumenteTitelNachtragen(vaultHandle, liste).then((n) => n ? refreshLocal(vaultHandle) : undefined).catch(() => undefined);
+  }, [vaultHandle, eingangBestand, centralIntakeQueue, localDocuments]);
   // 12b/12c: Fingerabdruck-Liste dieses Geräts im Fach „familienakte“ des Pro-Tresors (nur, wenn er offen ist).
   const fingerabdruckQuelle = useMemo(() => { const bsp = beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }); return localDocuments.filter((d) => !d.aussortiert && !bsp.has(d.id)).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes })); }, [localDocuments, familyRecords, familyRelations]);
   useFingerabdruckListe(proDestination?.ready ? proDestination.id : null, fingerabdruckQuelle);
@@ -1102,15 +1131,24 @@ function HealthPortalContent() {
     return fehlt;
   };
   // „Löschen“ im Eingang (Punkt 6): nur noch nicht abgelegte Eingänge, nach Rückfrage, wirklich aus der Warteschlange.
+  // Brief 2026-12-08 Punkt 1: auch „Übernommen“ lässt sich löschen – nur die Zeile; die Unterlage bleibt in der Akte
+  // (aus der Akte nehmen geht in der Bibliothek). Die Rückfrage sagt das ausdrücklich.
   const eingaengeLoeschen = async (ids: string[]) => {
-    const weg = centralIntakeQueue.filter((item) => ids.includes(item.id) && item.status !== "Übernommen");
+    const weg = centralIntakeQueue.filter((item) => ids.includes(item.id));
     if (!weg.length) return false;
     const namen = weg.slice(0, 3).map((item) => `„${item.analysis?.title || item.file.name}“`).join(", ");
-    if (!await askConfirm(`${weg.length} ${weg.length === 1 ? "Eingang" : "Eingänge"} aus der Warteschlange löschen?\n\n${namen}${weg.length > 3 ? " …" : ""}\n\nSie werden nicht abgelegt. Abgelegte Dokumente und Originaldateien im Eingangsordner bleiben unberührt.`)) return false;
+    const uebernommen = weg.filter((item) => item.status === "Übernommen" && item.savedDocumentId && eingangBestand?.has(item.savedDocumentId)).length;
+    if (!await askConfirm(`${weg.length} ${weg.length === 1 ? "Eingang" : "Eingänge"} aus der Warteschlange löschen?\n\n${namen}${weg.length > 3 ? " …" : ""}\n\n${uebernommen ? `Nur die Zeile im Eingang geht weg – ${uebernommen === 1 ? "die abgelegte Unterlage bleibt" : `die ${uebernommen} abgelegten Unterlagen bleiben`} in der Akte. Aus der Akte nehmen geht in der Dokumentenbibliothek (Mülleimer an der Zeile).` : "Sie werden nicht abgelegt."} Originaldateien im Eingangsordner bleiben unberührt.`)) return false;
     const wegIds = new Set(weg.map((item) => item.id));
     if (!await setCentralIntakeQueue((current) => current.filter((item) => !wegIds.has(item.id)))) return false;
     reportActivity({ kind: "success", text: `Gelöscht ✓ ${weg.length} ${weg.length === 1 ? "Eingang" : "Eingänge"} aus der Warteschlange entfernt.` });
     return true;
+  };
+  const neuAblegen = (id: string) => void setCentralIntakeQueue((current) => current.map((item) => item.id === id ? { ...item, status: item.analysis?.plan.requiresReview === false ? "Bereit zur Übernahme" : "Prüfung erforderlich", savedDocumentId: null, dasselbe: false, selected: false } : item)).then((ok) => { if (ok) reportActivity({ kind: "info", text: "Der Eingang wartet wieder – „Zuordnung prüfen“ oder „✓ ablegen“ legt ihn neu ab." }); });
+  const erledigteWeg = async (ids: string[]) => {
+    if (!ids.length || !await askConfirm(`${ids.length} erledigte ${ids.length === 1 ? "Zeile" : "Zeilen"} aus dem Eingang nehmen?\n\nNur die Zeilen gehen weg; abgelegte Unterlagen bleiben in der Akte.`)) return;
+    const weg = new Set(ids);
+    if (await setCentralIntakeQueue((current) => current.filter((item) => !weg.has(item.id)))) reportActivity({ kind: "success", text: `Erledigt ✓ ${ids.length} ${ids.length === 1 ? "Zeile" : "Zeilen"} aus dem Eingang genommen.` });
   };
   const toggleCentralIntake = (id: string) => setCentralIntakeQueue((current) => current.map((item) => item.id === id ? { ...item, selected: !item.selected } : item));
   // PDF-Raum: Bestandsdokumente kehren zum selben Eintrag zurück; neue/ungebundene Dateien gehen in den Eingang.
@@ -1945,7 +1983,7 @@ function HealthPortalContent() {
         </section>
         <ActivityLines/>
         {sampleBusy && !samplePresent && <section className="info-notice sample-data-notice" aria-live="polite"><span>Info</span><div><strong>Beispieldaten werden vorbereitet …</strong><div>Die Demo legt eine frei erfundene Beispielfamilie im getrennten Demobestand an. Das dauert nur wenige Sekunden.</div></div></section>}
-        {samplePresent && !demoActive() && <section className="info-notice sample-data-notice" aria-label="Hinweis zu Beispieldaten"><span>Info</span><div><strong>Bsp.-Akten in deiner Akte</strong></div><button type="button" className="button secondary" disabled={sampleBusy} onClick={() => void removeSampleData(false)} data-bsp-weg>− Bsp.-Akten</button></section>}
+        {samplePresent && !demoActive() && <section className="info-notice sample-data-notice" aria-label="Hinweis zu Beispieldaten"><span>Info</span><div><strong>Bsp.-Akten in deiner Akte</strong></div><button type="button" className="button secondary" disabled={sampleBusy} onClick={() => void removeSampleData(false)} data-bsp-weg title="Alle Beispiele entfernen – deine eigenen Unterlagen und Einträge bleiben">− Bsp.-Akten</button></section>}
         <div className="breadcrumb">
           {(navigation.canBack || navigation.canForward) && <span className="navigation-history" aria-label="Ansichtsverlauf">
             <button type="button" onClick={navigation.back} disabled={!navigation.canBack} aria-label="Zur vorherigen Ansicht" title="Zurück (Strg+Z)"><ArrowLeft size={15}/><span>Zurück</span></button>
@@ -2025,7 +2063,7 @@ function HealthPortalContent() {
           queue={centralIntakeQueue} storageReady={!!vaultHandle} oneDriveConnected={!!oneDriveHandle} inboxFolderName={inboxFolderName} busy={intakeBusy} checkedAt={intakeCheckedAt}
           onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
-          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes}
+          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
           onGo={(id, targetId) => go(id, targetId)}
         /></Suspense>{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.status !== "Übernommen" && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint, datei: item.file instanceof File ? item.file : undefined }))}
@@ -2067,10 +2105,10 @@ function HealthPortalContent() {
           ordnerWahl={sicherungsOrdnerWaehlbar()} onEingang={() => go("inbox")} pruef={pruef} pruefLaeuft={pruefLaeuft} onPruefSchliessen={pruefSchliessen} notfallStand={notfallStand} sicherungsziel={sicherungsziel} onSicherungszielWechseln={() => void sicherungszielWechseln()}
         />}
         {!query && active === "einstellungen" && <Einstellungen aktenHandle={vaultHandle} onMeaningOpen={go} onEingang={() => go("inbox")} maskeProfileKarte={<MaskeProfileKarte records={familyRecords as unknown as Array<{ id?: string; type?: string; data?: Record<string, unknown> }>} basic={APP_VARIANTE === "Basic"}/>}/>}
-        {!query && active === "medical" && <Medical diagnoses={filteredDiagnoses} query={query} onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/>}
-        {!query && active === "benefits" && <Benefits onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/>}
-        {!query && active === "work" && <Work onGo={go} onDocuments={openDocumentLibrary}/>}
-        {!query && active === "assessment" && <Assessment onGo={go} onDocuments={openDocumentLibrary}/>}
+        {!query && active === "medical" && (searchBeispiele ? <Medical diagnoses={filteredDiagnoses} query={query} onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<HeartPulse/>} titel="Diagnosen, AU & ICD-Codes" actions={menuPageActions.medical} onGo={go} onDocuments={openDocumentLibrary}/>)}
+        {!query && active === "benefits" && (searchBeispiele ? <Benefits onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<BriefcaseMedical/>} titel="Krankenkasse & Leistungen" actions={menuPageActions.benefits} onGo={go} onDocuments={openDocumentLibrary}/>)}
+        {!query && active === "work" && (searchBeispiele ? <Work onGo={go} onDocuments={openDocumentLibrary}/> : <OhneBeispiele icon={<Landmark/>} titel="Arbeit & Arbeitgeber" actions={menuPageActions.work} onGo={go} onDocuments={openDocumentLibrary}/>)}
+        {!query && active === "assessment" && (searchBeispiele ? <Assessment onGo={go} onDocuments={openDocumentLibrary}/> : <OhneBeispiele icon={<Users/>} titel="Anträge & Bescheide" actions={menuPageActions.assessment} onGo={go} onDocuments={openDocumentLibrary}/>)}
         {!query && active === "assistant" && <Suspense fallback={null}><AssistantCenter
           records={familyRecords}
           relations={familyRelations}
@@ -2094,7 +2132,7 @@ function HealthPortalContent() {
           namen={kiNamen}
           onWorkflowPdf={demoActive() ? undefined : (file) => { setWfpdfSitzung(null); setWfpdfOeffnen([file]); setWfpdfScan(false); setWfpdfStart((n) => n + 1); go("workflowpdf"); }}
         /></Suspense>}
-        {!query && active === "correspondence" && <Correspondence onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/>}
+        {!query && active === "correspondence" && (searchBeispiele ? <Correspondence onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<FileClock/>} titel="Anfragen & Antworten" actions={menuPageActions.correspondence} onGo={go} onDocuments={openDocumentLibrary}/>)}
         {!query && active === "sources" && <Sources onDocuments={openDocumentLibrary} beispiele={searchBeispiele}/>}
         {!query && active === "family" && <FamilyArea onGo={go} onDocuments={openDocumentLibrary} records={familyRecords} relations={familyRelations} dokumente={cockpitDocuments(documents, localDocuments)} vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onSaveContact={savePersonContact} onNotice={setNotice}/>}
         {!query && active === "reminders" && <ReminderCenter
@@ -4360,7 +4398,9 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   onUnlink: (relationId: string) => void | Promise<void>;
   onChange: (sourceType: ContextSourceType, sourceId: string, previousRelationId: string | null, caseId: string) => void | Promise<void>;
 }) {
-  const saved = navigation.readUi("library", { view: (initialFocusId || initialArea || initialQuery ? "all" : "overview") as "all" | "overview", query: initialQuery, area: initialArea, documentType: "", startDate: "", endDate: "", sort: "newest" as DocumentLibrarySort, anzahl: LISTEN_SEITE, ansicht: "zeilen" as "zeilen" | "karten" });
+  const gemerkt = navigation.readUi("library", { view: (initialFocusId || initialArea || initialQuery ? "all" : "overview") as "all" | "overview", query: initialQuery, area: initialArea, documentType: "", startDate: "", endDate: "", sort: "newest" as DocumentLibrarySort, anzahl: LISTEN_SEITE, ansicht: "zeilen" as "zeilen" | "karten" });
+  // Brief 2026-12-08 Punkt 2: „Zum Dokument ›“ – ein gemerkter Filter darf das Ziel nicht verstecken.
+  const saved = initialFocusId ? { ...gemerkt, view: "all" as const, query: "", area: "", documentType: "", startDate: "", endDate: "" } : gemerkt;
   const [view, setView] = useState(saved.view);
   const [query, setQuery] = useState(saved.query);
   const [area, setArea] = useState(saved.area);
@@ -4414,6 +4454,8 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   </AuswahlLeiste>{sammelMeldung?.wo === "liste" && <p className={sammelMeldung.ok ? "notiz-gespeichert" : "form-error"} role="status" data-bibliothek-meldung>{sammelMeldung.text}</p>}</> : null;
   const filterText = [area && `Bereich „${area}“`, documentType && `Art „${documentType}“`, query && `Suche „${query}“`, (startDate || endDate) && `Zeitraum ${startDate ? fmtDate(startDate) : "…"} bis ${endDate ? fmtDate(endDate) : "…"}`].filter(Boolean).join(" · ");
   const selected = initialFocusId ? items.find((item) => item.id === initialFocusId) || null : null;
+  const fokusAussortiert = initialFocusId && !selected ? aussortiert.find((d) => d.id === initialFocusId) || null : null;
+  useEffect(() => { if (!initialFocusId) return; const t = window.setTimeout(() => document.querySelector(selected ? "[data-bibliothek-treffer]" : "[data-bibliothek-fehlt]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 120); return () => window.clearTimeout(t); }, [initialFocusId, !!selected]);
   const grouped = useMemo(() => areas.map((name) => ({ name, items: filterDocumentLibraryItems(items, { area: name, sort: "newest" }) })).filter((group) => group.items.length), [areas, items]);
   const showAll = (next: Partial<{ area: string; documentType: string; startDate: string; endDate: string; query: string }> = {}) => {
     setSammelMeldung(null); setArea(next.area ?? ""); setDocumentType(next.documentType ?? ""); setStartDate(next.startDate ?? ""); setEndDate(next.endDate ?? ""); setQuery(next.query ?? ""); setSort("newest"); setView("all"); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -4436,7 +4478,8 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Cockpit, Vorgänge und „Was gibt’s Neues?“."/>
     <section className="library-toolbar card"><div className="library-suche-block"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => { setQuery(value); setView("all"); }} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()}><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></section>
-    {selected && <section className="library-selected"><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}
+    {initialFocusId && !selected && <section className="card library-fehlt" data-bibliothek-fehlt>{fokusAussortiert ? <><strong>„{visibleDocumentTitle(fokusAussortiert)}“ ist aus der Akte genommen.</strong><p>Es steht unten unter „Aussortiert“ und lässt sich dort zurückholen.</p><button type="button" className="button secondary" onClick={() => document.getElementById("aussortiert")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Zu „Aussortiert“</button></> : <><strong>Dieses Dokument ist nicht in der Akte.</strong><p>{items.length ? "Der Eingang hatte es übernommen, in der Bibliothek steht es nicht (mehr) – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. Im Eingang lässt es sich neu ablegen oder die Zeile löschen." : "Die Akte zeigt gerade keine Dokumente – ist der Tresor verbunden und entsperrt?"}</p></>}</section>}
+    {selected && <section className="library-selected" data-bibliothek-treffer={selected.id}><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}
     {view === "overview" ? <>
       <section className="section-heading"><div><span className="eyebrow dark">Zuletzt hinzugefügt oder bearbeitet</span><h2>Neueste Dokumente</h2></div><button className="text-link" onClick={() => showAll()}>Alle ansehen <ChevronRight size={17}/></button></section>
       {items.length ? <>{liste(filterDocumentLibraryItems(items, { sort: "updated" }).slice(0, 8))}</> : <section className="card empty-state"><Archive size={34}/><strong>Noch keine erreichbaren Dokumente</strong><span>Verbinde den lokalen Tresor oder füge eine neue Unterlage hinzu. Es werden keine Beispieldokumente erfunden.</span><button className="button primary" onClick={onUpload}><Plus size={17}/> Unterlage hinzufügen</button></section>}
@@ -5015,6 +5058,13 @@ function ReminderCenter({ vaultHandle, records, relations, documents = [], focus
   </>;
 }
 
+/** Brief 2026-12-08 Punkt 14: ohne Demo und ohne Bsp.-Akten zeigen die Seiten keine festen Beispiele, sondern den Weg zu den eigenen Unterlagen. */
+function OhneBeispiele({ icon, titel, actions, onGo, onDocuments }: { icon: ReactNode; titel: string; actions: MenuAction[]; onGo: GehMitZiel; onDocuments: OpenDocumentLibrary }) {
+  return <><PageTitle icon={icon} title={titel} text="Hier stehen nur deine eigenen Einträge – keine Beispiele."/>
+    <SubpageActions actions={actions} onGo={onGo} onDocuments={onDocuments}/>
+    <section className="card empty-state" data-ohne-beispiele><Archive size={34}/><strong>Noch keine eigenen Einträge auf dieser Seite</strong><span>Deine Unterlagen zu diesem Bereich findest du in der Dokumentenbibliothek. Beispiele gibt es nur in der Demo (Hilfe › Demo).</span><button className="button secondary" onClick={() => onDocuments()}><Archive size={17}/> Zur Dokumentenbibliothek</button></section></>;
+}
+
 function Medical({ diagnoses, query, onGo, onDocuments, onSearch }: { diagnoses: typeof healthData.currentDiagnoses; query: string; onGo: (id: SectionId, targetId?: string) => void; onDocuments: OpenDocumentLibrary; onSearch: (value: string) => void }) {
   return <><PageTitle icon={<HeartPulse/>} title="Diagnosen, AU & ICD-Codes" text="Medizinische Gesundheitsakte: Diagnosen, ICD-Codes, AU-Zeiten und behandelnde Stellen. Neueste Zeitangaben stehen oben; Einträge ohne Datum am Ende." />
     <SubpageActions actions={menuPageActions.medical} onGo={onGo} onDocuments={onDocuments}/>
@@ -5092,7 +5142,7 @@ function ExportDialog({ sourceHandle, documents, localDocuments, records, relati
         selectedScopes: selected,
         includeOriginals,
         storageName: destination.name,
-        healthData,
+        healthData: demoActive() || sampleDataPresent({ documents: localDocuments, records }) ? healthData : GESUNDHEIT_LEER,
         documents: references,
         records,
         relations,
@@ -5376,10 +5426,9 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     const fristen = erkannt.map(fristZeile).filter((z) => z.an);
     const unvollstaendig = fristen.find((z) => !z.title.trim() || !z.datum);
     if (unvollstaendig) { setSubmitting(false); return setError(`${unvollstaendig.art}: bitte Bezeichnung und Datum eintragen oder den Haken entfernen.`); }
-    // Titel und kurzer Textauszug für die Suche; bei Gesundheitsunterlagen bleibt beides weg (Gesundheitsschutz unverändert).
-    const geschuetzt = lifeArea === "Gesundheit & Pflege" || isSensitiveHealthText(file.name, category, titel, textHint.slice(0, TEXTAUSZUG_MAX));
+    // Titel und kurzer Textauszug für die Suche – auch bei Gesundheit (keine Abdeckung in der App, Klaus 30.11.; Brief 2026-12-08 Punkt 17).
     try { await onSave(file, { category: category || "Sonstiges", documentDate: String(form.get("documentDate") || "") || null, notes: [userNotes, kleinNotiz, intakeNotes].filter(Boolean).join(" · ") || null, allowDuplicate, assignmentLinks, newCaseTitle: newCaseTitle.trim() || undefined, rejectedContext, resolveOpenPointEventId: resolveOpenPointEventId || undefined,
-      titel: geschuetzt ? null : titel.trim() || null, textAuszug: geschuetzt ? null : textHint.slice(0, TEXTAUSZUG_MAX) || null,
+      titel: titel.trim() || null, textAuszug: textHint.slice(0, TEXTAUSZUG_MAX) || null,
       fristen: fristen.map((z) => ({ recordType: z.recordType, title: z.title.trim(), dueAt: z.datum })) }); if (entwurfSchluessel) PRUEF_ENTWUERFE.delete(entwurfSchluessel); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Lokales Speichern nicht möglich."); setSubmitting(false); }
   };

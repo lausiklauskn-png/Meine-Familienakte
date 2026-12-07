@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { PRO_BEGLEIT_MELDUNG, PRO_ZIELE, proVerbundFehler, proAusgaengeLesen, proAusgangPruefen, proEingangAufnehmen, proEingangLesen, type ProAusgang } from "./pro-verbund";
+import { PRO_BEGLEIT_MELDUNG, PRO_ZIELE, proVerbundFehler, proAusgaengeLesen, proAusgangPruefen, proAusgangVergessen, proEingangAufnehmen, proEingangLesen, type ProAusgang } from "./pro-verbund";
 import { istProBegleitdatei } from "../lib/pro-begleitdatei";
 import type { ProUebergabe } from "./pro-uebergabe";
 import type { ProTresorZustand } from "./pro-tresor";
@@ -24,7 +24,9 @@ export function ProVerbundAnschluss({ stand }: { stand: ProTresorZustand }) {
     </div>)}</div>}
     {ausgaenge.some(a=>a.vaultId===stand.id)&&<div><h4>Gemerkter Ausgang</h4>{ausgaenge.filter(a=>a.vaultId===stand.id).map(a=><div key={a.id}>
       <p>{a.vertrag.name} → {PRO_ZIELE[a.vertrag.ziel as keyof typeof PRO_ZIELE]||a.vertrag.ziel}: {a.stand==="im-eingang"?"vom Ziel im Eingang bestätigt":a.stand==="weitergegeben"?"weitergegeben – Zielbestätigung offen":"noch offen – Unterlage erneut weitergeben"}</p>
-      {a.entryId&&<button type="button" className="button secondary compact-button" disabled={!offen||busy} onClick={()=>void tun(async()=>{await proAusgangPruefen(a);setAusgaenge(await proAusgaengeLesen(a.vaultId));})}>Zielbestätigung prüfen</button>}
+      <span className="button-row">{a.entryId&&<button type="button" className="button secondary compact-button" disabled={!offen||busy} onClick={()=>void tun(async()=>{await proAusgangPruefen(a);setAusgaenge(await proAusgaengeLesen(a.vaultId));})}>Zielbestätigung prüfen</button>}
+      <button type="button" className="button secondary compact-button" disabled={busy} data-ausgang-vergessen={a.id} title="Nur den Merker auf diesem Gerät entfernen; im Tresor und in der Ziel-App ändert sich nichts" onClick={()=>void tun(async()=>{await proAusgangVergessen(a.id);setAusgaenge(await proAusgaengeLesen(a.vaultId));setMeldung("Aus der Liste genommen. Im Tresor und in der Ziel-App ändert sich nichts.");})}>Aus der Liste nehmen</button></span>
+      {a.entryId&&!offen&&<p className="fine-print" data-ausgang-gesperrt>„Zielbestätigung prüfen“ geht erst, wenn der Pro-Tresor entsperrt ist.</p>}
     </div>)}</div>}
     {meldung&&<p role="status">{meldung}</p>}
   </div>;

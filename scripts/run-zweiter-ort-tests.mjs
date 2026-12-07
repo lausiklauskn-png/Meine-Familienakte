@@ -48,7 +48,7 @@ const win = readFileSync(new URL("../windows/java/de/familyprojekt/familienakte/
 const muster = z.SICHERUNG_NAME.source.replace(/^\^|\$$/g, "");
 for (const [wo, text] of [["Android", java], ["Windows", win]]) {
   // Ein Arbeitsplatz (03.12.2026): auch im festen Backup-Ordner „Familienakte_Backup/…“ (ein Ordner tiefer, sonst gleich).
-  assert.ok(text.includes(`Pattern.compile("(Familienakte_Backup/)?${muster.replace(/\\/g, "\\\\")}")`), `${wo}: Namensmuster weicht ab`);
+  assert.ok(text.includes(`Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?${muster.replace(/\\/g, "\\\\")}")`), `${wo}: Namensmuster weicht ab`);
   assert.ok(text.includes('"familienakte-zweiter-ort\\""') && text.includes(`"${z.MARKE_DATEI}"`), `${wo}: prüft die Kennungsdatei nicht`);
 }
 assert.ok(/sicherungEntfernen/.test(readFileSync(new URL("../windows/src-tauri/src/pro_tresor.rs", import.meta.url), "utf8")));
@@ -84,5 +84,12 @@ gruen("Zustand in einer Zeile");
   assert.ok(z.gleicherDatentraeger("E:\\Backup", "e:\\Tresor"));
   gruen("Gleicher Datenträger wird erkannt (SD-Karte der Akte), anderer und unbekannter nicht");
   assert.equal(z.ortFreundlich("SD/USB (3039-3234)/Family_Projekt_de"), "SD-Karte/USB · Family_Projekt_de");
+}
+{
+  // Brief 2026-12-08 Punkt 10: „Auto-Backup … ging nicht“ ohne Grund (Klaus 07.12.).
+  assert.equal(z.fehlschlagText({ grund: "Der gewählte Ordner ist nicht mehr erreichbar." }), "ging nicht: Der gewählte Ordner ist nicht mehr erreichbar");
+  assert.equal(z.fehlschlagText({}), "ging nicht (ohne Angabe eines Grundes)");
+  assert.equal(z.fehlschlagText({ nichtErreichbar: true, grund: "x" }), "ist nicht erreichbar");
+  gruen("Fehlschlag nennt immer den Grund (oder sagt, dass keiner da ist)");
 }
 console.log(`\n${n} Gruppen grün.`);

@@ -7,7 +7,7 @@
 import { PasswortZeigen } from "./ui-controls";
 import { useState, type ReactNode } from "react";
 import { Copy, Download, Printer, ShieldCheck, TriangleAlert, X } from "lucide-react";
-import { PASSWORT_MINDESTLAENGE, notfallblattText, passwortPruefen } from "../lib/sicherung-krypto";
+import { PASSWORT_MINDESTLAENGE, notfallblattDateiname, notfallblattText, passwortPruefen } from "../lib/sicherung-krypto";
 import { dateiAusgeben } from "./dateiausgabe";
 
 export const SICHERUNG_ERINNERUNG_TAGE = 7;
@@ -53,7 +53,7 @@ export function NotfallblattDialog({ notfall, ordner, erstellt, appVersion, onDr
   const [bestaetigt, setBestaetigt] = useState(false); const [meldung, setMeldung] = useState("");
   const text = notfallblattText({ notfall, ordner, createdAt: erstellt, appVersion });
   const speichern = async () => {
-    const r = await dateiAusgeben(new File([text], `Notfallblatt_${ordner}.txt`, { type: "text/plain" })).catch((e) => { setMeldung(e instanceof Error ? e.message : "Speichern nicht möglich."); return null; });
+    const r = await dateiAusgeben(new File([text], notfallblattDateiname(ordner, erstellt), { type: "text/plain" })).catch((e) => { setMeldung(e instanceof Error ? e.message : "Speichern nicht möglich."); return null; });
     if (r === "gespeichert") setMeldung("Notfallblatt gespeichert. Bitte nicht auf dieselbe Festplatte wie die Sicherung."); else if (r === "download-gestartet") setMeldung("Download gestartet.");
   };
   const kopieren = async () => { try { await navigator.clipboard.writeText(notfall); setMeldung("Notfallschlüssel kopiert."); } catch { setMeldung("Kopieren nicht möglich – bitte abschreiben."); } };

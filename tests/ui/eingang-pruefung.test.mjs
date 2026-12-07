@@ -138,7 +138,7 @@ try {
     await modal.locator("[data-dublette-dasselbe]").first().click();
     await modal.waitFor({ state: "detached" });
     const danach = (await register()).documents.length;
-    const text = await page.locator(".intake-queue-item", { hasText: "Nicht doppelt abgelegt" }).count();
+    const text = await page.locator(".intake-queue-item", { hasText: "War schon in der Akte" }).count();
     return soll(danach === anzahl && text === 1, { anzahl, danach, text });
   });
 
