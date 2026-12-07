@@ -47,6 +47,13 @@ export function fristWaehlen(text: string, regel: Wert | undefined, datum?: { we
   for (const x of fristBeispiele(text, regel, datum)) { const s = x.f.reduce((a, y) => a + (modell.gewichte[y] || 0), 0); if (s > bs) { bs = s; best = x; } }
   if (!best || best.key === KEINE) return undefined;
   if (regel?.wert === best.key) return regel;
-  return { wert: best.key, sicher: false, grund: "gelernte Wahl unter den Daten im Text", quelle: "regel" };
+  return { wert: best.key, sicher: false, grund: `gelernte Wahl unter den Daten im Text${fundstelle(text, best.key)}`, quelle: "regel" };
+}
+/** Fundstelle der gewählten Frist (Klaus 07.12.2026: die Akte zeigt erkannte Fristen „bitte bestätigen“ mit Zitat). Ändert nie den Wert. */
+function fundstelle(text: string, iso: string): string {
+  const t = text.replace(/\s+/g, " "), d = datumeImText(t).find((x) => x.iso === iso);
+  if (!d) return "";
+  const lang = t.slice(d.pos).match(/^\d{1,2}\.\s?(?:\d{1,2}\.\s?(?:\d{4}|\d{2})|[a-zäöü]+\s\d{4})/i)?.[0].length ?? 10;
+  return `: „${t.slice(Math.max(0, d.pos - 45), d.pos + lang).trim()}“`;
 }
 export const FRIST_KEINE = KEINE;
