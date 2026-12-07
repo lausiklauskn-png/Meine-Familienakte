@@ -113,3 +113,8 @@ Klaus: „Übernimm, was technisch machbar und einfach zu handhaben ist. Das von
     ebenso beim Schreiben.
 25. **Weniger in der Anzeige oben**, Zurück-Knöpfe wie bei Telekom (ein Pfeil, immer an derselben Stelle). Erst Vorschau/Vorschläge für
     Klaus (schmal: Weg 22; Alternative: geteilte Ansicht mit kleinerer Liste), dann bauen.
+26. **Mail-Reiter als echtes Vollbild (Klaus 07.12., 15:36, Bild Private Brain Pro 1.0.71 am Handy):** im Mail-Reiter wird der ganze Kopf
+    (App-Name/Version, ←/→/☰ und die Reiterleiste Dateien/Mail/…/Kalender/Einstellungen) ausgeblendet; sichtbar ab der Konto-/Postfach-Zeile,
+    mit nur EINEM „‹ Zurück“, der in die Ansicht mit Navi-Leiste zurückführt. Gilt für Private Brain Pro und die Klone (Familienakte,
+    Private Akte). Den eigenen Postfach-Rahmen der Familienakte (`app/postfach.tsx`: „Schließen“ → „‹ Zurück“, flache Kopfzeile) zieht die
+    Bausitzung 2.28.104 gleich mit; der Kopf in pb-mail selbst gehört der E-Mail-Sitzung.
