@@ -144,8 +144,13 @@ try {
 
   // ---------- H4: Startseite nimmt mehrere Dateien ----------
   await footer(page, "Startseite").catch(async () => { await page.locator(".breadcrumb button", { hasText: "Startseite" }).click(); });
-  await step("H4: Startseite – zwei Dateien gehen beide in den Eingang", async () => {
-    await page.locator(".document-intake input[type=file]").first().setInputFiles([pdfZeilen("Start_Eins_Probe.pdf", ["Erste Probe (erfunden)"]), pdfZeilen("Start_Zwei_Probe.pdf", ["Zweite Probe (erfunden)"])]);
+  // Plan HS 07.12.2026 (S2): der Kasten „Neue Dokumente erfassen“ entfällt; Dateien auf die Startseite ziehen bleibt.
+  await step("H4: Startseite – zwei Dateien hineingezogen gehen beide in den Eingang", async () => {
+    const dateien = [pdfZeilen("Start_Eins_Probe.pdf", ["Erste Probe (erfunden)"]), pdfZeilen("Start_Zwei_Probe.pdf", ["Zweite Probe (erfunden)"])].map((f) => ({ name: f.name, typ: f.mimeType, b64: Buffer.from(f.buffer).toString("base64") }));
+    const dt = await page.evaluateHandle((liste) => { const d = new DataTransfer(); for (const f of liste) d.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name, { type: f.typ })); return d; }, dateien);
+    await page.dispatchEvent(".startbloecke", "dragover", { dataTransfer: dt });
+    await page.locator("[data-start-ziehen]").waitFor();
+    await page.dispatchEvent(".startbloecke", "drop", { dataTransfer: dt });
     await page.locator("h1", { hasText: "Eingang" }).waitFor({ timeout: 15000 });
     await page.locator(".intake-queue-item", { hasText: "Start Zwei Probe" }).waitFor();
     return soll(await page.locator(".intake-queue-item", { hasText: "Start Eins Probe" }).count() === 1, "erste Datei fehlt");

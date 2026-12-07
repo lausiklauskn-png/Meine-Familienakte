@@ -47,11 +47,11 @@ try {
 
     await weg("W1 Start → Cockpit → Akte: Akte als letztes Glied", async (p) => {
       await p.locator("main [data-hero-cockpit]").first().click(); await p.waitForTimeout(700);
-      const a = await lage(p); soll(gleich(a.pfad, "Startseite › Termine & Aufgaben › Cockpit"), a);
+      const a = await lage(p); soll(gleich(a.pfad, "Startseite › Termine & Aufgaben › Vorgänge"), a);
       const akte = p.locator("#cockpit-cases .cockpit-case-list button").first(); const titel = (await akte.locator("strong").innerText()).trim();
       await akte.click(); await p.locator("[data-stamm-akte]").click(); await p.waitForTimeout(900); // A5: über das Bearbeiten-Fenster
       const b = await lage(p);
-      return pruefe(b, `Startseite › Termine & Aufgaben › Cockpit › ${titel}`, b.pfadImBild);
+      return pruefe(b, `Startseite › Termine & Aufgaben › Vorgänge › ${titel}`, b.pfadImBild);
     });
     // 2.28.95: der Kasten „Datentresor & Sicherung“ ist weg; „Ablegen“ steht im Kopf (am Handy notfalls hinter dem Pfeil).
     await weg("W2 Start → Ablegen im Kopf (Auswahl über der Startseite)", async (p) => {
@@ -64,12 +64,13 @@ try {
       const k = p.locator('[data-bereich-chip="Fahrzeuge"]'); await k.scrollIntoViewIfNeeded(); await k.click(); await p.waitForTimeout(800);
       return pruefe(await lage(p), "Startseite › Fahrzeuge");
     });
-    await weg("W4 Menü Termine & Aufgaben → Fristen und Aufgaben; Tipp aufs Glied führt zum Cockpit (Bereichsanfang)", async (p) => {
-      await menue(p, "Termine", "Fristen und Aufgaben");
-      const a = await lage(p); pruefe(a, "Startseite › Termine & Aufgaben › Fristen und Aufgaben", a.h1 === "Fristen und Aufgaben");
+    // S2 (07.12.2026): Kalender und Fristen sind ein Ort; er ist auch der Bereichsanfang von „Termine & Aufgaben“.
+    await weg("W4 Menü Termine & Aufgaben → Kalender & Fristen; Tipp aufs Glied führt zum Bereichsanfang (Kalender & Fristen)", async (p) => {
+      await menue(p, "Termine", "Kalender & Fristen");
+      const a = await lage(p); pruefe(a, "Startseite › Termine & Aufgaben › Kalender & Fristen", a.h1 === "Kalender & Fristen");
       await p.locator(".breadcrumb [data-pfad-bereich]").click(); await p.waitForTimeout(600);
       const b = await lage(p);
-      return pruefe(b, "Startseite › Termine & Aufgaben › Cockpit", b.h1 === "Cockpit");
+      return pruefe(b, "Startseite › Termine & Aufgaben › Kalender & Fristen", b.h1 === "Kalender & Fristen");
     });
     await weg("W4b Menü Familie → Personen: Personenliste im Bild, Eintrag im Pfad", async (p) => {
       await menue(p, "Familie", "Personen");
@@ -98,13 +99,13 @@ try {
       const a = await lage(p); pruefe(a, "Startseite › Suche „Teilzeit“");
       // „Antrag auf Teilzeit“ ist ein Vorgang (mit Termin): er öffnet als Akte im Cockpit, das Ziel steht als letztes Glied.
       await p.locator("main button").filter({ hasText: /Antrag auf Teilzeit/ }).first().click(); await p.waitForTimeout(1000);
-      const b = await lage(p); pruefe(b, "Startseite › Termine & Aufgaben › Cockpit › Antrag auf Teilzeit", b.pfadImBild);
+      const b = await lage(p); pruefe(b, "Startseite › Termine & Aufgaben › Vorgänge › Antrag auf Teilzeit", b.pfadImBild);
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1000);
       return soll((await p.inputValue(".global-search input")) === "Teilzeit", "Suchwort weg");
     });
-    await weg("W10 Fußzeile Fristen und Aufgaben", async (p) => {
+    await weg("W10 Fußzeile Kalender & Fristen", async (p) => {
       await footer(p, "Fristen und Aufgaben");
-      const a = await lage(p); return pruefe(a, "Startseite › Termine & Aufgaben › Fristen und Aufgaben", a.h1 === "Fristen und Aufgaben");
+      const a = await lage(p); return pruefe(a, "Startseite › Termine & Aufgaben › Kalender & Fristen", a.h1 === "Kalender & Fristen");
     });
     await weg("W11 Hilfe → Thema Eingang → Ziel → Zurück mit Marke", async (p) => {
       await footer(p, "Hilfe");
@@ -152,10 +153,10 @@ try {
       const b = p.locator("main button", { hasText: "Eingang" }).first(); await b.scrollIntoViewIfNeeded(); await b.click(); await p.waitForTimeout(800);
       return pruefe(await lage(p), "Startseite › Dokumente › Eingang");
     });
-    await weg("W17 Kopf „Mein Kalender“: „Mein Kalender“ ist das letzte Glied, Pfad im Bild", async (p) => {
+    await weg("W17 Kopf „Mein Kalender“: „Kalender & Fristen“ ist das letzte Glied, Pfad im Bild", async (p) => {
       if (handy && !(await p.locator("[data-mein-kalender-knopf]").isVisible())) await p.locator("[data-kopf-auf]").click();
       await p.locator("[data-mein-kalender-knopf]").click(); await p.waitForTimeout(900);
-      const a = await lage(p); return pruefe(a, "Startseite › Termine & Aufgaben › Fristen und Aufgaben › Mein Kalender", a.pfadImBild);
+      const a = await lage(p); return pruefe(a, "Startseite › Termine & Aufgaben › Kalender & Fristen", a.pfadImBild);
     });
     await weg("W18 Eingang gescrollt → Seitenleiste Startseite → Zurück an dieselbe Stelle", async (p) => {
       await footer(p, "Eingang"); await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(300);

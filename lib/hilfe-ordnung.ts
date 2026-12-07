@@ -45,7 +45,7 @@ export const HILFE_ORDNUNG: Record<string, HilfeEintrag> = {
   "nicht-finden": { gruppe: "arbeiten", schritt: 4, seiten: ["documents", "overview"], worte: ["finde nicht", "suche", "verschwunden", "weg", "wo ist", "finden", "kontoauszug finden", "bankauszug finden", "rechnung finden", "brief finden", "kontoauszug", "bankauszug", "bank", "konto"] },
   "suche-arbeitsaktionen": { gruppe: "arbeiten", schritt: 4, seiten: ["overview"], worte: ["suche", "suchleiste", "knöpfe", "farben"] },
   "bibliothek": { gruppe: "arbeiten", schritt: 4, seiten: ["documents", "sources"], worte: ["dokumente", "bibliothek", "filtern", "sortieren", "alle ansehen"] },
-  "cockpit": { gruppe: "arbeiten", schritt: 4, seiten: ["cockpit"], worte: ["cockpit", "übersicht", "was ist wichtig", "überfällig", "termine & aufgaben", "vorgänge weiterbearbeiten"] },
+  "cockpit": { gruppe: "arbeiten", schritt: 4, seiten: ["cockpit"], worte: ["cockpit", "vorgänge", "objektakte", "übersicht", "was ist wichtig", "überfällig", "termine & aufgaben", "vorgänge weiterbearbeiten"] },
   "startseite": { gruppe: "arbeiten", schritt: 4, seiten: ["overview"], worte: ["startseite", "kopf", "oben", "unten", "drucken", "so fängst du an", "erste schritte", "anfangen"] },
   "menue": { gruppe: "arbeiten", schritt: 4, seiten: ["directory"], worte: ["menü", "seite", "fragezeichen", "aufbau", "navigation"] },
   "was-gibts-neues": { gruppe: "arbeiten", schritt: 4, seiten: ["changelog", "versions"], worte: ["neu", "neuigkeiten", "version", "änderungen"] },

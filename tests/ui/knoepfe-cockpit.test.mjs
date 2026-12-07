@@ -16,36 +16,17 @@ try {
 
   // ---------- Cockpit ----------
   await footer(page, "Cockpit");
-  await step("Cockpit: vier Zähl-Kacheln sind Knöpfe und rollen zum Abschnitt", async () => {
-    await page.locator("button.card", { hasText: "Aktive To-dos" }).click();
+  // Plan HS 07.12.2026 (S2): das Cockpit heißt „Vorgänge“ und zeigt nur Vorgänge, Objektakten, Ausfüllen, Zusammenhänge und Rückfragen.
+  // „Was ist jetzt wichtig?“ steht im Startkasten, die To-do-Liste (✓, Zurückstellen) im Kalender – geprüft unten unter „Fristen“.
+  await step("Vorgänge: Zähl-Kacheln sind Knöpfe und rollen zum Abschnitt", async () => {
+    await page.locator("[data-vorgaenge-zaehler] button.card", { hasText: "Objektakten" }).click();
     await page.waitForTimeout(400);
-    const y = await page.evaluate(() => document.getElementById("cockpit-todos")?.getBoundingClientRect().top ?? 9999);
+    const y = await page.evaluate(() => document.getElementById("cockpit-objects")?.getBoundingClientRect().top ?? 9999);
     return y < 400;
   });
-  await step("Cockpit: „Jetzt wichtig“-Eintrag öffnet das Dossier", async () => {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.locator("#cockpit-priorities button:not(.start-info-trigger)").first().click();
-    await page.waitForTimeout(400);
-    return (await page.locator("#cockpit-dossier").count()) === 1;
-  });
-  await step("Cockpit: Statuswechsel fragt nach und speichert („in Bearbeitung“)", async () => {
-    const zeile = page.locator(".cockpit-todo").first();
-    const titel = (await zeile.locator("strong").first().innerText()).trim();
-    await zeile.locator("select").selectOption("in_bearbeitung");
-    await zeile.locator("button", { hasText: "Status bestätigen" }).click();
-    await ja(page);
-    await page.waitForTimeout(600);
-    const text = await page.locator("body").innerText();
-    return text.includes("Aufgabenstatus wurde nach deiner Bestätigung aktualisiert") ? `„${titel}“` : false;
-  });
-  await step("Cockpit: Statuswechsel „Abbrechen“ ändert nichts", async () => {
-    const zeile = page.locator(".cockpit-todo").first();
-    const vorher = await zeile.locator("select").inputValue();
-    await zeile.locator("select").selectOption(vorher === "erledigt" ? "offen" : "erledigt");
-    await zeile.locator("button", { hasText: "Status bestätigen" }).click();
-    await page.waitForSelector(".page-dialog"); await page.locator(".page-dialog button", { hasText: "Abbrechen" }).click();
-    await page.waitForTimeout(300);
-    return (await page.locator(".page-dialog").count()) === 0;
+  await step("Vorgänge: keine To-do-Liste und kein „Was ist jetzt wichtig?“ (stehen im Kalender und im Startkasten)", async () => {
+    const t = await page.locator("main").innerText();
+    return !/To-do-Liste|Was ist jetzt wichtig\?/.test(t) && (await page.locator("#cockpit-todos, #cockpit-priorities").count()) === 0;
   });
   await step("Cockpit: Dossier öffnen und „Notiz nach Bestätigung ergänzen“", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -150,7 +131,7 @@ try {
     for (let i = 0; i < Math.min(await augen.count(), 15) && !(await link.count()); i++) { await augen.nth(i).click(); await page.waitForTimeout(100); }
     if (!(await link.count())) return "kein Verweis sichtbar";
     await link.click(); await page.waitForTimeout(300);
-    return (await page.locator(".breadcrumb").innerText()).includes("Cockpit");
+    return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge");
   });
 
   // ---------- Tagebuch ----------
@@ -169,13 +150,14 @@ try {
     await page.waitForTimeout(500);
     return (await page.locator("#memory-draft-queue").innerText()).includes("Probe-Entwurf");
   });
-  await step("Tagebuch: „Ergänzen“ führt zur Startseite und holt den Entwurf ins Eingabefeld", async () => {
+  // Plan HS 07.12.2026 (S2): der Block „Was ist heute passiert?“ steht nicht mehr auf der Startseite – „Ergänzen“ bleibt im Tagebuch.
+  await step("Tagebuch: „Ergänzen“ holt den Entwurf ins Eingabefeld (auf der Seite Tagebuch)", async () => {
     await klick(page.locator("#memory-draft-queue button", { hasText: "Ergänzen" }).first(), "Ergänzen");
     await page.waitForTimeout(400);
-    const start = page.url().endsWith("#startseite") && (await page.locator(".breadcrumb .pfad > button").allTextContents()).join("") === "Startseite";
-    return start && (await page.locator(".memory-text textarea").inputValue()).includes("Probe-Entwurf");
+    const hier = (await page.locator(".page-title h1").first().innerText()).trim() === "Tagebuch";
+    return hier && (await page.locator(".memory-text textarea").inputValue()).includes("Probe-Entwurf");
   });
-  await step("Startseite: ergänzter Entwurf geht mit „Nächste Eingabe“ zurück in die Warteschlange (kein Doppel)", async () => {
+  await step("Tagebuch: ergänzter Entwurf geht mit „Nächste Eingabe“ zurück in die Warteschlange (kein Doppel)", async () => {
     await page.locator(".memory-text textarea").fill("Probe-Entwurf zum Löschen (erfunden), ergänzt.");
     await klick(page.locator("button", { hasText: "Noch einen erfassen" }).first(), "Noch einen erfassen");
     await page.waitForTimeout(500);

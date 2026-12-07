@@ -56,7 +56,7 @@ try {
     await suche.fill("Waschmaschine"); await page.waitForSelector(".search-results");
     const link = page.locator(".context-open-link").first();
     if (!(await link.count())) return "kein Treffer mit Zusammenhang";
-    await link.click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit");
+    await link.click(); return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge");
   });
   await step("Suche: Unsinn ergibt ehrliche Leermeldung", async () => { await suche.fill("xyzqq-nichts"); await page.waitForSelector(".search-results"); return (await page.locator(".search-results .empty-state").count()) === 1; });
   await step("Suche löschen (✕) leert das Feld", async () => { await page.locator(".search-clear").click(); return (await suche.inputValue()) === "" && (await page.locator(".search-results").count()) === 0; });
@@ -99,16 +99,17 @@ try {
   // --- Objekt-Cockpit / Aktionen ---
   await step("Kasten „Unterlagen“ führt in die Dokumente", async () => { await page.locator('[data-ak="unt"]').click(); await page.waitForFunction(() => location.hash === "#documents", null, { timeout: 8000 }); return true; });
   await page.locator(".site-brand").click();
-  await step("„Cockpit“ im blauen Feld führt ins Cockpit", async () => { await page.locator("[data-hero-cockpit]").first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
-  await page.locator(".site-brand").click();
+  await step("„Cockpit“ im blauen Feld führt ins Cockpit", async () => { await page.locator("[data-hero-cockpit]").first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge"); });
+  // S2 (07.12.2026): die Startseite hat keinen Kasten „Neue Dokumente erfassen“ mehr – das ⓘ wird auf der Kalender-Seite geprüft.
+  await footer(page, "Fristen und Aufgaben");
   await step("ⓘ „erklären“ öffnet und schließt den Hinweis", async () => {
-    await page.locator('button[aria-label="Neue Dokumente erfassen erklären"]').click();
+    await page.locator('button[aria-label="Offene Fristen und Aufgaben erklären"]').click();
     const offen = (await page.locator(".start-info-panel").count()) === 1;
     await page.locator(".start-info-panel .info-close").click();
     return offen && (await page.locator(".start-info-panel").count()) === 0;
   });
 
-  await step("Überfälliger Termin auf der Startseite öffnet das Cockpit", async () => { await page.locator("button", { hasText: "Antrag auf Teilzeit" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
+  await step("Überfälliger Termin auf der Startseite öffnet das Cockpit", async () => { await page.locator("button", { hasText: "Antrag auf Teilzeit" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge"); });
   await page.locator(".site-brand").click();
   // Plan 02.12.2026 P5/P9: kein Kasten „Tresor & Sicherung“ mehr – „Ablegen“ steht im Kopf.
   await step("„Ablegen“ im Kopf öffnet die Auswahl Fotografieren / Dateien", async () => {

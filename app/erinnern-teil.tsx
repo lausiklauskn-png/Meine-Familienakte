@@ -21,15 +21,17 @@ const wahlFuer = (zeit: string | null | undefined): ErinnerungsWahl[] => zeit ? 
 /** Öffnet „Kalender verbinden“ auf der Seite Fristen und Aufgaben (HealthPortal hört darauf). */
 export const KALENDER_OEFFNEN = "familienakte:kalender-oeffnen";
 
-export function ErinnernTeil({ erkannt, titelVorschlag, onChange, onKalender }: { erkannt: ErinnerungsVorschlag | null; titelVorschlag: string; onChange: (w: ErinnernWert | null) => void; onKalender?: () => void }) {
+export function ErinnernTeil({ erkannt, titelVorschlag, onChange, onKalender, anStart = false }: { erkannt: ErinnerungsVorschlag | null; titelVorschlag: string; onChange: (w: ErinnernWert | null) => void; onKalender?: () => void;
+  /** Haken von Anfang an gesetzt (S2: „Erinnern lassen“ an einem Tagebuch-Eintrag – dort ist Erinnern der Zweck). */
+  anStart?: boolean }) {
   const kalender = useKalenderEinst();
-  const [an, setAn] = useState(Boolean(erkannt?.wunsch));
+  const [an, setAn] = useState(anStart || Boolean(erkannt?.wunsch));
   const [titel, setTitel] = useState("");
   const [datum, setDatum] = useState(erkannt?.dueAt || heuteIso());
   const [zeit, setZeit] = useState(erkannt?.dueTime || "");
   const [wahl, setWahl] = useState<ErinnerungsWahl[]>(wahlFuer(erkannt?.dueTime));
   const [kalWahl, setKalWahl] = useState<KalenderWahl | null>(null);
-  const vonHand = useRef({ an: false, datum: false, zeit: false, wahl: false });
+  const vonHand = useRef({ an: anStart, datum: false, zeit: false, wahl: false });
 
   // Neuer Text, neue Erkennung: nur übernehmen, was noch nicht von Hand gesetzt ist.
   const schluessel = erkannt ? `${erkannt.wunsch}|${erkannt.dueAt}|${erkannt.dueTime}` : "";

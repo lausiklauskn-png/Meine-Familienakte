@@ -5,6 +5,7 @@ import { useHilfeVorschau, type Vorschau } from "./hilfe-vorschau";
 import { Landkarte, type KartenGruppe, type KartenKante, type KartenKnoten, type KartenPunkt } from "./landkarte";
 import type { SectionId } from "./portal-types";
 import type { GehMitZiel } from "./sprung";
+import { VORGAENGE_NAME } from "../lib/vorgaenge-name";
 
 /**
  * Hilfe als Baum, Welle 1 (Klaus 07.11.2026, Sitzung 4, Fragen D und E): ein Bild je Thema (Ablauf bei Schritten, Karte bei
@@ -135,7 +136,7 @@ export function DatenmodellKarte({ onGo }: { onGo: Geh }) {
   const knoten: KartenKnoten[] = [
     { id: "d-personen", titel: "Personen", wo: "Familie & Personen", spalte: 0, ...z("family") },
     { id: "d-objekte", titel: "Objekte", wo: "Wohnung, Auto, Geräte", spalte: 0, ...z("home") },
-    { id: "d-vorgaenge", titel: "Vorgänge", wo: "Cockpit", spalte: 0, ...z("cockpit") },
+    { id: "d-vorgaenge", titel: "Vorgänge", wo: VORGAENGE_NAME, spalte: 0, ...z("cockpit") },
     { id: "d-modell", titel: "Gemeinsames Datenmodell", wo: "Grundlage im Hintergrund", spalte: 1, mitte: true },
     { id: "d-dokumente", titel: "Dokumente", wo: "Dokumentenbibliothek", spalte: 2, ...z("documents") },
     { id: "d-fristen", titel: "Fristen und Aufgaben", wo: "Fristen und Aufgaben", spalte: 2, ...z("reminders") },

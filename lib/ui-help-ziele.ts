@@ -10,8 +10,9 @@ export const UI_HELP_ZIEL: Readonly<Record<string, SectionId>> = {
   "Leistungen der Krankenkasse": "benefits", "Fristdiagnosen": "benefits",
   "Arbeitsverlauf": "work", "Zugeordnete Arbeitsunterlagen": "work",
   "Vorhandene Notizen": "cockpit", "Gemeinsame Vorgangschronologie": "cockpit", "Was ist noch offen?": "cockpit",
-  "Was ist jetzt wichtig?": "cockpit", "To-do-Liste": "cockpit", "Dokumente, Tagebuch-Einträge und Vorgänge": "cockpit",
-  "Offene Vorgänge": "cockpit", "Objektakten": "cockpit", "Neu hinzugekommen": "cockpit",
+  // Plan HS 07.12.2026 (S2): „Was ist jetzt wichtig?“ und „Neu hinzugekommen“ stehen im Startkasten, die To-do-Liste im Kalender.
+  "Was ist jetzt wichtig?": "overview", "To-do-Liste": "reminders", "Dokumente, Tagebuch-Einträge und Vorgänge": "cockpit",
+  "Offene Vorgänge": "cockpit", "Objektakten": "cockpit", "Neu hinzugekommen": "overview",
   "Vorhandene Datensätze verknüpfen": "memory", "Erkannte Aussagen prüfen": "memory", "Nur nach Bestätigung anlegen": "memory",
   "Noch zu prüfende Tagebuch-Einträge": "memory", "Rückfragen zu gespeicherten Einträgen": "memory", "Chronologie": "memory",
   "Zuordnung prüfen und bestätigen": "inventory", "Testakte für Weiterentwicklung": "inventory", "Nur Neues prüfen": "inventory",

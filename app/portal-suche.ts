@@ -11,6 +11,7 @@ import { buildScheduleItems, scheduleStatusLabels } from "../lib/family-reminder
 import { zielFuerDatensatz } from "../lib/menu-optimization";
 import { istStammArt, stammLesen } from "../lib/familie-stamm";
 import { familyDocumentSearchText, familyRecordKindLabel, familyRecordSearchText } from "../lib/family-search-text";
+import { KALENDER_SEITE_NAME, VORGAENGE_NAME } from "../lib/vorgaenge-name";
 
 export type SearchNavigation = Array<{ id: string; label: string; landing?: SectionId; groups: Array<{ title: string; items: Array<{ id: SectionId; label: string; detail: string }> }> }>;
 /** library: Treffer öffnet die Dokumentenbibliothek mit diesem Filter (z. B. zusammengefasste Gesundheitsunterlagen). */
@@ -31,10 +32,9 @@ const ORT_WOERTER: Record<string, string> = {
   "Anträge & Bescheide": "antrag antraege amt aemter behoerde rente teilzeit widerspruch",
   "Anfragen & Antworten": "brief briefe schreiben schriftverkehr korrespondenz",
   "Personen": "familie person kinder steckbrief ausweis",
-  "Fristen und Aufgaben": "frist fristen termin termine aufgabe aufgaben erledigen",
-  "Mein Kalender": "kalender termin termine",
+  [KALENDER_SEITE_NAME]: "frist fristen termin termine aufgabe aufgaben erledigen kalender",
   "Tagebuch": "notiz notizen erinnerung tagebucheintrag",
-  "Cockpit": "uebersicht wichtig",
+  [VORGAENGE_NAME]: "cockpit uebersicht vorgang vorgaenge objektakte",
   "Eingang": "post eingang posteingang ablegen scannen",
   "Dokumentenbibliothek": "dokument dokumente unterlage unterlagen datei dateien ablage",
   "Tresor & Backup": "sicherung backup sichern tresor passwort",

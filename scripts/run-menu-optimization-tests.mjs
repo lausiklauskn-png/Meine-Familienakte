@@ -9,17 +9,18 @@ const read = (file) => readFileSync(resolve(root, file), "utf8");
 const portal = read("app/health-portal.tsx");
 const controls = read("app/ui-controls.tsx");
 const styles = read("app/globals.css");
-const overview = portal.slice(portal.indexOf("function Overview"), portal.indexOf("function DocumentIntakePanel"));
+const overview = portal.slice(portal.indexOf("function Overview"), portal.indexOf("function stammListeAus"));
 const overviewHash = createHash("sha256").update(overview).digest("hex");
 
 assert.equal(overviewHash, START_PAGE_REFERENCE_SHA256, "Die Startseiten-Komponente weicht vom ausdrücklich freigegebenen Referenzstand dieser Version ab.");
 assert.ok(portal.includes('const APP_VERSION = "2.28.1"'), "Die neue Familienakten-Version fehlt.");
 // 2.28.75 (Klaus 19.11.2026, Brief „Familienakte übersichtlich“): Karten einklappbar, ab Werk zu; Lebensbereiche als kleine Knöpfe oben; keine Systemprüfung auf der Startseite.
 // Plan 02.12.2026 Punkt 5/9: Einrichten-Leiste oben, Aktenschrank mit Kästen, Lebensbereiche sortierbar; danach die Klappkarten.
-assert.ok(overview.includes("<KlappKarte") && overview.indexOf("{einrichten}") < overview.indexOf("data-zieh-gruppe=\"start\"") && overview.indexOf("ak-reihe") < overview.indexOf("data-jetzt-dran") && overview.indexOf("data-jetzt-dran") < overview.indexOf("data-schnell-wege") && overview.includes("data-bereiche-sort") && !overview.includes('id="tresor"') && !overview.includes('id="zuletzt-wichtig"') && overview.indexOf("<DocumentIntakePanel") < overview.indexOf("<MemoryCapturePanel"), "Die Startseite steht nicht in der Reihenfolge Einrichten · Aktenschrank · Lebensbereiche · Karten.");
+assert.ok(overview.includes("<KlappKarte") && overview.indexOf("{einrichten}") < overview.indexOf("data-zieh-gruppe=\"start\"") && overview.indexOf("ak-reihe") < overview.indexOf("data-jetzt-dran") && overview.indexOf("data-jetzt-dran") < overview.indexOf("data-schnell-wege") && overview.includes("data-bereiche-sort") && !overview.includes('id="tresor"') && !overview.includes('id="zuletzt-wichtig"') && !overview.includes("<DocumentIntakePanel") && !overview.includes("<MemoryCapturePanel") && overview.includes("data-ak-neue-zahl") && overview.includes("data-ak-neu-liste"), "Die Startseite steht nicht in der Reihenfolge Einrichten · Aktenschrank · Lebensbereiche · Karten, oder „Neue Unterlagen“/„Neu in der Akte“ fehlen (Plan HS 07.12.2026, S2).");
 assert.ok(overview.includes("ak-reihe") && overview.includes("hero-flach"), "Der Aktenschrank mit Kästen fehlt.");
 assert.ok(controls.includes("function InfoPopover") && styles.includes(".start-info-popover") && controls.includes('document.addEventListener("pointerdown"') && controls.includes('event.key === "Escape"') && controls.includes('new CustomEvent("family-info-open"'), "Die einheitliche Info-Funktion schließt nicht zuverlässig außerhalb, mit Escape oder beim Öffnen eines zweiten Fensters.");
-assert.ok(portal.includes("intake-method-card") && portal.includes('InfoPopover label="Dokumenteneingang erklären" text="So nutzt du den Dokumenteneingang am besten:') && !portal.includes('className="info-notice intake-info"'), "Die vier harmonisierten Eingangskarten fehlen oder die Nutzungshinweise stehen nicht ausschließlich im Fragezeichen.");
+// Plan HS 07.12.2026 (S2): die vier Eingangskarten der Startseite entfallen (Ablegen in der Kopfleiste, Quellen in der Eingangszentrale).
+assert.ok(!portal.includes("intake-method-card") && !portal.includes('className="info-notice intake-info"'), "Die alten Eingangskarten der Startseite sind wieder da.");
 // C (Rückmeldung 09.11.): ein Erfassungsblock statt drei Karten – „Eintrag prüfen“, klein „Noch einen erfassen“, Erklärung im „?“.
 assert.ok(portal.includes("data-tagebuch-erfassen") && portal.includes("data-tagebuch-pruefen") && portal.includes("data-tagebuch-noch-einen") && !portal.includes("memory-function-grid"), "Der Tagebuch-Erfassungsblock (ein Block statt drei Karten) fehlt.");
 assert.ok(!overview.includes("cabinet-card-wide") && !overview.includes("Webseite bearbeiten") && !overview.includes("system-status-bar"), "Lokaler Aktenschrank, Bearbeitungszugang oder Systemprüfung stehen wieder auf der Startseite.");

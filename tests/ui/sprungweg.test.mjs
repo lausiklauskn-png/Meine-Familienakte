@@ -155,7 +155,7 @@ try {
 
     if (geraet === "Desktop") {
       await step("Desktop: Menü Termine & Aufgaben → Fristen und Aufgaben: Seite oben, kein Ziel, keine Marke", async () => {
-        await openMenu(page, 1, "Fristen und Aufgaben");
+        await openMenu(page, 1, "Kalender & Fristen");
         const y = await page.evaluate(() => Math.round(scrollY));
         const marken = await page.locator("main .zurueck-hier").count();
         return soll(y === 0 && marken === 0, { y, marken });

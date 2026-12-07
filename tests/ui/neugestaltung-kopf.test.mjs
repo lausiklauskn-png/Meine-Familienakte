@@ -113,13 +113,13 @@ try {
   });
 
   // --- 4/5 · Menü „Termine & Aufgaben“ und ein Cockpit ---
-  await step("Menü: Gruppe „Termine & Aufgaben“ mit Cockpit · Fristen und Aufgaben · Mein Kalender · Tagebuch", async () => {
+  await step("Menü: Gruppe „Termine & Aufgaben“ mit Kalender & Fristen · Vorgänge · Tagebuch (S2)", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     const gruppen = await page.locator(".main-navigation .nav-cluster > button").allInnerTexts();
     await page.locator(".main-navigation .nav-cluster > button").nth(1).click({ force: true });
     const eintraege = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
     await page.locator(".main-navigation .nav-cluster > button").nth(1).click({ force: true });
-    return soll(/Termine & Aufgaben/i.test(gruppen[1]) && eintraege.join("|") === "Cockpit|Fristen und Aufgaben|Mein Kalender|Tagebuch" && !gruppen.join("|").includes("Interaktives"), { gruppen, eintraege });
+    return soll(/Termine & Aufgaben/i.test(gruppen[1]) && eintraege.join("|") === "Kalender & Fristen|Vorgänge|Tagebuch" && !gruppen.join("|").includes("Interaktives"), { gruppen, eintraege });
   });
   await step("„Familie & Personen“: ein Eintrag Personen (2.28.75), Vollmachten, Versicherungen; kein zweiter Cockpit-Eintrag mehr", async () => {
     await page.locator(".main-navigation .nav-cluster > button").nth(3).click({ force: true });
@@ -130,26 +130,27 @@ try {
     await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
     return soll(eintraege.join("|") === "Personen|Vollmachten & Vorsorge|Versicherungen & Verträge" && !assistenz.some((x) => /Cockpit|weiterbearbeiten/.test(x)), { eintraege, assistenz });
   });
-  await step("„Mein Kalender“ im Menü öffnet Fristen und Aufgaben mit Mein Kalender", async () => {
-    await openMenu(page, 1, "Mein Kalender");
+  // Plan HS 07.12.2026 (S2): Kalender und Fristen sind EIN Menüpunkt; das Cockpit heißt „Vorgänge“ (Name in lib/vorgaenge-name.ts).
+  await step("„Kalender & Fristen“ im Menü öffnet die Seite mit Mein Kalender", async () => {
+    await openMenu(page, 1, "Kalender & Fristen");
     await page.locator("[data-mein-kalender]").waitFor({ timeout: 5000 });
-    return soll((await page.locator(".breadcrumb").innerText()).includes("Fristen und Aufgaben"), "falsche Seite");
+    return soll((await page.locator(".breadcrumb").innerText()).includes("Kalender & Fristen"), "falsche Seite");
   });
-  await step("Cockpit heißt überall „Cockpit“", async () => {
-    await openMenu(page, 1, "Cockpit");
+  await step("„Vorgänge“ heißt überall „Vorgänge“ (Menü, Titel, Fuß), nirgends „Cockpit“", async () => {
+    await openMenu(page, 1, "Vorgänge");
     const titel = await page.locator(".page-title h1").first().innerText();
-    const fuss = await page.locator(".footer-directory button", { hasText: "Cockpit" }).first().innerText();
-    return soll(titel.trim() === "Cockpit" && fuss.trim() === "Cockpit" && !(await page.locator("body").innerText()).includes("Interaktives Cockpit"), { titel, fuss });
+    const fuss = await page.locator(".footer-directory button", { hasText: "Vorgänge" }).first().innerText();
+    return soll(titel.trim() === "Vorgänge" && fuss.trim() === "Vorgänge" && !(await page.locator("body").innerText()).includes("Cockpit"), { titel, fuss });
   });
-  await step("„Im Cockpit anzeigen“ in Arbeit & Arbeitgeber öffnet das Cockpit gefiltert; „Alle anzeigen“ hebt auf", async () => {
+  await step("„Vorgänge anzeigen“ in Arbeit & Arbeitgeber öffnet „Vorgänge“ gefiltert; „Alle anzeigen“ hebt auf", async () => {
     await openMenu(page, 2, "Arbeit & Arbeitgeber");
-    await page.locator("main .subpage-actions button", { hasText: "Im Cockpit anzeigen" }).first().click();
+    await page.locator("main .subpage-actions button", { hasText: "Vorgänge anzeigen" }).first().click();
     const filter = page.locator('[data-cockpit-bereich="work"]');
     await filter.waitFor({ timeout: 5000 });
     const text = await filter.innerText();
     await page.locator("[data-cockpit-alle]").click();
     await page.waitForTimeout(300);
-    return soll(/Arbeit & Arbeitgeber/.test(text) && (await page.locator("[data-cockpit-bereich]").count()) === 0 && (await page.locator(".page-title h1").first().innerText()).trim() === "Cockpit", text);
+    return soll(/Arbeit & Arbeitgeber/.test(text) && (await page.locator("[data-cockpit-bereich]").count()) === 0 && (await page.locator(".page-title h1").first().innerText()).trim() === "Vorgänge", text);
   });
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | ").slice(0, 300));
   await context.close();

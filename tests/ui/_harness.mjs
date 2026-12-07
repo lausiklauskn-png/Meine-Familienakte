@@ -81,6 +81,8 @@ export function eingangOffenSkript() {
     if (localStorage.getItem("familienakte-mehr-moeglichkeiten-v1") === null) localStorage.setItem("familienakte-mehr-moeglichkeiten-v1", "offen");
     const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}") || {};
     if (!k.eingang) { k.eingang = { neu: false, email: false, cloud: false, lokal: false, online: false }; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); }
+    // Plan HS 07.12.2026 (S2): „Frist oder Aufgabe anlegen“ ist ab Werk zu (angelegt wird über das eine Eingabefenster); ältere Proben füllen das Formular.
+    if (!k.fristen) { k.fristen = { anlegen: false }; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); }
   } catch { /* ohne Speicher */ }
 }
 export async function launchBrowser(options = {}) {
@@ -137,7 +139,10 @@ export async function openMenu(page, navIndex, itemText) {
 export async function ruhig(page, maxMs = 2000) {
   await page.evaluate((max) => new Promise((resolve) => { const start = Date.now(); let last = window.scrollY; let still = 0; const tick = () => { if (window.scrollY === last) still += 1; else { still = 0; last = window.scrollY; } if (still >= 3 || Date.now() - start > max) return resolve(); setTimeout(tick, 60); }; tick(); }), maxMs);
 }
+// Plan HS 07.12.2026 (S2): „Cockpit“ heißt „Vorgänge“, „Fristen und Aufgaben“ ist mit dem Kalender ein Ort („Kalender & Fristen“).
+const FUSS_NEU = { "Cockpit": "Vorgänge", "Fristen und Aufgaben": "Kalender & Fristen" };
 export async function footer(page, text) {
+  text = FUSS_NEU[text] || text;
   await ruhig(page);
   await page.locator(".footer-directory button", { hasText: text }).first().click();
   await page.waitForTimeout(400);

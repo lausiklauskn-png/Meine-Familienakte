@@ -73,7 +73,7 @@ try {
   await step("Assistenz: gespeicherte Korrespondenz anklicken öffnet den Vorgang", async () => {
     const k = page.locator("main button", { hasText: /Entwurf|Brief|E-Mail/ }).last();
     await k.click(); await page.waitForTimeout(400);
-    return (await page.locator(".breadcrumb").innerText()).includes("Cockpit");
+    return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge");
   });
 
   // ---------- Korrespondenz, Gesundheit & Arbeit, Unterseiten ----------
@@ -130,7 +130,7 @@ try {
   await step("Gesamtes Verzeichnis: jeder Eintrag ist ein Knopf und wechselt die Seite", async () => {
     await footer(page, "Gesamtes Verzeichnis");
     const n = await page.locator("main button:not(.start-info-trigger)").count();
-    await page.locator("main button:not(.start-info-trigger)", { hasText: "Fristen und Aufgaben" }).first().click(); await page.waitForTimeout(300);
+    await page.locator("main button:not(.start-info-trigger)", { hasText: "Kalender & Fristen" }).first().click(); await page.waitForTimeout(300);
     return (await page.locator(".breadcrumb").innerText()).includes("Fristen") ? `${n} Einträge` : false;
   });
   await step("Was gibt’s Neues: Vorschau-Karten öffnen die Quelle; geschützte Einträge führen in den Gesundheitsbereich", async () => {

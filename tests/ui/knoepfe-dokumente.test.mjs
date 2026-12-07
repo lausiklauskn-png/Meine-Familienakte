@@ -87,7 +87,7 @@ try {
     const link = page.locator(".document-library-card button, article button", { hasText: /^Vorgang\s/ }).first();
     if (!(await link.count())) return "kein Vorgangs-Verweis";
     await link.click(); await page.waitForTimeout(300);
-    const ok = (await page.locator(".breadcrumb").innerText()).includes("Cockpit");
+    const ok = (await page.locator(".breadcrumb").innerText()).includes("Vorgänge");
     await footer(page, "Dokumentenbibliothek");
     return ok;
   });

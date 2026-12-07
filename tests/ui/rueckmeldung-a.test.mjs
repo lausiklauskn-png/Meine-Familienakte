@@ -39,8 +39,11 @@ try {
     await page.waitForFunction((t) => [...document.querySelectorAll("#cockpit-cases [data-cockpit-eintrag]")].some((b) => b.textContent.includes(t)), `${alt} geprüft`, { timeout: 8000 });
     return true;
   });
-  await step("A5: Tipp auf eine Aufgabe der To-do-Liste öffnet direkt das Ändern-Fenster", async () => {
-    const knopf = page.locator("#cockpit-todos .cockpit-todo-main").first();
+  // S2 (07.12.2026): „Vorgänge“ hat keine To-do-Liste mehr; geprüft wird das Ändern-Fenster über die Verknüpfung im Vorgang nicht hier,
+  // sondern der Stift der Fristenliste (gleiches Fenster, Seite bleibt an der Stelle).
+  await footer(page, "Fristen und Aufgaben");
+  await step("A5: Stift an einer Aufgabe der Fristenliste öffnet direkt das Ändern-Fenster", async () => {
+    const knopf = page.locator("#offene-fristen [data-termin-aendern]").first();
     await knopf.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
     await knopf.click(); const dlg = page.locator(".modal-backdrop .modal").last(); await dlg.waitFor({ timeout: 5000 });
     const text = await dlg.innerText();
@@ -50,6 +53,7 @@ try {
     const y1 = await page.evaluate(() => scrollY);
     return soll(/Woran erinnern/.test(text) && Math.abs(y1 - y0) < 4, { text: text.slice(0, 80), y0, y1 });
   });
+  await footer(page, "Cockpit");
   await step("A2: „Zuordnung prüfen“ klappt die erste Verknüpfung auf und holt sie ins Bild", async () => {
     const knopf = page.locator("#cockpit-cases [data-cockpit-eintrag]").first();
     await knopf.click(); await fenster.waitFor();

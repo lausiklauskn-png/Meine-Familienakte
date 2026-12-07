@@ -12,7 +12,10 @@ const styles = read("app/globals.css");
 const manifest = JSON.parse(read("lib/system-check-manifest.json"));
 
 assert.equal(FAWOGA_LIFE_AREAS.length, 18, "Die 18 bestehenden FaWoGa-Lebensbereiche müssen unverändert verwendet werden.");
-assert.ok(portal.includes("function DocumentIntakePanel") && portal.includes("Neue Dokumente erfassen"), "Das kompakte Startseitenmodul fehlt.");
+// Plan HS 07.12.2026 (S2): der Kasten „Neue Dokumente erfassen“ der Startseite entfällt; Ablegen steht in der Kopfleiste, Eingangsordner und
+// OneDrive-Ordner in der Eingangszentrale.
+const intakeCenter = read("app/central-intake-center.tsx");
+assert.ok(!portal.includes("function DocumentIntakePanel") && intakeCenter.includes("onScanInbox") && intakeCenter.includes("onScanOneDrive"), "Eingangsordner und OneDrive-Ordner fehlen in der Eingangszentrale oder der alte Startseitenkasten ist wieder da.");
 assert.ok(portal.includes("buildDocumentIntakePlan") && portal.includes("runDocumentIntakeSelfTests"), "Die gemeinsame Verarbeitungspipeline ist nicht eingebunden.");
 assert.ok(vault.includes("chooseInboxFolder") && vault.includes("scanLocalInbox") && vault.includes("scanOneDriveInbox"), "Lokaler Eingangsordner oder OneDrive-Prüfung fehlt.");
 assert.ok(styles.includes(".document-intake") && styles.includes(".intake-drop") && styles.includes(".intake-source"), "Die responsive Darstellung des Dokumenteneingangs fehlt.");

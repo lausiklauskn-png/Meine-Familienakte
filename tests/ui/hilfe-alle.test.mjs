@@ -57,12 +57,12 @@ try {
       return soll(/Was ist heute passiert\?/.test(t), t);
     });
     await footer(page, "Hilfe");
-    await step(`${name}: Kasten im Ablaufbild springt zur Karte und rahmt sie rot („Cockpit“ → Was ist jetzt wichtig?)`, async () => {
+    await step(`${name}: Kasten im Ablaufbild springt zur Karte und rahmt sie rot („Vorgänge“ → Offene Vorgänge; S2 07.12.2026)`, async () => {
       const d = page.locator('[data-hilfe-id="cockpit"] > details');
       await d.locator(":scope > summary").click();
       await d.locator(".ablauf-link").first().click(); await page.waitForTimeout(1100);
       const t = await page.evaluate(() => document.querySelector(".hilfe-ziel-rahmen")?.textContent?.slice(0, 80) || "");
-      return soll(/Was ist jetzt wichtig/.test(t), t);
+      return soll(/Offene Vorgänge/.test(t), t);
     });
     if (name === "Desktop") {
       // Die Skizzen zeigen nur Kartentitel aus lib/hilfe-seiten.ts; jeder muss auf seiner Seite noch vorkommen (sonst veraltet).
