@@ -39,6 +39,13 @@ Auftrag Klaus 07.12.: vereinfachen, nicht abspecken – keine doppelten Wege, ei
 - **A4** „Was gibt’s Neues?“ zeigt heute **neue Unterlagen und Vorgänge der eigenen Akte** (Zeitraum), nicht Neuheiten der App. Vorschlag: das wandert in den Startkasten („neu seit …“), die Seite entfällt; Neuheiten der App nur als Fähnchen nach einem Update, wenn die Fassung in `lib/fassungen.ts` als `grundlegend` markiert ist.
 - **A5** Expertenmodus in der APK einschalten: heute nur `?experte=1` (Adresse, in der APK nicht erreichbar). Vorschlag: siebenmal auf die Versionszeile tippen (wie Android-Entwickleroptionen), Schalter in Einstellungen.
 
+## Sortierung schützen (Klaus 07.12.)
+Übernahme aus dem Datei-Organizer, Sortieren mit KI und der Sortier-Kern dürfen nicht leiden – eher schlanker, nie umständlicher.
+`lib/sortierkern/`, `lib/pdfkennung/`, `lib/pseudokern/` bleiben byte-gleich. Jede Sitzung lässt vor dem PR die Sortier-Proben laufen
+(`run-organizer-uebernahme-tests`, `run-ki-sortieren-eingang-tests`, `run-document-intake-tests`, `run-uebergabe-vorschlaege-tests`,
+`check:herkunft`, UI `organizer-uebernahme`, `ki-sortieren-eingang`, `pro-organizer`, `pro-uebergabe`, `eingang-pruefung`).
+Die HS lässt sie nach dem Zusammenführen auf dem Sammelzweig noch einmal laufen und vergleicht mit `main` (gleiche Zahlen grün).
+
 ## Bausitzungen (Welle 1, parallel)
 
 Regeln für alle: eigener Zweig `claude/hs-<kürzel>` von `main`, je Sitzung ein Entwurfs-PR, **keine Fassung erhöhen, nichts ausgeben**,
