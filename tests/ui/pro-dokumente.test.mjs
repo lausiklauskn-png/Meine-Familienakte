@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors } from "./_harness.mjs";
 import { unterlageAblegenUndPruefen } from "./_ablegen.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors } from "./_harness.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { directoryPickerStub, windowStub, schliesseDialoge } from "./_stubs.mjs";
 // Der mit Playwright gelieferte Chromium-Bau 1243 stürzt bereits ohne App beim
@@ -134,7 +134,7 @@ try {
     assert.ok(!alterPfad.startsWith("pro-tresor:"));
     await footer(page, "Dokumentenbibliothek");
     // Seit 2.28.39 zeigt die Bibliothek ab Werk Zeilen; das Auge der Zeile klappt die volle Karte mit dem Knopf auf.
-    const zeile = page.locator("[data-bibliothek-zeile]", { hasText: /Bestand[-_ ]Original|Nicht abgelegt/ }).first();
+    const zeile = page.locator("[data-bibliothek-zeile]", { hasText: /Bestand[-_ ]Original/ }).first();
     await zeile.locator("[data-bibliothek-auge]").click();
     const karte = page.locator(`[data-bibliothek-karte="${await zeile.getAttribute("data-bibliothek-zeile")}"]`).first();
     await karte.getByRole("button", { name: "In Pro-Tresor übernehmen", exact: true }).click();
