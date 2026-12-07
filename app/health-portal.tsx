@@ -161,7 +161,7 @@ import { istStammArt, stammLesen } from "../lib/familie-stamm";
 import type { PersonKontakt } from "@/lib/person-kontakt";
 import { buildCockpitDossier, buildFamilyCockpit, cockpitRecordLabel, FamilyCockpitDocument, runFamilyCockpitSelfTests, type CockpitPriorityItem, type CockpitReference, type CockpitTodoItem } from "@/lib/family-cockpit";
 import { interpretFamilySearchQuery, runFamilySearchSelfTests, type FamilySearchInterpretation } from "@/lib/family-search";
-import { buildDocumentLibraryItems, filterDocumentLibraryItems, runDocumentLibrarySelfTests, textauszugVon, type DocumentLibraryItem, type DocumentLibrarySort, type DocumentLibraryReference } from "@/lib/document-library";
+import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems, runDocumentLibrarySelfTests, textauszugVon, type DocumentLibraryItem, type DocumentLibrarySort, type DocumentLibraryReference } from "@/lib/document-library";
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, targetForRelation, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
@@ -1003,8 +1003,9 @@ function HealthPortalContent() {
   const aktenEintraege = useMemo<AktenEintrag[]>(() => localDocuments.filter((d) => !d.aussortiert).map((d) => ({ id: d.id, titel: dokumentTitel(d), sha256: d.checksum || null, pdfKennung: d.pdfKennung || null, absender: absenderAusNotiz(d.notes), datum: d.documentDate || null })), [localDocuments]);
   // Brief 2026-12-08: der Bestand der Akte für den Eingang – nur bei verbundener Akte (sonst sähe alles „fehlt“ aus).
   const eingangBestand = useMemo<Map<string, BestandsDokument> | null>(() => !vaultHandle ? null : new Map([
-    ...localDocuments.map((d): [string, BestandsDokument] => [d.id, { id: d.id, titel: dokumentTitel(d), bereich: d.category, aussortiert: !!d.aussortiert, eigenerTitel: !!d.titel }]),
-    ...documents.map((d): [string, BestandsDokument] => [d.id, { id: d.id, titel: d.originalName, bereich: d.category, aussortiert: false, eigenerTitel: true }]),
+    // Bereich nach derselben Regel wie die Bibliothek (gewählter Lebensbereich vor Kategorie), sonst zeigten Eingang und Bibliothek wieder Verschiedenes.
+    ...localDocuments.map((d): [string, BestandsDokument] => [d.id, { id: d.id, titel: dokumentTitel(d), bereich: dokumentBereich({ id: d.id, originalName: dokumentTitel(d), category: d.category, documentDate: d.documentDate, status: d.status, createdAt: d.addedAt, updatedAt: d.updatedAt, mimeType: d.mimeType, notes: d.notes }), aussortiert: !!d.aussortiert, eigenerTitel: !!d.titel }]),
+    ...documents.map((d): [string, BestandsDokument] => [d.id, { id: d.id, titel: d.originalName, bereich: dokumentBereich({ id: d.id, originalName: d.originalName, category: d.category, documentDate: d.documentDate, status: d.status, createdAt: d.uploadedAt, updatedAt: null, mimeType: d.mimeType, notes: d.notes }), aussortiert: false, eigenerTitel: true }]),
   ]), [vaultHandle, localDocuments, documents]);
   // Erledigte Zeilen nach 30 Tagen und doppelte „Übernommen“ auf dasselbe Dokument gehen einmal je Sitzung aus der Liste (nie Dokumente).
   const eingangGeraeumt = useRef(false);

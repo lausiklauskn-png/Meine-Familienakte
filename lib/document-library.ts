@@ -91,6 +91,8 @@ export function documentAreaMatches(itemArea: string, filterArea: string) {
   return canonicalDocumentArea(filterArea) === itemArea;
 }
 
+/** Brief 2026-12-08 Punkt 16: derselbe Bereich wie in der Bibliothek, auch für den Eingang. */
+export const dokumentBereich = (document: FamilyCockpitDocument) => areaFor(document);
 function areaFor(document: FamilyCockpitDocument) {
   const selected = readIntakeMetadata(document.notes).lifeArea;
   if (selected) return canonicalDocumentArea(selected) || selected;

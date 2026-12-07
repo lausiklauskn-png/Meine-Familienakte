@@ -41,18 +41,17 @@ try {
   const doc = (await register()).documents.find((d) => d.originalName === "Werkstatt_Rechnung_Probe.pdf");
 
   await step("1: „Übernommen“ hat „Löschen“", async () => soll(await zeile().locator("[data-eingang-loeschen]").count() === 1, "kein Löschen"));
-  await step("16: Bereich im Eingang = Bereich in der Akte (nach Änderung in der Bibliothek)", async () => {
+  await step("16/2: Bereich im Eingang = Bereich in der Bibliothek (auch nach „Bereich ändern“); „Zum Dokument ›“ landet beim Treffer im Bild", async () => {
     await page.evaluate(async (id) => { const f = window.__vaultFixture; await f.dokumenteBereichSetzen(await f.browserVault(), [id], "Probe-Bereich Zett"); }, doc.id);
     await neuLaden();
-    const angaben = await zeile().locator(".queue-zeile-angaben").innerText();
-    return soll(angaben.includes("Probe-Bereich Zett"), angaben);
-  });
-  await step("2: „Zum Dokument ›“ landet beim Dokument (Treffer oben, im Bild)", async () => {
+    const eingang = (await zeile().locator(".queue-zeile-angaben").innerText()).split(" · ")[1];
     await zeile().locator("[data-zum-dokument]").click();
-    const treffer = page.locator(`[data-bibliothek-treffer="${doc.id}"]`);
-    await treffer.waitFor(); await page.waitForTimeout(800);
-    const box = await treffer.boundingBox();
-    return soll(box && box.y < 1000 && box.y > -50, box);
+    const treffer = page.locator(`[data-bibliothek-treffer="${doc.id}"]`); await treffer.waitFor();
+    const bibliothek = (await treffer.locator(".library-zeile-bereich").first().innerText()).trim();
+    await page.waitForTimeout(800); const box = await treffer.boundingBox();
+    if (!box || box.y > 1000 || box.y < -50) throw new Error(`2: Treffer nicht im Bild ${JSON.stringify(box)}`);
+    await footer(page, "Eingang"); await zeile().waitFor();
+    return soll(eingang === bibliothek && bibliothek === "Probe-Bereich Zett", { eingang, bibliothek });
   });
   await step("15: Dokument fehlt in der Akte → Zeile sagt es, kein „Zum Dokument“, Weg: neu hineinziehen", async () => {
     await page.evaluate(async (id) => { const f = window.__vaultFixture; const h = await f.browserVault(); await f.dokumenteAussortieren(h, [id]); await f.dokumenteEndgueltigLoeschen(h, [id]); }, doc.id);

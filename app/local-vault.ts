@@ -3061,6 +3061,9 @@ export async function dokumenteBereichSetzen(handle: FileSystemDirectoryHandle, 
     if (document.category === wert) continue;
     index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Bereich geändert", recordId: document.id, details: `„${document.category}“ → „${wert}“ (Sammelaktion).` });
     document.category = wert; document.updatedAt = am; n++;
+    // Brief 2026-12-08 Punkt 16: Bibliothek und Eingang zeigen den beim Ablegen gewählten Lebensbereich („FaWoGa: …“ in der Notiz) –
+    // ohne diese Zeile blieb „Bereich ändern“ unsichtbar.
+    if (document.notes && /(^|·\s*)FaWoGa: [^·]*/.test(document.notes)) document.notes = document.notes.replace(/((?:^|·\s*)FaWoGa: )[^·]*?(\s*(?:·|$))/, `$1${wert}$2`);
   }
   await writeIndex(handle, index);
   return n;

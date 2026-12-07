@@ -17,7 +17,7 @@ Freibrief Klaus 07.12.2026: bauen, prüfen, zusammenführen, veröffentlichen.
 | 13 | sechs Vollsicherungen, gleichnamige Notfallblätter | Notfallblatt-Name trägt Tag und Uhrzeit (`notfallblattDateiname`). Die sechs `Familienakte_Vollsicherung_…` sind nach dem Code einzelne Backups („Einzelnes Backup erstellen“ legt jedes Mal einen Ordner an); das Auto-Backup behält nur eine eigene (Kennungsdatei) | `run-sicherung-krypto-tests` (+1) |
 | 14 | Beispiele in der echten Akte | Ursache: `app/health-data.json` (Ella, Mattis, „Gesundheitskontakt Nord“) stand fest auf den Gesundheits-Seiten – unabhängig vom Bestand. Jetzt nur in der Demo oder solange Bsp.-Akten geholt sind; sonst leere Seite mit Weg zur Bibliothek; Export ohne Beispiele. „− Bsp.-Akten“ nimmt alles mit Beispiel-Herkunft (Einträge, Belege, Kontakte, Termine, Verknüpfungen) | UI `beispiele-heraus` (rot) |
 | 15 | alte „Übernommen“ fehlen in der Bibliothek | Zeile sagt „nicht mehr in der Akte“ (Bestand geladen), kein toter Sprung; „Neu ablegen“ nur, wenn die Datei noch erreichbar ist (Eingangsordner) – sonst „bitte neu in den Eingang ziehen“ | UI (rot) |
-| 16 | Bereich im Eingang ≠ Bibliothek | Übernommenes zeigt Bereich und Titel des Dokuments in der Akte | UI (rot) |
+| 16 | Bereich im Eingang ≠ Bibliothek | Übernommenes zeigt Bereich (gleiche Regel wie die Bibliothek: gewählter Lebensbereich vor Kategorie, `dokumentBereich`) und Titel des Dokuments. Gefunden dabei: „Bereich ändern“ in der Bibliothek setzte nur `category`, angezeigt wird aber der Lebensbereich aus der Notiz („FaWoGa: …“) – die Änderung blieb unsichtbar; jetzt zieht `dokumenteBereichSetzen` den Lebensbereich mit | UI (rot) |
 | 17 | Bibliothek zeigt rohe Dateinamen | Ursache: alter Sichtschutz – Gesundheit wurde ohne Titel abgelegt (`sammelDaten`, Prüfdialog). Jetzt mit Titel und Textauszug; fehlende Titel werden einmal aus dem Eingang nachgetragen (`dokumenteTitelNachtragen`). Wortlaut „War schon in der Akte ✓“ | Kern (titelNachtragen) |
 | 18 | Kalender holen ohne „bis“ | `felderAus` liefert `bisTag`/`endeZeit` (ganztags Ende minus ein Tag), Anlegen/Ändern speichert sie, schon geholte bekommen das Ende einmal nachgetragen (Schritt `ergaenzen`, Eigenes bleibt); Rückweg geht mit echtem Ende hinaus | `run-kalender-einlesen-tests` +3 (rot) |
 | 19 | Knöpfe im Termin-Fenster am Handy zu groß | flach in einer Reihe (≤ 40 px) | UI `kalender-handy-liste` (rot: 71 px) |
@@ -31,6 +31,14 @@ Freibrief Klaus 07.12.2026: bauen, prüfen, zusammenführen, veröffentlichen.
 - **Klon der Privaten Akte (Kalender):** aus demselben Grund nicht nachgezogen.
 - **Punkt 14, Entscheidung für Klaus:** Beispiele ganz aus der echten Akte (auch „+ Bsp.-Akten“ abschaffen, nur Demo)? Gewählt wurde der sichere Weg: nur Beispiele weg, nie Eigenes; „+ Bsp.-Akten“ bleibt.
 - **Punkt 10, Android-Freigabe:** ob die Freigabe des Ordners „Backup FamAkte“ verloren ging, lässt sich nur am Gerät sehen; die Meldung nennt jetzt den Grund.
+
+## Ältere Proben
+
+Neu gelaufen und grün: `eingang-pruefung` 16, `postfach` 5, `akte-annahme` 10, `claude-mail` 7, `kalender-ansichten` 9, `kalender-einlesen` 8, `kalender-tag-kennung` 11,
+`mein-kalender` 17, `zweiter-ort` 13, `sicherung-einfach` 15, `bsp-akten` 9, `knoepfe-assistenz` 22, `knoepfe-leer` 24, `suche-finden` 15, `geraetetest-0312-mittags` 13,
+`organizer-uebernahme` 7, `kalender-liste` 4, `kalender-doppelte` 4, `kalender-eingabe` 6, `ein-arbeitsplatz` 8, `pro-verbund` 10, `datenschutz` 5, `uebersichtlich` 15; `check:android` 28.
+**Rot, schon auf main gleich rot (nicht von hier):** `bsp-akten-pro` Schritt 2 – ein Schreibversuch in den nachgestellten Pro-Tresor (`writes: 1`), die Beispiel-PDFs liegen
+aber alle im eigenen Ordner (`fremd: 0`); vermutlich die Fingerabdruck-Liste. Nicht untersucht.
 
 ## Ungeprüft (Gerät)
 
