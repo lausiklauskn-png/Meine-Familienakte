@@ -955,7 +955,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesamtes Verzeichnis",
+    "text": "Dokumentenbibliothek",
     "disabled": false,
     "cls": "text-link"
    },
@@ -1616,7 +1616,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesamtes Verzeichnis",
+    "text": "Dokumentenbibliothek",
     "disabled": false,
     "cls": "text-link"
    },
@@ -10581,6 +10581,1072 @@
   ]
  },
  {
+  "ort": "FAHRZEUGE › Fahrzeugpapiere",
+  "umgebung": "desktop",
+  "anzahl": 42,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Bereich für die schrittweise Befüllung vorbereitet ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente Fahrzeug- und Motorradunterlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugakten Objektakten im Cockpit, auf Fahrzeuge gefiltert",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fristen und Aufgaben TÜV, Wartung und Wiedervorlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Neue Unterlage erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterlage hinzufügen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "01 Fahrzeugpapiere Zulassung, Kaufvertrag und technische Unterlagen Dokumente an",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "02 Werkstatt & Wartung Inspektion, Reparaturen, Teile und Rechnungen Dokumente a",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "03 TÜV & Gutachten Prüftermine, Berichte und Fristen Dokumente anzeigen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "04 Versicherung Police, Beiträge, Schadenfälle und Schriftverkehr Dokumente anze",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Angaben für eine verknüpfte Objektakte ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
+  "ort": "FAHRZEUGE › Werkstatt & Wartung",
+  "umgebung": "desktop",
+  "anzahl": 42,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Bereich für die schrittweise Befüllung vorbereitet ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente Fahrzeug- und Motorradunterlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugakten Objektakten im Cockpit, auf Fahrzeuge gefiltert",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fristen und Aufgaben TÜV, Wartung und Wiedervorlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Neue Unterlage erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterlage hinzufügen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "01 Fahrzeugpapiere Zulassung, Kaufvertrag und technische Unterlagen Dokumente an",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "02 Werkstatt & Wartung Inspektion, Reparaturen, Teile und Rechnungen Dokumente a",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "03 TÜV & Gutachten Prüftermine, Berichte und Fristen Dokumente anzeigen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "04 Versicherung Police, Beiträge, Schadenfälle und Schriftverkehr Dokumente anze",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Angaben für eine verknüpfte Objektakte ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
+  "ort": "FAHRZEUGE › TÜV & Versicherung",
+  "umgebung": "desktop",
+  "anzahl": 42,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Bereich für die schrittweise Befüllung vorbereitet ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente Fahrzeug- und Motorradunterlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugakten Objektakten im Cockpit, auf Fahrzeuge gefiltert",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fristen und Aufgaben TÜV, Wartung und Wiedervorlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Neue Unterlage erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterlage hinzufügen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "01 Fahrzeugpapiere Zulassung, Kaufvertrag und technische Unterlagen Dokumente an",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "02 Werkstatt & Wartung Inspektion, Reparaturen, Teile und Rechnungen Dokumente a",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "03 TÜV & Gutachten Prüftermine, Berichte und Fristen Dokumente anzeigen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "04 Versicherung Police, Beiträge, Schadenfälle und Schriftverkehr Dokumente anze",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Angaben für eine verknüpfte Objektakte ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
+  "ort": "FAHRZEUGE › + Unterpunkt",
+  "umgebung": "desktop",
+  "anzahl": 47,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fenster schließen",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Auswahlliste",
+    "text": "alle Arten Arbeit / Rente / Sozialversicherung Fahrzeugunterlage Finanz- oder Be",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Auswahlliste",
+    "text": "alle Jonna Lindqvist-Arenberg Mattis Lindqvist-Arenberg Ella Lindqvist-Arenberg ",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Abbrechen",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Anlegen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Bereich für die schrittweise Befüllung vorbereitet ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente Fahrzeug- und Motorradunterlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugakten Objektakten im Cockpit, auf Fahrzeuge gefiltert",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fristen und Aufgaben TÜV, Wartung und Wiedervorlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Neue Unterlage erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterlage hinzufügen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "01 Fahrzeugpapiere Zulassung, Kaufvertrag und technische Unterlagen Dokumente an",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "02 Werkstatt & Wartung Inspektion, Reparaturen, Teile und Rechnungen Dokumente a",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "03 TÜV & Gutachten Prüftermine, Berichte und Fristen Dokumente anzeigen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "04 Versicherung Police, Beiträge, Schadenfälle und Schriftverkehr Dokumente anze",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Angaben für eine verknüpfte Objektakte ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
   "ort": "KÄUFE & GARANTIEN › Bereich öffnen",
   "umgebung": "desktop",
   "anzahl": 42,
@@ -13131,6 +14197,3018 @@
   ]
  },
  {
+  "ort": "DOKUMENTE › Dokumentenbibliothek",
+  "umgebung": "desktop",
+  "anzahl": 203,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumentenbibliothek erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Alle ansehen",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht Entwurf",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Kontoauszug_Familienkonto.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Antrag_Teilzeit_Jonna.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Beleg_Brille_Mattis.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Nebenkostenabrechnung_2025.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 07.12.",
+    "disabled": false,
+    "cls": "neueste-karte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eigener Bereich",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & Personen 5",
+    "disabled": false,
+    "cls": "regal-kopf-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 01.12.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Kontoauszug_Familienkonto.pdf 22.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf 02.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 2 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Antrag_Teilzeit_Jonna.pdf 17.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 07.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 2 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Nebenkostenabrechnung_2025.pdf 25.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Uebergabeprotokoll_Wohnung.pdf 31.10.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf 03.10.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 3 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 23.09.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf 05.12.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 28.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 4 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf 21.05.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 2 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumentensuche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "Alle ansehen",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Neue Unterlage",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Alle ansehen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Auswahlliste",
+    "text": "Alle Bereiche Auto & Mobilität Einkäufe, Rechnungen & Garantien Familie & persön",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Auswahlliste",
+    "text": "Alle Personen Ella Lindqvist-Arenberg Fiete Lindqvist-Arenberg Gerlinde Arenberg",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Auswahlliste",
+    "text": "Alle Dokumentarten Arbeit / Rente / Sozialversicherung Fahrzeugunterlage Finanz-",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Auswahlliste",
+    "text": "Neueste zuerst Älteste zuerst Titel A–Z Bereich Zuletzt bearbeitet",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "16 Datensätze anzeigen",
+    "disabled": false,
+    "cls": "badge neutral library-count-button"
+   },
+   {
+    "art": "Schalter",
+    "text": "Alle Dokumente auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Schalter",
+    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Technik, Geräte & Reparaturen",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Technik, Geräte & Reparaturen",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Nebenkostenabrechnung_2025.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Nebenkostenabrechnung_2025.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Nebenkostenabrechnung_2025.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Nebenkostenabrechnung_2025.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Nebenkostenabrechnung_2025.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Nebenkostenabrechnung_2025.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Kontoauszug_Familienkonto.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Kontoauszug_Familienkonto.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Antrag_Teilzeit_Jonna.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Einkäufe, Rechnungen & Garantien",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Beleg_Brille_Mattis.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Beleg_Brille_Mattis.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Impfpass_Ella_Kopie.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Versicherungsschein_Hausrat.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Uebergabeprotokoll_Wohnung.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Uebergabeprotokoll_Wohnung.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Uebergabeprotokoll_Wohnung.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Uebergabeprotokoll_Wohnung.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Uebergabeprotokoll_Wohnung.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Uebergabeprotokoll_Wohnung.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Rechnung_Waschmaschine_Waschwunder_7.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Einkäufe, Rechnungen & Garantien",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Schalter",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ auswählen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Auto & Mobilität",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
+  "ort": "DOKUMENTE › Eingang",
+  "umgebung": "desktop",
+  "anzahl": 118,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Alle zuklappen",
+    "disabled": false,
+    "cls": "klapp-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Neue Unterlagen erfassen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Hilfe",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": "sr-only"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": "sr-only"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*,application/pdf",
+    "disabled": false,
+    "cls": "sr-only"
+   },
+   {
+    "art": "Knopf",
+    "text": "Datei auswählen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokument fotografieren Import: einen Brief fotografieren, gleich prüfen",
+    "disabled": false,
+    "cls": "intake-source"
+   },
+   {
+    "art": "Knopf",
+    "text": "Stapel direkt übernehmen Import: viele Blätter auf einmal, später einordnen",
+    "disabled": false,
+    "cls": "intake-source"
+   },
+   {
+    "art": "Knopf",
+    "text": "Formular scannen und ausfüllen Ausfüllen: Formular scannen und am Bildschirm aus",
+    "disabled": false,
+    "cls": "intake-source"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eingangsordner auswählen",
+    "disabled": false,
+    "cls": "intake-source"
+   },
+   {
+    "art": "Knopf",
+    "text": "OneDrive-Familienordner prüfen Noch nicht verbunden",
+    "disabled": false,
+    "cls": "intake-source"
+   },
+   {
+    "art": "Knopf",
+    "text": "INFO Keine Überwachung im Hintergrund ▾",
+    "disabled": false,
+    "cls": "info-zeile-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eingänge prüfen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "E-Mail-Wege erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Wie kommen Mails herein erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Schalter",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Schalter",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Schalter",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Schalter",
+    "text": "",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Schalter",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Jetzt abholen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Wie gehen Mails hinaus erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Schalter",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Schalter",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur Korrespondenzzentrale",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Cloud-Ordner hereinholen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ordner wählen …",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Einzelne Unterlage prüfen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Neu laden",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Lokale Unterlagen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Kontoauszug_Familienkonto.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Abgleich vormerken",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Antrag_Teilzeit_Jonna.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Als eingearbeitet bestätigen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Beleg_Brille_Mattis.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Abgleich vormerken",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Nebenkostenabrechnung_2025.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Abgleich vormerken",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Uebergabeprotokoll_Wohnung.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Abgleich vormerken",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Als eingearbeitet bestätigen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Rechnung_Waschmaschine_Waschwunder_7.pdf",
+    "disabled": false,
+    "cls": "document-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ausfüllen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Online-Altbestand erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Sicheren Ablauf erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
+  "ort": "DOKUMENTE › Workflow PDF",
+  "umgebung": "desktop",
+  "anzahl": 32,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Workflow PDF erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
+  "ort": "DOKUMENTE › Stapel scannen",
+  "umgebung": "desktop",
+  "anzahl": 37,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Stapel scannen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*,application/pdf",
+    "disabled": false,
+    "cls": "sr-only"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fotos oder Scans hinzufügen",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Einordnen (0)",
+    "disabled": true,
+    "cls": "button primary fa-stapel-einordnen"
+   },
+   {
+    "art": "Auswahlliste",
+    "text": "Original Farbe verbessern Graustufen Dokument (Schatten weg, Papier weiß) Schwar",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Schalter",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
+  "ort": "DOKUMENTE › Anfragen & Antworten",
+  "umgebung": "desktop",
+  "anzahl": 48,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Anfragen & Antworten erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftverkehr Anfragen und Antworten als Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Krankenkasse und Leistungen Leistungszeiten und offene Klärungen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fristen und Aufgaben Offene Antworten und Wiedervorlagen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Im Cockpit anzeigen Vorgänge und nächste Schritte",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zuschuss für die neue Brille",
+    "disabled": false,
+    "cls": "timeline-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Wechsel auf Teilzeit",
+    "disabled": false,
+    "cls": "timeline-title-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Vorsorgetermin vereinbaren Termin für April eintragen (Beispiel). mittel",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass prüfen Nächste Auffrischung notieren (Beispiel). niedrig",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Antwort Arbeitgeber abwarten Nach zwei Wochen nachfragen (Beispiel). niedrig",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gespeicherte Korrespondenz erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Antrag auf Teilzeit Brief · Antwort ausstehend · Arbeitgeber Wolkenwerk (erfunde",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": "korrespondenz-pdf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht Anfrage · Entwurf · Hausverw",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": "korrespondenz-pdf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Garantiefall Waschmaschine Schleuderling Waschwunder 7 Reklamation · Antwort aus",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "In Workflow PDF öffnen",
+    "disabled": false,
+    "cls": "korrespondenz-pdf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
+  "ort": "DOKUMENTE › Tresor & Backup",
+  "umgebung": "desktop",
+  "anzahl": 57,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Aktualisieren: auf neue Fassung prüfen und neu laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "STARTSEITE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "TERMINE & AUFGABEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "GESUNDHEIT & ARBEIT",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAMILIE & PERSONEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "WOHNEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "FAHRZEUGE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "KÄUFE & GARANTIEN",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "DOKUMENTE",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "HILFE",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Menüleiste einklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "− Bsp.-Akten",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": true,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Tresor & Backup erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Sicherung erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Speicher wählen …",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Welcher Speicher erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Backup erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Einzelnes Backup erstellen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Wiederherstellung testen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Sicherung einlesen",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Speicher jetzt wählen",
+    "disabled": false,
+    "cls": "text-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "Speicher für das Backup erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Jetzt sichern ›",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Testen und Einlesen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Geräte abgleichen …",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Export erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Export vorbereiten",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "OneDrive-Verbindung erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "OneDrive-Ordner verbinden",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "PC- oder USB-Verbindung erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "PC-/USB-Ordner verbinden",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Tresor prüfen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Tresor jetzt prüfen",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Hilfe",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "OneDrive auf PC oder USB sichern erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fehlende Dateien suchen",
+    "disabled": true,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Feste Regeln erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Lokaler Browserspeicher erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
   "ort": "HILFE › Bereich öffnen",
   "umgebung": "desktop",
   "anzahl": 283,
@@ -13461,66 +17539,6 @@
    },
    {
     "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Dokumente – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Alle ansehen“ – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "button secondary hilfe-bild-ziel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Oben suchen – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bibliothek filtern – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-gut ablauf-link"
-   },
-   {
-    "art": "Knopf",
     "text": "Akten sichern erklären",
     "disabled": false,
     "cls": "start-info-trigger"
@@ -13644,6 +17662,72 @@
     "text": "",
     "disabled": false,
     "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Deine Akte (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig mitte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Backup (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig"
+   },
+   {
+    "art": "Knopf",
+    "text": "Export (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig"
+   },
+   {
+    "art": "Knopf",
+    "text": "Sicherungsordner (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig"
+   },
+   {
+    "art": "Knopf",
+    "text": "Exportordner (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig warn"
+   },
+   {
+    "art": "Knopf",
+    "text": "Sicherung einlesen (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig"
+   },
+   {
+    "art": "Knopf",
+    "text": "",
+    "disabled": false,
+    "cls": "button secondary hilfe-bild-ziel"
    },
    {
     "art": "Knopf",
@@ -13845,6 +17929,18 @@
    },
    {
     "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
     "text": "Schreiben oder diktieren – hierhin springen",
     "disabled": false,
     "cls": "ablauf-knoten art-normal ablauf-link"
@@ -13938,6 +18034,12 @@
     "text": "",
     "disabled": false,
     "cls": "button secondary hilfe-bild-ziel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
    },
    {
     "art": "Knopf",
@@ -14127,6 +18229,30 @@
    },
    {
     "art": "Knopf",
+    "text": "Dokumente – hierhin springen",
+    "disabled": false,
+    "cls": "ablauf-knoten art-normal ablauf-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Alle ansehen“ – hierhin springen",
+    "disabled": false,
+    "cls": "ablauf-knoten art-normal ablauf-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "",
+    "disabled": false,
+    "cls": "button secondary hilfe-bild-ziel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
     "text": "Überfällig und heute – hierhin springen",
     "disabled": false,
     "cls": "ablauf-knoten art-hervor ablauf-link"
@@ -14145,51 +18271,15 @@
    },
    {
     "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
+    "text": "Oben suchen – hierhin springen",
     "disabled": false,
-    "cls": "hv-knopf"
+    "cls": "ablauf-knoten art-normal ablauf-link"
    },
    {
     "art": "Knopf",
-    "text": "Deine Akte (fertig) – Verbindungen zeigen",
+    "text": "Bibliothek filtern – hierhin springen",
     "disabled": false,
-    "cls": "lk-kasten s-fertig mitte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Backup (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig"
-   },
-   {
-    "art": "Knopf",
-    "text": "Export (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig"
-   },
-   {
-    "art": "Knopf",
-    "text": "Sicherungsordner (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig"
-   },
-   {
-    "art": "Knopf",
-    "text": "Exportordner (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig warn"
-   },
-   {
-    "art": "Knopf",
-    "text": "Sicherung einlesen (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "button secondary hilfe-bild-ziel"
+    "cls": "ablauf-knoten art-gut ablauf-link"
    },
    {
     "art": "Knopf",
@@ -14229,12 +18319,6 @@
    },
    {
     "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "button primary"
-   },
-   {
-    "art": "Knopf",
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
@@ -14526,12 +18610,6 @@
     "text": "",
     "disabled": false,
     "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
    },
    {
     "art": "Knopf",
@@ -15166,66 +19244,6 @@
    },
    {
     "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Dokumente – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Alle ansehen“ – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "button secondary hilfe-bild-ziel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Oben suchen – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bibliothek filtern – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-gut ablauf-link"
-   },
-   {
-    "art": "Knopf",
     "text": "Akten sichern erklären",
     "disabled": false,
     "cls": "start-info-trigger"
@@ -15349,6 +19367,72 @@
     "text": "",
     "disabled": false,
     "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "",
+    "disabled": false,
+    "cls": "button primary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Deine Akte (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig mitte"
+   },
+   {
+    "art": "Knopf",
+    "text": "Backup (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig"
+   },
+   {
+    "art": "Knopf",
+    "text": "Export (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig"
+   },
+   {
+    "art": "Knopf",
+    "text": "Sicherungsordner (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig"
+   },
+   {
+    "art": "Knopf",
+    "text": "Exportordner (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig warn"
+   },
+   {
+    "art": "Knopf",
+    "text": "Sicherung einlesen (fertig) – Verbindungen zeigen",
+    "disabled": false,
+    "cls": "lk-kasten s-fertig"
+   },
+   {
+    "art": "Knopf",
+    "text": "",
+    "disabled": false,
+    "cls": "button secondary hilfe-bild-ziel"
    },
    {
     "art": "Knopf",
@@ -15550,6 +19634,18 @@
    },
    {
     "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
     "text": "Schreiben oder diktieren – hierhin springen",
     "disabled": false,
     "cls": "ablauf-knoten art-normal ablauf-link"
@@ -15643,6 +19739,12 @@
     "text": "",
     "disabled": false,
     "cls": "button secondary hilfe-bild-ziel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
    },
    {
     "art": "Knopf",
@@ -15832,6 +19934,30 @@
    },
    {
     "art": "Knopf",
+    "text": "Dokumente – hierhin springen",
+    "disabled": false,
+    "cls": "ablauf-knoten art-normal ablauf-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Alle ansehen“ – hierhin springen",
+    "disabled": false,
+    "cls": "ablauf-knoten art-normal ablauf-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "",
+    "disabled": false,
+    "cls": "button secondary hilfe-bild-ziel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
     "text": "Überfällig und heute – hierhin springen",
     "disabled": false,
     "cls": "ablauf-knoten art-hervor ablauf-link"
@@ -15850,51 +19976,15 @@
    },
    {
     "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
+    "text": "Oben suchen – hierhin springen",
     "disabled": false,
-    "cls": "hv-knopf"
+    "cls": "ablauf-knoten art-normal ablauf-link"
    },
    {
     "art": "Knopf",
-    "text": "Deine Akte (fertig) – Verbindungen zeigen",
+    "text": "Bibliothek filtern – hierhin springen",
     "disabled": false,
-    "cls": "lk-kasten s-fertig mitte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Backup (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig"
-   },
-   {
-    "art": "Knopf",
-    "text": "Export (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig"
-   },
-   {
-    "art": "Knopf",
-    "text": "Sicherungsordner (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig"
-   },
-   {
-    "art": "Knopf",
-    "text": "Exportordner (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig warn"
-   },
-   {
-    "art": "Knopf",
-    "text": "Sicherung einlesen (fertig) – Verbindungen zeigen",
-    "disabled": false,
-    "cls": "lk-kasten s-fertig"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "button secondary hilfe-bild-ziel"
+    "cls": "ablauf-knoten art-gut ablauf-link"
    },
    {
     "art": "Knopf",
@@ -15934,12 +20024,6 @@
    },
    {
     "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "button primary"
-   },
-   {
-    "art": "Knopf",
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
@@ -16231,12 +20315,6 @@
     "text": "",
     "disabled": false,
     "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
    },
    {
     "art": "Knopf",
@@ -20277,7 +24355,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesamtes Verzeichnis",
+    "text": "Dokumentenbibliothek",
     "disabled": false,
     "cls": "text-link"
    },
@@ -24785,7 +28863,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesamtes Verzeichnis",
+    "text": "Dokumentenbibliothek",
     "disabled": false,
     "cls": "text-link"
    },
