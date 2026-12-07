@@ -101,7 +101,7 @@ export function seiteLesen(): string {
 }
 
 /* ---- Hörer ---- */
-let laeuft = false; let seite = "?"; let letzterKlick: { t: number; k: string; s: string; inDialog: Element | null; inMenue: Element | null; speichern: boolean } | null = null; let menues = new Set<Element>();
+let laeuft = false; let letzterKlick: { t: number; k: string; s: string; inDialog: Element | null; inMenue: Element | null; speichern: boolean } | null = null; let menues = new Set<Element>();
 let letzteWiederholung = ""; let dialoge = new Set<Element>(); let beobachter: MutationObserver | null = null; let timer = 0;
 const SPEICHERN = /^(speichern|ablegen|übernehmen|bestätigen|ok|fertig|anlegen|hinzufügen|senden|sichern|erledigt|ja|löschen)/i;
 const MENUE = "[role='menu'], .kl-menue-liste, .mega-menu";
@@ -120,7 +120,7 @@ const FENSTER = "[role='dialog'], dialog[open], .modal, [aria-modal='true']";
 
 function seiteNachKlick(von: string, k: string) {
   window.clearTimeout(timer);
-  timer = window.setTimeout(() => { const jetzt = seiteLesen(); if (jetzt !== von && jetzt !== "?") { ablegen({ t: Date.now(), typ: "seite", s: jetzt, k, von }); seite = jetzt; } }, 450);
+  timer = window.setTimeout(() => { const jetzt = seiteLesen(); if (jetzt !== von && jetzt !== "?") { ablegen({ t: Date.now(), typ: "seite", s: jetzt, k, von }); } }, 450);
 }
 function beiKlick(ev: Event) {
   const ziel = ev.target as Element | null; if (!ziel?.closest) return;
@@ -134,7 +134,7 @@ function beiKlick(ev: Event) {
     letzteWiederholung = `${k}|${Math.floor(jetzt / 10000)}`; ablegen({ t: jetzt, typ: "wiederholung", s, k });
   }
   letzterKlick = { t: jetzt, k, s, inDialog: btn.closest(FENSTER), inMenue: btn.closest(MENUE), speichern: btn.getAttribute("type") === "submit" || SPEICHERN.test(text) };
-  seite = s; seiteNachKlick(s, k);
+  seiteNachKlick(s, k);
 }
 function fensterPruefen() {
   const jetzt = new Set(Array.from(document.querySelectorAll(FENSTER)));
@@ -152,17 +152,19 @@ function fensterPruefen() {
 }
 function fensterName(d: Element) { const kl = Array.from(d.classList).find((c) => /^[a-z][a-z0-9-]{2,40}$/.test(c)); return datenName(d) || (kl ? `.${kl}` : "fenster"); }
 /** Von der Meldungsstelle gerufen: nur die Kennung (issue), nie der Text. */
-export function wegFehler(art: string, issue?: string) {
+function wegFehler(art: string, issue?: string) {
   if (!messungAn() || art !== "error") return;
   ablegen({ t: Date.now(), typ: "fehler", s: seiteLesen(), k: issue && /^[a-z0-9-]{2,48}$/i.test(issue) ? issue : "ohne-kennung" });
 }
+function beiMeldung(ev: Event) { const d = (ev as CustomEvent<{ kind?: string; issue?: string }>).detail; wegFehler(String(d?.kind), d?.issue); }
 function starten() {
-  if (laeuft || typeof document === "undefined") return; laeuft = true; seite = seiteLesen();
+  if (laeuft || typeof document === "undefined") return; laeuft = true;
+  window.addEventListener("familienakte:meldung", beiMeldung);
   document.addEventListener("click", beiKlick, { capture: true, passive: true });
   dialoge = new Set(Array.from(document.querySelectorAll(FENSTER))); menues = new Set(Array.from(document.querySelectorAll(MENUE)));
   beobachter = new MutationObserver(() => fensterPruefen()); beobachter.observe(document.body, { childList: true, subtree: true });
 }
-function stoppen() { if (!laeuft) return; laeuft = false; document.removeEventListener("click", beiKlick, { capture: true }); beobachter?.disconnect(); beobachter = null; }
+function stoppen() { if (!laeuft) return; laeuft = false; document.removeEventListener("click", beiKlick, { capture: true }); window.removeEventListener("familienakte:meldung", beiMeldung); beobachter?.disconnect(); beobachter = null; }
 /** Beim Start der App aufrufen: nimmt die Messung wieder auf (oder beendet sie nach Ablauf). */
 export function wegeMessungStart() {
   if (messungAn()) { starten(); berichtPruefen(); window.setInterval(berichtPruefen, 3600000); } else { if (lies(AN)) schreibe(AN, null); stoppen(); }
@@ -256,3 +258,5 @@ export function berichtPruefen(jetzt = Date.now()): GespeicherterBericht | null 
   try { window.dispatchEvent(new CustomEvent(WEGE_BERICHT_EREIGNIS, { detail: { nr: b.nr, ampel: b.ampel } })); } catch { /* ohne Fenster */ }
   return b;
 }
+
+if (typeof window !== "undefined" && typeof document !== "undefined") window.setTimeout(wegeMessungStart, 0);

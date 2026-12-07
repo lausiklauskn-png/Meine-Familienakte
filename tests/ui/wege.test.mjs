@@ -6,10 +6,13 @@
 import { readFileSync } from "node:fs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { windowStub } from "./_stubs.mjs";
-import { startApp, launchBrowser, DESKTOP, HANDY, ROOT, ready, footer, ruhig, step, soll, check, summary, collectErrors } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ROOT, ready, footer, ruhig, step, soll, summary, collectErrors } from "./_harness.mjs";
 
 const TABLET = { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "de-DE" };
 const GRENZE = 3;
+// Klaus 07.12.2026: „nicht stur 3 Klicks, sondern ein sinnvoller Weg“. Eingang → Zuordnung prüfen → Bestätigen hat einen bewussten
+// Prüfschritt (Kopfmenü, Eingang, Zuordnung prüfen, Bestätigen) – dort sind 4 Tipps sinnvoll, alle anderen Wege bleiben bei 3.
+const GRENZE_PRUEFEN = 4;
 const messungAn = () => { try { localStorage.setItem("familienakte-experte", "1"); localStorage.setItem("familienakte-wege-an-v1", String(Date.now() + 5 * 86400000)); } catch { /* ohne Speicher */ } };
 const puffer = (page) => page.evaluate(() => localStorage.getItem("familienakte-wege-v1") || "[]");
 const ZIELE = [
@@ -59,7 +62,7 @@ try {
   }
 
   // Weg „Eingang → Zuordnung prüfen → Bestätigen“ (Handy), gezählt ab Startseite; Inhalt der Datei darf nicht im Puffer stehen
-  await step("Handy 390 px: Startseite → Eingang → Zuordnung prüfen → Bestätigen in höchstens 3 Tipps; Dateiname/Inhalt nicht im Puffer", async () => {
+  await step("Handy 390 px: Startseite → Eingang → Zuordnung prüfen → Bestätigen in höchstens 4 Tipps; Dateiname/Inhalt nicht im Puffer", async () => {
     const c = await browser.newContext(HANDY); await c.addInitScript(messungAn); await c.addInitScript(windowStub);
     const p = await c.newPage(); p.setDefaultTimeout(30000);
     await p.goto(app.base, { waitUntil: "networkidle" }); await ready(p); await vaultFixture(p);
@@ -74,7 +77,7 @@ try {
     const tipps = l.filter((e) => e.typ === "klick").length; const ziel = l.some((e) => e.typ === "ziel" && e.k === "Zuordnung bestätigt");
     const leck = /Werkstatt|Rechnung|Probe|Betrag|erfunden/.test(roh);
     await c.close();
-    return soll(ziel && !leck && tipps <= GRENZE, { tipps, ziel, leck, grenze: GRENZE }) && `${tipps} Tipps`;
+    return soll(ziel && !leck && tipps <= GRENZE_PRUEFEN, { tipps, ziel, leck, grenze: GRENZE_PRUEFEN }) && `${tipps} Tipps`;
   });
 
   // Datenschutz: Beispielfamilie, durch Seiten klicken, dann Puffer nach Namen durchsuchen
