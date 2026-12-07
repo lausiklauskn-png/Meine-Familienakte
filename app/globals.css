@@ -2593,6 +2593,28 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .intake-fristen > strong { color: var(--navy); font-size: .9rem; }
 .intake-frist { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
 .intake-frist.an { border-top-color: var(--teal); }
+/* S4 (07.12.2026): Fristen sicher – Textstelle, zwei Lesungen, rot „bitte gegenlesen“ */
+.frist-pruefung { display: grid; gap: 4px; border-left: 4px solid #2e7d32; padding: 6px 10px; border-radius: 6px; background: #f1f8f1; font-size: .88rem; }
+.frist-pruefung.rot { border-left-color: #c62828; background: #fdecec; }
+.frist-gegenlesen { color: #b71c1c; }
+.frist-lesungen { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.frist-lesungen q, .fristen-bestaetigen q { display: block; font-style: italic; color: var(--muted, #555); }
+.frist-lesungen button { margin-left: 6px; }
+.frist-vorlauf { color: var(--navy); }
+.fristen-bestaetigen-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fristen-bestaetigen-liste > li { border-left: 4px solid #2e7d32; padding: 8px 10px; border-radius: 6px; background: #f1f8f1; display: grid; gap: 4px; }
+.fristen-bestaetigen-liste > li.rot { border-left-color: #c62828; background: #fdecec; }
+.frist-bestaetigen-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.frist-bestaetigen-knoepfe button.active { outline: 2px solid var(--teal); }
+.fristen-bestaetigen-liste > li.hell { box-shadow: 0 0 0 3px var(--teal); }
+/* erkannt, noch nicht bestätigt: blass und gestrichelt mit „?“ – sichtbar, aber erkennbar nicht fest */
+.mein-kalender li.mk-erkannt, .schedule-item.schedule-erkannt { opacity: .78; outline: 2px dashed #8a8a8a; outline-offset: -2px; }
+.mein-kalender li.mk-erkannt-rot, .schedule-item.schedule-erkannt-rot { outline-color: #c62828; }
+.mk-balken.mk-erkannt, .mk-block.mk-erkannt { opacity: .6; outline: 2px dashed rgba(0,0,0,.45); outline-offset: -2px; }
+.frist-erkannt-marke { display: inline-block; margin: 2px 0; padding: 1px 8px; border: 1px dashed #6b7280; border-radius: 999px; background: #fff; font-size: .78rem; color: #374151; cursor: pointer; }
+.frist-nicht-pruefbar { margin: 2px 0; padding: 2px 8px; border-left: 3px solid #c62828; background: #fdecec; color: #b71c1c; font-size: .82rem; }
+.frist-ankunft { color: #b71c1c; font-weight: 600; }
+.frist-erkannt-marke.rot { border-color: #c62828; color: #b71c1c; background: #fdecec; }
 .queue-total-reihe { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .queue-summary button.active { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
 .queue-filter-hinweis { margin: -6px 0 10px; color: var(--muted); font-size: .85rem; }

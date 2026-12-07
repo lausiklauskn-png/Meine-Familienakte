@@ -121,7 +121,7 @@ export function lehrfaelle(zeilen: Array<EingangPlanZeile & { wahl: string }>, a
 export const direktAblegen = (z: Pick<PlanEintrag, "sicher">) => z.sicher !== "niedrig";
 
 export type KiAblage = { bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
-  vorgangAnlegen: boolean; fristen: Array<{ title: string; dueAt: string; reminderAt?: string }>; notiz: string; quelle?: string };
+  vorgangAnlegen: boolean; fristen: Array<{ title: string; dueAt: string; reminderAt?: string; /** Fundstelle (S4) */ zitat?: string; /** im Organizer vom Nutzer bestätigt (sicherheit.frist „von dir“) – nur dann fest (S4) */ vonDir?: boolean }>; notiz: string; quelle?: string };
 
 const echt = (p: Pseudonymisierer, t: string | undefined, map: Record<string, string>) => (t ? zurueckfuehren(p, t, map).text.trim() : "");
 

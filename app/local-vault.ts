@@ -20,6 +20,7 @@ import { steckbriefPruefen, steckbriefUebernehmen, type Steckbrief } from "../li
 import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../lib/familie-stamm.ts";
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { BACKUP_ORDNER } from "../lib/backup-ordner.ts";
+import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
 import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
 import { pruefePdfQuelle, type PdfQuelle, type PdfRueckgabe } from "../lib/pdf-bearbeitung.ts";
 import type { AusfuellInfo } from "../lib/ausfuellen";
@@ -203,6 +204,8 @@ export type CreateScheduleInput = {
   kalenderWahl?: KalenderFelder["kalenderWahl"] | null;
   /** Kalender je Person (Klaus 20.11.): für wen, wer angelegt hat, vorläufig, privat. */
   familie?: FamilienFelder;
+  /** Frist aus einer Unterlage (Bausitzung S4, 07.12.2026): Textstelle, Weg, beide Lesungen; „erkannt“ bis zur Bestätigung. */
+  fristPruefung?: FristPruefung;
 };
 
 const DB_NAME = "mmi-local-vault";
@@ -4198,7 +4201,7 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
     status: "offen",
     source: input.source || "Manuelle Eingabe",
     notes: input.notes || null,
-    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe({ ...input, dueAt: input.dueAt }), ...(input.familie ? familienEingabe(input.familie) : {}) },
+    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe({ ...input, dueAt: input.dueAt }), ...(input.familie ? familienEingabe(input.familie) : {}), ...(input.fristPruefung ? { fristPruefung: input.fristPruefung } : {}) },
     now,
   }) as FamilyRecordUnion;
   index.records.push(schedule);
@@ -4215,9 +4218,39 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
     const d = schedule.data as KalenderFelder;
     d.erinnerungen = erinnerungenOrdnen([...(Array.isArray(d.erinnerungen) ? d.erinnerungen : ERINNERUNG_VORGABE), eigeneZeit]);
   }
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist oder Aufgabe angelegt", recordId: schedule.id, details: `${schedule.id} wurde nach ausdrücklicher Benutzerbestätigung angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` });
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist oder Aufgabe angelegt", recordId: schedule.id, details: input.fristPruefung?.stand === "erkannt" ? `${schedule.id} wurde aus einer Unterlage erkannt (${input.fristPruefung.weg}) und als „erkannt – bitte bestätigen“ angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` : `${schedule.id} wurde nach ausdrücklicher Benutzerbestätigung angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` });
   await writeIndex(handle, index);
   return { schedule, reminder };
+}
+
+/**
+ * Eine erkannte Frist bestätigen (Bausitzung S4): erst danach gilt sie als Frist. Mit `datum` wird zugleich der Tag gesetzt
+ * (der Nutzer hat bei „bitte gegenlesen“ einen der beiden Werte oder einen eigenen gewählt); die Erinnerungen ziehen mit.
+ */
+export async function fristBestaetigen(handle: FileSystemDirectoryHandle, id: string, datum?: string | null, kalenderEintragen?: boolean) {
+  if (datum && !/^\d{4}-\d{2}-\d{2}$/.test(datum)) throw new Error("Bitte ein gültiges Datum wählen.");
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle);
+    const record = index.records.find((item) => item.id === id && (item.recordType === "deadline" || item.recordType === "task"));
+    if (!record) throw new Error("Die Frist wurde im lokalen Register nicht gefunden.");
+    const d = record.data as KalenderFelder & { dueAt?: string; fristPruefung?: FristPruefung };
+    const p = fristPruefungVon(d);
+    if (!p) throw new Error("Diese Frist stammt nicht aus einer Unterlage.");
+    const now = new Date().toISOString();
+    const alt = d.dueAt || "";
+    if (datum && datum !== alt) {
+      d.dueAt = datum;
+      if (alt && Array.isArray(d.erinnerungen)) d.erinnerungen = erinnerungenVerschieben(d.erinnerungen, tageZwischen(alt, datum));
+    }
+    d.fristPruefung = { ...p, stand: "bestaetigt", bestaetigtAm: now };
+    // nach „Stimmt“ sofort feste Frist: ist ein Kalender verbunden, geht sie hinaus (vorher nie, siehe soll() in lib/kalender.ts)
+    if (kalenderEintragen && d.kalenderEintragen === undefined) d.kalenderEintragen = true;
+    record.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist bestätigt", recordId: record.id, details: `${record.id} wurde vom Nutzer bestätigt${datum && datum !== alt ? ` (Tag geändert von ${alt} auf ${datum})` : ""}.` });
+    await writeIndex(handle, index);
+    return record;
+  });
 }
 
 function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerungen" | "kalenderEintragen" | "kalenderWahl"> & Partial<Pick<CreateScheduleInput, "bisTag" | "endeZeit" | "farbe">> & { dueAt?: string }): KalenderFelder {

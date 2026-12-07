@@ -54,7 +54,12 @@ const quelleSichtbar = (q: string) => (q === QUELLE_GROSSE_KI ? "von KI" : q);
 import { askConfirm } from "./page-dialogs";
 import { festerBackupOrdner, SPEICHER_HINWEIS, sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, zielAnzeige, type Sicherungsziel } from "./sicherungsziel";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
-import { briefkopfAusText, quelleName, sammelDaten, sammelLage } from "./sammel-ablage";
+import { briefkopfAusText, heuteOrt, quelleName, sammelDaten, sammelLage } from "./sammel-ablage";
+import { erkanntStand, FRIST_ART_NAME, FRIST_WEG_NAME, fristArtFuer, fristenLesen, fristenOhneBlick, fristPruefung, fristVorlauf, fristTitel, type FristBefund, type FristPruefung } from "@/lib/fristen-sicher";
+import { ErkanntMarke, FristenBestaetigen } from "./fristen-bestaetigen";
+import { ankunftLesen, ankunftVerbinden, eingangAufFristenLesen } from "./fristen-ankunft";
+import { postfachAufFristenLesen, postfachHeuteGeprueft } from "./postfach-fristen";
+import { mailGeraet } from "./claude-mail";
 import { useEingang } from "./use-eingang";
 import { usePortalNavigation, type NavigationsZusatz, type PortalNavigation } from "./use-portal-navigation";
 import { gleichZumZiel, hierZumZiel, type GehMitZiel } from "./sprung";
@@ -970,6 +975,36 @@ function HealthPortalContent() {
     bereit.forEach((i) => organizerVersucht.current.add(i.id));
     void sammelAblegenRef.current(bereit.map((i) => i.id), [], () => undefined, new Map(bereit.map((i) => [i.id, i.organizerFertig!])));
   }, [centralIntakeQueue, vaultHandle, intakeBusy]);
+  // S4 (Klaus 07.12.: keine Frist übersehen): jeder Eingang wird beim Ankommen im Hintergrund auf Fristen gelesen – über jeden Weg,
+  // .eml mit jedem Anhang einzeln. Gefundenes ist sofort „erkannt – bitte bestätigen“; die Ablage wartet nicht darauf.
+  const fristLesend = useRef(new Map<string, Promise<CentralIntakeQueueItem["fristLesung"]>>());
+  const recordsRef = useRef(familyRecords); recordsRef.current = familyRecords;
+  useEffect(() => {
+    if (!vaultHandle || demoActive()) return;
+    // einer nach dem anderen: läuft noch eine Lesung, wartet der nächste
+    if ([...fristLesend.current.keys()].some((id) => centralIntakeQueue.some((i) => i.id === id && !i.fristLesung && i.status !== "Übernommen"))) return;
+    const naechster = centralIntakeQueue.find((i) => ankunftLesen(i) && !fristLesend.current.has(i.id));
+    if (!naechster) return;
+    const lauf = (async () => {
+      let stand: NonNullable<CentralIntakeQueueItem["fristLesung"]>;
+      try { stand = await eingangAufFristenLesen(vaultHandle, naechster, { datei: eingangDatei, lesen: (f) => dokumentTextLesen(f), anhaenge: (f) => extractEmlAttachments(f) }); }
+      catch { stand = { ids: [], tage: [], nichtPruefbar: [naechster.analysis?.title || naechster.file.name], am: new Date().toISOString() }; }
+      await setCentralIntakeQueue((current) => current.map((e) => e.id === naechster.id ? { ...e, fristLesung: stand } : e));
+      if (stand.ids.length) await refreshLocal(vaultHandle);
+      return stand;
+    })();
+    fristLesend.current.set(naechster.id, lauf);
+  }, [centralIntakeQueue, vaultHandle]);
+  // S4: Mails, die nicht in die Akte gehen – einmal am Tag nur lesend (ProMail, Posteingang, 30 Tage) auf Fristen durchsehen.
+  const postfachGelaufen = useRef(false);
+  useEffect(() => {
+    if (!vaultHandle || demoActive() || postfachGelaufen.current || !mailGeraet() || postfachHeuteGeprueft()) return;
+    const t = window.setTimeout(() => { postfachGelaufen.current = true; void postfachAufFristenLesen(vaultHandle, recordsRef.current).then(async (r) => { if (r.fristen) { await refreshLocal(vaultHandle); setNotice({ kind: "info", text: `Im Postfach ${r.fristen === 1 ? "1 Frist" : `${r.fristen} Fristen`} erkannt – bitte unter „Fristen“ bestätigen.` }); } }).catch(() => { postfachGelaufen.current = false; }); }, 8000);
+    return () => window.clearTimeout(t);
+  }, [vaultHandle]);
+  /** Beim Ablegen: wartet eine Ankunfts-Lesung noch, erst sie abwarten (sonst entstünde dieselbe Frist doppelt). */
+  const ankunftStand = async (q: CentralIntakeQueueItem | null | undefined) => q && !q.fristLesung && fristLesend.current.has(q.id) ? { ...q, fristLesung: await fristLesend.current.get(q.id)!.catch(() => undefined) } : q;
+  const dueAtVon = (id: string) => { const r = recordsRef.current.find((x) => x.id === id); return r ? String((r.data as { dueAt?: string }).dueAt || "") || null : null; };
   // Schon früher als Eingang gelandete Sortierungen des Datei-Organizers (bis 2.28.83): einmal anwenden und aus der Warteschlange nehmen.
   const sortierungAufraeumen = useRef(false);
   useEffect(() => {
@@ -1069,7 +1104,7 @@ function HealthPortalContent() {
     if (!vaultHandle) { go("security"); return { abgelegt: 0, fehler: ["Bitte zuerst einen Speicherort verbinden."], abgelegtIds: [] as string[] }; }
     const fehler: string[] = []; const neu: LocalDocument[] = []; const gespeichertAls = new Map<string, string>();
     const kiVorgaenge = new Map<string, string[]>(); const kiOrgs = new Map<string, string>();
-    let abgelegt = 0; let fristen = 0;
+    let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0;
     for (const id of ids) {
       const queued = centralIntakeQueue.find((entry) => entry.id === id);
       const name = queued?.analysis ? queued.analysis.title : queued?.file.name || id;
@@ -1083,14 +1118,16 @@ function HealthPortalContent() {
         const daten = sammelDaten({ item: queued, text, briefTitel: kopf.titel, brief: kopf.brief, fristAnlegen: fristIds.includes(id), documents: [...localDocuments, ...neu, ...documents], records: familyRecords });
         const kiA = ki?.get(id);
         // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
-        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t))].join(" · "); daten.fristen = kiA.fristen.map((f) => ({ recordType: "deadline" as const, title: f.title, dueAt: f.dueAt, reminderAt: f.reminderAt })); }
+        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t))].join(" · "); // S4 (07.12.2026): Fristen der KI/des Organizers gelten erst nach Bestätigung – gegengelesen, mit Textstelle und Vorlauf, früherer Tag.
+          daten.fristen = fristenOhneBlick(text, kiA.fristen, kiA.quelle === "Datei-Organizer" ? "organizer" : "ki", daten.titel || queued.file.name, { heute: heuteOrt(), jetzt: new Date().toISOString() }).map((f) => ({ recordType: "deadline" as const, ...f })); }
         const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, proUebergabe: queued.proUebergabe });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
         for (const kind of centralIntakeQueue.filter((entry) => entry.parentQueueId === id && entry.savedDocumentId)) await linkLocalDocuments(vaultHandle, item.id, kind.savedDocumentId!, "enthält Anlage").catch(() => undefined);
+        daten.fristen = await ankunftVerbinden(vaultHandle, await ankunftStand(queued), item.id, daten.fristen, dueAtVon, Boolean(kalenderEinstLesen()));
         for (const frist of daten.fristen) {
-          try { await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: (frist as { reminderAt?: string }).reminderAt ?? null, source: `Eingang: ${dokumentTitel(item)}`, notes: null, references: [{ recordType: "document", id: item.id, relationType: "basiert auf" }] }); fristen++; }
+          try { await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: frist.reminderAt ?? null, fristPruefung: frist.fristPruefung, source: `Eingang: ${dokumentTitel(item)}`, notes: null, references: [{ recordType: "document", id: item.id, relationType: "basiert auf" }] }); fristen++; if (frist.fristPruefung?.stand === "erkannt") zuBestaetigen++; }
           catch (reason) { fehler.push(`Frist zu „${dokumentTitel(item)}“ nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); }
         }
         if (kiA) {
@@ -1110,7 +1147,7 @@ function HealthPortalContent() {
       } catch (reason) { fehler.push(`Vorgang „${titel}“ nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); }
     }
     if (abgelegt) await refreshLocal(vaultHandle);
-    setNotice({ kind: fehler.length ? (abgelegt ? "info" : "error") : "success", issue: "eingang-pruefung", text: `${abgelegt ? `Gespeichert ✓ ${abgelegt} ${abgelegt === 1 ? "Dokument liegt" : "Dokumente liegen"} im Tresor.${fristen ? ` ${fristen} ${fristen === 1 ? "Frist wurde" : "Fristen wurden"} mit dem Dokument verknüpft angelegt.` : ""}` : "Nichts abgelegt."}${fehler.length ? ` ${fehler.length} nicht abgelegt – bitte einzeln prüfen.` : ""} Originaldateien wurden nicht verschoben oder gelöscht.` });
+    setNotice({ kind: fehler.length ? (abgelegt ? "info" : "error") : "success", issue: "eingang-pruefung", text: `${abgelegt ? `Gespeichert ✓ ${abgelegt} ${abgelegt === 1 ? "Dokument liegt" : "Dokumente liegen"} im Tresor.${fristen ? ` ${fristen} ${fristen === 1 ? "Frist wurde" : "Fristen wurden"} mit dem Dokument verknüpft angelegt${zuBestaetigen ? ` – ${zuBestaetigen} davon „erkannt – bitte bestätigen“ unter „Fristen“` : ""}.` : ""}` : "Nichts abgelegt."}${fehler.length ? ` ${fehler.length} nicht abgelegt – bitte einzeln prüfen.` : ""} Originaldateien wurden nicht verschoben oder gelöscht.` });
     return { abgelegt, fehler, abgelegtIds: [...gespeichertAls.keys()] };
   };
   sammelAblegenRef.current = sammelAblegen;
@@ -2253,9 +2290,10 @@ function HealthPortalContent() {
           // Erkannte und angehakte Frist, Garantie oder Aufgabe: angelegt und mit dem Dokument (und dem Vorgang) verknüpft (H3).
           const vorgangId = documentData.assignmentLinks?.find((link) => link.toType === "case")?.toId || "";
           let fristenAngelegt = 0; let fristFehler = "";
-          for (const frist of fristen) {
+          const fristenNeu = await ankunftVerbinden(vaultHandle, await ankunftStand(queued), item.id, fristen, dueAtVon, Boolean(kalenderEinstLesen()));
+          for (const frist of fristenNeu) {
             try {
-              await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: (frist as { reminderAt?: string }).reminderAt ?? null, source: `Eingang: ${dokumentTitel(item)}`, notes: null,
+              await createLocalScheduleBundle(vaultHandle, { recordType: frist.recordType, title: frist.title, dueAt: frist.dueAt, reminderAt: frist.reminderAt ?? null, fristPruefung: frist.fristPruefung, source: `Eingang: ${dokumentTitel(item)}`, notes: null,
                 references: [{ recordType: "document", id: item.id, relationType: "basiert auf" }, { recordType: "case", id: vorgangId, relationType: "gehört zu" }] });
               fristenAngelegt++;
             } catch (reason) { fristFehler = reason instanceof Error ? reason.message : "Frist konnte nicht angelegt werden."; }
@@ -5056,10 +5094,10 @@ function ReminderCenter({ vaultHandle, records, relations, documents = [], focus
   const renderItem = (item: ReturnType<typeof buildScheduleItems>[number]) => { const famRec = records.find((x) => x.id === item.id); const famWer = famRec ? personenVon(famRec, relations) : []; const belegt = !!famRec && nurBelegt(famRec, relations, ich); const famStand = famRec && (famRec.recordType === "deadline" || famRec.recordType === "task") ? terminStand(famRec) : "fest"; const famNamen = famWer.map((p) => famPersonen.find((x) => x.id === p)?.name.split(" ")[0]).filter(Boolean).join(", ");
     if (belegt) item = { ...item, title: "belegt", notes: null, links: [] } as typeof item;
     const auf = aufIds.has(item.id); const art = item.recordType === "deadline" ? "Frist" : item.recordType === "task" ? "Aufgabe" : "Erinnerung"; const uhr = terminZeit(records, item.id).replace(/^, /, "").replace(/ Uhr$/, "");
-    return <article className={`schedule-item schedule-flach schedule-${item.displayStatus}${auf ? " offen" : ""}${famStand === "vorläufig" ? " fam-vorlaeufig" : famStand === "abgelehnt" ? " fam-abgelehnt" : ""}`} key={item.id} id={`termin-${item.id}`} data-fam-stand={famStand} {...(famWer.length ? { "data-fam-farbe": "", style: { ["--fam-farbe" as string]: personFarbe(famIds, famWer[0]) } } : {})}><BspEcke id={item.id}/>
+    return <article className={`schedule-item schedule-flach schedule-${item.displayStatus}${auf ? " offen" : ""}${famStand === "vorläufig" ? " fam-vorlaeufig" : famStand === "abgelehnt" ? " fam-abgelehnt" : ""}${famRec && erkanntStand(famRec.data) ? ` schedule-erkannt schedule-erkannt-${erkanntStand(famRec.data)}` : ""}`} key={item.id} id={`termin-${item.id}`} data-fam-stand={famStand} {...(famWer.length ? { "data-fam-farbe": "", style: { ["--fam-farbe" as string]: personFarbe(famIds, famWer[0]) } } : {})}><BspEcke id={item.id}/>
     <div className="fz-kopf fz-voll">
       <span className="mk-zeit">{item.date ? zeilenDatum(item.date.slice(0, 10)) : "–"}{uhr && <small>{uhr}</small>}</span>
-      <span className="mk-text"><strong><FlachText text={item.title} ganz={auf}/></strong><small>{[famNamen, famStand !== "fest" ? famStand : "", scheduleStatusLabels[item.displayStatus], arbeitsStand[item.status], art, belegt ? "" : terminGlockeKurz(records, item.id)].filter(Boolean).join(" · ")}</small></span>
+      <span className="mk-text"><strong>{famRec && erkanntStand(famRec.data) ? "? " : ""}<FlachText text={item.title} ganz={auf}/></strong>{famRec && !belegt && <ErkanntMarke record={famRec}/>}<small>{[famNamen, famStand !== "fest" ? famStand : "", scheduleStatusLabels[item.displayStatus], arbeitsStand[item.status], art, belegt ? "" : terminGlockeKurz(records, item.id)].filter(Boolean).join(" · ")}</small></span>
       <KnopfLeiste titel={item.title}>
         {item.displayStatus !== "done" && <button type="button" className="icon-button" disabled={busy} onClick={() => changeStatus(item.id, "erledigt")} aria-label={`„${item.title}“ als erledigt markieren`} title="Als erledigt markieren" data-termin-erledigt={item.id}><Check size={18}/></button>}
         {vaultHandle && <StiftKnopf titel={item.title} disabled={busy} onClick={() => setTerminId(item.id)} data-termin-aendern={item.id}/>}
@@ -5076,6 +5114,7 @@ function ReminderCenter({ vaultHandle, records, relations, documents = [], focus
   </article>; };
   return <><PageTitle icon={<FileClock/>} title="Fristen und Aufgaben" text="Offene, bald fällige und überfällige Punkte aus dem bestehenden Familienakten-Datenmodell. Änderungen erfolgen nur nach deinem Befehl." extra={<KlappLeiste seite="fristen"/>}/>
     <MeinKalender vaultHandle={vaultHandle} records={records} relations={relations} onRefresh={onRefresh} onNotice={onNotice}/>
+    <FristenBestaetigen vaultHandle={vaultHandle} records={records} onRefresh={onRefresh} onNotice={onNotice}/>
     <section className="schedule-summary" aria-label="Fristen filtern"><button className={`card schedule-filter ${viewFilter === "overdue" ? "active" : ""}`} onClick={() => zuDenFristen("overdue")} data-zaehler-sprung="overdue"><strong>{counts.overdue}</strong><small>Überfällig</small></button><button className={`card schedule-filter ${viewFilter === "dueSoon" ? "active" : ""}`} onClick={() => zuDenFristen("dueSoon")} data-zaehler-sprung="dueSoon"><strong>{counts.dueSoon}</strong><small>Bald fällig</small></button><button className={`card schedule-filter ${viewFilter === "open" ? "active" : ""}`} onClick={() => zuDenFristen("open")} data-zaehler-sprung="open"><strong>{counts.open}</strong><small>Offen</small></button></section>
     <section className="card schedule-create" data-klapp="anlegen"><div className="card-heading"><div><span className="badge success">Manuelle Eingabe</span><span className="ui-heading-help"><h2>Frist oder Aufgabe anlegen</h2><InfoPopover label="Frist oder Aufgabe anlegen erklären" text={UI_HELP["Frist oder Aufgabe anlegen"]}/></span></div></div>{!vaultHandle && <div className="sync-message warning">Bitte zuerst unter „Tresor & Backup“ einen lokalen PC-, USB- oder OneDrive-Ordner verbinden.</div>}<form onSubmit={save}>{vorschlag && <p className="kalender-vorschlag" data-frist-vorschlag>{vorschlag.hinweis} – bitte prüfen.</p>}<div className="form-grid"><label><span>Art</span><select value={recordType} onChange={(event) => setRecordType(event.target.value as "deadline" | "task")}><option value="deadline">Frist</option><option value="task">Aufgabe</option></select></label><label><span>Bezeichnung</span><VoiceInput value={title} required onValueChange={(spokenValue) => setTitle(spokenValue)} placeholder="Zum Beispiel: Antwort an Krankenkasse" speechLabel="Titel"/></label><label><span>Fälligkeitsdatum</span><DatumFeld value={dueAt} required onChange={(event) => setDueAt(event.target.value)}/></label><label><span>Uhrzeit, frei</span><DatumFeld art="time" value={dueTime} onChange={(event) => setDueTime(event.target.value)} data-frist-uhrzeit/></label><label><span>Erinnerungsdatum, optional</span><DatumFeld value={reminderAt} onChange={(event) => setReminderAt(event.target.value)}/></label><label><span>Erinnerungsuhrzeit, optional</span><DatumFeld art="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} disabled={!reminderAt} data-erinnerung-uhrzeit/></label><label><span>Quelle</span><VoiceInput value={source} onValueChange={(spokenValue) => setSource(spokenValue)} placeholder="Zum Beispiel: Schreiben vom 07.10.2026" speechLabel="Quelle"/></label>{/* 2.28.39: Auswahl mit Namen statt eingetippter Kennung; gespeichert wird die Kennung. */}
 <label><span>Person, optional</span><select value={personId} onChange={(event) => setPersonId(event.target.value)} data-frist-bezug="person"><option value="">Keine Person</option>{bezugListe("person").map((r) => <option key={r.id} value={r.id}>{cockpitRecordLabel(r)}</option>)}</select></label><label><span>Objekt, optional</span><select value={objectId} onChange={(event) => setObjectId(event.target.value)} data-frist-bezug="object"><option value="">Kein Objekt</option>{bezugListe("object").map((r) => <option key={r.id} value={r.id}>{cockpitRecordLabel(r)}</option>)}</select></label><label><span>Vorgang, optional</span><select value={caseId} onChange={(event) => setCaseId(event.target.value)} data-frist-bezug="case"><option value="">Kein Vorgang</option>{bezugListe("case").map((r) => <option key={r.id} value={r.id}>{cockpitRecordLabel(r)}</option>)}</select></label><label><span>Dokument, optional</span><select value={documentId} onChange={(event) => setDocumentId(event.target.value)} data-frist-bezug="document"><option value="">Kein Dokument</option>{documents.map((d) => <option key={d.id} value={d.id}>{visibleDocumentTitle(d)}{d.documentDate ? ` · ${fmtDate(d.documentDate)}` : ""}</option>)}</select></label></div><label><span>Notizen, optional</span><VoiceTextarea rows={3} value={notes} onValueChange={(spokenValue) => setNotes(spokenValue)} speechLabel="Notizen"/></label><KalenderFormTeil einst={kalender} eintragen={kalenderEintragen} setEintragen={setKalenderEintragen} erinnerungen={erinnerungen} setErinnerungen={setErinnerungen} kalenderWahl={kalenderWahl} setKalenderWahl={setKalenderWahl}/><label className="check-row schedule-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)}/><span><strong>Ja, diesen Eintrag nach dem Speichern anlegen</strong><small>Es wird nichts aus Dokumenten automatisch übernommen oder verändert.</small></span></label>{error && <div className="form-error">{error}</div>}<div className="modal-actions"><button className="button primary" disabled={busy || !vaultHandle}>{busy ? "Wird gespeichert …" : "✓ Frist oder Aufgabe bestätigt anlegen"}</button></div>{gespeichert && <p className="notiz-gespeichert" role="status" data-frist-gespeichert>{gespeichert}</p>}</form></section>
@@ -5204,7 +5243,7 @@ function ExportDialog({ sourceHandle, documents, localDocuments, records, relati
   </div></div>;
 }
 
-type IntakeFristWahl = { recordType: "deadline" | "task"; title: string; dueAt: string };
+type IntakeFristWahl = { recordType: "deadline" | "task"; title: string; dueAt: string; reminderAt?: string | null; fristPruefung?: FristPruefung };
 const ZUORDNUNG_NAMEN: Record<string, string> = { person: "Person", organisation: "Organisation", object: "Objekt", deadline: "Frist", task: "Aufgabe" };
 
 /** Text einer Unterlage wie im Prüfdialog: Textebene, sonst Texterkennung auf dem Gerät (Tesseract aus Workflow PDF). Nichts geht hinaus.
@@ -5240,6 +5279,18 @@ function eingangNotizen(queued: CentralIntakeQueueItem | null | undefined, notes
 type PruefEntwurf = { lifeArea: string; documentType: string; privacyClass: IntakePrivacyClass; category: string; overrides: { lifeArea: boolean; documentType: boolean; privacyClass: boolean; category: boolean }; titel: string; titelHand: boolean; notes: string; documentDate: string };
 const PRUEF_ENTWUERFE = new Map<string, PruefEntwurf>();
 export const pruefEntwurfSchluessel = (f: File | null) => f ? `${f.name}|${f.size}|${f.lastModified}` : "";
+/** S4: Textstelle, beide Lesungen und Vorlauf zu einer erkannten Frist im Prüf-Fenster. Bei Abweichung rot, beide Werte zum Antippen. */
+function FristPruefZeile({ befund: b, datum, waehlen }: { befund: FristBefund; datum: string; waehlen: (d: string) => void }) {
+  const zwei = [b.erste ? { wer: b.weg === "gegenlesen" ? "erste Lesung" : FRIST_WEG_NAME[b.weg], datum: b.erste.datum, zitat: b.erste.zitat } : null, b.zweite ? { wer: "zweite Lesung", datum: b.zweite.datum, zitat: b.zweite.zitat, hinweis: b.zweite.hinweis } : null].filter(Boolean) as Array<{ wer: string; datum: string; zitat: string; hinweis?: string }>;
+  const v = datum ? fristVorlauf(fristArtFuer(b, datum), datum, heuteOrt()) : null;
+  return <div className={`frist-pruefung ${b.rot ? "rot" : "gruen"}`} data-frist-pruefung={b.abgleich}>
+    {b.rot ? <strong className="frist-gegenlesen" data-frist-gegenlesen>Bitte gegenlesen: {b.abgleich === "abweichend" ? "die zwei Lesungen nennen verschiedene Tage" : b.abgleich === "nur-zweite" ? "nur die zweite Lesung findet hier eine Frist" : "die zweite Lesung findet hier keine Frist"} – tippe den richtigen Tag an oder trage ihn ein.</strong>
+      : <strong data-frist-einig>✓ Zwei unabhängige Lesungen nennen denselben Tag: {deutschesDatum(b.vorschlag!)}</strong>}
+    <ul className="frist-lesungen">{zwei.map((l) => <li key={l.wer}><span>{l.wer}: <b>{deutschesDatum(l.datum)}</b></span>{l.zitat && <q data-frist-zitat>{l.zitat.replace(/^„|“$/g, "")}</q>}{b.seite && l.wer === "zweite Lesung" ? <small> · Seite {b.seite}</small> : null}{l.hinweis && <small> · {l.hinweis}</small>}{b.rot && <button type="button" className="text-button" onClick={() => waehlen(l.datum)} data-frist-wahl={l.datum}>{deutschesDatum(l.datum)} nehmen</button>}</li>)}</ul>
+    {v && <small className="frist-vorlauf" data-frist-vorlauf>{v.text}</small>}
+  </div>;
+}
+
 function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments, records, relations, decisions, suggestedCaseId, fristVorgabe, onClose, onAnsehen, onDasselbe, onSave, onMehrere, onLoeschen }: {
   /** Punkt 3 (03.12.): Eingang aus der Warteschlange löschen – nur, wenn das Fenster aus dem Eingang geöffnet wurde. */
   onLoeschen?: () => void;
@@ -5392,21 +5443,25 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   useEffect(() => { const d = dialogRef.current; if (!d) return; d.scrollTop = 0; d.parentElement?.scrollTo?.({ top: 0 }); }, []);
   useEffect(() => { if (error) fehlerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [error]);
   // Erkannte Frist, Garantie und Aufgabe (Prüfbericht H3): angezeigt, angelegt wird nur Angehaktes – verknüpft mit dem Dokument.
+  // S4 (07.12.2026): jede Frist mit Textstelle, Weg und zweiter Lesung; weichen die Lesungen ab, steht kein Tag vor – der Nutzer wählt.
   const erkannt = useMemo(() => {
     const funde = erkenneFristen(textHint);
-    const zeilen: Array<{ key: string; art: "Frist" | "Garantie" | "Aufgabe"; recordType: "deadline" | "task"; datum: string; ausschnitt: string }> = [];
+    const zeilen: Array<{ key: string; art: "Frist" | "Garantie" | "Aufgabe"; recordType: "deadline" | "task"; datum: string; ausschnitt: string; befund?: FristBefund | null }> = [];
     const garantie = funde.find((f) => f.art === "garantie");
     const frist = funde.find((f) => f.art === "frist");
-    if (frist || fristVorgabe) zeilen.push({ key: "frist", art: "Frist", recordType: "deadline", datum: frist?.datum || fristVorgabe?.datum || "", ausschnitt: frist?.ausschnitt || "" });
+    const erste = frist?.datum ? { datum: frist.datum, zitat: frist.ausschnitt } : fristVorgabe?.datum ? { datum: fristVorgabe.datum, zitat: "" } : null;
+    const befund = textHint.trim() || erste ? fristenLesen(textHint, erste, frist?.datum ? "kern" : "app", heuteOrt()) : null;
+    if (befund || frist || fristVorgabe) zeilen.push({ key: "frist", art: "Frist", recordType: "deadline", datum: befund ? befund.vorschlag || "" : frist?.datum || fristVorgabe?.datum || "", ausschnitt: befund?.zitat || frist?.ausschnitt || "", befund });
     if (garantie) zeilen.push({ key: "garantie", art: "Garantie", recordType: "deadline", datum: garantie.datum || "", ausschnitt: garantie.ausschnitt });
-    if (erkenneAufgabe(textHint)) zeilen.push({ key: "aufgabe", art: "Aufgabe", recordType: "task", datum: frist?.datum || fristVorgabe?.datum || "", ausschnitt: "" });
+    if (erkenneAufgabe(textHint)) zeilen.push({ key: "aufgabe", art: "Aufgabe", recordType: "task", datum: befund?.vorschlag || frist?.datum || fristVorgabe?.datum || "", ausschnitt: "" });
     return zeilen;
   }, [textHint, fristVorgabe]);
   const [fristWahl, setFristWahl] = useState<Record<string, { an?: boolean; title?: string; datum?: string }>>((): Record<string, { an?: boolean; title?: string; datum?: string }> => fristVorgabe?.angehakt ? { frist: { an: true } } : {});
   const fristZeile = (z: (typeof erkannt)[number]) => {
     const w = fristWahl[z.key] || {};
     const name = titel.trim() || plan?.title || "Unterlage";
-    return { ...z, an: Boolean(w.an), title: w.title ?? (z.art === "Garantie" ? `Garantie endet: ${name}` : z.art === "Aufgabe" ? `Erledigen: ${name}` : `Frist: ${name}`), datum: w.datum ?? z.datum };
+    const standard = z.art === "Garantie" ? `Garantie endet: ${name}` : z.art === "Aufgabe" ? `Erledigen: ${name}` : z.befund && z.befund.art !== "zahlung" && z.befund.art !== "allgemein" ? fristTitel(z.befund.art, name) : `Frist: ${name}`;
+    return { ...z, an: Boolean(w.an), title: w.title ?? standard, datum: w.datum ?? z.datum };
   };
   const setFrist = (key: string, teil: { an?: boolean; title?: string; datum?: string }) => setFristWahl((alt) => ({ ...alt, [key]: { ...alt[key], ...teil } }));
   const fristRef = useRef<HTMLElement>(null);
@@ -5468,7 +5523,13 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     // Titel und kurzer Textauszug für die Suche – auch bei Gesundheit (keine Abdeckung in der App, Klaus 30.11.; Brief 2026-12-08 Punkt 17).
     try { await onSave(file, { category: category || "Sonstiges", documentDate: String(form.get("documentDate") || "") || null, notes: [userNotes, kleinNotiz, intakeNotes].filter(Boolean).join(" · ") || null, allowDuplicate, assignmentLinks, newCaseTitle: newCaseTitle.trim() || undefined, rejectedContext, resolveOpenPointEventId: resolveOpenPointEventId || undefined,
       titel: titel.trim() || null, textAuszug: textHint.slice(0, TEXTAUSZUG_MAX) || null,
-      fristen: fristen.map((z) => ({ recordType: z.recordType, title: z.title.trim(), dueAt: z.datum })) }); if (entwurfSchluessel) PRUEF_ENTWUERFE.delete(entwurfSchluessel); }
+      // angehakt mit Textstelle vor Augen = bestätigt (S4); Erinnerung mit Vorlauf und Postweg
+      fristen: fristen.map((z) => { const b = z.befund; if (!b) return { recordType: z.recordType, title: z.title.trim(), dueAt: z.datum };
+        const v = fristVorlauf(fristArtFuer(b, z.datum), z.datum, heuteOrt());
+        return { recordType: z.recordType, title: z.title.trim(), dueAt: z.datum, reminderAt: v.erinnerungAm < z.datum ? v.erinnerungAm : null, fristPruefung: fristPruefung(b, "bestaetigt", new Date().toISOString(), z.datum) }; })
+        // S4 (keine Frist übersehen): eine gelesene, aber nicht angehakte Frist bleibt als „erkannt – bitte bestätigen“ sichtbar
+        .concat(erkannt.filter((z) => z.befund && !fristZeile(z).an && z.befund.frueherer >= heuteOrt()).map((z) => { const b = z.befund!, art = fristArtFuer(b, b.frueherer);
+          return { recordType: "deadline" as const, title: fristTitel(art, titel.trim() || plan?.title || file.name), dueAt: b.frueherer, reminderAt: fristVorlauf(art, b.frueherer, heuteOrt()).erinnerungAm, fristPruefung: fristPruefung(b, "erkannt", new Date().toISOString(), b.frueherer) }; })) }); if (entwurfSchluessel) PRUEF_ENTWUERFE.delete(entwurfSchluessel); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Lokales Speichern nicht möglich."); setSubmitting(false); }
   };
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div ref={dialogRef} className="modal intake-modal" role="dialog" aria-modal="true" aria-labelledby="upload-title"><div className="modal-head"><div><span className="badge success">Gemeinsamer Dokumenteneingang</span><span className="ui-heading-help"><h2 id="upload-title">Neue Unterlage prüfen und lokal ablegen</h2><InfoPopover label="Neue Unterlage prüfen und lokal ablegen erklären" text={UI_HELP["Neue Unterlage prüfen und lokal ablegen"]}/></span></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div><form onSubmit={submit}>
@@ -5506,7 +5567,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     {file && <section className="context-suggestion" data-kontext>{(() => { const v = contextSuggestions[0]; const gewaehlt = selectedCaseId ? String((records.find((record) => record.id === selectedCaseId)?.data as { title?: string } | undefined)?.title || selectedCaseId) : "";
       return <><div><span className="eyebrow dark">{v ? "Möglicher vorhandener Zusammenhang" : "Zu einem Vorgang zuordnen (freiwillig)"}</span><h3 data-kontext-stand={selectedCaseId ? "verknuepft" : "offen"}>{selectedCaseId ? <>Wird verknüpft mit „{gewaehlt}“.</> : v ? <>Dieses Dokument passt vielleicht zu „{v.caseLabel}“ – noch nicht verknüpft.</> : <>Noch keinem Vorgang zugeordnet.</>}</h3><p>{v ? "Verknüpft wird erst nach „Verknüpfen“ oder deiner Auswahl. Die Datensätze werden nur verknüpft und nicht zusammengeführt." : records.some((record) => record.recordType === "case") ? "Wähle einen vorhandenen Vorgang oder lege bewusst einen neuen an – oder lass es offen." : "Freiwillig: Die Unterlage wird auch ohne Vorgang gespeichert."}</p>{v && <details><summary>Warum vorgeschlagen?</summary><ul>{v.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></details>}</div><div className="context-suggestion-actions">{v && <button type="button" className="button primary" data-kontext-verknuepfen onClick={() => { waehle(selectedCaseId || v.caseId); setNewCaseTitle(""); setRejectedContext(undefined); }}>Verknüpfen</button>}{records.some((record) => record.recordType === "case") ? <label><span>{v ? "Anderen Vorgang wählen" : "Vorgang wählen"}</span><select data-kontext-vorgang value={selectedCaseId} onChange={(event) => { waehle(event.target.value); setNewCaseTitle(""); setRejectedContext(undefined); }}><option value="">Noch nicht verknüpfen</option>{records.filter((record) => record.recordType === "case").map((record) => ({ id: record.id, title: String((record.data as { title?: string }).title || record.id) })).sort((a, b) => a.title.localeCompare(b.title, "de")).map((record) => <option value={record.id} key={record.id}>{record.title}</option>)}</select></label> : <p className="kontext-ohne-vorgang" data-kontext-ohne-vorgang><strong>Noch kein Vorgang angelegt.</strong> Ein Vorgang bündelt Unterlagen zu einer Sache, z. B. „Nebenkosten 2026“ oder „Autokauf“. Darunter kannst du einen anlegen – oder es offen lassen.</p>}<label><span>Neuen Vorgang nur bewusst anlegen</span><VoiceInput value={newCaseTitle} onValueChange={(spokenValue) => { setNewCaseTitle(spokenValue); waehle(""); setRejectedContext(undefined); }} placeholder="Bezeichnung des neuen Vorgangs" speechLabel="Neuer Vorgang"/></label>{v && <button type="button" className="button secondary" onClick={() => { waehle(""); setNewCaseTitle(""); setRejectedContext(v); }}>Nicht verknüpfen</button>}</div>{v && v.openPointEventIds.length > 0 && <label className="check-row context-open-point"><input type="checkbox" checked={resolveOpenPointEventId === v.openPointEventIds[0]} onChange={(event) => setResolveOpenPointEventId(event.target.checked ? v.openPointEventIds[0] : "")}/><span><strong>Offener Punkt möglicherweise geklärt</strong><small>Erst nach dieser Bestätigung wird der ausgewählte Rückfrage als erledigt markiert.</small></span></label>}</>; })()}</section>}
     <div className="form-grid intake-date-row">{file && <label><span>Titel</span><input data-intake-titel value={titel} onChange={(event) => { setTitelHand(true); setTitel(event.target.value); }} placeholder="Wie soll die Unterlage heißen?"/></label>}<label><span>Dokumentdatum, falls bekannt</span><div className="dictation-field"><DatumFeld name="documentDate" value={documentDate} onChange={(event) => setDocumentDate(event.target.value)}/><DictationButton value="" onChange={chooseSpokenDate} label="Dokumentdatum" append={false}/></div></label></div>
-    {file && erkannt.length > 0 && <section className="intake-fristen" ref={fristRef} data-intake-fristen aria-label="Im Text erkannt"><strong>Im Text erkannt – angelegt wird nur, was du anhakst</strong>{erkannt.map(fristZeile).map((z) => <div className={`intake-frist${z.an ? " an" : ""}`} key={z.key} data-intake-frist={z.key}><label className="check-row"><input type="checkbox" checked={z.an} onChange={(event) => setFrist(z.key, { an: event.target.checked })} data-intake-frist-an={z.key}/><span><strong>{z.art} anlegen</strong><small>{z.ausschnitt ? `„${z.ausschnitt}“` : z.datum ? `Datum ${deutschesDatum(z.datum)}` : "Datum bitte eintragen"} · wird mit diesem Dokument verknüpft</small></span></label>{z.an && <div className="form-grid"><label><span>Bezeichnung</span><input value={z.title} onChange={(event) => setFrist(z.key, { title: event.target.value })} data-intake-frist-titel={z.key}/></label><label><span>{z.art === "Garantie" ? "Garantie endet am" : "Fällig am"}</span><DatumFeld value={z.datum} onChange={(event) => setFrist(z.key, { datum: event.target.value })} data-intake-frist-datum={z.key}/></label></div>}</div>)}</section>}
+    {file && erkannt.length > 0 && <section className="intake-fristen" ref={fristRef} data-intake-fristen aria-label="Im Text erkannt"><strong>Im Text erkannt – angehakt gilt die Frist als bestätigt; ohne Haken bleibt sie als „erkannt – bitte bestätigen“ sichtbar</strong>{erkannt.map(fristZeile).map((z) => <div className={`intake-frist${z.an ? " an" : ""}`} key={z.key} data-intake-frist={z.key}><label className="check-row"><input type="checkbox" checked={z.an} onChange={(event) => setFrist(z.key, { an: event.target.checked })} data-intake-frist-an={z.key}/><span><strong>{z.art} anlegen</strong><small>{z.befund ? `${FRIST_ART_NAME[z.befund.art]} · gelesen von: ${FRIST_WEG_NAME[z.befund.weg]}` : z.ausschnitt ? `„${z.ausschnitt}“` : z.datum ? `Datum ${deutschesDatum(z.datum)}` : "Datum bitte eintragen"} · wird mit diesem Dokument verknüpft</small></span></label>{z.befund && <FristPruefZeile befund={z.befund} datum={z.datum} waehlen={(d) => setFrist(z.key, { an: true, datum: d })}/>}{z.an && <div className="form-grid"><label><span>Bezeichnung</span><input value={z.title} onChange={(event) => setFrist(z.key, { title: event.target.value })} data-intake-frist-titel={z.key}/></label><label><span>{z.art === "Garantie" ? "Garantie endet am" : "Fällig am"}</span><DatumFeld value={z.datum} onChange={(event) => setFrist(z.key, { datum: event.target.value })} data-intake-frist-datum={z.key}/></label></div>}</div>)}</section>}
     <label><span>Kurzer Hinweis, optional</span><div className="dictation-field"><textarea name="notes" rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Zum Beispiel: Antwort auf meine Anfrage vom 02.10.2026"/><DictationButton value={notes} onChange={setNotes} label="Hinweistext"/></div></label>{dictationHint && <div className="dictation-hint" aria-live="polite"><Mic size={16}/>{dictationHint}</div>}{error && <div ref={fehlerRef} className="form-error">{error}</div>}
     <p className="fine-print">Originaldateien werden nicht automatisch verschoben, umbenannt, gelöscht oder überschrieben. Das Dokument wird erst durch deinen Speicherbefehl in den freigegebenen Tresor übernommen.</p>
     <div className="modal-actions">{onLoeschen && file === initialFile && <button type="button" className="button secondary gefahr pruef-loeschen" data-pruef-loeschen onClick={onLoeschen}><Trash2 size={15} aria-hidden="true"/>Löschen</button>}<button type="button" className="button secondary" onClick={onClose}>Abbrechen</button><button type="submit" className="button primary" data-pruef-speichern data-fehlt={!file || zuGross || kleinLaeuft ? "ja" : undefined} disabled={submitting}>{submitting ? "Wird lokal gespeichert …" : "Geprüft lokal speichern"}</button></div>

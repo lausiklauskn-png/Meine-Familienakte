@@ -6,6 +6,8 @@ import { erkenneDokumentDatum, erkenneFristen, type CentralIntakeQueueItem } fro
 import { buildDocumentIntakePlan, type DocumentIntakeSource, type IntakeDocumentReference } from "../lib/document-intake";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { TEXTAUSZUG_MAX } from "./local-vault";
+import { fristenLesen, fristenOhneBlick, heuteOrt, type FristBefund, type FristPruefung } from "../lib/fristen-sicher";
+export { heuteOrt };
 
 export const quelleName = (source: DocumentIntakeSource) => source === "camera-scan" ? "Foto oder Scan" : source === "onedrive-inbox" ? "OneDrive-Familienordner" : source === "local-inbox" ? "Lokaler Eingangsordner" : source === "drag-drop" ? "Hineingezogen" : "Dateiauswahl";
 
@@ -36,16 +38,26 @@ export function sammelLage(item: CentralIntakeQueueItem, grenzeBytes: number): S
   return { ablegbar: true, sicher: true, grund: null };
 }
 
-/** Erkannte Frist mit Datum (für das Kästchen „Frist anlegen“ in der Zeile); ohne Datum wird nichts geraten. */
-export function sammelFrist(item: CentralIntakeQueueItem): string | null {
+/**
+ * Erkannte Frist (für das Kästchen „Frist anlegen“ in der Zeile) mit zweiter Lesung (Bausitzung S4). Bei Abweichung steht der
+ * frühere Tag da und `rot` ist gesetzt – angehakt wird sie dann nur als „erkannt – bitte bestätigen“ angelegt.
+ */
+export function sammelFristBefund(item: CentralIntakeQueueItem): FristBefund | null {
   const a = item.analysis; if (!a) return null;
-  return erkenneFristen(`${a.title} ${a.contentHint}`).find((f) => f.art === "frist" && f.datum)?.datum || null;
+  const text = `${a.title} ${a.contentHint}`;
+  const erste = erkenneFristen(text).find((f) => f.art === "frist" && f.datum);
+  return fristenLesen(text, erste?.datum ? { datum: erste.datum, zitat: erste.ausschnitt } : null, "kern", heuteOrt());
+}
+/** Tag der erkannten Frist; ohne Datum wird nichts geraten. */
+export function sammelFrist(item: CentralIntakeQueueItem): string | null {
+  const b = sammelFristBefund(item);
+  return b ? b.vorschlag || b.frueherer : null;
 }
 
 export type SammelDaten = {
   category: string; documentDate: string | null; notes: string | null; assignmentLinks: [];
   titel: string | null; textAuszug: string | null;
-  fristen: Array<{ recordType: "deadline"; title: string; dueAt: string }>;
+  fristen: Array<{ recordType: "deadline"; title: string; dueAt: string; reminderAt?: string; fristPruefung?: FristPruefung }>;
 };
 
 /** Briefkopf lesen wie der Prüfdialog (briefkopf.js aus Workflow PDF); Fehler ändern nichts, es wird nichts geraten. */
@@ -71,12 +83,18 @@ export function sammelDaten(input: {
   const category = plan.category || "Sonstiges";
   const notes = [`FaWoGa: ${plan.lifeArea}`, `Dokumentart: ${plan.documentType}`, `Datenschutz: ${plan.privacyClass}`, `Eingang: ${quelleName(item.source)}`, "Intelligenter Vorschlag übernommen (Sammelbestätigung)", briefZeile(brief)].filter(Boolean).join(" · ");
   const datum = brief?.datum || erkenneDokumentDatum(text) || null;
-  const frist = input.fristAnlegen ? erkenneFristen(text).find((f) => f.art === "frist" && f.datum) : undefined;
+  // Angehakt = gewollt; bestätigt gilt sie nur, wenn beide Lesungen übereinstimmen, sonst „erkannt – bitte bestätigen“ (S4).
+  const erste = input.fristAnlegen ? erkenneFristen(text).find((f) => f.art === "frist" && f.datum) : undefined;
+  const titelFrist = `Frist: ${plan.title.trim() || item.file.name}`;
+  const fristen = input.fristAnlegen
+    ? fristenOhneBlick(text, erste?.datum ? [{ title: titelFrist, dueAt: erste.datum, zitat: erste.ausschnitt }] : [], "kern", plan.title.trim() || item.file.name, { heute: heuteOrt(), jetzt: new Date().toISOString(), angehakt: true })
+      .map((f) => ({ recordType: "deadline" as const, ...f }))
+    : [];
   return {
     category, documentDate: datum, notes, assignmentLinks: [],
     // Brief 2026-12-08 Punkt 17: keine Abdeckung in der App (Klaus 30.11.) – auch Gesundheit trägt Titel und Auszug, sonst zeigt die Bibliothek den Dateinamen.
     titel: plan.title.trim() || null,
     textAuszug: text.slice(0, TEXTAUSZUG_MAX) || null,
-    fristen: frist?.datum ? [{ recordType: "deadline", title: `Frist: ${plan.title.trim() || item.file.name}`, dueAt: frist.datum }] : [],
+    fristen,
   };
 }
