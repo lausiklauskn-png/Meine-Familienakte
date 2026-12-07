@@ -1,0 +1,18 @@
+{
+  "version": "2.28.105",
+  "source": "0906dbc",
+  "recordedUtc": "2026-12-07T20:05:00Z",
+  "freigabe": "Klaus 07.12.2026 über die Hauptsitzung (Nachzug pb-mail freigegeben) und in der Bausitzung: „#311 auch gleich zusammenführen und ausgeben“, „Marktplatz für 2.28.105 auch gleich ausgeben“.",
+  "inhalt": "E-Mail im Handyformat: pb-mail-Klon auf Private Brain Pro 1.0.72 (PR #309: Ebenen Ordner → Mails → Mail, ein Zurück, Vollbild, einklappbare Ordner); Fassung und CI-Zeitgrenze 75 min (PR #311). Sonst gleich 2.28.104.",
+  "releases": [
+    { "tag": "android-v2.28.105", "run": 47901704765, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.105", "run": 47901707307, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.105", "run": 47905818459, "zweck": "Pro-Marktplatz" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.105.apk", "bytes": 84632832, "sha256": "bdd3108bd2f6443ce7f50128e1f4e760d97fff00f0ea7e2d37c5706cb4b8bea5", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.105 @ 0906dbc" },
+    { "name": "Familienakte-Windows-2.28.105-x64-setup.exe", "bytes": 97688192, "sha256": "426494f31e5c6c47d08be33391de6174b2d8c7b032ed6c29c4a6b9af031f7755", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS" }
+  ],
+  "ci": "PR #311 zusammengeführt auf Klaus' Wort, während „Prüfung bei jedem PR“ zum neuen Kopf (nur ci.yml geändert) noch eingereiht war; derselbe Code war auf main 2d22a27 geprüft grün, Android/Windows-Prüfbau auf #311 grün; der Lauf zu 1683a6a endete an der 60-min-Grenze ohne Rot (4943 grün).",
+  "geraet": "nicht am Gerät geprüft"
+}
