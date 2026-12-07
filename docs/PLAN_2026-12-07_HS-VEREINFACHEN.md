@@ -78,3 +78,7 @@ abhaken, Fassung **2.28.105**, Ausgabe nur auf Klaus' Wort.
 - Mechanisches (S3, S5) mit Sonnet; Entwurf/Abwägung (S1, S2, S4) mit Opus.
 - Keine vollen UI-Läufe lokal; die CI im PR prüft alles einmal. Vorschauen nur für S1 (Bereiche erweiterbar) und S6.
 - HS fragt die Sitzungen nur über ihren Abschlussbrief/PR ab, kein Mitlesen der Abläufe.
+
+### Ausgangswerte der Sortier-Proben auf main (07.12.2026, vor Welle 1)
+`run-organizer-uebernahme-tests` 13 · `run-ki-sortieren-eingang-tests` 38 · `run-document-intake-tests` grün · `run-uebergabe-vorschlaege-tests` 21 ·
+`check:herkunft` grün · UI `organizer-uebernahme` 7 · `ki-sortieren-eingang` 7 · `pro-organizer` 2 · `pro-uebergabe` 9 · `eingang-pruefung` 16 – alle 0 rot.
