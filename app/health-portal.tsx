@@ -77,6 +77,7 @@ import { copyLocalDocumentToPro } from "./local-vault";
 import { eingangDatei } from "./eingang-ablage";
 import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten } from "./file-viewer";
 import { dateiTeilen, dateiOeffnenNativ, teilenText } from "./teilen";
+import { dateiDrucken, druckerEinrichten, druckerEinrichtenMoeglich, DRUCKER_HILFE } from "./drucken";
 import { lazy, Suspense } from "react";
 import { PracticalAcceptance, StoredUserAcceptance } from "./practical-acceptance";
 // E1: große Teilansichten werden erst beim Öffnen geladen (eigene Dateien im Build).
@@ -105,7 +106,7 @@ import { zurKarte, zurStelle } from "./ablaufbild";
 import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-teil";
 import { NotizFensterHost, NotizKnopf } from "./notiz-knopf";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
-import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
+import { AblegenKnopf, ABLEGEN_OEFFNEN, STAPEL_OEFFNEN } from "./ablegen-knopf";
 import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte, klappOffen, klappSetzen } from "./klapp-karte";
 import { NACH_ORDNEN, ordnenEinrichten, useReihe } from "./ordnen";
@@ -302,7 +303,7 @@ const topNavigation: Array<{
       ...(istExpertenModus() ? [{ id: "inventory" as const, label: "Bestand prüfen", detail: "Ausgewählte Test-, PC- oder OneDrive-Ordner kontrolliert analysieren" }] : []),
       { id: "inbox", label: "Eingang", detail: "PDF, Word, Fotos, Scans und E-Mails gemeinsam prüfen" },
       { id: "workflowpdf", label: "Workflow PDF", detail: "Scannen, zuschneiden, Felder setzen, ausfüllen, prüfen, PDF ausgeben" },
-      { id: "stapel", label: "Stapel scannen", detail: "Viele Fotos/Scans auf einmal gerade ziehen – „Einordnen“ legt sie in den Eingang (geprüft wird nur dort)" },
+      // S3 (07.12.2026): „Stapel scannen“ ist kein eigener Menüpunkt mehr; die Seite bleibt über „Ablegen › Fotografieren › Mehrere Seiten“ erreichbar.
       { id: "security", label: "Tresor & Backup", detail: "Speicherort, Sicherung, Export und Übergabe einer Unterlage" },
       { id: "sources", label: "Unterlagen & Quellen", detail: "Kerndokumente und Beweiswert" },
       { id: "directory", label: "Gesamtes Verzeichnis", detail: "Alle Bereiche: vollständige Navigationsstruktur" },
@@ -837,7 +838,9 @@ function HealthPortalContent() {
     // Eine Meldung je Prüfung (issue): „Gespeichert“ ersetzt danach „noch nichts gespeichert“ statt sich darunter zu stapeln (M10).
     reportActivity({ kind: "info", issue: "eingang-pruefung", text: file ? "1 Unterlage zur Zuordnungsprüfung geöffnet. Es wurde noch nichts gespeichert." : "Dokumenteneingang geöffnet. Bitte eine Datei auswählen; es wurde noch nichts gespeichert." });
   };
-  const openLocalUpload = () => beginLocalUpload(null, "file-picker", false);
+  // S3 (07.12.2026): „Unterlage hinzufügen / Neue Unterlage“ öffnet überall denselben Ablegen-Dialog wie der Kopf-Knopf.
+  useEffect(() => { const auf = () => { setStapelNeu(null); go("stapel"); }; window.addEventListener(STAPEL_OEFFNEN, auf); return () => window.removeEventListener(STAPEL_OEFFNEN, auf); }); // eslint-disable-line react-hooks/exhaustive-deps
+  const openLocalUpload = () => { window.dispatchEvent(new Event(ABLEGEN_OEFFNEN)); };
   // Knopf „Ablegen“ im Kopf (2.28.39): Fotos, Dateien oder ein ganzer Ordner gehen in den Eingang zur Prüfung.
   const ablegenAusKopf = (files: File[], quelle: DocumentIntakeSource, wahl: "foto" | "dateien" | "ordner") => {
     go("inbox");
@@ -1771,6 +1774,17 @@ function HealthPortalContent() {
       const t = teilenText(r, local.originalName); if (t) setNotice({ kind: r === "geteilt" ? "success" : "info", text: t });
     } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Datei konnte nicht geteilt werden." }); }
   };
+  // S3 (07.12.2026): „Drucken“ an der Unterlage – PDF/Bild gehen an den Druckdialog des Systems.
+  const druckeDokument = async (id: string) => {
+    const local = localDocuments.find((item) => item.id === id);
+    if (!local || !vaultHandle) { setNotice({ kind: "error", text: "Bitte den zugehörigen Tresor verbinden." }); return; }
+    try {
+      const file = await readLocalDocumentFile(vaultHandle, id);
+      const r = await dateiDrucken(new File([file], local.originalName, { type: file.type || local.mimeType }));
+      if (r === "nicht-druckbar") setNotice({ kind: "info", text: "Diesen Dateityp kann die Akte nicht direkt drucken (PDF und Fotos gehen). Öffne ihn mit „Öffnen mit“ oder „Teilen“." });
+      else if (r === "fehler") setNotice({ kind: "error", text: "Drucken ging nicht. Unter Einstellungen › Drucker lässt sich ein Drucker einrichten." });
+    } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Datei konnte nicht gedruckt werden." }); }
+  };
   // „An KI“ (Klaus 14.11.): Originale aus der Akte ins Pseudo-Fenster – sie bleiben auf dem Gerät, hinaus geht nur die Fassung.
   const anKiDokumente = async (ids: string[]) => {
     if (!vaultHandle) { setNotice({ kind: "error", text: "Bitte den zugehörigen Tresor verbinden." }); return; }
@@ -1900,7 +1914,7 @@ function HealthPortalContent() {
               { id: "schrift", wort: "Schrift", knoten: <SchriftKnopf/> },
               { id: "post", wort: "Post", knoten: <button type="button" className="icon-button brief-knopf" onClick={() => postfachZeigen(false)} title="Postfach – E-Mails lesen und schreiben" aria-label="Postfach öffnen" data-postfach-knopf><Mail size={18}/><span className="kopf-wort" aria-hidden="true">Post</span></button> },
               { id: "netz", wort: "Netz", knoten: <NetzSchalter/> },
-              { id: "ablegen", wort: "Ablegen", knoten: <AblegenKnopf onDateien={(files, quelle, wahl) => ablegenAusKopf(files, quelle, wahl)}/> },
+              { id: "ablegen", wort: "Ablegen", knoten: <AblegenKnopf onDateien={(files, quelle, wahl) => ablegenAusKopf(files, quelle, wahl)} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}/> },
               { id: "erinnerung", wort: "Erinnerung", knoten: <NotizKnopf/> },
               { id: "kalender", wort: "Kalender", knoten: <button type="button" className="icon-button kalender-knopf-schalter" onClick={() => go("reminders", undefined, kalenderZiel())} title="Mein Kalender" aria-label="Mein Kalender" data-mein-kalender-knopf><CalendarDays size={18}/><span className="kopf-wort" aria-hidden="true">Kalender</span></button> },
               { id: "discovery", wort: "Discovery", knoten: <DiscoveryKnopf/> },
@@ -1980,7 +1994,7 @@ function HealthPortalContent() {
         {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} navigation={navigation}
           documents={cockpitDocuments(documents, localDocuments)} records={familyRecords} relations={familyRelations}
           initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query}
-          onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
+          onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onDrucken={druckeDokument} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
           fillStates={fillStates} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onOpenDocument={openDocument} onGo={go} onUpload={openLocalUpload} onUnlink={unlinkContext} onChange={changeContextLink}
           lokaleIds={new Set(localDocuments.filter((d) => !d.aussortiert).map((d) => d.id))} aussortiert={localDocuments.filter((d) => d.aussortiert)}
           bereichsWahl={[...new Set([...categories, ...localDocuments.map((d) => d.category)])].sort((a, b) => a.localeCompare(b, "de"))}
@@ -4253,10 +4267,11 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
   return <FileText aria-hidden="true"/>;
 }
 
-function DocumentLibraryCard({ item, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onOpen, onArea, onType, onDate, onReference }: {
+function DocumentLibraryCard({ item, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
   /** Stufe H: Datei an eine andere App geben (Mail, Messenger, Dateien); nicht bei geschützten Gesundheitsunterlagen. */
   onTeilen?: () => Promise<void>;
+  onDrucken?: () => Promise<void>;
   fill?: FillState;
   onFill?: () => void;
   onWfpdf?: () => void;
@@ -4283,12 +4298,19 @@ function DocumentLibraryCard({ item, fill, onFill, onWfpdf, onPro, onUebergabe, 
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
       {onPro && <ProDokumentKnopf onUebernehmen={onPro}/>}
       {onTeilen && !item.protectedHealth && <TeilenKnopf onTeilen={onTeilen}/>}
+      {onDrucken && !item.protectedHealth && <DruckKnopf onDrucken={onDrucken}/>}
       {onUebergabe && !item.sensitive && <ProUebergabeKnopf onSenden={onUebergabe}/>}
       {fill && (fill.marke || fill.fuellbar) && <div className="af-karte" data-af-karte>{fill.fuellbar && onWfpdf && !item.sensitive && <button type="button" className="button secondary compact-button" onClick={onWfpdf} data-wfpdf-oeffnen><FileText size={15}/> In Workflow PDF öffnen</button>}{fill.marke && <span className={`badge af-marke af-marke-${fill.stand}`} data-af-marke>{fill.marke}</span>}{fill.fuellbar && onFill && <button type="button" className="button secondary compact-button" onClick={onFill} data-af-oeffnen><PenLine size={15}/> Ausfüllen</button>}</div>}
       {item.references.length > 0 && <div className="library-reference-list" aria-label="Verknüpfte Datensätze">{item.references.slice(0, 4).map((reference) => <button key={`${reference.type}-${reference.id}`} onClick={() => onReference(reference)}><span>{recordTypeDefinitions[reference.type].label}</span><strong>{reference.label}</strong></button>)}</div>}
     </div>
     <button className="library-card-open" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight/></button>
   </article>;
+}
+
+/** S3: „Drucken“ an der Unterlage – öffnet den Druckdialog des Systems; gedruckt wird erst dort nach deiner Bestätigung. */
+function DruckKnopf({ onDrucken }: { onDrucken: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return <button type="button" className="button secondary compact-button" disabled={busy} data-dokument-drucken onClick={() => { setBusy(true); void onDrucken().finally(() => setBusy(false)); }}><Printer size={15}/> {busy ? "Wird geöffnet …" : "Drucken"}</button>;
 }
 
 /** Stufe H: „Teilen“ an der Unterlage – gibt die Datei an eine andere App (Android-Teilen-Fenster, Web Share, sonst Download). */
@@ -4332,7 +4354,7 @@ function aussortierText(r: AussortierErgebnis, zurueck: boolean) {
   ].filter(Boolean).join(" ");
 }
 
-function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onKi, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel }: {
+function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onKi, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel }: {
   navigation: PortalNavigation;
   /** Nur Dokumente im eigenen Tresor sind für Sammelaktionen wählbar. */
   lokaleIds?: Set<string>;
@@ -4346,6 +4368,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   onPro?: (id: string) => Promise<void>;
   onUebergabe?: (id: string, ziel: ProZiel) => Promise<void>;
   onTeilen?: (id: string) => Promise<void>;
+  onDrucken?: (id: string) => Promise<void>;
   /** „An KI“: Unterlagen ins Pseudo-Fenster (nur Dokumente im eigenen Tresor). */
   onKi?: (ids: string[]) => void;
   proKandidaten?: Set<string>;
@@ -4433,7 +4456,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} karte={card(item)}/>;
   // 2.28.97 (Klaus 03.12.): nur noch Zeilen wie in der Privaten Akte – die Kartenansicht ist weg; das Auge klappt die Angaben auf.
   const liste = (eintraege: DocumentLibraryItem[], mitWahl = false) => <section className="library-zeilen" data-bibliothek-ansicht="zeilen">{eintraege.map((item) => zeile(item, mitWahl))}</section>;
-  const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
+  const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Cockpit, Vorgänge und „Was gibt’s Neues?“."/>
     <section className="library-toolbar card"><div className="library-suche-block"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => { setQuery(value); setView("all"); }} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()}><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></section>
     {selected && <section className="library-selected"><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}
@@ -4558,12 +4581,26 @@ function SecurityCenter({ aktenHandle, onDokumente, onProChange, proDestination 
   </>;
 }
 
+/** S3 (07.12.2026): Kasten „Drucker“ – wie Drucker angeschlossen werden und der Sprung in die Druckeinstellungen des Systems. */
+function DruckerKarte() {
+  const [meldung, setMeldung] = useState("");
+  const geht = druckerEinrichtenMoeglich();
+  const los = async () => { setMeldung((await druckerEinrichten()) ? "" : "Die Druckeinstellungen ließen sich nicht öffnen. Öffne sie am Gerät selbst (Android: Einstellungen › Verbundene Geräte › Drucken; Windows: Drucker & Scanner)."); };
+  return <section className="card drucker-karte" data-drucker-karte>
+    <span className="ui-heading-help"><h2>Drucker</h2><InfoPopover label="Drucker erklären" text={DRUCKER_HILFE}/></span>
+    <p>Gedruckt wird über dein Gerät: USB, WLAN/Netzwerk oder Bluetooth. Android nimmt Drucker über Druckdienste wie Mopria oder die App des Herstellers auf, Windows über „Drucker &amp; Scanner“. Danach erscheint der Drucker beim Drucken von Seiten und Unterlagen.</p>
+    <div className="button-row">{geht ? <button type="button" className="button secondary" onClick={() => void los()} data-drucker-einrichten><Printer size={17}/> Drucker einrichten</button> : <p className="fine-print" data-drucker-ohne>Hier im Browser öffnet sich das Druckfenster deines Geräts erst beim Drucken; dort wählst du den Drucker. Einrichten kannst du ihn in den Systemeinstellungen.</p>}</div>
+    {meldung && <p className="sync-message warning" role="status">{meldung}</p>}
+  </section>;
+}
+
 /** Sicherung einfach (Klaus 04.12.2026): was nicht zum Sichern gehört, steht hier – Bedeutungssuche, Spracherkennung, KI-Modelle/Ablage,
  *  Profile für die Maske und unter „Pro-Apps“ Zusammenarbeit, Pro-Eingang, Gemerkter Ausgang, Zielbestätigung, Gerätetransport. */
 function Einstellungen({ aktenHandle, onMeaningOpen, onEingang, maskeProfileKarte = null }: { aktenHandle: FileSystemDirectoryHandle | null; onMeaningOpen: (section: SectionId, targetId?: string) => void; onEingang?: () => void; maskeProfileKarte?: ReactNode }) {
-  return <><PageTitle icon={<Settings/>} title="Einstellungen" text="Spracherkennung, Bedeutungssuche, Maske und die Zusammenarbeit mit den Pro-Apps."/>
+  return <><PageTitle icon={<Settings/>} title="Einstellungen" text="Spracherkennung, Bedeutungssuche, Drucker, Maske und die Zusammenarbeit mit den Pro-Apps."/>
     <SpracherkennungKarte/>
     <PrivateMeaningPanel handle={aktenHandle} onOpen={onMeaningOpen}/>
+    <DruckerKarte/>
     {maskeProfileKarte}
     <h2 className="einstellungen-gruppe" data-einstellungen-pro-apps>Pro-Apps</h2>
     <ProTresorAnschluss aktenHandle={aktenHandle} teil="proapps"/>

@@ -88,6 +88,16 @@ fn fa_ordner_zeigen(pfad: String) -> Result<(), String> {
     { Err("OPEN_UNSUPPORTED".into()) }
 }
 
+/// „Drucker einrichten“ (Einstellungen › Drucker): öffnet genau die Windows-Seite „Drucker & Scanner“ (`ms-settings:printers`);
+/// keine Eingabe von außen, keine andere Adresse.
+#[tauri::command]
+fn fa_drucker_einrichten() -> Result<(), String> {
+    #[cfg(windows)]
+    { std::process::Command::new("cmd").args(["/C", "start", "", "ms-settings:printers"]).spawn().map_err(|_| "OPEN_FAILED".to_string())?; Ok(()) }
+    #[cfg(not(windows))]
+    { Err("OPEN_UNSUPPORTED".into()) }
+}
+
 /// „Auf Updates prüfen“ (Versionszeile): Feed von family-projekt.de, nur mit gültiger Unterschrift, nur eine neuere Fassung.
 #[tauri::command]
 async fn fa_update_pruefen(state: tauri::State<'_, Geprueft>) -> Result<Value, String> {
@@ -141,7 +151,7 @@ fn main() {
         .manage(modelle::ModelState::default())
         .manage(kalender::KalenderState::default())
         .manage(Startdateien(Mutex::new(dateiargumente(&std::env::args().collect::<Vec<_>>()))))
-        .invoke_handler(tauri::generate_handler![fa_diktat, fa_diktat_abbrechen, fa_plattform, fa_startdateien, fa_adresse_oeffnen, fa_ordner_zeigen, fa_update_pruefen, fa_update_installieren, fa_setup_angaben, pro_tresor::fa_pro_tresor, modelle::fa_modelle, kalender::fa_kalender])
+        .invoke_handler(tauri::generate_handler![fa_diktat, fa_diktat_abbrechen, fa_plattform, fa_startdateien, fa_adresse_oeffnen, fa_ordner_zeigen, fa_drucker_einrichten, fa_update_pruefen, fa_update_installieren, fa_setup_angaben, pro_tresor::fa_pro_tresor, modelle::fa_modelle, kalender::fa_kalender])
         .setup(|app| {
             // An unavailable optional model route does not disable the family app.
             // ModelState reports this and refuses downloads until it is available.
