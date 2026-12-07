@@ -13,3 +13,39 @@ Weg: Startseite › Dokumente › Eingang („noch nicht abgelegt“).
    (mindestens dreimal, gleiche Größe) – Doppelte im Eingang? · Übernommenes bleibt unbegrenzt in der Eingangsliste stehen.
 
 Proben dazu: Eingang-Zeile „Übernommen“ hat Löschen; „Zum Dokument“ zeigt genau diese Unterlage (Gegenprobe: alter Stand rot).
+
+# Teil 2 – Sicherung und Tresor (Klaus 07.12.2026, sechs Bilder: Private Akte 0.9.38, Familienakte 2.28.101, Dateien-App „Extreme SSD“)
+
+Aus den Bildern gelesen (Hauptsitzung); Punkte mit „vermutet“ zuerst nachstellen.
+
+**Private Akte**
+4. **Altes Datum im Namen des Notfallblatts – Klaus hatte recht.** Als Speicher für die Sicherung war der alte Backup-Ordner
+   `Privatakte_Backup_2026-12-03_10-59-09` gewählt. Das Notfallblatt heißt nach dem gewählten Ordner (`Notfallblatt_${r.name}.txt`,
+   `app.js` `sich-blatt`, `kopie.einrichten` in `src/tresor.ts`) – also mit „2026-12-03“, obwohl am 07.12. angelegt. Soll: Name mit dem
+   heutigen Datum, nicht mit dem Ordnernamen.
+5. **Ein alter Backup-Ordner lässt sich als Speicher wählen.** Danach liegen im Ordner vom 03.12. neue Ordner `Private-Akte-Backup`,
+   `Familienakte_Backup`, `Familienakte_Vollsicherung_…` und eine Datei von heute – Backup im Backup. Soll: Ordner, die selbst ein Backup
+   sind (`Privatakte_Backup_…`, `Familienakte_Vollsicherung_…`), abweisen oder eine Ebene höher gehen.
+6. **Ordner heißen in der Privaten Akte „Familienakte_…“** (vermutet: die Sicherung der Akte nimmt den festen Ordnernamen des Klons).
+   Für Klaus nicht zu unterscheiden, was zu welcher App gehört. Prüfen und in der Akte einheitlich `Private-Akte-Backup` nehmen.
+7. **Darstellung „Tresor & Sicherung“ kaputt, wenn das ⓘ offen ist:** der Text hinter ⓘ („Neuer Ort: ein anderer Datenträger …“) steht in der
+   Beschriftungs-Spalte, die Werte daneben („in der App auf diesem Gerät · 14 Unterlagen“, „Private-Akte-Kopie“) laufen Buchstabe für
+   Buchstabe senkrecht, die Knöpfe rutschen aus dem Fenster. Mit geschlossenem ⓘ stimmt die Karte.
+8. **Rote Meldung „Sicherung auf ‚Private-Akte-Kopie‘ nicht gelungen: … nicht erreichbar“** – laut 0.9.37 soll „nicht eingesteckt“ nur ein
+   Hinweis sein (rot erst nach 7 Tagen). Prüfen, ob die 7 Tage um waren oder die Regel nicht greift; die SSD war zu der Zeit vermutlich
+   eingesteckt (Freigabe verloren?). Der Name „Private-Akte-Kopie“ ist das alte Wort (heute „Sicherung“/„Auto-Backup“).
+9. **„Anderen Speicher wählen“ verlangt ein neues Passwort (zweimal)** und erzeugt ein neues Notfallblatt – für Klaus überraschend
+   (ein Wechsel des Ortes, kein neues Geheimnis). Prüfen, ob der Wechsel mit dem vorhandenen Passwort/Schlüssel gehen kann.
+
+**Familienakte**
+10. **„Fehlgeschlagen: Auto-Backup nach ‚Backup FamAkte‘ ging nicht“ ohne Grund** – die Meldung nennt nicht, warum (nicht erreichbar?
+    Freigabe? gleicher Datenträger?). Der Ordner liegt auf der „Extreme SSD“, die laut Dateien-App eine Minute später da war. Grund in die
+    Meldung; prüfen, ob die Android-Freigabe des Ordners verloren ging (beide Apps meldeten denselben Fehler am selben Tag).
+11. **Zwei verschiedene Pro-Tresor-Orte:** Familienakte zeigt „SD/USB (3039-3234)/Meine Familienakte“, Private Akte „SD/USB/Family_Projekt_de“.
+    Klaus: „war nur eine Zuordnung“, er arbeitet noch daran – trotzdem prüfen, ob die Familienakte einen Ordner ohne Tresor-Kennung als
+    Tresor annimmt und warum die Anzeige des Ortes in beiden Apps verschieden aussieht.
+12. **„Gemerkter Ausgang: data_Röntgen_Schulter.pdf → Workflow PDF Pro: weitergegeben – Zielbestätigung offen“** bleibt stehen, Knopf
+    „Zielbestätigung prüfen“ grau (Tresor gesperrt). Kein Weg, den Eintrag zu schließen.
+13. **Im Ordner „Backup FamAkte“ liegen sechs `Familienakte_Vollsicherung_…`** nebeneinander, dazu zwei gleichnamige
+    `Notfallblatt_Backup FamAkte…` vom 03.12. – prüfen, ob das Auto-Backup dort wirklich nur eine behält (oder ob es einzelne Backups sind),
+    und ob Notfallblätter gleichen Namens einander überschreiben oder verwechselt werden können (Name ohne Datum).
