@@ -1,6 +1,6 @@
 /** E-Mail in der Akte (Klaus 30.11.2026): das Postfach von Private Brain Pro – Konten, Ordner, Liste, Lesen, Schreiben mit KI,
  *  Anhänge – unverändert aus public/apps/pb-mail/ (Pin, tools/pbmail-nachziehen.mjs), immer im Vollbild über der App.
- *  Die Akte bleibt der einzige Speicher: „In die Akte“ legt Mail und Anhänge als .eml in den Eingang; gelesene Mails bleiben
+ *  Die Akte bleibt der einzige Speicher: „An Familienakte“ legt Mail und Anhänge (je Datei, akte-ablegen) in den Eingang; gelesene Mails bleiben
  *  beim Anbieter. Nur in der Android-App (dort gibt es die Mail-Technik ProMail); Schließen, Esc und Android-Zurück schließen. */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

@@ -60,9 +60,14 @@ Es gilt das Protokoll von Private Brain Pro (dort `docs/ARBEITSTISCH.md`, `asset
 Bereich) und Mail-Herkunft (`vorschlag.mail` aus `herkunft`); nichts wird ungefragt abgelegt. Im Eingang (`app/central-intake-center.tsx`): Marke „aus Private Brain“, Zeile
 „aus Mail von …“ mit „Mail öffnen ›“ (`mailOeffnen` → Postfach-Rahmen mit `#pb-mail=<JSON a,f,v,u,m>`, `rueckwegAnker`; aus `rueckweg` wird nur der Anker gelesen), Filter
 „Nur aus Private Brain Pro (n)“. Über den Pro-Tresor wie bisher je Datei eine Übergabe; die Begleitdatei darf je Eintrag `titel`, `datum`, `herkunft` tragen (`lib/uebergabe-vorschlaege.ts`).
-Was die Akte annimmt: `docs/BRIEF_PRIVATE-BRAIN-PRO_2026-12-07_ANNAHME-FORMAT.md`. Proben `run-akte-annahme-tests` 6, `run-uebergabe-vorschlaege-tests` 21 (1 neu), UI `akte-annahme` 8.
-**Offen:** das Postfach im Rahmen sendet die Nachrichten erst nach `tools/pbmail-nachziehen.mjs --stand <Commit>` (Hauptsitzung nennt den main-Commit); geprüft mit Nachrichten in
-der Form von Private Brain; Rückweg an der abgelegten Unterlage nur als Text in der Notiz. Am Gerät ungeprüft.
+Was die Akte annimmt: `docs/BRIEF_PRIVATE-BRAIN-PRO_2026-12-07_ANNAHME-FORMAT.md`. Proben `run-akte-annahme-tests` 6, `run-uebergabe-vorschlaege-tests` 21 (1 neu), UI `akte-annahme` 10.
+**Mail-Teil nachgezogen (07.12.2026):** `public/apps/pb-mail/` @ Private Brain Pro `8e01226` (main, 1.0.71, Arbeitstisch); `tools/pbmail-nachziehen.mjs` nimmt jetzt `assets/akte.js`,
+`assets/akte-mail.js`, `assets/arbeitstisch.css` mit; `pb-mail/index.html` lädt beide Skripte vor `live-mail.js`. Im Postfach heißt der Knopf wie in Private Brain **„An Familienakte“**
+(die Brücke benennt nicht mehr um): an der offenen Mail das Fenster mit den Anhängen einzeln (PDF/Dokumente an, Logos aus, „Mail selbst als Unterlage“), in der Liste still je Mail;
+„Mail öffnen ›“ öffnet die Mail über `#pb-mail=` (`PBAkte.rueckwegOeffnen`). Meldet sich die Akte nicht, bleibt der alte Weg (.eml über `fa-pbmail-eingang`). Mit dem Stand kamen acht
+Java-Dateien von Private Brain Pro dazu (u. a. `ProSicherungPlugin`, `FremdeOrte`; die Akte lässt weiter nur `ProMailPlugin`/`ProLinksPlugin` zu). Proben UI `akte-annahme` 10 (2 neu mit dem
+echten Fenster; Gegenprobe ohne die Skripte 3 rot), `postfach` 5, `pro-verbund`, `email-wege`, `claude-mail`, `claude-post`, `mail-ansicht`, `check:herkunft`, `check:android` 28 grün; Gradle nur CI.
+**Grenzen:** `orteMelden` (Freigaben der Akte an Private Brain) läuft hier ins Leere, weil `ProVault` in der Akte nicht zugelassen ist; Rückweg an der abgelegten Unterlage nur als Text in der Notiz. Am Gerät ungeprüft.
 
 **Ein Eingabefenster am Kalender (Klaus 04.12.2026, über die Hauptsitzung; Fassung **2.28.99** mit „Ein Arbeitsplatz“ (#297), PR #299; **veröffentlicht 04.12. Android, Windows, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.99.json`, nicht erneut auslösen; nächste 2.28.100**; Brief für die Private Akte `docs/BRIEF_SITZUNG_2026-12-04_KALENDER-EINGABE-PRIVATE-AKTE.md`):**
 Glocke (Kopf), Buch (Kopf, Mein Kalender) und Notizen (Mein Kalender) öffnen DASSELBE Fenster (`NotizFensterHost` in `app/notiz-knopf.tsx`, einmal an der

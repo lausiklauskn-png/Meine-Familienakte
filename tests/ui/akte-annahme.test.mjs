@@ -2,7 +2,8 @@
 // (dort docs/ARBEITSTISCH.md, assets/akte.js): auf `akte-bereit` antwortet die Akte mit `akte-hallo` (Kennung, Name, Bereiche, Orte);
 // `akte-ablegen` (eine Mail, Anhänge als File-Objekte mit derselben `herkunft`) wird je Datei ein eigener Eingang mit Vorschlag und
 // Herkunft „aus Mail von …“, Antwort `akte-abgelegt` { id, ok, text }; „Mail öffnen ›“ öffnet den Rahmen mit `#pb-mail=…`.
-// Die Seite im Rahmen ist das Postfach mit Pin; die Nachrichten stellt die Probe so, wie Private Brain sie sendet (bis zum Nachzug).
+// Die Seite im Rahmen ist das Postfach mit Pin (seit 07.12.2026 mit assets/akte.js und akte-mail.js von Private Brain Pro @ 8e01226):
+// erst mit dessen eigenem Fenster „An Familienakte“ (Anhänge einzeln), danach mit von Hand gestellten Nachrichten (Grenzfälle).
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { startApp, launchBrowser, DESKTOP, ready, step, soll, fail, summary, collectErrors } from "./_harness.mjs";
 
@@ -41,6 +42,32 @@ try {
   await page.waitForFunction(() => document.querySelector("[data-postfach-frame]")?.contentWindow?.__akte);
   const eingang = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { try { const q = r.result.transaction("eingang").objectStore("eingang").getAll(); q.onsuccess = () => ok(q.result.map((x) => ({ name: x.file?.name, v: x.uebergabeVorschlag || null }))); } catch { ok([]); } }; r.onerror = () => ok([]); }));
 
+  await step("Die Skripte von Private Brain im Rahmen kennen die Akte: Handschlag angekommen, Ziel „Familienakte“ über den Rahmen", async () => {
+    await rahmen().waitForFunction(() => window.PBAkte?.imRahmen() === true && window.PBArbeitstischMail);
+    const z = await rahmen().evaluate(() => ({ ziel: window.PBAkte.ziel(), marke: document.documentElement.dataset.pbAkte, bereiche: window.PBAkte.bereiche().length }));
+    return soll(z.ziel.akte === "familienakte" && z.ziel.weg === "rahmen" && z.ziel.name === "Familienakte" && z.marke === "familienakte" && z.bereiche >= 5, z);
+  });
+  await step("Fenster „An Familienakte“ von Private Brain: Rechnung (PDF) an, Logo aus, Mail selbst aus; ein Tipp legt genau den Anhang als eigenen Eingang mit Herkunft der Mail ab", async () => {
+    await rahmen().evaluate(() => {
+      const b64 = (t) => btoa(t);
+      void window.PBArbeitstischMail.fenster({ mail: { from: "Hausverwaltung Nord <verwaltung@beispiel.invalid>", subject: "Nebenkosten 2025", date: "2026-11-20T09:00:00Z", text: "Anbei die Abrechnung.", messageId: "<nk2025@beispiel.invalid>",
+        sourceBase64: b64("From: verwaltung@beispiel.invalid\r\nSubject: Nebenkosten 2025\r\n\r\nAnbei die Abrechnung."),
+        attachments: [{ name: "Nebenkosten-2025.pdf", type: "application/pdf", data: b64("%PDF-1.4 Nebenkostenabrechnung 2025 Nachzahlung 120 Euro") }, { name: "logo.png", type: "image/png", data: b64("kleines Bild") }] },
+        at: { account: "11111111-1111-4111-8111-111111111111", folder: "INBOX", validity: "123", uid: 9, messageId: "<nk2025@beispiel.invalid>" } });
+    });
+    const d = rahmen().locator("[data-akte-fenster]"); await d.locator("[data-akte-senden]").waitFor();
+    const titel = await d.locator("h2").innerText(), knopf = await d.locator("[data-akte-senden]").innerText();
+    const haken = await d.locator("[data-akte-teil]").evaluateAll((l) => l.map((x) => [x.dataset.akteTeil, x.querySelector("input[type=checkbox]").checked, x.querySelector("strong").textContent]));
+    await d.locator("[data-akte-senden]").click();
+    await d.locator("[data-akte-ergebnis]").waitFor({ timeout: 30000 });
+    const erg = await d.locator("[data-akte-ergebnis]").getAttribute("data-akte-ergebnis");
+    let e = []; for (let i = 0; i < 40 && !e.some((x) => x.name === "Nebenkosten-2025.pdf"); i++) { await page.waitForTimeout(300); e = await eingang(); }
+    const nk = e.find((x) => x.name === "Nebenkosten-2025.pdf");
+    await d.locator("button", { hasText: "Schließen" }).click();
+    return soll(titel === "An Familienakte" && knopf === "1 Unterlage an Familienakte" && JSON.stringify(haken.map((h) => h[1])) === "[true,false,false]" && erg === "ok"
+      && nk?.v?.quelle === "Private Brain Pro" && nk.v.mail?.messageId === "<nk2025@beispiel.invalid>" && nk.v.mail.uid === "9" && /Hausverwaltung Nord/.test(nk.v.hinweis || "") && !e.some((x) => /logo\.png|Nebenkosten 2025\.eml/.test(x.name || "")),
+      { titel, knopf, haken, erg, nk: nk && { v: nk.v }, namen: e.map((x) => x.name) });
+  });
   await step("Auf `akte-bereit` antwortet die Akte mit `akte-hallo`: Kennung „familienakte“, Name, Bereiche, Orte", async () => {
     await rahmen().evaluate(() => { window.__akte.length = 0; window.parent.postMessage({ typ: "akte-bereit", app: "private-brain", protokoll: 1 }, location.origin); });
     await rahmen().waitForFunction(() => window.__akte.some((m) => m.typ === "akte-hallo"));
@@ -74,7 +101,7 @@ try {
     return soll(a.ok === false && a.id === "paket-2" && (await eingang()).length === vorher, { a });
   });
   await page.locator("[data-postfach-schliessen]").click();
-  await step("Im Eingang: Marke „aus Private Brain“, Herkunft „aus Mail von Stadtwerke, …“ und der Filter „Nur aus Private Brain Pro (2)“", async () => {
+  await step("Im Eingang: Marke „aus Private Brain“, Herkunft „aus Mail von Stadtwerke, …“ und der Filter „Nur aus Private Brain Pro (3)“", async () => {
     await page.locator("[data-eingang-brain]").first().waitFor();
     const marken = await page.locator("[data-eingang-brain]").count();
     const herkunft = (await page.locator("[data-eingang-herkunft]").first().innerText()).replace(/\s+/g, " ");
@@ -83,7 +110,7 @@ try {
     await page.locator("[data-eingang-zeile]", { hasText: "Anderes" }).waitFor();
     const alle = await page.locator("[data-eingang-zeile]").count();
     await filter.click(); const nur = await page.locator("[data-eingang-zeile]").count(); await filter.click();
-    return soll(marken === 2 && /aus Mail von Stadtwerke, \d\d\.11\.2026 · „Abschlag“/.test(herkunft) && /Nur aus Private Brain Pro \(2\)/.test(wort) && alle === 3 && nur === 2, { marken, herkunft, wort, alle, nur });
+    return soll(marken === 3 && /aus Mail von Stadtwerke, \d\d\.11\.2026 · „Abschlag“/.test(herkunft) && /Nur aus Private Brain Pro \(3\)/.test(wort) && alle === 4 && nur === 3, { marken, herkunft, wort, alle, nur });
   });
   await step("„Mail öffnen ›“ öffnet den Rahmen mit dem Anker von Private Brain (`#pb-mail={a,f,v,u,m}`, UID als Zahl) auf der eigenen Postfach-Seite", async () => {
     await page.locator("[data-mail-oeffnen]").first().click();

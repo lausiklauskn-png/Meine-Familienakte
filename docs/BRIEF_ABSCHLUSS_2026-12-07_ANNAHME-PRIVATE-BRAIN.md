@@ -19,21 +19,30 @@ keine Fassung erhöht (vergibt die Hauptsitzung).
 - `run-akte-annahme-tests` 6 (neu, mit Gegenprobe: unbrauchbare Pakete abgewiesen), `run-uebergabe-vorschlaege-tests` 21 (1 neu).
 - UI `akte-annahme` 8 (neu; Gegenprobe: Paket ohne Datei → `ok: false`, nichts im Eingang; gegen main alle Schritte rot, weil die Akte nicht antwortet).
 
+## Nachzug des Mail-Teils (07.12.2026, Fassung 2.28.103)
+
+- `public/apps/pb-mail/` @ Private Brain Pro `8e01226` (main, 1.0.71). `tools/pbmail-nachziehen.mjs` nimmt `assets/akte.js`, `assets/akte-mail.js`,
+  `assets/arbeitstisch.css` mit; `pb-mail/index.html` lädt beide Skripte vor `live-mail.js`.
+- Der Knopf im Postfach heißt „An Familienakte“ (die Brücke benennt nicht mehr um). An der offenen Mail: Fenster mit den Anhängen einzeln.
+  In der Liste: still je Mail. Meldet sich die Akte nicht, bleibt der alte Weg (.eml in den Eingang).
+- Proben: UI `akte-annahme` 10 (2 neu mit dem echten Fenster von Private Brain; Gegenprobe ohne die beiden Skripte 3 rot), `postfach` 5,
+  `pro-verbund`, `email-wege`, `claude-mail`, `claude-post`, `mail-ansicht`, `pro-uebergabe`, `check:herkunft`, `check:android` 28, `npm run build` grün.
+
 ## Offen
 
-- pb-mail-Nachzug (`tools/pbmail-nachziehen.mjs --stand <Commit>`), sobald die Hauptsitzung den main-Commit von Private Brain Pro nennt.
-- Das Postfach im Rahmen sendet die Nachrichten erst nach dem Nachzug; geprüft ist mit Nachrichten in der Form von Private Brain.
+- Mit dem Stand kamen acht Java-Dateien von Private Brain Pro dazu; Gradle läuft nur in der CI.
+- `orteMelden` (Freigaben der Akte an Private Brain) läuft hier ins Leere: `ProVault` ist in der Akte nicht zugelassen.
 - Rückweg an der abgelegten Unterlage nur als Text in der Notiz; Zusammenführen der Rückwege bei gleichem Anhang aus mehreren Mails fehlt.
-- Am Gerät ungeprüft.
+- „Mail öffnen ›“ mit echtem Postfach und alles Übrige am Gerät ungeprüft.
 
 ## Stundennachweis
 
-07.12.2026, Nebensitzung F: Lesen der Briefe, Bau, Proben – rund 2 Stunden.
+07.12.2026, Nebensitzung F: Lesen der Briefe, Bau, Proben – rund 2 Stunden; Nachzug und Proben rund 1 Stunde.
 
 ## Startauftrag
 
 ```
-Lies CLAUDE.md und docs/BRIEF_PRIVATE-BRAIN-PRO_2026-12-07_ANNAHME-FORMAT.md. Sobald Private Brain Pro die Arbeitstisch-Arbeit auf main hat:
-node tools/pbmail-nachziehen.mjs --quelle ../Privat-Brain-Pro --stand <Commit>, dann npm run check:herkunft, UI postfach, akte-annahme,
-pro-verbund, email-wege. Prüfen: „An Familienakte“ sendet akte-ablegen mit Anhängen einzeln, „Mail öffnen ›“ zeigt die Mail.
+Lies CLAUDE.md (Abschnitt „Annahme aus Private Brain Pro“). Am Tablet mit 2.28.103 prüfen: Postfach › Mail mit Anhängen › „An Familienakte“
+(PDF an, Logo aus) › Eingang zeigt je Anhang eine Zeile „aus Private Brain“ › „Mail öffnen ›“ zeigt genau diese Mail. Was nicht stimmt,
+als Befund mit Bild festhalten; nichts ausgeben ohne Klaus' Wort.
 ```
