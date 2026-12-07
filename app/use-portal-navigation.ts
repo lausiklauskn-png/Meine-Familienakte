@@ -9,7 +9,8 @@ export type PortalView = {
   section: SectionId;
   targetId: string | null;
   query: string;
-  library: { area: string; query: string };
+  /** art/person: Filter aus Regal, Unterpunkt oder Menü (Plan HS 07.12.2026, S1 Teil B). */
+  library: { area: string; query: string; art?: string; person?: string };
 };
 type Visit = { view: PortalView; x: number; y: number; ui: Record<string, unknown> };
 type Marker = { session: string; index: number };
@@ -113,7 +114,7 @@ export function usePortalNavigation(sections: Record<SectionId, string>) {
     };
   }, [view, revision]);
 
-  const navigate = useCallback((section: SectionId, targetId: string | null = null, library = { area: "", query: "" }, zusatz: NavigationsZusatz = {}) => {
+  const navigate = useCallback((section: SectionId, targetId: string | null = null, library: PortalView["library"] = { area: "", query: "" }, zusatz: NavigationsZusatz = {}) => {
     const next: PortalView = { section, targetId, query: "", library };
     const current = visits.current[index.current];
     const ziel = zusatz.ziel ?? (targetId ? zielFuerKennung(section, targetId) : null);

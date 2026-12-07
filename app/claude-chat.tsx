@@ -102,7 +102,9 @@ function insFeld(el: HTMLTextAreaElement | HTMLInputElement, text: string) {
 }
 
 const KEIN_EINGANG: PostEingang[] = [];
-export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, eingang = KEIN_EINGANG, postFach, mailEntwurf, offen = null, inWorkflowPdf, mailInAkte, onProfil, klein = false, onGross, onNotice, onClose, wegweiser }: {
+export default function ClaudeChat({ seite, documents, records, profil, basic, zielFeld, readDocument, schreiber, eingang = KEIN_EINGANG, postFach, mailEntwurf, offen = null, inWorkflowPdf, mailInAkte, onProfil, klein = false, onGross, onNotice, onClose, wegweiser, vorgabe = "" }: {
+  /** Plan HS 07.12.2026 (S1): Text, mit dem die Frage beginnt (z. B. „Vorgang … klären“ aus dem Cockpit). */
+  vorgabe?: string;
   seite: string; documents: LocalDocument[]; records: FamilyRecordUnion[]; profil: MaskeProfil; basic: boolean;
   /** Orte der App zur getippten Frage (Entwurf Punkt 6). */
   wegweiser?: Wegweiser;
@@ -142,7 +144,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
   const [freigaben, setFreigaben] = useState<string[]>(() => freigabenLesen());
   const [bilder, setBilder] = useState<BildZurFrage[]>([]);
   const [offenAus, setOffenAus] = useState<string | null>(null);
-  const [frage, setFrage] = useState("");
+  const [frage, setFrage] = useState(vorgabe);
   const [beitraege, setBeitraege] = useState<Beitrag[]>([]);
   const [laeuft, setLaeuft] = useState(false);
   const [rueckfrage, setRueckfrage] = useState<Rueckfrage | null>(null);

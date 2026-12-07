@@ -73,17 +73,7 @@ try {
     return soll(r.top >= 0 && r.top < 500 && r.h && r.markiert, r);
   });
 
-  await page.evaluate(() => scrollTo(0, 0));
-  await page.locator(".mobile-menu-button").click();
-  await page.locator(".main-navigation .nav-cluster > button").first().click();
-  await page.locator(".mega-menu button", { hasText: "Assistenzzentrale" }).first().click(); await page.waitForTimeout(400);
-  await step("A4: Kasten „A · Aus meiner Familienakte“ ragt nicht über den Rand", async () => {
-    await page.locator("textarea").first().fill("Reklamation Waschmaschine Fernwärmeversorgungsunternehmensabrechnung");
-    await page.locator("button", { hasText: "Familienakte prüfen und Vorschlag vorbereiten" }).click();
-    await page.locator(".evidence-card").first().waitFor({ timeout: 8000 });
-    const r = await page.evaluate(() => [...document.querySelectorAll(".evidence-card")].map((k) => ({ breit: k.scrollWidth - k.clientWidth, kinder: [...k.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > k.getBoundingClientRect().right + 1).length })));
-    return soll(r.length > 0 && r.every((k) => k.breit <= 1 && k.kinder === 0), r);
-  });
+  // Plan HS 07.12.2026 (S1): A4 (Kasten der Assistenz-Seite) entfällt mit der Seite.
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | "));
   await context.close();
 } finally { await browser.close(); await app.stop(); }

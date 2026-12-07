@@ -1,7 +1,7 @@
 // Datumsfenster (Klaus 2026-11-05): jedes Datumsfeld öffnet beim Antippen sofort das Auswahlfenster (showPicker), damit
 // niemand ein Datum tippen muss. showPicker wird hier gestellt und gezählt; das echte Fenster mit Jahreswahl zeichnet der
 // Browser selbst. Rückfall: wirft showPicker oder fehlt es, bleibt das Feld ohne Fehler tippbar.
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, footer, collectErrors } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, footer, collectErrors, zuSeite } from "./_harness.mjs";
 
 const zaehler = `
   window.__picker = [];
@@ -39,7 +39,7 @@ try {
   const bibliothek = await alleTippen();
   check(bibliothek.felder === 2 && bibliothek.aufrufe === 2, "Bibliothek „Alle ansehen“: Von und Bis öffnen das Fenster", `${bibliothek.aufrufe}/${bibliothek.felder}`);
 
-  await footer(page, "Was gibt’s Neues?");
+  await zuSeite(page, "changelog"); // seit S1 ohne Menüeintrag
   await page.locator(".news-filter select").selectOption("custom");
   const neues = await alleTippen();
   check(neues.felder === 2 && neues.aufrufe === 2, "„Was gibt’s Neues?“ eigener Zeitraum: Von und Bis öffnen das Fenster", `${neues.aufrufe}/${neues.felder}`);

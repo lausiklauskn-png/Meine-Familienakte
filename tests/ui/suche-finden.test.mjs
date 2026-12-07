@@ -106,37 +106,19 @@ try {
     const nachher = await page.locator("[data-bibliothek-zeile]").count();
     return soll(vorher === 50 && nachher === 65, { vorher, nachher });
   });
-  await step("„Unterlagen & Quellen“ zeigt in der eigenen Akte keine Beispiel-Kerndokumente", async () => {
+  // Plan HS 07.12.2026 (S1): „Unterlagen & Quellen“ ist kein Ort der App mehr.
+  await step("„Unterlagen & Quellen“ ist kein Ort mehr (Suche bietet die Seite nicht an)", async () => {
     await suchen(page, "Unterlagen & Quellen");
-    await page.locator(".search-results article", { has: page.locator("strong", { hasText: "Unterlagen & Quellen" }) }).first().locator("button").first().click();
-    await page.waitForSelector("[data-quellen-leer]");
-    const text = await page.locator("main").innerText();
-    return soll(!/Lindqvist|Kerndokumente \(Beispiel\)/.test(text), "Beispieldaten sichtbar");
+    return soll((await page.locator(".search-results article", { has: page.locator("strong", { hasText: /^Unterlagen & Quellen$/ }) }).count()) === 0, "Seite wird noch angeboten");
   });
   check(errors.length === 0, "eigene Akte: keine Seitenfehler", errors.join(" | "));
 
-  // B) Beispielfamilie: Assistenz und Kopfsuche liefern dieselben Einträge, deutsch und mit Datum
+  // B) Beispielfamilie: Treffer der Kopfsuche führen an die richtige Stelle
   const demo = await (await browser.newContext(DESKTOP)).newPage();
   demo.setDefaultTimeout(20000);
   const demoErrors = collectErrors(demo);
   await demo.goto(app.base, { waitUntil: "networkidle" }); await ready(demo);
-  const frage = "Wann ist der Vorsorgetermin von Ella?";
-  // Verglichen werden die Einträge der Akte (Aufgaben, Fristen, Vorgänge …); feste Beispielangaben und Dokumente nutzt die Assistenz nicht.
-  const kopf = (await suchen(demo, frage)).filter((x) => !["Bereiche der App", "Dokumente", "Diagnose", "Arzt/Praxis", "Schriftverkehr", "Leistung", "Arbeit", "Gesundheit"].includes(x.gruppe));
-  await step("Assistenz: deutsche Art, Datum bei „wann“, gleiche Einträge wie die Kopfsuche", async () => {
-    await demo.locator(".global-search input").fill("");
-    await demo.evaluate(() => window.scrollTo(0, 0));
-    await demo.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
-    await demo.locator(".mega-menu button", { hasText: "Assistenzzentrale" }).first().click();
-    await demo.locator("textarea").first().fill(frage);
-    await demo.locator("button", { hasText: "Familienakte prüfen und Vorschlag vorbereiten" }).click();
-    const antwort = await demo.locator("[data-assistenz-antwort]").innerText();
-    const fakten = await demo.locator(".evidence-card li").allInnerTexts();
-    const englisch = fakten.filter((f) => /^(task|person|event|deadline|contract|reminder)\b/.test(f));
-    const kopfTitel = kopf.filter((x) => x.art !== "Dokument").map((x) => x.titel);
-    const gleich = kopfTitel.every((titel) => fakten.some((f) => f.includes(titel)));
-    return soll(/\d{2}\.\d{2}\.\d{4}/.test(antwort) && englisch.length === 0 && kopfTitel.length > 0 && gleich, { antwort, fakten, kopfTitel });
-  });
+  // Plan HS 07.12.2026 (S1): die Assistenz-Seite entfällt; der Vergleich Assistenz ↔ Kopfsuche fällt weg (Fragen klärt ✦).
   await step("Frist aus der Suche führt nach „Fristen und Aufgaben“ an den Termin (nicht ins Cockpit)", async () => {
     await suchen(demo, "Kfz-Versicherung");
     await demo.locator(".search-results article[data-such-art=\"Frist\"]").first().locator("button").first().click();

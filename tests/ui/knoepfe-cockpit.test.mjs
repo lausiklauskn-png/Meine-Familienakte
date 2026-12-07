@@ -1,7 +1,7 @@
 // Cockpit, Fristen und Aufgaben, Tagebuch: Statuswechsel, Notiz, Verknüpfen/Lösen, Frist anlegen/erledigen/zurückstellen,
 // Entwurf prüfen/ergänzen/löschen, Memory bearbeiten/löschen, offene Punkte.
 import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, internetAn, footer } from "./_harness.mjs";
-import { speechStub, windowStub, aufraeumen } from "./_stubs.mjs";
+import { speechStub, windowStub, aufraeumen, schliesseDialoge } from "./_stubs.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -59,15 +59,18 @@ try {
     await ja(page);
     return (await page.locator("body").innerText()).includes("Notiz wurde nach deiner Bestätigung ergänzt");
   });
-  await step("Cockpit: Dossier-Knöpfe „Unterlage“, „Erinnerung“, „Assistenz“ führen weiter", async () => {
+  // Plan HS 07.12.2026 (S1): keine Seite „Assistenz“ mehr – „Vorgang klären“ öffnet ✦ mit dem Vorgang.
+  await step("Cockpit: Dossier-Knopf „Vorgang klären“ öffnet ✦ mit dem Vorgang", async () => {
     const d = page.locator("#cockpit-dossier");
     const n = await d.locator("button.button.secondary").count();
-    const assist = d.locator("button", { hasText: /Assistenz/ }).first();
-    if (!(await assist.count())) return `nur ${n} Dossier-Knöpfe, kein Assistenz-Knopf`;
-    await assist.click(); await page.waitForTimeout(300);
-    const ok = (await page.locator(".breadcrumb").innerText()).includes("Assistenz");
-    await footer(page, "Cockpit");
-    return ok;
+    const assist = d.locator("button", { hasText: /Vorgang klären/ }).first();
+    if (!(await assist.count())) return `nur ${n} Dossier-Knöpfe, kein „Vorgang klären“`;
+    await assist.click(); await page.waitForTimeout(400);
+    const feld = await page.locator("[data-ki-wunsch]").first().inputValue().catch(() => "");
+    const ok = (await page.locator(".ki-dialog").count()) > 0 && /^Vorgang „/.test(feld) && (await page.locator(".breadcrumb").innerText()).includes("Cockpit");
+    await schliesseDialoge(page);
+    await footer(page, "Cockpit"); // wie der frühere Schritt: frisches Cockpit für die nächsten Schritte
+    return ok ? feld.slice(0, 60) : false;
   });
   await step("Cockpit: Zusammenhangs-Vorschlag „Verknüpfen“ / „Nicht verknüpfen“", async () => {
     const r = page.locator("#context-review");

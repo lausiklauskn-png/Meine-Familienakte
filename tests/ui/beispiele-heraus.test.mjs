@@ -28,7 +28,7 @@ try {
   });
   await step("… auch Krankenkasse, Arbeit, Anträge, Anfragen", async () => {
     const r = [];
-    for (const [nav, e] of [[2, "Krankenkasse & Leistungen"], [2, "Arbeit & Arbeitgeber"], [2, "Anträge & Bescheide"], [0, "Korrespondenz"]]) {
+    for (const [nav, e] of [[2, "Krankenkasse & Leistungen"], [2, "Arbeit & Arbeitgeber"], [2, "Anträge & Bescheide"], [0, "Anfragen & Antworten"]]) {
       await openMenu(page, nav, e); await page.waitForTimeout(300);
       const text = await page.locator("main").evaluate((m) => { const c = m.cloneNode(true); c.querySelectorAll("[data-ohne-beispiele]").forEach((x) => x.remove()); return c.innerText; });
       r.push([e, await page.locator("[data-ohne-beispiele]").count(), /Beispielfall|Beispielkontakt|Brille|Ella|Mattis|\(Beispiel\)/.test(text)]);

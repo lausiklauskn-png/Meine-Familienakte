@@ -88,7 +88,7 @@ public final class FamilyNavigationProductTest {
     @Test public void backReturnsThroughViewsAndStaysOpenAtBeginning()throws Exception{
         FamilyDemoFixture.allowNotifications();
         try(ActivityScenario<MainActivity> app=ActivityScenario.launch(MainActivity.class)){
-            until(app,"typeof window.familienakteZurueck==='function'&&!!document.querySelector('.footer-directory')");
+            until(app,"typeof window.familienakteZurueck==='function'&&!!document.querySelector('.main-navigation .nav-cluster > button')");
             focus(app);
             // Android/WebView guards history traversal before the first trusted
             // input. A real tap must precede a programmatically prepared route.
@@ -100,9 +100,9 @@ public final class FamilyNavigationProductTest {
             }
             until(app,"navigator.userActivation.hasBeenActive");
             String initial=eval(app,"location.href");
-            eval(app,"window.__backMemory='ERFUNDENE-PROBE-017';[...document.querySelectorAll('.footer-directory button')].find(b=>b.textContent.trim()==='Dokumentenbibliothek').click();true");
+            eval(app,"window.__backMemory='ERFUNDENE-PROBE-017';true");eval(app,FamilyDemoFixture.menue("Dokumente","Dokumentenbibliothek"));
             until(app,"location.hash==='#documents'");
-            eval(app,"[...document.querySelectorAll('.footer-directory button')].find(b=>b.textContent.trim()==='Hilfe').click();true");
+            eval(app,FamilyDemoFixture.menue("Hilfe","Hilfe & erste Schritte"));
             until(app,"location.hash==='#help'");zurueckBis(app,"location.hash==='#documents'");
             zurueckBis(app,"location.href==="+initial);
             for(int i=0;i<10;i++)back();

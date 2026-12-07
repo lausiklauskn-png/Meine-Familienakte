@@ -92,7 +92,7 @@ try {
     return soll(sichtbar && imMehr === 0, { sichtbar, imMehr });
   });
   await step("„Beheben“ in der Meldung – von einer anderen Seite aus: springt zur Karte, hebt den nächsten Knopf hervor und sagt, was zu tun ist", async () => {
-    await page.locator(".footer-directory button").filter({ hasNotText: /Tresor|Einstellungen/ }).first().click(); await page.waitForTimeout(400);
+    await footer(page, "Cockpit"); // seit Plan HS 07.12.2026 (S1) ohne Fuß
     const weg = await karte.count();
     await page.locator(".global-activity-row [data-meldung-knopf]").first().click();
     await karte.locator("[data-sicherung-beheben]").waitFor({ timeout: 10000 });

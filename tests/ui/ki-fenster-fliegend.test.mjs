@@ -158,7 +158,7 @@ try {
     soll(Math.abs(wieder.x - rand.x) <= 2 && Math.abs(wieder.y - rand.y) <= 2, { rand, wieder });
     await fab.click(); await dlg.waitFor(); return "Tipp öffnet weiter";
   });
-  await step("Immer oben: Knopf und Fenster liegen über Vollbild-Rahmen (Postfach) und über jedem anderen Dialog (Klaus 01.12., Gerätetest)", async () => {
+  await step("Immer oben: Knopf über Vollbild-Rahmen (Postfach), weicht offenen Fenstern aus (07.12.); das ✦-Fenster liegt über allem (Klaus 01.12., Gerätetest)", async () => {
     // Gemessen wird mit den echten Ebenen der Akte: je eine Fläche mit der Klasse des Rahmens bzw. Dialogs über die ganze Seite gelegt,
     // dann gefragt, was an der Stelle von Knopf und Fensterkopf oben liegt. Selbst-Riegel: die Fläche deckt die Seite wirklich zu.
     const EBENEN = ["pro-verbund-rahmen", "af-backdrop", "file-viewer-backdrop", "page-dialog-backdrop", "intake-choice-backdrop", "modal-backdrop"];
@@ -172,7 +172,7 @@ try {
         // Riegel: irgendwo abseits von Knopf und Fenster liegt die Fläche oben (sonst mäße die Zeile nichts).
         let deckt = false;
         for (const [px, py] of [[6, 6], [innerWidth / 2, 6], [6, innerHeight / 2], [innerWidth - 6, 6]]) { const e = document.elementFromPoint(px, py); if (e === d) deckt = true; }
-        aus.push({ k, oben: Boolean(oben && (oben === ziel || ziel.contains(oben))), deckt });
+        aus.push({ k, oben: Boolean(oben && (oben === ziel || ziel.contains(oben))), deckt, weicht: getComputedStyle(ziel).display === "none" });
         d.remove();
       }
       return aus;
@@ -181,7 +181,9 @@ try {
     const amBody = async (sel) => page.evaluate((s2) => { const e = document.querySelector(s2); return Boolean(e && (e.parentElement === document.body || e.closest(".modal-backdrop")?.parentElement === document.body)); }, sel);
     const knopf = await messen(".ki-fab");
     soll(knopf.every((e) => e.deckt), `Riegel: Fläche deckt nicht ${JSON.stringify(knopf.filter((e) => !e.deckt))}`);
-    soll(knopf.every((e) => e.oben), `Knopf verdeckt von ${knopf.filter((e) => !e.oben).map((e) => e.k).join(", ")}`);
+    // Gerätetest 07.12.2026 abends (Klaus, Bild 8; HS an S1): bei einem offenen Fenster (modal-backdrop) verdeckt ✦ keine Eingaben –
+    // der Knopf weicht aus (ist ausgeblendet). Über Vollbild-Rahmen (Postfach, Vorschau, Ausfüllen) bleibt er oben wie bisher.
+    soll(knopf.every((e) => e.k === "modal-backdrop" ? e.weicht && !e.oben : e.oben), `Knopf: ${JSON.stringify(knopf.filter((e) => e.k === "modal-backdrop" ? !e.weicht : !e.oben))}`);
     soll(await amBody(".ki-fab"), "Knopf hängt nicht am <body>");
     if (!(await dlg.isVisible())) { await fab.click(); await dlg.waitFor(); }
     const fenster = await messen("[data-ki-weg] .modal-head");
