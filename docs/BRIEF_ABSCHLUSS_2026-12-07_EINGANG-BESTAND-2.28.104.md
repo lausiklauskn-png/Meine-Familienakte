@@ -55,11 +55,15 @@ Alles am Tablet/Handy: Löschen/„nicht mehr in der Akte“ mit Klaus' echten a
 | 14:20–14:40 | Punkte 10–13 |
 | 14:40–15:00 | Punkt 14 |
 | 15:00–15:25 | Punkte 18–20, Gegenproben |
-| 15:25– | Proben gesamt, Fassung, PR, Ausgabe (siehe unten) |
+| 15:25–17:10 | Proben gesamt, CI-Funde (dateieingang, bsp-akten-pro, Bereich ändern), Merge main |
+| 17:10–17:50 | Merge, Ausgabe Android/Windows/Marktplatz, Nachweis, Private Brain Pro 1.0.73 |
 
 ## Ausgabe
 
-(wird nach dem Zusammenführen ergänzt)
+- PR #308 squash-gemergt → main f346b19 (CI grün; ein Android-Job wegen Maven Central 429 einmal neu gestartet).
+- **2.28.104 veröffentlicht 07.12.2026:** `android-v2.28.104` (Lauf 47875900047), `windows-v2.28.104` (47875904463), beide `server=ja`, Server-Schritt grün;
+  Marktplatz `v2.28.104` (47879896593). Downloads anonym gegen SHA256SUMS geprüft; Nachweis `docs/VEROEFFENTLICHUNG-2.28.104.json`. **Nicht erneut ausgeben; nächste 2.28.105.**
+- Private Brain Pro: Kalender-Rahmen auf f346b19 nachgezogen (PR #207, Fassung 1.0.73) – Bauhinweis: aus einem Arbeitsbaum der Familienakte ohne `node_modules` bauen.
 
 ## Startauftrag nächste Sitzung
 

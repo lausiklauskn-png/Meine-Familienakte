@@ -1,0 +1,17 @@
+{
+  "version": "2.28.104",
+  "source": "f346b19",
+  "recordedUtc": "2026-12-07T17:45:00Z",
+  "freigabe": "Freibrief Klaus 07.12.2026 (Bausitzung: bauen, prüfen, zusammenführen, veröffentlichen); dazu Klaus in der Sitzung: „Wenn grün, gleich zusammenführen und ausgeben“, „Marktplatz auch gleich ausgeben“.",
+  "inhalt": "Eingang = Bestand der Akte (Übernommen löschen, Zum Dokument, nicht mehr in der Akte, Bereich/Titel wie in der Bibliothek, keine Doppelten, Aufräumen), Bereich ändern zieht den Lebensbereich mit, Titel bei Gesundheit, Beispiele nur in Demo/Bsp.-Akten, Kalender holen mit Ende und Nachtrag, Tagesliste nach Inhalt, Handy-Knöpfe flach, Auto-Backup mit Grund, Notfallblatt mit Datum, gemerkter Ausgang aus der Liste, Backup-Ordner je App, Postfach mit „‹ Zurück“ (PR #308).",
+  "releases": [
+    { "tag": "android-v2.28.104", "run": 47875900047, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.104", "run": 47875904463, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.104", "run": 47879896593, "zweck": "Pro-Marktplatz" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.104.apk", "bytes": 84624552, "sha256": "759a98463614e92f35663f29de6e19b4587fe211da1f249e57fd30050f36317b", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.104 @ f346b19" },
+    { "name": "Familienakte-Windows-2.28.104-x64-setup.exe", "bytes": 97682291, "sha256": "751efda71b1a6cd85fcd6d2a079ab48c75cd46822eab78c27788e15878cb9035", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; latest.json nennt 2.28.104" }
+  ],
+  "geraet": "nicht am Gerät geprüft; family-projekt.de aus der Sitzung nicht geprüft, der Lauf prüfte von außen"
+}
