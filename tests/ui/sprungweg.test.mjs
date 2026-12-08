@@ -88,8 +88,8 @@ try {
 
     await step(`${geraet}: Cockpit → Vorgang: Detail direkt im Bild und markiert, kein Zwischenstopp oben`, async () => {
       await footer(page, "Cockpit");
-      await page.locator("#cockpit-cases .cockpit-case-list button").first().click(); // A5: öffnet die Bearbeitung
-      const m = await springe(page, page.locator("[data-stamm-akte]"), "#cockpit-dossier");
+      // Gerätetest 2.28.107 (Punkt 9): der Tipp auf den Vorgang öffnet seine Seite direkt.
+      const m = await springe(page, page.locator("#cockpit-cases .cockpit-case-list button").first(), "#cockpit-dossier");
       return soll(m.imBild && m.markiert && ohneHochRunter(m), m);
     });
 

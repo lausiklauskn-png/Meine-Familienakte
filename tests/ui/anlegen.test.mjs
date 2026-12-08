@@ -43,7 +43,7 @@ try {
     await karte.locator(`[data-stamm-art="${art}"]`).click();
     const form = karte.locator(`[data-stamm-formular="${art}"]`);
     await form.locator('[data-stamm-feld="name"]').fill(name);
-    await form.locator('[data-stamm-feld="art"]').fill(artText);
+    { const art = form.locator('[data-stamm-feld="art"]'); if ((await art.evaluate((e) => e.tagName)) === "SELECT") await art.selectOption(artText); else await art.fill(artText); }
     if (notiz) await form.locator('[data-stamm-feld="notiz"]').fill(notiz);
     await form.locator("[data-stamm-speichern]").click();
     await karte.locator("[data-stamm-gespeichert], [data-stamm-fehler]").first().waitFor();

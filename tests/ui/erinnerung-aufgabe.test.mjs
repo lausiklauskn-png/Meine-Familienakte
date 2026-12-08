@@ -103,25 +103,20 @@ try {
   const aufgabe = (await register(page)).find((x) => x.data?.title === "Probe Zuordnung Aufklappen");
   await footer(page, "Cockpit");
   await page.locator(`#cockpit-cases [data-cockpit-eintrag="${fall.id}"]`).click();
-  await page.locator("[data-stamm-akte]").click(); // A5 (09.11.): Tipp öffnet die Bearbeitung, die ganze Akte liegt einen Tipp weiter
+  // Gerätetest 2.28.107 (Punkt 9): Tipp öffnet die Vorgangsseite; Punkt 7: Tipp auf die Aufgabe öffnet ihr Fenster, „Ganze Akte ansehen ›“ ihre Seite.
   await page.locator(`#cockpit-dossier [data-dossier-ref="${aufgabe.id}"]`).click();
-  await page.locator(`[data-dossier-ref-oeffnen="${aufgabe.id}"]`).click();
+  await page.locator("[data-termin-akte]").click();
   const d = page.locator("#cockpit-dossier"); await d.waitFor();
   await step("Detail (A): Aufgabe zeigt alle ihre Erinnerungen mit Zeit", async () => {
     const zeiten = await d.locator(`[data-termin-erinnerungen="${aufgabe.id}"] [data-erinnerung-zeit]`).count();
     const hat = await d.locator('[data-erinnerung-zeit="@2026-11-11T18:00"]').count();
     return soll(zeiten >= 2 && hat === 1, { zeiten, hat });
   });
-  await step("Detail (B): Tipp auf den Vorgang klappt auf, die Seite bleibt bei der Aufgabe", async () => {
-    const ref = d.locator(`[data-dossier-ref="${fall.id}"]`);
-    await ref.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
-    const y = await page.evaluate(() => window.scrollY);
-    await ref.click();
-    await d.locator(`[data-dossier-auf="${fall.id}"]`).waitFor({ timeout: 5000 });
-    // 2.28.39 Punkt 8: der Kopf nennt den Namen der Aufgabe, keine Kennnummer.
+  await step("Detail (B): „Dazu gehört“ nennt den Vorgang als Zeile; der Kopf nennt den Namen der Aufgabe, keine Kennnummer", async () => {
+    // Gerätetest 2.28.107 (Punkt 7): kein Aufklappen mehr – der Tipp öffnet direkt (Probe geraetetest-2-28-107).
+    const zeile = await d.locator(`[data-dossier-zeilen] [data-dossier-ref="${fall.id}"]`).count();
     const kopf = await d.locator(".card-heading h2").first().innerText();
-    const y2 = await page.evaluate(() => window.scrollY);
-    return soll(kopf.includes("Probe Zuordnung Aufklappen") && Math.abs(y2 - y) < 40, { kopf, y, y2 });
+    return soll(zeile === 1 && kopf.includes("Probe Zuordnung Aufklappen") && !(await d.locator("[data-dossier-auf]").count()), { zeile, kopf });
   });
   await step("Detail (C): Direkte Aktionen ✓ ✎ 🗑 „Im Kalender ›“, „Zuordnung prüfen“ nicht mehr", async () => {
     const a = d.locator(".dossier-actions");

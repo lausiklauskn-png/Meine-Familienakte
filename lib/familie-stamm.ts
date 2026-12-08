@@ -10,7 +10,7 @@ export const STAMM_BESCHRIFTUNG: Record<StammArt, { knopf: string; einzahl: stri
   person: { knopf: "Person", einzahl: "Person", art: "Rolle", beispielName: "z. B. Gerda Beispiel", beispielArt: "z. B. Mutter, Ich selbst, Kind" },
   organisation: { knopf: "Organisation", einzahl: "Organisation", art: "Art", beispielName: "z. B. Hausarzt Dr. Beispiel", beispielArt: "z. B. Arztpraxis, Versicherung, Bank" },
   object: { knopf: "Objekt (Auto, Gerät …)", einzahl: "Objekt", art: "Art", beispielName: "z. B. Familienauto", beispielArt: "z. B. Auto, Waschmaschine, Wohnung" },
-  case: { knopf: "Vorgang", einzahl: "Vorgang", art: "Art", beispielName: "z. B. Reparatur Waschmaschine", beispielArt: "z. B. Reklamation, Antrag" },
+  case: { knopf: "Vorgang", einzahl: "Vorgang", art: "Art", beispielName: "z. B. Reparatur Waschmaschine", beispielArt: "z. B. Versicherungsfall, Reklamation" },
 };
 
 export const istStammArt = (wert: string): wert is StammArt => (STAMM_ARTEN as readonly string[]).includes(wert);
