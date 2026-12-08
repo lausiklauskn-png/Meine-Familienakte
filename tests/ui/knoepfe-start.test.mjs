@@ -1,7 +1,6 @@
 // Startseite, Kopf- und Fußzeile: Suche, Diktat, Drucken, Ausloggen, Objekt-Cockpit, Erinnerung erfassen,
 // Dokumenteneingang-Kacheln, Beispieldaten entfernen/laden.
-import { startApp, launchBrowser, DESKTOP, ready, check, step, soll, summary, collectErrors, footer, beispieleHeraus } from "./_harness.mjs";
-import { demoUmschalten } from "./_demo.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, soll, summary, collectErrors, footer } from "./_harness.mjs";
 import { speechStub, windowStub, directoryPickerStub, schliesseDialoge } from "./_stubs.mjs";
 
 const app = await startApp();
@@ -232,23 +231,9 @@ try {
   await step("Kein Link „Zum Tagebuch“ auf der Tagebuch-Seite selbst", async () => (await page.locator("[data-zum-tagebuch]").count()) === 0 && (await page.locator(".breadcrumb").innerText()).includes("Tagebuch"));
   await page.locator(".site-brand").click();
 
-  // --- Beispieldaten ---
-  // Klaus 07.12.2026: Beispiele gibt es nur noch in der Demo; echte Akten nehmen sie beim Laden einmal heraus (nie Eigenes).
-  await step("Beispielfamilie wird beim Laden einmal herausgenommen, ohne Rückfrage; Knopf „− Bsp.-Akten“ gibt es nicht mehr", async () => {
-    await schliesseDialoge(page); await page.locator(".site-brand").click();
-    await beispieleHeraus(page);
-    return soll((await page.locator("[data-bsp-weg]").count()) === 0 && (await page.locator(".sample-data-notice").count()) === 0, "Knopf/Hinweis noch da");
-  });
-  await step("Eigene Erinnerung bleibt nach dem Entfernen erhalten", async () => {
-    await footer(page, "Tagebuch");
-    return (await page.locator("text=Elektriker war heute da").count()) > 0 || (await page.locator("text=Hausaufgaben allein").count()) > 0;
-  });
-  // P7 (Klaus 07.11.): Hier liegen eigene Einträge in der Akte; dann arbeitet die Demo an einer Kopie davon.
-  await step("„Demo starten“ (oben in der Hilfe) arbeitet bei eigenen Daten an einer Kopie", async () => {
-    await demoUmschalten(page, true);
-    await page.locator('.demo-knopf-schalter[data-demo-kopie="ja"]').waitFor({ state: "attached", timeout: 60000 });
-    return true;
-  });
+  // Die drei Schritte zu den Beispieldaten (Herausnehmen beim Laden, eigene Erinnerung bleibt, Demo an einer Kopie) stehen seit
+  // 08.12.2026 in knoepfe-start-beispiele.test.mjs mit frischem Browser: nach den vielen Seitenwechseln hier stürzte der Test-Chromium
+  // der CI beim Neuladen ganz ab (Diagnose „Browser getrennt“), die App war das nicht. Entscheidung HS 08.12.
   check(errors.length === 0, "Keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Knöpfe Startseite"));
