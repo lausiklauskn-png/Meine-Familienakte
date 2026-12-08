@@ -45,6 +45,20 @@ try {
       });
     }
 
+    await step(`${name} · 6: „Nach Jahr“ – Zeilen (mit „Für die Steuer“ und „KI“) bleiben im Rahmen, Seite schiebt nicht seitlich`, async () => {
+      await alleAnsehen(page);
+      await page.locator("[data-bibliothek-sortierung]").selectOption("year"); await page.waitForTimeout(300);
+      const r = await page.evaluate(() => {
+        const fehler = [];
+        for (const z of document.querySelectorAll("[data-bibliothek-jahrblock] .library-zeile, [data-bibliothek-jahrblock] [data-bibliothek-zeile]")) {
+          const g = z.getBoundingClientRect(); if (!g.width) continue;
+          for (const k of z.querySelectorAll("*")) { const q = k.getBoundingClientRect(); if (q.width && (q.right > g.right + 1.5 || q.left < g.left - 1.5) && getComputedStyle(k).position !== "absolute") { fehler.push((k.textContent || k.tagName).trim().slice(0, 30)); break; } }
+        }
+        return { zeilen: document.querySelectorAll("[data-bibliothek-jahrblock] [data-bibliothek-zeile]").length, fehler: fehler.slice(0, 5), quer: document.documentElement.scrollWidth - innerWidth };
+      });
+      await page.locator("[data-bibliothek-sortierung]").selectOption("newest");
+      return soll(r.zeilen > 0 && !r.fehler.length && r.quer <= 1, r);
+    });
     await step(`${name} · 1: „KI“ an einer Bibliothekszeile springt zum Kasten „Zur KI“`, async () => {
       await bibliothek(page);
       const ki = page.locator("[data-bibliothek-neueste] [data-bibliothek-ki]").first();
