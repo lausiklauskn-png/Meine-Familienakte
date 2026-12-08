@@ -1,0 +1,126 @@
+<title>Steuermappe Vorschau</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work – Vorschau im Stil der Familienakte
+   IDEA eine Mappe je Jahr: Kategorien mit Fortschritt, „fehlt noch“, Vorschläge bestätigen, Übergabe an BookLedger
+   PICTURE die Kategorie-Kacheln mit Fortschrittsbalken und Summe
+   COLOUR hellgrau, Akten-Dunkelblau, Petrol für erledigt, Bernstein für „fehlt noch“
+   TYPE Systemschrift wie die App
+   LAYOUT Kopf mit Jahr und Situation, Kacheln, dann Fehlt-noch + Vorschläge, dann Übergabe */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0b1620);--card:light-dark(#fff,#13212e);--ink:light-dark(#0f2d4f,#e6eef7);--mut:light-dark(#5b6b7c,#9fb0c2);--line:light-dark(#dde5ee,#25384a);--nav:#0f2d4f;--teal:light-dark(#0f766e,#5fd3c5);--soft:light-dark(#eaf2fa,#1a2c3d);--amb:light-dark(#9a5b00,#f2b544);--ambbg:light-dark(#fff4dc,#2d2412)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding-block:14px 60px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+.hinweis{background:#fff3c4;color:#5a4300;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:12px}
+h1{font-size:clamp(24px,3.4vw,32px);margin:6px 0 4px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.sub{color:var(--mut);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.sit{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;background:var(--soft)}
+.link{background:none;border:0;color:var(--teal);font:inherit;cursor:pointer;padding:0}
+.stand{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.bar{flex:1;min-width:160px;height:10px;border-radius:99px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal)}
+.eb{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);font-weight:700;margin:18px 0 6px}
+.kat{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.k[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--teal)}
+.k b{display:block;font-size:15px}
+.k small{color:var(--mut);display:block;font-size:12px}
+.k .z{display:flex;justify-content:space-between;margin-top:6px;font-size:14px}
+.k .z em{font-style:normal;font-weight:700}
+.k .st{font-size:12px;margin-top:4px}
+.ok{color:var(--teal)}.fehlt{color:var(--amb)}
+.liste{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden}
+.zl{display:grid;grid-template-columns:84px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:14px}
+.zl:first-child{border-top:0}
+.zl .d{color:var(--mut);white-space:nowrap}.zl .b{font-weight:700;white-space:nowrap}
+.pers{font-size:11px;border-radius:99px;padding:2px 8px;background:var(--soft);white-space:nowrap}
+.tipp{padding:8px 12px;font-size:13px;color:var(--mut);background:var(--soft)}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.f{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.f:first-of-type{border-top:0}
+.f .i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:12px;font-weight:700}
+.f .i.a{background:var(--ambbg);color:var(--amb)}.f .i.e{background:var(--soft);color:var(--teal)}
+.f small{display:block;color:var(--mut)}
+.knopf{font:inherit;font-weight:600;border-radius:10px;padding:8px 12px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);white-space:nowrap}
+.knopf.pri{background:var(--nav);color:#fff;border-color:var(--nav)}
+.rk{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.aus{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.klein{font-size:12px;color:var(--mut);margin-top:8px}
+.meld{background:#e6f4f1;color:#0b4f49;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:8px}
+@media(max-width:720px){.zwei{grid-template-columns:1fr}.zl{grid-template-columns:minmax(0,1fr) auto}.zl .d{grid-column:1;grid-row:2;font-size:12px}.zl .pers{display:none}}
+</style>
+<div class="wrap">
+ <p class="hinweis">Vorschau der Seite „Steuermappe“ (Dokumente › Steuermappe). Beispieldaten, erfunden. Kacheln, Vorschläge und Knöpfe lassen sich antippen.</p>
+ <h1>Steuermappe <select id="jahr" aria-label="Steuerjahr"><option>2025</option><option>2024</option><option>2026</option></select></h1>
+ <p class="sub">Alles, was du für die Steuererklärung <span id="jj">2025</span> brauchst – gesammelt aus deiner Akte. Keine Steuerberatung, nur Vorbereitung.</p>
+
+ <section class="card">
+  <div class="sit"><strong style="margin-right:4px">Meine Situation</strong><span class="chip">Arbeitnehmerin</span><span class="chip">verheiratet, gemeinsame Erklärung</span><span class="chip">2 Kinder</span><span class="chip">Pendeln 18 km</span><span class="chip">Homeoffice</span><button class="link">ändern</button></div>
+  <p class="klein">Danach richtet sich, welche Kategorien hier stehen. Bleibt auf dem Gerät.</p>
+ </section>
+
+ <section class="card stand"><strong>Stand <span id="proz"></span></strong><div class="bar"><i id="balken"></i></div><span id="standtext" class="klein" style="margin:0"></span></section>
+
+ <div class="eb">Kategorien</div>
+ <div class="kat" id="kat"></div>
+ <div id="auf"></div>
+
+ <div class="zwei" style="margin-top:14px">
+  <section class="card"><div class="eb" style="margin-top:0">Fehlt noch</div><div id="fehlt"></div></section>
+  <section class="card"><div class="eb" style="margin-top:0">Zum Bestätigen</div><div id="vorschl"></div></section>
+ </div>
+
+ <section class="card">
+  <div class="eb" style="margin-top:0">Fertig? Weitergeben</div>
+  <div class="aus">
+   <button class="knopf pri" data-m="Steuermappe 2025 liegt im Tresor für BookLedger bereit (Fach Eingang-BookLedgerPro).">An BookLedger geben</button>
+   <button class="knopf" data-m="Gespeichert: Steuermappe_2025.zip – Mappe als PDF, Tabelle (CSV), Belege einzeln mit sprechendem Namen.">Als PDF + Tabelle speichern</button>
+   <button class="knopf" data-m="Die Tabelle geht verdeckt (ohne Namen, Adressen, Kontonummern) an die KI – über dein Abo oder den Co-Piloten. Antworten kommen als Vorschläge zurück.">Mit KI durchsehen</button>
+  </div>
+  <div id="meld"></div>
+  <p class="klein">Belege aufbewahren – das Finanzamt fordert sie nur bei Bedarf an. Lohnsteuerbescheinigung und Versicherungsbeiträge kennt das Finanzamt schon (Belegabruf in ELSTER).</p>
+ </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=c=>(c/100).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+const K=[
+ {id:"lohn",t:"Lohn & Gehalt",f:"Anlage N",soll:1,auto:"kommt über ELSTER",b:[["28.02.","Lohnsteuerbescheinigung 2025","Ich",0]]},
+ {id:"arbeit",t:"Arbeit & Pendeln",f:"Werbungskosten · Anlage N",soll:3,tipp:"Bisher 312 € – die Pauschale für Arbeitnehmer liegt bei 1.230 €. Pendeln und Homeoffice zählen dazu.",b:[["14.03.","Fachbuch Projektmanagement","Ich",4290],["02.09.","Bürostuhl Homeoffice","Ich",26900]]},
+ {id:"vers",t:"Versicherungen & Vorsorge",f:"Sonderausgaben · Vorsorgeaufwand",soll:3,auto:"Kranken-/Pflege kommt über ELSTER",b:[["10.01.","Haftpflicht Jahresbeitrag","Familie",8940],["10.01.","Berufsunfähigkeit","Ich",64800]]},
+ {id:"kinder",t:"Kinder",f:"Anlage Kind",soll:2,b:[["31.12.","Kita-Beiträge 2025","Kind 1",186000]]},
+ {id:"haus",t:"Haus & Handwerker",f:"§ 35a – haushaltsnahe Dienste",soll:2,tipp:"Nur der Lohnanteil zählt, und nur bei Überweisung, nicht bar.",b:[["18.06.","Heizungswartung – Lohnanteil","Familie",18000],["20.11.","Nebenkostenabrechnung – Hausmeister","Familie",9600]]},
+ {id:"gesund",t:"Gesundheit",f:"Außergewöhnliche Belastungen",soll:1,b:[["21.07.","Brille","Kind 2",34900]]},
+ {id:"spenden",t:"Spenden & Beiträge",f:"Sonderausgaben",soll:1,b:[]},
+ {id:"geld",t:"Geldanlage",f:"Anlage KAP",soll:1,b:[]}
+];
+let auf="";
+const fehlt=[["a","Spendenquittung","Letztes Jahr gab es eine – auch 2025?","spenden"],["a","Jahressteuerbescheinigung der Bank","Für Geldanlage (Anlage KAP).","geld"],["e","Lohnsteuerbescheinigung","Kommt automatisch über ELSTER – nichts tun.","lohn"]];
+let vorschl=[{t:"Rechnung Malerbetrieb (Treppenhaus)",k:"haus",d:"05.10.",c:42000,h:"Lohnanteil 420 € erkannt"},{t:"Zahnarzt Eigenanteil",k:"gesund",d:"12.04.",c:21500,h:"aus dem Eingang"},{t:"Monatskarte Bahn",k:"arbeit",d:"01.03.",c:5800,h:"Pendeln"}];
+function zeichnen(){
+ let gesamt=0,da=0;
+ $("kat").innerHTML=K.map(k=>{const n=k.b.length,s=k.b.reduce((a,x)=>a+x[3],0);gesamt+=k.soll;da+=Math.min(n,k.soll);
+  const st=k.auto?`<div class="st ok">✓ ${esc(k.auto)}</div>`:n>=k.soll?`<div class="st ok">✓ vollständig</div>`:n?`<div class="st fehlt">● ${k.soll-n} fehlt noch</div>`:`<div class="st fehlt">● noch leer</div>`;
+  return `<button class="k" data-k="${k.id}" aria-expanded="${auf===k.id}"><b>${esc(k.t)}</b><small>${esc(k.f)}</small><div class="z"><span>${n} Beleg${n===1?"":"e"}</span><em>${s?eur(s):""}</em></div>${st}</button>`}).join("");
+ const p=Math.round(da/gesamt*100);$("proz").textContent=p+" %";$("balken").style.width=p+"%";$("standtext").textContent=`${da} von ${gesamt} erwarteten Belegen`;
+ const k=K.find(x=>x.id===auf);
+ $("auf").innerHTML=k?`<div class="liste">${k.tipp?`<div class="tipp">💡 ${esc(k.tipp)}</div>`:""}${k.b.length?k.b.map(b=>`<div class="zl"><span class="d">${b[0]}2025</span><span>${esc(b[1])}</span><span class="pers">${esc(b[2])}</span><span class="b">${b[3]?eur(b[3]):"–"}</span></div>`).join(""):`<div class="zl"><span>Noch kein Beleg. In der Bibliothek an einer Unterlage „Für die Steuer“ antippen.</span></div>`}</div>`:"";
+ $("fehlt").innerHTML=fehlt.map(f=>`<div class="f"><span class="i ${f[0]}">${f[0]==="a"?"!":"✓"}</span><div>${esc(f[1])}<small>${esc(f[2])}</small></div></div>`).join("");
+ $("vorschl").innerHTML=vorschl.length?vorschl.map((v,i)=>{const k=K.find(x=>x.id===v.k);return `<div class="f"><span class="i e">?</span><div style="flex:1">${esc(v.t)} · <b>${eur(v.c)}</b><small>→ ${esc(k.t)} · ${esc(v.h)}</small><div class="rk"><button class="knopf pri" data-ja="${i}">Ja</button><button class="knopf" data-nein="${i}">Nein</button><button class="knopf" data-andere="${i}">Andere Kategorie</button></div></div></div>`}).join(""):`<p class="klein">Alles bestätigt.</p>`;
+}
+$("kat").onclick=e=>{const b=e.target.closest(".k");if(!b)return;auf=auf===b.dataset.k?"":b.dataset.k;zeichnen()};
+$("vorschl").onclick=e=>{const j=e.target.dataset.ja,n=e.target.dataset.nein,a=e.target.dataset.andere;
+ if(j!==undefined){const v=vorschl[+j];K.find(x=>x.id===v.k).b.push([v.d,v.t,"Familie",v.c]);vorschl.splice(+j,1);auf=v.k;zeichnen()}
+ else if(n!==undefined){vorschl.splice(+n,1);zeichnen()}
+ else if(a!==undefined){$("meld").innerHTML=`<div class="meld">Hier öffnet sich die Kategorie-Auswahl.</div>`}};
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{$("meld").innerHTML=`<div class="meld">${esc(b.dataset.m)}</div>`});
+$("jahr").onchange=e=>{$("jj").textContent=e.target.value};
+zeichnen();
+}
+</script>

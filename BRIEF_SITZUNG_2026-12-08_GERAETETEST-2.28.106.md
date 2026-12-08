@@ -135,3 +135,15 @@ Die Vorschau setzt das mit einer Messung im Skript um (`passen()`); in der App s
   jede Karte/jeden Knopf auf Überlauf prüft; gefundene Stellen beheben. Kann nach A und B laufen, damit sie sich nicht kreuzen.
 
 A und B berühren beide `app/health-portal.tsx` → nacheinander oder sauber getrennt. Fassung erhöht nur die letzte Sitzung (2.28.107).
+
+## Nachtrag: Gerätetest 2.28.107 (Klaus 08.12. abends) – für 2.28.108
+1. Pseudo-Fenster: Tipp auf „KI“ an einer Bibliothekszeile markiert, scrollt aber nicht zum Fenster „Zur KI“ → hinspringen.
+2. „Was soll die KI tun?“: Mikrofon (folgt der Spracheingabe aus den Einstellungen).
+3. Dasselbe Feld mehrzeilig und größer ziehbar.
+   (Geklärt: Mülleimer im Pseudo-Fenster nimmt nur aus der Liste, löscht nichts aus der Akte. API-Weg bleibt im Co-Piloten ✦, kein dritter Weg im Pseudo-Fenster.)
+4. Sortierung: Gehaltsabrechnung, Arbeitsvertrag, Kündigung, Zeugnis → „Arbeit & Arbeitgeber“; Police, Versicherungsschein, Beitragsrechnung,
+   Widerrufsbelehrung → „Versicherungen“ (Probe mit Beispielbriefen; Demo legt die Gehaltsabrechnung unter „Versicherungen“ – Ursache klären).
+5. Versicherungsfall als Vorgang (Art „Versicherungsfall“, verknüpft mit Versicherung, Fahrzeug, Gegenseite; Unterlagen mit Dokumentart
+   „Versicherungsfall“; Vorschlag beim Ablegen „gehört zum Versicherungsfall …?“; Suche „Kfz-Versicherung“ findet Verträge + Fall).
+6. Bibliothek: Sortierung „Nach Jahr“ (Jahresblöcke nach Datum der Unterlage, „ohne Jahr“ extra, aufklappbar) und Filter „Jahr“.
+7. Steuermappe: eigener Plan `docs/PLAN_2026-12-08_STEUERMAPPE.md` (Bausitzung D nach Klaus' Ja zur Vorschau).
