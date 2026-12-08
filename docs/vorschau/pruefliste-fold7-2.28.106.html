@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prüfliste Fold 7 – 2.28.106</title>
+<meta name="claude:search" content="Interaktive Prüfliste zum Abhaken für die Familienakte Pro 2.28.106 am Galaxy Z Fold 7. Je Prüfpunkt: in Ordnung, Fehler oder nicht geprüft, außen oder innen, und eine Notiz. Fortschritt oben, Bericht zum Kopieren als Text. Wirkt wie ein Abnahmeprotokoll oder Testprotokoll.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sachliches Abnahmeprotokoll, ruhig, schnell auszufüllen
+   IDEA: ein Testprotokoll-Bogen mit Ankreuzspalten am Rand
+   PICTURE: der Bogen selbst, oben ein Fortschrittsband in drei Farben
+   COLOUR and TYPE: weiß, Tinte, Blau als Akzent, Grün/Rot nur für Ergebnisse; Source Serif 4 + Inter
+   LAYOUT: eine Spalte bis 860px, Abschnitte mit Regeln, Knöpfe rechts je Zeile, unter 600px darunter */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mute:light-dark(#5b6670,#9fb0ba);--rule:light-dark(#dde3e7,#2a3a43);--panel:light-dark(#eef3f6,#16242b);--acc:light-dark(#1d4ed8,#7aa2ff);--ok:light-dark(#15803d,#4ade80);--bad:light-dark(#c81e1e,#ff7b7b);--skip:light-dark(#8a96a0,#6c7c86)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px) 64px}
+h1{font:600 clamp(30px,5vw,44px)/1.05 "Source Serif 4",Georgia,serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 20px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--rule)}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--panel)}
+.bar i{display:block;height:100%;transition:width .3s}
+.bar .o{background:var(--ok)}.bar .b{background:var(--bad)}.bar .s{background:var(--skip)}
+.zahl{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:14px;color:var(--mute)}
+.zahl b{color:var(--ink);font-variant-numeric:tabular-nums}
+.knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font:500 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.haupt{background:var(--acc);border-color:var(--acc);color:#fff}
+.meldung{font-size:14px;color:var(--ok);min-height:1.4em;margin-top:6px}
+section{margin-top:28px}
+h2{font:600 22px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 4px;padding-top:8px;border-top:2px solid var(--ink)}
+h2 small{font:400 14px Inter,sans-serif;color:var(--mute);margin-left:8px}
+.punkt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.punkt p{margin:0}
+.punkt[data-s=ok] p{color:var(--mute)}
+.wahl{display:flex;gap:4px;align-items:flex-start}
+.wahl button{min-width:44px;padding:0 10px;font-size:14px}
+.wahl button[aria-pressed=true].ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.wahl button[aria-pressed=true].bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.wahl button[aria-pressed=true].skip{background:var(--skip);border-color:var(--skip);color:#fff}
+.mehr{grid-column:1/-1;display:none;gap:8px}
+.punkt[data-s=bad] .mehr,.punkt.notiz .mehr{display:grid}
+.ort{display:flex;flex-wrap:wrap;gap:6px}
+.ort button{min-height:36px;font-size:14px;padding:0 12px}
+.ort button[aria-pressed=true]{background:var(--panel);border-color:var(--acc);color:var(--acc)}
+textarea{font:16px/1.45 Inter,system-ui,sans-serif;width:100%;min-height:64px;padding:10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.nl{background:none;border:0;min-height:32px;padding:0;color:var(--acc);font-size:14px;justify-self:start;grid-column:1/-1}
+.wichtig h2::after{content:" · das Wichtigste";font:600 14px Inter,sans-serif;color:var(--bad)}
+.allg{margin-top:32px}
+.fuss{margin-top:28px;font-size:14px;color:var(--mute)}
+.frage{display:none;margin-top:8px;padding:10px 12px;background:var(--panel);border-radius:8px;font-size:15px}
+.frage.an{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media(max-width:600px){.punkt{grid-template-columns:1fr}.wahl{justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Prüfliste Galaxy Z Fold 7</h1>
+<p class="sub">Familienakte Pro 2.28.106 · außen = schmaler Bildschirm, innen = aufgeklappt · Bei Fehler gehen Ort und Notiz auf. Alles wird in diesem Browser gemerkt – am Ende „Bericht kopieren“ und mir schicken.</p>
+
+<div class="top">
+  <div class="bar" aria-hidden="true"><i class="o"></i><i class="b"></i><i class="s"></i></div>
+  <div class="zahl" id="zahl"></div>
+  <div class="knoepfe">
+    <button class="haupt" id="kopieren">Bericht kopieren</button>
+    <button id="datei">Als Datei speichern</button>
+    <button id="leeren">Alles zurücksetzen</button>
+  </div>
+  <div class="frage" id="frage">Wirklich alle Eintragungen löschen? <button id="ja">Ja, löschen</button><button id="nein">Nein</button></div>
+  <div class="meldung" id="meldung" role="status"></div>
+</div>
+
+<main id="liste"></main>
+
+<section class="allg">
+  <h2>Sonst noch aufgefallen</h2>
+  <textarea id="allg" placeholder="Alles, was nicht zu einem Punkt passt …"></textarea>
+</section>
+<p class="fuss">Tipp: Zu jedem Fehler ein Bild vom Fold mit der Punktnummer (z. B. 3.2) schicken.</p>
+</div>
+
+<script>
+{
+const ABSCHNITTE = [
+ {t:"Update und Start", p:[
+  "Tipp auf die Versionszeile findet das Update auf 2.28.106 und installiert es.",
+  "Nach dem Start steht in der Versionszeile 2.28.106."]},
+ {t:"Menü", h:"außen und innen", p:[
+  "Kein Menüpunkt „Assistenz“, keine Versionshistorie, unten kein blauer Fuß mehr.",
+  "Die Menüleiste lässt sich einklappen.",
+  "Dokumente › „Dokumentenbibliothek“ ist eine Seite: Neueste, gerade in Arbeit, Regal, Liste.",
+  "Im Regal einen eigenen Bereich und einen Unterpunkt anlegen und umbenennen – die Unterlagen bleiben drin.",
+  "✦ öffnet das KI-Fenster (dort steckt jetzt die frühere Assistenz)."]},
+ {t:"Fristen", w:1, p:[
+  "Foto/Scan eines Briefs mit Frist ablegen → Frist erscheint sofort im Startkasten „Neue Unterlagen“, mit Textstelle und „bitte bestätigen“.",
+  "PDF mit Frist hereingeben → Frist erscheint ebenso.",
+  "Mail mit PDF-Anhang über „An Familienakte“ → Frist aus dem Anhang erscheint.",
+  "Die erkannte Frist steht im Kalender blass mit „?“.",
+  "„Stimmt“ tippen → fest im Kalender mit Erinnerung (bei verbundenem Kalender auch dort).",
+  "Steht irgendwo „bitte gegenlesen“? Dann in der Notiz den Brief nennen."]},
+ {t:"Kalender", p:[
+  "Außen: Kopf einzeilig, „Heute“ und „Dezember 2026“ brechen nicht um.",
+  "Außen: in der Tagesliste ist der Titel lesbar, die Knöpfe stehen in einer zweiten Zeile.",
+  "Innen: Monatsansicht und Liste nutzen den Platz gut."]},
+ {t:"Aufklappen mitten in der Arbeit", h:"bisher ungeprüft", p:[
+  "Außen das Fenster „Frist“ öffnen, etwas tippen, aufklappen → Fenster und Eingabe bleiben.",
+  "Dasselbe mit offenem ✦-Fenster.",
+  "Dasselbe mit offenem Ablegen-Dialog.",
+  "Innen zuklappen → außen ist noch alles da.",
+  "Geteilter Bildschirm (Familienakte neben einer anderen App) → nichts abgeschnitten.",
+  "Innen hoch und quer drehen → alles bedienbar."]},
+ {t:"Fenster und Knöpfe", p:[
+  "Der graue Griff am rechten Rand verdeckt nichts (Kalender, Liste).",
+  "Der ✦-Knopf liegt nicht über einem offenen Fenster (z. B. „Frist“).",
+  "Das Schriftgrößen-Fenster öffnet allein und ganz im Bild."]},
+ {t:"Postfach", p:[
+  "Kein falscher Hinweis „Noch kein Postfach eingerichtet“ bei verbundenen Konten.",
+  "„‹“ oben auf der Ordner-Ebene führt zurück in die Akte.",
+  "Mail über „An Familienakte“ ablegen → an der Unterlage „Mail öffnen ›“, öffnet die Mail wieder."]},
+ {t:"Ablegen und Drucken", p:[
+  "Ein einziger Ablegen-Dialog, mit „eine Seite“ und „mehrere (Stapel)“.",
+  "„Drucken“ an einer Unterlage öffnet den Android-Druckdienst.",
+  "Einstellungen › Kasten „Drucker“ springt in die Android-Druckeinstellungen."]},
+ {t:"Tresor & Backup", p:[
+  "„Anderen Speicher wählen“ verlangt kein neues Passwort.",
+  "Speicher nicht eingesteckt → ruhiger Hinweis, kein Rot."]},
+ {t:"Beispiele", p:[
+  "In der echten Akte keine Beispielpersonen (Ella, Mattis …), auch nicht unter Gesundheit – nur noch in der Demo."]}
+];
+const KEY="fa-pruefliste-fold7-2.28.106-v1";
+let st={};
+try{st=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){st={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const liste=document.getElementById("liste");
+liste.innerHTML=ABSCHNITTE.map((a,ai)=>`<section class="${a.w?"wichtig":""}"><h2>${ai+1} ${esc(a.t)}${a.h?`<small>${esc(a.h)}</small>`:""}</h2>`+
+ a.p.map((p,pi)=>{const id=`${ai+1}.${pi+1}`;return `<div class="punkt" data-id="${id}"><p><b>${id}</b> ${esc(p)}</p>
+ <div class="wahl"><button class="ok" data-v="ok" aria-label="${id} in Ordnung">✓</button><button class="bad" data-v="bad" aria-label="${id} Fehler">Fehler</button><button class="skip" data-v="skip" aria-label="${id} nicht geprüft">–</button></div>
+ <button class="nl" data-n>Notiz</button>
+ <div class="mehr"><div class="ort"><button data-o="außen">außen</button><button data-o="innen">innen</button><button data-o="beide">beide</button></div>
+ <textarea data-t placeholder="Was genau? (Seite, Knopf, was passierte)"></textarea></div></div>`}).join("")+`</section>`).join("");
+const alle=[...document.querySelectorAll(".punkt")];
+const allg=document.getElementById("allg");
+allg.value=st._allg||"";
+function zeige(el){const e=st[el.dataset.id]||{};el.dataset.s=e.s||"";
+ el.querySelectorAll(".wahl button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===e.s)));
+ el.querySelectorAll(".ort button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.o===e.o)));
+ const t=el.querySelector("textarea");if(document.activeElement!==t)t.value=e.n||"";
+ if(e.n)el.classList.add("notiz")}
+function zaehlen(){let o=0,b=0,s=0;for(const el of alle){const v=(st[el.dataset.id]||{}).s;if(v==="ok")o++;else if(v==="bad")b++;else if(v==="skip")s++}
+ const n=alle.length,bar=document.querySelectorAll(".bar i");bar[0].style.width=o/n*100+"%";bar[1].style.width=b/n*100+"%";bar[2].style.width=s/n*100+"%";
+ document.getElementById("zahl").innerHTML=`<span><b>${o}</b> in Ordnung</span><span><b>${b}</b> Fehler</span><span><b>${s}</b> nicht geprüft</span><span><b>${n-o-b-s}</b> offen von ${n}</span>`}
+alle.forEach(zeige);zaehlen();
+liste.addEventListener("click",ev=>{const btn=ev.target.closest("button");if(!btn)return;const el=btn.closest(".punkt"),id=el.dataset.id,e=st[id]||(st[id]={});
+ if(btn.dataset.v){e.s=e.s===btn.dataset.v?"":btn.dataset.v;e.z=new Date().toLocaleString("de-DE")}
+ else if(btn.dataset.o){e.o=e.o===btn.dataset.o?"":btn.dataset.o}
+ else if("n" in btn.dataset){el.classList.toggle("notiz");if(el.classList.contains("notiz"))el.querySelector("textarea").focus();return}
+ save();zeige(el);zaehlen()});
+liste.addEventListener("input",ev=>{if(!ev.target.matches("textarea"))return;const id=ev.target.closest(".punkt").dataset.id;(st[id]||(st[id]={})).n=ev.target.value;save()});
+allg.addEventListener("input",()=>{st._allg=allg.value;save()});
+function bericht(){const L={ok:"in Ordnung",bad:"FEHLER",skip:"nicht geprüft"};let t=`Prüfliste Fold 7 – Familienakte Pro 2.28.106\nStand ${new Date().toLocaleString("de-DE")}\n`;
+ ABSCHNITTE.forEach((a,ai)=>{t+=`\n${ai+1} ${a.t}\n`;a.p.forEach((p,pi)=>{const id=`${ai+1}.${pi+1}`,e=st[id]||{};
+  t+=`  ${id} [${e.s?L[e.s]:"offen"}]${e.o?" ("+e.o+")":""} ${p}\n`;if(e.n)t+=`       Notiz: ${e.n.replace(/\n/g,"\n       ")}\n`})});
+ if(st._allg)t+=`\nSonst noch aufgefallen:\n${st._allg}\n`;return t}
+const meld=m=>{const x=document.getElementById("meldung");x.textContent=m;clearTimeout(meld.t);meld.t=setTimeout(()=>x.textContent="",4000)};
+document.getElementById("kopieren").addEventListener("click",async()=>{const t=bericht();
+ try{await navigator.clipboard.writeText(t);meld("Bericht kopiert – einfach in den Chat einfügen.")}
+ catch(e){const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}a.remove();meld(ok?"Bericht kopiert.":"Kopieren ging hier nicht – bitte die Seite als Datei öffnen.")}});
+document.getElementById("datei").addEventListener("click",()=>{try{const u=URL.createObjectURL(new Blob([bericht()],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="Pruefliste-Fold7-2.28.106.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);meld("Datei gespeichert (falls der Browser es erlaubt) – sonst „Bericht kopieren“.")}catch(e){meld("Speichern ging hier nicht – bitte „Bericht kopieren“.")}});
+let gerahmt=true;try{gerahmt=window.top!==window.self}catch(e){}
+if(gerahmt)document.getElementById("datei").hidden=true;
+const frage=document.getElementById("frage");
+document.getElementById("leeren").addEventListener("click",()=>frage.classList.add("an"));
+document.getElementById("nein").addEventListener("click",()=>frage.classList.remove("an"));
+document.getElementById("ja").addEventListener("click",()=>{st={};save();allg.value="";alle.forEach(el=>{el.classList.remove("notiz");zeige(el)});zaehlen();frage.classList.remove("an");meld("Alles zurückgesetzt.")});
+}
+</script>
+</body>
+</html>
