@@ -31,7 +31,7 @@ einmal gespeichert; „aus“ bleibt aus), auch beim Zurückkehren in die App (�
 `jetztAktualisieren` in `health-portal`, `mailNeuJetzt`) und am Kalender neben „Notizen“ (nur Kalender). PWA-Knopf „Neue Fassung laden“ trägt jetzt die Wolke (`CloudDownload`) – ⟳ heißt nur
 noch „Aktualisieren“. **Nebenbefund Fund 9:** „Kalender holen: Register zwischenzeitlich geändert“ – `kalenderTermineEinlesen` lief ohne `beiKonfliktErneut`; jetzt mit (ein Schreiben am Ende,
 Wiederholung liest neu). Proben: `run-menu-optimization-tests` (+5: Fund 1 mit Kennung, Gegenprobe = alter Stand `{section:"health"}`), `run-cockpit-tests` (`eingangZeilen`), UI
-`startseite-0812` 13 (neu; 1000/640/380/320px und 5 Kästen, Gegenprobe ohne Messung 4 Titel über der Kante), PROBEN_AGENT. **Grenzen:** am Gerät ungeprüft; 5 Kästen bei 320px gehen unter
+`startseite-0812` 13 (neu; 1000/640/380/320px und 5 Kästen, Gegenprobe ohne Messung 4 Titel über der Kante), `aktualisieren-tresor-kalender` 15 (neu; Fund 7 Wahl „eigen“ holt, Gegenprobe Haken aus; Fund 8 Vorgabe an/aus, ⟳ öffnet Fragen, PWA-Wolke; Konflikt: alter Stand 10 von 15 Holen abgebrochen, neu 0), angepasst `start-termine` 10, `geraetetest-0212` 16, `kalender-einlesen` 8 (Holen jetzt ab Werk an), `pwa-aktualisieren` 6 (endet jetzt mit `process.exit`). **Grenzen:** am Gerät ungeprüft; 5 Kästen bei 320px gehen unter
 11px (9px), weil selbst die kürzesten Wörter sonst nicht passen; „nach Freigabe“ bei Gesundheit gibt es nicht (keine Abdeckung seit 30.11.) – Geschütztes öffnet direkt; Kopfleisten-⟳ (je Seite) nicht gebaut.
 
 **Fassung 2.28.106 „Vereinfachen“ (08.12.2026, Hauptsitzung mit S1–S5, S8–S12; Plan `docs/PLAN_2026-12-07_HS-VEREINFACHEN.md`; Abschluss mit Prüfliste und Startauftrag
