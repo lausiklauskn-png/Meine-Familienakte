@@ -63,20 +63,22 @@ dort nur ihre benannten Stellen; die HS führt nacheinander zusammen.
 | **S5 Wegemessung** | 12 Expertenmodus (A5) · Schalter „Wege mitmessen“ (ab Werk aus, endet von selbst nach 60 Tagen) · erfasst nur: Seite, Knopf-Kennung (`data-*`/Beschriftung), Zeit, Sprung, Abbruch, Wiederholung, Fehlermeldung (Kennung, kein Text mit Daten) – **kein Inhalt, keine Dateinamen, keine Namen** · Ringpuffer im App-Speicher (höchstens 30 Tage) · „Wege-Bericht teilen“ (JSON) · Auswertung: Wege mit vielen Schritten, Hin-und-her, wiederholte Fehlschläge (z. B. Backup-Ordner nicht gefunden) · dazu die UI-Probe „Wege zählen“ (Postfach, Eingang, Backup, Kalender, Tagebuch, ✦, Ablegen; Handy und Tablet) | `app/wege-messung.ts` (neu), `app/einstellungen`, `tests/ui/wege.mjs` (neu) | Sonnet |
 
 Reihenfolge des Zusammenführens: S5 → S3 → S4 → S1 → S2 (kleine Berührung zuerst). Danach ein Sammelzweig, volle CI, Plan-Liste
-abhaken, Fassung **2.28.105**, Ausgabe nur auf Klaus' Wort.
+abhaken, Fassung **2.28.106** (2.28.105 war schon an pb-mail im Handyformat vergeben), Ausgabe auf Klaus' Wort 07.12.
+
+**Stand 08.12.:** S1–S5 zusammengeführt, dazu S8 (Beispiele nur Demo), S9 (Datei-Organizer/Sortier-Kern d52bb30), S10 (Abgleich Private Akte, dort 0.9.41), S11 (Sicherung), S12 (Bedeutungssuche, Mail öffnen) und die Handy-Befunde 07.12. abends (`docs/vorschau/geraetetest-2026-12-07-abends/BEFUNDE.md`). Volle CI grün. Geräteprüfung (GP, unten) nur teilweise, siehe dort.
 
 ## Welle 2 (nach Welle 1 und Klaus' Ja)
-- **S6 KI im Postfach (A3):** Brief an die Sitzung Private Brain Pro („Mit KI schreiben“ im Schreibfenster: Mail mit Anhängen durch die Maske, Auftrag
+- **W2-A KI im Postfach (A3):** Brief an die Sitzung Private Brain Pro („Mit KI schreiben“ im Schreibfenster: Mail mit Anhängen durch die Maske, Auftrag
   sprechen/tippen, Kopieren oder an Claude, Antwort zurück ins Schreibfenster; am Handy eigenes Fenster), danach `tools/pbmail-nachziehen.mjs`.
   ✦ in der Akte bleibt das kleine Fenster (Textfeld, Mikrofon, Kopieren, an KI).
-- **S7 Gesundheit echte Einträge (2):** ICD-/AU-Erkennung aus Unterlagen, je Person zugeordnet (erkannt → Vorschlag, bei Unsicherheit Rückfrage),
+- **W2-B Gesundheit echte Einträge (2):** ICD-/AU-Erkennung aus Unterlagen, je Person zugeordnet (erkannt → Vorschlag, bei Unsicherheit Rückfrage),
   Seiten Diagnosen/AU/Krankenkasse/Arbeit/Anträge aus echten Daten. Eigener Plan und Vorschau.
 - Auswertung der Wegemessung nach zwei bis vier Wochen → nächste Vereinfachungsrunde.
 
 ## Kosten sparen
 - Jede Sitzung bekommt nur ihren Brief und die genannten Dateien, nicht die ganze Vorgeschichte; CLAUDE.md liest sie ohnehin.
 - Mechanisches (S3, S5) mit Sonnet; Entwurf/Abwägung (S1, S2, S4) mit Opus.
-- Keine vollen UI-Läufe lokal; die CI im PR prüft alles einmal. Vorschauen nur für S1 (Bereiche erweiterbar) und S6.
+- Keine vollen UI-Läufe lokal; die CI im PR prüft alles einmal. Vorschauen nur für S1 (Bereiche erweiterbar) und W2-A.
 - HS fragt die Sitzungen nur über ihren Abschlussbrief/PR ab, kein Mitlesen der Abläufe.
 
 ### Ausgangswerte der Sortier-Proben auf main (07.12.2026, vor Welle 1)
@@ -87,10 +89,11 @@ abhaken, Fassung **2.28.105**, Ausgabe nur auf Klaus' Wort.
 - **Fristen (S4):** erkannt → sofort sichtbar als Frist „erkannt – bitte bestätigen“ (Startkasten, Fristenliste, Kalender der App blass mit „?“, Glocke erinnert ans Bestätigen) → nach Bestätigen feste Frist im Kalender mit Erinnerungen und im verbundenen Kalender. Zwei Lesungen uneinig = rot „bitte gegenlesen“.
 - **Wegemessung (S5):** unsichtbar im Hintergrund. Bericht „aussagekräftig“ ab 14 Tagen seit Start, 7 Nutzungstagen, 1.000 Klicks und 30 erreichten Zielen → einmaliger Hinweis „Wege-Bericht fertig“: grün „unauffällig“ oder Verbesserungsvorschläge (Ziel > 4 Schritte im Mittel · Hin-und-her ≥ 3 in 2 Min. · gleiche Fehlermeldung ≥ 2 in 10 Min. · Abbruchquote > 30 % · Menü ≥ 5 Mal ohne Wahl). Zweiter Bericht nach 30 Tagen, Ende nach 60 Tagen. HS fragt am 29.12. nach dem Bericht (geplante Erinnerung).
 
-### S6 Geräteprüfung (Klaus 07.12.: neuestes Android, Galaxy Z Fold 7, Windows 11 – „dass das System schnittig läuft“)
+### GP Geräteprüfung (Klaus 07.12.: neuestes Android, Galaxy Z Fold 7, Windows 11 – „dass das System schnittig läuft“)
 Läuft auf dem Sammelzweig nach dem Zusammenführen von S1–S5 (prüft den Endstand, nicht fünf Zwischenstände). Modell Sonnet.
 - **Android 16/17:** Ziel heute `targetSdk 36` (Android 16), `compileSdk 36`. Prüfen und, wo nötig, nachziehen: Android 17 (API 37) als Ziel, sobald die Werkzeuge es tragen; Rand-zu-Rand-Darstellung (seit Ziel 35 Pflicht: Kopf/Fuß nicht unter Statusleiste und Gestenleiste); vorausschauendes Zurück (seit Ziel 36 an: Android-Zurück in Rahmen, Fenstern, Postfach, Discovery); **große Bildschirme:** ab Ziel 36 ignoriert Android auf Geräten ≥ 600 dp feste Ausrichtung und Größe – die App muss jede Größe und jeden Wechsel tragen.
 - **Galaxy Z Fold 7:** UI-Proben in beiden Bildschirmen (Außen etwa 412 × 960, innen etwa 830 × 750 CSS-Pixel), Aufklappen mitten in der Arbeit (Größenwechsel ohne Datenverlust, offene Fenster bleiben), geteilter Bildschirm, Hoch/Quer; Fehler zuerst bei Kopfleiste, Kalender, ✦-Fenster, Postfach, Ablegen-Dialog.
 - **Windows 11:** Windows-Bau und Proben in der CI (Runner `windows-latest` ist Windows Server, nicht Windows 11 – das wird benannt), WebView2-Fassung, Fenstergrößen inkl. Andocken, hohe Skalierung (150/200 %), Drucken (S3), Mikrofonwahl.
 - **Tempo:** Startzeit bis bedienbar und Bundle-Größe vorher/nachher messen (Proben-Browser mit Drossel „mittleres Handy“), Wegemessung darf nicht bremsen.
 - **Am Gerät:** Prüfliste für Klaus (Fold 7 und Windows 11), weil echte Geräte hier nicht laufen; nichts als geprüft melden, was nur gestellt war.
+- **Stand 08.12. (2.28.106):** keine eigene Sitzung gelaufen. Erledigt: Ziel und Übersetzung `targetSdk`/`compileSdk` 36; Proben in Handybreite 412 px (Kalender-Kopf, Bibliothek-Regal, ✦ weicht aus, Schriftfeld), Emulator-Proben API 31/35 grün, Windows-Bau grün. **Offen:** Ziel API 37, Fold-7-Innenbildschirm (830 px) und Aufklappen mitten in der Arbeit, geteilter Bildschirm, Windows hohe Skalierung, Startzeit/Bundle-Messung – Prüfliste für Klaus im Abschlussbrief 08.12.

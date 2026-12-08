@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.106: Vereinfachen – Menü ohne Assistenz/Fuß/Versionshistorie, Bibliothek eine Seite mit Regal, „Vorgänge“, Startkasten mit Fristen, Fristen bei Ankunft aus allen Wegen bestätigen, Ablegen/Drucken, Beispiele nur Demo, pb-mail 1.0.74 (akte-zurueck), Speicherwechsel ohne Passwort, Bedeutungssuche hybrid, Mail öffnen an der Unterlage, Handy-Befunde 07.12.
   // 2.28.105: E-Mail im Handyformat (pb-mail-Klon auf Private Brain Pro 1.0.72, #309).
   // 2.28.104: Eingang = Bestand der Akte (Übernommen löschen, Zum Dokument, fehlt/aussortiert, Bereich/Titel), Beispiele nur in Demo/Bsp.-Akten, Kalender-Ende beim Holen, Tagesliste nach Inhalt, Knöpfe am Handy flach, Auto-Backup mit Grund, Notfallblatt mit Datum, Ausgang aus der Liste, Postfach mit „‹ Zurück“.
   // 2.28.102: Sicherung einfach – eine Karte „Deine Akte ist sicher“, „Mehr Möglichkeiten“, „Beheben“ an roten Meldungen, Seite „Einstellungen“.
