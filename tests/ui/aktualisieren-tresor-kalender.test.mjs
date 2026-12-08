@@ -5,9 +5,9 @@
 //         blauen Feld und neben „Notizen“ am Kalender; ⟳ meldet; ein Termin hier und im Kalender geändert → ⟳ öffnet die Fragen direkt.
 //         Der Knopf „neue Fassung laden“ der Web-App trägt ein anderes Zeichen als ⟳.
 // Fund 9 (Nebenbefund): Termine holen bricht nicht mehr mit „zwischenzeitlich geändert“ ab, wenn gleichzeitig ins Register geschrieben
-//         wird (beiKonfliktErneut). Gegenprobe mit dem Stand vor der Änderung (aus git, im Browser gebündelt).
+//         wird (beiKonfliktErneut). Gegenprobe ohne die Wiederholung (im Browser gebündelt).
 // Alle Daten erfunden.
-import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
 import { capacitorStub } from "./_capacitor-stub.mjs";
@@ -196,17 +196,18 @@ try {
     const ergebnisse = []; for (let i = 0; i < 5; i++) ergebnisse.push(await parallel("__vaultFixture", i));
     return soll(ergebnisse.every((e) => e.ok === 3 && e.da === 3), ergebnisse) && "5 Runden × 3 Holläufe, alle geholt";
   });
-  await step("Fund 9 Gegenprobe: Stand vor der Änderung (git) bricht unter denselben Bedingungen mit „zwischenzeitlich geändert“ ab", async () => {
-    // Stand vor der Änderung: Elternstand des Commits, der beiKonfliktErneut um kalenderTermineEinlesen legte (sonst HEAD, solange sie nur im Arbeitsstand liegt).
-    const mit = execFileSync("git", ["log", "-S", "kalenderTermineEinlesenEinmal", "--format=%H", "--", "app/local-vault.ts"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").filter(Boolean).pop();
-    const alt = mit ? `${mit}^` : "HEAD";
+  await step("Fund 9 Gegenprobe: ohne Wiederholung (Stand vor der Änderung) bricht unter denselben Bedingungen mit „zwischenzeitlich geändert“ ab", async () => {
+    // Stand vor der Änderung: derselbe Code, nur ohne beiKonfliktErneut um kalenderTermineEinlesen (unabhängig von der git-Tiefe der CI).
+    const neu = readFileSync(path.join(ROOT, "app/local-vault.ts"), "utf8");
+    const mitWiederholung = "return beiKonfliktErneut(() => kalenderTermineEinlesenEinmal(handle, schritte, anbieter, kalenderName, wahl));";
+    soll(neu.includes(mitWiederholung), "Wiederholung um kalenderTermineEinlesen nicht gefunden – Gegenprobe nicht möglich");
+    const altQuelle = neu.replace(mitWiederholung, "return kalenderTermineEinlesenEinmal(handle, schritte, anbieter, kalenderName, wahl);");
     const quelle = (await build({ stdin: { contents: 'export * from "./app/local-vault.ts";', resolveDir: ROOT }, bundle: true, write: false, format: "esm", platform: "browser", target: "es2022", tsconfig: path.join(ROOT, "tsconfig.json"),
-      plugins: [{ name: "alter-stand", setup(b) { b.onLoad({ filter: /[\\/]app[\\/]local-vault\.ts$/ }, () => ({ contents: execFileSync("git", ["show", `${alt}:app/local-vault.ts`], { cwd: ROOT, encoding: "utf8" }), loader: "ts", resolveDir: path.join(ROOT, "app") })); } }] })).outputFiles[0].text;
-    soll(!/beiKonfliktErneut\(\(\) => kalenderTermineEinlesenEinmal/.test(quelle), `${alt} hat die Änderung schon – Gegenprobe nicht möglich`);
+      plugins: [{ name: "alter-stand", setup(b) { b.onLoad({ filter: /[\\/]app[\\/]local-vault\.ts$/ }, () => ({ contents: altQuelle, loader: "ts", resolveDir: path.join(ROOT, "app") })); } }] })).outputFiles[0].text;
     await page.evaluate(async (q) => { const url = URL.createObjectURL(new Blob([q], { type: "text/javascript" })); try { window.__altVault = await import(url); } finally { URL.revokeObjectURL(url); } }, quelle);
     const ergebnisse = []; for (let i = 0; i < 5; i++) ergebnisse.push(await parallel("__altVault", i));
     const abgebrochen = ergebnisse.flatMap((e) => e.fehler).filter((t) => /zwischenzeitlich/.test(t));
-    return soll(abgebrochen.length >= 1, ergebnisse) && `Stand vor ${mit ? mit.slice(0, 8) : "HEAD"}: ${abgebrochen.length} von 15 Holläufen abgebrochen`;
+    return soll(abgebrochen.length >= 1, ergebnisse) && `ohne Wiederholung: ${abgebrochen.length} von 15 Holläufen abgebrochen`;
   });
 
   // ---------- Fund 8: Vorgabe aus dem Speicher (ohne „einlesen“) und Gegenprobe ----------
