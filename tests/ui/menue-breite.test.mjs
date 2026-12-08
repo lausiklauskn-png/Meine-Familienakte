@@ -13,10 +13,10 @@ try {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     const lage = await page.evaluate(() => [...document.querySelectorAll(".main-navigation .nav-cluster > button")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), l: r.left, r: r.right, sichtbar: r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 0.5 }; }));
     const weg = lage.filter((x) => !x.sichtbar).map((x) => x.t);
-    check(lage.length === 9 && weg.length === 0, `${breite} px: alle neun Menüs ganz im Fenster`, weg.length ? `abgeschnitten: ${weg.join(", ")}` : "");
+    check(lage.length === 8 && weg.length === 0, `${breite} px: alle acht Menüs ganz im Fenster (seit Plan HS 07.12.2026 S1 ohne „Assistenz“)`, weg.length ? `abgeschnitten: ${weg.join(", ")}` : "");
     await step(`${breite} px: Menü bleibt unter allen Navigationszeilen; Fahrzeuge und Käufe lassen sich direkt wieder schließen`, async () => {
-      const assistenz = page.locator(".nav-cluster > button", { hasText: "Assistenz" });
-      await assistenz.click();
+      const erstes = page.locator(".nav-cluster > button").first();
+      await erstes.click();
       try {
         const frei = await page.evaluate(() => {
           const nav = document.querySelector(".main-navigation").getBoundingClientRect();
@@ -35,7 +35,7 @@ try {
         }
         return true;
       } finally {
-        if (await assistenz.getAttribute("aria-expanded") === "true") await assistenz.click();
+        if (await erstes.getAttribute("aria-expanded") === "true") await erstes.click();
       }
     });
     await step(`${breite} px: Dokumente → Eingang erreichbar`, async () => {

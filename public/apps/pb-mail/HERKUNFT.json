@@ -1,6 +1,6 @@
 {
   "quelle": "lausiklauskn-png/Privat-Brain-Pro",
-  "stand": "e52872b7f77e799943370098d8eec830b641a0c2",
+  "stand": "b4cae969eb3d76958e2f73f4f70409fdbbb483c7",
   "dateien": {
     "public/apps/pb-mail/native-mail.js": "0c80b2555d3b2c7fc70f0579f80e8a4a2eb106b706bc53a36db1d581c0ae363c",
     "public/apps/pb-mail/native-mail-view.js": "8e41848cd0c8046270d3dac33f581b1fb310024c6bd899cdcb19945f37da46b8",
@@ -36,7 +36,7 @@
     "public/apps/pb-mail/assets/akte.js": "daaba427c24a3b139f2bdbcad384696af48fd389d5f5f83ed0c82378904a6364",
     "public/apps/pb-mail/assets/akte-mail.js": "7feba745eee3a16a67ba0518b53b6af2baf27730695af488c3b74c66484ed5af",
     "public/apps/pb-mail/assets/arbeitstisch.css": "ec2cb78b81b6e56a2cd97e665c169335f80bee37586f6c9990f3d83814b47be3",
-    "public/apps/pb-mail/assets/live-mail.js": "2c3283f81fed1c4084ab75c03b73b9562ff133b92060881763f90c01c922df8f",
+    "public/apps/pb-mail/assets/live-mail.js": "3712d5221fe397f4e9da672cd5f765de8b59e2aecd38e2191bb014dfe23d2548",
     "public/apps/pb-mail/modules/25_pseudonym.js": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7",
     "public/apps/pb-mail/modules/pruefer.js": "9b004f0c76bf8d79b75d361b5b8d4cae87d2b2becd229f2d37391e93566300fd",
     "public/apps/pb-mail/modules/pruefer-formate.js": "c7206f163521fd3cf1b09845a7e547e912564838ff1bf899c2575366764d15cd",

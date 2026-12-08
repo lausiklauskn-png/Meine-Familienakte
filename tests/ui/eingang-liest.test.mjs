@@ -44,10 +44,11 @@ try {
   await start.addInitScript(windowStub);
   await start.route(/\/(wfpdf|workflow-pdf\/assets)\/scanner\.js(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: STELLVERTRETER }));
   await start.goto(app.base, { waitUntil: "networkidle" }); await ready(start);
-  await step("Startseite → „Dokument fotografieren“ öffnet denselben Scanner", async () => {
-    await start.locator(".document-intake [data-dokument-scannen]").first().click();
-    await start.locator(".intake-modal").waitFor();
-    return (await start.locator("[data-wfpdf-seite]").count()) === 1;
+  // Plan HS 07.12.2026 (S2): die Startseite hat keinen eigenen Eingangskasten mehr – fotografiert wird über „Ablegen“ im Kopf
+  // oder im Eingang (oben geprüft). Es bleibt EIN Weg je Ziel.
+  await step("Startseite: kein zweiter Scan-Knopf, „Ablegen“ im Kopf vorhanden", async () => {
+    const r = { kasten: await start.locator(".document-intake").count(), scan: await start.locator("main [data-dokument-scannen]").count(), ablegen: await start.locator("[data-ablegen-knopf]").count() };
+    return r.kasten === 0 && r.scan === 0 && r.ablegen >= 1 ? true : JSON.stringify(r);
   });
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Eingang liest"));

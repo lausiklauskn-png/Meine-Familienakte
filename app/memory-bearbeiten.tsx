@@ -80,7 +80,9 @@ export function MemoryBearbeiten({ event, data, aufgaben, vaultHandle, onZu, onG
 type ErnnernOderNull = ErinnernWert | null;
 
 /** Kasten „Erinnerung“ in der Eintragsansicht (Klaus 2026-11-05): Tag, Uhrzeit, Erinnern, Kalender – mit Knopf zum Ändern. */
-export function ErinnerungKasten({ aufgaben, onAendern }: { aufgaben: FamilyRecordUnion[]; onAendern: () => void }) {
+export function ErinnerungKasten({ aufgaben, onAendern, onErinnern }: { aufgaben: FamilyRecordUnion[]; onAendern: () => void;
+  /** Plan HS 07.12.2026 (S2): ohne Erinnerung öffnet „Erinnern lassen“ das eine Eingabefenster, mit dem Eintrag verknüpft. */
+  onErinnern?: () => void }) {
   const kalender = useKalenderEinst();
   return <section className={`memory-erinnerung-kasten${aufgaben.length ? " an" : ""}`} data-erinnerung-kasten>
     <div><strong>🔔 {aufgaben.length ? "Erinnerung aktiv" : "Erinnerung"}</strong>
@@ -90,6 +92,6 @@ export function ErinnerungKasten({ aufgaben, onAendern }: { aufgaben: FamilyReco
           <small>{!k.kalenderEintragen ? "nicht für den Kalender vorgemerkt" : imKal ? "im Kalender eingetragen" : kalender ? "wartet auf den Kalender (Anmeldung/Abgleich)" : "kein Kalender verbunden"}</small></p>; })
         : <p><small>Keine Erinnerung – der Eintrag liegt nur im Tagebuch.</small></p>}
     </div>
-    <button type="button" className="button secondary" onClick={onAendern} data-erinnerung-aendern>{aufgaben.length ? "Erinnerung ändern" : "Erinnern lassen"}</button>
+    <button type="button" className="button secondary" onClick={!aufgaben.length && onErinnern ? onErinnern : onAendern} data-erinnerung-aendern>{aufgaben.length ? "Erinnerung ändern" : "Erinnern lassen"}</button>
   </section>;
 }

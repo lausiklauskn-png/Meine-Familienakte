@@ -1,5 +1,5 @@
 // Copy-Knöpfe: Aktivitätszeilen, „Auftrag kopieren“ (ChatGPT), Assistenz „Kopieren“, Diagnose – mit und ohne Zwischenablage-Berechtigung.
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, openMenu } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer } from "./_harness.mjs";
 import { windowStub, clipboardDeniedStub, schliesseDialoge, verdecktVon, bekannt } from "./_stubs.mjs";
 
 const app = await startApp();
@@ -29,7 +29,7 @@ try {
   });
   await step("Zweite Aktion rückt die erste in Zeile 2; „Aktivitätszeile 2 kopieren“ liefert die ältere", async () => {
     const alt = (await page.locator(".global-activity-row").first().locator(".global-activity-text").innerText()).trim();
-    await page.locator(".footer-directory button", { hasText: "Mit KI arbeiten" }).click(); await page.waitForSelector(".modal");
+    await page.locator(".ki-fab").click(); await page.waitForSelector(".modal");
     await page.locator(".modal button", { hasText: "Auftrag kopieren" }).click(); await page.waitForTimeout(300); await schliesseDialoge(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     const k = page.locator('button[aria-label="Aktivitätszeile 2 kopieren"]'); await k.focus(); await page.keyboard.press("Enter"); await page.waitForTimeout(200);
@@ -37,7 +37,7 @@ try {
     return clip === alt;
   });
   await step("ChatGPT-Dialog: „Auftrag kopieren“ kopiert den vorbereiteten Auftrag samt Wunsch", async () => {
-    await page.locator(".footer-directory button", { hasText: "Mit KI arbeiten" }).click();
+    await page.locator(".ki-fab").click();
     await page.waitForSelector(".modal");
     await page.locator(".modal [data-ki-zweck=app]").click();
     await page.locator(".modal textarea").first().fill("Ergänze im Bereich Fahrzeuge einen Unterpunkt für TÜV-Termine.");
@@ -47,16 +47,7 @@ try {
     await schliesseDialoge(page);
     return clip.includes("Ändere die App") && clip.includes("TÜV-Termine") && link === 1 ? "Auftrag kopiert; „ChatGPT“ steht bereit" : false;
   });
-  await step("Assistenz: Schreiben vorbereiten → „Kopieren“ legt Betreff + Entwurf in die Zwischenablage", async () => {
-    await openMenu(page, 0, "Assistenzzentrale");
-    await page.locator("button.assistant-mode-action", { hasText: "Vorgang oder Termin vorbereiten" }).first().click(); // D (09.11.): drei Wege
-    await page.locator("textarea").first().fill("Bitte um Belegeinsicht zur Nebenkostenabrechnung 2025.");
-    await page.locator("button", { hasText: "Familienakte prüfen und Vorschlag vorbereiten" }).click(); await page.waitForTimeout(600);
-    await page.locator("button", { hasText: "Schreiben vorbereiten" }).click(); await page.waitForTimeout(400);
-    await page.locator("button:not([aria-label*='Aktivitätszeile'])", { hasText: "Kopieren" }).first().click(); await page.waitForTimeout(300);
-    const clip = await page.evaluate(() => navigator.clipboard.readText());
-    return clip.startsWith("Betreff:") ? `„${clip.split("\n")[0].slice(0, 60)}“` : (console.log("   ↳", clip.slice(0, 80)), false);
-  });
+  // Plan HS 07.12.2026 (S1): Seite „Assistenz“ mit „Schreiben vorbereiten → Kopieren“ entfällt (✦ kopiert, siehe oben).
   check(errors.length === 0, "Keine Seitenfehler (mit Berechtigung)", errors.join(" | "));
 
   // ---------- ohne Berechtigung ----------
@@ -73,7 +64,7 @@ try {
     return /fehl|nicht möglich/i.test(status) ? `Status: „${status}“` : (console.log("   ↳ Status:", status), false);
   });
   await step("Ohne Berechtigung: ChatGPT „Auftrag kopieren“ nennt den Handweg", async () => {
-    await p2.locator(".footer-directory button", { hasText: "Mit KI arbeiten" }).click(); await p2.waitForSelector(".modal");
+    await p2.locator(".ki-fab").click(); await p2.waitForSelector(".modal");
     await p2.locator(".modal button", { hasText: "Auftrag kopieren" }).click(); await p2.waitForTimeout(400);
     const text = (await p2.locator("[aria-live], .notice").allInnerTexts()).join(" ");
     await schliesseDialoge(p2);

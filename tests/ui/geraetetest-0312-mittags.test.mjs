@@ -22,7 +22,7 @@ try {
   await page.addInitScript(() => { if (!localStorage.getItem("probe-werkstand")) { localStorage.setItem("probe-werkstand", "1"); localStorage.setItem("familienakte-eingang-zeilen-v1", "zu"); const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}"); delete k.eingang; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); } });
   const errs = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
-  await step("11: „Bestand prüfen“ steht nicht mehr im Menü", async () => soll(await page.locator(".footer-directory button, .mega-menu button", { hasText: "Bestand prüfen" }).count() === 0 && await page.locator(".footer-directory button", { hasText: "Eingang" }).count() > 0, "noch da"));
+  await step("11: „Bestand prüfen“ steht nicht mehr im Menü", async () => { for (const gruppe of await page.locator(".main-navigation .nav-cluster > button").all()) { await gruppe.click({ force: true }); if (await page.locator(".mega-menu button", { hasText: "Bestand prüfen" }).count()) return soll(false, "noch da"); } await page.keyboard.press("Escape"); return soll(true); });
   await footer(page, "Eingang");
   await step("7: Kästen ab Werk zu (Neue Unterlagen, E-Mail), „Eingänge prüfen“ offen", async () => {
     const zu = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-klapp]")].map((e) => [e.getAttribute("data-klapp"), e.classList.contains("klapp-zu")])));

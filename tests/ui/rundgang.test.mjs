@@ -3,7 +3,7 @@
 // und prüft, dass keine Seite einen Seitenfehler wirft.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, ROOT, ruhig } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, ROOT, footer, zuSeite } from "./_harness.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -35,7 +35,8 @@ try {
 
   const clusters = await page.locator(".main-navigation .nav-cluster > button").allInnerTexts();
   // 2.28.39: Menügruppe „Termine & Aufgaben“ dazu (Nutzer 08.11.2026) – neun Hauptbereiche.
-  check(clusters.length === 9, "Neun Hauptbereiche", clusters.join(" | "));
+  // Plan HS 07.12.2026 (S1): Menü „Assistenz“ entfällt – acht Hauptbereiche.
+  check(clusters.length === 8, "Acht Hauptbereiche", clusters.join(" | "));
   let seiten = 0;
   for (let i = 0; i < clusters.length; i++) {
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -57,32 +58,28 @@ try {
       await page.waitForTimeout(350);
       const crumb = await page.locator(".breadcrumb").innerText().catch(() => "");
       const n = await sammeln(page, `${clusters[i].trim()} › ${eintrag}`, "desktop"); seiten++;
+      // S1 Teil B: „+ Unterpunkt“ / „+ Eigenen Bereich anlegen“ öffnen einen Dialog statt einer Seite – wieder schließen.
+      if (await page.locator("[data-unterpunkt-dialog], [data-bereich-dialog]").count()) await page.locator("[data-unterpunkt-dialog] button[aria-label='Fenster schließen'], [data-bereich-dialog] button[aria-label='Fenster schließen']").first().click();
       check(errors.length === vorher, `Seite „${eintrag}“ ohne Fehler (${n} Elemente)`, errors.slice(vorher).join(" | ") || crumb.replace(/\n/g, " › "));
     }
   }
-  // Fußzeile
-  const fussEintraege = await page.locator(".footer-directory button").allInnerTexts();
-  check(fussEintraege.length >= 15, "Fußzeilen-Verzeichnis vollständig", `${fussEintraege.length}: ${fussEintraege.join(" · ")}`);
-  for (const eintrag of fussEintraege) {
-    if (/Mit KI|exportieren/.test(eintrag)) continue; // Dialoge – eigene Proben
+  // Plan HS 07.12.2026 (S1): kein Fuß mehr. Seiten ohne Menüeintrag (Was gibt’s Neues?, Systemprüfung) über die Adresse.
+  check((await page.locator(".site-footer, .footer-directory").count()) === 0, "Kein Fuß mehr");
+  for (const seite of ["changelog", "systemcheck", "einstellungen"]) {
     const vorher = errors.length;
-    await page.locator(".footer-directory button", { hasText: eintrag }).first().click();
-    await page.waitForTimeout(350);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await sammeln(page, `Fußzeile › ${eintrag}`, "desktop"); seiten++;
-    check(errors.length === vorher, `Fußzeile „${eintrag}“ ohne Fehler`, errors.slice(vorher).join(" | "));
+    await zuSeite(page, seite);
+    await sammeln(page, `Adresse › #${seite}`, "desktop"); seiten++;
+    check(errors.length === vorher, `Seite „#${seite}“ ohne Fehler`, errors.slice(vorher).join(" | "));
   }
-  // Dialoge aus der Fußzeile
-  for (const [eintrag, erwartet] of [["Mit KI arbeiten", "Was sieht die KI?"], ["Familienakte exportieren", "Export"]]) {
-    await page.locator(".footer-directory button", { hasText: eintrag }).first().click();
-    const modal = page.locator(".modal").last();
+  // Dialoge: ✦ unten rechts; Export unter Tresor & Backup › Mehr Möglichkeiten (eigene Proben).
+  await page.locator(".ki-fab").click();
+  { const modal = page.locator(".modal").last();
     const ok = await modal.isVisible().catch(() => false);
-    if (ok) await sammeln(page, `Dialog › ${eintrag}`, "desktop");
-    check(ok && (await modal.innerText()).includes(erwartet), `Dialog „${eintrag}“ öffnet sich`);
+    if (ok) await sammeln(page, "Dialog › Mit KI arbeiten", "desktop");
+    check(ok && (await modal.innerText()).includes("Was sieht die KI?"), "Dialog „Mit KI arbeiten“ öffnet sich");
     await page.locator('.modal button[aria-label="Fenster schließen"]').last().click().catch(() => {});
     await page.waitForTimeout(200);
-    check(await page.locator(".modal-backdrop").count() === 0, `Dialog „${eintrag}“ schließt über ✕`);
-  }
+    check(await page.locator(".modal-backdrop").count() === 0, "Dialog „Mit KI arbeiten“ schließt über ✕"); }
   check(errors.length === 0, "Desktop-Rundgang ohne Seitenfehler", errors.join(" | "));
   ok(`Desktop: ${seiten} Seiten besucht`);
 
@@ -97,7 +94,7 @@ try {
     return (await mobile.locator(".main-navigation.mobile-open").count()) === 1;
   });
   let mSeiten = 0;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < clusters.length; i++) {
     if (!(await mobile.locator(".main-navigation.mobile-open").count())) await mobile.locator(".mobile-menu-button").click();
     await mobile.locator(".main-navigation .nav-cluster > button").nth(i).click({ force: true });
     const eintraege = await mobile.locator(".mega-menu .mega-group button strong").allInnerTexts();
@@ -106,11 +103,9 @@ try {
     await mobile.waitForTimeout(350);
     await sammeln(mobile, `${clusters[i].trim()} › ${erster}`, "handy"); mSeiten++;
   }
-  for (const eintrag of ["Cockpit", "Dokumentenbibliothek", "Eingang", "Tresor & Backup", "Fristen und Aufgaben", "Tagebuch", "Hilfe", "Systemprüfung"]) {
-    await ruhig(mobile);
-    await mobile.locator(".footer-directory button", { hasText: eintrag }).first().click({ force: true });
-    await mobile.waitForTimeout(300);
-    await sammeln(mobile, `Fußzeile › ${eintrag}`, "handy"); mSeiten++;
+  for (const eintrag of ["Vorgänge", "Dokumentenbibliothek", "Eingang", "Tresor & Backup", "Kalender & Fristen", "Tagebuch", "Hilfe", "Einstellungen"]) {
+    await footer(mobile, eintrag); // seit S1 über das Menü (kein Fuß)
+    await sammeln(mobile, `Menü › ${eintrag}`, "handy"); mSeiten++;
   }
   check(mErrors.length === 0, "Handy-Rundgang ohne Seitenfehler", mErrors.join(" | "));
   ok(`Handy: ${mSeiten} Seiten besucht`);

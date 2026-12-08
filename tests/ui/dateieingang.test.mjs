@@ -4,7 +4,7 @@
 // nicht erlaubten Typ, danach Bibliothek, Suche, Cockpit, Vorschau und Statuswechsel.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, fail, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, fail, summary, collectErrors, ROOT, zuSeite } from "./_harness.mjs";
 
 const T = path.join(ROOT, "tests/testdateien");
 const f = (name) => path.join(T, name);
@@ -309,7 +309,7 @@ try {
   await step("OneDrive-Ordner prüfen ohne Verbindung → Hinweis, Sprung zu „Tresor & Backup“", async () => {
     await page.locator(".central-source-grid button", { hasText: "OneDrive-Familienordner prüfen" }).click();
     await page.locator(".security-center, h1:has-text('Sicherheit'), h1:has-text('Tresor')").first().waitFor();
-    await page.locator(".footer-directory button", { hasText: "Eingang" }).first().click();
+    await footer(page, "Eingang");
     await page.locator("h1", { hasText: "Eingang" }).waitFor();
   });
 
@@ -380,30 +380,27 @@ try {
     await page.locator(".search-results article", { hasText: /Lavorix/ }).first().waitFor({ timeout: 10000 });
   });
   await step("„Was gibt’s Neues?“ nennt die neue Unterlage", async () => {
-    await page.locator(".footer-directory button", { hasText: "Was gibt’s Neues" }).first().click();
+    await zuSeite(page, "changelog"); // seit S1 (Plan HS 07.12.2026) ohne Menüeintrag
     // 2.28.39: lange Listen seitenweise (50 je Seite) – „Weitere anzeigen“, bis die Unterlage dasteht.
     const ziel = page.locator("text=/Garantiebeleg[ _]Waschautomat[ _]Lavorix/").first();
     await page.locator(".news-list").first().waitFor({ timeout: 10000 });
     for (let i = 0; i < 10 && !(await ziel.count()) && (await page.locator("[data-liste-mehr] button").count()); i++) await page.locator("[data-liste-mehr] button").click();
     await ziel.waitFor({ timeout: 10000 });
   });
-  await step("Cockpit lädt nach dem Eingang ohne Fehler", async () => {
+  await step("„Vorgänge“ (früher Cockpit) lädt nach dem Eingang ohne Fehler", async () => {
     await footer(page, "Cockpit");
-    await page.locator("h1", { hasText: "Cockpit" }).waitFor();
+    await page.locator("h1", { hasText: "Vorgänge" }).waitFor();
   });
 
-  // ---------- Startseiten-Dokumenteneingang (zweiter Weg) ----------
-  await step("Startseite: „Neue Dokumente erfassen“ → Datei auswählen (nur eine Datei, mit accept-Liste ohne .eml)", async () => {
+  // ---------- Startseite (zweiter Weg) ----------
+  // Plan HS 07.12.2026 (S2): der Kasten „Neue Dokumente erfassen“ entfällt; eine auf die Startseite gezogene Datei geht in den Eingang.
+  await step("Startseite: Datei hineinziehen → steht im Eingang", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-    await page.locator(".document-intake").waitFor({ timeout: 20000 });
-    const input = page.locator(".document-intake input[type=file]:not([capture])");
-    const accept = await input.getAttribute("accept");
-    await input.setInputFiles([f("Notiz_Fahrradkauf_Velotrix.txt")]);
-    await page.locator(".intake-modal").waitFor();
-    const text = await page.locator(".intake-analysis-head").innerText();
-    await page.locator(".intake-modal button[aria-label='Fenster schließen']").click();
-    if (!text.includes("Dateiauswahl")) throw new Error(text);
-    return `accept=${accept}`;
+    const b64 = readFileSync(f("Notiz_Fahrradkauf_Velotrix.txt")).toString("base64");
+    const dt = await page.evaluateHandle((x) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(x), (c) => c.charCodeAt(0))], "Notiz_Fahrradkauf_Velotrix.txt", { type: "text/plain" })); return d; }, b64);
+    await page.dispatchEvent(".startbloecke", "drop", { dataTransfer: dt });
+    await page.locator(".intake-queue-item", { hasText: /Velotrix|Fahrradkauf/ }).first().waitFor({ timeout: 20000 });
+    return (await page.locator(".document-intake").count()) === 0 ? "im Eingang, kein alter Startseiten-Kasten" : false;
   });
 
   const fremd = errors.filter((e) => !/ERR_TUNNEL_CONNECTION_FAILED|cdnjs|Failed to load resource/.test(e));

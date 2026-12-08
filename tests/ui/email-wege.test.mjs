@@ -2,7 +2,7 @@
 // Private Brain Pro übergibt eine Mail (.eml) über das Tresor-Fach – die Familienakte holt sie von selbst ab (Pro-Tresor gestellt).
 // Versand in der Korrespondenzzentrale: Gesundheitswort-Hinweis, „In der Mail-App öffnen“, Frage „abgeschickt?“. Adressen erfunden.
 import { capacitorStub } from "./_capacitor-stub.mjs";
-import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors, fail, openMenu } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors, fail } from "./_harness.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -57,26 +57,9 @@ try {
     await page.evaluate(() => { window.__brain.offen = true; });
     return true;
   });
-  await step("Korrespondenz: Gesundheitswort im Betreff → nur Hinweis; „In der Mail-App öffnen“ erst nach dem Haken; danach „abgeschickt?“ → als versendet gespeichert", async () => {
-    await openMenu(page, 0, "Assistenzzentrale");
-    await page.locator("button.assistant-mode-action", { hasText: "Vorgang oder Termin vorbereiten" }).click();
-    await page.locator("textarea").first().fill("Bitte um Kopie des Befunds.");
-    await page.locator("button", { hasText: "Familienakte prüfen und Vorschlag vorbereiten" }).click(); await page.waitForTimeout(600);
-    await page.locator("button", { hasText: "Schreiben vorbereiten" }).click();
-    const entwurf = page.locator("#assistant-draft");
-    await entwurf.locator("select").first().selectOption("E-Mail");
-    await entwurf.locator('input[placeholder="Person oder Organisation"]').fill("praxis@beispiel.invalid");
-    const betreff = entwurf.locator("label", { hasText: "Betreff" }).locator("input"); await betreff.fill("Befund vom Oktober");
-    await entwurf.locator("[data-mail-gesundheit]").waitFor();
-    const gesperrt = await entwurf.locator("[data-mail-senden]").isDisabled();
-    await entwurf.locator("label.check-row input").check();
-    await entwurf.locator("[data-mail-senden]").click();
-    await entwurf.locator("[data-mail-frage]").waitFor();
-    const mailto = await page.evaluate(() => window.__brain.mailto.at(-1) || "");
-    await entwurf.locator("[data-mail-frage-ja]").click();
-    await page.waitForFunction(() => /Versendet/.test(document.querySelector(".assistant-history")?.textContent || ""), null, { timeout: 10000 });
-    return soll(gesperrt && /^mailto:praxis@beispiel\.invalid\?subject=Befund/.test(mailto), { gesperrt, mailto }) && mailto.slice(0, 60);
-  });
+  // Plan HS 07.12.2026 (S1, Klaus' Ja): die Seite „Assistenz“ mit dem Schreiben aus Vorlagen entfällt – E-Mails schreibt man im
+  // Postfach oder mit ✦. Der Schritt „Korrespondenz … In der Mail-App öffnen“ fällt darum weg; useMailVersand prüft weiter
+  // run-mail-wege-tests.
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }

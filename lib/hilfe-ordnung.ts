@@ -22,7 +22,7 @@ export const HILFE_ORDNUNG: Record<string, HilfeEintrag> = {
   // Arbeiten: Erfassen
   "fotografieren": { gruppe: "arbeiten", schritt: 1, seiten: ["inbox", "overview"], worte: ["foto", "kamera", "scannen", "brief fotografieren", "zu groß", "pdf erstellen"] },
   "eingangszentrale": { gruppe: "arbeiten", schritt: 1, seiten: ["inbox"], worte: ["datei", "hochladen", "einfügen", "pdf", "word", "eingang", "e-mail datei", "eml", "msg", "ablegen", "rechnung ablegen", "brief ablegen", "einsortieren", "neues dokument", "rechnung", "brief", "kontoauszug ablegen", "bankauszug ablegen", "übergabepaket", "paket"] },
-  "email": { gruppe: "arbeiten", schritt: 1, seiten: ["inbox", "assistant"], worte: ["e-mail", "email", "mail", "postfach", "anhang", "anlage", "outlook", "gmail", "gmx", "web.de", "t-online", "eml", "virus", "schadsoftware", "antworten", "senden"] },
+  "email": { gruppe: "arbeiten", schritt: 1, seiten: ["inbox", "correspondence"], worte: ["e-mail", "email", "mail", "postfach", "anhang", "anlage", "outlook", "gmail", "gmx", "web.de", "t-online", "eml", "virus", "schadsoftware", "antworten", "senden"] },
   "teilen": { gruppe: "arbeiten", schritt: 1, seiten: ["inbox"], worte: ["teilen", "e-mail", "mail", "galerie", "aus anderer app", "weiterleiten"] },
   "notiz": { gruppe: "arbeiten", schritt: 1, seiten: ["overview", "reminders", "memory"], worte: ["notiz", "aufschreiben", "schnell merken", "kamera notiz"] },
   "mikrofon": { gruppe: "arbeiten", schritt: 1, seiten: ["overview"], worte: ["mikrofon", "diktieren", "sprechen", "sprache", "spracheingabe", "mikrofon geht nicht"] },
@@ -44,14 +44,14 @@ export const HILFE_ORDNUNG: Record<string, HilfeEintrag> = {
   // Finden
   "nicht-finden": { gruppe: "arbeiten", schritt: 4, seiten: ["documents", "overview"], worte: ["finde nicht", "suche", "verschwunden", "weg", "wo ist", "finden", "kontoauszug finden", "bankauszug finden", "rechnung finden", "brief finden", "kontoauszug", "bankauszug", "bank", "konto"] },
   "suche-arbeitsaktionen": { gruppe: "arbeiten", schritt: 4, seiten: ["overview"], worte: ["suche", "suchleiste", "knöpfe", "farben"] },
-  "bibliothek": { gruppe: "arbeiten", schritt: 4, seiten: ["documents", "sources"], worte: ["dokumente", "bibliothek", "filtern", "sortieren", "alle ansehen"] },
-  "cockpit": { gruppe: "arbeiten", schritt: 4, seiten: ["cockpit"], worte: ["cockpit", "übersicht", "was ist wichtig", "überfällig", "termine & aufgaben", "vorgänge weiterbearbeiten"] },
+  "bibliothek": { gruppe: "arbeiten", schritt: 4, seiten: ["documents"], worte: ["dokumente", "bibliothek", "filtern", "sortieren", "alle ansehen"] },
+  "cockpit": { gruppe: "arbeiten", schritt: 4, seiten: ["cockpit"], worte: ["cockpit", "vorgänge", "objektakte", "übersicht", "was ist wichtig", "überfällig", "termine & aufgaben", "vorgänge weiterbearbeiten"] },
   "startseite": { gruppe: "arbeiten", schritt: 4, seiten: ["overview"], worte: ["startseite", "kopf", "oben", "unten", "drucken", "so fängst du an", "erste schritte", "anfangen"] },
   "menue": { gruppe: "arbeiten", schritt: 4, seiten: ["directory"], worte: ["menü", "seite", "fragezeichen", "aufbau", "navigation"] },
-  "was-gibts-neues": { gruppe: "arbeiten", schritt: 4, seiten: ["changelog", "versions"], worte: ["neu", "neuigkeiten", "version", "änderungen"] },
+  "neu-in-der-app": { gruppe: "allgemein", seiten: ["help"], worte: ["neu", "neuigkeiten", "version", "fassung", "änderungen", "update", "was ist neu"] },
   "neu": { gruppe: "arbeiten", schritt: 4, seiten: ["overview"], worte: ["neu", "roter punkt", "was ist neu"] },
   "drucken": { gruppe: "arbeiten", schritt: 4, seiten: ["overview"], worte: ["drucken", "drucker", "ausdrucken", "papier", "strg+p"] },
-  "assistenz": { gruppe: "arbeiten", schritt: 4, seiten: ["assistant", "correspondence"], worte: ["assistenz", "brief schreiben", "e-mail schreiben", "korrespondenz", "antwort", "ki"] },
+  "assistenz": { gruppe: "arbeiten", schritt: 4, seiten: ["correspondence"], worte: ["assistenz", "brief schreiben", "e-mail schreiben", "korrespondenz", "antwort", "ki"] },
   "zu-gross": { gruppe: "arbeiten", schritt: 1, seiten: ["inbox", "documents"], worte: ["zu groß", "foto zu groß", "datei zu groß", "verkleinern", "mb", "grenze", "speicher voll"] },
   // Sichern
   "vollsicherung": { gruppe: "arbeiten", schritt: 5, seiten: ["security"], worte: ["sicherung", "wiederherstellen", "backup", "zurückholen", "einlesen", "neu installiert", "sd-karte", "apk"] },

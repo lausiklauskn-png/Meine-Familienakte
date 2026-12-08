@@ -5,6 +5,7 @@ import { useHilfeVorschau, type Vorschau } from "./hilfe-vorschau";
 import { Landkarte, type KartenGruppe, type KartenKante, type KartenKnoten, type KartenPunkt } from "./landkarte";
 import type { SectionId } from "./portal-types";
 import type { GehMitZiel } from "./sprung";
+import { VORGAENGE_NAME } from "../lib/vorgaenge-name";
 
 /**
  * Hilfe als Baum, Welle 1 (Klaus 07.11.2026, Sitzung 4, Fragen D und E): ein Bild je Thema (Ablauf bei Schritten, Karte bei
@@ -85,11 +86,12 @@ export const ablaufGlocke: AblaufKnoten[] = [
   { titel: "Läutet", unter: "in der App · Android auch geschlossen", art: "gut" },
   { titel: "Ausschalten", unter: "Knopf „App-Glocke an“" },
 ];
+// Plan HS 07.12.2026 (S1): keine Seite „Assistenz“ mehr – Fragen und Vorgänge klärt ✦, Gespeichertes steht unter „Anfragen & Antworten“.
 export const ablaufAssistenz = (onGo: Geh): AblaufKnoten[] => [
-  { titel: "Frage oder Vorgang", unter: "Assistenz", ziel: zu(onGo, "assistant") },
-  { titel: "Antwort in drei Teilen", unter: "aus der Akte · recherchiert · Vorschlag" },
+  { titel: "Frage oder Vorgang", unter: "✦ Mit KI arbeiten", ziel: zu(onGo, "assistant") },
   { titel: "Entwurf prüfen", unter: "Empfänger, Inhalt, Anlagen", art: "hervor" },
-  { titel: "Selbst versenden", unter: "dann „Als versendet speichern“", art: "gut" },
+  { titel: "Selbst versenden", unter: "die Akte versendet nie selbst", art: "gut" },
+  { titel: "Gespeichert", unter: "Dokumente › Anfragen & Antworten", ziel: zu(onGo, "correspondence") },
 ];
 
 const mitStand = (eingerichtet: ReadonlySet<string>) => <T extends KartenPunkt>(p: T): T => ({ ...p, stand: p.stand || standVon(p.id, eingerichtet) });
@@ -135,7 +137,7 @@ export function DatenmodellKarte({ onGo }: { onGo: Geh }) {
   const knoten: KartenKnoten[] = [
     { id: "d-personen", titel: "Personen", wo: "Familie & Personen", spalte: 0, ...z("family") },
     { id: "d-objekte", titel: "Objekte", wo: "Wohnung, Auto, Geräte", spalte: 0, ...z("home") },
-    { id: "d-vorgaenge", titel: "Vorgänge", wo: "Cockpit", spalte: 0, ...z("cockpit") },
+    { id: "d-vorgaenge", titel: "Vorgänge", wo: VORGAENGE_NAME, spalte: 0, ...z("cockpit") },
     { id: "d-modell", titel: "Gemeinsames Datenmodell", wo: "Grundlage im Hintergrund", spalte: 1, mitte: true },
     { id: "d-dokumente", titel: "Dokumente", wo: "Dokumentenbibliothek", spalte: 2, ...z("documents") },
     { id: "d-fristen", titel: "Fristen und Aufgaben", wo: "Fristen und Aufgaben", spalte: 2, ...z("reminders") },

@@ -4,13 +4,13 @@ import type { LocalDocument } from "./local-vault";
 import { fmtDate } from "./portal-format";
 import { hasFamilySearchContent, interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchText } from "../lib/family-search";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
-import { isSensitiveHealthText } from "../lib/family-privacy";
 import { cockpitRecordLabel } from "../lib/family-cockpit";
 import { memoryData } from "../lib/family-memory";
 import { buildScheduleItems, scheduleStatusLabels } from "../lib/family-reminders";
 import { zielFuerDatensatz } from "../lib/menu-optimization";
 import { istStammArt, stammLesen } from "../lib/familie-stamm";
 import { familyDocumentSearchText, familyRecordKindLabel, familyRecordSearchText } from "../lib/family-search-text";
+import { KALENDER_SEITE_NAME, VORGAENGE_NAME } from "../lib/vorgaenge-name";
 
 export type SearchNavigation = Array<{ id: string; label: string; landing?: SectionId; groups: Array<{ title: string; items: Array<{ id: SectionId; label: string; detail: string }> }> }>;
 /** library: Treffer öffnet die Dokumentenbibliothek mit diesem Filter (z. B. zusammengefasste Gesundheitsunterlagen). */
@@ -31,10 +31,9 @@ const ORT_WOERTER: Record<string, string> = {
   "Anträge & Bescheide": "antrag antraege amt aemter behoerde rente teilzeit widerspruch",
   "Anfragen & Antworten": "brief briefe schreiben schriftverkehr korrespondenz",
   "Personen": "familie person kinder steckbrief ausweis",
-  "Fristen und Aufgaben": "frist fristen termin termine aufgabe aufgaben erledigen",
-  "Mein Kalender": "kalender termin termine",
+  [KALENDER_SEITE_NAME]: "frist fristen termin termine aufgabe aufgaben erledigen kalender",
   "Tagebuch": "notiz notizen erinnerung tagebucheintrag",
-  "Cockpit": "uebersicht wichtig",
+  [VORGAENGE_NAME]: "cockpit uebersicht vorgang vorgaenge objektakte",
   "Eingang": "post eingang posteingang ablegen scannen",
   "Dokumentenbibliothek": "dokument dokumente unterlage unterlagen datei dateien ablage",
   "Tresor & Backup": "sicherung backup sichern tresor passwort",
@@ -94,7 +93,6 @@ function linkedCaseId(sourceId: string, relations: FamilyRelation[]) {
   return link ? (link.fromType === "case" ? link.fromId : link.toId) : undefined;
 }
 
-const healthRecordPattern = /(gesund|arzt|medizin|diagnos|krank|krankenkasse|rente|physio|pflege|heuschnupfen|erkält|rücken)/i;
 
 /** 2.28.75 (Klaus 19.11.: „Fahrzeuggarantie“ → alles zur Garantie des Fahrzeugs): findet ein zusammengesetztes Wort nichts,
  * wird es einmal in zwei Teile zerlegt („Fahrzeug Garantie“, Fugen-s fällt weg) und damit gesucht. Nur die Hülle der Suche;
@@ -152,47 +150,24 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
     ));
   }
   // Gesundheitsunterlagen: ein zusammengefasster Treffer statt N gleich lautender Zeilen.
-  const healthDocs: Array<{ score: number; date: string | null }> = [];
+  // Keine Abdeckung in der App (Klaus 30.11.2026, „Gesundheitsschutz auch weg“; HS 08.12.2026): Gesundheitsunterlagen erscheinen wie
+  // alle anderen Treffer, einzeln und mit Titel – keine Zusammenfassung „n geschützte …“ mehr. Der KI-Weg bleibt davon unberührt.
   [...localDocuments, ...documents].forEach((item) => {
-    const geschuetzt = isSensitiveHealthText(item.originalName, item.category, item.notes);
     const lokal = item as Partial<LocalDocument>;
-    // Titel aus dem Prüfdialog (2.28.39) mitsuchen und zeigen; geschützte Unterlagen bleiben beim Dateinamen.
-    const titel = !geschuetzt && lokal.titel ? lokal.titel : item.originalName;
-    const searchable = familyDocumentSearchText(geschuetzt
-      ? { id: item.id, originalName: item.originalName, category: item.category, documentDate: item.documentDate, notes: item.notes }
-      : { ...item, originalName: titel === item.originalName ? item.originalName : `${titel} ${item.originalName}` });
-    if (geschuetzt) {
-      const score = scoreFamilySearchText(searchable, interpretation, [item.documentDate]);
-      if (score) healthDocs.push({ score, date: item.documentDate });
-      return;
-    }
+    // Titel aus dem Prüfdialog (2.28.39) mitsuchen und zeigen.
+    const titel = lokal.titel ? lokal.titel : item.originalName;
+    const searchable = familyDocumentSearchText({ ...item, originalName: titel === item.originalName ? item.originalName : `${titel} ${item.originalName}` });
     add(
       { id: `doc-${item.id}`, section: "documents", targetId: item.id, contextCaseId: linkedCaseId(item.id, relations), title: titel, detail: `${item.category} · ${fmtDate(item.documentDate)}`, kind: "Dokument", group: "Dokumente", reason: "Dateiname, Kategorie, Datum, Beschreibung oder Textauszug passen", date: item.documentDate, bereich: item.category || undefined },
       searchable, [item.documentDate],
     );
   });
-  if (healthDocs.length) {
-    const newest = healthDocs.map((item) => item.date).filter((value): value is string => !!value).sort().pop() || null;
-    candidates.push({
-      id: "health-documents", section: "documents", title: `${healthDocs.length} geschützte Gesundheitsunterlage${healthDocs.length === 1 ? "" : "n"}`,
-      detail: `Namen bleiben geschützt${newest ? ` · neueste vom ${fmtDate(newest)}` : ""} · in der Bibliothek nach Datum`, kind: "Dokument", group: "Dokumente",
-      reason: "Passende Gesundheitsunterlagen, zusammengefasst", score: Math.max(...healthDocs.map((item) => item.score)), date: newest, bereich: "Gesundheit & Pflege",
-      library: { area: "Gesundheit & Pflege", query },
-    });
-  }
-  let healthRecords = 0; let healthRecordScore = 0;
   const now = options.now || new Date();
   // Gelöschte und umgezogene (archivierte) Einträge erscheinen nicht: eine Zeile je Aufgabe (2.28.39).
   records.filter((record) => record.status !== "archiviert").forEach((record) => {
     const title = cockpitRecordLabel(record);
     const memory = memoryData(record);
     const searchable = familyRecordSearchText(record);
-    const sensitive = memory?.sensitive || healthRecordPattern.test(`${title} ${record.source || ""} ${record.notes || ""}`);
-    if (sensitive) {
-      const score = scoreFamilySearchText(searchable, interpretation);
-      if (score) { healthRecords += 1; healthRecordScore = Math.max(healthRecordScore, score); }
-      return;
-    }
     const schedule = ["deadline", "task", "reminder"].includes(record.recordType) ? buildScheduleItems([record], [], now)[0] : null;
     const kind = familyRecordKindLabel(record);
     const date = schedule?.date ? schedule.date.slice(0, 10) : memory?.eventAt ? memory.eventAt.slice(0, 10) : null;
@@ -207,7 +182,7 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
   });
   // 2.28.75 (Klaus 19.11.: „‚Klaus‘ eingeben → alles zu der Person“): passt der Name einer Person, steht oben „Alles zu …“
   // (öffnet ihren Steckbrief unter Familie & Personen), und was mit ihr verknüpft ist, kommt mit in die Treffer –
-  // auch wenn der Name in der Unterlage selbst nicht vorkommt. Geschützte Gesundheitseinträge bleiben zusammengefasst.
+  // auch wenn der Name in der Unterlage selbst nicht vorkommt (Gesundheit eingeschlossen, keine Abdeckung).
   records.filter((r) => r.recordType === "person" && r.status !== "archiviert").forEach((person) => {
     const name = stammLesen(person).name; if (!name) return;
     const punkte = scoreFamilySearchText(name, interpretation); if (!punkte) return;
@@ -219,7 +194,6 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
       if (vorhanden) { vorhanden.score = Math.max(vorhanden.score, punkte + 1); vorhanden.reason = `Gehört zu ${name}`; return; }
       const doc = [...localDocuments, ...documents].find((d) => d.id === id);
       if (doc) {
-        if (isSensitiveHealthText(doc.originalName, doc.category, doc.notes)) return;
         const titel = (doc as Partial<LocalDocument>).titel || doc.originalName;
         candidates.push({ id: `doc-${doc.id}`, section: "documents", targetId: doc.id, contextCaseId: linkedCaseId(doc.id, relations), title: titel, detail: `${doc.category} · ${fmtDate(doc.documentDate)}`, kind: "Dokument", group: "Dokumente", reason: `Gehört zu ${name}`, score: punkte + 1, date: doc.documentDate, bereich: doc.category });
         return;
@@ -227,13 +201,11 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
       const rec = records.find((r) => r.id === id && r.status !== "archiviert");
       if (!rec || rec.recordType === "person") return;
       const titel = cockpitRecordLabel(rec); const memory = memoryData(rec);
-      if (memory?.sensitive || healthRecordPattern.test(`${titel} ${rec.source || ""} ${rec.notes || ""}`)) return;
       const ziel = zielFuerDatensatz(rec.recordType, rec.id, { tagebuch: Boolean(memory) });
       const kind = familyRecordKindLabel(rec);
       candidates.push({ id: `record-${rec.id}`, section: ziel.section as SectionId, targetId: ziel.targetId, contextCaseId: rec.recordType === "case" ? rec.id : linkedCaseId(rec.id, relations), title: titel, detail: kind, kind, group: kind, reason: `Gehört zu ${name}`, score: punkte + 1, bereich: kind });
     });
   });
-  if (healthRecords) candidates.push({ id: "health-records", section: "health", title: `${healthRecords} geschützte${healthRecords === 1 ? "r" : ""} Gesundheitseintr${healthRecords === 1 ? "ag" : "äge"}`, detail: "Einzelheiten im Gesundheitsbereich", kind: "Gesundheit", group: "Gesundheit", reason: "Passende Gesundheitseinträge, zusammengefasst", score: healthRecordScore });
   // „Erinnerung: X“ neben der Frist/Aufgabe „X“ verdoppelt nur die Liste; die Erinnerung steht bei ihrer Frist.
   const terminTitel = new Set(candidates.filter((item) => item.kind === "Frist" || item.kind === "Aufgabe").map((item) => item.title));
   candidates.push(...orte);

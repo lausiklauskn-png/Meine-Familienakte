@@ -1,6 +1,6 @@
 // 2.28.37 (Klaus 07.11.2026): jedes Hilfe-Thema als Bild zum Antippen, höchstens drei fette Kernpunkte; Vorschaufenster zeigt
 // eine Skizze der Zielseite mit der Stelle rot und springt hin. Ausnahme: die Kartenhilfe (Liste mit Sprüngen).
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, footer, collectErrors } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, footer, collectErrors, zuSeite } from "./_harness.mjs";
 // step() wertet einen zurückgegebenen Text als grün; darum scheitert soll() mit einer Ausnahme.
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 const app = await startApp();
@@ -57,12 +57,12 @@ try {
       return soll(/Was ist heute passiert\?/.test(t), t);
     });
     await footer(page, "Hilfe");
-    await step(`${name}: Kasten im Ablaufbild springt zur Karte und rahmt sie rot („Cockpit“ → Was ist jetzt wichtig?)`, async () => {
+    await step(`${name}: Kasten im Ablaufbild springt zur Karte und rahmt sie rot („Vorgänge“ → Offene Vorgänge; S2 07.12.2026)`, async () => {
       const d = page.locator('[data-hilfe-id="cockpit"] > details');
       await d.locator(":scope > summary").click();
       await d.locator(".ablauf-link").first().click(); await page.waitForTimeout(1100);
       const t = await page.evaluate(() => document.querySelector(".hilfe-ziel-rahmen")?.textContent?.slice(0, 80) || "");
-      return soll(/Was ist jetzt wichtig/.test(t), t);
+      return soll(/Offene Vorgänge/.test(t), t);
     });
     if (name === "Desktop") {
       // Die Skizzen zeigen nur Kartentitel aus lib/hilfe-seiten.ts; jeder muss auf seiner Seite noch vorkommen (sonst veraltet).
@@ -72,6 +72,7 @@ try {
       for (const [seite, karten] of Object.entries(SEITEN_KARTEN)) await step(`${name}: Skizze „${seite}“ passt zur App`, async () => {
         if (seite === "overview") { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); }
         else if (seite === "inventory") { await page.goto(app.base + "?experte=1", { waitUntil: "networkidle" }); await ready(page); await footer(page, FUSS[seite]); } // 2.28.97: nur im Expertenmodus
+        else if (seite === "changelog" || seite === "systemcheck") await zuSeite(page, seite); // Plan HS 07.12.2026 (S1): ohne Menüeintrag
         else await footer(page, FUSS[seite]);
         const da = await page.evaluate(() => [...document.querySelectorAll("main.site-main [aria-label$=' erklären']")].map((e) => e.getAttribute("aria-label").replace(/ erklären$/, "")));
         const fehlt = karten.filter((k) => !da.includes(k));

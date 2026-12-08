@@ -16,7 +16,9 @@ try {
     return soll(!/Überfällige und heute fällige Punkte stehen zuerst/.test(t) && !/einzeln prüfen und speichern/.test(t) && !/Wähle den Eingangsweg/.test(t), "Erklärsatz steht noch da");
   });
   await step("B5: „?“ zeigt den Kern fett und die übrigen Sätze als Punkte", async () => {
-    await page.getByRole("button", { name: "Neue Dokumente erfassen erklären" }).click();
+    // S2 (07.12.2026): der Startseiten-Kasten „Neue Dokumente erfassen“ entfällt – geprüft am „?“ der Fristenliste.
+    await footer(page, "Fristen und Aufgaben");
+    await page.getByRole("button", { name: "Offene Fristen und Aufgaben erklären" }).click();
     const fenster = page.locator(".start-info-panel.info-angeheftet"); await fenster.waitFor();
     const r = { kern: await fenster.locator(".hinweis-kern").count(), punkte: await fenster.locator(".hinweis-punkte li").count() };
     await page.getByRole("button", { name: "Hinweis schließen" }).click();

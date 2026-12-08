@@ -1,4 +1,5 @@
 import { workspaceName } from "../lib/demo-workspace.ts";
+import { bedeutungRang, type RangAbschnitt } from "../lib/bedeutung-rang.ts";
 // Private, rebuildable search data. This module has no network or Mycel access.
 export type MeaningModel = { id: string; revision: string; dim: number };
 export type MeaningDocument = { id: string; text: string };
@@ -133,15 +134,17 @@ export async function searchMeaningIndex(options: {
   const current = await corpus(options.scope, active.model, options.documents), valid = new Map(current.sections.map(section => [section.key, section]));
   const query = await options.embed("query: " + options.query.trim(), active.model); check();
   if (!vectorValid(query, active.model.dim)) throw Error("INDEX_QUERY_INVALID");
-  const scores = new Map<string, number>(), queryNorm = Math.sqrt(query.reduce((sum, n) => sum + n * n, 0));
+  // Rangfolge wie die Private Akte (lib/bedeutung-rang.ts): Wörter und Bedeutung verschmolzen (Sage Modul 04, BM25 + Vektor, RRF),
+  // zentrierter Cosinus filtert Fremdes. Vorher: roher Cosinus allein, die besten 20.
+  const abschnitte: RangAbschnitt[] = [], indexiert = new Set<string>();
   for (const section of active.rows) {
     check(); const now = valid.get(section.key); if (!now) continue;
     const row = await get<VectorRow>("vectors", section.key); if (!rowValid(row, now, active)) continue;
-    let dot = 0, norm = 0; for (let i = 0; i < query.length; i++) { dot += query[i] * row.vector[i]; norm += row.vector[i] * row.vector[i]; }
-    const score = dot / (queryNorm * Math.sqrt(norm)); if (Number.isFinite(score)) scores.set(row.id, Math.max(scores.get(row.id) ?? -1, score));
+    abschnitte.push({ id: row.id, text: now.text, vektor: row.vector }); indexiert.add(row.id);
   }
-  check(); return { hits: [...scores].map(([id, score]) => ({ id, score })).sort((a, b) => b.score - a.score).slice(0, 20),
-    indexed: scores.size, total: options.documents.length, model: active.model, limited: active.limited.filter(id => scores.has(id)) };
+  const rang = bedeutungRang(options.query.trim(), query, abschnitte, 20);
+  check(); return { hits: rang.map(({ id, fused }) => ({ id, score: fused })),
+    indexed: indexiert.size, total: options.documents.length, model: active.model, limited: active.limited.filter(id => indexiert.has(id)) };
 }
 export async function clearMeaningIndex(scope: string) {
   checkScope(scope); return exclusive(async () => { const db = await database();

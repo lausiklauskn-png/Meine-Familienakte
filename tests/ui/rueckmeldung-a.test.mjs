@@ -39,8 +39,15 @@ try {
     await page.waitForFunction((t) => [...document.querySelectorAll("#cockpit-cases [data-cockpit-eintrag]")].some((b) => b.textContent.includes(t)), `${alt} geprüft`, { timeout: 8000 });
     return true;
   });
-  await step("A5: Tipp auf eine Aufgabe der To-do-Liste öffnet direkt das Ändern-Fenster", async () => {
-    const knopf = page.locator("#cockpit-todos .cockpit-todo-main").first();
+  // S2 (07.12.2026): „Vorgänge“ hat keine To-do-Liste mehr; geprüft wird das Ändern-Fenster über die Verknüpfung im Vorgang nicht hier,
+  // sondern der Stift der Fristenliste (gleiches Fenster, Seite bleibt an der Stelle).
+  await footer(page, "Fristen und Aufgaben");
+  await step("A5: Stift an einer Aufgabe der Fristenliste öffnet direkt das Ändern-Fenster", async () => {
+    // Am Handy liegt der Stift hinter dem Griff der Zeilenleiste (data-fz-griff).
+    const zeile = page.locator("#offene-fristen .schedule-item").filter({ has: page.locator("[data-termin-aendern]") }).first();
+    const griff = zeile.locator("[data-fz-griff]");
+    if (await griff.count() && await griff.isVisible()) await griff.click();
+    const knopf = zeile.locator("[data-termin-aendern]");
     await knopf.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
     await knopf.click(); const dlg = page.locator(".modal-backdrop .modal").last(); await dlg.waitFor({ timeout: 5000 });
     const text = await dlg.innerText();
@@ -50,6 +57,7 @@ try {
     const y1 = await page.evaluate(() => scrollY);
     return soll(/Woran erinnern/.test(text) && Math.abs(y1 - y0) < 4, { text: text.slice(0, 80), y0, y1 });
   });
+  await footer(page, "Cockpit");
   await step("A2: „Zuordnung prüfen“ klappt die erste Verknüpfung auf und holt sie ins Bild", async () => {
     const knopf = page.locator("#cockpit-cases [data-cockpit-eintrag]").first();
     await knopf.click(); await fenster.waitFor();
@@ -73,17 +81,7 @@ try {
     return soll(r.top >= 0 && r.top < 500 && r.h && r.markiert, r);
   });
 
-  await page.evaluate(() => scrollTo(0, 0));
-  await page.locator(".mobile-menu-button").click();
-  await page.locator(".main-navigation .nav-cluster > button").first().click();
-  await page.locator(".mega-menu button", { hasText: "Assistenzzentrale" }).first().click(); await page.waitForTimeout(400);
-  await step("A4: Kasten „A · Aus meiner Familienakte“ ragt nicht über den Rand", async () => {
-    await page.locator("textarea").first().fill("Reklamation Waschmaschine Fernwärmeversorgungsunternehmensabrechnung");
-    await page.locator("button", { hasText: "Familienakte prüfen und Vorschlag vorbereiten" }).click();
-    await page.locator(".evidence-card").first().waitFor({ timeout: 8000 });
-    const r = await page.evaluate(() => [...document.querySelectorAll(".evidence-card")].map((k) => ({ breit: k.scrollWidth - k.clientWidth, kinder: [...k.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > k.getBoundingClientRect().right + 1).length })));
-    return soll(r.length > 0 && r.every((k) => k.breit <= 1 && k.kinder === 0), r);
-  });
+  // Plan HS 07.12.2026 (S1): A4 (Kasten der Assistenz-Seite) entfällt mit der Seite.
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | "));
   await context.close();
 } finally { await browser.close(); await app.stop(); }

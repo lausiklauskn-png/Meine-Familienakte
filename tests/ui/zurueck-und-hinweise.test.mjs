@@ -40,9 +40,11 @@ try {
   await search.fill("Garantie");
   const sort = page.locator('.library-filter-grid select').last();
   await sort.selectOption("title");
-  const security = page.locator('.footer-directory button', { hasText: "Tresor & Backup" }).first();
-  await security.scrollIntoViewIfNeeded();
+  // Plan HS 07.12.2026 (S1): kein Fuß – die Menüleiste bleibt beim Rollen oben (sticky), also von der gerollten Stelle aus.
+  await page.evaluate(() => window.scrollTo(0, 600)); await page.waitForTimeout(300);
   const libraryY = await page.evaluate(() => window.scrollY);
+  await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click();
+  const security = page.locator(".mega-menu button").filter({ has: page.locator("strong", { hasText: /^Tresor & Backup$/ }) }).first();
   await security.click();
   await page.waitForFunction(() => location.hash === "#security");
   await step("Browser-Zurück stellt Bibliothek samt Suche, Sortierung und Position wieder her", async () => {
@@ -74,11 +76,10 @@ try {
     for (let i = sequence.length - 1; i >= 0; i--) { await page.goBack(); await page.waitForURL(urls[i]); }
     assert.equal(await search.inputValue(), "Garantie");
   });
-  await step("− Bsp.-Akten: Hinweis verschwindet, Erfolg wird danach platzsparend ausgeblendet", async () => {
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.locator("[data-bsp-weg]").click();
-    await page.locator('.sample-data-notice').waitFor({ state: "detached" });
-    await page.locator('.global-activity-text', { hasText: "Bsp.-Akten entfernt" }).waitFor();
+  await step("Beispiele werden einmal herausgenommen: Hinweis, danach platzsparend ausgeblendet", async () => {
+    await page.evaluate(() => { try { localStorage.removeItem("familienakte-probe-beispiele"); } catch { /* ohne Speicher */ } });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator('.global-activity-text', { hasText: "Beispiele entfernt" }).waitFor({ timeout: 60000 });
     await page.locator('.global-activity-lines').waitFor({ state: "detached", timeout: 12000 });
     assert.equal(await page.locator('.activity-empty').count(), 0);
   });

@@ -123,7 +123,8 @@ try {
   await scanSeite.route(/\/workflow-pdf\/assets\/scanner\.js(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: STELLVERTRETER }));
   await scanSeite.goto(app.base, { waitUntil: "networkidle" }); await ready(scanSeite);
   await step("„Fotofunktion öffnen“ → Klon mit Scanner → „PDF erstellen“ → Prüfung in der Akte", async () => {
-    await scanSeite.locator(".document-intake [data-dokument-scannen]").first().click();
+    await footer(scanSeite, "Eingang"); // S2: der Startseiten-Kasten entfällt, der Scan-Knopf steht im Eingang
+    await scanSeite.locator(".central-intake [data-dokument-scannen]").first().click();
     await scanSeite.locator("[data-wfpdf-seite]").waitFor();
     await scanSeite.locator(".intake-modal").waitFor({ timeout: 30000 });
     return /Klon-Scan 2026-11-01\.pdf/.test(await scanSeite.locator(".intake-modal").innerText()) ? "Scan in der Prüfung" : false;

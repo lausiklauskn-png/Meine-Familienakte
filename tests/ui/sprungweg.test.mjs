@@ -154,11 +154,13 @@ try {
     });
 
     if (geraet === "Desktop") {
-      await step("Desktop: Menü Termine & Aufgaben → Fristen und Aufgaben: Seite oben, kein Ziel, keine Marke", async () => {
-        await openMenu(page, 1, "Fristen und Aufgaben");
-        const y = await page.evaluate(() => Math.round(scrollY));
+      // S2 (07.12.2026): Kalender und Fristen sind ein Ort – der Menüpunkt öffnet ihn wie der Kopf-Knopf mit offenem Kalender.
+      await step("Desktop: Menü Termine & Aufgaben → Kalender & Fristen: Kalender im Bild, höchstens eine Marke", async () => {
+        await openMenu(page, 1, "Kalender & Fristen");
+        await page.waitForTimeout(500);
+        const r = await page.evaluate(() => { const k = document.querySelector("#mein-kalender"); const t = k ? k.getBoundingClientRect().top : 9999; return { hash: location.hash, imBild: t >= -5 && t < innerHeight * 0.7, zu: !!document.querySelector('[data-klapp="kalender"].klapp-zu') }; });
         const marken = await page.locator("main .zurueck-hier").count();
-        return soll(y === 0 && marken === 0, { y, marken });
+        return soll(r.hash === "#reminders" && r.imBild && !r.zu && marken <= 1, { ...r, marken });
       });
     }
     await step(`${geraet}: keine Seitenfehler`, async () => soll(errors.length === 0, errors.slice(0, 3)));

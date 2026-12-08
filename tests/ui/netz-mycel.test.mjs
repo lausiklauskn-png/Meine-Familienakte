@@ -2,15 +2,16 @@
 // Geprüft: beim Start wird kein SBKIM-Baustein geladen und keine Verbindung geöffnet · Seite „Netz (Mycel)“ lädt die
 // byte-gleichen Kanon-Module, öffnet aber nichts ins Netz · kein schwebender Kanon-Knopf · Gerätename wird gemerkt und
 // steht im Kanon-Fenster · „Verbinden …“ öffnet nur das Fenster · Seite verlassen schließt es · Handy ohne Querrollen.
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, internetAn } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, internetAn, footer } from "./_harness.mjs";
 
 const ZAEHLER = `(() => { const W = window.WebSocket; window.__ws = [];
   window.WebSocket = function (url, p) { window.__ws.push(String(url)); return new W(url, p); };
   window.WebSocket.prototype = W.prototype; Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 }); })();`;
 const zurNetzSeite = async (page) => {
   await page.evaluate(() => window.scrollTo(0, 0));
-  // 2.28.75 (Klaus 19.11.: „Netz und Mycel in den Hintergrund“): nur noch im Fuß unter „Sicherheit und Verwaltung“.
-  await page.locator("[data-fuss-netz]").click();
+  // 2.28.75 (Klaus 19.11.: „Netz und Mycel in den Hintergrund“); seit Plan HS 07.12.2026 (S1, kein Fuß) unter Einstellungen › Über die App.
+  await footer(page, "Einstellungen");
+  await page.locator("[data-einstellungen-netz]").click();
   await page.locator("[data-netz-seite]").waitFor();
 };
 
@@ -79,7 +80,7 @@ try {
   await handy.goto(app.base, { waitUntil: "networkidle" }); await ready(handy);
   await step("Handy 390 px: Netz-Seite ohne Querrollen", async () => {
     await handy.evaluate(() => window.scrollTo(0, 0));
-    await handy.locator("[data-fuss-netz]").click();
+    await footer(handy, "Einstellungen"); await handy.locator("[data-einstellungen-netz]").click();
     await handy.locator("[data-netz-seite]").waitFor({ timeout: 10000 });
     const ueber = await handy.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     return ueber <= 1 ? `Überlauf ${ueber} px` : false;

@@ -1,5 +1,7 @@
 import { pdfHerkunft } from "./pdf-herkunft.ts";
+import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
+import type { MailHerkunft } from "../lib/akte-annahme.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
 import { istNativerOrdner, nativenOrdnerWaehlen, nativePlattform, ordnerPlugin, NativerOrdner } from "./nativer-ordner.ts";
@@ -20,6 +22,7 @@ import { steckbriefPruefen, steckbriefUebernehmen, type Steckbrief } from "../li
 import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../lib/familie-stamm.ts";
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { BACKUP_ORDNER } from "../lib/backup-ordner.ts";
+import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
 import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
 import { pruefePdfQuelle, type PdfQuelle, type PdfRueckgabe } from "../lib/pdf-bearbeitung.ts";
 import type { AusfuellInfo } from "../lib/ausfuellen";
@@ -83,6 +86,8 @@ export type LocalDocument = {
   /** „Aus der Akte nehmen“ (2.28.39): archiviert, nicht gelöscht. verschoben = Datei liegt im Ordner „Aussortiert“;
    *  false, wenn der Speicherweg das Verschieben nicht kann (Pro-Tresor) – dann bleibt die Datei an ihrem Platz. */
   aussortiert?: { am: string; vorherPfad: string; verschoben: boolean } | null;
+  /** S12: Herkunft aus einer Mail (Private Brain Pro, `herkunft` beim Ablegen) – für „Mail öffnen ›“ an der Unterlage. */
+  mailHerkunft?: MailHerkunft | null;
 };
 
 /** Obergrenze für den gespeicherten Textauszug je Dokument (Klaus 08.11.2026: nur Text, begrenzt). */
@@ -170,6 +175,8 @@ export type LocalVaultData = {
   auditLog: VaultAuditEntry[];
   /** Stufe B: Zeitpunkt dem letzten Backup aus dieser Akte (für die Erinnerung nach 7 Tagen); null = nie. */
   letzteVollsicherung: string | null;
+  /** Eigene Lebensbereiche und Unterpunkte (S1, HS 07.12.2026: gehören zur Akte). */
+  aktenBereiche: AktenBereiche;
 };
 
 export type LocalArchiveWriteResult = {
@@ -203,6 +210,8 @@ export type CreateScheduleInput = {
   kalenderWahl?: KalenderFelder["kalenderWahl"] | null;
   /** Kalender je Person (Klaus 20.11.): für wen, wer angelegt hat, vorläufig, privat. */
   familie?: FamilienFelder;
+  /** Frist aus einer Unterlage (Bausitzung S4, 07.12.2026): Textstelle, Weg, beide Lesungen; „erkannt“ bis zur Bestätigung. */
+  fristPruefung?: FristPruefung;
 };
 
 const DB_NAME = "mmi-local-vault";
@@ -3085,6 +3094,24 @@ export async function dokumenteTitelNachtragen(handle: FileSystemDirectoryHandle
   return n;
 }
 
+/** S12: Herkunft aus einer Mail an Unterlagen nachtragen (aus dem übernommenen Eingang oder einmal aus einem sicheren Anker der Notiz).
+ *  Vorhandene Herkunft bleibt; eine Zeile im Protokoll je Unterlage. */
+export async function dokumenteMailHerkunftSetzen(handle: FileSystemDirectoryHandle, liste: Array<{ id: string; mail: MailHerkunft }>) {
+  if (!liste.length) return 0;
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    for (const { id, mail } of liste) {
+      const document = index.documents.find((d) => d.id === id);
+      if (!document || document.mailHerkunft) continue;
+      document.mailHerkunft = { ...mail }; n++;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Herkunft nachgetragen", recordId: document.id, details: "Rückweg zur Mail gespeichert." });
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
+}
+
 /** Sammelaktion „Person zuordnen“: je Dokument eine Verknüpfung „betrifft“; vorhandene bleiben unverändert. */
 export async function dokumenteZuordnen(handle: FileSystemDirectoryHandle, ids: string[], ziel: { type: FamilyRecordType; id: string }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
@@ -3150,7 +3177,45 @@ export async function readLocalVaultData(handle: FileSystemDirectoryHandle): Pro
     inventoryItems: structuredClone(index.inventoryItems),
     auditLog: structuredClone(index.auditLog),
     letzteVollsicherung: typeof index.letzteVollsicherung === "string" ? index.letzteVollsicherung : null,
+    aktenBereiche: aktenBereicheLesen(index.aktenBereiche),
   };
+}
+
+/** Eigene Bereiche und Unterpunkte in die Akte schreiben (HS 07.12.2026: reisen mit Backup, Einlesen und Geräteabgleich). */
+export async function aktenBereicheSpeichern(handle: FileSystemDirectoryHandle, aendern: (alt: AktenBereiche) => AktenBereiche) {
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle);
+    const neu = aktenBereicheLesen(aendern(aktenBereicheLesen(index.aktenBereiche)));
+    index.aktenBereiche = neu;
+    await writeIndex(handle, index);
+    return neu;
+  });
+}
+
+/** Eigenen Bereich umbenennen: Liste, Unterpunkte und alle Unterlagen in diesem Bereich (Kategorie und „FaWoGa: …“ in der Notiz,
+ *  wie bei „Bereich ändern“) in EINEM Register-Schreiben. Gibt die Zahl der mitgezogenen Unterlagen zurück. */
+export async function eigenenBereichUmbenennen(handle: FileSystemDirectoryHandle, alt: string, neu: string, feste: string[] = []) {
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle);
+    const stand = aktenBereichUmbenennen(aktenBereicheLesen(index.aktenBereiche), alt, neu, feste);
+    if (typeof stand === "string") throw new Error(stand);
+    const name = stand.eigene.find((x) => x.toLocaleLowerCase("de") === neu.replace(/\s+/g, " ").trim().toLocaleLowerCase("de")) || neu.trim();
+    const gleich = (x: string | null | undefined) => (x || "").trim().toLocaleLowerCase("de") === alt.trim().toLocaleLowerCase("de");
+    const am = new Date().toISOString(); let n = 0;
+    for (const document of index.documents) {
+      const fawoga = /(?:^|·\s*)FaWoGa: ([^·]*?)\s*(?:·|$)/.exec(document.notes || "")?.[1];
+      if (!gleich(fawoga) && !(gleich(document.category) && !fawoga)) continue;
+      if (gleich(document.category)) document.category = name;
+      if (fawoga !== undefined && gleich(fawoga)) document.notes = (document.notes || "").replace(/((?:^|·\s*)FaWoGa: )[^·]*?(\s*(?:·|$))/, `$1${name}$2`);
+      document.updatedAt = am; n++;
+    }
+    index.aktenBereiche = stand;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Bereich umbenannt", details: `„${alt}“ → „${name}“ (${n} Unterlagen mitgezogen).` });
+    await writeIndex(handle, index);
+    return n;
+  });
 }
 
 function safeExportName(value: string) {
@@ -3765,7 +3830,7 @@ async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe:
 /** Stufe C (Plan 08.11.): Akte für den Abgleich mit der gemeinsamen Festplatte – nur die Bereiche, die zwischen Geräten wandern. */
 export async function akteFuerAbgleich(handle: FileSystemDirectoryHandle): Promise<{ akte: AbgleichAkte; revision: number }> {
   const index = await readIndex(handle);
-  const akte = { documents: index.documents, records: index.records, relations: index.relations, memoryDrafts: index.memoryDrafts, linkDecisions: index.linkDecisions, sequences: index.sequences, auditLog: index.auditLog } as unknown as AbgleichAkte;
+  const akte = { documents: index.documents, records: index.records, relations: index.relations, memoryDrafts: index.memoryDrafts, linkDecisions: index.linkDecisions, sequences: index.sequences, aktenBereiche: aktenBereicheLesen(index.aktenBereiche), auditLog: index.auditLog } as unknown as AbgleichAkte;
   return { akte: structuredClone(akte), revision: index.revision ?? 0 };
 }
 /** Schreibt das Ergebnis eines Abgleichs; bricht ab, wenn die Akte seit dem Lesen geändert wurde (nichts wird halb geschrieben). */
@@ -4198,7 +4263,7 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
     status: "offen",
     source: input.source || "Manuelle Eingabe",
     notes: input.notes || null,
-    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe({ ...input, dueAt: input.dueAt }), ...(input.familie ? familienEingabe(input.familie) : {}) },
+    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe({ ...input, dueAt: input.dueAt }), ...(input.familie ? familienEingabe(input.familie) : {}), ...(input.fristPruefung ? { fristPruefung: input.fristPruefung } : {}) },
     now,
   }) as FamilyRecordUnion;
   index.records.push(schedule);
@@ -4215,9 +4280,39 @@ export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandl
     const d = schedule.data as KalenderFelder;
     d.erinnerungen = erinnerungenOrdnen([...(Array.isArray(d.erinnerungen) ? d.erinnerungen : ERINNERUNG_VORGABE), eigeneZeit]);
   }
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist oder Aufgabe angelegt", recordId: schedule.id, details: `${schedule.id} wurde nach ausdrücklicher Benutzerbestätigung angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` });
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist oder Aufgabe angelegt", recordId: schedule.id, details: input.fristPruefung?.stand === "erkannt" ? `${schedule.id} wurde aus einer Unterlage erkannt (${input.fristPruefung.weg}) und als „erkannt – bitte bestätigen“ angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` : `${schedule.id} wurde nach ausdrücklicher Benutzerbestätigung angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` });
   await writeIndex(handle, index);
   return { schedule, reminder };
+}
+
+/**
+ * Eine erkannte Frist bestätigen (Bausitzung S4): erst danach gilt sie als Frist. Mit `datum` wird zugleich der Tag gesetzt
+ * (der Nutzer hat bei „bitte gegenlesen“ einen der beiden Werte oder einen eigenen gewählt); die Erinnerungen ziehen mit.
+ */
+export async function fristBestaetigen(handle: FileSystemDirectoryHandle, id: string, datum?: string | null, kalenderEintragen?: boolean) {
+  if (datum && !/^\d{4}-\d{2}-\d{2}$/.test(datum)) throw new Error("Bitte ein gültiges Datum wählen.");
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle);
+    const record = index.records.find((item) => item.id === id && (item.recordType === "deadline" || item.recordType === "task"));
+    if (!record) throw new Error("Die Frist wurde im lokalen Register nicht gefunden.");
+    const d = record.data as KalenderFelder & { dueAt?: string; fristPruefung?: FristPruefung };
+    const p = fristPruefungVon(d);
+    if (!p) throw new Error("Diese Frist stammt nicht aus einer Unterlage.");
+    const now = new Date().toISOString();
+    const alt = d.dueAt || "";
+    if (datum && datum !== alt) {
+      d.dueAt = datum;
+      if (alt && Array.isArray(d.erinnerungen)) d.erinnerungen = erinnerungenVerschieben(d.erinnerungen, tageZwischen(alt, datum));
+    }
+    d.fristPruefung = { ...p, stand: "bestaetigt", bestaetigtAm: now };
+    // nach „Stimmt“ sofort feste Frist: ist ein Kalender verbunden, geht sie hinaus (vorher nie, siehe soll() in lib/kalender.ts)
+    if (kalenderEintragen && d.kalenderEintragen === undefined) d.kalenderEintragen = true;
+    record.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist bestätigt", recordId: record.id, details: `${record.id} wurde vom Nutzer bestätigt${datum && datum !== alt ? ` (Tag geändert von ${alt} auf ${datum})` : ""}.` });
+    await writeIndex(handle, index);
+    return record;
+  });
 }
 
 function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerungen" | "kalenderEintragen" | "kalenderWahl"> & Partial<Pick<CreateScheduleInput, "bisTag" | "endeZeit" | "farbe">> & { dueAt?: string }): KalenderFelder {

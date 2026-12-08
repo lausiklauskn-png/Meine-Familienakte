@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { buildMemoryAnalysis, erinnerungAusText, erinnerungsTitel, memoryData, STIMMUNGEN, tagebuchAusText, type Stimmung } from "../lib/family-memory";
 import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-teil";
-import { createLocalMemoryBundle, readLocalVaultData, updateLocalScheduleStatus } from "./local-vault";
+import { addLocalMemoryErinnerung, createLocalMemoryBundle, readLocalVaultData, updateLocalScheduleStatus } from "./local-vault";
 import { NotizLoeschen } from "./loesch-knopf";
 import { MemoryBearbeiten } from "./memory-bearbeiten";
 import { glockeEinschalten } from "./app-glocke";
@@ -38,24 +38,32 @@ export function NotizFensterHost({ vaultHandle, records, relations, onGespeicher
   onTagebuch?: () => void;
 }) {
   const [offen, setOffen] = useState<EingabeArt | null>(null);
+  const [bezug, setBezug] = useState<EintragBezug | null>(null);
   useEffect(() => {
-    const auf = (e: Event) => setOffen(eingabeArt((e as CustomEvent<{ art?: unknown }>).detail?.art));
+    const auf = (e: Event) => { setBezug(bezugWartend); bezugWartend = null; setOffen(eingabeArt((e as CustomEvent<{ art?: unknown }>).detail?.art)); };
     window.addEventListener(EINGABE_OEFFNEN, auf); return () => window.removeEventListener(EINGABE_OEFFNEN, auf);
   }, []);
-  return offen ? <NotizFenster key={offen} artStart={offen} vaultHandle={vaultHandle} records={records} relations={relations} onZu={() => setOffen(null)} onGespeichert={onGespeichert} onFehler={onFehler} onKalender={onKalender} onTagebuch={onTagebuch}/> : null;
+  return offen ? <NotizFenster key={`${offen}-${bezug?.id || ""}`} artStart={offen} bezug={bezug} vaultHandle={vaultHandle} records={records} relations={relations} onZu={() => setOffen(null)} onGespeichert={onGespeichert} onFehler={onFehler} onKalender={onKalender} onTagebuch={onTagebuch}/> : null;
 }
+
+/** Ein Tagebuch-Eintrag, an den eine Erinnerung gehängt wird (Plan HS 07.12.2026, S2: „Erinnern lassen“ am Eintrag). */
+export type EintragBezug = { id: string; titel: string; text?: string };
+let bezugWartend: EintragBezug | null = null;
+/** „Erinnern lassen“ am Tagebuch-Eintrag: öffnet DASSELBE Eingabefenster als Erinnerung, mit dem Eintrag verknüpft. */
+export function erinnerungZuEintragOeffnen(bezug: EintragBezug): void { bezugWartend = bezug; eingabeOeffnen("erinnerung"); }
 
 /** Entwurf über das Schließen hinaus (z. B. nach dem Sprung zu „Kalender verbinden“), nur im Speicher. */
 let entwurf = "";
 
-function NotizFenster({ artStart, vaultHandle, records, relations, onZu, onGespeichert, onFehler, onKalender, onTagebuch }: {
-  artStart: EingabeArt; vaultHandle: FileSystemDirectoryHandle | null; records: FamilyRecordUnion[]; relations: FamilyRelation[];
+function NotizFenster({ artStart, bezug = null, vaultHandle, records, relations, onZu, onGespeichert, onFehler, onKalender, onTagebuch }: {
+  artStart: EingabeArt; bezug?: EintragBezug | null; vaultHandle: FileSystemDirectoryHandle | null; records: FamilyRecordUnion[]; relations: FamilyRelation[];
   onZu: () => void; onGespeichert: (text: string) => Promise<void> | void; onFehler: (text: string) => void; onKalender?: (tag: string) => void; onTagebuch?: () => void;
 }) {
   const kalender = useKalenderEinst();
   const [art, setArt] = useState<EingabeArt>(artStart);
   const angabe = eingabeArtAngabe(art);
-  const [text, setTextRoh] = useState(entwurf);
+  // Mit Bezug: der Text ist, woran erinnert wird (vorbelegt mit dem Titel des Eintrags); gespeichert wird nur die Erinnerung am Eintrag.
+  const [text, setTextRoh] = useState(bezug ? bezug.titel : entwurf);
   const setText = (t: string) => { entwurf = t; setTextRoh(t); };
   const [erinnerung, setErinnerung] = useState<ErinnernWert | null>(null);
   const [runde, setRunde] = useState(0); // neu beginnen: „Erinnern lassen“ vergisst Eingaben von Hand
@@ -100,6 +108,16 @@ function NotizFenster({ artStart, vaultHandle, records, relations, onZu, onGespe
 
   const speichern = async () => {
     if (!text.trim() && !fotos.length) return setFehler("Bitte eine Notiz eingeben, einsprechen oder ein Foto machen.");
+    if (bezug) {
+      if (!vaultHandle) return setFehler("Bitte zuerst unter „Tresor & Backup“ einen Tresor verbinden.");
+      if (!erinnerung) return setFehler("Bitte Tag (und gern Uhrzeit) der Erinnerung angeben.");
+      setBusy(true); setFehler("");
+      try { await addLocalMemoryErinnerung(vaultHandle, bezug.id, { ...erinnerung, titel: erinnerung.titel || text.trim() || bezug.titel }); glockeEinschalten(); geaendert.current = true; entwurf = "";
+        await onGespeichert(`Erinnerung zu „${bezug.titel}“ gespeichert – steht im Kalender.`); onZu(); }
+      catch (g) { const t = g instanceof Error ? g.message : String(g); setFehler(t); onFehler(t); }
+      finally { setBusy(false); }
+      return;
+    }
     const analyseJetzt = analyse || buildMemoryAnalysis({ originalText: "Foto-Notiz", captureType: "foto", records, relations });
     if (!vaultHandle) return setFehler("Bitte zuerst unter „Tresor & Backup“ einen Tresor verbinden.");
     setBusy(true); setFehler("");
@@ -138,7 +156,8 @@ function NotizFenster({ artStart, vaultHandle, records, relations, onZu, onGespe
     <section className="modal notiz-fenster" role="dialog" aria-modal="true" aria-labelledby="notiz-titel" data-notiz-fenster>
       <div className="modal-head"><h2 id="notiz-titel" data-notiz-art={art}><ArtSymbol art={art} size={18}/> {angabe.wort}</h2><button type="button" className="icon-button" onClick={() => void schliessen()} aria-label="Schließen" disabled={busy} data-notiz-schliessen><X size={18}/></button></div>
       {/* Klaus 04.12.2026: Chips schalten nur die Art im Fenster – kein Seitenwechsel. */}
-      <div className="notiz-reiter" role="radiogroup" aria-label="Art des Eintrags" data-notiz-arten>{EINGABE_ARTEN.map((a) => <button key={a.art} type="button" role="radio" aria-checked={art === a.art} className={`notiz-reiter-knopf${art === a.art ? " an" : ""}`} title={a.hinweis} onClick={() => { setArt(a.art); feld.current?.querySelector("textarea")?.focus(); }} disabled={busy} data-notiz-art-wahl={a.art}><ArtSymbol art={a.art}/> {a.wort}</button>)}</div>
+      {bezug && <p className="notiz-bezug" data-notiz-bezug={bezug.id}><BookOpen size={14}/> Erinnerung zum Tagebuch-Eintrag „{bezug.titel}“</p>}
+      {!bezug && <div className="notiz-reiter" role="radiogroup" aria-label="Art des Eintrags" data-notiz-arten>{EINGABE_ARTEN.map((a) => <button key={a.art} type="button" role="radio" aria-checked={art === a.art} className={`notiz-reiter-knopf${art === a.art ? " an" : ""}`} title={a.hinweis} onClick={() => { setArt(a.art); feld.current?.querySelector("textarea")?.focus(); }} disabled={busy} data-notiz-art-wahl={a.art}><ArtSymbol art={a.art}/> {a.wort}</button>)}</div>}
       <div ref={feld} className="notiz-text"><VoiceTextarea rows={3} value={text} onValueChange={setText} placeholder={liste.length ? angabe.platzhalterWeiter : angabe.platzhalter} speechLabel={angabe.wort} data-notiz-eingabe/>
         {(text || fotos.length > 0) && <button type="button" className="notiz-leeren" onClick={() => { setText(""); setFotos([]); setErinnerung(null); setRunde((x) => x + 1); feld.current?.querySelector("textarea")?.focus(); }} aria-label="Text und Erinnerung löschen" title="Text und Erinnerung löschen" data-notiz-leeren><X size={14}/></button>}
         <input ref={kamera} className="sr-only" type="file" accept="image/*" capture="environment" multiple onChange={(e) => { const neu = Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/")); setFotos((f) => [...f, ...neu].slice(0, 12)); e.currentTarget.value = ""; }} data-notiz-kamera-eingabe/>
@@ -148,7 +167,7 @@ function NotizFenster({ artStart, vaultHandle, records, relations, onZu, onGespe
       {fotos.length > 0 && <ul className="notiz-fotos" aria-label="Fotos zur Notiz" data-notiz-fotos>{fotos.map((f, i) => <li key={`${f.name}-${i}`}><FotoVorschau datei={f}/><button type="button" onClick={() => setFotos((l) => l.filter((_, j) => j !== i))} aria-label={`Foto ${i + 1} entfernen`} title="Foto entfernen" data-notiz-foto-weg><X size={14}/></button></li>)}</ul>}
       {/* Ohne Text keine Erinnerung – woran sollte sie erinnern? (Klaus 2026-11-05) */}
       {plan.stimmungAnbieten && <div className="notiz-tagebuch" data-notiz-tagebuch-modus>{art !== "tagebuch" && <span className="badge success"><BookOpen size={14}/> Tagebucheintrag</span>}<span className="notiz-stimmung" role="group" aria-label="Stimmung (freiwillig)">{STIMMUNGEN.map((x) => <button key={x.wert} type="button" className={`notiz-stimmung-knopf${stimmung === x.wert ? " an" : ""}`} aria-pressed={stimmung === x.wert} aria-label={`Stimmung: ${x.wort}`} title={x.wort} onClick={() => setStimmung(stimmung === x.wert ? null : x.wert)} data-notiz-stimmung={x.wert}>{x.zeichen}</button>)}</span>{onTagebuch && <button type="button" className="text-link" onClick={() => void schliessen(true).then(() => onTagebuch())} data-notiz-tagebuch>Alle Tagebucheinträge ›</button>}</div>}
-      {plan.erinnerungAnbieten && <ErinnernTeil key={runde} erkannt={erkannt} titelVorschlag={erkannt?.wunsch ? erinnerungsTitel(text) : analyse?.taskProposal || analyse?.title || text.trim().slice(0, 80)} onChange={setErinnerung} onKalender={zumKalender}/>}
+      {plan.erinnerungAnbieten && <ErinnernTeil key={runde} anStart={!!bezug} erkannt={erkannt} titelVorschlag={erkannt?.wunsch ? erinnerungsTitel(text) : analyse?.taskProposal || analyse?.title || text.trim().slice(0, 80)} onChange={setErinnerung} onKalender={zumKalender}/>}
       {fehler && <p className="form-error" role="alert">{fehler}</p>}
       {liste.length > 0 && <ul className="notiz-liste" aria-label="Gespeicherte Notizen" data-notiz-liste>
         {liste.map((n) => { const auf = listeAuf === n.id; return <li key={n.id} data-notiz-eintrag={n.id} className={auf ? "offen" : undefined}><div className="fz-kopf fz-voll"><Check size={16}/><span className="mk-text"><strong><FlachText text={n.titel} ganz={auf}/></strong><small>{n.wann}</small></span><KnopfLeiste titel={n.titel}>{vaultHandle && n.aufgabe && !n.erledigt && <button type="button" className="icon-button" disabled={busy} onClick={() => void erledigen(n.id, n.aufgabe!)} aria-label={`Erinnerung „${n.titel}“ als erledigt markieren`} title="Als erledigt markieren" data-notiz-erledigt={n.id}><Check size={18}/></button>}{vaultHandle && <StiftKnopf titel={n.titel} disabled={busy} onClick={() => void aendernOeffnen(n.id)} data-notiz-aendern={n.id}/>}{vaultHandle && <NotizLoeschen id={n.id} titel={n.titel} vaultHandle={vaultHandle} onGeloescht={() => { geaendert.current = true; setListe((l) => l.filter((x) => x.id !== n.id)); }}/>}<AugeKnopf offen={auf} titel={n.titel} onClick={() => setListeAuf(auf ? null : n.id)} data-notiz-auge/></KnopfLeiste></div>

@@ -1,4 +1,5 @@
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
+import { erkanntStand } from "./fristen-sicher.ts";
 import { ERINNERUNG_VORGABE, type ErinnerungsWahl, gueltigeUhrzeit, istTermin, kalenderEintrag, STANDARD_UHRZEIT } from "./kalender.ts";
 
 /**
@@ -18,7 +19,9 @@ export function glockenZeiten(records: FamilyRecordUnion[], relations: FamilyRel
     const beginn = Date.parse(e.beginn);
     for (const min of e.erinnerungen) {
       const um = new Date(beginn - min * 60000).toISOString();
-      aus.push({ schluessel: `${r.id}|${um}`, recordId: r.id, titel: (r.data.title || "Termin").trim(), beginn: e.beginn, um, vorherMinuten: min });
+      // S4: eine erkannte, unbestätigte Frist erinnert ans Bestätigen, nicht an die Frist selbst
+      const titel = (r.data.title || "Termin").trim();
+      aus.push({ schluessel: `${r.id}|${um}`, recordId: r.id, titel: erkanntStand(r.data) ? `Frist bitte bestätigen: ${titel}` : titel, beginn: e.beginn, um, vorherMinuten: min });
     }
   }
   const verknuepft = new Set(relations.filter((x) => x.fromType === "reminder" && x.relationType === "erinnert an").map((x) => x.fromId));

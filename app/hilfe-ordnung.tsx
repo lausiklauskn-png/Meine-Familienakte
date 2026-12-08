@@ -8,6 +8,7 @@ import { glockeIstAn } from "./app-glocke";
 import { vollsicherungAbgehakt } from "./aktensicherung-hilfe";
 import { zurStelle } from "./ablaufbild";
 import { VoiceInput } from "./ui-controls";
+import { KALENDER_SEITE_NAME, VORGAENGE_NAME } from "../lib/vorgaenge-name";
 
 /**
  * Hilfe geordnet (Klaus 07.11.2026, Plan 7c/7d): oben „Wie kann ich dir helfen?“, dann die Themen in Gruppen –
@@ -17,8 +18,8 @@ import { VoiceInput } from "./ui-controls";
 export type HilfeThemaEl = { id: string; titel: string; el: ReactNode };
 const SORT_KEY = "familienakte.hilfe.sortierung.v1";
 const SEITENNAME: Partial<Record<SectionId, string>> = {
-  reminders: "Fristen und Aufgaben", security: "Sicherheit", inbox: "Eingang", documents: "Dokumente", memory: "Tagebuch",
-  cockpit: "Cockpit", inventory: "Bestand prüfen", overview: "Startseite", systemcheck: "Systemprüfung", assistant: "Assistenz",
+  reminders: KALENDER_SEITE_NAME, security: "Sicherheit", inbox: "Eingang", documents: "Dokumente", memory: "Tagebuch",
+  cockpit: VORGAENGE_NAME, inventory: "Bestand prüfen", overview: "Startseite", systemcheck: "Systemprüfung", assistant: "Assistenz",
   workflowpdf: "Workflow PDF", stapel: "Stapel", health: "Gesundheit", medical: "Gesundheit", sources: "Unterlagen", directory: "Alle Bereiche",
   changelog: "Was gibt’s Neues?", versions: "Versionshistorie", correspondence: "Korrespondenz",
 };

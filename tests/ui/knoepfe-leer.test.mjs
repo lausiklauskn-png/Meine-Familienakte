@@ -1,5 +1,5 @@
 // Leere Akte: Beispieldaten entfernen, dann alle Seiten und die wichtigsten Knöpfe ohne Daten prüfen (keine Fehler, ehrliche Leermeldungen).
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, openMenu } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, openMenu, zuSeite, beispieleHeraus } from "./_harness.mjs";
 import { demoUmschalten } from "./_demo.mjs";
 import { windowStub, directoryPickerStub, schliesseDialoge } from "./_stubs.mjs";
 
@@ -12,8 +12,7 @@ try {
   await step("Start und Beispieldaten entfernen", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     await page.evaluate(() => window.scrollTo(0, 0));
-    const k = page.locator("[data-bsp-weg]"); await k.focus(); await page.keyboard.press("Enter");
-    await page.waitForSelector(".sample-data-notice", { state: "detached", timeout: 30000 });
+    await beispieleHeraus(page);
     return true;
   });
   await step("Leere Akte: Startseite zeigt 0 Objekte/Vorgänge und keine Fristen", async () => {
@@ -23,13 +22,14 @@ try {
     const zahl = (await page.locator('[data-ak="kal"] em').innerText()).trim();
     return zahl === "0" ? "Termine & Fristen 0" : false;
   });
-  // 2.28.39: neue Gruppe „Termine & Aufgaben“ an zweiter Stelle (Cockpit, Fristen, Mein Kalender, Tagebuch); die übrigen rücken eins weiter.
+  // 2.28.39: neue Gruppe „Termine & Aufgaben“ an zweiter Stelle (seit S2 07.12.2026: Kalender & Fristen, Vorgänge, Tagebuch); die übrigen rücken eins weiter.
   // 2.28.97: „Bestand prüfen“ steht nur noch im Expertenmodus (Probe bestand-sichtbar).
-  const seiten = [[0, "Assistenzzentrale"], [0, "Korrespondenz"], [1, "Cockpit"], [1, "Fristen und Aufgaben"], [1, "Tagebuch"], [2, "Diagnosen, AU & ICD-Codes"], [3, "Personen"], [4, "Miet- & Vermieterunterlagen"], [7, "Dokumentenbibliothek"], [7, "Eingang"], [7, "Tresor & Backup"], [7, "Unterlagen & Quellen"], [8, "Hilfe & erste Schritte"], [8, "Systemprüfung"], [8, "Was gibt’s Neues?"]];
+  // Plan HS 07.12.2026 (S1): ohne Assistenz, „Unterlagen & Quellen“; Systemprüfung und „Was gibt’s Neues?“ ohne Menüeintrag (#systemcheck, #changelog).
+  const seiten = [[0, "Anfragen & Antworten"], [1, "Vorgänge"], [1, "Kalender & Fristen"], [1, "Tagebuch"], [2, "Diagnosen, AU & ICD-Codes"], [3, "Personen"], [4, "Miet- & Vermieterunterlagen"], [7, "Dokumentenbibliothek"], [7, "Eingang"], [7, "Tresor & Backup"], [8, "Hilfe & erste Schritte"], [8, "Einstellungen"], ["#", "systemcheck"], ["#", "changelog"]];
   for (const [nav, eintrag] of seiten) {
     await step(`Leere Akte: „${eintrag}“ lädt ohne Fehler`, async () => {
       const vorher = errors.length;
-      await openMenu(page, nav, eintrag);
+      if (nav === "#") await zuSeite(page, eintrag); else await openMenu(page, nav, eintrag);
       const n = await page.locator("main button").count();
       return errors.length === vorher ? `${n} Knöpfe` : false;
     });
@@ -39,10 +39,10 @@ try {
     const leer = (await page.locator(".search-results .empty-state").count()) === 1;
     await page.locator(".global-search input").fill(""); return leer;
   });
-  await step("Leere Akte: Cockpit-Statuswechsel/Kacheln ohne Einträge ohne Fehler", async () => {
+  await step("Leere Akte: „Vorgänge“-Kacheln ohne Einträge ohne Fehler", async () => {
     await footer(page, "Cockpit");
-    await page.locator("button.card", { hasText: "Jetzt wichtig" }).click();
-    return (await page.locator(".cockpit-todo").count()) === 0;
+    await page.locator("[data-vorgaenge-zaehler] button.card", { hasText: "Offene Vorgänge" }).click();
+    return (await page.locator("#cockpit-cases [data-cockpit-eintrag]").count()) === 0;
   });
   await step("Leere Akte: Frist anlegen funktioniert auch ohne Beispieldaten", async () => {
     await footer(page, "Fristen und Aufgaben");
@@ -56,7 +56,7 @@ try {
     return (await page.locator("main").innerText()).includes("Erste eigene Frist");
   });
   await step("Leere Akte: Erinnerung erfassen und speichern", async () => {
-    await page.locator(".site-brand").click();
+    await footer(page, "Tagebuch"); // S2 (07.12.2026): der Erfassungsblock steht nur noch auf der Seite Tagebuch
     await page.locator(".memory-text textarea").fill("Erste eigene Erinnerung (erfunden).");
     await page.locator("button", { hasText: "Eintrag prüfen" }).click();
     await page.waitForSelector(".modal");
@@ -68,7 +68,7 @@ try {
     return (await page.locator("main").innerText()).includes("Erste eigene Erinnerung");
   });
   await step("Leere Akte: Systemprüfung läuft und meldet ein Ergebnis", async () => {
-    await footer(page, "Systemprüfung");
+    await zuSeite(page, "systemcheck"); // seit S1 nur im Expertenmodus im Menü
     await page.locator("button", { hasText: "Systemprüfung starten" }).click();
     await page.waitForFunction(() => /offene Prüfpunkte/.test(document.body.innerText), null, { timeout: 25000 }).catch(() => {});
     const erg = (await page.locator("[aria-live]").allInnerTexts()).join(" ").match(/Systemprüfung abgeschlossen[^.]*\./);

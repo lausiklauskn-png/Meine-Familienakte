@@ -1,8 +1,8 @@
-// Bsp.-Akten (Klaus 11.11.2026): in der Hilfe „+ Bsp.-Akten“ holt die erfundene Beispielfamilie in die eigene Akte (gespeichert),
-// danach „− Bsp.-Akten“ nimmt nur sie wieder heraus. Jede Beispielakte trägt oben rechts ein rotes Dreieck (Liste und geöffnet);
-// eigene Einträge haben keins und bleiben beim Entfernen erhalten.
+// Bsp.-Akten (Klaus 11.11.2026, umgestellt 07.12.2026 „Beispiele nur noch in der Demo“): die Knöpfe „+/− Bsp.-Akten“ gibt es nicht mehr;
+// vorhandene Beispiele (nur mit Beispiel-Herkunft) nimmt die App immer heraus, wenn sie auftauchen (Laden, Sicherung einlesen). Solange sie da sind (Proben-Schalter),
+// trägt jede Beispielakte oben rechts ein rotes Dreieck; eigene Einträge haben keins und bleiben beim Entfernen erhalten.
 import { vaultFixture } from "./_vault-fixture.mjs";
-import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, footer, collectErrors } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, footer, collectErrors, beispieleHeraus } from "./_harness.mjs";
 async function zurFamilie(page) {
   await page.evaluate(() => window.scrollTo(0, 0));
   const feld = page.locator(".global-search input");
@@ -16,25 +16,16 @@ const browser = await launchBrowser();
 try {
   const page = await (await browser.newContext(DESKTOP)).newPage(); const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  const knopf = () => page.locator("[data-bsp-akten]");
-  await step("Vorbereitung: Beispiele oben entfernen, eine eigene Person anlegen", async () => {
-    await page.locator("[data-bsp-weg]").click();
-    await page.waitForSelector(".sample-data-notice", { state: "detached", timeout: 30000 });
+  await step("Vorbereitung: eigene Person anlegen (Beispiele bleiben dank Proben-Schalter)", async () => {
     await vaultFixture(page);
-    await page.evaluate(async () => { const f = window.__vaultFixture; const h = await f.browserVault(); await f.createLocalFamilyRecord(h, { recordType: "person", data: { displayName: "Eigene Probeperson" }, status: "aktiv", source: "Eigene Eingabe", notes: null }); });
+    await page.evaluate(async () => { const f = window.__vaultFixture; const h = await f.browserVault(); await f.createLocalFamilyRecord(h, { recordType: "person", data: { displayName: "Eigene Probeperson" }, status: "aktiv", source: "Eigene Eingabe" }); });
     await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version");
-    return soll(await page.locator(".sample-data-notice").count() === 0, "Hinweis noch da");
+    return true;
   });
-  await step("Hilfe: Knopf heißt „+ Bsp.-Akten“, ohne Erklärtext daneben", async () => {
+  await step("Hilfe und Startseite: keine Knöpfe „+/− Bsp.-Akten“, kein Hinweiskasten", async () => {
     await footer(page, "Hilfe");
-    const r = { text: (await knopf().innerText()).trim(), stand: await knopf().getAttribute("data-bsp-akten") };
-    return soll(r.text === "+ Bsp.-Akten" && r.stand === "fehlt", r);
-  });
-  await step("Tipp auf „+ Bsp.-Akten“: Beispielfamilie da, Knopf wird „− Bsp.-Akten“, Hinweis oben kurz", async () => {
-    await knopf().click();
-    await page.waitForSelector('[data-bsp-akten="da"]', { timeout: 60000 });
-    const r = { text: (await knopf().innerText()).trim(), hinweis: (await page.locator(".sample-data-notice").innerText()).replace(/\s+/g, " ").trim() };
-    return soll(r.text === "− Bsp.-Akten" && /Bsp\.-Akten in deiner Akte/.test(r.hinweis) && r.hinweis.length < 60, r);
+    const r = { akten: await page.locator("[data-bsp-akten]").count(), weg: await page.locator("[data-bsp-weg]").count(), hinweis: await page.locator(".sample-data-notice").count() };
+    return soll(r.akten === 0 && r.weg === 0 && r.hinweis === 0, r);
   });
   await step("Personen: Beispielpersonen mit rotem Dreieck oben rechts, eigene Person ohne", async () => {
     await zurFamilie(page);
@@ -73,18 +64,20 @@ try {
     });
     return soll(r.ausgelassen > 10 && r.bspDok === 0 && r.bspEin === 0 && r.eigen && r.dateien === 0 && r.vorherBsp > 10, r);
   });
-  await step("Nach Neuladen bleiben die Bsp.-Akten (gespeichert)", async () => {
-    await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version");
-    return soll(await page.locator(".sample-data-notice").count() === 1, "Hinweis fehlt nach Neuladen");
-  });
-  await step("„− Bsp.-Akten“ in der Hilfe: Beispiele weg, ohne Rückfrage; eigene Person bleibt", async () => {
-    await footer(page, "Hilfe");
-    await knopf().click();
-    await page.waitForSelector('[data-bsp-akten="fehlt"]', { timeout: 60000 });
-    const dialog = await page.locator(".page-dialog").count();
+  await step("Beim Laden einer echten Akte werden Beispiele einmal herausgenommen: Hinweis, eigene Person bleibt, keine Dreiecke", async () => {
+    await beispieleHeraus(page);
     await zurFamilie(page);
     const r = await page.evaluate(() => ({ namen: [...document.querySelectorAll("[data-stamm-zeile]")].map((z) => z.getAttribute("data-stamm-zeile")), ecken: document.querySelectorAll("[data-bsp-ecke]").length }));
-    return soll(dialog === 0 && r.namen.includes("Eigene Probeperson") && r.namen.length === 1 && r.ecken === 0 && await page.locator(".sample-data-notice").count() === 0, { dialog, ...r });
+    return soll(r.namen.includes("Eigene Probeperson") && r.namen.length === 1 && r.ecken === 0 && await page.locator(".sample-data-notice").count() === 0, r);
+  });
+  await step("Auch später hereingekommene Beispiele (z. B. aus einer eingelesenen Sicherung) werden wieder herausgenommen; Eigenes bleibt", async () => {
+    await vaultFixture(page);
+    await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
+    await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version");
+    await page.waitForSelector('.site-header[data-akte-beispiele="nein"]', { timeout: 60000 }); // Fuß weg (S1): Markierung am Kopf
+    await vaultFixture(page);
+    const r = await page.evaluate(async () => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return { bsp: d.documents.filter((x) => x.notes?.startsWith("Beispieldaten – frei erfunden")).length + d.records.filter((x) => x.source === "Beispieldaten – frei erfunden").length, eigen: d.records.some((x) => x.data?.displayName === "Eigene Probeperson") }; });
+    return soll(r.bsp === 0 && r.eigen, r);
   });
   await step("Keine Seitenfehler", async () => soll(errors.length === 0, errors));
 } finally { await browser.close(); await app.stop(); }

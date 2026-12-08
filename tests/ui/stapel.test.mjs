@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, footer, check, step, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { stapelSeiteOeffnen } from "./_ablegen.mjs";
 import { windowStub } from "./_stubs.mjs";
 
 const PDF = path.join(ROOT, "tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf");
@@ -60,7 +61,7 @@ try {
     await page.reload({ waitUntil: "networkidle" }); await ready(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await page.locator(".mega-menu button", { hasText: "Stapel scannen" }).first().click();
+    await stapelSeiteOeffnen(page);
     await page.locator("[data-stapel-zeile]").nth(2).waitFor();
     return `${await page.locator("[data-stapel-zeile]").count()} Zeilen`;
   });
@@ -75,7 +76,7 @@ try {
     const ecken = await page.locator(".intake-queue-item", { hasText: "Ecken prüfen" }).count();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await page.locator(".mega-menu button", { hasText: "Stapel scannen" }).first().click();
+    await stapelSeiteOeffnen(page);
     await page.locator(".fa-stapel-leer").waitFor();
     if (ecken) throw new Error("„(Ecken prüfen)“ steht noch im Namen im Eingang");
     return `${anzahl} im Eingang, Stapel leer`;
@@ -83,7 +84,7 @@ try {
   await step("Anhalten · Weiter beim Einscannen", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await page.locator(".mega-menu button", { hasText: "Stapel scannen" }).first().click();
+    await stapelSeiteOeffnen(page);
     const viele = Array.from({ length: 5 }, (_, i) => ({ name: `Viele-${i}.png`, mimeType: "image/png", buffer: Buffer.from(bilder.blatt) }));
     await page.locator("[data-stapel-eingabe]").setInputFiles(viele);
     await page.locator("[data-stapel-anhalten]").click();
@@ -161,7 +162,7 @@ try {
     await handy.evaluate(() => window.scrollTo(0, 0));
     await handy.locator(".mobile-menu-button").click();
     await handy.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await handy.locator(".mega-menu .mega-group button", { hasText: "Stapel scannen" }).first().click({ force: true });
+    await stapelSeiteOeffnen(handy);
     await handy.locator("[data-stapel-seite]").waitFor();
     const ueber = await handy.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     return ueber <= 1 && await handy.locator("[data-stapel-einordnen]").isVisible() ? `Überlauf ${ueber} px` : false;

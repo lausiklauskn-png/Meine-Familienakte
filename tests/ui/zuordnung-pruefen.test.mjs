@@ -2,6 +2,7 @@
 // „Vorgang wählen“ war ohne angelegte Vorgänge eine leere Liste. Jetzt: Titel aus dem Feld, Haken „Zuordnung stimmt“ (alle vier
 // Vorschläge auf einmal), grüner Rand nach eigener Wahl, ohne Vorgänge ein erklärender Satz statt leerer Liste.
 import { startApp, launchBrowser, ready, footer, step, soll, summary, collectErrors } from "./_harness.mjs";
+import { unterlageAblegenUndPruefen } from "./_ablegen.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { probePng } from "./_dateien.mjs";
 const TAB = { viewport: { width: 1000, height: 625 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "de-DE" };
@@ -11,8 +12,7 @@ try {
   await page.addInitScript(windowStub); const errs = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   await footer(page, "Dokumentenbibliothek");
-  await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
-  await page.locator('.modal input[type="file"]').setInputFiles(probePng()); await page.waitForTimeout(2000);
+  await unterlageAblegenUndPruefen(page, page.locator("button", { hasText: "Neue Unterlage" }).first(), probePng()); await page.waitForTimeout(2000);
   const karte = page.locator("[data-zuordnung-karte]");
   const lage = async () => ({ klasse: await karte.getAttribute("class"), stand: await page.locator("[data-zuordnung-stand]").textContent(), titel: await page.locator("[data-zuordnung-titel]").innerText(),
     gewaehlt: await page.locator(".intake-choice-card small", { hasText: "von dir gewählt" }).count() });

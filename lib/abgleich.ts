@@ -15,6 +15,7 @@
 /** Felder, die je Gerät verschieden sein dürfen, ohne dass der Eintrag als geändert gilt. */
 import { termineEntdoppeln } from "./kalender-doppelte.ts";
 import { doppelteKennungenTrennen, zaehlerNachziehen } from "./kennungen.ts";
+import { aktenBereicheZusammenfuehren, type AktenBereiche } from "./akten-bereiche.ts";
 
 export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe"] as const;
 export function ohneLokaleFelder(bereich: Bereich, x: Item): Item {
@@ -30,7 +31,9 @@ export function mitLokalenFeldern(bereich: Bereich, dort: Item, hier: Item | und
 export type Bereich = "documents" | "records" | "relations" | "memoryDrafts" | "linkDecisions";
 export const BEREICHE: Bereich[] = ["documents", "records", "relations", "memoryDrafts", "linkDecisions"];
 type Item = { id: string } & Record<string, unknown>;
-export type Akte = { [B in Bereich]: Item[] } & { sequences?: Record<string, number>; auditLog?: Item[] };
+export type Akte = { [B in Bereich]: Item[] } & { sequences?: Record<string, number>; auditLog?: Item[];
+  /** Eigene Lebensbereiche und Unterpunkte (S1, 07.12.2026): reisen mit; beim Zusammenführen wird nur ergänzt. */
+  aktenBereiche?: AktenBereiche };
 /** Fingerabdruck je Eintrag beim letzten Abgleich mit diesem Partner, Schlüssel `bereich:id`. */
 export type Basis = Record<string, string>;
 export type Seite = "hier" | "dort";
@@ -184,6 +187,8 @@ export function abgleichAnwenden(plan: AbgleichPlan, wahl: Record<string, Seite>
   // Kennung (z. B. auf beiden Geräten aus demselben Google-Kalender geholt) kommt nicht doppelt dazu.
   const { schonHier } = termineEntdoppeln(plan.hier.records as never, ergebnis as never);
   ergebnis.sequences = plan.dortAngepasst.sequences;
+  const bereiche = aktenBereicheZusammenfuehren(plan.hier.aktenBereiche, plan.dortAngepasst.aktenBereiche);
+  if (bereiche) ergebnis.aktenBereiche = bereiche;
   // Nie zwei Einträge mit derselben Kennung im Ergebnis (auch nicht aus einem älteren Stand).
   doppelteKennungenTrennen(ergebnis as never);
   if (plan.hier.auditLog || plan.dortAngepasst.auditLog) {

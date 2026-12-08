@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium, DESKTOP, ROOT, startApp, footer, step, summary } from "./_harness.mjs";
 import { eingangOffenSkript } from "./_harness.mjs";
+import { stapelSeiteOeffnen } from "./_ablegen.mjs";
 
 const app = await startApp();
 const profil = mkdtempSync(path.join(tmpdir(), "fa-eingang-"));
@@ -67,7 +68,7 @@ try {
   await eingang();
   await probe("Alte Stapel-Ablage wird ohne Verlust übernommen", async () => {
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await page.locator(".mega-menu button", { hasText: "Stapel scannen" }).first().click();
+    await stapelSeiteOeffnen(page);
     await page.locator("[data-stapel-zeile]").waitFor();
     assert.equal(await page.locator("[data-stapel-zeile]").count(), 1);
   });

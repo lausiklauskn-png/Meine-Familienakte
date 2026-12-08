@@ -1,3 +1,4 @@
+import { KALENDER_SEITE_NAME, VORGAENGE_NAME } from "./vorgaenge-name.ts";
 import type { FamilyRecordType } from "./family-data-model";
 
 export const MENU_OPTIMIZATION_VERSION = 1 as const;
@@ -6,7 +7,8 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // Klaus 08.11.2026 (Vorschau neugestaltung-2.28.39, Punkte 1 und 4): „So fängst du an“ ganz oben; ein Name „Cockpit“ statt „Objekt-Cockpit“.
 // 2.28.39 Navigation (U6, U10, U11): Punkte im Cockpit-Kasten und in „Zuletzt wichtig“ öffnen genau diesen Punkt.
 // Klaus 11.11.2026 (Textdurchsicht C): Unterzeile unter „Alles Wichtige an einem Ort“ gestrichen; Fußzeile ohne alten Namen.
-export const START_PAGE_REFERENCE_SHA256 = "fb290a563f20afd23dbd44a55ff37cf1f6996466b1b453dba7fd548b67eb9257";
+export const START_PAGE_REFERENCE_SHA256 = "9929e61f00795ebd21534e6a97eadefaa3938908698d57e986ba1934cc4304ce";
+// Plan HS 07.12.2026 (S2): Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Kasten „Neue Unterlagen“ und „Neu in der Akte“.
 
 export type MenuSection =
   | "documents" | "inbox" | "medical" | "benefits" | "work" | "assessment"
@@ -52,60 +54,60 @@ export const menuPageActions = {
   health: [
     { label: "Diagnosen, AU & ICD-Codes", detail: "Medizinische Akte: Diagnosen, AU-Zeiten und Ärzte", section: "medical" },
     { label: "Gesundheitsdokumente", detail: "Geschützte Unterlagen in der Bibliothek", section: "documents", area: "Gesundheit & Pflege" },
-    { label: "Fristen und Aufgaben", detail: "Offene gesundheitliche und berufliche Punkte", section: "reminders" },
-    { label: "Im Cockpit anzeigen", detail: "Datensparsame Arbeitsübersicht", section: "cockpit", targetId: `${COCKPIT_BEREICH}health` },
+    { label: KALENDER_SEITE_NAME, detail: "Offene gesundheitliche und berufliche Punkte", section: "reminders" },
+    { label: `${VORGAENGE_NAME} anzeigen`, detail: "Vorgänge und Objektakten zu diesem Bereich", section: "cockpit", targetId: `${COCKPIT_BEREICH}health` },
   ],
   family: [
     { label: "Tagebuch und Erinnerungen", detail: "Ereignisse festhalten und offene Punkte klären", section: "memory" },
     { label: "Personen", detail: "Personen, Organisationen und Objekte – anlegen und öffnen", section: "family", anker: "#familie-stamm" },
-    { label: "Gemeinsame Vorgänge", detail: "Offene Vorgänge im Cockpit", section: "cockpit", anker: "#cockpit-cases" },
+    { label: "Gemeinsame Vorgänge", detail: `Offene Vorgänge unter „${VORGAENGE_NAME}“`, section: "cockpit", anker: "#cockpit-cases" },
     { label: "Termine und Fristen", detail: "Offene, fällige und erledigte Punkte", section: "reminders" },
     { label: "Familienunterlagen", detail: "Dokumente dieses Lebensbereichs", section: "documents", area: "Familie & persönliche Dokumente" },
   ],
   home: [
     { label: "Dokumente", detail: "Unterlagen zu Haus und Wohnung", section: "documents", area: "Haus & Wohnung" },
-    { label: "Vorgänge und Objekte", detail: "Offene Vorgänge und Objektakten – im Cockpit auf diesen Bereich gefiltert", section: "cockpit", targetId: `${COCKPIT_BEREICH}home`, anker: "#cockpit-cases" },
-    { label: "Fristen und Aufgaben", detail: "Termine und Wiedervorlagen", section: "reminders" },
+    { label: "Vorgänge und Objekte", detail: `Offene Vorgänge und Objektakten – unter „${VORGAENGE_NAME}“ auf diesen Bereich gefiltert`, section: "cockpit", targetId: `${COCKPIT_BEREICH}home`, anker: "#cockpit-cases" },
+    { label: KALENDER_SEITE_NAME, detail: "Termine und Wiedervorlagen", section: "reminders" },
   ],
   vehicles: [
     { label: "Dokumente", detail: "Fahrzeug- und Motorradunterlagen", section: "documents", area: "Fahrzeuge" },
-    { label: "Fahrzeugakten", detail: "Objektakten im Cockpit, auf Fahrzeuge gefiltert", section: "cockpit", targetId: `${COCKPIT_BEREICH}vehicles`, anker: "#cockpit-objects" },
-    { label: "Fristen und Aufgaben", detail: "TÜV, Wartung und Wiedervorlagen", section: "reminders" },
+    { label: "Fahrzeugakten", detail: `Objektakten unter „${VORGAENGE_NAME}“, auf Fahrzeuge gefiltert`, section: "cockpit", targetId: `${COCKPIT_BEREICH}vehicles`, anker: "#cockpit-objects" },
+    { label: KALENDER_SEITE_NAME, detail: "TÜV, Wartung und Wiedervorlagen", section: "reminders" },
   ],
   purchases: [
     { label: "Dokumente", detail: "Rechnungen, Garantien und Geräteunterlagen", section: "documents", area: "Käufe & Garantien" },
-    { label: "Objektakten im Cockpit", detail: "Geräte- und Reparaturakten – im Cockpit auf diesen Bereich gefiltert", section: "cockpit", targetId: `${COCKPIT_BEREICH}purchases`, anker: "#cockpit-objects" },
-    { label: "Fristen und Aufgaben", detail: "Garantieenden und Wiedervorlagen", section: "reminders" },
+    { label: "Objektakten", detail: `Geräte- und Reparaturakten – unter „${VORGAENGE_NAME}“ auf diesen Bereich gefiltert`, section: "cockpit", targetId: `${COCKPIT_BEREICH}purchases`, anker: "#cockpit-objects" },
+    { label: KALENDER_SEITE_NAME, detail: "Garantieenden und Wiedervorlagen", section: "reminders" },
   ],
   medical: [
     { label: "Gesundheitsdokumente", detail: "Geschützte Originalunterlagen anzeigen", section: "documents", area: "Gesundheit & Pflege" },
     { label: "Krankenkasse und Leistungen", detail: "Leistungszeiten und offene Klärungen", section: "benefits" },
     { label: "Arbeit und Arbeitgeber", detail: "Arbeitsverlauf und Arbeitszeiten", section: "work" },
-    { label: "Im Cockpit anzeigen", detail: "Datensparsame Aufgabenübersicht", section: "cockpit", targetId: `${COCKPIT_BEREICH}medical` },
+    { label: `${VORGAENGE_NAME} anzeigen`, detail: "Vorgänge und Objektakten zu diesem Bereich", section: "cockpit", targetId: `${COCKPIT_BEREICH}medical` },
   ],
   benefits: [
     { label: "Krankenkasse-Unterlagen", detail: "Leistungsauskunft und Antworten suchen", section: "documents", query: "Krankenkasse oder Leistung" },
     { label: "Anfragen und Antworten", detail: "Schriftverkehr chronologisch öffnen", section: "correspondence" },
-    { label: "Fristen und Aufgaben", detail: "Offene Antworten und Wiedervorlagen", section: "reminders" },
-    { label: "Im Cockpit anzeigen", detail: "Aktuelle Vorgänge und Aufgaben", section: "cockpit", targetId: `${COCKPIT_BEREICH}benefits` },
+    { label: KALENDER_SEITE_NAME, detail: "Offene Antworten und Wiedervorlagen", section: "reminders" },
+    { label: `${VORGAENGE_NAME} anzeigen`, detail: "Aktuelle Vorgänge", section: "cockpit", targetId: `${COCKPIT_BEREICH}benefits` },
   ],
   work: [
     { label: "Arbeitsunterlagen", detail: "Arbeitgeber- und Anwesenheitsdokumente", section: "documents", query: "Arbeitgeber oder Arbeit oder Anwesenheit" },
     { label: "Bescheinigung und Anträge", detail: "Anträge, Bescheide und Behördenpost", section: "assessment" },
     { label: "Anfragen und Antworten", detail: "Arbeitsbezogenen Schriftverkehr öffnen", section: "correspondence" },
-    { label: "Im Cockpit anzeigen", detail: "Vorgänge, Aufgaben und Fristen", section: "cockpit", targetId: `${COCKPIT_BEREICH}work` },
+    { label: `${VORGAENGE_NAME} anzeigen`, detail: "Vorgänge und nächste Schritte", section: "cockpit", targetId: `${COCKPIT_BEREICH}work` },
   ],
   assessment: [
     { label: "Antragsunterlagen", detail: "Anträge und Bescheide", section: "documents", query: "Antrag oder Bescheid" },
     { label: "Anfragen und Antworten", detail: "Rentenversicherung-, Arbeitsagentur- und Arbeitgeber-Schriftverkehr", section: "correspondence" },
-    { label: "Fristen und Aufgaben", detail: "Nachreichungen und Termine", section: "reminders" },
-    { label: "Im Cockpit anzeigen", detail: "Laufende Vorgänge öffnen", section: "cockpit", targetId: `${COCKPIT_BEREICH}assessment` },
+    { label: KALENDER_SEITE_NAME, detail: "Nachreichungen und Termine", section: "reminders" },
+    { label: `${VORGAENGE_NAME} anzeigen`, detail: "Laufende Vorgänge öffnen", section: "cockpit", targetId: `${COCKPIT_BEREICH}assessment` },
   ],
   correspondence: [
     { label: "Schriftverkehr", detail: "Anfragen und Antworten als Dokumente", section: "documents", query: "Anfrage oder Antwort oder Schreiben" },
     { label: "Krankenkasse und Leistungen", detail: "Leistungszeiten und offene Klärungen", section: "benefits" },
-    { label: "Fristen und Aufgaben", detail: "Offene Antworten und Wiedervorlagen", section: "reminders" },
-    { label: "Im Cockpit anzeigen", detail: "Vorgänge und nächste Schritte", section: "cockpit", targetId: `${COCKPIT_BEREICH}correspondence` },
+    { label: KALENDER_SEITE_NAME, detail: "Offene Antworten und Wiedervorlagen", section: "reminders" },
+    { label: `${VORGAENGE_NAME} anzeigen`, detail: "Vorgänge und nächste Schritte", section: "cockpit", targetId: `${COCKPIT_BEREICH}correspondence` },
   ],
   sources: [
     { label: "Alle Dokumente", detail: "Zentrale Bibliothek vollständig öffnen", section: "documents" },
@@ -115,7 +117,7 @@ export const menuPageActions = {
   inbox: [
     { label: "Dokumentenbibliothek", detail: "Vorhandene Unterlagen suchen", section: "documents" },
     { label: "Sicherheit", detail: "Lokalen Tresor verbinden", section: "security" },
-    { label: "Im Cockpit anzeigen", detail: "Neue und offene Dokumentvorgänge", section: "cockpit", targetId: `${COCKPIT_BEREICH}inbox` },
+    { label: `${VORGAENGE_NAME} anzeigen`, detail: "Neue und offene Dokumentvorgänge", section: "cockpit", targetId: `${COCKPIT_BEREICH}inbox` },
   ],
 } satisfies Record<string, MenuAction[]>;
 

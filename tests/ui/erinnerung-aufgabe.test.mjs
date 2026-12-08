@@ -94,13 +94,18 @@ try {
   });
 
   // ---------- Cockpit-Detailansicht ----------
-  const fall = (await register(page)).find((x) => x.recordType === "case" && x.status !== "archiviert");
+  // S2 (07.12.2026): „Vorgänge“ hat keine To-do-Liste mehr – die Aufgabe öffnet hier über ihren Vorgang (Verknüpfung › „Eigene Seite ›“).
+  await footer(page, "Cockpit");
+  const erster = await page.locator("#cockpit-cases [data-cockpit-eintrag]").first().getAttribute("data-cockpit-eintrag");
+  const fall = (await register(page)).find((x) => x.id === erster) || (await register(page)).find((x) => x.recordType === "case" && x.status !== "archiviert");
   await page.evaluate(async (fallId) => { const f = window.__vaultFixture; await f.createLocalScheduleBundle(await f.browserVault(), { recordType: "task", title: "Probe Zuordnung Aufklappen", dueAt: "2026-11-12", reminderAt: "2026-11-11T18:00", references: [{ recordType: "case", id: fallId, relationType: "gehört zu" }] }); }, fall.id);
   await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version");
   const aufgabe = (await register(page)).find((x) => x.data?.title === "Probe Zuordnung Aufklappen");
   await footer(page, "Cockpit");
-  await page.locator(".cockpit-todo-main", { hasText: "Probe Zuordnung Aufklappen" }).first().click();
-  await page.locator("[data-termin-akte]").click(); // A5 (09.11.): Tipp öffnet die Bearbeitung, die ganze Akte liegt einen Tipp weiter
+  await page.locator(`#cockpit-cases [data-cockpit-eintrag="${fall.id}"]`).click();
+  await page.locator("[data-stamm-akte]").click(); // A5 (09.11.): Tipp öffnet die Bearbeitung, die ganze Akte liegt einen Tipp weiter
+  await page.locator(`#cockpit-dossier [data-dossier-ref="${aufgabe.id}"]`).click();
+  await page.locator(`[data-dossier-ref-oeffnen="${aufgabe.id}"]`).click();
   const d = page.locator("#cockpit-dossier"); await d.waitFor();
   await step("Detail (A): Aufgabe zeigt alle ihre Erinnerungen mit Zeit", async () => {
     const zeiten = await d.locator(`[data-termin-erinnerungen="${aufgabe.id}"] [data-erinnerung-zeit]`).count();

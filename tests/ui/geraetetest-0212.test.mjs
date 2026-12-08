@@ -29,9 +29,10 @@ try {
     return soll(!/geschützte Unterlage|Gesundheitsbereich/.test(t), t.slice(0, 200)) && t.replace(/\s+/g, " ").slice(0, 100);
   });
 
-  await step("Startseite „OneDrive-Familienordner prüfen“ am Tablet: springt direkt an den Cloud-Ordner, nicht an den Seitenanfang", async () => {
-    await allesAufklappen(page);
-    await page.locator("button", { hasText: "OneDrive-Ordner prüfen" }).first().click();
+  // S2 (07.12.2026): der Startseiten-Kasten entfällt; derselbe Knopf steht im Eingang.
+  await step("Eingang „OneDrive-Familienordner prüfen“ am Tablet: springt direkt an den Cloud-Ordner, nicht an den Seitenanfang", async () => {
+    await footer(page, "Eingang"); await allesAufklappen(page);
+    await page.locator(".central-intake button", { hasText: "OneDrive-Familienordner prüfen" }).first().click();
     await page.waitForFunction(() => { const el = document.querySelector("[data-cloud-ordner]"); if (!el) return false; const r = el.getBoundingClientRect(); return r.top >= -5 && r.top < window.innerHeight * 0.6; }, null, { timeout: 8000 });
     return "Cloud-Ordner oben im Bild";
   });
@@ -83,14 +84,13 @@ try {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); await allesAufklappen(page);
     // 2.28.95: kein Kasten „Datentresor & Sicherung“ mehr auf der Startseite – „Neue Unterlage“ in den Dokumenten (Kasten „Unterlagen“).
     await page.locator('[data-ak="unt"]').click(); await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
-    const dlg = page.locator(".intake-modal"); await dlg.waitFor();
-    soll(await dlg.locator("[data-upload-mehrere]").isVisible(), "Hinweis auf mehrere Dateien/Ordner fehlt");
-    soll(await dlg.locator("[data-upload-ordner]").count() === 1 && await dlg.locator('input[type="file"]').count() === 1, "Ordner-Wahl fehlt oder zweites Datei-Feld im Fenster");
-    await dlg.locator('input[type="file"]').first().setInputFiles([
+    // S3 (07.12.2026): „Neue Unterlage“ öffnet das Ablegen-Menü des Kopfes (Fotografieren · Dateien · Ordner), alles geht in den Eingang.
+    await page.locator("[data-ablegen-auswahl]").waitFor();
+    soll(await page.locator('[data-ablegen="dateien"]').count() === 1 && await page.locator('[data-ablegen="ordner"]').count() === 1, "Dateien-/Ordner-Wahl fehlt im Ablegen-Menü");
+    await page.locator('[data-ablegen-eingabe="dateien"]').setInputFiles([
       { name: "Erfunden_Brief_A.txt", mimeType: "text/plain", buffer: Buffer.from("Erfundener Brief A") },
       { name: "Erfunden_Brief_B.txt", mimeType: "text/plain", buffer: Buffer.from("Erfundener Brief B") },
     ]);
-    await dlg.waitFor({ state: "detached" });
     await page.waitForFunction(() => /Erfunden_Brief_A|Erfundener Brief A/.test(document.querySelector("main")?.innerText || "") && /Erfunden_Brief_B|Erfundener Brief B/.test(document.querySelector("main")?.innerText || ""), null, { timeout: 30000 });
     return "beide im Eingang";
   });
@@ -105,11 +105,11 @@ try {
     await page.waitForFunction(() => /Kopiert/.test(document.querySelector("[data-ki-kopieren]")?.textContent || ""), null, { timeout: 5000 });
     return soll(r.h >= 48 && r.trifft, r) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
   });
-  await step("Startseite (Plan 02.12. P5): „Als Nächstes“ im blauen Feld, vier Kästen, ein Tipp führt hin", async () => {
+  await step("Startseite (Plan 02.12. P5): „Als Nächstes“ im blauen Feld, fünf Kästen (S2: + „Neu in der Akte“), ein Tipp führt hin", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     const n = await page.locator("[data-ak]").count();
     const jetzt = await page.locator("[data-jetzt-dran] > button").count();
-    soll(n === 4 && jetzt >= 1 && jetzt <= 3 && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), { n, jetzt });
+    soll(n === 5 && jetzt >= 1 && jetzt <= 3 && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), { n, jetzt });
     if ((await page.locator("[data-ak-alle]").count()) === 0) await page.locator('[data-ak="kal"]').click();
     await page.locator("[data-ak-alle]").click();
     await page.waitForFunction(() => location.hash === "#reminders", null, { timeout: 8000 });

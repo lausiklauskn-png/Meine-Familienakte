@@ -81,12 +81,32 @@ export function eingangOffenSkript() {
     if (localStorage.getItem("familienakte-mehr-moeglichkeiten-v1") === null) localStorage.setItem("familienakte-mehr-moeglichkeiten-v1", "offen");
     const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}") || {};
     if (!k.eingang) { k.eingang = { neu: false, email: false, cloud: false, lokal: false, online: false }; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); }
+    // Plan HS 07.12.2026 (S2): „Frist oder Aufgabe anlegen“ ist ab Werk zu (angelegt wird über das eine Eingabefenster); ältere Proben füllen das Formular.
+    if (!k.fristen) { k.fristen = { anlegen: false }; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); }
   } catch { /* ohne Speicher */ }
 }
 export async function launchBrowser(options = {}) {
-  const browser = await chromium.launch({ ...options, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, channel: undefined } : {}) });
+  // Browser-Protokoll (letzte Zeilen) nur für die Diagnose beim unerwarteten Schließen; ausgegeben wird es nur dann.
+  const protokoll = []; const merken = (z) => { protokoll.push(z); if (protokoll.length > 40) protokoll.shift(); };
+  const logger = { isEnabled: (name) => name === "browser", log: (name, sev, msg) => merken(`${sev}: ${String(msg).slice(0, 300)}`) };
+  const browser = await chromium.launch({ logger, ...options, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, channel: undefined } : {}) });
+  browser.on("disconnected", () => { if (!browserZu) { console.log("   ⚠ Diagnose: Browser getrennt (nicht von der Probe geschlossen). Letzte Zeilen des Browsers:"); protokoll.forEach((z) => console.log("     " + z)); } });
   const neu = browser.newContext.bind(browser);
-  browser.newContext = async (...args) => { const c = await neu(...args); await c.addInitScript(eingangOffenSkript); return c; };
+  // Diagnose (08.12.2026, knoepfe-start nur in der CI „Target page … closed“): Absturz oder unerwartetes Schließen einer Seite mit Adresse melden.
+  let browserZu = false; const browserClose = browser.close.bind(browser); browser.close = async (...a) => { browserZu = true; return browserClose(...a); };
+  const beobachten = (c) => (pg) => {
+    pg.on("crash", () => console.log(`   ⚠ Diagnose: Renderer abgestürzt – ${pg.url()}`));
+    const pgClose = pg.close.bind(pg); pg.close = async (...a) => { pg.__zu = true; return pgClose(...a); };
+    const letzte = []; const notiz = (z) => { letzte.push(`${new Date().toISOString().slice(11, 23)} ${String(z).slice(0, 200)}`); if (letzte.length > 25) letzte.shift(); };
+    pg.on("console", (m) => notiz(`console.${m.type()}: ${m.text()}`)); pg.on("pageerror", (e) => notiz(`pageerror: ${e.message}`));
+    pg.on("framenavigated", (f) => { if (f === pg.mainFrame()) notiz(`navigiert: ${f.url()}`); });
+    pg.on("close", () => {
+      if (pg.__zu || c.__zu || browserZu) return;
+      console.log(`   ⚠ Diagnose: Seite unerwartet geschlossen – ${pg.url()} · Browser verbunden: ${browser.isConnected()} · Seiten im Kontext: ${c.pages().length}`);
+      letzte.forEach((z) => console.log("     " + z)); console.log("     – Browser:"); protokoll.slice(-15).forEach((z) => console.log("     " + z));
+    });
+  };
+  browser.newContext = async (...args) => { const c = await neu(...args); await c.addInitScript(eingangOffenSkript); const cClose = c.close.bind(c); c.close = async (...a) => { c.__zu = true; return cClose(...a); }; c.on("page", beobachten(c)); return c; };
   const seite = browser.newPage.bind(browser);
   browser.newPage = async (...args) => { const pg = await seite(...args); await pg.addInitScript(eingangOffenSkript); return pg; };
   return browser;
@@ -100,6 +120,8 @@ export const ready = async (page) => {
   // Die echte Akte startet jetzt leer. Bestehende Fachproben brauchen ausdrücklich
   // angelegte erfundene Fixtures, statt ungefragt erzeugter Nutzerdaten.
   if (!new URL(page.url()).searchParams.has("demo")) {
+    // Seit 07.12.2026 nimmt die App Beispiele aus echten Akten heraus; die Fachproben brauchen sie trotzdem (Schalter „bleiben“).
+    await page.evaluate(() => { try { localStorage.setItem("familienakte-probe-beispiele", "bleiben"); } catch { /* ohne Speicher */ } });
     await vaultFixture(page);
     const seeded = await page.evaluate(async () => {
       const f = window.__vaultFixture;
@@ -107,12 +129,21 @@ export const ready = async (page) => {
     });
     if (seeded) await page.reload({ waitUntil: "networkidle" });
   }
-  const notice = new URL(page.url()).searchParams.get("demo") === "1" ? "Alle Daten" : "Bsp.-Akten in deiner Akte";
-  await page.waitForSelector(`.sample-data-notice strong:has-text("${notice}")`, { timeout: 120000 });
+  // S8 nahm den Hinweis „Alle Daten …“ heraus: die Demo-Beispiele stehen als Markierung am Kopf (data-demo-beispiele).
+  if (new URL(page.url()).searchParams.get("demo") === "1") await page.waitForSelector('.site-header[data-demo-beispiele="ja"]', { timeout: 120000 });
+  // S1 nahm den Fuß (mit S8s Hinweis „Alle Daten sind Beispieldaten“) heraus – die Proben lesen die Markierung am Kopf.
+  else await page.waitForSelector('.site-header[data-akte-beispiele="ja"]', { timeout: 120000 });
   // 2.28.75: Die Karten der Startseite sind ab Werk zu (Probe klappkarten.test.mjs). Die Fachproben arbeiten wie ein Nutzer,
   // der sie einmal aufgeklappt hat – der Zustand wird je Gerät gemerkt.
   if (!aufgeklapptLassen) await allesAufklappen(page);
 };
+/** Seit 07.12.2026 nehmen echte Akten Beispiele beim Laden einmal heraus (immer, wenn sie auftauchen): Schalter der Proben weg, neu laden, warten. */
+export async function beispieleHeraus(page) {
+  await page.evaluate(() => { try { localStorage.removeItem("familienakte-probe-beispiele"); } catch { /* ohne Speicher */ } });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector(".site-brand-version");
+  await page.waitForSelector('.site-header[data-akte-beispiele="nein"]', { timeout: 60000 });
+}
 let aufgeklapptLassen = false;
 /** Für Proben, die den Zustand „ab Werk zu“ prüfen. */
 export function karten_ab_werk() { aufgeklapptLassen = true; }
@@ -124,24 +155,65 @@ export async function allesAufklappen(page) {
   }, KLAPP_IDS);
   await page.waitForTimeout(100);
 };
-/** Hauptmenü (Index 0 = Assistenz, 1 = Termine & Aufgaben … 8 = Hilfe) und Eintrag im Mega-Menü. */
-export async function openMenu(page, navIndex, itemText) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.locator(".main-navigation .nav-cluster > button").nth(navIndex).click({ force: true });
-  await page.locator(".mega-menu button", { hasText: itemText }).first().click();
-  await page.waitForTimeout(400);
+/** Hauptmenü und Eintrag im Mega-Menü. Seit Plan HS 07.12.2026 (S1) gibt es das Menü „Assistenz“ nicht mehr; die alten
+ *  Nummern stimmen darum nicht mehr – der Eintrag wird am Namen gesucht (navIndex bleibt nur, damit alte Aufrufe laufen). */
+export async function openMenu(page, _navIndex, itemText) {
+  await menuEintrag(page, itemText);
 }
-/** Fußzeilen-Verzeichnis („Cockpit“, „Dokumentenbibliothek“, „Eingang“, „Tresor & Backup“, „Hilfe“ …). */
 // Wartet, bis das sanfte Rollen (go() rollt nach oben mit behavior: smooth) zur Ruhe gekommen ist – sonst meldet
 // Playwright „Element is outside of the viewport“, wenn der Knopf während der Animation wegrutscht (Wackler in der CI).
 export async function ruhig(page, maxMs = 2000) {
   await page.evaluate((max) => new Promise((resolve) => { const start = Date.now(); let last = window.scrollY; let still = 0; const tick = () => { if (window.scrollY === last) still += 1; else { still = 0; last = window.scrollY; } if (still >= 3 || Date.now() - start > max) return resolve(); setTimeout(tick, 60); }; tick(); }), maxMs);
 }
-export async function footer(page, text) {
+// Plan HS 07.12.2026 (S1, Klaus): der Fuß ist weg. footer() heißt aus Gewohnheit so (rund 100 Proben rufen es) und geht jetzt
+// über die blaue Menüleiste (am Handy über den Menü-Knopf). Alte Fuß-Wörter ohne gleichnamigen Menüeintrag stehen in MENUE_ALIAS.
+// S2 (07.12.2026): „Cockpit“ heißt „Vorgänge“; Kalender und „Fristen und Aufgaben“ sind ein Menüpunkt „Kalender & Fristen“.
+const MENUE_ALIAS = { "Hilfe": "Hilfe & erste Schritte", "Kalender": "Kalender & Fristen", "Mein Kalender": "Kalender & Fristen", "Fristen und Aufgaben": "Kalender & Fristen", "Cockpit": "Vorgänge" };
+// Wo ein Eintrag steht (zuerst dort suchen, dann in allen Gruppen) – nur Abkürzung, keine Bedingung.
+const MENUE_GRUPPE = { "Eingang": "Dokumente", "Dokumentenbibliothek": "Dokumente", "Tresor & Backup": "Dokumente", "Bestand prüfen": "Dokumente",
+  "Anfragen & Antworten": "Dokumente", "Workflow PDF": "Dokumente", "Stapel scannen": "Dokumente",
+  "Hilfe & erste Schritte": "Hilfe", "Einstellungen": "Hilfe", "Systemprüfung": "Hilfe",
+  "Vorgänge": "Termine & Aufgaben", "Kalender & Fristen": "Termine & Aufgaben", "Tagebuch": "Termine & Aufgaben" };
+const regexGenau = (text) => new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`);
+async function menueBereit(page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const knopf = page.locator(".mobile-menu-button");
+  if (await knopf.isVisible()) { if (!(await page.locator(".main-navigation.mobile-open").count())) await knopf.click(); }
+  else if (await page.locator(".main-navigation.menue-zu").count()) await page.locator("[data-menue-einklappen]").click();
+}
+/** Eintrag der blauen Menüleiste am Namen öffnen („Eingang“, „Tresor & Backup“, „Hilfe“, „Startseite“ …). Wirft sofort, wenn es ihn nicht gibt. */
+export async function menuEintrag(page, text) {
   await ruhig(page);
-  await page.locator(".footer-directory button", { hasText: text }).first().click();
+  await menueBereit(page);
+  if (text === "Startseite") { await page.locator(".main-navigation > button", { hasText: "Startseite" }).first().click(); }
+  else {
+    const ziel = MENUE_ALIAS[text] || text;
+    const gruppen = page.locator(".main-navigation .nav-cluster > button");
+    const namen = (await gruppen.allInnerTexts()).map((t) => t.trim());
+    const reihe = namen.map((_, i) => i).sort((a, b) => Number(namen[b] === MENUE_GRUPPE[ziel]) - Number(namen[a] === MENUE_GRUPPE[ziel]));
+    let gefunden = false;
+    for (const genau of [true, false]) {
+      for (const i of reihe) {
+        if (!(await page.locator(".mega-menu").count()) || (await gruppen.nth(i).getAttribute("aria-expanded")) !== "true") await gruppen.nth(i).click({ force: true });
+        const eintrag = page.locator(".mega-menu button").filter({ has: page.locator("strong", { hasText: genau ? regexGenau(ziel) : ziel }) }).first();
+        if (await eintrag.count()) { await eintrag.click(); gefunden = true; break; }
+      }
+      if (gefunden) break;
+    }
+    if (!gefunden) { await page.keyboard.press("Escape").catch(() => {}); if (await page.locator(".mega-menu").count()) await page.locator(".main-navigation .nav-cluster > button[aria-expanded=true]").first().click({ force: true }).catch(() => {}); throw new Error(`Menüeintrag „${text}“ gibt es nicht.`); }
+  }
   await page.waitForTimeout(400);
   await page.evaluate(() => window.scrollTo(0, 0));
+}
+export async function footer(page, text) { await menuEintrag(page, text); }
+/** Seite ohne Menüeintrag öffnen (Plan HS 07.12.2026, S1: z. B. „Was gibt’s Neues?“ = changelog, bis S2 sie in den Startkasten
+ *  nimmt; Systemprüfung ohne Expertenmodus). Die Adresse „#<seite>“ wählt die Seite beim Laden; die Akte liegt im Tresor. */
+export async function zuSeite(page, seite) {
+  const url = new URL(page.url()); url.hash = seite;
+  await page.goto(url.href, { waitUntil: "domcontentloaded" });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator(".site-main h1").first().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(300);
 }
 /** Sammelt Konsolen-Fehler und Seitenfehler. */
 export function collectErrors(page) {

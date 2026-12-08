@@ -349,7 +349,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
   const vormerken = async (an: boolean) => {
     try {
       await onVormerken(an ? { stand: "offen", felder: felder.map((f) => ({ ...f, value: f.type === "check" ? false : "", vorschlag: undefined })), seiten: seiten.map((s) => ({ t: s.t, w: s.w, h: s.h })), geaendertAm: new Date().toISOString() } : null);
-      onNotice({ kind: "success", text: an ? "Vorgemerkt: „Muss noch ausgefüllt werden“ — steht jetzt im Cockpit. Die Felder sind gemerkt." : "Vormerkung entfernt." });
+      onNotice({ kind: "success", text: an ? "Vorgemerkt: „Muss noch ausgefüllt werden“ — steht jetzt unter „Vorgänge“. Die Felder sind gemerkt." : "Vormerkung entfernt." });
     } catch (e) { onNotice({ kind: "error", text: (e as Error).message }); }
   };
   const neuScannen = async () => {

@@ -1,8 +1,7 @@
 // Startseite, Kopf- und Fußzeile: Suche, Diktat, Drucken, Ausloggen, Objekt-Cockpit, Erinnerung erfassen,
 // Dokumenteneingang-Kacheln, Beispieldaten entfernen/laden.
 import { startApp, launchBrowser, DESKTOP, ready, check, step, soll, summary, collectErrors, footer } from "./_harness.mjs";
-import { demoUmschalten } from "./_demo.mjs";
-import { speechStub, windowStub, directoryPickerStub, schliesseDialoge, bekannt, verdecktVon } from "./_stubs.mjs";
+import { speechStub, windowStub, directoryPickerStub, schliesseDialoge } from "./_stubs.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -56,7 +55,7 @@ try {
     await suche.fill("Waschmaschine"); await page.waitForSelector(".search-results");
     const link = page.locator(".context-open-link").first();
     if (!(await link.count())) return "kein Treffer mit Zusammenhang";
-    await link.click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit");
+    await link.click(); return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge");
   });
   await step("Suche: Unsinn ergibt ehrliche Leermeldung", async () => { await suche.fill("xyzqq-nichts"); await page.waitForSelector(".search-results"); return (await page.locator(".search-results .empty-state").count()) === 1; });
   await step("Suche löschen (✕) leert das Feld", async () => { await page.locator(".search-clear").click(); return (await suche.inputValue()) === "" && (await page.locator(".search-results").count()) === 0; });
@@ -99,16 +98,18 @@ try {
   // --- Objekt-Cockpit / Aktionen ---
   await step("Kasten „Unterlagen“ führt in die Dokumente", async () => { await page.locator('[data-ak="unt"]').click(); await page.waitForFunction(() => location.hash === "#documents", null, { timeout: 8000 }); return true; });
   await page.locator(".site-brand").click();
-  await step("„Cockpit“ im blauen Feld führt ins Cockpit", async () => { await page.locator("[data-hero-cockpit]").first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
-  await page.locator(".site-brand").click();
+  await step("„Cockpit“ im blauen Feld führt ins Cockpit", async () => { await page.locator("[data-hero-cockpit]").first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge"); });
+  // S2 (07.12.2026): die Startseite hat keinen Kasten „Neue Dokumente erfassen“ mehr – das ⓘ wird auf der Kalender-Seite geprüft.
+  await footer(page, "Fristen und Aufgaben");
   await step("ⓘ „erklären“ öffnet und schließt den Hinweis", async () => {
-    await page.locator('button[aria-label="Neue Dokumente erfassen erklären"]').click();
+    await page.locator('button[aria-label="Offene Fristen und Aufgaben erklären"]').click();
     const offen = (await page.locator(".start-info-panel").count()) === 1;
     await page.locator(".start-info-panel .info-close").click();
     return offen && (await page.locator(".start-info-panel").count()) === 0;
   });
 
-  await step("Überfälliger Termin auf der Startseite öffnet das Cockpit", async () => { await page.locator("button", { hasText: "Antrag auf Teilzeit" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Cockpit"); });
+  await page.locator(".site-brand").click();
+  await step("Überfälliger Termin auf der Startseite öffnet das Cockpit", async () => { await page.locator("button", { hasText: "Antrag auf Teilzeit" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge"); });
   await page.locator(".site-brand").click();
   // Plan 02.12.2026 P5/P9: kein Kasten „Tresor & Sicherung“ mehr – „Ablegen“ steht im Kopf.
   await step("„Ablegen“ im Kopf öffnet die Auswahl Fotografieren / Dateien", async () => {
@@ -119,37 +120,41 @@ try {
   await step("„Abgleich durchführen“ steht nicht mehr auf der Startseite (Gerätetest 02.12.2026)", async () => soll(await page.locator('button[aria-label^="Abgleich durchführen"]').count() === 0, "noch da"));
 
 
-  // --- Dokumenteneingang-Kacheln ---
-  await step("„Datei auswählen“ öffnet die Dateiauswahl (Datei-Eingang vorhanden)", async () => {
+  // --- Dokumenteneingang ---
+  // Plan HS 07.12.2026 (S2): der Kasten „Neue Dokumente erfassen“ der Startseite entfällt. Dateien wählt „Ablegen“ im Kopf;
+  // Fotofunktion, Eingangsordner und OneDrive-Ordner stehen in der Eingangszentrale.
+  await step("„Ablegen“ › „Dateien wählen“ öffnet die Dateiauswahl", async () => {
     await schliesseDialoge(page); await page.locator(".site-brand").click();
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 4000 }), page.locator("button", { hasText: "Datei auswählen" }).first().click()]);
+    const k = page.locator("[data-ablegen-knopf]"); if (!(await k.isVisible())) await page.locator("[data-kopf-auf]").click().catch(() => {});
+    await k.click();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 4000 }), page.locator('[data-ablegen="dateien"]').click()]);
     return !!chooser;
   });
+  await footer(page, "Eingang");
   // Seit 2.28.10 (Klaus 2026-11-01: „‚Dokument fotografieren‘ öffnet den Klon“): die ganze App Workflow PDF mit offenem Scanner.
   await step("„Fotofunktion öffnen“ öffnet Workflow PDF mit dem Scanner, ✕ schließt ihn", async () => {
-    await page.locator("button", { hasText: "Fotofunktion öffnen" }).first().click();
+    await page.locator(".central-intake [data-dokument-scannen]").first().click();
     const klon = page.frameLocator("[data-wfpdf-rahmen]");
     await klon.locator(".scan[role=dialog]").waitFor({ timeout: 30000 });
     await klon.locator(".scan [data-schliessen]").click();
     await klon.locator(".scan[role=dialog]").waitFor({ state: "detached", timeout: 5000 });
-    await page.locator(".site-brand").click();
+    await footer(page, "Eingang");
     return true;
   });
-  await step("„Ordner auswählen“ (Eingangsordner) nimmt den gewählten Ordner an", async () => {
+  await step("„Eingangsordner auswählen“ nimmt den gewählten Ordner an", async () => {
     await page.evaluate(() => { window.__naechsterOrdner = "Posteingang-Probe"; });
-    await page.locator("button", { hasText: "Ordner auswählen" }).first().click();
+    await page.locator(".central-intake button", { hasText: "Eingangsordner auswählen" }).first().click();
     await page.waitForTimeout(600);
     return (await page.locator("text=Posteingang-Probe").count()) > 0;
   });
-  await step("„OneDrive-Ordner prüfen“ ohne Verbindung führt zu „Tresor & Backup“", async () => {
-    await page.locator("button", { hasText: "OneDrive-Ordner prüfen" }).first().click();
+  await step("„OneDrive-Familienordner prüfen“ ohne Verbindung führt zu „Tresor & Backup“", async () => {
+    await page.locator(".central-intake button", { hasText: "OneDrive-Familienordner prüfen" }).first().click();
     await page.waitForTimeout(400);
     const crumb = await page.locator(".breadcrumb").innerText();
     return crumb.includes("Tresor & Backup") || crumb.includes("Sicherheit") || (await page.locator(".notice").count()) > 0;
   });
-  await page.locator(".site-brand").click();
-
-  // --- Erinnerung erfassen ---
+  // --- Erinnerung erfassen (S2: der Erfassungsblock steht nur noch auf der Seite Tagebuch) ---
+  await footer(page, "Tagebuch");
   await step("Erinnerung: Diktat füllt das Feld", async () => {
     const mic = page.locator('.memory-text .dictation-button');
     // Die gerade neu eingehängte Seite prüft die Mikrofonfreigabe im Effekt.
@@ -163,8 +168,8 @@ try {
     await page.locator(".memory-text textarea").fill("Der Elektriker war heute da. Die zweite Lampe flackert weiterhin.");
     await page.locator("button", { hasText: "Noch einen erfassen" }).click();
     await page.waitForFunction(() => (document.querySelector(".memory-text textarea") || {}).value === "", null, { timeout: 5000 });
-    // C (09.11.): der Zähler steht nur noch auf der Tagebuch-Seite.
-    return (await page.locator("main [data-zaehler-entwuerfe]").count()) === 0;
+    // C (09.11.): der Zähler steht auf der Tagebuch-Seite (dort wird seit S2 auch erfasst).
+    return (await page.locator("main [data-zaehler-entwuerfe]").count()) === 1;
   });
   await step("Erinnerung: „Eintrag prüfen“ bei mehreren Entwürfen führt zur Warteschlange im Tagebuch", async () => {
     await page.locator(".memory-text textarea").fill("Fiete hat heute seine Hausaufgaben allein gemacht.");
@@ -218,36 +223,17 @@ try {
     } finally { await page.evaluate(() => { window.__releaseRegisterWrite?.(); window.__restoreRegisterWrite(); }); }
   });
   await step("Erinnerung: „Fotos oder Videos“ öffnet die Dateiauswahl", async () => {
-    await schliesseDialoge(page); await page.locator(".site-brand").click();
+    await schliesseDialoge(page); await footer(page, "Tagebuch");
     const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 4000 }), page.locator("[data-tagebuch-foto]").first().click()]);
     return !!chooser;
   });
-  await step("„Zum Tagebuch“ führt zum Tagebuch", async () => { await page.locator("[data-zum-tagebuch]").first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Tagebuch"); });
+  // S2: erfasst wird nur noch auf der Seite Tagebuch – dort gibt es keinen Link „Zum Tagebuch“ auf sich selbst.
+  await step("Kein Link „Zum Tagebuch“ auf der Tagebuch-Seite selbst", async () => (await page.locator("[data-zum-tagebuch]").count()) === 0 && (await page.locator(".breadcrumb").innerText()).includes("Tagebuch"));
   await page.locator(".site-brand").click();
 
-  // --- Beispieldaten ---
-  // Klaus 11.11.: „− Bsp.-Akten“ entfernt ohne Rückfrage (nur Beispiele, nie eigene Einträge).
-  await step("„− Bsp.-Akten“ oben ist mit der Maus erreichbar und entfernt die Beispielfamilie ohne Rückfrage", async () => {
-    await schliesseDialoge(page); await page.locator(".site-brand").click();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const knopf = page.locator("[data-bsp-weg]");
-    const darueber = await verdecktVon(page, knopf);
-    if (!darueber.startsWith("button")) bekannt("„− Bsp.-Akten“ ist mit der Maus nicht erreichbar", `darüber liegt ${darueber} (Zierkreis .family-hero:after); Tastatur (Tab + Enter) geht`);
-    await knopf.focus(); await page.keyboard.press("Enter");
-    await page.waitForSelector(".sample-data-notice", { state: "detached", timeout: 30000 });
-    await page.waitForTimeout(500);
-    return (await page.locator("text=Bsp.-Akten entfernt").count()) > 0 || (await page.locator(".sample-data-notice").count()) === 0;
-  });
-  await step("Eigene Erinnerung bleibt nach dem Entfernen erhalten", async () => {
-    await footer(page, "Tagebuch");
-    return (await page.locator("text=Elektriker war heute da").count()) > 0 || (await page.locator("text=Hausaufgaben allein").count()) > 0;
-  });
-  // P7 (Klaus 07.11.): Hier liegen eigene Einträge in der Akte; dann arbeitet die Demo an einer Kopie davon.
-  await step("„Demo starten“ (oben in der Hilfe) arbeitet bei eigenen Daten an einer Kopie", async () => {
-    await demoUmschalten(page, true);
-    await page.locator('.demo-knopf-schalter[data-demo-kopie="ja"]').waitFor({ state: "attached", timeout: 60000 });
-    return true;
-  });
+  // Die drei Schritte zu den Beispieldaten (Herausnehmen beim Laden, eigene Erinnerung bleibt, Demo an einer Kopie) stehen seit
+  // 08.12.2026 in knoepfe-start-beispiele.test.mjs mit frischem Browser: nach den vielen Seitenwechseln hier stürzte der Test-Chromium
+  // der CI beim Neuladen ganz ab (Diagnose „Browser getrennt“), die App war das nicht. Entscheidung HS 08.12.
   check(errors.length === 0, "Keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Knöpfe Startseite"));

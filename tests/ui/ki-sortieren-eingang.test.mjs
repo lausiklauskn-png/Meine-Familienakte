@@ -26,7 +26,9 @@ try {
       await schreib("Kasse.txt", "Wolkenkasse Krankenversicherung\nSehr geehrte Frau Mara Testfeld,\nIhr Beitrag ändert sich ab Januar 2027. Bitte prüfen Sie die Beitragsbescheinigung.");
       window.__naechsterOrdner = "Eingang-KI";
     });
-    await page.locator(".intake-desktop button.intake-source", { hasText: "Ordner auswählen" }).first().click();
+    // S2 (07.12.2026): nur der Weg ändert sich – der Startseiten-Kasten entfällt, der Eingangsordner wird im Eingang gewählt (gleicher Ablauf selectInboxFolder).
+    await footer(page, "Eingang");
+    await page.locator(".central-intake button.intake-source", { hasText: "Eingangsordner auswählen" }).first().click();
     for (let i = 0; i < 120; i++) { const w = await eintraege(); if (w.length === 2 && w.every((e) => e.status !== "Analyse läuft")) break; await page.waitForTimeout(500); }
     const w = await eintraege(); return soll(w.length === 2, w) && "2 Eingänge";
   });

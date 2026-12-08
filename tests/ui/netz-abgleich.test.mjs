@@ -13,7 +13,7 @@ const browser = await launchBrowser();
 const netz = netzBruecke();
 async function geraet() {
   const context = await browser.newContext(DESKTOP);
-  await context.addInitScript(capacitorStub + "\n" + ordnerStub("android") + "\n" + netzStub + "\n" + "try{localStorage.setItem('familienakte-abgleich-zeigen','an')}catch{}");
+  await context.addInitScript(capacitorStub + "\n" + ordnerStub("android") + "\n" + netzStub + "\n" + "try{localStorage.setItem('familienakte-abgleich-zeigen','an');localStorage.setItem('familienakte-probe-beispiele','bleiben')}catch{}"); // S8: echte Akten nehmen Beispiele beim Laden heraus – die Partner-Akte trägt die Beispielfamilie, darum derselbe Proben-Schalter wie in ready()
   const page = await context.newPage(); page.setDefaultTimeout(15000);
   await context.exposeFunction("__netz", netz.handler(page));
   return { context, page, errors: collectErrors(page) };
