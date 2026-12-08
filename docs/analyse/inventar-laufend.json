@@ -186,7 +186,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Neu in der Akte seit 07.12. 68 ▸",
+    "text": "Neu in der Akte seit 08.12. 68 ▸",
     "disabled": false,
     "cls": "ak-z"
    },
@@ -198,7 +198,7 @@
    },
    {
     "art": "Knopf",
-    "text": "überfällig Antrag auf Teilzeit Termin · überfällig · 17.11.2026",
+    "text": "überfällig Antrag auf Teilzeit Termin · überfällig · 18.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -511,13 +511,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Tagebuch · letzter Eintrag: 01.12.",
+    "text": "Tagebuch · letzter Eintrag: 02.12.",
     "disabled": false,
     "cls": "button secondary"
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Mi., 09:00",
+    "text": "App-Glocke an · nächste Di., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -667,13 +667,13 @@
    },
    {
     "art": "Knopf",
-    "text": "5 1",
+    "text": "5",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "6",
+    "text": "6 1",
     "disabled": false,
     "cls": "mk-tag    so"
    },
@@ -687,35 +687,35 @@
     "art": "Knopf",
     "text": "7",
     "disabled": false,
+    "cls": "mk-tag    "
+   },
+   {
+    "art": "Knopf",
+    "text": "8",
+    "disabled": false,
     "cls": "mk-tag gewaehlt heute  "
    },
    {
     "art": "Knopf",
-    "text": "8 1",
+    "text": "9 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "9",
+    "text": "10",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "10 1",
+    "text": "11 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "11",
-    "disabled": false,
-    "cls": "mk-tag    "
-   },
-   {
-    "art": "Knopf",
-    "text": "12 1",
+    "text": "12",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -745,13 +745,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
-    "disabled": false,
-    "cls": "mk-balken"
-   },
-   {
-    "art": "Knopf",
-    "text": "14",
+    "text": "14 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -775,13 +769,13 @@
    },
    {
     "art": "Knopf",
-    "text": "18 1",
+    "text": "18",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "19",
+    "text": "19 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -793,31 +787,37 @@
    },
    {
     "art": "Knopf",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
+    "disabled": false,
+    "cls": "mk-balken"
+   },
+   {
+    "art": "Knopf",
     "text": "12 € Fahrtgeld für den Schulausflug mitgeben",
     "disabled": false,
     "cls": "mk-balken"
    },
    {
     "art": "Knopf",
-    "text": "21 1",
+    "text": "21",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "22",
+    "text": "22 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "23 1",
+    "text": "23",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "24",
+    "text": "24 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -853,13 +853,13 @@
    },
    {
     "art": "Knopf",
-    "text": "28 1",
+    "text": "28",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "29",
+    "text": "29 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -877,13 +877,13 @@
    },
    {
     "art": "Knopf",
-    "text": "1 1",
+    "text": "1",
     "disabled": false,
     "cls": "mk-tag   fremd "
    },
    {
     "art": "Knopf",
-    "text": "2",
+    "text": "2 1",
     "disabled": false,
     "cls": "mk-tag   fremd "
    },
@@ -1201,7 +1201,7 @@
    },
    {
     "art": "Auswahlliste",
-    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 22.11.2026 Fahrzeugschein_Brummwer",
+    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 23.11.2026 Fahrzeugschein_Brummwer",
     "disabled": false,
     "cls": ""
    },
@@ -1964,13 +1964,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Tagebuch · letzter Eintrag: 01.12.",
+    "text": "Tagebuch · letzter Eintrag: 02.12.",
     "disabled": false,
     "cls": "button secondary"
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Mi., 09:00",
+    "text": "App-Glocke an · nächste Di., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -2120,13 +2120,13 @@
    },
    {
     "art": "Knopf",
-    "text": "5 1",
+    "text": "5",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "6",
+    "text": "6 1",
     "disabled": false,
     "cls": "mk-tag    so"
    },
@@ -2140,35 +2140,35 @@
     "art": "Knopf",
     "text": "7",
     "disabled": false,
+    "cls": "mk-tag    "
+   },
+   {
+    "art": "Knopf",
+    "text": "8",
+    "disabled": false,
     "cls": "mk-tag gewaehlt heute  "
    },
    {
     "art": "Knopf",
-    "text": "8 1",
+    "text": "9 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "9",
+    "text": "10",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "10 1",
+    "text": "11 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "11",
-    "disabled": false,
-    "cls": "mk-tag    "
-   },
-   {
-    "art": "Knopf",
-    "text": "12 1",
+    "text": "12",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -2198,13 +2198,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
-    "disabled": false,
-    "cls": "mk-balken"
-   },
-   {
-    "art": "Knopf",
-    "text": "14",
+    "text": "14 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -2228,13 +2222,13 @@
    },
    {
     "art": "Knopf",
-    "text": "18 1",
+    "text": "18",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "19",
+    "text": "19 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -2246,31 +2240,37 @@
    },
    {
     "art": "Knopf",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
+    "disabled": false,
+    "cls": "mk-balken"
+   },
+   {
+    "art": "Knopf",
     "text": "12 € Fahrtgeld für den Schulausflug mitgeben",
     "disabled": false,
     "cls": "mk-balken"
    },
    {
     "art": "Knopf",
-    "text": "21 1",
+    "text": "21",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "22",
+    "text": "22 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "23 1",
+    "text": "23",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "24",
+    "text": "24 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -2306,13 +2306,13 @@
    },
    {
     "art": "Knopf",
-    "text": "28 1",
+    "text": "28",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "29",
+    "text": "29 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -2330,13 +2330,13 @@
    },
    {
     "art": "Knopf",
-    "text": "1 1",
+    "text": "1",
     "disabled": false,
     "cls": "mk-tag   fremd "
    },
    {
     "art": "Knopf",
-    "text": "2",
+    "text": "2 1",
     "disabled": false,
     "cls": "mk-tag   fremd "
    },
@@ -2654,7 +2654,7 @@
    },
    {
     "art": "Auswahlliste",
-    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 22.11.2026 Fahrzeugschein_Brummwer",
+    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 23.11.2026 Fahrzeugschein_Brummwer",
     "disabled": false,
     "cls": ""
    },
@@ -3417,25 +3417,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 7.12.2026 Nächste Aufgabe: Beim Arb",
+    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 8.12.2026 Nächste Aufgabe: Beim Arb",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 7.12.2026 Nächste Au",
+    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 8.12.2026 Nächste Au",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 7.12.2026 Nächste Aufgabe: Zä",
+    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 8.12.2026 Nächste Aufgabe: Zä",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 7.12.2026 Nächste Aufgabe: ",
+    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 8.12.2026 Nächste Aufgabe: ",
     "disabled": false,
     "cls": ""
    },
@@ -3928,7 +3928,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 01.12.2026, 19:00 · Reis",
+    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 02.12.2026, 19:00 · Reis",
     "disabled": false,
     "cls": "active"
    },
@@ -3952,7 +3952,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 28.11.2026, 19:00 · Technik, Ge",
+    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 29.11.2026, 19:00 · Technik, Ge",
     "disabled": false,
     "cls": ""
    },
@@ -3976,7 +3976,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 25.11.2026, 19:00 ·",
+    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 26.11.2026, 19:00 ·",
     "disabled": false,
     "cls": ""
    },
@@ -4000,7 +4000,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 08.10.202",
+    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 09.10.202",
     "disabled": false,
     "cls": ""
    },
@@ -4024,7 +4024,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 01.11.2025, 19:00 · Haus & Wohnu",
+    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 02.11.2025, 19:00 · Haus & Wohnu",
     "disabled": false,
     "cls": ""
    },
@@ -6672,67 +6672,67 @@
    },
    {
     "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 07.12.",
+    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 07.12.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 07.12.",
+    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 07.12.",
+    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 07.12.",
+    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 07.12.",
+    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 07.12.",
+    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 07.12.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 07.12.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 07.12.",
+    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 07.12.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
@@ -6750,43 +6750,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 01.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 22.11.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
     "disabled": false,
     "cls": ""
    },
@@ -6804,13 +6786,31 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 02.11.",
+    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
@@ -6828,13 +6828,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 17.11.",
+    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 07.11.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
     "disabled": false,
     "cls": ""
    },
@@ -6852,19 +6852,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 25.11.",
+    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 31.10.",
+    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 03.10.",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
     "disabled": false,
     "cls": ""
    },
@@ -6882,19 +6882,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 23.09.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 05.12.",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 28.11.",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
     "disabled": false,
     "cls": ""
    },
@@ -6912,13 +6912,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 21.05.",
+    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
     "disabled": false,
     "cls": ""
    },
@@ -6936,7 +6936,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
@@ -7243,67 +7243,67 @@
    },
    {
     "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 07.12.",
+    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 07.12.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 07.12.",
+    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 07.12.",
+    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 07.12.",
+    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 07.12.",
+    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 07.12.",
+    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 07.12.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 07.12.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 07.12.",
+    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 07.12.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
@@ -7321,43 +7321,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 01.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 22.11.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
     "disabled": false,
     "cls": ""
    },
@@ -7375,13 +7357,31 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 02.11.",
+    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
@@ -7399,13 +7399,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 17.11.",
+    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 07.11.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
     "disabled": false,
     "cls": ""
    },
@@ -7423,19 +7423,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 25.11.",
+    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 31.10.",
+    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 03.10.",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
     "disabled": false,
     "cls": ""
    },
@@ -7453,19 +7453,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 23.09.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 05.12.",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 28.11.",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
     "disabled": false,
     "cls": ""
    },
@@ -7483,13 +7483,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 21.05.",
+    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
     "disabled": false,
     "cls": ""
    },
@@ -7507,7 +7507,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
@@ -11933,67 +11933,67 @@
    },
    {
     "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 07.12.",
+    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 07.12.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 07.12.",
+    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 07.12.",
+    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 07.12.",
+    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 07.12.",
+    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 07.12.",
+    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 07.12.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 07.12.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 07.12.",
+    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 07.12.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
@@ -12011,43 +12011,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 01.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 22.11.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
     "disabled": false,
     "cls": ""
    },
@@ -12065,13 +12047,31 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 02.11.",
+    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
@@ -12089,13 +12089,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 17.11.",
+    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 07.11.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
     "disabled": false,
     "cls": ""
    },
@@ -12113,19 +12113,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 25.11.",
+    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 31.10.",
+    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 03.10.",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
     "disabled": false,
     "cls": ""
    },
@@ -12143,19 +12143,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 23.09.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 05.12.",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 28.11.",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
     "disabled": false,
     "cls": ""
    },
@@ -12173,13 +12173,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 21.05.",
+    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
     "disabled": false,
     "cls": ""
    },
@@ -12197,7 +12197,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
@@ -13158,67 +13158,67 @@
    },
    {
     "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 07.12.",
+    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 07.12.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 07.12.",
+    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 07.12.",
+    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 07.12.",
+    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 07.12.",
+    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 07.12.",
+    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 07.12.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 07.12.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 07.12.",
+    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 07.12.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
@@ -13236,43 +13236,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 01.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 22.11.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
     "disabled": false,
     "cls": ""
    },
@@ -13290,13 +13272,31 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 02.11.",
+    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
@@ -13314,13 +13314,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 17.11.",
+    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 07.11.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
     "disabled": false,
     "cls": ""
    },
@@ -13338,19 +13338,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 25.11.",
+    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 31.10.",
+    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 03.10.",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
     "disabled": false,
     "cls": ""
    },
@@ -13368,19 +13368,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 23.09.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 05.12.",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 28.11.",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
     "disabled": false,
     "cls": ""
    },
@@ -13398,13 +13398,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 21.05.",
+    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
     "disabled": false,
     "cls": ""
    },
@@ -13422,7 +13422,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
@@ -22204,7 +22204,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Neu in der Akte seit 07.12. 68 ▸",
+    "text": "Neu in der Akte seit 08.12. 68 ▸",
     "disabled": false,
     "cls": "ak-z"
    },
@@ -22216,7 +22216,7 @@
    },
    {
     "art": "Knopf",
-    "text": "überfällig Antrag auf Teilzeit Termin · überfällig · 17.11.2026",
+    "text": "überfällig Antrag auf Teilzeit Termin · überfällig · 18.11.2026",
     "disabled": false,
     "cls": ""
    },
@@ -22445,13 +22445,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Tagebuch · letzter Eintrag: 01.12.",
+    "text": "Tagebuch · letzter Eintrag: 02.12.",
     "disabled": false,
     "cls": "button secondary"
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Mi., 09:00",
+    "text": "App-Glocke an · nächste Di., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -22601,13 +22601,13 @@
    },
    {
     "art": "Knopf",
-    "text": "5 1",
+    "text": "5",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "6",
+    "text": "6 1",
     "disabled": false,
     "cls": "mk-tag    so"
    },
@@ -22621,35 +22621,35 @@
     "art": "Knopf",
     "text": "7",
     "disabled": false,
+    "cls": "mk-tag    "
+   },
+   {
+    "art": "Knopf",
+    "text": "8",
+    "disabled": false,
     "cls": "mk-tag gewaehlt heute  "
    },
    {
     "art": "Knopf",
-    "text": "8 1",
+    "text": "9 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "9",
+    "text": "10",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "10 1",
+    "text": "11 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "11",
-    "disabled": false,
-    "cls": "mk-tag    "
-   },
-   {
-    "art": "Knopf",
-    "text": "12 1",
+    "text": "12",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -22679,13 +22679,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
-    "disabled": false,
-    "cls": "mk-balken"
-   },
-   {
-    "art": "Knopf",
-    "text": "14",
+    "text": "14 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -22709,13 +22703,13 @@
    },
    {
     "art": "Knopf",
-    "text": "18 1",
+    "text": "18",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "19",
+    "text": "19 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -22727,31 +22721,37 @@
    },
    {
     "art": "Knopf",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
+    "disabled": false,
+    "cls": "mk-balken"
+   },
+   {
+    "art": "Knopf",
     "text": "12 € Fahrtgeld für den Schulausflug mitgeben",
     "disabled": false,
     "cls": "mk-balken"
    },
    {
     "art": "Knopf",
-    "text": "21 1",
+    "text": "21",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "22",
+    "text": "22 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "23 1",
+    "text": "23",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "24",
+    "text": "24 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -22787,13 +22787,13 @@
    },
    {
     "art": "Knopf",
-    "text": "28 1",
+    "text": "28",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "29",
+    "text": "29 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -22811,13 +22811,13 @@
    },
    {
     "art": "Knopf",
-    "text": "1 1",
+    "text": "1",
     "disabled": false,
     "cls": "mk-tag   fremd "
    },
    {
     "art": "Knopf",
-    "text": "2",
+    "text": "2 1",
     "disabled": false,
     "cls": "mk-tag   fremd "
    },
@@ -22973,7 +22973,7 @@
    },
    {
     "art": "Auswahlliste",
-    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 22.11.2026 Fahrzeugschein_Brummwer",
+    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 23.11.2026 Fahrzeugschein_Brummwer",
     "disabled": false,
     "cls": ""
    },
@@ -24575,67 +24575,67 @@
    },
    {
     "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 07.12.",
+    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 07.12.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 07.12.",
+    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 07.12.",
+    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 07.12.",
+    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 07.12.",
+    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 07.12.",
+    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 07.12.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 07.12.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 07.12.",
+    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 07.12.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
@@ -24653,43 +24653,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 01.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 22.11.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
     "disabled": false,
     "cls": ""
    },
@@ -24707,13 +24689,31 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 02.11.",
+    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
@@ -24731,13 +24731,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 17.11.",
+    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 07.11.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
     "disabled": false,
     "cls": ""
    },
@@ -24755,19 +24755,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 25.11.",
+    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 31.10.",
+    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 03.10.",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
     "disabled": false,
     "cls": ""
    },
@@ -24785,19 +24785,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 23.09.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 05.12.",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 28.11.",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
     "disabled": false,
     "cls": ""
    },
@@ -24815,13 +24815,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 21.05.",
+    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
     "disabled": false,
     "cls": ""
    },
@@ -24839,7 +24839,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
@@ -27247,25 +27247,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 7.12.2026 Nächste Aufgabe: Beim Arb",
+    "text": "Teilzeitantrag Jonna Status: offen · zuletzt 8.12.2026 Nächste Aufgabe: Beim Arb",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 7.12.2026 Nächste Au",
+    "text": "Schulausflug Klasse 4 zum Wolkensee Status: offen · zuletzt 8.12.2026 Nächste Au",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 7.12.2026 Nächste Aufgabe: Zä",
+    "text": "Nebenkostenabrechnung 2025 Status: offen · zuletzt 8.12.2026 Nächste Aufgabe: Zä",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 7.12.2026 Nächste Aufgabe: ",
+    "text": "Waschmaschine – Garantiefall Status: offen · zuletzt 8.12.2026 Nächste Aufgabe: ",
     "disabled": false,
     "cls": ""
    },
@@ -27566,67 +27566,67 @@
    },
    {
     "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 07.12.",
+    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 07.12.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 07.12.",
+    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 07.12.",
+    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 07.12.",
+    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 07.12.",
+    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 07.12.",
+    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 07.12.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 07.12.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 07.12.",
+    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 07.12.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
     "disabled": false,
     "cls": "neueste-karte"
    },
@@ -27644,43 +27644,25 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 01.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 22.11.",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
     "disabled": false,
     "cls": ""
    },
@@ -27698,13 +27680,31 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 02.11.",
+    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 10.11.",
+    "text": "Unterpunkt",
+    "disabled": false,
+    "cls": "text-link regal-plus"
+   },
+   {
+    "art": "Knopf",
+    "text": "alle 1 ›",
+    "disabled": false,
+    "cls": "text-link regal-alle"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
     "disabled": false,
     "cls": ""
    },
@@ -27722,13 +27722,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 17.11.",
+    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 07.11.",
+    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
     "disabled": false,
     "cls": ""
    },
@@ -27746,19 +27746,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 25.11.",
+    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 31.10.",
+    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 03.10.",
+    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
     "disabled": false,
     "cls": ""
    },
@@ -27776,19 +27776,19 @@
    },
    {
     "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 23.09.",
+    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 05.12.",
+    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 28.11.",
+    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
     "disabled": false,
     "cls": ""
    },
@@ -27806,13 +27806,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 20.07.",
+    "text": "Beleg_Brille_Mattis.pdf 21.07.",
     "disabled": false,
     "cls": ""
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 21.05.",
+    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
     "disabled": false,
     "cls": ""
    },
@@ -27830,7 +27830,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 06.01.",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
     "disabled": false,
     "cls": ""
    },
@@ -29519,13 +29519,13 @@
    },
    {
     "art": "Knopf",
-    "text": "Tagebuch · letzter Eintrag: 01.12.",
+    "text": "Tagebuch · letzter Eintrag: 02.12.",
     "disabled": false,
     "cls": "button secondary"
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Mi., 09:00",
+    "text": "App-Glocke an · nächste Di., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -29675,13 +29675,13 @@
    },
    {
     "art": "Knopf",
-    "text": "5 1",
+    "text": "5",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "6",
+    "text": "6 1",
     "disabled": false,
     "cls": "mk-tag    so"
    },
@@ -29695,35 +29695,35 @@
     "art": "Knopf",
     "text": "7",
     "disabled": false,
+    "cls": "mk-tag    "
+   },
+   {
+    "art": "Knopf",
+    "text": "8",
+    "disabled": false,
     "cls": "mk-tag gewaehlt heute  "
    },
    {
     "art": "Knopf",
-    "text": "8 1",
+    "text": "9 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "9",
+    "text": "10",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "10 1",
+    "text": "11 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "11",
-    "disabled": false,
-    "cls": "mk-tag    "
-   },
-   {
-    "art": "Knopf",
-    "text": "12 1",
+    "text": "12",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -29753,13 +29753,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
-    "disabled": false,
-    "cls": "mk-balken"
-   },
-   {
-    "art": "Knopf",
-    "text": "14",
+    "text": "14 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -29783,13 +29777,13 @@
    },
    {
     "art": "Knopf",
-    "text": "18 1",
+    "text": "18",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "19",
+    "text": "19 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -29801,31 +29795,37 @@
    },
    {
     "art": "Knopf",
+    "text": "Nebenkostenabrechnung mit Vorjahr vergleichen",
+    "disabled": false,
+    "cls": "mk-balken"
+   },
+   {
+    "art": "Knopf",
     "text": "12 € Fahrtgeld für den Schulausflug mitgeben",
     "disabled": false,
     "cls": "mk-balken"
    },
    {
     "art": "Knopf",
-    "text": "21 1",
+    "text": "21",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "22",
+    "text": "22 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "23 1",
+    "text": "23",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "24",
+    "text": "24 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -29861,13 +29861,13 @@
    },
    {
     "art": "Knopf",
-    "text": "28 1",
+    "text": "28",
     "disabled": false,
     "cls": "mk-tag    "
    },
    {
     "art": "Knopf",
-    "text": "29",
+    "text": "29 1",
     "disabled": false,
     "cls": "mk-tag    "
    },
@@ -29885,13 +29885,13 @@
    },
    {
     "art": "Knopf",
-    "text": "1 1",
+    "text": "1",
     "disabled": false,
     "cls": "mk-tag   fremd "
    },
    {
     "art": "Knopf",
-    "text": "2",
+    "text": "2 1",
     "disabled": false,
     "cls": "mk-tag   fremd "
    },
@@ -30047,7 +30047,7 @@
    },
    {
     "art": "Auswahlliste",
-    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 22.11.2026 Fahrzeugschein_Brummwer",
+    "text": "Kein Dokument Kontoauszug_Familienkonto.pdf · 23.11.2026 Fahrzeugschein_Brummwer",
     "disabled": false,
     "cls": ""
    },
@@ -30570,7 +30570,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 01.12.2026, 19:00 · Reis",
+    "text": "Ella freut sich sehr auf den Schulausflug zum Wolkensee 02.12.2026, 19:00 · Reis",
     "disabled": false,
     "cls": "active"
    },
@@ -30582,7 +30582,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 28.11.2026, 19:00 · Technik, Ge",
+    "text": "Die Waschmaschine pumpt das Wasser nicht mehr ab 29.11.2026, 19:00 · Technik, Ge",
     "disabled": false,
     "cls": ""
    },
@@ -30594,7 +30594,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 25.11.2026, 19:00 ·",
+    "text": "Nebenkostenabrechnung 2025 ist gekommen: 84,17 € Nachzahlung 26.11.2026, 19:00 ·",
     "disabled": false,
     "cls": ""
    },
@@ -30606,7 +30606,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 08.10.202",
+    "text": "Fiete ist heute zum ersten Mal ohne Stützräder mit dem neuen Kinderra… 09.10.202",
     "disabled": false,
     "cls": ""
    },
@@ -30618,7 +30618,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 01.11.2025, 19:00 · Haus & Wohnu",
+    "text": "Erster Abend in der neuen Wohnung in Wolkenhain 02.11.2025, 19:00 · Haus & Wohnu",
     "disabled": false,
     "cls": ""
    },
