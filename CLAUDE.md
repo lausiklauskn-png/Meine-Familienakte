@@ -17,6 +17,23 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
+**Bausitzung A „Startseite“ (08.12.2026, für 2.28.107, Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md` Funde 1, 2, 7, 8, 9; Fassung nicht erhöht, nichts veröffentlicht):**
+**Fund 9:** Aktenschrank = vier Kästen Termine & Fristen · E-Mails · **Eingang** · Unterlagen in EINER Reihe (Spaltenzahl = Kästen, keine 2-Spalten-Regel mehr); „Neue Unterlagen“ und
+„Neu in der Akte“ (samt Besuchs-Merker, `besuchGrenze`/`neuSeit`) weg. „Eingang“ zählt wie bisher `neueUnterlagenZaehlen` und klappt `[data-ak-eingang-liste]` auf (`eingangZeilen` in
+`lib/neue-unterlagen.ts`, Schildchen Tresor/Mail/Ordner/Datei/Frist, „Zum Eingang – prüfen und ablegen ›“). **Schrift** (`app/start-aktualisieren.tsx`: `AkTitel` mit kürzeren Fassungen,
+`akPassen` misst wie die Vorschau `passen()`; ResizeObserver + MutationObserver): Überschriften gleich groß, erst kleiner bis 11px, dann kürzer; Zahlen gleich groß unten auf einer Linie;
+schmal (≤480px Reihe) ohne Unterzeile. Startseiten-Prüfsumme neu (`START_PAGE_REFERENCE_SHA256`). **Fund 1:** `zielFuerDatensatz` gibt auch Geschütztem die Kennung (Kalender/Bibliothek/
+Vorgänge/Tagebuch mit Ziel statt „Gesundheit & Arbeit“ ohne Kennung). **Fund 2:** geprüft – Kasten „Unterlagen“ = Akte = Bibliothek „Alle ansehen“ (Beispielakte 32 = 32 = 32).
+**Fund 7:** Abholen aus dem Pro-Tresor läuft unabhängig von der Mail-Wahl (nur der Haken „Aus dem Pro-Tresor von selbst abholen“, jetzt bei jeder Wahl sichtbar); Meldung
+„n aus dem Tresor in den Eingang geholt.“ (`tresorGeholtText`); `proEingangAbholen` teilt einen laufenden Lauf. **Fund 8:** Kalender-Holen ab Werk an, sobald verbunden (`mitHolenVorgabe`,
+einmal gespeichert; „aus“ bleibt aus), auch beim Zurückkehren in die App (≥1 min Abstand); Unterschiede → Meldung „Jetzt entscheiden“ bzw. bei ⟳ direkt die bekannten Fragen
+(`KalenderFragenHost`, Ereignis `KALENDER_FRAGEN`). **⟳ Aktualisieren** (`AktualisierenKnopf`, `[data-aktualisieren]`) im blauen Feld neben „Vorgänge“ (Tresor + Kalender + Postfach,
+`jetztAktualisieren` in `health-portal`, `mailNeuJetzt`) und am Kalender neben „Notizen“ (nur Kalender). PWA-Knopf „Neue Fassung laden“ trägt jetzt die Wolke (`CloudDownload`) – ⟳ heißt nur
+noch „Aktualisieren“. **Nebenbefund Fund 9:** „Kalender holen: Register zwischenzeitlich geändert“ – `kalenderTermineEinlesen` lief ohne `beiKonfliktErneut`; jetzt mit (ein Schreiben am Ende,
+Wiederholung liest neu). Proben: `run-menu-optimization-tests` (+5: Fund 1 mit Kennung, Gegenprobe = alter Stand `{section:"health"}`), `run-cockpit-tests` (`eingangZeilen`), UI
+`startseite-0812` 13 (neu; 1000/640/380/320px und 5 Kästen, Gegenprobe ohne Messung 4 Titel über der Kante), PROBEN_AGENT. **Grenzen:** am Gerät ungeprüft; 5 Kästen bei 320px gehen unter
+11px (9px), weil selbst die kürzesten Wörter sonst nicht passen; „nach Freigabe“ bei Gesundheit gibt es nicht (keine Abdeckung seit 30.11.) – Geschütztes öffnet direkt; Kopfleisten-⟳ (je Seite) nicht gebaut.
+
 **Fassung 2.28.106 „Vereinfachen“ (08.12.2026, Hauptsitzung mit S1–S5, S8–S12; Plan `docs/PLAN_2026-12-07_HS-VEREINFACHEN.md`; Abschluss mit Prüfliste und Startauftrag
 `BRIEF_ABSCHLUSS_2026-12-08_VEREINFACHEN-2.28.106.md`; **veröffentlicht 08.12. Android, Windows, PWA, Marktplatz**; Nachweis `docs/VEROEFFENTLICHUNG-2.28.106.json`, nicht erneut ausgeben; nächste 2.28.107):**
 Menü ohne Assistenz (→ ✦ mit Vorgang), ohne Fuß, Versionshistorie, „Unterlagen & Quellen“; Menüleiste einklappbar; Systemprüfung/Wegemessung nur im Expertenmodus (Einstellungen).

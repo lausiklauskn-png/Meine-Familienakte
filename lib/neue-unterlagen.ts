@@ -9,7 +9,7 @@
  *
  * Erkannte Fristen zählt S4 (`fristenZuBestaetigen` in lib/fristen-sicher.ts) – ein Weg, keine zweite Regel.
  */
-import { fristenZuBestaetigen } from "./fristen-sicher.ts";
+import { fristenZuBestaetigen, fristenZuBestaetigenListe } from "./fristen-sicher.ts";
 
 export type NeueUnterlagenZahl = { eingang: number; tresor: number | null; fristen: number; gesamt: number };
 
@@ -38,15 +38,32 @@ export function neueUnterlagenText(z: NeueUnterlagenZahl): string {
 }
 
 /**
- * „Neu seit dem letzten Besuch“ (ersetzt die Seite „Was gibt’s Neues?“, A4): Grenze = Zeitpunkt des vorigen Besuchs der App.
- * Beim ersten Besuch ohne Merker: die letzten 7 Tage.
+ * Kasten „Eingang“ der Startseite (Gerätetest 2.28.106 Fund 9, Klaus 08.12.2026): ersetzt „Neue Unterlagen“ und „Neu in der Akte“.
+ * Klappt eine Liste auf: was wartet, je Zeile ein Herkunfts-Schildchen – Tresor (andere Pro-Apps), Mail, Ordner, Datei (selbst
+ * abgelegt), Frist (erkannt, noch zu bestätigen). Zählt genau dasselbe wie `neueUnterlagenZaehlen` (eine Regel).
  */
-export function besuchGrenze(gemerkt: string | null, jetzt: Date): string {
-  const t = gemerkt ? Date.parse(gemerkt) : NaN;
-  if (Number.isFinite(t) && t <= jetzt.getTime()) return new Date(t).toISOString();
-  return new Date(jetzt.getTime() - 7 * 86400000).toISOString();
+export type EingangHerkunft = "Tresor" | "Mail" | "Ordner" | "Datei" | "Frist";
+export type EingangZeile = { art: "eingang" | "frist" | "tresor"; id: string; herkunft: EingangHerkunft; titel: string };
+type EingangVoll = EingangEintrag & { id?: string; file?: { name?: string }; source?: string; ordnerDatei?: string | null; analysis?: { title?: string } | null;
+  proUebergabe?: unknown; uebergabeVorschlag?: { mail?: unknown } | null };
+type FristSatz = Datensatz & { id: string };
+
+export function eingangHerkunft(item: EingangVoll): EingangHerkunft {
+  if (item.uebergabeVorschlag?.mail || /\.eml$/i.test(item.file?.name || "")) return "Mail";
+  if (item.proUebergabe || item.uebergabeVorschlag) return "Tresor";
+  if (item.ordnerDatei || item.source === "local-inbox" || item.source === "onedrive-inbox") return "Ordner";
+  return "Datei";
 }
 
-export function neuSeit<T extends { occurredAt: string; sourceType: string }>(items: T[], grenze: string): T[] {
-  return items.filter((i) => i.sourceType !== "version" && i.occurredAt > grenze).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+export function eingangZeilen(input: { eingang: EingangVoll[]; ordnerDateien?: string[]; tresorUebergaben?: number | null; records?: FristSatz[] }): EingangZeile[] {
+  const zeilen: EingangZeile[] = [];
+  const tresor = typeof input.tresorUebergaben === "number" && input.tresorUebergaben > 0 ? input.tresorUebergaben : 0;
+  if (tresor) zeilen.push({ art: "tresor", id: "tresor", herkunft: "Tresor", titel: `${tresor} Übergabe${tresor === 1 ? "" : "n"} im Pro-Tresor – wird gleich abgeholt` });
+  input.eingang.filter(eingangWartet).forEach((e, i) => zeilen.push({ art: "eingang", id: e.id || `e${i}`, herkunft: eingangHerkunft(e), titel: e.analysis?.title || e.file?.name || "Unterlage" }));
+  (input.ordnerDateien || []).forEach((name, i) => zeilen.push({ art: "eingang", id: `ordner-${i}`, herkunft: "Ordner", titel: name }));
+  for (const r of fristenZuBestaetigenListe(input.records || [])) {
+    const d = (r.data || {}) as { title?: string; dueAt?: string }; const tag = /^\d{4}-\d{2}-\d{2}/.test(String(d.dueAt || "")) ? ` bis ${String(d.dueAt).slice(8, 10)}.${String(d.dueAt).slice(5, 7)}.` : "";
+    zeilen.push({ art: "frist", id: r.id, herkunft: "Frist", titel: `Frist erkannt: ${d.title || "ohne Titel"}${tag}` });
+  }
+  return zeilen;
 }

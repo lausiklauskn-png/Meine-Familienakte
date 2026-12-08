@@ -23,7 +23,12 @@ function Wahl<T extends string>({ name, wert, optionen, onWahl }: { name: string
     </label>)}</div>;
 }
 
-/** Von selbst aus Private Brain abholen: beim Start, beim Zurückkehren, jede Minute – nur mit offenem Pro-Tresor. */
+/** Von selbst aus dem Pro-Tresor abholen (Private Brain Pro, Datei-Organizer, andere Pro-Apps): beim Start, beim Zurückkehren, jede
+ *  Minute – nur mit offenem Pro-Tresor. Gerätetest 2.28.106 Fund 7 (Klaus 08.12.2026): unabhängig von der Mail-Wahl; nur der Haken
+ *  „Von selbst abholen“ schaltet es aus. */
+/** Meldung nach dem Abholen (Fund 7): „n aus dem Tresor in den Eingang geholt“. */
+export const tresorGeholtText = (n: number) => `${n} aus dem Tresor in den Eingang geholt.`;
+
 export function useMailBrainAuto(aktiv: boolean, onNotice: (n: Notice) => void) {
   const cb = useRef(onNotice); cb.current = onNotice;
   useEffect(() => {
@@ -31,11 +36,11 @@ export function useMailBrainAuto(aktiv: boolean, onNotice: (n: Notice) => void) 
     let lebt = true, laeuft = false;
     const lauf = async () => {
       if (!lebt || laeuft || document.visibilityState !== "visible") return;
-      const w = mailWahl(); if (w.empfang !== "brain" || !w.brainAuto) return;
+      if (!mailWahl().brainAuto) return;
       laeuft = true;
       try {
         const r = await proEingangAbholen(), zusatz = begleitSatz({ ...r, wartend: 0 });
-        if ((r.geholt || zusatz) && lebt) cb.current({ kind: "info", text: [r.geholt ? `${r.geholt} Übergabe${r.geholt === 1 ? "" : "n"} aus dem Pro-Tresor (z. B. Mails aus Private Brain) in den Eingang geholt.` : "", zusatz].filter(Boolean).join(" ") });
+        if ((r.geholt || zusatz) && lebt) cb.current({ kind: "info", text: [r.geholt ? tresorGeholtText(r.geholt) : "", zusatz].filter(Boolean).join(" ") });
       }
       catch (e) { console.warn("Pro-Eingang", e); } finally { laeuft = false; }
     };
@@ -58,7 +63,7 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
   const tun = async (f: () => Promise<void>, fehler: string) => { setLaeuft(true); try { await f(); } catch (e) { onNotice({ kind: "error", text: e instanceof Error ? e.message : fehler }); } finally { setLaeuft(false); } };
   const brainJetzt = () => tun(async () => {
     const r = await proEingangAbholen();
-    onNotice(!r.offen ? { kind: "info", text: "Der Pro-Tresor ist nicht offen. Unter Sicherheit › Pro-Tresor entsperren, dann kommen die Mails aus Private Brain." } : { kind: r.geholt ? "success" : "info", text: [r.geholt ? `${r.geholt} Übergabe${r.geholt === 1 ? "" : "n"} in den Eingang geholt.` : "Keine neuen Mails aus Private Brain.", begleitSatz(r)].filter(Boolean).join(" ") });
+    onNotice(!r.offen ? { kind: "info", text: "Der Pro-Tresor ist nicht offen. Unter Sicherheit › Pro-Tresor entsperren, dann kommen die Mails aus Private Brain." } : { kind: r.geholt ? "success" : "info", text: [r.geholt ? tresorGeholtText(r.geholt) : "Keine neuen Mails aus Private Brain.", begleitSatz(r)].filter(Boolean).join(" ") });
   }, "Der Pro-Eingang konnte nicht gelesen werden.");
   const microsoftHolen = () => tun(async () => {
     if (!microsoftMailAngemeldet()) await microsoftMailAnmelden();
@@ -89,8 +94,9 @@ export function EmailWegeKarte({ aktiv, onNotice, onDateien, onSchreiben }: { ak
       <section className="entscheid-block" data-block="mail-rein">
         <span className="ui-heading-help"><h3><Inbox size={17}/> Wie kommen Mails herein?</h3><InfoPopover label="Wie kommen Mails herein erklären" text={MAIL_HILFE.rein}/></span>
         <Wahl name="mail-rein" wert={w.empfang} onWahl={(v) => setzen({ empfang: v })} optionen={rein}/>
-        {w.empfang === "brain" && <><label className="checkbox-row" data-mail-brain-auto><input type="checkbox" checked={w.brainAuto} onChange={(e) => setzen({ brainAuto: e.target.checked })}/> Von selbst abholen, sobald der Pro-Tresor offen ist</label>
-          <div className="button-row"><button className="button primary" disabled={!aktiv || laeuft} onClick={() => void brainJetzt()} data-mail-brain-jetzt>Jetzt abholen</button></div></>}
+        {/* Fund 7: der Haken gilt für jede Wahl – Abholen aus dem Pro-Tresor gehört zu allen Pro-Apps, nicht nur zu Private Brain. */}
+        <label className="checkbox-row" data-mail-brain-auto><input type="checkbox" checked={w.brainAuto} onChange={(e) => setzen({ brainAuto: e.target.checked })}/> Aus dem Pro-Tresor von selbst abholen (Private Brain Pro, Datei-Organizer, andere Pro-Apps), sobald er offen ist</label>
+        {w.empfang === "brain" && <><div className="button-row"><button className="button primary" disabled={!aktiv || laeuft} onClick={() => void brainJetzt()} data-mail-brain-jetzt>Jetzt abholen</button></div></>}
         {w.empfang === "teilen" && <p className="entscheid-zustand" data-mail-teilen>In der Mail-App: Mail öffnen › Teilen › Familienakte.</p>}
         {w.empfang === "eigen" && postfachDa() && <div className="button-row"><button className="button primary" onClick={() => setPostfach(true)} data-postfach-oeffnen>Postfach öffnen</button></div>}
         {w.empfang === "microsoft" && <div className="button-row"><button className="button primary" disabled={!aktiv || laeuft} onClick={() => void microsoftHolen()} data-mail-microsoft-holen>{laeuft ? "Läuft …" : "Mails holen …"}</button></div>}

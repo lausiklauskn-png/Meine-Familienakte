@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 type ProMail = { accounts: () => Promise<{ items?: Array<{ id: string }> }>; folders: (a: { account: string }) => Promise<{ items?: Array<{ path?: string; unread?: number }> }> };
 const stand: { zahl: number | null; zeit: number; laeuft: boolean } = { zahl: null, zeit: 0, laeuft: false };
 const EREIGNIS = "familienakte:mail-neu";
+/** ⟳ Aktualisieren (Fund 8): sofort nachsehen, ohne die 15 Minuten abzuwarten. */
+export async function mailNeuJetzt(): Promise<number | null> { stand.zeit = 0; await holen(); return stand.zahl; }
 async function holen() {
   const c = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: { ProMail?: Partial<ProMail> } } }).Capacitor, P = c?.Plugins?.ProMail;
   if (!c?.isNativePlatform?.() || typeof P?.accounts !== "function" || typeof P?.folders !== "function") return;

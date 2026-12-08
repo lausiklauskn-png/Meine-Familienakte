@@ -3889,7 +3889,13 @@ export async function dokumentDateiAblegen(handle: FileSystemDirectoryHandle, do
 /** Stufe D: eingelesene Kalendertermine in die Akte übernehmen – als Fristen mit Quelle. Konflikte kommen mit `wahl`
  *  (recordId → "hier" | "dort"); ohne Wahl bleibt die Fassung der Akte, der Merker wird trotzdem auf den Kalender gesetzt,
  *  damit nicht jedes Mal dieselbe Frage kommt. */
+/** Gerätetest 2.28.106 Fund 9 (Nebenbefund): „Kalender holen: Das Register wurde zwischenzeitlich … geändert“ – das Holen schreibt
+ *  das Register einmal am Ende; kam ein anderer Schreibvorgang dazwischen, brach es ab. Jetzt wie die anderen kurzen Vorgänge:
+ *  neu lesen und dieselben Schritte noch einmal anwenden (beiKonfliktErneut). */
 export async function kalenderTermineEinlesen(handle: FileSystemDirectoryHandle, schritte: EinleseSchritt[], anbieter: KalenderAnbieter, kalenderName: string | undefined, wahl: Record<string, "hier" | "dort"> = {}) {
+  return beiKonfliktErneut(() => kalenderTermineEinlesenEinmal(handle, schritte, anbieter, kalenderName, wahl));
+}
+async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, schritte: EinleseSchritt[], anbieter: KalenderAnbieter, kalenderName: string | undefined, wahl: Record<string, "hier" | "dort"> = {}) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const now = new Date().toISOString();

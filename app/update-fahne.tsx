@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { CloudDownload } from "lucide-react";
 import { useEffect, useState } from "react";
 
 /**
@@ -31,10 +31,12 @@ export function UpdateFahne() {
  * Knopf „Aktualisieren“ in der Kopfleiste, nur in der Web-App (Klaus 20.11.2026: „für die PWA einen Aktualisierungsbutton, da ich
  * nicht immer Hard Reload machen kann“). Derselbe Weg wie das Fähnchen: der Service Worker holt die neue Fassung und lädt neu;
  * ist keine da, steht „Du verwendest die aktuelle Fassung …“. In Android und Windows nicht (dort Versionszeile und Fähnchen).
+ * Gerätetest 2.28.106 Fund 8: ⟳ heißt in der App „Aktualisieren“ (Tresor, Kalender, Postfach) – dieser Knopf trägt darum die Wolke mit
+ * Pfeil („neue Fassung laden“), nicht zwei gleiche Zeichen mit verschiedener Bedeutung.
  */
 export function PwaAktualisieren() {
   const nativ = typeof window !== "undefined" && ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() || "__TAURI__" in window);
   if (nativ) return null;
   return <button type="button" className="icon-button pwa-aktualisieren" onClick={() => { const b = bruecke(); if (b?.aktualisieren) b.aktualisieren(); else window.location.reload(); }}
-    title="Auf neue Fassung prüfen und neu laden" aria-label="Aktualisieren: auf neue Fassung prüfen und neu laden" data-pwa-aktualisieren><RefreshCw size={18}/></button>;
+    title="Neue Fassung laden" aria-label="Neue Fassung der App laden" data-pwa-aktualisieren><CloudDownload size={18}/></button>;
 }

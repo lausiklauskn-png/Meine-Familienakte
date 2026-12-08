@@ -105,11 +105,12 @@ try {
     await page.waitForFunction(() => /Kopiert/.test(document.querySelector("[data-ki-kopieren]")?.textContent || ""), null, { timeout: 5000 });
     return soll(r.h >= 48 && r.trifft, r) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
   });
-  await step("Startseite (Plan 02.12. P5): „Als Nächstes“ im blauen Feld, fünf Kästen (S2: + „Neu in der Akte“), ein Tipp führt hin", async () => {
+  // Gerätetest 2.28.106 (Klaus 08.12.2026): „Neue Unterlagen“ und „Neu in der Akte“ sind EIN Kasten „Eingang“ – wieder vier Kästen.
+  await step("Startseite (Plan 02.12. P5): „Als Nächstes“ im blauen Feld, vier Kästen (2.28.107: „Eingang“ statt „Neue Unterlagen“ + „Neu in der Akte“), ein Tipp führt hin", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     const n = await page.locator("[data-ak]").count();
     const jetzt = await page.locator("[data-jetzt-dran] > button").count();
-    soll(n === 5 && jetzt >= 1 && jetzt <= 3 && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), { n, jetzt });
+    soll(n === 4 && (await page.locator('[data-ak="neu"]').count()) === 0 && jetzt >= 1 && jetzt <= 3 && !(await page.locator('[data-klapp="zuletzt-wichtig"]').count()), { n, jetzt });
     if ((await page.locator("[data-ak-alle]").count()) === 0) await page.locator('[data-ak="kal"]').click();
     await page.locator("[data-ak-alle]").click();
     await page.waitForFunction(() => location.hash === "#reminders", null, { timeout: 8000 });
