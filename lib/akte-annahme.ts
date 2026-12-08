@@ -60,6 +60,34 @@ export function herkunftSatz(m: MailHerkunft | null | undefined): string {
 /** Hinweis für die Notiz der Unterlage (bleibt, auch wenn die Mail später fehlt). */
 export const herkunftNotiz = (m: MailHerkunft | null | undefined) => m ? `${herkunftSatz(m).replace(/^aus/, "Aus")}${m.betreff ? ` · Betreff „${m.betreff}“` : ""}` : "";
 
+/** S12 (07.12.2026, wie die Private Akte `pa_herkunft_v1`, hier in den Daten der Unterlage): der Rückweg aus einer Notiz – nur wenn
+ *  dort ein vollständiger Anker `#pb-mail=<JSON>` steht. Der Satz „Aus Mail von …“ allein reicht nicht (keine Kennung der Mail). */
+export function herkunftAusNotiz(notiz: string | null | undefined): MailHerkunft | null {
+  const anker = typeof notiz === "string" ? notiz.match(/#pb-mail=([^\s"'„“<>]{4,3000})/) : null;
+  if (!anker) return null;
+  try { JSON.parse(decodeURIComponent(anker[1])); } catch { return null; }
+  const m = mailHerkunftLesen({ art: "mail", rueckweg: anker[0] });
+  return rueckwegMoeglich(m) ? m : null;
+}
+type HerkunftEingang = { status: string; savedDocumentId?: string | null; uebergabeVorschlag?: { mail?: MailHerkunft } | null };
+type HerkunftDokument = { id: string; notes?: string | null; mailHerkunft?: MailHerkunft | null };
+/** Unterlagen ohne gespeicherte Herkunft, die eine bekommen: aus dem übernommenen Eingang (Mail aus Private Brain Pro, über
+ *  `akte-ablegen` oder die Begleitdatei im Pro-Tresor), sonst einmal aus einem sicheren Anker in der Notiz. Nie überschrieben. */
+export function mailHerkunftNachtragen(eingang: readonly HerkunftEingang[], dokumente: readonly HerkunftDokument[]): Array<{ id: string; mail: MailHerkunft }> {
+  const ausEingang = new Map<string, MailHerkunft>();
+  for (const e of eingang) {
+    const mail = e.uebergabeVorschlag?.mail;
+    if (e.status === "Übernommen" && e.savedDocumentId && mail && rueckwegMoeglich(mail) && !ausEingang.has(e.savedDocumentId)) ausEingang.set(e.savedDocumentId, mail);
+  }
+  const aus: Array<{ id: string; mail: MailHerkunft }> = [];
+  for (const d of dokumente) {
+    if (d.mailHerkunft) continue;
+    const mail = ausEingang.get(d.id) || herkunftAusNotiz(d.notes);
+    if (mail) aus.push({ id: d.id, mail: { ...mail } });
+  }
+  return aus;
+}
+
 export function akteHallo(bereiche: readonly string[], orte: readonly string[] = []) {
   return { typ: "akte-hallo" as const, akte: AKTE_KENNUNG, name: AKTE_NAME, protokoll: ANNAHME_FASSUNG,
     bereiche: [...new Set(bereiche.map((b) => zeile(b, 100)).filter(Boolean))].slice(0, 200),

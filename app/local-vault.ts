@@ -1,5 +1,6 @@
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
+import type { MailHerkunft } from "../lib/akte-annahme.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
 import { istNativerOrdner, nativenOrdnerWaehlen, nativePlattform, ordnerPlugin, NativerOrdner } from "./nativer-ordner.ts";
@@ -83,6 +84,8 @@ export type LocalDocument = {
   /** „Aus der Akte nehmen“ (2.28.39): archiviert, nicht gelöscht. verschoben = Datei liegt im Ordner „Aussortiert“;
    *  false, wenn der Speicherweg das Verschieben nicht kann (Pro-Tresor) – dann bleibt die Datei an ihrem Platz. */
   aussortiert?: { am: string; vorherPfad: string; verschoben: boolean } | null;
+  /** S12: Herkunft aus einer Mail (Private Brain Pro, `herkunft` beim Ablegen) – für „Mail öffnen ›“ an der Unterlage. */
+  mailHerkunft?: MailHerkunft | null;
 };
 
 /** Obergrenze für den gespeicherten Textauszug je Dokument (Klaus 08.11.2026: nur Text, begrenzt). */
@@ -3083,6 +3086,24 @@ export async function dokumenteTitelNachtragen(handle: FileSystemDirectoryHandle
   }
   if (n) await writeIndex(handle, index);
   return n;
+}
+
+/** S12: Herkunft aus einer Mail an Unterlagen nachtragen (aus dem übernommenen Eingang oder einmal aus einem sicheren Anker der Notiz).
+ *  Vorhandene Herkunft bleibt; eine Zeile im Protokoll je Unterlage. */
+export async function dokumenteMailHerkunftSetzen(handle: FileSystemDirectoryHandle, liste: Array<{ id: string; mail: MailHerkunft }>) {
+  if (!liste.length) return 0;
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    for (const { id, mail } of liste) {
+      const document = index.documents.find((d) => d.id === id);
+      if (!document || document.mailHerkunft) continue;
+      document.mailHerkunft = { ...mail }; n++;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Herkunft nachgetragen", recordId: document.id, details: "Rückweg zur Mail gespeichert." });
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
 }
 
 /** Sammelaktion „Person zuordnen“: je Dokument eine Verknüpfung „betrifft“; vorhandene bleiben unverändert. */

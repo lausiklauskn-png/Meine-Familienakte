@@ -1,0 +1,143 @@
+{
+ "zweck": "Fester Messsatz für die Bedeutungssuche (S12, 07.12.2026). Alle Unterlagen erfunden. Je Unterlage die Unterlage, die eine Frage finden soll (soll). Die Probe scripts/run-bedeutung-rang-tests.mjs rechnet Ersatz-Vektoren (Buchstaben-Dreiergruppen mit gemeinsamem Anteil wie bei e5); mit dem echten Modell e5-small ist der Satz noch nicht gemessen.",
+ "unterlagen": [
+  {
+   "id": "d1",
+   "text": "Garantiekarte Waschmaschine Modell WT 7400. Kaufdatum 14.03.2025. Die Herstellergarantie beträgt 24 Monate ab Kaufdatum. Bei Defekt bitte den Kassenbon und diese Karte bereithalten. Kundendienst Haushaltsgeräte Nord."
+  },
+  {
+   "id": "d2",
+   "text": "Mietvertrag für die Wohnung Lindenweg 12, 2. Obergeschoss links. Kaltmiete 780 Euro, Nebenkostenvorauszahlung 210 Euro monatlich. Kündigungsfrist drei Monate zum Monatsende. Vermieterin: Hausverwaltung Kranich."
+  },
+  {
+   "id": "d3",
+   "text": "Nebenkostenabrechnung 2025 für Lindenweg 12. Heizung, Wasser, Müllabfuhr, Hausmeister. Es ergibt sich eine Nachzahlung von 143,20 Euro, fällig bis 30.06.2026."
+  },
+  {
+   "id": "d4",
+   "text": "Zeugnis Klasse 4 der Grundschule am Park. Deutsch gut, Mathematik sehr gut, Sachunterricht gut. Bemerkung: arbeitet sorgfältig und hilfsbereit. Empfehlung für das Gymnasium."
+  },
+  {
+   "id": "d5",
+   "text": "Kfz-Versicherung Police Nummer 88-1234. Haftpflicht und Teilkasko für den Kombi. Jahresbeitrag 612 Euro. Schadenfreiheitsklasse SF 12. Beitrag wird zum 1. Januar abgebucht."
+  },
+  {
+   "id": "d6",
+   "text": "Bescheid über Einkommensteuer 2024 vom Finanzamt. Festgesetzte Steuer 3.420 Euro. Erstattung 518 Euro auf das angegebene Konto. Einspruch innerhalb eines Monats möglich."
+  },
+  {
+   "id": "d7",
+   "text": "Impfausweis Kopie: Tetanus, Diphtherie, Keuchhusten Auffrischung im Mai 2023. Masern zweifach geimpft. Nächste Tetanus-Auffrischung in zehn Jahren."
+  },
+  {
+   "id": "d8",
+   "text": "Stromrechnung der Stadtwerke für den Zeitraum Januar bis Dezember. Verbrauch 2.870 kWh. Neuer Abschlag ab Februar 74 Euro im Monat. Zählernummer 1ESY 4471."
+  },
+  {
+   "id": "d9",
+   "text": "Anmeldebestätigung Schwimmkurs Seepferdchen im Hallenbad Süd. Zehn Termine jeweils dienstags 16 Uhr. Kursgebühr 95 Euro, bitte Badekappe mitbringen."
+  },
+  {
+   "id": "d10",
+   "text": "Arbeitsvertrag unbefristet als Sachbearbeiterin. Beginn 1. April 2022, 30 Urlaubstage im Jahr, Probezeit sechs Monate, Bruttogehalt 3.650 Euro. Arbeitgeber: Logistik am Hafen GmbH."
+  },
+  {
+   "id": "d11",
+   "text": "Kontoauszug Girokonto Oktober. Gutschrift Kindergeld 255 Euro. Lastschrift Miete 990 Euro. Dauerauftrag Sparplan 50 Euro."
+  },
+  {
+   "id": "d12",
+   "text": "Reisepass Antrag beim Bürgeramt. Gültigkeit zehn Jahre. Gebühr 70 Euro. Abholung persönlich mit dem alten Ausweis nach etwa vier Wochen."
+  },
+  {
+   "id": "d13",
+   "text": "Rechnung Zahnarztpraxis: professionelle Zahnreinigung und Füllung am unteren Backenzahn. Betrag 186 Euro, zahlbar innerhalb von 14 Tagen."
+  },
+  {
+   "id": "d14",
+   "text": "Hausratversicherung: Versicherungsschein für Einbruchdiebstahl, Leitungswasser, Sturm und Feuer. Versicherungssumme 65.000 Euro. Fahrräder bis 1.500 Euro mitversichert."
+  },
+  {
+   "id": "d15",
+   "text": "Kaufvertrag gebrauchter Kombi, Erstzulassung 2019, Kilometerstand 84.000. Kaufpreis 14.900 Euro. Übergabe mit zwei Schlüsseln und Serviceheft."
+  },
+  {
+   "id": "d16",
+   "text": "Kita-Vertrag für die Betreuung in der Kindertagesstätte Sonnenblume. Betreuungszeit 35 Stunden pro Woche, Elternbeitrag 180 Euro monatlich, Essensgeld extra."
+  }
+ ],
+ "fragen": [
+  {
+   "frage": "Wie lange habe ich Garantie auf die Waschmaschine?",
+   "soll": "d1"
+  },
+  {
+   "frage": "Wann kann ich die Wohnung kündigen?",
+   "soll": "d2"
+  },
+  {
+   "frage": "Muss ich für Heizung und Wasser nachzahlen?",
+   "soll": "d3"
+  },
+  {
+   "frage": "Noten meines Kindes in der Schule",
+   "soll": "d4"
+  },
+  {
+   "frage": "Was kostet die Autoversicherung im Jahr?",
+   "soll": "d5"
+  },
+  {
+   "frage": "Bekomme ich Geld vom Finanzamt zurück?",
+   "soll": "d6"
+  },
+  {
+   "frage": "Wann war die letzte Impfung gegen Wundstarrkrampf?",
+   "soll": "d7"
+  },
+  {
+   "frage": "Wie hoch ist der monatliche Abschlag für Strom?",
+   "soll": "d8"
+  },
+  {
+   "frage": "Schwimmunterricht für die Kleine",
+   "soll": "d9"
+  },
+  {
+   "frage": "Wie viele Urlaubstage habe ich?",
+   "soll": "d10"
+  },
+  {
+   "frage": "Kindergeld Eingang auf dem Konto",
+   "soll": "d11"
+  },
+  {
+   "frage": "neuen Pass beantragen",
+   "soll": "d12"
+  },
+  {
+   "frage": "Kosten beim Zahnarzt",
+   "soll": "d13"
+  },
+  {
+   "frage": "Ist mein Fahrrad gegen Diebstahl versichert?",
+   "soll": "d14"
+  },
+  {
+   "frage": "Was habe ich für das Auto bezahlt?",
+   "soll": "d15"
+  },
+  {
+   "frage": "Wie viel kostet der Kindergarten?",
+   "soll": "d16"
+  },
+  {
+   "frage": "Lindenweg 12",
+   "soll": "d2"
+  },
+  {
+   "frage": "SF 12",
+   "soll": "d5"
+  }
+ ]
+}
