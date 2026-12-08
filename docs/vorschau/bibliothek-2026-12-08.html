@@ -1,0 +1,177 @@
+<title>Bibliothek Vorschau 08.12.</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work – Vorschau im Stil der Familienakte
+   IDEA die alte Bibliothek (Neueste als Zeilen, Bereiche als Kacheln), Sortierung und Filter im Suchkasten
+   PICTURE die Bibliothek selbst, bedienbar
+   COLOUR weiß, Akten-Dunkelblau #0f2d4f, Petrol #0f766e für kleine Überschriften, Lila für KI
+   TYPE Systemschrift wie die App
+   LAYOUT eine Spalte bis 1100px; am Handy Zeilen zweizeilig, Knöpfe rechts */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0b1620);--card:light-dark(#fff,#13212e);--ink:light-dark(#0f2d4f,#e6eef7);--mut:light-dark(#5b6b7c,#9fb0c2);--line:light-dark(#dde5ee,#25384a);--nav:#0f2d4f;--teal:light-dark(#0f766e,#5fd3c5);--soft:light-dark(#eaf2fa,#1a2c3d);--ki:light-dark(#ece6fb,#2c2547);--kiink:light-dark(#5b3fb5,#c9b8ff);--red:light-dark(#c62828,#ff8a80);--yel:light-dark(#fffbea,#2a2a1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding-block:14px 60px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+.hinweis{background:#fff3c4;color:#5a4300;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:12px}
+.navi{background:var(--nav);color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;letter-spacing:.04em;display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.navi b{border-bottom:2px solid #5fd3c5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.global{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--soft);margin-bottom:10px}
+.global strong{font-size:14px}
+.feld{flex:1;display:flex;gap:8px;min-width:200px}
+input[type=search],select,input[type=date]{font:inherit;font-size:16px;color:var(--ink);background:var(--yel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+select,input[type=date]{background:var(--card)}
+.ik{width:40px;height:40px;flex:none;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+h1{font-size:clamp(24px,3.4vw,32px);margin:12px 0 12px;display:flex;align-items:center;gap:10px}
+h1 i{width:38px;height:38px;border-radius:10px;background:var(--nav);display:grid;place-items:center}
+.such .oben{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.such label.t{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.knopf{font:inherit;font-weight:600;border-radius:10px;padding:9px 14px;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);white-space:nowrap}
+.knopf.pri{background:var(--nav);color:#fff;border-color:var(--nav)}
+.leiste{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.leiste .sort{display:flex;gap:6px;align-items:center;font-size:13px}
+.leiste .sort select{width:auto;padding:6px 8px;font-size:14px}
+.fbtn{font:inherit;font-size:14px;background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--ink);cursor:pointer}
+.fbtn[aria-expanded=true]{background:var(--soft)}
+.filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.filter span{display:block;font-size:12px;font-weight:600;margin-bottom:2px}
+.kopf{display:flex;justify-content:space-between;align-items:end;gap:10px;margin:20px 0 8px}
+.eb{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);font-weight:700}
+.kopf h2{margin:2px 0 0;font-size:18px;display:flex;gap:8px;align-items:center}
+.zu{background:none;border:0;color:var(--ink);cursor:pointer;font:inherit;font-size:18px;padding:0 4px}
+.link{background:none;border:0;color:var(--teal);font:inherit;cursor:pointer;white-space:nowrap}
+.liste{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.z{display:grid;grid-template-columns:auto 92px minmax(0,1fr) minmax(0,190px) auto;gap:10px;align-items:center;padding:7px 10px;border-top:1px solid var(--line)}
+.z:first-child{border-top:0}
+.z .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.z .n{overflow-wrap:anywhere}
+.z .b{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.z .kn{display:flex;gap:5px}
+.z .kn button{width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
+.z .kn .ki{background:var(--ki);color:var(--kiink);font-size:11px;font-weight:700}
+.z .kn .rot{color:var(--red)}
+.z input{width:18px;height:18px}
+.ohne .z{grid-template-columns:92px minmax(0,1fr) minmax(0,190px) auto}
+.kacheln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ka{display:flex;gap:10px;align-items:center;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;color:var(--ink);font:inherit}
+.ka[aria-pressed=true]{border-color:var(--teal);box-shadow:inset 0 0 0 2px var(--teal);background:var(--soft)}
+.ka b{display:block;font-size:15px;line-height:1.25}
+.ka small{color:var(--mut)}
+.ka .pf{margin-left:auto;font-size:18px}
+.offen{margin-top:14px;display:grid;gap:4px}
+.unten{display:flex;justify-content:space-between;padding:8px 10px;border-top:1px solid var(--line);font-size:14px}
+.leer{padding:14px;color:var(--mut)}
+.alleKopf{display:flex;gap:10px;align-items:center;padding:8px 10px;background:var(--soft);font-weight:600}
+@media(max-width:760px){.kacheln{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+ .z,.ohne .z{grid-template-columns:auto minmax(0,1fr) auto;row-gap:0}
+ .ohne .z{grid-template-columns:minmax(0,1fr) auto}
+ .z .d{grid-row:2;grid-column:-3/-2;font-size:12px}
+ .ohne .z .d{grid-column:1}
+ .z .b{display:none}
+ .z .n{grid-column:-3/-2;font-size:14px}
+ .ohne .z .n{grid-column:1}
+ .z .kn{grid-column:-2/-1;grid-row:1/3}
+ .z .kn button{width:30px;height:30px}
+ .z .kn .ki{display:none}
+ .z input{grid-row:1/3}
+ .kacheln{grid-template-columns:minmax(0,1fr)}
+ .global strong{display:none}
+}
+</style>
+<div class="wrap">
+ <p class="hinweis">Vorschau, nur zum Anschauen. Beispieldaten aus der Demo. Antippen geht: Kacheln, Filter, Sortierung, „Alle ansehen“.</p>
+ <div class="navi"><span>STARTSEITE</span><span>TERMINE &amp; AUFGABEN</span><span>GESUNDHEIT &amp; ARBEIT</span><span>FAMILIE &amp; PERSONEN</span><span>WOHNEN</span><span>FAHRZEUGE</span><span>KÄUFE &amp; GARANTIEN</span><b>DOKUMENTE</b><span>HILFE</span></div>
+ <div class="card global"><strong>In der Familienakte suchen</strong><div class="feld"><input type="search" placeholder="Schreiben, Personen, Termine, Unterlagen …" aria-label="In der Familienakte suchen"><button class="ik" aria-label="Mikrofon">🎙︎</button></div></div>
+ <h1><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg></i>Dokumentenbibliothek</h1>
+
+ <section class="card such">
+  <div class="oben">
+   <div style="flex:1;min-width:220px"><label class="t" for="q">Dokumente durchsuchen</label><div class="feld"><input id="q" type="search" placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …"><button class="ik" aria-label="Mikrofon">🎙︎</button></div></div>
+   <button class="knopf" id="alle">Alle ansehen</button>
+   <button class="knopf pri">+ Neue Unterlage</button>
+  </div>
+  <div class="leiste">
+   <label class="sort" for="sort">Sortierung <select id="sort"><option value="neu">Neueste zuerst</option><option value="alt">Älteste zuerst</option><option value="titel">Titel A–Z</option><option value="bereich">Bereich</option></select></label>
+   <button class="fbtn" id="fbtn" aria-expanded="false">Filter ▸</button>
+   <span id="fzahl" style="font-size:13px;color:var(--mut)"></span>
+  </div>
+  <div class="filter" id="filter" hidden>
+   <label><span>Bereich</span><select id="fb"></select></label>
+   <label><span>Person</span><select id="fp"><option value="">Alle Personen</option><option>Jonna</option><option>Mattis</option><option>Ella</option></select></label>
+   <label><span>Dokumentart</span><select id="fa"><option value="">Alle Dokumentarten</option><option>Rechnung</option><option>Vertrag</option><option>Bescheid</option><option>Brief</option></select></label>
+   <label><span>Von</span><input type="date" id="fv"></label>
+   <label><span>Bis</span><input type="date" id="fbis"></label>
+  </div>
+ </section>
+
+ <div id="alleBox" hidden>
+  <div class="kopf"><div><div class="eb">Suche, Filter und Sortierung</div><h2><button class="zu" id="alleZu" aria-label="Zuklappen">▾</button><span id="alleTitel">Alle Unterlagen</span></h2></div><button class="link" id="alleWeg">Schließen ✕</button></div>
+  <div class="liste" id="alleListe"></div>
+ </div>
+
+ <div class="kopf"><div><div class="eb">Zuletzt hinzugefügt oder bearbeitet</div><h2><button class="zu" data-zu="neu" aria-label="Zuklappen">▾</button>Neueste Dokumente</h2></div></div>
+ <div class="liste ohne" id="neu"></div>
+
+ <div class="kopf"><div><div class="eb">Nur vorhandene Bestände</div><h2>Dokumentbereiche</h2></div><div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end"><button class="link" id="alleAuf">Alle aufklappen</button><button class="link">+ Eigener Bereich</button></div></div>
+ <div class="kacheln" id="kacheln"></div>
+ <div class="offen" id="offen"></div>
+</div>
+<script>
+{
+const D=[
+["2026-12-06","Reparaturauftrag_Schraubenglueck.pdf","Technik, Geräte & Reparaturen","","Rechnung"],
+["2026-12-02","Elternbrief_Schulausflug_Wolkensee.pdf","Familie & persönliche Dokumente","Mattis","Brief"],
+["2026-11-29","Garantieanfrage_Waschmaschine_Pumpe.pdf","Technik, Geräte & Reparaturen","","Brief"],
+["2026-11-26","Nebenkostenabrechnung_2025.pdf","Haus & Wohnung","","Rechnung"],
+["2026-11-23","Kontoauszug_Familienkonto.pdf","Finanzen & Konten","","Bescheid"],
+["2026-11-18","Antrag_Teilzeit_Jonna.pdf","Steuern & Behörden","Jonna","Brief"],
+["2026-11-11","Gehaltsabrechnung_Jonna.pdf","Versicherungen","Jonna","Bescheid"],
+["2026-09-24","Kaufbeleg_Kinderrad_Flitzer_20.pdf","Einkäufe, Rechnungen & Garantien","Mattis","Rechnung"],
+["2026-07-21","Beleg_Brille_Mattis.pdf","Gesundheit & Pflege","Mattis","Rechnung"],
+["2026-05-22","Impfpass_Ella_Kopie.pdf","Gesundheit & Pflege","Ella","Bescheid"],
+["2025-11-08","Ummeldung_Buergerbuero_Wolkenhain.pdf","Steuern & Behörden","","Bescheid"],
+["2025-11-03","Versicherungsschein_Hausrat.pdf","Versicherungen","","Vertrag"],
+["2025-11-01","Uebergabeprotokoll_Wohnung.pdf","Haus & Wohnung","","Vertrag"],
+["2025-10-04","Mietvertrag_Pustelblumenweg_7.pdf","Haus & Wohnung","","Vertrag"],
+["2025-04-07","Rechnung_Waschmaschine_Waschwunder_7.pdf","Einkäufe, Rechnungen & Garantien","","Rechnung"],
+["2025-01-07","Fahrzeugschein_Brummwerk_Kombi_300.pdf","Auto & Mobilität","","Bescheid"]
+].map(([d,n,b,p,a])=>({d,n,b,p,a}));
+const ICON={"Auto & Mobilität":"🚗︎","Einkäufe, Rechnungen & Garantien":"📦︎","Familie & persönliche Dokumente":"👪︎","Finanzen & Konten":"🛡︎","Gesundheit & Pflege":"♡","Haus & Wohnung":"⌂","Steuern & Behörden":"🏛︎","Technik, Geräte & Reparaturen":"🔧︎","Versicherungen":"🛡︎"};
+const BER=[...new Set(D.map(x=>x.b))].sort((a,b)=>a.localeCompare(b,"de"));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dat=s=>s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4);
+const auge='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const stift='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>';
+const eimer='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+const zeile=(x,haken)=>`<div class="z">${haken?'<input type="checkbox" aria-label="auswählen">':''}<span class="d">${dat(x.d)}</span><span class="n">${esc(x.n)}</span><span class="b">${esc(x.b)}</span><span class="kn"><button class="ki">KI</button><button aria-label="Ansehen">${auge}</button><button aria-label="Bereich ändern">${stift}</button><button class="rot" aria-label="Aus der Akte nehmen">${eimer}</button></span></div>`;
+const sortiert=l=>{const s=$("sort").value;return [...l].sort((a,b)=>s==="alt"?a.d.localeCompare(b.d):s==="titel"?a.n.localeCompare(b.n,"de"):s==="bereich"?a.b.localeCompare(b.b,"de")||b.d.localeCompare(a.d):b.d.localeCompare(a.d))};
+$("fb").innerHTML='<option value="">Alle Bereiche</option>'+BER.map(b=>`<option>${esc(b)}</option>`).join("");
+const offen=new Set();let alleOffen=false,alleZu=false,neuZu=false;
+function gefiltert(){const q=$("q").value.trim().toLowerCase(),fb=$("fb").value,fp=$("fp").value,fa=$("fa").value,fv=$("fv").value,fbis=$("fbis").value;
+ return D.filter(x=>(!q||(x.n+" "+x.b+" "+x.p).toLowerCase().includes(q))&&(!fb||x.b===fb)&&(!fp||x.p===fp)&&(!fa||x.a===fa)&&(!fv||x.d>=fv)&&(!fbis||x.d<=fbis))}
+function filterAktiv(){return ["fb","fp","fa","fv","fbis"].filter(i=>$(i).value).length}
+function zeichnen(){
+ const n=filterAktiv();$("fzahl").textContent=n?`${n} Filter aktiv`:"";
+ const zeigen=alleOffen||$("q").value.trim()||n;
+ $("alleBox").hidden=!zeigen;
+ if(zeigen){const l=sortiert(gefiltert());$("alleTitel").textContent=`${l.length} von ${D.length} Unterlagen`;
+  $("alleListe").hidden=alleZu;$("alleListe").innerHTML=l.length?`<div class="alleKopf"><input type="checkbox" aria-label="Alle auswählen"> Alle ${l.length}</div>`+l.map(x=>zeile(x,true)).join(""):'<div class="leer">Nichts gefunden.</div>'}
+ $("neu").hidden=neuZu;$("neu").innerHTML=sortiert(D).slice(0,8).map(x=>zeile(x)).join("");
+ $("kacheln").innerHTML=BER.map(b=>{const k=D.filter(x=>x.b===b).length;return `<button class="ka" data-b="${esc(b)}" aria-pressed="${offen.has(b)}"><span aria-hidden="true">${ICON[b]||"▤"}</span><span><b>${esc(b)}</b><small>${k} Dokument${k===1?"":"e"}</small></span><span class="pf">${offen.has(b)?"▾":"›"}</span></button>`}).join("");
+ $("alleAuf").textContent=offen.size===BER.length?"Alle zuklappen":"Alle aufklappen";
+ $("offen").innerHTML=BER.filter(b=>offen.has(b)).map(b=>{const l=sortiert(D.filter(x=>x.b===b));return `<div class="kopf"><div><div class="eb">${esc(b)}</div><h2><button class="zu" data-weg="${esc(b)}" aria-label="Zuklappen">▾</button>Aktuelle Dokumente</h2></div></div><div class="liste ohne">${l.map(x=>zeile(x)).join("")}<div class="unten"><button class="link">+ Unterpunkt</button><button class="link">Alle ${l.length} ansehen ›</button></div></div>`}).join("");
+}
+$("kacheln").addEventListener("click",e=>{const k=e.target.closest(".ka");if(!k)return;const b=k.dataset.b;offen.has(b)?offen.delete(b):offen.add(b);zeichnen();if(offen.has(b))$("offen").lastElementChild?.scrollIntoView({behavior:"smooth",block:"nearest"})});
+$("offen").addEventListener("click",e=>{const w=e.target.closest("[data-weg]");if(w){offen.delete(w.dataset.weg);zeichnen()}});
+$("alleAuf").onclick=()=>{if(offen.size===BER.length)offen.clear();else BER.forEach(b=>offen.add(b));zeichnen()};
+$("alle").onclick=()=>{alleOffen=true;alleZu=false;zeichnen();$("alleBox").scrollIntoView({behavior:"smooth",block:"start"})};
+$("alleWeg").onclick=()=>{alleOffen=false;$("q").value="";["fb","fp","fa","fv","fbis"].forEach(i=>$(i).value="");zeichnen()};
+$("alleZu").onclick=()=>{alleZu=!alleZu;$("alleZu").textContent=alleZu?"▸":"▾";zeichnen()};
+document.querySelector('[data-zu="neu"]').onclick=e=>{neuZu=!neuZu;e.currentTarget.textContent=neuZu?"▸":"▾";zeichnen()};
+$("fbtn").onclick=()=>{const f=$("filter");f.hidden=!f.hidden;$("fbtn").setAttribute("aria-expanded",String(!f.hidden));$("fbtn").textContent=f.hidden?"Filter ▸":"Filter ▾"};
+["q","sort","fb","fp","fa","fv","fbis"].forEach(i=>$(i).addEventListener("input",zeichnen));
+zeichnen();
+}
+</script>

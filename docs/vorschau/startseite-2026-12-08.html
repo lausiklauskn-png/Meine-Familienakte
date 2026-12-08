@@ -1,0 +1,144 @@
+<title>Startseite Vorschau 08.12.</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE work – Vorschau im Stil der Familienakte
+   IDEA der Aktenschrank: vier Kästen in einer Reihe, jeder klappt seine Liste auf
+   PICTURE das blaue Feld der Startseite selbst, in drei Breiten umschaltbar
+   COLOUR Seite hellgrau, Feld Dunkelblau-Verlauf, Kästen weiß, Rot für fällig, Grün für neu
+   TYPE Systemschrift wie die App
+   LAYOUT oben Schalter (Breite, 4/5 Kästen), darunter der Rahmen mit der Startseite */
+:root{color-scheme:light dark;--bg:light-dark(#eef2f7,#0b1620);--card:#fff;--ink:#0f2d4f;--mut:#5b6b7c;--line:#dde5ee;--pg:light-dark(#f4f7fb,#101c28);--pgink:light-dark(#0f2d4f,#e6eef7);--red:#c62828;--green:#0f766e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--pgink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding-block:14px 60px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+.hinweis{background:#fff3c4;color:#5a4300;border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 10px}
+.schalter{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:14px}
+.gruppe{display:flex;border:1px solid light-dark(#c9d5e2,#2b4052);border-radius:999px;overflow:hidden}
+.gruppe button{font:inherit;font-size:14px;border:0;background:transparent;color:inherit;padding:6px 12px;cursor:pointer}
+.gruppe button[aria-pressed=true]{background:var(--ink);color:#fff}
+.rahmen{margin:0 auto;background:var(--pg);border:1px solid light-dark(#c9d5e2,#2b4052);border-radius:14px;overflow:hidden;transition:max-width .25s;container-type:inline-size}
+.kopf{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#1e88e5,#0f2d4f);flex:none}
+.kopf b{font-size:15px;display:block;line-height:1.1}.kopf small{font-size:11px;color:var(--mut)}
+.kk{margin-left:auto;display:flex;gap:6px}
+.kk span{border:1px solid var(--line);border-radius:8px;padding:4px 7px;font-size:11px;color:var(--ink)}
+.navi{background:#0f2d4f;color:#fff;font-size:12px;letter-spacing:.04em;padding:8px 12px;display:flex;gap:14px;flex-wrap:wrap}
+.navi b{border-bottom:2px solid #5fd3c5}
+.innen{padding:12px}
+.suche{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;color:var(--mut);font-size:14px;margin-bottom:10px}
+.feld{background:linear-gradient(160deg,#0f2d4f,#164b7a);border-radius:14px;padding:14px;color:#fff}
+.fk{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.fk .eb{font-size:11px;letter-spacing:.1em;font-weight:700;opacity:.85}
+.fk h2{margin:2px 0 0;font-size:clamp(17px,3.2cqi,22px)}
+.fk .re{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.pille{border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
+.akt{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}
+.akt.dreht svg{animation:dreh 1s linear infinite}
+@keyframes dreh{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.akt.dreht svg{animation:none}}
+.reihe{display:grid;gap:8px}
+.k{background:#fff;color:var(--ink);border:0;border-radius:11px;padding:10px;text-align:left;cursor:pointer;font:inherit;display:grid;grid-template-rows:auto auto 1fr auto;position:relative;min-height:92px;box-shadow:inset 0 0 0 2px transparent;overflow:hidden}
+.k[aria-expanded=true]{box-shadow:inset 0 0 0 2px #5fd3c5}
+.k b{font-size:16px;line-height:1.2;padding-right:12px;white-space:nowrap;overflow:hidden}
+.k small{font-size:clamp(11px,1.5cqi,13px);color:var(--mut);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k small.rot{color:var(--red);font-weight:600}.k small.gr{color:var(--green);font-weight:600}
+.k em{grid-row:4;font-style:normal;font-weight:700;font-size:26px;line-height:1.1;white-space:nowrap;overflow:hidden}
+.k em{padding-right:9px}
+.k em u{text-decoration:none;font-size:.55em;font-weight:600;margin-left:3px}
+.k i{position:absolute;top:8px;right:8px;font-style:normal;color:var(--mut);font-size:12px}
+.liste{background:#fff;color:var(--ink);border-radius:11px;margin-top:10px;overflow:hidden}
+.z{display:flex;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);font-size:14px}
+.z:first-child{border-top:0}
+.z .d{font-weight:700;white-space:nowrap}
+.z .t{flex:1;overflow-wrap:anywhere}
+.z .q{font-size:11px;border-radius:999px;padding:2px 8px;background:#e6f4f1;color:var(--green);white-space:nowrap}
+.z .q.f{background:#fdecea;color:var(--red)}
+.z.alle{font-weight:700;color:var(--green)}
+.wege{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.wege span{background:#fff;color:var(--ink);border-radius:10px;padding:8px 12px;font-weight:600;font-size:14px}
+.meld{background:#e6f4f1;color:#0b4f49;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+.erkl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:16px}
+.erkl div{background:light-dark(#fff,#13212e);border:1px solid light-dark(#dde5ee,#25384a);border-radius:12px;padding:10px 12px;font-size:14px}
+.erkl b{display:block;margin-bottom:2px}
+@container (max-width:480px){.fk{flex-wrap:wrap}.fk>div:first-child{flex:1 1 140px}.pille{font-size:12px;padding:4px 9px}.fk .re{flex-wrap:nowrap}.k{min-height:66px;padding:7px 5px}.k b{padding-right:0;letter-spacing:-.01em}.k i{top:auto;bottom:5px;right:5px;font-size:10px}.k small{display:none}.reihe{gap:4px}.kk span:nth-child(n+3){display:none}.fk .eb{display:none}.navi{display:none}}
+</style>
+<div class="wrap">
+ <p class="hinweis">Vorschau der Startseite, nur zum Anschauen. Beispieldaten. Oben die Breite und die Zahl der Kästen umschalten; Kästen und ⟳ lassen sich antippen.</p>
+ <div class="schalter">
+  <span>Breite</span><div class="gruppe" id="breite"><button data-w="1000" aria-pressed="true">Tablet</button><button data-w="640">Halbes Fenster</button><button data-w="380">Handy</button><button data-w="320">Kleines Handy</button></div>
+  <span>Kästen</span><div class="gruppe" id="zahl"><button data-n="4" aria-pressed="true">4 (Vorschlag)</button><button data-n="5">5 (falls einer dazukommt)</button></div>
+ </div>
+ <div class="rahmen" id="rahmen" style="max-width:1000px">
+  <div class="kopf"><span class="logo"></span><div><b>FAMILIENAKTE</b><small>Pro · Version 2.28.107</small></div><div class="kk"><span>Erinnerung</span><span>Kalender</span><span>Ablegen</span><span>Post</span></div></div>
+  <div class="navi"><b>STARTSEITE</b><span>TERMINE &amp; AUFGABEN</span><span>GESUNDHEIT &amp; ARBEIT</span><span>FAMILIE &amp; PERSONEN</span><span>WOHNEN</span><span>DOKUMENTE</span><span>HILFE</span></div>
+  <div class="innen">
+   <div class="suche">In der Familienakte suchen …</div>
+   <div class="meld" id="meld" hidden></div>
+   <section class="feld">
+    <div class="fk"><div><div class="eb">PRIVATER AKTENSCHRANK</div><h2>Alles Wichtige an einem Ort</h2></div>
+     <div class="re"><span class="pille">Vorgänge · 1 offen ›</span><button class="akt" id="akt" aria-label="Aktualisieren: Tresor abholen, Kalender abgleichen, Postfach nachsehen" title="Aktualisieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg></button></div></div>
+    <div class="reihe" id="reihe"></div>
+    <div id="auf"></div>
+    <div class="wege"><span>✉ E-Mail schreiben</span></div>
+   </section>
+  </div>
+ </div>
+ <div class="erkl">
+  <div><b>Termine &amp; Fristen</b>was offen ist, rot was fällig ist. Tipp klappt die Liste auf.</div>
+  <div><b>E-Mails</b>Posteingang aller Postfächer, „n neu“. Tipp öffnet das Postfach.</div>
+  <div><b>Eingang</b>alles, was neu angekommen und noch nicht abgelegt ist: aus dem Tresor (andere Apps), aus Mails, aus dem Ordner, dazu erkannte Fristen zum Bestätigen. Ersetzt „Neue Unterlagen“ und „Neu in der Akte“.</div>
+  <div><b>Unterlagen</b>alles, was in der Akte liegt – dieselbe Zahl wie „Alle ansehen“ in der Bibliothek.</div>
+  <div><b>⟳ Aktualisieren</b>holt sofort aus dem Tresor, gleicht den Kalender ab und sieht ins Postfach. Läuft sonst von selbst beim Öffnen und Zurückkehren.</div>
+ </div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S={n:4,auf:"",termine:[["08.12.","Elternabend Grundschule",1],["10.12.","Nebenkosten-Nachzahlung überweisen",0],["14.12.","TÜV Familienkombi",0],["18.12.","Rückruf Hausverwaltung",0],["21.12.","Winterurlaub",0]],
+ eingang:[["Mail","Rechnung_Heizungswartung.pdf"],["Ordner","Scan_Kita_Anmeldung.pdf"],["Frist","Frist erkannt: Widerspruch bis 05.01."]],mails:17,unterlagen:11,neuInAkte:2};
+const neuTresor=[["Tresor","Kontoauszug_Dezember.pdf · aus Private Brain Pro"],["Tresor","Garantie_Kaffeemaschine.pdf · aus dem Datei-Organizer"]];
+const K=()=>{const l=[
+ {id:"kal",t:"Termine & Fristen",kurz:["Termine/Fristen","Termine"],s:`<small class="rot">1 fällig</small>`,z:S.termine.length,pf:"▸"},
+ {id:"mail",t:"E-Mails",kurz:["Mails"],s:"<small>alle Postfächer</small>",z:S.mails,neu:1,pf:"›"},
+ {id:"ein",t:"Eingang",s:S.eingang.length?`<small class="gr">noch nicht abgelegt</small>`:"<small>nichts wartet</small>",z:S.eingang.length,pf:"▸"},
+ {id:"unt",t:"Unterlagen",kurz:["Akte"],s:"<small>in der Akte</small>",z:S.unterlagen,pf:"›"}];
+ if(S.n===5)l.splice(3,0,{id:"x",t:"Fünfter Kasten",kurz:["Fünfter","Neu"],s:"<small>nur Beispiel</small>",z:S.neuInAkte,pf:"▸"});return l};
+function zeichnen(){
+ const l=K();$("reihe").style.gridTemplateColumns=`repeat(${l.length},minmax(0,1fr))`;
+ $("reihe").innerHTML=l.map(k=>`<button class="k" data-k="${k.id}" aria-expanded="${S.auf===k.id}"><b data-l='${esc(JSON.stringify([k.t,...(k.kurz||[])]))}'>${esc(k.t)}</b>${k.s}<em>${esc(k.z)}${k.neu?"<u>neu</u>":""}</em><i>${S.auf===k.id?"▾":k.pf}</i></button>`).join("");
+ let h="";
+ if(S.auf==="kal")h=S.termine.map(([d,t,f])=>`<div class="z"><span class="d">${d}</span><span class="t">${esc(t)}</span>${f?'<span class="q f">fällig</span>':""}<span>›</span></div>`).join("")+`<div class="z alle"><span class="t">Kalender öffnen</span><span>›</span></div>`;
+ if(S.auf==="ein")h=(S.eingang.length?S.eingang.map(([q,t])=>`<div class="z"><span class="q${q==="Frist"?" f":""}">${q}</span><span class="t">${esc(t)}</span><span>›</span></div>`).join(""):`<div class="z"><span class="t">Nichts wartet.</span></div>`)+`<div class="z alle"><span class="t">Zum Eingang – prüfen und ablegen</span><span>›</span></div>`;
+ if(S.auf==="x")h=`<div class="z"><span class="t">Hier stünde die Liste des fünften Kastens.</span></div>`;
+ $("auf").innerHTML=h?`<div class="liste">${h}</div>`:"";
+ passen();
+}
+// Schrift passt in den Rahmen: erst kleiner (bis 10px), dann das kürzere Wort; Zahlen alle gleich groß, damit sie in einer Reihe stehen.
+function passen(){const ks=[...document.querySelectorAll("#reihe .k")];if(!ks.length)return;
+ const eng=$("rahmen").clientWidth<=480;let gross=eng?14:16;
+ // alle Überschriften gleich groß: erst volle Wörter so groß wie möglich (nicht unter 11px), sonst die kürzeren
+ const bs=ks.map(k=>k.querySelector("b")),ls=bs.map(b=>JSON.parse(b.dataset.l));
+ const setzen=(w,f)=>bs.forEach((b,i)=>{b.textContent=ls[i][w[i]];b.style.fontSize=f+"px"});
+ const waehle=f=>{const w=[];for(let i=0;i<bs.length;i++){const b=bs[i];b.style.fontSize=f+"px";let n=-1;for(let s=0;s<ls[i].length;s++){b.textContent=ls[i][s];if(b.scrollWidth<=b.clientWidth){n=s;break}}if(n<0)return null;w.push(n)}return w};
+ let best=null;
+ for(let f=gross;f>=11;f-=.5){const w=waehle(f);if(w){const st=w.reduce((a,b)=>a+b,0);if(!best||st<best.st)best={f,w,st};if(st===0)break}}
+ if(best)setzen(best.w,best.f);else{for(let f=10.5;f>=9;f-=.5){const w=waehle(f);if(w){setzen(w,f);break}}}
+ let z=eng?22:26;const ems=ks.map(k=>k.querySelector("em"));ems.forEach(e=>e.style.fontSize=z+"px");
+ while(z>13&&ems.some(e=>e.scrollWidth>e.clientWidth)){z-=1;ems.forEach(e=>e.style.fontSize=z+"px")}
+ ems.forEach(e=>e.style.fontSize=z+"px");
+}
+new ResizeObserver(()=>passen()).observe($("rahmen"));
+$("reihe").addEventListener("click",e=>{const k=e.target.closest(".k");if(!k)return;const id=k.dataset.k;
+ if(id==="mail"||id==="unt"){meld(id==="mail"?"Tipp öffnet das Postfach.":"Tipp öffnet die Dokumentenbibliothek.");return}
+ S.auf=S.auf===id?"":id;zeichnen()});
+let mt;function meld(t){const m=$("meld");m.textContent=t;m.hidden=false;clearTimeout(mt);mt=setTimeout(()=>m.hidden=true,4000)}
+$("akt").onclick=()=>{const a=$("akt");if(a.classList.contains("dreht"))return;a.classList.add("dreht");
+ setTimeout(()=>{a.classList.remove("dreht");const neu=neuTresor.splice(0);S.eingang=[...neu,...S.eingang];S.mails+=neu.length?1:0;
+  meld(neu.length?`${neu.length} aus dem Tresor in den Eingang geholt · Kalender abgeglichen · 1 neue Mail`:"Alles aktuell – nichts Neues.");S.auf=neu.length?"ein":S.auf;zeichnen()},1200)};
+document.querySelectorAll("#breite button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#breite button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));$("rahmen").style.maxWidth=b.dataset.w+"px"});
+document.querySelectorAll("#zahl button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#zahl button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));S.n=+b.dataset.n;if(S.auf==="x")S.auf="";zeichnen()});
+zeichnen();
+}
+</script>
