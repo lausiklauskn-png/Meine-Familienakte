@@ -138,8 +138,33 @@ export const ready = async (page) => {
   if (!aufgeklapptLassen) await allesAufklappen(page);
 };
 /** Seit 07.12.2026 nehmen echte Akten Beispiele beim Laden einmal heraus (immer, wenn sie auftauchen): Schalter der Proben weg, neu laden, warten. */
+/**
+ * Test-Chromium stürzt in der CI ganz ab, wenn die App nach dem Neuladen einen aus IndexedDB geholten OPFS-Ordner liest (Beweis
+ * 08.12.2026, knoepfe-start: Seite geladen, dann „Browser getrennt“; bekannter Absturzweg, CLAUDE.md 2.28.65). OPFS-Ordner sind nur
+ * Stellvertreter der Proben für „Ordner wählen“ (directoryPickerStub) – echte Nutzerordner liegen nie im OPFS. Vor einem Neuladen, das
+ * nur die Beispiele betrifft, vergisst das Gerüst darum diese gemerkten Stellvertreter (die Datenablage der Akte bleibt unberührt).
+ */
+export async function opfsOrdnerVergessen(page) {
+  return page.evaluate(async () => {
+    const wurzel = await navigator.storage.getDirectory(); const weg = [];
+    const namen = (await indexedDB.databases?.() || []).map((d) => d.name).filter((n) => n && n.startsWith("mmi-local-vault"));
+    for (const name of namen) {
+      const db = await new Promise((ok, no) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+      if (!db.objectStoreNames.contains("handles")) { db.close(); continue; }
+      const eintraege = await new Promise((ok, no) => { const t = db.transaction("handles"); const st = t.objectStore("handles"); const k = st.getAllKeys(); const v = st.getAll(); t.oncomplete = () => ok(k.result.map((key, i) => [key, v.result[i]])); t.onerror = () => no(t.error); });
+      for (const [key, h] of eintraege) {
+        if (!h || h.kind !== "directory" || key === "family-vault" || key === "onedrive-primary-vault") continue;
+        let imOpfs = false; try { imOpfs = (await wurzel.resolve(h)) !== null; } catch { /* fremd */ }
+        if (imOpfs) { await new Promise((ok, no) => { const t = db.transaction("handles", "readwrite"); t.objectStore("handles").delete(key); t.oncomplete = ok; t.onerror = () => no(t.error); }); weg.push(String(key)); }
+      }
+      db.close();
+    }
+    return weg;
+  });
+}
 export async function beispieleHeraus(page) {
   await page.evaluate(() => { try { localStorage.removeItem("familienakte-probe-beispiele"); } catch { /* ohne Speicher */ } });
+  await opfsOrdnerVergessen(page);
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector(".site-brand-version");
   await page.waitForSelector('.site-header[data-akte-beispiele="nein"]', { timeout: 60000 });
