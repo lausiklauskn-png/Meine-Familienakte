@@ -144,7 +144,7 @@ import { besuchGrenze, neueUnterlagenText, neueUnterlagenZaehlen, neuSeit } from
 import { AugeKnopf, FlachText, KnopfLeiste, StiftKnopf, useEinzeilig } from "./flach-zeile";
 import { ErinnerungLoeschen, NotizLoeschen } from "./loesch-knopf";
 import { PapierkorbKarte } from "./papierkorb-karte";
-import { AppGlocke, MeinKalender, meinKalenderOeffnen } from "./mein-kalender";
+import { AppGlocke, MeinKalender, meinKalenderOeffnen, meinKalenderVergessen } from "./mein-kalender";
 import { useHandyBesitzer } from "./handy-besitzer";
 import { darfAntworten, nurBelegt, personenVon, personFarbe, terminStand } from "@/lib/kalender-familie";
 import { ErinnerungKasten, MemoryBearbeiten } from "./memory-bearbeiten";
@@ -1787,6 +1787,8 @@ function HealthPortalContent() {
     if (id === "assistant") { kiMitVorgang(targetId); setMobileOpen(false); setMegaOpen(null); return; }
     // S1 Teil B: „Gesamtes Verzeichnis“ ist in der Dokumentenbibliothek aufgegangen (Regal).
     if (id === "directory") id = "documents";
+    // Ein gemerkter Kalendersprung gilt nur für den Weg, der ihn auslöste (kalenderZiel setzt ihn nach dem Seitenwechsel neu).
+    meinKalenderVergessen();
     navigation.navigate(id, targetId || null, undefined, zusatz);
     setMobileOpen(false); setMegaOpen(null);
   };

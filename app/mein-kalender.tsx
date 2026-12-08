@@ -33,6 +33,9 @@ let wartend: { tag?: string; id?: string; alle?: boolean } | null = null;
 let wartendDoppelte = false;
 /** Öffnet die Liste „Doppelte Termine“ (auch vor dem Aufbau des Kalenders, z. B. aus dem ⋯-Menü der Privaten Akte). */
 export function doppelteOeffnen() { wartendDoppelte = true; window.dispatchEvent(new Event(DOPPELTE_OEFFNEN)); }
+/** Ein neuer Seitenwechsel verwirft einen gemerkten Kalendersprung (sonst holte der nächste Aufbau des Kalenders – z. B. nach einem Sprung
+ *  aus der Hilfe zu „Offene Fristen“ – den alten Sprung nach und rollte nach oben; gefunden nach S1, als das Menü den Kalender öffnete). */
+export function meinKalenderVergessen() { wartend = null; }
 export function meinKalenderOeffnen(tag?: string, id?: string, alle = false) { wartend = { tag, id, alle }; window.dispatchEvent(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: { tag, id, alle } })); }
 
 const HILFE = "• Alle offenen Fristen und Aufgaben nach Tag, mit Uhrzeit und Erinnerung.\n• Tag antippen, „+ Eintrag“: Titel einsprechen oder tippen, Uhrzeit, Erinnerung.\n• ✓: erledigt (mit „Rückgängig“). Stift: Tag, Uhrzeit, Erinnerung oder Kalender ändern.\n• Die Erinnerung gehört zur Aufgabe: eine Zeile je Aufgabe, mit allen Erinnerungszeiten.\n• Ist ein Kalender verbunden, stehen die Einträge auch dort und erinnern über das Handy.\n• App-Glocke: ab Werk an, solange kein Kalender verbunden ist; geht beim Speichern einer Erinnerung von selbst an. Läutet in der App; in der Android-App kommt zusätzlich eine Benachrichtigung, auch wenn die App zu ist (Android kann sie um einige Minuten verschieben).\n• Ausschalten: Knopf „App-Glocke an“ antippen.";
