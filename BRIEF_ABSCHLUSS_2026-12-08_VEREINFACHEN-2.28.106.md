@@ -50,8 +50,13 @@ Hauptsitzung 07.12.2026 17:30 bis 08.12.2026 rund 07:00 (mit Wartezeiten auf CI 
 ## Startauftrag nächste Sitzung
 ```
 Repo Meine-Familienakte. Lies CLAUDE.md und BRIEF_ABSCHLUSS_2026-12-08_VEREINFACHEN-2.28.106.md.
-2.28.106 ist veröffentlicht (Nachweis docs/VEROEFFENTLICHUNG-2.28.106.json) – nicht erneut ausgeben, nächste Fassung 2.28.107.
+2.28.106 ist veröffentlicht (Android, Windows, PWA, Marktplatz; Nachweis docs/VEROEFFENTLICHUNG-2.28.106.json) – nicht erneut ausgeben, nächste Fassung 2.28.107.
 Aufgabe: Klaus' Rückmeldung vom Gerät zur Prüfliste im Brief abarbeiten; danach Geräteprüfung GP (Plan docs/PLAN_2026-12-07_HS-VEREINFACHEN.md)
 und Welle 2 (W2-A KI im Postfach, W2-B Gesundheit echte Einträge) nur nach Klaus' Ja. Wege-Bericht am 29.12. abfragen.
 Byte-gleiche Kerne nur über die Nachzieh-Werkzeuge; keine Probe abschwächen.
 ```
+
+## Ausgabe (08.12.)
+PR #312 nach main (01e6570), Android `android-v2.28.106` (Lauf 48010065536), Windows `windows-v2.28.106` (48010068901), beide mit Update-Server,
+Marktplatz `v2.28.106` (48012041113), PWA über Pages (48010020224, version.json 2.28.106). Downloads ohne Anmeldung gegen SHA256SUMS geprüft;
+Nachweis `docs/VEROEFFENTLICHUNG-2.28.106.json`. **Nicht erneut ausgeben; nächste 2.28.107.**

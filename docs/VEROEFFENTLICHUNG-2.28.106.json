@@ -1,0 +1,19 @@
+{
+  "version": "2.28.106",
+  "source": "01e6570",
+  "recordedUtc": "2026-12-08T08:10:00Z",
+  "freigabe": "Klaus 07.12.2026 an die Hauptsitzung: „Melde dich dann bitte, wenn alle Sitzungen durch sind … Und dann kannst du automatisch die Apps hochladen. Auch die PWA nicht vergessen, APK und Windows.“",
+  "inhalt": "Vereinfachen (PR #312, Sitzungen S1–S5, S8–S12): Menü ohne Assistenz/Fuß/Versionshistorie, Dokumentenbibliothek als eine Seite mit Regal, „Vorgänge“, Startkasten mit erkannten Fristen, Fristen bei Ankunft aus allen Wegen mit Textstelle und Bestätigung, ein Ablegen-Dialog und Drucken, Beispiele nur in der Demo, pb-mail 1.0.74 (akte-zurueck), Speicherwechsel ohne Passwort, Bedeutungssuche hybrid, „Mail öffnen ›“ an der Unterlage, Sortier-Kern Datei-Organizer d52bb30, Handy-Befunde 07.12. abends.",
+  "releases": [
+    { "tag": "android-v2.28.106", "run": 48010065536, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.106", "run": 48010068901, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.106", "run": 48012041113, "zweck": "Pro-Marktplatz" },
+    { "pwa": "GitHub Pages", "run": 48010020224, "pruefung": "version.json der Pages-Adresse ohne Anmeldung: 2.28.106 @ 01e6570" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.106.apk", "bytes": 84657418, "sha256": "80093f20539c3ec5cfdfac215c43d18a2b178d69b23cdae0854a22947fa32ee3", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.106 @ 01e6570" },
+    { "name": "Familienakte-Windows-2.28.106-x64-setup.exe", "bytes": 97707773, "sha256": "4082af858435d4c1afb17834b748053242d32722910fb4cfd6c3c971bfb3505a", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS" }
+  ],
+  "ci": "PR #312 auf 16a45a9 vollständig grün (pruefung, android, windows, webview, models, abgleich, product 31/35); Squash nach main 01e6570.",
+  "geraet": "nicht am Gerät geprüft"
+}

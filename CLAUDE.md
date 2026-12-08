@@ -18,7 +18,7 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 jetzt das i im Kreis), keine Kästen im Kasten.
 
 **Fassung 2.28.106 „Vereinfachen“ (08.12.2026, Hauptsitzung mit S1–S5, S8–S12; Plan `docs/PLAN_2026-12-07_HS-VEREINFACHEN.md`; Abschluss mit Prüfliste und Startauftrag
-`BRIEF_ABSCHLUSS_2026-12-08_VEREINFACHEN-2.28.106.md`; Klaus' Wort zur Ausgabe Android, Windows, PWA; Nachweis `docs/VEROEFFENTLICHUNG-2.28.106.json`, nicht erneut ausgeben; nächste 2.28.107):**
+`BRIEF_ABSCHLUSS_2026-12-08_VEREINFACHEN-2.28.106.md`; **veröffentlicht 08.12. Android, Windows, PWA, Marktplatz**; Nachweis `docs/VEROEFFENTLICHUNG-2.28.106.json`, nicht erneut ausgeben; nächste 2.28.107):**
 Menü ohne Assistenz (→ ✦ mit Vorgang), ohne Fuß, Versionshistorie, „Unterlagen & Quellen“; Menüleiste einklappbar; Systemprüfung/Wegemessung nur im Expertenmodus (Einstellungen).
 **Dokumentenbibliothek eine Seite** (Neueste, gerade in Arbeit, Regal, Liste; eigene Bereiche + Unterpunkte, umbenennen). **„Vorgänge“** statt Cockpit, Kalender und Fristen ein Ort,
 Startkasten „Neue Unterlagen“ mit erkannten Fristen. **Fristen sicher** (S4): jede Ankunft (Eingang, Ordner, Pro-Tresor, Mail und jeder Anhang einzeln, Postfach 30 Tage) wird gelesen;
