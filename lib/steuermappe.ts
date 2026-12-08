@@ -25,10 +25,10 @@ export const STEUER_KATEGORIEN: SteuerKategorie[] = [
   { id: "arbeit", wort: "Arbeit & Pendeln", fach: "Werbungskosten · Anlage N", steuerart: "werbungskosten", anlage: "N", richtung: "aus", soll: 2, wenn: (s) => s.arbeitnehmer },
   { id: "vorsorge", wort: "Versicherungen & Vorsorge", fach: "Sonderausgaben · Vorsorgeaufwand", steuerart: "vorsorgeaufwand", anlage: "Vorsorgeaufwand", richtung: "aus", soll: 1, elster: "Kranken-/Pflege kommt über ELSTER" },
   { id: "kinder", wort: "Kinder", fach: "Anlage Kind", steuerart: "kinderbetreuung", anlage: "Kind", richtung: "aus", soll: 1, wenn: (s) => s.kinder > 0 },
-  { id: "haus", wort: "Haus & Handwerker", fach: "§ 35a · haushaltsnahe Dienste", steuerart: "haushaltsnahe", anlage: "Haushaltsnahe Aufwendungen", richtung: "aus", soll: 1 },
-  { id: "gesundheit", wort: "Gesundheit", fach: "Außergewöhnliche Belastungen", steuerart: "aussergewoehnliche-belastungen", anlage: "Außergewöhnliche Belastungen", richtung: "aus", soll: 0 },
+  { id: "haus", wort: "Haus & Handwerker", fach: "§ 35a · haushaltsnahe Dienste", steuerart: "haushaltsnah", anlage: "Haushaltsnahe Aufwendungen", richtung: "aus", soll: 1 },
+  { id: "gesundheit", wort: "Gesundheit", fach: "Außergewöhnliche Belastungen", steuerart: "gesundheit", anlage: "Außergewöhnliche Belastungen", richtung: "aus", soll: 0 },
   { id: "spenden", wort: "Spenden & Beiträge", fach: "Sonderausgaben", steuerart: "spenden", anlage: "Sonderausgaben", richtung: "aus", soll: 0 },
-  { id: "geldanlage", wort: "Geldanlage", fach: "Anlage KAP", steuerart: "kapitalertraege", anlage: "KAP", richtung: "ein", soll: 1, wenn: (s) => s.geldanlage },
+  { id: "geldanlage", wort: "Geldanlage", fach: "Anlage KAP", steuerart: "kap", anlage: "KAP", richtung: "ein", soll: 1, wenn: (s) => s.geldanlage },
   { id: "vermietung", wort: "Vermietung", fach: "Anlage V", steuerart: "vermietung", anlage: "V", richtung: "ein", soll: 1, wenn: (s) => s.vermietung },
   { id: "finanzamt", wort: "Briefe vom Finanzamt", fach: "Bescheide, Vorauszahlungen", steuerart: "bescheid", anlage: "", richtung: "info", soll: 0 },
 ];
@@ -243,6 +243,20 @@ export function belegName(b: SteuerBeleg, nr = 0): string {
 }
 
 export type SteuerPerson = { id: string; name: string };
+/** Werbungskosten-Feld für BookLedgerPro (Rückmeldung Sitzung F, 08.12.): aus Titel und Text, sonst ohne. */
+export function unterartVon(b: SteuerBeleg): string | undefined {
+  if (b.merkmal.kategorie !== "arbeit") return undefined;
+  const t = `${b.dokument.titel} ${b.dokument.name} ${(b.dokument.text || "").slice(0, 3000)}`;
+  const regeln: Array<[string, RegExp]> = [
+    ["doppelt", /doppelte haushaltsführung|zweitwohnung/i], ["reisekosten", /reisekosten|dienstreise|hotel|übernachtung/i],
+    ["wege", /monatskarte|jobticket|deutschlandticket|fahrtkosten|pendel|entfernungspauschale/i], ["homeoffice", /homeoffice|home-office|arbeitszimmer/i],
+    ["fortbildung", /fortbildung|weiterbildung|seminar|kurs|lehrgang/i], ["gewerkschaft", /gewerkschaft|berufsverband/i],
+    ["arbeitsmittel", /fachbuch|fachliteratur|arbeitsmittel|berufskleidung|laptop|computer|bürostuhl|schreibtisch/i],
+  ];
+  return regeln.find(([, r]) => r.test(t))?.[0];
+}
+/** Kommt über den Belegabruf in ELSTER (Lohn; Kranken-/Pflegeversicherung). */
+export const kommtUeberElster = (b: SteuerBeleg) => b.merkmal.kategorie === "lohn" || (b.merkmal.kategorie === "vorsorge" && /kranken|pflege/i.test(b.dokument.titel));
 const csvFeld = (v: string) => /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 /** Tabelle zum Ansehen: Semikolon, Komma-Dezimal, BOM für Tabellenprogramme. */
 export function steuerCsv(mappe: SteuerMappe, personen: SteuerPerson[]): string {
@@ -252,13 +266,14 @@ export function steuerCsv(mappe: SteuerMappe, personen: SteuerPerson[]): string 
   return "﻿" + [kopf, ...zeilen].map((z) => z.map(csvFeld).join(";")).join("\r\n") + "\r\n";
 }
 
-export type SteuerPosten = { id: string; datum: string; cent: number; richtung: SteuerRichtung; steuerart: string; anlage: string; unterart?: string; person: string; absender?: string; text: string; zuordnung: "privat-steuer"; beleg: { dokumentId: string; name: string; sha256?: string }; ersetzt?: string };
+export type SteuerPosten = { id: string; datum: string; cent: number; richtung: SteuerRichtung; steuerart: string; anlage: string; unterart?: string; elster?: true; person: string; absender?: string; text: string; zuordnung: "privat-steuer"; beleg: { dokumentId: string; name: string; sha256?: string }; ersetzt?: string };
 export type SteuermappeJson = {
   art: "steuermappe"; fassung: 1; quelle: "familienakte"; jahr: number; erstellt: string;
   personen: Array<{ id: string; rolle: "steuerpflichtig" | "person" | "familie"; name?: string }>;
   posten: SteuerPosten[];
   summen: Array<{ anlage: string; steuerart: string; richtung: SteuerRichtung; cent: number }>;
   anlagen: { mappePdf?: { name: string; sha256: string }; tabelle?: { name: string; sha256: string } };
+  fehlt: Array<{ titel: string; steuerart: string; anlage: string; vorjahr?: true; elster?: true }>;
 };
 /** Übergabe-Format für BookLedgerPro (Plan 2026-12-08). Cent immer positiv, Richtung getrennt; gleiche `id` = derselbe Posten. */
 export function steuermappeJson(mappe: SteuerMappe, personen: SteuerPerson[], ich: string | null, optionen: { erstellt?: string; sha256?: Record<string, string>; anlagen?: SteuermappeJson["anlagen"] } = {}): SteuermappeJson {
@@ -272,13 +287,16 @@ export function steuermappeJson(mappe: SteuerMappe, personen: SteuerPerson[], ic
   const posten: SteuerPosten[] = mappe.belege.map((b, i) => {
     const k = kategorieVon(b.merkmal.kategorie)!; const id = postenId(b);
     const sha = optionen.sha256?.[b.dokument.id] || b.dokument.sha256 || undefined;
+    const unterart = unterartVon(b);
     return { id, datum: (b.dokument.datum || b.dokument.hinzugefuegt).slice(0, 10), cent: Math.abs(b.merkmal.cent || 0), richtung: k.richtung, steuerart: k.steuerart, anlage: k.anlage,
+      ...(unterart ? { unterart } : {}), ...(kommtUeberElster(b) ? { elster: true as const } : {}),
       person: nr.get(b.merkmal.person || "")!, ...(b.merkmal.absender ? { absender: b.merkmal.absender } : {}), text: b.dokument.titel, zuordnung: "privat-steuer",
       beleg: { dokumentId: b.dokument.id, name: belegName(b, i + 1), ...(sha ? { sha256: sha } : {}) }, ...(b.merkmal.uebergeben && b.merkmal.uebergeben !== id ? { ersetzt: b.merkmal.uebergeben } : {}) };
   });
   const summen = new Map<string, { anlage: string; steuerart: string; richtung: SteuerRichtung; cent: number }>();
   for (const p of posten) { if (p.richtung === "info") continue; const key = `${p.anlage}|${p.steuerart}`; const s = summen.get(key) || { anlage: p.anlage, steuerart: p.steuerart, richtung: p.richtung, cent: 0 }; s.cent += p.cent; summen.set(key, s); }
-  return { art: "steuermappe", fassung: 1, quelle: "familienakte", jahr: mappe.jahr, erstellt: optionen.erstellt || new Date().toISOString(), personen: liste, posten, summen: [...summen.values()], anlagen: optionen.anlagen || {} };
+  return { art: "steuermappe", fassung: 1, quelle: "familienakte", jahr: mappe.jahr, erstellt: optionen.erstellt || new Date().toISOString(), personen: liste, posten, summen: [...summen.values()], anlagen: optionen.anlagen || {},
+    fehlt: mappe.fehlt.map((f) => { const k = kategorieVon(f.kategorie)!; return { titel: f.titel, steuerart: k.steuerart, anlage: k.anlage, ...(f.art === "vorjahr" ? { vorjahr: true as const } : {}), ...(f.art === "elster" ? { elster: true as const } : {}) }; }) };
 }
 
 /** Übersicht für die erste Seite der Mappen-PDF (Text, wird zu PDF gesetzt). */

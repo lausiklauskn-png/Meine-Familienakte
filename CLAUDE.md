@@ -20,7 +20,7 @@ jetzt das i im Kreis), keine Kästen im Kasten.
 **Steuermappe S1 + S2 (Bausitzung D, 08.12.2026, für 2.28.108; Plan `docs/PLAN_2026-12-08_STEUERMAPPE.md`, Vorlage `docs/vorschau/steuermappe-2026-12-08.html` mit Klaus'
 Korrekturen; Fassung nicht erhöht, nichts veröffentlicht):** Merkmal **„Für die Steuer“** an der Unterlage (`LocalDocument.steuer`: `stand` ja/nein, `jahr`, `kategorie`, `person`,
 `cent`, `absender`, `uebergeben`; `dokumentSteuerSetzen` in `app/local-vault.ts`, `saveLocalDocument(… steuer)`). Kern `lib/steuermappe.ts` (rein): 10 Kategorien (Alltagswort · Fachbegriff,
-`steuerart`/`anlage`/`richtung`), **Pauschbeträge nur in `PAUSCHBETRAEGE` je Jahr** (2022–2026, Stand 08.12.), Wörterliste + Sortier-Kern (`erkenneBetrag/Datum/Absender`) für
+`steuerart`/`anlage`/`richtung`, `unterart` für Werbungskosten, `elster`, `fehlt` – Rückmeldung BookLedgerPro PR #493), **Pauschbeträge nur in `PAUSCHBETRAEGE` je Jahr** (2022–2026, Stand 08.12.), Wörterliste + Sortier-Kern (`erkenneBetrag/Datum/Absender`) für
 `steuerVorschlag` (Steuerjahr nach Zahlungstag, „Jahr prüfen“ am Jahreswechsel, § 35a Lohnanteil statt Rechnungsbetrag), `mappeBauen` (Kacheln, Stand, „Fehlt noch“ aus Vorjahr
 und „kommt über ELSTER“, „Zum Bestätigen“), `steuermappeJson`/`steuerCsv`/`belegName`. Seite Dokumente › **Steuermappe** (`steuer`, `app/steuermappe.tsx` + `app/steuermappe.css`):
 Jahr wählbar (ab Werk Vorjahr), Situation als Chips (je Gerät `familienakte-steuer-situation-v1`), Kacheln, Tipp öffnet nur diese Kategorie, Ja/Nein/Andere Kategorie; alle
@@ -28,7 +28,7 @@ Erklärsätze hinter ⓘ, jede Zeile einzeilig mit „…“ (`.sm-flach`); „K
 Prüf-Fenster (`SteuerAblegenZeile`; Sammelablage ohne – dort über „Zum Bestätigen“), Knopf an jeder Bibliothekszeile (`[data-bibliothek-steuer]`). **S2** (`app/steuermappe-ausgabe.ts`):
 „Als PDF + Tabelle speichern“ = ZIP (Mappen-PDF: Übersicht `textAlsPdf` + PDF-Belege über `pdfsZusammenfuegen`; CSV; JSON; `Belege/NN_Kategorie/…`), „An BookLedger geben“ = je
 Beleg `proDateiWeitergeben(…, "bookledgerpro", "steuermappe-<jahr>")`, dann PDF, CSV, zuletzt `steuermappe-<jahr>.json` (Ausgang lässt CSV/JSON nur mit diesem Bezug zu).
-Format für BookLedgerPro: `docs/BRIEF_BOOKLEDGERPRO_2026-12-08_STEUERMAPPE-FORMAT.md`. S3 „Mit KI durchsehen“ nur als deaktivierter Knopf mit ⓘ. Proben `run-steuermappe-tests` 9 (in build/check;
+Format für BookLedgerPro: `docs/BRIEF_BOOKLEDGERPRO_2026-12-08_STEUERMAPPE-FORMAT.md`. S3 „Mit KI durchsehen“ nur als deaktivierter Knopf mit ⓘ. Proben `run-steuermappe-tests` 10 (in build/check;
 Gegenprobe Lohnanteil-Zweig aus / „Nein“ ignoriert → rot), UI `steuermappe` 15 (Demo + gestellter Pro-Tresor; (a)-Gegenprobe altes Umbrechen → mehrzeilig), `rahmen-ueberlauf` 17
 (+ Steuermappe; Gegenprobe 5 Funde; fand „ändern“ über der Kante bei 320px → behoben). **Grenzen:** am Gerät ungeprüft; BookLedgerPro nimmt die JSON noch nicht an;
 Vorschlag nur aus Titel/Text (keine Bilder ohne OCR-Text); Personen-Rolle nur „steuerpflichtig“ = Handy-Besitzer, sonst „person“.

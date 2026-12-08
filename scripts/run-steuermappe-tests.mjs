@@ -62,6 +62,13 @@ const geaendert = docs.map((d) => d.id === j.posten[0].beleg.dokumentId ? { ...d
 const j2 = s.steuermappeJson(s.mappeBauen(geaendert, 2025, SIT), personen, "P1");
 const p2 = j2.posten.find((p) => p.beleg.dokumentId === j.posten[0].beleg.dokumentId);
 assert.notEqual(p2.id, id1); assert.equal(p2.ersetzt, id1);
+assert.equal(j.posten.find((p) => p.text === "Fachbuch Projektplanung").unterart, "arbeitsmittel");
+assert.equal(j.posten.find((p) => p.text === "Bürostuhl Homeoffice").unterart, "homeoffice");
+assert.equal(j.posten.find((p) => p.steuerart === "kinderbetreuung").unterart, undefined);
+assert.ok(j.fehlt.some((f) => f.elster && /Lohnsteuer/.test(f.titel)) && j.fehlt.some((f) => f.vorjahr && f.steuerart === "spenden"));
+const lohnJ = s.steuermappeJson(s.mappeBauen([doc("L", { titel: "Lohnsteuerbescheinigung 2025", steuer: m("lohn", 0) })], 2025, SIT), [], null);
+assert.equal(lohnJ.posten[0].elster, true); assert.equal(j.posten.every((p) => !p.elster), true);
+gruen("JSON: unterart (arbeitsmittel, homeoffice), elster:true an Lohn-Posten und Fehlt-Einträgen, Vorjahr markiert");
 gruen("JSON: art/fassung/jahr, Personen-Rollen, Cent positiv, Summe Werbungskosten 31190; Korrektur = neuer Posten mit „ersetzt“");
 const csv = s.steuerCsv(mp, personen);
 assert.ok(csv.startsWith("﻿Jahr;Kategorie;")); assert.ok(csv.includes(";269,00;"), "Komma-Dezimal");

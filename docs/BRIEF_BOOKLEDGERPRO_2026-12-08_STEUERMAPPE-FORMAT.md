@@ -27,13 +27,15 @@ Von: Bausitzung D der Familienakte (Plan `docs/PLAN_2026-12-08_STEUERMAPPE.md`).
   ],
   "posten": [
     { "id": "fa-<dokumentId>-<8 hex>", "datum": "2025-03-14", "cent": 4290, "richtung": "aus",
-      "steuerart": "werbungskosten", "anlage": "N", "person": "p1", "absender": "…", "text": "Fachbuch …",
+      "steuerart": "werbungskosten", "anlage": "N", "unterart": "arbeitsmittel", "person": "p1", "absender": "…", "text": "Fachbuch …",
       "zuordnung": "privat-steuer",
       "beleg": { "dokumentId": "<Kennung der Unterlage>", "name": "01_2025-03-14_Arbeit_und_Pendeln_Fachbuch_42,90EUR.pdf", "sha256": "<64 hex>" },
       "ersetzt": "fa-<dokumentId>-<alte 8 hex>" }
   ],
   "summen": [ { "anlage": "N", "steuerart": "werbungskosten", "richtung": "aus", "cent": 31190 } ],
-  "anlagen": { "mappePdf": { "name": "Steuermappe_2025.pdf", "sha256": "…" }, "tabelle": { "name": "Steuermappe_2025.csv", "sha256": "…" } }
+  "anlagen": { "mappePdf": { "name": "Steuermappe_2025.pdf", "sha256": "…" }, "tabelle": { "name": "Steuermappe_2025.csv", "sha256": "…" } },
+  "fehlt": [ { "titel": "Lohnsteuerbescheinigung", "steuerart": "arbeitslohn", "anlage": "N", "elster": true },
+             { "titel": "Spenden & Beiträge", "steuerart": "spenden", "anlage": "Sonderausgaben", "vorjahr": true } ]
 }
 ```
 
@@ -49,6 +51,10 @@ Regeln:
 - `absender` fehlt, wenn keiner erkannt wurde. `datum` = Belegdatum (sonst Tag des Ablegens); das **Steuerjahr** steht in `jahr`
   (nach Zahlungstag gewählt, kann vom Belegdatum abweichen).
 - `anlagen` kann leer sein (PDF über 20 MiB entfällt).
+- **`unterart`** (nur bei `werbungskosten`, Rückmeldung Sitzung F): `wege` · `arbeitsmittel` · `homeoffice` · `fortbildung` · `gewerkschaft` ·
+  `reisekosten` · `doppelt` – aus Titel/Text erkannt; fehlt, wenn nichts passt.
+- **`elster: true`** an Posten, die über den Belegabruf in ELSTER kommen (Lohn; Kranken-/Pflegeversicherung), und an `fehlt`-Einträgen „kommt über ELSTER“.
+- **`fehlt`**: was in der Mappe noch fehlt (`vorjahr: true` = letztes Jahr gab es einen Beleg dieser Kategorie).
 
 ### Kategorien → `steuerart` / `anlage`
 
@@ -58,14 +64,16 @@ Regeln:
 | Arbeit & Pendeln | `werbungskosten` | `N` | `aus` |
 | Versicherungen & Vorsorge | `vorsorgeaufwand` | `Vorsorgeaufwand` | `aus` |
 | Kinder | `kinderbetreuung` | `Kind` | `aus` |
-| Haus & Handwerker (§ 35a, nur Lohnanteil) | `haushaltsnahe` | `Haushaltsnahe Aufwendungen` | `aus` |
-| Gesundheit | `aussergewoehnliche-belastungen` | `Außergewöhnliche Belastungen` | `aus` |
+| Haus & Handwerker (§ 35a, nur Lohnanteil) | `haushaltsnah` | `Haushaltsnahe Aufwendungen` | `aus` |
+| Gesundheit | `gesundheit` | `Außergewöhnliche Belastungen` | `aus` |
 | Spenden & Beiträge | `spenden` | `Sonderausgaben` | `aus` |
-| Geldanlage | `kapitalertraege` | `KAP` | `ein` |
+| Geldanlage | `kap` | `KAP` | `ein` |
 | Vermietung | `vermietung` | `V` | `ein` |
 | Briefe vom Finanzamt | `bescheid` | `""` | `info` |
 
-`unterart` ist im Format vorgesehen, wird von der Familienakte in Fassung 1 noch nicht gesetzt.
+**Endgültige Liste `steuerart`, die die Familienakte sendet** (abgestimmt mit BookLedgerPro PR #493, das außerdem die Kurzwörter
+`arbeit`, `haus`, `gesund`, `geld`, `vers` annimmt): `arbeitslohn`, `werbungskosten`, `vorsorgeaufwand`, `kinderbetreuung`, `haushaltsnah`,
+`gesundheit`, `spenden`, `kap`, `vermietung`, `bescheid`. Andere Werte sendet die Familienakte nicht.
 
 ## CSV (nur zum Ansehen)
 
