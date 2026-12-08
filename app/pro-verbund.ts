@@ -35,7 +35,9 @@ export async function proDateiWeitergeben(file: File,dokumentId: string,ziel: Pr
   const vaultId=await offen();
   const pdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name),bild=file.type.startsWith("image/")||/\.(jpe?g|png|webp|gif|heic|heif|tiff?)$/i.test(file.name),mail=file.type==="message/rfc822"||/\.eml$/i.test(file.name);
   if(ziel==="workflow-pdf-pro"&&!pdf&&!bild)throw new Error("Workflow PDF Pro nimmt über diesen Weg PDF und Bilder an.");
-  if(ziel==="bookledgerpro"&&(!file.size||(!pdf&&!bild&&!mail)))throw new Error("BookLedgerPro nimmt über diesen Weg nicht leere PDF, Bilder und E-Mails (.eml) an.");
+  // Steuermappe (Bausitzung D, 08.12.2026): zur Mappe gehören die Tabelle und die Daten (steuermappe-<jahr>.json), nur mit passendem Bezug.
+  const steuermappe=!!bezug&&/^steuermappe-\d{4}$/.test(bezug)&&(file.name===`${bezug}.json`||file.name===`Steuermappe_${bezug.slice(-4)}.csv`);
+  if(ziel==="bookledgerpro"&&(!file.size||(!pdf&&!bild&&!mail&&!steuermappe)))throw new Error("BookLedgerPro nimmt über diesen Weg nicht leere PDF, Bilder und E-Mails (.eml) an.");
   const m=await proUebergabeBauen(file,"familienakte",ziel,dokumentId);
   if(bezug)m.bezug=bezug;
   const key="ausgang:"+JSON.stringify([vaultId,dokumentId,ziel,m.name,m.mime,m.sha256,m.bezug||""]);
