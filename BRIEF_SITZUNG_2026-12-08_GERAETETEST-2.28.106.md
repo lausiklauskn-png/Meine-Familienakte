@@ -86,8 +86,9 @@ kein doppelter Weg. **Stand: Sammlung, Klaus bringt noch Punkte.** Gebaut wird e
     prüfen“ (= `onUpload`, derselbe Weg wie „Ablegen“ in der Kopfleiste) und „Neu laden“; „Lokale Unterlagen (11 lokal)“ listet alle
     Unterlagen der Akte = Bibliothek; „Online-Altbestand (0 online)“ ist ein Rest von vor dem lokalen Tresor (2.3.0).
     *Vorschlag:* alle drei Kästen von der Eingang-Seite nehmen. Statt dessen eine Zeile „11 Unterlagen in der Akte – zur Bibliothek ›“.
-    „Neu laden“ entfällt (⟳ aus Fund 8). Online-Altbestand nur zeigen, solange es dort wirklich etwas gibt (dann mit „lokal sichern“),
-    sonst nie. Damit bleibt auf der Eingang-Seite nur, was noch zu tun ist: Eingänge prüfen, E-Mail, Cloud-Ordner, Sicherer Ablauf.
+    „Neu laden“ entfällt (⟳ aus Fund 8). **Online-Altbestand ganz weg (geprüft 08.12.):** einen Online-Speicher gibt es nicht mehr –
+    `app/browser-uploads.ts` (`listBrowserUploads`) liefert immer `[]`, der Kasten zeigt also immer „0 online“; Kasten, „Online-Altbestand
+    lokal sichern“ und ⓘ-Text entfernen (die Liste `documents` bleibt leer; ob sie ganz aus dem Code kann, entscheidet die Bausitzung mit Probe). Damit bleibt auf der Eingang-Seite nur, was noch zu tun ist: Eingänge prüfen, E-Mail, Cloud-Ordner, Sicherer Ablauf.
 
 ## Entschieden: Bibliothek (Klaus 08.12., „genau so“)
 
