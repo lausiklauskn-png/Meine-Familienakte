@@ -2,11 +2,11 @@
  {
   "ort": "Startseite",
   "umgebung": "desktop",
-  "anzahl": 49,
+  "anzahl": 50,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -147,6 +147,12 @@
     "text": "Menüleiste einklappen",
     "disabled": false,
     "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -303,11 +309,11 @@
  {
   "ort": "TERMINE & AUFGABEN › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 241,
+  "anzahl": 242,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -451,6 +457,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -464,7 +476,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -517,7 +529,7 @@
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Di., 09:00",
+    "text": "App-Glocke an · nächste Do., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -1756,11 +1768,11 @@
  {
   "ort": "TERMINE & AUFGABEN › Kalender & Fristen",
   "umgebung": "desktop",
-  "anzahl": 241,
+  "anzahl": 242,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -1904,6 +1916,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -1917,7 +1935,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -1970,7 +1988,7 @@
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Di., 09:00",
+    "text": "App-Glocke an · nächste Do., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -3209,11 +3227,11 @@
  {
   "ort": "TERMINE & AUFGABEN › Vorgänge",
   "umgebung": "desktop",
-  "anzahl": 68,
+  "anzahl": 69,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -3357,6 +3375,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -3370,7 +3394,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -3624,11 +3648,11 @@
  {
   "ort": "TERMINE & AUFGABEN › Tagebuch",
   "umgebung": "desktop",
-  "anzahl": 79,
+  "anzahl": 80,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -3772,6 +3796,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -3785,7 +3815,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -4105,11 +4135,11 @@
  {
   "ort": "GESUNDHEIT & ARBEIT › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 40,
+  "anzahl": 41,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -4253,6 +4283,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -4266,7 +4302,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -4352,11 +4388,11 @@
  {
   "ort": "GESUNDHEIT & ARBEIT › Diagnosen, AU & ICD-Codes",
   "umgebung": "desktop",
-  "anzahl": 37,
+  "anzahl": 38,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -4500,6 +4536,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -4513,7 +4555,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -4581,11 +4623,11 @@
  {
   "ort": "GESUNDHEIT & ARBEIT › Krankenkasse & Leistungen",
   "umgebung": "desktop",
-  "anzahl": 37,
+  "anzahl": 38,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -4729,6 +4771,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -4742,7 +4790,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -4810,11 +4858,11 @@
  {
   "ort": "GESUNDHEIT & ARBEIT › Arbeit & Arbeitgeber",
   "umgebung": "desktop",
-  "anzahl": 37,
+  "anzahl": 38,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -4958,6 +5006,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -4971,7 +5025,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -5039,11 +5093,11 @@
  {
   "ort": "GESUNDHEIT & ARBEIT › Anträge & Bescheide",
   "umgebung": "desktop",
-  "anzahl": 37,
+  "anzahl": 38,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -5187,6 +5241,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -5200,7 +5260,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -5268,11 +5328,11 @@
  {
   "ort": "FAMILIE & PERSONEN › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 99,
+  "anzahl": 100,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -5416,6 +5476,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -5429,7 +5495,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -5869,11 +5935,11 @@
  {
   "ort": "FAMILIE & PERSONEN › Personen",
   "umgebung": "desktop",
-  "anzahl": 99,
+  "anzahl": 100,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -6017,6 +6083,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -6030,7 +6102,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -6470,11 +6542,11 @@
  {
   "ort": "FAMILIE & PERSONEN › Vollmachten & Vorsorge",
   "umgebung": "desktop",
-  "anzahl": 94,
+  "anzahl": 104,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -6618,6 +6690,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -6631,7 +6709,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -6660,297 +6738,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Alle ansehen",
+    "text": "Dokumente durchsuchen erklären",
     "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht Entwurf",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Eigener Bereich",
-    "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Familie & Personen 5",
-    "disabled": false,
-    "cls": "regal-kopf-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 3 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 4 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -6977,30 +6767,6 @@
     "cls": "button primary"
    },
    {
-    "art": "Knopf",
-    "text": "Alle ansehen erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Bereiche Auto & Mobilität Einkäufe, Rechnungen & Garantien Familie & persön",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Personen Ella Lindqvist-Arenberg Fiete Lindqvist-Arenberg Gerlinde Arenberg",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Dokumentarten Arbeit / Rente / Sozialversicherung Fahrzeugunterlage Finanz-",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Auswahlliste",
     "text": "Neueste zuerst Älteste zuerst Titel A–Z Bereich Zuletzt bearbeitet",
     "disabled": false,
@@ -7008,9 +6774,21 @@
    },
    {
     "art": "Knopf",
-    "text": "0 Datensätze anzeigen",
+    "text": "Filter",
     "disabled": false,
-    "cls": "badge neutral library-count-button"
+    "cls": "library-filter-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Liste zuklappen",
+    "disabled": false,
+    "cls": "klapp-pfeil"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schließen ✕",
+    "disabled": false,
+    "cls": "text-link"
    },
    {
     "art": "Knopf",
@@ -7023,6 +6801,360 @@
     "text": "Filter zurücksetzen",
     "disabled": false,
     "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
+    "text": "Neueste Dokumente zuklappen",
+    "disabled": false,
+    "cls": "klapp-pfeil"
+   },
+   {
+    "art": "Knopf",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Kontoauszug_Familienkonto.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Antrag_Teilzeit_Jonna.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Beleg_Brille_Mattis.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Auto & Mobilität",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Alle aufklappen",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eigener Bereich",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung 3 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Käufe & Garantien 4 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge 1 Dokument",
+    "disabled": false,
+    "cls": ""
    },
    {
     "art": "Knopf",
@@ -7041,11 +7173,11 @@
  {
   "ort": "FAMILIE & PERSONEN › Versicherungen & Verträge",
   "umgebung": "desktop",
-  "anzahl": 122,
+  "anzahl": 132,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -7189,6 +7321,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -7202,7 +7340,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -7231,297 +7369,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Alle ansehen",
+    "text": "Dokumente durchsuchen erklären",
     "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht Entwurf",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Eigener Bereich",
-    "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Familie & Personen 5",
-    "disabled": false,
-    "cls": "regal-kopf-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 3 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 4 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -7548,30 +7398,6 @@
     "cls": "button primary"
    },
    {
-    "art": "Knopf",
-    "text": "Alle ansehen erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Bereiche Auto & Mobilität Einkäufe, Rechnungen & Garantien Familie & persön",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Personen Ella Lindqvist-Arenberg Fiete Lindqvist-Arenberg Gerlinde Arenberg",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Dokumentarten Arbeit / Rente / Sozialversicherung Fahrzeugunterlage Finanz-",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Auswahlliste",
     "text": "Neueste zuerst Älteste zuerst Titel A–Z Bereich Zuletzt bearbeitet",
     "disabled": false,
@@ -7579,9 +7405,21 @@
    },
    {
     "art": "Knopf",
-    "text": "4 Datensätze anzeigen",
+    "text": "Filter",
     "disabled": false,
-    "cls": "badge neutral library-count-button"
+    "cls": "library-filter-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Liste zuklappen",
+    "disabled": false,
+    "cls": "klapp-pfeil"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schließen ✕",
+    "disabled": false,
+    "cls": "text-link"
    },
    {
     "art": "Knopf",
@@ -7765,6 +7603,360 @@
    },
    {
     "art": "Knopf",
+    "text": "Neueste Dokumente zuklappen",
+    "disabled": false,
+    "cls": "klapp-pfeil"
+   },
+   {
+    "art": "Knopf",
+    "text": "Elternbrief_Schulausflug_Wolkensee.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Kontoauszug_Familienkonto.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Kontoauszug_Familienkonto.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Antrag_Teilzeit_Jonna.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Antrag_Teilzeit_Jonna.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gehaltsabrechnung_Jonna.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Gehaltsabrechnung_Jonna.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Beleg_Brille_Mattis.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Beleg_Brille_Mattis.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Impfpass_Ella_Kopie.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Impfpass_Ella_Kopie.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungsschein_Hausrat.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Versicherungsschein_Hausrat.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
+    "disabled": false,
+    "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Auto & Mobilität",
+    "disabled": false,
+    "cls": "library-zeile-bereich"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ an KI (pseudonymisiert)",
+    "disabled": false,
+    "cls": "icon-button an-ki-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ ganz ansehen",
+    "disabled": false,
+    "cls": "icon-button auge-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ bearbeiten",
+    "disabled": false,
+    "cls": "icon-button"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ aus der Akte nehmen",
+    "disabled": false,
+    "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Alle aufklappen",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eigener Bereich",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung 3 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Käufe & Garantien 4 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
     "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
     "disabled": false,
     "cls": "seitenleiste-griff"
@@ -7780,11 +7972,11 @@
  {
   "ort": "WOHNEN › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -7928,6 +8120,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -7941,7 +8139,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -8039,11 +8237,11 @@
  {
   "ort": "WOHNEN › Miet- & Vermieterunterlagen",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8187,6 +8385,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -8200,7 +8404,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -8298,11 +8502,11 @@
  {
   "ort": "WOHNEN › Nebenkosten & Zahlungen",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8446,6 +8650,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -8459,7 +8669,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -8557,11 +8767,11 @@
  {
   "ort": "WOHNEN › Mängel & Reparaturen",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8705,6 +8915,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -8718,7 +8934,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -8816,11 +9032,11 @@
  {
   "ort": "WOHNEN › + Unterpunkt",
   "umgebung": "desktop",
-  "anzahl": 46,
+  "anzahl": 47,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8994,6 +9210,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -9007,7 +9229,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -9099,11 +9321,11 @@
  {
   "ort": "FAHRZEUGE › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -9247,6 +9469,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -9260,7 +9488,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -9358,11 +9586,11 @@
  {
   "ort": "FAHRZEUGE › Fahrzeugpapiere",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -9506,6 +9734,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -9519,7 +9753,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -9617,11 +9851,11 @@
  {
   "ort": "FAHRZEUGE › Werkstatt & Wartung",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -9765,6 +9999,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -9778,7 +10018,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -9876,11 +10116,11 @@
  {
   "ort": "FAHRZEUGE › TÜV & Versicherung",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10024,6 +10264,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -10037,7 +10283,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -10135,11 +10381,11 @@
  {
   "ort": "FAHRZEUGE › + Unterpunkt",
   "umgebung": "desktop",
-  "anzahl": 46,
+  "anzahl": 47,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10313,6 +10559,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -10326,7 +10578,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -10418,11 +10670,11 @@
  {
   "ort": "KÄUFE & GARANTIEN › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10566,6 +10818,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -10579,7 +10837,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -10677,11 +10935,11 @@
  {
   "ort": "KÄUFE & GARANTIEN › Käufe & Rechnungen",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10825,6 +11083,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -10838,7 +11102,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -10936,11 +11200,11 @@
  {
   "ort": "KÄUFE & GARANTIEN › Garantie & Reparatur",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11084,6 +11348,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -11097,7 +11367,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -11195,11 +11465,11 @@
  {
   "ort": "KÄUFE & GARANTIEN › Geräte & Technik",
   "umgebung": "desktop",
-  "anzahl": 42,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11343,6 +11613,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -11356,7 +11632,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -11454,11 +11730,11 @@
  {
   "ort": "KÄUFE & GARANTIEN › + Unterpunkt",
   "umgebung": "desktop",
-  "anzahl": 46,
+  "anzahl": 47,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11632,6 +11908,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -11645,7 +11927,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -11737,11 +12019,11 @@
  {
   "ort": "DOKUMENTE › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 203,
+  "anzahl": 98,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11885,6 +12167,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -11898,7 +12186,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -11921,297 +12209,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Alle ansehen",
+    "text": "Dokumente durchsuchen erklären",
     "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht Entwurf",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Eigener Bereich",
-    "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Familie & Personen 5",
-    "disabled": false,
-    "cls": "regal-kopf-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 3 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 4 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -12232,30 +12232,6 @@
     "cls": "button primary"
    },
    {
-    "art": "Knopf",
-    "text": "Alle ansehen erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Bereiche Auto & Mobilität Einkäufe, Rechnungen & Garantien Familie & persön",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Personen Ella Lindqvist-Arenberg Fiete Lindqvist-Arenberg Gerlinde Arenberg",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Dokumentarten Arbeit / Rente / Sozialversicherung Fahrzeugunterlage Finanz-",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Auswahlliste",
     "text": "Neueste zuerst Älteste zuerst Titel A–Z Bereich Zuletzt bearbeitet",
     "disabled": false,
@@ -12263,63 +12239,15 @@
    },
    {
     "art": "Knopf",
-    "text": "16 Datensätze anzeigen",
+    "text": "Filter",
     "disabled": false,
-    "cls": "badge neutral library-count-button"
-   },
-   {
-    "art": "Schalter",
-    "text": "Alle Dokumente auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Schalter",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
+    "cls": "library-filter-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf",
+    "text": "Neueste Dokumente zuklappen",
     "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Technik, Geräte & Reparaturen",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
+    "cls": "klapp-pfeil"
    },
    {
     "art": "Knopf",
@@ -12358,96 +12286,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Technik, Geräte & Reparaturen",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Haus & Wohnung",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Kontoauszug_Familienkonto.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Kontoauszug_Familienkonto.pdf",
     "disabled": false,
@@ -12482,12 +12320,6 @@
     "text": "„Kontoauszug_Familienkonto.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Antrag_Teilzeit_Jonna.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -12526,12 +12358,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Gehaltsabrechnung_Jonna.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
@@ -12566,54 +12392,6 @@
     "text": "„Gehaltsabrechnung_Jonna.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Einkäufe, Rechnungen & Garantien",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Beleg_Brille_Mattis.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -12652,12 +12430,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Impfpass_Ella_Kopie.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
@@ -12692,54 +12464,6 @@
     "text": "„Impfpass_Ella_Kopie.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Steuern & Behörden",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Versicherungsschein_Hausrat.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -12778,138 +12502,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Haus & Wohnung",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Haus & Wohnung",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Rechnung_Waschmaschine_Waschwunder_7.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Einkäufe, Rechnungen & Garantien",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
     "disabled": false,
@@ -12944,6 +12536,66 @@
     "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
+   },
+   {
+    "art": "Knopf",
+    "text": "Alle aufklappen",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eigener Bereich",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung 3 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Käufe & Garantien 4 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge 1 Dokument",
+    "disabled": false,
+    "cls": ""
    },
    {
     "art": "Knopf",
@@ -12962,11 +12614,11 @@
  {
   "ort": "DOKUMENTE › Dokumentenbibliothek",
   "umgebung": "desktop",
-  "anzahl": 203,
+  "anzahl": 98,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -13110,6 +12762,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -13123,7 +12781,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -13146,297 +12804,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Alle ansehen",
+    "text": "Dokumente durchsuchen erklären",
     "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht Entwurf",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Eigener Bereich",
-    "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Familie & Personen 5",
-    "disabled": false,
-    "cls": "regal-kopf-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 3 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 4 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -13457,30 +12827,6 @@
     "cls": "button primary"
    },
    {
-    "art": "Knopf",
-    "text": "Alle ansehen erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Bereiche Auto & Mobilität Einkäufe, Rechnungen & Garantien Familie & persön",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Personen Ella Lindqvist-Arenberg Fiete Lindqvist-Arenberg Gerlinde Arenberg",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Dokumentarten Arbeit / Rente / Sozialversicherung Fahrzeugunterlage Finanz-",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Auswahlliste",
     "text": "Neueste zuerst Älteste zuerst Titel A–Z Bereich Zuletzt bearbeitet",
     "disabled": false,
@@ -13488,63 +12834,15 @@
    },
    {
     "art": "Knopf",
-    "text": "16 Datensätze anzeigen",
+    "text": "Filter",
     "disabled": false,
-    "cls": "badge neutral library-count-button"
-   },
-   {
-    "art": "Schalter",
-    "text": "Alle Dokumente auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Schalter",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
+    "cls": "library-filter-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf",
+    "text": "Neueste Dokumente zuklappen",
     "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Technik, Geräte & Reparaturen",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
+    "cls": "klapp-pfeil"
    },
    {
     "art": "Knopf",
@@ -13583,96 +12881,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Technik, Geräte & Reparaturen",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Haus & Wohnung",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Kontoauszug_Familienkonto.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Kontoauszug_Familienkonto.pdf",
     "disabled": false,
@@ -13707,12 +12915,6 @@
     "text": "„Kontoauszug_Familienkonto.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Antrag_Teilzeit_Jonna.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -13751,12 +12953,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Gehaltsabrechnung_Jonna.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
@@ -13791,54 +12987,6 @@
     "text": "„Gehaltsabrechnung_Jonna.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Einkäufe, Rechnungen & Garantien",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Beleg_Brille_Mattis.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -13877,12 +13025,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Impfpass_Ella_Kopie.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
@@ -13919,54 +13061,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Steuern & Behörden",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Versicherungsschein_Hausrat.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Versicherungsschein_Hausrat.pdf",
     "disabled": false,
@@ -14001,138 +13095,6 @@
     "text": "„Versicherungsschein_Hausrat.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Haus & Wohnung",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Haus & Wohnung",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Rechnung_Waschmaschine_Waschwunder_7.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Einkäufe, Rechnungen & Garantien",
-    "disabled": false,
-    "cls": "library-zeile-bereich"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -14172,6 +13134,66 @@
    },
    {
     "art": "Knopf",
+    "text": "Alle aufklappen",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eigener Bereich",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung 3 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Käufe & Garantien 4 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
     "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
     "disabled": false,
     "cls": "seitenleiste-griff"
@@ -14187,11 +13209,11 @@
  {
   "ort": "DOKUMENTE › Eingang",
   "umgebung": "desktop",
-  "anzahl": 118,
+  "anzahl": 61,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -14335,6 +13357,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -14348,7 +13376,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -14533,357 +13561,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Einzelne Unterlage prüfen",
+    "text": "16 Unterlagen in der Akte – zur Bibliothek",
     "disabled": false,
-    "cls": "button primary"
-   },
-   {
-    "art": "Knopf",
-    "text": "Neu laden",
-    "disabled": false,
-    "cls": "button secondary"
-   },
-   {
-    "art": "Knopf",
-    "text": "Lokale Unterlagen erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Abgleich vormerken",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Als eingearbeitet bestätigen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Abgleich vormerken",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Abgleich vormerken",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Abgleich vormerken",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Als eingearbeitet bestätigen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Rechnung_Waschmaschine_Waschwunder_7.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Online-Altbestand erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Knopf",
-    "text": "Sicheren Ablauf erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
+    "cls": "text-link"
    },
    {
     "art": "Knopf",
@@ -14902,11 +13582,11 @@
  {
   "ort": "DOKUMENTE › Workflow PDF",
   "umgebung": "desktop",
-  "anzahl": 32,
+  "anzahl": 33,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -15050,6 +13730,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -15063,7 +13749,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -15101,11 +13787,11 @@
  {
   "ort": "DOKUMENTE › Anfragen & Antworten",
   "umgebung": "desktop",
-  "anzahl": 44,
+  "anzahl": 45,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -15249,6 +13935,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -15262,7 +13954,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -15372,11 +14064,11 @@
  {
   "ort": "DOKUMENTE › Tresor & Backup",
   "umgebung": "desktop",
-  "anzahl": 57,
+  "anzahl": 58,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -15520,6 +14212,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -15533,7 +14231,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -15721,11 +14419,11 @@
  {
   "ort": "HILFE › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 282,
+  "anzahl": 281,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -15869,6 +14567,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -15882,7 +14586,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -16832,18 +15536,6 @@
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
    },
    {
     "art": "Knopf",
@@ -17420,11 +16112,11 @@
  {
   "ort": "HILFE › Hilfe & erste Schritte",
   "umgebung": "desktop",
-  "anzahl": 282,
+  "anzahl": 281,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -17568,6 +16260,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -17581,7 +16279,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -18804,18 +17502,6 @@
    },
    {
     "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
@@ -19119,11 +17805,11 @@
  {
   "ort": "HILFE › Tresor & Backup",
   "umgebung": "desktop",
-  "anzahl": 57,
+  "anzahl": 58,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -19267,6 +17953,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -19280,7 +17972,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -19468,11 +18160,11 @@
  {
   "ort": "HILFE › Einstellungen",
   "umgebung": "desktop",
-  "anzahl": 48,
+  "anzahl": 49,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -19616,6 +18308,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -19629,7 +18327,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -19762,11 +18460,11 @@
  {
   "ort": "Adresse › #changelog",
   "umgebung": "desktop",
-  "anzahl": 210,
+  "anzahl": 211,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -19907,6 +18605,12 @@
     "text": "Menüleiste einklappen",
     "disabled": false,
     "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -21029,11 +19733,11 @@
  {
   "ort": "Adresse › #systemcheck",
   "umgebung": "desktop",
-  "anzahl": 61,
+  "anzahl": 62,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -21174,6 +19878,12 @@
     "text": "Menüleiste einklappen",
     "disabled": false,
     "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -21402,11 +20112,11 @@
  {
   "ort": "Adresse › #einstellungen",
   "umgebung": "desktop",
-  "anzahl": 46,
+  "anzahl": 47,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -21547,6 +20257,12 @@
     "text": "Menüleiste einklappen",
     "disabled": false,
     "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -21684,11 +20400,11 @@
  {
   "ort": "Dialog › Mit KI arbeiten",
   "umgebung": "desktop",
-  "anzahl": 68,
+  "anzahl": 69,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -21829,6 +20545,12 @@
     "text": "Menüleiste einklappen",
     "disabled": false,
     "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -22098,7 +20820,7 @@
  {
   "ort": "Startseite",
   "umgebung": "handy",
-  "anzahl": 36,
+  "anzahl": 37,
   "elemente": [
    {
     "art": "Knopf",
@@ -22108,7 +20830,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -22165,6 +20887,12 @@
     "text": "Weitere Knöpfe",
     "disabled": false,
     "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -22321,7 +21049,7 @@
  {
   "ort": "TERMINE & AUFGABEN › Kalender & Fristen",
   "umgebung": "handy",
-  "anzahl": 158,
+  "anzahl": 159,
   "elemente": [
    {
     "art": "Knopf",
@@ -22331,7 +21059,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -22391,6 +21119,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -22404,7 +21138,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -22451,7 +21185,7 @@
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Di., 09:00",
+    "text": "App-Glocke an · nächste Do., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -23276,7 +22010,7 @@
  {
   "ort": "GESUNDHEIT & ARBEIT › Diagnosen, AU & ICD-Codes",
   "umgebung": "handy",
-  "anzahl": 23,
+  "anzahl": 24,
   "elemente": [
    {
     "art": "Knopf",
@@ -23286,7 +22020,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -23346,6 +22080,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -23359,7 +22099,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -23421,7 +22161,7 @@
  {
   "ort": "FAMILIE & PERSONEN › Personen",
   "umgebung": "handy",
-  "anzahl": 85,
+  "anzahl": 86,
   "elemente": [
    {
     "art": "Knopf",
@@ -23431,7 +22171,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -23491,6 +22231,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -23504,7 +22250,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -23938,7 +22684,7 @@
  {
   "ort": "WOHNEN › Miet- & Vermieterunterlagen",
   "umgebung": "handy",
-  "anzahl": 28,
+  "anzahl": 29,
   "elemente": [
    {
     "art": "Knopf",
@@ -23948,7 +22694,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24008,6 +22754,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -24021,7 +22773,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -24113,7 +22865,7 @@
  {
   "ort": "FAHRZEUGE › Fahrzeugpapiere",
   "umgebung": "handy",
-  "anzahl": 28,
+  "anzahl": 29,
   "elemente": [
    {
     "art": "Knopf",
@@ -24123,7 +22875,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24183,6 +22935,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -24196,7 +22954,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -24288,7 +23046,7 @@
  {
   "ort": "KÄUFE & GARANTIEN › Käufe & Rechnungen",
   "umgebung": "handy",
-  "anzahl": 28,
+  "anzahl": 29,
   "elemente": [
    {
     "art": "Knopf",
@@ -24298,7 +23056,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24358,6 +23116,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -24371,7 +23135,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -24463,7 +23227,7 @@
  {
   "ort": "DOKUMENTE › Dokumentenbibliothek",
   "umgebung": "handy",
-  "anzahl": 173,
+  "anzahl": 76,
   "elemente": [
    {
     "art": "Knopf",
@@ -24473,7 +23237,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24533,6 +23297,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -24546,7 +23316,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -24563,297 +23333,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Alle ansehen",
+    "text": "Dokumente durchsuchen erklären",
     "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht Entwurf",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Eigener Bereich",
-    "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Familie & Personen 5",
-    "disabled": false,
-    "cls": "regal-kopf-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 3 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 4 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -24874,30 +23356,6 @@
     "cls": "button primary"
    },
    {
-    "art": "Knopf",
-    "text": "Alle ansehen erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Bereiche Auto & Mobilität Einkäufe, Rechnungen & Garantien Familie & persön",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Personen Ella Lindqvist-Arenberg Fiete Lindqvist-Arenberg Gerlinde Arenberg",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Dokumentarten Arbeit / Rente / Sozialversicherung Fahrzeugunterlage Finanz-",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Auswahlliste",
     "text": "Neueste zuerst Älteste zuerst Titel A–Z Bereich Zuletzt bearbeitet",
     "disabled": false,
@@ -24905,57 +23363,15 @@
    },
    {
     "art": "Knopf",
-    "text": "16 Datensätze anzeigen",
+    "text": "Filter",
     "disabled": false,
-    "cls": "badge neutral library-count-button"
-   },
-   {
-    "art": "Schalter",
-    "text": "Alle Dokumente auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Schalter",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
+    "cls": "library-filter-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf",
+    "text": "Neueste Dokumente zuklappen",
     "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
+    "cls": "klapp-pfeil"
    },
    {
     "art": "Knopf",
@@ -24988,84 +23404,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Kontoauszug_Familienkonto.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Kontoauszug_Familienkonto.pdf",
     "disabled": false,
@@ -25094,12 +23432,6 @@
     "text": "„Kontoauszug_Familienkonto.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Antrag_Teilzeit_Jonna.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -25132,12 +23464,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Gehaltsabrechnung_Jonna.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
@@ -25166,48 +23492,6 @@
     "text": "„Gehaltsabrechnung_Jonna.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Beleg_Brille_Mattis.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -25240,12 +23524,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Impfpass_Ella_Kopie.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
@@ -25276,48 +23554,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Versicherungsschein_Hausrat.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Versicherungsschein_Hausrat.pdf",
     "disabled": false,
@@ -25346,120 +23582,6 @@
     "text": "„Versicherungsschein_Hausrat.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Rechnung_Waschmaschine_Waschwunder_7.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -25493,6 +23615,66 @@
    },
    {
     "art": "Knopf",
+    "text": "Alle aufklappen",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eigener Bereich",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung 3 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Käufe & Garantien 4 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
     "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
     "disabled": false,
     "cls": "seitenleiste-griff"
@@ -25508,7 +23690,7 @@
  {
   "ort": "HILFE › Hilfe & erste Schritte",
   "umgebung": "handy",
-  "anzahl": 268,
+  "anzahl": 267,
   "elemente": [
    {
     "art": "Knopf",
@@ -25518,7 +23700,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -25578,6 +23760,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -25591,7 +23779,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -26802,18 +24990,6 @@
    },
    {
     "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
@@ -27123,7 +25299,7 @@
  {
   "ort": "Menü › Vorgänge",
   "umgebung": "handy",
-  "anzahl": 54,
+  "anzahl": 55,
   "elemente": [
    {
     "art": "Knopf",
@@ -27133,7 +25309,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -27193,6 +25369,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -27206,7 +25388,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -27454,7 +25636,7 @@
  {
   "ort": "Menü › Dokumentenbibliothek",
   "umgebung": "handy",
-  "anzahl": 173,
+  "anzahl": 76,
   "elemente": [
    {
     "art": "Knopf",
@@ -27464,7 +25646,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -27524,6 +25706,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -27537,7 +25725,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -27554,297 +25742,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Alle ansehen",
+    "text": "Dokumente durchsuchen erklären",
     "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung 2025 – Bitte um Belegeinsicht Entwurf",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf neu · 08.12.",
-    "disabled": false,
-    "cls": "neueste-karte"
-   },
-   {
-    "art": "Knopf",
-    "text": "Eigener Bereich",
-    "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Familie & Personen 5",
-    "disabled": false,
-    "cls": "regal-kopf-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf 02.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf 23.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf 03.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf 11.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf 18.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf 08.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf 26.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf 01.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf 04.10.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 3 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf 24.09.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf 06.12.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf 29.11.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 4 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf 21.07.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf 22.05.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 2 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf 07.01.",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Unterpunkt",
-    "disabled": false,
-    "cls": "text-link regal-plus"
-   },
-   {
-    "art": "Knopf",
-    "text": "alle 1 ›",
-    "disabled": false,
-    "cls": "text-link regal-alle"
+    "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
@@ -27865,30 +25765,6 @@
     "cls": "button primary"
    },
    {
-    "art": "Knopf",
-    "text": "Alle ansehen erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Bereiche Auto & Mobilität Einkäufe, Rechnungen & Garantien Familie & persön",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Personen Ella Lindqvist-Arenberg Fiete Lindqvist-Arenberg Gerlinde Arenberg",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Alle Dokumentarten Arbeit / Rente / Sozialversicherung Fahrzeugunterlage Finanz-",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Auswahlliste",
     "text": "Neueste zuerst Älteste zuerst Titel A–Z Bereich Zuletzt bearbeitet",
     "disabled": false,
@@ -27896,57 +25772,15 @@
    },
    {
     "art": "Knopf",
-    "text": "16 Datensätze anzeigen",
+    "text": "Filter",
     "disabled": false,
-    "cls": "badge neutral library-count-button"
-   },
-   {
-    "art": "Schalter",
-    "text": "Alle Dokumente auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Schalter",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
+    "cls": "library-filter-knopf"
    },
    {
     "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf",
+    "text": "Neueste Dokumente zuklappen",
     "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Reparaturauftrag_Schraubenglueck.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
+    "cls": "klapp-pfeil"
    },
    {
     "art": "Knopf",
@@ -27979,84 +25813,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Garantieanfrage_Waschmaschine_Pumpe.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Nebenkostenabrechnung_2025.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Kontoauszug_Familienkonto.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Kontoauszug_Familienkonto.pdf",
     "disabled": false,
@@ -28085,12 +25841,6 @@
     "text": "„Kontoauszug_Familienkonto.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Antrag_Teilzeit_Jonna.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -28123,12 +25873,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Gehaltsabrechnung_Jonna.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
@@ -28157,48 +25901,6 @@
     "text": "„Gehaltsabrechnung_Jonna.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Kaufbeleg_Kinderrad_Flitzer_20.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Beleg_Brille_Mattis.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -28231,12 +25933,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Impfpass_Ella_Kopie.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
@@ -28267,48 +25963,6 @@
     "cls": "icon-button library-zeile-loeschen"
    },
    {
-    "art": "Schalter",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Ummeldung_Buergerbuero_Wolkenhain.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Versicherungsschein_Hausrat.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
     "art": "Knopf",
     "text": "Versicherungsschein_Hausrat.pdf",
     "disabled": false,
@@ -28337,120 +25991,6 @@
     "text": "„Versicherungsschein_Hausrat.pdf“ aus der Akte nehmen",
     "disabled": false,
     "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Uebergabeprotokoll_Wohnung.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Mietvertrag_Pustelblumenweg_7.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Rechnung_Waschmaschine_Waschwunder_7.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ an KI (pseudonymisiert)",
-    "disabled": false,
-    "cls": "icon-button an-ki-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ bearbeiten",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Rechnung_Waschmaschine_Waschwunder_7.pdf“ aus der Akte nehmen",
-    "disabled": false,
-    "cls": "icon-button library-zeile-loeschen"
-   },
-   {
-    "art": "Schalter",
-    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ auswählen",
-    "disabled": false,
-    "cls": ""
    },
    {
     "art": "Knopf",
@@ -28484,6 +26024,66 @@
    },
    {
     "art": "Knopf",
+    "text": "Alle aufklappen",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Eigener Bereich",
+    "disabled": false,
+    "cls": "text-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & persönliche Dokumente 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Finanzen & Konten 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Haus & Wohnung 3 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Käufe & Garantien 4 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Pflege 2 Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge 1 Dokument",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
     "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
     "disabled": false,
     "cls": "seitenleiste-griff"
@@ -28499,7 +26099,7 @@
  {
   "ort": "Menü › Eingang",
   "umgebung": "handy",
-  "anzahl": 104,
+  "anzahl": 47,
   "elemente": [
    {
     "art": "Knopf",
@@ -28509,7 +26109,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -28569,6 +26169,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -28582,7 +26188,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -28761,357 +26367,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Einzelne Unterlage prüfen",
+    "text": "16 Unterlagen in der Akte – zur Bibliothek",
     "disabled": false,
-    "cls": "button primary"
-   },
-   {
-    "art": "Knopf",
-    "text": "Neu laden",
-    "disabled": false,
-    "cls": "button secondary"
-   },
-   {
-    "art": "Knopf",
-    "text": "Lokale Unterlagen erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Abgleich vormerken",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Als eingearbeitet bestätigen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Abgleich vormerken",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Kaufbeleg_Kinderrad_Flitzer_20.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Nebenkostenabrechnung_2025.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Abgleich vormerken",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Ummeldung_Buergerbuero_Wolkenhain.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Uebergabeprotokoll_Wohnung.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Mietvertrag_Pustelblumenweg_7.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Reparaturauftrag_Schraubenglueck.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Abgleich vormerken",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Garantieanfrage_Waschmaschine_Pumpe.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Als eingearbeitet bestätigen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Rechnung_Waschmaschine_Waschwunder_7.pdf",
-    "disabled": false,
-    "cls": "document-title-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ausfüllen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "In Workflow PDF öffnen",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Online-Altbestand erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Knopf",
-    "text": "Sicheren Ablauf erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
+    "cls": "text-link"
    },
    {
     "art": "Knopf",
@@ -29130,7 +26388,7 @@
  {
   "ort": "Menü › Tresor & Backup",
   "umgebung": "handy",
-  "anzahl": 43,
+  "anzahl": 44,
   "elemente": [
    {
     "art": "Knopf",
@@ -29140,7 +26398,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -29200,6 +26458,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -29213,7 +26477,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -29395,7 +26659,7 @@
  {
   "ort": "Menü › Kalender & Fristen",
   "umgebung": "handy",
-  "anzahl": 158,
+  "anzahl": 159,
   "elemente": [
    {
     "art": "Knopf",
@@ -29405,7 +26669,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -29465,6 +26729,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -29478,7 +26748,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -29525,7 +26795,7 @@
    },
    {
     "art": "Knopf",
-    "text": "App-Glocke an · nächste Di., 09:00",
+    "text": "App-Glocke an · nächste Do., 09:00",
     "disabled": false,
     "cls": "button primary glocken-schalter"
    },
@@ -30350,7 +27620,7 @@
  {
   "ort": "Menü › Tagebuch",
   "umgebung": "handy",
-  "anzahl": 55,
+  "anzahl": 56,
   "elemente": [
    {
     "art": "Knopf",
@@ -30360,7 +27630,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -30420,6 +27690,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -30433,7 +27709,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -30687,7 +27963,7 @@
  {
   "ort": "Menü › Hilfe",
   "umgebung": "handy",
-  "anzahl": 268,
+  "anzahl": 267,
   "elemente": [
    {
     "art": "Knopf",
@@ -30697,7 +27973,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -30757,6 +28033,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -30770,7 +28052,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {
@@ -31981,18 +29263,6 @@
    },
    {
     "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
@@ -32302,7 +29572,7 @@
  {
   "ort": "Menü › Einstellungen",
   "umgebung": "handy",
-  "anzahl": 34,
+  "anzahl": 35,
   "elemente": [
    {
     "art": "Knopf",
@@ -32312,7 +29582,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.105",
+    "text": "FAMILIENAKTE Basic Version 2.28.106",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -32372,6 +29642,12 @@
    },
    {
     "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
     "text": "Suche: Diktat starten",
     "disabled": true,
     "cls": "dictation-button "
@@ -32385,7 +29661,7 @@
    {
     "art": "Knopf",
     "text": "Zur nächsten Ansicht",
-    "disabled": true,
+    "disabled": false,
     "cls": ""
    },
    {

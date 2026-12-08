@@ -1,5 +1,5 @@
 // Dokumentenbibliothek, Eingang, Ablage-Dialog, Dokument fotografieren, Vorschau, Statuswechsel.
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, soll, summary, collectErrors, footer } from "./_harness.mjs";
 import { unterlageAblegenUndPruefen } from "./_ablegen.mjs";
 import { windowStub, schliesseDialoge, aufraeumen, bekannt } from "./_stubs.mjs";
 import { probePdf, probePng, probeTxt, probeEml } from "./_dateien.mjs";
@@ -21,24 +21,32 @@ try {
     await page.locator("button", { hasText: "Alle ansehen" }).first().click();
     await page.waitForTimeout(300);
     // 2.28.39: Bibliothek als kompakte Zeilen (Karten wählbar).
-    return (await page.locator(".library-count-button").count()) === 1 && (await page.locator("[data-bibliothek-zeile]").count()) > 5;
+    // Gerätetest 2.28.106: die ganze Liste („n von N Unterlagen“) erst nach „Alle ansehen“.
+    return (await page.locator("[data-bibliothek-anzahl]").count()) === 1 && (await page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").count()) > 5;
   });
   await step("Bibliothek: Suchfeld filtert („Waschmaschine“) und ✕ leert", async () => {
     const feld = page.locator('input[placeholder^="Titel, Dateiname"]');
     await feld.fill("Waschmaschine"); await page.waitForTimeout(300);
-    const n = await page.locator(".library-count-button").innerText().catch(() => "");
+    const n = await page.locator("[data-bibliothek-anzahl]").innerText().catch(() => "");
     await page.locator('button[aria-label="Dokumentensuche löschen"]').click();
     return n.match(/^\d+/) && Number(n.match(/^\d+/)[0]) >= 1 ? `${n}` : false;
   });
   await step("Bibliothek: Filter Lebensbereich / Dokumentart / Sortierung / Zeitraum wirken", async () => {
-    const selects = page.locator("select");
-    const vorher = await page.locator(".library-count-button").innerText();
+    // Gerätetest 2.28.106: Filter hinter „Filter ▸“, Sortierung in der Zeile darüber.
+    await page.locator("[data-bibliothek-alle]").click();
+    await page.locator("[data-bibliothek-sortierung]").selectOption("title");
+    await page.locator("[data-bibliothek-filter-knopf]").click();
+    const selects = page.locator("[data-bibliothek-filter] select");
+    const zahl = () => page.locator("[data-bibliothek-anzahl]").innerText();
+    const vorher = await zahl();
     await selects.nth(0).selectOption({ index: 1 }); await page.waitForTimeout(200);
-    const nachher = await page.locator(".library-count-button").innerText();
+    const nachher = await zahl();
     await selects.nth(2).selectOption({ index: 1 }).catch(() => {});
     await page.locator('input[type="date"]').first().fill("2026-10-01"); await page.waitForTimeout(200);
-    const mitDatum = await page.locator(".library-count-button").innerText();
-    await page.locator("button", { hasText: "Filter zurücksetzen" }).click();
+    const mitDatum = await zahl();
+    await page.locator("[data-filter-aktiv] button", { hasText: "Filter aufheben" }).click();
+    await page.locator("[data-bibliothek-filter-knopf]").click();
+    await page.locator("[data-bibliothek-sortierung]").selectOption("newest");
     return `${vorher} → Bereich: ${nachher} → +Datum: ${mitDatum}`;
   });
   await step("Bibliothek: Zeile „öffnen“ zeigt die Dokumentvorschau (PDF)", async () => {
@@ -122,6 +130,8 @@ try {
     await dialog.locator("button", { hasText: "Geprüft lokal speichern" }).click();
     await page.waitForTimeout(2500);
     await schliesseDialoge(page);
+    if (await page.locator("[data-bibliothek-alle]").count()) await page.locator("[data-bibliothek-alle]").click();
+    await page.waitForTimeout(300);
     return (await page.locator("body").innerText()).includes("Probe_Rechnung.pdf");
   });
   await step("Ablage-Dialog: dieselbe Datei erneut → „Mögliche Dublette“, „Trotzdem übernehmen“ nötig", async () => {
@@ -211,10 +221,12 @@ try {
     await b.click(); await page.waitForTimeout(600);
     return (await page.locator("body").innerText()).includes("geprüft");
   });
-  await step("Eingang: „Neu laden“ ohne Fehler", async () => { await page.locator("button", { hasText: "Neu laden" }).first().click(); await page.waitForTimeout(600); return true; });
-  await step("Eingang: „Einzelne Unterlage prüfen“ öffnet den Ablage-Dialog", async () => {
-    await page.locator("button", { hasText: "Einzelne Unterlage prüfen" }).first().click();
-    await page.waitForSelector("[data-ablegen-auswahl]"); await page.keyboard.press("Escape"); return true;
+  // Gerätetest 2.28.106 Fund 11: „Übernommene Unterlagen“ (mit „Neu laden“ und „Einzelne Unterlage prüfen“) ist weg; die Zeile führt in die Bibliothek.
+  await step("Eingang: Zeile „n Unterlagen in der Akte – zur Bibliothek ›“ öffnet die Bibliothek", async () => {
+    await page.locator("[data-eingang-bibliothek] button").click(); await page.waitForTimeout(500);
+    const ok = /Dokumentenbibliothek/.test(await page.locator("h1").first().innerText());
+    await footer(page, "Eingang");
+    return soll(ok, "nicht in der Bibliothek");
   });
 
   // ---------- Dokument fotografieren ----------
