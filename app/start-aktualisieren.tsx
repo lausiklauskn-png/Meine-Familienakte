@@ -37,15 +37,22 @@ export function akPassen(reihe: HTMLElement) {
     }
     return w;
   };
-  let best: { f: number; w: number[]; st: number } | null = null;
-  for (let f = eng ? 14 : 16; f >= 11; f -= 0.5) {
-    const w = waehle(f); if (!w) continue;
-    const st = w.reduce((a, b) => a + b, 0);
-    if (!best || st < best.st) best = { f, w, st };
-    if (st === 0) break;
-  }
+  const suchen = () => {
+    let best: { f: number; w: number[]; st: number } | null = null;
+    for (let f = eng ? 14 : 16; f >= 11; f -= 0.5) {
+      const w = waehle(f); if (!w) continue;
+      const st = w.reduce((a, b) => a + b, 0);
+      if (!best || st < best.st) best = { f, w, st };
+      if (st === 0) break;
+    }
+    return best;
+  };
+  // Nie unter 11px (Klaus 08.12.): passt selbst das kürzeste Wort nicht, rücken die Kästen dichter (wenig Rand, enge Lücke).
+  delete reihe.dataset.dicht;
+  let best = suchen();
+  if (!best && eng) { reihe.dataset.dicht = ""; best = suchen(); }
   if (best) setzen(best.w, best.f);
-  else { let gesetzt = false; for (let f = 10.5; f >= 9; f -= 0.5) { const w = waehle(f); if (w) { setzen(w, f); gesetzt = true; break; } } if (!gesetzt) setzen(zahl.map((n) => n - 1), 9); }
+  else setzen(zahl.map((n) => n - 1), 11);
   const ems = ks.map((k) => k.querySelector<HTMLElement>(":scope > em")).filter((e): e is HTMLElement => !!e);
   let z = eng ? 22 : 26;
   const groesse = () => ems.forEach((e) => { e.style.fontSize = `${z}px`; });
