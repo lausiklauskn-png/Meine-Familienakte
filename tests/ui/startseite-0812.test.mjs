@@ -77,13 +77,13 @@ try {
     });
   }
 
-  await step("Fund 9 Schrift bei 320px mit 5 Kästen: weiter eine Reihe, alle kleiner, nichts über der Kante", async () => {
+  await step("Fund 9 Schrift bei 320px mit 5 Kästen: weiter eine Reihe, alle kleiner, aber nicht unter 11px (Bausitzung C), nichts über der Kante", async () => {
     await page.evaluate(() => { const reihe = document.querySelector(".ak-reihe"); const k = reihe.querySelector('[data-ak="eingang"]').cloneNode(true);
       k.dataset.ak = "probe5"; reihe.style.gridTemplateColumns = "repeat(5, minmax(0, 1fr))"; reihe.appendChild(k); });
     await page.waitForTimeout(250);
     const m = await messen(page);
     await page.evaluate(() => { document.querySelector('[data-ak="probe5"]')?.remove(); document.querySelector(".ak-reihe").style.gridTemplateColumns = "repeat(4, minmax(0, 1fr))"; });
-    return soll(m.zahl === 5 && passt(m), m) && `Titel ${m.titelPx[0]}px „${m.titel.join(" · ")}“ · Zahl ${m.zahlPx[0]}px`;
+    return soll(m.zahl === 5 && passt(m) && m.titelPx[0] >= 11, m) && `Titel ${m.titelPx[0]}px „${m.titel.join(" · ")}“ · Zahl ${m.zahlPx[0]}px`;
   });
 
   await step("Gegenprobe: ohne Messung (alle Titel volle Wörter, 16px, Zahl 26px) läuft die Schrift bei 320px über", async () => {

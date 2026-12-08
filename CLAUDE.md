@@ -17,6 +17,19 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
+**Fassung 2.28.107 (08.12.2026, Gerätetest 2.28.106: Bausitzungen A „Startseite“ #325, B „Bibliothek“ #326, C „Rahmen“; Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md`; **nicht ausgegeben** – Ausgabe macht die Hauptsitzung):**
+Fassung gesetzt in `package.json`, `package-lock.json`, `windows/package*.json`, `Cargo.toml`, `tauri.conf.json`, `android/app/build.gradle`; Zeile oben in `lib/fassungen.ts` (A+B+C), Kommentar in `lib/app-stand.ts`
+(`windows/src-tauri/Cargo.lock` steht seit 2.28.97 unverändert – wie bisher nicht nachgezogen).
+**Bausitzung C „Rahmen“ (Fund 4):** neue UI-Probe `rahmen-ueberlauf` (15): Demo, Startseite (auch „Termine & Fristen“ und „Eingang“ aufgeklappt), Menü offen, Bibliothek (+ „Alle ansehen“), Eingang,
+Kalender & Fristen, Vorgänge, Tresor & Backup, Einstellungen, Hilfe je bei 320/380/640/1000/1280px; misst JEDES sichtbare Textelement: Seite schiebt seitlich · Text über die Kante seines Kastens ·
+abgeschnitten ohne „…“ (gewolltes Scrollen `overflow-x: auto/scroll`, „…“-Kürzung und versteckte Texte ausgenommen; `data-rahmen-frei` nimmt eine Stelle bewusst aus) · Wort mitten im Wort umgebrochen
+(Wörter mit `-/_.@:` ausgenommen) · harter Zeilenwechsel im Text. `RAHMEN_BERICHT=1` listet alle Funde. Behoben (nur CSS, Block „Fund 4“ am Ende von `app/globals.css`): Ende flacher Zeilen
+(`.flach-e`) bekommt „…“ statt abgeschnitten zu werden (Fristenliste, Startkasten „Termine“), „Lebensbereiche“ brach bei 320px im Wort (Auswahl rückt in neue Zeile), Eingang-Zeile „n Unterlagen in der Akte –
+zur Bibliothek“ ging über den Rand, Vorgänge › Zuordnungen: lange Dateinamen sprengten die Karte (`minmax(0,1fr)`, `min-width: 0`). Gegenprobe in der Probe: altes CSS an Vorgänge (4 Funde) und Kalender (2 Funde) → rot, ohne → 0.
+**Nachbesserung A:** `akPassen` geht nie unter 11px; passt selbst das kürzeste Wort nicht, rücken die Kästen dichter (`.ak-reihe[data-dicht]`: Rand 2px, Lücke 2px) – 5 Kästen bei 320px jetzt 11,5px statt 9px
+(`startseite-0812` 13, Schritt verlangt ≥ 11px; alter Stand gab 9px). **Aus B „Titel mit Zeilenwechsel“:** nicht nachgestellt – ein Titel mit „\n“ erscheint in Startseite und Bibliothek einzeilig (`anfangEnde` glättet);
+die Rahmen-Probe meldet künftig jeden sichtbaren harten Zeilenwechsel. Am Gerät ungeprüft.
+
 **Bausitzung B „Bibliothek“ (08.12.2026, Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md` Funde 3, 5, 6, 10, 11 + „Entschieden: Bibliothek“, Vorlage
 `docs/vorschau/bibliothek-2026-12-08.html`; Fassung nicht erhöht, nicht veröffentlicht – geht in 2.28.107):** Bibliothek wieder wie 2.28.105: Kasten „Dokumente durchsuchen“
 (`[data-bibliothek-suche]`) mit Zeile Sortierung + „Filter ▸“ (Bereich, Person, Art, Von, Bis), „Neueste Dokumente“ als Zeilen (zuklappbar), „Dokumentbereiche“ als Kacheln

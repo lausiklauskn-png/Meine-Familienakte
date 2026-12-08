@@ -3935,3 +3935,21 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 }
 .eingang-zur-bibliothek { margin: 4px 0 18px; }
 .eingang-zur-bibliothek .text-link { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+
+/* Fund 4 „Rahmen überall“ (Gerätetest 2.28.106, Bausitzung C): bei jeder Breite bleibt Schrift im Rahmen. Probe tests/ui/rahmen-ueberlauf.test.mjs. */
+/* Ende einer flachen Zeile („… melden“): erst kürzt der Anfang, reicht das nicht, bekommt auch das Ende „…“ statt abgeschnitten zu werden. */
+.flach-e { flex: 0 0.0001 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fz-kopf .mk-text > strong { text-overflow: ellipsis; white-space: nowrap; }
+/* „Lebensbereiche 5 [A–Z]“: die Auswahl rückt in eine neue Zeile, das Wort bricht nie. */
+.start-bereiche-kopf { flex-wrap: wrap; row-gap: 4px; overflow-wrap: normal; word-break: normal; }
+.start-bereiche-kopf .bsort { min-width: 0; max-width: 100%; }
+/* Eingang-Seite: „16 Unterlagen in der Akte – zur Bibliothek ›“ bricht an Wortgrenzen um. */
+.eingang-zur-bibliothek .text-link { white-space: normal; overflow-wrap: normal; }
+/* Vorgänge › Zuordnungen prüfen: lange Dateinamen brechen um statt die Karte zu sprengen. */
+.context-review-list > article > div { min-width: 0; }
+.context-review-list > article strong { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .context-review-list > article { grid-template-columns: minmax(0, 1fr); } .context-review-list > article .button-row { flex-wrap: wrap; } }
+/* Startkästen sehr schmal (z. B. 5 Kästen am 320px-Handy): dichter statt kleiner als 11px (akPassen setzt data-dicht). */
+.ak-reihe[data-eng][data-dicht] { gap: 2px; }
+.ak-reihe[data-eng][data-dicht] > .ak-z { padding: 6px 2px; }
+.ak-reihe[data-eng][data-dicht] > .ak-z > b { letter-spacing: -.02em; }
