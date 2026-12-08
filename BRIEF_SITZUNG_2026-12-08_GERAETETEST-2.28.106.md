@@ -62,11 +62,21 @@ kein doppelter Weg. **Stand: Sammlung, Klaus bringt noch Punkte.** Gebaut wird e
    solange es läuft. Vorsicht: in der PWA gibt es schon ⟳ für „neue Fassung laden“ (`PwaAktualisieren`) – nicht zwei gleiche Zeichen
    mit verschiedener Bedeutung; Bausitzung legt fest, welches Zeichen was heißt. Probe + Gegenprobe.
 
+9. **Startseite: nur 4 Kästen im Aktenschrank, in einer Reihe (Klaus 08.12., Bild alt 2.28.104 gegen neu 2.28.106).** Wie in 2.28.104:
+   **Termine & Fristen · E-Mails · Eingang · Unterlagen.** „Neue Unterlagen“ und „Neu in der Akte“ sind für Klaus dasselbe → beide fallen
+   weg, an ihre Stelle kommt wieder EIN Kasten **„Eingang“**. Heute (2.28.106) stehen 5 Kästen, der fünfte bricht am Tablet in eine
+   zweite Zeile um. Was „Neue Unterlagen“ zählte (wartende Eingänge, Übergaben im Tresor, erkannte Fristen zum Bestätigen,
+   `neueUnterlagenZaehlen`), zählt jetzt „Eingang“; der Tipp führt in den Eingang. Damit entfällt auch die Zählung „… und 48 weitere“
+   (Fund 2) in ihrer heutigen Form. Die vier Kästen bleiben in jeder Breite in einer Reihe (Fund 4).
+   *Nebenbei im alten Bild (2.28.104):* rote Meldung „Fehlgeschlagen: Kalender holen: Das Register wurde zwischenzeitlich … geändert
+   (Stand 93 statt 92)“ – Kalender-Holen und ein anderer Schreibvorgang kamen sich in die Quere. Bausitzung A prüft, ob das in 2.28.106
+   noch auftreten kann (`beiKonfliktErneut` deckt das Holen evtl. nicht ab).
+
 ## Vorschlag Bausitzungen (nach „los“)
 
 - **A „Startseite“ (Funde 1, 2, Startseiten-Teil von 4):** „Neu in der Akte“ zählt und zeigt nur, was es sagt (Vorschlag: je Sache
   eine Zeile, Dokumente und Einträge getrennt benannt; Verweis passend). Jeder Tipp öffnet genau den Eintrag, auch Geschütztes
-  (Gesundheit mit Kennung, nach Freigabe). Probe + Gegenprobe. Dazu Fund 7 (Abholen aus dem Tresor unabhängig von der Mail-Wahl) und Fund 8 (Kalender synchron, Knopf ⟳ oben).
+  (Gesundheit mit Kennung, nach Freigabe). Probe + Gegenprobe. Dazu Fund 7 (Abholen aus dem Tresor unabhängig von der Mail-Wahl) und Fund 8 (Kalender synchron, Knopf ⟳ oben) und Fund 9 (4 Kästen, „Eingang“).
 - **B „Bibliothek“ (Funde 3, 5, 6, Bibliotheks-Teil von 4):** Neueste umbenennen, Kärtchen im Rahmen; Suche, Filter, Bestand ein Kasten;
   eine Suche je Seite. Probe + Gegenprobe.
 - **C „Rahmen“ (Fund 4, ganze App):** eine UI-Probe, die bei mehreren Breiten (Handy, Tablet hoch/quer, halbes Fenster, DeX)
