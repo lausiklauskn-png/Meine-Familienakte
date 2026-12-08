@@ -85,6 +85,12 @@ eigene Kästen. **Oben „In der Familienakte suchen“ bleibt** (Klaus); am Han
 Unterschied der zwei Suchen (für Hilfe/ⓘ): oben = ganze Akte (Orte, Personen, Termine, Fristen, Notizen, Vorgänge, Unterlagen, dazu
 Bedeutungssuche), ersetzt die Seite durch Treffer; unten = filtert nur die Unterlagen dieser Seite an Ort und Stelle.
 
+**Klaus 08.12.: In der Bibliothek muss JEDE Unterlage der Akte stehen, nichts darf fehlen.** Die zwei Suchen unterscheiden sich nur darin,
+dass oben auch Nicht-Unterlagen (Termine, Personen …) gefunden werden – nicht in der Menge der Unterlagen. Nicht in der Bibliothek sind nur:
+was noch im Eingang wartet (noch nicht abgelegt) und was „aus der Akte genommen“ wurde (Aussortiert, zurückholbar). Probe: Zahl im Kasten
+„Unterlagen“ = Zahl „Alle ansehen“ in der Bibliothek = Unterlagen-Treffer der Suche oben (mit Beispieldaten, auch mit Unterlagen aus dem
+Pro-Tresor und aus Mails); Gegenprobe.
+
 ## Vorschlag Bausitzungen (nach „los“)
 
 - **A „Startseite“ (Funde 1, 2, Startseiten-Teil von 4):** „Neu in der Akte“ zählt und zeigt nur, was es sagt (Vorschlag: je Sache
