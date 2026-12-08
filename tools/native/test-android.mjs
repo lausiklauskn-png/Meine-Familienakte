@@ -43,6 +43,17 @@ check("Freigaben: jede Rückgabe einer Ordnerfreigabe prüft vorher Freigaben.in
 check("Freigaben: Tresor gibt nur über Freigaben zurück und schont vorher Freigegebenes; gemerkte Ordner werden eingetragen",
   read(`${javaOrdner}/FamilienakteTresorPlugin.java`).includes("Freigaben.freigebenWennFrei(") && read(`${javaOrdner}/FamilienakteTresorPlugin.java`).includes("schonFreigegeben.contains(uri)")
   && (read(`${javaOrdner}/FamilienakteOrdnerPlugin.java`).match(/Freigaben\.merken\(/g) || []).length >= 2);
+// S11 Punkt 4 (Vorbild Private Akte PaTresor.orte → akte-hallo.orte): ProVault ist in der Akte nicht angemeldet, „orteMelden“ aus Private Brain
+// liefe ins Leere. Die Akte liefert ihre Orte selbst (Tresor, Modellablage, gemerkte Ordner, dauerhafte Freigaben), trägt sie in FremdeOrte ein
+// und schickt sie mit akte-hallo; die Methode gibt selbst nichts zurück.
+{
+  const t = read(`${javaOrdner}/FamilienakteTresorPlugin.java`);
+  const orte = (t.match(/public void orte\(PluginCall call\) \{[\s\S]*?\n {4}\}/) || [""])[0];
+  check("Orte: FamilienakteTresor.orte meldet Tresor, Modellablage, gemerkte Ordner und Freigaben an FremdeOrte und an akte-hallo (ohne Rückgabe)",
+    orte.includes('prefs().getString("uri"') && orte.includes("Freigaben.genutzt(getContext(), null)") && orte.includes("getPersistedUriPermissions()")
+    && orte.includes('FremdeOrte.melden(getContext(), "familienakte"') && !orte.includes("releasePersistableUriPermission")
+    && read("app/pro-tresor.ts").includes("p.orte()") && read("app/health-portal.tsx").includes("akteFreigabeOrte()"));
+}
 const kalJava = read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteKalenderPlugin.java");
 check("Kalender: Plugin FamilienakteKalender registriert, Rechte READ/WRITE_CALENDAR im Manifest und erst beim Verbinden erfragt", main.includes("registerPlugin(FamilienakteKalenderPlugin.class)") && kalJava.includes('name = "FamilienakteKalender"') && manifest.includes("android.permission.READ_CALENDAR") && manifest.includes("android.permission.WRITE_CALENDAR") && kalJava.includes('requestPermissionForAlias("kalender"'));
 check("Kalender: nur eigene Einträge über ihre Nummer, Erinnerungen über Reminders, keine Abfrage fremder Termine", kalJava.includes("CalendarContract.Reminders.CONTENT_URI") && kalJava.includes("withAppendedId(CalendarContract.Events.CONTENT_URI") && !/query\(CalendarContract\.Events\.CONTENT_URI/.test(kalJava));

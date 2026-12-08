@@ -43,8 +43,8 @@ import { buildPortalSearchResults, groupSearchResults, orteSuchen, SEARCH_AREA_G
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { inMailAppOeffnen } from "./mail-wege";
-import { MAIL_OEFFNEN, PostfachRahmen, annahmeBereicheSetzen, postfachDa, type AnnahmeZusatz, type PostfachEntwurf } from "./postfach";
-import type { MailHerkunft } from "../lib/akte-annahme";
+import { MAIL_OEFFNEN, mailOeffnen, PostfachRahmen, annahmeBereicheSetzen, postfachDa, type AnnahmeZusatz, type PostfachEntwurf } from "./postfach";
+import { herkunftSatz, mailHerkunftNachtragen, rueckwegMoeglich, type MailHerkunft } from "../lib/akte-annahme";
 import { proUebergabeAnnehmen } from "./pro-uebergabe";
 import { uebergabeVorschlaege, type UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import type { KiAblage } from "../lib/ki-sortieren-eingang";
@@ -79,10 +79,10 @@ import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteTitelNachtragen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelNachtragen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
-import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten } from "./file-viewer";
+import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
 import { dateiTeilen, dateiOeffnenNativ, teilenText } from "./teilen";
 import { dateiDrucken, druckerEinrichten, druckerEinrichtenMoeglich, DRUCKER_HILFE } from "./drucken";
 import { lazy, Suspense } from "react";
@@ -721,9 +721,10 @@ function HealthPortalContent() {
   useEffect(() => {
     const bereiche = [...FAWOGA_LIFE_AREAS, ...buildStoredPersonalLifeAreas(localDocuments).map((b) => b.name)];
     annahmeBereicheSetzen(bereiche);
-    // Android-Ordnerfreigaben der Akte (zweiter Ort, gemerkte Laufwerke): Private Brain gibt sie dann nie zurück.
-    void Promise.all([import("./zweiter-ort").then((m) => m.zweiterOrtLesen()).catch(() => null), import("./laufwerk").then((m) => m.gemerkteLaufwerke()).catch(() => [])])
-      .then(([z, l]) => annahmeBereicheSetzen(bereiche, [z?.ort, ...l.map((x) => x.ort)].filter((o): o is string => typeof o === "string")));
+    // Android-Ordnerfreigaben der Akte (Pro-Tresor, Modellablage, zweiter Ort, gemerkte Laufwerke, Eingang): Private Brain gibt sie dann nie
+    // zurück. Die Hülle meldet sie zugleich selbst in FremdeOrte, weil ProVault.orteMelden in der Akte nicht angemeldet ist.
+    void Promise.all([import("./zweiter-ort").then((m) => m.zweiterOrtLesen()).catch(() => null), import("./laufwerk").then((m) => m.gemerkteLaufwerke()).catch(() => []), import("./pro-tresor").then((m) => m.akteFreigabeOrte()).catch(() => [])])
+      .then(([z, l, n]) => annahmeBereicheSetzen(bereiche, [...n, z?.ort, ...l.map((x) => x.ort)].filter((o): o is string => typeof o === "string")));
   }, [localDocuments]);
   const [familyRecords, setFamilyRecords] = useState<FamilyRecordUnion[]>([]);
   const [familyRelations, setFamilyRelations] = useState<FamilyRelation[]>([]);
@@ -1096,6 +1097,18 @@ function HealthPortalContent() {
     titelNachgetragen.current = true;
     if (liste.length) void dokumenteTitelNachtragen(vaultHandle, liste).then((n) => n ? refreshLocal(vaultHandle) : undefined).catch(() => undefined);
   }, [vaultHandle, eingangBestand, centralIntakeQueue, localDocuments]);
+  // S12: Rückweg zur Mail an der Unterlage – aus dem übernommenen Eingang (Private Brain Pro, `herkunft`) und einmal aus einem sicheren
+  // Anker in alten Notizen. Läuft nach jedem Ablegen; was eine Herkunft hat, wird nie überschrieben (kein zweites Schreiben).
+  const herkunftLaeuft = useRef(false), herkunftVersucht = useRef(new Set<string>());
+  useEffect(() => {
+    if (herkunftLaeuft.current || !vaultHandle || demoActive() || !localDocuments.length) return;
+    const liste = mailHerkunftNachtragen(centralIntakeQueue, localDocuments).filter((e) => !herkunftVersucht.current.has(e.id));
+    if (!liste.length) return;
+    liste.forEach((e) => herkunftVersucht.current.add(e.id)); herkunftLaeuft.current = true;
+    void dokumenteMailHerkunftSetzen(vaultHandle, liste).then((n) => n ? refreshLocal(vaultHandle) : undefined).catch(() => undefined).finally(() => { herkunftLaeuft.current = false; });
+  }, [vaultHandle, centralIntakeQueue, localDocuments]);
+  const mailHerkunft = useMemo(() => new Map(localDocuments.filter((d) => d.mailHerkunft).map((d) => [d.id, d.mailHerkunft!] as const)), [localDocuments]);
+  useEffect(() => { vorschauHerkunftSetzen((id) => mailHerkunft.get(id) || null); return () => vorschauHerkunftSetzen(null); }, [mailHerkunft]);
   // 12b/12c: Fingerabdruck-Liste dieses Geräts im Fach „familienakte“ des Pro-Tresors (nur, wenn er offen ist).
   const fingerabdruckQuelle = useMemo(() => { const bsp = beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }); return localDocuments.filter((d) => !d.aussortiert && !bsp.has(d.id)).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes })); }, [localDocuments, familyRecords, familyRelations]);
   useFingerabdruckListe(proDestination?.ready ? proDestination.id : null, fingerabdruckQuelle);
@@ -2120,7 +2133,7 @@ function HealthPortalContent() {
             ...familyRecords.filter((r) => r.recordType === "event" && (r.data as Record<string, unknown>).entryKind === "correspondence" && (r.data as Record<string, unknown>).correspondenceStatus === "Entwurf").map((r): InArbeit => ({ id: r.id, titel: String((r.data as Record<string, unknown>).subject || "Schreiben"), marke: "Entwurf", art: "entwurf", onOpen: () => go("correspondence") }))]}
           onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onDrucken={druckeDokument} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
           fillStates={fillStates} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onOpenDocument={openDocument} onGo={go} onUpload={openLocalUpload} onUnlink={unlinkContext} onChange={changeContextLink}
-          lokaleIds={new Set(localDocuments.filter((d) => !d.aussortiert).map((d) => d.id))} aussortiert={localDocuments.filter((d) => d.aussortiert)}
+          mails={mailHerkunft} lokaleIds={new Set(localDocuments.filter((d) => !d.aussortiert).map((d) => d.id))} aussortiert={localDocuments.filter((d) => d.aussortiert)}
           bereichsWahl={[...new Set([...categories, ...localDocuments.map((d) => d.category)])].sort((a, b) => a.localeCompare(b, "de"))}
           sammel={vaultHandle ? {
             aussortieren: async (ids) => { const r = await dokumenteAussortieren(vaultHandle, ids); await refreshLocal(vaultHandle); return r; },
@@ -4342,8 +4355,10 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
   return <FileText aria-hidden="true"/>;
 }
 
-function DocumentLibraryCard({ item, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
+function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
+  /** S12: kam aus einer Mail (Private Brain Pro) – Satz und „Mail öffnen ›“. */
+  mail?: MailHerkunft;
   /** Stufe H: Datei an eine andere App geben (Mail, Messenger, Dateien); nicht bei geschützten Gesundheitsunterlagen. */
   onTeilen?: () => Promise<void>;
   onDrucken?: () => Promise<void>;
@@ -4370,6 +4385,7 @@ function DocumentLibraryCard({ item, fill, onFill, onWfpdf, onPro, onUebergabe, 
       {item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname>Datei: {item.source.dateiname}</small>}
       <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button></div>
       <p>{item.description}</p>
+      {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
       {onPro && <ProDokumentKnopf onUebernehmen={onPro}/>}
       {onTeilen && !item.protectedHealth && <TeilenKnopf onTeilen={onTeilen}/>}
@@ -4380,6 +4396,11 @@ function DocumentLibraryCard({ item, fill, onFill, onWfpdf, onPro, onUebergabe, 
     </div>
     <button className="library-card-open" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight/></button>
   </article>;
+}
+
+/** S12: „aus Mail von …“ an der Unterlage; „Mail öffnen ›“ nur, wo es das Postfach gibt und der Rückweg vollständig ist. */
+function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
+  return <p className="queue-herkunft" data-dokument-herkunft={id}>{herkunftSatz(mail)}{mail.betreff ? ` · „${mail.betreff}“` : ""}{rueckwegMoeglich(mail) && postfachDa() && <> · <button type="button" className="text-link" onClick={() => mailOeffnen(mail)} data-dokument-mail-oeffnen={id}>Mail öffnen ›</button></>}</p>;
 }
 
 /** S3: „Drucken“ an der Unterlage – öffnet den Druckdialog des Systems; gedruckt wird erst dort nach deiner Bestätigung. */
@@ -4429,7 +4450,8 @@ function aussortierText(r: AussortierErgebnis, zurueck: boolean) {
   ].filter(Boolean).join(" ");
 }
 
-function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", inArbeit = [], navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onKi, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel }: {
+function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", inArbeit = [], navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onKi, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel }: {
+  mails?: Map<string, MailHerkunft>;
   navigation: PortalNavigation;
   /** Plan HS 07.12.2026 (S1 Teil B): Filter aus Regal/Unterpunkt/Menü und „Neueste / gerade in Arbeit“. */
   initialArt?: string;
@@ -4543,7 +4565,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} karte={card(item)}/>;
   // 2.28.97 (Klaus 03.12.): nur noch Zeilen wie in der Privaten Akte – die Kartenansicht ist weg; das Auge klappt die Angaben auf.
   const liste = (eintraege: DocumentLibraryItem[], mitWahl = false) => <section className="library-zeilen" data-bibliothek-ansicht="zeilen">{eintraege.map((item) => zeile(item, mitWahl))}</section>;
-  const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
+  const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Kalender und Vorgänge."/>
     {initialFocusId && !selected && <section className="card library-fehlt" data-bibliothek-fehlt>{fokusAussortiert ? <><strong>„{visibleDocumentTitle(fokusAussortiert)}“ ist aus der Akte genommen.</strong><p>Es steht unten unter „Aussortiert“ und lässt sich dort zurückholen.</p><button type="button" className="button secondary" onClick={() => document.getElementById("aussortiert")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Zu „Aussortiert“</button></> : <><strong>Dieses Dokument ist nicht in der Akte.</strong><p>{items.length ? "Der Eingang hatte es übernommen, in der Bibliothek steht es nicht (mehr) – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. Im Eingang lässt es sich neu ablegen oder die Zeile löschen." : "Die Akte zeigt gerade keine Dokumente – ist der Tresor verbunden und entsperrt?"}</p></>}</section>}
     {selected && <section className="library-selected" data-bibliothek-treffer={selected.id}><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}

@@ -92,4 +92,27 @@ gruen("Zustand in einer Zeile");
   assert.equal(z.fehlschlagText({ nichtErreichbar: true, grund: "x" }), "ist nicht erreichbar");
   gruen("Fehlschlag nennt immer den Grund (oder sagt, dass keiner da ist)");
 }
+{
+  // S11 Punkt 2 (Klaus 07.12.2026, Vorbild Private Akte 0.9.39 `letzteLesen`): ein „nicht erreichbar“ aus einer Fassung vor 2.28.102 hat nur den
+  // Satz, keine Marke. Nach dem Update stand es rot da; jetzt ruhiger Hinweis, solange die letzte gelungene Sicherung jünger als 7 Tage ist.
+  const J = Date.parse("2026-12-07T12:00:00");
+  const alt = { zeit: "2026-12-07T09:00:00", ordner: "", ok: false, fingerabdruck: "f", grund: "„SSD“ ist gerade nicht erreichbar (Stick, SD-Karte oder Netz nicht da, oder die Freigabe fehlt). Die Sicherung auf dem Gerät läuft trotzdem." };
+  const gelungen = { zeit: "2026-12-05T10:00:00", ordner: "x", ok: true, fingerabdruck: "f" };
+  assert.equal(z.letzteLesen(alt).nichtErreichbar, true);
+  const a2 = z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: alt, letzteGelungen: gelungen, jetzt: J });
+  assert.equal(a2.stufe, "hinweis"); assert.match(a2.satz, /nicht eingesteckt/);
+  // Gegenprobe: ein echter Fehler ohne „nicht erreichbar“ bleibt rot; Gelungenes und null bleiben unverändert.
+  const echt = { ...alt, grund: "kam beim Zurücklesen nicht unverändert an" };
+  assert.equal(z.letzteLesen(echt).nichtErreichbar, undefined);
+  assert.equal(z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: echt, letzteGelungen: gelungen, jetzt: J }).stufe, "rot");
+  assert.equal(z.letzteLesen(null), null); assert.equal(z.letzteLesen(gelungen), gelungen);
+  gruen("Alter Fehlschlag „nicht erreichbar“ ohne Marke: ruhiger Hinweis statt Rot; echter Fehler bleibt rot");
+}
+{
+  // S11 Punkt 3 (Vorbild Private Akte 0.9.39 `istBackupOrdner`): kein Backup im Backup.
+  for (const n2 of ["Familienakte_Vollsicherung_2026-12-03T10-00-00Z_verschluesselt", "familienakte_vollsicherung_x", "Privatakte_Backup_2026-12-03_1012"]) assert.ok(z.istBackupName(n2), n2);
+  for (const n2 of ["Familienakte_Backup", "SSD", "Private-Akte-Backup", "Sicherungen", "Familienakte"]) assert.ok(!z.istBackupName(n2), n2);
+  assert.match(z.BACKUP_IM_BACKUP("Familienakte_Vollsicherung_1"), /selbst ein Backup.*Speicher wählen/);
+  gruen("Backup-Ordner am Namen erkannt (Vollsicherung, Backup der Privaten Akte); der feste Ordner und ein Speicher sind keiner");
+}
 console.log(`\n${n} Gruppen grün.`);

@@ -123,6 +123,22 @@ public class FamilienakteTresorPlugin extends Plugin {
             dialog(call, uri, "", null);
         });
     }
+    /** Ordnerfreigaben, die die Akte hält (Vorbild Private Akte 0.9.37 PaTresorPlugin.orte): Pro-Tresor, Modellablage, jeder gemerkte
+     *  Ordner (Backup, zweiter Ort, Festplatte, Eingang) und jede weitere dauerhafte Freigabe. Gehen mit „akte-hallo“ an Private Brain im
+     *  Rahmen; weil dessen ProVault in der Akte nicht angemeldet ist (orteMelden liefe ins Leere), trägt die Akte sie hier selbst in
+     *  FremdeOrte ein – Private-Brain-Teile der Hülle geben sie dann nie zurück. Nur lesend; gibt selbst nichts zurück. */
+    @PluginMethod public void orte(PluginCall call) {
+        java.util.LinkedHashSet<String> alle = new java.util.LinkedHashSet<>();
+        alle.add(prefs().getString("uri", ""));
+        alle.addAll(Freigaben.genutzt(getContext(), null));
+        try { for (android.content.UriPermission p : getContext().getContentResolver().getPersistedUriPermissions()) alle.add(p.getUri().toString()); }
+        catch (Exception e) { /* dann nur die gemerkten */ }
+        alle.remove("");
+        try { de.familyprojekt.privatebrain.pro.FremdeOrte.melden(getContext(), "familienakte", alle); } catch (Exception e) { /* Anzeige geht trotzdem */ }
+        JSArray orte = new JSArray(); for (String o : alle) orte.put(o);
+        call.resolve(new JSObject().put("orte", orte));
+    }
+
     @PluginMethod public void entsperren(PluginCall call) {
         dialog(call, prefs().getString("uri", ""), pfad(), prefs().getString("id", ""));
     }

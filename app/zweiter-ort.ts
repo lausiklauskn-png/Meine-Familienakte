@@ -5,7 +5,7 @@
  *  Danach von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und auf Knopf. Jede Sicherung ist eine gewöhnliche
  *  Backup mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) bleiben zwei. Schlüssel und Ort merkt sich nur dieses Gerät. */
-import { BEHALTEN, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, gleicherDatentraeger, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
+import { BACKUP_IM_BACKUP, BEHALTEN, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungNachpruefen, writeFullFamilyBackup } from "./local-vault";
 import { NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
@@ -18,6 +18,14 @@ import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
 
 /** Sicherung einfach (Klaus 04.12.2026): ein Backup gehört auf einen anderen Datenträger als die Akte. */
 export class GleicherSpeicher extends Error { constructor() { super(GLEICHER_SPEICHER); this.name = "GleicherSpeicher"; } }
+/** Kein Backup im Backup (Vorbild Private Akte 0.9.39): der gewählte Ordner ist selbst eine Sicherung. */
+export class BackupImBackup extends Error { constructor(name: string) { super(BACKUP_IM_BACKUP(name)); this.name = "BackupImBackup"; } }
+async function hatDatei(o: FileSystemDirectoryHandle, name: string) { try { await o.getFileHandle(name); return true; } catch { return false; } }
+/** Ist der gewählte Ordner selbst ein Backup? Am Namen (Vollsicherung der Familienakte, Backup der Privaten Akte) oder an der Kennungsdatei
+ *  einer selbsttätigen Sicherung darin. „Familienakte_Backup“ ist der feste Speicherplatz und zählt nicht. */
+export async function istBackupOrdner(o: FileSystemDirectoryHandle): Promise<boolean> {
+  return istBackupName(o.name) || hatDatei(o, MARKE_DATEI);
+}
 async function proTresorOrt(): Promise<string | null> { try { return proTresorVerfuegbar() ? (await proTresor.zustand()).ort || null : null; } catch { return null; } }
 
 export type Modus = "sichern" | "synchron";
@@ -37,7 +45,11 @@ const SCHLUESSEL = "zweiter-ort-einstellung";
 let sitzungsHandle: FileSystemDirectoryHandle | null = null;
 const HANDLE = "zweiter-ort";
 
-export const zweiterOrtLesen = async (): Promise<ZweiterOrt | null> => (await laufwerkTx<ZweiterOrt | undefined>("handles", "readonly", (s) => s.get(SCHLUESSEL)).catch(() => undefined)) || null;
+/** Liest die Einrichtung; ein „nicht erreichbar“ aus einer älteren Fassung bekommt dabei seine Marke (ruhiger Hinweis statt Rot, `letzteLesen`). */
+export const zweiterOrtLesen = async (): Promise<ZweiterOrt | null> => {
+  const z = (await laufwerkTx<ZweiterOrt | undefined>("handles", "readonly", (s) => s.get(SCHLUESSEL)).catch(() => undefined)) || null;
+  return z ? { ...z, letzte: letzteLesen(z.letzte) } : null;
+};
 const merken = (z: ZweiterOrt) => laufwerkTx("handles", "readwrite", (s) => s.put(z, SCHLUESSEL));
 
 /** Was dieses Gerät kann – ein Satz statt eines toten Knopfs (Punkt 2). */
@@ -64,6 +76,7 @@ export async function ortWaehlen(): Promise<FileSystemDirectoryHandle> {
 export async function zweiterOrtEinrichten(a: { handle: FileSystemDirectoryHandle; verschluesselt: boolean; passwort: string | null; modus: Modus; appVersion: string }): Promise<{ ort: ZweiterOrt; notfall: string | null; synchronHinweis: string }> {
   if (demoActive()) throw new Error("In der Demo gibt es keinen zweiten Ort. Bitte zuerst die Demo verlassen.");
   if ((a.verschluesselt || a.modus === "synchron") && !a.passwort) throw new Error("Für eine verschlüsselte Sicherung braucht es ein Passwort.");
+  if (await istBackupOrdner(a.handle)) throw new BackupImBackup(a.handle.name);
   const alt = await zweiterOrtLesen();
   const kennung = alt?.kennung || crypto.randomUUID();
   let kopf: SicherungsKopf | null = null, schluessel: string | null = null, notfall: string | null = null;
@@ -84,6 +97,27 @@ export async function zweiterOrtEinrichten(a: { handle: FileSystemDirectoryHandl
   if (alt?.laufwerkKennung && alt.laufwerkKennung !== z.laufwerkKennung) await laufwerkVergessen(alt.laufwerkKennung).catch(() => undefined);
   await merken(z);
   return { ort: z, notfall, synchronHinweis };
+}
+
+/** „Anderen Speicher wählen“ (Klaus 07.12.2026: verlangte ein neues Passwort und ein neues Notfallblatt; Vorbild Private Akte 0.9.39
+ *  `kopie.umziehen`): nur der Ort wechselt. Kennung, Kopf der Sicherung und gemerkter Schlüssel bleiben – also dasselbe Passwort und
+ *  derselbe Notfallschlüssel. Dieselben Prüfungen wie beim Einrichten (kein Backup im Backup, kein Pro-Tresor, nicht derselbe Datenträger).
+ *  Ohne gemerkten Schlüssel, lesbar oder „Synchron halten“: null – dann wie bisher mit neuem Passwort einrichten. Danach sichert die Karte sofort. */
+export const umziehbar = (z: ZweiterOrt | null) => Boolean(z && z.verschluesselt && z.kopf && z.schluessel && z.modus === "sichern");
+export async function zweiterOrtUmziehen(handle: FileSystemDirectoryHandle): Promise<ZweiterOrt | null> {
+  if (demoActive()) throw new Error("In der Demo gibt es keinen zweiten Ort. Bitte zuerst die Demo verlassen.");
+  const z = await zweiterOrtLesen();
+  if (!z || !umziehbar(z)) return null;
+  if (await istBackupOrdner(handle)) throw new BackupImBackup(handle.name);
+  if (await istProTresorOrdner(handle)) throw new GleicherSpeicher();
+  const ort = await ortMerken(handle, HANDLE);
+  if (gleicherDatentraeger(ort, await proTresorOrt())) throw new GleicherSpeicher();
+  sitzungsHandle = istNativerOrdner(handle) ? null : handle;
+  // Neuer Ort: noch keine Sicherung dort (sonst hielte der Fingerabdruck die erste selbsttätige Sicherung zurück).
+  const neu: ZweiterOrt = { ...z, name: handle.name, ort, angelegt: new Date().toISOString(), letzte: null, letzteGelungen: null, fest: true };
+  await merken(neu);
+  window.dispatchEvent(new Event("familienakte:zweiter-ort"));
+  return neu;
 }
 
 /** „Synchron halten“: gemeinsame Festplatte im gewählten Ordner. Ist dort schon eine (anderes Gerät), wird sie mit demselben
