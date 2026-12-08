@@ -1,4 +1,5 @@
 import { hierZumZiel } from "./sprung";
+import { AktualisierenKnopf, aktualisieren } from "./start-aktualisieren";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { BookOpen, CalendarDays, Copy, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize2, Minimize2, NotebookPen, Plus, RotateCcw, X } from "lucide-react";
 import { isMemoryRecord, memoryData } from "../lib/family-memory";
@@ -242,6 +243,8 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   return <section ref={box} className={`card mein-kalender${voll ? " mk-voll" : ""}`} id="mein-kalender" data-mein-kalender data-klapp="kalender" data-mk-ansicht={ansicht}>
     <div className="card-heading"><div><span className="ui-heading-help"><h2><CalendarDays size={20}/> {ichName ? <>Kalender von <button type="button" className="text-link mk-ich" onClick={() => setWer(true)} title="Anderen Besitzer wählen" data-mk-ich>{ichName.split(" ")[0]}</button></> : "Mein Kalender"}</h2><InfoPopover label="Mein Kalender erklären" text={HILFE}/></span></div><span className="mk-kopf-knoepfe">
       <button type="button" className="button secondary" onClick={() => eingabeOeffnen("notiz")} title="Notiz sprechen oder schreiben" data-mk-notizen><NotebookPen size={16}/> Notizen</button>
+      {/* Gerätetest 2.28.106 Fund 8: ⟳ oben neben „Notizen“ – Termine holen und mit dem Kalender abgleichen, sofort. */}
+      <AktualisierenKnopf onLos={() => aktualisieren(true)} titel="Aktualisieren: Termine aus dem Kalender holen und abgleichen"/>
       <button type="button" className="button secondary" onClick={() => eingabeOeffnen("tagebuch")} title={letzterTagebuch ? `Tagebucheintrag sprechen oder schreiben – letzter Eintrag: ${letzterTagebuch}` : "Tagebucheintrag sprechen oder schreiben"} data-mk-tagebuch><BookOpen size={16}/> Tagebuch{letzterTagebuch && <small> · letzter Eintrag: {letzterTagebuch}</small>}</button>
       {doppelte.length > 0 && <button type="button" className="button secondary" onClick={() => setDoppelteAuf(true)} title="Doppelte Termine zusammenführen" data-mk-doppelte={doppelte.length}><Copy size={16}/> Doppelte ({doppelte.length})</button>}
       <GlockenSchalter records={records} relations={relations}/></span></div>

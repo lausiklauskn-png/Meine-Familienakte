@@ -41,17 +41,22 @@ try {
   const karte = page.locator("[data-kalender-karte]");
   const register = () => page.evaluate(async () => { const f = window.__vaultFixture; return (await f.readLocalVaultData(await f.browserVault())).records.filter((r) => r.recordType === "deadline"); });
 
-  await step("Google verbinden und Kalender „Familie“ übernehmen; Schritt 5 „Termine holen“ ist aus", async () => {
+  // Gerätetest 2.28.106 Fund 8 (Klaus 08.12.2026): Holen ist ab Werk an, sobald ein Kalender verbunden ist (vorgewählt: der verbundene);
+  // die App holt dann gleich einmal von selbst (erster Lauf ohne Merker). Vorher stand hier „Schritt 5 ist aus“.
+  await step("Google verbinden und Kalender „Familie“ übernehmen; Schritt 5 „Termine holen“ ist ab Werk an mit „Familie“ (Fund 8)", async () => {
     await aufklappen(karte);
     await karte.locator("[data-kalender-anbieter-wahl]").selectOption("google");
     await karte.locator("[data-kalender-liste]").waitFor({ timeout: 10000 });
     await karte.locator("button", { hasText: "Diesen Kalender verwenden" }).click();
     await karte.locator("[data-kalender-status]").waitFor();
-    const h = karte.locator("[data-kalender-holen]"); await h.waitFor();
-    return soll((await h.getAttribute("data-kalender-holen")) === "aus" && !(await karte.locator("[data-kalender-jetzt-holen]").count()), "Holen sollte aus sein") && "aus";
+    const h = karte.locator('[data-kalender-holen="an"]'); await h.waitFor({ timeout: 10000 });
+    const gewaehlt = await karte.locator("[data-kalender-hol-gewaehlt]").innerText();
+    soll(/Familie/.test(gewaehlt) && !/Arbeit/.test(gewaehlt), gewaehlt);
+    const erster = await (async () => { const bis = Date.now() + 15000; while (Date.now() < bis && !google.laeufe.length) await new Promise((w) => setTimeout(w, 200)); return google.laeufe[0]; })();
+    return soll(erster && erster.kalender === "primary" && !erster.sync && erster.timeMin, google.laeufe) && "an, Familie vorgewählt, erster Lauf von selbst ohne Merker";
   });
-  await step("Holen einschalten: Kalenderliste mit Haken, „Familie“ vorgewählt", async () => {
-    await karte.locator("[data-kalender-holen-schalter]").check();
+  await step("Kalenderliste mit Haken: „Familie“ vorgewählt, „Arbeit“ nicht", async () => {
+    await karte.locator("[data-kalender-hol-gewaehlt] button", { hasText: "Kalender wählen" }).click();
     await karte.locator("[data-kalender-hol-liste]").waitFor({ timeout: 10000 });
     const fam = await karte.locator('[data-kalender-hol="primary"]').isChecked(), arbeit = await karte.locator('[data-kalender-hol="arbeit@group"]').isChecked();
     return soll(fam && !arbeit, { fam, arbeit }) && "Familie an, Arbeit aus";
@@ -78,7 +83,8 @@ try {
     soll(eltern.data.dueAt === "2026-11-25" && eltern.data.dueTime === "18:00" && eltern.data.kalenderQuelle?.eintragId === "g-eltern" && eltern.data.kalenderEintragen === true && /Kalender: Familie/.test(eltern.source), eltern);
     soll(urlaub.data.dueAt === "2026-12-24" && !urlaub.data.dueTime, urlaub.data);
     soll(eltern.data.farbe === "mint" && !urlaub.data.farbe, { farbe: eltern.data.farbe, urlaub: urlaub.data.farbe });
-    const lauf = google.laeufe[vorher]; soll(lauf && lauf.kalender === "primary" && !lauf.sync && lauf.timeMin, google.laeufe.slice(vorher));
+    // Der erste Lauf ohne Merker war seit Fund 8 der von selbst (Schritt 1); hier holt „Jetzt holen“ aus „Familie“.
+    const lauf = google.laeufe[vorher]; soll(lauf && lauf.kalender === "primary", google.laeufe.slice(vorher));
     return `${regs.length} Fristen · Elternabend 25.11. 18:00 (Farbe Mint aus Google) · Urlaub ganztägig · Laufanzeige mit Balken`;
   });
   await step("Zweiter Lauf nutzt den Merker; Änderung im Kalender wird übernommen", async () => {

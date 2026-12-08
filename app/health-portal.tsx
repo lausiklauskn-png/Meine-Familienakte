@@ -18,7 +18,7 @@ import { backupNoetig } from "../lib/einrichten";
 import { ORT_NEU_WAEHLEN, SICHERUNG_BEHEBEN, ZweiterOrtKarte, sicherungAmpelLesen, useZweiterOrtAuto, zweiterOrtNeuAnfordern } from "./zweiter-ort-karte";
 import { CloudOrdnerKarte, useCloudOrdnerAuto } from "./cloud-ordner-karte";
 import type { Hereinholen } from "./cloud-ordner";
-import { EmailWegeKarte, useMailBrainAuto } from "./email-wege-karte";
+import { EmailWegeKarte, tresorGeholtText, useMailBrainAuto } from "./email-wege-karte";
 import { eingangPruefbar } from "../lib/pro-begleitdatei";
 import { ORGANIZER_INDEX, ORGANIZER_INDEX_ALLEIN, ORGANIZER_INDEX_MAX, organizerIndexText, organizerSchluessel, organizerUebernahme, type OrganizerUebernahme } from "../lib/organizer-uebernahme";
 import { BLOCK, blockText, dateiSchluessel, gesehenMerken, inBloecke, mbText as mbBlock, neueImOrdner, speicherReicht } from "../lib/eingang-bloecke";
@@ -42,7 +42,8 @@ import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
 import { buildPortalSearchResults, groupSearchResults, orteSuchen, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
-import { inMailAppOeffnen } from "./mail-wege";
+import { inMailAppOeffnen, proEingangAbholen } from "./mail-wege";
+import { mailNeuJetzt } from "./mail-neu";
 import { MAIL_OEFFNEN, mailOeffnen, PostfachRahmen, annahmeBereicheSetzen, postfachDa, type AnnahmeZusatz, type PostfachEntwurf } from "./postfach";
 import { herkunftSatz, mailHerkunftNachtragen, rueckwegMoeglich, type MailHerkunft } from "../lib/akte-annahme";
 import { proUebergabeAnnehmen } from "./pro-uebergabe";
@@ -140,7 +141,8 @@ import { Seitenleiste } from "./seitenleiste";
 import { isUserAcceptanceRun, latestUserAcceptance, latestUserResult } from "../lib/practical-acceptance";
 import { KlappLeiste, klappOeffnen } from "./klapp";
 import { KALENDER_SEITE_NAME, VORGAENGE_NAME } from "../lib/vorgaenge-name";
-import { besuchGrenze, neueUnterlagenText, neueUnterlagenZaehlen, neuSeit } from "../lib/neue-unterlagen";
+import { eingangZeilen, neueUnterlagenText, neueUnterlagenZaehlen } from "../lib/neue-unterlagen";
+import { AkPassen, AkTitel, AktualisierenKnopf, aktualisiererSetzen } from "./start-aktualisieren";
 import { AugeKnopf, FlachText, KnopfLeiste, StiftKnopf, useEinzeilig } from "./flach-zeile";
 import { ErinnerungLoeschen, NotizLoeschen } from "./loesch-knopf";
 import { PapierkorbKarte } from "./papierkorb-karte";
@@ -150,7 +152,7 @@ import { darfAntworten, nurBelegt, personenVon, personFarbe, terminStand } from 
 import { ErinnerungKasten, MemoryBearbeiten } from "./memory-bearbeiten";
 import { TerminBearbeiten } from "./termin-bearbeiten";
 import { kalenderEinstLesen } from "./kalender-abgleich";
-import { fristAusHinweis, fristVorschlagNehmen, KalenderAnmeldeHinweis, KalenderFormTeil, KalenderVerbinden, type KalenderWahl, useKalenderAutoAbgleich, useKalenderEinst } from "./kalender-karte";
+import { fristAusHinweis, fristVorschlagNehmen, KalenderAnmeldeHinweis, KalenderFormTeil, KalenderVerbinden, type KalenderWahl, useKalenderAutoAbgleich, useKalenderEinst, kalenderJetzt, KalenderFragenHost } from "./kalender-karte";
 import { ERINNERUNG_VORGABE, erinnerungsName, erinnerungsZeiten, kalenderFelder, type ErinnerungsWahl } from "../lib/kalender";
 import { KiAuftragDialog } from "./ki-auftrag-dialog";
 import { KiKnopf } from "./fliegend";
@@ -176,7 +178,7 @@ import type { PersonKontakt } from "@/lib/person-kontakt";
 import { buildCockpitDossier, buildFamilyCockpit, cockpitRecordLabel, FamilyCockpitDocument, runFamilyCockpitSelfTests, type CockpitPriorityItem, type CockpitReference } from "@/lib/family-cockpit";
 import { interpretFamilySearchQuery, runFamilySearchSelfTests, type FamilySearchInterpretation } from "@/lib/family-search";
 import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems, runDocumentLibrarySelfTests, type DocumentLibraryItem, type DocumentLibrarySort, type DocumentLibraryReference } from "@/lib/document-library";
-import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, targetForRelation, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
+import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
 import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
@@ -240,8 +242,9 @@ const SITE_PROJECT_LINK = "sites-project://appgprj_demo";
 function datensatzZiel(records: FamilyRecordUnion[], art: string, id: string, geschuetzt = false): MenuTarget {
   const record = records.find((item) => item.id === id);
   const typ = art === "document" ? "document" : art === "record" || !(art in recordTypeDefinitions) ? record?.recordType || "case" : art as FamilyRecordUnion["recordType"];
-  if (geschuetzt || (record && isMemoryRecord(record))) return zielFuerDatensatz(typ, id, { geschuetzt, tagebuch: true });
-  return targetForRelation(typ, id);
+  // Gerätetest 2.28.106 Fund 1: auch Geschütztes (Gesundheit) öffnet genau den Eintrag (zielFuerDatensatz → targetForRelation, mit Kennung); geschützt wird an Ort
+  // und Stelle (Kalender, Bibliothek, Vorgänge und Tagebuch zeigen Geschütztes neutral), nicht durch einen Sprung auf die Übersicht.
+  return zielFuerDatensatz(typ, id, { geschuetzt, tagebuch: Boolean(record && isMemoryRecord(record)) });
 }
 
 /** „Mein Kalender“ öffnen, sobald „Fristen und Aufgaben“ gezeichnet ist (gemeinsamer Sprungweg statt 450-ms-Zeitgeber). */
@@ -1405,6 +1408,20 @@ function HealthPortalContent() {
   const cloudHereinholen: Hereinholen = async (dateien) => queueCentralIntakeFiles(dateien.map((d) => d.file), "onedrive-inbox", null, [], new Map(dateien.map((d) => [d.file, { vorschlag: d.vorschlag, hinweis: d.hinweis }])));
   useCloudOrdnerAuto(Boolean(vaultHandle), localDocuments, cloudHereinholen, (n) => { if (n) reportActivity({ kind: n.kind === "error" ? "error" : "info", text: n.text }); });
   useMailBrainAuto(Boolean(vaultHandle), (n) => { if (n) reportActivity({ kind: "info", text: n.text }); });
+  // Gerätetest 2.28.106 Fund 8 (Klaus 08.12.2026): ⟳ „Aktualisieren“ – Startseite: Tresor abholen, Kalender abgleichen und holen,
+  // Postfach nachsehen; Kalender: nur abgleichen und holen. Eine Meldung; bei Unterschieden öffnen die Kalender-Fragen direkt.
+  const aktualisierenNeuLaden = useRef(refreshLocal); aktualisierenNeuLaden.current = refreshLocal;
+  const jetztAktualisieren = useCallback(async (nurKalender = false) => {
+    if (demoActive()) { reportActivity({ kind: "info", text: "In der Demo gibt es nichts abzuholen." }); return; }
+    const teile: string[] = []; let fehler = false;
+    const grund = (e: unknown) => e instanceof Error ? e.message : String(e);
+    if (!nurKalender) { try { const r = await proEingangAbholen(); if (r.geholt) teile.push(tresorGeholtText(r.geholt).replace(/\.$/, "")); } catch (e) { fehler = true; teile.push(`Tresor: ${grund(e)}`); } }
+    if (vaultHandle) { try { const k = await kalenderJetzt(vaultHandle); if (k) { teile.push(k.text.replace(/\.$/, "")); fehler ||= Boolean(k.fehler); } else if (nurKalender) teile.push("Kein Kalender verbunden – unten „Kalender verbinden“"); } catch (e) { fehler = true; teile.push(`Kalender: ${grund(e)}`); } }
+    if (!nurKalender) { const n = await mailNeuJetzt().catch(() => null); if (n) teile.push(`${n} neue Mail${n === 1 ? "" : "s"}`); }
+    if (vaultHandle) await aktualisierenNeuLaden.current(vaultHandle).catch(() => undefined);
+    reportActivity({ kind: fehler ? "error" : teile.length ? "success" : "info", text: teile.length ? `${teile.join(" · ")}.` : "Alles aktuell – nichts Neues." });
+  }, [vaultHandle, reportActivity]);
+  useEffect(() => { aktualisiererSetzen(jetztAktualisieren); return () => aktualisiererSetzen(null); }, [jetztAktualisieren]);
   useZweiterOrtAuto(vaultHandle, APP_FASSUNG, (n) => { if (n) reportActivity({ ...n, kind: n.kind === "error" ? "error" : "info" }); }, bspOhne);
   // Plan 02.12.2026 P1: ein Backup, das beim letzten Mal nicht fertig wurde (App geschlossen, abgestürzt), einmal ehrlich melden.
   useEffect(() => { const a = backupAbgebrochen(); if (!a) return; backupLaeuftMerken(null);
@@ -2046,6 +2063,7 @@ function HealthPortalContent() {
           <button className="mobile-menu-button" onClick={() => setMobileOpen((value) => !value)} aria-label="Hauptmenü öffnen"><Menu size={22}/></button>
           <button className="site-brand" onClick={() => go("overview")}><span className="brand-symbol brand-symbol-icon" data-variante={APP_VARIANTE.toLowerCase()}><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M22 19.2727C22 20.779 20.779 22 19.2727 22H14.7273C13.221 22 12 20.779 12 19.2727V12H19.2727C20.779 12 22 13.221 22 14.7273V19.2727Z" fill="#68C4FF"/><path d="M20 2C21.1046 2 22 2.89543 22 4V7C22 8.10457 21.1046 9 20 9H17C15.8954 9 15 8.10457 15 7V4C15 2.89543 15.8954 2 17 2H20Z" fill="#0C79D8"/><path d="M7 15C8.10457 15 9 15.8954 9 17V20C9 21.1046 8.10457 22 7 22H4C2.89543 22 2 21.1046 2 20V17C2 15.8954 2.89543 15 4 15H7Z" fill="#0C79D8"/><path d="M12 12H4.72727C3.22104 12 2 10.779 2 9.27273V4.72727C2 3.22104 3.22104 2 4.72727 2H9.27273C10.779 2 12 3.22104 12 4.72727V12Z" fill="#2E9EFF"/></svg></span><span><strong ref={markenName}>FAMILIENAKTE</strong><span className="site-brand-zeile"><span className="site-brand-variante" data-variante={APP_VARIANTE.toLowerCase()}>{APP_VARIANTE}</span><small className="site-brand-version"><span className="version-wort">Version </span>{APP_FASSUNG}</small><UpdateFahne/><NeuFahne onOeffnen={() => go("help", undefined, { ziel: () => zurStelle(NEU_IN_DER_APP_ZIEL, { sofort: true }) })}/></span></span></button>
           {demoActive() && <DemoKnopf gesperrt={demoGesperrt} verlassen={() => switchDemo(false)} zuruecksetzen={() => void demoZuruecksetzen()} loeschen={() => void demoLoeschen()} kopie={demoQuelleLesen(localStorage)?.art === "kopie"} uebernehmen={() => { try { sessionStorage.setItem(DEMO_UEBERNAHME_MERKER, "1"); } catch { /* ohne Merker kein Übernehmen */ } switchDemo(false); }}/>}
+          <KalenderFragenHost vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={(n) => reportActivity(n)}/>
           <NotizFensterHost vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} onGespeichert={async (text) => { if (vaultHandle) await refreshLocal(vaultHandle); reportActivity({ kind: "success", text }); }} onFehler={(text) => reportActivity({ kind: "error", text })} onKalender={(tag) => go("reminders", undefined, kalenderZiel(tag))} onTagebuch={() => go("memory")}/>
           <Kopfleiste abWerk={["erinnerung", "kalender", "ablegen", "post", "netz", "schrift", "discovery"]} meldung={(text) => reportActivity({ kind: "info", text })}
             fest={<><span hidden className="pseudo-verdeckt"><PseudoKnopf/></span><PwaAktualisieren/></>}
@@ -2127,7 +2145,7 @@ function HealthPortalContent() {
           onErsterSchritt={(schritt) => { if (schritt === "speicher") go("security"); else if (schritt === "dokument") window.dispatchEvent(new Event(ABLEGEN_OEFFNEN)); else go("reminders", undefined, kalenderZiel()); }}
           letzteSicherung={letzteSicherung} onSichern={() => { go("security"); runFullBackup(); }}
          schnell={{ mail: () => postfachZeigen(true), postfach: () => postfachZeigen(false), ki: () => openChatGPTEdit() }}
-          eingangListe={centralIntakeQueue}
+          eingangListe={centralIntakeQueue} onAktualisieren={() => jetztAktualisieren()}
           einrichten={demoActive() ? null : <EinrichtenLeiste tresor={tresorStand} backupMoeglich={!!vaultHandle} letzteSicherung={letzteSicherung} geaendert={geaendertZuletzt} ziele={einrichtenZiele}/>}/>}
         {!query && active === "health" && <HealthHub onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} navigation={navigation}
@@ -2458,18 +2476,7 @@ function HealthPortalContent() {
   );
 }
 
-/** A4 (Plan HS 07.12.2026): Grenze für „Neu in der Akte“ = voriger Besuch; einmal je App-Start gelesen und gleich neu gemerkt. */
-const BESUCH_MERKER = "familienakte-start-besuch-v1";
-let besuchGrenzeJetzt: string | null = null;
-function startBesuchGrenze(): string {
-  if (besuchGrenzeJetzt) return besuchGrenzeJetzt;
-  let alt: string | null = null;
-  try { alt = localStorage.getItem(BESUCH_MERKER); localStorage.setItem(BESUCH_MERKER, new Date().toISOString()); } catch { /* ohne Speicher: 7 Tage */ }
-  besuchGrenzeJetzt = besuchGrenze(alt, new Date());
-  return besuchGrenzeJetzt;
-}
-
-function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, localVaultName: _localVaultName, oneDriveReachable, localVaultReachable, vaultRemembered: _vaultRemembered, proDestination = null, familyRecords, familyRelations, busy: _busy, actionStates: _actionStates, onCompare: _onCompare, onUpdate: _onUpdate, onGo, onOpenLifeArea, systemReport: _systemReport, storageReady, incomingFiles, onErsterSchritt, letzteSicherung: _letzteSicherung = null, onSichern: _onSichern, schnell, einrichten, eingangListe = [] }: {
+function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, localVaultName: _localVaultName, oneDriveReachable, localVaultReachable, vaultRemembered: _vaultRemembered, proDestination = null, familyRecords, familyRelations, busy: _busy, actionStates: _actionStates, onCompare: _onCompare, onUpdate: _onUpdate, onGo, onOpenLifeArea, systemReport: _systemReport, storageReady, incomingFiles, onErsterSchritt, letzteSicherung: _letzteSicherung = null, onSichern: _onSichern, schnell, einrichten, eingangListe = [], onAktualisieren }: {
   documents: UploadedDocument[]; localDocuments: LocalDocument[];
   oneDriveName: string; localVaultName: string; oneDriveReachable: boolean; localVaultReachable: boolean; vaultRemembered: boolean; proDestination?: ProDestination | null;
   familyRecords: FamilyRecordUnion[]; familyRelations: FamilyRelation[];
@@ -2486,6 +2493,8 @@ function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, loca
   einrichten?: React.ReactNode;
   /** Eingänge der Eingangszentrale (Kasten „Neue Unterlagen“ zählt die wartenden, lib/neue-unterlagen.ts). */
   eingangListe?: Array<{ status?: string; savedDocumentId?: string | null; dasselbe?: boolean }>;
+  /** ⟳ Aktualisieren im blauen Feld (Fund 8): Tresor abholen, Kalender abgleichen, Postfach nachsehen. */
+  onAktualisieren?: () => Promise<void>;
 }) {
   const vaultConnected = demoActive() ? storageReady : proDestination ? proDestination.ready : oneDriveReachable || localVaultReachable;
   const cockpit = buildFamilyCockpit({ records: familyRecords, relations: familyRelations, documents: cockpitDocuments(documents, localDocuments), versions: versionHistory, now: new Date() });
@@ -2523,7 +2532,7 @@ function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, loca
     ...personalLifeAreas.map((a) => ({ key: `p-${a.name}`, titel: a.name, Icon: FolderHeart, zahl: a.documentCount as number | null, frist: bereichDaten.frist.get(a.name) || null, zuletzt: bereichDaten.zuletzt.get(a.name) || null, los: () => onOpenLifeArea(a.name) }))], bereichSort, eigeneBereiche);
   const startReihe = useReihe("start", ["ak", "bereiche"]);
   const mailNeu = useMailNeu();
-  const akReihe = useReihe("ak", ["kal", "mail", "eingang", "neu", "unt"]);
+  const akReihe = useReihe("ak", ["kal", "mail", "eingang", "unt"]);
   const offeneTermine = useMemo(() => familyRecords.filter((rec) => ["deadline", "task"].includes(rec.recordType) && !["erledigt", "archiviert", "zurückgestellt"].includes(rec.status) && /^\d{4}-\d{2}-\d{2}/.test(String((rec.data as { dueAt?: string }).dueAt || "")))
     .map((rec) => ({ id: rec.id, art: rec.recordType, tag: String((rec.data as { dueAt: string }).dueAt).slice(0, 10), titel: String((rec.data as { title?: string }).title || "") })).sort((a, b) => a.tag.localeCompare(b.tag)), [familyRecords]);
   const [termineAuf, setTermineAuf] = useState(() => klappOffen("ak-termine", false));
@@ -2537,11 +2546,11 @@ function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, loca
     holen(); const sicht = () => { if (document.visibilityState === "visible") holen(); };
     document.addEventListener("visibilitychange", sicht); return () => { weg = true; document.removeEventListener("visibilitychange", sicht); }; }, [tresorOffen]);
   const neueUnterlagen = neueUnterlagenZaehlen({ eingang: eingangListe, ordnerDateien: incomingFiles.length, tresorUebergaben, records: familyRecords });
-  // A4: „neu seit dem letzten Besuch“ steht im Startkasten statt auf einer eigenen Seite „Was gibt’s Neues?“.
-  const [besuchSeit] = useState(startBesuchGrenze);
-  const neuItems = useMemo(() => neuSeit(buildFamilyNewsItems({ documents: cockpitDocuments(documents, localDocuments), records: familyRecords, relations: familyRelations, versions: versionHistory }), besuchSeit), [documents, localDocuments, familyRecords, familyRelations, besuchSeit]);
-  const [neuAuf, setNeuAuf] = useState(() => klappOffen("ak-neu", false));
-  const neuUmschalten = () => { const n = !neuAuf; setNeuAuf(n); klappSetzen("ak-neu", n); };
+  // Gerätetest 2.28.106 Fund 9 (Klaus 08.12.2026): „Neue Unterlagen“ und „Neu in der Akte“ sind EIN Kasten „Eingang“; er klappt auf,
+  // was wartet – mit Herkunfts-Schildchen (Tresor, Mail, Ordner, Datei, Frist). Zählt dasselbe wie neueUnterlagenZaehlen.
+  const eingangZeilenListe = eingangZeilen({ eingang: eingangListe, ordnerDateien: incomingFiles.map((f) => f.name), tresorUebergaben, records: familyRecords });
+  const [eingangAuf, setEingangAuf] = useState(() => klappOffen("ak-eingang", false));
+  const eingangUmschalten = () => { const n = !eingangAuf; setEingangAuf(n); klappSetzen("ak-eingang", n); };
   // „Ziehen auf die Seite bleibt“ (S2): der Kasten „Neue Dokumente erfassen“ war das Ziel; jetzt nimmt die ganze Startseite Dateien an –
   // sie gehen wie „Ablegen“ in den Eingang (Ereignis familienakte:dateien), gespeichert wird erst nach Bestätigung.
   const [ziehen, setZiehen] = useState(false);
@@ -2554,26 +2563,29 @@ function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, loca
     document.addEventListener("dragover", ueber); document.addEventListener("dragleave", raus); document.addEventListener("drop", ab);
     return () => { document.removeEventListener("dragover", ueber); document.removeEventListener("dragleave", raus); document.removeEventListener("drop", ab); };
   }, []);
-  const neuOeffnen = (item: FamilyNewsItem) => { if (item.sourceType === "document") { const ziel = datensatzZiel(familyRecords, "document", item.sourceId); onGo(ziel.section as SectionId, ziel.targetId); return; } oeffne("record", item.sourceId, item.sensitive); };
+  const zeileOeffnen = (z: (typeof eingangZeilenListe)[number]) => { if (z.art === "frist") { onGo("reminders"); fristBestaetigenOeffnen(); } else onGo("inbox"); };
+  const akRef = useRef<HTMLDivElement>(null);
   return <>
     {einrichten}
     {ziehen && <div className="start-ziehen" role="status" data-start-ziehen><Upload size={28}/> Loslassen – die Dateien gehen in den Eingang</div>}
     <div className="startbloecke" data-zieh-gruppe="start">{startReihe.map((blk) => blk === "ak" ? <section key="ak" className="family-hero hero-flach" data-hero data-block="ak">
       <div className="hero-flach-kopf zieh-kopf"><div><span className="eyebrow">Privater Aktenschrank</span><h1>Alles Wichtige an einem Ort</h1></div>
-        <button type="button" className="hero-cockpit-link" onClick={() => onGo("cockpit")} data-hero-cockpit><FolderHeart size={18}/> {VORGAENGE_NAME}{openCases.length ? ` · ${openCases.length} offen` : ""} <ChevronRight size={16}/></button></div>
+        <span className="hero-kopf-rechts"><button type="button" className="hero-cockpit-link" onClick={() => onGo("cockpit")} data-hero-cockpit><FolderHeart size={18}/> {VORGAENGE_NAME}{openCases.length ? ` · ${openCases.length} offen` : ""} <ChevronRight size={16}/></button>{onAktualisieren && <AktualisierenKnopf onLos={onAktualisieren} hell/>}</span></div>
       {/* Plan 02.12.2026 Punkt 5 (Vorbild Aktenschrank der Privaten Akte): Kästen statt Zahlenband und schneller Wege; lange drücken = ziehen. */}
-      <div className="ak-reihe" data-zieh-gruppe="ak">{akReihe.map((k) => k === "kal"
-        ? <button type="button" key={k} className={`ak-z${termineAuf ? " auf" : ""}`} aria-expanded={termineAuf} onClick={() => termineUmschalten()} data-zieh="kal" data-ak="kal"><b>Termine & Fristen</b><small>{faelligJetzt ? <span className="rot">{faelligJetzt} fällig</span> : "nichts fällig"}</small><em>{offeneTermine.length}</em><i className="ak-pfeil" aria-hidden="true">{termineAuf ? "▾" : "▸"}</i></button>
-        : k === "mail" ? <button type="button" key={k} className="ak-z" onClick={() => schnell?.postfach()} data-zieh="mail" data-ak="mail"><b>E-Mails</b><small>alle Postfächer</small><em data-ak-mail-neu>{mailNeu === null ? "" : `${mailNeu} neu`}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>
-        : k === "eingang" ? <button type="button" key={k} className="ak-z" onClick={() => { if (!neueUnterlagen.eingang && !neueUnterlagen.tresor && neueUnterlagen.fristen) { onGo("reminders"); fristBestaetigenOeffnen(); } else onGo("inbox"); }} data-zieh="eingang" data-ak="eingang" title={neueUnterlagenText(neueUnterlagen)}><b>Neue Unterlagen</b><small data-ak-neue-teile>{neueUnterlagenText(neueUnterlagen)}</small><em data-ak-neue-zahl>{neueUnterlagen.gesamt}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>
-        : k === "neu" ? <button type="button" key={k} className={`ak-z${neuAuf ? " auf" : ""}`} aria-expanded={neuAuf} onClick={neuUmschalten} data-zieh="neu" data-ak="neu"><b>Neu in der Akte</b><small>seit {new Date(besuchSeit).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</small><em data-ak-neu-zahl>{neuItems.length}</em><i className="ak-pfeil" aria-hidden="true">{neuAuf ? "▾" : "▸"}</i></button>
-        : <button type="button" key={k} className="ak-z" onClick={() => onGo("documents")} data-zieh="unt" data-ak="unt"><b>Unterlagen</b><small>in der Akte</small><em>{localDocuments.filter((d) => !d.aussortiert).length + documents.length}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>)}</div>
+      {/* Fund 9 (Klaus 08.12.2026, Vorlage docs/vorschau/startseite-2026-12-08.html): vier Kästen in EINER Reihe; Zahlen auf einer Linie,
+          gleich große Überschriften; passt ein Wort nicht, erst kleiner (bis 11px), dann das kürzere Wort (AkPassen, data-l). */}
+      <div className="ak-reihe" ref={akRef} data-zieh-gruppe="ak" style={{ gridTemplateColumns: `repeat(${akReihe.length}, minmax(0, 1fr))` }}>{akReihe.map((k) => k === "kal"
+        ? <button type="button" key={k} className={`ak-z${termineAuf ? " auf" : ""}`} aria-expanded={termineAuf} onClick={() => termineUmschalten()} data-zieh="kal" data-ak="kal"><AkTitel l={["Termine & Fristen", "Termine/Fristen", "Termine"]}/><small>{faelligJetzt ? <span className="rot">{faelligJetzt} fällig</span> : "nichts fällig"}</small><em>{offeneTermine.length}</em><i className="ak-pfeil" aria-hidden="true">{termineAuf ? "▾" : "▸"}</i></button>
+        : k === "mail" ? <button type="button" key={k} className="ak-z" onClick={() => schnell?.postfach()} data-zieh="mail" data-ak="mail"><AkTitel l={["E-Mails", "Mails"]}/><small>alle Postfächer</small><em data-ak-mail-neu>{mailNeu === null ? "" : <>{mailNeu}<u>neu</u></>}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>
+        : k === "eingang" ? <button type="button" key={k} className={`ak-z${eingangAuf ? " auf" : ""}`} aria-expanded={eingangAuf} onClick={eingangUmschalten} data-zieh="eingang" data-ak="eingang" title={neueUnterlagenText(neueUnterlagen)}><AkTitel l={["Eingang"]}/><small data-ak-neue-teile className={neueUnterlagen.gesamt ? "gr" : undefined}>{neueUnterlagen.gesamt ? "noch nicht abgelegt" : "nichts wartet"}</small><em data-ak-neue-zahl>{neueUnterlagen.gesamt}</em><i className="ak-pfeil" aria-hidden="true">{eingangAuf ? "▾" : "▸"}</i></button>
+        : <button type="button" key={k} className="ak-z" onClick={() => onGo("documents")} data-zieh="unt" data-ak="unt"><AkTitel l={["Unterlagen", "Akte"]}/><small>in der Akte</small><em data-ak-unt-zahl>{localDocuments.filter((d) => !d.aussortiert).length + documents.length}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>)}</div>
+      <AkPassen reihe={akRef} schluessel={`${akReihe.join()}|${mailNeu}|${neueUnterlagen.gesamt}|${offeneTermine.length}|${faelligJetzt}`}/>
       {termineAuf && <div className="ak-auf ak-termine" data-ak-termine>{offeneTermine.length ? <>{offeneTermine.map((t) => <button type="button" key={t.id} className={`ak-zeile${t.tag < heuteTag ? " vorbei" : ""}`} onClick={() => oeffne(t.art, t.id)} data-ak-termin={t.id} data-ak-art={t.art}><span className="ak-datum">{new Date(`${t.tag}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</span><span className="ak-titel">{t.titel}</span><ChevronRight size={14}/></button>)}
         <button type="button" className="ak-zeile ak-alle" onClick={() => onGo("reminders", undefined, kalenderZiel(undefined, undefined, true))} data-ak-alle><strong>{offeneTermine.length > 5 ? `Alle ${offeneTermine.length} im Kalender ansehen` : "Kalender öffnen"}</strong><ChevronRight size={14}/></button></>
         : <p className="muted">Nichts offen. <button type="button" className="text-link" onClick={() => onGo("reminders", undefined, kalenderZiel())}>Kalender öffnen</button></p>}</div>}
-      {neuAuf && <div className="ak-auf ak-neu" data-ak-neu-liste>{neuItems.length ? <>{neuItems.slice(0, 8).map((item) => <button type="button" key={item.id} className="ak-zeile" onClick={() => neuOeffnen(item)} data-ak-neu={item.sourceId}><span className="ak-datum">{item.dateLabel.slice(0, 6)}</span><span className="ak-titel">{item.title}<small> · {item.area}</small></span><ChevronRight size={14}/></button>)}
-        {neuItems.length > 8 && <p className="muted">… und {neuItems.length - 8} weitere – alle in der <button type="button" className="text-link" onClick={() => onGo("documents")}>Dokumentenbibliothek</button>.</p>}</>
-        : <p className="muted">Seit deinem letzten Besuch ist nichts Neues dazugekommen.</p>}</div>}
+      {eingangAuf && <div className="ak-auf ak-eingang" data-ak-eingang-liste>{eingangZeilenListe.length ? eingangZeilenListe.map((z) => <button type="button" key={`${z.art}-${z.id}`} className="ak-zeile" onClick={() => zeileOeffnen(z)} data-ak-eingang={z.art} data-ak-herkunft={z.herkunft}><span className={`ak-schild${z.herkunft === "Frist" ? " frist" : ""}`}>{z.herkunft}</span><span className="ak-titel">{z.titel}</span><ChevronRight size={14}/></button>)
+        : <p className="muted">Nichts wartet.</p>}
+        <button type="button" className="ak-zeile ak-alle" onClick={() => onGo("inbox")} data-ak-eingang-alle><strong>Zum Eingang – prüfen und ablegen</strong><ChevronRight size={14}/></button></div>}
       {/* Gerätetest 02.12.2026 (Entwurf Punkt 3): „Jetzt dran“ steht im blauen Feld statt einer zweiten Karte „Zuletzt wichtig“. */}
       {jetztDran.length > 0 && <div className="hero-jetzt priority-recent" data-jetzt-dran><span className="hero-jetzt-kopf" title="Was als Nächstes Aufmerksamkeit braucht: überfällig, heute, bald fällig (7 Tage), wartet auf Antwort, neu">Als Nächstes</span>{jetztDran.map((item) => <button type="button" key={item.id} onClick={() => oeffne(item.sourceType, item.sourceId, item.sourceType === "document" ? false : item.sensitive)} data-jetzt-art={item.urgency}><span className={`hero-pille urgency-${item.urgency}`}>{cockpitUrgencyLabel[item.urgency]}</span><span><strong>{item.title}</strong><small>{item.detail}</small></span><ChevronRight size={16}/></button>)}</div>}
       {schnell && <div className="ak-wege" data-schnell-wege><button type="button" className="button secondary" onClick={schnell.mail} data-schnell="mail"><Mail size={17}/> E-Mail schreiben</button></div>}
@@ -3438,9 +3450,9 @@ function HelpCenter({ onGo, onSearch, demo, datentresor, herkunft, letzteSicheru
     { id: "fotografieren", titel: "Dokument fotografieren", el: <BildThema id="fotografieren" symbol={<Camera/>} titel="Dokument fotografieren" weg="Eingang › Neue Dokumente erfassen" bild={<Ablaufbild label="Vom Foto zur PDF" knoten={ablaufFoto(onGo)}/>}
       merk={[<><b>Gespeichert wird die PDF</b>; die einzelnen Fotos sind nur Zwischenstand.</>, <><b>Originalfotos</b> bleiben nur auf deinen Wunsch, als Anlage derselben PDF.</>, <><b>Zu groß?</b> Dann „Verkleinern“ (Thema „Datei zu groß“).</>]} vorschau={vs("inbox", "Neue Unterlagen erfassen")} ziel={{ text: "Zum Eingang", los: () => onGo("inbox") }}
       ausfuehrlich={<><p>Tippe unter „Neue Dokumente erfassen“ auf „Dokument fotografieren“. Fotografiere die erste Seite und füge bei Bedarf weitere Seiten hinzu. Vor der PDF-Erstellung kannst du jede Seite öffnen, drehen, neu aufnehmen, entfernen, behutsam zuschneiden und in der Reihenfolge verschieben.</p><p>Wähle danach „Aufnahme prüfen“ und kontrolliere, ob die gesamte Seite sichtbar, der Text lesbar und die Reihenfolge richtig ist. Mit „Fertig – PDF erstellen“ werden alle Seiten zu genau einer PDF zusammengefügt. Erst anschließend öffnet sich die bekannte Dokumentenprüfung für Bereich, Datenschutz, vorhandenen Vorgang, Tagebuch-Zusammenhang und mögliche Dubletten.</p><p>Die einzelnen Fotos sind bis dahin nur temporäre Scan-Seiten. Standardmäßig wird nur die PDF verwendet. Originalaufnahmen werden ausschließlich nach deiner bewussten Auswahl als Anlagen derselben PDF behalten und nie als eigene Dokumente registriert. Gesundheitsunterlagen bleiben im Gesundheitsbereich.</p></>}/> },
-    { id: "startseite", titel: "Was finde ich auf der Startseite und ganz unten?", el: <BildThema id="startseite" symbol={<ListTree/>} titel="Was finde ich auf der Startseite und ganz unten?" weg="Startseite" bild={<Ablaufbild label="Startseite von oben nach unten" knoten={[{ titel: "Kopf", unter: "Brief · Internet · Ablegen · Notiz · Kalender · ‹ mehr" }, { titel: "Suche", unter: "auch nach Personen" }, { titel: "Aktenschrank", unter: "Termine · E-Mails · Neue Unterlagen · Neu" }, { titel: "Lebensbereiche", unter: "kleine Knöpfe" }, { titel: "So fängst du an", unter: "bis alles eingerichtet ist" }]}/>}
+    { id: "startseite", titel: "Was finde ich auf der Startseite und ganz unten?", el: <BildThema id="startseite" symbol={<ListTree/>} titel="Was finde ich auf der Startseite und ganz unten?" weg="Startseite" bild={<Ablaufbild label="Startseite von oben nach unten" knoten={[{ titel: "Kopf", unter: "Brief · Internet · Ablegen · Notiz · Kalender · ‹ mehr" }, { titel: "Suche", unter: "auch nach Personen" }, { titel: "Aktenschrank", unter: "Termine · E-Mails · Eingang · Unterlagen" }, { titel: "Lebensbereiche", unter: "kleine Knöpfe" }, { titel: "So fängst du an", unter: "bis alles eingerichtet ist" }]}/>}
       merk={[<><b>Info-Symbole</b> öffnen kurze Erklärungen; Tipp daneben oder Esc schließt.</>, <><b>Am Handy</b> steht unter jedem Kopf-Symbol ein Wort; „Seite drucken“ liegt im Menü.</>, <><b>Systemstatus</b> führt zur Systemprüfung.</>]} vorschau={vs("overview")}
-      ausfuehrlich={<><p>Ganz oben steht „So fängst du an“ mit drei Schritten: Speicherort wählen, erstes Dokument ablegen, erste Erinnerung anlegen. Jeder Schritt lässt sich überspringen; der Kasten verschwindet, sobald alle drei erledigt oder übersprungen sind.</p><p>Darunter stehen die Kästen Termine &amp; Fristen, E-Mails, Neue Unterlagen (Eingang, Pro-Tresor, erkannte Fristen), Neu in der Akte und Unterlagen. Im blauen Feld steht „Als Nächstes“, darunter die schnellen Wege. Danach stehen die Lebensbereiche. Ablegen und Tagebuch liegen oben in der Kopfleiste; eine Datei auf die Seite ziehen legt sie ab.</p><p>Die kleinen Info-Symbole öffnen kurze Erklärungen. Ein Klick oder Antippen außerhalb sowie die Escape-Taste schließen das Fenster wieder. Der lokale Aktenschrank wird nicht mehr als eigener Startseitenblock gezeigt; seine Funktionen bleiben unter „Tresor & Backup“ erreichbar.</p><p>Im vereinfachten Systemstatus öffnest du direkt die vorhandene Systemprüfung. Oben im Kopf stehen die Knöpfe Neu, Internet, Ablegen, Notiz und Kalender; am Handy mit einem Wort darunter. „Seite drucken“ liegt im Menü (am PC auch Strg+P).</p></>}/> },
+      ausfuehrlich={<><p>Ganz oben steht „So fängst du an“ mit drei Schritten: Speicherort wählen, erstes Dokument ablegen, erste Erinnerung anlegen. Jeder Schritt lässt sich überspringen; der Kasten verschwindet, sobald alle drei erledigt oder übersprungen sind.</p><p>Darunter stehen in einer Reihe die Kästen Termine &amp; Fristen, E-Mails, Eingang (was noch nicht abgelegt ist: aus dem Tresor, aus Mails, aus dem Ordner, dazu erkannte Fristen – ein Tipp klappt die Liste auf) und Unterlagen (alles in der Akte, wie „Alle ansehen“ in der Bibliothek). ⟳ oben im blauen Feld holt sofort aus dem Tresor, gleicht den Kalender ab und sieht ins Postfach; sonst läuft das von selbst beim Öffnen und Zurückkehren. Im blauen Feld steht „Als Nächstes“, darunter die schnellen Wege. Danach stehen die Lebensbereiche. Ablegen und Tagebuch liegen oben in der Kopfleiste; eine Datei auf die Seite ziehen legt sie ab.</p><p>Die kleinen Info-Symbole öffnen kurze Erklärungen. Ein Klick oder Antippen außerhalb sowie die Escape-Taste schließen das Fenster wieder. Der lokale Aktenschrank wird nicht mehr als eigener Startseitenblock gezeigt; seine Funktionen bleiben unter „Tresor & Backup“ erreichbar.</p><p>Im vereinfachten Systemstatus öffnest du direkt die vorhandene Systemprüfung. Oben im Kopf stehen die Knöpfe Neu, Internet, Ablegen, Notiz und Kalender; am Handy mit einem Wort darunter. „Seite drucken“ liegt im Menü (am PC auch Strg+P).</p></>}/> },
     { id: "menue", titel: "Wie sind Menü- und Unterseiten aufgebaut?", el: <BildThema id="menue" symbol={<ExternalLink/>} titel="Wie sind Menü- und Unterseiten aufgebaut?" weg="jede Seite" bild={<Ablaufbild label="Aufbau jeder Seite" knoten={[{ titel: "Kopfzeile", unter: "Symbol · Titel · Knöpfe" }, { titel: "„?“ an der Überschrift", unter: "erklärt sie", art: "hervor" }, { titel: "Wichtigstes zuerst" }, { titel: "Lange Abschnitte", unter: "einklappbar" }]}/>}
       merk={[<><b>Titel, Karten, Beziehungen</b> sind antippbar und führen zum Ziel.</>, <><b>Weiße „Info“-Kästen</b> sind Erklärungen, keine Knöpfe.</>, <><b>Gesundheit</b> bleibt im geschützten Bereich.</>]} vorschau={vs("directory")}
       ausfuehrlich={<><p>Auf jeder Unterseite stehen die wichtigsten und am häufigsten benötigten Aktionen zuerst. Anklickbare Titel, Karten und Beziehungen führen direkt zum passenden Dokument, Vorgang, Objekt, zur Person, Frist oder Aufgabe. Dabei werden die vorhandene Suche, Dokumentenbibliothek und das Cockpit gemeinsam verwendet.</p><p>Weiße Kästen mit der Kennzeichnung „Info“ enthalten nur notwendige Erklärungen und sehen bewusst nicht wie eine Schaltfläche aus. Medizinische Einzelheiten bleiben im Gesundheitsbereich.</p><p>Das Menü ist nach Themen geordnet: Termine &amp; Aufgaben ({KALENDER_SEITE_NAME}, {VORGAENGE_NAME}, Tagebuch), Gesundheit &amp; Arbeit, Familie &amp; Personen, Wohnen, Fahrzeuge, Käufe &amp; Garantien, Dokumente und Hilfe.</p><p>Jede Seite beginnt mit einer Kopfzeile: Symbol, Titel und Knöpfe auf einer Linie. Das kleine „?“ oben rechts an einer Überschrift erklärt sie. Lange Abschnitte lassen sich einklappen.</p></>}/> },
@@ -3451,7 +3463,7 @@ function HelpCenter({ onGo, onSearch, demo, datentresor, herkunft, letzteSicheru
       ausfuehrlich={<><p>Unter „Dokumente“ findest du die neuesten vorhandenen Unterlagen und nur die Bereiche, in denen tatsächlich Dokumente gespeichert sind. „Alle ansehen“ öffnet die vollständige Ansicht. Dort kannst du nach Titel, Dateiname, Dokumentart, Person, Objekt, Vorgang, Nummer, Datum oder Beschreibung suchen und zusätzlich filtern oder sortieren.</p><p>Titel, Vorschau, Bereich, Datum und vorhandene Verknüpfungen sind anklickbar. Sie führen zum Dokument oder zum zugehörigen Personen-, Objekt-, Vorgangs-, Frist-, Vertrags- oder Garantiedatensatz. Gesundheitsunterlagen verwenden ein neutrales Symbol und öffnen den Gesundheitsbereich.</p><p>Cockpit, „Was gibt’s Neues?“, Vorgänge und Objektakten greifen auf dieselben Dokumentkennungen zu. Die Bibliothek speichert keine zweite Kopie und verändert keine Originaldatei.</p></>}/> },
     { id: "cockpit", titel: `Wie benutze ich „${VORGAENGE_NAME}“?`, el: <BildThema id="cockpit" symbol={<ClipboardCheck/>} titel={`Wie benutze ich „${VORGAENGE_NAME}“?`} weg={`Termine & Aufgaben › ${VORGAENGE_NAME}`} bild={<Ablaufbild label={`${VORGAENGE_NAME} von oben nach unten`} knoten={[{ titel: "Offene Vorgänge", unter: "mit nächster Frist", art: "hervor", ziel: sprung(onGo, "cockpit", "Offene Vorgänge") }, { titel: "Objektakten" }, { titel: "Ausfüllen · Zusammenhänge" }, { titel: "Rückfragen", unter: "aus dem Tagebuch", art: "gut" }]}/>}
       merk={[<><b>Änderungen</b> erst nach deiner Bestätigung.</>, <><b>Gesundheit</b> nur als knapper Hinweis.</>, <><b>ChatGPT-Hilfe</b> bereitet nur Text vor; keine bezahlte Schnittstelle.</>]} ziel={{ text: `${VORGAENGE_NAME} öffnen`, los: () => onGo("cockpit") }} vorschau={vs("cockpit", "Offene Vorgänge")}
-      ausfuehrlich={<><p>„{VORGAENGE_NAME}“ zeigt nur, was nur hier steht: offene Vorgänge mit ihrer nächsten Aufgabe oder Frist, Objektakten, Formulare, die noch ausgefüllt werden müssen, mögliche Zusammenhänge zum Verknüpfen und Rückfragen aus dem Tagebuch. Ein Tipp öffnet die Akte mit allen Verknüpfungen, der Chronologie und „Was ist noch offen?“.</p><p>Was jetzt wichtig ist, steht auf der Startseite unter „Als Nächstes“; Termine, Fristen und Aufgaben stehen im Kalender („{KALENDER_SEITE_NAME}“), Neues im Startkasten „Neu in der Akte“.</p><p>„{VORGAENGE_NAME} anzeigen“ in einem Bereich (zum Beispiel Arbeit oder Krankenkasse) öffnet die Seite nur mit den passenden Einträgen; „Alle anzeigen“ hebt den Filter auf. Änderungen werden erst nach deiner Bestätigung gespeichert.</p></>}/> },
+      ausfuehrlich={<><p>„{VORGAENGE_NAME}“ zeigt nur, was nur hier steht: offene Vorgänge mit ihrer nächsten Aufgabe oder Frist, Objektakten, Formulare, die noch ausgefüllt werden müssen, mögliche Zusammenhänge zum Verknüpfen und Rückfragen aus dem Tagebuch. Ein Tipp öffnet die Akte mit allen Verknüpfungen, der Chronologie und „Was ist noch offen?“.</p><p>Was jetzt wichtig ist, steht auf der Startseite unter „Als Nächstes“; Termine, Fristen und Aufgaben stehen im Kalender („{KALENDER_SEITE_NAME}“), was neu angekommen ist im Startkasten „Eingang“.</p><p>„{VORGAENGE_NAME} anzeigen“ in einem Bereich (zum Beispiel Arbeit oder Krankenkasse) öffnet die Seite nur mit den passenden Einträgen; „Alle anzeigen“ hebt den Filter auf. Änderungen werden erst nach deiner Bestätigung gespeichert.</p></>}/> },
     { id: "datentresor", titel: "Was macht der lokale Tresor?", el: <BildThema id="datentresor" symbol={<HelpCircle/>} titel="Was macht der lokale Tresor?" weg="Dokumente › Tresor & Backup" bild={<Ablaufbild label="Wohin deine Akte geht" knoten={[{ titel: "Ort wählen", ziel: () => onGo("security") }, { titel: "Gerät · Pro-Tresor · Ordner", unter: "auch SD-Karte, USB, OneDrive", art: "hervor" }, { titel: "Neue Unterlagen", unter: "direkt dorthin", art: "gut" }]}/>}
       merk={[<><b>Du wählst den Ort</b>; nichts geht auf einen Server.</>, <><b>Nicht erreichbar?</b> Die App schreibt nicht still woanders hin.</>, <><b>Mehr:</b> Hilfe › Wo liegt was?</>]} ziel={{ text: "Tresor verwalten", los: () => onGo("security") }} vorschau={vs("security", "Tresor prüfen")}
       ausfuehrlich={<><ul className="kalender-hilfe-punkte"><li>Der Tresor ist der Ort, an dem deine Akte liegt. Du wählst ihn selbst.</li><li>Möglich sind: der Speicher dieses Geräts, der gemeinsame Pro-Tresor (in den Apps, auch auf SD-Karte) oder ein Ordner am Rechner, auf USB oder in OneDrive.</li><li>Neue Unterlagen werden direkt dorthin geschrieben, nicht auf einen Server hochgeladen.</li><li>Ist der gewählte Ort gerade nicht erreichbar, schreibt die App nicht still woanders hin.</li><li>Solange nur der Browserspeicher dieses Geräts benutzt wird, ist noch kein eigener Tresor gewählt: die Akte liegt im Browser und ginge beim Löschen der Browserdaten verloren. Die Sicherheitsseite zeigt dann „nicht verbunden“.</li><li>Mehr dazu: Hilfe › Wo liegt was?</li></ul></>}/> },
@@ -4943,7 +4955,7 @@ function InteractiveCockpit({ documents, localDocuments, records, relations, dec
   };
   // Plan HS 07.12.2026 (S2): „Vorgänge“ zeigt nur, was nur hier steht – offene Vorgänge, Objektakten, „Muss noch ausgefüllt werden“,
   // mögliche Zusammenhänge und Rückfragen. „Was ist jetzt wichtig?“ steht im Startkasten („Als Nächstes“), die To-do-Liste im Kalender,
-  // Neues im Startkasten („Neu in der Akte“), Gesundheit in ihrem Bereich.
+  // Neues im Startkasten („Eingang“), Gesundheit in ihrem Bereich.
   const ausfuellenZahl = offeneAusfuellungen(localDocuments).length;
   const zaehler: Array<[string, string, number]> = [["#cockpit-cases", "Offene Vorgänge", snapshot.cases.length], ["#cockpit-objects", "Objektakten", snapshot.objects.length], ...(ausfuellenZahl ? [["#cockpit-ausfuellen", "Auszufüllen", ausfuellenZahl] as [string, string, number]] : []), ["#cockpit-rueckfragen", "Rückfragen", snapshot.memoryOpenPoints.length]];
   return <><PageTitle icon={<ClipboardCheck/>} title={VORGAENGE_NAME} text="Offene Vorgänge und Objektakten mit allem, was dazugehört – aus dem gemeinsamen Datenmodell. Termine, Fristen und Aufgaben stehen im Kalender."/>

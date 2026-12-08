@@ -92,7 +92,13 @@ export async function microsoftMailSenden(m: { an: string[]; betreff: string; te
 export type ProEingangLauf = { geholt: number; fehler: number; offen: boolean } & BegleitZahlen;
 /** Holt offene Übergaben aus „eingang-familienakte“ in den Eingang (nur wenn der Pro-Tresor offen ist).
  *  Eine Vorsortierung („familienakte-uebergabe.json“ aus Private Brain Pro) wird nie ein Dokument; Mails kommen zuerst dran. */
-export async function proEingangAbholen(): Promise<ProEingangLauf> {
+/** Nie zwei Abholläufe zugleich (von selbst jede Minute und ⟳): ein laufender Lauf wird mitbenutzt. */
+let abholLauf: Promise<ProEingangLauf> | null = null;
+export function proEingangAbholen(): Promise<ProEingangLauf> {
+  if (!abholLauf) abholLauf = proEingangAbholenEinmal().finally(() => { abholLauf = null; });
+  return abholLauf;
+}
+async function proEingangAbholenEinmal(): Promise<ProEingangLauf> {
   const stand = await proTresor.zustand().catch(() => null);
   if (!stand || stand.status !== "offen" || !stand.uebergaben) return { geholt: 0, fehler: 0, offen: false, vorschlaege: 0, wartend: 0, ohneWirkung: 0 };
   const { vaultId, items } = await proEingangLesen();

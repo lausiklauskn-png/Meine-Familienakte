@@ -11,7 +11,7 @@ for (const result of results) {
 console.log("🟢 Cockpit-Integrität: vorhandenes Datenmodell wiederverwendet, keine zweite Datenbank und keine ungefragte Datenänderung");
 
 // Plan HS 07.12.2026 (S2): Startkasten „Neue Unterlagen“ und „Neu in der Akte“ (lib/neue-unterlagen.ts); Name „Vorgänge“ als Konstante.
-const { neueUnterlagenZaehlen, neueUnterlagenText, besuchGrenze, neuSeit } = await import("../lib/neue-unterlagen.ts");
+const { neueUnterlagenZaehlen, neueUnterlagenText, eingangZeilen, eingangHerkunft } = await import("../lib/neue-unterlagen.ts");
 const { VORGAENGE_NAME, KALENDER_SEITE_NAME } = await import("../lib/vorgaenge-name.ts");
 assert.equal(VORGAENGE_NAME, "Vorgänge"); assert.equal(KALENDER_SEITE_NAME, "Kalender & Fristen");
 const eingang = [{ status: "Prüfung erforderlich" }, { status: "Übernommen", savedDocumentId: "D1" }, { status: "Nicht übernommen" }, { status: "Neu" }, { status: "Neu", dasselbe: true }];
@@ -22,10 +22,16 @@ assert.equal(neueUnterlagenZaehlen({ eingang: [], tresorUebergaben: null }).tres
 assert.equal(neueUnterlagenText(z), "3 im Eingang · 2 im Pro-Tresor · 1 Frist prüfen");
 assert.equal(neueUnterlagenText({ eingang: 0, tresor: null, fristen: 0, gesamt: 0 }), "nichts wartet");
 assert.equal(neueUnterlagenZaehlen({ eingang: [], records: [{ recordType: "person", status: "offen", data: { fristPruefung: { stand: "erkannt" } } }] }).fristen, 0, "Nur Fristen und Aufgaben zählen (Regel von S4: fristenZuBestaetigen).");
-const jetzt = new Date("2026-12-07T12:00:00Z");
-assert.equal(besuchGrenze("2026-12-05T08:00:00.000Z", jetzt), "2026-12-05T08:00:00.000Z");
-assert.equal(besuchGrenze(null, jetzt), "2026-11-30T12:00:00.000Z", "Erster Besuch: die letzten 7 Tage.");
-assert.equal(besuchGrenze("kaputt", jetzt), "2026-11-30T12:00:00.000Z");
-const items = [{ occurredAt: "2026-12-06T10:00:00Z", sourceType: "document", id: "a" }, { occurredAt: "2026-12-04T10:00:00Z", sourceType: "record", id: "b" }, { occurredAt: "2026-12-07T09:00:00Z", sourceType: "version", id: "c" }, { occurredAt: "2026-12-07T08:00:00Z", sourceType: "record", id: "d" }];
-assert.deepEqual(neuSeit(items, "2026-12-05T00:00:00Z").map((i) => i.id), ["d", "a"], "Neu seit dem Besuch: neueste zuerst, ohne Neuigkeiten der App.");
-console.log("🟢 Startkasten „Neue Unterlagen“ zählt nur Wartendes; „Neu in der Akte“ seit dem letzten Besuch (S2)");
+// Gerätetest 2.28.106 Fund 9: EIN Kasten „Eingang“ – die Liste zeigt genau das Gezählte, je Zeile ein Herkunfts-Schildchen.
+const voll = [{ id: "E1", status: "Prüfung erforderlich", file: { name: "Rechnung.pdf" }, proUebergabe: { quelle: "datei-organizer" } },
+  { id: "E2", status: "Neu", file: { name: "Brief.eml" } }, { id: "E3", status: "Neu", file: { name: "scan.pdf" }, source: "local-inbox" },
+  { id: "E4", status: "Neu", file: { name: "foto.pdf" }, source: "camera-scan", analysis: { title: "Kita-Anmeldung" } },
+  { id: "E5", status: "Übernommen", savedDocumentId: "D9", file: { name: "alt.pdf" } }];
+const fristRec = { id: "F1", recordType: "deadline", status: "offen", data: { title: "Widerspruch", dueAt: "2027-01-05", fristPruefung: { stand: "erkannt" } } };
+const zeilen = eingangZeilen({ eingang: voll, ordnerDateien: ["neu.pdf"], tresorUebergaben: 2, records: [fristRec] });
+assert.deepEqual(zeilen.map((x) => x.herkunft), ["Tresor", "Tresor", "Mail", "Ordner", "Datei", "Ordner", "Frist"], "Herkunfts-Schildchen je Zeile");
+assert.equal(zeilen[4].titel, "Kita-Anmeldung"); assert.equal(zeilen[6].titel, "Frist erkannt: Widerspruch bis 05.01.");
+assert.equal(zeilen.length - 1 + 2, neueUnterlagenZaehlen({ eingang: voll, ordnerDateien: 1, tresorUebergaben: 2, records: [fristRec] }).gesamt, "Liste und Zahl zählen dasselbe (Tresor als eine Zeile mit Anzahl).");
+assert.equal(eingangHerkunft({ uebergabeVorschlag: { mail: { art: "mail" } }, file: { name: "a.pdf" } }), "Mail", "Anhang aus einer Mail (Private Brain) trägt „Mail“.");
+assert.deepEqual(eingangZeilen({ eingang: [], tresorUebergaben: null }), [], "Nichts wartet: leere Liste.");
+console.log("🟢 Startkasten „Eingang“ zählt nur Wartendes und listet es mit Herkunft (Fund 9)");
