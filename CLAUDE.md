@@ -33,7 +33,7 @@ Tipp öffnet direkt (Unterlage → Vorschau, Frist/Aufgabe → `TerminBearbeiten
 **8** „Zuordnung prüfen“ = Fenster `app/zuordnung-fenster.tsx` (je Zeile ✓ stimmt · Verbindung lösen · anderer Vorgang – lösen/umhängen nur bei Unterlage/Tagebuch; „Könnte dazugehören“ aus den
 Zusammenhängen und gleichem Absender, `passendeUnterlagen`); Notiz: „Notiz …“/„Notiz speichern“. **9** Tipp auf einen offenen Vorgang öffnet seine Seite (nicht mehr „Vorgang ändern“), Ändern = Stift am Titel
 (`[data-dossier-stamm-aendern]`); Art eines Vorgangs als Auswahl (`VorgangArt`, „Eigene …“ öffnet ein Feld). Objektakten öffnen weiter das Fenster. UI `geraetetest-2-28-107` 15 (Gegenprobe alter Stand 4 rot);
-angepasst `rueckmeldung-a`, `rueckmeldung-b`, `erinnerung-aufgabe`, `anlegen`, `knoepfe-cockpit`, `pfad`, `sprungweg`, `zurueck-und-hinweise`. Am Gerät ungeprüft.
+angepasst `rueckmeldung-a`, `rueckmeldung-b`, `erinnerung-aufgabe`, `anlegen`, `knoepfe-cockpit`, `pfad`, `sprungweg`, `zurueck-und-hinweise` (Zurück landet jetzt am angetippten Vorgang, markiert – Rücksprung statt alter Scrollhöhe). Am Gerät ungeprüft.
 
 **Fassung 2.28.107 (08.12.2026, Gerätetest 2.28.106: Bausitzungen A „Startseite“ #325, B „Bibliothek“ #326, C „Rahmen“; Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md`; **veröffentlicht 08.12. Android, Windows, PWA, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.107.json`, nicht erneut ausgeben; nächste 2.28.108**):**
 Fassung gesetzt in `package.json`, `package-lock.json`, `windows/package*.json`, `Cargo.toml`, `tauri.conf.json`, `android/app/build.gradle`; Zeile oben in `lib/fassungen.ts` (A+B+C), Kommentar in `lib/app-stand.ts`
