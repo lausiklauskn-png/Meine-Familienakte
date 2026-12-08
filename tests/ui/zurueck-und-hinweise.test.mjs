@@ -38,7 +38,7 @@ try {
   await footer(page, "Dokumentenbibliothek");
   const search = page.locator('.library-search input');
   await search.fill("Garantie");
-  const sort = page.locator('.library-filter-grid select').last();
+  const sort = page.locator('[data-bibliothek-sortierung]');
   await sort.selectOption("title");
   // Plan HS 07.12.2026 (S1): kein Fuß – die Menüleiste bleibt beim Rollen oben (sticky), also von der gerollten Stelle aus.
   await page.evaluate(() => window.scrollTo(0, 600)); await page.waitForTimeout(300);

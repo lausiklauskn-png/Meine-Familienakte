@@ -1,5 +1,5 @@
 // Dokumentenbibliothek, Eingang, Ablage-Dialog, Dokument fotografieren, Vorschau, Statuswechsel.
-import { startApp, launchBrowser, DESKTOP, ready, check, step, soll, summary, collectErrors, footer } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer } from "./_harness.mjs";
 import { unterlageAblegenUndPruefen } from "./_ablegen.mjs";
 import { windowStub, schliesseDialoge, aufraeumen, bekannt } from "./_stubs.mjs";
 import { probePdf, probePng, probeTxt, probeEml } from "./_dateien.mjs";
@@ -130,9 +130,12 @@ try {
     await dialog.locator("button", { hasText: "Geprüft lokal speichern" }).click();
     await page.waitForTimeout(2500);
     await schliesseDialoge(page);
-    if (await page.locator("[data-bibliothek-alle]").count()) await page.locator("[data-bibliothek-alle]").click();
+    // Nach dem Speichern steht die App im Eingang; abgelegte Unterlagen stehen seit Fund 11 nur in der Bibliothek.
+    await footer(page, "Dokumentenbibliothek");
+    await page.locator("[data-bibliothek-alle]").click();
     await page.waitForTimeout(300);
-    return (await page.locator("body").innerText()).includes("Probe_Rechnung.pdf");
+    const titel = await page.locator(".library-zeile-titel").allInnerTexts();
+    return soll(titel.some((t) => /Probe_Rechnung|Probe Rechnung/.test(t)), { hash: await page.evaluate(() => location.hash), titel: titel.slice(0, 10) });
   });
   await step("Ablage-Dialog: dieselbe Datei erneut → „Mögliche Dublette“, „Trotzdem übernehmen“ nötig", async () => {
     await footer(page, "Dokumentenbibliothek");
