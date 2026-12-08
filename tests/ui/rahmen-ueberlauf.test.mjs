@@ -133,15 +133,18 @@ try {
   await seite("Dokumentenbibliothek", page, async () => { await menuEintrag(page, "Dokumentenbibliothek"); });
   await seite("Dokumentenbibliothek „Alle ansehen“", page, async () => { await menuEintrag(page, "Dokumentenbibliothek"); await page.getByRole("button", { name: /Alle ansehen/ }).first().click(); await page.waitForTimeout(400); });
   await seite("Eingang", page, async () => { await menuEintrag(page, "Eingang"); });
+  // Bausitzung D (08.12.2026), Klaus' Korrektur (a) zur Vorschau: in der Steuermappe erzeugt kein Text eine zusätzliche Zeile.
+  await seite("Steuermappe (Kategorie und Situation offen)", page, async () => { await menuEintrag(page, "Steuermappe"); await page.locator("[data-steuer-kachel]").first().click(); await page.locator("[data-steuer-situation-aendern]").click(); await page.waitForTimeout(300); });
   await seite("Kalender & Fristen", page, async () => { await menuEintrag(page, "Kalender & Fristen"); });
   await seite("Vorgänge", page, async () => { await menuEintrag(page, "Vorgänge"); });
   await seite("Tresor & Backup", page, async () => { await menuEintrag(page, "Tresor & Backup"); });
   await seite("Einstellungen", page, async () => { await menuEintrag(page, "Einstellungen"); });
   await seite("Hilfe", page, async () => { await menuEintrag(page, "Hilfe"); });
 
-  // Gegenprobe: der alte Stand (CSS vor Bausitzung C) an zwei behobenen Stellen wird wieder eingesetzt → die Messung muss Funde haben.
+  // Gegenprobe: der alte Stand (CSS vor Bausitzung C) an drei behobenen Stellen wird wieder eingesetzt → die Messung muss Funde haben.
   const ALT = {
     "Vorgänge": ".context-review-list > article { grid-template-columns: 1fr !important; } .context-review-list > article > div { min-width: auto !important; } .context-review-list > article strong { overflow-wrap: normal !important; }",
+    "Steuermappe": ".sm-flach { white-space: normal !important; overflow: visible !important; overflow-wrap: normal !important; } .sm-zwei { grid-template-columns: 1fr 1fr !important; }",
     "Kalender & Fristen": ".flach-e { flex: 0 0 auto !important; overflow: visible !important; text-overflow: clip !important; } .fz-kopf .mk-text > strong { text-overflow: clip !important; }",
   };
   for (const [ort, css] of Object.entries(ALT)) {

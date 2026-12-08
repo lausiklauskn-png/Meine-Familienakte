@@ -59,6 +59,7 @@ import type {
   MemoryMediaReference,
   MemoryOpenStatus,
 } from "../lib/family-memory.ts";
+import { merkmalLesen, type SteuerMerkmal } from "../lib/steuermappe.ts";
 import { buildMemoryDraftEntry, FAMILY_MEMORY_VERSION, isMemoryRecord, istStimmung, memoryData, sortMemoryDraftQueue, type Stimmung } from "../lib/family-memory.ts";
 import type { ContextLinkDecision, ContextSourceType } from "../lib/family-context-linking.ts";
 import { analyzeInventoryFiles, createInventoryLearningSignal, type InventoryAssignmentReference, type InventoryContentStatus, type InventoryItem, type InventoryLearningSignal, type InventorySourceFile, type InventorySourceKind } from "../lib/fawoga-inventory.ts";
@@ -88,6 +89,8 @@ export type LocalDocument = {
   aussortiert?: { am: string; vorherPfad: string; verschoben: boolean } | null;
   /** S12: Herkunft aus einer Mail (Private Brain Pro, `herkunft` beim Ablegen) – für „Mail öffnen ›“ an der Unterlage. */
   mailHerkunft?: MailHerkunft | null;
+  /** Steuermappe (Bausitzung D, 08.12.2026): Merkmal „Für die Steuer“ (Jahr, Kategorie, Person, Betrag) oder bewusst „nein“. */
+  steuer?: SteuerMerkmal | null;
 };
 
 /** Obergrenze für den gespeicherten Textauszug je Dokument (Klaus 08.11.2026: nur Text, begrenzt). */
@@ -2861,7 +2864,7 @@ export async function getVaultSummary(handle: FileSystemDirectoryHandle): Promis
   return { vaultId: identity.vaultId, vaultName: identity.vaultName, updatedAt: index.updatedAt, documentCount: index.documents.length };
 }
 
-export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null }) {
+export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
@@ -2918,7 +2921,8 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
     scanPageCount: data.scanPageCount, scanOriginalCount: scanOriginals.length, scanOriginalsPath, ...(proId ? { proScanOriginals } : {}),
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),
-    ...(data.textAuszug?.trim() ? { textAuszug: data.textAuszug.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX) } : {}) };
+    ...(data.textAuszug?.trim() ? { textAuszug: data.textAuszug.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX) } : {}),
+    ...(merkmalLesen(data.steuer) ? { steuer: merkmalLesen(data.steuer) } : {}) };
   index.documents.unshift(item);
   for (const link of data.assignmentLinks || []) {
     if (!index.records.some((record) => record.id === link.toId && record.recordType === link.toType)) continue;
@@ -3076,6 +3080,29 @@ export async function dokumenteBereichSetzen(handle: FileSystemDirectoryHandle, 
   }
   await writeIndex(handle, index);
   return n;
+}
+
+/** Steuermappe (Bausitzung D): Merkmal „Für die Steuer“ setzen, ändern oder entfernen (null). Nur das Register, die Datei bleibt. */
+export async function dokumentSteuerSetzen(handle: FileSystemDirectoryHandle, liste: Array<{ id: string; steuer: SteuerMerkmal | null }>) {
+  if (!liste.length) return 0;
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    for (const { id, steuer } of liste) {
+      const document = index.documents.find((d) => d.id === id);
+      const neu = steuer ? merkmalLesen(steuer) : null;
+      if (!document || (steuer && !neu)) continue;
+      if (JSON.stringify(document.steuer || null) === JSON.stringify(neu)) continue;
+      // Kennzeichen der Übergabe an BookLedgerPro allein ändert nichts Sichtbares – kein Protokolleintrag.
+      const nurUebergabe = !!(neu && document.steuer && JSON.stringify({ ...document.steuer, uebergeben: null }) === JSON.stringify({ ...neu, uebergeben: null }));
+      if (!nurUebergabe) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Für die Steuer", recordId: id, details: neu ? (neu.stand === "ja" ? `Steuermappe ${neu.jahr}: ${neu.kategorie}${neu.cent != null ? `, ${(neu.cent / 100).toFixed(2).replace(".", ",")} €` : ""}.` : `Nicht für die Steuer (${neu.jahr}).`) : "Merkmal entfernt." });
+      if (neu) document.steuer = neu; else delete document.steuer;
+      if (!nurUebergabe) document.updatedAt = am;
+      n++;
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
 }
 
 /** Brief 2026-12-08 Punkt 17: Titel nachtragen, wo ein Dokument ohne eigenen Titel abgelegt wurde (bis 2.28.103 bei Gesundheit). Nur wo noch keiner steht. */
