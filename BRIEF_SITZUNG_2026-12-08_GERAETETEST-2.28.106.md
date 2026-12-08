@@ -46,11 +46,27 @@ kein doppelter Weg. **Stand: Sammlung, Klaus bringt noch Punkte.** Gebaut wird e
    *Vorschlag:* Abholen aus dem Tresor immer von selbst, unabhängig von der Mail-Wahl (eigener Schalter höchstens in den Einstellungen);
    kurze Meldung „n aus dem Tresor in den Eingang geholt“. Probe + Gegenprobe (Wahl „eigen“ → wird trotzdem geholt).
 
+8. **Kalender synchron von selbst, dazu ein kleiner Knopf „Aktualisieren“ (Klaus 08.12.).** Abgleich soll automatisch laufen wie das
+   Abholen der Dateien. Dazu ein kleiner Knopf mit Strich-Symbol (Pfeile im Kreis, ohne Text) **oben**, leicht erreichbar – beim Kalender
+   neben „Notizen“, nicht ganz unten unter „Kalender verbinden › Termine holen“. Fragen wie bisher, wenn hier und im Kalender geändert
+   wurde (das war in Ordnung). Derselbe Knopf überall, wo sich etwas aktualisieren lässt, sinnvoll gesetzt: Startseite = Neues aus dem
+   Tresor holen (Fund 7), Kalender = holen und abgleichen; ggf. in der Kopfleiste (Container der Kopfleiste, wie die anderen Knöpfe
+   einrichtbar).
+   *Stand (gelesen):* `useKalenderAutoAbgleich` (`app/kalender-karte.tsx`) schreibt Änderungen der Akte von selbst hinaus. **Holen** aus
+   dem Kalender läuft von selbst nur, wenn „Termine holen“ eingeschaltet ist (`einst.einlesen.an`), beim Start und höchstens alle
+   15 Minuten; beim Zurückkehren in die App nicht sofort. Gibt es Unterschiede, kommt nur die Meldung „in ‚Kalender verbinden‘ ›
+   ‚Termine holen‘ entscheiden“ – also ganz unten. Kein Knopf oben.
+   *Vorschlag:* Holen ab Werk an, sobald ein Kalender verbunden ist; zusätzlich beim Zurückkehren in die App. Knopf ⟳ oben am Kalender
+   (neben Notizen) = holen + abgleichen sofort; bei Unterschieden öffnet er die bekannten Fragen direkt (kein Weg nach unten).
+   Kopfleiste: ein ⟳ „Aktualisieren“, das je Seite das Passende tut (Startseite: Tresor abholen; Kalender: synchronisieren), drehend,
+   solange es läuft. Vorsicht: in der PWA gibt es schon ⟳ für „neue Fassung laden“ (`PwaAktualisieren`) – nicht zwei gleiche Zeichen
+   mit verschiedener Bedeutung; Bausitzung legt fest, welches Zeichen was heißt. Probe + Gegenprobe.
+
 ## Vorschlag Bausitzungen (nach „los“)
 
 - **A „Startseite“ (Funde 1, 2, Startseiten-Teil von 4):** „Neu in der Akte“ zählt und zeigt nur, was es sagt (Vorschlag: je Sache
   eine Zeile, Dokumente und Einträge getrennt benannt; Verweis passend). Jeder Tipp öffnet genau den Eintrag, auch Geschütztes
-  (Gesundheit mit Kennung, nach Freigabe). Probe + Gegenprobe. Dazu Fund 7 (Abholen aus dem Tresor unabhängig von der Mail-Wahl).
+  (Gesundheit mit Kennung, nach Freigabe). Probe + Gegenprobe. Dazu Fund 7 (Abholen aus dem Tresor unabhängig von der Mail-Wahl) und Fund 8 (Kalender synchron, Knopf ⟳ oben).
 - **B „Bibliothek“ (Funde 3, 5, 6, Bibliotheks-Teil von 4):** Neueste umbenennen, Kärtchen im Rahmen; Suche, Filter, Bestand ein Kasten;
   eine Suche je Seite. Probe + Gegenprobe.
 - **C „Rahmen“ (Fund 4, ganze App):** eine UI-Probe, die bei mehreren Breiten (Handy, Tablet hoch/quer, halbes Fenster, DeX)
