@@ -86,14 +86,25 @@ export function eingangOffenSkript() {
   } catch { /* ohne Speicher */ }
 }
 export async function launchBrowser(options = {}) {
-  const browser = await chromium.launch({ ...options, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, channel: undefined } : {}) });
+  // Browser-Protokoll (letzte Zeilen) nur für die Diagnose beim unerwarteten Schließen; ausgegeben wird es nur dann.
+  const protokoll = []; const merken = (z) => { protokoll.push(z); if (protokoll.length > 40) protokoll.shift(); };
+  const logger = { isEnabled: (name) => name === "browser", log: (name, sev, msg) => merken(`${sev}: ${String(msg).slice(0, 300)}`) };
+  const browser = await chromium.launch({ logger, ...options, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, channel: undefined } : {}) });
+  browser.on("disconnected", () => { if (!browserZu) { console.log("   ⚠ Diagnose: Browser getrennt (nicht von der Probe geschlossen). Letzte Zeilen des Browsers:"); protokoll.forEach((z) => console.log("     " + z)); } });
   const neu = browser.newContext.bind(browser);
   // Diagnose (08.12.2026, knoepfe-start nur in der CI „Target page … closed“): Absturz oder unerwartetes Schließen einer Seite mit Adresse melden.
   let browserZu = false; const browserClose = browser.close.bind(browser); browser.close = async (...a) => { browserZu = true; return browserClose(...a); };
   const beobachten = (c) => (pg) => {
     pg.on("crash", () => console.log(`   ⚠ Diagnose: Renderer abgestürzt – ${pg.url()}`));
     const pgClose = pg.close.bind(pg); pg.close = async (...a) => { pg.__zu = true; return pgClose(...a); };
-    pg.on("close", () => { if (!pg.__zu && !c.__zu && !browserZu) console.log(`   ⚠ Diagnose: Seite unerwartet geschlossen – ${pg.url()}`); });
+    const letzte = []; const notiz = (z) => { letzte.push(`${new Date().toISOString().slice(11, 23)} ${String(z).slice(0, 200)}`); if (letzte.length > 25) letzte.shift(); };
+    pg.on("console", (m) => notiz(`console.${m.type()}: ${m.text()}`)); pg.on("pageerror", (e) => notiz(`pageerror: ${e.message}`));
+    pg.on("framenavigated", (f) => { if (f === pg.mainFrame()) notiz(`navigiert: ${f.url()}`); });
+    pg.on("close", () => {
+      if (pg.__zu || c.__zu || browserZu) return;
+      console.log(`   ⚠ Diagnose: Seite unerwartet geschlossen – ${pg.url()} · Browser verbunden: ${browser.isConnected()} · Seiten im Kontext: ${c.pages().length}`);
+      letzte.forEach((z) => console.log("     " + z)); console.log("     – Browser:"); protokoll.slice(-15).forEach((z) => console.log("     " + z));
+    });
   };
   browser.newContext = async (...args) => { const c = await neu(...args); await c.addInitScript(eingangOffenSkript); const cClose = c.close.bind(c); c.close = async (...a) => { c.__zu = true; return cClose(...a); }; c.on("page", beobachten(c)); return c; };
   const seite = browser.newPage.bind(browser);
