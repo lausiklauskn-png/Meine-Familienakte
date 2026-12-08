@@ -72,6 +72,19 @@ kein doppelter Weg. **Stand: Sammlung, Klaus bringt noch Punkte.** Gebaut wird e
    (Stand 93 statt 92)“ – Kalender-Holen und ein anderer Schreibvorgang kamen sich in die Quere. Bausitzung A prüft, ob das in 2.28.106
    noch auftreten kann (`beiKonfliktErneut` deckt das Holen evtl. nicht ab).
 
+## Entschieden: Bibliothek (Klaus 08.12., „genau so“)
+
+Vorschau `docs/vorschau/bibliothek-2026-12-08.html` (https://claude.ai/artifact/DfegqotxX63gnrDzoqpj1V) ist die Vorlage für Funde 3, 5, 6:
+alter Aufbau aus 2.28.105 zurück – **Kasten „Dokumente durchsuchen“** (Suchfeld, „Alle ansehen“, „+ Neue Unterlage“), darin eine schmale
+Zeile **Sortierung** + Knopf **„Filter ▸“** (klappt Bereich, Person, Dokumentart, Von, Bis auf) · **„Neueste Dokumente“** als Zeilen
+(KI, Auge, Stift, Mülleimer), zuklappbar · **„Dokumentbereiche“** als Kacheln; Tipp auf eine Kachel öffnet darunter NUR diesen Bereich
+(„Aktuelle Dokumente“, zuklappbar), „Alle aufklappen“ öffnet alle · „Alle ansehen“, Suchwort oder Filter zeigt die ganze Liste mit
+Ankreuzfeldern („n von N Unterlagen“), Sortierung gilt überall. Kein Wort „Regal“ und kein „Neueste / gerade in Arbeit“ mehr; „+ Eigener
+Bereich“ und „+ Unterpunkt“ (2.28.106) bleiben, klein am Rand. Die Kästen „Liste mit Filtern“ und „Gefilterter Bestand“ entfallen als
+eigene Kästen. **Oben „In der Familienakte suchen“ bleibt** (Klaus); am Handy ohne das Wort davor, flacher.
+Unterschied der zwei Suchen (für Hilfe/ⓘ): oben = ganze Akte (Orte, Personen, Termine, Fristen, Notizen, Vorgänge, Unterlagen, dazu
+Bedeutungssuche), ersetzt die Seite durch Treffer; unten = filtert nur die Unterlagen dieser Seite an Ort und Stelle.
+
 ## Vorschlag Bausitzungen (nach „los“)
 
 - **A „Startseite“ (Funde 1, 2, Startseiten-Teil von 4):** „Neu in der Akte“ zählt und zeigt nur, was es sagt (Vorschlag: je Sache
