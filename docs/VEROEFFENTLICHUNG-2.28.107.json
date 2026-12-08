@@ -1,0 +1,19 @@
+{
+  "version": "2.28.107",
+  "source": "287ce17",
+  "recordedUtc": "2026-12-08T15:50:00Z",
+  "freigabe": "Klaus 08.12.2026 an die Hauptsitzung: „sag Bescheid, wenn alles fertig ist und wenn die Apps hier zum Download zur Verfügung stehen. Und wenn alles hochgeladen wurde auf Familienakte und Familienprojekt und PWA Toolpoint. Alle Versionen.“ – APK/Windows in den verdeckten Bereich, PWA normal.",
+  "inhalt": "Gerätetest 2.28.106 (Brief #324, Funde 1–11): A #325 Startseite vier Kästen (Termine & Fristen · E-Mails · Eingang · Unterlagen), Tipp öffnet genau den Eintrag, Tresor-Abholen unabhängig von der Mail-Wahl, Kalender holt von selbst, ⟳ Aktualisieren; B #326 Bibliothek wie 2.28.105 mit Sortierung/Filter im Suchkasten, Bereiche einzeln aufklappen, Eingang-Seite ohne doppelte Kästen; C #327 Rahmen-Probe 5 Breiten, Schrift nie unter 11px.",
+  "releases": [
+    { "tag": "android-v2.28.107", "run": 48090119362, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.107", "run": 48090124877, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.107", "run": 48095446176, "zweck": "Pro-Marktplatz (Spezial-Bereich family-projekt.de / PWA Toolpoint holt hier)" },
+    { "pwa": "GitHub Pages", "run": 48090045505, "pruefung": "Lauf auf 287ce17 success; Pages-Adresse aus dem Behälter nicht erreichbar (Proxy 403), nicht von außen geprüft" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.107.apk", "bytes": 84657418, "sha256": "cdd7bd90b4f917bc758072fce74e78556489d401719bed88e1ac55c23c5d8e40", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.107 @ 287ce17" },
+    { "name": "Familienakte-Windows-2.28.107-x64-setup.exe", "bytes": 97684906, "sha256": "c54a976c71982fa777a422da2757ed88f2be924f2934f3cf3c7d04b1688b719a", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS" }
+  ],
+  "ci": "PR #327 auf 7951c98 grün (pruefung, android, windows, webview, product 31/35); #325, #326 vorher grün; Squash nach main 287ce17.",
+  "geraet": "nicht am Gerät geprüft; Dateien an Klaus zum Prüfen geschickt"
+}
