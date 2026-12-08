@@ -38,12 +38,14 @@ body{margin:0;background:var(--bg);color:var(--pgink);font:15px/1.45 system-ui,-
 @keyframes dreh{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.akt.dreht svg{animation:none}}
 .reihe{display:grid;gap:8px}
-.k{background:#fff;color:var(--ink);border:0;border-radius:11px;padding:10px;text-align:left;cursor:pointer;font:inherit;display:grid;grid-template-rows:auto auto 1fr;position:relative;min-height:92px;box-shadow:inset 0 0 0 2px transparent}
+.k{background:#fff;color:var(--ink);border:0;border-radius:11px;padding:10px;text-align:left;cursor:pointer;font:inherit;display:grid;grid-template-rows:auto auto 1fr auto;position:relative;min-height:92px;box-shadow:inset 0 0 0 2px transparent;overflow:hidden}
 .k[aria-expanded=true]{box-shadow:inset 0 0 0 2px #5fd3c5}
-.k b{font-size:clamp(12px,1.9cqi,16px);line-height:1.2;padding-right:12px;overflow-wrap:normal;word-break:keep-all}
+.k b{font-size:16px;line-height:1.2;padding-right:12px;white-space:nowrap;overflow:hidden}
 .k small{font-size:clamp(11px,1.5cqi,13px);color:var(--mut);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .k small.rot{color:var(--red);font-weight:600}.k small.gr{color:var(--green);font-weight:600}
-.k em{font-style:normal;font-weight:700;font-size:clamp(18px,3.6cqi,26px);align-self:end}
+.k em{grid-row:4;font-style:normal;font-weight:700;font-size:26px;line-height:1.1;white-space:nowrap;overflow:hidden}
+.k em{padding-right:9px}
+.k em u{text-decoration:none;font-size:.55em;font-weight:600;margin-left:3px}
 .k i{position:absolute;top:8px;right:8px;font-style:normal;color:var(--mut);font-size:12px}
 .liste{background:#fff;color:var(--ink);border-radius:11px;margin-top:10px;overflow:hidden}
 .z{display:flex;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);font-size:14px}
@@ -59,12 +61,12 @@ body{margin:0;background:var(--bg);color:var(--pgink);font:15px/1.45 system-ui,-
 .erkl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:16px}
 .erkl div{background:light-dark(#fff,#13212e);border:1px solid light-dark(#dde5ee,#25384a);border-radius:12px;padding:10px 12px;font-size:14px}
 .erkl b{display:block;margin-bottom:2px}
-@container (max-width:480px){.k{min-height:78px;padding:8px 6px}.k b{font-size:11.5px;padding-right:0;letter-spacing:-.01em}.k i{top:auto;bottom:6px;right:6px}.k small{display:none}.kk span:nth-child(n+3){display:none}.fk .eb{display:none}.navi{display:none}}
+@container (max-width:480px){.fk{flex-wrap:wrap}.fk>div:first-child{flex:1 1 140px}.pille{font-size:12px;padding:4px 9px}.fk .re{flex-wrap:nowrap}.k{min-height:66px;padding:7px 5px}.k b{padding-right:0;letter-spacing:-.01em}.k i{top:auto;bottom:5px;right:5px;font-size:10px}.k small{display:none}.reihe{gap:4px}.kk span:nth-child(n+3){display:none}.fk .eb{display:none}.navi{display:none}}
 </style>
 <div class="wrap">
  <p class="hinweis">Vorschau der Startseite, nur zum Anschauen. Beispieldaten. Oben die Breite und die Zahl der Kästen umschalten; Kästen und ⟳ lassen sich antippen.</p>
  <div class="schalter">
-  <span>Breite</span><div class="gruppe" id="breite"><button data-w="1000" aria-pressed="true">Tablet</button><button data-w="640">Halbes Fenster</button><button data-w="380">Handy</button></div>
+  <span>Breite</span><div class="gruppe" id="breite"><button data-w="1000" aria-pressed="true">Tablet</button><button data-w="640">Halbes Fenster</button><button data-w="380">Handy</button><button data-w="320">Kleines Handy</button></div>
   <span>Kästen</span><div class="gruppe" id="zahl"><button data-n="4" aria-pressed="true">4 (Vorschlag)</button><button data-n="5">5 (falls einer dazukommt)</button></div>
  </div>
  <div class="rahmen" id="rahmen" style="max-width:1000px">
@@ -98,20 +100,36 @@ const S={n:4,auf:"",termine:[["08.12.","Elternabend Grundschule",1],["10.12.","N
  eingang:[["Mail","Rechnung_Heizungswartung.pdf"],["Ordner","Scan_Kita_Anmeldung.pdf"],["Frist","Frist erkannt: Widerspruch bis 05.01."]],mails:17,unterlagen:11,neuInAkte:2};
 const neuTresor=[["Tresor","Kontoauszug_Dezember.pdf · aus Private Brain Pro"],["Tresor","Garantie_Kaffeemaschine.pdf · aus dem Datei-Organizer"]];
 const K=()=>{const l=[
- {id:"kal",t:"Termine & Fristen",s:`<small class="rot">1 fällig</small>`,z:S.termine.length,pf:"▸"},
- {id:"mail",t:"E-Mails",s:"<small>alle Postfächer</small>",z:`${S.mails} neu`,pf:"›"},
+ {id:"kal",t:"Termine & Fristen",kurz:["Termine/Fristen","Termine"],s:`<small class="rot">1 fällig</small>`,z:S.termine.length,pf:"▸"},
+ {id:"mail",t:"E-Mails",kurz:["Mails"],s:"<small>alle Postfächer</small>",z:S.mails,neu:1,pf:"›"},
  {id:"ein",t:"Eingang",s:S.eingang.length?`<small class="gr">noch nicht abgelegt</small>`:"<small>nichts wartet</small>",z:S.eingang.length,pf:"▸"},
- {id:"unt",t:"Unterlagen",s:"<small>in der Akte</small>",z:S.unterlagen,pf:"›"}];
- if(S.n===5)l.splice(3,0,{id:"x",t:"Fünfter Kasten",s:"<small>nur Beispiel</small>",z:S.neuInAkte,pf:"▸"});return l};
+ {id:"unt",t:"Unterlagen",kurz:["Akte"],s:"<small>in der Akte</small>",z:S.unterlagen,pf:"›"}];
+ if(S.n===5)l.splice(3,0,{id:"x",t:"Fünfter Kasten",kurz:["Fünfter","Neu"],s:"<small>nur Beispiel</small>",z:S.neuInAkte,pf:"▸"});return l};
 function zeichnen(){
  const l=K();$("reihe").style.gridTemplateColumns=`repeat(${l.length},minmax(0,1fr))`;
- $("reihe").innerHTML=l.map(k=>`<button class="k" data-k="${k.id}" aria-expanded="${S.auf===k.id}"><b>${esc(k.t)}</b>${k.s}<em>${esc(k.z)}</em><i>${S.auf===k.id?"▾":k.pf}</i></button>`).join("");
+ $("reihe").innerHTML=l.map(k=>`<button class="k" data-k="${k.id}" aria-expanded="${S.auf===k.id}"><b data-l='${esc(JSON.stringify([k.t,...(k.kurz||[])]))}'>${esc(k.t)}</b>${k.s}<em>${esc(k.z)}${k.neu?"<u>neu</u>":""}</em><i>${S.auf===k.id?"▾":k.pf}</i></button>`).join("");
  let h="";
  if(S.auf==="kal")h=S.termine.map(([d,t,f])=>`<div class="z"><span class="d">${d}</span><span class="t">${esc(t)}</span>${f?'<span class="q f">fällig</span>':""}<span>›</span></div>`).join("")+`<div class="z alle"><span class="t">Kalender öffnen</span><span>›</span></div>`;
  if(S.auf==="ein")h=(S.eingang.length?S.eingang.map(([q,t])=>`<div class="z"><span class="q${q==="Frist"?" f":""}">${q}</span><span class="t">${esc(t)}</span><span>›</span></div>`).join(""):`<div class="z"><span class="t">Nichts wartet.</span></div>`)+`<div class="z alle"><span class="t">Zum Eingang – prüfen und ablegen</span><span>›</span></div>`;
  if(S.auf==="x")h=`<div class="z"><span class="t">Hier stünde die Liste des fünften Kastens.</span></div>`;
  $("auf").innerHTML=h?`<div class="liste">${h}</div>`:"";
+ passen();
 }
+// Schrift passt in den Rahmen: erst kleiner (bis 10px), dann das kürzere Wort; Zahlen alle gleich groß, damit sie in einer Reihe stehen.
+function passen(){const ks=[...document.querySelectorAll("#reihe .k")];if(!ks.length)return;
+ const eng=$("rahmen").clientWidth<=480;let gross=eng?14:16;
+ // alle Überschriften gleich groß: erst volle Wörter so groß wie möglich (nicht unter 11px), sonst die kürzeren
+ const bs=ks.map(k=>k.querySelector("b")),ls=bs.map(b=>JSON.parse(b.dataset.l));
+ const setzen=(w,f)=>bs.forEach((b,i)=>{b.textContent=ls[i][w[i]];b.style.fontSize=f+"px"});
+ const waehle=f=>{const w=[];for(let i=0;i<bs.length;i++){const b=bs[i];b.style.fontSize=f+"px";let n=-1;for(let s=0;s<ls[i].length;s++){b.textContent=ls[i][s];if(b.scrollWidth<=b.clientWidth){n=s;break}}if(n<0)return null;w.push(n)}return w};
+ let best=null;
+ for(let f=gross;f>=11;f-=.5){const w=waehle(f);if(w){const st=w.reduce((a,b)=>a+b,0);if(!best||st<best.st)best={f,w,st};if(st===0)break}}
+ if(best)setzen(best.w,best.f);else{for(let f=10.5;f>=9;f-=.5){const w=waehle(f);if(w){setzen(w,f);break}}}
+ let z=eng?22:26;const ems=ks.map(k=>k.querySelector("em"));ems.forEach(e=>e.style.fontSize=z+"px");
+ while(z>13&&ems.some(e=>e.scrollWidth>e.clientWidth)){z-=1;ems.forEach(e=>e.style.fontSize=z+"px")}
+ ems.forEach(e=>e.style.fontSize=z+"px");
+}
+new ResizeObserver(()=>passen()).observe($("rahmen"));
 $("reihe").addEventListener("click",e=>{const k=e.target.closest(".k");if(!k)return;const id=k.dataset.k;
  if(id==="mail"||id==="unt"){meld(id==="mail"?"Tipp öffnet das Postfach.":"Tipp öffnet die Dokumentenbibliothek.");return}
  S.auf=S.auf===id?"":id;zeichnen()});

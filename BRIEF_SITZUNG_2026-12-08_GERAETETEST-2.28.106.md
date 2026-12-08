@@ -91,6 +91,18 @@ was noch im Eingang wartet (noch nicht abgelegt) und was „aus der Akte genomme
 „Unterlagen“ = Zahl „Alle ansehen“ in der Bibliothek = Unterlagen-Treffer der Suche oben (mit Beispieldaten, auch mit Unterlagen aus dem
 Pro-Tresor und aus Mails); Gegenprobe.
 
+## Entschieden: Startseite (Klaus 08.12., „in Ordnung so“)
+
+Vorschau `docs/vorschau/startseite-2026-12-08.html` (https://claude.ai/artifact/5jkQxiQgJKrx4qPbPe5r88) ist die Vorlage für Fund 9 und den
+Startseiten-Teil von Fund 8: vier Kästen **Termine & Fristen · E-Mails · Eingang · Unterlagen** in EINER Reihe, „E-Mail schreiben“
+darunter, **⟳ Aktualisieren** im blauen Feld neben „Vorgänge“ (holt Tresor, gleicht Kalender ab, sieht ins Postfach; Meldung
+„n aus dem Tresor in den Eingang geholt …“). Eingang klappt seine Liste mit Herkunfts-Schildchen auf (Tresor/Mail/Ordner/Frist) und
+„Zum Eingang – prüfen und ablegen ›“. **Klaus' Regeln zur Schrift:** die Zahlen stehen auf allen Kästen auf einer Linie, gleich groß;
+alle Überschriften gleich groß; passt ein Wort nicht, erst kleiner (nicht unter 11px), dann kürzer („Termine & Fristen“ →
+„Termine/Fristen“ → „Termine“, „E-Mails“ → „Mails“, „Unterlagen“ → „Akte“ nur im Notfall); nichts bricht mitten im Wort um, nichts geht
+über die Kante – auch am kleinen Handy (320px) und bei 5 Kästen (dann alle kleiner, weiter eine Reihe). „n neu“ = Zahl groß, „neu“ klein.
+Die Vorschau setzt das mit einer Messung im Skript um (`passen()`); in der App so oder gleichwertig, mit UI-Probe bei 320/380/640/1000px.
+
 ## Vorschlag Bausitzungen (nach „los“)
 
 - **A „Startseite“ (Funde 1, 2, Startseiten-Teil von 4):** „Neu in der Akte“ zählt und zeigt nur, was es sagt (Vorschlag: je Sache
