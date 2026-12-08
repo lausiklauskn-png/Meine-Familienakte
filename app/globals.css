@@ -3649,13 +3649,32 @@ body.mk-voll-an { overflow: hidden; }
 .einr-k[data-stand="grau"] { border-color: var(--line); color: var(--muted); background: color-mix(in srgb, var(--muted) 8%, #fff); font-weight: 500; }
 .einr-bereit { margin: 4px 0 8px; padding: 6px 12px; border-radius: 999px; display: inline-flex; font-weight: 700; font-size: .82rem; color: #1f7a4d; background: color-mix(in srgb, #1f7a4d 10%, #fff); }
 /* Aktenschrank (Plan 02.12.2026 Punkt 5, Vorbild Private Akte): Kästen im blauen Feld, Termine klappen auf und rollen in sich. */
+/* Gerätetest 2.28.106 Fund 9 (Klaus 08.12.2026): Kästen immer in EINER Reihe (Spaltenzahl setzt die App), Zahlen unten auf einer Linie,
+   Überschrift einzeilig; Größe und Wortfassung misst app/start-aktualisieren.tsx (akPassen). */
 .ak-reihe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.ak-z { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px 22px 8px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.ak-z b { font-size: .85rem; line-height: 1.2; color: var(--navy); }
-.ak-z small { font-size: .74rem; color: var(--muted); }
-.ak-z em { font-style: normal; font-size: 1.2rem; font-weight: 700; color: var(--navy); min-height: 1.2em; }
+.ak-z { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; min-height: 88px; overflow: hidden; padding: 9px 10px 8px; border-radius: 12px; background: #fff; border: 1px solid var(--line); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ak-z > b { display: block; min-width: 0; padding-right: 14px; font-size: 16px; line-height: 1.2; color: var(--navy); white-space: nowrap; overflow: hidden; }
+.ak-z > b > span { display: none; }
+.ak-z > b:not([data-w]) > span:first-child, .ak-z > b[data-w="0"] > span:nth-child(1), .ak-z > b[data-w="1"] > span:nth-child(2), .ak-z > b[data-w="2"] > span:nth-child(3), .ak-z > b[data-w="3"] > span:nth-child(4) { display: inline; }
+.ak-z > small { display: block; min-width: 0; font-size: clamp(11px, .74rem, 13px); color: var(--muted); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ak-z > small.gr { color: #0f766e; font-weight: 700; }
+.ak-z > em { display: block; min-width: 0; margin-top: auto; padding-right: 8px; font-style: normal; font-size: 26px; line-height: 1.1; font-weight: 700; color: var(--navy); min-height: 1.1em; white-space: nowrap; overflow: hidden; }
+.ak-z > em u { text-decoration: none; font-size: .55em; font-weight: 600; margin-left: 3px; }
 .ak-z .rot { color: #b42318; font-weight: 700; }
-.ak-z .ak-pfeil { position: absolute; right: 8px; top: 8px; font-style: normal; color: var(--muted); }
+.ak-z .ak-pfeil { position: absolute; right: 8px; top: 8px; font-style: normal; font-size: 12px; color: var(--muted); }
+.ak-reihe[data-eng] { gap: 4px; }
+.ak-reihe[data-eng] > .ak-z { min-height: 66px; padding: 7px 5px; }
+.ak-reihe[data-eng] > .ak-z > b { padding-right: 0; letter-spacing: -.01em; }
+.ak-reihe[data-eng] > .ak-z > small { display: none; }
+.ak-reihe[data-eng] > .ak-z .ak-pfeil { top: auto; bottom: 5px; right: 5px; font-size: 10px; }
+.ak-schild { flex: none; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: #e6f4f1; color: #0f766e; white-space: nowrap; }
+.ak-schild.frist { background: #fdecea; color: #b42318; }
+.hero-kopf-rechts { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-left: auto; }
+.aktualisieren-knopf { flex: none; width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--navy); cursor: pointer; padding: 0; }
+.aktualisieren-knopf.hell { border-color: rgba(255,255,255,.6); background: rgba(255,255,255,.1); color: #fff; }
+.aktualisieren-knopf.dreht svg { animation: aktualisieren-dreh 1s linear infinite; }
+@keyframes aktualisieren-dreh { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .aktualisieren-knopf.dreht svg { animation: none; } }
 .ak-z.auf { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal-soft); }
 .ak-auf { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; color: var(--ink); }
 .ak-termine { display: grid; gap: 4px; max-height: min(60vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
@@ -3666,7 +3685,6 @@ body.mk-voll-an { overflow: hidden; }
 .ak-zeile.vorbei .ak-datum { color: #b42318; }
 .ak-zeile.ak-alle { justify-content: space-between; color: var(--navy); }
 .ak-wege { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-@media (max-width: 560px) { .ak-reihe { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .startbloecke { display: grid; gap: 14px; }
 .start-bereiche-kopf { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1rem; color: var(--navy); }
 .start-bereiche-kopf > span { color: var(--muted); font-weight: 400; }

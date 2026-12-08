@@ -7,7 +7,7 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // Klaus 08.11.2026 (Vorschau neugestaltung-2.28.39, Punkte 1 und 4): „So fängst du an“ ganz oben; ein Name „Cockpit“ statt „Objekt-Cockpit“.
 // 2.28.39 Navigation (U6, U10, U11): Punkte im Cockpit-Kasten und in „Zuletzt wichtig“ öffnen genau diesen Punkt.
 // Klaus 11.11.2026 (Textdurchsicht C): Unterzeile unter „Alles Wichtige an einem Ort“ gestrichen; Fußzeile ohne alten Namen.
-export const START_PAGE_REFERENCE_SHA256 = "9929e61f00795ebd21534e6a97eadefaa3938908698d57e986ba1934cc4304ce";
+export const START_PAGE_REFERENCE_SHA256 = "5324df89ff499778b55fcfce8e72aa3bc3c1118e097c5ea22deb77a19a545f88";
 // Plan HS 07.12.2026 (S2): Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Kasten „Neue Unterlagen“ und „Neu in der Akte“.
 
 export type MenuSection =
@@ -130,10 +130,11 @@ export function targetForRelation(type: FamilyRecordType | "document", id: strin
 /**
  * Eine Zuordnung „Datensatzart → Bereich“ für Suche, Startseite, Cockpit und Verknüpfungen (U6, 2.28.39):
  * Fristen, Aufgaben und Erinnerungen → „Fristen und Aufgaben“ mit Ziel; Tagebuch-Einträge → Tagebuch mit Ziel;
- * Dokumente → Bibliothek mit Direkttreffer; Geschütztes → Gesundheitsbereich ohne Kennung; alles andere → Cockpit-Akte.
+ * Dokumente → Bibliothek mit Direkttreffer; alles andere → Cockpit-Akte. Geschütztes (Gesundheit) geht denselben Weg MIT Kennung
+ * (Gerätetest 2.28.106 Fund 1: vorher nur „Gesundheit & Arbeit“ ohne Kennung – der Eintrag war dort nicht zu finden); die Zielseite
+ * zeigt es geschützt an Ort und Stelle.
  */
 export function zielFuerDatensatz(art: FamilyRecordType | "document", id: string, merkmale: { geschuetzt?: boolean; tagebuch?: boolean } = {}): MenuTarget {
-  if (merkmale.geschuetzt) return { section: "health" };
   if (merkmale.tagebuch) return { section: "memory", targetId: id };
   return targetForRelation(art, id);
 }

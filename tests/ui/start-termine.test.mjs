@@ -4,6 +4,7 @@
 // 3. Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Dateien auf die Seite ziehen geht weiter.
 //    „Erinnern lassen“ am Tagebuch-Eintrag öffnet das eine Eingabefenster, mit dem Eintrag verknüpft.
 // 4. Startkasten „Neue Unterlagen“ zählt den Eingang; „Neu in der Akte“ zeigt Neues seit dem letzten Besuch.
+//    Gerätetest 2.28.106 (Klaus 08.12.2026): beide sind EIN Kasten „Eingang“ – zählt, was noch nicht abgelegt ist, und klappt die Liste auf.
 import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, footer, soll } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 
@@ -17,9 +18,10 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   const h1 = () => page.locator("main h1, .page-title h1").first().innerText();
 
-  await step("Startseite: kein „Neue Dokumente erfassen“, kein „Was ist heute passiert?“; Kästen „Neue Unterlagen“ und „Neu in der Akte“", async () => {
-    const r = await page.evaluate(() => ({ alt: /Neue Dokumente erfassen|Was ist heute passiert\?/.test(document.querySelector("main")?.textContent || ""), kasten: document.querySelector('[data-ak="eingang"] b')?.textContent, neu: !!document.querySelector('[data-ak="neu"]'), cockpit: document.querySelector("[data-hero-cockpit]")?.textContent || "" }));
-    return soll(!r.alt && r.kasten === "Neue Unterlagen" && r.neu && /Vorgänge/.test(r.cockpit) && !/Cockpit/.test(r.cockpit), r);
+  await step("Startseite: kein „Neue Dokumente erfassen“, kein „Was ist heute passiert?“; ein Kasten „Eingang“ (kein „Neue Unterlagen“, kein „Neu in der Akte“)", async () => {
+    // Überschriften der Kästen tragen kürzere Fassungen als <span>; sichtbar ist eine – darum innerText.
+    const r = await page.evaluate(() => ({ alt: /Neue Dokumente erfassen|Was ist heute passiert\?/.test(document.querySelector("main")?.textContent || ""), kasten: document.querySelector('[data-ak="eingang"] b')?.innerText.trim(), neu: !!document.querySelector('[data-ak="neu"]'), altTitel: /Neue Unterlagen|Neu in der Akte/.test([...document.querySelectorAll("[data-ak] b")].map((b) => b.innerText).join("|")), cockpit: document.querySelector("[data-hero-cockpit]")?.textContent || "" }));
+    return soll(!r.alt && r.kasten === "Eingang" && !r.neu && !r.altTitel && /Vorgänge/.test(r.cockpit) && !/Cockpit/.test(r.cockpit), r);
   });
 
   await step("Menü „Termine & Aufgaben“: „Kalender & Fristen“, „Vorgänge“, „Tagebuch“ – kein „Cockpit“, kein zweites „Mein Kalender“", async () => {
@@ -73,7 +75,7 @@ try {
     return soll(bezug === 1 && haken && tasks.length === 1 && tasks[0].data.dueAt === "2026-12-20" && events.length === 1, { bezug, haken, tasks: tasks.map((t) => t.data), events: events.length });
   });
 
-  await step("Startkasten „Neue Unterlagen“ zählt zwei auf die Startseite gezogene Dateien (Eingang)", async () => {
+  await step("Startkasten „Eingang“ zählt zwei auf die Startseite gezogene Dateien (Eingang)", async () => {
     await page.locator(".site-brand").click(); await page.locator('[data-ak="eingang"]').waitFor();
     const vorher = Number(await page.locator("[data-ak-neue-zahl]").innerText());
     const dateien = [pdf("Zaehlprobe_Eins.pdf"), pdf("Zaehlprobe_Zwei.pdf")].map((d) => ({ name: d.name, typ: d.mimeType, b64: d.buffer.toString("base64") }));
@@ -86,15 +88,19 @@ try {
     await page.waitForFunction((v) => Number(document.querySelector("[data-ak-neue-zahl]")?.textContent) >= v + 2, vorher, { timeout: 10000 }).catch(() => {});
     const nachher = Number(await page.locator("[data-ak-neue-zahl]").innerText());
     const teile = await page.locator("[data-ak-neue-teile]").innerText();
-    return soll(overlay === 1 && nachher === vorher + 2 && /im Eingang/.test(teile), { overlay, vorher, nachher, teile });
+    return soll(overlay === 1 && nachher === vorher + 2 && /noch nicht abgelegt/.test(teile), { overlay, vorher, nachher, teile });
   });
 
-  await step("„Neu in der Akte“ klappt eine Liste mit dem neuen Tagebuch-Eintrag auf", async () => {
-    await page.locator('[data-ak="neu"]').click();
-    await page.locator("[data-ak-neu-liste]").waitFor();
-    const text = await page.locator("[data-ak-neu-liste]").innerText();
-    const zahl = Number(await page.locator("[data-ak-neu-zahl]").innerText());
-    return soll(zahl >= 1 && /Heizungsableser|Erinnerung|Ableser/i.test(text), { zahl, text: text.slice(0, 200) });
+  await step("Kasten „Eingang“ klappt auf (kein Seitenwechsel): Zeilen mit Herkunft für beide Dateien, unten „Zum Eingang“ führt hin", async () => {
+    const vorher = await page.evaluate(() => location.hash);
+    await page.locator('[data-ak="eingang"]').click();
+    const liste = page.locator("[data-ak-eingang-liste]"); await liste.waitFor();
+    const r = { hash: await page.evaluate(() => location.hash), auf: await page.locator('[data-ak="eingang"]').getAttribute("aria-expanded"),
+      zeilen: await liste.locator("[data-ak-eingang][data-ak-herkunft]").count(), text: await liste.innerText() };
+    soll(r.hash === vorher && r.auf === "true" && r.zeilen >= 2 && /Zaehlprobe Eins|Zaehlprobe_Eins/.test(r.text) && /Zaehlprobe Zwei|Zaehlprobe_Zwei/.test(r.text), r);
+    await liste.locator("[data-ak-eingang-alle]").click();
+    await page.waitForFunction(() => location.hash === "#inbox", null, { timeout: 8000 });
+    return `${r.zeilen} Zeilen, „Zum Eingang“ → #inbox`;
   });
 
   await step("Werkstand: „Frist oder Aufgabe anlegen“ ist ab Werk zugeklappt (angelegt wird über das Eingabefenster)", async () => {

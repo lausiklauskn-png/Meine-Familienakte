@@ -18,7 +18,59 @@ import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { askConfirm } from "./page-dialogs";
 
-type Notice = { kind: "success" | "error" | "info"; text: string };
+type Notice = { kind: "success" | "error" | "info"; text: string; knopf?: { text: string; ereignis: string } };
+
+// ---------- Gerätetest 2.28.106 Fund 8 (Klaus 08.12.2026): Kalender holt von selbst, ⟳ holt sofort, Fragen öffnen direkt ----------
+
+/** Holen ist ab Werk an, sobald ein Kalender verbunden ist (vorgewählt: der verbundene Kalender). Wer es ausschaltet, bleibt aus. */
+export function mitHolenVorgabe(einst: KalenderEinst): KalenderEinst {
+  if (einst.anbieter === "ics" || einst.einlesen) return einst;
+  return { ...einst, einlesen: { an: true, kalender: einst.kalenderId ? [{ id: einst.kalenderId, name: einst.kalenderName || "Kalender" }] : [], staende: {} } };
+}
+
+/** Ereignis: die bekannten Fragen „hier und im Kalender geändert“ öffnen (KalenderFragenHost); ohne detail die zuletzt gemerkten. */
+export const KALENDER_FRAGEN = "familienakte:kalender-fragen";
+let offeneFragen: EinleseVorschau | null = null;
+export function kalenderFragenOeffnen(v?: EinleseVorschau) { if (v) offeneFragen = v; window.dispatchEvent(new Event(KALENDER_FRAGEN)); }
+
+/** ⟳ (Startseite, Kalender): Akte → Kalender abgleichen und Termine holen, sofort. Bei Unterschieden öffnen die Fragen direkt.
+ *  null = kein Kalender verbunden oder angemeldet (dann nichts zu tun). */
+export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Promise<{ text: string; fehler?: boolean } | null> {
+  const roh = kalenderEinstLesen(); if (!roh || roh.anbieter === "ics") return null;
+  const einst = mitHolenVorgabe(roh); if (einst !== roh) kalenderEinstSchreiben(einst);
+  const a = ANBIETER[einst.anbieter];
+  if (!a.zustand().bereit || !a.verbunden()) return null;
+  return exklusiv(async () => {
+    const frisch = await readLocalVaultData(vaultHandle);
+    const r = await kalenderAbgleichen(vaultHandle, frisch.records, frisch.relations, einst);
+    let geholt = "";
+    if (einst.einlesen?.an && einst.einlesen.kalender.length) {
+      const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
+      if (v.zaehlung.konflikte) { kalenderFragenOeffnen(v); geholt = ` ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? "" : "e"} hier und im Kalender geändert – bitte entscheiden.`; }
+      else if (v.schritte.length) { const z = await einlesenAusfuehren(vaultHandle, einst, v); geholt = ` Geholt: ${einleseText(z)}`; }
+      else if (v.fehler.length) return { text: `Kalender holen: ${v.fehler[0]}`, fehler: true };
+    }
+    if (r.fehler.length) return { text: `Kalender: ${r.fehler[0]}`, fehler: true };
+    return { text: `Kalender abgeglichen${r.angelegt + r.geaendert + r.entfernt ? ` (${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt)` : ""}.${geholt}` };
+  });
+}
+
+/** Einmal an der Seite: zeigt die Fragen, wenn KALENDER_FRAGEN kommt (⟳, automatisches Holen über „Jetzt entscheiden“). */
+export function KalenderFragenHost({ vaultHandle, onRefresh, onNotice }: { vaultHandle: FileSystemDirectoryHandle | null; onRefresh: () => Promise<void>; onNotice: (n: Notice) => void }) {
+  const [v, setV] = useState<EinleseVorschau | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { const h = () => { if (offeneFragen) setV(offeneFragen); }; window.addEventListener(KALENDER_FRAGEN, h); return () => window.removeEventListener(KALENDER_FRAGEN, h); }, []);
+  if (!v) return null;
+  const zu = () => { setV(null); offeneFragen = null; };
+  const entscheiden = async (wahl: Record<string, "hier" | "dort">) => {
+    const einst = kalenderEinstLesen(); if (!einst || !vaultHandle) { zu(); return; }
+    setBusy(true);
+    try { const z = await exklusiv(() => einlesenAusfuehren(vaultHandle, einst, v, wahl)); zu(); await onRefresh(); onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}` }); }
+    catch (g) { onNotice({ kind: "error", text: `Kalender holen: ${g instanceof Error ? g.message : String(g)}` }); }
+    finally { setBusy(false); }
+  };
+  return <HolKonflikte vorschau={v} busy={busy} onEntscheiden={(w) => void entscheiden(w)} onClose={zu}/>;
+}
 
 export function useKalenderEinst() {
   const [einst, setEinst] = useState<KalenderEinst | null>(() => kalenderEinstLesen());
@@ -133,6 +185,8 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
   const zuletztGelaufen = useRef("");
   const [bereit, setBereit] = useState(0);
   useEffect(() => { if (einst?.anbieter === "geraet") void ANBIETER.geraet.wiederaufnehmen?.().then(() => setBereit((x) => x + 1)); }, [einst?.anbieter]);
+  // Fund 8: Holen ab Werk an, sobald ein Kalender verbunden ist (einmal gespeichert; der Haken in „Termine holen“ zeigt es).
+  useEffect(() => { if (einst && einst.anbieter !== "ics" && !einst.einlesen) kalenderEinstSchreiben(mitHolenVorgabe(einst)); }, [einst]);
   useEffect(() => {
     if (!vaultHandle || !einst || einst.anbieter === "ics" || laeuft.current) return;
     const anbieter = ANBIETER[einst.anbieter];
@@ -151,19 +205,20 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
       .finally(() => { laeuft.current = false; });
     // Bewusst ohne letzterFehler/letzterAbgleich: ein Fehler wiederholt sich nicht von selbst, erst nach einer Änderung.
   }, [vaultHandle, records, relations, einst?.anbieter, einst?.kalenderId, einst?.erinnerungen?.join(), bereit]);
-  // Stufe D: Termine aus dem Kalender holen – beim Start und alle 15 Minuten, nur ohne Frage; Fragen wartet die Karte ab.
+  // Stufe D: Termine aus dem Kalender holen – beim Start, beim Zurückkehren in die App (Fund 8, höchstens jede Minute) und alle
+  // 15 Minuten. Unterschiede (hier und im Kalender geändert): Meldung mit „Jetzt entscheiden“, das die Fragen direkt öffnet.
   const zuletztGeholt = useRef(0);
   const aktuell = useRef({ records, aktualisieren, melden }); aktuell.current = { records, aktualisieren, melden };
   useEffect(() => {
     if (!vaultHandle || !einst?.einlesen?.an || einst.anbieter === "ics") return;
-    const holen = async () => {
+    const holen = async (abstand = 15 * 60000) => {
       const a = ANBIETER[einst.anbieter];
-      if (laeuft.current || !a.zustand().bereit || !a.verbunden() || Date.now() - zuletztGeholt.current < 15 * 60000) return;
+      if (laeuft.current || !a.zustand().bereit || !a.verbunden() || Date.now() - zuletztGeholt.current < abstand) return;
       laeuft.current = true; zuletztGeholt.current = Date.now();
       try {
         await exklusiv(async () => {
           const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
-          if (v.zaehlung.konflikte) { aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termine wurden hier und im Kalender geändert – in „Kalender verbinden“ › „Termine holen“ entscheiden.` }); return; }
+          if (v.zaehlung.konflikte) { offeneFragen = v; aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? " wurde" : "e wurden"} hier und im Kalender geändert.`, knopf: { text: "Jetzt entscheiden", ereignis: KALENDER_FRAGEN } }); return; }
           if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren + v.zaehlung.doppelt + v.zaehlung.ergaenzen) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
           else if (v.fehler.length) aktuell.current.melden({ kind: "error", text: `Kalender holen: ${v.fehler[0]}` });
         });
@@ -172,7 +227,9 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
     };
     void holen();
     const takt = window.setInterval(() => { if (document.visibilityState === "visible") void holen(); }, 60000);
-    return () => window.clearInterval(takt);
+    const zurueck = () => { if (document.visibilityState === "visible") void holen(60000); };
+    document.addEventListener("visibilitychange", zurueck);
+    return () => { window.clearInterval(takt); document.removeEventListener("visibilitychange", zurueck); };
   }, [vaultHandle, einst?.anbieter, einst?.einlesen?.an, einst?.einlesen?.kalender?.map((k) => k.id).join(), bereit]);
 }
 
