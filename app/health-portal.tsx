@@ -2104,8 +2104,10 @@ function HealthPortalContent() {
         {sampleBusy && !samplePresent && <section className="info-notice sample-data-notice" aria-live="polite"><span>Info</span><div><strong>Beispieldaten werden vorbereitet …</strong><div>Die Demo legt eine frei erfundene Beispielfamilie im getrennten Demobestand an. Das dauert nur wenige Sekunden.</div></div></section>}
         <div className="breadcrumb">
           {(navigation.canBack || navigation.canForward) && <span className="navigation-history" aria-label="Ansichtsverlauf">
-            <button type="button" onClick={navigation.back} disabled={!navigation.canBack} aria-label="Zur vorherigen Ansicht" title="Zurück (Strg+Z)"><ArrowLeft size={15}/><span>Zurück</span></button>
-            <button type="button" onClick={navigation.forward} disabled={!navigation.canForward} aria-label="Zur nächsten Ansicht" title="Vorwärts (Strg+Umschalt+Z)"><ArrowRight size={15}/></button>
+            {/* aria-disabled statt disabled: ein deaktivierter Knopf bekommt keine Mausereignisse – die Maus-Zurück-Taste über ihm erreichte die
+                App nicht, der Browser verließ sie (Probe zurueck-am-anfang, 08.12.2026). back()/forward() tun am Rand ohnehin nichts. */}
+            <button type="button" onClick={navigation.back} aria-disabled={!navigation.canBack} aria-label="Zur vorherigen Ansicht" title="Zurück (Strg+Z)"><ArrowLeft size={15}/><span>Zurück</span></button>
+            <button type="button" onClick={navigation.forward} aria-disabled={!navigation.canForward} aria-label="Zur nächsten Ansicht" title="Vorwärts (Strg+Umschalt+Z)"><ArrowRight size={15}/></button>
           </span>}
           <nav className="pfad" aria-label="Du bist hier" data-pfad>{query
             ? <><button className="pfad-start" onClick={() => go("overview")}>Startseite</button><ChevronRight className="pfad-start" size={14}/><span className="pfad-ende" aria-current="page">Suche „{query}“</span></>

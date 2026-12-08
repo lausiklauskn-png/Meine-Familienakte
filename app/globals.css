@@ -500,7 +500,7 @@ code { display: inline-block; color: var(--navy); background: var(--blue-soft); 
 .breadcrumb span { font-weight: 700; }
 .breadcrumb .navigation-history { display: inline-flex; align-items: center; gap: 3px; margin-right: 7px; }
 .breadcrumb .navigation-history button { display: inline-flex; align-items: center; gap: 4px; min-width: 32px; min-height: 32px; padding: 4px 6px; border: 1px solid #c9dceb; border-radius: 7px; }
-.breadcrumb .navigation-history button:disabled { opacity: .4; cursor: default; }
+.breadcrumb .navigation-history button:disabled, .breadcrumb .navigation-history button[aria-disabled="true"] { opacity: .4; cursor: default; }
 /* Pfad (2.28.39, Regeln 4 und 5): bleibt beim Scrollen unter dem Kopf stehen, eine Zeile; „Zurück“ (gegangener Weg)
    ist durch einen Strich vom Pfad (Ort in der Ordnung) getrennt; am Handy ohne „Startseite“, das letzte Glied wird gekürzt. */
 .breadcrumb { position: sticky; top: var(--kopf-hoehe, 0px); z-index: 40; flex-wrap: nowrap; margin: 0 -6px; padding: 3px 6px; background: var(--canvas); white-space: nowrap; }

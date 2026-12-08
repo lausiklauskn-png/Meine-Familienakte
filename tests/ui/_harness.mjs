@@ -88,7 +88,14 @@ export function eingangOffenSkript() {
 export async function launchBrowser(options = {}) {
   const browser = await chromium.launch({ ...options, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, channel: undefined } : {}) });
   const neu = browser.newContext.bind(browser);
-  browser.newContext = async (...args) => { const c = await neu(...args); await c.addInitScript(eingangOffenSkript); return c; };
+  // Diagnose (08.12.2026, knoepfe-start nur in der CI „Target page … closed“): Absturz oder unerwartetes Schließen einer Seite mit Adresse melden.
+  let browserZu = false; const browserClose = browser.close.bind(browser); browser.close = async (...a) => { browserZu = true; return browserClose(...a); };
+  const beobachten = (c) => (pg) => {
+    pg.on("crash", () => console.log(`   ⚠ Diagnose: Renderer abgestürzt – ${pg.url()}`));
+    const pgClose = pg.close.bind(pg); pg.close = async (...a) => { pg.__zu = true; return pgClose(...a); };
+    pg.on("close", () => { if (!pg.__zu && !c.__zu && !browserZu) console.log(`   ⚠ Diagnose: Seite unerwartet geschlossen – ${pg.url()}`); });
+  };
+  browser.newContext = async (...args) => { const c = await neu(...args); await c.addInitScript(eingangOffenSkript); const cClose = c.close.bind(c); c.close = async (...a) => { c.__zu = true; return cClose(...a); }; c.on("page", beobachten(c)); return c; };
   const seite = browser.newPage.bind(browser);
   browser.newPage = async (...args) => { const pg = await seite(...args); await pg.addInitScript(eingangOffenSkript); return pg; };
   return browser;
