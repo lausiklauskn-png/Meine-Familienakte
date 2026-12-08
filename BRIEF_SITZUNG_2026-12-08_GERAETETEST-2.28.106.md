@@ -31,11 +31,26 @@ kein doppelter Weg. **Stand: Sammlung, Klaus bringt noch Punkte.** Gebaut wird e
 6. **Zwei Suchen auf einer Seite:** oben „In der Familienakte suchen“ (ganze Akte), unten „Dokumente durchsuchen“ (nur Bibliothek).
    Für Klaus nicht unterscheidbar. Ein Weg: eine Suche je Seite, klar benannt.
 
+7. **Klaus' Frage: Wird beim Öffnen von selbst im Tresor nachgesehen, was von anderen Apps oder aus Mails kam?**
+   *Stand (gelesen, nicht am Gerät):*
+   - **Abholen aus dem Tresor-Fach `eingang-familienakte`** (Private Brain Pro als eigene App, Datei-Organizer, andere Pro-Apps):
+     `useMailBrainAuto` in `app/email-wege-karte.tsx` – 8 s nach dem Start, jede Minute, beim Zurückkehren in die App und beim
+     Entsperren des Tresors. **Aber nur, wenn unter „E-Mail-Wege“ der Empfang „Private Brain“ gewählt ist** (Vorgabe) und der Haken
+     „Von selbst abholen“ an ist. Wer „E-Mail in der Akte“ (`eigen`) oder Microsoft wählt, dem holt die App **nichts mehr von selbst** ab –
+     auch nicht vom Datei-Organizer. Dann zählt der Startkasten „Neue Unterlagen“ die Übergaben nur (`proEingangLesen`), geholt werden sie
+     erst mit dem Knopf. **Lücke:** Abholen aus dem Tresor hängt an der Mail-Wahl, gehört aber zu allen Apps.
+   - Ohne entsperrten Pro-Tresor wird nichts geholt und nichts gezählt (gewollt).
+   - **Private Brain im Postfach der Akte (intern):** nichts zum Abholen – „An Familienakte“ legt jede Datei sofort als eigenen Eingang an.
+   - **Mails allgemein:** einmal am Tag (S4) liest die App das Postfach (Posteingang aller Konten, 30 Tage) nur auf Fristen; nur in der
+     Android-App mit Postfach. Mails selbst kommen nur über „An Familienakte“, Teilen oder Microsoft „Mails holen …“ in den Eingang.
+   *Vorschlag:* Abholen aus dem Tresor immer von selbst, unabhängig von der Mail-Wahl (eigener Schalter höchstens in den Einstellungen);
+   kurze Meldung „n aus dem Tresor in den Eingang geholt“. Probe + Gegenprobe (Wahl „eigen“ → wird trotzdem geholt).
+
 ## Vorschlag Bausitzungen (nach „los“)
 
 - **A „Startseite“ (Funde 1, 2, Startseiten-Teil von 4):** „Neu in der Akte“ zählt und zeigt nur, was es sagt (Vorschlag: je Sache
   eine Zeile, Dokumente und Einträge getrennt benannt; Verweis passend). Jeder Tipp öffnet genau den Eintrag, auch Geschütztes
-  (Gesundheit mit Kennung, nach Freigabe). Probe + Gegenprobe.
+  (Gesundheit mit Kennung, nach Freigabe). Probe + Gegenprobe. Dazu Fund 7 (Abholen aus dem Tresor unabhängig von der Mail-Wahl).
 - **B „Bibliothek“ (Funde 3, 5, 6, Bibliotheks-Teil von 4):** Neueste umbenennen, Kärtchen im Rahmen; Suche, Filter, Bestand ein Kasten;
   eine Suche je Seite. Probe + Gegenprobe.
 - **C „Rahmen“ (Fund 4, ganze App):** eine UI-Probe, die bei mehreren Breiten (Handy, Tablet hoch/quer, halbes Fenster, DeX)
