@@ -88,7 +88,10 @@ kein doppelter Weg. **Stand: Sammlung, Klaus bringt noch Punkte.** Gebaut wird e
     *Vorschlag:* alle drei Kästen von der Eingang-Seite nehmen. Statt dessen eine Zeile „11 Unterlagen in der Akte – zur Bibliothek ›“.
     „Neu laden“ entfällt (⟳ aus Fund 8). **Online-Altbestand ganz weg (geprüft 08.12.):** einen Online-Speicher gibt es nicht mehr –
     `app/browser-uploads.ts` (`listBrowserUploads`) liefert immer `[]`, der Kasten zeigt also immer „0 online“; Kasten, „Online-Altbestand
-    lokal sichern“ und ⓘ-Text entfernen (die Liste `documents` bleibt leer; ob sie ganz aus dem Code kann, entscheidet die Bausitzung mit Probe). Damit bleibt auf der Eingang-Seite nur, was noch zu tun ist: Eingänge prüfen, E-Mail, Cloud-Ordner, Sicherer Ablauf.
+    lokal sichern“ und ⓘ-Text entfernen (die Liste `documents` bleibt leer; ob sie ganz aus dem Code kann, entscheidet die Bausitzung mit Probe). **„Sicherer Ablauf“ ebenfalls weg (Klaus 08.12.):** der Kasten erklärt die Stände „Abgleich offen / geprüft /
+    eingearbeitet“ des alten Online-Hochladens und einen Gesundheits-Hinweis („keine Diagnose …“); das Prüfen vor dem Ablegen macht der Eingang
+    ohnehin selbst (nichts wird ungefragt abgelegt). Der Gesundheits-Satz gehört, falls nötig, in Hilfe/Datenschutz, nicht auf die Eingang-Seite.
+    Damit bleibt auf der Eingang-Seite nur, was noch zu tun ist: Eingänge prüfen, E-Mail, Cloud-Ordner und die Zeile zur Bibliothek.
 
 ## Entschieden: Bibliothek (Klaus 08.12., „genau so“)
 
