@@ -21,18 +21,18 @@ try {
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
     await footer(page, "Dokumentenbibliothek");
     await page.locator("button", { hasText: "Alle ansehen" }).first().click();
-    const zeile = page.locator(`[data-bibliothek-zeile="${id}"]`);
+    const zeile = page.locator(`[data-bibliothek-zeile="${id}"]`).first();
     await step(`${name}: erst nur die Zeile, keine Karte`, async () => { await zeile.waitFor(); return soll((await page.locator(`[data-bibliothek-karte="${id}"]`).count()) === 0, "Karte schon offen"); });
     await step(`${name}: Auge klappt die schlanke Ansicht auf – ohne Vorschaubild und Pfeil`, async () => {
-      await page.locator(`[data-bibliothek-auge="${id}"]`).click();
-      const karte = page.locator(`[data-bibliothek-karte="${id}"]`); await karte.waitFor();
+      await page.locator(`[data-bibliothek-auge="${id}"]`).first().click();
+      const karte = page.locator(`[data-bibliothek-karte="${id}"]`).first(); await karte.waitFor();
       const vorschau = await karte.locator(".library-preview").isVisible(), pfeil = await karte.locator(".library-card-open").isVisible();
       const hoch = (await karte.boundingBox()).height, text = await karte.innerText();
       return soll(!vorschau && !pfeil && /Winterangebot Wolkenhaus/.test(text), { vorschau, pfeil, hoch });
     });
     await step(`${name}: kein Umschalter „Karten“ mehr`, async () => soll((await page.locator('[data-ansicht="karten"]').count()) === 0, "Umschalter noch da"));
     await step(`${name}: Stift an der Zeile öffnet „Bereich ändern“ für genau diese Unterlage`, async () => {
-      await page.locator(`[data-bibliothek-bearbeiten="${id}"]`).click();
+      await page.locator(`[data-bibliothek-bearbeiten="${id}"]`).first().click();
       await page.locator('[data-sammel-form="bereich"]').waitFor();
       const zahl = await page.locator('[data-auswahl-leiste="Dokumente"] [data-auswahl-zahl]').getAttribute("data-auswahl-zahl");
       await page.locator('[data-sammel-form="bereich"] button', { hasText: "Abbrechen" }).click();
@@ -40,7 +40,7 @@ try {
       return soll(zahl === "1", { zahl });
     });
     await step(`${name}: Mülleimer an der Zeile nimmt die Unterlage aus der Akte (nach Rückfrage)`, async () => {
-      await page.locator(`[data-bibliothek-loeschen="${id}"]`).click();
+      await page.locator(`[data-bibliothek-loeschen="${id}"]`).first().click();
       const dialog = page.locator(".page-dialog"); await dialog.waitFor();
       const frage = await dialog.innerText();
       await dialog.locator("button", { hasText: "Ja, fortfahren" }).click();

@@ -31,16 +31,18 @@ assert.ok(portal.includes("const InfoNotice = InfoZeile") && controls.includes("
 assert.ok(portal.includes("function SubpageActions") && styles.includes(".subpage-actions"), "Die gemeinsamen interaktiven Hauptaktionen fehlen.");
 assert.ok(!portal.includes("object-card static"), "Eine funktionslos wirkende Objektkarte ist verblieben.");
 assert.ok(portal.includes("targetForRelation") && portal.includes("dossierTypeOrder") && portal.includes("openDocumentLibrary"), "Direkte Dokument-, Detail- oder Beziehungsziele fehlen.");
-assert.ok(portal.includes('className="document-title-link"') && portal.includes("onOpenDocument(item.id)"), "Dokumenttitel im Eingang sind nicht direkt interaktiv.");
+// Gerätetest 2.28.106 Fund 11: der Eingang listet keine Unterlagen mehr, er führt mit einer Zeile in die Bibliothek; dort ist jeder Titel ein Knopf.
+assert.ok(portal.includes("data-eingang-bibliothek") && portal.includes('className="library-zeile-titel" onClick={onOpen}') && portal.includes("onOpenDocument(item.id)"), "Eingang führt nicht in die Bibliothek oder Titel dort nicht direkt interaktiv.");
 assert.ok(portal.includes("schedule-filter") && portal.includes('id="offene-fristen"'), "Fristen-Zähler oder aktive Fristenansicht sind nicht interaktiv.");
 assert.ok(styles.includes("@media (max-width: 620px)") && styles.includes(".subpage-actions") && styles.includes(".dossier-link-group"), "Die mobile Darstellung der optimierten Unterseiten ist unvollständig.");
 
 const requiredPages = [
-  "HealthHub", "FamilyArea", "PreparedArea", "DocumentLibrary", "Inbox", "Medical",
+  "HealthHub", "FamilyArea", "PreparedArea", "DocumentLibrary", "CentralIntakeCenter", "Medical",
   "Benefits", "Work", "Assessment", "Correspondence", "ReminderCenter",
   "InteractiveCockpit", "WhatsNew", "HelpCenter", "SystemCheck",
 ]; // Plan HS 07.12.2026 (S1): „Unterlagen & Quellen“ (Sources) und Versionshistorie (VersionHistory) entfallen.
-for (const page of requiredPages) assert.ok(portal.includes(`function ${page}`), `Unterseite ${page} ist nicht erreichbar.`);
+// Gerätetest 2.28.106 Fund 11: die Eingang-Seite ist CentralIntakeCenter; die alte Liste „Inbox“ (Lokale Unterlagen, Online-Altbestand) entfällt.
+for (const page of requiredPages) assert.ok(portal.includes(`function ${page}`) || portal.includes(`<${page}`), `Unterseite ${page} ist nicht erreichbar.`);
 
 const tests = runMenuOptimizationSelfTests();
 assert.equal(tests.length, 18, "Für die Menüoptimierung müssen genau 18 Interaktivitäts-Praxistests vorhanden sein.");

@@ -92,11 +92,12 @@ try {
     await footer(page, "Dokumentenbibliothek");
     return ok;
   });
-  // Plan HS 07.12.2026 (S1 Teil B): die Bereichs-Kacheln sind die Kästen des Regals; „alle n ›“ filtert die Liste darunter.
-  await step("Bibliothek: Regal-Kasten „Haus & Wohnung“ – „alle n ›“ filtert die Liste", async () => {
-    await page.locator('[data-regal-alle="Haus & Wohnung"]').click();
+  // Gerätetest 2.28.106 (Klaus 08.12.): Bereiche als Kacheln; Tipp öffnet den Bereich, „Alle n ansehen ›“ zeigt die ganze Liste gefiltert.
+  await step("Bibliothek: Kachel „Haus & Wohnung“ – „Alle n ansehen ›“ filtert die Liste", async () => {
+    await page.locator('[data-bereich-kachel="Haus & Wohnung"]').click();
+    await page.locator('[data-bereich-alle="Haus & Wohnung"]').click();
     await page.waitForTimeout(400);
-    return (await page.locator("[data-filter-aktiv]").innerText()).includes("Haus & Wohnung") && (await page.locator(".library-count-button").count()) === 1;
+    return (await page.locator("[data-filter-aktiv]").innerText()).includes("Haus & Wohnung") && (await page.locator("[data-bibliothek-anzahl]").count()) === 1;
   });
 
   // ---------- Ablage-Dialog („Neue Unterlage“) ----------

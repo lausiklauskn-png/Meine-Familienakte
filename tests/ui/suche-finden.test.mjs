@@ -91,20 +91,21 @@ try {
     await suchen(page, "Fahrzeuge");
     await page.locator(".search-results article", { has: page.locator("strong", { hasText: /^Fahrzeuge$/ }) }).first().locator("button").first().click();
     await page.locator(".subpage-actions button, .card button", { hasText: /^Dokumente/ }).first().click();
-    await page.waitForSelector(".library-filters");
-    const zahl = await page.locator(".news-result-heading h2").innerText();
+    await page.waitForSelector("[data-bibliothek-liste]");
+    const zahl = await page.locator("[data-bibliothek-anzahl]").innerText();
     const filter = await page.locator("[data-filter-aktiv]").innerText();
+    await page.locator("[data-bibliothek-filter-knopf]").click();
     const auswahl = await page.locator(".library-filter-grid select").first().inputValue();
     return soll(/^[1-9]/.test(zahl) && /Fahrzeuge/.test(filter) && auswahl === "Fahrzeuge", { zahl, filter, auswahl });
   });
   await step("Bibliothek „Alle ansehen“: 50 Zeilen je Seite, „Weitere anzeigen“ lädt nach", async () => {
     await footer(page, "Dokumentenbibliothek");
     await page.locator(".library-toolbar button", { hasText: "Alle ansehen" }).click();
-    await page.waitForSelector(".library-filters");
+    await page.waitForSelector("[data-bibliothek-liste]");
     // 2.28.39 (Punkt 7): kompakte Zeilen statt Karten, weiter 50 je Seite.
-    const vorher = await page.locator("[data-bibliothek-zeile]").count();
+    const vorher = await page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").count();
     await page.locator("[data-liste-mehr] button").click();
-    const nachher = await page.locator("[data-bibliothek-zeile]").count();
+    const nachher = await page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").count();
     return soll(vorher === 50 && nachher === 65, { vorher, nachher });
   });
   // Plan HS 07.12.2026 (S1): „Unterlagen & Quellen“ ist kein Ort der App mehr.

@@ -81,8 +81,9 @@ export function CloudOrdnerKarte({ aktiv, dokumente, hereinholen, busy, onNotice
     } catch (e) { onNotice({ kind: "error", text: e instanceof Error ? e.message : "Das Paket konnte nicht gelesen werden." }); }
   };
   const sperre = busy || laeuft || !aktiv;
-  return <article className="card security-action-card cloud-ordner-karte" data-klapp="cloud" data-cloud-ordner data-hilfe-ziel="cloud-ordner">
-    <div className="security-card-heading"><h2>Cloud-Ordner hereinholen</h2><InfoPopover label="Cloud-Ordner hereinholen erklären" text={CLOUD_HILFE}/></div>
+  // Gerätetest 2.28.106 Fund 10: Kopf wie die übrigen Kästen der Eingang-Seite (Überschrift ▸ ⓘ, rechts die Zahl), zugeklappt nicht höher.
+  return <section className="card cloud-ordner-karte" data-klapp="cloud" data-cloud-ordner data-hilfe-ziel="cloud-ordner">
+    <div className="card-heading"><div><span className="ui-heading-help"><h2>Cloud-Ordner hereinholen</h2><InfoPopover label="Cloud-Ordner hereinholen erklären" text={CLOUD_HILFE}/></span></div>{c && c.wartend > 0 && <span className="badge neutral" data-cloud-zahl>{c.wartend} warten</span>}</div>
     <p className="fine-print">Neue Dateien aus einem Ordner (z. B. OneDrive) kommen als Kopie in den Eingang.</p>
     {!geraet.geht ? <p className="sync-message warning" data-cloud-nicht-hier>{geraet.satz}</p> : <section className="entscheid-block" data-block="cloud">
       <h3><Cloud size={17}/> {c ? `„${c.name}“` : "Welcher Ordner?"}</h3>
@@ -99,5 +100,5 @@ export function CloudOrdnerKarte({ aktiv, dokumente, hereinholen, busy, onNotice
           <div className="button-row"><button className="button secondary" disabled={sperre} onClick={() => void waehlen()} data-cloud-anderer>Anderen Ordner wählen …</button><button className="button secondary" disabled={sperre} onClick={() => void trennen()} data-cloud-trennen>Trennen</button></div></>}
       </details>
     </section>}
-  </article>;
+  </section>;
 }
