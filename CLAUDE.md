@@ -28,7 +28,12 @@ Gegenseite → Verknüpfungen (`lib/versicherungsfall.ts`, `app/familie-anlegen.
 (`versicherungsfallVorschlag`, nur offene Fälle, verknüpft erst nach „Verknüpfen“); Suche findet Vorgänge über die Namen des Verknüpften (`vorgangSuchZusatz` in `app/portal-suche.ts`).
 **6** Bibliothek: Sortierung „Nach Jahr“ (Jahresblöcke nach Datum der Unterlage, neuestes offen, „Ohne Jahr“ zuletzt, `[data-bibliothek-jahrblock]`) und Filter „Jahr“ (`[data-bibliothek-jahr]`;
 `nachJahr`/`jahrVon` in `lib/document-library.ts`). Proben `run-sortier-woerter-tests` 9, `run-versicherungsfall-tests` 7 (beide in build/check), UI `geraetetest-2-28-107` 11
-(Gegenprobe alter Pseudo-Stand: Sprung und Feld rot). Am Gerät ungeprüft.
+(Gegenprobe alter Pseudo-Stand: Sprung und Feld rot). **Nachtrag 7–9 (Vorgangsseite, über die Hauptsitzung):** **7** „Dazu gehört“ (ⓘ) als Zeilen in einer Spalte, Art klein vorn;
+Tipp öffnet direkt (Unterlage → Vorschau, Frist/Aufgabe → `TerminBearbeiten`, Person/Objekt/Vorgang → eigene Seite), kein Kasten `.dossier-auf` mehr (landete im Raster nebenan); „erledigt“ als ✓ an der Zeile.
+**8** „Zuordnung prüfen“ = Fenster `app/zuordnung-fenster.tsx` (je Zeile ✓ stimmt · Verbindung lösen · anderer Vorgang – lösen/umhängen nur bei Unterlage/Tagebuch; „Könnte dazugehören“ aus den
+Zusammenhängen und gleichem Absender, `passendeUnterlagen`); Notiz: „Notiz …“/„Notiz speichern“. **9** Tipp auf einen offenen Vorgang öffnet seine Seite (nicht mehr „Vorgang ändern“), Ändern = Stift am Titel
+(`[data-dossier-stamm-aendern]`); Art eines Vorgangs als Auswahl (`VorgangArt`, „Eigene …“ öffnet ein Feld). Objektakten öffnen weiter das Fenster. UI `geraetetest-2-28-107` 15 (Gegenprobe alter Stand 4 rot);
+angepasst `rueckmeldung-a`, `rueckmeldung-b`, `erinnerung-aufgabe`, `anlegen`, `knoepfe-cockpit`, `pfad`, `sprungweg`, `zurueck-und-hinweise`. Am Gerät ungeprüft.
 
 **Fassung 2.28.107 (08.12.2026, Gerätetest 2.28.106: Bausitzungen A „Startseite“ #325, B „Bibliothek“ #326, C „Rahmen“; Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md`; **veröffentlicht 08.12. Android, Windows, PWA, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.107.json`, nicht erneut ausgeben; nächste 2.28.108**):**
 Fassung gesetzt in `package.json`, `package-lock.json`, `windows/package*.json`, `Cargo.toml`, `tauri.conf.json`, `android/app/build.gradle`; Zeile oben in `lib/fassungen.ts` (A+B+C), Kommentar in `lib/app-stand.ts`

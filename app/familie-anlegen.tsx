@@ -97,8 +97,7 @@ export function StammFormular({ typ, record, werte, setWerte, fehler, arbeit, re
     <div className="stamm-formular-kopf"><strong>{record ? `${b.einzahl} ändern` : `Neu: ${b.einzahl}`}</strong><button type="button" className="icon-button" onClick={onAbbrechen} aria-label="Abbrechen"><X size={17}/></button></div>
     <div className="form-grid">
       <label><span>Name</span><VoiceInput value={werte.name} onValueChange={(v) => setWerte({ ...werte, name: v })} placeholder={b.beispielName} speechLabel="Name" data-stamm-feld="name" autoComplete="off"/></label>
-      <label><span>{b.art}, optional</span><VoiceInput value={werte.art} onValueChange={(v) => setWerte({ ...werte, art: v })} placeholder={b.beispielArt} speechLabel={b.art} data-stamm-feld="art" autoComplete="off" list={typ === "case" ? "vorgang-arten" : undefined}/></label>
-      {typ === "case" && <datalist id="vorgang-arten"><option value={VERSICHERUNGSFALL}/><option value="Reklamation"/><option value="Antrag"/><option value="Reparatur / Garantie"/></datalist>}
+      {typ === "case" ? <VorgangArt wert={werte.art} setWert={(v) => setWerte({ ...werte, art: v })}/> : <label><span>{b.art}, optional</span><VoiceInput value={werte.art} onValueChange={(v) => setWerte({ ...werte, art: v })} placeholder={b.beispielArt} speechLabel={b.art} data-stamm-feld="art" autoComplete="off"/></label>}
     </div>
     {setFallWahl && istFallArt(typ, werte.art) && <div className="form-grid fall-verknuepfen" data-fall-verknuepfen>{FALL_ROLLEN.map((r) => {
       const wahl = records.filter((x) => r.typen.includes(x.recordType) && x.status !== "archiviert").map((x) => ({ id: x.id, name: eintragName(x) })).sort((a, c) => a.name.localeCompare(c.name, "de"));
@@ -109,6 +108,18 @@ export function StammFormular({ typ, record, werte, setWerte, fehler, arbeit, re
     <div className="button-row"><button type="button" className="button primary" disabled={arbeit} onClick={onSpeichern} data-stamm-speichern><Check size={17}/> {arbeit ? "Wird gespeichert …" : "Speichern"}</button><button type="button" className="button secondary" disabled={arbeit} onClick={onAbbrechen}>Abbrechen</button></div>
     {record && typ === "person" && onSaveContact && <PersonKontaktKasten daten={(record.data || {}) as Record<string, unknown>} onSpeichern={(k) => onSaveContact(record.id, k)}/>}
   </div>;
+}
+
+/** Gerätetest 2.28.107 (Punkt 9): Art eines Vorgangs als Auswahl; „Eigene …“ öffnet ein Textfeld, eine gespeicherte eigene Art bleibt wählbar. */
+const VORGANG_ARTEN = ["Vorgang", VERSICHERUNGSFALL, "Reklamation", "Reparatur / Garantie", "Antrag", "Kauf", "Wohnen", "Arbeit", "Schule"];
+const EIGENE = "__eigene";
+function VorgangArt({ wert, setWert }: { wert: string; setWert: (v: string) => void }) {
+  const bekannt = !wert || VORGANG_ARTEN.includes(wert);
+  const [eigen, setEigen] = useState(!bekannt);
+  return <label><span>Art</span>{eigen
+    ? <VoiceInput value={wert} onValueChange={setWert} placeholder="Eigene Art" speechLabel="Art" data-stamm-feld="art" autoComplete="off"/>
+    : <select value={wert} onChange={(e) => { if (e.target.value === EIGENE) { setEigen(true); setWert(""); } else setWert(e.target.value); }} data-stamm-feld="art" data-vorgang-art>
+      <option value="">– bitte wählen –</option>{VORGANG_ARTEN.map((a) => <option key={a} value={a}>{a}</option>)}<option value={EIGENE}>Eigene …</option></select>}</label>;
 }
 
 /** Ist dieser Datensatz eine Stammakte (Person, Organisation, Objekt, Vorgang), die man mit Name · Art · Notiz ändert? */

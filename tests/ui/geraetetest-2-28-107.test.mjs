@@ -80,7 +80,7 @@ try {
     await page.locator('[data-stamm-art="case"]').click();
     const vorher = await page.locator("[data-fall-verknuepfen]").count();
     await page.locator('[data-stamm-feld="name"]').fill("Parkrempler Supermarkt");
-    await page.locator('[data-stamm-feld="art"]').fill("Versicherungsfall");
+    { const art = page.locator('[data-stamm-feld="art"]'); if ((await art.evaluate((e) => e.tagName)) === "SELECT") await art.selectOption("Versicherungsfall"); else await art.fill("Versicherungsfall"); }
     const rollen = await page.locator("[data-fall-rolle]").count();
     const vers = await page.locator('[data-fall-rolle="versicherung"] option').allInnerTexts();
     const fahrzeug = await page.locator('[data-fall-rolle="fahrzeug"] option').allInnerTexts();
@@ -100,7 +100,46 @@ try {
     await page.locator(".search-command-bar input").fill("");
     return soll(text.includes("Parkrempler Supermarkt"), { wort, auszug: text.slice(0, 300) });
   });
+  // 9 · 7 · 8: Vorgangsseite (Beispielfall „Waschmaschine – Garantiefall“ der Demo).
+  await footer(page, "Cockpit");
+  const fallKnopf = page.locator("#cockpit-cases [data-cockpit-eintrag]").filter({ hasText: "Waschmaschine" }).first();
+  await step("9: Tipp auf einen offenen Vorgang öffnet seine Seite (kein Fenster „Vorgang ändern“); Stift am Titel, Art als Auswahl", async () => {
+    await fallKnopf.click(); await page.locator("#cockpit-dossier").waitFor({ timeout: 8000 });
+    const fenster = await page.locator("[data-stamm-fenster]").count();
+    const titel = await page.locator("#cockpit-dossier h2").first().innerText();
+    await page.locator("[data-dossier-stamm-aendern]").click();
+    const art = await page.locator('[data-stamm-fenster] [data-stamm-feld="art"]').evaluate((e) => e.tagName);
+    await page.locator("[data-stamm-fenster] button.button", { hasText: "Abbrechen" }).click();
+    return soll(fenster === 0 && /Waschmaschine/.test(titel) && art === "SELECT", { fenster, titel, art });
+  });
+  const d = page.locator("#cockpit-dossier");
+  await step("7: „Dazu gehört“ als Zeilen in einer Spalte, keine Gruppenüberschriften; Tipp auf eine Unterlage öffnet die Vorschau, kein Kasten daneben", async () => {
+    const h3 = await d.locator("#dossier-relations h3").first().innerText();
+    const lage = await d.locator("[data-dossier-zeilen] [data-dossier-ref]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    const h4 = await d.locator("#dossier-relations h4").count();
+    const doc = d.locator("[data-dossier-zeilen] [data-dossier-ref]").filter({ hasText: /Rechnung|Garantieanfrage|Reparaturauftrag/ }).first();
+    await doc.click(); await page.locator(".file-viewer-body").first().waitFor({ timeout: 15000 });
+    const kasten = await d.locator("[data-dossier-auf]").count();
+    await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+    if (await page.locator(".file-viewer-body").count()) await page.getByRole("button", { name: /Schließen|Zurück/ }).first().click().catch(() => {});
+    return soll(h3 === "Dazu gehört" && lage.length >= 3 && new Set(lage).size === 1 && h4 === 0 && kasten === 0, { h3, lage, h4, kasten });
+  });
+  await step("8: „Zuordnung prüfen“ öffnet das Fenster: je Zeile stimmt · lösen · anderer Vorgang; Fertig schließt an derselben Stelle", async () => {
+    const z = page.locator("[data-dossier-zuordnung]"); await z.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
+    await z.click(); const f = page.locator("[data-zuordnung-fenster]"); await f.waitFor({ timeout: 5000 });
+    const zeilen = await f.locator("[data-zuordnung-zeile]").count(), loesen = await f.locator("[data-zuordnung-loesen]").count(), umh = await f.locator("[data-zuordnung-umhaengen]").count();
+    const stimmt = f.locator("[data-zuordnung-stimmt]").first(); await stimmt.click();
+    const gedrueckt = await stimmt.getAttribute("aria-pressed");
+    await f.locator("[data-zuordnung-fertig]").click(); await f.waitFor({ state: "detached" });
+    const y1 = await page.evaluate(() => scrollY);
+    return soll(zeilen >= 3 && loesen >= 1 && umh >= 1 && gedrueckt === "true" && Math.abs(y1 - y0) < 4, { zeilen, loesen, umh, gedrueckt, y0, y1 });
+  });
+  await step("8: Notiz heißt schlicht „Notiz“, Knopf „Notiz speichern“", async () => {
+    const t = await d.locator("[data-dossier-notiz-speichern]").innerText();
+    const ph = await d.locator("[data-dossier-notiz]").getAttribute("placeholder");
+    return soll(t.trim() === "Notiz speichern" && ph === "Notiz …", { t, ph });
+  });
   await context.close();
 } catch (error) { console.log("Abbruch:", error?.message || error); process.exitCode = 1; }
 finally { await browser.close(); await app.stop(); }
-process.exit(summary("Gerätetest 2.28.107 – Punkte 1–6") || process.exitCode || 0);
+process.exit(summary("Gerätetest 2.28.107 – Punkte 1–9") || process.exitCode || 0);
