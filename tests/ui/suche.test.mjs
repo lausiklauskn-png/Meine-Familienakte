@@ -49,9 +49,8 @@ try {
     await f.saveLocalDocument(v, new File(["Augenarzt: neue Brille für Mattis, Sehschwäche links (erfunden)"], "Befund_Brille_Mattis.txt", { type: "text/plain" }), { category: "Gesundheit & Pflege", documentDate: "2026-11-20", notes: null, titel: "Befund neue Brille Mattis (erfunden)" }); });
   await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version");
   const eigen = await suchen(page, "Brille Mattis");
-  // Gesundheitsunterlagen fasst die Suche bewusst zu einem Treffer zusammen (2.28.39, Probe suche-finden) – geprüft wird, dass die eigene
-  // Unterlage gefunden wird und der Treffer in die Bibliothek führt; die lesbare Diagnose prüft unten die Demo.
-  check(eigen.some((t) => /dokument/i.test(t.art) && (/Befund neue Brille Mattis/.test(t.titel) || /Gesundheitsunterlage/.test(t.titel))), "Gesundheit (eigene Akte): die eigene Gesundheitsunterlage wird gefunden", eigen.map((t) => `${t.art}: ${t.titel} · ${t.detail}`).join(" | "));
+  // HS 08.12.2026: keine Zusammenfassung „n geschützte …“ mehr – die eigene Gesundheitsunterlage steht mit ihrem Titel da.
+  check(eigen.some((t) => /dokument/i.test(t.art) && /Befund neue Brille Mattis/.test(t.titel)) && eigen.every((t) => !/geschützt/i.test(t.titel) && !/Gesundheitsbereich/.test(t.detail)), "Gesundheit lesbar (eigene Akte): Treffer nennt die Unterlage mit Titel", eigen.map((t) => `${t.art}: ${t.titel} · ${t.detail}`).join(" | "));
   const demo = await (await browser.newContext(DESKTOP)).newPage();
   await demo.goto(`${app.base}?demo=1`, { waitUntil: "networkidle" }); await ready(demo);
   const diag = (await suchen(demo, "Brille Mattis")).filter((t) => t.art === "Diagnose");

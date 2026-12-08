@@ -77,10 +77,11 @@ try {
     const nachher = (await page.locator('[data-such-gruppe="Dokumente"] article').count());
     return soll(/2026|2025/.test(erste?.datum || "") && vorher < nachher && /61 Treffer/.test(await page.locator("[data-such-gesamt]").innerText()), { erste, vorher, nachher });
   });
-  await step("Gesundheit: ein zusammengefasster Treffer statt drei gleicher Zeilen", async () => {
+  // Keine Abdeckung in der App (Klaus 30.11.2026; HS 08.12.2026): Gesundheitsunterlagen erscheinen wie alle anderen Treffer, einzeln mit Titel.
+  await step("Gesundheit: Treffer mit Titel sichtbar – drei Zahnarzt-Rechnungen einzeln, nichts „geschützt“ zusammengefasst", async () => {
     const t = await suchen(page, "Zahnarzt");
-    const geschuetzt = t.filter((x) => /geschützte Gesundheitsunterlage/i.test(x.titel));
-    return soll(geschuetzt.length === 1 && /^3 geschützte/.test(geschuetzt[0].titel), t.map((x) => x.titel).join(" | "));
+    const einzeln = t.filter((x) => x.art === "Dokument" && /Zahnarzt.Rechnung.[123]/.test(x.titel));
+    return soll(einzeln.length === 3 && !t.some((x) => /geschützt/i.test(`${x.titel} ${x.detail || ""}`)), t.map((x) => x.titel).join(" | "));
   });
   await step("„Erinnerung Fahrzeugschein“: Bereichswort holt keine fremden Einträge herein", async () => {
     const t = (await suchen(page, "Erinnerung Fahrzeugschein")).filter((x) => x.gruppe !== "Bereiche der App");
