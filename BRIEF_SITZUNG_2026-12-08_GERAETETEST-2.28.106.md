@@ -72,6 +72,14 @@ kein doppelter Weg. **Stand: Sammlung, Klaus bringt noch Punkte.** Gebaut wird e
    (Stand 93 statt 92)“ – Kalender-Holen und ein anderer Schreibvorgang kamen sich in die Quere. Bausitzung A prüft, ob das in 2.28.106
    noch auftreten kann (`beiKonfliktErneut` deckt das Holen evtl. nicht ab).
 
+10. **Eingang-Seite: „Cloud-Ordner hereinholen“ zugeklappt zu hoch, ohne Pfeil (Klaus 08.12., Bild Tablet 2.28.106).** Zugeklappt soll er
+    höchstens so hoch sein wie „Lokale Unterlagen“ und wie die anderen den Aufklapp-Pfeil ▸ neben der Überschrift tragen.
+    *Stand (gelesen):* `app/cloud-ordner-karte.tsx` hat `data-klapp="cloud"`, aber noch die alte Kopfzeile `security-card-heading`
+    (ⓘ ganz rechts, kein ▸) und die Kartenhöhe von `security-action-card` – nicht der Aufbau der übrigen Kästen (E-Mail, Lokale
+    Unterlagen, Online-Altbestand). Gleich mitprüfen: „Übernommene Unterlagen“ zeigt ebenfalls keinen ▸; „E-Mail“ hat zugeklappt noch eine
+    Trennlinie und einen Satz. Ziel: alle Kästen der Eingang-Seite zugeklappt gleich (Überschrift ▸ ⓘ, rechts die Zahl), gleiche Höhe.
+    Probe: Höhe jedes zugeklappten Kastens ≤ „Lokale Unterlagen“, jeder hat ▸.
+
 ## Entschieden: Bibliothek (Klaus 08.12., „genau so“)
 
 Vorschau `docs/vorschau/bibliothek-2026-12-08.html` (https://claude.ai/artifact/DfegqotxX63gnrDzoqpj1V) ist die Vorlage für Funde 3, 5, 6:
@@ -108,7 +116,7 @@ Die Vorschau setzt das mit einer Messung im Skript um (`passen()`); in der App s
 - **A „Startseite“ (Funde 1, 2, Startseiten-Teil von 4):** „Neu in der Akte“ zählt und zeigt nur, was es sagt (Vorschlag: je Sache
   eine Zeile, Dokumente und Einträge getrennt benannt; Verweis passend). Jeder Tipp öffnet genau den Eintrag, auch Geschütztes
   (Gesundheit mit Kennung, nach Freigabe). Probe + Gegenprobe. Dazu Fund 7 (Abholen aus dem Tresor unabhängig von der Mail-Wahl) und Fund 8 (Kalender synchron, Knopf ⟳ oben) und Fund 9 (4 Kästen, „Eingang“).
-- **B „Bibliothek“ (Funde 3, 5, 6, Bibliotheks-Teil von 4):** Neueste umbenennen, Kärtchen im Rahmen; Suche, Filter, Bestand ein Kasten;
+- **B „Bibliothek“ (Funde 3, 5, 6, 10, Bibliotheks-Teil von 4):** Neueste umbenennen, Kärtchen im Rahmen; Suche, Filter, Bestand ein Kasten;
   eine Suche je Seite. Probe + Gegenprobe.
 - **C „Rahmen“ (Fund 4, ganze App):** eine UI-Probe, die bei mehreren Breiten (Handy, Tablet hoch/quer, halbes Fenster, DeX)
   jede Karte/jeden Knopf auf Überlauf prüft; gefundene Stellen beheben. Kann nach A und B laufen, damit sie sich nicht kreuzen.
