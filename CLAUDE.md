@@ -27,7 +27,7 @@ Ganze Liste (`[data-bibliothek-liste]`, „n von N Unterlagen“, Ankreuzfelder)
 **Eingang-Seite:** „Übernommene/Lokale Unterlagen“, „Online-Altbestand“ (+ „lokal sichern“), „Sicherer Ablauf“ und die Liste `Inbox` sind weg, dafür `[data-eingang-bibliothek]`
 „n Unterlagen in der Akte – zur Bibliothek ›“; Cloud-Ordner und E-Mail zugeklappt wie die übrigen Kästen (Überschrift ▸ ⓘ, rechts Zahl). Zählung geprüft: Startkasten = „Alle ansehen“
 = Dokumente-Treffer der Suche „Unterlagen“, auch mit Übergabe aus dem Tresor und Unterlage aus einer Mail. Proben UI `bibliothek-regal` 26 (neu geschrieben), `eingang-seite-einfach` 8
-(neu; Gegenprobe alter Cloud-Kasten 2 rot); angepasst `bereiche-akte`, `knoepfe-assistenz`, `knoepfe-dokumente`, `pfad`, `suche-finden`, `run-system-check`, `run-menu-optimization-tests`. Am Gerät ungeprüft.
+(neu; Gegenprobe alter Cloud-Kasten 2 rot); angepasst (Liste der Eingang-Seite → Bibliothek, gemeinsame Hilfe `tests/ui/_bibliothek.mjs`): `bereiche-akte`, `knoepfe-assistenz`, `knoepfe-dokumente`, `pfad`, `suche-finden`, `auswahl-leiste`, `aussortiert`, `bibliothek-auge`, `dateieingang`, `zurueck-und-hinweise`, `ausfuellen*`, `datumsfenster`, `formular-scannen`, `mail-ansicht`, `verkleinern`, `workflow-pdf-bruecke`, `workflow-pdf-raum`, `run-system-check`, `run-menu-optimization-tests`. Am Gerät ungeprüft.
 
 **Fassung 2.28.106 „Vereinfachen“ (08.12.2026, Hauptsitzung mit S1–S5, S8–S12; Plan `docs/PLAN_2026-12-07_HS-VEREINFACHEN.md`; Abschluss mit Prüfliste und Startauftrag
 `BRIEF_ABSCHLUSS_2026-12-08_VEREINFACHEN-2.28.106.md`; **veröffentlicht 08.12. Android, Windows, PWA, Marktplatz**; Nachweis `docs/VEROEFFENTLICHUNG-2.28.106.json`, nicht erneut ausgeben; nächste 2.28.107):**

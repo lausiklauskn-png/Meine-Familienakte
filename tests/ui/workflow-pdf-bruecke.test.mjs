@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, summary, collectErrors, ROOT } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { probePdf } from "./_dateien.mjs";
+import { inBibliothek, karteOeffnen } from "./_bibliothek.mjs";
 
 const FORM = path.join(ROOT, "tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf");
 const scanPdf = probePdf("Nebenkostenabrechnung 2025 Pustelblumenweg 7 Nachzahlung 84,17 (erfunden)").buffer.toString("base64");
@@ -51,12 +52,13 @@ try {
     await q.locator("button", { hasText: "Zuordnung prüfen" }).click();
     await page.locator(".intake-modal button[type=submit]").click();
     await page.locator(".intake-modal").waitFor({ state: "detached", timeout: 20000 });
-    await page.locator(".document-item", { hasText: "Garantiebeleg_Waschautomat_Lavorix" }).first().waitFor({ timeout: 20000 });
-    return true;
+    // Gerätetest 2.28.106 Fund 11: abgelegte Unterlagen stehen nicht mehr in der Eingangsliste, jetzt über die Bibliothek.
+    return inBibliothek(page, "Garantiebeleg", { text: /Garantiebeleg[\s_]+Waschautomat[\s_]+Lavorix/ });
   });
-  const geschuetzt = page.locator(".document-item", { hasText: "Impfpass_Ella_Kopie" });
   // Keine Abdeckung in der App (Klaus 30.11.2026): auch eine Gesundheitsunterlage lässt sich in Workflow PDF (in der App) bearbeiten.
-  check(await geschuetzt.count() > 0 && await geschuetzt.locator("[data-wfpdf-oeffnen]").count() > 0, "Gesundheitsunterlage: „In Workflow PDF öffnen“ wie jede Unterlage", `${await geschuetzt.count()} gefunden`);
+  // Gerätetest 2.28.106 Fund 11: der Knopf steht auf der Karte hinter dem Auge, jetzt über die Bibliothek.
+  const geschuetzt = await karteOeffnen(page, "Impfpass", { text: /Impfpass[\s_]+Ella/ }).catch(() => null);
+  check(!!geschuetzt && await geschuetzt.locator("[data-wfpdf-oeffnen]").count() > 0, "Gesundheitsunterlage: „In Workflow PDF öffnen“ wie jede Unterlage", geschuetzt ? "Karte gefunden" : "keine Karte");
   let klon;
   await step("Manueller PDF-Import ohne Aktenquelle behält den normalen Eingangsweg", async () => {
     await page.evaluate(() => { window.__halteWfpdfImport = false; window.scrollTo(0,0); });

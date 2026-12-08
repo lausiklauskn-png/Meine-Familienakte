@@ -6,6 +6,7 @@
 import { inflateSync } from "node:zlib";
 import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, summary, collectErrors } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
+import { inBibliothek, karteOeffnen, bibliothekSuchen, listenZeilen } from "./_bibliothek.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -15,7 +16,7 @@ await page.addInitScript(windowStub);
 const errors = collectErrors(page);
 const dlg = page.locator("[data-af]");
 const NAME = "Foto_Anmeldeformular_Musterstadt.png";
-const GLEICHE_UNTERLAGE = /Foto[ _]Anmeldeformular[ _]Musterstadt/;   // Titel (seit 2.28.39) oder Dateiname
+const GLEICHE_UNTERLAGE = /Foto[\s_]+Anmeldeformular[\s_]+Musterstadt/;   // Titel (seit 2.28.39) oder Dateiname; die Bibliothekszeile bricht um
 // step() wertet einen zurückgegebenen Text als grün; darum scheitert soll() mit einer Ausnahme.
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 
@@ -36,10 +37,12 @@ try {
     await page.locator(".intake-queue-item", { hasText: "Foto Anmeldeformular Musterstadt" }).first().locator("button", { hasText: "Zuordnung prüfen" }).click();
     await page.locator(".intake-modal button[type=submit]").click();
     await page.locator(".intake-modal").waitFor({ state: "detached", timeout: 20000 });
-    await page.locator(".document-item", { hasText: GLEICHE_UNTERLAGE }).first().waitFor({ timeout: 20000 });
+    // Gerätetest 2.28.106 Fund 11: abgelegte Unterlagen stehen nicht mehr in der Eingangsliste, jetzt über die Bibliothek.
+    await inBibliothek(page, "Anmeldeformular", { text: GLEICHE_UNTERLAGE });
   });
   await step("Ausfüllen öffnet das Foto als Seite (umgewandelt in ein PDF)", async () => {
-    await page.locator(".document-item", { hasText: GLEICHE_UNTERLAGE }).first().locator("[data-af-oeffnen]").click();
+    // Gerätetest 2.28.106 Fund 11: „Ausfüllen“ steht auf der Karte hinter dem Auge, jetzt über die Bibliothek.
+    await (await karteOeffnen(page, "Anmeldeformular", { text: GLEICHE_UNTERLAGE })).locator("[data-af-oeffnen]").click();
     await dlg.locator(".af-seite").first().waitFor({ timeout: 30000 });
     return `${await dlg.locator(".af-seite").count()} Seite`;
   });
@@ -71,14 +74,18 @@ try {
   await step("Das Foto wird unter derselben Unterlage zum ausfüllbaren PDF, kein zweiter Eintrag", async () => {
     await dlg.locator("button[aria-label='Ausfüllen schließen']").click();
     // Seit 2.28.39 zeigt die Liste den Titel aus dem Eingang; der Ablageort (kleine Zeile) zeigt, dass es jetzt ein PDF ist.
-    const eintraege = page.locator(".document-item", { hasText: GLEICHE_UNTERLAGE });
+    // Gerätetest 2.28.106 Fund 11: Einträge zählen jetzt über die Bibliothek (ganze Liste), Marke und Ablageort auf der Karte hinter dem Auge.
+    await bibliothekSuchen(page, "Anmeldeformular");
+    const eintraege = listenZeilen(page, GLEICHE_UNTERLAGE);
     await eintraege.first().waitFor({ timeout: 15000 });
     const n = await eintraege.count();
-    const text = (await eintraege.first().innerText()).replace(/\s+/g, " ");
+    const karte = await karteOeffnen(page, "Anmeldeformular", { text: GLEICHE_UNTERLAGE });
+    const text = (await karte.innerText()).replace(/\s+/g, " ");
     return soll(n === 1 && /Ausgefüllt/.test(text) && /\.pdf\b/i.test(text) && !/\.png\b/i.test(text), `${n} Einträge · ${text.slice(0, 200)}`);
   });
   await step("„Neu scannen“ öffnet den Scanner von Workflow PDF (Stil geladen), Schließen geht", async () => {
-    await page.locator(".document-item", { hasText: GLEICHE_UNTERLAGE }).first().locator("[data-af-oeffnen]").click();
+    // Gerätetest 2.28.106 Fund 11: „Ausfüllen“ jetzt über die Bibliothek (Karte hinter dem Auge).
+    await (await karteOeffnen(page, "Anmeldeformular", { text: GLEICHE_UNTERLAGE })).locator("[data-af-oeffnen]").click();
     await dlg.locator(".af-seite").first().waitFor({ timeout: 30000 });
     await dlg.locator("[role=tab]", { hasText: "Felder setzen" }).click();
     await dlg.locator("button", { hasText: "Neu scannen" }).click();

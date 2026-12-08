@@ -3,10 +3,11 @@
 import path from 'node:path';
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, check, summary, collectErrors, ROOT } from './_harness.mjs';
 import { windowStub } from './_stubs.mjs';
+import { karteZuId } from './_bibliothek.mjs';
 const FORM = path.join(ROOT, 'tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf');
 const NAME = 'Garantiebeleg_Waschautomat_Lavorix.pdf';
 // Seit 2.28.39 zeigt die Liste den Titel aus dem Eingang (Leerzeichen), nicht den Dateinamen.
-const GLEICHE_UNTERLAGE = /Garantiebeleg[ _]Waschautomat[ _]Lavorix/;
+// Gerätetest 2.28.106 Fund 11: die Unterlage steht nur noch in der Bibliothek; die Zeile dort wird über die Register-Kennung geholt.
 const app = await startApp(), browser = await launchBrowser();
 try {
   const page = await (await browser.newContext({ ...DESKTOP, serviceWorkers: 'block' })).newPage();
@@ -42,7 +43,8 @@ try {
   let raum;
   await step('Öffnen aus der Akte: temporärer PDF-Raum, keine zweite dauerhafte Bibliothek', async () => {
     await page.evaluate(() => {window.__halteRaumImport=true});
-    await page.locator('.document-item', { hasText: NAME }).first().locator('[data-wfpdf-oeffnen]').click();
+    // Gerätetest 2.28.106 Fund 11: „In Workflow PDF öffnen“ steht nicht mehr an der Eingangsliste, jetzt über die Bibliothek (Karte hinter dem Auge).
+    await (await karteZuId(page, 'Garantiebeleg', original.id)).locator('[data-wfpdf-oeffnen]').click();
     await page.waitForFunction(()=>[...document.querySelectorAll('iframe')].some(f=>f.contentWindow?.__raumImportWartet));
     if (!await page.locator('[data-wfpdf-zurueck]').isDisabled()) throw new Error('Rückgabe vor bestätigtem Arbeitsimport möglich');
     await page.evaluate(()=>{window.__halteRaumImport=false});
@@ -86,7 +88,8 @@ try {
     if (fehlstand.documents.find(d => d.id === original.id).checksum !== original.checksum || !await page.locator('[data-wfpdf-rahmen]').count()) throw new Error('Fehlgeschlagene Rückgabe hat Quelle oder Arbeitsraum verloren');
     await page.locator('[data-wfpdf-zurueck]').click();
     await page.locator('[data-wfpdf-rahmen]').waitFor({state:'detached',timeout:30000});
-    await page.locator('.document-item', {hasText:GLEICHE_UNTERLAGE}).first().waitFor();
+    // Gerätetest 2.28.106 Fund 11: dieselbe Unterlage steht danach in der Bibliothek (gleiche Kennung), jetzt über die Bibliothek.
+    await karteZuId(page, 'Garantiebeleg', original.id);
     const nach=await register(), d=nach.documents.find(d=>d.id===original.id);
     if(nach.documents.length!==vorher.documents.length||d.checksum===original.checksum)throw new Error('Eintrag dupliziert oder Bytes nicht geändert');
     for(const k of ['id','originalName','category','documentDate','addedAt','notes'])if(d[k]!==original[k])throw new Error('Zuordnung geändert: '+k);
@@ -96,7 +99,8 @@ try {
   });
   await step('Erneutes Öffnen liest den zurückgegebenen Inhalt; unveränderte Rückgabe bleibt ein Eintrag', async () => {
     const vor=await register(), d=vor.documents.find(d=>d.id===original.id);
-    await page.locator('.document-item', {hasText:GLEICHE_UNTERLAGE}).first().locator('[data-wfpdf-oeffnen]').click();
+    // Gerätetest 2.28.106 Fund 11: erneutes Öffnen jetzt über die Bibliothek.
+    await (await karteZuId(page, 'Garantiebeleg', d.id)).locator('[data-wfpdf-oeffnen]').click();
     await page.locator('[data-wfpdf-zurueck]:not([disabled])').waitFor();
     raum=page.frames().find(f=>f.url().includes('/apps/workflow-pdf/'));
     const text=await raum.evaluate(async()=>{const p=await window.__wfpdf.S.pdf.getPage(1);return(await p.getTextContent()).items.map(t=>t.str||'').join('')});

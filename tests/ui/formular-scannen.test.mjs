@@ -3,6 +3,7 @@
 // (Kamera gibt es im Prüfbrowser nicht). Geprüft wird der Weg danach: Scan als Unterlage abgelegt → Ausfüllen öffnet sich → Felder erkennen.
 import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, summary, collectErrors } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
+import { karteMit } from "./_bibliothek.mjs";
 
 function formularPdf() {
   const z = [];
@@ -59,10 +60,11 @@ try {
     await page.waitForFunction(() => document.querySelectorAll("[data-af] [data-af-feld]").length >= 3, null, { timeout: 30000 });
     return `${await dlg.locator("[data-af-feld]").count()} Felder`;
   });
-  await step("Der Scan steht danach im Eingang als Unterlage", async () => {
+  // Gerätetest 2.28.106 Fund 11: abgelegte Unterlagen stehen nicht mehr in der Eingangsliste, jetzt über die Bibliothek (Dateiname auf der Karte).
+  await step("Der Scan steht danach in der Bibliothek als Unterlage", async () => {
     await dlg.locator('[aria-label="Ausfüllen schließen"]').click();
-    await footer(page, "Eingang");
-    return (await page.locator(".document-item", { hasText: "Anmeldung Ferienbetreuung.pdf" }).count()) >= 1;
+    const karte = await karteMit(page, "Ferienbetreuung", /Anmeldung Ferienbetreuung\.pdf/);
+    return (await karte.count()) >= 1;
   });
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }

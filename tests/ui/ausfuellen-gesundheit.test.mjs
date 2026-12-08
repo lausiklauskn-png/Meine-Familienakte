@@ -2,14 +2,15 @@
 // ausfüllen. Dabei gibt es keinen Weg zur KI („Mit KI benennen“ fehlt), und die ausgefüllte Fassung bleibt geschützt.
 import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, summary, collectErrors } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
+import { karteOeffnen, bibliothekSuchen, listenZeilen } from "./_bibliothek.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
 try {
+  // Gerätetest 2.28.106 Fund 11: „Ausfüllen“ steht nicht mehr an der Eingangsliste, jetzt über die Bibliothek (Suchen, Auge, Karte).
   const oeffne = async (page, name) => {
-    await footer(page, "Eingang");
-    const item = page.locator(".document-item", { has: page.locator(".document-title-link", { hasText: name }) }).first();
-    await item.locator("[data-af-oeffnen]").click();
+    const karte = await karteOeffnen(page, name);
+    await karte.locator("[data-af-oeffnen]").click();
     const dlg = page.locator("[data-af]");
     await dlg.locator(".af-seite").first().waitFor({ timeout: 30000 });
     await dlg.locator('[role=tab]', { hasText: "Felder setzen" }).click();
@@ -22,14 +23,18 @@ try {
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
 
-  await step("Eingang: die geschützte Gesundheitsunterlage hat jetzt „Ausfüllen“", async () => {
-    await footer(page, "Eingang");
-    const geschuetzt = page.locator(".document-item", { hasText: "Impfpass_Ella_Kopie" });
-    const n = await geschuetzt.count(), mit = await geschuetzt.locator("[data-af-oeffnen]").count();
-    return n > 0 && mit > 0 ? `${mit} von ${n} geschützten Unterlagen mit Knopf` : false;
+  // Gerätetest 2.28.106 Fund 11: die Unterlage steht nicht mehr in der Eingangsliste, jetzt über die Bibliothek (Karte hinter dem Auge).
+  await step("Bibliothek: die geschützte Gesundheitsunterlage hat jetzt „Ausfüllen“", async () => {
+    await bibliothekSuchen(page, "Impfpass");
+    const geschuetzt = listenZeilen(page, /Impfpass[ _]Ella/);
+    await geschuetzt.first().waitFor({ timeout: 20000 });
+    const n = await geschuetzt.count();
+    const karte = n ? await karteOeffnen(page, "Impfpass", { text: /Impfpass[ _]Ella/ }) : null;
+    const mit = karte ? await karte.locator("[data-af-oeffnen]").count() : 0;
+    return n > 0 && mit > 0 ? `${n} geschützte Unterlage(n), Karte mit Knopf „Ausfüllen“` : false;
   });
-  const titel = await page.locator(".document-item", { hasText: "Impfpass_Ella_Kopie" }).first().locator(".document-title-link").textContent();
-  const dlg = await oeffne(page, titel.trim());
+  await footer(page, "Startseite");
+  const dlg = await oeffne(page, "Impfpass Ella");
   check(await dlg.locator("[data-af-ki]").count() === 0, "Gesundheitsunterlage: kein „Mit KI benennen“ im Ausfüllen");
   check(await dlg.locator("[data-af-erkennen]").count() === 1, "Gesundheitsunterlage: Felder erkennen (offline) ist da");
 
