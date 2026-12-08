@@ -21,7 +21,7 @@ import { aehnlichInAkte, type AktenEintrag, type Aehnlich } from "../lib/aehnlic
 import { eingangDokument, type BestandsDokument } from "../lib/eingang-bestand";
 const ZEILEN_SCHLUESSEL = "familienakte-eingang-zeilen-v1";
 /** Gerätetest 03.12.2026 Punkt 7: alle Kästen der Eingangszentrale einklappbar; ab Werk offen nur „Eingänge prüfen“. Ein Sprung öffnet sein Ziel (umgebungOeffnen). */
-const EINGANG_ZU = ["neu", "email", "cloud", "lokal", "online"];
+const EINGANG_ZU = ["neu", "email", "cloud"];
 
 type QueueFilter = "alle" | "bereit" | "pruefen" | "zurueck";
 const FILTER_STATUS: Record<Exclude<QueueFilter, "alle">, CentralIntakeStatus> = { bereit: "Bereit zur Übernahme", pruefen: "Prüfung erforderlich", zurueck: "Zurückgestellt" };

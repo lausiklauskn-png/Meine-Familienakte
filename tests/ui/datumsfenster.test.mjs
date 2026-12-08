@@ -35,9 +35,12 @@ try {
 
   await footer(page, "Dokumentenbibliothek");
   await page.getByRole("button", { name: "Alle ansehen", exact: true }).first().click();
+  // Gerätetest 2.28.106 Fund 11: Von/Bis stehen jetzt hinter „Filter ▸“ im Suchkasten der Bibliothek, also erst aufklappen.
+  await page.locator("[data-bibliothek-filter-knopf]").click();
+  await page.locator("[data-bibliothek-filter]").waitFor();
   await page.waitForTimeout(300);
   const bibliothek = await alleTippen();
-  check(bibliothek.felder === 2 && bibliothek.aufrufe === 2, "Bibliothek „Alle ansehen“: Von und Bis öffnen das Fenster", `${bibliothek.aufrufe}/${bibliothek.felder}`);
+  check(bibliothek.felder === 2 && bibliothek.aufrufe === 2, "Bibliothek „Alle ansehen“ › „Filter“: Von und Bis öffnen das Fenster", `${bibliothek.aufrufe}/${bibliothek.felder}`);
 
   await zuSeite(page, "changelog"); // seit S1 ohne Menüeintrag
   await page.locator(".news-filter select").selectOption("custom");

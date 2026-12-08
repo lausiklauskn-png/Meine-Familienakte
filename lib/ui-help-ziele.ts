@@ -18,7 +18,7 @@ export const UI_HELP_ZIEL: Readonly<Record<string, SectionId>> = {
   "Zuordnung prüfen und bestätigen": "inventory", "Testakte für Weiterentwicklung": "inventory", "Nur Neues prüfen": "inventory",
   "Was möchtest du tun?": "help", "Wie suche ich etwas?": "help", "Technische Änderungen": "changelog",
   "Andere Lebensbereiche": "family", "Neue Unterlage": "home",
-  "Alle ansehen": "documents", "Lokale Unterlagen": "inbox", "Online-Altbestand": "inbox",
+  "Alle ansehen": "documents",
   "OneDrive auf PC oder USB sichern": "security", "Familienakte exportieren": "security",
   "Frist oder Aufgabe anlegen": "reminders", "Offene Fristen und Aufgaben": "reminders",
   "Dokumentenbibliothek": "sources", "Zentrale Unterlagen": "sources",

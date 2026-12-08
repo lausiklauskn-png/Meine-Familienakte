@@ -149,9 +149,9 @@ try {
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1300);
       const b = await lage(p); return soll(b.hash === "#security" && Math.abs(b.y - a.y) < 300, { vorher: a.y, nachher: b.y });
     });
-    await weg("W16 Bibliothek → Regal „alle n ›“: Pfad bleibt bei der Bibliothek", async (p) => {
+    await weg("W16 Bibliothek → Kachel öffnen, „Alle n ansehen ›“: Pfad bleibt bei der Bibliothek", async (p) => {
       await footer(p, "Dokumentenbibliothek");
-      const alle = p.locator("[data-regal-alle]").first(); await alle.scrollIntoViewIfNeeded(); await alle.click(); await p.waitForTimeout(800);
+      const k = p.locator("[data-bereich-kachel]").first(); await k.scrollIntoViewIfNeeded(); await k.click(); const alle = p.locator("[data-bereich-alle]").first(); await alle.scrollIntoViewIfNeeded(); await alle.click(); await p.waitForTimeout(800);
       return pruefe(await lage(p), "Startseite › Dokumente › Dokumentenbibliothek");
     });
     await weg("W17 Kopf „Mein Kalender“: „Kalender & Fristen“ ist das letzte Glied, Pfad im Bild", async (p) => {

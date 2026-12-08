@@ -28,9 +28,9 @@ try {
   const leiste = page.locator('[data-auswahl-leiste="Dokumente"]');
 
   await step("Leiste zeigt die Zahl, „Alle“ ist leer; ein Haken macht „Alle“ halb", async () => {
-    await page.locator(`[data-bibliothek-zeile="${ids.a}"]`).waitFor();
+    await page.locator(`[data-bibliothek-liste] [data-bibliothek-zeile="${ids.a}"]`).waitFor();
     const leer = await leiste.locator("[data-auswahl-zahl]").innerText();
-    await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).check();
+    await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().check();
     const halb = await leiste.locator("[data-auswahl-alle]").evaluate((el) => el.indeterminate);
     return soll(/3 Dokumente/.test(leer) && halb, { leer, halb });
   });
@@ -43,18 +43,18 @@ try {
     return soll(alle === "3" && keine === "0" && aktionen === 0, { alle, keine, aktionen });
   });
   await step("Mehrfachauswahl mit Abwahl: zwei anhaken, eines abwählen, „Auswahl aufheben“ leert alles", async () => {
-    await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).check();
-    await page.locator(`[data-bibliothek-wahl="${ids.b}"]`).check();
+    await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().check();
+    await page.locator(`[data-bibliothek-wahl="${ids.b}"]`).first().check();
     const zwei = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
-    await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).uncheck();
+    await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().uncheck();
     const eins = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
     await leiste.locator("[data-auswahl-aufheben]").click();
     const keine = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
     return soll(zwei === "2" && eins === "1" && keine === "0", { zwei, eins, keine });
   });
   await step("„Bereich ändern“: Auswahl, „✓ Speichern“, „Gespeichert ✓“ an der Stelle, Register geändert", async () => {
-    await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).check();
-    await page.locator(`[data-bibliothek-wahl="${ids.b}"]`).check();
+    await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().check();
+    await page.locator(`[data-bibliothek-wahl="${ids.b}"]`).first().check();
     await leiste.locator('[data-auswahl-aktion="bereich"]').click();
     const form = leiste.locator('[data-sammel-form="bereich"]');
     const optionen = await form.locator("[data-sammel-wert] option").allInnerTexts();
@@ -70,7 +70,7 @@ try {
   });
   await step("„Person zuordnen“: Name in der Auswahl (keine Kennung), Verknüpfung „betrifft“ angelegt", async () => {
     await page.locator('input[placeholder^="Titel, Dateiname"]').fill("Ahornweg Brief drei");
-    await page.locator(`[data-bibliothek-wahl="${ids.c}"]`).check();
+    await page.locator(`[data-bibliothek-wahl="${ids.c}"]`).first().check();
     await leiste.locator('[data-auswahl-aktion="person"]').click();
     const form = leiste.locator('[data-sammel-form="person"]');
     const optionen = await form.locator("[data-sammel-wert] option").allInnerTexts();

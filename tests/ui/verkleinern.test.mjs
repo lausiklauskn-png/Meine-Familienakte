@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, fail, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { karteMit } from "./_bibliothek.mjs";
 
 const LAUFZEIT = path.join(ROOT, "tests/testdateien/.laufzeit");
 mkdirSync(LAUFZEIT, { recursive: true });
@@ -51,7 +52,8 @@ try {
   await step("Speichern legt die kleine Fassung mit der Notiz ab", async () => {
     await page.locator(".intake-modal button[type=submit]").click();
     await page.locator(".intake-modal").waitFor({ state: "detached", timeout: 30000 });
-    const doc = page.locator(".document-item", { hasText: "Foto_Garantie_gross" }).first(); await doc.waitFor({ timeout: 20000 });
+    // Gerätetest 2.28.106 Fund 11: abgelegte Unterlagen stehen nicht mehr in der Eingangsliste, jetzt über die Bibliothek (Notiz auf der Karte).
+    const doc = await karteMit(page, "Garantie gross", /Foto[\s_]+Garantie[\s_]+gross/);
     const text = (await doc.innerText()).replace(/\s+/g, " ");
     if (!text.includes("verkleinert von 16 MB, Text geprüft")) throw new Error(text.slice(0, 300));
   });

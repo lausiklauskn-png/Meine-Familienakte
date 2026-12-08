@@ -17,6 +17,18 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
+**Bausitzung B „Bibliothek“ (08.12.2026, Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md` Funde 3, 5, 6, 10, 11 + „Entschieden: Bibliothek“, Vorlage
+`docs/vorschau/bibliothek-2026-12-08.html`; Fassung nicht erhöht, nicht veröffentlicht – geht in 2.28.107):** Bibliothek wieder wie 2.28.105: Kasten „Dokumente durchsuchen“
+(`[data-bibliothek-suche]`) mit Zeile Sortierung + „Filter ▸“ (Bereich, Person, Art, Von, Bis), „Neueste Dokumente“ als Zeilen (zuklappbar), „Dokumentbereiche“ als Kacheln
+(`[data-bereich-kachel]`, Tipp öffnet NUR diesen Bereich `[data-bereich-offen]`, „Alle aufklappen“; Unterpunkte als Schildchen mit Stift, „+ Unterpunkt“, eigene Bereiche
+umbenennen/entfernen klein am Rand; Kacheln aus `regalKaesten` ohne den Personen-Kasten – damit steht „Familie & Personen“ nicht mehr neben „Familie & persönliche Dokumente“).
+Ganze Liste (`[data-bibliothek-liste]`, „n von N Unterlagen“, Ankreuzfelder) nur nach „Alle ansehen“, Suchwort oder Filter; Sortierung gilt überall. Regal, „Neueste / gerade in Arbeit“,
+„Liste mit Filtern“, „Gefilterter Bestand“ weg (`app/bibliothek-regal.tsx` hat nur noch die Dialoge). Beide Suchen mit ⓘ (`SUCHE_HILFE`), oben am Handy ohne das Wort davor.
+**Eingang-Seite:** „Übernommene/Lokale Unterlagen“, „Online-Altbestand“ (+ „lokal sichern“), „Sicherer Ablauf“ und die Liste `Inbox` sind weg, dafür `[data-eingang-bibliothek]`
+„n Unterlagen in der Akte – zur Bibliothek ›“; Cloud-Ordner und E-Mail zugeklappt wie die übrigen Kästen (Überschrift ▸ ⓘ, rechts Zahl). Zählung geprüft: Startkasten = „Alle ansehen“
+= Dokumente-Treffer der Suche „Unterlagen“, auch mit Übergabe aus dem Tresor und Unterlage aus einer Mail. Proben UI `bibliothek-regal` 26 (neu geschrieben), `eingang-seite-einfach` 8
+(neu; Gegenprobe alter Cloud-Kasten 2 rot); angepasst (Liste der Eingang-Seite → Bibliothek, gemeinsame Hilfe `tests/ui/_bibliothek.mjs`): `bereiche-akte`, `knoepfe-assistenz`, `knoepfe-dokumente`, `pfad`, `suche-finden`, `auswahl-leiste`, `aussortiert`, `bibliothek-auge`, `dateieingang`, `zurueck-und-hinweise`, `ausfuellen*`, `datumsfenster`, `formular-scannen`, `mail-ansicht`, `verkleinern`, `workflow-pdf-bruecke`, `workflow-pdf-raum`, `run-system-check`, `run-menu-optimization-tests`. Am Gerät ungeprüft.
+
 **Bausitzung A „Startseite“ (08.12.2026, für 2.28.107, Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md` Funde 1, 2, 7, 8, 9; Fassung nicht erhöht, nichts veröffentlicht):**
 **Fund 9:** Aktenschrank = vier Kästen Termine & Fristen · E-Mails · **Eingang** · Unterlagen in EINER Reihe (Spaltenzahl = Kästen, keine 2-Spalten-Regel mehr); „Neue Unterlagen“ und
 „Neu in der Akte“ (samt Besuchs-Merker, `besuchGrenze`/`neuSeit`) weg. „Eingang“ zählt wie bisher `neueUnterlagenZaehlen` und klappt `[data-ak-eingang-liste]` auf (`eingangZeilen` in

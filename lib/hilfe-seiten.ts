@@ -11,7 +11,7 @@ export const SEITEN_KARTEN: Partial<Record<SectionId, string[]>> = {
   cockpit: ["Dokumente, Tagebuch-Einträge und Vorgänge", "Offene Vorgänge", "Objektakten", "Rückfragen zu gespeicherten Einträgen"],
   memory: ["Was ist heute passiert?", "Heute im Überblick", "Chronologie"],
   reminders: ["Mein Kalender", "Frist oder Aufgabe anlegen", "Offene Fristen und Aufgaben"],
-  inbox: ["Neue Unterlagen erfassen", "Eingänge prüfen", "Lokale Unterlagen", "Online-Altbestand"],
+  inbox: ["Neue Unterlagen erfassen", "Eingänge prüfen"],
   security: ["Sicherung", "Tresor prüfen", "Backup", "Export", "OneDrive auf PC oder USB sichern"],
   changelog: ["Was gibt’s Neues in der Familienakte?", "Technische Änderungen"],
   systemcheck: ["Praktische Benutzerabnahme", "Stand der Fassung", "Freigabeprüfung", "Prüfberichte"],

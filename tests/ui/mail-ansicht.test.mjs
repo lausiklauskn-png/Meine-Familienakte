@@ -2,6 +2,7 @@
 // Absender/Betreff/Datum aus dem Mailkopf (nicht „Return-Path“), die abgelegte Mail öffnet in der eigenen Mail-Ansicht, „Als PDF ablegen“
 // legt eine PDF-Fassung daneben.
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors } from "./_harness.mjs";
+import { bibliothekSuchen, listenZeilen, karteMit } from "./_bibliothek.mjs";
 
 const eml = ["Return-Path: <nr165@versand.beispiel.invalid>", "From: Kundenkarte Beispiel <info@karte.beispiel.invalid>", "To: Nutzer <nutzer@beispiel.invalid>",
   "Subject: =?UTF-8?Q?Die_Karte_sagt_Tsch=C3=BCss?=", "Date: Mon, 30 Nov 2026 11:36:00 +0100", "MIME-Version: 1.0", 'Content-Type: multipart/alternative; boundary="b1"', "",
@@ -40,7 +41,10 @@ try {
     await zeile().locator(".badge", { hasText: "Übernommen" }).waitFor({ timeout: 20000 });
   });
   await step("Mail-Ansicht: Kopf, Text ohne Stil", async () => {
-    await page.locator(".document-item", { hasText: /Karte sagt Tsch/ }).first().locator(".document-title-link").click();
+    // Gerätetest 2.28.106 Fund 11: die abgelegte Mail steht nicht mehr in der Eingangsliste, jetzt über die Bibliothek (Titel der Zeile öffnet; die Zeile bricht den Titel um).
+    await bibliothekSuchen(page, "Karte sagt");
+    const zeile = listenZeilen(page, /Karte\s+sagt\s+Tsch/).first(); await zeile.waitFor({ timeout: 20000 });
+    await zeile.locator(".library-zeile-titel").click();
     const ansicht = page.locator("[data-mail-ansicht]");
     await ansicht.waitFor();
     const t = await ansicht.innerText();
@@ -50,7 +54,8 @@ try {
     await page.locator("[data-mail-als-pdf]").click();
     await page.locator("[data-mail-ansicht] [role=status]", { hasText: "Als PDF abgelegt" }).waitFor({ timeout: 20000 });
     await page.keyboard.press("Escape");
-    await page.locator(".document-item", { hasText: /\.pdf|PDF/ }).filter({ hasText: /Karte sagt Tsch/ }).first().waitFor({ timeout: 20000 });
+    // Gerätetest 2.28.106 Fund 11: PDF-Fassung jetzt über die Bibliothek (Dateiname „.pdf“ steht auf der Karte hinter dem Auge).
+    await karteMit(page, "Karte sagt", /Datei: .{0,120}?\.pdf\b/i, { text: /Karte\s+sagt\s+Tsch/ });
   });
   await step("Keine Seitenfehler", async () => !errors.filter((e) => !/favicon|ERR_|net::/i.test(e)).length || errors.slice(0, 3).join(" | "));
 } finally { await browser.close(); await app.stop(); }
