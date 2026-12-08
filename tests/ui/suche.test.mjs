@@ -2,6 +2,7 @@
 // Die Probe sichert ab, dass sie aus allen drei Quellen findet — Dokumente, Memory, Vorgänge — und dass jeder
 // Treffer an seine Stelle führt. Gesundheitsangaben erscheinen lesbar (keine Abdeckung in der App, Klaus 30.11.2026).
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors } from "./_harness.mjs";
+import { vaultFixture } from "./_vault-fixture.mjs";
 
 async function suchen(page, frage) {
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -41,10 +42,21 @@ try {
     return (await page.locator(".global-search input").inputValue()) === "" || (await page.locator(".search-results").count()) === 0 ? "Suche verlassen" : false;
   });
 
-  const geschuetzt = await suchen(page, "Brille Mattis");
-  const diag = geschuetzt.filter((t) => t.art === "Diagnose");
-  // Keine Abdeckung in der App (Klaus 30.11.2026): der Treffer nennt die Diagnose selbst.
-  check(diag.length > 0 && diag.every((t) => t.titel !== "Geschützte Diagnose" && !/Gesundheitsbereich/.test(t.detail)), "Gesundheit lesbar: Treffer nennt die Diagnose", diag.map((t) => `${t.titel} · ${t.detail}`).join(" | "));
+  // Keine Abdeckung in der App (Klaus 30.11.2026). Seit S8 (07.12.2026) stehen die festen Gesundheits-Beispiele nur noch in der Demo:
+  // in der eigenen Akte wird darum eine eigene, erfundene Gesundheitsunterlage angelegt und gesucht; die Diagnose prüft die Demo.
+  await vaultFixture(page);
+  await page.evaluate(async () => { const f = window.__vaultFixture; const v = await f.browserVault();
+    await f.saveLocalDocument(v, new File(["Augenarzt: neue Brille für Mattis, Sehschwäche links (erfunden)"], "Befund_Brille_Mattis.txt", { type: "text/plain" }), { category: "Gesundheit & Pflege", documentDate: "2026-11-20", notes: null, titel: "Befund neue Brille Mattis (erfunden)" }); });
+  await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version");
+  const eigen = await suchen(page, "Brille Mattis");
+  // Gesundheitsunterlagen fasst die Suche bewusst zu einem Treffer zusammen (2.28.39, Probe suche-finden) – geprüft wird, dass die eigene
+  // Unterlage gefunden wird und der Treffer in die Bibliothek führt; die lesbare Diagnose prüft unten die Demo.
+  check(eigen.some((t) => /dokument/i.test(t.art) && (/Befund neue Brille Mattis/.test(t.titel) || /Gesundheitsunterlage/.test(t.titel))), "Gesundheit (eigene Akte): die eigene Gesundheitsunterlage wird gefunden", eigen.map((t) => `${t.art}: ${t.titel} · ${t.detail}`).join(" | "));
+  const demo = await (await browser.newContext(DESKTOP)).newPage();
+  await demo.goto(`${app.base}?demo=1`, { waitUntil: "networkidle" }); await ready(demo);
+  const diag = (await suchen(demo, "Brille Mattis")).filter((t) => t.art === "Diagnose");
+  check(diag.length > 0 && diag.every((t) => t.titel !== "Geschützte Diagnose" && !/Gesundheitsbereich/.test(t.detail)), "Gesundheit lesbar (Demo): Treffer nennt die Diagnose", diag.map((t) => `${t.titel} · ${t.detail}`).join(" | "));
+  await demo.context().close();
 
   const nichts = await suchen(page, "Quarkzwiebelsuppenrezept");
   check(nichts.length === 0 && await page.locator(".search-results .empty-state").count() === 1, "Unbekanntes Wort: keine erfundenen Treffer, klare Leer-Anzeige");

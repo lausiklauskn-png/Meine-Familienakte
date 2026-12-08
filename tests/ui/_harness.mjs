@@ -111,7 +111,8 @@ export const ready = async (page) => {
     });
     if (seeded) await page.reload({ waitUntil: "networkidle" });
   }
-  if (new URL(page.url()).searchParams.get("demo") === "1") await page.waitForSelector('.sample-data-notice strong:has-text("Alle Daten")', { timeout: 120000 });
+  // S8 nahm den Hinweis „Alle Daten …“ heraus: die Demo-Beispiele stehen als Markierung am Kopf (data-demo-beispiele).
+  if (new URL(page.url()).searchParams.get("demo") === "1") await page.waitForSelector('.site-header[data-demo-beispiele="ja"]', { timeout: 120000 });
   // S1 nahm den Fuß (mit S8s Hinweis „Alle Daten sind Beispieldaten“) heraus – die Proben lesen die Markierung am Kopf.
   else await page.waitForSelector('.site-header[data-akte-beispiele="ja"]', { timeout: 120000 });
   // 2.28.75: Die Karten der Startseite sind ab Werk zu (Probe klappkarten.test.mjs). Die Fachproben arbeiten wie ein Nutzer,
