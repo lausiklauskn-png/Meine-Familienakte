@@ -80,6 +80,15 @@ kein doppelter Weg. **Stand: Sammlung, Klaus bringt noch Punkte.** Gebaut wird e
     Trennlinie und einen Satz. Ziel: alle Kästen der Eingang-Seite zugeklappt gleich (Überschrift ▸ ⓘ, rechts die Zahl), gleiche Höhe.
     Probe: Höhe jedes zugeklappten Kastens ≤ „Lokale Unterlagen“, jeder hat ▸.
 
+11. **Eingang-Seite: „Übernommene Unterlagen“, „Lokale Unterlagen“, „Online-Altbestand“ sind doppelt (Klaus 08.12.).** Klaus: was übernommen
+    ist, steht ohnehin in der Bibliothek; der Knopf ruft dasselbe wie oben in der Kopfleiste. *Stand (gelesen, `app/health-portal.tsx`
+    um Z. 4621–4625, Teil `compact` der alten Dokumentenansicht):* „Übernommene Unterlagen“ ist nur ein Satz mit „Einzelne Unterlage
+    prüfen“ (= `onUpload`, derselbe Weg wie „Ablegen“ in der Kopfleiste) und „Neu laden“; „Lokale Unterlagen (11 lokal)“ listet alle
+    Unterlagen der Akte = Bibliothek; „Online-Altbestand (0 online)“ ist ein Rest von vor dem lokalen Tresor (2.3.0).
+    *Vorschlag:* alle drei Kästen von der Eingang-Seite nehmen. Statt dessen eine Zeile „11 Unterlagen in der Akte – zur Bibliothek ›“.
+    „Neu laden“ entfällt (⟳ aus Fund 8). Online-Altbestand nur zeigen, solange es dort wirklich etwas gibt (dann mit „lokal sichern“),
+    sonst nie. Damit bleibt auf der Eingang-Seite nur, was noch zu tun ist: Eingänge prüfen, E-Mail, Cloud-Ordner, Sicherer Ablauf.
+
 ## Entschieden: Bibliothek (Klaus 08.12., „genau so“)
 
 Vorschau `docs/vorschau/bibliothek-2026-12-08.html` (https://claude.ai/artifact/DfegqotxX63gnrDzoqpj1V) ist die Vorlage für Funde 3, 5, 6:
@@ -116,7 +125,7 @@ Die Vorschau setzt das mit einer Messung im Skript um (`passen()`); in der App s
 - **A „Startseite“ (Funde 1, 2, Startseiten-Teil von 4):** „Neu in der Akte“ zählt und zeigt nur, was es sagt (Vorschlag: je Sache
   eine Zeile, Dokumente und Einträge getrennt benannt; Verweis passend). Jeder Tipp öffnet genau den Eintrag, auch Geschütztes
   (Gesundheit mit Kennung, nach Freigabe). Probe + Gegenprobe. Dazu Fund 7 (Abholen aus dem Tresor unabhängig von der Mail-Wahl) und Fund 8 (Kalender synchron, Knopf ⟳ oben) und Fund 9 (4 Kästen, „Eingang“).
-- **B „Bibliothek“ (Funde 3, 5, 6, 10, Bibliotheks-Teil von 4):** Neueste umbenennen, Kärtchen im Rahmen; Suche, Filter, Bestand ein Kasten;
+- **B „Bibliothek“ (Funde 3, 5, 6, 10, 11, Bibliotheks-Teil von 4):** Neueste umbenennen, Kärtchen im Rahmen; Suche, Filter, Bestand ein Kasten;
   eine Suche je Seite. Probe + Gegenprobe.
 - **C „Rahmen“ (Fund 4, ganze App):** eine UI-Probe, die bei mehreren Breiten (Handy, Tablet hoch/quer, halbes Fenster, DeX)
   jede Karte/jeden Knopf auf Überlauf prüft; gefundene Stellen beheben. Kann nach A und B laufen, damit sie sich nicht kreuzen.
