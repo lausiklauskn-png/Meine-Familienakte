@@ -8,7 +8,7 @@
 // in Basic nur für die Sitzung. Bilder: Flächen 100 % schwarz, neu gezeichnet ohne Metadaten.
 // Die Maske (lib/maske.ts auf Modul 25) hat keinen Netzweg; hinaus gehen nur Fassungen, Dateinamen nur als D01 ….
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PasswortZeigen } from "./ui-controls";
+import { PasswortZeigen, VoiceTextarea } from "./ui-controls";
 import { Camera, ChevronDown, Copy, Download, Eye, FileText, FolderOpen, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
 import { oeffnenAdresse, type KiZiel } from "../lib/ki-auftrag";
 import { mistralSenden } from "./mistral-senden";
@@ -66,7 +66,6 @@ export function anKi(auftrag: AnKiAuftrag) {
   try { localStorage.setItem(KEY, "an"); } catch { /* nur Sitzung */ }
   window.dispatchEvent(new Event(EREIGNIS));
   window.setTimeout(() => window.dispatchEvent(new CustomEvent<AnKiAuftrag>(DATEIEN_EREIGNIS, { detail: auftrag })), 0);
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // ── KI-Ziele (ein Knopf, Wahl über ▾; Klaus 14.11.) ─────────────────────────────────────────────────────────────
@@ -333,12 +332,15 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
     finally { setBusy(false); }
   };
 
+  const zurKiZeigen = () => { for (const t of [80, 400, 1200]) window.setTimeout(() => document.querySelector("[data-pseudo-ki]")?.scrollIntoView?.({ block: "center", behavior: "smooth" }), t); };
   rein.current = (a: AnKiAuftrag) => {
     setReiter("hin");
     if (a.aufgabe) setAufgabe(a.aufgabe);
     if (a.texte?.length) void hinzu(a.texte.map((t) => ({ name: t.name, art: "Text" as const, text: t.text })));
     if (a.dateien?.length) void dateien(a.dateien);
     if (!a.texte?.length && !a.dateien?.length && a.aufgabe === AUFGABEN[0]) { setTextAuf(true); setBriefFokus((n) => n + 1); }
+    // Gerätetest 2.28.107 (Punkt 1): nach „KI“ an einer Unterlage springt die Seite zum Kasten „Zur KI“, nicht nur nach oben.
+    else zurKiZeigen();
   };
 
   /** Korrigieren: „verdecken“ oder „darf bleiben“ – Pro merkt sich ins Profil, Basic nur für die Sitzung; alle Fassungen neu. */
@@ -589,7 +591,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
             {AUFGABEN.map((a) => <button type="button" key={a} className="pf-chip" aria-pressed={aufgabe === a} onClick={() => setAufgabe(a)}>{a === "Antwortbrief schreiben" ? "Antwortbrief" : a}</button>)}
             {aufgabe === AUFGABEN[0] && <select className="pf-stil" value={stil} onChange={(e) => setStil(e.target.value)} aria-label="Stil">{STILE.map((x) => <option key={x} value={x}>{x === stil ? `Stil: ${x}` : x}</option>)}</select>}
           </div>
-          <input className="pf-frei" value={frei} onChange={(e) => setFrei(e.target.value)} placeholder="Was soll die KI tun? (frei)" aria-label="Eigener Auftrag" data-pseudo-frei/>
+          <VoiceTextarea className="pf-frei" rows={2} value={frei} onValueChange={setFrei} speechLabel="Was soll die KI tun?" placeholder="Was soll die KI tun? (frei)" aria-label="Eigener Auftrag" data-pseudo-frei/>
           <div className="pf-kiwahl">
             <button type="button" className={`pf-kiknopf ki-${ki}`} disabled={!mit.length || !p || busy} onClick={() => void zurKi()} data-pseudo-ki-los={ki}>An {KIS[ki].name}<small>{KIS[ki].was}</small></button>
             <button type="button" className={`pf-kiknopf pf-kipfeil ki-${ki}`} aria-haspopup="menu" aria-expanded={kiMenue} aria-label="KI wählen" onClick={() => setKiMenue(!kiMenue)} data-pseudo-ki-wahl><ChevronDown size={16}/></button>

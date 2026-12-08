@@ -5,6 +5,7 @@ import { fmtDate } from "./portal-format";
 import { hasFamilySearchContent, interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchText } from "../lib/family-search";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { cockpitRecordLabel } from "../lib/family-cockpit";
+import { vorgangSuchZusatz } from "../lib/versicherungsfall";
 import { memoryData } from "../lib/family-memory";
 import { buildScheduleItems, scheduleStatusLabels } from "../lib/family-reminders";
 import { zielFuerDatensatz } from "../lib/menu-optimization";
@@ -167,7 +168,8 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
   records.filter((record) => record.status !== "archiviert").forEach((record) => {
     const title = cockpitRecordLabel(record);
     const memory = memoryData(record);
-    const searchable = familyRecordSearchText(record);
+    // Gerätetest 2.28.107 (Punkt 5): ein Vorgang findet sich auch über das, was mit ihm verknüpft ist („Kfz-Versicherung“ → Versicherungsfall).
+    const searchable = `${familyRecordSearchText(record)} ${vorgangSuchZusatz(record, records, relations)}`;
     const schedule = ["deadline", "task", "reminder"].includes(record.recordType) ? buildScheduleItems([record], [], now)[0] : null;
     const kind = familyRecordKindLabel(record);
     const date = schedule?.date ? schedule.date.slice(0, 10) : memory?.eventAt ? memory.eventAt.slice(0, 10) : null;

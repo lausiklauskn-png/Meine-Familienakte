@@ -6,6 +6,7 @@ import { FAMILY_CATEGORIES } from "./family-categories.ts";
 export const DOCUMENT_INTAKE_VERSION = 1 as const;
 
 import { kernVorschlag } from "./sortier-vorschlag.ts";
+import { ARBEIT_WOERTER, VERSICHERUNG_WOERTER } from "./sortier-woerter.ts";
 import { htmlText, istHtml } from "./sortierkern/htmltext.ts";
 
 export const FAWOGA_LIFE_AREAS = FAMILY_CATEGORIES;
@@ -49,15 +50,19 @@ function classifyFile(fileName: string, textHint = "") {
   if (has(text, ["bescheinigung", "bescheinigung", "personalabteilung", "arbeitsbescheinigung", "bestatigung zum antrag"])) {
     return { lifeArea: "Rente, Arbeit & Sozialversicherung" as const, category: "Gutachten / Bescheinigungen", documentType: "Betrieblichee Unterlage", privacyClass: "besonders geschützt" as const };
   }
+  // Gerätetest 2.28.107 (Punkt 4): Arbeit vor Gesundheit (eine Gehaltsabrechnung nennt „Krankenversicherung“), Versicherungspapiere vor
+  // „Rechnung“/„Vertrag“ (Beitragsrechnung, Versicherungsschein). Nur eindeutige Wörter – „Kündigung“ allein bleibt bei den Verträgen.
+  if (ARBEIT_WOERTER.test(text)) return { lifeArea: "Rente, Arbeit & Sozialversicherung" as const, category: "Arbeitgeber / Arbeitszeit", documentType: "Arbeit / Rente / Sozialversicherung", privacyClass: "vertraulich" as const };
   if (has(text, ["arzt", "befund", "klinik", "labor", "diagnose", "krank", "au ", "eau", "krankenkasse", "pflege", "reha", "physio", "zahn", "heuschnupfen", "vorsorgezentrum", "impfpass", "sehtest", "sehtest", "vorsorgeheft", "optik"])) {
     return { lifeArea: "Gesundheit & Pflege" as const, category: has(text, ["au ", "eau", "krankmeldung"]) ? "AU / eAU / Krankmeldung" : has(text, ["krankenkasse", "leistung"]) ? "Krankenkasse / Leistungen" : "Ärztliche Unterlage / Befund", documentType: "Gesundheitsunterlage", privacyClass: "besonders geschützt" as const };
   }
   if (has(text, ["rente", "rentenversicherung", "teilzeit", "bescheid", "arbeitgeber", "arbeitszeit", "arbeitgeber", "sozialversicherung"])) {
     return { lifeArea: "Rente, Arbeit & Sozialversicherung" as const, category: has(text, ["arbeitgeber", "arbeitszeit"]) ? "Arbeitgeber / Arbeitszeit" : has(text, ["bescheid", "teilzeit"]) ? "Behörden / Anträge" : "Rente / Altersvorsorge", documentType: "Arbeit / Rente / Sozialversicherung", privacyClass: "vertraulich" as const };
   }
+  if (VERSICHERUNG_WOERTER.test(text)) return { lifeArea: "Versicherungen" as const, category: "Versicherung", documentType: "Versicherungsunterlage", privacyClass: "vertraulich" as const };
   if (has(text, ["motorrad", "strada", "motoria"])) return { lifeArea: "Motorrad" as const, category: has(text, ["tuv", "hauptuntersuchung", "gutachten"]) ? "Fahrzeug / TÜV / Gutachten" : "Fahrzeugpapiere", documentType: "Motorradunterlage", privacyClass: "vertraulich" as const };
   if (has(text, ["fahrzeug", "kfz", "tuv", "hauptuntersuchung", "werkstatt"]) || /(^|[^a-z0-9])auto([^a-z0-9]|$)/.test(text)) return { lifeArea: "Auto & Mobilität" as const, category: has(text, ["tuv", "hauptuntersuchung", "gutachten"]) ? "Fahrzeug / TÜV / Gutachten" : "Fahrzeug / Werkstatt / Wartung", documentType: "Fahrzeugunterlage", privacyClass: "vertraulich" as const };
-  if (has(text, ["versicherung", "police", "schaden"])) return { lifeArea: "Versicherungen" as const, category: "Versicherung", documentType: "Versicherungsunterlage", privacyClass: "vertraulich" as const };
+  if (has(text, ["versicherung", "police", "schaden"])) return { lifeArea: "Versicherungen" as const, category: "Versicherung", documentType: has(text, ["schadenmeldung", "schadensmeldung", "schadennummer", "schadensnummer", "versicherungsfall"]) ? "Versicherungsfall" : "Versicherungsunterlage", privacyClass: "vertraulich" as const };
   if (has(text, ["rechnung", "kauf", "quittung", "garantie", "gewahrleistung"])) return { lifeArea: "Einkäufe, Rechnungen & Garantien" as const, category: has(text, ["garantie", "reparatur"]) ? "Garantie / Reparatur" : "Kauf / Rechnung", documentType: "Rechnung / Garantie", privacyClass: "vertraulich" as const };
   if (has(text, ["miete", "vermieter", "wohnung", "haus", "nebenkosten"])) return { lifeArea: "Haus & Wohnung" as const, category: has(text, ["nebenkosten", "reparatur"]) ? "Nebenkosten / Reparatur" : "Haus / Wohnung / Vermieter", documentType: "Haus- oder Wohnungsunterlage", privacyClass: "vertraulich" as const };
   if (has(text, ["vertrag", "abo", "kundigung"])) return { lifeArea: "Verträge & Abonnements" as const, category: "Sonstiges", documentType: "Vertrag", privacyClass: "vertraulich" as const };

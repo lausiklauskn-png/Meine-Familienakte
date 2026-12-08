@@ -17,6 +17,19 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
+**Bausitzung E (08.12.2026, Nachtrag Gerätetest 2.28.107 Punkte 1–6 im Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md`; Fassung nicht erhöht, geht mit D in 2.28.108):**
+**1** „KI“ an einer Bibliothekszeile springt zum Kasten „Zur KI“ (`zurKiZeigen` in `app/pseudo-knopf.tsx`, statt nach oben). **2+3** „Was soll die KI tun?“ = `VoiceTextarea`
+(Mikrofon nach der Spracheingabe der Einstellungen, mehrzeilig, `resize: vertical`). **4** Ursache: die Demo schreibt für „Rente, Arbeit & Sozialversicherung“ keinen FaWoGa-Vermerk,
+die Bibliothek riet aus „Sozial**versicherung**“ (Dokumentart) „Versicherungen“ (ebenso der Teilzeitantrag). Jetzt `lib/sortier-woerter.ts` (Gehalts-/Lohnabrechnung, Arbeitsvertrag,
+Arbeits-/Zwischenzeugnis, Kündigung des Arbeitsverhältnisses → Arbeit; Versicherungsschein, Police, Beitragsrechnung, Widerrufsbelehrung → Versicherungen) im Eingang ohne Text
+(`classifyFile`) und in der Bibliothek (`areaFor`, Sozial-/Renten-/Kranken-/Pflegeversicherung zählen nicht). Der Sortier-Kern (Pin) ordnet alle Beispielbriefe schon richtig, unverändert.
+„Kündigung“ allein bleibt bei Verträgen. **5** Versicherungsfall = Vorgang (`case`) mit Art „Versicherungsfall“ (Vorschlag im Feld Art); dann Auswahl Versicherung/Vertrag · Fahrzeug/Objekt ·
+Gegenseite → Verknüpfungen (`lib/versicherungsfall.ts`, `app/familie-anlegen.tsx`); Dokumentart „Versicherungsfall“ (Schadenmeldung im Eingang); Prüf-Fenster „Gehört zum Versicherungsfall „…“?“
+(`versicherungsfallVorschlag`, nur offene Fälle, verknüpft erst nach „Verknüpfen“); Suche findet Vorgänge über die Namen des Verknüpften (`vorgangSuchZusatz` in `app/portal-suche.ts`).
+**6** Bibliothek: Sortierung „Nach Jahr“ (Jahresblöcke nach Datum der Unterlage, neuestes offen, „Ohne Jahr“ zuletzt, `[data-bibliothek-jahrblock]`) und Filter „Jahr“ (`[data-bibliothek-jahr]`;
+`nachJahr`/`jahrVon` in `lib/document-library.ts`). Proben `run-sortier-woerter-tests` 9, `run-versicherungsfall-tests` 7 (beide in build/check), UI `geraetetest-2-28-107` 11
+(Gegenprobe alter Pseudo-Stand: Sprung und Feld rot). Am Gerät ungeprüft.
+
 **Fassung 2.28.107 (08.12.2026, Gerätetest 2.28.106: Bausitzungen A „Startseite“ #325, B „Bibliothek“ #326, C „Rahmen“; Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md`; **veröffentlicht 08.12. Android, Windows, PWA, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.107.json`, nicht erneut ausgeben; nächste 2.28.108**):**
 Fassung gesetzt in `package.json`, `package-lock.json`, `windows/package*.json`, `Cargo.toml`, `tauri.conf.json`, `android/app/build.gradle`; Zeile oben in `lib/fassungen.ts` (A+B+C), Kommentar in `lib/app-stand.ts`
 (`windows/src-tauri/Cargo.lock` steht seit 2.28.97 unverändert – wie bisher nicht nachgezogen).
