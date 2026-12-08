@@ -19,3 +19,10 @@ Start erst, wenn E (Punkte 2.28.108, inkl. Vorgangsseite 7–9) und D (Steuermap
 
 ## Regeln
 Texte nie über den Rand, keine Zusatzzeilen; Erklärungen nur hinter ⓘ; Probe + Gegenprobe; keine echten Namen im Repo.
+
+## 4. Vorgang als eigener Arbeitsplatz (Klaus 08.12. abends)
+- Liste „Offene Vorgänge“: an jeder Zeile ein **Auge** – klappt schlank auf (Absender, Aktenzeichen, nächste Frist, Zahl der Unterlagen/Mails), um zu sehen, ob es der richtige ist. Tipp auf die Zeile öffnet die Vorgangsseite (Grundlage baut E, Punkt 9).
+- **Vorgangsseite = Arbeitsplatz nur für diesen einen Vorgang:** nichts Ablenkendes daneben (keine anderen Vorgänge, keine Objektakten/Rückfragen-Kästen). Alles, was zum Vorgang gehört: Unterlagen, Mails, Fristen, Aufgaben, Notizen, Personen, Zeitleiste.
+- **Andere Vorgänge** nur als Links („hängt zusammen mit …“).
+- **Mehrere zusammen ansehen:** in der Liste Vorgänge anhaken → „Zusammen ansehen“ zeigt sie auf einer Seite (Zeitleiste gemeinsam, je Eintrag Kennzeichen des Vorgangs); **Zusammenführen** macht aus mehreren einen (mit Rückfrage, Verknüpfungen bleiben, alter Vorgang → Papierkorb mit Zurückholen).
+- **Werkzeuge oben auf der Vorgangsseite:** Weitergeben (Punkt 1), Bearbeiten (Stift), Ansehen, **in Workflow PDF ausfüllen** (Unterlage des Vorgangs direkt im Ausfüllen/Workflow PDF öffnen, Ergebnis kommt in denselben Vorgang zurück), Unterlage hinzufügen, Mail schreiben (Entwurf an Gegenseite), Frist/Aufgabe anlegen. Ziel: Vorgang vorbereiten, weiterführen, abschließen („erledigt“ mit Rückgängig).
