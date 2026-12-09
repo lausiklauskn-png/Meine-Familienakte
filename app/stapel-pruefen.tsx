@@ -113,7 +113,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
       laedt.current.add(it.id);
       void (async () => {
         let v = { titel: it.analysis?.title || it.file.name, bereich: it.analysis?.plan.lifeArea || "Sonstiges", datum: it.analysis?.date || null, absender: "" } as BriefVorgabe;
-        try { const text = await textVon(it.id); const b = await briefVorschlag(text, it.file.name); v = { titel: b.titel, bereich: b.bereich, datum: b.datum, absender: b.absender }; } catch { /* Vorschlag des Eingangs bleibt */ }
+        try { const text = await textVon(it.id); const b = await briefVorschlag(text, it.file.name); v = { titel: b.titel, bereich: b.bereich, datum: b.datum, absender: b.absender }; } catch (e) { console.warn("Stapel prüfen: Vorschlag nicht gelesen", e); /* Vorschlag des Eingangs bleibt */ }
         setKarten((alt) => ({ ...alt, [it.id]: { ...v, stimmt: false, geladen: true, termine: {} } }));
       })();
     }

@@ -5,6 +5,9 @@
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
 import { stapel, STAPEL } from "./_stapel-briefe.mjs";
 
+// Volle Messung (alle Probe-Stapel, ~15 min Texterkennung) mit STAPEL_VOLL=1 oder außerhalb der CI; in der CI drei Stapel je Art
+// (die CI-Prüfung ist schon bei ~60 von 75 min).
+const AUSWAHL = process.env.STAPEL_VOLL || !process.env.CI ? STAPEL : [STAPEL[0], STAPEL[1], STAPEL[5]];
 const app = await startApp();
 const browser = await launchBrowser();
 const messung = { mit: { richtig: 0, gesamt: 0, falsch: 0, ganz: 0, n: 0 }, ohne: { richtig: 0, gesamt: 0, falsch: 0, ganz: 0, n: 0 } };
@@ -73,7 +76,7 @@ try {
   const bericht = [];
   for (const mitTrennblatt of [true, false]) {
     const m = mitTrennblatt ? messung.mit : messung.ohne;
-    for (const folge of STAPEL) {
+    for (const folge of AUSWAHL) {
       const st = stapel(folge, { mitTrennblatt });
       const r = await messen(page, `Scan ${mitTrennblatt ? "mit" : "ohne"} ${folge.join("-")}.pdf`, await scanPdf(page, st.seiten));
       const soll_ = new Set(st.wahr.schnitte), ist = new Set(r.schnitte);
@@ -106,7 +109,7 @@ try {
     await page.waitForSelector('[data-stapel-pruefen="Einordnen"]', { timeout: 120000 });
     await page.waitForFunction(() => document.querySelectorAll("[data-stapel-karte] [data-feld=titel]").length === 3 && ![...document.querySelectorAll("[data-stapel-termine]")].some((e) => e.dataset.stapelTermine === "liest"), null, { timeout: 600000, polling: 1000 });
     const karten = await page.$$eval("[data-stapel-karte]", (k) => k.map((e) => ({ titel: e.querySelector("[data-feld=titel]").value, bereich: e.querySelector("[data-feld=bereich]").value, datum: e.querySelector("[data-feld=datum]").value, termine: [...e.querySelectorAll("[data-stapel-termin]")].map((t) => t.dataset.stapelTermin + " " + (t.querySelector("q")?.textContent || "")) })));
-    return soll(karten.length === 3 && karten.some((k) => k.termine.some((t) => /2026-12-30 .*30\.12\.2026/.test(t))), karten) && karten.map((k) => `${k.titel.slice(0, 30)} · ${k.bereich} · ${k.datum} · ${k.termine.length} Termin(e)`).join(" | ");
+    return soll(karten.length === 3 && karten.some((k) => k.termine.some((t) => /2026-12-30 .*30\.12\.2026/.test(t))) && karten.every((k) => /^2026-\d\d-\d\d$/.test(k.datum)), karten) && karten.map((k) => `${k.titel.slice(0, 30)} · ${k.bereich} · ${k.datum} · ${k.termine.length} Termin(e)`).join(" | ");
   });
   await step("Titel ändern, „Alle bestätigen“, Ablegen → „3 Briefe abgelegt, n Termine eingetragen“ mit Sprung zum Dokument", async () => {
     await page.fill('[data-stapel-karte="1"] [data-feld="titel"]', "Probe Stapel Brief eins");
@@ -145,8 +148,8 @@ try {
     await knopf.click();
     await page.locator(".page-dialog .modal-actions .button.primary").click();
     await page.waitForFunction(() => ![...document.querySelectorAll(".intake-queue-item")].some((e) => /in 2 Briefe aufgeteilt/.test(e.textContent)), null, { timeout: 30000 });
-    const rest = await page.locator("[data-stapel-teil]").count();
-    return soll(teile.filter((t) => /Brief \d von 2/.test(t)).length >= 2 && rest === 0, { teile, rest }) && `Teile ${teile.join(", ")} → zurückgeholt, ${rest} Teile übrig`;
+    const rest = await page.locator("[data-stapel-teil]", { hasText: "von 2" }).count();
+    return soll(teile.filter((t) => /Brief \d von 2/.test(t)).length >= 2 && rest === 0, { teile, rest }) && `Teile ${teile.filter((t) => /von 2/.test(t)).join(", ")} → zurückgeholt, ${rest} Teile übrig (abgelegte Briefe des vorigen Ablaufs bleiben)`;
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 

@@ -1286,7 +1286,8 @@ function HealthPortalContent() {
     await refreshLocal(vaultHandle);
     return n;
   };
-  const stapelText = async (id: string) => { const q = centralIntakeQueue.find((i) => i.id === id); if (!q) return ""; return q.analysis?.contentHint?.trim() ? q.analysis.contentHint : await dokumentTextLesen(await eingangDatei(q)); };
+  // Text eines Briefs: zuerst der schon gelesene Text des Stapels (der Hinweis des Eingangs ist bei Scans nur ein kurzer Platzhalter).
+  const stapelText = async (id: string) => { const q = centralIntakeQueue.find((i) => i.id === id); if (!q) return ""; const file = await eingangDatei(q); const gelesen = await import("./stapel-trennen").then((m) => m.stapelText(file)).catch(() => null); return gelesen || (q.analysis?.contentHint?.trim() ? q.analysis.contentHint : await dokumentTextLesen(file)); };
   // „Alles übernehmen“ der großen KI: Absender als Organisation (vorhandene gleichen Namens, sonst neu), betrifft nur an vorhandene
   // Personen gleichen Namens (keine Person wird geraten oder angelegt).
   const kiVerknuepfen = async (docId: string, a: KiAblage, orgs: Map<string, string>): Promise<string[]> => {
