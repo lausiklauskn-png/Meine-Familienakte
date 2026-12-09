@@ -66,7 +66,7 @@ type Dok = { getPages: () => Seite[]; embedFont: (f: unknown) => Promise<Schrift
 export type LesbarPdfLib = { PDFDocument: { load: (b: Uint8Array, o?: unknown) => Promise<Dok> }; StandardFonts: { Helvetica: unknown } };
 
 /** Helvetica (WinAnsi) kann nur diese Zeichen; alles andere wird „?“ (nur in der unsichtbaren Textschicht). */
-const winAnsi = (t: string) => t.normalize("NFC").replace(/[^\x20-\x7e -ÿ€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g, "?");
+const winAnsi = (t: string) => t.normalize("NFC").replace(/[^\x20-\x7e\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g, "?");
 
 /** Lesbare Kopie: Metadaten setzen und – für Seiten aus der Texterkennung – den erkannten Text unsichtbar über das Bild legen
  *  (an der Lage der Zeile), damit andere Programme die Datei durchsuchen können. `seitenZeilen[i] = null` = Seite hat schon eine Textebene. */

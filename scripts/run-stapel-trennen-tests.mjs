@@ -155,7 +155,7 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.equal(kern.lesbarName({ datum: null, absender: "Stadtwerke Musterhausen GmbH", titel: "Jahresabrechnung 2026", scan: new Date(2026, 11, 9, 8, 5) }), "2026-12-09_Stadtwerke-Musterhausen_Jahresabrechnung-2026.pdf", "ohne Briefdatum: Scan-Datum, ohne GmbH");
   assert.equal(kern.lesbarName({ datum: "2026-03-13", absender: "Finanzamt Probestadt", titel: "Brief von Finanzamt Probestadt", scan: new Date(2026, 11, 9, 8, 5), uhrzeit: true }), "2026-03-13_Finanzamt-Probestadt_Brief_08-05.pdf", "Absender nicht doppelt, Uhrzeit angehängt");
   const boes = kern.lesbarName({ datum: "2026-01-02", absender: 'A/B:C*D?"E<F>G|H', titel: "Ärger\\mit/Zeichen: ja?" });
-  assert.ok(!/[\/\\:*?"<>|]/.test(boes) && /Ärger/.test(boes), boes);
+  assert.ok(!/[/\\:*?"<>|]/.test(boes) && /Ärger/.test(boes), boes);
   const lang = kern.lesbarName({ datum: "2026-01-02", absender: "Sehr langer Absendername", titel: "x".repeat(300) });
   assert.ok(lang.length <= 100 && lang.endsWith(".pdf"), `${lang.length}`);
   assert.equal(kern.nameSaeubern("  Mein: Brief? "), "Mein Brief.pdf");
