@@ -106,7 +106,7 @@ try {
     await page.waitForSelector('[data-stapel-pruefen="Einordnen"]', { timeout: 120000 });
     await page.waitForFunction(() => document.querySelectorAll("[data-stapel-karte] [data-feld=titel]").length === 3 && ![...document.querySelectorAll("[data-stapel-termine]")].some((e) => e.dataset.stapelTermine === "liest"), null, { timeout: 600000, polling: 1000 });
     const karten = await page.$$eval("[data-stapel-karte]", (k) => k.map((e) => ({ titel: e.querySelector("[data-feld=titel]").value, bereich: e.querySelector("[data-feld=bereich]").value, datum: e.querySelector("[data-feld=datum]").value, termine: [...e.querySelectorAll("[data-stapel-termin]")].map((t) => t.dataset.stapelTermin + " " + (t.querySelector("q")?.textContent || "")) })));
-    return soll(karten.length === 3 && karten.some((k) => k.termine.some((t) => /2026-12-30 .*30\.12\.2026/.test(t))), karten) && karten.map((k) => `${k.titel.slice(0, 30)} · ${k.bereich} · ${k.datum} · ${k.termine.length} Termin(e)`).join(" | ");
+    return soll(karten.length === 3 && karten.some((k) => k.termine.some((t) => /2026-12-30 .*30\.12\.2026/.test(t))) && karten.every((k) => /^2026-\d\d-\d\d$/.test(k.datum)), karten) && karten.map((k) => `${k.titel.slice(0, 30)} · ${k.bereich} · ${k.datum} · ${k.termine.length} Termin(e)`).join(" | ");
   });
   await step("Titel ändern, „Alle bestätigen“, Ablegen → „3 Briefe abgelegt, n Termine eingetragen“ mit Sprung zum Dokument", async () => {
     await page.fill('[data-stapel-karte="1"] [data-feld="titel"]', "Probe Stapel Brief eins");
@@ -145,8 +145,8 @@ try {
     await knopf.click();
     await page.locator(".page-dialog .modal-actions .button.primary").click();
     await page.waitForFunction(() => ![...document.querySelectorAll(".intake-queue-item")].some((e) => /in 2 Briefe aufgeteilt/.test(e.textContent)), null, { timeout: 30000 });
-    const rest = await page.locator("[data-stapel-teil]").count();
-    return soll(teile.filter((t) => /Brief \d von 2/.test(t)).length >= 2 && rest === 0, { teile, rest }) && `Teile ${teile.join(", ")} → zurückgeholt, ${rest} Teile übrig`;
+    const rest = await page.locator("[data-stapel-teil]", { hasText: "von 2" }).count();
+    return soll(teile.filter((t) => /Brief \d von 2/.test(t)).length >= 2 && rest === 0, { teile, rest }) && `Teile ${teile.filter((t) => /von 2/.test(t)).join(", ")} → zurückgeholt, ${rest} Teile übrig (abgelegte Briefe des vorigen Ablaufs bleiben)`;
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 
