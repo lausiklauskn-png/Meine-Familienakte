@@ -35,3 +35,14 @@ for (const sprache of ["deu", "eng"]) {
   }
   console.log(ziel, (statSync(ziel).size / 1e6).toFixed(1), "MB");
 }
+
+// PaddleOCR (Apache-2.0): Lese-Netz latin PP-OCRv5 mobil + Zeilenfinder PP-OCRv5 server aus der ONNX-Umwandlung monkt/paddleocr-onnx;
+// der kleine Zeilenfinder PP-OCRv4 mobil liegt im Python-Paket rapidocr_onnxruntime 1.4.4 (models/ch_PP-OCRv4_det_infer.onnx) –
+// von Hand: pip download --no-deps rapidocr_onnxruntime==1.4.4, Rad entpacken, Datei als modelle/paddle/det_v4_mobile.onnx ablegen.
+mkdirSync("modelle/paddle", { recursive: true });
+for (const f of ["detection/v5/det.onnx", "languages/latin/rec.onnx", "languages/latin/dict.txt"]) {
+  const ziel = `modelle/paddle/${f.replace(/\//g, "_")}`;
+  if (!existsSync(ziel)) { const r = await fetch(`https://huggingface.co/monkt/paddleocr-onnx/resolve/main/${f}`); if (!r.ok) throw new Error(`${f}: ${r.status}`); writeFileSync(ziel, Buffer.from(await r.arrayBuffer())); }
+  console.log(ziel, (statSync(ziel).size / 1e6).toFixed(1), "MB");
+}
+if (!existsSync("modelle/paddle/det_v4_mobile.onnx")) console.log("modelle/paddle/det_v4_mobile.onnx fehlt – siehe Hinweis oben");
