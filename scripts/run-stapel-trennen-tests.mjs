@@ -115,4 +115,69 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.deepEqual(schnitte.map((x) => [x.vorSeite, x.nachSeite, x.sicher]), [[1, 0, false]]); assert.ok(schnitte[0].grund.length);
   gruen(`Kern-API: teilVorschlag → Datum ${v.datum}, Bereich „${v.bereich}“, Termin 30.12.2026 mit Textstelle; schnittListe mit Grund (${schnitte[0].grund.join(", ")})`);
 }
+{
+  // Seiten weglassen (Klaus 09.12.: „überflüssige Seiten gleich dort löschen“): leer, fast leer, doppelt eingezogen, Trennblatt; Beilage nur Hinweis.
+  const brief = seite(null), leer = seite(null, { text: false }), anders = seite(null);
+  const fast = seite(null, { text: false }); for (const cy of [350, 707, 1060]) for (let y = cy - 22; y <= cy + 22; y++) for (let x = 80; x <= 124; x++) if ((x - 102) ** 2 + (y - cy) ** 2 <= 484) fast.g[y * fast.w + x] = 30; // Lochung (drei Löcher)
+  const merk = (b, zeilen = null) => ({ zeilen, dunkel: k.dunkelAnteil(b.g, b.w, b.h), abdruck: k.seitenAbdruck(b.g, b.w, b.h), leer: k.leerSeite(b.g, b.w, b.h) });
+  const nochmal = (() => { const c = Uint8Array.from(brief.g); for (let i = 0; i < c.length; i += 97) c[i] = Math.min(255, c[i] + 6); return { ...brief, g: c }; })(); // gleiches Bild, anderes Rauschen
+  const T = (t) => [{ text: t, y: 20 }];
+  const seiten = [merk(brief, T("Sehr geehrte Frau Muster")), merk(nochmal, T("Sehr geehrte Frau Muster")), merk(leer), merk(fast), merk(anders, T("Sehr geehrte Frau Probe")),
+    { zeilen: T("Jetzt bestellen und sparen Sie mit unserem Gutschein – nur für kurze Zeit Rabatt"), dunkel: 0.05 }, { zeilen: null, trennblatt: true, dunkel: 0.1 }];
+  const r = k.wegVorschlagen(seiten);
+  assert.equal(r.weg.get(1), "doppelt eingezogen", JSON.stringify([...r.weg]));
+  assert.equal(r.weg.get(2), "leer"); assert.equal(r.weg.get(3), "fast leer", `dunkel ${seiten[3].dunkel}`); assert.equal(r.weg.get(6), "Trennblatt");
+  assert.ok(!r.weg.has(0) && !r.weg.has(4), "Brief und anderer Brief bleiben");
+  assert.ok(!r.weg.has(5) && r.beilage.includes(5), "Werbung nur als Hinweis, nie von selbst weg");
+  // Gegenproben: gleiches Bild, aber anderer Text ist kein Doppel; zwei verschiedene Seiten haben großen Abstand
+  const g2 = k.wegVorschlagen([merk(brief, T("Seite A")), merk(nochmal, T("Seite B"))]); assert.ok(!g2.weg.size, "anderer Text = kein Doppel");
+  assert.ok(k.abdruckAbstand(seiten[0].abdruck, seiten[1].abdruck) <= 6, `Abstand ${k.abdruckAbstand(seiten[0].abdruck, seiten[1].abdruck)}`);
+  gruen(`Seiten weglassen: doppelt eingezogen (Abstand ${k.abdruckAbstand(seiten[0].abdruck, seiten[1].abdruck)}), leer, fast leer (${(seiten[3].dunkel * 100).toFixed(2)} % dunkel), Trennblatt vorgeschlagen; Werbung nur Hinweis; Gegenprobe anderer Text bleibt`);
+}
+{
+  // Drehen (PDF-Leser) geht mit in die Ablage: stapelZerlegen dreht die Seite im Teil, das Original bleibt.
+  const kern = await import("../lib/stapel-kern/index.ts");
+  const c = { self: {}, window: {} }; vm.createContext(c); vm.runInContext(readFileSync(new URL("../public/wfpdf/pdf-lib.min.js", import.meta.url), "utf8") + ";this.__L = typeof PDFLib !== 'undefined' ? PDFLib : (self.PDFLib || window.PDFLib); this.__liste = (a) => Array.from(a);", c);
+  const liste = (a) => c.__liste(a); const L0 = c.__L; const L = { ...L0, PDFDocument: { create: () => L0.PDFDocument.create(), load: (b, o) => L0.PDFDocument.load(b, o) }, degrees: L0.degrees };
+  const d = await L.PDFDocument.create(); for (let i = 0; i < 3; i++) d.addPage(liste([595, 842])); const orig = await d.save();
+  const [a, b] = await kern.stapelZerlegen(orig, liste([liste([0, 1]), liste([2])]), L, { 1: 90, 2: 270 });
+  const A = await L.PDFDocument.load(a), Bd = await L.PDFDocument.load(b);
+  const winkel = (dok) => Array.from(dok.getPages(), (p) => Number(p.getRotation().angle));
+  assert.deepEqual(winkel(A), [0, 90]); assert.deepEqual(winkel(Bd), [270]);
+  assert.deepEqual(winkel(await L.PDFDocument.load(orig)), [0, 0, 0], "Original unverändert");
+  const ohne = await kern.stapelZerlegen(orig, liste([liste([0, 1])]), L); assert.deepEqual(winkel(await L.PDFDocument.load(ohne[0])), [0, 0], "Gegenprobe ohne Drehung");
+  gruen("Drehen geht mit in die Ablage (90°/270° im Teil), Original unverändert; Gegenprobe ohne Drehung bleibt 0°");
+}
+{
+  // Lesbare Kopie (Klaus 09.12.): Name JJJJ-MM-TT_Absender_Titel.pdf, sichere Zeichen, ≤ 100, Doppel _2/_3, Metadaten und Textschicht.
+  const kern = await import("../lib/stapel-kern/index.ts");
+  assert.equal(kern.lesbarName({ datum: "2026-11-12", absender: "DRK", titel: "Gutachten" }), "2026-11-12_DRK_Gutachten.pdf");
+  assert.equal(kern.lesbarName({ datum: null, absender: "Stadtwerke Musterhausen GmbH", titel: "Jahresabrechnung 2026", scan: new Date(2026, 11, 9, 8, 5) }), "2026-12-09_Stadtwerke-Musterhausen_Jahresabrechnung-2026.pdf", "ohne Briefdatum: Scan-Datum, ohne GmbH");
+  assert.equal(kern.lesbarName({ datum: "2026-03-13", absender: "Finanzamt Probestadt", titel: "Brief von Finanzamt Probestadt", scan: new Date(2026, 11, 9, 8, 5), uhrzeit: true }), "2026-03-13_Finanzamt-Probestadt_Brief_08-05.pdf", "Absender nicht doppelt, Uhrzeit angehängt");
+  const boes = kern.lesbarName({ datum: "2026-01-02", absender: 'A/B:C*D?"E<F>G|H', titel: "Ärger\\mit/Zeichen: ja?" });
+  assert.ok(!/[/\\:*?"<>|]/.test(boes) && /Ärger/.test(boes), boes);
+  const lang = kern.lesbarName({ datum: "2026-01-02", absender: "Sehr langer Absendername", titel: "x".repeat(300) });
+  assert.ok(lang.length <= 100 && lang.endsWith(".pdf"), `${lang.length}`);
+  assert.equal(kern.nameSaeubern("  Mein: Brief? "), "Mein Brief.pdf");
+  assert.equal(kern.eindeutigerName("a.pdf", ["A.pdf", "a_2.pdf"]), "a_3.pdf"); assert.equal(kern.eindeutigerName("b.pdf", ["a.pdf"]), "b.pdf", "Gegenprobe: frei bleibt frei");
+  const c = { self: {}, window: {} }; vm.createContext(c); vm.runInContext(readFileSync(new URL("../public/wfpdf/pdf-lib.min.js", import.meta.url), "utf8") + ";this.__L = typeof PDFLib !== 'undefined' ? PDFLib : (self.PDFLib || window.PDFLib); this.__liste = (a) => Array.from(a); this.__datum = (t) => new Date(t);", c);
+  const L0 = c.__L, liste = (a) => c.__liste(a);
+  // im Test liegt pdf-lib in einem eigenen Bereich (vm): Listen und Daten dorthin übergeben (im Browser ist das nicht nötig)
+  const L = { PDFDocument: { load: async (b, o) => { const dk = await L0.PDFDocument.load(b, o); const k = dk.setKeywords.bind(dk), cd = dk.setCreationDate.bind(dk); dk.setKeywords = (x) => k(liste(x)); dk.setCreationDate = (x) => cd(c.__datum(+x)); return dk; } }, StandardFonts: L0.StandardFonts };
+  const d = await L0.PDFDocument.create(); d.addPage(liste([595, 842])); d.addPage(liste([595, 842])); const orig = await d.save();
+  const kopie = await kern.lesbareKopie(orig, { titel: "Gutachten", absender: "DRK Kreisverband", bereich: "Gesundheit", art: "Gutachten", datum: "2026-11-12", stichwoerter: ["AZ 12-345", "Termin 30.12.2026"] },
+    [liste([{ text: "Sehr geehrte Frau Muster, Zitronenfalter-Gutachten", y: 30, x: 12, w: 70, h: 2 }]), null], L);
+  const K = await L0.PDFDocument.load(kopie, { updateMetadata: false });
+  assert.equal(K.getTitle(), "Gutachten"); assert.equal(K.getAuthor(), "DRK Kreisverband"); assert.equal(K.getSubject(), "Gesundheit · Gutachten");
+  assert.ok(/AZ 12-345/.test(K.getKeywords()), K.getKeywords()); assert.equal(K.getCreationDate().toISOString().slice(0, 10), "2026-11-12");
+  const { inflateSync } = await import("node:zlib");
+  /** Inhalt aller (entpackten) Ströme einer PDF als Text */
+  const stroeme = (b) => { const t = Buffer.from(b); const out = []; let i = 0; while ((i = t.indexOf("stream", i)) >= 0) { let a = i + 6; if (t[a] === 13) a++; if (t[a] === 10) a++; const e = t.indexOf("endstream", a); if (e < 0) break; const roh = t.subarray(a, e); try { out.push(inflateSync(roh).toString("latin1")); } catch { out.push(roh.toString("latin1")); } i = e + 9; } return out.join("\n"); };
+  const hex = Buffer.from("Zitronenfalter", "latin1").toString("hex").toUpperCase();
+  const inhalt = stroeme(kopie).toUpperCase();
+  assert.ok(inhalt.includes(hex) || inhalt.includes("ZITRONENFALTER"), "Textschicht eingebettet");
+  const ohne = stroeme(await kern.lesbareKopie(orig, { titel: "x" }, [null, null], L)).toUpperCase();
+  assert.ok(!ohne.includes(hex) && !ohne.includes("ZITRONENFALTER"), "Gegenprobe: ohne erkannte Zeilen keine Textschicht");
+  gruen("Lesbare Kopie: Name 2026-11-12_DRK_Gutachten.pdf, Scan-Datum ohne Briefdatum, Uhrzeit, verbotene Zeichen weg, ≤ 100 Zeichen, Doppel _3; Titel/Verfasser/Betreff/Stichwörter/Erstelldatum und Textschicht gesetzt (Gegenprobe ohne Zeilen)");
+}
 console.log(`\nStapel trennen: ${n} grün`);

@@ -131,6 +131,7 @@ try {
     const cards = await page.locator(".intake-choice-card dd").allInnerTexts();
     return cards.map((c) => c.split("\n")[0]).join(" · ");
   });
+  await page.waitForFunction(() => document.querySelector(".intake-choice-card dd")?.textContent?.startsWith("Technik"), null, { timeout: 8000 }).catch(() => undefined);
   const vorschlag = await page.locator(".intake-choice-card dd").allInnerTexts();
   check(vorschlag[0].startsWith("Technik") && vorschlag[1].startsWith("Technikunterlage") && vorschlag[2].startsWith("vertraulich") && vorschlag[3].startsWith("Gerät / Technik"), "Vorschlag: Lebensbereich, Dokumentenart, Datenschutz, Bereich", vorschlag.map((c) => c.split("\n")[0]).join(" · "));
   check((await page.locator(".intake-analysis-head").innerText()).includes("Quelle: Dateiauswahl"), "Dialog zeigt Quelle und Vertrauensgrad", (await page.locator(".intake-analysis-head").innerText()).replace(/\s+/g, " "));

@@ -116,7 +116,7 @@ export async function scannen(opt: { titel?: string; fertigText?: string; name?:
 }
 
 // ---------- Texterkennung für Scans und Bilder (Tesseract aus Workflow PDF, auf dem Gerät) ----------
-export type OcrZeile = { text: string; x: number; y: number; w: number; h: number };
+export type OcrZeile = { text: string; x: number; y: number; w: number; h: number; /** unsichere Wörter (Tesseract-Sicherheit < 70): Lage im Text */ unsicher?: Array<{ s: number; l: number }> };
 let ocr: Promise<TessWorker> | null = null;
 async function ocrWorker() {
   if (!ocr) ocr = (async () => {
@@ -128,6 +128,8 @@ async function ocrWorker() {
   return ocr;
 }
 /** Zeilen einer gezeichneten Seite, Lage in Prozent (wie die Felder). Zeilen unter 30 % Sicherheit fallen weg. */
+/** Wörter mit geringerer Sicherheit der Texterkennung gelten als unsicher (gelb unterstrichen im PDF-Leser). */
+export const UNSICHER_UNTER = 70;
 export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
   const worker = await ocrWorker();
   const r = await worker.recognize(c, {}, { blocks: true, text: false });
@@ -136,7 +138,15 @@ export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
     const t = String(li.text || "").replace(/\s+/g, " ").trim();
     if (!t || li.confidence < 30 || !/[\p{L}\p{N}]/u.test(t)) continue;
     const b = li.bbox;
-    out.push({ text: t, x: b.x0 / c.width * 100, y: b.y0 / c.height * 100, w: (b.x1 - b.x0) / c.width * 100, h: (b.y1 - b.y0) / c.height * 100 });
+    // unsichere Wörter (Klaus 09.12.: „markieren, damit er sie selbst korrigieren kann“): Lage im Zeilentext, der Reihe nach gesucht
+    const unsicher: Array<{ s: number; l: number }> = []; let ab = 0;
+    const grenze = (globalThis as { __unsicherUnter?: number }).__unsicherUnter ?? UNSICHER_UNTER; // Proben dürfen die Grenze anheben
+    for (const wo of (li as { words?: Array<{ text?: string; confidence?: number }> }).words || []) {
+      const wt = String(wo.text || "").trim(); if (!wt) continue;
+      const k = t.indexOf(wt, ab); if (k < 0) continue; ab = k + wt.length;
+      if ((wo.confidence ?? 100) < grenze && /[\p{L}\p{N}]/u.test(wt)) unsicher.push({ s: k, l: wt.length });
+    }
+    out.push({ text: t, x: b.x0 / c.width * 100, y: b.y0 / c.height * 100, w: (b.x1 - b.x0) / c.width * 100, h: (b.y1 - b.y0) / c.height * 100, ...(unsicher.length ? { unsicher } : {}) });
   }
   return out;
 }

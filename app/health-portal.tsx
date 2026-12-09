@@ -117,6 +117,7 @@ import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-te
 import { erinnerungZuEintragOeffnen, NotizFensterHost, NotizKnopf } from "./notiz-knopf";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { AblegenKnopf, ABLEGEN_OEFFNEN, STAPEL_OEFFNEN } from "./ablegen-knopf";
+import { STAPEL_BEREIT, STAPEL_PRUEFEN_OEFFNEN } from "./stapel-hintergrund";
 import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte, klappOffen, klappSetzen } from "./klapp-karte";
 import { NACH_ORDNEN, ordnenEinrichten, useReihe } from "./ordnen";
@@ -1243,6 +1244,15 @@ function HealthPortalContent() {
   sammelAblegenRef.current = sammelAblegen;
   // ---------- Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): nur Anschluss an die vorhandenen Wege des Eingangs ----------
   const [stapelPruefenAuf, setStapelPruefenAuf] = useState(false);
+  // „Im Hintergrund vorbereiten“ (app/stapel-hintergrund.ts): fertig → Meldung „n Briefe bereit zum Prüfen“ mit Knopf „Prüfen“.
+  useEffect(() => {
+    const bereit = (e: Event) => { const d = (e as CustomEvent<{ briefe: number; stapel: number; gesamt: number; fehler: string }>).detail;
+      setNotice(d.fehler && !d.stapel ? { kind: "error", text: `Stapel prüfen: ${d.fehler}`, knopf: { text: "Ansehen", ereignis: STAPEL_PRUEFEN_OEFFNEN } }
+        : { kind: d.fehler ? "info" : "success", text: `${d.briefe} ${d.briefe === 1 ? "Brief" : "Briefe"} bereit zum Prüfen${d.gesamt > 1 ? ` (aus ${d.stapel} von ${d.gesamt} Stapeln)` : ""}.${d.fehler ? ` ${d.fehler}` : ""}`, knopf: { text: "Prüfen", ereignis: STAPEL_PRUEFEN_OEFFNEN } }); };
+    const auf = () => setStapelPruefenAuf(true);
+    window.addEventListener(STAPEL_BEREIT, bereit); window.addEventListener(STAPEL_PRUEFEN_OEFFNEN, auf);
+    return () => { window.removeEventListener(STAPEL_BEREIT, bereit); window.removeEventListener(STAPEL_PRUEFEN_OEFFNEN, auf); };
+  }, [setNotice]);
   /** Erkannte, noch nicht bestätigte Fristen eines Eingangs in den Papierkorb (sonst stünde dieselbe Frist nach dem Aufteilen doppelt da). */
   const erkannteFristenWeg = async (item: CentralIntakeQueueItem | undefined) => {
     if (!vaultHandle || !item?.fristLesung?.ids.length) return 0;
