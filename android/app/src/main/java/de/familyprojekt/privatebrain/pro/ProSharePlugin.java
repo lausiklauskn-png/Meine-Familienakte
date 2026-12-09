@@ -31,6 +31,10 @@ public class ProSharePlugin extends Plugin {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private ShareInbox inbox;
     private volatile int refused;
+    /** Auftrag „Mail gezielt öffnen“ einer anderen Pro-App (fp_oeffnen), bis die Seite ihn abholt. */
+    private volatile String oeffnen;
+    static final String OEFFNEN = "fp_oeffnen";
+    static final int OEFFNEN_MAX = 4096;
 
     @Override public void load() {
         inbox = new ShareInbox(new File(getContext().getNoBackupFilesDir(), "shared-in"));
@@ -44,6 +48,18 @@ public class ProSharePlugin extends Plugin {
     }
 
     private void take(Intent intent) {
+        // Mail-Aufbewahrung, Punkt 5 (Klaus 09.12.2026, docs/MAIL-AUFBEWAHRUNG.md): eine andere Pro-App öffnet eine bestimmte Mail
+        // mit dem String-Extra fp_oeffnen = {"art":"mail","datei":"…","messageId":"…"}. Nur Text bis 4 KiB, gelesen wird nichts
+        // anderes; was die Seite daraus macht (öffnen, nie löschen), steht in native-mail-aufbewahrung.js.
+        String auftrag = null;
+        try { auftrag = intent.getStringExtra(OEFFNEN); } catch (Exception ignored) { /* kaputtes Extra: kein Auftrag */ }
+        if (auftrag != null) {
+            intent.removeExtra(OEFFNEN);   // ein Neustart der Activity öffnet nicht noch einmal
+            if (!auftrag.isEmpty() && auftrag.length() <= OEFFNEN_MAX) {
+                oeffnen = auftrag;
+                notifyListeners("oeffnen", new JSObject().put("auftrag", auftrag), true);
+            }
+        }
         String action = intent.getAction();
         if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
         List<Uri> uris = new ArrayList<>();
@@ -91,6 +107,14 @@ public class ProSharePlugin extends Plugin {
             if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getString(0);
         } catch (Exception ignored) { /* fall back to the last path part */ }
         return uri.getLastPathSegment();
+    }
+
+    /** Den Auftrag „Mail gezielt öffnen“ abholen (einmal; danach ist er weg). */
+    @PluginMethod public void oeffnenAbholen(PluginCall call) {
+        String a = oeffnen; oeffnen = null;
+        JSObject r = new JSObject();
+        if (a != null) r.put("auftrag", a);
+        call.resolve(r);
     }
 
     @PluginMethod public void pending(PluginCall call) {

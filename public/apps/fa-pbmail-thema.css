@@ -36,3 +36,21 @@ html body.fa-pbmail :is(.mail-primary, .mail-button.mail-primary, [data-live-tex
 html body.fa-pbmail :is(.mail-primary, [data-live-text="compose"], [data-live-text="send"]) svg { color: #ffffff; stroke: currentColor; }
 html body.fa-pbmail :is(h2, h3) { color: #174f7b; font-family: Arial, Helvetica, sans-serif; font-weight: 800; }
 html body.fa-pbmail .mail-folders [aria-current="true"], html body.fa-pbmail .mail-folders .on { color: #0b3154; background: #edf5fb; }
+
+/* Papierkorb von Private Brain (09.12.2026, fa-pbmail-bruecke.js): Fenster über dem Postfach. Jede Zeile einzeilig mit „…“,
+   Knöpfe rücken bei wenig Platz in die nächste Zeile – nichts geht über den Rand. */
+body.fa-pbmail .fa-korb { position: fixed; inset: 0; z-index: 60; background: rgba(21, 40, 58, .35); display: flex; align-items: flex-start; justify-content: center; padding: 12px; box-sizing: border-box; }
+body.fa-pbmail .fa-korb[hidden] { display: none; }
+body.fa-pbmail .fa-korb-innen { background: #fff; border: 1px solid #d8e2ea; border-radius: 12px; width: 100%; max-width: 760px; max-height: 100%; overflow: auto; padding: 12px; box-sizing: border-box; min-width: 0; }
+body.fa-pbmail .fa-korb-kopf { display: flex; align-items: center; gap: 8px; min-width: 0; }
+body.fa-pbmail .fa-korb-kopf h2 { flex: 1 1 auto; margin: 0; font-size: 17px; }
+body.fa-pbmail .fa-korb-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; min-width: 0; }
+body.fa-pbmail .fa-korb-leiste .mail-button, body.fa-pbmail .fa-korb-knoepfe .mail-button { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.fa-pbmail .fa-korb-meldung { margin: 0 0 8px; color: #167249; font-size: 13px; overflow-wrap: anywhere; }
+body.fa-pbmail .fa-korb-leer { margin: 8px 0; color: #627181; }
+body.fa-pbmail .fa-korb-liste { list-style: none; margin: 0; padding: 0; }
+body.fa-pbmail .fa-korb-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-top: 1px solid #d8e2ea; min-width: 0; }
+body.fa-pbmail .fa-korb-text { flex: 1 1 14em; min-width: 0; display: flex; flex-direction: column; }
+body.fa-pbmail .fa-korb-eine { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.fa-pbmail .fa-korb-klein { font-size: 12px; color: #627181; }
+body.fa-pbmail .fa-korb-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }

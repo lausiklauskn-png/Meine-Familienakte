@@ -1520,6 +1520,9 @@
             pruefen: async () => { risky = await checkAttachments(data, el("div")); return true; },
           });
         } catch { result = null; }
+        // Klaus 09.12.2026: an die Familienakte übergeben → die Kopie in Private Brain wird nie mehr von selbst gelöscht.
+        if (result?.ergebnis === "uebergeben" || result?.ergebnis === "schon")
+          await window.PBMailAufbewahrung?.vermerken({ ...got.at, messageId: ref.messageId || data.messageId || "" }, "familienakte");
         if (result?.ergebnis === "uebergeben") {
           sum.uebergeben++;
           if (result.begleit === "nein") sum.ohneSortierung++;

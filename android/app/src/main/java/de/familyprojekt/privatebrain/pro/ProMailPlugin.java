@@ -197,6 +197,17 @@ public class ProMailPlugin extends Plugin {
             } catch (Exception error) { String code = ProVaultPlugin.tresorCode(error); call.reject(code, code); }
         });
     }
+    /** Mail-Aufbewahrung (Klaus 09.12.2026): die ganze Mail als Kopie ins eigene Fach „Private Brain/Mail/“ des Pro-Tresors. */
+    @PluginMethod public void tresorKopie(PluginCall call) {
+        worker.execute(() -> {
+            try {
+                byte[] bytes = engine.raw(account(call), required(call, "folder"), required(call, "validity"), call.getData().optLong("uid", -1));
+                String name = call.getString("name", "mail"), auszug = call.getString("auszug", "");
+                long datum = call.getData().optLong("datum", 0);
+                call.resolve(JSObject.fromJSONObject(ProTresorordner.get(getContext()).kopieAblegen(bytes, name, datum, auszug == null ? "" : auszug, Vault.get(getContext()))));
+            } catch (Exception error) { String code = ProVaultPlugin.tresorCode(error); call.reject(code, code); }
+        });
+    }
     private File staged(byte[] data, String name) throws Exception {
         File exports = new File(getContext().getCacheDir(), "exports");
         if (!exports.isDirectory() && !exports.mkdirs()) throw new MailFailure("FILE_UNAVAILABLE");
