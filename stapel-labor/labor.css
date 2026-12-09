@@ -1,0 +1,65 @@
+/* Stapel-Labor – eigene schlichte Gestaltung in den Farben der Akte. Nichts geht über den Rand: Texte brechen um, Bilder schrumpfen. */
+:root { --lb-blau: #0b3154; --lb-hell: #f2f7fa; --lb-linie: #c9d6e2; --lb-text: #172231; --lb-leise: #556476; --lb-gruen: #1d7a46; --lb-gelb: #a86400; --lb-rot: #b3261e; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--lb-hell); color: var(--lb-text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: break-word; }
+#labor { max-width: 1240px; margin: 0 auto; padding: 12px 16px 48px; }
+h1 { margin: 0; font-size: 1.45rem; color: var(--lb-blau); }
+h1 small { font-size: .8rem; font-weight: 600; color: var(--lb-gelb); }
+h2 { margin: 0; font-size: 1.1rem; color: var(--lb-blau); overflow-wrap: anywhere; }
+h3 { margin: 16px 0 4px; font-size: 1rem; }
+h4 { margin: 10px 0 4px; font-size: .95rem; }
+p { margin: 4px 0; }
+.lb-kopf { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+.lb-kopf-text { flex: 1 1 280px; min-width: 0; }
+.lb-kopf-text p { color: var(--lb-leise); font-size: .92rem; }
+.lb-kopf-knoepfe, .lb-reihe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lb-reihe { margin: 8px 0; }
+.lb-karte { background: #fff; border: 1px solid var(--lb-linie); border-radius: 12px; padding: 12px 14px; margin: 12px 0; min-width: 0; }
+.lb-wahl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.lb-hinweis { color: var(--lb-leise); font-size: .88rem; }
+.lb-knopf { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--lb-blau);
+  font: inherit; font-size: .95rem; text-decoration: none; cursor: pointer; max-width: 100%; text-align: center; white-space: normal; }
+.lb-haupt { background: var(--lb-blau); color: #fff; }
+.lb-zweit { background: #fff; color: var(--lb-blau); }
+.lb-laeuft { display: inline-block; margin-left: 4px; color: var(--lb-gelb); font-weight: 600; }
+.lb-laeuft::before { content: "⏳ "; }
+.lb-fehler { color: var(--lb-rot); font-weight: 600; }
+.lb-stapel-kopf p { overflow-wrap: anywhere; }
+
+/* Seiten mit Fugen dazwischen */
+.lb-seiten { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.lb-seite { margin: 0; width: 104px; flex: 0 0 auto; background: var(--lb-hell); border: 1px solid var(--lb-linie); border-radius: 8px; padding: 4px; }
+.lb-seite img { display: block; width: 100%; height: auto; border: 1px solid #dde4ea; background: #fff; }
+.lb-seite figcaption { font-size: .78rem; line-height: 1.25; margin-top: 3px; overflow-wrap: anywhere; }
+.lb-merk { color: var(--lb-gelb); }
+.lb-weg { opacity: .55; }
+.lb-fuge { width: min-content; min-width: 96px; max-width: 150px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; justify-content: center; border-left: 4px solid var(--lb-linie); padding: 4px 6px; border-radius: 4px; }
+.lb-fuge.lb-aus { border-left-style: dashed; }
+.lb-fuge.lb-sicher { border-left-color: var(--lb-gruen); background: #e9f6ee; }
+.lb-fuge.lb-vorschlag { border-left-color: var(--lb-gelb); background: #fdf3e2; }
+.lb-fuge.lb-hand { border-left-color: var(--lb-blau); background: #e8eff6; }
+.lb-schnitt { font: inherit; font-size: .82rem; font-weight: 700; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--lb-linie); background: #fff; cursor: pointer; min-height: 32px; white-space: nowrap; }
+.lb-aus .lb-schnitt { font-weight: 500; color: var(--lb-leise); }
+.lb-grund { font-size: .72rem; line-height: 1.2; color: var(--lb-leise); overflow-wrap: anywhere; }
+.lb-stimmt { font: inherit; font-size: .76rem; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--lb-rot); color: var(--lb-rot); background: #fff; cursor: pointer; white-space: nowrap; max-width: 100%; }
+.lb-stimmt.lb-an { background: var(--lb-rot); color: #fff; }
+.lb-notiz { font: inherit; font-size: .8rem; width: 100%; min-width: 7em; padding: 4px 6px; border: 1px solid var(--lb-rot); border-radius: 6px; }
+
+/* Briefe */
+.lb-teil { border: 1px solid var(--lb-linie); border-radius: 10px; padding: 8px 10px; margin: 8px 0; background: #fbfdff; min-width: 0; }
+.lb-teil summary { cursor: pointer; overflow-wrap: anywhere; }
+.lb-felder { margin: 8px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.lb-feld { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px; align-items: start; }
+.lb-feld dt { font-weight: 600; color: var(--lb-leise); font-size: .88rem; }
+.lb-feld dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.lb-wert { overflow-wrap: anywhere; min-width: 0; }
+.lb-termine { margin: 0; padding-left: 18px; }
+.lb-termine li { margin: 4px 0; overflow-wrap: anywhere; }
+.lb-termine q { color: var(--lb-leise); font-size: .88rem; }
+.lb-bericht-vorschau { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; background: var(--lb-hell); border-radius: 8px; padding: 8px; max-height: 360px; overflow-y: auto; }
+
+@media (max-width: 480px) {
+  #labor { padding: 8px 10px 40px; }
+  .lb-seite { width: 86px; }
+  .lb-feld { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

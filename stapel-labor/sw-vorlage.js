@@ -1,6 +1,6 @@
 /* Stapel-Labor Service Worker – erzeugt aus stapel-labor/sw-vorlage.js beim Bau, nicht von Hand ändern. */
 const VORRAT = "__VORRAT__";
-const DATEIEN = __DATEIEN__;
+const DATEIEN = /*__DATEIEN__*/[];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VORRAT).then((cache) => cache.addAll(DATEIEN)).then(() => self.skipWaiting()));
 });
@@ -18,8 +18,15 @@ self.addEventListener("fetch", (event) => {
     const cache = await caches.open(VORRAT);
     const da = await cache.match(event.request, { ignoreSearch: true });
     if (da) return da;
-    const antwort = await fetch(event.request);
-    if (antwort.ok && antwort.status === 200) cache.put(event.request, antwort.clone()).catch(() => {});
-    return antwort;
+    try {
+      const antwort = await fetch(event.request);
+      if (antwort.status === 200 && !event.request.headers.get("range")) cache.put(event.request, antwort.clone()).catch(() => {});
+      return antwort;
+    } catch (fehler) {
+      // Ohne Netz: Aufruf des Ordners (…/stapel-labor/) bekommt die Seite aus dem Vorrat.
+      const seite = event.request.mode === "navigate" ? await cache.match(new URL("./index.html", self.registration.scope).href) : null;
+      if (seite) return seite;
+      throw fehler;
+    }
   })());
 });
