@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const FASSUNG = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 // Letzte Fassung mit grundlegend: true – ab ihr darf ein Update kein Fähnchen zeigen (wandert mit, statt fest „2.28.103“).
-const LETZTE_GRUNDLEGENDE = [...readFileSync(new URL("../../lib/fassungen.ts", import.meta.url), "utf8").matchAll(/fassung: \"([\d.]+)\"[^\n]*grundlegend: true/g)][0][1];
+const LETZTE_GRUNDLEGENDE = [...readFileSync(new URL("../../lib/fassungen.ts", import.meta.url), "utf8").matchAll(/fassung: "([\d.]+)"[^\n]*grundlegend: true/g)][0][1];
 const app = await startApp();
 const browser = await launchBrowser();
 try {
