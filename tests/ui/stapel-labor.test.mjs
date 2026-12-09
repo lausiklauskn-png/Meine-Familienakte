@@ -51,6 +51,43 @@ async function allesGelesen(page, n) {
 }
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Bild-PDF wie vom Scanner (keine Textebene → Texterkennung), gleiche Art wie in tests/ui/stapel-trennen.test.mjs (Sitzung L). */
+async function scanPdf(page, seiten) {
+  return page.evaluate(async (seiten) => {
+    const skript = (src) => new Promise((ok, nein) => { if (document.querySelector(`script[data-probe="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.dataset.probe = src; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+    await skript(new URL("wfpdf/pdf-lib.min.js", document.baseURI).href);
+    if (!window.pdfjsLib) { await skript(new URL("vendor/pdfjs/pdf.min.js", document.baseURI).href); window.pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.js", document.baseURI).href; }
+    const W = 1240, H = 1754;
+    const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await (await fetch(new URL("trennblatt-familienakte.pdf", document.baseURI))).arrayBuffer()) }).promise;
+    const s1 = await pdf.getPage(1); const vp = s1.getViewport({ scale: W / s1.getViewport({ scale: 1 }).width });
+    const trenn = document.createElement("canvas"); trenn.width = W; trenn.height = H; const tx = trenn.getContext("2d"); tx.fillStyle = "#fff"; tx.fillRect(0, 0, W, H);
+    await s1.render({ canvasContext: tx, viewport: vp }).promise;
+    const doc = await window.PDFLib.PDFDocument.create();
+    for (const s of seiten) {
+      const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+      x.fillStyle = "#fbfbf8"; x.fillRect(0, 0, W, H);
+      if (s.trennblatt) x.drawImage(trenn, 0, 0);
+      else if (s.zeilen) { x.fillStyle = "#1c1c1c"; for (const z of s.zeilen) { x.font = `${z.gr && z.gr > 1.9 ? "bold " : ""}${Math.round((z.gr || 1.6) / 100 * W)}px Arial`; x.fillText(z.text, z.x / 100 * W, z.y / 100 * H + 20); } }
+      const jpg = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.82));
+      doc.addPage([595.28, 841.89]).drawImage(await doc.embedJpg(new Uint8Array(await jpg.arrayBuffer())), { x: 0, y: 0, width: 595.28, height: 841.89 });
+    }
+    return Array.from(await doc.save());
+  }, seiten);
+}
+/** Akten-Ablauf „Stapel prüfen“ (Sitzung L): Datei wählen → Trennen → Schnitte und weggelassene Seiten ablesen (Selektoren von L). */
+async function inDerAkte(page, d, base) {
+  await page.goto(base, { waitUntil: "networkidle" }); await ready(page);
+  await footer(page, "Eingang"); await page.click("[data-stapel-pruefen-start]"); await page.waitForSelector('[data-stapel-pruefen="Wählen"]');
+  await page.setInputFiles("[data-stapel-datei]", [d]);
+  await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
+  await page.waitForSelector("[data-stapel-art]", { timeout: 600000 });
+  return page.evaluate(() => ({
+    schnitte: [...document.querySelectorAll("[data-schnitt]")].filter((b) => b.dataset.schnittArt !== "aus").map((b) => Number(b.dataset.schnitt)).sort((a, b) => a - b),
+    arten: [...document.querySelectorAll("[data-schnitt]")].filter((b) => b.dataset.schnittArt !== "aus").sort((a, b) => a.dataset.schnitt - b.dataset.schnitt).map((b) => b.dataset.schnittArt),
+    weg: [...document.querySelectorAll("[data-stapel-weg]")].map((e) => Number(e.closest("[data-stapel-seite]").dataset.stapelSeite)).sort((a, b) => a - b),
+  }));
+}
+
 try {
   const ctx = await browser.newContext({ ...DESKTOP, acceptDownloads: true });
   const page = await ctx.newPage();
@@ -197,6 +234,30 @@ try {
 
   const echteFehler = errors.filter((e) => !/Failed to load resource|net::ERR_INTERNET_DISCONNECTED/.test(e));
   check(!echteFehler.length, "keine Konsolenfehler", echteFehler.slice(0, 3).join(" | "));
+
+  await step("Gegenprobe Labor = Akte: dieselben erfundenen Stapel (Text-PDF und Scan) durch „Stapel prüfen“ der Akte und durchs Labor", async () => {
+    const akte = await (await browser.newContext(DESKTOP)).newPage(); akte.setDefaultTimeout(60000);
+    await akte.goto(app.base, { waitUntil: "networkidle" }); await ready(akte);
+    const scans = [
+      { name: "Scan-F ohne Trennblatt.pdf", st: stapel(STAPEL[2]) },
+      { name: "Scan-G mit Trennblatt.pdf", st: stapel(STAPEL[4], { mitTrennblatt: true }) },
+    ];
+    const proben = [dateien[0], dateien[3]];
+    for (const sc of scans) proben.push({ name: sc.name, mimeType: "application/pdf", buffer: Buffer.from(await scanPdf(akte, sc.st.seiten)) });
+    const lab = await (await browser.newContext(DESKTOP)).newPage(); lab.setDefaultTimeout(60000);
+    await lab.goto(labor, { waitUntil: "networkidle" });
+    await lab.locator("[data-labor-dateien]").setInputFiles(proben);
+    await allesGelesen(lab, proben.length);
+    const lb = await lab.evaluate(() => window.__stapelLabor.bericht());
+    for (let k = 0; k < proben.length; k++) {
+      const a = await inDerAkte(akte, proben[k], app.base);
+      const s = lb.stapel[k];
+      const l = { schnitte: s.schnitte.filter((x) => x.aktiv).map((x) => x.vorSeite - 1), arten: s.schnitte.filter((x) => x.aktiv).map((x) => x.kern), weg: s.wegGelassen.map((x) => x - 1) };
+      if (GEGEN) l.schnitte = [...l.schnitte, 99];
+      check(gleich(a, l), `${proben[k].name}: Akte = Labor (Schnitte vor ${a.schnitte.map((x) => x + 1).join(",") || "–"}, ${a.arten.join(",") || "–"}, weg ${a.weg.map((x) => x + 1).join(",") || "–"}; gelesen ${s.gelesen})`, `Akte ${JSON.stringify(a)} · Labor ${JSON.stringify(l)}`);
+    }
+    await akte.context().close(); await lab.context().close();
+  });
 
   await step("Handy: Labor öffnen, Stapel wählen, Briefe sichtbar", async () => {
     const h = await (await browser.newContext({ ...HANDY })).newPage();
