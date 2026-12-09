@@ -1,0 +1,67 @@
+/* Steuermappe (Bausitzung D, 08.12.2026) – nach der Vorschau docs/vorschau/steuermappe-2026-12-08.html.
+   Klaus' Korrektur (a): Texte erzeugen keine zusätzliche Zeile – jede Zeile einzeilig mit „…“ (.sm-flach), Leeres über die ganze Breite. */
+.steuermappe { display: grid; gap: 12px; min-width: 0; }
+.steuermappe .card { margin: 0; padding: 12px 14px; }
+.sm-flach { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sm-kopf h1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sm-kopf h1 select { font: inherit; font-size: 1rem; font-weight: 700; color: var(--navy); border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--paper); }
+.sm-zeile { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sm-zeile > strong { flex: 0 1 auto; }
+.sm-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin-top: 8px; }
+.sm-aendern { flex: 0 0 auto; white-space: nowrap; }
+.sm-chip { border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; font-size: .8rem; background: var(--blue-soft); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.sm-chip.leer { color: var(--muted); background: transparent; }
+.sm-situation-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 6px; margin-top: 10px; }
+.sm-situation-form .check-row span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sm-zahl { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #f5f8fa; }
+.sm-zahl span { white-space: nowrap; }
+.sm-zahl input { width: 5.5em; border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; }
+.sm-stand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sm-stand > strong { flex: 0 0 auto; }
+.sm-stand > small { flex: 0 1 auto; color: var(--muted); }
+.sm-balken { flex: 1 1 80px; min-width: 60px; height: 10px; border-radius: 99px; background: var(--blue-soft); overflow: hidden; }
+.sm-balken i { display: block; height: 100%; background: var(--teal); }
+@media (max-width: 480px) { .sm-stand > small { display: none; } }
+.sm-eb { margin: 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); font-weight: 800; white-space: nowrap; }
+.sm-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+.sm-kachel { display: grid; gap: 2px; min-width: 0; text-align: left; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.sm-kachel[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--teal); }
+.sm-kachel > b { font-size: .95rem; }
+.sm-kachel > small { color: var(--muted); font-size: .76rem; }
+.sm-z { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: .88rem; min-width: 0; }
+.sm-z em { font-style: normal; font-weight: 800; white-space: nowrap; }
+.sm-st { font-size: .76rem; }
+.st-voll .sm-st, .st-elster .sm-st { color: var(--teal); }
+.st-fehlt .sm-st, .st-leer .sm-st { color: var(--amber); }
+.st-info .sm-st { color: var(--muted); }
+.sm-liste { padding: 0 !important; overflow: hidden; }
+.sm-liste-kopf { padding: 8px 12px; background: var(--blue-soft); }
+.sm-liste-kopf > strong { flex: 1 1 auto; }
+.sm-beleg { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: .9rem; min-width: 0; }
+.sm-beleg .sm-d { flex: 0 0 auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sm-beleg .sm-t { flex: 1 1 auto; text-align: left; text-decoration: none; color: var(--ink); }
+.sm-beleg .sm-pers { flex: 0 1 auto; max-width: 30%; font-size: .72rem; border-radius: 99px; padding: 2px 8px; background: var(--blue-soft); }
+.sm-beleg .sm-b { flex: 0 0 auto; font-weight: 800; white-space: nowrap; }
+@media (max-width: 480px) { .sm-beleg .sm-pers, .sm-beleg .sm-d { display: none; } }
+.sm-leer { margin: 0; padding: 8px 12px; color: var(--muted); font-size: .88rem; }
+.sm-zwei { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.sm-zwei .sm-leer { padding: 6px 0 0; }
+.sm-f { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); min-width: 0; }
+.sm-eb + .sm-f { border-top: 0; }
+.sm-i { flex: 0 0 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; font-weight: 800; }
+.sm-i.a { background: var(--amber-soft); color: var(--amber); }
+.sm-i.e { background: var(--teal-soft); color: var(--teal); }
+.sm-ft { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.sm-ft > small { color: var(--muted); font-size: .8rem; }
+.sm-ft .link-button { color: var(--ink); text-decoration: none; text-align: left; }
+.sm-rk { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sm-aus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.sm-weiter .sm-leer { padding: 8px 0 0; }
+.sm-mit-info { display: flex !important; align-items: center; gap: 6px; }
+.sm-pruefen { font-style: normal; font-size: .72rem; border-radius: 99px; padding: 1px 7px; background: var(--amber-soft); color: var(--amber); }
+.steuer-knopf.an { color: var(--teal); background: var(--teal-soft); }
+.steuer-ablegen { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 6px 10px; border-radius: 10px; background: var(--blue-soft); min-width: 0; font-size: .9rem; }
+.steuer-ablegen.an { background: var(--teal-soft); color: var(--teal); }
+.steuer-ablegen > svg { flex: 0 0 auto; }
+.steuer-ablegen > .sm-flach { flex: 1 1 auto; }
+.steuer-ablegen > button { flex: 0 0 auto; }

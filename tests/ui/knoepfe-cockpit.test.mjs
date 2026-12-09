@@ -28,15 +28,15 @@ try {
     const t = await page.locator("main").innerText();
     return !/To-do-Liste|Was ist jetzt wichtig\?/.test(t) && (await page.locator("#cockpit-todos, #cockpit-priorities").count()) === 0;
   });
-  await step("Cockpit: Dossier öffnen und „Notiz nach Bestätigung ergänzen“", async () => {
+  await step("Cockpit: Dossier öffnen und „Notiz speichern“", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator("#cockpit-cases button:not(.start-info-trigger)").first().click();
-    await page.locator("[data-stamm-akte]").click(); // A5 (09.11.): Tipp öffnet die Bearbeitung, „Ganze Akte ansehen ›“ die Detailansicht
+    // Gerätetest 2.28.107 (Punkt 9): der Tipp öffnet die Vorgangsseite direkt.
     await page.waitForSelector("#cockpit-dossier");
     const feld = page.locator("#cockpit-dossier textarea").first();
     if (!(await feld.count())) return "kein Notizfeld im Dossier";
     await feld.fill("Probe-Notiz: Rückruf am Freitag (erfunden).");
-    await page.locator("#cockpit-dossier button", { hasText: "Notiz nach Bestätigung ergänzen" }).click();
+    await page.locator("#cockpit-dossier button", { hasText: "Notiz speichern" }).click();
     await ja(page);
     return (await page.locator("body").innerText()).includes("Notiz wurde nach deiner Bestätigung ergänzt");
   });

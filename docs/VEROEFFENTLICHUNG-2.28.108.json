@@ -1,0 +1,19 @@
+{
+  "version": "2.28.108",
+  "source": "32657bd",
+  "recordedUtc": "2026-12-09T00:30:00Z",
+  "freigabe": "Klaus 08.12.2026 an die Hauptsitzung: „Du bekommst schon jetzt mein Ja für das Hochladen von Book Ledger Pro und das Fertigstellen der Familienakte APK und Windows und der PWA-Version.“ – APK/Windows in den verdeckten Bereich, PWA normal.",
+  "inhalt": "Bausitzung E #332 (Gerätetest 2.28.107 Punkte 1–9: KI-Sprung, Mikrofon im KI-Feld, Sortierung Arbeit/Versicherungen, Vorgangsart Versicherungsfall, Bibliothek „Nach Jahr“, Vorgangsseite „Dazu gehört“, Zuordnung prüfen, Vorgang öffnet Seite) und Bausitzung D #333 (Steuermappe S1+S2: „Für die Steuer“, Seite Steuermappe, ZIP/PDF/CSV, Übergabe an BookLedgerPro).",
+  "releases": [
+    { "tag": "android-v2.28.108", "run": 48191413014, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "windows-v2.28.108", "run": 48192249885, "updateServer": "server=ja", "serverSchritt": "Auf family-projekt.de hochladen und von außen prüfen: success" },
+    { "tag": "v2.28.108", "run": 48195144190, "zweck": "Pro-Marktplatz (Spezial-Bereich family-projekt.de / PWA Toolpoint holt hier)" },
+    { "pwa": "GitHub Pages", "run": 48191341454, "pruefung": "Lauf auf 32657bd success; Pages-Adresse aus dem Behälter nicht von außen geprüft" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.108.apk", "bytes": 84677898, "sha256": "73d6c15c50e23a57c025a4f8129d8ac6910738781dd1b2721a0c460f62eb7518", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS und SHA256SUMS-marktplatz; version.json in der APK: 2.28.108 @ 32657bd" },
+    { "name": "Familienakte-Windows-2.28.108-x64-setup.exe", "bytes": 97731332, "sha256": "3eb2365485b035252947494ff9d56994c4760b003a04b381c6a8dd11775383f9", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS und SHA256SUMS-marktplatz" }
+  ],
+  "ci": "PR #335 auf 481551a grün (pruefung, android, windows, webview, product 31/35); #332 und #333 vorher grün; Squash nach main 32657bd.",
+  "geraet": "nicht am Gerät geprüft; Dateien an Klaus zum Prüfen geschickt"
+}

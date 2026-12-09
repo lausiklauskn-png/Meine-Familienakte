@@ -11,6 +11,7 @@ export const INTAKE_DOCUMENT_TYPES = [
   "Betrieblichee Unterlage",
   "Arbeit / Rente / Sozialversicherung",
   "Versicherungsunterlage",
+  "Versicherungsfall",
   "Finanz- oder Behördenunterlage",
   "Haus- oder Wohnungsunterlage",
   "Versorgungsunterlage",

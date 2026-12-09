@@ -3078,7 +3078,7 @@ button.pf-daumen { cursor: pointer; }
 .pseudo-fenster .pf-chip { border: 1px solid var(--line); background: #fff; color: var(--ink, #15283a); border-radius: 999px; padding: 3px 10px; font-size: .78rem; font-family: inherit; cursor: pointer; }
 .pseudo-fenster .pf-chip[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
 .pseudo-fenster .pf-stil, .pseudo-fenster .pf-frei { height: 28px; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: .78rem; font-family: inherit; background: #fff; }
-.pseudo-fenster .pf-frei { border-radius: 8px; height: 30px; width: 100%; font-size: .84rem; }
+.pseudo-fenster .pf-frei { border-radius: 8px; height: auto; min-height: 52px; width: 100%; font-size: .84rem; padding: 6px 8px; resize: vertical; line-height: 1.35; }
 .pseudo-fenster .pf-eine { display: flex; align-items: center; gap: 6px; font-size: .8rem; }
 .pseudo-fenster .pf-eine input { width: 15px; height: 15px; margin: 0; }
 .pseudo-fenster .pf-kiwahl { display: flex; position: relative; }
@@ -3953,3 +3953,141 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .ak-reihe[data-eng][data-dicht] { gap: 2px; }
 .ak-reihe[data-eng][data-dicht] > .ak-z { padding: 6px 2px; }
 .ak-reihe[data-eng][data-dicht] > .ak-z > b { letter-spacing: -.02em; }
+
+/* Gerätetest 2.28.107 (Punkt 6): Bibliothek „Nach Jahr“ – Jahresblöcke, aufklappbar, Zahl rechts; Punkt 5: Verknüpfungen eines Versicherungsfalls. */
+.bibliothek-jahr { margin-top: 8px; min-width: 0; }
+.bibliothek-jahr h3 { margin: 0 0 4px; font-size: 1rem; }
+.bibliothek-jahr-kopf { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 6px 2px; color: var(--navy); font: inherit; font-weight: 800; cursor: pointer; text-align: left; }
+.bibliothek-jahr-kopf small { margin-left: auto; color: var(--muted, #5b6b7a); font-weight: 700; }
+.fall-verknuepfen { margin-top: 4px; }
+.fall-verknuepfen select { width: 100%; min-width: 0; }
+/* Gerätetest 2.28.107 (Punkte 7–9): „Dazu gehört“ als Zeilen in einer Spalte, Art klein vorn; Tipp öffnet direkt. Stift am Titel. Fenster „Zuordnung prüfen“. */
+.dossier-zeilen { display: grid; gap: 6px; margin-top: 8px; }
+.dossier-zeile { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dossier-zeile > button[data-dossier-ref] { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.dossier-zeile .dossier-art { color: var(--muted, #5b6b7a); font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.dossier-zeile .dossier-kurz { color: var(--muted, #5b6b7a); max-width: 14em; }
+.dossier-titel { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.dossier-stift { width: 30px; height: 30px; }
+.zuordnung-fenster { max-width: 640px; }
+.zuordnung-kopf-rechts { display: flex; align-items: center; gap: 4px; flex: none; }
+.zuordnung-liste, .zuordnung-vorschlaege { display: grid; gap: 6px; margin-top: 8px; min-width: 0; }
+.zuordnung-vorschlaege h3 { margin: 10px 0 0; font-size: .9rem; }
+.zuordnung-zeile { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.zuordnung-zeile.ok { border-color: var(--teal); background: #f2fbf8; }
+.zuordnung-art { color: var(--muted, #5b6b7a); font-size: .7rem; font-weight: 800; text-transform: uppercase; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zuordnung-knoepfe { display: flex; align-items: center; gap: 4px; }
+.zuordnung-knoepfe select { max-width: 9.5em; min-width: 0; height: 32px; }
+.zuordnung-zeile button[aria-pressed="true"] { color: var(--teal); border-color: var(--teal); }
+@media (max-width: 480px) {
+  .dossier-zeile .dossier-kurz { display: none; }
+  .zuordnung-zeile { grid-template-columns: minmax(0,1fr) auto; }
+  .zuordnung-zeile .zuordnung-art { grid-column: 1 / -1; }
+}
+
+/* Bausitzung G (08.12.2026): Vorgang als Arbeitsplatz – Liste mit Haken und Auge, Werkzeugleiste, Zusammen ansehen, Weitergeben. */
+.vg-zeile { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 6px; min-width: 0; }
+.vg-zeile > button[data-cockpit-eintrag] { grid-column: 2; min-width: 0; width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 11px; border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; color: var(--ink); background: #fbfdfe; text-align: left; font: inherit; cursor: pointer; }
+.vg-zeile > button[data-cockpit-eintrag]:hover { border-color: #9bb8cd; background: var(--blue-soft); }
+.vg-zeile > button[data-cockpit-eintrag] > span { min-width: 0; }
+.vg-zeile.gewaehlt > button[data-cockpit-eintrag] { border-color: var(--teal); }
+.vg-zeile > .vg-haken { grid-column: 1; width: 18px; height: 18px; margin: 0; }
+.vg-zeile > .vg-auge-knopf { grid-column: 3; width: 32px; height: 32px; }
+.vg-auge { grid-column: 2 / 4; display: grid; gap: 2px; padding: 6px 10px; border-left: 3px solid var(--teal); background: #f4f9fb; border-radius: 0 8px 8px 0; min-width: 0; }
+.vg-auge small { margin: 0; }
+.vg-auswahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; min-width: 0; }
+.vg-auswahl > span, .vg-auswahl label { min-width: 0; max-width: 100%; }
+.vg-auswahl select { max-width: 14em; min-width: 0; }
+.vg-werkzeuge { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.vg-werkzeuge .button { white-space: nowrap; }
+.vg-verwandt { margin: 0 0 10px; min-width: 0; }
+.vg-verwandt small { color: var(--muted); margin-right: 4px; }
+.vg-legende { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.vg-legende .text-link { max-width: 100%; }
+.vg-zeichen { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 6px; background: #0b3154; color: #fff; font-size: .72rem; font-weight: 800; }
+.vg-zeichen-reihe { display: inline-flex; gap: 2px; }
+.vg-zusammen-liste > button { grid-template-columns: auto auto minmax(0,1fr) auto !important; }
+.vg-zusammen-liste > button > .badge { border: 0; padding: 0; background: none; color: var(--muted); font-size: .66rem; font-weight: 800; text-transform: uppercase; }
+.vg-zusammen-liste > button > span:nth-child(3) { min-width: 0; }
+.vg-weiter-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; min-width: 0; }
+.vg-weiter-kopf .check-row { min-width: 0; }
+.vg-weiter-form { display: inline-flex; gap: 6px; }
+.vg-weiter-form .chip { padding: 5px 12px; }
+.vg-weiter-zeile { grid-template-columns: auto minmax(0,1fr) !important; cursor: pointer; }
+.vg-weiter-text { display: grid; min-width: 0; }
+.vg-weiter-text small { color: var(--muted); font-size: .78rem; }
+.vg-weiter-knoepfe { flex-wrap: wrap; }
+/* Bausitzung G: am Handy mit Vorgangsname im Pfad kürzen alle Glieder mit „…“ (vorher schnitt der Rand „Vorgänge“ ab). */
+@media (max-width: 600px) { .breadcrumb .pfad:has([data-pfad-detail]) > button { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.cockpit-dossier .case-timeline > button > span:not(.badge) { min-width: 0; }
+.cockpit-dossier .case-timeline > button strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.postfach-vorgang { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.postfach-vorgang select { min-width: 0; max-width: 14em; flex: 0 1 auto; }
+.postfach-vorgang .button { flex: none; white-space: nowrap; }
+/* Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): Wählen · Trennen · Einordnen · Ablegen. Probe tests/ui/stapel-trennen.test.mjs. */
+.stapel-pruefen { width: min(1000px, 100%); }
+.stapel-pruefen h2 { margin: 0; }
+.stapel-schritte { list-style: none; display: flex; gap: 6px; margin: 12px 0 4px; padding: 0; min-width: 0; }
+.stapel-schritte li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--canvas); color: var(--muted); font-size: .88rem; }
+.stapel-schritte li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-schritte li b { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--line); color: var(--ink); font-size: .8rem; }
+.stapel-schritte li.jetzt { background: var(--blue-soft); color: var(--navy); font-weight: 700; }
+.stapel-schritte li.jetzt b { background: var(--navy-2); color: #fff; }
+.stapel-schritte li.fertig b { background: var(--green); color: #fff; }
+.stapel-teil { min-width: 0; }
+.stapel-wahl-knoepfe { flex-wrap: wrap; margin-top: 10px; }
+.stapel-zwischen { font-size: .95rem; margin: 14px 0 4px; }
+.stapel-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.stapel-liste li { min-width: 0; }
+.stapel-liste .check-row { min-width: 0; }
+.stapel-zeile-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.stapel-unterzeile { margin: 8px 0 0; color: var(--muted); min-width: 0; }
+.stapel-einordnen-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
+.stapel-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; margin-top: 8px; }
+.stapel-karte { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; min-width: 0; background: var(--paper); }
+.stapel-karte.stimmt { border-color: var(--green); background: var(--green-soft); }
+.stapel-karte header, .stapel-karte footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.stapel-felder { display: grid; gap: 6px; }
+.stapel-felder label { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 6px; font-size: .88rem; min-width: 0; }
+.stapel-felder input, .stapel-felder select { min-width: 0; width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+.stapel-termine { display: grid; gap: 6px; font-size: .86rem; min-width: 0; }
+.stapel-termin { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; border-top: 1px dashed var(--line); padding-top: 6px; min-width: 0; }
+.stapel-termin .check-row span { overflow-wrap: anywhere; }
+.stapel-termin input[type="date"] { padding: 3px 5px; border: 1px solid var(--line); border-radius: 7px; max-width: 150px; }
+.stapel-zitat { grid-column: 1 / -1; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+.stapel-ergebnis { font-weight: 700; color: var(--green); margin: 12px 0 6px; }
+@media (max-width: 520px) {
+  .stapel-schritte li { padding: 5px; justify-content: center; }
+  .stapel-schritte li:not(.jetzt) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .stapel-felder label { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+.stapel-name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
+.stapel-stand { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--muted); margin: 14px 0; }
+.stapel-art { margin: 8px 0 4px; font-size: .9rem; font-weight: 700; }
+.stapel-art.sicher { color: var(--green); }
+.stapel-art.vorschlag { color: var(--amber); }
+.stapel-seiten { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; row-gap: 12px; }
+.stapel-seite { display: flex; align-items: stretch; min-width: 0; }
+.stapel-seite figure { margin: 0; width: 112px; display: grid; gap: 3px; justify-items: center; padding: 4px; border-radius: 8px; }
+.stapel-seite.teil-0 figure { background: var(--blue-soft); }
+.stapel-seite.teil-1 figure { background: var(--teal-soft); }
+.stapel-seite figure img { width: 100%; height: auto; aspect-ratio: 1 / 1.414; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 4px; display: block; }
+.stapel-seite figcaption { font-size: .8rem; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-seite.weg figure { opacity: .55; }
+.stapel-weg { color: var(--muted); text-decoration: line-through; }
+.stapel-schnitt { width: 26px; margin: 0 3px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--line); position: relative; }
+.stapel-schnitt::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 50%; border-left: 2px dotted var(--line); }
+.stapel-schnitt svg { position: relative; background: var(--paper); border-radius: 50%; padding: 2px; box-sizing: content-box; }
+.stapel-schnitt:hover:not(:disabled) { color: var(--navy-2); }
+.stapel-schnitt.an::before { border-left: 3px solid var(--navy-2); }
+.stapel-schnitt.an { color: var(--navy-2); }
+.stapel-schnitt.an.sicher::before { border-left-color: var(--green); }
+.stapel-schnitt.an.sicher { color: var(--green); }
+.stapel-schnitt.an.vorschlag::before { border-left: 3px dashed var(--amber); }
+.stapel-schnitt.an.vorschlag { color: var(--amber); }
+.stapel-knoepfe { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .stapel-seite figure { width: 84px; }
+  .stapel-schnitt { width: 24px; margin: 0 1px; }
+  .stapel-knoepfe .button { flex: 1 1 auto; }
+}

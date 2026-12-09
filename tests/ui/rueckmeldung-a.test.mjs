@@ -21,22 +21,27 @@ try {
 
   await footer(page, "Cockpit");
   const fenster = page.locator("[data-stamm-fenster]");
-  await step("A5: Tipp auf einen Vorgang im Cockpit öffnet direkt „Vorgang ändern“, Seite bleibt an der Stelle", async () => {
+  // Gerätetest 2.28.107 (Punkt 9): Tipp auf einen Vorgang öffnet seine Seite; „Vorgang ändern“ liegt am Stift neben dem Titel.
+  await step("A5: Tipp auf einen Vorgang öffnet seine Seite, der Stift am Titel öffnet „Vorgang ändern“, Seite bleibt an der Stelle", async () => {
     const knopf = page.locator("#cockpit-cases [data-cockpit-eintrag]").first();
-    await knopf.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
-    await knopf.click(); await fenster.waitFor({ timeout: 5000 });
+    const titel = (await knopf.locator("strong").innerText()).trim();
+    await knopf.click(); await page.locator("#cockpit-dossier").waitFor({ timeout: 5000 });
+    const kopf0 = await page.locator("#cockpit-dossier h2").first().innerText();
+    const fensterSofort = await fenster.count();
+    const stift = page.locator("[data-dossier-stamm-aendern]"); await stift.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
+    await stift.click(); await fenster.waitFor({ timeout: 5000 });
     const kopf = await fenster.locator(".stamm-formular-kopf").innerText();
     const name = await fenster.locator('[data-stamm-feld="name"]').inputValue();
     await fenster.locator("button.button", { hasText: "Abbrechen" }).click(); await fenster.waitFor({ state: "detached" });
     const y1 = await page.evaluate(() => scrollY);
-    return soll(/Vorgang ändern/.test(kopf) && name.length > 0 && Math.abs(y1 - y0) < 4, { kopf, name, y0, y1 });
+    return soll(kopf0.includes(titel) && fensterSofort === 0 && /Vorgang ändern/.test(kopf) && name === titel && Math.abs(y1 - y0) < 4, { titel, kopf0, fensterSofort, kopf, name, y0, y1 });
   });
-  await step("A5: Namen ändern und speichern – steht danach in der Liste", async () => {
-    const knopf = page.locator("#cockpit-cases [data-cockpit-eintrag]").first();
-    await knopf.click(); await fenster.waitFor();
+  // Bausitzung G (08.12.2026): die Vorgangsseite ist ein Arbeitsplatz ohne Liste daneben – der neue Name steht im Titel.
+  await step("A5: Namen am Stift ändern und speichern – steht danach im Titel des Vorgangs", async () => {
+    await page.locator("[data-dossier-stamm-aendern]").click(); await fenster.waitFor();
     const feld = fenster.locator('[data-stamm-feld="name"]'); const alt = await feld.inputValue();
     await feld.fill(`${alt} geprüft`); await fenster.locator("[data-stamm-speichern]").click(); await fenster.waitFor({ state: "detached", timeout: 8000 });
-    await page.waitForFunction((t) => [...document.querySelectorAll("#cockpit-cases [data-cockpit-eintrag]")].some((b) => b.textContent.includes(t)), `${alt} geprüft`, { timeout: 8000 });
+    await page.waitForFunction((t) => (document.querySelector("#cockpit-dossier h2")?.textContent || "").includes(t), `${alt} geprüft`, { timeout: 8000 });
     return true;
   });
   // S2 (07.12.2026): „Vorgänge“ hat keine To-do-Liste mehr; geprüft wird das Ändern-Fenster über die Verknüpfung im Vorgang nicht hier,
@@ -58,17 +63,16 @@ try {
     return soll(/Woran erinnern/.test(text) && Math.abs(y1 - y0) < 4, { text: text.slice(0, 80), y0, y1 });
   });
   await footer(page, "Cockpit");
-  await step("A2: „Zuordnung prüfen“ klappt die erste Verknüpfung auf und holt sie ins Bild", async () => {
-    const knopf = page.locator("#cockpit-cases [data-cockpit-eintrag]").first();
-    await knopf.click(); await fenster.waitFor();
-    await fenster.locator("[data-stamm-akte]").click(); await page.locator("#cockpit-dossier").waitFor();
-    const z = page.locator("[data-dossier-zuordnung]"); await z.scrollIntoViewIfNeeded(); await z.click();
-    await page.locator("[data-dossier-auf]").first().waitFor({ timeout: 4000 });
-    // Auf langsamen Maschinen (CI) kommt das Hinrollen ein paar Bilder später: bis 3 s auf den Endzustand warten.
-    const lage = () => { const b = document.querySelector("button[data-dossier-ref][aria-expanded=true]"); const q = b?.getBoundingClientRect(); return { da: !!b, imBild: q ? q.top >= 0 && q.bottom <= innerHeight : false, markiert: !!b?.classList.contains("zurueck-hier") }; };
-    await page.waitForFunction((f) => { const r = new Function(`return (${f})()`)(); return r.da && r.imBild && r.markiert; }, lage.toString(), { timeout: 3000 }).catch(() => {});
-    const r = await page.evaluate(lage);
-    return soll(r.da && r.imBild && r.markiert, r);
+  // Gerätetest 2.28.107 (Punkt 8): „Zuordnung prüfen“ öffnet ein Fenster mit den Verknüpfungen; „Fertig“ lässt die Seite, wo sie war.
+  await step("A2: „Zuordnung prüfen“ öffnet das Fenster mit den Verknüpfungen, Schließen bleibt an der Stelle", async () => {
+    await page.locator("#cockpit-cases [data-cockpit-eintrag]").first().click(); await page.locator("#cockpit-dossier").waitFor();
+    const z = page.locator("[data-dossier-zuordnung]"); await z.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
+    await z.click(); const f = page.locator("[data-zuordnung-fenster]"); await f.waitFor({ timeout: 4000 });
+    const zeilen = await f.locator("[data-zuordnung-zeile]").count();
+    const verkn = await page.locator("#cockpit-dossier [data-dossier-zeilen] [data-dossier-ref]").count();
+    await f.locator("[data-zuordnung-fertig]").click(); await f.waitFor({ state: "detached" });
+    const y1 = await page.evaluate(() => scrollY);
+    return soll(zeilen === verkn && Math.abs(y1 - y0) < 4, { zeilen, verkn, y0, y1 });
   });
 
   await footer(page, "Tagebuch");

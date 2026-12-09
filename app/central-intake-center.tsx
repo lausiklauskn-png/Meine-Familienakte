@@ -4,7 +4,7 @@ import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { sammelFristBefund, sammelLage } from "./sammel-ablage";
 import { fristBestaetigenOeffnen } from "./fristen-bestaetigen";
 
-import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, ShieldCheck, Upload } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, Scissors, ShieldCheck, Undo2, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
   centralIntakeDisplayTitle,
@@ -68,7 +68,7 @@ export function CentralIntakeCenter({
   onKiSortieren,
   grenzeBytes = Infinity,
   onGo,
-  bestand = null, onNeuAblegen, onUebernommeneWeg,
+  bestand = null, onNeuAblegen, onUebernommeneWeg, onStapelPruefen, onStapelZurueck,
 }: {
   queue: CentralIntakeQueueItem[];
   storageReady: boolean;
@@ -109,6 +109,10 @@ export function CentralIntakeCenter({
   onNeuAblegen?: (id: string) => void;
   /** „Übernommene aus der Liste nehmen“: nur die Zeilen, nie die Dokumente. */
   onUebernommeneWeg?: (ids: string[]) => void;
+  /** Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): Stapel trennen, Briefe einordnen und ablegen. */
+  onStapelPruefen?: () => void;
+  /** „Zurückholen“ an einem aufgeteilten Stapel. */
+  onStapelZurueck?: (id: string) => void;
 }) {
   const [dragging, setDragging] = useState(false);
   const [offen, setOffen] = useState<Set<string>>(() => new Set());
@@ -182,6 +186,7 @@ export function CentralIntakeCenter({
       <div className="central-source-grid">
         <button type="button" className="intake-source" onClick={() => storageReady ? onStartDocumentScan([]) : onGo("security")} data-dokument-scannen><Camera/><span><strong>Dokument fotografieren</strong><small>{storageReady ? <><b>Import:</b> einen Brief fotografieren, gleich prüfen</> : "Zuerst lokalen Tresor verbinden"}</small></span><ChevronRight/></button>
         {onStapel && <button type="button" className="intake-source" onClick={() => stapelRef.current?.click()} disabled={busy} data-stapel><Upload/><span><strong>Stapel direkt übernehmen</strong><small><b>Import:</b> viele Blätter auf einmal, später einordnen</small></span><ChevronRight/></button>}
+        {onStapelPruefen && <button type="button" className="intake-source" onClick={() => storageReady ? onStapelPruefen() : onGo("security")} disabled={busy} data-stapel-pruefen-start><Scissors/><span><strong>Stapel prüfen</strong><small>{storageReady ? <><b>Trennen:</b> Briefe trennen, einordnen, ablegen</> : "Zuerst lokalen Tresor verbinden"}</small></span><ChevronRight/></button>}
         {onScanForm && <button type="button" className="intake-source" onClick={() => storageReady ? onScanForm() : onGo("security")} disabled={busy} data-formular-scannen><PenLine/><span><strong>Formular scannen und ausfüllen</strong><small>{storageReady ? <><b>Ausfüllen:</b> Formular scannen und am Bildschirm ausfüllen</> : "Zuerst lokalen Tresor verbinden"}</small></span><ChevronRight/></button>}
         <button type="button" className="intake-source" onClick={inboxFolderName ? onScanInbox : onSelectInbox} disabled={busy}><Folder/><span><strong>{inboxFolderName ? "Eingangsordner jetzt prüfen" : "Eingangsordner auswählen"}</strong>{inboxFolderName && <small>Freigegeben: {inboxFolderName}</small>}</span><ChevronRight/></button>
         <button type="button" className="intake-source" onClick={onScanOneDrive} disabled={busy}><Cloud/><span><strong>OneDrive-Familienordner prüfen</strong><small>{oneDriveConnected ? `Verbunden · letzte Prüfung: ${lastChecked}` : "Noch nicht verbunden"}</small></span><ChevronRight/></button>
@@ -239,7 +244,8 @@ export function CentralIntakeCenter({
                 <small className="queue-zeile-angaben">{analysis ? `${analysis.fileKind} · ${bereich} · ${fmtBytes(item.file.size)}` : `${fmtBytes(item.file.size)} · Analyse läuft`}{vomOrganizer && item.uebergabeVorschlag?.dokumentart ? ` · ${item.uebergabeVorschlag.dokumentart}` : ""}</small>
                 {aehnlich.get(item.id) && <span className="badge warning queue-aehnlich" data-aehnlich={item.id}>ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</span>}
                 {ausBrain(item) && <span className="badge" data-eingang-brain>aus Private Brain</span>}
-                <span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand}</span>
+                <span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand}</span>
+                {item.stapelTeil && <span className="badge" data-stapel-teil>Brief {item.stapelTeil.nr} von {item.stapelTeil.anzahl}</span>}
                 <ChevronDown size={16} className="queue-zeile-pfeil" aria-hidden="true"/>
               </button>
               {auf && <div className="queue-details" data-eingang-details>
@@ -268,6 +274,7 @@ export function CentralIntakeCenter({
               {item.status === "Übernommen" && dok?.stand !== "fehlt" && <span className="queue-gespeichert" data-gespeichert>{item.dasselbe ? "War schon in der Akte ✓" : "Gespeichert ✓"}</span>}
               {item.status === "Übernommen" && item.savedDocumentId && dok?.stand !== "fehlt" && <button type="button" className="text-link" data-zum-dokument onClick={() => onGo("documents", item.savedDocumentId!)}>Zum Dokument <ChevronRight size={15}/></button>}
               {dok?.stand === "fehlt" && onNeuAblegen && (item.ordnerDatei || item.file instanceof File) && <button type="button" className="button primary klein" onClick={() => onNeuAblegen(item.id)} data-neu-ablegen={item.id}>Neu ablegen</button>}
+              {item.aufgeteilt && onStapelZurueck && <button type="button" className="button secondary klein" onClick={() => onStapelZurueck(item.id)} data-stapel-zurueck={item.id} title="Aufteilen rückgängig machen: der Stapel wartet wieder als ein Eingang"><Undo2 size={14} aria-hidden="true"/>Zurückholen</button>}
               {item.status === "Zurückgestellt" && <button className="button secondary klein" onClick={() => onSetStatus([item.id], analysis?.plan.requiresReview ? "Prüfung erforderlich" : "Bereit zur Übernahme")}>Weiterbearbeiten</button>}
               {onLoeschen && <button type="button" className="button secondary klein gefahr" onClick={() => void onLoeschen([item.id])} data-eingang-loeschen={item.id} title={erledigt ? "Nur die Zeile aus dem Eingang nehmen; die Unterlage bleibt in der Akte" : undefined}><Trash2 size={14} aria-hidden="true"/>Löschen</button>}
             </div>}

@@ -61,7 +61,9 @@ try {
     await f.locator('.live-mail [data-live-uid="7"] input[type=checkbox], .live-mail input[type=checkbox]').first().check();
     const knopf = f.locator('.live-mail [data-native-selection="familienakte"]');
     soll(/^An Familienakte/.test((await knopf.getAttribute("aria-label")) || (await knopf.innerText())), "Beschriftung");
+    // Bausitzung G: mit offenen Vorgängen fragt der Rahmen „Zu welchem Vorgang?“ – hier „Ohne Vorgang“ (eigene Probe: vorgang-mails).
     await knopf.click();
+    await page.locator("[data-postfach-vorgang-ok]").click({ timeout: 8000 }).catch(() => {});
     const namen = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { try { const q = r.result.transaction("eingang").objectStore("eingang").getAll(); q.onsuccess = () => ok(q.result.map((x) => x.file?.name)); } catch { ok([]); } }; r.onerror = () => ok([]); }));
     let e = []; for (let i = 0; i < 40 && !e.includes("Abschlag.eml"); i++) { await page.waitForTimeout(500); e = await namen(); }
     if (!e.includes("Abschlag.eml")) return soll(false, { e, meldung: await f.locator(".live-mail [role=alert], .live-mail .mail-notice").allInnerTexts() });

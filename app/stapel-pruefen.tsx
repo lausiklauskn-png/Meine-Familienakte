@@ -1,0 +1,235 @@
+/** Werkzeug „Stapel prüfen“ (Klaus 09.12.2026 über die Hauptsitzung, Bausitzung L): ein geführter Ablauf an EINER Stelle im Eingang.
+ *  1 Wählen (PDF oder Eingang) · 2 Trennen (Bildchen, Schnitte: Trennblatt = sicher, sonst Vorschlag) · 3 Einordnen (je Brief Bereich,
+ *  Titel, Datum, Absender, Termine mit Textstelle; „Stimmt“) · 4 Ablegen (Briefe in die Akte, bestätigte Termine in den Kalender).
+ *  Rechnet nur über den Stapel-Kern (lib/stapel-kern) und die vorhandenen Wege des Eingangs (Einreihen, Fristen-Ankunft, Sammelablage). */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, FileText, Printer, RefreshCw, Scissors, X } from "lucide-react";
+import { InfoPopover } from "./ui-controls";
+import { DatumFeld } from "./datum-feld";
+import { dateiDrucken } from "./drucken";
+import { briefVorschlag, stapelLesen, stapelTeilen, type StapelAnalyse } from "./stapel-trennen";
+import { teileAusSchnitten, teilName } from "../lib/stapel-kern/index.ts";
+import { FAMILY_CATEGORIES } from "../lib/family-categories";
+import type { CentralIntakeQueueItem } from "../lib/central-intake";
+import type { DocumentIntakeSource } from "../lib/document-intake";
+import type { FamilyRecordUnion } from "../lib/family-data-model";
+import { fristPruefungVon } from "../lib/fristen-sicher";
+
+export const STAPEL_HILFE = "Stapel prüfen\n• **1 Wählen:** ein PDF vom Scanner (auch mehrere) oder ein PDF, das schon im Eingang liegt (z. B. aus dem Eingangsordner).\n• **2 Trennen:** Mit **Trennblatt** (sicher): „Trennblatt drucken“, einseitig ausdrucken und beim Scannen zwischen zwei Briefe legen – die Akte erkennt es am QR-Code, schneidet dort und lässt das Blatt weg, auch wenn der Scanner leere Seiten überspringt. **Ohne Trennblatt** liest die Akte jede Seite auf dem Gerät und schlägt Schnitte vor („Seite 1 von 2“, Anrede, Anschrift, Datum, Betreff, Gruß) – das kann irren, bitte prüfen. Ein Tipp zwischen zwei Seiten setzt oder entfernt einen Schnitt.\n• **3 Einordnen:** je Brief ein Vorschlag – Bereich, Titel, Datum, Absender und erkannte Termine mit Textstelle. Alles änderbar; „Stimmt“ je Brief oder „Alle bestätigen“.\n• **4 Ablegen:** bestätigte Briefe kommen in die Akte, angehakte Termine in den Kalender. Nicht Bestätigtes bleibt im Eingang.\n• Die Original-Datei bleibt unverändert. Am Stapel im Eingang macht „Zurückholen“ das Aufteilen rückgängig. Nichts geht ins Netz.";
+
+export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source: DocumentIntakeSource };
+export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string };
+type Karte = BriefVorgabe & { stimmt: boolean; geladen: boolean; termine: Record<string, { an: boolean; datum: string }> };
+type Ergebnis = { docIds: Record<string, string>; fehler: string[]; termine: number };
+
+const SCHRITTE = ["Wählen", "Trennen", "Einordnen", "Ablegen"] as const;
+const deutsch = (d: string | null | undefined) => { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : "–"; };
+const istPdf = (f: Pick<File, "name" | "type">) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+const erledigt = (i: CentralIntakeQueueItem) => i.status === "Übernommen" || i.status === "Nicht übernommen";
+
+export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einreihen, ablegen, fristen, onDokument, onFristen, onClose }: {
+  queue: CentralIntakeQueueItem[]; records: FamilyRecordUnion[]; bereit: boolean;
+  dateiVon: (itemId: string) => Promise<File>;
+  /** Text eines Eingangs wie im Prüf-Fenster (Teile: schon gelesen, keine zweite Texterkennung). */
+  textVon: (itemId: string) => Promise<string>;
+  /** Teile (oder die ganze Datei) als Eingänge anlegen; ist es ein Eingang, gilt er danach als aufgeteilt. Gibt die Kennungen zurück. */
+  einreihen: (q: StapelQuelle, dateien: File[], aufgeteilt: boolean) => Promise<string[]>;
+  ablegen: (ids: string[], vorgaben: Map<string, BriefVorgabe>, fortschritt: (n: number) => void) => Promise<{ docIds: Record<string, string>; fehler: string[] }>;
+  /** Termine: angehakte bestätigen (in den Kalender), abgewählte verwerfen (Papierkorb). Gibt die Zahl der eingetragenen zurück. */
+  fristen: (bestaetigen: Array<{ id: string; datum: string }>, verwerfen: string[]) => Promise<number>;
+  onDokument: (docId: string) => void; onFristen: () => void; onClose: () => void;
+}) {
+  const [schritt, setSchritt] = useState(0);
+  const [gewaehlt, setGewaehlt] = useState<StapelQuelle[]>([]);
+  const eingangPdfs = useMemo(() => queue.filter((i) => !erledigt(i) && !i.stapelTeil && istPdf(i.file) && i.status !== "Analyse läuft"), [queue]);
+  const dateiRef = useRef<HTMLInputElement>(null);
+  // Schritt 2
+  const [k, setK] = useState(0);
+  // Ergebnis gehört zu genau einem Stapel (Schlüssel): nach „Zurück“ zeigt Schritt 2 nie die Schnitte des vorigen Stapels.
+  const [gelesen, setGelesen] = useState<{ key: string; a: StapelAnalyse } | null>(null);
+  const [stand, setStand] = useState("");
+  const [fehler, setFehler] = useState("");
+  const [schnitte, setSchnitte] = useState<Map<number, "sicher" | "vorschlag" | "hand">>(new Map());
+  const [plaene, setPlaene] = useState<Array<{ q: StapelQuelle; file: File; analyse: StapelAnalyse; teile: number[][] }>>([]);
+  const [arbeit, setArbeit] = useState("");
+  // Schritt 3/4
+  const [ids, setIds] = useState<string[]>([]);
+  const [karten, setKarten] = useState<Record<string, Karte>>({});
+  const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
+
+  useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !arbeit) onClose(); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose, arbeit]);
+
+  // ---------- 2 Trennen: aktuellen Stapel lesen ----------
+  const aktuell = gewaehlt[k];
+  const [aktuelleDatei, setAktuelleDatei] = useState<File | null>(null);
+  useEffect(() => {
+    if (schritt !== 1 || !aktuell) return;
+    let aus = false; setFehler(""); setStand("Stapel ansehen …");
+    void (async () => {
+      try {
+        const file = aktuell.file || await dateiVon(aktuell.itemId!);
+        if (aus) return; setAktuelleDatei(file);
+        const a = await stapelLesen(file, (t) => { if (!aus) setStand(t); });
+        if (aus) return; setSchnitte(new Map(a.vorschlag.schnitte)); setGelesen({ key: aktuell.key, a });
+      } catch (e) { if (!aus) setFehler(e instanceof Error ? e.message : "Der Stapel ließ sich nicht lesen."); }
+    })();
+    return () => { aus = true; };
+  }, [schritt, k]);
+  const analyse = schritt === 1 && gelesen && gelesen.key === aktuell?.key ? gelesen.a : null;
+  const n = analyse?.seiten.length || 0;
+  const weg = useMemo(() => new Set(analyse?.weg || []), [analyse]);
+  const teile = useMemo(() => analyse ? teileAusSchnitten(n, schnitte.keys(), weg) : [], [analyse, n, schnitte, weg]);
+  const teilVon = useMemo(() => { const m = new Map<number, number>(); teile.forEach((t, i) => t.forEach((s) => m.set(s, i))); return m; }, [teile]);
+  const sicher = !!analyse?.vorschlag.mitTrennblatt;
+  const umschalten = (i: number) => setSchnitte((alt) => { const m = new Map(alt); if (m.has(i)) m.delete(i); else m.set(i, "hand"); return m; });
+
+  const weiterTrennen = async () => {
+    if (!analyse || !aktuelleDatei || !teile.length) return;
+    const neu = [...plaene.slice(0, k), { q: aktuell, file: aktuelleDatei, analyse, teile }];
+    setPlaene(neu);
+    if (k + 1 < gewaehlt.length) { setK(k + 1); return; }
+    // alle Stapel geplant: Teile anlegen und in den Eingang (vorhandene Wege), dann Einordnen
+    setArbeit("Briefe werden angelegt …");
+    try {
+      const alle: string[] = [];
+      for (const p of neu) {
+        const ganz = p.teile.length === 1 && p.teile[0].length === p.analyse.seiten.length;
+        if (ganz && p.q.itemId) { alle.push(p.q.itemId); continue; }
+        const dateien = ganz ? [p.file] : await stapelTeilen(p.file, p.analyse, p.teile, (nr, anz) => teilName(p.q.name, nr, anz));
+        alle.push(...await einreihen(p.q, dateien, !ganz));
+      }
+      setIds(alle); setKarten({}); setSchritt(2);
+    } catch (e) { setFehler(e instanceof Error ? e.message : "Die Briefe ließen sich nicht anlegen."); }
+    finally { setArbeit(""); }
+  };
+
+  // ---------- 3 Einordnen: Vorschlag je Brief aus dem Kern ----------
+  const items = useMemo(() => ids.map((id) => queue.find((i) => i.id === id)).filter(Boolean) as CentralIntakeQueueItem[], [ids, queue]);
+  const laedt = useRef(new Set<string>());
+  useEffect(() => {
+    if (schritt !== 2) return;
+    for (const it of items) {
+      if (karten[it.id] || laedt.current.has(it.id) || !it.analysis || it.status === "Analyse läuft") continue;
+      laedt.current.add(it.id);
+      void (async () => {
+        let v = { titel: it.analysis?.title || it.file.name, bereich: it.analysis?.plan.lifeArea || "Sonstiges", datum: it.analysis?.date || null, absender: "" } as BriefVorgabe;
+        try { const text = await textVon(it.id); const b = await briefVorschlag(text, it.file.name); v = { titel: b.titel, bereich: b.bereich, datum: b.datum, absender: b.absender }; } catch { /* Vorschlag des Eingangs bleibt */ }
+        setKarten((alt) => ({ ...alt, [it.id]: { ...v, stimmt: false, geladen: true, termine: {} } }));
+      })();
+    }
+  }, [schritt, items, karten, textVon]);
+  const terminRecords = (it: CentralIntakeQueueItem) => (it.fristLesung?.ids || []).map((id) => records.find((r) => r.id === id)).filter((r): r is FamilyRecordUnion => !!r && r.status !== "archiviert");
+  const karteSetzen = (id: string, teil: Partial<Karte>) => setKarten((alt) => ({ ...alt, [id]: { ...alt[id], ...teil } }));
+  const bereit3 = (it: CentralIntakeQueueItem) => !!karten[it.id]?.geladen && !!it.fristLesung;
+  const bestaetigte = items.filter((it) => karten[it.id]?.stimmt && bereit3(it));
+
+  // ---------- 4 Ablegen ----------
+  const [fertig, setFertig] = useState(0);
+  const ablegenLos = async () => {
+    if (!bestaetigte.length) return;
+    setSchritt(3); setArbeit("Briefe werden abgelegt …"); setFertig(0);
+    try {
+      const vorgaben = new Map(bestaetigte.map((it) => { const c = karten[it.id]; return [it.id, { bereich: c.bereich, titel: c.titel, datum: c.datum, absender: c.absender }] as const; }));
+      const r = await ablegen(bestaetigte.map((it) => it.id), vorgaben, setFertig);
+      const an: Array<{ id: string; datum: string }> = [], aus: string[] = [];
+      for (const it of bestaetigte) if (r.docIds[it.id]) for (const rec of terminRecords(it)) {
+        if (fristPruefungVon(rec.data)?.stand !== "erkannt") continue;
+        const w = karten[it.id].termine[rec.id]; const datum = w?.datum || String((rec.data as { dueAt?: string }).dueAt || "").slice(0, 10);
+        if (w && !w.an) aus.push(rec.id); else an.push({ id: rec.id, datum });
+      }
+      const termine = await fristen(an, aus);
+      setErgebnis({ docIds: r.docIds, fehler: r.fehler, termine });
+    } catch (e) { setErgebnis({ docIds: {}, fehler: [e instanceof Error ? e.message : "Ablegen nicht möglich."], termine: 0 }); }
+    finally { setArbeit(""); }
+  };
+
+  const titelDerKarte = (it: CentralIntakeQueueItem) => karten[it.id]?.titel || it.analysis?.title || it.file.name;
+  return <div className="modal-backdrop" role="presentation">
+    <div className="modal stapel-pruefen" role="dialog" aria-modal="true" aria-labelledby="stapel-pruefen-titel" data-stapel-pruefen={SCHRITTE[schritt]}>
+      <div className="modal-head">
+        <span className="ui-heading-help"><h2 id="stapel-pruefen-titel">Stapel prüfen</h2><InfoPopover label="Stapel prüfen erklären" text={STAPEL_HILFE}/></span>
+        <button className="icon-button" onClick={onClose} disabled={!!arbeit} aria-label="Fenster schließen" data-stapel-schliessen><X/></button>
+      </div>
+      <ol className="stapel-schritte" aria-label="Schritte">{SCHRITTE.map((s, i) => <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "fertig" : ""} aria-current={i === schritt ? "step" : undefined}><b>{i < schritt ? <Check size={13} aria-hidden="true"/> : i + 1}</b><span>{s}</span></li>)}</ol>
+
+      {schritt === 0 && <section className="stapel-teil" data-stapel-schritt="waehlen">
+        <input ref={dateiRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple data-stapel-datei onChange={(e) => { const f = Array.from(e.target.files || []).filter(istPdf); e.currentTarget.value = ""; if (f.length) setGewaehlt((alt) => [...alt, ...f.map((file) => ({ key: `d|${file.name}|${file.size}|${file.lastModified}`, name: file.name, file, source: "file-picker" as const }))]); }}/>
+        <div className="button-row stapel-wahl-knoepfe">
+          <button type="button" className="button secondary" onClick={() => dateiRef.current?.click()} data-stapel-pdf-waehlen><FileText size={16} aria-hidden="true"/>PDF wählen …</button>
+          <button type="button" className="button secondary" onClick={() => void fetch(new URL("trennblatt-familienakte.pdf", document.baseURI)).then((r) => r.blob()).then((b) => dateiDrucken(new File([b], "Trennblatt Familienakte.pdf", { type: "application/pdf" })))} data-trennblatt-drucken><Printer size={16} aria-hidden="true"/>Trennblatt drucken</button>
+        </div>
+        {eingangPdfs.length > 0 && <><h3 className="stapel-zwischen">Aus dem Eingang</h3>
+          <ul className="stapel-liste">{eingangPdfs.map((i) => { const key = `e|${i.id}`; const an = gewaehlt.some((g) => g.key === key);
+            return <li key={i.id}><label className="check-row"><input type="checkbox" checked={an} onChange={() => setGewaehlt((alt) => an ? alt.filter((g) => g.key !== key) : [...alt, { key, name: i.file.name, itemId: i.id, source: i.source }])} data-stapel-eingang={i.id}/><span className="stapel-zeile-text">{i.analysis?.title || i.file.name}</span></label></li>; })}</ul></>}
+        {gewaehlt.filter((g) => g.file).length > 0 && <><h3 className="stapel-zwischen">Gewählt</h3><ul className="stapel-liste">{gewaehlt.filter((g) => g.file).map((g) => <li key={g.key}><label className="check-row"><input type="checkbox" checked onChange={() => setGewaehlt((alt) => alt.filter((x) => x.key !== g.key))}/><span className="stapel-zeile-text">{g.name}</span></label></li>)}</ul></>}
+        {!bereit && <p className="form-error">Zuerst einen Speicherort (Tresor) verbinden.</p>}
+        <div className="modal-actions"><button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
+      </section>}
+
+      {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">
+        <p className="stapel-unterzeile"><span className="stapel-name" title={aktuell?.name}>{gewaehlt.length > 1 ? `Stapel ${k + 1} von ${gewaehlt.length}: ` : ""}{aktuell?.name}</span></p>
+        {!analyse && !fehler && <p className="stapel-stand" role="status" data-stapel-stand><RefreshCw size={15} className="spin" aria-hidden="true"/> {stand}</p>}
+        {fehler && <p className="form-error">{fehler}</p>}
+        {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} Seiten · {teile.length} {teile.length === 1 ? "Brief" : "Briefe"} · {sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
+        {analyse && <ol className="stapel-seiten" data-stapel-seiten={n}>
+          {analyse.seiten.map((s, i) => {
+            const art = schnitte.get(i); const istWeg = weg.has(i); const t = teilVon.get(i); const anfang = t !== undefined && teile[t][0] === i;
+            return <li key={i} className={`stapel-seite${istWeg ? " weg" : ""}${t !== undefined ? ` teil-${t % 2}` : ""}`} data-stapel-seite={i}>
+              {i > 0 && <button type="button" className={`stapel-schnitt${art ? ` an ${art}` : ""}`} aria-pressed={!!art} disabled={istWeg} onClick={() => umschalten(i)} data-schnitt={i} data-schnitt-art={art || "aus"}
+                aria-label={art ? `Schnitt vor Seite ${i + 1} entfernen` : `Vor Seite ${i + 1} schneiden`} title={art === "sicher" ? "Trennblatt" : art === "vorschlag" ? "vorgeschlagen" : art ? "von Hand" : "hier schneiden"}><Scissors size={14} aria-hidden="true"/></button>}
+              <figure><img src={s.bild} alt={`Seite ${i + 1}`}/>
+                <figcaption>{istWeg ? <span className="stapel-weg" data-stapel-weg>{s.trennblatt ? "Trennblatt" : "leer"}</span> : anfang ? <b data-stapel-brief={t! + 1}>Brief {t! + 1}</b> : <span>S. {i + 1}</span>}</figcaption></figure>
+            </li>;
+          })}
+        </ol>}
+        {arbeit && <p className="stapel-stand" role="status"><RefreshCw size={15} className="spin" aria-hidden="true"/> {arbeit}</p>}
+        <div className="modal-actions stapel-knoepfe">
+          <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => k > 0 ? setK(k - 1) : setSchritt(0)}><ChevronLeft size={16} aria-hidden="true"/>Zurück</button>
+          <button type="button" className="button primary" disabled={!analyse || !!arbeit} onClick={() => void weiterTrennen()} data-stapel-weiter>{teile.length > 1 ? `In ${teile.length} Briefe trennen` : "Weiter"} <ChevronRight size={16} aria-hidden="true"/></button>
+        </div>
+      </section>}
+
+      {schritt === 2 && <section className="stapel-teil" data-stapel-schritt="einordnen">
+        <div className="stapel-einordnen-kopf"><span>{items.length} {items.length === 1 ? "Brief" : "Briefe"}</span>
+          <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => [id, { ...c, stimmt: true }])))} data-stapel-alle-stimmen>Alle bestätigen</button></div>
+        <div className="stapel-karten">{items.map((it, nr) => {
+          const c = karten[it.id]; const recs = terminRecords(it);
+          return <article key={it.id} className={`stapel-karte${c?.stimmt ? " stimmt" : ""}`} data-stapel-karte={nr + 1}>
+            <header><b>Brief {nr + 1}</b>{!c && <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> wird gelesen …</small>}</header>
+            {c && <div className="stapel-felder">
+              <label><span>Titel</span><input value={c.titel} onChange={(e) => karteSetzen(it.id, { titel: e.target.value, stimmt: false })} data-feld="titel"/></label>
+              <label><span>Bereich</span><select value={c.bereich} onChange={(e) => karteSetzen(it.id, { bereich: e.target.value, stimmt: false })} data-feld="bereich">{[...new Set([c.bereich, ...FAMILY_CATEGORIES])].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
+              <label><span>Datum</span><DatumFeld value={c.datum || ""} onChange={(e) => karteSetzen(it.id, { datum: e.target.value || null, stimmt: false })} data-feld="datum"/></label>
+              <label><span>Absender</span><input value={c.absender} onChange={(e) => karteSetzen(it.id, { absender: e.target.value, stimmt: false })} data-feld="absender"/></label>
+            </div>}
+            <div className="stapel-termine" data-stapel-termine={it.fristLesung ? recs.length : "liest"}>
+              {!it.fristLesung ? <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> Termine werden gelesen …</small>
+                : !recs.length ? <small>Kein Termin erkannt.</small>
+                : recs.map((r) => { const p = fristPruefungVon(r.data); const w = c?.termine[r.id]; const datum = w?.datum || String((r.data as { dueAt?: string }).dueAt || "").slice(0, 10); const fest = p?.stand !== "erkannt";
+                  return <div key={r.id} className="stapel-termin" data-stapel-termin={datum}>
+                    <label className="check-row"><input type="checkbox" checked={fest || w?.an !== false} disabled={fest || !c} onChange={(e) => c && karteSetzen(it.id, { termine: { ...c.termine, [r.id]: { an: e.target.checked, datum } } })}/><span>{fest ? `${deutsch(datum)} – schon eingetragen` : String((r.data as { title?: string }).title || "Frist")}</span></label>
+                    {!fest && <DatumFeld value={datum} disabled={!c} onChange={(e) => c && karteSetzen(it.id, { termine: { ...c.termine, [r.id]: { an: w?.an !== false, datum: e.target.value } } })} aria-label="Tag des Termins"/>}
+                    {p?.zitat && <q className="stapel-zitat">{p.zitat.replace(/^„|“$/g, "")}</q>}
+                  </div>; })}
+            </div>
+            <footer><button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || !bereit3(it)} aria-pressed={!!c?.stimmt} onClick={() => karteSetzen(it.id, { stimmt: !c!.stimmt })} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
+          </article>; })}</div>
+        <div className="modal-actions stapel-knoepfe">
+          <button type="button" className="button primary" disabled={!bestaetigte.length} onClick={() => void ablegenLos()} data-stapel-ablegen>Ablegen ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>
+        </div>
+      </section>}
+
+      {schritt === 3 && <section className="stapel-teil" data-stapel-schritt="ablegen">
+        {arbeit && <p className="stapel-stand" role="status"><RefreshCw size={15} className="spin" aria-hidden="true"/> {arbeit} {fertig} von {bestaetigte.length}</p>}
+        {ergebnis && <>
+          <p className="stapel-ergebnis" data-stapel-ergebnis>{Object.keys(ergebnis.docIds).length} {Object.keys(ergebnis.docIds).length === 1 ? "Brief" : "Briefe"} abgelegt, {ergebnis.termine} {ergebnis.termine === 1 ? "Termin" : "Termine"} eingetragen.</p>
+          <ul className="stapel-liste">{items.filter((it) => ergebnis.docIds[it.id]).map((it) => <li key={it.id}><button type="button" className="text-link" onClick={() => onDokument(ergebnis.docIds[it.id])} data-stapel-zum-dokument>{titelDerKarte(it)} › </button></li>)}</ul>
+          {ergebnis.termine > 0 && <button type="button" className="text-link" onClick={onFristen} data-stapel-zu-fristen>Zu den Terminen ›</button>}
+          {ergebnis.fehler.map((f) => <p className="form-error" key={f}>{f}</p>)}
+          {items.length > Object.keys(ergebnis.docIds).length && <p className="stapel-unterzeile">Nicht bestätigte Briefe warten im Eingang.</p>}
+          <div className="modal-actions"><button type="button" className="button primary" onClick={onClose} data-stapel-fertig>Fertig</button></div>
+        </>}
+      </section>}
+    </div>
+  </div>;
+}

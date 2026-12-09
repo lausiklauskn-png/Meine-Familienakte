@@ -50,7 +50,7 @@ try {
       await p.locator("main [data-hero-cockpit]").first().click(); await p.waitForTimeout(700);
       const a = await lage(p); soll(gleich(a.pfad, "Startseite › Termine & Aufgaben › Vorgänge"), a);
       const akte = p.locator("#cockpit-cases .cockpit-case-list button").first(); const titel = (await akte.locator("strong").innerText()).trim();
-      await akte.click(); await p.locator("[data-stamm-akte]").click(); await p.waitForTimeout(900); // A5: über das Bearbeiten-Fenster
+      await akte.click(); await p.waitForTimeout(900); // Gerätetest 2.28.107 (Punkt 9): Tipp öffnet die Vorgangsseite
       const b = await lage(p);
       return pruefe(b, `Startseite › Termine & Aufgaben › Vorgänge › ${titel}`, b.pfadImBild);
     });

@@ -107,8 +107,11 @@ try {
     await v.locator("[data-paket-los-einlesen]").click(); await fensterZu(a.page);
     await warteMeldung(a.page, /eingelesen/);
     const telefon = await a.page.evaluate(async (id) => { const f = window.__vaultFixture; const d = await f.readLocalVaultData(await f.browserVault()); return JSON.stringify(d.records.find((r) => r.id === id).data); }, personId);
+    // Die Meldung „eingelesen“ kommt vor dem Neuladen der Partnerliste (laufwerk-karte: onNotice, dann onRefresh + laden) –
+    // erst auf den neuen Namen warten, dann zählen; bleibt er „Neues Gerät“, läuft das Warten ab und der Schritt wird rot.
+    await a.page.locator("[data-paket-partner] strong", { hasText: "Tablet im Wohnzimmer" }).waitFor({ timeout: 30000 }).catch(() => {});
     const partner = await a.page.locator("[data-paket-partner]").count();
-    const name = await a.page.locator("[data-paket-partner] strong").innerText();
+    const name = await a.page.locator("[data-paket-partner] strong").first().innerText();
     await a.page.locator('[data-meine-geraete] [data-geraet-anderes="Tablet im Wohnzimmer"]').waitFor();
     return soll(/0170 5555555/.test(telefon) && partner === 1 && name === "Tablet im Wohnzimmer", { telefon: telefon.slice(0, 120), partner, name }) && "still übernommen, ein Partner, „Neues Gerät“ heißt jetzt „Tablet im Wohnzimmer“";
   });

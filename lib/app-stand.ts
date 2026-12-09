@@ -9,6 +9,10 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.111: Werkzeug „Stapel prüfen“ im Eingang (Bausitzung L): Stapel trennen (Trennblatt mit QR-Code sicher, sonst Vorschlag), je Brief einordnen, ablegen; Kern lib/stapel-kern.
+  // 2.28.110: pb-mail auf Private Brain Pro 1.0.75 (Mail-Aufbewahrung: Papierkorb 7 Tage, Newsletter-Ablauf, Stern = behalten, Mail öffnen), Papierkorb-Fenster unter „Weitere Aktionen“.
+  // 2.28.109: Vorgang als Arbeitsplatz (Bausitzung G #337): Werkzeuge oben, Weitergeben als PDF/ZIP, Mails zum Vorgang, Zusammen ansehen/Zusammenführen.
+  // 2.28.108: Gerätetest 2.28.107 (Bausitzung E: KI-Sprung, Mikrofon, Sortierung Arbeit/Versicherung, Versicherungsfall, Bibliothek „Nach Jahr“, Vorgangsseite „Dazu gehört“) und Steuermappe S1+S2 (Bausitzung D).
   // 2.28.107: Gerätetest 2.28.106 – Startseite mit vier Kästen und Eingang, ⟳ Aktualisieren (Tresor, Kalender, Postfach), Bibliothek wie 2.28.105, Eingang-Seite ohne alte Kästen, Rahmen überall (Probe bei 320–1280px).
   // 2.28.106: Vereinfachen – Menü ohne Assistenz/Fuß/Versionshistorie, Bibliothek eine Seite mit Regal, „Vorgänge“, Startkasten mit Fristen, Fristen bei Ankunft aus allen Wegen bestätigen, Ablegen/Drucken, Beispiele nur Demo, pb-mail 1.0.74 (akte-zurueck), Speicherwechsel ohne Passwort, Bedeutungssuche hybrid, Mail öffnen an der Unterlage, Handy-Befunde 07.12.
   // 2.28.105: E-Mail im Handyformat (pb-mail-Klon auf Private Brain Pro 1.0.72, #309).

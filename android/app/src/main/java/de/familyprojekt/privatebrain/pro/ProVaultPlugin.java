@@ -458,6 +458,16 @@ public class ProVaultPlugin extends Plugin {
     }
     /** „Überall suchen“: Inhaltsverzeichnis eines Fachs im Tresorordner (alle Pro-Apps) lesen. Nichts wird geschrieben. */
     @PluginMethod public void tresorFach(PluginCall call) { tresorWork(call, () -> tresor().fachLesen(call.getString("fach"))); }
+    /** Mail-Aufbewahrung: Marken „übernommen“ anderer Apps im Fach „Private Brain“ (nur lesen). */
+    @PluginMethod public void tresorMarken(PluginCall call) { tresorWork(call, () -> tresor().aufbewahrungMarken()); }
+    /** Mail-Aufbewahrung: Kopie im Fach verschieben ({verweis, nach: "Mail"|"Papierkorb"}) oder löschen ({verweis, nach: "weg"}). */
+    @PluginMethod public void tresorKopieAendern(PluginCall call) {
+        tresorWork(call, () -> tresor().kopieAendern(call.getString("verweis"), call.getString("nach"), vault));
+    }
+    /** Mail-Aufbewahrung: Sperre nehmen ({nehmen:true, ms}) oder freigeben ({nehmen:false}); wer = Paketname dieser App. */
+    @PluginMethod public void aufraeumSperre(PluginCall call) {
+        tresorWork(call, () -> tresor().aufraeumSperre(Boolean.TRUE.equals(call.getBoolean("nehmen", false)), call.getLong("ms", 600_000L)));
+    }
     /**
      * „Ablage in den Tresor umziehen“ (Klaus 03.12.2026, Plan „Ein Arbeitsplatz, zwei Fragen“): die Ablage liegt außerhalb des
      * gemeinsamen Tresors. Kopieren nach „Family_Projekt_de/Private Brain/“, jede Datei per SHA-256 prüfen ({@link AblageUmzug}),

@@ -53,11 +53,11 @@ try {
 
   await footer(page, "Cockpit");
   await step("B7: Cockpit ohne sichtbare Kennnummern", async () => { const t = await page.locator("main").innerText(); return soll(!KENNUNG.test(t), t.match(KENNUNG)?.[0]); });
-  await step("B1: In der Vorgangsakte steht das Schlagwort über dem Text, der Text hat die volle Breite", async () => {
-    await page.locator("#cockpit-cases [data-cockpit-eintrag]").first().click();
-    await page.locator("[data-stamm-akte]").click(); await page.locator("#cockpit-dossier").waitFor();
-    const r = await page.evaluate(() => { const b = document.querySelector(".dossier-link-group > div > button"); if (!b) return { da: false }; const k = b.querySelector(":scope > .badge").getBoundingClientRect(), t = b.querySelector(":scope > span:not(.badge)").getBoundingClientRect(), g = b.getBoundingClientRect(); return { da: true, oben: k.bottom <= t.top + 1, links: Math.abs(k.left - t.left) < 2, breite: Math.round(t.width / g.width * 100) }; });
-    return soll(r.da && r.oben && r.links && r.breite >= 75, r);
+  // Gerätetest 2.28.107 (Punkt 7): „Dazu gehört“ als Zeilen wie die Bibliothek – die Art klein vorn in derselben Zeile, der Titel nimmt den Rest.
+  await step("B1: In der Vorgangsakte steht die Art klein vor dem Titel in einer Zeile, der Titel hat den meisten Platz", async () => {
+    await page.locator("#cockpit-cases [data-cockpit-eintrag]").first().click(); await page.locator("#cockpit-dossier").waitFor();
+    const r = await page.evaluate(() => { const b = document.querySelector("[data-dossier-zeilen] [data-dossier-ref]"); if (!b) return { da: false }; const k = b.querySelector(":scope > .dossier-art").getBoundingClientRect(), t = b.querySelector(":scope > strong").getBoundingClientRect(), g = b.getBoundingClientRect(); return { da: true, vorn: k.right <= t.left + 1, zeile: Math.abs((k.top + k.bottom) / 2 - (t.top + t.bottom) / 2) < 8, kleiner: k.width < t.width || t.width > g.width * 0.3 }; });
+    return soll(r.da && r.vorn && r.zeile && r.kleiner, r);
   });
   await step("B7: Vorgangsakte zeigt die Quelle mit Namen statt Kennnummer", async () => { const t = await page.locator("#cockpit-dossier").innerText(); return soll(!KENNUNG.test(t), t.match(KENNUNG)?.[0]); });
 

@@ -8,12 +8,12 @@ import { papierkorbEndgueltig, papierkorbLesen, papierkorbWiederherstellen, type
  * „Wiederherstellen“ setzt es zurück, „Endgültig löschen“ erst nach zweitem Tipp. Dokumente haben ihren eigenen Ort „Aussortiert“.
  */
 const ART: Record<string, string> = { deadline: "Frist", task: "Aufgabe", reminder: "Erinnerung" };
-const artName = (e: PapierkorbEintrag) => e.art === "notiz" ? "Notiz" : ART[e.recordType] || "Erinnerung";
+const artName = (e: PapierkorbEintrag) => e.art === "notiz" ? "Notiz" : e.art === "vorgang" ? "Vorgang" : ART[e.recordType] || "Erinnerung";
 const wann = (iso: string) => new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export function PapierkorbKarte({ vaultHandle, stand, onRefresh, onNotice, nur }: {
+export function PapierkorbKarte({ vaultHandle, stand, onRefresh, onNotice, nur, leerAus }: {
   vaultHandle: FileSystemDirectoryHandle | null; stand: unknown; onRefresh: () => Promise<void> | void;
-  onNotice: (n: { kind: "success" | "error"; text: string }) => void; nur?: "notiz" | "termin";
+  onNotice: (n: { kind: "success" | "error"; text: string }) => void; nur?: "notiz" | "termin" | "vorgang"; /** ohne Einträge nichts zeigen (Vorgänge: nur nach dem Zusammenführen) */ leerAus?: boolean;
 }) {
   const [liste, setListe] = useState<PapierkorbEintrag[]>([]);
   const [sicher, setSicher] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export function PapierkorbKarte({ vaultHandle, stand, onRefresh, onNotice, nur }
   useEffect(() => { void laden(); }, [laden, stand]);
   useEffect(() => { if (!sicher) return; const t = window.setTimeout(() => setSicher(null), 4000); return () => window.clearTimeout(t); }, [sicher]);
   const zeigen = nur ? liste.filter((e) => e.art === nur) : liste;
-  if (!vaultHandle) return null;
+  if (!vaultHandle || (leerAus && !zeigen.length)) return null;
   // Gesperrt ist nur die angetippte Zeile (Klaus 17.11.: „springen alle an“); „alle“ sperrt beim Leeren die ganze Karte.
   const gesperrt = (id: string) => busy.includes(id) || busy.includes("alle");
   const tun = async (schluessel: string, was: () => Promise<unknown>, text: string) => {
@@ -34,7 +34,7 @@ export function PapierkorbKarte({ vaultHandle, stand, onRefresh, onNotice, nur }
   const endgueltig = (ids: string[], schluessel: string, text: string) => { if (sicher !== schluessel) { setSicher(schluessel); return; } void tun(schluessel, () => papierkorbEndgueltig(vaultHandle, ids), text); };
   return <section className="card papierkorb" data-papierkorb>
     <details>
-      <summary><Trash2 size={18}/> <strong>Papierkorb ({zeigen.length})</strong> <small className="muted">{nur === "notiz" ? "gelöschte Notizen" : "gelöschte Erinnerungen, Aufgaben, Fristen und Notizen"}</small></summary>
+      <summary><Trash2 size={18}/> <strong>Papierkorb ({zeigen.length})</strong> <small className="muted">{nur === "notiz" ? "gelöschte Notizen" : nur === "vorgang" ? "zusammengeführte Vorgänge" : "gelöschte Erinnerungen, Aufgaben, Fristen und Notizen"}</small></summary>
       {zeigen.length === 0 ? <p className="muted" data-papierkorb-leer>Leer. Was du löschst, landet zuerst hier und lässt sich zurückholen.</p> : <>
         <ul className="papierkorb-liste">
           {zeigen.map((e) => <li key={e.id} data-papierkorb-eintrag={e.id}>

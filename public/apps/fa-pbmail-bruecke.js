@@ -152,4 +152,104 @@
   // Der Knopf heißt wie in Private Brain „An Familienakte“ (07.12.2026, Arbeitstisch): assets/akte.js öffnet das Fenster mit den
   // Anhängen einzeln und übergibt per „akte-ablegen“ an die Akte darüber (app/postfach.tsx). Meldet sich die Akte nicht
   // („akte-hallo“ bleibt aus), gilt weiter der Weg oben: die Mail als .eml in den Eingang.
+
+  // Papierkorb von Private Brain (Private Brain Pro 1.0.75, Klaus 09.12.2026; Vertrag dort docs/MAIL-AUFBEWAHRUNG.md). Private Brain zeigt
+  // ihn in seinem Explorer – den gibt es hier nicht. Darum steht er unter „Weitere Aktionen“: Wiederherstellen einzeln oder alle,
+  // „Endgültig entfernen“, „Papierkorb leeren“ (eine Rückfrage), dazu die Wahl der Tage mit ⓘ (aus native-mail-aufbewahrung.js).
+  // Hier gibt es keinen Katalog über die Sitzung hinaus (oben: CATALOG ohne Speicher) – der Papierkorb zeigt, was seit dem Öffnen
+  // des Postfachs hineinkam (im Postfach gelöscht oder als Newsletter abgelaufen). Wiederherstellen holt einen abgelaufenen Newsletter
+  // beim Anbieter an seinen alten Ort zurück und gibt ihm den Stern (Stern = immer behalten).
+  const KT = {
+    menue: 'Papierkorb von Private Brain ({n})', titel: 'Papierkorb von Private Brain', zu: 'Schließen', leer: 'Der Papierkorb ist leer.',
+    alle: 'Alle wiederherstellen ({n})', leeren: 'Papierkorb leeren ({n})', zurueck: 'Wiederherstellen', weg: 'Endgültig entfernen',
+    frage: 'Den Papierkorb leeren? {n} Mails sind danach endgültig weg.', geleert: 'Papierkorb geleert.', alleZurueck: 'Alle wiederhergestellt.',
+    einsZurueck: 'Wiederhergestellt.', anbieter: 'Wiederhergestellt – auch beim Anbieter zurückgeholt.', entfernt: 'Endgültig entfernt.',
+    newsletter: 'Newsletter abgelaufen', postfach: 'im Postfach gelöscht', ohne: '(ohne Betreff)',
+  };
+  const kt = (k, n) => KT[k].replace('{n}', String(n ?? ''));
+  const A = () => window.PBMailAufbewahrung;
+  const korb = () => (Array.isArray(window.CATALOG) ? window.CATALOG : []).filter((r) => r && r.mail && r.papierkorb);
+  const tag = (name, cls, text) => { const n = document.createElement(name); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  let fenster = null, meldung = '';
+  function korbZeichnen() {
+    if (!fenster) return;
+    const liste = korb().sort((a, b) => (b.papierkorb || 0) - (a.papierkorb || 0));
+    const innen = fenster.querySelector('.fa-korb-innen');
+    innen.querySelectorAll(':scope > :not(.fa-korb-kopf)').forEach((n) => n.remove());
+    const leiste = tag('div', 'fa-korb-leiste');
+    if (liste.length) {
+      const alle = tag('button', 'mail-button', kt('alle', liste.length)); alle.type = 'button'; alle.dataset.faKorbAlle = 'zurueck';
+      alle.onclick = () => void allesZurueck();
+      const leeren = tag('button', 'mail-button', kt('leeren', liste.length)); leeren.type = 'button'; leeren.dataset.faKorbAlle = 'leeren';
+      leeren.onclick = () => void korbLeeren();
+      leiste.append(alle, leeren);
+    }
+    if (A()?.einstellungZeile) leiste.append(A().einstellungZeile());
+    innen.append(leiste);
+    if (meldung) { const m = tag('p', 'fa-korb-meldung', meldung); m.setAttribute('role', 'status'); m.dataset.faKorbMeldung = ''; innen.append(m); }
+    if (!liste.length) { const p = tag('p', 'fa-korb-leer', kt('leer')); p.dataset.faKorbLeer = ''; innen.append(p); }
+    const ul = tag('ul', 'fa-korb-liste');
+    for (const r of liste) {
+      const li = tag('li', 'fa-korb-zeile'); li.dataset.faKorbZeile = r.hash || '';
+      const text = tag('div', 'fa-korb-text');
+      const betreff = tag('strong', 'fa-korb-eine', String(r.mail?.subject || r.name || '').trim() || kt('ohne'));
+      const von = tag('span', 'fa-korb-eine fa-korb-klein', String(r.mail?.from || ''));
+      const bis = A()?.korbMarke?.(r) || '';
+      const marke = tag('span', 'fa-korb-eine fa-korb-klein', [r.papierkorbGrund === 'newsletter' ? kt('newsletter') : kt('postfach'), bis].filter(Boolean).join(' · '));
+      marke.dataset.faKorbMarke = '';
+      text.append(betreff, von, marke);
+      const knoepfe = tag('div', 'fa-korb-knoepfe');
+      const zur = tag('button', 'mail-button', kt('zurueck')); zur.type = 'button'; zur.dataset.faKorbZurueck = '';
+      zur.onclick = () => void einsZurueck(r);
+      const weg = tag('button', 'mail-button', kt('weg')); weg.type = 'button'; weg.dataset.faKorbWeg = '';
+      weg.onclick = () => void einsWeg(r);
+      knoepfe.append(zur, weg);
+      li.append(text, knoepfe); ul.append(li);
+    }
+    innen.append(ul);
+  }
+  const fertig = (text) => { meldung = text; try { A()?.nachziehen?.(); } catch { /* Liste bleibt */ } korbZeichnen(); menueZahl(); };
+  async function einsZurueck(r) {
+    let anbieter = null;
+    try { anbieter = await A()?.zurueckholen?.(r); } catch { anbieter = null; }
+    fertig(anbieter?.zurueck ? kt('anbieter') : kt('einsZurueck'));
+  }
+  async function einsWeg(r) { try { await A()?.wegNehmen?.(r); } catch { /* bleibt im Korb */ } fertig(kt('entfernt')); }
+  async function allesZurueck() { for (const r of korb()) { try { await A()?.zurueckholen?.(r); } catch { /* nächste */ } } fertig(kt('alleZurueck')); }
+  async function korbLeeren() {
+    const liste = korb();
+    if (!liste.length || !confirm(kt('frage', liste.length))) return;
+    for (const r of liste) { try { await A()?.wegNehmen?.(r); } catch { /* nächste */ } }
+    fertig(kt('geleert'));
+  }
+  function korbOeffnen() {
+    meldung = '';
+    if (!fenster) {
+      fenster = tag('div', 'fa-korb'); fenster.dataset.faKorb = ''; fenster.setAttribute('role', 'dialog'); fenster.setAttribute('aria-modal', 'true');
+      const innen = tag('div', 'fa-korb-innen'), kopf = tag('div', 'fa-korb-kopf');
+      const h = tag('h2', 'fa-korb-eine', kt('titel')); h.id = 'fa-korb-titel'; fenster.setAttribute('aria-labelledby', h.id);
+      const zu = tag('button', 'mail-button', kt('zu')); zu.type = 'button'; zu.dataset.faKorbZu = '';
+      zu.onclick = () => { fenster.hidden = true; };
+      kopf.append(h, zu); innen.append(kopf); fenster.append(innen);
+      fenster.addEventListener('click', (e) => { if (e.target === fenster) fenster.hidden = true; });
+      document.body.append(fenster);
+    }
+    fenster.hidden = false; korbZeichnen();
+  }
+  // Nur schreiben, wenn sich die Zahl ändert – sonst weckt jeder Schreibvorgang den Beobachter unten wieder (Endlosschleife).
+  function menueZahl() { const w = kt('menue', korb().length); for (const b of document.querySelectorAll('[data-fa-korb-oeffnen]')) if (b.textContent !== w) b.textContent = w; }
+  // Der Eintrag kommt in das Menü „Weitere Aktionen“, sobald live-mail.js es gebaut hat (und nach jedem Neubau wieder).
+  const einhaengen = () => {
+    if (!A()) return;
+    for (const menu of document.querySelectorAll('.mail-account-menu')) {
+      if (menu.querySelector('[data-fa-korb-oeffnen]')) continue;
+      const b = tag('button', 'mail-button', kt('menue', korb().length)); b.type = 'button'; b.dataset.faKorbOeffnen = '';
+      b.onclick = () => korbOeffnen();
+      menu.append(b);
+    }
+    menueZahl();
+  };
+  const start = () => { einhaengen(); new MutationObserver(einhaengen).observe(document.body, { childList: true, subtree: true }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
+  window.FAPBMailKorb = { oeffnen: korbOeffnen, zahl: () => korb().length };
 })();
