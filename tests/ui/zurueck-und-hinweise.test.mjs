@@ -11,19 +11,19 @@ try {
   await footer(page, "Cockpit");
   const object = page.locator("#cockpit-cases button:not(.start-info-trigger)").first();
   await object.scrollIntoViewIfNeeded();
-  const sourceY = await page.evaluate(() => window.scrollY);
+  // Ausgangspunkt: der angetippte Vorgang (Rücksprung dorthin, siehe unten).
   // A5 (09.11.): der Tipp öffnet die Bearbeitung als Fenster, „Ganze Akte ansehen ›“ die Detailansicht.
-  await object.click(); await page.locator("[data-stamm-akte]").click(); await page.locator("#cockpit-dossier").waitFor();
+  await object.click(); await page.locator("#cockpit-dossier").waitFor(); // Gerätetest 2.28.107 (Punkt 9): direkt die Seite
   await step("Objekt hat einen Rückweg; private Kennung fehlt im Browser-Verlauf", async () => {
     assert.equal(await page.locator('#cockpit-dossier button[aria-label="Detailansicht schließen"]').count(), 1);
     const state = await page.evaluate(() => ({ state: history.state, hash: location.hash }));
     assert.equal(state.hash, "#cockpit");
     assert.deepEqual(Object.keys(state.state.familienakteNavigation).sort(), ["index", "session"]);
   });
-  await step("Objekt-Zurück kehrt zur Liste an die alte Scrollposition zurück", async () => {
+  await step("Objekt-Zurück kehrt zur Liste zurück, der angetippte Vorgang ist im Bild und markiert", async () => {
     await page.locator('#cockpit-dossier button[aria-label="Detailansicht schließen"]').click();
     await page.locator("#cockpit-dossier").waitFor({ state: "detached" });
-    await page.waitForFunction(y => Math.abs(window.scrollY - y) <= 3, sourceY);
+    await page.waitForFunction(() => { const b = document.querySelector("#cockpit-cases button:not(.start-info-trigger)"); const r = b?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && b.classList.contains("zurueck-hier"); }); // 2.28.107 (Punkt 9): Ausgangspunkt ist jetzt der angetippte Vorgang selbst – Rücksprung zu ihm, im Bild und markiert
   });
   await step("Vorwärts öffnet das vorher gewählte Objekt wieder", async () => {
     await page.goForward(); await page.locator("#cockpit-dossier").waitFor();
@@ -32,7 +32,7 @@ try {
     const cdp = await page.context().newCDPSession(page);
     for (const type of ["mousePressed", "mouseReleased"]) await cdp.send("Input.dispatchMouseEvent", { type, x: 20, y: 300, button: "back", buttons: type === "mousePressed" ? 8 : 0, clickCount: 1 });
     await page.locator("#cockpit-dossier").waitFor({ state: "detached" });
-    await page.waitForFunction(y => Math.abs(window.scrollY - y) <= 3, sourceY);
+    await page.waitForFunction(() => { const b = document.querySelector("#cockpit-cases button:not(.start-info-trigger)"); const r = b?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && b.classList.contains("zurueck-hier"); }); // 2.28.107 (Punkt 9): Ausgangspunkt ist jetzt der angetippte Vorgang selbst – Rücksprung zu ihm, im Bild und markiert
     await cdp.detach();
   });
   await footer(page, "Dokumentenbibliothek");

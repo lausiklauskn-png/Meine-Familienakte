@@ -1,0 +1,19 @@
+{
+  "version": "2.28.110",
+  "source": "96c84aa",
+  "recordedUtc": "2026-12-09T12:05:00Z",
+  "freigabe": "Klaus 09.12.2026 an die Hauptsitzung: „alle Genehmigungen hast du ja … sag mir Bescheid, wenn … hochgeladen“.",
+  "inhalt": "Bausitzung K #340 (pb-mail auf Private Brain Pro 1.0.75: Papierkorb von Private Brain 7 Tage mit Wiederherstellen/Leeren, abgelaufene Newsletter in den Papierkorb auch beim Anbieter, Stern = immer behalten, Mail gezielt öffnen). Nicht grundlegend (kein Fähnchen).",
+  "releases": [
+    { "tag": "android-v2.28.110", "run": 48292696729, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "windows-v2.28.110", "run": 48293800554, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "v2.28.110", "run": 48297095990, "zweck": "Pro-Marktplatz (Spezial-Bereich family-projekt.de / PWA Toolpoint holt hier)", "ergebnis": "success" },
+    { "pwa": "GitHub Pages", "run": 48290392434, "pruefung": "Lauf auf 96c84aa success; Pages-Adresse aus dem Behälter nicht von außen geprüft" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.110.apk", "bytes": 84706764, "sha256": "4041111d890352276aab5730cd043e06283bfa292695d90f290dca8a9d803029", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.110 @ 96c84aa" },
+    { "name": "Familienakte-Windows-2.28.110-x64-setup.exe", "bytes": 97753082, "sha256": "ffb22f75e17ad8040a51377b51a3a49a27bda0a642d18c6864a26a9281f296f3", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS" }
+  ],
+  "ci": "PR #340 auf e4a9897 grün (pruefung, android, windows, webview, models, product 31/35).",
+  "geraet": "nicht am Gerät geprüft"
+}

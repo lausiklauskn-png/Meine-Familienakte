@@ -3078,7 +3078,7 @@ button.pf-daumen { cursor: pointer; }
 .pseudo-fenster .pf-chip { border: 1px solid var(--line); background: #fff; color: var(--ink, #15283a); border-radius: 999px; padding: 3px 10px; font-size: .78rem; font-family: inherit; cursor: pointer; }
 .pseudo-fenster .pf-chip[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
 .pseudo-fenster .pf-stil, .pseudo-fenster .pf-frei { height: 28px; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: .78rem; font-family: inherit; background: #fff; }
-.pseudo-fenster .pf-frei { border-radius: 8px; height: 30px; width: 100%; font-size: .84rem; }
+.pseudo-fenster .pf-frei { border-radius: 8px; height: auto; min-height: 52px; width: 100%; font-size: .84rem; padding: 6px 8px; resize: vertical; line-height: 1.35; }
 .pseudo-fenster .pf-eine { display: flex; align-items: center; gap: 6px; font-size: .8rem; }
 .pseudo-fenster .pf-eine input { width: 15px; height: 15px; margin: 0; }
 .pseudo-fenster .pf-kiwahl { display: flex; position: relative; }
@@ -3953,3 +3953,74 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .ak-reihe[data-eng][data-dicht] { gap: 2px; }
 .ak-reihe[data-eng][data-dicht] > .ak-z { padding: 6px 2px; }
 .ak-reihe[data-eng][data-dicht] > .ak-z > b { letter-spacing: -.02em; }
+
+/* Gerätetest 2.28.107 (Punkt 6): Bibliothek „Nach Jahr“ – Jahresblöcke, aufklappbar, Zahl rechts; Punkt 5: Verknüpfungen eines Versicherungsfalls. */
+.bibliothek-jahr { margin-top: 8px; min-width: 0; }
+.bibliothek-jahr h3 { margin: 0 0 4px; font-size: 1rem; }
+.bibliothek-jahr-kopf { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 6px 2px; color: var(--navy); font: inherit; font-weight: 800; cursor: pointer; text-align: left; }
+.bibliothek-jahr-kopf small { margin-left: auto; color: var(--muted, #5b6b7a); font-weight: 700; }
+.fall-verknuepfen { margin-top: 4px; }
+.fall-verknuepfen select { width: 100%; min-width: 0; }
+/* Gerätetest 2.28.107 (Punkte 7–9): „Dazu gehört“ als Zeilen in einer Spalte, Art klein vorn; Tipp öffnet direkt. Stift am Titel. Fenster „Zuordnung prüfen“. */
+.dossier-zeilen { display: grid; gap: 6px; margin-top: 8px; }
+.dossier-zeile { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dossier-zeile > button[data-dossier-ref] { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.dossier-zeile .dossier-art { color: var(--muted, #5b6b7a); font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.dossier-zeile .dossier-kurz { color: var(--muted, #5b6b7a); max-width: 14em; }
+.dossier-titel { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.dossier-stift { width: 30px; height: 30px; }
+.zuordnung-fenster { max-width: 640px; }
+.zuordnung-kopf-rechts { display: flex; align-items: center; gap: 4px; flex: none; }
+.zuordnung-liste, .zuordnung-vorschlaege { display: grid; gap: 6px; margin-top: 8px; min-width: 0; }
+.zuordnung-vorschlaege h3 { margin: 10px 0 0; font-size: .9rem; }
+.zuordnung-zeile { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.zuordnung-zeile.ok { border-color: var(--teal); background: #f2fbf8; }
+.zuordnung-art { color: var(--muted, #5b6b7a); font-size: .7rem; font-weight: 800; text-transform: uppercase; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zuordnung-knoepfe { display: flex; align-items: center; gap: 4px; }
+.zuordnung-knoepfe select { max-width: 9.5em; min-width: 0; height: 32px; }
+.zuordnung-zeile button[aria-pressed="true"] { color: var(--teal); border-color: var(--teal); }
+@media (max-width: 480px) {
+  .dossier-zeile .dossier-kurz { display: none; }
+  .zuordnung-zeile { grid-template-columns: minmax(0,1fr) auto; }
+  .zuordnung-zeile .zuordnung-art { grid-column: 1 / -1; }
+}
+
+/* Bausitzung G (08.12.2026): Vorgang als Arbeitsplatz – Liste mit Haken und Auge, Werkzeugleiste, Zusammen ansehen, Weitergeben. */
+.vg-zeile { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 6px; min-width: 0; }
+.vg-zeile > button[data-cockpit-eintrag] { grid-column: 2; min-width: 0; width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 11px; border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; color: var(--ink); background: #fbfdfe; text-align: left; font: inherit; cursor: pointer; }
+.vg-zeile > button[data-cockpit-eintrag]:hover { border-color: #9bb8cd; background: var(--blue-soft); }
+.vg-zeile > button[data-cockpit-eintrag] > span { min-width: 0; }
+.vg-zeile.gewaehlt > button[data-cockpit-eintrag] { border-color: var(--teal); }
+.vg-zeile > .vg-haken { grid-column: 1; width: 18px; height: 18px; margin: 0; }
+.vg-zeile > .vg-auge-knopf { grid-column: 3; width: 32px; height: 32px; }
+.vg-auge { grid-column: 2 / 4; display: grid; gap: 2px; padding: 6px 10px; border-left: 3px solid var(--teal); background: #f4f9fb; border-radius: 0 8px 8px 0; min-width: 0; }
+.vg-auge small { margin: 0; }
+.vg-auswahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; min-width: 0; }
+.vg-auswahl > span, .vg-auswahl label { min-width: 0; max-width: 100%; }
+.vg-auswahl select { max-width: 14em; min-width: 0; }
+.vg-werkzeuge { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.vg-werkzeuge .button { white-space: nowrap; }
+.vg-verwandt { margin: 0 0 10px; min-width: 0; }
+.vg-verwandt small { color: var(--muted); margin-right: 4px; }
+.vg-legende { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.vg-legende .text-link { max-width: 100%; }
+.vg-zeichen { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 6px; background: #0b3154; color: #fff; font-size: .72rem; font-weight: 800; }
+.vg-zeichen-reihe { display: inline-flex; gap: 2px; }
+.vg-zusammen-liste > button { grid-template-columns: auto auto minmax(0,1fr) auto !important; }
+.vg-zusammen-liste > button > .badge { border: 0; padding: 0; background: none; color: var(--muted); font-size: .66rem; font-weight: 800; text-transform: uppercase; }
+.vg-zusammen-liste > button > span:nth-child(3) { min-width: 0; }
+.vg-weiter-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; min-width: 0; }
+.vg-weiter-kopf .check-row { min-width: 0; }
+.vg-weiter-form { display: inline-flex; gap: 6px; }
+.vg-weiter-form .chip { padding: 5px 12px; }
+.vg-weiter-zeile { grid-template-columns: auto minmax(0,1fr) !important; cursor: pointer; }
+.vg-weiter-text { display: grid; min-width: 0; }
+.vg-weiter-text small { color: var(--muted); font-size: .78rem; }
+.vg-weiter-knoepfe { flex-wrap: wrap; }
+/* Bausitzung G: am Handy mit Vorgangsname im Pfad kürzen alle Glieder mit „…“ (vorher schnitt der Rand „Vorgänge“ ab). */
+@media (max-width: 600px) { .breadcrumb .pfad:has([data-pfad-detail]) > button { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.cockpit-dossier .case-timeline > button > span:not(.badge) { min-width: 0; }
+.cockpit-dossier .case-timeline > button strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.postfach-vorgang { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.postfach-vorgang select { min-width: 0; max-width: 14em; flex: 0 1 auto; }
+.postfach-vorgang .button { flex: none; white-space: nowrap; }

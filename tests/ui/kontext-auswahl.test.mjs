@@ -30,7 +30,7 @@ try {
   const titel = () => modal.locator(".context-suggestion h3").innerText();
   if (process.env.ZEIGEN) console.log("Titel:", await titel(), "| Wahl:", await auswahl.inputValue());
   // Seit 2.28.39 (Prüfbericht H2): der Vorschlag wird genannt, aber nicht vorbelegt; erst „Verknüpfen“ übernimmt ihn.
-  check((await auswahl.inputValue()) === "" && /passt vielleicht zu „.+“ – noch nicht verknüpft/.test(await titel()), "Vorschlag wird genannt, aber nicht vorbelegt", await titel());
+  check((await auswahl.inputValue()) === "" && /Gehört zum (Vorgang|Versicherungsfall) „.+“\?/.test(await titel()), "Vorschlag wird genannt, aber nicht vorbelegt", await titel());
   await modal.locator("[data-kontext-verknuepfen]").click();
   await page.waitForTimeout(300);
   const vorschlag = await auswahl.inputValue();

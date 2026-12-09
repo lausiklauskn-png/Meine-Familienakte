@@ -170,7 +170,7 @@ export async function ruhig(page, maxMs = 2000) {
 // S2 (07.12.2026): „Cockpit“ heißt „Vorgänge“; Kalender und „Fristen und Aufgaben“ sind ein Menüpunkt „Kalender & Fristen“.
 const MENUE_ALIAS = { "Hilfe": "Hilfe & erste Schritte", "Kalender": "Kalender & Fristen", "Mein Kalender": "Kalender & Fristen", "Fristen und Aufgaben": "Kalender & Fristen", "Cockpit": "Vorgänge" };
 // Wo ein Eintrag steht (zuerst dort suchen, dann in allen Gruppen) – nur Abkürzung, keine Bedingung.
-const MENUE_GRUPPE = { "Eingang": "Dokumente", "Dokumentenbibliothek": "Dokumente", "Tresor & Backup": "Dokumente", "Bestand prüfen": "Dokumente",
+const MENUE_GRUPPE = { "Eingang": "Dokumente", "Dokumentenbibliothek": "Dokumente", "Steuermappe": "Dokumente", "Tresor & Backup": "Dokumente", "Bestand prüfen": "Dokumente",
   "Anfragen & Antworten": "Dokumente", "Workflow PDF": "Dokumente", "Stapel scannen": "Dokumente",
   "Hilfe & erste Schritte": "Hilfe", "Einstellungen": "Hilfe", "Systemprüfung": "Hilfe",
   "Vorgänge": "Termine & Aufgaben", "Kalender & Fristen": "Termine & Aufgaben", "Tagebuch": "Termine & Aufgaben" };

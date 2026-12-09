@@ -114,6 +114,8 @@
     // „An BookLedgerPro teilen“: mit verbundenem Tresorordner fragt native-tresorordner.js, ob die Mail ins Eingangsfach soll.
     shareBookLedger: (args, meta) => window.PBTresorordner?.mailAnBookLedger ? PBTresorordner.mailAnBookLedger(args, meta) : invoke('openOriginal', {...args, name: meta?.name || ''}),
     tresorMailAblegen: args => invoke('tresorMailAblegen', args),
+    // Mail-Aufbewahrung (Klaus 09.12.2026): die ganze Mail als Kopie ins eigene Fach „Private Brain/Mail/“.
+    tresorKopie: args => invoke('tresorKopie', args),
     // „An Familienakte“: unveränderte Quelle der Mail (MIME mit Anhängen) für den gemeinsamen Pro-Tresor (höchstens 20 MiB).
     original: args => invoke('original', args),
     // meta.still (Mail-Liste): ohne Pro-Tresor geht nichts hinaus, auch nicht über die Teilen-Auswahl.

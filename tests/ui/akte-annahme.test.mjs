@@ -9,6 +9,7 @@ import { startApp, launchBrowser, DESKTOP, ready, step, soll, fail, summary, col
 
 const app = await startApp();
 const browser = await launchBrowser();
+let vorgangFrage = null;
 try {
   const context = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" });
   await context.addInitScript(capacitorStub);
@@ -45,6 +46,8 @@ try {
   await page.locator("[data-postfach]").waitFor();
   const rahmen = () => page.frames().find((f) => /apps\/pb-mail\//.test(f.url()));
   await page.waitForFunction(() => document.querySelector("[data-postfach-frame]")?.contentWindow?.__akte);
+  // Bausitzung G (08.12.2026): gibt es offene Vorgänge, fragt der Rahmen „Zu welchem Vorgang?“ – hier immer „Ohne Vorgang“ (eigene Probe: vorgang-mails).
+  vorgangFrage = setInterval(() => { void page.locator("[data-postfach-vorgang-ok]").click({ timeout: 500 }).catch(() => {}); }, 400);
   const eingang = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { try { const q = r.result.transaction("eingang").objectStore("eingang").getAll(); q.onsuccess = () => ok(q.result.map((x) => ({ name: x.file?.name, v: x.uebergabeVorschlag || null }))); } catch { ok([]); } }; r.onerror = () => ok([]); }));
 
   await step("Die Skripte von Private Brain im Rahmen kennen die Akte: Handschlag angekommen, Ziel „Familienakte“ über den Rahmen", async () => {
@@ -137,5 +140,5 @@ try {
     return soll(/Vorschläge aus „Private Brain Pro“/.test(t) && t.includes(bereich) && /Aus Mail von Stadtwerke/.test(t), t);
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/favicon|ERR_|net::|cdnjs/i.test(x)); return soll(!e.length, e.slice(0, 3).join(" | ")); });
-} catch (e) { fail("Ablauf", e); } finally { await browser.close(); await app.stop(); }
+} catch (e) { fail("Ablauf", e); } finally { clearInterval(vorgangFrage); await browser.close(); await app.stop(); }
 process.exit(summary());

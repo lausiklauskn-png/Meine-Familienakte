@@ -4,11 +4,12 @@ import { cockpitRecordLabel } from "./family-cockpit.ts";
 import { interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchText } from "./family-search.ts";
 import { protectedFamilyLabel } from "./family-privacy.ts";
 import { readIntakeMetadata } from "./document-intake-metadata.ts";
+import { ARBEIT_WOERTER, VERSICHERUNG_WOERTER } from "./sortier-woerter.ts";
 import { canonicalFamilyCategory, type FamilyCategory } from "./family-categories.ts";
 
 export const DOCUMENT_LIBRARY_VERSION = 1 as const;
 
-export type DocumentLibrarySort = "newest" | "oldest" | "title" | "area" | "updated";
+export type DocumentLibrarySort = "newest" | "oldest" | "title" | "area" | "updated" | "year";
 export type DocumentLibrarySection = "documents" | "health" | "family" | "cockpit" | "reminders" | "purchases";
 
 export type DocumentLibraryReference = {
@@ -42,8 +43,20 @@ export type DocumentLibraryFilters = {
   documentType?: string;
   startDate?: string;
   endDate?: string;
+  /** Gerätetest 2.28.107 (Punkt 6): Jahr der Unterlage („2025“) oder OHNE_JAHR. */
+  year?: string;
   sort?: DocumentLibrarySort;
 };
+
+/** Gerätetest 2.28.107 (Punkt 6): Jahr nach dem Datum der Unterlage (nicht nach dem Ablegen); ohne Datum = OHNE_JAHR. */
+export const OHNE_JAHR = "ohne Jahr";
+export const jahrVon = (item: Pick<DocumentLibraryItem, "date">) => (item.date && /^\d{4}/.test(item.date) ? item.date.slice(0, 4) : OHNE_JAHR);
+/** Jahresblöcke: neuestes Jahr zuerst, „ohne Jahr“ zuletzt; innen bleibt die Reihenfolge der Liste. */
+export function nachJahr<T extends Pick<DocumentLibraryItem, "date">>(items: T[]): Array<{ jahr: string; items: T[] }> {
+  const m = new Map<string, T[]>();
+  for (const i of items) { const j = jahrVon(i); m.set(j, [...(m.get(j) || []), i]); }
+  return [...m.entries()].sort(([a], [b]) => (a === OHNE_JAHR ? 1 : b === OHNE_JAHR ? -1 : b.localeCompare(a))).map(([jahr, liste]) => ({ jahr, items: liste }));
+}
 
 const healthPattern = /(gesund|arzt|ärzt|medizin|diagnos|krank|krankenkasse|pflege|physio|heuschnupfen|erkält|rücken|heuschnupfen|zahn|klinik|labor)/i;
 
@@ -97,14 +110,19 @@ function areaFor(document: FamilyCockpitDocument) {
   const selected = readIntakeMetadata(document.notes).lifeArea;
   if (selected) return canonicalDocumentArea(selected) || selected;
   const text = `${document.category} ${document.originalName} ${document.notes || ""}`;
+  const klein = text.toLocaleLowerCase("de").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
+  if (ARBEIT_WOERTER.test(klein) || /(arbeitgeber|arbeitszeit|arbeit \/ rente)/.test(klein)) return "Rente, Arbeit & Sozialversicherung";
   if (healthPattern.test(text)) return "Gesundheit & Pflege";
+  if (VERSICHERUNG_WOERTER.test(klein)) return "Versicherungen";
   const fromCategory = canonicalDocumentArea(document.category);
   if (fromCategory) return fromCategory;
   if (/(motorrad|motoria|guzzi)/i.test(text)) return "Motorrad";
   if (/(fahrzeug|auto|kfz|tüv|werkstatt|wartung)/i.test(text)) return "Auto & Mobilität";
   if (/(wohnung|haus|miete|vermieter|nebenkosten)/i.test(text)) return "Haus & Wohnung";
   if (/(garten|grundstück)/i.test(text)) return "Garten & Grundstück";
-  if (/(versicherung|police)/i.test(text)) return "Versicherungen";
+  // Gerätetest 2.28.107 (Punkt 4): „Sozialversicherung“ in der Dokumentart der Gehaltsabrechnung zog sie unter „Versicherungen“ (Demo
+  // schreibt für diesen Bereich keinen FaWoGa-Vermerk). Arbeit zuerst; Sozial-/Renten-/Kranken-/Pflege-/Arbeitslosenversicherung zählen nicht.
+  if (/(?<!sozial|renten|kranken|pflege|arbeitslosen|unfall)versicherung|police/i.test(text)) return "Versicherungen";
   if (/(behörd|bescheid|amt|antrag|steuer)/i.test(text)) return "Steuern & Behörden";
   if (/(vertrag|abo)/i.test(text)) return "Verträge & Abonnements";
   if (/(rechnung|garantie|kauf|beleg)/i.test(text)) return "Einkäufe, Rechnungen & Garantien";
@@ -232,6 +250,7 @@ export function filterDocumentLibraryItems(items: DocumentLibraryItem[], filters
   const filtered = items.filter((item) => {
     if (filters.area && !documentAreaMatches(item.area, filters.area)) return false;
     if (filters.documentType && item.documentType !== filters.documentType) return false;
+    if (filters.year && jahrVon(item) !== filters.year) return false;
     const date = validDate(item.date || item.updatedAt);
     if (start && (!date || date < start)) return false;
     if (end) {
@@ -248,6 +267,7 @@ export function filterDocumentLibraryItems(items: DocumentLibraryItem[], filters
     if (sort === "title") return a.title.localeCompare(b.title, "de");
     if (sort === "area") return a.area.localeCompare(b.area, "de") || time(b) - time(a);
     if (sort === "updated") return time(b, true) - time(a, true) || a.title.localeCompare(b.title, "de");
+    if (sort === "year") { const da = validDate(a.date)?.getTime() || 0, db = validDate(b.date)?.getTime() || 0; return (db - da) || a.title.localeCompare(b.title, "de"); }
     return time(b) - time(a) || a.title.localeCompare(b.title, "de");
   });
 }

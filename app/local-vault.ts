@@ -13,6 +13,7 @@ import { kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { ergaenzung, lebenderTermin } from "../lib/kalender-doppelte.ts";
 import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
+import { zusammenfuehrenPlan } from "../lib/vorgang.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
 import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -59,6 +60,7 @@ import type {
   MemoryMediaReference,
   MemoryOpenStatus,
 } from "../lib/family-memory.ts";
+import { merkmalLesen, type SteuerMerkmal } from "../lib/steuermappe.ts";
 import { buildMemoryDraftEntry, FAMILY_MEMORY_VERSION, isMemoryRecord, istStimmung, memoryData, sortMemoryDraftQueue, type Stimmung } from "../lib/family-memory.ts";
 import type { ContextLinkDecision, ContextSourceType } from "../lib/family-context-linking.ts";
 import { analyzeInventoryFiles, createInventoryLearningSignal, type InventoryAssignmentReference, type InventoryContentStatus, type InventoryItem, type InventoryLearningSignal, type InventorySourceFile, type InventorySourceKind } from "../lib/fawoga-inventory.ts";
@@ -88,6 +90,8 @@ export type LocalDocument = {
   aussortiert?: { am: string; vorherPfad: string; verschoben: boolean } | null;
   /** S12: Herkunft aus einer Mail (Private Brain Pro, `herkunft` beim Ablegen) – für „Mail öffnen ›“ an der Unterlage. */
   mailHerkunft?: MailHerkunft | null;
+  /** Steuermappe (Bausitzung D, 08.12.2026): Merkmal „Für die Steuer“ (Jahr, Kategorie, Person, Betrag) oder bewusst „nein“. */
+  steuer?: SteuerMerkmal | null;
 };
 
 /** Obergrenze für den gespeicherten Textauszug je Dokument (Klaus 08.11.2026: nur Text, begrenzt). */
@@ -2861,7 +2865,7 @@ export async function getVaultSummary(handle: FileSystemDirectoryHandle): Promis
   return { vaultId: identity.vaultId, vaultName: identity.vaultName, updatedAt: index.updatedAt, documentCount: index.documents.length };
 }
 
-export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null }) {
+export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
@@ -2918,7 +2922,8 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
     scanPageCount: data.scanPageCount, scanOriginalCount: scanOriginals.length, scanOriginalsPath, ...(proId ? { proScanOriginals } : {}),
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),
-    ...(data.textAuszug?.trim() ? { textAuszug: data.textAuszug.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX) } : {}) };
+    ...(data.textAuszug?.trim() ? { textAuszug: data.textAuszug.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX) } : {}),
+    ...(merkmalLesen(data.steuer) ? { steuer: merkmalLesen(data.steuer) } : {}) };
   index.documents.unshift(item);
   for (const link of data.assignmentLinks || []) {
     if (!index.records.some((record) => record.id === link.toId && record.recordType === link.toType)) continue;
@@ -3076,6 +3081,29 @@ export async function dokumenteBereichSetzen(handle: FileSystemDirectoryHandle, 
   }
   await writeIndex(handle, index);
   return n;
+}
+
+/** Steuermappe (Bausitzung D): Merkmal „Für die Steuer“ setzen, ändern oder entfernen (null). Nur das Register, die Datei bleibt. */
+export async function dokumentSteuerSetzen(handle: FileSystemDirectoryHandle, liste: Array<{ id: string; steuer: SteuerMerkmal | null }>) {
+  if (!liste.length) return 0;
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    for (const { id, steuer } of liste) {
+      const document = index.documents.find((d) => d.id === id);
+      const neu = steuer ? merkmalLesen(steuer) : null;
+      if (!document || (steuer && !neu)) continue;
+      if (JSON.stringify(document.steuer || null) === JSON.stringify(neu)) continue;
+      // Kennzeichen der Übergabe an BookLedgerPro allein ändert nichts Sichtbares – kein Protokolleintrag.
+      const nurUebergabe = !!(neu && document.steuer && JSON.stringify({ ...document.steuer, uebergeben: null }) === JSON.stringify({ ...neu, uebergeben: null }));
+      if (!nurUebergabe) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Für die Steuer", recordId: id, details: neu ? (neu.stand === "ja" ? `Steuermappe ${neu.jahr}: ${neu.kategorie}${neu.cent != null ? `, ${(neu.cent / 100).toFixed(2).replace(".", ",")} €` : ""}.` : `Nicht für die Steuer (${neu.jahr}).`) : "Merkmal entfernt." });
+      if (neu) document.steuer = neu; else delete document.steuer;
+      if (!nurUebergabe) document.updatedAt = am;
+      n++;
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
 }
 
 /** Brief 2026-12-08 Punkt 17: Titel nachtragen, wo ein Dokument ohne eigenen Titel abgelegt wurde (bis 2.28.103 bei Gesundheit). Nur wo noch keiner steht. */
@@ -5311,11 +5339,51 @@ export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle
 }
 
 
+// ---------- Vorgang als Arbeitsplatz (Bausitzung G, 08.12.2026) ----------
+/** „Erledigt“ / „Wieder öffnen“ an einem Vorgang; gibt den vorigen Stand zurück (für „Rückgängig“). */
+export async function vorgangStatusSetzen(handle: FileSystemDirectoryHandle, id: string, status: "offen" | "in_bearbeitung" | "wartet_auf_antwort" | "erledigt") {
+  return beiKonfliktErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const r = index.records.find((x) => x.id === id && x.recordType === "case");
+    if (!r) throw new Error("Der Vorgang wurde nicht gefunden.");
+    const vorher = r.status; const now = new Date().toISOString();
+    r.status = status as typeof r.status; r.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Vorgang Stand geändert", recordId: id, details: `${id}: ${vorher} → ${status}.` });
+    await writeIndex(handle, index);
+    return vorher;
+  });
+}
+
+/** Mehrere Vorgänge zu einem zusammenführen: Verknüpfungen der alten zeigen auf den bleibenden, die alten liegen im Papierkorb
+ *  (archiviert, mit ihren alten Verknüpfungen – „Wiederherstellen“ holt sie zurück; die Verknüpfungen am bleibenden Vorgang bleiben). */
+export async function vorgaengeZusammenfuehren(handle: FileSystemDirectoryHandle, zielId: string, quellIds: string[]) {
+  return beiKonfliktErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const ziel = index.records.find((x) => x.id === zielId && x.recordType === "case");
+    const quellen = index.records.filter((x) => quellIds.includes(x.id) && x.id !== zielId && x.recordType === "case" && x.status !== "archiviert");
+    if (!ziel || !quellen.length) throw new Error("Zum Zusammenführen bitte mindestens zwei Vorgänge wählen.");
+    const plan = zusammenfuehrenPlan(zielId, quellen.map((q) => q.id), index.relations);
+    const now = new Date().toISOString();
+    const weg = new Set(plan.alt.map((r) => r.id));
+    index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: "Vorgänge zusammengeführt" }))];
+    const statusVorher: Record<string, string> = {};
+    for (const q of quellen) { statusVorher[q.id] = q.status; q.status = "archiviert"; q.updatedAt = now; (q.data as Record<string, unknown>).geloeschtAm = now; (q.data as Record<string, unknown>).zusammengefuehrtIn = zielId; }
+    const titel = (r: FamilyRecordUnion) => String((r.data as { title?: string }).title || r.id);
+    papierkorbAblegen(index, { id: crypto.randomUUID(), art: "vorgang", titel: `${quellen.map(titel).join(", ")} → ${titel(ziel)}`, recordType: "case", geloeschtAm: now, recordIds: quellen.map((q) => q.id), statusVorher, records: [], relations: plan.alt, linkDecisions: [] });
+    ziel.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Vorgänge zusammengeführt", recordId: zielId, details: `${quellen.map((q) => q.id).join(", ")} in ${zielId} zusammengeführt; ${plan.neu.length} Verknüpfungen übernommen. Die alten Vorgänge liegen im Papierkorb.` });
+    await writeIndex(handle, index);
+    return { ziel: titel(ziel), anzahl: quellen.length, verknuepfungen: plan.neu.length };
+  });
+}
+
 // ---------- Papierkorb für Erinnerungen, Aufgaben, Fristen und Tagebuch-Notizen (Klaus 10.11.2026) ----------
 /** Ein gelöschter Eintrag mit allem, was zum Zurückholen nötig ist. Termine bleiben archiviert im Register (der Kalender-Abgleich
  *  braucht sie zum Entfernen); Notizen liegen als Schnappschuss hier. Höchstens PAPIERKORB_MAX Einträge, die ältesten fallen heraus. */
 export type PapierkorbEintrag = {
-  id: string; art: "termin" | "notiz"; titel: string; recordType: string; geloeschtAm: string;
+  id: string; art: "termin" | "notiz" | "vorgang"; titel: string; recordType: string; geloeschtAm: string;
   recordIds: string[]; statusVorher: Record<string, string>; records: FamilyRecordUnion[]; relations: FamilyRelation[]; linkDecisions: ContextLinkDecision[]; medienId?: string;
 };
 export const PAPIERKORB_MAX = 200;

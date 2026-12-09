@@ -5,6 +5,8 @@ export type UebergabeVorschlag = {
   quelle: string; name: string; lebensbereich?: string; dokumentart?: string; vorgang?: string; hinweis?: string;
   /** Annahme aus Private Brain Pro (04.12.2026): die Mail, aus der dieser Anhang stammt – Herkunft und Rückweg „Mail öffnen ›“. */
   mail?: MailHerkunft;
+  /** Bausitzung G: bei der Annahme gewählter Vorgang („Zu welchem Vorgang?“) – verknüpft beim Ablegen. */
+  vorgangId?: string;
 };
 const MAX = 64 * 1024;
 const plain = (v: unknown, max: number) => typeof v === "string" && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v) ? v.trim() : "";
