@@ -21,3 +21,6 @@ ergebnis.einzeln = [...ergebnis.einzeln.filter((x) => !/^[VW]_mlkit/.test(x.verf
 writeFileSync("ausgabe/ergebnis.json", JSON.stringify(ergebnis, null, 1));
 for (const v of ["V_mlkit", "W_mlkit_vor"]) { const r = neu.filter((x) => x.verfahren === v); if (!r.length) continue; const m = (a) => a.reduce((s, x) => s + x, 0) / a.length;
   const f = r.flatMap((x) => Object.values(x.felder)); console.log(v, `CER ${(m(r.map((x) => x.cer)) * 100).toFixed(1)} % (mittel ${(m(r.filter((x) => x.stufe === "mittel").map((x) => x.cer)) * 100).toFixed(1)} / stark ${(m(r.filter((x) => x.stufe === "stark").map((x) => x.cer)) * 100).toFixed(1)})`, `Wort ${(m(r.map((x) => x.wer)) * 100).toFixed(1)} %`, `Felder ${f.filter(Boolean).length}/${f.length}`, `Zeit Median ${r.map((x) => x.msOcr).sort((a, b) => a - b)[r.length >> 1]} ms (Emulator)`); }
+// Für das Protokoll des Laufs (Anhänge sind von der Messsitzung aus nicht abrufbar): je Seite eine Zeile und das Ergebnis kompakt.
+for (const x of neu) console.log("SEITE", x.verfahren, x.datei, (x.cer * 100).toFixed(1), (x.wer * 100).toFixed(1), x.msOcr, Object.entries(x.felder).filter(([, v]) => !v).map(([k]) => k).join(",") || "-");
+console.log("ERGEBNIS-JSON " + Buffer.from(JSON.stringify(neu)).toString("base64"));

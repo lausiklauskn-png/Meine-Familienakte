@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/o-ocr-vergleich']
-    paths: ['tools/ocr-vergleich/mlkit-probe/**', 'tools/ocr-vergleich/mlkit-bilder.mjs', '.github/workflows/ocr-vergleich-mlkit.yml']
+    paths: ['tools/ocr-vergleich/mlkit-probe/**', 'tools/ocr-vergleich/mlkit-bilder.mjs', 'tools/ocr-vergleich/mlkit-auswerten.mjs', '.github/workflows/ocr-vergleich-mlkit.yml']
 permissions:
   contents: read
 concurrency:
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   mlkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,6 +56,7 @@ jobs:
         run: |
           f=$(find mlkit-probe/app/build/outputs ../../work/mlkit -name mlkit-ergebnis.json 2>/dev/null | head -1)
           echo "Ergebnis: $f"
+          grep -h STAPEL100 ../../work/mlkit/logcat.txt || true
           if [ -n "$f" ]; then cp "$f" ../../work/mlkit/ 2>/dev/null || true; echo '{"einzeln":[]}' > ausgabe/ergebnis.json; node mlkit-auswerten.mjs "$f" | tee ../../work/mlkit/zusammenfassung.txt; fi
       - uses: actions/upload-artifact@v4
         if: always()

@@ -68,4 +68,21 @@ public class MessTest {
         try (FileOutputStream aus = new FileOutputStream(f)) { aus.write(daten); }
         Log.i("OCRMESSUNG", "fertig: " + alle.length() + " Seiten, " + f);
     }
+
+    /** Zeit für einen großen Stapel: 100 Seiten (die Rohseiten reihum), nacheinander. */
+    @Test
+    public void stapelZeit() throws Exception {
+        AssetManager am = InstrumentationRegistry.getInstrumentation().getContext().getAssets();
+        TextRecognizer leser = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        String[] namen = am.list("roh");
+        if (namen == null || namen.length == 0) return;
+        Tasks.await(leser.process(InputImage.fromBitmap(BitmapFactory.decodeStream(am.open("roh/" + namen[0])), 0)));
+        long t0 = SystemClock.elapsedRealtime();
+        for (int i = 0; i < 100; i++) {
+            Bitmap bild = BitmapFactory.decodeStream(am.open("roh/" + namen[i % namen.length]));
+            Tasks.await(leser.process(InputImage.fromBitmap(bild, 0)));
+            bild.recycle();
+        }
+        Log.i("OCRMESSUNG", "STAPEL100 " + (SystemClock.elapsedRealtime() - t0) + " ms");
+    }
 }
