@@ -29,7 +29,11 @@ Gelesener Text wird weitergereicht (`stapelText` in `dokumentTextLesen`): keine 
 festen Muster `FA-TRENNBLATT-1`, fremder QR ≈ 0,56, Schwelle 0,85; `leerSeite`; `schnitteVorschlagen` mit Punkten je Seite: „Seite x von n“, „- 2 -“, Anrede, Anschriftfeld mit PLZ, Datum oben, Betreff/Zeichen,
 Gruß auf der Vorseite, anderer Briefkopf; ab 4 Punkten Schnitt) und `index.ts` (`stapelAnalysieren`, `stapelZerlegen`, `teilVorschlag`, `schnittListe`, `teilText`; pdf.js/pdf-lib/Texterkennung werden hineingegeben).
 Anschluss der Akte: `app/stapel-trennen.ts`. Trennblatt `public/trennblatt-familienakte.pdf`, erzeugt mit `tools/trennblatt-erzeugen.mjs` (`--pruefen` vergleicht das Muster). Hilfe nur hinter ⓘ (`STAPEL_HILFE`).
-Proben `run-stapel-trennen-tests` 9 (Kern, im Bau), UI `stapel-trennen` (MESSUNG_PLATZHALTER). **Für die Private Akte übertragbar:** `lib/stapel-kern/` (byte-gleich), `app/stapel-trennen.ts`,
+Proben `run-stapel-trennen-tests` 9 (Kern, im Bau), UI `stapel-trennen` 12 (erfundene Briefe im Browser als Bild-PDF ohne Textschicht „gescannt“, echte Texterkennung;
+**Messung 09.12.: mit Trennblatt 10/10 Schnitte sicher, 0 falsche, 8/8 Stapel ganz richtig; ohne Trennblatt (Vorschlag) 10/10, 0 falsche, 8/8** – einseitige, zweiseitige ohne Seitenzahl, „Seite x von n“, „- 2 -“,
+Anlage, Rechnung ohne Anrede, gleicher Absender hintereinander; Gegenproben: Einzelbriefe bleiben ganz, Trennblatt auf dem Kopf, leere Rückseiten; ganzer Ablauf 3 Briefe/3 Termine, Zurückholen, Handy 390 und Tablet 2000×1125 ohne Überlauf).
+In der CI nur 3 Stapel je Art (Zeit), voll mit `STAPEL_VOLL=1`. **Grenze:** die Probe-Briefe sind sauber gesetzt; echte Post (Logos, Tabellen, schwacher Druck) trifft ohne Trennblatt seltener – darum nur Vorschlag.
+Eine Probe-Lücke: ob der Termin danach „bestätigt“ in der Akte steht, liest die Probe nur über die Meldung „n Termine eingetragen“. **Für die Private Akte übertragbar:** `lib/stapel-kern/` (byte-gleich), `app/stapel-trennen.ts`,
 `app/stapel-pruefen.tsx` (Anschluss an deren Eingang anpassen), `public/trennblatt-familienakte.pdf`, `tools/trennblatt-erzeugen.mjs`, Proben. Am Gerät ungeprüft.
 
 **Fassung 2.28.110 – Mail-Aufbewahrung aus Private Brain Pro 1.0.75 (Bausitzung K, 09.12.2026; Klaus: „dass alles nachgezogen wurde von Private Brain“; Fassung gesetzt; **veröffentlicht 09.12. Android, Windows, PWA, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.110.json`, nicht erneut ausgeben; nächste 2.28.111**):**

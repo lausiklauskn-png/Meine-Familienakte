@@ -5,6 +5,9 @@
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
 import { stapel, STAPEL } from "./_stapel-briefe.mjs";
 
+// Volle Messung (alle Probe-Stapel, ~15 min Texterkennung) mit STAPEL_VOLL=1 oder außerhalb der CI; in der CI drei Stapel je Art
+// (die CI-Prüfung ist schon bei ~60 von 75 min).
+const AUSWAHL = process.env.STAPEL_VOLL || !process.env.CI ? STAPEL : [STAPEL[0], STAPEL[1], STAPEL[5]];
 const app = await startApp();
 const browser = await launchBrowser();
 const messung = { mit: { richtig: 0, gesamt: 0, falsch: 0, ganz: 0, n: 0 }, ohne: { richtig: 0, gesamt: 0, falsch: 0, ganz: 0, n: 0 } };
@@ -73,7 +76,7 @@ try {
   const bericht = [];
   for (const mitTrennblatt of [true, false]) {
     const m = mitTrennblatt ? messung.mit : messung.ohne;
-    for (const folge of STAPEL) {
+    for (const folge of AUSWAHL) {
       const st = stapel(folge, { mitTrennblatt });
       const r = await messen(page, `Scan ${mitTrennblatt ? "mit" : "ohne"} ${folge.join("-")}.pdf`, await scanPdf(page, st.seiten));
       const soll_ = new Set(st.wahr.schnitte), ist = new Set(r.schnitte);
