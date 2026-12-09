@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Meine Familienakte",
   "mainBinaryName": "familienakte",
-  "version": "2.28.108",
+  "version": "2.28.109",
   "identifier": "de.familyprojekt.familienakte",
   "build": {
     "frontendDist": "../../dist",
