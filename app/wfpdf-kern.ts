@@ -127,6 +127,10 @@ async function ocrWorker() {
     const worker = await w().Tesseract!.createWorker("deu", 1, { workerPath: `${t}worker.min.js`, corePath: t, langPath: `${t}lang`, gzip: false, cacheMethod: "none" });
     // Leinwände tragen keine Auflösung; ohne Angabe schätzt Tesseract sie und meldet das auf der Konsole („Estimating resolution …“)
     await worker.setParameters?.({ user_defined_dpi: "300" }).catch(() => undefined);
+    // Findet die Erkennung auf der geputzten Seite nichts, liest sie dieselbe Seite einmal ungeputzt (app/lesekern.ts)
+    const { mitRueckfall } = await import("./lesekern");
+    const roh = worker.recognize.bind(worker);
+    worker.recognize = (bild, o, a) => mitRueckfall(() => roh(bild, o, a));
     return worker;
   })();
   ocr.catch(() => { ocr = null; });

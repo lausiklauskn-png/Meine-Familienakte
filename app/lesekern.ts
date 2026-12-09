@@ -16,7 +16,7 @@ export const leserVorgabe = (): Leser => "schnell";
 export function leserWahl(): Leser { try { const w = localStorage.getItem(SCHLUESSEL); return w === "schnell" || w === "genau" ? w : leserVorgabe(); } catch { return leserVorgabe(); } }
 export function leserWaehlen(w: Leser) { try { localStorage.setItem(SCHLUESSEL, w); } catch { /* nur für diese Sitzung */ } window.dispatchEvent(new Event("familienakte:texterkennung")); }
 
-export const lesekernStand = { geputzt: 0, paddle: 0, ersatz: 0, ausgelassen: 0, ersatzGrund: "" as string, fassung: 0 };
+export const lesekernStand = { geputzt: 0, paddle: 0, ersatz: 0, ausgelassen: 0, ungeputzt: 0, ersatzGrund: "" as string, fassung: 0 };
 (globalThis as { __lesekern?: typeof lesekernStand }).__lesekern = lesekernStand; // für die Probe tests/ui/lesekern.test.mjs
 const skript = (src: string) => new Promise<void>((ok, nein) => {
   if (document.querySelector(`script[data-lesekern="${src}"]`)) return ok();
@@ -24,6 +24,16 @@ const skript = (src: string) => new Promise<void>((ok, nein) => {
   s.onload = () => ok(); s.onerror = () => nein(new Error(`Lesekern fehlt (${src}).`)); document.head.appendChild(s);
 });
 let bereit: Promise<boolean> | null = null;
+let ungeputzt = false;
+/** Rückfall (Befund 09.12.: eine fast leere Seite – drei Wörter – ergab geputzt KEINEN Text, ungeputzt „Milch Brot Tomaten“):
+ *  findet die Erkennung auf der geputzten Seite nichts, liest sie dieselbe Leinwand einmal ungeputzt. Gemeldet an Workflow PDF Pro (P). */
+export async function mitRueckfall<T extends { data?: { text?: string; blocks?: unknown[] } }>(lesen: () => Promise<T>): Promise<T> {
+  const r = await lesen();
+  const leer = !String(r?.data?.text ?? "").trim() && !(r?.data?.blocks || []).length;
+  if (!leer || ungeputzt) return r;
+  ungeputzt = true;
+  try { const z = await lesen(); lesekernStand.ungeputzt++; return z; } finally { ungeputzt = false; }
+}
 /** Einmal je Seite, VOR dem Laden von tesseract.min.js. Fehlt der Lesekern, liest Tesseract wie bisher (ungeputzt). */
 export function lesekernAnbinden(): Promise<boolean> {
   if (!bereit) bereit = (async () => {
@@ -33,7 +43,7 @@ export function lesekernAnbinden(): Promise<boolean> {
       const K = fw().WFPSeitePutzen; if (!K) return false;
       lesekernStand.fassung = K.FASSUNG;
       return K.fensterAnbinden(window, {
-        an: () => { try { return localStorage.getItem("familienakte-seite-putzen-v1") !== "aus"; } catch { return true; } },
+        an: () => { if (ungeputzt) return false; try { return localStorage.getItem("familienakte-seite-putzen-v1") !== "aus"; } catch { return true; } },
         leser: () => leserWahl() === "genau" && fw().WFPPaddleLeser ? "paddle" : "tesseract",
         paddle: () => fw().WFPPaddleLeser || null,
         auslassen: () => { const j = /pruefer-anhang\.js/.test(String(new Error().stack || "")); if (j) lesekernStand.ausgelassen++; return j; },
