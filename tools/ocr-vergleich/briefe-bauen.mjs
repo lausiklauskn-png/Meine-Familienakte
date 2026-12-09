@@ -81,7 +81,7 @@ function guilloche(b, farbe, dichte = 70) {
   const x = b.x; x.save(); x.strokeStyle = farbe; x.lineWidth = 2.2;
   for (let k = 0; k < dichte; k++) {
     x.beginPath(); const y0 = (k / dichte) * b.h, a = 25 + (k % 7) * 6, f = 0.004 + (k % 5) * 0.0011;
-    for (let px = 0; px <= b.w; px += 6) { const y = y0 + a * Math.sin(px * f + k) + 12 * Math.sin(px * 0.017 + k * 0.3); px ? x.lineTo(px, y) : x.moveTo(px, y); }
+    for (let px = 0; px <= b.w; px += 6) { const y = y0 + a * Math.sin(px * f + k) + 12 * Math.sin(px * 0.017 + k * 0.3); if (px) x.lineTo(px, y); else x.moveTo(px, y); }
     x.stroke();
   }
   x.restore();
@@ -104,7 +104,7 @@ export function anschrift(b, absenderZeile) {
 }
 
 export const DOKUMENTE = [
-  { id: "steuerbescheid", art: "Bescheid", hintergrund: (b) => {}, papier: [226, 226, 222], schraeg: [1.0, 1.6], grau: true,
+  { id: "steuerbescheid", art: "Bescheid", hintergrund: () => {}, papier: [226, 226, 222], schraeg: [1.0, 1.6], grau: true,
     felder: { datum: "14.11.2026", betrag: "1.284,37", aktenzeichen: "21/815/08150", iban: "DE12 5005 0000 0012 3456 78", frist: "16.12.2026" },
     bauen(b) {
       b.text("Steueramt Nordwalden", 25, 22, 15, "serif", true); b.text("Postfach 12 34 · 99990 Nordwalden", 25, 28, 8.5, "serif");
@@ -187,7 +187,7 @@ export const DOKUMENTE = [
     } },
   { id: "bussgeld", art: "Bescheid", papier: [236, 236, 236], schraeg: [-0.7, 1.3], grau: true, unscharf: true,
     felder: { datum: "19.11.2026", betrag: "58,50", aktenzeichen: "552.381.904.7", iban: "DE02 1203 0000 0000 2020 51", frist: "10.12.2026" },
-    hintergrund: (b) => {},
+    hintergrund: () => {},
     bauen(b) {
       b.text("Bußgeldstelle Kreis Musterau", 25, 22, 14, "sans", true); b.text("Ordnungsamt · Schlossplatz 2 · 99994 Musterau", 25, 27.5, 8.5);
       anschrift(b, "Kreis Musterau · Bußgeldstelle · Schlossplatz 2 · 99994 Musterau");

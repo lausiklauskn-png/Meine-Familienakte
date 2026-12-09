@@ -35,7 +35,7 @@ const FOLGE = {
 };
 function MM_() { return 300 / 25.4; }
 
-function leerseite(von) { // leere Rückseite, Vorderseite scheint leicht gespiegelt durch
+function leerseite() { // leere Rückseite, Vorderseite scheint leicht gespiegelt durch
   const b = new Blatt(), x = b.x;
   x.save(); x.translate(b.w, 0); x.scale(-1, 1); x.font = `${10 * 300 / 72}px "Liberation Sans"`; x.fillStyle = "rgba(0,0,0,0.05)";
   for (let i = 0; i < 30; i++) x.fillText("Sehr geehrte Frau Beispiel, wir teilen Ihnen mit, dass", 25 * MM_(), (90 + i * 6) * MM_());
