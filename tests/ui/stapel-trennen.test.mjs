@@ -140,9 +140,10 @@ try {
     const zeile = page.locator(".intake-queue-item", { hasText: "in 2 Briefe aufgeteilt" });
     await zeile.waitFor({ timeout: 30000 });
     const teile = await page.locator("[data-stapel-teil]").allInnerTexts();
-    await zeile.locator(".queue-zeile").click().catch(() => {});
-    await page.locator("[data-stapel-zurueck]").first().click();
-    await page.locator(".page-dialog button, [role=alertdialog] button", { hasText: /^(OK|Ja|Bestätigen|Weiter)$/ }).first().click().catch(async () => { await page.keyboard.press("Enter"); });
+    const knopf = page.locator("[data-stapel-zurueck]").first();
+    if (!await knopf.isVisible()) await zeile.locator(".queue-zeile").click();
+    await knopf.click();
+    await page.locator(".page-dialog .modal-actions .button.primary").click();
     await page.waitForFunction(() => ![...document.querySelectorAll(".intake-queue-item")].some((e) => /in 2 Briefe aufgeteilt/.test(e.textContent)), null, { timeout: 30000 });
     const rest = await page.locator("[data-stapel-teil]").count();
     return soll(teile.filter((t) => /Brief \d von 2/.test(t)).length >= 2 && rest === 0, { teile, rest }) && `Teile ${teile.join(", ")} → zurückgeholt, ${rest} Teile übrig`;

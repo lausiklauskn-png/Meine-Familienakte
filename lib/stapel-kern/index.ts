@@ -97,12 +97,15 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
       seiten.push({ bild: bildchen(c, neu), trennblatt: qr.gefunden, leer: leerSeite(g, c.width, c.height), zeilen: zeilen.length ? zeilen : null, qr: qr.treffer });
       c.width = c.height = 0;
     }
+    // Gescannt (ohne Textebene): jede Seite lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
+    // (eine Texterkennung für Trennen UND Einordnen). Ohne Texterkennung: nur das Trennblatt zählt.
     let gelesen: StapelAnalyse["gelesen"] = "text";
-    if (seiten.some((s) => s.trennblatt)) gelesen = "nur-trennblatt";
+    const mitTrennblatt = seiten.some((s) => s.trennblatt);
+    if (mitText < Math.ceil(n / 2) && !w.ocr) gelesen = mitTrennblatt ? "nur-trennblatt" : "text";
     else if (mitText < Math.ceil(n / 2) && w.ocr) {
       gelesen = "ocr";
       for (let i = 1; i <= Math.min(n, w.lesenBis ?? 60); i++) {
-        const seite = seiten[i - 1]; if (seite.leer || (seite.zeilen && seite.zeilen.length > 3)) continue;
+        const seite = seiten[i - 1]; if (seite.leer || seite.trennblatt || (seite.zeilen && seite.zeilen.length > 3)) continue;
         melden(`Seite ${i} von ${n} lesen …`);
         const c = await zeichnen(await pdf.getPage(i), OCR_BREITE, neu);
         try { seite.zeilen = await w.ocr(c); } catch { seite.zeilen = null; }

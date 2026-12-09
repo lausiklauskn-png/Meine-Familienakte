@@ -45,7 +45,8 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   const dateiRef = useRef<HTMLInputElement>(null);
   // Schritt 2
   const [k, setK] = useState(0);
-  const [analyse, setAnalyse] = useState<StapelAnalyse | null>(null);
+  // Ergebnis gehört zu genau einem Stapel (Schlüssel): nach „Zurück“ zeigt Schritt 2 nie die Schnitte des vorigen Stapels.
+  const [gelesen, setGelesen] = useState<{ key: string; a: StapelAnalyse } | null>(null);
   const [stand, setStand] = useState("");
   const [fehler, setFehler] = useState("");
   const [schnitte, setSchnitte] = useState<Map<number, "sicher" | "vorschlag" | "hand">>(new Map());
@@ -63,17 +64,18 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   const [aktuelleDatei, setAktuelleDatei] = useState<File | null>(null);
   useEffect(() => {
     if (schritt !== 1 || !aktuell) return;
-    let aus = false; setAnalyse(null); setFehler(""); setStand("Stapel ansehen …");
+    let aus = false; setFehler(""); setStand("Stapel ansehen …");
     void (async () => {
       try {
         const file = aktuell.file || await dateiVon(aktuell.itemId!);
         if (aus) return; setAktuelleDatei(file);
         const a = await stapelLesen(file, (t) => { if (!aus) setStand(t); });
-        if (aus) return; setAnalyse(a); setSchnitte(new Map(a.vorschlag.schnitte));
+        if (aus) return; setSchnitte(new Map(a.vorschlag.schnitte)); setGelesen({ key: aktuell.key, a });
       } catch (e) { if (!aus) setFehler(e instanceof Error ? e.message : "Der Stapel ließ sich nicht lesen."); }
     })();
     return () => { aus = true; };
   }, [schritt, k]);
+  const analyse = schritt === 1 && gelesen && gelesen.key === aktuell?.key ? gelesen.a : null;
   const n = analyse?.seiten.length || 0;
   const weg = useMemo(() => new Set(analyse?.weg || []), [analyse]);
   const teile = useMemo(() => analyse ? teileAusSchnitten(n, schnitte.keys(), weg) : [], [analyse, n, schnitte, weg]);

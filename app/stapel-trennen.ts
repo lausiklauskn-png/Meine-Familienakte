@@ -18,7 +18,10 @@ export function stapelLesen(file: File, fortschritt?: (t: string) => void): Prom
     p = (async () => {
       const pdfjs = await loadPdfJs() as unknown as PdfJs;
       const { ocrZeilen } = await import("./wfpdf-kern");
-      return stapelAnalysieren(new Uint8Array(await file.arrayBuffer()), { pdfjs, fortschritt, ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y })) });
+      const a = await stapelAnalysieren(new Uint8Array(await file.arrayBuffer()), { pdfjs, fortschritt, ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y })) });
+      // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
+      (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
+      return a;
     })();
     analysen.set(k, p); p.catch(() => analysen.delete(k));
   }
