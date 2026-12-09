@@ -30,7 +30,7 @@ festen Muster `FA-TRENNBLATT-1`, fremder QR ≈ 0,56, Schwelle 0,85; `leerSeite`
 Gruß auf der Vorseite, anderer Briefkopf; ab 4 Punkten Schnitt) und `index.ts` (`stapelAnalysieren`, `stapelZerlegen`, `teilVorschlag`, `schnittListe`, `teilText`; pdf.js/pdf-lib/Texterkennung werden hineingegeben).
 Anschluss der Akte: `app/stapel-trennen.ts`. Trennblatt `public/trennblatt-familienakte.pdf`, erzeugt mit `tools/trennblatt-erzeugen.mjs` (`--pruefen` vergleicht das Muster). Hilfe nur hinter ⓘ (`STAPEL_HILFE`).
 **Masse (Klaus 09.12. über die Hauptsitzung: „in 30ern oder mehr Dokumenten … nicht Einzelblätter“; Folge-PR nach #342):** `stapelAnalysieren` liest EINMAL Seite für Seite (Textebene, sonst
-Texterkennung sofort für diese Seite; Leinwände freigegeben), keine Seitengrenze, Fortschritt „Seite 37 von 120 · Brief 9“, `abbrechen` → `StapelAbgebrochen`, `vorher`/`seiteFertig` zum Fortsetzen;
+Texterkennung sofort für diese Seite; Leinwände freigegeben), keine Seitengrenze, Fortschritt „Seite 37 von 120 · Brief 9“, `abbrechen` oder `signal` (AbortSignal) → `StapelAbgebrochen`, `vorher`/`seiteFertig` zum Fortsetzen;
 die Akte merkt jede gelesene Seite in IndexedDB `FamilienakteStapelLesen1` (frei nach dem Anlegen, `stapelVergessen`) und hält Android mit `arbeitDienst` wach. Werkzeug: „Ordner wählen …“
 (`[data-stapel-ordner]`, alle PDFs, nach Name), „Alle übrigen übernehmen (n)“ (`[data-stapel-rest]`), „Abbrechen“ (`[data-stapel-abbrechen]`), Einordnen mit Zähler „n bestätigt“ und „nur unsichere“
 (`[data-stapel-nur-unsicher]`: ohne Trennblatt, Datum/Absender fehlt, allgemeiner Bereich, Termin uneinig). UI `stapel-masse` 5 (Ordner 32 PDFs, Stapel 40 Briefe/107 Seiten mit Abbruch bei Seite 43 und Fortsetzen ab 48, alles abgelegt;

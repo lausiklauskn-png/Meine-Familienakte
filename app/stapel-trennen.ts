@@ -46,7 +46,7 @@ export function stapelAbbrechen(file: Pick<File, "name" | "size">) { halt.add(st
 
 /** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. Seite für Seite, mit Fortsetzen, Abbrechen und
  *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
-export function stapelLesen(file: File, fortschritt?: (t: string) => void): Promise<StapelAnalyse> {
+export function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number }) => void, o: { signal?: AbortSignal } = {}): Promise<StapelAnalyse> {
   const k = stapelSchluessel(file);
   let p = analysen.get(k);
   if (!p) {
@@ -61,9 +61,9 @@ export function stapelLesen(file: File, fortschritt?: (t: string) => void): Prom
       await arbeitDienst.start(`Stapel „${file.name}“ wird gelesen`);
       try {
         const a = await stapelAnalysieren(bytes, {
-          pdfjs, vorher, abbrechen: () => halt.has(k),
+          pdfjs, vorher, abbrechen: () => halt.has(k), signal: o.signal,
           seiteFertig: (i, s) => seiteMerken(k, i, s),
-          fortschritt: (t, st) => { fortschritt?.(t); if (st) void arbeitDienst.update(t, st.seite, st.n); },
+          fortschritt: (t, st) => { fortschritt?.(t, st); if (st) void arbeitDienst.update(t, st.seite, st.n); },
           ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y })),
         });
         // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.

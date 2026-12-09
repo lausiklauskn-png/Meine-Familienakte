@@ -40,6 +40,8 @@ export type StapelWerkzeuge = {
   lesenBis?: number;
   /** true = anhalten (vor der nächsten Seite); wirft StapelAbgebrochen. */
   abbrechen?: () => boolean;
+  /** Dasselbe als AbortSignal (Prüf-Werkzeug): geprüft vor jeder Seite und vor der Texterkennung einer Seite. */
+  signal?: AbortSignal;
   /** Fortsetzen: schon gelesene Seiten (Index 0-basiert), z. B. aus dem Gerätespeicher. */
   vorher?: Array<StapelSeite | undefined>;
   /** Jede fertige Seite (zum Merken für das Fortsetzen). */
@@ -102,7 +104,7 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
     const n = pdf.numPages, seiten: StapelSeite[] = [];
     let ocr = false, fortgesetzt = 0;
     for (let i = 1; i <= n; i++) {
-      if (w.abbrechen?.()) throw new StapelAbgebrochen(i);
+      if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
       const bisher = i > 1 ? schnitteVorschlagen(seiten) : null;
       const briefe = bisher ? teileAusSchnitten(seiten.length, bisher.schnitte.keys(), bisher.weg).length : 0;
       const alt = w.vorher?.[i - 1];
@@ -115,6 +117,7 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
       const text = await textZeilen(s).catch(() => [] as Zeile[]);
       if (text.map((z) => z.text).join(" ").length > 40) seite.zeilen = text;
       else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
+        if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
         // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
         const gross = await zeichnen(s, OCR_BREITE, neu);
         try { seite.zeilen = await w.ocr(gross); seite.ocr = true; ocr = true; } catch { seite.zeilen = text.length ? text : null; }
