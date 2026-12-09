@@ -83,3 +83,11 @@ details.lb-stapel > summary { cursor: pointer; list-style: none; }
 details.lb-stapel > summary::-webkit-details-marker { display: none; }
 details.lb-stapel > summary h2::before { content: "▸ "; color: var(--lb-leise); }
 details.lb-stapel[open] > summary h2::before { content: "▾ "; }
+
+/* Schnitte im PDF-Leser der Akte: als Zeile zwischen zwei Seiten, über die volle Breite. */
+.lb-leser .lb-fuge { width: 100%; max-width: 100%; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; margin: 4px 0; }
+.lb-leser .lb-notiz { flex: 1 1 12em; width: auto; }
+.lb-leser .lb-brief { font-size: .8rem; font-weight: 700; color: var(--lb-blau); }
+.lb-leser .lb-merk { font-size: .8rem; }
+.lb-leser .lb-fuge > * { min-width: 0; max-width: 100%; }
+.lb-leser .lb-grund { flex: 1 1 100%; }

@@ -129,7 +129,9 @@ try {
       const s = bericht.stapel[k];
       const schnitte = s.schnitte.filter((x) => x.aktiv).map((x) => x.vorSeite - 1);
       const weg = s.wegGelassen.map((x) => x - 1);
-      const soll = GEGEN ? { schnitte: [...f.wahr.schnitte, 99], weg: f.wahr.weg } : f.wahr;
+      // Seit #345 lässt der Kern ALLE leeren Seiten und Trennblätter weg (wegVorschlagen), nicht nur die neben dem Trennblatt.
+      const wegSoll = f.seiten.flatMap((x, i) => x.leer || x.trennblatt ? [i] : []);
+      const soll = { schnitte: GEGEN ? [...f.wahr.schnitte, 99] : f.wahr.schnitte, weg: wegSoll };
       check(gleich(schnitte, soll.schnitte) && gleich(weg, soll.weg), `${f.datei}: Schnitte vor ${schnitte.map((x) => x + 1).join(",") || "–"}, weg ${weg.map((x) => x + 1).join(",") || "–"}`, `soll ${JSON.stringify(soll)}`);
       check(s.briefe.length === f.wahr.schnitte.length + 1, `${f.datei}: ${s.briefe.length} Briefe`);
     });
