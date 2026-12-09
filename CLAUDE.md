@@ -24,11 +24,17 @@ Eingang › Knopf **„Stapel prüfen“** (`[data-stapel-pruefen-start]`, `app/
 Nur vorhandene Wege: Teile werden Eingänge (`queueCentralIntakeFiles` mit `teil`, Feld `stapelTeil`), Termine kommen aus der Fristen-Ankunft (S4) und werden mit `fristBestaetigen` eingetragen
 (abgewählte → Papierkorb), abgelegt wird über `sammelAblegen` mit `vorgaben` (Bereich als „FaWoGa: …“, Titel, Datum, „Absender: …“). Ein aufgeteilter Eingang bleibt als „Nicht übernommen“ mit
 `aufgeteilt` stehen („in n Briefe aufgeteilt“, **„Zurückholen“** `[data-stapel-zurueck]`); seine erkannten Fristen gehen beim Aufteilen in den Papierkorb (keine Doppelten). Original-PDF unverändert.
-Gelesener Text wird weitergereicht (`stapelText` in `dokumentTextLesen`): keine zweite Texterkennung, keine Grenze von 5 Seiten mehr für Stapel (bis 60 Seiten gelesen).
+Gelesener Text wird weitergereicht (`stapelText` in `dokumentTextLesen`): keine zweite Texterkennung, keine Grenze von 5 Seiten mehr für Stapel (alle Seiten gelesen).
 **Kern an EINER Stelle (auch für das Prüf-Werkzeug der Sitzung N): `lib/stapel-kern/`** – `erkennung.ts` (ohne Importe: `trennblattImBild` sucht die drei QR-Ecken und vergleicht den Datenteil mit dem
 festen Muster `FA-TRENNBLATT-1`, fremder QR ≈ 0,56, Schwelle 0,85; `leerSeite`; `schnitteVorschlagen` mit Punkten je Seite: „Seite x von n“, „- 2 -“, Anrede, Anschriftfeld mit PLZ, Datum oben, Betreff/Zeichen,
 Gruß auf der Vorseite, anderer Briefkopf; ab 4 Punkten Schnitt) und `index.ts` (`stapelAnalysieren`, `stapelZerlegen`, `teilVorschlag`, `schnittListe`, `teilText`; pdf.js/pdf-lib/Texterkennung werden hineingegeben).
 Anschluss der Akte: `app/stapel-trennen.ts`. Trennblatt `public/trennblatt-familienakte.pdf`, erzeugt mit `tools/trennblatt-erzeugen.mjs` (`--pruefen` vergleicht das Muster). Hilfe nur hinter ⓘ (`STAPEL_HILFE`).
+**Masse (Klaus 09.12. über die Hauptsitzung: „in 30ern oder mehr Dokumenten … nicht Einzelblätter“; Folge-PR nach #342):** `stapelAnalysieren` liest EINMAL Seite für Seite (Textebene, sonst
+Texterkennung sofort für diese Seite; Leinwände freigegeben), keine Seitengrenze, Fortschritt „Seite 37 von 120 · Brief 9“, `abbrechen` → `StapelAbgebrochen`, `vorher`/`seiteFertig` zum Fortsetzen;
+die Akte merkt jede gelesene Seite in IndexedDB `FamilienakteStapelLesen1` (frei nach dem Anlegen, `stapelVergessen`) und hält Android mit `arbeitDienst` wach. Werkzeug: „Ordner wählen …“
+(`[data-stapel-ordner]`, alle PDFs, nach Name), „Alle übrigen übernehmen (n)“ (`[data-stapel-rest]`), „Abbrechen“ (`[data-stapel-abbrechen]`), Einordnen mit Zähler „n bestätigt“ und „nur unsichere“
+(`[data-stapel-nur-unsicher]`: ohne Trennblatt, Datum/Absender fehlt, allgemeiner Bereich, Termin uneinig). UI `stapel-masse` 5 (Ordner 32 PDFs, Stapel 40 Briefe/107 Seiten mit Abbruch bei Seite 43 und Fortsetzen ab 48, alles abgelegt;
+in der CI 12/12), Laufzeit mit Texterkennung `STAPEL_MASSE_OCR=1` (LAUFZEIT_PLATZHALTER).
 Proben `run-stapel-trennen-tests` 9 (Kern, im Bau), UI `stapel-trennen` 12 (erfundene Briefe im Browser als Bild-PDF ohne Textschicht „gescannt“, echte Texterkennung;
 **Messung 09.12.: mit Trennblatt 10/10 Schnitte sicher, 0 falsche, 8/8 Stapel ganz richtig; ohne Trennblatt (Vorschlag) 10/10, 0 falsche, 8/8** – einseitige, zweiseitige ohne Seitenzahl, „Seite x von n“, „- 2 -“,
 Anlage, Rechnung ohne Anrede, gleicher Absender hintereinander; Gegenproben: Einzelbriefe bleiben ganz, Trennblatt auf dem Kopf, leere Rückseiten; ganzer Ablauf 3 Briefe/3 Termine, Zurückholen, Handy 390 und Tablet 2000×1125 ohne Überlauf).

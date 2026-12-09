@@ -4091,3 +4091,6 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   .stapel-schnitt { width: 24px; margin: 0 1px; }
   .stapel-knoepfe .button { flex: 1 1 auto; }
 }
+.stapel-einordnen-kopf { flex-wrap: wrap; }
+.stapel-einordnen-kopf .stapel-unsicher { margin: 0; font-size: .88rem; }
+.stapel-zwischen .text-link { font-size: .85rem; font-weight: 400; margin-left: 6px; }

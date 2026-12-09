@@ -34,12 +34,19 @@ export type StapelWerkzeuge = {
   ocr?: (c: Leinwand) => Promise<Zeile[]>;
   /** Leinwand anlegen (Vorgabe: document.createElement("canvas")). */
   leinwand?: () => Leinwand;
-  fortschritt?: (text: string) => void;
-  /** Seiten darüber werden nur auf das Trennblatt geprüft (Vorgabe 60). */
+  /** Fortschritt „Seite 37 von 120 · Brief 9“ (Text) und als Zahlen. */
+  fortschritt?: (text: string, stand?: { seite: number; n: number; briefe: number }) => void;
+  /** Seiten darüber werden nur auf das Trennblatt geprüft (Vorgabe: keine Grenze – alle Seiten werden gelesen). */
   lesenBis?: number;
+  /** true = anhalten (vor der nächsten Seite); wirft StapelAbgebrochen. */
+  abbrechen?: () => boolean;
+  /** Fortsetzen: schon gelesene Seiten (Index 0-basiert), z. B. aus dem Gerätespeicher. */
+  vorher?: Array<StapelSeite | undefined>;
+  /** Jede fertige Seite (zum Merken für das Fortsetzen). */
+  seiteFertig?: (i: number, seite: StapelSeite) => void | Promise<void>;
 };
 
-export type StapelSeite = { bild: string; trennblatt: boolean; leer: boolean; zeilen: Zeile[] | null; qr: number };
+export type StapelSeite = { bild: string; trennblatt: boolean; leer: boolean; zeilen: Zeile[] | null; qr: number; /** Zeilen aus der Texterkennung (nicht aus der Textebene) */ ocr?: boolean };
 export type Schnitt = { /** Schnitt vor dieser Seite (0-basiert) */ vorSeite: number; /** = vorSeite − 1: der Brief davor endet nach dieser Seite */ nachSeite: number; sicher: boolean; grund: string[] };
 export type StapelAnalyse = { seiten: StapelSeite[]; schnitte: Schnitt[]; weg: number[]; teile: number[][]; vorschlag: Vorschlag; gelesen: "text" | "ocr" | "nur-trennblatt" };
 
@@ -80,40 +87,45 @@ export function schnittListe(v: Vorschlag): Schnitt[] {
   return [...v.schnitte.entries()].sort((a, b) => a[0] - b[0]).map(([i, art]) => ({ vorSeite: i, nachSeite: i - 1, sicher: art === "sicher", grund: v.gruende.get(i) || [] }));
 }
 
-/** Liest einen Stapel: je Seite Bildchen, Trennblatt (QR-Code), leer, Zeilen (Textebene, sonst Texterkennung, alle Seiten bis `lesenBis`). */
+/** Abbruch durch den Nutzer (`werkzeuge.abbrechen`): schon gelesene Seiten sind über `seiteFertig` gemerkt. */
+export class StapelAbgebrochen extends Error { seite: number; constructor(seite: number) { super("Lesen angehalten"); this.name = "StapelAbgebrochen"; this.seite = seite; } }
+
+/** Liest einen Stapel EINMAL Seite für Seite (Masse: 100 Seiten und mehr, keine Seitengrenze): je Seite Bildchen, Trennblatt (QR-Code),
+ *  leer, Zeilen – aus der Textebene, sonst Texterkennung, sofort für diese Seite. Leinwände werden nach jeder Seite freigegeben.
+ *  `vorher[i]` = schon gemerkte Seite (Fortsetzen nach Unterbrechung), `seiteFertig(i, seite)` merkt jede fertige Seite. */
 export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge): Promise<StapelAnalyse> {
   const neu = w.leinwand || (() => document.createElement("canvas"));
   const melden = w.fortschritt || (() => undefined);
+  const bis = w.lesenBis ?? Infinity;
   const pdf = await w.pdfjs.getDocument({ data: pdfBytes.slice() }).promise;
   try {
     const n = pdf.numPages, seiten: StapelSeite[] = [];
-    let mitText = 0;
+    let ocr = false, fortgesetzt = 0;
     for (let i = 1; i <= n; i++) {
-      melden(`Seite ${i} von ${n} ansehen …`);
+      if (w.abbrechen?.()) throw new StapelAbgebrochen(i);
+      const bisher = i > 1 ? schnitteVorschlagen(seiten) : null;
+      const briefe = bisher ? teileAusSchnitten(seiten.length, bisher.schnitte.keys(), bisher.weg).length : 0;
+      const alt = w.vorher?.[i - 1];
+      if (alt) { seiten.push(alt); fortgesetzt++; if (alt.zeilen && alt.zeilen.length && !alt.trennblatt) ocr = ocr || alt.ocr === true; continue; }
+      melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""}${fortgesetzt ? " (fortgesetzt)" : ""}`, { seite: i, n, briefe });
       const s = await pdf.getPage(i); const c = await zeichnen(s, QR_BREITE, neu); const g = grau(c);
       const qr = trennblattImBild(g, c.width, c.height);
-      const zeilen = await textZeilen(s).catch(() => [] as Zeile[]);
-      if (zeilen.map((z) => z.text).join(" ").length > 40) mitText++;
-      seiten.push({ bild: bildchen(c, neu), trennblatt: qr.gefunden, leer: leerSeite(g, c.width, c.height), zeilen: zeilen.length ? zeilen : null, qr: qr.treffer });
+      const seite: StapelSeite = { bild: bildchen(c, neu), trennblatt: qr.gefunden, leer: leerSeite(g, c.width, c.height), zeilen: null, qr: qr.treffer };
       c.width = c.height = 0;
-    }
-    // Gescannt (ohne Textebene): jede Seite lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
-    // (eine Texterkennung für Trennen UND Einordnen). Ohne Texterkennung: nur das Trennblatt zählt.
-    let gelesen: StapelAnalyse["gelesen"] = "text";
-    const mitTrennblatt = seiten.some((s) => s.trennblatt);
-    if (mitText < Math.ceil(n / 2) && !w.ocr) gelesen = mitTrennblatt ? "nur-trennblatt" : "text";
-    else if (mitText < Math.ceil(n / 2) && w.ocr) {
-      gelesen = "ocr";
-      for (let i = 1; i <= Math.min(n, w.lesenBis ?? 60); i++) {
-        const seite = seiten[i - 1]; if (seite.leer || seite.trennblatt || (seite.zeilen && seite.zeilen.length > 3)) continue;
-        melden(`Seite ${i} von ${n} lesen …`);
-        const c = await zeichnen(await pdf.getPage(i), OCR_BREITE, neu);
-        try { seite.zeilen = await w.ocr(c); } catch { seite.zeilen = null; }
-        c.width = c.height = 0;
+      const text = await textZeilen(s).catch(() => [] as Zeile[]);
+      if (text.map((z) => z.text).join(" ").length > 40) seite.zeilen = text;
+      else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
+        // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
+        const gross = await zeichnen(s, OCR_BREITE, neu);
+        try { seite.zeilen = await w.ocr(gross); seite.ocr = true; ocr = true; } catch { seite.zeilen = text.length ? text : null; }
+        gross.width = gross.height = 0;
         if (seite.zeilen && istTrennblattText(seite.zeilen.map((z) => z.text).join(" "))) seite.trennblatt = true;
-      }
+      } else if (text.length) seite.zeilen = text;
+      seiten.push(seite);
+      await w.seiteFertig?.(i - 1, seite);
     }
     const vorschlag = schnitteVorschlagen(seiten);
+    const gelesen: StapelAnalyse["gelesen"] = ocr ? "ocr" : seiten.some((x) => x.trennblatt) && !seiten.some((x) => x.zeilen?.length) ? "nur-trennblatt" : "text";
     return { seiten, schnitte: schnittListe(vorschlag), weg: [...vorschlag.weg].sort((a, b) => a - b), teile: teileAusSchnitten(n, vorschlag.schnitte.keys(), vorschlag.weg), vorschlag, gelesen };
   } finally { await pdf.destroy?.().catch(() => undefined); }
 }

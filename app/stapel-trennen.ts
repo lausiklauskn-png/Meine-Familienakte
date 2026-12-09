@@ -2,7 +2,8 @@
  *  hineingeben, Ergebnis je Datei merken, gelesenen Text an die Fristen-Lesung weiterreichen (keine zweite Texterkennung). */
 import { loadPdfJs } from "./file-viewer";
 import { pdfLibLaden } from "./stapel";
-import { stapelAnalysieren, stapelZerlegen, teilText, teilVorschlag, type PdfJs, type PdfLib, type StapelAnalyse, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { stapelAnalysieren, stapelZerlegen, teilText, teilVorschlag, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+export { StapelAbgebrochen } from "../lib/stapel-kern/index.ts";
 import { briefkopfAusText } from "./sammel-ablage";
 
 export type { StapelAnalyse };
@@ -10,18 +11,65 @@ export const stapelSchluessel = (f: Pick<File, "name" | "size">) => `${f.name}|$
 const analysen = new Map<string, Promise<StapelAnalyse>>();
 const texte = new Map<string, string>();
 
-/** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. */
+// ---------- Fortsetzen nach Unterbrechung: jede gelesene Seite liegt im Gerätespeicher (IndexedDB), bis der Stapel fertig ist ----------
+const DB = "FamilienakteStapelLesen1", FACH = "seiten";
+function db(): Promise<IDBDatabase | null> {
+  return new Promise((ok) => {
+    try { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(FACH); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); }
+  });
+}
+async function gemerkteSeiten(k: string, n: number): Promise<Array<StapelSeite | undefined>> {
+  const d = await db(); if (!d) return [];
+  try {
+    return await new Promise((ok) => {
+      const t = d.transaction(FACH, "readonly"), f = t.objectStore(FACH), out: Array<StapelSeite | undefined> = [];
+      for (let i = 0; i < n; i++) { const r = f.get(`${k}#${i}`); r.onsuccess = () => { out[i] = r.result as StapelSeite | undefined; }; }
+      t.oncomplete = () => ok(out); t.onerror = () => ok([]);
+    });
+  } finally { d.close(); }
+}
+async function seiteMerken(k: string, i: number, s: StapelSeite) {
+  const d = await db(); if (!d) return;
+  try { await new Promise<void>((ok) => { const t = d.transaction(FACH, "readwrite"); t.objectStore(FACH).put(s, `${k}#${i}`); t.oncomplete = () => ok(); t.onerror = () => ok(); }); } finally { d.close(); }
+}
+/** Nach dem Ablegen: gemerkte Seiten eines Stapels freigeben. */
+export async function stapelVergessen(file: Pick<File, "name" | "size">) {
+  const k = stapelSchluessel(file); const d = await db(); if (!d) return;
+  try { await new Promise<void>((ok) => { const t = d.transaction(FACH, "readwrite"); t.objectStore(FACH).delete(IDBKeyRange.bound(`${k}#`, `${k}#\uffff`)); t.oncomplete = () => ok(); t.onerror = () => ok(); }); } finally { d.close(); }
+}
+/** Wie viele Seiten eines Stapels schon gelesen und gemerkt sind (für „fortsetzen“). */
+export async function stapelGemerkt(file: Pick<File, "name" | "size">, n: number) { return (await gemerkteSeiten(stapelSchluessel(file), n)).filter(Boolean).length; }
+
+const halt = new Set<string>();
+/** „Abbrechen“: das Lesen hält vor der nächsten Seite an; Gelesenes bleibt gemerkt. */
+export function stapelAbbrechen(file: Pick<File, "name" | "size">) { halt.add(stapelSchluessel(file)); }
+
+/** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. Seite für Seite, mit Fortsetzen, Abbrechen und
+ *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
 export function stapelLesen(file: File, fortschritt?: (t: string) => void): Promise<StapelAnalyse> {
   const k = stapelSchluessel(file);
   let p = analysen.get(k);
   if (!p) {
+    halt.delete(k);
     p = (async () => {
       const pdfjs = await loadPdfJs() as unknown as PdfJs;
       const { ocrZeilen } = await import("./wfpdf-kern");
-      const a = await stapelAnalysieren(new Uint8Array(await file.arrayBuffer()), { pdfjs, fortschritt, ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y })) });
-      // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
-      (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
-      return a;
+      const { arbeitDienst } = await import("./arbeit-dienst");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const n = await pdfjs.getDocument({ data: bytes.slice() }).promise.then(async (d) => { const z = d.numPages; await d.destroy?.().catch(() => undefined); return z; }).catch(() => 0);
+      const vorher = n ? await gemerkteSeiten(k, n) : [];
+      await arbeitDienst.start(`Stapel „${file.name}“ wird gelesen`);
+      try {
+        const a = await stapelAnalysieren(bytes, {
+          pdfjs, vorher, abbrechen: () => halt.has(k),
+          seiteFertig: (i, s) => seiteMerken(k, i, s),
+          fortschritt: (t, st) => { fortschritt?.(t); if (st) void arbeitDienst.update(t, st.seite, st.n); },
+          ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y })),
+        });
+        // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
+        (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
+        return a;
+      } finally { halt.delete(k); await arbeitDienst.stop(); }
     })();
     analysen.set(k, p); p.catch(() => analysen.delete(k));
   }
