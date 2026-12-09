@@ -34,7 +34,7 @@ Texterkennung sofort für diese Seite; Leinwände freigegeben), keine Seitengren
 die Akte merkt jede gelesene Seite in IndexedDB `FamilienakteStapelLesen1` (frei nach dem Anlegen, `stapelVergessen`) und hält Android mit `arbeitDienst` wach. Werkzeug: „Ordner wählen …“
 (`[data-stapel-ordner]`, alle PDFs, nach Name), „Alle übrigen übernehmen (n)“ (`[data-stapel-rest]`), „Abbrechen“ (`[data-stapel-abbrechen]`), Einordnen mit Zähler „n bestätigt“ und „nur unsichere“
 (`[data-stapel-nur-unsicher]`: ohne Trennblatt, Datum/Absender fehlt, allgemeiner Bereich, Termin uneinig). UI `stapel-masse` 5 (Ordner 32 PDFs, Stapel 40 Briefe/107 Seiten mit Abbruch bei Seite 43 und Fortsetzen ab 48, alles abgelegt;
-in der CI 12/12), Laufzeit mit Texterkennung `STAPEL_MASSE_OCR=1` (LAUFZEIT_PLATZHALTER).
+in der CI 12/12), Laufzeit mit Texterkennung `STAPEL_MASSE_OCR=1` (gemessen 09.12. am Prüfrechner: 107 gescannte Seiten in 83 s, ≈ 78 s je 100 Seiten, JS-Speicher danach 116 MB; am Tablet nicht gemessen, dort deutlich langsamer).
 Proben `run-stapel-trennen-tests` 9 (Kern, im Bau), UI `stapel-trennen` 12 (erfundene Briefe im Browser als Bild-PDF ohne Textschicht „gescannt“, echte Texterkennung;
 **Messung 09.12.: mit Trennblatt 10/10 Schnitte sicher, 0 falsche, 8/8 Stapel ganz richtig; ohne Trennblatt (Vorschlag) 10/10, 0 falsche, 8/8** – einseitige, zweiseitige ohne Seitenzahl, „Seite x von n“, „- 2 -“,
 Anlage, Rechnung ohne Anrede, gleicher Absender hintereinander; Gegenproben: Einzelbriefe bleiben ganz, Trennblatt auf dem Kopf, leere Rückseiten; ganzer Ablauf 3 Briefe/3 Termine, Zurückholen, Handy 390 und Tablet 2000×1125 ohne Überlauf).
