@@ -9,13 +9,14 @@ import { DatumFeld } from "./datum-feld";
 import { dateiDrucken } from "./drucken";
 import { briefVorschlag, stapelAbbrechen, stapelLesen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
 import { teileAusSchnitten, teilName } from "../lib/stapel-kern/index.ts";
+import { hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
 import { FAMILY_CATEGORIES } from "../lib/family-categories";
 import type { CentralIntakeQueueItem } from "../lib/central-intake";
 import type { DocumentIntakeSource } from "../lib/document-intake";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { fristPruefungVon } from "../lib/fristen-sicher";
 
-export const STAPEL_HILFE = "Stapel prüfen\n• **1 Wählen:** ein PDF vom Scanner (auch mehrere), einen ganzen Ordner (alle PDFs darin, auch 30 und mehr) oder PDFs, die schon im Eingang liegen.\n• **Masse:** gelesen wird jede Seite, Seite für Seite, ohne Grenze. „Abbrechen“ hält an – gelesene Seiten bleiben gemerkt, beim nächsten Mal geht es dort weiter. „Alle übrigen übernehmen“ nimmt bei vielen PDFs den Vorschlag, ohne jedes einzeln anzusehen. Am Handy läuft es mit einer Meldung in der Leiste weiter, auch wenn der Bildschirm ausgeht.\n• **2 Trennen:** Mit **Trennblatt** (sicher): „Trennblatt drucken“, einseitig ausdrucken und beim Scannen zwischen zwei Briefe legen – die Akte erkennt es am QR-Code, schneidet dort und lässt das Blatt weg, auch wenn der Scanner leere Seiten überspringt. **Ohne Trennblatt** liest die Akte jede Seite auf dem Gerät und schlägt Schnitte vor („Seite 1 von 2“, Anrede, Anschrift, Datum, Betreff, Gruß) – das kann irren, bitte prüfen. Ein Tipp zwischen zwei Seiten setzt oder entfernt einen Schnitt.\n• **3 Einordnen:** je Brief ein Vorschlag – Bereich, Titel, Datum, Absender und erkannte Termine mit Textstelle. Alles änderbar; „Stimmt“ je Brief oder „Alle bestätigen“; „nur unsichere“ zeigt, was genauer anzusehen ist (ohne Trennblatt getrennt, Datum oder Absender fehlt, Termin uneinig).\n• **4 Ablegen:** bestätigte Briefe kommen in die Akte, angehakte Termine in den Kalender. Nicht Bestätigtes bleibt im Eingang.\n• Die Original-Datei bleibt unverändert. Am Stapel im Eingang macht „Zurückholen“ das Aufteilen rückgängig. Nichts geht ins Netz.";
+export const STAPEL_HILFE = "Stapel prüfen\n• **1 Wählen:** ein PDF vom Scanner (auch mehrere), einen ganzen Ordner (alle PDFs darin, auch 30 und mehr) oder PDFs, die schon im Eingang liegen.\n• **Masse:** gelesen wird jede Seite, Seite für Seite, ohne Grenze. „Abbrechen“ hält an – gelesene Seiten bleiben gemerkt, beim nächsten Mal geht es dort weiter. „Alle übrigen übernehmen“ nimmt bei vielen PDFs den Vorschlag, ohne jedes einzeln anzusehen. Am Handy läuft es mit einer Meldung in der Leiste weiter, auch wenn der Bildschirm ausgeht.\n• **Im Hintergrund vorbereiten:** Lesen, Texterkennung, Trennen und Vorschläge laufen ohne offenes Fenster weiter – du kannst in der Akte weiterarbeiten. Ist alles bereit, kommt die Meldung „n Briefe bereit zum Prüfen“; „Prüfen“ öffnet hier bei Schritt 2. Abgelegt wird erst nach deiner Bestätigung.\n• **2 Trennen:** Mit **Trennblatt** (sicher): „Trennblatt drucken“, einseitig ausdrucken und beim Scannen zwischen zwei Briefe legen – die Akte erkennt es am QR-Code, schneidet dort und lässt das Blatt weg, auch wenn der Scanner leere Seiten überspringt. **Ohne Trennblatt** liest die Akte jede Seite auf dem Gerät und schlägt Schnitte vor („Seite 1 von 2“, Anrede, Anschrift, Datum, Betreff, Gruß) – das kann irren, bitte prüfen. Ein Tipp zwischen zwei Seiten setzt oder entfernt einen Schnitt.\n• **3 Einordnen:** je Brief ein Vorschlag – Bereich, Titel, Datum, Absender und erkannte Termine mit Textstelle. Alles änderbar; „Stimmt“ je Brief oder „Alle bestätigen“; „nur unsichere“ zeigt, was genauer anzusehen ist (ohne Trennblatt getrennt, Datum oder Absender fehlt, Termin uneinig).\n• **4 Ablegen:** bestätigte Briefe kommen in die Akte, angehakte Termine in den Kalender. Nicht Bestätigtes bleibt im Eingang.\n• Die Original-Datei bleibt unverändert. Am Stapel im Eingang macht „Zurückholen“ das Aufteilen rückgängig. Nichts geht ins Netz.";
 
 export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source: DocumentIntakeSource };
 export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string };
@@ -39,8 +40,12 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   fristen: (bestaetigen: Array<{ id: string; datum: string }>, verwerfen: string[]) => Promise<number>;
   onDokument: (docId: string) => void; onFristen: () => void; onClose: () => void;
 }) {
-  const [schritt, setSchritt] = useState(0);
-  const [gewaehlt, setGewaehlt] = useState<StapelQuelle[]>([]);
+  // Was „Im Hintergrund vorbereiten“ gelesen hat (oder noch liest), übernimmt das Werkzeug beim Öffnen und beginnt bei Schritt 2.
+  const [vomHintergrund] = useState(() => hintergrundUebernehmen());
+  const [schritt, setSchritt] = useState(vomHintergrund ? 1 : 0);
+  const [gewaehlt, setGewaehlt] = useState<StapelQuelle[]>(vomHintergrund?.quellen || []);
+  const [imHg, setImHg] = useState(() => hintergrundStand()?.laeuft ? hintergrundStand()!.text || "wird gelesen …" : "");
+  useEffect(() => hintergrundHoeren((j) => setImHg(j?.laeuft ? j.text || "wird gelesen …" : "")), []);
   const eingangPdfs = useMemo(() => queue.filter((i) => !erledigt(i) && !i.stapelTeil && istPdf(i.file) && i.status !== "Analyse läuft"), [queue]);
   const dateiRef = useRef<HTMLInputElement>(null);
   const ordnerRef = useRef<HTMLInputElement>(null);
@@ -66,6 +71,18 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
 
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !arbeit) onClose(); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose, arbeit]);
+
+  /** Dateien holen, Lesen im Hintergrund starten, Fenster zu – weiterarbeiten; die Meldung „n Briefe bereit zum Prüfen“ öffnet wieder hier. */
+  const imHintergrund = async () => {
+    setArbeit("Stapel werden geholt …");
+    try {
+      const quellen: StapelQuelle[] = [];
+      for (const g of gewaehlt) quellen.push(g.file ? g : { ...g, file: await dateiVon(g.itemId!) });
+      if (!hintergrundStarten(quellen)) { setHinweis("Es wird schon ein Stapel im Hintergrund vorbereitet – bitte warten, bis die Meldung kommt."); return; }
+      onClose();
+    } catch (e) { setHinweis(e instanceof Error ? e.message : "Die Stapel ließen sich nicht holen."); }
+    finally { setArbeit(""); }
+  };
 
   // ---------- 2 Trennen: aktuellen Stapel lesen ----------
   const aktuell = gewaehlt[k];
@@ -210,10 +227,11 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         {eingangPdfs.length > 0 && <><h3 className="stapel-zwischen">Aus dem Eingang</h3>
           <ul className="stapel-liste">{eingangPdfs.map((i) => { const key = `e|${i.id}`; const an = gewaehlt.some((g) => g.key === key);
             return <li key={i.id}><label className="check-row"><input type="checkbox" checked={an} onChange={() => setGewaehlt((alt) => an ? alt.filter((g) => g.key !== key) : [...alt, { key, name: i.file.name, itemId: i.id, source: i.source }])} data-stapel-eingang={i.id}/><span className="stapel-zeile-text">{i.analysis?.title || i.file.name}</span></label></li>; })}</ul></>}
+        {imHg && <p className="stapel-stand" role="status" data-stapel-im-hintergrund><RefreshCw size={15} className="spin" aria-hidden="true"/> Im Hintergrund: {imHg} – die Meldung kommt, wenn alles bereit ist.</p>}
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {gewaehlt.filter((g) => g.file).length > 0 && <><h3 className="stapel-zwischen">Gewählt ({gewaehlt.filter((g) => g.file).length}){gewaehlt.filter((g) => g.file).length > 8 && <button type="button" className="text-link" onClick={() => setAlleZeigen((v) => !v)}>{alleZeigen ? " weniger zeigen" : " alle zeigen"}</button>}</h3><ul className="stapel-liste">{gewaehlt.filter((g) => g.file).slice(0, alleZeigen ? undefined : 8).map((g) => <li key={g.key}><label className="check-row"><input type="checkbox" checked onChange={() => setGewaehlt((alt) => alt.filter((x) => x.key !== g.key))}/><span className="stapel-zeile-text">{g.name}</span></label></li>)}</ul></>}
         {!bereit && <p className="form-error">Zuerst einen Speicherort (Tresor) verbinden.</p>}
-        <div className="modal-actions"><button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
+        <div className="modal-actions"><button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title="Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung." data-stapel-hintergrund>Im Hintergrund vorbereiten</button><button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
       </section>}
 
       {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">

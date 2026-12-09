@@ -105,6 +105,38 @@ try {
     const e = await page.locator("[data-stapel-ergebnis]").innerText();
     return soll(new RegExp(`^${STAPEL_BRIEFE} Briefe abgelegt, [1-9]\\d* Termine eingetragen`).test(e), e) && e;
   });
+  // Klaus 09.12. (über die Hauptsitzung): nach dem Start per Tipp läuft alles bis zur ersten Bestätigung im Hintergrund weiter,
+  // das Fenster ist zu, am Ende kommt „n Briefe bereit zum Prüfen“ – „Prüfen“ öffnet sofort bei Schritt 2 (nichts wird neu gelesen).
+  const hg = (() => { const roh = stapel([3, 7, 1, 9], { mitTrennblatt: false }); let nr = 100; return { ...roh, seiten: roh.seiten.map((s) => s.zeilen ? eigen({ seiten: [s] }, nr++).seiten[0] : s) }; })();
+  await step("Im Hintergrund vorbereiten: Fenster zu, Meldung „4 Briefe bereit zum Prüfen“, „Prüfen“ öffnet bei Schritt 2", async () => {
+    await page.click("[data-stapel-fertig]").catch(() => undefined);
+    await page.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
+    await werkzeug(page);
+    await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Hintergrund.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, hg.seiten), "base64") }]);
+    await page.click("[data-stapel-hintergrund]");
+    await page.waitForSelector("[data-stapel-pruefen]", { state: "detached", timeout: 30000 });
+    const knopf = page.locator('[data-meldung-knopf="familienakte:stapel-pruefen-oeffnen"]');
+    await knopf.waitFor({ timeout: 300000 });
+    const meldung = await knopf.locator("xpath=..").innerText();
+    const t0 = Date.now(); await knopf.click();
+    await page.waitForSelector('[data-stapel-schritt="trennen"] [data-stapel-art]', { timeout: 5000 });
+    const art = await page.locator("[data-stapel-art]").innerText(); const ms = Date.now() - t0;
+    soll(/4 Briefe bereit zum Prüfen/.test(meldung) && /4 Briefe/.test(art) && ms < 5000, { meldung, art, ms });
+    await page.click("[data-stapel-schliessen]");
+    return `${meldung.replace(/\s+/g, " ").trim()} → „Prüfen“ → ${art} nach ${ms} ms`;
+  });
+  await step("Gegenprobe: läuft noch etwas im Hintergrund, zeigt das Werkzeug den Stand und startet keinen zweiten Auftrag", async () => {
+    await werkzeug(page);
+    await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Hintergrund 2.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, st.seiten), "base64") }]);
+    await page.click("[data-stapel-hintergrund]");
+    await page.waitForSelector("[data-stapel-pruefen]", { state: "detached", timeout: 30000 });
+    await werkzeug(page);
+    const stand = await page.locator("[data-stapel-im-hintergrund]").innerText({ timeout: 10000 }).catch(() => "");
+    const gesperrt = await page.locator("[data-stapel-hintergrund]").isDisabled();
+    await page.click("[data-stapel-schliessen]");
+    await page.locator('[data-meldung-knopf="familienakte:stapel-pruefen-oeffnen"]').waitFor({ timeout: 600000 });
+    return soll(/Im Hintergrund/.test(stand) && gesperrt, { stand, gesperrt }) && stand.replace(/\s+/g, " ").trim();
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 
   if (process.env.STAPEL_MASSE_OCR) {

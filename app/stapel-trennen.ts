@@ -41,6 +41,9 @@ export async function stapelVergessen(file: Pick<File, "name" | "size">) {
 export async function stapelGemerkt(file: Pick<File, "name" | "size">, n: number) { return (await gemerkteSeiten(stapelSchluessel(file), n)).filter(Boolean).length; }
 
 const halt = new Set<string>();
+type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number }) => void;
+const zuhoerer = new Map<string, Set<Hoerer>>();
+const letzterStand = new Map<string, [string, { seite: number; n: number; briefe: number } | undefined]>();
 /** „Abbrechen“: das Lesen hält vor der nächsten Seite an; Gelesenes bleibt gemerkt. */
 export function stapelAbbrechen(file: Pick<File, "name" | "size">) { halt.add(stapelSchluessel(file)); }
 
@@ -48,8 +51,12 @@ export function stapelAbbrechen(file: Pick<File, "name" | "size">) { halt.add(st
  *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
 export function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number }) => void, o: { signal?: AbortSignal } = {}): Promise<StapelAnalyse> {
   const k = stapelSchluessel(file);
+  // Mehrere Zuhörer je Stapel (Hintergrund und offenes Werkzeug zugleich); wer später dazukommt, sieht gleich den letzten Stand.
+  let h = zuhoerer.get(k); if (!h) { h = new Set(); zuhoerer.set(k, h); }
+  if (fortschritt) { h.add(fortschritt); const l = letzterStand.get(k); if (l) fortschritt(l[0], l[1]); }
   let p = analysen.get(k);
   if (!p) {
+    const alle = h;
     halt.delete(k);
     p = (async () => {
       const pdfjs = await loadPdfJs() as unknown as PdfJs;
@@ -63,13 +70,13 @@ export function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seit
         const a = await stapelAnalysieren(bytes, {
           pdfjs, vorher, abbrechen: () => halt.has(k), signal: o.signal,
           seiteFertig: (i, s) => seiteMerken(k, i, s),
-          fortschritt: (t, st) => { fortschritt?.(t, st); if (st) void arbeitDienst.update(t, st.seite, st.n); },
+          fortschritt: (t, st) => { letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
           ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y })),
         });
         // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
         (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
         return a;
-      } finally { halt.delete(k); await arbeitDienst.stop(); }
+      } finally { halt.delete(k); letzterStand.delete(k); zuhoerer.delete(k); await arbeitDienst.stop(); }
     })();
     analysen.set(k, p); p.catch(() => analysen.delete(k));
   }
