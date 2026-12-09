@@ -92,6 +92,13 @@ export type CentralIntakeQueueItem = {
   ordnerDatei?: string | null;
   /** S4 (07.12.2026): Fristen bei Ankunft gelesen – angelegte „erkannte“ Fristen und nicht lesbare Teile („Frist nicht prüfbar“). */
   fristLesung?: { ids: string[]; /** Tag je id (gleiche Reihenfolge) */ tage: string[]; nichtPruefbar: string[]; am: string };
+  /** Stapel trennen (Bausitzung L, 09.12.2026): Prüfung eines PDFs mit mehreren Seiten; ab 2 Briefen bietet der Eingang „Aufteilen“ an.
+   *  sicher = mit Trennblatt; gelassen = „Als ein Dokument lassen“ gewählt. */
+  stapel?: { seiten: number; briefe: number; sicher: boolean; am: string; gelassen?: boolean };
+  /** In Briefe aufgeteilt: das Original bleibt als „Nicht übernommen“ stehen, bis es aufgeräumt wird; „Zurückholen“ macht das Aufteilen rückgängig. */
+  aufgeteilt?: { teile: string[]; am: string; vorher: CentralIntakeStatus };
+  /** Ein Brief aus einem aufgeteilten Stapel. */
+  stapelTeil?: { vonId: string; nr: number; anzahl: number; name: string };
 };
 
 type FileLike = Pick<File, "name" | "size" | "type">;

@@ -56,8 +56,9 @@ import { askConfirm } from "./page-dialogs";
 import { festerBackupOrdner, SPEICHER_HINWEIS, sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, zielAnzeige, type Sicherungsziel } from "./sicherungsziel";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { briefkopfAusText, heuteOrt, quelleName, sammelDaten, sammelLage } from "./sammel-ablage";
-import { erkanntStand, FRIST_ART_NAME, FRIST_WEG_NAME, fristArtFuer, fristenLesen, fristenOhneBlick, fristPruefung, fristVorlauf, fristTitel, type FristBefund, type FristPruefung } from "@/lib/fristen-sicher";
+import { erkanntStand, FRIST_ART_NAME, FRIST_WEG_NAME, fristArtFuer, fristenLesen, fristenOhneBlick, fristPruefung, fristPruefungVon, fristVorlauf, fristTitel, type FristBefund, type FristPruefung } from "@/lib/fristen-sicher";
 import { ErkanntMarke, fristBestaetigenOeffnen, FristenBestaetigen } from "./fristen-bestaetigen";
+import { fristBestaetigen } from "./local-vault";
 import { ankunftLesen, ankunftVerbinden, eingangAufFristenLesen } from "./fristen-ankunft";
 import { postfachAufFristenLesen, postfachHeuteGeprueft } from "./postfach-fristen";
 import { mailGeraet } from "./claude-mail";
@@ -196,6 +197,8 @@ import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_ARE
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
 import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
+// Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
+const StapelPruefen = lazy(() => import("./stapel-pruefen").then((m) => ({ default: m.StapelPruefen })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
 import { runDocumentScanSelfTests, type DocumentScanPdfFile } from "@/lib/document-scan";
 import { briefTitel, briefAngaben, briefZeile, gleicheNummer, vorgangVon, nummernAusText, nummernText, type BriefAngaben, type BriefkopfRoh } from "@/lib/briefkopf-titel";
@@ -992,7 +995,9 @@ function HealthPortalContent() {
     const n = zusatz.size + anAlten.size;
     return { rest, zusatz, meldung: n ? `Sortierung aus dem Datei-Organizer erkannt: ${n} ${n === 1 ? "Eingang hat" : "Eingänge haben"} jetzt einen Vorschlag.` : ORGANIZER_INDEX_ALLEIN };
   };
-  const queueCentralIntakeFiles = async (eingegeben: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>) => {
+  const queueCentralIntakeFiles = async (eingegeben: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>,
+    /** Stapel prüfen: Teile liegen im Arbeitsspeicher (nicht im Eingangsordner), tragen ihre Herkunft und melden ihre Kennungen. */
+    teil?: { extra: Map<File, Partial<CentralIntakeQueueItem>>; ids: (ids: Map<File, string>) => void }) => {
     if (!eingegeben.length) return false;
     const sortierung = await organizerSortierungAnwenden(eingegeben);
     // Brief 2026-12-08 Punkt 3: dieselbe Datei (Name und Größe) kommt nicht ein zweites Mal in den Eingang.
@@ -1008,8 +1013,9 @@ function HealthPortalContent() {
     // 2.28.65 (Cloud-Ordner): Herkunft und „neue Fassung“ stehen an der Karte; die Datei liegt als Kopie im Arbeitsspeicher.
     for (const [file, z] of zusatz || []) { metadata.vorschlaege.set(file, z.vorschlag); metadata.hinweise.set(file, z.hinweis); }
     // Stufe E: Dateien aus dem Eingangsordner bleiben dort und werden bei Bedarf gelesen – keine zweite Kopie im Arbeitsspeicher.
-    const ordnerDatei = source === "local-inbox" ? (file: File) => file.name : () => null;
-    const placeholders: CentralIntakeQueueItem[] = files.map((file) => ({ id: crypto.randomUUID(), file, source, status: "Analyse läuft", selected: false, addedAt: new Date().toISOString(), analysis: null, error: null, parentQueueId, ordnerDatei: ordnerDatei(file), uebergabeVorschlag: metadata.vorschlaege.get(file), uebergabeHinweis: metadata.hinweise.get(file), ...(fertigMap.get(file) ? { organizerFertig: fertigMap.get(file) } : {}) }));
+    const ordnerDatei = source === "local-inbox" && !teil ? (file: File) => file.name : () => null;
+    const placeholders: CentralIntakeQueueItem[] = files.map((file) => ({ id: crypto.randomUUID(), file, source, status: "Analyse läuft", selected: false, addedAt: new Date().toISOString(), analysis: null, error: null, parentQueueId, ordnerDatei: ordnerDatei(file), uebergabeVorschlag: metadata.vorschlaege.get(file), uebergabeHinweis: metadata.hinweise.get(file), ...(fertigMap.get(file) ? { organizerFertig: fertigMap.get(file) } : {}), ...(teil?.extra.get(file) || {}) }));
+    teil?.ids(new Map(placeholders.map((p) => [p.file as File, p.id])));
     placeholders.forEach((item) => intakeAnalyses.current.add(item.id));
     // Erst die bestätigte Transaktion darf den Stapel freigeben; Analyse darf später fertig werden.
     if (!await setCentralIntakeQueue((current) => [...placeholders, ...current], stapelIds)) return false;
@@ -1173,15 +1179,17 @@ function HealthPortalContent() {
     reportActivity({ kind: "info", text: `${ids.length} Eingang${ids.length === 1 ? " wurde" : "sfälle wurden"} als „${status}“ vorgemerkt. Es wurde keine Datei gespeichert oder gelöscht.` });
   };
   // Sammelbestätigung (2.28.39, Punkt 6): angehakte Eingänge nacheinander ablegen – dieselben Felder wie im Prüfdialog.
-  const sammelAblegen = async (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void, ki?: Map<string, KiAblage>) => {
-    if (!vaultHandle) { go("security"); return { abgelegt: 0, fehler: ["Bitte zuerst einen Speicherort verbinden."], abgelegtIds: [] as string[] }; }
+  const sammelAblegen = async (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void, ki?: Map<string, KiAblage>,
+    /** Stapel prüfen: je Brief bestätigte Angaben (Bereich, Titel, Datum, Absender) – gehen vor den Vorschlag des Kerns. */
+    vorgaben?: Map<string, { bereich: string; titel: string; datum: string | null; absender: string }>) => {
+    if (!vaultHandle) { go("security"); return { abgelegt: 0, fehler: ["Bitte zuerst einen Speicherort verbinden."], abgelegtIds: [] as string[], docIds: {} as Record<string, string> }; }
     const fehler: string[] = []; const neu: LocalDocument[] = []; const gespeichertAls = new Map<string, string>();
     const kiVorgaenge = new Map<string, string[]>(); const kiOrgs = new Map<string, string>();
     let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0;
     for (const id of ids) {
       const queued = centralIntakeQueue.find((entry) => entry.id === id);
       const name = queued?.analysis ? queued.analysis.title : queued?.file.name || id;
-      if (!queued?.analysis || !sammelLage(queued, aktuelleGrenze().bytes).ablegbar) { fehler.push(`„${name}“: bitte einzeln prüfen (✎).`); continue; }
+      if (!queued?.analysis || (!sammelLage(queued, aktuelleGrenze().bytes).ablegbar && !(vorgaben?.has(id) && queued.status !== "Übernommen" && queued.status !== "Nicht übernommen" && queued.file.size <= aktuelleGrenze().bytes))) { fehler.push(`„${name}“: bitte einzeln prüfen (✎).`); continue; }
       try {
         const file = await eingangDatei(queued);
         const text = queued.analysis.contentHint?.trim() ? queued.analysis.contentHint : await dokumentTextLesen(file);
@@ -1190,6 +1198,12 @@ function HealthPortalContent() {
           : await briefkopfAusText(text);
         const daten = sammelDaten({ item: queued, text, briefTitel: kopf.titel, brief: kopf.brief, fristAnlegen: fristIds.includes(id), documents: [...localDocuments, ...neu, ...documents], records: familyRecords });
         const kiA = ki?.get(id);
+        const vg = vorgaben?.get(id);
+        if (vg) {
+          daten.titel = vg.titel.trim() || daten.titel; daten.documentDate = vg.datum || daten.documentDate;
+          // Bereich wie „Bereich ändern“ im Eingang: der Lebensbereich steht in der Notiz („FaWoGa: …“).
+          daten.notes = [`FaWoGa: ${vg.bereich}`, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen|^Absender: /.test(t)), vg.absender.trim() ? `Absender: ${vg.absender.trim()}` : "", "Stapel prüfen: bestätigt"].filter(Boolean).join(" · ");
+        }
         // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
         if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t))].join(" · "); // S4 (07.12.2026): Fristen der KI/des Organizers gelten erst nach Bestätigung – gegengelesen, mit Textstelle und Vorlauf, früherer Tag.
           daten.fristen = fristenOhneBlick(text, kiA.fristen, kiA.quelle === "Datei-Organizer" ? "organizer" : "ki", daten.titel || queued.file.name, { heute: heuteOrt(), jetzt: new Date().toISOString() }).map((f) => ({ recordType: "deadline" as const, ...f })); }
@@ -1224,9 +1238,56 @@ function HealthPortalContent() {
     }
     if (abgelegt) await refreshLocal(vaultHandle);
     setNotice({ kind: fehler.length ? (abgelegt ? "info" : "error") : "success", issue: "eingang-pruefung", text: `${abgelegt ? `Gespeichert ✓ ${abgelegt} ${abgelegt === 1 ? "Dokument liegt" : "Dokumente liegen"} im Tresor.${fristen ? ` ${fristen} ${fristen === 1 ? "Frist wurde" : "Fristen wurden"} mit dem Dokument verknüpft angelegt${zuBestaetigen ? ` – ${zuBestaetigen} davon „erkannt – bitte bestätigen“ unter „Fristen“` : ""}.` : ""}` : "Nichts abgelegt."}${fehler.length ? ` ${fehler.length} nicht abgelegt – bitte einzeln prüfen.` : ""} Originaldateien wurden nicht verschoben oder gelöscht.` });
-    return { abgelegt, fehler, abgelegtIds: [...gespeichertAls.keys()] };
+    return { abgelegt, fehler, abgelegtIds: [...gespeichertAls.keys()], docIds: Object.fromEntries(gespeichertAls) as Record<string, string> };
   };
   sammelAblegenRef.current = sammelAblegen;
+  // ---------- Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): nur Anschluss an die vorhandenen Wege des Eingangs ----------
+  const [stapelPruefenAuf, setStapelPruefenAuf] = useState(false);
+  /** Erkannte, noch nicht bestätigte Fristen eines Eingangs in den Papierkorb (sonst stünde dieselbe Frist nach dem Aufteilen doppelt da). */
+  const erkannteFristenWeg = async (item: CentralIntakeQueueItem | undefined) => {
+    if (!vaultHandle || !item?.fristLesung?.ids.length) return 0;
+    let n = 0;
+    for (const id of item.fristLesung.ids) {
+      const r = familyRecords.find((x) => x.id === id);
+      if (!r || r.status === "archiviert" || fristPruefungVon(r.data)?.stand !== "erkannt") continue;
+      try { await deleteLocalScheduleRecord(vaultHandle, id); n++; } catch { /* bleibt zur Bestätigung stehen */ }
+    }
+    if (n) await refreshLocal(vaultHandle);
+    return n;
+  };
+  const stapelEinreihen = async (q: { name: string; itemId?: string; source: DocumentIntakeSource }, dateien: File[], aufgeteilt: boolean) => {
+    let ids = new Map<File, string>();
+    const extra = new Map(dateien.map((f, i): [File, Partial<CentralIntakeQueueItem>] => [f, aufgeteilt ? { stapelTeil: { vonId: q.itemId || "", nr: i + 1, anzahl: dateien.length, name: q.name } } : {}]));
+    if (!await queueCentralIntakeFiles(dateien, q.source, null, [], undefined, { extra, ids: (m) => { ids = m; } })) throw new Error("Die Briefe konnten nicht in den Eingang gelegt werden.");
+    const neu = dateien.map((f) => ids.get(f)).filter((x): x is string => !!x);
+    if (aufgeteilt && q.itemId) {
+      const original = centralIntakeQueue.find((i) => i.id === q.itemId);
+      await setCentralIntakeQueue((current) => current.map((i) => i.id === q.itemId ? { ...i, status: "Nicht übernommen", selected: false, aufgeteilt: { teile: neu, am: new Date().toISOString(), vorher: i.status } } : i));
+      await erkannteFristenWeg(original);
+    }
+    return neu;
+  };
+  /** „Zurückholen“ am aufgeteilten Stapel: noch nicht abgelegte Briefe gehen aus dem Eingang, der Stapel wartet wieder als ein Eingang. */
+  const stapelZurueckholen = async (id: string) => {
+    const original = centralIntakeQueue.find((i) => i.id === id); if (!original?.aufgeteilt) return;
+    const teile = centralIntakeQueue.filter((i) => i.stapelTeil?.vonId === id);
+    const abgelegt = teile.filter((i) => i.status === "Übernommen");
+    if (!await askConfirm(`Aufteilen von „${original.file.name}“ zurücknehmen?\n\n${teile.length - abgelegt.length} ${teile.length - abgelegt.length === 1 ? "Brief geht" : "Briefe gehen"} aus dem Eingang; der Stapel wartet wieder als ein Eingang.${abgelegt.length ? ` ${abgelegt.length} schon ${abgelegt.length === 1 ? "abgelegter Brief bleibt" : "abgelegte Briefe bleiben"} in der Akte.` : ""}`)) return;
+    for (const t of teile) if (t.status !== "Übernommen") await erkannteFristenWeg(t);
+    const weg = new Set(teile.filter((i) => i.status !== "Übernommen").map((i) => i.id));
+    if (await setCentralIntakeQueue((current) => current.filter((i) => !weg.has(i.id)).map((i) => i.id === id ? { ...i, status: original.aufgeteilt!.vorher === "Nicht übernommen" ? "Prüfung erforderlich" : original.aufgeteilt!.vorher, aufgeteilt: undefined, fristLesung: undefined } : i)))
+      reportActivity({ kind: "success", text: `Zurückgeholt ✓ „${original.file.name}“ wartet wieder als ein Eingang.` });
+  };
+  const stapelTermine = async (an: Array<{ id: string; datum: string }>, aus: string[]) => {
+    if (!vaultHandle) return 0;
+    let n = 0;
+    for (const t of an) { try { await fristBestaetigen(vaultHandle, t.id, t.datum, Boolean(kalenderEinstLesen())); n++; } catch { /* bleibt „erkannt – bitte bestätigen“ */ } }
+    for (const id of aus) { try { await deleteLocalScheduleRecord(vaultHandle, id); } catch { /* bleibt stehen */ } }
+    await refreshLocal(vaultHandle);
+    return n;
+  };
+  // Text eines Briefs: zuerst der schon gelesene Text des Stapels (der Hinweis des Eingangs ist bei Scans nur ein kurzer Platzhalter).
+  const stapelText = async (id: string) => { const q = centralIntakeQueue.find((i) => i.id === id); if (!q) return ""; const file = await eingangDatei(q); const gelesen = await import("./stapel-trennen").then((m) => m.stapelText(file)).catch(() => null); return gelesen || (q.analysis?.contentHint?.trim() ? q.analysis.contentHint : await dokumentTextLesen(file)); };
   // „Alles übernehmen“ der großen KI: Absender als Organisation (vorhandene gleichen Namens, sonst neu), betrifft nur an vorhandene
   // Personen gleichen Namens (keine Person wird geraten oder angelegt).
   const kiVerknuepfen = async (docId: string, a: KiAblage, orgs: Map<string, string>): Promise<string[]> => {
@@ -2232,8 +2293,15 @@ function HealthPortalContent() {
           onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
           onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
+          onStapelPruefen={() => setStapelPruefenAuf(true)} onStapelZurueck={(id) => void stapelZurueckholen(id)}
           onGo={(id, targetId) => go(id, targetId)}
-        /></Suspense>{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
+        /></Suspense>{stapelPruefenAuf && <Suspense fallback={null}><StapelPruefen queue={centralIntakeQueue} records={familyRecords} bereit={!!vaultHandle}
+          dateiVon={(id) => { const q = centralIntakeQueue.find((i) => i.id === id); return q ? eingangDatei(q) : Promise.reject(new Error("Der Eingang ist nicht mehr da.")); }}
+          textVon={stapelText} einreihen={stapelEinreihen}
+          ablegen={async (ids, vorgaben, fortschritt) => { const r = await sammelAblegen(ids, [], fortschritt, undefined, vorgaben); return { docIds: r.docIds, fehler: r.fehler }; }}
+          fristen={stapelTermine}
+          onDokument={(docId) => { setStapelPruefenAuf(false); go("documents", docId); }} onFristen={() => { setStapelPruefenAuf(false); go("reminders"); }}
+          onClose={() => setStapelPruefenAuf(false)}/></Suspense>}{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.status !== "Übernommen" && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint, datei: item.file instanceof File ? item.file : undefined }))}
           profil={maskeProfil} onClose={() => setKiSortIds(null)}
           onAblegen={(ablage, vorschlaege) => { void (async () => {
@@ -5394,7 +5462,8 @@ async function dokumentTextLesen(file: File, ocrLaeuft: (an: boolean) => void = 
     ocrLaeuft(true);
     try {
       const { dokumentText, dokumentTextOcr } = await import("./ki-auftrag-dialog");
-      if (istPdf) value = await dokumentText(file).catch(() => "");
+      // Stapel prüfen: Teile und schon gelesene Stapel bringen ihren Text mit – keine zweite Texterkennung.
+      if (istPdf) value = (await import("./stapel-trennen").then((m) => m.stapelText(file)).catch(() => null)) || await dokumentText(file).catch(() => "");
       if (!value.trim() || value.trim().length < 20) value = await dokumentTextOcr(file).catch(() => value);
     } finally { ocrLaeuft(false); }
   }
