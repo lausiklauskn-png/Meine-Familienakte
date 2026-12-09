@@ -16,10 +16,10 @@ try {
     const konto = { id: "11111111-1111-4111-8111-111111111111", email: "nutzer@beispiel.invalid", provider: "telekom" };
     const tag = (n) => Date.now() - n * 86400000;
     const kopf = [
-      { uid: 7, subject: "Ihr Reparaturauftrag Waschmaschine", from: "Reparaturdienst Schraubenglück <service@beispiel.invalid>", messageId: "<r7@beispiel.invalid>", date: tag(2) },
+      { uid: 7, subject: "Ihr Reparaturauftrag Trockner", from: "Kundendienst Federleicht <service@beispiel.invalid>", messageId: "<r7@beispiel.invalid>", date: tag(2) },
       { uid: 8, subject: "Rabattwoche", from: "Laden <werbung@beispiel.invalid>", messageId: "<r8@beispiel.invalid>", date: tag(1) },
     ];
-    const eml = "From: Reparaturdienst Schraubenglück <service@beispiel.invalid>\r\nTo: nutzer@beispiel.invalid\r\nSubject: Ihr Reparaturauftrag Waschmaschine\r\nMessage-ID: <r7@beispiel.invalid>\r\nDate: Mon, 07 Dec 2026 09:00:00 +0100\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nTermin am Donnerstag.\r\n";
+    const eml = "From: Kundendienst Federleicht <service@beispiel.invalid>\r\nTo: nutzer@beispiel.invalid\r\nSubject: Ihr Reparaturauftrag Trockner\r\nMessage-ID: <r7@beispiel.invalid>\r\nDate: Mon, 07 Dec 2026 09:00:00 +0100\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nTermin am Donnerstag.\r\n";
     window.Capacitor.Plugins.ProMail = {
       async accounts() { return { items: [konto] }; },
       async folders() { return { items: [{ path: "INBOX", name: "INBOX", specialUse: "", total: 2 }] }; },
@@ -38,20 +38,20 @@ try {
   await vaultFixture(page);
   await page.evaluate(async () => {
     const f = window.__vaultFixture; const h = await f.browserVault();
-    const org = await f.createLocalFamilyRecord(h, { recordType: "organisation", data: { name: "Reparaturdienst Schraubenglück (erfunden)", contactType: "Kundendienst" }, source: "Probe" });
-    const fall = await f.createLocalFamilyRecord(h, { recordType: "case", data: { title: "Waschmaschine Garantiefall", caseType: "Reparatur / Garantie" }, source: "Probe" });
+    const org = await f.createLocalFamilyRecord(h, { recordType: "organisation", data: { name: "Kundendienst Federleicht (erfunden)", contactType: "Kundendienst" }, source: "Probe" });
+    const fall = await f.createLocalFamilyRecord(h, { recordType: "case", data: { title: "Trockner Garantiefall", caseType: "Reparatur / Garantie" }, source: "Probe" });
     await f.createLocalFamilyRecord(h, { recordType: "case", data: { title: "Umzug Wolkenhain", caseType: "Umzug" }, source: "Probe" });
     await f.createLocalFamilyRelation(h, { fromType: "case", fromId: fall.id, toType: "organisation", toId: org.id, relationType: "Gegenseite", source: "Probe", notes: null });
   });
   await page.reload({ waitUntil: "networkidle" }); await ready(page);
   const eingang = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { try { const q = r.result.transaction("eingang").objectStore("eingang").getAll(); q.onsuccess = () => ok(q.result.map((x) => ({ name: x.file?.name || x.name, v: x.uebergabeVorschlag || x.v || null }))); q.onerror = () => ok([]); } catch { ok([]); } }; r.onerror = () => ok([]); }));
   await menuEintrag(page, "Vorgänge"); await page.locator("#cockpit-cases").waitFor();
-  const zeile = page.locator("[data-vorgang-zeile]").filter({ hasText: "Waschmaschine" }).first();
+  const zeile = page.locator("[data-vorgang-zeile]").filter({ hasText: "Trockner Garantiefall" }).first();
   const fallId = await zeile.getAttribute("data-vorgang-zeile");
   const fallTitel = (await zeile.locator("strong").first().innerText()).trim();
   await zeile.locator("[data-cockpit-eintrag]").click(); await page.locator("[data-vorgang-werkzeuge]").waitFor();
 
-  await step("Passende Mails: Mail des Reparaturdienstes gefunden (Absender), Werbung nicht (Gegenprobe)", async () => {
+  await step("Passende Mails: Mail des Kundendienstes gefunden (Absender), Werbung nicht (Gegenprobe)", async () => {
     await page.locator('[data-vorgang-werkzeug="mails"]').click(); await page.locator("[data-vorgang-mails]").waitFor();
     await page.locator("[data-vorgang-mail], [data-vorgang-mails-leer], [data-vorgang-mails-hinweis]").first().waitFor();
     const uids = await page.locator("[data-vorgang-mail]").evaluateAll((els) => els.map((e) => e.getAttribute("data-vorgang-mail")));
@@ -81,15 +81,16 @@ try {
   });
 
   await step("Annahme aus dem Postfach: „Zu welchem Vorgang?“ mit Vorschlag aus dem Absender; Antwort erst nach der Wahl (Gegenprobe)", async () => {
-    await page.evaluate(() => { location.hash = "inbox"; }); await page.waitForTimeout(500);
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    await page.evaluate(() => { location.hash = "inbox"; });
     const karte = page.locator("[data-email-wege]");
     await karte.locator('[data-wahl="mail-rein-eigen"]').click();
     await karte.locator("[data-postfach-oeffnen]").click(); await page.locator("[data-postfach]").waitFor();
     await page.waitForFunction(() => document.querySelector("[data-postfach-frame]")?.contentWindow?.__akte);
     const rahmen = page.frames().find((f) => /apps\/pb-mail\//.test(f.url()));
     await rahmen.evaluate(() => {
-      const herkunft = { art: "mail", konto: "11111111-1111-4111-8111-111111111111", ordner: "INBOX", validity: "123", uid: 9, messageId: "<r9@beispiel.invalid>", von: "Reparaturdienst Schraubenglück <service@beispiel.invalid>", betreff: "Rechnung Pumpe", datum: "2026-12-08T08:00:00Z" };
-      window.parent.postMessage({ typ: "akte-ablegen", id: "paket-g", quelle: "private-brain", dateien: [{ datei: new File(["Rechnung Pumpe 89 Euro"], "Rechnung-Pumpe.txt", { type: "text/plain" }), bereich: "", titel: "Rechnung Pumpe", datum: "2026-12-08", absender: "Reparaturdienst Schraubenglück", text: "Rechnung Pumpe 89 Euro", notiz: "", herkunft }] }, location.origin);
+      const herkunft = { art: "mail", konto: "11111111-1111-4111-8111-111111111111", ordner: "INBOX", validity: "123", uid: 9, messageId: "<r9@beispiel.invalid>", von: "Kundendienst Federleicht <service@beispiel.invalid>", betreff: "Rechnung Pumpe", datum: "2026-12-08T08:00:00Z" };
+      window.parent.postMessage({ typ: "akte-ablegen", id: "paket-g", quelle: "private-brain", dateien: [{ datei: new File(["Rechnung Pumpe 89 Euro"], "Rechnung-Pumpe.txt", { type: "text/plain" }), bereich: "", titel: "Rechnung Pumpe", datum: "2026-12-08", absender: "Kundendienst Federleicht", text: "Rechnung Pumpe 89 Euro", notiz: "", herkunft }] }, location.origin);
     });
     await page.locator("[data-postfach-vorgang]").waitFor();
     const vorschlag = await page.locator("[data-postfach-vorgang-wahl]").inputValue();

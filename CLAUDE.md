@@ -29,7 +29,7 @@ und „Zusammenführen …“ (Rückfrage, `vorgaengeZusammenfuehren`: Verknüpf
 Drucken (immer PDF) · Teilen · Speichern über die Bausteine der Steuermappe. **2 Mails:** Annahme aus pb-mail fragt im Rahmen „Zu welchem Vorgang?“ (`annahmeVorgaengeSetzen` in `app/postfach.tsx`, Vorschlag aus Absender/Betreff;
 `akte-abgelegt` erst nach der Wahl; ohne offene Vorgänge wie bisher), `UebergabeVorschlag.vorgangId` → Prüf-Fenster vorgewählt, Sammelablage verknüpft; „Passende Mails“ (`app/vorgang-mails.tsx`, Weg von `app/claude-mail.ts`,
 365 Tage) holt die Mail als .eml mit Herkunft in den Eingang, Vorgang gewählt. **3 Sortieren:** Prüf-Fenster „Gehört zum Vorgang „…“?“ für alle Vorgänge (`[data-kontext-vorgang-vorschlag]`, Absender aus dem Briefkopf/der Mail).
-Pfad am Handy kürzt mit „…“. Proben `run-vorgang-tests` 10 (in build/check), UI `vorgang-arbeitsplatz` 10, `vorgang-mails` 5, `rahmen-ueberlauf` +4 Ansichten und Gegenprobe Vorgangsseite; angepasst `rueckmeldung-a` (Name im Titel statt Liste),
+Pfad am Handy kürzt mit „…“. Proben `run-vorgang-tests` 10 (in build/check), UI `vorgang-arbeitsplatz` 10, `vorgang-mails` 5, `rahmen-ueberlauf` +4 Ansichten und Gegenprobe Vorgangsseite; angepasst `rueckmeldung-a` (Name im Titel statt Liste), `akte-annahme` und `postfach` (antworten „Ohne Vorgang“ auf die Frage),
 `kontext-auswahl` (neuer Satz). **Grenzen:** am Gerät ungeprüft; „Passende Mails“ nimmt nicht direkt ab, sondern legt in den Eingang (nichts ungefragt); Zusammenführen-Rückholen lässt die übernommenen Verknüpfungen am
 bleibenden Vorgang; PDF nur aus PDF/Mail/Bild (Office/HTML nur im ZIP); Mail-Entwurf ohne Anlage.
 
