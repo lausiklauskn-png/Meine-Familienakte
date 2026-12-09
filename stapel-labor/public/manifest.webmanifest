@@ -1,0 +1,16 @@
+{
+  "name": "Stapel-Labor (Test)",
+  "short_name": "Stapel-Labor",
+  "description": "Prüfwerkzeug der Familienakte: PDF-Stapel trennen und Vorschläge prüfen. Alles bleibt auf dem Gerät, nichts wird abgelegt.",
+  "lang": "de",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f7fa",
+  "theme_color": "#0b3154",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
