@@ -13,6 +13,7 @@ import { kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { ergaenzung, lebenderTermin } from "../lib/kalender-doppelte.ts";
 import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
+import { zusammenfuehrenPlan } from "../lib/vorgang.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
 import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -5338,11 +5339,51 @@ export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle
 }
 
 
+// ---------- Vorgang als Arbeitsplatz (Bausitzung G, 08.12.2026) ----------
+/** „Erledigt“ / „Wieder öffnen“ an einem Vorgang; gibt den vorigen Stand zurück (für „Rückgängig“). */
+export async function vorgangStatusSetzen(handle: FileSystemDirectoryHandle, id: string, status: "offen" | "in_bearbeitung" | "wartet_auf_antwort" | "erledigt") {
+  return beiKonfliktErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const r = index.records.find((x) => x.id === id && x.recordType === "case");
+    if (!r) throw new Error("Der Vorgang wurde nicht gefunden.");
+    const vorher = r.status; const now = new Date().toISOString();
+    r.status = status as typeof r.status; r.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Vorgang Stand geändert", recordId: id, details: `${id}: ${vorher} → ${status}.` });
+    await writeIndex(handle, index);
+    return vorher;
+  });
+}
+
+/** Mehrere Vorgänge zu einem zusammenführen: Verknüpfungen der alten zeigen auf den bleibenden, die alten liegen im Papierkorb
+ *  (archiviert, mit ihren alten Verknüpfungen – „Wiederherstellen“ holt sie zurück; die Verknüpfungen am bleibenden Vorgang bleiben). */
+export async function vorgaengeZusammenfuehren(handle: FileSystemDirectoryHandle, zielId: string, quellIds: string[]) {
+  return beiKonfliktErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const ziel = index.records.find((x) => x.id === zielId && x.recordType === "case");
+    const quellen = index.records.filter((x) => quellIds.includes(x.id) && x.id !== zielId && x.recordType === "case" && x.status !== "archiviert");
+    if (!ziel || !quellen.length) throw new Error("Zum Zusammenführen bitte mindestens zwei Vorgänge wählen.");
+    const plan = zusammenfuehrenPlan(zielId, quellen.map((q) => q.id), index.relations);
+    const now = new Date().toISOString();
+    const weg = new Set(plan.alt.map((r) => r.id));
+    index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: "Vorgänge zusammengeführt" }))];
+    const statusVorher: Record<string, string> = {};
+    for (const q of quellen) { statusVorher[q.id] = q.status; q.status = "archiviert"; q.updatedAt = now; (q.data as Record<string, unknown>).geloeschtAm = now; (q.data as Record<string, unknown>).zusammengefuehrtIn = zielId; }
+    const titel = (r: FamilyRecordUnion) => String((r.data as { title?: string }).title || r.id);
+    papierkorbAblegen(index, { id: crypto.randomUUID(), art: "vorgang", titel: `${quellen.map(titel).join(", ")} → ${titel(ziel)}`, recordType: "case", geloeschtAm: now, recordIds: quellen.map((q) => q.id), statusVorher, records: [], relations: plan.alt, linkDecisions: [] });
+    ziel.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Vorgänge zusammengeführt", recordId: zielId, details: `${quellen.map((q) => q.id).join(", ")} in ${zielId} zusammengeführt; ${plan.neu.length} Verknüpfungen übernommen. Die alten Vorgänge liegen im Papierkorb.` });
+    await writeIndex(handle, index);
+    return { ziel: titel(ziel), anzahl: quellen.length, verknuepfungen: plan.neu.length };
+  });
+}
+
 // ---------- Papierkorb für Erinnerungen, Aufgaben, Fristen und Tagebuch-Notizen (Klaus 10.11.2026) ----------
 /** Ein gelöschter Eintrag mit allem, was zum Zurückholen nötig ist. Termine bleiben archiviert im Register (der Kalender-Abgleich
  *  braucht sie zum Entfernen); Notizen liegen als Schnappschuss hier. Höchstens PAPIERKORB_MAX Einträge, die ältesten fallen heraus. */
 export type PapierkorbEintrag = {
-  id: string; art: "termin" | "notiz"; titel: string; recordType: string; geloeschtAm: string;
+  id: string; art: "termin" | "notiz" | "vorgang"; titel: string; recordType: string; geloeschtAm: string;
   recordIds: string[]; statusVorher: Record<string, string>; records: FamilyRecordUnion[]; relations: FamilyRelation[]; linkDecisions: ContextLinkDecision[]; medienId?: string;
 };
 export const PAPIERKORB_MAX = 200;

@@ -36,11 +36,12 @@ try {
     const y1 = await page.evaluate(() => scrollY);
     return soll(kopf0.includes(titel) && fensterSofort === 0 && /Vorgang ändern/.test(kopf) && name === titel && Math.abs(y1 - y0) < 4, { titel, kopf0, fensterSofort, kopf, name, y0, y1 });
   });
-  await step("A5: Namen am Stift ändern und speichern – steht danach in der Liste", async () => {
+  // Bausitzung G (08.12.2026): die Vorgangsseite ist ein Arbeitsplatz ohne Liste daneben – der neue Name steht im Titel.
+  await step("A5: Namen am Stift ändern und speichern – steht danach im Titel des Vorgangs", async () => {
     await page.locator("[data-dossier-stamm-aendern]").click(); await fenster.waitFor();
     const feld = fenster.locator('[data-stamm-feld="name"]'); const alt = await feld.inputValue();
     await feld.fill(`${alt} geprüft`); await fenster.locator("[data-stamm-speichern]").click(); await fenster.waitFor({ state: "detached", timeout: 8000 });
-    await page.waitForFunction((t) => [...document.querySelectorAll("#cockpit-cases [data-cockpit-eintrag]")].some((b) => b.textContent.includes(t)), `${alt} geprüft`, { timeout: 8000 });
+    await page.waitForFunction((t) => (document.querySelector("#cockpit-dossier h2")?.textContent || "").includes(t), `${alt} geprüft`, { timeout: 8000 });
     return true;
   });
   // S2 (07.12.2026): „Vorgänge“ hat keine To-do-Liste mehr; geprüft wird das Ändern-Fenster über die Verknüpfung im Vorgang nicht hier,

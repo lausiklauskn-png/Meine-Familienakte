@@ -17,7 +17,8 @@ type ScanBild = {
 };
 type Fenster = Window & { WFP?: { ScanBild?: ScanBild; Blatt?: { finden: (c: HTMLCanvasElement) => { sicher: boolean; ecken: Ecken } } };
   PDFLib?: { PDFDocument: { create: () => Promise<PdfDok>; load: (b: Uint8Array, o?: unknown) => Promise<PdfDok> } } };
-type PdfDok = { embedJpg: (b: Uint8Array) => Promise<unknown>; addPage: (s: [number, number] | unknown) => { drawImage: (i: unknown, o: Record<string, number>) => void }; save: () => Promise<Uint8Array>; setProducer: (s: string) => void; setCreator: (s: string) => void;
+type PdfBild = { width: number; height: number };
+type PdfDok = { embedJpg: (b: Uint8Array) => Promise<PdfBild>; embedPng: (b: Uint8Array) => Promise<PdfBild>; addPage: (s: [number, number] | unknown) => { drawImage: (i: unknown, o: Record<string, number>) => void }; save: () => Promise<Uint8Array>; setProducer: (s: string) => void; setCreator: (s: string) => void;
   copyPages: (von: PdfDok, idx: number[]) => Promise<unknown[]>; getPageIndices: () => number[] };
 /** Filter wie im Scanner von Workflow PDF (ScanBild.FILTER) und Schärfe 0–100. */
 export type StapelEinst = { filter: "original" | "farbe" | "grau" | "dokument" | "sw"; schaerfe: number; zusammen: boolean };
@@ -141,4 +142,20 @@ export async function pdfsZusammenfuegen(dateien: Blob[]): Promise<{ bytes: Uint
     for (const s of await ziel.copyPages(quelle, quelle.getPageIndices())) ziel.addPage(s);
   }
   return { bytes: await ziel.save(), seiten: ziel.getPageIndices().length };
+}
+/** Ein Foto unverändert als eine PDF-Seite (Bausitzung G: „Vorgang weitergeben“ als ein PDF) – ohne Zuschneiden, Größe nach dem Bild. */
+export async function bildAlsPdf(file: Blob): Promise<Uint8Array> {
+  await kern();
+  const doc = await w().PDFLib!.PDFDocument.create();
+  doc.setProducer("Familienakte");
+  const u = new Uint8Array(await file.arrayBuffer());
+  const png = file.type === "image/png" || (u[0] === 0x89 && u[1] === 0x50);
+  let bild;
+  if (png) bild = await doc.embedPng(u);
+  else if (file.type === "image/jpeg" || (u[0] === 0xff && u[1] === 0xd8)) bild = await doc.embedJpg(u);
+  else { const c = await bildLesen(file as File); const b = await new Promise<Blob>((ok, nein) => c.toBlob((x) => x ? ok(x) : nein(new Error("Bild nicht lesbar.")), "image/jpeg", 0.9)); bild = await doc.embedJpg(new Uint8Array(await b.arrayBuffer())); }
+  const f = Math.min(1, 842 / Math.max(bild.width, bild.height));
+  const seite = doc.addPage([bild.width * f, bild.height * f]);
+  seite.drawImage(bild, { x: 0, y: 0, width: bild.width * f, height: bild.height * f });
+  return await doc.save();
 }
