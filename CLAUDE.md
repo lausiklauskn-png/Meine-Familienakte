@@ -17,6 +17,22 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
+**Bausitzung G „Vorgang weitergeben + Mails zum Vorgang“ (09.12.2026, Brief `BRIEF_SITZUNG_2026-12-08_G-VORGANG-WEITERGEBEN.md` Punkte 1–4; für 2.28.109, Fassung nicht erhöht, nichts veröffentlicht):**
+Kern `lib/vorgang.ts` (rein): Haken-Liste `buendelListe` (Unterlagen + Mails nach Datum, sprechende Namen `01_2026-11-04_Titel.pdf`), `deckblattText` (Übersicht, Fristen, Zeitleiste), `vorgangAuge`
+(Absender, Zeichen, nächste Frist, Zahl Unterlagen/Mails), `verwandteVorgaenge`, `vorgangVorschlag` (alle offenen Vorgänge: Zeichen 4 · gleicher Absender 3 · Name 3, ab 3, Gleichstand = keiner;
+Versicherungsfall zuerst), `mailSuchbegriffe`/`mailPasst`/`nameIn` (Namen ohne Klammerzusatz/Rechtsform), `zusammenfuehrenPlan`, `zusammenZeitleiste`, `gegenseiteMail`. **4 Arbeitsplatz:** ist ein Vorgang offen,
+zeigt „Vorgänge“ nur ihn (keine Listen/Objektakten/Rückfragen), Werkzeuge oben `[data-vorgang-werkzeuge]`: Weitergeben · Unterlage · Ausfüllen (Wahl der PDFs, `app/vorgang-werkzeuge.tsx`; Workflow PDF kehrt über
+`zurueckZiel` in denselben Vorgang zurück) · Mail (Entwurf an die Gegenseite) · Passende Mails (nur mit Postfach) · Frist/Aufgabe (gleich verknüpft) · Tagebuch · Erledigt/Wieder öffnen mit Rückgängig
+(`vorgangStatusSetzen`); andere Vorgänge nur als Links „Hängt zusammen mit“; Mails in der Zeitleiste als „Mail“. Liste: Auge `[data-vorgang-auge]`, Haken → „Zusammen ansehen“ (Kennzeichen A/B, gemeinsame Zeitleiste)
+und „Zusammenführen …“ (Rückfrage, `vorgaengeZusammenfuehren`: Verknüpfungen auf den bleibenden, alte archiviert im Papierkorb `art: "vorgang"`, Karte unter Vorgänge nur wenn nicht leer). **1 Weitergeben**
+(`app/vorgang-weitergeben.tsx`, `app/vorgang-ausgabe.ts`): Haken je Eintrag, „Ein PDF“ (Deckblatt + PDFs, Mail als Text-PDF, Foto über `bildAlsPdf` in `app/stapel.ts`) oder „ZIP“ (`00_Deckblatt.pdf` + Einzeldateien);
+Drucken (immer PDF) · Teilen · Speichern über die Bausteine der Steuermappe. **2 Mails:** Annahme aus pb-mail fragt im Rahmen „Zu welchem Vorgang?“ (`annahmeVorgaengeSetzen` in `app/postfach.tsx`, Vorschlag aus Absender/Betreff;
+`akte-abgelegt` erst nach der Wahl; ohne offene Vorgänge wie bisher), `UebergabeVorschlag.vorgangId` → Prüf-Fenster vorgewählt, Sammelablage verknüpft; „Passende Mails“ (`app/vorgang-mails.tsx`, Weg von `app/claude-mail.ts`,
+365 Tage) holt die Mail als .eml mit Herkunft in den Eingang, Vorgang gewählt. **3 Sortieren:** Prüf-Fenster „Gehört zum Vorgang „…“?“ für alle Vorgänge (`[data-kontext-vorgang-vorschlag]`, Absender aus dem Briefkopf/der Mail).
+Pfad am Handy kürzt mit „…“. Proben `run-vorgang-tests` 10 (in build/check), UI `vorgang-arbeitsplatz` 10, `vorgang-mails` 5, `rahmen-ueberlauf` +4 Ansichten und Gegenprobe Vorgangsseite; angepasst `rueckmeldung-a` (Name im Titel statt Liste),
+`kontext-auswahl` (neuer Satz). **Grenzen:** am Gerät ungeprüft; „Passende Mails“ nimmt nicht direkt ab, sondern legt in den Eingang (nichts ungefragt); Zusammenführen-Rückholen lässt die übernommenen Verknüpfungen am
+bleibenden Vorgang; PDF nur aus PDF/Mail/Bild (Office/HTML nur im ZIP); Mail-Entwurf ohne Anlage.
+
 **Bausitzung E (08.12.2026, Nachtrag Gerätetest 2.28.107 Punkte 1–6 im Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md`; Fassung nicht erhöht, geht mit D in 2.28.108):**
 **1** „KI“ an einer Bibliothekszeile springt zum Kasten „Zur KI“ (`zurKiZeigen` in `app/pseudo-knopf.tsx`, statt nach oben). **2+3** „Was soll die KI tun?“ = `VoiceTextarea`
 (Mikrofon nach der Spracheingabe der Einstellungen, mehrzeilig, `resize: vertical`). **4** Ursache: die Demo schreibt für „Rente, Arbeit & Sozialversicherung“ keinen FaWoGa-Vermerk,

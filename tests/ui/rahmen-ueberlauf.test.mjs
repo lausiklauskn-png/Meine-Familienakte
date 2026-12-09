@@ -137,6 +137,13 @@ try {
   await seite("Steuermappe (Kategorie und Situation offen)", page, async () => { await menuEintrag(page, "Steuermappe"); await page.locator("[data-steuer-kachel]").first().click(); await page.locator("[data-steuer-situation-aendern]").click(); await page.waitForTimeout(300); });
   await seite("Kalender & Fristen", page, async () => { await menuEintrag(page, "Kalender & Fristen"); });
   await seite("Vorgänge", page, async () => { await menuEintrag(page, "Vorgänge"); });
+  // Bausitzung G (08.12.2026): Liste mit Auge und Auswahl, Arbeitsplatz eines Vorgangs, Fenster „Vorgang weitergeben“, Zusammen ansehen.
+  const vgListe = async () => { await menuEintrag(page, "Vorgänge"); await page.locator("[data-vorgang-zeile]").first().waitFor(); };
+  await seite("Vorgänge mit Auge und Auswahl", page, async () => { await vgListe(); await page.locator("[data-vorgang-auge]").first().click(); await page.locator("[data-vorgang-haken]").nth(0).check(); await page.locator("[data-vorgang-haken]").nth(1).check(); await page.locator("[data-vorgang-zusammenfuehren]").click(); await page.waitForTimeout(200); });
+  await seite("Vorgänge „Zusammen ansehen“", page, async () => { await vgListe(); for (const i of [0, 1]) if (!(await page.locator("[data-vorgang-haken]").nth(i).isChecked())) await page.locator("[data-vorgang-haken]").nth(i).check(); await page.locator("[data-vorgang-zusammen-ansehen]").click(); await page.locator("[data-vorgaenge-zusammen]").waitFor(); });
+  await seite("Vorgangsseite (Arbeitsplatz)", page, async () => { await vgListe(); await page.locator("[data-vorgang-zeile] [data-cockpit-eintrag]").first().click(); await page.locator("[data-vorgang-werkzeuge]").waitFor(); });
+  await seite("Vorgang weitergeben (Fenster)", page, async () => { await vgListe(); await page.locator("[data-vorgang-zeile] [data-cockpit-eintrag]").first().click(); await page.locator('[data-vorgang-werkzeug="weitergeben"]').click(); await page.locator("[data-vorgang-weitergeben]").waitFor(); });
+  await page.keyboard.press("Escape").catch(() => {}); await page.reload({ waitUntil: "networkidle" }); await ready(page);
   await seite("Tresor & Backup", page, async () => { await menuEintrag(page, "Tresor & Backup"); });
   await seite("Einstellungen", page, async () => { await menuEintrag(page, "Einstellungen"); });
   await seite("Hilfe", page, async () => { await menuEintrag(page, "Hilfe"); });
@@ -159,6 +166,16 @@ try {
     });
   }
 
+  await step("Gegenprobe Vorgangsseite (Bausitzung G): ohne die neuen Regeln (Pfad, Zeitleiste) bei 320px rot, mit wieder grün", async () => {
+    await page.setViewportSize({ width: 1000, height: 900 }); await menuEintrag(page, "Vorgänge");
+    await page.locator("[data-vorgang-zeile] [data-cockpit-eintrag]").first().click(); await page.locator("[data-vorgang-werkzeuge]").waitFor();
+    await page.setViewportSize({ width: 320, height: 900 }); await page.waitForTimeout(250);
+    await page.evaluate(() => { const st = document.createElement("style"); st.id = "rahmen-alt"; st.textContent = ".breadcrumb .pfad > button { flex: none !important; overflow: visible !important; } .cockpit-dossier .case-timeline > button strong { white-space: normal !important; overflow: visible !important; } .cockpit-dossier .case-timeline > button > span:not(.badge) { min-width: auto !important; }"; document.head.appendChild(st); });
+    await page.waitForTimeout(250); const alt = await messen(page);
+    await page.evaluate(() => document.getElementById("rahmen-alt")?.remove());
+    await page.waitForTimeout(250); const neu = await messen(page);
+    return soll(alt.length > 0 && neu.length === 0, { alt: alt.slice(0, 4), neu: neu.slice(0, 4) }) && `alter Stand ${alt.length} Funde, neu 0`;
+  });
   await step("Keine Fehler in der Konsole", async () => soll(!errors.length, errors.slice(0, 3)));
   await context.close();
 } finally { await browser.close(); await app.stop(); }

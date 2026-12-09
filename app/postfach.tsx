@@ -13,6 +13,11 @@ import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 let annahmeBereiche: string[] = [], annahmeOrte: string[] = [];
 /** Die Bereiche der Akte und ihre Android-Ordnerfreigaben für `akte-hallo` (setzt die Hauptseite, sobald sie sie kennt). */
 export function annahmeBereicheSetzen(liste: readonly string[], orte?: readonly string[]) { annahmeBereiche = [...liste]; if (orte) annahmeOrte = [...orte]; if (postfachOffen()) offenerRahmen!.contentWindow!.postMessage(akteHallo(annahmeBereiche, annahmeOrte), location.origin); }
+// Bausitzung G (08.12.2026, Punkt 2): „Zu welchem Vorgang?“ bei der Annahme – die offenen Vorgänge und ein Vorschlag aus Absender/Betreff
+// (setzt die Hauptseite). pb-mail bleibt unverändert (Pin); gefragt wird hier im Rahmen der Akte, bevor die Dateien in den Eingang gehen.
+let annahmeVorgaenge: Array<{ id: string; titel: string }> = [];
+let annahmeVorschlag: ((mail: { von?: string; betreff?: string }) => string | null) | null = null;
+export function annahmeVorgaengeSetzen(liste: Array<{ id: string; titel: string }>, vorschlag: (mail: { von?: string; betreff?: string }) => string | null) { annahmeVorgaenge = liste; annahmeVorschlag = vorschlag; }
 export const MAIL_OEFFNEN = "familienakte:mail-oeffnen";
 /** Rückweg „Mail öffnen ›“: öffnet das Postfach an genau dieser Mail (die Hauptseite hört auf das Ereignis). */
 export function mailOeffnen(mail: MailHerkunft) { window.dispatchEvent(new CustomEvent(MAIL_OEFFNEN, { detail: mail })); }
@@ -53,6 +58,11 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
   // Rückweg „Mail öffnen ›“: dieselbe Seite mit dem Anker von Private Brain (`#pb-mail=…`), nie eine fremde Adresse.
   const [src] = useState(() => new URL(POSTFACH_ADRESSE, document.baseURI).href + (oeffne ? rueckwegAnker(oeffne) : ""));
   const ablegen = useRef(onDateien); ablegen.current = onDateien;
+  const [frage, setFrage] = useState<{ weiter: (vorgangId: string) => void; anzahl: number } | null>(null);
+  const [wahl, setWahl] = useState("");
+  // Wird der Rahmen geschlossen, solange die Frage offen ist, gehen die Dateien ohne Vorgang in den Eingang (nichts geht verloren).
+  const frageRef = useRef(frage); frageRef.current = frage;
+  useEffect(() => () => { frageRef.current?.weiter(""); }, []);
   const [entwurfStand, setEntwurfStand] = useState<"" | "offen" | "ohne-anlage" | "fehler" | "laedt" | "kein-konto">("");
   const entwurfSenden = () => { if (entwurf) rahmen.current?.contentWindow?.postMessage({ typ: "fa-pbmail-entwurf", an: entwurf.an, betreff: entwurf.betreff, text: entwurf.text, ...(entwurf.anlage ? { anlage: entwurf.anlage } : {}) }, location.origin); };
   useEffect(() => { offenerRahmen = rahmen.current; return () => { offenerRahmen = null; }; }, []);
@@ -90,7 +100,17 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
           setAnnahme(text);
           fenster?.postMessage(akteAbgelegt(paket.id, ok, text), location.origin);
         };
-        window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files, zusatz, bleiben: true, bestaetigen: fertig } }));
+        const weiter = (vorgangId: string) => {
+          const v = annahmeVorgaenge.find((x) => x.id === vorgangId);
+          if (v) for (const z of zusatz.values()) { z.vorschlag.vorgang = v.titel; z.vorschlag.vorgangId = v.id; }
+          setFrage(null);
+          window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files, zusatz, bleiben: true, bestaetigen: fertig } }));
+        };
+        if (!annahmeVorgaenge.length || !files.length) { weiter(""); return; }
+        const m = paket.mail || paket.teile[0]?.mail || null;
+        setWahl((m && annahmeVorschlag?.({ von: m.von, betreff: m.betreff })) || "");
+        // Kommt eine zweite Mail, solange die Frage offen ist, gilt die Wahl für beide.
+        setFrage((f) => f ? { weiter: (id) => { f.weiter(id); weiter(id); }, anzahl: f.anzahl + files.length } : { weiter, anzahl: files.length });
         return;
       }
       if (d.typ === "fa-pbmail-entwurf-offen") { setEntwurfStand(d.ok === false ? (d.hinweis === "kein-konto" ? "kein-konto" : "fehler") : d.hinweis === "ohne-anlage" ? "ohne-anlage" : d.hinweis === "laedt" ? "laedt" : "offen"); return; }
@@ -110,7 +130,10 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
     {/* Klaus 07.12.2026: Mail im Vollbild – oben nur „‹ Zurück“ (zurück zur Akte mit Navi-Leiste), eine flache Zeile; Hinweise gehen per Tipp weg. */}
     <div className="pro-verbund-kopf postfach-kopf">
       <button ref={knopf} type="button" className="button secondary klein postfach-zurueck" data-postfach-schliessen onClick={onClose} aria-label="E-Mail schließen, zurück zur Familienakte"><ChevronLeft size={16}/> Zurück</button>
-      {!hinweisWeg && <span className="postfach-hinweise" onClick={() => setHinweisWeg(true)}>
+      {frage && <span className="postfach-vorgang" data-postfach-vorgang><span className="flach-e">Zu welchem Vorgang?</span>
+        <select value={wahl} onChange={(e) => setWahl(e.target.value)} aria-label="Zu welchem Vorgang?" data-postfach-vorgang-wahl><option value="">Ohne Vorgang</option>{annahmeVorgaenge.map((v) => <option key={v.id} value={v.id}>{v.titel}</option>)}</select>
+        <button type="button" className="button primary klein" onClick={() => frage.weiter(wahl)} data-postfach-vorgang-ok>In den Eingang ({frage.anzahl})</button></span>}
+      {!hinweisWeg && !frage && <span className="postfach-hinweise" onClick={() => setHinweisWeg(true)}>
         {entwurf && entwurfStand === "laedt" && <span className="fine-print" role="status" data-postfach-entwurf="laedt">Postfach lädt …</span>}
         {entwurf && entwurfStand === "kein-konto" && <span className="fine-print" role="status" data-postfach-entwurf="kein-konto">Noch kein Postfach eingerichtet – bitte erst ein Konto verbinden.</span>}
         {entwurf && entwurfStand === "fehler" && <span className="fine-print" role="status" data-postfach-entwurf="fehler">Das Schreibfenster ließ sich nicht öffnen – bitte im Postfach „Verfassen“ tippen{entwurf.text ? "; der Entwurf steht weiter an der Karte bei Claude" : ""}.</span>}
