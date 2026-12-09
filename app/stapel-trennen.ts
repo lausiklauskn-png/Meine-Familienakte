@@ -2,6 +2,7 @@
  *  hineingeben, Ergebnis je Datei merken, gelesenen Text an die Fristen-Lesung weiterreichen (keine zweite Texterkennung). */
 import { loadPdfJs } from "./file-viewer";
 import { pdfLibLaden } from "./stapel";
+import type { LeserSeite } from "./pdf-leser";
 import { stapelAnalysieren, stapelZerlegen, teilText, teilVorschlag, wortKorrigieren, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
 export { StapelAbgebrochen } from "../lib/stapel-kern/index.ts";
 import { briefkopfAusText } from "./sammel-ablage";
@@ -143,3 +144,12 @@ export async function stapelAlleRichtig(file: File, a: StapelAnalyse) {
   for (const [i, x] of a.seiten.entries()) { if (!x.zeilen?.some((z) => z.unsicher?.length)) continue; x.zeilen = x.zeilen.map((z) => z.unsicher ? { ...z, unsicher: undefined } : z); geaendert.push(i); }
   for (const i of geaendert) await seiteMerken(k, i, a.seiten[i]).catch(() => undefined);
 }
+
+// ---------- Für den PDF-Leser (Akte und Labor N) ----------
+/** Seitenverhältnis (Höhe ÷ Breite) aus dem Bildchen des Kerns – ohne es zu laden (JPEG-Kopf), sonst A4. */
+export function bildVerhaeltnis(url: string): number {
+  try { const b = atob(url.slice(url.indexOf(",") + 1, url.indexOf(",") + 1 + 4000)); for (let i = 2; i < b.length - 9; i++) if (b.charCodeAt(i) === 0xff && (b.charCodeAt(i + 1) & 0xf0) === 0xc0 && b.charCodeAt(i + 1) !== 0xc4 && b.charCodeAt(i + 1) !== 0xc8 && b.charCodeAt(i + 1) !== 0xcc) { const h = (b.charCodeAt(i + 5) << 8) | b.charCodeAt(i + 6), w = (b.charCodeAt(i + 7) << 8) | b.charCodeAt(i + 8); if (w && h) return h / w; } } catch { /* A4 */ }
+  return 1.414;
+}
+/** Seiten eines gelesenen Stapels für `PdfLeser` (app/pdf-leser.tsx): Verhältnis aus dem Bildchen, Bildchen als Miniatur, erkannte Zeilen. */
+export const leserSeiten = (a: Pick<StapelAnalyse, "seiten">): LeserSeite[] => a.seiten.map((s) => ({ verhaeltnis: bildVerhaeltnis(s.bild), miniatur: s.bild, zeilen: s.zeilen }));

@@ -4,6 +4,7 @@
  *  „Seite [37] von 120“ · Sprungmarken (z. B. „Brief 9“) · Zoom − / + / Breite. Doppeltipp und Spreizen zoomen; Drehen je Seite um 90°.
  *  Wiederverwendbar: was eine Anwendung braucht (Schnitte, Weglassen …), kommt über `vorSeite`, `seitenZusatz`, `kopfZusatz`, `fuss`. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import "./pdf-leser.css";
 import { ChevronDown, ChevronUp, MoveHorizontal, PanelLeft, RotateCw, Search, ZoomIn, ZoomOut } from "lucide-react";
 
 export type LeserZeile = { text: string; y: number; x?: number; w?: number; h?: number; /** unsichere Wörter der Texterkennung (Anfang, Länge) */ unsicher?: Array<{ s: number; l: number }> };
