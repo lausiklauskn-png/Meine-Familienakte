@@ -5,6 +5,7 @@
 import { createWorker } from "tesseract.js";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { vorbereiten, zeilenAus } from "./ocr-kern.mjs";
+import { paddleLesen, PADDLE_DET } from "./paddle.mjs";
 import { readFileSync, writeFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { availableParallelism, tmpdir } from "node:os";
@@ -13,7 +14,8 @@ import { join } from "node:path";
 
 const WAHRHEIT = JSON.parse(readFileSync("ausgabe/briefe/wahrheit.json", "utf8"));
 const MODELL = (art) => resolve(`modelle/${art}`);
-const groesse = (art, sprachen) => sprachen.split("+").reduce((a, s) => a + statSync(`modelle/${art}/${s}.traineddata`).size, 0);
+const groesse = (art, sprachen, v = {}) => v.engine === "paddle" ? statSync(PADDLE_DET[v.det]).size + statSync("modelle/paddle/languages_latin_rec.onnx").size :
+   sprachen.split("+").reduce((a, s) => a + statSync(`modelle/${art}/${s}.traineddata`).size, 0);
 
 // ---------- Verfahren ----------
 // breite: Seite vor der Erkennung auf diese Pixelbreite bringen (so macht es dokumentTextOcr: 1800 px); dpi: Ziel-Auflösung
@@ -34,6 +36,11 @@ const VERFAHREN = {
   // Gegenprobe: echtes Tesseract 5.3.4 (nativ, nicht im Browser) mit dem Fließkomma-Modell tessdata_best – so liefe es in einer nativen Brücke
   P_nativ_best:       { titel: "Nativ Tesseract 5.3.4, best (Fließkomma) deu, 300 dpi", modell: "best", sprachen: "deu", nativ: true },
   Q_nativ_best_vor:   { titel: "Nativ Tesseract 5.3.4, best (Fließkomma) deu + Vorverarbeitung", modell: "best", sprachen: "deu", nativ: true, vor: V },
+  // PaddleOCR (onnxruntime, 1 Rechenfaden): Zeilenfinder mobil (PP-OCRv4, 4,7 MB) oder server (PP-OCRv5, 88 MB) + latin_PP-OCRv5_mobile_rec (7,9 MB)
+  R_paddle_mobil:     { titel: "PaddleOCR mobil (v4-Zeilen + v5-latin), 300 dpi", engine: "paddle", det: "mobil" },
+  S_paddle_mobil_vor: { titel: "PaddleOCR mobil + Vorverarbeitung", engine: "paddle", det: "mobil", vor: V },
+  T_paddle_server:    { titel: "PaddleOCR server (v5-Zeilen 88 MB + v5-latin), 300 dpi", engine: "paddle", det: "server" },
+  U_paddle_server_vor:{ titel: "PaddleOCR server + Vorverarbeitung", engine: "paddle", det: "server", vor: V },
   // Einzelschritte der Vorverarbeitung (mit best-int deu)
   M_best_nurfarbe:    { titel: "best-int deu + nur Farbmuster entfernen", modell: "bestint", sprachen: "deu", vor: { farbe: true } },
   N_best_nurhinter:   { titel: "best-int deu + nur Hintergrund ausgleichen", modell: "bestint", sprachen: "deu", vor: { hintergrund: true } },
@@ -46,7 +53,7 @@ async function seiteVorbereiten(seite, v) {
   const c = createCanvas(bild.width, bild.height); c.getContext("2d").drawImage(bild, 0, 0);
   const { canvas, winkel } = vorbereiten(c, bild.width / (seite.breiteMm / 25.4), v);
   const png = canvas.toBuffer("image/png");
-  return { png, ms: performance.now() - t0, winkel, px: [canvas.width, canvas.height] };
+  return { png, canvas, ms: performance.now() - t0, winkel, px: [canvas.width, canvas.height] };
 }
 
 // ---------- Bewertung ----------
@@ -82,6 +89,13 @@ async function arbeiter() {
   const worker = {}; // je Modell+Sprachen ein Tesseract-Worker
   while (naechster < auftraege.length) {
     const { vk, s } = auftraege[naechster++], v = VERFAHREN[vk], key = `${v.modell}/${v.sprachen}`;
+    if (v.engine === "paddle") {
+      const vb = await seiteVorbereiten(s, v), t0 = performance.now();
+      const zeilen = await paddleLesen(vb.canvas, { det: v.det });
+      const msOcr = performance.now() - t0, ocr = norm(zeilen.map((z) => z.text).join(" ")), wahr = norm(s.text);
+      ergebnisse.push({ verfahren: vk, datei: s.datei, id: s.id, stufe: s.stufe, schraeg: s.winkel, winkelGeschaetzt: vb.winkel, cer: levenshtein(wahr, ocr) / wahr.length, wer: wortFehler(wahr, ocr), felder: felderPruefen(s.felder, ocr), msVor: vb.ms, msOcr, px: vb.px, ocr });
+      fertig++; continue;
+    }
     if (v.nativ) { // Gegenprobe ohne Browser: Tesseract-Programm, Text ohne Zeilenfilter
       const vb = await seiteVorbereiten(s, v), f = join(tmpdir(), `ocrv-${process.pid}-${naechster}.png`); writeFileSync(f, vb.png);
       const t0 = performance.now();
@@ -119,7 +133,7 @@ for (const vk of Object.keys(VERFAHREN)) {
   const e = alle.filter((x) => x.verfahren === vk); if (!e.length) continue;
   const v = VERFAHREN[vk], mw = (a) => a.reduce((s, x) => s + x, 0) / a.length;
   const f = e.flatMap((x) => Object.values(x.felder)), treffer = f.filter(Boolean).length;
-  zeilen.push(`| ${vk} – ${v.titel} | ${pct(mw(e.map((x) => x.cer)))} | ${pct(mw(e.filter((x) => x.stufe === "mittel").map((x) => x.cer)))} | ${pct(mw(e.filter((x) => x.stufe === "stark").map((x) => x.cer)))} | ${pct(mw(e.map((x) => x.wer)))} | ${treffer}/${f.length} | ${(median(e.map((x) => x.msVor + x.msOcr)) / 1000).toFixed(1)} s | ${(groesse(v.modell, v.sprachen) / 1e6).toFixed(1)} MB |`);
+  zeilen.push(`| ${vk} – ${v.titel} | ${pct(mw(e.map((x) => x.cer)))} | ${pct(mw(e.filter((x) => x.stufe === "mittel").map((x) => x.cer)))} | ${pct(mw(e.filter((x) => x.stufe === "stark").map((x) => x.cer)))} | ${pct(mw(e.map((x) => x.wer)))} | ${treffer}/${f.length} | ${(median(e.map((x) => x.msVor + x.msOcr)) / 1000).toFixed(1)} s | ${(groesse(v.modell, v.sprachen, v) / 1e6).toFixed(1)} MB |`);
 }
 const ids = [...new Set(WAHRHEIT.map((s) => s.id))];
 const doc = ["", "CER je Unterlage (mittel / stark):", "", `| Verfahren | ${ids.join(" | ")} |`, `|---|${ids.map(() => "---").join("|")}|`];
