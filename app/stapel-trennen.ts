@@ -2,7 +2,7 @@
  *  hineingeben, Ergebnis je Datei merken, gelesenen Text an die Fristen-Lesung weiterreichen (keine zweite Texterkennung). */
 import { loadPdfJs } from "./file-viewer";
 import { pdfLibLaden } from "./stapel";
-import { stapelAnalysieren, stapelZerlegen, teilText, teilVorschlag, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { stapelAnalysieren, stapelZerlegen, teilText, teilVorschlag, wortKorrigieren, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
 export { StapelAbgebrochen } from "../lib/stapel-kern/index.ts";
 import { briefkopfAusText } from "./sammel-ablage";
 
@@ -71,7 +71,7 @@ export function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seit
           pdfjs, vorher, abbrechen: () => halt.has(k), signal: o.signal,
           seiteFertig: (i, s) => seiteMerken(k, i, s),
           fortschritt: (t, st) => { letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
-          ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h })),
+          ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher } : {}) })),
         });
         // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
         (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
@@ -127,4 +127,19 @@ export async function stapelSeiteZeichnen(file: File, i: number, c: HTMLCanvasEl
   const x = neu.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, neu.width, neu.height);
   await s.render({ canvasContext: x, viewport: vp }).promise;
   c.width = neu.width; c.height = neu.height; c.getContext("2d")!.drawImage(neu, 0, 0); neu.width = neu.height = 0;
+}
+
+/** Unsicheres Wort korrigieren (`neu`) oder als richtig bestätigen (null) – im gelesenen Text des Stapels (Suche, Einordnung, Textschicht der
+ *  lesbaren Kopie) und in den gemerkten Seiten. Das Seitenbild bleibt unverändert. */
+export async function stapelKorrigieren(file: File, a: StapelAnalyse, seite: number, zeile: number, s: number, l: number, neu: string | null) {
+  const x = a.seiten[seite]; const z = x?.zeilen?.[zeile]; if (!x || !z) return;
+  x.zeilen = x.zeilen!.map((alt, j) => j === zeile ? wortKorrigieren(alt, s, l, neu) : alt);
+  await seiteMerken(stapelSchluessel(file), seite, x).catch(() => undefined);
+}
+/** „Alle als richtig“: alle Markierungen unsicherer Wörter des Stapels weg, Text unverändert. */
+export async function stapelAlleRichtig(file: File, a: StapelAnalyse) {
+  const k = stapelSchluessel(file);
+  const geaendert: number[] = [];
+  for (const [i, x] of a.seiten.entries()) { if (!x.zeilen?.some((z) => z.unsicher?.length)) continue; x.zeilen = x.zeilen.map((z) => z.unsicher ? { ...z, unsicher: undefined } : z); geaendert.push(i); }
+  for (const i of geaendert) await seiteMerken(k, i, a.seiten[i]).catch(() => undefined);
 }

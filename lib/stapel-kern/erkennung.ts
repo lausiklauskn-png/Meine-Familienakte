@@ -171,7 +171,19 @@ export function istTrennblattText(text: string): boolean {
 // ---------- Vorschlag ohne Trennblatt ----------
 
 export type Zeile = { text: string; /** Lage oben in % der Seitenhöhe (0 = oberer Rand) */ y: number;
-  /** Lage links, Breite, Höhe in % (Texterkennung/Textebene; für die Markierung der Suche, fehlt bei alten Ständen) */ x?: number; w?: number; h?: number };
+  /** Lage links, Breite, Höhe in % (Texterkennung/Textebene; für die Markierung der Suche, fehlt bei alten Ständen) */ x?: number; w?: number; h?: number;
+  /** unsichere Wörter der Texterkennung: Anfang und Länge im Text (zum Prüfen im PDF-Leser) */ unsicher?: Array<{ s: number; l: number }> };
+
+/** Ein Wort korrigieren (`neu` = Ersatz) oder als richtig bestätigen (`neu` = null): Text und Lage der übrigen unsicheren Wörter werden nachgezogen. */
+export function wortKorrigieren(z: Zeile, s: number, l: number, neu: string | null): Zeile {
+  const rest = (z.unsicher || []).filter((u) => u.s !== s);
+  if (neu === null || neu === z.text.slice(s, s + l)) return { ...z, unsicher: rest.length ? rest : undefined };
+  const d = neu.length - l;
+  const verschoben = rest.map((u) => u.s > s ? { s: u.s + d, l: u.l } : u);
+  return { ...z, text: z.text.slice(0, s) + neu + z.text.slice(s + l), unsicher: verschoben.length ? verschoben : undefined };
+}
+/** Zahl der unsicheren Wörter auf allen Seiten. */
+export const unsichereZahl = (seiten: Array<{ zeilen: Zeile[] | null }>) => seiten.reduce((n, x) => n + (x.zeilen || []).reduce((m, z) => m + (z.unsicher?.length || 0), 0), 0);
 export type Seite = { zeilen: Zeile[] | null; trennblatt?: boolean; leer?: boolean; /** dunkle Punkte 0 … 1 */ dunkel?: number; /** seitenAbdruck */ abdruck?: string };
 
 // ---------- Seiten weglassen (Klaus 09.12.: „überflüssige Seiten gleich dort löschen“) ----------

@@ -4149,3 +4149,11 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-kopie .check-row { margin: 0; }
 .stapel-kopie-ordner { color: var(--muted); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-stapel-kopien] { overflow-wrap: anywhere; }
+
+/* PDF-Leser: unsichere Wörter der Texterkennung (dezent gelb unterstrichen; Tipp → Feld zum Ändern) */
+.pl-unsicher { position: absolute; padding: 0; margin: 0; background: transparent; border: 0; border-bottom: 2px solid rgba(234, 179, 8, .85); border-radius: 0; cursor: pointer; }
+.pl-unsicher:hover, .pl-unsicher.offen { background: rgba(250, 204, 21, .22); }
+.pl-wortfeld { position: absolute; z-index: 3; display: flex; gap: 4px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 3px 10px rgba(0,0,0,.2); max-width: calc(100% - 8px); }
+.pl-wortfeld input { width: 12em; max-width: 50vw; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; min-width: 0; }
+.pl-wortfeld .icon-button { width: 30px; height: 30px; display: grid; place-items: center; }
+.pl-pruefen { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

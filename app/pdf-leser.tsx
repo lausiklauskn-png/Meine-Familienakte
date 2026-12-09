@@ -6,7 +6,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, MoveHorizontal, PanelLeft, RotateCw, Search, ZoomIn, ZoomOut } from "lucide-react";
 
-export type LeserZeile = { text: string; y: number; x?: number; w?: number; h?: number };
+export type LeserZeile = { text: string; y: number; x?: number; w?: number; h?: number; /** unsichere Wörter der Texterkennung (Anfang, Länge) */ unsicher?: Array<{ s: number; l: number }> };
+export type UnsicheresWort = { seite: number; zeile: number; s: number; l: number };
+/** Alle unsicheren Wörter der Reihe nach (Seite, Zeile, Lage). */
+export const unsichereWoerter = (seiten: Array<Pick<LeserSeite, "zeilen">>): UnsicheresWort[] => seiten.flatMap((x, seite) => (x.zeilen || []).flatMap((z, zeile) => (z.unsicher || []).map((u) => ({ seite, zeile, s: u.s, l: u.l }))));
 export type LeserSeite = { /** Höhe ÷ Breite (ungedreht) */ verhaeltnis: number; miniatur?: string; zeilen?: LeserZeile[] | null };
 export type Treffer = { seite: number; zeile: number; start: number; laenge: number };
 export type LeserSteuerung = { zuSeite: (i: number, versatz?: number) => void };
@@ -48,7 +51,7 @@ function Seitenbild({ i, nah, breitePx, drehung, zeichne }: { i: number; nah: bo
   return <canvas ref={ref} className={fertig ? "fertig" : ""} aria-hidden="true"/>;
 }
 
-export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken, vorSeite, seitenKlasse, seitenZusatz, kopfZusatz, fuss, onSeite, steuerung, beschriftung = "Seite" }: {
+export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken, vorSeite, seitenKlasse, seitenZusatz, kopfZusatz, fuss, onSeite, steuerung, beschriftung = "Seite", onWort, onAlleRichtig }: {
   seiten: LeserSeite[];
   zeichne: (i: number, c: HTMLCanvasElement, breite: number, drehung: number) => Promise<void>;
   drehung?: Record<number, number>; onDrehen?: (i: number, grad: number) => void;
@@ -58,6 +61,8 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
   kopfZusatz?: ReactNode; fuss?: ReactNode;
   onSeite?: (i: number) => void; steuerung?: React.MutableRefObject<LeserSteuerung | null>;
   beschriftung?: string;
+  /** Unsicheres Wort ändern (`neu`) oder als richtig bestätigen (null). Ohne: keine Markierung unsicherer Wörter. */ onWort?: (w: UnsicheresWort, neu: string | null) => void;
+  onAlleRichtig?: () => void;
 }) {
   const n = seiten.length;
   const band = useRef<HTMLDivElement>(null);
@@ -74,6 +79,12 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
   const [wort, setWort] = useState("");
   const [aktiv, setAktiv] = useState(0);
   const [seiteFeld, setSeiteFeld] = useState<string | null>(null);
+  // unsichere Wörter (Klaus 09.12.: „markieren, damit er sie selbst korrigieren kann“)
+  const unsichere = useMemo(() => onWort ? unsichereWoerter(seiten) : [], [seiten, onWort]);
+  const [offen, setOffen] = useState<UnsicheresWort | null>(null);
+  const [wortFeld, setWortFeld] = useState("");
+  const wortOeffnen = (w: UnsicheresWort) => { setOffen(w); setWortFeld(seiten[w.seite].zeilen?.[w.zeile]?.text.slice(w.s, w.s + w.l) || ""); };
+  const gleich = (a: UnsicheresWort | null, b: UnsicheresWort) => !!a && a.seite === b.seite && a.zeile === b.zeile && a.s === b.s;
 
   useEffect(() => {
     const b = band.current; if (!b) return;
@@ -108,6 +119,15 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
   }, [n]);
   useEffect(() => { if (steuerung) steuerung.current = { zuSeite }; }, [steuerung, zuSeite]);
 
+  const naechstesUnsicheres = () => {
+    if (!unsichere.length) return;
+    const k = offen ? unsichere.findIndex((w) => gleich(offen, w)) : -1;
+    const w = k >= 0 ? unsichere[(k + 1) % unsichere.length] : unsichere.find((x) => x.seite >= jetzt) || unsichere[0];
+    const el = seitenRef.current[w.seite], z0 = seiten[w.seite].zeilen?.[w.zeile];
+    if (el && z0) { const r = gedreht(trefferRahmen(z0, w.s, w.l), drehung[w.seite] || 0); zuSeite(w.seite, el.clientHeight * r.y / 100 - (band.current?.clientHeight || 0) * 0.3); }
+    wortOeffnen(w);
+  };
+  const wortFertig = (neu: string | null) => { if (offen && onWort) onWort(offen, neu); setOffen(null); };
   // Suche
   const treffer = useMemo(() => suchen(seiten, wort), [seiten, wort]);
   useEffect(() => { setAktiv(0); }, [wort]);
@@ -151,6 +171,9 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
       </span>
     </div>
     {kopfZusatz && <div className="pl-zusatz">{kopfZusatz}</div>}
+    {unsichere.length > 0 && <div className="pl-zusatz pl-pruefen" data-leser-unsicher-zeile><span data-leser-unsicher-zahl={unsichere.length}>{unsichere.length} {unsichere.length === 1 ? "unsicheres Wort" : "unsichere Wörter"}</span>
+      <button type="button" className="text-link" onClick={naechstesUnsicheres} data-leser-unsicher-naechstes>nächstes</button>
+      {onAlleRichtig && <button type="button" className="text-link" onClick={() => { setOffen(null); onAlleRichtig(); }} data-leser-alle-richtig>Alle als richtig</button>}</div>}
     <div className="pl-koerper">
       {leisteAuf && <nav className="pl-leiste" aria-label="Miniaturen" data-leser-miniaturen>{seiten.map((s, i) => <button type="button" key={i} className={`${i === jetzt ? "jetzt " : ""}${seitenKlasse?.(i) || ""}`} onClick={() => zuSeite(i)} aria-label={`${beschriftung} ${i + 1}`} data-leser-miniatur={i}>
         {s.miniatur ? <img src={s.miniatur} alt="" loading="lazy" style={{ transform: drehung[i] ? `rotate(${drehung[i]}deg)` : undefined }}/> : <span/>}<small>{i + 1}</small></button>)}</nav>}
@@ -170,6 +193,15 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
               {s.miniatur && !nah.has(i) && <img className="pl-vorbild" src={s.miniatur} alt="" style={{ transform: d ? `rotate(${d}deg) scale(${d % 180 ? s.verhaeltnis : 1})` : undefined }}/>}
               {hier.map((t) => { const zl = s.zeilen?.[t.zeile]; if (!zl) return null; const r = gedreht(trefferRahmen(zl, t.start, t.laenge), d); const k = treffer.indexOf(t);
                 return <mark key={`${t.zeile}-${t.start}`} className={`pl-treffer${k === aktiv ? " aktiv" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }} data-leser-markierung={k === aktiv ? "aktiv" : "treffer"}/>; })}
+              {onWort && (s.zeilen || []).flatMap((zl, j) => (zl.unsicher || []).map((u) => { const r = gedreht(trefferRahmen(zl, u.s, u.l), d); const w = { seite: i, zeile: j, s: u.s, l: u.l };
+                return <button type="button" key={`u${j}-${u.s}`} className={`pl-unsicher${gleich(offen, w) ? " offen" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }}
+                  onClick={() => wortOeffnen(w)} aria-label={`Unsicher erkannt: ${zl.text.slice(u.s, u.s + u.l)} – prüfen`} data-leser-unsicher={`${i}-${j}-${u.s}`}/>; }))}
+              {offen && offen.seite === i && (() => { const zl = s.zeilen?.[offen.zeile]; if (!zl) return null; const r = gedreht(trefferRahmen(zl, offen.s, offen.l), d);
+                return <form className="pl-wortfeld" style={{ left: `${Math.min(r.x, 60)}%`, top: `${Math.min(r.y + r.h + 0.5, 90)}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
+                  <input value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" autoFocus data-leser-wort/>
+                  <button type="submit" className="icon-button" aria-label="Stimmt" title="Stimmt (mit Änderung übernehmen)" data-leser-wort-stimmt>✓</button>
+                  <button type="button" className="icon-button" onClick={() => setOffen(null)} aria-label="Schließen" data-leser-wort-zu>×</button>
+                </form>; })()}
               <span className="pl-nr" aria-hidden="true">{i + 1}</span>
               <div className="pl-knoepfe">
                 {onDrehen && <button type="button" className="icon-button" onClick={() => onDrehen(i, (d + 90) % 360)} aria-label={`${beschriftung} ${i + 1} drehen`} title="Um 90° drehen" data-leser-drehen={i}><RotateCw size={16}/></button>}
