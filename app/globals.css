@@ -4143,3 +4143,9 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-seite-knoepfe .stapel-weg { background: rgba(255,255,255,.95); padding: 2px 7px; border-radius: 6px; font-size: .82rem; color: var(--ink); text-decoration: none; }
 .stapel-seite-knoepfe .button.klein { padding: 3px 8px; font-size: .82rem; min-height: 0; display: inline-flex; gap: 4px; align-items: center; }
 .stapel-beilage { background: var(--amber-soft, #fff4d6); color: #8a5a00; padding: 2px 7px; border-radius: 6px; font-size: .8rem; }
+
+/* Lesbare Kopie (Schritt Ablegen) */
+.stapel-kopie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; min-width: 0; }
+.stapel-kopie .check-row { margin: 0; }
+.stapel-kopie-ordner { color: var(--muted); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-stapel-kopien] { overflow-wrap: anywhere; }

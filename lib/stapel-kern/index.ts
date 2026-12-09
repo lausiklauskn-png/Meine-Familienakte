@@ -17,6 +17,7 @@ import { heuteOrt } from "../fristen-sicher.ts";
 import type { BriefAngaben } from "../briefkopf-titel.ts";
 
 export * from "./erkennung.ts";
+export * from "./lesbar.ts";
 
 // ---------- Werkzeuge, die der Aufrufer mitgibt ----------
 type PdfSeite = {

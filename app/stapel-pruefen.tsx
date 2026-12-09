@@ -9,7 +9,8 @@ import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { dateiDrucken } from "./drucken";
 import { briefVorschlag, stapelAbbrechen, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
-import { teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { KOPIE_HINWEIS, kopieOrdnerOeffnen, kopieOrdnerWaehlen, kopienSchreiben, kopieWahlLesen, kopieWahlSchreiben, type KopieWahl } from "./lesbare-kopie";
 import { hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
 import { FAMILY_CATEGORIES } from "../lib/family-categories";
 import type { CentralIntakeQueueItem } from "../lib/central-intake";
@@ -21,8 +22,8 @@ export const STAPEL_HILFE = "Stapel prüfen\n• **1 Wählen:** ein PDF vom Scan
 
 export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source: DocumentIntakeSource };
 export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string };
-type Karte = BriefVorgabe & { stimmt: boolean; geladen: boolean; termine: Record<string, { an: boolean; datum: string }> };
-type Ergebnis = { docIds: Record<string, string>; fehler: string[]; termine: number };
+type Karte = BriefVorgabe & { stimmt: boolean; geladen: boolean; termine: Record<string, { an: boolean; datum: string }>; /** Name der lesbaren Kopie, von Hand geändert */ dateiname?: string };
+type Ergebnis = { docIds: Record<string, string>; fehler: string[]; termine: number; kopien?: { ordner: string; namen: string[] } };
 
 const SCHRITTE = ["Wählen", "Trennen", "Einordnen", "Ablegen"] as const;
 const deutsch = (d: string | null | undefined) => { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : "–"; };
@@ -75,6 +76,10 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   // Schritt 3/4
   const [ids, setIds] = useState<string[]>([]);
   const [karten, setKarten] = useState<Record<string, Karte>>({});
+  const herkunft = useRef<Record<string, { zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; scan: number }>>({});
+  const [kopie, setKopieRoh] = useState<KopieWahl>(() => kopieWahlLesen());
+  const setKopie = (w: KopieWahl) => { setKopieRoh(w); kopieWahlSchreiben(w); };
+  const [kopieFehler, setKopieFehler] = useState("");
   const [ergebnis, setErgebnis] = useState<Ergebnis | null>(null);
 
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !arbeit) onClose(); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose, arbeit]);
@@ -154,6 +159,9 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         if (ganz && p.q.itemId) ids = [p.q.itemId];
         else ids = await einreihen(p.q, ganz ? [p.file] : await stapelTeilen(p.file, p.analyse, p.teile, (nr, anz) => teilName(p.q.name, nr, anz), p.drehung), !ganz);
         if (p.analyse.vorschlag.mitTrennblatt) ids.forEach((id) => sicherNeu.add(id));
+        // je Brief die erkannten Zeilen seiner Seiten (für die Textschicht der lesbaren Kopie) und die Scan-Zeit
+        const seitenJe = ganz ? [p.analyse.seiten.map((_, x) => x)] : p.teile;
+        ids.forEach((id, j) => { herkunft.current[id] = { zeilen: (seitenJe[j] || []).map((x) => p.analyse.seiten[x]?.ocr ? p.analyse.seiten[x].zeilen : null), scan: p.file.lastModified || Date.now() }; });
         alle.push(...ids);
         void stapelVergessen(p.file);
       }
@@ -209,6 +217,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   }, [schritt, items, karten, textVon]);
   const terminRecords = (it: CentralIntakeQueueItem) => (it.fristLesung?.ids || []).map((id) => records.find((r) => r.id === id)).filter((r): r is FamilyRecordUnion => !!r && r.status !== "archiviert");
   const karteSetzen = (id: string, teil: Partial<Karte>) => setKarten((alt) => ({ ...alt, [id]: { ...alt[id], ...teil } }));
+  const kopieName = (it: CentralIntakeQueueItem) => { const c = karten[it.id]; if (!c) return ""; return c.dateiname ?? lesbarName({ datum: c.datum, absender: c.absender, titel: c.titel, scan: new Date(herkunft.current[it.id]?.scan || it.file.lastModified || Date.now()), uhrzeit: kopie.uhrzeit }); };
   const bereit3 = (it: CentralIntakeQueueItem) => !!karten[it.id]?.geladen && !!it.fristLesung;
   const bestaetigte = items.filter((it) => karten[it.id]?.stimmt && bereit3(it));
   /** Unsicher = bitte genauer ansehen: Schnitt nur vorgeschlagen (kein Trennblatt), Datum oder Absender fehlt, allgemeiner Bereich,
@@ -223,6 +232,9 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
     setSchritt(3); setArbeit("Briefe werden abgelegt …"); setFertig(0);
     try {
       const vorgaben = new Map(bestaetigte.map((it) => { const c = karten[it.id]; return [it.id, { bereich: c.bereich, titel: c.titel, datum: c.datum, absender: c.absender }] as const; }));
+      // lesbare Kopie: Datei und Text VOR dem Ablegen holen (danach gibt der Eingang seine Arbeitsdatei frei)
+      const vorrat = new Map<string, { file: File; text: string }>();
+      if (kopie.an) for (const it of bestaetigte) { try { const f = await dateiVon(it.id); vorrat.set(it.id, { file: new File([await f.arrayBuffer()], f.name, { type: "application/pdf" }), text: await textVon(it.id).catch(() => "") }); } catch { /* fehlt dann in den Kopien, Meldung unten */ } }
       const r = await ablegen(bestaetigte.map((it) => it.id), vorgaben, setFertig);
       const an: Array<{ id: string; datum: string }> = [], aus: string[] = [];
       for (const it of bestaetigte) if (r.docIds[it.id]) for (const rec of terminRecords(it)) {
@@ -231,7 +243,27 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         if (w && !w.an) aus.push(rec.id); else an.push({ id: rec.id, datum });
       }
       const termine = await fristen(an, aus);
-      setErgebnis({ docIds: r.docIds, fehler: r.fehler, termine });
+      let kopien: Ergebnis["kopien"]; const fehler = [...r.fehler];
+      if (kopie.an) {
+        setArbeit("Lesbare Kopien werden gespeichert …"); setFertig(0);
+        const ordner = await kopieOrdnerOeffnen();
+        if (!ordner) fehler.push(`Lesbare Kopien: der Ordner „${kopie.ordner || "?"}“ ist gerade nicht erreichbar – bitte neu wählen. In der Akte ist alles abgelegt.`);
+        else {
+          const briefe = [];
+          for (const it of bestaetigte) {
+            if (!r.docIds[it.id]) continue; const c = karten[it.id]; const v = vorrat.get(it.id);
+            if (!v) { fehler.push(`Lesbare Kopie „${kopieName(it)}“: Datei nicht lesbar.`); continue; }
+            const text = v.text;
+            const zeichen = [...text.matchAll(/(?:Aktenzeichen|Unser Zeichen|Ihr Zeichen|Kundennummer|Vertragsnummer|Steuernummer|Versicherungsnummer)[:\s]+([A-Za-z0-9][\w\-/.]{2,30})/gi)].map((m) => m[1]);
+            const ts = terminRecords(it).map((rec) => `Termin ${deutsch(String((rec.data as { dueAt?: string }).dueAt || "").slice(0, 10))}`);
+            briefe.push({ file: v.file, name: nameSaeubern(kopieName(it)), zeilen: herkunft.current[it.id]?.zeilen || [],
+              angaben: { titel: c.titel, absender: c.absender, datum: c.datum, bereich: c.bereich, stichwoerter: [...zeichen, ...ts], scan: new Date(herkunft.current[it.id]?.scan || Date.now()) } });
+          }
+          const k = await kopienSchreiben(ordner, briefe, setFertig);
+          kopien = { ordner: ordner.name, namen: k.namen }; fehler.push(...k.fehler);
+        }
+      }
+      setErgebnis({ docIds: r.docIds, fehler, termine, kopien });
     } catch (e) { setErgebnis({ docIds: {}, fehler: [e instanceof Error ? e.message : "Ablegen nicht möglich."], termine: 0 }); }
     finally { setArbeit(""); }
   };
@@ -315,6 +347,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
               <label><span>Bereich</span><select value={c.bereich} onChange={(e) => karteSetzen(it.id, { bereich: e.target.value, stimmt: false })} data-feld="bereich">{[...new Set([c.bereich, ...FAMILY_CATEGORIES])].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
               <label><span>Datum</span><DatumFeld value={c.datum || ""} onChange={(e) => karteSetzen(it.id, { datum: e.target.value || null, stimmt: false })} data-feld="datum"/></label>
               <label><span>Absender</span><input value={c.absender} onChange={(e) => karteSetzen(it.id, { absender: e.target.value, stimmt: false })} data-feld="absender"/></label>
+              {kopie.an && <label><span>Kopie</span><input value={kopieName(it)} onChange={(e) => karteSetzen(it.id, { dateiname: e.target.value })} onBlur={(e) => karteSetzen(it.id, { dateiname: nameSaeubern(e.target.value) })} title="Name der lesbaren Kopie" data-feld="dateiname"/></label>}
             </div>}
             <div className="stapel-termine" data-stapel-termine={it.fristLesung ? recs.length : "liest"}>
               {!it.fristLesung ? <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> Termine werden gelesen …</small>
@@ -328,8 +361,16 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
             </div>
             <footer><button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || !bereit3(it)} aria-pressed={!!c?.stimmt} onClick={() => karteSetzen(it.id, { stimmt: !c!.stimmt })} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
           </article>; })}</div>
+        <div className="stapel-kopie" data-stapel-kopie-zeile>
+          <label className="check-row"><input type="checkbox" checked={kopie.an} onChange={(e) => setKopie({ ...kopie, an: e.target.checked, hinweisGesehen: true })} data-stapel-kopie/><span>Zusätzlich als lesbare Kopie speichern</span></label>
+          <InfoPopover label="Lesbare Kopie" text={`Je Brief zusätzlich eine normale PDF (durchsuchbar, Name aus der Einordnung, z. B. 2026-11-12_DRK_Gutachten.pdf) in einem Ordner deiner Wahl – zum Wiederfinden auch ohne App. ${KOPIE_HINWEIS}`}/>
+          {kopie.an && <>{kopie.ordner ? <span className="stapel-kopie-ordner" title={kopie.ordner} data-stapel-kopie-ordnername>„{kopie.ordner}“</span> : <span className="stapel-kopie-ordner">kein Ordner gewählt</span>}
+            <button type="button" className="text-link" onClick={() => { setKopieFehler(""); void kopieOrdnerWaehlen().then((w) => setKopie({ ...w, an: true })).catch((e) => { if ((e as DOMException)?.name !== "AbortError") setKopieFehler(e instanceof Error ? e.message : "Ordner nicht gewählt."); }); }} data-stapel-kopie-ordner>{kopie.ordner ? "anderen Ordner …" : "Ordner wählen …"}</button>
+            <label className="check-row"><input type="checkbox" checked={kopie.uhrzeit} onChange={(e) => setKopie({ ...kopie, uhrzeit: e.target.checked })} data-stapel-kopie-uhrzeit/><span>Uhrzeit anhängen</span></label></>}
+          {kopieFehler && <p className="form-error">{kopieFehler}</p>}
+        </div>
         <div className="modal-actions stapel-knoepfe">
-          <button type="button" className="button primary" disabled={!bestaetigte.length} onClick={() => void ablegenLos()} data-stapel-ablegen>Ablegen ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>
+          <button type="button" className="button primary" disabled={!bestaetigte.length || (kopie.an && !kopie.ordner)} onClick={() => void ablegenLos()} data-stapel-ablegen>Ablegen ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>
         </div>
       </section>}
 
@@ -338,6 +379,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         {ergebnis && <>
           <p className="stapel-ergebnis" data-stapel-ergebnis>{Object.keys(ergebnis.docIds).length} {Object.keys(ergebnis.docIds).length === 1 ? "Brief" : "Briefe"} abgelegt, {ergebnis.termine} {ergebnis.termine === 1 ? "Termin" : "Termine"} eingetragen.</p>
           <ul className="stapel-liste">{items.filter((it) => ergebnis.docIds[it.id]).map((it) => <li key={it.id}><button type="button" className="text-link" onClick={() => onDokument(ergebnis.docIds[it.id])} data-stapel-zum-dokument>{titelDerKarte(it)} › </button></li>)}</ul>
+          {ergebnis.kopien && <p className="stapel-unterzeile" data-stapel-kopien={ergebnis.kopien.namen.length}>{ergebnis.kopien.namen.length} lesbare {ergebnis.kopien.namen.length === 1 ? "Kopie" : "Kopien"} in „{ergebnis.kopien.ordner}“{ergebnis.kopien.namen.length ? `: ${ergebnis.kopien.namen.slice(0, 3).join(", ")}${ergebnis.kopien.namen.length > 3 ? " …" : ""}` : ""}</p>}
           {ergebnis.termine > 0 && <button type="button" className="text-link" onClick={onFristen} data-stapel-zu-fristen>Zu den Terminen ›</button>}
           {ergebnis.fehler.map((f) => <p className="form-error" key={f}>{f}</p>)}
           {items.length > Object.keys(ergebnis.docIds).length && <p className="stapel-unterzeile">Nicht bestätigte Briefe warten im Eingang.</p>}

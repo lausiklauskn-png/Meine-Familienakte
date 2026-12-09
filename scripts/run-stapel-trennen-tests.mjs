@@ -148,4 +148,36 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   const ohne = await kern.stapelZerlegen(orig, liste([liste([0, 1])]), L); assert.deepEqual(winkel(await L.PDFDocument.load(ohne[0])), [0, 0], "Gegenprobe ohne Drehung");
   gruen("Drehen geht mit in die Ablage (90°/270° im Teil), Original unverändert; Gegenprobe ohne Drehung bleibt 0°");
 }
+{
+  // Lesbare Kopie (Klaus 09.12.): Name JJJJ-MM-TT_Absender_Titel.pdf, sichere Zeichen, ≤ 100, Doppel _2/_3, Metadaten und Textschicht.
+  const kern = await import("../lib/stapel-kern/index.ts");
+  assert.equal(kern.lesbarName({ datum: "2026-11-12", absender: "DRK", titel: "Gutachten" }), "2026-11-12_DRK_Gutachten.pdf");
+  assert.equal(kern.lesbarName({ datum: null, absender: "Stadtwerke Musterhausen GmbH", titel: "Jahresabrechnung 2026", scan: new Date(2026, 11, 9, 8, 5) }), "2026-12-09_Stadtwerke-Musterhausen_Jahresabrechnung-2026.pdf", "ohne Briefdatum: Scan-Datum, ohne GmbH");
+  assert.equal(kern.lesbarName({ datum: "2026-03-13", absender: "Finanzamt Probestadt", titel: "Brief von Finanzamt Probestadt", scan: new Date(2026, 11, 9, 8, 5), uhrzeit: true }), "2026-03-13_Finanzamt-Probestadt_Brief_08-05.pdf", "Absender nicht doppelt, Uhrzeit angehängt");
+  const boes = kern.lesbarName({ datum: "2026-01-02", absender: 'A/B:C*D?"E<F>G|H', titel: "Ärger\\mit/Zeichen: ja?" });
+  assert.ok(!/[\/\\:*?"<>|]/.test(boes) && /Ärger/.test(boes), boes);
+  const lang = kern.lesbarName({ datum: "2026-01-02", absender: "Sehr langer Absendername", titel: "x".repeat(300) });
+  assert.ok(lang.length <= 100 && lang.endsWith(".pdf"), `${lang.length}`);
+  assert.equal(kern.nameSaeubern("  Mein: Brief? "), "Mein Brief.pdf");
+  assert.equal(kern.eindeutigerName("a.pdf", ["A.pdf", "a_2.pdf"]), "a_3.pdf"); assert.equal(kern.eindeutigerName("b.pdf", ["a.pdf"]), "b.pdf", "Gegenprobe: frei bleibt frei");
+  const c = { self: {}, window: {} }; vm.createContext(c); vm.runInContext(readFileSync(new URL("../public/wfpdf/pdf-lib.min.js", import.meta.url), "utf8") + ";this.__L = typeof PDFLib !== 'undefined' ? PDFLib : (self.PDFLib || window.PDFLib); this.__liste = (a) => Array.from(a); this.__datum = (t) => new Date(t);", c);
+  const L0 = c.__L, liste = (a) => c.__liste(a);
+  // im Test liegt pdf-lib in einem eigenen Bereich (vm): Listen und Daten dorthin übergeben (im Browser ist das nicht nötig)
+  const L = { PDFDocument: { load: async (b, o) => { const dk = await L0.PDFDocument.load(b, o); const k = dk.setKeywords.bind(dk), cd = dk.setCreationDate.bind(dk); dk.setKeywords = (x) => k(liste(x)); dk.setCreationDate = (x) => cd(c.__datum(+x)); return dk; } }, StandardFonts: L0.StandardFonts };
+  const d = await L0.PDFDocument.create(); d.addPage(liste([595, 842])); d.addPage(liste([595, 842])); const orig = await d.save();
+  const kopie = await kern.lesbareKopie(orig, { titel: "Gutachten", absender: "DRK Kreisverband", bereich: "Gesundheit", art: "Gutachten", datum: "2026-11-12", stichwoerter: ["AZ 12-345", "Termin 30.12.2026"] },
+    [liste([{ text: "Sehr geehrte Frau Muster, Zitronenfalter-Gutachten", y: 30, x: 12, w: 70, h: 2 }]), null], L);
+  const K = await L0.PDFDocument.load(kopie, { updateMetadata: false });
+  assert.equal(K.getTitle(), "Gutachten"); assert.equal(K.getAuthor(), "DRK Kreisverband"); assert.equal(K.getSubject(), "Gesundheit · Gutachten");
+  assert.ok(/AZ 12-345/.test(K.getKeywords()), K.getKeywords()); assert.equal(K.getCreationDate().toISOString().slice(0, 10), "2026-11-12");
+  const { inflateSync } = await import("node:zlib");
+  /** Inhalt aller (entpackten) Ströme einer PDF als Text */
+  const stroeme = (b) => { const t = Buffer.from(b); const out = []; let i = 0; while ((i = t.indexOf("stream", i)) >= 0) { let a = i + 6; if (t[a] === 13) a++; if (t[a] === 10) a++; const e = t.indexOf("endstream", a); if (e < 0) break; const roh = t.subarray(a, e); try { out.push(inflateSync(roh).toString("latin1")); } catch { out.push(roh.toString("latin1")); } i = e + 9; } return out.join("\n"); };
+  const hex = Buffer.from("Zitronenfalter", "latin1").toString("hex").toUpperCase();
+  const inhalt = stroeme(kopie).toUpperCase();
+  assert.ok(inhalt.includes(hex) || inhalt.includes("ZITRONENFALTER"), "Textschicht eingebettet");
+  const ohne = stroeme(await kern.lesbareKopie(orig, { titel: "x" }, [null, null], L)).toUpperCase();
+  assert.ok(!ohne.includes(hex) && !ohne.includes("ZITRONENFALTER"), "Gegenprobe: ohne erkannte Zeilen keine Textschicht");
+  gruen("Lesbare Kopie: Name 2026-11-12_DRK_Gutachten.pdf, Scan-Datum ohne Briefdatum, Uhrzeit, verbotene Zeichen weg, ≤ 100 Zeichen, Doppel _3; Titel/Verfasser/Betreff/Stichwörter/Erstelldatum und Textschicht gesetzt (Gegenprobe ohne Zeilen)");
+}
 console.log(`\nStapel trennen: ${n} grün`);
