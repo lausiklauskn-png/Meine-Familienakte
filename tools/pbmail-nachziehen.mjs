@@ -17,7 +17,7 @@ const WEB = "public/apps/pb-mail/";
 const JAVA_QUELLE = "android/app/src/main/java/de/familyprojekt/privatebrain/pro/";
 // Web: Quelle in Private Brain Pro → Ziel unter public/apps/pb-mail/
 const NATIV = ["native-mail.js", "native-mail-view.js", "native-mail-folders.js", "native-mail-expiry.js", "native-unsubscribe.js",
-  "native-mail-index.js",   "native-mail-ai.js", "native-activity.js", "native-text-input.js", "native-protect.js", "native-check.js",
+  "native-mail-aufbewahrung.js", "native-mail-index.js", "native-mail-ai.js", "native-activity.js", "native-text-input.js", "native-protect.js", "native-check.js",
   "native-ocr.js", "native-ocr.css", "native.css", "design-tokens.css", "design-layout.css", "mail-ai-layout.css", "activity-layout.css",
   "native-content-icons.css", "native-toolbar.js", "native-panes.js", "panes-layout.css", "pb-arrange.js", "pb-arrange.css",
   "native-help.js", "help-layout.css", "native-theme.js", "native-theme-early.js",

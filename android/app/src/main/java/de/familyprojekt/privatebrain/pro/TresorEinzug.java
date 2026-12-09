@@ -77,7 +77,11 @@ final class TresorEinzug {
             m.put("id", z.get("id")); m.put("name", kurz(z.get("name"), Eintrag.NAME_MAX)); m.put("art", z.getOrDefault("art", "application/octet-stream"));
             m.put("datum", zahl(z.get("datum"))); m.put("groesse", zahl(z.get("groesse")));
             m.put("auszug", z.getOrDefault("auszug", "")); m.put("verweis", z.getOrDefault("verweis", "katalog/" + z.get("id")));
-            m.put("schreiber", APP); m.put("verschluesselung", "app"); m.put("sha256", z.getOrDefault("sha256", ""));
+            // Mail-Aufbewahrung (Klaus 09.12.2026): eine Mail mit eigener Kopie im gemeinsamen Format bleibt eine „fpt1“-Zeile –
+            // nur für genau Mail|Papierkorb/<id>.fpt (die Kopie, die MailAufbewahrung.kopieAblegen angelegt hat).
+            boolean kopie = "fpt1".equals(z.get("verschluesselung")) && String.valueOf(z.get("verweis")).matches(MailAufbewahrung.KOPIE_MUSTER)
+                && String.valueOf(z.get("verweis")).endsWith("/" + z.get("id") + ".fpt");
+            m.put("schreiber", APP); m.put("verschluesselung", kopie ? "fpt1" : "app"); m.put("sha256", z.getOrDefault("sha256", ""));
             aus.add(Eintrag.ausMap(m));
         }
         return aus;

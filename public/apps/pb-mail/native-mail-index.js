@@ -169,7 +169,9 @@
   const hashText = async text => sha256(new TextEncoder().encode(text).buffer);
   const indexed = () => CATALOG.filter(r => r.mailIndex && r.mail);
   const inUse = r => !(r.mailRemotes || []).length || (r.mailRemotes || []).some(l => !ASIDE.includes(l.role));
-  const visible = () => indexed().filter(r => !r.mailTrashed && inUse(r));
+  // Klaus 09.12.2026: eine im Postfach gelöschte Mail liegt als Kopie im Papierkorb von Private Brain (native-mail-aufbewahrung.js) –
+  // sie zählt in keiner Liste mehr mit.
+  const visible = () => indexed().filter(r => !r.mailTrashed && !r.papierkorb && inUse(r));
   // The header choice "Alle Konten" or one account narrows every list, search and clean-up view.
   const shown = () => view.account === 'all' ? visible() : visible().filter(r => (r.mailRemotes || []).some(l => l.account === view.account));
   function knownAccounts() { const map = new Map(); for (const r of indexed()) for (const l of r.mailRemotes || []) if (l.email && !map.has(l.account)) map.set(l.account, l.email); return map; }
@@ -206,6 +208,8 @@
     rec.mail = { ...(rec.mail || {}), from: item.from || rec.mail?.from || '', subject: item.subject || rec.mail?.subject || '', date: item.date ? new Date(item.date).toUTCString() : rec.mail?.date || '' };
     if (!rec.mail.to) rec.mail.to = accountEmail || '';
     if (item.date) rec.date = item.date;
+    // Stern, den Private Brain beim Anbieter gesetzt hatte (Mail-Aufbewahrung), dort wieder abgenommen: Klaus will ihn nicht mehr.
+    if (rec.mailFlagged && !item.flagged && rec.mailSternGesendet) { delete rec.mailStar; delete rec.mailSternGesendet; }
     rec.mailIndex = 1; rec.mailSeen = Boolean(item.seen); rec.mailFlagged = Boolean(item.flagged);
     rec.mailList = Boolean(item.list || item.bulk); rec.mailMessageId = item.messageId || rec.mailMessageId || '';
     const unsub = unsubInfo(item, body, rec.mailUnsub); if (unsub) rec.mailUnsub = unsub;
@@ -214,6 +218,8 @@
     addLocation(rec, loc); rec.tags = rec.tags || []; rec.dupes = rec.dupes || [];
     // Found again in a read folder (not in trash or spam): someone took it back out of the trash. Never move it by itself again.
     if (rec.mailTrashed && !ASIDE.includes(loc.role)) { delete rec.mailTrashed; rec.mailKeep = 1; }
+    // Wieder beim Anbieter (nicht im Papierkorb oder Spam): die Kopie kommt aus dem Papierkorb von Private Brain zurück.
+    if (rec.papierkorb && !ASIDE.includes(loc.role)) window.PBMailAufbewahrung?.wiedergefunden(rec);
     const changed = before !== JSON.stringify([rec.name, rec.mail?.from, rec.mail?.to, rec.mail?.subject, rec.date, rec.mailSeen, rec.mailFlagged, rec.mailList, rec.mailBody, rec.mailRemotes, rec.mailFiles]);
     if (changed) textFields(rec);
     // Keep historical findings, but never present a check of an older text as the current one.
@@ -302,6 +308,8 @@
       for (const item of page.items) {
         if (seen) seen.add(locKey(acc.id, folder.path, page.validity, item.uid));
         const known = ctx.known.get(locKey(acc.id, folder.path, page.validity, item.uid));
+        // Endgültig gelöscht (Papierkorb abgelaufen, „Endgültig löschen“, abgelaufener Newsletter): nie wieder anlegen.
+        if (!known && item.messageId && window.PBMailAufbewahrung?.begraben(item.messageId)) continue;
         if (known) { if (overwrite(known, item, null, loc(item.uid), acc.email)) { await idbPut('catalog', known); changed = true; } continue; }
         fresh++;
         const same = (item.messageId && ctx.byId.get(item.messageId)) || legacyTwin(item, ctx);
@@ -355,6 +363,9 @@
       rec.mailRemote = { base: device.base, ...rec.mailRemotes[0] };
       await idbPut('catalog', rec); return false;
     }
+    // Klaus 09.12.2026: nicht mehr sofort vergessen – die Kopie geht in den Papierkorb von Private Brain (Frist dort, ab Werk 7 Tage).
+    const A = window.PBMailAufbewahrung;
+    if (A) { rec.mailRemote = null; A.inDenKorb(rec); await idbPut('catalog', rec); return true; }
     if (ctx && rec.mailMessageId && ctx.byId.get(rec.mailMessageId) === rec) ctx.byId.delete(rec.mailMessageId);
     await idbDelete('catalog', rec.hash); HASHSET.delete(rec.hash); CATALOG = CATALOG.filter(r => r !== rec);
     return true;
@@ -378,6 +389,8 @@
     stopRequested = false; lastProblem = ''; progressText = t('running'); draw();
     running = (async () => {
       const ctx = context(), states = await folderState(), failed = [];
+      // Marken „übernommen“ der anderen Pro-Apps vorab: eine übernommene Mail geht beim Löschen nicht in den Papierkorb.
+      await window.PBMailAufbewahrung?.markenLesen().catch(() => null);
       let accounts = [];
       try { accounts = await device.accounts(); } catch (error) { lastProblem = error.message; return; }
       // A quick refresh after an action reads only the accounts it touched; the regular fetch reads all of them.
@@ -403,6 +416,7 @@
         if (due.length) await trashRecords(due, 'auto');
         await autoUnsubscribe();
       }
+      if (!stopRequested) await window.PBMailAufbewahrung?.aufraeumen().catch(() => {});
     })().finally(() => { running = null; progressText = stopRequested ? t('stopped') : ''; rebuildIndex(); refreshAll(); draw(); drawDupes(); announce(); });
     return running;
   }
@@ -487,6 +501,24 @@
     if (moved) lastRun = { ...run, count: moved }; // the undo banner says it once
     rebuildIndex(); refreshAll(); draw();
     return moved;
+  }
+  /** Eine Mail, die Private Brain beim Anbieter in den Papierkorb gelegt hat, dort zurückholen (Wiederherstellen im Papierkorb von
+   *  Private Brain, Klaus 09.12.2026). Gefunden wird sie über die Message-ID; fehlt sie dort schon, wird das gezählt, nicht geraten. */
+  async function restoreOne(r) {
+    let zurueck = 0, weg = 0, fehler = 0; const left = [];
+    for (const p of r.mailTrashed?.places || []) {
+      try {
+        const found = await device.locate({ account: p.account, folder: p.trash, messageId: r.mailMessageId });
+        if (!found.uid) { weg++; continue; }
+        await device.request('/' + encodeURIComponent(p.account) + '/messages/' + found.uid + '/action', { folder: p.trash, validity: found.validity, action: 'move', target: p.from });
+        zurueck++;
+      } catch (error) { lastProblem = error.message; fehler++; left.push(p); }
+    }
+    if (left.length) r.mailTrashed.places = left; else { delete r.mailTrashed; r.mailKeep = 1; }
+    await idbPut('catalog', r);
+    // Die zurückgeholte Mail bekommt beim nächsten Abruf ihren neuen Platz beim Anbieter.
+    if (zurueck) setTimeout(() => sync(true).catch(() => {}), 0);
+    return { zurueck, weg, fehler };
   }
   async function undoRun(id) {
     let back = 0, gone = 0;
@@ -669,7 +701,7 @@
   async function setFlags(account, folder, uid, flags) {
     const hit = findPlace(account, folder, uid); if (!hit) return false;
     if ('seen' in flags) hit.rec.mailSeen = Boolean(flags.seen);
-    if ('flagged' in flags) hit.rec.mailFlagged = Boolean(flags.flagged);
+    if ('flagged' in flags) { hit.rec.mailFlagged = Boolean(flags.flagged); if (!flags.flagged) { delete hit.rec.mailStar; delete hit.rec.mailSternGesendet; } }
     await idbPut('catalog', hit.rec); return true;
   }
   // The tools of "Alle Konten" (Nach Absender, Aufräumen) stand in the list pane of the mailbox instead of their own page.
@@ -992,5 +1024,5 @@
   window.PBMailIndex = { entry, sync, places, forget, setFlags, mount, unmount, announce,
     folderInfo: () => load(KEYS.folders, {}), synced: () => Boolean(load(KEYS.last, null)),
     // „Nach Absender“ zählt die Absender, „Aufräumen“ die abgelaufenen Angebote.
-    count: mode => mode === 'clean' ? sorted().expired.length : new Set(visible().map(r => senderAddress(r.mail.from))).size, read: hash => { if (!indexed().some(r => r.hash === hash)) return false; openRecord = hash; show(true); return true; }, trash: list => trashRecords(list, 'manual'), undo: undoRun, stop: () => { stopRequested = true; }, show, running: () => Boolean(running), senderAddress, senderName, unsubscribe: (address) => unsubscribe(address, indexed().filter(x => senderAddress(x.mail.from) === address)) };
+    count: mode => mode === 'clean' ? sorted().expired.length : new Set(visible().map(r => senderAddress(r.mail.from))).size, read: hash => { if (!indexed().some(r => r.hash === hash)) return false; openRecord = hash; show(true); return true; }, trash: (list, reason = 'manual') => trashRecords(list, reason), zurueck: restoreOne, undo: undoRun, stop: () => { stopRequested = true; }, show, running: () => Boolean(running), senderAddress, senderName, unsubscribe: (address) => unsubscribe(address, indexed().filter(x => senderAddress(x.mail.from) === address)) };
 })();
