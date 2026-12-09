@@ -1,0 +1,19 @@
+{
+  "version": "2.28.109",
+  "source": "af618df",
+  "recordedUtc": "2026-12-09T05:20:00Z",
+  "freigabe": "Klaus 08.12.2026 an die Hauptsitzung: „Du bekommst schon jetzt mein Ja für das Hochladen von Book Ledger Pro und das Fertigstellen der Familienakte APK und Windows und der PWA-Version.“ – APK/Windows in den verdeckten Bereich, PWA normal.",
+  "inhalt": "Bausitzung G #337 (Vorgang als Arbeitsplatz: Vorgangsseite mit Werkzeugen, Weitergeben als PDF/ZIP, Mails zum Vorgang, Auge-Vorschau, Zusammen ansehen/Zusammenführen). Fähnchen „Neu“ (grundlegend).",
+  "releases": [
+    { "tag": "android-v2.28.109", "run": 48227099343, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "windows-v2.28.109", "run": 48227806819, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "v2.28.109", "run": 48230307730, "zweck": "Pro-Marktplatz (Spezial-Bereich family-projekt.de / PWA Toolpoint holt hier)" },
+    { "pwa": "GitHub Pages", "run": 48227028608, "pruefung": "Lauf auf af618df success; Pages-Adresse aus dem Behälter nicht von außen geprüft" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.109.apk", "bytes": 84686184, "sha256": "7230c4551b3c18ef70173844ed243a9dcfb52317306cfc5de9f2132ec2298653", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.109 @ af618df" },
+    { "name": "Familienakte-Windows-2.28.109-x64-setup.exe", "bytes": 97732570, "sha256": "84fc9afc1eb1165eea40c901f98d1cfe86a0c01e01754edaf7bfdacd612cdfe0", "quelle": "ohne Anmeldung geladen, gleich SHA256SUMS" }
+  ],
+  "ci": "PR #338 auf 660ad99 grün (pruefung nach Testkorrektur menue-s1: Fähnchen-Probe ab der letzten grundlegenden Fassung); Prüf-Bau „Android-Hülle“ auf main rot wegen Maven-Abruf (kotlin-stdlib nicht erreichbar), der Release-Bau auf demselben Stand grün.",
+  "geraet": "nicht am Gerät geprüft; Dateien an Klaus zum Prüfen geschickt"
+}
