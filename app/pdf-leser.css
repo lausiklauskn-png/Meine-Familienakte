@@ -1,0 +1,63 @@
+/* PDF-Leser (app/pdf-leser.tsx) – eigene Datei, damit Akte und Labor (Sitzung N) dasselbe Aussehen laden. Farben aus den Variablen der App,
+   mit Ersatzwert, falls eine App sie nicht kennt. Kein Tailwind, keine globalen Regeln außer .pdf-leser/.pl-*. */
+/* Grundform der Knöpfe ohne Gewicht (:where) – in der Akte gelten ihre eigenen Regeln, anderswo diese. */
+:where(.pdf-leser) :where(.icon-button) { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; border-radius: 8px; font: inherit; }
+:where(.pdf-leser) :where(.text-link) { border: 0; background: none; padding: 0; color: var(--navy-2, #164f7d); text-decoration: underline; cursor: pointer; font: inherit; }
+:where(.pdf-leser) :where(button, input, select) { font: inherit; }
+/* PDF-Leser (app/pdf-leser.tsx, Klaus 09.12.2026: „wie ein PDF-Reader … durchscrollen“): Kopf eine Zeile, Miniaturen, ein Scrollband. */
+.pdf-leser { display: flex; flex-direction: column; height: min(74vh, 1000px); min-height: 320px; border: 1px solid var(--line, #d8e2ea); border-radius: 12px; overflow: hidden; background: var(--canvas, #f2f7fa); margin-top: 8px; min-width: 0; }
+.pl-kopf { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--paper, #ffffff); border-bottom: 1px solid var(--line, #d8e2ea); overflow-x: auto; white-space: nowrap; flex: 0 0 auto; min-width: 0; scrollbar-width: thin; }
+.pl-kopf > * { flex: 0 0 auto; }
+.pl-kopf .icon-button { width: 32px; height: 32px; min-width: 32px; display: grid; place-items: center; }
+.pl-kopf .icon-button[aria-pressed="true"] { background: var(--blue-soft, #edf5fb); color: var(--navy, #0b3154); }
+.pl-suche { flex: 1 1 0 !important; min-width: 7em; max-width: 22em; display: flex; align-items: center; gap: 5px; border: 1px solid var(--line, #d8e2ea); border-radius: 8px; padding: 0 7px; background: #fff; color: var(--muted, #627181); }
+.pl-suche input { border: 0; outline: 0; min-width: 0; width: 100%; padding: 5px 0; background: none; font: inherit; }
+.pl-trefferzahl { font-size: .85rem; color: var(--muted, #627181); border: 0; background: none; padding: 0 2px; font-family: inherit; }
+.pl-seitenfeld { font-size: .88rem; color: var(--muted, #627181); display: flex; align-items: center; gap: 4px; }
+.pl-seitenfeld input { width: 3.4em; text-align: center; padding: 4px 2px; border: 1px solid var(--line, #d8e2ea); border-radius: 7px; font: inherit; color: var(--ink, #15283a); }
+.pl-marken { max-width: 13em; padding: 4px 6px; border: 1px solid var(--line, #d8e2ea); border-radius: 7px; background: #fff; font: inherit; font-size: .88rem; text-overflow: ellipsis; }
+.pl-zoom { display: flex; gap: 2px; }
+.pl-schraeg { display: none; }
+@media (max-width: 520px) { .pl-schraeg { display: inline; } }
+.pl-zusatz { padding: 4px 10px; font-size: .88rem; background: var(--paper, #ffffff); border-bottom: 1px solid var(--line, #d8e2ea); flex: 0 0 auto; min-width: 0; overflow-wrap: anywhere; }
+.pl-koerper { flex: 1 1 auto; display: flex; min-height: 0; min-width: 0; }
+.pl-leiste { flex: 0 0 84px; overflow-y: auto; padding: 6px; display: grid; gap: 6px; align-content: start; background: var(--paper, #ffffff); border-right: 1px solid var(--line, #d8e2ea); }
+.pl-leiste button { border: 2px solid transparent; border-radius: 6px; background: none; padding: 2px; display: grid; gap: 2px; justify-items: center; cursor: pointer; }
+.pl-leiste button.jetzt { border-color: var(--navy-2, #164f7d); }
+.pl-leiste button.weg { opacity: .4; }
+.pl-leiste img { width: 64px; height: auto; display: block; background: #fff; border: 1px solid var(--line, #d8e2ea); }
+.pl-leiste small { font-size: .72rem; color: var(--muted, #627181); }
+.pl-band { position: relative; flex: 1 1 auto; overflow: auto; padding: 10px 10px 24px; min-width: 0; touch-action: pan-x pan-y; overscroll-behavior: contain; }
+.pl-platz { display: grid; justify-items: center; min-width: min-content; }
+.pl-seite { position: relative; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); margin: 4px 0; max-width: none; flex: 0 0 auto; }
+.pl-seite canvas, .pl-seite .pl-vorbild { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pl-seite canvas { opacity: 0; transition: opacity .15s; }
+.pl-seite canvas.fertig { opacity: 1; }
+.pl-seite .pl-vorbild { object-fit: fill; filter: blur(1px); }
+.pl-seite.weg canvas.fertig, .pl-seite.weg .pl-vorbild { opacity: .35; filter: grayscale(1); }
+.pl-seite.weg { background: #eee; }
+.pl-treffer { position: absolute; background: rgba(255, 213, 0, .38); border: 1px solid rgba(214, 160, 0, .8); border-radius: 2px; pointer-events: none; }
+.pl-treffer.aktiv { background: rgba(255, 170, 0, .55); outline: 2px solid #d97706; }
+.pl-nr { position: absolute; left: 6px; bottom: 6px; font-size: .75rem; background: rgba(255,255,255,.85); color: var(--muted, #627181); padding: 0 5px; border-radius: 5px; }
+.pl-knoepfe { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 12px); }
+.pl-knoepfe .icon-button { width: 32px; height: 32px; display: grid; place-items: center; background: rgba(255,255,255,.92); border: 1px solid var(--line, #d8e2ea); border-radius: 8px; }
+.pl-fuss { display: grid; justify-items: center; padding: 12px 0; }
+@media (max-width: 520px) {
+  .pl-kopf { gap: 3px; padding: 4px 5px; }
+  .pl-kopf .icon-button { width: 28px; height: 28px; min-width: 28px; }
+  .pl-suche { min-width: 4.5em; }
+  .pl-seitenfeld .pl-wort { display: none; }
+  .pl-seitenfeld input { width: 2.3em; }
+  .pl-trefferzahl { font-size: .78rem; }
+  .pl-marken { max-width: 4em; }
+  .pl-kopf .pl-zoom, .pl-kopf [data-leser-voriger], .pl-kopf [data-leser-naechster] { display: none; } /* Handy: Spreizen/Doppeltipp zoomen, Tipp auf „1 von 3“ = nächster */
+}
+@media (max-width: 700px) { .pdf-leser { height: min(70vh, 900px); } .pl-leiste { flex-basis: 70px; } .pl-leiste img { width: 52px; } .pl-band { padding: 6px 4px 20px; } }
+
+/* PDF-Leser: unsichere Wörter der Texterkennung (dezent gelb unterstrichen; Tipp → Feld zum Ändern) */
+.pl-unsicher { position: absolute; padding: 0; margin: 0; background: transparent; border: 0; border-bottom: 2px solid rgba(234, 179, 8, .85); border-radius: 0; cursor: pointer; }
+.pl-unsicher:hover, .pl-unsicher.offen { background: rgba(250, 204, 21, .22); }
+.pl-wortfeld { position: absolute; z-index: 3; display: flex; gap: 4px; align-items: center; background: var(--paper, #ffffff); border: 1px solid var(--line, #d8e2ea); border-radius: 8px; padding: 4px; box-shadow: 0 3px 10px rgba(0,0,0,.2); max-width: calc(100% - 8px); }
+.pl-wortfeld input { width: 12em; max-width: 50vw; padding: 4px 6px; border: 1px solid var(--line, #d8e2ea); border-radius: 6px; font: inherit; min-width: 0; }
+.pl-wortfeld .icon-button { width: 30px; height: 30px; display: grid; place-items: center; }
+.pl-pruefen { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

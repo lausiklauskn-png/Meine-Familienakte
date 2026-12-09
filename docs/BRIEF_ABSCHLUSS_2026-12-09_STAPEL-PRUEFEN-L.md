@@ -35,6 +35,19 @@ trifft ohne Trennblatt seltener; darum bleibt es ein Vorschlag. Am Gerät ungepr
 3. Denselben Stapel ohne Trennblatt: stimmen die gelben Vorschläge? Falsches per Tipp korrigieren.
 4. Einordnen: Titel, Bereich, Datum, Absender, Termine prüfen → „Stimmt“ → Ablegen. Liegen die Briefe richtig, steht der Termin im Kalender?
 5. Einen Stapel aus dem Eingang aufteilen und „Zurückholen“ probieren.
+6. „Im Hintergrund vorbereiten“: Fenster geht zu, weiterarbeiten; kommt die Meldung „n Briefe bereit zum Prüfen“, öffnet „Prüfen“ bei Schritt 2?
+7. PDF-Leser im Schritt Trennen: durchscrollen, Wort suchen (gelb), „Seite 37“ eintippen, „Springen …“ zu einem Brief, Zoom (zwei Finger), Seite drehen, eine Seite weglassen und zurückholen.
+8. Unsichere Wörter: gelb unterstrichenes Wort antippen, ändern, ✓; „Alle als richtig“.
+9. Ablegen mit „Zusätzlich als lesbare Kopie speichern“ auf SD-Karte: Datei am PC öffnen – Name, durchsuchbarer Text, Eigenschaften (Titel, Verfasser)?
+10. Android: Bildschirm aus während ein großer Stapel liest – läuft es weiter?
+
+## Nachträge 09.12. abends (alle in #345, main 880a9dd8b6f328d18f922ad489e216815db91221)
+
+- Hintergrund: `app/stapel-hintergrund.ts`, Meldung mit Knopf „Prüfen“.
+- PDF-Leser: `app/pdf-leser.tsx` + `app/pdf-leser.css` (wiederverwendbar, Labor N nutzt ihn), Weglass-Vorschläge `wegVorschlagen` im Kern, Drehung in `stapelZerlegen`.
+- Lesbare Kopie: `lib/stapel-kern/lesbar.ts`, `app/lesbare-kopie.ts`.
+- Unsichere Wörter: `ocrZeilen` liefert `unsicher` (Tesseract < 70); später Lesekern von P (Workflow PDF Pro PR #103) mit `data.unsicherSchwelle`.
+- Proben: Kern 12, UI stapel-trennen 12, stapel-masse 7, pdf-leser 10, lesbare-kopie 6, unsichere-woerter 7.
 
 ## Startauftrag (für die nächste Sitzung)
 
