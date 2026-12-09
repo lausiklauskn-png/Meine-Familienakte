@@ -66,6 +66,8 @@ Gegenprobe Lohnanteil-Zweig aus / „Nein“ ignoriert → rot), UI `steuermappe
 (+ Steuermappe; Gegenprobe 5 Funde; fand „ändern“ über der Kante bei 320px → behoben). **Grenzen:** am Gerät ungeprüft; BookLedgerPro nimmt die JSON noch nicht an;
 Vorschlag nur aus Titel/Text (keine Bilder ohne OCR-Text); Personen-Rolle nur „steuerpflichtig“ = Handy-Besitzer, sonst „person“.
 
+**Fassung 2.28.109 (09.12.2026, Hauptsitzung: Bausitzung G „Vorgang als Arbeitsplatz“ #337; Fassung gesetzt in allen Versionsdateien, `lib/fassungen.ts`, `lib/app-stand.ts`; **zur Veröffentlichung, Klaus' Freigabe für die Sitzungen 08.12.; nächste 2.28.110**).**
+
 **Fassung 2.28.108 (08.12.2026, Hauptsitzung: Bausitzung E „Gerätetest 2.28.107“ #332 und D „Steuermappe S1+S2“ #333; Fassung gesetzt in allen Versionsdateien, `lib/fassungen.ts`, `lib/app-stand.ts`; **veröffentlicht 09.12. Android, Windows, PWA, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.108.json`, nicht erneut ausgeben; nächste 2.28.109**). Einzelheiten in den Abschnitten der Bausitzungen D und E.**
 
 **Fassung 2.28.107 (08.12.2026, Gerätetest 2.28.106: Bausitzungen A „Startseite“ #325, B „Bibliothek“ #326, C „Rahmen“; Brief `BRIEF_SITZUNG_2026-12-08_GERAETETEST-2.28.106.md`; **veröffentlicht 08.12. Android, Windows, PWA, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.107.json`, nicht erneut ausgeben; nächste 2.28.108**):**

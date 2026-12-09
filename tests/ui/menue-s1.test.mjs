@@ -4,6 +4,8 @@ import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, summary, co
 import { readFileSync } from "node:fs";
 
 const FASSUNG = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+// Letzte Fassung mit grundlegend: true – ab ihr darf ein Update kein Fähnchen zeigen (wandert mit, statt fest „2.28.103“).
+const LETZTE_GRUNDLEGENDE = [...readFileSync(new URL("../../lib/fassungen.ts", import.meta.url), "utf8").matchAll(/fassung: "([\d.]+)"[^\n]*grundlegend: true/g)][0][1];
 const app = await startApp();
 const browser = await launchBrowser();
 try {
@@ -63,8 +65,8 @@ try {
     await page.reload({ waitUntil: "networkidle" }); await ready(page);
     return soll(offen && hash === "#help" && (await page.locator("[data-neu-fahne]").count()) === 0, { offen, hash });
   });
-  await step("Update ohne grundlegend Neues (ab 2.28.103): kein Fähnchen, Fassung still gemerkt", async () => {
-    await page.evaluate(() => localStorage.setItem("familienakte-fassung-gesehen-v1", "2.28.103"));
+  await step(`Update ohne grundlegend Neues (ab ${LETZTE_GRUNDLEGENDE}): kein Fähnchen, Fassung still gemerkt`, async () => {
+    await page.evaluate((v) => localStorage.setItem("familienakte-fassung-gesehen-v1", v), LETZTE_GRUNDLEGENDE);
     await page.reload({ waitUntil: "networkidle" }); await ready(page);
     await page.waitForTimeout(500);
     const gemerkt = await page.evaluate(() => localStorage.getItem("familienakte-fassung-gesehen-v1"));
