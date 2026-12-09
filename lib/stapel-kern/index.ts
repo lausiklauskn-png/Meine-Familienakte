@@ -3,12 +3,13 @@
  * Ohne React, ohne Akte-Zustand; was der Browser liefert (pdf.js, pdf-lib, Texterkennung, Leinwand), wird hineingegeben.
  *
  *   stapelAnalysieren(pdfBytes, werkzeuge)  → { seiten, schnitte[{ vorSeite, nachSeite, sicher, grund }], weg, teile, gelesen }
- *   stapelZerlegen(pdfBytes, teile, pdfLib) → Uint8Array[]  (je Brief ein PDF; Original unverändert)
+ *   stapelZerlegen(pdfBytes, teile, pdfLib, drehung?) → Uint8Array[]  (je Brief ein PDF, Seiten gedreht wie angezeigt; Original unverändert)
+ *   wegVorschlagen(seiten)                 → { weg: Map<Seite, Grund>, beilage }  (Trennblatt, leer, fast leer, doppelt eingezogen)
  *   teilVorschlag(text, optionen)          → { datum, absender, titel, bereich, termine[{ datum, titel, zitat, stand }] }
  *
  * Erkennung (Trennblatt-QR, leere Seite, Briefanfang) in ./erkennung.ts, ganz ohne Importe.
  */
-import { istTrennblattText, leerSeite, schnitteVorschlagen, teileAusSchnitten, trennblattImBild, type Vorschlag, type Zeile } from "./erkennung.ts";
+import { dunkelAnteil, istTrennblattText, leerSeite, schnitteVorschlagen, seitenAbdruck, teileAusSchnitten, trennblattImBild, wegVorschlagen, type Vorschlag, type WegGrund, type Zeile } from "./erkennung.ts";
 import { buildDocumentIntakePlan } from "../document-intake.ts";
 import { erkenneDokumentDatum } from "../central-intake.ts";
 import { ankunftsFristen } from "../fristen-ankunft.ts";
@@ -16,17 +17,19 @@ import { heuteOrt } from "../fristen-sicher.ts";
 import type { BriefAngaben } from "../briefkopf-titel.ts";
 
 export * from "./erkennung.ts";
+export * from "./lesbar.ts";
 
 // ---------- Werkzeuge, die der Aufrufer mitgibt ----------
 type PdfSeite = {
   getViewport: (o: { scale: number }) => { width: number; height: number };
   render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void> };
-  getTextContent: () => Promise<{ items: Array<{ str?: string; transform?: number[] }> }>;
+  getTextContent: () => Promise<{ items: Array<{ str?: string; transform?: number[]; width?: number }> }>;
 };
 type PdfDok = { numPages: number; getPage: (n: number) => Promise<PdfSeite>; destroy?: () => Promise<void> };
 export type PdfJs = { getDocument: (o: { data: Uint8Array }) => { promise: Promise<PdfDok> } };
-type PdfLibDok = { copyPages: (von: PdfLibDok, idx: number[]) => Promise<unknown[]>; addPage: (s: unknown) => unknown; save: () => Promise<Uint8Array>; setProducer: (s: string) => void; setCreator: (s: string) => void };
-export type PdfLib = { PDFDocument: { create: () => Promise<PdfLibDok>; load: (b: Uint8Array, o?: unknown) => Promise<PdfLibDok> } };
+type PdfLibSeite = { getRotation: () => { angle: number }; setRotation: (d: unknown) => void };
+type PdfLibDok = { copyPages: (von: PdfLibDok, idx: number[]) => Promise<PdfLibSeite[]>; addPage: (s: PdfLibSeite) => unknown; save: () => Promise<Uint8Array>; setProducer: (s: string) => void; setCreator: (s: string) => void };
+export type PdfLib = { PDFDocument: { create: () => Promise<PdfLibDok>; load: (b: Uint8Array, o?: unknown) => Promise<PdfLibDok> }; degrees?: (d: number) => unknown };
 export type Leinwand = HTMLCanvasElement;
 export type StapelWerkzeuge = {
   pdfjs: PdfJs;
@@ -34,14 +37,27 @@ export type StapelWerkzeuge = {
   ocr?: (c: Leinwand) => Promise<Zeile[]>;
   /** Leinwand anlegen (Vorgabe: document.createElement("canvas")). */
   leinwand?: () => Leinwand;
-  fortschritt?: (text: string) => void;
-  /** Seiten darüber werden nur auf das Trennblatt geprüft (Vorgabe 60). */
+  /** Fortschritt „Seite 37 von 120 · Brief 9“ (Text) und als Zahlen. */
+  fortschritt?: (text: string, stand?: { seite: number; n: number; briefe: number }) => void;
+  /** Seiten darüber werden nur auf das Trennblatt geprüft (Vorgabe: keine Grenze – alle Seiten werden gelesen). */
   lesenBis?: number;
+  /** true = anhalten (vor der nächsten Seite); wirft StapelAbgebrochen. */
+  abbrechen?: () => boolean;
+  /** Dasselbe als AbortSignal (Prüf-Werkzeug): geprüft vor jeder Seite und vor der Texterkennung einer Seite. */
+  signal?: AbortSignal;
+  /** Fortsetzen: schon gelesene Seiten (Index 0-basiert), z. B. aus dem Gerätespeicher. */
+  vorher?: Array<StapelSeite | undefined>;
+  /** Jede fertige Seite (zum Merken für das Fortsetzen). */
+  seiteFertig?: (i: number, seite: StapelSeite) => void | Promise<void>;
 };
 
-export type StapelSeite = { bild: string; trennblatt: boolean; leer: boolean; zeilen: Zeile[] | null; qr: number };
+export type StapelSeite = { bild: string; trennblatt: boolean; leer: boolean; zeilen: Zeile[] | null; qr: number; /** Zeilen aus der Texterkennung (nicht aus der Textebene) */ ocr?: boolean;
+  /** dunkle Punkte 0 … 1 und Abdruck (Weglass-Vorschläge „fast leer“, „doppelt eingezogen“) */ dunkel?: number; abdruck?: string };
 export type Schnitt = { /** Schnitt vor dieser Seite (0-basiert) */ vorSeite: number; /** = vorSeite − 1: der Brief davor endet nach dieser Seite */ nachSeite: number; sicher: boolean; grund: string[] };
-export type StapelAnalyse = { seiten: StapelSeite[]; schnitte: Schnitt[]; weg: number[]; teile: number[][]; vorschlag: Vorschlag; gelesen: "text" | "ocr" | "nur-trennblatt" };
+export type StapelAnalyse = { seiten: StapelSeite[]; schnitte: Schnitt[];
+  /** vorgeschlagen weggelassen (Trennblatt, leer, fast leer, doppelt) – mit Grund in `wegGrund` */ weg: number[]; wegGrund: Record<number, WegGrund>;
+  /** Seiten, die nach Beilage/Werbung aussehen (nur Hinweis, nicht weg) */ beilage: number[];
+  teile: number[][]; vorschlag: Vorschlag; gelesen: "text" | "ocr" | "nur-trennblatt" };
 
 const QR_BREITE = 1000, OCR_BREITE = 1800, BILD_BREITE = 150;
 
@@ -65,14 +81,17 @@ function bildchen(c: Leinwand, neu: () => Leinwand) {
 }
 /** Zeilen der Textebene (digitale PDFs), Lage oben = 0 %. */
 async function textZeilen(seite: PdfSeite): Promise<Zeile[]> {
-  const t = await seite.getTextContent(); const h = seite.getViewport({ scale: 1 }).height;
-  const reihen = new Map<number, string[]>();
+  const t = await seite.getTextContent(); const v = seite.getViewport({ scale: 1 }); const h = v.height, b = v.width;
+  const reihen = new Map<number, { teile: string[]; x0: number; x1: number; gr: number }>();
   for (const it of t.items) {
     const s = String(it.str || "").trim(); if (!s || !it.transform) continue;
-    const y = Math.round((1 - it.transform[5] / h) * 200) / 2;
-    reihen.set(y, [...(reihen.get(y) || []), s]);
+    const gr = Math.abs(it.transform[3]) || 10;
+    const y = Math.round((1 - (it.transform[5] + gr * 0.8) / h) * 200) / 2;
+    const x0 = it.transform[4], x1 = x0 + (it.width ?? s.length * gr * 0.5);
+    const r = reihen.get(y); if (r) { r.teile.push(s); r.x0 = Math.min(r.x0, x0); r.x1 = Math.max(r.x1, x1); r.gr = Math.max(r.gr, gr); } else reihen.set(y, { teile: [s], x0, x1, gr });
   }
-  return [...reihen.entries()].sort((a, b) => a[0] - b[0]).map(([y, teile]) => ({ text: teile.join(" "), y }));
+  const pz = (z: number) => Math.round(z * 100) / 100;
+  return [...reihen.entries()].sort((a, c) => a[0] - c[0]).map(([y, r]) => ({ text: r.teile.join(" "), y, x: pz(r.x0 / b * 100), w: pz((r.x1 - r.x0) / b * 100), h: pz(r.gr * 1.15 / h * 100) }));
 }
 
 /** Schnitte als Liste mit Grund (für Anzeige und Prüf-Werkzeug). */
@@ -80,41 +99,48 @@ export function schnittListe(v: Vorschlag): Schnitt[] {
   return [...v.schnitte.entries()].sort((a, b) => a[0] - b[0]).map(([i, art]) => ({ vorSeite: i, nachSeite: i - 1, sicher: art === "sicher", grund: v.gruende.get(i) || [] }));
 }
 
-/** Liest einen Stapel: je Seite Bildchen, Trennblatt (QR-Code), leer, Zeilen (Textebene, sonst Texterkennung, alle Seiten bis `lesenBis`). */
+/** Abbruch durch den Nutzer (`werkzeuge.abbrechen`): schon gelesene Seiten sind über `seiteFertig` gemerkt. */
+export class StapelAbgebrochen extends Error { seite: number; constructor(seite: number) { super("Lesen angehalten"); this.name = "StapelAbgebrochen"; this.seite = seite; } }
+
+/** Liest einen Stapel EINMAL Seite für Seite (Masse: 100 Seiten und mehr, keine Seitengrenze): je Seite Bildchen, Trennblatt (QR-Code),
+ *  leer, Zeilen – aus der Textebene, sonst Texterkennung, sofort für diese Seite. Leinwände werden nach jeder Seite freigegeben.
+ *  `vorher[i]` = schon gemerkte Seite (Fortsetzen nach Unterbrechung), `seiteFertig(i, seite)` merkt jede fertige Seite. */
 export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge): Promise<StapelAnalyse> {
   const neu = w.leinwand || (() => document.createElement("canvas"));
   const melden = w.fortschritt || (() => undefined);
+  const bis = w.lesenBis ?? Infinity;
   const pdf = await w.pdfjs.getDocument({ data: pdfBytes.slice() }).promise;
   try {
     const n = pdf.numPages, seiten: StapelSeite[] = [];
-    let mitText = 0;
+    let ocr = false, fortgesetzt = 0;
     for (let i = 1; i <= n; i++) {
-      melden(`Seite ${i} von ${n} ansehen …`);
+      if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
+      const bisher = i > 1 ? schnitteVorschlagen(seiten) : null;
+      const briefe = bisher ? teileAusSchnitten(seiten.length, bisher.schnitte.keys(), bisher.weg).length : 0;
+      const alt = w.vorher?.[i - 1];
+      if (alt) { seiten.push(alt); fortgesetzt++; if (alt.zeilen && alt.zeilen.length && !alt.trennblatt) ocr = ocr || alt.ocr === true; continue; }
+      melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""}${fortgesetzt ? " (fortgesetzt)" : ""}`, { seite: i, n, briefe });
       const s = await pdf.getPage(i); const c = await zeichnen(s, QR_BREITE, neu); const g = grau(c);
       const qr = trennblattImBild(g, c.width, c.height);
-      const zeilen = await textZeilen(s).catch(() => [] as Zeile[]);
-      if (zeilen.map((z) => z.text).join(" ").length > 40) mitText++;
-      seiten.push({ bild: bildchen(c, neu), trennblatt: qr.gefunden, leer: leerSeite(g, c.width, c.height), zeilen: zeilen.length ? zeilen : null, qr: qr.treffer });
+      const seite: StapelSeite = { bild: bildchen(c, neu), trennblatt: qr.gefunden, leer: leerSeite(g, c.width, c.height), zeilen: null, qr: qr.treffer, dunkel: dunkelAnteil(g, c.width, c.height), abdruck: seitenAbdruck(g, c.width, c.height) };
       c.width = c.height = 0;
-    }
-    // Gescannt (ohne Textebene): jede Seite lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
-    // (eine Texterkennung für Trennen UND Einordnen). Ohne Texterkennung: nur das Trennblatt zählt.
-    let gelesen: StapelAnalyse["gelesen"] = "text";
-    const mitTrennblatt = seiten.some((s) => s.trennblatt);
-    if (mitText < Math.ceil(n / 2) && !w.ocr) gelesen = mitTrennblatt ? "nur-trennblatt" : "text";
-    else if (mitText < Math.ceil(n / 2) && w.ocr) {
-      gelesen = "ocr";
-      for (let i = 1; i <= Math.min(n, w.lesenBis ?? 60); i++) {
-        const seite = seiten[i - 1]; if (seite.leer || seite.trennblatt || (seite.zeilen && seite.zeilen.length > 3)) continue;
-        melden(`Seite ${i} von ${n} lesen …`);
-        const c = await zeichnen(await pdf.getPage(i), OCR_BREITE, neu);
-        try { seite.zeilen = await w.ocr(c); } catch { seite.zeilen = null; }
-        c.width = c.height = 0;
+      const text = await textZeilen(s).catch(() => [] as Zeile[]);
+      if (text.map((z) => z.text).join(" ").length > 40) seite.zeilen = text;
+      else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
+        if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
+        // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
+        const gross = await zeichnen(s, OCR_BREITE, neu);
+        try { seite.zeilen = await w.ocr(gross); seite.ocr = true; ocr = true; } catch { seite.zeilen = text.length ? text : null; }
+        gross.width = gross.height = 0;
         if (seite.zeilen && istTrennblattText(seite.zeilen.map((z) => z.text).join(" "))) seite.trennblatt = true;
-      }
+      } else if (text.length) seite.zeilen = text;
+      seiten.push(seite);
+      await w.seiteFertig?.(i - 1, seite);
     }
     const vorschlag = schnitteVorschlagen(seiten);
-    return { seiten, schnitte: schnittListe(vorschlag), weg: [...vorschlag.weg].sort((a, b) => a - b), teile: teileAusSchnitten(n, vorschlag.schnitte.keys(), vorschlag.weg), vorschlag, gelesen };
+    const gelesen: StapelAnalyse["gelesen"] = ocr ? "ocr" : seiten.some((x) => x.trennblatt) && !seiten.some((x) => x.zeilen?.length) ? "nur-trennblatt" : "text";
+    const wv = wegVorschlagen(seiten, vorschlag); const weg = [...wv.weg.keys()].sort((a, b) => a - b);
+    return { seiten, schnitte: schnittListe(vorschlag), weg, wegGrund: Object.fromEntries(wv.weg), beilage: wv.beilage, teile: teileAusSchnitten(n, vorschlag.schnitte.keys(), weg), vorschlag, gelesen };
   } finally { await pdf.destroy?.().catch(() => undefined); }
 }
 
@@ -122,12 +148,17 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
 export const teilText = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => seiten.map((i) => (a.seiten[i]?.zeilen || []).map((z) => z.text).join("\n")).filter(Boolean).join("\n\n");
 
 /** Je Teil ein PDF aus den Seiten des Originals (0-basiert). Das Original bleibt unverändert. */
-export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib): Promise<Uint8Array[]> {
+export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib, drehung: Record<number, number> = {}): Promise<Uint8Array[]> {
   const P = pdfLib.PDFDocument; const quelle = await P.load(pdfBytes, { ignoreEncryption: true });
   const out: Uint8Array[] = [];
   for (const seiten of teile) {
     const ziel = await P.create(); ziel.setProducer("Familienakte"); ziel.setCreator("Familienakte · Stapel getrennt");
-    for (const s of await ziel.copyPages(quelle, seiten)) ziel.addPage(s);
+    const kopien = await ziel.copyPages(quelle, seiten);
+    kopien.forEach((s, j) => {
+      const d = ((drehung[seiten[j]] || 0) % 360 + 360) % 360;
+      if (d && pdfLib.degrees) s.setRotation(pdfLib.degrees((s.getRotation().angle + d) % 360));
+      ziel.addPage(s);
+    });
     out.push(await ziel.save());
   }
   return out;

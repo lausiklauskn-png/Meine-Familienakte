@@ -96,7 +96,9 @@ try {
   await step("Gegenprobe: Trennblatt auf dem Kopf, mit leeren Rückseiten (Scanner überspringt nicht) – Trennblatt und leere Seite fallen weg", async () => {
     const st = stapel([0, 2], { mitTrennblatt: true, leereRueckseiten: true });
     const r = await messen(page, "Scan kopfueber.pdf", await scanPdf(page, st.seiten, { kopfueber: true }));
-    return soll(r.schnitte.join() === st.wahr.schnitte.join() && r.weg.join() === st.wahr.weg.join() && r.arten.every((a) => a === "sicher"), { r, wahr: st.wahr }) && `Schnitt ${r.schnitte} sicher, weg ${r.weg}`;
+    // seit dem PDF-Leser (Klaus 09.12.: „überflüssige Seiten gleich dort löschen“) sind ALLE leeren Rückseiten vorab weggelassen, nicht nur die am Trennblatt
+    const wegSoll = st.seiten.map((x, i) => x.leer || x.trennblatt ? i : -1).filter((i) => i >= 0);
+    return soll(r.schnitte.join() === st.wahr.schnitte.join() && r.weg.join() === wegSoll.join() && r.arten.every((a) => a === "sicher"), { r, wahr: st.wahr, wegSoll }) && `Schnitt ${r.schnitte} sicher, weg ${r.weg}`;
   });
 
   // ---------- ganzer Ablauf ----------

@@ -1,0 +1,42 @@
+/** „Stapel prüfen“ im Hintergrund (Klaus 09.12.2026 über die Hauptsitzung): nach dem Start per Tipp läuft alles bis zur ersten Bestätigung
+ *  ohne offenes Fenster – Lesen, Texterkennung, Trennblatt, Trennvorschläge – Stapel für Stapel. Am Ende meldet die Akte
+ *  „n Briefe bereit zum Prüfen“ (Ereignis STAPEL_BEREIT); „Prüfen“ (STAPEL_PRUEFEN_OEFFNEN) öffnet das Werkzeug bei Schritt 2 mit den fertigen
+ *  Ergebnissen. Kein Beobachten von Ordnern – nur, was der Nutzer gewählt und gestartet hat. Android hält die App über den Dauerdienst wach. */
+import type { StapelAnalyse } from "./stapel-trennen";
+import type { StapelQuelle } from "./stapel-pruefen";
+
+export const STAPEL_BEREIT = "familienakte:stapel-bereit";
+export const STAPEL_PRUEFEN_OEFFNEN = "familienakte:stapel-pruefen-oeffnen";
+
+export type HintergrundStand = { quellen: StapelQuelle[]; fertig: number; briefe: number; laeuft: boolean; text: string; fehler: string; analysen: Map<string, StapelAnalyse>; uebernommen?: boolean };
+let job: HintergrundStand | null = null;
+const hoerer = new Set<(s: HintergrundStand | null) => void>();
+const melden = () => hoerer.forEach((h) => h(job));
+
+export const hintergrundStand = () => job;
+export function hintergrundHoeren(h: (s: HintergrundStand | null) => void) { hoerer.add(h); return () => { hoerer.delete(h); }; }
+/** Das Werkzeug übernimmt einen fertigen Auftrag (ein laufender bleibt im Hintergrund und meldet sich am Ende). */
+export function hintergrundUebernehmen(): HintergrundStand | null { const j = job; if (!j || j.laeuft) return null; j.uebernommen = true; job = null; melden(); return j; }
+
+/** Startet das Lesen aller gewählten Stapel (Dateien schon geholt). Läuft schon einer, wird nichts neu gestartet. */
+export function hintergrundStarten(quellen: StapelQuelle[]) {
+  if (job?.laeuft) return false;
+  const j: HintergrundStand = { quellen, fertig: 0, briefe: 0, laeuft: true, text: "", fehler: "", analysen: new Map() };
+  job = j; melden();
+  void (async () => {
+    const { stapelLesen } = await import("./stapel-trennen"); // erst beim Start laden (die Akte bindet nur die Ereignisnamen ein)
+    for (const [i, q] of quellen.entries()) {
+      if (!q.file) continue;
+      try {
+        const a = await stapelLesen(q.file, (t) => { j.text = `Stapel ${i + 1} von ${quellen.length} · ${t}`; melden(); });
+        j.analysen.set(q.key, a); j.fertig = i + 1; j.briefe += a.teile.length; melden();
+      } catch (e) {
+        j.fehler = (e as Error)?.name === "StapelAbgebrochen" ? `Angehalten bei Stapel ${i + 1} von ${quellen.length} – gelesene Seiten sind gemerkt.` : `„${q.name}“: ${e instanceof Error ? e.message : "nicht lesbar"}`;
+        break;
+      }
+    }
+    j.laeuft = false; j.text = ""; melden();
+    if (!j.uebernommen) window.dispatchEvent(new CustomEvent(STAPEL_BEREIT, { detail: { briefe: j.briefe, stapel: j.fertig, gesamt: quellen.length, fehler: j.fehler } }));
+  })();
+  return true;
+}
