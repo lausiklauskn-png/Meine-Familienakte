@@ -1,4 +1,4 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["./*.ts", "../app/stapel-trennen.ts"]
+  "include": ["./*.ts", "./*.tsx", "../app/stapel-trennen.ts"]
 }

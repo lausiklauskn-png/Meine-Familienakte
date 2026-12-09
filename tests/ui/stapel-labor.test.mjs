@@ -121,7 +121,7 @@ try {
     bericht = await page.evaluate(() => window.__stapelLabor.bericht());
     console.log(`   (gelesen in ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     check(bericht.stapel.every((s) => !s.fehler), "keiner mit Fehler", JSON.stringify(bericht.stapel.map((s) => s.fehler).filter(Boolean)));
-    check(await page.locator("[data-labor-seite]").count() === FAELLE.reduce((n, f) => n + f.seiten.length, 0), "jede Seite als Miniatur");
+    check(await page.locator("[data-labor-stapel] section[data-leser-seite]").count() === FAELLE.reduce((n, f) => n + f.seiten.length, 0), "jede Seite im PDF-Leser der Akte");
   });
 
   await step("Gegenprobe: Schnitte und weggelassene Seiten = Wahrheit der Probe-Stapel (derselbe Kern wie „Stapel prüfen“)", async () => {

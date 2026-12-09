@@ -3,7 +3,8 @@
 // Darum rechnet hier NICHTS selbst: Lesen, Schnitte, Zerlegen und Vorschlag kommen aus demselben Anschluss wie in der Akte
 // (app/stapel-trennen.ts → lib/stapel-kern). Das Labor zeigt nur an, lässt Schnitte an-/abwählen, vermerkt „Stimmt nicht“ und
 // schreibt einen Prüfbericht. Nichts wird in die Akte abgelegt, nichts verlässt das Gerät.
-import { briefVorschlag, stapelLesen, stapelTeilen, type StapelAnalyse } from "../app/stapel-trennen.ts";
+import { briefVorschlag, stapelAbbrechen, stapelLesen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "../app/stapel-trennen.ts";
+import { leserZeigen } from "./labor-leser.tsx";
 import { teilName, teilText, teileAusSchnitten, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
 
 type Fehler = { notiz: string };
@@ -15,9 +16,10 @@ type Stapel = {
   schnitte: Map<number, SchnittZustand>; teile: TeilZustand[]; rechnet: boolean; stand: number;
   /** wartet = noch nicht dran · abgebrochen = vor dem Lesen abgebrochen */
   zustand: "wartet" | "liest" | "bereit" | "fehler" | "abgebrochen"; bestaetigt: boolean; seitenGesehen: number;
+  drehung: Record<number, number>; korrekturen: number;
 };
 // Masse (Klaus 09.12., Pflicht): Ordner mit 30+ PDFs, Stapel mit 100+ Seiten, Fortschritt, Abbrechen, Liste mit „Alle bestätigen“ / „nur unsichere“.
-const lauf = { aktiv: false, abbrechen: false, start: 0, nurUnsichere: false };
+const lauf = { aktiv: false, abbrechen: false, start: 0, nurUnsichere: false, frisch: true };
 
 const FELDER: Array<[keyof TeilVorschlag, string]> = [["datum", "Datum"], ["absender", "Absender"], ["titel", "Titel"], ["bereich", "Bereich"], ["art", "Art"]];
 const LESEN: Record<StapelAnalyse["gelesen"], string> = { text: "Textebene des PDFs", ocr: "Texterkennung (Scan)", "nur-trennblatt": "Trennblätter (nur Textebene, keine Texterkennung)" };
@@ -43,7 +45,8 @@ export function starten(el: HTMLElement, adresse: string) {
   <section class="lb-karte lb-wahl" data-labor-wahl>
     <label class="lb-knopf lb-haupt">PDFs wählen<input type="file" accept="application/pdf,.pdf" multiple data-labor-dateien hidden></label>
     <label class="lb-knopf lb-zweit">Ordner wählen<input type="file" multiple webkitdirectory data-labor-ordner hidden></label>
-    <span class="lb-hinweis">Auch viele Stapel auf einmal (Ordner: alle PDFs darin). Oder Dateien hierher ziehen.</span>
+    <label class="lb-schalter"><input type="checkbox" checked data-labor-frisch> frisch lesen</label>
+    <span class="lb-hinweis">Auch viele Stapel auf einmal (Ordner: alle PDFs darin). Oder Dateien hierher ziehen. „Frisch lesen“ vergisst vorher Gemerktes – sonst misst die Zeit nur das Fortsetzen.</span>
   </section>
   <section class="lb-karte lb-lauf" data-labor-lauf hidden>
     <div class="lb-lauf-zeile"><strong data-labor-lauf-text></strong>
@@ -74,7 +77,13 @@ export function starten(el: HTMLElement, adresse: string) {
     const input = el.querySelector<HTMLInputElement>(sel)!;
     input.addEventListener("change", () => { const f = [...(input.files || [])]; input.value = ""; void dateienDazu(f); });
   }
-  el.querySelector("[data-labor-abbrechen]")!.addEventListener("click", () => { lauf.abbrechen = true; laufZeigen(); });
+  el.querySelector("[data-labor-abbrechen]")!.addEventListener("click", () => {
+    lauf.abbrechen = true;
+    // Mitten in der Datei: derselbe Weg wie „Abbrechen“ in „Stapel prüfen“ (Kern hält vor der nächsten Seite an).
+    for (const s of stapelListe.filter((x) => x.zustand === "liest")) stapelAbbrechen(s.datei);
+    laufZeigen();
+  });
+  el.querySelector("[data-labor-frisch]")!.addEventListener("change", (e) => { lauf.frisch = (e.target as HTMLInputElement).checked; });
   el.querySelector("[data-labor-nur-unsichere]")!.addEventListener("change", (e) => { lauf.nurUnsichere = (e.target as HTMLInputElement).checked; uebersichtZeigen(); });
   el.querySelector("[data-labor-alle-bestaetigen]")!.addEventListener("click", () => {
     for (const s of sichtbareInListe()) if (s.zustand === "bereit") s.bestaetigt = true;
@@ -100,7 +109,7 @@ async function dateienDazu(dateien: File[]) {
   const pdfs = dateien.filter((f) => /\.pdf$/i.test(f.name) || f.type === "application/pdf")
     .sort((a, b) => pfad(a).localeCompare(pfad(b), "de", { numeric: true }));
   for (const datei of pdfs) {
-    stapelListe.push({ nr: stapelListe.length + 1, datei, analyse: null, fehlerText: "", fortschritt: "wartet", zeit: { lesenMs: 0, vorschlaegeMs: 0, zerlegenMs: 0 }, schnitte: new Map(), teile: [], rechnet: true, stand: 0, zustand: "wartet", bestaetigt: false, seitenGesehen: 0 });
+    stapelListe.push({ nr: stapelListe.length + 1, datei, analyse: null, fehlerText: "", fortschritt: "wartet", zeit: { lesenMs: 0, vorschlaegeMs: 0, zerlegenMs: 0 }, schnitte: new Map(), teile: [], rechnet: true, stand: 0, zustand: "wartet", bestaetigt: false, seitenGesehen: 0, drehung: {}, korrekturen: 0 });
   }
   zeichnen();
   if (lauf.aktiv) return; // der laufende Durchgang nimmt die neuen mit
@@ -115,12 +124,13 @@ async function dateienDazu(dateien: File[]) {
 const naechster = () => stapelListe.find((x) => x.zustand === "wartet");
 
 async function lesen(s: Stapel) {
+  if (lauf.frisch) await stapelVergessen(s.datei).catch(() => undefined);
   const t0 = performance.now();
   s.zustand = "liest"; s.fortschritt = "Wird gelesen …"; zeichnen(s);
   try {
-    s.analyse = await stapelLesen(s.datei, (t) => {
+    s.analyse = await stapelLesen(s.datei, (t, stand) => {
       s.fortschritt = t;
-      const m = /Seite (\d+) von (\d+)/.exec(t); if (m) s.seitenGesehen = Math.max(s.seitenGesehen, Number(m[1]));
+      if (stand) s.seitenGesehen = Math.max(s.seitenGesehen, stand.seite);
       fortschrittZeigen(s); laufZeigen();
     });
     s.zeit.lesenMs = performance.now() - t0;
@@ -128,6 +138,7 @@ async function lesen(s: Stapel) {
     for (const sc of s.analyse.schnitte) s.schnitte.set(sc.vorSeite, { vorSeite: sc.vorSeite, vomKern: sc.sicher ? "sicher" : "vorschlag", grund: sc.grund, aktiv: true, fehler: null });
     await teileNeu(s);
   } catch (e) {
+    if (e instanceof Error && e.name === "StapelAbgebrochen") { s.zustand = "abgebrochen"; s.rechnet = false; zeichnen(s); return; }
     s.fehlerText = `Konnte nicht gelesen werden: ${e instanceof Error ? e.message : String(e)}`;
     s.zustand = "fehler"; s.rechnet = false; zeichnen(s);
   }
@@ -157,7 +168,7 @@ async function zerlegen(s: Stapel) {
   if (!s.analyse) return [];
   if (s.teile.every((t) => t.datei)) return s.teile.map((t) => t.datei!);
   const t0 = performance.now();
-  const dateien = await stapelTeilen(s.datei, s.analyse, s.teile.map((t) => t.seiten), (nr, anzahl) => teilName(s.datei.name, nr, anzahl));
+  const dateien = await stapelTeilen(s.datei, s.analyse, s.teile.map((t) => t.seiten), (nr, anzahl) => teilName(s.datei.name, nr, anzahl), s.drehung);
   s.zeit.zerlegenMs = performance.now() - t0;
   s.teile.forEach((t, i) => { t.datei = dateien[i]; });
   return dateien;
@@ -190,6 +201,8 @@ function zeichnen(nur?: Stapel) {
     if (alt) alt.replaceWith(el); else { ziel.appendChild(el); alt = el; }
     for (const d of el.querySelectorAll<HTMLDetailsElement>("details[data-labor-teil-key]")) if (offenTeile.has(d.dataset.laborTeilKey)) d.open = true;
     verdrahten(el);
+    const platz = el.querySelector<HTMLElement>("[data-labor-leser-platz]");
+    if (platz && s.analyse) leserZeigen(s.nr, platz, leserDaten(s));
   }
   uebersichtZeigen(); laufZeigen(); berichtAuffrischen();
 }
@@ -242,6 +255,24 @@ function uebersichtZeigen() {
   }));
 }
 
+/** Was der PDF-Leser vom Labor bekommt: Schnitte zum An-/Abwählen und „Stimmt nicht“ (gleiche Regeln wie bisher). */
+function leserDaten(s: Stapel) {
+  const teilVon = new Map<number, number>(); s.teile.forEach((t, i) => t.seiten.forEach((p) => teilVon.set(p, i)));
+  return {
+    datei: s.datei, analyse: s.analyse!, schnitte: s.schnitte, teilVon, drehung: s.drehung, korrekturen: s.korrekturen,
+    umschalten: (i: number) => {
+      const sc = s.schnitte.get(i);
+      if (sc) { sc.aktiv = !sc.aktiv; if (!sc.vomKern && !sc.aktiv) s.schnitte.delete(i); }
+      else s.schnitte.set(i, { vorSeite: i, vomKern: null, grund: [], aktiv: true, fehler: null });
+      void teileNeu(s);
+    },
+    fehler: (i: number) => { const sc = s.schnitte.get(i); if (sc) { sc.fehler = sc.fehler ? null : { notiz: "" }; zeichnen(s); } },
+    notiz: (i: number, text: string) => { const sc = s.schnitte.get(i); if (sc?.fehler) { sc.fehler.notiz = text; berichtAuffrischen(); } },
+    drehen: (i: number, grad: number) => { s.drehung = { ...s.drehung, [i]: grad }; s.teile.forEach((t) => { t.datei = null; }); zeichnen(s); },
+    korrigiert: () => { s.korrekturen++; void teileNeu(s); },
+  };
+}
+
 function stapelHtml(s: Stapel) {
   const a = s.analyse;
   const kopf = `<summary class="lb-stapel-kopf"><h2>${h(pfad(s.datei))}</h2>
@@ -249,16 +280,6 @@ function stapelHtml(s: Stapel) {
     ${s.zustand === "abgebrochen" ? "abgebrochen – nicht gelesen" : s.rechnet ? `<span class="lb-laeuft" data-labor-fortschritt>${h(s.fortschritt)}</span>` : ""}</p></summary>`;
   if (s.fehlerText) return `<details class="lb-karte lb-stapel" data-labor-stapel-nr="${s.nr}">${kopf}<p class="lb-fehler">${h(s.fehlerText)}</p></details>`;
   if (!a) return `<details class="lb-karte lb-stapel" data-labor-stapel-nr="${s.nr}">${kopf}</details>`;
-  const weg = new Set(a.weg);
-  const teilVon = new Map<number, number>(); s.teile.forEach((t, i) => t.seiten.forEach((p) => teilVon.set(p, i + 1)));
-  const seiten = a.seiten.map((seite, i) => {
-    const sc = s.schnitte.get(i);
-    const fuge = i === 0 ? "" : fugeHtml(i, sc);
-    const merk = [seite.trennblatt ? "Trennblatt" : "", seite.leer ? "leer" : "", weg.has(i) ? "fällt weg" : ""].filter(Boolean).join(" · ");
-    return `${fuge}<figure class="lb-seite${weg.has(i) ? " lb-weg" : ""}" data-labor-seite="${i + 1}">
-      <img src="${seite.bild}" alt="Seite ${i + 1}" loading="lazy">
-      <figcaption><b>S. ${i + 1}</b>${teilVon.has(i) ? ` · Brief ${teilVon.get(i)}` : ""}${merk ? `<br><span class="lb-merk">${h(merk)}</span>` : ""}</figcaption></figure>`;
-  }).join("");
   const teile = s.teile.map((t, i) => teilHtml(s, t, i)).join("");
   const alleKnopf = s.teile.length ? `<div class="lb-reihe">
       <button type="button" class="lb-knopf lb-haupt" data-labor-alle-laden>Alle ${s.teile.length} PDFs herunterladen</button>
@@ -266,19 +287,9 @@ function stapelHtml(s: Stapel) {
       <button type="button" class="lb-knopf lb-zweit" data-labor-zuruecksetzen>Schnitte wie vom Kern</button></div>` : "";
   return `<details class="lb-karte lb-stapel" data-labor-stapel-nr="${s.nr}">${kopf}
     <h3>Seiten und Schnitte</h3>
-    <p class="lb-hinweis">✂ <b>sicher</b> = Trennblatt · ✂ <b>Vorschlag</b> = Briefanfang erkannt. Antippen schaltet einen Schnitt an oder aus; zwischen zwei Seiten ohne Schnitt kannst du einen setzen.</p>
-    <div class="lb-seiten" data-labor-seiten>${seiten}</div>
+    <p class="lb-hinweis">✂ <b>sicher</b> = Trennblatt · ✂ <b>Vorschlag</b> = Briefanfang erkannt. Antippen schaltet einen Schnitt an oder aus; zwischen zwei Seiten ohne Schnitt kannst du einen setzen. Ansicht = PDF-Leser der Akte (Suche, Springen, Zoom, Drehen).</p>
+    <div data-labor-leser-platz></div>
     <h3>Briefe</h3>${alleKnopf}<div class="lb-teile">${teile}</div></details>`;
-}
-
-function fugeHtml(i: number, sc: SchnittZustand | undefined) {
-  const art = sc?.aktiv ? (sc.vomKern || "hand") : "aus";
-  const text = { sicher: "✂ sicher", vorschlag: "✂ Vorschlag", hand: "✂ von Hand", aus: sc?.vomKern ? "✂ abgewählt" : "+ trennen" }[art];
-  const grund = sc?.grund.length ? `<small class="lb-grund" data-labor-grund>${h(sc.grund.join(" · "))}</small>` : "";
-  const stimmt = sc?.vomKern ? `<button type="button" class="lb-stimmt${sc.fehler ? " lb-an" : ""}" data-labor-schnitt-fehler="${i}" aria-pressed="${sc.fehler ? "true" : "false"}">${sc.fehler ? "Stimmt nicht ✓" : "Stimmt nicht"}</button>` : "";
-  const notiz = sc?.fehler ? `<input class="lb-notiz" type="text" placeholder="Was ist falsch? (freiwillig)" value="${h(sc.fehler.notiz)}" data-labor-schnitt-notiz="${i}" aria-label="Notiz zum Schnitt vor Seite ${i + 1}">` : "";
-  return `<div class="lb-fuge lb-${art}" data-labor-fuge="${i + 1}" data-art="${art}">
-    <button type="button" class="lb-schnitt" data-labor-schnitt="${i}" aria-pressed="${sc?.aktiv ? "true" : "false"}" title="Schnitt vor Seite ${i + 1}">${text}</button>${grund}${stimmt}${notiz}</div>`;
 }
 
 function teilHtml(s: Stapel, t: TeilZustand, i: number) {
@@ -312,19 +323,6 @@ function feldKnopf(t: TeilZustand, i: number, k: string, name: string) {
 function verdrahten(sec: HTMLElement) {
   {
     const s = stapelListe.find((x) => x.nr === Number(sec.dataset.laborStapelNr))!;
-    sec.querySelectorAll<HTMLButtonElement>("[data-labor-schnitt]").forEach((b) => b.addEventListener("click", () => {
-      const i = Number(b.dataset.laborSchnitt); const sc = s.schnitte.get(i);
-      if (sc) { sc.aktiv = !sc.aktiv; if (!sc.vomKern && !sc.aktiv) s.schnitte.delete(i); }
-      else s.schnitte.set(i, { vorSeite: i, vomKern: null, grund: [], aktiv: true, fehler: null });
-      void teileNeu(s);
-    }));
-    sec.querySelectorAll<HTMLButtonElement>("[data-labor-schnitt-fehler]").forEach((b) => b.addEventListener("click", () => {
-      const sc = s.schnitte.get(Number(b.dataset.laborSchnittFehler))!; sc.fehler = sc.fehler ? null : { notiz: "" }; zeichnen(s);
-      if (sc.fehler) wurzel.querySelector<HTMLInputElement>(`[data-labor-stapel-nr="${s.nr}"] [data-labor-schnitt-notiz="${sc.vorSeite}"]`)?.focus();
-    }));
-    sec.querySelectorAll<HTMLInputElement>("[data-labor-schnitt-notiz]").forEach((inp) => inp.addEventListener("input", () => {
-      const sc = s.schnitte.get(Number(inp.dataset.laborSchnittNotiz)); if (sc?.fehler) { sc.fehler.notiz = inp.value; berichtAuffrischen(); }
-    }));
     sec.querySelectorAll<HTMLButtonElement>("[data-labor-feld-fehler]").forEach((b) => b.addEventListener("click", () => {
       const t = s.teile[Number(b.dataset.teil)]; const k = b.dataset.laborFeldFehler!;
       if (t.fehler[k]) delete t.fehler[k]; else t.fehler[k] = { notiz: "" };
@@ -381,6 +379,9 @@ export function bericht() {
       trennblaetter: s.analyse ? s.analyse.seiten.flatMap((x, i) => x.trennblatt ? [i + 1] : []) : [],
       leer: s.analyse ? s.analyse.seiten.flatMap((x, i) => x.leer ? [i + 1] : []) : [],
       wegGelassen: (s.analyse?.weg || []).map((i) => i + 1),
+      wegGrund: Object.fromEntries(Object.entries(s.analyse?.wegGrund || {}).map(([i, g]) => [Number(i) + 1, g])),
+      gedreht: Object.fromEntries(Object.entries(s.drehung).filter(([, g]) => g % 360).map(([i, g]) => [Number(i) + 1, g])),
+      wortKorrekturen: s.korrekturen,
       schnitte: [...s.schnitte.values()].sort((a, b) => a.vorSeite - b.vorSeite).map((sc) => ({
         vorSeite: sc.vorSeite + 1, kern: sc.vomKern || "kein", grund: sc.grund, aktiv: sc.aktiv,
         geaendert: sc.vomKern ? (sc.aktiv ? null : "abgewählt") : "von Hand gesetzt", stimmtNicht: sc.fehler ? sc.fehler.notiz || true : null,
