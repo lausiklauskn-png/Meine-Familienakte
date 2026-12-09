@@ -196,8 +196,8 @@ export const SCHNITT_AB = 4;
 export function schnittPunkte(vorher: Merkmale | null, jetzt: Merkmale, briefAnfang: Merkmale | null): { punkte: number; gruende: string[] } {
   let p = 0; const g: string[] = [];
   const add = (n: number, grund: string) => { p += n; g.push(`${n > 0 ? "+" : ""}${n} ${grund}`); };
-  if (jetzt.seiteVon) jetzt.seiteVon.x === 1 ? add(6, "Seite 1 von n") : add(-8, `Seite ${jetzt.seiteVon.x} von ${jetzt.seiteVon.n}`);
-  else if (jetzt.seiteNr !== undefined) jetzt.seiteNr === 1 ? add(2, "Seite 1") : add(-4, `Seite ${jetzt.seiteNr}`);
+  if (jetzt.seiteVon) { if (jetzt.seiteVon.x === 1) add(6, "Seite 1 von n"); else add(-8, `Seite ${jetzt.seiteVon.x} von ${jetzt.seiteVon.n}`); }
+  else if (jetzt.seiteNr !== undefined) { if (jetzt.seiteNr === 1) add(2, "Seite 1"); else add(-4, `Seite ${jetzt.seiteNr}`); }
   if (vorher?.seiteVon && vorher.seiteVon.x < vorher.seiteVon.n) add(-6, "Vorseite: es folgen weitere Seiten");
   if (vorher?.seiteVon && vorher.seiteVon.x === vorher.seiteVon.n) add(2, "Vorseite war die letzte Seite");
   if (jetzt.anrede) add(3, "Anrede");

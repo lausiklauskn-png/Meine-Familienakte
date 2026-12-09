@@ -17,6 +17,21 @@ Jede App liest nur ihr eigenes Backup. **Android-Freigaben:** keine `releasePers
 (`Freigaben.java`: Tresor, Modellablage, jeder gemerkte Ordner; Probe in `check:android`). Erklärtexte hinter ⓘ (`InfoPopover` zeigt
 jetzt das i im Kreis), keine Kästen im Kasten.
 
+**Fassung 2.28.111 – Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026; Klaus: „Ja, bau die automatische Trennung ein … wie zuverlässig?“, dann über die Hauptsitzung: eigenes Werkzeug, geführter Ablauf, Tests separat; Fassung gesetzt, **nicht veröffentlicht – das macht die Hauptsitzung**):**
+Eingang › Knopf **„Stapel prüfen“** (`[data-stapel-pruefen-start]`, `app/stapel-pruefen.tsx`, erst beim Öffnen geladen) – vier Schritte mit Leiste: **1 Wählen** (PDF wählen oder PDFs aus dem Eingang, „Trennblatt drucken“) ·
+**2 Trennen** (Bildchen, Schnitte dazwischen: Trennblatt = sicher/grün, sonst „vorgeschlagen“/gelb gestrichelt, Tipp setzt/entfernt; Trennblatt und leere Nachbarseite fallen weg) ·
+**3 Einordnen** (je Brief Karte: Titel, Bereich, Datum, Absender, erkannte Termine mit Textstelle und Tag; „Stimmt“ / „Alle bestätigen“) · **4 Ablegen** („n Briefe abgelegt, m Termine eingetragen“, Sprung je Brief).
+Nur vorhandene Wege: Teile werden Eingänge (`queueCentralIntakeFiles` mit `teil`, Feld `stapelTeil`), Termine kommen aus der Fristen-Ankunft (S4) und werden mit `fristBestaetigen` eingetragen
+(abgewählte → Papierkorb), abgelegt wird über `sammelAblegen` mit `vorgaben` (Bereich als „FaWoGa: …“, Titel, Datum, „Absender: …“). Ein aufgeteilter Eingang bleibt als „Nicht übernommen“ mit
+`aufgeteilt` stehen („in n Briefe aufgeteilt“, **„Zurückholen“** `[data-stapel-zurueck]`); seine erkannten Fristen gehen beim Aufteilen in den Papierkorb (keine Doppelten). Original-PDF unverändert.
+Gelesener Text wird weitergereicht (`stapelText` in `dokumentTextLesen`): keine zweite Texterkennung, keine Grenze von 5 Seiten mehr für Stapel (bis 60 Seiten gelesen).
+**Kern an EINER Stelle (auch für das Prüf-Werkzeug der Sitzung N): `lib/stapel-kern/`** – `erkennung.ts` (ohne Importe: `trennblattImBild` sucht die drei QR-Ecken und vergleicht den Datenteil mit dem
+festen Muster `FA-TRENNBLATT-1`, fremder QR ≈ 0,56, Schwelle 0,85; `leerSeite`; `schnitteVorschlagen` mit Punkten je Seite: „Seite x von n“, „- 2 -“, Anrede, Anschriftfeld mit PLZ, Datum oben, Betreff/Zeichen,
+Gruß auf der Vorseite, anderer Briefkopf; ab 4 Punkten Schnitt) und `index.ts` (`stapelAnalysieren`, `stapelZerlegen`, `teilVorschlag`, `schnittListe`, `teilText`; pdf.js/pdf-lib/Texterkennung werden hineingegeben).
+Anschluss der Akte: `app/stapel-trennen.ts`. Trennblatt `public/trennblatt-familienakte.pdf`, erzeugt mit `tools/trennblatt-erzeugen.mjs` (`--pruefen` vergleicht das Muster). Hilfe nur hinter ⓘ (`STAPEL_HILFE`).
+Proben `run-stapel-trennen-tests` 9 (Kern, im Bau), UI `stapel-trennen` (MESSUNG_PLATZHALTER). **Für die Private Akte übertragbar:** `lib/stapel-kern/` (byte-gleich), `app/stapel-trennen.ts`,
+`app/stapel-pruefen.tsx` (Anschluss an deren Eingang anpassen), `public/trennblatt-familienakte.pdf`, `tools/trennblatt-erzeugen.mjs`, Proben. Am Gerät ungeprüft.
+
 **Fassung 2.28.110 – Mail-Aufbewahrung aus Private Brain Pro 1.0.75 (Bausitzung K, 09.12.2026; Klaus: „dass alles nachgezogen wurde von Private Brain“; Fassung gesetzt; **veröffentlicht 09.12. Android, Windows, PWA, Marktplatz, Nachweis `docs/VEROEFFENTLICHUNG-2.28.110.json`, nicht erneut ausgeben; nächste 2.28.111**):**
 `public/apps/pb-mail/` @ Private Brain Pro `dbc0cca` (Vertrag dort `docs/MAIL-AUFBEWAHRUNG.md`): neu `native-mail-aufbewahrung.js` (in der Liste von `tools/pbmail-nachziehen.mjs`, `index.html` lädt sie VOR `native-mail-index.js`),
 dazu `MailAufbewahrung.java` und geänderte `ProMailPlugin`/`ProVaultPlugin`/`ProSharePlugin`/`ProTresorordner`/`TresorEinzug` (Klon, Akte lässt weiter nur ProMail/ProLinks zu). Im Rahmen ist `PBAkte.imRahmen()` wahr → keine Tresor-Kopien aus der Akte.

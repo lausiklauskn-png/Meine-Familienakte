@@ -4024,3 +4024,70 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .postfach-vorgang { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
 .postfach-vorgang select { min-width: 0; max-width: 14em; flex: 0 1 auto; }
 .postfach-vorgang .button { flex: none; white-space: nowrap; }
+/* Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): Wählen · Trennen · Einordnen · Ablegen. Probe tests/ui/stapel-trennen.test.mjs. */
+.stapel-pruefen { width: min(1000px, 100%); }
+.stapel-pruefen h2 { margin: 0; }
+.stapel-schritte { list-style: none; display: flex; gap: 6px; margin: 12px 0 4px; padding: 0; min-width: 0; }
+.stapel-schritte li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--canvas); color: var(--muted); font-size: .88rem; }
+.stapel-schritte li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-schritte li b { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--line); color: var(--ink); font-size: .8rem; }
+.stapel-schritte li.jetzt { background: var(--blue-soft); color: var(--navy); font-weight: 700; }
+.stapel-schritte li.jetzt b { background: var(--navy-2); color: #fff; }
+.stapel-schritte li.fertig b { background: var(--green); color: #fff; }
+.stapel-teil { min-width: 0; }
+.stapel-wahl-knoepfe { flex-wrap: wrap; margin-top: 10px; }
+.stapel-zwischen { font-size: .95rem; margin: 14px 0 4px; }
+.stapel-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.stapel-liste li { min-width: 0; }
+.stapel-liste .check-row { min-width: 0; }
+.stapel-zeile-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.stapel-unterzeile { margin: 8px 0 0; color: var(--muted); min-width: 0; }
+.stapel-einordnen-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
+.stapel-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; margin-top: 8px; }
+.stapel-karte { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; min-width: 0; background: var(--paper); }
+.stapel-karte.stimmt { border-color: var(--green); background: var(--green-soft); }
+.stapel-karte header, .stapel-karte footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.stapel-felder { display: grid; gap: 6px; }
+.stapel-felder label { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 6px; font-size: .88rem; min-width: 0; }
+.stapel-felder input, .stapel-felder select { min-width: 0; width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+.stapel-termine { display: grid; gap: 6px; font-size: .86rem; min-width: 0; }
+.stapel-termin { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; border-top: 1px dashed var(--line); padding-top: 6px; min-width: 0; }
+.stapel-termin .check-row span { overflow-wrap: anywhere; }
+.stapel-termin input[type="date"] { padding: 3px 5px; border: 1px solid var(--line); border-radius: 7px; max-width: 150px; }
+.stapel-zitat { grid-column: 1 / -1; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
+.stapel-ergebnis { font-weight: 700; color: var(--green); margin: 12px 0 6px; }
+@media (max-width: 520px) {
+  .stapel-schritte li { padding: 5px; justify-content: center; }
+  .stapel-schritte li:not(.jetzt) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .stapel-felder label { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+.stapel-name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
+.stapel-stand { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--muted); margin: 14px 0; }
+.stapel-art { margin: 8px 0 4px; font-size: .9rem; font-weight: 700; }
+.stapel-art.sicher { color: var(--green); }
+.stapel-art.vorschlag { color: var(--amber); }
+.stapel-seiten { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; row-gap: 12px; }
+.stapel-seite { display: flex; align-items: stretch; min-width: 0; }
+.stapel-seite figure { margin: 0; width: 112px; display: grid; gap: 3px; justify-items: center; padding: 4px; border-radius: 8px; }
+.stapel-seite.teil-0 figure { background: var(--blue-soft); }
+.stapel-seite.teil-1 figure { background: var(--teal-soft); }
+.stapel-seite figure img { width: 100%; height: auto; aspect-ratio: 1 / 1.414; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 4px; display: block; }
+.stapel-seite figcaption { font-size: .8rem; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-seite.weg figure { opacity: .55; }
+.stapel-weg { color: var(--muted); text-decoration: line-through; }
+.stapel-schnitt { width: 26px; margin: 0 3px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--line); position: relative; }
+.stapel-schnitt::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 50%; border-left: 2px dotted var(--line); }
+.stapel-schnitt svg { position: relative; background: var(--paper); border-radius: 50%; padding: 2px; box-sizing: content-box; }
+.stapel-schnitt:hover:not(:disabled) { color: var(--navy-2); }
+.stapel-schnitt.an::before { border-left: 3px solid var(--navy-2); }
+.stapel-schnitt.an { color: var(--navy-2); }
+.stapel-schnitt.an.sicher::before { border-left-color: var(--green); }
+.stapel-schnitt.an.sicher { color: var(--green); }
+.stapel-schnitt.an.vorschlag::before { border-left: 3px dashed var(--amber); }
+.stapel-schnitt.an.vorschlag { color: var(--amber); }
+.stapel-knoepfe { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .stapel-seite figure { width: 84px; }
+  .stapel-schnitt { width: 24px; margin: 0 1px; }
+  .stapel-knoepfe .button { flex: 1 1 auto; }
+}
