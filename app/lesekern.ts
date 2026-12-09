@@ -24,12 +24,39 @@ const skript = (src: string) => new Promise<void>((ok, nein) => {
   s.onload = () => ok(); s.onerror = () => nein(new Error(`Lesekern fehlt (${src}).`)); document.head.appendChild(s);
 });
 let bereit: Promise<boolean> | null = null;
+type TessLike = { createWorker: (...a: unknown[]) => Promise<{ recognize: (...a: unknown[]) => Promise<unknown> }> };
+/** Den Rückfall um JEDE Erkennung legen, die die Akte über window.Tesseract anlegt (eigener Worker, Workflow-PDF-Kern, Prüfkern):
+ *  der Lesekern hat window.Tesseract schon umhüllt; darüber kommt eine Hülle, deren Worker leer geputzte Seiten ungeputzt nachlesen. */
+function rueckfallAnbinden() {
+  const d = Object.getOwnPropertyDescriptor(window, "Tesseract");
+  if (!d?.get || !d.set) return;
+  const huellen = new WeakMap<object, TessLike>();
+  Object.defineProperty(window, "Tesseract", {
+    configurable: true, enumerable: true,
+    get() {
+      const T = d.get!.call(window) as TessLike | undefined; if (!T) return T;
+      let h = huellen.get(T);
+      if (!h) {
+        h = Object.assign(Object.create(T), {
+          createWorker: async (...a: unknown[]) => { const w = await T.createWorker(...a); const roh = w.recognize.bind(w); w.recognize = (...x: unknown[]) => mitRueckfall(() => roh(...x) as Promise<{ data?: { text?: string; blocks?: unknown[] } }>); return w; },
+        }) as TessLike;
+        huellen.set(T, h);
+      }
+      return h;
+    },
+    set(v) { d.set!.call(window, v); },
+  });
+}
 let ungeputzt = false;
 /** Rückfall (Befund 09.12.: eine fast leere Seite – drei Wörter – ergab geputzt KEINEN Text, ungeputzt „Milch Brot Tomaten“):
  *  findet die Erkennung auf der geputzten Seite nichts, liest sie dieselbe Leinwand einmal ungeputzt. Gemeldet an Workflow PDF Pro (P). */
 export async function mitRueckfall<T extends { data?: { text?: string; blocks?: unknown[] } }>(lesen: () => Promise<T>): Promise<T> {
   const r = await lesen();
-  const leer = !String(r?.data?.text ?? "").trim() && !(r?.data?.blocks || []).length;
+  // leer = weder Text noch eine Zeile mit Text in den Blöcken (die geputzte Antwort kann leere Blöcke tragen)
+  // brauchbar wie in ocrZeilen: Zeile mit Buchstabe/Ziffer und Sicherheit ab 30
+  type Bl = { paragraphs?: Array<{ lines?: Array<{ text?: string; confidence?: number }> }> };
+  const zeilen = ((r?.data?.blocks || []) as Bl[]).flatMap((b) => (b.paragraphs || []).flatMap((p) => p.lines || [])).filter((l) => /[\p{L}\p{N}]/u.test(String(l.text || "")) && (l.confidence ?? 100) >= 30).length;
+  const leer = !zeilen && !/[\p{L}\p{N}]{2,}/u.test(String(r?.data?.text ?? ""));
   if (!leer || ungeputzt) return r;
   ungeputzt = true;
   try { const z = await lesen(); lesekernStand.ungeputzt++; return z; } finally { ungeputzt = false; }
@@ -42,13 +69,15 @@ export function lesekernAnbinden(): Promise<boolean> {
       await skript("lesekern/paddle-leser.js").catch(() => undefined); // ohne Paddle bleibt „Schnell“
       const K = fw().WFPSeitePutzen; if (!K) return false;
       lesekernStand.fassung = K.FASSUNG;
-      return K.fensterAnbinden(window, {
+      const ok = K.fensterAnbinden(window, {
         an: () => { if (ungeputzt) return false; try { return localStorage.getItem("familienakte-seite-putzen-v1") !== "aus"; } catch { return true; } },
         leser: () => leserWahl() === "genau" && fw().WFPPaddleLeser ? "paddle" : "tesseract",
         paddle: () => fw().WFPPaddleLeser || null,
         auslassen: () => { const j = /pruefer-anhang\.js/.test(String(new Error().stack || "")); if (j) lesekernStand.ausgelassen++; return j; },
         melde: (m: { leser?: string; ersatz?: string }) => { lesekernStand.geputzt++; if (m.leser === "paddle") lesekernStand.paddle++; if (m.ersatz) { lesekernStand.ersatz++; lesekernStand.ersatzGrund = String(m.ersatz); } },
       });
+      if (ok) rueckfallAnbinden();
+      return ok;
     } catch (e) { console.warn("Lesekern nicht geladen – Tesseract liest ungeputzt", e); return false; }
   })();
   return bereit;

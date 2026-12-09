@@ -1,7 +1,8 @@
 // Lesekern aus Workflow PDF Pro (public/lesekern/, Hauptsitzung 09.12.2026 für 2.28.112): vor jeder Texterkennung wird die Seite geputzt,
 // gelesen mit „Schnell“ (Tesseract) oder „Genau“ (PaddleOCR). Einstellungen › Texterkennung, im Browser ab Werk „Schnell“.
 // Probe: Stapel prüfen mit gescanntem Stapel (Bild-PDF) – Schnell: Seiten geputzt, Briefe richtig getrennt; Genau: PaddleOCR liest
-// (oder Rückfall auf Tesseract mit Grund), Text gefunden. Gegenprobe: Putzen aus → nichts geputzt.
+// (oder Rückfall auf Tesseract mit Grund), Text gefunden. Gegenprobe: Putzen aus → nichts geputzt. Rückfall „fast leere Seite
+// geputzt ohne Text → ungeputzt“ prüft tests/ui/briefkopf-titel.test.mjs (Zettel „Milch, Brot, Tomaten“).
 import { readFileSync } from "node:fs";
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
 import { stapel } from "./_stapel-briefe.mjs";
@@ -47,15 +48,6 @@ try {
     await page.click("[data-stapel-schliessen]");
     const paddle = s.paddle - (vor.paddle || 0), ersatz = s.ersatz - (vor.ersatz || 0);
     return soll((paddle > 0 || ersatz > 0) && t >= 1, { paddle, ersatz, grund: s.ersatzGrund, t }) && `${paddle ? `PaddleOCR ${paddle} Seite(n)` : `Rückfall Tesseract (${s.ersatzGrund})`}, ${t} Treffer, ${Math.round(ms / 1000)} s`;
-  });
-  await step("Fast leere Seite („Milch, Brot, Tomaten“): geputzt kein Text → einmal ungeputzt gelesen, Suche findet „Tomaten“", async () => {
-    const vor = (await stand(page)).ungeputzt || 0;
-    await lesen(page, "Lesekern zettel.pdf", [{ zeilen: [{ text: "Milch", y: 8, x: 10, gr: 1.6 }, { text: "Brot", y: 11, x: 10, gr: 1.6 }, { text: "Tomaten", y: 14, x: 10, gr: 1.6 }] }], 1);
-    await page.fill("[data-leser-suche]", "Tomaten"); await page.waitForTimeout(300);
-    const t = Number(await page.locator("[data-leser-treffer]").getAttribute("data-leser-treffer"));
-    const nach = (await stand(page)).ungeputzt || 0;
-    await page.click("[data-stapel-schliessen]");
-    return soll(t >= 1, { t, vor, nach }) && `Treffer ${t}, ungeputzt gelesen ${nach - vor}×`;
   });
   await step("Gegenprobe: Putzen aus → nichts geputzt", async () => {
     await page.evaluate(() => { localStorage.setItem("familienakte-texterkennung-v1", "schnell"); localStorage.setItem("familienakte-seite-putzen-v1", "aus"); });
