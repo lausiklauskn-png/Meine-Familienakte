@@ -2,16 +2,17 @@
  *  tools/lesekern-nachziehen.mjs). Vor jeder Texterkennung der Akte: Seite putzen (Farbmuster, Papier, Schräglage – das gespeicherte
  *  Bild bleibt unverändert), dann lesen mit „Genau“ (PaddleOCR) oder „Schnell“ (Tesseract); klappt Paddle nicht, liest Tesseract.
  *  Jede Erkennung liefert dazu die Wortebene (data.woerter, data.unsicher, data.unsicherSchwelle) – Grundlage der gelb markierten
- *  unsicheren Wörter im PDF-Leser. Wahl in Einstellungen › Texterkennung (Hauptsitzung 09.12.: Android „Schnell“ ab Werk, Windows „Genau“).
+ *  unsicheren Wörter im PDF-Leser. Wahl in Einstellungen › Texterkennung (ab Werk überall „Schnell“, „Genau“ wählbar).
  *  Ausgenommen: der Prüfkern (pruefer-anhang.js) – Schutzfunktionen lesen ungeputzt, wie in Workflow PDF Pro. */
 export type Leser = "schnell" | "genau";
 const SCHLUESSEL = "familienakte-texterkennung-v1";
 type Kern = { FASSUNG: number; fensterAnbinden: (w: Window, o: Record<string, unknown>) => boolean };
-type Fenster = Window & { WFPSeitePutzen?: Kern; WFPPaddleLeser?: { mehrfaden?: () => boolean }; __TAURI__?: unknown; __TAURI_INTERNALS__?: unknown };
+type Fenster = Window & { WFPSeitePutzen?: Kern; WFPPaddleLeser?: { mehrfaden?: () => boolean } };
 const fw = () => window as Fenster;
 
-/** Windows-App (Tauri) → „Genau“, sonst (Android, Browser) „Schnell“. */
-export const leserVorgabe = (): Leser => fw().__TAURI_INTERNALS__ || fw().__TAURI__ ? "genau" : "schnell";
+/** Ab Werk überall „Schnell“ (Hauptsitzung 09.12.: ohne COOP/COEP rechnet PaddleOCR mit einem Faden, ≈ 4× so lang – Regel wie in
+ *  Workflow PDF Pro). „Genau“ ist wählbar. Umstellen nach Klaus' Entscheidung: nur diese Zeile. */
+export const leserVorgabe = (): Leser => "schnell";
 export function leserWahl(): Leser { try { const w = localStorage.getItem(SCHLUESSEL); return w === "schnell" || w === "genau" ? w : leserVorgabe(); } catch { return leserVorgabe(); } }
 export function leserWaehlen(w: Leser) { try { localStorage.setItem(SCHLUESSEL, w); } catch { /* nur für diese Sitzung */ } window.dispatchEvent(new Event("familienakte:texterkennung")); }
 
