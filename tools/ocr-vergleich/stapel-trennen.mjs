@@ -1,6 +1,6 @@
 // Stapel trennen: EINE gescannte PDF (ganzer Durchgang vom Scanner) → Texterkennung jeder Seite → Trennung in Unterlagen.
 // Reihenfolge mit Absicht: erst lesen, dann trennen – die Trennung braucht den Text (Seite 2 von 2, gleiche Nummer, neuer Briefkopf).
-// Aufruf: node stapel-trennen.mjs <stapel.pdf> [--verfahren heute|neu] [--wahrheit stapel.json] [--aus ordner]
+// Aufruf: node stapel-trennen.mjs <stapel.pdf> [--verfahren heute|neu|paddle] [--wahrheit stapel.json] [--aus ordner]
 // Schreibt je erkannte Unterlage eine PDF (Seiten 1:1 aus dem Original, nichts neu gerechnet) und einen Bericht.
 import { createWorker } from "tesseract.js";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
@@ -8,12 +8,14 @@ import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve, basename } from "node:path";
 import { vorbereiten, zeilenAus, grauAus } from "./ocr-kern.mjs";
+import { paddleLesen } from "./paddle.mjs";
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const datei = process.argv[2];
 const VERFAHREN = {
   heute: { modell: "fast", breite: 1800 },                                                     // wie dokumentTextOcr heute
   neu: { modell: "fast", breite: 1800, vor: { farbe: true, hintergrund: true, gerade: true } }, // Empfehlung aus messen.mjs (Verfahren L)
+  paddle: { paddle: "mobil", vor: { farbe: true, hintergrund: true, gerade: true } },         // PaddleOCR mobil + Vorverarbeitung (Verfahren S)
 };
 const vk = arg("--verfahren", "neu"), v = VERFAHREN[vk];
 const aus = arg("--aus", `ausgabe/stapel/getrennt-${basename(datei, ".pdf")}-${vk}`);
@@ -75,7 +77,7 @@ function trennen(seiten) {
 const t0 = performance.now();
 const quelle = await PDFDocument.load(readFileSync(datei));
 const bilder = await seitenBilder(quelle);
-const worker = await createWorker("deu", 1, { langPath: resolve(`modelle/${v.modell}`), gzip: false, cacheMethod: "none" });
+const worker = v.paddle ? null : await createWorker("deu", 1, { langPath: resolve(`modelle/${v.modell}`), gzip: false, cacheMethod: "none" });
 const seiten = [], texte = [];
 for (const [i, b] of bilder.entries()) {
   const img = await loadImage(b.jpg); const c = createCanvas(img.width, img.height); c.getContext("2d").drawImage(img, 0, 0);
@@ -88,12 +90,12 @@ for (const [i, b] of bilder.entries()) {
   const tinte = dunkel / (g.length / 7);
   // Leere Rückseite (Duplex): kaum Tinte – nicht lesen. Die Texterkennung würde durchscheinende Schrift nach dem Kontrastausgleich als Buchstabensalat liefern.
   if (tinte < 0.0015) { seiten.push({ leer: true, zeichen: 0, tinte, seite: null, kennungen: new Set(), kopf: 0 }); texte.push("(leer)"); continue; }
-  const r = await worker.recognize(canvas.toBuffer("image/png"), {}, { blocks: true, text: false });
-  const zeilen = zeilenAus(r.data, canvas.width, canvas.height);
+  const zeilen = v.paddle ? await paddleLesen(canvas, { det: v.paddle })
+    : zeilenAus((await worker.recognize(canvas.toBuffer("image/png"), {}, { blocks: true, text: false })).data, canvas.width, canvas.height);
   seiten.push(merkmale(zeilen, tinte)); texte.push(zeilen.map((z) => z.text).join("\n"));
   process.stderr.write(`Seite ${i + 1}/${bilder.length}\r`);
 }
-await worker.terminate();
+await worker?.terminate();
 const { unterlagen, leer } = trennen(seiten);
 
 mkdirSync(aus, { recursive: true });
