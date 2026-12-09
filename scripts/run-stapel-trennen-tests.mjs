@@ -115,4 +115,37 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.deepEqual(schnitte.map((x) => [x.vorSeite, x.nachSeite, x.sicher]), [[1, 0, false]]); assert.ok(schnitte[0].grund.length);
   gruen(`Kern-API: teilVorschlag → Datum ${v.datum}, Bereich „${v.bereich}“, Termin 30.12.2026 mit Textstelle; schnittListe mit Grund (${schnitte[0].grund.join(", ")})`);
 }
+{
+  // Seiten weglassen (Klaus 09.12.: „überflüssige Seiten gleich dort löschen“): leer, fast leer, doppelt eingezogen, Trennblatt; Beilage nur Hinweis.
+  const brief = seite(null), leer = seite(null, { text: false }), anders = seite(null);
+  const fast = seite(null, { text: false }); for (const cy of [350, 707, 1060]) for (let y = cy - 22; y <= cy + 22; y++) for (let x = 80; x <= 124; x++) if ((x - 102) ** 2 + (y - cy) ** 2 <= 484) fast.g[y * fast.w + x] = 30; // Lochung (drei Löcher)
+  const merk = (b, zeilen = null) => ({ zeilen, dunkel: k.dunkelAnteil(b.g, b.w, b.h), abdruck: k.seitenAbdruck(b.g, b.w, b.h), leer: k.leerSeite(b.g, b.w, b.h) });
+  const nochmal = (() => { const c = Uint8Array.from(brief.g); for (let i = 0; i < c.length; i += 97) c[i] = Math.min(255, c[i] + 6); return { ...brief, g: c }; })(); // gleiches Bild, anderes Rauschen
+  const T = (t) => [{ text: t, y: 20 }];
+  const seiten = [merk(brief, T("Sehr geehrte Frau Muster")), merk(nochmal, T("Sehr geehrte Frau Muster")), merk(leer), merk(fast), merk(anders, T("Sehr geehrte Frau Probe")),
+    { zeilen: T("Jetzt bestellen und sparen Sie mit unserem Gutschein – nur für kurze Zeit Rabatt"), dunkel: 0.05 }, { zeilen: null, trennblatt: true, dunkel: 0.1 }];
+  const r = k.wegVorschlagen(seiten);
+  assert.equal(r.weg.get(1), "doppelt eingezogen", JSON.stringify([...r.weg]));
+  assert.equal(r.weg.get(2), "leer"); assert.equal(r.weg.get(3), "fast leer", `dunkel ${seiten[3].dunkel}`); assert.equal(r.weg.get(6), "Trennblatt");
+  assert.ok(!r.weg.has(0) && !r.weg.has(4), "Brief und anderer Brief bleiben");
+  assert.ok(!r.weg.has(5) && r.beilage.includes(5), "Werbung nur als Hinweis, nie von selbst weg");
+  // Gegenproben: gleiches Bild, aber anderer Text ist kein Doppel; zwei verschiedene Seiten haben großen Abstand
+  const g2 = k.wegVorschlagen([merk(brief, T("Seite A")), merk(nochmal, T("Seite B"))]); assert.ok(!g2.weg.size, "anderer Text = kein Doppel");
+  assert.ok(k.abdruckAbstand(seiten[0].abdruck, seiten[1].abdruck) <= 6, `Abstand ${k.abdruckAbstand(seiten[0].abdruck, seiten[1].abdruck)}`);
+  gruen(`Seiten weglassen: doppelt eingezogen (Abstand ${k.abdruckAbstand(seiten[0].abdruck, seiten[1].abdruck)}), leer, fast leer (${(seiten[3].dunkel * 100).toFixed(2)} % dunkel), Trennblatt vorgeschlagen; Werbung nur Hinweis; Gegenprobe anderer Text bleibt`);
+}
+{
+  // Drehen (PDF-Leser) geht mit in die Ablage: stapelZerlegen dreht die Seite im Teil, das Original bleibt.
+  const kern = await import("../lib/stapel-kern/index.ts");
+  const c = { self: {}, window: {} }; vm.createContext(c); vm.runInContext(readFileSync(new URL("../public/wfpdf/pdf-lib.min.js", import.meta.url), "utf8") + ";this.__L = typeof PDFLib !== 'undefined' ? PDFLib : (self.PDFLib || window.PDFLib); this.__liste = (a) => Array.from(a);", c);
+  const liste = (a) => c.__liste(a); const L0 = c.__L; const L = { ...L0, PDFDocument: { create: () => L0.PDFDocument.create(), load: (b, o) => L0.PDFDocument.load(b, o) }, degrees: L0.degrees };
+  const d = await L.PDFDocument.create(); for (let i = 0; i < 3; i++) d.addPage(liste([595, 842])); const orig = await d.save();
+  const [a, b] = await kern.stapelZerlegen(orig, liste([liste([0, 1]), liste([2])]), L, { 1: 90, 2: 270 });
+  const A = await L.PDFDocument.load(a), Bd = await L.PDFDocument.load(b);
+  const winkel = (dok) => Array.from(dok.getPages(), (p) => Number(p.getRotation().angle));
+  assert.deepEqual(winkel(A), [0, 90]); assert.deepEqual(winkel(Bd), [270]);
+  assert.deepEqual(winkel(await L.PDFDocument.load(orig)), [0, 0, 0], "Original unverändert");
+  const ohne = await kern.stapelZerlegen(orig, liste([liste([0, 1])]), L); assert.deepEqual(winkel(await L.PDFDocument.load(ohne[0])), [0, 0], "Gegenprobe ohne Drehung");
+  gruen("Drehen geht mit in die Ablage (90°/270° im Teil), Original unverändert; Gegenprobe ohne Drehung bleibt 0°");
+}
 console.log(`\nStapel trennen: ${n} grün`);

@@ -71,7 +71,7 @@ export function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seit
           pdfjs, vorher, abbrechen: () => halt.has(k), signal: o.signal,
           seiteFertig: (i, s) => seiteMerken(k, i, s),
           fortschritt: (t, st) => { letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
-          ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y })),
+          ocr: async (c) => (await ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h })),
         });
         // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
         (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
@@ -84,8 +84,9 @@ export function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seit
 }
 
 /** Zerlegt und merkt den Text je Teil (für Fristen und Vorschlag). Namen: „… – Brief 2 von 3.pdf“. */
-export async function stapelTeilen(file: File, analyse: StapelAnalyse, teile: number[][], name: (nr: number, anzahl: number) => string): Promise<File[]> {
-  const bytes = await stapelZerlegen(new Uint8Array(await file.arrayBuffer()), teile, await pdfLibLaden() as unknown as PdfLib);
+export async function stapelTeilen(file: File, analyse: StapelAnalyse, teile: number[][], name: (nr: number, anzahl: number) => string, drehung: Record<number, number> = {}): Promise<File[]> {
+  const bytes = await stapelZerlegen(new Uint8Array(await file.arrayBuffer()), teile, await pdfLibLaden() as unknown as PdfLib, drehung);
+  (globalThis as { __stapelTeile?: unknown }).__stapelTeile = teile.map((t) => ({ seiten: t, drehung: t.map((x) => drehung[x] || 0) })); // für die Probe pdf-leser
   return bytes.map((b, i) => {
     const f = new File([b as BlobPart], name(i + 1, teile.length), { type: "application/pdf", lastModified: Date.now() });
     const t = teilText(analyse, teile[i]); if (t.trim()) texte.set(stapelSchluessel(f), t);
@@ -103,3 +104,27 @@ export async function stapelText(file: Pick<File, "name" | "size">): Promise<str
 
 /** Vorschlag je Brief aus dem Kern, mit dem Briefkopf-Leser der Akte. */
 export const briefVorschlag = (text: string, name: string): Promise<TeilVorschlag> => teilVorschlag(text, { name, briefkopf: briefkopfAusText });
+
+// ---------- Zeichnen für den PDF-Leser (app/pdf-leser.tsx): nur sichtbare Seiten, ein geöffnetes Dokument je Datei ----------
+type LeserDok = { numPages: number; getPage: (n: number) => Promise<{ getViewport: (o: { scale: number; rotation?: number }) => { width: number; height: number }; render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void>; cancel?: () => void } }>; destroy?: () => Promise<void> };
+const offen = new Map<string, Promise<LeserDok>>();
+function leserDok(file: File): Promise<LeserDok> {
+  const k = stapelSchluessel(file);
+  let p = offen.get(k);
+  if (!p) {
+    p = (async () => { const pdfjs = await loadPdfJs() as unknown as { getDocument: (o: { data: Uint8Array }) => { promise: Promise<LeserDok> } }; return pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; })();
+    offen.set(k, p); p.catch(() => offen.delete(k));
+    // höchstens zwei Dokumente offen halten (Speicher bei 100+ Seiten)
+    while (offen.size > 2) { const [alt, ap] = offen.entries().next().value!; offen.delete(alt); void ap.then((d) => d.destroy?.()).catch(() => undefined); }
+  }
+  return p;
+}
+/** Seite i (0-basiert) in `breite` Bildpunkten, gedreht um `drehung` Grad, auf die Leinwand zeichnen. */
+export async function stapelSeiteZeichnen(file: File, i: number, c: HTMLCanvasElement, breite: number, drehung = 0) {
+  const d = await leserDok(file); const s = await d.getPage(i + 1);
+  const v1 = s.getViewport({ scale: 1, rotation: drehung }); const vp = s.getViewport({ scale: breite / v1.width, rotation: drehung });
+  const neu = document.createElement("canvas"); neu.width = Math.round(vp.width); neu.height = Math.round(vp.height);
+  const x = neu.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, neu.width, neu.height);
+  await s.render({ canvasContext: x, viewport: vp }).promise;
+  c.width = neu.width; c.height = neu.height; c.getContext("2d")!.drawImage(neu, 0, 0); neu.width = neu.height = 0;
+}

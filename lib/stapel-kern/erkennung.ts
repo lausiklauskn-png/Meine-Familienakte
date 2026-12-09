@@ -138,6 +138,30 @@ export function leerSeite(grau: Grau, w: number, h: number): boolean {
   return n > 0 && dunkel / n < 0.0015;
 }
 
+/** Anteil dunkler Punkte innerhalb des Rands (0 … 1) – für „fast leer“ (Rauschen, Lochrand, Knick). */
+export function dunkelAnteil(grau: Grau, w: number, h: number): number {
+  const rx = Math.round(w * 0.06), ry = Math.round(h * 0.04); let dunkel = 0, n = 0;
+  for (let y = ry; y < h - ry; y += 2) for (let x = rx; x < w - rx; x += 2) { n++; if (grau[y * w + x] < 140) dunkel++; }
+  return n ? Math.round(dunkel / n * 100000) / 100000 : 0;
+}
+/** Abdruck einer Seite: 16×16 Felder, je Feld „dunkler als der Mittelwert“ – 64 Hex-Zeichen. Gleiches Bild = (fast) gleicher Abdruck. */
+export function seitenAbdruck(grau: Grau, w: number, h: number): string {
+  const N = 16, m = new Float64Array(N * N);
+  for (let fy = 0; fy < N; fy++) for (let fx = 0; fx < N; fx++) {
+    const x0 = Math.floor(fx * w / N), x1 = Math.floor((fx + 1) * w / N), y0 = Math.floor(fy * h / N), y1 = Math.floor((fy + 1) * h / N);
+    let s = 0, k = 0; for (let y = y0; y < y1; y += 3) for (let x = x0; x < x1; x += 3) { s += grau[y * w + x]; k++; }
+    m[fy * N + fx] = k ? s / k : 255;
+  }
+  const mittel = m.reduce((a, b) => a + b, 0) / m.length; let hex = "";
+  for (let i = 0; i < m.length; i += 4) hex += ((m[i] < mittel ? 8 : 0) | (m[i + 1] < mittel ? 4 : 0) | (m[i + 2] < mittel ? 2 : 0) | (m[i + 3] < mittel ? 1 : 0)).toString(16);
+  return hex;
+}
+/** Unterschiedliche Felder zweier Abdrücke (0 … 256). */
+export function abdruckAbstand(a: string, b: string): number {
+  let d = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) { let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { d += x & 1; x >>= 1; } }
+  return d + Math.abs(a.length - b.length) * 4;
+}
+
 /** Aufschrift des Trennblatts in der Texterkennung (falls der QR-Code nicht lesbar ist). */
 export function istTrennblattText(text: string): boolean {
   const t = text.toUpperCase().replace(/\s+/g, " ");
@@ -146,8 +170,32 @@ export function istTrennblattText(text: string): boolean {
 
 // ---------- Vorschlag ohne Trennblatt ----------
 
-export type Zeile = { text: string; /** Lage oben in % der Seitenhöhe (0 = oberer Rand) */ y: number };
-export type Seite = { zeilen: Zeile[] | null; trennblatt?: boolean; leer?: boolean };
+export type Zeile = { text: string; /** Lage oben in % der Seitenhöhe (0 = oberer Rand) */ y: number;
+  /** Lage links, Breite, Höhe in % (Texterkennung/Textebene; für die Markierung der Suche, fehlt bei alten Ständen) */ x?: number; w?: number; h?: number };
+export type Seite = { zeilen: Zeile[] | null; trennblatt?: boolean; leer?: boolean; /** dunkle Punkte 0 … 1 */ dunkel?: number; /** seitenAbdruck */ abdruck?: string };
+
+// ---------- Seiten weglassen (Klaus 09.12.: „überflüssige Seiten gleich dort löschen“) ----------
+export type WegGrund = "Trennblatt" | "leer" | "fast leer" | "doppelt eingezogen";
+/** Fast leer: kaum Dunkles (Rauschen, Lochrand) und kein lesbarer Text. */
+export const FAST_LEER = 0.006;
+const DOPPELT_BIS = 6;
+const BEILAGE = /\b(gutschein|rabatt|sonderangebot|angebot gilt|jetzt bestellen|newsletter|gewinnspiel|aktion(?:spreis)?|sparen sie|nur für kurze zeit|werbung|prospekt)\b/gi;
+/** Vorschläge zum Weglassen: Trennblatt, leer, fast leer, doppelt eingezogen (gleiches Bild direkt hintereinander) – diese sind vorab
+ *  grau markiert (mit Rückgängig). Beilage/Werbung nur als Hinweis (`beilage`), nie von selbst weg. */
+export function wegVorschlagen(seiten: Seite[], vorschlag?: Pick<Vorschlag, "weg">): { weg: Map<number, WegGrund>; beilage: number[] } {
+  const weg = new Map<number, WegGrund>(), beilage: number[] = [];
+  seiten.forEach((s, i) => {
+    const text = (s.zeilen || []).map((z) => z.text).join(" ");
+    const lesbar = text.replace(/[^\p{L}\p{N}]/gu, "").length;
+    if (s.trennblatt) weg.set(i, "Trennblatt");
+    else if (s.leer || vorschlag?.weg.has(i)) weg.set(i, "leer");
+    else if (s.dunkel !== undefined && s.dunkel < FAST_LEER && lesbar < 15) weg.set(i, "fast leer");
+    else if (i > 0 && s.abdruck && seiten[i - 1].abdruck && !weg.has(i - 1) && abdruckAbstand(s.abdruck, seiten[i - 1].abdruck!) <= DOPPELT_BIS
+      && (!s.zeilen || !seiten[i - 1].zeilen || text === (seiten[i - 1].zeilen || []).map((z) => z.text).join(" "))) weg.set(i, "doppelt eingezogen");
+    else if ((text.match(BEILAGE) || []).length >= 2) beilage.push(i);
+  });
+  return { weg, beilage };
+}
 export type Merkmale = {
   seiteVon?: { x: number; n: number }; seiteNr?: number; anrede: boolean; gruss: boolean; anschrift: boolean;
   datumOben: boolean; betreff: boolean; kopf: string[];
