@@ -1,6 +1,7 @@
 /* Stapel-Labor – eigene schlichte Gestaltung in den Farben der Akte. Nichts geht über den Rand: Texte brechen um, Bilder schrumpfen. */
 :root { --lb-blau: #0b3154; --lb-hell: #f2f7fa; --lb-linie: #c9d6e2; --lb-text: #172231; --lb-leise: #556476; --lb-gruen: #1d7a46; --lb-gelb: #a86400; --lb-rot: #b3261e; color-scheme: light; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; background: var(--lb-hell); color: var(--lb-text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: break-word; }
 #labor { max-width: 1240px; margin: 0 auto; padding: 12px 16px 48px; }
 h1 { margin: 0; font-size: 1.45rem; color: var(--lb-blau); }
@@ -63,3 +64,22 @@ p { margin: 4px 0; }
   .lb-seite { width: 86px; }
   .lb-feld { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+
+/* Masse: Fortschritt, Übersicht, zuklappbare Stapel */
+.lb-lauf-zeile { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
+.lb-lauf-zeile strong { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.lb-balken { height: 8px; border-radius: 4px; background: var(--lb-hell); border: 1px solid var(--lb-linie); margin: 8px 0 4px; overflow: hidden; }
+.lb-balken > span { display: block; height: 100%; width: 0; background: var(--lb-blau); transition: width .3s; }
+.lb-schalter { display: inline-flex; gap: 6px; align-items: center; font-size: .92rem; }
+.lb-liste { list-style: none; margin: 4px 0 0; padding: 0; }
+.lb-zeile { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; padding: 6px 4px; border-top: 1px solid var(--lb-linie); min-width: 0; }
+.lb-zeile-name { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; color: var(--lb-blau); font-weight: 600; }
+.lb-zeile-info { flex: 1 1 220px; min-width: 0; font-size: .85rem; color: var(--lb-leise); overflow-wrap: anywhere; }
+.lb-zeile.lb-unsicher { background: #fdf3e2; }
+.lb-zeile.lb-ok { background: #e9f6ee; }
+.lb-stimmt.lb-ja { border-color: var(--lb-gruen); color: var(--lb-gruen); }
+.lb-stimmt.lb-ja.lb-an { background: var(--lb-gruen); color: #fff; }
+details.lb-stapel > summary { cursor: pointer; list-style: none; }
+details.lb-stapel > summary::-webkit-details-marker { display: none; }
+details.lb-stapel > summary h2::before { content: "▸ "; color: var(--lb-leise); }
+details.lb-stapel[open] > summary h2::before { content: "▾ "; }

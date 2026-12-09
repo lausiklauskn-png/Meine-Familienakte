@@ -6,6 +6,7 @@
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, footer } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { STAPEL, stapel } from "./_stapel-briefe.mjs";
+import path from "node:path";
 
 const TABLET = { viewport: { width: 2000, height: 1125 }, deviceScaleFactor: 1, locale: "de-DE" };
 const GEGEN = process.env.LABOR_GEGENPROBE === "1";
@@ -23,7 +24,7 @@ const FAELLE = [
 ];
 
 /** Baut im Browser mit pdf-lib der Akte ein PDF je Fall (Textebene; Trennblatt = Seite aus dem Trennblatt-PDF der Akte). */
-async function pdfsBauen(page) {
+async function pdfsBauen(page, faelle = FAELLE) {
   return page.evaluate(async (faelle) => {
     await new Promise((ok, nein) => { const s = document.createElement("script"); s.src = "wfpdf/pdf-lib.min.js"; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
     const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
@@ -43,11 +44,13 @@ async function pdfsBauen(page) {
       aus.push({ name: f.datei, bytes: Array.from(await doc.save()) });
     }
     return aus;
-  }, FAELLE.map((f) => ({ datei: f.datei, seiten: f.seiten })));
+  }, faelle.map((f) => ({ datei: f.datei, seiten: f.seiten })));
 }
 
-async function allesGelesen(page, n) {
-  await page.waitForFunction((n) => { const l = window.__stapelLabor?.stapel() || []; return l.length === n && l.every((s) => s.analyse && !s.rechnet || s.fehlerText); }, n, { timeout: 180000 });
+async function allesGelesen(page, n, timeout = 180000) {
+  await page.waitForFunction((n) => { const l = window.__stapelLabor?.stapel() || []; return l.length === n && l.every((s) => s.analyse && !s.rechnet || s.fehlerText || s.zustand === "abgebrochen"); }, n, { timeout });
+  // Bei mehr als drei Stapeln sind die Stapel zugeklappt (Übersicht oben) – für die Probe alle auf.
+  await page.evaluate(() => document.querySelectorAll("details.lb-stapel").forEach((d) => { d.open = true; }));
 }
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -257,6 +260,66 @@ try {
       check(gleich(a, l), `${proben[k].name}: Akte = Labor (Schnitte vor ${a.schnitte.map((x) => x + 1).join(",") || "–"}, ${a.arten.join(",") || "–"}, weg ${a.weg.map((x) => x + 1).join(",") || "–"}; gelesen ${s.gelesen})`, `Akte ${JSON.stringify(a)} · Labor ${JSON.stringify(l)}`);
     }
     await akte.context().close(); await lab.context().close();
+  });
+
+  await step("Masse (Pflicht): Ordner mit 32 PDFs + Stapel mit 102 und 161 Seiten – alle Seiten, Zeit je 100 Seiten, „nur unsichere“, „Alle bestätigen“", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const p = await (await browser.newContext({ ...DESKTOP, acceptDownloads: true })).newPage(); p.setDefaultTimeout(60000);
+    await p.goto(labor, { waitUntil: "networkidle" });
+    const folge = []; for (let r = 0; r < 6; r++) for (let i = 0; i < 10; i++) folge.push(i);
+    const gross = [{ ...stapel(folge), datei: "Gross-102 ohne Trennblatt.pdf" }, { ...stapel(folge, { mitTrennblatt: true }), datei: "Gross-161 mit Trennblatt.pdf" }];
+    const klein = Array.from({ length: 32 }, (_, k) => ({ ...stapel([k % 10]), datei: `Einzel-${String(k + 1).padStart(2, "0")}.pdf` }));
+    const ordner = mkdtempSync(path.join(tmpdir(), "labor-ordner-")); const unter = path.join(ordner, "Posteingang"); mkdirSync(unter);
+    for (const d of await pdfsBauen(p, klein)) writeFileSync(path.join(unter, d.name), Buffer.from(d.bytes));
+    writeFileSync(path.join(unter, "notiz.txt"), "keine PDF");
+    const t0 = Date.now();
+    await p.locator("[data-labor-ordner]").setInputFiles(unter);
+    await p.locator("[data-labor-dateien]").setInputFiles((await pdfsBauen(p, gross)).map((d) => ({ name: d.name, mimeType: "application/pdf", buffer: Buffer.from(d.bytes) })));
+    await p.locator("[data-labor-lauf]").waitFor();
+    await allesGelesen(p, 34, 600000);
+    const b = await p.evaluate(() => window.__stapelLabor.bericht());
+    console.log(`   (34 Dateien, ${b.gesamt.seiten} Seiten in ${((Date.now() - t0) / 1000).toFixed(1)} s; ${b.gesamt.msJe100Seiten} ms je 100 Seiten)`);
+    check(b.gesamt.dateien === 34 && b.gesamt.gelesen === 34, "Ordner (nur PDFs) + zwei große: 34 Dateien gelesen", JSON.stringify(b.gesamt));
+    const g = b.stapel.filter((s) => s.datei.startsWith("Gross-"));
+    check(g.length === 2 && g[0].seiten === 102 && g[1].seiten === 161, "alle Seiten gelesen (102 und 161, keine Grenze)", g.map((s) => s.seiten).join(","));
+    gross.forEach((f, k) => {
+      const s = b.stapel.find((x) => x.datei === f.datei);
+      const schn = s.schnitte.filter((x) => x.aktiv).map((x) => x.vorSeite - 1), weg = s.wegGelassen.map((x) => x - 1);
+      check(gleich(schn, f.wahr.schnitte) && gleich(weg, f.wahr.weg), `${f.datei}: ${schn.length} Schnitte = Wahrheit (${f.wahr.schnitte.length}), ${s.briefe.length} Briefe`, `fehlt ${f.wahr.schnitte.filter((x) => !schn.includes(x)).map((x) => x + 1).join(",")} · zu viel ${schn.filter((x) => !f.wahr.schnitte.includes(x)).map((x) => x + 1).join(",")}`);
+      check(typeof s.zeitMs.je100Seiten === "number", `${f.datei}: Zeit je 100 Seiten im Bericht (${s.zeitMs.je100Seiten} ms)`); void k;
+    });
+    check(b.stapel.some((s) => s.datei.startsWith("Posteingang/Einzel-01")), "Ordner-Dateien mit Pfad, sortiert", b.stapel[0].datei);
+    const zeit = await p.locator("[data-labor-lauf-zeit]").textContent();
+    check(!(await p.locator("[data-labor-abbrechen]").isVisible()), "„Abbrechen“ nur während des Lesens sichtbar");
+    check(/je 100 Seiten/.test(zeit) && /34 von 34 Dateien fertig/.test(await p.locator("[data-labor-lauf-text]").textContent()), "Fortschritt fertig, Laufzeit je 100 Seiten sichtbar", zeit);
+    const alle = await p.locator("[data-labor-zeile]").count();
+    await p.locator("[data-labor-nur-unsichere]").check();
+    const nurU = await p.locator("[data-labor-zeile]").count();
+    const unsichereImBericht = b.stapel.filter((s) => s.unsicher).length;
+    check(alle === 34 && nurU === unsichereImBericht && nurU < 34 && nurU > 0, `„nur unsichere“: ${nurU} von ${alle} (Trennblatt-Stapel und Einzelbriefe sind sicher)`);
+    await p.locator("[data-labor-alle-bestaetigen]").click();
+    const b2 = await p.evaluate(() => window.__stapelLabor.bericht());
+    check(b2.gesamt.bestaetigt === nurU && b2.stapel.filter((s) => s.bestaetigt).every((s) => s.unsicher), "„Alle bestätigen“ bestätigt nur die angezeigten (unsicheren)", JSON.stringify(b2.gesamt));
+    await p.locator("[data-labor-nur-unsichere]").uncheck();
+    await p.locator("[data-labor-alle-bestaetigen]").click();
+    check((await p.evaluate(() => window.__stapelLabor.bericht().gesamt.bestaetigt)) === 34, "ohne Filter: alle 34 bestätigt");
+    // Rahmen mit vielen Zeilen
+    for (const vp of [TABLET.viewport, { width: 320, height: 700 }]) {
+      await p.setViewportSize(vp);
+      const ueber = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll("[data-labor-uebersicht] *, [data-labor-lauf] *")].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX === "visible" && el.clientWidth));
+      check(!ueber, `Übersicht und Fortschritt bei ${vp.width}px ohne Überlauf`);
+    }
+    // Abbrechen: neuer Durchgang, sofort abbrechen → Rest bleibt ungelesen und steht so im Bericht
+    await p.setViewportSize(DESKTOP.viewport);
+    const neue = (await pdfsBauen(p, Array.from({ length: 6 }, (_, k) => ({ ...gross[1], datei: `Abbruch-${k + 1}.pdf` })))).map((d) => ({ name: d.name, mimeType: "application/pdf", buffer: Buffer.from(d.bytes) }));
+    await p.locator("[data-labor-dateien]").setInputFiles(neue);
+    await p.waitForFunction(() => window.__stapelLabor.stapel().some((s) => s.zustand === "liest"));
+    await p.locator("[data-labor-abbrechen]").click();
+    await p.waitForFunction(() => !window.__stapelLabor.stapel().some((s) => s.zustand === "wartet" || s.zustand === "liest"), null, { timeout: 120000 });
+    const b3 = await p.evaluate(() => window.__stapelLabor.bericht());
+    check(b3.gesamt.abgebrochen >= 4 && /abgebrochen/.test(await p.locator("[data-labor-lauf-text]").textContent()), `Abbrechen: ${b3.gesamt.abgebrochen} von 6 neuen nicht gelesen (die gerade laufende Datei liest zu Ende), im Bericht vermerkt`);
+    await p.context().close();
   });
 
   await step("Handy: Labor öffnen, Stapel wählen, Briefe sichtbar", async () => {

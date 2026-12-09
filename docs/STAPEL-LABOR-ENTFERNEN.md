@@ -12,6 +12,10 @@ was wir einbauen … zusätzlich, dass wir sie später löschen können.“
 - Ablauf: PDFs wählen → Seiten-Miniaturen mit Schnitten (sicher = Trennblatt, Vorschlag = Briefanfang, mit Grund; an-/abwählbar,
   eigene Schnitte setzbar) → je Brief Datum, Absender, Titel, Bereich, Art, Termine mit Textstelle → getrennte PDFs herunterladen/teilen,
   Prüfbericht als Text oder JSON. „Stimmt nicht“ an jedem Schnitt und Feld (mit freiwilliger Notiz) steht im Bericht.
+- Masse (Klaus 09.12.): „Ordner wählen“ (alle PDFs darin, auch Unterordner) und viele PDFs auf einmal, Datei für Datei; Fortschritt mit Balken,
+  „Abbrechen“ (die gerade laufende Datei liest zu Ende, der Rest bleibt ungelesen und steht so im Bericht), Laufzeit je 100 Seiten je Stapel und gesamt;
+  Übersicht mit „Alle bestätigen“ und Filter „nur unsichere“ (unsicher = ein Schnitt nur Vorschlag/von Hand/abgewählt, ein „Stimmt nicht“, Fehler).
+  Grenzen liegen im Kern: Texterkennung (Scans) liest dort bis Seite 60; Abbrechen mitten in einer Datei braucht ein Abbruchsignal im Kern (bei Sitzung L angefragt).
 - Nichts wird in die Akte abgelegt, nichts hochgeladen; der Bericht enthält keinen Brieftext und keine Dateien.
 
 ## Teile
