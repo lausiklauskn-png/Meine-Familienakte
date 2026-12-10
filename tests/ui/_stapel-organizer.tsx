@@ -6,6 +6,7 @@ import { StapelWerkzeug } from "../../stapel-werkzeug/stapel-pruefen";
 import { stapelDienste } from "../../stapel-werkzeug/dienste";
 import type { StapelAnschluss, StapelTeil, StapelQuelle } from "../../stapel-werkzeug/anschluss";
 import type { PdfJs, PdfLib } from "../../stapel-werkzeug/kern/index.ts";
+import { standLesen } from "../../stapel-werkzeug/kern/stand.ts";
 
 const skript = (src: string) => new Promise<void>((ok, nein) => { const s = document.createElement("script"); s.src = src; s.onload = () => ok(); s.onerror = nein; document.head.appendChild(s); });
 const w = window as unknown as { pdfjsLib?: PdfJs & { GlobalWorkerOptions: { workerSrc: string } }; PDFLib?: PdfLib; __uebergeben: Array<{ quelle: string; aufgeteilt: boolean; hersteller: string; teile: Array<{ name: string; groesse: number; text: number; seiten: number[] }> }>; __gemerkt: unknown[] };
@@ -38,6 +39,7 @@ const a: StapelAnschluss = {
   },
 };
 const root = createRoot(document.getElementById("probe")!);
-const zeigen = () => root.render(<StapelWerkzeug key={Date.now()} a={a} bereit onClose={() => { document.body.dataset.zu = "1"; }}/>);
-(window as unknown as { __neu: () => void }).__neu = zeigen;
+// `fortsetzen` = gemerkter Stand (über die Fassungs-Weiche wie in einer App)
+const zeigen = (fortsetzen?: unknown) => root.render(<StapelWerkzeug key={Date.now()} a={a} bereit fortsetzen={fortsetzen ? standLesen<File>(fortsetzen) : null} onClose={() => { document.body.dataset.zu = "1"; }}/>);
+(window as unknown as { __neu: (f?: unknown) => void }).__neu = zeigen;
 zeigen();

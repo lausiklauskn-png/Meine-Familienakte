@@ -39,14 +39,14 @@ const ergebnisSeiten = (page) => page.evaluate(async () => {
   return out;
 });
 const reihe = (page) => page.$$eval("[data-zf-eintrag]", (l) => l.map((e) => e.getAttribute("data-zf-eintrag").replace(/^d\|Probe (\w)\.pdf\|.*#(\d+)$/, (_m, k, s) => `${k}${Number(s) + 1}`)));
-const mitte = async (page, sel, oben = false) => { await page.locator(sel).first().scrollIntoViewIfNeeded(); const b = await page.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: oben ? b.y + 4 : b.y + b.height / 2 }; };
+const mitte = async (page, sel, oben = false, rollen = true) => { if (rollen) await page.locator(sel).first().scrollIntoViewIfNeeded(); const b = await page.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: oben ? b.y + 4 : b.y + b.height / 2 }; };
 async function mausZiehen(page, von, nach, oben = false) {
-  const a = await mitte(page, von), b = await mitte(page, nach, oben);
+  await mitte(page, nach, oben); const a = await mitte(page, von), b = await mitte(page, nach, oben, false); // erst das Ziel sichtbar, dann die Quelle – danach nicht mehr rollen
   await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x + 12, a.y + 12, { steps: 3 }); await page.mouse.move(b.x, b.y, { steps: 8 }); await page.mouse.up();
 }
 /** Finger: lange drücken (0,6 s), dann ziehen und loslassen – über Zeiger-Ereignisse wie am Handy */
 async function fingerZiehen(page, von, nach, oben = false) {
-  const a = await mitte(page, von), b = await mitte(page, nach, oben);
+  await mitte(page, nach, oben); const a = await mitte(page, von), b = await mitte(page, nach, oben, false);
   const ev = (typ, p, ziel) => page.evaluate(({ typ, p, ziel }) => { const e = new PointerEvent(typ, { bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true, pointerId: 7, clientX: p.x, clientY: p.y }); (ziel ? document.elementFromPoint(p.x, p.y) : window).dispatchEvent(e); }, { typ, p, ziel });
   await ev("pointerdown", a, true); await page.waitForTimeout(600);
   for (let i = 1; i <= 6; i++) await ev("pointermove", { x: a.x + (b.x - a.x) * i / 6, y: a.y + (b.y - a.y) * i / 6 }, false);
@@ -54,7 +54,9 @@ async function fingerZiehen(page, von, nach, oben = false) {
 }
 const ueberlauf = (page) => page.evaluate(() => {
   const f = []; if (document.documentElement.scrollWidth > window.innerWidth + 1) f.push("Seite schiebt seitlich");
-  for (const el of document.querySelectorAll(".zf-container button, .zf-container .zf-name, .zf-container b")) { const r = el.getBoundingClientRect(); if (r.width && (r.right > window.innerWidth + 1 || r.left < -1)) f.push(`„${el.textContent.trim().slice(0, 20)}“ über den Rand`); }
+  // die PDF-Zeile ist am Handy gewollt waagrecht wischbar (overflow-x: auto) – sie selbst muss im Fenster bleiben, ihr Inhalt darf weiterlaufen
+  const zeile = document.querySelector(".zf-quellen"); if (zeile) { const r = zeile.getBoundingClientRect(); if (r.right > window.innerWidth + 1 || r.left < -1) f.push("PDF-Zeile über den Rand"); }
+  for (const el of document.querySelectorAll(".zf-container button, .zf-container .zf-name, .zf-container b")) { if (el.closest(".zf-quellen") && getComputedStyle(el.closest(".zf-quellen")).overflowX === "auto") continue; const r = el.getBoundingClientRect(); if (r.width && (r.right > window.innerWidth + 1 || r.left < -1)) f.push(`„${el.textContent.trim().slice(0, 20)}“ über den Rand`); }
   for (const el of document.querySelectorAll(".zf-container button")) if (el.scrollWidth > el.clientWidth + 1) f.push(`Knopf „${el.textContent.trim()}“ abgeschnitten`);
   return f;
 });
@@ -78,11 +80,12 @@ for (const [breite, hoehe, name, finger] of [[1280, 800, "1280", false], [360, 7
     const r = await reihe(page); if (finger) await page.screenshot({ path: path.join(BILDER, `schritt1-${name}.png`) }); soll(r.join() === "A2,A1", r); return r.join(" · ");
   });
   await step(`${name}: ganzes PDF B hineinziehen, B2 nach oben ziehen, A1 löschen`, async () => {
-    await ziehen(page, "[data-zf-pdf-griff^='d|Probe B']", "[data-zf-liste], [data-zf-container]");
-    await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 4);
+    await ziehen(page, "[data-zf-pdf-griff^='d|Probe B']", "[data-zf-los]"); // auf den Fuß des Containers = ans Ende
+    await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 4, null, { timeout: 8000 }).catch(() => undefined);
+    if (finger) await page.screenshot({ path: path.join(BILDER, `schritt2-${name}.png`) });
     soll((await reihe(page)).join() === "A2,A1,B1,B2", await reihe(page));
     await ziehen(page, "[data-zf-griff='4']", "[data-zf-id]", true);
-    await page.waitForFunction(() => document.querySelector("[data-zf-eintrag]")?.getAttribute("data-zf-eintrag").endsWith("#1") && document.querySelector("[data-zf-eintrag]").getAttribute("data-zf-eintrag").includes("Probe B"));
+    await page.waitForFunction(() => document.querySelector("[data-zf-eintrag]")?.getAttribute("data-zf-eintrag").endsWith("#1") && document.querySelector("[data-zf-eintrag]").getAttribute("data-zf-eintrag").includes("Probe B"), null, { timeout: 8000 }).catch(() => undefined);
     soll((await reihe(page)).join() === "B2,A2,A1,B1", await reihe(page));
     await page.click("[data-zf-weg='3']");
     const r = await reihe(page); soll(r.join() === "B2,A2,B1", r);
@@ -90,10 +93,19 @@ for (const [breite, hoehe, name, finger] of [[1280, 800, "1280", false], [360, 7
     await page.screenshot({ path: path.join(BILDER, `container-${name}.png`) });
     return r.join(" · ");
   });
-  await step(`${name}: Gegenprobe Schließen/Öffnen – derselbe Container`, async () => {
+  await step(`${name}: Gegenprobe Schließen/Öffnen – derselbe Container (auch nach „Später weitermachen“)`, async () => {
     await page.click("[data-zf-schliessen]"); soll(!(await page.$("[data-zf-container]")), "Container noch offen");
     const knopf = await page.textContent("[data-zf-oeffnen]"); soll(/\(3\)/.test(knopf), knopf);
-    await page.click("[data-zf-oeffnen]"); const r = await reihe(page); soll(r.join() === "B2,A2,B1", r); return `${knopf.trim()} → ${r.join(" · ")}`;
+    await page.click("[data-zf-oeffnen]"); const r = await reihe(page); soll(r.join() === "B2,A2,B1", r);
+    // Werkzeug schließen („Später weitermachen“) und mit dem gemerkten Stand (Fassung 3) wieder öffnen → derselbe Container
+    await page.click("[data-stapel-schritt=trennen] [data-stapel-spaeter]");
+    const stand = await page.evaluate(() => { const s = window.__gemerkt.at(-1); return { fassung: s.fassung, n: s.zusammen.eintraege.length }; });
+    soll(stand.fassung === 3 && stand.n === 3, stand);
+    await page.evaluate(() => window.__neu(window.__gemerkt.at(-1))); await page.waitForSelector("[data-zf-container]");
+    await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 3);
+    const r2 = await reihe(page); soll(r2.join() === "B2,A2,B1", r2);
+    await page.waitForSelector("[data-stapel-art]");
+    return `${knopf.trim()} → ${r.join(" · ")}; gemerkt (Fassung ${stand.fassung}) und wieder geöffnet → ${r2.join(" · ")}`;
   });
   await step(`${name}: Ansehen einer Seite`, async () => {
     await page.click("[data-zf-ansehen='1']"); await page.waitForSelector("[data-zf-ansicht]");
