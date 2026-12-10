@@ -61,8 +61,15 @@ export function OrganizerSeite({ onZurueck, onUebergabe, dateien = null, onDatei
     window.addEventListener("familienakte:zurueck", geraet);
     const vorher = document.body.style.overflow; document.body.style.overflow = "hidden";
     document.documentElement.classList.add("organizer-offen");
+    // HS2: die Akte darunter ist für Tab-Taste und Screenreader weg (inert + aria-hidden) – außer solange eines ihrer Fenster offen ist
+    // (z. B. die Glocke „Erinnerung“ aus der Leiste), das liegt in der Akte und muss bedienbar sein.
+    const akte = document.getElementById("root");
+    const sperren = () => { if (!akte) return; const fenster = !!akte.querySelector(".modal-backdrop"); akte.toggleAttribute("inert", !fenster); if (fenster) akte.removeAttribute("aria-hidden"); else akte.setAttribute("aria-hidden", "true"); };
+    sperren();
+    const wache = akte ? new MutationObserver(sperren) : null;
+    wache?.observe(akte!, { childList: true, subtree: true });
     knopf.current?.focus();
-    return () => { window.removeEventListener("keydown", taste); window.removeEventListener("familienakte:zurueck", geraet); document.body.style.overflow = vorher; document.documentElement.classList.remove("organizer-offen"); };
+    return () => { window.removeEventListener("keydown", taste); window.removeEventListener("familienakte:zurueck", geraet); document.body.style.overflow = vorher; document.documentElement.classList.remove("organizer-offen"); wache?.disconnect(); akte?.removeAttribute("inert"); akte?.removeAttribute("aria-hidden"); };
   }, []);
   return createPortal(<div className="pro-verbund-rahmen organizer-vollbild" data-organizer-seite={bereit ? "bereit" : "laedt"} role="dialog" aria-modal="true" aria-label="Datei-Organizer">
     <div className="pro-verbund-kopf organizer-kopf" data-organizer-kopf>

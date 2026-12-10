@@ -94,12 +94,41 @@ try {
     await page.setViewportSize({ width: 1280, height: 800 });
     return aus.join(" · ");
   });
+  await step("Handy 360: alle 6 Reiter sichtbar als Symbol (aktiver mit Text), nur ein Knopf rechts, „Stapel prüfen“ eine Zeile – 1280 unverändert", async () => {
+    const mess = async () => { const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url())); return fr.evaluate(() => {
+      const nav = document.querySelector(".main-navigation").getBoundingClientRect();
+      const reiter = [...document.querySelectorAll(".main-navigation [data-nav]")].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.nav, ganz: r.left >= nav.left - 1 && r.right <= nav.right + 1 && r.width > 0, text: parseFloat(getComputedStyle(b).fontSize) > 0, aktiv: b.classList.contains("active"), titel: b.getAttribute("title") || "" }; });
+      const klapp = document.querySelector("[data-nav-klapp]"), karte = document.querySelector("[data-stapel-karte-ordner]");
+      return { reiter, klapp: !!klapp?.getClientRects().length, karteHoehe: Math.round(karte?.getBoundingClientRect().height || 0), karteTitel: !!karte?.querySelector("h2")?.getClientRects().length };
+    }); };
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(400);
+    const h = await mess();
+    soll(h.reiter.length === 6 && h.reiter.every((r) => r.ganz && r.titel && (r.aktiv ? r.text : !r.text)) && !h.klapp && !h.karteTitel && h.karteHoehe <= 70, h);
+    const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url()));
+    for (const r of h.reiter) { await fr.locator(`.main-navigation [data-nav="${r.id}"]`).click(); soll(await fr.locator(`.main-navigation [data-nav="${r.id}"]`).getAttribute("aria-current") === "page", r.id); }
+    await fr.locator('.main-navigation [data-nav="ordner"]').click(); await page.waitForTimeout(200);
+    await page.screenshot({ path: "docs/vorschau/organizer-in-akte/organizer-vollbild-360.png" });
+    await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(400);
+    const d = await mess();
+    soll(d.reiter.every((r) => r.ganz && r.text) && d.klapp && d.karteTitel, d);
+    return `360: 6 Reiter ganz sichtbar und anklickbar, Karte ${h.karteHoehe}px ohne Überschrift · 1280: Text an allen Reitern, ^ und Überschrift wie vorher`;
+  });
+  await step("Akte darunter gesperrt (inert, aria-hidden): Tab bleibt im Organizer", async () => {
+    await page.locator("[data-organizer-zurueck]").focus();
+    const gesperrt = await page.evaluate(() => { const r = document.getElementById("root"); return r.hasAttribute("inert") && r.getAttribute("aria-hidden") === "true"; });
+    const weg = [];
+    for (let i = 0; i < 30; i++) { await page.keyboard.press("Tab"); const w = await page.evaluate(() => { const a = document.activeElement; return document.getElementById("root").contains(a) && a !== document.body ? (a.getAttribute("aria-label") || a.textContent || a.tagName).slice(0, 40) : ""; }); if (w) weg.push(w); }
+    return soll(gesperrt && !weg.length, { gesperrt, weg }) && "30× Tab: nie in der Akte";
+  });
   await step("„‹ Akte“ führt zurück zur Startseite der Familienakte, der Organizer ist zu", async () => {
     await zumOrganizer();
     await page.locator("[data-organizer-zurueck]").click();
     await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 });
     await page.locator(".ak-reihe").first().waitFor({ timeout: 10000 });
-    return soll(await page.locator(".site-header").first().isVisible(), "Akte nicht sichtbar") && "zurück auf der Startseite (Aktenschrank sichtbar)";
+    // Gegenprobe zur Sperre: nach „‹ Akte“ ist die Akte wieder bedienbar (Tab erreicht sie, kein inert)
+    const frei = await page.evaluate(() => !document.getElementById("root").hasAttribute("inert") && !document.getElementById("root").hasAttribute("aria-hidden"));
+    let inAkte = false; for (let i = 0; i < 15 && !inAkte; i++) { await page.keyboard.press("Tab"); inAkte = await page.evaluate(() => document.getElementById("root").contains(document.activeElement) && document.activeElement !== document.body); }
+    return soll(await page.locator(".site-header").first().isVisible() && frei && inAkte, { frei, inAkte }) && "zurück auf der Startseite (Aktenschrank sichtbar), Akte wieder per Tab bedienbar";
   });
   await step("Kopfleiste › „Organizer“ (Tooltip wie in der Privaten Akte) öffnet ihn wieder", async () => {
     const k = page.locator('[data-kl-knopf="organizer"]');

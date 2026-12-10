@@ -14,3 +14,14 @@
   .card { padding: 12px !important; }
   .card h2 { font-size: 1rem !important; }
 }
+/* HS2 10.12.2026, Handy: alle 6 Reiter sichtbar – nur Symbol (Name als title/aria-label von der Brücke), der aktive mit Text;
+   rechts nur „Weitere Knöpfe“ (⌄), das Einklappen der Leiste (^) fällt am Handy weg; Karte „Stapel prüfen“ = eine Zeile Knopf + ⓘ. */
+@media (max-width: 600px) {
+  .main-navigation button:not(.active) { font-size: 0 !important; gap: 0 !important; padding: 0 9px !important; letter-spacing: 0 !important; }
+  .main-navigation button:not(.active) .zahl { font-size: 11px; margin-left: 2px; }
+  [data-nav-klapp] { display: none !important; }
+  [data-stapel-karte-ordner] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  [data-stapel-karte-ordner] .card-heading { margin: 0; order: 2; }
+  [data-stapel-karte-ordner] .card-heading h2 { display: none; }
+  [data-stapel-karte-ordner] .button-row { margin: 0; order: 1; }
+}

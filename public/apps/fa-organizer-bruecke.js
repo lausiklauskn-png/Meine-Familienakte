@@ -147,6 +147,15 @@
       var dateien = d.dateien.filter(function (f) { return f instanceof W.File; });
       if (dateien.length) hineinlegen(dateien, d.id, 0);
     });
+    // 7. Reiter mit Namen auch als Hinweis (HS2 10.12.: am Handy stehen sie nur als Symbol, der aktive mit Text – siehe fa-organizer-thema.css).
+    var reiterBenennen = function () {
+      var knoepfe = document.querySelectorAll(".main-navigation [data-nav]");
+      for (var i = 0; i < knoepfe.length; i++) {
+        var b = knoepfe[i], name = (b.textContent || "").replace(/\d+/g, "").trim();
+        if (name && b.getAttribute("title") !== name) { b.setAttribute("title", name); b.setAttribute("aria-label", name); }
+      }
+    };
+    W.addEventListener("DOMContentLoaded", function () { reiterBenennen(); new MutationObserver(reiterBenennen).observe(document.body, { childList: true, subtree: true }); });
     W.addEventListener("load", function () { melde({ typ: "fa-organizer-bereit" }); });
   }
 })();
