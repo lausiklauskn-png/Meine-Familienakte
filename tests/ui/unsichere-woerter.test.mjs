@@ -1,4 +1,4 @@
-// Unsichere Wörter im PDF-Leser (Klaus 09.12.2026 über die Hauptsitzung): Stellen, an denen die Texterkennung unsicher ist, dezent gelb unterstreichen;
+// Unsichere Wörter im PDF-Leser (Klaus 09.12.2026 über die Hauptsitzung): Stellen, an denen die Texterkennung unsicher ist, unterstreichen (seit 10.12.2026 dick rot, an der Wort-Box der Erkennung);
 // Tipp → Feld mit dem Wort, ändern + „Stimmt“ (✓) oder „×“; oben „n unsichere Wörter“ mit „nächstes“ und „Alle als richtig“. Korrekturen gehen in den
 // gespeicherten Text (Suche, Textschicht der lesbaren Kopie); das Seitenbild bleibt. Die Probe hebt die Grenze an (`__unsicherUnter`), damit es auf
 // den sauberen Probe-Scans sicher unsichere Wörter gibt. Gegenproben: „×“ ändert nichts; ohne Korrektur findet die Suche das neue Wort nicht.
@@ -25,9 +25,58 @@ try {
   await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });
 
   let n0 = 0;
-  await step("Unsichere Wörter gelb unterstrichen, Zähler oben", async () => {
+  await step("Unsichere Wörter rot unterstrichen, Zähler oben", async () => {
     n0 = await zahl(page); const marken = await page.locator("[data-leser-unsicher]").count();
     return soll(n0 > 2 && marken === n0, { n0, marken }) && `${n0} unsichere Wörter`;
+  });
+  // Klaus 10.12.2026 (2.28.114): die Markierung saß neben dem Wort („M1“ – rechts daneben auf leerem Platz) → Wort-Box der Erkennung;
+  // statt dünnem gelbem Strich ein dicker roter wie die Rechtschreibprüfung. Prüfung am Seitenbild: an beiden Rändern jeder Markierung
+  // liegt Tinte des Worts (±2 px). Der alte Stand schätzte die Lage aus dem Buchstabenanteil der Zeile – Gegenprobe alter Stand: rot.
+  const lage = () => page.evaluate(() => {
+    const aus = { geprueft: 0, gut: 0, schlecht: [] };
+    for (const el of document.querySelectorAll("[data-leser-unsicher]")) {
+      const sec = el.closest("[data-leser-seite]"); const cv = sec?.querySelector("canvas"); if (!cv || !cv.width || !cv.classList.contains("fertig")) continue;
+      const cr = cv.getBoundingClientRect(), mr = el.getBoundingClientRect(); if (mr.bottom < 0 || mr.top > innerHeight || mr.right < 0 || mr.left > innerWidth) continue;
+      const sx = cv.width / cr.width, sy = cv.height / cr.height, ctx = cv.getContext("2d", { willReadFrequently: true });
+      // gedreht: Wort steht senkrecht → die „Ränder“ liegen oben/unten; geprüft wird die lange Seite der Markierung
+      const quer = mr.width >= mr.height, tol = 2;
+      const tinte = (x0, y0, x1, y1) => { const x = Math.max(0, Math.round(x0 * sx)), y = Math.max(0, Math.round(y0 * sy)), w = Math.max(1, Math.round((x1 - x0) * sx)), h = Math.max(1, Math.round((y1 - y0) * sy)); const d = ctx.getImageData(x, y, w, h).data; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 300) return true; return false; };
+      const L = mr.left - cr.left, R = mr.right - cr.left, T = mr.top - cr.top, B = mr.bottom - cr.top;
+      const ok = quer ? tinte(L - tol, T, L + tol, B) && tinte(R - tol, T, R + tol, B) : tinte(L, T - tol, R, T + tol) && tinte(L, B - tol, R, B + tol);
+      aus.geprueft++; if (ok) aus.gut++; else aus.schlecht.push(el.getAttribute("aria-label"));
+    }
+    return aus;
+  });
+  const fertigGezeichnet = async () => { await page.waitForTimeout(900); await page.waitForFunction(() => [...document.querySelectorAll("[data-leser-seite] canvas")].some((c) => c.classList.contains("fertig")), null, { timeout: 15000 }); };
+  // Klaus 10.12.2026 (2.28.114): die Markierung saß deutlich rechts (teils tiefer) neben dem Wort – Lage war aus dem Buchstabenanteil der Zeile
+  // geschätzt; jetzt die Wort-Box der Erkennung. Statt dünnem gelbem Strich ein dicker roter wie die Rechtschreibprüfung. Prüfung am Seitenbild
+  // bei drei Zoomstufen und gedrehter Seite: an beiden Rändern jeder Markierung liegt Tinte des Worts (±2 px). Gegenprobe alter Stand: rot.
+  await step("Lage: jede Markierung sitzt auf ihrem Wort (±2 px) bei drei Zoomstufen und gedrehter Seite; dicker roter Strich darunter", async () => {
+    await page.locator("[data-leser-unsicher]").first().scrollIntoViewIfNeeded(); await fertigGezeichnet();
+    const stufen = [];
+    stufen.push(["Breite", await lage()]);
+    await page.click("[data-leser-groesser]"); await fertigGezeichnet(); await page.locator("[data-leser-unsicher]").first().scrollIntoViewIfNeeded(); await fertigGezeichnet();
+    stufen.push(["größer", await lage()]);
+    await page.click("[data-leser-groesser]"); await fertigGezeichnet(); await page.locator("[data-leser-unsicher]").first().scrollIntoViewIfNeeded(); await fertigGezeichnet();
+    stufen.push(["noch größer", await lage()]);
+    await page.click("[data-leser-breite]"); await fertigGezeichnet();
+    await page.click('[data-leser-drehen="0"]'); await fertigGezeichnet(); await page.locator('[data-leser-seite="0"] [data-leser-unsicher]').first().scrollIntoViewIfNeeded(); await fertigGezeichnet();
+    stufen.push(["gedreht 90°", await lage()]);
+    for (let i = 0; i < 3; i++) await page.click('[data-leser-drehen="0"]'); await fertigGezeichnet();
+    const st = await page.evaluate(() => { const x = getComputedStyle(document.querySelector("[data-leser-unsicher]"), "::after"); return { hoehe: x.height, farbe: x.backgroundColor }; });
+    for (const [name, r] of stufen) soll(r.geprueft >= 2 && r.gut / r.geprueft >= 0.85, { name, ...r });
+    soll(parseFloat(st.hoehe) >= 5 && /rgb\(2[0-5]\d, 0, 0\)/.test(st.farbe), st);
+    return stufen.map(([n, r]) => `${n} ${r.gut}/${r.geprueft}`).join(" · ") + ` · Strich ${st.hoehe} ${st.farbe}`;
+  });
+  await step("Das Eingabefeld des Worts liegt frei – keine Hinweis-Blase darüber (auch mit Maus über der Markierung)", async () => {
+    const m = page.locator("[data-leser-unsicher]").first(); await m.scrollIntoViewIfNeeded();
+    await m.hover(); await page.waitForTimeout(700);
+    const blaseVorher = await page.locator(".kurzhinweis-blase").isVisible().catch(() => false);
+    await m.click(); await page.waitForSelector("[data-leser-wortfeld]"); await m.hover(); await page.waitForTimeout(700);
+    const frei = await page.evaluate(() => { const f = document.querySelector("[data-leser-wort]"); const r = f.getBoundingClientRect(); const o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return o === f || f.contains(o); });
+    const blase = await page.locator(".kurzhinweis-blase").isVisible().catch(() => false);
+    await page.click("[data-leser-wort-zu]");
+    return soll(!blaseVorher && !blase && frei, { blaseVorher, blase, frei }) && "Feld frei";
   });
   await step("Gegenprobe: „×“ schließt ohne Änderung", async () => {
     await page.click("[data-leser-unsicher-naechstes]"); await page.waitForSelector("[data-leser-wortfeld]");

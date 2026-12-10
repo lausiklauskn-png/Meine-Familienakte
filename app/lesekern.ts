@@ -1,7 +1,7 @@
 /** Gemeinsamer Lesekern aus Workflow PDF Pro (public/lesekern/, byte-gleich, Pin public/lesekern/PIN.json; nur über
  *  tools/lesekern-nachziehen.mjs). Vor jeder Texterkennung der Akte: Seite putzen (Farbmuster, Papier, Schräglage – das gespeicherte
  *  Bild bleibt unverändert), dann lesen mit „Genau“ (PaddleOCR) oder „Schnell“ (Tesseract); klappt Paddle nicht, liest Tesseract.
- *  Jede Erkennung liefert dazu die Wortebene (data.woerter, data.unsicher, data.unsicherSchwelle) – Grundlage der gelb markierten
+ *  Jede Erkennung liefert dazu die Wortebene (data.woerter, data.unsicher, data.unsicherSchwelle) – Grundlage der rot unterstrichenen
  *  unsicheren Wörter im PDF-Leser. Wahl in Einstellungen › Texterkennung (ab Werk überall „Schnell“, „Genau“ wählbar).
  *  Ausgenommen: der Prüfkern (pruefer-anhang.js) – Schutzfunktionen lesen ungeputzt, wie in Workflow PDF Pro. */
 export type Leser = "schnell" | "genau";

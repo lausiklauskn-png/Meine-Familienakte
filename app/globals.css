@@ -4026,6 +4026,26 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .postfach-vorgang .button { flex: none; white-space: nowrap; }
 /* Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): Wählen · Trennen · Einordnen · Ablegen. Probe tests/ui/stapel-trennen.test.mjs. */
 .stapel-pruefen { width: min(1400px, 100%); }
+/* Klaus 10.12.2026 (40 Seiten): Kopf (Schritte, Stapel-Zeile, Werkzeugleiste des Lesers) und Fuß (Haupthandlungen) stehen fest,
+   nur Miniaturen und Seiten scrollen; in den anderen Schritten scrollt der Inhalt, die Knöpfe bleiben unten sichtbar. */
+.modal-backdrop:has(> .stapel-pruefen) { padding: 12px; }
+.stapel-pruefen { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); overflow: hidden; }
+.stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 24px); }
+.stapel-pruefen > .modal-head, .stapel-pruefen > .stapel-schritte { flex: none; }
+.stapel-pruefen > .stapel-teil { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.stapel-pruefen > .stapel-teil > * { flex: none; }
+.stapel-pruefen > .stapel-teil > .modal-actions { position: sticky; bottom: 0; z-index: 3; margin-top: auto; padding-top: 10px; background: #fff; }
+.stapel-pruefen > .stapel-teil[data-stapel-schritt="trennen"] { overflow: hidden; }
+.stapel-pruefen [data-stapel-schritt="trennen"] > .pdf-leser { flex: 1 1 auto; height: auto; min-height: 180px; }
+.stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-unterzeile, .stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-art { margin: 4px 0; }
+@media (max-width: 480px) {
+  .modal-backdrop:has(> .stapel-pruefen) { padding: 4px; }
+  .stapel-pruefen { padding: 10px; max-height: calc(100dvh - 8px); }
+  .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 8px); }
+  .stapel-pruefen .stapel-schritte { margin: 6px 0 2px; }
+  .stapel-pruefen > .stapel-teil > .modal-actions { margin-top: 6px; padding-top: 6px; gap: 6px; }
+  .stapel-pruefen > .stapel-teil > .modal-actions .button { min-height: 34px; padding: 5px 9px; font-size: .84rem; }
+}
 .stapel-pruefen h2 { margin: 0; }
 .stapel-schritte { list-style: none; display: flex; gap: 6px; margin: 12px 0 4px; padding: 0; min-width: 0; }
 .stapel-schritte li { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--canvas); color: var(--muted); font-size: .88rem; }
