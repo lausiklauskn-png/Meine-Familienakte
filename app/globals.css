@@ -1854,11 +1854,17 @@ input.af-feld, textarea.af-feld { width: auto; min-height: 0; resize: none; }
 /* Klaus 10.12.2026: Datei-Organizer als Vollbild-Werkzeug (wie in der Privaten Akte) – eine flache Zeile oben, darunter nur der Organizer. */
 .organizer-vollbild .organizer-rahmen { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: #fff; }
 .pro-verbund-kopf.organizer-kopf { justify-content: flex-start; gap: 10px; padding: 3px 10px; min-height: 0; background: var(--brand-soft, #eef5fb); }
-.organizer-kopf h2 { margin: 0; font-size: 15px; display: flex; align-items: baseline; gap: 2px 10px; min-width: 0; white-space: nowrap; }
+.organizer-kopf h2 { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: baseline; gap: 2px 10px; min-width: 0; white-space: nowrap; }
 .organizer-kopf h2 small { margin: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .organizer-meldung { flex: 1; min-width: 0; font-size: 12px; padding: 2px 8px; border-radius: 8px; background: #e3f6ea; color: #0f5f3a; border: 1px solid #9fd8b5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .organizer-meldung.schlecht { background: #fde8e8; color: #8f252b; border-color: #f0b4b4; }
-.organizer-kopf .organizer-zurueck { margin-left: auto; flex: none; }
+.organizer-kopf .organizer-glocke { margin-left: auto; flex: none; display: flex; }
+.organizer-kopf .organizer-glocke .icon-button { width: var(--knopf-hoehe); height: var(--knopf-hoehe); min-height: 0; }
+.organizer-kopf .organizer-zurueck { flex: none; }
+.organizer-kopf .organizer-meldung ~ .organizer-glocke { margin-left: 0; }
+/* Die Akte unter dem Organizer ist weg (HS2: kein FA-Kopf, kein Menü, keine Suche, kein Pfad sichtbar) – nur ihre Fenster dürfen darüber. */
+html.organizer-offen #root { visibility: hidden; }
+html.organizer-offen #root .modal-backdrop { visibility: visible; z-index: 95; }
 @media (max-width: 520px) { .organizer-kopf h2 small { display: none; } }
 /* Stapel direkt übernehmen (2026-11-01): schlanke Liste, große Vorschau erst beim Antippen, „Einordnen“ rechts oben. */
 .fa-stapel { display: flex; flex-direction: column; gap: 12px; }
