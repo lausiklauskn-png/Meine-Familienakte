@@ -1,4 +1,5 @@
 import { demoActive } from "../lib/demo-workspace.ts";
+import { tresorOrdnerGueltig } from "../lib/tresor-ordner.ts";
 import type { ProApp, ProUebergabe } from "./pro-uebergabe";
 export type ProTresorZustand = { status: "getrennt" | "offen" | "gesperrt" | "nicht_erreichbar"; id?: string; ort?: string; code?: string; uebergaben?: boolean; angelegt?: boolean };
 interface ProTresorPlugin {
@@ -110,8 +111,9 @@ async function alsBase64(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-/** kurzfassung: Text fürs gemeinsame Inhaltsverzeichnis (lib/tresor-kurzfassung.ts), höchstens 1000 Zeichen; leer = nur der Dateiname. */
-export async function proOriginalSpeichern(vaultId: string, file: File, checksum: string, datum = 0, dokumentId?: string, kurzfassung = ""): Promise<string> {
+/** kurzfassung: Text fürs gemeinsame Inhaltsverzeichnis (lib/tresor-kurzfassung.ts), höchstens 1000 Zeichen; leer = nur der Dateiname.
+ *  ordner (B11): Unterordner des Bereichs im Fach „Familienakte“ unter „Dokumente/“ (lib/tresor-ordner.ts); leer = wie bisher. */
+export async function proOriginalSpeichern(vaultId: string, file: File, checksum: string, datum = 0, dokumentId?: string, kurzfassung = "", ordner = ""): Promise<string> {
   if (file.size > MAX_BYTES) throw new Error("Die Datei ist größer als 20 MB.");
   if (!file.name || file.name.length > 255 || file.type.length > 200 || !/^[a-f0-9]{64}$/.test(checksum)) throw new Error("Name, Dateityp oder Prüfsumme der Quelldatei sind unzulässig.");
   const stand = await proTresor.zustand();
@@ -119,8 +121,9 @@ export async function proOriginalSpeichern(vaultId: string, file: File, checksum
   // Stabile Kennung auch dann, wenn das Aktenregister nach nativer Ablage nicht geschrieben werden konnte.
   const date = Number.isFinite(datum) ? Math.max(0, Math.trunc(datum)) : 0;
   if (dokumentId && !/^[a-z0-9-]{1,80}$/.test(dokumentId)) throw new Error("Die Dokumentkennung ist unzulässig.");
+  if (!tresorOrdnerGueltig(ordner)) ordner = "";   // ein unbrauchbarer Name legt wie bisher ab, statt die Ablage zu verhindern
   const r = await plugin().speichern({ vaultId, documentId: dokumentId || `d-${checksum}`, name: file.name,
-    mime: file.type || "application/octet-stream", date, data: await alsBase64(file), ...(kurzfassung ? { auszug: kurzfassung.slice(0, 1000) } : {}) });
+    mime: file.type || "application/octet-stream", date, data: await alsBase64(file), ...(kurzfassung ? { auszug: kurzfassung.slice(0, 1000) } : {}), ...(ordner ? { ordner } : {}) });
   if (r.vaultId !== vaultId || r.size !== file.size || r.sha256 !== checksum || !/^[a-z0-9-]{1,80}$/.test(r.entryId))
     throw new Error("Der Pro-Tresor hat die Originaldatei nicht passend bestätigt. Die Quelle bleibt erhalten.");
   const u = new URL(`pro-tresor://${vaultId}/${r.entryId}`);
