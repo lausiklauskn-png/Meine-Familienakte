@@ -1,0 +1,19 @@
+{
+  "version": "2.28.115",
+  "source": "9039984",
+  "recordedUtc": "2026-12-10T18:25:00Z",
+  "freigabe": "Plan 2.28.115 (Blöcke A–H) von der Hauptsitzung freigegeben; veröffentlicht von der Hauptsitzung HS2 (Android, Windows), Nachweis eingetragen von Bausitzung L. Marktplatz/PWA auf Klaus' Wunsch vorerst ausgelassen.",
+  "inhalt": "Bausitzung L, #350 (A+B), #351 (C, C2, F, Fund „rohe PDF-Bytes an die KI“), #352 (D, E, G, H, Fassung): Stapel prüfen › Einordnen mit Vorschau, „Ansehen“, „Stimmt“ als Umschalter, „Alle bestätigen/zurücknehmen“, „✦ Mit KI einordnen“ (lib/ki-einordnen.ts); Absender ohne Telefon-/Bank-/Fußzeilen, keine Frist > 10 Jahre; „Später weitermachen“ und „Angefangene Stapel“ (lib/stapel-kern/stand.ts, IndexedDB FamilienakteStapelStand1); Ablage „Nur lesbare Kopien“; Scan-Ordner-Weg (Kopie bringt ihre Angaben mit, „Teilen“); Eingang „✦ Mit KI besser benennen“; weniger unsichere Wörter (lib/stapel-kern/unsicher.ts: Fehlalarme 28,7 % → 9,0 %, Treffer 85,0 % → 86,4 %, Ziffern ab 80 %, O/0 · T/1 · „VV“/W berichtigt); Tresor & Backup ohne Widersprüche, „Pro-Tresor gesperrt“ springt zum Entsperren-Knopf; Pseudo-Fenster: gescanntes PDF nie als Datei-Bytes an die KI, „Kopiert“ am Knopf; Maske verdeckt „Familie Vorname Nachname“; Eingangsschilder nicht mehr übereinander (Handy: Text nicht mehr 0 px breit). Nicht grundlegend (kein Fähnchen).",
+  "releases": [
+    { "tag": "android-v2.28.115", "run": 48599578162, "attempt": 3, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Versuch 1: GitHub HTTP 500 bei „Release anlegen“, Versuch 2: Maven 429; nichts halb veröffentlicht (laut Hauptsitzung). Release als prerelease." },
+    { "tag": "windows-v2.28.115", "run": 48609277950, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.115.apk", "bytes": 116230387, "sha256": "540aaf2c25ab55974f0e12774012152a75090fbb4d641ffecc3010c6192df7df", "quelle": "Release-Asset (GitHub-Digest) = Angabe der Hauptsitzung; auf family-projekt.de im Lauf von außen geprüft (curl|sha256sum)" },
+    { "name": "Familienakte-Einzeldatei-2.28.115.html", "bytes": 6295655, "sha256": "cca193531f5621f3635f917567272992ea59a1ade917a7f90694ed64a2bc058f", "quelle": "Release-Asset (GitHub-Digest)" },
+    { "name": "Familienakte-Windows-2.28.115-x64-setup.exe", "bytes": 112830965, "sha256": "b69bd0a4fab4b3458d9bb05ee9230476d45faeafb373dca4787a3c774cc1e610", "quelle": "Release-Asset (GitHub-Digest) = Angabe der Hauptsitzung; Server-Job „Auf family-projekt.de hochladen und von außen prüfen“ OK" },
+    { "name": "latest.json (windows)", "bytes": 568, "sha256": "77ed4c7290042f9b91dcc6d0add3e5fe7d58039d1eef8ef18658b0dc158b7419", "quelle": "Release-Asset (GitHub-Digest)" }
+  ],
+  "ci": "#350, #351 auf f5c7bcb und #352 auf 1701d16: pruefung, windows, android, abgleich, webview, Produktproben 31/35 grün (product 31 einmal Maven 429, Neustart).",
+  "geraet": "nicht am Gerät geprüft"
+}
