@@ -197,7 +197,7 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.ok(!("ids" in ein) && !("karten" in ein) && !("sicherIds" in ein), "alte Felder aufgeräumt");
   assert.deepEqual(st.standLesen(ein), ein, "Fassung 2 bleibt, wie sie ist");
   assert.equal(st.standLesen({ ...ein, fassung: st.STAND_FASSUNG + 1 }), null, "neuere Fassung: nicht anfassen");
-  { const { zusammen: _z, ...f2 } = ein; const v2 = { ...f2, fassung: 2 }; const v3 = st.standLesen(v2);
+  { const f2 = { ...ein }; delete f2.zusammen; const v2 = { ...f2, fassung: 2 }; const v3 = st.standLesen(v2);
     assert.ok(v3.fassung === 3 && v3.zusammen.eintraege.length === 0 && v3.briefe.join() === ein.briefe.join(), "Fassung 2 → 3: Container leer, sonst gleich"); }
   assert.deepEqual(ein.zusammen, { eintraege: [], entnommen: {} }, "alter Stand: leerer Container");
   assert.equal(st.standLesen(null), null); assert.equal(st.standLesen({ id: 1 }), null);
