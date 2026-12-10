@@ -40,7 +40,7 @@ try {
     await page.locator("[data-ablegen-auswahl]").waitFor({ timeout: 3000 });
     const wahl = await page.locator("[data-ablegen-auswahl] [data-ablegen]").evaluateAll((l) => l.map((e) => e.getAttribute("data-ablegen")));
     await page.keyboard.press("Escape");
-    return soll(wahl.join() === "foto,dateien,ordner", wahl);
+    return soll(wahl.join() === "foto,dateien,ordner,organizer", wahl); // B3: Datei-Organizer als vierter Weg
   });
   await step("„Überspringen“ markiert den Schritt und bleibt nach Neuladen", async () => {
     const id = "erinnerung";
