@@ -22,7 +22,7 @@ try {
         const melde = (d) => window.dispatchEvent(new CustomEvent("familienakte:vorgang", { detail: d }));
         melde({ id: "probe-sicherung", name: "Sicherung", n: 12, gesamt: 40, text: "Dateien geprüft" });
         melde({ id: "probe-eingang", name: "Eingang lesen" });
-        const f = document.createElement("iframe"); f.srcdoc = "<script>parent.postMessage({ typ: 'fa-vorgang', id: 'organizer', name: 'Organizer sortiert', n: 3, gesamt: 9 }, '*')<\/script>";
+        const f = document.createElement("iframe"); f.srcdoc = "<script>parent.postMessage({ typ: 'fa-vorgang', id: 'organizer', name: 'Organizer sortiert', n: 3, gesamt: 9 }, '*')</scr" + "ipt>";
         f.setAttribute("data-probe-rahmen", ""); document.body.appendChild(f);
       });
       await page.waitForFunction(() => document.querySelectorAll("[data-hintergrund-zeilen] [role=progressbar]").length === 3, null, { timeout: 5000 }).catch(() => {});
