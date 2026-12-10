@@ -78,6 +78,15 @@ public final class ProTresorAdapterProbe {
                 pruefe(e.id.equals(doppelt.id) && p.dokumente().size() == 1, "Wiederholung erzeugt Duplikat");
                 Eintrag fassung = p.ablegen("dokument-1", "Original.txt", "text/plain", 2, quelle(new byte[] {7, 8}));
                 pruefe(!fassung.id.equals(e.id) && Arrays.equals(original, p.lesen(e.id)), "Neue Fassung ersetzt Original");
+                // B11: Unterordner je Bereich – liegt dort, ist über die Kennung lesbar, Wiederholung ohne Duplikat
+                Eintrag auto = p.ablegen("dokument-auto", "Fahrzeugschein.pdf", "application/pdf", 3, quelle(original), "", "Fahrzeuge/Auto");
+                pruefe(auto.verweis.startsWith("Dokumente/Fahrzeuge/Auto/dokument-auto/") && Files.exists(kopie.resolve(Fach.FAMILIENAKTE.ordner).resolve(auto.verweis)), "Unterordner je Bereich: " + auto.verweis);
+                pruefe(Arrays.equals(original, p.lesen(auto.id)), "Unterordner: Originalbytes");
+                pruefe(auto.id.equals(p.ablegen("dokument-auto", "Fahrzeugschein.pdf", "application/pdf", 3, quelle(original), "", "Fahrzeuge/Auto").id), "Unterordner: Wiederholung erzeugt Duplikat");
+                Eintrag gesund = p.ablegen("dokument-g", "Befund.pdf", "application/pdf", 3, quelle(original), "", "Gesundheit und Pflege");
+                pruefe(gesund.verweis.startsWith("Dokumente/Gesundheit und Pflege/dokument-g/"), "Unterordner mit Leerzeichen: " + gesund.verweis);
+                for (String boese : List.of("../fremd", "a/b/c", ".versteckt", "a:b", "/a", "a/", "Fahrzeuge/../x"))
+                    fehler("FA_DOKUMENT_ORDNER_UNGUELTIG", () -> p.ablegen("dokument-x", "X", "text/plain", 3, quelle(original), "", boese));
                 Map<String, String> vorGrenze = bestand(kopie);
                 fehler("FA_DOKUMENT_ZU_GROSS", () -> p.ablegen("gross", "Gross.bin", "application/octet-stream", 3,
                     new ByteArrayInputStream(new byte[ProTresorAdapter.MAX_BYTES + 1])));
