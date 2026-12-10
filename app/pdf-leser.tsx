@@ -141,7 +141,10 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
     zuSeite(t.seite, el.clientHeight * r.y / 100 - (band.current?.clientHeight || 0) * 0.3);
     const b = band.current; if (b && el.clientWidth > b.clientWidth) b.scrollLeft = Math.max(0, el.clientWidth * r.x / 100 - b.clientWidth * 0.3);
   }, [treffer, seiten, drehung, zuSeite]);
-  useEffect(() => { if (treffer.length) zeigeTreffer(aktiv); }, [aktiv, treffer]);  
+  // Nur bei neuem Suchwort oder „nächster/voriger“ springen – nicht bei jeder Änderung der Seiten (Klaus 10.12.2026: nach dem Bestätigen eines
+  // unsicheren Worts sprang die Ansicht bei aktiver Suche zurück zum ersten Treffer, z. B. Seite 1).
+  const zeigeTrefferRef = useRef(zeigeTreffer); zeigeTrefferRef.current = zeigeTreffer;
+  useEffect(() => { if (treffer.length) zeigeTrefferRef.current(aktiv); }, [aktiv, wort]); // eslint-disable-line react-hooks/exhaustive-deps  
   const naechster = (r: 1 | -1) => treffer.length && setAktiv((a) => (a + r + treffer.length) % treffer.length);
 
   // Zoom: + / −, Breite, Doppeltipp, Spreizen (zwei Finger)

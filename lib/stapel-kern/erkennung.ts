@@ -179,7 +179,7 @@ export function wortKorrigieren(z: Zeile, s: number, l: number, neu: string | nu
   const rest = (z.unsicher || []).filter((u) => u.s !== s);
   if (neu === null || neu === z.text.slice(s, s + l)) return { ...z, unsicher: rest.length ? rest : undefined };
   const d = neu.length - l;
-  const verschoben = rest.map((u) => u.s > s ? { s: u.s + d, l: u.l } : u);
+  const verschoben = rest.map((u) => u.s > s ? { ...u, s: u.s + d } : u); // Wort-Box (b) bleibt
   return { ...z, text: z.text.slice(0, s) + neu + z.text.slice(s + l), unsicher: verschoben.length ? verschoben : undefined };
 }
 /** Zahl der unsicheren Wörter auf allen Seiten. */
