@@ -362,7 +362,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     try { if (await an.stand.merken(standJetzt())) onClose(); else setHinweis("Konnte nicht gemerkt werden (Speicher des Browsers voll oder gesperrt)."); }
     finally { setArbeit(""); }
   };
-  const SpaeterKnopf = () => <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void spaeter()} title={an.texte.spaeter} data-stapel-spaeter><span className="stapel-lang">Später weitermachen</span><span className="stapel-kurz">Später</span></button>;
+  const SpaeterKnopf = () => <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void spaeter()} title={an.texte.spaeter} data-stapel-spaeter><span className="stapel-lang">Später weitermachen</span><span className="stapel-kurz">Später weiter</span></button>;
   // fertig abgelegt: der angefangene Stapel ist erledigt
   useEffect(() => { if (ergebnis || uebergeben !== null) void an.stand.vergessen(standId); }, [ergebnis, uebergeben, standId, an.stand]);
 
