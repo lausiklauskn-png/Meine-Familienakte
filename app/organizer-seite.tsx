@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
+import { NotizKnopf } from "./notiz-knopf";
 import { ORGANIZER_RAHMEN_MAX, organizerRahmenAntwort, organizerRahmenPlan } from "../lib/organizer-rahmen";
 import { ORGANIZER_INDEX } from "../lib/organizer-uebernahme";
 
@@ -14,7 +15,9 @@ export type OrganizerUebergabe = { dateien: File[]; index: File | null };
 /** dateien (B5): gerade gezogene Blätter aus „Ablegen › Fotografieren › Mehrere Seiten“ – gehen in den Organizer wie hineingezogen. */
 /** Klaus 10.12.2026 (Tablet, Vergleich mit der Privaten Akte): der Organizer ist ein Werkzeug im Vollbild – oben nur eine flache Zeile
  *  „Datei-Organizer · ‹ Akte“, keine Kopfleiste, kein Menü, keine Suche, kein Pfad, kein Seitentitel der Akte darüber. „‹ Akte“ (auch Esc
- *  und das Zurück des Geräts) führt dorthin zurück, wo man herkam; die Arbeit im Organizer bleibt in seinem Speicher. */
+ *  und das Zurück des Geräts) führt zur Startseite der Akte (HS2 10.12.); die Arbeit im Organizer bleibt in seinem Speicher. Hülle wie in der
+ *  Privaten Akte (app.js `fRahmen`: Name + Unterzeile, Meldung, Glocke, „‹ Akte“); die Akte darunter ist unsichtbar (`organizer-offen`),
+ *  nur ihre Fenster (z. B. die Glocke „Erinnerung“) dürfen darüber. */
 export function OrganizerSeite({ onZurueck, onUebergabe, dateien = null, onDateienGenommen }: { onZurueck: () => void; onUebergabe: (u: OrganizerUebergabe) => Promise<boolean>; dateien?: File[] | null; onDateienGenommen?: () => void }) {
   const rahmen = useRef<HTMLIFrameElement>(null);
   const uebergabe = useRef(onUebergabe); uebergabe.current = onUebergabe;
@@ -57,13 +60,15 @@ export function OrganizerSeite({ onZurueck, onUebergabe, dateien = null, onDatei
     window.addEventListener("keydown", taste);
     window.addEventListener("familienakte:zurueck", geraet);
     const vorher = document.body.style.overflow; document.body.style.overflow = "hidden";
+    document.documentElement.classList.add("organizer-offen");
     knopf.current?.focus();
-    return () => { window.removeEventListener("keydown", taste); window.removeEventListener("familienakte:zurueck", geraet); document.body.style.overflow = vorher; };
+    return () => { window.removeEventListener("keydown", taste); window.removeEventListener("familienakte:zurueck", geraet); document.body.style.overflow = vorher; document.documentElement.classList.remove("organizer-offen"); };
   }, []);
   return createPortal(<div className="pro-verbund-rahmen organizer-vollbild" data-organizer-seite={bereit ? "bereit" : "laedt"} role="dialog" aria-modal="true" aria-label="Datei-Organizer">
     <div className="pro-verbund-kopf organizer-kopf" data-organizer-kopf>
       <h2>Datei-Organizer<small>Dateien sortieren, dann an die Akte übergeben</small></h2>
       {meldung && <span className={`organizer-meldung${meldung.ok ? "" : " schlecht"}`} role="status" aria-live="polite" title={meldung.text} data-organizer-meldung>{meldung.text}</span>}
+      <span className="organizer-glocke"><NotizKnopf/></span>
       <button ref={knopf} type="button" className="button secondary klein organizer-zurueck" onClick={() => zurueck.current()} aria-label="Datei-Organizer schließen, zurück zur Familienakte" data-organizer-zurueck><ChevronLeft size={16}/> Akte</button>
     </div>
     <iframe ref={rahmen} className="organizer-rahmen" src={ORGANIZER_ADRESSE} title="Datei-Organizer" data-organizer-rahmen/>

@@ -3,3 +3,14 @@
    Ausgeblendet: Discovery (die Akte hat ihre eigene, Fernrohr im Kopf; die Filme liegen nicht im Klon) und „Aktualisieren“
    (neue Fassungen kommen mit der Akte). */
 [data-discovery-knopf], [data-aktualisieren] { display: none !important; }
+/* HS2 10.12.2026 (Klaus: „zweimal Ordner“): der Reiter oben sagt schon, wo man ist – die große Überschrift der Seite fällt weg.
+   Die Reiterleiste beginnt links, damit am Handy jeder Reiter durch Wischen erreichbar ist (zentriert wären die linken abgeschnitten). */
+.site-main > .page-title, .site-main .page-title:first-child { display: none !important; }
+.main-navigation { justify-content: flex-start !important; }
+/* Handy (HS2: Ablage-Fläche beginnt oberhalb von 25 % der Höhe bei 360×740): weniger Luft über der ersten Karte, Kartenüberschrift einzeilig. */
+@media (max-width: 600px) {
+  .site-main { padding-top: 8px !important; }
+  .site-main > .card:first-of-type, .site-main > :not(.page-title) ~ .card:first-of-type { margin-top: 0; }
+  .card { padding: 12px !important; }
+  .card h2 { font-size: 1rem !important; }
+}
