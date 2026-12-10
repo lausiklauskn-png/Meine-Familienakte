@@ -4154,3 +4154,12 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .besser-benennen-liste li > div { display: grid; gap: 2px; min-width: 0; }
 .besser-benennen-alt { color: var(--muted, #667); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; }
 .besser-benennen-liste input[data-benennen-neu] { width: 100%; min-width: 0; }
+
+/* 2.28.115 Block D: „Angefangene Stapel“ oben im Eingang – je Stapel eine Zeile (Name …, Stand klein darunter), Knöpfe rechts */
+.angefangene-stapel { padding: 12px 16px; }
+.angefangen-liste { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.angefangen-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.angefangen-text { display: grid; min-width: 0; }
+.angefangen-text strong, .angefangen-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.angefangen-text small { color: var(--muted); }
+.stapel-ablage { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin: 8px 0 2px; }

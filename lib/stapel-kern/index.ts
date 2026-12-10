@@ -18,6 +18,7 @@ import type { BriefAngaben } from "../briefkopf-titel.ts";
 
 export * from "./erkennung.ts";
 export * from "./lesbar.ts";
+export * from "./stand.ts";
 
 // ---------- Werkzeuge, die der Aufrufer mitgibt ----------
 type PdfSeite = {

@@ -200,6 +200,8 @@ import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_
 import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 // Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
+import { standeAlle, standHolen, standVergessen, STAND_EREIGNIS, type AkteStand } from "./stapel-stand";
+import { standAufraeumen, standZeile } from "../lib/stapel-kern/stand.ts";
 const StapelPruefen = lazy(() => import("./stapel-pruefen").then((m) => ({ default: m.StapelPruefen })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
 import { benennenVorschlag, type BenennenVorschlag } from "../lib/ki-einordnen";
@@ -1250,6 +1252,19 @@ function HealthPortalContent() {
   sammelAblegenRef.current = sammelAblegen;
   // ---------- Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): nur Anschluss an die vorhandenen Wege des Eingangs ----------
   const [stapelPruefenAuf, setStapelPruefenAuf] = useState(false);
+  // 2.28.115 Block D: angefangene Stapel (IndexedDB, über einen Neustart) – Liste im Eingang, „Weitermachen“ öffnet das Werkzeug mit dem Stand
+  const [angefangen, setAngefangen] = useState<AkteStand[]>([]);
+  const [stapelFortsetzen, setStapelFortsetzen] = useState<AkteStand | null>(null);
+  const offeneEingaenge = useMemo(() => centralIntakeQueue.filter((i) => i.status !== "Übernommen" && i.status !== "Nicht übernommen").map((i) => i.id).join("|"), [centralIntakeQueue]);
+  useEffect(() => {
+    let aus = false; const laden = () => { void standeAlle(new Set(offeneEingaenge.split("|").filter(Boolean))).then((l) => { if (!aus) setAngefangen(l); }).catch(() => undefined); };
+    laden(); window.addEventListener(STAND_EREIGNIS, laden); return () => { aus = true; window.removeEventListener(STAND_EREIGNIS, laden); };
+  }, [offeneEingaenge]);
+  const stapelWeiter = async (id: string) => {
+    const roh = await standHolen(id); const s = roh ? standAufraeumen(roh, new Set(offeneEingaenge.split("|").filter(Boolean))) : null;
+    if (!s) { setNotice({ kind: "info", text: "Dieser Stapel ist nicht mehr offen – die Briefe sind schon abgelegt oder nicht mehr im Eingang." }); if (roh) void standVergessen(id); return; }
+    setStapelFortsetzen(s); setStapelPruefenAuf(true);
+  };
   // Klaus 10.12.2026: ist der Stapel fertig und das Werkzeug zu, steht oben auf jeder Seite „✓ n Briefe bereit – Jetzt prüfen“, bis er geöffnet ist.
   const [stapelBereit, setStapelBereit] = useState<number | null>(() => { const j = hintergrundStand(); return j && !j.laeuft && j.briefe > 0 ? j.briefe : null; });
   useEffect(() => hintergrundHoeren((j) => setStapelBereit(j && !j.laeuft && j.briefe > 0 ? j.briefe : null)), []);
@@ -2315,15 +2330,17 @@ function HealthPortalContent() {
           onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
           onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
-          onStapelPruefen={() => setStapelPruefenAuf(true)} onStapelZurueck={(id) => void stapelZurueckholen(id)}
+          onStapelPruefen={() => { setStapelFortsetzen(null); setStapelPruefenAuf(true); }} onStapelZurueck={(id) => void stapelZurueckholen(id)}
+          angefangen={angefangen.map((a) => ({ id: a.id, ...standZeile(a) }))} onWeitermachen={(id) => void stapelWeiter(id)} onVerwerfen={(id) => void standVergessen(id)}
           onGo={(id, targetId) => go(id, targetId)}
-        /></Suspense>{stapelPruefenAuf && <Suspense fallback={null}><StapelPruefen queue={centralIntakeQueue} records={familyRecords} bereit={!!vaultHandle} profil={maskeProfil}
+        /></Suspense>{stapelPruefenAuf && <Suspense fallback={null}><StapelPruefen key={stapelFortsetzen?.id || "neu"} fortsetzen={stapelFortsetzen} queue={centralIntakeQueue} records={familyRecords} bereit={!!vaultHandle} profil={maskeProfil}
+          nurKopieErledigt={async (ids) => { await setCentralIntakeQueue((current) => current.map((item) => ids.includes(item.id) ? { ...item, status: "Nicht übernommen", selected: false, uebergabeHinweis: "Nur als lesbare Kopie gespeichert – nicht in der Akte." } : item)); }}
           dateiVon={(id) => { const q = centralIntakeQueue.find((i) => i.id === id); return q ? eingangDatei(q) : Promise.reject(new Error("Der Eingang ist nicht mehr da.")); }}
           textVon={stapelText} einreihen={stapelEinreihen}
           ablegen={async (ids, vorgaben, fortschritt) => { const r = await sammelAblegen(ids, [], fortschritt, undefined, vorgaben); return { docIds: r.docIds, fehler: r.fehler }; }}
           fristen={stapelTermine}
           onDokument={(docId) => { setStapelPruefenAuf(false); go("documents", docId); }} onFristen={() => { setStapelPruefenAuf(false); go("reminders"); }}
-          onClose={() => setStapelPruefenAuf(false)}/></Suspense>}{benennenIds && <Suspense fallback={null}><KiSortierenEingang
+          onClose={() => { setStapelPruefenAuf(false); setStapelFortsetzen(null); }}/></Suspense>}{benennenIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint }))}
           profil={maskeProfil} onVorschlaege={() => undefined} onClose={() => setBenennenIds(null)}
           onEinordnen={(m) => {

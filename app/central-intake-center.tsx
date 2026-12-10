@@ -66,7 +66,7 @@ export function CentralIntakeCenter({
   onSammelAblegen,
   onLoeschen, akte = [], onAnsehen, onBeideBehalten,
   onKi,
-  onKiSortieren, onBesserBenennen,
+  onKiSortieren, onBesserBenennen, angefangen = [], onWeitermachen, onVerwerfen,
   grenzeBytes = Infinity,
   onGo,
   bestand = null, onNeuAblegen, onUebernommeneWeg, onStapelPruefen, onStapelZurueck,
@@ -103,6 +103,11 @@ export function CentralIntakeCenter({
   onKiSortieren?: (ids: string[]) => void;
   /** 2.28.115 C2: übernommene Briefe mit nichtssagendem Titel pseudonymisiert an die KI, zurück kommt „Absender – Art – Datum“ zum Bestätigen. */
   onBesserBenennen?: (ids: string[]) => void;
+  /** 2.28.115 Block D: angefangene Stapel („Später weitermachen“), bleiben über einen Neustart. */
+  angefangen?: Array<{ id: string; titel: string; stand: string }>;
+  onWeitermachen?: (id: string) => void;
+  /** Nur den gemerkten Stand verwerfen – Briefe im Eingang bleiben. */
+  onVerwerfen?: (id: string) => void;
   /** Sichere Dateigröße dieses Geräts; darüber nur einzeln (Verkleinern). */
   grenzeBytes?: number;
   onGo: (id: "help" | "documents" | "security" | "reminders", targetId?: string) => void;
@@ -179,6 +184,15 @@ export function CentralIntakeCenter({
       <span className="page-title-copy"><span className="eyebrow dark">Gemeinsame Verarbeitung</span><h1>Eingang</h1><p>Neue Unterlagen einfach hineinziehen, prüfen, verstehen und kontrolliert der Familienakte zuordnen.</p></span>
       <span className="page-title-rechts"><KlappLeiste seite="eingang" vorgabeZu={EINGANG_ZU}/></span>
     </section>
+
+    {angefangen.length > 0 && onWeitermachen && <section className="card angefangene-stapel" aria-labelledby="angefangen-titel" data-angefangene-stapel={angefangen.length}>
+      <div className="card-heading"><span className="ui-heading-help"><h2 id="angefangen-titel">Angefangene Stapel</h2><InfoPopover label="Angefangene Stapel erklären" text="Mit „Später weitermachen“ in „Stapel prüfen“ gemerkt – auch nach einem Neustart. „Weitermachen“ öffnet den Stapel dort, wo du aufgehört hast. „Verwerfen“ löscht nur den gemerkten Stand; Briefe, die schon im Eingang stehen, bleiben."/></span></div>
+      <ul className="angefangen-liste">{angefangen.map((a) => <li key={a.id} data-angefangen={a.id}>
+        <span className="angefangen-text"><strong title={a.titel}>{a.titel}</strong><small>{a.stand}</small></span>
+        <button type="button" className="button primary klein" onClick={() => onWeitermachen(a.id)} data-angefangen-weiter>Weitermachen</button>
+        {onVerwerfen && <button type="button" className="text-link" onClick={() => onVerwerfen(a.id)} data-angefangen-verwerfen>Verwerfen</button>}
+      </li>)}</ul>
+    </section>}
 
     <section className="card central-intake" data-klapp="neu" aria-labelledby="central-intake-drop-title">
       <div className="card-heading"><div><span className="ui-heading-help"><h2 id="central-intake-drop-title">Neue Unterlagen erfassen</h2><InfoPopover label="Neue Unterlagen erfassen erklären" text={UI_HELP["Neue Unterlagen erfassen"]}/></span></div><button className="text-link" onClick={() => onGo("help")}>Hilfe <ChevronRight size={16}/></button></div>

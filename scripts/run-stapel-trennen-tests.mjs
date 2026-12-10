@@ -149,6 +149,23 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   gruen("Drehen geht mit in die Ablage (90°/270° im Teil), Original unverändert; Gegenprobe ohne Drehung bleibt 0°");
 }
 {
+  // 2.28.115 Block D: angefangene Stapel – Zeile für die Karte, Aufräumen nur zum Anzeigen (beim Start ist der Eingang evtl. leer), Ablauf nach 60 Tagen.
+  const st = await import("../lib/stapel-kern/stand.ts");
+  const jetzt = new Date("2026-12-10T12:00:00Z");
+  const basis = { id: "s1", angelegt: jetzt.toISOString(), geaendert: jetzt.toISOString(), quellen: [{ key: "a", name: "Post Montag.pdf" }, { key: "b", name: "Post Dienstag.pdf" }], k: 1, plaene: [], ids: [], karten: {}, sicherIds: [], herkunft: {} };
+  assert.deepEqual(st.standZeile({ ...basis, schritt: 1 }), { titel: "Post Montag +1", stand: "2 Trennen · Stapel 2 von 2" });
+  const k = (stimmt) => ({ titel: "t", bereich: "b", datum: null, absender: "", stimmt, geladen: true, termine: {} });
+  const ein = { ...basis, schritt: 2, ids: ["x", "y", "z"], karten: { x: k(true), y: k(false), z: k(true) }, sicherIds: ["x", "z"], herkunft: { x: { zeilen: [], scan: 1, seiten: [0] }, y: { zeilen: [], scan: 1, seiten: [1] }, z: { zeilen: [], scan: 1, seiten: [2] } } };
+  assert.equal(st.standZeile(ein).stand, "3 Einordnen · 3 Briefe, 2 bestätigt");
+  const teil = st.standAufraeumen(ein, new Set(["x", "y"]));
+  assert.ok(teil && teil.ids.join() === "x,y" && !("z" in teil.karten) && !("z" in teil.herkunft) && teil.sicherIds.join() === "x", "abgelegter Brief z fällt heraus");
+  assert.equal(st.standAufraeumen(ein, new Set()), null, "Eingang (noch) leer → nicht zeigen");
+  assert.ok(st.standAufraeumen({ ...basis, schritt: 1 }, new Set()) !== null, "Trennen hängt nicht am Eingang");
+  assert.ok(!st.standAbgelaufen({ geaendert: "2026-10-15T12:00:00Z" }, jetzt) && st.standAbgelaufen({ geaendert: "2026-10-01T12:00:00Z" }, jetzt), "60 Tage");
+  assert.deepEqual(st.standeOrdnen([{ ...ein, id: "alt", geaendert: "2026-12-01T00:00:00Z" }, { ...ein, id: "neu", geaendert: "2026-12-09T00:00:00Z" }]).map((x) => x.id), ["neu", "alt"]);
+  gruen("Angefangene Stapel: Zeile „2 Trennen · Stapel 2 von 2“ / „3 Einordnen · 3 Briefe, 2 bestätigt“, Abgelegtes fällt heraus, leerer Eingang löscht nichts, Ablauf 60 Tage");
+}
+{
   // 2.28.115 C/C2: nichtssagender Titel, Titel aus der KI-Einordnung, neuer Name einer schon geschriebenen Kopie.
   const kern = await import("../lib/stapel-kern/index.ts");
   for (const t of ["", "20261209 1449", "20261209_1449 Brief 1 von 3", "Post KI – Brief 2 von 5", "Scan 12", "IMG_0042"]) assert.ok(kern.titelSchlecht(t), `schlecht: „${t}“`);
