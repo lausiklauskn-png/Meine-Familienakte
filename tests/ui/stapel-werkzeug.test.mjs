@@ -60,7 +60,7 @@ const ueberlauf = (page) => page.evaluate(() => {
 const knoepfe = (page, handy) => page.evaluate((handy) => {
   const f = []; const dlg = document.querySelector(".stapel-pruefen").getBoundingClientRect();
   const alle = [...document.querySelectorAll(".stapel-pruefen .button")].filter((b) => b.getBoundingClientRect().width);
-  for (const b of alle) { const r = b.getBoundingClientRect(); if (handy && r.height > 38) f.push(`„${b.innerText.trim()}“ ${Math.round(r.height)} px hoch`); if (b.scrollWidth > b.clientWidth + 1) f.push(`„${b.innerText.trim()}“ abgeschnitten`); }
+  for (const b of alle) { const r = b.getBoundingClientRect(); if (r.height > (handy ? 34 : 38)) f.push(`„${b.innerText.trim()}“ ${Math.round(r.height)} px hoch`); if (b.scrollWidth > b.clientWidth + 1) f.push(`„${b.innerText.trim()}“ abgeschnitten`); }
   for (let i = 0; i < alle.length; i++) for (let j = i + 1; j < alle.length; j++) { const a = alle[i].getBoundingClientRect(), c = alle[j].getBoundingClientRect(); if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) f.push(`„${alle[i].innerText.trim()}“ überlappt „${alle[j].innerText.trim()}“`); }
   const fuss = [...document.querySelectorAll(".stapel-pruefen .modal-actions .button")].filter((b) => b.getBoundingClientRect().width);
   const reihen = new Set(fuss.map((b) => Math.round(b.getBoundingClientRect().top))).size; if (reihen > 2) f.push(`Fuß ${reihen} Reihen`);
@@ -69,7 +69,7 @@ const knoepfe = (page, handy) => page.evaluate((handy) => {
   return { funde: f, anteil };
 }, handy);
 
-for (const [breite, hoehe, name] of [[1280, 900, "1280"], [360, 780, "360"]]) {
+for (const [breite, hoehe, name] of [[1280, 800, "1280"], [360, 740, "360"]]) {
   const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe }, deviceScaleFactor: 1, locale: "de-DE", hasTouch: breite < 600 });
   const page = await ctx.newPage(); const fehler = collectErrors(page);
   await page.goto(url); await page.waitForSelector("[data-stapel-pruefen]");
@@ -126,12 +126,16 @@ for (const [breite, hoehe, name] of [[1280, 900, "1280"], [360, 780, "360"]]) {
     await dateienSetzen(page, pdfs);
     const funde = await ueberlauf(page); soll(!funde.length, funde);
     const kn = await knoepfe(page, breite < 600); soll(!kn.funde.length && (breite >= 600 || kn.anteil <= 25), kn);
+    // Gegenprobe alter Stand (vor dem gemeinsamen Knopfmaß): hohe, umbrechende Knöpfe mit langen Wörtern → rot
+    const alt = await page.addStyleTag({ content: ".stapel-pruefen .button { min-height: 46px !important; white-space: normal !important; } .stapel-pruefen .stapel-wahl-knoepfe { flex-direction: column !important; align-items: flex-start !important; } .stapel-pruefen .stapel-lang { display: inline !important; } .stapel-pruefen .stapel-kurz { display: none !important; }" });
+    const knAlt = await knoepfe(page, breite < 600); await alt.evaluate((e) => e.remove());
+    if (breite < 600) soll(knAlt.funde.length > 0 || knAlt.anteil > 25, { gegenprobe: knAlt });
     await page.screenshot({ path: path.join(BILDER, `waehlen-${name}.png`) });
     await page.click("[data-stapel-ohne-trennen]");
     await page.waitForSelector("[data-stapel-uebergeben]");
     const u = await page.evaluate(() => window.__uebergeben);
     soll(u.length === 2 && u.every((x) => !x.aufgeteilt && x.teile.length === 1 && x.teile[0].text === 0) && u.map((x) => x.teile[0].name).join("|") === pdfs.map((p) => p.name).sort((a, b) => a.localeCompare(b, "de")).join("|"), u); // nach Namen sortiert wie die Auswahl
-    return `2 Dateien ganz übergeben (Knöpfe im Schritt Wählen: ${kn.anteil} % der Fensterhöhe)`;
+    return `2 Dateien ganz übergeben (Knöpfe im Schritt Wählen: ${kn.anteil} % der Fensterhöhe${breite < 600 ? `; Gegenprobe alter Stand: ${knAlt.anteil} %, ${knAlt.funde[0] || ""}` : ""})`;
   });
 
   await step(`${name}: Gegenprobe – Anschluss ohne Namen zeigt „Anschluss unvollständig“`, async () => {
