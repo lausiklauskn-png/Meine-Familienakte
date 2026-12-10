@@ -2,17 +2,22 @@
 // `Familienakte/Dokumente/<Bereich>/<Kennung>/<uuid>.fpt` (vorher alles unter `Dokumente/<Kennung>/`). Die Dateien bleiben
 // verschlüsselt mit Zufallsnamen; gelesen wird weiter über die Eintragskennung, alte Ablagen bleiben, wo sie sind.
 // Fahrzeuge: „Fahrzeuge/Auto“ bzw. „Fahrzeuge/Motorrad“ nur, wenn die Unterlage mit einem Fahrzeug der Akte verknüpft ist (sicher
-// erkannt); sonst nur „Fahrzeuge“. Ohne Importe – dieselbe Regel prüft der native Adapter (ProTresorAdapter.ordnerPruefen).
+// erkannt); sonst nur „Fahrzeuge“. Ordnernamen im Klartext wie die Bereiche (Klaus 10.12.2026), Dateinamen bleiben unlesbar.
+// Ohne Importe – dieselbe Regel prüft der native Adapter (ProTresorAdapter.ordnerPruefen).
 
 export type FahrzeugArt = "Auto" | "Motorrad";
 const FAHRZEUG_BEREICHE = new Set(["Auto & Mobilität", "Motorrad", "Fahrzeuge"]);
-/** Erlaubt je Teil: Buchstaben (auch Umlaute), Ziffern, Leerzeichen, Bindestrich; höchstens zwei Teile zu je 60 Zeichen. */
-export const TRESOR_ORDNER_TEIL = /^[\p{L}\p{N}][\p{L}\p{N} -]{0,59}$/u;
+/** Ein Ordnerteil: Klartext wie der Bereich (Klaus 10.12.2026), nur was kein Dateisystem verträgt, ist ausgeschlossen –
+ *  `< > : " / \ | ? *`, Steuerzeichen, Punkt oder Leerzeichen am Anfang/Ende, Windows-Gerätenamen (CON, NUL, COM1 …); höchstens 60 Zeichen. */
+const VERBOTEN = /[<>:"/\\|?*\u0000-\u001f\u007f]/u;
+const GERAET = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+export const tresorOrdnerTeilGueltig = (t: string) => t.length >= 1 && t.length <= 60 && !VERBOTEN.test(t) && !/^[\s.]|[\s.]$/.test(t) && !GERAET.test(t);
 
-/** Ordnername für einen Bereich: „&“ → „und“, Satzzeichen weg, Leerzeichen zusammengezogen. Leer, wenn nichts übrig bleibt. */
+/** Ordnername für einen Bereich im Klartext („Gesundheit & Pflege“); Unzulässiges wird zu „-“, Rand bereinigt. Leer, wenn nichts übrig bleibt. */
 export function bereichOrdner(bereich: string): string {
-  const t = (bereich || "").replace(/&/g, " und ").replace(/[^\p{L}\p{N} -]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim();
-  return TRESOR_ORDNER_TEIL.test(t) ? t : "";
+  let t = (bereich || "").replace(/[<>:"/\\|?*]+/gu, "-").replace(/[\u0000-\u001f\u007f]+/gu, "").replace(/\s+/g, " ").replace(/^[\s.-]+|[\s.]+$/g, "").slice(0, 60).replace(/[\s.]+$/g, "");
+  if (GERAET.test(t)) t = `${t}_`;
+  return tresorOrdnerTeilGueltig(t) ? t : "";
 }
 
 /** Fahrzeugart eines Objekts der Akte (Art/Name), sonst null. Motorrad zuerst, weil „Fahrzeug“ beide meint. */
@@ -30,7 +35,7 @@ export function tresorUnterordner(bereich: string, fahrzeug: FahrzeugArt | null 
   return bereichOrdner(bereich);
 }
 
-export const tresorOrdnerGueltig = (ordner: string) => ordner === "" || (ordner.split("/").length <= 2 && ordner.split("/").every((t) => TRESOR_ORDNER_TEIL.test(t)));
+export const tresorOrdnerGueltig = (ordner: string) => ordner === "" || (ordner.split("/").length <= 2 && ordner.split("/").every(tresorOrdnerTeilGueltig));
 
 /** Fahrzeug, mit dem eine Unterlage verknüpft ist (Verknüpfungen + Objekte der Akte). Mehrere verschiedener Art: keins. */
 export function verknuepftesFahrzeug(zielIds: readonly string[], objekte: ReadonlyArray<{ id: string; recordType: string; data?: unknown }>): FahrzeugArt | null {

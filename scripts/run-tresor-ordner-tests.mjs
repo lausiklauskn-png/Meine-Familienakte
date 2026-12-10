@@ -3,10 +3,14 @@ import assert from "node:assert/strict";
 import { bereichOrdner, tresorUnterordner, tresorOrdnerGueltig, verknuepftesFahrzeug, fahrzeugArtVon } from "../lib/tresor-ordner.ts";
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log(`🟢 ${name}`); };
-test("Bereichsnamen werden sichere Ordnernamen", () => {
-  assert.equal(bereichOrdner("Gesundheit & Pflege"), "Gesundheit und Pflege");
-  assert.equal(bereichOrdner("Einkäufe, Rechnungen & Garantien"), "Einkäufe Rechnungen und Garantien");
-  assert.equal(bereichOrdner("../../böse:Name"), "böse Name");
+test("Ordnernamen im Klartext wie die Bereiche; nur Unzulässiges ersetzt (Klaus 10.12.2026)", () => {
+  assert.equal(bereichOrdner("Gesundheit & Pflege"), "Gesundheit & Pflege");
+  assert.equal(bereichOrdner("Einkäufe, Rechnungen & Garantien"), "Einkäufe, Rechnungen & Garantien");
+  assert.equal(bereichOrdner("Arbeit – Nebenjob (2026)"), "Arbeit – Nebenjob (2026)");
+  assert.equal(bereichOrdner("../../böse:Name?"), "böse-Name-");
+  assert.equal(bereichOrdner('Sport <"Hobby"> | Verein*'), "Sport -Hobby- - Verein-");
+  assert.equal(bereichOrdner("Ende mit Punkt."), "Ende mit Punkt");
+  assert.equal(bereichOrdner("NUL"), "NUL_");
   assert.equal(bereichOrdner("   "), "");
 });
 test("Fahrzeuge: Auto/Motorrad nur mit verknüpftem Fahrzeug der Akte, sonst „Fahrzeuge“", () => {
@@ -23,8 +27,8 @@ test("Verknüpftes Fahrzeug: Art aus dem Objekt; zwei verschiedene = keins; Pers
   assert.equal(verknuepftesFahrzeug(["P1"], akte), null);
   assert.equal(fahrzeugArtVon({ objectType: "Rasenmäher", name: "Stiga" }), null);
 });
-test("Gültigkeit: höchstens zwei Teile, keine Punkte/Schrägstriche/Doppelpunkte", () => {
-  assert.ok(tresorOrdnerGueltig("Fahrzeuge/Auto") && tresorOrdnerGueltig("Gesundheit und Pflege") && tresorOrdnerGueltig(""));
-  for (const b of ["../x", "a/b/c", ".versteckt", "a:b", "a\\b", "/a", "a/"]) assert.ok(!tresorOrdnerGueltig(b), b);
+test("Gültigkeit: höchstens zwei Teile, nichts, was ein Dateisystem nicht verträgt", () => {
+  assert.ok(tresorOrdnerGueltig("Fahrzeuge/Auto") && tresorOrdnerGueltig("Gesundheit & Pflege") && tresorOrdnerGueltig("Einkäufe, Rechnungen & Garantien") && tresorOrdnerGueltig(""));
+  for (const b of ["../x", "a/b/c", ".versteckt", "a:b", "a\\b", "/a", "a/", "a?", "x.", " x", "CON"]) assert.ok(!tresorOrdnerGueltig(b), b);
 });
 console.log(`Tresor-Ordner: ${n} grün`);

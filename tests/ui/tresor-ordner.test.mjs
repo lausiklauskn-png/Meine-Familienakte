@@ -1,6 +1,6 @@
 // B11 (HS2 10.12.2026): Originale im Pro-Tresor je Bereich in einem Unterordner – von selbst, ohne Ordnerwahl. Probe über den echten
 // Weg „In den Tresor umziehen“ (Android-Hülle und Pro-Tresor gestellt, erfundene Beispielfamilie): der Fahrzeugschein, verknüpft mit
-// dem Auto der Akte, geht nach „Fahrzeuge/Auto“; der Impfpass nach „Gesundheit und Pflege“; jedes Original bekommt einen gültigen
+// dem Auto der Akte, geht nach „Fahrzeuge/Auto“; der Impfpass nach „Gesundheit & Pflege“ (Klartext); jedes Original bekommt einen gültigen
 // Unterordner. Gegenprobe (alter Stand, siehe PR): kein Unterordner wird übergeben → rot. Die Ablage im Tresor selbst prüft die
 // Java-Probe (tools/native/test-pro-tresor.mjs).
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -39,10 +39,10 @@ try {
   const ordner = await page.evaluate(() => window.__tresor.ordner);
   const von = (re) => Object.entries(ordner).filter(([n]) => re.test(n)).map(([, o]) => o);
   await step("Fahrzeugschein (mit dem Auto der Akte verknüpft) → „Fahrzeuge/Auto“", async () => soll(von(/Fahrzeugschein/).length >= 1 && von(/Fahrzeugschein/).every((o) => o === "Fahrzeuge/Auto"), von(/Fahrzeugschein/)) && von(/Fahrzeugschein/)[0]);
-  await step("Impfpass → „Gesundheit und Pflege“", async () => soll(von(/Impfpass/).every((o) => o === "Gesundheit und Pflege") && von(/Impfpass/).length >= 1, von(/Impfpass/)) && von(/Impfpass/)[0]);
+  await step("Impfpass → „Gesundheit & Pflege“ (Klartext wie der Bereich)", async () => soll(von(/Impfpass/).every((o) => o === "Gesundheit & Pflege") && von(/Impfpass/).length >= 1, von(/Impfpass/)) && von(/Impfpass/)[0]);
   await step("Jede Unterlage bekommt einen gültigen Unterordner (ohne Ordnerwahl), nur die Fingerabdruck-Liste nicht", async () => {
     const unterlagen = Object.entries(ordner).filter(([n]) => !/fingerabdr/i.test(n));
-    const schlecht = unterlagen.filter(([, o]) => typeof o !== "string" || !o || !/^[\p{L}\p{N}][\p{L}\p{N} -]{0,59}(\/[\p{L}\p{N}][\p{L}\p{N} -]{0,59})?$/u.test(o));
+    const schlecht = unterlagen.filter(([, o]) => typeof o !== "string" || !o || o.split("/").length > 2 || o.split("/").some((t) => !t || t.length > 60 || /[<>:"\\|?*]/.test(t) || [...t].some((z) => z.charCodeAt(0) < 32) || /^[\s.]|[\s.]$/.test(t)));
     const arten = [...new Set(unterlagen.map(([, o]) => o))];
     return soll(unterlagen.length >= 5 && !schlecht.length && arten.length >= 4, { schlecht, arten }) && `${unterlagen.length} Originale in ${arten.length} Ordnern: ${arten.join(" · ")}`;
   });

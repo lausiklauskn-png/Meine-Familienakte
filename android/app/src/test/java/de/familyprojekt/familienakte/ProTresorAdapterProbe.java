@@ -83,9 +83,10 @@ public final class ProTresorAdapterProbe {
                 pruefe(auto.verweis.startsWith("Dokumente/Fahrzeuge/Auto/dokument-auto/") && Files.exists(kopie.resolve(Fach.FAMILIENAKTE.ordner).resolve(auto.verweis)), "Unterordner je Bereich: " + auto.verweis);
                 pruefe(Arrays.equals(original, p.lesen(auto.id)), "Unterordner: Originalbytes");
                 pruefe(auto.id.equals(p.ablegen("dokument-auto", "Fahrzeugschein.pdf", "application/pdf", 3, quelle(original), "", "Fahrzeuge/Auto").id), "Unterordner: Wiederholung erzeugt Duplikat");
-                Eintrag gesund = p.ablegen("dokument-g", "Befund.pdf", "application/pdf", 3, quelle(original), "", "Gesundheit und Pflege");
-                pruefe(gesund.verweis.startsWith("Dokumente/Gesundheit und Pflege/dokument-g/"), "Unterordner mit Leerzeichen: " + gesund.verweis);
-                for (String boese : List.of("../fremd", "a/b/c", ".versteckt", "a:b", "/a", "a/", "Fahrzeuge/../x"))
+                Eintrag gesund = p.ablegen("dokument-g", "Befund.pdf", "application/pdf", 3, quelle(original), "", "Gesundheit & Pflege");
+                pruefe(gesund.verweis.startsWith("Dokumente/Gesundheit & Pflege/dokument-g/") && Files.exists(kopie.resolve(Fach.FAMILIENAKTE.ordner).resolve(gesund.verweis)), "Unterordner im Klartext: " + gesund.verweis);
+                pruefe(p.ablegen("dokument-k", "R.pdf", "application/pdf", 3, quelle(original), "", "Einkäufe, Rechnungen & Garantien").verweis.startsWith("Dokumente/Einkäufe, Rechnungen & Garantien/"), "Komma und Umlaut im Ordnernamen");
+                for (String boese : List.of("../fremd", "a/b/c", ".versteckt", "a:b", "/a", "a/", "Fahrzeuge/../x", "a?b", "x.", " x", "CON", "a\\b", "a\u0001b"))
                     fehler("FA_DOKUMENT_ORDNER_UNGUELTIG", () -> p.ablegen("dokument-x", "X", "text/plain", 3, quelle(original), "", boese));
                 Map<String, String> vorGrenze = bestand(kopie);
                 fehler("FA_DOKUMENT_ZU_GROSS", () -> p.ablegen("gross", "Gross.bin", "application/octet-stream", 3,

@@ -178,14 +178,17 @@ public final class ProTresorAdapter implements Closeable {
 
     private static String dokumentPfad(String dokumentId) throws IOException { return dokumentPfad(dokumentId, ""); }
 
-    /** B11 (10.12.2026): Unterordner je Bereich, z. B. „Gesundheit und Pflege“ oder „Fahrzeuge/Auto“ (Regel in lib/tresor-ordner.ts):
-     * höchstens zwei Teile, je Buchstaben/Ziffern/Leerzeichen/Bindestrich, nie mit Punkt, Schrägstrich am Rand oder Doppelpunkt. */
+    /** B11 (10.12.2026): Unterordner je Bereich im Klartext, z. B. „Gesundheit & Pflege“ oder „Fahrzeuge/Auto“ (Regel in
+     * lib/tresor-ordner.ts): höchstens zwei Teile zu je 1–60 Zeichen, nichts, was ein Dateisystem nicht verträgt
+     * (&lt; &gt; : " / \\ | ? *, Steuerzeichen, Punkt/Leerzeichen am Rand, Gerätenamen wie CON/NUL). */
     static String ordnerPruefen(String ordner) throws IOException {
         if (ordner == null || ordner.isEmpty()) return "";
         String[] teile = ordner.split("/", -1);
         if (teile.length > 2) throw new IOException("FA_DOKUMENT_ORDNER_UNGUELTIG");
         for (String t : teile)
-            if (!t.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} -]{0,59}")) throw new IOException("FA_DOKUMENT_ORDNER_UNGUELTIG");
+            if (t.isEmpty() || t.length() > 60 || t.matches(".*[<>:\"\\\\|?*\\p{Cntrl}].*") || t.matches("^[\\s.].*|.*[\\s.]$")
+                || t.matches("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?"))
+                throw new IOException("FA_DOKUMENT_ORDNER_UNGUELTIG");
         return ordner;
     }
 
