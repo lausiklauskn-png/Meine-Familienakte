@@ -58,7 +58,7 @@ const ueberlauf = (page) => page.evaluate(() => {
 /** Knöpfe: je eine Textzeile (Höhe ≤ 38 px am Handy, kein abgeschnittener Text), keine zwei Knöpfe übereinander, Fuß höchstens 2 Reihen,
  *  Anteil aller Knopfreihen an der Fensterhöhe (Klaus 10.12.: vorher 42 % bei 2 Dateien). */
 const knoepfe = (page, handy) => page.evaluate((handy) => {
-  const f = []; const dlg = document.querySelector(".stapel-pruefen").getBoundingClientRect();
+  const f = [];
   const alle = [...document.querySelectorAll(".stapel-pruefen .button")].filter((b) => b.getBoundingClientRect().width);
   // Schrittleiste: sichtbarer Text nie abgeschnitten (HS2-Befund „1 Wä…“), Höhe ≤ 30 px
   for (const li of document.querySelectorAll(".stapel-schritte li")) { const sp = li.querySelector("span"); if (sp && sp.getBoundingClientRect().width && sp.scrollWidth > sp.clientWidth + 1) f.push(`Schritt „${sp.textContent}“ abgeschnitten`); if (li.getBoundingClientRect().height > 30) f.push(`Schritt ${Math.round(li.getBoundingClientRect().height)} px hoch`); }
@@ -67,7 +67,8 @@ const knoepfe = (page, handy) => page.evaluate((handy) => {
   const fuss = [...document.querySelectorAll(".stapel-pruefen .modal-actions .button")].filter((b) => b.getBoundingClientRect().width);
   const reihen = new Set(fuss.map((b) => Math.round(b.getBoundingClientRect().top))).size; if (reihen > 2) f.push(`Fuß ${reihen} Reihen`);
   const zeilen = new Map(); for (const b of alle) { const r = b.getBoundingClientRect(); const k = Math.round(r.top); zeilen.set(k, Math.max(zeilen.get(k) || 0, r.height)); }
-  const anteil = Math.round([...zeilen.values()].reduce((a, x) => a + x, 0) / dlg.height * 100);
+  // Regel „Knopfmaß“: Knopfreihen zusammen ≤ 25 % der FENSTERhöhe (nicht des Dialogs – der schrumpft seit B2 auf seinen Inhalt).
+  const anteil = Math.round([...zeilen.values()].reduce((a, x) => a + x, 0) / innerHeight * 100);
   return { funde: f, anteil };
 }, handy);
 
