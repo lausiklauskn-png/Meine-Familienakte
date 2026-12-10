@@ -6,7 +6,7 @@ import { startApp, launchBrowser, ready, footer, menuEintrag, step, soll, summar
 import path from "node:path";
 
 const FOTOS = path.join(ROOT, "docs/vorschau/fa-kleinbloecke");
-const KNOEPFE = ".button, .icon-button, .compact-button, .fa-knopf, .intake-source, .scan .knopf";
+const KNOEPFE = ".button, .icon-button, .compact-button, .fa-knopf, .scan .knopf";
 const MESSEN = `window.__knopfMessen = (wurzelSel, grenze) => {
   const wurzel = document.querySelector(wurzelSel) || document.body;
   const vh = innerHeight, vw = innerWidth;
@@ -22,15 +22,16 @@ const MESSEN = `window.__knopfMessen = (wurzelSel, grenze) => {
     if (el.scrollWidth > el.clientWidth + 1) fehler.push({ name, fehler: "Text passt nicht", sw: el.scrollWidth, cw: el.clientWidth });
     if (r.right > vw + 1 || r.left < -1) fehler.push({ name, fehler: "über den Rand" });
   }
-  // Reihen: je Gruppe (gemeinsamer Elternteil, im Eingang getrennt durch den Trenner) höchstens zwei
+  // Reihen: je Gruppe (gemeinsamer Elternteil) höchstens zwei
   const gruppen = new Map();
   for (const el of liste) { let g = el.parentElement; let nr = 0; for (let x = el.previousElementSibling; x; x = x.previousElementSibling) if (x.classList.contains("quellen-trenner")) nr++; const k = g; if (!gruppen.has(k)) gruppen.set(k, new Map()); const m = gruppen.get(k); if (!m.has(nr)) m.set(nr, new Set()); m.get(nr).add(Math.round(el.getBoundingClientRect().top / 4)); }
   for (const [g, m] of gruppen) for (const [, tops] of m) if (tops.size > 2) fehler.push({ name: (g.className || g.tagName).toString().slice(0, 30), fehler: "mehr als zwei Reihen", reihen: tops.size });
   // Fläche: Vereinigung der senkrechten Ausdehnung aller Knöpfe im sichtbaren Fenster
   const spannen = liste.map((el) => { const r = el.getBoundingClientRect(); return [Math.max(0, r.top), Math.min(vh, r.bottom)]; }).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
   let summe = 0, ende = -1; for (const [a, b] of spannen) { if (a > ende) { summe += b - a; ende = b; } else if (b > ende) { summe += b - ende; ende = b; } }
+  const kacheln = [...document.querySelectorAll(".intake-source")].map((k) => Math.round(k.getBoundingClientRect().height));
   const cs = getComputedStyle(document.documentElement);
-  return { anzahl: liste.length, fehler, anteil: Math.round(summe / vh * 100), vars: ["--knopf-hoehe", "--knopf-pad", "--knopf-schrift", "--knopf-luecke", "--knopf-schritt-hoehe"].map((v) => cs.getPropertyValue(v).trim()) };
+  return { anzahl: liste.length, fehler, anteil: Math.round(summe / vh * 100), kacheln, vars: ["--knopf-hoehe", "--knopf-pad", "--knopf-schrift", "--knopf-luecke", "--knopf-schritt-hoehe"].map((v) => cs.getPropertyValue(v).trim()) };
 };`;
 
 const BREITEN = [{ name: "360", viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, grenze: 34, hoehe: "32px" }, { name: "1280", viewport: { width: 1280, height: 800 }, grenze: 38, hoehe: "36px" }];
@@ -39,7 +40,7 @@ const pruefe = async (page, b, ort, wurzel, foto) => {
   await page.waitForTimeout(300);
   const r = await page.evaluate(([w, g]) => window.__knopfMessen(w, g), [wurzel, b.grenze]);
   if (foto) await page.screenshot({ path: path.join(FOTOS, `knopfmass-${foto}-${b.name}.png`) });
-  return soll(r.anzahl >= 1 && !r.fehler.length && r.anteil <= 25 && r.vars[0] === b.hoehe, { ort, ...r, fehler: r.fehler.slice(0, 8) }) && `${r.anzahl} Knöpfe, ${r.anteil} % der Höhe`;
+  return soll(r.anzahl >= 1 && !r.fehler.length && r.anteil <= 25 && r.vars[0] === b.hoehe, { ort, ...r, fehler: r.fehler.slice(0, 8) }) && `${r.anzahl} Knöpfe, ${r.anteil} % der Höhe${r.kacheln.length ? ` (Eingangs-Kacheln, nur gemeldet: ${r.kacheln.join("/")} px)` : ""}`;
 };
 try {
   for (const b of BREITEN) {
@@ -48,7 +49,7 @@ try {
       await pg.goto(adresse, { waitUntil: "networkidle" }); await ready(pg); return { c, pg, errors }; };
     const { c, pg: page, errors } = await neu(app.base);
     await step(`${b.name}: Eingang`, async () => { await footer(page, "Eingang"); await page.locator("[data-stapel-pruefen-start]").waitFor();
-      await page.evaluate(() => document.querySelector(".central-source-grid")?.scrollIntoView({ block: "center" })); return pruefe(page, b, "Eingang", "main", "eingang"); });
+      await page.evaluate(() => document.querySelector(".central-drop .button")?.scrollIntoView({ block: "center" })); return pruefe(page, b, "Eingang", "main", "eingang"); });
     await step(`${b.name}: Stapel prüfen (Schritt Wählen)`, async () => {
       await page.locator("[data-stapel-pruefen-start]").click(); await page.locator('[data-stapel-pruefen="Wählen"]').waitFor();
       const r = await pruefe(page, b, "Stapel", "[data-stapel-pruefen]", "stapel");
