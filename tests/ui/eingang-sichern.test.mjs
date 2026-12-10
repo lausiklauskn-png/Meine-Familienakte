@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium, DESKTOP, ROOT, startApp, footer, step, summary } from "./_harness.mjs";
 import { eingangOffenSkript } from "./_harness.mjs";
-import { stapelSeiteOeffnen } from "./_ablegen.mjs";
 
 const app = await startApp();
 const profil = mkdtempSync(path.join(tmpdir(), "fa-eingang-"));
@@ -66,21 +65,15 @@ try {
     };
   }), pdf);
   await eingang();
-  await probe("Alte Stapel-Ablage wird ohne Verlust übernommen", async () => {
-    await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
-    await stapelSeiteOeffnen(page);
-    await page.locator("[data-stapel-zeile]").waitFor();
-    assert.equal(await page.locator("[data-stapel-zeile]").count(), 1);
-  });
-  await probe("Einordnen bestätigt Originaldatei und Arbeitsstand zusammen", async () => {
-    await page.locator("[data-stapel-einordnen]").click();
-    // Seit 2.28.39 (Prüfbericht M5) führt „Einordnen“ gleich in den Eingang.
-    await page.locator("h1", { hasText: "Eingang" }).waitFor();
+  // B5 (10.12.2026): die Stapel-Seite gibt es nicht mehr – die alte Parkliste kommt beim Start einmal sichtbar in den Eingang.
+  await probe("Alte Stapel-Ablage wird beim Start ohne Verlust in den Eingang übernommen (Meldung sichtbar)", async () => {
+    await page.waitForFunction(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction(["stapel", "eingang"]); const s = t.objectStore("stapel").count(), e = t.objectStore("eingang").count(); t.oncomplete = () => { r.result.close(); ok(s.result === 0 && e.result === 1); }; }; r.onerror = () => ok(false); }), null, { timeout: 60000, polling: 500 });
     const state = await lesen();
     assert.equal(state.eingang.length, 1); assert.equal(state.dateien.length, 1); assert.equal(state.stapel.length, 0);
     assert.equal(state.eingang[0].file.size, pdf.length);
     assert.deepEqual(Object.keys(state.eingang[0].file).sort(), ["lastModified", "name", "size", "type"]);
-    await footer(page, "Eingang");
+    const meldung = (await page.locator("[aria-live]").allInnerTexts()).join(" ");
+    assert.match(meldung, /1 Blatt aus dem alten „Stapel scannen“ steht jetzt im Eingang/);
     await page.waitForFunction(() => document.querySelector(".intake-queue-item button.primary")?.disabled === false);
   });
   await context.close();
@@ -130,26 +123,31 @@ try {
     const state = await lesen();
     assert.ok(state.eingang.find((e) => e.file.name === "Neustart-Probe.txt")?.analysis);
   });
+  // B5: die Stapel-Seite ist weg; derselbe Speicherweg (Stapel → Eingang in EINER Transaktion) läuft jetzt bei der Übernahme der
+  // alten Parkliste beim Start. Bricht das Schreiben ab, bleibt das Blatt in der Parkliste und es entsteht kein Eingang.
   await probe("Abbruch nach erfolgreicher Schreibanfrage behält den Stapel und bestätigt keinen Eingang", async () => {
-    await page.locator("[data-stapel-start]").setInputFiles({ name: "Speicherfehler-Probe.pdf", mimeType: "application/pdf", buffer: Buffer.from(pdf) });
-    await page.locator('[data-stapel-lauf="fertig"]').waitFor();
     const vorher = await lesen();
-    await page.evaluate(() => {
+    await page.evaluate((bytes) => new Promise((ok, nein) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction("stapel", "readwrite"); t.objectStore("stapel").put({ id: "alt-2", name: "Speicherfehler-Probe.pdf", pdf: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), sicher: true, grund: "Erfundene Probe", quelle: "pdf", groesse: bytes.length, zeit: new Date().toISOString() }); t.oncomplete = () => { r.result.close(); ok(); }; t.onabort = () => nein(t.error); }; }), pdf);
+    await page.evaluate(() => localStorage.setItem("probe-abbruch-eingang", "1"));
+    await page.addInitScript(() => {
+      if (localStorage.getItem("probe-abbruch-eingang") !== "1") return;
       const put = IDBObjectStore.prototype.put;
       IDBObjectStore.prototype.put = function (...args) {
         const r = put.apply(this, args);
-        if (this.name === "eingang-dateien") r.addEventListener("success", () => { window.__faAborted = true; this.transaction.abort(); }, { once: true });
+        if (this.name === "eingang-dateien" && localStorage.getItem("probe-abbruch-eingang") === "1") r.addEventListener("success", () => { localStorage.removeItem("probe-abbruch-eingang"); window.__faAborted = true; this.transaction.abort(); }, { once: true });
         return r;
       };
     });
-    await page.locator("[data-stapel-einordnen]").click();
-    await page.waitForFunction(() => window.__faAborted);
-    await page.waitForFunction(() => document.querySelector("[data-stapel-einordnen]")?.disabled === false);
+    await page.reload();
+    await page.waitForFunction(() => window.__faAborted === true, null, { timeout: 60000 });
     await page.locator(".global-activity-row.activity-error").first().waitFor();
-    assert.deepEqual(await lesen(), vorher);
-    assert.equal(await page.locator("[data-stapel-zeile]").count(), 1);
+    const nachher = await lesen();
+    assert.deepEqual(nachher.eingang.map((e) => e.id), vorher.eingang.map((e) => e.id));
+    assert.deepEqual(nachher.stapel, ["alt-2"]);
     await footer(page, "Eingang");
     assert.equal(await page.locator(".intake-queue-item", { hasText: "Speicherfehler" }).count(), 0);
+    // aufräumen für die nächsten Proben: der Eintrag bleibt in der Parkliste, wird erst beim nächsten Start übernommen
+    await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction("stapel", "readwrite"); t.objectStore("stapel").delete("alt-2"); t.oncomplete = () => { r.result.close(); ok(); }; }; }));
   });
   await probe("Reihenfolge einer Dateiauswahl bleibt nach Neuladen erhalten", async () => {
     await eingang();

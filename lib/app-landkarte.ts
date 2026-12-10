@@ -38,7 +38,7 @@ export const APP_GRUPPEN: Gruppe[] = [
   { id: "g-scan", titel: "Dokumente scannen", wo: "Papier wird PDF", spalte: 0, chips: [
     { id: "scan-kamera", titel: "Einzelblatt mit der Kamera", wo: "Eingang › Dokument fotografieren", nach: "wfpdf", seite: "inbox" },
     { id: "scan-wfpdf", titel: "In Workflow PDF scannen", wo: "Dokumente › Workflow PDF", nach: "wfpdf", seite: "workflowpdf" },
-    { id: "scan-stapel", titel: "Ganzer Stapel auf einmal", wo: "Eingang › Stapel direkt übernehmen", nach: "stapel", seite: "inbox", mehr: "Das Original-Foto bleibt neben dem geraden PDF erhalten („bearbeitet · Original dabei“) und liegt nach dem Einordnen als Scan-Original beim Dokument." },
+    { id: "scan-stapel", titel: "Ganzer Stapel auf einmal", wo: "Ablegen › Fotografieren › Mehrere Seiten", nach: "stapel", seite: "organizer", mehr: "Die Blätter werden gerade gezogen und gehen in den Datei-Organizer; dort sortieren, Stapel trennen, an den Eingang übergeben." },
     { id: "scan-geraet", titel: "Scanner oder Scanner-App", wo: "PDF in den Stapel", nach: "stapel" },
     { id: "scan-formular", titel: "Formular scannen", wo: "Formular scannen › Ausfüllen", nach: "ausfuellen", seite: "inbox" },
   ] },
@@ -67,7 +67,7 @@ export const APP_GRUPPEN: Gruppe[] = [
 
 export const APP_KNOTEN: Array<KartenKnoten & KartenSeite> = [
   { id: "wfpdf", titel: "Workflow PDF", wo: "Dokumente › Workflow PDF", unter: "Blatt finden, gerade ziehen, durchsuchbar", spalte: 1, seite: "workflowpdf", mehr: "Liefert in den Eingang („Weiter zur Prüfung“ oder Teilen). Bearbeitet auch Dokumente aus der Akte; das Ergebnis geht an denselben Eintrag zurück." },
-  { id: "stapel", titel: "Stapel-Liste", wo: "Dokumente › Stapel scannen", unter: "gerade gezogen · später einordnen", spalte: 1, seite: "stapel" },
+  { id: "stapel", titel: "Datei-Organizer", wo: "Dokumente › Datei-Organizer", unter: "Ordner sortieren · Stapel trennen", spalte: 1, seite: "organizer" },
   { id: "ausfuellen", titel: "Formular ausfüllen", wo: "nach „Formular scannen“", unter: "wird zur Unterlage in der Akte", spalte: 1 },
   { id: "direkt", titel: "Direkt in der Akte", wo: "ohne Eingang", unter: "was du selbst eingibst", spalte: 1 },
   { id: "eingang", titel: "Eingang", wo: "Dokumente › Eingang", unter: "alles kommt zuerst hier an · Eingangsordner in Blöcken · Mail-Anhänge einzeln", spalte: 2, mitte: true, seite: "inbox", mehr: "Original bleibt unverändert, Doppeltes wird erkannt. Eine Mail wird nur als Text gezeigt: kein Skript, keine Bilder aus dem Netz, kein Link öffnet sich von selbst." },

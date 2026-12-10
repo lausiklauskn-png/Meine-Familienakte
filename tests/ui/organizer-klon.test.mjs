@@ -36,8 +36,10 @@ try {
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   const zumOrganizer = async () => {
-    await page.locator("[data-ablegen-knopf]").click();
-    await page.locator('[data-ablegen="organizer"]').click();
+    if (!(await page.locator("[data-organizer-seite]").count())) {
+      await page.locator("[data-ablegen-knopf]").click();
+      await page.locator('[data-ablegen="organizer"]').click();
+    }
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 });
     const f = page.frameLocator("[data-organizer-rahmen]");
     await f.locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
@@ -48,6 +50,93 @@ try {
     await page.evaluate(capStellen, true);
     const fr = await zumOrganizer();
     return soll(!!fr, "Rahmen fehlt") && "Klon geladen";
+  });
+  // Klaus 10.12.2026: Werkzeug im Vollbild wie in der Privaten Akte – oben nur „Datei-Organizer · ‹ Akte“, nichts von der Akte darüber.
+  const vollbild = () => page.evaluate(() => {
+    const r = document.querySelector("[data-organizer-rahmen]").getBoundingClientRect(), kopf = document.querySelector("[data-organizer-kopf]")?.getBoundingClientRect();
+    const oben = document.elementFromPoint(innerWidth / 2, Math.max(2, (kopf?.bottom || 40) - 4));
+    const menueSichtbar = [...document.querySelectorAll(".main-navigation, .site-header, [data-pfad], .global-search")].some((el) => { const b = el.getBoundingClientRect(); if (!b.width || !b.height) return false; const t = document.elementFromPoint(Math.min(innerWidth - 2, b.left + b.width / 2), Math.min(innerHeight - 2, Math.max(1, b.top + b.height / 2))); return !!t && el.contains(t); });
+    const d = document.querySelector("[data-organizer-rahmen]").contentDocument;
+    const reiter = d?.querySelector(".main-navigation")?.getBoundingClientRect(), ablage = d?.querySelector("[data-ablage]")?.getBoundingClientRect();
+    return { top: Math.round(r.top), hoehe: Math.round(r.height), fenster: innerHeight, kopfHoehe: Math.round(kopf?.height || 0), obenImKopf: !!oben?.closest("[data-organizer-kopf]"), menueSichtbar,
+      leisten: reiter ? Math.round(r.top + reiter.bottom) : 9999, ablageOben: ablage ? Math.round(r.top + ablage.top) : 9999, ueberschrift: !!d?.querySelector(".site-main .page-title")?.getClientRects().length };
+  });
+  await step("Vollbild-Werkzeug: oben nur eine flache Zeile „Datei-Organizer · ‹ Akte“, Organizer füllt den Rest (1280 und 360 px)", async () => {
+    const aus = [];
+    for (const [w, h] of [[1280, 800], [360, 740]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300);
+      const v = await vollbild();
+      const faSichtbar = await page.evaluate(() => [".site-header", ".main-navigation", ".global-search", "[data-pfad]"].filter((sel) => [...document.querySelectorAll(sel)].some((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")));
+      // HS2: Leiste + Reiter ≤ 15 % der Höhe, Ablage-Fläche beginnt oberhalb von 25 %; keine doppelte Überschrift; FA-Kopf/Menü/Suche/Pfad unsichtbar
+      soll(v.kopfHoehe <= 48 && v.top <= 52 && v.hoehe >= v.fenster - 52 && v.obenImKopf && !v.menueSichtbar && v.leisten <= v.fenster * 0.15 && v.ablageOben <= v.fenster * 0.25 && !v.ueberschrift && !faSichtbar.length, { w, ...v, faSichtbar });
+      await page.screenshot({ path: `docs/vorschau/organizer-in-akte/organizer-vollbild-${w}.png` });
+      aus.push(`${w}px: Zeile ${v.kopfHoehe}px, Leisten bis ${v.leisten}px (${Math.round(v.leisten / v.fenster * 100)} %), Ablage ab ${v.ablageOben}px (${Math.round(v.ablageOben / v.fenster * 100)} %), Organizer ${v.hoehe} von ${v.fenster}px`);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    return aus.join(" · ");
+  });
+  await step("Alle 6 Reiter erreichbar, kein Umbruch im Wort (360 und 1280 px)", async () => {
+    const aus = [];
+    for (const [w, h] of [[360, 740], [1280, 800]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300);
+      const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url()));
+      const ids = await fr.evaluate(() => [...document.querySelectorAll(".main-navigation [data-nav]")].map((b) => b.dataset.nav));
+      for (const id of ids) {
+        const b = fr.locator(`.main-navigation [data-nav="${id}"]`);
+        await b.scrollIntoViewIfNeeded(); await b.click();
+        const m = await b.evaluate((el) => ({ aktiv: el.getAttribute("aria-current") === "page", hoehe: el.getBoundingClientRect().height, zeilen: Math.round(el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight || "20")) }));
+        soll(m.aktiv && m.hoehe <= 50, { w, id, ...m });
+      }
+      await fr.locator('.main-navigation [data-nav="ordner"]').click();
+      soll(ids.length === 6, ids);
+      aus.push(`${w}px: ${ids.join(", ")}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    return aus.join(" · ");
+  });
+  await step("Handy 360: alle 6 Reiter sichtbar als Symbol (aktiver mit Text), nur ein Knopf rechts, „Stapel prüfen“ eine Zeile – 1280 unverändert", async () => {
+    const mess = async () => { const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url())); return fr.evaluate(() => {
+      const nav = document.querySelector(".main-navigation").getBoundingClientRect();
+      const reiter = [...document.querySelectorAll(".main-navigation [data-nav]")].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.nav, ganz: r.left >= nav.left - 1 && r.right <= nav.right + 1 && r.width > 0, text: parseFloat(getComputedStyle(b).fontSize) > 0, aktiv: b.classList.contains("active"), titel: b.getAttribute("title") || "" }; });
+      const klapp = document.querySelector("[data-nav-klapp]"), karte = document.querySelector("[data-stapel-karte-ordner]");
+      return { reiter, klapp: !!klapp?.getClientRects().length, karteHoehe: Math.round(karte?.getBoundingClientRect().height || 0), karteTitel: !!karte?.querySelector("h2")?.getClientRects().length };
+    }); };
+    await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(400);
+    const h = await mess();
+    soll(h.reiter.length === 6 && h.reiter.every((r) => r.ganz && r.titel && (r.aktiv ? r.text : !r.text)) && !h.klapp && !h.karteTitel && h.karteHoehe <= 70, h);
+    const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url()));
+    for (const r of h.reiter) { await fr.locator(`.main-navigation [data-nav="${r.id}"]`).click(); soll(await fr.locator(`.main-navigation [data-nav="${r.id}"]`).getAttribute("aria-current") === "page", r.id); }
+    await fr.locator('.main-navigation [data-nav="ordner"]').click(); await page.waitForTimeout(200);
+    await page.screenshot({ path: "docs/vorschau/organizer-in-akte/organizer-vollbild-360.png" });
+    await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(400);
+    const d = await mess();
+    soll(d.reiter.every((r) => r.ganz && r.text) && d.klapp && d.karteTitel, d);
+    return `360: 6 Reiter ganz sichtbar und anklickbar, Karte ${h.karteHoehe}px ohne Überschrift · 1280: Text an allen Reitern, ^ und Überschrift wie vorher`;
+  });
+  await step("Akte darunter gesperrt (inert, aria-hidden): Tab bleibt im Organizer", async () => {
+    await page.locator("[data-organizer-zurueck]").focus();
+    const gesperrt = await page.evaluate(() => { const r = document.getElementById("root"); return r.hasAttribute("inert") && r.getAttribute("aria-hidden") === "true"; });
+    const weg = [];
+    for (let i = 0; i < 30; i++) { await page.keyboard.press("Tab"); const w = await page.evaluate(() => { const a = document.activeElement; return document.getElementById("root").contains(a) && a !== document.body ? (a.getAttribute("aria-label") || a.textContent || a.tagName).slice(0, 40) : ""; }); if (w) weg.push(w); }
+    return soll(gesperrt && !weg.length, { gesperrt, weg }) && "30× Tab: nie in der Akte";
+  });
+  await step("„‹ Akte“ führt zurück zur Startseite der Familienakte, der Organizer ist zu", async () => {
+    await zumOrganizer();
+    await page.locator("[data-organizer-zurueck]").click();
+    await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 });
+    await page.locator(".ak-reihe").first().waitFor({ timeout: 10000 });
+    // Gegenprobe zur Sperre: nach „‹ Akte“ ist die Akte wieder bedienbar (Tab erreicht sie, kein inert)
+    const frei = await page.evaluate(() => !document.getElementById("root").hasAttribute("inert") && !document.getElementById("root").hasAttribute("aria-hidden"));
+    let inAkte = false; for (let i = 0; i < 15 && !inAkte; i++) { await page.keyboard.press("Tab"); inAkte = await page.evaluate(() => document.getElementById("root").contains(document.activeElement) && document.activeElement !== document.body); }
+    return soll(await page.locator(".site-header").first().isVisible() && frei && inAkte, { frei, inAkte }) && "zurück auf der Startseite (Aktenschrank sichtbar), Akte wieder per Tab bedienbar";
+  });
+  await step("Kopfleiste › „Organizer“ (Tooltip wie in der Privaten Akte) öffnet ihn wieder", async () => {
+    const k = page.locator('[data-kl-knopf="organizer"]');
+    const titel = await k.getAttribute("title");
+    soll(titel === "Dateien hineingeben – ganze Dateien oder Ordner, öffnet den Datei-Organizer", titel);
+    await k.click();
+    await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 });
+    const fr = await zumOrganizer(); return soll(!!fr, "Rahmen fehlt") && "wieder offen";
   });
   await step("Eigener Speicher: FamilienakteOrganizer1 und fa_-Merker, nicht DateiOrganizer1; kein Service Worker", async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
@@ -97,6 +186,19 @@ try {
     soll(p?.status === "Übernommen" && z && z.status !== "Übernommen" && !w.some((x) => /organizer-index/.test(x.name || "")), w);
     return `${antwort.text} | Police: ${p.status}, Zettel: ${z.status}`;
   });
+  await step("Zustand bleibt: „‹ Akte“ → Startseite → Organizer wieder öffnen, derselbe Ordner mit denselben Dateien", async () => {
+    const f = page.frameLocator("[data-organizer-rahmen]");
+    await f.locator('[data-nav="ordner"]').click();
+    const vorher = (await f.locator("[data-ablage]").innerText()).replace(/\s+/g, " ");
+    await page.locator("[data-organizer-zurueck]").click();
+    await page.locator(".ak-reihe").first().waitFor({ timeout: 10000 });
+    await page.locator('[data-kl-knopf="organizer"]').click();
+    await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 });
+    const ab = page.frameLocator("[data-organizer-rahmen]").locator("[data-ablage]");
+    await ab.waitFor({ timeout: 60000 });
+    let nachher = ""; for (let i = 0; i < 40; i++) { nachher = (await ab.innerText()).replace(/\s+/g, " "); if (nachher === vorher) break; await page.waitForTimeout(250); }
+    return soll(/\d+ Dateien/.test(vorher) && nachher === vorher, { vorher, nachher }) && `vorher und nachher: ${vorher.slice(0, 80)}`;
+  });
   await step("300 Dateien auf einmal: alle im Eingang", async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
     const t0 = Date.now();
@@ -120,6 +222,14 @@ try {
   // Gegenproben in eigenem Fenster
   const ctx2 = await browser.newContext(DESKTOP);
   const p2 = await ctx2.newPage(); p2.setDefaultTimeout(20000);
+  await step("Gegenprobe alter Stand (Organizer als Seite unter Kopf, Menü, Suche, Pfad, Titel): rot", async () => {
+    await page.evaluate(() => document.documentElement.classList.remove("organizer-offen"));
+    const faWieder = await page.evaluate(() => [".main-navigation", ".global-search"].filter((sel) => [...document.querySelectorAll(sel)].some((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")));
+    soll(faWieder.length === 2, faWieder);
+    const v = await page.evaluate(() => { const el = document.querySelector("[data-organizer-seite]"); el.classList.remove("pro-verbund-rahmen", "organizer-vollbild"); el.style.cssText = "position:static"; const kopf = document.querySelector("[data-organizer-kopf]"); kopf.style.display = "none"; const main = document.querySelector("main") || document.body; main.appendChild(el); el.scrollIntoView({ block: "start" }); return true; }).then(() => vollbild());
+    const rot = !(v.top <= 52 && v.hoehe >= v.fenster - 52 && v.obenImKopf);
+    return soll(rot, v) && `alter Stand: Organizer beginnt bei ${v.top}px, Höhe ${v.hoehe}px – rot`;
+  });
   await step("Gegenprobe ohne Merk-Aufrufe der Akte: kein „Zuletzt“", async () => {
     await p2.goto(app.base, { waitUntil: "networkidle" }); await ready(p2);
     await p2.evaluate(capStellen, false);

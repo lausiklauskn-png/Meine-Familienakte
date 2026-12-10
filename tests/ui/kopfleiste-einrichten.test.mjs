@@ -13,7 +13,7 @@ try {
   await p.goto(app.base, { waitUntil: "networkidle" }); await ready(p);
   await step("Ab Werk: oben wie bisher, der Rest hinter dem Pfeil; Abmelden nur im Menü", async () => {
     const o = await oben(p); await p.locator("[data-kopf-auf]").click(); const m = await p.locator(".kl-menue-liste .kl-k").evaluateAll((l) => l.map((k) => k.dataset.klId));
-    return soll(o.join() === "erinnerung,kalender,ablegen,post,netz,schrift,discovery" && m.includes("drucken") && m.includes("abmelden") && (await p.locator('[data-kl-id="abmelden"][data-zieh]').count()) === 0, { o, m });
+    return soll(o.join() === "erinnerung,kalender,ablegen,organizer,post,netz,schrift,discovery" && m.includes("drucken") && m.includes("abmelden") && (await p.locator('[data-kl-id="abmelden"][data-zieh]').count()) === 0, { o, m });
   });
   await step("„Drucken“ lange drücken und nach oben ziehen: liegt vorn vor „Post“, bleibt nach dem Neuladen", async () => {
     await ziehen(p, p.locator('.kl-menue-liste [data-kl-id="drucken"]'), p.locator('.kl-reihe [data-kl-id="erinnerung"]'));
@@ -31,7 +31,7 @@ try {
     await ziehen(p, p.locator('.kl-reihe [data-kl-id="drucken"]'), p.locator(".kl-menue-liste .kl-k").last());
     const ohne = !(await oben(p)).includes("drucken");
     await p.locator("[data-kl-zuruecksetzen]").click();
-    return soll(ohne && (await oben(p)).join() === "erinnerung,kalender,ablegen,post,netz,schrift,discovery", await oben(p));
+    return soll(ohne && (await oben(p)).join() === "erinnerung,kalender,ablegen,organizer,post,netz,schrift,discovery", await oben(p));
   });
   await step("Ein Tipp auf einen Knopf im Menü tut, was er tut (Tagebuch öffnet das Eingabefenster als Tagebuch, 04.12.)", async () => {
     if ((await p.locator("[data-kopf-auf]").getAttribute("aria-expanded")) !== "true") await p.locator("[data-kopf-auf]").click();

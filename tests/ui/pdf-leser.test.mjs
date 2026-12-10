@@ -34,8 +34,8 @@ try {
   const page = await (await browser.newContext(DESKTOP)).newPage(); page.setDefaultTimeout(120000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-  await page.click("[data-stapel-pruefen-start]");
+  if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+  await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
   await page.setInputFiles("[data-stapel-datei]", [{ name: "Leser Stapel.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, seiten), "base64") }]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
   await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });
@@ -102,8 +102,8 @@ try {
   await step("Handy 390: Kopf in einer Zeile, nichts über den Rand", async () => {
     const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true })).newPage();
     await p.goto(app.base, { waitUntil: "networkidle" }); await ready(p);
-    if (!await p.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(p, "Eingang");
-    await p.click("[data-stapel-pruefen-start]");
+    if (!await p.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(p, "Eingang");
+    await p.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await p.setInputFiles("[data-stapel-datei]", [{ name: "Handy.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(p, seiten.slice(0, 12)), "base64") }]);
     await p.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]'); await p.waitForSelector("[data-stapel-art]", { timeout: 120000 });
     await p.fill("[data-leser-suche]", "Sehr");

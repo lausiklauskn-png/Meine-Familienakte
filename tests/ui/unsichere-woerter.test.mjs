@@ -23,8 +23,8 @@ try {
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-  await page.click("[data-stapel-pruefen-start]");
+  if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+  await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
   await page.setInputFiles("[data-stapel-datei]", [{ name: "Scan unsicher.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scanPdf(page, stapel([2]).seiten), "base64") }]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
   await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });
@@ -123,8 +123,8 @@ try {
   await step("Schief gescanntes Blatt (2,5°): Markierungen sitzen oben wie unten auf ihrem Wort (±2 px)", async () => {
     if (await page.locator("[data-stapel-pruefen]").count()) await page.click("[data-stapel-fertig], [data-stapel-schliessen]");
     await page.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
-    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-    await page.click("[data-stapel-pruefen-start]");
+    if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     schiefDatei = [{ name: "Scan schief.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scanPdfSchief(page, stapel([5]).seiten), "base64") }];
     await page.setInputFiles("[data-stapel-datei]", schiefDatei);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
@@ -143,8 +143,8 @@ try {
       f.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; const v = c.value; if (v.zeilen?.some((z) => z.unsicher?.length)) { delete v.wb; v.zeilen.forEach((z) => z.unsicher?.forEach((u) => delete u.b)); c.update(v); n++; } c.continue(); };
       t.oncomplete = () => { r.result.close(); ok(n); }; }; }));
     await page.reload({ waitUntil: "networkidle" }); await ready(page);
-    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-    await page.click("[data-stapel-pruefen-start]"); await page.setInputFiles("[data-stapel-datei]", schiefDatei);
+    if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.setInputFiles("[data-stapel-datei]", schiefDatei);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]'); await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });
     const neu = await db(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapelLesen1"); r.onsuccess = () => { const out = { mit: 0, ohne: 0 }; const t = r.result.transaction("seiten"), f = t.objectStore("seiten");
       f.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; for (const z of c.value.zeilen || []) for (const u of z.unsicher || []) { if (u.b) out.mit++; else out.ohne++; } c.continue(); };
@@ -157,8 +157,8 @@ try {
   await step("Gewölbtes Blatt (oben gerade, unten bis ≈ 3° ansteigend): Markierungen oben wie unten auf ihrem Wort (±2 px)", async () => {
     if (await page.locator("[data-stapel-pruefen]").count()) await page.click("[data-stapel-schliessen]");
     await page.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
-    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-    await page.click("[data-stapel-pruefen-start]");
+    if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Scan krumm.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scanPdfKrumm(page, stapel([3]).seiten), "base64") }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });

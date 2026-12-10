@@ -34,7 +34,7 @@ try {
   const pdf = Buffer.from(await textPdf(page, stapel([0, 1, 4], {}).seiten), "base64");
 
   await step("Trennen: einen Schnitt von Hand entfernen (3 → 2 Briefe), „Später weitermachen“ schließt; Karte „Angefangene Stapel“ zeigt „2 Trennen“", async () => {
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Montag.pdf", mimeType: "application/pdf", buffer: pdf }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector('[data-stapel-briefe="3"]', { timeout: 300000 });
@@ -96,7 +96,7 @@ try {
     return soll(/Kopien speichern \(2\)/.test(knopf) && /2 lesbare Kopien gespeichert – nicht in die Akte/.test(e) && zurAkte === 0 && dateien.length === 2 && karteWeg && offen === 0, { knopf, e, zurAkte, dateien, karteWeg, offen }) && dateien.join(" · ");
   });
   await step("„Verwerfen“ löscht nur den gemerkten Stand – die Briefe bleiben im Eingang", async () => {
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Dienstag.pdf", mimeType: "application/pdf", buffer: pdf }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector('[data-stapel-briefe="3"]', { timeout: 300000 });

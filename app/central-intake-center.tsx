@@ -4,8 +4,9 @@ import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { sammelFristBefund, sammelLage } from "./sammel-ablage";
 import { fristBestaetigenOeffnen } from "./fristen-bestaetigen";
 
-import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, Scissors, ShieldCheck, Undo2, Upload } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Trash2, Cloud, FileText, Folder, FolderSearch, Mail, PenLine, RefreshCw, ShieldCheck, Undo2, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { EingangKacheln, type EingangKachel } from "./eingang-kacheln";
 import {
   centralIntakeDisplayTitle,
   type CentralIntakeQueueItem,
@@ -55,7 +56,7 @@ export function CentralIntakeCenter({
   onStartDocumentScan,
   onScanQueued,
   onScanForm,
-  onStapel,
+  onOrganizer,
   onSelectInbox,
   onScanInbox,
   onScanOneDrive,
@@ -69,7 +70,7 @@ export function CentralIntakeCenter({
   onKiSortieren, onBesserBenennen, angefangen = [], onWeitermachen, onVerwerfen,
   grenzeBytes = Infinity,
   onGo,
-  bestand = null, onNeuAblegen, onUebernommeneWeg, onStapelPruefen, onStapelZurueck,
+  bestand = null, onNeuAblegen, onUebernommeneWeg, onStapelZurueck,
 }: {
   queue: CentralIntakeQueueItem[];
   storageReady: boolean;
@@ -85,7 +86,8 @@ export function CentralIntakeCenter({
   /** Formular scannen und gleich ausfüllen (Klaus 2026-10-31, Frage 1 aus Sitzung F). */
   onScanForm?: () => void;
   /** Stapel direkt übernehmen (Klaus 2026-11-01): viele Fotos/Scans, Blatt finden und gerade ziehen, später einordnen. */
-  onStapel?: (files: File[]) => void;
+  /** B5 (10.12.2026): Kachel „Datei-Organizer / Stapel prüfen“ öffnet den Organizer in der Akte. */
+  onOrganizer?: () => void;
   onScanOneDrive: () => void;
   /** Prüfdialog öffnen; mit frist = true ist die erkannte Frist darin schon angehakt („Als Frist übernehmen“). */
   onReview: (id: string, frist?: boolean) => void;
@@ -118,7 +120,6 @@ export function CentralIntakeCenter({
   /** „Übernommene aus der Liste nehmen“: nur die Zeilen, nie die Dokumente. */
   onUebernommeneWeg?: (ids: string[]) => void;
   /** Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): Stapel trennen, Briefe einordnen und ablegen. */
-  onStapelPruefen?: () => void;
   /** „Zurückholen“ an einem aufgeteilten Stapel. */
   onStapelZurueck?: (id: string) => void;
 }) {
@@ -130,7 +131,6 @@ export function CentralIntakeCenter({
   // U8 (2.28.39): Zähler filtern die Liste nach Status; ein zweiter Tipp zeigt wieder alle.
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
-  const stapelRef = useRef<HTMLInputElement>(null);
   const activeQueue = queue.filter((item) => !istErledigt(item));
   // Prüfbericht K1: die Zählerkästen filtern die Liste (vorher rollten alle drei nur zur selben Liste).
   const [filter, setFilter] = useState<QueueFilter>("alle");
@@ -179,11 +179,13 @@ export function CentralIntakeCenter({
   };
 
   return <>
-    <section className="page-title central-intake-title">
-      <div className="page-title-icon"><Upload/></div>
-      <span className="page-title-copy"><span className="eyebrow dark">Gemeinsame Verarbeitung</span><h1>Eingang</h1><p>Neue Unterlagen einfach hineinziehen, prüfen, verstehen und kontrolliert der Familienakte zuordnen.</p></span>
+    {/* Klaus 10.12.2026 (Foto Handy): der alte Kopf (Symbol, Überzeile, großer Titel, Absatz, „alle“) nahm die halbe Handyhöhe.
+        Jetzt wie die übrigen Seiten: eine Zeile, Erklärung hinter ⓘ. */}
+    <header className="page-title kopf-flach central-intake-title" data-eingang-kopf>
+      <div><Upload/></div>
+      <h1><span className="kopf-text">Eingang</span><span className="kopf-frage"><InfoPopover label="Eingang erklären" text="Neue Unterlagen einfach hineinziehen, prüfen, verstehen und kontrolliert der Familienakte zuordnen."/></span></h1>
       <span className="page-title-rechts"><KlappLeiste seite="eingang" vorgabeZu={EINGANG_ZU}/></span>
-    </section>
+    </header>
 
     {angefangen.length > 0 && onWeitermachen && <section className="card angefangene-stapel" aria-labelledby="angefangen-titel" data-angefangene-stapel={angefangen.length}>
       <div className="card-heading"><span className="ui-heading-help"><h2 id="angefangen-titel">Angefangene Stapel</h2><InfoPopover label="Angefangene Stapel erklären" text="Mit „Später weitermachen“ in „Stapel prüfen“ gemerkt – auch nach einem Neustart. „Weitermachen“ öffnet den Stapel dort, wo du aufgehört hast. „Verwerfen“ löscht nur den gemerkten Stand; Briefe, die schon im Eingang stehen, bleiben."/></span></div>
@@ -195,23 +197,20 @@ export function CentralIntakeCenter({
     </section>}
 
     <section className="card central-intake" data-klapp="neu" aria-labelledby="central-intake-drop-title">
-      <div className="card-heading"><div><span className="ui-heading-help"><h2 id="central-intake-drop-title">Neue Unterlagen erfassen</h2><InfoPopover label="Neue Unterlagen erfassen erklären" text={UI_HELP["Neue Unterlagen erfassen"]}/></span></div><button className="text-link" onClick={() => onGo("help")}>Hilfe <ChevronRight size={16}/></button></div>
+      <div className="card-heading"><div><span className="ui-heading-help"><h2 id="central-intake-drop-title">Neue Unterlagen erfassen</h2><InfoPopover label="Neue Unterlagen erfassen erklären" text={UI_HELP["Neue Unterlagen erfassen"]}/></span></div><button className="text-link eingang-hilfe-link" onClick={() => onGo("help")}>Hilfe <ChevronRight size={16}/></button></div>
       <input ref={inputRef} className="sr-only" type="file" multiple onChange={(event) => { add(event.target.files, "file-picker"); event.currentTarget.value = ""; }}/>
       <input ref={cameraRef} className="sr-only" type="file" accept="image/*" capture="environment" multiple onChange={(event) => { const files = event.target.files ? Array.from(event.target.files) : []; if (files.length) onStartDocumentScan(files); event.currentTarget.value = ""; }}/>
-      <input ref={stapelRef} className="sr-only" type="file" accept="image/*,application/pdf" multiple data-stapel-start onChange={(event) => { const files = event.target.files ? Array.from(event.target.files) : []; if (files.length && onStapel) onStapel(files); event.currentTarget.value = ""; }}/>
       <div className={`central-drop ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); add(event.dataTransfer.files, "drag-drop"); }}>
         <Upload size={42}/><strong>Dateien hier hineinziehen</strong><span>PDF, Word, Foto, Scan, E-Mail oder mehrere Dateien gleichzeitig</span><button type="button" className="button primary" onClick={() => inputRef.current?.click()}>Datei auswählen</button>
       </div>
-      <div className="central-source-grid">
-        <button type="button" className="intake-source" onClick={() => storageReady ? onStartDocumentScan([]) : onGo("security")} data-dokument-scannen><Camera/><span><strong>Dokument fotografieren</strong><small>{storageReady ? <><b>Import:</b> einen Brief fotografieren, gleich prüfen</> : "Zuerst lokalen Tresor verbinden"}</small></span><ChevronRight/></button>
-        {onStapel && <button type="button" className="intake-source" onClick={() => stapelRef.current?.click()} disabled={busy} data-stapel><Upload/><span><strong>Stapel direkt übernehmen</strong><small><b>Import:</b> viele Blätter auf einmal, später einordnen</small></span><ChevronRight/></button>}
-        {onStapelPruefen && <button type="button" className="intake-source" onClick={() => storageReady ? onStapelPruefen() : onGo("security")} disabled={busy} data-stapel-pruefen-start><Scissors/><span><strong>Stapel prüfen</strong><small>{storageReady ? <><b>Trennen:</b> Briefe trennen, einordnen, ablegen</> : "Zuerst lokalen Tresor verbinden"}</small></span><ChevronRight/></button>}
-        {onScanForm && <button type="button" className="intake-source" onClick={() => storageReady ? onScanForm() : onGo("security")} disabled={busy} data-formular-scannen><PenLine/><span><strong>Formular scannen und ausfüllen</strong><small>{storageReady ? <><b>Ausfüllen:</b> Formular scannen und am Bildschirm ausfüllen</> : "Zuerst lokalen Tresor verbinden"}</small></span><ChevronRight/></button>}
-        <button type="button" className="intake-source" onClick={inboxFolderName ? onScanInbox : onSelectInbox} disabled={busy}><Folder/><span><strong>{inboxFolderName ? "Eingangsordner jetzt prüfen" : "Eingangsordner auswählen"}</strong>{inboxFolderName && <small>Freigegeben: {inboxFolderName}</small>}</span><ChevronRight/></button>
-        <button type="button" className="intake-source" onClick={onScanOneDrive} disabled={busy}><Cloud/><span><strong>OneDrive-Familienordner prüfen</strong><small>{oneDriveConnected ? `Verbunden · letzte Prüfung: ${lastChecked}` : "Noch nicht verbunden"}</small></span><ChevronRight/></button>
-      </div>
+      <EingangKacheln kacheln={[
+        { key: "foto", symbol: <Camera/>, lang: "Dokument fotografieren", kurz: "Fotografieren", klein: storageReady ? "Einen Brief fotografieren, gleich prüfen" : "Zuerst lokalen Tresor verbinden", onClick: () => storageReady ? onStartDocumentScan([]) : onGo("security"), daten: { "data-dokument-scannen": "" } },
+        ...(onOrganizer ? [{ key: "organizer", symbol: <FolderSearch/>, lang: "Datei-Organizer / Stapel prüfen", kurz: "Organizer / Stapel", klein: "Ganzen Ordner oder Stapel sortieren, Bestätigtes kommt hierher", onClick: onOrganizer, disabled: busy, daten: { "data-organizer-start": "" } }] : []),
+        ...(onScanForm ? [{ key: "formular", symbol: <PenLine/>, lang: "Formular scannen und ausfüllen", kurz: "Formular ausfüllen", klein: storageReady ? "Formular scannen und am Bildschirm ausfüllen" : "Zuerst lokalen Tresor verbinden", onClick: () => storageReady ? onScanForm() : onGo("security"), disabled: busy, daten: { "data-formular-scannen": "" } }] : []),
+        { key: "ordner", symbol: <Folder/>, lang: inboxFolderName ? "Eingangsordner jetzt prüfen" : "Eingangsordner auswählen", kurz: inboxFolderName ? "Ordner prüfen" : "Ordner wählen", klein: inboxFolderName ? `Freigegeben: ${inboxFolderName}` : "Ordner, aus dem die Akte auf Tipp holt", onClick: inboxFolderName ? onScanInbox : onSelectInbox, disabled: busy, daten: { "data-eingangsordner": "" } },
+        { key: "onedrive", symbol: <Cloud/>, lang: "OneDrive-Familienordner prüfen", kurz: "OneDrive", klein: oneDriveConnected ? `Verbunden · letzte Prüfung: ${lastChecked}` : "Noch nicht verbunden", onClick: onScanOneDrive, disabled: busy, daten: { "data-onedrive": "" } },
+      ] satisfies EingangKachel[]}/>
       {busy && <div className="intake-progress" role="status"><RefreshCw className="spin"/><span>Die ausgewählten Unterlagen werden nur lesend geprüft. Originaldateien bleiben unverändert.</span></div>}
-      <p className="fine-print eingang-organizer-satz" data-organizer-satz>Alten Ordner sortieren? Das macht der Datei-Organizer – danach kommt die Sortierung hierher in den Eingang.</p>
       <InfoZeile title="Keine Überwachung im Hintergrund" className="intake-info"><p>Die Familienakte überwacht weder Ordner noch Outlook dauerhaft. Eine Prüfung beginnt nur nach deinem Klick. Unbekannte Dateitypen bleiben erhalten und werden zur manuellen Prüfung vorgemerkt.</p></InfoZeile>
     </section>
 

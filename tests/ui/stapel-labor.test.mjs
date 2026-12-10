@@ -80,7 +80,7 @@ async function scanPdf(page, seiten) {
 /** Akten-Ablauf „Stapel prüfen“ (Sitzung L): Datei wählen → Trennen → Schnitte und weggelassene Seiten ablesen (Selektoren von L). */
 async function inDerAkte(page, d, base) {
   await page.goto(base, { waitUntil: "networkidle" }); await ready(page);
-  await footer(page, "Eingang"); await page.click("[data-stapel-pruefen-start]"); await page.waitForSelector('[data-stapel-pruefen="Wählen"]');
+  await footer(page, "Eingang"); await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.waitForSelector('[data-stapel-pruefen="Wählen"]');
   await page.setInputFiles("[data-stapel-datei]", [d]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
   await page.waitForSelector("[data-stapel-art]", { timeout: 600000 });

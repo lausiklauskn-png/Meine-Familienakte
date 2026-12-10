@@ -45,8 +45,8 @@ try {
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-  await page.click("[data-stapel-pruefen-start]");
+  if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+  await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
   const st = stapel([0, 1, 4, 7], { mitTrennblatt: true });
   await page.setInputFiles("[data-stapel-datei]", [{ name: "20261209-1349 Post.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, st.seiten), "base64") }]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');

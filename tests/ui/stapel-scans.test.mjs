@@ -34,7 +34,7 @@ try {
   const eigenerTitel = "Grundsteuer 2027 von Hand";
   let kopien = [];
   await step("Erster Durchgang: 2 lesbare Kopien in „Scans“ (Brief 1 = zwei Briefe zusammen, Brief 2 mit eigenem Titel), nichts in die Akte", async () => {
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, stapel([0, 1, 4], {}).seiten), "base64") }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector('[data-stapel-briefe="3"]', { timeout: 300000 });
@@ -54,7 +54,7 @@ try {
     return soll(kopien.length === 2, kopien.map((k) => k.name)) && kopien.map((k) => k.name).join(" · ");
   });
   await step("Wieder öffnen: beide Kopien aus „Scans“ in „Stapel prüfen“ – die zusammengelegte wird wieder in 2 Briefe getrennt vorgeschlagen (nachtrennen)", async () => {
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", kopien.map((k) => ({ name: k.name, mimeType: "application/pdf", buffer: Buffer.from(k.b64, "base64") })));
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     const briefe = [];

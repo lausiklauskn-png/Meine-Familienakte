@@ -8,7 +8,6 @@ import type { DocumentIntakeSource } from "@/lib/document-intake";
  * enden in demselben Eingang mit Prüfliste; abgelegt wird erst nach Bestätigung dort.
  */
 export const ABLEGEN_OEFFNEN = "familienakte:ablegen-oeffnen";
-export const STAPEL_OEFFNEN = "familienakte:stapel-oeffnen";
 export type AblegenWahl = "foto" | "dateien" | "ordner";
 const QUELLE: Record<AblegenWahl, DocumentIntakeSource> = { foto: "camera-scan", dateien: "file-picker", ordner: "local-inbox" };
 
@@ -60,8 +59,7 @@ export function AblegenKnopf({ onDateien, onStapel, onOrganizer }: { onDateien: 
       <button type="button" role="menuitem" onClick={() => setFotoFrage((x) => !x)} aria-expanded={fotoFrage} data-ablegen="foto"><Camera size={18}/><span><strong>Fotografieren</strong><small>Kamera öffnen</small></span></button>
       {fotoFrage && <div className="ablegen-foto-frage" role="group" aria-label="Wie viele Seiten?" data-ablegen-foto-frage>
         <button type="button" role="menuitem" onClick={waehlen(foto)} data-ablegen="foto-eine"><span><strong>Eine Seite</strong><small>ein Foto, gleich im Eingang</small></span></button>
-        <button type="button" role="menuitem" onClick={waehlen(stapel)} data-ablegen="foto-stapel"><span><strong>Mehrere Seiten (Stapel)</strong><small>Blätter gerade ziehen, dann in den Eingang</small></span></button>
-        <button type="button" role="menuitem" className="ablegen-stapel-link" onClick={() => { setOffen(false); setFotoFrage(false); window.dispatchEvent(new Event(STAPEL_OEFFNEN)); }} data-ablegen="stapel-ansehen"><span><small>Schon angefangen? Den offenen Stapel ansehen ›</small></span></button>
+        <button type="button" role="menuitem" onClick={waehlen(stapel)} data-ablegen="foto-stapel"><span><strong>Mehrere Seiten (Stapel)</strong><small>Blätter gerade ziehen, dann in den Datei-Organizer</small></span></button>
       </div>}
       <button type="button" role="menuitem" onClick={waehlen(dateien)} data-ablegen="dateien"><FileText size={18}/><span><strong>Dateien wählen</strong><small>PDF, Fotos, Word, E-Mails</small></span></button>
       <button type="button" role="menuitem" onClick={waehlen(ordner)} data-ablegen="ordner"><FolderOpen size={18}/><span><strong>Ordner</strong><small>alle Dateien eines Ordners</small></span></button>

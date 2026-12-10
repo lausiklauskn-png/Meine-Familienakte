@@ -1851,7 +1851,21 @@ input.af-feld, textarea.af-feld { width: auto; min-height: 0; resize: none; }
 .fa-wfpdf-seite { display: flex; flex-direction: column; gap: 12px; }
 .fa-wfpdf-rahmen { width: 100%; height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 520px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); display: block; }
 /* B3 (10.12.2026): Datei-Organizer in der Akte, gleicher Rahmen wie Workflow PDF. */
-.organizer-rahmen { width: 100%; height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 520px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); display: block; }
+/* Klaus 10.12.2026: Datei-Organizer als Vollbild-Werkzeug (wie in der Privaten Akte) – eine flache Zeile oben, darunter nur der Organizer. */
+.organizer-vollbild .organizer-rahmen { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: #fff; }
+.pro-verbund-kopf.organizer-kopf { justify-content: flex-start; gap: 10px; padding: 3px 10px; min-height: 0; background: var(--brand-soft, #eef5fb); }
+.organizer-kopf h2 { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: baseline; gap: 2px 10px; min-width: 0; white-space: nowrap; }
+.organizer-kopf h2 small { margin: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.organizer-meldung { flex: 1; min-width: 0; font-size: 12px; padding: 2px 8px; border-radius: 8px; background: #e3f6ea; color: #0f5f3a; border: 1px solid #9fd8b5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.organizer-meldung.schlecht { background: #fde8e8; color: #8f252b; border-color: #f0b4b4; }
+.organizer-kopf .organizer-glocke { margin-left: auto; flex: none; display: flex; }
+.organizer-kopf .organizer-glocke .icon-button { width: var(--knopf-hoehe); height: var(--knopf-hoehe); min-height: 0; }
+.organizer-kopf .organizer-zurueck { flex: none; }
+.organizer-kopf .organizer-meldung ~ .organizer-glocke { margin-left: 0; }
+/* Die Akte unter dem Organizer ist weg (HS2: kein FA-Kopf, kein Menü, keine Suche, kein Pfad sichtbar) – nur ihre Fenster dürfen darüber. */
+html.organizer-offen #root { visibility: hidden; }
+html.organizer-offen #root .modal-backdrop { visibility: visible; z-index: 95; }
+@media (max-width: 520px) { .organizer-kopf h2 small { display: none; } }
 /* Stapel direkt übernehmen (2026-11-01): schlanke Liste, große Vorschau erst beim Antippen, „Einordnen“ rechts oben. */
 .fa-stapel { display: flex; flex-direction: column; gap: 12px; }
 .fa-stapel-leiste { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
@@ -3579,7 +3593,7 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .mk-zellen .mk-tag.gewaehlt { background: var(--blue-soft); color: var(--ink); }
 .mk-zellen .mk-punkt { top: 4px; right: 4px; }
 .mk-balkenzeile { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 18px; row-gap: 3px; padding: 30px 0 6px; pointer-events: none; }
-.mk-balken { pointer-events: auto; min-width: 0; margin: 0 3px; border: 0; border-radius: 5px; color: #fff; font: inherit; font-size: .74rem; line-height: 18px; padding: 0 6px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.mk-balken { pointer-events: auto; min-width: 0; margin: 0 3px; border: 0; border-radius: 5px; color: #fff; font: inherit; font-size: .74rem; line-height: 18px; padding: 0 6px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mk-balken.weiter-l { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .mk-balken.weiter-r { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 /* Monat: flache Balken ohne Text (lesbar steht alles in der Liste); im Vollbild mit Titel */
@@ -4211,4 +4225,33 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 :is(.button-row, .modal-actions, .scan-actions-primary, .scan-edit-row) > :is(.button, .fa-knopf) { flex: 0 1 auto !important; width: auto !important; }
 @media (max-width: 620px) {
   .scan-actions-primary, .scan-edit-row, .scan-modal .modal-actions { flex-direction: row !important; align-items: center !important; }
+}
+
+/* B5 (HS2 10.12.2026): Kacheln „Neue Unterlagen erfassen“ – alle gleich groß, am Handy drei nebeneinander ohne Untertext.
+   Schrift gemeinsam (--ek-schrift, app/eingang-kacheln.tsx), Umbruch nur an Leerzeichen; Wörter selbst brechen nie. */
+.central-source-grid.eingang-kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
+.eingang-kachel.intake-source { min-height: 0; height: 100%; grid-template-columns: auto minmax(0, 1fr); gap: 9px; padding: 10px 11px; align-items: center; }
+.eingang-kachel .ek-symbol { display: inline-flex; }
+.eingang-kachel .ek-symbol svg { width: 20px; height: 20px; }
+.eingang-kachel .ek-text { min-width: 0; }
+.eingang-kachel .ek-titel { font-size: var(--ek-schrift, 14px); line-height: 1.25; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.eingang-kachel .ek-wort { white-space: nowrap; }
+.eingang-kachel .ek-kurz { display: none; }
+@media (max-width: 850px) { .central-source-grid.eingang-kacheln { grid-template-columns: repeat(3, minmax(0, 1fr)); } .eingang-kachel.intake-source { min-height: 0; } }
+@media (max-width: 600px) {
+  .central-source-grid.eingang-kacheln { gap: 6px; }
+  .eingang-kachel.intake-source { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 4px; padding: 8px 4px; border-radius: 10px; }
+  .eingang-kachel .ek-symbol svg { width: 18px; height: 18px; }
+  .eingang-kachel .ek-text { width: 100%; }
+  .eingang-kachel small, .eingang-kachel .ek-lang { display: none; }
+  .eingang-kachel .ek-kurz { display: inline; }
+}
+.central-source-grid.eingang-kacheln[data-eng] .eingang-kachel.intake-source { padding-inline: 1px; }
+/* Klaus 10.12.2026 (Foto Handy: „das, was ich benötige, ist nur zum Teil zu sehen“): am Handy kein großes Ziehfeld (Ziehen gibt es
+   dort nicht) – nur der Knopf „Datei auswählen“; „Hilfe ›“ steckt im ⓘ der Überschrift. Die Kacheln stehen so ohne Scrollen im Bild. */
+@media (max-width: 600px) {
+  .central-drop { min-height: 0; flex-direction: row; justify-content: flex-start; gap: 8px; padding: 0; border: 0; background: none; }
+  .central-drop > svg, .central-drop > strong, .central-drop > span { display: none; }
+  .central-intake .eingang-hilfe-link { display: none; }
+  .central-intake-title { margin-bottom: 8px; }
 }

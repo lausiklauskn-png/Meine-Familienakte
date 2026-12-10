@@ -53,38 +53,8 @@ try {
     return soll(o.mime === "text/html" && o.bytes > 0 && /Frageblatt-Probe\.html/.test(o.name), o) && `${o.name} · ${o.mime} an „Öffnen mit“`;
   });
 
-  const bild = await page.evaluate(async () => {
-    const a = document.createElement("canvas"); a.width = 1200; a.height = 1600; const g = a.getContext("2d");
-    g.fillStyle = "#3a3a3a"; g.fillRect(0, 0, a.width, a.height);
-    g.save(); g.translate(600, 800); g.rotate(0.12); g.fillStyle = "#fafafa"; g.fillRect(-380, -537, 760, 1074);
-    g.fillStyle = "#222"; for (let i = 0; i < 18; i++) g.fillRect(-300, -460 + i * 50, 420 + (i % 3) * 60, 10); g.restore();
-    return Array.from(new Uint8Array(await (await new Promise((ok) => a.toBlob(ok, "image/png"))).arrayBuffer()));
-  });
-  await step("Stapel: das gerade gezogene Blatt trägt „bearbeitet · Original dabei“, der Vermerk nennt die Bearbeitung, das Original lässt sich ansehen", async () => {
-    await footer(page, "Eingang");
-    await page.locator("[data-stapel-start]").setInputFiles([{ name: "Original-Probe.png", mimeType: "image/png", buffer: Buffer.from(bild) }]);
-    await page.locator("[data-stapel-seite]").waitFor();
-    await page.locator('[data-stapel-lauf="fertig"]').waitFor({ timeout: 90000 });
-    const zeile = page.locator("[data-stapel-zeile]").first();
-    soll((await zeile.locator("[data-stapel-bearbeitet]").count()) === 1, "Abzeichen fehlt");
-    await zeile.locator(".fa-stapel-name").click();
-    const vermerk = page.locator("[data-stapel-original]"); await vermerk.waitFor();
-    const text = (await vermerk.innerText()).replace(/\s+/g, " ");
-    soll((await vermerk.getAttribute("data-stapel-original")) === "1" && /gerade gezogen/.test(text) && /Original-Foto bleibt erhalten/.test(text), text);
-    soll((await page.locator("[data-stapel-original-ansehen]").count()) === 1, "Kein „Original ansehen“");
-    return text.slice(0, 120);
-  });
-  await step("Einordnen: das Original wandert mit in den Eingang (bleibt auch nach dem Neuladen am Arbeitsstand)", async () => {
-    await page.locator("[data-stapel-einordnen]").click();
-    await page.locator("h1", { hasText: "Eingang" }).waitFor({ timeout: 30000 });
-    await page.locator(".intake-queue-item", { hasText: "Original-Probe" }).first().waitFor({ timeout: 60000 });
-    const stand = await page.evaluate(() => new Promise((ok, nein) => {
-      const r = indexedDB.open("FamilienakteStapel1"); r.onerror = () => nein(r.error);
-      r.onsuccess = () => { const t = r.result.transaction("eingang-dateien", "readonly"); const q = t.objectStore("eingang-dateien").getAll(); q.onsuccess = () => { ok(q.result.map((e) => ({ name: e.file?.name, originale: e.scan?.originals?.length || 0, bearbeitung: e.scan?.bearbeitung || "" }))); r.result.close(); }; };
-    }));
-    const e = stand.find((x) => /Original-Probe/.test(x.name || ""));
-    return soll(e && e.originale === 1 && /gerade gezogen/.test(e.bearbeitung), stand) && `Original dabei · „${e.bearbeitung}“`;
-  });
+  // B5 (10.12.2026): „Stapel direkt übernehmen“ und die Stapel-Seite gibt es nicht mehr; dass alte Stapel-Blätter ihr Original-Foto
+  // in den Eingang mitnehmen, prüft jetzt tests/ui/eingang-kacheln.test.mjs (Parkliste).
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }

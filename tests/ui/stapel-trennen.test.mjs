@@ -41,7 +41,7 @@ async function scanPdf(page, seiten, { kopfueber = false } = {}) {
 }
 const datei = (name, b64) => ({ name, mimeType: "application/pdf", buffer: Buffer.from(b64, "base64") });
 const schnitteLesen = (page) => page.evaluate(() => ({ schnitte: [...document.querySelectorAll("[data-schnitt]")].filter((b) => b.dataset.schnittArt !== "aus").map((b) => Number(b.dataset.schnitt)), arten: [...document.querySelectorAll("[data-schnitt]")].filter((b) => b.dataset.schnittArt !== "aus").map((b) => b.dataset.schnittArt), weg: [...document.querySelectorAll("[data-stapel-weg]")].map((e) => Number(e.closest("[data-stapel-seite]").dataset.stapelSeite)) }));
-async function werkzeug(page) { await footer(page, "Eingang"); await page.click("[data-stapel-pruefen-start]"); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
+async function werkzeug(page) { await footer(page, "Eingang"); await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
 /** Einen Stapel wählen, bis zur Trenn-Ansicht, Schnitte lesen, zurück zu „Wählen“ und abwählen. */
 async function messen(page, name, b64) {
   await page.setInputFiles("[data-stapel-datei]", [datei(name, b64)]);
@@ -135,7 +135,7 @@ try {
     await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]").first().setInputFiles([datei("Scan im Eingang.pdf", await scanPdf(page, st.seiten))]);
     await page.waitForFunction(() => [...document.querySelectorAll(".intake-queue-item")].some((e) => /Scan im Eingang/.test(e.textContent) && !/Analyse läuft/.test(e.textContent)), null, { timeout: 120000 });
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.locator("[data-stapel-eingang]").last().check();
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector('[data-stapel-briefe="2"]', { timeout: 300000 });
