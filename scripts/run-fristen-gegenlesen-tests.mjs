@@ -291,6 +291,14 @@ test("Ankunft (Gegenprobe) – Brief ohne Frist: keine Frist, kein Alarm", () =>
   const e = ankunftsFristen([{ name: "Info.pdf", text: STAPEL[16][1] }], [], "Info", opt);
   assert.equal(e.fristen.length, 0); assert.equal(e.nichtPruefbar.length, 0);
 });
+// Klaus 10.12.2026 (GTÜ-Bericht): „HU fällig 31.01.2051“ kam aus einer Gerätenummer – mehr als 10 Jahre voraus ist keine Frist.
+test("Ankunft – Frist mehr als 10 Jahre voraus (aus einer Gerätenummer) wird nicht angelegt; Gegenprobe: 2032 bleibt", () => {
+  const brief = (j) => `Prüfbericht Hauptuntersuchung\nPrüfgerät Nr. 3101${j}\nNächste Hauptuntersuchung fällig bis 31.01.${j}\nBitte rechtzeitig einen Termin vereinbaren.`;
+  const weit = ankunftsFristen([{ name: "Bericht.pdf", text: brief(2051) }], [], "Bericht", opt);
+  const nah = ankunftsFristen([{ name: "Bericht.pdf", text: brief(2032) }], [], "Bericht", opt);
+  assert.ok(!weit.fristen.some((f) => f.dueAt.startsWith("2051")), JSON.stringify(weit.fristen.map((f) => f.dueAt)));
+  assert.deepEqual(nah.fristen.map((f) => f.dueAt), ["2032-01-31"], "Gegenprobe: eine Frist in 2 Jahren bleibt");
+});
 test("Ankunft – mitgebrachte Frist ersetzt die eigene Lesung nicht (unlesbarer Text → rot, beide Wege)", () => {
   const e = ankunftsFristen([{ name: "Scan.pdf", text: "" }], [{ dueAt: "2030-10-21", weg: "organizer" }], "Scan", opt);
   assert.equal(e.fristen[0].fristPruefung.abgleich, "nur-erste"); assert.deepEqual(e.nichtPruefbar, ["Scan.pdf"]);

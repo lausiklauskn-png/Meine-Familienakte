@@ -141,11 +141,20 @@ export async function stapelKorrigieren(file: File, a: StapelAnalyse, seite: num
   await seiteMerken(stapelSchluessel(file), seite, x).catch(() => undefined);
 }
 /** „Alle als richtig“: alle Markierungen unsicherer Wörter des Stapels weg, Text unverändert. */
-export async function stapelAlleRichtig(file: File, a: StapelAnalyse) {
+export async function stapelAlleRichtig(file: File, a: StapelAnalyse): Promise<Map<number, StapelAnalyse["seiten"][number]["zeilen"]>> {
   const k = stapelSchluessel(file);
   const geaendert: number[] = [];
+  const vorher = new Map<number, StapelAnalyse["seiten"][number]["zeilen"]>();
+  for (const [i, x] of a.seiten.entries()) if (x.zeilen?.some((z) => z.unsicher?.length)) vorher.set(i, x.zeilen);
   for (const [i, x] of a.seiten.entries()) { if (!x.zeilen?.some((z) => z.unsicher?.length)) continue; x.zeilen = x.zeilen.map((z) => z.unsicher ? { ...z, unsicher: undefined } : z); geaendert.push(i); }
   for (const i of geaendert) await seiteMerken(k, i, a.seiten[i]).catch(() => undefined);
+  return vorher;
+}
+/** „Alle als richtig“ zurücknehmen (Klaus 10.12.2026): die Markierungen von vorher wieder herstellen, auch in den gemerkten Seiten. */
+export async function stapelAlleRichtigZurueck(file: File, a: StapelAnalyse, vorher: Map<number, StapelAnalyse["seiten"][number]["zeilen"]>) {
+  const k = stapelSchluessel(file);
+  for (const [i, zeilen] of vorher) { const x = a.seiten[i]; if (x) x.zeilen = zeilen; } // erst alles zurück (die Anzeige liest sofort), dann merken
+  for (const i of vorher.keys()) if (a.seiten[i]) await seiteMerken(k, i, a.seiten[i]).catch(() => undefined);
 }
 
 // ---------- Für den PDF-Leser (Akte und Labor N) ----------

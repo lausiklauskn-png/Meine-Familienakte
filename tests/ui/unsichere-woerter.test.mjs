@@ -99,10 +99,14 @@ try {
     const t = await page.locator("[data-leser-treffer]").getAttribute("data-leser-treffer"); await page.fill("[data-leser-suche]", "");
     return soll(n1 === n0 - 1 && t === "1", { alt, n1, t }) && `„${alt}“ → „Quittenmus“, ${n1} übrig, Suche 1 Treffer`;
   });
-  await step("„Stimmt“ ohne Änderung: Markierung weg, Text gleich; „Alle als richtig“ leert die Liste", async () => {
+  await step("„Stimmt“ ohne Änderung: Markierung weg, Text gleich; „Alle als richtig“ leert die Liste, „zurücknehmen“ stellt sie wieder her", async () => {
     await page.click("[data-leser-unsicher-naechstes]"); await page.click("[data-leser-wort-stimmt]");
     const n2 = await zahl(page);
     await page.click("[data-leser-alle-richtig]"); const n3 = await zahl(page); const zeile = await page.locator("[data-leser-unsicher-zeile]").count();
+    // 2.28.115 (Klaus 10.12.): „Alle als richtig“ lässt sich zurücknehmen – danach wieder setzen, damit der weitere Ablauf gleich bleibt
+    await page.click("[data-stapel-alle-richtig-zurueck]"); await page.waitForTimeout(400); const n4 = await zahl(page);
+    soll(n4 === n2, { n2, n4, text: "„Alle als richtig zurücknehmen“ stellt die Markierungen nicht wieder her" });
+    await page.click("[data-leser-alle-richtig]"); await page.waitForTimeout(300);
     return soll(n2 === n0 - 2 && n3 === 0 && zeile === 0, { n2, n3, zeile }) && `${n2} → Alle als richtig → 0`;
   });
   await step("Korrektur steht im abgelegten Text: lesbare Kopie (Textschicht) enthält „Quittenmus“", async () => {

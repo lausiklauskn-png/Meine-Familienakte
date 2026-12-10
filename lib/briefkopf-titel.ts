@@ -4,8 +4,21 @@
 export type BriefkopfFeld = { wert?: string | null } | null | undefined;
 export type BriefkopfErgebnis = { datum?: BriefkopfFeld; absender?: BriefkopfFeld } | null | undefined;
 
+// Klaus 10.12.2026 (Stapel mit 40 Seiten): Absender wie „Tel. 0 35 04 … Meister: Ostsächsische Sparkasse“, „F.-Nr. UB“, „Version Systemdate…“,
+// „Bedienerführung DSS“ oder nur „Deutsche“/„Dienststelle“ kamen aus Telefon-, Bank-, Fuß- und Systemzeilen. Solche Zeilen sind nie ein
+// Absender (lieber leer als falsch); „Dienststelle … beim DEKRA e.V.“ → „DEKRA“.
+const KEIN_ABSENDER = /(\btel(?:efon)?\b\.?|\bfax\b|e-?mail|@|\biban\b|\bbic\b|\bblz\b|\bkonto(?:nr|nummer)?\b|bankverbindung|ust\.?-?id|steuer-?n(?:r|ummer)|amtsgericht|\bhrb?\s?\d|www\.|https?:|\bversion\b|systemdat|bedienerf(?:ü|ue)hrung|\bseite\s+\d|\bf\.-?\s?nr\b|meister:|geschäftsführ|vorstand:|sitz der gesellschaft)/i;
+const NUR_WORT = /^(deutsche[rs]?|dienststelle|niederlassung|absender|von|an|herr|frau|firma|abteilung|kundenservice|ihr zeichen|unser zeichen|betreff)$/i;
+export function absenderSaeubern(roh: unknown): string {
+  let s = String(roh ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const bei = /\bbei(?:m| der| dem)\s+([A-ZÄÖÜ][A-Za-zÄÖÜäöüß&-]+(?: [A-ZÄÖÜ][A-Za-zÄÖÜäöüß&-]+){0,3})(?:\s+e\.\s?V\.)?\s*[,.;]?\s*$/.exec(s);
+  if (bei && /(dienststelle|niederlassung|prüfstelle|station|außenstelle|stelle)\b/i.test(s.slice(0, bei.index))) s = bei[1].trim();
+  if (!s || KEIN_ABSENDER.test(s) || NUR_WORT.test(s) || /\d[\d ]{7,}/.test(s)) return "";
+  return s;
+}
+
 export function briefTitel(kopf: BriefkopfErgebnis): string | null {
-  const absender = String(kopf?.absender?.wert || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  const absender = absenderSaeubern(kopf?.absender?.wert);
   if (!absender) return null;
   const iso = String(kopf?.datum?.wert || "");
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -38,7 +51,7 @@ export function briefAngaben(kopf: BriefkopfRoh): BriefAngaben | null {
     nummern.push({ art: NUMMER_ART[roh] || rein(n?.art, 30) || "Nummer", wert });
     if (nummern.length >= 6) break;
   }
-  const a: BriefAngaben = { absender: rein(kopf.absender?.wert), empfaenger: rein(kopf.empfaenger?.wert), datum, nummern, thema: LEBENSBEREICHE_BRIEF.includes(thema) ? thema : "", betreff: rein(kopf.betreff?.wert, 200) };
+  const a: BriefAngaben = { absender: absenderSaeubern(kopf.absender?.wert), empfaenger: rein(kopf.empfaenger?.wert), datum, nummern, thema: LEBENSBEREICHE_BRIEF.includes(thema) ? thema : "", betreff: rein(kopf.betreff?.wert, 200) };
   return a.absender || a.empfaenger || a.datum || a.nummern.length || a.thema ? a : null;
 }
 
@@ -88,6 +101,11 @@ export function runBriefkopfTitelSelfTests() {
     t("nur Absender → ohne Datum", briefTitel({ absender: { wert: "Stadt Musterstadt" }, datum: null }) === "Brief von Stadt Musterstadt"),
     t("ohne Absender → kein Vorschlag", briefTitel({ absender: null, datum: { wert: "2026-10-12" } }) === null),
     t("nichts → kein Vorschlag", briefTitel(null) === null),
+    // Klaus 10.12.2026: Telefon-/Bank-/Fuß-/Systemzeilen sind nie ein Absender; Gegenprobe: echte Absender bleiben
+    t("Telefonzeile kein Absender (kein „Brief von Tel. …“)", briefTitel({ absender: { wert: "Tel. 0 35 04 61 23 45 Meister: Ostsächsische Sparkasse" } }) === null),
+    t("„F.-Nr. UB“, „Version Systemdatei“, „Bedienerführung DSS“, „Deutsche“, „Dienststelle“ → leer", ["F.-Nr. UB", "Version Systemdatei 4.2", "Bedienerführung DSS", "Deutsche", "Dienststelle", "IBAN DE00 1234 5678 9000 0000 00", "info@lindwurm.example"].every((x) => absenderSaeubern(x) === "")),
+    t("„Dienststelle Musterstadt beim DEKRA e.V.“ → „DEKRA“", absenderSaeubern("Dienststelle Musterstadt beim DEKRA e.V.") === "DEKRA"),
+    t("Gegenprobe: echte Absender bleiben", ["Ostsächsische Sparkasse Dresden", "Stadtwerke Lindwurm GmbH", "DEKRA e.V.", "Deutsche Rentenversicherung Bund", "Landratsamt Musterkreis"].every((x) => absenderSaeubern(x) === x)),
     ...runBriefAngabenSelfTests(t),
   ];
 }
