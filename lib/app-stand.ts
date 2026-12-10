@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.118: Sammelstand – Kleinblöcke B1/B2/B7/B8/B11/B12 + Lernbericht, Maske Namensstellen, Stapel-Paket P1–P3, Datei-Organizer in der Akte (B3, Vollbild), Eingang-Kacheln (B5), Mehrere mit KI (B10), schlanker Kopf (B13).
   // 2.28.115: Stapel Einordnen (Vorschau, Ansehen, Stimmt umschaltbar, Mit KI einordnen), Später weitermachen/Angefangene Stapel (lib/stapel-kern/stand.ts), Ablage „Nur lesbare Kopien“, Scan-Ordner-Weg, Mit KI besser benennen (lib/ki-einordnen.ts), Absender-/Fristen-Filter, weniger unsichere Wörter (lib/stapel-kern/unsicher.ts), Tresor & Backup ohne Widersprüche, gescanntes PDF nie als Bytes an die KI, Eingangsschilder.
   // 2.28.114: Stapel prüfen – „✓ n Briefe bereit – Jetzt prüfen“ im Werkzeug und als Leiste oben (stapel-hintergrund: hintergrundFenster), Android-Mitteilung (FamilienakteArbeit.fertig), echte Ordnerwahl in der App (app/stapel-ordner.ts); unsichere Wörter an der Wort-Box der Erkennung, dick rot unterstrichen; Prüfen-Fenster mit fester Kopf- und Fußleiste.
   // 2.28.113: Workflow PDF Basic 1.2.2 (dff5a88) als Klon und Kern: automatische Prüfung beim Öffnen (≤ 60 Seiten), Scan-Suche, Lesekern Fassung 2.

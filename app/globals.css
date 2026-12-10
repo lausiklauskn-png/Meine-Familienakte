@@ -4431,3 +4431,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 @media (max-width: 600px) { .queue-actions.aktionszeile, .queue-actions.aktionszeile:has(.button.klein) { flex-wrap: nowrap; } }
 .queue-actions.aktionszeile { flex-direction: row; align-items: center; min-width: 0; }
 @media (max-width: 560px) { .queue-actions.aktionszeile .button { width: auto; flex: 0 0 auto; } }
+
+/* Knopfmaß (Sammel-PR 2.28.118): passt ein Knopftext am Handy nicht, wird der Text kürzer (voller Name im title). */
+.knopf-kurz { display: none; }
+@media (max-width: 600px) { .knopf-lang { display: none; } .knopf-kurz { display: inline; } }
