@@ -149,6 +149,19 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   gruen("Drehen geht mit in die Ablage (90°/270° im Teil), Original unverändert; Gegenprobe ohne Drehung bleibt 0°");
 }
 {
+  // 2.28.115 C/C2: nichtssagender Titel, Titel aus der KI-Einordnung, neuer Name einer schon geschriebenen Kopie.
+  const kern = await import("../lib/stapel-kern/index.ts");
+  for (const t of ["", "20261209 1449", "20261209_1449 Brief 1 von 3", "Post KI – Brief 2 von 5", "Scan 12", "IMG_0042"]) assert.ok(kern.titelSchlecht(t), `schlecht: „${t}“`);
+  assert.ok(kern.titelSchlecht("Rechnung_Mai", "Rechnung_Mai.pdf"), "Titel = Dateiname");
+  for (const t of ["Jahresabrechnung Strom 2026", "Brief von Autohaus Erfunden GmbH, 18.04.2026", "Steuerbescheid 2025"]) assert.ok(!kern.titelSchlecht(t, "x.pdf"), `Gegenprobe gut: „${t}“`);
+  const kt = kern.kiTitel({ absender: "Stadtwerke Musterhausen", art: "Abrechnung", datum: "2026-01-03" });
+  assert.equal(kt, "Stadtwerke Musterhausen – Abrechnung – 03.01.2026");
+  assert.equal(kern.kiTitel({ absender: "", art: null, datum: null }), "", "nichts erkannt → leer (alter Titel bleibt)");
+  assert.equal(kern.kopieNeuerName("2026-01-03_Stadtwerke-Musterhausen_Post-KI-Brief-1-von-3.pdf", { titel: kt, absender: "Stadtwerke Musterhausen", datum: "2026-01-03" }), "2026-01-03_Stadtwerke-Musterhausen_Abrechnung.pdf");
+  assert.equal(kern.kopieNeuerName("2026-12-09_20261209-1449_14-49.pdf", { titel: kt, absender: "Stadtwerke Musterhausen", datum: null }), "2026-12-09_Stadtwerke-Musterhausen_Abrechnung_14-49.pdf", "Scan-Datum vorn und Uhrzeit hinten bleiben");
+  gruen("Mit KI einordnen/benennen: nichtssagende Titel erkannt (Gegenprobe: gute bleiben), Titel „Absender – Art – Datum“, Kopie-Name ohne Reste");
+}
+{
   // Lesbare Kopie (Klaus 09.12.): Name JJJJ-MM-TT_Absender_Titel.pdf, sichere Zeichen, ≤ 100, Doppel _2/_3, Metadaten und Textschicht.
   const kern = await import("../lib/stapel-kern/index.ts");
   assert.equal(kern.lesbarName({ datum: "2026-11-12", absender: "DRK", titel: "Gutachten" }), "2026-11-12_DRK_Gutachten.pdf");

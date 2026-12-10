@@ -69,7 +69,9 @@ export async function dokumentTextOcr(file: File): Promise<string> {
 
 export async function dokumentText(file: File): Promise<string> {
   if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
-    try { const t = await pdfText(file); if (t.trim()) return t; } catch { /* unten der einfache Weg */ }
+    // Klaus 10.12.2026: ein gescanntes PDF ohne Textebene ging als rohe PDF-Bytes („%PDF-1.7 … stream …“) an die KI – der einfache Weg
+    // unten liest Zeichenfolgen aus der Datei. Bei PDF nur pdf.js; leer = Texterkennung (textVon/dokumentTextOcr).
+    try { return await pdfText(file); } catch { return ""; }
   }
   return (await inventoryTextHint(file)).textHint;
 }

@@ -5,7 +5,7 @@ import { chooseExportDestination } from "./local-vault";
 import { gemerktenOrdnerOeffnen, ortMerken } from "./laufwerk";
 import { NativerOrdner, ordnerPlugin } from "./nativer-ordner";
 import { pdfLibLaden } from "./stapel";
-import { eindeutigerName, lesbareKopie, type LesbarAngaben, type LesbarPdfLib } from "../lib/stapel-kern/index.ts";
+import { eindeutigerName, kopieNeuerName, lesbareKopie, type LesbarAngaben, type LesbarPdfLib } from "../lib/stapel-kern/index.ts";
 
 const KENNUNG = "lesbare-kopie";
 const SCHLUESSEL = "familienakte-lesbare-kopie-v1";
@@ -45,7 +45,7 @@ async function vorhanden(ordner: FileSystemDirectoryHandle): Promise<Set<string>
 }
 
 /** Kopien schreiben. `briefe`: Datei, Name (aus der Karte, schon gesäubert), Angaben und je Seite die erkannten Zeilen (null = Textebene da). */
-export async function kopienSchreiben(ordner: FileSystemDirectoryHandle, briefe: Array<{ file: File; name: string; angaben: LesbarAngaben; zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null> }>,
+export async function kopienSchreiben(ordner: FileSystemDirectoryHandle, briefe: Array<{ file: File; name: string; angaben: LesbarAngaben; zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; /** Dokument der Akte – Name wird gemerkt (Umbenennen) */ docId?: string }>,
   fortschritt?: (n: number) => void): Promise<{ namen: string[]; fehler: string[] }> {
   const lib = await pdfLibLaden() as unknown as LesbarPdfLib;
   const belegt = await vorhanden(ordner); const namen: string[] = [], fehler: string[] = [];
@@ -55,10 +55,38 @@ export async function kopienSchreiben(ordner: FileSystemDirectoryHandle, briefe:
       const name = eindeutigerName(b.name, belegt); belegt.add(name);
       const h = await ordner.getFileHandle(name, { create: true }); const w = await h.createWritable();
       await w.write(bytes as BlobPart); await w.close();
-      namen.push(name);
+      namen.push(name); if (b.docId) kopieNameMerken(b.docId, name);
     } catch (e) { fehler.push(`Lesbare Kopie „${b.name}“: ${e instanceof Error ? e.message : "nicht gespeichert"}`); }
     fortschritt?.(i + 1);
   }
   (globalThis as { __lesbareKopien?: string[] }).__lesbareKopien = namen; // für die Probe
   return { namen, fehler };
+}
+
+// ---------- Umbenennen (2.28.115 C2 „Mit KI besser benennen“) ----------
+// Welche Kopie zu welchem Dokument gehört, weiß nur dieses Gerät (der Ordner ist auch nur hier gewählt).
+const NAMEN = "familienakte-lesbare-kopie-namen-v1";
+function namenLesen(): Record<string, string> { try { return JSON.parse(localStorage.getItem(NAMEN) || "{}") as Record<string, string>; } catch { return {}; } }
+function namenSchreiben(m: Record<string, string>) { try { localStorage.setItem(NAMEN, JSON.stringify(m)); } catch { /* nur für diese Sitzung */ } }
+export function kopieNameMerken(docId: string, name: string) { const m = namenLesen(); m[docId] = name; namenSchreiben(m); }
+export function kopieNameVon(docId: string): string | null { return namenLesen()[docId] || null; }
+
+/** Kopie eines Dokuments umbenennen: neuer Titel auch in den Metadaten der PDF; der alte Name bleibt nicht liegen.
+ *  „fehlt“ = keine gemerkte Kopie oder Datei nicht mehr im Ordner (dann bleibt alles, wie es ist). */
+export async function kopieUmbenennen(ordner: FileSystemDirectoryHandle, docId: string, neu: { titel: string; absender?: string; datum?: string | null }): Promise<{ stand: "umbenannt"; alt: string; neu: string } | { stand: "fehlt" }> {
+  const alt = kopieNameVon(docId); if (!alt) return { stand: "fehlt" };
+  let datei: File;
+  try { datei = await (await ordner.getFileHandle(alt)).getFile(); } catch { return { stand: "fehlt" }; }
+  const lib = await pdfLibLaden() as unknown as LesbarPdfLib & { PDFDocument: { load: (b: Uint8Array, o?: unknown) => Promise<{ setTitle: (t: string) => void; save: () => Promise<Uint8Array> }> } };
+  const dok = await lib.PDFDocument.load(new Uint8Array(await datei.arrayBuffer()), { ignoreEncryption: true });
+  dok.setTitle(neu.titel);
+  const bytes = await dok.save();
+  const belegt = await vorhanden(ordner); belegt.delete(alt);
+  const name = eindeutigerName(kopieNeuerName(alt, neu), belegt);
+  if (name !== alt) {
+    const h = await ordner.getFileHandle(name, { create: true }); const w = await h.createWritable(); await w.write(bytes as BlobPart); await w.close();
+    await ordner.removeEntry(alt);
+  } else { const h = await ordner.getFileHandle(alt); const w = await h.createWritable(); await w.write(bytes as BlobPart); await w.close(); }
+  kopieNameMerken(docId, name);
+  return { stand: "umbenannt", alt, neu: name };
 }

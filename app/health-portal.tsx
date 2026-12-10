@@ -83,7 +83,7 @@ import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelNachtragen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
@@ -202,6 +202,8 @@ const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m
 // Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
 const StapelPruefen = lazy(() => import("./stapel-pruefen").then((m) => ({ default: m.StapelPruefen })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
+import { benennenVorschlag, type BenennenVorschlag } from "../lib/ki-einordnen";
+const BesserBenennen = lazy(() => import("./besser-benennen").then((m) => ({ default: m.BesserBenennen })));
 import { runDocumentScanSelfTests, type DocumentScanPdfFile } from "@/lib/document-scan";
 import { briefTitel, briefAngaben, briefZeile, gleicheNummer, vorgangVon, nummernAusText, nummernText, type BriefAngaben, type BriefkopfRoh } from "@/lib/briefkopf-titel";
 const NetzSeite = lazy(() => import("./netz-seite").then((m) => ({ default: m.NetzSeite })));
@@ -637,6 +639,9 @@ function HealthPortalContent() {
   const [megaOpen, setMegaOpen] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [kiSortIds, setKiSortIds] = useState<string[] | null>(null);
+  // 2.28.115 C2 „Mit KI besser benennen“: erst die KI (Eingänge), dann das Fenster zum Bestätigen (Vorschläge je Dokument)
+  const [benennenIds, setBenennenIds] = useState<string[] | null>(null);
+  const [benennen, setBenennen] = useState<BenennenVorschlag[] | null>(null);
   const [uploadInitialFile, setUploadInitialFile] = useState<File | null>(null);
   const [uploadSource, setUploadSource] = useState<DocumentIntakeSource>("file-picker");
   const [uploadFromStart, setUploadFromStart] = useState(false);
@@ -2309,16 +2314,29 @@ function HealthPortalContent() {
           queue={centralIntakeQueue} storageReady={!!vaultHandle} oneDriveConnected={!!oneDriveHandle} inboxFolderName={inboxFolderName} busy={intakeBusy} checkedAt={intakeCheckedAt}
           onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
-          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
+          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
           onStapelPruefen={() => setStapelPruefenAuf(true)} onStapelZurueck={(id) => void stapelZurueckholen(id)}
           onGo={(id, targetId) => go(id, targetId)}
-        /></Suspense>{stapelPruefenAuf && <Suspense fallback={null}><StapelPruefen queue={centralIntakeQueue} records={familyRecords} bereit={!!vaultHandle}
+        /></Suspense>{stapelPruefenAuf && <Suspense fallback={null}><StapelPruefen queue={centralIntakeQueue} records={familyRecords} bereit={!!vaultHandle} profil={maskeProfil}
           dateiVon={(id) => { const q = centralIntakeQueue.find((i) => i.id === id); return q ? eingangDatei(q) : Promise.reject(new Error("Der Eingang ist nicht mehr da.")); }}
           textVon={stapelText} einreihen={stapelEinreihen}
           ablegen={async (ids, vorgaben, fortschritt) => { const r = await sammelAblegen(ids, [], fortschritt, undefined, vorgaben); return { docIds: r.docIds, fehler: r.fehler }; }}
           fristen={stapelTermine}
           onDokument={(docId) => { setStapelPruefenAuf(false); go("documents", docId); }} onFristen={() => { setStapelPruefenAuf(false); go("reminders"); }}
-          onClose={() => setStapelPruefenAuf(false)}/></Suspense>}{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
+          onClose={() => setStapelPruefenAuf(false)}/></Suspense>}{benennenIds && <Suspense fallback={null}><KiSortierenEingang
+          stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint }))}
+          profil={maskeProfil} onVorschlaege={() => undefined} onClose={() => setBenennenIds(null)}
+          onEinordnen={(m) => {
+            const liste: BenennenVorschlag[] = [];
+            for (const [id, a] of m) {
+              const item = centralIntakeQueue.find((x) => x.id === id); const doc = item?.savedDocumentId ? localDocuments.find((d) => d.id === item.savedDocumentId) : undefined;
+              if (!item || !doc) continue;
+              const v = benennenVorschlag({ docId: doc.id, alt: eingangBestand?.get(doc.id)?.titel || doc.originalName, dateiname: item.file.name, datum: doc.documentDate }, a);
+              if (v) liste.push(v);
+            }
+            if (liste.length) setBenennen(liste); else setNotice({ kind: "info", text: "Die KI hat keinen besseren Namen gefunden – es bleibt, wie es ist." });
+          }}/></Suspense>}{benennen && <Suspense fallback={null}><BesserBenennen vorschlaege={benennen} onClose={() => setBenennen(null)}
+          umbenennen={async (liste) => { if (!vaultHandle) throw new Error("Zuerst den Tresor öffnen."); const n = await dokumenteTitelSetzen(vaultHandle, liste); if (n) await refreshLocal(vaultHandle); return n; }}/></Suspense>}{kiSortIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => kiSortIds.includes(item.id) && item.status !== "Übernommen" && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: item.analysis?.title || item.file.name, text: item.analysis!.contentHint, datei: item.file instanceof File ? item.file : undefined }))}
           profil={maskeProfil} onClose={() => setKiSortIds(null)}
           onAblegen={(ablage, vorschlaege) => { void (async () => {
