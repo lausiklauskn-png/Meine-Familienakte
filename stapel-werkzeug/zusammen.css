@@ -22,7 +22,7 @@
 .zf-klein:disabled { color: #5f6670; background: #f1f3f5; cursor: default; }
 .zf-leer { margin: 6px 0; color: var(--muted, #555f6d); font-size: .85rem; }
 .zf-fuss { display: grid; gap: 4px; }
-.zf-fuss .button { width: 100%; min-height: 32px; padding: 4px 10px; font-size: .88rem; line-height: 1.2; white-space: nowrap; }
+.zf-fuss .button { width: 100%; } /* Höhe, Abstand, Schrift: gemeinsames Knopfmaß (stapel-pruefen.css) */
 .zf-ergebnis { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; font-size: .85rem; }
 .zf-ergebnis .text-link { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .zf-geist { position: fixed; z-index: 2000; pointer-events: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
