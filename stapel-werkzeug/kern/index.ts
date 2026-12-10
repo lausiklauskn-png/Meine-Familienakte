@@ -15,6 +15,7 @@ export * from "./erkennung.ts";
 export * from "./lesbar.ts";
 export * from "./stand.ts";
 export * from "./unsicher.ts";
+export * from "./zusammen.ts";
 
 // ---------- Werkzeuge, die der Aufrufer mitgibt ----------
 type PdfSeite = {

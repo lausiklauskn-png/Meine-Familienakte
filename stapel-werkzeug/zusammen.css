@@ -1,0 +1,36 @@
+/* Zusammenführen-Container des Stapel-Werkzeugs. Farben aus den Variablen der App (mit Ersatz), Knöpfe schlank, nichts über den Rand. */
+.stapel-teil > .zf-flaeche.zf-flaeche { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; }
+.zf-flaeche > .pdf-leser { flex: 1 1 auto; min-width: 0; height: auto; min-height: 180px; }
+.zf-container { flex: 0 0 min(300px, 38%); min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line, #d3d9e1);
+  border-radius: 12px; background: var(--paper, #fff); color: var(--ink, #1b2430); overflow: hidden; }
+.zf-container[data-zf-drueber] { outline: 3px solid var(--navy-2, #1f4f86); outline-offset: -3px; background: var(--blue-soft, #e8f0fa); }
+.zf-kopf { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zf-kopf b { white-space: nowrap; }
+.zf-zahl { color: var(--muted, #555f6d); font-size: .85rem; white-space: nowrap; }
+.zf-zu { margin-left: auto; width: 30px; height: 30px; min-height: 30px; }
+.zf-quellen, .zf-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
+.zf-quellen { padding-bottom: 6px; border-bottom: 1px solid var(--line, #d3d9e1); }
+.zf-liste { flex: 1 1 auto; min-height: 40px; overflow: auto; align-content: start; }
+.zf-quellen li, .zf-liste li { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 4px; border-radius: 8px; background: var(--canvas, #f4f6f9); }
+.zf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
+.zf-griff { flex: none; display: grid; place-items: center; width: 22px; height: 30px; cursor: grab; color: var(--muted, #555f6d); touch-action: none; user-select: none; -webkit-user-select: none; }
+.zf-bild { flex: none; width: 30px; height: 40px; padding: 0; border: 1px solid var(--line, #d3d9e1); border-radius: 4px; background: #fff; display: grid; place-items: center; overflow: hidden; cursor: pointer; }
+.zf-bild img { width: 100%; height: 100%; object-fit: cover; }
+.zf-knoepfe { flex: none; display: flex; gap: 2px; }
+.zf-klein { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; padding: 2px 6px; border: 1px solid var(--line, #d3d9e1); border-radius: 8px;
+  background: #fff; color: var(--navy, #16365c); font: inherit; font-size: .8rem; cursor: pointer; white-space: nowrap; }
+.zf-klein:disabled { color: #5f6670; background: #f1f3f5; cursor: default; }
+.zf-leer { margin: 6px 0; color: var(--muted, #555f6d); font-size: .85rem; }
+.zf-fuss { display: grid; gap: 4px; }
+.zf-fuss .button { width: 100%; }
+.zf-ergebnis { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; font-size: .85rem; }
+.zf-ergebnis .text-link { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.zf-geist { position: fixed; z-index: 2000; pointer-events: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 4px 8px; border-radius: 8px; background: var(--navy, #16365c); color: #fff; font-size: .8rem; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); }
+body[data-zf-zieht] { user-select: none; -webkit-user-select: none; }
+.zf-seite-knoepfe { display: inline-flex; gap: 2px; align-items: center; }
+.zf-seite-knoepfe .zf-griff { height: 28px; }
+@media (max-width: 640px) {
+  .stapel-teil > .zf-flaeche.zf-flaeche { flex-direction: column; }
+  .zf-container { flex: 0 0 auto; max-height: 42%; }
+}

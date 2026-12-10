@@ -4,8 +4,8 @@
  * Die Oberfläche liest und schreibt nur diesen Stand. Ohne Importe.
  *
  * Fassungen: 1 = Form bis zum eigenen Paket (Kennungen und Karten oben); 2 = Teile in `briefe`, alles nur fürs Einordnen unter
- * `einordnen` (fehlt im Modus „organizer“). `standLesen` hebt jeden gemerkten Stand auf die aktuelle Fassung – ohne diese Weiche
- * gingen Briefe und Karten eines alten Stands verloren.
+ * `einordnen` (fehlt im Modus „organizer“); 3 = dazu der Zusammenführen-Container (`zusammen`). `standLesen` hebt jeden gemerkten
+ * Stand auf die aktuelle Fassung – ohne diese Weiche gingen Briefe und Karten eines alten Stands verloren.
  */
 
 /** Ein gewählter Stapel. `datei` ist das Original (Blob/File), wenn es nicht schon bei der App liegt (`itemId`). */
@@ -15,7 +15,10 @@ export type StandHerkunft = { zeilen: Array<Array<{ text: string; y: number; x?:
 export type StandKarte = { titel: string; bereich: string; datum: string | null; absender: string; stimmt: boolean; geladen: boolean; vonKi?: boolean; termine: Record<string, { an: boolean; datum: string }>; dateiname?: string };
 export type StandEinordnen = { karten: Record<string, StandKarte>; sicher: string[]; ablage?: "akte" | "kopien" };
 
-export const STAND_FASSUNG = 2;
+/** Zusammenführen-Container: Seiten in Reihenfolge, und was schon zusammengeführt aus Stapeln entnommen ist (fällt dort weg). */
+export type StandZusammen = { eintraege: Array<{ id: string; qKey: string; seite: number; name: string; drehung?: number }>; entnommen: Record<string, number[]> };
+
+export const STAND_FASSUNG = 3;
 export type StapelStand<D = unknown> = {
   fassung: typeof STAND_FASSUNG;
   id: string; angelegt: string; geaendert: string;
@@ -32,20 +35,24 @@ export type StapelStand<D = unknown> = {
   herkunft: Record<string, StandHerkunft>;
   /** Nur Modus „akte“: Karten, mit Trennblatt getrennte Teile, Ablage */
   einordnen?: StandEinordnen;
+  /** Zusammenführen-Container (ab Fassung 3) */
+  zusammen?: StandZusammen;
 };
 /** Fassung 1 (bis 2.28.115): wie sie noch in den Speichern liegt. */
-export type StapelStandF1<D = unknown> = Omit<StapelStand<D>, "fassung" | "briefe" | "einordnen"> & { fassung?: undefined | 1; ids: string[]; karten: Record<string, StandKarte>; sicherIds: string[]; ablage?: "akte" | "kopien" };
+export type StapelStandF1<D = unknown> = Omit<StapelStand<D>, "fassung" | "briefe" | "einordnen" | "zusammen"> & { fassung?: undefined | 1; ids: string[]; karten: Record<string, StandKarte>; sicherIds: string[]; ablage?: "akte" | "kopien" };
 
 /** Fassungs-Weiche: jeden gemerkten Stand (Fassung 1 oder 2) in die aktuelle Form; Unbrauchbares → null. Nichts geht verloren. */
 export function standLesen<D>(roh: unknown): StapelStand<D> | null {
   if (!roh || typeof roh !== "object") return null;
   const s = roh as Partial<StapelStand<D>> & Partial<StapelStandF1<D>>;
   if (typeof s.id !== "string" || !Array.isArray(s.quellen)) return null;
-  if (s.fassung === STAND_FASSUNG) return { ...(s as StapelStand<D>), briefe: Array.isArray(s.briefe) ? s.briefe : [], herkunft: s.herkunft || {} };
+  const zusammen = (z: unknown): StandZusammen => { const x = (z || {}) as Partial<StandZusammen>; return { eintraege: Array.isArray(x.eintraege) ? x.eintraege : [], entnommen: x.entnommen || {} }; };
+  // Fassung 2 → 3: nur der Container kommt dazu (leer)
+  if (s.fassung === STAND_FASSUNG || (s.fassung as unknown) === 2) return { ...(s as StapelStand<D>), fassung: STAND_FASSUNG, briefe: Array.isArray(s.briefe) ? s.briefe : [], herkunft: s.herkunft || {}, zusammen: zusammen(s.zusammen) };
   if (s.fassung !== undefined && s.fassung !== 1) return null; // neuere Fassung als dieses Werkzeug: nicht anfassen
   const { ids, karten, sicherIds, ablage, fassung: _f, ...rest } = s as StapelStandF1<D>; void _f;
   return { ...rest, fassung: STAND_FASSUNG, plaene: rest.plaene || [], k: rest.k || 0, briefe: ids || [], herkunft: rest.herkunft || {},
-    einordnen: { karten: karten || {}, sicher: sicherIds || [], ...(ablage ? { ablage } : {}) } } as StapelStand<D>;
+    einordnen: { karten: karten || {}, sicher: sicherIds || [], ...(ablage ? { ablage } : {}) }, zusammen: zusammen(null) } as StapelStand<D>;
 }
 
 /** Wie lange ein angefangener Stapel ohne Änderung bleibt (danach räumt der Anschluss ihn weg; die übergebenen Teile bleiben bei der App). */
