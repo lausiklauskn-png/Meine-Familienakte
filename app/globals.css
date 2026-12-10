@@ -4275,6 +4275,11 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   /* Aktionszeile der Unterlage am Handy in EINER Reihe: Textknöpfe ohne zusätzliches Symbol, eindeutige als Symbol (oben) */
   .library-aktionen > .button:not(.symbol-handy) > svg { display: none; }
 }
+/* Lernbericht (Hilfe › App verbessern, HS2 10.12.2026): ein schlanker Knopf mit ⓘ in einer Zeile, darunter erst nach dem Tipp der Bericht */
+.lernbericht { display: grid; gap: 8px; }
+.lernbericht-kopf { display: flex; align-items: center; gap: var(--knopf-luecke); flex-wrap: wrap; }
+.lernbericht-text { margin: 0; max-height: 40vh; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #f6f9fb; color: var(--ink); font: .82rem/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: break-word; }
+
 /* Knopfmaß-Zusatz „Handy“ (Klaus 10.12.2026 über HS2; Vorbild Bibliothekszeile): EINE Aktionszeile je Karte (`AktionsLeiste`),
    am Handy bekannte Handlungen als `icon-button`, Seltenes im Menü „⋯ Mehr“. */
 .aktionszeile { display: flex; align-items: center; gap: var(--knopf-luecke); flex-wrap: wrap; min-width: 0; }
