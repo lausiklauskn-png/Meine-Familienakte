@@ -1,4 +1,6 @@
 import { SchriftKnopf } from "./schrift-knopf";
+import { Fortschritt, HintergrundZeilen } from "./fortschritt";
+import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { anKi, PseudoFenster, PseudoKnopf } from "./pseudo-knopf";
 import { textAlsPdf } from "../lib/text-pdf";
 import { MaskeProfileKarte } from "./maske-profile";
@@ -809,7 +811,8 @@ function HealthPortalContent() {
       const data = await readLocalVaultData(vaultHandle);
       if (sampleDataPresent(data)) await removeSampleFamily(vaultHandle);
       // P7: Sind eigene Daten da, arbeitet die Demo an einer Kopie davon; sonst Beispielfamilie. Der Demo-Bereich wird vorher geleert.
-      setNotice({ kind: "info", laeuft: true, text: "Demo wird vorbereitet: eigene Daten werden in den getrennten Demo-Bereich kopiert. Das Original bleibt unverändert." });
+      // B7: ein benannter Balken oben statt einer Laufmeldung
+      vorgangMelden({ id: "demo-vorbereiten", name: "Demo vorbereiten", text: "eigene Daten werden in den getrennten Demo-Bereich kopiert" });
       // Eine passende Demo läuft weiter (mit ihren Testimporten); sonst neu: Kopie oder Beispielfamilie.
       if (await demoNochPassend(vaultHandle, demoQuelleLesen(localStorage))) { switchDemo(true); return; }
       await resetDemoStorage();
@@ -817,7 +820,7 @@ function HealthPortalContent() {
       try { localStorage.setItem(DEMO_QUELLE_SCHLUESSEL, JSON.stringify(quelle)); } catch { /* ohne Merker startet die Beispielfamilie */ }
       switchDemo(true);
     } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Der bisherige Beispielbestand konnte nicht sicher bereinigt werden." }); }
-    finally { setSampleBusy(false); }
+    finally { setSampleBusy(false); vorgangEnde("demo-vorbereiten"); }
   };
 
   const oneDriveReachable = !!oneDriveHandle && !!oneDriveSummary;
@@ -953,9 +956,9 @@ function HealthPortalContent() {
           const stand = await navigator.storage?.estimate?.().catch(() => null);
           const platz = speicherReicht(stand ?? null, bytes);
           if (!platz.ok) { abbruch = `Zu wenig freier Speicher für ${blockText(bi + 1, bloecke.length, block.length)}: ${mbBlock(platz.frei || 0)} frei, ${mbBlock(platz.noetig)} nötig. Bitte Platz schaffen (Papierkorb leeren, Sicherung auf eine Festplatte) und erneut prüfen.`; break; }
-          if (bloecke.length > 1) { setNotice({ kind: "info", laeuft: true, text: `Eingang: ${blockText(bi + 1, bloecke.length, block.length)} wird gelesen …` }); await arbeitDienst.update(`${blockText(bi + 1, bloecke.length, block.length)}`, bi, bloecke.length); }
+          if (bloecke.length > 1) { await arbeitDienst.update(`${blockText(bi + 1, bloecke.length, block.length)}`, bi, bloecke.length); }
           const analyzedBlock: CentralIntakeAnalysis[] = []; const kennungen = new Map<string, string | null>();
-          for (const item of block) { const file = await eingangDatei(item); kennungen.set(item.id, await pdfHerkunft(file)); analyzedBlock.push(await analyzeCentralIntakeFile({ file, source: item.source, documents: [...localDocuments, ...documents], records: familyRecords, gelesenerText: await textEbene(file) })); }
+          for (const item of block) { vorgangMelden({ id: "eingang-lesen", name: "Eingang lesen", n: bi * BLOCK + analyzedBlock.length, gesamt: placeholders.length, ...(bloecke.length > 1 ? { text: blockText(bi + 1, bloecke.length, block.length) } : {}) }); const file = await eingangDatei(item); kennungen.set(item.id, await pdfHerkunft(file)); analyzedBlock.push(await analyzeCentralIntakeFile({ file, source: item.source, documents: [...localDocuments, ...documents], records: familyRecords, gelesenerText: await textEbene(file) })); }
           const grouped = groupCentralIntakeAnalyses(analyzedBlock);
           grouped.forEach((a) => checksumCounts.set(a.checksum, (checksumCounts.get(a.checksum) || 0) + 1));
           analyzedAll.push(...grouped);
@@ -984,7 +987,7 @@ function HealthPortalContent() {
     } catch (error) {
       await setCentralIntakeQueue((current) => current.map((item) => item.status === "Analyse läuft" && placeholders.some((candidate) => candidate.id === item.id) ? { ...item, status: "Prüfung erforderlich", error: error instanceof Error ? error.message : "Die Datei konnte nicht automatisch analysiert werden." } : item));
       setNotice({ kind: "error", text: "Mindestens ein Eingang konnte nicht vollständig analysiert werden. Die Originaldateien blieben unverändert." });
-    } finally { setIntakeBusy(false); }
+    } finally { setIntakeBusy(false); vorgangEnde("eingang-lesen"); }
   };
   // Sortierung aus dem Datei-Organizer, die einzeln hereinkommt (Klaus 30.11.2026): nie als Unterlage, sondern als Vorschlag an
   // die passenden Eingänge – an die mitgebrachten und an die schon wartenden, die noch keinen Vorschlag tragen.
@@ -1562,7 +1565,8 @@ function HealthPortalContent() {
       }
       const destination = await festerBackupOrdner(speicher);
       backupLaeuftMerken({ ordner: destination.name, seit: new Date().toISOString() });
-      setNotice({ kind: "info", laeuft: true, text: passwort ? "Sicherung läuft: jede Datei wird verschlüsselt, zurückgelesen und per Prüfsumme bestätigt." : "Sicherung läuft: jede Datei wird kopiert und per Prüfsumme bestätigt." });
+      // B7: EIN benannter Balken „Sicherung“ oben in der Hülle (vorher Laufmeldungen ohne Balken)
+      vorgangMelden({ id: "sicherung", name: "Sicherung", text: passwort ? "jede Datei wird verschlüsselt und geprüft" : "jede Datei wird kopiert und geprüft" });
       // Bsp.-Akten (Klaus 11.11.): nicht mitsichern – die Vorlage steckt in der App.
       // Besteht die Akte nur aus Bsp.-Akten, wird sie normal gesichert – sonst wäre die Sicherung leer.
       const bestand = samplePresent ? await readLocalVaultData(vaultHandle) : null;
@@ -1573,9 +1577,9 @@ function HealthPortalContent() {
       let zuletzt = 0;
       const fortschritt = (f: SicherungsFortschritt) => {
         const jetzt = Date.now(); if (f.phase === "dateien" && f.n && f.n < f.gesamt && jetzt - zuletzt < 400) return; zuletzt = jetzt;
-        setNotice({ kind: "info", laeuft: true, text: f.phase === "schluessel" ? "Sicherung läuft: Schlüssel aus dem Passwort wird erzeugt … bitte die App offen lassen."
-          : f.phase === "register" ? "Sicherung läuft: Register wird geschrieben … gleich fertig."
-          : `Sicherung läuft: Datei ${f.n} von ${f.gesamt} ${passwort ? "verschlüsselt und geprüft" : "kopiert und geprüft"} … bitte die App offen lassen.` });
+        vorgangMelden({ id: "sicherung", name: "Sicherung", ...(f.phase === "dateien" ? { n: f.n, gesamt: f.gesamt } : {}), text: f.phase === "schluessel" ? "Schlüssel aus dem Passwort wird erzeugt – bitte die App offen lassen"
+          : f.phase === "register" ? "Register wird geschrieben – gleich fertig"
+          : `Dateien ${passwort ? "verschlüsselt und geprüft" : "kopiert und geprüft"} – bitte die App offen lassen` });
       };
       const result = await writeFullFamilyBackup({ destination, source: vaultHandle, appVersion: APP_VERSION, passwort, ohne, fortschritt });
       // Frage s: Programm dazu, getrennt von den Daten. Android legt die eigene APK bei, Windows einen Lies-mich mit Download und SHA-256.
@@ -1587,7 +1591,7 @@ function HealthPortalContent() {
       setNotice({ kind: "success", text: `Die vollständige Familienakten-Sicherung „${result.folderName}“ wurde ${passwort ? "verschlüsselt " : ""}mit Register, Verknüpfungen, Tagebuch-Einträge, Medien und Prüfsummen erstellt.${result.ausgelassen ? " Bsp.-Akten nicht mitgesichert." : ""}${programm}${passwort ? "" : " Für die endgültige Bestätigung folgt die Wiederherstellung in einem leeren Testordner."}` });
       if (result.notfall) { setNotfallblatt({ notfall: result.notfall, ordner: result.folderName, erstellt: result.manifest.createdAt }); notfallMerken({ ordner: result.folderName, erstellt: result.manifest.createdAt, bestaetigt: null }); }
     } catch (error) { backupLaeuftMerken(null); if ((error as DOMException)?.name !== "AbortError") setNotice({ kind: "error", text: `Backup nicht erstellt: ${error instanceof Error ? ordnerFehlerText(error) : "unbekannter Fehler."}` }); else setNotice(null); }
-    finally { setVaultBusy(false); }
+    finally { setVaultBusy(false); vorgangEnde("sicherung"); }
   };
   // P6: Sicherung einlesen – Probe ohne Schreiben; leere Akte ganz, volle Akte zusammengeführt (Stufe A).
   const runEinlesenProbe = async () => {
@@ -1597,12 +1601,12 @@ function HealthPortalContent() {
     setVaultBusy(true); setPruefLaeuft("einlesen");
     try {
       const gewaehlt = await chooseExportDestination("Speicher mit dem Backup wählen – es wird nur gelesen");
-      setNotice({ kind: "info", laeuft: true, text: "Sicherung wird geprüft: jede Datei per Prüfsumme …" });
+      vorgangMelden({ id: "backup-pruefen", name: "Backup prüfen", text: "jede Datei per Prüfsumme" });
       const art = await sicherungArt(gewaehlt);
       if (art.verschluesselt) { setPasswortDialog({ gewaehlt, name: art.name, fehler: "", laeuft: false, zweck: "einlesen" }); return; }
       setEinlesen({ gewaehlt, probe: await sicherungProben(gewaehlt, vaultHandle) }); setNotice(null);
     } catch (error) { pruefMerken("einlesen", false, (error as DOMException)?.name === "AbortError" ? "Einlesen abgebrochen – kein Ordner gewählt. Es wurde nichts verändert." : `Einlesen fehlgeschlagen: ${error instanceof Error ? error.message : "Die Sicherung konnte nicht geprüft werden."}`); }
-    finally { setVaultBusy(false); setPruefLaeuft(null); }
+    finally { setVaultBusy(false); setPruefLaeuft(null); vorgangEnde("backup-pruefen"); }
   };
   // Wiederherstellung testen (Gerätetest 02.12.2026): eine Lese-Probe der Sicherung – lesbar oder verschlüsselt, jede Datei
   // per Prüfsumme –, ohne Testordner und ohne etwas zu schreiben. Das Ergebnis bleibt am Knopf stehen.
@@ -2230,6 +2234,7 @@ function HealthPortalContent() {
           </div>}
         </nav>
       </header>
+      <HintergrundZeilen/>
       {stapelBereit !== null && !stapelPruefenAuf && <div className="stapel-bereit-leiste" role="status" data-stapel-bereit-leiste><strong>✓ {stapelBereit} {stapelBereit === 1 ? "Brief" : "Briefe"} bereit zum Prüfen</strong>
         <button type="button" className="button primary" onClick={() => window.dispatchEvent(new Event(STAPEL_PRUEFEN_OEFFNEN))} data-stapel-bereit-pruefen>Jetzt prüfen</button></div>}
       <main className="site-main">
@@ -3453,7 +3458,7 @@ function InventoryCenter({ vaultReady, vaultHandle, sourceHandle, sourceName, ar
       {testRegisterSaved && <div className="test-register-success" role="status"><CheckCircle2/><span>{testRegisterSaved}</span></div>}
     </section>}
     {!vaultReady && <section className="info-note"><span>Info</span><p>Bitte zuerst den führenden lokalen Familienakten-Tresor verbinden. Analyseergebnisse werden nur im bestehenden Register gespeichert.</p><button className="text-link" onClick={() => onGo("security")}>Tresor & Backup öffnen</button></section>}
-    {progress && (busy || progress.phase === "pausiert") && <section className="card inventory-progress" aria-live="polite"><RefreshCw className={busy ? "spin" : ""}/><div><strong>{progress.currentName}</strong><p>{progress.processed} von {progress.discovered} Dateien geprüft{progress.skippedUnchanged ? ` · ${progress.skippedUnchanged} unverändert wiedererkannt` : ""}</p><progress value={progress.processed} max={Math.max(1, progress.discovered)}/></div></section>}
+    {progress && (busy || progress.phase === "pausiert") && <section className="card inventory-progress" aria-live="polite"><Fortschritt name={progress.phase === "pausiert" ? "Bestand prüfen (angehalten)" : "Bestand prüfen"} n={progress.processed} gesamt={Math.max(1, progress.discovered)} text={`${progress.currentName}${progress.skippedUnchanged ? ` · ${progress.skippedUnchanged} unverändert` : ""}`}/></section>}
     {!!items.length && <>
       <section className="inventory-summary" aria-label="Ergebnis der Bestandsanalyse">
         <button className={group === "all" ? "active" : ""} aria-pressed={group === "all"} onClick={() => openGroup("all")}><strong>{summary.total}</strong><span>Dateien analysiert</span></button>
@@ -4302,7 +4307,7 @@ function SystemCheck({ documents, localDocuments, vaultHandle, onCompleted }: {
         <span className="badge success">Schutzregeln aktiv</span>
       </article>
     </section>
-    {repairProgress && <section className="card repair-progress" aria-live="polite"><div><RefreshCw className="spin" size={22}/><span><strong>Reparaturdurchlauf {repairProgress.attempt}</strong><small>Aktueller Bereich: {repairProgress.area}</small></span><b>{repairProgress.percent}%</b></div><progress max="100" value={repairProgress.percent}>{repairProgress.percent}%</progress></section>}
+    {repairProgress && <section className="card repair-progress" aria-live="polite"><Fortschritt name={`Reparaturdurchlauf ${repairProgress.attempt}`} n={repairProgress.percent} gesamt={100} text={`Bereich: ${repairProgress.area}`}/></section>}
     {runError && <section className="card check-error"><strong>Systemprüfung nicht abgeschlossen</strong><p>{runError}</p><p>Persönliche Unterlagen und Nutzerdaten wurden nicht verändert.</p></section>}
     {report && <>
       <section className="system-check-result-grid">

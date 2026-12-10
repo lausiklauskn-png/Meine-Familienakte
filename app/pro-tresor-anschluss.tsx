@@ -1,4 +1,5 @@
 import { ProVerbundAnschluss } from "./pro-verbund-anschluss";
+import { Fortschritt } from "./fortschritt";
 import { useEffect, useState } from "react";
 import { proTresor, proTresorCode, proTresorEinrichtenVerfuegbar, proTresorMeldung, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 import { ProTresorWoLiegtWas, PRO_TRESOR_FACH } from "./pro-tresor-hilfe";
@@ -24,7 +25,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
   const ziel = zuordnung.handle === aktenHandle ? zuordnung.id : null;
   // Zahlen für „Wo liegt was?“: Unterlagen der geöffneten Akte und davon im Pro-Tresor; neu gelesen bei jeder Änderung.
   const [zahlen, setZahlen] = useState<{ gesamt: number; imTresor: number; aussen: number } | undefined>(undefined);
-  const [umzug, setUmzug] = useState<{ laeuft: boolean; text: string; fehler?: boolean } | null>(null);
+  const [umzug, setUmzug] = useState<{ laeuft: boolean; text: string; fehler?: boolean; n?: number; gesamt?: number } | null>(null);
   useEffect(() => {
     if (!aktenHandle) { setZahlen(undefined); return; }
     let lebt = true;
@@ -86,9 +87,9 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
   /** Ein Arbeitsplatz (Klaus 03.12.2026): Originale außerhalb des Tresors umziehen – kopieren, prüfen, erst dann umstellen. */
   async function umziehen() {
     if (!aktenHandle || !stand.id) return;
-    setBusy(true); setUmzug({ laeuft: true, text: "Umzug läuft: jedes Original wird kopiert und zurückgelesen …" });
+    setBusy(true); setUmzug({ laeuft: true, text: "jedes Original wird kopiert und geprüft" });
     try {
-      const r = await originaleInTresorUmziehen(aktenHandle, stand.id, (n, gesamt) => setUmzug({ laeuft: true, text: `Umzug läuft: Original ${Math.min(n + 1, gesamt)} von ${gesamt} wird kopiert und geprüft …` }));
+      const r = await originaleInTresorUmziehen(aktenHandle, stand.id, (n, gesamt) => setUmzug({ laeuft: true, text: "Originale kopiert und geprüft", n, gesamt }));
       setZuordnung({ handle: aktenHandle, id: await readProDocumentVault(aktenHandle) });
       setUmzug({ laeuft: false, fehler: r.fehler.length > 0, text: r.fehler.length
         ? `${r.kopiert} Original${r.kopiert === 1 ? "" : "e"} im Tresor, ${r.fehler.length} am alten Ort geblieben: ${r.fehler.slice(0, 2).join(" · ")}`
@@ -142,7 +143,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     {empfehlen && <p className="ui-heading-help" data-pro-ablage-empfehlung><strong>Empfohlen:</strong> Neue Originale im Ordner „{PRO_TRESOR_FACH}“ des Tresors.<InfoPopover label="Ablage im Tresor erklären" text={`Neue Originale gehen verschlüsselt in den Ordner „${PRO_TRESOR_FACH}“ dieses Pro-Tresors – das ist der eigene Unterordner der Familienakte; nur sie schreibt dort. Vorhandene Akten bleiben, wo sie sind („In den Tresor umziehen“ holt sie nach). Du kannst jederzeit zurückwechseln.`}/></p>}
     {/* Ein Arbeitsplatz (Klaus 03.12.2026): ruhiger Hinweis statt Kasten, Erklärung hinter ⓘ. */}
     {(umzugMoeglich || umzug) && <p className="fine-print ui-heading-help" data-tresor-umzug data-umzug-stand={umzug ? (umzug.laeuft ? "laeuft" : umzug.fehler ? "fehler" : "fertig") : "offen"} role="status">
-      {umzug ? umzug.text : <>{zahlen!.aussen} Original{zahlen!.aussen === 1 ? "" : "e"} {zahlen!.aussen === 1 ? "liegt" : "liegen"} noch außerhalb des Tresors.</>}
+      {umzug?.laeuft ? <Fortschritt name="Umzug in den Tresor" n={umzug.n} gesamt={umzug.gesamt} text={umzug.text}/> : umzug ? umzug.text : <>{zahlen!.aussen} Original{zahlen!.aussen === 1 ? "" : "e"} {zahlen!.aussen === 1 ? "liegt" : "liegen"} noch außerhalb des Tresors.</>}
       {umzugMoeglich && !umzug?.laeuft && <button type="button" className="text-button" data-tresor-umziehen disabled={busy} onClick={() => void umziehen()}>In den Tresor umziehen</button>}
       <InfoPopover label="Umzug in den Tresor erklären" text={"Ein Gerät, ein Arbeitsplatz: die Akte arbeitet im Tresor (Ordner „Familienakte“).\n• Jedes Original wird kopiert, zurückgelesen und per Prüfsumme bestätigt.\n• Erst danach stellt die Akte um; was nicht geprüft kopiert werden konnte, bleibt am alten Ort.\n• Die alten Dateien bleiben im bisherigen Aktenordner, bis du sie selbst löschst.\n• Schutz vor Verlust gibt das Backup auf einem anderen Datenträger."}/>
     </p>}
