@@ -1,0 +1,19 @@
+{
+  "version": "2.28.112",
+  "source": "bc05a59",
+  "recordedUtc": "2026-12-10T02:40:00Z",
+  "freigabe": "Klaus' Freigabe über die Hauptsitzung (09.12.2026: „für alles freigegeben – Bauen, Zusammenführen, Hochladen“); hochgeladen von der Hauptsitzung, Nachweis eingetragen von Bausitzung L.",
+  "inhalt": "Bausitzung L #346: Lesekern aus Workflow PDF Pro (Seiten putzen vor jeder Texterkennung, Fassung 2; Einstellungen › Texterkennung „Schnell“ ab Werk, „Genau“ = PaddleOCR wählbar; Rückfall für fast leere Seiten), Workflow PDF Basic 1.2.1 als Klon und Kern, PDF-Leser-CSS für das Labor. Nicht grundlegend (kein Fähnchen).",
+  "releases": [
+    { "tag": "android-v2.28.112", "run": 48454174188, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "windows-v2.28.112", "run": 48454905731, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "v2.28.112", "run": 48457827085, "zweck": "Pro-Marktplatz (Spezial-Bereich family-projekt.de / PWA Toolpoint holt hier)", "ergebnis": "success" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.112.apk", "bytes": 115815332, "sha256": "be3983864e1bfd76e29b9d56ad8959c3f5047c03b3599738f0f5bf1677d834a8", "quelle": "laut Hauptsitzung ohne Anmeldung geladen und geprüft" },
+    { "name": "Familienakte-Windows-2.28.112-x64-setup.exe", "bytes": 112477201, "sha256": "41c22a17453b88270f751e6d78254f55809f1c89b875b4fb498340e9e5c108c4", "quelle": "laut Hauptsitzung ohne Anmeldung geladen und geprüft" }
+  ],
+  "ci": "PR #346 auf 04ad340: pruefung, windows, abgleich, webview, Produktproben grün; android nur Maven Central 429 (im PR vermerkt).",
+  "groesse": "APK 84,7 → 115,8 MB, Windows 97,8 → 112,5 MB (Lesekern mit PaddleOCR-Modellen, im Workflow-PDF-Klon ein zweites Mal – Entdoppeln als eigener Punkt).",
+  "geraet": "nicht am Gerät geprüft"
+}
