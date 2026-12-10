@@ -4,7 +4,7 @@ import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { sammelFristBefund, sammelLage } from "./sammel-ablage";
 import { fristBestaetigenOeffnen } from "./fristen-bestaetigen";
 
-import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, Scissors, ShieldCheck, Undo2, Upload } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, ChevronRight, Trash2, Cloud, FileText, Folder, Mail, PenLine, RefreshCw, Scissors, ShieldCheck, Undo2, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
   centralIntakeDisplayTitle,
@@ -262,16 +262,14 @@ export function CentralIntakeCenter({
               {/* Punkt 8 (03.12.2026): eine Zeile je Eingang – Titel, Art, Bereich, Größe, Stand; ein Tipp klappt auf. */}
               <button type="button" className="queue-zeile" aria-expanded={auf} onClick={() => umschalten(item.id)} data-eingang-zeile={item.id}>
                 <strong className="queue-zeile-titel" data-stapel-teil={teilImTitel ? "" : undefined}>{titel}</strong>
-                {/* B8 (HS2 10.12.2026): der Titel hat Vorrang – neben ihm nur der Stand; Zusatzschilder stehen in der Unterzeile. „Brief n von m“ nur, wenn es nicht schon im Titel steht. */}
+                {/* B8 (HS2 10.12.2026, Klaus 10.12. „Handy: kein Leerraum“): der Titel hat die Zeile für sich; Stand, Angaben und Zusatzschilder stehen in der Unterzeile. „Brief n von m“ nur, wenn es nicht schon im Titel steht. */}
                 <span className="queue-zeile-unter" data-eingang-unterzeile>
+                  {/* Block F + B8: Stand vorn in der Unterzeile, Schilder nie übereinander */}
+                  <span className="queue-zeile-schilder" data-eingang-schilder><span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand}</span></span>
                   <small className="queue-zeile-angaben">{analysis ? `${analysis.fileKind} · ${bereich} · ${fmtBytes(item.file.size)}` : `${fmtBytes(item.file.size)} · Analyse läuft`}{vomOrganizer && item.uebergabeVorschlag?.dokumentart ? ` · ${item.uebergabeVorschlag.dokumentart}` : ""}</small>
                   {aehnlich.get(item.id) && <span className="badge warning queue-aehnlich" data-aehnlich={item.id} title={`ähnlich wie „${aehnlich.get(item.id)!.titel}“ in der Akte`}>ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</span>}
                   {ausBrain(item) && <span className="badge" data-eingang-brain>aus Private Brain</span>}
                   {item.stapelTeil && !teilImTitel && <span className="badge" data-stapel-teil>Brief {item.stapelTeil.nr} von {item.stapelTeil.anzahl}</span>}
-                </span>
-                {/* Block F (Klaus 10.12.2026, Foto 1280 px): Schilder nie übereinander */}
-                <span className="queue-zeile-schilder" data-eingang-schilder>
-                  <span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand}</span>
                 </span>
                 <ChevronDown size={16} className="queue-zeile-pfeil" aria-hidden="true"/>
               </button>
@@ -288,14 +286,13 @@ export function CentralIntakeCenter({
                 {dok?.stand === "aussortiert" && <p className="queue-sammel" data-dokument-aussortiert={item.id}>Aus der Akte genommen – steht in der Bibliothek unter „Aussortiert“ und lässt sich dort zurückholen.</p>}
                 {item.uebergabeVorschlag && <p>{item.uebergabeVorschlag.quelle === "große KI" ? "Vorschläge von KI" : `Fremde Einordnungsvorschläge aus „${item.uebergabeVorschlag.quelle}“`} sind in „Zuordnung prüfen“ verfügbar.</p>}
                 {item.uebergabeHinweis && <p>{item.uebergabeHinweis}</p>}
-                {aehnlich.get(item.id) && <div className="queue-aehnlich-block" data-aehnlich-block={item.id}><p><b>Ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</b> – {aehnlich.get(item.id)!.grund === "fassung" ? "dieselbe PDF in einer anderen Fassung (gleiche Herkunft, anderer Inhalt)" : "gleicher Absender, gleiches Datum, ähnlicher Titel"}.</p>
-                  <span className="button-row">{onAnsehen && <button type="button" className="button secondary klein" onClick={() => onAnsehen(aehnlich.get(item.id)!.id)} data-aehnlich-auge><Eye size={14} aria-hidden="true"/>Ansehen</button>}{onBeideBehalten && <button type="button" className="button secondary klein" onClick={() => onBeideBehalten(item.id, aehnlich.get(item.id)!.id)} data-aehnlich-behalten>Beide behalten</button>}</span></div>}
+                {aehnlich.get(item.id) && <p className="queue-aehnlich-block" data-aehnlich-block={item.id}><b>Ähnlich wie {onAnsehen ? <button type="button" className="text-link queue-aehnlich-link" onClick={() => onAnsehen(aehnlich.get(item.id)!.id)} data-aehnlich-auge title="Ansehen">„{aehnlich.get(item.id)!.titel}“</button> : `„${aehnlich.get(item.id)!.titel}“`} in der Akte</b> – {aehnlich.get(item.id)!.grund === "fassung" ? "dieselbe PDF in anderer Fassung" : "gleicher Absender, gleiches Datum, ähnlicher Titel"}.</p>}
                 {vomOrganizer && !erledigt && <p className="queue-organizer" data-organizer-zeile>Der Organizer schlägt vor: {[item.uebergabeVorschlag?.lebensbereich, item.uebergabeVorschlag?.dokumentart].filter(Boolean).join(" · ") || "ohne Angaben"}. Stimmt es, reicht „✓ ablegen“; sonst „Zuordnung prüfen“.</p>}
               </div>}
             </div>
             {auf && <div className="queue-actions">
               {!erledigt && analysis?.email?.attachmentNames.length ? <button className="text-link" onClick={() => onExtractAttachments(item.id)}>Anlagen in Warteschlange prüfen</button> : null}
-              {!erledigt && <button className="button primary klein" disabled={item.status === "Analyse läuft"} onClick={() => onReview(item.id)} title="Einzeln prüfen: alle Angaben ansehen und ändern" data-einzeln-pruefen={item.id}><PenLine size={15} aria-hidden="true"/>Zuordnung prüfen</button>}
+              {!erledigt && <button className="button primary klein" disabled={item.status === "Analyse läuft"} onClick={() => onReview(item.id)} title="Einzeln prüfen: alle Angaben ansehen und ändern" data-einzeln-pruefen={item.id}><PenLine size={15} aria-hidden="true"/><span className="nur-breit">Zuordnung prüfen</span><span className="nur-schmal">Prüfen</span></button>}
               {!erledigt && <button className="button secondary klein" onClick={() => onSetStatus([item.id], "Zurückgestellt")}>Zurückstellen</button>}
               {onKi && <button type="button" className="button secondary klein an-ki-knopf" onClick={() => onKi([item.id])} title={analysis?.email ? "Mail mit Text und allen Anlagen pseudonymisiert ins Pseudo-Fenster" : "Pseudonymisiert ins Pseudo-Fenster"} data-eingang-ki={item.id}>An KI</button>}
               {item.status === "Übernommen" && dok?.stand !== "fehlt" && <span className="queue-gespeichert" data-gespeichert>{item.dasselbe ? "War schon in der Akte ✓" : "Gespeichert ✓"}</span>}
@@ -303,7 +300,8 @@ export function CentralIntakeCenter({
               {dok?.stand === "fehlt" && onNeuAblegen && (item.ordnerDatei || item.file instanceof File) && <button type="button" className="button primary klein" onClick={() => onNeuAblegen(item.id)} data-neu-ablegen={item.id}>Neu ablegen</button>}
               {item.aufgeteilt && onStapelZurueck && <button type="button" className="button secondary klein" onClick={() => onStapelZurueck(item.id)} data-stapel-zurueck={item.id} title="Aufteilen rückgängig machen: der Stapel wartet wieder als ein Eingang"><Undo2 size={14} aria-hidden="true"/>Zurückholen</button>}
               {item.status === "Zurückgestellt" && <button className="button secondary klein" onClick={() => onSetStatus([item.id], analysis?.plan.requiresReview ? "Prüfung erforderlich" : "Bereit zur Übernahme")}>Weiterbearbeiten</button>}
-              {onLoeschen && <button type="button" className="button secondary klein gefahr" onClick={() => void onLoeschen([item.id])} data-eingang-loeschen={item.id} aria-label="Löschen" title={erledigt ? "Nur die Zeile aus dem Eingang nehmen; die Unterlage bleibt in der Akte" : "Löschen"}><Trash2 size={14} aria-hidden="true"/><span className="nur-breit">Löschen</span></button>}
+              {aehnlich.get(item.id) && onBeideBehalten && <button type="button" className="button secondary klein" onClick={() => onBeideBehalten(item.id, aehnlich.get(item.id)!.id)} data-aehnlich-behalten title="Beide in der Akte behalten – der Hinweis „ähnlich“ verschwindet">Beide behalten</button>}
+              {onLoeschen && <button type="button" className="button secondary klein gefahr symbol-handy" onClick={() => void onLoeschen([item.id])} data-eingang-loeschen={item.id} aria-label="Löschen" title={erledigt ? "Nur die Zeile aus dem Eingang nehmen; die Unterlage bleibt in der Akte" : "Löschen"}><Trash2 size={14} aria-hidden="true"/><span className="knopf-wort">Löschen</span></button>}
             </div>}
           </article>;
         })}

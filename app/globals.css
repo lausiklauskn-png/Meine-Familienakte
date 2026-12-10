@@ -3795,19 +3795,19 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .button.gefahr { color: #92252d; border-color: #d7a3a7; }
 /* Punkt 1 und 8: Eingang als eine Zeile, Knöpfe flach und klein nebeneinander. */
 .intake-queue-item.zu { padding-top: 6px; padding-bottom: 6px; align-items: center; }
-.queue-zeile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "t s p" "a a p"; column-gap: 8px; width: 100%; align-items: center; }
+.queue-zeile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t p" "a p"; column-gap: 8px; width: 100%; align-items: center; }
 .queue-zeile:focus-visible { outline: 2px solid var(--teal, #087f7a); outline-offset: 2px; border-radius: 6px; }
 .queue-zeile-titel { grid-area: t; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-zeile-angaben { grid-area: a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .queue-zeile .badge { white-space: nowrap; }
 /* Block F 2.28.115: Schilder nebeneinander (vorher alle in Zelle „s“ übereinander → unlesbar); schmal: eigene Zeile unter den Angaben */
-.queue-zeile-schilder { grid-area: s; display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; min-width: 0; }
-/* B8 (HS2 10.12.2026): Unterzeile = Angaben + Zusatzschilder (ähnlich, aus Private Brain, Brief n von m); der Titel teilt seine Zeile nur mit dem Stand. */
+.queue-zeile-schilder { display: inline-flex; flex: 0 0 auto; gap: 4px; }
+/* B8 (HS2 10.12.2026, Klaus 10.12. „Handy: kein Leerraum“): der Titel hat seine Zeile für sich; Unterzeile = Stand · Angaben · Zusatzschilder (ähnlich, aus Private Brain, Brief n von m). */
 .queue-zeile-unter { grid-area: a; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
 .queue-zeile-unter > .queue-zeile-angaben { flex: 0 1 auto; min-width: 0; }
 .queue-zeile-unter > .badge { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) {
-  .queue-zeile { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t p" "s p" "a p"; row-gap: 2px; }
+  .queue-zeile { row-gap: 2px; }
   .queue-zeile-schilder { justify-content: flex-start; }
 }
 /* Block F: am Handy hat die Eingangszeile nur zwei Spalten – „aufgeklappt“ setzte die Knöpfe ab Spalte 3 (`3 / -1`), daraus wurde eine
@@ -3815,7 +3815,7 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 @media (max-width: 560px) { .intake-queue-item.auf.auf > .queue-actions { grid-column: 1 / -1; } } /* doppelt: gewinnt gegen die spätere Regel „3 / -1“ */
 .queue-zeile-pfeil { grid-area: p; color: var(--muted); transition: transform .15s; }
 .intake-queue-item.auf .queue-zeile-pfeil { transform: rotate(180deg); }
-.intake-queue-item.auf .queue-zeile-titel, .intake-queue-item.auf .queue-zeile-angaben { white-space: normal; }
+.intake-queue-item.auf .queue-zeile-titel { white-space: normal; }
 .queue-details { margin-top: 6px; }
 .queue-actions .button.klein { min-height: 30px; padding: 4px 10px; font-size: .82rem; line-height: 1.2; gap: 5px; box-shadow: none; }
 .queue-actions:has(.button.klein) { display: flex; flex-wrap: wrap; flex-direction: row; gap: 6px; align-items: center; }
@@ -4219,9 +4219,6 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 /* B8 (HS2 10.12.2026): Bibliothekskarte und Eingangszeile.
    „Pfad kopieren“ als Symbol an der Pfadzeile; alle Handlungen in EINER umbrechenden Reihe im Knopfmaß; Suchkasten über die ganze Breite;
    Handlungen eines Eingangs am Handy nebeneinander (Knopfmaß), nicht als Stapel voller Breite. */
-.datei-ort-zeile { display: flex; align-items: flex-start; gap: var(--knopf-luecke); min-width: 0; }
-.datei-ort-zeile .datei-ort-pfad { flex: 1 1 auto; min-width: 0; }
-.datei-ort-zeile .datei-ort-kopieren { flex: 0 0 auto; }
 .library-aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); margin: 6px 0 4px; }
 .library-aktionen:empty { display: none; }
 .library-aktionen > .button { flex: 0 1 auto; width: auto; margin: 0; }
@@ -4233,3 +4230,59 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 }
 /* B8: Wortteil, der am Handy wegfällt, damit der Knopf in seine Reihe passt (Text wird kürzer, nie der Knopf höher) */
 @media (max-width: 600px) { .nur-breit { display: none; } }
+
+/* Klaus 10.12.2026 (Fotos 360 px: „riesen Button für einen kleinen Hinweis“, „5 Knöpfe in 3 Reihen“, „kein Leerraum am Handy“).
+   Maßstab: Material Design 3 / Apple HIG – Kategorien als kleine Links, eine Aktionszeile je Karte, Angaben nicht doppelt,
+   Tippfläche über Abstand statt über große Flächen, Seltenes erst nach einem Tipp. */
+.library-document-kicker { gap: 0; font-size: .78rem; line-height: 1.3; }
+.library-document-kicker button { border: 0; border-radius: 0; padding: 2px 0; background: none; color: var(--teal); font-size: inherit; font-weight: 700; text-transform: none; letter-spacing: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.library-document-kicker button:hover { background: none; text-decoration-thickness: 2px; }
+.library-document-kicker button:not(:last-child)::after { content: "·"; display: inline-block; margin: 0 6px; color: var(--muted); text-decoration: none; }
+.library-document-title { margin: 4px 0 2px; }
+.library-document-meta { flex-wrap: nowrap; min-width: 0; gap: 6px; }
+.library-document-meta > button { flex: 0 0 auto; white-space: nowrap; }
+.library-document-meta .library-dateiname { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-document-meta .library-dateiname::before { content: "·"; margin-right: 6px; }
+.library-document-copy p.library-beschreibung { margin: 2px 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.datei-ort { display: block; margin: 2px 0; }
+.datei-ort-zeile { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.datei-ort-wort { flex: 0 0 auto; color: var(--muted); font-size: .78rem; }
+.datei-ort-zeile .datei-ort-pfad { flex: 1 1 auto; min-width: 0; margin: 0 2px; border: 0; padding: 4px 8px; border-radius: 6px; background: rgba(127,127,127,.12); color: var(--ink); font: .78rem/1.3 ui-monospace, Menlo, Consolas, monospace; text-align: left; cursor: pointer;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; }
+.datei-ort-zeile .datei-ort-pfad > bdi { direction: ltr; unicode-bidi: isolate; }
+.datei-ort-zeile .datei-ort-pfad.ganz { white-space: normal; overflow-wrap: anywhere; direction: ltr; }
+.datei-ort-zeile .datei-ort-kopieren { flex: 0 0 auto; }
+.datei-ort-zeile .info-popover, .datei-ort-zeile [aria-label="Dateiort erklären"] { flex: 0 0 auto; }
+.library-aktionen { margin: 6px 0 0; }
+@media (max-width: 600px) {
+  .library-document-card { gap: 8px; padding: 10px; min-height: 0; }
+  .intake-queue-item { gap: 8px; padding: 8px 10px; }
+  .nur-schmal { display: inline; }
+}
+@media (min-width: 601px) { .nur-schmal { display: none; } }
+/* Eingang aufgeklappt: der Satz „Ähnlich wie … in der Akte“ steht in den Angaben – das Schild in der Unterzeile wäre doppelt */
+.intake-queue-item.auf .queue-zeile-unter > .queue-aehnlich { display: none; }
+.queue-aehnlich-block { margin: 4px 0 0; }
+.queue-aehnlich-link { display: inline; padding: 0; white-space: normal; text-align: left; text-decoration: underline; font: inherit; }
+/* Klaus 10.12.2026: eindeutige Handlungen (Teilen, Drucken, Kopieren, Zurücksetzen, Papierkorb) sind am Handy kleine quadratische
+   Symbolknöpfe ohne Wort – der Name steht in title/aria-label. „Zuordnung prüfen“, „Zurückstellen“, „An KI“, „Ausfüllen“ behalten ihr Wort. */
+@media (max-width: 600px) {
+  .symbol-handy > .knopf-wort { display: none; }
+  .button.symbol-handy, .compact-button.symbol-handy { width: var(--knopf-hoehe) !important; min-width: var(--knopf-hoehe) !important; padding: 0 !important; justify-content: center; gap: 0; }
+}
+/* Klaus 10.12.2026 („Muss das so ein riesen Button sein, um einen kleinen Hinweis zu geben?“): das ⓘ ist überall klein (22 px);
+   die Tippfläche kommt über einen unsichtbaren Rand (Apple HIG / Material: Tippziel über Abstand, nicht über Größe). */
+.start-info-trigger, .app-shell .start-info-trigger { position: relative; width: 22px !important; height: 22px !important; min-width: 22px !important; min-height: 22px !important; padding: 0 !important; }
+.start-info-trigger svg { width: 14px; height: 14px; }
+.start-info-trigger::after { content: ""; position: absolute; inset: -9px; }
+/* Unterzeile im Eingang: Stand und Angaben teilen sich die Zeile (Angaben kürzen bzw. umbrechen daneben, statt eine eigene Reihe zu öffnen) */
+.queue-zeile-unter > .queue-zeile-angaben { flex: 1 1 4em; }
+@media (max-width: 600px) {
+  /* Aktionszeile der Unterlage am Handy in EINER Reihe: Textknöpfe ohne zusätzliches Symbol, eindeutige als Symbol (oben) */
+  .library-aktionen > .button:not(.symbol-handy) > svg { display: none; }
+}
+@media (max-width: 560px) {
+  /* Klaus 10.12.: der Haken links kostet am Handy keine ganze Spalte – aufgeklappte Angaben laufen unter ihm durch */
+  .queue-select { width: 24px; }
+  .intake-queue-item.auf .queue-details { margin-left: -32px; }
+}

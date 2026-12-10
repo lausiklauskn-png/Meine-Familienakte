@@ -4527,6 +4527,9 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
   return <FileText aria-hidden="true"/>;
 }
 
+/** Beschreibung der Karte ohne das, was schon oben steht (Bereich, Art). */
+const beschreibungOhneDoppel = (t: string) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim())).join(" · ");
+
 function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
   /** S12: kam aus einer Mail (Private Brain Pro) – Satz und „Mail öffnen ›“. */
@@ -4554,9 +4557,9 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
     <div className="library-document-copy">
       <div className="library-document-kicker"><button onClick={onArea}>{item.area}</button><button onClick={onType}>{item.documentType}</button></div>
       <button className="library-document-title" onClick={onOpen}>{item.title}</button>
-      {item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname>Datei: {item.source.dateiname}</small>}
-      <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button></div>
-      <p>{item.description}</p>
+      {/* Klaus 10.12. („Handy: kein Leerraum, nichts doppelt“): Datum, Stand und Dateiname in EINER Zeile; Bereich/Art nicht noch einmal im Text */}
+      <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button>{item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname title={item.source.dateiname}>{item.source.dateiname}</small>}</div>
+      {beschreibungOhneDoppel(item.description) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description)}</p>}
       {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
       {/* B8 (HS2 10.12.2026): alle Handlungen an der Unterlage in EINER umbrechenden Reihe im Knopfmaß (360 px: höchstens zwei Reihen). */}
@@ -4565,7 +4568,7 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
         {onTeilen && !item.protectedHealth && <TeilenKnopf onTeilen={onTeilen}/>}
         {onDrucken && !item.protectedHealth && <DruckKnopf onDrucken={onDrucken}/>}
         {onUebergabe && !item.sensitive && <ProUebergabeKnopf onSenden={onUebergabe}/>}
-        {fill?.fuellbar && onWfpdf && !item.sensitive && <button type="button" className="button secondary compact-button" onClick={onWfpdf} data-wfpdf-oeffnen title="In Workflow PDF öffnen"><FileText size={15}/> In Workflow PDF<span className="nur-breit"> öffnen</span></button>}
+        {fill?.fuellbar && onWfpdf && !item.sensitive && <button type="button" className="button secondary compact-button" onClick={onWfpdf} data-wfpdf-oeffnen title="In Workflow PDF öffnen"><FileText size={15}/><span><span className="nur-breit">In </span>Workflow PDF<span className="nur-breit"> öffnen</span></span></button>}
         {fill?.fuellbar && onFill && <button type="button" className="button secondary compact-button" onClick={onFill} data-af-oeffnen><PenLine size={15}/> Ausfüllen</button>}
         {fill?.marke && <span className={`badge af-marke af-marke-${fill.stand}`} data-af-marke>{fill.marke}</span>}
       </div>
@@ -4583,13 +4586,13 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
 /** S3: „Drucken“ an der Unterlage – öffnet den Druckdialog des Systems; gedruckt wird erst dort nach deiner Bestätigung. */
 function DruckKnopf({ onDrucken }: { onDrucken: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
-  return <button type="button" className="button secondary compact-button" disabled={busy} data-dokument-drucken onClick={() => { setBusy(true); void onDrucken().finally(() => setBusy(false)); }}><Printer size={15}/> {busy ? "Wird geöffnet …" : "Drucken"}</button>;
+  return <button type="button" className="button secondary compact-button symbol-handy" disabled={busy} data-dokument-drucken aria-label="Drucken" title="Drucken" onClick={() => { setBusy(true); void onDrucken().finally(() => setBusy(false)); }}><Printer size={15} aria-hidden="true"/><span className="knopf-wort">{busy ? "Wird geöffnet …" : "Drucken"}</span></button>;
 }
 
 /** Stufe H: „Teilen“ an der Unterlage – gibt die Datei an eine andere App (Android-Teilen-Fenster, Web Share, sonst Download). */
 function TeilenKnopf({ onTeilen }: { onTeilen: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
-  return <button type="button" className="button secondary compact-button" disabled={busy} data-dokument-teilen onClick={() => { setBusy(true); void onTeilen().finally(() => setBusy(false)); }}><Share2 size={15}/> {busy ? "Teilen …" : "Teilen"}</button>;
+  return <button type="button" className="button secondary compact-button symbol-handy" disabled={busy} data-dokument-teilen aria-label="Teilen" title="Teilen" onClick={() => { setBusy(true); void onTeilen().finally(() => setBusy(false)); }}><Share2 size={15} aria-hidden="true"/><span className="knopf-wort">{busy ? "Teilen …" : "Teilen"}</span></button>;
 }
 
 /** Kompakte Zeile der Bibliothek (2.28.39, Punkt 7): Datum · Titel · Bereich; Karten bleiben wählbar. */

@@ -54,9 +54,9 @@ try {
     // Neue Fassung derselben PDF (gleiche Herkunft) mit langem Namen → „ähnlich wie „Rundschreiben …“ in der Akte“
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([pdf("Rundschreiben_Wolkenhaus_Januar_Gemeinschaftsflaeche_Sammelmitteilung_Hausverwaltung.pdf", ["Rundschreiben Wolkenhaus Januar (erfunden)"], [HERKUNFT, "99998888777766665555444433332222"])]);
     const neu = zeile("Januar");
-    await neu.locator("[data-aehnlich]").waitFor({ timeout: 30000 });
+    await neu.locator("[data-aehnlich]").waitFor({ state: "attached", timeout: 30000 });
 
-    await step(`${breite} px Eingangszeile: Titel teilt seine Zeile nur mit dem Stand; „ähnlich wie …“ in der Unterzeile, nichts über dem Rand`, async () => {
+    await step(`${breite} px Eingangszeile: Titel hat seine Zeile für sich; Stand und „ähnlich wie …“ in der Unterzeile, nichts über dem Rand`, async () => {
       if (await neu.getAttribute("data-eingang-auf") === "ja") await neu.locator("[data-eingang-zeile]").click();
       const m = await neu.evaluate((el) => {
         const r = (e) => e.getBoundingClientRect(); const z = el.querySelector(".queue-zeile");
@@ -66,28 +66,27 @@ try {
         const funde = schilder.flatMap((a, i) => schilder.slice(i + 1).filter((b) => ueber(a, b)).map(() => "Schild über Schild")).concat(schilder.filter((s) => s.right > zr.right + 1 || s.left < zr.left - 1).map(() => "Schild über dem Rand"));
         return { titelBreite: Math.round(titel.width), zeile: Math.round(zr.width), aehnlichUnten: aehnlich.top >= titel.bottom - 1, standNeben: stand.top < titel.bottom - 1 && stand.bottom > titel.top + 1, standUnter: stand.top >= titel.bottom - 1, funde, seitlich: document.documentElement.scrollWidth > innerWidth + 1 };
       });
-      const titelOk = breite === 1280 ? m.titelBreite >= m.zeile * 0.6 && m.standNeben : m.titelBreite >= m.zeile * 0.8;
+      const titelOk = m.titelBreite >= m.zeile * 0.8 && m.standUnter; // Klaus 10.12.: Titel zuerst, alles andere in einer Unterzeile
       if (FOTOS) await neu.screenshot({ path: path.join(FOTOS, `b8-eingangszeile-${breite}.png`) });
       return soll(titelOk && m.aehnlichUnten && !m.funde.length && !m.seitlich, m) && `Titel ${m.titelBreite} von ${m.zeile} px, „ähnlich“ darunter`;
     });
-    await step(`${breite} px Eingang aufgeklappt: Handlungen nebeneinander im Knopfmaß (je Gruppe ≤ 2 Reihen, kein Knopf über die ganze Breite), „Löschen“ nur einmal`, async () => {
+    await step(`${breite} px Eingang aufgeklappt (Klaus 10.12.: kein Leerraum, nicht nach Handlungen in Blöcke geteilt): alle Knöpfe in EINER Gruppe, 360 px ≤ 2 Reihen, 1280 px 1 Reihe; „Löschen“ und „Ähnlich wie …“ je nur einmal`, async () => {
       await neu.locator("[data-eingang-zeile]").click();
       await neu.locator(".queue-actions .button").first().waitFor();
       const m = await neu.evaluate((el) => {
-        const gruppen = new Map();
-        for (const b of el.querySelectorAll(".queue-details .button, .queue-actions .button")) {
-          if (!b.offsetParent) continue; const r = b.getBoundingClientRect(), g = b.parentElement;
-          if (!gruppen.has(g)) gruppen.set(g, { breite: Math.round(g.getBoundingClientRect().width), knoepfe: [] });
-          gruppen.get(g).knoepfe.push({ t: b.textContent.trim().slice(0, 20) || b.getAttribute("aria-label"), w: Math.round(r.width), h: Math.round(r.height), top: r.top });
-        }
+        const knoepfe = [...el.querySelectorAll(".button")].filter((b) => b.offsetParent);
+        const eltern = new Set(knoepfe.map((b) => b.parentElement));
+        const gruppe = knoepfe[0]?.parentElement.getBoundingClientRect();
+        const daten = knoepfe.map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 20) || b.getAttribute("aria-label"), w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top) }; });
         const loeschen = [...el.querySelectorAll("button")].filter((b) => b.offsetParent && /Löschen/.test(b.textContent + (b.getAttribute("aria-label") || ""))).length;
-        return { gruppen: [...gruppen.values()], loeschen };
+        const aehnlichSichtbar = [...el.querySelectorAll("[data-aehnlich], [data-aehnlich-block]")].filter((e) => e.offsetParent).length;
+        return { gruppen: eltern.size, breite: Math.round(gruppe?.width || 0), daten, loeschen, aehnlichSichtbar, hoehe: Math.round(el.getBoundingClientRect().height), behalten: !!el.querySelector(".queue-actions [data-aehnlich-behalten]") };
       });
-      const falsch = m.gruppen.flatMap((g) => g.knoepfe.filter((b) => b.w > g.breite * 0.9 && g.knoepfe.length > 1 || Math.abs(b.h - knopfHoehe) > 1).map((b) => b.t));
-      const zuViele = m.gruppen.filter((g) => new Set(g.knoepfe.map((b) => Math.round(b.top))).size > 2).map((g) => g.knoepfe.map((b) => b.t).join("/"));
+      const n = new Set(m.daten.map((b) => b.top)).size, grenze = breite === 360 ? 2 : 1;
+      const falsch = m.daten.filter((b) => b.w > m.breite * 0.9 || Math.abs(b.h - knopfHoehe) > 1).map((b) => b.t);
       if (FOTOS) await neu.screenshot({ path: path.join(FOTOS, `b8-eingang-auf-${breite}.png`) });
       await neu.locator("[data-eingang-zeile]").click();
-      return soll(m.gruppen.length >= 2 && !falsch.length && !zuViele.length && m.loeschen === 1, { falsch, zuViele, loeschen: m.loeschen, gruppen: m.gruppen.map((g) => g.knoepfe.map((b) => `${b.t}:${b.w}`).join(" ")) }) && m.gruppen.map((g) => `${g.knoepfe.length} Knöpfe in ${new Set(g.knoepfe.map((b) => Math.round(b.top))).size} Reihe(n)`).join(" · ");
+      return soll(m.gruppen === 1 && m.behalten && n <= grenze && !falsch.length && m.loeschen === 1 && m.aehnlichSichtbar === 1, { ...m, n, falsch }) && `${m.daten.length} Knöpfe (${m.daten.map((b) => b.t).join(" · ")}) in ${n} Reihe(n), Zeile ${m.hoehe} px hoch`;
     });
 
     await footer(page, "Dokumentenbibliothek");
@@ -106,6 +105,18 @@ try {
       const m = await karte.locator(".library-document-title").evaluate((t) => { const cs = getComputedStyle(t), p = getComputedStyle(t.closest(".library-document-copy")); return { farbe: cs.color, text: p.color, strich: cs.textDecorationLine }; });
       return soll(m.farbe !== m.text && /underline/.test(m.strich), m) && `${m.farbe}, ${m.strich}`;
     });
+    await step(`${breite} px Karte (Klaus 10.12.): Bereich/Art als kleine Links statt großer Schilder, Datum·Stand·Datei in EINER Zeile, Pfad in EINER Zeile, Bereich/Art nicht noch einmal im Text`, async () => {
+      const m = await karte.evaluate((k) => {
+        const zeilen = (e) => e ? Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || "16")) : 0;
+        const kicker = [...k.querySelectorAll(".library-document-kicker button")].map((b) => { const cs = getComputedStyle(b); return { h: Math.round(b.getBoundingClientRect().height), gross: cs.textTransform, rand: cs.borderTopWidth, schrift: parseFloat(cs.fontSize), strich: cs.textDecorationLine }; });
+        const pfad = k.querySelector("[data-datei-ort-pfad]"), kopier = k.querySelector("[data-datei-ort-kopieren]").getBoundingClientRect(), pr = pfad.getBoundingClientRect();
+        const meta = k.querySelector(".library-document-meta"); const mitten = [...meta.children].filter((c) => c.offsetParent).map((c) => { const r = c.getBoundingClientRect(); return (r.top + r.bottom) / 2; }); const metaTops = { size: Math.max(...mitten) - Math.min(...mitten) <= 8 ? 1 : 2 };
+        const text = k.querySelector(".library-beschreibung")?.textContent || "";
+        return { kicker, pfadZeilen: zeilen(pfad), pfadMitKopie: kopier.top < pr.bottom && kopier.bottom > pr.top, metaZeilen: metaTops.size, doppelt: /Lebensbereich:|Dokumentart:/.test(text), hoehe: Math.round(k.getBoundingClientRect().height) };
+      });
+      const kickerOk = m.kicker.length >= 2 && m.kicker.every((x) => x.gross === "none" && x.rand === "0px" && x.schrift <= 13 && x.h <= 22 && /underline/.test(x.strich));
+      return soll(kickerOk && m.pfadZeilen <= 1 && m.pfadMitKopie && m.metaZeilen === 1 && !m.doppelt, m) && `Karte ${m.hoehe} px hoch · Pfad 1 Zeile · Bereich/Art klein`;
+    });
     await step(`${breite} px Karte: „Pfad kopieren“ ist ein Symbol rechts an der Pfadzeile; nach dem Tipp Haken und Pfad in der Zwischenablage`, async () => {
       const m = await karte.evaluate((k) => { const p = k.querySelector("[data-datei-ort-pfad]").getBoundingClientRect(), b = k.querySelector("[data-datei-ort-kopieren]"), r = b.getBoundingClientRect(); return { rechts: r.left >= p.right - 1, gleicheZeile: r.top < p.bottom && r.bottom > p.top, text: b.textContent.trim(), name: b.getAttribute("aria-label"), h: Math.round(r.height), w: Math.round(r.width) }; });
       await karte.locator("[data-datei-ort-kopieren]").click();
@@ -116,7 +127,7 @@ try {
     await step(`${breite} px Karte: Teilen/Drucken/In Workflow PDF öffnen/Ausfüllen in EINER Reihe im Knopfmaß (360 px ≤ 2 Reihen), nichts über den Rand`, async () => {
       const m = await karte.evaluate((k) => { const reihe = k.querySelector("[data-bibliothek-aktionen]"); const kr = k.getBoundingClientRect(); return { knoepfe: [...k.querySelectorAll(".library-document-copy .button")].filter((b) => b.offsetParent && !b.closest("[data-datei-ort]")).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 24), inReihe: !!reihe && reihe.contains(b), top: r.top, h: Math.round(r.height), raus: r.right > kr.right + 1 || r.left < kr.left - 1, zeilen: Math.round(r.height / parseFloat(getComputedStyle(b).lineHeight || "17")) }; }) }; });
       const ausser = m.knoepfe.filter((b) => !b.inReihe), hoch = m.knoepfe.filter((b) => Math.abs(b.h - knopfHoehe) > 1), raus = m.knoepfe.filter((b) => b.raus);
-      const n = reihen(m.knoepfe), grenze = breite === 360 ? 2 : 1;
+      const n = reihen(m.knoepfe), grenze = 1; // Klaus 10.12.: auch am Handy EINE Reihe (Teilen/Drucken als Symbole)
       if (FOTOS) await karte.screenshot({ path: path.join(FOTOS, `b8-karte-${breite}.png`) });
       return soll(m.knoepfe.length >= 4 && !ausser.length && !hoch.length && !raus.length && n <= grenze, { m, ausser, hoch, raus, n }) && `${m.knoepfe.map((b) => b.t).join(" · ")} in ${n} Reihe(n)`;
     });

@@ -27,6 +27,7 @@ export function DateiOrt({ storedPath, ohneDateiname = false }: { storedPath: st
   const [tresorOrt, setTresorOrt] = useState<string | null>(null);
   const [meldung, setMeldung] = useState("");
   const [kopiert, setKopiert] = useState(false);
+  const [ganz, setGanz] = useState(false);
   useEffect(() => { let aus = false; if (istProOriginal(storedPath)) void tresorZustand().then((z) => { if (!aus) setTresorOrt(z?.ort || null); }); return () => { aus = true; }; }, [storedPath]);
   if (!storedPath) return null;
   const a = dateiOrtAngabe(storedPath, akteName, tresorOrt, ohneDateiname);
@@ -40,11 +41,11 @@ export function DateiOrt({ storedPath, ohneDateiname = false }: { storedPath: st
     try { await invoke("fa_ordner_zeigen", { pfad: a.explorer }); setMeldung(""); }
     catch (e) { setMeldung(String(e).includes("NOT_FOUND") ? "Der Ordner ist gerade nicht erreichbar (Laufwerk eingesteckt?)." : "Der Explorer ließ sich nicht öffnen."); }
   };
+  // Klaus 10.12. („Handy: kein Leerraum“): EINE Zeile – „Gespeichert in“ mit ⓘ, Pfad gekürzt (Ende sichtbar, Tipp zeigt ganz), Kopier-Symbol.
   return <div className="datei-ort" data-datei-ort>
-    <span className="ui-heading-help"><small>Gespeichert in:</small><InfoPopover label="Dateiort erklären" text={DATEI_ORT_HILFE}/></span>
-    {/* B8 (HS2 10.12.2026): „Pfad kopieren“ als Symbol rechts an der Pfadzeile; nach dem Kopieren zeigt es den Haken (Ist-Zustand). */}
     <span className="datei-ort-zeile">
-      <span className="datei-ort-pfad" data-datei-ort-pfad>{a.anzeige}</span>
+      <small className="datei-ort-wort">Gespeichert in</small><InfoPopover label="Dateiort erklären" text={DATEI_ORT_HILFE}/>
+      <button type="button" className={`datei-ort-pfad${ganz ? " ganz" : ""}`} data-datei-ort-pfad title={a.anzeige} aria-expanded={ganz} onClick={() => setGanz((g) => !g)}><bdi>{a.anzeige}</bdi></button>
       <button type="button" className="icon-button datei-ort-kopieren" onClick={() => void kopieren()} aria-label={kopiert ? "Pfad kopiert" : "Pfad kopieren"} title={kopiert ? "Kopiert" : "Pfad kopieren"} data-datei-ort-kopieren={kopiert ? "kopiert" : ""}>{kopiert ? <Check size={16} aria-hidden="true"/> : <Copy size={16} aria-hidden="true"/>}</button>
     </span>
     {a.explorer && tauriInvoke() && <span className="button-row"><button type="button" className="button secondary compact-button" onClick={() => void zeigen()} data-datei-ort-explorer>Im Explorer zeigen ›</button></span>}
