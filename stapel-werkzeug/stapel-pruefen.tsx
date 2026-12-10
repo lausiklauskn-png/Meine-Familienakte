@@ -475,8 +475,8 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         <div className="modal-actions stapel-knoepfe">
           <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => k > 0 ? setK(k - 1) : setSchritt(0)}><ChevronLeft size={16} aria-hidden="true"/>Zurück</button>
           <SpaeterKnopf/>
-          {gewaehlt.length - k > 1 && <button type="button" className="button secondary" disabled={!analyse || !!arbeit} onClick={() => void restUebernehmen()} data-stapel-rest>Alle übrigen übernehmen ({gewaehlt.length - k - 1})</button>}
-          <button type="button" className="button primary" disabled={!analyse || !!arbeit} onClick={() => void weiterTrennen()} data-stapel-weiter>{k + 1 < gewaehlt.length ? "Trennung stimmt – nächster Stapel" : organizer ? "Trennung stimmt – übergeben" : "Trennung stimmt – weiter zum Einordnen"} <ChevronRight size={16} aria-hidden="true"/></button>
+          {gewaehlt.length - k > 1 && <button type="button" className="button secondary" disabled={!analyse || !!arbeit} onClick={() => void restUebernehmen()} data-stapel-rest><span className="stapel-lang">Alle übrigen übernehmen ({gewaehlt.length - k - 1})</span><span className="stapel-kurz">Alle übrigen ({gewaehlt.length - k - 1})</span></button>}
+          <button type="button" className="button primary" disabled={!analyse || !!arbeit} onClick={() => void weiterTrennen()} data-stapel-weiter><span className="stapel-lang">{k + 1 < gewaehlt.length ? "Trennung stimmt – nächster Stapel" : organizer ? "Trennung stimmt – übergeben" : "Trennung stimmt – weiter zum Einordnen"}</span><span className="stapel-kurz">{k + 1 < gewaehlt.length ? "Nächster Stapel" : organizer ? "Übergeben" : "Weiter"}</span> <ChevronRight size={16} aria-hidden="true"/></button>
         </div>
       </section>}
 
