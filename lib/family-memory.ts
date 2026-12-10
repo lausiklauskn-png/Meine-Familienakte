@@ -131,8 +131,9 @@ const areaMatchers: Array<[string, RegExp]> = [
   ["Gesundheit & Pflege", /(gesund|arzt|ärzt|medizin|krank|schmerz|erschöpf|schlaf|erkält|heuschnupfen|pflege|therap|medikament)/i],
   ["Rente, Arbeit & Sozialversicherung", /(arbeit|arbeitgeber|arbeitgeber|rente|krankenkasse|leistung|teilzeit|arbeitsagentur|sozial)/i],
   ["Haus & Wohnung", /(wohnung|haus|miete|vermieter|saga|heizung|lampe|handwerker|elektriker)/i],
-  ["Auto & Mobilität", /(auto|pkw|fahrzeug|zulassung|werkstatt|tüv)/i],
-  ["Motorrad", /(motorrad|motoria|strada|guzzi|california)/i],
+  // B1 (10.12.2026): nur ganze Wörter – „auto“ traf vorher „Automatisch“, „strada“/„motoria“ jeden Text mit diesen Silben. Auto vor Motorrad.
+  ["Auto & Mobilität", /(^|[^a-zäöüß])(auto|autos|pkw|fahrzeug\w*|zulassung\w*|werkstatt\w*|tüv)(?![a-zäöüß])/i],
+  ["Motorrad", /(^|[^a-zäöüß])(motorrad\w*|kraftrad|krad|motorroller)(?![a-zäöüß])/i],
   ["Technik, Geräte & Reparaturen", /(handy|computer|gerät|technik|reparatur|display|scanner)/i],
   ["Einkäufe, Rechnungen & Garantien", /(kauf|gekauft|rechnung|garantie|bestellung|lieferung)/i],
   ["Finanzen & Konten", /(konto|bank|zahlung|überweisung|betrag|kosten)/i],
