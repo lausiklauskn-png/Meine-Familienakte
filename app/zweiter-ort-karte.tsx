@@ -6,7 +6,7 @@ import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderSync, HardDrive, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, passwortPruefen } from "../lib/sicherung-krypto";
-import { GLEICHER_SPEICHER, fehlschlagText, ortFreundlich, sicherungsAmpel, type Ampel } from "../lib/zweiter-ort";
+import { GLEICHER_SPEICHER, fehlschlagText, ortFreundlich, sicherungsAmpel, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
 import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { gemerkteLaufwerke } from "./laufwerk";
 import { paketPartnerAlle } from "./paket";
@@ -38,6 +38,7 @@ const BEHEBEN_SATZ: Record<Ampel["ziel"], string> = {
 export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
   // Brief 2026-12-08 Punkt 10: die Meldung nennt den Grund (nicht erreichbar, Freigabe, gleicher Datenträger, Schreibfehler …).
   const was = fehlschlagText(r.zweit);
+  if (zugriffFehlt(r.zweit.grund)) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: zugriffSatz(name) };
   return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Sicherung nach „${name}“ ${was}. ${WOHIN}` };
 }
 const ampelMeldung = (a: Ampel): Notice => ({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: a.satz });
@@ -122,6 +123,25 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const [arbeitsort, setArbeitsort] = useState("");
   const [mehrereGeraete, setMehrereGeraete] = useState(false);
   const [beheben, setBeheben] = useState<string | null>(null);
+  // 2.28.115 Block H (Klaus 10.12.): während der Sicherung zeigte die Karte zugleich „sicher“, „noch keine Sicherung“ und „nicht gelungen“ –
+  // jetzt nur „Sicherung läuft …“; „Deine Akte ist sicher“ erst, wenn am gewählten Ort wirklich eine liegt.
+  const [laeuft, setLaeuft] = useState(false);
+  // Pro-Tresor gesperrt: kurzer Satz, Sprung zum Knopf „Pro-Tresor entsperren“ (hervorgehoben); verschwindet von selbst nach dem Entsperren.
+  const [tresorZu, setTresorZu] = useState(false);
+  const gesprungen = useRef(false);
+  useEffect(() => {
+    if (!proTresorVerfuegbar()) return; let lebt = true;
+    let zuletzt: boolean | null = null;
+    const pruefen = () => void proTresor.zustand().then((s) => { if (!lebt) return; const zu = s.status === "gesperrt"; setTresorZu(zu);
+      // geändert (gesperrt/entsperrt von außen): auch der Bereich „Pro-Tresor“ der Seite liest neu, damit „Pro-Tresor entsperren“ dasteht
+      if (zuletzt !== null && zuletzt !== zu) window.dispatchEvent(new Event("familienakte:pro-tresor")); zuletzt = zu; }).catch(() => undefined);
+    pruefen(); const t = window.setInterval(pruefen, 2500);
+    return () => { lebt = false; window.clearInterval(t); };
+  }, []);
+  useEffect(() => { if (!tresorZu) { gesprungen.current = false; return; } if (gesprungen.current) return; gesprungen.current = true;
+    // Kam man über einen Sprung hierher (z. B. „Entsperren ›“ von der Startseite), bleibt dessen Ziel hervorgehoben – nicht überschreiben.
+    let versuche = 0; const springen = () => { if (document.querySelector(".zurueck-hier, .hilfe-ziel-rahmen")) return; if (hierZumZiel("[data-pro-tresor-entsperren]") || ++versuche > 20) return; window.setTimeout(springen, 150); };
+    window.setTimeout(springen, 600); }, [tresorZu]);
   const kann = geraetKann();
   const laden = useCallback(async () => { const w = await zweiterOrtLesen(); setZ(w); setAmpel(await sicherungAmpelLesen(w)); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
@@ -149,14 +169,16 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     // Kein Backup im Backup (Vorbild Private Akte 0.9.39): die Wahl wird erklärt abgewiesen, der Knopf für die nächste Wahl leuchtet.
     if (e instanceof BackupImBackup) { onNotice({ kind: "info", text: e.message }); setBeheben(e.message); window.setTimeout(() => hierZumZiel(z ? "[data-zweiter-ort-anderer]" : "[data-zweiter-ort-waehlen]"), 60); return; }
     if (e instanceof GleicherSpeicher) { onNotice({ kind: "info", text: GLEICHER_SPEICHER }); setBeheben(GLEICHER_SPEICHER); window.setTimeout(() => hierZumZiel(z ? "[data-zweiter-ort-anderer]" : "[data-zweiter-ort-waehlen]"), 60); return; }
+    const n = e as { name?: string; message?: string };
+    if (n?.name === "NotAllowedError" || n?.name === "SecurityError" || zugriffFehlt(n?.message)) { const satz = zugriffSatz(z?.name); onNotice({ kind: "error", issue: MELDUNG, text: satz }); setBeheben(satz); window.setTimeout(() => hierZumZiel(z ? "[data-zweiter-ort-jetzt]" : "[data-zweiter-ort-waehlen]"), 60); return; }
     onNotice({ kind: "error", text: e instanceof Error ? e.message : text });
   };
   const sichern = async (zz: ZweiterOrt) => {
     if (!akte) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
-    onBusy(true); setBeheben(null); onNotice({ kind: "info", laeuft: true, text: "Sicherung läuft: jede Datei wird geschrieben, zurückgelesen und per Prüfsumme bestätigt." });
+    onBusy(true); setLaeuft(true); setBeheben(null); onNotice({ kind: "info", laeuft: true, text: "Sicherung läuft: jede Datei wird geschrieben, zurückgelesen und per Prüfsumme bestätigt." });
     try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.() }); if (r) onNotice(r.zweit.ok ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zz.name) } : fehlerMeldung(r, zz.name)); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
     catch (e) { fehler(e, "Die Sicherung ist nicht gelungen."); }
-    finally { onBusy(false); await laden(); }
+    finally { await laden(); setLaeuft(false); onBusy(false); }
   };
   const einrichtenLos = async (handle: FileSystemDirectoryHandle, passwort: string | null) => {
     onBusy(true);
@@ -216,19 +238,21 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const zeigeSynchron = mehrereGeraete || z?.modus === "synchron";
   return <>
   <article className={`card security-action-card zweiter-ort-karte sicherung-karte stufe-${stufe}`} data-zweiter-ort data-sicherung-karte data-hilfe-ziel="zweiter-ort" data-ampel={stufe}>
-    <div className="security-card-heading"><h2>Deine Akte ist sicher</h2><InfoPopover label="Sicherung erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
-    <p className={`sicherung-ampel entscheid-zustand${stufe === "rot" ? " warnung" : stufe === "gut" ? " gut" : ""}`} role="status" data-zweiter-ort-zustand>{geladen && a ? a.satz : "…"}</p>
+    <div className="security-card-heading"><h2 data-sicherung-titel>{laeuft ? "Sicherung läuft …" : stufe === "gut" ? "Deine Akte ist sicher" : "Sicherung"}</h2><InfoPopover label="Sicherung erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
+    {laeuft ? <p className="sicherung-ampel entscheid-zustand" role="status" data-zweiter-ort-zustand data-sicherung-laeuft>Sicherung läuft … jede Datei wird geschrieben und geprüft.</p>
+      : <p className={`sicherung-ampel entscheid-zustand${stufe === "rot" ? " warnung" : stufe === "gut" ? " gut" : ""}`} role="status" data-zweiter-ort-zustand>{geladen && a ? a.satz : "…"}</p>}
+    {tresorZu && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-tresor-zu>Pro-Tresor gesperrt – zuerst entsperren.</p>}
     {!kann.ordner ? <p className="sync-message warning" data-zweiter-ort-nicht-hier>{kann.satz}</p> : <>
       <dl className="sicherung-orte">
         <div data-sicherung-hier><dt>Hier arbeitest du</dt><dd>{arbeitsort || hier || "noch kein Tresor gewählt"}</dd></div>
-        <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{wohinText}{z?.geraet?.letzte ? <small data-zweiter-ort-geraet> · auf dem Gerät {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}</small> : null}</dd></div>
+        <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{wohinText}{!laeuft && z?.geraet?.letzte ? <small data-zweiter-ort-geraet> · auf dem Gerät {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}</small> : null}</dd></div>
       </dl>
       <div className="button-row">{z
         ? <><button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "secondary" : "primary"}`} disabled={busy || !akte} onClick={() => void sichern(z)} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>
           <button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "primary" : "secondary"}`} disabled={busy} onClick={() => void ortNeu()} data-zweiter-ort-anderer data-zweiter-ort-anderer-direkt><HardDrive size={16}/> Anderen Speicher wählen</button></>
         : <button className="button primary" disabled={busy || !akte} onClick={() => void ortNeu()} data-zweiter-ort-waehlen><HardDrive size={16}/> Speicher wählen …</button>}
         <InfoPopover label="Welcher Speicher erklären" text={`${WOHIN}\n• Du wählst nur den Speicher; die App legt dort „Familienakte_Backup“ an.\n• Ein schon benutzter Ordner (z. B. „Familienakte_Backup“) wird erkannt und weiterbenutzt.\n• Derselbe Datenträger wie die Akte wird abgewiesen, ebenso ein Ordner, der selbst ein Backup ist (kein Backup im Backup).\n• „Anderen Speicher wählen“ behält dein Passwort und dein Notfallblatt; nur der Ort wechselt.`}/></div>
-      {beheben && <p className="sicherung-beheben" role="status" data-sicherung-beheben>{beheben}</p>}
+      {beheben && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-beheben>{beheben}</p>}
     </>}
   </article>
   <MehrMoeglichkeiten>

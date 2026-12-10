@@ -74,6 +74,13 @@ export function zustandSatz(a: { eingerichtet: boolean; name?: string; letzte: L
 /** Sicherung einfach (Klaus 04.12.2026): rot erst, wenn so lange gar keine Sicherung außerhalb gelungen ist. */
 export const ROT_TAGE = 7;
 /** Brief 2026-12-08 Punkt 10: wie ein Fehlschlag in der Meldung heißt – immer mit Grund. */
+/** 2.28.115 Block H (Klaus 10.12.: erster Versuch vor „Zulassen“ blieb als „nicht gelungen“ stehen): fehlt nur die Freigabe des Ordners,
+ *  heißt es „Zugriff auf „…“ fehlt – bitte zulassen“ statt eines Fehlers. */
+export function zugriffFehlt(grund?: string): boolean {
+  const g = grund || ""; // „nicht erreichbar … oder die Freigabe fehlt“ (Stick abgezogen) ist kein Zugriffsfehler – das ist der ruhige Hinweis
+  return !/nicht (mehr )?erreichbar/i.test(g) && /NotAllowed|Security ?Error|permission|Zugriff verweigert|kein Zugriff|nicht freigegeben|Berechtigung fehlt/i.test(g);
+}
+export const zugriffSatz = (name?: string) => `Zugriff auf „${name || "den Speicher"}“ fehlt – bitte zulassen.`;
 export function fehlschlagText(z: { nichtErreichbar?: boolean; grund?: string }) {
   if (z.nichtErreichbar) return "ist nicht erreichbar";
   const grund = (z.grund || "").trim().replace(/\.$/, "");
@@ -110,6 +117,7 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
       if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
       return { stufe: "rot", ziel: "jetzt", satz: `Sicherung auf „${a.name}“ ist seit ${tage} Tagen nicht gelungen.` };
     }
+    if (zugriffFehlt(a.letzte.grund)) return { stufe: "rot", ziel: "jetzt", satz: zugriffSatz(a.name) };
     return { stufe: "rot", ziel: "anderer", satz: `Sicherung auf „${a.name}“ nicht gelungen: ${a.letzte.grund || "unbekannter Grund"}` };
   }
   if (!a.letzteGelungen) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – noch keine Sicherung dort.` };

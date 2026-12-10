@@ -3,13 +3,15 @@
  *  Titel, Datum, Absender, Termine mit Textstelle; „Stimmt“) · 4 Ablegen (Briefe in die Akte, bestätigte Termine in den Kalender).
  *  Rechnet nur über den Stapel-Kern (lib/stapel-kern) und die vorhandenen Wege des Eingangs (Einreihen, Fristen-Ankunft, Sammelablage). */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, Printer, RefreshCw, Scissors, Trash2, Undo2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, Printer, RefreshCw, Scissors, Share2, Trash2, Undo2, X } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { dateiDrucken } from "./drucken";
 import { briefVorschlag, leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelAlleRichtigZurueck, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
-import { lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { pdfLibLaden } from "./stapel";
+import { dateiTeilen } from "./teilen";
 import { karteEinordnen } from "../lib/ki-einordnen";
 import type { MaskeProfil } from "../lib/maske";
 import type { EingangStueck, KiAblage } from "../lib/ki-sortieren-eingang";
@@ -17,6 +19,7 @@ const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) 
 import { KOPIE_HINWEIS, kopieOrdnerOeffnen, kopieOrdnerWaehlen, kopienSchreiben, kopieWahlLesen, kopieWahlSchreiben, type KopieWahl } from "./lesbare-kopie";
 import { stapelOrdnerGemerkt, stapelOrdnerNativ, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
 import { hintergrundFenster, hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
+import { standMerken, standVergessen, type AkteStand } from "./stapel-stand";
 import { FAMILY_CATEGORIES } from "../lib/family-categories";
 import type { CentralIntakeQueueItem } from "../lib/central-intake";
 import type { DocumentIntakeSource } from "../lib/document-intake";
@@ -33,7 +36,7 @@ export const STAPEL_HILFE = "Stapel prüfen\n• **1 Wählen:** ein PDF vom Scan
 export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source: DocumentIntakeSource };
 export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string };
 type Karte = BriefVorgabe & { stimmt: boolean; geladen: boolean; /** Vorschlag von KI (Marke an der Karte) */ vonKi?: boolean; termine: Record<string, { an: boolean; datum: string }>; /** Name der lesbaren Kopie, von Hand geändert */ dateiname?: string };
-type Ergebnis = { docIds: Record<string, string>; fehler: string[]; termine: number; kopien?: { ordner: string; namen: string[] } };
+type Ergebnis = { docIds: Record<string, string>; fehler: string[]; termine: number; kopien?: { ordner: string; namen: string[] }; /** Block D: nicht in die Akte, nur Kopien */ nurKopien?: boolean };
 
 const SCHRITTE = ["Wählen", "Trennen", "Einordnen", "Ablegen"] as const;
 const deutsch = (d: string | null | undefined) => { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : "–"; };
@@ -41,7 +44,7 @@ const kopfCache = new Map<string, TeilVorschlag>();
 const istPdf = (f: Pick<File, "name" | "type">) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
 const erledigt = (i: CentralIntakeQueueItem) => i.status === "Übernommen" || i.status === "Nicht übernommen";
 
-export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einreihen, ablegen, fristen, onDokument, onFristen, onClose, profil }: {
+export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einreihen, ablegen, fristen, onDokument, onFristen, onClose, profil, fortsetzen = null, nurKopieErledigt }: {
   queue: CentralIntakeQueueItem[]; records: FamilyRecordUnion[]; bereit: boolean;
   dateiVon: (itemId: string) => Promise<File>;
   /** Text eines Eingangs wie im Prüf-Fenster (Teile: schon gelesen, keine zweite Texterkennung). */
@@ -54,11 +57,16 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   onDokument: (docId: string) => void; onFristen: () => void; onClose: () => void;
   /** Maske der Akte für „Mit KI einordnen“ (derselbe Weg wie „Mit großer KI sortieren“ im Eingang). */
   profil?: MaskeProfil;
+  /** Block D: angefangener Stapel („Später weitermachen“) – das Werkzeug beginnt dort, wo es gemerkt wurde. */
+  fortsetzen?: AkteStand | null;
+  /** Block D „Nur lesbare Kopien“: diese Briefe nicht in die Akte – im Eingang als erledigt vermerken. */
+  nurKopieErledigt?: (ids: string[]) => Promise<void>;
 }) {
+  const [standId] = useState(() => fortsetzen?.id || (globalThis.crypto?.randomUUID?.() ?? `stand-${Date.now()}`));
   // Was „Im Hintergrund vorbereiten“ gelesen hat (oder noch liest), übernimmt das Werkzeug beim Öffnen und beginnt bei Schritt 2.
   const [vomHintergrund] = useState(() => hintergrundUebernehmen());
-  const [schritt, setSchritt] = useState(vomHintergrund ? 1 : 0);
-  const [gewaehlt, setGewaehlt] = useState<StapelQuelle[]>(vomHintergrund?.quellen || []);
+  const [schritt, setSchritt] = useState<number>(fortsetzen ? fortsetzen.schritt : vomHintergrund ? 1 : 0);
+  const [gewaehlt, setGewaehlt] = useState<StapelQuelle[]>(fortsetzen ? fortsetzen.quellen.map((q) => ({ key: q.key, name: q.name, itemId: q.itemId, file: q.datei, source: (q.source || "Datei") as DocumentIntakeSource })) : vomHintergrund?.quellen || []);
   const [imHg, setImHg] = useState(() => hintergrundStand()?.laeuft ? hintergrundStand()!.text || "wird gelesen …" : "");
   // Klaus 10.12.2026 (2.28.112, 40-Seiten-Stapel): war das Fenster offen, als der Hintergrund fertig wurde, blieb es bei „1 Wählen · Weiter (0)“ –
   // das Ergebnis lag ungenutzt im Speicher. Jetzt steht groß „✓ n Briefe bereit – Jetzt prüfen“ (springt zu „2 Trennen“).
@@ -71,7 +79,10 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   const [alleZeigen, setAlleZeigen] = useState(false);
   const dazu = (files: File[]) => { const f = files.filter(istPdf).sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, "de", { numeric: true })); if (f.length) setGewaehlt((alt) => [...alt, ...f.filter((file) => !alt.some((g) => g.key === `d|${file.name}|${file.size}|${file.lastModified}`)).map((file) => ({ key: `d|${file.name}|${file.size}|${file.lastModified}`, name: file.name, file, source: "file-picker" as const }))]); };
   // Schritt 2
-  const [k, setK] = useState(0);
+  const [k, setK] = useState(fortsetzen?.k || 0);
+  // Block D: beim Weitermachen die gemerkten Schnitte des gezeigten Stapels und die schon geplanten davor
+  const wiederTrennen = useRef(fortsetzen?.trennen || null);
+  const gemerktePlaene = useRef(fortsetzen?.plaene || []);
   // Ergebnis gehört zu genau einem Stapel (Schlüssel): nach „Zurück“ zeigt Schritt 2 nie die Schnitte des vorigen Stapels.
   const [gelesen, setGelesen] = useState<{ key: string; a: StapelAnalyse } | null>(null);
   const [stand, setStand] = useState("");
@@ -82,13 +93,15 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   const [arbeit, setArbeit] = useState("");
   const [masse, setMasse] = useState(false);
   const laufend = useRef<File | null>(null);
-  const [sicherIds, setSicherIds] = useState<Set<string>>(new Set());
+  const [sicherIds, setSicherIds] = useState<Set<string>>(() => new Set(fortsetzen?.sicherIds || []));
   const [nurUnsicher, setNurUnsicher] = useState(false);
   // Schritt 3/4
-  const [ids, setIds] = useState<string[]>([]);
-  const [karten, setKarten] = useState<Record<string, Karte>>({});
+  const [ids, setIds] = useState<string[]>(fortsetzen?.ids || []);
+  const [karten, setKarten] = useState<Record<string, Karte>>(fortsetzen?.karten || {});
   // je Brief: Zeilen (Textschicht der Kopie), Scan-Zeit und – für Vorschau und „Ansehen“ (Klaus 10.12.2026: „man sieht nicht, welcher Brief hinter der Karte steckt“) – seine Seiten im Stapel
-  const herkunft = useRef<Record<string, { zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; scan: number; seiten?: number[]; file?: File; analyse?: StapelAnalyse; drehung?: Record<number, number> }>>({});
+  const herkunft = useRef<Record<string, { zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; scan: number; seiten?: number[]; file?: File; analyse?: StapelAnalyse; drehung?: Record<number, number>; /** gemerktes Vorschaubild (Weitermachen) */ bild?: string }>>(fortsetzen ? { ...fortsetzen.herkunft } : {});
+  // Block D: „In die Akte“ (ab Werk) oder „Nur lesbare Kopien“ (nicht in die Akte, Briefe im Eingang erledigt)
+  const [ablage, setAblage] = useState<"akte" | "kopien">(fortsetzen?.ablage || "akte");
   const [ansicht, setAnsicht] = useState<string | null>(null);
   const [kopie, setKopieRoh] = useState<KopieWahl>(() => kopieWahlLesen());
   const setKopie = (w: KopieWahl) => { setKopieRoh(w); kopieWahlSchreiben(w); };
@@ -137,8 +150,11 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         const file = aktuell.file || await dateiVon(aktuell.itemId!);
         if (aus) return; setAktuelleDatei(file);
         const a = await stapelLesen(file, (t) => { if (!aus) setStand(t); });
-        if (aus) return; setSchnitte(new Map(a.vorschlag.schnitte)); setWegWahl(new Map(Object.entries(a.wegGrund || {}).map(([i, g]) => [Number(i), g])));
-        setDrehung({}); setGelesen({ key: aktuell.key, a });
+        if (aus) return;
+        const w = wiederTrennen.current && wiederTrennen.current.qKey === aktuell.key ? wiederTrennen.current : null;
+        if (w) { wiederTrennen.current = null; setSchnitte(new Map(w.schnitte as Array<[number, "sicher" | "vorschlag" | "hand"]>)); setWegWahl(new Map(w.weg)); setDrehung(w.drehung || {}); }
+        else { setSchnitte(new Map(a.vorschlag.schnitte)); setWegWahl(new Map(Object.entries(a.wegGrund || {}).map(([i, g]) => [Number(i), g]))); setDrehung({}); }
+        setGelesen({ key: aktuell.key, a });
       } catch (e) {
         if (aus) return;
         if ((e as Error)?.name === "StapelAbgebrochen") { setFehler(""); setSchritt(0); setHinweis(`„${aktuell.name}“ angehalten – die gelesenen Seiten sind gemerkt. Beim nächsten Mal geht es dort weiter.`); return; }
@@ -216,9 +232,21 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
     } catch (e) { setFehler(e instanceof Error ? e.message : "Die Briefe ließen sich nicht anlegen."); }
     finally { setArbeit(""); }
   };
+  /** Die schon geplanten Stapel vor dem gezeigten; nach „Weitermachen“ aus dem Gemerkten (Lesen kommt aus dem Seitenspeicher). */
+  const bisher = async (): Promise<Plan[]> => {
+    if (plaene.length >= k) return plaene.slice(0, k);
+    const out = [...plaene];
+    for (let j = out.length; j < k; j++) {
+      const q = gewaehlt[j], g = gemerktePlaene.current.find((x) => x.qKey === q.key);
+      setArbeit(`Stapel ${j + 1} von ${gewaehlt.length} wird geholt …`);
+      const file = q.file || await dateiVon(q.itemId!); const a = await stapelLesen(file, (t) => setArbeit(`Stapel ${j + 1} von ${gewaehlt.length} · ${t}`));
+      out.push({ q, file, analyse: a, teile: g?.teile || (a.teile.length ? a.teile : [a.seiten.map((_, i) => i)]), drehung: g?.drehung });
+    }
+    setArbeit(""); return out;
+  };
   const weiterTrennen = async () => {
     if (!analyse || !aktuelleDatei || !teile.length) return;
-    const neu = [...plaene.slice(0, k), { q: aktuell, file: aktuelleDatei, analyse, teile, drehung }];
+    const neu = [...await bisher(), { q: aktuell, file: aktuelleDatei, analyse, teile, drehung }];
     setPlaene(neu);
     if (k + 1 < gewaehlt.length) { setK(k + 1); return; }
     await anlegen(neu);
@@ -227,7 +255,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
    *  ohne jeden einzeln anzusehen – Seite für Seite, mit Fortschritt; Abbrechen hält an, Gelesenes bleibt gemerkt. */
   const restUebernehmen = async () => {
     if (!analyse || !aktuelleDatei || !teile.length) return;
-    const neu: Plan[] = [...plaene.slice(0, k), { q: aktuell, file: aktuelleDatei, analyse, teile, drehung }];
+    const neu: Plan[] = [...await bisher(), { q: aktuell, file: aktuelleDatei, analyse, teile, drehung }];
     setMasse(true);
     try {
       for (let j = k + 1; j < gewaehlt.length; j++) {
@@ -247,6 +275,29 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
     } finally { setMasse(false); }
   };
 
+  // ---------- Block D: Später weitermachen ----------
+  /** Der Stand, wie er gerade ist – nur Daten (lib/stapel-kern/stand.ts), gespeichert in app/stapel-stand.ts. */
+  const standJetzt = (): AkteStand => {
+    const geplant = plaene.length >= k ? plaene.slice(0, k).map((p) => ({ qKey: p.q.key, teile: p.teile, drehung: p.drehung })) : gemerktePlaene.current.slice(0, k);
+    const hk: AkteStand["herkunft"] = {};
+    for (const id of ids) { const h = herkunft.current[id]; if (!h) continue; const bild = h.bild || (h.analyse && h.seiten?.length ? h.analyse.seiten[h.seiten[0]]?.bild : undefined);
+      hk[id] = { zeilen: h.zeilen, scan: h.scan, seiten: h.seiten || [], ...(bild && bild.length < 400000 ? { bild } : {}) }; }
+    const jetzt = new Date().toISOString();
+    return { id: standId, angelegt: fortsetzen?.angelegt || jetzt, geaendert: jetzt, schritt: Math.min(schritt, 2) as 0 | 1 | 2,
+      quellen: gewaehlt.map((g) => ({ key: g.key, name: g.name, itemId: g.itemId, source: g.source, ...(!g.itemId && g.file ? { datei: g.file } : {}) })),
+      k, plaene: geplant,
+      trennen: schritt === 1 && analyse && aktuell ? { qKey: aktuell.key, schnitte: [...schnitte.entries()], weg: [...wegWahl.entries()], drehung } : (wiederTrennen.current || null),
+      ids, karten, sicherIds: [...sicherIds], herkunft: hk, ablage };
+  };
+  const spaeter = async () => {
+    setArbeit("Wird gemerkt …");
+    try { if (await standMerken(standJetzt())) onClose(); else setHinweis("Konnte nicht gemerkt werden (Speicher des Browsers voll oder gesperrt)."); }
+    finally { setArbeit(""); }
+  };
+  const SpaeterKnopf = () => <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void spaeter()} title="Den Stand merken und das Fenster schließen – im Eingang unter „Angefangene Stapel“ geht es weiter, auch nach einem Neustart" data-stapel-spaeter>Später weitermachen</button>;
+  // fertig abgelegt: der angefangene Stapel ist erledigt
+  useEffect(() => { if (ergebnis) void standVergessen(standId); }, [ergebnis, standId]);
+
   // ---------- 3 Einordnen: Vorschlag je Brief aus dem Kern ----------
   const items = useMemo(() => ids.map((id) => queue.find((i) => i.id === id)).filter(Boolean) as CentralIntakeQueueItem[], [ids, queue]);
   const laedt = useRef(new Set<string>());
@@ -258,6 +309,8 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
       void (async () => {
         let v = { titel: it.analysis?.title || it.file.name, bereich: it.analysis?.plan.lifeArea || "Sonstiges", datum: it.analysis?.date || null, absender: "" } as BriefVorgabe;
         try { const text = await textVon(it.id); const b = await briefVorschlag(text, it.file.name); v = { titel: b.titel, bereich: b.bereich, datum: b.datum, absender: b.absender }; } catch (e) { console.warn("Stapel prüfen: Vorschlag nicht gelesen", e); /* Vorschlag des Eingangs bleibt */ }
+        // Block E: wieder eingelesene lesbare Kopie (Scan-Ordner) – ihre bestätigten Angaben gehen vor
+        const k = await kopieAngaben(it.id); if (k) v = { titel: k.titel || v.titel, bereich: k.bereich || v.bereich, datum: k.datum || v.datum, absender: k.absender || v.absender };
         setKarten((alt) => ({ ...alt, [it.id]: { ...v, stimmt: false, geladen: true, termine: {} } }));
       })();
     }
@@ -280,6 +333,18 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
     for (const [id, a] of m) { const c = neu[id]; if (c) neu[id] = { ...karteEinordnen(c, a, items.find((x) => x.id === id)?.file.name || ""), stimmt: false, vonKi: true }; }
     return neu;
   });
+  /** Angaben einer lesbaren Kopie (nur wenn die Datei eine ist – Teile aus dem Trennen haben keine). */
+  const kopieAngaben = async (id: string) => {
+    try { const f = await dateiVon(id); if (!istPdf(f) || f.size > 60 * 1024 * 1024) return null;
+      const lib = await pdfLibLaden() as unknown as { PDFDocument: { load: (b: Uint8Array, o?: unknown) => Promise<Parameters<typeof lesbareAngabenLesen>[0]> } };
+      return lesbareAngabenLesen(await lib.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { ignoreEncryption: true, updateMetadata: false })); } catch { return null; }
+  };
+  // Block E: teilen/weitergeben (Mail, Messenger, Dateien) – der Brief unter dem Namen seiner lesbaren Kopie
+  const teilen = async (it: CentralIntakeQueueItem) => {
+    try { const f = await dateiVon(it.id); const r = await dateiTeilen(new File([f], nameSaeubern(kopieName(it) || f.name), { type: "application/pdf" }));
+      setHinweis(r === "geteilt" ? "Geteilt." : r === "heruntergeladen" ? "Heruntergeladen – im Download-Ordner." : ""); }
+    catch (e) { setHinweis(e instanceof Error ? e.message : "Teilen ging nicht."); }
+  };
   const terminRecords = (it: CentralIntakeQueueItem) => (it.fristLesung?.ids || []).map((id) => records.find((r) => r.id === id)).filter((r): r is FamilyRecordUnion => !!r && r.status !== "archiviert");
   const karteSetzen = (id: string, teil: Partial<Karte>) => setKarten((alt) => ({ ...alt, [id]: { ...alt[id], ...teil } }));
   const kopieName = (it: CentralIntakeQueueItem) => { const c = karten[it.id]; if (!c) return ""; return c.dateiname ?? lesbarName({ datum: c.datum, absender: c.absender, titel: c.titel, scan: new Date(herkunft.current[it.id]?.scan || it.file.lastModified || Date.now()), uhrzeit: kopie.uhrzeit }); };
@@ -299,36 +364,39 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
       const vorgaben = new Map(bestaetigte.map((it) => { const c = karten[it.id]; return [it.id, { bereich: c.bereich, titel: c.titel, datum: c.datum, absender: c.absender }] as const; }));
       // lesbare Kopie: Datei und Text VOR dem Ablegen holen (danach gibt der Eingang seine Arbeitsdatei frei)
       const vorrat = new Map<string, { file: File; text: string }>();
-      if (kopie.an) for (const it of bestaetigte) { try { const f = await dateiVon(it.id); vorrat.set(it.id, { file: new File([await f.arrayBuffer()], f.name, { type: "application/pdf" }), text: await textVon(it.id).catch(() => "") }); } catch { /* fehlt dann in den Kopien, Meldung unten */ } }
-      const r = await ablegen(bestaetigte.map((it) => it.id), vorgaben, setFertig);
+      const mitKopie = kopie.an || ablage === "kopien", nurKopien = ablage === "kopien";
+      if (mitKopie) for (const it of bestaetigte) { try { const f = await dateiVon(it.id); vorrat.set(it.id, { file: new File([await f.arrayBuffer()], f.name, { type: "application/pdf" }), text: await textVon(it.id).catch(() => "") }); } catch { /* fehlt dann in den Kopien, Meldung unten */ } }
+      const r = nurKopien ? { docIds: {} as Record<string, string>, fehler: [] as string[] } : await ablegen(bestaetigte.map((it) => it.id), vorgaben, setFertig);
       const an: Array<{ id: string; datum: string }> = [], aus: string[] = [];
       for (const it of bestaetigte) if (r.docIds[it.id]) for (const rec of terminRecords(it)) {
         if (fristPruefungVon(rec.data)?.stand !== "erkannt") continue;
         const w = karten[it.id].termine[rec.id]; const datum = w?.datum || String((rec.data as { dueAt?: string }).dueAt || "").slice(0, 10);
         if (w && !w.an) aus.push(rec.id); else an.push({ id: rec.id, datum });
       }
-      const termine = await fristen(an, aus);
+      const termine = nurKopien ? 0 : await fristen(an, aus);
       let kopien: Ergebnis["kopien"]; const fehler = [...r.fehler];
-      if (kopie.an) {
+      if (mitKopie) {
         setArbeit("Lesbare Kopien werden gespeichert …"); setFertig(0);
         const ordner = await kopieOrdnerOeffnen();
         if (!ordner) fehler.push(`Lesbare Kopien: der Ordner „${kopie.ordner || "?"}“ ist gerade nicht erreichbar – bitte neu wählen. In der Akte ist alles abgelegt.`);
         else {
           const briefe = [];
           for (const it of bestaetigte) {
-            if (!r.docIds[it.id]) continue; const c = karten[it.id]; const v = vorrat.get(it.id);
+            if (!nurKopien && !r.docIds[it.id]) continue; const c = karten[it.id]; const v = vorrat.get(it.id);
             if (!v) { fehler.push(`Lesbare Kopie „${kopieName(it)}“: Datei nicht lesbar.`); continue; }
             const text = v.text;
             const zeichen = [...text.matchAll(/(?:Aktenzeichen|Unser Zeichen|Ihr Zeichen|Kundennummer|Vertragsnummer|Steuernummer|Versicherungsnummer)[:\s]+([A-Za-z0-9][\w\-/.]{2,30})/gi)].map((m) => m[1]);
             const ts = terminRecords(it).map((rec) => `Termin ${deutsch(String((rec.data as { dueAt?: string }).dueAt || "").slice(0, 10))}`);
-            briefe.push({ file: v.file, name: nameSaeubern(kopieName(it)), zeilen: herkunft.current[it.id]?.zeilen || [], docId: r.docIds[it.id],
+            briefe.push({ file: v.file, name: nameSaeubern(kopieName(it)), zeilen: herkunft.current[it.id]?.zeilen || [], docId: r.docIds[it.id], itemId: it.id,
               angaben: { titel: c.titel, absender: c.absender, datum: c.datum, bereich: c.bereich, stichwoerter: [...zeichen, ...ts], scan: new Date(herkunft.current[it.id]?.scan || Date.now()) } });
           }
           const k = await kopienSchreiben(ordner, briefe, setFertig);
           kopien = { ordner: ordner.name, namen: k.namen }; fehler.push(...k.fehler);
+          // „Nur lesbare Kopien“: was geschrieben ist, gilt im Eingang als erledigt (nicht in der Akte)
+          if (nurKopien && k.namen.length) await nurKopieErledigt?.(briefe.filter((_, i) => k.geschrieben[i]).map((b) => b.itemId));
         }
       }
-      setErgebnis({ docIds: r.docIds, fehler, termine, kopien });
+      setErgebnis({ docIds: r.docIds, fehler, termine, kopien, nurKopien });
     } catch (e) { setErgebnis({ docIds: {}, fehler: [e instanceof Error ? e.message : "Ablegen nicht möglich."], termine: 0 }); }
     finally { setArbeit(""); }
   };
@@ -360,7 +428,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {gewaehlt.filter((g) => g.file).length > 0 && <><h3 className="stapel-zwischen">Gewählt ({gewaehlt.filter((g) => g.file).length}){gewaehlt.filter((g) => g.file).length > 8 && <button type="button" className="text-link" onClick={() => setAlleZeigen((v) => !v)}>{alleZeigen ? " weniger zeigen" : " alle zeigen"}</button>}</h3><ul className="stapel-liste">{gewaehlt.filter((g) => g.file).slice(0, alleZeigen ? undefined : 8).map((g) => <li key={g.key}><label className="check-row"><input type="checkbox" checked onChange={() => setGewaehlt((alt) => alt.filter((x) => x.key !== g.key))}/><span className="stapel-zeile-text">{g.name}</span></label></li>)}</ul></>}
         {!bereit && <p className="form-error">Zuerst einen Speicherort (Tresor) verbinden.</p>}
-        <div className="modal-actions"><button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title="Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung." data-stapel-hintergrund>Im Hintergrund vorbereiten</button><button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
+        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}<button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title="Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung." data-stapel-hintergrund>Im Hintergrund vorbereiten</button><button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
       </section>}
 
       {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">
@@ -397,6 +465,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         {arbeit && <p className="stapel-stand" role="status" data-stapel-arbeit><RefreshCw size={15} className="spin" aria-hidden="true"/> {arbeit}{masse && <> <button type="button" className="text-link" onClick={() => laufend.current && stapelAbbrechen(laufend.current)} data-stapel-abbrechen>Abbrechen</button></>}</p>}
         <div className="modal-actions stapel-knoepfe">
           <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => k > 0 ? setK(k - 1) : setSchritt(0)}><ChevronLeft size={16} aria-hidden="true"/>Zurück</button>
+          <SpaeterKnopf/>
           {gewaehlt.length - k > 1 && <button type="button" className="button secondary" disabled={!analyse || !!arbeit} onClick={() => void restUebernehmen()} data-stapel-rest>Alle übrigen übernehmen ({gewaehlt.length - k - 1})</button>}
           <button type="button" className="button primary" disabled={!analyse || !!arbeit} onClick={() => void weiterTrennen()} data-stapel-weiter>{k + 1 < gewaehlt.length ? "Trennung stimmt – nächster Stapel" : "Trennung stimmt – weiter zum Einordnen"} <ChevronRight size={16} aria-hidden="true"/></button>
         </div>
@@ -414,10 +483,10 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
           if (nurUnsicher && !unsicher(it)) return null;
           const c = karten[it.id]; const recs = terminRecords(it);
           return <article key={it.id} className={`stapel-karte${c?.stimmt ? " stimmt" : ""}`} data-stapel-karte={nr + 1}>
-            <header>{(() => { const h = herkunft.current[it.id]; const bild = h?.analyse && h.seiten?.length ? h.analyse.seiten[h.seiten[0]]?.bild : undefined;
+            <header>{(() => { const h = herkunft.current[it.id]; const bild = h?.analyse && h.seiten?.length ? h.analyse.seiten[h.seiten[0]]?.bild : h?.bild;
               return bild ? <button type="button" className="stapel-mini" onClick={() => setAnsicht(it.id)} aria-label={`Brief ${nr + 1} ansehen`} data-stapel-mini={nr + 1}><img src={bild} alt=""/></button> : null; })()}
               <b>Brief {nr + 1}</b>{c?.vonKi && <small className="badge" data-stapel-von-ki>von KI</small>}{!c && <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> wird gelesen …</small>}
-              {herkunft.current[it.id]?.seiten?.length ? <button type="button" className="text-link stapel-ansehen" onClick={() => setAnsicht(it.id)} data-stapel-ansehen={nr + 1}><Eye size={14} aria-hidden="true"/>Ansehen</button> : null}</header>
+              {herkunft.current[it.id]?.seiten?.length && herkunft.current[it.id]?.analyse ? <button type="button" className="text-link stapel-ansehen" onClick={() => setAnsicht(it.id)} data-stapel-ansehen={nr + 1}><Eye size={14} aria-hidden="true"/>Ansehen</button> : null}</header>
             {c && <div className="stapel-felder">
               <label><span>Titel</span><input value={c.titel} onChange={(e) => karteSetzen(it.id, { titel: e.target.value, stimmt: false })} data-feld="titel"/></label>
               <label><span>Bereich</span><select value={c.bereich} onChange={(e) => karteSetzen(it.id, { bereich: e.target.value, stimmt: false })} data-feld="bereich">{[...new Set([c.bereich, ...FAMILY_CATEGORIES])].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
@@ -435,30 +504,38 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
                     {p?.zitat && <q className="stapel-zitat">{p.zitat.replace(/^„|“$/g, "")}</q>}
                   </div>; })}
             </div>
-            <footer><button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || (!c.stimmt && !bereit3(it))} aria-pressed={!!c?.stimmt} title={c?.stimmt ? "Bestätigt – tippen nimmt es zurück" : "Tippen bestätigt diesen Brief"} onClick={() => karteSetzen(it.id, { stimmt: !c!.stimmt })} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
+            <footer><button type="button" className="text-link stapel-teilen" disabled={!c} onClick={() => void teilen(it)} title="Diesen Brief weitergeben (Mail, Messenger, Dateien)" data-stapel-teilen={nr + 1}><Share2 size={14} aria-hidden="true"/>Teilen</button><button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || (!c.stimmt && !bereit3(it))} aria-pressed={!!c?.stimmt} title={c?.stimmt ? "Bestätigt – tippen nimmt es zurück" : "Tippen bestätigt diesen Brief"} onClick={() => karteSetzen(it.id, { stimmt: !c!.stimmt })} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
           </article>; })}</div>
+        {/* Block D (Klaus 10.12.2026): wohin – in die Akte (ab Werk) oder nur lesbare Kopien in einen Ordner wie „Scans“ */}
+        <div className="stapel-ablage" role="radiogroup" aria-label="Wohin ablegen" data-stapel-ablage={ablage}>
+          <label className="check-row"><input type="radio" name="stapel-ablage" checked={ablage === "akte"} onChange={() => setAblage("akte")} data-stapel-ablage-akte/><span>In die Akte</span></label>
+          <label className="check-row"><input type="radio" name="stapel-ablage" checked={ablage === "kopien"} onChange={() => { setAblage("kopien"); if (!kopie.an) setKopie({ ...kopie, an: true, hinweisGesehen: true }); }} data-stapel-ablage-kopien/><span>Nur lesbare Kopien in einen Ordner (z. B. „Scans“)</span></label>
+          <InfoPopover label="Wohin ablegen" text={`„In die Akte“: verschlüsselt in der Familienakte, mit Terminen. „Nur lesbare Kopien“: je Brief eine normale, durchsuchbare PDF im gewählten Ordner – nicht in der Akte, keine Termine; die Briefe gelten im Eingang als erledigt. ${KOPIE_HINWEIS}`}/>
+        </div>
         <div className="stapel-kopie" data-stapel-kopie-zeile>
-          <label className="check-row"><input type="checkbox" checked={kopie.an} onChange={(e) => setKopie({ ...kopie, an: e.target.checked, hinweisGesehen: true })} data-stapel-kopie/><span>Zusätzlich als lesbare Kopie speichern</span></label>
+          {ablage === "akte" && <label className="check-row"><input type="checkbox" checked={kopie.an} onChange={(e) => setKopie({ ...kopie, an: e.target.checked, hinweisGesehen: true })} data-stapel-kopie/><span>Zusätzlich als lesbare Kopie speichern</span></label>}
           <InfoPopover label="Lesbare Kopie" text={`Je Brief zusätzlich eine normale PDF (durchsuchbar, Name aus der Einordnung, z. B. 2026-11-12_DRK_Gutachten.pdf) in einem Ordner deiner Wahl – zum Wiederfinden auch ohne App. ${KOPIE_HINWEIS}`}/>
-          {kopie.an && <>{kopie.ordner ? <span className="stapel-kopie-ordner" title={kopie.ordner} data-stapel-kopie-ordnername>„{kopie.ordner}“</span> : <span className="stapel-kopie-ordner">kein Ordner gewählt</span>}
+          {(kopie.an || ablage === "kopien") && <>{kopie.ordner ? <span className="stapel-kopie-ordner" title={kopie.ordner} data-stapel-kopie-ordnername>„{kopie.ordner}“</span> : <span className="stapel-kopie-ordner">kein Ordner gewählt</span>}
             <button type="button" className="text-link" onClick={() => { setKopieFehler(""); void kopieOrdnerWaehlen().then((w) => setKopie({ ...w, an: true })).catch((e) => { if ((e as DOMException)?.name !== "AbortError") setKopieFehler(e instanceof Error ? e.message : "Ordner nicht gewählt."); }); }} data-stapel-kopie-ordner>{kopie.ordner ? "anderen Ordner …" : "Ordner wählen …"}</button>
             <label className="check-row"><input type="checkbox" checked={kopie.uhrzeit} onChange={(e) => setKopie({ ...kopie, uhrzeit: e.target.checked })} data-stapel-kopie-uhrzeit/><span>Uhrzeit anhängen</span></label></>}
           {kopieFehler && <p className="form-error">{kopieFehler}</p>}
         </div>
+        {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         <div className="modal-actions stapel-knoepfe">
-          <button type="button" className="button primary" disabled={!bestaetigte.length || (kopie.an && !kopie.ordner)} onClick={() => void ablegenLos()} data-stapel-ablegen>Ablegen ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>
+          <SpaeterKnopf/>
+          <button type="button" className="button primary" disabled={!bestaetigte.length || ((kopie.an || ablage === "kopien") && !kopie.ordner)} onClick={() => void ablegenLos()} data-stapel-ablegen>{ablage === "kopien" ? "Kopien speichern" : "Ablegen"} ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>
         </div>
       </section>}
 
       {schritt === 3 && <section className="stapel-teil" data-stapel-schritt="ablegen">
         {arbeit && <p className="stapel-stand" role="status"><RefreshCw size={15} className="spin" aria-hidden="true"/> {arbeit} {fertig} von {bestaetigte.length}</p>}
         {ergebnis && <>
-          <p className="stapel-ergebnis" data-stapel-ergebnis>{Object.keys(ergebnis.docIds).length} {Object.keys(ergebnis.docIds).length === 1 ? "Brief" : "Briefe"} abgelegt, {ergebnis.termine} {ergebnis.termine === 1 ? "Termin" : "Termine"} eingetragen.</p>
+          <p className="stapel-ergebnis" data-stapel-ergebnis>{ergebnis.nurKopien ? `${ergebnis.kopien?.namen.length || 0} lesbare ${(ergebnis.kopien?.namen.length || 0) === 1 ? "Kopie" : "Kopien"} gespeichert – nicht in die Akte.` : <>{Object.keys(ergebnis.docIds).length} {Object.keys(ergebnis.docIds).length === 1 ? "Brief" : "Briefe"} abgelegt, {ergebnis.termine} {ergebnis.termine === 1 ? "Termin" : "Termine"} eingetragen.</>}</p>
           <ul className="stapel-liste">{items.filter((it) => ergebnis.docIds[it.id]).map((it) => <li key={it.id}><button type="button" className="text-link" onClick={() => onDokument(ergebnis.docIds[it.id])} data-stapel-zum-dokument>{titelDerKarte(it)} › </button></li>)}</ul>
           {ergebnis.kopien && <p className="stapel-unterzeile" data-stapel-kopien={ergebnis.kopien.namen.length}>{ergebnis.kopien.namen.length} lesbare {ergebnis.kopien.namen.length === 1 ? "Kopie" : "Kopien"} in „{ergebnis.kopien.ordner}“{ergebnis.kopien.namen.length ? `: ${ergebnis.kopien.namen.slice(0, 3).join(", ")}${ergebnis.kopien.namen.length > 3 ? " …" : ""}` : ""}</p>}
           {ergebnis.termine > 0 && <button type="button" className="text-link" onClick={onFristen} data-stapel-zu-fristen>Zu den Terminen ›</button>}
           {ergebnis.fehler.map((f) => <p className="form-error" key={f}>{f}</p>)}
-          {items.length > Object.keys(ergebnis.docIds).length && <p className="stapel-unterzeile">Nicht bestätigte Briefe warten im Eingang.</p>}
+          {items.length > (ergebnis.nurKopien ? ergebnis.kopien?.namen.length || 0 : Object.keys(ergebnis.docIds).length) && <p className="stapel-unterzeile">Nicht bestätigte Briefe warten im Eingang.</p>}
           <div className="modal-actions"><button type="button" className="button primary" onClick={onClose} data-stapel-fertig>Fertig</button></div>
         </>}
       </section>}

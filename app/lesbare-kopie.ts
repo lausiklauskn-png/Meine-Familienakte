@@ -46,21 +46,21 @@ async function vorhanden(ordner: FileSystemDirectoryHandle): Promise<Set<string>
 
 /** Kopien schreiben. `briefe`: Datei, Name (aus der Karte, schon gesäubert), Angaben und je Seite die erkannten Zeilen (null = Textebene da). */
 export async function kopienSchreiben(ordner: FileSystemDirectoryHandle, briefe: Array<{ file: File; name: string; angaben: LesbarAngaben; zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; /** Dokument der Akte – Name wird gemerkt (Umbenennen) */ docId?: string }>,
-  fortschritt?: (n: number) => void): Promise<{ namen: string[]; fehler: string[] }> {
+  fortschritt?: (n: number) => void): Promise<{ namen: string[]; fehler: string[]; /** je Brief: geschrieben? (gleiche Reihenfolge wie `briefe`) */ geschrieben: boolean[] }> {
   const lib = await pdfLibLaden() as unknown as LesbarPdfLib;
-  const belegt = await vorhanden(ordner); const namen: string[] = [], fehler: string[] = [];
+  const belegt = await vorhanden(ordner); const namen: string[] = [], fehler: string[] = [], geschrieben: boolean[] = [];
   for (const [i, b] of briefe.entries()) {
     try {
       const bytes = await lesbareKopie(new Uint8Array(await b.file.arrayBuffer()), b.angaben, b.zeilen, lib);
       const name = eindeutigerName(b.name, belegt); belegt.add(name);
       const h = await ordner.getFileHandle(name, { create: true }); const w = await h.createWritable();
       await w.write(bytes as BlobPart); await w.close();
-      namen.push(name); if (b.docId) kopieNameMerken(b.docId, name);
-    } catch (e) { fehler.push(`Lesbare Kopie „${b.name}“: ${e instanceof Error ? e.message : "nicht gespeichert"}`); }
+      namen.push(name); geschrieben[i] = true; if (b.docId) kopieNameMerken(b.docId, name);
+    } catch (e) { geschrieben[i] = false; fehler.push(`Lesbare Kopie „${b.name}“: ${e instanceof Error ? e.message : "nicht gespeichert"}`); }
     fortschritt?.(i + 1);
   }
   (globalThis as { __lesbareKopien?: string[] }).__lesbareKopien = namen; // für die Probe
-  return { namen, fehler };
+  return { namen, fehler, geschrieben };
 }
 
 // ---------- Umbenennen (2.28.115 C2 „Mit KI besser benennen“) ----------
