@@ -54,9 +54,11 @@
 }
 @media (max-width: 700px) { .pdf-leser { height: min(70vh, 900px); } .pl-leiste { flex-basis: 70px; } .pl-leiste img { width: 52px; } .pl-band { padding: 6px 4px 20px; } }
 
-/* PDF-Leser: unsichere Wörter der Texterkennung (dezent gelb unterstrichen; Tipp → Feld zum Ändern) */
-.pl-unsicher { position: absolute; padding: 0; margin: 0; background: transparent; border: 0; border-bottom: 2px solid rgba(234, 179, 8, .85); border-radius: 0; cursor: pointer; }
-.pl-unsicher:hover, .pl-unsicher.offen { background: rgba(250, 204, 21, .22); }
+/* PDF-Leser: unsichere Wörter der Texterkennung – dicker roter Strich unter dem Wort wie die Rechtschreibprüfung (Klaus 10.12.2026),
+   mit hellem Rand für Kontrast auch auf blauen/grünen Scans; das Wort bleibt frei lesbar. Tipp → Feld zum Ändern. */
+.pl-unsicher { position: absolute; padding: 0; margin: 0; background: transparent; border: 0; border-radius: 0; cursor: pointer; }
+.pl-unsicher::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 5px; border-radius: 2px; background: #d40000; box-shadow: 0 0 0 1px rgba(255, 255, 255, .9); pointer-events: none; }
+.pl-unsicher:hover, .pl-unsicher.offen { background: rgba(212, 0, 0, .10); }
 .pl-wortfeld { position: absolute; z-index: 3; display: flex; gap: 4px; align-items: center; background: var(--paper, #ffffff); border: 1px solid var(--line, #d8e2ea); border-radius: 8px; padding: 4px; box-shadow: 0 3px 10px rgba(0,0,0,.2); max-width: calc(100% - 8px); }
 .pl-wortfeld input { width: 12em; max-width: 50vw; padding: 4px 6px; border: 1px solid var(--line, #d8e2ea); border-radius: 6px; font: inherit; min-width: 0; }
 .pl-wortfeld .icon-button { width: 30px; height: 30px; display: grid; place-items: center; }

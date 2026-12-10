@@ -116,7 +116,7 @@ export async function scannen(opt: { titel?: string; fertigText?: string; name?:
 }
 
 // ---------- Texterkennung für Scans und Bilder (Tesseract aus Workflow PDF, auf dem Gerät) ----------
-export type OcrZeile = { text: string; x: number; y: number; w: number; h: number; /** unsichere Wörter (Tesseract-Sicherheit < 70): Lage im Text */ unsicher?: Array<{ s: number; l: number }> };
+export type OcrZeile = { text: string; x: number; y: number; w: number; h: number; /** unsichere Wörter (Tesseract-Sicherheit < 70): Lage im Text */ unsicher?: Array<{ s: number; l: number; /** Lage des Worts auf der Seite in % (aus der Wort-Box der Erkennung) */ b?: { x: number; y: number; w: number; h: number } }> };
 let ocr: Promise<TessWorker> | null = null;
 async function ocrWorker() {
   if (!ocr) ocr = (async () => {
@@ -134,7 +134,7 @@ async function ocrWorker() {
   return ocr;
 }
 /** Zeilen einer gezeichneten Seite, Lage in Prozent (wie die Felder). Zeilen unter 30 % Sicherheit fallen weg. */
-/** Wörter mit geringerer Sicherheit der Texterkennung gelten als unsicher (gelb unterstrichen im PDF-Leser). */
+/** Wörter mit geringerer Sicherheit der Texterkennung gelten als unsicher (rot unterstrichen im PDF-Leser). */
 export const UNSICHER_UNTER = 70;
 export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
   const worker = await ocrWorker();
@@ -145,13 +145,14 @@ export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
     if (!t || li.confidence < 30 || !/[\p{L}\p{N}]/u.test(t)) continue;
     const b = li.bbox;
     // unsichere Wörter (Klaus 09.12.: „markieren, damit er sie selbst korrigieren kann“): Lage im Zeilentext, der Reihe nach gesucht
-    const unsicher: Array<{ s: number; l: number }> = []; let ab = 0;
+    const unsicher: NonNullable<OcrZeile["unsicher"]> = []; let ab = 0;
     // Grenze des Lesekerns (Tesseract 0,63 · PaddleOCR 0,52), sonst 70 %; Proben dürfen sie anheben
     const grenze = (globalThis as { __unsicherUnter?: number }).__unsicherUnter ?? (typeof r.data.unsicherSchwelle === "number" ? r.data.unsicherSchwelle * 100 : UNSICHER_UNTER);
-    for (const wo of (li as { words?: Array<{ text?: string; confidence?: number }> }).words || []) {
+    for (const wo of (li as { words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }).words || []) {
       const wt = String(wo.text || "").trim(); if (!wt) continue;
       const k = t.indexOf(wt, ab); if (k < 0) continue; ab = k + wt.length;
-      if ((wo.confidence ?? 100) < grenze && /[\p{L}\p{N}]/u.test(wt)) unsicher.push({ s: k, l: wt.length });
+      // Klaus 10.12.2026: die Markierung saß neben dem Wort (Lage aus Buchstabenanteil der Zeile geschätzt) – jetzt die Wort-Box der Erkennung
+      if ((wo.confidence ?? 100) < grenze && /[\p{L}\p{N}]/u.test(wt)) { const wb = wo.bbox; unsicher.push({ s: k, l: wt.length, ...(wb && wb.x1 > wb.x0 && wb.y1 > wb.y0 ? { b: { x: wb.x0 / c.width * 100, y: wb.y0 / c.height * 100, w: (wb.x1 - wb.x0) / c.width * 100, h: (wb.y1 - wb.y0) / c.height * 100 } } : {}) }); }
     }
     out.push({ text: t, x: b.x0 / c.width * 100, y: b.y0 / c.height * 100, w: (b.x1 - b.x0) / c.width * 100, h: (b.y1 - b.y0) / c.height * 100, ...(unsicher.length ? { unsicher } : {}) });
   }

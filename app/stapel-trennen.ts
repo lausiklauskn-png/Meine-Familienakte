@@ -19,19 +19,22 @@ function db(): Promise<IDBDatabase | null> {
     try { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(FACH); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); }
   });
 }
+/** 2.28.114: vor dieser Fassung gemerkte Seiten tragen unsichere Wörter ohne Wort-Box (Lage nur geschätzt, Klaus 10.12.2026: Strich weit
+ *  neben dem Wort) – solche Seiten werden einmal neu gelesen, damit die Markierung am Wort sitzt. */
+const veraltet = (s: StapelSeite | undefined) => !!s && !(s as { wb?: number }).wb && !!(s as { zeilen?: Array<{ unsicher?: Array<{ b?: unknown }> }> }).zeilen?.some((z) => z.unsicher?.some((u) => !u.b));
 async function gemerkteSeiten(k: string, n: number): Promise<Array<StapelSeite | undefined>> {
   const d = await db(); if (!d) return [];
   try {
     return await new Promise((ok) => {
       const t = d.transaction(FACH, "readonly"), f = t.objectStore(FACH), out: Array<StapelSeite | undefined> = [];
-      for (let i = 0; i < n; i++) { const r = f.get(`${k}#${i}`); r.onsuccess = () => { out[i] = r.result as StapelSeite | undefined; }; }
+      for (let i = 0; i < n; i++) { const r = f.get(`${k}#${i}`); r.onsuccess = () => { out[i] = veraltet(r.result as StapelSeite | undefined) ? undefined : r.result as StapelSeite | undefined; }; }
       t.oncomplete = () => ok(out); t.onerror = () => ok([]);
     });
   } finally { d.close(); }
 }
 async function seiteMerken(k: string, i: number, s: StapelSeite) {
   const d = await db(); if (!d) return;
-  try { await new Promise<void>((ok) => { const t = d.transaction(FACH, "readwrite"); t.objectStore(FACH).put(s, `${k}#${i}`); t.oncomplete = () => ok(); t.onerror = () => ok(); }); } finally { d.close(); }
+  try { await new Promise<void>((ok) => { const t = d.transaction(FACH, "readwrite"); t.objectStore(FACH).put({ ...s, wb: 1 }, `${k}#${i}`); t.oncomplete = () => ok(); t.onerror = () => ok(); }); } finally { d.close(); }
 }
 /** Nach dem Ablegen: gemerkte Seiten eines Stapels freigeben. */
 export async function stapelVergessen(file: Pick<File, "name" | "size">) {

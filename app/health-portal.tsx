@@ -118,7 +118,7 @@ import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-te
 import { erinnerungZuEintragOeffnen, NotizFensterHost, NotizKnopf } from "./notiz-knopf";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { AblegenKnopf, ABLEGEN_OEFFNEN, STAPEL_OEFFNEN } from "./ablegen-knopf";
-import { STAPEL_BEREIT, STAPEL_PRUEFEN_OEFFNEN } from "./stapel-hintergrund";
+import { STAPEL_BEREIT, STAPEL_PRUEFEN_OEFFNEN, hintergrundHoeren, hintergrundStand } from "./stapel-hintergrund";
 import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte, klappOffen, klappSetzen } from "./klapp-karte";
 import { NACH_ORDNEN, ordnenEinrichten, useReihe } from "./ordnen";
@@ -1245,12 +1245,16 @@ function HealthPortalContent() {
   sammelAblegenRef.current = sammelAblegen;
   // ---------- Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): nur Anschluss an die vorhandenen Wege des Eingangs ----------
   const [stapelPruefenAuf, setStapelPruefenAuf] = useState(false);
+  // Klaus 10.12.2026: ist der Stapel fertig und das Werkzeug zu, steht oben auf jeder Seite „✓ n Briefe bereit – Jetzt prüfen“, bis er geöffnet ist.
+  const [stapelBereit, setStapelBereit] = useState<number | null>(() => { const j = hintergrundStand(); return j && !j.laeuft && j.briefe > 0 ? j.briefe : null; });
+  useEffect(() => hintergrundHoeren((j) => setStapelBereit(j && !j.laeuft && j.briefe > 0 ? j.briefe : null)), []);
   // „Im Hintergrund vorbereiten“ (app/stapel-hintergrund.ts): fertig → Meldung „n Briefe bereit zum Prüfen“ mit Knopf „Prüfen“.
   useEffect(() => {
     const bereit = (e: Event) => { const d = (e as CustomEvent<{ briefe: number; stapel: number; gesamt: number; fehler: string }>).detail;
       setNotice(d.fehler && !d.stapel ? { kind: "error", text: `Stapel prüfen: ${d.fehler}`, knopf: { text: "Ansehen", ereignis: STAPEL_PRUEFEN_OEFFNEN } }
         : { kind: d.fehler ? "info" : "success", text: `${d.briefe} ${d.briefe === 1 ? "Brief" : "Briefe"} bereit zum Prüfen${d.gesamt > 1 ? ` (aus ${d.stapel} von ${d.gesamt} Stapeln)` : ""}.${d.fehler ? ` ${d.fehler}` : ""}`, knopf: { text: "Prüfen", ereignis: STAPEL_PRUEFEN_OEFFNEN } }); };
-    const auf = () => setStapelPruefenAuf(true);
+    // Das Werkzeug hängt an der Seite „Eingang“: „Prüfen“/„Jetzt prüfen“ von einer anderen Seite springt erst dorthin (Klaus 10.12.2026).
+    const auf = () => { goRef.current("inbox"); setStapelPruefenAuf(true); };
     window.addEventListener(STAPEL_BEREIT, bereit); window.addEventListener(STAPEL_PRUEFEN_OEFFNEN, auf);
     return () => { window.removeEventListener(STAPEL_BEREIT, bereit); window.removeEventListener(STAPEL_PRUEFEN_OEFFNEN, auf); };
   }, [setNotice]);
@@ -2206,6 +2210,8 @@ function HealthPortalContent() {
           </div>}
         </nav>
       </header>
+      {stapelBereit !== null && !stapelPruefenAuf && <div className="stapel-bereit-leiste" role="status" data-stapel-bereit-leiste><strong>✓ {stapelBereit} {stapelBereit === 1 ? "Brief" : "Briefe"} bereit zum Prüfen</strong>
+        <button type="button" className="button primary" onClick={() => window.dispatchEvent(new Event(STAPEL_PRUEFEN_OEFFNEN))} data-stapel-bereit-pruefen>Jetzt prüfen</button></div>}
       <main className="site-main">
         {menueDialog === "bereich" && <BereichDialog vorhanden={eigeneBereicheListe} onClose={() => setMenueDialog(null)}/>}
         {menueDialog && menueDialog !== "bereich" && <UnterpunktDialog bereich={menueDialog.bereich} arten={[...new Set(buildDocumentLibraryItems(cockpitDocuments(documents, localDocuments), familyRecords, familyRelations).map((i) => i.documentType))].sort((a, b) => a.localeCompare(b, "de"))} personen={familyRecords.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => ({ id: r.id, name: cockpitRecordLabel(r) }))} onClose={() => setMenueDialog(null)}/>}

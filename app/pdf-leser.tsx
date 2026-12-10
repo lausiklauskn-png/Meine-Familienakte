@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import "./pdf-leser.css";
 import { ChevronDown, ChevronUp, MoveHorizontal, PanelLeft, RotateCw, Search, ZoomIn, ZoomOut } from "lucide-react";
 
-export type LeserZeile = { text: string; y: number; x?: number; w?: number; h?: number; /** unsichere Wörter der Texterkennung (Anfang, Länge) */ unsicher?: Array<{ s: number; l: number }> };
+export type LeserZeile = { text: string; y: number; x?: number; w?: number; h?: number; /** unsichere Wörter der Texterkennung (Anfang, Länge; `b` = Wort-Box in %, sonst geschätzt) */ unsicher?: Array<{ s: number; l: number; b?: { x: number; y: number; w: number; h: number } }> };
 export type UnsicheresWort = { seite: number; zeile: number; s: number; l: number };
 /** Alle unsicheren Wörter der Reihe nach (Seite, Zeile, Lage). */
 export const unsichereWoerter = (seiten: Array<Pick<LeserSeite, "zeilen">>): UnsicheresWort[] => seiten.flatMap((x, seite) => (x.zeilen || []).flatMap((z, zeile) => (z.unsicher || []).map((u) => ({ seite, zeile, s: u.s, l: u.l }))));
@@ -30,6 +30,8 @@ export function trefferRahmen(z: LeserZeile, start: number, laenge: number) {
   const x = z.x ?? 4, w = z.w ?? 92, h = z.h ?? 2.4, n = Math.max(1, z.text.length);
   return { x: x + w * start / n, y: z.y, w: Math.max(1.2, w * laenge / n), h };
 }
+/** Lage eines unsicheren Worts: Wort-Box der Erkennung, wenn vorhanden, sonst aus dem Buchstabenanteil der Zeile geschätzt. */
+export function wortRahmen(z: LeserZeile, start: number, laenge: number) { return z.unsicher?.find((u) => u.s === start && u.l === laenge)?.b ?? trefferRahmen(z, start, laenge); }
 /** Rahmen in % auf eine um `grad` (im Uhrzeigersinn) gedrehte Seite umrechnen. */
 export function gedreht(r: { x: number; y: number; w: number; h: number }, grad: number) {
   const d = ((grad % 360) + 360) % 360;
@@ -125,7 +127,7 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
     const k = offen ? unsichere.findIndex((w) => gleich(offen, w)) : -1;
     const w = k >= 0 ? unsichere[(k + 1) % unsichere.length] : unsichere.find((x) => x.seite >= jetzt) || unsichere[0];
     const el = seitenRef.current[w.seite], z0 = seiten[w.seite].zeilen?.[w.zeile];
-    if (el && z0) { const r = gedreht(trefferRahmen(z0, w.s, w.l), drehung[w.seite] || 0); zuSeite(w.seite, el.clientHeight * r.y / 100 - (band.current?.clientHeight || 0) * 0.3); }
+    if (el && z0) { const r = gedreht(wortRahmen(z0, w.s, w.l), drehung[w.seite] || 0); zuSeite(w.seite, el.clientHeight * r.y / 100 - (band.current?.clientHeight || 0) * 0.3); }
     wortOeffnen(w);
   };
   const wortFertig = (neu: string | null) => { if (offen && onWort) onWort(offen, neu); setOffen(null); };
@@ -139,7 +141,10 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
     zuSeite(t.seite, el.clientHeight * r.y / 100 - (band.current?.clientHeight || 0) * 0.3);
     const b = band.current; if (b && el.clientWidth > b.clientWidth) b.scrollLeft = Math.max(0, el.clientWidth * r.x / 100 - b.clientWidth * 0.3);
   }, [treffer, seiten, drehung, zuSeite]);
-  useEffect(() => { if (treffer.length) zeigeTreffer(aktiv); }, [aktiv, treffer]);  
+  // Nur bei neuem Suchwort oder „nächster/voriger“ springen – nicht bei jeder Änderung der Seiten (Klaus 10.12.2026: nach dem Bestätigen eines
+  // unsicheren Worts sprang die Ansicht bei aktiver Suche zurück zum ersten Treffer, z. B. Seite 1).
+  const zeigeTrefferRef = useRef(zeigeTreffer); zeigeTrefferRef.current = zeigeTreffer;
+  useEffect(() => { if (treffer.length) zeigeTrefferRef.current(aktiv); }, [aktiv, wort]); // eslint-disable-line react-hooks/exhaustive-deps  
   const naechster = (r: 1 | -1) => treffer.length && setAktiv((a) => (a + r + treffer.length) % treffer.length);
 
   // Zoom: + / −, Breite, Doppeltipp, Spreizen (zwei Finger)
@@ -194,9 +199,9 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
               {s.miniatur && !nah.has(i) && <img className="pl-vorbild" src={s.miniatur} alt="" style={{ transform: d ? `rotate(${d}deg) scale(${d % 180 ? s.verhaeltnis : 1})` : undefined }}/>}
               {hier.map((t) => { const zl = s.zeilen?.[t.zeile]; if (!zl) return null; const r = gedreht(trefferRahmen(zl, t.start, t.laenge), d); const k = treffer.indexOf(t);
                 return <mark key={`${t.zeile}-${t.start}`} className={`pl-treffer${k === aktiv ? " aktiv" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }} data-leser-markierung={k === aktiv ? "aktiv" : "treffer"}/>; })}
-              {onWort && (s.zeilen || []).flatMap((zl, j) => (zl.unsicher || []).map((u) => { const r = gedreht(trefferRahmen(zl, u.s, u.l), d); const w = { seite: i, zeile: j, s: u.s, l: u.l };
+              {onWort && (s.zeilen || []).flatMap((zl, j) => (zl.unsicher || []).map((u) => { const r = gedreht(u.b ?? trefferRahmen(zl, u.s, u.l), d); const w = { seite: i, zeile: j, s: u.s, l: u.l };
                 return <button type="button" key={`u${j}-${u.s}`} className={`pl-unsicher${gleich(offen, w) ? " offen" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }}
-                  onClick={() => wortOeffnen(w)} aria-label={`Unsicher erkannt: ${zl.text.slice(u.s, u.s + u.l)} – prüfen`} data-leser-unsicher={`${i}-${j}-${u.s}`}/>; }))}
+                  onClick={() => wortOeffnen(w)} data-ohne-hinweis aria-label={`Unsicher erkannt: ${zl.text.slice(u.s, u.s + u.l)} – prüfen`} data-leser-unsicher={`${i}-${j}-${u.s}`}/>; }))}
               {offen && offen.seite === i && (() => { const zl = s.zeilen?.[offen.zeile]; if (!zl) return null; const r = gedreht(trefferRahmen(zl, offen.s, offen.l), d);
                 return <form className="pl-wortfeld" style={{ left: `${Math.min(r.x, 60)}%`, top: `${Math.min(r.y + r.h + 0.5, 90)}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
                   <input value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" autoFocus data-leser-wort/>
