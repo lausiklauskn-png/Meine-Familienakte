@@ -139,8 +139,9 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     return () => { lebt = false; window.clearInterval(t); };
   }, []);
   useEffect(() => { if (!tresorZu) { gesprungen.current = false; return; } if (gesprungen.current) return; gesprungen.current = true;
-    let versuche = 0; const springen = () => { if (hierZumZiel("[data-pro-tresor-entsperren]") || ++versuche > 20) return; window.setTimeout(springen, 150); };
-    window.setTimeout(springen, 80); }, [tresorZu]);
+    // Kam man über einen Sprung hierher (z. B. „Entsperren ›“ von der Startseite), bleibt dessen Ziel hervorgehoben – nicht überschreiben.
+    let versuche = 0; const springen = () => { if (document.querySelector(".zurueck-hier, .hilfe-ziel-rahmen")) return; if (hierZumZiel("[data-pro-tresor-entsperren]") || ++versuche > 20) return; window.setTimeout(springen, 150); };
+    window.setTimeout(springen, 600); }, [tresorZu]);
   const kann = geraetKann();
   const laden = useCallback(async () => { const w = await zweiterOrtLesen(); setZ(w); setAmpel(await sicherungAmpelLesen(w)); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
