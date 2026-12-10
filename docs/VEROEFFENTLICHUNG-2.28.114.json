@@ -1,0 +1,18 @@
+{
+  "version": "2.28.114",
+  "source": "38e0658",
+  "recordedUtc": "2026-12-10T08:50:00Z",
+  "freigabe": "Klaus' Freigabe über die Hauptsitzung (Sparmodus 10.12.2026: nur 2.28.114 hochladen, enthält 2.28.113); hochgeladen von der Hauptsitzung, Nachweis eingetragen von Bausitzung L.",
+  "inhalt": "Enthält 2.28.113 (#347: Workflow PDF Basic 1.2.2 als Klon und Kern – automatische Prüfung beim Öffnen bis 60 Seiten, Scan-Suche, Lesekern Fassung 2; CI-Zeitgrenze 100 min) und Bausitzung L #348: Stapel prüfen – „✓ n Briefe bereit – Jetzt prüfen“ statt Rückfall auf Schritt 1, Leiste oben und Android-Mitteilung bei geschlossenem Fenster, echte Ordnerwahl in Android/Windows, unsichere Wörter an der Wort-Box dick rot unterstrichen, feste Kopf- und Fußleiste im Prüfen-Fenster, kein Rücksprung auf Seite 1, letzte Stelle je Stapel. 2.28.113 wurde nicht einzeln veröffentlicht (kein eigener Nachweis). Nicht grundlegend (kein Fähnchen).",
+  "releases": [
+    { "tag": "android-v2.28.114", "run": 48503073106, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "windows-v2.28.114", "run": 48504084681, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "v2.28.114", "run": 48507529019, "zweck": "Pro-Marktplatz (Spezial-Bereich family-projekt.de / PWA Toolpoint holt hier)", "ergebnis": "success" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.114.apk", "bytes": 116213817, "sha256": "4f930ebd2450b6c550057475b33863e6d2b7cb2644fb3c19a49a027236deaafd", "quelle": "laut Hauptsitzung" },
+    { "name": "Familienakte-Windows-2.28.114-x64-setup.exe", "bytes": 112826625, "sha256": "27b38f5903e671c0df5f51cfd25fc268bc744f94362f7f07d52deac5b0376849", "quelle": "laut Hauptsitzung" }
+  ],
+  "ci": "#347 auf 0a6c5d3 und #348 auf 94b61e4: pruefung, windows, android, abgleich, webview, Produktproben 31/35 grün.",
+  "geraet": "nicht am Gerät geprüft"
+}
