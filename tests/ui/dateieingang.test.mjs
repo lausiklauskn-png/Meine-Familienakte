@@ -61,7 +61,7 @@ const inAkte = async (muster, mindestens = 1) => {
   }
 };
 const queueItem = (name) => page.locator(".intake-queue-item", { hasText: titel(name) }).first();
-const queueInfo = async (name) => { const item = queueItem(name); await item.waitFor(); await item.locator(".badge:not(:has-text('läuft'))").first().waitFor(); return { status: (await item.locator(".badge").first().innerText()).trim(), kind: (await item.locator("small").first().innerText()).trim(), text: (await item.innerText()).replace(/\s+/g, " ") }; };
+const queueInfo = async (name) => { const item = queueItem(name); await item.waitFor(); await item.locator(".badge:not(:has-text('läuft'))").first().waitFor(); return { status: (await item.locator(".badge").first().innerText()).trim(), kind: (await item.locator("small").first().innerText()).trim(), text: (await item.evaluate((e) => e.textContent)).replace(/\s+/g, " ") }; }; // Erklärungen stehen seit 10.12. hinter ⓘ (im Dokument, nicht offen)
 const kinds = {};
 const closeModals = async () => { for (let i = 0; i < 3; i++) { const close = page.locator(".intake-modal button[aria-label='Fenster schließen'], .scan-modal button[aria-label*='schließen' i], .file-viewer button[aria-label='Vorschau schließen']").first(); if (!(await close.count())) break; await close.click().catch(() => {}); await page.waitForTimeout(200); } };
 

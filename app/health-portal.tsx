@@ -79,11 +79,11 @@ import { AppLandkarteHilfe, landkarteAufmachen } from "./app-landkarte-hilfe";
 import { DEMO_VERLASSEN, useLiveZustand } from "./live-zustand";
 import { ProVerbundHilfe } from "./pro-verbund-hilfe";
 import { DiscoveryHilfe, DiscoveryKnopf } from "./discovery-hilfe";
+import { AktionsLeiste } from "./aktions-leiste";
 import { WasKannHilfe } from "./was-kann-hilfe";
 import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
-import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
@@ -2248,7 +2248,7 @@ function HealthPortalContent() {
         <KalenderAnmeldeHinweis vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={setNotice}/>
         <section className="search-command-bar" aria-label="Familienakte durchsuchen und diktieren">
           <div className="search-command-label"><span><strong>In der Familienakte suchen</strong></span><InfoPopover label="In der Familienakte suchen erklären" text={SUCHE_HILFE.akte}/></div>
-          <SuchFeld className="global-search" value={query} onChange={setQuery} placeholder="Schreiben, Personen, Termine, Unterlagen …" kurz={["Personen, Termine …", "Suchen …"]} ariaLabel="Gesamte Akte in natürlichen Worten durchsuchen" speechLabel="Suche"/>
+          <SuchFeld className="global-search" value={query} onChange={setQuery} placeholder="Schreiben, Personen, Termine, Unterlagen …" ariaLabel="Gesamte Akte in natürlichen Worten durchsuchen" speechLabel="Suche"/>
         </section>
         <ActivityLines/>
         {sampleBusy && !samplePresent && <section className="info-notice sample-data-notice" aria-live="polite"><span>Info</span><div><strong>Beispieldaten werden vorbereitet …</strong><div>Die Demo legt eine frei erfundene Beispielfamilie im getrennten Demobestand an. Das dauert nur wenige Sekunden.</div></div></section>}
@@ -4549,6 +4549,9 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
   onReference: (reference: DocumentLibraryReference) => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [laeuft, setLaeuft] = useState<string | null>(null);
+  const [uebergabeOffen, setUebergabeOffen] = useState(false);
+  const einmal = (id: string, f: () => Promise<void>) => { setLaeuft(id); void f().finally(() => setLaeuft(null)); };
   return <article className={`library-document-card ${item.sensitive ? "sensitive" : ""}`}><BspEcke id={item.id}/>
     <button className="library-preview" onClick={onOpen} aria-label={`${item.title} öffnen`}>
       {item.previewUrl && !imageFailed ? <img src={item.previewUrl} alt="" onError={() => setImageFailed(true)}/> : <DocumentLibraryAreaIcon area={item.area}/>}
@@ -4562,16 +4565,17 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
       {beschreibungOhneDoppel(item.description) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description)}</p>}
       {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
-      {/* B8 (HS2 10.12.2026): alle Handlungen an der Unterlage in EINER umbrechenden Reihe im Knopfmaß (360 px: höchstens zwei Reihen). */}
-      <div className="library-aktionen" data-bibliothek-aktionen>
-        {onPro && <ProDokumentKnopf onUebernehmen={onPro}/>}
-        {onTeilen && !item.protectedHealth && <TeilenKnopf onTeilen={onTeilen}/>}
-        {onDrucken && !item.protectedHealth && <DruckKnopf onDrucken={onDrucken}/>}
-        {onUebergabe && !item.sensitive && <ProUebergabeKnopf onSenden={onUebergabe}/>}
-        {fill?.fuellbar && onWfpdf && !item.sensitive && <button type="button" className="button secondary compact-button" onClick={onWfpdf} data-wfpdf-oeffnen title="In Workflow PDF öffnen"><FileText size={15}/><span><span className="nur-breit">In </span>Workflow PDF<span className="nur-breit"> öffnen</span></span></button>}
-        {fill?.fuellbar && onFill && <button type="button" className="button secondary compact-button" onClick={onFill} data-af-oeffnen><PenLine size={15}/> Ausfüllen</button>}
-        {fill?.marke && <span className={`badge af-marke af-marke-${fill.stand}`} data-af-marke>{fill.marke}</span>}
-      </div>
+      {/* Knopfmaß-Zusatz „Handy“ (Klaus 10.12.2026, Vorbild Bibliothekszeile): EINE Aktionszeile – am Handy Teilen/Drucken als Symbol,
+          In Pro-Tresor übernehmen / An Pro-App / In Workflow PDF / Ausfüllen im Menü „⋯ Mehr“; ab 601 px Symbol + Text. */}
+      <AktionsLeiste className="library-aktionen" aktionen={[
+        ...(onTeilen && !item.protectedHealth ? [{ id: "teilen", text: laeuft === "teilen" ? "Teilen …" : "Teilen", symbol: <Share2 size={16} aria-hidden="true"/>, art: "symbol" as const, disabled: !!laeuft, onClick: () => einmal("teilen", onTeilen), data: { "data-dokument-teilen": "" } }] : []),
+        ...(onDrucken && !item.protectedHealth ? [{ id: "drucken", text: laeuft === "drucken" ? "Wird geöffnet …" : "Drucken", symbol: <Printer size={16} aria-hidden="true"/>, art: "symbol" as const, disabled: !!laeuft, onClick: () => einmal("drucken", onDrucken), data: { "data-dokument-drucken": "" } }] : []),
+        ...(fill?.fuellbar && onWfpdf && !item.sensitive ? [{ id: "wfpdf", text: "In Workflow PDF öffnen", symbol: <FileText size={16} aria-hidden="true"/>, art: "mehr" as const, onClick: onWfpdf, data: { "data-wfpdf-oeffnen": "" } }] : []),
+        ...(fill?.fuellbar && onFill ? [{ id: "ausfuellen", text: "Ausfüllen", symbol: <PenLine size={16} aria-hidden="true"/>, art: "mehr" as const, onClick: onFill, data: { "data-af-oeffnen": "" } }] : []),
+        ...(onPro ? [{ id: "pro", text: laeuft === "pro" ? "Original wird geprüft abgelegt …" : "In Pro-Tresor übernehmen", art: "mehr" as const, disabled: !!laeuft, onClick: () => einmal("pro", onPro), data: { "data-pro-uebernehmen": "" } }] : []),
+        ...(onUebergabe && !item.sensitive ? [{ id: "uebergabe", text: "An Pro-App geben …", art: "mehr" as const, onClick: () => setUebergabeOffen(true), data: { "data-pro-weitergeben-start": "" } }] : []),
+      ]} zusatz={fill?.marke ? <span className={`badge af-marke af-marke-${fill.stand}`} data-af-marke>{fill.marke}</span> : undefined}/>
+      {uebergabeOffen && onUebergabe && <ProUebergabeKnopf onSenden={onUebergabe} startOffen onZu={() => setUebergabeOffen(false)}/>}
       {item.references.length > 0 && <div className="library-reference-list" aria-label="Verknüpfte Datensätze">{item.references.slice(0, 4).map((reference) => <button key={`${reference.type}-${reference.id}`} onClick={() => onReference(reference)}><span>{recordTypeDefinitions[reference.type].label}</span><strong>{reference.label}</strong></button>)}</div>}
     </div>
     <button className="library-card-open" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight/></button>
@@ -4583,17 +4587,7 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
   return <p className="queue-herkunft" data-dokument-herkunft={id}>{herkunftSatz(mail)}{mail.betreff ? ` · „${mail.betreff}“` : ""}{rueckwegMoeglich(mail) && postfachDa() && <> · <button type="button" className="text-link" onClick={() => mailOeffnen(mail)} data-dokument-mail-oeffnen={id}>Mail öffnen ›</button></>}</p>;
 }
 
-/** S3: „Drucken“ an der Unterlage – öffnet den Druckdialog des Systems; gedruckt wird erst dort nach deiner Bestätigung. */
-function DruckKnopf({ onDrucken }: { onDrucken: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return <button type="button" className="button secondary compact-button symbol-handy" disabled={busy} data-dokument-drucken aria-label="Drucken" title="Drucken" onClick={() => { setBusy(true); void onDrucken().finally(() => setBusy(false)); }}><Printer size={15} aria-hidden="true"/><span className="knopf-wort">{busy ? "Wird geöffnet …" : "Drucken"}</span></button>;
-}
 
-/** Stufe H: „Teilen“ an der Unterlage – gibt die Datei an eine andere App (Android-Teilen-Fenster, Web Share, sonst Download). */
-function TeilenKnopf({ onTeilen }: { onTeilen: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return <button type="button" className="button secondary compact-button symbol-handy" disabled={busy} data-dokument-teilen aria-label="Teilen" title="Teilen" onClick={() => { setBusy(true); void onTeilen().finally(() => setBusy(false)); }}><Share2 size={15} aria-hidden="true"/><span className="knopf-wort">{busy ? "Teilen …" : "Teilen"}</span></button>;
-}
 
 /** Kompakte Zeile der Bibliothek (2.28.39, Punkt 7): Datum · Titel · Bereich; Karten bleiben wählbar. */
 function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer }: { item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {

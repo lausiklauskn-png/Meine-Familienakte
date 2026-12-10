@@ -4234,23 +4234,21 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 /* Klaus 10.12.2026 (Fotos 360 px: „riesen Button für einen kleinen Hinweis“, „5 Knöpfe in 3 Reihen“, „kein Leerraum am Handy“).
    Maßstab: Material Design 3 / Apple HIG – Kategorien als kleine Links, eine Aktionszeile je Karte, Angaben nicht doppelt,
    Tippfläche über Abstand statt über große Flächen, Seltenes erst nach einem Tipp. */
-.library-document-kicker { gap: 0; font-size: .78rem; line-height: 1.3; }
+.library-document-kicker { gap: 8px; font-size: 12.5px; line-height: 1.3; flex-wrap: nowrap; overflow: hidden; min-width: 0; }
+.library-document-kicker button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
 .library-document-kicker button { border: 0; border-radius: 0; padding: 2px 0; background: none; color: var(--teal); font-size: inherit; font-weight: 700; text-transform: none; letter-spacing: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .library-document-kicker button:hover { background: none; text-decoration-thickness: 2px; }
-.library-document-kicker button:not(:last-child)::after { content: "·"; display: inline-block; margin: 0 6px; color: var(--muted); text-decoration: none; }
 .library-document-title { margin: 4px 0 2px; }
 .library-document-meta { flex-wrap: nowrap; min-width: 0; gap: 6px; }
-.library-document-meta > button { flex: 0 0 auto; white-space: nowrap; }
+.library-document-meta > button { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .library-document-meta .library-dateiname { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-document-meta .library-dateiname::before { content: "·"; margin-right: 6px; }
 .library-document-copy p.library-beschreibung { margin: 2px 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .datei-ort { display: block; margin: 2px 0; }
 .datei-ort-zeile { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .datei-ort-wort { flex: 0 0 auto; color: var(--muted); font-size: .78rem; }
-.datei-ort-zeile .datei-ort-pfad { flex: 1 1 auto; min-width: 0; margin: 0 2px; border: 0; padding: 4px 8px; border-radius: 6px; background: rgba(127,127,127,.12); color: var(--ink); font: .78rem/1.3 ui-monospace, Menlo, Consolas, monospace; text-align: left; cursor: pointer;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: rtl; }
-.datei-ort-zeile .datei-ort-pfad > bdi { direction: ltr; unicode-bidi: isolate; }
-.datei-ort-zeile .datei-ort-pfad.ganz { white-space: normal; overflow-wrap: anywhere; direction: ltr; }
+.datei-ort-zeile .datei-ort-pfad { flex: 1 1 auto; min-width: 0; margin: 0 2px; padding: 0; background: none; border-radius: 0; color: var(--ink); font-family: inherit; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .datei-ort-zeile .datei-ort-kopieren { flex: 0 0 auto; }
 .datei-ort-zeile .info-popover, .datei-ort-zeile [aria-label="Dateiort erklären"] { flex: 0 0 auto; }
 .library-aktionen { margin: 6px 0 0; }
@@ -4260,10 +4258,6 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   .nur-schmal { display: inline; }
 }
 @media (min-width: 601px) { .nur-schmal { display: none; } }
-/* Eingang aufgeklappt: der Satz „Ähnlich wie … in der Akte“ steht in den Angaben – das Schild in der Unterzeile wäre doppelt */
-.intake-queue-item.auf .queue-zeile-unter > .queue-aehnlich { display: none; }
-.queue-aehnlich-block { margin: 4px 0 0; }
-.queue-aehnlich-link { display: inline; padding: 0; white-space: normal; text-align: left; text-decoration: underline; font: inherit; }
 /* Klaus 10.12.2026: eindeutige Handlungen (Teilen, Drucken, Kopieren, Zurücksetzen, Papierkorb) sind am Handy kleine quadratische
    Symbolknöpfe ohne Wort – der Name steht in title/aria-label. „Zuordnung prüfen“, „Zurückstellen“, „An KI“, „Ausfüllen“ behalten ihr Wort. */
 @media (max-width: 600px) {
@@ -4281,8 +4275,30 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   /* Aktionszeile der Unterlage am Handy in EINER Reihe: Textknöpfe ohne zusätzliches Symbol, eindeutige als Symbol (oben) */
   .library-aktionen > .button:not(.symbol-handy) > svg { display: none; }
 }
+/* Knopfmaß-Zusatz „Handy“ (Klaus 10.12.2026 über HS2; Vorbild Bibliothekszeile): EINE Aktionszeile je Karte (`AktionsLeiste`),
+   am Handy bekannte Handlungen als `icon-button`, Seltenes im Menü „⋯ Mehr“. */
+.aktionszeile { display: flex; align-items: center; gap: var(--knopf-luecke); flex-wrap: wrap; min-width: 0; }
+.aktionszeile .icon-button.aktion-gefahr { color: #9b2c2c; border-color: #e3b3b3; }
+.mehr-menue { position: relative; display: inline-flex; }
+.mehr-liste { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; display: grid; min-width: 200px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: 0 10px 28px rgba(16,52,83,.18); }
+.mehr-liste > button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--navy); font: inherit; font-size: .9rem; text-align: left; white-space: nowrap; cursor: pointer; }
+.mehr-liste > button:hover, .mehr-liste > button:focus-visible { background: #eef5f9; }
+.mehr-liste > button.gefahr { color: #9b2c2c; }
+@media (max-width: 600px) { .aktionszeile { flex-wrap: nowrap; } }
+/* Eingangskarte (Klaus 10.12. über HS2): Titel höchstens 2 Zeilen, 15 px; Erklärungen hinter ⓘ; Haken 20 px ohne Einzug darunter */
+.queue-zeile-titel { font-size: 15px; }
+.intake-queue-item.auf .queue-zeile-titel { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.queue-erklaerung { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: #f4f8fa; }
+.queue-erklaerung p { margin: 2px 0 !important; }
+.queue-actions.aktionszeile { margin-top: 6px; }
+.queue-select input, .queue-select [data-queue-wahl] { width: 20px; height: 20px; }
 @media (max-width: 560px) {
-  /* Klaus 10.12.: der Haken links kostet am Handy keine ganze Spalte – aufgeklappte Angaben laufen unter ihm durch */
-  .queue-select { width: 24px; }
-  .intake-queue-item.auf .queue-details { margin-left: -32px; }
+  /* Haken ohne eigene Spalte: er sitzt vor der ersten Titelzeile, alles darunter nutzt die volle Breite */
+  .intake-queue-item { position: relative; grid-template-columns: minmax(0, 1fr); }
+  .intake-queue-item > .queue-select { position: absolute; left: 10px; top: 9px; width: 20px; padding: 0; }
+  .intake-queue-item > .queue-copy, .intake-queue-item > .queue-actions { grid-column: 1 / -1; }
+  .intake-queue-item:has(> .queue-select input, > .queue-select [data-queue-wahl]) .queue-zeile-titel { padding-left: 28px; }
 }
+@media (max-width: 600px) { .queue-actions.aktionszeile, .queue-actions.aktionszeile:has(.button.klein) { flex-wrap: nowrap; } }
+.queue-actions.aktionszeile { flex-direction: row; align-items: center; min-width: 0; }
+@media (max-width: 560px) { .queue-actions.aktionszeile .button { width: auto; flex: 0 0 auto; } }
