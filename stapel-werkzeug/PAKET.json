@@ -15,6 +15,7 @@
     "ki-einordnen.ts": "7fdb07434f8c3c3e78db120d5e97ed5d359f393de85a25df4f30d7c949eaf4a1",
     "pdf-leser.css": "ab6547b65bb8a40d4212af99b124d75969131bf13cde6dccd2222cf143512777",
     "pdf-leser.tsx": "f7c0e6dba999bf5659d3ee7805f7bd1fd49af423570cd07811ea2f2f9df08b81",
-    "stapel-pruefen.tsx": "33f56860402e4d8358720689adf6c92ab89d256e3660b54b85529739b1e21c0d"
+    "stapel-pruefen.css": "730483fcfb200a7ce681dbb82f7348ed482f62a68d86853cc8c48e0e9e61dbd1",
+    "stapel-pruefen.tsx": "afcf78d4b33f2848b5017edf230581b60d05e1c8aafb4d5d4455f3e2535ee95a"
   }
 }

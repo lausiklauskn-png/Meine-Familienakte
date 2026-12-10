@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, Printer, RefreshCw, Scissors, Share2, Trash2, Undo2, X } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
+import "./stapel-pruefen.css";
 import type { StapelAnalyse } from "./dienste";
 import { lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "./kern/index.ts";
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
@@ -300,7 +301,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     try { if (await an.stand.merken(standJetzt())) onClose(); else setHinweis("Konnte nicht gemerkt werden (Speicher des Browsers voll oder gesperrt)."); }
     finally { setArbeit(""); }
   };
-  const SpaeterKnopf = () => <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void spaeter()} title={an.texte.spaeter} data-stapel-spaeter>Später weitermachen</button>;
+  const SpaeterKnopf = () => <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void spaeter()} title={an.texte.spaeter} data-stapel-spaeter><span className="stapel-lang">Später weitermachen</span><span className="stapel-kurz">Später</span></button>;
   // fertig abgelegt: der angefangene Stapel ist erledigt
   useEffect(() => { if (ergebnis || uebergeben !== null) void an.stand.vergessen(standId); }, [ergebnis, uebergeben, standId, an.stand]);
 
@@ -424,10 +425,10 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         <input ref={dateiRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple data-stapel-datei onChange={(e) => { const f = Array.from(e.target.files || []); e.currentTarget.value = ""; dazu(f); }}/>
         <input ref={ordnerRef} className="sr-only" type="file" multiple data-stapel-ordner {...{ webkitdirectory: "" }} onChange={(e) => { const f = Array.from(e.target.files || []); e.currentTarget.value = ""; dazu(f); }}/>
         <div className="button-row stapel-wahl-knoepfe">
-          <button type="button" className="button secondary" onClick={() => dateiRef.current?.click()} data-stapel-pdf-waehlen><FileText size={16} aria-hidden="true"/>PDF wählen …</button>
-          <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => an.ordner?.nativ() ? void ordnerNativ(false) : ordnerRef.current?.click()} data-stapel-ordner-waehlen><Folder size={16} aria-hidden="true"/>Ordner wählen …</button>
+          <button type="button" className="button secondary" onClick={() => dateiRef.current?.click()} aria-label="PDF wählen" title="PDF wählen" data-stapel-pdf-waehlen><FileText size={16} aria-hidden="true"/><span className="stapel-lang">PDF wählen …</span><span className="stapel-kurz">PDF …</span></button>
+          <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => an.ordner?.nativ() ? void ordnerNativ(false) : ordnerRef.current?.click()} aria-label="Ordner wählen" title="Ordner wählen" data-stapel-ordner-waehlen><Folder size={16} aria-hidden="true"/><span className="stapel-lang">Ordner wählen …</span><span className="stapel-kurz">Ordner …</span></button>
           {gemerkterOrdner && <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void ordnerNativ(true)} title="Den zuletzt gewählten Ordner noch einmal einlesen" data-stapel-ordner-wieder><Folder size={16} aria-hidden="true"/>„{gemerkterOrdner}“ wieder einlesen</button>}
-          <button type="button" className="button secondary" onClick={() => void fetch(new URL(an.texte.trennblatt.pfad, document.baseURI)).then((r) => r.blob()).then((b) => an.drucken(new File([b], an.texte.trennblatt.dateiname, { type: "application/pdf" })))} data-trennblatt-drucken><Printer size={16} aria-hidden="true"/>Trennblatt drucken</button>
+          <button type="button" className="button secondary" onClick={() => void fetch(new URL(an.texte.trennblatt.pfad, document.baseURI)).then((r) => r.blob()).then((b) => an.drucken(new File([b], an.texte.trennblatt.dateiname, { type: "application/pdf" })))} aria-label="Trennblatt drucken" title="Trennblatt drucken" data-trennblatt-drucken><Printer size={16} aria-hidden="true"/><span className="stapel-lang">Trennblatt drucken</span><span className="stapel-kurz">Trennblatt</span></button>
         </div>
         {vorhandenePdfs.length > 0 && <><h3 className="stapel-zwischen">{an.texte.vorhanden}</h3>
           <ul className="stapel-liste">{vorhandenePdfs.map((i) => { const key = `e|${i.id}`; const an = gewaehlt.some((g) => g.key === key);
@@ -436,7 +437,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {gewaehlt.filter((g) => g.file).length > 0 && <><h3 className="stapel-zwischen">Gewählt ({gewaehlt.filter((g) => g.file).length}){gewaehlt.filter((g) => g.file).length > 8 && <button type="button" className="text-link" onClick={() => setAlleZeigen((v) => !v)}>{alleZeigen ? " weniger zeigen" : " alle zeigen"}</button>}</h3><ul className="stapel-liste">{gewaehlt.filter((g) => g.file).slice(0, alleZeigen ? undefined : 8).map((g) => <li key={g.key}><label className="check-row"><input type="checkbox" checked onChange={() => setGewaehlt((alt) => alt.filter((x) => x.key !== g.key))}/><span className="stapel-zeile-text">{g.name}</span></label></li>)}</ul></>}
         {!bereit && <p className="form-error">{an.texte.ohneSpeicher}</p>}
-        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}{organizer && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit} onClick={() => void ohneTrennen()} title="Jede gewählte Datei geht ganz weiter, ohne Lesen und Trennen" data-stapel-ohne-trennen>Weiter ohne Trennen</button>}{an.hintergrund && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title="Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung." data-stapel-hintergrund>Im Hintergrund vorbereiten</button>}<button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
+        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}{organizer && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit} onClick={() => void ohneTrennen()} title="Jede gewählte Datei geht ganz weiter, ohne Lesen und Trennen" data-stapel-ohne-trennen><span className="stapel-lang">Weiter ohne Trennen</span><span className="stapel-kurz">Ohne Trennen</span></button>}{an.hintergrund && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title="Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung." data-stapel-hintergrund><span className="stapel-lang">Im Hintergrund vorbereiten</span><span className="stapel-kurz">Im Hintergrund</span></button>}<button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
       </section>}
 
       {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">

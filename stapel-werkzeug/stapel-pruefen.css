@@ -1,0 +1,12 @@
+/* Stapel-Werkzeug am Handy (Klaus 10.12.2026: „2 Dateien, aber 5 Knöpfe in Übergröße“ – Knöpfe nahmen 42 % der Höhe):
+   Wahl-Knöpfe in EINER Zeile, Fußknöpfe einzeilig mit kurzem Wort (das lange steht im Titel/Hinweis), schlank. Breiter: alles wie gehabt. */
+.stapel-kurz { display: none; }
+@media (max-width: 480px) {
+  .stapel-pruefen .stapel-lang { display: none; }
+  .stapel-pruefen .stapel-kurz { display: inline; }
+  .stapel-pruefen .stapel-wahl-knoepfe { flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
+  .stapel-pruefen .stapel-wahl-knoepfe .button { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 4px 6px; gap: 4px; font-size: .82rem; white-space: nowrap; justify-content: center; }
+  .stapel-pruefen > .stapel-teil > .modal-actions { flex-wrap: nowrap; }
+  .stapel-pruefen > .stapel-teil > .modal-actions .button { white-space: nowrap; min-width: 0; }
+  .stapel-pruefen .stapel-zwischen { margin: 10px 0 4px; }
+}
