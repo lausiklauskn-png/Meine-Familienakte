@@ -4233,3 +4233,11 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   .eingang-kachel .ek-kurz { display: inline; }
 }
 .central-source-grid.eingang-kacheln[data-eng] .eingang-kachel.intake-source { padding-inline: 1px; }
+/* Klaus 10.12.2026 (Foto Handy: „das, was ich benötige, ist nur zum Teil zu sehen“): am Handy kein großes Ziehfeld (Ziehen gibt es
+   dort nicht) – nur der Knopf „Datei auswählen“; „Hilfe ›“ steckt im ⓘ der Überschrift. Die Kacheln stehen so ohne Scrollen im Bild. */
+@media (max-width: 600px) {
+  .central-drop { min-height: 0; flex-direction: row; justify-content: flex-start; gap: 8px; padding: 0; border: 0; background: none; }
+  .central-drop > svg, .central-drop > strong, .central-drop > span { display: none; }
+  .central-intake .eingang-hilfe-link { display: none; }
+  .central-intake-title { margin-bottom: 8px; }
+}
