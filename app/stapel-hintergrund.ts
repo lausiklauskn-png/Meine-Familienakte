@@ -14,6 +14,9 @@ const hoerer = new Set<(s: HintergrundStand | null) => void>();
 const melden = () => hoerer.forEach((h) => h(job));
 
 export const hintergrundStand = () => job;
+/** Ist das Werkzeug offen? Dann zeigt es selbst „✓ n Briefe bereit“; nur bei geschlossenem Fenster kommt eine Mitteilung (Android). */
+let fensterOffen = false;
+export function hintergrundFenster(offen: boolean) { fensterOffen = offen; }
 export function hintergrundHoeren(h: (s: HintergrundStand | null) => void) { hoerer.add(h); return () => { hoerer.delete(h); }; }
 /** Das Werkzeug übernimmt einen fertigen Auftrag (ein laufender bleibt im Hintergrund und meldet sich am Ende). */
 export function hintergrundUebernehmen(): HintergrundStand | null { const j = job; if (!j || j.laeuft) return null; j.uebernommen = true; job = null; melden(); return j; }
@@ -36,7 +39,10 @@ export function hintergrundStarten(quellen: StapelQuelle[]) {
       }
     }
     j.laeuft = false; j.text = ""; melden();
-    if (!j.uebernommen) window.dispatchEvent(new CustomEvent(STAPEL_BEREIT, { detail: { briefe: j.briefe, stapel: j.fertig, gesamt: quellen.length, fehler: j.fehler } }));
+    if (j.uebernommen) return;
+    window.dispatchEvent(new CustomEvent(STAPEL_BEREIT, { detail: { briefe: j.briefe, stapel: j.fertig, gesamt: quellen.length, fehler: j.fehler } }));
+    // Klaus 10.12.2026: Fenster zu → zusätzlich eine Mitteilung in der Android-Leiste; Antippen öffnet die App, oben steht „Jetzt prüfen“.
+    if (!fensterOffen) { const { arbeitDienst } = await import("./arbeit-dienst"); await arbeitDienst.fertig(`${j.briefe} ${j.briefe === 1 ? "Brief" : "Briefe"} bereit zum Prüfen`, "Stapel prüfen: antippen und „Jetzt prüfen“ wählen."); }
   })();
   return true;
 }

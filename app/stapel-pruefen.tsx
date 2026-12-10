@@ -11,7 +11,8 @@ import { dateiDrucken } from "./drucken";
 import { briefVorschlag, leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
 import { lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
 import { KOPIE_HINWEIS, kopieOrdnerOeffnen, kopieOrdnerWaehlen, kopienSchreiben, kopieWahlLesen, kopieWahlSchreiben, type KopieWahl } from "./lesbare-kopie";
-import { hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
+import { stapelOrdnerGemerkt, stapelOrdnerNativ, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
+import { hintergrundFenster, hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
 import { FAMILY_CATEGORIES } from "../lib/family-categories";
 import type { CentralIntakeQueueItem } from "../lib/central-intake";
 import type { DocumentIntakeSource } from "../lib/document-intake";
@@ -48,7 +49,11 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   const [schritt, setSchritt] = useState(vomHintergrund ? 1 : 0);
   const [gewaehlt, setGewaehlt] = useState<StapelQuelle[]>(vomHintergrund?.quellen || []);
   const [imHg, setImHg] = useState(() => hintergrundStand()?.laeuft ? hintergrundStand()!.text || "wird gelesen …" : "");
-  useEffect(() => hintergrundHoeren((j) => setImHg(j?.laeuft ? j.text || "wird gelesen …" : "")), []);
+  // Klaus 10.12.2026 (2.28.112, 40-Seiten-Stapel): war das Fenster offen, als der Hintergrund fertig wurde, blieb es bei „1 Wählen · Weiter (0)“ –
+  // das Ergebnis lag ungenutzt im Speicher. Jetzt steht groß „✓ n Briefe bereit – Jetzt prüfen“ (springt zu „2 Trennen“).
+  const [bereitBriefe, setBereitBriefe] = useState<number | null>(null);
+  useEffect(() => { hintergrundFenster(true); return () => hintergrundFenster(false); }, []);
+  useEffect(() => hintergrundHoeren((j) => { setImHg(j?.laeuft ? j.text || "wird gelesen …" : ""); setBereitBriefe(j && !j.laeuft && j.briefe > 0 ? j.briefe : null); if (j && !j.laeuft && j.fehler) setHinweis(j.fehler); }), []);
   const eingangPdfs = useMemo(() => queue.filter((i) => !erledigt(i) && !i.stapelTeil && istPdf(i.file) && i.status !== "Analyse läuft"), [queue]);
   const dateiRef = useRef<HTMLInputElement>(null);
   const ordnerRef = useRef<HTMLInputElement>(null);
@@ -79,6 +84,23 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
 
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !arbeit) onClose(); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose, arbeit]);
 
+  // Android/Windows-App: echte Ordnerwahl (Klaus 10.12.2026), Ordner gemerkt; im Browser die Ordnerwahl des Browsers.
+  const [gemerkterOrdner, setGemerkterOrdner] = useState(() => (stapelOrdnerNativ() ? stapelOrdnerGemerkt()?.name || "" : ""));
+  const ordnerNativ = async (wieder: boolean) => {
+    setHinweis(""); setArbeit("Ordner wird gelesen …");
+    try {
+      const r = wieder ? await stapelOrdnerWieder() : await stapelOrdnerWaehlen();
+      if (!r) return;
+      setGemerkterOrdner(stapelOrdnerGemerkt()?.name || "");
+      if (!r.dateien.length) { setHinweis(`Im Ordner „${r.name}“ liegen keine PDFs.`); return; }
+      dazu(r.dateien); setHinweis(`${r.dateien.length} ${r.dateien.length === 1 ? "PDF" : "PDFs"} aus „${r.name}“ übernommen.`);
+    } catch (e) { if ((e as DOMException)?.name !== "AbortError") setHinweis(e instanceof Error ? e.message : "Der Ordner ließ sich nicht lesen."); }
+    finally { setArbeit(""); }
+  };
+  const jetztPruefen = () => {
+    const j = hintergrundUebernehmen(); setBereitBriefe(null); if (!j) return;
+    setGewaehlt(j.quellen); setK(0); setHinweis(j.fehler); setSchritt(1);
+  };
   /** Dateien holen, Lesen im Hintergrund starten, Fenster zu – weiterarbeiten; die Meldung „n Briefe bereit zum Prüfen“ öffnet wieder hier. */
   const imHintergrund = async () => {
     setArbeit("Stapel werden geholt …");
@@ -276,11 +298,14 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
       <ol className="stapel-schritte" aria-label="Schritte">{SCHRITTE.map((s, i) => <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "fertig" : ""} aria-current={i === schritt ? "step" : undefined}><b>{i < schritt ? <Check size={13} aria-hidden="true"/> : i + 1}</b><span>{s}</span></li>)}</ol>
 
       {schritt === 0 && <section className="stapel-teil" data-stapel-schritt="waehlen">
+        {bereitBriefe !== null && <div className="stapel-bereit" role="status" data-stapel-bereit><strong>✓ {bereitBriefe} {bereitBriefe === 1 ? "Brief" : "Briefe"} bereit</strong>
+          <button type="button" className="button primary" onClick={jetztPruefen} data-stapel-jetzt-pruefen>Jetzt prüfen</button></div>}
         <input ref={dateiRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple data-stapel-datei onChange={(e) => { const f = Array.from(e.target.files || []); e.currentTarget.value = ""; dazu(f); }}/>
         <input ref={ordnerRef} className="sr-only" type="file" multiple data-stapel-ordner {...{ webkitdirectory: "" }} onChange={(e) => { const f = Array.from(e.target.files || []); e.currentTarget.value = ""; dazu(f); }}/>
         <div className="button-row stapel-wahl-knoepfe">
           <button type="button" className="button secondary" onClick={() => dateiRef.current?.click()} data-stapel-pdf-waehlen><FileText size={16} aria-hidden="true"/>PDF wählen …</button>
-          <button type="button" className="button secondary" onClick={() => ordnerRef.current?.click()} data-stapel-ordner-waehlen><Folder size={16} aria-hidden="true"/>Ordner wählen …</button>
+          <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => stapelOrdnerNativ() ? void ordnerNativ(false) : ordnerRef.current?.click()} data-stapel-ordner-waehlen><Folder size={16} aria-hidden="true"/>Ordner wählen …</button>
+          {gemerkterOrdner && <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void ordnerNativ(true)} title="Den zuletzt gewählten Ordner noch einmal einlesen" data-stapel-ordner-wieder><Folder size={16} aria-hidden="true"/>„{gemerkterOrdner}“ wieder einlesen</button>}
           <button type="button" className="button secondary" onClick={() => void fetch(new URL("trennblatt-familienakte.pdf", document.baseURI)).then((r) => r.blob()).then((b) => dateiDrucken(new File([b], "Trennblatt Familienakte.pdf", { type: "application/pdf" })))} data-trennblatt-drucken><Printer size={16} aria-hidden="true"/>Trennblatt drucken</button>
         </div>
         {eingangPdfs.length > 0 && <><h3 className="stapel-zwischen">Aus dem Eingang</h3>

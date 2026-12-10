@@ -4063,6 +4063,10 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 }
 .stapel-name { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
 .stapel-stand { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--muted); margin: 14px 0; }
+.stapel-bereit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; padding: 14px 16px; border-radius: 12px; background: #e8f5ec; border: 1px solid #9fd0ad; color: #14532d; }
+.stapel-bereit strong { font-size: 1.15rem; }
+.stapel-bereit-leiste { position: sticky; top: 0; z-index: 85; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 8px 16px; background: #e8f5ec; border-bottom: 1px solid #9fd0ad; color: #14532d; }
+.stapel-bereit-leiste strong { font-weight: 800; }
 .stapel-art { margin: 8px 0 4px; font-size: .9rem; font-weight: 700; }
 .stapel-art.sicher { color: var(--green); }
 .stapel-art.vorschlag { color: var(--amber); }

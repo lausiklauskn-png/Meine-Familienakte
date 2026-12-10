@@ -40,6 +40,26 @@ public class ArbeitDienst extends Service {
         if (gesamt > 0 && fortschritt >= 0) b.setProgress(gesamt, Math.min(fortschritt, gesamt), false);
         return b.build();
     }
+    /** „Fertig“-Mitteilung (Klaus 10.12.2026, Stapel prüfen im Hintergrund): eigener Kanal mit normaler Wichtigkeit, nicht dauerhaft,
+     *  Antippen öffnet die App. Ohne Erlaubnis für Meldungen zeigt die Leiste nichts – die App zeigt den Hinweis oben trotzdem. */
+    static final String KANAL_FERTIG = "familienakte_fertig";
+    static void fertigMelden(Context ctx, String titel, String text) {
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(KANAL_FERTIG) == null) {
+            NotificationChannel k = new NotificationChannel(KANAL_FERTIG, "Fertig im Hintergrund (Stapel prüfen)", NotificationManager.IMPORTANCE_DEFAULT);
+            k.setDescription("Meldet, wenn ein Stapel im Hintergrund vorbereitet ist.");
+            nm.createNotificationChannel(k);
+        }
+        Intent offen = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+        PendingIntent tipp = offen == null ? null : PendingIntent.getActivity(ctx, 1, offen, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, KANAL_FERTIG)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(titel).setContentText(text).setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT);
+        if (tipp != null) b.setContentIntent(tipp);
+        try { nm.notify(ID + 1, b.build()); } catch (Exception ignoriert) { /* ohne Erlaubnis keine Leiste */ }
+    }
     static void aktualisieren(Context ctx, String neuerText, int f, int g) {
         text = neuerText == null ? "" : neuerText; fortschritt = f; gesamt = g;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);

@@ -28,6 +28,10 @@ public class FamilienakteArbeitPlugin extends Plugin {
         ArbeitDienst.aktualisieren(getContext(), call.getString("text", ""), fortschritt == null ? -1 : fortschritt, gesamt == null ? -1 : gesamt);
         call.resolve(new JSObject().put("ok", true));
     }
+    @PluginMethod public void fertig(PluginCall call) {
+        ArbeitDienst.fertigMelden(getContext(), call.getString("titel", "Familienakte"), call.getString("text", ""));
+        call.resolve(new JSObject().put("ok", true));
+    }
     @PluginMethod public void stop(PluginCall call) {
         getContext().stopService(new Intent(getContext(), ArbeitDienst.class));
         call.resolve(new JSObject().put("ok", true));
