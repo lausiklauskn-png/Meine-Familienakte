@@ -9,7 +9,8 @@ import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { dateiDrucken } from "./drucken";
 import { briefVorschlag, leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelAlleRichtigZurueck, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
-import { kiTitel, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, titelSchlecht, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { karteEinordnen } from "../lib/ki-einordnen";
 import type { MaskeProfil } from "../lib/maske";
 import type { EingangStueck, KiAblage } from "../lib/ki-sortieren-eingang";
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
@@ -276,13 +277,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   };
   const kiEinordnen = (m: Map<string, KiAblage>) => setKarten((alt) => {
     const neu = { ...alt };
-    for (const [id, a] of m) {
-      const c = neu[id]; if (!c) continue;
-      const it = items.find((x) => x.id === id);
-      const absender = a.absender?.trim() || c.absender;
-      const titel = titelSchlecht(c.titel, it?.file.name || "") ? (kiTitel({ absender, art: a.art, datum: c.datum }) || c.titel) : c.titel;
-      neu[id] = { ...c, bereich: a.bereich || c.bereich, absender, titel, stimmt: false, vonKi: true };
-    }
+    for (const [id, a] of m) { const c = neu[id]; if (c) neu[id] = { ...karteEinordnen(c, a, items.find((x) => x.id === id)?.file.name || ""), stimmt: false, vonKi: true }; }
     return neu;
   });
   const terminRecords = (it: CentralIntakeQueueItem) => (it.fristLesung?.ids || []).map((id) => records.find((r) => r.id === id)).filter((r): r is FamilyRecordUnion => !!r && r.status !== "archiviert");
@@ -326,7 +321,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
             const text = v.text;
             const zeichen = [...text.matchAll(/(?:Aktenzeichen|Unser Zeichen|Ihr Zeichen|Kundennummer|Vertragsnummer|Steuernummer|Versicherungsnummer)[:\s]+([A-Za-z0-9][\w\-/.]{2,30})/gi)].map((m) => m[1]);
             const ts = terminRecords(it).map((rec) => `Termin ${deutsch(String((rec.data as { dueAt?: string }).dueAt || "").slice(0, 10))}`);
-            briefe.push({ file: v.file, name: nameSaeubern(kopieName(it)), zeilen: herkunft.current[it.id]?.zeilen || [],
+            briefe.push({ file: v.file, name: nameSaeubern(kopieName(it)), zeilen: herkunft.current[it.id]?.zeilen || [], docId: r.docIds[it.id],
               angaben: { titel: c.titel, absender: c.absender, datum: c.datum, bereich: c.bereich, stichwoerter: [...zeichen, ...ts], scan: new Date(herkunft.current[it.id]?.scan || Date.now()) } });
           }
           const k = await kopienSchreiben(ordner, briefe, setFertig);

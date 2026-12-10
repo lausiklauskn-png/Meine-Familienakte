@@ -3122,6 +3122,22 @@ export async function dokumenteTitelNachtragen(handle: FileSystemDirectoryHandle
   return n;
 }
 
+/** 2.28.115 C2 „Mit KI besser benennen“: Titel ersetzen (nur nach Bestätigung je Unterlage); alter und neuer Titel stehen im Protokoll. */
+export async function dokumenteTitelSetzen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>, quelle = "Vorschlag von KI, bestätigt") {
+  if (!titel.length) return 0;
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+  for (const { id, titel: wert } of titel) {
+    const document = index.documents.find((d) => d.id === id);
+    const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!document || !neu || document.titel === neu) continue;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel geändert", recordId: document.id, details: `„${document.titel || document.originalName}“ → „${neu}“ (${quelle}).` });
+    document.titel = neu; document.updatedAt = am; n++;
+  }
+  if (n) await writeIndex(handle, index);
+  return n;
+}
+
 /** S12: Herkunft aus einer Mail an Unterlagen nachtragen (aus dem übernommenen Eingang oder einmal aus einem sicheren Anker der Notiz).
  *  Vorhandene Herkunft bleibt; eine Zeile im Protokoll je Unterlage. */
 export async function dokumenteMailHerkunftSetzen(handle: FileSystemDirectoryHandle, liste: Array<{ id: string; mail: MailHerkunft }>) {

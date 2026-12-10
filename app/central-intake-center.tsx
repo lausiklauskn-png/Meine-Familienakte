@@ -19,6 +19,7 @@ import { ANNAHME_QUELLE, herkunftSatz, rueckwegMoeglich } from "../lib/akte-anna
 import { mailOeffnen, postfachDa } from "./postfach";
 import { aehnlichInAkte, type AktenEintrag, type Aehnlich } from "../lib/aehnlich-in-akte";
 import { eingangDokument, type BestandsDokument } from "../lib/eingang-bestand";
+import { titelSchlecht } from "../lib/ki-einordnen";
 const ZEILEN_SCHLUESSEL = "familienakte-eingang-zeilen-v1";
 /** Gerätetest 03.12.2026 Punkt 7: alle Kästen der Eingangszentrale einklappbar; ab Werk offen nur „Eingänge prüfen“. Ein Sprung öffnet sein Ziel (umgebungOeffnen). */
 const EINGANG_ZU = ["neu", "email", "cloud"];
@@ -65,7 +66,7 @@ export function CentralIntakeCenter({
   onSammelAblegen,
   onLoeschen, akte = [], onAnsehen, onBeideBehalten,
   onKi,
-  onKiSortieren,
+  onKiSortieren, onBesserBenennen,
   grenzeBytes = Infinity,
   onGo,
   bestand = null, onNeuAblegen, onUebernommeneWeg, onStapelPruefen, onStapelZurueck,
@@ -100,6 +101,8 @@ export function CentralIntakeCenter({
   /** „An KI“: Eingänge (Mail mit allen Anlagen) pseudonymisiert ins Pseudo-Fenster. */
   onKi?: (ids: string[]) => void;
   onKiSortieren?: (ids: string[]) => void;
+  /** 2.28.115 C2: übernommene Briefe mit nichtssagendem Titel pseudonymisiert an die KI, zurück kommt „Absender – Art – Datum“ zum Bestätigen. */
+  onBesserBenennen?: (ids: string[]) => void;
   /** Sichere Dateigröße dieses Geräts; darüber nur einzeln (Verkleinern). */
   grenzeBytes?: number;
   onGo: (id: "help" | "documents" | "security" | "reminders", targetId?: string) => void;
@@ -138,6 +141,8 @@ export function CentralIntakeCenter({
     ? <button aria-pressed={filter === f} className={filter === f ? "active" : ""} data-queue-filter={f} onClick={() => zeigeFilter(f)}><strong>{anzahl}</strong><span>{wort}</span></button>
     : <div className="queue-summary-leer" data-eingang-filter-leer={f}><strong>0</strong><span>{wort}</span></div>;
   const selectedIds = activeQueue.filter((item) => item.selected).map((item) => item.id);
+  // C2: nur übernommene, deren Dokument noch in der Akte ist, mit gelesenem Text und schlechtem Titel
+  const schlechtBenannt = useMemo(() => !bestand ? [] : queue.filter((item) => { const d = eingangDokument(item, bestand); return d?.stand === "da" && !!item.analysis?.contentHint?.trim() && titelSchlecht(d.titel, item.file.name); }).map((item) => item.id), [queue, bestand]);
   const lage = useMemo(() => new Map(queue.map((item) => [item.id, sammelLage(item, grenzeBytes)])), [queue, grenzeBytes]);
   const aehnlich = useMemo(() => new Map(queue.map((item): [string, Aehnlich | null] => {
     if (istErledigt(item) || !item.analysis) return [item.id, null];
@@ -203,6 +208,7 @@ export function CentralIntakeCenter({
         {zaehler("pruefen", counts.review, "prüfen")}
         {zaehler("zurueck", counts.deferred, "zurückgestellt")}
       </div>
+      {onBesserBenennen && schlechtBenannt.length > 0 && <button type="button" className="button secondary klein queue-besser-benennen" onClick={() => onBesserBenennen(schlechtBenannt)} title="Abgelegte Briefe mit nichtssagendem Titel (z. B. „20261209 1449“, „Brief 2 von 5“): pseudonymisiert an die KI, zurück kommt „Absender – Art – Datum“ zum Bestätigen" data-eingang-besser-benennen={schlechtBenannt.length}>✦ Mit KI besser benennen ({schlechtBenannt.length})</button>}
       {brainZahl > 0 && <button type="button" className={`text-link queue-brain-filter${nurBrain ? " active" : ""}`} aria-pressed={nurBrain} onClick={() => setNurBrain((v) => !v)} data-queue-brain={nurBrain ? "an" : "aus"}>{nurBrain ? "Alle Eingänge zeigen" : `Nur aus Private Brain Pro (${brainZahl})`}</button>}
       {queue.length > 0 && <button type="button" className="text-link queue-alle-auf" onClick={alleUmschalten} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"}</button>}
       {filter !== "alle" && <p className="queue-filter-hinweis" data-queue-filter-an>Gezeigt: nur „{FILTER_STATUS[filter]}“ ({sichtbar.length}). <button type="button" className="text-link" onClick={() => setFilter("alle")}>Alle zeigen</button></p>}
@@ -242,10 +248,13 @@ export function CentralIntakeCenter({
               <button type="button" className="queue-zeile" aria-expanded={auf} onClick={() => umschalten(item.id)} data-eingang-zeile={item.id}>
                 <strong className="queue-zeile-titel">{titel}</strong>
                 <small className="queue-zeile-angaben">{analysis ? `${analysis.fileKind} · ${bereich} · ${fmtBytes(item.file.size)}` : `${fmtBytes(item.file.size)} · Analyse läuft`}{vomOrganizer && item.uebergabeVorschlag?.dokumentart ? ` · ${item.uebergabeVorschlag.dokumentart}` : ""}</small>
-                {aehnlich.get(item.id) && <span className="badge warning queue-aehnlich" data-aehnlich={item.id}>ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</span>}
-                {ausBrain(item) && <span className="badge" data-eingang-brain>aus Private Brain</span>}
-                <span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand}</span>
-                {item.stapelTeil && <span className="badge" data-stapel-teil>Brief {item.stapelTeil.nr} von {item.stapelTeil.anzahl}</span>}
+                {/* Block F (Klaus 10.12.2026, Foto 1280 px): alle Schilder lagen in derselben Rasterzelle übereinander – jetzt nebeneinander in einem Behälter */}
+                <span className="queue-zeile-schilder" data-eingang-schilder>
+                  {aehnlich.get(item.id) && <span className="badge warning queue-aehnlich" data-aehnlich={item.id}>ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</span>}
+                  {ausBrain(item) && <span className="badge" data-eingang-brain>aus Private Brain</span>}
+                  <span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand}</span>
+                  {item.stapelTeil && <span className="badge" data-stapel-teil>Brief {item.stapelTeil.nr} von {item.stapelTeil.anzahl}</span>}
+                </span>
                 <ChevronDown size={16} className="queue-zeile-pfeil" aria-hidden="true"/>
               </button>
               {auf && <div className="queue-details" data-eingang-details>

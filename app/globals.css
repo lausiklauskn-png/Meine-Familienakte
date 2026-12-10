@@ -3788,7 +3788,13 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .queue-zeile:focus-visible { outline: 2px solid var(--teal, #087f7a); outline-offset: 2px; border-radius: 6px; }
 .queue-zeile-titel { grid-area: t; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-zeile-angaben { grid-area: a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.queue-zeile .badge { grid-area: s; white-space: nowrap; }
+.queue-zeile .badge { white-space: nowrap; }
+/* Block F 2.28.115: Schilder nebeneinander (vorher alle in Zelle „s“ übereinander → unlesbar); schmal: eigene Zeile unter den Angaben */
+.queue-zeile-schilder { grid-area: s; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 0; max-width: 46ch; }
+@media (max-width: 640px) {
+  .queue-zeile { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t p" "a p" "s p"; row-gap: 2px; }
+  .queue-zeile-schilder { justify-content: flex-start; max-width: none; }
+}
 .queue-zeile-pfeil { grid-area: p; color: var(--muted); transition: transform .15s; }
 .intake-queue-item.auf .queue-zeile-pfeil { transform: rotate(180deg); }
 .intake-queue-item.auf .queue-zeile-titel, .intake-queue-item.auf .queue-zeile-angaben { white-space: normal; }
@@ -4137,3 +4143,11 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 /* Einstellungen › Texterkennung */
 .texterkennung-wahl { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .texterkennung-wahl .check-row { min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
+
+/* 2.28.115 C2 „Besser benennen“: je Zeile alter Titel klein (eine Zeile, „…“), darunter der neue zum Ändern */
+.besser-benennen { max-width: 640px; }
+.besser-benennen-liste { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
+.besser-benennen-liste li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; }
+.besser-benennen-liste li > div { display: grid; gap: 2px; min-width: 0; }
+.besser-benennen-alt { color: var(--muted, #667); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; }
+.besser-benennen-liste input[data-benennen-neu] { width: 100%; min-width: 0; }

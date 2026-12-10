@@ -103,7 +103,7 @@ export function runBriefkopfTitelSelfTests() {
     t("nichts → kein Vorschlag", briefTitel(null) === null),
     // Klaus 10.12.2026: Telefon-/Bank-/Fuß-/Systemzeilen sind nie ein Absender; Gegenprobe: echte Absender bleiben
     t("Telefonzeile kein Absender (kein „Brief von Tel. …“)", briefTitel({ absender: { wert: "Tel. 0 35 04 61 23 45 Meister: Ostsächsische Sparkasse" } }) === null),
-    t("„F.-Nr. UB“, „Version Systemdatei“, „Bedienerführung DSS“, „Deutsche“, „Dienststelle“ → leer", ["F.-Nr. UB", "Version Systemdatei 4.2", "Bedienerführung DSS", "Deutsche", "Dienststelle", "IBAN DE00 1234 5678 9000 0000 00", "info@lindwurm.example"].every((x) => absenderSaeubern(x) === "")),
+    t("„F.-Nr. UB“, „Version Systemdatei“, „Bedienerführung DSS“, „Deutsche“, „Dienststelle“ → leer", ["F.-Nr. UB", "Version Systemdatei 4.2", "Bedienerführung DSS", "Deutsche", "Dienststelle", "IBAN DE00 1234 5678 9000 0000 00", "info@lindwurm.example", "Tel. 0 35 04 /64 74 23 Meister: Beispielsparkasse Musterstadt der Ware."].every((x) => absenderSaeubern(x) === "")),
     t("„Dienststelle Musterstadt beim DEKRA e.V.“ → „DEKRA“", absenderSaeubern("Dienststelle Musterstadt beim DEKRA e.V.") === "DEKRA"),
     t("Gegenprobe: echte Absender bleiben", ["Ostsächsische Sparkasse Dresden", "Stadtwerke Lindwurm GmbH", "DEKRA e.V.", "Deutsche Rentenversicherung Bund", "Landratsamt Musterkreis"].every((x) => absenderSaeubern(x) === x)),
     ...runBriefAngabenSelfTests(t),

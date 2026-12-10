@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar } from "../lib/ki-weg.ts";
 import { eingangAuftrag, eingangPlanLesen, fragenLesbar, alsVorschlag, lehrfaelle, QUELLE_GROSSE_KI, kiAblage, direktAblegen, nachVorgang, cent, fehlendeKennungen, nachforderText, planErgaenzen } from "../lib/ki-sortieren-eingang.ts";
 import { FAMILY_CATEGORIES } from "../lib/family-categories.ts";
+import { karteEinordnen, benennenVorschlag } from "../lib/ki-einordnen.ts";
 const w = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(w, w, w);
 const p = w.SbkimPseudonym || globalThis.SbkimPseudonym;
@@ -102,6 +103,18 @@ ok("Lehrfall: Korrektur, ohne Platzhalter", lf[0].geaendert && !JSON.stringify(l
   ok("Antwort mit eigener Auftragsnummer wird gelesen", eigen.zeilen.length === 1, eigen.meldungen.join(" | "));
   const ab = eingangPlanLesen(p, '```json\n{"auftrag":"' + v.id + '","plan":[{"kennung":"D01","bereich":"Versicherungen","sicher":"hoch"},{"kennung":"D02","bereich":"Ener', v);
   ok("Abgeschnittene Antwort: vollständige Einträge zählen", ab.zeilen.length === 1 && ab.meldungen.some((m) => /abgeschnitten/.test(m)), ab.meldungen.join(" | "));
+}
+{ // 2.28.115 C/C2: lib/ki-einordnen.ts (ohne Oberfläche; Stapel, Eingang, später Datei-Organizer)
+  const ki = { bereich: "Energie & Versorgung", art: "Abrechnung", absender: "Stadtwerke Musterhausen" };
+  const schlecht = karteEinordnen({ titel: "20261209 1449", bereich: "Sonstiges", absender: "Deutsche", datum: "2026-01-03", extra: 1 }, ki);
+  ok("Karte: nichtssagender Titel → Absender – Art – Datum, Bereich/Absender als Vorschlag, eigene Felder bleiben", schlecht.titel === "Stadtwerke Musterhausen – Abrechnung – 03.01.2026" && schlecht.bereich === "Energie & Versorgung" && schlecht.absender === "Stadtwerke Musterhausen" && schlecht.extra === 1, JSON.stringify(schlecht));
+  const gut = karteEinordnen({ titel: "Jahresabrechnung Strom 2026", bereich: "Sonstiges", absender: "", datum: null }, ki);
+  ok("Gegenprobe: guter Titel bleibt", gut.titel === "Jahresabrechnung Strom 2026" && gut.absender === "Stadtwerke Musterhausen");
+  const leer = karteEinordnen({ titel: "Scan 3", bereich: "Wohnen", absender: "Hausverwaltung", datum: null }, {});
+  ok("KI sagt nichts → alles bleibt", leer.titel === "Scan 3" && leer.bereich === "Wohnen" && leer.absender === "Hausverwaltung");
+  const v = benennenVorschlag({ docId: "d1", alt: "Post KI – Brief 2 von 5", datum: "2026-04-18T00:00:00.000Z" }, { art: "Rechnung", absender: "Autohaus Erfunden" });
+  ok("Bestand: Vorschlag für nichtssagenden Titel", v?.neu === "Autohaus Erfunden – Rechnung – 18.04.2026" && v.docId === "d1", JSON.stringify(v));
+  ok("Bestand: kein Vorschlag bei gutem Titel (Gegenprobe) oder leerer Antwort", benennenVorschlag({ docId: "d2", alt: "Steuerbescheid 2025" }, ki) === null && benennenVorschlag({ docId: "d3", alt: "IMG_0042" }, {}) === null);
 }
 const q = readFileSync("lib/ki-sortieren-eingang.ts", "utf8").replace(/\/\/.*$/gm, "");
 ok("Kein Netzaufruf", ![q, readFileSync("lib/ki-weg.ts", "utf8").replace(/\/\/.*$/gm, "")].some((x) => /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(x)) && !/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(q));
