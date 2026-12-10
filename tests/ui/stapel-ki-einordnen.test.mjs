@@ -39,11 +39,17 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("[data-stapel-karte] [data-feld=titel]").length === 3 && ![...document.querySelectorAll("[data-stapel-termine]")].some((e) => e.dataset.stapelTermine === "liest"), null, { timeout: 300000 });
 
   let guterTitel = "", auftrag = "";
-  await step("„✦ Mit KI einordnen“ steht im Kopf; Auftrag pseudonymisiert (keine Namen der Empfänger), Firmen lesbar", async () => {
+  await step("„✦ Mit KI bearbeiten (3)“ › Sortieren: ohne Schlüssel Kopier-Weg mit Grund; Auftrag pseudonymisiert (keine Namen der Empfänger), Firmen lesbar", async () => {
     await feld(page, 1, "titel").fill("20261209_1449 Brief 1 von 3");
     guterTitel = await feld(page, 2, "titel").inputValue();
-    await page.click("[data-stapel-ki-einordnen]");
+    // P3: Briefe anhaken („Alle“), „✦ Mit KI bearbeiten (3)“ › „Sortieren und benennen“; ohne Claude-Schlüssel geht es über das
+    // Fenster der großen KI (Kopieren/Datei) – mit Meldung, warum (nie still)
+    await page.check("[data-stapel-wahl-alle]");
+    soll(/\(3\)/.test(await page.textContent("[data-stapel-ki-bearbeiten]")), "Zahl am Knopf");
+    await page.click("[data-stapel-ki-bearbeiten]"); await page.click("[data-stapel-ki-einordnen]");
     const dlg = page.locator("[data-ki-sortieren]"); await dlg.waitFor();
+    const grund = await page.locator("[data-stapel-schritt=einordnen] [data-stapel-hinweis]").innerText();
+    soll(/Kein Claude-Schlüssel/.test(grund) && /Kopieren/.test(grund), grund);
     const [dl] = await Promise.all([page.waitForEvent("download"), dlg.locator("[data-ki-datei]").click()]);
     auftrag = await readFile(await dl.path(), "utf8");
     const draussen = ["Erika Muster", "Ole Beispiel", "Mia Probe", "Beispielweg 3", "Lindenallee 17"].filter((g) => auftrag.includes(g));

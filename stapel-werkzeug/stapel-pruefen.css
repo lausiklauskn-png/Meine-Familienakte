@@ -24,3 +24,12 @@
   .stapel-pruefen .stapel-schritte li.jetzt { flex: 1 1 auto; }
   .stapel-pruefen .stapel-schritte li.jetzt span { overflow: visible; text-overflow: clip; }
 }
+/* „Mit KI bearbeiten“: Haken „Alle“, Knopf mit Menü (zwei Wege), ein benannter Balken */
+.stapel-ki-knopf { position: relative; display: inline-flex; }
+.stapel-ki-menue { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; width: max-content; max-width: calc(100vw - 32px); display: grid; gap: 4px; padding: 6px; border: 1px solid var(--line, #d3d9e1); border-radius: 10px; background: var(--paper, #fff); box-shadow: 0 6px 18px rgba(0, 0, 0, .15); }
+.stapel-ki-lauf { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: .9rem; }
+.stapel-ki-lauf progress { flex: 1 1 auto; min-width: 60px; }
+.stapel-ki-frist, .stapel-ki-ber { font-size: .88rem; }
+.stapel-ki-kopieren .stapel-ki-feld { display: grid; gap: 4px; margin: 8px 0; }
+.stapel-ki-kopieren textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .85rem; }
+.stapel-einordnen-kopf { flex-wrap: wrap; }
