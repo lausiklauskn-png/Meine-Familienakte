@@ -203,7 +203,9 @@ export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: strin
     const b = fristAbgleichen(null, { briefdatum: lesung.briefdatum, fristen: [f] }, weg, optionen.heute);
     if (b) machen(b);
   }
-  return aus;
+  // Klaus 10.12.2026 (GTÜ-Bericht): „HU fällig 31.01.2051“ kam aus einer Gerätenummer – eine Frist mehr als 10 Jahre voraus ist keine.
+  const grenze = `${Number(optionen.heute.slice(0, 4)) + 10}${optionen.heute.slice(4)}`;
+  return aus.filter((a) => a.dueAt <= grenze);
 }
 
 type TerminLike = { recordType?: string; status?: string; data?: unknown };
