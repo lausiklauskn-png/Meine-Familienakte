@@ -18,7 +18,14 @@
   --red: #8f252b;
   --red-soft: #f8e5e6;
   --shadow: 0 9px 30px rgba(16, 52, 83, .08);
+  /* B12 Knopfmaß (HS2 10.12.2026, gilt für alle Sitzungen; Regel in CLAUDE.md): EIN Satz Maße für alle Knöpfe. */
+  --knopf-hoehe: 36px;
+  --knopf-pad: 6px 12px;
+  --knopf-schrift: 14px;
+  --knopf-luecke: 6px;
+  --knopf-schritt-hoehe: 28px;
 }
+@media (max-width: 600px) { :root { --knopf-hoehe: 32px; --knopf-pad: 4px 10px; } }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -4165,3 +4172,26 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-ablage { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin: 8px 0 2px; }
 .stapel-karte footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 .stapel-teilen { display: inline-flex; align-items: center; gap: 4px; }
+
+
+/* ---- B12 Knopfmaß (HS2 10.12.2026): alle Knöpfe gleich hoch und einzeilig – Handy 32 px, sonst 36 px; Schrift 14 px, Symbol 16 px,
+   Radius 8 px. Der Text bricht nie um; passt er nicht, wird er kürzer (im Text, nicht im CSS). Tippfläche nie über größere Knöpfe.
+   Steht am Ende mit !important, weil ältere Regeln je Fenster eigene Höhen setzten (bis 46 px am Handy). Gemeinsame Klasse für
+   Neues: .fa-knopf (wie .button). Leisten: gap var(--knopf-luecke), umbrechend. */
+:is(.button, .fa-knopf, .compact-button) {
+  min-height: var(--knopf-hoehe) !important; height: var(--knopf-hoehe) !important; padding: var(--knopf-pad) !important;
+  font-size: var(--knopf-schrift) !important; line-height: 1.2 !important; border-radius: 8px !important;
+  white-space: nowrap !important; overflow-wrap: normal !important; word-break: normal !important; gap: 6px;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+}
+:is(.button, .fa-knopf, .compact-button) svg { width: 16px !important; height: 16px !important; flex: none; }
+.icon-button { width: var(--knopf-hoehe) !important; height: var(--knopf-hoehe) !important; min-width: var(--knopf-hoehe); min-height: 0 !important; border-radius: 8px !important; padding: 0 !important; }
+.icon-button svg { width: 16px !important; height: 16px !important; }
+.icon-button.an-ki-knopf { width: auto !important; padding: 0 8px !important; }
+/* Kopfleiste: Symbol mit kleinem Wort darunter („Erinnerung“) – gleiche Höhe, Breite nach dem Wort. */
+.icon-button:has(.kopf-wort) { width: auto !important; min-width: var(--knopf-hoehe); padding: 0 3px !important; }
+:is(.button-row, .modal-actions, .scan-actions-primary, .scan-edit-row, .auswahl-leiste) { gap: var(--knopf-luecke) !important; flex-wrap: wrap; }
+:is(.button-row, .modal-actions, .scan-actions-primary, .scan-edit-row) > :is(.button, .fa-knopf) { flex: 0 1 auto !important; width: auto !important; }
+@media (max-width: 620px) {
+  .scan-actions-primary, .scan-edit-row, .scan-modal .modal-actions { flex-direction: row !important; align-items: center !important; }
+}
