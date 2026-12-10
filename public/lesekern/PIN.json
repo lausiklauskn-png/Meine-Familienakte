@@ -1,0 +1,7 @@
+{
+  "_": "Pin der Familienakte für den Lesekern aus Workflow PDF Pro. Nur über tools/lesekern-nachziehen.mjs ändern.",
+  "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
+  "commit": "83eb1f562c4cb29a6f98e0c86e748ad7dff84d5c",
+  "herkunftSha256": "30c85ef9695cf599b2795f1e5a2bb14aafa34df09446ef5590cbe1cff2270ccf",
+  "am": "2026-12-10"
+}

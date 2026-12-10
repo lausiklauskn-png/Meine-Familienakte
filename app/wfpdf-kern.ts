@@ -15,7 +15,7 @@ export type WfpSchloss = { zu: (passwort: string, klartext: string) => Promise<u
 type WfpScanner = { oeffnen: (opt: Record<string, unknown>) => unknown; pfade: (p: Record<string, string>) => unknown; zustand: () => Record<string, unknown> | null; hinzu: (f: File[]) => Promise<void> };
 type Fenster = Window & { WFP?: { Export?: WfpExport; Erkennung?: WfpErkennung; Reinigung?: WfpReinigung; Scanner?: WfpScanner }; PDFLib?: PdfLibNs; WERKSTATT_SCHLUESSEL?: WfpSchloss; fontkit?: unknown;
   Tesseract?: { createWorker: (sprache: string, oem: number, opt: Record<string, unknown>) => Promise<TessWorker> } };
-type TessWorker = { recognize: (bild: HTMLCanvasElement, o?: unknown, a?: unknown) => Promise<{ data: { blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ text?: string; confidence: number; bbox: { x0: number; y0: number; x1: number; y1: number } }> }> }> } }>; terminate: () => Promise<void> };
+type TessWorker = { recognize: (bild: HTMLCanvasElement, o?: unknown, a?: unknown) => Promise<{ data: { leser?: string; unsicherSchwelle?: number; blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ text?: string; confidence: number; bbox: { x0: number; y0: number; x1: number; y1: number } }> }> }> } }>; terminate: () => Promise<void>; setParameters?: (p: Record<string, string>) => Promise<unknown> };
 const w = () => window as Fenster;
 
 export const basis = () => new URL("wfpdf/", document.baseURI).href;
@@ -121,8 +121,14 @@ let ocr: Promise<TessWorker> | null = null;
 async function ocrWorker() {
   if (!ocr) ocr = (async () => {
     const t = `${vendorBasis()}tesseract/`;
+    // Lesekern (Seiten putzen, PaddleOCR „Genau“, Wortebene) bindet sich an Tesseract, bevor es geladen ist
+    await (await import("./lesekern")).lesekernAnbinden();
     await skript(`${t}tesseract.min.js`);
-    return w().Tesseract!.createWorker("deu", 1, { workerPath: `${t}worker.min.js`, corePath: t, langPath: `${t}lang`, gzip: false, cacheMethod: "none" });
+    const worker = await w().Tesseract!.createWorker("deu", 1, { workerPath: `${t}worker.min.js`, corePath: t, langPath: `${t}lang`, gzip: false, cacheMethod: "none" });
+    // Leinwände tragen keine Auflösung; ohne Angabe schätzt Tesseract sie und meldet das auf der Konsole („Estimating resolution …“)
+    await worker.setParameters?.({ user_defined_dpi: "300" }).catch(() => undefined);
+    // Rückfall „geputzt leer → ungeputzt“ hängt der Lesekern-Anschluss an jeden Worker (app/lesekern.ts rueckfallAnbinden)
+    return worker;
   })();
   ocr.catch(() => { ocr = null; });
   return ocr;
@@ -140,7 +146,8 @@ export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
     const b = li.bbox;
     // unsichere Wörter (Klaus 09.12.: „markieren, damit er sie selbst korrigieren kann“): Lage im Zeilentext, der Reihe nach gesucht
     const unsicher: Array<{ s: number; l: number }> = []; let ab = 0;
-    const grenze = (globalThis as { __unsicherUnter?: number }).__unsicherUnter ?? UNSICHER_UNTER; // Proben dürfen die Grenze anheben
+    // Grenze des Lesekerns (Tesseract 0,63 · PaddleOCR 0,52), sonst 70 %; Proben dürfen sie anheben
+    const grenze = (globalThis as { __unsicherUnter?: number }).__unsicherUnter ?? (typeof r.data.unsicherSchwelle === "number" ? r.data.unsicherSchwelle * 100 : UNSICHER_UNTER);
     for (const wo of (li as { words?: Array<{ text?: string; confidence?: number }> }).words || []) {
       const wt = String(wo.text || "").trim(); if (!wt) continue;
       const k = t.indexOf(wt, ab); if (k < 0) continue; ab = k + wt.length;

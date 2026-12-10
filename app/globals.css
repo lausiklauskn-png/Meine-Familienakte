@@ -4100,3 +4100,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-kopie-ordner { color: var(--muted); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-stapel-kopien] { overflow-wrap: anywhere; }
 
+
+/* Einstellungen › Texterkennung */
+.texterkennung-wahl { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.texterkennung-wahl .check-row { min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
