@@ -365,7 +365,7 @@ try {
   await step("Vorschau: Klick auf den Titel öffnet das Original (neues Fenster mit blob-Adresse)", async () => {
     // Seit Fund 11 über die Bibliothek: Zeile zur Bibliothek, Suchwort, Titel antippen.
     await page.locator("[data-eingang-bibliothek] button").click();
-    await page.locator('input[placeholder^="Titel, Dateiname"]').fill("Garantiebeleg_Waschautomat");
+    await page.locator("#bibliothek-suche").fill("Garantiebeleg_Waschautomat");
     await page.locator("[data-bibliothek-liste] .library-zeile-titel").first().click();
     await page.waitForTimeout(2500);
     const popup = popups.pop();
@@ -383,7 +383,7 @@ try {
   // ---------- Bibliothek, Suche, Cockpit ----------
   await step("Dokumentenbibliothek zeigt die neuen Unterlagen", async () => {
     await footer(page, "Dokumentenbibliothek");
-    await page.locator("input[placeholder*='Titel, Dateiname']").fill("Lavorix");
+    await page.locator("#bibliothek-suche").fill("Lavorix");
     // 2.28.39: kompakte Zeilen (Datum · Titel · Bereich); Titel statt Dateiname.
     const zeilen = page.locator("[data-bibliothek-zeile]", { hasText: /Lavorix/ });
     await zeilen.first().waitFor({ timeout: 10000 });

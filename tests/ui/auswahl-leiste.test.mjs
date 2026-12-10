@@ -24,7 +24,7 @@ try {
   await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   const register = () => page.evaluate(async () => { const f = window.__vaultFixture; return f.readLocalVaultData(await f.browserVault()); });
   await footer(page, "Dokumentenbibliothek");
-  await page.locator('input[placeholder^="Titel, Dateiname"]').fill("Ahornweg");
+  await page.locator("#bibliothek-suche").fill("Ahornweg");
   const leiste = page.locator('[data-auswahl-leiste="Dokumente"]');
 
   await step("Leiste zeigt die Zahl, „Alle“ ist leer; ein Haken macht „Alle“ halb", async () => {
@@ -69,7 +69,7 @@ try {
     return soll(/✓ Speichern/.test(knopf) && /Gespeichert ✓/.test(text) && kat[0] === ziel && kat[1] === ziel && kat[2] === "Sammelprobe Ahornweg", { knopf, text, kat, ziel });
   });
   await step("„Person zuordnen“: Name in der Auswahl (keine Kennung), Verknüpfung „betrifft“ angelegt", async () => {
-    await page.locator('input[placeholder^="Titel, Dateiname"]').fill("Ahornweg Brief drei");
+    await page.locator("#bibliothek-suche").fill("Ahornweg Brief drei");
     await page.locator(`[data-bibliothek-wahl="${ids.c}"]`).first().check();
     await leiste.locator('[data-auswahl-aktion="person"]').click();
     const form = leiste.locator('[data-sammel-form="person"]');

@@ -61,7 +61,7 @@ try {
       return soll(d.aussortiert?.verschoben === true && /\/Aussortiert\//.test(d.storedPath) && d.aussortiert.vorherPfad === vorher.storedPath && alt === "weg" && /Prospekt Möbelhaus/.test(inhalt), { pfad: d.storedPath, aussortiert: d.aussortiert, alt });
     });
     await step(`${name}: Suche und Bibliothek zeigen das aussortierte Dokument nicht mehr in der Akte`, async () => {
-      await page.locator('input[placeholder^="Titel, Dateiname"]').fill("Eichenblatt");
+      await page.locator("#bibliothek-suche").fill("Eichenblatt");
       const treffer = await page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").count();
       await page.locator('button[aria-label="Dokumentensuche löschen"]').click();
       return soll(treffer === 0, { treffer });
