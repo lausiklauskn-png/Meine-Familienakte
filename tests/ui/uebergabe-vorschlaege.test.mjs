@@ -35,7 +35,7 @@ try {
   await step("Metadaten: Auswahl speichert Originale und Vorschläge getrennt von der Akte", async () => {
     await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([file, companion]);
-    await page.getByText("Fremde Einordnungsvorschläge", { exact: false }).waitFor();
+    await page.getByText("Fremde Einordnungsvorschläge", { exact: false }).first().waitFor({ state: "attached" }); // hinter ⓘ (10.12.)
     const r = await rows(); assert.equal(r.rows.length, 2); assert.equal(r.rows.filter(x => x.savedDocumentId).length, 0);
     assert.equal(r.files.find(x => x.name === file.name).text, file.buffer.toString());
     assert.equal(r.files.find(x => x.name === companion.name).text, companion.buffer.toString());

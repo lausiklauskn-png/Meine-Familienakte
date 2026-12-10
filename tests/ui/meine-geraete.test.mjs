@@ -63,7 +63,7 @@ try {
     const pfad = await ort.locator("[data-datei-ort-pfad]").innerText();
     soll(/Me_Myself_and_I_Familienakte › 01_Dokumente › /.test(pfad), pfad);
     await ort.locator("[data-datei-ort-kopieren]").click();
-    await ort.locator("[data-datei-ort-meldung]").waitFor();
+    await ort.locator('[data-datei-ort-kopieren="kopiert"]').waitFor(); // B8: Haken am Symbol statt Satz „Kopiert.“
     const kopie = await page.evaluate(() => navigator.clipboard.readText());
     soll(kopie.includes("Me_Myself_and_I_Familienakte/01_Dokumente/"), kopie);
     soll(await ort.locator("[data-datei-ort-explorer]").count() === 0, "Explorer-Knopf im Browser");

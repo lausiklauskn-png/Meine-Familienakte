@@ -25,7 +25,7 @@ try {
     return (await page.locator("[data-bibliothek-anzahl]").count()) === 1 && (await page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").count()) > 5;
   });
   await step("Bibliothek: Suchfeld filtert („Waschmaschine“) und ✕ leert", async () => {
-    const feld = page.locator('input[placeholder^="Titel, Dateiname"]');
+    const feld = page.locator("#bibliothek-suche");
     await feld.fill("Waschmaschine"); await page.waitForTimeout(300);
     const n = await page.locator("[data-bibliothek-anzahl]").innerText().catch(() => "");
     await page.locator('button[aria-label="Dokumentensuche löschen"]').click();

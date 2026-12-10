@@ -79,11 +79,11 @@ import { AppLandkarteHilfe, landkarteAufmachen } from "./app-landkarte-hilfe";
 import { DEMO_VERLASSEN, useLiveZustand } from "./live-zustand";
 import { ProVerbundHilfe } from "./pro-verbund-hilfe";
 import { DiscoveryHilfe, DiscoveryKnopf } from "./discovery-hilfe";
+import { AktionsLeiste } from "./aktions-leiste";
 import { WasKannHilfe } from "./was-kann-hilfe";
 import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
-import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
@@ -4598,6 +4598,9 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
   return <FileText aria-hidden="true"/>;
 }
 
+/** Beschreibung der Karte ohne das, was schon oben steht (Bereich, Art). */
+const beschreibungOhneDoppel = (t: string) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim())).join(" · ");
+
 function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
   /** S12: kam aus einer Mail (Private Brain Pro) – Satz und „Mail öffnen ›“. */
@@ -4617,6 +4620,9 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
   onReference: (reference: DocumentLibraryReference) => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [laeuft, setLaeuft] = useState<string | null>(null);
+  const [uebergabeOffen, setUebergabeOffen] = useState(false);
+  const einmal = (id: string, f: () => Promise<void>) => { setLaeuft(id); void f().finally(() => setLaeuft(null)); };
   return <article className={`library-document-card ${item.sensitive ? "sensitive" : ""}`}><BspEcke id={item.id}/>
     <button className="library-preview" onClick={onOpen} aria-label={`${item.title} öffnen`}>
       {item.previewUrl && !imageFailed ? <img src={item.previewUrl} alt="" onError={() => setImageFailed(true)}/> : <DocumentLibraryAreaIcon area={item.area}/>}
@@ -4625,16 +4631,22 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
     <div className="library-document-copy">
       <div className="library-document-kicker"><button onClick={onArea}>{item.area}</button><button onClick={onType}>{item.documentType}</button></div>
       <button className="library-document-title" onClick={onOpen}>{item.title}</button>
-      {item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname>Datei: {item.source.dateiname}</small>}
-      <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button></div>
-      <p>{item.description}</p>
+      {/* Klaus 10.12. („Handy: kein Leerraum, nichts doppelt“): Datum, Stand und Dateiname in EINER Zeile; Bereich/Art nicht noch einmal im Text */}
+      <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button>{item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname title={item.source.dateiname}>{item.source.dateiname}</small>}</div>
+      {beschreibungOhneDoppel(item.description) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description)}</p>}
       {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
-      {onPro && <ProDokumentKnopf onUebernehmen={onPro}/>}
-      {onTeilen && !item.protectedHealth && <TeilenKnopf onTeilen={onTeilen}/>}
-      {onDrucken && !item.protectedHealth && <DruckKnopf onDrucken={onDrucken}/>}
-      {onUebergabe && !item.sensitive && <ProUebergabeKnopf onSenden={onUebergabe}/>}
-      {fill && (fill.marke || fill.fuellbar) && <div className="af-karte" data-af-karte>{fill.fuellbar && onWfpdf && !item.sensitive && <button type="button" className="button secondary compact-button" onClick={onWfpdf} data-wfpdf-oeffnen><FileText size={15}/> In Workflow PDF öffnen</button>}{fill.marke && <span className={`badge af-marke af-marke-${fill.stand}`} data-af-marke>{fill.marke}</span>}{fill.fuellbar && onFill && <button type="button" className="button secondary compact-button" onClick={onFill} data-af-oeffnen><PenLine size={15}/> Ausfüllen</button>}</div>}
+      {/* Knopfmaß-Zusatz „Handy“ (Klaus 10.12.2026, Vorbild Bibliothekszeile): EINE Aktionszeile – am Handy Teilen/Drucken als Symbol,
+          In Pro-Tresor übernehmen / An Pro-App / In Workflow PDF / Ausfüllen im Menü „⋯ Mehr“; ab 601 px Symbol + Text. */}
+      <AktionsLeiste className="library-aktionen" aktionen={[
+        ...(onTeilen && !item.protectedHealth ? [{ id: "teilen", text: laeuft === "teilen" ? "Teilen …" : "Teilen", symbol: <Share2 size={16} aria-hidden="true"/>, art: "symbol" as const, disabled: !!laeuft, onClick: () => einmal("teilen", onTeilen), data: { "data-dokument-teilen": "" } }] : []),
+        ...(onDrucken && !item.protectedHealth ? [{ id: "drucken", text: laeuft === "drucken" ? "Wird geöffnet …" : "Drucken", symbol: <Printer size={16} aria-hidden="true"/>, art: "symbol" as const, disabled: !!laeuft, onClick: () => einmal("drucken", onDrucken), data: { "data-dokument-drucken": "" } }] : []),
+        ...(fill?.fuellbar && onWfpdf && !item.sensitive ? [{ id: "wfpdf", text: "In Workflow PDF öffnen", symbol: <FileText size={16} aria-hidden="true"/>, art: "mehr" as const, onClick: onWfpdf, data: { "data-wfpdf-oeffnen": "" } }] : []),
+        ...(fill?.fuellbar && onFill ? [{ id: "ausfuellen", text: "Ausfüllen", symbol: <PenLine size={16} aria-hidden="true"/>, art: "mehr" as const, onClick: onFill, data: { "data-af-oeffnen": "" } }] : []),
+        ...(onPro ? [{ id: "pro", text: laeuft === "pro" ? "Original wird geprüft abgelegt …" : "In Pro-Tresor übernehmen", art: "mehr" as const, disabled: !!laeuft, onClick: () => einmal("pro", onPro), data: { "data-pro-uebernehmen": "" } }] : []),
+        ...(onUebergabe && !item.sensitive ? [{ id: "uebergabe", text: "An Pro-App geben …", art: "mehr" as const, onClick: () => setUebergabeOffen(true), data: { "data-pro-weitergeben-start": "" } }] : []),
+      ]} zusatz={fill?.marke ? <span className={`badge af-marke af-marke-${fill.stand}`} data-af-marke>{fill.marke}</span> : undefined}/>
+      {uebergabeOffen && onUebergabe && <ProUebergabeKnopf onSenden={onUebergabe} startOffen onZu={() => setUebergabeOffen(false)}/>}
       {item.references.length > 0 && <div className="library-reference-list" aria-label="Verknüpfte Datensätze">{item.references.slice(0, 4).map((reference) => <button key={`${reference.type}-${reference.id}`} onClick={() => onReference(reference)}><span>{recordTypeDefinitions[reference.type].label}</span><strong>{reference.label}</strong></button>)}</div>}
     </div>
     <button className="library-card-open" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight/></button>
@@ -4646,17 +4658,7 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
   return <p className="queue-herkunft" data-dokument-herkunft={id}>{herkunftSatz(mail)}{mail.betreff ? ` · „${mail.betreff}“` : ""}{rueckwegMoeglich(mail) && postfachDa() && <> · <button type="button" className="text-link" onClick={() => mailOeffnen(mail)} data-dokument-mail-oeffnen={id}>Mail öffnen ›</button></>}</p>;
 }
 
-/** S3: „Drucken“ an der Unterlage – öffnet den Druckdialog des Systems; gedruckt wird erst dort nach deiner Bestätigung. */
-function DruckKnopf({ onDrucken }: { onDrucken: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return <button type="button" className="button secondary compact-button" disabled={busy} data-dokument-drucken onClick={() => { setBusy(true); void onDrucken().finally(() => setBusy(false)); }}><Printer size={15}/> {busy ? "Wird geöffnet …" : "Drucken"}</button>;
-}
 
-/** Stufe H: „Teilen“ an der Unterlage – gibt die Datei an eine andere App (Android-Teilen-Fenster, Web Share, sonst Download). */
-function TeilenKnopf({ onTeilen }: { onTeilen: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return <button type="button" className="button secondary compact-button" disabled={busy} data-dokument-teilen onClick={() => { setBusy(true); void onTeilen().finally(() => setBusy(false)); }}><Share2 size={15}/> {busy ? "Teilen …" : "Teilen"}</button>;
-}
 
 /** Kompakte Zeile der Bibliothek (2.28.39, Punkt 7): Datum · Titel · Bereich; Karten bleiben wählbar. */
 function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer }: { item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
@@ -4840,7 +4842,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Kalender und Vorgänge."/>
     <section className="library-toolbar card library-such-kasten" data-bibliothek-suche>
-      <div className="library-such-oben"><div className="library-suche-block"><div className="library-such-titel"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><InfoPopover label="Dokumente durchsuchen erklären" text={SUCHE_HILFE.dokumente}/></div><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => setQuery(value)} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()} data-bibliothek-alle><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></div>
+      <div className="library-such-oben"><div className="library-suche-block"><div className="library-such-titel"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><InfoPopover label="Dokumente durchsuchen erklären" text={SUCHE_HILFE.dokumente}/></div><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => setQuery(value)} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" kurz={["Titel, Person, Aktenzeichen …", "Suchen …"]} ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()} data-bibliothek-alle><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></div>
       <div className="library-such-leiste"><label className="library-sortierung"><span>Sortierung</span><select value={sort} onChange={(event) => setSort(event.target.value as DocumentLibrarySort)} data-bibliothek-sortierung><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="title">Titel A–Z</option><option value="area">Bereich</option><option value="updated">Zuletzt bearbeitet</option><option value="year">Nach Jahr</option></select></label>
         <button type="button" className="library-filter-knopf" aria-expanded={filterAuf} onClick={() => setFilterAuf(!filterAuf)} data-bibliothek-filter-knopf>Filter {filterAuf ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</button>{filterAnzahl > 0 && <small className="library-filter-zahl">{filterAnzahl} Filter aktiv</small>}</div>
       {filterAuf && <div className="library-filter-grid" data-bibliothek-filter><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Jahr</span><select value={jahr} onChange={(event) => setJahr(event.target.value)} data-bibliothek-jahr><option value="">Alle Jahre</option>{jahr && !jahre.includes(jahr) && <option value={jahr}>{jahr}</option>}{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label></div>}
