@@ -112,12 +112,14 @@ try {
     const text = await page.evaluate(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("Korrektur-Probe"); let t = ""; for await (const [, h] of d.entries()) { const b = new Uint8Array(await (await h.getFile()).arrayBuffer()); const doc = await window.pdfjsLib.getDocument({ data: b }).promise; for (let i = 1; i <= doc.numPages; i++) t += (await (await doc.getPage(i)).getTextContent()).items.map((x) => x.str).join(" "); } return t; });
     return soll(/Quittenmus/.test(text), text.slice(0, 200)) && "Quittenmus in der Textschicht";
   });
+  let schiefDatei;
   await step("Schief gescanntes Blatt (2,5°): Markierungen sitzen oben wie unten auf ihrem Wort (±2 px)", async () => {
     if (await page.locator("[data-stapel-pruefen]").count()) await page.click("[data-stapel-fertig], [data-stapel-schliessen]");
     await page.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
     if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
     await page.click("[data-stapel-pruefen-start]");
-    await page.setInputFiles("[data-stapel-datei]", [{ name: "Scan schief.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scanPdfSchief(page, stapel([5]).seiten), "base64") }]);
+    schiefDatei = [{ name: "Scan schief.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scanPdfSchief(page, stapel([5]).seiten), "base64") }];
+    await page.setInputFiles("[data-stapel-datei]", schiefDatei);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });
     const stand = await page.evaluate(() => globalThis.__lesekern?.stand?.() ?? globalThis.__lesekern ?? null).catch(() => null);
@@ -127,6 +129,23 @@ try {
     const unten = await lage();
     soll(oben.geprueft >= 2 && oben.gut / oben.geprueft >= 0.85 && unten.gut / Math.max(1, unten.geprueft) >= 0.85, { oben, unten, stand: JSON.stringify(stand)?.slice(0, 200) });
     return `oben ${oben.gut}/${oben.geprueft} · unten ${unten.gut}/${unten.geprueft}`;
+  });
+  await step("Gemerkte Seiten von 2.28.112 (ohne Wort-Box) werden neu gelesen – danach sitzt die Markierung am Wort", async () => {
+    const db = (fn) => page.evaluate(fn);
+    const alt = await db(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapelLesen1"); r.onsuccess = () => { const t = r.result.transaction("seiten", "readwrite"), f = t.objectStore("seiten"); let n = 0;
+      f.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; const v = c.value; if (v.zeilen?.some((z) => z.unsicher?.length)) { delete v.wb; v.zeilen.forEach((z) => z.unsicher?.forEach((u) => delete u.b)); c.update(v); n++; } c.continue(); };
+      t.oncomplete = () => { r.result.close(); ok(n); }; }; }));
+    await page.reload({ waitUntil: "networkidle" }); await ready(page);
+    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.click("[data-stapel-pruefen-start]"); await page.setInputFiles("[data-stapel-datei]", schiefDatei);
+    await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]'); await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });
+    const neu = await db(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapelLesen1"); r.onsuccess = () => { const out = { mit: 0, ohne: 0 }; const t = r.result.transaction("seiten"), f = t.objectStore("seiten");
+      f.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; for (const z of c.value.zeilen || []) for (const u of z.unsicher || []) u.b ? out.mit++ : out.ohne++; c.continue(); };
+      t.oncomplete = () => { r.result.close(); ok(out); }; }; }));
+    await page.locator("[data-leser-unsicher]").first().scrollIntoViewIfNeeded(); await fertigGezeichnet();
+    const l = await lage();
+    soll(alt >= 1 && neu.ohne === 0 && neu.mit > 0 && l.gut / Math.max(1, l.geprueft) >= 0.85, { alt, neu, l });
+    return `${alt} alte Seite(n) neu gelesen · ${neu.mit} Wörter mit Box · Lage ${l.gut}/${l.geprueft}`;
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
