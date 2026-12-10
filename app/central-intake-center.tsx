@@ -182,11 +182,13 @@ export function CentralIntakeCenter({
   };
 
   return <>
-    <section className="page-title central-intake-title">
-      <div className="page-title-icon"><Upload/></div>
-      <span className="page-title-copy"><span className="eyebrow dark">Gemeinsame Verarbeitung</span><h1>Eingang</h1><p>Neue Unterlagen einfach hineinziehen, prüfen, verstehen und kontrolliert der Familienakte zuordnen.</p></span>
+    {/* Klaus 10.12.2026 (Foto Handy): der alte Kopf (Symbol, Überzeile, großer Titel, Absatz, „alle“) nahm die halbe Handyhöhe.
+        Jetzt wie die übrigen Seiten: eine Zeile, Erklärung hinter ⓘ. */}
+    <header className="page-title kopf-flach central-intake-title" data-eingang-kopf>
+      <div><Upload/></div>
+      <h1><span className="kopf-text">Eingang</span><span className="kopf-frage"><InfoPopover label="Eingang erklären" text="Neue Unterlagen einfach hineinziehen, prüfen, verstehen und kontrolliert der Familienakte zuordnen."/></span></h1>
       <span className="page-title-rechts"><KlappLeiste seite="eingang" vorgabeZu={EINGANG_ZU}/></span>
-    </section>
+    </header>
 
     {angefangen.length > 0 && onWeitermachen && <section className="card angefangene-stapel" aria-labelledby="angefangen-titel" data-angefangene-stapel={angefangen.length}>
       <div className="card-heading"><span className="ui-heading-help"><h2 id="angefangen-titel">Angefangene Stapel</h2><InfoPopover label="Angefangene Stapel erklären" text="Mit „Später weitermachen“ in „Stapel prüfen“ gemerkt – auch nach einem Neustart. „Weitermachen“ öffnet den Stapel dort, wo du aufgehört hast. „Verwerfen“ löscht nur den gemerkten Stand; Briefe, die schon im Eingang stehen, bleiben."/></span></div>
@@ -198,7 +200,7 @@ export function CentralIntakeCenter({
     </section>}
 
     <section className="card central-intake" data-klapp="neu" aria-labelledby="central-intake-drop-title">
-      <div className="card-heading"><div><span className="ui-heading-help"><h2 id="central-intake-drop-title">Neue Unterlagen erfassen</h2><InfoPopover label="Neue Unterlagen erfassen erklären" text={UI_HELP["Neue Unterlagen erfassen"]}/></span></div><button className="text-link" onClick={() => onGo("help")}>Hilfe <ChevronRight size={16}/></button></div>
+      <div className="card-heading"><div><span className="ui-heading-help"><h2 id="central-intake-drop-title">Neue Unterlagen erfassen</h2><InfoPopover label="Neue Unterlagen erfassen erklären" text={UI_HELP["Neue Unterlagen erfassen"]}/></span></div><button className="text-link eingang-hilfe-link" onClick={() => onGo("help")}>Hilfe <ChevronRight size={16}/></button></div>
       <input ref={inputRef} className="sr-only" type="file" multiple onChange={(event) => { add(event.target.files, "file-picker"); event.currentTarget.value = ""; }}/>
       <input ref={cameraRef} className="sr-only" type="file" accept="image/*" capture="environment" multiple onChange={(event) => { const files = event.target.files ? Array.from(event.target.files) : []; if (files.length) onStartDocumentScan(files); event.currentTarget.value = ""; }}/>
       <div className={`central-drop ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); add(event.dataTransfer.files, "drag-drop"); }}>

@@ -35,9 +35,22 @@ try {
       soll(m.n >= 5 && spanne(m.breiten) <= 1 && spanne(m.hoehen) <= 1, m);
       soll(!m.ueber.length && m.schrift >= 11 && !m.seitlich && !m.satz && !m.altStapel, m);
       if (w === 360) soll(m.flaeche / h <= 0.30, `Fläche ${Math.round(m.flaeche)} px = ${Math.round(m.flaeche / h * 100)} %`);
-      if (w === 360 || w === 2000 || w === 1280) { await p.locator("[data-eingang-kacheln]").evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(200); await p.screenshot({ path: `docs/vorschau/eingang-kacheln/eingang-${w}.png` }); }
+      // Klaus 10.12. (Foto Handy): was man braucht, muss ohne Scrollen im Bild stehen – die Kacheln ganz im ersten Bildschirm.
+      let unten = 0;
+      if (w === 360) {
+        await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
+        unten = await p.evaluate(() => Math.round(document.querySelector("[data-eingang-kacheln]").getBoundingClientRect().bottom));
+        soll(unten <= h, `Kacheln enden bei ${unten} px – erst nach Scrollen sichtbar`);
+        // Gegenprobe: alter Kopf/Ziehfeld (190 px Ziehfeld, Hilfe-Zeile, Überzeile + Absatz) → Kacheln unter der Kante
+        const vorher = await p.evaluate(() => { const st = document.createElement("style"); st.id = "gegenprobe-alt"; st.textContent = ".central-drop{min-height:190px!important;flex-direction:column!important;padding:20px 14px!important;border:2px dashed #86a9be!important}.central-drop>svg,.central-drop>strong,.central-drop>span{display:revert!important}.central-intake .eingang-hilfe-link{display:inline-flex!important}.central-intake-title{min-height:330px}"; document.head.append(st); window.scrollTo(0, 0); return Math.round(document.querySelector("[data-eingang-kacheln]").getBoundingClientRect().bottom); });
+        await p.evaluate(() => document.getElementById("gegenprobe-alt").remove());
+        soll(vorher > h, `Gegenprobe: alter Stand endet bei ${vorher} px`);
+        unten = `${unten} px (alter Stand ${vorher} px, rot)`;
+      }
+      // Foto wie am Gerät: oben auf der Seite, ohne Scrollen (Klaus' Blick).
+      await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200); await p.screenshot({ path: `docs/vorschau/eingang-kacheln/eingang-${w}.png` });
       await ctx.close();
-      return `${m.n} Kacheln ${m.breiten[0]}×${m.hoehen[0]} px, Schrift ${m.schrift} px, Fläche ${Math.round(m.flaeche)} px (${Math.round(m.flaeche / h * 100)} %) – ${m.texte.join(" | ")}`;
+      return `${m.n} Kacheln ${m.breiten[0]}×${m.hoehen[0]} px, Schrift ${m.schrift} px, Fläche ${Math.round(m.flaeche)} px (${Math.round(m.flaeche / h * 100)} %)${unten ? `, Kacheln enden bei ${unten}` : ""} – ${m.texte.join(" | ")}`;
     });
   }
   await step("Gegenprobe altes CSS (360 px): Kacheln untereinander, Fläche über 30 %", async () => {
@@ -69,6 +82,8 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, locale: "de-DE" });
   const page = await ctx.newPage(); page.setDefaultTimeout(20000);
   const errors = collectErrors(page);
+  // Der Datei-Organizer ist ein Vollbild-Werkzeug (Klaus 10.12.): erst „‹ Akte“, dann zum Fuß der Akte.
+  const zuAkte = async () => { const z = page.locator("[data-organizer-zurueck]"); if (await z.count()) { await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 }); } };
   await page.goto(new URL("manifest.webmanifest", app.base).href);
   await page.evaluate(() => new Promise((ok, nein) => {
     const r = indexedDB.open("FamilienakteStapel1", 3);
@@ -102,18 +117,19 @@ try {
   });
   await vaultFixture(page);
   await step("Kachel „Datei-Organizer / Stapel prüfen“ öffnet den Organizer", async () => {
-    await footer(page, "Eingang");
+    await zuAkte(); await footer(page, "Eingang");
     await page.locator('[data-kachel="organizer"]').click();
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 });
     return "Organizer offen";
   });
   await step("Ablegen › Fotografieren › Mehrere Seiten: gerade gezogen (ein benannter Balken), dann im Organizer", async () => {
-    await footer(page, "Eingang");
+    await zuAkte(); await footer(page, "Eingang");
     const bild = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#333"; g.fillRect(0, 0, 900, 1200); g.fillStyle = "#fafafa"; g.fillRect(120, 140, 660, 920); g.fillStyle = "#222"; for (let i = 0; i < 14; i++) g.fillRect(170, 200 + i * 55, 420, 9); return Array.from(new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, "image/png"))).arrayBuffer())); });
+    const bild2 = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#3a3a3a"; g.fillRect(0, 0, 900, 1200); g.fillStyle = "#fdfdfd"; g.fillRect(140, 160, 620, 880); g.fillStyle = "#111"; g.font = "40px sans-serif"; g.fillText("Zweite Seite", 200, 300); const b = await new Promise((ok) => c.toBlob(ok, "image/png")); return [...new Uint8Array(await b.arrayBuffer())]; });
     await page.evaluate(() => { window.__balken = []; new MutationObserver(() => { for (const b of document.querySelectorAll("[data-hintergrund-vorgang]")) window.__balken.push(b.getAttribute("aria-label")); }).observe(document.body, { subtree: true, childList: true, attributes: true }); });
     await page.locator("[data-ablegen-knopf]").first().click();
     await page.locator('[data-ablegen="foto"]').click();
-    await page.locator('[data-ablegen-eingabe="stapel"]').setInputFiles([{ name: "Seite-1.png", mimeType: "image/png", buffer: Buffer.from(bild) }, { name: "Seite-2.png", mimeType: "image/png", buffer: Buffer.from(bild) }]);
+    await page.locator('[data-ablegen-eingabe="stapel"]').setInputFiles([{ name: "Seite-1.png", mimeType: "image/png", buffer: Buffer.from(bild) }, { name: "Seite-2.png", mimeType: "image/png", buffer: Buffer.from(bild2) }]);
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 120000 });
     const f = page.frameLocator("[data-organizer-rahmen]");
     await f.locator("[data-ordner-pfad]").waitFor({ timeout: 60000 });
@@ -124,7 +140,53 @@ try {
     const text = (await f.locator("[data-ablage]").innerText()).replace(/\s+/g, " ");
     return `Balken: ${balken.join(", ")} · Organizer: ${text.slice(0, 80)}`;
   });
-  await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")) && "keine"; });
+  // Klaus 10.12. (HS2): das Original-Foto geht mit – im Organizer nur das PDF, das Original hängt als Begleitdatei daran.
+  const eingangOriginale = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction(["eingang", "eingang-dateien"]); const e = t.objectStore("eingang").getAll(), d = t.objectStore("eingang-dateien").getAll(); t.oncomplete = () => { r.result.close(); const orig = new Map(d.result.map((x) => [x.id, x.scan?.originals?.length || 0])); ok(e.result.filter((x) => /^Seite-\d/.test(x.file?.name || "")).map((x) => ({ id: x.id, name: x.file.name, status: x.status, originale: orig.get(x.id) || 0 }))); }; }; }));
+  const uebergeben = async () => {
+    const f = page.frameLocator("[data-organizer-rahmen]");
+    await f.locator('[data-nav="akte"]').click({ timeout: 20000 }).catch(async () => { throw new Error("nav: " + JSON.stringify(await page.evaluate(() => [...(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelectorAll("[data-nav]") || [])].map((n) => n.getAttribute("data-nav") + (n.offsetParent ? "" : "(unsichtbar)"))))); });
+    const k = f.locator("[data-uebergeben]");
+    await k.waitFor({ timeout: 20000 }).catch(async () => { throw new Error("kein Übergeben-Knopf: " + (await page.evaluate(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("main")?.innerText?.slice(0, 400)))); });
+    await page.waitForFunction(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-uebergeben]")?.disabled === false, null, { timeout: 60000 }).catch(async () => { throw new Error("Übergeben gesperrt: " + (await page.evaluate(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("main")?.innerText?.slice(0, 400)))); });
+    await k.click();
+  };
+  await step("Organizer → übergeben → Eingang: das gerade PDF trägt sein Original-Foto als Begleitdatei (kein eigener Eintrag)", async () => {
+    await uebergeben();
+    let w = []; for (let i = 0; i < 60 && w.length < 2; i++) { w = await eingangOriginale(); if (w.length < 2) await page.waitForTimeout(500); }
+    soll(w.length === 2 && w.every((x) => x.originale === 1) && !w.some((x) => /\.png$/i.test(x.name)), w);
+    return w.map((x) => `${x.name}: ${x.originale} Original`).join(", ");
+  });
+  await step("Ablegen: PDF und Original-Foto liegen zusammen in der Akte", async () => {
+    await zuAkte(); await footer(page, "Eingang");
+    const w = await eingangOriginale();
+    const docs = await page.evaluate(async (ids) => {
+      const f = window.__vaultFixture, h = await f.browserVault();
+      // derselbe Speicherweg wie „Ablegen“ im Eingang: saveLocalDocument mit den Scan-Originalen der Eingangsdatei
+      const r = indexedDB.open("FamilienakteStapel1"); const db = await new Promise((ok) => { r.onsuccess = () => ok(r.result); });
+      const dateien = await new Promise((ok) => { const t = db.transaction("eingang-dateien"); const q = t.objectStore("eingang-dateien").getAll(); t.oncomplete = () => ok(q.result); }); db.close();
+      const aus = [];
+      for (const id of ids) { const d = dateien.find((x) => x.id === id); const pdf = new File([d.file.blob || d.file], d.file.name || "Seite.pdf", { type: "application/pdf" }); const originals = (d.scan?.originals || []).map((o) => new File([o.blob], o.name, { type: o.typ })); const doc = await f.saveLocalDocument(h, pdf, { category: "Sonstiges", documentDate: null, notes: null, scanPageCount: originals.length || 1, scanOriginals: originals }); aus.push({ name: doc.originalName, originale: doc.scanOriginalCount || 0 }); }
+      return aus;
+    }, w.map((x) => x.id));
+    soll(docs.length === 2 && docs.every((d) => d.originale === 1), docs);
+    return docs.map((d) => `${d.name}: ${d.originale} Original in der Akte`).join(", ");
+  });
+  await step("Gegenprobe ohne Begleitdatei: das Original fehlt (rot wie erwartet)", async () => {
+    await zuAkte(); await footer(page, "Eingang");
+    const bild = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#444"; g.fillRect(0, 0, 900, 1200); g.fillStyle = "#fafafa"; g.fillRect(100, 120, 700, 960); g.fillStyle = "#222"; for (let i = 0; i < 12; i++) g.fillRect(150, 200 + i * 60, 450, 9); return Array.from(new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, "image/png"))).arrayBuffer())); });
+    await page.locator("[data-ablegen-knopf]").first().click();
+    await page.locator('[data-ablegen="foto"]').click();
+    await page.locator('[data-ablegen-eingabe="stapel"]').setInputFiles([{ name: "Seite-3.png", mimeType: "image/png", buffer: Buffer.from(bild) }]);
+    await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 120000 });
+    await page.waitForFunction(() => / 1 Dateien/.test(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-ablage]")?.textContent || ""), null, { timeout: 60000 }).catch(async () => { await page.screenshot({ path: "/tmp/claude-0/s/450037309119/scratchpad/gegenprobe.png" }); throw new Error("Organizer: " + (await page.evaluate(() => (document.querySelector("[data-organizer-rahmen]")?.contentDocument?.body?.innerText || "–").slice(0, 900)))); });
+    await page.evaluate(() => new Promise((ok) => { const r = indexedDB.deleteDatabase("FamilienakteOrganizerBegleit1"); r.onsuccess = r.onerror = r.onblocked = () => ok(); }));
+    await uebergeben();
+    let w = []; for (let i = 0; i < 60 && !w.some((x) => /^Seite-3/.test(x.name)); i++) { w = await eingangOriginale(); await page.waitForTimeout(500); }
+    const drei = w.find((x) => /^Seite-3/.test(x.name));
+    soll(drei && drei.originale === 0, w);
+    return `${drei.name}: ohne Begleitdatei 0 Originale`;
+  });
+  await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource|Estimating resolution/.test(x)); return soll(!e.length, e.join(" | ")) && "keine"; });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }
 process.exit(summary("Eingang-Kacheln (B5)"));

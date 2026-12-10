@@ -104,7 +104,6 @@ import {
   Users, X, HardDrive, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
   Copy, ExternalLink, ListTree, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, 
   PenLine, CalendarDays, BellPlus, Check, Pencil, Share2, Trash2, Settings, RotateCcw, EyeOff,
-  FolderOpen,
 } from "lucide-react";
 import { eigeneWahl, eigeneWahlMerken, mitEigenen, EIGENE_WAHL_EREIGNIS } from "./eigene-wahl";
 import { DictationButton, InfoPopover, InfoZeile, SuchFeld, VoiceInput, VoiceTextarea } from "./ui-controls";
@@ -121,7 +120,7 @@ import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-te
 import { erinnerungZuEintragOeffnen, NotizFensterHost, NotizKnopf } from "./notiz-knopf";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
-import { stapelZuschneiden, parklisteUebernehmen } from "./stapel-organizer";
+import { stapelZuschneiden, parklisteUebernehmen, begleitAnhaengen } from "./stapel-organizer";
 import { akteKi } from "./akte-ki";
 import type { KiStueck, KiUebernahme } from "./ki-mehrere";
 import { STAPEL_BEREIT, STAPEL_PRUEFEN_OEFFNEN, hintergrundHoeren, hintergrundStand } from "./stapel-hintergrund";
@@ -985,6 +984,9 @@ function HealthPortalContent() {
   useEffect(() => { const h = () => setParkZahl((z) => z + 1); window.addEventListener("familienakte:parkliste", h); return () => window.removeEventListener("familienakte:parkliste", h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // „Stapel scannen“ gibt es nicht mehr: ein alter Link (Lesezeichen, Hilfe) landet im Datei-Organizer.
   useEffect(() => { if (active === "stapel") go("organizer"); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // „‹ Akte“ im Datei-Organizer (Vollbild-Werkzeug) führt zur Seite, von der man kam – nicht einen Schritt im Verlauf zurück (der kann wieder der Organizer sein).
+  const vorOrganizer = useRef<SectionId>("inbox");
+  useEffect(() => { if (active !== "organizer" && active !== "stapel") vorOrganizer.current = active; }, [active]);
   const openLocalUpload = () => { window.dispatchEvent(new Event(ABLEGEN_OEFFNEN)); };
   // Knopf „Ablegen“ im Kopf (2.28.39): Fotos, Dateien oder ein ganzer Ordner gehen in den Eingang zur Prüfung.
   const ablegenAusKopf = (files: File[], quelle: DocumentIntakeSource, wahl: "foto" | "dateien" | "ordner") => {
@@ -2441,8 +2443,8 @@ function HealthPortalContent() {
             was übernommen ist, steht in der Bibliothek; einen Online-Speicher gibt es nicht mehr. Statt dessen eine Zeile dorthin. */}
           <p className="eingang-zur-bibliothek" data-eingang-bibliothek><button type="button" className="text-link" onClick={() => openDocumentLibrary()}><Archive size={16}/> <span><strong data-eingang-bibliothek-zahl>{cockpitDocuments(documents, localDocuments).length}</strong> Unterlage{cockpitDocuments(documents, localDocuments).length === 1 ? "" : "n"} in der Akte – zur Bibliothek</span> <ChevronRight size={16}/></button></p></>} 
         {!query && active === "organizer" && demoActive() && <p>Der Datei-Organizer hat einen eigenen Speicher. Bitte die Demo verlassen, um ihn zu verwenden.</p>}
-        {!query && active === "organizer" && !demoActive() && <Suspense fallback={null}><OrganizerSeite dateien={organizerDateien} onDateienGenommen={() => setOrganizerDateien(null)} kopf={<PageTitle icon={<FolderOpen/>} title="Datei-Organizer" text="Ganzen Ordner einlesen, sortieren, Stapel trennen. „An die Familienakte übergeben“ legt alles in den Eingang; was du im Organizer bestätigt hast, wird dort abgelegt."/>}
-          onUebergabe={async ({ dateien, index }) => { if (!vaultHandle) { setNotice({ kind: "error", text: "Zuerst den Tresor öffnen – dann übergeben." }); return false; } const ok = await queueCentralIntakeFiles(index ? [...dateien, index] : dateien, "file-picker"); if (ok) setNotice({ kind: "success", text: `${dateien.length} ${dateien.length === 1 ? "Datei" : "Dateien"} aus dem Datei-Organizer im Eingang.` }); return ok; }}/></Suspense>}
+        {!query && active === "organizer" && !demoActive() && <Suspense fallback={null}><OrganizerSeite dateien={organizerDateien} onDateienGenommen={() => setOrganizerDateien(null)} onZurueck={() => go(vorOrganizer.current)}
+          onUebergabe={async ({ dateien, index }) => { if (!vaultHandle) { setNotice({ kind: "error", text: "Zuerst den Tresor öffnen – dann übergeben." }); return false; } const mitOriginal = await begleitAnhaengen(dateien); const ok = await queueCentralIntakeFiles(index ? [...mitOriginal, index] : mitOriginal, "file-picker"); if (ok) setNotice({ kind: "success", text: `${dateien.length} ${dateien.length === 1 ? "Datei" : "Dateien"} aus dem Datei-Organizer im Eingang.` }); return ok; }}/></Suspense>}
         {!query && active === "workflowpdf" && demoActive() && <p>Workflow PDF hat eine eigene Bibliothek. Bitte die Demo verlassen, um sie zu verwenden.</p>}
         {!query && active === "workflowpdf" && !demoActive() && <Suspense fallback={null}><WorkflowPdfSeite key={wfpdfStart} scan={wfpdfScan} oeffnen={wfpdfOeffnen} bindung={wfpdfSitzung?.quelle} onZurueck={() => { const sitzung = wfpdfSitzung; setWfpdfSitzung(null); setWfpdfOeffnen(null); if (sitzung) go(sitzung.zurueck, sitzung.zurueckZiel || sitzung.quelle.dokumentId); }} onAblegen={ausWorkflowPdf} onGeoeffnet={() => { setWfpdfOeffnen(null); setWfpdfScan(false); }} kopf={<PageTitle icon={<FileText/>} title="Workflow PDF" extra={scanRueckweg && !wfpdfSitzung ? <button type="button" className="button secondary compact-button" onClick={() => go(scanRueckweg)} data-scan-zurueck><ArrowLeft size={15}/> Zurück: {scanRueckweg === "overview" ? "Startseite" : sectionLabels[scanRueckweg] || "Eingang"}</button> : undefined} text={scanRueckweg && !wfpdfSitzung ? "Dokument fotografieren: Seiten aufnehmen und „PDF erstellen“ tippen – danach öffnet sich die Prüfung für die Akte. Zurück führt ohne Scan an die Stelle, von der du kamst." : wfpdfSitzung ? "PDF bearbeiten und an dieselbe Stelle in der Akte zurückspeichern. Keine dauerhafte Zweitablage im PDF-Raum." : "Das ganze Werkzeug von Workflow PDF in der Familienakte: scannen, zuschneiden, Felder erkennen und setzen, ausfüllen, Prüfbericht, PDF ausgeben. Eigene Bibliothek, getrennt von der Workflow-PDF-App; nichts geht ins Netz, bis du es selbst wählst."}/>}/></Suspense>}
         {!query && active === "netz" && <Suspense fallback={null}><NetzSeite vaultHandle={vaultHandle} kopf={<PageTitle icon={<Network/>} title="Netz (Mycel)" text="Zeigt dieses Gerät auf Wunsch mit einer Visitenkarte im offenen Netz der SBKIM-Apps. Es gleicht keine Daten zwischen deinen Geräten ab. Beim Öffnen der Akte geht nichts ins Netz."/>}/></Suspense>}

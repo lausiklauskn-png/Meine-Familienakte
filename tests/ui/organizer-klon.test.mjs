@@ -36,8 +36,10 @@ try {
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   const zumOrganizer = async () => {
-    await page.locator("[data-ablegen-knopf]").click();
-    await page.locator('[data-ablegen="organizer"]').click();
+    if (!(await page.locator("[data-organizer-seite]").count())) {
+      await page.locator("[data-ablegen-knopf]").click();
+      await page.locator('[data-ablegen="organizer"]').click();
+    }
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 });
     const f = page.frameLocator("[data-organizer-rahmen]");
     await f.locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
@@ -49,6 +51,32 @@ try {
     const fr = await zumOrganizer();
     return soll(!!fr, "Rahmen fehlt") && "Klon geladen";
   });
+  // Klaus 10.12.2026: Werkzeug im Vollbild wie in der Privaten Akte – oben nur „Datei-Organizer · ‹ Akte“, nichts von der Akte darüber.
+  const vollbild = () => page.evaluate(() => {
+    const r = document.querySelector("[data-organizer-rahmen]").getBoundingClientRect(), kopf = document.querySelector("[data-organizer-kopf]")?.getBoundingClientRect();
+    const oben = document.elementFromPoint(innerWidth / 2, Math.max(2, (kopf?.bottom || 40) - 4));
+    const menueSichtbar = [...document.querySelectorAll(".main-navigation, .site-header, [data-pfad], .global-search")].some((el) => { const b = el.getBoundingClientRect(); if (!b.width || !b.height) return false; const t = document.elementFromPoint(Math.min(innerWidth - 2, b.left + b.width / 2), Math.min(innerHeight - 2, Math.max(1, b.top + b.height / 2))); return !!t && el.contains(t); });
+    return { top: Math.round(r.top), hoehe: Math.round(r.height), fenster: innerHeight, kopfHoehe: Math.round(kopf?.height || 0), obenImKopf: !!oben?.closest("[data-organizer-kopf]"), menueSichtbar };
+  });
+  await step("Vollbild-Werkzeug: oben nur eine flache Zeile „Datei-Organizer · ‹ Akte“, Organizer füllt den Rest (1280 und 360 px)", async () => {
+    const aus = [];
+    for (const [w, h] of [[1280, 800], [360, 740]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300);
+      const v = await vollbild();
+      soll(v.kopfHoehe <= 48 && v.top <= 52 && v.hoehe >= v.fenster - 52 && v.obenImKopf && !v.menueSichtbar, { w, ...v });
+      await page.screenshot({ path: `docs/vorschau/organizer-in-akte/organizer-vollbild-${w}.png` });
+      aus.push(`${w}px: Zeile ${v.kopfHoehe}px, Organizer ${v.hoehe} von ${v.fenster}px`);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    return aus.join(" · ");
+  });
+  await step("„‹ Akte“ führt zurück in die Familienakte, der Organizer ist zu", async () => {
+    await zumOrganizer();
+    await page.locator("[data-organizer-zurueck]").click();
+    await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 });
+    return soll(await page.locator(".site-header").first().isVisible(), "Akte nicht sichtbar") && "zurück in der Akte";
+  });
+  await step("Organizer wieder öffnen", async () => { const fr = await zumOrganizer(); return soll(!!fr, "Rahmen fehlt") && "wieder offen"; });
   await step("Eigener Speicher: FamilienakteOrganizer1 und fa_-Merker, nicht DateiOrganizer1; kein Service Worker", async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
     await fr.evaluate(() => localStorage.setItem("do-probe", "1"));
@@ -120,6 +148,11 @@ try {
   // Gegenproben in eigenem Fenster
   const ctx2 = await browser.newContext(DESKTOP);
   const p2 = await ctx2.newPage(); p2.setDefaultTimeout(20000);
+  await step("Gegenprobe alter Stand (Organizer als Seite unter Kopf, Menü, Suche, Pfad, Titel): rot", async () => {
+    const v = await page.evaluate(() => { const el = document.querySelector("[data-organizer-seite]"); el.classList.remove("pro-verbund-rahmen", "organizer-vollbild"); el.style.cssText = "position:static"; const kopf = document.querySelector("[data-organizer-kopf]"); kopf.style.display = "none"; const main = document.querySelector("main") || document.body; main.appendChild(el); el.scrollIntoView({ block: "start" }); return true; }).then(() => vollbild());
+    const rot = !(v.top <= 52 && v.hoehe >= v.fenster - 52 && v.obenImKopf);
+    return soll(rot, v) && `alter Stand: Organizer beginnt bei ${v.top}px, Höhe ${v.hoehe}px – rot`;
+  });
   await step("Gegenprobe ohne Merk-Aufrufe der Akte: kein „Zuletzt“", async () => {
     await p2.goto(app.base, { waitUntil: "networkidle" }); await ready(p2);
     await p2.evaluate(capStellen, false);
