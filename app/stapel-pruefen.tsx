@@ -8,7 +8,7 @@ import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { dateiDrucken } from "./drucken";
-import { briefVorschlag, stapelAbbrechen, stapelAlleRichtig, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
+import { briefVorschlag, leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
 import { lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
 import { KOPIE_HINWEIS, kopieOrdnerOeffnen, kopieOrdnerWaehlen, kopienSchreiben, kopieWahlLesen, kopieWahlSchreiben, type KopieWahl } from "./lesbare-kopie";
 import { hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
@@ -27,11 +27,6 @@ type Ergebnis = { docIds: Record<string, string>; fehler: string[]; termine: num
 
 const SCHRITTE = ["Wählen", "Trennen", "Einordnen", "Ablegen"] as const;
 const deutsch = (d: string | null | undefined) => { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}.${m[2]}.${m[1]}` : "–"; };
-/** Seitenverhältnis (Höhe ÷ Breite) aus dem Bildchen des Kerns – ohne es zu laden (JPEG-Kopf), sonst A4. */
-function bildVerhaeltnis(url: string): number {
-  try { const b = atob(url.slice(url.indexOf(",") + 1, url.indexOf(",") + 1 + 4000)); for (let i = 2; i < b.length - 9; i++) if (b.charCodeAt(i) === 0xff && (b.charCodeAt(i + 1) & 0xf0) === 0xc0 && b.charCodeAt(i + 1) !== 0xc4 && b.charCodeAt(i + 1) !== 0xc8 && b.charCodeAt(i + 1) !== 0xcc) { const h = (b.charCodeAt(i + 5) << 8) | b.charCodeAt(i + 6), w = (b.charCodeAt(i + 7) << 8) | b.charCodeAt(i + 8); if (w && h) return h / w; } } catch { /* A4 */ }
-  return 1.414;
-}
 const kopfCache = new Map<string, TeilVorschlag>();
 const istPdf = (f: Pick<File, "name" | "type">) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
 const erledigt = (i: CentralIntakeQueueItem) => i.status === "Übernommen" || i.status === "Nicht übernommen";
@@ -131,7 +126,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   // PDF-Leser: Seiten, Zeichnen nur sichtbarer Seiten, Kopf „Brief 3 von 12 · 2 unsicher · 3 Seiten weggelassen“
   const leser = useRef<LeserSteuerung | null>(null);
   const [korr, setKorr] = useState(0); // Korrekturen unsicherer Wörter ändern den Text in der Analyse
-  const leserSeiten = useMemo(() => (analyse?.seiten || []).map((s) => ({ verhaeltnis: bildVerhaeltnis(s.bild), miniatur: s.bild, zeilen: s.zeilen })), [analyse, korr]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leserSeiten = useMemo(() => analyse ? leserSeitenVon(analyse) : [], [analyse, korr]); // eslint-disable-line react-hooks/exhaustive-deps
   const onWort = useCallback((w: { seite: number; zeile: number; s: number; l: number }, neu: string | null) => { if (!analyse || !aktuelleDatei) return; void stapelKorrigieren(aktuelleDatei, analyse, w.seite, w.zeile, w.s, w.l, neu); setKorr((n) => n + 1); }, [analyse, aktuelleDatei]);
   const onAlleRichtig = useCallback(() => { if (!analyse || !aktuelleDatei) return; void stapelAlleRichtig(aktuelleDatei, analyse); setKorr((n) => n + 1); }, [analyse, aktuelleDatei]);
   const zeichne = useCallback((i: number, c: HTMLCanvasElement, breite: number, grad: number) => aktuelleDatei ? stapelSeiteZeichnen(aktuelleDatei, i, c, breite, grad) : Promise.resolve(), [aktuelleDatei]);

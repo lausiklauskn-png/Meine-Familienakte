@@ -1,0 +1,19 @@
+{
+  "version": "2.28.111",
+  "source": "880a9dd",
+  "recordedUtc": "2026-12-09T21:45:00Z",
+  "freigabe": "Klaus' Freigabe über die Hauptsitzung (09.12.2026: „Danach geht 2.28.111 ohne weitere Rückfrage raus“); hochgeladen von der Hauptsitzung, Nachweis eingetragen von Bausitzung L.",
+  "inhalt": "Bausitzung L #342/#345: Werkzeug „Stapel prüfen“ (Trennblatt mit QR-Code, Vorschlag ohne Trennblatt, Einordnen, Ablegen, Masse 30+ Briefe/100+ Seiten mit Fortsetzen), im Hintergrund vorbereiten mit Meldung „n Briefe bereit zum Prüfen“, Schritt Trennen als PDF-Leser (Suche, Sprung, Zoom, Drehen, Seiten weglassen), lesbare Kopie beim Ablegen, unsichere Wörter markieren und korrigieren. Nicht grundlegend (kein Fähnchen).",
+  "releases": [
+    { "tag": "android-v2.28.111", "run": 48406963474, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "windows-v2.28.111", "run": 48408030524, "updateServer": "server=ja", "ergebnis": "success" },
+    { "tag": "v2.28.111", "run": 48411753215, "zweck": "Pro-Marktplatz (Spezial-Bereich family-projekt.de / PWA Toolpoint holt hier)", "ergebnis": "success" },
+    { "pwa": "GitHub Pages", "run": 48406765215, "pruefung": "Lauf auf 880a9dd success; Pages-Adresse aus dem Behälter nicht von außen geprüft" }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.111.apk", "bytes": 84739805, "sha256": "5e73b352ace6ffdeb1f35dd61d225fa65935163aa674363810b63e8f7c365d5a", "quelle": "laut Hauptsitzung ohne Anmeldung geladen, gleich SHA256SUMS; version.json in der APK: 2.28.111 @ 880a9dd" },
+    { "name": "Familienakte-Windows-2.28.111-x64-setup.exe", "bytes": 97782224, "sha256": "847540724329621cd8626bb6811cad68da1f043e5ee4b64236cd2f4025cfc5b5", "quelle": "laut Hauptsitzung ohne Anmeldung geladen, gleich SHA256SUMS" }
+  ],
+  "ci": "PR #345 auf cc240f3 grün (pruefung nach einem Neustart – sprungweg hing –, android, windows, abgleich).",
+  "geraet": "nicht am Gerät geprüft"
+}

@@ -35,6 +35,7 @@ import type { PdfQuelle } from "../lib/pdf-bearbeitung";
 import type { SectionId, UploadedDocument } from "./portal-types";
 import { PrivateMeaningPanel } from "./private-meaning-panel";
 import { SpracherkennungKarte } from "./spracherkennung-karte";
+import { TexterkennungKarte } from "./texterkennung-karte";
 import { WegeKarte } from "./wege-karte";
 import { ProGeraetetransportPanel } from "./pro-geraetetransport-panel";
 import { fmtDate } from "./portal-format";
@@ -372,7 +373,7 @@ const topNavigation: Array<{
       // Versionshistorie nicht mehr im Menü – Neues der App steht in der Hilfe unter „Neu in der App“.
       ...(istExpertenModus() ? [{ id: "systemcheck" as const, label: "Systemprüfung", detail: "Lesende System- und Qualitätsprüfung starten" }] : []),
       { id: "security", label: "Tresor & Backup", detail: "Hier arbeitest du, dorthin wird gesichert" },
-      { id: "einstellungen", label: "Einstellungen", detail: "Spracherkennung, Bedeutungssuche, Maske, Pro-Apps" },
+      { id: "einstellungen", label: "Einstellungen", detail: "Spracherkennung, Texterkennung, Bedeutungssuche, Maske, Pro-Apps" },
     ] },
   ] },
 ];
@@ -4853,8 +4854,9 @@ function DruckerKarte() {
 /** Sicherung einfach (Klaus 04.12.2026): was nicht zum Sichern gehört, steht hier – Bedeutungssuche, Spracherkennung, KI-Modelle/Ablage,
  *  Profile für die Maske und unter „Pro-Apps“ Zusammenarbeit, Pro-Eingang, Gemerkter Ausgang, Zielbestätigung, Gerätetransport. */
 function Einstellungen({ aktenHandle, onMeaningOpen, onEingang, maskeProfileKarte = null, onGo }: { aktenHandle: FileSystemDirectoryHandle | null; onMeaningOpen: (section: SectionId, targetId?: string) => void; onEingang?: () => void; maskeProfileKarte?: ReactNode; onGo: GehMitZiel }) {
-  return <><PageTitle icon={<Settings/>} title="Einstellungen" text="Spracherkennung, Bedeutungssuche, Drucker, Maske und die Zusammenarbeit mit den Pro-Apps."/>
+  return <><PageTitle icon={<Settings/>} title="Einstellungen" text="Spracherkennung, Texterkennung, Bedeutungssuche, Drucker, Maske und die Zusammenarbeit mit den Pro-Apps."/>
     <SpracherkennungKarte/>
+    <TexterkennungKarte/>
     <PrivateMeaningPanel handle={aktenHandle} onOpen={onMeaningOpen}/>
     <DruckerKarte/>
     {maskeProfileKarte}

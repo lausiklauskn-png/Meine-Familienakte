@@ -136,6 +136,8 @@ try {
   check(vorschlag[0].startsWith("Technik") && vorschlag[1].startsWith("Technikunterlage") && vorschlag[2].startsWith("vertraulich") && vorschlag[3].startsWith("Gerät / Technik"), "Vorschlag: Lebensbereich, Dokumentenart, Datenschutz, Bereich", vorschlag.map((c) => c.split("\n")[0]).join(" · "));
   check((await page.locator(".intake-analysis-head").innerText()).includes("Quelle: Dateiauswahl"), "Dialog zeigt Quelle und Vertrauensgrad", (await page.locator(".intake-analysis-head").innerText()).replace(/\s+/g, " "));
   await step("Auswahl ändern: Datenschutz „besonders geschützt“ wählbar", async () => {
+    // erst wenn der Dialog fertig gelesen hat (sonst überschreibt der späte Vorschlag die Wahl; mit „Seiten putzen“ liest er länger)
+    await page.locator(".intake-modal").getByText("Text gelesen").first().waitFor({ timeout: 60000 }).catch(() => undefined);
     await page.locator("button[aria-label='Datenschutzstufe auswählen']").click();
     await page.locator(".intake-choice-options button", { hasText: "besonders geschützt" }).click();
     const dd = await page.locator(".intake-choice-card dd").nth(2).innerText();

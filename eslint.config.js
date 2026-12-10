@@ -6,7 +6,7 @@ import jsxA11y from "eslint-plugin-jsx-a11y";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["work/**", "dist/**", "dist-single/**", "dist-einzel/**", "node_modules/**", "public/vendor/**", "public/wfpdf/**", "public/sbkim/**", "public/apps/workflow-pdf/**", "public/apps/pb-mail/**", "public/discovery/**", "public/native/native-network.js", "public/native/pro-geraet.js", "public/native/installieren.js", "public/native/25_pseudonym.js", "lib/sprachkern/**", "android/**", "windows/**"] },
+  { ignores: ["work/**", "dist/**", "dist-single/**", "dist-einzel/**", "node_modules/**", "public/vendor/**", "public/wfpdf/**", "public/sbkim/**", "public/apps/workflow-pdf/**", "public/apps/pb-mail/**", "public/discovery/**", "public/lesekern/**", "public/native/native-network.js", "public/native/pro-geraet.js", "public/native/installieren.js", "public/native/25_pseudonym.js", "lib/sprachkern/**", "android/**", "windows/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
