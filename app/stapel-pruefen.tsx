@@ -23,10 +23,8 @@ import type { DocumentIntakeSource } from "../lib/document-intake";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import type { MaskeProfil } from "../lib/maske";
 import type { KiAblage } from "../lib/ki-sortieren-eingang";
-import type { BriefVorgabe, StapelKi } from "../stapel-werkzeug/anschluss";
-import { claudeTor } from "../lib/claude-tor";
-import type { Pseudonymisierer } from "../lib/ki-auftrag";
-import { stapelLernenLesen, stapelLernenSchreiben } from "./stapel-namen";
+import type { BriefVorgabe } from "../stapel-werkzeug/anschluss";
+import { akteKi } from "./akte-ki";
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
 
 export type StapelQuelle = WerkzeugQuelle & { source: DocumentIntakeSource };
@@ -60,28 +58,6 @@ type Props = {
   /** Frist aus „Mit KI bearbeiten“ nach dem Ablegen eintragen (mit Verknüpfung zur Unterlage) */
   fristAnlegen?: (docId: string, frist: { datum: string; was: string }) => Promise<void>;
 };
-
-/** „Mit KI bearbeiten“ in der Akte: dieselbe umkehrbare Maske wie KI-E-Mail und Copilot (claudeTor, Modul 25), direkt über den
- *  eigenen Claude-Schlüssel (claude-bote, Internetschalter gilt), sonst Kopier-Weg mit Grund. */
-function akteKi(profil: MaskeProfil): StapelKi {
-  return {
-    tor: () => { const p = (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym; return p ? claudeTor(p, profil) : null; },
-    torFehlt: "Die Maske der Akte ist nicht geladen – bitte die App neu laden. Ohne Pseudonymisierung geht nichts an eine KI.",
-    direkt: async () => {
-      const { schluesselLaden, einstellungenLesen } = await import("./claude-speicher");
-      const st = await schluesselLaden();
-      if (!st.schluessel) return { grund: st.ort === "gesperrt" ? "Der Claude-Schlüssel liegt im gesperrten Tresor – Tresor entsperren, dann geht es direkt." : "Kein Claude-Schlüssel eingetragen (✦ › Direkt mit Claude)." };
-      const { claudeBote } = await import("./claude-bote");
-      const bote = claudeBote(st.schluessel); const modell = einstellungenLesen().modell;
-      return { fragen: async (auftrag, signal) => {
-        const a = await bote.sende({ model: modell, max_tokens: 4000, messages: [{ role: "user", content: auftrag }] } as never, signal) as { content?: Array<{ type: string; text?: string }> };
-        return (a.content || []).filter((b) => b.type === "text").map((b) => b.text || "").join("\n");
-      } };
-    },
-    arten: ["Rechnung", "Bescheid", "Vertrag", "Mahnung", "Kündigung", "Abrechnung", "Befund", "Versicherungsschein", "Kontoauszug", "Brief"],
-    lernen: { lesen: stapelLernenLesen, schreiben: stapelLernenSchreiben },
-  };
-}
 
 /** Eingang → Einträge für die Karten: Vorschlag des Eingangs und die Termine aus der Fristen-Ankunft. */
 export function briefEintrag(i: CentralIntakeQueueItem, records: FamilyRecordUnion[]): BriefEintrag {

@@ -1,0 +1,30 @@
+// „Mit KI bearbeiten“ in der Akte (P3, B10): EIN Anschluss für Stapel, Eingang und Bibliothek. Klein gehalten, damit Eingang und
+// Bibliothek ihn laden können, ohne das ganze Stapel-Werkzeug mitzuziehen.
+import type { MaskeProfil } from "../lib/maske";
+import type { StapelKi } from "../stapel-werkzeug/anschluss";
+import { claudeTor } from "../lib/claude-tor";
+import type { Pseudonymisierer } from "../lib/ki-auftrag";
+import { stapelLernenLesen, stapelLernenSchreiben } from "./stapel-namen";
+
+/** „Mit KI bearbeiten“ in der Akte: dieselbe umkehrbare Maske wie KI-E-Mail und Copilot (claudeTor, Modul 25), direkt über den
+ *  eigenen Claude-Schlüssel (claude-bote, Internetschalter gilt), sonst Kopier-Weg mit Grund. */
+export function akteKi(profil: MaskeProfil): StapelKi {
+  return {
+    tor: () => { const p = (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym; return p ? claudeTor(p, profil) : null; },
+    torFehlt: "Die Maske der Akte ist nicht geladen – bitte die App neu laden. Ohne Pseudonymisierung geht nichts an eine KI.",
+    direkt: async () => {
+      const { schluesselLaden, einstellungenLesen } = await import("./claude-speicher");
+      const st = await schluesselLaden();
+      if (!st.schluessel) return { grund: st.ort === "gesperrt" ? "Der Claude-Schlüssel liegt im gesperrten Tresor – Tresor entsperren, dann geht es direkt." : "Kein Claude-Schlüssel eingetragen (✦ › Direkt mit Claude)." };
+      const { claudeBote } = await import("./claude-bote");
+      const bote = claudeBote(st.schluessel); const modell = einstellungenLesen().modell;
+      return { fragen: async (auftrag, signal) => {
+        const a = await bote.sende({ model: modell, max_tokens: 4000, messages: [{ role: "user", content: auftrag }] } as never, signal) as { content?: Array<{ type: string; text?: string }> };
+        return (a.content || []).filter((b) => b.type === "text").map((b) => b.text || "").join("\n");
+      } };
+    },
+    arten: ["Rechnung", "Bescheid", "Vertrag", "Mahnung", "Kündigung", "Abrechnung", "Befund", "Versicherungsschein", "Kontoauszug", "Brief"],
+    lernen: { lesen: stapelLernenLesen, schreiben: stapelLernenSchreiben },
+  };
+}
+
