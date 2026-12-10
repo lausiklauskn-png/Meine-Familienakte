@@ -13,6 +13,8 @@ const src = readFileSync(new URL("./stapel-trennen.test.mjs", import.meta.url), 
 const scanPdf = new Function(`return (${src.slice(src.indexOf("async function scanPdf"), src.indexOf("const datei =")).replace("async function scanPdf", "async function")})`)();
 // Klaus 10.12.2026: altes, schief gescanntes Blatt (oben schlechter als unten) → dieselbe Probe mit 2,5° Schräglage (Lesekern dreht gerade und rechnet zurück)
 const scanPdfSchief = new Function(`return (${src.slice(src.indexOf("async function scanPdf"), src.indexOf("const datei =")).replace("async function scanPdf", "async function").replace("x.rotate(-0.004)", "x.rotate(-0.0436)")})`)();
+// Klaus 10.12.2026 (GTÜ-Bericht): Rand gerade, Zeilen oben fast gerade, nach unten zunehmend schräg nach rechts ansteigend (gewölbtes Blatt)
+const scanPdfKrumm = new Function(`return (${src.slice(src.indexOf("async function scanPdf"), src.indexOf("const datei =")).replace("async function scanPdf", "async function").replace("x.fillText(z.text, z.x / 100 * W, z.y / 100 * H + 20);", "{ x.save(); x.translate(z.x / 100 * W, z.y / 100 * H + 20); x.rotate(-0.06 * (z.y / 100) ** 2); x.fillText(z.text, 0, 0); x.restore(); }")})`)();
 const zahl = (page) => page.locator("[data-leser-unsicher-zahl]").getAttribute("data-leser-unsicher-zahl", { timeout: 3000 }).then(Number).catch(() => 0);
 
 try {
@@ -146,6 +148,21 @@ try {
     const l = await lage();
     soll(alt >= 1 && neu.ohne === 0 && neu.mit > 0 && l.gut / Math.max(1, l.geprueft) >= 0.85, { alt, neu, l });
     return `${alt} alte Seite(n) neu gelesen · ${neu.mit} Wörter mit Box · Lage ${l.gut}/${l.geprueft}`;
+  });
+  await step("Gewölbtes Blatt (oben gerade, unten bis ≈ 3° ansteigend): Markierungen oben wie unten auf ihrem Wort (±2 px)", async () => {
+    if (await page.locator("[data-stapel-pruefen]").count()) await page.click("[data-stapel-schliessen]");
+    await page.waitForSelector("[data-stapel-pruefen]", { state: "detached" });
+    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.click("[data-stapel-pruefen-start]");
+    await page.setInputFiles("[data-stapel-datei]", [{ name: "Scan krumm.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scanPdfKrumm(page, stapel([3]).seiten), "base64") }]);
+    await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
+    await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });
+    await page.locator("[data-leser-unsicher]").first().scrollIntoViewIfNeeded(); await fertigGezeichnet();
+    const oben = await lage();
+    await page.locator("[data-leser-unsicher]:visible").last().evaluate((el) => el.scrollIntoView({ block: "center" })); await fertigGezeichnet();
+    const unten = await lage();
+    soll(oben.geprueft >= 2 && oben.gut / oben.geprueft >= 0.85 && unten.geprueft >= 1 && unten.gut / unten.geprueft >= 0.85, { oben, unten });
+    return `oben ${oben.gut}/${oben.geprueft} · unten ${unten.gut}/${unten.geprueft}`;
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
