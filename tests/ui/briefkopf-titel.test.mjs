@@ -38,7 +38,7 @@ try {
     const q = page.locator(".intake-queue-item").first();
     await q.locator("button", { hasText: "Zuordnung prüfen" }).click();
     const kopf = page.locator(".intake-modal .intake-analysis-head strong");
-    await page.locator(".intake-modal").getByText("Text gelesen").first().waitFor({ timeout: 30000 });
+    await page.locator(".intake-modal").getByText("Text gelesen").first().waitFor({ timeout: 60000 }); // Texterkennung mit „Seiten putzen“ braucht in der CI länger
     if (warte) await page.locator(".intake-modal .intake-analysis-head strong", { hasText: warte }).waitFor({ timeout: 15000 }).catch(() => {});
     else await page.waitForTimeout(1500);
     const t = await kopf.innerText();
