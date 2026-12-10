@@ -1,0 +1,126 @@
+// B8 (HS2 10.12.2026): Bibliothekskarte und Eingangszeile bei 1280 und 360 px.
+// Karte: Titel ist ein Link (farbig, unterstrichen) · „Pfad kopieren“ ist ein Symbol rechts an der Pfadzeile (Haken nach dem Kopieren) ·
+// Teilen/Drucken/In Workflow PDF öffnen/Ausfüllen stehen in EINER umbrechenden Reihe im Knopfmaß (360 px: höchstens zwei Reihen).
+// Suche: Kasten über die ganze Breite, kein Platzhalter abgeschnitten (Bibliothek und oben). Eingangszeile: der Titel teilt seine Zeile
+// nur mit dem Stand, „ähnlich wie … in der Akte“ steht in der Unterzeile; die Handlungen eines Eingangs stehen am Handy nebeneinander.
+// B8_FOTOS=1 legt Bilder nach docs/vorschau/fa-kleinbloecke/. Alle Namen erfunden.
+import path from "node:path";
+import { mkdirSync, readFileSync } from "node:fs";
+import { startApp, launchBrowser, DESKTOP, ready, footer, step, soll, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { windowStub } from "./_stubs.mjs";
+import { karteOeffnen } from "./_bibliothek.mjs";
+
+const FORM = path.join(ROOT, "tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf");
+const FOTOS = process.env.B8_FOTOS ? path.join(ROOT, "docs/vorschau/fa-kleinbloecke") : null;
+if (FOTOS) mkdirSync(FOTOS, { recursive: true });
+const HERKUNFT = "b8b8c3d4e5f60718a1b2c3d4e5f60718";
+function pdf(name, zeilen, id) {
+  const stream = zeilen.map((z, i) => `BT /F1 12 Tf 50 ${780 - i * 22} Td (${z}) Tj ET`).join("\n");
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>", `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+  let out = "%PDF-1.4\n"; const off = []; objs.forEach((o, i) => { off.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; }); const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /ID [<${id[0]}> <${id[1]}>] >>\nstartxref\n${x}\n%%EOF\n`;
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(out, "latin1") };
+}
+/** Platzhalter passt ganz ins Feld (gemessen mit der Schrift des Feldes). */
+const platzhalter = (page, sel) => page.evaluate((s) => {
+  const i = document.querySelector(s); if (!i) return { fehlt: s };
+  const cs = getComputedStyle(i); const c = document.createElement("canvas").getContext("2d"); c.font = cs.font;
+  const platz = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  return { text: i.placeholder, breite: Math.round(c.measureText(i.placeholder).width), platz: Math.round(platz) };
+}, sel);
+const reihen = (rects) => new Set(rects.map((r) => Math.round(r.top))).size;
+
+const app = await startApp();
+const browser = await launchBrowser();
+try {
+  for (const breite of [1280, 360]) {
+    const page = await (await browser.newContext({ ...DESKTOP, viewport: { width: breite, height: breite === 360 ? 740 : 800 }, serviceWorkers: "block", permissions: ["clipboard-read", "clipboard-write"] })).newPage();
+    page.setDefaultTimeout(25000);
+    await page.addInitScript(windowStub);
+    const errors = collectErrors(page);
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    const knopfHoehe = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--knopf-hoehe")));
+    const zeile = (t) => page.locator(".intake-queue-item", { hasText: t }).first();
+
+    await footer(page, "Eingang");
+    await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([{ name: path.basename(FORM), mimeType: "application/pdf", buffer: readFileSync(FORM) }, pdf("Rundschreiben_Wolkenhaus.pdf", ["Rundschreiben Wolkenhaus Dezember (erfunden)", "Hausverwaltung Pustelblume"], [HERKUNFT, "11112222333344445555666677778888"])]);
+    for (const t of ["Garantiebeleg", "Rundschreiben"]) {
+      await zeile(t).locator("[data-eingang-stand]:not(:has-text('läuft'))").waitFor({ timeout: 30000 });
+      if (!(await zeile(t).locator("button", { hasText: "Zuordnung prüfen" }).isVisible())) await zeile(t).locator("[data-eingang-zeile]").click();
+      await zeile(t).locator("button", { hasText: "Zuordnung prüfen" }).click();
+      await page.locator(".intake-modal button[type=submit]").click();
+      await page.locator(".intake-modal").waitFor({ state: "detached", timeout: 20000 });
+    }
+    // Neue Fassung derselben PDF (gleiche Herkunft) mit langem Namen → „ähnlich wie „Rundschreiben …“ in der Akte“
+    await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([pdf("Rundschreiben_Wolkenhaus_Januar_Gemeinschaftsflaeche_Sammelmitteilung_Hausverwaltung.pdf", ["Rundschreiben Wolkenhaus Januar (erfunden)"], [HERKUNFT, "99998888777766665555444433332222"])]);
+    const neu = zeile("Januar");
+    await neu.locator("[data-aehnlich]").waitFor({ timeout: 30000 });
+
+    await step(`${breite} px Eingangszeile: Titel teilt seine Zeile nur mit dem Stand; „ähnlich wie …“ in der Unterzeile, nichts über dem Rand`, async () => {
+      if (await neu.getAttribute("data-eingang-auf") === "ja") await neu.locator("[data-eingang-zeile]").click();
+      const m = await neu.evaluate((el) => {
+        const r = (e) => e.getBoundingClientRect(); const z = el.querySelector(".queue-zeile");
+        const titel = r(z.querySelector(".queue-zeile-titel")), stand = r(z.querySelector("[data-eingang-stand]")), aehnlich = r(z.querySelector("[data-aehnlich]")), zr = r(z);
+        const ueber = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+        const schilder = [...z.querySelectorAll(".badge")].map(r);
+        const funde = schilder.flatMap((a, i) => schilder.slice(i + 1).filter((b) => ueber(a, b)).map(() => "Schild über Schild")).concat(schilder.filter((s) => s.right > zr.right + 1 || s.left < zr.left - 1).map(() => "Schild über dem Rand"));
+        return { titelBreite: Math.round(titel.width), zeile: Math.round(zr.width), aehnlichUnten: aehnlich.top >= titel.bottom - 1, standNeben: stand.top < titel.bottom - 1 && stand.bottom > titel.top + 1, standUnter: stand.top >= titel.bottom - 1, funde, seitlich: document.documentElement.scrollWidth > innerWidth + 1 };
+      });
+      const titelOk = breite === 1280 ? m.titelBreite >= m.zeile * 0.6 && m.standNeben : m.titelBreite >= m.zeile * 0.8;
+      if (FOTOS) await neu.screenshot({ path: path.join(FOTOS, `b8-eingangszeile-${breite}.png`) });
+      return soll(titelOk && m.aehnlichUnten && !m.funde.length && !m.seitlich, m) && `Titel ${m.titelBreite} von ${m.zeile} px, „ähnlich“ darunter`;
+    });
+    await step(`${breite} px Eingang aufgeklappt: Handlungen nebeneinander im Knopfmaß (je Gruppe ≤ 2 Reihen, kein Knopf über die ganze Breite), „Löschen“ nur einmal`, async () => {
+      await neu.locator("[data-eingang-zeile]").click();
+      await neu.locator(".queue-actions .button").first().waitFor();
+      const m = await neu.evaluate((el) => {
+        const gruppen = new Map();
+        for (const b of el.querySelectorAll(".queue-details .button, .queue-actions .button")) {
+          if (!b.offsetParent) continue; const r = b.getBoundingClientRect(), g = b.parentElement;
+          if (!gruppen.has(g)) gruppen.set(g, { breite: Math.round(g.getBoundingClientRect().width), knoepfe: [] });
+          gruppen.get(g).knoepfe.push({ t: b.textContent.trim().slice(0, 20) || b.getAttribute("aria-label"), w: Math.round(r.width), h: Math.round(r.height), top: r.top });
+        }
+        const loeschen = [...el.querySelectorAll("button")].filter((b) => b.offsetParent && /Löschen/.test(b.textContent + (b.getAttribute("aria-label") || ""))).length;
+        return { gruppen: [...gruppen.values()], loeschen };
+      });
+      const falsch = m.gruppen.flatMap((g) => g.knoepfe.filter((b) => b.w > g.breite * 0.9 && g.knoepfe.length > 1 || Math.abs(b.h - knopfHoehe) > 1).map((b) => b.t));
+      const zuViele = m.gruppen.filter((g) => new Set(g.knoepfe.map((b) => Math.round(b.top))).size > 2).map((g) => g.knoepfe.map((b) => b.t).join("/"));
+      if (FOTOS) await neu.screenshot({ path: path.join(FOTOS, `b8-eingang-auf-${breite}.png`) });
+      await neu.locator("[data-eingang-zeile]").click();
+      return soll(m.gruppen.length >= 2 && !falsch.length && !zuViele.length && m.loeschen === 1, { falsch, zuViele, loeschen: m.loeschen, gruppen: m.gruppen.map((g) => g.knoepfe.map((b) => `${b.t}:${b.w}`).join(" ")) }) && m.gruppen.map((g) => `${g.knoepfe.length} Knöpfe in ${new Set(g.knoepfe.map((b) => Math.round(b.top))).size} Reihe(n)`).join(" · ");
+    });
+
+    await footer(page, "Dokumentenbibliothek");
+    await step(`${breite} px Suche: Kasten über die ganze Breite, kein Platzhalter abgeschnitten (Bibliothek und oben)`, async () => {
+      const b = await page.evaluate(() => { const k = document.querySelector("[data-bibliothek-suche]"); const f = document.querySelector("#bibliothek-suche").closest("[data-such-feld]"); return { kasten: Math.round(k.getBoundingClientRect().width), feld: Math.round(f.getBoundingClientRect().width) }; });
+      const unten = await platzhalter(page, "#bibliothek-suche"), oben = await platzhalter(page, ".global-search input");
+      if (FOTOS) await page.locator("[data-bibliothek-suche]").first().screenshot({ path: path.join(FOTOS, `b8-suche-${breite}.png`) });
+      const breitOk = b.feld >= b.kasten * (breite === 1280 ? 0.6 : 0.8);
+      const langOk = breite !== 1280 || /Aktenzeichen/.test(unten.text) && /Dateiname/.test(unten.text);
+      return soll(breitOk && langOk && unten.breite <= unten.platz && oben.breite <= oben.platz, { b, unten, oben }) && `Feld ${b.feld} von ${b.kasten} px · „${unten.text}“ · oben „${oben.text}“`;
+    });
+
+    const karte = await karteOeffnen(page, "Garantiebeleg", { text: /Garantiebeleg/ });
+    await karte.locator("[data-af-oeffnen]").waitFor({ timeout: 20000 });
+    await step(`${breite} px Karte: Titel ist ein Link (farbig, unterstrichen)`, async () => {
+      const m = await karte.locator(".library-document-title").evaluate((t) => { const cs = getComputedStyle(t), p = getComputedStyle(t.closest(".library-document-copy")); return { farbe: cs.color, text: p.color, strich: cs.textDecorationLine }; });
+      return soll(m.farbe !== m.text && /underline/.test(m.strich), m) && `${m.farbe}, ${m.strich}`;
+    });
+    await step(`${breite} px Karte: „Pfad kopieren“ ist ein Symbol rechts an der Pfadzeile; nach dem Tipp Haken und Pfad in der Zwischenablage`, async () => {
+      const m = await karte.evaluate((k) => { const p = k.querySelector("[data-datei-ort-pfad]").getBoundingClientRect(), b = k.querySelector("[data-datei-ort-kopieren]"), r = b.getBoundingClientRect(); return { rechts: r.left >= p.right - 1, gleicheZeile: r.top < p.bottom && r.bottom > p.top, text: b.textContent.trim(), name: b.getAttribute("aria-label"), h: Math.round(r.height), w: Math.round(r.width) }; });
+      await karte.locator("[data-datei-ort-kopieren]").click();
+      await karte.locator("[data-datei-ort-kopieren] .lucide-check").waitFor({ timeout: 5000 });
+      const kopie = await page.evaluate(() => navigator.clipboard.readText());
+      return soll(m.rechts && m.gleicheZeile && !m.text && m.name === "Pfad kopieren" && Math.abs(m.h - knopfHoehe) <= 1 && /Garantiebeleg/.test(kopie), { m, kopie }) && `Symbol ${m.w}×${m.h} px rechts vom Pfad`;
+    });
+    await step(`${breite} px Karte: Teilen/Drucken/In Workflow PDF öffnen/Ausfüllen in EINER Reihe im Knopfmaß (360 px ≤ 2 Reihen), nichts über den Rand`, async () => {
+      const m = await karte.evaluate((k) => { const reihe = k.querySelector("[data-bibliothek-aktionen]"); const kr = k.getBoundingClientRect(); return { knoepfe: [...k.querySelectorAll(".library-document-copy .button")].filter((b) => b.offsetParent && !b.closest("[data-datei-ort]")).map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 24), inReihe: !!reihe && reihe.contains(b), top: r.top, h: Math.round(r.height), raus: r.right > kr.right + 1 || r.left < kr.left - 1, zeilen: Math.round(r.height / parseFloat(getComputedStyle(b).lineHeight || "17")) }; }) }; });
+      const ausser = m.knoepfe.filter((b) => !b.inReihe), hoch = m.knoepfe.filter((b) => Math.abs(b.h - knopfHoehe) > 1), raus = m.knoepfe.filter((b) => b.raus);
+      const n = reihen(m.knoepfe), grenze = breite === 360 ? 2 : 1;
+      if (FOTOS) await karte.screenshot({ path: path.join(FOTOS, `b8-karte-${breite}.png`) });
+      return soll(m.knoepfe.length >= 4 && !ausser.length && !hoch.length && !raus.length && n <= grenze, { m, ausser, hoch, raus, n }) && `${m.knoepfe.map((b) => b.t).join(" · ")} in ${n} Reihe(n)`;
+    });
+    await step(`${breite} px: keine Fehler auf der Seite`, async () => soll(!errors.length, errors.slice(0, 3)));
+  }
+} finally { await browser.close(); await app.stop(); }
+process.exit(summary("B8 Bibliothek und Eingangszeile"));

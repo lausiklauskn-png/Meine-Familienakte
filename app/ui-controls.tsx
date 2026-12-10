@@ -166,12 +166,43 @@ export function InfoZeile({ title, children, className = "" }: { title: string; 
  * B3 (Rückmeldung 09.11.): ein Suchfeld für die ganze App, wie „In der Familienakte suchen“: Eingabefeld, daneben das
  * Mikrofon als eigener Knopf. Eine Lupe im Feld nur, wenn sonst nichts sagt, dass hier gesucht wird (lupe).
  */
-export function SuchFeld({ value, onChange, placeholder, ariaLabel, speechLabel, lupe = false, className = "", clearLabel = "Suche löschen", inputProps }: {
+/** B8 (HS2 10.12.2026): Platzhalter wird nie abgeschnitten – passt er nicht ins Feld, nimmt das Feld die nächste kürzere Fassung (`kurz`). */
+export function platzhalterWahl(fassungen: string[], breite: number, messen: (text: string) => number): string {
+  for (const f of fassungen) if (messen(f) <= breite) return f;
+  return fassungen[fassungen.length - 1] || "";
+}
+
+function usePlatzhalter(lang: string | undefined, kurz: string[] | undefined) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(lang);
+  const schluessel = [lang, ...(kurz || [])].join("\u0001");
+  useEffect(() => {
+    const feld = ref.current;
+    if (!feld || !lang || !kurz?.length || typeof ResizeObserver === "undefined") { setText(lang); return; }
+    const leinwand = document.createElement("canvas").getContext("2d");
+    const pruefen = () => {
+      const cs = getComputedStyle(feld);
+      const breite = feld.clientWidth - parseFloat(cs.paddingLeft || "0") - parseFloat(cs.paddingRight || "0");
+      if (!leinwand || breite <= 0) return;
+      leinwand.font = cs.font;
+      setText(platzhalterWahl([lang, ...kurz], breite, (t) => leinwand.measureText(t).width));
+    };
+    pruefen();
+    const beob = new ResizeObserver(pruefen); beob.observe(feld);
+    return () => beob.disconnect();
+  }, [schluessel]);
+  return { ref, text };
+}
+
+export function SuchFeld({ value, onChange, placeholder, kurz, ariaLabel, speechLabel, lupe = false, className = "", clearLabel = "Suche löschen", inputProps }: {
   value: string; onChange: (value: string) => void; placeholder?: string; ariaLabel: string; speechLabel: string; lupe?: boolean; className?: string; clearLabel?: string;
+  /** Kürzere Fassungen des Platzhalters, vom längsten zum kürzesten; das Feld nimmt die erste, die ganz hineinpasst. */
+  kurz?: string[];
   inputProps?: Omit<ComponentPropsWithoutRef<"input">, "value" | "onChange" | "defaultValue">;
 }) {
+  const platz = usePlatzhalter(placeholder, kurz);
   return <span className={`such-feld ${className}`.trim()} data-such-feld>
-    <span className="such-eingabe">{lupe && <Search size={17} aria-hidden="true"/>}<input {...inputProps} value={value} placeholder={placeholder} aria-label={ariaLabel} onChange={(event) => { stopForTyping(); onChange(event.currentTarget.value); }}/>{value && <button type="button" className="search-clear" onClick={() => onChange("")} aria-label={clearLabel}><X size={16}/></button>}</span>
+    <span className="such-eingabe">{lupe && <Search size={17} aria-hidden="true"/>}<input {...inputProps} ref={platz.ref} value={value} placeholder={platz.text} aria-label={ariaLabel} onChange={(event) => { stopForTyping(); onChange(event.currentTarget.value); }}/>{value && <button type="button" className="search-clear" onClick={() => onChange("")} aria-label={clearLabel}><X size={16}/></button>}</span>
     <DictationButton value={value} onChange={onChange} label={speechLabel} append={false}/>
   </span>;
 }

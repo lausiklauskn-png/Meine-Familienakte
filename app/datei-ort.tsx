@@ -3,6 +3,7 @@
 // Android und Browser können keinen Ordner im Dateimanager öffnen; dort bleibt das Kopieren.
 
 import { useEffect, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { istProOriginal, proTresor, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 import { InfoPopover } from "./ui-controls";
 import { dateiOrtAngabe } from "../lib/datei-ort";
@@ -25,11 +26,12 @@ const tauriInvoke = () => (window as unknown as { __TAURI__?: { core?: { invoke:
 export function DateiOrt({ storedPath, ohneDateiname = false }: { storedPath: string; ohneDateiname?: boolean }) {
   const [tresorOrt, setTresorOrt] = useState<string | null>(null);
   const [meldung, setMeldung] = useState("");
+  const [kopiert, setKopiert] = useState(false);
   useEffect(() => { let aus = false; if (istProOriginal(storedPath)) void tresorZustand().then((z) => { if (!aus) setTresorOrt(z?.ort || null); }); return () => { aus = true; }; }, [storedPath]);
   if (!storedPath) return null;
   const a = dateiOrtAngabe(storedPath, akteName, tresorOrt, ohneDateiname);
   const kopieren = async () => {
-    try { await navigator.clipboard.writeText(a.kopie); setMeldung("Kopiert."); }
+    try { await navigator.clipboard.writeText(a.kopie); setKopiert(true); setMeldung(""); window.setTimeout(() => setKopiert(false), 2500); }
     catch { setMeldung("Kopieren ging nicht – bitte den Pfad oben markieren."); }
   };
   const zeigen = async () => {
@@ -40,11 +42,12 @@ export function DateiOrt({ storedPath, ohneDateiname = false }: { storedPath: st
   };
   return <div className="datei-ort" data-datei-ort>
     <span className="ui-heading-help"><small>Gespeichert in:</small><InfoPopover label="Dateiort erklären" text={DATEI_ORT_HILFE}/></span>
-    <span className="datei-ort-pfad" data-datei-ort-pfad>{a.anzeige}</span>
-    <span className="button-row">
-      <button type="button" className="button secondary compact-button" onClick={() => void kopieren()} data-datei-ort-kopieren>Pfad kopieren</button>
-      {a.explorer && tauriInvoke() && <button type="button" className="button secondary compact-button" onClick={() => void zeigen()} data-datei-ort-explorer>Im Explorer zeigen ›</button>}
+    {/* B8 (HS2 10.12.2026): „Pfad kopieren“ als Symbol rechts an der Pfadzeile; nach dem Kopieren zeigt es den Haken (Ist-Zustand). */}
+    <span className="datei-ort-zeile">
+      <span className="datei-ort-pfad" data-datei-ort-pfad>{a.anzeige}</span>
+      <button type="button" className="icon-button datei-ort-kopieren" onClick={() => void kopieren()} aria-label={kopiert ? "Pfad kopiert" : "Pfad kopieren"} title={kopiert ? "Kopiert" : "Pfad kopieren"} data-datei-ort-kopieren={kopiert ? "kopiert" : ""}>{kopiert ? <Check size={16} aria-hidden="true"/> : <Copy size={16} aria-hidden="true"/>}</button>
     </span>
+    {a.explorer && tauriInvoke() && <span className="button-row"><button type="button" className="button secondary compact-button" onClick={() => void zeigen()} data-datei-ort-explorer>Im Explorer zeigen ›</button></span>}
     {meldung && <small role="status" data-datei-ort-meldung>{meldung}</small>}
   </div>;
 }

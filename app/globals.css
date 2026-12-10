@@ -1049,8 +1049,9 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 .library-document-kicker, .library-document-meta, .library-reference-list { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .library-document-kicker button { border: 1px solid #b9cedb; border-radius: 999px; padding: 4px 8px; color: var(--navy); background: #f4f8fa; font-size: .7rem; font-weight: 900; text-transform: uppercase; letter-spacing: .035em; }
 .library-document-kicker button:hover { background: var(--blue-soft); }
-.library-document-title { display: block; margin: 9px 0 6px; border: 0; padding: 0; color: var(--navy); background: transparent; text-align: left; font-size: 1.04rem; font-weight: 900; overflow-wrap: anywhere; }
-.library-document-title:hover { color: var(--teal); text-decoration: underline; }
+/* B8: Titel ist ein Link – immer farbig und unterstrichen (nicht erst beim Darüberfahren) */
+.library-document-title { display: block; margin: 9px 0 6px; border: 0; padding: 0; color: var(--teal); background: transparent; text-align: left; font-size: 1.04rem; font-weight: 900; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.library-document-title:hover { text-decoration-thickness: 2px; }
 .library-dateiname { display: block; margin: -2px 0 6px; color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
 .library-document-meta button { border: 0; padding: 0; color: var(--muted); background: transparent; font-size: .76rem; font-weight: 750; }
 .library-document-meta button + button::before { content: "·"; margin-right: 6px; }
@@ -3794,16 +3795,20 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .button.gefahr { color: #92252d; border-color: #d7a3a7; }
 /* Punkt 1 und 8: Eingang als eine Zeile, Knöpfe flach und klein nebeneinander. */
 .intake-queue-item.zu { padding-top: 6px; padding-bottom: 6px; align-items: center; }
-.queue-zeile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "t s p" "a s p"; column-gap: 8px; width: 100%; align-items: center; }
+.queue-zeile { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "t s p" "a a p"; column-gap: 8px; width: 100%; align-items: center; }
 .queue-zeile:focus-visible { outline: 2px solid var(--teal, #087f7a); outline-offset: 2px; border-radius: 6px; }
 .queue-zeile-titel { grid-area: t; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queue-zeile-angaben { grid-area: a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .queue-zeile .badge { white-space: nowrap; }
 /* Block F 2.28.115: Schilder nebeneinander (vorher alle in Zelle „s“ übereinander → unlesbar); schmal: eigene Zeile unter den Angaben */
-.queue-zeile-schilder { grid-area: s; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; min-width: 0; max-width: 46ch; }
+.queue-zeile-schilder { grid-area: s; display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; min-width: 0; }
+/* B8 (HS2 10.12.2026): Unterzeile = Angaben + Zusatzschilder (ähnlich, aus Private Brain, Brief n von m); der Titel teilt seine Zeile nur mit dem Stand. */
+.queue-zeile-unter { grid-area: a; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.queue-zeile-unter > .queue-zeile-angaben { flex: 0 1 auto; min-width: 0; }
+.queue-zeile-unter > .badge { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) {
-  .queue-zeile { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t p" "a p" "s p"; row-gap: 2px; }
-  .queue-zeile-schilder { justify-content: flex-start; max-width: none; }
+  .queue-zeile { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t p" "s p" "a p"; row-gap: 2px; }
+  .queue-zeile-schilder { justify-content: flex-start; }
 }
 /* Block F: am Handy hat die Eingangszeile nur zwei Spalten – „aufgeklappt“ setzte die Knöpfe ab Spalte 3 (`3 / -1`), daraus wurde eine
    unsichtbare dritte Spalte und der Text 0 px breit (Titel, Schilder und Angaben untereinander je ein Buchstabe). */
@@ -4210,3 +4215,21 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 @media (max-width: 620px) {
   .scan-actions-primary, .scan-edit-row, .scan-modal .modal-actions { flex-direction: row !important; align-items: center !important; }
 }
+
+/* B8 (HS2 10.12.2026): Bibliothekskarte und Eingangszeile.
+   „Pfad kopieren“ als Symbol an der Pfadzeile; alle Handlungen in EINER umbrechenden Reihe im Knopfmaß; Suchkasten über die ganze Breite;
+   Handlungen eines Eingangs am Handy nebeneinander (Knopfmaß), nicht als Stapel voller Breite. */
+.datei-ort-zeile { display: flex; align-items: flex-start; gap: var(--knopf-luecke); min-width: 0; }
+.datei-ort-zeile .datei-ort-pfad { flex: 1 1 auto; min-width: 0; }
+.datei-ort-zeile .datei-ort-kopieren { flex: 0 0 auto; }
+.library-aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); margin: 6px 0 4px; }
+.library-aktionen:empty { display: none; }
+.library-aktionen > .button { flex: 0 1 auto; width: auto; margin: 0; }
+.library-aktionen > [data-pro-weitergeben] { flex: 1 1 100%; }
+.library-such-kasten { justify-content: stretch; }
+.library-such-oben > .library-suche-block { flex: 1 1 420px; }
+@media (max-width: 560px) {
+  .queue-actions .button, .queue-actions .text-link { width: auto; flex: 0 1 auto; }
+}
+/* B8: Wortteil, der am Handy wegfällt, damit der Knopf in seine Reihe passt (Text wird kürzer, nie der Knopf höher) */
+@media (max-width: 600px) { .nur-breit { display: none; } }
