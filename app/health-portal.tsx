@@ -121,6 +121,8 @@ import { erinnerungZuEintragOeffnen, NotizFensterHost, NotizKnopf } from "./noti
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
 import { stapelZuschneiden, parklisteUebernehmen, begleitAnhaengen } from "./stapel-organizer";
+import { akteKi } from "./akte-ki";
+import type { KiStueck, KiUebernahme } from "./ki-mehrere";
 import { STAPEL_BEREIT, STAPEL_PRUEFEN_OEFFNEN, hintergrundHoeren, hintergrundStand } from "./stapel-hintergrund";
 import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte, klappOffen, klappSetzen } from "./klapp-karte";
@@ -217,6 +219,7 @@ const PARKLISTE = { geprueft: false };
 const PARK_OFFEN = "familienakte-parkliste-gemeldet-offen";
 const parkOffen = () => { try { return Number(sessionStorage.getItem(PARK_OFFEN)) || 0; } catch { return 0; } };
 const parkOffenSetzen = (n: number) => { try { if (n) sessionStorage.setItem(PARK_OFFEN, String(n)); else sessionStorage.removeItem(PARK_OFFEN); } catch { /* dann nur diese Seite */ } };
+const KiMehrere = lazy(() => import("./ki-mehrere").then((m) => ({ default: m.KiMehrere })));
 const OrganizerSeite = lazy(() => import("./organizer-seite").then((m) => ({ default: m.OrganizerSeite })));
 const WorkflowPdfSeite = lazy(() => import("./workflow-pdf-seite").then((m) => ({ default: m.WorkflowPdfSeite })));
 import type { WfpdfAblage } from "./workflow-pdf-seite";
@@ -653,6 +656,38 @@ function HealthPortalContent() {
   const [kiSortIds, setKiSortIds] = useState<string[] | null>(null);
   // 2.28.115 C2 „Mit KI besser benennen“: erst die KI (Eingänge), dann das Fenster zum Bestätigen (Vorschläge je Dokument)
   const [benennenIds, setBenennenIds] = useState<string[] | null>(null);
+  // B10: mehrere Unterlagen mit KI einordnen (Eingang oder Bibliothek).
+  const [kiMehrere, setKiMehrere] = useState<{ wo: "Eingang" | "Bibliothek"; ids: string[] } | null>(null);
+  const kiMehrereStuecke = (k: { wo: "Eingang" | "Bibliothek"; ids: string[] }): { stuecke: KiStueck[]; ohneText: number } => {
+    const alle: KiStueck[] = k.wo === "Eingang"
+      ? centralIntakeQueue.filter((i) => k.ids.includes(i.id)).map((i) => ({ id: i.id, name: i.file.name, text: (i.analysis?.contentHint || "").trim(), bereich: i.uebergabeVorschlag?.lebensbereich || i.analysis?.plan.lifeArea || "Sonstiges", titel: i.analysis?.title || i.file.name }))
+      : localDocuments.filter((d) => k.ids.includes(d.id)).map((d) => ({ id: d.id, name: d.originalName, text: (d.textAuszug || "").trim(), bereich: eingangBestand?.get(d.id)?.bereich || d.category, titel: dokumentTitel(d) }));
+    const stuecke = alle.filter((x) => x.text.length >= 20);
+    return { stuecke, ohneText: alle.length - stuecke.length };
+  };
+  const kiMehrereUebernehmen = async (wo: "Eingang" | "Bibliothek", liste: KiUebernahme[]): Promise<string> => {
+    if (!liste.length) return "Nichts angehakt – nichts geändert.";
+    if (wo === "Eingang") {
+      const nach = new Map(liste.map((u) => [u.id, u]));
+      await setCentralIntakeQueue((cur) => cur.map((i) => {
+        const u = nach.get(i.id); if (!u) return i;
+        const hinweis = [u.titel ? `Titel: ${u.titel}` : "", u.absender ? `Absender: ${u.absender}` : "", u.frist ? `Frist: ${u.frist.datum.split("-").reverse().join(".")} (${u.frist.was})` : "", i.uebergabeVorschlag?.hinweis || ""].filter(Boolean).join(" · ").slice(0, 1000);
+        return { ...i, uebergabeVorschlag: { ...(i.uebergabeVorschlag || {}), quelle: QUELLE_GROSSE_KI, name: i.file.name, ...(u.bereich ? { lebensbereich: u.bereich } : {}), ...(u.art ? { dokumentart: u.art } : {}), ...(hinweis ? { hinweis } : {}) } };
+      }));
+      return `${liste.length} ${liste.length === 1 ? "Eingang hat" : "Eingänge haben"} jetzt einen Vorschlag „von KI“ – abgelegt wird wie gewohnt nach deinem Prüfen.`;
+    }
+    if (!vaultHandle) throw new Error("Zuerst den Tresor öffnen.");
+    const jeBereich = new Map<string, string[]>();
+    for (const u of liste) if (u.bereich) jeBereich.set(u.bereich, [...(jeBereich.get(u.bereich) || []), u.id]);
+    for (const [bereich, ids] of jeBereich) await dokumenteBereichSetzen(vaultHandle, ids, bereich);
+    const titel = liste.filter((u) => u.titel).map((u) => ({ id: u.id, titel: u.titel! }));
+    if (titel.length) await dokumenteTitelSetzen(vaultHandle, titel);
+    const fristen = liste.filter((u) => u.frist);
+    for (const u of fristen) await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: u.frist!.was, dueAt: u.frist!.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: u.id, relationType: "basiert auf" }] });
+    await refreshLocal(vaultHandle);
+    const b = [...jeBereich.values()].reduce((n, l) => n + l.length, 0);
+    return [b ? `${b}× Bereich` : "", titel.length ? `${titel.length}× Titel` : "", fristen.length ? `${fristen.length} ${fristen.length === 1 ? "Frist" : "Fristen"}` : ""].filter(Boolean).join(", ") + " übernommen ✓";
+  };
   const [benennen, setBenennen] = useState<BenennenVorschlag[] | null>(null);
   const [uploadInitialFile, setUploadInitialFile] = useState<File | null>(null);
   const [uploadSource, setUploadSource] = useState<DocumentIntakeSource>("file-picker");
@@ -2322,7 +2357,7 @@ function HealthPortalContent() {
           steuerKnopf={vaultHandle ? (id) => { const d = localDocuments.find((x) => x.id === id); return d ? <SteuerKnopf dokument={d} personen={steuerPersonen} onSpeichern={async (m: SteuerMerkmal | null) => { await dokumentSteuerSetzen(vaultHandle, [{ id, steuer: m }]); await refreshLocal(vaultHandle); }}/> : null; } : undefined}
           documents={cockpitDocuments(documents, localDocuments)} records={familyRecords} relations={familyRelations}
           initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query} initialArt={documentLibraryRequest.art} initialPerson={documentLibraryRequest.person}
-          onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onDrucken={druckeDokument} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
+          onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onDrucken={druckeDokument} onKiMehrere={(ids) => setKiMehrere({ wo: "Bibliothek", ids })} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
           fillStates={fillStates} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onOpenDocument={openDocument} onGo={go} onUpload={openLocalUpload} onUnlink={unlinkContext} onChange={changeContextLink}
           mails={mailHerkunft} lokaleIds={new Set(localDocuments.filter((d) => !d.aussortiert).map((d) => d.id))} aussortiert={localDocuments.filter((d) => d.aussortiert)}
           bereichsWahl={[...new Set([...categories, ...localDocuments.map((d) => d.category)])].sort((a, b) => a.localeCompare(b, "de"))}
@@ -2367,7 +2402,7 @@ function HealthPortalContent() {
           queue={centralIntakeQueue} storageReady={!!vaultHandle} oneDriveConnected={!!oneDriveHandle} inboxFolderName={inboxFolderName} busy={intakeBusy} checkedAt={intakeCheckedAt}
           onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onOrganizer={() => go("organizer")}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
-          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
+          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiMehrere={(ids) => setKiMehrere({ wo: "Eingang", ids })} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
           onStapelZurueck={(id) => void stapelZurueckholen(id)}
           angefangen={angefangen.map((a) => ({ id: a.id, ...standZeile(a) }))} onWeitermachen={(id) => void stapelWeiter(id)} onVerwerfen={(id) => void standVergessen(id)}
           onGo={(id, targetId) => go(id, targetId)}
@@ -2607,6 +2642,7 @@ function HealthPortalContent() {
           return "mailapp";
         }}
         readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
+      {kiMehrere && <Suspense fallback={null}><KiMehrere wo={kiMehrere.wo} ki={akteKi(maskeProfil)} bereiche={[...FAWOGA_LIFE_AREAS, ...buildStoredPersonalLifeAreas(localDocuments).map((b) => b.name)]} {...kiMehrereStuecke(kiMehrere)} onUebernehmen={(l) => kiMehrereUebernehmen(kiMehrere.wo, l)} onClose={() => setKiMehrere(null)}/></Suspense>}
       {postfachLesen && !postfachEntwurf && <PostfachRahmen oeffne={postfachMail} onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => { setPostfachLesen(false); setPostfachMail(null); }}/>}
       {postfachEntwurf && <PostfachRahmen entwurf={postfachEntwurf} onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => setPostfachEntwurf(null)}/>}
       <Seitenleiste seite={active} zurStartseite={() => go("overview")} zurAuswahl={() => go("directory")} zurHilfe={() => go("help")} zurueck={() => { window.familienakteZurueck?.(); }} kannZurueck={navigation.canBack}/>
@@ -4660,7 +4696,7 @@ const SUCHE_HILFE = {
 /** Zeilen je aufgeklapptem Bereich; mehr über „Alle n ansehen ›“. */
 const BEREICH_ZEILEN = 20;
 
-function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onKi, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
+function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
   mails?: Map<string, MailHerkunft>;
   navigation: PortalNavigation;
   /** Plan HS 07.12.2026 (S1 Teil B): Filter aus Unterpunkt und Menü. */
@@ -4683,6 +4719,8 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   onDrucken?: (id: string) => Promise<void>;
   /** „An KI“: Unterlagen ins Pseudo-Fenster (nur Dokumente im eigenen Tresor). */
   onKi?: (ids: string[]) => void;
+  /** B10: mehrere Dokumente mit KI einordnen. */
+  onKiMehrere?: (ids: string[]) => void;
   proKandidaten?: Set<string>;
   records: FamilyRecordUnion[];
   relations: FamilyRelation[];
@@ -4760,6 +4798,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     aktionen={[
       { key: "bereich", label: "Bereich ändern", disabled: sammelLaeuft, onClick: () => { setSammelForm("bereich"); setSammelWert(""); setSammelMeldung(null); } },
       { key: "person", label: "Person zuordnen", disabled: sammelLaeuft || !personen.length, title: personen.length ? undefined : "Noch keine Person angelegt", onClick: () => { setSammelForm("person"); setSammelWert(""); setSammelMeldung(null); } },
+      ...(onKiMehrere ? [{ key: "kimehr", label: `✦ Mit KI bearbeiten (${gewaehlt.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(gewaehlt) }] : []),
       ...(onKi ? [{ key: "ki", label: "An KI", title: "Die gewählten Unterlagen pseudonymisiert ins Pseudo-Fenster", onClick: () => onKi(gewaehlt) }] : []),
       { key: "aussortieren", label: "Aus der Akte nehmen", gefahr: true, disabled: sammelLaeuft, onClick: () => void aussortieren() },
     ]}>

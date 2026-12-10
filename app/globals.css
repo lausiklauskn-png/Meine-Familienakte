@@ -4247,6 +4247,18 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   .eingang-kachel .ek-kurz { display: inline; }
 }
 .central-source-grid.eingang-kacheln[data-eng] .eingang-kachel.intake-source { padding-inline: 1px; }
+
+/* B10 (10.12.2026): mehrere Unterlagen mit KI – Vorschläge je Zeile mit Haken. */
+.ki-mehrere h2 small { font-weight: 400; color: var(--muted); }
+.ki-mehrere-liste { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; max-height: 55vh; overflow: auto; }
+.ki-mehrere-liste li { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.ki-mehrere-liste strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ki-mehrere-liste label { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
+.ki-mehrere-liste label > input[type="checkbox"] { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; }
+.ki-mehrere-liste label > span { min-width: 0; }
+.ki-mehrere-liste input[data-feld="titel"] { flex: 1 1 160px; min-width: 0; }
+.ki-mehrere .ki-marke { white-space: nowrap; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--teal-soft, #e8f6f5); color: var(--teal, #087f7a); }
+
 /* Klaus 10.12.2026 (Foto Handy: „das, was ich benötige, ist nur zum Teil zu sehen“): am Handy kein großes Ziehfeld (Ziehen gibt es
    dort nicht) – nur der Knopf „Datei auswählen“; „Hilfe ›“ steckt im ⓘ der Überschrift. Die Kacheln stehen so ohne Scrollen im Bild. */
 @media (max-width: 600px) {

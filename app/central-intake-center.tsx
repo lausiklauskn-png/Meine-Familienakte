@@ -67,6 +67,7 @@ export function CentralIntakeCenter({
   onSammelAblegen,
   onLoeschen, akte = [], onAnsehen, onBeideBehalten,
   onKi,
+  onKiMehrere,
   onKiSortieren, onBesserBenennen, angefangen = [], onWeitermachen, onVerwerfen,
   grenzeBytes = Infinity,
   onGo,
@@ -102,6 +103,8 @@ export function CentralIntakeCenter({
   akte?: AktenEintrag[]; onAnsehen?: (docId: string) => void; onBeideBehalten?: (itemId: string, docId: string) => void;
   /** „An KI“: Eingänge (Mail mit allen Anlagen) pseudonymisiert ins Pseudo-Fenster. */
   onKi?: (ids: string[]) => void;
+  /** B10: mehrere Eingänge mit KI einordnen (Vorschläge, nichts ohne „Übernehmen“). */
+  onKiMehrere?: (ids: string[]) => void;
   onKiSortieren?: (ids: string[]) => void;
   /** 2.28.115 C2: übernommene Briefe mit nichtssagendem Titel pseudonymisiert an die KI, zurück kommt „Absender – Art – Datum“ zum Bestätigen. */
   onBesserBenennen?: (ids: string[]) => void;
@@ -232,6 +235,7 @@ export function CentralIntakeCenter({
           ...(onSammelAblegen ? [{ key: "ablegen", haupt: true, disabled: !ablegbarIds.length || sammel.laeuft || !storageReady, title: storageReady ? "Legt die angehakten Eingänge mit den Angaben aus der Zeile ab" : "Zuerst einen Speicherort verbinden", label: sammel.laeuft ? `Wird abgelegt … ${sammel.fertig} von ${sammel.gesamt}` : `✓ ${ablegbarIds.length} ausgewählte ablegen`, onClick: () => void sammelAblegen() }] : []),
           ...(selectedImages.length > 1 && selectedImages.length === selectedIds.length ? [{ key: "scan", label: "Als gemeinsames Scan-Dokument prüfen", onClick: () => onScanQueued(selectedImages.map((item) => item.id)) }] : []),
           ...(onKiSortieren ? [{ key: "kisort", label: "Mit großer KI sortieren", title: "Pseudonymisiert mit den Bereichen der Akte an eine große KI; zurück kommen Vorschläge, die du bestätigst", onClick: () => onKiSortieren(selectedIds) }] : []),
+          ...(onKiMehrere ? [{ key: "kimehr", label: `✦ Mit KI bearbeiten (${selectedIds.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Absender, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(selectedIds) }] : []),
           ...(onKi ? [{ key: "ki", label: "An KI", title: "Pseudonymisiert ins Pseudo-Fenster (Mails mit allen Anlagen)", onClick: () => onKi(selectedIds) }] : []),
           { key: "zurueck", label: "Zurückstellen", onClick: () => onSetStatus(selectedIds, "Zurückgestellt") },
           { key: "nicht", label: "Nicht übernehmen", onClick: () => onSetStatus(selectedIds, "Nicht übernommen") },
