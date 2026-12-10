@@ -65,3 +65,16 @@
 .steuer-ablegen > svg { flex: 0 0 auto; }
 .steuer-ablegen > .sm-flach { flex: 1 1 auto; }
 .steuer-ablegen > button { flex: 0 0 auto; }
+
+/* B2 (HS2 10.12.2026): Fenster „Für die Steuer“ schlanker – Felder flacher, weniger Abstand; die Knöpfe brechen als Ganzes um
+   (nie mitten im Wort, siehe .modal .modal-actions in globals.css). */
+.modal.steuer-dialog { padding: 14px 16px; }
+.steuer-dialog .modal-head h2 { margin: 2px 0 0; }
+.steuer-dialog .form-grid { gap: 0 12px; }
+.modal.steuer-dialog form label { margin-top: 8px; }
+.modal.steuer-dialog form label > span { margin-bottom: 3px; }
+.modal.steuer-dialog :is(select, input) { padding: 6px 10px; min-height: 36px; }
+.steuer-dialog .modal-actions { grid-column: 1 / -1; margin-top: 12px; gap: 6px; }
+.steuer-dialog .modal-actions .button { min-height: 38px; padding: 6px 12px; }
+@media (max-width: 560px) { .steuer-dialog .form-grid { grid-template-columns: 1fr; } }
+.steuer-dialog .sm-mit-info button { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }

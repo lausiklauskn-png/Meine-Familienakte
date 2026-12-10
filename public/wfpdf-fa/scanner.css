@@ -23,7 +23,9 @@ body.scan-offen #wfpdf-toasts{z-index:100002}
 .scan .knopf.klein{min-width:40px;padding:6px 10px}
 .scan .knopf.gefahr{color:var(--scan-rot);border-color:#f3c2bf}
 .scan .knopf.an{border-color:var(--scan-rot);background:var(--rot-h)}
-.scan .knopf:disabled,.scan-dlg .knopf:disabled{opacity:.5;cursor:default}
+/* B2 (HS2 10.12.2026): gesperrt nicht mehr nur halb durchsichtig (Schrift auf Petrol und Grau lag unter 3:1), sondern eigene
+   Farben ≥ 4,5:1 und gestrichelter Rand; warum gesperrt, steht hinter dem ⓘ (app/scan-hinweis.ts). */
+.scan .knopf:disabled,.scan-dlg .knopf:disabled,.scan .knopf.rot:disabled,.scan-dlg .knopf.rot:disabled{opacity:1;cursor:default;background:#eef1f4;color:#46515e;border:1px dashed #8a96a3;box-shadow:none;filter:none}
 .scan .modus-k{border:0;background:var(--flaeche);padding:8px 12px;font-weight:700;min-height:36px}
 .scan .modus-k.on{background:var(--scan-rot);color:#fff}
 .scan .zeile{display:flex;gap:8px;flex-wrap:wrap}
@@ -51,7 +53,7 @@ body.scan-offen{overflow:hidden}
 .scan-werkzeug{width:320px;flex:none;overflow:auto;background:var(--flaeche);border-left:1px solid var(--linie);padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 .scan-leer{color:#fff;text-align:center;max-width:420px;padding:20px}
 .scan-leer .zeile{justify-content:center}
-.scan-leer .knopf:not(.rot){color:var(--ink)}
+.scan-leer .knopf:not(.rot){color:var(--ink,#15283a)}
 .scan-sucht{font-size:1.1rem}
 .scan-bild{position:relative;flex:none;touch-action:none;user-select:none}
 .scan-bild canvas,.scan-bild img{display:block;width:100%;height:100%}
@@ -179,7 +181,14 @@ body.scan-offen{overflow:hidden}
 /* ---- BookLedgerPro (2026-10-26): die Namen der WorkFloh-Farbmarken auf die BLP-Tokens (assets/tokens.css) umgelenkt.
    Nur innerhalb des Scanners und seiner Dialoge; die App darüber bleibt unberührt. Aufbau, Knöpfe und Bedienung des
    Scanners sind die von Workflow PDF (scanner.js byte-1:1). */
-.scan,.scan-dlg-grund{--line:var(--border);--ink:var(--text);--ink-2:var(--text-muted);--accent-d:var(--accent-strong);--radius-s:var(--radius-sm);--shadow:0 2px 10px rgba(20,24,33,.08)}
+/* B2 (HS2 10.12.2026): die Zeile aus BookLedgerPro lenkte --ink/--line auf --text/--border, die es in der Familienakte nicht gibt –
+   damit war --ink im Scanner leer und „Aus der Galerie“ erbte die weiße Schrift der dunklen Bühne. Hier die Farben der Akte. */
+.scan,.scan-dlg-grund{--ink:#15283a;--ink-2:var(--muted,#627181);--line:#d8e2ea;--radius-s:12px;--shadow:0 2px 10px rgba(20,24,33,.08)}
+/* Leere Leiste/Werkzeug/Hinweise ausblenden: sonst stand über „Name“ ein leerer Streifen mit Rand. */
+.scan-leiste:empty,.scan-werkzeug:empty,.scan .hinweis:empty{display:none}
+/* ⓘ an gesperrten Knöpfen (app/scan-hinweis.ts) */
+.scan .scan-info{flex:0 0 auto;align-self:center;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:1px solid var(--linie);background:var(--flaeche);color:var(--rot-d);font-weight:700;font-size:.95rem;line-height:1}
+.scan .scan-info-text{flex:1 1 100%;margin:0;font-size:.85rem;color:var(--ink2)}
 #wfpdf-toasts{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);z-index:100002;display:flex;flex-direction:column;gap:.4rem;pointer-events:none}
 #wfpdf-toasts .wfpdf-toast{background:var(--navy,#0b3154);color:#fff;padding:.55rem .9rem;border-radius:999px;font-size:.92rem;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:min(92vw,40rem);overflow-wrap:anywhere}
 /* B12 Knopfmaß (HS2 10.12.2026): Knöpfe des Scanners nach dem gemeinsamen Maß der Akte (Variablen in app/globals.css). */
