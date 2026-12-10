@@ -176,10 +176,27 @@ public final class ProTresorAdapter implements Closeable {
         return new ArrayList<>(tresor.verzeichnis(FACH));
     }
 
-    private static String dokumentPfad(String dokumentId) throws IOException {
+    private static String dokumentPfad(String dokumentId) throws IOException { return dokumentPfad(dokumentId, ""); }
+
+    /** B11 (10.12.2026): Unterordner je Bereich im Klartext, z. B. „Gesundheit & Pflege“ oder „Fahrzeuge/Auto“ (Regel in
+     * lib/tresor-ordner.ts): höchstens zwei Teile zu je 1–60 Zeichen, nichts, was ein Dateisystem nicht verträgt
+     * (&lt; &gt; : " / \\ | ? *, Steuerzeichen, Punkt/Leerzeichen am Rand, Gerätenamen wie CON/NUL). */
+    static String ordnerPruefen(String ordner) throws IOException {
+        if (ordner == null || ordner.isEmpty()) return "";
+        String[] teile = ordner.split("/", -1);
+        if (teile.length > 2) throw new IOException("FA_DOKUMENT_ORDNER_UNGUELTIG");
+        for (String t : teile)
+            if (t.isEmpty() || t.length() > 60 || t.matches(".*[<>:\"\\\\|?*\\p{Cntrl}].*") || t.matches("^[\\s.].*|.*[\\s.]$")
+                || t.matches("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?"))
+                throw new IOException("FA_DOKUMENT_ORDNER_UNGUELTIG");
+        return ordner;
+    }
+
+    private static String dokumentPfad(String dokumentId, String ordner) throws IOException {
         if (dokumentId == null || !dokumentId.matches("[A-Za-z0-9_-]{1,80}"))
             throw new IOException("FA_DOKUMENT_KENNUNG_UNGUELTIG");
-        return "Dokumente/" + dokumentId + "/";
+        String o = ordnerPruefen(ordner);
+        return "Dokumente/" + (o.isEmpty() ? "" : o + "/") + dokumentId + "/";
     }
 
     /** Für Migration nur EIN ausgewähltes Original. Aufrufer behält die Quelle bis zur eigenen
@@ -192,8 +209,13 @@ public final class ProTresorAdapter implements Closeable {
      * Kanon kürzt auf Eintrag.AUSZUG_MAX). Damit finden die anderen Pro-Apps mit „Überall suchen“ mehr als den Dateinamen.
      * Die Kurzfassung baut die Oberfläche (lib/tresor-kurzfassung.ts); Gesundheitsunterlagen tragen dort keinen Text. */
     public synchronized Eintrag ablegen(String dokumentId, String name, String mime, long datum, InputStream quelle, String auszug) throws IOException {
+        return ablegen(dokumentId, name, mime, datum, quelle, auszug, "");
+    }
+
+    /** Wie oben, im Unterordner des Bereichs (leer = wie bisher direkt unter „Dokumente/“). Gelesen wird weiter über die Eintragskennung. */
+    public synchronized Eintrag ablegen(String dokumentId, String name, String mime, long datum, InputStream quelle, String auszug, String ordner) throws IOException {
         bereit();
-        String pfad = dokumentPfad(dokumentId);
+        String pfad = dokumentPfad(dokumentId, ordner);
         if (name == null || name.isEmpty() || name.length() > Eintrag.NAME_MAX || mime == null || mime.length() > 200 || datum < 0)
             throw new IOException("FA_DOKUMENT_METADATEN_UNGUELTIG");
         byte[] bytes;

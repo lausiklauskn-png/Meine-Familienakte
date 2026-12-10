@@ -6,6 +6,7 @@
  *  Backup mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) bleiben zwei. Schlüssel und Ort merkt sich nur dieses Gerät. */
 import { BACKUP_IM_BACKUP, BEHALTEN, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
+import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungNachpruefen, writeFullFamilyBackup } from "./local-vault";
 import { NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
@@ -249,6 +250,8 @@ export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVers
   if (o.auto && z.letzte && !z.letzte.ok && z.letzte.nichtErreichbar) { if (!(await ortOeffnen(z, false).catch(() => null))) return null; wiederDa = true; }
   if (o.auto && !jetztFaellig({ letzte: z.letzte, letzteGelungen: z.letzteGelungen, fingerabdruck: fp, hatDaten: daten.documents.length + daten.records.length > 0, jetzt: Date.now(), abstand: wiederDa ? 0 : undefined })) return null;
   laeuft = true;
+  // B7: das selbsttätige Backup läuft im Hintergrund → eine benannte Zeile oben in der Hülle (von Hand: Balken an der Karte).
+  if (o.auto) vorgangMelden({ id: "auto-backup", name: "Auto-Backup", text: `nach „${z.name}“` });
   try {
     const schluessel = z.verschluesselt && z.schluessel ? await schluesselImportieren(z.schluessel) : null;
     if (z.verschluesselt && !schluessel) throw new Error("Der Schlüssel der Sicherung fehlt auf diesem Gerät. Bitte den zweiten Ort neu einrichten.");
@@ -263,7 +266,7 @@ export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVers
     await merken({ ...aktuell, letzte, letzteGelungen: zweit.ok ? letzte : aktuell.letzteGelungen, geraet: { letzte: { zeit: jetzt, ordner: geraet.ordner || "", ok: geraet.ok, grund: geraet.grund, fingerabdruck: fp } } });
     window.dispatchEvent(new Event("familienakte:zweiter-ort"));
     return { zweit, geraet };
-  } finally { laeuft = false; }
+  } finally { laeuft = false; if (o.auto) vorgangEnde("auto-backup"); }
 }
 
 /** Zweiten Ort beenden: die Sicherungen dort bleiben liegen; nur dieses Gerät vergisst Ort und Schlüssel. */

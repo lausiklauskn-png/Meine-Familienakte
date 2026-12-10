@@ -94,7 +94,8 @@ try {
     await page.waitForFunction(() => /Erfunden_Brief_A|Erfundener Brief A/.test(document.querySelector("main")?.innerText || "") && /Erfunden_Brief_B|Erfundener Brief B/.test(document.querySelector("main")?.innerText || ""), null, { timeout: 30000 });
     return "beide im Eingang";
   });
-  await step("✦-Fenster: „Kopiert“ am Knopf, der Knopf nimmt den Tipp selbst, mindestens 48 px", async () => {
+  // B12 Knopfmaß (HS2 10.12.2026): Knöpfe sind 32/36 px hoch; die Tippfläche wächst nie über einen größeren Knopf (vorher ≥ 48 px verlangt).
+  await step("✦-Fenster: „Kopiert“ am Knopf, der Knopf nimmt den Tipp selbst, im gemeinsamen Knopfmaß", async () => {
     await page.locator(".ki-fab").click();
     const dlg = page.locator("[data-ki-weg]"); await dlg.waitFor();
     await dlg.locator("[data-ki-weg-knopf=kopieren]").click();
@@ -103,7 +104,8 @@ try {
     const r = await k.evaluate((el) => { const b = el.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { h: b.height, w: b.width, trifft: !!t && (t === el || el.contains(t)) }; });
     await k.click();
     await page.waitForFunction(() => /Kopiert/.test(document.querySelector("[data-ki-kopieren]")?.textContent || ""), null, { timeout: 5000 });
-    return soll(r.h >= 48 && r.trifft, r) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
+    const soll_h = parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--knopf-hoehe")));
+    return soll(Math.abs(r.h - soll_h) <= 1 && r.trifft, { ...r, soll_h }) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
   });
   // Gerätetest 2.28.106 (Klaus 08.12.2026): „Neue Unterlagen“ und „Neu in der Akte“ sind EIN Kasten „Eingang“ – wieder vier Kästen.
   await step("Startseite (Plan 02.12. P5): „Als Nächstes“ im blauen Feld, vier Kästen (2.28.107: „Eingang“ statt „Neue Unterlagen“ + „Neu in der Akte“), ein Tipp führt hin", async () => {
