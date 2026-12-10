@@ -1,0 +1,20 @@
+{
+  "_": "Stapel-Werkzeug – Inhalt des Pakets. Nur über tools/stapel-werkzeug-nachziehen.mjs --manifest ändern.",
+  "braucht": [
+    "react",
+    "lucide-react"
+  ],
+  "dateien": {
+    "anschluss.ts": "45c800f8fa6b65613eb46befe015069e4cb2a1753ff907da43baca1ad9649a6b",
+    "dienste.ts": "e1c9c20cf69f46c9172b41b54ccc4afc5f42401eb479906260b421fa5e5834e1",
+    "kern/erkennung.ts": "5df7e34763f509b6f3794de66b6a62445d7e1e6ff512d0956d234d5fcc9a6f32",
+    "kern/index.ts": "50d3fb578bceda84d26e8b73aa000f1e72a35ef4b44e9c51d2b99edff684f949",
+    "kern/lesbar.ts": "3adbcf0a99ef9c3c6fd281669f3ee0de3e97dde8338a97b1791e6f54432be751",
+    "kern/stand.ts": "2e71f4896d404548179800c9a74c80e4544769d61c005b563759926ad5478c3b",
+    "kern/unsicher.ts": "a90e40b627fca9ff43647e4eb57df49054f3a6ad0100d83785dafeac616fc6ee",
+    "ki-einordnen.ts": "7fdb07434f8c3c3e78db120d5e97ed5d359f393de85a25df4f30d7c949eaf4a1",
+    "pdf-leser.css": "ab6547b65bb8a40d4212af99b124d75969131bf13cde6dccd2222cf143512777",
+    "pdf-leser.tsx": "f7c0e6dba999bf5659d3ee7805f7bd1fd49af423570cd07811ea2f2f9df08b81",
+    "stapel-pruefen.tsx": "33f56860402e4d8358720689adf6c92ab89d256e3660b54b85529739b1e21c0d"
+  }
+}

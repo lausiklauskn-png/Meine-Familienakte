@@ -5,12 +5,13 @@ import { chooseExportDestination } from "./local-vault";
 import { gemerktenOrdnerOeffnen, ortMerken } from "./laufwerk";
 import { NativerOrdner, ordnerPlugin } from "./nativer-ordner";
 import { pdfLibLaden } from "./stapel";
-import { eindeutigerName, kopieNeuerName, lesbareKopie, type LesbarAngaben, type LesbarPdfLib } from "../lib/stapel-kern/index.ts";
+import { eindeutigerName, kopieNeuerName, lesbareKopie, type LesbarAngaben, type LesbarPdfLib } from "../stapel-werkzeug/kern/index.ts";
+import { STAPEL_PROGRAMM as PROGRAMM } from "./stapel-namen";
 
 const KENNUNG = "lesbare-kopie";
 const SCHLUESSEL = "familienakte-lesbare-kopie-v1";
 export type KopieWahl = { an: boolean; uhrzeit: boolean; ordner: string | null; ort: string | null; hinweisGesehen?: boolean };
-export const KOPIE_HINWEIS = "Diese Kopien sind nicht verschlüsselt – Ordner nur auf eigenem Speicher wählen (z. B. SD-Karte, SSD, USB-Stick), nicht in einer fremden Cloud. Die verschlüsselte Ablage in der Akte bleibt davon unberührt.";
+export { KOPIE_HINWEIS } from "./stapel-namen";
 
 export function kopieWahlLesen(): KopieWahl {
   try { return { an: false, uhrzeit: false, ordner: null, ort: null, ...JSON.parse(localStorage.getItem(SCHLUESSEL) || "{}") }; } catch { return { an: false, uhrzeit: false, ordner: null, ort: null }; }
@@ -51,7 +52,7 @@ export async function kopienSchreiben(ordner: FileSystemDirectoryHandle, briefe:
   const belegt = await vorhanden(ordner); const namen: string[] = [], fehler: string[] = [], geschrieben: boolean[] = [];
   for (const [i, b] of briefe.entries()) {
     try {
-      const bytes = await lesbareKopie(new Uint8Array(await b.file.arrayBuffer()), b.angaben, b.zeilen, lib);
+      const bytes = await lesbareKopie(new Uint8Array(await b.file.arrayBuffer()), b.angaben, b.zeilen, lib, PROGRAMM);
       const name = eindeutigerName(b.name, belegt); belegt.add(name);
       const h = await ordner.getFileHandle(name, { create: true }); const w = await h.createWritable();
       await w.write(bytes as BlobPart); await w.close();

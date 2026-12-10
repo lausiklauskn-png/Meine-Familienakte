@@ -71,7 +71,9 @@ const winAnsi = (t: string) => t.normalize("NFC").replace(/[^\x20-\x7e\u00a0-\u0
 
 /** Lesbare Kopie: Metadaten setzen und – für Seiten aus der Texterkennung – den erkannten Text unsichtbar über das Bild legen
  *  (an der Lage der Zeile), damit andere Programme die Datei durchsuchen können. `seitenZeilen[i] = null` = Seite hat schon eine Textebene. */
-export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seitenZeilen: Array<Zeile[] | null | undefined>, pdfLib: LesbarPdfLib): Promise<Uint8Array> {
+/** `programm` = Name der App aus ihrem Anschluss (Hersteller „<programm>“, Ersteller „<programm> · lesbare Kopie“ – daran erkennt
+ *  `lesbareAngabenLesen` die eigene Kopie wieder). */
+export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seitenZeilen: Array<Zeile[] | null | undefined>, pdfLib: LesbarPdfLib, programm: string): Promise<Uint8Array> {
   const dok = await pdfLib.PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const titel = String(o.titel || "").trim(); const absender = String(o.absender || "").trim();
   if (titel) dok.setTitle(titel);
@@ -80,7 +82,7 @@ export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seite
   const stich = [...new Set((o.stichwoerter || []).map((s) => String(s).trim()).filter(Boolean))]; if (stich.length) dok.setKeywords(stich);
   const d = /^\d{4}-\d{2}-\d{2}/.test(String(o.datum || "")) ? new Date(`${String(o.datum).slice(0, 10)}T12:00:00`) : o.scan ? new Date(o.scan) : null;
   if (d && !isNaN(+d)) dok.setCreationDate(d);
-  dok.setProducer("Familienakte"); dok.setCreator("Familienakte · lesbare Kopie");
+  if (programm) { dok.setProducer(programm); dok.setCreator(`${programm} · lesbare Kopie`); }
   const seiten = dok.getPages(); let schrift: Schrift | null = null;
   for (let i = 0; i < seiten.length; i++) {
     const zeilen = seitenZeilen[i]; if (!zeilen?.length) continue;
@@ -105,9 +107,10 @@ export function titelSchlecht(titel: string, dateiname = ""): boolean {
 }
 /** 2.28.115 Block E (Klaus 10.12.: aus dem Scan-Ordner muss alles wieder gehen): eine lesbare Kopie, die wieder eingelesen wird, bringt
  *  ihre bestätigten Angaben mit (Titel, Absender, Datum, Bereich · Art aus den Metadaten, die `lesbareKopie` schreibt). Andere PDFs: null. */
-export function lesbareAngabenLesen(dok: { getCreator: () => string | undefined; getTitle: () => string | undefined; getAuthor: () => string | undefined; getSubject: () => string | undefined; getCreationDate: () => Date | undefined }):
+export function lesbareAngabenLesen(dok: { getCreator: () => string | undefined; getTitle: () => string | undefined; getAuthor: () => string | undefined; getSubject: () => string | undefined; getCreationDate: () => Date | undefined }, programm: string):
   { titel: string; absender: string; datum: string | null; bereich: string; art: string } | null {
-  if (!/Familienakte\s*·\s*lesbare Kopie/.test(dok.getCreator() || "")) return null;
+  const esc = programm.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!esc || !new RegExp(`^\\s*${esc}\\s*·\\s*lesbare Kopie`).test(dok.getCreator() || "")) return null;
   const [bereich = "", art = ""] = String(dok.getSubject() || "").split(" · ").map((x) => x.trim());
   const d = dok.getCreationDate();
   // Briefdatum schreibt lesbareKopie als 12:00:00 Ortszeit; eine andere Uhrzeit ist das Scan-Datum (kein Briefdatum)

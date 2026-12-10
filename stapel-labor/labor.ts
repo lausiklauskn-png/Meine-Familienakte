@@ -5,7 +5,7 @@
 // schreibt einen Prüfbericht. Nichts wird in die Akte abgelegt, nichts verlässt das Gerät.
 import { briefVorschlag, stapelAbbrechen, stapelLesen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "../app/stapel-trennen.ts";
 import { leserZeigen } from "./labor-leser.tsx";
-import { teilName, teilText, teileAusSchnitten, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { teilName, teilText, teileAusSchnitten, type TeilVorschlag } from "../stapel-werkzeug/kern/index.ts";
 
 type Fehler = { notiz: string };
 type SchnittZustand = { vorSeite: number; vomKern: "sicher" | "vorschlag" | null; grund: string[]; aktiv: boolean; fehler: Fehler | null };

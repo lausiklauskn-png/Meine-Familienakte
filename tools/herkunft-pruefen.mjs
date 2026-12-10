@@ -57,7 +57,7 @@ catch { rot++; console.log("🔴 pb-mail weicht vom Pin ab"); }
 // Sprachkern (Whisper, Ablage) aus Mein Rezeptbuch und das daraus erzeugte Android-Plugin „ModellAblage“ (Nachtsitzung 01.12.2026)
 // Spracheingabe aus dem Familienbüro (Android ohne Fenster, Mikrofon wählen; 02.12.2026)
 // Lesekern aus Workflow PDF Pro (public/lesekern/: Seiten putzen, PaddleOCR, 09.12.2026)
-for (const werkzeug of ["tools/pdfkennung-nachziehen.mjs", "tools/sprachkern-nachziehen.mjs", "tools/native/modellablage-plugin.mjs", "tools/spracheingabe-nachziehen.mjs", "tools/lesekern-nachziehen.mjs"]) {
+for (const werkzeug of ["tools/pdfkennung-nachziehen.mjs", "tools/sprachkern-nachziehen.mjs", "tools/native/modellablage-plugin.mjs", "tools/spracheingabe-nachziehen.mjs", "tools/lesekern-nachziehen.mjs", "tools/stapel-werkzeug-nachziehen.mjs"]) {
   try { execFileSync(process.execPath, [path.join(root, werkzeug), "--pruefen"], { stdio: "inherit" }); }
   catch { rot++; console.log(`🔴 ${werkzeug} --pruefen: Abweichung vom Pin`); }
 }

@@ -6,7 +6,7 @@
  *  • Bekannte Wörter (kleine Grundliste deutscher Briefwörter + Wörter, die auf derselben Seite sicher erkannt wurden) werden nicht mehr
  *    markiert (ab 4 Buchstaben immer, kürzere ab mittlerer Sicherheit) – „Sehr geehrte“, „Rechnung“, „bitte“ sind fast nie falsch.
  *  • Wichtige Angaben (Ziffern) brauchen WICHTIG_AB, auch über der Grenze des Lesekerns. Verwechselte Zeichen: zeichenBerichtigen.
- * Ohne Importe; die Akte ruft es in ocrZeilen (app/wfpdf-kern.ts) auf.
+ * Ohne Importe; die App ruft es in ihrer Texterkennung auf.
  */
 
 /** Wie weit unter der Grenze ein bekanntes Wort noch als sicher gilt (Prozentpunkte). Darunter: markiert. */

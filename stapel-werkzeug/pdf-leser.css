@@ -1,6 +1,6 @@
-/* PDF-Leser (app/pdf-leser.tsx) – eigene Datei, damit Akte und Labor (Sitzung N) dasselbe Aussehen laden. Farben aus den Variablen der App,
+/* PDF-Leser (pdf-leser.tsx) – eigene Datei, damit jede App und das Labor dasselbe Aussehen laden. Farben aus den Variablen der App,
    mit Ersatzwert, falls eine App sie nicht kennt. Kein Tailwind, keine globalen Regeln außer .pdf-leser/.pl-*. */
-/* Grundform der Knöpfe ohne Gewicht (:where) – in der Akte gelten ihre eigenen Regeln, anderswo diese. */
+/* Grundform der Knöpfe ohne Gewicht (:where) – hat die App eigene Regeln, gelten ihre, sonst diese. */
 :where(.pdf-leser) :where(.icon-button) { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; border-radius: 8px; font: inherit; }
 :where(.pdf-leser) :where(.text-link) { border: 0; background: none; padding: 0; color: var(--navy-2, #164f7d); text-decoration: underline; cursor: pointer; font: inherit; }
 :where(.pdf-leser) :where(button, input, select) { font: inherit; }

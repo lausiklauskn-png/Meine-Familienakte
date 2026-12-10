@@ -8,7 +8,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const lib = await import("../lib/stapel-kern/erkennung.ts");
+const lib = await import("../stapel-werkzeug/kern/erkennung.ts");
 // Im eigenen Kontext geladen; Datum und Listen müssen aus demselben Kontext stammen (pdf-lib prüft „instanceof Date“).
 const laden = (datei, name) => { const ctx = { self: {}, window: {} }; vm.createContext(ctx); vm.runInContext(readFileSync(path.join(ROOT, datei), "utf8") + `;this.__x = typeof ${name} !== "undefined" ? ${name} : (self.${name} || window.${name}); this.__datum = (t) => new Date(t); this.__liste = (...a) => a;`, ctx); return Object.assign(ctx.__x, { __datum: ctx.__datum, __liste: ctx.__liste }); };
 
