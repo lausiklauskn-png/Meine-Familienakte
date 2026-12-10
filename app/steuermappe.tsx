@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronRight, PenLine, Receipt, X } from "lucide-react";
 import "./steuermappe.css";
 import { InfoPopover } from "./ui-controls";
+import { useVerschiebbar } from "./fliegend";
 import { useHandyBesitzer } from "./handy-besitzer";
 import { workspaceStorage } from "../lib/demo-workspace";
 import { STEUER_KATEGORIEN, SITUATION_START, eur, kategorieTipp, kategorieVon, mappeBauen, merkmalLesen, situationChips, situationLesen, steuerJahre, steuerVorschlag,
@@ -40,9 +41,11 @@ export function SteuerDialog({ titel, start, vorschlag, personen, onSpeichern, o
   const jahre = useMemo(() => { const h = new Date().getFullYear(); const l = new Set([h + 1, h, h - 1, h - 2, h - 3, jahr]); return [...l].sort((a, b) => b - a); }, [jahr]);
   const tun = async (m: SteuerMerkmal | null) => { setLaeuft(true); setFehler(""); try { await onSpeichern(m); onZu(); } catch (e) { setFehler(e instanceof Error ? e.message : "Nicht gespeichert."); } finally { setLaeuft(false); } };
   const speichern = () => { const c = centAus(betrag); if (betrag.trim() && c === null) { setFehler("Betrag bitte als Zahl, z. B. 42,90."); return; } void tun({ stand: "ja", jahr, kategorie, person: person || null, cent: c, absender: ja?.absender ?? vorschlag?.absender ?? null, am: new Date().toISOString(), uebergeben: ja?.uebergeben ?? null }); };
+  // B2 (HS2 10.12.2026): an der Kopfzeile verschiebbar wie das ✦-Fenster (Platz je Gerät gemerkt, Doppeltipp setzt zurück).
+  const flug = useVerschiebbar<HTMLDivElement>("familienakte_steuer_fenster_lage_v1", { sichtbar: 72, sichtbarLinks: 120 });
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !laeuft) onZu(); }} onKeyDown={(e) => { if (e.key === "Escape") onZu(); }}>
-    <div className="modal steuer-dialog" role="dialog" aria-modal="true" aria-labelledby="steuer-dialog-titel" data-steuer-dialog>
-      <div className="modal-head"><div><span className="eyebrow dark sm-flach">{titel}</span><h2 id="steuer-dialog-titel">Für die Steuer</h2></div><button type="button" className="icon-button" onClick={onZu} aria-label="Fenster schließen"><X/></button></div>
+    <div ref={flug.ref} style={flug.style} className="modal steuer-dialog" role="dialog" aria-modal="true" aria-labelledby="steuer-dialog-titel" data-steuer-dialog>
+      <div className="modal-head ki-griff" {...flug.griff} title="Ziehen verschiebt das Fenster. Doppeltipp setzt es zurück." data-steuer-dialog-griff><div><span className="eyebrow dark sm-flach">{titel}</span><h2 id="steuer-dialog-titel">Für die Steuer</h2></div><button type="button" className="icon-button" onClick={onZu} aria-label="Fenster schließen"><X/></button></div>
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); speichern(); }}>
         <label><span className="sm-mit-info">Steuerjahr {vorschlag?.jahrPruefen && !ja && <em className="sm-pruefen">Jahr prüfen</em>}<InfoPopover label="Steuerjahr erklären" text="Es zählt der Tag der Zahlung, nicht das Datum der Rechnung. Eine Rechnung vom Dezember, bezahlt im Januar, gehört ins neue Jahr. Ausnahme: Lohnsteuer- und Jahresbescheinigungen gehören in das Jahr, das sie nennen."/></span>
           <select value={jahr} onChange={(e) => setJahr(Number(e.target.value))} data-steuer-dialog-jahr>{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label>

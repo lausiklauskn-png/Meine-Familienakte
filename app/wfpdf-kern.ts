@@ -115,6 +115,7 @@ export async function scannen(opt: { titel?: string; fertigText?: string; name?:
     },
   });
   const st = SC.zustand(); if (st) st.durchsuchbar = true;   // Textebene: damit gehen Scans unkenntlich an die KI und die Felder bekommen Beschriftungen
+  (await import("./scan-hinweis")).scanHinweisAnbinden();   // B2: ⓘ an gesperrten Knöpfen
 }
 
 // ---------- Texterkennung für Scans und Bilder (Tesseract aus Workflow PDF, auf dem Gerät) ----------
