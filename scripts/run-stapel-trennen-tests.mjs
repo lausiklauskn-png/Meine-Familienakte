@@ -162,7 +162,12 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.deepEqual([z("1O.12.2O26").wort, z("T5,OO").wort, z("O1234").wort, z("12:3O").wort, z("V0rgang").wort], ["10.12.2026", "15,00", "01234", "12:30", "Vorgang"]);
   assert.ok(z("2B.03.2026").zweifel && z("2B.03.2026").wort === "2B.03.2026", "B ↔ 3/8 nie geraten, nur Zweifel");
   for (const w of ["Rechnung", "OTTO", "TO", "HR-778899", "A123456789", "KD-2024-118833", "DE0O12", "XY", "B0X", "1.234,56"]) assert.ok(!z(w).geaendert && !z(w).zweifel, `Gegenprobe unverändert: ${w}`);
-  gruen("Unsichere Wörter: bekannte Wörter nicht, Ziffern erst ab 80 %, Seiten-Wörterbuch; O/0 und T/1 im Zusammenhang berichtigt, B/3 nur markiert, Kennzeichen/IBAN/Zeichen unangetastet");
+  // Nachtrag Klaus: „W wird oft als zwei V gelesen“ – nur zu W, wenn ein bekanntes Wort entsteht; sonst markieren; echte Abkürzungen bleiben
+  assert.deepEqual([z("VVir").wort, z("VVasser,").wort, z("Zahlungsvveise").wort], ["Wir", "Wasser,", "Zahlungsvveise"]);
+  assert.ok(z("VVir").geaendert && !z("Zahlungsvveise").geaendert && z("Zahlungsvveise").zweifel, "unbekannt → nur markiert");
+  assert.equal(u.zeichenBerichtigen("VVolkenkasse", new Set(["wolkenkasse"])).wort, "Wolkenkasse", "Seiten-Wörterbuch: bekannt → W");
+  for (const w of ["VVaG", "VVG", "Vorgang", "VV-AB 123", "Evva"]) { const r = z(w); assert.ok(!r.geaendert && (!r.zweifel || w === "Evva"), `Gegenprobe VV: ${w} ${JSON.stringify(r)}`); }
+  gruen("Unsichere Wörter: bekannte Wörter nicht, Ziffern erst ab 80 %, Seiten-Wörterbuch; O/0 und T/1 im Zusammenhang berichtigt, B/3 nur markiert, „VV“ → „W“ nur zu bekanntem Wort, Kennzeichen/IBAN/Zeichen/VVaG unangetastet");
 }
 {
   // 2.28.115 Block D: angefangene Stapel – Zeile für die Karte, Aufräumen nur zum Anzeigen (beim Start ist der Eingang evtl. leer), Ablauf nach 60 Tagen.

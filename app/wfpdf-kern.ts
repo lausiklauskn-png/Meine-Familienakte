@@ -158,15 +158,16 @@ export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
     const grenze = (globalThis as { __unsicherUnter?: number }).__unsicherUnter ?? (typeof r.data.unsicherSchwelle === "number" ? r.data.unsicherSchwelle * 100 : UNSICHER_UNTER);
     for (const wo of (li as { words?: Wort[] }).words || []) {
       const wt = String(wo.text || "").trim(); if (!wt) continue;
-      const k = t.indexOf(wt, ab); if (k < 0) continue; ab = k + wt.length;
+      const k = t.indexOf(wt, ab); if (k < 0) continue;
       // Klaus 10.12.2026: die Markierung saß neben dem Wort (Lage aus Buchstabenanteil der Zeile geschätzt) – jetzt die Wort-Box der Erkennung
       const vorher = (wo.confidence ?? 100) < grenze && /[\p{L}\p{N}]/u.test(wt);
       // Klaus 10.12.2026: O/0 und T/1 verwechselt – im Zahl-/Wort-Zusammenhang berichtigen (gleiche Länge), B/3/8 nie raten; beides markieren
-      const zb = g.__unsicherFilterAus ? { wort: wt, geaendert: false, zweifel: false } : zeichenBerichtigen(wt);
-      if (zb.geaendert) t = t.slice(0, k) + zb.wort + t.slice(k + wt.length);
+      const zb = g.__unsicherFilterAus ? { wort: wt, geaendert: false, zweifel: false } : zeichenBerichtigen(wt, bekannt);
+      if (zb.geaendert) t = t.slice(0, k) + zb.wort + t.slice(k + wt.length); // „VV“ → „W“ ist kürzer: die folgenden Wörter werden im neuen Text gesucht
+      ab = k + zb.wort.length;
       const nachher = g.__unsicherFilterAus ? vorher : zb.geaendert || zb.zweifel || unsicherMarkieren(zb.wort, wo.confidence ?? 100, grenze, bekannt);
       g.__unsicherMessen?.push({ wort: zb.wort, roh: wt, sicherheit: wo.confidence ?? 100, vorher, nachher } as never);
-      if (nachher) { const wb = wo.bbox; unsicher.push({ s: k, l: wt.length, ...(wb && wb.x1 > wb.x0 && wb.y1 > wb.y0 ? { b: { x: wb.x0 / c.width * 100, y: wb.y0 / c.height * 100, w: (wb.x1 - wb.x0) / c.width * 100, h: (wb.y1 - wb.y0) / c.height * 100 } } : {}) }); }
+      if (nachher) { const wb = wo.bbox; unsicher.push({ s: k, l: zb.wort.length, ...(wb && wb.x1 > wb.x0 && wb.y1 > wb.y0 ? { b: { x: wb.x0 / c.width * 100, y: wb.y0 / c.height * 100, w: (wb.x1 - wb.x0) / c.width * 100, h: (wb.y1 - wb.y0) / c.height * 100 } } : {}) }); }
     }
     out.push({ text: t, x: b.x0 / c.width * 100, y: b.y0 / c.height * 100, w: (b.x1 - b.x0) / c.width * 100, h: (b.y1 - b.y0) / c.height * 100, ...(unsicher.length ? { unsicher } : {}) });
   }

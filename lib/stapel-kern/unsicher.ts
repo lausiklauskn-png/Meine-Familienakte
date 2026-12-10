@@ -82,8 +82,22 @@ const ZAHL_FORM = [
 ];
 const ALS_ZIFFER: Record<string, string> = { O: "0", o: "0", T: "1", I: "1", l: "1", "|": "1" };
 
-/** Ein Wort der Texterkennung prüfen. `wort` = berichtigt (gleiche Länge), `geaendert` = etwas getauscht, `zweifel` = B/3/8 o. Ä. unklar. */
-export function zeichenBerichtigen(wort: string): { wort: string; geaendert: boolean; zweifel: boolean } {
+/** Echte Abkürzungen mit „VV“ (Versicherungsverein a. G., Versicherungsvertragsgesetz …) – kein verlesenes W. */
+const VV_ABKUERZUNG = /^(VVaG|VVG|VV|VVO|VVV)$/;
+
+/** Ein Wort der Texterkennung prüfen. `wort` = berichtigt (O/0, T/1 gleich lang; „VV“ → „W“ ein Zeichen kürzer), `geaendert` = etwas
+ *  getauscht, `zweifel` = unklar (B/3/8, „VV“ ohne bekanntes Wort) – beides wird markiert. `bekannt` = Seiten-Wörterbuch. */
+export function zeichenBerichtigen(wort: string, bekannt: ReadonlySet<string> = new Set()): { wort: string; geaendert: boolean; zweifel: boolean } {
+  // Klaus 10.12.2026 (Nachtrag): „W wird oft als zwei V gelesen“ – nur zu W, wenn daraus ein bekanntes Wort wird; sonst markieren
+  if (/vv/i.test(wort) && !/\p{N}/u.test(wort)) {
+    const ohne = wort.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+    if (!VV_ABKUERZUNG.test(ohne)) {
+      const neu = wort.replace(/VV/g, "W").replace(/vv/g, "w").replace(/Vv/g, "W");
+      const k = wortKern(neu);
+      if (k.length >= 2 && (GRUNDWOERTER.has(k) || bekannt.has(k))) return { wort: neu, geaendert: true, zweifel: false };
+      return { wort, geaendert: false, zweifel: true };
+    }
+  }
   const ziffern = (wort.match(/\d/g) || []).length, buchst = (wort.match(/\p{L}/gu) || []).length;
   // Zahl: mindestens eine echte Ziffer, alle Buchstaben verwechselbar (O, T, I, l, B), und nach dem Tausch eine klare Zahlform
   const nurVerwechselbar = [...wort].filter((c) => /\p{L}/u.test(c)).every((c) => c in ALS_ZIFFER || c === "B");
