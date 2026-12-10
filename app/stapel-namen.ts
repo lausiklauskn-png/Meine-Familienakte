@@ -21,3 +21,8 @@ export const STAPEL_TEXTE: StapelAnschluss["texte"] = {
   nichtBestaetigt: "Nicht bestätigte Briefe warten im Eingang.",
 };
 export const STAPEL_SPEICHER = { stelle: "familienakte-stapel-stelle-v1" };
+
+/** Lern-Zählwerte von „Mit KI bearbeiten“ (nur Zahlen, keine Texte – Lernbericht unter Hilfe › App verbessern holt sie hier ab). */
+const LERNEN = "familienakte-stapel-lernen-v1";
+export function stapelLernenLesen(): Record<string, number> { try { const z = JSON.parse(localStorage.getItem(LERNEN) || "{}"); return z && typeof z === "object" ? z : {}; } catch { return {}; } }
+export function stapelLernenSchreiben(z: Record<string, number>) { try { localStorage.setItem(LERNEN, JSON.stringify(z)); } catch { /* nur in dieser Sitzung */ } }

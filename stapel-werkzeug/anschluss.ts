@@ -12,13 +12,14 @@ import type { StapelDienste } from "./dienste";
 import type { StapelStand } from "./kern/stand.ts";
 import type { LesbarAngaben } from "./kern/lesbar.ts";
 import type { KiEinordnung } from "./ki-einordnen";
+import type { KiTor, LernZaehler } from "./ki-bearbeiten";
 
 export type StapelModus = "akte" | "organizer";
 /** Ein gewählter Stapel: Datei aus der Auswahl oder ein PDF, das schon bei der App liegt (`itemId`). */
 export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source?: string };
 /** Ein fertiger Teil: die Datei, ihr gelesener Text (leer = nicht gelesen) und die Seiten im Original (0-basiert). */
 export type StapelTeil = { datei: File; text: string; seiten: number[] };
-export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string };
+export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string; /** Frist aus „Mit KI bearbeiten“, angehakt */ frist?: { datum: string; was: string } };
 /** Ein Termin, den die App im Teil erkannt hat. `fest` = schon eingetragen; `uneinig` = zwei Lesungen stimmen nicht überein. */
 export type BriefTermin = { id: string; titel: string; datum: string; fest: boolean; uneinig: boolean; zitat?: string };
 /** Was die App zu einem übergebenen Teil weiß (für die Karten im Schritt Einordnen). */
@@ -61,6 +62,19 @@ export type StapelKopie<O extends { name: string } = FileSystemDirectoryHandle> 
   kopienSchreiben: (ordner: O, briefe: KopieBrief[], fortschritt: (n: number) => void) => Promise<{ namen: string[]; fehler: string[]; geschrieben: boolean[] }>;
 };
 
+/** „Mit KI bearbeiten“ (Weg 1 Sortieren/Benennen, Weg 2 Texterkennung prüfen). Was hinausgeht, ist immer pseudonymisiert (`tor`). */
+export type StapelKi = {
+  /** Umkehrbare Maske der App (dieselbe wie bei KI-E-Mail und Copilot). null = nicht verfügbar → Meldung mit `torFehlt`. */
+  tor: () => KiTor | null;
+  torFehlt?: string;
+  /** Direkt-Weg (eigener Schlüssel): eine Frage, eine Antwort. `grund` = warum nicht (dann Kopier-Weg mit dieser Meldung). */
+  direkt: () => Promise<{ fragen: (auftrag: string, signal?: AbortSignal) => Promise<string> } | { grund: string }>;
+  /** Arten für den Titel (feste Liste der App) */
+  arten?: readonly string[];
+  /** Lern-Zählwerte (nur Zahlen, Speicher der App) */
+  lernen?: { lesen: () => LernZaehler; schreiben: (z: LernZaehler) => void };
+};
+
 /** Schritt Einordnen (nur Modus „akte“). */
 export type StapelEinordnen = {
   /** Wählbare Bereiche und die allgemeinen (gelten als „unsicher“) */
@@ -74,6 +88,12 @@ export type StapelEinordnen = {
   /** „Mit KI einordnen“: Fenster der App; ohne = kein Knopf */
   ki?: (p: { stuecke: Array<{ id: string; name: string; text: string }>; onEinordnen: (m: Map<string, KiEinordnung>) => void; onClose: () => void }) => ReactNode;
   kopie?: StapelKopie;
+  /** „Mit KI bearbeiten“; ohne = der Knopf sagt, was fehlt */
+  bearbeiten?: StapelKi;
+  /** Hinweis, wenn `bearbeiten` fehlt (Lösungsweg) */
+  bearbeitenFehlt?: string;
+  /** Frist aus einem KI-Vorschlag nach dem Ablegen eintragen */
+  fristAnlegen?: (docId: string, frist: { datum: string; was: string }) => Promise<void>;
 };
 
 export type StapelHintergrund<J = { laeuft: boolean; text?: string; briefe: number; fehler?: string }> = {
@@ -103,6 +123,8 @@ export type StapelAnschluss = {
   /** Fertige Teile an die App. `aufgeteilt` = mehr als ein Teil oder Seiten weggelassen/gedreht. Gibt die Kennungen der Teile zurück. */
   uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean) => Promise<string[]>;
   einordnen?: StapelEinordnen;
+  /** Text eines übergebenen Teils hat sich geändert (angenommene Berichtigungen) */
+  textGeaendert?: (id: string, text: string) => Promise<void>;
 };
 
 /** Was im Anschluss fehlt (leer = vollständig). Namen und Speicher müssen gesetzt sein – das Paket hat keine eigenen. */

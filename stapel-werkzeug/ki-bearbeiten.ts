@@ -68,13 +68,13 @@ export type BerichtigungsArt = "O0" | "T1" | "VVW" | "B3" | "datum" | "betrag" |
 export type KiBerichtigung = { seite: number; zeile: number; s: number; l: number; alt: string; neu: string; art: BerichtigungsArt; /** Kennzeichen/IBAN/Aktenzeichen: nie vorausgewählt */ schutz: boolean };
 
 /** Auftrag für EINEN Teil: jede Zeile mit Nummer „S1Z3“, pseudonymisiert (Zuordnung `map` wird fortgeschrieben). */
-export function ocrAuftrag(tor: KiTor, seiten: KiSeite[], map: Record<string, string> = {}): { auftrag: string; map: Record<string, string>; leck: string | null; zeilen: Map<string, string> } {
+export function ocrAuftrag(tor: KiTor, seiten: KiSeite[], map: Record<string, string> = {}, vorsilbe = ""): { auftrag: string; map: Record<string, string>; leck: string | null; zeilen: Map<string, string> } {
   const zeilen = new Map<string, string>(); const liste: string[] = [];
   for (const [s, seite] of seiten.entries()) for (const [z, zl] of seite.zeilen.entries()) {
     if (!zl.text.trim()) continue;
     const v = tor.verdecken(zl.text, map); map = v.map;
     if (v.leck) return { auftrag: "", map, leck: v.leck, zeilen };
-    const k = `S${s + 1}Z${z + 1}`; zeilen.set(k, v.text); liste.push(`${k}: ${v.text}`);
+    const k = `${vorsilbe}S${s + 1}Z${z + 1}`; zeilen.set(k, v.text); liste.push(`${k}: ${v.text}`);
   }
   const auftrag = [
     "Prüfe diesen Text aus einer Texterkennung auf Lesefehler (z. B. O statt 0, l/I/T statt 1, VV statt W, B statt 3 oder 8, falsch gelesene Daten und Beträge).",
@@ -106,11 +106,11 @@ export function berichtigungsArt(alt: string, neu: string): BerichtigungsArt {
 }
 
 /** Antwort lesen: nur Berichtigungen, deren `alt` in DIESER Zeile steht (verdeckt und echt), ohne Platzhalter; Lage im echten Text. */
-export function ocrAntwortLesen(antwort: string, gesendet: Map<string, string>, seiten: KiSeite[]): KiBerichtigung[] {
+export function ocrAntwortLesen(antwort: string, gesendet: Map<string, string>, seiten: KiSeite[], vorsilbe = ""): KiBerichtigung[] {
   const roh = jsonAus(antwort); if (!Array.isArray(roh)) return [];
   const out: KiBerichtigung[] = []; const da = new Set<string>();
   for (const e of roh as Array<Record<string, unknown>>) {
-    const k = String(e?.zeile || ""); const m = k.match(/^S(\d+)Z(\d+)$/); if (!m) continue;
+    const k = String(e?.zeile || ""); if (!k.startsWith(vorsilbe)) continue; const m = k.slice(vorsilbe.length).match(/^S(\d+)Z(\d+)$/); if (!m) continue;
     const alt = typeof e.alt === "string" ? e.alt : "", neu = typeof e.neu === "string" ? e.neu.trim() : "";
     if (!alt.trim() || !neu || alt.trim() === neu || PLATZHALTER.test(alt) || PLATZHALTER.test(neu) || alt.length > 60) continue;
     const verdeckt = gesendet.get(k); if (!verdeckt || !verdeckt.includes(alt)) continue;
@@ -135,4 +135,49 @@ export function lernZaehlen(z: LernZaehler, e: LernEintrag): LernZaehler {
   const k = [weg, ARTEN.has(e.art) ? e.art : "sonst", ent, STUFEN.has(e.stufe) ? e.stufe : "sicher"].join("|");
   if (!(k in z) && Object.keys(z).length >= LERN_MAX_SCHLUESSEL) return z;
   return { ...z, [k]: Math.min((z[k] || 0) + 1, 1e6) };
+}
+
+// ---------- Ablauf: direkt (je Teil, mit Fortschritt) oder als EIN Auftrag zum Kopieren ----------
+export type KiFrager = { fragen: (auftrag: string, signal?: AbortSignal) => Promise<string> };
+export type KiOcrTeil = { id: string; seiten: KiSeite[] };
+export type KopierAuftrag<E> = { auftrag: string; lesen: (antwort: string) => E };
+
+/** Weg 1 für mehrere Teile: direkt Teil für Teil (`fortschritt(i, n)`), sonst ein Kopier-Auftrag. Fehler je Teil werden gesammelt. */
+export async function kiSortieren(tor: KiTor, frager: KiFrager | null, teile: KiTeil[], bereiche: readonly string[], arten: readonly string[],
+  o: { fortschritt?: (i: number, n: number) => void; signal?: AbortSignal } = {}): Promise<{ vorschlaege: Map<string, KiSortVorschlag>; fehler: string[] } | { kopieren: KopierAuftrag<Map<string, KiSortVorschlag>> } | { leck: string }> {
+  if (!frager) {
+    const a = sortierAuftrag(tor, teile, bereiche, arten); if (a.leck) return { leck: a.leck };
+    return { kopieren: { auftrag: a.auftrag, lesen: (antwort) => sortierAntwortLesen(tor, antwort, a.map, teile, bereiche) } };
+  }
+  const vorschlaege = new Map<string, KiSortVorschlag>(); const fehler: string[] = [];
+  for (const [i, t] of teile.entries()) {
+    if (o.signal?.aborted) break;
+    o.fortschritt?.(i + 1, teile.length);
+    const a = sortierAuftrag(tor, [t], bereiche, arten); if (a.leck) { fehler.push(`Teil ${i + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.`); continue; }
+    try { const v = sortierAntwortLesen(tor, await frager.fragen(a.auftrag, o.signal), a.map, [t], bereiche).get(t.id); if (v) vorschlaege.set(t.id, v); else fehler.push(`Teil ${i + 1}: Antwort nicht lesbar.`); }
+    catch (e) { fehler.push(`Teil ${i + 1}: ${e instanceof Error ? e.message : "KI nicht erreichbar"}`); if (/Schlüssel|Internet|angehalten/i.test(String((e as Error)?.message))) break; }
+  }
+  return { vorschlaege, fehler };
+}
+
+/** Weg 2 für mehrere Teile: direkt Teil für Teil, sonst ein Kopier-Auftrag (Zeilen mit Vorsilbe T1, T2 …). */
+export async function kiTextPruefen(tor: KiTor, frager: KiFrager | null, teile: KiOcrTeil[], o: { fortschritt?: (i: number, n: number) => void; signal?: AbortSignal } = {}):
+  Promise<{ berichtigungen: Map<string, KiBerichtigung[]>; fehler: string[] } | { kopieren: KopierAuftrag<Map<string, KiBerichtigung[]>> } | { leck: string }> {
+  if (!frager) {
+    let map: Record<string, string> = {}; const teileA: Array<{ t: KiOcrTeil; vorsilbe: string; zeilen: Map<string, string> }> = []; const auftraege: string[] = [];
+    for (const [i, t] of teile.entries()) {
+      const a = ocrAuftrag(tor, t.seiten, map, `T${i + 1}`); map = a.map; if (a.leck) return { leck: a.leck };
+      teileA.push({ t, vorsilbe: `T${i + 1}`, zeilen: a.zeilen }); auftraege.push(i === 0 ? a.auftrag : a.auftrag.split("\n").filter((z) => /^T\d+S\d+Z\d+: /.test(z)).join("\n"));
+    }
+    return { kopieren: { auftrag: auftraege.join("\n"), lesen: (antwort) => new Map(teileA.map((x) => [x.t.id, ocrAntwortLesen(antwort, x.zeilen, x.t.seiten, x.vorsilbe)])) } };
+  }
+  const berichtigungen = new Map<string, KiBerichtigung[]>(); const fehler: string[] = [];
+  for (const [i, t] of teile.entries()) {
+    if (o.signal?.aborted) break;
+    o.fortschritt?.(i + 1, teile.length);
+    const a = ocrAuftrag(tor, t.seiten); if (a.leck) { fehler.push(`Teil ${i + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.`); continue; }
+    try { berichtigungen.set(t.id, ocrAntwortLesen(await frager.fragen(a.auftrag, o.signal), a.zeilen, t.seiten)); }
+    catch (e) { fehler.push(`Teil ${i + 1}: ${e instanceof Error ? e.message : "KI nicht erreichbar"}`); if (/Schlüssel|Internet|angehalten/i.test(String((e as Error)?.message))) break; }
+  }
+  return { berichtigungen, fehler };
 }

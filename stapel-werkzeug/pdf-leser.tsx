@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import "./pdf-leser.css";
 import { ChevronDown, ChevronUp, MoveHorizontal, PanelLeft, RotateCw, Search, ZoomIn, ZoomOut } from "lucide-react";
 
-export type LeserZeile = { text: string; y: number; x?: number; w?: number; h?: number; /** unsichere Wörter der Texterkennung (Anfang, Länge; `b` = Wort-Box in %, sonst geschätzt) */ unsicher?: Array<{ s: number; l: number; b?: { x: number; y: number; w: number; h: number } }> };
+export type LeserZeile = { text: string; y: number; x?: number; w?: number; h?: number; /** unsichere Wörter der Texterkennung (Anfang, Länge; `b` = Wort-Box in %, sonst geschätzt) */ unsicher?: Array<{ s: number; l: number; b?: { x: number; y: number; w: number; h: number }; /** Berichtigung der KI (Weg „Texterkennung prüfen“) */ ki?: string; /** nie vorausgewählt (Kennzeichen, IBAN, Aktenzeichen) */ schutz?: boolean }> };
 export type UnsicheresWort = { seite: number; zeile: number; s: number; l: number };
 /** Alle unsicheren Wörter der Reihe nach (Seite, Zeile, Lage). */
 export const unsichereWoerter = (seiten: Array<Pick<LeserSeite, "zeilen">>): UnsicheresWort[] => seiten.flatMap((x, seite) => (x.zeilen || []).flatMap((z, zeile) => (z.unsicher || []).map((u) => ({ seite, zeile, s: u.s, l: u.l }))));
@@ -54,7 +54,7 @@ function Seitenbild({ i, nah, breitePx, drehung, zeichne }: { i: number; nah: bo
   return <canvas ref={ref} className={fertig ? "fertig" : ""} aria-hidden="true"/>;
 }
 
-export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken, vorSeite, seitenKlasse, seitenZusatz, kopfZusatz, fuss, onSeite, steuerung, beschriftung = "Seite", onWort, onAlleRichtig }: {
+export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken, vorSeite, seitenKlasse, seitenZusatz, kopfZusatz, fuss, onSeite, steuerung, beschriftung = "Seite", onWort, onAlleRichtig, onAlleKi }: {
   seiten: LeserSeite[];
   zeichne: (i: number, c: HTMLCanvasElement, breite: number, drehung: number) => Promise<void>;
   drehung?: Record<number, number>; onDrehen?: (i: number, grad: number) => void;
@@ -66,6 +66,7 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
   beschriftung?: string;
   /** Unsicheres Wort ändern (`neu`) oder als richtig bestätigen (null). Ohne: keine Markierung unsicherer Wörter. */ onWort?: (w: UnsicheresWort, neu: string | null) => void;
   onAlleRichtig?: () => void;
+  /** KI-Berichtigungen einer Seite alle annehmen (ohne geschützte) */ onAlleKi?: (seite: number) => void;
 }) {
   const n = seiten.length;
   const band = useRef<HTMLDivElement>(null);
@@ -86,7 +87,9 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
   const unsichere = useMemo(() => onWort ? unsichereWoerter(seiten) : [], [seiten, onWort]);
   const [offen, setOffen] = useState<UnsicheresWort | null>(null);
   const [wortFeld, setWortFeld] = useState("");
-  const wortOeffnen = (w: UnsicheresWort) => { setOffen(w); setWortFeld(seiten[w.seite].zeilen?.[w.zeile]?.text.slice(w.s, w.s + w.l) || ""); };
+  const kiVon = (w: UnsicheresWort | null) => w ? seiten[w.seite]?.zeilen?.[w.zeile]?.unsicher?.find((u) => u.s === w.s && u.l === w.l) : undefined;
+  // KI-Berichtigung: im Feld steht der Vorschlag (geschützte Angaben nie vorausgewählt: dort das Original)
+  const wortOeffnen = (w: UnsicheresWort) => { setOffen(w); const u = kiVon(w); const alt = seiten[w.seite].zeilen?.[w.zeile]?.text.slice(w.s, w.s + w.l) || ""; setWortFeld(u?.ki && !u.schutz ? u.ki : alt); };
   const gleich = (a: UnsicheresWort | null, b: UnsicheresWort) => !!a && a.seite === b.seite && a.zeile === b.zeile && a.s === b.s;
 
   useEffect(() => {
@@ -200,17 +203,21 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
               {hier.map((t) => { const zl = s.zeilen?.[t.zeile]; if (!zl) return null; const r = gedreht(trefferRahmen(zl, t.start, t.laenge), d); const k = treffer.indexOf(t);
                 return <mark key={`${t.zeile}-${t.start}`} className={`pl-treffer${k === aktiv ? " aktiv" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }} data-leser-markierung={k === aktiv ? "aktiv" : "treffer"}/>; })}
               {onWort && (s.zeilen || []).flatMap((zl, j) => (zl.unsicher || []).map((u) => { const r = gedreht(u.b ?? trefferRahmen(zl, u.s, u.l), d); const w = { seite: i, zeile: j, s: u.s, l: u.l };
-                return <button type="button" key={`u${j}-${u.s}`} className={`pl-unsicher${gleich(offen, w) ? " offen" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }}
-                  onClick={() => wortOeffnen(w)} data-ohne-hinweis aria-label={`Unsicher erkannt: ${zl.text.slice(u.s, u.s + u.l)} – prüfen`} data-leser-unsicher={`${i}-${j}-${u.s}`}/>; }))}
+                return <button type="button" key={`u${j}-${u.s}`} className={`pl-unsicher${u.ki ? " pl-ki" : ""}${gleich(offen, w) ? " offen" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }}
+                  onClick={() => wortOeffnen(w)} data-ohne-hinweis aria-label={u.ki ? `KI schlägt vor: ${zl.text.slice(u.s, u.s + u.l)} → ${u.ki}` : `Unsicher erkannt: ${zl.text.slice(u.s, u.s + u.l)} – prüfen`} data-leser-unsicher={`${i}-${j}-${u.s}`} data-leser-ki={u.ki ? (u.schutz ? "schutz" : "ja") : undefined}/>; }))}
               {offen && offen.seite === i && (() => { const zl = s.zeilen?.[offen.zeile]; if (!zl) return null; const r = gedreht(trefferRahmen(zl, offen.s, offen.l), d);
                 return <form className="pl-wortfeld" style={{ left: `${Math.min(r.x, 60)}%`, top: `${Math.min(r.y + r.h + 0.5, 90)}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
                   <input value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" autoFocus data-leser-wort/>
                   <button type="submit" className="icon-button" aria-label="Stimmt" title="Stimmt (mit Änderung übernehmen)" data-leser-wort-stimmt>✓</button>
+                  {(() => { const u = kiVon(offen); return u?.ki ? <>
+                    {u.schutz && <button type="button" className="text-link pl-ki-vorschlag" onClick={() => setWortFeld(u.ki!)} title="Geschützte Angabe – nur bewusst übernehmen" data-leser-ki-vorschlag>Vorschlag: {u.ki}</button>}
+                    <button type="button" className="text-link" onClick={() => wortFertig(null)} title="Vorschlag ablehnen – das Erkannte stimmt" data-leser-wort-ablehnen>Ablehnen</button></> : null; })()}
                   <button type="button" className="icon-button" onClick={() => setOffen(null)} aria-label="Schließen" data-leser-wort-zu>×</button>
                 </form>; })()}
               <span className="pl-nr" aria-hidden="true">{i + 1}</span>
               <div className="pl-knoepfe">
                 {onDrehen && <button type="button" className="icon-button" onClick={() => onDrehen(i, (d + 90) % 360)} aria-label={`${beschriftung} ${i + 1} drehen`} title="Um 90° drehen" data-leser-drehen={i}><RotateCw size={16}/></button>}
+                {onAlleKi && s.zeilen?.some((z) => z.unsicher?.some((u) => u.ki && !u.schutz)) && <button type="button" className="text-link" onClick={() => { setOffen(null); onAlleKi(i); }} data-leser-alle-ki={i}>Alle annehmen</button>}
                 {seitenZusatz?.(i)}
               </div>
             </section>
