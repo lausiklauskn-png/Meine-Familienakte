@@ -11,7 +11,8 @@
       „FamilyFolders“ der Akte kennt kein „Zuletzt“ – hier nachgebaut über ordnerMerken/ordnerOeffnen der Akte. „Vergessen“ nimmt nur den
       Eintrag aus der Liste; eine Freigabe wird nie zurückgegeben (Regel „Freigaben.inGebrauch“). Arbeits-/Backup-Ordner und
       Sicherung-Löschen des Organizers gibt es in der Akte nicht (fehlen → der Organizer nimmt seinen Rückfall).
-   5. Übergabe (window.DO_RAHMEN, src/rahmen.ts des Organizers): Index und Originale gehen als Nachricht an die Akte. */
+   5. Übergabe (window.DO_RAHMEN, src/rahmen.ts des Organizers): Index und Originale gehen als Nachricht an die Akte.
+   6. Dateien aus der Akte („fa-organizer-dateien“) landen auf der Fläche des Organizers wie hineingezogen. */
 (function () {
   "use strict";
   var W = window, oben = W.top !== W ? W.top : null, eingebettet = W.parent !== W;
@@ -122,6 +123,30 @@
         });
       }
     };
+    // 6. Dateien aus der Akte (B5: gerade gezogene Blätter aus „Mehrere Seiten“) – als wären sie auf die Fläche gezogen worden.
+    //    Der Organizer fügt sie zu dem dazu, was schon da ist (gleicher Inhalt = doppelt). Wartet, bis die Fläche da ist.
+    var hineinlegen = function (dateien, id, versuch) {
+      var ziel = document.querySelector("[data-ablage]");
+      if (!ziel) {
+        var nav = document.querySelector('[data-nav="ordner"]');
+        if (nav && versuch === 0) nav.click();
+        if (versuch < 100) { setTimeout(function () { hineinlegen(dateien, id, versuch + 1); }, 100); return; }
+        melde({ typ: "fa-organizer-dateien-da", id: id, ok: false }); return;
+      }
+      try {
+        var dt = new DataTransfer();
+        dateien.forEach(function (f) { dt.items.add(f); });
+        ziel.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+        melde({ typ: "fa-organizer-dateien-da", id: id, ok: true, anzahl: dateien.length });
+      } catch { melde({ typ: "fa-organizer-dateien-da", id: id, ok: false }); }
+    };
+    W.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || e.source !== W.parent) return;
+      var d = e.data || {};
+      if (d.typ !== "fa-organizer-dateien" || !Array.isArray(d.dateien)) return;
+      var dateien = d.dateien.filter(function (f) { return f instanceof W.File; });
+      if (dateien.length) hineinlegen(dateien, d.id, 0);
+    });
     W.addEventListener("load", function () { melde({ typ: "fa-organizer-bereit" }); });
   }
 })();

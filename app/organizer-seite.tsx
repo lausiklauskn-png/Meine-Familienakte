@@ -9,7 +9,8 @@ import { ORGANIZER_INDEX } from "../lib/organizer-uebernahme";
 export const ORGANIZER_ADRESSE = "apps/organizer/index.html";
 export type OrganizerUebergabe = { dateien: File[]; index: File | null };
 
-export function OrganizerSeite({ kopf, onUebergabe }: { kopf: React.ReactNode; onUebergabe: (u: OrganizerUebergabe) => Promise<boolean> }) {
+/** dateien (B5): gerade gezogene Blätter aus „Ablegen › Fotografieren › Mehrere Seiten“ – gehen in den Organizer wie hineingezogen. */
+export function OrganizerSeite({ kopf, onUebergabe, dateien = null, onDateienGenommen }: { kopf: React.ReactNode; onUebergabe: (u: OrganizerUebergabe) => Promise<boolean>; dateien?: File[] | null; onDateienGenommen?: () => void }) {
   const rahmen = useRef<HTMLIFrameElement>(null);
   const uebergabe = useRef(onUebergabe); uebergabe.current = onUebergabe;
   const [bereit, setBereit] = useState(false);
@@ -36,6 +37,12 @@ export function OrganizerSeite({ kopf, onUebergabe }: { kopf: React.ReactNode; o
     window.addEventListener("message", hoer);
     return () => window.removeEventListener("message", hoer);
   }, []);
+  const genommen = useRef(onDateienGenommen); genommen.current = onDateienGenommen;
+  useEffect(() => {
+    if (!bereit || !dateien?.length) return;
+    rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-dateien", id: crypto.randomUUID(), dateien }, location.origin);
+    genommen.current?.();
+  }, [bereit, dateien]);
   return <div className="organizer-seite" data-organizer-seite={bereit ? "bereit" : "laedt"}>
     {kopf}
     <iframe ref={rahmen} className="organizer-rahmen" src={ORGANIZER_ADRESSE} title="Datei-Organizer" data-organizer-rahmen/>

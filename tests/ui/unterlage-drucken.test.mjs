@@ -72,17 +72,17 @@ try {
     return soll(imMenue === 0, `${imMenue} Menüpunkt(e) „Stapel scannen“`) && "keine eigene Menüzeile";
   });
 
-  await step("„Mehrere Seiten (Stapel)“ führt in die Stapel-Seite; „Neue Unterlage“ öffnet denselben Dialog", async () => {
+  await step("„Mehrere Seiten (Stapel)“ zieht gerade und führt in den Datei-Organizer; „Neue Unterlage“ öffnet denselben Dialog", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator("[data-ablegen-knopf]").first().click();
     await page.locator('[data-ablegen="foto"]').click();
     const bild = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 400; c.height = 500; const g = c.getContext("2d"); g.fillStyle = "#eee"; g.fillRect(0, 0, 400, 500); return Array.from(new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, "image/png"))).arrayBuffer())); });
     await page.locator('[data-ablegen-eingabe="stapel"]').setInputFiles([{ name: "Seite-1.png", mimeType: "image/png", buffer: Buffer.from(bild) }, { name: "Seite-2.png", mimeType: "image/png", buffer: Buffer.from(bild) }]);
-    await page.locator("[data-stapel-seite]").waitFor();
+    await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 90000 });
     await footer(page, "Dokumentenbibliothek");
     await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
     await page.locator("[data-ablegen-auswahl]").waitFor();
-    return "Stapel-Seite erreicht, „Neue Unterlage“ öffnet das Ablegen-Menü";
+    return "Datei-Organizer erreicht, „Neue Unterlage“ öffnet das Ablegen-Menü";
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }

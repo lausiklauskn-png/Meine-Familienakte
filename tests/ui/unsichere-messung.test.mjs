@@ -41,8 +41,8 @@ async function messen(browser, filterAus) {
   const page = await ctx.newPage(); page.setDefaultTimeout(600000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-  await page.click("[data-stapel-pruefen-start]");
+  if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+  await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
   await page.setInputFiles("[data-stapel-datei]", [{ name: "Post schlecht gescannt.pdf", mimeType: "application/pdf", buffer: Buffer.from(await schlechterScan(page, SEITEN, STUFE), "base64") }]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
   await page.waitForSelector("[data-stapel-briefe]", { timeout: 600000 });

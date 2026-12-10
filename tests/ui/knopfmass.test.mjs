@@ -48,10 +48,10 @@ try {
       const pg = await c.newPage(); pg.setDefaultTimeout(30000); const errors = collectErrors(pg); await pg.addInitScript(MESSEN);
       await pg.goto(adresse, { waitUntil: "networkidle" }); await ready(pg); return { c, pg, errors }; };
     const { c, pg: page, errors } = await neu(app.base);
-    await step(`${b.name}: Eingang`, async () => { await footer(page, "Eingang"); await page.locator("[data-stapel-pruefen-start]").waitFor();
+    await step(`${b.name}: Eingang`, async () => { await footer(page, "Eingang"); await page.locator("[data-eingang-kacheln]").waitFor();
       await page.evaluate(() => document.querySelector(".central-drop .button")?.scrollIntoView({ block: "center" })); return pruefe(page, b, "Eingang", "main", "eingang"); });
     await step(`${b.name}: Stapel prüfen (Schritt Wählen)`, async () => {
-      await page.locator("[data-stapel-pruefen-start]").click(); await page.locator('[data-stapel-pruefen="Wählen"]').waitFor();
+      await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.locator('[data-stapel-pruefen="Wählen"]').waitFor();
       const r = await pruefe(page, b, "Stapel", "[data-stapel-pruefen]", "stapel");
       await page.locator("[data-stapel-schliessen]").click(); return r;
     });

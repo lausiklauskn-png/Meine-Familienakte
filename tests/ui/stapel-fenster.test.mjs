@@ -35,8 +35,8 @@ try {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, locale: "de-DE", ...(vp.width < 500 ? { isMobile: true, hasTouch: true } : {}) });
     const page = await ctx.newPage(); page.setDefaultTimeout(120000); const errors = collectErrors(page);
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-    await page.click("[data-stapel-pruefen-start]");
+    if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     const seiten = eigen(stapel([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3]).seiten);
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post 40.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, seiten), "base64") }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');

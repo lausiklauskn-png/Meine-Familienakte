@@ -45,8 +45,8 @@ for (const [name, vp] of (process.env.NUR_1280 ? [["1280", { width: 1280, height
     await page.locator("[data-claude-schluessel]").fill(SCHLUESSEL); await page.locator("[data-claude-schluessel-speichern]").click();
     await page.locator("[data-claude-bereit]").waitFor();
     await page.locator("[data-ki-weg] button[aria-label='Fenster schließen']").click();
-    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-    await page.click("[data-stapel-pruefen-start]");
+    if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post KI.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, mitFehlern().seiten), "base64") }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector("[data-stapel-art]");

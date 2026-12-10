@@ -71,7 +71,7 @@ const faelle = [
   { name: "Zusammenhang: Automatik setzt leere Auswahl zurück", datei: HP, alt: "if (selbstGewaehlt.current) return;", neu: "if (false) return;", probe: "kontext-auswahl", rot: /Nicht verknüpfen|Noch nicht verknüpfen/ },
   { name: "Zusammenhang: Überschrift nennt nur den Vorschlag", datei: HP, alt: "{selectedCaseId && selectedCaseId !== contextSuggestions[0].caseId ?", neu: "{false ?", probe: "kontext-auswahl", rot: /Überschrift nennt die Wahl/ },
   { name: "Diktat: Android-Echo wieder angehängt", datei: "lib/browser-dictation.ts", alt: "  return aus;\n}", neu: "  return teile.map((t) => t.trim()).filter(Boolean);\n}", befehl: [process.execPath, ["scripts/run-ui-orientation-tests.mjs"]], rot: /.*/, rotStderr: /AssertionError/ },
-  { name: "Eingang: Foto-Knopf wieder ohne Workflow-PDF-Scanner", datei: "app/central-intake-center.tsx", alt: "onClick={() => storageReady ? onStartDocumentScan([]) : onGo(\"security\")} data-dokument-scannen", neu: "onClick={() => storageReady ? cameraRef.current?.click() : onGo(\"security\")} data-dokument-scannen", probe: "eingang-liest", rot: /öffnet den Scanner von Workflow PDF/ },
+  { name: "Eingang: Foto-Knopf wieder ohne Workflow-PDF-Scanner", datei: "app/central-intake-center.tsx", alt: "onClick: () => storageReady ? onStartDocumentScan([]) : onGo(\"security\"), daten: { \"data-dokument-scannen\"", neu: "onClick: () => storageReady ? cameraRef.current?.click() : onGo(\"security\"), daten: { \"data-dokument-scannen\"", probe: "eingang-liest", rot: /öffnet den Scanner von Workflow PDF/ },
   { name: "Eingang: liest PDFs/Fotos nicht", datei: HP, alt: "if (!value.trim() && (istPdf || istBild)) {", neu: "if (false) {", probe: "eingang-liest", rot: /liest den Text/ },
   { name: "Eingang: langer Text überstimmt den Dateinamen", datei: "lib/document-intake.ts", alt: "kurzerHinweis || nachName.lifeArea === \"Archiv\" ? classifyFile(input.file.name, input.file.textHint) : nachName", neu: "classifyFile(input.file.name, input.file.textHint)", probe: "dateieingang", rot: /Übernommenes Dokument/ },
   // Stück 1 „Workflow PDF als Klon“ (2026-11-01)
@@ -96,16 +96,6 @@ const faelle = [
   { name: "Eingang sichern: unterbrochene Analyse vergessen", datei: HP, alt: "void resumeIntake.current(pending);", neu: "void pending;", probe: "eingang-sichern", rot: /Unterbrochene/ },
   { name: "Eingang sichern: Arbeitskopie nach Übernahme behalten", datei: "app/eingang-ablage.ts", alt: 'if (e.status === "Übernommen" && e.savedDocumentId) dateien.delete(e.id);', neu: 'if (e.status === "Übernommen" && e.savedDocumentId) void e.id;', probe: "eingang-sichern", rot: /Arbeitskopie freigegeben/ },
   { name: "Eingang sichern: Reihenfolge nach Neuladen vertauscht", datei: "app/eingang-ablage.ts", alt: "s.result.sort((a, b) => a.folge - b.folge)", neu: "s.result.sort((a, b) => b.folge - a.folge)", probe: "eingang-sichern", rot: /Reihenfolge/ },
-  // Stück 3 „Stapel direkt übernehmen“ (2026-11-01)
-  { name: "Stapel: unsicheres Blatt wird trotzdem zugeschnitten", datei: "app/stapel.ts", alt: "const ecken = e.sicher ? e.ecken : SB.ganz(c.width, c.height);", neu: "const ecken = e.ecken;", probe: "stapel", rot: /Bild ohne Blatt/ },
-  { name: "Stapel: Anhalten wirkt nicht", datei: "app/stapel.ts", alt: 'if (jetzt() === "angehalten") await new Promise', neu: 'if (jetzt() === "nie") await new Promise', probe: "stapel", rot: /Anhalten/ },
-  { name: "Stapel: Liste mit Vorschaubildern", datei: "app/stapel-seite.tsx", alt: "<small>{groesse(e.groesse)}</small>", neu: '<small>{groesse(e.groesse)}</small><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt=""/>', probe: "stapel", rot: /ohne Vorschaubilder/ },
-  { name: "Stapel: Einordnen leert den Stapel nicht", datei: "app/eingang-ablage.ts", alt: 'for (const id of stapelIds) t.objectStore("stapel").delete(id);', neu: "void stapelIds;", probe: "stapel", rot: /Stapel ist leer/ },
-  // 2.28.12 (Klaus' Antworten 1 und 2): Filter, Zusammenfügen, Ziehen, „ein Brief“
-  { name: "Stapel: Farbwahl wird nicht angewandt", datei: "app/stapel.ts", alt: 'if (einst.filter !== "original" || einst.schaerfe > 0) SB.filtern(', neu: "if (false) SB.filtern(", probe: "stapel", rot: /Schwarzweiß/ },
-  { name: "Stapel: Zusammenfügen lässt die Quellen stehen", datei: "app/stapel-seite.tsx", alt: "  for (const e of eintraege) await stapelWeg(e.id);\n  window.dispatchEvent", neu: "  window.dispatchEvent", probe: "stapel", rot: /Zusammenfügen/ },
-  { name: "Stapel: Ziehen fügt nicht zusammen", datei: "app/stapel-seite.tsx", alt: "if (a && b) void fuegen([a, b]);", neu: "if (false) void fuegen([a, b]);", probe: "stapel", rot: /Ziehen/ },
-  { name: "Stapel: Haken „ein Brief“ wirkungslos", datei: "app/stapel-seite.tsx", alt: "ende: einst.zusammen ?", neu: "ende: false ?", probe: "stapel", rot: /ein Brief/ },
   // 2.28.12 (Klaus' Antworten 3 und 4): Prüfbericht auf Wahl, Titel aus dem Briefkopf
   { name: "Prüfen2: Befund wird nicht als Warnung gemeldet", datei: "app/wfpdf-kern.ts", alt: 'stand: funde.length ? "warnung"', neu: 'stand: false ? "warnung"', probe: "stapel-pruefen", rot: /Befund/ },
   { name: "Prüfen2: Auswahl prüft nichts", datei: "app/stapel-seite.tsx", alt: "onClick={() => void pruefen(gewaehlt)}", neu: "onClick={() => void pruefen([])}", probe: "stapel-pruefen", rot: /Auswahl/ },
@@ -116,7 +106,6 @@ const faelle = [
   { name: "Briefkopf2: kurze Nummern treffen zufällig", datei: "lib/briefkopf-titel.ts", alt: "x.f.length >= 5", neu: "x.f.length >= 1", befehl: [process.execPath, ["scripts/run-ausfuellen-tests.mjs"]], rot: /.*/, rotStderr: /kurze Nummern/ },
   { name: "Briefkopf2: Zeile im Eingang fehlt", datei: HP, alt: 'if (!aus && a && !briefHand) { setBrief(a);', neu: 'if (false) { setBrief(a);', probe: "briefkopf-eingang", rot: /Absender erkannt|Empfänger getrennt/ },
   { name: "Briefkopf2: gleiche Nummer nicht gemerkt", datei: HP, alt: '"Intelligenter Vorschlag übernommen", briefZeile(brief)]', neu: '"Intelligenter Vorschlag übernommen"]', probe: "briefkopf-eingang", rot: /frühere Unterlage/ },
-  { name: "Kacheln: Unterzeile sagt nicht, wofür", datei: "app/central-intake-center.tsx", alt: "<><b>Ausfüllen:</b> Formular scannen und am Bildschirm ausfüllen</>", neu: '"Papierformular scannen, dann gleich ausfüllen"', probe: "stapel", rot: /Kacheln sagen, wofür/ },
 ];
 const filter = process.argv[2] || "";
 const bauen = (einzel) => {

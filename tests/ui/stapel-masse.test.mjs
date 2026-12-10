@@ -32,7 +32,7 @@ async function textPdf(page, seiten) {
 const folge = (n) => Array.from({ length: n }, (_, i) => i % 10);
 /** Jeder Brief eigen (Aktenzeichen je Nummer) – sonst wären Brief 1 und 11 dieselbe Datei und die Akte legte sie zu Recht nicht doppelt ab. */
 const eigen = (st, nr) => ({ ...st, seiten: st.seiten.map((s) => s.zeilen ? { ...s, zeilen: [...s.zeilen, { text: `Unser Zeichen Probe-${nr}-${s.zeilen.length}`, y: 92, x: 12, gr: 1.2 }] } : s) });
-async function werkzeug(page) { if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang"); await page.click("[data-stapel-pruefen-start]"); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
+async function werkzeug(page) { if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang"); await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
 const einordnenFertig = (page, n, ms) => page.waitForFunction((n) => document.querySelectorAll("[data-stapel-karte] [data-feld=titel]").length === n && ![...document.querySelectorAll("[data-stapel-termine]")].some((e) => e.dataset.stapelTermine === "liest"), n, { timeout: ms, polling: 1000 });
 
 try {
