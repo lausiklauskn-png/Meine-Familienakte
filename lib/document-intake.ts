@@ -2,6 +2,7 @@ import type { BriefAngaben } from "./briefkopf-titel.ts";
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 import { familyRecordToAssignmentRecord, proposeFamilyAssignment, type AssignmentProposal } from "./family-assignment.ts";
 import { FAMILY_CATEGORIES } from "./family-categories.ts";
+import { akteFahrzeugImText, akteFahrzeuge, fahrzeugWort } from "./fahrzeug-erkennung.ts";
 
 export const DOCUMENT_INTAKE_VERSION = 1 as const;
 
@@ -60,8 +61,11 @@ function classifyFile(fileName: string, textHint = "") {
     return { lifeArea: "Rente, Arbeit & Sozialversicherung" as const, category: has(text, ["arbeitgeber", "arbeitszeit"]) ? "Arbeitgeber / Arbeitszeit" : has(text, ["bescheid", "teilzeit"]) ? "Behörden / Anträge" : "Rente / Altersvorsorge", documentType: "Arbeit / Rente / Sozialversicherung", privacyClass: "vertraulich" as const };
   }
   if (VERSICHERUNG_WOERTER.test(text)) return { lifeArea: "Versicherungen" as const, category: "Versicherung", documentType: "Versicherungsunterlage", privacyClass: "vertraulich" as const };
-  if (has(text, ["motorrad", "strada", "motoria"])) return { lifeArea: "Motorrad" as const, category: has(text, ["tuv", "hauptuntersuchung", "gutachten"]) ? "Fahrzeug / TÜV / Gutachten" : "Fahrzeugpapiere", documentType: "Motorradunterlage", privacyClass: "vertraulich" as const };
-  if (has(text, ["fahrzeug", "kfz", "tuv", "hauptuntersuchung", "werkstatt"]) || /(^|[^a-z0-9])auto([^a-z0-9]|$)/.test(text)) return { lifeArea: "Auto & Mobilität" as const, category: has(text, ["tuv", "hauptuntersuchung", "gutachten"]) ? "Fahrzeug / TÜV / Gutachten" : "Fahrzeug / Werkstatt / Wartung", documentType: "Fahrzeugunterlage", privacyClass: "vertraulich" as const };
+  // B1 (10.12.2026): Auto vor Motorrad, nur ganze Wörter (vorher Motorrad zuerst und über Teilwörter „strada“/„motoria“).
+  // Welches Fahrzeug der Akte gemeint ist, entscheidet danach buildDocumentIntakePlan über das Kennzeichen.
+  const fahrzeug = fahrzeugWort(text);
+  if (fahrzeug === "Motorrad") return { lifeArea: "Motorrad" as const, category: has(text, ["tuv", "hauptuntersuchung", "gutachten"]) ? "Fahrzeug / TÜV / Gutachten" : "Fahrzeugpapiere", documentType: "Motorradunterlage", privacyClass: "vertraulich" as const };
+  if (fahrzeug === "Auto & Mobilität" || has(text, ["fahrzeug", "kfz", "tuv", "hauptuntersuchung", "werkstatt"])) return { lifeArea: "Auto & Mobilität" as const, category: has(text, ["tuv", "hauptuntersuchung", "gutachten"]) ? "Fahrzeug / TÜV / Gutachten" : "Fahrzeug / Werkstatt / Wartung", documentType: "Fahrzeugunterlage", privacyClass: "vertraulich" as const };
   if (has(text, ["versicherung", "police", "schaden"])) return { lifeArea: "Versicherungen" as const, category: "Versicherung", documentType: has(text, ["schadenmeldung", "schadensmeldung", "schadennummer", "schadensnummer", "versicherungsfall"]) ? "Versicherungsfall" : "Versicherungsunterlage", privacyClass: "vertraulich" as const };
   if (has(text, ["rechnung", "kauf", "quittung", "garantie", "gewahrleistung"])) return { lifeArea: "Einkäufe, Rechnungen & Garantien" as const, category: has(text, ["garantie", "reparatur"]) ? "Garantie / Reparatur" : "Kauf / Rechnung", documentType: "Rechnung / Garantie", privacyClass: "vertraulich" as const };
   if (has(text, ["miete", "vermieter", "wohnung", "haus", "nebenkosten"])) return { lifeArea: "Haus & Wohnung" as const, category: has(text, ["nebenkosten", "reparatur"]) ? "Nebenkosten / Reparatur" : "Haus / Wohnung / Vermieter", documentType: "Haus- oder Wohnungsunterlage", privacyClass: "vertraulich" as const };
@@ -152,7 +156,20 @@ export function buildDocumentIntakePlan(input: {
   const nachKern = !kernBereich || kernBereich === bisher.lifeArea ? bisher : kernBereich === nachText.lifeArea ? nachText : classifyFile(input.file.name, input.file.textHint).lifeArea === kernBereich ? classifyFile(input.file.name, input.file.textHint) : bereichVorgabe(kernBereich);
   // Die Schutzklasse wird durch den Kern nie herabgesetzt.
   const STUFE = { allgemein: 0, vertraulich: 1, "besonders geschützt": 2 } as const;
-  const detected = STUFE[bisher.privacyClass] > STUFE[nachKern.privacyClass] ? { ...nachKern, privacyClass: bisher.privacyClass } : nachKern;
+  const geschuetzt = STUFE[bisher.privacyClass] > STUFE[nachKern.privacyClass] ? { ...nachKern, privacyClass: bisher.privacyClass } : nachKern;
+  // B1: Fahrzeuge der Akte haben Vorrang. Steht das Kennzeichen (oder der eigene Name) eines Fahrzeugs im Text, entscheidet seine Art
+  // zwischen Auto und Motorrad – auch gegen den Sortier-Kern. Andere Bereiche (Versicherung, Rechnung …) bleiben; nur ein leeres
+  // Ergebnis (Archiv/Korrespondenz) wird zum Fahrzeugbereich.
+  const akteFahrzeug = akteFahrzeugImText(analysisText, akteFahrzeuge(input.records || []));
+  const FAHRZEUG_BEREICHE: string[] = ["Auto & Mobilität", "Motorrad"];
+  // Ohne Fahrzeug der Akte gilt innerhalb der Fahrzeugbereiche die Wortregel (Auto vor Motorrad, ganze Wörter) – auch gegen den Kern,
+  // der einen Motorradbrief („Krafträder“, „Motorrad“) sonst bei Auto ablegte.
+  const istFahrzeug = FAHRZEUG_BEREICHE.includes(geschuetzt.lifeArea);
+  const fahrzeugBereich = akteFahrzeug?.bereich || (istFahrzeug ? fahrzeugWort(analysisText) : null);
+  const darfFahrzeug = istFahrzeug || (!!akteFahrzeug && (geschuetzt.lifeArea === "Archiv" || geschuetzt.lifeArea === "Korrespondenz"));
+  const detected = !fahrzeugBereich || fahrzeugBereich === geschuetzt.lifeArea || !darfFahrzeug
+    ? geschuetzt
+    : { ...bereichVorgabe(fahrzeugBereich), ...(istFahrzeug ? { category: geschuetzt.category } : {}), lifeArea: fahrzeugBereich, privacyClass: geschuetzt.privacyClass };
   const title = input.file.titleHint?.trim() || titleFromName(input.file.name) || input.file.name;
   const duplicateIds = input.documents.filter((document) => normalize(document.originalName) === normalize(input.file.name) && document.sizeBytes === input.file.size).map((document) => document.id);
   const assignment = proposeFamilyAssignment({
@@ -164,7 +181,7 @@ export function buildDocumentIntakePlan(input: {
     recipientName: brief?.empfaenger || undefined,
     identifiers: brief?.nummern.map((n) => n.wert),
     documentDate: brief?.datum || undefined,
-    objectHints: has(normalize(input.file.name), ["motoria", "strada"]) ? ["Motoria Strada"] : [],
+    objectHints: akteFahrzeug ? [akteFahrzeug.name] : [],
     caseHints: has(normalize(input.file.name), ["tuv", "hauptuntersuchung"])
       ? ["TÜV", "Hauptuntersuchung"]
       : has(normalize(input.file.name), ["reparaturservice", "reparaturservice", "repararatur"])
