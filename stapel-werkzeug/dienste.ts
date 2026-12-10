@@ -67,6 +67,13 @@ export function stapelDienste(o: DiensteOptionen) {
   /** Wie viele Seiten eines Stapels schon gelesen und gemerkt sind (für „fortsetzen“). */
   async function stapelGemerkt(file: Pick<File, "name" | "size">, n: number) { return (await gemerkteSeiten(stapelSchluessel(file), n)).filter(Boolean).length; }
 
+  /** Zusammengeführte Datei: ihre Seiten sind schon gelesen (aus den Quell-Stapeln) – vorab merken, dann liest `stapelLesen` nichts neu
+   *  (der Text je Seite wandert mit, keine zweite Texterkennung). */
+  async function stapelVorbelegen(file: Pick<File, "name" | "size">, seiten: StapelSeite[]) {
+    const k = stapelSchluessel(file);
+    for (const [i, s] of seiten.entries()) await seiteMerken(k, i, s);
+  }
+
   const halt = new Set<string>();
   type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number }) => void;
   const zuhoerer = new Map<string, Set<Hoerer>>();
@@ -183,7 +190,7 @@ export function stapelDienste(o: DiensteOptionen) {
 
   /** Seiten eines gelesenen Stapels für `PdfLeser` (pdf-leser.tsx): Verhältnis aus dem Bildchen, Bildchen als Miniatur, erkannte Zeilen. */
   const leserSeiten = (a: Pick<StapelAnalyse, "seiten">): LeserSeite[] => a.seiten.map((s) => ({ verhaeltnis: bildVerhaeltnis(s.bild), miniatur: s.bild, zeilen: s.zeilen }));
-  return { stapelSchluessel, stapelVergessen, stapelGemerkt, stapelAbbrechen, stapelLesen, stapelTeilen, stapelText, briefVorschlag, stapelSeiteZeichnen, stapelKorrigieren, stapelAlleRichtig, stapelAlleRichtigZurueck, leserSeiten };
+  return { stapelVorbelegen, stapelSchluessel, stapelVergessen, stapelGemerkt, stapelAbbrechen, stapelLesen, stapelTeilen, stapelText, briefVorschlag, stapelSeiteZeichnen, stapelKorrigieren, stapelAlleRichtig, stapelAlleRichtigZurueck, leserSeiten };
 }
 export type StapelDienste = ReturnType<typeof stapelDienste>;
 export type { StapelAnalyse };

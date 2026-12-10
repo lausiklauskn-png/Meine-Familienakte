@@ -4,12 +4,15 @@
  *  Modus „organizer“: nach dem Trennen gehen die Teile an die App, fertig (kein Einordnen, keine KI; „Weiter ohne Trennen“).
  *  Ohne App-Namen und ohne eigenen Speicher: alles Anwendungsbezogene kommt über den Anschluss (./anschluss.ts). */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, Printer, RefreshCw, Scissors, Share2, Trash2, Undo2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, GripVertical, Layers, Plus, Printer, RefreshCw, Scissors, Share2, Trash2, Undo2, X } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import "./stapel-pruefen.css";
 import type { StapelAnalyse } from "./dienste";
 import { lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "./kern/index.ts";
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
+import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
+import { ZusammenContainer, type ZfZug } from "./zusammen-container";
+import { ziehenAnfangen, zielVor } from "./ziehen";
 import { karteEinordnen, type KiEinordnung } from "./ki-einordnen";
 import { anschlussPruefen, type BriefEintrag, type BriefVorgabe, type KopieBrief, type KopieWahl, type StapelAnschluss, type StapelQuelle, type StapelTeil, type VorhandenesPdf } from "./anschluss";
 export type { BriefVorgabe, StapelQuelle } from "./anschluss";
@@ -128,6 +131,63 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     finally { setArbeit(""); }
   };
 
+  // ---------- Zusammenführen-Container (Seiten/PDFs sammeln, ordnen, als ein PDF) ----------
+  const [zf, setZf] = useState<ZfEintrag[]>(fortsetzen?.zusammen?.eintraege || []);
+  const [entnommen, setEntnommen] = useState<Record<string, number[]>>(fortsetzen?.zusammen?.entnommen || {});
+  const entnommenRef = useRef(entnommen); entnommenRef.current = entnommen;
+  const [zfOffen, setZfOffen] = useState(!!fortsetzen?.zusammen?.eintraege.length);
+  const [zfErgebnis, setZfErgebnis] = useState<{ name: string; file: File } | null>(null);
+  const [zfAnsicht, setZfAnsicht] = useState<ZfEintrag | null>(null);
+  /** gelesene Stapel (Datei + Seiten) für Vorschau, Text je Seite und das Zusammenführen */
+  const zfDaten = useRef(new Map<string, { file: File; analyse: StapelAnalyse }>());
+  const [, setZfGeladen] = useState(0);
+  const quelleDaten = async (qKey: string) => {
+    const da = zfDaten.current.get(qKey); if (da) return da;
+    const q = gewaehlt.find((g) => g.key === qKey); if (!q) throw new Error("Dieser Stapel ist nicht mehr gewählt.");
+    const file = q.file || await dateiVon(q.itemId!);
+    const analyse = await d.stapelLesen(file);
+    const x = { file, analyse }; zfDaten.current.set(qKey, x); setZfGeladen((n) => n + 1); return x;
+  };
+  // nach „Weitermachen“: Seiten im Container brauchen ihre Stapel (gelesen aus dem Seitenspeicher, ohne neue Texterkennung)
+  useEffect(() => { for (const q of new Set(zf.map((e) => e.qKey))) if (!zfDaten.current.has(q)) void quelleDaten(q).catch(() => undefined); }, [zf]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zfAblegen = (zug: ZfZug, vorId: string | null) => {
+    setZfErgebnis(null);
+    if (zug.art === "eintrag") { setZf((l) => zfVerschieben(l, zug.id, vorId)); return; }
+    const name = gewaehlt.find((g) => g.key === zug.qKey)?.name || "PDF";
+    if (zug.art === "seite") { const dreh = zug.qKey === aktuell?.key ? drehung[zug.seite] : undefined; setZf((l) => zfDazu(l, [{ qKey: zug.qKey, seite: zug.seite, name, ...(dreh ? { drehung: dreh } : {}) }], vorId)); return; }
+    void quelleDaten(zug.qKey).then(({ analyse }) => setZf((l) => zfDazu(l, analyse.seiten.map((_, seite) => ({ qKey: zug.qKey, seite, name })), vorId)))
+      .catch((e) => setHinweis(e instanceof Error ? e.message : "Das PDF ließ sich nicht lesen."));
+  };
+  /** „Als ein PDF zusammenführen“: genau diese Seiten in dieser Reihenfolge; der Text je Seite wandert mit (keine neue Texterkennung).
+   *  Ganz verwendete Stapel verlassen die Liste, aus den übrigen fallen die entnommenen Seiten weg; das neue PDF wird ein eigener Stapel. */
+  const zusammenfuehren = async () => {
+    if (!zf.length) return;
+    setArbeit("Wird zusammengeführt …");
+    try {
+      const bytes: Record<string, Uint8Array> = {}; const seiten = [];
+      for (const e of zf) { const q = await quelleDaten(e.qKey); bytes[e.qKey] ||= new Uint8Array(await q.file.arrayBuffer()); seiten.push(q.analyse.seiten[e.seite]); }
+      const pdf = await seitenZusammenfuegen(bytes, zf, await an.pdfLib() as PdfLib, an.texte.programm);
+      const jetzt = new Date(); const zeit = `${String(jetzt.getHours()).padStart(2, "0")}-${String(jetzt.getMinutes()).padStart(2, "0")}-${String(jetzt.getSeconds()).padStart(2, "0")}`;
+      const name = `Zusammengeführt – ${zf.length} ${zf.length === 1 ? "Seite" : "Seiten"} ${zeit}.pdf`;
+      const file = new File([pdf as BlobPart], name, { type: "application/pdf", lastModified: jetzt.getTime() });
+      await d.stapelVorbelegen(file, seiten);
+      const { ganz, entnommen: neu } = zfQuellen(zf, Object.fromEntries([...zfDaten.current].map(([k2, v]) => [k2, v.analyse.seiten.length])));
+      const ent = { ...entnommen }; for (const [q, l] of Object.entries(neu)) ent[q] = [...new Set([...(ent[q] || []), ...l])].sort((a, b) => a - b);
+      for (const q of ganz) delete ent[q];
+      setEntnommen(ent); entnommenRef.current = ent;
+      if (aktuell && neu[aktuell.key]) setWegWahl((m) => { const x = new Map(m); for (const i of neu[aktuell.key]) x.set(i, "zusammengeführt"); return x; });
+      const ohne = (qKey: string, t: number[][]) => t.map((teil) => teil.filter((x) => !(neu[qKey] || []).includes(x))).filter((teil) => teil.length);
+      setPlaene((alt) => alt.filter((p) => !ganz.includes(p.q.key)).map((p) => ({ ...p, teile: ohne(p.q.key, p.teile) })));
+      gemerktePlaene.current = gemerktePlaene.current.filter((p) => !ganz.includes(p.qKey)).map((p) => ({ ...p, teile: ohne(p.qKey, p.teile) }));
+      const liste = [...gewaehlt.filter((g) => !ganz.includes(g.key)), { key: `z|${jetzt.getTime()}`, name, file, source: "Zusammengeführt" }];
+      setGewaehlt(liste);
+      if (schritt === 1) setK(aktuell && !ganz.includes(aktuell.key) ? liste.findIndex((g) => g.key === aktuell.key) : liste.length - 1);
+      setZf([]); setZfErgebnis({ name, file });
+      (globalThis as { __zfErgebnis?: unknown }).__zfErgebnis = { name, seiten: seiten.length, datei: file }; // für die Probe (tests/ui/stapel-zusammen)
+    } catch (e) { setHinweis(e instanceof Error ? e.message : "Zusammenführen ging nicht."); }
+    finally { setArbeit(""); }
+  };
+
   // ---------- 2 Trennen: aktuellen Stapel lesen ----------
   const aktuell = gewaehlt[k];
   const [aktuelleDatei, setAktuelleDatei] = useState<File | null>(null);
@@ -140,9 +200,10 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         if (aus) return; setAktuelleDatei(file);
         const a = await d.stapelLesen(file, (t) => { if (!aus) setStand(t); });
         if (aus) return;
+        zfDaten.current.set(aktuell.key, { file, analyse: a });
         const w = wiederTrennen.current && wiederTrennen.current.qKey === aktuell.key ? wiederTrennen.current : null;
         if (w) { wiederTrennen.current = null; setSchnitte(new Map(w.schnitte as Array<[number, "sicher" | "vorschlag" | "hand"]>)); setWegWahl(new Map(w.weg)); setDrehung(w.drehung || {}); }
-        else { setSchnitte(new Map(a.vorschlag.schnitte)); setWegWahl(new Map(Object.entries(a.wegGrund || {}).map(([i, g]) => [Number(i), g]))); setDrehung({}); }
+        else { setSchnitte(new Map(a.vorschlag.schnitte)); setWegWahl(new Map([...Object.entries(a.wegGrund || {}).map(([i, g]) => [Number(i), g] as [number, string]), ...(entnommenRef.current[aktuell.key] || []).map((i) => [i, "zusammengeführt"] as [number, string])])); setDrehung({}); }
         setGelesen({ key: aktuell.key, a });
       } catch (e) {
         if (aus) return;
@@ -151,7 +212,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       }
     })();
     return () => { aus = true; };
-  }, [schritt, k]);
+  }, [schritt, k, aktuell?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const analyse = schritt === 1 && gelesen && gelesen.key === aktuell?.key ? gelesen.a : null;
   const n = analyse?.seiten.length || 0;
   // Weglassen (Klaus 09.12.): vorgeschlagen (Trennblatt, leer, fast leer, doppelt) schon grau; je Seite weglassen/zurückholen
@@ -294,7 +355,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       quellen: gewaehlt.map((g) => ({ key: g.key, name: g.name, itemId: g.itemId, source: g.source, ...(!g.itemId && g.file ? { datei: g.file } : {}) })),
       k, plaene: geplant,
       trennen: schritt === 1 && analyse && aktuell ? { qKey: aktuell.key, schnitte: [...schnitte.entries()], weg: [...wegWahl.entries()], drehung } : (wiederTrennen.current || null),
-      briefe: ids, herkunft: hk, ...(organizer ? {} : { einordnen: { karten, sicher: [...sicherIds], ablage } }) };
+      briefe: ids, herkunft: hk, ...(organizer ? {} : { einordnen: { karten, sicher: [...sicherIds], ablage } }), zusammen: { eintraege: zf, entnommen } };
   };
   const spaeter = async () => {
     setArbeit("Wird gemerkt …");
@@ -445,12 +506,13 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {!analyse && !fehler && <p className="stapel-stand" role="status" data-stapel-stand><RefreshCw size={15} className="spin" aria-hidden="true"/> {stand} <button type="button" className="text-link" onClick={() => aktuelleDatei && d.stapelAbbrechen(aktuelleDatei)} data-stapel-abbrechen>Abbrechen</button></p>}
         {fehler && <p className="form-error">{fehler}</p>}
         {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} Seiten · {teile.length} {teile.length === 1 ? "Brief" : "Briefe"} · {sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
-        {analyse && <PdfLeser seiten={leserSeiten} zeichne={zeichne} onWort={onWort} onAlleRichtig={onAlleRichtig} drehung={drehung} onDrehen={(i, g) => setDrehung((alt) => ({ ...alt, [i]: g }))} onSeite={beiSeite} steuerung={leser}
+        {analyse && <div className="zf-flaeche" data-zf-offen={zfOffen ? "" : undefined}><PdfLeser seiten={leserSeiten} zeichne={zeichne} onWort={onWort} onAlleRichtig={onAlleRichtig} drehung={drehung} onDrehen={(i, g) => setDrehung((alt) => ({ ...alt, [i]: g }))} onSeite={beiSeite} steuerung={leser}
           sprungmarken={teile.map((t, j) => ({ text: `Brief ${j + 1}${briefKopf(j) ? ` · ${briefKopf(j)}` : ""}`, seite: t[0] }))}
           kopfZusatz={<span className="stapel-leser-kopf" data-stapel-leser-kopf><b>Brief {Math.min(briefJetzt + 1, teile.length)} von {teile.length}</b>
             {unsichere.length > 0 && <> · <span data-stapel-unsicher-zahl={unsichere.length}>{unsichere.length} unsicher</span> <button type="button" className="text-link" onClick={naechsteUnsichere} data-stapel-naechste-unsicher>nächste unsichere</button></>}
             {weg.size > 0 && <> · <span data-stapel-weg-zahl={weg.size}>{weg.size} {weg.size === 1 ? "Seite" : "Seiten"} weggelassen</span></>}
-            {alleRichtigVorher && alleRichtigVorher.key === aktuell?.key && <> · <button type="button" className="text-link" onClick={alleRichtigZurueck} data-stapel-alle-richtig-zurueck><Undo2 size={13} aria-hidden="true"/>Alle als richtig zurücknehmen</button></>}</span>}
+            {alleRichtigVorher && alleRichtigVorher.key === aktuell?.key && <> · <button type="button" className="text-link" onClick={alleRichtigZurueck} data-stapel-alle-richtig-zurueck><Undo2 size={13} aria-hidden="true"/>Alle als richtig zurücknehmen</button></>}
+            {" · "}<button type="button" className="text-link" aria-pressed={zfOffen} onClick={() => setZfOffen((v) => !v)} data-zf-oeffnen><Layers size={13} aria-hidden="true"/>Zusammenführen{zf.length ? ` (${zf.length})` : ""}</button></span>}
           seitenKlasse={(i) => `${weg.has(i) ? "weg" : ""}${teilVon.get(i) !== undefined ? ` teil-${teilVon.get(i)! % 2}` : ""}`}
           vorSeite={(i) => {
             const art = schnitte.get(i); const t = teilVon.get(i); const anfang = t !== undefined && teile[t][0] === i;
@@ -469,8 +531,19 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
             {weg.has(i) ? <><span className="stapel-weg" data-stapel-weg>{wegWahl.get(i) === "von dir" ? "weggelassen" : `weggelassen · ${wegWahl.get(i)}`}</span>
               <button type="button" className="button secondary klein" onClick={() => weglassen(i)} data-seite-zurueck={i}><Undo2 size={14} aria-hidden="true"/>Rückgängig</button></>
               : <>{analyse.beilage?.includes(i) && <span className="stapel-beilage" data-stapel-beilage>Beilage/Werbung?</span>}
+                {zfOffen && aktuell && <span className="zf-seite-knoepfe">
+                  <span className="zf-griff" onPointerDown={(e) => ziehenAnfangen(e, `Seite ${i + 1}`, (ziel, unter, _x, y) => { if (ziel?.dataset.zfZiel === "container") zfAblegen({ art: "seite", qKey: aktuell.key, seite: i }, zielVor(unter, y)); })} title="In den Container ziehen (Finger: lange drücken)" data-zf-seite-griff={i}><GripVertical size={16} aria-hidden="true"/></span>
+                  <button type="button" className="icon-button" onClick={() => zfAblegen({ art: "seite", qKey: aktuell.key, seite: i }, null)} aria-label={`Seite ${i + 1} in den Container`} title="In den Container" data-zf-seite-dazu={i}><Plus size={16}/></button></span>}
                 <button type="button" className="icon-button" onClick={() => weglassen(i)} aria-label={`Seite ${i + 1} weglassen`} title="Seite weglassen" data-seite-weglassen={i}><Trash2 size={16}/></button></>}
-          </span>}/>}
+          </span>}/>
+          {zfOffen && <ZusammenContainer eintraege={zf} bild={(e) => zfDaten.current.get(e.qKey)?.analyse.seiten[e.seite]?.bild}
+            quellen={gewaehlt.map((g) => ({ qKey: g.key, name: g.name, seiten: zfDaten.current.get(g.key)?.analyse.seiten.length || 0 }))}
+            onAblegen={zfAblegen} onVerschieben={(id, vor) => zfAblegen({ art: "eintrag", id }, vor)} onEntfernen={(id) => setZf((l) => zfEntfernen(l, id))}
+            onAnsehen={setZfAnsicht} onZusammenfuehren={() => void zusammenfuehren()} onSchliessen={() => setZfOffen(false)}
+            onTeilen={an.teilen && zfErgebnis ? () => void an.teilen!(zfErgebnis.file).then((r) => setHinweis(r === "geteilt" ? "Geteilt." : r === "heruntergeladen" ? "Heruntergeladen – im Download-Ordner." : "")).catch((e) => setHinweis(e instanceof Error ? e.message : "Teilen ging nicht.")) : undefined}
+            arbeit={!!arbeit} ergebnis={zfErgebnis?.name || null}/>}
+        </div>}
+        {hinweis && schritt === 1 && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {arbeit && <p className="stapel-stand" role="status" data-stapel-arbeit><RefreshCw size={15} className="spin" aria-hidden="true"/> {arbeit}{masse && <> <button type="button" className="text-link" onClick={() => laufend.current && d.stapelAbbrechen(laufend.current)} data-stapel-abbrechen>Abbrechen</button></>}</p>}
         <div className="modal-actions stapel-knoepfe">
           <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => k > 0 ? setK(k - 1) : setSchritt(0)}><ChevronLeft size={16} aria-hidden="true"/>Zurück</button>
@@ -556,6 +629,14 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       </section>}
     </div>
     {kiStuecke && ein?.ki && ein.ki({ stuecke: kiStuecke, onEinordnen: kiEinordnen, onClose: () => setKiStuecke(null) })}
+    {zfAnsicht && (() => { const q = zfDaten.current.get(zfAnsicht.qKey); if (!q) return null; const e = zfAnsicht;
+      return <div className="modal-backdrop stapel-ansicht-hinten" role="presentation">
+        <div className="modal stapel-ansicht" role="dialog" aria-modal="true" aria-label={`Seite ${e.seite + 1} aus ${e.name}`} data-zf-ansicht={`${e.qKey}#${e.seite}`}>
+          <div className="modal-head"><h2>Seite {e.seite + 1} · {e.name}</h2>
+            <button className="icon-button" onClick={() => setZfAnsicht(null)} aria-label="Ansicht schließen" data-zf-ansicht-zu><X/></button></div>
+          <PdfLeser seiten={[d.leserSeiten(q.analyse)[e.seite]]} zeichne={(_i, c, breite, grad) => d.stapelSeiteZeichnen(q.file, e.seite, c, breite, ((e.drehung || 0) + grad) % 360)}/>
+        </div>
+      </div>; })()}
     {ansicht && (() => { const h = herkunft.current[ansicht]; if (!h?.analyse || !h.file || !h.seiten?.length) return null;
       const nr = items.findIndex((x) => x.id === ansicht) + 1, file = h.file, seiten = h.seiten, dreh = h.drehung || {};
       const alle = d.leserSeiten(h.analyse);

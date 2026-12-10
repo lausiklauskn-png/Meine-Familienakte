@@ -6,16 +6,20 @@
   ],
   "dateien": {
     "anschluss.ts": "45c800f8fa6b65613eb46befe015069e4cb2a1753ff907da43baca1ad9649a6b",
-    "dienste.ts": "e1c9c20cf69f46c9172b41b54ccc4afc5f42401eb479906260b421fa5e5834e1",
+    "dienste.ts": "b4fb766145fde991e7f3db1462acb724d25efe4b10478ec0099bb3bea6d27e30",
     "kern/erkennung.ts": "5df7e34763f509b6f3794de66b6a62445d7e1e6ff512d0956d234d5fcc9a6f32",
-    "kern/index.ts": "50d3fb578bceda84d26e8b73aa000f1e72a35ef4b44e9c51d2b99edff684f949",
+    "kern/index.ts": "adfa01579a7cb328ab5cd42498b3b26cb323d3d140d2b627bfcba255ea20765c",
     "kern/lesbar.ts": "3adbcf0a99ef9c3c6fd281669f3ee0de3e97dde8338a97b1791e6f54432be751",
-    "kern/stand.ts": "2e71f4896d404548179800c9a74c80e4544769d61c005b563759926ad5478c3b",
+    "kern/stand.ts": "f660b7f3801746ad64e9ed9804999952e4eb790a76ed0b1b576e5d255fbdc5d5",
     "kern/unsicher.ts": "a90e40b627fca9ff43647e4eb57df49054f3a6ad0100d83785dafeac616fc6ee",
+    "kern/zusammen.ts": "ded5e3a7ba9e0b17fb6770b3d72af80e8c564028d1d04f417d69200f767e9b71",
     "ki-einordnen.ts": "7fdb07434f8c3c3e78db120d5e97ed5d359f393de85a25df4f30d7c949eaf4a1",
     "pdf-leser.css": "ab6547b65bb8a40d4212af99b124d75969131bf13cde6dccd2222cf143512777",
     "pdf-leser.tsx": "f7c0e6dba999bf5659d3ee7805f7bd1fd49af423570cd07811ea2f2f9df08b81",
     "stapel-pruefen.css": "84aa8d0903ce69c2fa10ee366763024fffcf4a6494b29fe38b591b26e2295874",
-    "stapel-pruefen.tsx": "74999fc467515c95639a2e3a70544981a63c643387da44c97bfb00f8e16c45f2"
+    "stapel-pruefen.tsx": "d578cb48aa22c35b3ac639522389ef9e942496a003f943cee6e99e5346058a0a",
+    "ziehen.ts": "9d42e41c7194aad8adb75f8fc74954ce6f0861163e7cb7aea6b5677d993b184c",
+    "zusammen-container.tsx": "902f6d73b83e137c0d16a4c7c4de5cf0cdb6ecf632a9466903fb44765ade91e6",
+    "zusammen.css": "badc6a079aa6acd9e0084a1f7069078e86a1c083b8c3486d8a8e20865b01747a"
   }
 }
