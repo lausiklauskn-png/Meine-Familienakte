@@ -29,7 +29,6 @@ const platzhalter = (page, sel) => page.evaluate((s) => {
   const platz = i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   return { text: i.placeholder, breite: Math.round(c.measureText(i.placeholder).width), platz: Math.round(platz) };
 }, sel);
-const reihen = (rects) => new Set(rects.map((r) => Math.round(r.top))).size;
 
 const app = await startApp();
 const browser = await launchBrowser();
