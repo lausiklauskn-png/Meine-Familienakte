@@ -4163,3 +4163,5 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .angefangen-text strong, .angefangen-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .angefangen-text small { color: var(--muted); }
 .stapel-ablage { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin: 8px 0 2px; }
+.stapel-karte footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.stapel-teilen { display: inline-flex; align-items: center; gap: 4px; }

@@ -3,13 +3,15 @@
  *  Titel, Datum, Absender, Termine mit Textstelle; „Stimmt“) · 4 Ablegen (Briefe in die Akte, bestätigte Termine in den Kalender).
  *  Rechnet nur über den Stapel-Kern (lib/stapel-kern) und die vorhandenen Wege des Eingangs (Einreihen, Fristen-Ankunft, Sammelablage). */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, Printer, RefreshCw, Scissors, Trash2, Undo2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, Printer, RefreshCw, Scissors, Share2, Trash2, Undo2, X } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { dateiDrucken } from "./drucken";
 import { briefVorschlag, leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelAlleRichtigZurueck, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
-import { lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { pdfLibLaden } from "./stapel";
+import { dateiTeilen } from "./teilen";
 import { karteEinordnen } from "../lib/ki-einordnen";
 import type { MaskeProfil } from "../lib/maske";
 import type { EingangStueck, KiAblage } from "../lib/ki-sortieren-eingang";
@@ -307,6 +309,8 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
       void (async () => {
         let v = { titel: it.analysis?.title || it.file.name, bereich: it.analysis?.plan.lifeArea || "Sonstiges", datum: it.analysis?.date || null, absender: "" } as BriefVorgabe;
         try { const text = await textVon(it.id); const b = await briefVorschlag(text, it.file.name); v = { titel: b.titel, bereich: b.bereich, datum: b.datum, absender: b.absender }; } catch (e) { console.warn("Stapel prüfen: Vorschlag nicht gelesen", e); /* Vorschlag des Eingangs bleibt */ }
+        // Block E: wieder eingelesene lesbare Kopie (Scan-Ordner) – ihre bestätigten Angaben gehen vor
+        const k = await kopieAngaben(it.id); if (k) v = { titel: k.titel || v.titel, bereich: k.bereich || v.bereich, datum: k.datum || v.datum, absender: k.absender || v.absender };
         setKarten((alt) => ({ ...alt, [it.id]: { ...v, stimmt: false, geladen: true, termine: {} } }));
       })();
     }
@@ -329,6 +333,18 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
     for (const [id, a] of m) { const c = neu[id]; if (c) neu[id] = { ...karteEinordnen(c, a, items.find((x) => x.id === id)?.file.name || ""), stimmt: false, vonKi: true }; }
     return neu;
   });
+  /** Angaben einer lesbaren Kopie (nur wenn die Datei eine ist – Teile aus dem Trennen haben keine). */
+  const kopieAngaben = async (id: string) => {
+    try { const f = await dateiVon(id); if (!istPdf(f) || f.size > 60 * 1024 * 1024) return null;
+      const lib = await pdfLibLaden() as unknown as { PDFDocument: { load: (b: Uint8Array, o?: unknown) => Promise<Parameters<typeof lesbareAngabenLesen>[0]> } };
+      return lesbareAngabenLesen(await lib.PDFDocument.load(new Uint8Array(await f.arrayBuffer()), { ignoreEncryption: true, updateMetadata: false })); } catch { return null; }
+  };
+  // Block E: teilen/weitergeben (Mail, Messenger, Dateien) – der Brief unter dem Namen seiner lesbaren Kopie
+  const teilen = async (it: CentralIntakeQueueItem) => {
+    try { const f = await dateiVon(it.id); const r = await dateiTeilen(new File([f], nameSaeubern(kopieName(it) || f.name), { type: "application/pdf" }));
+      setHinweis(r === "geteilt" ? "Geteilt." : r === "heruntergeladen" ? "Heruntergeladen – im Download-Ordner." : ""); }
+    catch (e) { setHinweis(e instanceof Error ? e.message : "Teilen ging nicht."); }
+  };
   const terminRecords = (it: CentralIntakeQueueItem) => (it.fristLesung?.ids || []).map((id) => records.find((r) => r.id === id)).filter((r): r is FamilyRecordUnion => !!r && r.status !== "archiviert");
   const karteSetzen = (id: string, teil: Partial<Karte>) => setKarten((alt) => ({ ...alt, [id]: { ...alt[id], ...teil } }));
   const kopieName = (it: CentralIntakeQueueItem) => { const c = karten[it.id]; if (!c) return ""; return c.dateiname ?? lesbarName({ datum: c.datum, absender: c.absender, titel: c.titel, scan: new Date(herkunft.current[it.id]?.scan || it.file.lastModified || Date.now()), uhrzeit: kopie.uhrzeit }); };
@@ -488,7 +504,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
                     {p?.zitat && <q className="stapel-zitat">{p.zitat.replace(/^„|“$/g, "")}</q>}
                   </div>; })}
             </div>
-            <footer><button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || (!c.stimmt && !bereit3(it))} aria-pressed={!!c?.stimmt} title={c?.stimmt ? "Bestätigt – tippen nimmt es zurück" : "Tippen bestätigt diesen Brief"} onClick={() => karteSetzen(it.id, { stimmt: !c!.stimmt })} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
+            <footer><button type="button" className="text-link stapel-teilen" disabled={!c} onClick={() => void teilen(it)} title="Diesen Brief weitergeben (Mail, Messenger, Dateien)" data-stapel-teilen={nr + 1}><Share2 size={14} aria-hidden="true"/>Teilen</button><button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || (!c.stimmt && !bereit3(it))} aria-pressed={!!c?.stimmt} title={c?.stimmt ? "Bestätigt – tippen nimmt es zurück" : "Tippen bestätigt diesen Brief"} onClick={() => karteSetzen(it.id, { stimmt: !c!.stimmt })} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
           </article>; })}</div>
         {/* Block D (Klaus 10.12.2026): wohin – in die Akte (ab Werk) oder nur lesbare Kopien in einen Ordner wie „Scans“ */}
         <div className="stapel-ablage" role="radiogroup" aria-label="Wohin ablegen" data-stapel-ablage={ablage}>
@@ -504,6 +520,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
             <label className="check-row"><input type="checkbox" checked={kopie.uhrzeit} onChange={(e) => setKopie({ ...kopie, uhrzeit: e.target.checked })} data-stapel-kopie-uhrzeit/><span>Uhrzeit anhängen</span></label></>}
           {kopieFehler && <p className="form-error">{kopieFehler}</p>}
         </div>
+        {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         <div className="modal-actions stapel-knoepfe">
           <SpaeterKnopf/>
           <button type="button" className="button primary" disabled={!bestaetigte.length || ((kopie.an || ablage === "kopien") && !kopie.ordner)} onClick={() => void ablegenLos()} data-stapel-ablegen>{ablage === "kopien" ? "Kopien speichern" : "Ablegen"} ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>
