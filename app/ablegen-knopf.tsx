@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, FileText, FolderOpen, Import } from "lucide-react";
+import { Camera, FileText, FolderOpen, FolderSearch, Import } from "lucide-react";
 import type { DocumentIntakeSource } from "@/lib/document-intake";
 
 /**
@@ -12,7 +12,7 @@ export const STAPEL_OEFFNEN = "familienakte:stapel-oeffnen";
 export type AblegenWahl = "foto" | "dateien" | "ordner";
 const QUELLE: Record<AblegenWahl, DocumentIntakeSource> = { foto: "camera-scan", dateien: "file-picker", ordner: "local-inbox" };
 
-export function AblegenKnopf({ onDateien, onStapel }: { onDateien: (files: File[], quelle: DocumentIntakeSource, wahl: AblegenWahl) => void; onStapel?: (files: File[]) => void }) {
+export function AblegenKnopf({ onDateien, onStapel, onOrganizer }: { onDateien: (files: File[], quelle: DocumentIntakeSource, wahl: AblegenWahl) => void; onStapel?: (files: File[]) => void; onOrganizer?: () => void }) {
   const [offen, setOffen] = useState(false);
   // „Fotografieren“ fragt zuerst: eine Seite oder mehrere (Stapel) – S3 der Vereinfachung, 07.12.2026.
   const [fotoFrage, setFotoFrage] = useState(false);
@@ -65,6 +65,7 @@ export function AblegenKnopf({ onDateien, onStapel }: { onDateien: (files: File[
       </div>}
       <button type="button" role="menuitem" onClick={waehlen(dateien)} data-ablegen="dateien"><FileText size={18}/><span><strong>Dateien wählen</strong><small>PDF, Fotos, Word, E-Mails</small></span></button>
       <button type="button" role="menuitem" onClick={waehlen(ordner)} data-ablegen="ordner"><FolderOpen size={18}/><span><strong>Ordner</strong><small>alle Dateien eines Ordners</small></span></button>
+      {onOrganizer && <button type="button" role="menuitem" onClick={() => { setOffen(false); setFotoFrage(false); onOrganizer(); }} data-ablegen="organizer"><FolderSearch size={18}/><span><strong>Datei-Organizer</strong><small>ganzen Ordner sortieren, Stapel trennen</small></span></button>}
       <p className="ablegen-auswahl-ziel">Alles landet im Eingang zur Prüfung.</p>
     </div>}
     <input ref={foto} type="file" accept="image/*" capture="environment" multiple hidden onChange={gewaehlt("foto")} data-ablegen-eingabe="foto"/>

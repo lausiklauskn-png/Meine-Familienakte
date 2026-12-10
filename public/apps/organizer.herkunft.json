@@ -1,0 +1,64 @@
+{
+  "hinweis": "Byte-gleicher Klon von app/ des Datei-Organizers (ohne Discovery, Service Worker, Pseudonymisierer, eigenen Lesekern). Nur index.html trägt die Abweichung. Nachziehen mit node tools/organizer-app-nachziehen.mjs – nie von Hand. Familienakte-eigen: public/apps/fa-organizer-bruecke.js, public/apps/fa-organizer-thema.css.",
+  "quelle": "lausiklauskn-png/Datei-Organizer",
+  "stand": "083423eb8287e23ce7b75667d329106e51006876",
+  "ordner": "public/apps/organizer",
+  "bytes": 18063626,
+  "abweichungen": {
+    "index.html": {
+      "quelle": "a0d9e7981c14b8d05f129f7f0c98be21320aacd71b0c2e19e4a2594ef7c7a8ba",
+      "aenderungen": [
+        "Brücke der Akte als erstes Skript",
+        "Farben der Akte als letztes Stylesheet"
+      ]
+    }
+  },
+  "dateien": {
+    "assets/index-Lmip5bTo.js": "90b53d4c1b6a34ba9eefa6af3c45ba287a3a09d1f4851df90b9e1a532bb69384",
+    "assets/pdf-CcZYcL52.js": "8890445679c03e3ac6b2c4a42f63b6920a2efab9d76a1974e04fdca2ab86e455",
+    "assets/pdf.worker.min-DgRcL-GR.js": "1636904ba68f5eb66103816b367b24254b507531d9f8c9602efb2a20a7247c26",
+    "assets/pdf.worker.min-yatZIOMy.mjs": "1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36",
+    "assets/styles-C28JsSmM.js": "6feea8f1e7755d195bb7d9e5dc2efc9ddae19fc7843890a966d3a2d981177918",
+    "assets/styles-Cqkq-pS4.css": "b2780d2ff65be104409fae2ef14e5634abd7ec0f4b231388c9be9c89ba51f01e",
+    "datenschutz.html": "6d827b37f1e09b6b1586a653afa9f853e5badf102cc019c731ecb33f430aa687",
+    "favicon.svg": "d9a2c170a8e160010aa39e08d2a5eedf8e9f02599f8494e0f23f061f4af1f478",
+    "icon-192.png": "d87dfe319c2da485218674abba0c819ee662d8f48e45be6e7eed819f3dfaf2b0",
+    "icon-512.png": "8c35f3f8c204cb4db19b9459b38c920800dec86b87552a2377551240d621ca56",
+    "icon-maskable-512.png": "ebc08ab3b9e8dc5cb7a57a79afd62ad75795b0811f7d72f19a2412fef89058f3",
+    "icon-pro-192.png": "c68f087958332ffa5f0843b06e2713d34e315e5245c0240dddc84ae70d1ae985",
+    "index.html": "aaa4cd7862823cba5323fc99ae1a1873bf25a8b5c73e7d94435705910f0baff9",
+    "landkarte.html": "f468951818f6160c5a007afa8cda344cf8e13040a2b81ff33bbae8cef54c2d8d",
+    "manifest.webmanifest": "bfa49b72bc8bed1fda2fa2228b6654951b53cd61a90d352ef8545f07403600ca",
+    "trennblatt-datei-organizer.pdf": "0679a5d2f9fc4fb0d50e9b204be8cea4ff46b532a99580c960a4d82911c42c76",
+    "vendor/HERKUNFT.json": "7954f823a04cf44b970a8b3f6fa54fce0424472bd16884a2c288d2dfd402c982",
+    "vendor/lesekern-herkunft.json": "4a14e811b59aa2df0b1bfd4c20cbd4bd505926280882c7084ba1dadf82429e4e",
+    "vendor/maske/25_pseudonym.js": "8c3092babee80b8fce2c6607cc4c8ced4bbef4addf31a5f0f3de6ba5c92c2ad7",
+    "vendor/pdf-lib/pdf-lib.min.js": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f",
+    "vendor/pruefkern/pruefer-anhang.js": "c31ddb5cebc293b542e781a5d1f3bca6d558da227db997822c73b2b8a4c1ea17",
+    "vendor/pruefkern/pruefer-formate.js": "c7206f163521fd3cf1b09845a7e547e912564838ff1bf899c2575366764d15cd",
+    "vendor/pruefkern/pruefer-mail.js": "cdf3ca7881bfa68763a2c0be7436d35a65bea4dbd03f606e02eaec5c613632d7",
+    "vendor/tesseract/LICENSE-Apache-2.0.txt": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
+    "vendor/tesseract/lang/deu.traineddata": "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d",
+    "vendor/tesseract/tesseract-core-lstm.wasm.js": "eef5f8b2f8e20e150680b20adaec4a60babafee3adbe8a94583c81fee46e8680",
+    "vendor/tesseract/tesseract-core-relaxedsimd-lstm.wasm.js": "861a536cf9ef8e63cb644d57bab39c388f37f7d6b6f60024b741c5f6b39a59b3",
+    "vendor/tesseract/tesseract-core-simd-lstm.wasm.js": "c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38",
+    "vendor/tesseract/tesseract.min.js": "000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e",
+    "vendor/tesseract/tesseract.min.js.LICENSE.txt": "cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2",
+    "vendor/tesseract/worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
+    "vendor/tesseract/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
+    "version.json": "21d1252d48ae19a378af7a389b207cccef6be6178b91bf2dc2f19e269dbd38ff"
+  },
+  "lesekern": {
+    "HERKUNFT.json": "30c85ef9695cf599b2795f1e5a2bb14aafa34df09446ef5590cbe1cff2270ccf",
+    "modelle/LICENSE-Apache-2.0.txt": "1f12e18983bd79d3edd3cce4ee96d1aef0f5ccef600031e3d44f4a6c5fb42b53",
+    "modelle/paddle-det-v4-mobil.onnx": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9",
+    "modelle/paddle-latin-dict.txt": "3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff",
+    "modelle/paddle-latin-v5-mobil-rec.onnx": "614ffc2d6d3902d360fad7f1b0dd455ee45e877069d14c4e51a99dc4ef144409",
+    "onnxruntime/LICENSE.txt": "b32fc800c03a00598f95025a3595c17e52e18375383f138bf07d24666c672ea6",
+    "onnxruntime/ort-wasm-simd-threaded.mjs": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3",
+    "onnxruntime/ort-wasm-simd-threaded.wasm": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+    "onnxruntime/ort.wasm.min.js": "b8a78c408c40da65fdc8ba0846f7b2948e92a4c6d6b23cc8e4165e428ad95443",
+    "paddle-leser.js": "970f536f124155677a7a3294285fb0af3d05d4aa1f9350e2765fc751c1b41b8a",
+    "seite-putzen.js": "f135a1aaad8cf3ba203c5fecfc6b28cd5e246a6f898d38d2f7e8f69e619a1df2"
+  }
+}
