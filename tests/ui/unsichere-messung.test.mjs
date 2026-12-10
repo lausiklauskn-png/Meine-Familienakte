@@ -1,13 +1,17 @@
 // 2.28.115 Block G (Klaus 10.12.2026: zu viele Wörter rot unterstrichen): Messung vorher/nachher an erfundenen, absichtlich schlechten
-// Scans (klein, unscharf, grauer Druck, Rauschen, starke JPEG-Kompression) – echte Texterkennung wie in der App. Ziel: unter 20 % der Wörter
-// markiert; jede unsichere Angabe mit Ziffern (Datum, Betrag, Nummer) bleibt markiert. Gegenprobe: Filter aus → Anteil wie vorher.
-// Stufe der Verschlechterung über UNSICHER_STUFE (Standard 1).
+// Scans (klein, unscharf, grauer Druck, Rauschen, starke JPEG-Kompression) – echte Texterkennung wie in der App. Der Originaltext ist bekannt,
+// darum wird gemessen, was Klaus stört: **Fehlalarme** = richtig gelesene Wörter, die trotzdem markiert sind – Ziel unter 20 %; und
+// **Treffer** = falsch gelesene Wörter, die markiert sind – dürfen nicht weniger werden; jede falsch gelesene Angabe mit Ziffern ist markiert.
+// Gegenprobe: Filter aus → Fehlalarme über 20 %. Stufe der Verschlechterung über UNSICHER_STUFE (Standard 1,5 ≈ schlechter Bürokopierer).
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
 import { stapel } from "./_stapel-briefe.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
-const STUFE = Number(process.env.UNSICHER_STUFE || 1);
+const STUFE = Number(process.env.UNSICHER_STUFE || 1.5);
+const kern = (w) => w.toLocaleLowerCase("de").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+const SEITEN = stapel([0, 2, 5], {}).seiten;
+const WAHR = new Set(SEITEN.flatMap((s) => (s.zeilen || []).flatMap((z) => z.text.split(/\s+/).map(kern))));
 
 async function schlechterScan(page, seiten, stufe) {
   return page.evaluate(async ({ seiten, stufe }) => {
@@ -39,7 +43,7 @@ async function messen(browser, filterAus) {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
   await page.click("[data-stapel-pruefen-start]");
-  await page.setInputFiles("[data-stapel-datei]", [{ name: "Post schlecht gescannt.pdf", mimeType: "application/pdf", buffer: Buffer.from(await schlechterScan(page, stapel([0, 2, 5], {}).seiten, STUFE), "base64") }]);
+  await page.setInputFiles("[data-stapel-datei]", [{ name: "Post schlecht gescannt.pdf", mimeType: "application/pdf", buffer: Buffer.from(await schlechterScan(page, SEITEN, STUFE), "base64") }]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
   await page.waitForSelector("[data-stapel-briefe]", { timeout: 600000 });
   const m = await page.evaluate(() => window.__unsicherMessen);
@@ -47,25 +51,29 @@ async function messen(browser, filterAus) {
   await ctx.close();
   if (process.env.UNSICHER_DUMP) (await import("node:fs")).writeFileSync(process.env.UNSICHER_DUMP + (filterAus ? ".aus" : "") + ".json", JSON.stringify({ m, errors }, null, 1));
   const woerter = m.length, vorher = m.filter((w) => w.vorher).length, nachher = m.filter((w) => w.nachher).length;
-  const ziffern = m.filter((w) => w.vorher && /\p{N}/u.test(w.wort)), zifferBleibt = ziffern.every((w) => w.nachher);
+  const richtig = m.filter((w) => WAHR.has(kern(w.wort))), falsch = m.filter((w) => !WAHR.has(kern(w.wort)));
+  const fa = (f) => richtig.filter(f).length / Math.max(1, richtig.length), tr = (f) => falsch.filter(f).length / Math.max(1, falsch.length);
+  const ziffern = falsch.filter((w) => /\p{N}/u.test(w.wort)), zifferBleibt = ziffern.every((w) => w.nachher);
+  const metrik = { fehlalarmVorher: fa((w) => w.vorher), fehlalarmNachher: fa((w) => w.nachher), trefferVorher: tr((w) => w.vorher), trefferNachher: tr((w) => w.nachher), richtig: richtig.length, falsch: falsch.length, berichtigt: m.filter((w) => w.roh && w.roh !== w.wort).map((w) => `${w.roh}→${w.wort}`) };
   const weg = m.filter((w) => w.vorher && !w.nachher).map((w) => `${w.wort}(${Math.round(w.sicherheit)})`);
-  return { woerter, vorher, nachher, anteilVorher: vorher / Math.max(1, woerter), anteilNachher: nachher / Math.max(1, woerter), ziffern: ziffern.length, zifferBleibt, markiert: Number(markiert), weg, errors };
+  return { woerter, vorher, nachher, anteilVorher: vorher / Math.max(1, woerter), anteilNachher: nachher / Math.max(1, woerter), ziffern: ziffern.length, zifferBleibt, markiert: Number(markiert), weg, errors, ...metrik };
 }
 const pz = (x) => `${(x * 100).toFixed(1)} %`;
 
 try {
   let mit;
-  await step(`Schlechter Scan (Stufe ${STUFE}): vorher viele Wörter markiert, nachher unter 20 %; der Leser zeigt die neue Zahl`, async () => {
+  await step(`Schlechter Scan (Stufe ${STUFE}): Fehlalarme (richtig gelesen, trotzdem markiert) unter 20 %; der Leser zeigt die neue Zahl`, async () => {
     mit = await messen(browser, false);
-    console.log(`   Wörter ${mit.woerter} · vorher ${mit.vorher} (${pz(mit.anteilVorher)}) · nachher ${mit.nachher} (${pz(mit.anteilNachher)}) · nicht mehr markiert: ${mit.weg.slice(0, 40).join(" ")}`);
-    return soll(mit.woerter > 100 && mit.anteilVorher >= 0.2 && mit.anteilNachher < 0.2 && mit.markiert === mit.nachher, mit) && `${pz(mit.anteilVorher)} → ${pz(mit.anteilNachher)} (${mit.woerter} Wörter)`;
+    console.log(`   Wörter ${mit.woerter} (richtig ${mit.richtig}, falsch ${mit.falsch}) · markiert ${pz(mit.anteilVorher)} → ${pz(mit.anteilNachher)} · Fehlalarme ${pz(mit.fehlalarmVorher)} → ${pz(mit.fehlalarmNachher)} · Treffer ${pz(mit.trefferVorher)} → ${pz(mit.trefferNachher)} · berichtigt: ${mit.berichtigt.join(" ") || "–"}`);
+    return soll(mit.richtig > 200 && mit.fehlalarmVorher >= 0.2 && mit.fehlalarmNachher < 0.2 && mit.markiert === mit.nachher, mit) && `Fehlalarme ${pz(mit.fehlalarmVorher)} → ${pz(mit.fehlalarmNachher)}`;
   });
-  await step("Wichtige Angaben bleiben: jedes unsichere Wort mit Ziffern (Datum, Betrag, Nummer) ist nachher noch markiert", async () => soll(mit.zifferBleibt, mit) && `${mit.ziffern} unsichere Angaben mit Ziffern, alle markiert`);
-  await step("Gegenprobe: Filter aus → derselbe Scan bleibt über 20 %", async () => {
+  await step("Treffer nicht weniger: falsch gelesene Wörter sind mindestens so oft markiert wie vorher; jede falsch gelesene Angabe mit Ziffern ist markiert", async () => soll(mit.trefferNachher >= mit.trefferVorher && mit.zifferBleibt, mit) && `Treffer ${pz(mit.trefferVorher)} → ${pz(mit.trefferNachher)}, ${mit.ziffern} falsche Ziffern-Angaben alle markiert`);
+  await step("Gegenprobe: Filter aus → Fehlalarme über 20 %", async () => {
     const aus = await messen(browser, true);
-    return soll(aus.anteilNachher >= 0.2 && aus.nachher === aus.vorher, aus) && `${pz(aus.anteilNachher)} markiert`;
+    return soll(aus.fehlalarmNachher >= 0.2 && aus.nachher === aus.vorher, aus) && `Fehlalarme ${pz(aus.fehlalarmNachher)}`;
   });
-  await step("Keine Seitenfehler", async () => { const e = (mit?.errors || []).filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
+  // „Detected n diacritics“ meldet Tesseract selbst bei verrauschten Bildern (Konsole, kein Fehler der Seite)
+  await step("Keine Seitenfehler", async () => { const e = (mit?.errors || []).filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource|Detected \d+ diacritics/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }
 process.exit(summary("Unsichere Wörter: Messung"));

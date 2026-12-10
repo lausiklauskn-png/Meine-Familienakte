@@ -149,6 +149,22 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   gruen("Drehen geht mit in die Ablage (90°/270° im Teil), Original unverändert; Gegenprobe ohne Drehung bleibt 0°");
 }
 {
+  // 2.28.115 Block G: weniger unsichere Wörter + verwechselte Zeichen (Klaus 10.12.: „O und 0, 1 und T, B und 3 bei schlechten Scans“).
+  const u = await import("../lib/stapel-kern/unsicher.ts");
+  const G = 63;
+  assert.ok(!u.unsicherMarkieren("Rechnung", 20, G) && !u.unsicherMarkieren("geehrte", 30, G), "bekannte Wörter ab 4 Buchstaben nicht markiert");
+  assert.ok(!u.unsicherMarkieren("bis", 45, G) && u.unsicherMarkieren("bis", 30, G), "kurzes bekanntes Wort: erst ab mittlerer Sicherheit");
+  assert.ok(u.unsicherMarkieren("Stadtwarke", 55, G) && u.unsicherMarkieren("Kolgendes", 16, G), "unbekannte Wörter unter der Grenze bleiben markiert");
+  assert.ok(u.unsicherMarkieren("30.12.2028", 76, G) && u.unsicherMarkieren("412,50", 70, G) && !u.unsicherMarkieren("30.12.2026", 92, G), "Ziffern: erst ab 80 % sicher");
+  assert.ok(!u.unsicherMarkieren("Werkstattweg", 70, G), "über der Grenze: nicht markiert");
+  assert.ok(!u.unsicherMarkieren("Musterhausen", 50, G, u.seitenWoerter([{ text: "Musterhausen", confidence: 93 }])) && u.unsicherMarkieren("Musterhausen", 50, G), "Seiten-Wörterbuch: sicher erkannt an anderer Stelle (Gegenprobe ohne)");
+  const z = (w) => u.zeichenBerichtigen(w);
+  assert.deepEqual([z("1O.12.2O26").wort, z("T5,OO").wort, z("O1234").wort, z("12:3O").wort, z("V0rgang").wort], ["10.12.2026", "15,00", "01234", "12:30", "Vorgang"]);
+  assert.ok(z("2B.03.2026").zweifel && z("2B.03.2026").wort === "2B.03.2026", "B ↔ 3/8 nie geraten, nur Zweifel");
+  for (const w of ["Rechnung", "OTTO", "TO", "HR-778899", "A123456789", "KD-2024-118833", "DE0O12", "XY", "B0X", "1.234,56"]) assert.ok(!z(w).geaendert && !z(w).zweifel, `Gegenprobe unverändert: ${w}`);
+  gruen("Unsichere Wörter: bekannte Wörter nicht, Ziffern erst ab 80 %, Seiten-Wörterbuch; O/0 und T/1 im Zusammenhang berichtigt, B/3 nur markiert, Kennzeichen/IBAN/Zeichen unangetastet");
+}
+{
   // 2.28.115 Block D: angefangene Stapel – Zeile für die Karte, Aufräumen nur zum Anzeigen (beim Start ist der Eingang evtl. leer), Ablauf nach 60 Tagen.
   const st = await import("../lib/stapel-kern/stand.ts");
   const jetzt = new Date("2026-12-10T12:00:00Z");
