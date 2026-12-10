@@ -25,7 +25,8 @@ try {
       return { pfad: (pfad?.innerText || "").replace(/\s+/g, " ").trim(), h1: (document.querySelector("main h1")?.innerText || "").replace(/\s+/g, " ").trim(), y: Math.round(scrollY), hash: location.hash, pfadImBild: Boolean(r && r.top >= 0 && r.bottom <= innerHeight), marken: document.querySelectorAll(".zurueck-hier").length };
     });
     // Erwarteter Pfad; am Handy ohne „Startseite ›“ (gekürzt, eine Zeile).
-    const erwartet = (text) => handy && text !== "Startseite" ? text.replace(/^Startseite › /, "") : text;
+    // B13 (HS2 10.12.2026): am Handy steht nur noch Zurück + der letzte Teil des Pfads.
+    const erwartet = (text) => handy ? text.split(" › ").pop() : text;
     // Die Trenner › sind Symbole (kein Text); verglichen werden die Glieder.
     const gleich = (ist, text) => ist === erwartet(text).replace(/ › /g, " ");
     const menue = async (page, bereich, eintrag) => {
@@ -69,6 +70,7 @@ try {
     await weg("W4 Menü Termine & Aufgaben → Kalender & Fristen; Tipp aufs Glied führt zum Bereichsanfang (Kalender & Fristen)", async (p) => {
       await menue(p, "Termine", "Kalender & Fristen");
       const a = await lage(p); pruefe(a, "Startseite › Termine & Aufgaben › Kalender & Fristen", a.h1 === "Kalender & Fristen");
+      if (handy) return true; // B13: am Handy ist das Bereichs-Glied ausgeblendet (nur Zurück + letzter Teil)
       await p.locator(".breadcrumb [data-pfad-bereich]").click(); await p.waitForTimeout(600);
       const b = await lage(p);
       return pruefe(b, "Startseite › Termine & Aufgaben › Kalender & Fristen", b.h1 === "Kalender & Fristen");
@@ -145,7 +147,8 @@ try {
       await menue(p, "Dokumente", "Tresor & Backup");
       await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight * 0.5)); await p.waitForTimeout(300);
       const a = await lage(p); soll(a.pfadImBild && a.y > 500, { ...a, grund: "Pfad nicht im Bild" });
-      await p.locator(".breadcrumb [data-pfad-bereich]").click(); await p.waitForTimeout(700);
+      if (handy) await p.locator(".site-brand").click(); else await p.locator(".breadcrumb [data-pfad-bereich]").click(); // Handy: Glied ausgeblendet (B13)
+      await p.waitForTimeout(700);
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1300);
       const b = await lage(p); return soll(b.hash === "#security" && Math.abs(b.y - a.y) < 300, { vorher: a.y, nachher: b.y });
     });

@@ -14,14 +14,15 @@ try {
     const lage = await page.evaluate(() => [...document.querySelectorAll(".main-navigation .nav-cluster > button")].map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), l: r.left, r: r.right, sichtbar: r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 0.5 }; }));
     const weg = lage.filter((x) => !x.sichtbar).map((x) => x.t);
     check(lage.length === 8 && weg.length === 0, `${breite} px: alle acht Menüs ganz im Fenster (seit Plan HS 07.12.2026 S1 ohne „Assistenz“)`, weg.length ? `abgeschnitten: ${weg.join(", ")}` : "");
-    await step(`${breite} px: Menü bleibt unter allen Navigationszeilen; Fahrzeuge und Käufe lassen sich direkt wieder schließen`, async () => {
+    // B13 (HS2 10.12.2026): Bereiche in der Seitenleiste links – das Untermenü steht rechts daneben, verdeckt die Leiste nicht.
+    await step(`${breite} px: Untermenü steht neben der Seitenleiste (verdeckt sie nicht); Fahrzeuge und Käufe lassen sich direkt wieder schließen`, async () => {
       const erstes = page.locator(".nav-cluster > button").first();
       await erstes.click();
       try {
         const frei = await page.evaluate(() => {
           const nav = document.querySelector(".main-navigation").getBoundingClientRect();
           const menu = document.querySelector(".mega-menu").getBoundingClientRect();
-          return menu.top >= nav.bottom - 0.5;
+          return menu.left >= nav.right - 0.5 && menu.right <= innerWidth + 0.5;
         });
         // Bei verdeckter zweiter Zeile sofort rot; keine erzwungenen Klicks,
         // die einen für Klaus nicht erreichbaren Schalter trotzdem bedienen.

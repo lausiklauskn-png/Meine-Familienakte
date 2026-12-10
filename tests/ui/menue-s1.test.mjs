@@ -30,15 +30,19 @@ try {
     return soll(eintraege.includes("Anfragen & Antworten") && !eintraege.includes("Unterlagen & Quellen"), eintraege);
   });
 
-  await step("Menüleiste einklappen: nur noch „Menü“, nach Neuladen weiter zu, wieder aufklappen", async () => {
-    const offenHoehe = await page.locator(".main-navigation").evaluate((n) => n.getBoundingClientRect().height);
+  // B13 (HS2/Klaus 10.12.2026): die Bereiche stehen als Seitenleiste links – ab Werk nur Symbole, aufgeklappt mit Text, je Gerät gemerkt.
+  await step("Seitenleiste: ab Werk nur Symbole (8 Bereiche sichtbar), aufklappen mit Text, nach Neuladen weiter offen, wieder einklappen", async () => {
+    const lage = () => page.locator(".main-navigation").evaluate((n) => ({ zu: n.classList.contains("menue-zu"), breite: Math.round(n.getBoundingClientRect().width),
+      gruppen: [...n.querySelectorAll(".nav-cluster > button")].filter((b) => b.getClientRects().length).length,
+      texte: [...n.querySelectorAll(".nav-cluster .nav-text")].filter((t) => t.getClientRects().length).length }));
+    const start = await lage();
     await page.locator("[data-menue-einklappen]").click();
-    const zu = { klasse: await page.locator(".main-navigation.menue-zu").count(), gruppen: await page.locator(".main-navigation .nav-cluster > button").filter({ visible: true }).count(), hoehe: await page.locator(".main-navigation").evaluate((n) => n.getBoundingClientRect().height) };
+    const auf = await lage();
     await page.reload({ waitUntil: "networkidle" }); await ready(page);
-    const nachNeuladen = await page.locator(".main-navigation.menue-zu").count();
+    const nachNeuladen = await lage();
     await page.locator("[data-menue-einklappen]").click();
-    const wieder = await page.locator(".main-navigation .nav-cluster > button").filter({ visible: true }).count();
-    return soll(zu.klasse === 1 && zu.gruppen === 0 && zu.hoehe < offenHoehe && nachNeuladen === 1 && wieder === 8, { offenHoehe, zu, nachNeuladen, wieder });
+    const wieder = await lage();
+    return soll(start.zu && start.breite <= 60 && start.gruppen === 8 && start.texte === 0 && !auf.zu && auf.breite >= 200 && auf.texte === 8 && !nachNeuladen.zu && wieder.zu && wieder.breite <= 60, { start, auf, nachNeuladen, wieder });
   });
 
   await step("Einstellungen › Über die App: Fassung, Neu in der App, Impressum & Datenschutz, Netz (Mycel)", async () => {

@@ -98,10 +98,10 @@ import { UI_HELP } from "../lib/ui-help";
 
 import {
   Archive, BookOpen, BriefcaseMedical, Building2, Car, CheckCircle2,
-  ArrowLeft, ArrowRight, Mail, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck, Download, FileClock,
+  ArrowLeft, ArrowRight, Mail, ChevronDown, ChevronRight, ClipboardCheck, Download, FileClock,
   FileText, Folder, FolderHeart, HeartPulse, Home, Landmark, Menu, PackageCheck,
   Network, Plus, Printer, Sparkles, RefreshCw, Search, ShieldCheck, ShoppingBag, Upload, 
-  Users, X, HardDrive, FolderInput, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
+  Users, X, HardDrive, FolderInput, ChevronLeft, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
   Copy, ExternalLink, ListTree, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, 
   PenLine, CalendarDays, BellPlus, Check, Pencil, Share2, Trash2, Settings, RotateCcw, EyeOff,
 } from "lucide-react";
@@ -305,6 +305,11 @@ function menueMitEigenen(eigene: string[], unterpunkte: Unterpunkte): typeof top
 }
 /** Merker je Gerät: blaue Menüleiste eingeklappt (Plan HS 07.12.2026, S1). */
 const MENUELEISTE_ZU = "familienakte-menueleiste-zu-v1";
+/** B13 (HS2/Klaus 10.12.2026, Vorbild Private Akte): die Bereiche stehen ab 601 px in einer Seitenleiste – ab Werk nur Symbole,
+ *  aufgeklappt mit Text; offen wird je Gerät gemerkt. „menue-zu“ heißt jetzt: nur Symbole. */
+const SEITENLEISTE_AUF = "familienakte-seitenleiste-auf-v1";
+const BEREICH_SYMBOL: Record<string, React.ReactNode> = { termine: <CalendarDays size={18}/>, health: <HeartPulse size={18}/>, family: <Users size={18}/>, home: <Building2 size={18}/>,
+  vehicles: <Car size={18}/>, purchases: <ShoppingBag size={18}/>, documents: <Folder size={18}/>, help: <HelpCircle size={18}/>, eigene: <FolderHeart size={18}/> };
 const topNavigation: Array<{
   id: string; label: string; landing: SectionId;
   // kalender: der Eintrag öffnet „Mein Kalender“ (Fenster über „Fristen und Aufgaben“), kein eigener Bereich.
@@ -1972,8 +1977,8 @@ function HealthPortalContent() {
   const { eigene: eigeneBereicheListe, unterpunkte: alleUnterpunkte } = useEigeneBereiche();
   const menue = useMemo(() => menueMitEigenen(eigeneBereicheListe, alleUnterpunkte), [eigeneBereicheListe, alleUnterpunkte]);
   const [menueDialog, setMenueDialog] = useState<{ bereich: string } | "bereich" | null>(null);
-  const [menueZu, setMenueZu] = useState(() => { try { return localStorage.getItem(MENUELEISTE_ZU) === "1"; } catch { return false; } });
-  const menueZuSetzen = (zu: boolean) => { setMenueZu(zu); setMegaOpen(null); try { if (zu) localStorage.setItem(MENUELEISTE_ZU, "1"); else localStorage.removeItem(MENUELEISTE_ZU); } catch { /* nur für diese Sitzung */ } };
+  const [menueZu, setMenueZu] = useState(() => { try { localStorage.removeItem(MENUELEISTE_ZU); return localStorage.getItem(SEITENLEISTE_AUF) !== "1"; } catch { return true; } });
+  const menueZuSetzen = (zu: boolean) => { setMenueZu(zu); setMegaOpen(null); try { if (zu) localStorage.removeItem(SEITENLEISTE_AUF); else localStorage.setItem(SEITENLEISTE_AUF, "1"); } catch { /* nur für diese Sitzung */ } };
   const go = (id: SectionId, targetId?: string, zusatz?: NavigationsZusatz) => {
     // Plan HS 07.12.2026 (S1, Klaus' Ja): keine Seite „Assistenz“ mehr – der Weg öffnet ✦, mit dem Vorgang, wo es einen gibt.
     if (id === "assistant") { kiMitVorgang(targetId); setMobileOpen(false); setMegaOpen(null); return; }
@@ -2285,16 +2290,16 @@ function HealthPortalContent() {
             ]}/>
         </div>
         <nav className={`main-navigation ${mobileOpen ? "mobile-open" : ""}${menueZu && !mobileOpen ? " menue-zu" : ""}`} aria-label="Hauptnavigation" data-menueleiste={menueZu ? "zu" : "offen"}>
-          <button className={active === "overview" ? "active" : ""} onClick={() => go("overview")}><Home size={17}/> Startseite</button>
+          <button className={active === "overview" ? "active" : ""} onClick={() => go("overview")} title="Startseite"><span className="nav-symbol"><Home size={18}/></span><span className="nav-text">Startseite</span></button>
           {menue.map((area) => <div className="nav-cluster" key={area.id}>
-            <button className={parentArea?.id === area.id ? "active" : ""} aria-expanded={megaOpen === area.id} onClick={() => setMegaOpen((value) => value === area.id ? null : area.id)}>{area.label}<ChevronDown size={15}/></button>
+            <button className={parentArea?.id === area.id ? "active" : ""} aria-expanded={megaOpen === area.id} title={area.label} onClick={() => setMegaOpen((value) => value === area.id ? null : area.id)}><span className="nav-symbol">{BEREICH_SYMBOL[area.id] || <Folder size={18}/>}</span><span className="nav-text">{area.label}</span><ChevronDown size={15} className="nav-pfeil"/></button>
             {megaOpen === area.id && <div className="mega-menu">
               <div className="mega-intro"><span className="eyebrow">Hauptbereich</span><h2>{area.label}</h2><button className="text-link" onClick={() => go(area.landing, undefined, { bereich: area.id })}>Bereich öffnen <ChevronRight size={17}/></button></div>
               {area.groups.map((group) => <div className="mega-group" key={group.title}><h3>{group.title}</h3>{group.items.map((item) => <button key={`${group.title}-${item.label}`} data-menue-aktion={item.aktion} onClick={() => item.aktion ? (setMenueDialog(item.aktion === "unterpunkt" ? { bereich: item.bereich || "" } : "bereich"), setMobileOpen(false), setMegaOpen(null)) : item.bibliothek ? (navigation.navigate("documents", null, item.bibliothek, { bereich: area.id, detail: item.label }), setMobileOpen(false), setMegaOpen(null)) : item.suche ? (navigation.navigate("documents", null, { area: "", query: item.suche }, { bereich: area.id, detail: item.label }), setMobileOpen(false), setMegaOpen(null)) : go(item.id, undefined, item.kalender ? { ...kalenderZiel(), bereich: area.id } : { bereich: area.id, ziel: item.anker, detail: item.anker ? item.label : undefined })}><strong>{item.label}</strong><small>{item.detail}</small></button>)}</div>)}
             </div>}
           </div>)}
           {/* Plan HS 07.12.2026 (S1, Klaus): blaue Menüleiste einklappbar, ab Werk offen, je Gerät gemerkt; am Handy unverändert. */}
-          <button type="button" className="menue-einklappen" onClick={() => menueZuSetzen(!menueZu)} aria-expanded={!menueZu} title={menueZu ? "Menüleiste zeigen" : "Menüleiste einklappen"} aria-label={menueZu ? "Menüleiste zeigen" : "Menüleiste einklappen"} data-menue-einklappen>{menueZu ? <><Menu size={14}/> Menü <ChevronDown size={14}/></> : <ChevronUp size={16}/>}</button>
+          <button type="button" className="menue-einklappen" onClick={() => menueZuSetzen(!menueZu)} aria-expanded={!menueZu} title={menueZu ? "Seitenleiste aufklappen" : "Seitenleiste einklappen"} aria-label={menueZu ? "Seitenleiste aufklappen" : "Seitenleiste einklappen"} data-menue-einklappen>{menueZu ? <ChevronRight size={18}/> : <ChevronLeft size={18}/>}</button>
           {mobileOpen && <div className="mobile-menu-extra" aria-label="Weitere Aktionen">
             {mobileOpen && typeof document !== "undefined" && document.querySelector<HTMLElement>(".header-actions .familienakte-install:not([hidden])") && !document.documentElement.classList.contains("pwa-installiert") && <button type="button" onClick={() => { setMobileOpen(false); document.querySelector<HTMLElement>(".header-actions .familienakte-install")?.click(); }}><Download size={17}/> App installieren</button>}
             <button type="button" onClick={() => { setMobileOpen(false); seiteDrucken(); }}><Printer size={17}/> Seite drucken</button>
