@@ -21,12 +21,14 @@ try {
   await context.addInitScript(capacitorStub);
   await context.addInitScript(druckStub);
   const page = await context.newPage(); page.setDefaultTimeout(20000); const errors = collectErrors(page);
+  // Der Datei-Organizer ist ein Vollbild-Werkzeug (Klaus 10.12.): erst „‹ Akte“, dann zum Fuß der Akte.
+  const zuAkte = async () => { const z = page.locator("[data-organizer-zurueck]"); if (await z.count()) { await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 }); } };
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
   await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
 
   await step("Bibliothek: „Drucken“ an der aufgeklappten Karte gibt die PDF vollständig an den Druckdienst", async () => {
-    await footer(page, "Dokumentenbibliothek");
+    await zuAkte(); await footer(page, "Dokumentenbibliothek");
     await page.locator("button", { hasText: "Alle ansehen" }).first().click();
     const zeile = page.locator("[data-bibliothek-zeile]").first(); await zeile.waitFor();
     const id = await zeile.getAttribute("data-bibliothek-zeile");
@@ -49,7 +51,7 @@ try {
   });
 
   await step("Einstellungen: Kasten „Drucker“ mit Erklärung und „Drucker einrichten“ → Androids Druckeinstellungen", async () => {
-    await footer(page, "Einstellungen");
+    await zuAkte(); await footer(page, "Einstellungen");
     const karte = page.locator("[data-drucker-karte]"); await karte.waitFor();
     const text = (await karte.innerText()).replace(/\s+/g, " ");
     soll(/USB/.test(text) && /WLAN/.test(text) && /Bluetooth/.test(text) && /Mopria/.test(text), text);
@@ -79,7 +81,7 @@ try {
     const bild = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 400; c.height = 500; const g = c.getContext("2d"); g.fillStyle = "#eee"; g.fillRect(0, 0, 400, 500); return Array.from(new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, "image/png"))).arrayBuffer())); });
     await page.locator('[data-ablegen-eingabe="stapel"]').setInputFiles([{ name: "Seite-1.png", mimeType: "image/png", buffer: Buffer.from(bild) }, { name: "Seite-2.png", mimeType: "image/png", buffer: Buffer.from(bild) }]);
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 90000 });
-    await footer(page, "Dokumentenbibliothek");
+    await zuAkte(); await footer(page, "Dokumentenbibliothek");
     await page.locator("button", { hasText: "Neue Unterlage" }).first().click();
     await page.locator("[data-ablegen-auswahl]").waitFor();
     return "Datei-Organizer erreicht, „Neue Unterlage“ öffnet das Ablegen-Menü";

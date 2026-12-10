@@ -82,6 +82,8 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, locale: "de-DE" });
   const page = await ctx.newPage(); page.setDefaultTimeout(20000);
   const errors = collectErrors(page);
+  // Der Datei-Organizer ist ein Vollbild-Werkzeug (Klaus 10.12.): erst „‹ Akte“, dann zum Fuß der Akte.
+  const zuAkte = async () => { const z = page.locator("[data-organizer-zurueck]"); if (await z.count()) { await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 }); } };
   await page.goto(new URL("manifest.webmanifest", app.base).href);
   await page.evaluate(() => new Promise((ok, nein) => {
     const r = indexedDB.open("FamilienakteStapel1", 3);
@@ -115,13 +117,13 @@ try {
   });
   await vaultFixture(page);
   await step("Kachel „Datei-Organizer / Stapel prüfen“ öffnet den Organizer", async () => {
-    await footer(page, "Eingang");
+    await zuAkte(); await footer(page, "Eingang");
     await page.locator('[data-kachel="organizer"]').click();
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 });
     return "Organizer offen";
   });
   await step("Ablegen › Fotografieren › Mehrere Seiten: gerade gezogen (ein benannter Balken), dann im Organizer", async () => {
-    await footer(page, "Eingang");
+    await zuAkte(); await footer(page, "Eingang");
     const bild = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#333"; g.fillRect(0, 0, 900, 1200); g.fillStyle = "#fafafa"; g.fillRect(120, 140, 660, 920); g.fillStyle = "#222"; for (let i = 0; i < 14; i++) g.fillRect(170, 200 + i * 55, 420, 9); return Array.from(new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, "image/png"))).arrayBuffer())); });
     const bild2 = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#3a3a3a"; g.fillRect(0, 0, 900, 1200); g.fillStyle = "#fdfdfd"; g.fillRect(140, 160, 620, 880); g.fillStyle = "#111"; g.font = "40px sans-serif"; g.fillText("Zweite Seite", 200, 300); const b = await new Promise((ok) => c.toBlob(ok, "image/png")); return [...new Uint8Array(await b.arrayBuffer())]; });
     await page.evaluate(() => { window.__balken = []; new MutationObserver(() => { for (const b of document.querySelectorAll("[data-hintergrund-vorgang]")) window.__balken.push(b.getAttribute("aria-label")); }).observe(document.body, { subtree: true, childList: true, attributes: true }); });
@@ -142,7 +144,7 @@ try {
   const eingangOriginale = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction(["eingang", "eingang-dateien"]); const e = t.objectStore("eingang").getAll(), d = t.objectStore("eingang-dateien").getAll(); t.oncomplete = () => { r.result.close(); const orig = new Map(d.result.map((x) => [x.id, x.scan?.originals?.length || 0])); ok(e.result.filter((x) => /^Seite-\d/.test(x.file?.name || "")).map((x) => ({ id: x.id, name: x.file.name, status: x.status, originale: orig.get(x.id) || 0 }))); }; }; }));
   const uebergeben = async () => {
     const f = page.frameLocator("[data-organizer-rahmen]");
-    await f.locator('[data-nav="akte"]').click({ timeout: 20000 }).catch(async (e) => { throw new Error("nav: " + JSON.stringify(await page.evaluate(() => [...(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelectorAll("[data-nav]") || [])].map((n) => n.getAttribute("data-nav") + (n.offsetParent ? "" : "(unsichtbar)"))))); });
+    await f.locator('[data-nav="akte"]').click({ timeout: 20000 }).catch(async () => { throw new Error("nav: " + JSON.stringify(await page.evaluate(() => [...(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelectorAll("[data-nav]") || [])].map((n) => n.getAttribute("data-nav") + (n.offsetParent ? "" : "(unsichtbar)"))))); });
     const k = f.locator("[data-uebergeben]");
     await k.waitFor({ timeout: 20000 }).catch(async () => { throw new Error("kein Übergeben-Knopf: " + (await page.evaluate(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("main")?.innerText?.slice(0, 400)))); });
     await page.waitForFunction(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-uebergeben]")?.disabled === false, null, { timeout: 60000 }).catch(async () => { throw new Error("Übergeben gesperrt: " + (await page.evaluate(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("main")?.innerText?.slice(0, 400)))); });
@@ -155,7 +157,7 @@ try {
     return w.map((x) => `${x.name}: ${x.originale} Original`).join(", ");
   });
   await step("Ablegen: PDF und Original-Foto liegen zusammen in der Akte", async () => {
-    await footer(page, "Eingang");
+    await zuAkte(); await footer(page, "Eingang");
     const w = await eingangOriginale();
     const docs = await page.evaluate(async (ids) => {
       const f = window.__vaultFixture, h = await f.browserVault();
@@ -170,7 +172,7 @@ try {
     return docs.map((d) => `${d.name}: ${d.originale} Original in der Akte`).join(", ");
   });
   await step("Gegenprobe ohne Begleitdatei: das Original fehlt (rot wie erwartet)", async () => {
-    await footer(page, "Eingang");
+    await zuAkte(); await footer(page, "Eingang");
     const bild = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 1200; const g = c.getContext("2d"); g.fillStyle = "#444"; g.fillRect(0, 0, 900, 1200); g.fillStyle = "#fafafa"; g.fillRect(100, 120, 700, 960); g.fillStyle = "#222"; for (let i = 0; i < 12; i++) g.fillRect(150, 200 + i * 60, 450, 9); return Array.from(new Uint8Array(await (await new Promise((ok) => c.toBlob(ok, "image/png"))).arrayBuffer())); });
     await page.locator("[data-ablegen-knopf]").first().click();
     await page.locator('[data-ablegen="foto"]').click();
