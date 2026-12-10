@@ -2,7 +2,7 @@
 // Familienakte-eigener Klebstoff (Sitzung F): Pfade, Rückrufe des Scanners, Texterkennung für Scans.
 // Alles liegt im Paket — keine Verbindung nach außen, geht offline und bei ausgeschaltetem Internetschalter.
 
-import { seitenWoerter, unsicherMarkieren } from "../lib/stapel-kern/unsicher.ts";
+import { seitenWoerter, unsicherMarkieren, zeichenBerichtigen } from "../lib/stapel-kern/unsicher.ts";
 
 type PdfLibNs = { PDFDocument: { load: (b: Uint8Array, o?: unknown) => Promise<unknown> } };
 export type WfpExport = { exportieren: (doc: unknown, bytes: Uint8Array, modus: "fest" | "ausfuellbar" | "vorlage", opt?: { schrift?: Uint8Array; unicodeFelder?: boolean }) => Promise<{ bytes: Uint8Array; hinweise: string[] }> };
@@ -149,7 +149,7 @@ export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
   const bekannt = seitenWoerter(alleWoerter);
   const g = globalThis as { __unsicherFilterAus?: boolean; __unsicherMessen?: Array<{ wort: string; sicherheit: number; vorher: boolean; nachher: boolean }> };
   for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) {
-    const t = String(li.text || "").replace(/\s+/g, " ").trim();
+    let t = String(li.text || "").replace(/\s+/g, " ").trim();
     if (!t || li.confidence < 30 || !/[\p{L}\p{N}]/u.test(t)) continue;
     const b = li.bbox;
     // unsichere Wörter (Klaus 09.12.: „markieren, damit er sie selbst korrigieren kann“): Lage im Zeilentext, der Reihe nach gesucht
@@ -161,8 +161,11 @@ export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
       const k = t.indexOf(wt, ab); if (k < 0) continue; ab = k + wt.length;
       // Klaus 10.12.2026: die Markierung saß neben dem Wort (Lage aus Buchstabenanteil der Zeile geschätzt) – jetzt die Wort-Box der Erkennung
       const vorher = (wo.confidence ?? 100) < grenze && /[\p{L}\p{N}]/u.test(wt);
-      const nachher = vorher && (g.__unsicherFilterAus || unsicherMarkieren(wt, wo.confidence ?? 100, grenze, bekannt));
-      g.__unsicherMessen?.push({ wort: wt, sicherheit: wo.confidence ?? 100, vorher, nachher });
+      // Klaus 10.12.2026: O/0 und T/1 verwechselt – im Zahl-/Wort-Zusammenhang berichtigen (gleiche Länge), B/3/8 nie raten; beides markieren
+      const zb = g.__unsicherFilterAus ? { wort: wt, geaendert: false, zweifel: false } : zeichenBerichtigen(wt);
+      if (zb.geaendert) t = t.slice(0, k) + zb.wort + t.slice(k + wt.length);
+      const nachher = g.__unsicherFilterAus ? vorher : zb.geaendert || zb.zweifel || unsicherMarkieren(zb.wort, wo.confidence ?? 100, grenze, bekannt);
+      g.__unsicherMessen?.push({ wort: zb.wort, roh: wt, sicherheit: wo.confidence ?? 100, vorher, nachher } as never);
       if (nachher) { const wb = wo.bbox; unsicher.push({ s: k, l: wt.length, ...(wb && wb.x1 > wb.x0 && wb.y1 > wb.y0 ? { b: { x: wb.x0 / c.width * 100, y: wb.y0 / c.height * 100, w: (wb.x1 - wb.x0) / c.width * 100, h: (wb.y1 - wb.y0) / c.height * 100 } } : {}) }); }
     }
     out.push({ text: t, x: b.x0 / c.width * 100, y: b.y0 / c.height * 100, w: (b.x1 - b.x0) / c.width * 100, h: (b.y1 - b.y0) / c.height * 100, ...(unsicher.length ? { unsicher } : {}) });

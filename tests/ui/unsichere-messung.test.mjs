@@ -45,6 +45,7 @@ async function messen(browser, filterAus) {
   const m = await page.evaluate(() => window.__unsicherMessen);
   const markiert = await page.locator("[data-leser-unsicher-zahl]").getAttribute("data-leser-unsicher-zahl").catch(() => "0");
   await ctx.close();
+  if (process.env.UNSICHER_DUMP) (await import("node:fs")).writeFileSync(process.env.UNSICHER_DUMP + (filterAus ? ".aus" : "") + ".json", JSON.stringify({ m, errors }, null, 1));
   const woerter = m.length, vorher = m.filter((w) => w.vorher).length, nachher = m.filter((w) => w.nachher).length;
   const ziffern = m.filter((w) => w.vorher && /\p{N}/u.test(w.wort)), zifferBleibt = ziffern.every((w) => w.nachher);
   const weg = m.filter((w) => w.vorher && !w.nachher).map((w) => `${w.wort}(${Math.round(w.sicherheit)})`);
