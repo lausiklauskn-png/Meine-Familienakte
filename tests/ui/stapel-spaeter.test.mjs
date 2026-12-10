@@ -64,7 +64,14 @@ try {
     const t = await karte(page).innerText();
     return soll(/3 Einordnen · 2 Briefe, 1 bestätigt/.test(t), t) && t.replace(/\s+/g, " ");
   });
-  await step("Neustart, „Weitermachen“ → Einordnen mit Titel, „Stimmt“ und Vorschaubild wie verlassen", async () => {
+  await step("Neustart mit dem Stand in der alten Form (Fassung 1, wie 2.28.115 ihn gemerkt hat), „Weitermachen“ → Einordnen mit Titel, „Stimmt“ und Vorschaubild wie verlassen", async () => {
+    // Stapel-Werkzeug als Paket: der gemerkte Stand hat jetzt Fassung 2. Hier wird er in die Form von 2.28.115 zurückgeschrieben
+    // (Kennungen und Karten oben) – die Fassungs-Weiche muss ihn ohne Verlust öffnen (Gegenprobe ohne Weiche: run-stapel-trennen-tests).
+    const alt = await page.evaluate(() => new Promise((ok, nein) => { const r = indexedDB.open("FamilienakteStapelStand1"); r.onerror = nein; r.onsuccess = () => {
+      const t = r.result.transaction("stand", "readwrite"), f = t.objectStore("stand"), g = f.getAll();
+      g.onsuccess = () => { const n = []; for (const s of g.result) { const { fassung, briefe, einordnen, ...rest } = s; void fassung; f.put({ ...rest, ids: briefe, karten: einordnen?.karten || {}, sicherIds: einordnen?.sicher || [], ablage: einordnen?.ablage }); n.push(briefe.length); } t.oncomplete = () => ok(n); };
+    }; }));
+    soll(alt.length === 1 && alt[0] === 2, { alt });
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await zumEingang(page); await karte(page).waitFor();
     await page.click("[data-angefangen-weiter]");
     await page.waitForSelector('[data-stapel-pruefen="Einordnen"]'); await einordnenFertig(page, 2);

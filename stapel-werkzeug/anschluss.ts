@@ -1,0 +1,124 @@
+/**
+ * Anschluss einer App an das Stapel-Werkzeug. Das Paket (stapel-werkzeug/) trägt keinen App-Namen und keinen eigenen Speicher:
+ * Namen, Texte, Speicher-Schlüssel, Trennblatt, Programmname (PDF-Metadaten, lesbare Kopie), Bausteine der Oberfläche und alle Wege
+ * der App (Dateien holen, Teile übernehmen, Ablegen, Termine) kommen von hier.
+ *
+ * Schmale Schnittstelle: hinein gehen Dateien (gewählt oder `vorhanden`), heraus gehen fertige Teile mit ihrem Text
+ * (`uebergeben`). Was danach geschieht (Eingang, Ablage, Fristen), macht die App. Im Modus „organizer“ endet das Werkzeug nach dem
+ * Übergeben (keine Karten, keine KI); im Modus „akte“ folgt das Einordnen über `einordnen`.
+ */
+import type { ComponentType, ReactNode } from "react";
+import type { StapelDienste } from "./dienste";
+import type { StapelStand } from "./kern/stand.ts";
+import type { LesbarAngaben } from "./kern/lesbar.ts";
+import type { KiEinordnung } from "./ki-einordnen";
+
+export type StapelModus = "akte" | "organizer";
+/** Ein gewählter Stapel: Datei aus der Auswahl oder ein PDF, das schon bei der App liegt (`itemId`). */
+export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source?: string };
+/** Ein fertiger Teil: die Datei, ihr gelesener Text (leer = nicht gelesen) und die Seiten im Original (0-basiert). */
+export type StapelTeil = { datei: File; text: string; seiten: number[] };
+export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string };
+/** Ein Termin, den die App im Teil erkannt hat. `fest` = schon eingetragen; `uneinig` = zwei Lesungen stimmen nicht überein. */
+export type BriefTermin = { id: string; titel: string; datum: string; fest: boolean; uneinig: boolean; zitat?: string };
+/** Was die App zu einem übergebenen Teil weiß (für die Karten im Schritt Einordnen). */
+export type BriefEintrag = { id: string; name: string; zeit?: number; titel?: string; bereich?: string; datum?: string | null;
+  /** Vorschlag der App liegt vor */ bereit: boolean; /** Termine sind gelesen */ termineGelesen: boolean; termine: BriefTermin[] };
+/** PDF, das schon bei der App liegt (Schritt Wählen, „Aus dem Eingang“ o. ä.). */
+export type VorhandenesPdf = { id: string; name: string; titel?: string; source?: string };
+
+export type StapelTexte = {
+  /** Name des Programms: Hersteller der PDFs, Ersteller der lesbaren Kopie (daran wird sie wiedererkannt) */
+  programm: string;
+  titel: string;
+  /** Erklärung hinter ⓘ am Titel */
+  hilfe: string;
+  /** Trennblatt zum Drucken: Pfad relativ zur Seite und Dateiname beim Drucken */
+  trennblatt: { pfad: string; dateiname: string };
+  /** Hinweis, wenn die App noch keinen Speicher hat */
+  ohneSpeicher: string;
+  /** Überschrift über den PDFs, die schon bei der App liegen */
+  vorhanden: string;
+  /** Erklärung am Knopf „Später weitermachen“ */
+  spaeter: string;
+  /** Ablage-Wahl (nur Modus „akte“): Wort für die Ablage in die App und Erklärung hinter ⓘ */
+  ablageZiel: string;
+  ablageInfo: string;
+  /** Zeile unter dem Ergebnis, wenn nicht alles bestätigt war */
+  nichtBestaetigt: string;
+};
+
+export type DatumBaustein = ComponentType<{ value: string; onChange: (e: { target: { value: string } }) => void; disabled?: boolean; "aria-label"?: string; "data-feld"?: string }>;
+export type StapelBausteine = { Info: ComponentType<{ label: string; text: string }>; Datum: DatumBaustein };
+
+export type KopieWahl = { an: boolean; uhrzeit: boolean; ordner: string | null; ort: string | null; hinweisGesehen?: boolean };
+export type KopieBrief = { file: File; name: string; angaben: LesbarAngaben; zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; docId?: string; itemId: string };
+/** Lesbare Kopie (Ordner, Wahl, Schreiben) – Speicherort und Merker der App. */
+export type StapelKopie<O extends { name: string } = FileSystemDirectoryHandle> = {
+  hinweis: string;
+  lesen: () => KopieWahl; schreiben: (w: KopieWahl) => void;
+  ordnerWaehlen: () => Promise<KopieWahl>; ordnerOeffnen: () => Promise<O | null>;
+  kopienSchreiben: (ordner: O, briefe: KopieBrief[], fortschritt: (n: number) => void) => Promise<{ namen: string[]; fehler: string[]; geschrieben: boolean[] }>;
+};
+
+/** Schritt Einordnen (nur Modus „akte“). */
+export type StapelEinordnen = {
+  /** Wählbare Bereiche und die allgemeinen (gelten als „unsicher“) */
+  bereiche: readonly string[]; allgemein: readonly string[];
+  ablegen: (ids: string[], vorgaben: Map<string, BriefVorgabe>, fortschritt: (n: number) => void) => Promise<{ docIds: Record<string, string>; fehler: string[] }>;
+  /** Termine: angehakte bestätigen, abgewählte verwerfen. Gibt die Zahl der eingetragenen zurück. */
+  fristen: (bestaetigen: Array<{ id: string; datum: string }>, verwerfen: string[]) => Promise<number>;
+  onDokument: (docId: string) => void; onFristen: () => void;
+  /** „Nur lesbare Kopien“: diese Teile nicht ablegen – bei der App als erledigt vermerken */
+  nurKopieErledigt?: (ids: string[]) => Promise<void>;
+  /** „Mit KI einordnen“: Fenster der App; ohne = kein Knopf */
+  ki?: (p: { stuecke: Array<{ id: string; name: string; text: string }>; onEinordnen: (m: Map<string, KiEinordnung>) => void; onClose: () => void }) => ReactNode;
+  kopie?: StapelKopie;
+};
+
+export type StapelHintergrund<J = { laeuft: boolean; text?: string; briefe: number; fehler?: string }> = {
+  fenster: (offen: boolean) => void;
+  hoeren: (f: (j: J | null) => void) => () => void;
+  stand: () => J | null;
+  starten: (q: StapelQuelle[]) => boolean;
+  uebernehmen: () => { quellen: StapelQuelle[]; fehler: string } | null;
+};
+export type StapelOrdner = { nativ: () => boolean; gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] } | null>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
+
+export type StapelAnschluss = {
+  modus: StapelModus;
+  texte: StapelTexte;
+  /** Schlüssel im Gerätespeicher der App: letzte Stelle je Stapel */
+  speicher: { stelle: string };
+  ui: StapelBausteine;
+  dienste: StapelDienste;
+  pdfLib: () => Promise<unknown>;
+  drucken: (f: File) => unknown;
+  teilen?: (f: File) => Promise<string>;
+  ordner?: StapelOrdner;
+  hintergrund?: StapelHintergrund;
+  stand: { merken: (s: StapelStand<File>) => Promise<boolean>; vergessen: (id: string) => Promise<void> };
+  dateiVon: (id: string) => Promise<File>;
+  textVon: (id: string) => Promise<string>;
+  /** Fertige Teile an die App. `aufgeteilt` = mehr als ein Teil oder Seiten weggelassen/gedreht. Gibt die Kennungen der Teile zurück. */
+  uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean) => Promise<string[]>;
+  einordnen?: StapelEinordnen;
+};
+
+/** Was im Anschluss fehlt (leer = vollständig). Namen und Speicher müssen gesetzt sein – das Paket hat keine eigenen. */
+export function anschlussPruefen(a: Partial<StapelAnschluss>): string[] {
+  const fehlt: string[] = [];
+  const t = a.texte as Partial<StapelTexte> | undefined;
+  const leer = (v: unknown) => typeof v !== "string" || !v.trim();
+  if (a.modus !== "akte" && a.modus !== "organizer") fehlt.push("modus");
+  for (const k of ["programm", "titel", "hilfe", "ohneSpeicher", "vorhanden", "spaeter"] as const) if (leer(t?.[k])) fehlt.push(`texte.${k}`);
+  if (leer(t?.trennblatt?.pfad)) fehlt.push("texte.trennblatt.pfad");
+  if (leer(t?.trennblatt?.dateiname)) fehlt.push("texte.trennblatt.dateiname");
+  if (leer(a.speicher?.stelle)) fehlt.push("speicher.stelle");
+  for (const k of ["dienste", "ui", "stand", "dateiVon", "textVon", "uebergeben", "pdfLib", "drucken"] as const) if (!a[k]) fehlt.push(k);
+  if (a.modus === "akte") {
+    if (!a.einordnen) fehlt.push("einordnen");
+    for (const k of ["ablageZiel", "ablageInfo", "nichtBestaetigt"] as const) if (leer(t?.[k])) fehlt.push(`texte.${k}`);
+  }
+  return fehlt;
+}

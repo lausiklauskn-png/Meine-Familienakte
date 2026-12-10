@@ -1,0 +1,26 @@
+/* Stapel-Werkzeug: gemeinsames Knopfmaß (HS2 10.12.2026 für alle Apps; Klaus: am Handy nahmen Knöpfe 42 % der Höhe). Maße NUR aus den
+   Variablen der App (--knopf-hoehe, --knopf-pad, --knopf-schrift, --knopf-luecke, --knopf-schritt-hoehe); die Ersatzwerte hier gelten,
+   wenn die App sie (noch) nicht setzt: Handy (≤ 600 px) 32 px / 4px 10px, sonst 36 px / 6px 12px; Schrift 14 px; Lücke 6 px; Schritte 28 px.
+   Text nie umbrechen – am Handy das kurze Wort (.stapel-kurz), das lange steht in Titel/Hinweis. */
+.stapel-kurz { display: none; }
+.stapel-pruefen .button { min-height: var(--knopf-hoehe, 36px); padding: var(--knopf-pad, 6px 12px); font-size: var(--knopf-schrift, 14px); line-height: 1.2; white-space: nowrap; }
+.stapel-pruefen .button svg { width: 16px; height: 16px; flex: none; }
+.stapel-pruefen .stapel-wahl-knoepfe, .stapel-pruefen > .stapel-teil > .modal-actions { gap: var(--knopf-luecke, 6px); }
+.stapel-pruefen .stapel-schritte li { min-height: var(--knopf-schritt-hoehe, 28px); padding-top: 2px; padding-bottom: 2px; box-sizing: border-box; }
+@media (max-width: 600px) {
+  .stapel-pruefen .button { min-height: var(--knopf-hoehe, 32px); padding: var(--knopf-pad, 4px 10px); }
+  .stapel-pruefen .stapel-lang { display: none; }
+  .stapel-pruefen .stapel-kurz { display: inline; }
+  /* Datei-Knöpfe: eine umbrechende Reihe (bei 360 px höchstens zwei) */
+  .stapel-pruefen .stapel-wahl-knoepfe { flex-wrap: wrap; margin-top: 8px; }
+  .stapel-pruefen .stapel-wahl-knoepfe .button { flex: 1 1 auto; justify-content: center; }
+  /* Fußknöpfe: je Knopf eine Zeile, die Reihe darf umbrechen – höchstens zwei Reihen */
+  .stapel-pruefen > .stapel-teil > .modal-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .stapel-pruefen > .stapel-teil > .modal-actions .button { flex: 0 1 auto; }
+  .stapel-pruefen .stapel-zwischen { margin: 10px 0 4px; }
+  /* Schrittleiste (HS2-Befund 360 px: „1 Wä…“): nur der aktive Schritt mit Wort und ganz, die anderen nur Ziffer/Haken */
+  .stapel-pruefen .stapel-schritte li { flex: 0 0 auto; justify-content: center; padding-left: 6px; padding-right: 6px; }
+  .stapel-pruefen .stapel-schritte li:not(.jetzt) span { display: none; }
+  .stapel-pruefen .stapel-schritte li.jetzt { flex: 1 1 auto; }
+  .stapel-pruefen .stapel-schritte li.jetzt span { overflow: visible; text-overflow: clip; }
+}

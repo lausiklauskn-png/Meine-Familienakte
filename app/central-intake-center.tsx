@@ -19,7 +19,7 @@ import { ANNAHME_QUELLE, herkunftSatz, rueckwegMoeglich } from "../lib/akte-anna
 import { mailOeffnen, postfachDa } from "./postfach";
 import { aehnlichInAkte, type AktenEintrag, type Aehnlich } from "../lib/aehnlich-in-akte";
 import { eingangDokument, type BestandsDokument } from "../lib/eingang-bestand";
-import { titelSchlecht } from "../lib/ki-einordnen";
+import { titelSchlecht } from "../stapel-werkzeug/ki-einordnen";
 const ZEILEN_SCHLUESSEL = "familienakte-eingang-zeilen-v1";
 /** Gerätetest 03.12.2026 Punkt 7: alle Kästen der Eingangszentrale einklappbar; ab Werk offen nur „Eingänge prüfen“. Ein Sprung öffnet sein Ziel (umgebungOeffnen). */
 const EINGANG_ZU = ["neu", "email", "cloud"];

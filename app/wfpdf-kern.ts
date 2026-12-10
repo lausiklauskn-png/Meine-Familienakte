@@ -2,7 +2,7 @@
 // Familienakte-eigener Klebstoff (Sitzung F): Pfade, Rückrufe des Scanners, Texterkennung für Scans.
 // Alles liegt im Paket — keine Verbindung nach außen, geht offline und bei ausgeschaltetem Internetschalter.
 
-import { seitenWoerter, unsicherMarkieren, zeichenBerichtigen } from "../lib/stapel-kern/unsicher.ts";
+import { seitenWoerter, unsicherMarkieren, zeichenBerichtigen } from "../stapel-werkzeug/kern/unsicher.ts";
 
 type PdfLibNs = { PDFDocument: { load: (b: Uint8Array, o?: unknown) => Promise<unknown> } };
 export type WfpExport = { exportieren: (doc: unknown, bytes: Uint8Array, modus: "fest" | "ausfuellbar" | "vorlage", opt?: { schrift?: Uint8Array; unicodeFelder?: boolean }) => Promise<{ bytes: Uint8Array; hinweise: string[] }> };

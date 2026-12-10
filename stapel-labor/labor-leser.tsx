@@ -2,7 +2,7 @@
 // Das Labor gibt nur hinein, was es prüfen will: Schnitte (an/aus, Grund, „Stimmt nicht“ mit Notiz) über `vorSeite`,
 // weggelassene Seiten über `seitenKlasse`. Gezeichnet, gesucht, gedreht, gezoomt wird wie in „Stapel prüfen“.
 import { createRoot, type Root } from "react-dom/client";
-import { PdfLeser } from "../app/pdf-leser";
+import { PdfLeser } from "../stapel-werkzeug/pdf-leser";
 import { leserSeiten, stapelAlleRichtig, stapelKorrigieren, stapelSeiteZeichnen, type StapelAnalyse } from "../app/stapel-trennen.ts";
 
 export type LaborSchnitt = { vorSeite: number; vomKern: "sicher" | "vorschlag" | null; grund: string[]; aktiv: boolean; fehler: { notiz: string } | null };

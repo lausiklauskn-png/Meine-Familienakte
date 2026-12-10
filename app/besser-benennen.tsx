@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { kopieNameVon, kopieOrdnerOeffnen, kopieUmbenennen } from "./lesbare-kopie";
-import type { BenennenVorschlag } from "../lib/ki-einordnen";
+import type { BenennenVorschlag } from "../stapel-werkzeug/ki-einordnen";
 
 export function BesserBenennen({ vorschlaege, umbenennen, onClose }: {
   vorschlaege: BenennenVorschlag[];

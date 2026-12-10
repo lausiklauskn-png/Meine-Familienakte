@@ -1,15 +1,15 @@
 /**
  * Mit KI einordnen / besser benennen (2.28.115 C/C2, Klaus 10.12.2026) – Logik ohne Oberfläche.
  *
- * Gebraucht von „Stapel prüfen“ (Karten im Schritt Einordnen) und vom Eingang („Mit KI besser benennen“ für schon Abgelegtes); gedacht auch
- * für das spätere gemeinsame Werkzeug aus Datei-Organizer und Stapeltrennung (Hauptsitzung 10.12.: „Einordnen wandert ins Sortieren“).
- * Eingabe ist immer die Antwort der KI mit echten Angaben (`KiAblage` aus lib/ki-sortieren-eingang.ts nach dem Rückweg); die Regeln:
+ * Gebraucht von „Stapel prüfen“ (Karten im Schritt Einordnen) und von der App („Mit KI besser benennen“ für schon Abgelegtes); gedacht
+ * auch für ein späteres gemeinsames Sortier-Werkzeug.
+ * Eingabe ist immer die Antwort der KI mit echten Angaben (nach dem Rückweg der Maske); die Regeln:
  *  • Bereich und Absender kommen als Vorschlag; was die KI nicht sagt, bleibt wie es war.
  *  • Der Titel wird nur ersetzt, wenn er nichtssagend ist (`titelSchlecht`) – dann „Absender – Art – TT.MM.JJJJ“ (`kiTitel`).
  *  • Bestätigt wird immer von Hand (Karte: „Stimmt“ bleibt aus; Bestand: Fenster „Besser benennen“).
  * Ohne Importe außer Typen und dem Stapel-Kern (rein).
  */
-import { kiTitel, titelSchlecht } from "./stapel-kern/lesbar.ts";
+import { kiTitel, titelSchlecht } from "./kern/lesbar.ts";
 
 /** Was von der KI-Antwort hier zählt (Teil von KiAblage). */
 export type KiEinordnung = { bereich?: string | null; art?: string | null; absender?: string | null };
@@ -34,5 +34,5 @@ export function benennenVorschlag(dok: { docId: string; alt: string; dateiname?:
   return neu && neu !== dok.alt ? { docId: dok.docId, alt: dok.alt, neu, absender, datum } : null;
 }
 
-/** Welche Titel „Mit KI besser benennen“ anbietet (Eingang: übernommen, Dokument noch da, Text gelesen). */
+/** Welche Titel „Mit KI besser benennen“ anbietet. */
 export { titelSchlecht };

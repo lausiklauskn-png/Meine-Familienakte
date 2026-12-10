@@ -1,13 +1,13 @@
 /**
  * Stapel trennen (Klaus 09.12.2026, Bausitzung L, Fassung 2.28.111): ein gescannter Stapel (ein PDF, mehrere Briefe) wird in Briefe geteilt.
  *
- *  1. **Trennblatt (sicher):** das ausgedruckte Blatt „TRENNBLATT – Familienakte“ trägt einen festen QR-Code (`FA-TRENNBLATT-1`).
+ *  1. **Trennblatt (sicher):** das ausgedruckte Trennblatt trägt einen festen QR-Code (`FA-TRENNBLATT-1`).
  *     `trennblattImBild` findet die drei Ecken des QR-Codes in einem Graubild und vergleicht das Muster mit dem bekannten – ein
  *     anderer QR-Code (z. B. Überweisungs-Code auf einer Rechnung) zählt nicht. Ohne Netz, ohne fremde Bibliothek.
  *  2. **Vorschlag ohne Trennblatt:** `schnitteVorschlagen` wertet je Seite die Zeilen der Texterkennung aus („Seite x von n“,
  *     Anrede, Anschriftfeld, Datum oben, Betreff, Gruß am Ende der Vorseite, Briefkopf). Das Ergebnis ist nur ein VORSCHLAG.
  *
- * Kern ohne Importe und ohne Browser – Quelle auch für die Private Akte (dort nur byte-gleich übernehmen, nie in der Kopie ändern).
+ * Kern ohne Importe und ohne Browser – Teil des Stapel-Werkzeugs (in anderen Apps nur byte-gleich übernehmen, nie in der Kopie ändern).
  */
 
 export const TRENNBLATT_INHALT = "FA-TRENNBLATT-1";
@@ -162,10 +162,12 @@ export function abdruckAbstand(a: string, b: string): number {
   return d + Math.abs(a.length - b.length) * 4;
 }
 
-/** Aufschrift des Trennblatts in der Texterkennung (falls der QR-Code nicht lesbar ist). */
-export function istTrennblattText(text: string): boolean {
+/** Aufschrift des Trennblatts in der Texterkennung (falls der QR-Code nicht lesbar ist): „TRENNBLATT“ und dazu die feste Kennung,
+ *  ein Satz der Anleitung oder ein Wort der App (`worte`, aus ihrem Anschluss – z. B. ihr Name auf dem Blatt). */
+export function istTrennblattText(text: string, worte: readonly string[] = []): boolean {
   const t = text.toUpperCase().replace(/\s+/g, " ");
-  return /TRENN\s?BLATT/.test(t) && /FAMILIENAKTE|FA-TRENNBLATT/.test(t);
+  const kennung = /FA-TRENNBLATT|ZWISCHEN ZWEI BRIEFE|DIESES BLATT WEG/.test(t) || worte.some((w) => !!w.trim() && t.includes(w.trim().toUpperCase()));
+  return /TRENN\s?BLATT/.test(t) && kennung;
 }
 
 // ---------- Vorschlag ohne Trennblatt ----------
@@ -249,7 +251,7 @@ export function seiteMerkmale(zeilen: Zeile[]): Merkmale {
   return m;
 }
 
-/** Ab dieser Punktzahl schlägt die Akte vor Seite i einen Schnitt vor. */
+/** Ab dieser Punktzahl schlägt das Werkzeug vor Seite i einen Schnitt vor. */
 export const SCHNITT_AB = 4;
 
 /** Punkte für „vor Seite i beginnt ein neuer Brief“ samt Gründen. */

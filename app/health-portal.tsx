@@ -203,10 +203,10 @@ import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntak
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 // Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
 import { standeAlle, standHolen, standVergessen, STAND_EREIGNIS, type AkteStand } from "./stapel-stand";
-import { standAufraeumen, standZeile } from "../lib/stapel-kern/stand.ts";
+import { standAufraeumen, standZeile } from "../stapel-werkzeug/kern/stand.ts";
 const StapelPruefen = lazy(() => import("./stapel-pruefen").then((m) => ({ default: m.StapelPruefen })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
-import { benennenVorschlag, type BenennenVorschlag } from "../lib/ki-einordnen";
+import { benennenVorschlag, type BenennenVorschlag } from "../stapel-werkzeug/ki-einordnen";
 const BesserBenennen = lazy(() => import("./besser-benennen").then((m) => ({ default: m.BesserBenennen })));
 import { runDocumentScanSelfTests, type DocumentScanPdfFile } from "@/lib/document-scan";
 import { briefTitel, briefAngaben, briefZeile, gleicheNummer, vorgangVon, nummernAusText, nummernText, type BriefAngaben, type BriefkopfRoh } from "@/lib/briefkopf-titel";
