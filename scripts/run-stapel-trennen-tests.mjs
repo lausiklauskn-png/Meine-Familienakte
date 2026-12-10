@@ -196,7 +196,10 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.equal(ein.einordnen.ablage, "kopien"); assert.deepEqual(ein.herkunft, ein1.herkunft); assert.deepEqual(ein.quellen, ein1.quellen);
   assert.ok(!("ids" in ein) && !("karten" in ein) && !("sicherIds" in ein), "alte Felder aufgeräumt");
   assert.deepEqual(st.standLesen(ein), ein, "Fassung 2 bleibt, wie sie ist");
-  assert.equal(st.standLesen({ ...ein, fassung: 3 }), null, "neuere Fassung: nicht anfassen");
+  assert.equal(st.standLesen({ ...ein, fassung: st.STAND_FASSUNG + 1 }), null, "neuere Fassung: nicht anfassen");
+  { const { zusammen: _z, ...f2 } = ein; const v2 = { ...f2, fassung: 2 }; const v3 = st.standLesen(v2);
+    assert.ok(v3.fassung === 3 && v3.zusammen.eintraege.length === 0 && v3.briefe.join() === ein.briefe.join(), "Fassung 2 → 3: Container leer, sonst gleich"); }
+  assert.deepEqual(ein.zusammen, { eintraege: [], entnommen: {} }, "alter Stand: leerer Container");
   assert.equal(st.standLesen(null), null); assert.equal(st.standLesen({ id: 1 }), null);
   // Gegenprobe: ohne Weiche (alter Stand direkt als neue Form gelesen) sind Briefe und Karten weg.
   let ohneWeiche; try { ohneWeiche = st.standZeile(ein1).stand; } catch (e) { ohneWeiche = `Fehler: ${e.message}`; }
@@ -252,5 +255,31 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   const ohne = stroeme(await kern.lesbareKopie(orig, { titel: "x" }, [null, null], L, "Probeprogramm")).toUpperCase();
   assert.ok(!ohne.includes(hex) && !ohne.includes("ZITRONENFALTER"), "Gegenprobe: ohne erkannte Zeilen keine Textschicht");
   gruen("Lesbare Kopie: Name 2026-11-12_DRK_Gutachten.pdf, Scan-Datum ohne Briefdatum, Uhrzeit, verbotene Zeichen weg, ≤ 100 Zeichen, Doppel _3; Titel/Verfasser/Betreff/Stichwörter/Erstelldatum und Textschicht gesetzt (Gegenprobe ohne Zeilen)");
+}
+{
+  // Zusammenführen-Container (Kern stapel-werkzeug/kern/zusammen.ts): dazulegen ohne Doppelte, umsortieren, entfernen, ganz/entnommen,
+  // ein PDF genau in dieser Reihenfolge; Gegenprobe: ohne Umsortieren bleibt die alte Reihenfolge.
+  const kern = await import("../stapel-werkzeug/kern/index.ts");
+  let l = kern.zfDazu([], [{ qKey: "A", seite: 1, name: "A" }, { qKey: "A", seite: 0, name: "A" }]);
+  l = kern.zfDazu(l, [{ qKey: "B", seite: 0, name: "B" }, { qKey: "B", seite: 1, name: "B" }, { qKey: "A", seite: 1, name: "A" }]);
+  const reihe = (x) => x.map((e) => `${e.qKey}${e.seite + 1}`).join(",");
+  assert.equal(reihe(l), "A2,A1,B1,B2", "keine doppelte Seite");
+  const ohneUmsortieren = reihe(kern.zfEntfernen(l, l[1].id));
+  l = kern.zfVerschieben(l, l[3].id, l[0].id); assert.equal(reihe(l), "B2,A2,A1,B1");
+  l = kern.zfEntfernen(l, l[2].id); assert.equal(reihe(l), "B2,A2,B1");
+  assert.notEqual(reihe(l), ohneUmsortieren, "Gegenprobe: ohne Umsortieren alte Reihenfolge");
+  assert.equal(reihe(kern.zfVerschieben(l, l[0].id, null)), "A2,B1,B2", "ans Ende");
+  assert.deepEqual(kern.zfQuellen(l, { A: 2, B: 2 }), { ganz: ["B"], entnommen: { A: [1] } });
+  const c = { self: {}, window: {} }; vm.createContext(c); vm.runInContext(readFileSync(new URL("../public/wfpdf/pdf-lib.min.js", import.meta.url), "utf8") + ";this.__L = typeof PDFLib !== 'undefined' ? PDFLib : (self.PDFLib || window.PDFLib); this.__liste = (a) => Array.from(a);", c);
+  const L = c.__L, liste = (a) => c.__liste(a);
+  const bau = async (breiten) => { const d = await L.PDFDocument.create(); for (const b of breiten) d.addPage(liste([b, 842])); return d.save(); };
+  const A = await bau([501, 502]), B = await bau([601, 602]);
+  // pdf-lib liegt im Test in einem eigenen Bereich (vm): Seitenlisten dorthin übergeben (im Browser nicht nötig)
+  const L2 = { degrees: L.degrees, PDFDocument: { load: L.PDFDocument.load.bind(L.PDFDocument), create: async () => { const d = await L.PDFDocument.create(); const cp = d.copyPages.bind(d); d.copyPages = (q, i) => cp(q, liste(i)); return d; } } };
+  const pdf = await kern.seitenZusammenfuegen({ A, B }, l, L2, "Probeprogramm");
+  const D = await L.PDFDocument.load(pdf, { updateMetadata: false });
+  assert.equal(D.getPages().map((p) => Math.round(p.getSize().width)).join(","), "602,502,601", "Seiten genau in Container-Reihenfolge");
+  assert.equal(D.getProducer(), "Probeprogramm");
+  gruen("Zusammenführen: keine doppelte Seite, umsortieren, entfernen, ganz/entnommen; PDF genau in Container-Reihenfolge (Gegenprobe ohne Umsortieren: andere Reihenfolge); Stand Fassung 2 → 3");
 }
 console.log(`\nStapel trennen: ${n} grün`);
