@@ -95,3 +95,15 @@ export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seite
   }
   return dok.save({ useObjectStreams: false });
 }
+
+/** Titel, die nichts sagen (Klaus 10.12.2026): Dateiname/Zeitstempel („20261209 1449 – Brief 1 von 3“), „Brief x von y“, leer. Gute Titel bleiben. */
+export function titelSchlecht(titel: string, dateiname = ""): boolean {
+  const t = String(titel || "").trim(); if (!t) return true;
+  const ohne = dateiname.replace(/\.[a-z0-9]{2,5}$/i, "").trim();
+  return (!!ohne && t === ohne) || /^\d{6,8}[ _-]?\d{0,6}\b/.test(t) || /\bBrief \d+ von \d+\b/i.test(t) || /^(scan|dokument|img|bild)[ _-]?\d/i.test(t);
+}
+/** Titel „Absender – Art – TT.MM.JJJJ“ aus der Einordnung (z. B. „GTÜ – Prüfbericht HU – 25.08.2026“); fehlt alles, leer. */
+export function kiTitel(o: { absender?: string | null; art?: string | null; datum?: string | null }): string {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(o.datum || "");
+  return [o.absender?.trim(), o.art?.trim(), d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" – ");
+}

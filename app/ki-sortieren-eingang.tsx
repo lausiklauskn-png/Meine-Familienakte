@@ -29,10 +29,12 @@ async function kopieren(text: string): Promise<boolean> {
 type Zeile = EingangPlanZeile & { name: string; wahl: string; an: boolean; auge?: boolean };
 const RUECK = "fa-ki-rueckfragen";
 
-export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, onClose }: {
+export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, onEinordnen, onClose }: {
   stuecke: EingangStueck[];
   profil: MaskeProfil;
   onVorschlaege: (v: Map<string, UebergabeVorschlag>) => void;
+  /** Stapel prüfen › Einordnen (2.28.115): die Angehakten mit echten Angaben (Bereich, Art, Absender, Fristen) zurückgeben – die Karten nehmen sie als Vorschlag. */
+  onEinordnen?: (m: Map<string, KiAblage>) => void;
   /** „Alles übernehmen“: alles Angehakte direkt ablegen (übernommen = fertig, Klaus 29.11.2026). */
   onAblegen?: (ablage: Map<string, KiAblage>, vorschlaege: Map<string, UebergabeVorschlag>) => void;
   onClose: () => void;
@@ -92,6 +94,7 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
   };
   const uebernehmen = () => {
     const gewaehlt = zeilen.filter((z) => z.an);
+    if (onEinordnen && auftrag && p) { onEinordnen(new Map(gewaehlt.map((z) => [z.eingangId, kiAblage(p, z, auftrag, z.name)]))); merken(gewaehlt); onClose(); return; }
     onVorschlaege(new Map(gewaehlt.map((z) => [z.eingangId, alsVorschlag(z, z.name, z.wahl)])));
     merken(gewaehlt); onClose();
   };

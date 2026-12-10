@@ -2,14 +2,17 @@
  *  1 Wählen (PDF oder Eingang) · 2 Trennen (Bildchen, Schnitte: Trennblatt = sicher, sonst Vorschlag) · 3 Einordnen (je Brief Bereich,
  *  Titel, Datum, Absender, Termine mit Textstelle; „Stimmt“) · 4 Ablegen (Briefe in die Akte, bestätigte Termine in den Kalender).
  *  Rechnet nur über den Stapel-Kern (lib/stapel-kern) und die vorhandenen Wege des Eingangs (Einreihen, Fristen-Ankunft, Sammelablage). */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, Printer, RefreshCw, Scissors, Trash2, Undo2, X } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { dateiDrucken } from "./drucken";
 import { briefVorschlag, leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelAlleRichtigZurueck, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
-import { lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import { kiTitel, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, titelSchlecht, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
+import type { MaskeProfil } from "../lib/maske";
+import type { EingangStueck, KiAblage } from "../lib/ki-sortieren-eingang";
+const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
 import { KOPIE_HINWEIS, kopieOrdnerOeffnen, kopieOrdnerWaehlen, kopienSchreiben, kopieWahlLesen, kopieWahlSchreiben, type KopieWahl } from "./lesbare-kopie";
 import { stapelOrdnerGemerkt, stapelOrdnerNativ, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
 import { hintergrundFenster, hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
@@ -28,7 +31,7 @@ export const STAPEL_HILFE = "Stapel prüfen\n• **1 Wählen:** ein PDF vom Scan
 
 export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source: DocumentIntakeSource };
 export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string };
-type Karte = BriefVorgabe & { stimmt: boolean; geladen: boolean; termine: Record<string, { an: boolean; datum: string }>; /** Name der lesbaren Kopie, von Hand geändert */ dateiname?: string };
+type Karte = BriefVorgabe & { stimmt: boolean; geladen: boolean; /** Vorschlag von KI (Marke an der Karte) */ vonKi?: boolean; termine: Record<string, { an: boolean; datum: string }>; /** Name der lesbaren Kopie, von Hand geändert */ dateiname?: string };
 type Ergebnis = { docIds: Record<string, string>; fehler: string[]; termine: number; kopien?: { ordner: string; namen: string[] } };
 
 const SCHRITTE = ["Wählen", "Trennen", "Einordnen", "Ablegen"] as const;
@@ -37,7 +40,7 @@ const kopfCache = new Map<string, TeilVorschlag>();
 const istPdf = (f: Pick<File, "name" | "type">) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
 const erledigt = (i: CentralIntakeQueueItem) => i.status === "Übernommen" || i.status === "Nicht übernommen";
 
-export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einreihen, ablegen, fristen, onDokument, onFristen, onClose }: {
+export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einreihen, ablegen, fristen, onDokument, onFristen, onClose, profil }: {
   queue: CentralIntakeQueueItem[]; records: FamilyRecordUnion[]; bereit: boolean;
   dateiVon: (itemId: string) => Promise<File>;
   /** Text eines Eingangs wie im Prüf-Fenster (Teile: schon gelesen, keine zweite Texterkennung). */
@@ -48,6 +51,8 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   /** Termine: angehakte bestätigen (in den Kalender), abgewählte verwerfen (Papierkorb). Gibt die Zahl der eingetragenen zurück. */
   fristen: (bestaetigen: Array<{ id: string; datum: string }>, verwerfen: string[]) => Promise<number>;
   onDokument: (docId: string) => void; onFristen: () => void; onClose: () => void;
+  /** Maske der Akte für „Mit KI einordnen“ (derselbe Weg wie „Mit großer KI sortieren“ im Eingang). */
+  profil?: MaskeProfil;
 }) {
   // Was „Im Hintergrund vorbereiten“ gelesen hat (oder noch liest), übernimmt das Werkzeug beim Öffnen und beginnt bei Schritt 2.
   const [vomHintergrund] = useState(() => hintergrundUebernehmen());
@@ -256,6 +261,30 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
       })();
     }
   }, [schritt, items, karten, textVon]);
+  // „Mit KI einordnen“ (2.28.115, Klaus 10.12.2026): vorhandener Weg (Maske, Rückweg-Prüfung, KI-Fenster mit „Wer ist wer?“); zurück kommen
+  // Bereich, Absender und – nur bei nichtssagendem Titel – „Absender – Art – Datum“ als Vorschlag; bestätigt wird wie immer mit „Stimmt“.
+  const [kiStuecke, setKiStuecke] = useState<EingangStueck[] | null>(null);
+  const kiOeffnen = async () => {
+    setArbeit("Texte für die KI werden geholt …");
+    try {
+      const offen = items.filter((it) => karten[it.id] && !karten[it.id].stimmt);
+      const st: EingangStueck[] = [];
+      for (const it of offen) { const text = (await textVon(it.id).catch(() => "")).trim(); if (text) st.push({ id: it.id, name: karten[it.id].titel || it.file.name, text }); }
+      if (!st.length) { setFehler("Kein Brief mit gelesenem Text zum Einordnen."); return; }
+      setKiStuecke(st);
+    } finally { setArbeit(""); }
+  };
+  const kiEinordnen = (m: Map<string, KiAblage>) => setKarten((alt) => {
+    const neu = { ...alt };
+    for (const [id, a] of m) {
+      const c = neu[id]; if (!c) continue;
+      const it = items.find((x) => x.id === id);
+      const absender = a.absender?.trim() || c.absender;
+      const titel = titelSchlecht(c.titel, it?.file.name || "") ? (kiTitel({ absender, art: a.art, datum: c.datum }) || c.titel) : c.titel;
+      neu[id] = { ...c, bereich: a.bereich || c.bereich, absender, titel, stimmt: false, vonKi: true };
+    }
+    return neu;
+  });
   const terminRecords = (it: CentralIntakeQueueItem) => (it.fristLesung?.ids || []).map((id) => records.find((r) => r.id === id)).filter((r): r is FamilyRecordUnion => !!r && r.status !== "archiviert");
   const karteSetzen = (id: string, teil: Partial<Karte>) => setKarten((alt) => ({ ...alt, [id]: { ...alt[id], ...teil } }));
   const kopieName = (it: CentralIntakeQueueItem) => { const c = karten[it.id]; if (!c) return ""; return c.dateiname ?? lesbarName({ datum: c.datum, absender: c.absender, titel: c.titel, scan: new Date(herkunft.current[it.id]?.scan || it.file.lastModified || Date.now()), uhrzeit: kopie.uhrzeit }); };
@@ -381,6 +410,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
       {schritt === 2 && <section className="stapel-teil" data-stapel-schritt="einordnen">
         <div className="stapel-einordnen-kopf"><span data-stapel-zahl>{items.length} {items.length === 1 ? "Brief" : "Briefe"} · {items.filter((it) => karten[it.id]?.stimmt).length} bestätigt</span>
           <label className="check-row stapel-unsicher"><input type="checkbox" checked={nurUnsicher} onChange={(e) => setNurUnsicher(e.target.checked)} data-stapel-nur-unsicher/><span>nur unsichere ({items.filter(unsicher).length})</span></label>
+          {profil && items.some((it) => karten[it.id] && !karten[it.id].stimmt) && <button type="button" className="button secondary klein" disabled={!!arbeit} onClick={() => void kiOeffnen()} title="Pseudonymisiert an die KI: Bereich, Absender und bei nichtssagendem Titel „Absender – Art – Datum“ als Vorschlag" data-stapel-ki-einordnen>✦ Mit KI einordnen</button>}
           {/* Klaus 10.12.2026: nach „Alle bestätigen“ ließ sich nichts zurücknehmen – „Stimmt“ ist ein Umschalter, oben beide Wege, nur wenn sinnvoll */}
           {(() => { const offen = items.filter((it) => !karten[it.id]?.stimmt && bereit3(it)).length, fest = items.filter((it) => karten[it.id]?.stimmt).length;
             return <>{offen > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => { const it = items.find((x) => x.id === id); return [id, it && bereit3(it) ? { ...c, stimmt: true } : c]; })))} data-stapel-alle-stimmen>Alle bestätigen ({offen})</button>}
@@ -391,7 +421,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
           return <article key={it.id} className={`stapel-karte${c?.stimmt ? " stimmt" : ""}`} data-stapel-karte={nr + 1}>
             <header>{(() => { const h = herkunft.current[it.id]; const bild = h?.analyse && h.seiten?.length ? h.analyse.seiten[h.seiten[0]]?.bild : undefined;
               return bild ? <button type="button" className="stapel-mini" onClick={() => setAnsicht(it.id)} aria-label={`Brief ${nr + 1} ansehen`} data-stapel-mini={nr + 1}><img src={bild} alt=""/></button> : null; })()}
-              <b>Brief {nr + 1}</b>{!c && <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> wird gelesen …</small>}
+              <b>Brief {nr + 1}</b>{c?.vonKi && <small className="badge" data-stapel-von-ki>von KI</small>}{!c && <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> wird gelesen …</small>}
               {herkunft.current[it.id]?.seiten?.length ? <button type="button" className="text-link stapel-ansehen" onClick={() => setAnsicht(it.id)} data-stapel-ansehen={nr + 1}><Eye size={14} aria-hidden="true"/>Ansehen</button> : null}</header>
             {c && <div className="stapel-felder">
               <label><span>Titel</span><input value={c.titel} onChange={(e) => karteSetzen(it.id, { titel: e.target.value, stimmt: false })} data-feld="titel"/></label>
@@ -438,6 +468,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         </>}
       </section>}
     </div>
+    {kiStuecke && profil && <Suspense fallback={null}><KiSortierenEingang stuecke={kiStuecke} profil={profil} onVorschlaege={() => undefined} onEinordnen={kiEinordnen} onClose={() => setKiStuecke(null)}/></Suspense>}
     {ansicht && (() => { const h = herkunft.current[ansicht]; if (!h?.analyse || !h.file || !h.seiten?.length) return null;
       const nr = items.findIndex((x) => x.id === ansicht) + 1, file = h.file, seiten = h.seiten, dreh = h.drehung || {};
       const alle = leserSeitenVon(h.analyse);

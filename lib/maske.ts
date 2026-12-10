@@ -223,12 +223,14 @@ const GRUSS_NAME_RE = new RegExp(`(?:Gr(?:ü|ue)(?:ß|ss)en?|Gru(?:ß|ss)|Hochac
 /** Empfängerzeile eines Briefs: am Zeilenanfang „An“, „z. Hd.“ oder „Empfänger:“ und danach zwei oder drei Namenswörter bis zum
  *  Komma oder Zeilenende („An Mara Testfeld, Lindenweg 12“). Firmen und Stellen fallen weg (FIRMA_IN_ZEILE). */
 const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An|z\\.\\s?Hd\\.?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
+/** Anschrift „Familie Erika Muster“ / „An Familie Muster“ (2.28.115, Probe „Mit KI einordnen“: der Name ging unverdeckt an die KI). */
+const FAMILIE_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An[ \t]+)?Familie[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){0,2})[ \t]*(?=,|\n|$)`, "gu");
 const FIRMA_IN_ZEILE = /\b(?:GmbH|AG|KG|OHG|UG|e\.\s?V|mbH|Stadtwerke|Verwaltung|Versicherung|Kasse|Bank|Amt|Gericht|Beh(?:ö|oe)rde|Praxis|Klinik|Schule|Verein|Gemeinde|Stadt)\b/u;
 /** Namen an Stellen, an denen nur ein Name stehen kann: nach einem Titel, unter einer Grußformel, in der Empfängerzeile. */
 export function namenNachStelle(text: string): string[] {
   const out: string[] = [];
-  for (const re of [TITEL_NAME_RE, GRUSS_NAME_RE, ADRESS_NAME_RE]) for (const m of text.matchAll(re)) {
-    if (re === ADRESS_NAME_RE && FIRMA_IN_ZEILE.test(m[1])) continue;
+  for (const re of [TITEL_NAME_RE, GRUSS_NAME_RE, ADRESS_NAME_RE, FAMILIE_NAME_RE]) for (const m of text.matchAll(re)) {
+    if ((re === ADRESS_NAME_RE || re === FAMILIE_NAME_RE) && FIRMA_IN_ZEILE.test(m[1])) continue;
     const w = (m[1] || "").trim();
     if (w && !w.split(/\s+/).some((x) => istStopp(x))) out.push(w);
   }
@@ -368,6 +370,10 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   const noch = ["Mara", "Testfeld", "rmelweg", "Ärmelweg", "Bärenstraße", "XY AB 1234", "XY C 1932", "XY-AB 77E"].filter((x) => g.text.includes(x));
   t("Vorname allein, Straße aus der Texterkennung, Kennzeichen", noch.length === 0 && g.leck === null && /⟦KENNZEICHEN-\d+⟧/.test(g.text), noch.length ? `noch im Klartext: ${noch.join(", ")}` : g.text.replace(/\n/g, " / "));
   t("Firma, Datum, Betrag bleiben", g.text.includes("Stadtwerke Beispielstadt GmbH") && g.text.includes("03.11.2026") && g.text.includes("412,50 €"), "Firma mit Rechtsform, Datum, Betrag");
+  // 2.28.115 (Probe „Mit KI einordnen“): Anschrift „Familie Vorname Nachname“ ging unverdeckt hinaus; „Familie & Personen“ bleibt.
+  { const f = maskieren(p, "Stadtwerke Nordheim · Werkstraße 1\nFamilie Ilka Wendhaus\nBirkenweg 3\nAn Familie Sternrode\nBereich Familie & Personen, Familie gemeinsam.", { personen: [], stellen: [] });
+    const noch = ["Ilka", "Wendhaus", "Sternrode"].filter((x) => f.text.includes(x));
+    t("Anschrift „Familie …“", !noch.length && f.text.includes("Familie & Personen") && f.text.includes("Familie gemeinsam") && f.text.includes("Stadtwerke Nordheim"), noch.length ? `noch im Klartext: ${noch.join(", ")}` : f.text.replace(/\n/g, " / ")); }
   // Nachname aus einem früheren Text gelernt: der Vorname davor wurde nicht mehr erkannt („Herrn Klaus ⟦NAME-11⟧“).
   const frueher = maskieren(p, "Herrn Mara Testfeld\nGruß Mara", { personen: [], stellen: [] }, { "⟦NAME-11⟧": "Testfeld" });
   t("Vorname vor gelerntem Nachnamen", !frueher.text.includes("Mara") && frueher.text.includes("⟦NAME-11⟧"), frueher.text.replace(/\n/g, " / "));

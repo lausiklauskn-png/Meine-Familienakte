@@ -2312,7 +2312,7 @@ function HealthPortalContent() {
           onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
           onStapelPruefen={() => setStapelPruefenAuf(true)} onStapelZurueck={(id) => void stapelZurueckholen(id)}
           onGo={(id, targetId) => go(id, targetId)}
-        /></Suspense>{stapelPruefenAuf && <Suspense fallback={null}><StapelPruefen queue={centralIntakeQueue} records={familyRecords} bereit={!!vaultHandle}
+        /></Suspense>{stapelPruefenAuf && <Suspense fallback={null}><StapelPruefen queue={centralIntakeQueue} records={familyRecords} bereit={!!vaultHandle} profil={maskeProfil}
           dateiVon={(id) => { const q = centralIntakeQueue.find((i) => i.id === id); return q ? eingangDatei(q) : Promise.reject(new Error("Der Eingang ist nicht mehr da.")); }}
           textVon={stapelText} einreihen={stapelEinreihen}
           ablegen={async (ids, vorgaben, fortschritt) => { const r = await sammelAblegen(ids, [], fortschritt, undefined, vorgaben); return { docIds: r.docIds, fehler: r.fehler }; }}
