@@ -33,7 +33,7 @@ try {
   const n0 = await sammeln(page, "Startseite", "desktop");
   check(n0 > 20, "Startseite: sichtbare Bedienelemente gesammelt", `${n0}`);
 
-  const clusters = await page.locator(".main-navigation .nav-cluster > button").allInnerTexts();
+  const clusters = await page.locator(".main-navigation .nav-cluster > button").allTextContents(); // B13: Seitenleiste ab Werk nur Symbole
   // 2.28.39: Menügruppe „Termine & Aufgaben“ dazu (Nutzer 08.11.2026) – neun Hauptbereiche.
   // Plan HS 07.12.2026 (S1): Menü „Assistenz“ entfällt – acht Hauptbereiche.
   check(clusters.length === 8, "Acht Hauptbereiche", clusters.join(" | "));
@@ -43,7 +43,7 @@ try {
     await page.locator(".main-navigation .nav-cluster > button").nth(i).click({ force: true });
     const eintraege = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
     await page.keyboard.press("Escape").catch(() => {});
-    await page.locator("body").click({ position: { x: 5, y: 600 } }).catch(() => {});
+    await page.locator("body").click({ position: { x: 1200, y: 700 } }).catch(() => {});
     check(eintraege.length > 0, `Mega-Menü „${clusters[i].trim()}“ hat Einträge`, eintraege.join(" · "));
     // „Bereich öffnen“
     await page.locator(".main-navigation .nav-cluster > button").nth(i).click({ force: true });
@@ -60,6 +60,8 @@ try {
       const n = await sammeln(page, `${clusters[i].trim()} › ${eintrag}`, "desktop"); seiten++;
       // S1 Teil B: „+ Unterpunkt“ / „+ Eigenen Bereich anlegen“ öffnen einen Dialog statt einer Seite – wieder schließen.
       if (await page.locator("[data-unterpunkt-dialog], [data-bereich-dialog]").count()) await page.locator("[data-unterpunkt-dialog] button[aria-label='Fenster schließen'], [data-bereich-dialog] button[aria-label='Fenster schließen']").first().click();
+      // B3/B5 (10.12.2026): der Datei-Organizer ist ein Vollbild-Werkzeug über der Akte – „‹ Akte“ führt zurück.
+      if (/Organizer/.test(eintrag)) { const z = page.locator("[data-organizer-zurueck]"); await z.waitFor({ timeout: 10000 }).catch(() => {}); if (await z.count()) { await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 }); } }
       check(errors.length === vorher, `Seite „${eintrag}“ ohne Fehler (${n} Elemente)`, errors.slice(vorher).join(" | ") || crumb.replace(/\n/g, " › "));
     }
   }
