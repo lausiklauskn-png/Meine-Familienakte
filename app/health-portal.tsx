@@ -104,6 +104,7 @@ import {
   Users, X, HardDrive, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
   Copy, ExternalLink, ListTree, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, 
   PenLine, CalendarDays, BellPlus, Check, Pencil, Share2, Trash2, Settings, RotateCcw, EyeOff,
+  FolderOpen,
 } from "lucide-react";
 import { eigeneWahl, eigeneWahlMerken, mitEigenen, EIGENE_WAHL_EREIGNIS } from "./eigene-wahl";
 import { DictationButton, InfoPopover, InfoZeile, SuchFeld, VoiceInput, VoiceTextarea } from "./ui-controls";
@@ -212,6 +213,7 @@ import { runDocumentScanSelfTests, type DocumentScanPdfFile } from "@/lib/docume
 import { briefTitel, briefAngaben, briefZeile, gleicheNummer, vorgangVon, nummernAusText, nummernText, type BriefAngaben, type BriefkopfRoh } from "@/lib/briefkopf-titel";
 const NetzSeite = lazy(() => import("./netz-seite").then((m) => ({ default: m.NetzSeite })));
 const StapelSeite = lazy(() => import("./stapel-seite").then((m) => ({ default: m.StapelSeite })));
+const OrganizerSeite = lazy(() => import("./organizer-seite").then((m) => ({ default: m.OrganizerSeite })));
 const WorkflowPdfSeite = lazy(() => import("./workflow-pdf-seite").then((m) => ({ default: m.WorkflowPdfSeite })));
 import type { WfpdfAblage } from "./workflow-pdf-seite";
 // Einzeldatei: dort gibt es den Klon nicht — „Dokument fotografieren“ behält den Scanner allein.
@@ -365,6 +367,8 @@ const topNavigation: Array<{
       ...(istExpertenModus() ? [{ id: "inventory" as const, label: "Bestand prüfen", detail: "Ausgewählte Test-, PC- oder OneDrive-Ordner kontrolliert analysieren" }] : []),
       { id: "inbox", label: "Eingang", detail: "PDF, Word, Fotos, Scans und E-Mails gemeinsam prüfen" },
       { id: "workflowpdf", label: "Workflow PDF", detail: "Scannen, zuschneiden, Felder setzen, ausfüllen, prüfen, PDF ausgeben" },
+      // B3 (10.12.2026): der Datei-Organizer als Klon in der Akte – Ordner sortieren, Bestätigtes in den Eingang.
+      { id: "organizer", label: "Datei-Organizer", detail: "Ganzen Ordner sortieren, Stapel trennen – Bestätigtes geht in den Eingang" },
       // S3 (07.12.2026): „Stapel scannen“ ist kein eigener Menüpunkt mehr; die Seite bleibt über „Ablegen › Fotografieren › Mehrere Seiten“ erreichbar.
       // Ein Name je Stelle (Pfad-Regel 2): Menü, Pfad und Seitentitel heißen „Anfragen & Antworten“. (S1; beim Zusammenführen mit S3 verloren, wieder eingesetzt)
       { id: "correspondence", label: "Anfragen & Antworten", detail: "Schriftverkehr: Entwürfe, versendete Schreiben und Antworten" },
@@ -392,7 +396,7 @@ const sectionLabels: Record<SectionId, string> = {
   reminders: KALENDER_SEITE_NAME, cockpit: VORGAENGE_NAME,
   memory: "Tagebuch",
   sources: "Unterlagen & Quellen", directory: "Gesamtes Verzeichnis",
-  security: "Tresor & Backup", einstellungen: "Einstellungen", netz: "Netz (Mycel)", workflowpdf: "Workflow PDF", stapel: "Stapel scannen",
+  security: "Tresor & Backup", einstellungen: "Einstellungen", netz: "Netz (Mycel)", workflowpdf: "Workflow PDF", organizer: "Datei-Organizer", stapel: "Stapel scannen",
   help: "Hilfe", systemcheck: "Systemprüfung", changelog: "Was gibt’s Neues?", versions: "Versionshistorie",
 };
 
@@ -2200,7 +2204,7 @@ function HealthPortalContent() {
               { id: "schrift", wort: "Schrift", knoten: <SchriftKnopf/> },
               { id: "post", wort: "Post", knoten: <button type="button" className="icon-button brief-knopf" onClick={() => postfachZeigen(false)} title="Postfach – E-Mails lesen und schreiben" aria-label="Postfach öffnen" data-postfach-knopf><Mail size={18}/><span className="kopf-wort" aria-hidden="true">Post</span></button> },
               { id: "netz", wort: "Netz", knoten: <NetzSchalter/> },
-              { id: "ablegen", wort: "Ablegen", knoten: <AblegenKnopf onDateien={(files, quelle, wahl) => ablegenAusKopf(files, quelle, wahl)} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}/> },
+              { id: "ablegen", wort: "Ablegen", knoten: <AblegenKnopf onDateien={(files, quelle, wahl) => ablegenAusKopf(files, quelle, wahl)} onStapel={(files) => { setStapelNeu(files); go("stapel"); }} onOrganizer={() => go("organizer")}/> },
               { id: "erinnerung", wort: "Erinnerung", knoten: <NotizKnopf/> },
               { id: "kalender", wort: "Kalender", knoten: <button type="button" className="icon-button kalender-knopf-schalter" onClick={() => go("reminders", undefined, kalenderZiel())} title="Mein Kalender" aria-label="Mein Kalender" data-mein-kalender-knopf><CalendarDays size={18}/><span className="kopf-wort" aria-hidden="true">Kalender</span></button> },
               { id: "discovery", wort: "Discovery", knoten: <DiscoveryKnopf/> },
@@ -2379,6 +2383,9 @@ function HealthPortalContent() {
           if (ok) { go("inbox"); setNotice({ kind: "info", issue: "eingang-stapel", text: `${dateien.length} Unterlage${dateien.length === 1 ? " steht" : "n stehen"} jetzt oben in „Eingänge prüfen“. Es wurde noch nichts gespeichert.` }); }
           return ok;
         }} kopf={<PageTitle icon={<Upload/>} title="Stapel scannen" text="Viele Fotos oder Scans auf einmal: Workflow PDF findet je Bild das Blatt und zieht es gerade. Wo sich die Verfahren nicht einig sind, bleibt das ganze Foto stehen („Ecken prüfen“). Erst „Einordnen“ gibt die Unterlagen an den Eingang."/>}/></Suspense>}
+        {!query && active === "organizer" && demoActive() && <p>Der Datei-Organizer hat einen eigenen Speicher. Bitte die Demo verlassen, um ihn zu verwenden.</p>}
+        {!query && active === "organizer" && !demoActive() && <Suspense fallback={null}><OrganizerSeite kopf={<PageTitle icon={<FolderOpen/>} title="Datei-Organizer" text="Ganzen Ordner einlesen, sortieren, Stapel trennen. „An die Familienakte übergeben“ legt alles in den Eingang; was du im Organizer bestätigt hast, wird dort abgelegt."/>}
+          onUebergabe={async ({ dateien, index }) => { if (!vaultHandle) { setNotice({ kind: "error", text: "Zuerst den Tresor öffnen – dann übergeben." }); return false; } const ok = await queueCentralIntakeFiles(index ? [...dateien, index] : dateien, "file-picker"); if (ok) setNotice({ kind: "success", text: `${dateien.length} ${dateien.length === 1 ? "Datei" : "Dateien"} aus dem Datei-Organizer im Eingang.` }); return ok; }}/></Suspense>}
         {!query && active === "workflowpdf" && demoActive() && <p>Workflow PDF hat eine eigene Bibliothek. Bitte die Demo verlassen, um sie zu verwenden.</p>}
         {!query && active === "workflowpdf" && !demoActive() && <Suspense fallback={null}><WorkflowPdfSeite key={wfpdfStart} scan={wfpdfScan} oeffnen={wfpdfOeffnen} bindung={wfpdfSitzung?.quelle} onZurueck={() => { const sitzung = wfpdfSitzung; setWfpdfSitzung(null); setWfpdfOeffnen(null); if (sitzung) go(sitzung.zurueck, sitzung.zurueckZiel || sitzung.quelle.dokumentId); }} onAblegen={ausWorkflowPdf} onGeoeffnet={() => { setWfpdfOeffnen(null); setWfpdfScan(false); }} kopf={<PageTitle icon={<FileText/>} title="Workflow PDF" extra={scanRueckweg && !wfpdfSitzung ? <button type="button" className="button secondary compact-button" onClick={() => go(scanRueckweg)} data-scan-zurueck><ArrowLeft size={15}/> Zurück: {scanRueckweg === "overview" ? "Startseite" : sectionLabels[scanRueckweg] || "Eingang"}</button> : undefined} text={scanRueckweg && !wfpdfSitzung ? "Dokument fotografieren: Seiten aufnehmen und „PDF erstellen“ tippen – danach öffnet sich die Prüfung für die Akte. Zurück führt ohne Scan an die Stelle, von der du kamst." : wfpdfSitzung ? "PDF bearbeiten und an dieselbe Stelle in der Akte zurückspeichern. Keine dauerhafte Zweitablage im PDF-Raum." : "Das ganze Werkzeug von Workflow PDF in der Familienakte: scannen, zuschneiden, Felder erkennen und setzen, ausfüllen, Prüfbericht, PDF ausgeben. Eigene Bibliothek, getrennt von der Workflow-PDF-App; nichts geht ins Netz, bis du es selbst wählst."}/>}/></Suspense>}
         {!query && active === "netz" && <Suspense fallback={null}><NetzSeite vaultHandle={vaultHandle} kopf={<PageTitle icon={<Network/>} title="Netz (Mycel)" text="Zeigt dieses Gerät auf Wunsch mit einer Visitenkarte im offenen Netz der SBKIM-Apps. Es gleicht keine Daten zwischen deinen Geräten ab. Beim Öffnen der Akte geht nichts ins Netz."/>}/></Suspense>}

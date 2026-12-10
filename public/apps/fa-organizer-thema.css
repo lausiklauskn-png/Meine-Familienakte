@@ -1,0 +1,5 @@
+/* public/apps/fa-organizer-thema.css — der Klon des Datei-Organizers in der Familienakte (B3, 10.12.2026). Letztes Stylesheet
+   (tools/organizer-app-nachziehen.mjs); der Klon selbst ist byte-gleich und trägt schon die Farben der Akte.
+   Ausgeblendet: Discovery (die Akte hat ihre eigene, Fernrohr im Kopf; die Filme liegen nicht im Klon) und „Aktualisieren“
+   (neue Fassungen kommen mit der Akte). */
+[data-discovery-knopf], [data-aktualisieren] { display: none !important; }
