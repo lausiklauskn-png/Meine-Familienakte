@@ -3,12 +3,12 @@
  *  Titel, Datum, Absender, Termine mit Textstelle; „Stimmt“) · 4 Ablegen (Briefe in die Akte, bestätigte Termine in den Kalender).
  *  Rechnet nur über den Stapel-Kern (lib/stapel-kern) und die vorhandenen Wege des Eingangs (Einreihen, Fristen-Ankunft, Sammelablage). */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, FileText, Folder, Printer, RefreshCw, Scissors, Trash2, Undo2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, Printer, RefreshCw, Scissors, Trash2, Undo2, X } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { dateiDrucken } from "./drucken";
-import { briefVorschlag, leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
+import { briefVorschlag, leserSeiten as leserSeitenVon, stapelAbbrechen, stapelAlleRichtig, stapelAlleRichtigZurueck, stapelKorrigieren, stapelLesen, stapelSeiteZeichnen, stapelTeilen, stapelVergessen, type StapelAnalyse } from "./stapel-trennen";
 import { lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "../lib/stapel-kern/index.ts";
 import { KOPIE_HINWEIS, kopieOrdnerOeffnen, kopieOrdnerWaehlen, kopienSchreiben, kopieWahlLesen, kopieWahlSchreiben, type KopieWahl } from "./lesbare-kopie";
 import { stapelOrdnerGemerkt, stapelOrdnerNativ, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
@@ -81,7 +81,9 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   // Schritt 3/4
   const [ids, setIds] = useState<string[]>([]);
   const [karten, setKarten] = useState<Record<string, Karte>>({});
-  const herkunft = useRef<Record<string, { zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; scan: number }>>({});
+  // je Brief: Zeilen (Textschicht der Kopie), Scan-Zeit und – für Vorschau und „Ansehen“ (Klaus 10.12.2026: „man sieht nicht, welcher Brief hinter der Karte steckt“) – seine Seiten im Stapel
+  const herkunft = useRef<Record<string, { zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; scan: number; seiten?: number[]; file?: File; analyse?: StapelAnalyse; drehung?: Record<number, number> }>>({});
+  const [ansicht, setAnsicht] = useState<string | null>(null);
   const [kopie, setKopieRoh] = useState<KopieWahl>(() => kopieWahlLesen());
   const setKopie = (w: KopieWahl) => { setKopieRoh(w); kopieWahlSchreiben(w); };
   const [kopieFehler, setKopieFehler] = useState("");
@@ -155,7 +157,10 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
   const [korr, setKorr] = useState(0); // Korrekturen unsicherer Wörter ändern den Text in der Analyse
   const leserSeiten = useMemo(() => analyse ? leserSeitenVon(analyse) : [], [analyse, korr]); // eslint-disable-line react-hooks/exhaustive-deps
   const onWort = useCallback((w: { seite: number; zeile: number; s: number; l: number }, neu: string | null) => { if (!analyse || !aktuelleDatei) return; void stapelKorrigieren(aktuelleDatei, analyse, w.seite, w.zeile, w.s, w.l, neu); setKorr((n) => n + 1); }, [analyse, aktuelleDatei]);
-  const onAlleRichtig = useCallback(() => { if (!analyse || !aktuelleDatei) return; void stapelAlleRichtig(aktuelleDatei, analyse); setKorr((n) => n + 1); }, [analyse, aktuelleDatei]);
+  // „Alle als richtig“ lässt sich zurücknehmen (Klaus 10.12.2026)
+  const [alleRichtigVorher, setAlleRichtigVorher] = useState<{ key: string; vorher: Awaited<ReturnType<typeof stapelAlleRichtig>> } | null>(null);
+  const onAlleRichtig = useCallback(() => { if (!analyse || !aktuelleDatei) return; const key = aktuell?.key || ""; const p = stapelAlleRichtig(aktuelleDatei, analyse); setKorr((n) => n + 1); void p.then((vorher) => setAlleRichtigVorher(vorher.size ? { key, vorher } : null)); }, [analyse, aktuelleDatei, aktuell]);
+  const alleRichtigZurueck = () => { if (!analyse || !aktuelleDatei || !alleRichtigVorher) return; const v = alleRichtigVorher.vorher; setAlleRichtigVorher(null); void stapelAlleRichtigZurueck(aktuelleDatei, analyse, v); setKorr((n) => n + 1); };
   const zeichne = useCallback((i: number, c: HTMLCanvasElement, breite: number, grad: number) => aktuelleDatei ? stapelSeiteZeichnen(aktuelleDatei, i, c, breite, grad) : Promise.resolve(), [aktuelleDatei]);
   const [seiteJetzt, setSeiteJetzt] = useState(0);
   // Klaus 10.12.2026: beim Wiederöffnen an der letzten Stelle weiter (je Stapel gemerkt; Bestätigungen stehen sofort in den gemerkten Seiten).
@@ -197,7 +202,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         if (p.analyse.vorschlag.mitTrennblatt) ids.forEach((id) => sicherNeu.add(id));
         // je Brief die erkannten Zeilen seiner Seiten (für die Textschicht der lesbaren Kopie) und die Scan-Zeit
         const seitenJe = ganz ? [p.analyse.seiten.map((_, x) => x)] : p.teile;
-        ids.forEach((id, j) => { herkunft.current[id] = { zeilen: (seitenJe[j] || []).map((x) => p.analyse.seiten[x]?.ocr ? p.analyse.seiten[x].zeilen : null), scan: p.file.lastModified || Date.now() }; });
+        ids.forEach((id, j) => { herkunft.current[id] = { zeilen: (seitenJe[j] || []).map((x) => p.analyse.seiten[x]?.ocr ? p.analyse.seiten[x].zeilen : null), scan: p.file.lastModified || Date.now(), seiten: seitenJe[j] || [], file: p.file, analyse: p.analyse, drehung: p.drehung }; });
         alle.push(...ids);
         void stapelVergessen(p.file);
       }
@@ -343,7 +348,8 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
           sprungmarken={teile.map((t, j) => ({ text: `Brief ${j + 1}${briefKopf(j) ? ` · ${briefKopf(j)}` : ""}`, seite: t[0] }))}
           kopfZusatz={<span className="stapel-leser-kopf" data-stapel-leser-kopf><b>Brief {Math.min(briefJetzt + 1, teile.length)} von {teile.length}</b>
             {unsichere.length > 0 && <> · <span data-stapel-unsicher-zahl={unsichere.length}>{unsichere.length} unsicher</span> <button type="button" className="text-link" onClick={naechsteUnsichere} data-stapel-naechste-unsicher>nächste unsichere</button></>}
-            {weg.size > 0 && <> · <span data-stapel-weg-zahl={weg.size}>{weg.size} {weg.size === 1 ? "Seite" : "Seiten"} weggelassen</span></>}</span>}
+            {weg.size > 0 && <> · <span data-stapel-weg-zahl={weg.size}>{weg.size} {weg.size === 1 ? "Seite" : "Seiten"} weggelassen</span></>}
+            {alleRichtigVorher && alleRichtigVorher.key === aktuell?.key && <> · <button type="button" className="text-link" onClick={alleRichtigZurueck} data-stapel-alle-richtig-zurueck><Undo2 size={13} aria-hidden="true"/>Alle als richtig zurücknehmen</button></>}</span>}
           seitenKlasse={(i) => `${weg.has(i) ? "weg" : ""}${teilVon.get(i) !== undefined ? ` teil-${teilVon.get(i)! % 2}` : ""}`}
           vorSeite={(i) => {
             const art = schnitte.get(i); const t = teilVon.get(i); const anfang = t !== undefined && teile[t][0] === i;
@@ -375,12 +381,18 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
       {schritt === 2 && <section className="stapel-teil" data-stapel-schritt="einordnen">
         <div className="stapel-einordnen-kopf"><span data-stapel-zahl>{items.length} {items.length === 1 ? "Brief" : "Briefe"} · {items.filter((it) => karten[it.id]?.stimmt).length} bestätigt</span>
           <label className="check-row stapel-unsicher"><input type="checkbox" checked={nurUnsicher} onChange={(e) => setNurUnsicher(e.target.checked)} data-stapel-nur-unsicher/><span>nur unsichere ({items.filter(unsicher).length})</span></label>
-          <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => [id, { ...c, stimmt: true }])))} data-stapel-alle-stimmen>Alle bestätigen</button></div>
+          {/* Klaus 10.12.2026: nach „Alle bestätigen“ ließ sich nichts zurücknehmen – „Stimmt“ ist ein Umschalter, oben beide Wege, nur wenn sinnvoll */}
+          {(() => { const offen = items.filter((it) => !karten[it.id]?.stimmt && bereit3(it)).length, fest = items.filter((it) => karten[it.id]?.stimmt).length;
+            return <>{offen > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => { const it = items.find((x) => x.id === id); return [id, it && bereit3(it) ? { ...c, stimmt: true } : c]; })))} data-stapel-alle-stimmen>Alle bestätigen ({offen})</button>}
+              {fest > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => [id, { ...c, stimmt: false }])))} data-stapel-alle-zuruecknehmen>Alle zurücknehmen ({fest})</button>}</>; })()}</div>
         <div className="stapel-karten">{items.map((it, nr) => {
           if (nurUnsicher && !unsicher(it)) return null;
           const c = karten[it.id]; const recs = terminRecords(it);
           return <article key={it.id} className={`stapel-karte${c?.stimmt ? " stimmt" : ""}`} data-stapel-karte={nr + 1}>
-            <header><b>Brief {nr + 1}</b>{!c && <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> wird gelesen …</small>}</header>
+            <header>{(() => { const h = herkunft.current[it.id]; const bild = h?.analyse && h.seiten?.length ? h.analyse.seiten[h.seiten[0]]?.bild : undefined;
+              return bild ? <button type="button" className="stapel-mini" onClick={() => setAnsicht(it.id)} aria-label={`Brief ${nr + 1} ansehen`} data-stapel-mini={nr + 1}><img src={bild} alt=""/></button> : null; })()}
+              <b>Brief {nr + 1}</b>{!c && <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> wird gelesen …</small>}
+              {herkunft.current[it.id]?.seiten?.length ? <button type="button" className="text-link stapel-ansehen" onClick={() => setAnsicht(it.id)} data-stapel-ansehen={nr + 1}><Eye size={14} aria-hidden="true"/>Ansehen</button> : null}</header>
             {c && <div className="stapel-felder">
               <label><span>Titel</span><input value={c.titel} onChange={(e) => karteSetzen(it.id, { titel: e.target.value, stimmt: false })} data-feld="titel"/></label>
               <label><span>Bereich</span><select value={c.bereich} onChange={(e) => karteSetzen(it.id, { bereich: e.target.value, stimmt: false })} data-feld="bereich">{[...new Set([c.bereich, ...FAMILY_CATEGORIES])].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
@@ -398,7 +410,7 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
                     {p?.zitat && <q className="stapel-zitat">{p.zitat.replace(/^„|“$/g, "")}</q>}
                   </div>; })}
             </div>
-            <footer><button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || !bereit3(it)} aria-pressed={!!c?.stimmt} onClick={() => karteSetzen(it.id, { stimmt: !c!.stimmt })} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
+            <footer><button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || (!c.stimmt && !bereit3(it))} aria-pressed={!!c?.stimmt} title={c?.stimmt ? "Bestätigt – tippen nimmt es zurück" : "Tippen bestätigt diesen Brief"} onClick={() => karteSetzen(it.id, { stimmt: !c!.stimmt })} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
           </article>; })}</div>
         <div className="stapel-kopie" data-stapel-kopie-zeile>
           <label className="check-row"><input type="checkbox" checked={kopie.an} onChange={(e) => setKopie({ ...kopie, an: e.target.checked, hinweisGesehen: true })} data-stapel-kopie/><span>Zusätzlich als lesbare Kopie speichern</span></label>
@@ -426,5 +438,15 @@ export function StapelPruefen({ queue, records, bereit, dateiVon, textVon, einre
         </>}
       </section>}
     </div>
+    {ansicht && (() => { const h = herkunft.current[ansicht]; if (!h?.analyse || !h.file || !h.seiten?.length) return null;
+      const nr = items.findIndex((x) => x.id === ansicht) + 1, file = h.file, seiten = h.seiten, dreh = h.drehung || {};
+      const alle = leserSeitenVon(h.analyse);
+      return <div className="modal-backdrop stapel-ansicht-hinten" role="presentation">
+        <div className="modal stapel-ansicht" role="dialog" aria-modal="true" aria-label={`Brief ${nr} ansehen`} data-stapel-ansicht={nr}>
+          <div className="modal-head"><h2>Brief {nr}{karten[ansicht]?.titel ? ` · ${karten[ansicht].titel}` : ""}</h2>
+            <button className="icon-button" onClick={() => setAnsicht(null)} aria-label="Ansicht schließen" data-stapel-ansicht-zu><X/></button></div>
+          <PdfLeser seiten={seiten.map((x) => alle[x])} zeichne={(i, c, breite, grad) => stapelSeiteZeichnen(file, seiten[i], c, breite, ((dreh[seiten[i]] || 0) + grad) % 360)}/>
+        </div>
+      </div>; })()}
   </div>;
 }
