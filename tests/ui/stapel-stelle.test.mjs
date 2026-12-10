@@ -17,7 +17,7 @@ const zahl = (page) => page.locator("[data-leser-unsicher-zahl]").getAttribute("
 const seiteOben = (page) => page.evaluate(() => { const b = document.querySelector(".pl-band"); const oben = b.scrollTop + b.clientHeight * 0.3; let i = 0; for (const el of b.querySelectorAll("[data-leser-seite]")) if (el.offsetTop <= oben) i = Number(el.dataset.leserSeite); return i; });
 
 try {
-  const ctx = await browser.newContext(DESKTOP); await ctx.addInitScript(directoryPickerStub); await ctx.addInitScript("globalThis.__unsicherUnter = 93;");
+  const ctx = await browser.newContext(DESKTOP); await ctx.addInitScript(directoryPickerStub); await ctx.addInitScript("globalThis.__unsicherUnter = 93; globalThis.__unsicherFilterAus = true; /* erzwungene Markierungen, Filter von 2.28.115 aus */");
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);

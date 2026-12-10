@@ -75,11 +75,12 @@ gruen("Zustand in einer Zeile");
   assert.equal(f.stufe, "rot"); assert.equal(f.ziel, "anderer");
   gruen("Gegenprobe: länger als 7 Tage nicht gesichert oder echter Fehler → rot mit nächstem Klick");
   // 2.28.115 Block H: fehlender Zugriff (erster Versuch vor „Zulassen“) heißt beim Namen so – kein „nicht gelungen: NotAllowedError …“
-  for (const grund of ["NotAllowedError: The request is not allowed", "Zugriff auf den Ordner verweigert", "Ordner nicht freigegeben"]) {
+  for (const grund of ["NotAllowedError: The request is not allowed", "Zugriff verweigert", "Ordner nicht freigegeben"]) {
     const zg = z.sicherungsAmpel({ eingerichtet: true, name: "Backup FamAkte", letzte: { ...ok("2026-12-04T15:00:00"), ok: false, grund }, letzteGelungen: null, jetzt: J });
     assert.equal(zg.satz, "Zugriff auf „Backup FamAkte“ fehlt – bitte zulassen."); assert.equal(zg.ziel, "jetzt");
   }
   assert.ok(!z.zugriffFehlt("kam nicht unverändert an") && !z.zugriffFehlt(undefined), "Gegenprobe: echter Schreibfehler ist kein Zugriffsfehler");
+  assert.ok(!z.zugriffFehlt("„Stick“ ist gerade nicht erreichbar (Stick, SD-Karte oder Netz nicht da, oder die Freigabe fehlt)."), "Gegenprobe: nicht eingesteckt bleibt der ruhige Hinweis");
   gruen("Zugriff fehlt → „Zugriff auf „Backup FamAkte“ fehlt – bitte zulassen.“, nächster Klick „Jetzt sichern“; Gegenprobe Schreibfehler bleibt Fehler");
   assert.equal(z.datentraeger("content://com.android.externalstorage.documents/tree/3039-3234%3AFamilienakte_Backup"), "3039-3234");
   assert.equal(z.datentraeger("SD/USB (3039-3234)/Family_Projekt_de"), "3039-3234");

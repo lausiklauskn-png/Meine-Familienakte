@@ -43,7 +43,7 @@ try {
     window.__kartenBeob?.disconnect(); window.__kartenBeob = new MutationObserver(() => window.__kartenStaende.push(k.innerText)); window.__kartenBeob.observe(k, { subtree: true, childList: true, characterData: true }); });
 
   await step("Speicher „Backup FamAkte“ (anderer Datenträger) einrichten → erste Sicherung; danach „Deine Akte ist sicher – gesichert heute“", async () => {
-    await page.evaluate(() => { window.__ordner.naechsterName = "Backup FamAkte"; window.__ordner.naechsterOrt = "content://com.android.externalstorage.documents/tree/7A1B-22C3%3ABackup%20FamAkte"; });
+    await page.evaluate(() => { window.__ordner.naechsterName = "Backup FamAkte"; window.__ordner.naechsterOrt = null; /* anderer Datenträger wie in sicherung-einfach */ });
     const vorher = await titel();
     await karte.locator("[data-zweiter-ort-waehlen]").click();
     const d = page.locator("[data-zweiter-ort-passwort]"); await d.waitFor();
@@ -51,9 +51,9 @@ try {
     await mitschreiben();
     await d.locator("[data-zweiter-ort-pw-los]").click();
     const blatt = page.locator("[data-notfallblatt]"); await blatt.waitFor({ timeout: 30000 });
-    await page.waitForFunction(() => /erstellt und geprüft/.test(document.body.innerText), null, { timeout: 120000 });
+    await page.waitForFunction(() => /erstellt und geprüft/.test(document.body.innerText), null, { timeout: 120000 }).catch(async (e) => { throw new Error(`${e.message} · Karte: ${(await karte.innerText()).replace(/\s+/g, " ").slice(0, 300)} · Seite: ${(await page.locator("body").innerText()).replace(/\s+/g, " ").match(/.{0,200}(Sicherung|Fehl|Zugriff).{0,200}/)?.[0] || "-"}`); });
     await blatt.locator("[data-notfall-bestaetigung] input").check(); await blatt.locator("[data-notfall-fertig]").click(); await blatt.waitFor({ state: "detached" });
-    await page.waitForFunction(() => /gesichert heute/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 });
+    await page.waitForFunction(() => /gesichert heute/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 }).catch(async (e) => { throw new Error(`${e.message} · Karte: ${(await karte.innerText()).replace(/\s+/g, " ").slice(0, 400)} · Meldung: ${(await page.locator("[role=status], .activity-line").allInnerTexts()).join(" | ").slice(0, 300)}`); });
     return soll(vorher !== "Deine Akte ist sicher" && await titel() === "Deine Akte ist sicher", { vorher, nachher: await titel(), z: await zustand() }) && `${vorher} → ${await titel()}: ${await zustand()}`;
   });
   await step("Während der Sicherung: nur „Sicherung läuft …“ – nie zugleich „sicher“, „noch keine Sicherung“ oder „nicht gelungen“", async () => {

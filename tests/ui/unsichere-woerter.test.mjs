@@ -1,6 +1,7 @@
 // Unsichere Wörter im PDF-Leser (Klaus 09.12.2026 über die Hauptsitzung): Stellen, an denen die Texterkennung unsicher ist, unterstreichen (seit 10.12.2026 dick rot, an der Wort-Box der Erkennung);
 // Tipp → Feld mit dem Wort, ändern + „Stimmt“ (✓) oder „×“; oben „n unsichere Wörter“ mit „nächstes“ und „Alle als richtig“. Korrekturen gehen in den
-// gespeicherten Text (Suche, Textschicht der lesbaren Kopie); das Seitenbild bleibt. Die Probe hebt die Grenze an (`__unsicherUnter`), damit es auf
+// gespeicherten Text (Suche, Textschicht der lesbaren Kopie); das Seitenbild bleibt. Die Probe hebt die Grenze an (`__unsicherUnter`, dazu
+// `__unsicherFilterAus`: der Filter von 2.28.115 würde die erzwungenen Markierungen wieder nehmen – seine Wirkung misst `unsichere-messung`), damit es auf
 // den sauberen Probe-Scans sicher unsichere Wörter gibt. Gegenproben: „×“ ändert nichts; ohne Korrektur findet die Suche das neue Wort nicht.
 import { readFileSync } from "node:fs";
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
@@ -18,7 +19,7 @@ const scanPdfKrumm = new Function(`return (${src.slice(src.indexOf("async functi
 const zahl = (page) => page.locator("[data-leser-unsicher-zahl]").getAttribute("data-leser-unsicher-zahl", { timeout: 3000 }).then(Number).catch(() => 0);
 
 try {
-  const ctx = await browser.newContext(DESKTOP); await ctx.addInitScript(directoryPickerStub); await ctx.addInitScript("globalThis.__unsicherUnter = 93;");
+  const ctx = await browser.newContext(DESKTOP); await ctx.addInitScript(directoryPickerStub); await ctx.addInitScript("globalThis.__unsicherUnter = 93; globalThis.__unsicherFilterAus = true;");
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);

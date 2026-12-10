@@ -131,12 +131,16 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const gesprungen = useRef(false);
   useEffect(() => {
     if (!proTresorVerfuegbar()) return; let lebt = true;
-    const pruefen = () => void proTresor.zustand().then((s) => { if (lebt) setTresorZu(s.status === "gesperrt"); }).catch(() => undefined);
+    let zuletzt: boolean | null = null;
+    const pruefen = () => void proTresor.zustand().then((s) => { if (!lebt) return; const zu = s.status === "gesperrt"; setTresorZu(zu);
+      // geändert (gesperrt/entsperrt von außen): auch der Bereich „Pro-Tresor“ der Seite liest neu, damit „Pro-Tresor entsperren“ dasteht
+      if (zuletzt !== null && zuletzt !== zu) window.dispatchEvent(new Event("familienakte:pro-tresor")); zuletzt = zu; }).catch(() => undefined);
     pruefen(); const t = window.setInterval(pruefen, 2500);
     return () => { lebt = false; window.clearInterval(t); };
   }, []);
   useEffect(() => { if (!tresorZu) { gesprungen.current = false; return; } if (gesprungen.current) return; gesprungen.current = true;
-    window.setTimeout(() => hierZumZiel("[data-pro-tresor-entsperren]"), 80); }, [tresorZu]);
+    let versuche = 0; const springen = () => { if (hierZumZiel("[data-pro-tresor-entsperren]") || ++versuche > 20) return; window.setTimeout(springen, 150); };
+    window.setTimeout(springen, 80); }, [tresorZu]);
   const kann = geraetKann();
   const laden = useCallback(async () => { const w = await zweiterOrtLesen(); setZ(w); setAmpel(await sicherungAmpelLesen(w)); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
