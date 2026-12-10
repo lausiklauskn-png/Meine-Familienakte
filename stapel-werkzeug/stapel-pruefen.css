@@ -18,4 +18,9 @@
   .stapel-pruefen > .stapel-teil > .modal-actions { flex-wrap: wrap; justify-content: flex-end; }
   .stapel-pruefen > .stapel-teil > .modal-actions .button { flex: 0 1 auto; }
   .stapel-pruefen .stapel-zwischen { margin: 10px 0 4px; }
+  /* Schrittleiste (HS2-Befund 360 px: „1 Wä…“): nur der aktive Schritt mit Wort und ganz, die anderen nur Ziffer/Haken */
+  .stapel-pruefen .stapel-schritte li { flex: 0 0 auto; justify-content: center; padding-left: 6px; padding-right: 6px; }
+  .stapel-pruefen .stapel-schritte li:not(.jetzt) span { display: none; }
+  .stapel-pruefen .stapel-schritte li.jetzt { flex: 1 1 auto; }
+  .stapel-pruefen .stapel-schritte li.jetzt span { overflow: visible; text-overflow: clip; }
 }

@@ -60,6 +60,8 @@ const ueberlauf = (page) => page.evaluate(() => {
 const knoepfe = (page, handy) => page.evaluate((handy) => {
   const f = []; const dlg = document.querySelector(".stapel-pruefen").getBoundingClientRect();
   const alle = [...document.querySelectorAll(".stapel-pruefen .button")].filter((b) => b.getBoundingClientRect().width);
+  // Schrittleiste: sichtbarer Text nie abgeschnitten (HS2-Befund „1 Wä…“), Höhe ≤ 30 px
+  for (const li of document.querySelectorAll(".stapel-schritte li")) { const sp = li.querySelector("span"); if (sp && sp.getBoundingClientRect().width && sp.scrollWidth > sp.clientWidth + 1) f.push(`Schritt „${sp.textContent}“ abgeschnitten`); if (li.getBoundingClientRect().height > 30) f.push(`Schritt ${Math.round(li.getBoundingClientRect().height)} px hoch`); }
   for (const b of alle) { const r = b.getBoundingClientRect(); if (r.height > (handy ? 34 : 38)) f.push(`„${b.innerText.trim()}“ ${Math.round(r.height)} px hoch`); if (b.scrollWidth > b.clientWidth + 1) f.push(`„${b.innerText.trim()}“ abgeschnitten`); }
   for (let i = 0; i < alle.length; i++) for (let j = i + 1; j < alle.length; j++) { const a = alle[i].getBoundingClientRect(), c = alle[j].getBoundingClientRect(); if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) f.push(`„${alle[i].innerText.trim()}“ überlappt „${alle[j].innerText.trim()}“`); }
   const fuss = [...document.querySelectorAll(".stapel-pruefen .modal-actions .button")].filter((b) => b.getBoundingClientRect().width);

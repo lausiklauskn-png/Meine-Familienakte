@@ -57,6 +57,14 @@ try {
       soll(k.sichtbar && k.frei && schritte.sichtbar && kopf.sichtbar && fenster.scroll === 0 && !fenster.quer, { k, schritte, kopf, fenster });
       return "fest";
     });
+    await step(`${name}: Schrittleiste – kein Schrittname abgeschnitten (HS2-Befund „1 Wä…“; Gegenprobe alte Leiste am Handy rot)`, async () => {
+      const ab = () => page.evaluate(() => [...document.querySelectorAll(".stapel-schritte li span")].filter((s) => s.getBoundingClientRect().width && s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent));
+      const jetzt = await ab(); soll(!jetzt.length, jetzt);
+      const alt = await page.addStyleTag({ content: ".stapel-pruefen .stapel-schritte li { flex: 1 1 0 !important; } .stapel-pruefen .stapel-schritte li span { display: block !important; overflow: hidden !important; text-overflow: ellipsis !important; }" });
+      const gegen = await ab(); await alt.evaluate((e) => e.remove());
+      if (vp.width < 600) soll(gegen.length > 0, { gegenprobe: gegen });
+      return vp.width < 600 ? `Gegenprobe alte Leiste: ${gegen.join(", ")} abgeschnitten` : "ganz lesbar";
+    });
     await step(`${name}: keine Seitenfehler`, async () => soll(!errors.length, errors.join(" | ")));
     await ctx.close();
   }
