@@ -14,7 +14,7 @@ try {
     const r = await page.locator("[data-hilfe-id]").evaluateAll((l) => l.map((e) => ({ id: e.dataset.hilfeId,
       bild: Boolean(e.querySelector("[data-ablaufbild], [data-landkarte], [data-kastenreihe], [data-ordnerbaum]")),
       merk: e.querySelectorAll(".hilfe-merk > li").length, fett: [...e.querySelectorAll(".hilfe-merk > li")].every((li) => li.querySelector("b")) })));
-    const ohneBild = r.filter((t) => t.id !== "kartenhilfe" && !t.bild).map((t) => t.id);
+    const ohneBild = r.filter((t) => t.id !== "kartenhilfe" && t.id !== "app-verbessern" && !t.bild) // „App verbessern“: nur ein schlanker Knopf (HS2 10.12.2026).map((t) => t.id);
     check(r.length >= 59 && ohneBild.length === 0, `${name}: alle ${r.length} Themen mit Bild${ohneBild.length ? ` – ohne: ${ohneBild.join(", ")}` : ""}`);
     const zuviel = r.filter((t) => t.merk > 3).map((t) => t.id);
     check(zuviel.length === 0, `${name}: nirgends mehr als drei Kernpunkte${zuviel.length ? ` – ${zuviel.join(", ")}` : ""}`);
