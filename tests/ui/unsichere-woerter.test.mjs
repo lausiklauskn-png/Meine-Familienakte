@@ -142,7 +142,7 @@ try {
     await page.click("[data-stapel-pruefen-start]"); await page.setInputFiles("[data-stapel-datei]", schiefDatei);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]'); await page.waitForSelector("[data-stapel-art]", { timeout: 300000 });
     const neu = await db(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapelLesen1"); r.onsuccess = () => { const out = { mit: 0, ohne: 0 }; const t = r.result.transaction("seiten"), f = t.objectStore("seiten");
-      f.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; for (const z of c.value.zeilen || []) for (const u of z.unsicher || []) u.b ? out.mit++ : out.ohne++; c.continue(); };
+      f.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) return; for (const z of c.value.zeilen || []) for (const u of z.unsicher || []) { if (u.b) out.mit++; else out.ohne++; } c.continue(); };
       t.oncomplete = () => { r.result.close(); ok(out); }; }; }));
     await page.locator("[data-leser-unsicher]").first().scrollIntoViewIfNeeded(); await fertigGezeichnet();
     const l = await lage();
