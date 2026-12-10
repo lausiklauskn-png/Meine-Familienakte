@@ -79,6 +79,8 @@ let uhr = 0;
 const glatt = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
 /** Tooltip vor allem für Knöpfe ohne Beschriftung (Klaus 10.11.); einer, der nur die Beschriftung wiederholt, entfällt. */
 function hinweisVon(el: HTMLElement): string {
+  // Ohne Blase, wo sie Wichtiges verdecken würde (z. B. die Markierung eines unsicheren Worts: die Blase lag über dem Eingabefeld, Klaus 10.12.2026).
+  if (el.hasAttribute("data-ohne-hinweis")) return "";
   const sichtbar = glatt(el.innerText || "");
   const t = el.getAttribute("title")?.trim();
   if (t) return glatt(t) === sichtbar ? "" : t;

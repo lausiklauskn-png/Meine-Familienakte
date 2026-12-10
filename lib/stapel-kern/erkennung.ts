@@ -172,14 +172,14 @@ export function istTrennblattText(text: string): boolean {
 
 export type Zeile = { text: string; /** Lage oben in % der Seitenhöhe (0 = oberer Rand) */ y: number;
   /** Lage links, Breite, Höhe in % (Texterkennung/Textebene; für die Markierung der Suche, fehlt bei alten Ständen) */ x?: number; w?: number; h?: number;
-  /** unsichere Wörter der Texterkennung: Anfang und Länge im Text (zum Prüfen im PDF-Leser) */ unsicher?: Array<{ s: number; l: number }> };
+  /** unsichere Wörter der Texterkennung: Anfang und Länge im Text (zum Prüfen im PDF-Leser) */ unsicher?: Array<{ s: number; l: number; b?: { x: number; y: number; w: number; h: number } }> };
 
 /** Ein Wort korrigieren (`neu` = Ersatz) oder als richtig bestätigen (`neu` = null): Text und Lage der übrigen unsicheren Wörter werden nachgezogen. */
 export function wortKorrigieren(z: Zeile, s: number, l: number, neu: string | null): Zeile {
   const rest = (z.unsicher || []).filter((u) => u.s !== s);
   if (neu === null || neu === z.text.slice(s, s + l)) return { ...z, unsicher: rest.length ? rest : undefined };
   const d = neu.length - l;
-  const verschoben = rest.map((u) => u.s > s ? { s: u.s + d, l: u.l } : u);
+  const verschoben = rest.map((u) => u.s > s ? { ...u, s: u.s + d } : u); // Wort-Box (b) bleibt
   return { ...z, text: z.text.slice(0, s) + neu + z.text.slice(s + l), unsicher: verschoben.length ? verschoben : undefined };
 }
 /** Zahl der unsicheren Wörter auf allen Seiten. */
