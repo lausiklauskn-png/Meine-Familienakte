@@ -3795,6 +3795,9 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
   .queue-zeile { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t p" "a p" "s p"; row-gap: 2px; }
   .queue-zeile-schilder { justify-content: flex-start; max-width: none; }
 }
+/* Block F: am Handy hat die Eingangszeile nur zwei Spalten – „aufgeklappt“ setzte die Knöpfe ab Spalte 3 (`3 / -1`), daraus wurde eine
+   unsichtbare dritte Spalte und der Text 0 px breit (Titel, Schilder und Angaben untereinander je ein Buchstabe). */
+@media (max-width: 560px) { .intake-queue-item.auf.auf > .queue-actions { grid-column: 1 / -1; } } /* doppelt: gewinnt gegen die spätere Regel „3 / -1“ */
 .queue-zeile-pfeil { grid-area: p; color: var(--muted); transition: transform .15s; }
 .intake-queue-item.auf .queue-zeile-pfeil { transform: rotate(180deg); }
 .intake-queue-item.auf .queue-zeile-titel, .intake-queue-item.auf .queue-zeile-angaben { white-space: normal; }
