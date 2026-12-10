@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.113: Workflow PDF Basic 1.2.2 (dff5a88) als Klon und Kern: automatische Prüfung beim Öffnen (≤ 60 Seiten), Scan-Suche, Lesekern Fassung 2.
   // 2.28.112: Lesekern aus Workflow PDF Pro (public/lesekern/, Pin PIN.json): Seiten putzen vor jeder Texterkennung, „Genau“ (PaddleOCR) / „Schnell“ (Tesseract) unter Einstellungen › Texterkennung; Wortebene für unsichere Wörter.
   // 2.28.111: Werkzeug „Stapel prüfen“ im Eingang (Bausitzung L): Stapel trennen (Trennblatt mit QR-Code sicher, sonst Vorschlag), je Brief einordnen, ablegen; Kern lib/stapel-kern.
   // 2.28.110: pb-mail auf Private Brain Pro 1.0.75 (Mail-Aufbewahrung: Papierkorb 7 Tage, Newsletter-Ablauf, Stern = behalten, Mail öffnen), Papierkorb-Fenster unter „Weitere Aktionen“.
