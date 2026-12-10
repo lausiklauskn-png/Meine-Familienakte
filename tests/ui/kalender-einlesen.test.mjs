@@ -73,7 +73,7 @@ try {
     google.warte = 1500;
     await karte.locator("[data-kalender-jetzt-holen]").click();
     const anzeige = await karte.locator("[data-lauf-anzeige]").first().waitFor({ timeout: 1000 }).then(() => true, () => false);
-    const balken = await karte.locator("[data-lauf-anzeige] progress").waitFor({ timeout: 6000 }).then(() => 1, () => 0);
+    const balken = await karte.locator("[data-lauf-anzeige] [role=progressbar][aria-valuenow]").waitFor({ timeout: 6000 }).then(() => 1, () => 0);
     google.warte = 0;
     soll(anzeige && balken === 1, { anzeige, balken });
     await warteMeldung(page, /Termine geholt/);

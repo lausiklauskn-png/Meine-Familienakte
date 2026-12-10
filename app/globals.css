@@ -4176,6 +4176,18 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-karte footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
 .stapel-teilen { display: inline-flex; align-items: center; gap: 4px; }
 
+/* B7 (HS2 10.12.2026): ein Baustein für Fortschritt (app/fortschritt.tsx). Benannt, Balken statt Drehen; unbestimmt = laufender Streifen. */
+.fa-fortschritt { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; margin: 4px 0; font-size: .88rem; color: var(--ink); }
+.fa-fortschritt-zeile { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.fa-fortschritt-name { color: var(--navy); font-weight: 800; }
+.fa-fortschritt-stand { color: #4a5868; font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.fa-fortschritt-balken { position: relative; display: block; height: 8px; border-radius: 99px; background: #dde6ed; overflow: hidden; }
+.fa-fortschritt-balken > i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: var(--teal); transition: width .25s ease; }
+.fa-fortschritt.unbestimmt .fa-fortschritt-balken > i { width: 35%; animation: fa-fortschritt-lauf 1.4s ease-in-out infinite; }
+@keyframes fa-fortschritt-lauf { from { left: -35%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .fa-fortschritt.unbestimmt .fa-fortschritt-balken > i { animation-duration: 4s; } }
+.hintergrund-zeilen { display: grid; gap: 4px; margin: 0 auto; padding: 6px 16px; width: 100%; max-width: 1440px; box-sizing: border-box; background: #f4f9fb; border-bottom: 1px solid var(--line); }
+.hintergrund-zeilen .fa-fortschritt { margin: 0; }
 
 /* ---- B12 Knopfmaß (HS2 10.12.2026): alle Knöpfe gleich hoch und einzeilig – Handy 32 px, sonst 36 px; Schrift 14 px, Symbol 16 px,
    Radius 8 px. Der Text bricht nie um; passt er nicht, wird er kürzer (im Text, nicht im CSS). Tippfläche nie über größere Knöpfe.
