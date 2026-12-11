@@ -37,7 +37,9 @@ const messen = (page) => page.evaluate(() => {
       const zr = r(z), sr = r(schilder[i]); if (sr.right > zr.right + 1 || sr.left < zr.left - 1) funde.push(`„${schilder[i].textContent}“ über den Rand`);
     }
   }
-  return { schmal, zeilen: document.querySelectorAll(".intake-queue-item .queue-zeile").length, schilder: document.querySelectorAll(".intake-queue-item .queue-zeile .badge").length, teile: document.querySelectorAll("[data-stapel-teil]").length, funde, seitlich: document.documentElement.scrollWidth > innerWidth + 1 };
+  // B8: „Brief n von m“ steht je Zeile nur einmal (im Titel oder als Schild in der Unterzeile)
+  const doppelt = [...document.querySelectorAll(".intake-queue-item .queue-zeile")].filter((z) => (z.innerText.match(/Brief \d+ von \d+/g) || []).length > 1).length;
+  return { doppelt, schmal, zeilen: document.querySelectorAll(".intake-queue-item .queue-zeile").length, schilder: document.querySelectorAll(".intake-queue-item .queue-zeile .badge").length, teile: document.querySelectorAll("[data-stapel-teil]").length, funde, seitlich: document.documentElement.scrollWidth > innerWidth + 1 };
 });
 
 try {
@@ -45,8 +47,8 @@ try {
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-  await page.click("[data-stapel-pruefen-start]");
+  if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+  await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
   const st = stapel([0, 1, 4, 7], { mitTrennblatt: true });
   await page.setInputFiles("[data-stapel-datei]", [{ name: "20261209-1349 Post.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, st.seiten), "base64") }]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
@@ -64,7 +66,7 @@ try {
       await page.locator(".intake-queue-item").first().scrollIntoViewIfNeeded();
       if (fotos) { await page.locator(".intake-queue-item").first().screenshot({ path: new URL(`eingang-schilder-${breite}.png`, fotos).pathname }) }
       const m = await messen(page);
-      return soll(m.teile >= 4 && m.schilder >= 8 && !m.funde.length && !m.seitlich && !m.schmal, m) && `${m.zeilen} Zeilen, ${m.schilder} Schilder, 0 Überlappungen`;
+      return soll(m.teile >= 4 && m.schilder >= 4 && !m.doppelt && !m.funde.length && !m.seitlich && !m.schmal, m) && `${m.zeilen} Zeilen, ${m.schilder} Schilder, 0 Überlappungen`;
     });
   }
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });

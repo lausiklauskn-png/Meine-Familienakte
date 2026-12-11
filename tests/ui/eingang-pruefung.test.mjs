@@ -41,7 +41,7 @@ try {
   await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([BELEG]);
   await step("M7/K4: Warteschlange liest den PDF-Text und nennt die Frist als TT.MM.JJJJ", async () => {
     await zeile().locator(".badge:not(:has-text('läuft'))").first().waitFor({ timeout: 30000 });
-    const text = (await zeile().innerText()).replace(/\s+/g, " ");
+    const text = (await zeile().evaluate((e) => e.textContent)).replace(/\s+/g, " "); // Erklärung hinter ⓘ (10.12.)
     return soll(/Inhalt wurde für den Zuordnungsvorschlag gelesen/.test(text) && /01\.12\.2026/.test(text) && !/2026-12-01/.test(text), text.slice(0, 300));
   });
   await step("„Als Frist übernehmen“ öffnet die Prüfung mit angehakter Frist (Dokument wird nicht vergessen)", async () => {

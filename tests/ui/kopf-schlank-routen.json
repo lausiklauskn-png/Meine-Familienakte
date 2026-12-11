@@ -1,0 +1,202 @@
+[
+ {
+  "bereich": "Termine & Aufgaben",
+  "punkt": "Bereich öffnen",
+  "ziel": "Kalender & Fristen | Kalender & Fristen"
+ },
+ {
+  "bereich": "Termine & Aufgaben",
+  "punkt": "Kalender & FristenKalender, offene, bald fällige und überfällige Fristen und Aufgaben",
+  "ziel": "Kalender & Fristen | Kalender & Fristen"
+ },
+ {
+  "bereich": "Termine & Aufgaben",
+  "punkt": "VorgängeOffene Vorgänge, Objektakten, Formulare zum Ausfüllen und Rückfragen",
+  "ziel": "Vorgänge | Vorgänge"
+ },
+ {
+  "bereich": "Termine & Aufgaben",
+  "punkt": "TagebuchEreignisse, Beobachtungen und offene Punkte festhalten",
+  "ziel": "Tagebuch | Tagebuch"
+ },
+ {
+  "bereich": "Gesundheit & Arbeit",
+  "punkt": "Bereich öffnen",
+  "ziel": "Gesundheit & Arbeit | Gesundheit & Arbeit"
+ },
+ {
+  "bereich": "Gesundheit & Arbeit",
+  "punkt": "Diagnosen, AU & ICD-CodesBefunde, Ärzte und chronologische AU-Zeiten",
+  "ziel": "Diagnosen, AU & ICD-Codes | Diagnosen, AU & ICD-Codes"
+ },
+ {
+  "bereich": "Gesundheit & Arbeit",
+  "punkt": "Krankenkasse & LeistungenZahlungen, Fristen und offene Klärungen",
+  "ziel": "Krankenkasse & Leistungen | Krankenkasse & Leistungen"
+ },
+ {
+  "bereich": "Gesundheit & Arbeit",
+  "punkt": "Arbeit & ArbeitgeberArbeitszeiten, Urlaub und Krankmeldungen",
+  "ziel": "Arbeit & Arbeitgeber | Arbeit & Arbeitgeber"
+ },
+ {
+  "bereich": "Gesundheit & Arbeit",
+  "punkt": "Anträge & BescheideAnträge, Bescheide und Behördenpost",
+  "ziel": "Anträge & Bescheide | Anträge & Bescheide"
+ },
+ {
+  "bereich": "Familie & Personen",
+  "punkt": "Bereich öffnen",
+  "ziel": "Familie & Personen | Familie & Personen"
+ },
+ {
+  "bereich": "Familie & Personen",
+  "punkt": "PersonenAlle Personen mit Steckbrief, ihre Akten und die gemeinsamen der Familie",
+  "ziel": "Familie & Personen | Familie & Personen"
+ },
+ {
+  "bereich": "Familie & Personen",
+  "punkt": "Vollmachten & VorsorgeNoch kein eigener Bereich – passende Unterlagen in der Bibliothek suchen",
+  "ziel": "Vollmachten & Vorsorge | Dokumentenbibliothek"
+ },
+ {
+  "bereich": "Familie & Personen",
+  "punkt": "Versicherungen & VerträgeNoch kein eigener Bereich – passende Unterlagen in der Bibliothek suchen",
+  "ziel": "Versicherungen & Verträge | Dokumentenbibliothek"
+ },
+ {
+  "bereich": "Wohnen",
+  "punkt": "Bereich öffnen",
+  "ziel": "Wohnen | Haus, Wohnung und Vermieter"
+ },
+ {
+  "bereich": "Wohnen",
+  "punkt": "Miet- & VermieterunterlagenVerträge, Übergaben und Schriftverkehr",
+  "ziel": "Wohnen | Haus, Wohnung und Vermieter"
+ },
+ {
+  "bereich": "Wohnen",
+  "punkt": "Nebenkosten & ZahlungenAbrechnungen, Fristen und Belege",
+  "ziel": "Wohnen | Haus, Wohnung und Vermieter"
+ },
+ {
+  "bereich": "Wohnen",
+  "punkt": "Mängel & ReparaturenMeldungen, Angebote, Rechnungen und Verlauf",
+  "ziel": "Wohnen | Haus, Wohnung und Vermieter"
+ },
+ {
+  "bereich": "Wohnen",
+  "punkt": "+ UnterpunktEinen gespeicherten Filter mit Namen anlegen",
+  "ziel": "Fenster"
+ },
+ {
+  "bereich": "Fahrzeuge",
+  "punkt": "Bereich öffnen",
+  "ziel": "Fahrzeuge | Fahrzeuge"
+ },
+ {
+  "bereich": "Fahrzeuge",
+  "punkt": "FahrzeugpapiereZulassung, Kauf und technische Nachweise",
+  "ziel": "Fahrzeuge | Fahrzeuge"
+ },
+ {
+  "bereich": "Fahrzeuge",
+  "punkt": "Werkstatt & WartungReparaturen, Rechnungen und Ereignishistorie",
+  "ziel": "Fahrzeuge | Fahrzeuge"
+ },
+ {
+  "bereich": "Fahrzeuge",
+  "punkt": "TÜV & VersicherungTermine, Gutachten, Policen und Fristen",
+  "ziel": "Fahrzeuge | Fahrzeuge"
+ },
+ {
+  "bereich": "Fahrzeuge",
+  "punkt": "+ UnterpunktEinen gespeicherten Filter mit Namen anlegen",
+  "ziel": "Fenster"
+ },
+ {
+  "bereich": "Käufe & Garantien",
+  "punkt": "Bereich öffnen",
+  "ziel": "Käufe & Garantien | Käufe, Garantien und Geräte"
+ },
+ {
+  "bereich": "Käufe & Garantien",
+  "punkt": "Käufe & RechnungenKaufdatum, Betrag und Beleg",
+  "ziel": "Käufe & Garantien | Käufe, Garantien und Geräte"
+ },
+ {
+  "bereich": "Käufe & Garantien",
+  "punkt": "Garantie & ReparaturGarantieende, Schäden und Serviceverlauf",
+  "ziel": "Käufe & Garantien | Käufe, Garantien und Geräte"
+ },
+ {
+  "bereich": "Käufe & Garantien",
+  "punkt": "Geräte & TechnikSeriennummern, Zubehör und Unterlagen",
+  "ziel": "Käufe & Garantien | Käufe, Garantien und Geräte"
+ },
+ {
+  "bereich": "Käufe & Garantien",
+  "punkt": "+ UnterpunktEinen gespeicherten Filter mit Namen anlegen",
+  "ziel": "Fenster"
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "Bereich öffnen",
+  "ziel": "Dokumentenbibliothek | Dokumentenbibliothek"
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "DokumentenbibliothekSuchen, Neueste Dokumente und alle Dokumentbereiche",
+  "ziel": "Dokumentenbibliothek | Dokumentenbibliothek"
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "SteuermappeBelege eines Steuerjahres sammeln, an BookLedger oder als PDF + Tabelle",
+  "ziel": "Steuermappe | Steuermappe20262025"
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "EingangPDF, Word, Fotos, Scans und E-Mails gemeinsam prüfen",
+  "ziel": "Eingang | "
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "Workflow PDFScannen, zuschneiden, Felder setzen, ausfüllen, prüfen, PDF ausgeben",
+  "ziel": "Workflow PDF | "
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "Datei-OrganizerGanzen Ordner sortieren, Stapel trennen – Bestätigtes geht in den Eingang",
+  "ziel": "Datei-Organizer (Vollbild) | "
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "Anfragen & AntwortenSchriftverkehr: Entwürfe, versendete Schreiben und Antworten",
+  "ziel": "Anfragen & Antworten | Anfragen & Antworten"
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "Tresor & BackupSpeicherort, Sicherung, Export und Übergabe einer Unterlage",
+  "ziel": "Tresor & Backup | Tresor & Backup"
+ },
+ {
+  "bereich": "Hilfe",
+  "punkt": "Bereich öffnen",
+  "ziel": "Hilfe | Hilfe"
+ },
+ {
+  "bereich": "Hilfe",
+  "punkt": "Hilfe & erste SchritteEinfache Erklärungen und praktische Beispiele",
+  "ziel": "Hilfe | Hilfe"
+ },
+ {
+  "bereich": "Hilfe",
+  "punkt": "Tresor & BackupHier arbeitest du, dorthin wird gesichert",
+  "ziel": "Tresor & Backup | Tresor & Backup"
+ },
+ {
+  "bereich": "Hilfe",
+  "punkt": "EinstellungenSpracherkennung, Texterkennung, Bedeutungssuche, Maske, Pro-Apps",
+  "ziel": "Einstellungen | Einstellungen"
+ }
+]

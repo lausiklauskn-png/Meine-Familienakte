@@ -1,0 +1,161 @@
+/* Familienakte: Brücke für den Klon des Datei-Organizers (HS2 10.12.2026, Block B3). Läuft als ERSTES Skript der Seite
+   apps/organizer/index.html (tools/organizer-app-nachziehen.mjs). Klassisches Skript, kein Modul. Vorbild: rahmen/organizer-bruecke.js
+   der Privaten Akte und fa-pbmail-bruecke.js. Die Dateien des Organizers bleiben unverändert; hier wird nur gestellt, was sonst seine
+   eigene App stellt.
+   1. Eigener Speicher: Datenbanken des Organizers → „FamilienakteOrganizer…“, Merker „do-…“, „do_…“, „datei-organizer-…“ → „fa_…“.
+      Ohne Umleitung teilten sich Akte und Organizer-Web-App unter derselben Adresse die Datenbank „DateiOrganizer1“.
+   2. Kein eigener Service Worker, nur eigene Vorräte sind sichtbar.
+   3. Lesekern: der Klon bringt keinen eigenen mit; Skripte unter vendor/lesekern/ kommen aus public/lesekern/ der Akte (byte-gleich, im
+      Pin geprüft). Modelle lädt der Lesekern neben seinem Skript – also ebenfalls dort.
+   4. Capacitor nimmt Aufrufe nur aus dem Hauptfenster an: im Rahmen nimmt der Organizer die Brücke des Hauptfensters. Der Ordnerzugriff
+      „FamilyFolders“ der Akte kennt kein „Zuletzt“ – hier nachgebaut über ordnerMerken/ordnerOeffnen der Akte. „Vergessen“ nimmt nur den
+      Eintrag aus der Liste; eine Freigabe wird nie zurückgegeben (Regel „Freigaben.inGebrauch“). Arbeits-/Backup-Ordner und
+      Sicherung-Löschen des Organizers gibt es in der Akte nicht (fehlen → der Organizer nimmt seinen Rückfall).
+   5. Übergabe (window.DO_RAHMEN, src/rahmen.ts des Organizers): Index und Originale gehen als Nachricht an die Akte.
+   6. Dateien aus der Akte („fa-organizer-dateien“) landen auf der Fläche des Organizers wie hineingezogen. */
+(function () {
+  "use strict";
+  var W = window, oben = W.top !== W ? W.top : null, eingebettet = W.parent !== W;
+  // 1. Speicher
+  try {
+    var SP = W.Storage && W.Storage.prototype;
+    var um = function (k) { k = String(k); return /^(do-|do_|datei-organizer-)/.test(k) ? "fa_" + k : k; };
+    ["getItem", "removeItem"].forEach(function (n) { var o = SP[n]; SP[n] = function (k) { return o.call(this, um(k)); }; });
+    var set = SP.setItem; SP.setItem = function (k, v) { return set.call(this, um(k), v); };
+  } catch { /* ohne diese Fähigkeit läuft der Klon wie vorher */ }
+  try {
+    var IF = W.IDBFactory && W.IDBFactory.prototype;
+    var dbUm = function (n) { n = String(n); return n === "DateiOrganizer1" ? "FamilienakteOrganizer1" : /^(Datei|pseudonym)/i.test(n) ? "FamilienakteOrganizer-" + n : n; };
+    var open = IF.open; IF.open = function (n, v) { return arguments.length > 1 ? open.call(this, dbUm(n), v) : open.call(this, dbUm(n)); };
+    var del = IF.deleteDatabase; IF.deleteDatabase = function (n) { return del.call(this, dbUm(n)); };
+  } catch { /* still */ }
+  // 2. Vorräte und Service Worker
+  try {
+    var CS = W.CacheStorage && W.CacheStorage.prototype;
+    var vUm = function (n) { n = String(n); return n.indexOf("datei-organizer-") === 0 ? "fa-organizer-" + n.slice(16) : n; };
+    var keys = CS.keys; CS.keys = function () { return keys.call(this).then(function (l) { return l.filter(function (n) { return n.indexOf("fa-organizer-") === 0; }); }); };
+    ["open", "delete", "has"].forEach(function (n) { var o = CS[n]; CS[n] = function (x) { return o.call(this, vUm(x)); }; });
+  } catch { /* still */ }
+  try {
+    var SWC = W.ServiceWorkerContainer && W.ServiceWorkerContainer.prototype;
+    if (SWC) {
+      SWC.register = function () { return Promise.reject(new Error("Im Organizer der Familienakte kein eigener Service Worker.")); };
+      SWC.getRegistrations = function () { return Promise.resolve([]); };
+      SWC.getRegistration = function () { return Promise.resolve(undefined); };
+    }
+  } catch { /* still */ }
+  // 3. Lesekern der Akte
+  W.FA_LESEKERN = new URL("../../lesekern/", location.href).href;
+  try {
+    var SE = W.HTMLScriptElement && W.HTMLScriptElement.prototype, d = Object.getOwnPropertyDescriptor(SE, "src");
+    var lkUm = function (u) { var s = String(u), i = s.indexOf("/vendor/lesekern/"); return i >= 0 && s.indexOf(location.origin) === 0 ? W.FA_LESEKERN + s.slice(i + 17) : s; };
+    Object.defineProperty(SE, "src", { configurable: true, enumerable: d.enumerable, get: d.get, set: function (v) { d.set.call(this, lkUm(v)); } });
+    var sa = W.Element.prototype.setAttribute;
+    W.Element.prototype.setAttribute = function (n, v) { return sa.call(this, n, this instanceof W.HTMLScriptElement && String(n).toLowerCase() === "src" ? lkUm(v) : v); };
+  } catch { /* dann lädt der Organizer ohne Lesekern (Tesseract) */ }
+  // 4. Capacitor des Hauptfensters, Ordnerzugriff mit „Zuletzt“
+  var MERK = "fa_organizer_ordner_v1";
+  var liste = function () { try { var l = JSON.parse(W.localStorage.getItem(MERK) || "[]"); return Array.isArray(l) ? l.filter(function (o) { return o && typeof o.id === "string" && typeof o.ort === "string"; }) : []; } catch { return []; } };
+  var schreib = function (l) { try { W.localStorage.setItem(MERK, JSON.stringify(l.slice(0, 12))); } catch { /* nur für diese Sitzung */ } };
+  function ordnerAdapter(p) {
+    var a = {};
+    ["ordnerListe", "dateiLesen", "dateiBeginn", "dateiAnhaengen", "dateiFertig", "speicherFrei", "pruefsumme"].forEach(function (m) {
+      if (typeof p[m] === "function") a[m] = function (x) { return p[m](x); };
+    });
+    a.ordnerWaehlen = function (x) {
+      return p.ordnerWaehlen(x).then(function (r) {
+        if (!r || r.cancelled || !r.token || typeof p.ordnerMerken !== "function") return r;
+        return p.ordnerMerken({ token: r.token }).then(function (m) {
+          if (m && typeof m.ort === "string" && m.ort) {
+            var l = liste().filter(function (o) { return o.ort !== m.ort; });
+            var id = "o" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            l.unshift({ id: id, ort: m.ort, name: String(r.name || "Ordner") }); schreib(l);
+            return Object.assign({}, r, { id: id });
+          }
+          return r;
+        }, function () { return r; });
+      });
+    };
+    if (typeof p.ordnerMerken === "function" && typeof p.ordnerOeffnen === "function") {
+      a.gemerkt = function () { return Promise.resolve({ ordner: liste().map(function (o) { return { id: o.id, name: o.name, da: true }; }) }); };
+      a.wiederOeffnen = function (x) {
+        var o = liste().find(function (e) { return e.id === (x && x.id); });
+        if (!o) return Promise.reject(new Error("Ordner nicht gemerkt."));
+        return p.ordnerOeffnen({ ort: o.ort }).then(function (r) {
+          if (!r || !r.erreichbar || !r.token) throw new Error("Ordner nicht erreichbar.");
+          return { token: r.token, name: r.name || o.name };
+        });
+      };
+      // Nur aus der Liste – die Freigabe bleibt (andere Stellen der Akte können denselben Ordner brauchen).
+      a.vergessen = function (x) { schreib(liste().filter(function (o) { return o.id !== (x && x.id); })); return Promise.resolve({}); };
+    }
+    return a;
+  }
+  try {
+    var cap = oben && oben.location.origin === location.origin ? oben.Capacitor : null;
+    if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins) {
+      var ff = cap.Plugins.FamilyFolders, plugins = {};
+      Object.keys(cap.Plugins).forEach(function (k) { if (k !== "FamilyFolders") plugins[k] = cap.Plugins[k]; });
+      if (ff && typeof ff.ordnerWaehlen === "function") plugins.FamilyFolders = ordnerAdapter(ff);
+      var eigen = Object.create(cap); eigen.Plugins = plugins;
+      Object.defineProperty(W, "Capacitor", { value: eigen, writable: false, configurable: false });
+    }
+  } catch { /* fremdes Fenster: Browser-Wege des Organizers */ }
+  W.FamilienakteOrganizer = { ordnerAdapter: ordnerAdapter };
+  // 5. Übergabe an die Akte
+  function melde(d) { try { W.parent.postMessage(d, location.origin); } catch { /* still */ } }
+  if (eingebettet) {
+    var offen = new Map();
+    W.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || e.source !== W.parent) return;
+      var d = e.data || {}, p = offen.get(d.id);
+      if (d.typ !== "fa-organizer-angenommen" || !p) return;
+      offen.delete(d.id); clearTimeout(p.timer); p.fertig({ ok: d.ok === true, text: typeof d.text === "string" ? d.text : undefined });
+    });
+    W.DO_RAHMEN = {
+      name: "Familienakte",
+      uebergeben: function (paket) {
+        var id = (W.crypto && W.crypto.randomUUID) ? W.crypto.randomUUID() : String(Date.now()) + Math.random();
+        return new Promise(function (fertig) {
+          var timer = setTimeout(function () { offen.delete(id); fertig({ ok: false, text: "Die Familienakte hat nicht geantwortet. Bitte noch einmal versuchen." }); }, 300000);
+          offen.set(id, { fertig: fertig, timer: timer });
+          melde({ typ: "fa-organizer-uebergabe", id: id, ordner: paket.ordner, index: paket.index, dateien: paket.dateien, fehlen: paket.fehlen });
+        });
+      }
+    };
+    // 6. Dateien aus der Akte (B5: gerade gezogene Blätter aus „Mehrere Seiten“) – als wären sie auf die Fläche gezogen worden.
+    //    Der Organizer fügt sie zu dem dazu, was schon da ist (gleicher Inhalt = doppelt). Wartet, bis die Fläche da ist.
+    var hineinlegen = function (dateien, id, versuch) {
+      var ziel = document.querySelector("[data-ablage]");
+      if (!ziel) {
+        var nav = document.querySelector('[data-nav="ordner"]');
+        if (nav && versuch === 0) nav.click();
+        if (versuch < 100) { setTimeout(function () { hineinlegen(dateien, id, versuch + 1); }, 100); return; }
+        melde({ typ: "fa-organizer-dateien-da", id: id, ok: false }); return;
+      }
+      try {
+        var dt = new DataTransfer();
+        dateien.forEach(function (f) { dt.items.add(f); });
+        ziel.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+        melde({ typ: "fa-organizer-dateien-da", id: id, ok: true, anzahl: dateien.length });
+      } catch { melde({ typ: "fa-organizer-dateien-da", id: id, ok: false }); }
+    };
+    W.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || e.source !== W.parent) return;
+      var d = e.data || {};
+      if (d.typ !== "fa-organizer-dateien" || !Array.isArray(d.dateien)) return;
+      var dateien = d.dateien.filter(function (f) { return f instanceof W.File; });
+      if (dateien.length) hineinlegen(dateien, d.id, 0);
+    });
+    // 7. Reiter mit Namen auch als Hinweis (HS2 10.12.: am Handy stehen sie nur als Symbol, der aktive mit Text – siehe fa-organizer-thema.css).
+    var reiterBenennen = function () {
+      var knoepfe = document.querySelectorAll(".main-navigation [data-nav]");
+      for (var i = 0; i < knoepfe.length; i++) {
+        var b = knoepfe[i], name = (b.textContent || "").replace(/\d+/g, "").trim();
+        if (name && b.getAttribute("title") !== name) { b.setAttribute("title", name); b.setAttribute("aria-label", name); }
+      }
+    };
+    W.addEventListener("DOMContentLoaded", function () { reiterBenennen(); new MutationObserver(reiterBenennen).observe(document.body, { childList: true, subtree: true }); });
+    W.addEventListener("load", function () { melde({ typ: "fa-organizer-bereit" }); });
+  }
+})();

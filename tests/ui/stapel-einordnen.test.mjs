@@ -26,8 +26,8 @@ try {
   const page = await (await browser.newContext(DESKTOP)).newPage(); page.setDefaultTimeout(120000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-  if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-  await page.click("[data-stapel-pruefen-start]");
+  if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+  await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
   const st = stapel([1, 4, 6], { mitTrennblatt: true });
   await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Einordnen.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, st.seiten), "base64") }]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');

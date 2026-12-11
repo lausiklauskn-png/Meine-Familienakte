@@ -219,20 +219,43 @@ export type MaskeErgebnis = { text: string; map: Record<string, string>; funde: 
 // Firma mit Rechtsform bleibt lesbar – außer es steckt ein so erkannter Name darin (dann wird nur der Name verdeckt).
 const N_WORT = "\\p{Lu}\\p{Ll}+(?:[-']\\p{Lu}?\\p{Ll}+)*";
 const TITEL_NAME_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:Dr|Prof)\\.(?:[ \\t]*(?:Dr|Prof|med|dent|jur|rer|nat|phil|h\\.\\s?c|Ing|habil)\\.)*[ \\t]+(${N_WORT}(?:[ \\t]+${N_WORT}){0,2})`, "gu");
-const GRUSS_NAME_RE = new RegExp(`(?:Gr(?:ü|ue)(?:ß|ss)en?|Gru(?:ß|ss)|Hochachtungsvoll|gez\\.|i\\.\\s?A\\.|i\\.\\s?V\\.)[,!.]?\\s+(${N_WORT}(?:[ \\t]+${N_WORT}){1,2})[ \\t]*(?=\\n|$)`, "gu");
-/** Empfängerzeile eines Briefs: am Zeilenanfang „An“, „z. Hd.“ oder „Empfänger:“ und danach zwei oder drei Namenswörter bis zum
+/** Name unter bzw. hinter der Grußformel – am Zeilenende oder vor Komma/Semikolon/Punkt („Mit freundlichen Grüßen Ole Brink,
+ *  Hausverwaltung …“, Befund Datei-Organizer 10.12.2026: vorher nur am Zeilenende). */
+const GRUSS_NAME_RE = new RegExp(`(?:Gr(?:ü|ue)(?:ß|ss)en?|Gru(?:ß|ss)|Hochachtungsvoll|gez\\.|i\\.\\s?A\\.|i\\.\\s?V\\.)[,!.]?\\s+(${N_WORT}(?:[ \\t]+${N_WORT}){1,2})[ \\t]*(?=[,;]|\\.(?!\\p{L})|\\n|$)`, "gu");
+/** Empfängerzeile eines Briefs: am Zeilenanfang „An“/„An:“, „z. Hd.“ oder „Empfänger:“ und danach zwei oder drei Namenswörter bis zum
  *  Komma oder Zeilenende („An Mara Testfeld, Lindenweg 12“). Firmen und Stellen fallen weg (FIRMA_IN_ZEILE). */
-const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An|z\\.\\s?Hd\\.?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
+const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An:?|z\\.\\s?Hd\\.?:?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
 /** Anschrift „Familie Erika Muster“ / „An Familie Muster“ (2.28.115, Probe „Mit KI einordnen“: der Name ging unverdeckt an die KI). */
 const FAMILIE_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An[ \t]+)?Familie[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){0,2})[ \t]*(?=,|\n|$)`, "gu");
+/** Vertragsparteien „zwischen Ole Brink und Mara Testfeld“ (auch mit „Herrn“/„Frau“ davor): je Seite Vorname und Nachname. Eine Seite,
+ *  die eine Firma oder Stelle ist (FIRMA_IN_ZEILE, `stelleWort`) oder mit Rechtsform dasteht, bleibt lesbar. */
+// Anrede mit vollem Namen (B10, 10.12.2026: „Liebe Hiltrud Beispielfrau,“ ging ohne Akte-Profil lesbar an die KI).
+// Mindestens zwei groß geschriebene Wörter, dann Komma, Ausrufezeichen oder Zeilenende – „Sehr geehrte Damen und Herren“ passt nie.
+const ANREDE_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:Liebe[rs]?|Hallo|Guten[ \t]+Tag|Moin|Sehr[ \t]+geehrte[rs]?)[ \t]+(?:(?:Frau|Herrn?)[ \t]+)?(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=[,!]|\n|$)`, "gu");
+const PARTEI = `(?:(?:Herrn?|Frau)[ \\t]+)?(${N_WORT}[ \\t]+${N_WORT})`;
+const ZWISCHEN_NAME_RE = new RegExp(`(?<![\\p{L}\\p{N}])zwischen[ \\t]+${PARTEI}[ \\t]+und(?![\\p{L}\\p{N}])`, "gdu");
+/** Rechte Seite für sich: links darf auch eine Firma stehen („zwischen Kiel Holz GmbH und Tore Wiek“). */
+const ZWISCHEN_RECHTS_RE = new RegExp(`(?<![\\p{L}\\p{N}])zwischen[ \\t]+[^\\n]{1,80}?[ \\t]+und[ \\t]+${PARTEI}(?![\\p{L}\\p{N}])`, "gdu");
+/** Rechtsform direkt hinter dem Namen („Ole Brink GmbH“) – dann ist es eine Firma und bleibt lesbar. */
+const RECHTSFORM_DANACH = /^[ \t]*(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\.\s?K|e\.\s?V|GbR|&[ \t]*Co)(?![\p{L}])/u;
+/** Wort einer Stelle, auch zusammengesetzt („Hausverwaltung“, „Stadtwerke“, „Krankenkasse“): kein Personenname. */
+const stelleWort = (w: string) => HAUPTWORT_ENDE.test(w) || KEIN_NAMENSTEIL.has(w.toLowerCase()) || /(?:amt|kasse|bank|werke|praxis|klinik|gericht|schule|verein|gemeinde|beh(?:ö|oe)rde|versicherung|verwaltung)$/i.test(w);
 const FIRMA_IN_ZEILE = /\b(?:GmbH|AG|KG|OHG|UG|e\.\s?V|mbH|Stadtwerke|Verwaltung|Versicherung|Kasse|Bank|Amt|Gericht|Beh(?:ö|oe)rde|Praxis|Klinik|Schule|Verein|Gemeinde|Stadt)\b/u;
 /** Namen an Stellen, an denen nur ein Name stehen kann: nach einem Titel, unter einer Grußformel, in der Empfängerzeile. */
 export function namenNachStelle(text: string): string[] {
   const out: string[] = [];
-  for (const re of [TITEL_NAME_RE, GRUSS_NAME_RE, ADRESS_NAME_RE, FAMILIE_NAME_RE]) for (const m of text.matchAll(re)) {
-    if ((re === ADRESS_NAME_RE || re === FAMILIE_NAME_RE) && FIRMA_IN_ZEILE.test(m[1])) continue;
-    const w = (m[1] || "").trim();
-    if (w && !w.split(/\s+/).some((x) => istStopp(x))) out.push(w);
+  for (const re of [TITEL_NAME_RE, GRUSS_NAME_RE, ANREDE_NAME_RE, ADRESS_NAME_RE, FAMILIE_NAME_RE, ZWISCHEN_NAME_RE, ZWISCHEN_RECHTS_RE]) for (const m of text.matchAll(re)) {
+    // Jede Gruppe ist ein Name (die Muster haben je eine).
+    for (let i = 1; i < m.length; i++) {
+      const w = (m[i] || "").trim();
+      if (!w) continue;
+      if (re !== TITEL_NAME_RE && FIRMA_IN_ZEILE.test(w)) continue;
+      if ((re === GRUSS_NAME_RE || re === ANREDE_NAME_RE || re === ZWISCHEN_NAME_RE || re === ZWISCHEN_RECHTS_RE) && w.split(/\s+/).some(stelleWort)) continue;
+      // Firma mit Rechtsform bleibt lesbar („Ole Brink GmbH“).
+      const ende = m.indices?.[i]?.[1] ?? ((m.index || 0) + m[0].length);
+      if ((re === ZWISCHEN_NAME_RE || re === ZWISCHEN_RECHTS_RE) && RECHTSFORM_DANACH.test(text.slice(ende))) continue;
+      if (!w.split(/\s+/).some((x) => istStopp(x))) out.push(w);
+    }
   }
   return [...new Set(out)];
 }
@@ -399,6 +422,26 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   t("Enge Maske: Name nach Titel und unter der Grußformel wird verdeckt", !/Lena|Vogel|Ole|Brink|Tom|Kiesel/.test(stelleName.text) && stelleName.text.includes("Praxis am Markt"), stelleName.text.replace(/\n/g, " / "));
   const fremd = maskieren(p, "Gespräch mit Jonas Kiefer am 03.11.2026 wegen der Heizung.", { personen: [], stellen: [] });
   t("Enge Maske: fremder Name ohne Anrede bleibt lesbar und wird als „möglich“ gemeldet (benannte Grenze)", fremd.text.includes("Jonas Kiefer") && fremd.moeglich.includes("Jonas Kiefer") && fremd.unsicher.length === 0, `möglich: ${fremd.moeglich.join(", ")}`);
+  // Ohne Akte-Profil (Datei-Organizer, Befund 10.12.2026): Namen nach Grußformel mit Komma, Empfängerzeile „An:“, Vertragsparteien
+  // „zwischen … und …“ – vorher blieben sie lesbar (nur „möglich“). Erfundene Briefe; Firmen mit Rechtsform und Stellen bleiben lesbar.
+  { const briefe = [
+      "Sehr geehrte Damen und Herren,\nanbei die Abrechnung 2025, Nachzahlung 184,20 € bis 15.12.2026.\nMit freundlichen Grüßen Ole Brink, Hausverwaltung Pustelblume GmbH, Werkstraße 1",
+      "An: Mara Testfeld, Lindenweg 12\nBetreff: Kündigung zum 31.01.2027\nViele Grüße Jens Holt; Stadtwerke Nordheim",
+      "Mietvertrag zwischen Ole Brink und Mara Testfeld über die Wohnung im 2. OG.\nVereinbarung zwischen Herrn Jens Holt und Frau Ina Morr vom 03.11.2026.",
+      "z. Hd.: Ina Morr\nGruß Tilo Saathoff.",
+      "Liebe Kora Lindqvist,\nder Beitrag wird eingezogen.\nHallo Herr Bent Okafor!\nSehr geehrte Damen und Herren,",
+    ];
+    const namen = ["Ole", "Brink", "Mara", "Testfeld", "Jens", "Holt", "Ina", "Morr", "Tilo", "Saathoff", "Kora", "Lindqvist", "Bent", "Okafor"];
+    const leer = { personen: [], stellen: [] };
+    const aus = briefe.map((b) => maskieren(p, b, leer));
+    const offen = namen.filter((n) => aus.some((r) => new RegExp(`(?<![\\p{L}])${n}(?![\\p{L}])`, "u").test(r.text)));
+    t("Ohne Profil: Grußformel mit Komma, Anrede („Liebe …,“), „An:“, „zwischen … und …“ – kein Name bleibt lesbar", offen.length === 0 && aus.every((r) => r.leck === null), offen.length ? `noch im Klartext: ${offen.join(", ")}` : aus.map((r) => r.text.split("\n").slice(1).join(" / ")).join(" ‖ "));
+    const bleib = ["Hausverwaltung Pustelblume GmbH", "Stadtwerke Nordheim", "184,20 €", "15.12.2026", "31.01.2027", "03.11.2026", "Mietvertrag zwischen", "Vereinbarung zwischen"].filter((x) => !aus.some((r) => r.text.includes(x)));
+    t("Ohne Profil: Firmen, Beträge, Daten bleiben lesbar", bleib.length === 0, bleib.length ? `verdeckt: ${bleib.join(", ")}` : "Firma, Stelle, Beträge, Daten lesbar");
+    const firmen = maskieren(p, "Vertrag zwischen Stadtwerke Nordheim und Mara Testfeld. Vertrag zwischen Hausverwaltung Pustelblume und Ilva Sandmoor. Vertrag zwischen Kiel Holz GmbH und Tore Wiek.\nMit freundlichen Grüßen Ole Brink GmbH, Werkstraße 1\nMit freundlichen Grüßen Ihre Stadtwerke Nordheim, Kundenservice", leer);
+    const fBleibt = ["Stadtwerke Nordheim und", "Hausverwaltung Pustelblume und", "Kiel Holz GmbH", "Ole Brink GmbH", "Ihre Stadtwerke Nordheim", "Hausverwaltung"].filter((x) => !firmen.text.includes(x));
+    const fWeg = ["Mara", "Testfeld", "Ilva", "Sandmoor", "Tore", "Wiek"].filter((x) => firmen.text.includes(x));
+    t("Ohne Profil: Firma/Stelle als Vertragspartei oder mit Rechtsform nach dem Gruß bleibt lesbar", !fBleibt.length && !fWeg.length, fBleibt.length ? `verdeckt: ${fBleibt.join(", ")}` : fWeg.length ? `noch im Klartext: ${fWeg.join(", ")}` : firmen.text.replace(/\n/g, " / ")); }
   t("Umlaute der Texterkennung", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b, Haus über") === "Märchenweg14, Ärmelweg 4b, Haus über", ocrUmlauteZusammen("M ä rchenweg14, Ä rmelweg 4b"));
   return tests;
 }

@@ -1,4 +1,6 @@
 import { SchriftKnopf } from "./schrift-knopf";
+import { Fortschritt, HintergrundZeilen } from "./fortschritt";
+import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { anKi, PseudoFenster, PseudoKnopf } from "./pseudo-knopf";
 import { textAlsPdf } from "../lib/text-pdf";
 import { MaskeProfileKarte } from "./maske-profile";
@@ -77,11 +79,13 @@ import { AppLandkarteHilfe, landkarteAufmachen } from "./app-landkarte-hilfe";
 import { DEMO_VERLASSEN, useLiveZustand } from "./live-zustand";
 import { ProVerbundHilfe } from "./pro-verbund-hilfe";
 import { DiscoveryHilfe, DiscoveryKnopf } from "./discovery-hilfe";
+import { AktionsLeiste } from "./aktions-leiste";
+import { LernberichtKarte } from "./lernbericht-karte";
+import { lernZaehlen } from "./lern-zaehler";
 import { WasKannHilfe } from "./was-kann-hilfe";
 import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
-import { ProDokumentKnopf } from "./pro-dokument-knopf";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
@@ -96,10 +100,10 @@ import { UI_HELP } from "../lib/ui-help";
 
 import {
   Archive, BookOpen, BriefcaseMedical, Building2, Car, CheckCircle2,
-  ArrowLeft, ArrowRight, Mail, ChevronDown, ChevronRight, ChevronUp, ClipboardCheck, Download, FileClock,
+  ArrowLeft, ArrowRight, Mail, ChevronDown, ChevronRight, ClipboardCheck, Download, FileClock,
   FileText, Folder, FolderHeart, HeartPulse, Home, Landmark, Menu, PackageCheck,
   Network, Plus, Printer, Sparkles, RefreshCw, Search, ShieldCheck, ShoppingBag, Upload, 
-  Users, X, HardDrive, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
+  Users, X, HardDrive, FolderInput, ChevronLeft, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
   Copy, ExternalLink, ListTree, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, 
   PenLine, CalendarDays, BellPlus, Check, Pencil, Share2, Trash2, Settings, RotateCcw, EyeOff,
 } from "lucide-react";
@@ -117,7 +121,10 @@ import { zurKarte, zurStelle } from "./ablaufbild";
 import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-teil";
 import { erinnerungZuEintragOeffnen, NotizFensterHost, NotizKnopf } from "./notiz-knopf";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
-import { AblegenKnopf, ABLEGEN_OEFFNEN, STAPEL_OEFFNEN } from "./ablegen-knopf";
+import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
+import { stapelZuschneiden, parklisteUebernehmen, begleitAnhaengen } from "./stapel-organizer";
+import { akteKi } from "./akte-ki";
+import type { KiStueck, KiUebernahme } from "./ki-mehrere";
 import { STAPEL_BEREIT, STAPEL_PRUEFEN_OEFFNEN, hintergrundHoeren, hintergrundStand } from "./stapel-hintergrund";
 import { ErsteSchritte, ersteSchritteGemerkt, ersteSchritteOffen, type ErsterSchritt } from "./erste-schritte";
 import { ChipRaster, KlappKarte, klappOffen, klappSetzen } from "./klapp-karte";
@@ -201,15 +208,21 @@ import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntak
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 // Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
 import { standeAlle, standHolen, standVergessen, STAND_EREIGNIS, type AkteStand } from "./stapel-stand";
-import { standAufraeumen, standZeile } from "../lib/stapel-kern/stand.ts";
+import { standAufraeumen, standZeile } from "../stapel-werkzeug/kern/stand.ts";
 const StapelPruefen = lazy(() => import("./stapel-pruefen").then((m) => ({ default: m.StapelPruefen })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
-import { benennenVorschlag, type BenennenVorschlag } from "../lib/ki-einordnen";
+import { benennenVorschlag, type BenennenVorschlag } from "../stapel-werkzeug/ki-einordnen";
 const BesserBenennen = lazy(() => import("./besser-benennen").then((m) => ({ default: m.BesserBenennen })));
 import { runDocumentScanSelfTests, type DocumentScanPdfFile } from "@/lib/document-scan";
 import { briefTitel, briefAngaben, briefZeile, gleicheNummer, vorgangVon, nummernAusText, nummernText, type BriefAngaben, type BriefkopfRoh } from "@/lib/briefkopf-titel";
 const NetzSeite = lazy(() => import("./netz-seite").then((m) => ({ default: m.NetzSeite })));
-const StapelSeite = lazy(() => import("./stapel-seite").then((m) => ({ default: m.StapelSeite })));
+/** B5: alte Parkliste einmal je Start prüfen. Übernommen, aber noch nicht gemeldet: in sessionStorage (übersteht ein Neuladen). */
+const PARKLISTE = { geprueft: false };
+const PARK_OFFEN = "familienakte-parkliste-gemeldet-offen";
+const parkOffen = () => { try { return Number(sessionStorage.getItem(PARK_OFFEN)) || 0; } catch { return 0; } };
+const parkOffenSetzen = (n: number) => { try { if (n) sessionStorage.setItem(PARK_OFFEN, String(n)); else sessionStorage.removeItem(PARK_OFFEN); } catch { /* dann nur diese Seite */ } };
+const KiMehrere = lazy(() => import("./ki-mehrere").then((m) => ({ default: m.KiMehrere })));
+const OrganizerSeite = lazy(() => import("./organizer-seite").then((m) => ({ default: m.OrganizerSeite })));
 const WorkflowPdfSeite = lazy(() => import("./workflow-pdf-seite").then((m) => ({ default: m.WorkflowPdfSeite })));
 import type { WfpdfAblage } from "./workflow-pdf-seite";
 // Einzeldatei: dort gibt es den Klon nicht — „Dokument fotografieren“ behält den Scanner allein.
@@ -294,6 +307,11 @@ function menueMitEigenen(eigene: string[], unterpunkte: Unterpunkte): typeof top
 }
 /** Merker je Gerät: blaue Menüleiste eingeklappt (Plan HS 07.12.2026, S1). */
 const MENUELEISTE_ZU = "familienakte-menueleiste-zu-v1";
+/** B13 (HS2/Klaus 10.12.2026, Vorbild Private Akte): die Bereiche stehen ab 601 px in einer Seitenleiste – ab Werk nur Symbole,
+ *  aufgeklappt mit Text; offen wird je Gerät gemerkt. „menue-zu“ heißt jetzt: nur Symbole. */
+const SEITENLEISTE_AUF = "familienakte-seitenleiste-auf-v1";
+const BEREICH_SYMBOL: Record<string, React.ReactNode> = { termine: <CalendarDays size={18}/>, health: <HeartPulse size={18}/>, family: <Users size={18}/>, home: <Building2 size={18}/>,
+  vehicles: <Car size={18}/>, purchases: <ShoppingBag size={18}/>, documents: <Folder size={18}/>, help: <HelpCircle size={18}/>, eigene: <FolderHeart size={18}/> };
 const topNavigation: Array<{
   id: string; label: string; landing: SectionId;
   // kalender: der Eintrag öffnet „Mein Kalender“ (Fenster über „Fristen und Aufgaben“), kein eigener Bereich.
@@ -363,6 +381,8 @@ const topNavigation: Array<{
       ...(istExpertenModus() ? [{ id: "inventory" as const, label: "Bestand prüfen", detail: "Ausgewählte Test-, PC- oder OneDrive-Ordner kontrolliert analysieren" }] : []),
       { id: "inbox", label: "Eingang", detail: "PDF, Word, Fotos, Scans und E-Mails gemeinsam prüfen" },
       { id: "workflowpdf", label: "Workflow PDF", detail: "Scannen, zuschneiden, Felder setzen, ausfüllen, prüfen, PDF ausgeben" },
+      // B3 (10.12.2026): der Datei-Organizer als Klon in der Akte – Ordner sortieren, Bestätigtes in den Eingang.
+      { id: "organizer", label: "Datei-Organizer", detail: "Ganzen Ordner sortieren, Stapel trennen – Bestätigtes geht in den Eingang" },
       // S3 (07.12.2026): „Stapel scannen“ ist kein eigener Menüpunkt mehr; die Seite bleibt über „Ablegen › Fotografieren › Mehrere Seiten“ erreichbar.
       // Ein Name je Stelle (Pfad-Regel 2): Menü, Pfad und Seitentitel heißen „Anfragen & Antworten“. (S1; beim Zusammenführen mit S3 verloren, wieder eingesetzt)
       { id: "correspondence", label: "Anfragen & Antworten", detail: "Schriftverkehr: Entwürfe, versendete Schreiben und Antworten" },
@@ -390,7 +410,7 @@ const sectionLabels: Record<SectionId, string> = {
   reminders: KALENDER_SEITE_NAME, cockpit: VORGAENGE_NAME,
   memory: "Tagebuch",
   sources: "Unterlagen & Quellen", directory: "Gesamtes Verzeichnis",
-  security: "Tresor & Backup", einstellungen: "Einstellungen", netz: "Netz (Mycel)", workflowpdf: "Workflow PDF", stapel: "Stapel scannen",
+  security: "Tresor & Backup", einstellungen: "Einstellungen", netz: "Netz (Mycel)", workflowpdf: "Workflow PDF", organizer: "Datei-Organizer", stapel: "Stapel scannen",
   help: "Hilfe", systemcheck: "Systemprüfung", changelog: "Was gibt’s Neues?", versions: "Versionshistorie",
 };
 
@@ -643,6 +663,38 @@ function HealthPortalContent() {
   const [kiSortIds, setKiSortIds] = useState<string[] | null>(null);
   // 2.28.115 C2 „Mit KI besser benennen“: erst die KI (Eingänge), dann das Fenster zum Bestätigen (Vorschläge je Dokument)
   const [benennenIds, setBenennenIds] = useState<string[] | null>(null);
+  // B10: mehrere Unterlagen mit KI einordnen (Eingang oder Bibliothek).
+  const [kiMehrere, setKiMehrere] = useState<{ wo: "Eingang" | "Bibliothek"; ids: string[] } | null>(null);
+  const kiMehrereStuecke = (k: { wo: "Eingang" | "Bibliothek"; ids: string[] }): { stuecke: KiStueck[]; ohneText: number } => {
+    const alle: KiStueck[] = k.wo === "Eingang"
+      ? centralIntakeQueue.filter((i) => k.ids.includes(i.id)).map((i) => ({ id: i.id, name: i.file.name, text: (i.analysis?.contentHint || "").trim(), bereich: i.uebergabeVorschlag?.lebensbereich || i.analysis?.plan.lifeArea || "Sonstiges", titel: i.analysis?.title || i.file.name }))
+      : localDocuments.filter((d) => k.ids.includes(d.id)).map((d) => ({ id: d.id, name: d.originalName, text: (d.textAuszug || "").trim(), bereich: eingangBestand?.get(d.id)?.bereich || d.category, titel: dokumentTitel(d) }));
+    const stuecke = alle.filter((x) => x.text.length >= 20);
+    return { stuecke, ohneText: alle.length - stuecke.length };
+  };
+  const kiMehrereUebernehmen = async (wo: "Eingang" | "Bibliothek", liste: KiUebernahme[]): Promise<string> => {
+    if (!liste.length) return "Nichts angehakt – nichts geändert.";
+    if (wo === "Eingang") {
+      const nach = new Map(liste.map((u) => [u.id, u]));
+      await setCentralIntakeQueue((cur) => cur.map((i) => {
+        const u = nach.get(i.id); if (!u) return i;
+        const hinweis = [u.titel ? `Titel: ${u.titel}` : "", u.absender ? `Absender: ${u.absender}` : "", u.frist ? `Frist: ${u.frist.datum.split("-").reverse().join(".")} (${u.frist.was})` : "", i.uebergabeVorschlag?.hinweis || ""].filter(Boolean).join(" · ").slice(0, 1000);
+        return { ...i, uebergabeVorschlag: { ...(i.uebergabeVorschlag || {}), quelle: QUELLE_GROSSE_KI, name: i.file.name, ...(u.bereich ? { lebensbereich: u.bereich } : {}), ...(u.art ? { dokumentart: u.art } : {}), ...(hinweis ? { hinweis } : {}) } };
+      }));
+      return `${liste.length} ${liste.length === 1 ? "Eingang hat" : "Eingänge haben"} jetzt einen Vorschlag „von KI“ – abgelegt wird wie gewohnt nach deinem Prüfen.`;
+    }
+    if (!vaultHandle) throw new Error("Zuerst den Tresor öffnen.");
+    const jeBereich = new Map<string, string[]>();
+    for (const u of liste) if (u.bereich) jeBereich.set(u.bereich, [...(jeBereich.get(u.bereich) || []), u.id]);
+    for (const [bereich, ids] of jeBereich) await dokumenteBereichSetzen(vaultHandle, ids, bereich);
+    const titel = liste.filter((u) => u.titel).map((u) => ({ id: u.id, titel: u.titel! }));
+    if (titel.length) await dokumenteTitelSetzen(vaultHandle, titel);
+    const fristen = liste.filter((u) => u.frist);
+    for (const u of fristen) await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: u.frist!.was, dueAt: u.frist!.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: u.id, relationType: "basiert auf" }] });
+    await refreshLocal(vaultHandle);
+    const b = [...jeBereich.values()].reduce((n, l) => n + l.length, 0);
+    return [b ? `${b}× Bereich` : "", titel.length ? `${titel.length}× Titel` : "", fristen.length ? `${fristen.length} ${fristen.length === 1 ? "Frist" : "Fristen"}` : ""].filter(Boolean).join(", ") + " übernommen ✓";
+  };
   const [benennen, setBenennen] = useState<BenennenVorschlag[] | null>(null);
   const [uploadInitialFile, setUploadInitialFile] = useState<File | null>(null);
   const [uploadSource, setUploadSource] = useState<DocumentIntakeSource>("file-picker");
@@ -709,7 +761,13 @@ function HealthPortalContent() {
   const [wfpdfStart, setWfpdfStart] = useState(0);
   const [wfpdfSitzung, setWfpdfSitzung] = useState<{ quelle: PdfQuelle; zurueck: SectionId; /** Bausitzung G: Rückweg in denselben Vorgang */ zurueckZiel?: string } | null>(null);
   const wfpdfAnfrage = useRef(0);
-  const [stapelNeu, setStapelNeu] = useState<File[] | null>(null);
+  // B5 (10.12.2026): „Mehrere Seiten“ zieht die Blätter gerade und gibt sie dem Datei-Organizer (keine Stapel-Seite mehr).
+  const [organizerDateien, setOrganizerDateien] = useState<File[] | null>(null);
+  const mehrereSeiten = async (files: File[]) => {
+    const fertig = await stapelZuschneiden(files);
+    if (!fertig.length) { setNotice({ kind: "error", text: "Keine Seite ließ sich lesen." }); return; }
+    setOrganizerDateien(fertig); go("organizer");
+  };
   const [, setCheckRecommended] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -809,7 +867,8 @@ function HealthPortalContent() {
       const data = await readLocalVaultData(vaultHandle);
       if (sampleDataPresent(data)) await removeSampleFamily(vaultHandle);
       // P7: Sind eigene Daten da, arbeitet die Demo an einer Kopie davon; sonst Beispielfamilie. Der Demo-Bereich wird vorher geleert.
-      setNotice({ kind: "info", laeuft: true, text: "Demo wird vorbereitet: eigene Daten werden in den getrennten Demo-Bereich kopiert. Das Original bleibt unverändert." });
+      // B7: ein benannter Balken oben statt einer Laufmeldung
+      vorgangMelden({ id: "demo-vorbereiten", name: "Demo vorbereiten", text: "eigene Daten werden in den getrennten Demo-Bereich kopiert" });
       // Eine passende Demo läuft weiter (mit ihren Testimporten); sonst neu: Kopie oder Beispielfamilie.
       if (await demoNochPassend(vaultHandle, demoQuelleLesen(localStorage))) { switchDemo(true); return; }
       await resetDemoStorage();
@@ -817,7 +876,7 @@ function HealthPortalContent() {
       try { localStorage.setItem(DEMO_QUELLE_SCHLUESSEL, JSON.stringify(quelle)); } catch { /* ohne Merker startet die Beispielfamilie */ }
       switchDemo(true);
     } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Der bisherige Beispielbestand konnte nicht sicher bereinigt werden." }); }
-    finally { setSampleBusy(false); }
+    finally { setSampleBusy(false); vorgangEnde("demo-vorbereiten"); }
   };
 
   const oneDriveReachable = !!oneDriveHandle && !!oneDriveSummary;
@@ -921,7 +980,17 @@ function HealthPortalContent() {
     reportActivity({ kind: "info", issue: "eingang-pruefung", text: file ? "1 Unterlage zur Zuordnungsprüfung geöffnet. Es wurde noch nichts gespeichert." : "Dokumenteneingang geöffnet. Bitte eine Datei auswählen; es wurde noch nichts gespeichert." });
   };
   // S3 (07.12.2026): „Unterlage hinzufügen / Neue Unterlage“ öffnet überall denselben Ablegen-Dialog wie der Kopf-Knopf.
-  useEffect(() => { const auf = () => { setStapelNeu(null); go("stapel"); }; window.addEventListener(STAPEL_OEFFNEN, auf); return () => window.removeEventListener(STAPEL_OEFFNEN, auf); }); // eslint-disable-line react-hooks/exhaustive-deps
+  // B5: was noch in der alten Parkliste (Stapel scannen) lag, einmal sichtbar in den Eingang – mit Original-Fotos, wie früher „Einordnen“.
+  // Stand außerhalb der Komponente: beim Start baut sich die Seite einmal neu auf; die Meldung kommt, sobald die Akte bereit ist.
+  const [parkZahl, setParkZahl] = useState(0);
+  useEffect(() => {
+    if (!vaultHandle || demoActive() || PARKLISTE.geprueft) return;
+    PARKLISTE.geprueft = true;
+    void parklisteUebernehmen((dateien, ids) => queueCentralIntakeFiles(dateien, "camera-scan", null, ids)).then((n) => { if (n) parkOffenSetzen(parkOffen() + n); window.dispatchEvent(new Event("familienakte:parkliste")); });
+  }, [vaultHandle]);
+  useEffect(() => { const h = () => setParkZahl((z) => z + 1); window.addEventListener("familienakte:parkliste", h); return () => window.removeEventListener("familienakte:parkliste", h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // „Stapel scannen“ gibt es nicht mehr: ein alter Link (Lesezeichen, Hilfe) landet im Datei-Organizer.
+  useEffect(() => { if (active === "stapel") go("organizer"); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   const openLocalUpload = () => { window.dispatchEvent(new Event(ABLEGEN_OEFFNEN)); };
   // Knopf „Ablegen“ im Kopf (2.28.39): Fotos, Dateien oder ein ganzer Ordner gehen in den Eingang zur Prüfung.
   const ablegenAusKopf = (files: File[], quelle: DocumentIntakeSource, wahl: "foto" | "dateien" | "ordner") => {
@@ -953,9 +1022,9 @@ function HealthPortalContent() {
           const stand = await navigator.storage?.estimate?.().catch(() => null);
           const platz = speicherReicht(stand ?? null, bytes);
           if (!platz.ok) { abbruch = `Zu wenig freier Speicher für ${blockText(bi + 1, bloecke.length, block.length)}: ${mbBlock(platz.frei || 0)} frei, ${mbBlock(platz.noetig)} nötig. Bitte Platz schaffen (Papierkorb leeren, Sicherung auf eine Festplatte) und erneut prüfen.`; break; }
-          if (bloecke.length > 1) { setNotice({ kind: "info", laeuft: true, text: `Eingang: ${blockText(bi + 1, bloecke.length, block.length)} wird gelesen …` }); await arbeitDienst.update(`${blockText(bi + 1, bloecke.length, block.length)}`, bi, bloecke.length); }
+          if (bloecke.length > 1) { await arbeitDienst.update(`${blockText(bi + 1, bloecke.length, block.length)}`, bi, bloecke.length); }
           const analyzedBlock: CentralIntakeAnalysis[] = []; const kennungen = new Map<string, string | null>();
-          for (const item of block) { const file = await eingangDatei(item); kennungen.set(item.id, await pdfHerkunft(file)); analyzedBlock.push(await analyzeCentralIntakeFile({ file, source: item.source, documents: [...localDocuments, ...documents], records: familyRecords, gelesenerText: await textEbene(file) })); }
+          for (const item of block) { vorgangMelden({ id: "eingang-lesen", name: "Eingang lesen", n: bi * BLOCK + analyzedBlock.length, gesamt: placeholders.length, ...(bloecke.length > 1 ? { text: blockText(bi + 1, bloecke.length, block.length) } : {}) }); const file = await eingangDatei(item); kennungen.set(item.id, await pdfHerkunft(file)); analyzedBlock.push(await analyzeCentralIntakeFile({ file, source: item.source, documents: [...localDocuments, ...documents], records: familyRecords, gelesenerText: await textEbene(file) })); }
           const grouped = groupCentralIntakeAnalyses(analyzedBlock);
           grouped.forEach((a) => checksumCounts.set(a.checksum, (checksumCounts.get(a.checksum) || 0) + 1));
           analyzedAll.push(...grouped);
@@ -984,7 +1053,7 @@ function HealthPortalContent() {
     } catch (error) {
       await setCentralIntakeQueue((current) => current.map((item) => item.status === "Analyse läuft" && placeholders.some((candidate) => candidate.id === item.id) ? { ...item, status: "Prüfung erforderlich", error: error instanceof Error ? error.message : "Die Datei konnte nicht automatisch analysiert werden." } : item));
       setNotice({ kind: "error", text: "Mindestens ein Eingang konnte nicht vollständig analysiert werden. Die Originaldateien blieben unverändert." });
-    } finally { setIntakeBusy(false); }
+    } finally { setIntakeBusy(false); vorgangEnde("eingang-lesen"); }
   };
   // Sortierung aus dem Datei-Organizer, die einzeln hereinkommt (Klaus 30.11.2026): nie als Unterlage, sondern als Vorschlag an
   // die passenden Eingänge – an die mitgebrachten und an die schon wartenden, die noch keinen Vorschlag tragen.
@@ -1562,7 +1631,8 @@ function HealthPortalContent() {
       }
       const destination = await festerBackupOrdner(speicher);
       backupLaeuftMerken({ ordner: destination.name, seit: new Date().toISOString() });
-      setNotice({ kind: "info", laeuft: true, text: passwort ? "Sicherung läuft: jede Datei wird verschlüsselt, zurückgelesen und per Prüfsumme bestätigt." : "Sicherung läuft: jede Datei wird kopiert und per Prüfsumme bestätigt." });
+      // B7: EIN benannter Balken „Sicherung“ oben in der Hülle (vorher Laufmeldungen ohne Balken)
+      vorgangMelden({ id: "sicherung", name: "Sicherung", text: passwort ? "jede Datei wird verschlüsselt und geprüft" : "jede Datei wird kopiert und geprüft" });
       // Bsp.-Akten (Klaus 11.11.): nicht mitsichern – die Vorlage steckt in der App.
       // Besteht die Akte nur aus Bsp.-Akten, wird sie normal gesichert – sonst wäre die Sicherung leer.
       const bestand = samplePresent ? await readLocalVaultData(vaultHandle) : null;
@@ -1573,9 +1643,9 @@ function HealthPortalContent() {
       let zuletzt = 0;
       const fortschritt = (f: SicherungsFortschritt) => {
         const jetzt = Date.now(); if (f.phase === "dateien" && f.n && f.n < f.gesamt && jetzt - zuletzt < 400) return; zuletzt = jetzt;
-        setNotice({ kind: "info", laeuft: true, text: f.phase === "schluessel" ? "Sicherung läuft: Schlüssel aus dem Passwort wird erzeugt … bitte die App offen lassen."
-          : f.phase === "register" ? "Sicherung läuft: Register wird geschrieben … gleich fertig."
-          : `Sicherung läuft: Datei ${f.n} von ${f.gesamt} ${passwort ? "verschlüsselt und geprüft" : "kopiert und geprüft"} … bitte die App offen lassen.` });
+        vorgangMelden({ id: "sicherung", name: "Sicherung", ...(f.phase === "dateien" ? { n: f.n, gesamt: f.gesamt } : {}), text: f.phase === "schluessel" ? "Schlüssel aus dem Passwort wird erzeugt – bitte die App offen lassen"
+          : f.phase === "register" ? "Register wird geschrieben – gleich fertig"
+          : `Dateien ${passwort ? "verschlüsselt und geprüft" : "kopiert und geprüft"} – bitte die App offen lassen` });
       };
       const result = await writeFullFamilyBackup({ destination, source: vaultHandle, appVersion: APP_VERSION, passwort, ohne, fortschritt });
       // Frage s: Programm dazu, getrennt von den Daten. Android legt die eigene APK bei, Windows einen Lies-mich mit Download und SHA-256.
@@ -1587,7 +1657,7 @@ function HealthPortalContent() {
       setNotice({ kind: "success", text: `Die vollständige Familienakten-Sicherung „${result.folderName}“ wurde ${passwort ? "verschlüsselt " : ""}mit Register, Verknüpfungen, Tagebuch-Einträge, Medien und Prüfsummen erstellt.${result.ausgelassen ? " Bsp.-Akten nicht mitgesichert." : ""}${programm}${passwort ? "" : " Für die endgültige Bestätigung folgt die Wiederherstellung in einem leeren Testordner."}` });
       if (result.notfall) { setNotfallblatt({ notfall: result.notfall, ordner: result.folderName, erstellt: result.manifest.createdAt }); notfallMerken({ ordner: result.folderName, erstellt: result.manifest.createdAt, bestaetigt: null }); }
     } catch (error) { backupLaeuftMerken(null); if ((error as DOMException)?.name !== "AbortError") setNotice({ kind: "error", text: `Backup nicht erstellt: ${error instanceof Error ? ordnerFehlerText(error) : "unbekannter Fehler."}` }); else setNotice(null); }
-    finally { setVaultBusy(false); }
+    finally { setVaultBusy(false); vorgangEnde("sicherung"); }
   };
   // P6: Sicherung einlesen – Probe ohne Schreiben; leere Akte ganz, volle Akte zusammengeführt (Stufe A).
   const runEinlesenProbe = async () => {
@@ -1597,12 +1667,12 @@ function HealthPortalContent() {
     setVaultBusy(true); setPruefLaeuft("einlesen");
     try {
       const gewaehlt = await chooseExportDestination("Speicher mit dem Backup wählen – es wird nur gelesen");
-      setNotice({ kind: "info", laeuft: true, text: "Sicherung wird geprüft: jede Datei per Prüfsumme …" });
+      vorgangMelden({ id: "backup-pruefen", name: "Backup prüfen", text: "jede Datei per Prüfsumme" });
       const art = await sicherungArt(gewaehlt);
       if (art.verschluesselt) { setPasswortDialog({ gewaehlt, name: art.name, fehler: "", laeuft: false, zweck: "einlesen" }); return; }
       setEinlesen({ gewaehlt, probe: await sicherungProben(gewaehlt, vaultHandle) }); setNotice(null);
     } catch (error) { pruefMerken("einlesen", false, (error as DOMException)?.name === "AbortError" ? "Einlesen abgebrochen – kein Ordner gewählt. Es wurde nichts verändert." : `Einlesen fehlgeschlagen: ${error instanceof Error ? error.message : "Die Sicherung konnte nicht geprüft werden."}`); }
-    finally { setVaultBusy(false); setPruefLaeuft(null); }
+    finally { setVaultBusy(false); setPruefLaeuft(null); vorgangEnde("backup-pruefen"); }
   };
   // Wiederherstellung testen (Gerätetest 02.12.2026): eine Lese-Probe der Sicherung – lesbar oder verschlüsselt, jede Datei
   // per Prüfsumme –, ohne Testordner und ohne etwas zu schreiben. Das Ergebnis bleibt am Knopf stehen.
@@ -1909,9 +1979,10 @@ function HealthPortalContent() {
   const { eigene: eigeneBereicheListe, unterpunkte: alleUnterpunkte } = useEigeneBereiche();
   const menue = useMemo(() => menueMitEigenen(eigeneBereicheListe, alleUnterpunkte), [eigeneBereicheListe, alleUnterpunkte]);
   const [menueDialog, setMenueDialog] = useState<{ bereich: string } | "bereich" | null>(null);
-  const [menueZu, setMenueZu] = useState(() => { try { return localStorage.getItem(MENUELEISTE_ZU) === "1"; } catch { return false; } });
-  const menueZuSetzen = (zu: boolean) => { setMenueZu(zu); setMegaOpen(null); try { if (zu) localStorage.setItem(MENUELEISTE_ZU, "1"); else localStorage.removeItem(MENUELEISTE_ZU); } catch { /* nur für diese Sitzung */ } };
+  const [menueZu, setMenueZu] = useState(() => { try { localStorage.removeItem(MENUELEISTE_ZU); return localStorage.getItem(SEITENLEISTE_AUF) !== "1"; } catch { return true; } });
+  const menueZuSetzen = (zu: boolean) => { setMenueZu(zu); setMegaOpen(null); try { if (zu) localStorage.removeItem(SEITENLEISTE_AUF); else localStorage.setItem(SEITENLEISTE_AUF, "1"); } catch { /* nur für diese Sitzung */ } };
   const go = (id: SectionId, targetId?: string, zusatz?: NavigationsZusatz) => {
+    lernZaehlen("bedienung", `seite.${id}`); // Lernbericht: nur die feste Kennung der Seite, nie Inhalte
     // Plan HS 07.12.2026 (S1, Klaus' Ja): keine Seite „Assistenz“ mehr – der Weg öffnet ✦, mit dem Vorgang, wo es einen gibt.
     if (id === "assistant") { kiMitVorgang(targetId); setMobileOpen(false); setMegaOpen(null); return; }
     // S1 Teil B: „Gesamtes Verzeichnis“ ist in der Dokumentenbibliothek aufgegangen (Regal).
@@ -2171,6 +2242,14 @@ function HealthPortalContent() {
   })();
 
   const demoGesperrt = sampleBusy || vaultBusy || intakeBusy || inventoryBusy || !vaultHandle;
+  useEffect(() => {
+    const n = parkOffen();
+    if (demoGesperrt || !n) return;
+    // Erst nach 3 s gesehen gilt sie als gezeigt: lädt die Seite vorher neu (erster Start, Service Worker), kommt sie wieder.
+    const t = setTimeout(() => parkOffenSetzen(0), 3000);
+    setNotice({ kind: "info", issue: "parkliste", text: `${n} ${n === 1 ? "Blatt" : "Blätter"} aus dem alten „Stapel scannen“ ${n === 1 ? "steht" : "stehen"} jetzt im Eingang. Die Stapel-Seite gibt es nicht mehr – mehrere Seiten gehen jetzt in den Datei-Organizer.` });
+    return () => clearTimeout(t);
+  }, [demoGesperrt, parkZahl]); // eslint-disable-line react-hooks/exhaustive-deps
   const demoZuruecksetzen = async () => {
     // P7: Eine Kopie wird frisch aus der eigenen Akte gezogen (Demo löschen, in der eigenen Akte neu starten).
     if (demoQuelleLesen(localStorage)?.art === "kopie") { if (await askConfirm("Die Demo-Kopie verwerfen und frisch aus deiner Akte kopieren? Deine Akte bleibt unverändert.")) { try { sessionStorage.setItem(DEMO_NEU_MERKER, "1"); } catch { /* dann nur löschen */ } const url = new URL(location.href); url.searchParams.set("demo", "delete"); location.assign(url.href); } return; }
@@ -2190,13 +2269,14 @@ function HealthPortalContent() {
           {demoActive() && <DemoKnopf gesperrt={demoGesperrt} verlassen={() => switchDemo(false)} zuruecksetzen={() => void demoZuruecksetzen()} loeschen={() => void demoLoeschen()} kopie={demoQuelleLesen(localStorage)?.art === "kopie"} uebernehmen={() => { try { sessionStorage.setItem(DEMO_UEBERNAHME_MERKER, "1"); } catch { /* ohne Merker kein Übernehmen */ } switchDemo(false); }}/>}
           <KalenderFragenHost vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={(n) => reportActivity(n)}/>
           <NotizFensterHost vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} onGespeichert={async (text) => { if (vaultHandle) await refreshLocal(vaultHandle); reportActivity({ kind: "success", text }); }} onFehler={(text) => reportActivity({ kind: "error", text })} onKalender={(tag) => go("reminders", undefined, kalenderZiel(tag))} onTagebuch={() => go("memory")}/>
-          <Kopfleiste abWerk={["erinnerung", "kalender", "ablegen", "post", "netz", "schrift", "discovery"]} meldung={(text) => reportActivity({ kind: "info", text })}
+          <Kopfleiste abWerk={["erinnerung", "kalender", "ablegen", "organizer", "post", "netz", "schrift", "discovery"]} meldung={(text) => reportActivity({ kind: "info", text })}
             fest={<><span hidden className="pseudo-verdeckt"><PseudoKnopf/></span><PwaAktualisieren/></>}
             eintraege={[
               { id: "schrift", wort: "Schrift", knoten: <SchriftKnopf/> },
               { id: "post", wort: "Post", knoten: <button type="button" className="icon-button brief-knopf" onClick={() => postfachZeigen(false)} title="Postfach – E-Mails lesen und schreiben" aria-label="Postfach öffnen" data-postfach-knopf><Mail size={18}/><span className="kopf-wort" aria-hidden="true">Post</span></button> },
               { id: "netz", wort: "Netz", knoten: <NetzSchalter/> },
-              { id: "ablegen", wort: "Ablegen", knoten: <AblegenKnopf onDateien={(files, quelle, wahl) => ablegenAusKopf(files, quelle, wahl)} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}/> },
+              { id: "ablegen", wort: "Ablegen", knoten: <AblegenKnopf onDateien={(files, quelle, wahl) => ablegenAusKopf(files, quelle, wahl)} onStapel={(files) => void mehrereSeiten(files)} onOrganizer={() => go("organizer")}/> },
+              { id: "organizer", wort: "Organizer", knoten: <KopfKnopf icon={<FolderInput size={18}/>} wort="Organizer" titel="Dateien hineingeben – ganze Dateien oder Ordner, öffnet den Datei-Organizer" onClick={() => go("organizer")} data-kl-knopf="organizer"/> },
               { id: "erinnerung", wort: "Erinnerung", knoten: <NotizKnopf/> },
               { id: "kalender", wort: "Kalender", knoten: <button type="button" className="icon-button kalender-knopf-schalter" onClick={() => go("reminders", undefined, kalenderZiel())} title="Mein Kalender" aria-label="Mein Kalender" data-mein-kalender-knopf><CalendarDays size={18}/><span className="kopf-wort" aria-hidden="true">Kalender</span></button> },
               { id: "discovery", wort: "Discovery", knoten: <DiscoveryKnopf/> },
@@ -2213,16 +2293,16 @@ function HealthPortalContent() {
             ]}/>
         </div>
         <nav className={`main-navigation ${mobileOpen ? "mobile-open" : ""}${menueZu && !mobileOpen ? " menue-zu" : ""}`} aria-label="Hauptnavigation" data-menueleiste={menueZu ? "zu" : "offen"}>
-          <button className={active === "overview" ? "active" : ""} onClick={() => go("overview")}><Home size={17}/> Startseite</button>
+          <button className={active === "overview" ? "active" : ""} onClick={() => go("overview")} title="Startseite"><span className="nav-symbol"><Home size={18}/></span><span className="nav-text">Startseite</span></button>
           {menue.map((area) => <div className="nav-cluster" key={area.id}>
-            <button className={parentArea?.id === area.id ? "active" : ""} aria-expanded={megaOpen === area.id} onClick={() => setMegaOpen((value) => value === area.id ? null : area.id)}>{area.label}<ChevronDown size={15}/></button>
+            <button className={parentArea?.id === area.id ? "active" : ""} aria-expanded={megaOpen === area.id} title={area.label} onClick={() => setMegaOpen((value) => value === area.id ? null : area.id)}><span className="nav-symbol">{BEREICH_SYMBOL[area.id] || <Folder size={18}/>}</span><span className="nav-text">{area.label}</span><ChevronDown size={15} className="nav-pfeil"/></button>
             {megaOpen === area.id && <div className="mega-menu">
               <div className="mega-intro"><span className="eyebrow">Hauptbereich</span><h2>{area.label}</h2><button className="text-link" onClick={() => go(area.landing, undefined, { bereich: area.id })}>Bereich öffnen <ChevronRight size={17}/></button></div>
               {area.groups.map((group) => <div className="mega-group" key={group.title}><h3>{group.title}</h3>{group.items.map((item) => <button key={`${group.title}-${item.label}`} data-menue-aktion={item.aktion} onClick={() => item.aktion ? (setMenueDialog(item.aktion === "unterpunkt" ? { bereich: item.bereich || "" } : "bereich"), setMobileOpen(false), setMegaOpen(null)) : item.bibliothek ? (navigation.navigate("documents", null, item.bibliothek, { bereich: area.id, detail: item.label }), setMobileOpen(false), setMegaOpen(null)) : item.suche ? (navigation.navigate("documents", null, { area: "", query: item.suche }, { bereich: area.id, detail: item.label }), setMobileOpen(false), setMegaOpen(null)) : go(item.id, undefined, item.kalender ? { ...kalenderZiel(), bereich: area.id } : { bereich: area.id, ziel: item.anker, detail: item.anker ? item.label : undefined })}><strong>{item.label}</strong><small>{item.detail}</small></button>)}</div>)}
             </div>}
           </div>)}
           {/* Plan HS 07.12.2026 (S1, Klaus): blaue Menüleiste einklappbar, ab Werk offen, je Gerät gemerkt; am Handy unverändert. */}
-          <button type="button" className="menue-einklappen" onClick={() => menueZuSetzen(!menueZu)} aria-expanded={!menueZu} title={menueZu ? "Menüleiste zeigen" : "Menüleiste einklappen"} aria-label={menueZu ? "Menüleiste zeigen" : "Menüleiste einklappen"} data-menue-einklappen>{menueZu ? <><Menu size={14}/> Menü <ChevronDown size={14}/></> : <ChevronUp size={16}/>}</button>
+          <button type="button" className="menue-einklappen" onClick={() => menueZuSetzen(!menueZu)} aria-expanded={!menueZu} title={menueZu ? "Seitenleiste aufklappen" : "Seitenleiste einklappen"} aria-label={menueZu ? "Seitenleiste aufklappen" : "Seitenleiste einklappen"} data-menue-einklappen>{menueZu ? <ChevronRight size={18}/> : <ChevronLeft size={18}/>}</button>
           {mobileOpen && <div className="mobile-menu-extra" aria-label="Weitere Aktionen">
             {mobileOpen && typeof document !== "undefined" && document.querySelector<HTMLElement>(".header-actions .familienakte-install:not([hidden])") && !document.documentElement.classList.contains("pwa-installiert") && <button type="button" onClick={() => { setMobileOpen(false); document.querySelector<HTMLElement>(".header-actions .familienakte-install")?.click(); }}><Download size={17}/> App installieren</button>}
             <button type="button" onClick={() => { setMobileOpen(false); seiteDrucken(); }}><Printer size={17}/> Seite drucken</button>
@@ -2230,6 +2310,7 @@ function HealthPortalContent() {
           </div>}
         </nav>
       </header>
+      <HintergrundZeilen/>
       {stapelBereit !== null && !stapelPruefenAuf && <div className="stapel-bereit-leiste" role="status" data-stapel-bereit-leiste><strong>✓ {stapelBereit} {stapelBereit === 1 ? "Brief" : "Briefe"} bereit zum Prüfen</strong>
         <button type="button" className="button primary" onClick={() => window.dispatchEvent(new Event(STAPEL_PRUEFEN_OEFFNEN))} data-stapel-bereit-pruefen>Jetzt prüfen</button></div>}
       <main className="site-main">
@@ -2284,7 +2365,7 @@ function HealthPortalContent() {
           steuerKnopf={vaultHandle ? (id) => { const d = localDocuments.find((x) => x.id === id); return d ? <SteuerKnopf dokument={d} personen={steuerPersonen} onSpeichern={async (m: SteuerMerkmal | null) => { await dokumentSteuerSetzen(vaultHandle, [{ id, steuer: m }]); await refreshLocal(vaultHandle); }}/> : null; } : undefined}
           documents={cockpitDocuments(documents, localDocuments)} records={familyRecords} relations={familyRelations}
           initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query} initialArt={documentLibraryRequest.art} initialPerson={documentLibraryRequest.person}
-          onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onDrucken={druckeDokument} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
+          onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onDrucken={druckeDokument} onKiMehrere={(ids) => setKiMehrere({ wo: "Bibliothek", ids })} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
           fillStates={fillStates} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onOpenDocument={openDocument} onGo={go} onUpload={openLocalUpload} onUnlink={unlinkContext} onChange={changeContextLink}
           mails={mailHerkunft} lokaleIds={new Set(localDocuments.filter((d) => !d.aussortiert).map((d) => d.id))} aussortiert={localDocuments.filter((d) => d.aussortiert)}
           bereichsWahl={[...new Set([...categories, ...localDocuments.map((d) => d.category)])].sort((a, b) => a.localeCompare(b, "de"))}
@@ -2327,10 +2408,10 @@ function HealthPortalContent() {
             } catch (error) { setNotice({ kind: "error", text: error instanceof Error ? error.message : "Die Arbeitsdateien konnten nicht geladen werden." }); }
           }}
           queue={centralIntakeQueue} storageReady={!!vaultHandle} oneDriveConnected={!!oneDriveHandle} inboxFolderName={inboxFolderName} busy={intakeBusy} checkedAt={intakeCheckedAt}
-          onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onStapel={(files) => { setStapelNeu(files); go("stapel"); }}
+          onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onOrganizer={() => go("organizer")}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
-          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
-          onStapelPruefen={() => { setStapelFortsetzen(null); setStapelPruefenAuf(true); }} onStapelZurueck={(id) => void stapelZurueckholen(id)}
+          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiMehrere={(ids) => setKiMehrere({ wo: "Eingang", ids })} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
+          onStapelZurueck={(id) => void stapelZurueckholen(id)}
           angefangen={angefangen.map((a) => ({ id: a.id, ...standZeile(a) }))} onWeitermachen={(id) => void stapelWeiter(id)} onVerwerfen={(id) => void standVergessen(id)}
           onGo={(id, targetId) => go(id, targetId)}
         /></Suspense>{stapelPruefenAuf && <Suspense fallback={null}><StapelPruefen key={stapelFortsetzen?.id || "neu"} fortsetzen={stapelFortsetzen} queue={centralIntakeQueue} records={familyRecords} bereit={!!vaultHandle} profil={maskeProfil}
@@ -2339,6 +2420,7 @@ function HealthPortalContent() {
           textVon={stapelText} einreihen={stapelEinreihen}
           ablegen={async (ids, vorgaben, fortschritt) => { const r = await sammelAblegen(ids, [], fortschritt, undefined, vorgaben); return { docIds: r.docIds, fehler: r.fehler }; }}
           fristen={stapelTermine}
+          fristAnlegen={async (docId, f) => { if (!vaultHandle) return; await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: f.was, dueAt: f.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: docId, relationType: "basiert auf" }] }); await refreshLocal(vaultHandle); }}
           onDokument={(docId) => { setStapelPruefenAuf(false); go("documents", docId); }} onFristen={() => { setStapelPruefenAuf(false); go("reminders"); }}
           onClose={() => { setStapelPruefenAuf(false); setStapelFortsetzen(null); }}/></Suspense>}{benennenIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint }))}
@@ -2366,13 +2448,9 @@ function HealthPortalContent() {
           onVorschlaege={(v) => { void setCentralIntakeQueue((current) => current.map((item) => v.has(item.id) ? { ...item, uebergabeVorschlag: v.get(item.id), uebergabeHinweis: "Vorschlag von KI – im Prüf-Fenster ansehen und bestätigen." } : item)); setNotice({ kind: "success", text: `${v.size} Vorschläge von KI stehen an den Eingängen. Öffnen (✎) und bestätigen.` }); }}/></Suspense>}<EmailWegeKarte aktiv={!!vaultHandle} onNotice={setNotice} onDateien={(files) => queueCentralIntakeFiles(files, "file-picker")} onSchreiben={() => go("assistant")}/><CloudOrdnerKarte aktiv={Boolean(vaultHandle)} dokumente={localDocuments} hereinholen={cloudHereinholen} busy={vaultBusy} onNotice={setNotice} onEingang={() => document.querySelector("[data-central-intake], .inbox")?.scrollIntoView({ behavior: "smooth" })}/>{/* Gerätetest 2.28.106 Fund 11 (Klaus 08.12.): „Übernommene Unterlagen“, „Lokale Unterlagen“, „Online-Altbestand“ und „Sicherer Ablauf“ sind weg –
             was übernommen ist, steht in der Bibliothek; einen Online-Speicher gibt es nicht mehr. Statt dessen eine Zeile dorthin. */}
           <p className="eingang-zur-bibliothek" data-eingang-bibliothek><button type="button" className="text-link" onClick={() => openDocumentLibrary()}><Archive size={16}/> <span><strong data-eingang-bibliothek-zahl>{cockpitDocuments(documents, localDocuments).length}</strong> Unterlage{cockpitDocuments(documents, localDocuments).length === 1 ? "" : "n"} in der Akte – zur Bibliothek</span> <ChevronRight size={16}/></button></p></>} 
-        {!query && active === "stapel" && <Suspense fallback={null}><StapelSeite neu={stapelNeu} onNeuGenommen={() => setStapelNeu(null)} onWorkflowPdf={dateiInWorkflowPdf} onEinordnen={async (dateien, ids) => {
-          // Prüfbericht M5: der Zusatz „(Ecken prüfen)“ ist ein Arbeitsstand im Stapel, kein Name; danach zum Eingang.
-          const ohneZusatz = dateien.map((d) => /\s*\(Ecken prüfen\)/.test(d.name) ? new File([d], d.name.replace(/\s*\(Ecken prüfen\)/, ""), { type: d.type, lastModified: d.lastModified }) : d);
-          const ok = await queueCentralIntakeFiles(ohneZusatz, "camera-scan", null, ids);
-          if (ok) { go("inbox"); setNotice({ kind: "info", issue: "eingang-stapel", text: `${dateien.length} Unterlage${dateien.length === 1 ? " steht" : "n stehen"} jetzt oben in „Eingänge prüfen“. Es wurde noch nichts gespeichert.` }); }
-          return ok;
-        }} kopf={<PageTitle icon={<Upload/>} title="Stapel scannen" text="Viele Fotos oder Scans auf einmal: Workflow PDF findet je Bild das Blatt und zieht es gerade. Wo sich die Verfahren nicht einig sind, bleibt das ganze Foto stehen („Ecken prüfen“). Erst „Einordnen“ gibt die Unterlagen an den Eingang."/>}/></Suspense>}
+        {!query && active === "organizer" && demoActive() && <p>Der Datei-Organizer hat einen eigenen Speicher. Bitte die Demo verlassen, um ihn zu verwenden.</p>}
+        {!query && active === "organizer" && !demoActive() && <Suspense fallback={null}><OrganizerSeite dateien={organizerDateien} onDateienGenommen={() => setOrganizerDateien(null)} onZurueck={() => go("overview")}
+          onUebergabe={async ({ dateien, index }) => { if (!vaultHandle) { setNotice({ kind: "error", text: "Zuerst den Tresor öffnen – dann übergeben." }); return false; } const mitOriginal = await begleitAnhaengen(dateien); const ok = await queueCentralIntakeFiles(index ? [...mitOriginal, index] : mitOriginal, "file-picker"); if (ok) setNotice({ kind: "success", text: `${dateien.length} ${dateien.length === 1 ? "Datei" : "Dateien"} aus dem Datei-Organizer im Eingang.` }); return ok; }}/></Suspense>}
         {!query && active === "workflowpdf" && demoActive() && <p>Workflow PDF hat eine eigene Bibliothek. Bitte die Demo verlassen, um sie zu verwenden.</p>}
         {!query && active === "workflowpdf" && !demoActive() && <Suspense fallback={null}><WorkflowPdfSeite key={wfpdfStart} scan={wfpdfScan} oeffnen={wfpdfOeffnen} bindung={wfpdfSitzung?.quelle} onZurueck={() => { const sitzung = wfpdfSitzung; setWfpdfSitzung(null); setWfpdfOeffnen(null); if (sitzung) go(sitzung.zurueck, sitzung.zurueckZiel || sitzung.quelle.dokumentId); }} onAblegen={ausWorkflowPdf} onGeoeffnet={() => { setWfpdfOeffnen(null); setWfpdfScan(false); }} kopf={<PageTitle icon={<FileText/>} title="Workflow PDF" extra={scanRueckweg && !wfpdfSitzung ? <button type="button" className="button secondary compact-button" onClick={() => go(scanRueckweg)} data-scan-zurueck><ArrowLeft size={15}/> Zurück: {scanRueckweg === "overview" ? "Startseite" : sectionLabels[scanRueckweg] || "Eingang"}</button> : undefined} text={scanRueckweg && !wfpdfSitzung ? "Dokument fotografieren: Seiten aufnehmen und „PDF erstellen“ tippen – danach öffnet sich die Prüfung für die Akte. Zurück führt ohne Scan an die Stelle, von der du kamst." : wfpdfSitzung ? "PDF bearbeiten und an dieselbe Stelle in der Akte zurückspeichern. Keine dauerhafte Zweitablage im PDF-Raum." : "Das ganze Werkzeug von Workflow PDF in der Familienakte: scannen, zuschneiden, Felder erkennen und setzen, ausfüllen, Prüfbericht, PDF ausgeben. Eigene Bibliothek, getrennt von der Workflow-PDF-App; nichts geht ins Netz, bis du es selbst wählst."}/>}/></Suspense>}
         {!query && active === "netz" && <Suspense fallback={null}><NetzSeite vaultHandle={vaultHandle} kopf={<PageTitle icon={<Network/>} title="Netz (Mycel)" text="Zeigt dieses Gerät auf Wunsch mit einer Visitenkarte im offenen Netz der SBKIM-Apps. Es gleicht keine Daten zwischen deinen Geräten ab. Beim Öffnen der Akte geht nichts ins Netz."/>}/></Suspense>}
@@ -2572,6 +2650,7 @@ function HealthPortalContent() {
           return "mailapp";
         }}
         readDocument={(id) => vaultHandle ? readLocalDocumentFile(vaultHandle, id) : Promise.reject(new Error("Kein Tresor geöffnet."))} onSaveAnswer={(file) => window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files: [file] } }))} onClose={() => setEditOpen(false)} onNotice={setNotice} onStateChange={(state) => setActionState("chatgpt", state)}/>}
+      {kiMehrere && <Suspense fallback={null}><KiMehrere wo={kiMehrere.wo} ki={akteKi(maskeProfil)} bereiche={[...FAWOGA_LIFE_AREAS, ...buildStoredPersonalLifeAreas(localDocuments).map((b) => b.name)]} {...kiMehrereStuecke(kiMehrere)} onUebernehmen={(l) => kiMehrereUebernehmen(kiMehrere.wo, l)} onClose={() => setKiMehrere(null)}/></Suspense>}
       {postfachLesen && !postfachEntwurf && <PostfachRahmen oeffne={postfachMail} onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => { setPostfachLesen(false); setPostfachMail(null); }}/>}
       {postfachEntwurf && <PostfachRahmen entwurf={postfachEntwurf} onDateien={async (files) => { window.dispatchEvent(new CustomEvent("familienakte:dateien", { detail: { files } })); return true; }} onClose={() => setPostfachEntwurf(null)}/>}
       <Seitenleiste seite={active} zurStartseite={() => go("overview")} zurAuswahl={() => go("directory")} zurHilfe={() => go("help")} zurueck={() => { window.familienakteZurueck?.(); }} kannZurueck={navigation.canBack}/>
@@ -3453,7 +3532,7 @@ function InventoryCenter({ vaultReady, vaultHandle, sourceHandle, sourceName, ar
       {testRegisterSaved && <div className="test-register-success" role="status"><CheckCircle2/><span>{testRegisterSaved}</span></div>}
     </section>}
     {!vaultReady && <section className="info-note"><span>Info</span><p>Bitte zuerst den führenden lokalen Familienakten-Tresor verbinden. Analyseergebnisse werden nur im bestehenden Register gespeichert.</p><button className="text-link" onClick={() => onGo("security")}>Tresor & Backup öffnen</button></section>}
-    {progress && (busy || progress.phase === "pausiert") && <section className="card inventory-progress" aria-live="polite"><RefreshCw className={busy ? "spin" : ""}/><div><strong>{progress.currentName}</strong><p>{progress.processed} von {progress.discovered} Dateien geprüft{progress.skippedUnchanged ? ` · ${progress.skippedUnchanged} unverändert wiedererkannt` : ""}</p><progress value={progress.processed} max={Math.max(1, progress.discovered)}/></div></section>}
+    {progress && (busy || progress.phase === "pausiert") && <section className="card inventory-progress" aria-live="polite"><Fortschritt name={progress.phase === "pausiert" ? "Bestand prüfen (angehalten)" : "Bestand prüfen"} n={progress.processed} gesamt={Math.max(1, progress.discovered)} text={`${progress.currentName}${progress.skippedUnchanged ? ` · ${progress.skippedUnchanged} unverändert` : ""}`}/></section>}
     {!!items.length && <>
       <section className="inventory-summary" aria-label="Ergebnis der Bestandsanalyse">
         <button className={group === "all" ? "active" : ""} aria-pressed={group === "all"} onClick={() => openGroup("all")}><strong>{summary.total}</strong><span>Dateien analysiert</span></button>
@@ -3544,6 +3623,7 @@ function HelpCenter({ onGo, onSearch, demo, datentresor, herkunft, letzteSicheru
     { id: "email", titel: "E-Mail in die Familienakte", el: <EmailHilfe onEingang={() => onGo("inbox")} onSchreiben={() => onGo("assistant")}/> },
     { id: "pro-verbund", titel: "Pro-App-Verbund (Vorschau)", el: <ProVerbundHilfe/> },
     { id: "discovery", titel: "Discovery", el: <DiscoveryHilfe/> },
+    { id: "app-verbessern", titel: "App verbessern", el: <LernberichtKarte fassung={APP_FASSUNG}/> },
     ...NEUE_HILFE_THEMEN.map((t) => ({ id: t.id, titel: t.titel, el: <HilfeThemaEintrag thema={t} vorschau={VORSCHAU_NEU[t.id] ? vs(...VORSCHAU_NEU[t.id]!) : undefined}/> })),
     { id: "benutzerabnahme", titel: "Praktische Benutzerabnahme (für Prüfer)", el: <BenutzerabnahmeHilfe ergebnisse={abnahmeErgebnisse()} zurAbnahme={(id) => { const t0 = performance.now(); onGo("systemcheck", undefined, { ziel: () => (id ? zurStelle(`[data-user-test="${id}"]`, { sofort: true }) : false) || ((!id || performance.now() - t0 > 1500) && zurStelle("#benutzerabnahme", { sofort: true })) }); }}/> },
     { id: "kartenhilfe", titel: "Hilfe zu Karten und Funktionen", el: <details data-kartenhilfe><summary><CircleHelp/> Hilfe zu Karten und Funktionen</summary><div>{Object.entries(UI_HELP).map(([title, text]) => { const ziel = UI_HELP_ZIEL[title]; return <details key={title} data-kartenhilfe-eintrag={title}><summary>{title}</summary><p>{text}</p>{ziel && <button type="button" className="hilfe-sprung" data-kartenhilfe-ziel={ziel} onClick={() => onGo(ziel, undefined, { ziel: () => zurKarte(title, { sofort: true }) })}>{sectionLabels[ziel]} › {title} <span aria-hidden="true">›</span></button>}</details>; })}</div></details> },
@@ -4302,7 +4382,7 @@ function SystemCheck({ documents, localDocuments, vaultHandle, onCompleted }: {
         <span className="badge success">Schutzregeln aktiv</span>
       </article>
     </section>
-    {repairProgress && <section className="card repair-progress" aria-live="polite"><div><RefreshCw className="spin" size={22}/><span><strong>Reparaturdurchlauf {repairProgress.attempt}</strong><small>Aktueller Bereich: {repairProgress.area}</small></span><b>{repairProgress.percent}%</b></div><progress max="100" value={repairProgress.percent}>{repairProgress.percent}%</progress></section>}
+    {repairProgress && <section className="card repair-progress" aria-live="polite"><Fortschritt name={`Reparaturdurchlauf ${repairProgress.attempt}`} n={repairProgress.percent} gesamt={100} text={`Bereich: ${repairProgress.area}`}/></section>}
     {runError && <section className="card check-error"><strong>Systemprüfung nicht abgeschlossen</strong><p>{runError}</p><p>Persönliche Unterlagen und Nutzerdaten wurden nicht verändert.</p></section>}
     {report && <>
       <section className="system-check-result-grid">
@@ -4522,6 +4602,9 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
   return <FileText aria-hidden="true"/>;
 }
 
+/** Beschreibung der Karte ohne das, was schon oben steht (Bereich, Art). */
+const beschreibungOhneDoppel = (t: string) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim())).join(" · ");
+
 function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
   /** S12: kam aus einer Mail (Private Brain Pro) – Satz und „Mail öffnen ›“. */
@@ -4541,6 +4624,9 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
   onReference: (reference: DocumentLibraryReference) => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [laeuft, setLaeuft] = useState<string | null>(null);
+  const [uebergabeOffen, setUebergabeOffen] = useState(false);
+  const einmal = (id: string, f: () => Promise<void>) => { setLaeuft(id); void f().finally(() => setLaeuft(null)); };
   return <article className={`library-document-card ${item.sensitive ? "sensitive" : ""}`}><BspEcke id={item.id}/>
     <button className="library-preview" onClick={onOpen} aria-label={`${item.title} öffnen`}>
       {item.previewUrl && !imageFailed ? <img src={item.previewUrl} alt="" onError={() => setImageFailed(true)}/> : <DocumentLibraryAreaIcon area={item.area}/>}
@@ -4549,16 +4635,22 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
     <div className="library-document-copy">
       <div className="library-document-kicker"><button onClick={onArea}>{item.area}</button><button onClick={onType}>{item.documentType}</button></div>
       <button className="library-document-title" onClick={onOpen}>{item.title}</button>
-      {item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname>Datei: {item.source.dateiname}</small>}
-      <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button></div>
-      <p>{item.description}</p>
+      {/* Klaus 10.12. („Handy: kein Leerraum, nichts doppelt“): Datum, Stand und Dateiname in EINER Zeile; Bereich/Art nicht noch einmal im Text */}
+      <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button>{item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname title={item.source.dateiname}>{item.source.dateiname}</small>}</div>
+      {beschreibungOhneDoppel(item.description) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description)}</p>}
       {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
-      {onPro && <ProDokumentKnopf onUebernehmen={onPro}/>}
-      {onTeilen && !item.protectedHealth && <TeilenKnopf onTeilen={onTeilen}/>}
-      {onDrucken && !item.protectedHealth && <DruckKnopf onDrucken={onDrucken}/>}
-      {onUebergabe && !item.sensitive && <ProUebergabeKnopf onSenden={onUebergabe}/>}
-      {fill && (fill.marke || fill.fuellbar) && <div className="af-karte" data-af-karte>{fill.fuellbar && onWfpdf && !item.sensitive && <button type="button" className="button secondary compact-button" onClick={onWfpdf} data-wfpdf-oeffnen><FileText size={15}/> In Workflow PDF öffnen</button>}{fill.marke && <span className={`badge af-marke af-marke-${fill.stand}`} data-af-marke>{fill.marke}</span>}{fill.fuellbar && onFill && <button type="button" className="button secondary compact-button" onClick={onFill} data-af-oeffnen><PenLine size={15}/> Ausfüllen</button>}</div>}
+      {/* Knopfmaß-Zusatz „Handy“ (Klaus 10.12.2026, Vorbild Bibliothekszeile): EINE Aktionszeile – am Handy Teilen/Drucken als Symbol,
+          In Pro-Tresor übernehmen / An Pro-App / In Workflow PDF / Ausfüllen im Menü „⋯ Mehr“; ab 601 px Symbol + Text. */}
+      <AktionsLeiste className="library-aktionen" aktionen={[
+        ...(onTeilen && !item.protectedHealth ? [{ id: "teilen", text: laeuft === "teilen" ? "Teilen …" : "Teilen", symbol: <Share2 size={16} aria-hidden="true"/>, art: "symbol" as const, disabled: !!laeuft, onClick: () => einmal("teilen", onTeilen), data: { "data-dokument-teilen": "" } }] : []),
+        ...(onDrucken && !item.protectedHealth ? [{ id: "drucken", text: laeuft === "drucken" ? "Wird geöffnet …" : "Drucken", symbol: <Printer size={16} aria-hidden="true"/>, art: "symbol" as const, disabled: !!laeuft, onClick: () => einmal("drucken", onDrucken), data: { "data-dokument-drucken": "" } }] : []),
+        ...(fill?.fuellbar && onWfpdf && !item.sensitive ? [{ id: "wfpdf", text: "In Workflow PDF öffnen", symbol: <FileText size={16} aria-hidden="true"/>, art: "mehr" as const, onClick: onWfpdf, data: { "data-wfpdf-oeffnen": "" } }] : []),
+        ...(fill?.fuellbar && onFill ? [{ id: "ausfuellen", text: "Ausfüllen", symbol: <PenLine size={16} aria-hidden="true"/>, art: "mehr" as const, onClick: onFill, data: { "data-af-oeffnen": "" } }] : []),
+        ...(onPro ? [{ id: "pro", text: laeuft === "pro" ? "Original wird geprüft abgelegt …" : "In Pro-Tresor übernehmen", art: "mehr" as const, disabled: !!laeuft, onClick: () => einmal("pro", onPro), data: { "data-pro-uebernehmen": "" } }] : []),
+        ...(onUebergabe && !item.sensitive ? [{ id: "uebergabe", text: "An Pro-App geben …", art: "mehr" as const, onClick: () => setUebergabeOffen(true), data: { "data-pro-weitergeben-start": "" } }] : []),
+      ]} zusatz={fill?.marke ? <span className={`badge af-marke af-marke-${fill.stand}`} data-af-marke>{fill.marke}</span> : undefined}/>
+      {uebergabeOffen && onUebergabe && <ProUebergabeKnopf onSenden={onUebergabe} startOffen onZu={() => setUebergabeOffen(false)}/>}
       {item.references.length > 0 && <div className="library-reference-list" aria-label="Verknüpfte Datensätze">{item.references.slice(0, 4).map((reference) => <button key={`${reference.type}-${reference.id}`} onClick={() => onReference(reference)}><span>{recordTypeDefinitions[reference.type].label}</span><strong>{reference.label}</strong></button>)}</div>}
     </div>
     <button className="library-card-open" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight/></button>
@@ -4570,17 +4662,7 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
   return <p className="queue-herkunft" data-dokument-herkunft={id}>{herkunftSatz(mail)}{mail.betreff ? ` · „${mail.betreff}“` : ""}{rueckwegMoeglich(mail) && postfachDa() && <> · <button type="button" className="text-link" onClick={() => mailOeffnen(mail)} data-dokument-mail-oeffnen={id}>Mail öffnen ›</button></>}</p>;
 }
 
-/** S3: „Drucken“ an der Unterlage – öffnet den Druckdialog des Systems; gedruckt wird erst dort nach deiner Bestätigung. */
-function DruckKnopf({ onDrucken }: { onDrucken: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return <button type="button" className="button secondary compact-button" disabled={busy} data-dokument-drucken onClick={() => { setBusy(true); void onDrucken().finally(() => setBusy(false)); }}><Printer size={15}/> {busy ? "Wird geöffnet …" : "Drucken"}</button>;
-}
 
-/** Stufe H: „Teilen“ an der Unterlage – gibt die Datei an eine andere App (Android-Teilen-Fenster, Web Share, sonst Download). */
-function TeilenKnopf({ onTeilen }: { onTeilen: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return <button type="button" className="button secondary compact-button" disabled={busy} data-dokument-teilen onClick={() => { setBusy(true); void onTeilen().finally(() => setBusy(false)); }}><Share2 size={15}/> {busy ? "Teilen …" : "Teilen"}</button>;
-}
 
 /** Kompakte Zeile der Bibliothek (2.28.39, Punkt 7): Datum · Titel · Bereich; Karten bleiben wählbar. */
 function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer }: { item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
@@ -4625,7 +4707,7 @@ const SUCHE_HILFE = {
 /** Zeilen je aufgeklapptem Bereich; mehr über „Alle n ansehen ›“. */
 const BEREICH_ZEILEN = 20;
 
-function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onKi, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
+function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
   mails?: Map<string, MailHerkunft>;
   navigation: PortalNavigation;
   /** Plan HS 07.12.2026 (S1 Teil B): Filter aus Unterpunkt und Menü. */
@@ -4648,6 +4730,8 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   onDrucken?: (id: string) => Promise<void>;
   /** „An KI“: Unterlagen ins Pseudo-Fenster (nur Dokumente im eigenen Tresor). */
   onKi?: (ids: string[]) => void;
+  /** B10: mehrere Dokumente mit KI einordnen. */
+  onKiMehrere?: (ids: string[]) => void;
   proKandidaten?: Set<string>;
   records: FamilyRecordUnion[];
   relations: FamilyRelation[];
@@ -4725,6 +4809,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     aktionen={[
       { key: "bereich", label: "Bereich ändern", disabled: sammelLaeuft, onClick: () => { setSammelForm("bereich"); setSammelWert(""); setSammelMeldung(null); } },
       { key: "person", label: "Person zuordnen", disabled: sammelLaeuft || !personen.length, title: personen.length ? undefined : "Noch keine Person angelegt", onClick: () => { setSammelForm("person"); setSammelWert(""); setSammelMeldung(null); } },
+      ...(onKiMehrere ? [{ key: "kimehr", label: `✦ Mit KI bearbeiten (${gewaehlt.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(gewaehlt) }] : []),
       ...(onKi ? [{ key: "ki", label: "An KI", title: "Die gewählten Unterlagen pseudonymisiert ins Pseudo-Fenster", onClick: () => onKi(gewaehlt) }] : []),
       { key: "aussortieren", label: "Aus der Akte nehmen", gefahr: true, disabled: sammelLaeuft, onClick: () => void aussortieren() },
     ]}>
@@ -4761,7 +4846,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Kalender und Vorgänge."/>
     <section className="library-toolbar card library-such-kasten" data-bibliothek-suche>
-      <div className="library-such-oben"><div className="library-suche-block"><div className="library-such-titel"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><InfoPopover label="Dokumente durchsuchen erklären" text={SUCHE_HILFE.dokumente}/></div><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => setQuery(value)} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()} data-bibliothek-alle><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></div>
+      <div className="library-such-oben"><div className="library-suche-block"><div className="library-such-titel"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><InfoPopover label="Dokumente durchsuchen erklären" text={SUCHE_HILFE.dokumente}/></div><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => setQuery(value)} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" kurz={["Titel, Person, Aktenzeichen …", "Suchen …"]} ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()} data-bibliothek-alle><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></div>
       <div className="library-such-leiste"><label className="library-sortierung"><span>Sortierung</span><select value={sort} onChange={(event) => setSort(event.target.value as DocumentLibrarySort)} data-bibliothek-sortierung><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="title">Titel A–Z</option><option value="area">Bereich</option><option value="updated">Zuletzt bearbeitet</option><option value="year">Nach Jahr</option></select></label>
         <button type="button" className="library-filter-knopf" aria-expanded={filterAuf} onClick={() => setFilterAuf(!filterAuf)} data-bibliothek-filter-knopf>Filter {filterAuf ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</button>{filterAnzahl > 0 && <small className="library-filter-zahl">{filterAnzahl} Filter aktiv</small>}</div>
       {filterAuf && <div className="library-filter-grid" data-bibliothek-filter><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Jahr</span><select value={jahr} onChange={(event) => setJahr(event.target.value)} data-bibliothek-jahr><option value="">Alle Jahre</option>{jahr && !jahre.includes(jahr) && <option value={jahr}>{jahr}</option>}{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label></div>}
@@ -4848,7 +4933,7 @@ function SecurityCenter({ aktenHandle, onDokumente, onProChange, proDestination 
   // unter „Mehr Möglichkeiten“; Bedeutungssuche, Spracherkennung, Maske und Pro-Apps stehen unter „Einstellungen“. Keine Funktion fällt weg.
   const mehr = <>
     <section className="security-grid security-grid-two security-action-grid">
-      <article className="card security-action-card" data-hilfe-ziel="vollsicherung"><div className="security-card-heading"><h2>Zurückholen und testen</h2><InfoPopover label="Backup erklären" text="Erstellt nach deinem ausdrücklichen Befehl ein Backup von Register, Datensätzen, Verknüpfungen, Tagebuch-Einträge, Medien, Aufgaben, Fristen und freigegebenen Originaldateien im festen Ordner „Familienakte_Backup“ auf dem gewählten Speicher (am besten ein anderer Datenträger) – verschlüsselt mit Passwort und Notfallblatt (empfohlen) oder lesbar. Zwei Wege zurück: „Wiederherstellung testen“ ist nur eine Probe in einen leeren Testordner und holt nichts in die Akte. „Sicherung einlesen“ holt eine Sicherung zurück: in eine leere Akte ganz, in eine benutzte Akte zusammengeführt – Neues kommt dazu, bei Unterschieden wählst du, gelöscht wird nichts."/></div><div className="button-row"><button className="button primary" disabled={!supported || !ordnerWahl || busy || (!oneDriveConnected && !localConnected)} onClick={onFullBackup}><Usb size={17}/> Einzelnes Backup erstellen</button><button className="button primary" disabled={!supported || !ordnerWahl || busy} onClick={onRestoreTest}><ClipboardCheck size={17}/> Wiederherstellung testen</button><button className="button secondary" data-sicherung-einlesen-knopf disabled={!supported || !ordnerWahl || busy} onClick={onEinlesen}><Download size={17}/> Sicherung einlesen</button></div>{ordnerWahl && <p className="fine-print ui-heading-help" data-sicherungsziel>{sicherungsziel ? <>Backups gehen nach <strong>„{zielAnzeige(sicherungsziel)}“</strong>. </> : <>Beim ersten Backup wählst du nur den Speicher. </>}<button type="button" className="text-button" disabled={busy} onClick={onSicherungszielWechseln} data-sicherungsziel-wechseln>{sicherungsziel ? "Anderen Speicher wählen" : "Speicher jetzt wählen"}</button><InfoPopover label="Speicher für das Backup erklären" text={SPEICHER_HINWEIS}/></p>}<ol className="sicherung-schritte" data-sicherung-schritte><li><strong>1.</strong> Backup erstellen</li><li aria-hidden="true">→</li><li><strong>2.</strong> Wiederherstellung testen</li><li aria-hidden="true">→</li><li><strong>3.</strong> Nur im Notfall: Sicherung einlesen</li></ol>{notfallStand && (notfallStand.bestaetigt ? <p className="fine-print" data-notfall-stand="ok">Notfallblatt zur Sicherung vom {new Date(notfallStand.erstellt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}: bestätigt am {new Date(notfallStand.bestaetigt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}.</p> : <p className="sync-message warning" data-notfall-stand="offen">Das Notfallblatt zur Sicherung vom {new Date(notfallStand.erstellt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })} wurde nicht bestätigt. Der Schlüssel wird nur einmal gezeigt – bitte eine neue verschlüsselte Sicherung erstellen und das Notfallblatt drucken oder speichern.</p>)}<PruefMeldung art="test" ergebnis={pruef.test} laeuft={pruefLaeuft === "test"} onSchliessen={() => onPruefSchliessen("test")}/><PruefMeldung art="einlesen" ergebnis={pruef.einlesen} laeuft={pruefLaeuft === "einlesen"} onSchliessen={() => onPruefSchliessen("einlesen")}/><SicherungErinnerung letzte={letzteSicherung} hatDaten={hatDaten} onSichern={onFullBackup} kompakt/>{letzteSicherung && <p className="fine-print" data-letzte-sicherung>Letzte Backup: {new Date(letzteSicherung).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}.</p>}{ordnerWahl ? <p className="fine-print ui-heading-help" data-zwei-wege>Testen prüft nur, Einlesen holt zurück. <InfoPopover label="Testen und Einlesen erklären" text={"Zwei Knöpfe, zwei Aufgaben\n• „Wiederherstellung testen“ prüft die Sicherung in einem leeren Testordner und holt nichts in die Akte.\n• „Sicherung einlesen“ holt die Akte zurück oder führt sie mit deiner zusammen."}/></p> : <p className="sync-message warning" data-sicherung-nicht-hier>Hier nicht möglich: Die Web-App kann auf diesem Gerät keinen Ordner wählen. Sichern, Testen und Einlesen gehen in der Pro-App (Android, Windows) oder am PC in Chrome oder Edge.</p>}</article>
+      <article className="card security-action-card" data-hilfe-ziel="vollsicherung"><div className="security-card-heading"><h2>Zurückholen und testen</h2><InfoPopover label="Backup erklären" text="Erstellt nach deinem ausdrücklichen Befehl ein Backup von Register, Datensätzen, Verknüpfungen, Tagebuch-Einträge, Medien, Aufgaben, Fristen und freigegebenen Originaldateien im festen Ordner „Familienakte_Backup“ auf dem gewählten Speicher (am besten ein anderer Datenträger) – verschlüsselt mit Passwort und Notfallblatt (empfohlen) oder lesbar. Zwei Wege zurück: „Wiederherstellung testen“ ist nur eine Probe in einen leeren Testordner und holt nichts in die Akte. „Sicherung einlesen“ holt eine Sicherung zurück: in eine leere Akte ganz, in eine benutzte Akte zusammengeführt – Neues kommt dazu, bei Unterschieden wählst du, gelöscht wird nichts."/></div><div className="button-row"><button className="button primary" disabled={!supported || !ordnerWahl || busy || (!oneDriveConnected && !localConnected)} onClick={onFullBackup} title="Einzelnes Backup erstellen"><Usb size={17}/> <span className="knopf-lang">Einzelnes Backup erstellen</span><span className="knopf-kurz">Backup erstellen</span></button><button className="button primary" disabled={!supported || !ordnerWahl || busy} onClick={onRestoreTest} title="Wiederherstellung testen"><ClipboardCheck size={17}/> <span className="knopf-lang">Wiederherstellung testen</span><span className="knopf-kurz">Testen</span></button><button className="button secondary" data-sicherung-einlesen-knopf disabled={!supported || !ordnerWahl || busy} onClick={onEinlesen} title="Sicherung einlesen"><Download size={17}/> <span className="knopf-lang">Sicherung einlesen</span><span className="knopf-kurz">Einlesen</span></button></div>{ordnerWahl && <p className="fine-print ui-heading-help" data-sicherungsziel>{sicherungsziel ? <>Backups gehen nach <strong>„{zielAnzeige(sicherungsziel)}“</strong>. </> : <>Beim ersten Backup wählst du nur den Speicher. </>}<button type="button" className="text-button" disabled={busy} onClick={onSicherungszielWechseln} data-sicherungsziel-wechseln>{sicherungsziel ? "Anderen Speicher wählen" : "Speicher jetzt wählen"}</button><InfoPopover label="Speicher für das Backup erklären" text={SPEICHER_HINWEIS}/></p>}<ol className="sicherung-schritte" data-sicherung-schritte><li><strong>1.</strong> Backup erstellen</li><li aria-hidden="true">→</li><li><strong>2.</strong> Wiederherstellung testen</li><li aria-hidden="true">→</li><li><strong>3.</strong> Nur im Notfall: Sicherung einlesen</li></ol>{notfallStand && (notfallStand.bestaetigt ? <p className="fine-print" data-notfall-stand="ok">Notfallblatt zur Sicherung vom {new Date(notfallStand.erstellt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}: bestätigt am {new Date(notfallStand.bestaetigt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}.</p> : <p className="sync-message warning" data-notfall-stand="offen">Das Notfallblatt zur Sicherung vom {new Date(notfallStand.erstellt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })} wurde nicht bestätigt. Der Schlüssel wird nur einmal gezeigt – bitte eine neue verschlüsselte Sicherung erstellen und das Notfallblatt drucken oder speichern.</p>)}<PruefMeldung art="test" ergebnis={pruef.test} laeuft={pruefLaeuft === "test"} onSchliessen={() => onPruefSchliessen("test")}/><PruefMeldung art="einlesen" ergebnis={pruef.einlesen} laeuft={pruefLaeuft === "einlesen"} onSchliessen={() => onPruefSchliessen("einlesen")}/><SicherungErinnerung letzte={letzteSicherung} hatDaten={hatDaten} onSichern={onFullBackup} kompakt/>{letzteSicherung && <p className="fine-print" data-letzte-sicherung>Letzte Backup: {new Date(letzteSicherung).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })}.</p>}{ordnerWahl ? <p className="fine-print ui-heading-help" data-zwei-wege>Testen prüft nur, Einlesen holt zurück. <InfoPopover label="Testen und Einlesen erklären" text={"Zwei Knöpfe, zwei Aufgaben\n• „Wiederherstellung testen“ prüft die Sicherung in einem leeren Testordner und holt nichts in die Akte.\n• „Sicherung einlesen“ holt die Akte zurück oder führt sie mit deiner zusammen."}/></p> : <p className="sync-message warning" data-sicherung-nicht-hier>Hier nicht möglich: Die Web-App kann auf diesem Gerät keinen Ordner wählen. Sichern, Testen und Einlesen gehen in der Pro-App (Android, Windows) oder am PC in Chrome oder Edge.</p>}</article>
       {laufwerkKarte}
       {cloudOrdnerKarte}
       <article className="card security-action-card"><div className="security-card-heading"><h2>Familienakte exportieren</h2><InfoPopover label="Export erklären" text="Bereitet die vorhandene Exportfunktion vor. Du wählst Bereiche und Zielordner bewusst aus und siehst vor dem Start Umfang, Originaldateien und Speicherstatus. Es wird kein Export vorgetäuscht oder automatisch gestartet."/></div><button className="button primary" disabled={!supported || !ordnerWahl || busy} onClick={onExport}><Download size={17}/> Export vorbereiten</button>{!ordnerWahl && <p className="sync-message warning" data-export-nicht-hier>Hier nicht möglich: Exportieren geht in der Pro-App oder am PC in Chrome oder Edge.</p>}</article>

@@ -35,8 +35,8 @@ try {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, locale: "de-DE", ...(vp.width < 500 ? { isMobile: true, hasTouch: true } : {}) });
     const page = await ctx.newPage(); page.setDefaultTimeout(120000); const errors = collectErrors(page);
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-    await page.click("[data-stapel-pruefen-start]");
+    if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     const seiten = eigen(stapel([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3]).seiten);
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post 40.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, seiten), "base64") }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
@@ -56,6 +56,14 @@ try {
       const fenster = await page.evaluate(() => { const m = document.querySelector(".stapel-pruefen"); return { scroll: m.scrollTop, quer: document.documentElement.scrollWidth > innerWidth + 1 || m.scrollWidth > m.clientWidth + 1 }; });
       soll(k.sichtbar && k.frei && schritte.sichtbar && kopf.sichtbar && fenster.scroll === 0 && !fenster.quer, { k, schritte, kopf, fenster });
       return "fest";
+    });
+    await step(`${name}: Schrittleiste – kein Schrittname abgeschnitten (HS2-Befund „1 Wä…“; Gegenprobe alte Leiste am Handy rot)`, async () => {
+      const ab = () => page.evaluate(() => [...document.querySelectorAll(".stapel-schritte li span")].filter((s) => s.getBoundingClientRect().width && s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent));
+      const jetzt = await ab(); soll(!jetzt.length, jetzt);
+      const alt = await page.addStyleTag({ content: ".stapel-pruefen .stapel-schritte li { flex: 1 1 0 !important; } .stapel-pruefen .stapel-schritte li span { display: block !important; overflow: hidden !important; text-overflow: ellipsis !important; }" });
+      const gegen = await ab(); await alt.evaluate((e) => e.remove());
+      if (vp.width < 600) soll(gegen.length > 0, { gegenprobe: gegen });
+      return vp.width < 600 ? `Gegenprobe alte Leiste: ${gegen.join(", ")} abgeschnitten` : "ganz lesbar";
     });
     await step(`${name}: keine Seitenfehler`, async () => soll(!errors.length, errors.join(" | ")));
     await ctx.close();

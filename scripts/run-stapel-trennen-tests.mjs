@@ -3,7 +3,7 @@
 const assert = (await import("node:assert/strict")).default;
 const vm = (await import("node:vm")).default;
 const { readFileSync } = await import("node:fs");
-const k = await import("../lib/stapel-kern/erkennung.ts");
+const k = await import("../stapel-werkzeug/kern/erkennung.ts");
 const { briefe, stapel, STAPEL } = await import("../tests/ui/_stapel-briefe.mjs");
 let n = 0;
 const gruen = (text) => { n++; console.log(`🟢 ${text}`); };
@@ -51,7 +51,9 @@ function seite(muster, { w = 1000, feld = 10, grad = 0, mx = 0.5, my = 0.45, pap
   gruen("leere Rückseite erkannt, Textseite nicht leer");
 }
 {
-  assert.ok(k.istTrennblattText("TRENNBLATT\n– Familienakte –\nZwischen zwei Briefe") && k.istTrennblattText("TRENN BLATT familienakte") && !k.istTrennblattText("Trennblatt für Ordner Steuer") && !k.istTrennblattText("Familienakte Muster"));
+  const akte = ["Familienakte"]; // Wort der App auf ihrem Blatt (aus dem Anschluss; der Kern kennt keinen App-Namen)
+  assert.ok(k.istTrennblattText("TRENNBLATT\n– Familienakte –\nZwischen zwei Briefe") && k.istTrennblattText("TRENN BLATT familienakte", akte) && !k.istTrennblattText("Trennblatt für Ordner Steuer", akte) && !k.istTrennblattText("Familienakte Muster", akte));
+  assert.ok(!k.istTrennblattText("TRENN BLATT familienakte"), "Gegenprobe: ohne Wort der App nur die feste Aufschrift");
   gruen("Aufschrift „TRENNBLATT – Familienakte“ in der Texterkennung erkannt (nur zusammen)");
 }
 
@@ -104,10 +106,10 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   gruen("Teile aus Schnitten: Trennblatt fällt weg, keine leeren Teile; Name „… – Brief 2 von 3.pdf“");
 }
 {
-  // API des Stapel-Kerns (lib/stapel-kern/index.ts): Vorschlag je Brief aus dem Text – Datum, Bereich, Termine wie die Fristen-Ankunft.
-  const kern = await import("../lib/stapel-kern/index.ts");
+  // Vorschlag je Brief (Regeln der Akte, lib/stapel-vorschlag.ts; bis 2.28.115 im Kern) aus dem Text – Datum, Bereich, Termine wie die Fristen-Ankunft.
+  const kern = await import("../stapel-werkzeug/kern/index.ts");
   const text = briefe()[2].seiten.flat().map((z) => z.text).join("\n");
-  const v = await kern.teilVorschlag(text, { name: "Stapel – Brief 1 von 2.pdf", heute: "2026-12-09" });
+  const v = await (await import("../lib/stapel-vorschlag.ts")).teilVorschlag(text, { name: "Stapel – Brief 1 von 2.pdf", heute: "2026-12-09" });
   assert.ok(v.datum && /^\d{4}-\d{2}-\d{2}$/.test(v.datum), JSON.stringify(v));
   assert.ok(v.termine.some((t) => t.datum === "2026-12-30" && /30\.12\.2026/.test(t.zitat)), JSON.stringify(v.termine));
   assert.ok(v.bereich && v.titel);
@@ -136,7 +138,7 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
 }
 {
   // Drehen (PDF-Leser) geht mit in die Ablage: stapelZerlegen dreht die Seite im Teil, das Original bleibt.
-  const kern = await import("../lib/stapel-kern/index.ts");
+  const kern = await import("../stapel-werkzeug/kern/index.ts");
   const c = { self: {}, window: {} }; vm.createContext(c); vm.runInContext(readFileSync(new URL("../public/wfpdf/pdf-lib.min.js", import.meta.url), "utf8") + ";this.__L = typeof PDFLib !== 'undefined' ? PDFLib : (self.PDFLib || window.PDFLib); this.__liste = (a) => Array.from(a);", c);
   const liste = (a) => c.__liste(a); const L0 = c.__L; const L = { ...L0, PDFDocument: { create: () => L0.PDFDocument.create(), load: (b, o) => L0.PDFDocument.load(b, o) }, degrees: L0.degrees };
   const d = await L.PDFDocument.create(); for (let i = 0; i < 3; i++) d.addPage(liste([595, 842])); const orig = await d.save();
@@ -150,7 +152,7 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
 }
 {
   // 2.28.115 Block G: weniger unsichere Wörter + verwechselte Zeichen (Klaus 10.12.: „O und 0, 1 und T, B und 3 bei schlechten Scans“).
-  const u = await import("../lib/stapel-kern/unsicher.ts");
+  const u = await import("../stapel-werkzeug/kern/unsicher.ts");
   const G = 63;
   assert.ok(!u.unsicherMarkieren("Rechnung", 20, G) && !u.unsicherMarkieren("geehrte", 30, G), "bekannte Wörter ab 4 Buchstaben nicht markiert");
   assert.ok(!u.unsicherMarkieren("bis", 45, G) && u.unsicherMarkieren("bis", 30, G), "kurzes bekanntes Wort: erst ab mittlerer Sicherheit");
@@ -171,24 +173,43 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
 }
 {
   // 2.28.115 Block D: angefangene Stapel – Zeile für die Karte, Aufräumen nur zum Anzeigen (beim Start ist der Eingang evtl. leer), Ablauf nach 60 Tagen.
-  const st = await import("../lib/stapel-kern/stand.ts");
+  const st = await import("../stapel-werkzeug/kern/stand.ts");
   const jetzt = new Date("2026-12-10T12:00:00Z");
-  const basis = { id: "s1", angelegt: jetzt.toISOString(), geaendert: jetzt.toISOString(), quellen: [{ key: "a", name: "Post Montag.pdf" }, { key: "b", name: "Post Dienstag.pdf" }], k: 1, plaene: [], ids: [], karten: {}, sicherIds: [], herkunft: {} };
+  // Fassung 2 (eigenes Paket): Teile in `briefe`, Karten unter `einordnen`. Der Test baut die Stände in Fassung 1 (wie 2.28.115 sie
+  // gemerkt hat) und hebt sie über die Weiche `standLesen` – so prüft jeder Schritt zugleich, dass ein alter Stand ohne Verlust öffnet.
+  const basis1 = { id: "s1", angelegt: jetzt.toISOString(), geaendert: jetzt.toISOString(), quellen: [{ key: "a", name: "Post Montag.pdf" }, { key: "b", name: "Post Dienstag.pdf" }], k: 1, plaene: [], ids: [], karten: {}, sicherIds: [], herkunft: {} };
+  const basis = st.standLesen(basis1);
   assert.deepEqual(st.standZeile({ ...basis, schritt: 1 }), { titel: "Post Montag +1", stand: "2 Trennen · Stapel 2 von 2" });
   const k = (stimmt) => ({ titel: "t", bereich: "b", datum: null, absender: "", stimmt, geladen: true, termine: {} });
-  const ein = { ...basis, schritt: 2, ids: ["x", "y", "z"], karten: { x: k(true), y: k(false), z: k(true) }, sicherIds: ["x", "z"], herkunft: { x: { zeilen: [], scan: 1, seiten: [0] }, y: { zeilen: [], scan: 1, seiten: [1] }, z: { zeilen: [], scan: 1, seiten: [2] } } };
+  const ein1 = { ...basis1, schritt: 2, ids: ["x", "y", "z"], karten: { x: k(true), y: k(false), z: k(true) }, sicherIds: ["x", "z"], ablage: "kopien", herkunft: { x: { zeilen: [], scan: 1, seiten: [0] }, y: { zeilen: [], scan: 1, seiten: [1] }, z: { zeilen: [], scan: 1, seiten: [2] } } };
+  const ein = st.standLesen(ein1);
   assert.equal(st.standZeile(ein).stand, "3 Einordnen · 3 Briefe, 2 bestätigt");
   const teil = st.standAufraeumen(ein, new Set(["x", "y"]));
-  assert.ok(teil && teil.ids.join() === "x,y" && !("z" in teil.karten) && !("z" in teil.herkunft) && teil.sicherIds.join() === "x", "abgelegter Brief z fällt heraus");
+  assert.ok(teil && teil.briefe.join() === "x,y" && !("z" in teil.einordnen.karten) && !("z" in teil.herkunft) && teil.einordnen.sicher.join() === "x", "abgelegter Brief z fällt heraus");
   assert.equal(st.standAufraeumen(ein, new Set()), null, "Eingang (noch) leer → nicht zeigen");
   assert.ok(st.standAufraeumen({ ...basis, schritt: 1 }, new Set()) !== null, "Trennen hängt nicht am Eingang");
   assert.ok(!st.standAbgelaufen({ geaendert: "2026-10-15T12:00:00Z" }, jetzt) && st.standAbgelaufen({ geaendert: "2026-10-01T12:00:00Z" }, jetzt), "60 Tage");
   assert.deepEqual(st.standeOrdnen([{ ...ein, id: "alt", geaendert: "2026-12-01T00:00:00Z" }, { ...ein, id: "neu", geaendert: "2026-12-09T00:00:00Z" }]).map((x) => x.id), ["neu", "alt"]);
-  gruen("Angefangene Stapel: Zeile „2 Trennen · Stapel 2 von 2“ / „3 Einordnen · 3 Briefe, 2 bestätigt“, Abgelegtes fällt heraus, leerer Eingang löscht nichts, Ablauf 60 Tage");
+  // Fassungs-Weiche: alter Stand (2.28.115) → nichts verloren; neuer Stand bleibt; fremde Fassung wird nicht angefasst.
+  assert.equal(ein.fassung, st.STAND_FASSUNG);
+  assert.deepEqual(ein.briefe, ein1.ids); assert.deepEqual(ein.einordnen.karten, ein1.karten); assert.deepEqual(ein.einordnen.sicher, ein1.sicherIds);
+  assert.equal(ein.einordnen.ablage, "kopien"); assert.deepEqual(ein.herkunft, ein1.herkunft); assert.deepEqual(ein.quellen, ein1.quellen);
+  assert.ok(!("ids" in ein) && !("karten" in ein) && !("sicherIds" in ein), "alte Felder aufgeräumt");
+  assert.deepEqual(st.standLesen(ein), ein, "Fassung 2 bleibt, wie sie ist");
+  assert.equal(st.standLesen({ ...ein, fassung: st.STAND_FASSUNG + 1 }), null, "neuere Fassung: nicht anfassen");
+  { const f2 = { ...ein }; delete f2.zusammen; const v2 = { ...f2, fassung: 2 }; const v3 = st.standLesen(v2);
+    assert.ok(v3.fassung === 3 && v3.zusammen.eintraege.length === 0 && v3.briefe.join() === ein.briefe.join(), "Fassung 2 → 3: Container leer, sonst gleich"); }
+  assert.deepEqual(ein.zusammen, { eintraege: [], entnommen: {} }, "alter Stand: leerer Container");
+  assert.equal(st.standLesen(null), null); assert.equal(st.standLesen({ id: 1 }), null);
+  // Gegenprobe: ohne Weiche (alter Stand direkt als neue Form gelesen) sind Briefe und Karten weg.
+  let ohneWeiche; try { ohneWeiche = st.standZeile(ein1).stand; } catch (e) { ohneWeiche = `Fehler: ${e.message}`; }
+  assert.notEqual(ohneWeiche, "3 Einordnen · 3 Briefe, 2 bestätigt", "Gegenprobe: ohne Weiche geht der Stand verloren");
+  assert.equal(ein1.briefe, undefined); assert.equal(ein1.einordnen, undefined);
+  gruen("Angefangene Stapel: Zeile „2 Trennen · Stapel 2 von 2“ / „3 Einordnen · 3 Briefe, 2 bestätigt“, Abgelegtes fällt heraus, leerer Eingang löscht nichts, Ablauf 60 Tage; Fassungs-Weiche: Stand aus 2.28.115 öffnet ohne Verlust (Gegenprobe ohne Weiche: verloren)");
 }
 {
   // 2.28.115 C/C2: nichtssagender Titel, Titel aus der KI-Einordnung, neuer Name einer schon geschriebenen Kopie.
-  const kern = await import("../lib/stapel-kern/index.ts");
+  const kern = await import("../stapel-werkzeug/kern/index.ts");
   for (const t of ["", "20261209 1449", "20261209_1449 Brief 1 von 3", "Post KI – Brief 2 von 5", "Scan 12", "IMG_0042"]) assert.ok(kern.titelSchlecht(t), `schlecht: „${t}“`);
   assert.ok(kern.titelSchlecht("Rechnung_Mai", "Rechnung_Mai.pdf"), "Titel = Dateiname");
   for (const t of ["Jahresabrechnung Strom 2026", "Brief von Autohaus Erfunden GmbH, 18.04.2026", "Steuerbescheid 2025"]) assert.ok(!kern.titelSchlecht(t, "x.pdf"), `Gegenprobe gut: „${t}“`);
@@ -201,7 +222,7 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
 }
 {
   // Lesbare Kopie (Klaus 09.12.): Name JJJJ-MM-TT_Absender_Titel.pdf, sichere Zeichen, ≤ 100, Doppel _2/_3, Metadaten und Textschicht.
-  const kern = await import("../lib/stapel-kern/index.ts");
+  const kern = await import("../stapel-werkzeug/kern/index.ts");
   assert.equal(kern.lesbarName({ datum: "2026-11-12", absender: "DRK", titel: "Gutachten" }), "2026-11-12_DRK_Gutachten.pdf");
   assert.equal(kern.lesbarName({ datum: null, absender: "Stadtwerke Musterhausen GmbH", titel: "Jahresabrechnung 2026", scan: new Date(2026, 11, 9, 8, 5) }), "2026-12-09_Stadtwerke-Musterhausen_Jahresabrechnung-2026.pdf", "ohne Briefdatum: Scan-Datum, ohne GmbH");
   assert.equal(kern.lesbarName({ datum: "2026-03-13", absender: "Finanzamt Probestadt", titel: "Brief von Finanzamt Probestadt", scan: new Date(2026, 11, 9, 8, 5), uhrzeit: true }), "2026-03-13_Finanzamt-Probestadt_Brief_08-05.pdf", "Absender nicht doppelt, Uhrzeit angehängt");
@@ -217,18 +238,48 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   const L = { PDFDocument: { load: async (b, o) => { const dk = await L0.PDFDocument.load(b, o); const k = dk.setKeywords.bind(dk), cd = dk.setCreationDate.bind(dk); dk.setKeywords = (x) => k(liste(x)); dk.setCreationDate = (x) => cd(c.__datum(+x)); return dk; } }, StandardFonts: L0.StandardFonts };
   const d = await L0.PDFDocument.create(); d.addPage(liste([595, 842])); d.addPage(liste([595, 842])); const orig = await d.save();
   const kopie = await kern.lesbareKopie(orig, { titel: "Gutachten", absender: "DRK Kreisverband", bereich: "Gesundheit", art: "Gutachten", datum: "2026-11-12", stichwoerter: ["AZ 12-345", "Termin 30.12.2026"] },
-    [liste([{ text: "Sehr geehrte Frau Muster, Zitronenfalter-Gutachten", y: 30, x: 12, w: 70, h: 2 }]), null], L);
+    [liste([{ text: "Sehr geehrte Frau Muster, Zitronenfalter-Gutachten", y: 30, x: 12, w: 70, h: 2 }]), null], L, "Probeprogramm");
   const K = await L0.PDFDocument.load(kopie, { updateMetadata: false });
   assert.equal(K.getTitle(), "Gutachten"); assert.equal(K.getAuthor(), "DRK Kreisverband"); assert.equal(K.getSubject(), "Gesundheit · Gutachten");
   assert.ok(/AZ 12-345/.test(K.getKeywords()), K.getKeywords()); assert.equal(K.getCreationDate().toISOString().slice(0, 10), "2026-11-12");
+  // Name des Programms kommt aus dem Anschluss (stapel-werkzeug ohne App-Namen); wiedererkannt wird nur die eigene Kopie
+  assert.equal(K.getProducer(), "Probeprogramm"); assert.equal(K.getCreator(), "Probeprogramm · lesbare Kopie");
+  assert.ok(kern.lesbareAngabenLesen(K, "Probeprogramm")?.titel === "Gutachten", "eigene Kopie erkannt");
+  assert.equal(kern.lesbareAngabenLesen(K, "Anderes Programm"), null, "Gegenprobe: Kopie eines anderen Programms nicht übernommen");
   const { inflateSync } = await import("node:zlib");
   /** Inhalt aller (entpackten) Ströme einer PDF als Text */
   const stroeme = (b) => { const t = Buffer.from(b); const out = []; let i = 0; while ((i = t.indexOf("stream", i)) >= 0) { let a = i + 6; if (t[a] === 13) a++; if (t[a] === 10) a++; const e = t.indexOf("endstream", a); if (e < 0) break; const roh = t.subarray(a, e); try { out.push(inflateSync(roh).toString("latin1")); } catch { out.push(roh.toString("latin1")); } i = e + 9; } return out.join("\n"); };
   const hex = Buffer.from("Zitronenfalter", "latin1").toString("hex").toUpperCase();
   const inhalt = stroeme(kopie).toUpperCase();
   assert.ok(inhalt.includes(hex) || inhalt.includes("ZITRONENFALTER"), "Textschicht eingebettet");
-  const ohne = stroeme(await kern.lesbareKopie(orig, { titel: "x" }, [null, null], L)).toUpperCase();
+  const ohne = stroeme(await kern.lesbareKopie(orig, { titel: "x" }, [null, null], L, "Probeprogramm")).toUpperCase();
   assert.ok(!ohne.includes(hex) && !ohne.includes("ZITRONENFALTER"), "Gegenprobe: ohne erkannte Zeilen keine Textschicht");
   gruen("Lesbare Kopie: Name 2026-11-12_DRK_Gutachten.pdf, Scan-Datum ohne Briefdatum, Uhrzeit, verbotene Zeichen weg, ≤ 100 Zeichen, Doppel _3; Titel/Verfasser/Betreff/Stichwörter/Erstelldatum und Textschicht gesetzt (Gegenprobe ohne Zeilen)");
+}
+{
+  // Zusammenführen-Container (Kern stapel-werkzeug/kern/zusammen.ts): dazulegen ohne Doppelte, umsortieren, entfernen, ganz/entnommen,
+  // ein PDF genau in dieser Reihenfolge; Gegenprobe: ohne Umsortieren bleibt die alte Reihenfolge.
+  const kern = await import("../stapel-werkzeug/kern/index.ts");
+  let l = kern.zfDazu([], [{ qKey: "A", seite: 1, name: "A" }, { qKey: "A", seite: 0, name: "A" }]);
+  l = kern.zfDazu(l, [{ qKey: "B", seite: 0, name: "B" }, { qKey: "B", seite: 1, name: "B" }, { qKey: "A", seite: 1, name: "A" }]);
+  const reihe = (x) => x.map((e) => `${e.qKey}${e.seite + 1}`).join(",");
+  assert.equal(reihe(l), "A2,A1,B1,B2", "keine doppelte Seite");
+  const ohneUmsortieren = reihe(kern.zfEntfernen(l, l[1].id));
+  l = kern.zfVerschieben(l, l[3].id, l[0].id); assert.equal(reihe(l), "B2,A2,A1,B1");
+  l = kern.zfEntfernen(l, l[2].id); assert.equal(reihe(l), "B2,A2,B1");
+  assert.notEqual(reihe(l), ohneUmsortieren, "Gegenprobe: ohne Umsortieren alte Reihenfolge");
+  assert.equal(reihe(kern.zfVerschieben(l, l[0].id, null)), "A2,B1,B2", "ans Ende");
+  assert.deepEqual(kern.zfQuellen(l, { A: 2, B: 2 }), { ganz: ["B"], entnommen: { A: [1] } });
+  const c = { self: {}, window: {} }; vm.createContext(c); vm.runInContext(readFileSync(new URL("../public/wfpdf/pdf-lib.min.js", import.meta.url), "utf8") + ";this.__L = typeof PDFLib !== 'undefined' ? PDFLib : (self.PDFLib || window.PDFLib); this.__liste = (a) => Array.from(a);", c);
+  const L = c.__L, liste = (a) => c.__liste(a);
+  const bau = async (breiten) => { const d = await L.PDFDocument.create(); for (const b of breiten) d.addPage(liste([b, 842])); return d.save(); };
+  const A = await bau([501, 502]), B = await bau([601, 602]);
+  // pdf-lib liegt im Test in einem eigenen Bereich (vm): Seitenlisten dorthin übergeben (im Browser nicht nötig)
+  const L2 = { degrees: L.degrees, PDFDocument: { load: L.PDFDocument.load.bind(L.PDFDocument), create: async () => { const d = await L.PDFDocument.create(); const cp = d.copyPages.bind(d); d.copyPages = (q, i) => cp(q, liste(i)); return d; } } };
+  const pdf = await kern.seitenZusammenfuegen({ A, B }, l, L2, "Probeprogramm");
+  const D = await L.PDFDocument.load(pdf, { updateMetadata: false });
+  assert.equal(D.getPages().map((p) => Math.round(p.getSize().width)).join(","), "602,502,601", "Seiten genau in Container-Reihenfolge");
+  assert.equal(D.getProducer(), "Probeprogramm");
+  gruen("Zusammenführen: keine doppelte Seite, umsortieren, entfernen, ganz/entnommen; PDF genau in Container-Reihenfolge (Gegenprobe ohne Umsortieren: andere Reihenfolge); Stand Fassung 2 → 3");
 }
 console.log(`\nStapel trennen: ${n} grün`);

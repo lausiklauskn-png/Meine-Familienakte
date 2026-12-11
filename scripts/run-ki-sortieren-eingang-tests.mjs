@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar } from "../lib/ki-weg.ts";
 import { eingangAuftrag, eingangPlanLesen, fragenLesbar, alsVorschlag, lehrfaelle, QUELLE_GROSSE_KI, kiAblage, direktAblegen, nachVorgang, cent, fehlendeKennungen, nachforderText, planErgaenzen } from "../lib/ki-sortieren-eingang.ts";
 import { FAMILY_CATEGORIES } from "../lib/family-categories.ts";
-import { karteEinordnen, benennenVorschlag } from "../lib/ki-einordnen.ts";
+import { karteEinordnen, benennenVorschlag } from "../stapel-werkzeug/ki-einordnen.ts";
 const w = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(w, w, w);
 const p = w.SbkimPseudonym || globalThis.SbkimPseudonym;

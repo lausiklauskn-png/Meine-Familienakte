@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { organizerUebernahme, organizerIndexText, organizerSchluessel, ORGANIZER_INDEX_MAX } from "../lib/organizer-uebernahme.ts";
+import { organizerRahmenPlan } from "../lib/organizer-rahmen.ts";
 
 // Erfundene Beispiele. Der Index hat die Form, die der Datei-Organizer schreibt (lib/index-format.ts dort).
 const BEREICHE = ["Wohnen", "Versicherungen", "Archiv"];
@@ -64,6 +65,23 @@ test("Organizer: fremde, neuere, kaputte und zu große Indexe werden abgewiesen"
     const r = organizerUebernahme(t, [brief], BEREICHE);
     assert.equal(r.ok, false); assert.ok(r.grund); assert.equal(r.vorschlaege.size, 0); assert.equal(r.doppelt.size, 0);
   }
+});
+// B3 (10.12.2026): aus dem Organizer-Klon kommen Pfade mit Unterordnern. Flach gemacht greift die Sortierung; ein Name in zwei
+// Unterordnern bekommt keine (nichts geraten). Gegenprobe: derselbe Index ungeflacht → keine Sortierung.
+test("Organizer im Rahmen: Unterordner flach, gleicher Name zweimal ohne Sortierung", () => {
+  const zwei = { name: "Zweimal.pdf", size: 77 };
+  const roh = index([eintrag("Wohnen/" + brief.name, 1200, { kategorie: "Wohnen", sicherheit: { kategorie: "von dir" } }), eintrag("A/Zweimal.pdf", 77, { kategorie: "Wohnen" }), eintrag("B/Zweimal.pdf", 77, { kategorie: "Archiv" }), eintrag("Wohnen/Alt/" + kopie.name, 1200, { pruefstand: "doppelt", doppeltVon: "Wohnen/" + brief.name })]);
+  const plan = organizerRahmenPlan(roh, [{ pfad: "Wohnen/" + brief.name, name: brief.name, size: 1200 }, { pfad: "A/Zweimal.pdf", ...zwei }, { pfad: "B/Zweimal.pdf", ...zwei }, { pfad: "Wohnen/Alt/" + kopie.name, name: kopie.name, size: 1200 }]);
+  assert.deepEqual(plan.mehrdeutig, ["zweimal.pdf"]);
+  const r = organizerUebernahme(plan.index, [brief, kopie], BEREICHE);
+  assert.equal(r.vorschlaege.get(organizerSchluessel(brief))?.vorschlag.lebensbereich, "Wohnen");
+  assert.ok(r.vorschlaege.get(organizerSchluessel(brief))?.fertig, "bestätigt = fertig");
+  assert.ok(r.doppelt.has(organizerSchluessel(kopie)), "doppeltVon zeigt auf den flachen Namen");
+  const r2 = organizerUebernahme(plan.index, [zwei, zwei], BEREICHE);
+  assert.equal(r2.vorschlaege.size, 0);
+  // Gegenprobe: ungeflacht greift nichts
+  assert.equal(organizerUebernahme(roh, [brief, kopie], BEREICHE).vorschlaege.size, 0);
+  assert.equal(organizerRahmenPlan("{", []).index, null);
 });
 // Klaus 30.11.2026: einzeln hereingekommen (Download „organizer-index (1).json“) wird der Index am Inhalt erkannt, nie als Unterlage.
 const datei = (name, text) => ({ name, size: text.length, text: async () => text });

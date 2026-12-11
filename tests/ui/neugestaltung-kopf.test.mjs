@@ -40,7 +40,7 @@ try {
     await page.locator("[data-ablegen-auswahl]").waitFor({ timeout: 3000 });
     const wahl = await page.locator("[data-ablegen-auswahl] [data-ablegen]").evaluateAll((l) => l.map((e) => e.getAttribute("data-ablegen")));
     await page.keyboard.press("Escape");
-    return soll(wahl.join() === "foto,dateien,ordner", wahl);
+    return soll(wahl.join() === "foto,dateien,ordner,organizer", wahl); // B3: Datei-Organizer als vierter Weg
   });
   await step("„Überspringen“ markiert den Schritt und bleibt nach Neuladen", async () => {
     const id = "erinnerung";
@@ -112,7 +112,7 @@ try {
   // --- 4/5 · Menü „Termine & Aufgaben“ und ein Cockpit ---
   await step("Menü: Gruppe „Termine & Aufgaben“ mit Kalender & Fristen · Vorgänge · Tagebuch (S2)", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
-    const gruppen = await page.locator(".main-navigation .nav-cluster > button").allInnerTexts();
+    const gruppen = await page.locator(".main-navigation .nav-cluster > button").allTextContents(); // B13: Seitenleiste ab Werk nur Symbole
     // Plan HS 07.12.2026 (S1): ohne „Assistenz“ ist „Termine & Aufgaben“ die erste Gruppe.
     await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
     const eintraege = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();

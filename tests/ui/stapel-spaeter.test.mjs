@@ -34,7 +34,7 @@ try {
   const pdf = Buffer.from(await textPdf(page, stapel([0, 1, 4], {}).seiten), "base64");
 
   await step("Trennen: einen Schnitt von Hand entfernen (3 → 2 Briefe), „Später weitermachen“ schließt; Karte „Angefangene Stapel“ zeigt „2 Trennen“", async () => {
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Montag.pdf", mimeType: "application/pdf", buffer: pdf }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector('[data-stapel-briefe="3"]', { timeout: 300000 });
@@ -64,7 +64,14 @@ try {
     const t = await karte(page).innerText();
     return soll(/3 Einordnen · 2 Briefe, 1 bestätigt/.test(t), t) && t.replace(/\s+/g, " ");
   });
-  await step("Neustart, „Weitermachen“ → Einordnen mit Titel, „Stimmt“ und Vorschaubild wie verlassen", async () => {
+  await step("Neustart mit dem Stand in der alten Form (Fassung 1, wie 2.28.115 ihn gemerkt hat), „Weitermachen“ → Einordnen mit Titel, „Stimmt“ und Vorschaubild wie verlassen", async () => {
+    // Stapel-Werkzeug als Paket: der gemerkte Stand hat jetzt Fassung 2. Hier wird er in die Form von 2.28.115 zurückgeschrieben
+    // (Kennungen und Karten oben) – die Fassungs-Weiche muss ihn ohne Verlust öffnen (Gegenprobe ohne Weiche: run-stapel-trennen-tests).
+    const alt = await page.evaluate(() => new Promise((ok, nein) => { const r = indexedDB.open("FamilienakteStapelStand1"); r.onerror = nein; r.onsuccess = () => {
+      const t = r.result.transaction("stand", "readwrite"), f = t.objectStore("stand"), g = f.getAll();
+      g.onsuccess = () => { const n = []; for (const s of g.result) { const { fassung, briefe, einordnen, ...rest } = s; void fassung; f.put({ ...rest, ids: briefe, karten: einordnen?.karten || {}, sicherIds: einordnen?.sicher || [], ablage: einordnen?.ablage }); n.push(briefe.length); } t.oncomplete = () => ok(n); };
+    }; }));
+    soll(alt.length === 1 && alt[0] === 2, { alt });
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await zumEingang(page); await karte(page).waitFor();
     await page.click("[data-angefangen-weiter]");
     await page.waitForSelector('[data-stapel-pruefen="Einordnen"]'); await einordnenFertig(page, 2);
@@ -89,7 +96,7 @@ try {
     return soll(/Kopien speichern \(2\)/.test(knopf) && /2 lesbare Kopien gespeichert – nicht in die Akte/.test(e) && zurAkte === 0 && dateien.length === 2 && karteWeg && offen === 0, { knopf, e, zurAkte, dateien, karteWeg, offen }) && dateien.join(" · ");
   });
   await step("„Verwerfen“ löscht nur den gemerkten Stand – die Briefe bleiben im Eingang", async () => {
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Dienstag.pdf", mimeType: "application/pdf", buffer: pdf }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector('[data-stapel-briefe="3"]', { timeout: 300000 });

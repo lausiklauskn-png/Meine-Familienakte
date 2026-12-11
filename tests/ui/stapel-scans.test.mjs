@@ -1,7 +1,7 @@
 // 2.28.115 Block E (Klaus 10.12.2026): „Dass die getrennten Briefe zuerst im Scan-Ordner landen, ist gewollt – von dort muss später alles
 // wieder gehen: erneut öffnen, nachtrennen, einordnen (auch mit KI), teilen.“ Probe: „Nur lesbare Kopien“ nach „Scans“ (Brief 1 = zwei
 // Briefe zusammen, Schnitt von Hand entfernt; Brief 2 mit eigenem Titel) → beide Kopien wieder in „Stapel prüfen“ → die zusammengelegte
-// wird wieder getrennt vorgeschlagen, die andere bringt Titel/Absender mit, „Mit KI einordnen“ steht bereit, „Teilen“ gibt die Datei weiter.
+// wird wieder getrennt vorgeschlagen, die andere bringt Titel/Absender mit, „✦ Mit KI bearbeiten“ steht bereit, „Teilen“ gibt die Datei weiter.
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
 import { directoryPickerStub } from "./_stubs.mjs";
 import { stapel } from "./_stapel-briefe.mjs";
@@ -34,7 +34,7 @@ try {
   const eigenerTitel = "Grundsteuer 2027 von Hand";
   let kopien = [];
   await step("Erster Durchgang: 2 lesbare Kopien in „Scans“ (Brief 1 = zwei Briefe zusammen, Brief 2 mit eigenem Titel), nichts in die Akte", async () => {
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Post Scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, stapel([0, 1, 4], {}).seiten), "base64") }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     await page.waitForSelector('[data-stapel-briefe="3"]', { timeout: 300000 });
@@ -54,7 +54,7 @@ try {
     return soll(kopien.length === 2, kopien.map((k) => k.name)) && kopien.map((k) => k.name).join(" · ");
   });
   await step("Wieder öffnen: beide Kopien aus „Scans“ in „Stapel prüfen“ – die zusammengelegte wird wieder in 2 Briefe getrennt vorgeschlagen (nachtrennen)", async () => {
-    await page.click("[data-stapel-pruefen-start]");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
     await page.setInputFiles("[data-stapel-datei]", kopien.map((k) => ({ name: k.name, mimeType: "application/pdf", buffer: Buffer.from(k.b64, "base64") })));
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     const briefe = [];
@@ -66,10 +66,10 @@ try {
     await page.waitForSelector('[data-stapel-pruefen="Einordnen"]');
     return soll(briefe.slice().sort().join() === "1,2", { briefe }) && `Stapel: ${briefe.join(" + ")} Briefe`;
   });
-  await step("Einordnen: die wieder eingelesene Kopie bringt ihren bestätigten Titel mit (Metadaten der Kopie); „Mit KI einordnen“ steht bereit", async () => {
+  await step("Einordnen: die wieder eingelesene Kopie bringt ihren bestätigten Titel mit (Metadaten der Kopie); „✦ Mit KI bearbeiten“ steht bereit", async () => {
     await einordnenFertig(page, 3);
     const titel = await page.$$eval("[data-stapel-karte] [data-feld=titel]", (l) => l.map((e) => e.value));
-    const ki = await page.locator("[data-stapel-ki-einordnen]").count();
+    const ki = await page.locator("[data-stapel-ki-bearbeiten]").count(); // P3: „✦ Mit KI bearbeiten“ (Sortieren im Menü)
     return soll(titel.includes(eigenerTitel) && ki === 1, { titel, ki }) && titel.join(" | ");
   });
   await step("„Teilen“ an der Karte gibt den Brief als PDF weiter (Name der lesbaren Kopie)", async () => {

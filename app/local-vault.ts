@@ -1,4 +1,6 @@
 import { pdfHerkunft } from "./pdf-herkunft.ts";
+import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
+import { dokumentBereich } from "../lib/document-library.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
@@ -2714,14 +2716,27 @@ export async function setProDocumentVault(handle: FileSystemDirectoryHandle, vau
   await writeIndex(handle, index);
 }
 
+/** B11 (10.12.2026): Unterordner im Pro-Tresor für eine Unterlage – Bereich, bei Fahrzeugen Auto/Motorrad nur mit verknüpftem
+ *  Fahrzeug der Akte (Verknüpfungen im Register oder die beim Ablegen mitgegebenen). */
+function tresorOrdnerFuer(index: Pick<VaultIndex, "records" | "relations">, dok: { category: string; originalName: string; notes: string | null }, dokumentId?: string, links: ReadonlyArray<{ toType: string; toId: string }> = []) {
+  // Bereich wie in der Bibliothek („FaWoGa: …“ in der Notiz vor der Kategorie), damit Tresor und Bibliothek dieselben Bereiche zeigen.
+  const bereich = dokumentBereich({ id: dokumentId || "", ...dok } as Parameters<typeof dokumentBereich>[0]);
+  const ziele = links.filter((l) => l.toType === "object").map((l) => l.toId);
+  if (dokumentId) for (const r of index.relations || []) {
+    if (r.fromId === dokumentId && r.toType === "object") ziele.push(r.toId);
+    else if (r.toId === dokumentId && r.fromType === "object") ziele.push(r.fromId);
+  }
+  return tresorUnterordner(bereich, verknuepftesFahrzeug(ziele, index.records || []));
+}
+
 /** Kopiert ein Original (und seine Scan-Bilder) in den Pro-Tresor und liest jede Kopie zurück (Größe und SHA-256 über
  *  proOriginalLesen). Ändert weder Register noch Quelle – umgestellt wird erst danach. */
-async function inTresorKopieren(handle: FileSystemDirectoryHandle, document: LocalDocument, vaultId: string) {
+async function inTresorKopieren(handle: FileSystemDirectoryHandle, document: LocalDocument, vaultId: string, ordner = "") {
   const source = await fileFromStoredPath(handle, document.storedPath);
   const checksum = await fileChecksum(source);
   if (source.size !== document.sizeBytes || (document.checksum && document.checksum !== checksum)) throw new Error("Die Quelldatei stimmt nicht mit dem Aktenregister überein.");
   const file = new File([source], document.originalName, { type: document.mimeType || "application/octet-stream" });
-  const proPath = await proOriginalSpeichern(vaultId, file, checksum, document.documentDate ? Date.parse(document.documentDate) : 0, undefined, tresorKurzfassung(document));
+  const proPath = await proOriginalSpeichern(vaultId, file, checksum, document.documentDate ? Date.parse(document.documentDate) : 0, undefined, tresorKurzfassung(document), ordner);
   await proOriginalLesen(proPath); // Ein Arbeitsplatz (03.12.2026): erst prüfen, dann umstellen
   const scanPaths: string[] = [];
   if (document.scanOriginalsPath) {
@@ -2731,7 +2746,7 @@ async function inTresorKopieren(handle: FileSystemDirectoryHandle, document: Loc
     for await (const entry of (folder as DirectoryWithEntries).values()) {
       if (entry.kind !== "file") continue;
       const bild = await (entry as FileSystemFileHandle).getFile();
-      const pfad = await proOriginalSpeichern(vaultId, bild, await fileChecksum(bild));
+      const pfad = await proOriginalSpeichern(vaultId, bild, await fileChecksum(bild), 0, undefined, "", ordner);
       await proOriginalLesen(pfad);
       scanPaths.push(pfad);
     }
@@ -2780,7 +2795,7 @@ export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandl
   let n = 0;
   for (const d of offen) {
     try { fortschritt?.(n, offen.length); } catch { /* Anzeige stört nie */ }
-    try { fertig.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId) }); }
+    try { fertig.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId, tresorOrdnerFuer(vorher, d, d.id)) }); }
     catch (error) { fehler.push(`„${d.titel || d.originalName}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); }
     n++;
   }
@@ -2883,7 +2898,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   let storedPath: string;
   if (proId) {
     storedPath = await proOriginalSpeichern(proId, file, checksum, data.documentDate ? Date.parse(data.documentDate) : 0, undefined,
-      tresorKurzfassung({ titel: data.titel, originalName: file.name, category: data.category, documentDate: data.documentDate, textAuszug: data.textAuszug }));
+      tresorKurzfassung({ titel: data.titel, originalName: file.name, category: data.category, documentDate: data.documentDate, textAuszug: data.textAuszug }), tresorOrdnerFuer(index, { category: data.category, originalName: file.name, notes: data.notes }, undefined, data.assignmentLinks));
   } else {
     const base = await root(handle);
     const parent = await base.getDirectoryHandle(data.migration ? "02_Online-Bestand_gesichert" : "01_Dokumente", { create: true });
@@ -2898,7 +2913,8 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   const proScanOriginals: string[] = [];
   const scanOriginals = (data.scanOriginals || []).filter((original) => original.type.startsWith("image/")).slice(0, 30);
   if (proId) {
-    for (const original of scanOriginals) proScanOriginals.push(await proOriginalSpeichern(proId, original, await fileChecksum(original)));
+    const scanOrdner = tresorOrdnerFuer(index, { category: data.category, originalName: file.name, notes: data.notes }, undefined, data.assignmentLinks);
+    for (const original of scanOriginals) proScanOriginals.push(await proOriginalSpeichern(proId, original, await fileChecksum(original), 0, undefined, "", scanOrdner));
   } else if (scanOriginals.length && folder) {
     const scanRoot = await folder.getDirectoryHandle("Scan-Originale", { create: true });
     const scanFolder = await scanRoot.getDirectoryHandle(id, { create: true });
@@ -5086,7 +5102,7 @@ export async function copyMissingDocuments(source: FileSystemDirectoryHandle, ta
     const checksum = await fileChecksum(file);
     if (file.size !== document.sizeBytes || (document.checksum && document.checksum !== checksum)) throw new Error("Die Quelldatei stimmt nicht mehr mit dem Aktenregister überein.");
     let storedPath: string;
-    if (targetProId) storedPath = await proOriginalSpeichern(targetProId, file, checksum, document.documentDate ? Date.parse(document.documentDate) : 0, undefined, tresorKurzfassung(document));
+    if (targetProId) storedPath = await proOriginalSpeichern(targetProId, file, checksum, document.documentDate ? Date.parse(document.documentDate) : 0, undefined, tresorKurzfassung(document), tresorOrdnerFuer(sourceIndex, document, document.id));
     else {
       const destination = await unusedTargetPath(target, document.storedPath, document.id);
       // Auch ein wiederholter Sicherungslauf überschreibt niemals einen unerwarteten Bestand.
@@ -5105,7 +5121,7 @@ export async function copyMissingDocuments(source: FileSystemDirectoryHandle, ta
       const scanFolder = `01_Dokumente/Pro-Tresor/Scan-Originale/${clean(document.id)}`;
       for (const [n, pfad] of document.proScanOriginals.entries()) {
         const bild = await proOriginalLesen(pfad);
-        if (targetProId) scans.push(await proOriginalSpeichern(targetProId, bild, await fileChecksum(bild)));
+        if (targetProId) scans.push(await proOriginalSpeichern(targetProId, bild, await fileChecksum(bild), 0, undefined, "", tresorOrdnerFuer(sourceIndex, document, document.id)));
         else await sicherungsDateiSchreiben({ dataDirectory: await root(target), files: [], tresor: null, nr: 0 }, `${scanFolder}/${n + 1}_${clean(bild.name)}`, bild);
       }
       if (targetProId) { item.proScanOriginals = scans; item.scanOriginalsPath = null; }
@@ -5305,7 +5321,7 @@ export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle
     let neuPfad: string, neuOrdner: FileSystemDirectoryHandle | null = null, neuName = "", selbstAngelegt = false;
     if (istProOriginal(altPfad)) {
       // The canonical Pro store is immutable; this is a revision of the same logical document.
-      neuPfad = await proOriginalSpeichern(proOriginalVaultId(altPfad), rueckgabe, checksum, dokument.documentDate ? Date.parse(dokument.documentDate) : 0, `fa-${await fileChecksum(new File([dokument.id], "kennung"))}`, tresorKurzfassung(dokument));
+      neuPfad = await proOriginalSpeichern(proOriginalVaultId(altPfad), rueckgabe, checksum, dokument.documentDate ? Date.parse(dokument.documentDate) : 0, `fa-${await fileChecksum(new File([dokument.id], "kennung"))}`, tresorKurzfassung(dokument), tresorOrdnerFuer(index, dokument, dokument.id));
     } else {
       const { ordner } = await pdfOrdner(handle, altPfad);
       neuOrdner = ordner; neuName = `PDF_${clean(dokument.id).slice(0, 8)}_${checksum.slice(0, 24)}.pdf`;

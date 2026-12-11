@@ -28,7 +28,7 @@ async function textPdf(page, seiten) {
   }, seiten);
 }
 const eigen = (seiten, nr) => seiten.map((s) => s.zeilen ? { ...s, zeilen: [...s.zeilen, { text: `Unser Zeichen Bereit-${nr}-${s.zeilen.length}`, y: 92, x: 12, gr: 1.2 }] } : s);
-async function werkzeug(page) { if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang"); await page.click("[data-stapel-pruefen-start]"); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
+async function werkzeug(page) { if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang"); await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
 const zu = async (page) => { await page.click("[data-stapel-schliessen]"); await page.waitForSelector("[data-stapel-pruefen]", { state: "detached" }); };
 const stapelDatei = async (page, name, nr) => [{ name, mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, eigen(stapel([3, 7, 1, 9], { mitTrennblatt: true }).seiten, nr)), "base64") }];
 

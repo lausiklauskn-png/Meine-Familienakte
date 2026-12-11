@@ -1,0 +1,27 @@
+{
+  "_": "Stapel-Werkzeug – Inhalt des Pakets. Nur über tools/stapel-werkzeug-nachziehen.mjs --manifest ändern.",
+  "braucht": [
+    "react",
+    "lucide-react"
+  ],
+  "dateien": {
+    "anschluss.ts": "5f6f0224d28551490cd6af41acbe55765b88d13bb272880818c68b0a71c43e14",
+    "dienste.ts": "78c6454c8cfd50d6583c74ed7f74f229230e9a1e95ac3f335e2edfd2eae0e5ab",
+    "kern/erkennung.ts": "5df7e34763f509b6f3794de66b6a62445d7e1e6ff512d0956d234d5fcc9a6f32",
+    "kern/index.ts": "adfa01579a7cb328ab5cd42498b3b26cb323d3d140d2b627bfcba255ea20765c",
+    "kern/lesbar.ts": "3adbcf0a99ef9c3c6fd281669f3ee0de3e97dde8338a97b1791e6f54432be751",
+    "kern/stand.ts": "f660b7f3801746ad64e9ed9804999952e4eb790a76ed0b1b576e5d255fbdc5d5",
+    "kern/unsicher.ts": "a90e40b627fca9ff43647e4eb57df49054f3a6ad0100d83785dafeac616fc6ee",
+    "kern/zusammen.ts": "ded5e3a7ba9e0b17fb6770b3d72af80e8c564028d1d04f417d69200f767e9b71",
+    "ki-bearbeiten.ts": "25c1cdda53047a1168d4dbb0b27baeba6a3047000f5c5341e2f0b979a493c797",
+    "ki-einordnen.ts": "7fdb07434f8c3c3e78db120d5e97ed5d359f393de85a25df4f30d7c949eaf4a1",
+    "ki-kopieren.tsx": "c2c8ec023ed6181a8f6f8100848c21ad1ab1a344d681512f7a69eefdad9032d9",
+    "pdf-leser.css": "0cf8465e9ae3f468900f129a763616af417e6c18de21a9b55e698ab79b66e5ad",
+    "pdf-leser.tsx": "99154323c5448c42256f1321c292c0d6917946e89709627d61bd51872930679d",
+    "stapel-pruefen.css": "63c80c864a5753dbdbadd85431016e286e20e5a534ecc34e5eb73894f910eef4",
+    "stapel-pruefen.tsx": "343f3b7409ec3b00f77c8287ae6c6391584e5ef1d6bbf8fdbb0058c567bef30c",
+    "ziehen.ts": "9d42e41c7194aad8adb75f8fc74954ce6f0861163e7cb7aea6b5677d993b184c",
+    "zusammen-container.tsx": "902f6d73b83e137c0d16a4c7c4de5cf0cdb6ecf632a9466903fb44765ade91e6",
+    "zusammen.css": "badc6a079aa6acd9e0084a1f7069078e86a1c083b8c3486d8a8e20865b01747a"
+  }
+}

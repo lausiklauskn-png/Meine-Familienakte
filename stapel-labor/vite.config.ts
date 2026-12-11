@@ -1,5 +1,5 @@
 // Stapel-Labor (Bausitzung N, 09.12.2026): eigene kleine PWA zum Prüfen der Stapel-Trennung.
-// Rechnet mit DEMSELBEN Kern wie der Akten-Ablauf „Stapel prüfen“ (../lib/stapel-kern/) – keine eigene Logik.
+// Rechnet mit DEMSELBEN Kern wie der Akten-Ablauf „Stapel prüfen“ (../stapel-werkzeug/kern/) – keine eigene Logik.
 // Baut nach dist/apps/stapel-labor/ (apps/ = eigene Seiten, der Service Worker der Akte liefert dort nicht die Akte aus) (nach dem Bau der Akte, vor scripts/build-pwa.mjs). Entfernen: docs/STAPEL-LABOR-ENTFERNEN.md.
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";

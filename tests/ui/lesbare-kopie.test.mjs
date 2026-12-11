@@ -12,7 +12,7 @@ const browser = await launchBrowser();
 const src = readFileSync(new URL("./stapel-trennen.test.mjs", import.meta.url), "utf8");
 const scanPdf = new Function(`return (${src.slice(src.indexOf("async function scanPdf"), src.indexOf("const datei =")).replace("async function scanPdf", "async function")})`)();
 const datei = (name, b64) => ({ name, mimeType: "application/pdf", buffer: Buffer.from(b64, "base64") });
-async function werkzeug(page) { if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang"); await page.click("[data-stapel-pruefen-start]"); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
+async function werkzeug(page) { if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang"); await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
 async function bisEinordnen(page, name, b64, n) {
   await werkzeug(page);
   await page.setInputFiles("[data-stapel-datei]", [datei(name, b64)]);

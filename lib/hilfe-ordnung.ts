@@ -62,6 +62,7 @@ export const HILFE_ORDNUNG: Record<string, HilfeEintrag> = {
   "was-kann": { gruppe: "allgemein", seiten: ["help", "overview"], worte: ["was kann", "funktionen", "überblick", "übersicht", "ohne ki", "mit ki", "maske", "kann die app", "werbung", "erklärung"] },
   "pro-verbund": { gruppe: "allgemein", seiten: ["help", "security"], worte: ["verbund", "pro-apps", "andere apps", "bookledgerpro", "bookledger", "workflow pdf pro", "private brain", "zusammenarbeit", "landkarte", "wege zwischen den apps"] },
   "discovery": { gruppe: "allgemein", seiten: ["help"], worte: ["discovery", "sortier-kern", "sortierkern", "trainiert", "training", "gelernt", "lernen", "kreislauf", "kurzfilme", "film", "sprecher", "landkarte", "erfundene städte"] },
+  "app-verbessern": { gruppe: "allgemein", seiten: ["help"], worte: ["app verbessern", "lernbericht", "rückmeldung", "verbesserung", "fehler melden", "zählwerte", "texterkennung lernt", "lernen"] },
   "internet": { gruppe: "allgemein", seiten: ["overview", "netz"], worte: ["internet", "offline", "online", "wlan", "internet ausschalten", "internet einschalten", "ohne internet", "netz"] },
   "update": { gruppe: "allgemein", seiten: ["overview"], worte: ["update", "aktualisieren", "neue version", "basic", "pro", "versionsnummer", "fähnchen", "update verfügbar"] },
   "demo": { gruppe: "allgemein", seiten: ["help"], worte: ["demo", "ausprobieren", "beispiel", "testen"] },

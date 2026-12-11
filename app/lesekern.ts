@@ -4,6 +4,8 @@
  *  Jede Erkennung liefert dazu die Wortebene (data.woerter, data.unsicher, data.unsicherSchwelle) – Grundlage der rot unterstrichenen
  *  unsicheren Wörter im PDF-Leser. Wahl in Einstellungen › Texterkennung (ab Werk überall „Schnell“, „Genau“ wählbar).
  *  Ausgenommen: der Prüfkern (pruefer-anhang.js) – Schutzfunktionen lesen ungeputzt, wie in Workflow PDF Pro. */
+import { lernZaehlen } from "./lern-zaehler";
+
 export type Leser = "schnell" | "genau";
 const SCHLUESSEL = "familienakte-texterkennung-v1";
 type Kern = { FASSUNG: number; fensterAnbinden: (w: Window, o: Record<string, unknown>) => boolean };
@@ -59,7 +61,7 @@ export async function mitRueckfall<T extends { data?: { text?: string; blocks?: 
   const leer = !zeilen && !/[\p{L}\p{N}]{2,}/u.test(String(r?.data?.text ?? ""));
   if (!leer || ungeputzt) return r;
   ungeputzt = true;
-  try { const z = await lesen(); lesekernStand.ungeputzt++; return z; } finally { ungeputzt = false; }
+  try { const z = await lesen(); lesekernStand.ungeputzt++; lernZaehlen("texterkennung", "seiten.leer-ungeputzt-nachgelesen"); return z; } finally { ungeputzt = false; }
 }
 /** Einmal je Seite, VOR dem Laden von tesseract.min.js. Fehlt der Lesekern, liest Tesseract wie bisher (ungeputzt). */
 export function lesekernAnbinden(): Promise<boolean> {
@@ -74,7 +76,7 @@ export function lesekernAnbinden(): Promise<boolean> {
         leser: () => leserWahl() === "genau" && fw().WFPPaddleLeser ? "paddle" : "tesseract",
         paddle: () => fw().WFPPaddleLeser || null,
         auslassen: () => { const j = /pruefer-anhang\.js/.test(String(new Error().stack || "")); if (j) lesekernStand.ausgelassen++; return j; },
-        melde: (m: { leser?: string; ersatz?: string }) => { lesekernStand.geputzt++; if (m.leser === "paddle") lesekernStand.paddle++; if (m.ersatz) { lesekernStand.ersatz++; lesekernStand.ersatzGrund = String(m.ersatz); } },
+        melde: (m: { leser?: string; ersatz?: string }) => { lernZaehlen("texterkennung", m.leser === "paddle" ? "seiten.genau" : "seiten.schnell"); if (m.ersatz) lernZaehlen("texterkennung", "genau.ersatz-schnell"); lesekernStand.geputzt++; if (m.leser === "paddle") lesekernStand.paddle++; if (m.ersatz) { lesekernStand.ersatz++; lesekernStand.ersatzGrund = String(m.ersatz); } },
       });
       if (ok) rueckfallAnbinden();
       return ok;

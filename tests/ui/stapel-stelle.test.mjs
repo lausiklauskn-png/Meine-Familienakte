@@ -23,8 +23,8 @@ try {
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   const datei = [{ name: "Scan Stelle.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scanPdf(page, stapel([2, 5, 7, 1, 9]).seiten), "base64") }];
   const oeffnen = async () => {
-    if (!await page.locator("[data-stapel-pruefen-start]").isVisible().catch(() => false)) await footer(page, "Eingang");
-    await page.click("[data-stapel-pruefen-start]"); await page.setInputFiles("[data-stapel-datei]", datei);
+    if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.setInputFiles("[data-stapel-datei]", datei);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]'); await page.waitForSelector("[data-stapel-art]", { timeout: 600000 }); await page.waitForTimeout(600);
   };
   const zu = async () => { await page.click("[data-stapel-schliessen]"); await page.waitForSelector("[data-stapel-pruefen]", { state: "detached" }); };
