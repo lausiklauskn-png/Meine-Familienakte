@@ -4324,7 +4324,6 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 }
 @media (min-width: 601px) and (max-width: 900px) {
   .masthead { height: 52px; }
-  .masthead .kopf-wort { display: none; }
   .masthead .kopfleiste { min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
   .site-brand .site-brand-variante, .site-brand .version-wort { display: none; }
 }
@@ -4435,3 +4434,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 /* Knopfmaß (Sammel-PR 2.28.118): passt ein Knopftext am Handy nicht, wird der Text kürzer (voller Name im title). */
 .knopf-kurz { display: none; }
 @media (max-width: 600px) { .knopf-lang { display: none; } .knopf-kurz { display: inline; } }
+/* Sammel-PR 2.28.118: zweispaltige Tagebuch-Ansicht – Spalten dürfen schrumpfen (mit aufgeklappter Seitenleiste ragte die
+   Eintragszeile in die rechte Spalte und lag unter dem Detail). */
+.memory-center-grid > *, .memory-history > * { min-width: 0; }
+.memory-history { grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); }
