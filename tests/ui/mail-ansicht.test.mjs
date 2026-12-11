@@ -23,7 +23,8 @@ try {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await footer(page, "Eingang");
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles({ name: "Die Karte sagt Tschuess.eml", mimeType: "message/rfc822", buffer: Buffer.from(eml) });
     await zeile().waitFor(); await zeile().locator(".badge:not(:has-text('läuft'))").first().waitFor();
-    const t = await zeile().innerText();
+    // B8 (#366, 10.12.2026): Mailkopf (Absender) steht hinter ⓘ der Zeile – gelesen wird der ganze Text der Zeile (auch hinter ⓘ).
+    const t = await zeile().evaluate((e) => e.textContent || "");
     soll(t.includes("Kundenkarte Beispiel") && !/Geschützter Eingang|geschützte Absender/.test(t), t.replace(/\s+/g, " ").slice(0, 200));
   });
   await step("Prüf-Fenster: Absender aus dem Mailkopf, Titel = Betreff", async () => {
@@ -55,7 +56,8 @@ try {
     await page.locator("[data-mail-ansicht] [role=status]", { hasText: "Als PDF abgelegt" }).waitFor({ timeout: 20000 });
     await page.keyboard.press("Escape");
     // Gerätetest 2.28.106 Fund 11: PDF-Fassung jetzt über die Bibliothek (Dateiname „.pdf“ steht auf der Karte hinter dem Auge).
-    await karteMit(page, "Karte sagt", /Datei: .{0,120}?\.pdf\b/i, { text: /Karte\s+sagt\s+Tsch/ });
+    // B8 (#366): die Karte nennt den Dateinamen ohne „Datei:“ davor.
+    await karteMit(page, "Karte sagt", /Karte sagt Tsch\S*\.pdf\b/i, { text: /Karte\s+sagt\s+Tsch/ });
   });
   await step("Keine Seitenfehler", async () => !errors.filter((e) => !/favicon|ERR_|net::/i.test(e)).length || errors.slice(0, 3).join(" | "));
 } finally { await browser.close(); await app.stop(); }
