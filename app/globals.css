@@ -4490,3 +4490,9 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 /* c) Aufgeklappte Kopfleiste: jede Kachel füllt ihr Feld (vorher unterschiedlich breit und linksbündig – die Reihen standen nicht mittig). */
 .site-header .kl-menue-liste .kl-k, .site-header .kl-menue-liste .kl-k > *, .site-header .kl-menue-liste .kl-k :is(.icon-button, a.icon-button, .pro-schrift, .pro-schrift-knopf) { width: 100%; min-width: 0; max-width: 100%; }
 .site-header .kl-menue-liste .kl-k :is(.icon-button, a.icon-button) { width: 100% !important; overflow: hidden; } /* gegen das Knopfmaß „width: auto !important“ für Knöpfe mit Wort */
+/* Auftrag 3 (Liste aus #366): der Punkt zwischen Bereich und Art ist ein eigenes Zeichen – er bleibt, auch wenn beide Links mit „…“ kürzen. */
+.library-document-kicker { gap: 5px; }
+.library-document-kicker .kicker-punkt { flex: none; color: var(--muted); font-weight: 700; }
+.library-document-kicker button + button::before, .library-document-kicker button::after { content: none; }
+/* Chip „ähnlich wie … in der Akte“: als Block kürzt er mit „…“ (im Flex-Kasten schnitt der Text ohne Zeichen ab). */
+.queue-zeile-unter > .badge.queue-aehnlich { display: block; width: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
