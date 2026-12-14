@@ -4499,3 +4499,30 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .library-document-kicker button + button::before, .library-document-kicker button::after { content: none; }
 /* Chip „ähnlich wie … in der Akte“: als Block kürzt er mit „…“ (im Flex-Kasten schnitt der Text ohne Zeichen ab). */
 .queue-zeile-unter > .badge.queue-aehnlich { display: block; width: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* HS2 14.12.2026 (Fotos 360 px, drei Korrekturen) */
+/* 1) Auswahl-Leiste: keine Karte, EINE Zeile – [☑ Alle (n)] [✦ KI (n)] [Hauptaktion] [⋯] [ⓘ]. */
+.app-shell .auswahl-leiste, .auswahl-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); margin: 6px 0; padding: 2px 0; border: 0; border-radius: 0; background: none; box-shadow: none; min-width: 0; }
+.auswahl-leiste.aktiv { border: 0; background: none; }
+.auswahl-leiste .auswahl-alle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 700; white-space: nowrap; }
+.auswahl-leiste .auswahl-zahl { font-weight: 700; white-space: nowrap; }
+.auswahl-leiste .auswahl-aktionen { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); min-width: 0; }
+.auswahl-leiste .auswahl-aktionen .button { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); line-height: 1.2; white-space: nowrap; }
+@media (max-width: 600px) { .auswahl-leiste, .auswahl-leiste .auswahl-aktionen { flex-wrap: nowrap; } .auswahl-leiste .auswahl-aktionen .button { padding: 4px 8px; min-width: 0; } }
+/* 2) Bibliothekszeile am Handy zweizeilig: oben Haken + Titel über die ganze Breite, darunter Datum links und die Symbolknöpfe rechts
+      (vorher stand der Titel neben fünf Knöpfen und kürzte nach rund zehn Zeichen). */
+@media (max-width: 600px) {
+  .library-zeile { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "w t t" "w d a"; row-gap: 0; padding: 4px 6px; align-items: center; }
+  .library-zeile > .library-zeile-titel { grid-area: t; padding: 4px 0 0; }
+  .library-zeile > .library-zeile-datum { grid-area: d; align-self: center; }
+  .library-zeile > .library-zeile-knoepfe, .library-zeile > .library-zeile-auf { grid-area: a; }
+  .library-aussortiert .library-zeile { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: "w t" "w d"; }
+}
+/* 3) Spracherkennung: Stufen als schlanke Zeilen („Mittel · empfohlen · 249 MB [Laden]“) statt drei Karten. */
+.sr-stufen { gap: 0; }
+.sr-stufe { flex-wrap: nowrap; padding: 3px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+.sr-stufe:last-child { border-bottom: 0; }
+.sr-name { flex: 1 1 auto; align-items: center; }
+.sr-name > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-name small { font-size: .88rem; }
+.sr-knoepfe { flex: none; flex-wrap: nowrap; }
+.sr-klein { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); }

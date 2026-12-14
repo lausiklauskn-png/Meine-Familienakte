@@ -57,16 +57,29 @@ try {
     return soll(s0 === "false" && an[0] === "true" && an[1] === String(n) && an[2].trim() === `(${n} gewählt)` && halb[0] === "mixed" && halb[1] === String(n - 1) && halb[2] === true
       && wieder[0] === "true" && wieder[1] === String(n) && aus[0] === "false" && aus[1] === "0" && (erste === "" || erste.includes(`Mit KI bearbeiten (${n})`)), { s0, an, erste, halb, wieder, aus });
   };
+  await step("Handy 360 px: Auswahl-Leiste ist EINE Zeile – [Alle (n)] [✦ KI (n)] [⋯], keine Karte, nichts läuft über; Bibliothekszeile zweizeilig mit ganzem Titel", async () => {
+    const alt = page.viewportSize(); await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(300);
+    const haken = leiste.locator("[data-auswahl-alle]"); if ((await haken.getAttribute("aria-checked")) !== "true") { await haken.click(); if ((await haken.getAttribute("aria-checked")) !== "true") await haken.click(); }
+    const r = await leiste.evaluate((l) => { const b = l.getBoundingClientRect(), cs = getComputedStyle(l); const k = [...l.querySelectorAll("button, input, strong, label")].filter((e) => e.offsetParent && !e.closest(".mehr-liste")).map((e) => e.getBoundingClientRect());
+      return { hoch: Math.round(b.height), reihen: new Set(k.map((x) => Math.round((x.top + x.bottom) / 2 / 12))).size, ueber: k.filter((x) => x.right > innerWidth + 0.5).length, karte: cs.borderTopWidth !== "0px" || cs.backgroundColor !== "rgba(0, 0, 0, 0)", text: l.innerText.replace(/\s+/g, " ").trim(), mehr: l.querySelectorAll("[data-aktion-mehr]").length }; });
+    const zeile = await page.locator("[data-bibliothek-liste] .library-zeile").first().evaluate((z) => { const t = z.querySelector(".library-zeile-titel").getBoundingClientRect(), d = z.querySelector(".library-zeile-datum").getBoundingClientRect(), k = z.querySelector(".library-zeile-knoepfe").getBoundingClientRect(), zb = z.getBoundingClientRect();
+      return { titelBreit: Math.round(t.width), zeileBreit: Math.round(zb.width), titelOben: t.bottom <= d.top + 2 && t.bottom <= k.top + 2, gleicheReihe: Math.abs((d.top + d.bottom) / 2 - (k.top + k.bottom) / 2) <= 8, datumLinks: d.left < k.left }; });
+    await haken.click(); await page.setViewportSize(alt); await page.waitForTimeout(300);
+    return soll(r.hoch <= 40 && r.reihen === 1 && !r.ueber && !r.karte && r.mehr === 1 && /^Alle \(3\) ✦ KI \(3\)$/.test(r.text) && zeile.titelBreit >= zeile.zeileBreit * 0.75 && zeile.titelOben && zeile.gleicheReihe && zeile.datumLinks, { r, zeile });
+  });
   await step("Alle-Haken Bibliothek: an → alle, einer weg → „mixed“, Tipp → wieder alle, noch einmal → 0; „(n gewählt)“ und direkt „✦ Mit KI bearbeiten (n)“", async () =>
     alleHaken(leiste, () => page.locator(`[data-bibliothek-liste] [data-bibliothek-wahl]`), 3));
-  await step("Mehrfachauswahl mit Abwahl: zwei anhaken, eines abwählen, „Auswahl aufheben“ leert alles", async () => {
+  await step("Mehrfachauswahl mit Abwahl: zwei anhaken, eines abwählen, der Alle-Haken leert alles (kein Knopf „Auswahl aufheben“ mehr)", async () => {
     await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().check();
     await page.locator(`[data-bibliothek-wahl="${ids.b}"]`).first().check();
     const zwei = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
     await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().uncheck();
     const eins = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
-    await leiste.locator("[data-auswahl-aufheben]").click();
+    // HS2 14.12.2026: „Auswahl aufheben“ gibt es nicht mehr – der Alle-Haken leert: aus der Teilauswahl erst alle, dann keine.
+    const aufheben = await leiste.locator("[data-auswahl-aufheben]").count();
+    await leiste.locator("[data-auswahl-alle]").click(); await leiste.locator("[data-auswahl-alle]").click();
     const keine = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
+    soll(aufheben === 0, "Knopf „Auswahl aufheben“ ist noch da");
     return soll(zwei === "2" && eins === "1" && keine === "0", { zwei, eins, keine });
   });
   await step("„Bereich ändern“: Auswahl, „✓ Speichern“, „Gespeichert ✓“ an der Stelle, Register geändert", async () => {
