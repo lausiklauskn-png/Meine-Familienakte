@@ -302,6 +302,17 @@ try {
     soll(mb > 5 && mb < 40, mb);
     return `${mb.toFixed(1)} MB (ohne Discovery, Lesekern aus der Akte)`;
   });
+  await step("Schriftstufe der Akte geht in den Rahmen: DO_RAHMEN.schrift = Faktor, Wechsel als Ereignis do-rahmen-schrift", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const vorher = await fr.evaluate(() => { window.__schrift = []; window.addEventListener("do-rahmen-schrift", (e) => window.__schrift.push(e.detail)); return window.DO_RAHMEN.schrift; });
+    await page.evaluate(() => { document.documentElement.dataset.proSchrift = "150"; });
+    await page.waitForTimeout(200);
+    const nachher = await fr.evaluate(() => ({ f: window.DO_RAHMEN.schrift, ereignisse: window.__schrift }));
+    await page.evaluate(() => { document.documentElement.dataset.proSchrift = "100"; });
+    await page.waitForTimeout(200);
+    const zurueck = await fr.evaluate(() => window.DO_RAHMEN.schrift);
+    return soll(vorher === 1 && nachher.f === 1.5 && nachher.ereignisse.join() === "1.5" && zurueck === 1, { vorher, nachher, zurueck }) && `1 → 1,5 (Ereignis) → 1`;
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")) && "keine"; });
 
   // Gegenproben in eigenem Fenster
