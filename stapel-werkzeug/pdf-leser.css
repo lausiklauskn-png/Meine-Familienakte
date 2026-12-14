@@ -69,3 +69,4 @@
 .pl-ki-vorschlag { white-space: nowrap; }
 /* Paket 119 Punkt 3: ganz unten auf der Seite steht das Korrekturfeld über dem Wort (sonst darunter). */
 .pl-wortfeld.pl-wortfeld-oben { transform: translateY(-100%); }
+.pl-neu-zeichnen { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; font-weight: 700; }

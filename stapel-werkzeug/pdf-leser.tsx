@@ -44,14 +44,22 @@ export function gedreht(r: { x: number; y: number; w: number; h: number }, grad:
 function Seitenbild({ i, nah, breitePx, drehung, zeichne }: { i: number; nah: boolean; breitePx: number; drehung: number; zeichne: (i: number, c: HTMLCanvasElement, breite: number, drehung: number) => Promise<void> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [fertig, setFertig] = useState(false);
+  // Paket 119 Punkt 5 (Klaus: Seite blieb leer): ein Fehler beim Zeichnen wird einmal wiederholt; bleibt die Seite leer, steht es da –
+  // mit „Seite neu zeichnen“, statt einer stillen weißen Fläche.
+  const [fehler, setFehler] = useState(false);
+  const [versuch, setVersuch] = useState(0);
   useEffect(() => {
     const c = ref.current; if (!c) return;
     if (!nah) { c.width = c.height = 0; setFertig(false); return; }
     let aus = false;
-    const t = window.setTimeout(() => { void zeichne(i, c, breitePx, drehung).then(() => { if (!aus) setFertig(true); }).catch(() => undefined); }, 60);
+    const los = (rest: number) => zeichne(i, c, breitePx, drehung).then(() => { if (!aus) { setFertig(true); setFehler(false); } }, () => { if (aus) return; if (rest > 0) window.setTimeout(() => { if (!aus) void los(rest - 1); }, 300); else setFehler(true); });
+    const t = window.setTimeout(() => { void los(1); }, 60);
     return () => { aus = true; window.clearTimeout(t); };
-  }, [nah, breitePx, drehung, i, zeichne]);
-  return <canvas ref={ref} className={fertig ? "fertig" : ""} aria-hidden="true"/>;
+  }, [nah, breitePx, drehung, i, zeichne, versuch]);
+  return <>
+    <canvas ref={ref} className={fertig ? "fertig" : ""} aria-hidden="true"/>
+    {fehler && !fertig && <button type="button" className="pl-neu-zeichnen text-link" onClick={() => { setFehler(false); setVersuch((v) => v + 1); }} data-leser-neu-zeichnen={i}>Seite neu zeichnen</button>}
+  </>;
 }
 
 export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken, vorSeite, seitenKlasse, seitenZusatz, kopfZusatz, fuss, onSeite, steuerung, beschriftung = "Seite", onWort, onAlleRichtig, onAlleKi }: {
@@ -105,7 +113,7 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
     }), { root: b, rootMargin: "150% 0px" });
     seitenRef.current.slice(0, n).forEach((el) => el && io.observe(el));
     return () => io.disconnect();
-  }, [n]);
+  }, [n, seiten]);
   // aktuelle Seite = oberste sichtbare
   const rechne = useRef(0);
   const beimScrollen = useCallback(() => {
@@ -121,7 +129,10 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
 
   const zuSeite = useCallback((i: number, versatz = 0) => {
     const b = band.current, el = seitenRef.current[Math.max(0, Math.min(n - 1, i))]; if (!b || !el) return;
-    b.scrollTo({ top: Math.max(0, el.offsetTop - 8 + versatz), behavior: "auto" }); setJetzt(Math.max(0, Math.min(n - 1, i)));
+    const ziel = Math.max(0, Math.min(n - 1, i));
+    b.scrollTo({ top: Math.max(0, el.offsetTop - 8 + versatz), behavior: "auto" }); setJetzt(ziel);
+    // Paket 119 Punkt 5: die Zielseite (und ihre Nachbarn) sicher zeichnen, auch wenn der Beobachter den Sprung verpasst.
+    setNah((alt) => { if ([ziel - 1, ziel, ziel + 1].every((k) => k < 0 || k >= n || alt.has(k))) return alt; const m = new Set(alt); for (const k of [ziel - 1, ziel, ziel + 1]) if (k >= 0 && k < n) m.add(k); return m; });
   }, [n]);
   useEffect(() => { if (steuerung) steuerung.current = { zuSeite }; }, [steuerung, zuSeite]);
 
