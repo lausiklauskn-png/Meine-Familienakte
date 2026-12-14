@@ -34,7 +34,7 @@ const MESSEN = `window.__knopfMessen = (wurzelSel, grenze) => {
   return { anzahl: liste.length, fehler, anteil: Math.round(summe / vh * 100), kacheln, vars: ["--knopf-hoehe", "--knopf-pad", "--knopf-schrift", "--knopf-luecke", "--knopf-schritt-hoehe"].map((v) => cs.getPropertyValue(v).trim()) };
 };`;
 
-const BREITEN = [{ name: "360", viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, grenze: 28, hoehe: "28px" }, { name: "1280", viewport: { width: 1280, height: 800 }, grenze: 28, hoehe: "28px" }];
+const BREITEN = [{ name: "360", viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, grenze: 28, hoehe: "1.75rem" }, { name: "1280", viewport: { width: 1280, height: 800 }, grenze: 28, hoehe: "1.75rem" }];
 const app = await startApp(); const browser = await launchBrowser();
 const pruefe = async (page, b, ort, wurzel, foto) => {
   await page.waitForTimeout(300);
