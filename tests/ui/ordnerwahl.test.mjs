@@ -5,7 +5,7 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { startApp, launchBrowser, DESKTOP, ready, step, summary, collectErrors, fail } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, step, summary, collectErrors, fail, menuEintrag } from "./_harness.mjs";
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 
 // Gestelltes Ordner-Plugin (FamilyFolders) mit Unterordner; zählt, wie oft die Ordnerwahl des Geräts aufging.
@@ -24,8 +24,8 @@ const nativStellen = () => {
   };
   window.Capacitor = { ...(window.Capacitor || {}), isNativePlatform: () => true, getPlatform: () => "android", Plugins: { ...(window.Capacitor?.Plugins || {}), FamilyFolders: ff } };
 };
-const eingang = (page) => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction("eingang"); const q = t.objectStore("eingang").getAll(); t.oncomplete = () => { r.result.close(); ok(q.result.map((x) => x.file?.name || "")); }; }; r.onerror = () => ok([]); }));
-const warteEingang = async (page, muster, n) => { let w = []; for (let i = 0; i < 60; i++) { w = (await eingang(page)).filter((x) => muster.test(x)); if (w.length >= n) break; await page.waitForTimeout(250); } return w; };
+const eingang = (page, db = "FamilienakteStapel1") => page.evaluate((db) => new Promise((ok) => { const r = indexedDB.open(db); r.onsuccess = () => { if (!r.result.objectStoreNames.contains("eingang")) { r.result.close(); ok([]); return; } const t = r.result.transaction("eingang"); const q = t.objectStore("eingang").getAll(); t.oncomplete = () => { r.result.close(); ok(q.result.map((x) => x.file?.name || "")); }; }; r.onerror = () => ok([]); }), db);
+const warteEingang = async (page, muster, n, db) => { let w = []; for (let i = 0; i < 60; i++) { w = (await eingang(page, db)).filter((x) => muster.test(x)); if (w.length >= n) break; await page.waitForTimeout(250); } return w; };
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -83,6 +83,19 @@ try {
     await page.locator("[data-pseudo-ordner]").dispatchEvent("click");
     let n = 0; for (let i = 0; i < 60 && n < 3; i++) { n = await page.locator("[data-pseudo-stueck]").count(); if (n < 3) await page.waitForTimeout(250); }
     return soll(n === 3 && await page.evaluate(() => window.__ordnerWahl) === 3, { n }) && `${n} Zeilen`;
+  });
+  // HS2 14.12.: auch das Hochladen-Fenster („Ganzen Ordner wählen“) mit Probe – geöffnet über „Unterlage“ an einem Vorgang (Beispielfamilie)
+  const dp = await (await browser.newContext(DESKTOP)).newPage(); dp.setDefaultTimeout(20000);
+  await dp.goto(`${app.base}?demo=1`, { waitUntil: "networkidle" }); await ready(dp);
+  await dp.evaluate(nativStellen);
+  await step("Hochladen-Fenster › Ganzen Ordner wählen (App): echte Ordnerwahl, 3 Dateien samt Unterordner in den Eingang", async () => {
+    await menuEintrag(dp, "Vorgänge"); await dp.locator("#cockpit-cases").waitFor();
+    await dp.locator("[data-vorgang-zeile] [data-cockpit-eintrag]").first().click(); await dp.locator("#cockpit-dossier").waitFor();
+    await dp.click('[data-vorgang-werkzeug="unterlage"]');
+    await dp.click("[data-upload-ordner]");
+    const w = await warteEingang(dp, /^Brief [ABC]\.pdf$/, 3, "Familienakte-Demo-v1:FamilienakteStapel1");
+    const wahl = await dp.evaluate(() => window.__ordnerWahl);
+    return soll(w.length === 3 && wahl === 1, { w, wahl }) && `${w.sort().join(", ")} · Ordnerwahl des Geräts 1×`;
   });
   await step("Keine Seitenfehler (App)", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")) && "keine"; });
 
