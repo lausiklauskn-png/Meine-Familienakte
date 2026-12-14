@@ -17,6 +17,35 @@
     if (cap && cap.Plugins && cap.Plugins.ProMail) Object.defineProperty(window, 'Capacitor', { value: cap, writable: false, configurable: false });
   } catch { /* fremdes Fenster */ }
 
+  // Rückweg „Mail öffnen ›“ (Klaus 14.12.2026, Termine › „Erkannt – bitte bestätigen“: „blinkt kurz auf und schließt sich wieder“).
+  // Die Seite von Private Brain öffnet die Mail selbst (assets/akte.js, `#pb-mail=…`). Hier nur der Wächter: geht die geöffnete Mail
+  // ohne Zutun der Person wieder zu (der Start des Postfachs zeichnet darüber), wird sie EINMAL wieder geöffnet; bleibt sie nicht
+  // offen oder liegt sie nicht mehr im Postfach, erfährt es die Akte (Nachricht „fa-pbmail-rueckweg“) und sagt den Grund.
+  // Die Angabe wird gelesen, bevor akte.js die Adresse auf „#mail“ zurücksetzt.
+  (() => {
+    const m = /#pb-mail=([^&]+)/.exec(location.hash || '');
+    if (!m || !oben || window.__faRueckwegWaechterAus) return;
+    let ref; try { ref = JSON.parse(decodeURIComponent(m[1])); } catch { return; }
+    if (!ref || typeof ref !== 'object') return;
+    const melden = (stand) => { try { oben.postMessage({ typ: 'fa-pbmail-rueckweg', stand }, location.origin); } catch { /* Fenster weg */ } };
+    let beruehrt = false, war = false, seit = 0, neu = 0;
+    const start = Date.now();
+    for (const n of ['pointerdown', 'keydown']) addEventListener(n, (e) => { if (e.isTrusted !== false) beruehrt = true; }, true);
+    const takt = setInterval(async () => {
+      const ende = (stand) => { clearInterval(takt); if (stand) melden(stand); };
+      if (beruehrt || Date.now() - start > 60000) return ende('');
+      if (document.querySelector('.pb-akte-rueckweg')) return ende('fehlt');
+      const offen = document.querySelector('.mail-app.live-mail')?.dataset.view === 'reader';
+      if (offen) { if (!war) { war = true; seit = Date.now(); melden('offen'); } else if (Date.now() - seit > 10000) ende(''); return; }
+      if (!war) return; // noch nicht geöffnet: akte.js wartet auf das Postfach
+      if (neu >= 1) return ende('zu');
+      neu++; war = false;
+      let ok = false;
+      try { ok = !!(ref.a && Number.isSafeInteger(ref.u) && await window.PBLiveMail?.openRemote?.({ account: ref.a, folder: ref.f, validity: ref.v, uid: ref.u, messageId: ref.m })); } catch { ok = false; }
+      if (!ok) ende('zu');
+    }, 300);
+  })();
+
   // Was die Hauptseite von Private Brain sonst stellt – hier ohne Speicher.
   window.CATALOG = [];
   window.idbPut = async () => {};
