@@ -20,7 +20,7 @@ export const STAPEL_TEXTE: StapelAnschluss["texte"] = {
   ablageInfo: KOPIE_ABLAGE,
   nichtBestaetigt: "Nicht bestätigte Briefe warten im Eingang.",
 };
-export const STAPEL_SPEICHER = { stelle: "familienakte-stapel-stelle-v1" };
+export const STAPEL_SPEICHER = { stelle: "familienakte-stapel-stelle-v1", kleingedruckt: "familienakte-stapel-kleingedruckt-v1" };
 
 /** Lern-Zählwerte von „Mit KI bearbeiten“ (nur Zahlen, keine Texte – Lernbericht unter Hilfe › App verbessern holt sie hier ab). */
 const LERNEN = "familienakte-stapel-lernen-v1";

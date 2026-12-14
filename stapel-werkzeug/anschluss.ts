@@ -118,7 +118,7 @@ export type StapelAnschluss = {
   modus: StapelModus;
   texte: StapelTexte;
   /** Schlüssel im Gerätespeicher der App: letzte Stelle je Stapel */
-  speicher: { stelle: string };
+  speicher: { stelle: string; /** Lernpaare „Rückseite mit Kleingedrucktem → anhängen/weglassen“ je Art (ohne: ab Werk „anhängen“, nichts gemerkt) */ kleingedruckt?: string };
   ui: StapelBausteine;
   dienste: StapelDienste;
   pdfLib: () => Promise<unknown>;

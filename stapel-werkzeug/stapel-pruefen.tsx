@@ -9,7 +9,7 @@ import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, GripVertical, 
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import "./stapel-pruefen.css";
 import type { StapelAnalyse } from "./dienste";
-import { lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type TeilVorschlag } from "./kern/index.ts";
+import { kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type KleinArt, type KleinWahl, type TeilVorschlag } from "./kern/index.ts";
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
 import { ZusammenContainer, type ZfZug } from "./zusammen-container";
@@ -21,6 +21,13 @@ import { anschlussPruefen, type BriefEintrag, type BriefVorgabe, type KopieBrief
 export type { BriefVorgabe, StapelQuelle } from "./anschluss";
 
 function stelleLesen(schluessel: string, k: string): number { try { return Number((JSON.parse(localStorage.getItem(schluessel) || "{}") as Record<string, number>)[k]) || 0; } catch { return 0; } }
+// Paket 119 Punkt 10: Lernpaare Kleingedrucktes (Art → Wahl), im Gerätespeicher der App
+type KleinLern = Partial<Record<KleinArt, { wahl: KleinWahl; n: number }>>;
+function kleinLesen(schluessel?: string): KleinLern { if (!schluessel) return {}; try { return JSON.parse(localStorage.getItem(schluessel) || "{}") as KleinLern; } catch { return {}; } }
+function kleinMerken(schluessel: string | undefined, art: KleinArt, wahl: KleinWahl) {
+  if (!schluessel) return; const l = kleinLesen(schluessel); l[art] = { wahl, n: (l[art]?.wahl === wahl ? l[art]!.n : 0) + 1 };
+  try { localStorage.setItem(schluessel, JSON.stringify(l)); } catch { /* nur für diese Sitzung */ }
+}
 function stelleMerken(schluessel: string, k: string, i: number) {
   try { const m = JSON.parse(localStorage.getItem(schluessel) || "{}") as Record<string, number>; delete m[k]; m[k] = i; const e = Object.entries(m).slice(-20); localStorage.setItem(schluessel, JSON.stringify(Object.fromEntries(e))); } catch { /* nur diese Sitzung */ }
 }
@@ -224,8 +231,16 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         if (aus) return;
         zfDaten.current.set(aktuell.key, { file, analyse: a });
         const w = wiederTrennen.current && wiederTrennen.current.qKey === aktuell.key ? wiederTrennen.current : null;
+        const vorWeg = new Map([...Object.entries(a.wegGrund || {}).map(([i, g]) => [Number(i), g] as [number, string]), ...(entnommenRef.current[aktuell.key] || []).map((i) => [i, "zusammengeführt"] as [number, string])]);
+        const klein = kleingedrucktFinden(a.seiten, [...vorWeg.keys()]); setKlein(klein);
         if (w) { wiederTrennen.current = null; setSchnitte(new Map(w.schnitte as Array<[number, "sicher" | "vorschlag" | "hand"]>)); setWegWahl(new Map(w.weg)); setDrehung(w.drehung || {}); }
-        else { setSchnitte(new Map(a.vorschlag.schnitte)); setWegWahl(new Map([...Object.entries(a.wegGrund || {}).map(([i, g]) => [Number(i), g] as [number, string]), ...(entnommenRef.current[aktuell.key] || []).map((i) => [i, "zusammengeführt"] as [number, string])])); setDrehung({}); }
+        else {
+          // Rückseiten mit Kleingedrucktem: gemerkte Wahl je Art, sonst „an den vorherigen Brief anhängen“
+          const lern = kleinLesen(an.speicher.kleingedruckt);
+          let st: { schnitte: Map<number, "sicher" | "vorschlag" | "hand">; weg: Map<number, string> } = { schnitte: new Map(a.vorschlag.schnitte), weg: vorWeg };
+          for (const k of klein) st = kleingedrucktAnwenden(st.schnitte, st.weg, k.seite, lern[k.art]?.wahl || "anhaengen");
+          setSchnitte(st.schnitte); setWegWahl(st.weg); setDrehung({});
+        }
         setGelesen({ key: aktuell.key, a });
       } catch (e) {
         if (aus) return;
@@ -239,6 +254,10 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const n = analyse?.seiten.length || 0;
   // Weglassen (Klaus 09.12.): vorgeschlagen (Trennblatt, leer, fast leer, doppelt) schon grau; je Seite weglassen/zurückholen
   const [wegWahl, setWegWahl] = useState<Map<number, string>>(new Map());
+  const [klein, setKlein] = useState<Array<{ seite: number; art: KleinArt }>>([]);
+  const kleinWaehlen = (seite: number, art: KleinArt, wahl: KleinWahl) => {
+    const st = kleingedrucktAnwenden(schnitte, wegWahl, seite, wahl); setSchnitte(st.schnitte); setWegWahl(st.weg); kleinMerken(an.speicher.kleingedruckt, art, wahl);
+  };
   const [drehung, setDrehung] = useState<Record<number, number>>({});
   const weg = useMemo(() => new Set(wegWahl.keys()), [wegWahl]);
   const weglassen = (i: number) => setWegWahl((alt) => { const m = new Map(alt); if (m.has(i)) m.delete(i); else m.set(i, "von dir"); return m; });
@@ -636,8 +655,14 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
           }}
           seitenZusatz={(i) => <span className="stapel-seite-knoepfe" data-stapel-seite={i}>
             {weg.has(i) ? <><span className="stapel-weg" data-stapel-weg>{wegWahl.get(i) === "von dir" ? "weggelassen" : `weggelassen · ${wegWahl.get(i)}`}</span>
-              <button type="button" className="button secondary klein" onClick={() => weglassen(i)} data-seite-zurueck={i}><Undo2 size={14} aria-hidden="true"/>Rückgängig</button></>
+              <button type="button" className="button secondary klein" onClick={() => { const k = klein.find((x) => x.seite === i); if (k && wegWahl.get(i) === "Kleingedrucktes") kleinWaehlen(i, k.art, "anhaengen"); else weglassen(i); }} data-seite-zurueck={i}><Undo2 size={14} aria-hidden="true"/>Rückgängig</button></>
               : <>{analyse.beilage?.includes(i) && <span className="stapel-beilage" data-stapel-beilage>Beilage/Werbung?</span>}
+                {(() => { const k = klein.find((x) => x.seite === i); if (!k) return null; const vor = teilVon.get(i - 1);
+                  return <span className="stapel-klein" data-stapel-klein={i} data-stapel-klein-art={k.art}>
+                    <span className="stapel-klein-text" title={`Rückseite mit ${k.art === "Rechtliches" ? "Rechtstexten" : k.art} – gehört zum Brief davor`}>{k.art}-Rückseite</span>
+                    {schnitte.has(i) && schnitte.get(i) !== "sicher" && <button type="button" className="button secondary klein" onClick={() => kleinWaehlen(i, k.art, "anhaengen")} title={vor !== undefined ? `An Brief ${vor + 1} anhängen` : "An den vorherigen Brief anhängen"} data-stapel-klein-anhaengen={i}>Anhängen</button>}
+                    <button type="button" className="button secondary klein" onClick={() => kleinWaehlen(i, k.art, "weglassen")} title="Diese Rückseite weglassen" data-stapel-klein-weglassen={i}>Weglassen</button>
+                  </span>; })()}
                 {zfOffen && aktuell && <span className="zf-seite-knoepfe">
                   <span className="zf-griff" onPointerDown={(e) => ziehenAnfangen(e, `Seite ${i + 1}`, (ziel, unter, _x, y) => { if (ziel?.dataset.zfZiel === "container") zfAblegen({ art: "seite", qKey: aktuell.key, seite: i }, zielVor(unter, y)); })} title="In den Container ziehen (Finger: lange drücken)" data-zf-seite-griff={i}><GripVertical size={16} aria-hidden="true"/></span>
                   <button type="button" className="icon-button" onClick={() => zfAblegen({ art: "seite", qKey: aktuell.key, seite: i }, null)} aria-label={`Seite ${i + 1} in den Container`} title="In den Container" data-zf-seite-dazu={i}><Plus size={16}/></button></span>}

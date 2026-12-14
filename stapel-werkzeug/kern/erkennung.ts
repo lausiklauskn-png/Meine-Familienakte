@@ -210,6 +210,42 @@ export function wegVorschlagen(seiten: Seite[], vorschlag?: Pick<Vorschlag, "weg
   });
   return { weg, beilage };
 }
+// ---------- Rückseiten mit Kleingedrucktem (Paket 119 Punkt 10, HS2 14.12.2026) ----------
+// Rückseiten, auf denen nur AGB, Datenschutzhinweise oder andere Rechtstexte stehen, sind kein neuer Brief: Vorschlag „an den
+// vorherigen Brief anhängen“ (ab Werk) oder „weglassen“; die Wahl merkt sich die App je Art (Lernpaar) und schlägt sie das nächste Mal vor.
+export type KleinArt = "AGB" | "Datenschutz" | "Rechtliches";
+export type KleinWahl = "anhaengen" | "weglassen";
+const KLEIN: Array<[KleinArt, RegExp]> = [
+  ["AGB", /\b(allgemeinen? geschäftsbedingungen|agb|vertragsbedingungen|lieferbedingungen|zahlungsbedingungen|eigentumsvorbehalt|gewährleistung|gerichtsstand|erfüllungsort)\b/gi],
+  ["Datenschutz", /\b(datenschutz\w*|dsgvo|ds-gvo|datenschutz-grundverordnung|personenbezogenen? daten|betroffenenrechte?|verantwortliche[rn]? (?:stelle|im sinne)|art\.?\s*1[345]\b|auskunftsrecht|widerspruchsrecht|aufsichtsbehörde)\b/gi],
+  ["Rechtliches", /\b(widerrufsbelehrung|widerrufsrecht|widerrufsfrist|muster-widerrufsformular|verbraucherinformation\w*|haftungsausschluss|rechtliche hinweise|informationspflicht\w*|streitbeilegung|schlichtungsstelle|salvatorische)\b/gi],
+];
+/** Ist die Seite eine Rückseite nur mit Kleingedrucktem? Mindestens 3 verschiedene Fachbegriffe, kein Briefanfang (Anrede, Anschrift, Betreff). */
+export function kleingedrucktArt(s: Seite): KleinArt | null {
+  if (!s.zeilen?.length || s.trennblatt || s.leer) return null;
+  const text = s.zeilen.map((z) => z.text).join(" ");
+  const treffer = KLEIN.map(([art, re]) => [art, new Set((text.match(re) || []).map((w) => w.toLowerCase().replace(/\s+/g, " ")))] as const);
+  const alle = treffer.reduce((n, [, w]) => n + w.size, 0);
+  if (alle < 3) return null;
+  const m = seiteMerkmale(s.zeilen);
+  if (m.anrede || m.anschrift || m.betreff) return null;
+  return [...treffer].sort((a, b) => b[1].size - a[1].size)[0][0];
+}
+/** Alle Rückseiten mit Kleingedrucktem (nicht die erste Seite, nicht schon weggelassene). */
+export function kleingedrucktFinden(seiten: Seite[], weg: Iterable<number> = []): Array<{ seite: number; art: KleinArt }> {
+  const w = new Set(weg), aus: Array<{ seite: number; art: KleinArt }> = [];
+  seiten.forEach((s, i) => { if (i === 0 || w.has(i)) return; const art = kleingedrucktArt(s); if (art) aus.push({ seite: i, art }); });
+  return aus;
+}
+/** Wahl anwenden: „anhaengen“ nimmt einen vorgeschlagenen Schnitt vor der Seite weg (ein sicherer Schnitt – Trennblatt – bleibt),
+ *  „weglassen“ lässt die Seite weg. Gibt neue Schnitte und Weglassungen zurück (nichts wird verändert). */
+export function kleingedrucktAnwenden<S extends string>(schnitte: Map<number, S>, weg: Map<number, string>, seite: number, wahl: KleinWahl): { schnitte: Map<number, S>; weg: Map<number, string> } {
+  const s2 = new Map(schnitte), w2 = new Map(weg);
+  if (wahl === "anhaengen") { if (s2.get(seite) !== "sicher") s2.delete(seite); if (w2.get(seite) === "Kleingedrucktes") w2.delete(seite); }
+  else w2.set(seite, "Kleingedrucktes");
+  return { schnitte: s2, weg: w2 };
+}
+
 export type Merkmale = {
   seiteVon?: { x: number; n: number }; seiteNr?: number; anrede: boolean; gruss: boolean; anschrift: boolean;
   datumOben: boolean; betreff: boolean; kopf: string[];

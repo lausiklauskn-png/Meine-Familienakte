@@ -282,4 +282,33 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.equal(D.getProducer(), "Probeprogramm");
   gruen("Zusammenführen: keine doppelte Seite, umsortieren, entfernen, ganz/entnommen; PDF genau in Container-Reihenfolge (Gegenprobe ohne Umsortieren: andere Reihenfolge); Stand Fassung 2 → 3");
 }
+{
+  // Paket 119 Punkt 10 (HS2 14.12.2026): Rückseiten nur mit AGB/Datenschutz/Rechtstexten → an den Brief davor hängen oder weglassen.
+  const Z = (...t) => t.map((text, i) => ({ text, y: 8 + i * 6 }));
+  const brief = { zeilen: Z("Erfundene Stadtwerke Musterhausen", "Frau Erika Probe", "Musterweg 3", "12345 Musterstadt", "Ihre Jahresabrechnung 2026", "Sehr geehrte Frau Probe,", "anbei Ihre Abrechnung.", "Mit freundlichen Grüßen") };
+  const agb = { zeilen: Z("Allgemeine Geschäftsbedingungen", "1. Geltungsbereich – diese AGB gelten für alle Verträge.", "2. Zahlungsbedingungen: 14 Tage netto.", "3. Eigentumsvorbehalt bis zur vollständigen Zahlung.", "4. Gerichtsstand ist Musterstadt.") };
+  const daten = { zeilen: Z("Hinweise zum Datenschutz", "Verantwortliche Stelle im Sinne der DSGVO ist …", "Wir verarbeiten personenbezogene Daten nach Art. 6 DSGVO.", "Sie haben ein Auskunftsrecht und ein Widerspruchsrecht.", "Beschwerde bei der Aufsichtsbehörde.") };
+  const neu = { zeilen: Z("Erfundene Versicherung AG", "Herrn Max Probe", "Musterweg 3", "12345 Musterstadt", "Ihr Vertrag Nr. 4711", "Sehr geehrter Herr Probe,", "Ihre Police liegt bei.") };
+  // Gegenproben: ein Brief, der Datenschutz nur erwähnt, und ein Briefanfang mit vielen Rechtswörtern bleiben Briefe
+  const erwaehnt = { zeilen: Z("Erfundenes Amt", "Sehr geehrte Frau Probe,", "Hinweise zum Datenschutz finden Sie online.", "Mit freundlichen Grüßen") };
+  const anfang = { zeilen: Z("Erfundener Händler", "Frau Erika Probe", "12345 Musterstadt", "Betreff: Ihre Bestellung", "Sehr geehrte Frau Probe,", "es gelten unsere AGB, die Datenschutzhinweise nach DSGVO und das Widerrufsrecht.") };
+  assert.equal(k.kleingedrucktArt(agb), "AGB"); assert.equal(k.kleingedrucktArt(daten), "Datenschutz");
+  assert.equal(k.kleingedrucktArt(brief), null); assert.equal(k.kleingedrucktArt(erwaehnt), null, "nur erwähnt"); assert.equal(k.kleingedrucktArt(anfang), null, "Briefanfang bleibt Brief");
+  const seiten = [brief, agb, neu, daten];
+  const f = k.kleingedrucktFinden(seiten);
+  assert.deepEqual(f, [{ seite: 1, art: "AGB" }, { seite: 3, art: "Datenschutz" }]);
+  assert.deepEqual(k.kleingedrucktFinden(seiten, [1]).map((x) => x.seite), [3], "schon weggelassene zählt nicht");
+  // ein vorgeschlagener Schnitt vor der AGB-Seite (z. B. anderer Briefkopf) – anhängen nimmt ihn weg, ein sicherer (Trennblatt) bleibt
+  const schnitte = new Map([[1, "vorschlag"], [2, "vorschlag"], [3, "sicher"]]);
+  const gegen = k.teileAusSchnitten(4, schnitte.keys());
+  let st = { schnitte, weg: new Map() };
+  for (const x of f) st = k.kleingedrucktAnwenden(st.schnitte, st.weg, x.seite, "anhaengen");
+  const teile = k.teileAusSchnitten(4, st.schnitte.keys(), st.weg.keys());
+  assert.deepEqual(teile, [[0, 1], [2], [3]], JSON.stringify(teile)); assert.deepEqual(gegen, [[0], [1], [2], [3]], "Gegenprobe ohne Anwenden: AGB-Seite wäre ein eigener Brief");
+  const w = k.kleingedrucktAnwenden(st.schnitte, st.weg, 1, "weglassen");
+  assert.equal(w.weg.get(1), "Kleingedrucktes"); assert.deepEqual(k.teileAusSchnitten(4, w.schnitte.keys(), w.weg.keys()), [[0], [2], [3]]);
+  const z = k.kleingedrucktAnwenden(w.schnitte, w.weg, 1, "anhaengen"); assert.ok(!z.weg.has(1), "anhängen holt die Seite zurück");
+  assert.ok(schnitte.has(1), "nichts wird verändert (neue Maps)");
+  gruen("Kleingedrucktes: AGB-/Datenschutz-Rückseite erkannt (Brief, „nur erwähnt“ und Briefanfang nicht), anhängen nimmt den Vorschlags-Schnitt (Trennblatt bleibt), weglassen/zurück; Gegenprobe ohne: eigener Brief");
+}
 console.log(`\nStapel trennen: ${n} grün`);
