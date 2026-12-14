@@ -26,6 +26,8 @@ try {
   for (const [name, vp] of [["1280", { width: 1280, height: 800 }], ["360", { width: 360, height: 740 }]]) {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, locale: "de-DE", hasTouch: vp.width < 600 });
     await ctx.addInitScript("globalThis.__unsicherUnter = 93; globalThis.__unsicherFilterAus = true;");
+    // feste Höhen wie in #373 (Klaus 14.12.), bis sie auf main sind
+    await ctx.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = ":root{--knopf-hoehe:28px;--knopf-schrift:13px;--knopf-hoehe-haupt:32px;--feld-hoehe:28px;--such-hoehe:32px;--chip-hoehe:22px;--knopf-pad:0 10px}"; document.head.appendChild(st); }));
     const page = await ctx.newPage(); page.setDefaultTimeout(180000);
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     // 1 Genau/Schnell im Fenster (Schritt Wählen, eine Datei gewählt)

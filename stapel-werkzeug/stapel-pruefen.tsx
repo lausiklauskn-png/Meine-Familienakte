@@ -315,7 +315,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       zahl += neu.length; return neu.length;
     };
     const melden = (fehler: string[] = [], abgebrochen = false) => setHinweis([abgebrochen ? "Angehalten – die fertigen Teile bleiben." : "",
-      zahl > 0 ? `✦ ${zahl} ${zahl === 1 ? "Berichtigung" : "Berichtigungen"} vorgeschlagen – im Text markiert: antippen, übernehmen oder ablehnen.` : "✦ Die KI fand nichts zu berichtigen.", ...fehler].filter(Boolean).join(" "));
+      zahl > 0 ? `✦ ${zahl} ${zahl === 1 ? "Vorschlag" : "Vorschläge"} im Text markiert` : "✦ Nichts zu berichtigen", ...fehler].filter(Boolean).join(" "));
     setArbeit("KI wird vorbereitet …"); const ab = new AbortController(); kiAbbruch.current = ab;
     try {
       const weg0 = await kiAn.direkt(); const frager = "fragen" in weg0 ? weg0 : null; const grund = "grund" in weg0 ? weg0.grund : "";
@@ -712,7 +712,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         <p className="stapel-unterzeile"><span className="stapel-name">{gewaehlt.length > 1 ? `Stapel ${k + 1} von ${gewaehlt.length}: ` : ""}{dateiLink(aktuell?.name || "", () => aktuelleDatei, { "data-stapel-dateilink": "aktuell" })}</span></p>
         {!analyse && !fehler && <p className="stapel-stand" role="status" data-stapel-stand><RefreshCw size={15} className="spin" aria-hidden="true"/> {stand} <button type="button" className="text-link" onClick={() => aktuelleDatei && d.stapelAbbrechen(aktuelleDatei)} data-stapel-abbrechen>Abbrechen</button></p>}
         {fehler && <p className="form-error">{fehler}</p>}
-        {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} Seiten · {teile.length} {teile.length === 1 ? "Brief" : "Briefe"} · {sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
+        {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} {n === 1 ? "Seite" : "Seiten"} · {teile.length} {teile.length === 1 ? "Brief" : "Briefe"} · {sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
         {analyse && (kiAn || ein?.bearbeitenFehlt) && (() => { const nT = teile.length, g = teile.filter((_, t) => trennGewaehlt.has(t)).length, alle = nT > 0 && g === nT, teil = g > 0 && !alle;
           return <div className="stapel-trenn-ki" data-stapel-trenn-ki>
             <label className="check-row stapel-wahl-alle"><input type="checkbox" checked={alle} aria-checked={teil ? "mixed" : alle} ref={(el) => { if (el) el.indeterminate = teil; }} onChange={() => setTrennWahl({ key: aktuell?.key || "", t: alle ? new Set() : new Set(teile.map((_, t) => t)) })} aria-label="Alle Briefe wählen" data-stapel-trenn-alle/><span>Alle{g > 0 ? ` (${g} gewählt)` : ""}</span></label>

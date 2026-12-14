@@ -3,12 +3,11 @@
    wenn die App sie (noch) nicht setzt: Handy (≤ 600 px) 32 px / 4px 10px, sonst 36 px / 6px 12px; Schrift 14 px; Lücke 6 px; Schritte 28 px.
    Text nie umbrechen – am Handy das kurze Wort (.stapel-kurz), das lange steht in Titel/Hinweis. */
 .stapel-kurz { display: none; }
-.stapel-pruefen .button { min-height: var(--knopf-hoehe, 36px); padding: var(--knopf-pad, 6px 12px); font-size: var(--knopf-schrift, 14px); line-height: 1.2; white-space: nowrap; }
+.stapel-pruefen .button { min-height: var(--knopf-hoehe, 28px); height: var(--knopf-hoehe, 28px); padding: var(--knopf-pad, 0 10px); font-size: var(--knopf-schrift, 13px); line-height: 1.2; white-space: nowrap; }
 .stapel-pruefen .button svg { width: 16px; height: 16px; flex: none; }
 .stapel-pruefen .stapel-wahl-knoepfe, .stapel-pruefen > .stapel-teil > .modal-actions { gap: var(--knopf-luecke, 6px); }
 .stapel-pruefen .stapel-schritte li { min-height: var(--knopf-schritt-hoehe, 28px); padding-top: 2px; padding-bottom: 2px; box-sizing: border-box; }
 @media (max-width: 600px) {
-  .stapel-pruefen .button { min-height: var(--knopf-hoehe, 32px); padding: var(--knopf-pad, 4px 10px); }
   .stapel-pruefen .stapel-lang { display: none; }
   .stapel-pruefen .stapel-kurz { display: inline; }
   /* Datei-Knöpfe: eine umbrechende Reihe (bei 360 px höchstens zwei) */
@@ -55,7 +54,6 @@
   .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 8px); }
   .stapel-pruefen .stapel-schritte { margin: 6px 0 2px; }
   .stapel-pruefen > .stapel-teil > .modal-actions { margin-top: 6px; padding-top: 6px; gap: 6px; }
-  .stapel-pruefen > .stapel-teil > .modal-actions .button { min-height: 34px; padding: 5px 9px; font-size: .84rem; }
 }
 /* Paket 119 Punkt 11 (HS2/Klaus 14.12.2026): Hinweise im Fenster als kleine Zeile, nie als Kasten; Dateinamen fett und einzeilig (… am Ende). */
 .stapel-pruefen .form-error { margin: 4px 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--danger, #a3262a); font-size: 13px; line-height: 1.35; }
@@ -68,7 +66,7 @@
 /* Paket 119 Punkt 8: Texterkennung Genau/Schnell – eine schlanke Zeile, kein Kasten */
 .stapel-lesart { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--knopf-luecke, 6px); margin: 6px 0 2px; font-size: 14px; }
 .stapel-lesart > span { color: var(--muted, #4a5560); }
-.stapel-lesart-wahl { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 28px; cursor: pointer; }
+.stapel-lesart-wahl { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-height: var(--knopf-hoehe, 28px); cursor: pointer; }
 .stapel-lesart-wahl input { margin: 0; }
 
 /* Paket 119 Punkt 10: Rückseite mit Kleingedrucktem – kleine Zeile an der Seite */
@@ -76,7 +74,7 @@
 .stapel-klein-text { font-size: 13px; font-weight: 600; white-space: nowrap; }
 
 /* Paket 119 Punkt 11: Dateinamen als fette Textlinks, einzeilig */
-.stapel-datei-zeile { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
+.stapel-datei-zeile { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--zeile-hoehe, 36px); }
 .stapel-datei-zeile > input { flex: none; width: auto; margin: 0; }
 .stapel-pruefen .stapel-dateilink, .stapel-dateilink { font-weight: 700; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .stapel-name { display: flex; min-width: 0; align-items: baseline; gap: 4px; white-space: nowrap; }
@@ -85,6 +83,13 @@
 /* Paket 119: „Text mit KI prüfen“ im Schritt Trennen – eine schlanke Zeile über dem Leser, Haken je Brief an seiner ersten Seite */
 .stapel-trenn-ki { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--knopf-luecke, 6px); margin: 2px 0 6px; }
 .stapel-trenn-ki .button { white-space: nowrap; }
-.stapel-trenn-wahl { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; min-height: 28px; border-radius: 8px; background: var(--surface, #fff); font-size: 13px; cursor: pointer; }
+.stapel-trenn-wahl { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; height: var(--chip-hoehe, 22px); border-radius: 8px; background: var(--surface, #fff); font-size: 13px; cursor: pointer; }
 .stapel-trenn-wahl input { margin: 0; }
-.stapel-trenn-ki .stapel-wahl-alle { padding: 0; margin: 0; min-height: 28px; background: none; border: 0; font-size: 14px; }
+.stapel-trenn-ki .stapel-wahl-alle { padding: 0; margin: 0; min-height: var(--knopf-hoehe, 28px); background: none; border: 0; font-size: 14px; }
+
+/* Klaus 14.12.2026 (HS2): Knöpfe --knopf-hoehe (28px), nur der eine Hauptknopf --knopf-hoehe-haupt (32px); Hinweise kleine Zeile 13px */
+.stapel-pruefen .modal-actions .button.primary { min-height: var(--knopf-hoehe-haupt, 32px) !important; height: var(--knopf-hoehe-haupt, 32px) !important; }
+.stapel-pruefen .icon-button { width: var(--knopf-hoehe, 28px); height: var(--knopf-hoehe, 28px); min-height: 0; }
+.stapel-pruefen .stapel-unterzeile, .stapel-pruefen .stapel-art { font-size: 13px; margin: 2px 0; }
+/* Schnitt-Linie zwischen den Seiten: ein Knopf in der Leiste – nicht höher als --knopf-hoehe */
+.stapel-pruefen .stapel-spalt .stapel-schnitt { box-sizing: border-box; height: var(--knopf-hoehe, 28px); min-height: 0; padding-top: 0; padding-bottom: 0; }

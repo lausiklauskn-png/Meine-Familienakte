@@ -35,6 +35,9 @@ for (const [name, vp] of [["1280", { width: 1280, height: 800 }], ["360", { widt
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, locale: "de-DE", hasTouch: vp.width < 600 });
   const page = await ctx.newPage(); page.setDefaultTimeout(60000);
   await page.addInitScript(() => { window.open = () => null; });
+  // Klaus 14.12.: die festen Höhen setzt die Kleinblöcke-Sitzung in app/globals.css (#373) – hier dieselben Werte, damit die Probe prüft,
+  // dass das Paket NUR diese Variablen nimmt (keine eigenen Höhen)
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = ":root{--knopf-hoehe:28px;--knopf-schrift:13px;--knopf-hoehe-haupt:32px;--feld-hoehe:28px;--such-hoehe:32px;--chip-hoehe:22px;--knopf-pad:0 10px}"; document.head.appendChild(st); }));
   const errors = collectErrors(page);
   const buch = await anthropicStellen(page);
   try {
@@ -70,7 +73,17 @@ for (const [name, vp] of [["1280", { width: 1280, height: 800 }], ["360", { widt
       soll(buch.anfragen.length - vorher === 1 && !klar.length && marken.join() === "ja,ja,schutz,schutz", { n: buch.anfragen.length - vorher, klar, marken });
       await page.locator("[data-stapel-schritt=trennen] [data-leser-ki=ja]").first().click();
       soll(await page.inputValue("[data-leser-wort]") === "Kundennummer", "Vorschlag nicht im Feld");
-      if (name === "360" || name === "1280") await page.screenshot({ path: path.join(BILDER, `trenn-ki-${name}.png`) });
+      // Klaus 14.12.: feste Höhen – Korrekturfeld und seine Knöpfe 28 px, kein Knopf/Feld im Fenster höher als 32 px, nur der Hauptknopf 32 px
+      const hoehen = await page.evaluate(() => {
+        const h = (el) => Math.round(el.getBoundingClientRect().height);
+        const feld = [...document.querySelectorAll("[data-leser-wortfeld] input, [data-leser-wortfeld] button")].filter((e) => e.offsetParent).map(h);
+        const zuHoch = [...document.querySelectorAll(".stapel-pruefen button, .stapel-pruefen input:not([type=checkbox]):not([type=radio]), .stapel-pruefen select")]
+          .filter((e) => e.offsetParent && h(e) > 32 && !e.closest(".pl-seite, .pl-leiste")).map((e) => `${(e.innerText || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 20)} ${h(e)}`);
+        const haupt = [...document.querySelectorAll(".stapel-pruefen .modal-actions .button.primary")].filter((e) => e.offsetParent).map(h);
+        return { feld, zuHoch, haupt };
+      });
+      soll(hoehen.feld.length >= 3 && hoehen.feld.every((x) => x === 28) && !hoehen.zuHoch.length && hoehen.haupt.every((x) => x === 32), hoehen);
+      await page.screenshot({ path: path.join(BILDER, `trenn-ki-${name}.png`) });
       await page.click("[data-leser-wort-stimmt]");
       await page.waitForFunction(() => document.querySelectorAll("[data-stapel-schritt=trennen] [data-leser-ki=ja]").length === 1);
       const lp = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "[]"), LERNPAARE);
