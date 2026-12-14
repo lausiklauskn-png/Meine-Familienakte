@@ -59,6 +59,23 @@ try {
     await page.locator("[data-stapel-schliessen]").click();
     return h;
   });
+  // Paket 119 Punkt 2: „Trennblatt drucken“ – Android-Druckweg (FamilienakteDruck, gestellt); ohne Druckweg nie still.
+  await step("Trennblatt drucken (App): geht an Androids Druckdienst als PDF, Hinweis im Fenster", async () => {
+    await page.evaluate(() => { window.__druck = []; window.Capacitor.Plugins.FamilienakteDruck = { dateiStueck: async () => {}, datei: async (a) => { window.__druck.push(a); return {}; }, einstellungen: async () => ({}) }; });
+    await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
+    await page.locator("[data-trennblatt-drucken]").click();
+    await page.locator("[data-stapel-hinweis]", { hasText: "Druckdialog geöffnet" }).waitFor({ timeout: 15000 });
+    const d = await page.evaluate(() => window.__druck);
+    return soll(d.length === 1 && d[0].mime === "application/pdf" && /\.pdf$/i.test(d[0].name), d) && `an den Druckdienst: ${d[0].name}`;
+  });
+  await step("Gegenprobe: Druckweg schlägt fehl → Trennblatt als PDF teilen statt still nichts", async () => {
+    await page.evaluate(() => { window.__geteilt = []; window.Capacitor.Plugins.FamilienakteDruck.datei = async () => { throw new Error("kein Drucker"); }; window.Capacitor.Plugins.FamilienakteShare = { ...(window.Capacitor.Plugins.FamilienakteShare || {}), teilenStueck: async () => ({}), teilenFertig: async (a) => { window.__geteilt.push(a); return { geteilt: true }; } }; });
+    await page.locator("[data-trennblatt-drucken]").click();
+    await page.locator("[data-stapel-hinweis]", { hasText: "Drucken ging hier nicht" }).waitFor({ timeout: 15000 });
+    const h = await page.locator("[data-stapel-hinweis]").innerText();
+    await page.locator("[data-stapel-schliessen]").click();
+    return h;
+  });
   await step("Pseudo › Ordner (App): echte Ordnerwahl, 3 Zeilen", async () => {
     await page.locator("[data-pseudo-knopf]").dispatchEvent("click");
     await page.locator("[data-pseudo-fenster]").waitFor();

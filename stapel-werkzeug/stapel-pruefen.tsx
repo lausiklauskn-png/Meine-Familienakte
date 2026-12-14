@@ -106,6 +106,22 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
 
   // Android/Windows-App: echte Ordnerwahl (Klaus 10.12.2026), Ordner gemerkt; im Browser die Ordnerwahl des Browsers.
   const [gemerkterOrdner, setGemerkterOrdner] = useState(() => (an.ordner?.nativ() ? an.ordner.gemerkt()?.name || "" : ""));
+  // Paket 119 Punkt 2 (Klaus am Tablet: „Trennblatt drucken“ tat nichts): Druckweg der App; klappt er nicht, das Trennblatt als PDF
+  // teilen (Drucker-App, Mail, Speichern) – und immer sagen, was passiert ist. Nie still.
+  const trennblattDrucken = async () => {
+    setHinweis("");
+    let datei: File;
+    try { const r = await fetch(new URL(an.texte.trennblatt.pfad, document.baseURI)); if (!r.ok) throw new Error(String(r.status)); datei = new File([await r.blob()], an.texte.trennblatt.dateiname, { type: "application/pdf" }); }
+    catch { setHinweis("Das Trennblatt ließ sich nicht laden. Bitte die App neu laden."); return; }
+    let ergebnis: unknown = "fehler";
+    try { ergebnis = await an.drucken(datei); } catch { ergebnis = "fehler"; }
+    if (ergebnis !== "fehler" && ergebnis !== "nicht-druckbar" && ergebnis !== false) { setHinweis("Druckdialog geöffnet – Trennblatt einmal drucken und zwischen zwei Briefe legen."); return; }
+    if (an.teilen) {
+      try { const t = await an.teilen(datei); setHinweis(t === "abgebrochen" ? "Drucken ging hier nicht; Teilen abgebrochen." : "Drucken ging hier nicht – das Trennblatt ist als PDF zum Weitergeben da (z. B. an eine Drucker-App)."); return; } catch { /* unten */ }
+    }
+    const url = URL.createObjectURL(datei); const a = document.createElement("a"); a.href = url; a.download = datei.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setHinweis("Drucken ging hier nicht – das Trennblatt wurde als PDF heruntergeladen.");
+  };
   const ordnerNativ = async (wieder: boolean) => {
     setHinweis(""); setArbeit("Ordner wird gelesen …");
     try {
@@ -572,7 +588,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
           <button type="button" className="button secondary" onClick={() => dateiRef.current?.click()} aria-label="PDF wählen" title="PDF wählen" data-stapel-pdf-waehlen><FileText size={16} aria-hidden="true"/><span className="stapel-lang">PDF wählen …</span><span className="stapel-kurz">PDF …</span></button>
           <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => an.ordner?.nativ() ? void ordnerNativ(false) : ordnerRef.current?.click()} aria-label="Ordner wählen" title="Ordner wählen" data-stapel-ordner-waehlen><Folder size={16} aria-hidden="true"/><span className="stapel-lang">Ordner wählen …</span><span className="stapel-kurz">Ordner …</span></button>
           {gemerkterOrdner && <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void ordnerNativ(true)} title="Den zuletzt gewählten Ordner noch einmal einlesen" data-stapel-ordner-wieder><Folder size={16} aria-hidden="true"/>„{gemerkterOrdner}“ wieder einlesen</button>}
-          <button type="button" className="button secondary" onClick={() => void fetch(new URL(an.texte.trennblatt.pfad, document.baseURI)).then((r) => r.blob()).then((b) => an.drucken(new File([b], an.texte.trennblatt.dateiname, { type: "application/pdf" })))} aria-label="Trennblatt drucken" title="Trennblatt drucken" data-trennblatt-drucken><Printer size={16} aria-hidden="true"/><span className="stapel-lang">Trennblatt drucken</span><span className="stapel-kurz">Trennblatt</span></button>
+          <button type="button" className="button secondary" onClick={() => void trennblattDrucken()} aria-label="Trennblatt drucken" title="Trennblatt drucken" data-trennblatt-drucken><Printer size={16} aria-hidden="true"/><span className="stapel-lang">Trennblatt drucken</span><span className="stapel-kurz">Trennblatt</span></button>
         </div>
         {vorhandenePdfs.length > 0 && <><h3 className="stapel-zwischen">{an.texte.vorhanden}</h3>
           <ul className="stapel-liste">{vorhandenePdfs.map((i) => { const key = `e|${i.id}`; const an = gewaehlt.some((g) => g.key === key);
