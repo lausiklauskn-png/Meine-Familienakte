@@ -4478,8 +4478,10 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .app-shell :is(.spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help > h2 { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 1.02rem; line-height: 1.3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .app-shell :is(.spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help > h2 svg { flex: none; width: 18px; height: 18px; color: var(--teal); }
 .app-shell :is(.spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help > .start-info-popover { align-self: center; margin-top: 0; }
-.titel-mit-wahl { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.titel-mit-wahl > .ui-heading-help { flex: 0 1 auto; }
+.titel-mit-wahl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.titel-mit-wahl > .ui-heading-help { flex: 0 0 auto; max-width: 100%; }
+.app-shell .titel-mit-wahl > .ui-heading-help > h2 { overflow: visible; font-size: 1rem; }
+@media (max-width: 600px) { .titel-mit-wahl .umschalter > label { padding: 4px 8px; } .auswahl-leiste .auswahl-aktionen { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); } }
 /* Kompakter Umschalter (zwei, drei Wahlen in einer Zeile, Knopfmaß); die gewählte Seite ist dunkel. */
 .umschalter { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
 .umschalter > label { position: relative; display: inline-flex; align-items: center; min-height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); font-weight: 700; line-height: 1.2; color: var(--navy); white-space: nowrap; cursor: pointer; }

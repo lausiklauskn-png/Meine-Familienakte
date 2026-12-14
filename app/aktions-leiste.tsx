@@ -34,7 +34,8 @@ export function useSchmal(): boolean {
   return schmal;
 }
 
-function MehrMenue({ aktionen }: { aktionen: Aktion[] }) {
+/** Menü „⋯ Mehr“ – auch für die Auswahl-Leiste (dort sind die Beschriftungen Knoten, z. B. mit Zähler). */
+export function MehrMenue({ aktionen }: { aktionen: Array<Omit<Aktion, "text" | "art"> & { text: ReactNode }> }) {
   const [offen, setOffen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {

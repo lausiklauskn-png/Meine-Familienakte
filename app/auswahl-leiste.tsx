@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MehrMenue, useSchmal } from "./aktions-leiste";
 
 /**
  * Eine Auswahl für alle Listen mit mehreren Einträgen (2.28.39, Punkt 6): „Alle“ oder einzeln anhaken, darunter dieselbe
@@ -34,6 +35,7 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
   children?: ReactNode;
 }) {
   if (!gesamt) return null;
+  const schmal = useSchmal();
   const alle = gewaehlt > 0 && gewaehlt === gesamt;
   // Feste Regel „Alle-Haken“ (Klaus 14.12.2026 über HS2): EIN Haken oben an der Liste wie im Mail-Programm – Tipp = alle an, noch einmal =
   // alle aus; bei Teilauswahl Zwischenzustand (Strich, aria-checked „mixed“), der nächste Tipp wählt alle. Daneben „n gewählt“ und direkt
@@ -50,7 +52,10 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
       {aktionen.filter((a) => a.vorn).map(knopf)}
       {/* Abwählen in einem Schritt, auch wenn nur ein Teil angehakt ist (Nutzer 08.11.2026). */}
       <button type="button" className="button secondary" onClick={() => onAlle(false)} data-auswahl-aufheben>Auswahl aufheben</button>
-      {aktionen.filter((a) => !a.vorn).map(knopf)}
+      {/* Handy kompakt: Hauptaktion bleibt sichtbar, alles Übrige steht unter „⋯ Mehr“ (vorher bis zu vier Knopfreihen). */}
+      {schmal ? <>{aktionen.filter((a) => !a.vorn && a.haupt).map(knopf)}
+        {aktionen.some((a) => !a.vorn && !a.haupt) && <MehrMenue aktionen={aktionen.filter((a) => !a.vorn && !a.haupt).map((a) => ({ id: a.key, text: a.label, onClick: a.onClick, disabled: a.disabled, gefahr: a.gefahr, titel: a.title, data: { "data-auswahl-aktion": a.key } }))}/>}</>
+        : aktionen.filter((a) => !a.vorn).map(knopf)}
     </span>}
     {gewaehlt > 0 && hinweis && <small className="auswahl-hinweis">{hinweis}</small>}
     {children}
