@@ -4,7 +4,7 @@ import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { sammelFristBefund, sammelLage } from "./sammel-ablage";
 import { fristBestaetigenOeffnen } from "./fristen-bestaetigen";
 
-import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Info, Trash2, Cloud, FileText, Folder, FolderSearch, Mail, PenLine, RefreshCw, ShieldCheck, Undo2, Upload, FolderInput } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Info, Trash2, Cloud, FileText, Folder, FolderSearch, Mail, PenLine, RefreshCw, Undo2, Upload, FolderInput, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { EingangKacheln, type EingangKachel } from "./eingang-kacheln";
 import { AktionsLeiste } from "./aktions-leiste";
@@ -220,7 +220,7 @@ export function CentralIntakeCenter({
     </section>
 
     <section className="card intake-queue" data-klapp="eingaenge" aria-labelledby="intake-queue-title">
-      <div className="card-heading"><div><span className="eyebrow dark">Gemeinsame Warteschlange</span><span className="ui-heading-help"><h2 id="intake-queue-title">Eingänge prüfen</h2><InfoPopover label="Eingänge prüfen erklären" text={UI_HELP["Eingänge prüfen"]}/></span></div><span className="queue-total-reihe"><span className="badge neutral queue-total" data-queue-zahl>{counts.total} Eingänge · {activeQueue.length} offen</span></span></div>
+      <div className="card-heading"><div><span className="ui-heading-help"><h2 id="intake-queue-title">Eingänge prüfen</h2><InfoPopover label="Eingänge prüfen erklären" text={`${UI_HELP["Eingänge prüfen"]} Kontrollierte Übernahme: Originale werden nicht verschoben, umbenannt, überschrieben oder gelöscht. Aufgaben und Fristen entstehen erst nach deiner Bestätigung.`}/></span></div><span className="queue-total-reihe"><span className="badge neutral queue-total" data-queue-zahl>{counts.total} Eingänge · {activeQueue.length} offen</span></span></div>
       <div className="queue-summary">
         {zaehler("bereit", counts.ready, "bereit")}
         {zaehler("pruefen", counts.review, "prüfen")}
@@ -228,9 +228,11 @@ export function CentralIntakeCenter({
       </div>
       {onBesserBenennen && schlechtBenannt.length > 0 && <button type="button" className="button secondary klein queue-besser-benennen" onClick={() => onBesserBenennen(schlechtBenannt)} title="Abgelegte Briefe mit nichtssagendem Titel (z. B. „20261209 1449“, „Brief 2 von 5“): pseudonymisiert an die KI, zurück kommt „Absender – Art – Datum“ zum Bestätigen" data-eingang-besser-benennen={schlechtBenannt.length}>✦ Mit KI besser benennen ({schlechtBenannt.length})</button>}
       {brainZahl > 0 && <button type="button" className={`text-link queue-brain-filter${nurBrain ? " active" : ""}`} aria-pressed={nurBrain} onClick={() => setNurBrain((v) => !v)} data-queue-brain={nurBrain ? "an" : "aus"}>{nurBrain ? "Alle Eingänge zeigen" : `Nur aus Private Brain Pro (${brainZahl})`}</button>}
-      {queue.length > 0 && <button type="button" className="text-link queue-alle-auf" onClick={alleUmschalten} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"}</button>}
+      {/* „Zeilen zuklappen“ steht als Symbol in der Auswahlzeile; nur ohne offene Eingänge (keine Auswahlzeile) als kleiner Link. */}
+      {queue.length > 0 && activeQueue.length === 0 && <button type="button" className="text-link queue-alle-auf" onClick={alleUmschalten} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"}</button>}
       {filter !== "alle" && <p className="queue-filter-hinweis" data-queue-filter-an>Gezeigt: nur „{FILTER_STATUS[filter]}“ ({sichtbar.length}). <button type="button" className="text-link" onClick={() => setFilter("alle")}>Alle zeigen</button></p>}
       <AuswahlLeiste name="Eingänge" gesamt={activeQueue.length} gewaehlt={selectedIds.length}
+        zusatz={<button type="button" className="icon-button queue-alle-auf" onClick={alleUmschalten} aria-label={alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"} title={alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"} aria-expanded={alleAuf} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? <ChevronsDownUp size={16} aria-hidden="true"/> : <ChevronsUpDown size={16} aria-hidden="true"/>}</button>}
         onAlle={(alle) => activeQueue.forEach((item) => item.selected !== alle && onToggle(item.id))}
         hinweis={selectedIds.length > ablegbarIds.length ? `${selectedIds.length - ablegbarIds.length} davon bitte einzeln prüfen (✎) – sie bleiben liegen.` : "Abgelegt wird so, wie es in der Zeile steht. Unsichere sind abgewählt und werden einzeln geprüft (✎)."}
         aktionen={[
@@ -325,7 +327,6 @@ export function CentralIntakeCenter({
       </div>}
       {onUebernommeneWeg && queue.some(istErledigt) && <button type="button" className="text-link queue-erledigte-weg" onClick={() => onUebernommeneWeg(queue.filter(istErledigt).map((item) => item.id))} data-erledigte-weg>Erledigte aus der Liste nehmen ({queue.filter(istErledigt).length}) – die Unterlagen bleiben in der Akte</button>}
       {queue.some((item) => item.status === "Übernommen") && <button className="intake-receipt" onClick={() => onGo("documents")}><CheckCircle2/><span><strong>Übernommene Dokumente anzeigen</strong><small>Bibliothek, Suche und Vorgänge verwenden denselben Dokumentdatensatz.</small></span><ChevronRight/></button>}
-      <div className="queue-safety"><ShieldCheck/><span><strong>Kontrollierte Übernahme</strong><small>Originale werden nicht verschoben, umbenannt, überschrieben oder gelöscht. Aufgaben und Fristen entstehen erst nach deiner Bestätigung.</small></span></div>
     </section>
   </>;
 }

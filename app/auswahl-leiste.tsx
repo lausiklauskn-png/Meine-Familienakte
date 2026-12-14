@@ -27,7 +27,7 @@ export type AuswahlAktion = {
   kurzName?: string;
 };
 
-export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinweis, children }: {
+export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinweis, zusatz, children }: {
   /** Wofür die Auswahl gilt, z. B. „Eingänge“ – steht im Namen des Kästchens „Alle“. */
   name: string;
   /** Wie viele Einträge auswählbar sind. */
@@ -39,6 +39,8 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
   aktionen: AuswahlAktion[];
   /** Erklärung zur Auswahl – steht hinter ⓘ in derselben Zeile (z. B. „Unsichere bleiben abgewählt“). */
   hinweis?: string;
+  /** Kleiner Symbolknopf ganz rechts in derselben Zeile (z. B. „Zeilen zuklappen“) – auch ohne Auswahl sichtbar. */
+  zusatz?: ReactNode;
   /** Platz für eine Meldung an derselben Stelle (z. B. „Gespeichert ✓“). */
   children?: ReactNode;
 }) {
@@ -68,6 +70,7 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
         ...(hinweis ? [{ id: "erklaeren", text: "Was passiert hier?", onClick: () => setErklaert((x) => !x), data: { "data-auswahl-erklaeren": "" } }] : [])]}/> : rest.map(knopf)}
       {!schmal && hinweis && <InfoPopover label={`Auswahl ${name} erklären`} text={hinweis}/>}
     </span>}
+    {zusatz && <span className="auswahl-zusatz">{zusatz}</span>}
     {schmal && erklaert && gewaehlt > 0 && hinweis && <small className="auswahl-hinweis" role="note" data-auswahl-hinweis>{hinweis}</small>}
     {children}
   </div>;
