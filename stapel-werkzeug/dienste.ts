@@ -4,7 +4,7 @@
  * pdf-lib, Texterkennung, Wachhalten, Vorschlag je Brief, Name des Programms), gibt ihr Anschluss hinein: `stapelDienste(optionen)`.
  */
 import type { LeserSeite } from "./pdf-leser";
-import { stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag, type Zeile } from "./kern/index.ts";
+import { lernpaareAnwenden, stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type Lernpaar, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag, type Zeile } from "./kern/index.ts";
 
 export type Wachhalten = { start: (t: string) => Promise<unknown>; update: (t: string, seite: number, n: number) => Promise<unknown>; stop: () => Promise<unknown> };
 export type DiensteOptionen = {
@@ -22,6 +22,8 @@ export type DiensteOptionen = {
   trennblattWorte?: readonly string[];
   /** Vorschlag je Brief nach den Regeln der App */
   vorschlag?: (text: string, name: string) => Promise<TeilVorschlag>;
+  /** Lernpaare aus „Text mit KI prüfen“ (nur auf dem Gerät) – die Texterkennung wendet sie beim Lesen an (Paket 119 Punkt 7) */
+  lernpaare?: () => readonly Lernpaar[];
 };
 
 /** Seitenverhältnis (Höhe ÷ Breite) aus dem Bildchen des Kerns – ohne es zu laden (JPEG-Kopf), sonst A4. */
@@ -107,7 +109,7 @@ export function stapelDienste(o: DiensteOptionen) {
             pdfjs, vorher, abbrechen: () => halt.has(k), signal: lo.signal, trennblattWorte: o.trennblattWorte,
             seiteFertig: (i, s) => seiteMerken(k, i, s),
             fortschritt: (t, st) => { letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
-            ocr: o.ocr,
+            ocr: async (c) => lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []),
           });
           // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
           (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };

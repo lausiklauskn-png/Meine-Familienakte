@@ -115,3 +115,45 @@ export function zeichenBerichtigen(wort: string, bekannt: ReadonlySet<string> = 
   }
   return { wort, geaendert: false, zweifel: false };
 }
+
+// ---------- Lernpaare (Paket 119 Punkt 7, HS2 14.12.2026) ----------
+// Aus „Text mit KI prüfen“ übernommene Berichtigungen (falsch gelesenes Wort → richtiges) bleiben NUR auf dem Gerät; die Texterkennung
+// wendet sie beim nächsten Lesen von selbst an (ganzes Wort, genau gleich geschrieben) und markiert das Wort (Berichtigtes immer markiert).
+// Verworfene Vorschläge werden nie ein Lernpaar. Geschützte Angaben (Kennzeichen, IBAN, Aktenzeichen) und Platzhalter nie.
+export type Lernpaar = { alt: string; neu: string; n: number };
+export const LERNPAAR_MAX = 300;
+const LERN_WORT = /^[\p{L}\p{N}](?:[\p{L}\p{N}.,/-]{0,38}[\p{L}\p{N}])?$/u;
+const WORT_IM_TEXT = /[\p{L}\p{N}](?:[\p{L}\p{N}.,/-]*[\p{L}\p{N}])?/gu;
+/** Taugt das Paar? Je ein Wort (2–40 Zeichen, ohne Leerzeichen), verschieden, kein Platzhalter. */
+export function lernpaarTaugt(alt: string, neu: string): boolean {
+  return alt !== neu && alt.length >= 2 && LERN_WORT.test(alt) && LERN_WORT.test(neu) && !/⟦|⟧/.test(alt + neu);
+}
+/** Paar merken (gleiches falsches Wort: neue Berichtigung ersetzt die alte); höchstens LERNPAAR_MAX, selten Gebrauchtes fällt zuerst. */
+export function lernpaarMerken(liste: readonly Lernpaar[], alt: string, neu: string): Lernpaar[] {
+  if (!lernpaarTaugt(alt, neu)) return [...liste];
+  const alt0 = liste.find((p) => p.alt === alt);
+  const rest = liste.filter((p) => p.alt !== alt);
+  const neuP: Lernpaar = { alt, neu, n: alt0 && alt0.neu === neu ? Math.min(alt0.n + 1, 1e6) : 1 };
+  const aus = [neuP, ...rest];
+  if (aus.length <= LERNPAAR_MAX) return aus;
+  const weg = aus.slice(1).reduce((m, p, i) => (p.n < aus[m + 1].n ? i : m), 0) + 1;
+  return aus.filter((_, i) => i !== weg);
+}
+/** Lernpaare auf die Zeilen der Texterkennung anwenden (nur ganze Wörter). Gibt neue Zeilen zurück; Markierungen wandern mit. */
+export function lernpaareAnwenden<Z extends { text: string; unsicher?: Array<{ s: number; l: number; b?: { x: number; y: number; w: number; h: number } }> }>(zeilen: Z[], paare: readonly Lernpaar[]): Z[] {
+  if (!paare.length) return zeilen;
+  const m = new Map(paare.filter((p) => lernpaarTaugt(p.alt, p.neu)).map((p) => [p.alt, p.neu]));
+  return zeilen.map((z) => {
+    const treffer = [...z.text.matchAll(WORT_IM_TEXT)].filter((t) => m.has(t[0]));
+    if (!treffer.length) return z;
+    let text = z.text; let uns = [...(z.unsicher || [])];
+    for (const t of treffer.reverse()) {
+      const s = t.index!, alt = t[0], neu = m.get(alt)!, e = s + alt.length, d = neu.length - alt.length;
+      const b = uns.find((u) => u.s < e && u.s + u.l > s)?.b;
+      text = text.slice(0, s) + neu + text.slice(e);
+      uns = uns.filter((u) => !(u.s < e && u.s + u.l > s)).map((u) => (u.s >= e ? { ...u, s: u.s + d } : u));
+      uns.push({ s, l: neu.length, ...(b ? { b } : {}) });
+    }
+    return { ...z, text, unsicher: uns.sort((a, b2) => a.s - b2.s) };
+  });
+}

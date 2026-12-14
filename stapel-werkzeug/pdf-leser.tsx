@@ -44,14 +44,22 @@ export function gedreht(r: { x: number; y: number; w: number; h: number }, grad:
 function Seitenbild({ i, nah, breitePx, drehung, zeichne }: { i: number; nah: boolean; breitePx: number; drehung: number; zeichne: (i: number, c: HTMLCanvasElement, breite: number, drehung: number) => Promise<void> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [fertig, setFertig] = useState(false);
+  // Paket 119 Punkt 5 (Klaus: Seite blieb leer): ein Fehler beim Zeichnen wird einmal wiederholt; bleibt die Seite leer, steht es da –
+  // mit „Seite neu zeichnen“, statt einer stillen weißen Fläche.
+  const [fehler, setFehler] = useState(false);
+  const [versuch, setVersuch] = useState(0);
   useEffect(() => {
     const c = ref.current; if (!c) return;
     if (!nah) { c.width = c.height = 0; setFertig(false); return; }
     let aus = false;
-    const t = window.setTimeout(() => { void zeichne(i, c, breitePx, drehung).then(() => { if (!aus) setFertig(true); }).catch(() => undefined); }, 60);
+    const los = (rest: number) => zeichne(i, c, breitePx, drehung).then(() => { if (!aus) { setFertig(true); setFehler(false); } }, () => { if (aus) return; if (rest > 0) window.setTimeout(() => { if (!aus) void los(rest - 1); }, 300); else setFehler(true); });
+    const t = window.setTimeout(() => { void los(1); }, 60);
     return () => { aus = true; window.clearTimeout(t); };
-  }, [nah, breitePx, drehung, i, zeichne]);
-  return <canvas ref={ref} className={fertig ? "fertig" : ""} aria-hidden="true"/>;
+  }, [nah, breitePx, drehung, i, zeichne, versuch]);
+  return <>
+    <canvas ref={ref} className={fertig ? "fertig" : ""} aria-hidden="true"/>
+    {fehler && !fertig && <button type="button" className="pl-neu-zeichnen text-link" onClick={() => { setFehler(false); setVersuch((v) => v + 1); }} data-leser-neu-zeichnen={i}>Seite neu zeichnen</button>}
+  </>;
 }
 
 export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken, vorSeite, seitenKlasse, seitenZusatz, kopfZusatz, fuss, onSeite, steuerung, beschriftung = "Seite", onWort, onAlleRichtig, onAlleKi }: {
@@ -105,7 +113,7 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
     }), { root: b, rootMargin: "150% 0px" });
     seitenRef.current.slice(0, n).forEach((el) => el && io.observe(el));
     return () => io.disconnect();
-  }, [n]);
+  }, [n, seiten]);
   // aktuelle Seite = oberste sichtbare
   const rechne = useRef(0);
   const beimScrollen = useCallback(() => {
@@ -121,7 +129,10 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
 
   const zuSeite = useCallback((i: number, versatz = 0) => {
     const b = band.current, el = seitenRef.current[Math.max(0, Math.min(n - 1, i))]; if (!b || !el) return;
-    b.scrollTo({ top: Math.max(0, el.offsetTop - 8 + versatz), behavior: "auto" }); setJetzt(Math.max(0, Math.min(n - 1, i)));
+    const ziel = Math.max(0, Math.min(n - 1, i));
+    b.scrollTo({ top: Math.max(0, el.offsetTop - 8 + versatz), behavior: "auto" }); setJetzt(ziel);
+    // Paket 119 Punkt 5: die Zielseite (und ihre Nachbarn) sicher zeichnen, auch wenn der Beobachter den Sprung verpasst.
+    setNah((alt) => { if ([ziel - 1, ziel, ziel + 1].every((k) => k < 0 || k >= n || alt.has(k))) return alt; const m = new Set(alt); for (const k of [ziel - 1, ziel, ziel + 1]) if (k >= 0 && k < n) m.add(k); return m; });
   }, [n]);
   useEffect(() => { if (steuerung) steuerung.current = { zuSeite }; }, [steuerung, zuSeite]);
 
@@ -133,6 +144,9 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
     if (el && z0) { const r = gedreht(wortRahmen(z0, w.s, w.l), drehung[w.seite] || 0); zuSeite(w.seite, el.clientHeight * r.y / 100 - (band.current?.clientHeight || 0) * 0.3); }
     wortOeffnen(w);
   };
+  // Paket 119 Punkt 3: Fokus ins Feld ohne die Seite zu verschieben (autoFocus scrollte zum Feld – die Seite „sprang“).
+  const wortEingabe = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (offen) wortEingabe.current?.focus({ preventScroll: true }); }, [offen]);
   const wortFertig = (neu: string | null) => { if (offen && onWort) onWort(offen, neu); setOffen(null); };
   // Suche
   const treffer = useMemo(() => suchen(seiten, wort), [seiten, wort]);
@@ -205,9 +219,14 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
               {onWort && (s.zeilen || []).flatMap((zl, j) => (zl.unsicher || []).map((u) => { const r = gedreht(u.b ?? trefferRahmen(zl, u.s, u.l), d); const w = { seite: i, zeile: j, s: u.s, l: u.l };
                 return <button type="button" key={`u${j}-${u.s}`} className={`pl-unsicher${u.ki ? " pl-ki" : ""}${gleich(offen, w) ? " offen" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }}
                   onClick={() => wortOeffnen(w)} data-ohne-hinweis aria-label={u.ki ? `KI schlägt vor: ${zl.text.slice(u.s, u.s + u.l)} → ${u.ki}` : `Unsicher erkannt: ${zl.text.slice(u.s, u.s + u.l)} – prüfen`} data-leser-unsicher={`${i}-${j}-${u.s}`} data-leser-ki={u.ki ? (u.schutz ? "schutz" : "ja") : undefined}/>; }))}
-              {offen && offen.seite === i && (() => { const zl = s.zeilen?.[offen.zeile]; if (!zl) return null; const r = gedreht(trefferRahmen(zl, offen.s, offen.l), d);
-                return <form className="pl-wortfeld" style={{ left: `${Math.min(r.x, 60)}%`, top: `${Math.min(r.y + r.h + 0.5, 90)}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
-                  <input value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" autoFocus data-leser-wort/>
+              {offen && offen.seite === i && (() => { const zl = s.zeilen?.[offen.zeile]; if (!zl) return null;
+                // Paket 119 Punkt 3: das Feld schwebt direkt am markierten Wort – an derselben Wort-Box wie die Markierung (nicht geschätzt),
+                // darunter; ganz unten auf der Seite darüber.
+                const ub = (zl.unsicher || []).find((u) => u.s === offen.s && u.l === offen.l)?.b;
+                const r = gedreht(ub ?? trefferRahmen(zl, offen.s, offen.l), d);
+                const unten = r.y + r.h > 86;
+                return <form className={`pl-wortfeld${unten ? " pl-wortfeld-oben" : ""}`} style={{ left: `${Math.max(0, Math.min(r.x, 60))}%`, maxWidth: `calc(${100 - Math.max(0, Math.min(r.x, 60))}% - 6px)`, top: unten ? `${Math.max(0, r.y - 0.5)}%` : `${r.y + r.h + 0.5}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
+                  <input ref={wortEingabe} value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" data-leser-wort/>
                   <button type="submit" className="icon-button" aria-label="Stimmt" title="Stimmt (mit Änderung übernehmen)" data-leser-wort-stimmt>✓</button>
                   {(() => { const u = kiVon(offen); return u?.ki ? <>
                     {u.schutz && <button type="button" className="text-link pl-ki-vorschlag" onClick={() => setWortFeld(u.ki!)} title="Geschützte Angabe – nur bewusst übernehmen" data-leser-ki-vorschlag>Vorschlag: {u.ki}</button>}

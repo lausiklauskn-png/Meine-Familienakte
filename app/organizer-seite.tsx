@@ -29,7 +29,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, dateien = nul
   const uebergabe = useRef(onUebergabe); uebergabe.current = onUebergabe;
   const [bereit, setBereit] = useState(false);
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string; neu?: boolean } | null>(null);
-  const lauf = useRef(new Map<string, { gesamt: number; abgelegt: number; zurueck: string[] }>());
+  const lauf = useRef(new Map<string, { gesamt: number; abgelegt: number; zurueck: string[]; fehlt: string[] }>());
   const zurueck = useRef(onZurueck); zurueck.current = onZurueck;
   const knopf = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -62,7 +62,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, dateien = nul
       if (fertig.length) {
         try { ok = await uebergabe.current({ uebergabe: uid, dateien: fertig, index: new File([plan.index!], ORGANIZER_INDEX, { type: "application/json" }) }); } catch { ok = false; }
         for (const k of fertig) je.push({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: ok ? "angenommen" : "fehler", text: ok ? "Wird in die Familienakte abgelegt …" : "Die Familienakte konnte die Datei nicht annehmen. Ist der Tresor offen?" });
-        if (ok) lauf.current.set(uid, { gesamt: fertig.length, abgelegt: 0, zurueck: [] });
+        if (ok) lauf.current.set(uid, { gesamt: fertig.length, abgelegt: 0, zurueck: [], fehlt: [...fehlt] });
       }
       const mehrdeutig = offen.filter(doppelName).length;
       antwort(ok, fertig.length && !ok ? "Die Familienakte konnte die Dateien nicht annehmen. Ist der Tresor offen?"
@@ -80,7 +80,8 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, dateien = nul
       const l = lauf.current.get(a.uebergabe); if (!l) return;
       if (a.stand === "abgelegt") l.abgelegt++; else l.zurueck.push(`„${a.name}“ – ${a.text}`);
       const fertig = l.abgelegt + l.zurueck.length >= l.gesamt;
-      setMeldung((m) => ({ neu: m?.neu, ok: !l.zurueck.length, text: `${fertig ? "✓ " : ""}${l.abgelegt} von ${l.gesamt} in der Familienakte abgelegt.${l.zurueck.length ? ` Zurück im Organizer: ${l.zurueck.join(" · ")}` : ""}` }));
+      // HS2 14.12.: „Neu hinzufügen“ nur, wenn in DIESER Übergabe wirklich eine Datei fehlte – und dann steht es auch im Satz
+      setMeldung({ neu: l.fehlt.length > 0, ok: !l.zurueck.length && !l.fehlt.length, text: `${fertig ? "✓ " : ""}${l.abgelegt} von ${l.gesamt} in der Familienakte abgelegt.${l.zurueck.length ? ` Zurück im Organizer: ${l.zurueck.join(" · ")}` : ""}${l.fehlt.length ? ` Nicht lesbar: ${l.fehlt.map((n) => `„${n}“`).join(", ")} – bitte neu hinzufügen.` : ""}` });
       if (fertig) lauf.current.delete(a.uebergabe);
     };
     window.addEventListener(ORGANIZER_BRIEF, brief);

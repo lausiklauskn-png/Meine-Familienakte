@@ -60,4 +60,69 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   assert.ok(Object.keys(voll).length <= ki.LERN_MAX_SCHLUESSEL);
   gruen(`Lernen: nur Zählwerte (${JSON.stringify(z)}), kein Text auch bei Namen in der Eingabe (Gegenprobe), begrenzt`);
 }
+// ---------- Paket 119 Punkt 7 (Klaus 14.12.2026): große Mengen in Stücken, Abbruch behält Fertiges, Kopierweg mit Zählung, Lernpaare ----------
+{
+  const LEUTE = ["Mara Testfeld", "Ole Brink", "Tore Wiek", "Ina Probe", "Jan Muster", "Lea Beispiel", "Kai Erfunden", "Uta Fiktiv", "Rolf Probst", "Eva Lindt"];
+  const torG = claudeTor(p, { personen: LEUTE, stellen: [] });
+  const teile = Array.from({ length: 100 }, (_, i) => ({ id: `t${i + 1}`, text: `Stadtwerke Probehausen GmbH\nFrau ${LEUTE[i % 10]}\nMusterweg ${i + 1}, 12345 Musterstadt\nRechnung Nr. ${1000 + i} vom 03.11.2026 über ${10 + i},50 €.\nMit freundlichen Grüßen` }));
+  const gesendet = [];
+  const frager = { fragen: async (auftrag) => { gesendet.push(auftrag); const nr = [...auftrag.matchAll(/^### T(\d+)$/gm)].map((m) => Number(m[1]));
+    return JSON.stringify(nr.map((k) => ({ nr: k, absender: "Stadtwerke Probehausen GmbH", art: "Rechnung", datum: "2026-11-03", bereich: "Wohnen", frist: null }))); } };
+  const stand = []; const stuecke = [];
+  const r = await ki.kiSortieren(torG, frager, teile, ["Wohnen", "Sonstiges"], ["Rechnung"], { fortschritt: (i, k) => stand.push(`${i}/${k}`), jeStueck: (m) => stuecke.push(m.size) });
+  assert.ok("vorschlaege" in r && r.vorschlaege.size === 100, JSON.stringify(r.fehler || r));
+  assert.equal(gesendet.length, Math.ceil(100 / ki.KI_STUECK)); assert.equal(stand.at(-1), `${gesendet.length}/${gesendet.length}`);
+  assert.equal(stuecke.reduce((a, b) => a + b, 0), 100, "jedes Stück kommt sofort zurück");
+  const klar = LEUTE.flatMap((x) => x.split(" ")).filter((w) => gesendet.some((g) => new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(g)));
+  assert.deepEqual(klar, [], `Klarname im gesendeten Text: ${klar}`);
+  assert.equal(r.vorschlaege.get("t37").titel, "Stadtwerke Probehausen GmbH – Rechnung – 03.11.2026");
+  gruen(`100 Teile in einem Durchlauf: ${gesendet.length} Stücke zu höchstens ${ki.KI_STUECK} („Teil ${stand[2]}“ …), jedes sofort zurück, kein Klarname in ${gesendet.length} Aufträgen`);
+
+  // Abbruch mittendrin: nach Stück 3 angehalten → die 36 fertigen bleiben
+  const ab = new AbortController(); let k = 0; const bekommen = new Map();
+  const frager2 = { fragen: async (auftrag, signal) => { if (++k === 4) { ab.abort(); throw Object.assign(new Error("angehalten"), { name: "AbortError" }); } return frager.fragen(auftrag, signal); } };
+  const r2 = await ki.kiSortieren(torG, frager2, teile, ["Wohnen"], ["Rechnung"], { signal: ab.signal, jeStueck: (m) => { for (const [id, v] of m) bekommen.set(id, v); } });
+  assert.ok("vorschlaege" in r2 && r2.abgebrochen && r2.vorschlaege.size === 3 * ki.KI_STUECK && bekommen.size === 3 * ki.KI_STUECK, JSON.stringify({ n: r2.vorschlaege?.size, b: bekommen.size }));
+  gruen(`Abbruch nach Stück 3: ${bekommen.size} fertige Teile bleiben (abgebrochen gemeldet)`);
+
+  // Ohne Schlüssel: Kopier-Aufträge mit Zählung; jede Antwort gilt für ihr Stück
+  const r3 = await ki.kiSortieren(torG, null, teile, ["Wohnen"], ["Rechnung"]);
+  assert.ok("kopieren" in r3 && r3.kopieren.length === Math.ceil(100 / ki.KI_STUECK), String(r3.kopieren?.length));
+  let summe = 0; for (const x of r3.kopieren) summe += x.lesen(await frager.fragen(x.auftrag)).size;
+  assert.equal(summe, 100);
+  assert.ok(!r3.kopieren.some((x) => /Testfeld|Brink|Probst/.test(x.auftrag)), "Kopierweg ohne Klarnamen");
+  gruen(`Ohne Schlüssel: ${r3.kopieren.length} Kopier-Aufträge, zusammen 100 Vorschläge, ohne Klarnamen`);
+
+  // Texterkennung prüfen in Stücken: „Kundennumrner“ (rn statt m) in jedem Teil → Berichtigung an der richtigen Stelle
+  const ocrTeile = Array.from({ length: 30 }, (_, i) => ({ id: `o${i}`, seiten: [{ zeilen: [{ text: `Frau ${LEUTE[i % 10]}` }, { text: `Kundennumrner bitte angeben` }] }] }));
+  const ocrGesendet = [];
+  const ocrFrager = { fragen: async (auftrag) => { ocrGesendet.push(auftrag); return JSON.stringify([...auftrag.matchAll(/^(T\d+S\d+Z\d+): .*Kundennumrner/gm)].map((m) => ({ zeile: m[1], alt: "Kundennumrner", neu: "Kundennummer" }))); } };
+  const r4 = await ki.kiTextPruefen(torG, ocrFrager, ocrTeile);
+  assert.ok("berichtigungen" in r4 && r4.berichtigungen.size === 30 && [...r4.berichtigungen.values()].every((l) => l.length === 1 && l[0].zeile === 1 && l[0].s === 0 && l[0].neu === "Kundennummer"), JSON.stringify(r4.fehler));
+  assert.equal(ocrGesendet.length, Math.ceil(30 / ki.KI_STUECK));
+  assert.ok(!ocrGesendet.some((g) => /Testfeld|Brink|Wiek/.test(g)), "kein Klarname");
+  gruen(`Texterkennung prüfen: 30 Teile in ${ocrGesendet.length} Stücken, je eine Berichtigung an der richtigen Stelle, kein Klarname`);
+
+  // In einem Zug: Texterkennung + Sortieren, ein Balken über alle Stücke
+  const zug = []; const r5 = await ki.kiAlles(torG, { fragen: async (a) => (/^T\d+S\d+Z\d+: /m.test(a) ? ocrFrager : frager).fragen(a) }, teile.slice(0, 30), ocrTeile.map((t, i) => ({ ...t, id: `t${i + 1}` })), ["Wohnen"], ["Rechnung"], { fortschritt: (i, k2) => zug.push(`${i}/${k2}`) });
+  assert.ok(r5.vorschlaege.size === 30 && r5.berichtigungen.size === 30 && zug.join() === "1/3,2/3,3/3" && !r5.abgebrochen, JSON.stringify({ v: r5.vorschlaege.size, b: r5.berichtigungen.size, zug, f: r5.fehler }));
+  gruen(`In einem Zug: 30 Teile – ${r5.vorschlaege.size} Vorschläge und ${r5.berichtigungen.size} Berichtigungen, Balken ${zug.join(" · ")}`);
+}
+{ // Lernpaare: übernommen → beim nächsten Lesen ohne KI richtig; verworfen → kein Paar
+  const u = await import("../stapel-werkzeug/kern/unsicher.ts");
+  const zeilen = [{ text: "Kundennumrner: 4711, Kundennumrner bitte angeben", unsicher: [{ s: 0, l: 13, b: { x: 1, y: 2, w: 3, h: 4 } }, { s: 30, l: 5 }] }];
+  const gegen = u.lernpaareAnwenden(zeilen, []);
+  assert.equal(gegen[0].text, zeilen[0].text, "Gegenprobe: verworfen = kein Lernpaar = unverändert");
+  let l = u.lernpaarMerken([], "Kundennumrner", "Kundennummer");
+  const neu = u.lernpaareAnwenden(zeilen, l);
+  assert.equal(neu[0].text, "Kundennummer: 4711, Kundennummer bitte angeben");
+  assert.deepEqual(neu[0].unsicher.map((x) => [x.s, x.l]), [[0, 12], [20, 12]], JSON.stringify(neu[0].unsicher));
+  assert.deepEqual(neu[0].unsicher[0].b, { x: 1, y: 2, w: 3, h: 4 }, "Wort-Box bleibt");
+  assert.equal(zeilen[0].text.startsWith("Kundennumrner"), true, "Eingabe unverändert");
+  assert.equal(u.lernpaareAnwenden([{ text: "XKundennumrner" }], l)[0].text, "XKundennumrner", "nur ganze Wörter");
+  for (const [a, b] of [["⟦NAME-1⟧", "Mara"], ["zwei Wörter", "eins"], ["x", "y"], ["gleich", "gleich"]]) assert.ok(!u.lernpaarTaugt(a, b), `${a} → ${b}`);
+  l = u.lernpaarMerken(l, "Kundennumrner", "Kundennummer"); assert.equal(l[0].n, 2);
+  let voll = []; for (let i = 0; i < u.LERNPAAR_MAX + 5; i++) voll = u.lernpaarMerken(voll, `Wort${i}x`, `Wort${i}y`); assert.equal(voll.length, u.LERNPAAR_MAX);
+  gruen("Lernpaare: übernommen → nächstes Lesen ohne KI richtig (markiert, Wort-Box bleibt), nur ganze Wörter, keine Platzhalter/Mehrwort; Gegenprobe ohne Paar unverändert; begrenzt");
+}
 console.log(`\nMit KI bearbeiten: ${n} grün`);

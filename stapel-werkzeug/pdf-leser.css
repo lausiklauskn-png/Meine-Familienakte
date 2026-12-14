@@ -8,14 +8,14 @@
 .pdf-leser { display: flex; flex-direction: column; height: min(74vh, 1000px); min-height: 320px; border: 1px solid var(--line, #d8e2ea); border-radius: 12px; overflow: hidden; background: var(--canvas, #f2f7fa); margin-top: 8px; min-width: 0; }
 .pl-kopf { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--paper, #ffffff); border-bottom: 1px solid var(--line, #d8e2ea); overflow-x: auto; white-space: nowrap; flex: 0 0 auto; min-width: 0; scrollbar-width: thin; }
 .pl-kopf > * { flex: 0 0 auto; }
-.pl-kopf .icon-button { width: 32px; height: 32px; min-width: 32px; display: grid; place-items: center; }
+.pl-kopf .icon-button { width: var(--knopf-hoehe, 1.75rem); height: var(--knopf-hoehe, 1.75rem); min-width: var(--knopf-hoehe, 1.75rem); display: grid; place-items: center; }
 .pl-kopf .icon-button[aria-pressed="true"] { background: var(--blue-soft, #edf5fb); color: var(--navy, #0b3154); }
-.pl-suche { flex: 1 1 0 !important; min-width: 7em; max-width: 22em; display: flex; align-items: center; gap: 5px; border: 1px solid var(--line, #d8e2ea); border-radius: 8px; padding: 0 7px; background: #fff; color: var(--muted, #627181); }
-.pl-suche input { border: 0; outline: 0; min-width: 0; width: 100%; padding: 5px 0; background: none; font: inherit; }
+.pl-suche { flex: 1 1 0 !important; min-width: 7em; max-width: 22em; display: flex; align-items: center; gap: 5px; border: 1px solid var(--line, #d8e2ea); border-radius: 8px; height: var(--such-hoehe, 2rem); box-sizing: border-box; padding: 0 7px; background: #fff; color: var(--muted, #627181); }
+.pl-suche input { border: 0; outline: 0; min-width: 0; width: 100%; height: calc(var(--such-hoehe, 2rem) - 2px); padding: 0; background: none; font: inherit; }
 .pl-trefferzahl { font-size: .85rem; color: var(--muted, #627181); border: 0; background: none; padding: 0 2px; font-family: inherit; }
 .pl-seitenfeld { font-size: .88rem; color: var(--muted, #627181); display: flex; align-items: center; gap: 4px; }
-.pl-seitenfeld input { width: 3.4em; text-align: center; padding: 4px 2px; border: 1px solid var(--line, #d8e2ea); border-radius: 7px; font: inherit; color: var(--ink, #15283a); }
-.pl-marken { max-width: 13em; padding: 4px 6px; border: 1px solid var(--line, #d8e2ea); border-radius: 7px; background: #fff; font: inherit; font-size: .88rem; text-overflow: ellipsis; }
+.pl-seitenfeld input { width: 3.4em; text-align: center; height: var(--feld-hoehe, 1.75rem); box-sizing: border-box; padding: 0 2px; border: 1px solid var(--line, #d8e2ea); border-radius: 7px; font: inherit; color: var(--ink, #15283a); }
+.pl-marken { max-width: 13em; height: var(--feld-hoehe, 1.75rem); box-sizing: border-box; padding: 0 6px; border: 1px solid var(--line, #d8e2ea); border-radius: 7px; background: #fff; font: inherit; font-size: .88rem; text-overflow: ellipsis; }
 .pl-zoom { display: flex; gap: 2px; }
 .pl-schraeg { display: none; }
 @media (max-width: 520px) { .pl-schraeg { display: inline; } }
@@ -40,11 +40,10 @@
 .pl-treffer.aktiv { background: rgba(255, 170, 0, .55); outline: 2px solid #d97706; }
 .pl-nr { position: absolute; left: 6px; bottom: 6px; font-size: .75rem; background: rgba(255,255,255,.85); color: var(--muted, #627181); padding: 0 5px; border-radius: 5px; }
 .pl-knoepfe { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 12px); }
-.pl-knoepfe .icon-button { width: 32px; height: 32px; display: grid; place-items: center; background: rgba(255,255,255,.92); border: 1px solid var(--line, #d8e2ea); border-radius: 8px; }
+.pl-knoepfe .icon-button { width: var(--knopf-hoehe, 1.75rem); height: var(--knopf-hoehe, 1.75rem); display: grid; place-items: center; background: rgba(255,255,255,.92); border: 1px solid var(--line, #d8e2ea); border-radius: 8px; }
 .pl-fuss { display: grid; justify-items: center; padding: 12px 0; }
 @media (max-width: 520px) {
   .pl-kopf { gap: 3px; padding: 4px 5px; }
-  .pl-kopf .icon-button { width: 28px; height: 28px; min-width: 28px; }
   .pl-suche { min-width: 4.5em; }
   .pl-seitenfeld .pl-wort { display: none; }
   .pl-seitenfeld input { width: 2.3em; }
@@ -59,11 +58,24 @@
 .pl-unsicher { position: absolute; padding: 0; margin: 0; background: transparent; border: 0; border-radius: 0; cursor: pointer; }
 .pl-unsicher::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 5px; border-radius: 2px; background: #d40000; box-shadow: 0 0 0 1px rgba(255, 255, 255, .9); pointer-events: none; }
 .pl-unsicher:hover, .pl-unsicher.offen { background: rgba(212, 0, 0, .10); }
-.pl-wortfeld { position: absolute; z-index: 3; display: flex; gap: 4px; align-items: center; background: var(--paper, #ffffff); border: 1px solid var(--line, #d8e2ea); border-radius: 8px; padding: 4px; box-shadow: 0 3px 10px rgba(0,0,0,.2); max-width: calc(100% - 8px); }
-.pl-wortfeld input { width: 12em; max-width: 50vw; padding: 4px 6px; border: 1px solid var(--line, #d8e2ea); border-radius: 6px; font: inherit; min-width: 0; }
-.pl-wortfeld .icon-button { width: 30px; height: 30px; display: grid; place-items: center; }
+.pl-wortfeld { position: absolute; z-index: 3; display: flex; gap: 4px; align-items: center; background: var(--paper, #ffffff); border: 1px solid var(--line, #d8e2ea); border-radius: 8px; padding: 2px; box-shadow: 0 3px 10px rgba(0,0,0,.2); max-width: calc(100% - 8px); }
+.pl-wortfeld input { flex: 1 1 8em; width: 12em; max-width: 50vw; height: var(--feld-hoehe, 1.75rem); box-sizing: border-box; padding: 0 6px; font-size: .8125rem; border: 1px solid var(--line, #d8e2ea); border-radius: 6px; font: inherit; min-width: 0; }
+.pl-wortfeld .icon-button { width: var(--knopf-hoehe, 1.75rem); height: var(--knopf-hoehe, 1.75rem); display: grid; place-items: center; }
 .pl-pruefen { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 /* KI-Berichtigung (Weg „Texterkennung prüfen“): blau gestrichelt statt rot; geschützte Angaben orange umrandet */
 .pl-unsicher.pl-ki { border-bottom: 4px dashed var(--navy-2, #1f4f86); background: rgba(31, 79, 134, .12); }
 .pl-unsicher.pl-ki[data-leser-ki="schutz"] { border-bottom-color: #9a4b00; background: rgba(154, 75, 0, .12); }
 .pl-ki-vorschlag { white-space: nowrap; }
+/* Paket 119 Punkt 3: ganz unten auf der Seite steht das Korrekturfeld über dem Wort (sonst darunter). */
+.pl-wortfeld.pl-wortfeld-oben { transform: translateY(-100%); }
+.pl-neu-zeichnen { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; font-weight: 700; }
+
+/* Paket 119: Knöpfe im Korrekturfeld brechen nie um und bleiben im Bild (Handy 360) */
+.pl-wortfeld > button, .pl-wortfeld > .text-link { flex: none; white-space: nowrap; }
+
+/* Klaus 14.12.2026 (HS2): feste Höhen – Felder --feld-hoehe, Suche --such-hoehe, Knöpfe --knopf-hoehe; nichts in Leisten höher als 32px */
+.pl-wortfeld > button, .pl-wortfeld > .text-link { height: var(--knopf-hoehe, 1.75rem); font-size: var(--knopf-schrift, .8125rem); }
+.pl-kopf, .pl-zusatz { font-size: .8125rem; }
+.pl-knoepfe, .pl-knoepfe .text-link { font-size: .8125rem; }
+/* Suche in Suchhöhe (2rem), alles darin passt hinein */
+.pl-suche input { height: auto; align-self: stretch; }

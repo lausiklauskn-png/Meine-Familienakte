@@ -1,23 +1,37 @@
 /** Kopier-Weg für „Mit KI bearbeiten“, wenn kein direkter Weg (Schlüssel) da ist: der PSEUDONYMISIERTE Auftrag zum Kopieren in eine
- *  KI nach Wahl, die Antwort hier einfügen – übersetzt wird nur auf dem Gerät zurück. Sagt immer, warum dieser Weg (nie still). */
+ *  KI nach Wahl, die Antwort hier einfügen – übersetzt wird nur auf dem Gerät zurück. Sagt immer, warum dieser Weg (nie still).
+ *  Große Mengen (Paket 119 Punkt 7): mehrere Aufträge nacheinander mit Zählung „Auftrag 3 von 8“; jede eingefügte Antwort gilt sofort
+ *  (schließen mittendrin verliert die fertigen nicht). */
 import { useState } from "react";
 import { X } from "lucide-react";
 
-export function KiKopierFenster({ titel, grund, auftrag, lesen, onClose }: { titel: string; grund: string; auftrag: string; lesen: (antwort: string) => number; onClose: () => void }) {
+export type KopierSchritt = { auftrag: string; lesen: (antwort: string) => number };
+
+export function KiKopierFenster({ titel, grund, auftraege, onClose }: { titel: string; grund: string; auftraege: KopierSchritt[]; onClose: () => void }) {
+  const [k, setK] = useState(0);
   const [antwort, setAntwort] = useState("");
   const [stand, setStand] = useState("");
-  const kopieren = async () => { try { await navigator.clipboard.writeText(auftrag); setStand("Kopiert – jetzt in die KI einfügen."); } catch { setStand("Kopieren ging nicht – bitte den Text markieren und kopieren."); } };
+  const jetzt = auftraege[k];
+  const n = auftraege.length;
+  const kopieren = async () => { try { await navigator.clipboard.writeText(jetzt.auftrag); setStand("Kopiert – jetzt in die KI einfügen."); } catch { setStand("Kopieren ging nicht – bitte den Text markieren und kopieren."); } };
+  const uebernehmen = () => {
+    const z = jetzt.lesen(antwort);
+    if (!z) { setStand("In der Antwort war nichts Lesbares – bitte die ganze Antwort (mit [ … ]) einfügen."); return; }
+    if (k + 1 >= n) { onClose(); return; }
+    setK(k + 1); setAntwort(""); setStand(`Auftrag ${k + 1} übernommen – weiter mit Auftrag ${k + 2} von ${n}.`);
+  };
+  if (!jetzt) return null;
   return <div className="modal-backdrop" role="presentation">
     <div className="modal stapel-ki-kopieren" role="dialog" aria-modal="true" aria-label={titel} data-ki-kopieren>
-      <div className="modal-head"><h2>{titel}</h2><button className="icon-button" onClick={onClose} aria-label="Schließen" data-ki-kopieren-zu><X/></button></div>
+      <div className="modal-head"><h2>{titel}{n > 1 && <small data-ki-kopieren-zaehler={`${k + 1}/${n}`}> · Auftrag {k + 1} von {n}</small>}</h2><button className="icon-button" onClick={onClose} aria-label="Schließen" data-ki-kopieren-zu><X/></button></div>
       <p className="stapel-unterzeile" data-ki-kopieren-grund>{grund}</p>
       <label className="stapel-ki-feld"><span>1 Auftrag (Namen und Anschriften sind ersetzt, z. B. ⟦NAME-1⟧)</span>
-        <textarea readOnly value={auftrag} rows={6} data-ki-kopier-auftrag/></label>
+        <textarea readOnly value={jetzt.auftrag} rows={6} data-ki-kopier-auftrag/></label>
       <div className="button-row"><button type="button" className="button secondary" onClick={() => void kopieren()} data-ki-kopier-knopf>Kopieren</button></div>
       <label className="stapel-ki-feld"><span>2 Antwort der KI hier einfügen</span>
         <textarea value={antwort} onChange={(e) => setAntwort(e.target.value)} rows={5} data-ki-kopier-antwort/></label>
       {stand && <p className="stapel-unterzeile" role="status" data-ki-kopieren-stand>{stand}</p>}
-      <div className="modal-actions"><button type="button" className="button primary" disabled={!antwort.trim()} onClick={() => { const n = lesen(antwort); if (n) onClose(); else setStand("In der Antwort war nichts Lesbares – bitte die ganze Antwort (mit [ … ]) einfügen."); }} data-ki-kopier-uebernehmen>Übernehmen</button></div>
+      <div className="modal-actions"><button type="button" className="button primary" disabled={!antwort.trim()} onClick={uebernehmen} data-ki-kopier-uebernehmen>{k + 1 < n ? "Übernehmen – weiter" : "Übernehmen"}</button></div>
     </div>
   </div>;
 }

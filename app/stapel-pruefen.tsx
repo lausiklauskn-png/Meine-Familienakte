@@ -1,6 +1,8 @@
 /** „Stapel prüfen“ in der Akte: Anschluss an das gemeinsame Stapel-Werkzeug (stapel-werkzeug/, ohne App-Namen). Hier steht, was nur
  *  die Akte weiß – Namen und Texte, Speicher-Schlüssel, Trennblatt, Eingang (vorhandene PDFs, Teile einreihen, Text je Eingang),
  *  Einordnen (Bereiche, Termine aus der Fristen-Ankunft, Ablage, lesbare Kopie, KI). Die Props sind dieselben wie bis 2.28.115. */
+import { openFile } from "./file-viewer";
+import { leserWaehlen, leserWahl } from "./lesekern";
 import { lazy, Suspense, useMemo, useRef } from "react";
 import { StapelWerkzeug } from "../stapel-werkzeug/stapel-pruefen";
 import type { BriefEintrag, StapelAnschluss, StapelEinordnen, StapelHintergrund, StapelOrdner, StapelQuelle as WerkzeugQuelle, VorhandenesPdf } from "../stapel-werkzeug/anschluss";
@@ -34,6 +36,12 @@ const HINTERGRUND: StapelHintergrund = { fenster: hintergrundFenster, hoeren: hi
 const ORDNER: StapelOrdner = { nativ: stapelOrdnerNativ, gemerkt: stapelOrdnerGemerkt, waehlen: stapelOrdnerWaehlen, wieder: stapelOrdnerWieder };
 const KOPIE: NonNullable<StapelEinordnen["kopie"]> = { hinweis: KOPIE_HINWEIS, lesen: kopieWahlLesen, schreiben: kopieWahlSchreiben, ordnerWaehlen: kopieOrdnerWaehlen, ordnerOeffnen: kopieOrdnerOeffnen, kopienSchreiben };
 const UI: StapelAnschluss["ui"] = { Info: InfoPopover, Datum: DatumFeld };
+/** Paket 119 Punkt 8: dieselbe Wahl wie Einstellungen › Texterkennung (`familienakte-texterkennung-v1`). */
+const LESART: NonNullable<StapelAnschluss["lesart"]> = {
+  lesen: leserWahl, waehlen: leserWaehlen,
+  hoeren: (f) => { window.addEventListener("familienakte:texterkennung", f); return () => window.removeEventListener("familienakte:texterkennung", f); },
+  hilfe: "Texterkennung\n• Genau liest fast fehlerfrei, braucht aber etwa viermal so lange.\n• Schnell ist ab Werk.\n• Dieselbe Wahl wie in Einstellungen › Texterkennung.\n• Gilt für Seiten, die noch nicht gelesen sind.",
+};
 
 const istPdf = (f: Pick<File, "name" | "type">) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
 const erledigt = (i: CentralIntakeQueueItem) => i.status === "Übernommen" || i.status === "Nicht übernommen";
@@ -75,7 +83,7 @@ export function StapelPruefen(props: Props) {
   const ki = useMemo(() => (props.profil ? akteKi(props.profil) : undefined), [props.profil]);
   const anschluss = useMemo<StapelAnschluss>(() => ({
     modus: "akte", texte: STAPEL_TEXTE, speicher: STAPEL_SPEICHER, ui: UI, dienste: stapelDiensteAkte,
-    pdfLib: pdfLibLaden, drucken: dateiDrucken, teilen: dateiTeilen, ordner: ORDNER, hintergrund: HINTERGRUND,
+    pdfLib: pdfLibLaden, drucken: dateiDrucken, teilen: dateiTeilen, oeffnen: (f) => openFile(f, f.name), ordner: ORDNER, hintergrund: HINTERGRUND, lesart: LESART, ki,
     stand: { merken: (s) => standMerken(s), vergessen: standVergessen },
     dateiVon: (id) => p.current.dateiVon(id), textVon: (id) => p.current.textVon(id),
     // ganz und schon im Eingang: bleibt dieser Eingang; sonst die Teile (oder die gewählte Datei) neu einreihen

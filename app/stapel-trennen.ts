@@ -9,7 +9,7 @@ export { StapelAbgebrochen } from "../stapel-werkzeug/kern/index.ts";
 export { bildVerhaeltnis, type StapelAnalyse } from "../stapel-werkzeug/dienste";
 import { briefkopfAusText } from "./sammel-ablage";
 import { teilVorschlag } from "../lib/stapel-vorschlag.ts";
-import { STAPEL_PROGRAMM } from "./stapel-namen";
+import { STAPEL_PROGRAMM, stapelLernpaareLesen } from "./stapel-namen";
 
 const dienste = stapelDienste({
   speicherName: "FamilienakteStapelLesen1",
@@ -20,6 +20,7 @@ const dienste = stapelDienste({
   ocr: async (c) => (await (await import("./wfpdf-kern")).ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher } : {}) })),
   wach: async () => (await import("./arbeit-dienst")).arbeitDienst,
   vorschlag: (text, name) => teilVorschlag(text, { name, briefkopf: briefkopfAusText }),
+  lernpaare: stapelLernpaareLesen, // Paket 119 Punkt 7: übernommene KI-Berichtigungen beim nächsten Lesen von selbst
 });
 export { dienste as stapelDiensteAkte };
 export const { stapelSchluessel, stapelLesen, stapelAbbrechen, stapelVergessen, stapelGemerkt, stapelTeilen, stapelText, briefVorschlag, stapelSeiteZeichnen, stapelKorrigieren, stapelAlleRichtig, stapelAlleRichtigZurueck, leserSeiten } = dienste;

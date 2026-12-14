@@ -1,6 +1,6 @@
 import { SchriftKnopf } from "./schrift-knopf";
 import { Fortschritt, HintergrundZeilen } from "./fortschritt";
-import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
+import { VORGANG_ZIEL, vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { anKi, PseudoFenster, PseudoKnopf } from "./pseudo-knopf";
 import { textAlsPdf } from "../lib/text-pdf";
 import { MaskeProfileKarte } from "./maske-profile";
@@ -122,6 +122,8 @@ import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-te
 import { erinnerungZuEintragOeffnen, NotizFensterHost, NotizKnopf } from "./notiz-knopf";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
+import { ordnerHolen, ordnerNativDa } from "./ordner-quelle";
+import { eingabeLesen } from "../stapel-werkzeug/ordner-waehlen";
 import { stapelZuschneiden, parklisteUebernehmen, begleitAnhaengen } from "./stapel-organizer";
 import { briefMelden, grundFuerOrganizer, herkunftMerken, herkunftVergessen, herkunftVon } from "./organizer-annahme";
 import { akteKi } from "./akte-ki";
@@ -992,6 +994,8 @@ function HealthPortalContent() {
   useEffect(() => { const h = () => setParkZahl((z) => z + 1); window.addEventListener("familienakte:parkliste", h); return () => window.removeEventListener("familienakte:parkliste", h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // „Stapel scannen“ gibt es nicht mehr: ein alter Link (Lesezeichen, Hilfe) landet im Datei-Organizer.
   useEffect(() => { if (active === "stapel") go("organizer"); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Paket 119 Punkt 9: Link einer fertigen Hintergrund-Zeile (B7), z. B. „Im Organizer ansehen“ – nur bekannte Ziele
+  useEffect(() => { const z = (e: Event) => { if ((e as CustomEvent<{ ziel?: string }>).detail?.ziel === "organizer") go("organizer"); }; window.addEventListener(VORGANG_ZIEL, z); return () => window.removeEventListener(VORGANG_ZIEL, z); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // P0 (Gerätetest 2.28.118): einmal geöffnet, bleibt der Organizer geladen – „‹ Akte“ versteckt ihn nur.
   const [organizerGeladen, setOrganizerGeladen] = useState(false);
   useEffect(() => { if (active === "organizer") setOrganizerGeladen(true); }, [active]);
@@ -5686,7 +5690,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
 }) {
   const reportActivity = useActivity();
   const initialPlan = initialFile ? buildDocumentIntakePlan({ file: initialFile, source, documents: knownDocuments, records }) : null;
-  const inputRef = useRef<HTMLInputElement>(null); const ordnerWaehlen = () => { if (!onMehrere) return; const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.setAttribute("webkitdirectory", ""); i.onchange = () => { const f = [...(i.files || [])]; if (f.length) onMehrere(f, "ordner"); }; i.click(); }; const [file, setFile] = useState<File | null>(initialFile);
+  const inputRef = useRef<HTMLInputElement>(null); const ordnerWaehlen = () => { if (!onMehrere) return; if (ordnerNativDa()) { void ordnerHolen("Ganzen Ordner wählen – alle Dateien darin (auch in Unterordnern)").then((r) => { const f = r.dateien.map((d) => d.datei).filter((x) => x.size > 0); if (f.length) onMehrere(f, "ordner"); }, () => undefined); return; } const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.setAttribute("webkitdirectory", ""); i.onchange = () => { const f = eingabeLesen(i.files || []).dateien.map((d) => d.datei).filter((x) => x.size > 0); if (f.length) onMehrere(f, "ordner"); }; i.click(); }; const [file, setFile] = useState<File | null>(initialFile);
   const [textHint, setTextHint] = useState("");
   const [textLesen, setTextLesen] = useState(false);
   // Klaus 2026-11-01 (Antwort 4): „Brief von …, Datum“ als Titel-Vorschlag — aus dem gelesenen Text mit briefkopf.js (Workflow PDF)

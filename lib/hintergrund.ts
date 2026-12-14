@@ -4,8 +4,12 @@
 // Melden: direkt (`vorgangMelden`/`vorgangEnde`), per Ereignis `familienakte:vorgang` oder – aus einem eingebetteten Rahmen derselben
 // Herkunft (Workflow PDF, Postfach, künftig Organizer) – per postMessage `{ typ: "fa-vorgang", id, name, n?, gesamt?, text?, ende? }`.
 
-export type Vorgang = { id: string; name: string; n?: number; gesamt?: number; text?: string; seit: number };
-export type VorgangMeldung = { id: string; name?: string; n?: number; gesamt?: number; text?: string; ende?: boolean };
+export type VorgangLink = { text: string; ziel: string };
+/** `fertig` (Paket 119 Punkt 9): kein Balken mehr, die Zeile ist eine Meldung mit Link (z. B. „Im Organizer ansehen“) und ×. */
+export type Vorgang = { id: string; name: string; n?: number; gesamt?: number; text?: string; seit: number; fertig?: boolean; link?: VorgangLink };
+export type VorgangMeldung = { id: string; name?: string; n?: number; gesamt?: number; text?: string; ende?: boolean; fertig?: boolean; link?: VorgangLink };
+/** Tipp auf den Link einer fertigen Zeile: Ereignis mit `{ id, ziel }`; die Hülle entscheidet, welche Ziele sie kennt. */
+export const VORGANG_ZIEL = "familienakte:vorgang-ziel";
 
 export const VORGANG_EREIGNIS = "familienakte:vorgang";
 let liste: Vorgang[] = [];
@@ -23,7 +27,9 @@ export function vorgangMelden(m: VorgangMeldung) {
   const name = text(m.name, 60) || alt?.name || "";
   if (!name) return;   // ohne Namen keine Zeile – ein Balken muss sagen, was läuft
   const gesamt = zahl(m.gesamt);
-  const neu: Vorgang = { id, name, seit: alt?.seit ?? Date.now(), ...(gesamt ? { gesamt, n: Math.min(zahl(m.n) ?? 0, gesamt) } : {}), ...(text(m.text, 120) ? { text: text(m.text, 120) } : {}) };
+  const link = m.link && typeof m.link === "object" && text(m.link.text, 40) && /^[a-z0-9:-]{1,40}$/.test(String(m.link.ziel)) ? { text: text(m.link.text, 40), ziel: String(m.link.ziel) } : undefined;
+  const neu: Vorgang = { id, name, seit: alt?.seit ?? Date.now(), ...(gesamt && !m.fertig ? { gesamt, n: Math.min(zahl(m.n) ?? 0, gesamt) } : {}), ...(text(m.text, 120) ? { text: text(m.text, 120) } : {}),
+    ...(m.fertig === true ? { fertig: true, ...(link ? { link } : {}) } : {}) };
   liste = alt ? liste.map((v) => v.id === id ? neu : v) : [...liste, neu];
   sagen();
 }
@@ -63,6 +69,10 @@ export function runHintergrundSelfTests() {
   r.push({ label: "zweiter Vorgang = zweite Zeile, unbestimmt", passed: liste.length === 2 && anteil(liste[1]) === null });
   vorgangMelden({ id: "a", ende: true });
   r.push({ label: "Ende nimmt nur diese Zeile", passed: liste.length === 1 && liste[0].id === "b" });
+  vorgangMelden({ id: "b", name: "Eingang lesen", fertig: true, text: "✓ 3 Teile", link: { text: "Im Organizer ansehen", ziel: "organizer" } });
+  r.push({ label: "fertig: dieselbe Zeile, ohne Balken, mit Link", passed: liste.length === 1 && liste[0].fertig === true && anteil(liste[0]) === null && liste[0].link?.ziel === "organizer" });
+  vorgangMelden({ id: "c", name: "Fremd", fertig: true, link: { text: "x", ziel: "javascript:alert(1)" } });
+  r.push({ label: "Link-Ziel nur als Kennwort", passed: !liste.find((v) => v.id === "c")?.link });
   liste = [];
   return r;
 }

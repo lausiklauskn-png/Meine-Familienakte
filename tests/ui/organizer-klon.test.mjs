@@ -204,7 +204,10 @@ try {
     const inhalt = await page.evaluate(async (id) => { const f = window.__vaultFixture, h = await f.browserVault(); const d = (await f.listLocalDocuments(h)).find((x) => x.id === id); const datei = d && await f.dokumentDateiOderNull(h, d); return datei ? await datei.text() : ""; }, p0.doc);
     soll(/Erfundene Police der Beispielversicherung/.test(inhalt), inhalt || "Unterlage nicht lesbar");
     const leiste = await page.locator("[data-organizer-meldung]").innerText();
-    soll(/1 von 1 in der Familienakte abgelegt/.test(leiste) && await page.locator("[data-organizer-neu-hinzufuegen]").isVisible(), leiste);
+    soll(/1 von 1 in der Familienakte abgelegt/.test(leiste) && /Nicht lesbar: „Kaputt Probe\.txt“/.test(leiste) && await page.locator("[data-organizer-neu-hinzufuegen]").isVisible(), leiste);
+    // HS2 14.12.: Meldung als kleine Zeile, kein Kasten
+    const kasten = await page.locator("[data-organizer-meldung]").evaluate((el) => { const c = getComputedStyle(el); return c.borderTopWidth !== "0px" || c.backgroundColor !== "rgba(0, 0, 0, 0)"; });
+    soll(!kasten, "Meldung als Kasten");
     for (const [w, h] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); await page.screenshot({ path: `docs/vorschau/organizer-in-akte/annahme-${w}.png` }); }
     await page.setViewportSize({ width: 1280, height: 800 });
     return `${antwort.text} | Leiste: ${leiste}`;
@@ -223,7 +226,10 @@ try {
     const wartet = w.filter((x) => x.name === "Police Probe.txt" && x.status !== "Übernommen");
     const inAkte = await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(); return (await f.listLocalDocuments(h)).filter((d) => d.stand !== "aussortiert" && /Police Probe/.test(`${d.fileName || ""} ${d.title || ""} ${d.titel || ""} ${d.name || ""}`)).length; });
     const b = briefe.find((x) => x.stand === "abgelegt" || x.stand === "fehler");
-    soll(b && !wartet.length && inAkte === 1 && !/✎/.test(b.text), { antwort: antwort.text, briefe, wartet, inAkte });
+    // Gegenprobe zu „Neu hinzufügen“: ohne fehlende Datei erscheint der Knopf nicht (auch nicht aus der Übergabe davor)
+    await page.waitForFunction(() => /✓/.test(document.querySelector("[data-organizer-meldung]")?.textContent || ""), null, { timeout: 15000 }).catch(() => undefined);
+    const neuKnopf = await page.locator("[data-organizer-neu-hinzufuegen]").count();
+    soll(b && !wartet.length && inAkte === 1 && !/✎/.test(b.text) && neuKnopf === 0, { antwort: antwort.text, briefe, wartet, inAkte, neuKnopf });
     return `Zeile erfährt: ${b.stand} – ${b.text.slice(0, 100)} · in der Akte ${inAkte}×`;
   });
   // P0 (Klaus am Tablet, 2.28.118): einzeln hineingelegte Dateien hält der Organizer im Arbeitsspeicher – der Rahmen darf bei „‹ Akte“
@@ -295,6 +301,17 @@ try {
     const mb = summe("dist/apps/organizer") / 1048576;
     soll(mb > 5 && mb < 40, mb);
     return `${mb.toFixed(1)} MB (ohne Discovery, Lesekern aus der Akte)`;
+  });
+  await step("Schriftstufe der Akte geht in den Rahmen: DO_RAHMEN.schrift = Faktor, Wechsel als Ereignis do-rahmen-schrift", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const vorher = await fr.evaluate(() => { window.__schrift = []; window.addEventListener("do-rahmen-schrift", (e) => window.__schrift.push(e.detail)); return window.DO_RAHMEN.schrift; });
+    await page.evaluate(() => { document.documentElement.dataset.proSchrift = "150"; });
+    await page.waitForTimeout(200);
+    const nachher = await fr.evaluate(() => ({ f: window.DO_RAHMEN.schrift, ereignisse: window.__schrift }));
+    await page.evaluate(() => { document.documentElement.dataset.proSchrift = "100"; });
+    await page.waitForTimeout(200);
+    const zurueck = await fr.evaluate(() => window.DO_RAHMEN.schrift);
+    return soll(vorher === 1 && nachher.f === 1.5 && nachher.ereignisse.join() === "1.5" && zurueck === 1, { vorher, nachher, zurueck }) && `1 → 1,5 (Ereignis) → 1`;
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")) && "keine"; });
 

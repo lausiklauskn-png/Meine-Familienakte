@@ -13,6 +13,7 @@ import type { StapelStand } from "./kern/stand.ts";
 import type { LesbarAngaben } from "./kern/lesbar.ts";
 import type { KiEinordnung } from "./ki-einordnen";
 import type { KiTor, LernZaehler } from "./ki-bearbeiten";
+import type { Lernpaar } from "./kern/unsicher.ts";
 
 export type StapelModus = "akte" | "organizer";
 /** Ein gewählter Stapel: Datei aus der Auswahl oder ein PDF, das schon bei der App liegt (`itemId`). */
@@ -73,6 +74,8 @@ export type StapelKi = {
   arten?: readonly string[];
   /** Lern-Zählwerte (nur Zahlen, Speicher der App) */
   lernen?: { lesen: () => LernZaehler; schreiben: (z: LernZaehler) => void };
+  /** Lernpaare (falsch gelesen → richtig) aus übernommenen Berichtigungen, nur auf dem Gerät; die Texterkennung wendet sie an */
+  lernpaare?: { lesen: () => Lernpaar[]; schreiben: (l: Lernpaar[]) => void };
 };
 
 /** Schritt Einordnen (nur Modus „akte“). */
@@ -105,24 +108,38 @@ export type StapelHintergrund<J = { laeuft: boolean; text?: string; briefe: numb
 };
 export type StapelOrdner = { nativ: () => boolean; gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] } | null>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
 
+/** Texterkennung „Genau“/„Schnell“ – Wahl der App (dieselbe wie in ihren Einstellungen), im Fenster umschaltbar. */
+export type StapelLesart = {
+  lesen: () => "genau" | "schnell";
+  waehlen: (w: "genau" | "schnell") => void;
+  /** Wechsel von anderswo (Einstellungen) melden; gibt das Abmelden zurück */
+  hoeren: (f: () => void) => () => void;
+  hilfe: string;
+};
+
 export type StapelAnschluss = {
   modus: StapelModus;
   texte: StapelTexte;
   /** Schlüssel im Gerätespeicher der App: letzte Stelle je Stapel */
-  speicher: { stelle: string };
+  speicher: { stelle: string; /** Lernpaare „Rückseite mit Kleingedrucktem → anhängen/weglassen“ je Art (ohne: ab Werk „anhängen“, nichts gemerkt) */ kleingedruckt?: string };
   ui: StapelBausteine;
   dienste: StapelDienste;
   pdfLib: () => Promise<unknown>;
   drucken: (f: File) => unknown;
   teilen?: (f: File) => Promise<string>;
+  /** Datei in der Vorschau der App öffnen (Paket 119 Punkt 11: Dateinamen als Textlinks); ohne: Name als fetter Text */
+  oeffnen?: (f: File) => void;
   ordner?: StapelOrdner;
   hintergrund?: StapelHintergrund;
+  lesart?: StapelLesart;
   stand: { merken: (s: StapelStand<File>) => Promise<boolean>; vergessen: (id: string) => Promise<void> };
   dateiVon: (id: string) => Promise<File>;
   textVon: (id: string) => Promise<string>;
   /** Fertige Teile an die App. `aufgeteilt` = mehr als ein Teil oder Seiten weggelassen/gedreht. Gibt die Kennungen der Teile zurück. */
   uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean) => Promise<string[]>;
   einordnen?: StapelEinordnen;
+  /** „Text mit KI prüfen“ im Schritt Trennen – in BEIDEN Modi (Paket 119, Klaus 14.12.: aus den unsicheren Wörtern lernen). Ohne: `einordnen.bearbeiten`. */
+  ki?: StapelKi;
   /** Text eines übergebenen Teils hat sich geändert (angenommene Berichtigungen) */
   textGeaendert?: (id: string, text: string) => Promise<void>;
 };

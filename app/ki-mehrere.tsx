@@ -3,7 +3,7 @@
 // Claude-Schlüssel Unterlage für Unterlage (EIN benannter Balken), sonst Kopier-Weg mit Grund. Der Knopf ist nie still: fehlt Text,
 // Maske, Schlüssel oder Internet, steht der Grund da. Nichts wird ohne Haken und „Übernehmen“ geändert.
 import { useEffect, useRef, useState } from "react";
-import { kiSortieren, type KiSortVorschlag } from "../stapel-werkzeug/ki-bearbeiten";
+import { KI_STUECK, kiSortieren, type KiSortVorschlag } from "../stapel-werkzeug/ki-bearbeiten";
 import { KiKopierFenster } from "../stapel-werkzeug/ki-kopieren";
 import { titelSchlecht } from "../stapel-werkzeug/ki-einordnen";
 import type { StapelKi } from "../stapel-werkzeug/anschluss";
@@ -22,10 +22,12 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
   const [hinweis, setHinweis] = useState("");
   const [fehler, setFehler] = useState<string[]>([]);
   const [zeilen, setZeilen] = useState<Zeile[] | null>(null);
-  const [kopie, setKopie] = useState<{ auftrag: string; grund: string; lesen: (a: string) => Map<string, KiSortVorschlag> } | null>(null);
+  const [kopie, setKopie] = useState<{ auftraege: Array<{ auftrag: string; lesen: (a: string) => Map<string, KiSortVorschlag> }>; grund: string } | null>(null);
   const [arbeit, setArbeit] = useState(false);
   const [ergebnis, setErgebnis] = useState("");
   const abbruch = useRef<AbortController | null>(null);
+  /** Paket 119 Punkt 7: Ergebnisse kommen Stück für Stück dazu (ein Abbruch verliert die fertigen nicht) */
+  const dazu = (m: Map<string, KiSortVorschlag>) => setZeilen((alt) => { const da = new Set((alt || []).map((z) => z.s.id)); return [...(alt || []), ...zeilenAus(m).filter((z) => !da.has(z.s.id))]; });
   const zeilenAus = (m: Map<string, KiSortVorschlag>) => stuecke.filter((s) => m.has(s.id)).map((s) => {
     const v = m.get(s.id)!;
     const titelNeu = v.titel && v.titel !== s.titel ? v.titel : "";
@@ -40,13 +42,13 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
       const weg = await ki.direkt(); const frager = "fragen" in weg ? weg : null;
       const teile = stuecke.map((s) => ({ id: s.id, text: s.text }));
       abbruch.current = new AbortController();
-      if (frager) setLauf({ i: 0, n: teile.length });
-      const r = await kiSortieren(tor, frager, teile, bereiche, ki.arten || [], { fortschritt: (i, n) => { if (!aus) setLauf({ i, n }); }, signal: abbruch.current.signal });
+      if (frager) setLauf({ i: 0, n: Math.ceil(teile.length / KI_STUECK) });
+      const r = await kiSortieren(tor, frager, teile, bereiche, ki.arten || [], { fortschritt: (i, n) => { if (!aus) setLauf({ i, n }); }, signal: abbruch.current.signal, jeStueck: (m) => { if (!aus) dazu(m); } });
       if (aus) return;
       setLauf(null);
       if ("leck" in r) { setHinweis(`Nicht gesendet: „${r.leck}“ wäre trotz Maske lesbar geblieben.`); return; }
-      if ("kopieren" in r) { setKopie({ auftrag: r.kopieren.auftrag, grund: "grund" in weg ? weg.grund : "", lesen: r.kopieren.lesen }); return; }
-      setFehler(r.fehler); setZeilen(zeilenAus(r.vorschlaege));
+      if ("kopieren" in r) { setFehler(r.fehler); setKopie({ auftraege: r.kopieren, grund: "grund" in weg ? weg.grund : "" }); return; }
+      setFehler(r.abgebrochen ? [`Angehalten – ${r.vorschlaege.size} von ${teile.length} sind fertig und bleiben.`, ...r.fehler] : r.fehler); setZeilen((alt) => alt || []);
     })();
     return () => { aus = true; abbruch.current?.abort(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,7 +63,7 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
   return <div className="modal-backdrop" role="presentation">
     <section className="modal ki-mehrere" role="dialog" aria-modal="true" aria-label={`Mit KI bearbeiten – ${wo}`} data-ki-mehrere={wo}>
       <h2>✦ Mit KI bearbeiten <small>({stuecke.length} {stuecke.length === 1 ? "Unterlage" : "Unterlagen"})</small></h2>
-      {lauf && <Fortschritt name="KI ordnet ein" n={lauf.i} gesamt={lauf.n} text={`Unterlage ${lauf.i} von ${lauf.n}`} data-ki-mehrere-lauf=""/>}
+      {lauf && <Fortschritt name="KI ordnet ein" n={lauf.i} gesamt={lauf.n} text={`Teil ${lauf.i} von ${lauf.n}`} data-ki-mehrere-lauf=""/>}
       {lauf && <button type="button" className="button secondary klein" onClick={() => abbruch.current?.abort()} data-ki-mehrere-anhalten>Anhalten</button>}
       {hinweis && <p className="form-error" role="alert" data-ki-mehrere-hinweis>{hinweis}</p>}
       {ohneText > 0 && stuecke.length > 0 && <p className="fine-print" data-ki-mehrere-ohne-text>{ohneText} ohne gelesenen Text – bleiben unverändert.</p>}
@@ -82,6 +84,6 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
         {zeilen && zeilen.length > 0 && <button type="button" className="button primary" disabled={!gewaehlt.length || arbeit} onClick={() => void los()} data-ki-mehrere-uebernehmen>{arbeit ? "Wird übernommen …" : `Übernehmen (${gewaehlt.length})`}</button>}
       </div>
     </section>
-    {kopie && <KiKopierFenster titel="Mit KI einordnen" grund={kopie.grund} auftrag={kopie.auftrag} lesen={(a) => { const m = kopie.lesen(a); if (m.size) { setZeilen(zeilenAus(m)); setKopie(null); } return m.size; }} onClose={() => { setKopie(null); if (!zeilen) setHinweis("Kopier-Weg geschlossen – nichts geändert."); }}/>}
+    {kopie && <KiKopierFenster titel="Mit KI einordnen" grund={kopie.grund} auftraege={kopie.auftraege.map((x) => ({ auftrag: x.auftrag, lesen: (a) => { const m = x.lesen(a); if (m.size) dazu(m); return m.size; } }))} onClose={() => { setKopie(null); if (!zeilen) setHinweis("Kopier-Weg geschlossen – nichts geändert."); }}/>}
   </div>;
 }

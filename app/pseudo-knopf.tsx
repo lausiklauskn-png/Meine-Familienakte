@@ -23,6 +23,8 @@ import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { extractEmlAttachments } from "../lib/central-intake";
 import { dateiAusgeben } from "./dateiausgabe";
 import { nativenOrdnerWaehlen, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
+import { ordnerHolen, ordnerNativDa } from "./ordner-quelle";
+import { eingabeLesen } from "../stapel-werkzeug/ordner-waehlen";
 import { profileSpeichern, useMaskeProfile } from "./maske-profil-speicher";
 
 const KEY = "familienakte_pseudo_v1";
@@ -560,7 +562,8 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
       <div className="pf-rein" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void dateien(e.dataTransfer.files); }}>
         <span>{busy ? "⏳ liest …" : "Datei hierher ziehen"}</span>
         <label className="pf-kn haupt"><Plus size={14}/> Dateien<input type="file" multiple hidden disabled={busy || !p} accept=".txt,.md,.pdf,.eml,.csv,.html,.docx,image/*,message/rfc822,text/*,application/pdf" onChange={(e) => { void dateien(e.target.files); e.target.value = ""; }} data-pseudo-datei/></label>
-        <label className="pf-kn"><FolderOpen size={14}/> Ordner<input type="file" multiple hidden disabled={busy || !p} {...{ webkitdirectory: "" }} onChange={(e) => { void dateien(e.target.files); e.target.value = ""; }} data-pseudo-ordner/></label>
+        {/* Paket 119 Punkt 1: in der App echte Ordnerwahl samt Unterordnern (Baustein ordnerWaehlen), nicht die Dateiauswahl. */}
+        <label className="pf-kn"><FolderOpen size={14}/> Ordner<input type="file" multiple hidden onClick={(e) => { if (!ordnerNativDa()) return; e.preventDefault(); void ordnerHolen("Ordner für die KI wählen – alle Dateien darin").then((r) => dateien(r.dateien.map((d) => d.datei)), () => undefined); }} disabled={busy || !p} {...{ webkitdirectory: "" }} onChange={(e) => { void dateien(eingabeLesen(e.target.files || []).dateien.map((d) => d.datei)); e.target.value = ""; }} data-pseudo-ordner/></label>
         <label className="pf-kn"><Camera size={14}/> Foto<input type="file" hidden disabled={busy || !p} accept="image/*" capture="environment" onChange={(e) => { void dateien(e.target.files); e.target.value = ""; }}/></label>
         <button type="button" className="pf-kn" aria-expanded={textAuf} onClick={() => setTextAuf(!textAuf)} data-pseudo-text-auf>Text</button>
       </div>

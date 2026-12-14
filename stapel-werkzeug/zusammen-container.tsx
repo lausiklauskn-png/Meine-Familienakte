@@ -55,7 +55,7 @@ export function ZusammenContainer({ eintraege, bild, quellen, onAblegen, onVersc
           </span>
         </li>; })}</ol>}
     <div className="zf-fuss">
-      <button type="button" className="button primary klein" disabled={!eintraege.length || arbeit} onClick={onZusammenfuehren} data-zf-los>Als ein PDF zusammenführen</button>
+      <button type="button" className="button primary klein" disabled={!eintraege.length || arbeit} onClick={onZusammenfuehren} title="Als ein PDF zusammenführen" data-zf-los>Zusammenführen</button>
       {ergebnis && <p className="zf-ergebnis" data-zf-ergebnis={ergebnis}><span className="zf-name" title={ergebnis}>✓ {ergebnis}</span>
         {onTeilen && <button type="button" className="text-link" onClick={onTeilen} data-zf-teilen><Share2 size={14} aria-hidden="true"/>Teilen</button>}</p>}
     </div>

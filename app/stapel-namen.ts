@@ -20,9 +20,13 @@ export const STAPEL_TEXTE: StapelAnschluss["texte"] = {
   ablageInfo: KOPIE_ABLAGE,
   nichtBestaetigt: "Nicht bestätigte Briefe warten im Eingang.",
 };
-export const STAPEL_SPEICHER = { stelle: "familienakte-stapel-stelle-v1" };
+export const STAPEL_SPEICHER = { stelle: "familienakte-stapel-stelle-v1", kleingedruckt: "familienakte-stapel-kleingedruckt-v1" };
 
 /** Lern-Zählwerte von „Mit KI bearbeiten“ (nur Zahlen, keine Texte – Lernbericht unter Hilfe › App verbessern holt sie hier ab). */
 const LERNEN = "familienakte-stapel-lernen-v1";
 export function stapelLernenLesen(): Record<string, number> { try { const z = JSON.parse(localStorage.getItem(LERNEN) || "{}"); return z && typeof z === "object" ? z : {}; } catch { return {}; } }
 export function stapelLernenSchreiben(z: Record<string, number>) { try { localStorage.setItem(LERNEN, JSON.stringify(z)); } catch { /* nur in dieser Sitzung */ } }
+/** Paket 119 Punkt 7: Lernpaare aus „Text mit KI prüfen“ – nur auf diesem Gerät (nicht im Tresor, nicht in der Sicherung). */
+const LERNPAARE = "familienakte-stapel-lernpaare-v1";
+export function stapelLernpaareLesen(): Array<{ alt: string; neu: string; n: number }> { try { const l = JSON.parse(localStorage.getItem(LERNPAARE) || "[]"); return Array.isArray(l) ? l.filter((p) => p && typeof p.alt === "string" && typeof p.neu === "string") : []; } catch { return []; } }
+export function stapelLernpaareSchreiben(l: Array<{ alt: string; neu: string; n: number }>) { try { localStorage.setItem(LERNPAARE, JSON.stringify(l)); } catch { /* nur in dieser Sitzung */ } }

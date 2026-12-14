@@ -132,6 +132,17 @@
         });
       }
     };
+    // 7. Schriftstufe der Akte (A··A; DO-Vertrag 14.12.): DO_RAHMEN.schrift = Faktor (1 = 100 %), jede Änderung als Ereignis
+    //    „do-rahmen-schrift“ (detail = Faktor) – im Rahmen gilt die Schriftstufe der Hülle.
+    var schriftFaktor = function () { try { var p = Number(W.parent.document.documentElement.dataset.proSchrift || 100); return p > 0 ? p / 100 : 1; } catch { return 1; } };
+    W.DO_RAHMEN.schrift = schriftFaktor();
+    try {
+      new W.parent.MutationObserver(function () {
+        var f = schriftFaktor(); if (f === W.DO_RAHMEN.schrift) return;
+        W.DO_RAHMEN.schrift = f;
+        try { W.dispatchEvent(new CustomEvent("do-rahmen-schrift", { detail: f })); } catch { /* alter Browser: der Organizer liest DO_RAHMEN.schrift beim nächsten Laden */ }
+      }).observe(W.parent.document.documentElement, { attributes: true, attributeFilter: ["data-pro-schrift"] });
+    } catch { /* ohne Hülle: bleibt 1 */ }
     // 6. Dateien aus der Akte (B5: gerade gezogene Blätter aus „Mehrere Seiten“) – als wären sie auf die Fläche gezogen worden.
     //    Der Organizer fügt sie zu dem dazu, was schon da ist (gleicher Inhalt = doppelt). Wartet, bis die Fläche da ist.
     var hineinlegen = function (dateien, id, versuch) {

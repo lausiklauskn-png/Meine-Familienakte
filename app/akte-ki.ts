@@ -4,7 +4,7 @@ import type { MaskeProfil } from "../lib/maske";
 import type { StapelKi } from "../stapel-werkzeug/anschluss";
 import { claudeTor } from "../lib/claude-tor";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
-import { stapelLernenLesen, stapelLernenSchreiben } from "./stapel-namen";
+import { stapelLernenLesen, stapelLernenSchreiben, stapelLernpaareLesen, stapelLernpaareSchreiben } from "./stapel-namen";
 
 /** „Mit KI bearbeiten“ in der Akte: dieselbe umkehrbare Maske wie KI-E-Mail und Copilot (claudeTor, Modul 25), direkt über den
  *  eigenen Claude-Schlüssel (claude-bote, Internetschalter gilt), sonst Kopier-Weg mit Grund. */
@@ -25,6 +25,7 @@ export function akteKi(profil: MaskeProfil): StapelKi {
     },
     arten: ["Rechnung", "Bescheid", "Vertrag", "Mahnung", "Kündigung", "Abrechnung", "Befund", "Versicherungsschein", "Kontoauszug", "Brief"],
     lernen: { lesen: stapelLernenLesen, schreiben: stapelLernenSchreiben },
+    lernpaare: { lesen: stapelLernpaareLesen, schreiben: stapelLernpaareSchreiben },
   };
 }
 
