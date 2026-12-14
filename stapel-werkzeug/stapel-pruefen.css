@@ -35,7 +35,7 @@
 .stapel-einordnen-kopf { flex-wrap: wrap; }
 
 /* Paket 119 Punkt 4 (HS2/Klaus 14.12.2026): das Fenster selbst steht fest, nur der Inhalt scrollt – die Knopfleiste (Zurück · Trennung
-   stimmt · Ablegen …) klebt unten und ist immer zu sehen. Gehört ins Paket (vorher nur im Stylesheet der Familienakte, darum fehlte es
+   stimmt · Ablegen …) klebt unten und ist immer zu sehen. Gehört ins Paket (vorher nur im Stylesheet der App, darum fehlte es
    im Organizer). */
 /* Klaus 10.12.2026 (40 Seiten): Kopf (Schritte, Stapel-Zeile, Werkzeugleiste des Lesers) und Fuß (Haupthandlungen) stehen fest,
    nur Miniaturen und Seiten scrollen; in den anderen Schritten scrollt der Inhalt, die Knöpfe bleiben unten sichtbar. */

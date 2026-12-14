@@ -6,7 +6,7 @@
 //      die einen Ordner wählt und ein Verzeichnis mit `values()` liefert (wie FileSystemDirectoryHandle);
 //   2. showDirectoryPicker (Chrome/Edge am PC);
 //   3. <input webkitdirectory> (übrige Browser).
-// Ohne jede Abhängigkeit von einer App: Familienakte, Datei-Organizer und Private Akte rufen dieselbe Funktion.
+// Ohne jede Abhängigkeit von einer App: jede App, die das Paket nutzt, ruft dieselbe Funktion.
 
 export type OrdnerEintrag = { kind: "file" | "directory"; name: string; getFile?: () => Promise<File>; values?: () => AsyncIterable<OrdnerEintrag> };
 export type OrdnerVerzeichnis = { name: string; values: () => AsyncIterable<OrdnerEintrag> };
