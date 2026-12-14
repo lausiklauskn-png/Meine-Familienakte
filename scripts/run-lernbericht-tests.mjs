@@ -1,7 +1,8 @@
 // Lernbericht (HS2 10.12.2026): nur Zählwerte – Texte, Namen, Dateinamen, Nummern fallen heraus; feste Abschnitte; Größe begrenzt.
 // Gegenprobe: ein Satz als Wert oder ein Dateiname als Schlüssel stünde sonst im Bericht.
 import assert from "node:assert/strict";
-import { lernberichtText, lernWerteSaeubern, lernAddieren, lernSchluesselGueltig, LERN_GRENZEN } from "../lib/lernbericht.ts";
+import * as lernbericht from "../lib/lernbericht.ts";
+const { lernberichtText, lernWerteSaeubern, lernAddieren, lernSchluesselGueltig, LERN_GRENZEN } = lernbericht;
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log(`🟢 ${name}`); };
 const ERFUNDEN = { "Brief an Familie Wolkenhaus": 3, "Garantiebeleg_Lavorix.pdf": 1, "korrektur.titel": 4, "kennzeichen-XY-AB-1234": 2, saetze: "Hallo Wolkenhaus", "trenn.vorschlag-ok": 7.6, negativ: -2, unendlich: Infinity, "12345": 9 };
@@ -36,5 +37,28 @@ test("Zählen: addiert, nimmt nur gültige Kennungen, ändert die alten Werte ni
   assert.deepEqual(a, { "seite.inbox": 1 }); assert.deepEqual(b, { "seite.inbox": 3 });
   assert.equal(lernAddieren(b, "Brief an Wolkenhaus"), b);
   assert.equal(lernAddieren(b, "seite.help", -1), b);
+});
+test("Fremde Zählwerte (Organizer): nur Abschnitt, fester Schlüssel, ganze Anzahl – Namen, Dateinamen, fremde Abschnitte und freie Schlüssel fallen heraus", () => {
+  const { lernFremdAnnehmen, LERN_FREMD_SCHLUESSEL } = lernbericht;
+  assert.ok(LERN_FREMD_SCHLUESSEL.organizer.every((k) => lernbericht.lernSchluesselGueltig(k)), "Liste enthält ungültige Schlüssel");
+  const r = lernFremdAnnehmen({ "dateien.sortiert": 2 }, [
+    { abschnitt: "organizer", schluessel: "dateien.sortiert", anzahl: 3 },
+    { abschnitt: "organizer", schluessel: "korrektur.bereich", anzahl: 1, name: "Brief an Wolkenhaus.pdf", text: "Lavorix" },
+    { abschnitt: "organizer", schluessel: "kategorie.Wolkenhaus", anzahl: 1 },       // frei gewählter Name
+    { abschnitt: "organizer", schluessel: "Rechnung-Lavorix.pdf", anzahl: 1 },       // Dateiname
+    { abschnitt: "bedienung", schluessel: "dateien.sortiert", anzahl: 1 },           // fremder Abschnitt
+    { abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: 1.5 },          // keine ganze Zahl
+    { abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: "7" },          // Text statt Zahl
+    { abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: 0 },
+    "dateien.gelesen", null,
+  ]);
+  assert.deepEqual(r.werte, { "dateien.sortiert": 5, "korrektur.bereich": 1 }); assert.equal(r.angenommen, 2); assert.equal(r.verworfen, 8);
+  const einzeln = lernFremdAnnehmen({}, { abschnitt: "organizer", schluessel: "ki.gefragt", anzahl: 4 });
+  assert.deepEqual(einzeln.werte, { "ki.gefragt": 4 });
+  // andere Abschnitte nehmen nichts Fremdes an
+  assert.equal(lernFremdAnnehmen({}, { abschnitt: "bedienung", schluessel: "seite.inbox", anzahl: 1 }, "bedienung").angenommen, 0);
+  const t = lernberichtText({ app: "Familienakte", fassung: "2.28.119", erstellt: "2026-12-14", werte: { organizer: r.werte } });
+  assert.match(t, /\[Sortieren \(Organizer\)\]\ndateien\.sortiert = 5\nkorrektur\.bereich = 1/);
+  for (const wort of ["Wolkenhaus", "Lavorix", ".pdf"]) assert.ok(!t.includes(wort), `${wort} im Bericht`);
 });
 console.log(`Lernbericht: ${n} Proben grün`);

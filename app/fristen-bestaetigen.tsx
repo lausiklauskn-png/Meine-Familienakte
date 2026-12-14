@@ -67,7 +67,7 @@ export function FristenBestaetigen({ vaultHandle, records, onRefresh, onNotice }
       const tag = wahl[r.id] || d.dueAt || "";
       const v = tag ? fristVorlauf(p.art, tag, heuteOrt()) : null;
       return <li key={r.id} className={`${rot ? "rot" : "gruen"}${hell === r.id ? " hell" : ""}`} data-frist-erkannt={r.id}>
-        <strong>{d.title}</strong> <span>· {FRIST_ART_NAME[p.art]} · gelesen von {FRIST_WEG_NAME[p.weg]}</span>
+        <strong>{d.title}</strong> <span>· {FRIST_ART_NAME[p.art] || "Frist"} · gelesen von {FRIST_WEG_NAME[p.weg]}</span>
         {rot ? <p className="frist-gegenlesen" data-frist-gegenlesen>Bitte gegenlesen: {p.abgleich === "abweichend" ? `${FRIST_WEG_NAME[p.weg === "gegenlesen" ? "kern" : p.weg]} liest ${deutsch(p.erste)}, die zweite Lesung ${deutsch(p.zweite)}` : p.abgleich === "nur-zweite" ? `nur die zweite Lesung fand ${deutsch(p.zweite)}` : `nur ${FRIST_WEG_NAME[p.weg]} fand ${deutsch(p.erste)}, die zweite Lesung nichts`}. Eingetragen ist der frühere Tag.</p>
           : <p data-frist-einig>✓ Zwei Lesungen nennen denselben Tag.</p>}
         {p.zitat && <q data-frist-zitat>{p.zitat.replace(/^„|“$/g, "")}</q>}{p.seite ? <small> · Seite {p.seite}</small> : null}

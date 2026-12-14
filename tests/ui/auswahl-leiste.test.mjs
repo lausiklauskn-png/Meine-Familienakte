@@ -42,6 +42,21 @@ try {
     const aktionen = await leiste.locator("[data-auswahl-aktion]").count();
     return soll(alle === "3" && keine === "0" && aktionen === 0, { alle, keine, aktionen });
   });
+  // Feste Regel „Alle-Haken“ (Klaus 14.12.2026 über HS2): an → alle, aus → 0, einer weg → Zwischenzustand (aria-checked „mixed“),
+  // der nächste Tipp wählt wieder alle; daneben „(n gewählt)“ und direkt „✦ Mit KI bearbeiten (n)“.
+  const alleHaken = async (l, wahl, n) => {
+    const haken = l.locator("[data-auswahl-alle]"); const stand = () => haken.getAttribute("aria-checked"); const zahl = () => l.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
+    const s0 = await stand();
+    await haken.click(); const an = [await stand(), await zahl(), await l.locator("[data-auswahl-zahl]").innerText()];
+    const erste = await l.locator(".auswahl-aktionen > button").first().innerText().catch(() => "");
+    await wahl().first().uncheck(); const halb = [await stand(), await zahl(), await haken.evaluate((el) => el.indeterminate)];
+    await haken.click(); const wieder = [await stand(), await zahl()];
+    await haken.click(); const aus = [await stand(), await zahl()];
+    return soll(s0 === "false" && an[0] === "true" && an[1] === String(n) && an[2].trim() === `(${n} gewählt)` && halb[0] === "mixed" && halb[1] === String(n - 1) && halb[2] === true
+      && wieder[0] === "true" && wieder[1] === String(n) && aus[0] === "false" && aus[1] === "0" && (erste === "" || erste.includes(`Mit KI bearbeiten (${n})`)), { s0, an, erste, halb, wieder, aus });
+  };
+  await step("Alle-Haken Bibliothek: an → alle, einer weg → „mixed“, Tipp → wieder alle, noch einmal → 0; „(n gewählt)“ und direkt „✦ Mit KI bearbeiten (n)“", async () =>
+    alleHaken(leiste, () => page.locator(`[data-bibliothek-liste] [data-bibliothek-wahl]`), 3));
   await step("Mehrfachauswahl mit Abwahl: zwei anhaken, eines abwählen, „Auswahl aufheben“ leert alles", async () => {
     await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().check();
     await page.locator(`[data-bibliothek-wahl="${ids.b}"]`).first().check();
@@ -85,6 +100,15 @@ try {
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([{ name: "Notiz_Ahornweg.txt", mimeType: "text/plain", buffer: Buffer.from("Notiz Ahornweg (erfunden)") }]);
     const l = page.locator('[data-auswahl-leiste="Eingänge"]'); await l.waitFor();
     return soll(await l.locator("[data-auswahl-alle]").count() === 1, "keine gemeinsame Leiste");
+  });
+  await step("Alle-Haken Eingang: derselbe Haken – an → alle, einer weg → „mixed“, Tipp → alle, noch einmal → 0", async () => {
+    await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([{ name: "Zettel_Ahornweg.txt", mimeType: "text/plain", buffer: Buffer.from("Zettel Ahornweg (erfunden)") }]);
+    const l = page.locator('[data-auswahl-leiste="Eingänge"]'); await page.locator(".intake-queue-item").nth(1).waitFor();
+    await page.locator(".intake-queue-item [data-eingang-stand]:has-text('läuft')").first().waitFor({ state: "detached", timeout: 30000 }).catch(() => {});
+    // Ausgangslage: nichts gewählt
+    for (let i = 0; i < 2 && (await l.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl")) !== "0"; i++) await l.locator("[data-auswahl-alle]").click();
+    const n = await page.locator(".intake-queue-item .queue-select input[type=checkbox]").count();
+    return alleHaken(l, () => page.locator(".intake-queue-item .queue-select input[type=checkbox]"), n);
   });
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }
