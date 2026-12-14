@@ -123,6 +123,7 @@ import { erinnerungZuEintragOeffnen, NotizFensterHost, NotizKnopf } from "./noti
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
 import { stapelZuschneiden, parklisteUebernehmen, begleitAnhaengen } from "./stapel-organizer";
+import { briefMelden, grundFuerOrganizer, herkunftMerken, herkunftVergessen, herkunftVon } from "./organizer-annahme";
 import { akteKi } from "./akte-ki";
 import type { KiStueck, KiUebernahme } from "./ki-mehrere";
 import { STAPEL_BEREIT, STAPEL_PRUEFEN_OEFFNEN, hintergrundHoeren, hintergrundStand } from "./stapel-hintergrund";
@@ -991,6 +992,9 @@ function HealthPortalContent() {
   useEffect(() => { const h = () => setParkZahl((z) => z + 1); window.addEventListener("familienakte:parkliste", h); return () => window.removeEventListener("familienakte:parkliste", h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // „Stapel scannen“ gibt es nicht mehr: ein alter Link (Lesezeichen, Hilfe) landet im Datei-Organizer.
   useEffect(() => { if (active === "stapel") go("organizer"); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // P0 (Gerätetest 2.28.118): einmal geöffnet, bleibt der Organizer geladen – „‹ Akte“ versteckt ihn nur.
+  const [organizerGeladen, setOrganizerGeladen] = useState(false);
+  useEffect(() => { if (active === "organizer") setOrganizerGeladen(true); }, [active]);
   const openLocalUpload = () => { window.dispatchEvent(new Event(ABLEGEN_OEFFNEN)); };
   // Knopf „Ablegen“ im Kopf (2.28.39): Fotos, Dateien oder ein ganzer Ordner gehen in den Eingang zur Prüfung.
   const ablegenAusKopf = (files: File[], quelle: DocumentIntakeSource, wahl: "foto" | "dateien" | "ordner") => {
@@ -1114,9 +1118,23 @@ function HealthPortalContent() {
   useEffect(() => {
     if (!vaultHandle || demoActive() || intakeBusy) return;
     const bereit = centralIntakeQueue.filter((i) => i.organizerFertig && i.analysis && i.status !== "Analyse läuft" && eingangPruefbar(i) && !organizerVersucht.current.has(i.id));
+    // E5/E6/R5 (HS2 14.12.2026): was aus dem Organizer im Rahmen kam und sich nicht ablegen lässt, bleibt nicht im Eingang liegen –
+    // es geht mit dem Grund an seine Zeile im Organizer zurück (dort liegt die Datei weiter).
+    const zurueck = (eintraege: CentralIntakeQueueItem[], grund: (i: CentralIntakeQueueItem) => string) => {
+      const weg = eintraege.filter((i) => herkunftVon(i.id)); if (!weg.length) return;
+      for (const i of weg) { const h = herkunftVon(i.id)!; herkunftVergessen(i.id); briefMelden({ uebergabe: h.uebergabe, pfad: h.pfad, name: i.file.name, stand: "fehler", text: grund(i) }); }
+      const ids = new Set(weg.map((i) => i.id));
+      void setCentralIntakeQueue((current) => current.filter((e) => !ids.has(e.id)));
+    };
+    const haengen = centralIntakeQueue.filter((i) => herkunftVon(i.id) && i.status !== "Analyse läuft" && i.status !== "Übernommen" && !organizerVersucht.current.has(i.id) && !bereit.includes(i));
+    if (haengen.length) { haengen.forEach((i) => organizerVersucht.current.add(i.id)); zurueck(haengen, (i) => grundFuerOrganizer(sammelLage(i, aktuelleGrenze().bytes).grund, i.error || "Die Familienakte konnte die Datei nicht lesen.")); }
     if (!bereit.length || !sammelAblegenRef.current) return;
     bereit.forEach((i) => organizerVersucht.current.add(i.id));
-    void sammelAblegenRef.current(bereit.map((i) => i.id), [], () => undefined, new Map(bereit.map((i) => [i.id, i.organizerFertig!])));
+    void sammelAblegenRef.current(bereit.map((i) => i.id), [], () => undefined, new Map(bereit.map((i) => [i.id, i.organizerFertig!]))).then((r) => {
+      const ok = new Set(r.abgelegtIds);
+      for (const i of bereit) { const h = herkunftVon(i.id); if (h && ok.has(i.id)) herkunftVergessen(i.id); if (h && ok.has(i.id)) briefMelden({ uebergabe: h.uebergabe, pfad: h.pfad, name: i.file.name, stand: "abgelegt", text: "Liegt in der Familienakte." }); }
+      zurueck(bereit.filter((i) => !ok.has(i.id)), (i) => grundFuerOrganizer(sammelLage(i, aktuelleGrenze().bytes).grund, i.error || (r.fehler.find((f) => f.includes(`„${i.file.name}“`) || f.includes(i.file.name.replace(/\.[^.]+$/, ""))) || "").replace(/^„[^“]*“:?\s*/, "").replace(/^bitte einzeln prüfen \(✎\)\.?$/, "") || null));
+    });
   }, [centralIntakeQueue, vaultHandle, intakeBusy]);
   // S4 (Klaus 07.12.: keine Frist übersehen): jeder Eingang wird beim Ankommen im Hintergrund auf Fristen gelesen – über jeden Weg,
   // .eml mit jedem Anhang einzeln. Gefundenes ist sofort „erkannt – bitte bestätigen“; die Ablage wartet nicht darauf.
@@ -1285,7 +1303,9 @@ function HealthPortalContent() {
         // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
         if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t))].join(" · "); // S4 (07.12.2026): Fristen der KI/des Organizers gelten erst nach Bestätigung – gegengelesen, mit Textstelle und Vorlauf, früherer Tag.
           daten.fristen = fristenOhneBlick(text, kiA.fristen, kiA.quelle === "Datei-Organizer" ? "organizer" : "ki", daten.titel || queued.file.name, { heute: heuteOrt(), jetzt: new Date().toISOString() }).map((f) => ({ recordType: "deadline" as const, ...f })); }
-        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, proUebergabe: queued.proUebergabe });
+        // Stufe H auch beim Sammel-Ablegen (14.12.2026, Probe B5/E5): Original-Fotos eines Scans gehen mit, wie bei „Ablegen“ einzeln.
+        const scan = (file as DocumentScanPdfFile).documentScan;
+        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
@@ -2449,8 +2469,16 @@ function HealthPortalContent() {
             was übernommen ist, steht in der Bibliothek; einen Online-Speicher gibt es nicht mehr. Statt dessen eine Zeile dorthin. */}
           <p className="eingang-zur-bibliothek" data-eingang-bibliothek><button type="button" className="text-link" onClick={() => openDocumentLibrary()}><Archive size={16}/> <span><strong data-eingang-bibliothek-zahl>{cockpitDocuments(documents, localDocuments).length}</strong> Unterlage{cockpitDocuments(documents, localDocuments).length === 1 ? "" : "n"} in der Akte – zur Bibliothek</span> <ChevronRight size={16}/></button></p></>} 
         {!query && active === "organizer" && demoActive() && <p>Der Datei-Organizer hat einen eigenen Speicher. Bitte die Demo verlassen, um ihn zu verwenden.</p>}
-        {!query && active === "organizer" && !demoActive() && <Suspense fallback={null}><OrganizerSeite dateien={organizerDateien} onDateienGenommen={() => setOrganizerDateien(null)} onZurueck={() => go("overview")}
-          onUebergabe={async ({ dateien, index }) => { if (!vaultHandle) { setNotice({ kind: "error", text: "Zuerst den Tresor öffnen – dann übergeben." }); return false; } const mitOriginal = await begleitAnhaengen(dateien); const ok = await queueCentralIntakeFiles(index ? [...mitOriginal, index] : mitOriginal, "file-picker"); if (ok) setNotice({ kind: "success", text: `${dateien.length} ${dateien.length === 1 ? "Datei" : "Dateien"} aus dem Datei-Organizer im Eingang.` }); return ok; }}/></Suspense>}
+        {organizerGeladen && !demoActive() && <Suspense fallback={null}><OrganizerSeite sichtbar={!query && active === "organizer"} dateien={organizerDateien} onDateienGenommen={() => setOrganizerDateien(null)} onZurueck={() => go("overview")}
+          onUebergabe={async ({ uebergabe, dateien, index }) => {
+            if (!vaultHandle) { setNotice({ kind: "error", text: "Zuerst den Tresor öffnen – dann übergeben." }); return false; }
+            const mitOriginal = await begleitAnhaengen(dateien.map((d) => d.datei));
+            let aufgenommen = new Map<File, string>();
+            const ok = await queueCentralIntakeFiles([...mitOriginal, index], "file-picker", null, [], undefined, { extra: new Map(), ids: (ids) => {
+              aufgenommen = ids; for (const [n, f] of mitOriginal.entries()) { const id = ids.get(f); if (id) herkunftMerken(id, { uebergabe, pfad: dateien[n].pfad }); } } });
+            // Schon im Eingang wartend (gleicher Name, gleiche Größe): nicht doppelt – die Zeile im Organizer erfährt es.
+            if (ok) for (const [n, f] of mitOriginal.entries()) if (!aufgenommen.has(f)) briefMelden({ uebergabe, pfad: dateien[n].pfad, name: f.name, stand: "fehler", text: "Liegt schon im Eingang der Familienakte – dort prüfen und ablegen." });
+            return ok; }}/></Suspense>}
         {!query && active === "workflowpdf" && demoActive() && <p>Workflow PDF hat eine eigene Bibliothek. Bitte die Demo verlassen, um sie zu verwenden.</p>}
         {!query && active === "workflowpdf" && !demoActive() && <Suspense fallback={null}><WorkflowPdfSeite key={wfpdfStart} scan={wfpdfScan} oeffnen={wfpdfOeffnen} bindung={wfpdfSitzung?.quelle} onZurueck={() => { const sitzung = wfpdfSitzung; setWfpdfSitzung(null); setWfpdfOeffnen(null); if (sitzung) go(sitzung.zurueck, sitzung.zurueckZiel || sitzung.quelle.dokumentId); }} onAblegen={ausWorkflowPdf} onGeoeffnet={() => { setWfpdfOeffnen(null); setWfpdfScan(false); }} kopf={<PageTitle icon={<FileText/>} title="Workflow PDF" extra={scanRueckweg && !wfpdfSitzung ? <button type="button" className="button secondary compact-button" onClick={() => go(scanRueckweg)} data-scan-zurueck><ArrowLeft size={15}/> Zurück: {scanRueckweg === "overview" ? "Startseite" : sectionLabels[scanRueckweg] || "Eingang"}</button> : undefined} text={scanRueckweg && !wfpdfSitzung ? "Dokument fotografieren: Seiten aufnehmen und „PDF erstellen“ tippen – danach öffnet sich die Prüfung für die Akte. Zurück führt ohne Scan an die Stelle, von der du kamst." : wfpdfSitzung ? "PDF bearbeiten und an dieselbe Stelle in der Akte zurückspeichern. Keine dauerhafte Zweitablage im PDF-Raum." : "Das ganze Werkzeug von Workflow PDF in der Familienakte: scannen, zuschneiden, Felder erkennen und setzen, ausfüllen, Prüfbericht, PDF ausgeben. Eigene Bibliothek, getrennt von der Workflow-PDF-App; nichts geht ins Netz, bis du es selbst wählst."}/>}/></Suspense>}
         {!query && active === "netz" && <Suspense fallback={null}><NetzSeite vaultHandle={vaultHandle} kopf={<PageTitle icon={<Network/>} title="Netz (Mycel)" text="Zeigt dieses Gerät auf Wunsch mit einer Visitenkarte im offenen Netz der SBKIM-Apps. Es gleicht keine Daten zwischen deinen Geräten ab. Beim Öffnen der Akte geht nichts ins Netz."/>}/></Suspense>}

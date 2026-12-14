@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { organizerUebernahme, organizerIndexText, organizerSchluessel, ORGANIZER_INDEX_MAX } from "../lib/organizer-uebernahme.ts";
-import { organizerRahmenPlan } from "../lib/organizer-rahmen.ts";
+import { organizerRahmenPlan, organizerRahmenAntwort } from "../lib/organizer-rahmen.ts";
+import { grundFuerOrganizer, dateiKopieren } from "../app/organizer-annahme.ts";
 
 // Erfundene Beispiele. Der Index hat die Form, die der Datei-Organizer schreibt (lib/index-format.ts dort).
 const BEREICHE = ["Wohnen", "Versicherungen", "Archiv"];
@@ -88,5 +89,31 @@ const datei = (name, text) => ({ name, size: text.length, text: async () => text
 for (const [name, text, soll] of [["organizer-index (1).json", index([]), true], ["sortierung.json", index([]), true], ["organizer-index.json", JSON.stringify({ format: "anders" }), false], ["notiz.json", "{", false], ["organizer-index.txt", index([]), false]]) {
   const r = await organizerIndexText(datei(name, text));
   assert.equal(!!r, soll, `${name} ${soll ? "ist" : "ist kein"} Index`); count++;
+}
+// E5/E6/R5 (HS2 14.12.2026): Antwort an den Organizer sagt, was in die Akte geht und was dort bleibt – nie „im Eingang“.
+test("Antwort an den Organizer: abgelegt / bleibt hier / nicht lesbar beim Namen, kein Abfluss in den Eingang", () => {
+  const t = organizerRahmenAntwort({ angenommen: 1, unbestaetigt: 2, fehlt: ["Kaputt.pdf"], mehrdeutig: 0, fehlen: 0, ohneIndex: false });
+  assert.match(t, /1 Datei wird in die Familienakte abgelegt/); assert.match(t, /2 Dateien bleiben hier: noch nicht von dir bestätigt/); assert.match(t, /Nicht lesbar: „Kaputt\.pdf“ – bitte neu hinzufügen/);
+  assert.doesNotMatch(t, /Eingang/);
+  assert.match(organizerRahmenAntwort({ angenommen: 0, unbestaetigt: 3, fehlt: [], mehrdeutig: 0, fehlen: 0, ohneIndex: false }), /^Nichts in die Familienakte abgelegt\. 3 Dateien bleiben hier/);
+});
+test("Grund je Datei für den Organizer: verständlich, ohne „✎“ (Gegenprobe: roher Grund des Eingangs enthielte ihn)", () => {
+  const roh = "mögliche Dublette – bitte einzeln prüfen (✎)";
+  assert.match(roh, /✎/);
+  assert.equal(grundFuerOrganizer(roh), "Liegt schon in der Familienakte (gleicher Inhalt) – nicht noch einmal abgelegt.");
+  assert.equal(grundFuerOrganizer("bitte einzeln prüfen (✎)", "Datei beschädigt."), "Datei beschädigt.");
+  assert.match(grundFuerOrganizer("zu groß für dieses Gerät – einzeln prüfen und verkleinern (✎)"), /^Zu groß für dieses Gerät – bitte vorher verkleinern/);
+  assert.equal(grundFuerOrganizer("unsicher – bitte ansehen"), "unsicher – bitte ansehen");
+  assert.equal(grundFuerOrganizer(null), "Ließ sich nicht ablegen.");
+});
+// P0: die Akte liest jede Datei vollständig zu sich; was sich nicht (ganz) lesen lässt, ist „nicht lesbar“ statt eines toten Verweises.
+{
+  const ganz = await dateiKopieren(new Blob(["Erfundener Brief."], { type: "text/plain" }), "Brief.txt");
+  assert.ok(ganz instanceof File && ganz.name === "Brief.txt" && (await ganz.text()) === "Erfundener Brief."); count++;
+  const kaputt = { size: 10, type: "text/plain", arrayBuffer: async () => { throw new Error("NotReadableError"); } };
+  assert.equal(await dateiKopieren(kaputt, "Weg.txt"), null); count++;
+  const kurz = { size: 10, type: "text/plain", arrayBuffer: async () => new ArrayBuffer(3) };
+  assert.equal(await dateiKopieren(kurz, "Halb.txt"), null); count++;
+  console.log("🟢 Datei vollständig zur Akte kopieren; unlesbar oder halb gelesen = nicht lesbar (Gegenproben)");
 }
 console.log(`Organizer-Übernahme: ${count} grün`);
