@@ -77,11 +77,12 @@ for (const [breite, hoehe, name, finger] of [[1280, 800, "1280", false], [360, 7
     await ziehen(page, "[data-zf-seite-griff='1']", "[data-zf-container]");
     await page.waitForSelector("[data-zf-eintrag]");
     await page.locator("[data-zf-seite-dazu='0']").click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 2, null, { timeout: 15000 });
     const r = await reihe(page); if (finger) await page.screenshot({ path: path.join(BILDER, `schritt1-${name}.png`) }); soll(r.join() === "A2,A1", r); return r.join(" · ");
   });
   await step(`${name}: ganzes PDF B hineinziehen, B2 nach oben ziehen, A1 löschen`, async () => {
     await ziehen(page, "[data-zf-pdf-griff^='d|Probe B']", "[data-zf-los]"); // auf den Fuß des Containers = ans Ende
-    await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 4, null, { timeout: 8000 }).catch(() => undefined);
+    await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 4, null, { timeout: 15000 });
     if (finger) await page.screenshot({ path: path.join(BILDER, `schritt2-${name}.png`) });
     soll((await reihe(page)).join() === "A2,A1,B1,B2", await reihe(page));
     await ziehen(page, "[data-zf-griff='4']", "[data-zf-id]", true);
@@ -96,7 +97,9 @@ for (const [breite, hoehe, name, finger] of [[1280, 800, "1280", false], [360, 7
   await step(`${name}: Gegenprobe Schließen/Öffnen – derselbe Container (auch nach „Später weitermachen“)`, async () => {
     await page.click("[data-zf-schliessen]"); soll(!(await page.$("[data-zf-container]")), "Container noch offen");
     const knopf = await page.textContent("[data-zf-oeffnen]"); soll(/\(3\)/.test(knopf), knopf);
-    await page.click("[data-zf-oeffnen]"); const r = await reihe(page); soll(r.join() === "B2,A2,B1", r);
+    // Paket 119 Punkt 12: auf GitHub zweimal rot mit „[]“ – gelesen wurde, bevor der Container gezeichnet war (langsamere Maschine).
+    await page.click("[data-zf-oeffnen]"); await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 3, null, { timeout: 15000 });
+    const r = await reihe(page); soll(r.join() === "B2,A2,B1", r);
     // Werkzeug schließen („Später weitermachen“) und mit dem gemerkten Stand (Fassung 3) wieder öffnen → derselbe Container
     await page.click("[data-stapel-schritt=trennen] [data-stapel-spaeter]");
     const stand = await page.evaluate(() => { const s = window.__gemerkt.at(-1); return { fassung: s.fassung, n: s.zusammen.eintraege.length }; });
