@@ -79,7 +79,7 @@ for (const [name, vp] of [["1280", { width: 1280, height: 800 }], ["360", { widt
         const feld = [...document.querySelectorAll("[data-leser-wortfeld] input, [data-leser-wortfeld] button")].filter((e) => e.offsetParent).map(h);
         const zuHoch = [...document.querySelectorAll(".stapel-pruefen button, .stapel-pruefen input:not([type=checkbox]):not([type=radio]), .stapel-pruefen select")]
           .filter((e) => e.offsetParent && h(e) > 32 && !e.closest(".pl-seite, .pl-leiste")).map((e) => `${(e.innerText || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 20)} ${h(e)}`);
-        const haupt = [...document.querySelectorAll(".stapel-pruefen .modal-actions .button.primary")].filter((e) => e.offsetParent).map(h);
+        const haupt = [...document.querySelectorAll(".stapel-pruefen .knopf-haupt")].filter((e) => e.offsetParent).map(h);
         return { feld, zuHoch, haupt };
       });
       soll(hoehen.feld.length >= 3 && hoehen.feld.every((x) => x === 28) && !hoehen.zuHoch.length && hoehen.haupt.every((x) => x === 32), hoehen);

@@ -17,7 +17,8 @@ const MESSEN = `window.__knopfMessen = (wurzelSel, grenze) => {
   const fehler = [];
   for (const el of liste) {
     const r = el.getBoundingClientRect(); const name = (el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30);
-    if (r.height > grenze + 0.5) fehler.push({ name, fehler: "hoch", h: Math.round(r.height) });
+    // der EINE Hauptknopf je Ansicht (.knopf-haupt) darf --knopf-hoehe-haupt (32 px) haben
+    if (r.height > (el.matches(".knopf-haupt") ? grenze * 32 / 28 : grenze) + 0.5) fehler.push({ name, fehler: "hoch", h: Math.round(r.height) });
     if (zeilen(el) > 1) fehler.push({ name, fehler: "zwei Zeilen" });
     if (el.scrollWidth > el.clientWidth + 1) fehler.push({ name, fehler: "Text passt nicht", sw: el.scrollWidth, cw: el.clientWidth });
     if (r.right > vw + 1 || r.left < -1) fehler.push({ name, fehler: "über den Rand" });

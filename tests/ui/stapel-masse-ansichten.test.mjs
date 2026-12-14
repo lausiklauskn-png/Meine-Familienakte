@@ -24,7 +24,7 @@ const messen = (page, f) => page.evaluate((f) => {
   const elemente = [...fenster.querySelectorAll("button, input:not([type=checkbox]):not([type=radio]):not([type=file]), select")].filter(sichtbar).filter((e) => !e.matches(".sr-only")).filter((e) => !e.closest(".pl-seite > canvas, .pl-leiste, .stapel-mini, .zf-bild"));
   for (const e of elemente) {
     const r = e.getBoundingClientRect(), h = Math.round(r.height);
-    const haupt = e.matches(".modal-actions .button.primary");
+    const haupt = e.matches(".knopf-haupt");
     const grenze = Math.round((haupt || e.closest(".pl-suche") ? 32 : 28) * f) + 1; // Hauptknopf und Suche 32, alles andere 28
     if (h > grenze && !e.matches(".stapel-mini, .pl-unsicher")) fehler.push(`zu hoch: „${name(e)}“ ${h} px (≤ ${grenze})`);
     if (e.matches(".button, .text-link") && r.width > fr.width * 0.9) fehler.push(`volle Breite: „${name(e)}“ ${Math.round(r.width)} von ${Math.round(fr.width)} px`);

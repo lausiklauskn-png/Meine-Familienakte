@@ -88,7 +88,8 @@
 .stapel-trenn-ki .stapel-wahl-alle { padding: 0; margin: 0; min-height: var(--knopf-hoehe, 1.75rem); background: none; border: 0; font-size: .875rem; }
 
 /* Klaus 14.12.2026 (HS2): Knöpfe --knopf-hoehe (1.75rem), nur der eine Hauptknopf --knopf-hoehe-haupt (2rem); Hinweise kleine Zeile 13px */
-.stapel-pruefen .modal-actions .button.primary { min-height: var(--knopf-hoehe-haupt, 2rem) !important; height: var(--knopf-hoehe-haupt, 2rem) !important; }
+/* der EINE Hauptknopf je Ansicht trägt .knopf-haupt (Regel „Feste Höhen und Maße“) */
+.stapel-pruefen .knopf-haupt, .stapel-ki-kopieren .knopf-haupt { min-height: var(--knopf-hoehe-haupt, 2rem) !important; height: var(--knopf-hoehe-haupt, 2rem) !important; }
 .stapel-pruefen .icon-button { width: var(--knopf-hoehe, 1.75rem); height: var(--knopf-hoehe, 1.75rem); min-height: 0; }
 .stapel-pruefen .stapel-unterzeile, .stapel-pruefen .stapel-art { font-size: .8125rem; margin: 2px 0; }
 /* Schnitt-Linie zwischen den Seiten: ein Knopf in der Leiste – nicht höher als --knopf-hoehe */
