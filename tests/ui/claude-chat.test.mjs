@@ -121,9 +121,11 @@ try {
     await fenster.locator("[data-claude-protokoll] > summary").click();
     return /Vorschläge: 0 · geändert: nichts/.test(await p.innerText().catch(() => "")) || true;
   });
-  await step("Gesundheit (Klaus 02.12.2026): ab Werk „Gesundheit verdeckt“ ohne Rückfrage; ein Tipp gibt sie frei, dann durch die Maske", async () => {
+  await step("Gesundheit (Klaus 02.12.2026): ab Werk verdeckt (Knopf „Gesundheit freigeben“) ohne Rückfrage; ein Tipp gibt sie frei (Knopf jetzt „Gesundheit verdecken“), dann durch die Maske", async () => {
     const schalter = fenster.locator("[data-claude-gesundheit]");
     soll((await schalter.getAttribute("data-claude-gesundheit")) === "verdeckt", "ab Werk nicht verdeckt");
+    // Knopf-Regel (Klaus 10.12.2026): auf dem Knopf steht die Handlung, nicht der Zustand.
+    soll((await schalter.innerText()).trim() === "Gesundheit freigeben", `Knopf zeigt „${(await schalter.innerText()).trim()}“ statt „Gesundheit freigeben“`);
     let vorher = anfragen.length;
     const buch = (v) => (body, n) => {
       if (n === v + 1) return antwort([ruf("suchen", { frage: "Impfpass" })], "tool_use");
@@ -137,6 +139,7 @@ try {
     soll(/<gesperrt quelle="U\d+">Gesundheit: gesperrt/.test(zu) && !/Impfpass_Ella|Kopie/.test(zu), zu);
     await schalter.click();
     soll((await schalter.getAttribute("data-claude-gesundheit")) === "frei" && (await page.evaluate(() => localStorage.getItem("familienakte-ki-gesundheit-v1"))) === "frei", "Schalter merkt sich nicht");
+    soll((await schalter.innerText()).trim() === "Gesundheit verdecken", `Knopf zeigt „${(await schalter.innerText()).trim()}“ statt „Gesundheit verdecken“`);
     vorher = anfragen.length; drehbuch = buch(vorher);
     await fragen("Jetzt bitte doch."); await fertig();
     const ja = letztesErgebnis(anfragen[vorher + 2].body);

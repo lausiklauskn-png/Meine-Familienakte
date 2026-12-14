@@ -41,9 +41,10 @@ export function usePseudo(): [boolean, (an: boolean) => void] {
   return [an, setzen];
 }
 
+// Ausnahme der Knopf-Regel (Klaus 10.12.2026): echter Schalter mit Ein/Aus-Optik (grün „an“, rot „aus“, Klaus 14.11.) → `data-schalter-optik`.
 export function PseudoKnopf() {
   const [an, setzen] = usePseudo();
-  return <button type="button" className={`icon-button pseudo-knopf ${an ? "pseudo-an" : "pseudo-aus"}`} aria-pressed={an} onClick={() => setzen(!an)}
+  return <button type="button" className={`icon-button pseudo-knopf ${an ? "pseudo-an" : "pseudo-aus"}`} aria-pressed={an} onClick={() => setzen(!an)} data-schalter-optik
     title={an ? "Pseudonymisieren ist an – tippen zum Ausschalten" : "Pseudonymisieren ist aus – tippen zum Einschalten"} aria-label={`Pseudo ${an ? "an" : "aus"}`} data-pseudo-knopf={an ? "an" : "aus"}>
     <span className="pseudo-wort">Pseudo</span><small className="pseudo-zustand">{an ? "an" : "aus"}</small>
   </button>;

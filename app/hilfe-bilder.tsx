@@ -84,7 +84,7 @@ export const ablaufGlocke: AblaufKnoten[] = [
   { titel: "Erinnerung speichern" },
   { titel: "Glocke ist an", unter: "ab Werk, solange kein Kalender verbunden ist", art: "hervor" },
   { titel: "Läutet", unter: "in der App · Android auch geschlossen", art: "gut" },
-  { titel: "Ausschalten", unter: "Knopf „App-Glocke an“" },
+  { titel: "Ausschalten", unter: "Knopf „App-Glocke ausschalten“" },
 ];
 // Plan HS 07.12.2026 (S1): keine Seite „Assistenz“ mehr – Fragen und Vorgänge klärt ✦, Gespeichertes steht unter „Anfragen & Antworten“.
 export const ablaufAssistenz = (onGo: Geh): AblaufKnoten[] => [

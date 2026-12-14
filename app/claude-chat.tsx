@@ -14,7 +14,7 @@
 // Auftrag und je Tag, änderbar. Das Gespräch selbst wird nicht gespeichert; es endet mit dem Schließen des Fensters.
 import { WegweiserZeile, type Wegweiser } from "./wegweiser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Paperclip, Send, Square, Trash2, X } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Paperclip, Send, Square, Trash2, X } from "lucide-react";
 import { DictationButton, PasswortZeigen } from "./ui-controls";
 import type { LocalDocument } from "./local-vault";
 import type { FamilyRecordUnion } from "../lib/family-data-model.ts";
@@ -435,7 +435,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
         <button type="button" aria-pressed={modus === "maske"} disabled={laeuft} onClick={() => setModus("maske")} data-claude-modus="maske">durch die Maske</button>
         <button type="button" aria-pressed={modus === "offen"} disabled={laeuft} onClick={() => setModus("offen")} data-claude-modus="offen">offen</button>
       </div>
-      <button type="button" className="cl-knopf" aria-pressed={gesundheitAn} disabled={laeuft} onClick={() => { gesundheitVerdeckenSetzen(!gesundheitAn); setGesundheitAn(!gesundheitAn); }} title={gesundheitAn ? "Gesundheit geht nicht an Claude – tippen gibt sie frei (dann durch die Maske)" : "Gesundheit geht durch die Maske an Claude – tippen verdeckt sie wieder"} data-claude-gesundheit={gesundheitAn ? "verdeckt" : "frei"}>{gesundheitAn ? "Gesundheit verdeckt" : "Gesundheit frei"}</button>
+      <button type="button" className="cl-knopf" aria-pressed={gesundheitAn} disabled={laeuft} onClick={() => { gesundheitVerdeckenSetzen(!gesundheitAn); setGesundheitAn(!gesundheitAn); }} title={gesundheitAn ? "Jetzt verdeckt: Gesundheit geht nicht an Claude. Tippen gibt sie frei (dann durch die Maske)." : "Jetzt frei: Gesundheit geht durch die Maske an Claude. Tippen verdeckt sie wieder."} data-claude-gesundheit={gesundheitAn ? "verdeckt" : "frei"}>{gesundheitAn ? <><EyeOff size={14} aria-hidden="true"/> Gesundheit freigeben</> : <><Eye size={14} aria-hidden="true"/> Gesundheit verdecken</>}</button>
       {onProfil && <button type="button" className="cl-knopf" onClick={onProfil} title="Masken-Profile: wer und was verdeckt wird" data-claude-profil>Profil</button>}
       {modus === "maske" && <button type="button" className="cl-knopf" onClick={() => setWerIstWer((w) => !w)} aria-expanded={werIstWer} data-claude-wer>Wer ist wer?</button>}
       <select className="cl-modell" value={einstellungen.modell} disabled={laeuft} onChange={(e) => modellWaehlen(e.target.value as ModellId)} aria-label="Modell" data-claude-modell-oben>
@@ -451,7 +451,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       <li>Claude sieht nach und schlägt vor. Geändert wird erst, wenn du an der Karte bestätigst.</li>
       <li>Post und E-Mail: Claude sieht im Eingang und im Postfach nach. Abgelegt oder aussortiert wird erst nach deinem Tipp. Einen E-Mail-Entwurf legt die App ins Schreibfenster; gesendet wird dort von dir. Nur mit dem Haken „E-Mail senden“ und deinem Tipp auf „Jetzt senden“ sendet die App selbst.</li>
       <li>Löschen: Claude löscht nie. „Zum Löschen markieren“ setzt nur die Haken im geöffneten Postfach; den Mülleimer tippst du.</li>
-      <li>Was Warnungen trägt oder nicht geprüft ist, geht nicht hinaus. „Gesundheit verdeckt“: Unterlagen und Mails zu Gesundheit gehen nicht an Claude; ein Tipp gibt sie frei, dann durch die Maske.</li>
+      <li>Was Warnungen trägt oder nicht geprüft ist, geht nicht hinaus. Gesundheit ist ab Werk verdeckt (Auge zu): Unterlagen und Mails zu Gesundheit gehen nicht an Claude. „Gesundheit freigeben“ gibt sie frei, dann durch die Maske; „Gesundheit verdecken“ nimmt das zurück.</li>
       <li>Modell: Opus 5.5 für Schwieriges (am teuersten), Sonnet 5.5 dazwischen, Haiku 5.5 für Einfaches (am günstigsten). Ein Wechsel beginnt ein neues Gespräch.</li>
       <li>Kosten: gerechnet aus der Antwort von Anthropic (Preisliste vom {PREISE_STAND.split("-").reverse().join(".")}), ein Dollar zählt wie ein Euro. Es gilt die Rechnung von Anthropic.</li>
     </ul></div>}

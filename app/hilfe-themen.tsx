@@ -26,7 +26,7 @@ export const NEUE_HILFE_THEMEN: HilfeThema[] = [
     "Läutet in der App. Die Android-App meldet sich zusätzlich, auch wenn sie zu ist.",
     "Dauer und Ton sind wählbar; in Android auch über die Einstellung des Geräts.",
     "Android kann eine Meldung im Ruhemodus um einige Minuten verschieben. Nach einem Neustart des Handys wird erst beim Öffnen der App neu geplant.",
-    "Ausschalten: Knopf „App-Glocke an“ antippen.",
+    "Ausschalten: Knopf „App-Glocke ausschalten“ antippen.",
   ] },
   { id: "notiz", titel: "Knopf „Notiz“", symbol: <StickyNote/>, weg: "Kopf › Notiz", ablauf: [{ titel: "Kopf › Notiz" }, { titel: "Schreiben, sprechen, Foto" }, { titel: "Datum erkannt?", unter: "Vorschlag zur Erinnerung", art: "hervor" }, { titel: "Speichern", art: "gut" }], merk: [<><b>Mikrofon nur auf Tipp.</b></>, <><b>Erinnerung</b> erst nach deinem Ja.</>, <><b>Notizen gehen nie</b> in einen Kalender.</>], punkte: [
     "Schreiben oder das Mikrofon antippen und sprechen. Das Mikrofon startet nie von selbst.",
