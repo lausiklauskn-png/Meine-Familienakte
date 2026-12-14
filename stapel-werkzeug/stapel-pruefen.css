@@ -64,3 +64,9 @@
 .stapel-pruefen .stapel-stand { margin: 6px 0; font-size: 13px; }
 .stapel-pruefen .stapel-zeile-text, .stapel-pruefen .stapel-liste .check-row > span { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stapel-gesperrt-grund { font-size: 13px; }
+
+/* Paket 119 Punkt 8: Texterkennung Genau/Schnell – eine schlanke Zeile, kein Kasten */
+.stapel-lesart { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--knopf-luecke, 6px); margin: 6px 0 2px; font-size: 14px; }
+.stapel-lesart > span { color: var(--muted, #4a5560); }
+.stapel-lesart-wahl { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 28px; cursor: pointer; }
+.stapel-lesart-wahl input { margin: 0; }

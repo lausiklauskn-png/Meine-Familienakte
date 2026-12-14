@@ -105,6 +105,15 @@ export type StapelHintergrund<J = { laeuft: boolean; text?: string; briefe: numb
 };
 export type StapelOrdner = { nativ: () => boolean; gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] } | null>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
 
+/** Texterkennung „Genau“/„Schnell“ – Wahl der App (dieselbe wie in ihren Einstellungen), im Fenster umschaltbar. */
+export type StapelLesart = {
+  lesen: () => "genau" | "schnell";
+  waehlen: (w: "genau" | "schnell") => void;
+  /** Wechsel von anderswo (Einstellungen) melden; gibt das Abmelden zurück */
+  hoeren: (f: () => void) => () => void;
+  hilfe: string;
+};
+
 export type StapelAnschluss = {
   modus: StapelModus;
   texte: StapelTexte;
@@ -117,6 +126,7 @@ export type StapelAnschluss = {
   teilen?: (f: File) => Promise<string>;
   ordner?: StapelOrdner;
   hintergrund?: StapelHintergrund;
+  lesart?: StapelLesart;
   stand: { merken: (s: StapelStand<File>) => Promise<boolean>; vergessen: (id: string) => Promise<void> };
   dateiVon: (id: string) => Promise<File>;
   textVon: (id: string) => Promise<string>;

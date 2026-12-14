@@ -82,6 +82,9 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const [stand, setStand] = useState("");
   const [fehler, setFehler] = useState("");
   const [hinweis, setHinweis] = useState("");
+  // Paket 119 Punkt 8: Genau/Schnell im Fenster – dieselbe Wahl wie in den Einstellungen der App (beide Richtungen)
+  const [lesart, setLesart] = useState<"genau" | "schnell" | null>(() => an.lesart?.lesen() || null);
+  useEffect(() => an.lesart?.hoeren(() => setLesart(an.lesart!.lesen())), [an]);
   const [schnitte, setSchnitte] = useState<Map<number, "sicher" | "vorschlag" | "hand">>(new Map());
   const [plaene, setPlaene] = useState<Array<{ q: StapelQuelle; file: File; analyse: StapelAnalyse; teile: number[][]; drehung?: Record<number, number> }>>([]);
   const [arbeit, setArbeit] = useState("");
@@ -590,6 +593,11 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
           {gemerkterOrdner && <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void ordnerNativ(true)} title="Den zuletzt gewählten Ordner noch einmal einlesen" data-stapel-ordner-wieder><Folder size={16} aria-hidden="true"/>„{gemerkterOrdner}“ wieder einlesen</button>}
           <button type="button" className="button secondary" onClick={() => void trennblattDrucken()} aria-label="Trennblatt drucken" title="Trennblatt drucken" data-trennblatt-drucken><Printer size={16} aria-hidden="true"/><span className="stapel-lang">Trennblatt drucken</span><span className="stapel-kurz">Trennblatt</span></button>
         </div>
+        {an.lesart && lesart && <div className="stapel-lesart" role="radiogroup" aria-label="Texterkennung" data-stapel-lesart>
+          <span>Texterkennung:</span>
+          {([["schnell", "Schnell"], ["genau", "Genau"]] as const).map(([w, t]) => <label key={w} className="stapel-lesart-wahl"><input type="radio" name="stapel-lesart" value={w} checked={lesart === w} disabled={!!arbeit} onChange={() => { an.lesart!.waehlen(w); setLesart(w); }} data-stapel-lesart-wahl={w}/>{t}</label>)}
+          <InfoPopover label="Texterkennung erklären" text={an.lesart.hilfe}/>
+        </div>}
         {vorhandenePdfs.length > 0 && <><h3 className="stapel-zwischen">{an.texte.vorhanden}</h3>
           <ul className="stapel-liste">{vorhandenePdfs.map((i) => { const key = `e|${i.id}`; const an = gewaehlt.some((g) => g.key === key);
             return <li key={i.id}><label className="check-row"><input type="checkbox" checked={an} onChange={() => setGewaehlt((alt) => an ? alt.filter((g) => g.key !== key) : [...alt, { key, name: i.name, itemId: i.id, source: i.source }])} data-stapel-eingang={i.id}/><span className="stapel-zeile-text">{i.titel || i.name}</span></label></li>; })}</ul></>}
