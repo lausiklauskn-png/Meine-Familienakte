@@ -83,7 +83,7 @@ export function SteuerAblegenZeile({ quelle, personen, wert, onWert }: { quelle:
   const k = kategorieVon(zeige?.kategorie || v!.kategorie)!;
   return <div className={`steuer-ablegen${zeige ? " an" : ""}`} data-steuer-ablegen={zeige ? "ja" : wert?.stand === "nein" ? "nein" : "vorschlag"}>
     <Receipt size={15} aria-hidden="true"/>
-    <span className="sm-flach">{zeige ? "✓ Für die Steuer" : wert?.stand === "nein" ? "Nicht für die Steuer" : "Für die Steuer?"} · {k.wort} {(zeige || v!).jahr}{(zeige ? zeige.cent : v!.cent) != null ? ` · ${eur((zeige ? zeige.cent : v!.cent)!)}` : ""}</span>
+    <span className="sm-flach" data-erledigt={zeige ? "ja" : undefined}>{zeige ? "✓ Für die Steuer" : wert?.stand === "nein" ? "Nicht für die Steuer" : "Für die Steuer?"} · {k.wort} {(zeige || v!).jahr}{(zeige ? zeige.cent : v!.cent) != null ? ` · ${eur((zeige ? zeige.cent : v!.cent)!)}` : ""}</span>
     {!wert && v && <button type="button" className="button primary compact-button" onClick={() => onWert({ stand: "ja", jahr: v.jahr, kategorie: v.kategorie, cent: v.cent, absender: v.absender, person: null, am: new Date().toISOString() })} data-steuer-ablegen-ja>Ja</button>}
     {wert ? <button type="button" className="link-button" onClick={() => onWert(null)} data-steuer-ablegen-zurueck>zurück</button> : <button type="button" className="link-button" onClick={() => setDialog(true)}>ändern</button>}
     {dialog && <SteuerDialog titel={quelle.titel || quelle.name || "Unterlage"} vorschlag={v} start={wert} personen={personen} onSpeichern={(m) => onWert(m)} onZu={() => setDialog(false)}/>}
@@ -155,7 +155,7 @@ export function SteuermappeSeite({ dokumente, personen, speichern, onOpenDocumen
       {mappe.kacheln.map((k) => <button key={k.kategorie.id} type="button" className={`sm-kachel st-${k.status}`} aria-expanded={auf === k.kategorie.id} onClick={() => setAuf(auf === k.kategorie.id ? "" : k.kategorie.id)} data-steuer-kachel={k.kategorie.id}>
         <b className="sm-flach">{k.kategorie.wort}</b><small className="sm-flach">{k.kategorie.fach}</small>
         <span className="sm-z"><span className="sm-flach">{k.belege.length} {k.belege.length === 1 ? "Beleg" : "Belege"}</span><em data-steuer-summe>{k.cent ? eur(k.cent) : ""}</em></span>
-        <span className="sm-st sm-flach">{k.status === "elster" ? `✓ ${k.kategorie.id === "lohn" ? "kommt über ELSTER" : k.kategorie.elster}` : k.status === "voll" ? "✓ vollständig" : k.status === "fehlt" ? `● ${k.fehlt} fehlt noch` : k.status === "leer" ? "● noch leer" : k.belege.length ? "✓ gesammelt" : "–"}</span>
+        <span className="sm-st sm-flach" data-erledigt={k.status === "voll" ? "ja" : undefined}>{k.status === "elster" ? `→ ${k.kategorie.id === "lohn" ? "kommt über ELSTER" : k.kategorie.elster}` : k.status === "voll" ? "✓ vollständig" : k.status === "fehlt" ? `● ${k.fehlt} fehlt noch` : k.status === "leer" ? "● noch leer" : k.belege.length ? "✓ gesammelt" : "–"}</span>
       </button>)}
     </div>
     {offen && <section className="card sm-liste" data-steuer-liste={offen.kategorie.id}>
@@ -173,7 +173,7 @@ export function SteuermappeSeite({ dokumente, personen, speichern, onOpenDocumen
       <section className="card sm-fehlt" data-steuer-fehlt>
         <h2 className="sm-eb">Fehlt noch</h2>
         {mappe.fehlt.length ? mappe.fehlt.map((f) => <div key={f.art + f.titel} className="sm-f" data-steuer-fehlt-art={f.art}>
-          <span className={`sm-i ${f.art === "elster" ? "e" : "a"}`}>{f.art === "elster" ? "✓" : "!"}</span>
+          <span className={`sm-i ${f.art === "elster" ? "e" : "a"}`}>{f.art === "elster" ? "→" : "!"}</span>
           <span className="sm-ft"><span className="sm-flach">{f.titel}</span><small className="sm-flach">{f.kurz}</small></span>
           {f.art === "elster" && <InfoPopover label={`${f.titel} erklären`} text="Lohnsteuerbescheinigung und Versicherungsbeiträge kennt das Finanzamt schon: in ELSTER über den Belegabruf. Hier musst du nichts fotografieren."/>}
         </div>) : <p className="sm-leer sm-flach">Nichts offen.</p>}

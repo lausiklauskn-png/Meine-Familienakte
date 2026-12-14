@@ -140,8 +140,8 @@ try {
     await page.setViewportSize(alt); await page.waitForTimeout(300);
     const breit = await l.locator('[data-auswahl-aktion="ablegen"]').innerText();
     for (let i = 0; i < 2 && (await haken.getAttribute("aria-checked")) !== "false"; i++) { await haken.click(); await l.locator('[data-auswahl-zahl="0"]').waitFor({ timeout: 8000 }).catch(() => {}); }
-    return soll(r.hoch <= 44 && r.reihen === 1 && !r.ueber && r.info === 0 && r.ablegen && /^✓ \d+$/.test(r.ablegen[0]) && /^Ablegen \(\d+\)$/.test(r.ablegen[1] || "") && /^Ablegen \(\d+\)$/.test(r.ablegen[2] || "") && r.ablegen[3] <= 60
-      && new RegExp(`^Alle \\(${n}\\) ✦ KI \\(${n}\\) ✓ \\d+$`).test(r.text) && /Was passiert hier\?/.test(menue) && /Zurückstellen/.test(menue) && /einzeln geprüft|einzeln prüfen/.test(satz) && /ausgewählte ablegen|Ablegen/.test(breit) && breit.length > 6, { r, menue: menue.replace(/\n/g, " | "), satz, breit });
+    return soll(r.hoch <= 44 && r.reihen === 1 && !r.ueber && r.info === 0 && r.ablegen && /^\d+$/.test(String(r.ablegen[0]).trim()) && !/✓/.test(r.ablegen[0]) && /^Ablegen \(\d+\)$/.test(r.ablegen[1] || "") && /^Ablegen \(\d+\)$/.test(r.ablegen[2] || "") && r.ablegen[3] <= 60
+      && new RegExp(`^Alle \\(${n}\\) ✦ KI \\(${n}\\) \\d+$`).test(r.text) && /Was passiert hier\?/.test(menue) && /Zurückstellen/.test(menue) && /einzeln geprüft|einzeln prüfen/.test(satz) && /ausgewählte ablegen|Ablegen/.test(breit) && breit.length > 6, { r, menue: menue.replace(/\n/g, " | "), satz, breit });
   });
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }

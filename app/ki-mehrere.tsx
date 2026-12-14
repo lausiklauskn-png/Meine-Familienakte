@@ -3,6 +3,7 @@
 // Claude-Schlüssel Unterlage für Unterlage (EIN benannter Balken), sonst Kopier-Weg mit Grund. Der Knopf ist nie still: fehlt Text,
 // Maske, Schlüssel oder Internet, steht der Grund da. Nichts wird ohne Haken und „Übernehmen“ geändert.
 import { useEffect, useRef, useState } from "react";
+import { sperrKnopf } from "./gesperrt";
 import { kiSortieren, type KiSortVorschlag } from "../stapel-werkzeug/ki-bearbeiten";
 import { KiKopierFenster } from "../stapel-werkzeug/ki-kopieren";
 import { titelSchlecht } from "../stapel-werkzeug/ki-einordnen";
@@ -79,7 +80,7 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
       {ergebnis && <p className="notiz-gespeichert" role="status" data-ki-mehrere-ergebnis>{ergebnis}</p>}
       <div className="modal-actions">
         <button type="button" className="button secondary" onClick={onClose}>{ergebnis ? "Schließen" : "Abbrechen"}</button>
-        {zeilen && zeilen.length > 0 && <button type="button" className="button primary" disabled={!gewaehlt.length || arbeit} onClick={() => void los()} data-ki-mehrere-uebernehmen>{arbeit ? "Wird übernommen …" : `Übernehmen (${gewaehlt.length})`}</button>}
+        {zeilen && zeilen.length > 0 && <button type="button" className="button primary" disabled={arbeit} {...sperrKnopf(!arbeit && !gewaehlt.length ? { grund: "Erst mindestens einen Vorschlag anhaken – dann übernehmen.", ziel: ".ki-mehrere input[type=checkbox], [data-ki-mehrere] input[type=checkbox]" } : null, () => void los())} data-ki-mehrere-uebernehmen>{arbeit ? "Wird übernommen …" : `Übernehmen (${gewaehlt.length})`}</button>}
       </div>
     </section>
     {kopie && <KiKopierFenster titel="Mit KI einordnen" grund={kopie.grund} auftrag={kopie.auftrag} lesen={(a) => { const m = kopie.lesen(a); if (m.size) { setZeilen(zeilenAus(m)); setKopie(null); } return m.size; }} onClose={() => { setKopie(null); if (!zeilen) setHinweis("Kopier-Weg geschlossen – nichts geändert."); }}/>}

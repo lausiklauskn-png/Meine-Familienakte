@@ -77,7 +77,7 @@ export function EinrichtenLeiste({ tresor, backupMoeglich, letzteSicherung, geae
       onPointerDown={() => { lang.current = false; if (druck.current) window.clearTimeout(druck.current); druck.current = window.setTimeout(() => { lang.current = true; langDruck(s.id); }, 550); }}
       onPointerUp={() => { if (druck.current) window.clearTimeout(druck.current); }} onPointerLeave={() => { if (druck.current) window.clearTimeout(druck.current); }}
       onContextMenu={(e) => e.preventDefault()}
-      onClick={() => { if (lang.current) { lang.current = false; return; } ziele[s.id](); }}>{s.stand === "gruen" ? "✓ " : ""}{s.wort}</button>)}
+      onClick={() => { if (lang.current) { lang.current = false; return; } ziele[s.id](); }}>{s.stand === "gruen" ? "✓ " : ""}{s.wort}{s.stand === "rot" ? "?" : ""}</button>)}
   </div>;
 }
 

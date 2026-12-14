@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { MehrMenue, useSchmal } from "./aktions-leiste";
+import { sperrKnopf, type Sperre } from "./gesperrt";
 import { InfoPopover } from "./ui-controls";
 
 /**
@@ -15,6 +16,8 @@ export type AuswahlAktion = {
   /** Entfernt etwas (rot umrandet); die Rückfrage stellt der Aufrufer. */
   gefahr?: boolean;
   disabled?: boolean;
+  /** Gesperrt mit Grund und offenem Schritt (Regel „Zustände“): der Knopf bleibt antippbar und führt dorthin. */
+  sperre?: Sperre | null | false;
   title?: string;
   /** Steht direkt neben der Zahl (z. B. „✦ Mit KI bearbeiten (n)“). */
   vorn?: boolean;
@@ -47,7 +50,7 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
   // alle aus; bei Teilauswahl Zwischenzustand (Strich, aria-checked „mixed“), der nächste Tipp wählt alle. Daneben „n gewählt“ und direkt
   // die Aktion mit `vorn` („✦ Mit KI bearbeiten (n)“).
   const stand = alle ? "true" : gewaehlt > 0 ? "mixed" : "false";
-  const knopf = (a: AuswahlAktion) => <button key={a.key} type="button" className={`button ${a.haupt ? "primary" : "secondary"}${a.gefahr ? " gefahr" : ""}`} disabled={a.disabled} title={schmal && a.kurzName ? a.kurzName : a.title} aria-label={schmal && a.kurzName ? a.kurzName : undefined} onClick={a.onClick} data-auswahl-aktion={a.key}>{schmal && a.kurz ? a.kurz : a.label}</button>;
+  const knopf = (a: AuswahlAktion) => <button key={a.key} type="button" className={`button ${a.haupt ? "primary" : "secondary"}${a.gefahr ? " gefahr" : ""}`} disabled={a.disabled} aria-label={schmal && a.kurzName ? a.kurzName : undefined} {...sperrKnopf(a.sperre, a.onClick, schmal && a.kurzName ? a.kurzName : a.title)} data-auswahl-aktion={a.key}>{schmal && a.kurz ? a.kurz : a.label}</button>;
   const rest = aktionen.filter((a) => !a.vorn && !a.haupt);
   // HS2 14.12.2026 (Foto 360 px): keine Karte mit drei Zeilen – EINE Zeile: [☑ Alle (n)] [✦ KI (n)] [Hauptaktion] [⋯]. „Auswahl aufheben“
   // entfällt: das macht der Haken selbst. Am Handy steht alles Seltene unter „⋯ Mehr“, die Erklärung hinter ⓘ.

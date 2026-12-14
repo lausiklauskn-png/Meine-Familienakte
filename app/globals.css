@@ -4678,3 +4678,17 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .library-zeilen { container-type: inline-size; }
 @container (max-width: 19rem) { .library-zeile > .library-zeile-datum { visibility: hidden; width: 0; overflow: hidden; } }
 .steuermappe h2.sm-eb { white-space: normal; overflow-wrap: normal; }
+
+/* ==== Zustände (Klaus 14.12.2026 über HS2, verbindlich – Regel in CLAUDE.md) ====
+   Offener Pflicht-Schritt: Warnfarbe mit Fragezeichen („Prüfen?“, „Stimmt?“, „Backup?“) · erledigt: grün mit ✓ · grün mit Haken nie für
+   Unerledigtes · „Erledigt setzen“ ist ein leerer Kreis, nach dem Tipp ein grüner Haken · gesperrter Knopf (aria-disabled, `app/gesperrt.ts`)
+   sieht gesperrt aus, bleibt antippbar und führt zum offenen Schritt. Probe UI `zustaende`. */
+.button.frage, .frage { background: var(--amber-soft) !important; color: #6b4300 !important; border-color: var(--amber) !important; }
+.button.frage:hover:not(:disabled) { background: #ffe9b8 !important; }
+.erledigt-zeichen, [data-erledigt] > svg.erledigt-zeichen { color: #1f7a4d; }
+:is(.button, .icon-button, .fa-knopf, .compact-button)[aria-disabled="true"] { opacity: 1; color: #5b6770 !important; background: #eef1f3 !important; border: 1px dashed #9aa7b0 !important; cursor: help; }
+.gesperrt-grund { position: fixed; z-index: 1300; padding: .375rem .625rem; border-radius: .5rem; background: #1d2b36; color: #fff; font-size: .8125rem; line-height: 1.35; box-shadow: 0 6px 20px rgba(0,0,0,.25); pointer-events: none; }
+/* Erkannte, noch nicht bestätigte Frist: Warnfarbe statt Grün (Grün erst nach „Stimmt?“). */
+.fristen-bestaetigen-liste > li { border-left-color: var(--amber); background: var(--amber-soft); }
+.text-button { flex: 0 0 auto; }
+p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }

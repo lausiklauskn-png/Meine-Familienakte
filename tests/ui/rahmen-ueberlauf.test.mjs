@@ -152,7 +152,7 @@ try {
   const ALT = {
     "Vorgänge": ".context-review-list > article { grid-template-columns: 1fr !important; } .context-review-list > article > div { min-width: auto !important; } .context-review-list > article strong { overflow-wrap: normal !important; }",
     "Steuermappe": ".sm-flach { white-space: normal !important; overflow: visible !important; overflow-wrap: normal !important; } .sm-zwei { grid-template-columns: 1fr 1fr !important; }",
-    "Kalender & Fristen": ".flach-e { flex: 0 0 auto !important; overflow: visible !important; text-overflow: clip !important; } .fz-kopf .mk-text > strong { text-overflow: clip !important; }",
+    "Kalender & Fristen": ".flach-e { flex: 0 0 auto !important; overflow: visible !important; text-overflow: clip !important; } .fz-kopf .mk-text > strong { text-overflow: clip !important; } .schedule-item .fz-kopf .mk-text > strong { overflow: hidden !important; white-space: nowrap !important; }",
   };
   for (const [ort, css] of Object.entries(ALT)) {
     await step(`Gegenprobe ${ort}: mit altem CSS bei 320px rot, ohne wieder grün`, async () => {
@@ -170,7 +170,7 @@ try {
     await page.setViewportSize({ width: 1000, height: 900 }); await menuEintrag(page, "Vorgänge");
     await page.locator("[data-vorgang-zeile] [data-cockpit-eintrag]").first().click(); await page.locator("[data-vorgang-werkzeuge]").waitFor();
     await page.setViewportSize({ width: 320, height: 900 }); await page.waitForTimeout(250);
-    await page.evaluate(() => { const st = document.createElement("style"); st.id = "rahmen-alt"; st.textContent = ".breadcrumb .pfad > button { flex: none !important; overflow: visible !important; } .cockpit-dossier .case-timeline > button strong { white-space: normal !important; overflow: visible !important; } .cockpit-dossier .case-timeline > button > span:not(.badge) { min-width: auto !important; }"; document.head.appendChild(st); });
+    await page.evaluate(() => { const st = document.createElement("style"); st.id = "rahmen-alt"; st.textContent = ".breadcrumb .pfad > button { flex: none !important; overflow: visible !important; } .cockpit-dossier .case-timeline > button strong { white-space: normal !important; overflow: visible !important; } .cockpit-dossier .case-timeline > button > span:not(.badge) { min-width: auto !important; } .cockpit-dossier .case-timeline > button { max-height: none !important; overflow: visible !important; } .cockpit-dossier .case-timeline > button strong { white-space: nowrap !important; min-width: max-content !important; }"; document.head.appendChild(st); });
     await page.waitForTimeout(250); const alt = await messen(page);
     await page.evaluate(() => document.getElementById("rahmen-alt")?.remove());
     await page.waitForTimeout(250); const neu = await messen(page);

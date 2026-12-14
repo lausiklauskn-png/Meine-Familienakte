@@ -96,7 +96,7 @@ try {
   await step("K1: Zählerkasten filtert die Liste, „Alle zeigen“ hebt auf; ein Zähler mit 0 ist kein Knopf (U8)", async () => {
     // Ein Kasten mit 0 hat nichts zu zeigen und ist darum kein Knopf; gefiltert wird mit dem ersten Kasten, der Einträge hat.
     const leer = await page.locator("[data-eingang-filter-leer]").count();
-    const status = { pruefen: /Prüfung erforderlich/, bereit: /Bereit zur Übernahme/, zurueck: /Zurückgestellt/ };
+    const status = { pruefen: /Prüfen\?|Prüfung erforderlich/, bereit: /Bereit zur Übernahme/, zurueck: /Zurückgestellt/ };
     const f = (await page.locator("[data-queue-filter]").count()) ? (await page.locator("[data-queue-filter]").first().getAttribute("data-queue-filter")) || "" : "";
     if (!f) return soll(leer === 3, { leer });
     await page.locator(`[data-queue-filter="${f}"]`).click();

@@ -23,7 +23,7 @@ try {
     const zeilen = await page.locator(`[data-vorgang-auge-inhalt="${id}"] small`).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     await zeile.locator("[data-vorgang-auge]").click();
     const danach = await page.locator("[data-vorgang-auge-inhalt]").count();
-    return soll(vorher === 0 && /Absender:/.test(inhalt) && /Nächste Frist:/.test(inhalt) && /\d+ Unterlagen? · \d+ Mails?/.test(inhalt) && zeilen.length === 4 && Math.max(...zeilen) < 26 && danach === 0, { vorher, inhalt, zeilen, danach });
+    return soll(vorher === 0 && /Absender:/.test(inhalt) && /Nächste Frist:/.test(inhalt) && /\d+ Unterlagen? · \d+ Mails?/.test(inhalt) && /Status:/.test(inhalt) && zeilen.length === 5 && Math.max(...zeilen) < 26 && danach === 0, { vorher, inhalt, zeilen, danach });
   });
 
   await step("Tipp öffnet den Arbeitsplatz: nur dieser Vorgang, Werkzeuge oben; Gegenprobe Zurück zeigt die Listen wieder", async () => {

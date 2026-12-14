@@ -161,7 +161,7 @@ try {
     await picker.setInputFiles([f("Garantiebeleg_Waschautomat_Lavorix.pdf")]);
     await page.waitForTimeout(800);
     const item = page.locator(".intake-queue-item").first(); // neueste Eingänge stehen oben
-    await item.locator(".badge", { hasText: "Prüfung erforderlich" }).waitFor();
+    await item.locator(".badge", { hasText: "Prüfen?" }).waitFor();
     const text = (await item.innerText()).replace(/\s+/g, " ");
     if (!text.includes("Mögliche Dublette")) {
       // Befund prüfen: liegt es am Sitzungsstand? Seite neu laden (Tresor wird neu gelesen) und erneut hinzufügen.
