@@ -74,3 +74,10 @@
 /* Paket 119 Punkt 10: Rückseite mit Kleingedrucktem – kleine Zeile an der Seite */
 .stapel-klein { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px var(--knopf-luecke, 6px); }
 .stapel-klein-text { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+/* Paket 119 Punkt 11: Dateinamen als fette Textlinks, einzeilig */
+.stapel-datei-zeile { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
+.stapel-datei-zeile > input { flex: none; margin: 0; }
+.stapel-pruefen .stapel-dateilink, .stapel-dateilink { font-weight: 700; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.stapel-name { display: flex; min-width: 0; align-items: baseline; gap: 4px; white-space: nowrap; }
+.stapel-name > .stapel-dateilink, .stapel-name > .stapel-zeile-text { flex: 0 1 auto; }

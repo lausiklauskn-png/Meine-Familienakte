@@ -1,6 +1,7 @@
 /** „Stapel prüfen“ in der Akte: Anschluss an das gemeinsame Stapel-Werkzeug (stapel-werkzeug/, ohne App-Namen). Hier steht, was nur
  *  die Akte weiß – Namen und Texte, Speicher-Schlüssel, Trennblatt, Eingang (vorhandene PDFs, Teile einreihen, Text je Eingang),
  *  Einordnen (Bereiche, Termine aus der Fristen-Ankunft, Ablage, lesbare Kopie, KI). Die Props sind dieselben wie bis 2.28.115. */
+import { openFile } from "./file-viewer";
 import { leserWaehlen, leserWahl } from "./lesekern";
 import { lazy, Suspense, useMemo, useRef } from "react";
 import { StapelWerkzeug } from "../stapel-werkzeug/stapel-pruefen";
@@ -82,7 +83,7 @@ export function StapelPruefen(props: Props) {
   const ki = useMemo(() => (props.profil ? akteKi(props.profil) : undefined), [props.profil]);
   const anschluss = useMemo<StapelAnschluss>(() => ({
     modus: "akte", texte: STAPEL_TEXTE, speicher: STAPEL_SPEICHER, ui: UI, dienste: stapelDiensteAkte,
-    pdfLib: pdfLibLaden, drucken: dateiDrucken, teilen: dateiTeilen, ordner: ORDNER, hintergrund: HINTERGRUND, lesart: LESART,
+    pdfLib: pdfLibLaden, drucken: dateiDrucken, teilen: dateiTeilen, oeffnen: (f) => openFile(f, f.name), ordner: ORDNER, hintergrund: HINTERGRUND, lesart: LESART,
     stand: { merken: (s) => standMerken(s), vergessen: standVergessen },
     dateiVon: (id) => p.current.dateiVon(id), textVon: (id) => p.current.textVon(id),
     // ganz und schon im Eingang: bleibt dieser Eingang; sonst die Teile (oder die gewählte Datei) neu einreihen

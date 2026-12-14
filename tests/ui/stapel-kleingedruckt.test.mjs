@@ -46,6 +46,15 @@ try {
       const rand = await page.locator("[data-stapel-klein='1']").evaluate((el) => { const r = el.getBoundingClientRect(); return r.right <= window.innerWidth + 0.5 && r.left >= -0.5; });
       return soll(n === 2 && art === "AGB" && schnitt === "aus" && rand, { n, art, schnitt, rand }) && `${n} Briefe, Seite 2 = ${art}, kein Schnitt davor`;
     });
+    await step(`${name}: Paket 119 (11) – Dateiname ist ein fetter einzeiliger Textlink, öffnet die Vorschau über dem Fenster`, async () => {
+      const l = page.locator("[data-stapel-dateilink='aktuell']");
+      const st = await l.evaluate((el) => { const c = getComputedStyle(el); return { fett: Number(c.fontWeight) >= 700, zeile: c.whiteSpace === "nowrap", text: el.textContent }; });
+      await l.click();
+      await page.waitForSelector(".file-viewer-backdrop");
+      const oben = await page.evaluate(() => { const v = document.querySelector(".file-viewer-backdrop"); const r = v.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!el && v.contains(el); });
+      await page.click('.file-viewer-backdrop [aria-label="Vorschau schließen"]'); await page.waitForSelector(".file-viewer-backdrop", { state: "detached" });
+      return soll(st.fett && st.zeile && st.text === "Kleingedruckt 1.pdf" && oben, { ...st, oben }) && `„${st.text}“ fett, einzeilig, Vorschau oben`;
+    });
     await step(`${name}: Gegenprobe – Schnitt von Hand wieder setzen ergibt 3 Briefe (so war es ohne Erkennung), „Anhängen“ nimmt ihn wieder weg`, async () => {
       await page.click("[data-schnitt='1']");
       const drei = Number(await page.locator("[data-stapel-briefe]").getAttribute("data-stapel-briefe"));

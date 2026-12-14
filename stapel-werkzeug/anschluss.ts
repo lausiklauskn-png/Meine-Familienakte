@@ -124,6 +124,8 @@ export type StapelAnschluss = {
   pdfLib: () => Promise<unknown>;
   drucken: (f: File) => unknown;
   teilen?: (f: File) => Promise<string>;
+  /** Datei in der Vorschau der App öffnen (Paket 119 Punkt 11: Dateinamen als Textlinks); ohne: Name als fetter Text */
+  oeffnen?: (f: File) => void;
   ordner?: StapelOrdner;
   hintergrund?: StapelHintergrund;
   lesart?: StapelLesart;

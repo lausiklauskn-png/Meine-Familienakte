@@ -5,7 +5,7 @@
     "lucide-react"
   ],
   "dateien": {
-    "anschluss.ts": "27fcf6b7f1f3fddad26fad94504e2fd05083820bd97fb6776f83db6ecdb56e99",
+    "anschluss.ts": "bc69414344c7e40ad46f235dbf3d7c35ab9512479f3660e88ec9e2368af94186",
     "dienste.ts": "78c6454c8cfd50d6583c74ed7f74f229230e9a1e95ac3f335e2edfd2eae0e5ab",
     "hintergrund.ts": "164ddbd7392c19a245cb39447f16533c1327775cf613575abf8b91401eff7ae5",
     "kern/erkennung.ts": "e98e13a353245cc8c5c26fed171abaae118b1e3c6ed93abc6ec98b8364184e3a",
@@ -21,8 +21,8 @@
     "ordner-waehlen.ts": "1c23bd4238f83f818efa6b8100990da75b4fde7c510b61606976409a7bacd6c7",
     "pdf-leser.css": "7687a6cf875df010c479c454045aa8d86fb258bd36cda4dda9512b783637e787",
     "pdf-leser.tsx": "3423bd052645649bc23242c49666ee6806e6ab7cbabfee745d6ba94419e72dcb",
-    "stapel-pruefen.css": "3a31a4e6f70369eba2505451827050a2296945e3481e188318dc50d65bde6333",
-    "stapel-pruefen.tsx": "a2b3300925ac132a44e729d0604c1c1a6ef7ff54ad6ebbb13c8d9d5ea59b7275",
+    "stapel-pruefen.css": "5b7cafd86af44257b736c5aa82eac99051cbaf95b027a43449e8145e717780a5",
+    "stapel-pruefen.tsx": "16cbe37c409928b7a8af8c9bc23e4af4000c704b76316a1b8cba635c008e18c0",
     "ziehen.ts": "9d42e41c7194aad8adb75f8fc74954ce6f0861163e7cb7aea6b5677d993b184c",
     "zusammen-container.tsx": "902f6d73b83e137c0d16a4c7c4de5cf0cdb6ecf632a9466903fb44765ade91e6",
     "zusammen.css": "badc6a079aa6acd9e0084a1f7069078e86a1c083b8c3486d8a8e20865b01747a"
