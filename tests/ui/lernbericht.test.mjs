@@ -18,7 +18,7 @@ try {
     await page.addInitScript(windowStub);
     const errors = collectErrors(page);
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-    const knopfHoehe = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--knopf-hoehe")));
+    const knopfHoehe = await page.evaluate(() => (() => { const c = getComputedStyle(document.documentElement), v = c.getPropertyValue("--knopf-hoehe").trim(); return parseFloat(v) * (v.endsWith("rem") ? parseFloat(c.fontSize) : 1); })()); // Variable steht in rem (wächst mit A··A)
     await footer(page, "Dokumentenbibliothek");
     await footer(page, "Hilfe");
     const thema = page.locator("details[data-app-verbessern]");

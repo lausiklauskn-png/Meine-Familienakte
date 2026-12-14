@@ -1,7 +1,7 @@
 import { askConfirm } from "./page-dialogs";
 import { UI_HELP } from "../lib/ui-help";
 
-import { ArrowDown, ArrowUp, Camera, CheckCircle2, Crop, FileImage, FileText, ImagePlus, LoaderCircle, RotateCw, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Crop, Eye, FileImage, FileText, ImagePlus, LoaderCircle, RotateCw, Sparkles, Trash2, X } from "lucide-react";
 import { VoiceInput, InfoPopover } from "./ui-controls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useActivity, useActivityMessage } from "./ui-activity";
@@ -115,7 +115,7 @@ export function DocumentScanDialog({ initialFiles, onClose, onComplete }: {
     <div className="scan-actions-primary">
       <button className="button primary" type="button" onClick={() => { setReplaceIndex(null); cameraRef.current?.click(); }}><Camera size={18}/>{pages.length ? "Nächste Seite fotografieren" : "Erste Seite fotografieren"}</button>
       <button className="button secondary" type="button" onClick={() => photoRef.current?.click()}><ImagePlus size={18}/>Foto auswählen</button>
-      <button className="button secondary" type="button" disabled={!pages.length} onClick={() => { setReviewReady(true); setError(""); }}><CheckCircle2 size={18}/>Aufnahme prüfen</button>
+      <button className="button secondary" type="button" disabled={!pages.length} onClick={() => { setReviewReady(true); setError(""); }}><Eye size={18}/>Aufnahme prüfen</button>
     </div>
 
     {!pages.length ? <div className="scan-empty"><Camera size={36}/><strong>Noch keine Seite aufgenommen</strong><span>Die Kamera wird nur nach deinem Klick geöffnet. Falls dein Browser keine Kamera anbietet, kannst du ein vorhandenes Foto auswählen.</span></div> : <>

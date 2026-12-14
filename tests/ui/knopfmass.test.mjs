@@ -1,5 +1,5 @@
 // B12 Knopfmaß (HS2 10.12.2026, Klaus' Foto „Stapel trennen“ am Handy: Knöpfe über 50 % der Fläche). Bei 360×740 und 1280×800 in
-// Eingang, Stapel prüfen, Steuer-Fenster, Scanner, Tresor & Backup: jeder sichtbare Knopf ≤ 34 px (Handy) bzw. ≤ 38 px hoch, genau
+// Eingang, Stapel prüfen, Steuer-Fenster, Scanner, Tresor & Backup: jeder sichtbare Knopf ≤ 28 px hoch (seit 14.12.2026 „Feste Höhen und Maße“, vorher 34/38), genau
 // eine Textzeile, Text passt (scrollWidth ≤ clientWidth), Knopfreihen zusammen ≤ 25 % der Fensterhöhe; Variablen gesetzt.
 // Gegenprobe von Hand (alter Stand, siehe PR): Höhen 42–46 px, umbrochene Texte, Anteil über 25 % → rot.
 import { startApp, launchBrowser, ready, footer, menuEintrag, step, soll, summary, collectErrors, ROOT } from "./_harness.mjs";
@@ -17,7 +17,8 @@ const MESSEN = `window.__knopfMessen = (wurzelSel, grenze) => {
   const fehler = [];
   for (const el of liste) {
     const r = el.getBoundingClientRect(); const name = (el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 30);
-    if (r.height > grenze + 0.5) fehler.push({ name, fehler: "hoch", h: Math.round(r.height) });
+    // der EINE Hauptknopf je Ansicht (.knopf-haupt) darf --knopf-hoehe-haupt (32 px) haben
+    if (r.height > (el.matches(".knopf-haupt") ? grenze * 32 / 28 : grenze) + 0.5) fehler.push({ name, fehler: "hoch", h: Math.round(r.height) });
     if (zeilen(el) > 1) fehler.push({ name, fehler: "zwei Zeilen" });
     if (el.scrollWidth > el.clientWidth + 1) fehler.push({ name, fehler: "Text passt nicht", sw: el.scrollWidth, cw: el.clientWidth });
     if (r.right > vw + 1 || r.left < -1) fehler.push({ name, fehler: "über den Rand" });
@@ -34,7 +35,7 @@ const MESSEN = `window.__knopfMessen = (wurzelSel, grenze) => {
   return { anzahl: liste.length, fehler, anteil: Math.round(summe / vh * 100), kacheln, vars: ["--knopf-hoehe", "--knopf-pad", "--knopf-schrift", "--knopf-luecke", "--knopf-schritt-hoehe"].map((v) => cs.getPropertyValue(v).trim()) };
 };`;
 
-const BREITEN = [{ name: "360", viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, grenze: 34, hoehe: "32px" }, { name: "1280", viewport: { width: 1280, height: 800 }, grenze: 38, hoehe: "36px" }];
+const BREITEN = [{ name: "360", viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, grenze: 28, hoehe: "1.75rem" }, { name: "1280", viewport: { width: 1280, height: 800 }, grenze: 28, hoehe: "1.75rem" }];
 const app = await startApp(); const browser = await launchBrowser();
 const pruefe = async (page, b, ort, wurzel, foto) => {
   await page.waitForTimeout(300);

@@ -705,7 +705,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {gewaehlt.filter((g) => g.file).length > 0 && <><h3 className="stapel-zwischen">Gewählt ({gewaehlt.filter((g) => g.file).length}){gewaehlt.filter((g) => g.file).length > 8 && <button type="button" className="text-link" onClick={() => setAlleZeigen((v) => !v)}>{alleZeigen ? " weniger zeigen" : " alle zeigen"}</button>}</h3><ul className="stapel-liste">{gewaehlt.filter((g) => g.file).slice(0, alleZeigen ? undefined : 8).map((g) => <li key={g.key} className="stapel-datei-zeile"><input type="checkbox" checked aria-label={`${g.name} abwählen`} onChange={() => setGewaehlt((alt) => alt.filter((x) => x.key !== g.key))}/>{dateiLink(g.name, () => g.file, { "data-stapel-dateilink": g.key })}</li>)}</ul></>}
         {!bereit && <p className="form-error">{an.texte.ohneSpeicher}</p>}
-        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}{organizer && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit} onClick={() => void ohneTrennen()} title="Jede gewählte Datei geht ganz weiter, ohne Lesen und Trennen" data-stapel-ohne-trennen><span className="stapel-lang">Weiter ohne Trennen</span><span className="stapel-kurz">Ohne Trennen</span></button>}{an.hintergrund && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title={organizer ? "Lesen, Texterkennung und Trennen laufen weiter, auch wenn dieses Fenster zu ist. Die Teile kommen danach in die Liste." : "Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung."} data-stapel-hintergrund><span className="stapel-lang">Im Hintergrund vorbereiten</span><span className="stapel-kurz">Im Hintergrund</span></button>}<button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
+        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}{organizer && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit} onClick={() => void ohneTrennen()} title="Jede gewählte Datei geht ganz weiter, ohne Lesen und Trennen" data-stapel-ohne-trennen><span className="stapel-lang">Weiter ohne Trennen</span><span className="stapel-kurz">Ohne Trennen</span></button>}{an.hintergrund && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title={organizer ? "Lesen, Texterkennung und Trennen laufen weiter, auch wenn dieses Fenster zu ist. Die Teile kommen danach in die Liste." : "Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung."} data-stapel-hintergrund><span className="stapel-lang">Im Hintergrund vorbereiten</span><span className="stapel-kurz">Im Hintergrund</span></button>}<button type="button" className="button primary knopf-haupt" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
       </section>}
 
       {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">
@@ -770,14 +770,14 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
           <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => k > 0 ? setK(k - 1) : setSchritt(0)}><ChevronLeft size={16} aria-hidden="true"/>Zurück</button>
           <SpaeterKnopf/>
           {gewaehlt.length - k > 1 && <button type="button" className="button secondary" disabled={!analyse || !!arbeit} onClick={() => void restUebernehmen()} data-stapel-rest><span className="stapel-lang">Alle übrigen übernehmen ({gewaehlt.length - k - 1})</span><span className="stapel-kurz">Alle übrigen ({gewaehlt.length - k - 1})</span></button>}
-          <button type="button" className="button primary" disabled={!analyse || !!arbeit} onClick={() => void weiterTrennen()} data-stapel-weiter><span className="stapel-lang">{k + 1 < gewaehlt.length ? "Trennung stimmt – nächster Stapel" : organizer ? "Trennung stimmt – übergeben" : "Trennung stimmt – weiter zum Einordnen"}</span><span className="stapel-kurz">{k + 1 < gewaehlt.length ? "Nächster Stapel" : organizer ? "Übergeben" : "Weiter"}</span> <ChevronRight size={16} aria-hidden="true"/></button>
+          <button type="button" className="button primary knopf-haupt" disabled={!analyse || !!arbeit} onClick={() => void weiterTrennen()} data-stapel-weiter><span className="stapel-lang">{k + 1 < gewaehlt.length ? "Trennung stimmt – nächster Stapel" : organizer ? "Trennung stimmt – übergeben" : "Trennung stimmt – weiter zum Einordnen"}</span><span className="stapel-kurz">{k + 1 < gewaehlt.length ? "Nächster Stapel" : organizer ? "Übergeben" : "Weiter"}</span> <ChevronRight size={16} aria-hidden="true"/></button>
         </div>
       </section>}
 
       {schritt === 2 && organizer && <section className="stapel-teil" data-stapel-schritt="uebergeben">
         <p className="stapel-ergebnis" data-stapel-uebergeben={uebergeben ?? 0}>{uebergeben ?? 0} {(uebergeben ?? 0) === 1 ? "Datei" : "Dateien"} übergeben.</p>
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
-        <div className="modal-actions"><button type="button" className="button primary" onClick={onClose} data-stapel-fertig>Fertig</button></div>
+        <div className="modal-actions"><button type="button" className="button primary knopf-haupt" onClick={onClose} data-stapel-fertig>Fertig</button></div>
       </section>}
 
       {schritt === 2 && ein && <section className="stapel-teil" data-stapel-schritt="einordnen">
@@ -850,7 +850,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         </p>}
         <div className="modal-actions stapel-knoepfe">
           <SpaeterKnopf/>
-          <button type="button" className="button primary" disabled={!bestaetigte.length || ((kopie.an || ablage === "kopien") && !kopie.ordner)} onClick={() => void ablegenLos()} data-stapel-ablegen>{ablage === "kopien" ? "Kopien speichern" : "Ablegen"} ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>
+          <button type="button" className="button primary knopf-haupt" disabled={!bestaetigte.length || ((kopie.an || ablage === "kopien") && !kopie.ordner)} onClick={() => void ablegenLos()} data-stapel-ablegen>{ablage === "kopien" ? "Kopien speichern" : "Ablegen"} ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>
         </div>
       </section>}
 
@@ -863,7 +863,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
           {ergebnis.termine > 0 && <button type="button" className="text-link" onClick={() => ein?.onFristen()} data-stapel-zu-fristen>Zu den Terminen ›</button>}
           {ergebnis.fehler.map((f) => <p className="form-error" key={f}>{f}</p>)}
           {items.length > (ergebnis.nurKopien ? ergebnis.kopien?.namen.length || 0 : Object.keys(ergebnis.docIds).length) && <p className="stapel-unterzeile">{an.texte.nichtBestaetigt}</p>}
-          <div className="modal-actions"><button type="button" className="button primary" onClick={onClose} data-stapel-fertig>Fertig</button></div>
+          <div className="modal-actions"><button type="button" className="button primary knopf-haupt" onClick={onClose} data-stapel-fertig>Fertig</button></div>
         </>}
       </section>}
     </div>

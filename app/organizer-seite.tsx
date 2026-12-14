@@ -10,6 +10,49 @@ import { ORGANIZER_RAHMEN_MAX, organizerRahmenAntwort, organizerRahmenPlan } fro
 import { ORGANIZER_INDEX, organizerSchluessel, organizerUebernahme } from "../lib/organizer-uebernahme";
 import { FAWOGA_LIFE_AREAS } from "../lib/document-intake";
 import { ORGANIZER_BRIEF, dateiKopieren, type BriefAntwort } from "./organizer-annahme";
+import { istAbbruch, ordnerHolen, ordnerNativDa } from "./ordner-quelle";
+import { lernFremdZaehlen } from "./lern-zaehler";
+
+/** Lernbericht (DO-Vertrag 14.12.): der Organizer schickt jeweils seinen GANZEN Stand ({ abschnitt: "organizer", schluessel, anzahl }),
+ *  lernFremdZaehlen addiert – darum geht nur der Zuwachs seit der letzten Meldung weiter (Stand je Gerät gemerkt). Wurde im Organizer
+ *  zurückgesetzt (Zahl kleiner als zuletzt), gilt die neue Zahl als Zuwachs. Nur Zählwerte, keine Texte. */
+const LERN_STAND = "familienakte-organizer-lern-stand-v1";
+export function lernZuwachs(vorher: Record<string, number>, werte: unknown): { zuwachs: Array<{ abschnitt: "organizer"; schluessel: string; anzahl: number }>; stand: Record<string, number> } {
+  const stand = { ...vorher }; const zuwachs: Array<{ abschnitt: "organizer"; schluessel: string; anzahl: number }> = [];
+  for (const w of (Array.isArray(werte) ? werte : [werte]).slice(0, 60)) {
+    const e = w && typeof w === "object" ? w as { abschnitt?: unknown; schluessel?: unknown; anzahl?: unknown } : null;
+    if (!e || e.abschnitt !== "organizer" || typeof e.schluessel !== "string" || typeof e.anzahl !== "number" || !Number.isInteger(e.anzahl) || e.anzahl < 0) continue;
+    const alt = stand[e.schluessel] || 0; const d = e.anzahl >= alt ? e.anzahl - alt : e.anzahl;
+    stand[e.schluessel] = e.anzahl;
+    if (d > 0) zuwachs.push({ abschnitt: "organizer", schluessel: e.schluessel, anzahl: d });
+  }
+  return { zuwachs, stand };
+}
+function lernenVomOrganizer(werte: unknown) {
+  let vorher: Record<string, number> = {}; try { vorher = JSON.parse(localStorage.getItem(LERN_STAND) || "{}") || {}; } catch { /* leer */ }
+  const r = lernZuwachs(vorher, werte);
+  if (r.zuwachs.length) lernFremdZaehlen(r.zuwachs);
+  try { localStorage.setItem(LERN_STAND, JSON.stringify(r.stand)); } catch { /* nur für diese Sitzung */ }
+}
+
+/** Rahmen-Seite (DO-Vertrag 14.12.2026, E4/R6/R9): was die Akte dem Organizer im Rahmen anbietet. Die Brücke
+ *  (public/apps/fa-organizer-bruecke.js) liest es über window.parent und legt es als freiwillige Haken an DO_RAHMEN. Beim Laden dieses
+ *  Moduls gesetzt – also bevor der Rahmen lädt. Texterkennung: der Lesekern der Akte mit ihrer Wahl Genau/Schnell (R9). */
+export type FamilienakteRahmen = {
+  ocr: (c: HTMLCanvasElement) => Promise<Array<{ text: string; y: number; x?: number; w?: number; h?: number; unsicher?: Array<{ s: number; l: number }> }>>;
+  nativ: () => boolean;
+  ordnerWaehlen: () => Promise<{ name: string; dateien: Array<{ pfad: string; datei: File }> } | null>;
+  lernen: (werte: unknown) => void;
+};
+(window as unknown as { FamilienakteRahmen?: FamilienakteRahmen }).FamilienakteRahmen = {
+  ocr: async (c) => (await (await import("./wfpdf-kern")).ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher.map((u) => ({ s: u.s, l: u.l })) } : {}) })),
+  nativ: ordnerNativDa,
+  lernen: lernenVomOrganizer,
+  ordnerWaehlen: async () => {
+    try { const r = await ordnerHolen("Ordner für den Datei-Organizer wählen – alle Dateien darin (auch in Unterordnern)"); return { name: r.name, dateien: r.dateien }; }
+    catch (e) { if (istAbbruch(e)) return null; throw e; }
+  },
+};
 
 export const ORGANIZER_ADRESSE = "apps/organizer/index.html";
 /** Nur im Organizer Bestätigtes, schon als eigene Kopie der Akte gelesen; `uebergabe` = Kennung für die Antworten je Datei. */

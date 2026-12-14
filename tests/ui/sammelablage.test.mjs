@@ -1,5 +1,5 @@
 // 2.28.39 (Punkt 6): Sammelbestätigung im Eingang. Sichere Vorschläge stehen angehakt, unsichere abgewählt;
-// „✓ N ausgewählte ablegen“ speichert dieselben Felder wie der Einzel-Prüfdialog (Titel, Datum, Bereich, Textauszug,
+// „N ausgewählte ablegen“ speichert dieselben Felder wie der Einzel-Prüfdialog (Titel, Datum, Bereich, Textauszug,
 // Hinweise), eine erkannte Frist nur mit eigenem Haken. Nichts ohne Bestätigung; „Gespeichert ✓“ an der Stelle.
 // „Löschen“ entfernt noch nicht abgelegte Eingänge nach Rückfrage wirklich aus der Warteschlange. Alle Dateien erfunden.
 import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, summary, collectErrors } from "./_harness.mjs";
@@ -48,12 +48,12 @@ try {
     const grund = await zeile("scan 0003").locator("[data-sammel-grund]").innerText();
     return soll(strom && wasch && !scan && /unsicher|nicht gelesen/.test(grund), { strom, wasch, scan, grund });
   });
-  await step("Gemeinsame Auswahl-Leiste: „✓ N ausgewählte ablegen“ zählt nur Angehaktes", async () => {
+  await step("Gemeinsame Auswahl-Leiste: „N ausgewählte ablegen“ zählt nur Angehaktes", async () => {
     // Die Werbe-Textdatei kann je nach Einstufung angehakt sein; für diese Probe abwählen.
     const w = zeile("Werbung Sonderangebot").locator("[data-queue-wahl]"); if (await w.isChecked()) { await w.click(); await zeile("Werbung Sonderangebot").locator("[data-queue-wahl]:not(:checked)").waitFor(); }
     const knopf = await leiste.locator('[data-auswahl-aktion="ablegen"]').innerText();
     const zahl = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
-    return soll(/✓ 2 ausgewählte ablegen/.test(knopf) && zahl === "2", { knopf, zahl });
+    return soll(/^\s*2 ausgewählte ablegen/.test(knopf) && !/✓/.test(knopf) && zahl === "2", { knopf, zahl });
   });
   await step("Erkannte Frist hat ein eigenes Kästchen (aus), Datum TT.MM.JJJJ", async () => {
     const frist = zeile("Stadtwerke Wolkenfeld").locator("[data-sammel-frist] input");
@@ -64,7 +64,7 @@ try {
   });
   const anzahlVorher = (await register()).documents.length;
   await step("Nichts ist gespeichert, bevor „ablegen“ getippt wird", async () => soll(anzahlVorher === vorher.documents.length, { anzahlVorher, vorher: vorher.documents.length }));
-  await step("„✓ 2 ausgewählte ablegen“: „Gespeichert ✓ 2 Dokumente“ an der Leiste und an beiden Zeilen", async () => {
+  await step("„2 ausgewählte ablegen“: „Gespeichert ✓ 2 Dokumente“ an der Leiste und an beiden Zeilen", async () => {
     await leiste.locator('[data-auswahl-aktion="ablegen"]').click();
     await page.locator("[data-sammel-gespeichert]").waitFor({ timeout: 60000 });
     const text = await page.locator("[data-sammel-gespeichert]").innerText();

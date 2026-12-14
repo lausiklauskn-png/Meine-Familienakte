@@ -1,7 +1,7 @@
 import { hierZumZiel } from "./sprung";
 import { AktualisierenKnopf, aktualisieren } from "./start-aktualisieren";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
-import { BookOpen, CalendarDays, Copy, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize2, Minimize2, NotebookPen, Plus, RotateCcw, X } from "lucide-react";
+import { BookOpen, CalendarDays, Copy, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize2, Minimize2, NotebookPen, Plus, RotateCcw, X, Circle } from "lucide-react";
 import { isMemoryRecord, memoryData } from "../lib/family-memory";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
@@ -39,7 +39,7 @@ export function doppelteOeffnen() { wartendDoppelte = true; window.dispatchEvent
 export function meinKalenderVergessen() { wartend = null; }
 export function meinKalenderOeffnen(tag?: string, id?: string, alle = false) { wartend = { tag, id, alle }; window.dispatchEvent(new CustomEvent(MEIN_KALENDER_OEFFNEN, { detail: { tag, id, alle } })); }
 
-const HILFE = "• Alle offenen Fristen und Aufgaben nach Tag, mit Uhrzeit und Erinnerung.\n• Tag antippen, „+ Eintrag“: Titel einsprechen oder tippen, Uhrzeit, Erinnerung.\n• ✓: erledigt (mit „Rückgängig“). Stift: Tag, Uhrzeit, Erinnerung oder Kalender ändern.\n• Die Erinnerung gehört zur Aufgabe: eine Zeile je Aufgabe, mit allen Erinnerungszeiten.\n• Ist ein Kalender verbunden, stehen die Einträge auch dort und erinnern über das Handy.\n• App-Glocke: ab Werk an, solange kein Kalender verbunden ist; geht beim Speichern einer Erinnerung von selbst an. Läutet in der App; in der Android-App kommt zusätzlich eine Benachrichtigung, auch wenn die App zu ist (Android kann sie um einige Minuten verschieben).\n• Ausschalten: Knopf „App-Glocke an“ antippen.";
+const HILFE = "• Alle offenen Fristen und Aufgaben nach Tag, mit Uhrzeit und Erinnerung.\n• Tag antippen, „+ Eintrag“: Titel einsprechen oder tippen, Uhrzeit, Erinnerung.\n• ✓: erledigt (mit „Rückgängig“). Stift: Tag, Uhrzeit, Erinnerung oder Kalender ändern.\n• Die Erinnerung gehört zur Aufgabe: eine Zeile je Aufgabe, mit allen Erinnerungszeiten.\n• Ist ein Kalender verbunden, stehen die Einträge auch dort und erinnern über das Handy.\n• App-Glocke: ab Werk an, solange kein Kalender verbunden ist; geht beim Speichern einer Erinnerung von selbst an. Läutet in der App; in der Android-App kommt zusätzlich eine Benachrichtigung, auch wenn die App zu ist (Android kann sie um einige Minuten verschieben).\n• Ausschalten: Knopf „App-Glocke ausschalten“ antippen.";
 const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const tagSchluessel = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const offen = (r: FamilyRecordUnion) => !["erledigt", "zurückgestellt", "archiviert"].includes(r.status);
@@ -210,7 +210,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
       <KnopfLeiste titel={e.titel}>
         {vaultHandle && (e.fertig
           ? <button type="button" className="icon-button" disabled={busy} onClick={() => void status(e.record.id, e.titel, "offen")} aria-label={`„${e.titel}“ wieder öffnen`} title="Wieder öffnen" data-mk-wieder={e.record.id}><RotateCcw size={18}/></button>
-          : <button type="button" className="icon-button" disabled={busy} onClick={() => void status(e.record.id, e.titel, "erledigt")} aria-label={`„${e.titel}“ als erledigt markieren`} title="Als erledigt markieren – bleibt verblasst im Kalender" data-mk-erledigt={e.record.id}><Check size={18}/></button>)}
+          : <button type="button" className="icon-button" disabled={busy} onClick={() => void status(e.record.id, e.titel, "erledigt")} aria-label={`„${e.titel}“ als erledigt markieren`} title="Als erledigt markieren – bleibt verblasst im Kalender" data-mk-erledigt={e.record.id}><Circle size={18}/></button>)}
         {vaultHandle && <StiftKnopf titel={e.titel} onClick={() => setBearbeiten(e.record.id)} data-mk-aendern/>}
         {vaultHandle && <ErinnerungLoeschen id={e.record.id} titel={e.titel} vaultHandle={vaultHandle} onGeloescht={async (t) => { setOffen(null); await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
         <AugeKnopf offen={auf} titel={e.titel} onClick={() => setOffen(auf ? null : e.record.id)} data-mk-auge/>

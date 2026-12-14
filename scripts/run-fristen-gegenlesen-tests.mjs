@@ -161,6 +161,10 @@ test("Vorlauf Widerspruch an einem Sonntag: sicher am Freitag davor", () => {
   assert.equal(v.handelnBis, "2027-03-12"); assert.equal(v.abschicken, "2027-03-09"); assert.equal(v.erinnerungAm, "2027-02-26");
   assert.match(v.text, /kein Werktag/);
 });
+test("Vorlauf bei unbekannter Art: wie „allgemein“, kein Absturz (Oberfläche 119, Nebenfund)", () => {
+  const fremd = fristVorlauf("frist", "2027-09-30"), allgemein = fristVorlauf("allgemein", "2027-09-30");
+  assert.deepEqual(fremd, allgemein);
+});
 test("Vorlauf nie in der Vergangenheit", () => {
   const v = fristVorlauf("kuendigung", "2027-02-10", "2027-02-05");
   assert.equal(v.erinnerungAm, "2027-02-05"); assert.match(v.text, /knapp/);

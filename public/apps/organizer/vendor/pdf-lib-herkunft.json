@@ -1,0 +1,13 @@
+{
+  "_": "pdf-lib byte-gleich aus der Familienakte. Nur über node tools/stapel-nachziehen.mjs; geprüft im Bau (--pruefen).",
+  "quelle": "lausiklauskn-png/Meine-Familienakte",
+  "commit": "443f46eb9097319c35ace791ce6343bb32dee2c1",
+  "gezogen": "2026-12-14",
+  "dateien": {
+    "src/public/vendor/pdf-lib/pdf-lib.min.js": {
+      "quelle": "public/wfpdf/pdf-lib.min.js",
+      "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f",
+      "bytes": 525099
+    }
+  }
+}

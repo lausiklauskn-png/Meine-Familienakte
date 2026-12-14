@@ -47,16 +47,18 @@ export function akPassen(reihe: HTMLElement) {
     }
     return best;
   };
+  const ems = ks.map((k) => k.querySelector<HTMLElement>(":scope > em")).filter((e): e is HTMLElement => !!e);
+  let z = eng ? 16 : 24;
+  const groesse = () => ems.forEach((e) => { e.style.fontSize = `${z}px`; });
+  groesse(); // zuerst die Zahl: am Handy steht sie neben der Bezeichnung und nimmt ihr Platz
   // Nie unter 11px (Klaus 08.12.): passt selbst das kürzeste Wort nicht, rücken die Kästen dichter (wenig Rand, enge Lücke).
-  delete reihe.dataset.dicht;
+  delete reihe.dataset.dicht; delete reihe.dataset.hoch;
   let best = suchen();
   if (!best && eng) { reihe.dataset.dicht = ""; best = suchen(); }
+  // Sehr schmal (um 320 px): passen Bezeichnung und Zahl nicht nebeneinander, steht die Bezeichnung über der Zahl (weiter kompakt).
+  if (!best && eng) { reihe.dataset.hoch = ""; best = suchen(); }
   if (best) setzen(best.w, best.f);
   else setzen(zahl.map((n) => n - 1), 11);
-  const ems = ks.map((k) => k.querySelector<HTMLElement>(":scope > em")).filter((e): e is HTMLElement => !!e);
-  let z = eng ? 22 : 26;
-  const groesse = () => ems.forEach((e) => { e.style.fontSize = `${z}px`; });
-  groesse();
   while (z > 13 && ems.some((e) => !passt(e))) { z -= 1; groesse(); }
 }
 

@@ -50,12 +50,15 @@ try {
   const page = await context.newPage(); page.setDefaultTimeout(15000); const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   const karte = page.locator("[data-spracherkennung]");
-  await step("Tresor & Backup: Karte „Spracherkennung“, ab Werk Google, „Auf dem Gerät“ gesperrt, drei Stufen mit „Herunterladen“", async () => {
+  await step("Tresor & Backup: Karte „Spracherkennung“, ab Werk Google, „Auf dem Gerät“ gesperrt, drei Stufen als Zeilen mit „Laden“", async () => {
     await footer(page, "Einstellungen"); await karte.waitFor();
     const text = (await karte.innerText()).replace(/\s+/g, " ");
     soll(await karte.locator('[data-sr-weg="google"][aria-checked="true"]').count() === 1 && await karte.locator('[data-sr-weg="geraet"]').isDisabled(), "Wahl");
-    soll(await karte.locator("[data-sr-laden]").count() === 3 && /Mittel · empfohlen/.test(text) && /Download 249 MB/.test(text), text.slice(0, 300));
-    return "Google · 3× Herunterladen · Mittel empfohlen";
+    soll(await karte.locator("[data-sr-laden]").count() === 3 && /Mittel · empfohlen · 249 MB Laden/.test(text) && /Klein · 77 MB Laden/.test(text), text.slice(0, 300));
+    // HS2 14.12.2026: je Stufe eine schlanke Zeile, kein zweites „Google“ oben rechts, Erklärsatz hinter ⓘ bzw. als Grund am gesperrten Knopf
+    const zeilen = await karte.locator("[data-sr-stufe]").evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().height)));
+    soll(zeilen.every((h) => h <= 44) && (text.match(/Google/g) || []).length === 1 && !/wird wählbar/.test(text) && /wählbar, sobald eine Stufe geladen ist/.test(await karte.locator('[data-sr-weg="geraet"]').getAttribute("title") || ""), { zeilen, text: text.slice(0, 200) });
+    return "Google · 3× Laden · Mittel empfohlen";
   });
   await step("Erklärtexte hinter dem Fragezeichen, anfangs zu; in der Web-App keine „Ablage wählen“", async () => {
     soll(await page.locator(".start-info-panel").count() === 0 && await karte.locator(".start-info-trigger").count() >= 1, "Info offen?");

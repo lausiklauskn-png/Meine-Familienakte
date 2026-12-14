@@ -60,8 +60,8 @@ export function GlockenSchalter({ records = [], relations = [], kurz = false }: 
     glockeSchreiben({ ...s, an, seit: Date.now() });
     if (an) { ton(); void glockePlugin()?.erlauben().catch(() => undefined); try { if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission(); } catch { /* nicht überall */ } }
   };
-  return <button type="button" className={`button ${s.an ? "primary" : "secondary"} glocken-schalter`} onClick={schalten} aria-pressed={s.an} data-glocke={s.an ? "an" : "aus"} title={s.an ? "App-Glocke ausschalten" : "App-Glocke einschalten: läutet in der App zu den Erinnerungszeiten"}>
-    {s.an ? <Bell size={16}/> : <BellOff size={16}/>}<span>{kurz ? (s.an ? "App-Glocke an: läutet in der App" : "Auch in der App läuten") : `App-Glocke ${s.an ? "an" : "aus"}`}{!kurz && naechste && <small> · nächste {new Date(naechste.um).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}</small>}</span>
+  return <button type="button" className={`button ${s.an ? "primary" : "secondary"} glocken-schalter`} onClick={schalten} aria-pressed={s.an} data-glocke={s.an ? "an" : "aus"} title={s.an ? `App-Glocke ist an${naechste ? ` (nächste ${new Date(naechste.um).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })})` : ""} – tippen schaltet sie aus` : "App-Glocke ist aus – tippen schaltet sie ein: läutet in der App zu den Erinnerungszeiten"}>
+    {s.an ? <Bell size={16}/> : <BellOff size={16}/>}<span>{kurz ? (s.an ? "Nicht mehr in der App läuten" : "Auch in der App läuten") : `App-Glocke ${s.an ? "ausschalten" : "einschalten"}`}</span>
   </button>;
 }
 

@@ -52,6 +52,8 @@ export async function eingangAblage(aendern?: EingangAenderung, stapelIds: strin
   } finally { db.close(); }
 }
 
+/** R4 (Oberfläche 119, Klaus 14.12.2026): was, warum, was tun – statt „Die Arbeitsdatei des Eingangs ist nicht erreichbar.“ */
+export const EINGANG_DATEI_FEHLT = (name: string) => `${name ? `„${name}“` : "Diese Datei"} ist im Eingang der App nicht mehr gespeichert. Nach dem Ablegen ist das üblich – die Unterlage steht dann in der Bibliothek. Sonst bitte die Datei noch einmal in den Eingang geben.`;
 /** Nur die gerade benötigte Arbeitsdatei laden, nicht alle PDFs beim App-Start. */
 export async function eingangDatei(item: CentralIntakeQueueItem): Promise<File> {
   if (item.file instanceof File) return item.file;
@@ -66,7 +68,7 @@ export async function eingangDatei(item: CentralIntakeQueueItem): Promise<File> 
       const t = db.transaction("eingang-dateien", "readonly");
       const r = t.objectStore("eingang-dateien").get(item.id);
       t.oncomplete = () => {
-        if (!(r.result?.file instanceof File)) { reject(new Error("Die Arbeitsdatei des Eingangs ist nicht erreichbar.")); return; }
+        if (!(r.result?.file instanceof File)) { reject(new Error(EINGANG_DATEI_FEHLT(item.file?.name || ""))); return; }
         const f = r.result.file as DocumentScanPdfFile; const scan = r.result.scan as (Omit<DocumentScanMetadata, "originals"> & { originals: Array<{ blob: Blob; name: string; typ: string }> }) | undefined;
         if (scan && !f.documentScan) f.documentScan = { ...scan, originals: scan.originals.map((o) => new File([o.blob], o.name, { type: o.typ })) };
         resolve(f);

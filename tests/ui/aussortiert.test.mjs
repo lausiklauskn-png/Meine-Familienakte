@@ -37,10 +37,13 @@ try {
     await step(`${name}: Haken an einer Zeile zeigt die Auswahl-Leiste mit „Aus der Akte nehmen“`, async () => {
       await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().check();
       const zahl = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
+      // Oberfläche 119: am Handy steht „Aus der Akte nehmen“ unter „⋯ Mehr“ der Auswahl-Leiste
+      const mehr = leiste.locator("[data-aktion-mehr]"); if (await mehr.count()) await mehr.click();
       const knopf = await leiste.locator('[data-auswahl-aktion="aussortieren"]').isVisible();
       return soll(zahl === "1" && knopf, { zahl, knopf });
     });
     await step(`${name}: „Aus der Akte nehmen“ fragt nach und sagt, dass nichts gelöscht wird`, async () => {
+      if (!(await leiste.locator('[data-auswahl-aktion="aussortieren"]').count())) await leiste.locator("[data-aktion-mehr]").click();
       await leiste.locator('[data-auswahl-aktion="aussortieren"]').click();
       const dialog = page.locator(".page-dialog"); await dialog.waitFor();
       const frage = await dialog.innerText();

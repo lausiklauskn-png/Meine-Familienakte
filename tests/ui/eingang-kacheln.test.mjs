@@ -135,12 +135,12 @@ try {
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 120000 });
     const f = page.frameLocator("[data-organizer-rahmen]");
     await f.locator("[data-ordner-pfad]").waitFor({ timeout: 60000 });
-    await page.waitForFunction(() => { const fr = document.querySelector("[data-organizer-rahmen]")?.contentDocument; return /2 Dateien/.test(fr?.querySelector("[data-ablage]")?.textContent || ""); }, null, { timeout: 60000 });
+    await page.waitForFunction(() => { const fr = document.querySelector("[data-organizer-rahmen]")?.contentDocument; const t = fr?.body?.textContent || ""; return /Seite-1/.test(t) && /Seite-2/.test(t); }, null, { timeout: 60000 }) // DO 0.4.42 zeigt die Zahl nicht mehr in der Ablage – die Namen der Blätter stehen in der Liste
+      .catch(async () => soll(false, await page.evaluate(() => { const fr = document.querySelector("[data-organizer-rahmen]")?.contentDocument; return { ablage: fr?.querySelector("[data-ablage]")?.textContent, text: (fr?.body?.textContent || "").slice(0, 300) }; })));
     const balken = [...new Set(await page.evaluate(() => window.__balken))];
     const zweiGleichzeitig = await page.evaluate(() => document.querySelectorAll("[data-hintergrund-vorgang]").length > 1);
     soll(balken.includes("Blätter gerade ziehen") && !zweiGleichzeitig, balken);
-    const text = (await f.locator("[data-ablage]").innerText()).replace(/\s+/g, " ");
-    return `Balken: ${balken.join(", ")} · Organizer: ${text.slice(0, 80)}`;
+    return `Balken: ${balken.join(", ")} · Organizer: Seite-1 und Seite-2 in der Liste`;
   });
   // Klaus 10.12. (HS2): das Original-Foto geht mit – im Organizer nur das PDF, das Original hängt als Begleitdatei daran.
   const eingangOriginale = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction(["eingang", "eingang-dateien"]); const e = t.objectStore("eingang").getAll(), d = t.objectStore("eingang-dateien").getAll(); t.oncomplete = () => { r.result.close(); const orig = new Map(d.result.map((x) => [x.id, x.scan?.originals?.length || 0])); ok(e.result.filter((x) => /^Seite-\d/.test(x.file?.name || "")).map((x) => ({ id: x.id, name: x.file.name, status: x.status, originale: orig.get(x.id) || 0 }))); }; }; }));

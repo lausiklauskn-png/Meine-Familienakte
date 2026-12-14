@@ -71,7 +71,7 @@ try {
     const z = page.locator(".intake-queue-item").filter({ hasText: /Reparaturauftrag/ }).first();
     await z.waitFor({ timeout: 20000 });
     const pruefen = z.locator("button", { hasText: "Zuordnung prüfen" }).first();
-    const auf = page.locator("button", { hasText: "Alle Zeilen aufklappen" }).first();
+    const auf = page.locator('[data-eingang-alle-auf="nein"]').first();
     if (!(await pruefen.isVisible()) && (await auf.count())) await auf.click();
     await pruefen.waitFor({ timeout: 30000 }); await pruefen.click();
     const h = page.locator("[data-kontext-stand]"); await h.waitFor({ timeout: 15000 });

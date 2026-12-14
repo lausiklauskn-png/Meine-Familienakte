@@ -61,7 +61,7 @@ try {
     });
   }
   await step("Pro-Tresor: Sperren und bewusstes Entsperren", async () => {
-    await panel.getByRole("button", { name: "Pro-Tresor sperren", exact: true }).click();
+    await panel.getByRole("button", { name: "Jetzt sperren", exact: true }).click();
     await panel.getByText("Gesperrt", { exact: true }).waitFor();
     await panel.getByRole("button", { name: "Pro-Tresor entsperren …", exact: true }).click();
     await panel.getByText("Entsperrt", { exact: true }).waitFor(); return true;
@@ -95,13 +95,13 @@ try {
     await page.evaluate(() => { delete window.Capacitor.Plugins.FamilienakteApp; });
     return gesperrt === '1';
   });
-  await step("Nach dem Ausloggen zeigt der Knopf „Einloggen“ und entsperrt den Tresor", async () => {
+  await step("Nach dem Ausloggen zeigt der Knopf „Entsperren“ und entsperrt den Tresor", async () => {
     await page.evaluate(() => { window.__proStand = { status: 'gesperrt', id: 'erfundener-tresor-1', ort: 'content://erfundene-sdkarte/Pro-Tresor' }; window.dispatchEvent(new Event('familienakte:pro-tresor')); });
     const knopf = page.locator(".login-button"); await knopf.waitFor();
-    if (await knopf.getAttribute("aria-label") !== "Einloggen") return false;
+    if (await knopf.getAttribute("aria-label") !== "Entsperren") return false; // Knopf-Regel 10.12.2026: Text = Handlung
     await knopf.click();
     await page.locator(".logout-button").waitFor({ state: "attached" }); // 2.28.75: Abmelden liegt hinter „‹“
-    return (await page.evaluate(() => window.__proCalls.includes('entsperren'))) && (await page.locator(".logout-button").getAttribute("aria-label")) === "Ausloggen";
+    return (await page.evaluate(() => window.__proCalls.includes('entsperren'))) && (await page.locator(".logout-button").getAttribute("aria-label")) === "Jetzt sperren";
   });
   check(errors.length === 0, "Pro-Tresor: keine Seitenfehler", errors.join(" | "));
   const winContext = await browser.newContext(DESKTOP);
@@ -117,7 +117,7 @@ try {
     await winPanel.getByRole("button", { name: "Vorhandenen Pro-Tresor verbinden …", exact: true }).click();
     await winPanel.getByText("Entsperrt", { exact: true }).waitFor();
     check((await win.locator("[data-pro-tresor-arbeitsplatz]").textContent()).includes("erfundener-windows-tresor"), "Windows: eigene Tresorkennung");
-    await winPanel.getByRole("button", { name: "Pro-Tresor sperren", exact: true }).click();
+    await winPanel.getByRole("button", { name: "Jetzt sperren", exact: true }).click();
     await winPanel.getByText("Gesperrt", { exact: true }).waitFor();
     await winPanel.getByRole("button", { name: "Pro-Tresor entsperren …", exact: true }).click();
     await winPanel.getByText("Entsperrt", { exact: true }).waitFor(); return true;

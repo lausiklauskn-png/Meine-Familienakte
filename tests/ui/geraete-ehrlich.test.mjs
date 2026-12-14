@@ -21,6 +21,9 @@ try {
 
   await step("Handy ohne Ordnerwahl: Sichern, Testen, Einlesen und Export sind aus, mit Satz, was stattdessen geht", async () => {
     const aus = async (text) => page.locator("button", { hasText: text }).first().isDisabled();
+    // Oberfläche 119 (Auftrag 3): am Handy stehen „Wiederherstellung testen“ und „Sicherung einlesen“ unter „⋯ Mehr“ der Aktionszeile.
+    const mehr = page.locator("[data-aktionszeile]", { hasText: "Backup erstellen" }).locator("[data-aktion-mehr]");
+    if (await mehr.count()) await mehr.first().click();
     const knoepfe = { sichern: await aus("Backup erstellen"), testen: await aus("Wiederherstellung testen"), einlesen: await aus("Sicherung einlesen"), export: await aus("Export vorbereiten") };
     const satz = await page.locator("[data-sicherung-nicht-hier]").innerText().catch(() => "");
     soll(Object.values(knoepfe).every(Boolean) && /Pro-App/.test(satz) && /Chrome oder Edge/.test(satz), { knoepfe, satz });

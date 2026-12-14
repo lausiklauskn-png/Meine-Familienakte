@@ -16,7 +16,7 @@ async function ownHome(page){await page.locator('.main-navigation > button').fir
 async function switchDemo(page,active){await demoUmschalten(page,active);}
 /* Einrichten-Leiste (Plan 02.12.2026 P9) statt Kasten „Tresor & Sicherung“: Pille „Tresor“ rot/grün. */
 const pille=(page,stand)=>page.locator(`[data-einrichten-pille="tresor"][data-stand="${stand}"]`);
-async function neutral(page){await pille(page,'rot').waitFor();assert.equal((await pille(page,'rot').innerText()).trim(),'Tresor');}
+async function neutral(page){await pille(page,'rot').waitFor();assert.equal((await pille(page,'rot').innerText()).trim(),'Tresor?'); /* offen = mit Fragezeichen (Regel „Zustände“) */}
 try{
  // Reales dauerhaftes Profil: OPFS-Ordnerhandles im Register über Seitenwechsel erhalten.
  context=await chromium.launchPersistentContext(profile,{...DESKTOP,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -80,7 +80,7 @@ try{
   await pro.reload({waitUntil:'networkidle'});await ready(pro);await pille(pro,'gruen').waitFor();
  });
  await step('Gesperrtes Pro-Ziel wird nicht grün; Demo-Wechsel erhält die eigene Zuordnung',async()=>{
-  await pro.locator('[data-einrichten-pille="tresor"]').click();await pro.getByRole('button',{name:'Pro-Tresor sperren',exact:true}).click();await ownHome(pro);await pro.locator('[data-einrichten-pille="tresor"]',{hasText:'Tresor entsperren'}).waitFor();
+  await pro.locator('[data-einrichten-pille="tresor"]').click();await pro.getByRole('button',{name:'Jetzt sperren',exact:true}).click();await ownHome(pro);await pro.locator('[data-einrichten-pille="tresor"]',{hasText:'Tresor entsperren'}).waitFor();
   await switchDemo(pro,true);await pro.locator('.demo-knopf-schalter').waitFor();assert.equal(await pro.locator('[data-einrichten]').count(),0);
   await switchDemo(pro,false);await pro.locator('[data-einrichten-pille="tresor"]',{hasText:'Tresor entsperren'}).waitFor();
  });

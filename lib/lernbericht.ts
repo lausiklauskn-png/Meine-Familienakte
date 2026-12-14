@@ -67,3 +67,36 @@ export function lernAddieren(werte: LernWerte, schluessel: string, n = 1): LernW
   if (!(schluessel in werte) && Object.keys(werte).length >= LERN_GRENZEN.jeAbschnitt) return werte;
   return { ...werte, [schluessel]: Math.min((werte[schluessel] || 0) + Math.round(n), LERN_GRENZEN.hoechstwert) };
 }
+
+/**
+ * Annahme fremder Zählwerte (HS2 14.12.2026, Abschnitt „Sortieren (Organizer)“): der Datei-Organizer in der Akte meldet über die
+ * Brücke nur { abschnitt, schluessel, anzahl } – einzeln oder als Liste. Fest verdrahtet, was gilt: der Abschnitt muss für Fremde
+ * freigegeben sein, der Schlüssel muss in der festen Liste stehen (keine frei gewählten Namen → keine Kategorien, Absender,
+ * Dateinamen), die Anzahl ist eine ganze Zahl von 1 bis 1 000 000. Alles andere wird verworfen, weitere Felder werden nicht gelesen.
+ */
+export const LERN_FREMD_SCHLUESSEL: Readonly<Partial<Record<LernAbschnitt, readonly string[]>>> = {
+  organizer: [
+    "dateien.gelesen", "dateien.sortiert", "dateien.uebergeben", "dateien.doppelt", "dateien.gesperrt", "dateien.unlesbar",
+    "vorschlag.bestaetigt", "vorschlag.korrigiert", "vorschlag.unsicher",
+    "korrektur.bereich", "korrektur.art", "korrektur.absender", "korrektur.datum", "korrektur.frist", "korrektur.betrag", "korrektur.titel",
+    "ki.gefragt", "ki.uebernommen", "ki.verworfen", "kategorie.neu", "regel.gelernt", "rueckgaengig",
+  ],
+};
+export const LERN_FREMD_GRENZEN = { jeMeldung: 60, anzahl: 1_000_000 } as const;
+export type LernFremdErgebnis = { werte: LernWerte; angenommen: number; verworfen: number };
+
+export function lernFremdAnnehmen(werte: LernWerte, meldung: unknown, abschnitt: LernAbschnitt = "organizer"): LernFremdErgebnis {
+  const erlaubt = LERN_FREMD_SCHLUESSEL[abschnitt];
+  const liste = Array.isArray(meldung) ? meldung : [meldung];
+  let aus = werte, angenommen = 0, verworfen = 0;
+  if (!erlaubt) return { werte, angenommen: 0, verworfen: liste.length };
+  for (const m of liste.slice(0, LERN_FREMD_GRENZEN.jeMeldung)) {
+    const e = m && typeof m === "object" && !Array.isArray(m) ? m as { abschnitt?: unknown; schluessel?: unknown; anzahl?: unknown } : null;
+    const ok = e && e.abschnitt === abschnitt && typeof e.schluessel === "string" && erlaubt.includes(e.schluessel)
+      && typeof e.anzahl === "number" && Number.isInteger(e.anzahl) && e.anzahl >= 1 && e.anzahl <= LERN_FREMD_GRENZEN.anzahl;
+    if (!ok) { verworfen++; continue; }
+    aus = lernAddieren(aus, e!.schluessel as string, e!.anzahl as number); angenommen++;
+  }
+  verworfen += Math.max(0, liste.length - LERN_FREMD_GRENZEN.jeMeldung);
+  return { werte: aus, angenommen, verworfen };
+}

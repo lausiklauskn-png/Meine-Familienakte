@@ -31,7 +31,7 @@ export function KiKopierFenster({ titel, grund, auftraege, onClose }: { titel: s
       <label className="stapel-ki-feld"><span>2 Antwort der KI hier einfügen</span>
         <textarea value={antwort} onChange={(e) => setAntwort(e.target.value)} rows={5} data-ki-kopier-antwort/></label>
       {stand && <p className="stapel-unterzeile" role="status" data-ki-kopieren-stand>{stand}</p>}
-      <div className="modal-actions"><button type="button" className="button primary" disabled={!antwort.trim()} onClick={uebernehmen} data-ki-kopier-uebernehmen>{k + 1 < n ? "Übernehmen – weiter" : "Übernehmen"}</button></div>
+      <div className="modal-actions"><button type="button" className="button primary knopf-haupt" disabled={!antwort.trim()} onClick={uebernehmen} data-ki-kopier-uebernehmen>{k + 1 < n ? "Übernehmen – weiter" : "Übernehmen"}</button></div>
     </div>
   </div>;
 }

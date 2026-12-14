@@ -4,7 +4,7 @@ import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { sammelFristBefund, sammelLage } from "./sammel-ablage";
 import { fristBestaetigenOeffnen } from "./fristen-bestaetigen";
 
-import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Info, Trash2, Cloud, FileText, Folder, FolderSearch, Mail, PenLine, RefreshCw, ShieldCheck, Undo2, Upload } from "lucide-react";
+import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Info, Trash2, Cloud, FileText, Folder, FolderSearch, Mail, PenLine, RefreshCw, Undo2, Upload, FolderInput, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { EingangKacheln, type EingangKachel } from "./eingang-kacheln";
 import { AktionsLeiste } from "./aktions-leiste";
@@ -220,7 +220,7 @@ export function CentralIntakeCenter({
     </section>
 
     <section className="card intake-queue" data-klapp="eingaenge" aria-labelledby="intake-queue-title">
-      <div className="card-heading"><div><span className="eyebrow dark">Gemeinsame Warteschlange</span><span className="ui-heading-help"><h2 id="intake-queue-title">Eingänge prüfen</h2><InfoPopover label="Eingänge prüfen erklären" text={UI_HELP["Eingänge prüfen"]}/></span></div><span className="queue-total-reihe"><span className="badge neutral queue-total" data-queue-zahl>{counts.total} Eingänge · {activeQueue.length} offen</span></span></div>
+      <div className="card-heading"><div><span className="ui-heading-help"><h2 id="intake-queue-title">Eingänge prüfen</h2><InfoPopover label="Eingänge prüfen erklären" text={`${UI_HELP["Eingänge prüfen"]} Kontrollierte Übernahme: Originale werden nicht verschoben, umbenannt, überschrieben oder gelöscht. Aufgaben und Fristen entstehen erst nach deiner Bestätigung.`}/></span></div><span className="queue-total-reihe"><span className="badge neutral queue-total" data-queue-zahl>{counts.total} Eingänge · {activeQueue.length} offen</span></span></div>
       <div className="queue-summary">
         {zaehler("bereit", counts.ready, "bereit")}
         {zaehler("pruefen", counts.review, "prüfen")}
@@ -228,16 +228,21 @@ export function CentralIntakeCenter({
       </div>
       {onBesserBenennen && schlechtBenannt.length > 0 && <button type="button" className="button secondary klein queue-besser-benennen" onClick={() => onBesserBenennen(schlechtBenannt)} title="Abgelegte Briefe mit nichtssagendem Titel (z. B. „20261209 1449“, „Brief 2 von 5“): pseudonymisiert an die KI, zurück kommt „Absender – Art – Datum“ zum Bestätigen" data-eingang-besser-benennen={schlechtBenannt.length}>✦ Mit KI besser benennen ({schlechtBenannt.length})</button>}
       {brainZahl > 0 && <button type="button" className={`text-link queue-brain-filter${nurBrain ? " active" : ""}`} aria-pressed={nurBrain} onClick={() => setNurBrain((v) => !v)} data-queue-brain={nurBrain ? "an" : "aus"}>{nurBrain ? "Alle Eingänge zeigen" : `Nur aus Private Brain Pro (${brainZahl})`}</button>}
-      {queue.length > 0 && <button type="button" className="text-link queue-alle-auf" onClick={alleUmschalten} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"}</button>}
+      {/* „Zeilen zuklappen“ steht als Symbol in der Auswahlzeile; nur ohne offene Eingänge (keine Auswahlzeile) als kleiner Link. */}
+      {queue.length > 0 && activeQueue.length === 0 && <button type="button" className="text-link queue-alle-auf" onClick={alleUmschalten} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"}</button>}
       {filter !== "alle" && <p className="queue-filter-hinweis" data-queue-filter-an>Gezeigt: nur „{FILTER_STATUS[filter]}“ ({sichtbar.length}). <button type="button" className="text-link" onClick={() => setFilter("alle")}>Alle zeigen</button></p>}
       <AuswahlLeiste name="Eingänge" gesamt={activeQueue.length} gewaehlt={selectedIds.length}
+        zusatz={<button type="button" className="icon-button queue-alle-auf" onClick={alleUmschalten} aria-label={alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"} title={alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"} aria-expanded={alleAuf} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? <ChevronsDownUp size={16} aria-hidden="true"/> : <ChevronsUpDown size={16} aria-hidden="true"/>}</button>}
         onAlle={(alle) => activeQueue.forEach((item) => item.selected !== alle && onToggle(item.id))}
-        hinweis={selectedIds.length > ablegbarIds.length ? <>{selectedIds.length - ablegbarIds.length} davon bitte einzeln prüfen (✎) – sie bleiben liegen.</> : <>Abgelegt wird so, wie es in der Zeile steht. Unsichere sind abgewählt und werden einzeln geprüft (✎).</>}
+        hinweis={selectedIds.length > ablegbarIds.length ? `${selectedIds.length - ablegbarIds.length} davon bitte einzeln prüfen (✎) – sie bleiben liegen.` : "Abgelegt wird so, wie es in der Zeile steht. Unsichere sind abgewählt und werden einzeln geprüft (✎)."}
         aktionen={[
-          ...(onSammelAblegen ? [{ key: "ablegen", haupt: true, disabled: !ablegbarIds.length || sammel.laeuft || !storageReady, title: storageReady ? "Legt die angehakten Eingänge mit den Angaben aus der Zeile ab" : "Zuerst einen Speicherort verbinden", label: sammel.laeuft ? `Wird abgelegt … ${sammel.fertig} von ${sammel.gesamt}` : `✓ ${ablegbarIds.length} ausgewählte ablegen`, onClick: () => void sammelAblegen() }] : []),
+          ...(onSammelAblegen ? [{ key: "ablegen", haupt: true, kurz: sammel.laeuft ? `… ${sammel.fertig}/${sammel.gesamt}` : <><FolderInput size={16} aria-hidden="true"/> {ablegbarIds.length}</>, kurzName: sammel.laeuft ? `Wird abgelegt … ${sammel.fertig} von ${sammel.gesamt}` : `Ablegen (${ablegbarIds.length})`, disabled: sammel.laeuft,
+            // Regel „Zustände“: gesperrt führt zum offenen Schritt – ohne Speicher zur Tresor-Pille, sonst zum ersten Eingang mit „Prüfen?“.
+            sperre: sammel.laeuft ? null : !storageReady ? { grund: "Zuerst den Tresor einrichten – dann lässt sich ablegen.", ziel: "[data-einrichten-pille=tresor], [data-einrichten]" } : !ablegbarIds.length ? { grund: "Die angehakten Eingänge brauchen erst „Prüfen?“ – dort die Zuordnung bestätigen.", ziel: ".intake-queue-item [data-einzeln-pruefen]" } : null,
+            title: "Legt die angehakten Eingänge mit den Angaben aus der Zeile ab", label: sammel.laeuft ? `Wird abgelegt … ${sammel.fertig} von ${sammel.gesamt}` : <><FolderInput size={16} aria-hidden="true"/> {ablegbarIds.length} ausgewählte ablegen</>, onClick: () => void sammelAblegen() }] : []),
           ...(selectedImages.length > 1 && selectedImages.length === selectedIds.length ? [{ key: "scan", label: "Als gemeinsames Scan-Dokument prüfen", onClick: () => onScanQueued(selectedImages.map((item) => item.id)) }] : []),
           ...(onKiSortieren ? [{ key: "kisort", label: "Mit großer KI sortieren", title: "Pseudonymisiert mit den Bereichen der Akte an eine große KI; zurück kommen Vorschläge, die du bestätigst", onClick: () => onKiSortieren(selectedIds) }] : []),
-          ...(onKiMehrere ? [{ key: "kimehr", label: `✦ Mit KI bearbeiten (${selectedIds.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Absender, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(selectedIds) }] : []),
+          ...(onKiMehrere ? [{ key: "kimehr", vorn: true, kurz: `✦ KI (${selectedIds.length})`, label: `✦ Mit KI bearbeiten (${selectedIds.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Absender, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(selectedIds) }] : []),
           ...(onKi ? [{ key: "ki", label: "An KI", title: "Pseudonymisiert ins Pseudo-Fenster (Mails mit allen Anlagen)", onClick: () => onKi(selectedIds) }] : []),
           { key: "zurueck", label: "Zurückstellen", onClick: () => onSetStatus(selectedIds, "Zurückgestellt") },
           { key: "nicht", label: "Nicht übernehmen", onClick: () => onSetStatus(selectedIds, "Nicht übernommen") },
@@ -270,7 +275,7 @@ export function CentralIntakeCenter({
                 {/* B8 (HS2 10.12.2026, Klaus 10.12. „Handy: kein Leerraum“): der Titel hat die Zeile für sich; Stand, Angaben und Zusatzschilder stehen in der Unterzeile. „Brief n von m“ nur, wenn es nicht schon im Titel steht. */}
                 <span className="queue-zeile-unter" data-eingang-unterzeile>
                   {/* Block F + B8: Stand vorn in der Unterzeile, Schilder nie übereinander */}
-                  <span className="queue-zeile-schilder" data-eingang-schilder><span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand}</span></span>
+                  <span className="queue-zeile-schilder" data-eingang-schilder><span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand title={!item.aufgeteilt && !dok?.stand && stand === "Prüfung erforderlich" ? "Prüfung erforderlich – antippen und prüfen" : undefined}>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand === "Prüfung erforderlich" ? "Prüfen?" : stand}</span></span>
                   <small className="queue-zeile-angaben">{analysis ? `${analysis.fileKind} · ${bereich} · ${fmtBytes(item.file.size)}` : `${fmtBytes(item.file.size)} · Analyse läuft`}{vomOrganizer && item.uebergabeVorschlag?.dokumentart ? ` · ${item.uebergabeVorschlag.dokumentart}` : ""}</small>
                   {aehnlich.get(item.id) && <span className="badge warning queue-aehnlich" data-aehnlich={item.id} title={`ähnlich wie „${aehnlich.get(item.id)!.titel}“ in der Akte`}>ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</span>}
                   {ausBrain(item) && <span className="badge" data-eingang-brain>aus Private Brain</span>}
@@ -303,7 +308,7 @@ export function CentralIntakeCenter({
             </div>
             {auf && <AktionsLeiste klein className="queue-actions" aktionen={[
               ...(dok?.stand === "fehlt" && onNeuAblegen && (item.ordnerDatei || item.file instanceof File) ? [{ id: "neu-ablegen", text: "Neu ablegen", art: "haupt" as const, onClick: () => onNeuAblegen(item.id), data: { "data-neu-ablegen": item.id } }] : []),
-              ...(!erledigt ? [{ id: "pruefen", text: "Zuordnung prüfen", kurz: "Prüfen", symbol: <PenLine size={15} aria-hidden="true"/>, art: "haupt" as const, disabled: item.status === "Analyse läuft", titel: "Einzeln prüfen: alle Angaben ansehen und ändern", onClick: () => onReview(item.id), data: { "data-einzeln-pruefen": item.id } }] : []),
+              ...(!erledigt ? [{ id: "pruefen", text: "Zuordnung prüfen", kurz: "Prüfen", symbol: <PenLine size={15} aria-hidden="true"/>, art: "haupt" as const, sperre: item.status === "Analyse läuft" ? { grund: "Die Datei wird noch gelesen – gleich lässt sie sich prüfen." } : null, titel: "Einzeln prüfen: alle Angaben ansehen und ändern", onClick: () => onReview(item.id), data: { "data-einzeln-pruefen": item.id } }] : []),
               ...(aehnlich.get(item.id) && onAnsehen ? [{ id: "ansehen", text: "Ähnliche ansehen", titel: `„${aehnlich.get(item.id)!.titel}“ in der Akte ansehen`, symbol: <Eye size={16} aria-hidden="true"/>, art: "symbol" as const, onClick: () => onAnsehen(aehnlich.get(item.id)!.id), data: { "data-aehnlich-auge": "" } }] : []),
               ...(aehnlich.get(item.id) && onBeideBehalten ? [{ id: "behalten", text: "Beide behalten", titel: "Beide in der Akte behalten – der Hinweis „ähnlich“ verschwindet", art: "mehr" as const, onClick: () => onBeideBehalten(item.id, aehnlich.get(item.id)!.id), data: { "data-aehnlich-behalten": "" } }] : []),
               ...(!erledigt ? [{ id: "zurueckstellen", text: "Zurückstellen", art: "mehr" as const, onClick: () => onSetStatus([item.id], "Zurückgestellt"), data: { "data-eingang-zurueckstellen": item.id } }] : []),
@@ -322,7 +327,6 @@ export function CentralIntakeCenter({
       </div>}
       {onUebernommeneWeg && queue.some(istErledigt) && <button type="button" className="text-link queue-erledigte-weg" onClick={() => onUebernommeneWeg(queue.filter(istErledigt).map((item) => item.id))} data-erledigte-weg>Erledigte aus der Liste nehmen ({queue.filter(istErledigt).length}) – die Unterlagen bleiben in der Akte</button>}
       {queue.some((item) => item.status === "Übernommen") && <button className="intake-receipt" onClick={() => onGo("documents")}><CheckCircle2/><span><strong>Übernommene Dokumente anzeigen</strong><small>Bibliothek, Suche und Vorgänge verwenden denselben Dokumentdatensatz.</small></span><ChevronRight/></button>}
-      <div className="queue-safety"><ShieldCheck/><span><strong>Kontrollierte Übernahme</strong><small>Originale werden nicht verschoben, umbenannt, überschrieben oder gelöscht. Aufgaben und Fristen entstehen erst nach deiner Bestätigung.</small></span></div>
     </section>
   </>;
 }

@@ -12,6 +12,7 @@
       Eintrag aus der Liste; eine Freigabe wird nie zurückgegeben (Regel „Freigaben.inGebrauch“). Arbeits-/Backup-Ordner und
       Sicherung-Löschen des Organizers gibt es in der Akte nicht (fehlen → der Organizer nimmt seinen Rückfall).
    5. Übergabe (window.DO_RAHMEN, src/rahmen.ts des Organizers): Index und Originale gehen als Nachricht an die Akte.
+      Dazu Schriftstufe (7) und die freiwilligen Haken Ziel, Fortschritt, Texterkennung, Ordnerwahl (8).
    6. Dateien aus der Akte („fa-organizer-dateien“) landen auf der Fläche des Organizers wie hineingezogen. */
 (function () {
   "use strict";
@@ -143,10 +144,33 @@
         try { W.dispatchEvent(new CustomEvent("do-rahmen-schrift", { detail: f })); } catch { /* alter Browser: der Organizer liest DO_RAHMEN.schrift beim nächsten Laden */ }
       }).observe(W.parent.document.documentElement, { attributes: true, attributeFilter: ["data-pro-schrift"] });
     } catch { /* ohne Hülle: bleibt 1 */ }
+    // 8. Freiwillige Haken des Rahmen-Vertrags (DO 14.12.2026): Ziel (E4), Fortschritt als B7-Zeile der Akte (R6), Texterkennung der
+    //    Akte mit ihrer Wahl Genau/Schnell (R9; der Organizer blendet dann seine Karte „Texterkennung“ aus), Ordnerwahl der App (nur in
+    //    der Android-/Windows-App, sonst nimmt der Organizer seine eigene). Die Akte stellt die Funktionen als window.FamilienakteRahmen bereit.
+    var akte = function () { try { return W.parent.FamilienakteRahmen || null; } catch { return null; } };
+    W.DO_RAHMEN.ziel = { name: "Familienakte", art: "akte" };
+    W.DO_RAHMEN.fortschritt = function (v) {
+      if (!v || typeof v.id !== "string") return;
+      if (v.ende) { melde({ typ: "fa-vorgang", id: v.id, ende: true }); return; }
+      melde({ typ: "fa-vorgang", id: v.id, name: v.name, n: v.n, gesamt: v.gesamt > 0 ? v.gesamt : undefined });
+    };
+    if (akte() && typeof akte().ocr === "function") W.DO_RAHMEN.ocr = function (c) { return akte().ocr(c); };
+    // Lernbericht: Zählwerte des Organizers (ganzer Stand, nur feste Schlüssel) – die Akte nimmt nur den Zuwachs (lernFremdZaehlen)
+    if (akte() && typeof akte().lernen === "function") W.DO_RAHMEN.lernen = function (werte) { try { akte().lernen(werte); } catch { /* Lernbericht ist Beiwerk */ } };
+    // Dateien aus dem Fenster der Akte sind im Rahmen keine „File“ (anderes Fenster) – als Dateien des Rahmens weitergeben.
+    var hier = function (f) { return f instanceof W.File ? f : new W.File([f], f.name, { type: f.type, lastModified: f.lastModified }); };
+    try {
+      if (akte() && akte().nativ()) W.DO_RAHMEN.ordnerWaehlen = function () {
+        return akte().ordnerWaehlen().then(function (r) { return r && { name: r.name, dateien: r.dateien.map(function (d) { return { pfad: d.pfad, datei: hier(d.datei) }; }) }; });
+      };
+    } catch { /* Browser: eigene Ordnerwahl des Organizers */ }
     // 6. Dateien aus der Akte (B5: gerade gezogene Blätter aus „Mehrere Seiten“) – als wären sie auf die Fläche gezogen worden.
     //    Der Organizer fügt sie zu dem dazu, was schon da ist (gleicher Inhalt = doppelt). Wartet, bis die Fläche da ist.
     var hineinlegen = function (dateien, id, versuch) {
       var ziel = document.querySelector("[data-ablage]");
+      // DO 0.4.42: die Ablage ist gesperrt, solange der Organizer arbeitet (z. B. beim Start gemerkte Kopien lädt) – dann verpufft
+      // ein Hineinziehen still. Warten, bis sie frei ist.
+      if (ziel && ziel.disabled) { if (versuch < 300) { setTimeout(function () { hineinlegen(dateien, id, versuch + 1); }, 100); return; } melde({ typ: "fa-organizer-dateien-da", id: id, ok: false }); return; }
       if (!ziel) {
         var nav = document.querySelector('[data-nav="ordner"]');
         if (nav && versuch === 0) nav.click();

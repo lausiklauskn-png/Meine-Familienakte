@@ -23,7 +23,9 @@ export function activityEntry(feedback: ActivityFeedback, id: number): ActivityE
 }
 
 export function appendActivity(current: ActivityEntry[], entry: ActivityEntry | null): ActivityEntry[] {
-  return entry ? [entry, ...current.filter(old => !old.vorlaeufig && (!entry.issue || old.issue !== entry.issue))].slice(0, 2) : current;
+  // Oberfläche 119 f / R4 (Klaus 14.12.2026: zweimal „Fehlgeschlagen: Die Arbeitsdatei des Eingangs ist nicht erreichbar.“):
+  // dieselbe Meldung steht nur einmal da – die neue ersetzt die gleichlautende alte.
+  return entry ? [entry, ...current.filter(old => !old.vorlaeufig && old.text !== entry.text && (!entry.issue || old.issue !== entry.issue))].slice(0, 2) : current;
 }
 
 export function resolveActivity(current: ActivityEntry[], issue: string): ActivityEntry[] {

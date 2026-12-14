@@ -86,7 +86,8 @@ const VORLAUF: Record<FristArt, { vorlauf: number; postweg: number; tun: string 
  * Fällt die Erinnerung in die Vergangenheit, gilt heute.
  */
 export function fristVorlauf(art: FristArt, datum: string, heute?: string): Vorlauf {
-  const v = VORLAUF[art];
+  // Unbekannte Art (Eintrag aus einer neueren Fassung, einer anderen App oder einem Backup): wie „allgemein“ – vorher stürzte die ganze Seite ab.
+  const v = VORLAUF[art] || VORLAUF.allgemein;
   const handelnBis = werktagDavor(datum);
   const abschicken = v.postweg ? werktageZurueck(handelnBis, v.postweg) : handelnBis;
   let erinnerungAm = werktagDavor(plusTage(abschicken, -v.vorlauf));

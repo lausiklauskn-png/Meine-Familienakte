@@ -20,6 +20,7 @@ const capStellen = (mitMerken) => {
     ordnerWaehlen: async () => { aufrufe.push("waehlen"); return { token: "t1", name: "Scans-Probe" }; },
     ordnerListe: async () => ({ eintraege: Object.entries(dateien).map(([name, t]) => ({ name, art: "datei", groesse: new TextEncoder().encode(t).length, geaendert: 1765000000000 })) }),
     dateiLesen: async ({ pfad, offset, laenge }) => ({ data: b64(dateien[pfad].slice(offset, offset + laenge)) }),
+    dateiInfo: async ({ pfad }) => { if (!(pfad in dateien)) throw Object.assign(new Error("nicht gefunden"), { code: "NotFoundError" }); return { art: "datei", groesse: new TextEncoder().encode(dateien[pfad]).length, geaendert: 1765000000000 }; },
     dateiBeginn: async () => ({ id: "x" }), dateiAnhaengen: async () => ({ size: 0 }), dateiFertig: async () => ({ size: 0, sha256: "" }),
   };
   if (mitMerken) {
@@ -95,24 +96,27 @@ try {
     await page.setViewportSize({ width: 1280, height: 800 });
     return aus.join(" · ");
   });
-  await step("Handy 360: alle 6 Reiter sichtbar als Symbol (aktiver mit Text), nur ein Knopf rechts, „Stapel prüfen“ eine Zeile – 1280 unverändert", async () => {
+  await step("Handy 360: alle 6 Reiter ganz sichtbar (aktiver mit Text), nur ein Knopf rechts, „Stapel prüfen“ ein Link in einer Zeile – 1280 wie vorher", async () => {
     const mess = async () => { const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url())); return fr.evaluate(() => {
       const nav = document.querySelector(".main-navigation").getBoundingClientRect();
       const reiter = [...document.querySelectorAll(".main-navigation [data-nav]")].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.nav, ganz: r.left >= nav.left - 1 && r.right <= nav.right + 1 && r.width > 0, text: parseFloat(getComputedStyle(b).fontSize) > 0, aktiv: b.classList.contains("active"), titel: b.getAttribute("title") || "" }; });
-      const klapp = document.querySelector("[data-nav-klapp]"), karte = document.querySelector("[data-stapel-karte-ordner]");
-      return { reiter, klapp: !!klapp?.getClientRects().length, karteHoehe: Math.round(karte?.getBoundingClientRect().height || 0), karteTitel: !!karte?.querySelector("h2")?.getClientRects().length };
+      // DO 0.4.42: „Stapel prüfen“ ist ein Link unter der Ablage (eigenes Fenster = Link, keine Karte) – eine Zeile
+      const klapp = document.querySelector("[data-nav-klapp]"), link = document.querySelector("[data-stapel-oeffnen]");
+      return { reiter, klapp: !!klapp?.getClientRects().length, linkHoehe: Math.round(link?.getBoundingClientRect().height || 0), link: !!link?.getClientRects().length };
     }); };
     await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(400);
     const h = await mess();
-    soll(h.reiter.length === 6 && h.reiter.every((r) => r.ganz && r.titel && (r.aktiv ? r.text : !r.text)) && !h.klapp && !h.karteTitel && h.karteHoehe <= 70, h);
+    // DO 0.4.42: am Handy tragen alle Reiter ihr Wort, solange sie in die Breite passen (Gestaltung des Organizers) – geprüft wird, dass alle ganz sichtbar sind
+    soll(h.reiter.length === 6 && h.reiter.every((r) => r.ganz && r.titel && (r.aktiv ? r.text : true)), { reiter: h.reiter.map((r) => `${r.id}:${r.ganz}`) });
+    soll(!h.klapp && h.link && h.linkHoehe <= 32, { klapp: h.klapp, link: h.link, linkHoehe: h.linkHoehe });
     const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url()));
     for (const r of h.reiter) { await fr.locator(`.main-navigation [data-nav="${r.id}"]`).click(); soll(await fr.locator(`.main-navigation [data-nav="${r.id}"]`).getAttribute("aria-current") === "page", r.id); }
     await fr.locator('.main-navigation [data-nav="ordner"]').click(); await page.waitForTimeout(200);
     await page.screenshot({ path: "docs/vorschau/organizer-in-akte/organizer-vollbild-360.png" });
     await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(400);
     const d = await mess();
-    soll(d.reiter.every((r) => r.ganz && r.text) && d.klapp && d.karteTitel, d);
-    return `360: 6 Reiter ganz sichtbar und anklickbar, Karte ${h.karteHoehe}px ohne Überschrift · 1280: Text an allen Reitern, ^ und Überschrift wie vorher`;
+    soll(d.reiter.every((r) => r.ganz && r.text) && d.klapp && d.link && d.linkHoehe <= 32, { reiter: d.reiter.map((r) => `${r.id}:${r.ganz}:${r.text}`), klapp: d.klapp, link: d.link, linkHoehe: d.linkHoehe });
+    return `360: 6 Reiter ganz sichtbar und anklickbar, „Stapel prüfen“ als Link ${h.linkHoehe}px · 1280: Text an allen Reitern, ^ wie vorher`;
   });
   await step("Akte darunter gesperrt (inert, aria-hidden): Tab bleibt im Organizer", async () => {
     await page.locator("[data-organizer-zurueck]").focus();
@@ -313,6 +317,61 @@ try {
     const zurueck = await fr.evaluate(() => window.DO_RAHMEN.schrift);
     return soll(vorher === 1 && nachher.f === 1.5 && nachher.ereignisse.join() === "1.5" && zurueck === 1, { vorher, nachher, zurueck }) && `1 → 1,5 (Ereignis) → 1`;
   });
+  // Rahmen-Vertrag (DO 14.12.2026): freiwillige Haken der Akte und Umbenennen der neuen Speicher des Organizers
+  await step("Rahmen-Haken: Ziel, Fortschritt als EINE Zeile oben in der Akte (Ende nimmt sie weg), Ordnerwahl der App (gestellt) liefert die Dateien", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const haken = await fr.evaluate(() => ({ ziel: window.DO_RAHMEN.ziel, fortschritt: typeof window.DO_RAHMEN.fortschritt, ocr: typeof window.DO_RAHMEN.ocr, ordner: typeof window.DO_RAHMEN.ordnerWaehlen }));
+    await fr.evaluate(() => window.DO_RAHMEN.fortschritt({ id: "do-stapel", name: "Stapel prüfen im Organizer", n: 2, gesamt: 5 }));
+    const zeile = page.locator("[data-hintergrund-vorgang='rahmen:do-stapel']");
+    await zeile.waitFor({ state: "attached", timeout: 5000 });
+    const wert = await zeile.evaluate((el) => (el.matches("[role=progressbar]") ? el : el.querySelector("[role=progressbar]"))?.getAttribute("aria-valuenow") || "");
+    await fr.evaluate(() => window.DO_RAHMEN.fortschritt({ id: "do-stapel", name: "Stapel prüfen im Organizer", n: 3, gesamt: 5 }));
+    await page.waitForTimeout(200);
+    const zeilen = await page.locator("[data-hintergrund-vorgang='rahmen:do-stapel']").count();
+    await fr.evaluate(() => window.DO_RAHMEN.fortschritt({ id: "do-stapel", ende: true }));
+    await zeile.waitFor({ state: "detached", timeout: 5000 });
+    soll(haken.ziel?.name === "Familienakte" && haken.ziel?.art === "akte" && haken.fortschritt === "function" && haken.ocr === "function" && haken.ordner === "function" && /2|40/.test(wert) && zeilen === 1, { haken, wert, zeilen });
+    const ordner = await fr.evaluate(async () => { const r = await window.DO_RAHMEN.ordnerWaehlen(); return r && { name: r.name, dateien: r.dateien.map((d) => `${d.pfad}:${d.datei instanceof File}`) }; });
+    soll(ordner?.name === "Scans-Probe" && ordner.dateien.length === 2 && ordner.dateien.every((d) => /:true$/.test(d)), ordner);
+    return `Ziel „${haken.ziel.name}“, Zeile n=2 von 5 → n=3 (eine Zeile) → Ende weg; Ordnerwahl der App: „${ordner.name}“ mit ${ordner.dateien.length} Dateien`;
+  });
+  await step("Rahmen-Haken: Texterkennung der Akte (Lesekern, Wahl Genau/Schnell der Akte) liest eine Leinwand aus dem Organizer", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const zeilen = await fr.evaluate(async () => {
+      const c = document.createElement("canvas"); c.width = 1200; c.height = 300; const x = c.getContext("2d");
+      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#000"; x.font = "56px sans-serif"; x.fillText("Kundennummer 4711 Musterstadt", 40, 160);
+      return (await window.DO_RAHMEN.ocr(c)).map((z) => z.text);
+    });
+    return soll(zeilen.some((t) => /Kundennummer/.test(t)), zeilen) && zeilen.join(" | ");
+  });
+  await step("Rahmen-Haken lernen: der Organizer meldet selbst; ganzer Stand → nur der Zuwachs im Lernbericht (Gegenprobe: dieselbe Meldung zählt nicht doppelt, fremder Schlüssel nie)", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const lies = () => page.evaluate(() => (JSON.parse(localStorage.getItem("familienakte-lernen-v1") || "{}").organizer || {}));
+    // DO 0.4.42 meldet seinen Stand von selbst (2 s nach einer Änderung): bis hier wurden Dateien gelesen
+    let eigen = {}; for (let i = 0; i < 20 && !Object.keys(eigen).length; i++) { eigen = await lies(); if (!Object.keys(eigen).length) await page.waitForTimeout(500); }
+    const K = "korrektur.betrag"; const b0 = (await lies())[K] || 0;   // ein Schlüssel, den der Organizer in dieser Probe nicht meldet
+    const melde = (w) => fr.evaluate((w) => window.DO_RAHMEN.lernen(w), w);
+    await melde([{ abschnitt: "organizer", schluessel: K, anzahl: 3 }, { abschnitt: "organizer", schluessel: "geheim.text", anzahl: 9 }]);
+    const a = await lies();
+    await melde([{ abschnitt: "organizer", schluessel: K, anzahl: 3 }]);
+    const b = await lies();
+    await melde([{ abschnitt: "organizer", schluessel: K, anzahl: 5 }]);
+    const c = await lies();
+    return soll(Object.keys(eigen).length > 0 && a[K] === b0 + 3 && !("geheim.text" in a) && b[K] === b0 + 3 && c[K] === b0 + 5, { eigen, b0, a: a[K], b: b[K], c: c[K] })
+      && `Organizer meldet selbst (${Object.entries(eigen).map(([k, v]) => `${k} ${v}`).join(", ")}); ${K}: +3 → +3 (gleiche Meldung) → +5; fremder Schlüssel verworfen`;
+  });
+  await step("Neue Speicher des Organizers (Dateien, Stapel lesen/Stand, Merker) heißen in der Akte „FamilienakteOrganizer-…“/„fa_…“", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    await fr.evaluate(async () => {
+      for (const n of ["DateiOrganizerDateien1", "DateiOrganizerStapelLesen1", "DateiOrganizerStapelStand1"]) await new Promise((ok) => { const r = indexedDB.open(n); r.onsuccess = () => { r.result.close(); ok(); }; r.onerror = ok; });
+      for (const k of ["do-ziel-v1", "do-stapel-wartet-v1", "do-stapel-stelle-v1"]) localStorage.setItem(k, "1");
+    });
+    const r = await page.evaluate(async () => ({ dbs: (await indexedDB.databases()).map((d) => d.name), ls: Object.keys(localStorage) }));
+    const db = ["DateiOrganizerDateien1", "DateiOrganizerStapelLesen1", "DateiOrganizerStapelStand1"];
+    const ls = ["do-ziel-v1", "do-stapel-wartet-v1", "do-stapel-stelle-v1"];
+    soll(db.every((n) => r.dbs.includes(`FamilienakteOrganizer-${n}`) && !r.dbs.includes(n)) && ls.every((k) => r.ls.includes(`fa_${k}`) && !r.ls.includes(k)), r);
+    return "3 Datenbanken und 3 Merker umbenannt";
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")) && "keine"; });
 
   // Gegenproben in eigenem Fenster
@@ -343,7 +402,8 @@ try {
     await p3.locator("[data-ablegen-knopf]").click(); await p3.locator('[data-ablegen="organizer"]').click();
     const f = p3.frameLocator("[data-organizer-rahmen]");
     await f.locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
-    return soll(await f.locator("[data-nativ-ordner]").count() === 0 && await f.locator("[data-pc-ordner]").count() === 1, "App-Ordnerweg ohne Capacitor") && "„Ordner am PC“ (Browser)";
+    const haken = await p3.frames().find((x) => /apps\/organizer\//.test(x.url())).evaluate(() => typeof window.DO_RAHMEN.ordnerWaehlen);
+    return soll(await f.locator("[data-nativ-ordner]").count() === 0 && await f.locator("[data-pc-ordner]").count() === 1 && haken === "undefined", { haken }) && "„Ordner am PC“ (Browser), kein Haken ordnerWaehlen";
   });
   const ctx4 = await browser.newContext(DESKTOP);
   const p4 = await ctx4.newPage(); p4.setDefaultTimeout(20000);
