@@ -160,7 +160,7 @@ export function SpracherkennungKarte() {
   const reihen: Array<Zeile["weg"]> = w.weg === "geraet" ? [...geladen, ...oben] : [...oben, ...geladen];
 
   return <section className="card spracherkennung-karte" data-spracherkennung>
-    <div className="card-heading"><span className="ui-heading-help"><h2>Spracherkennung</h2><InfoPopover label="Spracherkennung erklären" text={HILFE}/></span>
+    <div className="card-heading"><span className="ui-heading-help"><h2><Mic size={18} aria-hidden="true"/> Spracherkennung</h2><InfoPopover label="Spracherkennung erklären" text={HILFE}/></span>
       <span className="badge">{w.weg === "geraet" && s.da[w.stufe] ? `${stufenName(w.stufe)} auf dem Gerät` : androidJetzt ? "Android" : G}</span></div>
     <div className="sr-wahl" role="radiogroup" aria-label="Spracherkennung">
       <button type="button" className="chip" role="radio" aria-checked={w.weg !== "geraet" && !androidJetzt} data-sr-weg="google" onClick={() => { setzen({ weg: "google" }); if (androidDa) androidWaehlen(false); }}>{G}</button>

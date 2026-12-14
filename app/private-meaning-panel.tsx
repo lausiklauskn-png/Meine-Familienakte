@@ -6,6 +6,7 @@ import { MeaningRuntime, MEANING_MODELS, MODEL_STAGES, browserModelleEinhaengen,
 import { browserModelle, browserModelleMoeglich } from "./browser-modelle";
 import type { SectionId } from "./portal-types";
 import { InfoPopover, SuchFeld } from "./ui-controls";
+import { Search } from "lucide-react";
 
 const mb = (bytes: number) => (bytes / 1048576).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " MiB";
 function errorText(error: unknown) {
@@ -95,7 +96,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
   });
   const selected = state?.models[stage], downloading = state && MODEL_STAGES.some(s => state.models[s].running);
   return <section className="card private-meaning" aria-label="Private Bedeutungssuche">
-    <span className="ui-heading-help"><h2>Private Bedeutungssuche</h2><InfoPopover label="Private Bedeutungssuche erklären" text="Findet ähnliche Inhalte in deiner Familienakte (alle Unterlagen, die du hier gespeichert hast), auch wenn die genauen Wörter fehlen. Modelle, Suchvektoren und Fragen bleiben auf diesem Gerät; das Mycel wird dafür nicht benutzt. Jede Modellstufe ist freiwillig; ein größeres Modell findet nicht automatisch besser. Die normale Wortsuche bleibt."/></span>
+    <span className="ui-heading-help"><h2><Search size={18} aria-hidden="true"/> Private Bedeutungssuche</h2><InfoPopover label="Private Bedeutungssuche erklären" text="Findet ähnliche Inhalte in deiner Familienakte (alle Unterlagen, die du hier gespeichert hast), auch wenn die genauen Wörter fehlen. Modelle, Suchvektoren und Fragen bleiben auf diesem Gerät; das Mycel wird dafür nicht benutzt. Jede Modellstufe ist freiwillig; ein größeres Modell findet nicht automatisch besser. Die normale Wortsuche bleibt."/></span>
     <button className="button secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Einstellungen zuklappen" : "Gerät, Modelle und Suchindex"}</button>
     {expanded && <>
       <div className="button-row"><button className="button secondary" disabled={busy} onClick={measure}>Dieses Gerät prüfen</button></div>

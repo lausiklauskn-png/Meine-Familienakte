@@ -4438,3 +4438,55 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
    Eintragszeile in die rechte Spalte und lag unter dem Detail). */
 .memory-center-grid > *, .memory-history > * { min-width: 0; }
 .memory-history { grid-template-columns: repeat(auto-fit, minmax(min(100%, 640px), 1fr)); }
+
+/* ===== Oberfläche 119 (Klaus' Gerätetest 14.12.2026, Tablet und Handy; HS2) ===== */
+/* b) Startseite: Kopfzeile des blauen Felds nur noch Knöpfe (rechts), alle im Knopfmaß – nichts ist höher als die Kästen darunter. */
+.family-hero.hero-flach .hero-flach-kopf { justify-content: flex-end; min-height: 0; }
+.family-hero.hero-flach .hero-kopf-rechts { display: inline-flex; align-items: center; gap: var(--knopf-luecke); min-width: 0; }
+.family-hero.hero-flach .hero-cockpit-link { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); line-height: 1.2; border-radius: 8px; white-space: nowrap; min-width: 0; }
+.family-hero.hero-flach .hero-cockpit-link svg { width: 16px; height: 16px; flex: none; }
+.family-hero.hero-flach .hero-kopf-rechts .aktualisieren-knopf, .family-hero.hero-flach .hero-kopf-rechts [data-aktualisieren] { width: var(--knopf-hoehe); height: var(--knopf-hoehe); min-height: 0; padding: 0; }
+.family-hero.hero-flach .ak-wege { margin-top: 8px; }
+.family-hero.hero-flach .ak-wege .button { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); line-height: 1.2; }
+.family-hero.hero-flach .ak-wege .button svg { width: 16px; height: 16px; }
+/* Lebensbereiche: am Handy rollten die Chips waagerecht, das sah niemand – jetzt brechen sie um (alle sichtbar). */
+@media (max-width: 600px) {
+  .chip-raster { display: flex; flex-wrap: wrap; overflow-x: visible; gap: 6px; padding: 6px 0; }
+  .chip-raster .bereich-chip { min-height: var(--knopf-hoehe); padding: 3px 10px; font-size: var(--knopf-schrift); max-width: 100%; }
+  .chip-raster .bereich-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .app-shell .start-bereiche .start-bereiche-kopf { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; font-size: 1rem; }
+  .app-shell .start-bereiche .start-bereiche-kopf .bsort { flex: 0 1 auto; margin-left: auto; width: auto; min-width: 0; max-width: 50%; min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: 2px 8px; font-size: var(--knopf-schrift); }
+  .family-hero.hero-flach { padding: 10px 12px; }
+  .hero-jetzt { gap: 5px; margin-top: 6px; }
+  .hero-jetzt > button { padding: 5px 8px; }
+  /* Suchzeile und Mikrofon im Knopfmaß – nicht höher als die Kopfleiste darüber. */
+  .app-shell .search-command-bar .such-feld .such-eingabe { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding-left: 12px; }
+  .app-shell .search-command-bar .such-feld .such-eingabe input { padding: 0; min-height: 0; height: 100%; font-size: var(--knopf-schrift); }
+  .app-shell .search-command-bar .such-feld .dictation-control .dictation-button { width: var(--knopf-hoehe); height: var(--knopf-hoehe); min-width: 0; min-height: 0; padding: 0; border-radius: 8px; }
+  .app-shell .search-command-bar .such-feld .dictation-control .dictation-button svg { width: 16px; height: 16px; }
+  .app-shell .search-command-bar .such-feld .such-eingabe .search-clear { width: 26px; height: 26px; }
+  /* c) Handy-Kopf: Symbolleiste mittig zwischen Name und Menü; das aufgeklappte Menü hängt am Bildschirm (8 px Rand links und rechts),
+     nicht am Pfeil – vorher ragte es am Gerät links hinaus („nge drücken und nach oben …“, „eiste zurücksetzen“). */
+  .masthead .kopfleiste { justify-content: center; position: static; }
+  .site-header .kl-menue { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); width: auto; max-width: none; max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .kl-menue-kopf small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kl-menue-liste .kl-k .kopf-wort, .kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}
+/* d) Einstellungen-Karten: Überschrift ist eine schlichte Zeile – Symbol LINKS neben dem Titel, ⓘ dahinter (kein Kasten, kein Symbol darüber). */
+.app-shell :is(.spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help { align-items: center; gap: 6px; width: auto; min-width: 0; }
+.app-shell :is(.spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help > h2 { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; font-size: 1.02rem; line-height: 1.3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.app-shell :is(.spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help > h2 svg { flex: none; width: 18px; height: 18px; color: var(--teal); }
+.app-shell :is(.spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help > .start-info-popover { align-self: center; margin-top: 0; }
+.titel-mit-wahl { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.titel-mit-wahl > .ui-heading-help { flex: 0 1 auto; }
+/* Kompakter Umschalter (zwei, drei Wahlen in einer Zeile, Knopfmaß); die gewählte Seite ist dunkel. */
+.umschalter { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.umschalter > label { position: relative; display: inline-flex; align-items: center; min-height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); font-weight: 700; line-height: 1.2; color: var(--navy); white-space: nowrap; cursor: pointer; }
+.umschalter > label + label { border-left: 1px solid var(--line); }
+.umschalter > label.aktiv { background: var(--navy); color: #fff; }
+.umschalter > label > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.umschalter > label:focus-within { outline: 2px solid var(--teal); outline-offset: -2px; }
+.app-shell h1.sr-only { padding: 0; border: 0; }
+/* c) Aufgeklappte Kopfleiste: jede Kachel füllt ihr Feld (vorher unterschiedlich breit und linksbündig – die Reihen standen nicht mittig). */
+.site-header .kl-menue-liste .kl-k, .site-header .kl-menue-liste .kl-k > *, .site-header .kl-menue-liste .kl-k :is(.icon-button, a.icon-button, .pro-schrift, .pro-schrift-knopf) { width: 100%; min-width: 0; max-width: 100%; }
+.site-header .kl-menue-liste .kl-k :is(.icon-button, a.icon-button) { width: 100% !important; overflow: hidden; } /* gegen das Knopfmaß „width: auto !important“ für Knöpfe mit Wort */

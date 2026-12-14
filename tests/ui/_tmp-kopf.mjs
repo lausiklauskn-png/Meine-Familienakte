@@ -1,0 +1,10 @@
+import { startApp, launchBrowser, ready } from "./_harness.mjs";
+import { windowStub } from "./_stubs.mjs";
+const app = await startApp(); const browser = await launchBrowser();
+const context = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, locale: "de-DE", serviceWorkers: "block" });
+await context.addInitScript(windowStub);
+const page = await context.newPage();
+await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await page.waitForTimeout(600);
+await page.locator("[data-kopf-auf]").first().click(); await page.waitForTimeout(300);
+console.log((await page.evaluate(() => [...document.querySelectorAll(".kl-menue-liste .kl-k")].slice(0, 6).map((k) => { const w = (e) => Math.round(e.getBoundingClientRect().width); let e = k, pfad = []; while (e) { pfad.push(`${e.tagName.toLowerCase()}.${(e.className?.toString() || "").split(" ").slice(0, 2).join(".")}[${getComputedStyle(e).display} ${w(e)}]`); e = e.firstElementChild && !/svg/i.test(e.firstElementChild.tagName) ? e.firstElementChild : null; } return pfad.join(" > "); }))).join("\n"));
+await browser.close(); await app.stop(); process.exit(0);

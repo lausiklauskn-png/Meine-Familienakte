@@ -2744,7 +2744,8 @@ function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, loca
   // nicht mehr auf der Startseite (Systemprüfung: Hilfe › Systemprüfung; Sicherung: Karte „Tresor & Sicherung“).
   const ersteOffen = ersteSchritteOffen(ersteSchritte);
   const faelligJetzt = important.filter((item) => item.urgency === "overdue" || item.urgency === "today").length;
-  const jetztDran = important.slice(0, 3);
+  // Oberfläche 119 e („Erste Bildschirmseite“): höchstens zwei – alle Bereiche der Startseite sollen ohne Scrollen sichtbar sein.
+  const jetztDran = important.slice(0, 2);
   // Plan 02.12.2026 Punkt 5: Lebensbereiche sortierbar (A–Z, Nächste Frist, Meiste Unterlagen, Zuletzt abgelegt, Eigene) und ziehbar.
   const heuteTag = new Date().toLocaleDateString("sv-SE");
   const bereichDaten = useMemo(() => { const alleDocs = [...localDocuments.filter((d) => !d.aussortiert), ...documents] as Array<{ id: string; notes?: string | null; addedAt?: string; createdAt?: string; documentDate?: string | null }>;
@@ -2799,7 +2800,7 @@ function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, loca
     {einrichten}
     {ziehen && <div className="start-ziehen" role="status" data-start-ziehen><Upload size={28}/> Loslassen – die Dateien gehen in den Eingang</div>}
     <div className="startbloecke" data-zieh-gruppe="start">{startReihe.map((blk) => blk === "ak" ? <section key="ak" className="family-hero hero-flach" data-hero data-block="ak">
-      <div className="hero-flach-kopf zieh-kopf"><div><span className="eyebrow">Privater Aktenschrank</span><h1>Alles Wichtige an einem Ort</h1></div>
+      <div className="hero-flach-kopf zieh-kopf">{/* Oberfläche 119 b/e (Klaus 14.12.2026): Kopftext weg – die Überschrift bleibt nur für Vorleser. */}<h1 className="sr-only">Alles Wichtige an einem Ort</h1>
         <span className="hero-kopf-rechts"><button type="button" className="hero-cockpit-link" onClick={() => onGo("cockpit")} data-hero-cockpit><FolderHeart size={18}/> {VORGAENGE_NAME}{openCases.length ? ` · ${openCases.length} offen` : ""} <ChevronRight size={16}/></button>{onAktualisieren && <AktualisierenKnopf onLos={onAktualisieren} hell/>}</span></div>
       {/* Plan 02.12.2026 Punkt 5 (Vorbild Aktenschrank der Privaten Akte): Kästen statt Zahlenband und schneller Wege; lange drücken = ziehen. */}
       {/* Fund 9 (Klaus 08.12.2026, Vorlage docs/vorschau/startseite-2026-12-08.html): vier Kästen in EINER Reihe; Zahlen auf einer Linie,
@@ -4970,7 +4971,7 @@ function DruckerKarte() {
   const geht = druckerEinrichtenMoeglich();
   const los = async () => { setMeldung((await druckerEinrichten()) ? "" : "Die Druckeinstellungen ließen sich nicht öffnen. Öffne sie am Gerät selbst (Android: Einstellungen › Verbundene Geräte › Drucken; Windows: Drucker & Scanner)."); };
   return <section className="card drucker-karte" data-drucker-karte>
-    <span className="ui-heading-help"><h2>Drucker</h2><InfoPopover label="Drucker erklären" text={DRUCKER_HILFE}/></span>
+    <span className="ui-heading-help"><h2><Printer size={18} aria-hidden="true"/> Drucker</h2><InfoPopover label="Drucker erklären" text={DRUCKER_HILFE}/></span>
     <p>Gedruckt wird über dein Gerät: USB, WLAN/Netzwerk oder Bluetooth. Android nimmt Drucker über Druckdienste wie Mopria oder die App des Herstellers auf, Windows über „Drucker &amp; Scanner“. Danach erscheint der Drucker beim Drucken von Seiten und Unterlagen.</p>
     <div className="button-row">{geht ? <button type="button" className="button secondary" onClick={() => void los()} data-drucker-einrichten><Printer size={17}/> Drucker einrichten</button> : <p className="fine-print" data-drucker-ohne>Hier im Browser öffnet sich das Druckfenster deines Geräts erst beim Drucken; dort wählst du den Drucker. Einrichten kannst du ihn in den Systemeinstellungen.</p>}</div>
     {meldung && <p className="sync-message warning" role="status">{meldung}</p>}

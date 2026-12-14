@@ -4,6 +4,7 @@
 // Nummern nur als Fingerabdruck, „immer verdecken“/„darf bleiben“, Übernehmen aus anderer Pro-App oder selbst anlegen.
 import { useMemo, useState } from "react";
 import { InfoPopover } from "./ui-controls";
+import { EyeOff } from "lucide-react";
 import {
   ART_NAME, APP_NAMEN, PROFIL_ARTEN, ausAkteUebernehmen, eintragAendern, eintragAnlegen, eintragEntfernen, eintragName, neueProfile,
   nummerAbdruck, nummerAnzeige, platzhalter, schreibweiseDazu, vorschlaegeAusAkte, zusammenfuehren, alsEigene,
@@ -31,7 +32,7 @@ export function MaskeProfileKarte({ records, basic }: { records: AkteRecord[]; b
   const zahl = useMemo(() => Object.fromEntries(PROFIL_ARTEN.map((a) => [a, p?.eintraege.filter((e) => e.art === a).length || 0])) as Record<ProfilArt, number>, [p]);
 
   if (s.ort === "basic" || s.ort === "demo") return <section className="card maske-profile" data-maske-profile={s.ort}>
-    <div className="card-heading"><span className="ui-heading-help"><h2>Profile für die Maske</h2><InfoPopover label="Profile erklären" text={ERKLAERUNG}/></span></div>
+    <div className="card-heading"><span className="ui-heading-help"><h2><EyeOff size={18} aria-hidden="true"/> Profile für die Maske</h2><InfoPopover label="Profile erklären" text={ERKLAERUNG}/></span></div>
     <p>{s.ort === "demo" ? "In der Demo werden keine Profile gespeichert." : "Basic speichert keine Profile. Die Maske verdeckt nach Mustern und mit den Namen deiner Akte. Für eigene Nummern, Schreibweisen und Gesundheitsdaten die Pro-App nehmen."}</p>
   </section>;
 
@@ -48,7 +49,7 @@ export function MaskeProfileKarte({ records, basic }: { records: AkteRecord[]; b
   const andere = s.andere.filter((a) => a.profile && a.profile.eintraege.length);
 
   return <section className="card maske-profile" data-maske-profile={s.ort}>
-    <div className="card-heading"><span className="ui-heading-help"><h2>Profile für die Maske</h2><InfoPopover label="Profile erklären" text={ERKLAERUNG}/></span>
+    <div className="card-heading"><span className="ui-heading-help"><h2><EyeOff size={18} aria-hidden="true"/> Profile für die Maske</h2><InfoPopover label="Profile erklären" text={ERKLAERUNG}/></span>
       <span className="badge">{s.ort === "tresor" ? "Pro-Tresor · Maske-Profile" : s.ort === "geraet" ? "App-Speicher" : s.ort === "gesperrt" ? "Tresor gesperrt" : "…"}</span></div>
     <p className="maske-schloss">🔒 Profile verlassen dieses Gerät nie. Nummern sind nur als Fingerabdruck gespeichert.</p>
     {s.fehler && <p className="form-error">{s.fehler}</p>}
