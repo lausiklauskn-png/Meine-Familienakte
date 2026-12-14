@@ -17,8 +17,17 @@ try {
     const pfeil = page.locator("[data-kopf-auf]").first();
     if (await pfeil.count()) { await pfeil.click().catch(() => {}); await foto("kopf-offen"); await pfeil.click().catch(() => {}); }
     await zuSeite(page, "einstellungen"); await ready(page); await foto("einstellungen");
+    await page.locator("[data-texterkennung-karte]").scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -120)); await foto("einstellungen-texterkennung");
     await zuSeite(page, "documents"); await ready(page); await foto("bibliothek");
-    await zuSeite(page, "reminders"); await ready(page); await foto("kalender");
+    await page.locator("[data-bibliothek-alle], button:has-text('Alle ansehen')").first().click().catch(() => {}); await page.waitForTimeout(600);
+    const alle = page.locator('[data-auswahl-leiste="Dokumente"] [data-auswahl-alle]');
+    if (await alle.count()) { await alle.click(); await page.locator('[data-auswahl-leiste="Dokumente"]').scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -80)); await foto("alle-haken"); await alle.click(); }
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.locator("[data-bibliothek-auge]").first().click().catch(() => {}); await page.waitForTimeout(500);
+    await page.locator(".library-aktionen").first().scrollIntoViewIfNeeded().catch(() => {}); await foto("dokumentkarte");
+    await zuSeite(page, "cockpit"); await ready(page); await foto("vorgaenge");
+    await page.locator(".site-main button", { hasText: /Nebenkosten|Garantiefall|Teilzeit|Kita/ }).first().click().catch(() => {});
+    await page.locator("[data-vorgang-werkzeuge]").waitFor({ timeout: 8000 }).catch(() => {}); await page.locator("[data-vorgang-werkzeuge]").scrollIntoViewIfNeeded().catch(() => {}); await page.evaluate(() => window.scrollBy(0, -160)); await foto("vorgang-offen");
+    await zuSeite(page, "security"); await ready(page); const zeile = page.locator("[data-aktionszeile]", { hasText: "Backup erstellen" }).first(); await zeile.scrollIntoViewIfNeeded().catch(() => {}); await page.evaluate(() => window.scrollBy(0, -200)); await foto("tresor-backup");
     await context.close();
   }
 } finally { await browser.close(); await app.stop(); }
