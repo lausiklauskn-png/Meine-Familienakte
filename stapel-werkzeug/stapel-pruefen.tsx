@@ -14,8 +14,9 @@ import { kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngabenLesen, lesbar
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
 import { ZusammenContainer, type ZfZug } from "./zusammen-container";
-import { kiSortieren, kiTextPruefen, lernZaehlen, type KiBerichtigung, type KiSortVorschlag, type LernEintrag } from "./ki-bearbeiten";
-import { KiKopierFenster } from "./ki-kopieren";
+import { KI_STUECK, kiAlles, kiSortieren, kiTextPruefen, lernZaehlen, type KiBerichtigung, type KiOcrTeil, type KiSortVorschlag, type KiTeil, type LernEintrag } from "./ki-bearbeiten";
+import { lernpaarMerken } from "./kern/unsicher.ts";
+import { KiKopierFenster, type KopierSchritt } from "./ki-kopieren";
 import { ziehenAnfangen, zielVor } from "./ziehen";
 import { karteEinordnen, type KiEinordnung } from "./ki-einordnen";
 import { anschlussPruefen, type BriefEintrag, type BriefVorgabe, type KopieBrief, type KopieWahl, type StapelAnschluss, type StapelQuelle, type StapelTeil, type VorhandenesPdf } from "./anschluss";
@@ -444,7 +445,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const [wahl, setWahl] = useState<Set<string>>(new Set());
   const [kiMenue, setKiMenue] = useState(false);
   const [kiLauf, setKiLauf] = useState<{ i: number; n: number } | null>(null);
-  const [kopierAuftrag, setKopierAuftrag] = useState<{ titel: string; grund: string; auftrag: string; lesen: (a: string) => number } | null>(null);
+  const [kopierAuftrag, setKopierAuftrag] = useState<{ titel: string; grund: string; auftraege: KopierSchritt[] } | null>(null);
   const [kiBer, setKiBer] = useState<Record<string, KiBerichtigung[]>>({});
   const kiVorher = useRef<Record<string, Karte>>({});
   const kiWerte = useRef<Record<string, KiSortVorschlag>>({});
@@ -464,7 +465,10 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const kiZurueck = (id: string) => { const v = kiVorher.current[id]; if (!v) return;
     if (kiWerte.current[id]) for (const f of KI_FELDER) if (kiWerte.current[id][f]) lern({ weg: "sortieren", art: f, entscheidung: "abgelehnt", stufe: "sicher" });
     delete kiWerte.current[id]; delete kiVorher.current[id]; setKarten((alt) => ({ ...alt, [id]: v })); };
-  const kiStart = async (weg: "sortieren" | "ocr") => {
+  // Paket 119 Punkt 7 (Klaus 14.12.: „muss für 100 Teile taugen“): in Stücken, EIN Balken „Teil 3 von 8“, Anhalten behält die fertigen,
+  // „In einem Zug“ = Text prüfen + einordnen + benennen; ohne Schlüssel Kopier-Aufträge mit Zählung.
+  const kiAbbruch = useRef<AbortController | null>(null);
+  const kiStart = async (weg: "alles" | "sortieren" | "ocr") => {
     setKiMenue(false); setHinweis("");
     const ki = ein?.bearbeiten;
     if (!ki) { setHinweis(ein?.bearbeitenFehlt || "„Mit KI bearbeiten“ ist hier nicht eingerichtet."); return; }
@@ -472,36 +476,60 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     const gew = items.filter((it) => wahl.has(it.id) && karten[it.id]);
     if (!gew.length) { setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“)."); return; }
     setArbeit("KI wird vorbereitet …");
+    const ab = new AbortController(); kiAbbruch.current = ab;
+    let sortZahl = 0, berZahl = 0;
+    /** Berichtigungen an die Karten; gibt die Zahl zurück */
+    const setzen = (m: Map<string, KiBerichtigung[]>) => { setKiBer((alt) => ({ ...alt, ...Object.fromEntries(m) })); const z = [...m.values()].reduce((a, l) => a + l.length, 0); berZahl += z; return z; };
+    const sortiert = (m: Map<string, KiSortVorschlag>) => { kiVorschlaegeSetzen(m); sortZahl += m.size; return m.size; };
+    const melden = (fehler: string[] = [], abgebrochen = false) => setHinweis([
+      abgebrochen ? "Angehalten – die fertigen Teile bleiben." : "",
+      weg !== "ocr" ? `✦ ${sortZahl} von ${gew.length} ${gew.length === 1 ? "Brief" : "Briefen"} mit Vorschlag – bitte prüfen und „Stimmt“.` : "",
+      weg !== "sortieren" ? (berZahl > 0 ? `✦ ${berZahl} ${berZahl === 1 ? "Berichtigung" : "Berichtigungen"} vorgeschlagen – an der Karte „Alle übernehmen“ oder „ansehen“.` : "✦ Die KI fand nichts zu berichtigen.") : "",
+      ...fehler].filter(Boolean).join(" "));
     try {
       const weg0 = await ki.direkt(); const frager = "fragen" in weg0 ? weg0 : null; const grund = "grund" in weg0 ? weg0.grund : "";
       const fortschritt = (i: number, n: number) => setKiLauf({ i, n });
-      if (weg === "sortieren") {
-        if (!frager && ein?.ki) { setHinweis(`${grund} Darum über das Fenster der KI (Kopieren).`); await kiOeffnen(gew); return; }
-        const teile = []; for (const it of gew) { const text = (await textVon(it.id).catch(() => "")).trim(); if (text) teile.push({ id: it.id, text }); }
-        if (!teile.length) { setHinweis("Für die gewählten Briefe liegt kein gelesener Text vor."); return; }
-        const r = await kiSortieren(tor, frager, teile, ein.bereiche, ki.arten || [], { fortschritt });
-        if ("leck" in r) setHinweis(`Nicht gesendet: „${r.leck}“ wäre lesbar geblieben.`);
-        else if ("kopieren" in r) setKopierAuftrag({ titel: "Sortieren und benennen", grund: `${grund} Darum über Kopieren.`, auftrag: r.kopieren.auftrag, lesen: (a) => { const m = r.kopieren.lesen(a); kiVorschlaegeSetzen(m); setHinweis(`✦ ${m.size} ${m.size === 1 ? "Brief" : "Briefe"} mit Vorschlag – bitte prüfen und „Stimmt“.`); return m.size; } });
-        else { kiVorschlaegeSetzen(r.vorschlaege); setHinweis([`✦ ${r.vorschlaege.size} von ${teile.length} ${teile.length === 1 ? "Brief" : "Briefen"} mit Vorschlag – bitte prüfen und „Stimmt“.`, ...r.fehler].join(" ")); }
-      } else {
-        const teile = gew.flatMap((it) => { const h = herkunft.current[it.id]; return h?.analyse && h.seiten?.length ? [{ id: it.id, seiten: h.seiten.map((x) => ({ zeilen: (h.analyse!.seiten[x]?.zeilen || []).map((z) => ({ text: z.text })) })) }] : []; });
-        if (!teile.length) { setHinweis("Für die gewählten Briefe liegen keine gelesenen Seiten vor."); return; }
-        /** Berichtigungen an die Karten; gibt die Zahl zurück */
-        const setzen = (m: Map<string, KiBerichtigung[]>) => { setKiBer((alt) => ({ ...alt, ...Object.fromEntries(m) })); return [...m.values()].reduce((a, l) => a + l.length, 0); };
-        const melden = (n: number, fehler: string[] = []) => setHinweis([n > 0 ? `✦ ${n} ${n === 1 ? "Berichtigung" : "Berichtigungen"} vorgeschlagen – an der Karte „ansehen“, dort annehmen oder ablehnen.` : "✦ Die KI fand nichts zu berichtigen.", ...fehler].join(" "));
-        const r = await kiTextPruefen(tor, frager, teile, { fortschritt });
-        if ("leck" in r) setHinweis(`Nicht gesendet: „${r.leck}“ wäre lesbar geblieben.`);
-        else if ("kopieren" in r) setKopierAuftrag({ titel: "Texterkennung prüfen", grund: `${grund} Darum über Kopieren.`, auftrag: r.kopieren.auftrag, lesen: (a) => { if (!/\[[\s\S]*\]/.test(a)) return 0; const n = setzen(r.kopieren.lesen(a)); melden(n); return 1; } });
-        else melden(setzen(r.berichtigungen), r.fehler);
+      if (!frager && weg === "sortieren" && ein?.ki) { setHinweis(`${grund} Darum über das Fenster der KI (Kopieren).`); await kiOeffnen(gew); return; }
+      const sortTeile: KiTeil[] = []; if (weg !== "ocr") for (const it of gew) { const text = (await textVon(it.id).catch(() => "")).trim(); if (text) sortTeile.push({ id: it.id, text }); }
+      const ocrTeile: KiOcrTeil[] = weg === "sortieren" ? [] : gew.flatMap((it) => { const h = herkunft.current[it.id]; return h?.analyse && h.seiten?.length ? [{ id: it.id, seiten: h.seiten.map((x) => ({ zeilen: (h.analyse!.seiten[x]?.zeilen || []).map((z) => ({ text: z.text })) })) }] : []; });
+      if (!sortTeile.length && !ocrTeile.length) { setHinweis("Für die gewählten Briefe liegt kein gelesener Text vor."); return; }
+      if (frager && weg === "alles") {
+        setKiLauf({ i: 0, n: Math.ceil(new Set([...sortTeile, ...ocrTeile].map((t) => t.id)).size / KI_STUECK) });
+        const r = await kiAlles(tor, frager, sortTeile, ocrTeile, ein!.bereiche, ki.arten || [], { fortschritt, signal: ab.signal, jeStueck: (e) => { sortiert(e.vorschlaege); setzen(e.berichtigungen); } });
+        melden(r.fehler, r.abgebrochen); return;
       }
+      const kopien: KopierSchritt[] = []; const fehler: string[] = []; let abgebrochen = false;
+      if (sortTeile.length) {
+        if (frager) setKiLauf({ i: 0, n: Math.ceil(sortTeile.length / KI_STUECK) });
+        const r = await kiSortieren(tor, frager, sortTeile, ein!.bereiche, ki.arten || [], { fortschritt, signal: ab.signal, jeStueck: (m) => { sortiert(m); } });
+        if ("leck" in r) fehler.push(`Nicht gesendet: „${r.leck}“ wäre lesbar geblieben.`);
+        else if ("kopieren" in r) { fehler.push(...r.fehler); kopien.push(...r.kopieren.map((x) => ({ auftrag: x.auftrag, lesen: (a: string) => { const n = sortiert(x.lesen(a)); melden(); return n; } }))); }
+        else { fehler.push(...r.fehler); abgebrochen = !!r.abgebrochen; }
+      }
+      if (ocrTeile.length && !abgebrochen) {
+        if (frager) setKiLauf({ i: 0, n: Math.ceil(ocrTeile.length / KI_STUECK) });
+        const r = await kiTextPruefen(tor, frager, ocrTeile, { fortschritt, signal: ab.signal, jeStueck: (m) => { setzen(m); } });
+        if ("leck" in r) fehler.push(`Nicht gesendet: „${r.leck}“ wäre lesbar geblieben.`);
+        else if ("kopieren" in r) { fehler.push(...r.fehler); kopien.push(...r.kopieren.map((x) => ({ auftrag: x.auftrag, lesen: (a: string) => { if (!/\[[\s\S]*\]/.test(a)) return 0; setzen(x.lesen(a)); melden(); return 1; } }))); }
+        else { fehler.push(...r.fehler); abgebrochen = !!r.abgebrochen; }
+      }
+      if (kopien.length) { setKopierAuftrag({ titel: weg === "ocr" ? "Texterkennung prüfen" : weg === "sortieren" ? "Sortieren und benennen" : "Prüfen, einordnen und benennen", grund: `${grund} Darum über Kopieren.`, auftraege: kopien }); if (fehler.length) setHinweis(fehler.join(" ")); return; }
+      melden(fehler, abgebrochen);
     } catch (e) { setHinweis(e instanceof Error ? e.message : "Die KI ließ sich nicht fragen."); }
-    finally { setArbeit(""); setKiLauf(null); }
+    finally { setArbeit(""); setKiLauf(null); kiAbbruch.current = null; }
+  };
+  /** „Alle übernehmen“ an einer Karte: alle vorgeschlagenen Berichtigungen dieses Briefs außer geschützten (Kennzeichen, IBAN …). */
+  const kiAlleUebernehmen = async (id: string) => {
+    const liste = [...(kiBer[id] || [])].filter((x) => !x.schutz).sort((a, b2) => b2.seite - a.seite || b2.zeile - a.zeile || b2.s - a.s);
+    for (const b of liste) await kiWort(id, b, b.neu);
   };
   /** Berichtigung im Leser angenommen/abgelehnt/geändert: Text ändern (Seite, gemerkte Seiten, Text des Teils), Zählwert. */
   const kiWort = async (id: string, w: { seite: number; zeile: number; s: number; l: number }, neu: string | null) => {
     const h = herkunft.current[id]; const b = (kiBer[id] || []).find((x) => x.seite === w.seite && x.zeile === w.zeile && x.s === w.s && x.l === w.l);
     if (!h?.analyse || !h.file || !h.seiten || !b) return;
     lern({ weg: "ocr", art: b.art, entscheidung: neu === null ? "abgelehnt" : neu === b.neu ? "angenommen" : "geaendert", stufe: b.schutz ? "geschuetzt" : "sicher" });
+    // Paket 119 Punkt 7: Übernommenes wird ein Lernpaar (nur auf dem Gerät) – verworfen nie, geschützt nie
+    const lp = ein?.bearbeiten?.lernpaare; if (lp && neu !== null && !b.schutz) try { lp.schreiben(lernpaarMerken(lp.lesen(), b.alt, neu)); } catch { /* nur wenn möglich */ }
     const delta = neu === null ? 0 : neu.length - b.l;
     setKiBer((alt) => ({ ...alt, [id]: (alt[id] || []).filter((x) => x !== b).map((x) => x.seite === b.seite && x.zeile === b.zeile && x.s > b.s ? { ...x, s: x.s + delta } : x) }));
     if (neu === null) return;
@@ -692,16 +720,19 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       {schritt === 2 && ein && <section className="stapel-teil" data-stapel-schritt="einordnen">
         <div className="stapel-einordnen-kopf"><span data-stapel-zahl>{items.length} {items.length === 1 ? "Brief" : "Briefe"} · {items.filter((it) => karten[it.id]?.stimmt).length} bestätigt</span>
           <label className="check-row stapel-unsicher"><input type="checkbox" checked={nurUnsicher} onChange={(e) => setNurUnsicher(e.target.checked)} data-stapel-nur-unsicher/><span>nur unsichere ({items.filter(unsicher).length})</span></label>
-          <label className="check-row stapel-wahl-alle"><input type="checkbox" checked={items.length > 0 && items.every((it) => wahl.has(it.id))} onChange={(e) => setWahl(e.target.checked ? new Set(items.map((it) => it.id)) : new Set())} data-stapel-wahl-alle/><span>Alle</span></label>
+          {/* Klaus 14.12.2026: EIN Haken oben wie im Mail-Programm – alle an/aus, bei Teilauswahl Zwischenzustand, nächster Tipp wählt alle */}
+          {(() => { const n = items.filter((it) => wahl.has(it.id)).length, alle = items.length > 0 && n === items.length, teil = n > 0 && !alle;
+            return <label className="check-row stapel-wahl-alle"><input type="checkbox" checked={alle} aria-checked={teil ? "mixed" : alle} ref={(el) => { if (el) el.indeterminate = teil; }} onChange={() => setWahl(alle ? new Set() : new Set(items.map((it) => it.id)))} aria-label="Alle wählen" data-stapel-wahl-alle/><span>Alle{n > 0 ? ` (${n} gewählt)` : ""}</span></label>; })()}
           <span className="stapel-ki-knopf"><button type="button" className="button secondary klein" disabled={!!arbeit} aria-expanded={kiMenue} onClick={() => wahl.size ? setKiMenue((v) => !v) : setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“).")} title="Pseudonymisiert an die KI – Vorschläge kommen zurück, nichts wird ohne „Stimmt“ übernommen" data-stapel-ki-bearbeiten>✦ Mit KI bearbeiten ({wahl.size})</button>
             {kiMenue && <span className="stapel-ki-menue" role="menu">
+              <button type="button" role="menuitem" className="button secondary klein" onClick={() => void kiStart("alles")} title="Texterkennung prüfen, einordnen und benennen – in einem Zug" data-ki-weg="alles">Alles in einem Zug</button>
               <button type="button" role="menuitem" className="button secondary klein" onClick={() => void kiStart("sortieren")} data-ki-weg="sortieren" data-stapel-ki-einordnen>Sortieren und benennen</button>
               <button type="button" role="menuitem" className="button secondary klein" onClick={() => void kiStart("ocr")} data-ki-weg="ocr">Texterkennung prüfen</button></span>}</span>
           {/* Klaus 10.12.2026: nach „Alle bestätigen“ ließ sich nichts zurücknehmen – „Stimmt“ ist ein Umschalter, oben beide Wege, nur wenn sinnvoll */}
           {(() => { const offen = items.filter((it) => !karten[it.id]?.stimmt && bereit3(it)).length, fest = items.filter((it) => karten[it.id]?.stimmt).length;
             return <>{offen > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => { const it = items.find((x) => x.id === id); return [id, it && bereit3(it) ? { ...c, stimmt: true } : c]; })))} data-stapel-alle-stimmen>Alle bestätigen ({offen})</button>}
               {fest > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => [id, { ...c, stimmt: false }])))} data-stapel-alle-zuruecknehmen>Alle zurücknehmen ({fest})</button>}</>; })()}</div>
-        {kiLauf && <div className="stapel-ki-lauf" role="progressbar" aria-valuenow={kiLauf.i} aria-valuemin={0} aria-valuemax={kiLauf.n} aria-label="KI" data-stapel-ki-lauf={`${kiLauf.i}/${kiLauf.n}`}><span>KI: Teil {kiLauf.i} von {kiLauf.n}</span><progress value={kiLauf.i} max={kiLauf.n}/></div>}
+        {kiLauf && <div className="stapel-ki-lauf" role="progressbar" aria-valuenow={kiLauf.i} aria-valuemin={0} aria-valuemax={kiLauf.n} aria-label="KI" data-stapel-ki-lauf={`${kiLauf.i}/${kiLauf.n}`}><span>KI: Teil {kiLauf.i} von {kiLauf.n}</span><progress value={kiLauf.i} max={kiLauf.n}/><button type="button" className="text-link" onClick={() => kiAbbruch.current?.abort()} data-stapel-ki-anhalten>Anhalten</button></div>}
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         <div className="stapel-karten">{items.map((it, nr) => {
           if (nurUnsicher && !unsicher(it)) return null;
@@ -719,6 +750,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
               <label><span>Absender</span><input value={c.absender} onChange={(e) => karteSetzen(it.id, { absender: e.target.value, stimmt: false })} data-feld="absender"/></label>
               {kopie.an && <label><span>Kopie</span><input value={kopieName(it)} onChange={(e) => karteSetzen(it.id, { dateiname: e.target.value })} onBlur={(e) => karteSetzen(it.id, { dateiname: nameSaeubern(e.target.value) })} title="Name der lesbaren Kopie" data-feld="dateiname"/></label>}
             </div>}
+            {(kiBer[it.id] || []).some((b) => !b.schutz) && <button type="button" className="text-link" onClick={() => void kiAlleUebernehmen(it.id)} title="Alle vorgeschlagenen Berichtigungen dieses Briefs übernehmen (geschützte Angaben nicht)" data-stapel-ki-alle={nr + 1}>Alle übernehmen ({(kiBer[it.id] || []).filter((b) => !b.schutz).length})</button>}
             {(kiBer[it.id]?.length || 0) > 0 && <button type="button" className="text-link stapel-ki-ber" onClick={() => setAnsicht(it.id)} data-stapel-ki-ber={kiBer[it.id].length}>✦ {kiBer[it.id].length} {kiBer[it.id].length === 1 ? "Berichtigung" : "Berichtigungen"} – ansehen</button>}
             {c?.kiFrist && <label className="check-row stapel-ki-frist"><input type="checkbox" checked={c.kiFrist.an} onChange={(e) => karteSetzen(it.id, { kiFrist: { ...c.kiFrist!, an: e.target.checked } })} data-stapel-ki-frist={c.kiFrist.datum}/><span>Frist (KI): {deutsch(c.kiFrist.datum)} – {c.kiFrist.was}</span></label>}
             <div className="stapel-termine" data-stapel-termine={it.termineGelesen ? recs.length : "liest"}>
@@ -773,7 +805,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       </section>}
     </div>
     {kiStuecke && ein?.ki && ein.ki({ stuecke: kiStuecke, onEinordnen: kiEinordnen, onClose: () => setKiStuecke(null) })}
-    {kopierAuftrag && <KiKopierFenster titel={kopierAuftrag.titel} grund={kopierAuftrag.grund} auftrag={kopierAuftrag.auftrag} lesen={kopierAuftrag.lesen} onClose={() => setKopierAuftrag(null)}/>}
+    {kopierAuftrag && <KiKopierFenster titel={kopierAuftrag.titel} grund={kopierAuftrag.grund} auftraege={kopierAuftrag.auftraege} onClose={() => setKopierAuftrag(null)}/>}
     {zfAnsicht && (() => { const q = zfDaten.current.get(zfAnsicht.qKey); if (!q) return null; const e = zfAnsicht;
       return <div className="modal-backdrop stapel-ansicht-hinten" role="presentation">
         <div className="modal stapel-ansicht" role="dialog" aria-modal="true" aria-label={`Seite ${e.seite + 1} aus ${e.name}`} data-zf-ansicht={`${e.qKey}#${e.seite}`}>

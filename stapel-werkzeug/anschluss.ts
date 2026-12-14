@@ -13,6 +13,7 @@ import type { StapelStand } from "./kern/stand.ts";
 import type { LesbarAngaben } from "./kern/lesbar.ts";
 import type { KiEinordnung } from "./ki-einordnen";
 import type { KiTor, LernZaehler } from "./ki-bearbeiten";
+import type { Lernpaar } from "./kern/unsicher.ts";
 
 export type StapelModus = "akte" | "organizer";
 /** Ein gewählter Stapel: Datei aus der Auswahl oder ein PDF, das schon bei der App liegt (`itemId`). */
@@ -73,6 +74,8 @@ export type StapelKi = {
   arten?: readonly string[];
   /** Lern-Zählwerte (nur Zahlen, Speicher der App) */
   lernen?: { lesen: () => LernZaehler; schreiben: (z: LernZaehler) => void };
+  /** Lernpaare (falsch gelesen → richtig) aus übernommenen Berichtigungen, nur auf dem Gerät; die Texterkennung wendet sie an */
+  lernpaare?: { lesen: () => Lernpaar[]; schreiben: (l: Lernpaar[]) => void };
 };
 
 /** Schritt Einordnen (nur Modus „akte“). */

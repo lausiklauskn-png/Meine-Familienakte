@@ -16,12 +16,13 @@ const BRIEFE = [
 // Die gestellte KI antwortet je Unterlage passend zum Inhalt (eine Unterlage je Anfrage).
 const drehbuch = (gesehen) => async (body) => {
   const frage = body.messages[0].content; gesehen.push(frage);
-  const ist = (w) => frage.includes(w);
-  const v = ist("Wasser") ? { absender: "Stadtwerke Musterhausen", art: "Rechnung", datum: "2026-11-20", bereich: "Energie & Versorgung", frist: "2026-12-30", fristWas: "Wasser zahlen" }
-    : ist("Antrag") ? { absender: "Musterkasse Gesundheit", art: "Bescheid", datum: "2026-11-05", bereich: "Gesundheit & Pflege", frist: null, fristWas: "" }
-    : { absender: "Turnverein Beispielstadt", art: "Brief", datum: "2026-11-10", bereich: "Familie & persönliche Dokumente", frist: "2027-01-15", fristWas: "Beitrag" };
+  // Paket 119 (7): ein Auftrag je Stück (bis 12 Unterlagen) – je Block „### Tn“ eine Antwort
+  const vorschlag = (block) => { const ist = (w) => block.includes(w);
+    return ist("Wasser") ? { absender: "Stadtwerke Musterhausen", art: "Rechnung", datum: "2026-11-20", bereich: "Energie & Versorgung", frist: "2026-12-30", fristWas: "Wasser zahlen" }
+      : ist("Antrag") ? { absender: "Musterkasse Gesundheit", art: "Bescheid", datum: "2026-11-05", bereich: "Gesundheit & Pflege", frist: null, fristWas: "" }
+      : { absender: "Turnverein Beispielstadt", art: "Brief", datum: "2026-11-10", bereich: "Familie & persönliche Dokumente", frist: "2027-01-15", fristWas: "Beitrag" }; };
   await new Promise((r) => setTimeout(r, 200));
-  return antwort([text(JSON.stringify([{ nr: 1, ...v }]))]);
+  return antwort([text(JSON.stringify([...frage.matchAll(/^### T(\d+)\n([\s\S]*?)(?=\n### T|(?![\s\S]))/gm)].map((m) => ({ nr: Number(m[1]), ...vorschlag(m[2]) }))))]);
 };
 
 const app = await startApp();
@@ -75,13 +76,13 @@ try {
     await page.locator("[data-ki-mehrere-zeile]").nth(2).waitFor({ timeout: 30000 });
     const hinaus = gesehen.join("\n");
     const leck = ["Hiltrud", "Beispielfrau", "Lindenweg"].filter((w) => hinaus.includes(w));
-    soll(gesehen.length === 3 && !leck.length, { anfragen: gesehen.length, leck, auszug: hinaus.slice(-500) });
+    soll(gesehen.length === 1 && !leck.length, { anfragen: gesehen.length, leck, auszug: hinaus.slice(-500) });
     const balken = await page.evaluate(() => ({ namen: [...window.__balken], zwei: !!window.__zwei }));
     soll(balken.namen.includes("KI ordnet ein") && !balken.zwei, balken);
     await page.screenshot({ path: "docs/vorschau/ki-mehrere/eingang-1280.png" });
     const frist = await page.locator("[data-ki-mehrere-zeile] [data-feld=frist]").evaluateAll((l) => l.map((e) => e.checked));
     soll(frist.length === 2 && frist.every((x) => !x), frist);
-    return `3 Anfragen ohne Namen/Adresse, Balken „${balken.namen.join(", ")}“, Fristen ${frist.length}× nicht vorausgewählt`;
+    return `1 Anfrage (3 Unterlagen in einem Stück) ohne Namen/Adresse, Balken „${balken.namen.join(", ")}“, Fristen ${frist.length}× nicht vorausgewählt`;
   });
   await step("Gegenprobe: Abbrechen ändert nichts", async () => {
     const vorher = await lies();
