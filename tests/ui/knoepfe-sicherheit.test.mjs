@@ -118,8 +118,8 @@ try {
     await b.click(); await page.waitForTimeout(2500);
     return (await meldung(page)).slice(0, 120);
   });
-  await step("„Sperren“ (OneDrive) trennt die Verbindung ohne Löschen", async () => {
-    await page.locator("button", { hasText: "Sperren" }).first().click(); await page.waitForTimeout(800);
+  await step("„Verbindung trennen“ (OneDrive) trennt die Verbindung ohne Löschen", async () => {
+    await page.locator("[data-onedrive-trennen]").click(); /* Knopf-Regel: Verbindung, kein Schloss */ await page.waitForTimeout(800);
     const m = await meldung(page);
     return !(await page.locator("main").innerText()).includes("OneDrive-Probe") ? m.slice(0, 100) : false;
   });
@@ -131,12 +131,12 @@ try {
     const m = await meldung(page);
     return text.includes("Tresor-Probe") ? `verbunden; ${m.slice(0, 100)}` : (console.log("   ↳", m.slice(0, 200)), false);
   });
-  await step("„Sperren“ (PC/USB) ohne OneDrive leert die Ansicht, Dateien bleiben", async () => {
-    await page.locator("button", { hasText: "Sperren" }).last().click(); await page.waitForTimeout(800);
+  await step("„Verbindung trennen“ (PC/USB) ohne OneDrive leert die Ansicht, Dateien bleiben", async () => {
+    await page.locator("[data-usb-trennen]").click(); await page.waitForTimeout(800);
     const m = await meldung(page);
-    return m.includes("gesperrt") || m.includes("nicht gelöscht") ? m.slice(0, 100) : false;
+    return m.includes("getrennt") || m.includes("nicht gelöscht") ? m.slice(0, 100) : false;
   });
-  await step("Nach dem Sperren: Startseite verlangt wieder einen Tresor (Beispieldaten-Hinweis weg)", async () => {
+  await step("Nach dem Trennen: Startseite verlangt wieder einen Tresor (Beispieldaten-Hinweis weg)", async () => {
     await page.locator(".site-brand").click(); await page.waitForTimeout(500);
     return (await page.locator(".sample-data-notice").count()) === 0;
   });

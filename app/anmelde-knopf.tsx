@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { LogIn, LogOut } from "lucide-react";
+import { Lock, LockOpen, LogOut } from "lucide-react";
 import { proTresor, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 
 /**
@@ -53,15 +53,19 @@ export function AnmeldeKnopf({ art }: { art: "kopf" | "menue" }) {
       setAbgemeldet({ tresorZu });
     } finally { setBusy(false); }
   }
-  const text = einloggen ? "Einloggen" : "Ausloggen";
-  const titel = einloggen ? "Einloggen: Pro-Tresor mit dem Passwort entsperren" : stand === "offen" ? "Ausloggen: Pro-Tresor sperren und die App schließen" : "Ausloggen: die App schließen";
-  const Symbol = einloggen ? LogIn : LogOut;
+  // Knopf-Regel (Klaus 10.12.2026): das Symbol zeigt den Ist-Zustand (offenes Schloss = Tresor offen, geschlossenes = gesperrt),
+  // der Text die Handlung („Jetzt sperren“ / „Entsperren“). Ohne Pro-Tresor gibt es kein Schloss: „Ausloggen“ schließt nur die App.
+  const offen = stand === "offen";
+  const text = einloggen ? "Entsperren" : offen ? "Jetzt sperren" : "Ausloggen";
+  const titel = einloggen ? "Entsperren: der Pro-Tresor ist gesperrt – mit dem Passwort öffnen" : offen ? "Jetzt sperren: der Pro-Tresor ist offen – sperren und die App schließen" : "Ausloggen: die App schließen";
+  const Symbol = einloggen ? Lock : offen ? LockOpen : LogOut;
+  const zustand = einloggen ? "gesperrt" : offen ? "offen" : "ohne";
   // Am Handy liegt der Knopf in der aufklappbaren Kopfleiste, die nach dem Tipp zuklappt: die Seite hängt darum am <body>.
   const seite = abgemeldet && typeof document !== "undefined" && createPortal(<div className="abgemeldet-seite" role="dialog" aria-modal="true" aria-labelledby="abgemeldet-titel" data-abgemeldet>
     <div><LogOut size={42} aria-hidden="true"/><h1 id="abgemeldet-titel">Abgemeldet</h1>
       <p>{abgemeldet.tresorZu ? "Der Pro-Tresor ist gesperrt. " : ""}Die Familienakte ist geschlossen. Du kannst dieses Fenster jetzt schließen.</p>
       <button type="button" className="button primary" onClick={() => window.location.reload()} data-wieder-oeffnen>Wieder öffnen</button></div>
   </div>, document.body);
-  if (art === "menue") return <><button type="button" disabled={busy} onClick={() => void tippen()} title={titel}><Symbol size={17}/> {einloggen ? "Einloggen (Tresor öffnen)" : "Ausloggen und App schließen"}</button>{seite}</>;
-  return <><a className={`icon-button ${einloggen ? "login-button" : "logout-button"}`} href="./" aria-disabled={busy} onClick={(event) => { event.preventDefault(); void tippen(); }} title={titel} aria-label={text}><Symbol size={18}/></a>{seite}</>;
+  if (art === "menue") return <><button type="button" disabled={busy} onClick={() => void tippen()} title={titel}><Symbol size={17} data-schloss={zustand}/> {einloggen ? "Entsperren" : offen ? "Jetzt sperren und App schließen" : "Ausloggen und App schließen"}</button>{seite}</>;
+  return <><a className={`icon-button ${einloggen ? "login-button" : "logout-button"}`} href="./" aria-disabled={busy} onClick={(event) => { event.preventDefault(); void tippen(); }} title={titel} aria-label={text} data-sperr-knopf={zustand}><Symbol size={18} data-schloss={zustand}/><span className="kopf-wort" aria-hidden="true">{text}</span></a>{seite}</>;
 }
