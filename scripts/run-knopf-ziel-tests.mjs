@@ -7,6 +7,7 @@
 // (kommt mit Workflow PDF Basic). Gegenprobe im selben Lauf: die alten Beschriftungen werden gefunden.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ZUSTAND = /(^|\s)(an|aus|ein|verdeckt|frei|gesperrt|entsperrt|hell|dunkel|online|offline|aktiv|inaktiv)$/;
 
@@ -60,7 +61,7 @@ export function taeuschendeSymbole(quelle) {
 let fehler = 0;
 const pruefe = (name, ok, info = "") => { console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : ` – ${info}`}`); if (!ok) fehler++; };
 
-const ordner = new URL("../app/", import.meta.url).pathname;
+const ordner = fileURLToPath(new URL("../app/", import.meta.url)); // unter Windows liefert .pathname „/D:/…“
 const alle = [];
 for (const datei of readdirSync(ordner).filter((d) => d.endsWith(".tsx"))) {
   for (const f of zustandsKnoepfe(readFileSync(join(ordner, datei), "utf8"))) alle.push(`app/${datei}:${f.zeile} „${f.a}“ / „${f.b}“`);
