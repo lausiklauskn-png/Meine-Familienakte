@@ -4467,7 +4467,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   .app-shell .search-command-bar .such-feld .such-eingabe .search-clear { width: 26px; height: 26px; }
   /* c) Handy-Kopf: Symbolleiste mittig zwischen Name und Menü; das aufgeklappte Menü hängt am Bildschirm (8 px Rand links und rechts),
      nicht am Pfeil – vorher ragte es am Gerät links hinaus („nge drücken und nach oben …“, „eiste zurücksetzen“). */
-  .masthead .kopfleiste { justify-content: center; position: static; }
+  .masthead .kopfleiste { flex: 1 1 auto; min-width: 0; margin-left: 0; margin-right: 0; justify-content: center; position: static; }
   .site-header .kl-menue { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); width: auto; max-width: none; max-height: calc(100dvh - 70px); overflow-y: auto; }
   .kl-menue-kopf small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kl-menue-liste .kl-k .kopf-wort, .kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

@@ -34,6 +34,11 @@ check("Zwischenmeldung heißt „Hinweis“ und verschwindet mit der nächsten M
   const hinweis = activityEntry({ kind: "info", text: "Export vorbereitet" }, 16);
   assert.deepEqual(appendActivity([hinweis], fehler).map((e) => e.id), [14, 16]); assert.match(hinweis.text, /^Hinweis:/);
 });
+check("Dieselbe Meldung steht nur einmal da (R4, Oberfläche 119): die neue ersetzt die gleichlautende alte, eine andere bleibt daneben", () => {
+  const eins = activityEntry({ kind: "error", text: "Die Datei liegt nicht mehr im Eingang." }, 21), zwei = activityEntry({ kind: "error", text: "Die Datei liegt nicht mehr im Eingang." }, 22), anders = activityEntry({ kind: "error", text: "Ordner nicht beschreibbar" }, 23);
+  assert.deepEqual(appendActivity([eins], zwei).map((e) => e.id), [22]);
+  assert.deepEqual(appendActivity([eins], anders).map((e) => e.id), [23, 21]);
+});
 check("Gesundheitsdiagnosen werden nicht in globale Zeilen übernommen", () => { const entry = activityEntry({ kind: "error", text: "Ärztlicher_Bericht_Erkältung.pdf nicht lesbar" }, 11); assert.doesNotMatch(entry.text, /Erkältung|Ärztlicher/); assert.equal(entry.kind, "error"); });
 
 const copied = [];
