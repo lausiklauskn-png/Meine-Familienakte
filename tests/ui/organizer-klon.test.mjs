@@ -313,6 +313,45 @@ try {
     const zurueck = await fr.evaluate(() => window.DO_RAHMEN.schrift);
     return soll(vorher === 1 && nachher.f === 1.5 && nachher.ereignisse.join() === "1.5" && zurueck === 1, { vorher, nachher, zurueck }) && `1 → 1,5 (Ereignis) → 1`;
   });
+  // Rahmen-Vertrag (DO 14.12.2026): freiwillige Haken der Akte und Umbenennen der neuen Speicher des Organizers
+  await step("Rahmen-Haken: Ziel, Fortschritt als EINE Zeile oben in der Akte (Ende nimmt sie weg), Ordnerwahl der App (gestellt) liefert die Dateien", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const haken = await fr.evaluate(() => ({ ziel: window.DO_RAHMEN.ziel, fortschritt: typeof window.DO_RAHMEN.fortschritt, ocr: typeof window.DO_RAHMEN.ocr, ordner: typeof window.DO_RAHMEN.ordnerWaehlen }));
+    await fr.evaluate(() => window.DO_RAHMEN.fortschritt({ id: "do-stapel", name: "Stapel prüfen im Organizer", n: 2, gesamt: 5 }));
+    const zeile = page.locator("[data-hintergrund-vorgang='rahmen:do-stapel']");
+    await zeile.waitFor({ state: "attached", timeout: 5000 });
+    const wert = await zeile.evaluate((el) => (el.matches("[role=progressbar]") ? el : el.querySelector("[role=progressbar]"))?.getAttribute("aria-valuenow") || "");
+    await fr.evaluate(() => window.DO_RAHMEN.fortschritt({ id: "do-stapel", name: "Stapel prüfen im Organizer", n: 3, gesamt: 5 }));
+    await page.waitForTimeout(200);
+    const zeilen = await page.locator("[data-hintergrund-vorgang='rahmen:do-stapel']").count();
+    await fr.evaluate(() => window.DO_RAHMEN.fortschritt({ id: "do-stapel", ende: true }));
+    await zeile.waitFor({ state: "detached", timeout: 5000 });
+    return soll(haken.ziel?.name === "Familienakte" && haken.ziel?.art === "akte" && haken.fortschritt === "function" && haken.ocr === "function" && haken.ordner === "function" && /2|40/.test(wert) && zeilen === 1, { haken, wert, zeilen });
+    const ordner = await fr.evaluate(async () => { const r = await window.DO_RAHMEN.ordnerWaehlen(); return r && { name: r.name, dateien: r.dateien.map((d) => `${d.pfad}:${d.datei instanceof File}`) }; });
+    soll(ordner?.name === "Scans-Probe" && ordner.dateien.length === 2 && ordner.dateien.every((d) => /:true$/.test(d)), ordner);
+    return `Ziel „${haken.ziel.name}“, Zeile n=2 von 5 → n=3 (eine Zeile) → Ende weg; Ordnerwahl der App: „${ordner.name}“ mit ${ordner.dateien.length} Dateien`;
+  });
+  await step("Rahmen-Haken: Texterkennung der Akte (Lesekern, Wahl Genau/Schnell der Akte) liest eine Leinwand aus dem Organizer", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const zeilen = await fr.evaluate(async () => {
+      const c = document.createElement("canvas"); c.width = 1200; c.height = 300; const x = c.getContext("2d");
+      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#000"; x.font = "56px sans-serif"; x.fillText("Kundennummer 4711 Musterstadt", 40, 160);
+      return (await window.DO_RAHMEN.ocr(c)).map((z) => z.text);
+    });
+    return soll(zeilen.some((t) => /Kundennummer/.test(t)), zeilen) && zeilen.join(" | ");
+  });
+  await step("Neue Speicher des Organizers (Dateien, Stapel lesen/Stand, Merker) heißen in der Akte „FamilienakteOrganizer-…“/„fa_…“", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    await fr.evaluate(async () => {
+      for (const n of ["DateiOrganizerDateien1", "DateiOrganizerStapelLesen1", "DateiOrganizerStapelStand1"]) await new Promise((ok) => { const r = indexedDB.open(n); r.onsuccess = () => { r.result.close(); ok(); }; r.onerror = ok; });
+      for (const k of ["do-ziel-v1", "do-stapel-wartet-v1", "do-stapel-stelle-v1"]) localStorage.setItem(k, "1");
+    });
+    const r = await page.evaluate(async () => ({ dbs: (await indexedDB.databases()).map((d) => d.name), ls: Object.keys(localStorage) }));
+    const db = ["DateiOrganizerDateien1", "DateiOrganizerStapelLesen1", "DateiOrganizerStapelStand1"];
+    const ls = ["do-ziel-v1", "do-stapel-wartet-v1", "do-stapel-stelle-v1"];
+    soll(db.every((n) => r.dbs.includes(`FamilienakteOrganizer-${n}`) && !r.dbs.includes(n)) && ls.every((k) => r.ls.includes(`fa_${k}`) && !r.ls.includes(k)), r);
+    return "3 Datenbanken und 3 Merker umbenannt";
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")) && "keine"; });
 
   // Gegenproben in eigenem Fenster
@@ -343,7 +382,8 @@ try {
     await p3.locator("[data-ablegen-knopf]").click(); await p3.locator('[data-ablegen="organizer"]').click();
     const f = p3.frameLocator("[data-organizer-rahmen]");
     await f.locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
-    return soll(await f.locator("[data-nativ-ordner]").count() === 0 && await f.locator("[data-pc-ordner]").count() === 1, "App-Ordnerweg ohne Capacitor") && "„Ordner am PC“ (Browser)";
+    const haken = await p3.frames().find((x) => /apps\/organizer\//.test(x.url())).evaluate(() => typeof window.DO_RAHMEN.ordnerWaehlen);
+    return soll(await f.locator("[data-nativ-ordner]").count() === 0 && await f.locator("[data-pc-ordner]").count() === 1 && haken === "undefined", { haken }) && "„Ordner am PC“ (Browser), kein Haken ordnerWaehlen";
   });
   const ctx4 = await browser.newContext(DESKTOP);
   const p4 = await ctx4.newPage(); p4.setDefaultTimeout(20000);
