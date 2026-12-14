@@ -101,6 +101,8 @@ try {
   // Meldungen mitschreiben, sobald sie erscheinen – außerhalb der Seite (das Prüfgerüst lädt nach dem Anlegen der Beispiele neu).
   const meldungen = [];
   await page.exposeFunction("__meldung", (t) => { if (!meldungen.includes(t)) meldungen.push(t); });
+  // Probe: was die Akte in den Organizer legt, im Rahmen mitschreiben (dieselben Datei-Objekte, die der Organizer bekommt).
+  await page.addInitScript(() => { const add = DataTransferItemList.prototype.add; DataTransferItemList.prototype.add = function (d, ...rest) { if (d instanceof File) (window.__gelegt = window.__gelegt || []).push(d); return add.call(this, d, ...rest); }; });
   await page.addInitScript(() => { addEventListener("DOMContentLoaded", () => new MutationObserver(() => { for (const t of document.querySelectorAll(".global-activity-text")) window.__meldung(t.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true })); });
   await step("PFLICHTPROBE: alte Parkliste kommt beim Start einmal sichtbar in den Eingang, mit Original-Foto", async () => {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
@@ -142,34 +144,24 @@ try {
   });
   // Klaus 10.12. (HS2): das Original-Foto geht mit – im Organizer nur das PDF, das Original hängt als Begleitdatei daran.
   const eingangOriginale = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction(["eingang", "eingang-dateien"]); const e = t.objectStore("eingang").getAll(), d = t.objectStore("eingang-dateien").getAll(); t.oncomplete = () => { r.result.close(); const orig = new Map(d.result.map((x) => [x.id, x.scan?.originals?.length || 0])); ok(e.result.filter((x) => /^Seite-\d/.test(x.file?.name || "")).map((x) => ({ id: x.id, name: x.file.name, status: x.status, originale: orig.get(x.id) || 0 }))); }; }; }));
-  const uebergeben = async () => {
-    const f = page.frameLocator("[data-organizer-rahmen]");
-    await f.locator('[data-nav="akte"]').click({ timeout: 20000 }).catch(async () => { throw new Error("nav: " + JSON.stringify(await page.evaluate(() => [...(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelectorAll("[data-nav]") || [])].map((n) => n.getAttribute("data-nav") + (n.offsetParent ? "" : "(unsichtbar)"))))); });
-    const k = f.locator("[data-uebergeben]");
-    await k.waitFor({ timeout: 20000 }).catch(async () => { throw new Error("kein Übergeben-Knopf: " + (await page.evaluate(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("main")?.innerText?.slice(0, 400)))); });
-    await page.waitForFunction(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-uebergeben]")?.disabled === false, null, { timeout: 60000 }).catch(async () => { throw new Error("Übergeben gesperrt: " + (await page.evaluate(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("main")?.innerText?.slice(0, 400)))); });
-    await k.click();
+  // E5/E6 (HS2 14.12.2026): aus dem Organizer geht nur von dir Bestätigtes in die Akte – direkt, nicht über den Eingang. Die Probe
+  // bestätigt die gerade hineingelegten Blätter im Index (wie „von dir“ im Organizer) und übergibt sie über DO_RAHMEN.
+  const bestaetigtUebergeben = async (namen) => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    return fr.evaluate((namen) => {
+      const dateien = (window.__gelegt || []).filter((f) => namen.some((n) => f.name.startsWith(n)));
+      const index = JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-12-14T08:00:00.000Z", app: "Datei-Organizer Pro", dateien: dateien.map((f) => ({ pfad: `Fotos/${f.name}`, name: f.name, groesse: f.size, pruefstand: "frei", gruende: {}, kategorie: "Sonstiges", schriftstueck: "Brief", sicherheit: { kategorie: "von dir" } })) });
+      return window.DO_RAHMEN.uebergeben({ ordner: "Hineingezogene Dateien", index, dateien: dateien.map((f) => ({ pfad: `Fotos/${f.name}`, datei: f })), fehlen: [] });
+    }, namen);
   };
-  await step("Organizer → übergeben → Eingang: das gerade PDF trägt sein Original-Foto als Begleitdatei (kein eigener Eintrag)", async () => {
-    await uebergeben();
-    let w = []; for (let i = 0; i < 60 && w.length < 2; i++) { w = await eingangOriginale(); if (w.length < 2) await page.waitForTimeout(500); }
-    soll(w.length === 2 && w.every((x) => x.originale === 1) && !w.some((x) => /\.png$/i.test(x.name)), w);
-    return w.map((x) => `${x.name}: ${x.originale} Original`).join(", ");
-  });
-  await step("Ablegen: PDF und Original-Foto liegen zusammen in der Akte", async () => {
-    await zuAkte(); await footer(page, "Eingang");
+  const inAkte = (muster) => page.evaluate(async (muster) => { const f = window.__vaultFixture, h = await f.browserVault(); return (await f.listLocalDocuments(h)).filter((d) => new RegExp(muster).test(d.originalName || "")).map((d) => ({ name: d.originalName, originale: d.scanOriginalCount || 0 })); }, muster);
+  await step("Organizer → bestätigt übergeben → direkt in die Akte: das gerade PDF trägt sein Original-Foto (kein eigener Eintrag, nichts im Eingang)", async () => {
+    const antwort = await bestaetigtUebergeben(["Seite-1", "Seite-2"]);
+    soll(antwort.ok && /2 Dateien werden in die Familienakte abgelegt/.test(antwort.text), antwort);
+    let d = []; for (let i = 0; i < 80 && d.length < 2; i++) { d = await inAkte("^Seite-[12]"); if (d.length < 2) await page.waitForTimeout(500); }
     const w = await eingangOriginale();
-    const docs = await page.evaluate(async (ids) => {
-      const f = window.__vaultFixture, h = await f.browserVault();
-      // derselbe Speicherweg wie „Ablegen“ im Eingang: saveLocalDocument mit den Scan-Originalen der Eingangsdatei
-      const r = indexedDB.open("FamilienakteStapel1"); const db = await new Promise((ok) => { r.onsuccess = () => ok(r.result); });
-      const dateien = await new Promise((ok) => { const t = db.transaction("eingang-dateien"); const q = t.objectStore("eingang-dateien").getAll(); t.oncomplete = () => ok(q.result); }); db.close();
-      const aus = [];
-      for (const id of ids) { const d = dateien.find((x) => x.id === id); const pdf = new File([d.file.blob || d.file], d.file.name || "Seite.pdf", { type: "application/pdf" }); const originals = (d.scan?.originals || []).map((o) => new File([o.blob], o.name, { type: o.typ })); const doc = await f.saveLocalDocument(h, pdf, { category: "Sonstiges", documentDate: null, notes: null, scanPageCount: originals.length || 1, scanOriginals: originals }); aus.push({ name: doc.originalName, originale: doc.scanOriginalCount || 0 }); }
-      return aus;
-    }, w.map((x) => x.id));
-    soll(docs.length === 2 && docs.every((d) => d.originale === 1), docs);
-    return docs.map((d) => `${d.name}: ${d.originale} Original in der Akte`).join(", ");
+    soll(d.length === 2 && d.every((x) => x.originale === 1) && !d.some((x) => /\.png$/i.test(x.name)) && !w.some((x) => /^Seite-[12]/.test(x.name) && x.status !== "Übernommen"), { d, w });
+    return d.map((x) => `${x.name}: ${x.originale} Original in der Akte`).join(", ");
   });
   await step("Gegenprobe ohne Begleitdatei: das Original fehlt (rot wie erwartet)", async () => {
     await zuAkte(); await footer(page, "Eingang");
@@ -178,13 +170,12 @@ try {
     await page.locator('[data-ablegen="foto"]').click();
     await page.locator('[data-ablegen-eingabe="stapel"]').setInputFiles([{ name: "Seite-3.png", mimeType: "image/png", buffer: Buffer.from(bild) }]);
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 120000 });
-    await page.waitForFunction(() => / 1 Dateien/.test(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-ablage]")?.textContent || ""), null, { timeout: 60000 }).catch(async () => { await page.screenshot({ path: "/tmp/claude-0/s/450037309119/scratchpad/gegenprobe.png" }); throw new Error("Organizer: " + (await page.evaluate(() => (document.querySelector("[data-organizer-rahmen]")?.contentDocument?.body?.innerText || "–").slice(0, 900)))); });
+    await page.waitForFunction(() => { const fr = document.querySelector("[data-organizer-rahmen]")?.contentWindow; return (fr?.__gelegt || []).some((f) => /^Seite-3/.test(f.name)); }, null, { timeout: 60000 });
     await page.evaluate(() => new Promise((ok) => { const r = indexedDB.deleteDatabase("FamilienakteOrganizerBegleit1"); r.onsuccess = r.onerror = r.onblocked = () => ok(); }));
-    await uebergeben();
-    let w = []; for (let i = 0; i < 60 && !w.some((x) => /^Seite-3/.test(x.name)); i++) { w = await eingangOriginale(); await page.waitForTimeout(500); }
-    const drei = w.find((x) => /^Seite-3/.test(x.name));
-    soll(drei && drei.originale === 0, w);
-    return `${drei.name}: ohne Begleitdatei 0 Originale`;
+    await bestaetigtUebergeben(["Seite-3"]);
+    let d = []; for (let i = 0; i < 80 && !d.length; i++) { d = await inAkte("^Seite-3"); if (!d.length) await page.waitForTimeout(500); }
+    soll(d.length === 1 && d[0].originale === 0, d);
+    return `${d[0].name}: ohne Begleitdatei 0 Originale`;
   });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource|Estimating resolution/.test(x)); return soll(!e.length, e.join(" | ")) && "keine"; });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }

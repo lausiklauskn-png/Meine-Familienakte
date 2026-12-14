@@ -1864,9 +1864,18 @@ input.af-feld, textarea.af-feld { width: auto; min-height: 0; resize: none; }
 .organizer-kopf .organizer-zurueck { flex: none; }
 .organizer-kopf .organizer-meldung ~ .organizer-glocke { margin-left: 0; }
 /* Die Akte unter dem Organizer ist weg (HS2: kein FA-Kopf, kein Menü, keine Suche, kein Pfad sichtbar) – nur ihre Fenster dürfen darüber. */
+.organizer-vollbild[hidden] { display: none; }
 html.organizer-offen #root { visibility: hidden; }
 html.organizer-offen #root .modal-backdrop { visibility: visible; z-index: 95; }
 @media (max-width: 520px) { .organizer-kopf h2 small { display: none; } }
+/* Annahme (14.12.2026): am Handy steht die Meldung der Übergabe in einer eigenen Zeile unter der Leiste, nie zusammengedrückt. */
+@media (max-width: 600px) {
+  .pro-verbund-kopf.organizer-kopf { flex-wrap: wrap; row-gap: 4px; }
+  .organizer-kopf h2 { flex: 1 1 auto; min-width: 0; }
+  .organizer-kopf .organizer-meldung { order: 9; flex: 1 1 55%; min-width: 0; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .organizer-kopf [data-organizer-neu-hinzufuegen] { order: 10; flex: none; }
+  .organizer-kopf .organizer-glocke { margin-left: 0; }
+}
 /* Stapel direkt übernehmen (2026-11-01): schlanke Liste, große Vorschau erst beim Antippen, „Einordnen“ rechts oben. */
 .fa-stapel { display: flex; flex-direction: column; gap: 12px; }
 .fa-stapel-leiste { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }

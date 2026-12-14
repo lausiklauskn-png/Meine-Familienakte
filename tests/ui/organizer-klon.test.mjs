@@ -3,8 +3,9 @@
 // Hauptfensters geliehen (Gegenprobe ohne: Browser-Auswahl), Ordner-„Zuletzt“ über ordnerMerken/ordnerOeffnen der Akte
 // (merken → wieder → vergessen; Gegenprobe ohne Adapter: kein „Zuletzt“), Übergabe in den Eingang mit Sortierung aus
 // Unterordnern, 300 Dateien. Ordnerzugriff gestellt, alle Dateien erfunden.
-import { statSync, readdirSync } from "node:fs";
+import { statSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { startApp, launchBrowser, DESKTOP, ready, step, summary, collectErrors, fail } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
@@ -167,49 +168,127 @@ try {
     soll(auf.includes("merken:t1") && !auf.some((a) => /freigabe|release/i.test(a)), auf);
     return auf.join(" → ");
   });
-  await step("Übergabe: Dateien aus Unterordnern in den Eingang, Bestätigtes wird abgelegt, Antwort an den Organizer", async () => {
+  // E5/E6/R5 und P0 (HS2/Klaus 14.12.2026, Gerätetest 2.28.118): nur Bestätigtes geht in die Akte – als eigene Kopie der Akte gelesen,
+  // bevor „angenommen“ gesagt wird; Unbestätigtes bleibt im Organizer; jede Datei bekommt ihre Antwort. Eine Datei, die sich nicht
+  // mehr lesen lässt (am Tablet: an die Dateiauswahl gebunden; hier: nach der Auswahl von der Platte gelöscht), wird beim Namen genannt.
+  const eingangLesen = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction("eingang"); const q = t.objectStore("eingang").getAll(); t.oncomplete = () => { r.result.close(); ok(q.result.map((x) => ({ name: x.file?.name, status: x.status, doc: x.savedDocumentId || "" }))); }; }; r.onerror = () => ok([]); }));
+  const tmp = mkdtempSync(join(tmpdir(), "fa-organizer-"));
+  await step("Übergabe: Bestätigtes direkt in die Akte (eigene Kopie), Unbestätigtes bleibt im Organizer, Unlesbares beim Namen – Antwort je Datei", async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const weg = join(tmp, "Kaputt Probe.txt"); writeFileSync(weg, "Erfundener Brief, der gleich von der Platte verschwindet.");
+    await fr.evaluate(() => { const i = document.createElement("input"); i.type = "file"; i.id = "probe-eingabe"; i.style.cssText = "position:fixed;left:0;top:0;opacity:.01"; document.body.appendChild(i); window.__briefe = []; addEventListener("message", (e) => { if (e.data?.typ === "fa-organizer-brief") window.__briefe.push(e.data); }); });
+    await fr.locator("#probe-eingabe").setInputFiles(weg);
+    rmSync(weg);
     const antwort = await fr.evaluate(async () => {
       const a = new File(["Erfundene Police der Beispielversicherung, Vertrag 12."], "Police Probe.txt", { type: "text/plain" });
       const b = new File(["Erfundener Zettel ohne Zuordnung."], "Zettel Probe.txt", { type: "text/plain" });
+      const k = document.getElementById("probe-eingabe").files[0];
       const e = (pfad, f, mehr) => ({ pfad, name: f.name, groesse: f.size, pruefstand: "frei", sicherheit: {}, gruende: {}, ...mehr });
       const index = JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-12-10T08:00:00.000Z", app: "Datei-Organizer Pro", dateien: [
         e("Versicherung/Police Probe.txt", a, { kategorie: "Versicherungen", schriftstueck: "Police", sicherheit: { kategorie: "von dir" } }),
-        e("Rest/Zettel Probe.txt", b, { kategorie: "Versicherungen", sicherheit: { kategorie: "bitte prüfen" } })] });
-      return window.DO_RAHMEN.uebergeben({ ordner: "Scans-Probe", index, dateien: [{ pfad: "Versicherung/Police Probe.txt", datei: a }, { pfad: "Rest/Zettel Probe.txt", datei: b }], fehlen: [] });
+        e("Rest/Zettel Probe.txt", b, { kategorie: "Versicherungen", sicherheit: { kategorie: "bitte prüfen" } }),
+        e("Rest/Kaputt Probe.txt", k, { kategorie: "Versicherungen", schriftstueck: "Police", sicherheit: { kategorie: "von dir" } })] });
+      return window.DO_RAHMEN.uebergeben({ ordner: "Scans-Probe", index, dateien: [{ pfad: "Versicherung/Police Probe.txt", datei: a }, { pfad: "Rest/Zettel Probe.txt", datei: b }, { pfad: "Rest/Kaputt Probe.txt", datei: k }], fehlen: [] });
     });
-    soll(antwort.ok && /2 Dateien sind im Eingang/.test(antwort.text), antwort);
-    const lies = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction("eingang"); const q = t.objectStore("eingang").getAll(); t.oncomplete = () => { r.result.close(); ok(q.result.map((x) => ({ name: x.file?.name, status: x.status, v: x.uebergabeVorschlag?.lebensbereich || null }))); }; }; }));
+    const stand = Object.fromEntries((antwort.je || []).map((x) => [x.name, x.stand]));
+    soll(antwort.ok && /1 Datei wird in die Familienakte abgelegt/.test(antwort.text) && /1 Datei bleibt hier: noch nicht von dir bestätigt/.test(antwort.text) && /Nicht lesbar: „Kaputt Probe\.txt“/.test(antwort.text)
+      && stand["Police Probe.txt"] === "angenommen" && stand["Zettel Probe.txt"] === "unbestaetigt" && stand["Kaputt Probe.txt"] === "fehlt", antwort);
     let w = [];
-    for (let i = 0; i < 80; i++) { w = await lies(); if (w.find((x) => x.name === "Police Probe.txt")?.status === "Übernommen") break; await page.waitForTimeout(500); }
-    const p = w.find((x) => x.name === "Police Probe.txt"), z = w.find((x) => x.name === "Zettel Probe.txt");
-    soll(p?.status === "Übernommen" && z && z.status !== "Übernommen" && !w.some((x) => /organizer-index/.test(x.name || "")), w);
-    return `${antwort.text} | Police: ${p.status}, Zettel: ${z.status}`;
+    for (let i = 0; i < 80; i++) { w = await eingangLesen(); if (w.find((x) => x.name === "Police Probe.txt")?.status === "Übernommen") break; await page.waitForTimeout(500); }
+    const p0 = w.find((x) => x.name === "Police Probe.txt");
+    // kein Abfluss in den Eingang: weder das Unbestätigte noch das Unlesbare noch der Index stehen dort
+    soll(p0?.status === "Übernommen" && !w.some((x) => /Zettel|Kaputt|organizer-index/.test(x.name || "")), { w, briefe: await fr.evaluate(() => window.__briefe), meldung: await page.locator("[data-organizer-meldung]").innerText().catch(() => "") });
+    let briefe = []; for (let i = 0; i < 40 && !briefe.some((x) => x.stand === "abgelegt"); i++) { briefe = await fr.evaluate(() => window.__briefe); await page.waitForTimeout(250); }
+    soll(briefe.some((x) => x.pfad === "Versicherung/Police Probe.txt" && x.stand === "abgelegt"), briefe);
+    // in der Akte lesbar: die abgelegte Unterlage trägt den vollen Inhalt (eigene Kopie, nicht der Verweis des Rahmens)
+    const inhalt = await page.evaluate(async (id) => { const f = window.__vaultFixture, h = await f.browserVault(); const d = (await f.listLocalDocuments(h)).find((x) => x.id === id); const datei = d && await f.dokumentDateiOderNull(h, d); return datei ? await datei.text() : ""; }, p0.doc);
+    soll(/Erfundene Police der Beispielversicherung/.test(inhalt), inhalt || "Unterlage nicht lesbar");
+    const leiste = await page.locator("[data-organizer-meldung]").innerText();
+    soll(/1 von 1 in der Familienakte abgelegt/.test(leiste) && await page.locator("[data-organizer-neu-hinzufuegen]").isVisible(), leiste);
+    for (const [w, h] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); await page.screenshot({ path: `docs/vorschau/organizer-in-akte/annahme-${w}.png` }); }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    return `${antwort.text} | Leiste: ${leiste}`;
   });
-  await step("Zustand bleibt: „‹ Akte“ → Startseite → Organizer wieder öffnen, derselbe Ordner mit denselben Dateien", async () => {
-    const f = page.frameLocator("[data-organizer-rahmen]");
-    await f.locator('[data-nav="ordner"]').click();
-    const vorher = (await f.locator("[data-ablage]").innerText()).replace(/\s+/g, " ");
+  await step("R5: dieselbe Datei noch einmal → keine zweite Unterlage in der Akte, Antwort an die Zeile, nichts bleibt im Eingang hängen", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    await fr.evaluate(() => { window.__briefe = []; });
+    const antwort = await fr.evaluate(async () => {
+      const a = new File(["Erfundene Police der Beispielversicherung, Vertrag 12."], "Police Probe.txt", { type: "text/plain" });
+      const index = JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-12-10T08:00:00.000Z", app: "Datei-Organizer Pro", dateien: [
+        { pfad: "Versicherung/Police Probe.txt", name: a.name, groesse: a.size, pruefstand: "frei", gruende: {}, kategorie: "Versicherungen", schriftstueck: "Police", sicherheit: { kategorie: "von dir" } }] });
+      return window.DO_RAHMEN.uebergeben({ ordner: "Scans-Probe", index, dateien: [{ pfad: "Versicherung/Police Probe.txt", datei: a }], fehlen: [] });
+    });
+    let briefe = []; for (let i = 0; i < 80 && !briefe.some((x) => x.stand === "abgelegt" || x.stand === "fehler"); i++) { briefe = await fr.evaluate(() => window.__briefe); await page.waitForTimeout(500); }
+    const w = await eingangLesen();
+    const wartet = w.filter((x) => x.name === "Police Probe.txt" && x.status !== "Übernommen");
+    const inAkte = await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(); return (await f.listLocalDocuments(h)).filter((d) => d.stand !== "aussortiert" && /Police Probe/.test(`${d.fileName || ""} ${d.title || ""} ${d.titel || ""} ${d.name || ""}`)).length; });
+    const b = briefe.find((x) => x.stand === "abgelegt" || x.stand === "fehler");
+    soll(b && !wartet.length && inAkte === 1 && !/✎/.test(b.text), { antwort: antwort.text, briefe, wartet, inAkte });
+    return `Zeile erfährt: ${b.stand} – ${b.text.slice(0, 100)} · in der Akte ${inAkte}×`;
+  });
+  // P0 (Klaus am Tablet, 2.28.118): einzeln hineingelegte Dateien hält der Organizer im Arbeitsspeicher – der Rahmen darf bei „‹ Akte“
+  // nicht neu geladen werden. Geprüft am Rahmen selbst (dieselbe Seite, Marke bleibt) und daran, dass die Dateien danach noch lesbar sind.
+  const ablageZahl = () => page.evaluate(() => Number((/(\d+) Dateien/.exec(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-ablage]")?.textContent || "") || [])[1] || 0));
+  // legt zwei einzelne Dateien dazu; gibt die Zahl davor zurück
+  const einzelnHinein = async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    await fr.locator('[data-nav="ordner"]').click(); await fr.locator("[data-ablage]").waitFor();
+    const vorher = await ablageZahl(), nr = Date.now();
+    await fr.evaluate((nr) => { const dt = new DataTransfer(); dt.items.add(new File([`Erfundener Einzelbrief A der Musterkasse ${nr}.`], `Einzel A ${nr}.txt`, { type: "text/plain" })); dt.items.add(new File([`Erfundener Einzelbrief B der Beispielbank ${nr}.`], `Einzel B ${nr}.txt`, { type: "text/plain" })); document.querySelector("[data-ablage]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt })); window.__marke = "bleibt"; }, nr);
+    await page.waitForFunction((soll) => Number((/(\d+) Dateien/.exec(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-ablage]")?.textContent || "") || [])[1] || 0) === soll, vorher + 2, { timeout: 30000 }).catch(async () => { throw new Error(`Ablage zeigt ${await ablageZahl()} statt ${vorher + 2}`); });
+    return vorher;
+  };
+  const uebergebenImOrganizer = async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    await fr.evaluate(() => { window.__antwort = null; addEventListener("message", (e) => { if (e.data?.typ === "fa-organizer-angenommen") window.__antwort = e.data; }); });
+    await fr.locator('[data-nav="akte"]').click();
+    await page.waitForFunction(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-uebergeben]")?.disabled === false, null, { timeout: 60000 });
+    await fr.locator("[data-uebergeben]").click();
+    let a = null; for (let i = 0; i < 120 && !a; i++) { a = await fr.evaluate(() => window.__antwort); if (!a) await page.waitForTimeout(250); }
+    return a;
+  };
+  await step("P0: einzelne Dateien hineinlegen → „‹ Akte“ → zurück: derselbe Rahmen (nicht neu geladen), Dateien da und lesbar", async () => {
+    const vorher = await einzelnHinein();
     await page.locator("[data-organizer-zurueck]").click();
     await page.locator(".ak-reihe").first().waitFor({ timeout: 10000 });
+    const versteckt = await page.evaluate(() => { const h = document.querySelector("[data-organizer-halter]"); return !!h && h.hidden && !h.hasAttribute("data-organizer-seite") && !document.documentElement.classList.contains("organizer-offen") && !document.getElementById("root").hasAttribute("inert"); });
     await page.locator('[data-kl-knopf="organizer"]').click();
     await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 });
-    const ab = page.frameLocator("[data-organizer-rahmen]").locator("[data-ablage]");
-    await ab.waitFor({ timeout: 60000 });
-    let nachher = ""; for (let i = 0; i < 40; i++) { nachher = (await ab.innerText()).replace(/\s+/g, " "); if (nachher === vorher) break; await page.waitForTimeout(250); }
-    return soll(/\d+ Dateien/.test(vorher) && nachher === vorher, { vorher, nachher }) && `vorher und nachher: ${vorher.slice(0, 80)}`;
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const marke = await fr.evaluate(() => window.__marke || "");
+    const text = (await fr.locator("[data-ablage]").innerText()).replace(/\s+/g, " ");
+    const antwort = await uebergebenImOrganizer();
+    // unbestätigt → bleiben im Organizer; entscheidend hier: keine Datei „fehlt“ (alle ließen sich vollständig lesen)
+    const fehlt = (antwort?.je || []).filter((x) => x.stand === "fehlt").length;
+    const je = antwort?.je || [];
+    const zahlNachZurueck = Number((/(\d+) Dateien/.exec(text) || [])[1] || 0);
+    soll(versteckt && marke === "bleibt" && zahlNachZurueck === vorher + 2 && je.length === vorher + 2 && fehlt === 0 && !/Nicht lesbar|fehlte/.test(antwort.text), { versteckt, marke, vorher, zahlNachZurueck, je: je.map((x) => `${x.name}:${x.stand}`), text: antwort?.text });
+    return `Rahmen derselbe, „${text.slice(0, 70)}“, Antwort: ${antwort.text}`;
   });
-  await step("300 Dateien auf einmal: alle im Eingang", async () => {
+  await step("Gegenprobe alter Stand (Rahmen wird beim Zurückkommen neu geladen): die einzeln hineingelegten Dateien sind weg", async () => {
+    const vorher = await einzelnHinein();
+    await page.evaluate(() => { document.querySelector("[data-organizer-rahmen]").contentWindow.location.reload(); });
+    await page.waitForFunction(() => { const w = document.querySelector("[data-organizer-rahmen]")?.contentWindow; return w && w.document.readyState === "complete" && !w.__marke && !!w.document.querySelector(".main-navigation [data-nav]"); }, null, { timeout: 60000 });
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    await fr.locator('[data-nav="ordner"]').click(); await page.waitForTimeout(2500);
+    const nachher = await ablageZahl();
+    const antwort = nachher ? await uebergebenImOrganizer() : null;
+    const lesbar = !!antwort && (antwort.je || []).length === vorher + 2 && !(antwort.je || []).some((x) => x.stand === "fehlt") && !/fehlte|Nicht lesbar/.test(antwort.text);
+    // rot wie erwartet: nach dem Neuladen hält der Organizer die einzelnen Dateien nicht mehr lesbar im Speicher
+    soll(!lesbar, { vorher, nachher, antwort });
+    return `nach Neuladen: ${nachher} statt ${vorher + 2} Dateien${antwort ? ` · ${antwort.text.slice(0, 110)}` : ""} – rot wie erwartet`;
+  });
+  await step("300 Dateien auf einmal, unbestätigt: alle bleiben im Organizer, keine im Eingang (E6), Antwort je Datei", async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
     const t0 = Date.now();
     const antwort = await fr.evaluate(async () => {
       const dateien = Array.from({ length: 300 }, (_, i) => ({ pfad: `Stapel/Blatt ${String(i + 1).padStart(3, "0")}.txt`, datei: new File([`Erfundenes Blatt Nummer ${i + 1} ohne Inhalt von Belang.`], `Blatt ${String(i + 1).padStart(3, "0")}.txt`, { type: "text/plain" }) }));
       return window.DO_RAHMEN.uebergeben({ ordner: "Masse", index: JSON.stringify({ format: "datei-organizer-index", fassung: 1, dateien: [] }), dateien, fehlen: [] });
     });
-    soll(antwort.ok && /300 Dateien/.test(antwort.text), antwort);
-    const n = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction("eingang"); const q = t.objectStore("eingang").getAll(); t.oncomplete = () => { r.result.close(); ok(q.result.filter((x) => /^Blatt \d{3}\.txt$/.test(x.file?.name || "")).length); }; }; }));
-    soll(n === 300, n);
-    return `300 von 300 im Eingang (${Date.now() - t0} ms bis zur Antwort)`;
+    soll(!antwort.ok && /300 Dateien bleiben hier/.test(antwort.text) && (antwort.je || []).length === 300 && antwort.je.every((x) => x.stand === "unbestaetigt"), { ok: antwort.ok, text: antwort.text, je: (antwort.je || []).length });
+    const n = (await eingangLesen()).filter((x) => /^Blatt \d{3}\.txt$/.test(x.name || "")).length;
+    soll(n === 0, n);
+    return `300 gelesen und geprüft in ${Date.now() - t0} ms, 0 im Eingang`;
   });
   await step("Paketgröße des Klons", async () => {
     const summe = (d) => readdirSync(d, { withFileTypes: true }).reduce((s, e) => s + (e.isDirectory() ? summe(join(d, e.name)) : statSync(join(d, e.name)).size), 0);

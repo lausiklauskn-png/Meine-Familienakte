@@ -110,7 +110,16 @@
       if (e.origin !== location.origin || e.source !== W.parent) return;
       var d = e.data || {}, p = offen.get(d.id);
       if (d.typ !== "fa-organizer-angenommen" || !p) return;
-      offen.delete(d.id); clearTimeout(p.timer); p.fertig({ ok: d.ok === true, text: typeof d.text === "string" ? d.text : undefined });
+      offen.delete(d.id); clearTimeout(p.timer); p.fertig({ ok: d.ok === true, text: typeof d.text === "string" ? d.text : undefined,
+        // R5 (14.12.2026): Antwort je Datei { pfad, name, stand, text } – stand: angenommen · unbestaetigt · fehlt · fehler; später je Datei
+        // noch „fa-organizer-brief“ (abgelegt · fehler), das reicht die Brücke als Ereignis „do-rahmen-brief“ weiter.
+        je: Array.isArray(d.je) ? d.je : [] });
+    });
+    W.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || e.source !== W.parent) return;
+      var d = e.data || {};
+      if (d.typ !== "fa-organizer-brief") return;
+      try { W.dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { uebergabe: d.id, pfad: d.pfad, name: d.name, stand: d.stand, text: d.text } })); } catch { /* alter Browser: die Leiste der Akte zeigt es */ }
     });
     W.DO_RAHMEN = {
       name: "Familienakte",
@@ -143,6 +152,8 @@
     W.addEventListener("message", function (e) {
       if (e.origin !== location.origin || e.source !== W.parent) return;
       var d = e.data || {};
+      // „Neu hinzufügen“ aus der Leiste der Akte (eine Datei war bei der Übergabe nicht lesbar): zur Ablagefläche springen.
+      if (d.typ === "fa-organizer-zeigen" && d.ziel === "ordner") { var nv = document.querySelector('[data-nav="ordner"]'); if (nv) nv.click(); setTimeout(function () { var fl = document.querySelector("[data-ablage]"); if (fl && fl.scrollIntoView) fl.scrollIntoView({ block: "center" }); }, 150); return; }
       if (d.typ !== "fa-organizer-dateien" || !Array.isArray(d.dateien)) return;
       var dateien = d.dateien.filter(function (f) { return f instanceof W.File; });
       if (dateien.length) hineinlegen(dateien, d.id, 0);
