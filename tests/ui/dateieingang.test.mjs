@@ -92,7 +92,7 @@ try {
     check(info.kind.startsWith(kind), `Dateityp erkannt: ${name}`, info.kind);
     check(info.kind.includes(area), `Lebensbereich vorgeschlagen: ${name} → ${area}`, info.kind);
   }
-  check(kinds["Programm_nicht_erlaubt.exe"].status === "Prüfung erforderlich", "Nicht erlaubter Typ (.exe) bleibt bei „Prüfung erforderlich“, wird nicht abgewiesen", kinds["Programm_nicht_erlaubt.exe"].status);
+  check(kinds["Programm_nicht_erlaubt.exe"].status === "Prüfen?", "Nicht erlaubter Typ (.exe) bleibt bei „Prüfen?“ (Prüfung erforderlich), wird nicht abgewiesen", kinds["Programm_nicht_erlaubt.exe"].status);
   check(kinds["Mail_Garantiefall_mit_PDF.eml"].text.includes("1 Anlage") && kinds["Mail_Garantiefall_mit_PDF.eml"].text.includes("Frist"), "EML: Absender, Anlagenzahl und mögliche Frist erkannt", kinds["Mail_Garantiefall_mit_PDF.eml"].text.slice(0, 200));
   // Seit 2.28.39 (Prüfbericht M7) liest die Warteschlange die PDF-Textebene wie der Prüfdialog.
   check(kinds["Nebenkostenabrechnung_2025_Arenberg-Hof.pdf"].text.includes("Inhalt wurde für den Zuordnungsvorschlag gelesen"), "PDF-Textebene wird schon in der Warteschlange gelesen (wie im Prüfdialog)", kinds["Nebenkostenabrechnung_2025_Arenberg-Hof.pdf"].text.slice(0, 160));
