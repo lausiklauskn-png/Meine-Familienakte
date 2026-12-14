@@ -1,0 +1,19 @@
+{
+  "version": "2.28.118",
+  "source": "443f46e",
+  "recordedUtc": "2026-12-14T10:30:00Z",
+  "freigabe": "Klaus 10.12.2026 über die Hauptsitzung HS2: eine APK heute, Sammel-PR 2.28.118 (#369); veröffentlicht von HS2 (Android, Windows) in der Nacht zum 11.12., Nachweis eingetragen von der Bausitzung FA-Kleinblöcke am 14.12. Kein Tag v2.28.118 (Marktplatz/PWA) vorhanden. 2.28.116 und 2.28.117 wurden nie veröffentlicht (keine Tags) und sind in 2.28.118 aufgegangen.",
+  "inhalt": "Sammel-PR #369: Kleinblöcke #354 (B1 Auto/Motorrad), #355 (B2 Scanner, Fenster „Für die Steuer“), #357 (B7 ein Fortschrittsbalken je Vorgang), #358 (B11 Pro-Tresor-Unterordner je Bereich), #360 (B12 Knopfmaß), #366 (B8 Bibliothek und Eingangskarte kompakt, Regel „Handy kompakt“, AktionsLeiste), #367 (Lernbericht); #353 (Maske Namensstellen); #356/#359/#362 (Stapel-Paket P1–P3); #363 (B3 Datei-Organizer in der Akte), #364 (B5 Eingang-Kacheln, Organizer im Vollbild), #365 (B10 mehrere mit KI bearbeiten), #368 (B13 Kopf). Grundlegend (Fähnchen „Neu“).",
+  "releases": [
+    { "tag": "android-v2.28.118", "run": 48707626744, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release als prerelease; Schritte „Release anlegen“, „Update-Datei bauen, unterschreiben, gegen den Schlüssel der App prüfen“ und „Auf family-projekt.de hochladen und von außen prüfen“ erfolgreich." },
+    { "tag": "windows-v2.28.118", "run": 48714003458, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Jobs release und server erfolgreich („Auf family-projekt.de hochladen und von außen prüfen“)." }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.118.apk", "bytes": 123218107, "sha256": "4f8f83fa2bee65c4566d7d99c4f2de28a237eeaa41a11a051fb1c89e08f27cd2", "quelle": "SHA256SUMS des Release = GitHub-Digest des Release-Assets; auf family-projekt.de im Lauf von außen geprüft" },
+    { "name": "Familienakte-Einzeldatei-2.28.118.html", "bytes": 6364641, "sha256": "4559dc54bc3f336d84beb23170da3d8f8ba14054534de1d8e7ccb6117a3636d6", "quelle": "SHA256SUMS des Release = GitHub-Digest des Release-Assets" },
+    { "name": "Familienakte-Windows-2.28.118-x64-setup.exe", "bytes": 114152389, "sha256": "035c96af9e0c50aa51db5e16fc3953d53a43f6089e4f67ba20712e9804730af2", "quelle": "SHA256SUMS des Release = GitHub-Digest des Release-Assets; Server-Job „Auf family-projekt.de hochladen und von außen prüfen“ OK" },
+    { "name": "latest.json (windows)", "bytes": 568, "sha256": "591b037ac9d5fc7cc826db56a294e4ec58e127df3c403589b77810c5565cc372", "quelle": "Release-Asset (GitHub-Digest)" }
+  ],
+  "ci": "#369 auf 7a71e45: pruefung, windows, android, abgleich, transport, webview, Produktproben 31 und 35 grün; main 443f46e: pruefung, android, windows, abgleich grün.",
+  "geraet": "von Klaus am Tablet und Handy benutzt (Gerätetest → Aufträge für 2.28.119); die Downloads selbst wurden in dieser Sitzung nicht heruntergeladen, die Prüfsummen stammen aus SHA256SUMS und den GitHub-Digests"
+}
