@@ -20,6 +20,7 @@ const capStellen = (mitMerken) => {
     ordnerWaehlen: async () => { aufrufe.push("waehlen"); return { token: "t1", name: "Scans-Probe" }; },
     ordnerListe: async () => ({ eintraege: Object.entries(dateien).map(([name, t]) => ({ name, art: "datei", groesse: new TextEncoder().encode(t).length, geaendert: 1765000000000 })) }),
     dateiLesen: async ({ pfad, offset, laenge }) => ({ data: b64(dateien[pfad].slice(offset, offset + laenge)) }),
+    dateiInfo: async ({ pfad }) => { if (!(pfad in dateien)) throw Object.assign(new Error("nicht gefunden"), { code: "NotFoundError" }); return { art: "datei", groesse: new TextEncoder().encode(dateien[pfad]).length, geaendert: 1765000000000 }; },
     dateiBeginn: async () => ({ id: "x" }), dateiAnhaengen: async () => ({ size: 0 }), dateiFertig: async () => ({ size: 0, sha256: "" }),
   };
   if (mitMerken) {
@@ -326,7 +327,7 @@ try {
     const zeilen = await page.locator("[data-hintergrund-vorgang='rahmen:do-stapel']").count();
     await fr.evaluate(() => window.DO_RAHMEN.fortschritt({ id: "do-stapel", ende: true }));
     await zeile.waitFor({ state: "detached", timeout: 5000 });
-    return soll(haken.ziel?.name === "Familienakte" && haken.ziel?.art === "akte" && haken.fortschritt === "function" && haken.ocr === "function" && haken.ordner === "function" && /2|40/.test(wert) && zeilen === 1, { haken, wert, zeilen });
+    soll(haken.ziel?.name === "Familienakte" && haken.ziel?.art === "akte" && haken.fortschritt === "function" && haken.ocr === "function" && haken.ordner === "function" && /2|40/.test(wert) && zeilen === 1, { haken, wert, zeilen });
     const ordner = await fr.evaluate(async () => { const r = await window.DO_RAHMEN.ordnerWaehlen(); return r && { name: r.name, dateien: r.dateien.map((d) => `${d.pfad}:${d.datei instanceof File}`) }; });
     soll(ordner?.name === "Scans-Probe" && ordner.dateien.length === 2 && ordner.dateien.every((d) => /:true$/.test(d)), ordner);
     return `Ziel „${haken.ziel.name}“, Zeile n=2 von 5 → n=3 (eine Zeile) → Ende weg; Ordnerwahl der App: „${ordner.name}“ mit ${ordner.dateien.length} Dateien`;

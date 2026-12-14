@@ -5,7 +5,7 @@ try {
   for (const [w, h] of [[360, 740], [1280, 800]]) {
     const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: "de-DE", serviceWorkers: "block" });
     await context.addInitScript(windowStub);
-    await context.addInitScript(() => { try { localStorage.setItem("probe-werkstand", "1"); } catch {} });
+    await context.addInitScript(() => { try { localStorage.setItem("probe-werkstand", "1"); } catch { /* ohne Speicher: Probe läuft trotzdem */ } });
     const page = await context.newPage(); page.setDefaultTimeout(25000);
     await page.goto(app.base + "?demo=1", { waitUntil: "networkidle" }); await ready(page);
     const scan = async (n) => { await page.waitForTimeout(400); const r = await page.evaluate(() => { const o = []; for (const e of document.querySelectorAll("button, a.button, .badge, .chip, [role=status], [data-stand], .einr-k, span, small, strong, p, li")) { if (!e.offsetParent) continue; const eigen = [...e.childNodes].filter((x) => x.nodeType === 3).map((x) => x.nodeValue).join(""); const svg = e.matches("button, a") && e.querySelector("svg[class*=check]"); if (!/[✓✔☑]/.test(eigen) && !svg) continue; const c = getComputedStyle(e); o.push(`${e.tagName.toLowerCase()}.${String(e.className).trim().split(/\s+/).slice(0, 2).join(".")} „${(e.getAttribute("aria-label") || e.textContent).trim().replace(/\s+/g, " ").slice(0, 40)}“ ${svg ? "[svg " + svg.getAttribute("class").replace("lucide ", "") + "]" : ""} farbe=${c.color} ${e.disabled ? "disabled" : ""} ${e.getAttribute("aria-pressed") || ""}`); } return o; }); const m = new Map(); for (const x of r) m.set(x, (m.get(x) || 0) + 1); console.log(`== ${n}@${w}`); for (const [k, v] of m) console.log(`  ${v}× ${k}`.slice(0, 230)); };

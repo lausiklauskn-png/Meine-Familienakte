@@ -157,7 +157,13 @@
     if (akte() && typeof akte().ocr === "function") W.DO_RAHMEN.ocr = function (c) { return akte().ocr(c); };
     // Lernbericht: Zählwerte des Organizers (ganzer Stand, nur feste Schlüssel) – die Akte nimmt nur den Zuwachs (lernFremdZaehlen)
     if (akte() && typeof akte().lernen === "function") W.DO_RAHMEN.lernen = function (werte) { try { akte().lernen(werte); } catch { /* Lernbericht ist Beiwerk */ } };
-    try { if (akte() && akte().nativ()) W.DO_RAHMEN.ordnerWaehlen = function () { return akte().ordnerWaehlen(); }; } catch { /* Browser: eigene Ordnerwahl des Organizers */ }
+    // Dateien aus dem Fenster der Akte sind im Rahmen keine „File“ (anderes Fenster) – als Dateien des Rahmens weitergeben.
+    var hier = function (f) { return f instanceof W.File ? f : new W.File([f], f.name, { type: f.type, lastModified: f.lastModified }); };
+    try {
+      if (akte() && akte().nativ()) W.DO_RAHMEN.ordnerWaehlen = function () {
+        return akte().ordnerWaehlen().then(function (r) { return r && { name: r.name, dateien: r.dateien.map(function (d) { return { pfad: d.pfad, datei: hier(d.datei) }; }) }; });
+      };
+    } catch { /* Browser: eigene Ordnerwahl des Organizers */ }
     // 6. Dateien aus der Akte (B5: gerade gezogene Blätter aus „Mehrere Seiten“) – als wären sie auf die Fläche gezogen worden.
     //    Der Organizer fügt sie zu dem dazu, was schon da ist (gleicher Inhalt = doppelt). Wartet, bis die Fläche da ist.
     var hineinlegen = function (dateien, id, versuch) {
