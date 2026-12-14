@@ -122,6 +122,8 @@ import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-te
 import { erinnerungZuEintragOeffnen, NotizFensterHost, NotizKnopf } from "./notiz-knopf";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
 import { AblegenKnopf, ABLEGEN_OEFFNEN } from "./ablegen-knopf";
+import { ordnerHolen, ordnerNativDa } from "./ordner-quelle";
+import { eingabeLesen } from "../stapel-werkzeug/ordner-waehlen";
 import { stapelZuschneiden, parklisteUebernehmen, begleitAnhaengen } from "./stapel-organizer";
 import { akteKi } from "./akte-ki";
 import type { KiStueck, KiUebernahme } from "./ki-mehrere";
@@ -5658,7 +5660,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
 }) {
   const reportActivity = useActivity();
   const initialPlan = initialFile ? buildDocumentIntakePlan({ file: initialFile, source, documents: knownDocuments, records }) : null;
-  const inputRef = useRef<HTMLInputElement>(null); const ordnerWaehlen = () => { if (!onMehrere) return; const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.setAttribute("webkitdirectory", ""); i.onchange = () => { const f = [...(i.files || [])]; if (f.length) onMehrere(f, "ordner"); }; i.click(); }; const [file, setFile] = useState<File | null>(initialFile);
+  const inputRef = useRef<HTMLInputElement>(null); const ordnerWaehlen = () => { if (!onMehrere) return; if (ordnerNativDa()) { void ordnerHolen("Ganzen Ordner wählen – alle Dateien darin (auch in Unterordnern)").then((r) => { const f = r.dateien.map((d) => d.datei).filter((x) => x.size > 0); if (f.length) onMehrere(f, "ordner"); }, () => undefined); return; } const i = document.createElement("input"); i.type = "file"; i.multiple = true; i.setAttribute("webkitdirectory", ""); i.onchange = () => { const f = eingabeLesen(i.files || []).dateien.map((d) => d.datei).filter((x) => x.size > 0); if (f.length) onMehrere(f, "ordner"); }; i.click(); }; const [file, setFile] = useState<File | null>(initialFile);
   const [textHint, setTextHint] = useState("");
   const [textLesen, setTextLesen] = useState(false);
   // Klaus 2026-11-01 (Antwort 4): „Brief von …, Datum“ als Titel-Vorschlag — aus dem gelesenen Text mit briefkopf.js (Workflow PDF)

@@ -3,6 +3,7 @@
  *  Modus „akte“: 3 Einordnen (je Brief Bereich, Titel, Datum, Absender, Termine mit Textstelle; „Stimmt“) · 4 Ablegen.
  *  Modus „organizer“: nach dem Trennen gehen die Teile an die App, fertig (kein Einordnen, keine KI; „Weiter ohne Trennen“).
  *  Ohne App-Namen und ohne eigenen Speicher: alles Anwendungsbezogene kommt über den Anschluss (./anschluss.ts). */
+import { eingabeLesen } from "./ordner-waehlen";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, GripVertical, Layers, Plus, Printer, RefreshCw, Scissors, Share2, Trash2, Undo2, X } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
@@ -566,7 +567,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {bereitBriefe !== null && <div className="stapel-bereit" role="status" data-stapel-bereit><strong>✓ {bereitBriefe} {bereitBriefe === 1 ? "Brief" : "Briefe"} bereit</strong>
           <button type="button" className="button primary" onClick={jetztPruefen} data-stapel-jetzt-pruefen>Jetzt prüfen</button></div>}
         <input ref={dateiRef} className="sr-only" type="file" accept="application/pdf,.pdf" multiple data-stapel-datei onChange={(e) => { const f = Array.from(e.target.files || []); e.currentTarget.value = ""; dazu(f); }}/>
-        <input ref={ordnerRef} className="sr-only" type="file" multiple data-stapel-ordner {...{ webkitdirectory: "" }} onChange={(e) => { const f = Array.from(e.target.files || []); e.currentTarget.value = ""; dazu(f); }}/>
+        <input ref={ordnerRef} className="sr-only" type="file" multiple data-stapel-ordner {...{ webkitdirectory: "" }} onChange={(e) => { const r = eingabeLesen(e.target.files || [], { filter: (n) => /\.pdf$/i.test(n) }); e.currentTarget.value = ""; dazu(r.dateien.map((d) => d.datei)); if (r.dateien.length) setHinweis(`${r.dateien.length} ${r.dateien.length === 1 ? "PDF" : "PDFs"} aus „${r.name}“ übernommen.`); else setHinweis(`Im Ordner „${r.name}“ liegen keine PDFs.`); }}/>
         <div className="button-row stapel-wahl-knoepfe">
           <button type="button" className="button secondary" onClick={() => dateiRef.current?.click()} aria-label="PDF wählen" title="PDF wählen" data-stapel-pdf-waehlen><FileText size={16} aria-hidden="true"/><span className="stapel-lang">PDF wählen …</span><span className="stapel-kurz">PDF …</span></button>
           <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => an.ordner?.nativ() ? void ordnerNativ(false) : ordnerRef.current?.click()} aria-label="Ordner wählen" title="Ordner wählen" data-stapel-ordner-waehlen><Folder size={16} aria-hidden="true"/><span className="stapel-lang">Ordner wählen …</span><span className="stapel-kurz">Ordner …</span></button>
