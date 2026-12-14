@@ -97,7 +97,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
   const selected = state?.models[stage], downloading = state && MODEL_STAGES.some(s => state.models[s].running);
   return <section className="card private-meaning" aria-label="Private Bedeutungssuche">
     <span className="ui-heading-help"><h2><Search size={18} aria-hidden="true"/> Private Bedeutungssuche</h2><InfoPopover label="Private Bedeutungssuche erklären" text="Findet ähnliche Inhalte in deiner Familienakte (alle Unterlagen, die du hier gespeichert hast), auch wenn die genauen Wörter fehlen. Modelle, Suchvektoren und Fragen bleiben auf diesem Gerät; das Mycel wird dafür nicht benutzt. Jede Modellstufe ist freiwillig; ein größeres Modell findet nicht automatisch besser. Die normale Wortsuche bleibt."/></span>
-    <button className="button secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? "Einstellungen zuklappen" : "Gerät, Modelle und Suchindex"}</button>
+    <button className="button secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} aria-label={expanded ? "Einstellungen zuklappen" : "Gerät, Modelle und Suchindex"}>{expanded ? "Einstellungen zuklappen" : <>Gerät, Modelle<span className="nur-breit"> und Suchindex</span></>}</button>
     {expanded && <>
       <div className="button-row"><button className="button secondary" disabled={busy} onClick={measure}>Dieses Gerät prüfen</button></div>
       {measurement && <p role="status">{modelDevice()?.werteText(measurement)} · Rechenprobe {measurement.probeMs} ms · Quelle: {measurement.quelle}.</p>}
