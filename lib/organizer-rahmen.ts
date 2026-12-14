@@ -28,11 +28,15 @@ export function organizerRahmenPlan(indexText: string, dateien: RahmenDatei[]): 
   return { index: JSON.stringify({ ...o, dateien: flach }), mehrdeutig, grund: "" };
 }
 
-/** Antwort an den Organizer: was in den Eingang ging, was nicht. */
-export function organizerRahmenAntwort(r: { genommen: number; mehrdeutig: number; fehlen: number; ohneIndex: boolean }): string {
-  const teile = [`${r.genommen} ${r.genommen === 1 ? "Datei ist" : "Dateien sind"} im Eingang der Familienakte.`,
-    r.ohneIndex ? "Ohne Sortierung (der Index war nicht lesbar) – bitte dort einordnen." : "Von dir Bestätigtes wird abgelegt, sobald es gelesen ist; Unsicheres bleibt im Eingang zum Prüfen.",
-    r.mehrdeutig ? `${r.mehrdeutig} ${r.mehrdeutig === 1 ? "Datei" : "Dateien"} mit gleichem Namen in mehreren Unterordnern: ohne Sortierung.` : "",
-    r.fehlen ? `${r.fehlen} ${r.fehlen === 1 ? "Datei fehlte" : "Dateien fehlten"} im Ordner.` : ""];
+/** Antwort an den Organizer (E5/E6, HS2 14.12.2026): nur Bestätigtes geht in die Akte, alles andere bleibt im Organizer – mit Grund. */
+export function organizerRahmenAntwort(r: { angenommen: number; unbestaetigt: number; fehlt: string[]; mehrdeutig: number; fehlen: number; ohneIndex: boolean }): string {
+  const n = (z: number, ein: string, viele: string) => `${z} ${z === 1 ? ein : viele}`;
+  const teile = [
+    r.angenommen ? `${n(r.angenommen, "Datei wird", "Dateien werden")} in die Familienakte abgelegt – jede Zeile zeigt, wenn sie dort liegt.` : "Nichts in die Familienakte abgelegt.",
+    r.ohneIndex ? "Die Sortierung war nicht lesbar – bitte hier erst sortieren und bestätigen." : "",
+    r.unbestaetigt ? `${n(r.unbestaetigt, "Datei bleibt", "Dateien bleiben")} hier: noch nicht von dir bestätigt.` : "",
+    r.mehrdeutig ? `${n(r.mehrdeutig, "Datei", "Dateien")} mit gleichem Namen in mehreren Unterordnern: bitte umbenennen, dann bestätigen.` : "",
+    r.fehlt.length ? `Nicht lesbar: ${r.fehlt.slice(0, 5).map((x) => `„${x}“`).join(", ")}${r.fehlt.length > 5 ? ` und ${r.fehlt.length - 5} weitere` : ""} – bitte neu hinzufügen.` : "",
+    r.fehlen ? `${n(r.fehlen, "Datei fehlte", "Dateien fehlten")} schon im Organizer.` : ""];
   return teile.filter(Boolean).join(" ");
 }
