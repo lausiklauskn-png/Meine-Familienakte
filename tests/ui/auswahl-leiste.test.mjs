@@ -57,15 +57,15 @@ try {
     return soll(s0 === "false" && an[0] === "true" && an[1] === String(n) && an[2].trim() === `(${n} gewählt)` && halb[0] === "mixed" && halb[1] === String(n - 1) && halb[2] === true
       && wieder[0] === "true" && wieder[1] === String(n) && aus[0] === "false" && aus[1] === "0" && (erste === "" || erste.includes(`Mit KI bearbeiten (${n})`)), { s0, an, erste, halb, wieder, aus });
   };
-  await step("Handy 360 px: Auswahl-Leiste ist EINE Zeile – [Alle (n)] [✦ KI (n)] [⋯], keine Karte, nichts läuft über; Bibliothekszeile zweizeilig mit ganzem Titel", async () => {
+  await step("Handy 360 px: Auswahl-Leiste ist EINE Zeile – [Alle (n)] [✦ KI (n)] [⋯], schmal und deckend (schwebt beim Scrollen), nichts läuft über; Bibliothekszeile zweizeilig mit ganzem Titel", async () => {
     const alt = page.viewportSize(); await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(300);
     const haken = leiste.locator("[data-auswahl-alle]"); if ((await haken.getAttribute("aria-checked")) !== "true") { await haken.click(); if ((await haken.getAttribute("aria-checked")) !== "true") await haken.click(); }
     const r = await leiste.evaluate((l) => { const b = l.getBoundingClientRect(), cs = getComputedStyle(l); const k = [...l.querySelectorAll("button, input, strong, label")].filter((e) => e.offsetParent && !e.closest(".mehr-liste")).map((e) => e.getBoundingClientRect());
-      return { hoch: Math.round(b.height), reihen: new Set(k.map((x) => Math.round((x.top + x.bottom) / 2 / 12))).size, ueber: k.filter((x) => x.right > innerWidth + 0.5).length, karte: cs.borderTopWidth !== "0px" || cs.backgroundColor !== "rgba(0, 0, 0, 0)", text: l.innerText.replace(/\s+/g, " ").trim(), mehr: l.querySelectorAll("[data-aktion-mehr]").length }; });
+      return { hoch: Math.round(b.height), reihen: new Set(k.map((x) => Math.round((x.top + x.bottom) / 2 / 12))).size, ueber: k.filter((x) => x.right > innerWidth + 0.5).length, karte: b.height > 44, deckend: cs.backgroundColor !== "rgba(0, 0, 0, 0)", text: l.innerText.replace(/\s+/g, " ").trim(), mehr: l.querySelectorAll("[data-aktion-mehr]").length }; });
     const zeile = await page.locator("[data-bibliothek-liste] .library-zeile").first().evaluate((z) => { const t = z.querySelector(".library-zeile-titel").getBoundingClientRect(), d = z.querySelector(".library-zeile-datum").getBoundingClientRect(), k = z.querySelector(".library-zeile-knoepfe").getBoundingClientRect(), zb = z.getBoundingClientRect();
       return { titelBreit: Math.round(t.width), zeileBreit: Math.round(zb.width), titelOben: t.bottom <= d.top + 2 && t.bottom <= k.top + 2, gleicheReihe: Math.abs((d.top + d.bottom) / 2 - (k.top + k.bottom) / 2) <= 8, datumLinks: d.left < k.left }; });
     await haken.click(); await page.setViewportSize(alt); await page.waitForTimeout(300);
-    return soll(r.hoch <= 40 && r.reihen === 1 && !r.ueber && !r.karte && r.mehr === 1 && /^Alle \(3\) ✦ KI \(3\)$/.test(r.text) && zeile.titelBreit >= zeile.zeileBreit * 0.75 && zeile.titelOben && zeile.gleicheReihe && zeile.datumLinks, { r, zeile });
+    return soll(r.hoch <= 44 && r.reihen === 1 && !r.ueber && !r.karte && r.deckend && r.mehr === 1 && /^Alle \(3\) ✦ KI \(3\)$/.test(r.text) && zeile.titelBreit >= zeile.zeileBreit * 0.75 && zeile.titelOben && zeile.gleicheReihe && zeile.datumLinks, { r, zeile });
   });
   await step("Alle-Haken Bibliothek: an → alle, einer weg → „mixed“, Tipp → wieder alle, noch einmal → 0; „(n gewählt)“ und direkt „✦ Mit KI bearbeiten (n)“", async () =>
     alleHaken(leiste, () => page.locator(`[data-bibliothek-liste] [data-bibliothek-wahl]`), 3));
@@ -124,6 +124,24 @@ try {
     for (let i = 0; i < 2 && (await l.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl")) !== "0"; i++) await l.locator("[data-auswahl-alle]").click();
     const n = await page.locator(".intake-queue-item .queue-select input[type=checkbox]").count();
     return alleHaken(l, () => page.locator(".intake-queue-item .queue-select input[type=checkbox]"), n);
+  });
+  await step("Handy 360 px, Eingang: EINE Reihe [Alle (n)] [✦ KI (n)] [✓ n] [⋯]; „Ablegen“ ist ✓ mit Zahl und Namen, die Erklärung steht im Menü („Was passiert hier?“)", async () => {
+    const l = page.locator('[data-auswahl-leiste="Eingänge"]'); const haken = l.locator("[data-auswahl-alle]");
+    const alt = page.viewportSize(); await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(300);
+    const n = await page.locator(".intake-queue-item [data-queue-wahl]").count();
+    for (let i = 0; i < 2 && (await haken.getAttribute("aria-checked")) !== "true"; i++) { await haken.click(); await l.locator(`[data-auswahl-zahl="${n}"]`).waitFor({ timeout: 8000 }).catch(() => {}); }
+    const r = await l.evaluate((e) => { const k = [...e.querySelectorAll("button, input, strong, label")].filter((x) => x.offsetParent && !x.closest(".mehr-liste")).map((x) => x.getBoundingClientRect()); const a = e.querySelector('[data-auswahl-aktion="ablegen"]');
+      return { hoch: Math.round(e.getBoundingClientRect().height), reihen: new Set(k.map((x) => Math.round((x.top + x.bottom) / 2 / 12))).size, ueber: k.filter((x) => x.right > innerWidth + 0.5).length, text: e.innerText.replace(/\s+/g, " ").trim(), ablegen: a ? [a.textContent.trim(), a.getAttribute("aria-label"), a.title, Math.round(a.getBoundingClientRect().width)] : null, info: e.querySelectorAll(".start-info-trigger").length }; });
+    // der Haken der Karte sitzt an der Titelzeile und liegt nicht über dem Schild darunter (einzeiliger Titel)
+    const haekchen = await page.locator(".intake-queue-item").first().evaluate((z) => { const h = z.querySelector("[data-queue-wahl]").getBoundingClientRect(), u = z.querySelector("[data-eingang-unterzeile]")?.getBoundingClientRect(); return { unten: Math.round(h.bottom), unterzeile: u ? Math.round(u.top) : null }; });
+    soll(haekchen.unterzeile === null || haekchen.unten <= haekchen.unterzeile + 1, haekchen);
+    await l.locator("[data-aktion-mehr]").click(); const menue = await l.locator(".mehr-liste").innerText();
+    await l.locator("[data-auswahl-erklaeren]").click(); const satz = await l.locator("[data-auswahl-hinweis]").innerText();
+    await page.setViewportSize(alt); await page.waitForTimeout(300);
+    const breit = await l.locator('[data-auswahl-aktion="ablegen"]').innerText();
+    for (let i = 0; i < 2 && (await haken.getAttribute("aria-checked")) !== "false"; i++) { await haken.click(); await l.locator('[data-auswahl-zahl="0"]').waitFor({ timeout: 8000 }).catch(() => {}); }
+    return soll(r.hoch <= 44 && r.reihen === 1 && !r.ueber && r.info === 0 && r.ablegen && /^✓ \d+$/.test(r.ablegen[0]) && /^Ablegen \(\d+\)$/.test(r.ablegen[1] || "") && /^Ablegen \(\d+\)$/.test(r.ablegen[2] || "") && r.ablegen[3] <= 60
+      && new RegExp(`^Alle \\(${n}\\) ✦ KI \\(${n}\\) ✓ \\d+$`).test(r.text) && /Was passiert hier\?/.test(menue) && /Zurückstellen/.test(menue) && /einzeln geprüft|einzeln prüfen/.test(satz) && /ausgewählte ablegen|Ablegen/.test(breit) && breit.length > 6, { r, menue: menue.replace(/\n/g, " | "), satz, breit });
   });
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }

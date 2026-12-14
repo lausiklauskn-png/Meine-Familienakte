@@ -4501,8 +4501,9 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .queue-zeile-unter > .badge.queue-aehnlich { display: block; width: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* HS2 14.12.2026 (Fotos 360 px, drei Korrekturen) */
 /* 1) Auswahl-Leiste: keine Karte, EINE Zeile – [☑ Alle (n)] [✦ KI (n)] [Hauptaktion] [⋯] [ⓘ]. */
-.app-shell .auswahl-leiste, .auswahl-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); margin: 6px 0; padding: 2px 0; border: 0; border-radius: 0; background: none; box-shadow: none; min-width: 0; }
-.auswahl-leiste.aktiv { border: 0; background: none; }
+/* Die Zeile schwebt beim Scrollen unten mit (position: sticky) – darum deckend, aber schmal: eine Zeile mit feinem Rand, keine Karte. */
+.app-shell .auswahl-leiste, .auswahl-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); margin: 6px 0; padding: 3px 8px; border: 0; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--line); min-width: 0; }
+.auswahl-leiste.aktiv { border: 0; background: #fff; box-shadow: 0 0 0 1px var(--teal), 0 2px 8px rgba(9,38,63,.12); }
 .auswahl-leiste .auswahl-alle { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 700; white-space: nowrap; }
 .auswahl-leiste .auswahl-zahl { font-weight: 700; white-space: nowrap; }
 .auswahl-leiste .auswahl-aktionen { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); min-width: 0; }
@@ -4526,3 +4527,11 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .sr-name small { font-size: .88rem; }
 .sr-knoepfe { flex: none; flex-wrap: nowrap; }
 .sr-klein { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: var(--knopf-pad); font-size: var(--knopf-schrift); }
+.auswahl-leiste .auswahl-hinweis { flex: 1 0 100%; font-size: 12.5px; font-weight: 400; line-height: 1.35; color: var(--muted); }
+/* Eingangskarte am Handy: der Haken steht an der ersten Titelzeile – bei einzeiligem Titel lag er sonst über dem Schild darunter
+   (das Kästchen hielt 32 px Mindesthöhe; die Tippfläche bleibt über den unsichtbaren Rand). */
+@media (max-width: 560px) {
+  .intake-queue-item > .queue-select .auswahl-kaestchen { position: relative; min-width: 20px; min-height: 20px; width: 20px; height: 20px; }
+  .intake-queue-item > .queue-select .auswahl-kaestchen::after { content: ""; position: absolute; inset: -9px; }
+  .intake-queue-item > .queue-select { top: 5px; } /* Mitte der ersten Titelzeile (19 px hoch, beginnt 6 px unter dem Rand) */
+}

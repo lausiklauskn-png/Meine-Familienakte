@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MehrMenue, useSchmal } from "./aktions-leiste";
 import { InfoPopover } from "./ui-controls";
 
@@ -20,6 +20,8 @@ export type AuswahlAktion = {
   vorn?: boolean;
   /** Kürzere Beschriftung am Handy (z. B. „✦ KI (n)“). */
   kurz?: ReactNode;
+  /** Name des Knopfs am Handy, wenn `kurz` nur ein Zeichen mit Zahl ist (z. B. „✓ 2“ → „Ablegen (2)“): aria-label und title. */
+  kurzName?: string;
 };
 
 export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinweis, children }: {
@@ -39,12 +41,13 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
 }) {
   if (!gesamt) return null;
   const schmal = useSchmal();
+  const [erklaert, setErklaert] = useState(false);
   const alle = gewaehlt > 0 && gewaehlt === gesamt;
   // Feste Regel „Alle-Haken“ (Klaus 14.12.2026 über HS2): EIN Haken oben an der Liste wie im Mail-Programm – Tipp = alle an, noch einmal =
   // alle aus; bei Teilauswahl Zwischenzustand (Strich, aria-checked „mixed“), der nächste Tipp wählt alle. Daneben „n gewählt“ und direkt
   // die Aktion mit `vorn` („✦ Mit KI bearbeiten (n)“).
   const stand = alle ? "true" : gewaehlt > 0 ? "mixed" : "false";
-  const knopf = (a: AuswahlAktion) => <button key={a.key} type="button" className={`button ${a.haupt ? "primary" : "secondary"}${a.gefahr ? " gefahr" : ""}`} disabled={a.disabled} title={a.title} onClick={a.onClick} data-auswahl-aktion={a.key}>{schmal && a.kurz ? a.kurz : a.label}</button>;
+  const knopf = (a: AuswahlAktion) => <button key={a.key} type="button" className={`button ${a.haupt ? "primary" : "secondary"}${a.gefahr ? " gefahr" : ""}`} disabled={a.disabled} title={schmal && a.kurzName ? a.kurzName : a.title} aria-label={schmal && a.kurzName ? a.kurzName : undefined} onClick={a.onClick} data-auswahl-aktion={a.key}>{schmal && a.kurz ? a.kurz : a.label}</button>;
   const rest = aktionen.filter((a) => !a.vorn && !a.haupt);
   // HS2 14.12.2026 (Foto 360 px): keine Karte mit drei Zeilen – EINE Zeile: [☑ Alle (n)] [✦ KI (n)] [Hauptaktion] [⋯]. „Auswahl aufheben“
   // entfällt: das macht der Haken selbst. Am Handy steht alles Seltene unter „⋯ Mehr“, die Erklärung hinter ⓘ.
@@ -57,9 +60,12 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
     {gewaehlt > 0 && <span className="auswahl-aktionen">
       {aktionen.filter((a) => a.vorn).map(knopf)}
       {aktionen.filter((a) => !a.vorn && a.haupt).map(knopf)}
-      {schmal ? rest.length > 0 && <MehrMenue aktionen={rest.map((a) => ({ id: a.key, text: a.label, onClick: a.onClick, disabled: a.disabled, gefahr: a.gefahr, titel: a.title, data: { "data-auswahl-aktion": a.key } }))}/> : rest.map(knopf)}
-      {hinweis && <InfoPopover label={`Auswahl ${name} erklären`} text={hinweis}/>}
+      {/* Am Handy steht die Erklärung im Menü („Was passiert hier?“) – so bleibt es EINE Reihe; ab 601 px als ⓘ. */}
+      {schmal ? (rest.length > 0 || hinweis) && <MehrMenue aktionen={[...rest.map((a) => ({ id: a.key, text: a.label, onClick: a.onClick, disabled: a.disabled, gefahr: a.gefahr, titel: a.title, data: { "data-auswahl-aktion": a.key } })),
+        ...(hinweis ? [{ id: "erklaeren", text: "Was passiert hier?", onClick: () => setErklaert((x) => !x), data: { "data-auswahl-erklaeren": "" } }] : [])]}/> : rest.map(knopf)}
+      {!schmal && hinweis && <InfoPopover label={`Auswahl ${name} erklären`} text={hinweis}/>}
     </span>}
+    {schmal && erklaert && gewaehlt > 0 && hinweis && <small className="auswahl-hinweis" role="note" data-auswahl-hinweis>{hinweis}</small>}
     {children}
   </div>;
 }
