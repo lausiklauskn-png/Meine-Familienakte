@@ -4712,3 +4712,17 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 .ak-reihe:not([data-eng]) > .ak-z > em { grid-area: em; margin: 0; padding: 0; min-height: 1.1em; }
 .ak-reihe:not([data-eng]) > .ak-z > small { grid-area: small; align-self: baseline; }
 .app-shell :is(.intake-queue, .central-intake, .spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help > .start-info-popover { margin-top: 0 !important; align-self: center !important; }
+.app-shell :is(.intake-queue, .central-intake) > .card-heading .ui-heading-help > h2 { flex: none; max-width: 100%; overflow: visible; }
+/* Zahlen aller Startkästen auf einer Linie – auch der Kasten ohne Zahl hält die Zeile. */
+.ak-reihe[data-eng] > .ak-z > em { min-height: 1em; }
+.ak-reihe:not([data-eng]) > .ak-z > em { align-self: end; line-height: 1.1; }
+.ak-reihe:not([data-eng]) > .ak-z > small { align-self: end; padding-bottom: .1875rem; }
+.ak-reihe:not([data-eng]) > .ak-z > em:empty { margin-right: -.5rem; }
+/* Sehr schmal (um 320 px): Bezeichnung über der Zahl, wenn sie nebeneinander nicht passen. */
+.ak-reihe[data-eng][data-hoch] > .ak-z { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; height: auto; padding: .125rem .1875rem; }
+.ak-reihe[data-eng][data-hoch] > .ak-z > b { flex: none; }
+.ak-reihe[data-eng][data-hoch] > .ak-z > em { align-self: flex-start; }
+/* Titel bricht bei großer Schrift (A··A) an Leerzeichen um statt aus der Karte zu laufen; der Pfeil ist ein Quadrat, damit er gedreht
+   (zugeklappt) nicht über den Titel hinausragt. */
+.app-shell :is(.intake-queue, .central-intake) > .card-heading .ui-heading-help > h2 { white-space: normal; overflow-wrap: normal; max-height: none; flex: 0 1 auto; }
+.app-shell :is(.intake-queue, .central-intake) > .card-heading h2[role="button"]::after { display: inline-block; flex: none; width: 1em; height: 1em; line-height: 1; text-align: center; }

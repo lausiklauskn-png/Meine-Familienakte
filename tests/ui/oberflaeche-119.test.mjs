@@ -36,7 +36,7 @@ try {
     await step(`${name} b: „Vorgänge“ und „E-Mail schreiben“ im Knopfmaß – nicht höher als die Kästen darunter`, async () => {
       const v = await mass("[data-hero-cockpit]"), m = await mass('[data-schnell="mail"]'), k = await mass('[data-ak="kal"]');
       const soll_h = handy ? 32 : 36;
-      return soll(v && k && v.h <= soll_h && v.h < k.h && (!m || m.h <= soll_h), { v, m, k });
+      return soll(v && k && v.h <= soll_h && v.h <= k.h && (!m || m.h <= soll_h), { v, m, k });
     });
     if (handy) {
       await step(`${name} b: Lebensbereiche brechen um (nichts rollt waagerecht), jeder Chip ganz im Fenster`, async () => {
