@@ -4454,8 +4454,9 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   .chip-raster { display: flex; flex-wrap: wrap; overflow-x: visible; gap: 6px; padding: 6px 0; }
   .chip-raster .bereich-chip { min-height: var(--knopf-hoehe); padding: 3px 10px; font-size: var(--knopf-schrift); max-width: 100%; }
   .chip-raster .bereich-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .app-shell .start-bereiche .start-bereiche-kopf { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; font-size: 1rem; }
-  .app-shell .start-bereiche .start-bereiche-kopf .bsort { flex: 0 1 auto; margin-left: auto; width: auto; min-width: 0; max-width: 50%; min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: 2px 8px; font-size: var(--knopf-schrift); }
+  /* Titel bricht nie im Wort (320 px): die Auswahl daneben gibt nach, nicht das Wort. */
+  .app-shell .start-bereiche .start-bereiche-kopf { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; font-size: 1rem; white-space: nowrap; overflow-wrap: normal; word-break: keep-all; }
+  .app-shell .start-bereiche .start-bereiche-kopf .bsort { flex: 0 1 150px; margin-left: auto; width: auto; min-width: 56px; max-width: 50%; min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: 2px 8px; font-size: var(--knopf-schrift); }
   .family-hero.hero-flach { padding: 10px 12px; }
   .hero-jetzt { gap: 5px; margin-top: 6px; }
   .hero-jetzt > button { padding: 5px 8px; }
