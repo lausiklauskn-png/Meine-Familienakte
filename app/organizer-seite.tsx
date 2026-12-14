@@ -10,6 +10,24 @@ import { ORGANIZER_RAHMEN_MAX, organizerRahmenAntwort, organizerRahmenPlan } fro
 import { ORGANIZER_INDEX, organizerSchluessel, organizerUebernahme } from "../lib/organizer-uebernahme";
 import { FAWOGA_LIFE_AREAS } from "../lib/document-intake";
 import { ORGANIZER_BRIEF, dateiKopieren, type BriefAntwort } from "./organizer-annahme";
+import { istAbbruch, ordnerHolen, ordnerNativDa } from "./ordner-quelle";
+
+/** Rahmen-Seite (DO-Vertrag 14.12.2026, E4/R6/R9): was die Akte dem Organizer im Rahmen anbietet. Die Brücke
+ *  (public/apps/fa-organizer-bruecke.js) liest es über window.parent und legt es als freiwillige Haken an DO_RAHMEN. Beim Laden dieses
+ *  Moduls gesetzt – also bevor der Rahmen lädt. Texterkennung: der Lesekern der Akte mit ihrer Wahl Genau/Schnell (R9). */
+export type FamilienakteRahmen = {
+  ocr: (c: HTMLCanvasElement) => Promise<Array<{ text: string; y: number; x?: number; w?: number; h?: number; unsicher?: Array<{ s: number; l: number }> }>>;
+  nativ: () => boolean;
+  ordnerWaehlen: () => Promise<{ name: string; dateien: Array<{ pfad: string; datei: File }> } | null>;
+};
+(window as unknown as { FamilienakteRahmen?: FamilienakteRahmen }).FamilienakteRahmen = {
+  ocr: async (c) => (await (await import("./wfpdf-kern")).ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher.map((u) => ({ s: u.s, l: u.l })) } : {}) })),
+  nativ: ordnerNativDa,
+  ordnerWaehlen: async () => {
+    try { const r = await ordnerHolen("Ordner für den Datei-Organizer wählen – alle Dateien darin (auch in Unterordnern)"); return { name: r.name, dateien: r.dateien }; }
+    catch (e) { if (istAbbruch(e)) return null; throw e; }
+  },
+};
 
 export const ORGANIZER_ADRESSE = "apps/organizer/index.html";
 /** Nur im Organizer Bestätigtes, schon als eigene Kopie der Akte gelesen; `uebergabe` = Kennung für die Antworten je Datei. */
