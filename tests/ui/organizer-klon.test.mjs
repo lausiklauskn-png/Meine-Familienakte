@@ -340,6 +340,18 @@ try {
     });
     return soll(zeilen.some((t) => /Kundennummer/.test(t)), zeilen) && zeilen.join(" | ");
   });
+  await step("Rahmen-Haken lernen: ganzer Stand des Organizers → nur der Zuwachs im Lernbericht (Gegenprobe: dieselbe Meldung zählt nicht doppelt, fremder Schlüssel nie)", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const lies = () => page.evaluate(() => (JSON.parse(localStorage.getItem("familienakte-lernen-v1") || "{}").organizer || {}));
+    const melde = (w) => fr.evaluate((w) => window.DO_RAHMEN.lernen(w), w);
+    await melde([{ abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: 3 }, { abschnitt: "organizer", schluessel: "geheim.text", anzahl: 9 }]);
+    const a = await lies();
+    await melde([{ abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: 3 }]);
+    const b = await lies();
+    await melde([{ abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: 5 }]);
+    const c = await lies();
+    return soll(a["dateien.gelesen"] === 3 && !("geheim.text" in a) && b["dateien.gelesen"] === 3 && c["dateien.gelesen"] === 5, { a, b, c }) && "3 → 3 (gleiche Meldung) → 5; fremder Schlüssel verworfen";
+  });
   await step("Neue Speicher des Organizers (Dateien, Stapel lesen/Stand, Merker) heißen in der Akte „FamilienakteOrganizer-…“/„fa_…“", async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
     await fr.evaluate(async () => {

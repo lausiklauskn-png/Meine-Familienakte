@@ -155,6 +155,8 @@
       melde({ typ: "fa-vorgang", id: v.id, name: v.name, n: v.n, gesamt: v.gesamt > 0 ? v.gesamt : undefined });
     };
     if (akte() && typeof akte().ocr === "function") W.DO_RAHMEN.ocr = function (c) { return akte().ocr(c); };
+    // Lernbericht: Zählwerte des Organizers (ganzer Stand, nur feste Schlüssel) – die Akte nimmt nur den Zuwachs (lernFremdZaehlen)
+    if (akte() && typeof akte().lernen === "function") W.DO_RAHMEN.lernen = function (werte) { try { akte().lernen(werte); } catch { /* Lernbericht ist Beiwerk */ } };
     try { if (akte() && akte().nativ()) W.DO_RAHMEN.ordnerWaehlen = function () { return akte().ordnerWaehlen(); }; } catch { /* Browser: eigene Ordnerwahl des Organizers */ }
     // 6. Dateien aus der Akte (B5: gerade gezogene Blätter aus „Mehrere Seiten“) – als wären sie auf die Fläche gezogen worden.
     //    Der Organizer fügt sie zu dem dazu, was schon da ist (gleicher Inhalt = doppelt). Wartet, bis die Fläche da ist.
