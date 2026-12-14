@@ -168,6 +168,9 @@
     //    Der Organizer fügt sie zu dem dazu, was schon da ist (gleicher Inhalt = doppelt). Wartet, bis die Fläche da ist.
     var hineinlegen = function (dateien, id, versuch) {
       var ziel = document.querySelector("[data-ablage]");
+      // DO 0.4.42: die Ablage ist gesperrt, solange der Organizer arbeitet (z. B. beim Start gemerkte Kopien lädt) – dann verpufft
+      // ein Hineinziehen still. Warten, bis sie frei ist.
+      if (ziel && ziel.disabled) { if (versuch < 300) { setTimeout(function () { hineinlegen(dateien, id, versuch + 1); }, 100); return; } melde({ typ: "fa-organizer-dateien-da", id: id, ok: false }); return; }
       if (!ziel) {
         var nav = document.querySelector('[data-nav="ordner"]');
         if (nav && versuch === 0) nav.click();

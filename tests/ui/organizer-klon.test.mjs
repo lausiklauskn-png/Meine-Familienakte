@@ -96,24 +96,27 @@ try {
     await page.setViewportSize({ width: 1280, height: 800 });
     return aus.join(" · ");
   });
-  await step("Handy 360: alle 6 Reiter sichtbar als Symbol (aktiver mit Text), nur ein Knopf rechts, „Stapel prüfen“ eine Zeile – 1280 unverändert", async () => {
+  await step("Handy 360: alle 6 Reiter ganz sichtbar (aktiver mit Text), nur ein Knopf rechts, „Stapel prüfen“ ein Link in einer Zeile – 1280 wie vorher", async () => {
     const mess = async () => { const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url())); return fr.evaluate(() => {
       const nav = document.querySelector(".main-navigation").getBoundingClientRect();
       const reiter = [...document.querySelectorAll(".main-navigation [data-nav]")].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.nav, ganz: r.left >= nav.left - 1 && r.right <= nav.right + 1 && r.width > 0, text: parseFloat(getComputedStyle(b).fontSize) > 0, aktiv: b.classList.contains("active"), titel: b.getAttribute("title") || "" }; });
-      const klapp = document.querySelector("[data-nav-klapp]"), karte = document.querySelector("[data-stapel-karte-ordner]");
-      return { reiter, klapp: !!klapp?.getClientRects().length, karteHoehe: Math.round(karte?.getBoundingClientRect().height || 0), karteTitel: !!karte?.querySelector("h2")?.getClientRects().length };
+      // DO 0.4.42: „Stapel prüfen“ ist ein Link unter der Ablage (eigenes Fenster = Link, keine Karte) – eine Zeile
+      const klapp = document.querySelector("[data-nav-klapp]"), link = document.querySelector("[data-stapel-oeffnen]");
+      return { reiter, klapp: !!klapp?.getClientRects().length, linkHoehe: Math.round(link?.getBoundingClientRect().height || 0), link: !!link?.getClientRects().length };
     }); };
     await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(400);
     const h = await mess();
-    soll(h.reiter.length === 6 && h.reiter.every((r) => r.ganz && r.titel && (r.aktiv ? r.text : !r.text)) && !h.klapp && !h.karteTitel && h.karteHoehe <= 70, h);
+    // DO 0.4.42: am Handy tragen alle Reiter ihr Wort, solange sie in die Breite passen (Gestaltung des Organizers) – geprüft wird, dass alle ganz sichtbar sind
+    soll(h.reiter.length === 6 && h.reiter.every((r) => r.ganz && r.titel && (r.aktiv ? r.text : true)), { reiter: h.reiter.map((r) => `${r.id}:${r.ganz}`) });
+    soll(!h.klapp && h.link && h.linkHoehe <= 32, { klapp: h.klapp, link: h.link, linkHoehe: h.linkHoehe });
     const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url()));
     for (const r of h.reiter) { await fr.locator(`.main-navigation [data-nav="${r.id}"]`).click(); soll(await fr.locator(`.main-navigation [data-nav="${r.id}"]`).getAttribute("aria-current") === "page", r.id); }
     await fr.locator('.main-navigation [data-nav="ordner"]').click(); await page.waitForTimeout(200);
     await page.screenshot({ path: "docs/vorschau/organizer-in-akte/organizer-vollbild-360.png" });
     await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(400);
     const d = await mess();
-    soll(d.reiter.every((r) => r.ganz && r.text) && d.klapp && d.karteTitel, d);
-    return `360: 6 Reiter ganz sichtbar und anklickbar, Karte ${h.karteHoehe}px ohne Überschrift · 1280: Text an allen Reitern, ^ und Überschrift wie vorher`;
+    soll(d.reiter.every((r) => r.ganz && r.text) && d.klapp && d.link && d.linkHoehe <= 32, { reiter: d.reiter.map((r) => `${r.id}:${r.ganz}:${r.text}`), klapp: d.klapp, link: d.link, linkHoehe: d.linkHoehe });
+    return `360: 6 Reiter ganz sichtbar und anklickbar, „Stapel prüfen“ als Link ${h.linkHoehe}px · 1280: Text an allen Reitern, ^ wie vorher`;
   });
   await step("Akte darunter gesperrt (inert, aria-hidden): Tab bleibt im Organizer", async () => {
     await page.locator("[data-organizer-zurueck]").focus();
@@ -341,17 +344,21 @@ try {
     });
     return soll(zeilen.some((t) => /Kundennummer/.test(t)), zeilen) && zeilen.join(" | ");
   });
-  await step("Rahmen-Haken lernen: ganzer Stand des Organizers → nur der Zuwachs im Lernbericht (Gegenprobe: dieselbe Meldung zählt nicht doppelt, fremder Schlüssel nie)", async () => {
+  await step("Rahmen-Haken lernen: der Organizer meldet selbst; ganzer Stand → nur der Zuwachs im Lernbericht (Gegenprobe: dieselbe Meldung zählt nicht doppelt, fremder Schlüssel nie)", async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
     const lies = () => page.evaluate(() => (JSON.parse(localStorage.getItem("familienakte-lernen-v1") || "{}").organizer || {}));
+    // DO 0.4.42 meldet seinen Stand von selbst (2 s nach einer Änderung): bis hier wurden Dateien gelesen
+    let eigen = {}; for (let i = 0; i < 20 && !Object.keys(eigen).length; i++) { eigen = await lies(); if (!Object.keys(eigen).length) await page.waitForTimeout(500); }
+    const K = "korrektur.betrag"; const b0 = (await lies())[K] || 0;   // ein Schlüssel, den der Organizer in dieser Probe nicht meldet
     const melde = (w) => fr.evaluate((w) => window.DO_RAHMEN.lernen(w), w);
-    await melde([{ abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: 3 }, { abschnitt: "organizer", schluessel: "geheim.text", anzahl: 9 }]);
+    await melde([{ abschnitt: "organizer", schluessel: K, anzahl: 3 }, { abschnitt: "organizer", schluessel: "geheim.text", anzahl: 9 }]);
     const a = await lies();
-    await melde([{ abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: 3 }]);
+    await melde([{ abschnitt: "organizer", schluessel: K, anzahl: 3 }]);
     const b = await lies();
-    await melde([{ abschnitt: "organizer", schluessel: "dateien.gelesen", anzahl: 5 }]);
+    await melde([{ abschnitt: "organizer", schluessel: K, anzahl: 5 }]);
     const c = await lies();
-    return soll(a["dateien.gelesen"] === 3 && !("geheim.text" in a) && b["dateien.gelesen"] === 3 && c["dateien.gelesen"] === 5, { a, b, c }) && "3 → 3 (gleiche Meldung) → 5; fremder Schlüssel verworfen";
+    return soll(Object.keys(eigen).length > 0 && a[K] === b0 + 3 && !("geheim.text" in a) && b[K] === b0 + 3 && c[K] === b0 + 5, { eigen, b0, a: a[K], b: b[K], c: c[K] })
+      && `Organizer meldet selbst (${Object.entries(eigen).map(([k, v]) => `${k} ${v}`).join(", ")}); ${K}: +3 → +3 (gleiche Meldung) → +5; fremder Schlüssel verworfen`;
   });
   await step("Neue Speicher des Organizers (Dateien, Stapel lesen/Stand, Merker) heißen in der Akte „FamilienakteOrganizer-…“/„fa_…“", async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
