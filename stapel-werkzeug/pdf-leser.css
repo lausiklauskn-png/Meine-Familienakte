@@ -67,3 +67,5 @@
 .pl-unsicher.pl-ki { border-bottom: 4px dashed var(--navy-2, #1f4f86); background: rgba(31, 79, 134, .12); }
 .pl-unsicher.pl-ki[data-leser-ki="schutz"] { border-bottom-color: #9a4b00; background: rgba(154, 75, 0, .12); }
 .pl-ki-vorschlag { white-space: nowrap; }
+/* Paket 119 Punkt 3: ganz unten auf der Seite steht das Korrekturfeld über dem Wort (sonst darunter). */
+.pl-wortfeld.pl-wortfeld-oben { transform: translateY(-100%); }

@@ -83,6 +83,19 @@ try {
     await page.click("[data-leser-wort-zu]");
     return soll(!blaseVorher && !blase && frei, { blaseVorher, blase, frei }) && "Feld frei";
   });
+  // Paket 119 Punkt 3 (Klaus 14.12.: Feld „fest oben“, Seite sprang beim Antippen): Feld schwebt am Wort, die Seite bleibt stehen.
+  await step("Korrekturfeld schwebt direkt am Wort (darunter, gleiche Lage wie die Markierung); Antippen lässt die Seite nicht springen", async () => {
+    const ms = page.locator("[data-leser-unsicher]"); const n = await ms.count();
+    const m = ms.nth(Math.min(n - 1, Math.floor(n / 2))); await m.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+    const scroller = () => page.evaluate(() => { const el = [...document.querySelectorAll(".pdf-leser *")].find((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)); return el ? Math.round(el.scrollTop) : Math.round(scrollY); });
+    const vor = await scroller();
+    await m.click(); await page.waitForSelector("[data-leser-wortfeld]"); await page.waitForTimeout(400);
+    const nach = await scroller();
+    const lage = await page.evaluate((sel) => { const w = document.querySelector(sel).getBoundingClientRect(), f = document.querySelector("[data-leser-wortfeld]").getBoundingClientRect(); const unter = Math.round(f.top - w.bottom), ueber = Math.round(w.top - f.bottom); return { abstand: unter >= -2 ? unter : ueber, lage: unter >= -2 ? "darunter" : "darüber", links: Math.round(f.left - w.left), fokus: document.activeElement?.hasAttribute("data-leser-wort") }; }, `[data-leser-unsicher="${await m.getAttribute("data-leser-unsicher")}"]`);
+    await page.click("[data-leser-wort-zu]");
+    soll(Math.abs(nach - vor) <= 2 && lage.abstand >= -2 && lage.abstand <= 24 && Math.abs(lage.links) <= 40 && lage.fokus, { vor, nach, ...lage });
+    return `Seite bewegt: ${nach - vor}px, Feld ${lage.abstand}px ${lage.lage}, Fokus im Feld`;
+  });
   await step("Gegenprobe: „×“ schließt ohne Änderung", async () => {
     await page.click("[data-leser-unsicher-naechstes]"); await page.waitForSelector("[data-leser-wortfeld]");
     await page.click("[data-leser-wort-zu]");

@@ -133,6 +133,9 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
     if (el && z0) { const r = gedreht(wortRahmen(z0, w.s, w.l), drehung[w.seite] || 0); zuSeite(w.seite, el.clientHeight * r.y / 100 - (band.current?.clientHeight || 0) * 0.3); }
     wortOeffnen(w);
   };
+  // Paket 119 Punkt 3: Fokus ins Feld ohne die Seite zu verschieben (autoFocus scrollte zum Feld – die Seite „sprang“).
+  const wortEingabe = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (offen) wortEingabe.current?.focus({ preventScroll: true }); }, [offen]);
   const wortFertig = (neu: string | null) => { if (offen && onWort) onWort(offen, neu); setOffen(null); };
   // Suche
   const treffer = useMemo(() => suchen(seiten, wort), [seiten, wort]);
@@ -205,9 +208,14 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
               {onWort && (s.zeilen || []).flatMap((zl, j) => (zl.unsicher || []).map((u) => { const r = gedreht(u.b ?? trefferRahmen(zl, u.s, u.l), d); const w = { seite: i, zeile: j, s: u.s, l: u.l };
                 return <button type="button" key={`u${j}-${u.s}`} className={`pl-unsicher${u.ki ? " pl-ki" : ""}${gleich(offen, w) ? " offen" : ""}`} style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }}
                   onClick={() => wortOeffnen(w)} data-ohne-hinweis aria-label={u.ki ? `KI schlägt vor: ${zl.text.slice(u.s, u.s + u.l)} → ${u.ki}` : `Unsicher erkannt: ${zl.text.slice(u.s, u.s + u.l)} – prüfen`} data-leser-unsicher={`${i}-${j}-${u.s}`} data-leser-ki={u.ki ? (u.schutz ? "schutz" : "ja") : undefined}/>; }))}
-              {offen && offen.seite === i && (() => { const zl = s.zeilen?.[offen.zeile]; if (!zl) return null; const r = gedreht(trefferRahmen(zl, offen.s, offen.l), d);
-                return <form className="pl-wortfeld" style={{ left: `${Math.min(r.x, 60)}%`, top: `${Math.min(r.y + r.h + 0.5, 90)}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
-                  <input value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" autoFocus data-leser-wort/>
+              {offen && offen.seite === i && (() => { const zl = s.zeilen?.[offen.zeile]; if (!zl) return null;
+                // Paket 119 Punkt 3: das Feld schwebt direkt am markierten Wort – an derselben Wort-Box wie die Markierung (nicht geschätzt),
+                // darunter; ganz unten auf der Seite darüber.
+                const ub = (zl.unsicher || []).find((u) => u.s === offen.s && u.l === offen.l)?.b;
+                const r = gedreht(ub ?? trefferRahmen(zl, offen.s, offen.l), d);
+                const unten = r.y + r.h > 86;
+                return <form className={`pl-wortfeld${unten ? " pl-wortfeld-oben" : ""}`} style={{ left: `${Math.max(0, Math.min(r.x, 60))}%`, top: unten ? `${Math.max(0, r.y - 0.5)}%` : `${r.y + r.h + 0.5}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
+                  <input ref={wortEingabe} value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" data-leser-wort/>
                   <button type="submit" className="icon-button" aria-label="Stimmt" title="Stimmt (mit Änderung übernehmen)" data-leser-wort-stimmt>✓</button>
                   {(() => { const u = kiVon(offen); return u?.ki ? <>
                     {u.schutz && <button type="button" className="text-link pl-ki-vorschlag" onClick={() => setWortFeld(u.ki!)} title="Geschützte Angabe – nur bewusst übernehmen" data-leser-ki-vorschlag>Vorschlag: {u.ki}</button>}
