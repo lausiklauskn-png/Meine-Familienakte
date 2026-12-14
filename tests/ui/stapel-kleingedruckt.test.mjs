@@ -20,10 +20,13 @@ const stapelPdf = (page) => page.evaluate(async () => {
   seite(["Erfundene Versicherung AG", "Herrn Max Probe", "Musterweg 3", "12345 Musterstadt", "Musterstadt, 05.11.2026", "Betreff: Ihr Vertrag Nr. 4711", "Sehr geehrter Herr Probe,", "Ihre neue Police liegt bei.", "Mit freundlichen Grüßen", "Erfundene Versicherung"]);
   return Array.from(await doc.save());
 });
+let gewaehlt = null;
 async function lesen(page, name) {
   if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang");
   await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen")));
   await page.setInputFiles("[data-stapel-datei]", [{ name, mimeType: "application/pdf", buffer: Buffer.from(await stapelPdf(page)) }]);
+  // Paket 119 (11): der Name in „Gewählt“ ist ein sichtbarer Textlink (Fund am Foto: Ankreuzfeld nahm die ganze Breite, Name 0 px)
+  gewaehlt = await page.locator("[data-stapel-schritt=waehlen] .stapel-datei-zeile [data-stapel-dateilink]").first().evaluate((el) => ({ breite: Math.round(el.getBoundingClientRect().width), text: el.textContent }));
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
   await page.waitForSelector("[data-stapel-briefe]", { timeout: 120000 });
   await page.waitForSelector("[data-stapel-seite='1']");
@@ -53,7 +56,7 @@ try {
       await page.waitForSelector(".file-viewer-backdrop");
       const oben = await page.evaluate(() => { const v = document.querySelector(".file-viewer-backdrop"); const r = v.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!el && v.contains(el); });
       await page.click('.file-viewer-backdrop [aria-label="Vorschau schließen"]'); await page.waitForSelector(".file-viewer-backdrop", { state: "detached" });
-      return soll(st.fett && st.zeile && st.text === "Kleingedruckt 1.pdf" && oben, { ...st, oben }) && `„${st.text}“ fett, einzeilig, Vorschau oben`;
+      return soll(st.fett && st.zeile && st.text === "Kleingedruckt 1.pdf" && oben && gewaehlt?.breite > 60 && gewaehlt.text === "Kleingedruckt 1.pdf", { ...st, oben, gewaehlt }) && `„${st.text}“ fett, einzeilig, Vorschau oben; in „Gewählt“ ${gewaehlt.breite} px breit`;
     });
     await step(`${name}: Gegenprobe – Schnitt von Hand wieder setzen ergibt 3 Briefe (so war es ohne Erkennung), „Anhängen“ nimmt ihn wieder weg`, async () => {
       await page.click("[data-schnitt='1']");

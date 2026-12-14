@@ -138,6 +138,8 @@ export type StapelAnschluss = {
   /** Fertige Teile an die App. `aufgeteilt` = mehr als ein Teil oder Seiten weggelassen/gedreht. Gibt die Kennungen der Teile zurück. */
   uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean) => Promise<string[]>;
   einordnen?: StapelEinordnen;
+  /** „Text mit KI prüfen“ im Schritt Trennen – in BEIDEN Modi (Paket 119, Klaus 14.12.: aus den unsicheren Wörtern lernen). Ohne: `einordnen.bearbeiten`. */
+  ki?: StapelKi;
   /** Text eines übergebenen Teils hat sich geändert (angenommene Berichtigungen) */
   textGeaendert?: (id: string, text: string) => Promise<void>;
 };

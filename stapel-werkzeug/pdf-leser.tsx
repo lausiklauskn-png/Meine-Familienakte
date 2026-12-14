@@ -225,7 +225,7 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
                 const ub = (zl.unsicher || []).find((u) => u.s === offen.s && u.l === offen.l)?.b;
                 const r = gedreht(ub ?? trefferRahmen(zl, offen.s, offen.l), d);
                 const unten = r.y + r.h > 86;
-                return <form className={`pl-wortfeld${unten ? " pl-wortfeld-oben" : ""}`} style={{ left: `${Math.max(0, Math.min(r.x, 60))}%`, top: unten ? `${Math.max(0, r.y - 0.5)}%` : `${r.y + r.h + 0.5}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
+                return <form className={`pl-wortfeld${unten ? " pl-wortfeld-oben" : ""}`} style={{ left: `${Math.max(0, Math.min(r.x, 60))}%`, maxWidth: `calc(${100 - Math.max(0, Math.min(r.x, 60))}% - 6px)`, top: unten ? `${Math.max(0, r.y - 0.5)}%` : `${r.y + r.h + 0.5}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
                   <input ref={wortEingabe} value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" data-leser-wort/>
                   <button type="submit" className="icon-button" aria-label="Stimmt" title="Stimmt (mit Änderung übernehmen)" data-leser-wort-stimmt>✓</button>
                   {(() => { const u = kiVon(offen); return u?.ki ? <>

@@ -39,6 +39,18 @@ const a: StapelAnschluss = {
     return teile.map((t, i) => `${q.key}#${i}#${t.datei.name}`);
   },
 };
+// ?ki=1 → „Text mit KI prüfen“ im Schritt Trennen (Paket 119): einfache umkehrbare Probe-Maske, kein Schlüssel → Kopierweg; Lernpaare im Speicher der Probe
+if (new URLSearchParams(location.search).has("ki")) {
+  const NAMEN = ["Erika Probe", "Max Probe"];
+  a.ki = {
+    tor: () => ({
+      verdecken: (text, map) => { const m = { ...map }; let t = text; for (const n of NAMEN) if (t.includes(n)) { let k = Object.keys(m).find((x) => m[x] === n); if (!k) { k = `⟦NAME-${Object.keys(m).length + 1}⟧`; m[k] = n; } t = t.split(n).join(k); } return { text: t, map: m, leck: null }; },
+      zurueck: (text, map) => { let t = text; for (const [k, v] of Object.entries(map)) t = t.split(k).join(v); return { text: t, offen: [] }; },
+    }),
+    direkt: async () => ({ grund: "Kein Schlüssel in der Probe." }),
+    lernpaare: { lesen: () => JSON.parse(localStorage.getItem("probe-stapel-lernpaare") || "[]"), schreiben: (l) => localStorage.setItem("probe-stapel-lernpaare", JSON.stringify(l)) },
+  };
+}
 // ?hg=1 → „Im Hintergrund vorbereiten“ im Modus organizer (Paket 119 Punkt 9): Teile gehen über `uebergeben` in die Liste, Zeilen nach __vorgaenge
 (w as unknown as { __vorgaenge: VorgangZeile[] }).__vorgaenge = [];
 if (new URLSearchParams(location.search).has("hg")) a.hintergrund = organizerHintergrund({ dienste, uebergeben: a.uebergeben, name: "Stapel prüfen", link: { text: "Im Organizer ansehen", ziel: "organizer" },

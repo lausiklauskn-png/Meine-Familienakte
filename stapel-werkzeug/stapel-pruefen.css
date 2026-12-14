@@ -77,7 +77,14 @@
 
 /* Paket 119 Punkt 11: Dateinamen als fette Textlinks, einzeilig */
 .stapel-datei-zeile { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; }
-.stapel-datei-zeile > input { flex: none; margin: 0; }
+.stapel-datei-zeile > input { flex: none; width: auto; margin: 0; }
 .stapel-pruefen .stapel-dateilink, .stapel-dateilink { font-weight: 700; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .stapel-name { display: flex; min-width: 0; align-items: baseline; gap: 4px; white-space: nowrap; }
 .stapel-name > .stapel-dateilink, .stapel-name > .stapel-zeile-text { flex: 0 1 auto; }
+
+/* Paket 119: „Text mit KI prüfen“ im Schritt Trennen – eine schlanke Zeile über dem Leser, Haken je Brief an seiner ersten Seite */
+.stapel-trenn-ki { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--knopf-luecke, 6px); margin: 2px 0 6px; }
+.stapel-trenn-ki .button { white-space: nowrap; }
+.stapel-trenn-wahl { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; min-height: 28px; border-radius: 8px; background: var(--surface, #fff); font-size: 13px; cursor: pointer; }
+.stapel-trenn-wahl input { margin: 0; }
+.stapel-trenn-ki .stapel-wahl-alle { padding: 0; margin: 0; min-height: 28px; background: none; border: 0; font-size: 14px; }

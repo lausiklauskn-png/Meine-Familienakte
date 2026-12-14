@@ -60,7 +60,7 @@
 .pl-unsicher::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% + 1px); height: 5px; border-radius: 2px; background: #d40000; box-shadow: 0 0 0 1px rgba(255, 255, 255, .9); pointer-events: none; }
 .pl-unsicher:hover, .pl-unsicher.offen { background: rgba(212, 0, 0, .10); }
 .pl-wortfeld { position: absolute; z-index: 3; display: flex; gap: 4px; align-items: center; background: var(--paper, #ffffff); border: 1px solid var(--line, #d8e2ea); border-radius: 8px; padding: 4px; box-shadow: 0 3px 10px rgba(0,0,0,.2); max-width: calc(100% - 8px); }
-.pl-wortfeld input { width: 12em; max-width: 50vw; padding: 4px 6px; border: 1px solid var(--line, #d8e2ea); border-radius: 6px; font: inherit; min-width: 0; }
+.pl-wortfeld input { flex: 1 1 8em; width: 12em; max-width: 50vw; padding: 4px 6px; border: 1px solid var(--line, #d8e2ea); border-radius: 6px; font: inherit; min-width: 0; }
 .pl-wortfeld .icon-button { width: 30px; height: 30px; display: grid; place-items: center; }
 .pl-pruefen { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 /* KI-Berichtigung (Weg „Texterkennung prüfen“): blau gestrichelt statt rot; geschützte Angaben orange umrandet */
@@ -70,3 +70,6 @@
 /* Paket 119 Punkt 3: ganz unten auf der Seite steht das Korrekturfeld über dem Wort (sonst darunter). */
 .pl-wortfeld.pl-wortfeld-oben { transform: translateY(-100%); }
 .pl-neu-zeichnen { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; font-weight: 700; }
+
+/* Paket 119: Knöpfe im Korrekturfeld brechen nie um und bleiben im Bild (Handy 360) */
+.pl-wortfeld > button, .pl-wortfeld > .text-link { flex: none; white-space: nowrap; }

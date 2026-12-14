@@ -83,7 +83,7 @@ export function StapelPruefen(props: Props) {
   const ki = useMemo(() => (props.profil ? akteKi(props.profil) : undefined), [props.profil]);
   const anschluss = useMemo<StapelAnschluss>(() => ({
     modus: "akte", texte: STAPEL_TEXTE, speicher: STAPEL_SPEICHER, ui: UI, dienste: stapelDiensteAkte,
-    pdfLib: pdfLibLaden, drucken: dateiDrucken, teilen: dateiTeilen, oeffnen: (f) => openFile(f, f.name), ordner: ORDNER, hintergrund: HINTERGRUND, lesart: LESART,
+    pdfLib: pdfLibLaden, drucken: dateiDrucken, teilen: dateiTeilen, oeffnen: (f) => openFile(f, f.name), ordner: ORDNER, hintergrund: HINTERGRUND, lesart: LESART, ki,
     stand: { merken: (s) => standMerken(s), vergessen: standVergessen },
     dateiVon: (id) => p.current.dateiVon(id), textVon: (id) => p.current.textVon(id),
     // ganz und schon im Eingang: bleibt dieser Eingang; sonst die Teile (oder die gewählte Datei) neu einreihen
