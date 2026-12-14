@@ -7,6 +7,7 @@ import { stapelDienste } from "../../stapel-werkzeug/dienste";
 import type { StapelAnschluss, StapelTeil, StapelQuelle } from "../../stapel-werkzeug/anschluss";
 import type { PdfJs, PdfLib } from "../../stapel-werkzeug/kern/index.ts";
 import { standLesen } from "../../stapel-werkzeug/kern/stand.ts";
+import { organizerHintergrund, type VorgangZeile } from "../../stapel-werkzeug/hintergrund";
 
 const skript = (src: string) => new Promise<void>((ok, nein) => { const s = document.createElement("script"); s.src = src; s.onload = () => ok(); s.onerror = nein; document.head.appendChild(s); });
 const w = window as unknown as { pdfjsLib?: PdfJs & { GlobalWorkerOptions: { workerSrc: string } }; PDFLib?: PdfLib; __uebergeben: Array<{ quelle: string; aufgeteilt: boolean; hersteller: string; teile: Array<{ name: string; groesse: number; text: number; seiten: number[] }> }>; __gemerkt: unknown[] };
@@ -38,6 +39,10 @@ const a: StapelAnschluss = {
     return teile.map((t, i) => `${q.key}#${i}#${t.datei.name}`);
   },
 };
+// ?hg=1 → „Im Hintergrund vorbereiten“ im Modus organizer (Paket 119 Punkt 9): Teile gehen über `uebergeben` in die Liste, Zeilen nach __vorgaenge
+(w as unknown as { __vorgaenge: VorgangZeile[] }).__vorgaenge = [];
+if (new URLSearchParams(location.search).has("hg")) a.hintergrund = organizerHintergrund({ dienste, uebergeben: a.uebergeben, name: "Stapel prüfen", link: { text: "Im Organizer ansehen", ziel: "organizer" },
+  vorgang: (m) => (w as unknown as { __vorgaenge: VorgangZeile[] }).__vorgaenge.push(m), kleingedruckt: "probe-stapel-kleingedruckt" });
 const root = createRoot(document.getElementById("probe")!);
 // `fortsetzen` = gemerkter Stand (über die Fassungs-Weiche wie in einer App)
 const zeigen = (fortsetzen?: unknown) => root.render(<StapelWerkzeug key={Date.now()} a={a} bereit fortsetzen={fortsetzen ? standLesen<File>(fortsetzen) : null} onClose={() => { document.body.dataset.zu = "1"; }}/>);

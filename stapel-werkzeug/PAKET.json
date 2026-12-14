@@ -7,6 +7,7 @@
   "dateien": {
     "anschluss.ts": "27fcf6b7f1f3fddad26fad94504e2fd05083820bd97fb6776f83db6ecdb56e99",
     "dienste.ts": "78c6454c8cfd50d6583c74ed7f74f229230e9a1e95ac3f335e2edfd2eae0e5ab",
+    "hintergrund.ts": "164ddbd7392c19a245cb39447f16533c1327775cf613575abf8b91401eff7ae5",
     "kern/erkennung.ts": "e98e13a353245cc8c5c26fed171abaae118b1e3c6ed93abc6ec98b8364184e3a",
     "kern/index.ts": "adfa01579a7cb328ab5cd42498b3b26cb323d3d140d2b627bfcba255ea20765c",
     "kern/lesbar.ts": "3adbcf0a99ef9c3c6fd281669f3ee0de3e97dde8338a97b1791e6f54432be751",
@@ -16,11 +17,12 @@
     "ki-bearbeiten.ts": "25c1cdda53047a1168d4dbb0b27baeba6a3047000f5c5341e2f0b979a493c797",
     "ki-einordnen.ts": "7fdb07434f8c3c3e78db120d5e97ed5d359f393de85a25df4f30d7c949eaf4a1",
     "ki-kopieren.tsx": "c2c8ec023ed6181a8f6f8100848c21ad1ab1a344d681512f7a69eefdad9032d9",
+    "lernen.ts": "d7ace15ba4c637467e59e97e198c1713b795fe40e3f570b9e56d95baeabb196e",
     "ordner-waehlen.ts": "1c23bd4238f83f818efa6b8100990da75b4fde7c510b61606976409a7bacd6c7",
     "pdf-leser.css": "7687a6cf875df010c479c454045aa8d86fb258bd36cda4dda9512b783637e787",
     "pdf-leser.tsx": "3423bd052645649bc23242c49666ee6806e6ab7cbabfee745d6ba94419e72dcb",
     "stapel-pruefen.css": "3a31a4e6f70369eba2505451827050a2296945e3481e188318dc50d65bde6333",
-    "stapel-pruefen.tsx": "585514be7ae391e0f261ed84855bd57035f4678be210ef3486bdc32f18787f8e",
+    "stapel-pruefen.tsx": "a2b3300925ac132a44e729d0604c1c1a6ef7ff54ad6ebbb13c8d9d5ea59b7275",
     "ziehen.ts": "9d42e41c7194aad8adb75f8fc74954ce6f0861163e7cb7aea6b5677d993b184c",
     "zusammen-container.tsx": "902f6d73b83e137c0d16a4c7c4de5cf0cdb6ecf632a9466903fb44765ade91e6",
     "zusammen.css": "badc6a079aa6acd9e0084a1f7069078e86a1c083b8c3486d8a8e20865b01747a"

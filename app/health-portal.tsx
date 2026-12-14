@@ -1,6 +1,6 @@
 import { SchriftKnopf } from "./schrift-knopf";
 import { Fortschritt, HintergrundZeilen } from "./fortschritt";
-import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
+import { VORGANG_ZIEL, vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { anKi, PseudoFenster, PseudoKnopf } from "./pseudo-knopf";
 import { textAlsPdf } from "../lib/text-pdf";
 import { MaskeProfileKarte } from "./maske-profile";
@@ -993,6 +993,8 @@ function HealthPortalContent() {
   useEffect(() => { const h = () => setParkZahl((z) => z + 1); window.addEventListener("familienakte:parkliste", h); return () => window.removeEventListener("familienakte:parkliste", h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // „Stapel scannen“ gibt es nicht mehr: ein alter Link (Lesezeichen, Hilfe) landet im Datei-Organizer.
   useEffect(() => { if (active === "stapel") go("organizer"); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Paket 119 Punkt 9: Link einer fertigen Hintergrund-Zeile (B7), z. B. „Im Organizer ansehen“ – nur bekannte Ziele
+  useEffect(() => { const z = (e: Event) => { if ((e as CustomEvent<{ ziel?: string }>).detail?.ziel === "organizer") go("organizer"); }; window.addEventListener(VORGANG_ZIEL, z); return () => window.removeEventListener(VORGANG_ZIEL, z); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const openLocalUpload = () => { window.dispatchEvent(new Event(ABLEGEN_OEFFNEN)); };
   // Knopf „Ablegen“ im Kopf (2.28.39): Fotos, Dateien oder ein ganzer Ordner gehen in den Eingang zur Prüfung.
   const ablegenAusKopf = (files: File[], quelle: DocumentIntakeSource, wahl: "foto" | "dateien" | "ordner") => {

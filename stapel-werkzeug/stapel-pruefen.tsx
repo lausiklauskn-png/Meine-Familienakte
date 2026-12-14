@@ -4,6 +4,7 @@
  *  Modus „organizer“: nach dem Trennen gehen die Teile an die App, fertig (kein Einordnen, keine KI; „Weiter ohne Trennen“).
  *  Ohne App-Namen und ohne eigenen Speicher: alles Anwendungsbezogene kommt über den Anschluss (./anschluss.ts). */
 import { eingabeLesen } from "./ordner-waehlen";
+import { kleinLesen, kleinMerken } from "./lernen";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, GripVertical, Layers, Plus, Printer, RefreshCw, Scissors, Share2, Trash2, Undo2, X } from "lucide-react";
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
@@ -21,13 +22,6 @@ import { anschlussPruefen, type BriefEintrag, type BriefVorgabe, type KopieBrief
 export type { BriefVorgabe, StapelQuelle } from "./anschluss";
 
 function stelleLesen(schluessel: string, k: string): number { try { return Number((JSON.parse(localStorage.getItem(schluessel) || "{}") as Record<string, number>)[k]) || 0; } catch { return 0; } }
-// Paket 119 Punkt 10: Lernpaare Kleingedrucktes (Art → Wahl), im Gerätespeicher der App
-type KleinLern = Partial<Record<KleinArt, { wahl: KleinWahl; n: number }>>;
-function kleinLesen(schluessel?: string): KleinLern { if (!schluessel) return {}; try { return JSON.parse(localStorage.getItem(schluessel) || "{}") as KleinLern; } catch { return {}; } }
-function kleinMerken(schluessel: string | undefined, art: KleinArt, wahl: KleinWahl) {
-  if (!schluessel) return; const l = kleinLesen(schluessel); l[art] = { wahl, n: (l[art]?.wahl === wahl ? l[art]!.n : 0) + 1 };
-  try { localStorage.setItem(schluessel, JSON.stringify(l)); } catch { /* nur für diese Sitzung */ }
-}
 function stelleMerken(schluessel: string, k: string, i: number) {
   try { const m = JSON.parse(localStorage.getItem(schluessel) || "{}") as Record<string, number>; delete m[k]; m[k] = i; const e = Object.entries(m).slice(-20); localStorage.setItem(schluessel, JSON.stringify(Object.fromEntries(e))); } catch { /* nur diese Sitzung */ }
 }
@@ -73,7 +67,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   // das Ergebnis lag ungenutzt im Speicher. Jetzt steht groß „✓ n Briefe bereit – Jetzt prüfen“ (springt zu „2 Trennen“).
   const [bereitBriefe, setBereitBriefe] = useState<number | null>(null);
   useEffect(() => { an.hintergrund?.fenster(true); return () => an.hintergrund?.fenster(false); }, [an.hintergrund]);
-  useEffect(() => an.hintergrund?.hoeren((j) => { setImHg(j?.laeuft ? j.text || "wird gelesen …" : ""); setBereitBriefe(j && !j.laeuft && j.briefe > 0 ? j.briefe : null); if (j && !j.laeuft && j.fehler) setHinweis(j.fehler); }), [an.hintergrund]);
+  useEffect(() => an.hintergrund?.hoeren((j) => { setImHg(j?.laeuft ? j.text || "wird gelesen …" : ""); setBereitBriefe(!organizer && j && !j.laeuft && j.briefe > 0 ? j.briefe : null); if (j && !j.laeuft && j.fehler) setHinweis(j.fehler); }), [an.hintergrund]);
   const vorhandenePdfs = vorhanden;
   const dateiRef = useRef<HTMLInputElement>(null);
   const ordnerRef = useRef<HTMLInputElement>(null);
@@ -624,7 +618,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {gewaehlt.filter((g) => g.file).length > 0 && <><h3 className="stapel-zwischen">Gewählt ({gewaehlt.filter((g) => g.file).length}){gewaehlt.filter((g) => g.file).length > 8 && <button type="button" className="text-link" onClick={() => setAlleZeigen((v) => !v)}>{alleZeigen ? " weniger zeigen" : " alle zeigen"}</button>}</h3><ul className="stapel-liste">{gewaehlt.filter((g) => g.file).slice(0, alleZeigen ? undefined : 8).map((g) => <li key={g.key}><label className="check-row"><input type="checkbox" checked onChange={() => setGewaehlt((alt) => alt.filter((x) => x.key !== g.key))}/><span className="stapel-zeile-text">{g.name}</span></label></li>)}</ul></>}
         {!bereit && <p className="form-error">{an.texte.ohneSpeicher}</p>}
-        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}{organizer && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit} onClick={() => void ohneTrennen()} title="Jede gewählte Datei geht ganz weiter, ohne Lesen und Trennen" data-stapel-ohne-trennen><span className="stapel-lang">Weiter ohne Trennen</span><span className="stapel-kurz">Ohne Trennen</span></button>}{an.hintergrund && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title="Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung." data-stapel-hintergrund><span className="stapel-lang">Im Hintergrund vorbereiten</span><span className="stapel-kurz">Im Hintergrund</span></button>}<button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
+        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}{organizer && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit} onClick={() => void ohneTrennen()} title="Jede gewählte Datei geht ganz weiter, ohne Lesen und Trennen" data-stapel-ohne-trennen><span className="stapel-lang">Weiter ohne Trennen</span><span className="stapel-kurz">Ohne Trennen</span></button>}{an.hintergrund && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title={organizer ? "Lesen, Texterkennung und Trennen laufen weiter, auch wenn dieses Fenster zu ist. Die Teile kommen danach in die Liste." : "Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung."} data-stapel-hintergrund><span className="stapel-lang">Im Hintergrund vorbereiten</span><span className="stapel-kurz">Im Hintergrund</span></button>}<button type="button" className="button primary" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
       </section>}
 
       {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">

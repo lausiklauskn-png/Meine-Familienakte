@@ -4209,6 +4209,11 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 @media (prefers-reduced-motion: reduce) { .fa-fortschritt.unbestimmt .fa-fortschritt-balken > i { animation-duration: 4s; } }
 .hintergrund-zeilen { display: grid; gap: 4px; margin: 0 auto; padding: 6px 16px; width: 100%; max-width: 1440px; box-sizing: border-box; background: #f4f9fb; border-bottom: 1px solid var(--line); }
 .hintergrund-zeilen .fa-fortschritt { margin: 0; }
+/* Paket 119 Punkt 9: fertige Hintergrund-Meldung als kleine Zeile mit Link und × (kein Balken) */
+.hintergrund-fertig { display: flex; align-items: center; gap: var(--knopf-luecke, 6px); margin: 0; min-width: 0; font-size: 14px; }
+.hintergrund-fertig-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hintergrund-fertig .text-link { white-space: nowrap; flex: none; }
+@media (max-width: 600px) { .hintergrund-fertig-text b { display: none; } }
 
 /* ---- B12 Knopfmaß (HS2 10.12.2026): alle Knöpfe gleich hoch und einzeilig – Handy 32 px, sonst 36 px; Schrift 14 px, Symbol 16 px,
    Radius 8 px. Der Text bricht nie um; passt er nicht, wird er kürzer (im Text, nicht im CSS). Tippfläche nie über größere Knöpfe.

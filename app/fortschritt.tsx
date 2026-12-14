@@ -3,7 +3,8 @@
 // je Vorgang genau ein benannter Balken am Ort des Vorgangs, kein bloßes Drehen, nie zwei übereinander; Hintergrund-Vorgänge als
 // je eine benannte Zeile oben in der Hülle (`HintergrundZeilen`, Speicher `lib/hintergrund.ts`).
 import { useEffect, useState } from "react";
-import { anteil, vorgaenge, vorgaengeAbonnieren, vorgaengeAnbinden, type Vorgang } from "../lib/hintergrund";
+import { X } from "lucide-react";
+import { anteil, VORGANG_ZIEL, vorgaenge, vorgaengeAbonnieren, vorgaengeAnbinden, vorgangEnde, type Vorgang } from "../lib/hintergrund";
 
 /** Benannter Balken. Ohne `gesamt` läuft ein Streifen (unbestimmt) – nie nur ein drehendes Zeichen. */
 export function Fortschritt({ name, n, gesamt, text, ...rest }: { name: string; n?: number; gesamt?: number; text?: string } & Record<`data-${string}`, string | undefined>) {
@@ -26,6 +27,12 @@ export function HintergrundZeilen() {
   useEffect(() => vorgaengeAnbinden(window), []);
   if (!liste.length) return null;
   return <section className="hintergrund-zeilen" aria-label="Läuft im Hintergrund" data-hintergrund-zeilen>
-    {liste.map((v) => <Fortschritt key={v.id} name={v.name} n={v.n} gesamt={v.gesamt} text={v.text} data-hintergrund-vorgang={v.id}/>)}
+    {liste.map((v) => v.fertig
+      ? <p key={v.id} className="hintergrund-fertig" role="status" data-hintergrund-vorgang={v.id} data-hintergrund-fertig>
+          <span className="hintergrund-fertig-text"><b>{v.name}:</b> {v.text}</span>
+          {v.link && <button type="button" className="text-link" onClick={() => { window.dispatchEvent(new CustomEvent(VORGANG_ZIEL, { detail: { id: v.id, ziel: v.link!.ziel } })); vorgangEnde(v.id); }} data-hintergrund-link={v.link.ziel}>{v.link.text}</button>}
+          <button type="button" className="icon-button symbol-handy" onClick={() => vorgangEnde(v.id)} aria-label="Meldung schließen" title="Meldung schließen" data-hintergrund-weg><X size={16} aria-hidden="true"/></button>
+        </p>
+      : <Fortschritt key={v.id} name={v.name} n={v.n} gesamt={v.gesamt} text={v.text} data-hintergrund-vorgang={v.id}/>)}
   </section>;
 }
