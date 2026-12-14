@@ -716,6 +716,12 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
             <label className="check-row"><input type="checkbox" checked={kopie.uhrzeit} onChange={(e) => setKopie({ ...kopie, uhrzeit: e.target.checked })} data-stapel-kopie-uhrzeit/><span>Uhrzeit anhängen</span></label></>}
           {kopieFehler && <p className="form-error">{kopieFehler}</p>}
         </div>}
+        {/* Paket 119 Punkt 6 (Klaus: „Ablegen (2)“ blieb grau, ohne zu sagen warum): Grund als kleine Zeile mit den beiden Auswegen. */}
+        {bestaetigte.length > 0 && (kopie.an || ablage === "kopien") && !kopie.ordner && <p className="stapel-unterzeile stapel-gesperrt-grund" role="status" data-stapel-ablegen-grund>
+          {ablage === "kopien" ? "Für die lesbaren Kopien fehlt noch ein Ordner." : "„Zusätzlich als lesbare Kopie“ ist an, aber es fehlt ein Ordner."}{" "}
+          <button type="button" className="text-link" onClick={() => { setKopieFehler(""); void ein.kopie!.ordnerWaehlen().then((w) => setKopie({ ...w, an: true })).catch((e) => { if ((e as DOMException)?.name !== "AbortError") setKopieFehler(e instanceof Error ? e.message : "Ordner nicht gewählt."); }); }} data-stapel-ablegen-grund-ordner>Ordner wählen</button>
+          {ablage === "akte" && <>{" · "}<button type="button" className="text-link" onClick={() => setKopie({ ...kopie, an: false })} data-stapel-ablegen-ohne-kopie>ohne Kopie ablegen</button></>}
+        </p>}
         <div className="modal-actions stapel-knoepfe">
           <SpaeterKnopf/>
           <button type="button" className="button primary" disabled={!bestaetigte.length || ((kopie.an || ablage === "kopien") && !kopie.ordner)} onClick={() => void ablegenLos()} data-stapel-ablegen>{ablage === "kopien" ? "Kopien speichern" : "Ablegen"} ({bestaetigte.length}) <ChevronRight size={16} aria-hidden="true"/></button>

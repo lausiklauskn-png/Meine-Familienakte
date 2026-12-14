@@ -33,3 +33,34 @@
 .stapel-ki-kopieren .stapel-ki-feld { display: grid; gap: 4px; margin: 8px 0; }
 .stapel-ki-kopieren textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .85rem; }
 .stapel-einordnen-kopf { flex-wrap: wrap; }
+
+/* Paket 119 Punkt 4 (HS2/Klaus 14.12.2026): das Fenster selbst steht fest, nur der Inhalt scrollt – die Knopfleiste (Zurück · Trennung
+   stimmt · Ablegen …) klebt unten und ist immer zu sehen. Gehört ins Paket (vorher nur im Stylesheet der Familienakte, darum fehlte es
+   im Organizer). */
+/* Klaus 10.12.2026 (40 Seiten): Kopf (Schritte, Stapel-Zeile, Werkzeugleiste des Lesers) und Fuß (Haupthandlungen) stehen fest,
+   nur Miniaturen und Seiten scrollen; in den anderen Schritten scrollt der Inhalt, die Knöpfe bleiben unten sichtbar. */
+.modal-backdrop:has(> .stapel-pruefen) { padding: 12px; }
+.stapel-pruefen { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); overflow: hidden; }
+.stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 24px); }
+.stapel-pruefen > .modal-head, .stapel-pruefen > .stapel-schritte { flex: none; }
+.stapel-pruefen > .stapel-teil { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.stapel-pruefen > .stapel-teil > * { flex: none; }
+.stapel-pruefen > .stapel-teil > .modal-actions { position: sticky; bottom: 0; z-index: 3; margin-top: auto; padding-top: 10px; background: var(--paper, #fff); }
+.stapel-pruefen > .stapel-teil[data-stapel-schritt="trennen"] { overflow: hidden; }
+.stapel-pruefen [data-stapel-schritt="trennen"] > .pdf-leser { flex: 1 1 auto; height: auto; min-height: 180px; }
+.stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-unterzeile, .stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-art { margin: 4px 0; }
+@media (max-width: 480px) {
+  .modal-backdrop:has(> .stapel-pruefen) { padding: 4px; }
+  .stapel-pruefen { padding: 10px; max-height: calc(100dvh - 8px); }
+  .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 8px); }
+  .stapel-pruefen .stapel-schritte { margin: 6px 0 2px; }
+  .stapel-pruefen > .stapel-teil > .modal-actions { margin-top: 6px; padding-top: 6px; gap: 6px; }
+  .stapel-pruefen > .stapel-teil > .modal-actions .button { min-height: 34px; padding: 5px 9px; font-size: .84rem; }
+}
+/* Paket 119 Punkt 11 (HS2/Klaus 14.12.2026): Hinweise im Fenster als kleine Zeile, nie als Kasten; Dateinamen fett und einzeilig (… am Ende). */
+.stapel-pruefen .form-error { margin: 4px 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--danger, #a3262a); font-size: 13px; line-height: 1.35; }
+.stapel-pruefen .stapel-bereit { margin: 0 0 8px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--green-ink, #176a3a); font-size: 14px; }
+.stapel-pruefen .stapel-bereit strong { font-size: inherit; }
+.stapel-pruefen .stapel-stand { margin: 6px 0; font-size: 13px; }
+.stapel-pruefen .stapel-zeile-text, .stapel-pruefen .stapel-liste .check-row > span { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-gesperrt-grund { font-size: 13px; }
