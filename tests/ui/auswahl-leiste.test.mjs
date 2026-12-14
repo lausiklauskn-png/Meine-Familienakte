@@ -46,12 +46,14 @@ try {
   // der nächste Tipp wählt wieder alle; daneben „(n gewählt)“ und direkt „✦ Mit KI bearbeiten (n)“.
   const alleHaken = async (l, wahl, n) => {
     const haken = l.locator("[data-auswahl-alle]"); const stand = () => haken.getAttribute("aria-checked"); const zahl = () => l.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
+    // der Eingang merkt die Auswahl im Gerät – die Zahl folgt einen Augenblick später, darum je Schritt auf die Zahl warten
+    const bis = (z) => l.locator(`[data-auswahl-zahl="${z}"]`).waitFor({ timeout: 8000 }).catch(() => {});
     const s0 = await stand();
-    await haken.click(); const an = [await stand(), await zahl(), await l.locator("[data-auswahl-zahl]").innerText()];
+    await haken.click(); await bis(n); const an = [await stand(), await zahl(), await l.locator("[data-auswahl-zahl]").innerText()];
     const erste = await l.locator(".auswahl-aktionen > button").first().innerText().catch(() => "");
-    await wahl().first().uncheck(); const halb = [await stand(), await zahl(), await haken.evaluate((el) => el.indeterminate)];
-    await haken.click(); const wieder = [await stand(), await zahl()];
-    await haken.click(); const aus = [await stand(), await zahl()];
+    await wahl().first().click(); await bis(n - 1); const halb = [await stand(), await zahl(), await haken.evaluate((el) => el.indeterminate)];
+    await haken.click(); await bis(n); const wieder = [await stand(), await zahl()];
+    await haken.click(); await bis(0); const aus = [await stand(), await zahl()];
     return soll(s0 === "false" && an[0] === "true" && an[1] === String(n) && an[2].trim() === `(${n} gewählt)` && halb[0] === "mixed" && halb[1] === String(n - 1) && halb[2] === true
       && wieder[0] === "true" && wieder[1] === String(n) && aus[0] === "false" && aus[1] === "0" && (erste === "" || erste.includes(`Mit KI bearbeiten (${n})`)), { s0, an, erste, halb, wieder, aus });
   };
