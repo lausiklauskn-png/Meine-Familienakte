@@ -30,7 +30,7 @@ try {
       await zeile.locator("button").click(); await page.waitForTimeout(500);
       const h1 = await page.locator("h1").first().innerText();
       await footer(page, "Eingang");
-      return soll(n === start && /Unterlagen in der Akte – zur Bibliothek/.test(t) && /Dokumentenbibliothek/.test(h1), { t, n, start, h1 });
+      return soll(n === start && /Unterlagen( in der Akte)? – zur Bibliothek/.test(t) && /Dokumentenbibliothek/.test(h1), { t, n, start, h1 });
     });
     await step(`${name}: zugeklappt sind alle Kästen gleich – Überschrift ▸ (Knopf), ⓘ im Kopf, nichts über den Rand; Cloud-Ordner nicht höher`, async () => {
       const alle = page.locator(".klapp-alle"); await alle.scrollIntoViewIfNeeded();

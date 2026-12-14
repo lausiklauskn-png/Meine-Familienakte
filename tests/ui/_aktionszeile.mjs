@@ -17,3 +17,15 @@ export const aktionszeilenPruefen = (page, wurzel = "body") => page.evaluate((se
   }
   return { zeilen, funde };
 }, wurzel);
+
+// Knopfmaß: „bei 360 px höchstens zwei Reihen je Gruppe“ – für Knopfgruppen, die (noch) keine Aktionszeile sind (`.button-row`, `.modal-actions`).
+export const knopfgruppenPruefen = (page, wurzel = "body") => page.evaluate((sel) => {
+  const funde = []; let gruppen = 0;
+  for (const g of document.querySelectorAll(`${sel} :is(.button-row, .modal-actions)`)) {
+    if (!g.offsetParent || g.closest("[data-aktionszeile]")) continue;
+    const k = [...g.querySelectorAll(":scope > button, :scope > a.button")].filter((b) => b.offsetParent); if (k.length < 2) continue; gruppen++;
+    const reihen = new Set(k.map((b) => Math.round(b.getBoundingClientRect().top / 6))).size;
+    if (innerWidth <= 600 && reihen > 2) funde.push(`${k.length} Knöpfe in ${reihen} Reihen: ${k.map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || "?").slice(0, 16)).join(" | ").slice(0, 120)}`);
+  }
+  return { gruppen, funde };
+}, wurzel);

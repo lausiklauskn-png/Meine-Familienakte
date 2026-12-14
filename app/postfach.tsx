@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
 import { ANNAHME_QUELLE, akteAbgelegt, akteAblegenLesen, akteHallo, annahmeSatz, herkunftNotiz, herkunftSatz, rueckwegAnker, type MailHerkunft } from "../lib/akte-annahme";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
+import { lernZaehlen } from "./lern-zaehler";
 
 // Annahme aus Private Brain Pro (Klaus 04.12.2026): die Akte meldet sich beim Rahmen (`akte-hallo` mit Name und Bereichen) und nimmt
 // `akte-ablegen` an – ein Paket je Mail, jeder Anhang wird ein eigener Eingang mit Vorschlag und Herkunft; Antwort `akte-abgelegt`.
@@ -67,21 +68,30 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
   const entwurfSenden = () => { if (entwurf) rahmen.current?.contentWindow?.postMessage({ typ: "fa-pbmail-entwurf", an: entwurf.an, betreff: entwurf.betreff, text: entwurf.text, ...(entwurf.anlage ? { anlage: entwurf.anlage } : {}) }, location.origin); };
   useEffect(() => { offenerRahmen = rahmen.current; return () => { offenerRahmen = null; }; }, []);
   const [annahme, setAnnahme] = useState("");
+  // Rückweg „Mail öffnen ›“ (Klaus 14.12.2026: „blinkt kurz auf und schließt sich wieder“): die Brücke meldet, ob die Mail offen ist
+  // („offen“), von selbst wieder zuging („zu“) oder nicht mehr im Postfach liegt („fehlt“ – den Satz mit Grund zeigt das Postfach selbst).
+  const [rueckweg, setRueckweg] = useState<"" | "offen" | "zu" | "fehlt">("");
+  // Geht das Fenster in den ersten Sekunden nach „Mail öffnen ›“ wieder zu, zählt der Lernbericht nur, WODURCH (Knopf, Esc, Zurück des
+  // Geräts, Postfach) – kein Inhalt. So lässt sich am Gerät sehen, was es geschlossen hat.
+  const geoeffnet = useRef(Date.now());
+  const zu = (grund: "knopf" | "esc" | "zurueck" | "postfach") => { if (oeffne && Date.now() - geoeffnet.current < 6000) lernZaehlen("bedienung", `postfach.frueh-zu.${grund}`); onClose(); };
+  const zuRef = useRef(zu); zuRef.current = zu;
   const [hinweisWeg, setHinweisWeg] = useState(false);
-  useEffect(() => { setHinweisWeg(false); }, [annahme, entwurfStand]);
+  useEffect(() => { setHinweisWeg(false); }, [annahme, entwurfStand, rueckweg]);
   // Hinweise zum Entwurf gehen nach kurzer Zeit von selbst (Geräte-Test 07.12.2026: „Schreibfenster ließ sich nicht öffnen“ stand dauerhaft im Kopf);
   // „Postfach lädt …“ bleibt, solange geladen wird.
   useEffect(() => { if (!entwurfStand || entwurfStand === "laedt") return; const z = window.setTimeout(() => setHinweisWeg(true), 12000); return () => window.clearTimeout(z); }, [entwurfStand]);
   const hallo = () => { rahmen.current?.contentWindow?.postMessage(akteHallo(annahmeBereiche, annahmeOrte), location.origin); };
   useEffect(() => {
     knopf.current?.focus();
-    const taste = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    const zurueck = (e: Event) => { e.preventDefault(); onClose(); };
+    const taste = (e: KeyboardEvent) => { if (e.key === "Escape") zuRef.current("esc"); };
+    const zurueck = (e: Event) => { e.preventDefault(); zuRef.current("zurueck"); };
     const an = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== rahmen.current?.contentWindow) return;
       const d = (e.data || {}) as { typ?: string; id?: string; name?: string; bytes?: Uint8Array; ok?: boolean; hinweis?: string };
       if (d.typ === "akte-bereit") { hallo(); return; }
-      if (d.typ === "akte-zurueck") { onClose(); return; } // „‹“ auf der Ordner-Ebene im Postfach (Private Brain Pro 1.0.74) schließt den Rahmen
+      if (d.typ === "akte-zurueck") { zuRef.current("postfach"); return; }
+      if (d.typ === "fa-pbmail-rueckweg") { const st = (e.data as { stand?: string }).stand; if (st === "offen" || st === "zu" || st === "fehlt") setRueckweg(st); return; } // „‹“ auf der Ordner-Ebene im Postfach (Private Brain Pro 1.0.74) schließt den Rahmen
       if (d.typ === "akte-ablegen") {
         const fenster = rahmen.current?.contentWindow;
         const kennung = typeof d.id === "string" ? d.id : "";
@@ -125,11 +135,12 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
     window.addEventListener("message", an);
     const vorher = document.body.style.overflow; document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", taste); window.removeEventListener("familienakte:zurueck", zurueck); window.removeEventListener("message", an); document.body.style.overflow = vorher; };
-  }, [onClose]);
-  return createPortal(<div className="pro-verbund-rahmen postfach-rahmen" data-postfach role="dialog" aria-modal="true" aria-label="E-Mail">
+  // Nur einmal: vorher hing die Wirkung an `onClose` (bei jedem Neuzeichnen der Seite neu) und holte den Fokus jedes Mal aus dem Postfach auf „Zurück“.
+  }, []);
+  return createPortal(<div className="pro-verbund-rahmen postfach-rahmen" data-postfach data-postfach-mail={rueckweg || undefined} role="dialog" aria-modal="true" aria-label="E-Mail">
     {/* Klaus 07.12.2026: Mail im Vollbild – oben nur „‹ Zurück“ (zurück zur Akte mit Navi-Leiste), eine flache Zeile; Hinweise gehen per Tipp weg. */}
     <div className="pro-verbund-kopf postfach-kopf">
-      <button ref={knopf} type="button" className="button secondary klein postfach-zurueck" data-postfach-schliessen onClick={onClose} aria-label="E-Mail schließen, zurück zur Familienakte"><ChevronLeft size={16}/> Zurück</button>
+      <button ref={knopf} type="button" className="button secondary klein postfach-zurueck" data-postfach-schliessen onClick={() => zu("knopf")} aria-label="E-Mail schließen, zurück zur Familienakte"><ChevronLeft size={16}/> Zurück</button>
       {frage && <span className="postfach-vorgang" data-postfach-vorgang><span className="flach-e">Zu welchem Vorgang?</span>
         <select value={wahl} onChange={(e) => setWahl(e.target.value)} aria-label="Zu welchem Vorgang?" data-postfach-vorgang-wahl><option value="">Ohne Vorgang</option>{annahmeVorgaenge.map((v) => <option key={v.id} value={v.id}>{v.titel}</option>)}</select>
         <button type="button" className="button primary klein" onClick={() => frage.weiter(wahl)} data-postfach-vorgang-ok>In den Eingang ({frage.anzahl})</button></span>}
@@ -139,6 +150,7 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
         {entwurf && entwurfStand === "fehler" && <span className="fine-print" role="status" data-postfach-entwurf="fehler">Das Schreibfenster ließ sich nicht öffnen – bitte im Postfach „Verfassen“ tippen{entwurf.text ? "; der Entwurf steht weiter an der Karte bei Claude" : ""}.</span>}
         {entwurf && entwurfStand === "ohne-anlage" && <span className="fine-print" role="status" data-postfach-entwurf="ohne-anlage">Entwurf eingetragen, die Anlage ließ sich nicht anhängen. Bitte dort selbst anhängen.</span>}
         {entwurf && entwurfStand === "offen" && <span className="fine-print" role="status" data-postfach-entwurf="offen">Entwurf eingetragen. Gesendet wird erst mit deinem Tipp.</span>}
+        {rueckweg === "zu" && <span className="fine-print" role="status" data-postfach-rueckweg="zu">Die Mail ging von selbst wieder zu, weil das Postfach noch lud. Sie steht in der Liste – bitte dort antippen.</span>}
         {annahme && <span className="fine-print" role="status" data-postfach-annahme>{annahme}</span>}
       </span>}
     </div>

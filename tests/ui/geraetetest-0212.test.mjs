@@ -104,7 +104,7 @@ try {
     const r = await k.evaluate((el) => { const b = el.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { h: b.height, w: b.width, trifft: !!t && (t === el || el.contains(t)) }; });
     await k.click();
     await page.waitForFunction(() => /Kopiert/.test(document.querySelector("[data-ki-kopieren]")?.textContent || ""), null, { timeout: 5000 });
-    const soll_h = parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--knopf-hoehe")));
+    const soll_h = await page.evaluate(() => (() => { const c = getComputedStyle(document.documentElement), v = c.getPropertyValue("--knopf-hoehe").trim(); return parseFloat(v) * (v.endsWith("rem") ? parseFloat(c.fontSize) : 1); })()); // Variable steht in rem (wächst mit A··A)
     return soll(Math.abs(r.h - soll_h) <= 1 && r.trifft, { ...r, soll_h }) && `Höhe ${Math.round(r.h)} px · „Kopiert“`;
   });
   // Gerätetest 2.28.106 (Klaus 08.12.2026): „Neue Unterlagen“ und „Neu in der Akte“ sind EIN Kasten „Eingang“ – wieder vier Kästen.

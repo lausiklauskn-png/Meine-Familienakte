@@ -3,6 +3,7 @@
 // ≤ 600 px: bekannte Handlungen nur als quadratischer Symbolknopf (`icon-button`, 32×32, aria-label + title), der Hauptknopf mit Wort,
 // weniger bekannte Handlungen im Menü „⋯ Mehr“ mit Text – alles in EINER Zeile. Ab 601 px: alle als Symbol + Text in einer Reihe.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { sperrKnopf, type Sperre } from "./gesperrt";
 import { MoreHorizontal } from "lucide-react";
 
 export type Aktion = {
@@ -16,6 +17,8 @@ export type Aktion = {
   art: "symbol" | "haupt" | "mehr";
   onClick: () => void;
   disabled?: boolean;
+  /** Gesperrt mit Grund und offenem Schritt (Regel „Zustände“): der Knopf bleibt antippbar und führt dorthin. */
+  sperre?: Sperre | null | false;
   gefahr?: boolean;
   titel?: string;
   /** data-Attribute für Proben und Wegemessung (bleiben an genau einem Knopf). */
@@ -34,7 +37,8 @@ export function useSchmal(): boolean {
   return schmal;
 }
 
-function MehrMenue({ aktionen }: { aktionen: Aktion[] }) {
+/** Menü „⋯ Mehr“ – auch für die Auswahl-Leiste (dort sind die Beschriftungen Knoten, z. B. mit Zähler). */
+export function MehrMenue({ aktionen }: { aktionen: Array<Omit<Aktion, "text" | "art"> & { text: ReactNode }> }) {
   const [offen, setOffen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -58,9 +62,9 @@ export function AktionsLeiste({ aktionen, klein = false, zusatz, className = "" 
   const mehr = schmal ? aktionen.filter((a) => a.art === "mehr") : [];
   return <div className={`aktionszeile ${className}`.trim()} data-aktionszeile>
     {aktionen.filter((a) => !(schmal && a.art === "mehr")).map((a) => {
-      if (schmal && a.art === "symbol") return <button key={a.id} type="button" className={`icon-button${a.gefahr ? " aktion-gefahr" : ""}`} aria-label={a.text} title={a.titel || a.text} disabled={a.disabled} onClick={a.onClick} {...a.data}>{a.symbol}</button>;
+      if (schmal && a.art === "symbol") return <button key={a.id} type="button" className={`icon-button${a.gefahr ? " aktion-gefahr" : ""}`} aria-label={a.text} disabled={a.disabled} {...sperrKnopf(a.sperre, a.onClick, a.titel || a.text)} {...a.data}>{a.symbol}</button>;
       const primaer = a.art === "haupt";
-      return <button key={a.id} type="button" className={`button ${primaer ? "primary" : "secondary"} ${groesse}${a.gefahr ? " gefahr" : ""}`} title={a.titel} disabled={a.disabled} onClick={a.onClick} {...a.data}>{a.symbol}{a.kurz ? <><span className="nur-breit">{a.text}</span><span className="nur-schmal">{a.kurz}</span></> : <span>{a.text}</span>}</button>;
+      return <button key={a.id} type="button" className={`button ${primaer ? "primary" : "secondary"} ${groesse}${a.gefahr ? " gefahr" : ""}`} disabled={a.disabled} {...sperrKnopf(a.sperre, a.onClick, a.titel)} {...a.data}>{a.symbol}{a.kurz ? <><span className="nur-breit">{a.text}</span><span className="nur-schmal">{a.kurz}</span></> : <span>{a.text}</span>}</button>;
     })}
     {mehr.length > 0 && <MehrMenue aktionen={mehr}/>}
     {zusatz}

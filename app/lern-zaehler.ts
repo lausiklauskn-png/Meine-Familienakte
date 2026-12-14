@@ -3,7 +3,7 @@
  * Eigene Zählwerte: `lernZaehlen(abschnitt, kennung)`. Fremde Quellen (Stapel-Paket, später Datei-Organizer über die Brücke) melden sich mit
  * `lernQuelleSetzen`; ihre Zählwerte gehen durch dieselbe Säuberung (`lernWerteSaeubern`) wie die eigenen.
  */
-import { lernAddieren, lernWerteSaeubern, LERN_ABSCHNITTE, type LernAbschnitt, type LernWerte } from "../lib/lernbericht.ts";
+import { lernAddieren, lernFremdAnnehmen, lernWerteSaeubern, LERN_ABSCHNITTE, type LernAbschnitt, type LernWerte } from "../lib/lernbericht.ts";
 
 const SPEICHER = "familienakte-lernen-v1";
 /** Zählwerte des Stapel-Pakets (dort `stapelLernenLesen`/`stapelLernenSchreiben` in app/stapel-namen.ts); bis es auf main ist, über den Schlüssel. */
@@ -16,6 +16,14 @@ function schreiben(a: Ablage) { try { localStorage.setItem(SPEICHER, JSON.string
 export function lernZaehlen(abschnitt: LernAbschnitt, kennung: string, n = 1) {
   const a = lesen(); const neu = lernAddieren(lernWerteSaeubern(a[abschnitt]), kennung, n);
   if (neu !== a[abschnitt]) { a[abschnitt] = neu; schreiben(a); }
+}
+
+/** Fremde Zählwerte annehmen (Brücke zum Datei-Organizer, verdrahtet der Hauptstrang): nur { abschnitt: "organizer", schluessel, anzahl }
+ *  mit Schlüsseln aus `LERN_FREMD_SCHLUESSEL` – Rückgabe: wie viele angenommen und verworfen wurden. Gespeichert wie die eigenen Zählwerte. */
+export function lernFremdZaehlen(meldung: unknown): { angenommen: number; verworfen: number } {
+  const a = lesen(); const r = lernFremdAnnehmen(lernWerteSaeubern(a.organizer), meldung, "organizer");
+  if (r.angenommen) { a.organizer = r.werte; schreiben(a); }
+  return { angenommen: r.angenommen, verworfen: r.verworfen };
 }
 
 const quellen = new Map<LernAbschnitt, () => unknown>([

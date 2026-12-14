@@ -7,7 +7,8 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // Klaus 08.11.2026 (Vorschau neugestaltung-2.28.39, Punkte 1 und 4): „So fängst du an“ ganz oben; ein Name „Cockpit“ statt „Objekt-Cockpit“.
 // 2.28.39 Navigation (U6, U10, U11): Punkte im Cockpit-Kasten und in „Zuletzt wichtig“ öffnen genau diesen Punkt.
 // Klaus 11.11.2026 (Textdurchsicht C): Unterzeile unter „Alles Wichtige an einem Ort“ gestrichen; Fußzeile ohne alten Namen.
-export const START_PAGE_REFERENCE_SHA256 = "5324df89ff499778b55fcfce8e72aa3bc3c1118e097c5ea22deb77a19a545f88";
+// Oberfläche 119 (Klaus 14.12.2026, HS2): Kopftext im blauen Feld weg, „Als Nächstes“ höchstens zwei – Referenz neu gesetzt.
+export const START_PAGE_REFERENCE_SHA256 = "a4f71b6569543a8fef6d07c323aa5f272139c4b5b8caa5b22ff6f4167e088766";
 // Plan HS 07.12.2026 (S2): Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Kasten „Neue Unterlagen“ und „Neu in der Akte“.
 
 export type MenuSection =

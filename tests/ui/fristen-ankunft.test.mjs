@@ -68,7 +68,8 @@ try {
   await step("Ablegen (Sammelbestätigung): keine zweite Frist am selben Tag, die vorhandene ist mit der Unterlage verknüpft", async () => {
     await footer(page, "Eingang");
     const leiste = page.locator('[data-auswahl-leiste="Eingänge"]');
-    if (await leiste.locator("[data-auswahl-aufheben]").count()) await leiste.locator("[data-auswahl-aufheben]").click();
+    // Auswahl leeren über den Alle-Haken („Auswahl aufheben“ gibt es seit Oberfläche 119 nicht mehr)
+    for (let i = 0; i < 2 && (await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl")) !== "0"; i++) { const vor = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl"); await leiste.locator("[data-auswahl-alle]").click(); await page.waitForFunction((v) => document.querySelector('[data-auswahl-leiste="Eingänge"] [data-auswahl-zahl]')?.dataset.auswahlZahl !== v, vor, { timeout: 8000 }).catch(() => {}); }
     await zeile("Kanzlei Nord").locator("[data-queue-wahl]").click();
     await zeile("Kanzlei Nord").locator("[data-queue-wahl]:checked").waitFor();
     await page.locator('[data-auswahl-leiste="Eingänge"] [data-auswahl-aktion="ablegen"]').click();
