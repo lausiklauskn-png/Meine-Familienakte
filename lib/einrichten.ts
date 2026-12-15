@@ -13,11 +13,16 @@ export function backupNoetig(letzte: string | null | undefined, zuletztGeaendert
   return !frisch && zuletztGeaendert > new Date(t).toISOString();
 }
 
-export type Eingaben = { tresor: "offen" | "gesperrt" | "fehlt"; backupMoeglich: boolean; backupNoetig: boolean; /** Sicherung einfach (04.12.2026): Sicherung rot (seit 7 Tagen nicht gelungen oder echter Fehler) */ backupFehler?: boolean; sprache: boolean; ki: boolean; auto: boolean; geraete: boolean; weg: Partial<Record<SchrittId, boolean>> };
+/** 2.28.121 A4: „nicht_lesbar“ = Akte da, aber nicht lesbar (voller Speicher); „ablage“ = Pro-Tresor offen, aber nicht als Ablage gewählt. */
+export type TresorStand = "offen" | "gesperrt" | "fehlt" | "nicht_lesbar" | "ablage";
+export type Eingaben = { tresor: TresorStand; backupMoeglich: boolean; backupNoetig: boolean; /** Sicherung einfach (04.12.2026): Sicherung rot (seit 7 Tagen nicht gelungen oder echter Fehler) */ backupFehler?: boolean; sprache: boolean; ki: boolean; auto: boolean; geraete: boolean; weg: Partial<Record<SchrittId, boolean>> };
 /** Die Pillen mit Stand. pflicht = lässt sich nicht grau schalten. Geräte abgleichen ist grau, bis man es wählt (kein Muss). */
 export function schritte(e: Eingaben): Schritt[] {
   return [
-    { id: "tresor", wort: e.tresor === "gesperrt" ? "Tresor entsperren" : "Tresor", stand: e.tresor === "offen" ? "gruen" : "rot", pflicht: true },
+    // 2.28.121 A4 (Klaus 15.12.2026: roter Chip „Tresor?“, obwohl der Pro-Tresor offen war): die Pille sagt, was fehlt – mit „?“
+    // (Regel „Zustände“), und genau so heißt der rote Knopf am Ziel (Regel „Roter Faden“).
+    { id: "tresor", wort: e.tresor === "nicht_lesbar" ? "Akte lesen" : e.tresor === "ablage" ? "Ablage im Pro-Tresor" : e.tresor === "gesperrt" ? "Tresor entsperren" : e.tresor === "fehlt" ? "Tresor einrichten" : "Tresor",
+      stand: e.tresor === "offen" ? "gruen" : "rot", pflicht: true },
     { id: "backup", wort: "Backup", stand: !e.backupMoeglich ? "grau" : e.backupNoetig || e.backupFehler ? "rot" : "gruen", pflicht: true },
     { id: "sprache", wort: "Spracherkennung", stand: e.sprache ? "gruen" : "grau" },
     { id: "ki", wort: "KI-Schlüssel", stand: e.ki ? "gruen" : e.weg.ki ? "grau" : "rot" },

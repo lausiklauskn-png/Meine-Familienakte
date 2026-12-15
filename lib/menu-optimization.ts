@@ -8,7 +8,8 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // 2.28.39 Navigation (U6, U10, U11): Punkte im Cockpit-Kasten und in „Zuletzt wichtig“ öffnen genau diesen Punkt.
 // Klaus 11.11.2026 (Textdurchsicht C): Unterzeile unter „Alles Wichtige an einem Ort“ gestrichen; Fußzeile ohne alten Namen.
 // Oberfläche 119 (Klaus 14.12.2026, HS2): Kopftext im blauen Feld weg, „Als Nächstes“ höchstens zwei – Referenz neu gesetzt.
-export const START_PAGE_REFERENCE_SHA256 = "a4f71b6569543a8fef6d07c323aa5f272139c4b5b8caa5b22ff6f4167e088766";
+// 2.28.121 A4 (HS2 15.12.2026): „Unterlagen –“ bei nicht lesbarer Akte – Referenz neu gesetzt.
+export const START_PAGE_REFERENCE_SHA256 = "c14590712e7797ec559d2c1ac19069106d88dd047b4828c01c629d3ddaa288ef";
 // Plan HS 07.12.2026 (S2): Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Kasten „Neue Unterlagen“ und „Neu in der Akte“.
 
 export type MenuSection =

@@ -2,6 +2,8 @@
  *  Gestaltung nach Klaus: je Entscheidung ein Block mit Überschrift, Zustand in einer Zeile und nur seinen Knöpfen,
  *  Wahlen als getrennte Felder, höchstens ein Hauptknopf je Block, Seltenes hinter „Mehr“, Erklärungen hinter dem „?“.
  *  Am Handy untereinander, am PC nebeneinander (CSS .entscheid-bloecke). */
+import { sperrKnopf } from "./gesperrt";
+import { AKTE_NEU_OEFFNEN, speicherFehler } from "../lib/speicher-fehler";
 import { Fortschritt } from "./fortschritt";
 import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -15,7 +17,7 @@ import { abgleichZeigenErzwungen } from "./laufwerk-karte";
 import { hierZumZiel } from "./sprung";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtSichern, type LaufErgebnis, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, type LaufErgebnis, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { demoActive } from "../lib/demo-workspace";
 
 type Notice = { kind: "success" | "error" | "info"; text: string; laeuft?: boolean; issue?: string; knopf?: { text: string; ereignis: string } } | null;
@@ -119,7 +121,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const [geladen, setGeladen] = useState(false);
   const [art, setArt] = useState<"verschluesselt" | "lesbar">("verschluesselt");
   const [modus, setModus] = useState<Modus>("sichern");
-  const [pw, setPw] = useState<{ zweck: "einrichten" | "synchron"; handle?: FileSystemDirectoryHandle } | null>(null);
+  const [pw, setPw] = useState<{ zweck: "einrichten" | "synchron"; handle?: FileSystemDirectoryHandle; vorhanden?: VorhandeneEinrichtung } | null>(null);
   const [notfall, setNotfall] = useState<{ notfall: string; ordner: string; erstellt: string } | null>(null);
   const [arbeitsort, setArbeitsort] = useState("");
   const [mehrereGeraete, setMehrereGeraete] = useState(false);
@@ -144,7 +146,8 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     let versuche = 0; const springen = () => { if (document.querySelector(".zurueck-hier, .hilfe-ziel-rahmen")) return; if (hierZumZiel("[data-pro-tresor-entsperren]") || ++versuche > 20) return; window.setTimeout(springen, 150); };
     window.setTimeout(springen, 600); }, [tresorZu]);
   const kann = geraetKann();
-  const laden = useCallback(async () => { const w = await zweiterOrtLesen(); setZ(w); setAmpel(await sicherungAmpelLesen(w)); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
+  const [einstellungFehler, setEinstellungFehler] = useState<unknown>(null);
+  const laden = useCallback(async () => { const g = await zweiterOrtLesenGeprueft(); setEinstellungFehler(g.fehler); const w = g.z; setZ(w); setAmpel(g.fehler ? { stufe: "hinweis", satz: "Gemerkte Sicherung gerade nicht lesbar.", ziel: "waehlen" } : await sicherungAmpelLesen(w)); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
   useEffect(() => {
     let lebt = true;
@@ -182,12 +185,12 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     catch (e) { fehler(e, "Die Sicherung ist nicht gelungen."); }
     finally { await laden(); setLaeuft(false); onBusy(false); }
   };
-  const einrichtenLos = async (handle: FileSystemDirectoryHandle, passwort: string | null) => {
+  const einrichtenLos = async (handle: FileSystemDirectoryHandle, passwort: string | null, vorhanden?: VorhandeneEinrichtung) => {
     onBusy(true);
     try {
-      const r = await zweiterOrtEinrichten({ handle, verschluesselt: art === "verschluesselt", passwort, modus, appVersion });
+      const r = await zweiterOrtEinrichten({ handle, verschluesselt: art === "verschluesselt", passwort, modus, appVersion, vorhanden: vorhanden || null });
       await laden(); setBeheben(null);
-      onNotice({ kind: "success", text: `Sicherung auf „${r.ort.name}“ eingerichtet.${r.synchronHinweis ? ` ${r.synchronHinweis}` : ""} Die erste Sicherung startet jetzt.` });
+      onNotice({ kind: "success", text: vorhanden ? `Vorhandene Sicherung auf „${r.ort.name}“ wieder verbunden – mit ihrem bisherigen Passwort und Notfallblatt. Die nächste Sicherung startet jetzt.` : `Sicherung auf „${r.ort.name}“ eingerichtet.${r.synchronHinweis ? ` ${r.synchronHinweis}` : ""} Die erste Sicherung startet jetzt.` });
       if (r.notfall) setNotfall({ notfall: r.notfall, ordner: r.ort.name, erstellt: r.ort.angelegt });
       onBusy(false);
       await sichern(r.ort);
@@ -198,6 +201,13 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     try {
       const handle = await ortWaehlen();
       if (await istBackupOrdner(handle)) throw new BackupImBackup(handle.name); // gleich nach der Wahl, vor jeder Passwortfrage
+      // 2.28.121 A5: liegt dort schon eine Sicherung dieser App (andere Kennung als die gemerkte), wird sie wieder verbunden – nie eine zweite.
+      const vorhanden = await vorhandeneEinrichtung(handle).catch(() => null);
+      if (vorhanden && vorhanden.kennung !== z?.kennung) {
+        if (vorhanden.verschluesselt && vorhanden.kopf) setPw({ zweck: "einrichten", handle, vorhanden });
+        else await einrichtenLos(handle, null, vorhanden);
+        return;
+      }
       // Klaus 07.12.2026: „Anderen Speicher wählen“ verlangte ein neues Passwort und ein neues Notfallblatt. Jetzt wechselt nur der Ort –
       // dasselbe Passwort, derselbe Notfallschlüssel – und es wird gleich einmal gesichert und zurückgelesen.
       if (z && umziehbar(z) && art === "verschluesselt") {
@@ -223,7 +233,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   };
   const pwLos = async (passwort: string) => {
     const p = pw; setPw(null); if (!p) return;
-    if (p.zweck === "einrichten" && p.handle) { await einrichtenLos(p.handle, passwort); return; }
+    if (p.zweck === "einrichten" && p.handle) { await einrichtenLos(p.handle, passwort, p.vorhanden); return; }
     onBusy(true);
     try { const r = await modusAendern("synchron", passwort, appVersion); await laden(); onNotice({ kind: "success", text: r.hinweis }); }
     catch (e) { fehler(e, "„Synchron halten“ konnte nicht eingerichtet werden."); if (z) setModus(z.modus); }
@@ -249,10 +259,13 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
         <div data-sicherung-hier><dt>Hier arbeitest du</dt><dd>{arbeitsort || hier || "noch kein Tresor gewählt"}</dd></div>
         <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{wohinText}{!laeuft && z?.geraet?.letzte ? <small data-zweiter-ort-geraet> · auf dem Gerät {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}</small> : null}</dd></div>
       </dl>
+      {einstellungFehler ? <p role="alert" className="pro-tresor-meldung" data-zweiter-ort-lesefehler>Gemerkte Sicherung gerade nicht lesbar: {speicherFehler(einstellungFehler).text}. <span className="fine-print">Grund: {speicherFehler(einstellungFehler).grund}</span>{" "}
+        <button className="button secondary" type="button" onClick={() => void laden()} data-zweiter-ort-neu-lesen>Neu lesen</button></p> : null}
       <div className="button-row">{z
-        ? <><button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "secondary" : "primary"}`} disabled={busy || !akte} onClick={() => void sichern(z)} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>
+        ? <><button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "secondary" : "primary"}`} disabled={busy} {...sperrKnopf(!akte && { grund: "Erst muss die Akte lesbar sein – sie wird neu gelesen.", ziel: () => window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)) }, () => void sichern(z))} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>
           <button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "primary" : "secondary"}`} disabled={busy} onClick={() => void ortNeu()} data-zweiter-ort-anderer data-zweiter-ort-anderer-direkt><HardDrive size={16}/> Anderen Speicher wählen</button></>
-        : <button className="button primary" disabled={busy || !akte} onClick={() => void ortNeu()} data-zweiter-ort-waehlen><HardDrive size={16}/> Speicher wählen …</button>}
+        : <button className="button primary" disabled={busy} {...sperrKnopf(!akte ? { grund: "Erst muss die Akte lesbar sein – sie wird neu gelesen.", ziel: () => window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)) }
+            : einstellungFehler ? { grund: "Erst die gemerkte Sicherung neu lesen – sonst entstünde eine zweite.", ziel: () => void laden() } : null, () => void ortNeu())} data-zweiter-ort-waehlen><HardDrive size={16}/> Speicher wählen …</button>}
         <InfoPopover label="Welcher Speicher erklären" text={`${WOHIN}\n• Du wählst nur den Speicher; die App legt dort „Familienakte_Backup“ an.\n• Ein schon benutzter Ordner (z. B. „Familienakte_Backup“) wird erkannt und weiterbenutzt.\n• Derselbe Datenträger wie die Akte wird abgewiesen, ebenso ein Ordner, der selbst ein Backup ist (kein Backup im Backup).\n• „Anderen Speicher wählen“ behält dein Passwort und dein Notfallblatt; nur der Ort wechselt.`}/></div>
       {beheben && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-beheben>{beheben}</p>}
     </>}
@@ -278,13 +291,13 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     </section>}
     {mehr}
   </MehrMoeglichkeiten>
-  {pw && <PasswortNeuDialog synchron={pw.zweck === "synchron"} onLos={(p) => void pwLos(p)} onClose={() => { setPw(null); if (z) { setArt(z.verschluesselt ? "verschluesselt" : "lesbar"); setModus(z.modus); } }}/>}
+  {pw && <PasswortNeuDialog synchron={pw.zweck === "synchron" || !!pw.vorhanden} vorhanden={pw.vorhanden} onLos={(p) => void pwLos(p)} onClose={() => { setPw(null); if (z) { setArt(z.verschluesselt ? "verschluesselt" : "lesbar"); setModus(z.modus); } }}/>}
   {notfall && <NotfallblattDialog notfall={notfall.notfall} ordner={notfall.ordner} erstellt={notfall.erstellt} appVersion={appVersion} onDrucken={onDrucken} onClose={() => setNotfall(null)}/>}
   </>;
 }
 
 /** Neues Passwort (zweimal) – oder bei „Synchron halten“ das vorhandene Passwort der Sicherung (einmal). */
-function PasswortNeuDialog({ synchron, onLos, onClose }: { synchron: boolean; onLos: (pw: string) => void; onClose: () => void }) {
+function PasswortNeuDialog({ synchron, vorhanden, onLos, onClose }: { synchron: boolean; vorhanden?: VorhandeneEinrichtung; onLos: (pw: string) => void; onClose: () => void }) {
   const [pw, setPw] = useState(""); const [pw2, setPw2] = useState(""); const [zeigen, setZeigen] = useState(false); const [f, setF] = useState("");
   const los = () => {
     if (synchron) { if (!pw) { setF("Bitte das Passwort eingeben."); return; } onLos(pw); return; }
@@ -296,6 +309,7 @@ function PasswortNeuDialog({ synchron, onLos, onClose }: { synchron: boolean; on
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="zweiter-ort-pw" data-zweiter-ort-passwort>
       <div className="modal-head"><div><span className="badge">Zweiter Ort</span><h2 id="zweiter-ort-pw">{synchron ? "Passwort der Sicherung" : "Passwort für die Sicherung"}</h2></div><button className="icon-button" onClick={onClose} aria-label="Fenster schließen"><X/></button></div>
       <div className="form-grid">
+        {vorhanden && <p data-zweiter-ort-vorhanden>Hier liegt schon eine Sicherung dieser Akte (vom {new Date(vorhanden.erstellt).toLocaleDateString("de-DE")}). Bitte ihr bisheriges Passwort eingeben – sie wird wieder verbunden, es entsteht keine zweite.</p>}
         <label>{synchron ? "Passwort" : `Passwort (mindestens ${PASSWORT_MINDESTLAENGE} Zeichen)`}<input type={zeigen ? "text" : "password"} value={pw} autoComplete={synchron ? "current-password" : "new-password"} onChange={(e) => { setPw(e.target.value); setF(""); }} data-passwort/></label>
         {!synchron && <label>Passwort wiederholen<input type={zeigen ? "text" : "password"} value={pw2} autoComplete="new-password" onChange={(e) => { setPw2(e.target.value); setF(""); }} data-passwort-wieder/></label>}
         <PasswortZeigen an={zeigen} onChange={setZeigen}/>

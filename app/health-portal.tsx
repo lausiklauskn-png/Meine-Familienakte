@@ -16,7 +16,7 @@ import { NotfallblattDialog, PapierkorbLeerenDialog, SicherungAnlegenDialog, Sic
 import { LaufwerkKarteWennEingerichtet, abgleichWaehlen } from "./laufwerk-karte";
 import { KopfKnopf, Kopfleiste } from "./kopfleiste";
 import { EINRICHTEN_NEU, EinrichtenLeiste, backupHeuteNichtSetzen, fensterSchliessen, istWindowsHuelle, useSchliessenFrage, zuletztGeaendert } from "./einrichten-leiste";
-import { backupNoetig } from "../lib/einrichten";
+import { backupNoetig, type TresorStand } from "../lib/einrichten";
 import { ORT_NEU_WAEHLEN, SICHERUNG_BEHEBEN, ZweiterOrtKarte, sicherungAmpelLesen, useZweiterOrtAuto, zweiterOrtNeuAnfordern } from "./zweiter-ort-karte";
 import { CloudOrdnerKarte, useCloudOrdnerAuto } from "./cloud-ordner-karte";
 import type { Hereinholen } from "./cloud-ordner";
@@ -249,6 +249,7 @@ import { createLocalCorrespondenceBundle } from "./local-vault";
 import { isBrowserVault, browserStorageKind, folderPickerSupported } from "./local-vault";
 import { beispielIdsVon, removeSampleFamily, sampleDataPresent, seedSampleFamily } from "./sample-family";
 import { BspEcke, BspProvider } from "./bsp-ecke";
+import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler } from "../lib/speicher-fehler";
 
 // Welche Fassung läuft (Klaus 2026-10-31: „damit ich nicht nur am Icon erkenne, was es für eine Version ist“):
 // in der Android- und der Windows-App „Pro“, im Browser (PWA) „Basic“ — wie BookLedgerPro / BookLedger Basic.
@@ -794,6 +795,7 @@ function HealthPortalContent() {
   const intakeAnalyses = useRef(new Set<string>());
   const [oneDriveHandle, setOneDriveHandle] = useState<FileSystemDirectoryHandle | null>(null);
   const [localVaultHandle, setLocalVaultHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const [akteFehler, setAkteFehler] = useState<import("../lib/speicher-fehler").SpeicherFehler | null>(null);
   const [inboxFolderHandle, setInboxFolderHandle] = useState<FileSystemDirectoryHandle | null>(null);
   const [inboxFolderName, setInboxFolderName] = useState("");
   const [inventorySourceHandle, setInventorySourceHandle] = useState<FileSystemDirectoryHandle | null>(null);
@@ -887,7 +889,7 @@ function HealthPortalContent() {
   const localVaultReachable = !!localVaultHandle && !!localVaultSummary;
   const vaultReachable = oneDriveReachable || localVaultReachable;
   const browserStorage = isBrowserVault(localVaultHandle);
-  const { destination: proDestination, refresh: refreshProDestination } = useProDestination((oneDriveHandle ? oneDriveReachable : localVaultReachable) ? vaultHandle : null);
+  const { destination: proDestination, proOffen, refresh: refreshProDestination } = useProDestination((oneDriveHandle ? oneDriveReachable : localVaultReachable) ? vaultHandle : null);
   const vaultRemembered = !!oneDriveHandle || (!!localVaultHandle && !browserStorage) || !!proDestination;
   const setActionState = (action: ActionKey, state: ActionState) => {
     setActionStates((current) => ({ ...current, [action]: state }));
@@ -946,8 +948,46 @@ function HealthPortalContent() {
           setLocalVaultSummary(await getVaultSummary(local));
         }
       }
-    }).catch(() => undefined);
+      setAkteFehler(null);
+    }).catch((error) => {
+      const f = speicherFehler(error); setAkteFehler(f);
+      setNotice({ kind: "error", issue: "akte-lesen", text: `Akte öffnen: ${f.text}. Grund: ${f.grund}`, ...(f.voll ? { knopf: { text: "Organizer leeren", ereignis: ORGANIZER_LEEREN } } : {}) });
+    });
   }, []);
+  /** 2.28.121 A1 (Klaus 15.12.2026: voller Speicher beim Start → „Unterlagen 0“, „Tresor?“, Übergeben ging erst nach Neustart): die Akte
+   *  öffnet ihren Aktenordner still neu, sobald sie ihn braucht – vor dem Übergeben, beim Öffnen von Tresor/Bibliothek, nach „Organizer
+   *  leeren“ (Ereignis AKTE_NEU_OEFFNEN) und wenn das Fenster zurückkommt. Nie „Neustart nötig“. Nur der Aktenordner der App (nicht OneDrive). */
+  const akteFehlerRef = useRef(akteFehler); akteFehlerRef.current = akteFehler;
+  const akteOeffnenLauf = useRef<Promise<FileSystemDirectoryHandle | null> | null>(null);
+  const akteStand = useRef<{ handle: FileSystemDirectoryHandle | null; fehler: boolean }>({ handle: null, fehler: false });
+  akteStand.current = { handle: oneDriveHandle || localVaultHandle, fehler: !!akteFehler };
+  const akteSichern = useCallback(async (): Promise<FileSystemDirectoryHandle | null> => {
+    const jetzt = akteStand.current;
+    if (jetzt.handle && !jetzt.fehler) return jetzt.handle;
+    if (demoActive() || oneDriveHandle) return jetzt.handle;
+    if (!akteOeffnenLauf.current) akteOeffnenLauf.current = (async () => {
+      try {
+        const local = await rememberedVault();
+        if (!local || !(await requestVaultPermission(local))) return null;
+        const data = await readLocalVaultData(local);
+        setLocalVaultHandle(local); setLocalVaultName(local.name); applyLocalData(data);
+        setLocalVaultSummary(await getVaultSummary(local).catch(() => null));
+        setAkteFehler(null); refreshProDestination();
+        return local;
+      } catch (error) { setAkteFehler(speicherFehler(error)); return null; }
+      finally { akteOeffnenLauf.current = null; }
+    })();
+    return akteOeffnenLauf.current;
+  }, [oneDriveHandle]);
+  useEffect(() => {
+    const neu = () => { if (!akteStand.current.handle || akteStand.current.fehler) void akteSichern(); };
+    const sicht = () => { if (document.visibilityState === "visible") neu(); };
+    window.addEventListener(AKTE_NEU_OEFFNEN, neu); window.addEventListener("focus", neu); document.addEventListener("visibilitychange", sicht);
+    return () => { window.removeEventListener(AKTE_NEU_OEFFNEN, neu); window.removeEventListener("focus", neu); document.removeEventListener("visibilitychange", sicht); };
+  }, [akteSichern]);
+  // Jeder Seitenwechsel (auch „< Akte“ aus dem Organizer) versucht es, solange die Akte fehlt; ist sie offen, kehrt akteSichern sofort zurück.
+  useEffect(() => { void akteSichern(); }, [active, akteSichern]);
+  useEffect(() => { const h = () => go("organizer"); window.addEventListener(ORGANIZER_LEEREN, h); return () => window.removeEventListener(ORGANIZER_LEEREN, h); });
   useEffect(() => {
     rememberedInboxFolder().then((handle) => {
       if (handle) { setInboxFolderHandle(handle); setInboxFolderName(handle.name); }
@@ -2022,13 +2062,20 @@ function HealthPortalContent() {
    *  direkt an den Kasten, in dem man ihn verbindet – am Tablet der Pro-Tresor, sonst der Tresor. */
   const zumTresor = () => go("security", undefined, { ziel: androidApp() || proDestination ? "[data-pro-tresor]" : '[data-hilfe-ziel="datentresor"]' });
   // Einrichten-Leiste (Plan 02.12.2026 P9): jede Pille springt direkt an ihre Stelle.
-  const tresorStand: "offen" | "gesperrt" | "fehlt" = demoActive() ? "offen" : proDestination ? (proDestination.ready ? "offen" : "gesperrt") : (oneDriveReachable || (localVaultReachable && !browserStorage)) ? "offen" : "fehlt";
+  // 2.28.121 A4: „Akte nicht lesbar“ (voller Speicher) vor allem anderen; Akte im App-Speicher mit offenem, aber nicht gewähltem Pro-Tresor = „ablage“.
+  const tresorStand: TresorStand = demoActive() ? "offen" : akteFehler ? "nicht_lesbar" : proDestination ? (proDestination.ready ? "offen" : "gesperrt") : (oneDriveReachable || (localVaultReachable && !browserStorage)) ? "offen" : proOffen ? "ablage" : "fehlt";
   const geaendertZuletzt = useMemo(() => zuletztGeaendert([familyRecords as Array<{ updatedAt?: string; createdAt?: string }>, localDocuments as unknown as Array<{ updatedAt?: string; addedAt?: string }>]), [familyRecords, localDocuments]);
   // „Beheben“ an der Sicherungs-Meldung und an der roten Pille (Klaus 04.12.2026): zur Karte springen, dort leuchtet der nächste Knopf.
   const goOrtRef = useRef(go); goOrtRef.current = go;
   useEffect(() => { const f = () => { zweiterOrtNeuAnfordern(); goOrtRef.current("security", undefined, { ziel: "[data-zweiter-ort]" }); }; window.addEventListener(ORT_NEU_WAEHLEN, f); return () => window.removeEventListener(ORT_NEU_WAEHLEN, f); }, []);
   const einrichtenZiele = {
-    tresor: () => { if (tresorStand === "gesperrt") void proTresor.entsperren().then(() => refreshProDestination()).catch(() => zumTresor()); else zumTresor(); },
+    tresor: () => {
+      if (tresorStand === "gesperrt") { void proTresor.entsperren().then(() => refreshProDestination()).catch(() => zumTresor()); return; }
+      // 2.28.121 A4: „Akte nicht lesbar“ öffnet still neu; klappt es nicht, Meldung mit Grund (bei vollem Speicher „Organizer leeren“).
+      if (tresorStand === "nicht_lesbar") { void akteSichern().then((h) => { if (!h) { const f = akteFehlerRef.current; setNotice({ kind: "error", issue: "akte-lesen", text: `Akte öffnen: ${f?.text || "nicht lesbar"}.${f ? ` Grund: ${f.grund}` : ""}`, ...(f?.voll ? { knopf: { text: "Organizer leeren", ereignis: ORGANIZER_LEEREN } } : {}) }); } }); return; }
+      if (tresorStand === "ablage") { go("security", undefined, { ziel: "[data-pro-ablage-waehlen]" }); return; }
+      zumTresor();
+    },
     backup: () => { void sicherungAmpelLesen().then((a) => { if (a.stufe === "rot") window.dispatchEvent(new Event(SICHERUNG_BEHEBEN)); else runFullBackup(); }).catch(() => runFullBackup()); },
     sprache: () => go("einstellungen", undefined, { ziel: "[data-spracherkennung]" }),
     ki: () => { openChatGPTEdit(); let n = 0; const t = window.setInterval(() => { const b = document.querySelector<HTMLButtonElement>('[data-ki-weg-knopf="claude"]'); if (b || ++n > 20) { window.clearInterval(t); if (b && b.getAttribute("aria-checked") !== "true") b.click(); } }, 100); },
@@ -2366,7 +2413,7 @@ function HealthPortalContent() {
           </nav>
         </div>
         {query && <><SearchPanel query={query} results={searchResults} interpretation={searchInterpretation} onOpen={go} onDocuments={openDocumentLibrary}/><PrivateMeaningPanel handle={vaultHandle} query={query} onOpen={go}/></>}
-        {!query && active === "overview" && <Overview
+        {!query && active === "overview" && <Overview akteNichtLesbar={!!akteFehler}
           documents={documents} localDocuments={localDocuments}
           oneDriveName={oneDriveName} localVaultName={localVaultName}
           oneDriveReachable={oneDriveReachable} localVaultReachable={localVaultReachable && !browserStorage && !oneDriveHandle} vaultRemembered={vaultRemembered} proDestination={proDestination}
@@ -2475,8 +2522,9 @@ function HealthPortalContent() {
           <p className="eingang-zur-bibliothek" data-eingang-bibliothek><button type="button" className="text-link" onClick={() => openDocumentLibrary()}><Archive size={16}/> <span><strong data-eingang-bibliothek-zahl>{cockpitDocuments(documents, localDocuments).length}</strong> Unterlage{cockpitDocuments(documents, localDocuments).length === 1 ? "" : "n"}<span className="nur-breit"> in der Akte</span> – zur Bibliothek</span> <ChevronRight size={16}/></button></p></>} 
         {!query && active === "organizer" && demoActive() && <p>Der Datei-Organizer hat einen eigenen Speicher. Bitte die Demo verlassen, um ihn zu verwenden.</p>}
         {organizerGeladen && !demoActive() && <Suspense fallback={null}><OrganizerSeite sichtbar={!query && active === "organizer"} dateien={organizerDateien} onDateienGenommen={() => setOrganizerDateien(null)} onZurueck={() => go("overview")}
+          akteBereit={async () => { const h = await akteSichern(); return h ? null : `${AKTE_NICHT_LESBAR}${akteStand.current.fehler && akteFehlerRef.current ? ` (${akteFehlerRef.current.voll ? SPEICHER_VOLL : akteFehlerRef.current.grund})` : ""}`; }}
           onUebergabe={async ({ uebergabe, dateien, index }) => {
-            if (!vaultHandle) { setNotice({ kind: "error", text: "Zuerst den Tresor öffnen – dann übergeben." }); return false; }
+            if (!(await akteSichern())) { setNotice({ kind: "error", text: AKTE_NICHT_LESBAR }); return false; }
             const mitOriginal = await begleitAnhaengen(dateien.map((d) => d.datei));
             let aufgenommen = new Map<File, string>();
             const ok = await queueCentralIntakeFiles([...mitOriginal, index], "file-picker", null, [], undefined, { extra: new Map(), ids: (ids) => {
@@ -2488,7 +2536,7 @@ function HealthPortalContent() {
         {!query && active === "workflowpdf" && !demoActive() && <Suspense fallback={null}><WorkflowPdfSeite key={wfpdfStart} scan={wfpdfScan} oeffnen={wfpdfOeffnen} bindung={wfpdfSitzung?.quelle} onZurueck={() => { const sitzung = wfpdfSitzung; setWfpdfSitzung(null); setWfpdfOeffnen(null); if (sitzung) go(sitzung.zurueck, sitzung.zurueckZiel || sitzung.quelle.dokumentId); }} onAblegen={ausWorkflowPdf} onGeoeffnet={() => { setWfpdfOeffnen(null); setWfpdfScan(false); }} kopf={<PageTitle icon={<FileText/>} title="Workflow PDF" extra={scanRueckweg && !wfpdfSitzung ? <button type="button" className="button secondary compact-button" onClick={() => go(scanRueckweg)} data-scan-zurueck><ArrowLeft size={15}/> Zurück: {scanRueckweg === "overview" ? "Startseite" : sectionLabels[scanRueckweg] || "Eingang"}</button> : undefined} text={scanRueckweg && !wfpdfSitzung ? "Dokument fotografieren: Seiten aufnehmen und „PDF erstellen“ tippen – danach öffnet sich die Prüfung für die Akte. Zurück führt ohne Scan an die Stelle, von der du kamst." : wfpdfSitzung ? "PDF bearbeiten und an dieselbe Stelle in der Akte zurückspeichern. Keine dauerhafte Zweitablage im PDF-Raum." : "Das ganze Werkzeug von Workflow PDF in der Familienakte: scannen, zuschneiden, Felder erkennen und setzen, ausfüllen, Prüfbericht, PDF ausgeben. Eigene Bibliothek, getrennt von der Workflow-PDF-App; nichts geht ins Netz, bis du es selbst wählst."}/>}/></Suspense>}
         {!query && active === "netz" && <Suspense fallback={null}><NetzSeite vaultHandle={vaultHandle} kopf={<PageTitle icon={<Network/>} title="Netz (Mycel)" text="Zeigt dieses Gerät auf Wunsch mit einer Visitenkarte im offenen Netz der SBKIM-Apps. Es gleicht keine Daten zwischen deinen Geräten ab. Beim Öffnen der Akte geht nichts ins Netz."/>}/></Suspense>}
         {!query && active === "security" && <SecurityCenter onDokumente={() => go("documents")}
-          aktenHandle={vaultHandle} onProChange={() => { refreshProDestination(); void profileLaden(APP_VARIANTE === "Basic"); }} proDestination={proDestination} browserStorage={browserStorage} folderSelectionSupported={folderPickerSupported()}
+          aktenHandle={vaultHandle} onProChange={() => { refreshProDestination(); void profileLaden(APP_VARIANTE === "Basic"); }} proDestination={proDestination} proOffen={proOffen} browserStorage={browserStorage} folderSelectionSupported={folderPickerSupported()}
           oneDriveConnected={oneDriveReachable} oneDriveName={oneDriveName} oneDriveSummary={oneDriveSummary}
           localConnected={localVaultReachable} localVaultName={localVaultName} localVaultSummary={localVaultSummary}
           supported={vaultSupported()} busy={vaultBusy || busy}
@@ -2739,7 +2787,9 @@ function HealthPortalContent() {
   );
 }
 
-function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, localVaultName: _localVaultName, oneDriveReachable, localVaultReachable, vaultRemembered: _vaultRemembered, proDestination = null, familyRecords, familyRelations, busy: _busy, actionStates: _actionStates, onCompare: _onCompare, onUpdate: _onUpdate, onGo, onOpenLifeArea, systemReport: _systemReport, storageReady, incomingFiles, onErsterSchritt, letzteSicherung: _letzteSicherung = null, onSichern: _onSichern, schnell, einrichten, eingangListe = [], onAktualisieren }: {
+function Overview({ akteNichtLesbar = false, documents, localDocuments, oneDriveName: _oneDriveName, localVaultName: _localVaultName, oneDriveReachable, localVaultReachable, vaultRemembered: _vaultRemembered, proDestination = null, familyRecords, familyRelations, busy: _busy, actionStates: _actionStates, onCompare: _onCompare, onUpdate: _onUpdate, onGo, onOpenLifeArea, systemReport: _systemReport, storageReady, incomingFiles, onErsterSchritt, letzteSicherung: _letzteSicherung = null, onSichern: _onSichern, schnell, einrichten, eingangListe = [], onAktualisieren }: {
+  /** 2.28.121 A4: Akte da, aber nicht lesbar (voller Speicher) – „Unterlagen“ zeigt „nicht lesbar“ statt 0. */
+  akteNichtLesbar?: boolean;
   documents: UploadedDocument[]; localDocuments: LocalDocument[];
   oneDriveName: string; localVaultName: string; oneDriveReachable: boolean; localVaultReachable: boolean; vaultRemembered: boolean; proDestination?: ProDestination | null;
   familyRecords: FamilyRecordUnion[]; familyRelations: FamilyRelation[];
@@ -2842,7 +2892,7 @@ function Overview({ documents, localDocuments, oneDriveName: _oneDriveName, loca
         ? <button type="button" key={k} className={`ak-z${termineAuf ? " auf" : ""}`} aria-expanded={termineAuf} onClick={() => termineUmschalten()} data-zieh="kal" data-ak="kal"><AkTitel l={["Termine & Fristen", "Termine/Fristen", "Termine"]}/><small>{faelligJetzt ? <span className="rot">{faelligJetzt} fällig</span> : "nichts fällig"}</small><em>{offeneTermine.length}</em><i className="ak-pfeil" aria-hidden="true">{termineAuf ? "▾" : "▸"}</i></button>
         : k === "mail" ? <button type="button" key={k} className="ak-z" onClick={() => schnell?.postfach()} data-zieh="mail" data-ak="mail"><AkTitel l={["E-Mails", "Mails"]}/><small>alle Postfächer</small><em data-ak-mail-neu>{mailNeu === null ? "" : <>{mailNeu}<u>neu</u></>}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>
         : k === "eingang" ? <button type="button" key={k} className={`ak-z${eingangAuf ? " auf" : ""}`} aria-expanded={eingangAuf} onClick={eingangUmschalten} data-zieh="eingang" data-ak="eingang" title={neueUnterlagenText(neueUnterlagen)}><AkTitel l={["Eingang"]}/><small data-ak-neue-teile className={neueUnterlagen.gesamt ? "gr" : undefined}>{neueUnterlagen.gesamt ? "noch nicht abgelegt" : "nichts wartet"}</small><em data-ak-neue-zahl>{neueUnterlagen.gesamt}</em><i className="ak-pfeil" aria-hidden="true">{eingangAuf ? "▾" : "▸"}</i></button>
-        : <button type="button" key={k} className="ak-z" onClick={() => onGo("documents")} data-zieh="unt" data-ak="unt"><AkTitel l={["Unterlagen", "Akte"]}/><small>in der Akte</small><em data-ak-unt-zahl>{localDocuments.filter((d) => !d.aussortiert).length + documents.length}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>)}</div>
+        : <button type="button" key={k} className="ak-z" onClick={() => onGo("documents")} data-zieh="unt" data-ak="unt"><AkTitel l={["Unterlagen", "Akte"]}/><small>{akteNichtLesbar ? "Akte nicht lesbar" : "in der Akte"}</small><em data-ak-unt-zahl data-nicht-lesbar={akteNichtLesbar || undefined}>{akteNichtLesbar ? "–" : localDocuments.filter((d) => !d.aussortiert).length + documents.length}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>)}</div>
       <AkPassen reihe={akRef} schluessel={`${akReihe.join()}|${mailNeu}|${neueUnterlagen.gesamt}|${offeneTermine.length}|${faelligJetzt}`}/>
       {termineAuf && <div className="ak-auf ak-termine" data-ak-termine>{offeneTermine.length ? <>{offeneTermine.map((t) => <button type="button" key={t.id} className={`ak-zeile${t.tag < heuteTag ? " vorbei" : ""}`} onClick={() => oeffne(t.art, t.id)} data-ak-termin={t.id} data-ak-art={t.art}><span className="ak-datum">{new Date(`${t.tag}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</span><span className="ak-titel">{t.titel}</span><ChevronRight size={14}/></button>)}
         <button type="button" className="ak-zeile ak-alle" onClick={() => onGo("reminders", undefined, kalenderZiel(undefined, undefined, true))} data-ak-alle><strong>{offeneTermine.length > 5 ? `Alle ${offeneTermine.length} im Kalender ansehen` : "Kalender öffnen"}</strong><ChevronRight size={14}/></button></>
@@ -4947,9 +4997,9 @@ const NOTFALL_SCHLUESSEL = "familienakte-notfallblatt-v1";
 function notfallStandLesen(): NotfallStand | null { try { return JSON.parse(localStorage.getItem(NOTFALL_SCHLUESSEL) || "null") as NotfallStand | null; } catch { return null; } }
 const zuKarte = (sel: string) => { const el = document.querySelector<HTMLElement>(sel); if (!el) return; el.scrollIntoView({ behavior: "instant" as ScrollBehavior, block: "start" }); el.classList.add("sprung-markiert"); window.setTimeout(() => el.classList.remove("sprung-markiert"), 2500); };
 
-function SecurityCenter({ aktenHandle, onDokumente, onProChange, proDestination = null, browserStorage = false, folderSelectionSupported = true, oneDriveConnected, oneDriveName, oneDriveSummary, localConnected, localVaultName, localVaultSummary, supported, busy, syncPreview, syncResult, onConnectOneDrive, onConnectLocal, onLockOneDrive, onLockLocal, onHelp, onCompare, onCheckSync, onRunSync, onExport, onFullBackup, onRestoreTest, onEinlesen, ordnerWahl = true, onEingang, letzteSicherung = null, hatDaten = false, laufwerkKarte = null, zweiterOrtKarte = null, cloudOrdnerKarte = null, pruef = {}, pruefLaeuft = null, onPruefSchliessen = () => undefined, notfallStand = null, sicherungsziel = null, onSicherungszielWechseln = () => undefined }: {
+function SecurityCenter({ aktenHandle, onDokumente, onProChange, proDestination = null, proOffen = false, browserStorage = false, folderSelectionSupported = true, oneDriveConnected, oneDriveName, oneDriveSummary, localConnected, localVaultName, localVaultSummary, supported, busy, syncPreview, syncResult, onConnectOneDrive, onConnectLocal, onLockOneDrive, onLockLocal, onHelp, onCompare, onCheckSync, onRunSync, onExport, onFullBackup, onRestoreTest, onEinlesen, ordnerWahl = true, onEingang, letzteSicherung = null, hatDaten = false, laufwerkKarte = null, zweiterOrtKarte = null, cloudOrdnerKarte = null, pruef = {}, pruefLaeuft = null, onPruefSchliessen = () => undefined, notfallStand = null, sicherungsziel = null, onSicherungszielWechseln = () => undefined }: {
   aktenHandle: FileSystemDirectoryHandle | null; onDokumente?: () => void;
-  onProChange?: () => void; proDestination?: ProDestination | null; browserStorage?: boolean; folderSelectionSupported?: boolean;
+  onProChange?: () => void; proDestination?: ProDestination | null; /** 2.28.121 A6 */ proOffen?: boolean; browserStorage?: boolean; folderSelectionSupported?: boolean;
   oneDriveConnected: boolean; oneDriveName: string; oneDriveSummary: VaultSummary | null; localConnected: boolean; localVaultName: string; localVaultSummary: VaultSummary | null; supported: boolean; busy: boolean;
   syncPreview: VaultSyncPreview | null; syncResult: VaultSyncResult | null;
   onConnectOneDrive: () => void; onConnectLocal: () => void; onLockOneDrive: () => void; onLockLocal: () => void; onHelp: () => void; onCompare: () => void; onCheckSync: () => void; onRunSync: () => void; onExport: () => void; onFullBackup: () => void; onRestoreTest: () => void; onEinlesen: () => void; letzteSicherung?: string | null; hatDaten?: boolean; laufwerkKarte?: ReactNode; zweiterOrtKarte?: ((hier: string, mehr: ReactNode) => ReactNode) | null; cloudOrdnerKarte?: ReactNode;
@@ -4999,7 +5049,10 @@ function SecurityCenter({ aktenHandle, onDokumente, onProChange, proDestination 
     {demoActive() && <section className="card demo-storage-card"><h2>Demo-Ablage</h2><span className={`badge ${localConnected ? "success" : "warning"}`}>{localConnected ? "Demo-Ablage bereit" : "Demo-Ablage wird vorbereitet"}</span><p>Die Beispieldateien liegen im getrennten lokalen Demobestand auf diesem Gerät. Dafür musst du keinen eigenen Tresor anlegen oder verbinden.</p><p>Deinen eigenen Tresor wählst du nach <strong>Demo verlassen</strong>. Seine Verbindung und Dateien bleiben von der Demo getrennt.</p></section>}
     {zweiterOrtKarte ? zweiterOrtKarte(connectedVaultLabel, mehr) : mehr}
     {!demoActive() && <ProTresorAnschluss aktenHandle={aktenHandle} onChange={onProChange} onDokumente={onDokumente} teil="kurz"/>}
-    {!demoActive() && browserStorage && !proDestination && <section className="card browser-storage-notice"><span className="ui-heading-help"><h2>Lokaler Browserspeicher</h2><InfoPopover label="Lokaler Browserspeicher erklären" text="Deine bisherigen Unterlagen bleiben auf diesem Gerät gespeichert. Ein eigener Tresor für Originalunterlagen ist noch nicht gewählt. Wähle unten einen eigenen Ordner oder oben in der Pro-App den gemeinsamen Pro-Tresor. Vorhandene Dateien werden nicht automatisch verschoben."/></span><span className="badge warning">Noch kein eigener Tresor</span></section>}
+    {/* 2.28.121 A6 (Klaus 15.12.2026): bei aktivem Pro-Tresor nur eine Zeile; das Wort „Browserspeicher“ nie in der App (Android/Windows). */}
+    {!demoActive() && browserStorage && proDestination && <p className="fine-print app-speicher-zeile" data-app-speicher-zeile>App-interner Speicher: nicht benutzt <InfoPopover label="App-internen Speicher erklären" text="Neue Originale gehen verschlüsselt in den Pro-Tresor. Im Speicher der App liegt nur das Verzeichnis der Akte (Register) und kleine Arbeitsstände."/></p>}
+    {!demoActive() && browserStorage && !proDestination && proOffen && <p className="fine-print app-speicher-zeile" data-app-speicher-zeile data-noch-hier>App-interner Speicher: neue Originale landen noch hier <button type="button" className="button secondary" onClick={() => hierZumZiel("[data-pro-ablage-waehlen]")}>Ablage im Pro-Tresor wählen</button></p>}
+    {!demoActive() && browserStorage && !proDestination && !proOffen && <section className="card browser-storage-notice"><span className="ui-heading-help"><h2>{APP_VARIANTE === "Pro" ? "App-Speicher" : "Lokaler Browserspeicher"}</h2><InfoPopover label={APP_VARIANTE === "Pro" ? "App-Speicher erklären" : "Lokaler Browserspeicher erklären"} text="Deine bisherigen Unterlagen bleiben auf diesem Gerät gespeichert. Ein eigener Tresor für Originalunterlagen ist noch nicht gewählt. Wähle unten einen eigenen Ordner oder oben in der Pro-App den gemeinsamen Pro-Tresor. Vorhandene Dateien werden nicht automatisch verschoben."/></span><span className="badge warning">Noch kein eigener Tresor</span></section>}
   </>;
 }
 

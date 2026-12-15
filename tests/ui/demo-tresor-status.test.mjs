@@ -16,7 +16,7 @@ async function ownHome(page){await page.locator('.main-navigation > button').fir
 async function switchDemo(page,active){await demoUmschalten(page,active);}
 /* Einrichten-Leiste (Plan 02.12.2026 P9) statt Kasten „Tresor & Sicherung“: Pille „Tresor“ rot/grün. */
 const pille=(page,stand)=>page.locator(`[data-einrichten-pille="tresor"][data-stand="${stand}"]`);
-async function neutral(page){await pille(page,'rot').waitFor();assert.equal((await pille(page,'rot').innerText()).trim(),'Tresor?'); /* offen = mit Fragezeichen (Regel „Zustände“) */}
+async function neutral(page){await pille(page,'rot').waitFor();assert.equal((await pille(page,'rot').innerText()).trim(),'Tresor einrichten?'); /* offen = mit Fragezeichen (Regel „Zustände“); 2.28.121: die Pille sagt, was fehlt */}
 try{
  // Reales dauerhaftes Profil: OPFS-Ordnerhandles im Register über Seitenwechsel erhalten.
  context=await chromium.launchPersistentContext(profile,{...DESKTOP,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
@@ -71,10 +71,12 @@ try{
  const pro=await native.newPage();const proErrors=collectErrors(pro);await pro.goto(app.base,{waitUntil:'networkidle'});await ready(pro);await neutral(pro);
  await step('Nativer Anschluss allein wird nicht als gewählte Originalablage ausgegeben',async()=>{
   await pro.locator('[data-einrichten-pille="tresor"]').click();await pro.getByRole('button',{name:'Vorhandenen Pro-Tresor verbinden …',exact:true}).click();
-  await pro.locator('[data-pro-tresor-status]').getByText('Entsperrt',{exact:true}).waitFor();await ownHome(pro);await neutral(pro);
+  await pro.locator('[data-pro-tresor-status]').getByText('Entsperrt',{exact:true}).waitFor();await ownHome(pro);
+  // 2.28.121 A4: offen, aber nicht als Ablage gewählt – die Pille nennt den fehlenden Schritt (Roter Faden)
+  await pro.waitForFunction(()=>document.querySelector('[data-einrichten-pille="tresor"][data-stand="rot"]')?.textContent.trim()==='Ablage im Pro-Tresor?',null,{timeout:10000});
  });
  await step('Bewusst zugeordneter offener Pro-Tresor zeigt Grün und bleibt nach Neuladen gewählt',async()=>{
-  await pro.locator('[data-einrichten-pille="tresor"]').click();await pro.getByRole('button',{name:'Neue Originale in diesem Pro-Tresor ablegen',exact:true}).click();
+  await pro.locator('[data-einrichten-pille="tresor"]').click();await pro.getByRole('button',{name:'Ablage im Pro-Tresor?',exact:true}).click();
   await ownHome(pro);await pille(pro,'gruen').waitFor();
   // Der native Zustand bleibt über den Seitenneustart offen, wie beim laufenden nativen Prozess.
   await pro.reload({waitUntil:'networkidle'});await ready(pro);await pille(pro,'gruen').waitFor();

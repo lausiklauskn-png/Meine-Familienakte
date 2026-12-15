@@ -4747,3 +4747,10 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 @media (max-width: 600px) { .texterkennung-karte .umschalter .lang { display: none; } .texterkennung-karte .umschalter .kurz { display: inline; } }
 /* gesperrte Knöpfe im Stapel-Werkzeug: antippbar (Grund erscheint), sehen gesperrt aus – Farben ≥ 7:1, gestrichelt statt blass */
 .stapel-pruefen .button[aria-disabled="true"] { background: var(--surface, #fff) !important; color: #3d454c !important; border: 1px dashed #59636b !important; cursor: not-allowed; }
+
+/* 2.28.121 A7 (Klaus 15.12.2026: „Nichts offen.“/„Nichts wartet.“ weiß auf weiß): die aufgeklappten Kästen liegen im blauen Startfeld
+   und erbten dessen helle Absatzfarbe (.family-hero p). Im weißen Kasten gilt die Schrift der Akte (Kontrast ≥ 4.5:1). */
+.family-hero .ak-auf p, .family-hero .ak-auf .muted { color: var(--muted); }
+.family-hero .ak-auf .text-link { color: var(--teal); }
+/* 2.28.121 „Roter Faden“: der Zielknopf einer roten Pille trägt denselben Text und dieselbe Farbe wie die Pille (.einr-k[data-stand="rot"]). */
+.button.knopf-roter-faden { border: 1px solid color-mix(in srgb, #b42318 50%, transparent); color: #b42318; background: color-mix(in srgb, #b42318 9%, #fff); font-weight: 700; }

@@ -35,6 +35,15 @@ export function markeLesen(text: string): Marke | null {
 
 export type Vorhanden = { name: string; marke: Marke | null };
 
+/** 2.28.121 A5 (Klaus 15.12.2026: nach vollem Speicher war die Einrichtung nicht lesbar, er wählte neu – jetzt liegen zwei Sicherungen
+ *  mit verschiedenen Kennungen im Backup-Ordner): die jüngste vorhandene Sicherung „zweiter Ort“ am gewählten Speicher, um sie wieder zu
+ *  verbinden statt eine zweite anzulegen. Nur eigene (Name + Kennungsdatei), nur Ziel „zweit“. */
+export function juengsteEinrichtung(vorhanden: Vorhanden[]): { name: string; marke: Marke } | null {
+  const eigene = vorhanden.filter((v): v is { name: string; marke: Marke } => istSicherungsName(v.name) && !!v.marke && v.marke.ziel === "zweit")
+    .sort((a, b) => String(b.marke.erstellt).localeCompare(String(a.marke.erstellt)));
+  return eigene[0] || null;
+}
+
 /** Welche Ordner nach einer neuen, geprüften Sicherung entfernt werden: nur eigene (Name + Marke + Kennung), die neue bleibt,
  *  dazu die jüngsten bis zur Grenze. Alles andere bleibt unberührt. */
 export function aufraeumen(vorhanden: Vorhanden[], kennung: string, neu: string, behalten: number): string[] {

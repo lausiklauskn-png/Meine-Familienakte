@@ -60,7 +60,7 @@ try {
     await panel.getByRole("button", { name: "Vorhandenen Pro-Tresor verbinden …", exact: true }).click();
     await panel.getByText("Entsperrt", { exact: true }).waitFor();
     assert.match(await panel.locator("[data-pro-ablage]").innerText(), /bisherigen Aktenordner/);
-    await panel.getByRole("button", { name: "Neue Originale in diesem Pro-Tresor ablegen", exact: true }).click();
+    await panel.getByRole("button", { name: "Ablage im Pro-Tresor?", exact: true }).click();
     await panel.locator('[data-pro-ablage][data-tresor-id="erfundener-tresor-a"]').waitFor();
   });
   async function hochladen(name, inhalt) {

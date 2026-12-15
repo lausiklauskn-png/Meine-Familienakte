@@ -14,6 +14,7 @@ import { istAbbruch, ordnerHolen, ordnerNativDa } from "./ordner-quelle";
 import { lernFremdZaehlen } from "./lern-zaehler";
 import { arbeitDienst } from "./arbeit-dienst";
 import { leserWaehlen, leserWahl } from "./lesekern";
+import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
 import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
 
 /** Lernbericht (DO-Vertrag 14.12.): der Organizer schickt jeweils seinen GANZEN Stand ({ abschnitt: "organizer", schluessel, anzahl }),
@@ -82,12 +83,18 @@ export type OrganizerUebergabe = { uebergabe: string; dateien: Array<{ pfad: str
  *  und das Zurück des Geräts) führt zur Startseite der Akte (HS2 10.12.); die Arbeit im Organizer bleibt in seinem Speicher. Hülle wie in der
  *  Privaten Akte (app.js `fRahmen`: Name + Unterzeile, Meldung, Glocke, „‹ Akte“); die Akte darunter ist unsichtbar (`organizer-offen`),
  *  nur ihre Fenster (z. B. die Glocke „Erinnerung“) dürfen darüber. */
-export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, dateien = null, onDateienGenommen }: {
+export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, dateien = null, onDateienGenommen }: {
   /** Der Rahmen bleibt geladen, auch wenn man mit „‹ Akte“ zur Akte geht (P0, Gerätetest 2.28.118: nach dem Zurückkommen war die
    *  importierte Datei weg – der Organizer hält Einzeldateien im Arbeitsspeicher). Unsichtbar = versteckt, nicht ausgehängt. */
-  sichtbar: boolean; onZurueck: () => void; onUebergabe: (u: OrganizerUebergabe) => Promise<boolean>; dateien?: File[] | null; onDateienGenommen?: () => void }) {
+  sichtbar: boolean; onZurueck: () => void; onUebergabe: (u: OrganizerUebergabe) => Promise<boolean>;
+  /** 2.28.121 A3: vor dem Übergeben – null = Akte lesbar (still neu geöffnet, falls nötig), sonst der Grund für jede Datei. */
+  akteBereit?: () => Promise<string | null>; dateien?: File[] | null; onDateienGenommen?: () => void }) {
   const rahmen = useRef<HTMLIFrameElement>(null);
   const uebergabe = useRef(onUebergabe); uebergabe.current = onUebergabe;
+  const bereitRef = useRef(akteBereit); bereitRef.current = akteBereit;
+  // 2.28.121 A2: „Organizer leeren“ aus einer Meldung der Akte → Seite Organizer, der Rahmen bekommt „fa-organizer-leeren“.
+  useEffect(() => { const h = () => window.setTimeout(() => rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-leeren" }, location.origin), 300);
+    window.addEventListener(ORGANIZER_LEEREN, h); return () => window.removeEventListener(ORGANIZER_LEEREN, h); }, []);
   const [bereit, setBereit] = useState(false);
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string; neu?: boolean } | null>(null);
   const lauf = useRef(new Map<string, { gesamt: number; abgelegt: number; zurueck: string[]; fehlt: string[] }>());
@@ -98,12 +105,20 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, dateien = nul
       if (e.origin !== location.origin || e.source !== rahmen.current?.contentWindow) return;
       const d = (e.data || {}) as { typ?: string; id?: unknown; index?: unknown; dateien?: unknown; fehlen?: unknown };
       if (d.typ === "fa-organizer-bereit") { setBereit(true); return; }
+      if (d.typ === "fa-speicher-frei") { window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)); return; }
       if (d.typ !== "fa-organizer-uebergabe" || typeof d.id !== "string" || d.id.length > 160) return;
       const uid = d.id;
       const antwort = (ok: boolean, text: string, je: BriefAntwort[] = [], neu = false) => { setMeldung({ ok, text, neu }); rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-angenommen", id: uid, ok, text, je: je.map(({ pfad, name, stand, text: t }) => ({ pfad, name, stand, text: t })) }, location.origin); };
       const roh = Array.isArray(d.dateien) ? d.dateien : [];
       const liste = roh.filter((x): x is { pfad: string; datei: File } => !!x && typeof (x as { pfad?: unknown }).pfad === "string" && (x as { datei?: unknown }).datei instanceof Blob);
       if (!liste.length || liste.length !== roh.length || liste.length > ORGANIZER_RAHMEN_MAX) { antwort(false, liste.length > ORGANIZER_RAHMEN_MAX ? `Höchstens ${ORGANIZER_RAHMEN_MAX} Dateien auf einmal.` : "Keine Dateien angekommen."); return; }
+      // 0. 2.28.121 A3 (Klaus 15.12.2026: „0 von 10 angenommen … Ist der Tresor offen?“ – die Akte war seit dem Start ohne Aktenordner):
+      //    ohne lesbare Akte startet die Übergabe nicht; jede Datei bekommt den Grund, nichts wird kopiert.
+      const nichtBereit = bereitRef.current ? await bereitRef.current().catch(() => AKTE_NICHT_LESBAR) : null;
+      if (nichtBereit) {
+        antwort(false, nichtBereit, liste.map((x) => ({ uebergabe: uid, pfad: x.pfad, name: x.pfad.split(/[\\/]/).filter(Boolean).pop() || "Datei", stand: "fehler", text: nichtBereit })));
+        return;
+      }
       // 1. Jede Datei vollständig zur Akte kopieren, bevor irgendetwas „angenommen“ heißt.
       const je: BriefAntwort[] = [], fehlt: string[] = [], kopien: Array<{ pfad: string; datei: File }> = [];
       for (const x of liste) {
@@ -118,7 +133,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, dateien = nul
       const doppelName = (k: { datei: File }) => plan.mehrdeutig.includes(k.datei.name.toLocaleLowerCase("de"));
       const fertig = kopien.filter((k) => !doppelName(k) && !!sortierung?.vorschlaege.get(organizerSchluessel(k.datei))?.fertig);
       const offen = kopien.filter((k) => !fertig.includes(k));
-      for (const k of offen) je.push({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: "unbestaetigt", text: doppelName(k) ? "Gleicher Name in mehreren Unterordnern – bitte umbenennen, dann bestätigen." : "Noch nicht von dir bestätigt – bleibt im Organizer." });
+      for (const k of offen) je.push({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: "unbestaetigt", text: doppelName(k) ? "Gleicher Name in mehreren Unterordnern – bitte umbenennen, dann bestätigen." : `${(sortierung?.vorschlaege.get(organizerSchluessel(k.datei))?.offen) || (plan.index ? "Im Organizer noch nicht eingeordnet" : "Noch nicht von dir bestätigt")} – bleibt im Organizer.` });
       let ok = fertig.length > 0;
       if (fertig.length) {
         try { ok = await uebergabe.current({ uebergabe: uid, dateien: fertig, index: new File([plan.index!], ORGANIZER_INDEX, { type: "application/json" }) }); } catch { ok = false; }

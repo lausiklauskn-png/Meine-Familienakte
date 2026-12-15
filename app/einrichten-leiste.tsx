@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { backupNoetig as backupRegel, beimSchliessenFragen, schritte, zeigen, type SchrittId } from "../lib/einrichten";
+import { backupNoetig as backupRegel, beimSchliessenFragen, schritte, zeigen, type SchrittId, type TresorStand } from "../lib/einrichten";
 import { schluesselLaden } from "./claude-speicher";
 import { abgleichEingerichtet } from "./laufwerk-karte";
 import { geraetAktiv } from "./spracherkennung";
@@ -32,8 +32,8 @@ export function zuletztGeaendert(listen: Array<Array<{ updatedAt?: string; creat
 // Gerätetest 03.12. (Klaus: „zurück auf die Startseite – oben kurz alles rot, auch der Tresor“): der zuletzt gelesene Stand bleibt über
 // den Seitenwechsel erhalten, und „Tresor nicht offen“ gilt erst, wenn es 1,5 s so bleibt (beim Laden ist der Pro-Tresor kurz unbekannt).
 let zusatzZuletzt = { ki: false, auto: false, geraete: false, sprache: false, fehler: false, gesichert: null as string | null, n: 0 };
-let tresorZuletzt: "offen" | "gesperrt" | "fehlt" | null = null;
-function useTresorStabil(t: "offen" | "gesperrt" | "fehlt") {
+let tresorZuletzt: TresorStand | null = null;
+function useTresorStabil(t: TresorStand) {
   const [s, setS] = useState<typeof t | null>(() => tresorZuletzt ?? (t === "offen" ? t : null));
   useEffect(() => { if (t === "offen") { tresorZuletzt = t; setS(t); return; }
     const z = window.setTimeout(() => { tresorZuletzt = t; setS(t); }, 1500); return () => window.clearTimeout(z); }, [t]);
@@ -55,7 +55,7 @@ function useZusatz() {
 }
 
 export function EinrichtenLeiste({ tresor, backupMoeglich, letzteSicherung, geaendert, ziele }: {
-  tresor: "offen" | "gesperrt" | "fehlt"; backupMoeglich: boolean; letzteSicherung: string | null; geaendert: string | null;
+  tresor: TresorStand; backupMoeglich: boolean; letzteSicherung: string | null; geaendert: string | null;
   ziele: Record<SchrittId, () => void>;
 }) {
   const z = useZusatz();

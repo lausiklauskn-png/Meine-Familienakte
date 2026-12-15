@@ -42,7 +42,7 @@ try {
   });
   await step("Pro-Tresor: nach dem Verbinden ist „Neue Originale in diesem Pro-Tresor ablegen“ als Empfehlung (Ordner „Familienakte“) sichtbar", async () => {
     const t = await panel.locator("[data-pro-ablage-empfehlung]").innerText();
-    return t.includes("Empfohlen") && t.includes("„Familienakte“") && await panel.getByRole("button", { name: "Neue Originale in diesem Pro-Tresor ablegen", exact: true }).isVisible()
+    return t.includes("Empfohlen") && t.includes("„Familienakte“") && await panel.getByRole("button", { name: "Ablage im Pro-Tresor?", exact: true }).isVisible()
       && /bisherigen Aktenordner/.test(await panel.locator("[data-pro-ablage]").innerText());
   });
   await step("Pro-Tresor: „Wo liegt was?“ steht hinter dem „?“ der Karte (tresorordner.json, Fach, Eingang, Menüweg)", async () => {
