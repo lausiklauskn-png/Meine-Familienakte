@@ -89,6 +89,17 @@ Kto. 12345 BLZ 200 300 40`;
   gruen(`Briefname: „${a.titel}“, „${c.titel}“; eigener Name/Bank nie; unsicher → „Name?“ (Gegenprobe ohne Kopf)`);
 }
 
+{
+  // CI-Fund (lesbare-kopie): Betreff ohne bekanntes Art-Wort und Absender über der Absenderzeile – vorher „Finanzamt Probestadt“ allein bzw. kein Absender
+  const fa = "Finanzamt Probestadt\nFinanzamt Probestadt · Steuerweg 5 · 12340 Probestadt\nFamilie Erika Muster\nBeispielweg 3\n12345 Probestadt\nProbestadt, 13.03.2026\nBetreff: Einkommensteuer 2025\nSehr geehrte Damen und Herren,";
+  const bkk = "Beispiel BKK\nBeispiel BKK · Postfach 10 20 30 · 65432 Kassenstadt\nHerrn Ole Beispiel\nLindenallee 17\n23456 Musterdorf\nBetreff: Ihr Antrag auf Kostenübernahme";
+  assert.equal(b.briefName(fa, { heute: H }).titel, "Einkommensteuer 2025 · Finanzamt Probestadt");
+  assert.deepEqual(b.empfaengerNamen(bkk), ["Ole Beispiel"], "Absenderzeile beendet das Anschriftfeld nach oben");
+  assert.equal(b.briefName(bkk, { heute: H }).titel, "Antrag · Beispiel BKK");
+  assert.equal(b.dokumentArt("Rechnung Nr. 2026-105\nPosition Menge Preis"), "Rechnung", "Überschrift „Rechnung Nr. …“");
+  gruen("Betreff ohne Art-Wort wird die Art („Einkommensteuer 2025 · Finanzamt Probestadt“), Absender über der Absenderzeile ist nicht „eigen“, „Rechnung Nr. …“ = Rechnung");
+}
+
 // ---------- Punkt 5: Absender ----------
 {
   const t = "Stadtwerke Lindwurm GmbH\nPostfach 12 34 · 12345 Lindwurm\nHerrn Ole Brink\nKastanienweg 2\n12345 Lindwurm\nIhre Jahresabrechnung 2025\nSehr geehrter Herr Brink,\nanbei.\nBankverbindung: Musterbank Lindwurm\nIBAN DE12 3456";
