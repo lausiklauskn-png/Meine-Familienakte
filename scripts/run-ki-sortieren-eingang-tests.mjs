@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { kiWegAuftrag, kiWegZurueck, fragenKlar } from "../lib/ki-weg.ts";
 import { eingangAuftrag, eingangPlanLesen, fragenLesbar, alsVorschlag, lehrfaelle, QUELLE_GROSSE_KI, kiAblage, direktAblegen, nachVorgang, cent, fehlendeKennungen, nachforderText, planErgaenzen } from "../lib/ki-sortieren-eingang.ts";
 import { FAMILY_CATEGORIES } from "../lib/family-categories.ts";
+import { planPruefen } from "../lib/sortierkern/ki-sortieren.ts";
+import { betrifftBereinigen } from "../lib/ki-sortieren-eingang.ts";
 import { karteEinordnen, benennenVorschlag } from "../stapel-werkzeug/ki-einordnen.ts";
 const w = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(w, w, w);
@@ -45,6 +47,17 @@ ok("Lehrfall: Korrektur, ohne Platzhalter", lf[0].geaendert && !JSON.stringify(l
   const ab = kiAblage(p, { ...r2.zeilen[0], wahl: r2.zeilen[0].fach }, a, "brief.pdf", true);
   ok("Alles übernehmen: Bereich, Absender, Person echt, Frist", ab.bereich === "Energie & Versorgung" && ab.absender === "Stadtwerke Beispielstadt GmbH" && (!tok || ab.betrifft.join() === "Mara Testfeld") && ab.fristen[0]?.dueAt === "2027-01-15" && ab.vorgangAnlegen, JSON.stringify(ab));
   ok("Alles übernehmen: erfundene Person verworfen", !ab.betrifft.some((x) => /⟦/.test(x)));
+  // 121 B Punkt 8 (Klaus 15.12.2026): Mischtext „Mara [[NAME-1]]“ und der echte Name → Person gesetzt, keine Meldung „nur Platzhalter“
+  if (tok) {
+    const roh = tok.replace("⟦", "[[").replace("⟧", "]]");
+    const plan3 = "```json\n" + JSON.stringify({ plan: [{ kennung: "D01", bereich: "Energie & Versorgung", betrifft: [`Mara ${roh}`, `${tok} (Kundin)`], sicher: "hoch" }, { kennung: "D02", bereich: "Gesundheit & Pflege", betrifft: "Mara Testfeld", sicher: "hoch" }] }) + "\n```";
+    const r3 = eingangPlanLesen(p, plan3, a);
+    const ab3 = kiAblage(p, { ...r3.zeilen[0], wahl: r3.zeilen[0].fach }, a, "brief.pdf"), ab4 = kiAblage(p, { ...r3.zeilen[1], wahl: r3.zeilen[1].fach }, a, "kasse.pdf");
+    ok("121-B: Platzhalter in Mischtext und echter Name → Person gesetzt, keine Meldung „nur Platzhalter“", ab3.betrifft.join() === "Mara Testfeld" && ab4.betrifft.join() === "Mara Testfeld" && !r3.meldungen.some((m) => /nur Platzhalter/.test(m)), JSON.stringify({ b3: ab3.betrifft, b4: ab4.betrifft, m: r3.meldungen }));
+    const alt = planPruefen(plan3, Object.keys(a.fassung), FAMILY_CATEGORIES, a.id);
+    ok("121-B Gegenprobe ohne Bereinigung: der Kern meldet „nur Platzhalter“ und lässt die Person weg", alt.meldungen.some((m) => /nur Platzhalter/.test(m)) && !alt.eintraege[1]?.betrifft, alt.meldungen.join(" | "));
+    ok("121-B: Fremdes ohne Platzhalter bleibt Klartext (Kern lässt es weg)", betrifftBereinigen('{"betrifft":["Nachbar Kurt"]}', a.map) === '{"betrifft":["Nachbar Kurt"]}');
+  }
   ok("„niedrig“ ab Werk ohne Haken", direktAblegen(r2.zeilen[0]) && !direktAblegen(r2.zeilen[1]));
   // Klaus 29.11.: übernommen heißt fertig – auch „niedrig“, einmal angehakt; die Notiz nennt „von KI“, nicht „unsicher“/„Sicherheit“.
   const ab2 = kiAblage(p, { ...r2.zeilen[1], wahl: r2.zeilen[1].fach }, a, "kasse.pdf");

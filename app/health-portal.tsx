@@ -249,6 +249,10 @@ import { createLocalCorrespondenceBundle } from "./local-vault";
 import { isBrowserVault, browserStorageKind, folderPickerSupported } from "./local-vault";
 import { beispielIdsVon, removeSampleFamily, sampleDataPresent, seedSampleFamily } from "./sample-family";
 import { BspEcke, BspProvider } from "./bsp-ecke";
+import { ablageTitel } from "../lib/organizer-uebernahme";
+import { stammSetzen } from "./stammdaten";
+import { titelUmbenennen, type TitelAenderung, type UmbenennenErgebnis } from "./umbenennen";
+import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler } from "../lib/speicher-fehler";
 
 // Welche Fassung läuft (Klaus 2026-10-31: „damit ich nicht nur am Icon erkenne, was es für eine Version ist“):
@@ -795,6 +799,7 @@ function HealthPortalContent() {
   const intakeAnalyses = useRef(new Set<string>());
   const [oneDriveHandle, setOneDriveHandle] = useState<FileSystemDirectoryHandle | null>(null);
   const [localVaultHandle, setLocalVaultHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const [titelFrage, setTitelFrage] = useState<{ docId: string; alt: string; neu: string; an: boolean } | null>(null);
   const [akteFehler, setAkteFehler] = useState<import("../lib/speicher-fehler").SpeicherFehler | null>(null);
   const [inboxFolderHandle, setInboxFolderHandle] = useState<FileSystemDirectoryHandle | null>(null);
   const [inboxFolderName, setInboxFolderName] = useState("");
@@ -957,6 +962,8 @@ function HealthPortalContent() {
   /** 2.28.121 A1 (Klaus 15.12.2026: voller Speicher beim Start → „Unterlagen 0“, „Tresor?“, Übergeben ging erst nach Neustart): die Akte
    *  öffnet ihren Aktenordner still neu, sobald sie ihn braucht – vor dem Übergeben, beim Öffnen von Tresor/Bibliothek, nach „Organizer
    *  leeren“ (Ereignis AKTE_NEU_OEFFNEN) und wenn das Fenster zurückkommt. Nie „Neustart nötig“. Nur der Aktenordner der App (nicht OneDrive). */
+  // 2.28.121 B Punkt 12: Stammdaten der Personen als Wörterbuch beim Lesen (nur im Speicher dieser Seite).
+  useEffect(() => { stammSetzen(familyRecords); }, [familyRecords]);
   const akteFehlerRef = useRef(akteFehler); akteFehlerRef.current = akteFehler;
   const akteOeffnenLauf = useRef<Promise<FileSystemDirectoryHandle | null> | null>(null);
   const akteStand = useRef<{ handle: FileSystemDirectoryHandle | null; fehler: boolean }>({ handle: null, fehler: false });
@@ -1340,13 +1347,21 @@ function HealthPortalContent() {
         const daten = sammelDaten({ item: queued, text, briefTitel: kopf.titel, brief: kopf.brief, fristAnlegen: fristIds.includes(id), documents: [...localDocuments, ...neu, ...documents], records: familyRecords });
         const kiA = ki?.get(id);
         const vg = vorgaben?.get(id);
+        // 2.28.121 B Punkt 10: von Hand an der Zeile gesetzt – Titel und Bereich gehen vor (die Person kommt nach dem Speichern dazu).
+        const an = queued.angaben;
+        if (an?.titel) daten.titel = an.titel;
+        if (an?.bereich) daten.notes = [`FaWoGa: ${an.bereich}`, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t)), "Von dir an der Zeile gesetzt"].join(" · ");
         if (vg) {
           daten.titel = vg.titel.trim() || daten.titel; daten.documentDate = vg.datum || daten.documentDate;
           // Bereich wie „Bereich ändern“ im Eingang: der Lebensbereich steht in der Notiz („FaWoGa: …“).
           daten.notes = [`FaWoGa: ${vg.bereich}`, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen|^Absender: /.test(t)), vg.absender.trim() ? `Absender: ${vg.absender.trim()}` : "", "Stapel prüfen: bestätigt"].filter(Boolean).join(" · ");
         }
         // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
-        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t))].join(" · "); // S4 (07.12.2026): Fristen der KI/des Organizers gelten erst nach Bestätigung – gegengelesen, mit Textstelle und Vorlauf, früherer Tag.
+        // 121 B (Klaus 15.12.2026): Bereich/Art/Absender/Titel aus Organizer bzw. KI gelten unverändert – die Vermutung des Kerns
+        // („Dokumentart: …“, „Absender: …“) fliegt heraus, sonst las die Bibliothek daraus einen anderen Bereich. Titel nie „Brief n von m“.
+        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, kiA.art && !/(^| · )Dokumentart: /.test(kiA.notiz) ? `Dokumentart: ${kiA.art}` : "", ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen|^Dokumentart: |^Absender: /.test(t))].filter(Boolean).join(" · ");
+          if (kiA.titel?.trim()) daten.titel = kiA.titel.trim();
+          else if (titelSchlecht(daten.titel || "", queued.file.name)) { const t = ablageTitel({ art: kiA.art, absender: kiA.absender, datum: daten.documentDate }); if (t) daten.titel = t; } // S4 (07.12.2026): Fristen der KI/des Organizers gelten erst nach Bestätigung – gegengelesen, mit Textstelle und Vorlauf, früherer Tag.
           daten.fristen = fristenOhneBlick(text, kiA.fristen, kiA.quelle === "Datei-Organizer" ? "organizer" : "ki", daten.titel || queued.file.name, { heute: heuteOrt(), jetzt: new Date().toISOString() }).map((f) => ({ recordType: "deadline" as const, ...f })); }
         // Stufe H auch beim Sammel-Ablegen (14.12.2026, Probe B5/E5): Original-Fotos eines Scans gehen mit, wie bei „Ablegen“ einzeln.
         const scan = (file as DocumentScanPdfFile).documentScan;
@@ -1362,6 +1377,7 @@ function HealthPortalContent() {
         }
         // Bausitzung G: „Zu welchem Vorgang?“ (Annahme aus dem Postfach) – die Wahl gilt auch beim Sammelablegen.
         const vgId = queued.uebergabeVorschlag?.vorgangId;
+        if (queued.angaben?.personId && familyRecords.some((r) => r.id === queued.angaben!.personId && r.recordType === "person")) await dokumenteZuordnen(vaultHandle, [item.id], { type: "person", id: queued.angaben.personId }).catch(() => undefined);
         if (vgId && familyRecords.some((r) => r.id === vgId && r.recordType === "case" && r.status !== "archiviert")) await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: item.id, toType: "case", toId: vgId, relationType: "gehört zu", source: "Zu welchem Vorgang? (Postfach)", notes: null }).catch((reason) => { fehler.push(`„${dokumentTitel(item)}“: Vorgang nicht verknüpft (${reason instanceof Error ? reason.message : "Fehler"}).`); });
         if (kiA) {
           const fehlerKi = await kiVerknuepfen(item.id, kiA, kiOrgs).catch((reason) => [reason instanceof Error ? reason.message : "Verknüpfung nicht angelegt"]);
@@ -1540,6 +1556,10 @@ function HealthPortalContent() {
       await refreshLocal(vaultHandle);
       setWfpdfSitzung(aktuell => aktuell?.quelle.sitzung === bearbeitung ? { ...aktuell, quelle: r.quelle } : aktuell);
       setNotice({ kind: "success", text: `Die PDF wurde im selben Dokument in der Akte gespeichert.${r.aufraeumenOffen ? " Eine alte Arbeitsdatei wird beim nächsten Öffnen erneut bereinigt." : ""}` });
+      // 2.28.121 B Punkt 10: hat Workflow PDF die Datei umbenannt, fragt die Akte „Titel auch ändern: alt → neu“ (Haken an).
+      const dok = localDocuments.find((d) => d.id === sitzung.quelle.dokumentId);
+      const neu = dateien[0].name.replace(/\.pdf$/i, "").replace(/[_]+/g, " ").trim(), alt = dok ? dokumentTitel(dok) : "";
+      if (dok && neu && neu !== alt && neu !== dok.originalName.replace(/\.pdf$/i, "") && !titelSchlecht(neu)) setTitelFrage({ docId: dok.id, alt, neu, an: true });
       return r;
     }
     if (wfpdfSitzung) throw new Error("Der Bearbeitungsraum darf keinen neuen Eingang statt einer Rückgabe erzeugen.");
@@ -2447,6 +2467,7 @@ function HealthPortalContent() {
             loeschen: async (ids) => { const r = await dokumenteEndgueltigLoeschen(vaultHandle, ids); await refreshLocal(vaultHandle); return r; },
             bereich: async (ids, bereich) => { const n = await dokumenteBereichSetzen(vaultHandle, ids, bereich); await refreshLocal(vaultHandle); return n; },
             person: async (ids, personId) => { const n = await dokumenteZuordnen(vaultHandle, ids, { type: "person", id: personId }); await refreshLocal(vaultHandle); return n; },
+            titel: async (a) => { const r = await titelUmbenennen((l) => dokumenteTitelSetzen(vaultHandle, l, "Von Hand geändert"), [a]); await refreshLocal(vaultHandle); return r; },
           } : undefined}
         />}
         {!query && active === "inventory" && <InventoryCenter
@@ -2473,6 +2494,19 @@ function HealthPortalContent() {
           onGo={go}
         />}
         {!query && active === "inbox" && <><Suspense fallback={null}><CentralIntakeCenter
+          angabenWahl={{ bereiche: [...FAWOGA_LIFE_AREAS, ...buildStoredPersonalLifeAreas(localDocuments).map((b) => b.name)],
+            personen: familyRecords.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => ({ id: r.id, name: cockpitRecordLabel(r) })),
+            vorgaenge: familyRecords.filter((r) => r.recordType === "case" && r.status !== "archiviert" && r.status !== "erledigt").map((r) => ({ id: r.id, name: cockpitRecordLabel(r) })) }}
+          onAngaben={(id, a) => {
+            // 2.28.121 B Punkt 10: am Eingang merken; das Prüf-Fenster öffnet damit vorbelegt (Entwurf je Datei), „ablegen“ nimmt es vor dem Vorschlag.
+            const item = centralIntakeQueue.find((x) => x.id === id); if (!item) return;
+            const plan = item.analysis?.plan;
+            if (plan) PRUEF_ENTWUERFE.set(pruefEntwurfSchluessel(item.file as File), { lifeArea: a.bereich || plan.lifeArea, documentType: plan.documentType, privacyClass: plan.privacyClass, category: plan.category,
+              overrides: { lifeArea: !!a.bereich, documentType: false, privacyClass: false, category: false }, titel: a.titel || plan.title, titelHand: !!a.titel, notes: "", documentDate: "" });
+            void setCentralIntakeQueue((cur) => cur.map((x) => x.id !== id ? x : { ...x, angaben: { ...(a.titel ? { titel: a.titel } : {}), ...(a.bereich ? { bereich: a.bereich } : {}), ...(a.personId ? { personId: a.personId } : {}), ...(a.vorgangId ? { vorgangId: a.vorgangId } : {}) },
+              uebergabeVorschlag: a.vorgangId ? { ...(x.uebergabeVorschlag || { quelle: "Von dir", name: x.file.name }), vorgangId: a.vorgangId } : x.uebergabeVorschlag }));
+            setNotice({ kind: "success", text: "Angaben übernommen – sie gelten beim Prüfen und Ablegen." });
+          }}
           onScanQueued={async (ids) => {
             try {
               const files = await Promise.all(ids.map((id) => eingangDatei(centralIntakeQueue.find((item) => item.id === id)!)));
@@ -2636,6 +2670,8 @@ function HealthPortalContent() {
             for (const child of children) await linkLocalDocuments(vaultHandle, item.id, child.savedDocumentId!, "enthält Anlage");
             if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === uploadQueueId ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: item.id, error: null } : entry))) throw new Error("Das Dokument ist abgelegt, der Arbeitsstand konnte noch nicht bestätigt werden.");
           }
+          // 2.28.121 B Punkt 10: an der Eingangszeile gewählte Person – auch beim Ablegen über das Prüf-Fenster.
+          { const pid = queued?.angaben?.personId; if (pid && familyRecords.some((r) => r.id === pid && r.recordType === "person")) await dokumenteZuordnen(vaultHandle, [item.id], { type: "person", id: pid }).catch(() => undefined); }
           if (scan?.pageCount && scanQueueIds.length) {
             if (!await setCentralIntakeQueue((current) => current.map((entry) => scanQueueIds.includes(entry.id) ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: item.id, error: "Als Seiten desselben PDF-Dokuments übernommen." } : entry))) throw new Error("Das Scan-Dokument ist abgelegt, der Arbeitsstand konnte noch nicht bestätigt werden.");
             setScanQueueIds([]);
@@ -2772,7 +2808,13 @@ function HealthPortalContent() {
       </section></div>}
       {notfallblatt && <NotfallblattDialog notfall={notfallblatt.notfall} ordner={notfallblatt.ordner} erstellt={notfallblatt.erstellt} appVersion={APP_FASSUNG} onDrucken={seiteDrucken} onClose={() => { notfallMerken({ ordner: notfallblatt.ordner, erstellt: notfallblatt.erstellt, bestaetigt: new Date().toISOString() }); setNotfallblatt(null); }}/>}
       {passwortDialog && <SicherungPasswortDialog ordner={passwortDialog.name} fehler={passwortDialog.fehler} laeuft={passwortDialog.laeuft} onZugang={(z) => void runEinlesenZugang(z)} onClose={() => { pruefMerken(passwortDialog.zweck === "test" ? "test" : "einlesen", false, passwortDialog.zweck === "test" ? "Test abgebrochen – Passwort nicht eingegeben." : "Einlesen abgebrochen – Passwort nicht eingegeben. Es wurde nichts verändert."); setPasswortDialog(null); }}/>}
-      {exportOpen && <ExportDialog
+      {titelFrage && <div className="modal-backdrop" role="presentation"><div className="modal" role="dialog" aria-modal="true" aria-labelledby="titel-frage-h" data-titel-frage>
+          <div className="modal-head"><h2 id="titel-frage-h">Aus Workflow PDF zurück</h2></div>
+          <label className="check-row" data-titel-frage-haken><input type="checkbox" checked={titelFrage.an} onChange={(e) => setTitelFrage({ ...titelFrage, an: e.target.checked })}/> Titel auch ändern: „{titelFrage.alt}“ → „{titelFrage.neu}“</label>
+          <div className="modal-actions"><button type="button" className="button primary" data-titel-frage-fertig onClick={() => { const f = titelFrage; setTitelFrage(null);
+            if (f.an && vaultHandle) void titelUmbenennen((l) => dokumenteTitelSetzen(vaultHandle, l, "Von Hand geändert (Workflow PDF)"), [{ docId: f.docId, alt: f.alt, neu: f.neu }]).then(async (r) => { await refreshLocal(vaultHandle); setNotice(r.akte ? { kind: "success", text: `Titel geändert: „${f.neu}“${r.kopien ? " – lesbare Kopie ebenso" : ""}.` } : { kind: "error", text: r.fehler[0] || "Titel nicht geändert." }); }); }}>Fertig</button></div>
+        </div></div>}
+        {exportOpen && <ExportDialog
         sourceHandle={vaultHandle}
         documents={documents}
         localDocuments={localDocuments}
@@ -4749,18 +4791,19 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
 
 
 /** Kompakte Zeile der Bibliothek (2.28.39, Punkt 7): Datum · Titel · Bereich; Karten bleiben wählbar. */
-function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer }: { item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
+function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer, nameFrage = false }: { nameFrage?: boolean; item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
   // 2.28.97 (Klaus 03.12.): erst die Zeile, das Auge klappt die schlanke Ansicht auf (ohne großes Vorschaubild), Mülleimer direkt an der Zeile.
   const [auf, setAuf] = useState(!!startOffen);
   return <><article className={`library-zeile${item.sensitive ? " sensitive" : ""}${gewaehlt ? " gewaehlt" : ""}`} data-bibliothek-zeile={item.id}><BspEcke id={item.id}/>
     {onWahl ? <AuswahlKaestchen an={!!gewaehlt} onWechsel={onWahl} titel={item.title} data-bibliothek-wahl={item.id}/> : <span className="auswahl-platz"/>}
     <span className="library-zeile-datum">{item.date ? fmtDate(item.date) : "ohne Datum"}</span>
-    <button type="button" className="library-zeile-titel" onClick={onOpen} title={item.title}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button>
+    {/* 2.28.121 B Punkt 11: das Schild „Name?“ sitzt in der Titelzelle (die Zeile ist ein festes Raster) */}
+    <span className="library-zeile-titelzelle"><button type="button" className="library-zeile-titel" onClick={onOpen} title={item.title}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button>{nameFrage && <button type="button" className="badge warning name-frage" onClick={onBearbeiten || onOpen} title="Der Titel sagt nichts (Zahl, Datum, „Brief n von m“) – antippen und benennen" data-name-frage={item.id}>Name?</button>}</span>
     <button type="button" className="library-zeile-bereich" onClick={onArea} title={`Alle aus „${item.area}“`}>{item.area}</button>
     {/* Auge wie in den übrigen Listen: klappt die volle Karte mit allen Knöpfen (Ausfüllen, Workflow PDF, Pro-Tresor …) darunter auf. */}
     <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): der blasslila „KI“-Knopf sah gesperrt aus – jetzt Farbe der Nachbarn, Zeichen ✦ und Name „An KI“ wie im Eingang. */}
       {onKi && <button type="button" className="icon-button" onClick={onKi} title="An KI – pseudonymisiert ins Pseudo-Fenster" aria-label={`An KI: „${item.title}“ (pseudonymisiert)`} data-bibliothek-ki={item.id}><Sparkles size={16}/></button>}
-    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button" onClick={onBearbeiten} title="Bearbeiten: Bereich oder Person ändern" aria-label={`„${item.title}“ bearbeiten`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}</span>
+    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button" onClick={onBearbeiten} title="Titel, Bereich oder Person ändern" aria-label={`„${item.title}“: Titel, Bereich oder Person ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}</span>
   </article>{auf && karte && <div className="library-zeile-karte" data-bibliothek-karte={item.id}>{karte}</div>}</>;
 }
 
@@ -4771,6 +4814,8 @@ type BibliothekSammel = {
   loeschen: (ids: string[]) => Promise<LoeschErgebnis>;
   bereich: (ids: string[], bereich: string) => Promise<number>;
   person: (ids: string[], personId: string) => Promise<number>;
+  /** 2.28.121 B Punkt 10: neuer Titel (Akte, lesbare Kopie, Lernpaar – app/umbenennen.ts). */
+  titel?: (a: TitelAenderung) => Promise<UmbenennenErgebnis>;
 };
 
 /** Ehrlicher Satz, wohin die Dateien gegangen sind (Pro-Tresor kann nicht verschieben). */
@@ -4858,11 +4903,15 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const kacheln = useMemo(() => regalKaesten({ items, records, relations, eigene, unterpunkte }, []).filter((k) => k.art === "bereich"), [items, records, relations, eigene, unterpunkte]);
   const areas = useMemo(() => [...new Set([...items.map((item) => item.area), ...eigene])].sort((a, b) => a.localeCompare(b, "de")), [items, eigene]);
   const documentTypes = useMemo(() => [...new Set(items.map((item) => item.documentType))].sort((a, b) => a.localeCompare(b, "de")), [items]);
-  const visible = useMemo(() => regalFiltern(filterDocumentLibraryItems(items, { query, documentType, startDate, endDate, year: jahr, sort }), { area, person }, eigene), [items, query, area, person, documentType, startDate, endDate, jahr, sort, eigene]);
+  // 2.28.121 B Punkt 11 (Klaus 15.12.2026): Titel aus Zahl, Datum, „Brief n von m“, „Scan 12“ → Schild „Name?“, Filter „nur ohne guten Namen“.
+  const [ohneName, setOhneName] = useState(false);
+  const nameFrage = useCallback((item: DocumentLibraryItem) => titelSchlecht(item.title), []);
+  const ohneNameIds = useMemo(() => items.filter(nameFrage).map((i) => i.id), [items, nameFrage]);
+  const visible = useMemo(() => regalFiltern(filterDocumentLibraryItems(items, { query, documentType, startDate, endDate, year: jahr, sort }), { area, person }, eigene).filter((i) => !ohneName || nameFrage(i)), [items, query, area, person, documentType, startDate, endDate, jahr, sort, eigene, ohneName, nameFrage]);
   const jahre = useMemo(() => nachJahr(items).map((b) => b.jahr), [items]);
   // Seitenweise: 50 je Seite, „Weitere anzeigen“; die Zahl bleibt beim Zurück erhalten.
-  const [gezeigt, mehrZeigen] = useSeiten(visible.length, [query, area, person, documentType, startDate, endDate, jahr, sort].join("|"), saved.anzahl || LISTEN_SEITE);
-  const filterAnzahl = [area, person, documentType, startDate, endDate, jahr].filter(Boolean).length;
+  const [gezeigt, mehrZeigen] = useSeiten(visible.length, [query, area, person, documentType, startDate, endDate, jahr, sort, ohneName].join("|"), saved.anzahl || LISTEN_SEITE);
+  const filterAnzahl = [area, person, documentType, startDate, endDate, jahr, ohneName].filter(Boolean).length;
   /** Die ganze Liste steht nur da, wenn danach gefragt ist: „Alle ansehen“, ein Suchwort oder ein Filter. */
   const zeigen = alleOffen || !!query.trim() || filterAnzahl > 0;
   useEffect(() => { saveUi("library", { view: "all", query, area, person, documentType, startDate, endDate, jahr, sort, anzahl: Math.max(gezeigt, LISTEN_SEITE), alle: alleOffen, neuZu, offen }); }, [saveUi, query, area, person, documentType, startDate, endDate, jahr, sort, gezeigt, alleOffen, neuZu, offen]);
@@ -4872,8 +4921,10 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   // „Bearbeiten“ (Stift) an einer Zeile in „Neueste“ oder einem Bereich: die Zeile ist gewählt, auch wenn die ganze Liste zu ist.
   const gewaehlt = zeigen ? waehlbar.filter((id) => wahl.has(id)) : [...wahl].filter((id) => lokaleIds.has(id));
   const wechsel = (id: string) => setWahl((alt) => { const neu = new Set(alt); if (neu.has(id)) neu.delete(id); else neu.add(id); return neu; });
-  const [sammelForm, setSammelForm] = useState<"bereich" | "person" | null>(null);
+  const [sammelForm, setSammelForm] = useState<"bereich" | "person" | "einzeln" | null>(null);
   const [sammelWert, setSammelWert] = useState("");
+  // 2.28.121 B Punkt 10 (Klaus 15.12.2026): der Stift an einer Zeile = „Titel, Bereich oder Person ändern“, Titel oben.
+  const [einzeln, setEinzeln] = useState<{ id: string; titelAlt: string; titel: string; bereichAlt: string; bereich: string; person: string } | null>(null);
   const [sammelLaeuft, setSammelLaeuft] = useState(false);
   const [sammelMeldung, setSammelMeldung] = useState<{ ok: boolean; text: string; wo: "liste" | "aussortiert" } | null>(null);
   const [rausWahl, setRausWahl] = useState<Set<string>>(() => new Set());
@@ -4898,7 +4949,23 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       ...(onKi ? [{ key: "ki", label: "An KI", title: "Die gewählten Unterlagen pseudonymisiert ins Pseudo-Fenster", onClick: () => onKi(gewaehlt) }] : []),
       { key: "aussortieren", label: "Aus der Akte nehmen", gefahr: true, disabled: sammelLaeuft, onClick: () => void aussortieren() },
     ]}>
-    {sammelForm && gewaehlt.length > 0 && <form className="auswahl-form" data-sammel-form={sammelForm} onSubmit={(event) => { event.preventDefault(); if (!sammelWert) return; void fuehre("liste", async () => sammelForm === "bereich" ? `Gespeichert ✓ Bereich „${sammelWert}“ für ${await sammel.bereich(gewaehlt, sammelWert)} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} gesetzt.` : `Gespeichert ✓ ${await sammel.person(gewaehlt, sammelWert)} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} „${cockpitRecordLabel(personen.find((p) => p.id === sammelWert)!)}“ zugeordnet.`); }}>
+    {sammelForm === "einzeln" && einzeln && gewaehlt.length > 0 && <form className="auswahl-form umbenennen-form" data-sammel-form="einzeln" data-umbenennen-form onSubmit={(event) => {
+      event.preventDefault(); const e = einzeln;
+      void fuehre("liste", async () => {
+        const teile: string[] = [];
+        if (e.titel.trim() && e.titel.trim() !== e.titelAlt && sammel.titel) { const r = await sammel.titel({ docId: e.id, alt: e.titelAlt, neu: e.titel, bereich: e.bereich }); if (r.fehler.length && !r.akte) throw new Error(r.fehler[0]); teile.push(`Titel „${e.titel.trim()}“${r.kopien ? " (lesbare Kopie ebenso)" : ""}`); }
+        if (e.bereich && e.bereich !== e.bereichAlt) { await sammel.bereich([e.id], e.bereich); teile.push(`Bereich „${e.bereich}“`); }
+        if (e.person) { await sammel.person([e.id], e.person); teile.push("Person zugeordnet"); }
+        setEinzeln(null);
+        return teile.length ? `Gespeichert ✓ ${teile.join(" · ")}.` : "Nichts geändert.";
+      }); }}>
+      <label className="umbenennen-titel"><span>Titel</span><input value={einzeln.titel} onChange={(event) => setEinzeln({ ...einzeln, titel: event.target.value })} maxLength={200} data-umbenennen-titel/></label>
+      <label><span>Bereich</span><select value={einzeln.bereich} onChange={(event) => setEinzeln({ ...einzeln, bereich: event.target.value })} data-umbenennen-bereich>{[...new Set([einzeln.bereichAlt, ...bereichsWahl].filter(Boolean))].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
+      {personen.length > 0 && <label><span>Person</span><select value={einzeln.person} onChange={(event) => setEinzeln({ ...einzeln, person: event.target.value })} data-umbenennen-person><option value="">unverändert</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}
+      <button type="button" className="button secondary" onClick={() => { setSammelForm(null); setEinzeln(null); }}>Abbrechen</button>
+      <button type="submit" className="button primary" disabled={sammelLaeuft} data-umbenennen-speichern>{sammelLaeuft ? "Wird gespeichert …" : "✓ Speichern"}</button>
+    </form>}
+    {sammelForm && sammelForm !== "einzeln" && gewaehlt.length > 0 && <form className="auswahl-form" data-sammel-form={sammelForm} onSubmit={(event) => { event.preventDefault(); if (!sammelWert) return; void fuehre("liste", async () => sammelForm === "bereich" ? `Gespeichert ✓ Bereich „${sammelWert}“ für ${await sammel.bereich(gewaehlt, sammelWert)} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} gesetzt.` : `Gespeichert ✓ ${await sammel.person(gewaehlt, sammelWert)} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} „${cockpitRecordLabel(personen.find((p) => p.id === sammelWert)!)}“ zugeordnet.`); }}>
       <label><span>{sammelForm === "bereich" ? "Neuer Bereich" : "Person"}</span><select value={sammelWert} onChange={(event) => setSammelWert(event.target.value)} data-sammel-wert><option value="">Bitte wählen</option>{sammelForm === "bereich" ? bereichsWahl.map((b) => <option key={b} value={b}>{b}</option>) : personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>
       <button type="button" className="button secondary" onClick={() => setSammelForm(null)}>Abbrechen</button>
       <button type="submit" className="button primary" disabled={!sammelWert || sammelLaeuft} data-sammel-speichern>{sammelLaeuft ? "Wird gespeichert …" : "✓ Speichern"}</button>
@@ -4922,10 +4989,12 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     await fuehre("liste", async () => aussortierText(await sammel.aussortieren([id]), false));
   };
   const bearbeiten = (id: string) => {
-    setWahl(new Set([id])); setSammelForm("bereich"); setSammelWert(""); setSammelMeldung(null);
+    const it = items.find((x) => x.id === id);
+    setWahl(new Set([id])); setSammelForm("einzeln"); setSammelWert(""); setSammelMeldung(null);
+    setEinzeln({ id, titelAlt: it?.title || "", titel: it?.title || "", bereichAlt: it?.area || "", bereich: it?.area || "", person: "" });
     window.setTimeout(() => document.querySelector("[data-sammel-form]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
   };
-  const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} steuer={steuerKnopf && lokaleIds.has(item.id) ? steuerKnopf(item.id) : undefined} karte={card(item)}/>;
+  const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} nameFrage={nameFrage(item)} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} steuer={steuerKnopf && lokaleIds.has(item.id) ? steuerKnopf(item.id) : undefined} karte={card(item)}/>;
   // 2.28.97 (Klaus 03.12.): nur noch Zeilen wie in der Privaten Akte – die Kartenansicht ist weg; das Auge klappt die Angaben auf.
   const liste = (eintraege: DocumentLibraryItem[], mitWahl = false) => <section className="library-zeilen" data-bibliothek-ansicht="zeilen">{eintraege.map((item) => zeile(item, mitWahl))}</section>;
   const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
@@ -4934,7 +5003,9 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       <div className="library-such-oben"><div className="library-suche-block"><div className="library-such-titel"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><InfoPopover label="Dokumente durchsuchen erklären" text={SUCHE_HILFE.dokumente}/></div><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => setQuery(value)} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" kurz={["Titel, Person, Aktenzeichen …", "Suchen …"]} ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()} data-bibliothek-alle><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></div>
       <div className="library-such-leiste"><label className="library-sortierung"><span>Sortierung</span><select value={sort} onChange={(event) => setSort(event.target.value as DocumentLibrarySort)} data-bibliothek-sortierung><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="title">Titel A–Z</option><option value="area">Bereich</option><option value="updated">Zuletzt bearbeitet</option><option value="year">Nach Jahr</option></select></label>
         <button type="button" className="library-filter-knopf" aria-expanded={filterAuf} onClick={() => setFilterAuf(!filterAuf)} data-bibliothek-filter-knopf>Filter {filterAuf ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</button>{filterAnzahl > 0 && <small className="library-filter-zahl">{filterAnzahl} Filter aktiv</small>}</div>
-      {filterAuf && <div className="library-filter-grid" data-bibliothek-filter><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Jahr</span><select value={jahr} onChange={(event) => setJahr(event.target.value)} data-bibliothek-jahr><option value="">Alle Jahre</option>{jahr && !jahre.includes(jahr) && <option value={jahr}>{jahr}</option>}{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label></div>}
+      {filterAuf && <div className="library-filter-grid" data-bibliothek-filter><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Jahr</span><select value={jahr} onChange={(event) => setJahr(event.target.value)} data-bibliothek-jahr><option value="">Alle Jahre</option>{jahr && !jahre.includes(jahr) && <option value={jahr}>{jahr}</option>}{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label>
+        <label className="check-row" data-bibliothek-ohne-name><input type="checkbox" checked={ohneName} onChange={(event) => setOhneName(event.target.checked)}/> nur ohne guten Namen ({ohneNameIds.length})</label>
+        {onKiMehrere && ohneNameIds.length > 0 && <button type="button" className="button secondary" data-bibliothek-ki-benennen onClick={() => onKiMehrere(ohneNameIds.filter((id) => lokaleIds.has(id)))} title="Pseudonymisiert an die KI – Titel als Vorschlag, je Zeile ein Haken, „Alle“ hakt alle an; nichts ohne Bestätigen">✦ Mit KI benennen ({ohneNameIds.filter((id) => lokaleIds.has(id)).length})</button>}</div>}
     </section>
     {initialFocusId && !selected && <section className="card library-fehlt" data-bibliothek-fehlt>{fokusAussortiert ? <><strong>„{visibleDocumentTitle(fokusAussortiert)}“ ist aus der Akte genommen.</strong><p>Es steht unten unter „Aussortiert“ und lässt sich dort zurückholen.</p><button type="button" className="button secondary" onClick={() => document.getElementById("aussortiert")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Zu „Aussortiert“</button></> : <><strong>Dieses Dokument ist nicht in der Akte.</strong><p>{items.length ? "Der Eingang hatte es übernommen, in der Bibliothek steht es nicht (mehr) – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. Im Eingang lässt es sich neu ablegen oder die Zeile löschen." : "Die Akte zeigt gerade keine Dokumente – ist der Tresor verbunden und entsperrt?"}</p></>}</section>}
     {selected && <section className="library-selected" data-bibliothek-treffer={selected.id}><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}

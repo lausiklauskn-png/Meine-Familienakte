@@ -3,7 +3,7 @@
  *  Umbenannt werden der Eintrag in der Akte und – wenn dieses Gerät sie geschrieben hat – die lesbare Kopie (Name und Titel in der PDF). */
 import { useState } from "react";
 import { Sparkles, X } from "lucide-react";
-import { kopieNameVon, kopieOrdnerOeffnen, kopieUmbenennen } from "./lesbare-kopie";
+import { titelUmbenennen } from "./umbenennen";
 import type { BenennenVorschlag } from "../stapel-werkzeug/ki-einordnen";
 
 export function BesserBenennen({ vorschlaege, umbenennen, onClose }: {
@@ -18,18 +18,9 @@ export function BesserBenennen({ vorschlaege, umbenennen, onClose }: {
   const gewaehlt = zeilen.filter((z) => z.an && z.neu.trim() && z.neu.trim() !== z.alt);
   const los = async () => {
     setArbeit(true);
-    const fehler: string[] = []; let akte = 0, kopien = 0, fehlen = 0;
-    try { akte = await umbenennen(gewaehlt.map((z) => ({ id: z.docId, titel: z.neu.trim() }))); } catch (e) { fehler.push(e instanceof Error ? e.message : "Umbenennen nicht möglich."); }
-    const mitKopie = gewaehlt.filter((z) => kopieNameVon(z.docId));
-    if (akte && mitKopie.length) {
-      const ordner = await kopieOrdnerOeffnen().catch(() => null);
-      if (!ordner) fehler.push("Lesbare Kopien: der Ordner ist gerade nicht erreichbar – die Kopien behalten ihren alten Namen. In der Akte ist alles umbenannt.");
-      else for (const z of mitKopie) {
-        try { const r = await kopieUmbenennen(ordner, z.docId, { titel: z.neu.trim(), absender: z.absender || undefined, datum: z.datum }); if (r.stand === "umbenannt") kopien++; else fehlen++; }
-        catch (e) { fehler.push(`Lesbare Kopie „${z.alt}“: ${e instanceof Error ? e.message : "nicht umbenannt"}`); }
-      }
-    }
-    setErgebnis({ akte, kopien, fehlen, fehler }); setArbeit(false);
+    // 2.28.121 B Punkt 10: derselbe Weg wie Bibliothek/Eingang/Workflow PDF (app/umbenennen.ts) – Akte, lesbare Kopie, Lernpaar.
+    const r = await titelUmbenennen(umbenennen, gewaehlt.map((z) => ({ docId: z.docId, alt: z.alt, neu: z.neu, absender: z.absender, datum: z.datum })));
+    setErgebnis(r); setArbeit(false);
   };
   return <div className="modal-backdrop" role="presentation">
     <div className="modal besser-benennen" role="dialog" aria-modal="true" aria-labelledby="besser-benennen-titel" data-besser-benennen>

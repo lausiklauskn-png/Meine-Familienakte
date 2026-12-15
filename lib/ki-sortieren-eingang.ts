@@ -93,7 +93,31 @@ export function planErgaenzen<Z extends { kennung: string }>(alt: Z[], neu: Z[])
   return [...alt.filter((z) => !k.has(z.kennung)), ...neu];
 }
 
+/**
+ * 121 B Punkt 8 (Klaus 15.12.2026): die KI schreibt bei „betrifft“ oft Mischtext („Klaus [[NAME-4]]“, „⟦NAME-4⟧ (Vater)“) oder den echten
+ * Namen. Der Sortier-Kern (Pin, nicht änderbar) nimmt nur reine Platzhalter und meldete „bei betrifft gelten nur Platzhalter“; die Person
+ * fiel weg. Hier wird jeder Eintrag vor dem Kern auf seine Platzhalter zurückgeführt: ⟦X-n⟧ oder [[X-n]] darin → ⟦X-n⟧; ein Eintrag, der
+ * genau einem echten Namen des Auftrags entspricht → dessen Platzhalter. Sonst bleibt der Eintrag (der Kern lässt ihn mit Meldung weg).
+ */
+export function betrifftBereinigen(antwort: string, map: Record<string, string>): string {
+  const rueck = new Map(Object.entries(map).map(([k, v]) => [v.trim().toLocaleLowerCase("de"), k] as const));
+  const eintrag = (v: string): string[] => {
+    const ph = [...v.matchAll(/(?:⟦|\[\[)\s*([A-ZÄÖÜ]+-\d+)\s*(?:⟧|\]\])/g)].map((m) => `⟦${m[1]}⟧`);
+    if (ph.length) return [...new Set(ph)];
+    const k = rueck.get(v.trim().toLocaleLowerCase("de"));
+    return [k || v];
+  };
+  return antwort.replace(/("betrifft"\s*:\s*)(\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\]|"(?:[^"\\]|\\.)*")/g, (_g, kopf: string, wert: string) => {
+    let liste: unknown;
+    try { liste = JSON.parse(wert); } catch { return kopf + wert; }
+    const roh = Array.isArray(liste) ? liste : [liste];
+    const neu = [...new Set(roh.flatMap((v) => typeof v === "string" ? eintrag(v) : []))];
+    return kopf + JSON.stringify(neu);
+  });
+}
+
 export function eingangPlanLesen(p: Pseudonymisierer, antwort: string, a: EingangAuftrag, schonGelesen: ReadonlySet<string> = new Set()): { zeilen: EingangPlanZeile[]; meldungen: string[] } {
+  antwort = betrifftBereinigen(antwort, a.map);
   const r = planPruefen(antwort, Object.keys(a.fassung), FAMILY_CATEGORIES, a.id);
   const gesendet = Object.values(a.fassung).join("\n");
   const rw = rueckwegPruefen(antwort, antwort, a.map, gesendet).filter((x) => x.stufe === "achtung" && x.kennung !== "PLATZHALTER-UEBRIG").map((x) => x.satz);
@@ -121,7 +145,8 @@ export function lehrfaelle(zeilen: Array<EingangPlanZeile & { wahl: string }>, a
 export const direktAblegen = (z: Pick<PlanEintrag, "sicher">) => z.sicher !== "niedrig";
 
 export type KiAblage = { bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
-  vorgangAnlegen: boolean; fristen: Array<{ title: string; dueAt: string; reminderAt?: string; /** Fundstelle (S4) */ zitat?: string; /** im Organizer vom Nutzer bestätigt (sicherheit.frist „von dir“) – nur dann fest (S4) */ vonDir?: boolean }>; notiz: string; quelle?: string };
+  vorgangAnlegen: boolean; fristen: Array<{ title: string; dueAt: string; reminderAt?: string; /** Fundstelle (S4) */ zitat?: string; /** im Organizer vom Nutzer bestätigt (sicherheit.frist „von dir“) – nur dann fest (S4) */ vonDir?: boolean }>; notiz: string; quelle?: string;
+  /** 121 B: Titel der Unterlage aus Organizer/KI (nie „Brief n von m“); leer = Titel des Kerns bleibt. */ titel?: string };
 
 const echt = (p: Pseudonymisierer, t: string | undefined, map: Record<string, string>) => (t ? zurueckfuehren(p, t, map).text.trim() : "");
 

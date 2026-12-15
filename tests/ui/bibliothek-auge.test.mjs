@@ -31,11 +31,11 @@ try {
       return soll(!vorschau && !pfeil && /Winterangebot Wolkenhaus/.test(text), { vorschau, pfeil, hoch });
     });
     await step(`${name}: kein Umschalter „Karten“ mehr`, async () => soll((await page.locator('[data-ansicht="karten"]').count()) === 0, "Umschalter noch da"));
-    await step(`${name}: Stift an der Zeile öffnet „Bereich ändern“ für genau diese Unterlage`, async () => {
+    await step(`${name}: Stift an der Zeile öffnet „Titel, Bereich oder Person ändern“ (2.28.121) für genau diese Unterlage`, async () => {
       await page.locator(`[data-bibliothek-bearbeiten="${id}"]`).first().click();
-      await page.locator('[data-sammel-form="bereich"]').waitFor();
+      await page.locator('[data-sammel-form="einzeln"] [data-umbenennen-titel]').waitFor();
       const zahl = await page.locator('[data-auswahl-leiste="Dokumente"] [data-auswahl-zahl]').getAttribute("data-auswahl-zahl");
-      await page.locator('[data-sammel-form="bereich"] button', { hasText: "Abbrechen" }).click();
+      await page.locator('[data-sammel-form="einzeln"] button', { hasText: "Abbrechen" }).click();
       await page.locator('[data-auswahl-leiste="Dokumente"] button', { hasText: "Auswahl aufheben" }).click().catch(() => {});
       return soll(zahl === "1", { zahl });
     });

@@ -72,8 +72,11 @@ export function CentralIntakeCenter({
   onKiSortieren, onBesserBenennen, angefangen = [], onWeitermachen, onVerwerfen,
   grenzeBytes = Infinity,
   onGo,
-  bestand = null, onNeuAblegen, onUebernommeneWeg, onStapelZurueck,
+  bestand = null, onNeuAblegen, onUebernommeneWeg, onStapelZurueck, onAngaben, angabenWahl,
 }: {
+  /** 2.28.121 B Punkt 10: Titel/Bereich/Person/Vorgang in einem schmalen Feld an der Zeile (wartende Eingänge). */
+  onAngaben?: (id: string, a: { titel: string; bereich: string; personId: string; vorgangId: string }) => void;
+  angabenWahl?: { bereiche: string[]; personen: Array<{ id: string; name: string }>; vorgaenge: Array<{ id: string; name: string }> };
   queue: CentralIntakeQueueItem[];
   storageReady: boolean;
   oneDriveConnected: boolean;
@@ -256,13 +259,13 @@ export function CentralIntakeCenter({
           const l = lage.get(item.id);
           const fristBefund = !erledigt && l?.ablegbar ? sammelFristBefund(item) : null; const fristTag = fristBefund ? fristBefund.vorschlag || fristBefund.frueherer : null;
           const auf = alleAuf || offen.has(item.id);
-          const titelEingang = analysis ? centralIntakeDisplayTitle(analysis) : item.file.name;
+          const titelEingang = item.angaben?.titel || (analysis ? centralIntakeDisplayTitle(analysis) : item.file.name);
           const vomOrganizer = item.uebergabeVorschlag?.quelle === ORGANIZER_QUELLE;
           // Punkt 9: was der Datei-Organizer eingeordnet hat, heißt ehrlich so – mit seinem Vorschlag in der Zeile, damit ein Blick reicht.
           const stand = vomOrganizer && !erledigt && item.status !== "Analyse läuft" && item.status !== "Zurückgestellt" ? "vom Organizer eingeordnet" : item.status;
           // Punkt 15/16: ein „Übernommen“ zeigt Bereich und Titel des Dokuments in der Akte – oder dass es nicht mehr da ist.
           const dok = eingangDokument(item, bestand);
-          const bereich = dok?.stand === "da" ? dok.bereich : vomOrganizer && item.uebergabeVorschlag?.lebensbereich ? item.uebergabeVorschlag.lebensbereich : analysis?.plan.lifeArea;
+          const bereich = dok?.stand === "da" ? dok.bereich : item.angaben?.bereich ? item.angaben.bereich : vomOrganizer && item.uebergabeVorschlag?.lebensbereich ? item.uebergabeVorschlag.lebensbereich : analysis?.plan.lifeArea;
           const titel = dok && dok.stand !== "fehlt" ? dok.titel : titelEingang;
           const teilImTitel = !!item.stapelTeil && titel.includes(`Brief ${item.stapelTeil.nr} von ${item.stapelTeil.anzahl}`);
           return <article className={`intake-queue-item status-${statusClass[item.status]}${erledigt ? " erledigt" : ""}${auf ? " auf" : " zu"}${vomOrganizer ? " vom-organizer" : ""}`} key={item.id} id={`eingang-${item.id}`} data-eingang-auf={auf ? "ja" : "nein"}>
@@ -286,6 +289,7 @@ export function CentralIntakeCenter({
               {/* Klaus 10.12.2026 über HS2 (Eingangskarte am Handy ≤ 40 % der Höhe): sichtbar bleibt nur, was man tun muss oder was fehlt;
                   Erklärungen (sicherer Vorschlag, „Inhalt wurde gelesen“, ähnlich …, Vorschläge anderer Apps) stehen hinter ⓘ. */}
               {auf && <div className="queue-details" data-eingang-details>
+                {!erledigt && onAngaben && angabenWahl && analysis && <EingangAngaben item={item} titel={titel} bereich={bereich || ""} wahl={angabenWahl} onSpeichern={(a) => onAngaben(item.id, a)}/>}
                 {item.fristLesung && item.fristLesung.ids.length > 0 && item.status !== "Übernommen" && <button type="button" className="text-button frist-ankunft" onClick={() => { onGo("reminders"); fristBestaetigenOeffnen(item.fristLesung!.ids[0]); }} data-frist-ankunft={item.fristLesung.ids.length}>{item.fristLesung.ids.length === 1 ? "1 Frist erkannt" : `${item.fristLesung.ids.length} Fristen erkannt`} – bitte bestätigen ›</button>}
                 {item.fristLesung && item.fristLesung.nichtPruefbar.length > 0 && <p className="frist-nicht-pruefbar" data-frist-nicht-pruefbar>Frist nicht prüfbar – bitte ansehen: kein lesbarer Text in {item.fristLesung.nichtPruefbar.join(", ")}</p>}
                 {fristTag && <label className="check-row queue-frist-an" data-sammel-frist={item.id}><input type="checkbox" checked={fristAn.has(item.id)} onChange={(e) => setFristAn((alt) => { const n = new Set(alt); if (e.target.checked) n.add(item.id); else n.delete(item.id); return n; })}/><span>Frist {deutsch(fristTag)} beim Ablegen mit anlegen{fristBefund?.rot && <small className="frist-gegenlesen" data-sammel-frist-rot> · bitte gegenlesen – die zwei Lesungen stimmen nicht überein (✎ zeigt die Textstelle)</small>}</span></label>}
@@ -329,4 +333,20 @@ export function CentralIntakeCenter({
       {queue.some((item) => item.status === "Übernommen") && <button className="intake-receipt" onClick={() => onGo("documents")}><CheckCircle2/><span><strong>Übernommene Dokumente anzeigen</strong><small>Bibliothek, Suche und Vorgänge verwenden denselben Dokumentdatensatz.</small></span><ChevronRight/></button>}
     </section>
   </>;
+}
+
+/** 2.28.121 B Punkt 10 (Klaus 15.12.2026): Titel, Bereich, Person, Vorgang in EINEM schmalen Feld an der Zeile – kein Fenster.
+ *  Gespeichert am Eingang (`angaben`); das Prüf-Fenster und „ablegen“ nehmen es vor dem Vorschlag. */
+function EingangAngaben({ item, titel, bereich, wahl, onSpeichern }: { item: CentralIntakeQueueItem; titel: string; bereich: string;
+  wahl: { bereiche: string[]; personen: Array<{ id: string; name: string }>; vorgaenge: Array<{ id: string; name: string }> }; onSpeichern: (a: { titel: string; bereich: string; personId: string; vorgangId: string }) => void }) {
+  const [t, setT] = useState(item.angaben?.titel || titel), [b, setB] = useState(item.angaben?.bereich || bereich);
+  const [p, setP] = useState(item.angaben?.personId || ""), [v, setV] = useState(item.angaben?.vorgangId || item.uebergabeVorschlag?.vorgangId || "");
+  const geaendert = t.trim() !== (item.angaben?.titel || titel) || b !== (item.angaben?.bereich || bereich) || p !== (item.angaben?.personId || "") || v !== (item.angaben?.vorgangId || item.uebergabeVorschlag?.vorgangId || "");
+  return <form className="eingang-angaben" data-eingang-angaben={item.id} onSubmit={(e) => { e.preventDefault(); onSpeichern({ titel: t.trim(), bereich: b, personId: p, vorgangId: v }); }}>
+    <input value={t} onChange={(e) => setT(e.target.value)} maxLength={200} aria-label="Titel" placeholder="Titel" data-angabe="titel"/>
+    <select value={b} onChange={(e) => setB(e.target.value)} aria-label="Bereich" data-angabe="bereich">{[...new Set([bereich, ...wahl.bereiche].filter(Boolean))].map((x) => <option key={x} value={x}>{x}</option>)}</select>
+    {wahl.personen.length > 0 && <select value={p} onChange={(e) => setP(e.target.value)} aria-label="Person" data-angabe="person"><option value="">Person …</option>{wahl.personen.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
+    {wahl.vorgaenge.length > 0 && <select value={v} onChange={(e) => setV(e.target.value)} aria-label="Vorgang" data-angabe="vorgang"><option value="">Vorgang …</option>{wahl.vorgaenge.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
+    <button type="submit" className={`button ${geaendert ? "primary" : "secondary"}`} data-angaben-speichern>✓ Übernehmen</button>
+  </form>;
 }
