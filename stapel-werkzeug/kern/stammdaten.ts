@@ -62,7 +62,7 @@ export function stammZeile(zeile: string, stamm: Stamm): { text: string; treffer
       const s = fenster[0].i, e = fenster[fenster.length - 1].i + 1;
       treffer.push({ s, l: e - s, alt: zeile.slice(s, e), neu: "", art: n.art, wer: n.wer, auto: fremd === 0 });
       // das berichtigte Stück: Zeichen für Zeichen an den gelesenen Stellen (Leerzeichen bleiben)
-      let neu = zeile.slice(s, e).split(""); fenster.forEach((x, k) => { neu[x.i - s] = soll[k]; });
+      const neu = zeile.slice(s, e).split(""); fenster.forEach((x, k) => { neu[x.i - s] = soll[k]; });
       treffer[treffer.length - 1].neu = neu.join("");
     }
   }
