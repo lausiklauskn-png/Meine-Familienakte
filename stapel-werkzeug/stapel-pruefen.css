@@ -126,3 +126,15 @@
 @media (prefers-reduced-motion: reduce) { .stapel-balken.streifen i { animation: none; width: 100%; opacity: .4; } }
 .stapel-pruefen .stapel-haelt { color: var(--muted, #5b6670); white-space: nowrap; }
 .stapel-pruefen .stapel-schlecht { font-size: .75rem; color: var(--danger, #a3261c); }
+
+/* 2.28.121 (DO über HS3): Live-Liste der fertig gelesenen Briefe; Titel/Datum an der Schnittlinie antippbar. Eine Zeile, Rest mit „…“. */
+.stapel-live { margin: 8px 0 4px; min-width: 0; }
+.stapel-live-zeile .stapel-live-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-live-zeile .icon-button { flex: none; }
+.stapel-spalt .stapel-kopf-aendern { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: calc(100% - 5.5rem); font-size: .82rem; white-space: nowrap; }
+.stapel-spalt .stapel-kopf-aendern svg { flex: none; }
+.stapel-kopf-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-spalt .stapel-kopf-aendern[data-von-hand] .stapel-kopf-text { font-weight: 600; }
+.stapel-kopf-form { width: min(26rem, calc(100vw - 32px)); }
+.stapel-kopf-form .field { display: grid; gap: 4px; margin: 8px 0; }
+.stapel-kopf-form .field input { width: 100%; box-sizing: border-box; }

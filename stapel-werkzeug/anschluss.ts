@@ -20,7 +20,8 @@ export type StapelModus = "akte" | "organizer";
 export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source?: string };
 /** Ein fertiger Teil: die Datei, ihr gelesener Text (leer = nicht gelesen) und die Seiten im Original (0-basiert). */
 export type StapelTeil = { datei: File; text: string; seiten: number[];
-  /** 2.28.120 (HS2): Gründe für „bitte prüfen“ (z. B. „Seite 2 schlecht gelesen“) – die Liste der App filtert danach, auch ohne Wort-Markierungen */ pruefen?: string[] };
+  /** 2.28.120 (HS2): Gründe für „bitte prüfen“ (z. B. „Seite 2 schlecht gelesen“) – die Liste der App filtert danach, auch ohne Wort-Markierungen */ pruefen?: string[];
+  /** 2.28.121 (DO über HS3): von Hand gesetzter Titel / Datum (JJJJ-MM-TT) des Briefs – gilt vor jedem späteren Vorschlag */ titel?: string; datum?: string };
 export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string; /** Frist aus „Mit KI bearbeiten“, angehakt */ frist?: { datum: string; was: string } };
 /** Ein Termin, den die App im Teil erkannt hat. `fest` = schon eingetragen; `uneinig` = zwei Lesungen stimmen nicht überein. */
 export type BriefTermin = { id: string; titel: string; datum: string; fest: boolean; uneinig: boolean; zitat?: string };
@@ -140,6 +141,8 @@ export type StapelAnschluss = {
   textVon: (id: string) => Promise<string>;
   /** Fertige Teile an die App. `aufgeteilt` = mehr als ein Teil oder Seiten weggelassen/gedreht. Gibt die Kennungen der Teile zurück. */
   uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean) => Promise<string[]>;
+  /** 2.28.121 (DO über HS3): von Hand geänderter Brieftitel (Vorschlag → neu) – die App merkt ihn als Lernpaar; ohne = nichts gemerkt */
+  titelLernen?: (alt: string, neu: string) => void;
   einordnen?: StapelEinordnen;
   /** „Text mit KI prüfen“ im Schritt Trennen – in BEIDEN Modi (Paket 119, Klaus 14.12.: aus den unsicheren Wörtern lernen). Ohne: `einordnen.bearbeiten`. */
   ki?: StapelKi;

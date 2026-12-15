@@ -64,11 +64,11 @@ try {
       if (b === 1280) await page.screenshot({ path: `${FOTO}lesen-1280.png` }); else await page.screenshot({ path: `${FOTO}lesen-360.png` });
       return soll(Math.abs(m.mitteA - m.mitteB) < 4 && m.vor && new RegExp(`^Datei 1 von 1 · Seite \\d+ von ${SEITEN.length} · Post Dezember\\.pdf`).test(m.text) && m.hoch <= 32 && !m.ueber && arten.has("erkennen") && m.farbe === "rgb(22, 114, 73)" && m.punkt === 6 && !m.erstPdf, { ...m, arten: [...arten] }) && `${m.text} · ${[...arten].join("/")}`;
     });
-    await step(`${b} px – gesperrt während des Lesens: „Trennung stimmt“ nennt „wird noch gelesen“`, async () => {
+    await step(`${b} px – gesperrt während des Lesens: „Trennung stimmt“ nennt „Liest noch …“ (2.28.121, DO über HS3)`, async () => {
       const w = page.locator('[data-stapel-schritt="trennen"] [data-stapel-weiter]');
       const attr = await w.getAttribute("aria-disabled"); await w.click({ force: true });
       const h = await page.locator("[data-stapel-grund]").innerText().catch(() => "");
-      return soll(attr === "true" && /wird noch gelesen/.test(h), { attr, h }) && h;
+      return soll(attr === "true" && /Liest noch …/.test(h), { attr, h }) && h;
     });
     await step(`${b} px – Stillstand: Punkte stehen, „hängt? Anhalten / Neu starten“ (Grenze in der Probe gesenkt; Gegenprobe vorher ohne Hinweis)`, async () => {
       const vorher = await page.locator("[data-stapel-haengt]").count();

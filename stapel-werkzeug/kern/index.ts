@@ -39,8 +39,9 @@ export type StapelWerkzeuge = {
   trennblattWorte?: readonly string[];
   /** Leinwand anlegen (Vorgabe: document.createElement("canvas")). */
   leinwand?: () => Leinwand;
-  /** Fortschritt „Seite 37 von 120 · Brief 9“ (Text) und als Zahlen. */
-  fortschritt?: (text: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void;
+  /** Fortschritt „Seite 37 von 120 · Brief 9“ (Text) und als Zahlen. 2.28.121 (DO über HS3, Live-Liste): `teile` = Briefe bisher
+   *  (Seiten 0-basiert; alle außer dem letzten sind fertig gelesen), `seiten` = die schon gelesenen Seiten (nicht kopieren – nur lesen). */
+  fortschritt?: (text: string, stand?: LeseStand) => void;
   /** Seiten darüber werden nur auf das Trennblatt geprüft (Vorgabe: keine Grenze – alle Seiten werden gelesen). */
   lesenBis?: number;
   /** true = anhalten (vor der nächsten Seite); wirft StapelAbgebrochen. */
@@ -109,6 +110,12 @@ export function schnittListe(v: Vorschlag): Schnitt[] {
   return [...v.schnitte.entries()].sort((a, b) => a[0] - b[0]).map(([i, art]) => ({ vorSeite: i, nachSeite: i - 1, sicher: art === "sicher", grund: v.gruende.get(i) || [] }));
 }
 
+/** Stand während des Lesens (siehe `fortschritt`). */
+export type LeseStand = { seite: number; n: number; briefe: number; erkennen?: boolean; teile?: number[][]; seiten?: readonly StapelSeite[] };
+
+/** 2.28.121 (DO über HS3): die schon fertig gelesenen Briefe eines laufenden Stands – alle außer dem letzten (der kann noch wachsen). */
+export const fertigeBriefe = (st: Pick<LeseStand, "teile"> | null | undefined): number[][] => (st?.teile || []).slice(0, -1).filter((t) => t.length > 0);
+
 /** Abbruch durch den Nutzer (`werkzeuge.abbrechen`): schon gelesene Seiten sind über `seiteFertig` gemerkt. */
 export class StapelAbgebrochen extends Error { seite: number; constructor(seite: number) { super("Lesen angehalten"); this.name = "StapelAbgebrochen"; this.seite = seite; } }
 
@@ -126,10 +133,11 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
     for (let i = 1; i <= n; i++) {
       if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
       const bisher = i > 1 ? schnitteVorschlagen(seiten) : null;
-      const briefe = bisher ? teileAusSchnitten(seiten.length, bisher.schnitte.keys(), bisher.weg).length : 0;
+      const teileBisher = bisher ? teileAusSchnitten(seiten.length, bisher.schnitte.keys(), bisher.weg) : [];
+      const briefe = teileBisher.length;
       const alt = w.vorher?.[i - 1];
       if (alt) { seiten.push(alt); fortgesetzt++; if (alt.zeilen && alt.zeilen.length && !alt.trennblatt) ocr = ocr || alt.ocr === true; continue; }
-      melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""}${fortgesetzt ? " (fortgesetzt)" : ""}`, { seite: i, n, briefe });
+      melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""}${fortgesetzt ? " (fortgesetzt)" : ""}`, { seite: i, n, briefe, teile: teileBisher, seiten });
       const s = await pdf.getPage(i); const c = await zeichnen(s, QR_BREITE, neu); const g = grau(c);
       const qr = trennblattImBild(g, c.width, c.height);
       const seite: StapelSeite = { bild: bildchen(c, neu), trennblatt: qr.gefunden, leer: leerSeite(g, c.width, c.height), zeilen: null, qr: qr.treffer, dunkel: dunkelAnteil(g, c.width, c.height), abdruck: seitenAbdruck(g, c.width, c.height) };
@@ -141,7 +149,7 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
         seite.zeilen = text.map((z) => { const u = textschichtUnsicher(z.text); return u.length ? { ...z, unsicher: u } : z; }); seite.textschicht = true;
       } else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
         if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
-        melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""} · Texterkennung`, { seite: i, n, briefe, erkennen: true }); // 2.28.120: Aktivitätszeichen „erkennt“
+        melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""} · Texterkennung`, { seite: i, n, briefe, erkennen: true, teile: teileBisher, seiten }); // 2.28.120: Aktivitätszeichen „erkennt“
         // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
         const gross = await zeichnen(s, OCR_BREITE, neu);
         try {

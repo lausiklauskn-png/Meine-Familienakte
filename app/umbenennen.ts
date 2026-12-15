@@ -22,6 +22,11 @@ function lernpaareMerken(neu: TitelAenderung[]) {
   } catch { /* nur in dieser Sitzung */ }
 }
 
+/** 2.28.121 (DO über HS3): im Stapel-Fenster von Hand gesetzter Brieftitel (Vorschlag → neu) als Lernpaar merken. */
+export function titelLernpaarMerken(alt: string, neu: string) {
+  if (alt.trim() && neu.trim() && alt.trim() !== neu.trim()) lernpaareMerken([{ docId: "", alt: alt.trim(), neu: neu.trim() }]);
+}
+
 /** Titel ändern: erst die Akte (ein Register-Schreiben), dann die lesbaren Kopien; ein Fehler der Kopien ändert an der Akte nichts. */
 export async function titelUmbenennen(akte: (l: Array<{ id: string; titel: string }>) => Promise<number>, liste: TitelAenderung[]): Promise<UmbenennenErgebnis> {
   const echt = liste.map((z) => ({ ...z, neu: z.neu.replace(/\s+/g, " ").trim() })).filter((z) => z.neu && z.neu !== z.alt);

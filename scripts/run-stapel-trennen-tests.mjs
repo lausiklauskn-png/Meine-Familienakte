@@ -316,4 +316,10 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.ok(schnitte.has(1), "nichts wird verändert (neue Maps)");
   gruen("Kleingedrucktes: AGB-/Datenschutz-Rückseite erkannt (Brief, „nur erwähnt“ und Briefanfang nicht), anhängen nimmt den Vorschlags-Schnitt (Trennblatt bleibt), weglassen/zurück; Gegenprobe ohne: eigener Brief");
 }
+{ const kernI = await import("../stapel-werkzeug/kern/index.ts"); // 2.28.121 (DO über HS3): Live-Liste – fertig gelesen sind alle Briefe bis auf den letzten (der kann noch wachsen)
+  assert.deepEqual(kernI.fertigeBriefe({ teile: [[0], [1, 2], [3]] }), [[0], [1, 2]]);
+  assert.deepEqual(kernI.fertigeBriefe({ teile: [[0, 1]] }), [], "ein Brief: noch keiner fertig");
+  assert.deepEqual(kernI.fertigeBriefe(null), []); assert.deepEqual(kernI.fertigeBriefe({}), []);
+  gruen("Live-Liste: fertigeBriefe = alle bis auf den letzten; Gegenprobe ein Brief / kein Stand → keiner");
+}
 console.log(`\nStapel trennen: ${n} grün`);
