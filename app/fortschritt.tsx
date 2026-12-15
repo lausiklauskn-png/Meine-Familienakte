@@ -2,6 +2,7 @@
 // B7 (HS2 10.12.2026): EIN Baustein für Fortschritt in der ganzen Akte. Regel (gilt für alle Apps, steht in CLAUDE.md):
 // je Vorgang genau ein benannter Balken am Ort des Vorgangs, kein bloßes Drehen, nie zwei übereinander; Hintergrund-Vorgänge als
 // je eine benannte Zeile oben in der Hülle (`HintergrundZeilen`, Speicher `lib/hintergrund.ts`).
+import { Aktiv } from "../stapel-werkzeug/aktiv.tsx";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { anteil, VORGANG_ZIEL, vorgaenge, vorgaengeAbonnieren, vorgaengeAnbinden, vorgangEnde, type Vorgang } from "../lib/hintergrund";
@@ -14,7 +15,8 @@ export function Fortschritt({ name, n, gesamt, text, ...rest }: { name: string; 
   return <span className={`fa-fortschritt${a === null ? " unbestimmt" : ""}`} role="progressbar" aria-label={name}
     aria-valuemin={0} aria-valuemax={100} {...(prozent === undefined ? {} : { "aria-valuenow": prozent })} aria-valuetext={`${name}${text ? `: ${text}` : ""}${gesamt ? ` – ${Math.min(n || 0, gesamt)} von ${gesamt}` : ""}`}
     data-fortschritt={name} {...rest}>
-    <span className="fa-fortschritt-zeile"><strong className="fa-fortschritt-name">{name}</strong>
+    {/* 2.28.121 C Punkt 13 (HS2): die Punktschlange des Stapel-Pakets UNVERÄNDERT in jeder Fortschrittszeile */}
+    <span className="fa-fortschritt-zeile"><Aktiv art="lesen"/><strong className="fa-fortschritt-name">{name}</strong>
       {(text || gesamt) && <span className="fa-fortschritt-stand">{text}{text && gesamt ? " · " : ""}{gesamt ? `${Math.min(n || 0, gesamt)} von ${gesamt}` : ""}</span>}</span>
     <span className="fa-fortschritt-balken" aria-hidden="true"><i style={a === null ? undefined : { width: `${prozent}%` }}/></span>
   </span>;

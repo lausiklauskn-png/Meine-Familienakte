@@ -22,6 +22,7 @@ const capStellen = (mitMerken) => {
     dateiLesen: async ({ pfad, offset, laenge }) => ({ data: b64(dateien[pfad].slice(offset, offset + laenge)) }),
     dateiInfo: async ({ pfad }) => { if (!(pfad in dateien)) throw Object.assign(new Error("nicht gefunden"), { code: "NotFoundError" }); return { art: "datei", groesse: new TextEncoder().encode(dateien[pfad]).length, geaendert: 1765000000000 }; },
     dateiBeginn: async () => ({ id: "x" }), dateiAnhaengen: async () => ({ size: 0 }), dateiFertig: async () => ({ size: 0, sha256: "" }),
+    arbeitEntfernen: async ({ token, pfad }) => { aufrufe.push(`arbeit:${token}:${pfad}`); return { ok: true, entfernt: 1 }; },
   };
   if (mitMerken) {
     ff.ordnerMerken = async ({ token }) => { aufrufe.push("merken:" + token); return { ort: "ort-scans-probe" }; };
@@ -171,6 +172,20 @@ try {
     const auf = await page.evaluate(() => window.__ffAufrufe);
     soll(auf.includes("merken:t1") && !auf.some((a) => /freigabe|release/i.test(a)), auf);
     return auf.join(" → ");
+  });
+  // 2.28.121 (DO über HS3): der Organizer räumt seine Arbeitsdateien nach der Übergabe über FamilyFolders.arbeitEntfernen weg – die Brücke
+  // reicht die Methode durch (ohne sie ließ der Organizer die Briefe liegen). Gegenprobe: was das Plugin nicht hat, gibt es auch im Rahmen nicht.
+  await step("arbeitEntfernen geht durch die Brücke an den Ordnerzugriff der Akte (Token und Pfad unverändert); Gegenprobe ohne Methode", async () => {
+    const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
+    const r = await fr.evaluate(async () => {
+      const ff = window.Capacitor.Plugins.FamilyFolders;
+      const ant = await ff.arbeitEntfernen({ token: "t1", pfad: "_Organizer-Arbeit/brief-1.pdf" });
+      const ohne = window.FamilienakteOrganizer.ordnerAdapter({ ordnerWaehlen: async () => ({}) });
+      return { ant, hatOhne: "arbeitEntfernen" in ohne };
+    });
+    const auf = await page.evaluate(() => window.__ffAufrufe);
+    soll(r.ant?.ok === true && auf.includes("arbeit:t1:_Organizer-Arbeit/brief-1.pdf") && r.hatOhne === false, { r, auf });
+    return `durchgereicht: ${auf.filter((a) => a.startsWith("arbeit:")).join(", ")} · ohne Methode im Plugin: nicht da`;
   });
   // E5/E6/R5 und P0 (HS2/Klaus 14.12.2026, Gerätetest 2.28.118): nur Bestätigtes geht in die Akte – als eigene Kopie der Akte gelesen,
   // bevor „angenommen“ gesagt wird; Unbestätigtes bleibt im Organizer; jede Datei bekommt ihre Antwort. Eine Datei, die sich nicht

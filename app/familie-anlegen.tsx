@@ -1,9 +1,9 @@
 // Punkt 8 der Neugestaltung 2.28.39: In der Familienübersicht Personen, Organisationen, Objekte (Auto, Gerät …) und
-// Vorgänge selbst anlegen und ändern. „+ Neu“ → Art wählen → Name, Art, Notiz → „✓ Speichern“ → „Gespeichert ✓“ an derselben
+// Vorgänge selbst anlegen und ändern. „+ Neu“ → Art wählen → Name, Art, Notiz → „Speichern“ → „Gespeichert ✓“ an derselben
 // Stelle. Danach stehen die Einträge in allen Auswahllisten (Fristformular, Zuordnung im Prüfdialog). Die Kennnummer bleibt intern.
 import { BspEcke } from "./bsp-ecke";
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
+import { ChevronRight, Pencil, Plus, X } from "lucide-react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { FALL_ROLLEN, VERSICHERUNGSFALL, eintragName, fallVerknuepfungen, fallVerknuepfungenNeu, type FallRolle } from "../lib/versicherungsfall";
 import type { PersonKontakt } from "../lib/person-kontakt";
@@ -105,7 +105,7 @@ export function StammFormular({ typ, record, werte, setWerte, fehler, arbeit, re
     })}</div>}
     <label><span>Notiz, optional</span><VoiceTextarea rows={2} value={werte.notiz} onValueChange={(v) => setWerte({ ...werte, notiz: v })} speechLabel="Notiz" data-stamm-feld="notiz"/></label>
     {fehler.length > 0 && <p className="form-error" role="alert" data-stamm-fehler>{fehler.join(" ")}</p>}
-    <div className="button-row"><button type="button" className="button primary" disabled={arbeit} onClick={onSpeichern} data-stamm-speichern><Check size={17}/> {arbeit ? "Wird gespeichert …" : "Speichern"}</button><button type="button" className="button secondary" disabled={arbeit} onClick={onAbbrechen}>Abbrechen</button></div>
+    <div className="button-row"><button type="button" className="button primary" disabled={arbeit} onClick={onSpeichern} data-stamm-speichern>{arbeit ? "Wird gespeichert …" : "Speichern"}</button><button type="button" className="button secondary" disabled={arbeit} onClick={onAbbrechen}>Abbrechen</button></div>
     {record && typ === "person" && onSaveContact && <PersonKontaktKasten daten={(record.data || {}) as Record<string, unknown>} onSpeichern={(k) => onSaveContact(record.id, k)}/>}
   </div>;
 }

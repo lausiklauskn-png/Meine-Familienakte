@@ -84,6 +84,15 @@ test("Organizer im Rahmen: Unterordner flach, gleicher Name zweimal ohne Sortier
   assert.equal(organizerUebernahme(roh, [brief, kopie], BEREICHE).vorschlaege.size, 0);
   assert.equal(organizerRahmenPlan("{", []).index, null);
 });
+// DO #158 (15.12.2026): Mail-Anhänge kommen als „Mail.eml/Anhang.pdf“ – Dateiname = alles nach dem letzten „/“; die Sortierung greift.
+test("Organizer im Rahmen: Mail-Anhang „Mail.eml/Anhang.pdf“ bekommt seine Sortierung", () => {
+  const anhang = { name: "Anhang Probe.pdf", size: 4321 };
+  const roh = index([eintrag("Post Probe.eml/Anhang Probe.pdf", 4321, { kategorie: "Wohnen", sicherheit: { kategorie: "von dir" } })]);
+  const plan = organizerRahmenPlan(roh, [{ pfad: "Post Probe.eml/Anhang Probe.pdf", ...anhang }]);
+  assert.equal(organizerUebernahme(plan.index, [anhang], BEREICHE).vorschlaege.get(organizerSchluessel(anhang))?.vorschlag.lebensbereich, "Wohnen");
+  // Gegenprobe: ungeflacht (voller Pfad) findet die Akte den Anhang nicht
+  assert.equal(organizerUebernahme(roh, [anhang], BEREICHE).vorschlaege.size, 0);
+});
 // Klaus 30.11.2026: einzeln hereingekommen (Download „organizer-index (1).json“) wird der Index am Inhalt erkannt, nie als Unterlage.
 const datei = (name, text) => ({ name, size: text.length, text: async () => text });
 for (const [name, text, soll] of [["organizer-index (1).json", index([]), true], ["sortierung.json", index([]), true], ["organizer-index.json", JSON.stringify({ format: "anders" }), false], ["notiz.json", "{", false], ["organizer-index.txt", index([]), false]]) {

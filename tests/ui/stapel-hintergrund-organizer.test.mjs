@@ -42,8 +42,15 @@ try {
   await page.goto(probe("?hg=1"), { waitUntil: "networkidle" });
   await page.waitForSelector("[data-stapel-datei]", { state: "attached" });
   const vorher = await eingangZahl(page);
-  await step("Im Hintergrund: Stapel mit 3 Briefen → Fenster zu, 3 Teile in der Organizer-Liste, 0 neu im Eingang", async () => {
+  await step("2.28.121 (DO über HS3): im Organizer ist „▶ Alles automatisch verarbeiten (1)“ der Hauptknopf (rechts), „Weiter (1)“ Nebenknopf", async () => {
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Drei Briefe.pdf", mimeType: "application/pdf", buffer: Buffer.from(await dreiBriefe(page)) }]);
+    const r = await page.evaluate(() => { const hg = document.querySelector("[data-stapel-hintergrund]"), w = document.querySelector('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
+      const lang = hg?.querySelector(".stapel-lang")?.textContent || "";
+      return { lang, haupt: hg?.classList.contains("knopf-haupt") && hg.classList.contains("primary"), weiterNeben: w?.classList.contains("secondary") && !w.classList.contains("knopf-haupt"), rechts: !!(hg && w && (w.compareDocumentPosition(hg) & Node.DOCUMENT_POSITION_FOLLOWING)) }; });
+    soll(r.lang === "▶ Alles automatisch verarbeiten (1)" && r.haupt && r.weiterNeben && r.rechts, r);
+    return `„${r.lang}“ Hauptknopf, „Weiter“ Nebenknopf`;
+  });
+  await step("Im Hintergrund: Stapel mit 3 Briefen → Fenster zu, 3 Teile in der Organizer-Liste, 0 neu im Eingang", async () => {
     await page.click("[data-stapel-hintergrund]");
     await page.waitForFunction(() => document.body.dataset.zu === "1");
     await page.waitForFunction(() => window.__vorgaenge.some((m) => m.fertig), null, { timeout: 120000 });

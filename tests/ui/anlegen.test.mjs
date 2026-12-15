@@ -1,5 +1,5 @@
 // 2.28.39 Punkt 8 (Neugestaltung, vom Nutzer mit Ja): In der Familienübersicht „+ Neu“ → Person, Organisation, Objekt (Auto,
-// Gerät …) oder Vorgang mit Name, Art und Notiz anlegen; „✓ Speichern“ und danach „Gespeichert ✓“ an derselben Stelle; ändern
+// Gerät …) oder Vorgang mit Name, Art und Notiz anlegen; „Speichern“ (ohne Haken) und danach „Gespeichert ✓“ an derselben Stelle; ändern
 // mit dem Stift. Danach stehen die Einträge in den Auswahllisten (Fristformular, Prüfdialog „Zuordnung“). Die Kennnummer bleibt
 // intern im Register; sichtbar sind Namen – auch an den Verknüpfungen in der Fristenliste. Alle Namen erfunden.
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, footer, check, step, summary, collectErrors } from "./_harness.mjs";
@@ -56,7 +56,7 @@ try {
     await karte.locator("[data-stamm-neu]").click();
     return soll(arten.length === 4 && /Person/.test(arten[0]) && /Organisation/.test(arten[1]) && /Objekt \(Auto, Gerät/.test(arten[2]) && /Vorgang/.test(arten[3]), arten);
   });
-  await step("Organisation anlegen: „✓ Speichern“, dann „Gespeichert ✓“ an derselben Stelle und eine Zeile mit Namen", async () => {
+  await step("Organisation anlegen: „Speichern“, dann „Gespeichert ✓“ an derselben Stelle und eine Zeile mit Namen", async () => {
     await anlegen("organisation", "Hausarztpraxis Dr. Wolkenstein", "Arztpraxis", "Erfundene Probe");
     const meldung = await karte.locator("[data-stamm-gespeichert]").innerText();
     const zeile = await karte.locator('[data-stamm-zeile="Hausarztpraxis Dr. Wolkenstein"]').innerText();

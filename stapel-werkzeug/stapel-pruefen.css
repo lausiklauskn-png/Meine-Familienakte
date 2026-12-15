@@ -113,24 +113,12 @@
 .stapel-pruefen .stapel-teil > .pdf-leser, .stapel-pruefen .stapel-teil > .zf-flaeche { margin-top: .25rem; }
 .stapel-pruefen .zf-flaeche > .pdf-leser { margin-top: 0; }
 
-/* 2.28.120: Aktivitätszeichen (Punkte in der Farbe der App) vor dem benannten Balken, auf derselben Zeile; Text kürzt mit „…“ */
+/* 2.28.120: Aktivitätszeichen vor dem benannten Balken, auf derselben Zeile; Text kürzt mit „…“ (die Punkte selbst: aktiv.css) */
 .stapel-pruefen .stapel-stand.mit-balken { display: flex; align-items: center; gap: var(--knopf-luecke, 6px); flex-wrap: nowrap; min-width: 0; }
 .stapel-pruefen .stapel-stand.mit-balken .stapel-stand-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stapel-aktiv-zeile { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.stapel-aktiv { display: inline-flex; gap: 3px; align-items: center; height: 12px; }
-.stapel-aktiv i { border-radius: 50%; background: var(--green, #167249); opacity: .45; display: block; flex: none; }
-.stapel-aktiv.lesen i { animation: stapel-aktiv-lauf 1.2s infinite ease-in-out; }
-.stapel-aktiv.erkennen i { animation: stapel-aktiv-hupf .9s infinite ease-in-out; }
-.stapel-aktiv i:nth-child(2) { animation-delay: .15s; } .stapel-aktiv i:nth-child(3) { animation-delay: .3s; } .stapel-aktiv i:nth-child(4) { animation-delay: .45s; }
-.stapel-aktiv.steht i { animation: none; opacity: .7; }
 /* Stillstand: Zeile darf umbrechen, nichts wird abgeschnitten (HS2 15.12.) */
 .stapel-pruefen .stapel-stand.mit-balken:has([data-stapel-aktiv="steht"]) { flex-wrap: wrap; row-gap: 2px; }
 .stapel-pruefen .stapel-stand.mit-balken:has([data-stapel-aktiv="steht"]) .stapel-stand-text { white-space: normal; overflow: visible; flex-basis: 100%; }
-@keyframes stapel-aktiv-lauf { 0%, 100% { opacity: .35; } 40% { opacity: 1; } }
-@keyframes stapel-aktiv-hupf { 0%, 100% { transform: translateY(0); opacity: .45; } 35% { transform: translateY(-3px); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .stapel-aktiv.lesen i, .stapel-aktiv.erkennen i { animation: stapel-aktiv-puls 2.4s infinite ease-in-out; transform: none; } }
-@keyframes stapel-aktiv-puls { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
-.stapel-haengt { color: var(--danger, #a3261c); white-space: nowrap; }
 .stapel-balken { flex: 0 0 72px; height: 6px; border-radius: 3px; background: var(--line, #d7dde3); overflow: hidden; position: relative; }
 .stapel-balken i { display: block; height: 100%; background: var(--green, #167249); }
 .stapel-balken.streifen i { width: 35%; animation: stapel-streifen 1.4s infinite linear; }
@@ -138,3 +126,15 @@
 @media (prefers-reduced-motion: reduce) { .stapel-balken.streifen i { animation: none; width: 100%; opacity: .4; } }
 .stapel-pruefen .stapel-haelt { color: var(--muted, #5b6670); white-space: nowrap; }
 .stapel-pruefen .stapel-schlecht { font-size: .75rem; color: var(--danger, #a3261c); }
+
+/* 2.28.121 (DO über HS3): Live-Liste der fertig gelesenen Briefe; Titel/Datum an der Schnittlinie antippbar. Eine Zeile, Rest mit „…“. */
+.stapel-live { margin: 8px 0 4px; min-width: 0; }
+.stapel-live-zeile .stapel-live-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-live-zeile .icon-button { flex: none; }
+.stapel-spalt .stapel-kopf-aendern { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: calc(100% - 5.5rem); font-size: .82rem; white-space: nowrap; }
+.stapel-spalt .stapel-kopf-aendern svg { flex: none; }
+.stapel-kopf-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-spalt .stapel-kopf-aendern[data-von-hand] .stapel-kopf-text { font-weight: 600; }
+.stapel-kopf-form { width: min(26rem, calc(100vw - 32px)); }
+.stapel-kopf-form .field { display: grid; gap: 4px; margin: 8px 0; }
+.stapel-kopf-form .field input { width: 100%; box-sizing: border-box; }

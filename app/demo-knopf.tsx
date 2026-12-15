@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, LogOut, RefreshCw, Trash2, Play } from "lucide-react";
+import { ChevronDown, FolderInput, LogOut, RefreshCw, Trash2, Play } from "lucide-react";
 import { InfoPopover } from "./ui-controls";
 
 /**
@@ -23,7 +23,7 @@ export function DemoKnopf({ gesperrt, verlassen, zuruecksetzen, loeschen, kopie 
     <button type="button" className="demo-knopf-schalter" aria-haspopup="menu" aria-expanded={offen} aria-label="Demo läuft – Menü" title={kopie ? "Demo läuft: Kopie der eigenen Daten, das Original bleibt unverändert" : "Demo läuft: Vorführung mit erfundener Beispielfamilie"} data-demo-kopie={kopie ? "ja" : undefined} onClick={() => setOffen((wert) => !wert)}>DEMO<ChevronDown size={14} aria-hidden="true"/></button>
     {offen && <span className="demo-knopf-menue" role="menu">
       <button type="button" role="menuitem" disabled={gesperrt} onClick={wahl(verlassen)}><LogOut size={16}/> Demo verlassen</button>
-      {kopie && uebernehmen && <button type="button" role="menuitem" data-demo-uebernehmen disabled={gesperrt} onClick={wahl(uebernehmen)}><Check size={16}/> Übernehmen …</button>}
+      {kopie && uebernehmen && <button type="button" role="menuitem" data-demo-uebernehmen disabled={gesperrt} onClick={wahl(uebernehmen)}><FolderInput size={16}/> Übernehmen …</button>}
       <button type="button" role="menuitem" disabled={gesperrt} onClick={wahl(zuruecksetzen)}><RefreshCw size={16}/> Demo zurücksetzen</button>
       <button type="button" role="menuitem" className="gefahr" disabled={gesperrt} onClick={wahl(loeschen)}><Trash2 size={16}/> Demo löschen und verlassen</button>
     </span>}

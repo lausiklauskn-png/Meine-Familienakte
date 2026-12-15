@@ -4,7 +4,7 @@
  * pdf-lib, Texterkennung, Wachhalten, Vorschlag je Brief, Name des Programms), gibt ihr Anschluss hinein: `stapelDienste(optionen)`.
  */
 import type { LeserSeite } from "./pdf-leser";
-import { lernpaareAnwenden, woerterbuchErgaenzen, stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type Lernpaar, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type TeilVorschlag, type Zeile } from "./kern/index.ts";
+import { lernpaareAnwenden, woerterbuchErgaenzen, stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type Lernpaar, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type LeseStand, type TeilVorschlag, type Zeile } from "./kern/index.ts";
 
 export type Wachhalten = { start: (t: string) => Promise<unknown>; update: (t: string, seite: number, n: number) => Promise<unknown>; stop: () => Promise<unknown> };
 export type DiensteOptionen = {
@@ -88,15 +88,15 @@ export function stapelDienste(o: DiensteOptionen) {
   }
 
   const halt = new Set<string>();
-  type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void;
+  type Hoerer = (t: string, stand?: LeseStand) => void;
   const zuhoerer = new Map<string, Set<Hoerer>>();
-  const letzterStand = new Map<string, [string, { seite: number; n: number; briefe: number } | undefined]>();
+  const letzterStand = new Map<string, [string, LeseStand | undefined]>();
   /** „Abbrechen“: das Lesen hält vor der nächsten Seite an; Gelesenes bleibt gemerkt. */
   function stapelAbbrechen(file: Pick<File, "name" | "size">) { halt.add(stapelSchluessel(file)); }
 
   /** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. Seite für Seite, mit Fortsetzen, Abbrechen und
    *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
-  function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void, lo: { signal?: AbortSignal; /** HS2: automatischer Lauf – schlecht gelesene Seite einmal mit „Genau“ nachlesen */ nachlesen?: boolean } = {}): Promise<StapelAnalyse> {
+  function stapelLesen(file: File, fortschritt?: (t: string, stand?: LeseStand) => void, lo: { signal?: AbortSignal; /** HS2: automatischer Lauf – schlecht gelesene Seite einmal mit „Genau“ nachlesen */ nachlesen?: boolean } = {}): Promise<StapelAnalyse> {
     const k = stapelSchluessel(file);
     // Mehrere Zuhörer je Stapel (Hintergrund und offenes Werkzeug zugleich); wer später dazukommt, sieht gleich den letzten Stand.
     let h = zuhoerer.get(k); if (!h) { h = new Set(); zuhoerer.set(k, h); }

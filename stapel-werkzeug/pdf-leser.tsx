@@ -227,7 +227,7 @@ export function PdfLeser({ seiten, zeichne, drehung = {}, onDrehen, sprungmarken
                 const unten = r.y + r.h > 86;
                 return <form className={`pl-wortfeld${unten ? " pl-wortfeld-oben" : ""}`} style={{ left: `${Math.max(0, Math.min(r.x, 60))}%`, maxWidth: `calc(${100 - Math.max(0, Math.min(r.x, 60))}% - 6px)`, top: unten ? `${Math.max(0, r.y - 0.5)}%` : `${r.y + r.h + 0.5}%` }} onSubmit={(e) => { e.preventDefault(); wortFertig(wortFeld.trim() && wortFeld !== zl.text.slice(offen.s, offen.s + offen.l) ? wortFeld.trim() : null); }} data-leser-wortfeld>
                   <input ref={wortEingabe} value={wortFeld} onChange={(e) => setWortFeld(e.target.value)} aria-label="Erkanntes Wort" data-leser-wort/>
-                  <button type="submit" className="icon-button" aria-label="Stimmt" title="Stimmt (mit Änderung übernehmen)" data-leser-wort-stimmt>✓</button>
+                  <button type="submit" className="button secondary klein pl-wort-stimmt" title="Stimmt (mit Änderung übernehmen)" data-leser-wort-stimmt>Stimmt</button>
                   {(() => { const u = kiVon(offen); return u?.ki ? <>
                     {u.schutz && <button type="button" className="text-link pl-ki-vorschlag" onClick={() => setWortFeld(u.ki!)} title="Geschützte Angabe – nur bewusst übernehmen" data-leser-ki-vorschlag>Vorschlag: {u.ki}</button>}
                     <button type="button" className="text-link" onClick={() => wortFertig(null)} title="Vorschlag ablehnen – das Erkannte stimmt" data-leser-wort-ablehnen>Ablehnen</button></> : null; })()}

@@ -98,15 +98,21 @@ for (const [breite, hoehe, name, finger] of [[1280, 800, "1280", false], [360, 7
     await page.click("[data-zf-schliessen]"); soll(!(await page.$("[data-zf-container]")), "Container noch offen");
     const knopf = await page.textContent("[data-zf-oeffnen]"); soll(/\(3\)/.test(knopf), knopf);
     // Paket 119 Punkt 12: auf GitHub zweimal rot mit „[]“ – gelesen wurde, bevor der Container gezeichnet war (langsamere Maschine).
-    await page.click("[data-zf-oeffnen]"); await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 3, null, { timeout: 15000 });
-    const r = await reihe(page); soll(r.join() === "B2,A2,B1", r);
+    await page.click("[data-zf-oeffnen]");
+    let r = []; for (let i = 0; i < 50 && r.length < 3; i++) { r = await reihe(page); if (r.length < 3) await page.waitForTimeout(300); }
+    soll(r.join() === "B2,A2,B1", r);
     // Werkzeug schließen („Später weitermachen“) und mit dem gemerkten Stand (Fassung 3) wieder öffnen → derselbe Container
     await page.click("[data-stapel-schritt=trennen] [data-stapel-spaeter]");
     const stand = await page.evaluate(() => { const s = window.__gemerkt.at(-1); return { fassung: s.fassung, n: s.zusammen.eintraege.length }; });
     soll(stand.fassung === 3 && stand.n === 3, stand);
+    // Der alte Baum bekommt eine Marke – gemessen wird erst am neu gezeichneten Container (sonst liest die Probe den alten).
+    await page.evaluate(() => document.querySelectorAll("[data-zf-eintrag]").forEach((e) => e.setAttribute("data-alt", "")));
     await page.evaluate(() => window.__neu(window.__gemerkt.at(-1))); await page.waitForSelector("[data-zf-container]");
-    await page.waitForFunction(() => document.querySelectorAll("[data-zf-eintrag]").length === 3);
-    const r2 = await reihe(page); soll(r2.join() === "B2,A2,B1", r2);
+    await page.waitForFunction(() => !document.querySelector("[data-zf-eintrag][data-alt]"), null, { timeout: 15000 });
+    // CI 15.12.2026 (#384): „[]“ – nach dem Neu-Öffnen zählte die Probe noch den alten Baum, gelesen wurde danach der neue, noch leere.
+    // Darum: bis zu 15 s warten, bis drei Einträge DA SIND und gelesen werden können (dieselbe Messung wie unten).
+    let r2 = []; for (let i = 0; i < 50 && r2.length < 3; i++) { r2 = await reihe(page); if (r2.length < 3) await page.waitForTimeout(300); }
+    soll(r2.join() === "B2,A2,B1", r2);
     await page.waitForSelector("[data-stapel-art]");
     return `${knopf.trim()} → ${r.join(" · ")}; gemerkt (Fassung ${stand.fassung}) und wieder geöffnet → ${r2.join(" · ")}`;
   });

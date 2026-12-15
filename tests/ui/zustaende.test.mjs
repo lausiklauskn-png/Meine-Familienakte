@@ -13,8 +13,20 @@ import path from "node:path";
 
 // Stumm gesperrte Knöpfe (`disabled={…}`) im Quelltext der Akte, Stand 14.12.2026. Neue gesperrte Knöpfe nehmen `sperrKnopf`
 // (Grund + Sprung zum offenen Schritt); echtes `disabled` nur für „läuft gerade“. Wer hier erhöht, schreibt den Grund dazu.
-const DISABLED_HOECHSTENS = Number(process.env.ZUSTAENDE_DISABLED || 0) || 329;
+const DISABLED_HOECHSTENS = Number(process.env.ZUSTAENDE_DISABLED || 0) || 328; // 2.28.121 C Punkt 15: 329 → 328 (Liste der offenen Stellen: docs/GESPERRT-OFFEN.md)
 const disabledZaehlen = () => { const dir = path.join(ROOT, "app"); const je = {}; for (const f of readdirSync(dir)) { if (!f.endsWith(".tsx") || f.startsWith("stapel-") || f === "organizer-seite.tsx") continue; const n = (readFileSync(path.join(dir, f), "utf8").match(/\bdisabled=\{/g) || []).length; if (n) je[f] = n; } return je; };
+// HS3 15.12.2026: „✓ Speichern“ in Formularen, die erst nach einem Tipp erscheinen (Auswahl › Bereich ändern, Termin, Anlegen), sah die
+// Probe nie – sie misst nur offene Seiten. Darum zusätzlich im Quelltext: ein Haken (✓, ✔ oder das Symbol <Check/>) vor einem Handlungswort
+// oder allein auf einem Knopf. Erledigt-Anzeigen („Gespeichert ✓“, „✓ Tresor eingerichtet“) sind keine Handlung und fallen nicht darunter.
+const HANDLUNG = "Speichern|Übernehmen|Anlegen|Bestätigen|Ablegen|Hinzufügen|Senden|Stimmt|Weiter|Öffnen|Teilen|Drucken|Umbenennen|Löschen";
+const hakenImQuelltext = (text) => {
+  const funde = [];
+  const muster = [new RegExp(`[✓✔]\\s*(${HANDLUNG})\\b`, "g"), new RegExp(`<Check\\b[^>]*/>\\s*(\\{[^}]*\\?\\s*"[^"]*"\\s*:\\s*")?(${HANDLUNG})\\b`, "g"), />\s*[✓✔]\s*<\/button>/g];
+  // Ausnahme: der Haken steht nur im Ja-Zweig eines Zustands („c?.stimmt ? <><Check/>Stimmt</> : …“ – Umschalter, gedrückt = erledigt).
+  for (const m of muster) for (const t of text.matchAll(m)) { if (/\?\s*<>\s*$/.test(text.slice(Math.max(0, t.index - 12), t.index))) continue; funde.push(t[0].replace(/\s+/g, " ").slice(0, 60)); }
+  return funde;
+};
+const hakenZaehlen = () => { const funde = []; for (const d of ["app", "stapel-werkzeug"]) { const dir = path.join(ROOT, d); for (const f of readdirSync(dir)) { if (!f.endsWith(".tsx")) continue; for (const x of hakenImQuelltext(readFileSync(path.join(dir, f), "utf8"))) funde.push(`${d}/${f}: ${x}`); } } return funde; };
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -148,6 +160,12 @@ try {
     });
     await context.close();
   }
+  await step("Kein Haken auf Handlungsknöpfen im Quelltext (auch in Fenstern, die erst nach einem Tipp aufgehen); Gegenprobe alter Stand erkannt", async () => {
+    const funde = hakenZaehlen();
+    const gegen = hakenImQuelltext('{sammelLaeuft ? "Wird gespeichert …" : "✓ Speichern"} <button><Check size={17}/> {arbeit ? "Wird gespeichert …" : "Speichern"}</button> <button data-leser-wort-stimmt>✓</button> „Gespeichert ✓“');
+    soll(!funde.length && gegen.length === 3, { funde, gegen });
+    return `0 Funde in app/ und stapel-werkzeug/ · Gegenprobe ${gegen.length}/3 erkannt („✓ Speichern“, <Check/> Speichern, ✓-Knopf; „Gespeichert ✓“ nicht)`;
+  });
   await step("Stumm gesperrte Knöpfe (disabled) im Quelltext werden nicht mehr", async () => {
     const je = disabledZaehlen(), summe = Object.values(je).reduce((a, b) => a + b, 0);
     soll(summe <= DISABLED_HOECHSTENS, { summe, hoechstens: DISABLED_HOECHSTENS, hinweis: "Neue gesperrte Knöpfe nehmen sperrKnopf (app/gesperrt.ts): Grund + Sprung zum offenen Schritt." });

@@ -27,6 +27,7 @@ import type { MaskeProfil } from "../lib/maske";
 import type { KiAblage } from "../lib/ki-sortieren-eingang";
 import type { BriefVorgabe } from "../stapel-werkzeug/anschluss";
 import { akteKi } from "./akte-ki";
+import { titelLernpaarMerken } from "./umbenennen";
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
 
 export type StapelQuelle = WerkzeugQuelle & { source: DocumentIntakeSource };
@@ -88,6 +89,7 @@ export function StapelPruefen(props: Props) {
     dateiVon: (id) => p.current.dateiVon(id), textVon: (id) => p.current.textVon(id),
     // ganz und schon im Eingang: bleibt dieser Eingang; sonst die Teile (oder die gewählte Datei) neu einreihen
     uebergeben: async (q, teile, aufgeteilt) => (!aufgeteilt && q.itemId) ? [q.itemId] : p.current.einreihen(q as StapelQuelle, teile.map((t) => t.datei), aufgeteilt),
+    titelLernen: titelLernpaarMerken, // 2.28.121 (DO über HS3): von Hand gesetzter Brieftitel als Lernpaar (wie „Besser benennen“)
     einordnen: {
       bereiche: FAMILY_CATEGORIES, allgemein: ["Sonstiges", "Archiv", "Korrespondenz"],
       ablegen: (ids, vorgaben, f) => p.current.ablegen(ids, vorgaben, f),

@@ -1,0 +1,178 @@
+# Gesperrte Knöpfe ohne Grund – offene Stellen (Stand 2026-12-15)
+
+Erzeugt mit `node tools/gesperrt-zaehlen.mjs --liste` (Zustände-Regel, 2.28.121 C Punkt 15).
+
+- `disabled` gesamt: 355; davon nur „läuft gerade“ (erlaubt): 186; **ohne Grund: 169**.
+- Umbau: Baustein `sperrKnopf` aus `app/gesperrt.ts` (Grund + Sprung zum offenen Schritt); echtes `disabled` nur für „läuft gerade“.
+
+## Offen (Datei: Bedingung)
+
+- `app/aktions-leiste.tsx: a.disabled`
+- `app/aktions-leiste.tsx: a.disabled`
+- `app/aktions-leiste.tsx: a.disabled`
+- `app/app-vorschlaege.tsx: !wunsch.trim()`
+- `app/app-vorschlaege.tsx: !gewaehlt.length`
+- `app/ausfuellen-dialog.tsx: !personId`
+- `app/ausfuellen-dialog.tsx: !!ki.leck`
+- `app/ausfuellen-dialog.tsx: !!ki.leck`
+- `app/ausfuellen-dialog.tsx: !kiAntwort.trim()`
+- `app/ausfuellen-dialog.tsx: !usPasswort`
+- `app/ausfuellen-dialog.tsx: !felder.length`
+- `app/ausfuellen-dialog.tsx: !!arbeit || !felder.length`
+- `app/ausfuellen-dialog.tsx: !!arbeit || !felder.length`
+- `app/auswahl-leiste.tsx: a.disabled`
+- `app/auswahl-leiste.tsx: disabled`
+- `app/besser-benennen.tsx: arbeit || !gewaehlt.length`
+- `app/central-intake-center.tsx: item.status === "Analyse läuft"`
+- `app/claude-chat.tsx: !neuerSchluessel.trim()`
+- `app/claude-chat.tsx: laeuft || bilder.length >= MAX_BILDER`
+- `app/claude-chat.tsx: !frage.trim() && !bilder.length`
+- `app/claude-chat.tsx: gesperrt || b.stand === "laeuft"`
+- `app/claude-chat.tsx: gesperrt || b.stand === "laeuft"`
+- `app/claude-chat.tsx: gesperrt || b.stand === "laeuft"`
+- `app/claude-chat.tsx: gesperrt`
+- `app/cloud-ordner-karte.tsx: sperre`
+- `app/cloud-ordner-karte.tsx: sperre`
+- `app/cloud-ordner-karte.tsx: sperre`
+- `app/cloud-ordner-karte.tsx: sperre`
+- `app/cloud-ordner-karte.tsx: sperre`
+- `app/datum-feld.tsx: (fest)`
+- `app/demo-knopf.tsx: gesperrt`
+- `app/demo-knopf.tsx: gesperrt`
+- `app/demo-knopf.tsx: gesperrt`
+- `app/demo-knopf.tsx: gesperrt`
+- `app/demo-knopf.tsx: gesperrt`
+- `app/document-scan-dialog.tsx: !pages.length`
+- `app/document-scan-dialog.tsx: index === 0`
+- `app/document-scan-dialog.tsx: index === pages.length - 1`
+- `app/document-scan-dialog.tsx: !pages.length || building`
+- `app/doppelte-termine.tsx: laeuft || !an`
+- `app/eingang-kacheln.tsx: k.disabled`
+- `app/email-wege-karte.tsx: o.aus`
+- `app/email-wege-karte.tsx: laeuft || !liste.gewaehlt.size`
+- `app/file-viewer.tsx: lage === "PDF wird abgelegt …"`
+- `app/flach-zeile.tsx: disabled`
+- `app/fristen-bestaetigen.tsx: laeuft === r.id || !tag`
+- `app/fristen-bestaetigen.tsx: laeuft === r.id`
+- `app/health-portal.tsx: (!hasInput && !queueCount) || working`
+- `app/health-portal.tsx: !hasInput || working`
+- `app/health-portal.tsx: busy || item.state !== "QUELLE_ANALYSIERT" || !lifeArea || !documentType.trim()`
+- `app/health-portal.tsx: !preview || sensitive`
+- `app/health-portal.tsx: busy || !vaultReady || !sourceName`
+- `app/health-portal.tsx: busy || automaticTestBusy || storageDiagnosticBusy || automaticTestBlocked`
+- `app/health-portal.tsx: busy || testWorkspaceBusy || testRegisterBusy || automaticTestBusy || storageDiagnosticBus`
+- `app/health-portal.tsx: automaticTestBusy || automaticTestBlocked`
+- `app/health-portal.tsx: automaticTestBusy || automaticTestBlocked`
+- `app/health-portal.tsx: !selected.length || busy`
+- `app/health-portal.tsx: !archiveReady`
+- `app/health-portal.tsx: !releaseReady`
+- `app/health-portal.tsx: !resetIds.length || busy || !archiveName`
+- `app/health-portal.tsx: !folderSelectionSupported || busy`
+- `app/health-portal.tsx: !folderSelectionSupported || busy`
+- `app/health-portal.tsx: !supported || busy`
+- `app/health-portal.tsx: !folderSelectionSupported || busy`
+- `app/health-portal.tsx: !reminderAt`
+- `app/health-portal.tsx: busy || !vaultHandle`
+- `app/health-portal.tsx: !sourceHandle`
+- `app/health-portal.tsx: fremdVerwendet`
+- `app/kalender-karte.tsx: !eDatum || !eZeit`
+- `app/kalender-karte.tsx: !z.bereit`
+- `app/kalender-karte.tsx: !kalenderId || Boolean(busy)`
+- `app/kalender-karte.tsx: !ohneHaken.length || !vaultHandle || Boolean(busy)`
+- `app/kalender-karte.tsx: Boolean(busy) || !vaultHandle || !einst!.einlesen!.kalender.length`
+- `app/kalender-karte.tsx: Boolean(busy) || !vaultHandle`
+- `app/kalender-karte.tsx: (fest)`
+- `app/ki-auftrag-dialog.tsx: lade`
+- `app/ki-auftrag-dialog.tsx: !bereit`
+- `app/ki-auftrag-dialog.tsx: !auftrag || Boolean(auftrag.leck)`
+- `app/ki-auftrag-dialog.tsx: !bereit`
+- `app/ki-auftrag-dialog.tsx: !antwort.trim() || !p || !auftrag`
+- `app/ki-sortieren-eingang.tsx: !antwort.trim()`
+- `app/ki-sortieren-eingang.tsx: !an`
+- `app/ki-sortieren-eingang.tsx: !an`
+- `app/maske-profile.tsx: busy || !andere.length`
+- `app/maske-profile.tsx: busy || neuName.trim().length < 2`
+- `app/maske-profile.tsx: busy || !vorschlag.some((v) => v.an)`
+- `app/maske-profile.tsx: busy || schreib.trim().length < 2`
+- `app/maske-profile.tsx: busy || nummer.trim().length < 5`
+- `app/mein-kalender.tsx: !vaultHandle`
+- `app/mein-kalender.tsx: !vaultHandle`
+- `app/mein-kalender.tsx: busy || !titel.trim()`
+- `app/meine-geraete.tsx: !art`
+- `app/memory-bearbeiten.tsx: busy || !titel.trim() || !tag`
+- `app/netz-schalter.tsx: !bereit || busy`
+- `app/netz-seite.tsx: !z?.geladen || !z.internet`
+- `app/netz-seite.tsx: antwortLaeuft || !z?.geladen || demoActive()`
+- `app/notiz-knopf.tsx: busy || fotos.length >= 12`
+- `app/notiz-knopf.tsx: busy || (!text.trim() && !fotos.length)`
+- `app/papierkorb-karte.tsx: gesperrt(e.id)`
+- `app/papierkorb-karte.tsx: gesperrt(e.id)`
+- `app/papierkorb-karte.tsx: busy.length > 0`
+- `app/personen-ansicht.tsx: arbeit || !neuName.trim()`
+- `app/personen-ansicht.tsx: arbeit || !vaultHandle`
+- `app/practical-acceptance.tsx: run.paused`
+- `app/practical-acceptance.tsx: locked || run.paused`
+- `app/practical-acceptance.tsx: run.paused`
+- `app/practical-acceptance.tsx: !canSubmit`
+- `app/practical-acceptance.tsx: !canSubmit`
+- `app/private-meaning-panel.tsx: busy || Boolean(downloading)`
+- `app/private-meaning-panel.tsx: busy || Boolean(downloading) || !state?.localAssets`
+- `app/private-meaning-panel.tsx: !selected?.running`
+- `app/private-meaning-panel.tsx: busy || Boolean(downloading) || !selected?.present`
+- `app/private-meaning-panel.tsx: busy || !handle || !selected?.installed || Boolean(downloading)`
+- `app/private-meaning-panel.tsx: busy || !handle`
+- `app/private-meaning-panel.tsx: busy || !handle || !question.trim()`
+- `app/pro-geraetetransport-panel.tsx: aus`
+- `app/pro-geraetetransport-panel.tsx: !selected || !recipient.trim()`
+- `app/pro-verbund-anschluss.tsx: !offen||busy`
+- `app/pro-verbund-anschluss.tsx: !offen||busy`
+- `app/pro-verbund-anschluss.tsx: !offen||busy`
+- `app/pseudo-knopf.tsx: busy || !p`
+- `app/pseudo-knopf.tsx: busy || !p`
+- `app/pseudo-knopf.tsx: busy || !p`
+- `app/pseudo-knopf.tsx: !eingabe.trim() || !p`
+- `app/pseudo-knopf.tsx: !mit.length || !p || busy`
+- `app/pseudo-knopf.tsx: !mit.length`
+- `app/pseudo-knopf.tsx: !mit.length`
+- `app/pseudo-knopf.tsx: !antwort.trim() || !p`
+- `app/pseudo-knopf.tsx: hier === 0`
+- `app/pseudo-knopf.tsx: hier >= seitenZahl - 1`
+- `app/pseudo-knopf.tsx: !verlauf.length`
+- `app/pseudo-knopf.tsx: wahl === null`
+- `app/sicherung-dialoge.tsx: !bestaetigt`
+- `app/sicherung-dialoge.tsx: laeuft || !wert.trim()`
+- `app/sicherung-dialoge.tsx: !sicher || laeuft`
+- `app/spracherkennung-karte.tsx: !irgendeine`
+- `app/spracherkennung-karte.tsx: !googleDa || !satz.trim()`
+- `app/spracherkennung-karte.tsx: !satz.trim()`
+- `app/spracherkennung-karte.tsx: !geladen.length || !satz.trim()`
+- `app/spracherkennung-karte.tsx: (fest)`
+- `app/steuermappe.tsx: !speichern`
+- `app/steuermappe.tsx: !speichern`
+- `app/steuermappe.tsx: !speichern`
+- `app/steuermappe.tsx: !ausgabe?.bookledger || !!laeuft || !mappe.belege.length`
+- `app/steuermappe.tsx: !ausgabe || !!laeuft || !mappe.belege.length`
+- `app/steuermappe.tsx: (fest)`
+- `app/termin-bearbeiten.tsx: busy || !titel.trim() || !datum`
+- `app/ui-controls.tsx: !available`
+- `app/ui-controls.tsx: disabled`
+- `app/ui-controls.tsx: disabled`
+- `app/ui-controls.tsx: (fest)`
+- `app/ui-controls.tsx: (fest)`
+- `app/vorgang-mails.tsx: da || !!arbeit`
+- `app/wege-karte.tsx: !a.anzahl`
+- `app/wege-karte.tsx: !a.anzahl`
+- `app/workflow-pdf-seite.tsx: !imRaum`
+- `app/zuordnung-fenster.tsx: arbeit || da`
+- `app/zweiter-ort-karte.tsx: gesperrt`
+- `stapel-werkzeug/ki-kopieren.tsx: !antwort.trim()`
+- `stapel-werkzeug/stapel-pruefen.tsx: weg.has(i) && !art`
+- `stapel-werkzeug/stapel-pruefen.tsx: fest || !c`
+- `stapel-werkzeug/stapel-pruefen.tsx: !c`
+- `stapel-werkzeug/stapel-pruefen.tsx: !c`
+- `stapel-werkzeug/stapel-pruefen.tsx: !c || (!c.stimmt && !bereit3(it))`
+- `stapel-werkzeug/stapel-pruefen.tsx: !bestaetigte.length || ((kopie.an || ablage === "kopien") && !kopie.ordner)`
+- `stapel-werkzeug/stapel-pruefen.tsx: (fest)`
+- `stapel-werkzeug/zusammen-container.tsx: i === 0`
+- `stapel-werkzeug/zusammen-container.tsx: i === eintraege.length - 1`
+- `stapel-werkzeug/zusammen-container.tsx: !eintraege.length || arbeit`

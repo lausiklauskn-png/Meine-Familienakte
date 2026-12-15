@@ -5,6 +5,7 @@
  * stehen die Punkte und es kommt „hängt? Anhalten / Neu starten“. Ohne App-Namen; Farbe aus `--green` (Ersatz Grün).
  */
 import { useEffect, useState } from "react";
+import "./aktiv.css";
 
 export const HAENGT_AB = 60000;
 /** Größe der Punkte in px – EIN Wert für alle Apps, die das Stapel-Werkzeug nutzen (HS2 15.12.: „etwa 6 px, App-Grün“). */

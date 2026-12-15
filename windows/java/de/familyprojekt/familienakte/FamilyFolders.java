@@ -23,7 +23,7 @@ final class FamilyFolders {
     private static final class Schreiben { Path ziel, teil; long groesse; MessageDigest sha; boolean ausgabe; boolean fertig; String name; }
 
     static boolean aktion(String a) {
-        return a.startsWith("ordner") || a.startsWith("datei") && !a.equals("dateiExportieren") || a.startsWith("ausgabe") || a.equals("eigeneDateiEntfernen") || a.equals("sicherungEntfernen") || a.equals("laufwerkeSuchen");
+        return a.startsWith("ordner") || a.startsWith("datei") && !a.equals("dateiExportieren") || a.startsWith("ausgabe") || a.equals("eigeneDateiEntfernen") || a.equals("sicherungEntfernen") || a.equals("arbeitEntfernen") || a.equals("laufwerkeSuchen");
     }
 
     Object aufruf(Map<String, Object> m, ProTresorEngine.Dialoge dialoge) throws IOException {
@@ -119,6 +119,20 @@ final class FamilyFolders {
                 Files.delete(p); selbstAngelegt.remove(p);
                 return Map.of("ok", true);
             }
+            case "arbeitEntfernen": {
+                // 2.28.121 (DO über HS3): nur „_Organizer-Arbeit/<name>“ direkt im gewählten Ordner – Datei oder Ordner; sonst FA_NICHT_ERLAUBT.
+                String rel = Json.textOder(m, "pfad", "");
+                if (!ARBEIT_NAME.matcher(rel).matches()) throw new IOException("FA_NICHT_ERLAUBT");
+                Path p = pfad(m, false);
+                if (!Files.exists(p, LinkOption.NOFOLLOW_LINKS)) return Map.of("ok", true, "entfernt", 0);
+                final int[] n = {0};
+                if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) Files.walkFileTree(p, new SimpleFileVisitor<>() {
+                    @Override public FileVisitResult visitFile(Path f, BasicFileAttributes at) throws IOException { Files.delete(f); n[0]++; return FileVisitResult.CONTINUE; }
+                    @Override public FileVisitResult postVisitDirectory(Path d, IOException e) throws IOException { if (e != null) throw e; Files.delete(d); n[0]++; return FileVisitResult.CONTINUE; }
+                });
+                else { Files.delete(p); n[0]++; }
+                return Map.of("ok", true, "entfernt", n[0]);
+            }
             case "sicherungEntfernen": {
                 // 2.28.65: nur eine eigene Sicherung (Name, Kennungsdatei Zweiter_Ort.json mit passender Kennung), direkt im gewählten Ordner.
                 String rel = Json.textOder(m, "pfad", ""), kennung = Json.textOder(m, "kennung", "");
@@ -195,6 +209,7 @@ final class FamilyFolders {
         }
     }
 
+    static final java.util.regex.Pattern ARBEIT_NAME = java.util.regex.Pattern.compile("_Organizer-Arbeit/(?!\\.{1,2}$)[^/\\\\:*?\"<>|\\x00-\\x1f]{1,200}");
     static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner (07.12.2026: auch „Private-Akte-Backup/“ der Privaten Akte)
     static final String MARKE = "Zweiter_Ort.json";
 
