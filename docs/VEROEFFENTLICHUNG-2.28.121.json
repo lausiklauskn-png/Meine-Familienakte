@@ -1,0 +1,16 @@
+{
+  "version": "2.28.121",
+  "source": "144d008",
+  "recordedUtc": "2026-12-15T22:05:00Z",
+  "freigabe": "Auftrag 2.28.121 der Hauptsitzung (HS2, übernommen von HS3, 15.12.2026; Klaus: zuerst nur die APK, Windows erst, wenn die APK einwandfrei läuft). Fassungs-PR #386, veröffentlicht von HS3 am 15.12.; Nachweis eingetragen vom FA-Hauptstrang. Kein Windows, kein Marktplatz/PWA-Tag.",
+  "inhalt": "#382 Akte robust bei vollem Speicher (kurze Meldung mit „Organizer leeren“/„Neu versuchen“, Tresor-Pille sagt was fehlt, Roter Faden, Sicherung am zweiten Ort wiederfinden), #383 KI und Namen (Organizer-Bereich bleibt, „Art · Absender · Datum“, Angaben in Eingang/Bibliothek ändern, Brutto, Stammdaten in der Texterkennung), #384 Oberfläche und DO-Teile (Punktschlange oben, gesperrte Knöpfe mit Grund, kein Haken auf Handlungsknöpfen, arbeitEntfernen, Stapel-Fenster mit Live-Liste und Titel/Datum an der Schnittlinie, „▶ Alles automatisch“ im Organizer), #385 Organizer 0.4.43, #386 Fassung. Grundlegend (Fähnchen „Neu“).",
+  "releases": [
+    { "tag": "android-v2.28.121", "run": 49652076940, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release als prerelease; Schritte „Release anlegen“, „Update-Datei bauen, unterschreiben, gegen den Schlüssel der App prüfen“ und „Auf family-projekt.de hochladen und von außen prüfen“ erfolgreich." }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.121.apk", "bytes": 123324806, "sha256": "ede9fec4a29f81679282e98c20d8168a02f5c46242d49e2caab0721669342060", "quelle": "GitHub-Digest des Release-Assets; von HS3 anonym heruntergeladen und nachgerechnet – stimmt; auf family-projekt.de im Lauf von außen geprüft" },
+    { "name": "Familienakte-Einzeldatei-2.28.121.html", "bytes": 6463709, "sha256": "dacda371195ba66a3294dbeac8880d1fff7618d96b8a59aea85cd97cd341a9b2", "quelle": "GitHub-Digest des Release-Assets" }
+  ],
+  "ci": "#386 auf 2151442: pruefung, android, windows, webview, Produktproben 31 und 35 grün.",
+  "geraet": "am Gerät noch nicht geprüft (Klaus testet die APK); Windows wird erst nach Klaus' Freigabe ausgegeben"
+}
