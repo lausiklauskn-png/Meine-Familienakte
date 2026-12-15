@@ -16,7 +16,7 @@ const ERKLAERUNG = "Verbindet einen vorhandenen Tresor von Workflow PDF Pro, Pri
 /** Sicherung einfach (Klaus 04.12.2026): auf „Tresor & Backup“ zeigt der Tresor nur Ort, Zustand und Sperren („kurz“); Kennung,
  *  „Anderen Speicher wählen“ (= Arbeitsplatz umziehen, mit Warnsatz) und „Neue Originale wieder im bisherigen Aktenordner“ stehen unter
  *  „Mehr Möglichkeiten“ („mehr“); die Zusammenarbeit mit den Pro-Apps unter Einstellungen › Pro-Apps („proapps“). Ohne `teil`: alles. */
-export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, teil }: { aktenHandle?: FileSystemDirectoryHandle | null; onChange?: () => void; onDokumente?: () => void; teil?: "kurz" | "mehr" | "proapps" }) {
+export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, teil, appSpeicher = false }: { aktenHandle?: FileSystemDirectoryHandle | null; onChange?: () => void; onDokumente?: () => void; teil?: "kurz" | "mehr" | "proapps"; /** Die Akte liegt im Speicher der App (OPFS): sagt die Karte selbst, statt einer losen Zeile darunter (HS3 15.12.2026). */ appSpeicher?: boolean }) {
   const resolveActivity = useResolveActivity();
   const [stand, setStand] = useState<ProTresorZustand>({ status: "getrennt" });
   const [busy, setBusy] = useState(false);
@@ -50,7 +50,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     return () => { lebt = false; };
   }, [aktenHandle, neuLesen]);
   const lesefehlerZeile = lesefehler && <p role="alert" className="pro-tresor-meldung" data-pro-tresor-lesefehler data-voll={lesefehler.voll || undefined}>
-    Ablage der Akte nicht lesbar: {lesefehler.text}. <span className="fine-print">Grund: {lesefehler.grund}</span>{" "}
+    Ablage der Akte nicht lesbar: {lesefehler.voll ? "Speicher der App ist voll" : "gerade nicht lesbar"}. <InfoPopover text={`Technischer Grund: ${lesefehler.grund}`} label="Technischer Grund"/>{" "}
     <button className="button secondary" type="button" data-pro-tresor-neu-lesen onClick={() => { window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)); setNeuLesen((n) => n + 1); }}>Neu lesen</button>
     {lesefehler.voll && <>{" "}<button className="button secondary" type="button" data-organizer-leeren onClick={() => window.dispatchEvent(new Event(ORGANIZER_LEEREN))}>Organizer leeren</button></>}
   </p>;
@@ -142,7 +142,9 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     {stand.status === "nicht_erreichbar" && stand.ort && <p>Der gemerkte Ort bleibt gespeichert. Es wird kein anderer Speicher verwendet, bis du selbst einen anderen Tresor wählst.</p>}
     {bestaetigung && <p role="status" data-pro-tresor-bestaetigung>{bestaetigung}</p>}
     {stand.code === "FA_TRESOR_ZUSTAND_BESCHAEDIGT" && <p>Die gemerkte Verbindung ist beschädigt. Bitte den vorhandenen Pro-Tresor neu wählen. Die Tresordateien wurden nicht verändert.</p>}
-    <p data-pro-ablage data-tresor-id={ziel || undefined}>{ziel ? (ziel === stand.id ? "Neue Originale: verschlüsselt im Tresor." : "Neue Originale: verschlüsselt in einem anderen Pro-Tresor (siehe „Mehr“).") : "Neue Originale: im bisherigen Aktenordner."}</p>
+    <p data-pro-ablage data-tresor-id={ziel || undefined} className={appSpeicher && !ziel ? "ui-heading-help" : undefined}>{ziel ? (ziel === stand.id ? "Neue Originale: verschlüsselt im Tresor." : "Neue Originale: verschlüsselt in einem anderen Pro-Tresor (siehe „Mehr“).") : appSpeicher ? <><span>Neue Originale: im bisherigen Aktenordner.</span><InfoPopover label="Bisherigen Aktenordner erklären" text="Der bisherige Aktenordner liegt im Speicher der App (App-interner Speicher). Neue Originale landen noch dort, bis du „Ablage im Pro-Tresor?“ wählst – dann gehen sie verschlüsselt in den Tresor."/></> : "Neue Originale: im bisherigen Aktenordner."}</p>
+    {/* 2.28.121 A6 (Klaus 15.12.2026): bei aktivem Pro-Tresor nur eine Zeile; seit HS3 15.12. in der Karte statt lose darunter. „Browserspeicher“ nie in der App. */}
+    {appSpeicher && ziel && <p className="fine-print app-speicher-zeile ui-heading-help" data-app-speicher-zeile><span>App-interner Speicher: nicht benutzt</span><InfoPopover label="App-internen Speicher erklären" text="Neue Originale gehen verschlüsselt in den Pro-Tresor. Im Speicher der App liegt nur das Verzeichnis der Akte (Register und kleine Arbeitsstände)."/></p>}
     {ziel && (!verfuegbar || stand.id !== ziel || stand.status !== "offen") && <p>Für neue Originale und vorhandene Pro-Dateien bitte den zugeordneten Pro-Tresor in der Android- oder Windows-App verbinden und entsperren. Ohne ihn wird kein Ersatzbestand angelegt.</p>}
     {verfuegbar && <div className="button-row">
       {kurz && stand.id ? null : einrichtenMoeglich
@@ -153,7 +155,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
       {/* 2.28.121 „Roter Faden“ (Klaus 15.12.2026): derselbe Text wie die rote Pille oben, rot – er fand den dunkelblauen Knopf nicht. Nach dem Tipp ✓. */}
       {empfehlen && <span className="ui-heading-help"><button className="button knopf-roter-faden" type="button" disabled={busy} data-pro-ablage-waehlen data-roter-faden="Ablage im Pro-Tresor?" onClick={() => void zielAendern(stand.id!)}>Ablage im Pro-Tresor?</button><InfoPopover label="Ablage im Pro-Tresor erklären" text="Neue Originale werden verschlüsselt in diesem Pro-Tresor abgelegt. Vorhandene Dateien bleiben, wo sie sind (Umziehen ist ein eigener Schritt)."/></span>}
     </div>}
-    {empfehlen && <p className="ui-heading-help" data-pro-ablage-empfehlung><strong>Empfohlen:</strong> Neue Originale im Ordner „{PRO_TRESOR_FACH}“ des Tresors.<InfoPopover label="Ablage im Tresor erklären" text={`Neue Originale gehen verschlüsselt in den Ordner „${PRO_TRESOR_FACH}“ dieses Pro-Tresors – das ist der eigene Unterordner der Familienakte; nur sie schreibt dort. Vorhandene Akten bleiben, wo sie sind („In den Tresor umziehen“ holt sie nach). Du kannst jederzeit zurückwechseln.`}/></p>}
+    {empfehlen && <p className="ui-heading-help" data-pro-ablage-empfehlung><span><strong>Empfohlen:</strong> Neue Originale im Ordner „{PRO_TRESOR_FACH}“ des Tresors.</span><InfoPopover label="Ablage im Tresor erklären" text={`Neue Originale gehen verschlüsselt in den Ordner „${PRO_TRESOR_FACH}“ dieses Pro-Tresors – das ist der eigene Unterordner der Familienakte; nur sie schreibt dort. Vorhandene Akten bleiben, wo sie sind („In den Tresor umziehen“ holt sie nach). Du kannst jederzeit zurückwechseln.`}/></p>}
     {/* Ein Arbeitsplatz (Klaus 03.12.2026): ruhiger Hinweis statt Kasten, Erklärung hinter ⓘ. */}
     {(umzugMoeglich || umzug) && <p className="fine-print ui-heading-help" data-tresor-umzug data-umzug-stand={umzug ? (umzug.laeuft ? "laeuft" : umzug.fehler ? "fehler" : "fertig") : "offen"} role="status">
       {umzug?.laeuft ? <Fortschritt name="Umzug in den Tresor" n={umzug.n} gesamt={umzug.gesamt} text={umzug.text}/> : umzug ? umzug.text : <>{zahlen!.aussen} Original{zahlen!.aussen === 1 ? "" : "e"} {zahlen!.aussen === 1 ? "liegt" : "liegen"} noch außerhalb des Tresors.</>}

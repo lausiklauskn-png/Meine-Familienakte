@@ -5,6 +5,7 @@
 import { startApp, launchBrowser, DESKTOP, ready, step, summary, collectErrors, fail } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
+import { schriftPruefen } from "./_feste-hoehen.mjs";
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 
 const speicherStellen = () => {
@@ -47,15 +48,41 @@ try {
     return `Unterlagen ${z} von ${N}`;
   });
 
-  await step("A4 Speicher voll beim Lesen: „Unterlagen –“ (nicht 0), Pille „Akte lesen?“, Meldung deutsch mit Grund und Knopf „Organizer leeren“", async () => {
+  await step("A4 Speicher voll beim Lesen: „Unterlagen –“ (nicht 0), Pille „Akte lesen?“, Meldung ein kurzer deutscher Satz, Knöpfe „Organizer leeren“ und „Neu versuchen“, Technik nur hinter ⓘ, nichts abgeschnitten (360 und 1280)", async () => {
     await neuLaden("lesen");
     let z = "", p = ""; for (let i = 0; i < 20 && !(z === "–" && /^Akte lesen\?$/.test(p.trim())); i++) { z = await unterlagen(); p = await pille(); await page.waitForTimeout(300); }
-    const meldung = (await page.locator(".global-activity-text").allInnerTexts()).join(" | ");
-    const knopf = await page.locator(`[data-meldung-knopf="familienakte:organizer-leeren"]`).count();
-    soll(z === "–" && /^Akte lesen\?$/.test(p.trim()) && /Speicher der App voll – Organizer leeren\. Grund: NotFoundError/.test(meldung) && knopf > 0 && !/A requested file/.test(meldung.split("Grund:")[0]), { z, p, meldung, knopf });
-    for (const [w, h] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300); await page.screenshot({ path: `docs/vorschau/akte-robust-121/voll-${w}.png` }); }
+    const zeile = page.locator(".global-activity-row", { has: page.locator('[data-meldung-knopf="familienakte:akte-neu-versuchen"]') }).first();
+    const meldung = (await zeile.locator(".global-activity-text").innerText()).trim();
+    const knoepfe = (await zeile.locator("[data-meldung-knopf]").allInnerTexts()).map((t) => t.trim());
+    // Gegenprobe zum alten Stand (Foto voll-360): sichtbar stand „… Grund: NotFoundError: … A requested file …“ und brach nach „Es w“ ab.
+    soll(z === "–" && /^Akte lesen\?$/.test(p.trim()) && meldung === "Akte öffnen fehlgeschlagen: Speicher der App ist voll." && !/NotFound|requested|Grund:|Error/.test(meldung)
+      && knoepfe.join(" | ") === "Organizer leeren | Neu versuchen", { z, p, meldung, knoepfe });
+    const masse = [];
+    for (const [w, h] of [[1280, 800], [360, 740]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(300);
+      const m = await zeile.evaluate((row) => {
+        const r = row.getBoundingClientRect(), weg = [];
+        // Abgeschnitten = gekappt (overflow hidden/clip) oder außerhalb der Zeile; ⓘ und Knöpfe zählen mit.
+        for (const el of row.querySelectorAll(".global-activity-text, .global-activity-text .start-info-trigger, [data-meldung-knopf]")) {
+          const b = el.getBoundingClientRect(), c = getComputedStyle(el), kappt = /hidden|clip/.test(c.overflowX + c.overflowY);
+          if ((kappt && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) || b.right > r.right + 1 || b.left < r.left - 1 || b.bottom > r.bottom + 1 || b.top < r.top - 1) weg.push(`${el.textContent.slice(0, 30)} sw${el.scrollWidth}/${el.clientWidth} sh${el.scrollHeight}/${el.clientHeight} b${Math.round(b.bottom)}/${Math.round(r.bottom)}`);
+        }
+        return { weg, rechts: r.right, breite: innerWidth };
+      });
+      masse.push(m); soll(!m.weg.length && m.rechts <= m.breite, { w, ...m });
+      await page.screenshot({ path: `docs/vorschau/akte-robust-121/voll-${w}.png` });
+    }
+    await zeile.locator("button.start-info-trigger[aria-label='Technischer Grund']").click();
+    const info = (await page.locator(".start-info-panel").filter({ hasText: "Technischer Grund" }).first().innerText()).replace(/\s+/g, " ").trim();
+    soll(/Technischer Grund: NotFoundError: .*A requested file or directory could not be found/.test(info), { info });
+    await page.screenshot({ path: "docs/vorschau/akte-robust-121/voll-360-info.png" });
+    await page.keyboard.press("Escape");
+    // „Neu versuchen“ bei weiter vollem Speicher: wieder dieselbe kurze Meldung (der Tipp ist nicht wirkungslos).
+    await zeile.locator('[data-meldung-knopf="familienakte:akte-neu-versuchen"]').click();
+    let wieder = ""; for (let i = 0; i < 20 && !wieder; i++) { await page.waitForTimeout(300); wieder = (await page.locator(".global-activity-text", { hasText: "Akte öffnen fehlgeschlagen" }).allInnerTexts()).join(" | "); }
+    soll(/Speicher der App ist voll\./.test(wieder), { wieder });
     await page.setViewportSize({ width: 1280, height: 800 });
-    return `${z} · ${p} · ${meldung.slice(0, 120)}`;
+    return `${z} · ${p} · „${meldung}“ · ${knoepfe.join(" / ")} · ⓘ ${info.slice(0, 60)}`;
   });
 
   const zumOrganizer = async () => {
@@ -139,15 +166,34 @@ try {
     const k = pp.locator("[data-roter-faden]"); await k.waitFor();
     const m = await k.evaluate((el) => ({ text: el.innerText.trim(), farbe: getComputedStyle(el).color, hervor: el.classList.contains("zurueck-hier") }));
     soll(m.text === t && m.farbe === "rgb(180, 35, 24)" && m.hervor, m);
-    for (const [w, h] of [[1280, 800], [360, 740]]) { await pp.setViewportSize({ width: w, height: h }); await pp.waitForTimeout(250); await k.scrollIntoViewIfNeeded(); await pp.screenshot({ path: `docs/vorschau/akte-robust-121/roter-faden-${w}.png` }); }
+    // HS3 15.12.2026 (Foto roter-faden-360): „Empfo hlen:“ brach im Wort, die Zeile „App-interner Speicher: neue Originale landen noch hier“
+    // stand lose unter der Karte. Jetzt: kein Wort gebrochen (Regel prüft Wörter vor „:“/„.“ mit), keine lose Zeile, Hinweis in der Karte hinter ⓘ.
+    const schrift = [];
+    for (const [w, h] of [[1280, 800], [360, 740]]) {
+      await pp.setViewportSize({ width: w, height: h }); await pp.waitForTimeout(250); await k.scrollIntoViewIfNeeded();
+      const r = await schriftPruefen(pp, { wurzel: "main" }); schrift.push(...r.funde.map((f) => `${w}: ${f}`));
+      await pp.screenshot({ path: `docs/vorschau/akte-robust-121/roter-faden-${w}.png` });
+    }
+    const lose = await pp.locator("[data-noch-hier], .app-speicher-zeile:not([data-pro-tresor] *)").count();
+    const imKarte = await pp.locator("[data-pro-tresor] [data-pro-ablage] button.start-info-trigger").count();
+    // Gegenprobe: das alte Markup („<strong>Empfohlen:</strong> …“ als eigenes Flex-Kind) findet die Regel jetzt.
+    const gegen = await pp.evaluate(() => {
+      const ort = document.querySelector("[data-pro-tresor]"); const p = document.createElement("p");
+      p.className = "ui-heading-help"; p.setAttribute("data-gegenprobe", ""); p.innerHTML = "<strong>Empfohlen:</strong> Neue Originale im Ordner „Familienakte“ des Tresors.<span class='start-info-popover'><button class='start-info-trigger'>i</button></span>";
+      ort.appendChild(p); return true;
+    });
+    const gr = await schriftPruefen(pp, { wurzel: "[data-gegenprobe]" });
+    await pp.evaluate(() => document.querySelector("[data-gegenprobe]")?.remove());
+    soll(gegen && !schrift.length && !lose && imKarte === 1 && gr.funde.some((f) => /Empfohlen/.test(f)), { schrift, lose, imKarte, gegenprobe: gr.funde });
     await pp.setViewportSize({ width: 1280, height: 800 });
     await k.click();
     await pp.locator("[data-roter-faden]").waitFor({ state: "detached" });
     await pp.locator("[data-app-speicher-zeile]").waitFor();
     const zeile = (await pp.locator("[data-app-speicher-zeile]").innerText()).trim(), browserKarte = await pp.locator(".browser-storage-notice").count();
+    const inKarte = await pp.locator("[data-pro-tresor] [data-app-speicher-zeile]").count();
     await pp.locator(".main-navigation > button").first().click();
     let weg = false; for (let i = 0; i < 30 && !weg; i++) { const n = await pl.count(); weg = !n || !/Ablage im Pro-Tresor/.test(await pl.innerText()); await pp.waitForTimeout(300); }
-    soll(weg && /^App-interner Speicher: nicht benutzt/.test(zeile) && browserKarte === 0 && !/Browserspeicher/.test(await pp.locator("body").innerText()), { weg, zeile, browserKarte });
+    soll(weg && inKarte === 1 && /^App-interner Speicher: nicht benutzt/.test(zeile) && browserKarte === 0 && !/Browserspeicher/.test(await pp.locator("body").innerText()), { weg, inKarte, zeile, browserKarte });
     return `${m.text} → rot ${m.farbe}, hervorgehoben; danach Pille weg, „${zeile}“`;
   });
   await pro.close();

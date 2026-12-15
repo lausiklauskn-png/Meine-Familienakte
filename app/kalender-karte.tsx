@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarCheck, CalendarClock, CalendarCog, CalendarPlus, Download, Link2Off, LogIn, RefreshCw } from "lucide-react";
 import { abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERINNERUNG_VORGABE, erinnerungenOrdnen, erinnerungsName, MAX_ERINNERUNGEN, MAX_TAGE_VORHER, istTermin, kalenderAnbieterNamen, kalenderFelder, type ErinnerungsWahl, type KalenderAnbieter } from "../lib/kalender";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
-import { ORGANIZER_LEEREN, istSpeicherDruck, speicherFehlerSatz } from "../lib/speicher-fehler";
+import { istSpeicherDruck, speicherMeldung } from "../lib/speicher-fehler";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
 import { kalenderAbgleichen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
@@ -19,11 +19,11 @@ import { InfoPopover } from "./ui-controls";
 import { DatumFeld } from "./datum-feld";
 import { askConfirm } from "./page-dialogs";
 
-type Notice = { kind: "success" | "error" | "info"; text: string; knopf?: { text: string; ereignis: string } };
+type Notice = { kind: "success" | "error" | "info"; text: string; knopf?: { text: string; ereignis: string }; knoepfe?: Array<{ text: string; ereignis: string }>; info?: string; ohneVorsatz?: boolean };
 /** 2.28.121 A2 (Klaus 15.12.2026: „Kalender holen: A requested file or directory could not be found …“): deutsch, mit Grund; bei vollem
  *  Speicher der App mit Knopf „Organizer leeren“. Gelesen wird beim nächsten Holen neu (still, alle paar Minuten). */
 function kalenderFehler(g: unknown): Notice {
-  if (istSpeicherDruck(g)) return { kind: "error", text: speicherFehlerSatz(g, "Kalender holen"), knopf: { text: "Organizer leeren", ereignis: ORGANIZER_LEEREN } };
+  if (istSpeicherDruck(g)) return speicherMeldung(g, "Kalender holen");
   return { kind: "error", text: `Kalender holen: ${g instanceof Error ? g.message : String(g)}` };
 }
 

@@ -73,7 +73,8 @@ const messen = (page) => page.evaluate(() => {
       }
       const re = /\S{4,}/g; let m;
       while ((m = re.exec(v))) {
-        const wort = m[0]; if (/[-/@_.:\\]|^https?/.test(wort)) continue;
+        // Satzzeichen am Rand zählen nicht (HS3 15.12.2026: „Empfo hlen:“ und jedes Wort vor einem Punkt fielen sonst durch).
+        const wort = m[0], kern = wort.replace(/^[([„«"'‚“]+/, "").replace(/[.,:;!?)\]»“”"'‘…]+$/, ""); if (kern.length < 4 || /[-/@_.:\\]|^https?/.test(kern)) continue;
         const range = document.createRange(); range.setStart(n, m.index); range.setEnd(n, m.index + wort.length);
         const rs = [...range.getClientRects()].filter((x) => x.width > 0.5);
         if (rs.length > 1 && Math.abs(rs[0].top - rs[rs.length - 1].top) > 2) { funde.push({ art: "Wort umgebrochen", wo: name(el), text: wort }); break; }

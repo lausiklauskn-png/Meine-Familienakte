@@ -4,10 +4,12 @@ import { isSensitiveHealthText } from "./family-privacy.ts";
 export type ActivityKind = "success" | "error" | "info" | "warning";
 /** knopf: ein Weg direkt aus der Meldung (Klaus 04.12.2026: „wie sollen andere drauf kommen?“) – der Tipp sendet `ereignis` an das Fenster. */
 export type MeldungsKnopf = { text: string; ereignis: string };
-export type ActivityFeedback = { kind: ActivityKind; text: string; issue?: string; laeuft?: boolean; knopf?: MeldungsKnopf };
+/** 2.28.121 (HS3 15.12.2026): knoepfe – mehrere Wege („Organizer leeren“, „Neu versuchen“); info – Technik-Text nur hinter ⓘ;
+ * ohneVorsatz – der Satz sagt selbst „… fehlgeschlagen: …“ (kein „Fehlgeschlagen: … fehlgeschlagen“). */
+export type ActivityFeedback = { kind: ActivityKind; text: string; issue?: string; laeuft?: boolean; knopf?: MeldungsKnopf; knoepfe?: MeldungsKnopf[]; info?: string; ohneVorsatz?: boolean };
 // info heißt „Hinweis“, nicht „Prüfung erforderlich“. vorlaeufig (laeuft: true): eine Zwischenmeldung („… läuft“), die der nächsten Meldung weicht
 // (Gerätetest 10.11.: „Sicherung läuft“ stand nach dem Fehlschlag als „Prüfung erforderlich“ stehen und sah aus wie eine Aufgabe).
-export type ActivityEntry = { id: number; kind: "success" | "error" | "warning"; text: string; issue?: string; vorlaeufig?: boolean; knopf?: MeldungsKnopf };
+export type ActivityEntry = { id: number; kind: "success" | "error" | "warning"; text: string; issue?: string; vorlaeufig?: boolean; knoepfe?: MeldungsKnopf[]; info?: string };
 
 export function activityEntry(feedback: ActivityFeedback, id: number): ActivityEntry | null {
   const message = feedback.text.trim();
@@ -19,7 +21,8 @@ export function activityEntry(feedback: ActivityFeedback, id: number): ActivityE
       ? "Gesundheitsbezogene Aktion ausgeführt. Einzelheiten bleiben im Gesundheitsbereich."
       : "Gesundheitsbezogene Aktion erfordert Prüfung. Einzelheiten bleiben im Gesundheitsbereich."
     : message;
-  return { id, kind, text: `${prefix}: ${safeMessage}`, ...(feedback.issue ? { issue: feedback.issue } : {}), ...(feedback.laeuft ? { vorlaeufig: true } : {}), ...(feedback.knopf ? { knopf: feedback.knopf } : {}) };
+  const knoepfe = [...(feedback.knopf ? [feedback.knopf] : []), ...(feedback.knoepfe || [])];
+  return { id, kind, text: feedback.ohneVorsatz ? safeMessage : `${prefix}: ${safeMessage}`, ...(feedback.issue ? { issue: feedback.issue } : {}), ...(feedback.laeuft ? { vorlaeufig: true } : {}), ...(knoepfe.length ? { knoepfe } : {}), ...(feedback.info ? { info: feedback.info } : {}) };
 }
 
 export function appendActivity(current: ActivityEntry[], entry: ActivityEntry | null): ActivityEntry[] {
