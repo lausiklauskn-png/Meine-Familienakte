@@ -106,7 +106,8 @@ export function empfaengerNamen(text: string): string[] {
   const plz = s.findIndex((z, i) => i <= 30 && PLZ.test(z) && !NIE_ABSENDER.test(z) && !/[·|]/.test(z));
   if (plz < 0) return aus;
   for (let i = plz - 1; i >= Math.max(0, plz - 4); i--) {
-    const z = s[i]; if (STRASSE.test(z) || NIE_ABSENDER.test(z) || /[·|]/.test(z)) continue;
+    const z = s[i]; if (/[·|•]/.test(z)) break; // Absenderzeile über dem Anschriftfeld: darüber beginnt der Absender
+    if (STRASSE.test(z) || NIE_ABSENDER.test(z)) continue;
     if (RECHTSFORM_WORT.test(z)) break;
     if (/^(herrn?|frau|familie|eheleute|firma|an)$/i.test(z)) continue;
     const ohne = z.replace(/^(herrn?|frau|familie|eheleute|firma)\s+/i, "").trim();
@@ -179,9 +180,10 @@ export function dokumentArt(text: string): string {
     const zeile = z.replace(BETREFF_ZEILE, "");
     const ueberschrift = zeile.split(/\s+/).length <= 6 && zeile.length <= 60 && !/[.]$/.test(zeile);
     if (!betreff && !ueberschrift) continue;
-    const m = zeile.match(ART); if (!m) continue;
-    if (/nummer|nr\b/i.test(zeile.slice((m.index || 0) + m[0].length, (m.index || 0) + m[0].length + 6))) continue;
-    return artAus(m[1]);
+    const m = zeile.match(ART);
+    if (m) return artAus(m[1]);
+    // Betreff ohne bekanntes Wort: der Betreff selbst ist die Art („Einkommensteuer 2025“, „Inspektion Ihres Fahrzeugs“) – kurz
+    if (betreff && zeile.trim()) return zeile.split(/\s[–-]\s|[,;:(]/)[0].trim().split(/\s+/).slice(0, 4).join(" ").replace(/^(ihr|ihre|ihres|unser|unsere)\s+/i, (w) => w).slice(0, 40);
   }
   return "";
 }
