@@ -84,10 +84,14 @@ try {
       return soll(vorher === 0 && a === "steht" && m.hängt === 1 && m.neu === 1 && m.anhalten === 1 && !m.ab, { vorher, a, ...m }) && m.t.replace(/\s+/g, " ");
     });
     await step(`${b} px – „Anhalten“: sofort „Hält an …“ und „Hält nach der aktuellen Seite an“, danach angehalten, Seiten gemerkt`, async () => {
+      // CI 15.12.2026 (#384): auf dem schnellen CI-Rechner hielt das Lesen so schnell an, dass „Hält an …“ schon wieder weg war, als die Probe
+      // las (sie wartete dann 120 s auf eine Zeile, die es nicht mehr gab). Darum zeichnet ein Beobachter jeden Stand ab dem Tipp auf.
+      await page.evaluate(() => { const g = (window.__staende = []); const lies = () => { const e = document.querySelector("[data-stapel-stand]"); if (e) g.push(e.innerText); };
+        new MutationObserver(lies).observe(document.body, { subtree: true, childList: true, characterData: true }); });
       await page.click("[data-stapel-abbrechen]");
-      const sofort = await page.locator("[data-stapel-stand]").innerText().catch(() => "");
-      if (b === 1280) await page.screenshot({ path: `${FOTO}haelt-an-1280.png` });
+      if (b === 1280) await page.screenshot({ path: `${FOTO}haelt-an-1280.png` }).catch(() => undefined);
       await page.waitForSelector("[data-stapel-hinweis]:has-text('angehalten')", { timeout: 120000 });
+      const sofort = (await page.evaluate(() => window.__staende)).find((t) => /Hält an …/.test(t)) || "";
       return soll(/Hält an …/.test(sofort) && /Hält nach der aktuellen Seite an/.test(sofort), sofort) && sofort.replace(/\s+/g, " ");
     });
     await ctx.close();
