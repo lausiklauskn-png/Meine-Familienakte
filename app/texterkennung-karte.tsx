@@ -1,7 +1,7 @@
 /** Einstellungen › Texterkennung (Hauptsitzung 09.12.2026, Lesekern aus Workflow PDF Pro): „Genau“ (PaddleOCR) oder „Schnell“ (Tesseract).
  *  Ab Werk überall „Schnell“ (ohne Seiten-Isolation rechnet Genau mit einem Faden, ≈ 4× so lang). Erklärung nur hinter ⓘ. */
 import { useEffect, useState } from "react";
-import { ScanText } from "lucide-react";
+import { FileText, ScanText } from "lucide-react";
 import { InfoPopover } from "./ui-controls";
 import { leserVorgabe, leserWaehlen, leserWahl, type Leser } from "./lesekern";
 import { STAPEL_TEXT_NUTZEN, stapelTextNutzen } from "./stapel-namen";
@@ -18,7 +18,7 @@ export function TexterkennungKarte() {
   const textWaehlen = (an: boolean) => { try { localStorage.setItem(STAPEL_TEXT_NUTZEN, an ? "ja" : "nein"); } catch { /* nur diesmal */ } setText(an); };
   // Oberfläche 119 d (Klaus 14.12.2026): Titelzeile schlicht (Symbol links, ⓘ dahinter), die Wahl als kompakter Umschalter in derselben Zeile.
   // „PaddleOCR“/„Tesseract“ stehen im Tooltip und hinter ⓘ – der Knopf sagt, was er tut.
-  return <section className="card texterkennung-karte" data-texterkennung-karte>
+  return <><section className="card texterkennung-karte" data-texterkennung-karte>
     <div className="titel-mit-wahl">
       <span className="ui-heading-help"><h2><ScanText size={18} aria-hidden="true"/> Texterkennung</h2><InfoPopover label="Texterkennung erklären" text={TEXTERKENNUNG_HILFE}/></span>
       <div className="umschalter" role="radiogroup" aria-label="Texterkennung" data-texterkennung-wahl>
@@ -28,9 +28,12 @@ export function TexterkennungKarte() {
             <span>{text}</span></label>)}
       </div>
     </div>
-    {/* 2.28.120 Punkt 2: vorhandene Textschicht (z. B. „durchsuchbare PDF“ des Scanners) nutzen oder immer selbst lesen */}
+  </section>
+  {/* 2.28.120 Punkt 2: vorhandene Textschicht (z. B. „durchsuchbare PDF“ des Scanners) nutzen oder immer selbst lesen – eigene flache Karte
+      (die Karte „Texterkennung“ bleibt eine Zeile, Oberfläche 119 d) */}
+  <section className="card texterkennung-karte texterkennung-text-karte" data-texterkennung-text-karte>
     <div className="titel-mit-wahl">
-      <span className="ui-heading-help"><span>PDF mit Text</span><InfoPopover label="PDF mit Text erklären" text={TEXT_HILFE}/></span>
+      <span className="ui-heading-help"><h2><FileText size={18} aria-hidden="true"/> PDF mit Text</h2><InfoPopover label="PDF mit Text erklären" text={TEXT_HILFE}/></span>
       <div className="umschalter" role="radiogroup" aria-label="PDF mit Text" data-texterkennung-text>
         {([[true, "Vorhandenen Text nutzen", "Vorhandenen nutzen"], [false, "Immer selbst lesen", "Selbst lesen"]] as const).map(([wert, lang, kurz]) =>
           <label key={String(wert)} className={text === wert ? "aktiv" : ""} title={`${lang}${wert ? " · ab Werk" : ""}`}>
@@ -38,5 +41,5 @@ export function TexterkennungKarte() {
             <span className="lang">{lang}</span><span className="kurz">{kurz}</span></label>)}
       </div>
     </div>
-  </section>;
+  </section></>;
 }

@@ -4743,7 +4743,6 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 .app-shell :is(.intake-queue, .central-intake) > .card-heading h2[role="button"]::after { display: inline-block; flex: none; width: 1em; height: 1em; line-height: 1; text-align: center; }
 
 /* 2.28.120 Punkt 2: Einstellungen › Texterkennung – zweite Zeile „PDF mit Text“; am Handy die kurzen Wörter (Knopftext bricht nie um) */
-.texterkennung-karte .titel-mit-wahl + .titel-mit-wahl { margin-top: 6px; }
 .texterkennung-karte .umschalter .kurz { display: none; }
 @media (max-width: 600px) { .texterkennung-karte .umschalter .lang { display: none; } .texterkennung-karte .umschalter .kurz { display: inline; } }
 /* gesperrte Knöpfe im Stapel-Werkzeug: antippbar (Grund erscheint), sehen gesperrt aus – Farben ≥ 7:1, gestrichelt statt blass */

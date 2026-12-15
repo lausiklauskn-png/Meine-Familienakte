@@ -141,8 +141,9 @@ try {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     await step(`${b} px – Einstellungen › Texterkennung: „PDF mit Text“ ab Werk „Vorhandenen Text nutzen“, Wahl „Immer selbst lesen“ gemerkt; Knöpfe ≤ 32 px, kein Umbruch`, async () => {
       await footer(page, "Einstellungen");
-      const karte = page.locator("[data-texterkennung-karte]"); await karte.scrollIntoViewIfNeeded();
+      const karte = page.locator("[data-texterkennung-text-karte]"); await karte.scrollIntoViewIfNeeded();
       const ab = await page.locator('[data-texterkennung-text-wahl="nutzen"]').isChecked();
+      await page.mouse.move(1, 1); await page.evaluate(() => document.querySelectorAll(".kurzhinweis-blase").forEach((e) => e.remove())); await page.waitForTimeout(700);
       await karte.screenshot({ path: `${FOTO}texterkennung-${b}.png` }); // Foto mit dem Zustand ab Werk (HS2 15.12.)
       await page.locator('[aria-label="PDF mit Text erklären"]').click();
       const hilfe = /automatisch verarbeiten“ liest immer mit „Genau“/.test(await page.locator("body").innerText());
@@ -150,7 +151,8 @@ try {
       await page.locator('[data-texterkennung-text-wahl="selbst"]').locator("..").click();
       const wert = await page.evaluate(() => localStorage.getItem("familienakte-stapel-text-nutzen-v1"));
       const m = await page.evaluate(() => [...document.querySelectorAll("[data-texterkennung-text] label")].map((l) => ({ h: l.getBoundingClientRect().height, t: l.innerText })));
-      return soll(hilfe && ab && wert === "nein" && m.every((x) => x.h <= 32 && !/\n/.test(x.t)), { ab, wert, m }) && m.map((x) => x.t).join(" / ");
+      const hoch = (await karte.boundingBox())?.height || 999;
+      return soll(hoch <= 80 && hilfe && ab && wert === "nein" && m.every((x) => x.h <= 32 && !/\n/.test(x.t)), { hoch, ab, wert, m }) && m.map((x) => x.t).join(" / ");
     });
     await ctx.close();
   }
