@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarCheck, CalendarClock, CalendarCog, CalendarPlus, Download, Link2Off, LogIn, RefreshCw } from "lucide-react";
 import { abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERINNERUNG_VORGABE, erinnerungenOrdnen, erinnerungsName, MAX_ERINNERUNGEN, MAX_TAGE_VORHER, istTermin, kalenderAnbieterNamen, kalenderFelder, type ErinnerungsWahl, type KalenderAnbieter } from "../lib/kalender";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
+import { ORGANIZER_LEEREN, istSpeicherDruck, speicherFehlerSatz } from "../lib/speicher-fehler";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
 import { kalenderAbgleichen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
@@ -19,6 +20,12 @@ import { DatumFeld } from "./datum-feld";
 import { askConfirm } from "./page-dialogs";
 
 type Notice = { kind: "success" | "error" | "info"; text: string; knopf?: { text: string; ereignis: string } };
+/** 2.28.121 A2 (Klaus 15.12.2026: „Kalender holen: A requested file or directory could not be found …“): deutsch, mit Grund; bei vollem
+ *  Speicher der App mit Knopf „Organizer leeren“. Gelesen wird beim nächsten Holen neu (still, alle paar Minuten). */
+function kalenderFehler(g: unknown): Notice {
+  if (istSpeicherDruck(g)) return { kind: "error", text: speicherFehlerSatz(g, "Kalender holen"), knopf: { text: "Organizer leeren", ereignis: ORGANIZER_LEEREN } };
+  return { kind: "error", text: `Kalender holen: ${g instanceof Error ? g.message : String(g)}` };
+}
 
 // ---------- Gerätetest 2.28.106 Fund 8 (Klaus 08.12.2026): Kalender holt von selbst, ⟳ holt sofort, Fragen öffnen direkt ----------
 
@@ -66,7 +73,7 @@ export function KalenderFragenHost({ vaultHandle, onRefresh, onNotice }: { vault
     const einst = kalenderEinstLesen(); if (!einst || !vaultHandle) { zu(); return; }
     setBusy(true);
     try { const z = await exklusiv(() => einlesenAusfuehren(vaultHandle, einst, v, wahl)); zu(); await onRefresh(); onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}` }); }
-    catch (g) { onNotice({ kind: "error", text: `Kalender holen: ${g instanceof Error ? g.message : String(g)}` }); }
+    catch (g) { onNotice(kalenderFehler(g)); }
     finally { setBusy(false); }
   };
   return <HolKonflikte vorschau={v} busy={busy} onEntscheiden={(w) => void entscheiden(w)} onClose={zu}/>;
@@ -222,7 +229,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
           if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren + v.zaehlung.doppelt + v.zaehlung.ergaenzen) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
           else if (v.fehler.length) aktuell.current.melden({ kind: "error", text: `Kalender holen: ${v.fehler[0]}` });
         });
-      } catch (g) { aktuell.current.melden({ kind: "error", text: `Kalender holen: ${g instanceof Error ? g.message : String(g)}` }); }
+      } catch (g) { aktuell.current.melden(kalenderFehler(g)); }
       finally { laeuft.current = false; }
     };
     void holen();

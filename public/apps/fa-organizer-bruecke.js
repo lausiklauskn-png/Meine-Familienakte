@@ -119,6 +119,8 @@
     W.addEventListener("message", function (e) {
       if (e.origin !== location.origin || e.source !== W.parent) return;
       var d = e.data || {};
+      // 2.28.121 A2: Knopf „Organizer leeren“ in der Akte → Ereignis „do-rahmen-leeren“ im Organizer (er zeigt seinen eigenen Leeren-Weg).
+      if (d.typ === "fa-organizer-leeren") { try { W.dispatchEvent(new CustomEvent("do-rahmen-leeren")); } catch { /* alter Browser */ } return; }
       if (d.typ !== "fa-organizer-brief") return;
       try { W.dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { uebergabe: d.id, pfad: d.pfad, name: d.name, stand: d.stand, text: d.text } })); } catch { /* alter Browser: die Leiste der Akte zeigt es */ }
     });
@@ -154,6 +156,9 @@
       if (v.ende) { melde({ typ: "fa-vorgang", id: v.id, ende: true }); return; }
       melde({ typ: "fa-vorgang", id: v.id, name: v.name, n: v.n, gesamt: v.gesamt > 0 ? v.gesamt : undefined });
     };
+    // 2.28.121 A1 (Rahmen-Vertrag, mit der DO-Sitzung abgestimmt): der Organizer meldet „Speicher frei“ (nach „Leeren“ oder
+    //    Aufräumen) – die Akte öffnet daraufhin ihren Aktenordner still neu, falls er beim vollen Speicher fehlte. Kein Neustart.
+    W.DO_RAHMEN.speicherFrei = function () { melde({ typ: "fa-speicher-frei" }); };
     if (akte() && typeof akte().ocr === "function") W.DO_RAHMEN.ocr = function (c) { return akte().ocr(c); };
     // Lernbericht: Zählwerte des Organizers (ganzer Stand, nur feste Schlüssel) – die Akte nimmt nur den Zuwachs (lernFremdZaehlen)
     if (akte() && typeof akte().lernen === "function") W.DO_RAHMEN.lernen = function (werte) { try { akte().lernen(werte); } catch { /* Lernbericht ist Beiwerk */ } };

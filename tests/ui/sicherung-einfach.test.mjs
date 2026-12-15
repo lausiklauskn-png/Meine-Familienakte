@@ -158,6 +158,33 @@ try {
     const nachher = await page.evaluate(() => window.__ordner.gewaehlt.length);
     return soll(nachher === vorher && /gesichert heute/.test(await zustand()), { vorher, nachher, z: await zustand() });
   });
+  await step("121-A5: gemerkte Einrichtung verloren (wie nach vollem Speicher) → derselbe Speicher → vorhandene Sicherung wird wieder verbunden: EIN Passwortfeld, falsches abgewiesen, gleiche Kennung, kein neues Notfallblatt", async () => {
+    const lesen = () => page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open("FamilienakteLaufwerk1"); r.onsuccess = () => ok(r.result); });
+      return new Promise((ok) => { const r = d.transaction("handles").objectStore("handles").get("zweiter-ort-einstellung"); r.onsuccess = () => ok(r.result || null); }); });
+    const alt = (await lesen())?.kennung;
+    await page.evaluate(async () => { const d = await new Promise((ok) => { const r = indexedDB.open("FamilienakteLaufwerk1"); r.onsuccess = () => ok(r.result); });
+      await new Promise((ok) => { const t = d.transaction("handles", "readwrite"); t.objectStore("handles").delete("zweiter-ort-einstellung"); t.oncomplete = ok; }); window.dispatchEvent(new Event("familienakte:zweiter-ort")); });
+    await karte.locator("[data-zweiter-ort-waehlen]").waitFor();
+    await page.evaluate(() => { window.__ordner.naechsterName = "Extreme SSD"; window.__ordner.naechsterOrt = null; });
+    await karte.locator("[data-zweiter-ort-waehlen]").click();
+    const d = page.locator("[data-zweiter-ort-passwort]"); await d.waitFor();
+    if (!(await d.locator("[data-zweiter-ort-vorhanden]").count())) {
+      const lage = await page.evaluate(() => ({ ordner: [...window.__ordner.ordner].filter((o) => /Backup/.test(o)), dateien: [...window.__ordner.dateien.keys()].filter((x) => /Backup\/[^/]+\/(Zweiter_Ort|Vollsicherung_Verschluesselt)/.test(x)), titel: document.querySelector("[data-zweiter-ort-passwort] h2")?.textContent }));
+      throw new Error(JSON.stringify(lage).slice(0, 900));
+    }
+    const satz = await d.locator("[data-zweiter-ort-vorhanden]").innerText(), wieder = await d.locator("[data-passwort-wieder]").count();
+    // Gegenprobe: falsches Passwort → abgewiesen, nichts eingerichtet
+    await d.locator("[data-passwort]").fill("Falsches-Passwort-1234"); await d.locator("[data-zweiter-ort-pw-los]").click();
+    await warteMeldung(/passt nicht zu ihr/);
+    const nachFalsch = await lesen();
+    await karte.locator("[data-zweiter-ort-waehlen]").click();
+    const d2 = page.locator("[data-zweiter-ort-passwort]"); await d2.waitFor();
+    await d2.locator("[data-passwort]").fill(PW); await d2.locator("[data-zweiter-ort-pw-los]").click();
+    await warteMeldung(/wieder verbunden/);
+    await page.waitForFunction(() => document.querySelector("[data-sicherung-karte]")?.getAttribute("data-ampel") === "gut", null, { timeout: 30000 });
+    const neu = (await lesen())?.kennung, blatt = await page.locator("[data-notfallblatt]").count();
+    return soll(/schon eine Sicherung dieser Akte/.test(satz) && wieder === 0 && !nachFalsch && alt && neu === alt && blatt === 0, { satz, wieder, nachFalsch, alt, neu, blatt });
+  });
   await step("Mit einem zweiten Gerät erscheint „Synchron halten“ unter „Mehr Möglichkeiten“", async () => {
     await page.evaluate(() => localStorage.setItem("familienakte-abgleich-zeigen", "an"));
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await footer(page, "Tresor & Backup"); await karte.waitFor();

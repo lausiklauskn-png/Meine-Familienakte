@@ -17,7 +17,8 @@ export type OrganizerDatei = { name: string; size: number };
 export type OrganizerUebernahme = {
   ok: boolean; grund?: string;
   /** Schlüssel `name|größe` (Name klein geschrieben). */
-  vorschlaege: Map<string, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>;
+  /** offen: 2.28.121 A3 – warum die Datei nicht „fertig“ ist (genaues Feld), nur ohne `fertig`. */
+  vorschlaege: Map<string, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage; offen?: string }>;
   /** Dateien, die der Organizer als doppelt markiert hat und deren Gegenstück im selben Ordner liegt. */
   doppelt: Set<string>;
 };
@@ -100,7 +101,15 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
         notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
           betrag ? `Betrag: ${betrag}` : "", frist && !kommt ? `Frist war: ${datum(r.frist)}` : "", nummer ? `Archivnummer: ${nummer}` : ""].filter(Boolean).join(" · ") };
     }
-    aus.vorschlaege.set(k, { vorschlag, fertig, hinweis: gesperrt ? `Der Datei-Organizer hat diese Datei gesperrt: ${gesperrt}. Bitte vor dem Ablegen ansehen.` : "" });
+    // 2.28.121 A3 (Klaus 15.12.2026: „5× Noch nicht von dir bestätigt“ ohne zu sagen, was fehlt): der erste fehlende Punkt, verständlich.
+    const offen = fertig ? undefined
+      : gesperrt ? `Im Organizer gesperrt: ${gesperrt}`
+      : r.pruefstand === "doppelt" ? "Im Organizer als doppelt markiert"
+      : !vorschlag.lebensbereich ? (bereich ? `Bereich „${bereich}“ gibt es in der Akte nicht – im Organizer einen Bereich wählen` : "Kein Bereich gewählt")
+      : sicherheit.kategorie !== "von dir" ? "Bereich noch nicht von dir bestätigt"
+      : pruefen.length ? `${pruefen.length === 1 ? "Feld" : "Felder"} ${pruefen.join(", ")}: bitte prüfen`
+      : "Noch nicht von dir bestätigt";
+    aus.vorschlaege.set(k, { vorschlag, fertig, ...(offen ? { offen } : {}), hinweis: gesperrt ? `Der Datei-Organizer hat diese Datei gesperrt: ${gesperrt}. Bitte vor dem Ablegen ansehen.` : "" });
   }
   aus.ok = true;
   return aus;

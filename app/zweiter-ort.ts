@@ -5,12 +5,13 @@
  *  Danach von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und auf Knopf. Jede Sicherung ist eine gewöhnliche
  *  Backup mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) bleiben zwei. Schlüssel und Ort merkt sich nur dieses Gerät. */
-import { BACKUP_IM_BACKUP, BEHALTEN, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
+import { BACKUP_IM_BACKUP, BEHALTEN, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, juengsteEinrichtung, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
 import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungNachpruefen, writeFullFamilyBackup } from "./local-vault";
 import { NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
-import { festerBackupOrdner } from "../lib/backup-ordner";
+import { BACKUP_ORDNER, festerBackupOrdner } from "../lib/backup-ordner";
+import { KOPF_DATEI } from "../lib/sicherung-krypto";
 import { laufwerkKopfLesen, laufwerkMerken, laufwerkOeffnen, laufwerkTx, laufwerkVergessen, laufwerkVorbereiten, ortMerken, type GemerktesLaufwerk } from "./laufwerk";
 import { programmBeilegen } from "./sicherung-programm";
 import { idbRootDirectory, idbStorageSupported } from "./idb-directory";
@@ -52,6 +53,29 @@ export const zweiterOrtLesen = async (): Promise<ZweiterOrt | null> => {
   return z ? { ...z, letzte: letzteLesen(z.letzte) } : null;
 };
 const merken = (z: ZweiterOrt) => laufwerkTx("handles", "readwrite", (s) => s.put(z, SCHLUESSEL));
+/** 2.28.121 A5: wie zweiterOrtLesen, aber ein Lesefehler (voller Speicher) heißt nicht „nicht eingerichtet“ – die Karte bietet dann
+ *  „Neu lesen“ statt „Speicher wählen“ (sonst entstand eine zweite Einrichtung mit neuer Kennung und neuem Passwort). */
+export async function zweiterOrtLesenGeprueft(): Promise<{ z: ZweiterOrt | null; fehler: unknown }> {
+  try { const z = (await laufwerkTx<ZweiterOrt | undefined>("handles", "readonly", (s) => s.get(SCHLUESSEL))) || null; return { z: z ? { ...z, letzte: letzteLesen(z.letzte) } : null, fehler: null }; }
+  catch (e) { return { z: null, fehler: e || new Error("unbekannt") }; }
+}
+
+export type VorhandeneEinrichtung = { kennung: string; erstellt: string; verschluesselt: boolean; kopf: SicherungsKopf | null; ordner: string };
+/** Liegt am gewählten Speicher (im festen Backup-Ordner oder direkt) schon eine Sicherung dieser App? Dann wird sie wieder verbunden. */
+export async function vorhandeneEinrichtung(handle: FileSystemDirectoryHandle): Promise<VorhandeneEinrichtung | null> {
+  for (const basis of [handle.name === BACKUP_ORDNER ? handle : await handle.getDirectoryHandle(BACKUP_ORDNER).catch(() => null), handle]) {
+    if (!basis) continue;
+    const j = juengsteEinrichtung(await vorhandeneSicherungen(basis).catch(() => []));
+    if (!j) continue;
+    let kopf: SicherungsKopf | null = null;
+    if (j.marke.verschluesselt) {
+      try { kopf = JSON.parse(await (await (await (await basis.getDirectoryHandle(j.name)).getFileHandle(KOPF_DATEI)).getFile()).text()) as SicherungsKopf; }
+      catch { kopf = null; }
+    }
+    return { kennung: j.marke.kennung, erstellt: j.marke.erstellt, verschluesselt: !!j.marke.verschluesselt, kopf, ordner: j.name };
+  }
+  return null;
+}
 
 /** Was dieses Gerät kann – ein Satz statt eines toten Knopfs (Punkt 2). */
 export function geraetKann(): { ordner: boolean; satz: string } {
@@ -74,15 +98,20 @@ export async function ortWaehlen(): Promise<FileSystemDirectoryHandle> {
 }
 
 /** Einrichten: ein Passwort (verschlüsselt) → Kopf und Notfallschlüssel; ohne Passwort lesbar. Gibt den Notfallschlüssel zurück. */
-export async function zweiterOrtEinrichten(a: { handle: FileSystemDirectoryHandle; verschluesselt: boolean; passwort: string | null; modus: Modus; appVersion: string }): Promise<{ ort: ZweiterOrt; notfall: string | null; synchronHinweis: string }> {
+export async function zweiterOrtEinrichten(a: { handle: FileSystemDirectoryHandle; verschluesselt: boolean; passwort: string | null; modus: Modus; appVersion: string; vorhanden?: VorhandeneEinrichtung | null }): Promise<{ ort: ZweiterOrt; notfall: string | null; synchronHinweis: string }> {
   if (demoActive()) throw new Error("In der Demo gibt es keinen zweiten Ort. Bitte zuerst die Demo verlassen.");
   if ((a.verschluesselt || a.modus === "synchron") && !a.passwort) throw new Error("Für eine verschlüsselte Sicherung braucht es ein Passwort.");
   if (await istBackupOrdner(a.handle)) throw new BackupImBackup(a.handle.name);
   const alt = await zweiterOrtLesen();
-  const kennung = alt?.kennung || crypto.randomUUID();
+  // 2.28.121 A5: vorhandene Sicherung am Speicher → ihre Kennung und ihr Kopf (bisheriges Passwort, bisheriges Notfallblatt); nie eine zweite.
+  const v = a.vorhanden || null;
+  const kennung = v?.kennung || alt?.kennung || crypto.randomUUID();
   let kopf: SicherungsKopf | null = null, schluessel: string | null = null, notfall: string | null = null;
-  const verschluesselt = a.verschluesselt || a.modus === "synchron";
-  if (verschluesselt) {
+  const verschluesselt = v ? (v.verschluesselt || a.modus === "synchron") : (a.verschluesselt || a.modus === "synchron");
+  if (verschluesselt && v?.kopf) {
+    const daten = await tresorOeffnen(v.kopf, { passwort: a.passwort! }, true).catch(() => { throw new Error(`Am gewählten Speicher liegt schon eine Sicherung dieser Akte (vom ${new Date(v.erstellt).toLocaleDateString("de-DE")}). Das eingegebene Passwort passt nicht zu ihr – bitte ihr bisheriges Passwort eingeben. Es wird keine zweite angelegt.`); });
+    kopf = v.kopf; schluessel = await schluesselExportieren(daten);
+  } else if (verschluesselt) {
     const t = await tresorAnlegen(a.passwort!, { appVersion: a.appVersion, createdAt: new Date().toISOString() });
     kopf = t.kopf; notfall = t.notfall;
     schluessel = await schluesselExportieren(await tresorOeffnen(t.kopf, { passwort: a.passwort! }, true));

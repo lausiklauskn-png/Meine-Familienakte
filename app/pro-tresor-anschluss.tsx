@@ -8,6 +8,7 @@ import { ausserhalbDesTresors, originaleInTresorUmziehen, readLocalVaultData, re
 import { istProOriginal } from "./pro-tresor";
 import { useResolveActivity } from "./ui-activity";
 import { InfoPopover } from "./ui-controls";
+import { AKTE_NEU_OEFFNEN, ORGANIZER_LEEREN, speicherFehler, type SpeicherFehler } from "../lib/speicher-fehler";
 
 const ERKLAERUNG = "Verbindet einen vorhandenen Tresor von Workflow PDF Pro, Private Brain Pro oder BookLedgerPro. Der Ordner kann im Gerät, auf SD-Karte, USB oder in einem freigegebenen Laufwerk liegen, soweit das Betriebssystem ihn freigibt. Aktenregister und kleine Arbeitsstände bleiben im bisherigen Aktenordner. Vorhandene Dateien werden nicht automatisch verschoben. Backup und Export enthalten lesbare Originale im ausdrücklich gewählten Sicherungsordner.";
 
@@ -40,11 +41,19 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
   useEffect(() => {
     if (stand.status === "offen" && stand.id) resolveActivity("pro-tresor-anschluss");
   }, [stand.status, stand.id, resolveActivity]);
+  // 2.28.121 A2 (Klaus 15.12.2026: roter fester Satz bei vollem Speicher): der echte Grund und „Neu lesen“, bei Speicherdruck dazu „Organizer leeren“.
+  const [lesefehler, setLesefehler] = useState<SpeicherFehler | null>(null);
+  const [neuLesen, setNeuLesen] = useState(0);
   useEffect(() => {
     let lebt = true;
-    if (aktenHandle) void readProDocumentVault(aktenHandle).then((id) => { if (lebt) setZuordnung({ handle: aktenHandle, id }); }).catch(() => { if (lebt) setMeldung("Die gespeicherte Dokumentablage konnte nicht gelesen werden."); });
+    if (aktenHandle) void readProDocumentVault(aktenHandle).then((id) => { if (lebt) { setZuordnung({ handle: aktenHandle, id }); setLesefehler(null); } }).catch((e) => { if (lebt) setLesefehler(speicherFehler(e)); });
     return () => { lebt = false; };
-  }, [aktenHandle]);
+  }, [aktenHandle, neuLesen]);
+  const lesefehlerZeile = lesefehler && <p role="alert" className="pro-tresor-meldung" data-pro-tresor-lesefehler data-voll={lesefehler.voll || undefined}>
+    Ablage der Akte nicht lesbar: {lesefehler.text}. <span className="fine-print">Grund: {lesefehler.grund}</span>{" "}
+    <button className="button secondary" type="button" data-pro-tresor-neu-lesen onClick={() => { window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)); setNeuLesen((n) => n + 1); }}>Neu lesen</button>
+    {lesefehler.voll && <>{" "}<button className="button secondary" type="button" data-organizer-leeren onClick={() => window.dispatchEvent(new Event(ORGANIZER_LEEREN))}>Organizer leeren</button></>}
+  </p>;
   useEffect(() => {
     if (!verfuegbar) return;
     let lebt = true;
@@ -109,6 +118,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     return <section className="card" data-pro-tresor-arbeitsplatz>
       <span className="ui-heading-help"><h3>Arbeitsplatz (Pro-Tresor)</h3><InfoPopover label="Arbeitsplatz erklären" text={ERKLAERUNG}/></span>
       {meldung && <p role={abgebrochen ? "status" : "alert"} className={abgebrochen ? "pro-tresor-hinweis" : "pro-tresor-meldung"} data-pro-tresor-meldung>{meldung}</p>}
+      {lesefehlerZeile}
       {bestaetigung && <p role="status" data-pro-tresor-bestaetigung>{bestaetigung}</p>}
       {stand.id && <p data-tresor-kennung>Tresorkennung: {stand.id}</p>}
       {ziel && ziel !== stand.id && <p>Neue Originale gehen in den Pro-Tresor {ziel}.</p>}
@@ -128,6 +138,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     {meldung && (abgebrochen
       ? <p role="status" className="pro-tresor-hinweis" data-pro-tresor-meldung data-abgebrochen>{meldung}</p>
       : <p role="alert" className="pro-tresor-meldung" data-pro-tresor-meldung>{meldung}</p>)}
+    {lesefehlerZeile}
     {stand.status === "nicht_erreichbar" && stand.ort && <p>Der gemerkte Ort bleibt gespeichert. Es wird kein anderer Speicher verwendet, bis du selbst einen anderen Tresor wählst.</p>}
     {bestaetigung && <p role="status" data-pro-tresor-bestaetigung>{bestaetigung}</p>}
     {stand.code === "FA_TRESOR_ZUSTAND_BESCHAEDIGT" && <p>Die gemerkte Verbindung ist beschädigt. Bitte den vorhandenen Pro-Tresor neu wählen. Die Tresordateien wurden nicht verändert.</p>}
@@ -139,7 +150,8 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
         : <button className="button secondary" type="button" data-pro-tresor-verbinden disabled={busy} onClick={() => void ausfuehren("verbinden")}>{stand.id ? "Anderen Pro-Tresor wählen …" : "Vorhandenen Pro-Tresor verbinden …"}</button>}
       {stand.status === "gesperrt" && <button className="button primary" type="button" disabled={busy} onClick={() => void ausfuehren("entsperren")} data-pro-tresor-entsperren><Lock size={16} aria-hidden="true"/> Pro-Tresor entsperren …</button>}
       {stand.status === "offen" && <button className="button secondary" type="button" disabled={busy} onClick={() => void ausfuehren("sperren")} data-pro-tresor-sperren><LockOpen size={16} aria-hidden="true"/> Jetzt sperren</button>}
-      {empfehlen && <button className="button primary" type="button" disabled={busy} onClick={() => void zielAendern(stand.id!)}>Neue Originale in diesem Pro-Tresor ablegen</button>}
+      {/* 2.28.121 „Roter Faden“ (Klaus 15.12.2026): derselbe Text wie die rote Pille oben, rot – er fand den dunkelblauen Knopf nicht. Nach dem Tipp ✓. */}
+      {empfehlen && <span className="ui-heading-help"><button className="button knopf-roter-faden" type="button" disabled={busy} data-pro-ablage-waehlen data-roter-faden="Ablage im Pro-Tresor?" onClick={() => void zielAendern(stand.id!)}>Ablage im Pro-Tresor?</button><InfoPopover label="Ablage im Pro-Tresor erklären" text="Neue Originale werden verschlüsselt in diesem Pro-Tresor abgelegt. Vorhandene Dateien bleiben, wo sie sind (Umziehen ist ein eigener Schritt)."/></span>}
     </div>}
     {empfehlen && <p className="ui-heading-help" data-pro-ablage-empfehlung><strong>Empfohlen:</strong> Neue Originale im Ordner „{PRO_TRESOR_FACH}“ des Tresors.<InfoPopover label="Ablage im Tresor erklären" text={`Neue Originale gehen verschlüsselt in den Ordner „${PRO_TRESOR_FACH}“ dieses Pro-Tresors – das ist der eigene Unterordner der Familienakte; nur sie schreibt dort. Vorhandene Akten bleiben, wo sie sind („In den Tresor umziehen“ holt sie nach). Du kannst jederzeit zurückwechseln.`}/></p>}
     {/* Ein Arbeitsplatz (Klaus 03.12.2026): ruhiger Hinweis statt Kasten, Erklärung hinter ⓘ. */}

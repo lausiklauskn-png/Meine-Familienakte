@@ -286,6 +286,9 @@ async function openBrowserVault(): Promise<FileSystemDirectoryHandle> {
     try {
       const storageRoot = await navigator.storage.getDirectory();
       const vault = await storageRoot.getDirectoryHandle(BROWSER_VAULT_NAME, { create: true });
+      // 2.28.121 A1 (Klaus 15.12.2026: Speicher der App voll → Akte ließ sich nicht öffnen, „Unterlagen 0“): ist der Dateispeicher schon
+      // gewählt, öffnet die Akte ohne Schreibprobe – Lesen braucht keinen Platz. Die Probe gilt nur der ersten Wahl.
+      if (remembered === "opfs") return vault;
       // Probe: Manche Browser (z. B. ältere Safari-Versionen) können im Dateispeicher nicht schreiben.
       // Je Öffnen eine eigene Probe-Datei (03.12.2026): öffneten zwei Fenster/Rahmen (Kalender-Rahmen, Glocke) den Tresor zugleich,
       // hielt eines die gemeinsame „.schreibprobe“ offen und removeEntry des anderen scheiterte mit „modifications are not allowed“ –
@@ -298,7 +301,8 @@ async function openBrowserVault(): Promise<FileSystemDirectoryHandle> {
       rememberBrowserStorage("opfs");
       return vault;
     } catch (error) {
-      if (remembered === "opfs") throw new Error(`Der Browser-Tresor (Dateispeicher) ist gerade nicht erreichbar (${error instanceof Error ? error.message : "unbekannt"}). Es wird nicht auf einen anderen Speicher gewechselt. Bitte den Browser neu starten; die Daten bleiben erhalten.`);
+      // 2.28.121 A2: deutsch, ohne „Browser-Tresor“ (auch in der App zu sehen), der Fehlername bleibt (Speicherdruck erkennbar); die Akte öffnet später still neu.
+      if (remembered === "opfs") { const e = new Error(`Der Speicher der App ist gerade nicht erreichbar (${error instanceof Error ? error.message : "unbekannt"}). Es wird nicht auf einen anderen Speicher gewechselt; die Daten bleiben erhalten.`); e.name = (error as { name?: string } | null)?.name || "Error"; throw e; }
       /* erste Entscheidung: weiter mit IndexedDB */
     }
   }
