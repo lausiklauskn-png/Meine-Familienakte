@@ -2,7 +2,7 @@
 
 Erzeugt mit `node tools/gesperrt-zaehlen.mjs --liste` (Zustände-Regel, 2.28.121 C Punkt 15).
 
-- `disabled` gesamt: 356; davon nur „läuft gerade“ (erlaubt): 187; **ohne Grund: 169**.
+- `disabled` gesamt: 355; davon nur „läuft gerade“ (erlaubt): 186; **ohne Grund: 169**.
 - Umbau: Baustein `sperrKnopf` aus `app/gesperrt.ts` (Grund + Sprung zum offenen Schritt); echtes `disabled` nur für „läuft gerade“.
 
 ## Offen (Datei: Bedingung)

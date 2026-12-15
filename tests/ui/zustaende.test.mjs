@@ -13,7 +13,7 @@ import path from "node:path";
 
 // Stumm gesperrte Knöpfe (`disabled={…}`) im Quelltext der Akte, Stand 14.12.2026. Neue gesperrte Knöpfe nehmen `sperrKnopf`
 // (Grund + Sprung zum offenen Schritt); echtes `disabled` nur für „läuft gerade“. Wer hier erhöht, schreibt den Grund dazu.
-const DISABLED_HOECHSTENS = Number(process.env.ZUSTAENDE_DISABLED || 0) || 329;
+const DISABLED_HOECHSTENS = Number(process.env.ZUSTAENDE_DISABLED || 0) || 328; // 2.28.121 C Punkt 15: 329 → 328 (Liste der offenen Stellen: docs/GESPERRT-OFFEN.md)
 const disabledZaehlen = () => { const dir = path.join(ROOT, "app"); const je = {}; for (const f of readdirSync(dir)) { if (!f.endsWith(".tsx") || f.startsWith("stapel-") || f === "organizer-seite.tsx") continue; const n = (readFileSync(path.join(dir, f), "utf8").match(/\bdisabled=\{/g) || []).length; if (n) je[f] = n; } return je; };
 
 const app = await startApp();

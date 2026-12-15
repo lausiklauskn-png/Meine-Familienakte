@@ -12,7 +12,7 @@ for (const d of dateien) {
     const nurLauf = teile.every((t) => LAUF.test(t));
     if (nurLauf) out.lauf++; else { out.rest++; out.proDatei[d] = (out.proDatei[d] || 0) + 1; restListe.push(`${d}: ${m[1].slice(0, 90)}`); }
   }
-  for (const m of s.matchAll(/(?<![-\w])disabled(?=[\s>\/])(?!=)/g)) out.gesamt++, out.rest++, (out.proDatei[d] = (out.proDatei[d] || 0) + 1), restListe.push(`${d}: (fest)`);
+  for (const _ of s.matchAll(/(?<![-\w])disabled(?=[\s>/])(?!=)/g)) { void _; out.gesamt++; out.rest++; out.proDatei[d] = (out.proDatei[d] || 0) + 1; restListe.push(`${d}: (fest)`); }
 }
 console.log(JSON.stringify({ gesamt: out.gesamt, lauf: out.lauf, rest: out.rest }));
 console.log(Object.entries(out.proDatei).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([d, n]) => `${n} ${d}`).join("\n"));
