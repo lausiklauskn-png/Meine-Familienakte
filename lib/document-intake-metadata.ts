@@ -41,7 +41,9 @@ function taggedValue(notes: string | null | undefined, label: string) {
 export function readIntakeMetadata(notes: string | null | undefined): IntakeMetadata {
   const privacy = taggedValue(notes, "Datenschutz");
   return {
-    lifeArea: taggedValue(notes, "FaWoGa"),
+    // 121 B (Klaus 15.12.2026: DEKRA-Brief aus dem Organizer „Auto & Mobilität“ stand in der Bibliothek unter „Gesundheit & Pflege“): die Ablage
+    // aus Organizer/KI schreibt ihren Bereich als „Im Datei-Organizer eingeordnet: …“ bzw. „Von KI eingeordnet: …“ – das ist der gewählte Bereich.
+    lifeArea: taggedValue(notes, "FaWoGa") || taggedValue(notes, "Im Datei-Organizer eingeordnet") || taggedValue(notes, "Von KI eingeordnet"),
     documentType: taggedValue(notes, "Dokumentart"),
     privacyClass: INTAKE_PRIVACY_CLASSES.includes(privacy as IntakePrivacyClass) ? privacy as IntakePrivacyClass : undefined,
   };

@@ -68,6 +68,8 @@ export type CentralIntakeAnalysis = {
 
 export type CentralIntakeQueueItem = {
   proUebergabe?: ProUebergabe;
+  /** 2.28.121 B Punkt 10: an der Eingangszeile von Hand gesetzt – gilt im Prüf-Fenster und beim Sammel-Ablegen vor dem Vorschlag. */
+  angaben?: { titel?: string; bereich?: string; personId?: string; vorgangId?: string };
   uebergabeVorschlag?: UebergabeVorschlag;
   uebergabeHinweis?: string;
   /** Im Datei-Organizer bestätigt (Klaus 30.11.2026): wird ohne zweites Gegenlesen abgelegt. */

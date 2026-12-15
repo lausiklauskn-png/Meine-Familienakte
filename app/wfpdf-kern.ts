@@ -3,6 +3,8 @@
 // Alles liegt im Paket — keine Verbindung nach außen, geht offline und bei ausgeschaltetem Internetschalter.
 
 import { seitenWoerter, unsicherMarkieren, zeichenBerichtigen } from "../stapel-werkzeug/kern/unsicher.ts";
+import { stammZeile, type Stamm } from "../stapel-werkzeug/kern/stammdaten.ts";
+import { stammGemerkt } from "./stammdaten";
 
 type PdfLibNs = { PDFDocument: { load: (b: Uint8Array, o?: unknown) => Promise<unknown> } };
 export type WfpExport = { exportieren: (doc: unknown, bytes: Uint8Array, modus: "fest" | "ausfuellbar" | "vorlage", opt?: { schrift?: Uint8Array; unicodeFelder?: boolean }) => Promise<{ bytes: Uint8Array; hinweise: string[] }> };
@@ -148,7 +150,8 @@ export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
   const alleWoerter: Wort[] = [];
   for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) alleWoerter.push(...((li as { words?: Wort[] }).words || []));
   const bekannt = seitenWoerter(alleWoerter);
-  const g = globalThis as { __unsicherFilterAus?: boolean; __unsicherMessen?: Array<{ wort: string; sicherheit: number; vorher: boolean; nachher: boolean }> };
+  for (const w of (globalThis as { __faStamm?: Stamm }).__faStamm?.woerter || []) bekannt.add(w.toLocaleLowerCase("de")); // Namen/Anschrift der Personen: bekannt
+  const g = globalThis as { __faStamm?: Stamm; __unsicherFilterAus?: boolean; __unsicherMessen?: Array<{ wort: string; sicherheit: number; vorher: boolean; nachher: boolean }> };
   for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) {
     let t = String(li.text || "").replace(/\s+/g, " ").trim();
     if (!t || li.confidence < 30 || !/[\p{L}\p{N}]/u.test(t)) continue;
@@ -169,6 +172,14 @@ export async function ocrZeilen(c: HTMLCanvasElement): Promise<OcrZeile[]> {
       const nachher = g.__unsicherFilterAus ? vorher : zb.geaendert || zb.zweifel || unsicherMarkieren(zb.wort, wo.confidence ?? 100, grenze, bekannt);
       g.__unsicherMessen?.push({ wort: zb.wort, roh: wt, sicherheit: wo.confidence ?? 100, vorher, nachher } as never);
       if (nachher) { const wb = wo.bbox; unsicher.push({ s: k, l: zb.wort.length, ...(wb && wb.x1 > wb.x0 && wb.y1 > wb.y0 ? { b: { x: wb.x0 / c.width * 100, y: wb.y0 / c.height * 100, w: (wb.x1 - wb.x0) / c.width * 100, h: (wb.y1 - wb.y0) / c.height * 100 } } : {}) }); }
+    }
+    // 2.28.121 B Punkt 12: Stammdaten der Personen (Steuer-ID, Versicherungsnummer, IBAN) per Prüfziffer – automatisch nur bei eindeutigem
+    // Treffer und gleich lang (die Lage der Markierungen bleibt), immer markiert; ein fremdes Zeichen = nur markiert (Vorschlag). Nie ins Netz.
+    const st = g.__faStamm;
+    if (st && !g.__unsicherFilterAus) {
+      const sz = stammZeile(t, st);
+      for (const tr of sz.treffer) { if (!unsicher.some((u) => u.s === tr.s && u.l === tr.l)) unsicher.push({ s: tr.s, l: tr.l }); if (tr.auto) stammGemerkt(tr.alt, tr.neu); }
+      t = sz.text;
     }
     out.push({ text: t, x: b.x0 / c.width * 100, y: b.y0 / c.height * 100, w: (b.x1 - b.x0) / c.width * 100, h: (b.y1 - b.y0) / c.height * 100, ...(unsicher.length ? { unsicher } : {}) });
   }

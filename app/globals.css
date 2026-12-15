@@ -1566,8 +1566,9 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 .activity-dismiss:focus-visible { outline: 3px solid #256eaa; }
 /* Knopf in der Meldung (Klaus 04.12.2026: „Ordner neu wählen“ direkt am Fehler); am Handy unter dem Text. */
 .global-activity-row:has(.activity-knopf) { grid-template-columns: 18px minmax(0,1fr) auto auto 28px; }
+.activity-knoepfe { display: flex; flex-wrap: wrap; gap: var(--knopf-luecke, 6px); min-width: 0; }
 .activity-knopf { min-height: 34px; padding: 5px 12px; font-size: .82rem; white-space: nowrap; }
-@media (max-width: 620px) { .global-activity-row:has(.activity-knopf) { grid-template-columns: 18px minmax(0,1fr) 28px; } .global-activity-row .activity-knopf { grid-column: 2; grid-row: 2; justify-self: start; } .global-activity-row:has(.activity-knopf) .activity-copy-control { display: none; } }
+@media (max-width: 620px) { .global-activity-row:has(.activity-knopf) { grid-template-columns: 18px minmax(0,1fr) 28px; } .global-activity-row .activity-knoepfe { grid-column: 2; grid-row: 2; justify-self: start; } .global-activity-row:has(.activity-knopf) .activity-copy-control { display: none; } }
 
 /* Three intentional heading levels, rather than styling ordinary field labels. */
 .app-shell :is(h1,h2,h3,h4) { color: #174f7b; background: #edf5fc; border: 1px solid #c9dceb; border-radius: 9px; padding: 6px 10px; font-family: Arial, Helvetica, sans-serif; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
@@ -4754,3 +4755,12 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 .family-hero .ak-auf .text-link { color: var(--teal); }
 /* 2.28.121 „Roter Faden“: der Zielknopf einer roten Pille trägt denselben Text und dieselbe Farbe wie die Pille (.einr-k[data-stand="rot"]). */
 .button.knopf-roter-faden { border: 1px solid color-mix(in srgb, #b42318 50%, transparent); color: #b42318; background: color-mix(in srgb, #b42318 9%, #fff); font-weight: 700; }
+/* 2.28.121 B Punkt 10: Titel/Bereich/Person/Vorgang in EINEM schmalen Feld an der Eingangszeile (Feldmaß, umbrechend). */
+.eingang-angaben { display: flex; flex-wrap: wrap; gap: var(--knopf-luecke); align-items: center; margin: 4px 0; }
+.eingang-angaben input, .eingang-angaben select { height: var(--feld-hoehe); min-width: 0; flex: 1 1 9rem; font-size: var(--knopf-schrift); padding: 0 6px; }
+.eingang-angaben input { flex: 2 1 14rem; }
+/* 2.28.121 B Punkt 11: Schild „Name?“ an der Bibliothekszeile (Warnfarbe, Chipmaß, antippbar → Titel ändern). */
+.name-frage { height: var(--chip-hoehe); font-size: var(--chip-schrift); padding: 0 6px; border: 1px solid currentColor; cursor: pointer; white-space: nowrap; flex: none; }
+.library-zeile-titelzelle { min-width: 0; display: flex; align-items: center; gap: 5px; }
+.library-zeile-titelzelle > .library-zeile-titel { flex: 0 1 auto; min-width: 0; }
+@media (max-width: 600px) { .library-zeile-titelzelle { grid-area: t; } }

@@ -1,7 +1,8 @@
 // 2.28.121 Block A (Klaus 15.12.2026, Tablet 2.28.120: Speicher der App voll): Fehlertexte, Tresor-Pille, Grund je Datei, Sicherung wiederfinden.
 // Erfundene Beispiele. Jede Probe hat eine Gegenprobe (alter Stand / anderer Fall).
 import assert from "node:assert/strict";
-import { speicherFehler, speicherFehlerSatz, istSpeicherDruck, speicherStandText, SPEICHER_VOLL } from "../lib/speicher-fehler.ts";
+import { speicherFehler, speicherMeldung, istSpeicherDruck, speicherStandText, SPEICHER_VOLL, ORGANIZER_LEEREN, AKTE_NEU_VERSUCHEN } from "../lib/speicher-fehler.ts";
+import { activityEntry } from "../lib/ui-activity.ts";
 import { schritte } from "../lib/einrichten.ts";
 import { organizerUebernahme, organizerSchluessel } from "../lib/organizer-uebernahme.ts";
 import { juengsteEinrichtung } from "../lib/zweiter-ort.ts";
@@ -14,7 +15,19 @@ test("A2 Chromium-NotFound bei vollem Speicher → deutsch „Speicher der App v
   const e = dom("NotFoundError", "A requested file or directory could not be found at the time an operation was processed.");
   const f = speicherFehler(e);
   assert.equal(f.voll, true); assert.equal(f.text, SPEICHER_VOLL);
-  assert.match(speicherFehlerSatz(e, "Kalender holen"), /^Kalender holen: Speicher der App voll – Organizer leeren\. Grund: NotFoundError: A requested/);
+});
+test("A2 Meldung (HS3 15.12.: Technik-Text sichtbar, abgeschnitten): kurzer deutscher Satz, Knöpfe Organizer leeren + Neu versuchen, Technik nur in info", () => {
+  const e = dom("NotFoundError", "A requested file or directory could not be found at the time an operation was processed. " + "x".repeat(300));
+  const m = speicherMeldung(e, "Akte öffnen", AKTE_NEU_VERSUCHEN, "akte-lesen");
+  const z = activityEntry(m, 1);
+  assert.equal(z.text, "Akte öffnen fehlgeschlagen: Speicher der App ist voll.");
+  assert.deepEqual(z.knoepfe.map((k) => [k.text, k.ereignis]), [["Organizer leeren", ORGANIZER_LEEREN], ["Neu versuchen", AKTE_NEU_VERSUCHEN]]);
+  assert.match(z.info, /^Technischer Grund: NotFoundError: A requested file/); assert.ok(z.info.length > 200, "Technik-Text nicht nach 160 Zeichen gekappt");
+  // Gegenprobe: gewöhnlicher Fehler – kein „voll“, kein Organizer-Knopf; ohne Ereignis kein „Neu versuchen“
+  const g = activityEntry(speicherMeldung(new Error("Netzwerk weg"), "Kalender holen"), 2);
+  assert.equal(g.text, "Kalender holen fehlgeschlagen: Speicher der App gerade nicht lesbar."); assert.equal(g.knoepfe, undefined);
+  // Gegenprobe Vorsatz: ohne ohneVorsatz bleibt „Fehlgeschlagen: …“
+  assert.equal(activityEntry({ kind: "error", text: "X" }, 3).text, "Fehlgeschlagen: X");
 });
 test("A2 Quota ebenso; Gegenprobe: gewöhnlicher Fehler ist kein Speicherdruck", () => {
   assert.equal(istSpeicherDruck(dom("QuotaExceededError", "The quota has been exceeded.")), true);

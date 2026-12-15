@@ -4,6 +4,7 @@
  * „Zum Bestätigen“), Übergabe-JSON für BookLedgerPro und CSV. Keine Steuerberechnung, keine Aussage „absetzbar: ja“.
  */
 import { erkenneAbsender, erkenneBetrag, erkenneDatum } from "./sortierkern/erkennen.ts";
+import { betragBrutto } from "./betrag-brutto.ts";
 
 export type SteuerKategorieId = "lohn" | "arbeit" | "vorsorge" | "kinder" | "haus" | "gesundheit" | "spenden" | "geldanlage" | "vermietung" | "finanzamt";
 export type SteuerRichtung = "aus" | "ein" | "info";
@@ -163,7 +164,8 @@ export function steuerVorschlag(q: SteuerQuelle, situation: SteuerSituation = SI
     const lohn = text.match(/(?:lohnanteil|arbeitskosten|lohnkosten|anteil (?:arbeit|lohn)|davon arbeit)[^0-9]{0,40}(\d{1,3}(?:\.\d{3})*,\d{2})/i);
     if (lohn) betrag = cent(lohn[1]);
   }
-  if (betrag === null && text && treffer.k !== "lohn" && treffer.k !== "finanzamt") { const b = erkenneBetrag(text); if (b) betrag = cent(b.wert); }
+  // 121 B Punkt 9: Gesamtbetrag (brutto, „zu zahlen“) vor dem Kern – der nahm „Nettobetrag“ (lib/betrag-brutto.ts).
+  if (betrag === null && text && treffer.k !== "lohn" && treffer.k !== "finanzamt") { const b = betragBrutto(text); if (b) betrag = b.cent; else { const k = erkenneBetrag(text); if (k && !/netto|mwst|ust|steuer/i.test(k.grund)) betrag = cent(k.wert); } }
   const absender = q.absender || (text ? erkenneAbsender(text)?.wert : undefined) || null;
   return { kategorie: treffer.k, jahr, cent: betrag && betrag > 0 ? betrag : null, absender, grund: `${treffer.was} (Wort im ${treffer.wo})`, jahrPruefen };
 }

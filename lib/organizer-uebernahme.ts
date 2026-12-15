@@ -7,6 +7,7 @@
  */
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { KiAblage } from "./ki-sortieren-eingang";
+import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
 
 export const ORGANIZER_INDEX = "organizer-index.json";
 export const ORGANIZER_QUELLE = "Datei-Organizer";
@@ -33,6 +34,19 @@ export const ORGANIZER_ABLAGE_QUELLE = "Datei-Organizer";
 const isoTag = (v: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof v === "string" ? v : ""); return m ? `${m[1]}-${m[2]}-${m[3]}` : ""; };
 /** Erinnerung drei Tage vor der Frist um 9 Uhr, ist das schon vorbei, am Tag selbst um 9 Uhr. */
 export function erinnerungVor(frist: string, heute: string): string { const d = new Date(`${frist}T09:00:00`); const vor = new Date(d.getTime() - 3 * 86400000); return (vor.toISOString().slice(0, 10) > heute ? vor : d).toISOString(); }
+
+/** 121 B (Klaus 15.12.2026: „20261211 2342 – Brief 9 von 10“ in der Bibliothek): der Name aus dem Organizer, wenn er etwas sagt;
+ *  sonst „Art · Absender · TT.MM.JJJJ“ (z. B. „Bescheinigung · DEKRA · 02.04.2024“); nie „Brief n von m“. Fehlt alles: leer. */
+export function ablageTitel(o: { art?: string | null; absender?: string | null; datum?: string | null }): string {
+  const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(o.datum || "");
+  const abs = o.absender && o.absender !== "unbekannt" ? o.absender.trim() : "";
+  return [o.art?.trim(), abs, d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" · ");
+}
+function organizerTitel(r: Record<string, unknown>, _dateiname: string, art: string, absender: string): string {
+  const name = (plain(r.titel, 200) || plain(r.name, 255).split(/[\\/]/).pop() || "").replace(/\.[a-z0-9]{2,5}$/i, "").trim();
+  if (name && !titelSchlecht(name)) return name; // ein sprechender Dateiname ist ein Organizer-Name; nur Zeitstempel, „Brief n von m“, „Scan 12“ zählen nicht
+  return ablageTitel({ art, absender, datum: isoTag(r.datum) });
+}
 
 export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[], bereiche: readonly string[], heute: string = new Date().toISOString().slice(0, 10)): OrganizerUebernahme {
   const aus = leer();
@@ -94,7 +108,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     let fertig: KiAblage | undefined;
     if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
-      fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null,
+      fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender),
         betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: null, vorgangAnlegen: false, quelle: ORGANIZER_ABLAGE_QUELLE,
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
