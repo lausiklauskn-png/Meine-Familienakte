@@ -1,0 +1,16 @@
+{
+  "version": "2.28.120",
+  "source": "9456bdb",
+  "recordedUtc": "2026-12-15T09:45:00Z",
+  "freigabe": "Auftrag 2.28.120 der Hauptsitzung HS2 (15.12.2026, nach Klaus' Tablet-Test der 119; Klaus testet am Abend): nur Android-APK. Fassungs-PR #380, veröffentlicht von HS2 am 15.12.; Nachweis eingetragen vom FA-Hauptstrang. Kein Windows, kein Marktplatz/PWA-Tag.",
+  "inhalt": "#377 Stapel-Kern (Motor „Alles automatisch verarbeiten“, Vertragstrennung, Briefname „Art · Gegenpartei“, Absender, Datum, Textschicht, weniger unsichere Wörter), #378 Oberfläche und Android (Aktivitätszeichen, Anhalten, Später während des Lesens, Gründe gesperrter Knöpfe, Genau-Nachlesen + „bitte prüfen“, Karte „PDF mit Text“, WakeLock + Leiste), #379 Organizer-Klon (automatisch verarbeiten über den Motor), #380 Fassung. Grundlegend (Fähnchen „Neu“).",
+  "releases": [
+    { "tag": "android-v2.28.120", "run": 49504786521, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release als prerelease; Schritte „Release anlegen“, „Update-Datei bauen, unterschreiben, gegen den Schlüssel der App prüfen“ und „Auf family-projekt.de hochladen und von außen prüfen“ erfolgreich." }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.120.apk", "bytes": 123304418, "sha256": "a05d5316735d4d60900bd0f33169d24d0ca3012d4aeef6888f88b06c9c6d37fd", "quelle": "SHA256SUMS des Release = GitHub-Digest des Release-Assets; auf family-projekt.de im Lauf von außen geprüft" },
+    { "name": "Familienakte-Einzeldatei-2.28.120.html", "bytes": 6428219, "sha256": "3c5bd179b9664fbb1d09df5148750954ec4f43bb3e4117ed92f974e0785eed4c", "quelle": "SHA256SUMS des Release = GitHub-Digest des Release-Assets" }
+  ],
+  "ci": "#380 auf f3abd4f: pruefung, android, windows, webview, Produktproben 31 und 35 grün; main 9456bdb: android, windows, bauen, release, veroeffentlichen grün (pruefung beim Eintragen noch nicht fertig).",
+  "geraet": "am Gerät noch nicht geprüft (Klaus testet am Abend); die Downloads selbst wurden in dieser Sitzung nicht heruntergeladen, die Prüfsummen stammen aus SHA256SUMS und den GitHub-Digests"
+}
