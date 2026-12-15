@@ -249,6 +249,10 @@ export function kleingedrucktAnwenden<S extends string>(schnitte: Map<number, S>
 export type Merkmale = {
   seiteVon?: { x: number; n: number }; seiteNr?: number; anrede: boolean; gruss: boolean; anschrift: boolean;
   datumOben: boolean; betreff: boolean; kopf: string[];
+  /** 2.28.120: Vertragskopf oben („Darlehensvertrag“, „Versicherungsschein“, „Kontoeröffnung“ …), seine Nummer und sein Datum (TT.MM.JJ) */
+  vertrag?: string; vertragNr?: string; datum?: string;
+  /** Seite mit Kleingedrucktem/Bedingungen (AGB, Widerruf, Kündigungsrecht, Anlage, Paragraphen) – kein Schnitt bei Anrede/Gruß */
+  klein?: boolean;
 };
 export type SchnittArt = "sicher" | "vorschlag";
 export type Vorschlag = {
@@ -269,6 +273,13 @@ const GRUSS = /(Mit freundlichen Gr|Freundliche Gr|Hochachtungsvoll|Viele Gr|Bes
 const PLZ_ORT = /\b\d{5}\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß.-]{2,}/;
 const DATUM = /\b(\d{1,2}\.\s?\d{1,2}\.\s?(19|20)?\d{2}|\d{1,2}\.\s?(Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+(19|20)\d{2})\b/i;
 const BETREFF = /^(Betreff|Betr\.|Ihr Zeichen|Unser Zeichen|Ihre Nachricht|Kundennummer|Kunden-Nr|Rechnungsnummer|Rechnung Nr|Aktenzeichen|Az\.|Vertragsnummer|Versicherungsnummer|Mitgliedsnummer|Steuernummer)\b/i;
+// 2.28.120 Vertragstrennung (Klaus' Tablet-Test der 119): ein Vertrag beginnt mit seinem Kopf; AGB, Bedingungen, Widerruf, Anlagen gehören
+// dazu bis zum nächsten Vertragskopf. Neuer Vertrag desselben Absenders: neuer Kopf mit anderem Datum oder anderer Vertragsnummer.
+const VERTRAG_KOPF = /^(?:[A-ZÄÖÜ][\wäöüß-]*\s){0,2}?((?:[A-ZÄÖÜ][a-zäöüß]+)?(?:vertrag|versicherungsvertrag)|Versicherungsschein|Versicherungspolice|Police|Kontoeröffnung(?:santrag)?|Eröffnungsantrag|Antrag auf (?:Konto|Depot)?eröffnung|Depoteröffnung|Kreditkartenvertrag)\b(?!s?nummer|s?-?nr|spartner|sbeginn|sende|slaufzeit)/i;
+const VERTRAG_NR = /\b(?:vertrags|konto|versicherungs(?:schein)?|darlehens|kredit|police)[-\s]*(?:nummer|nr\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9/.-]{2,24})/i;
+const KLEIN_KOPF = /^(?:(?:allgemeine|besondere|zusätzliche|sonder)\s+)?(?:geschäfts|vertrags|versicherungs|kredit|konto|darlehens)?bedingungen\b|^widerruf|^kündigung(?:srecht|sfristen)\b|^anlage\b|^anhang\b|^preis-?\s*und\s*leistungsverzeichnis|^datenschutzhinweis|^informationen? (?:zum|über) (?:den )?datenschutz|^merkblatt|^produktinformationsblatt|^europäische standardinformation/i;
+const PARAGRAPH = /^(§\s*\d+|\d+(\.\d+)+\s|\(\d+\)\s|nr\.\s*\d+\s)/i;
+const kurzDatum = (t: string) => { const m = t.match(/\b(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(?:19|20)?(\d{2})\b/); return m ? `${Number(m[1])}.${Number(m[2])}.${m[3]}` : undefined; };
 const kopfWorte = (zeilen: Zeile[]) => [...new Set(zeilen.filter((z) => z.y < 14).flatMap((z) => z.text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9äöüß]+/)).filter((w) => w.length >= 4 && !/^\d+$/.test(w)))];
 
 export function seiteMerkmale(zeilen: Zeile[]): Merkmale {
@@ -283,7 +294,13 @@ export function seiteMerkmale(zeilen: Zeile[]): Merkmale {
     if (z.y >= 8 && z.y <= 45 && PLZ_ORT.test(t)) m.anschrift = true;
     if (z.y < 45 && DATUM.test(t)) m.datumOben = true;
     if (z.y < 60 && BETREFF.test(t)) m.betreff = true;
+    if (z.y < 35 && !m.vertrag && t.split(/\s+/).length <= 8) { const v = t.match(VERTRAG_KOPF); if (v) m.vertrag = v[1]; }
+    if (z.y < 50 && !m.vertragNr) { const n = t.match(VERTRAG_NR); if (n) m.vertragNr = n[1].replace(/[.-]+$/, ""); }
+    if (z.y < 45 && !m.datum && DATUM.test(t)) m.datum = kurzDatum(t);
   }
+  const text = zeilen.map((z) => z.text).join(" ");
+  const fach = KLEIN.reduce((n, [, re]) => n + new Set((text.match(re) || []).map((w) => w.toLowerCase())).size, 0);
+  m.klein = fach >= 2 || zeilen.some((z) => KLEIN_KOPF.test(z.text.trim())) || zeilen.filter((z) => PARAGRAPH.test(z.text.trim())).length >= 3;
   return m;
 }
 
@@ -291,9 +308,22 @@ export function seiteMerkmale(zeilen: Zeile[]): Merkmale {
 export const SCHNITT_AB = 4;
 
 /** Punkte für „vor Seite i beginnt ein neuer Brief“ samt Gründen. */
-export function schnittPunkte(vorher: Merkmale | null, jetzt: Merkmale, briefAnfang: Merkmale | null): { punkte: number; gruende: string[] } {
+export function schnittPunkte(vorher: Merkmale | null, jetzt: Merkmale, briefAnfang: Merkmale | null, vertrag: Merkmale | null = null): { punkte: number; gruende: string[] } {
   let p = 0; const g: string[] = [];
   const add = (n: number, grund: string) => { p += n; g.push(`${n > 0 ? "+" : ""}${n} ${grund}`); };
+  if (vertrag) {
+    // ein Vertrag läuft: neuer Kopf mit anderer Nummer oder anderem Datum = neuer Vertrag; Kleingedrucktes gehört immer dazu
+    if (jetzt.vertrag) {
+      const nrBeide = !!(jetzt.vertragNr && vertrag.vertragNr);
+      if (nrBeide && jetzt.vertragNr !== vertrag.vertragNr) { add(SCHNITT_AB + 2, "neuer Vertragskopf (andere Nummer)"); return { punkte: p, gruende: g }; }
+      if (nrBeide) { add(-SCHNITT_AB - 4, "Kopf desselben Vertrags (gleiche Nummer)"); return { punkte: p, gruende: g }; }
+      if (jetzt.datum && vertrag.datum && jetzt.datum !== vertrag.datum) { add(SCHNITT_AB + 2, "neuer Vertragskopf (anderes Datum)"); return { punkte: p, gruende: g }; }
+      if (jetzt.anschrift || jetzt.anrede || jetzt.vertrag.toLowerCase() !== (vertrag.vertrag || "").toLowerCase()) { add(SCHNITT_AB + 1, "neuer Vertragskopf"); return { punkte: p, gruende: g }; }
+      add(-SCHNITT_AB - 4, "Kopf desselben Vertrags"); return { punkte: p, gruende: g };
+    }
+    if (jetzt.klein) { add(-SCHNITT_AB - 4, "Bedingungen/Kleingedrucktes gehören zum Vertrag"); return { punkte: p, gruende: g }; }
+    add(-2, "Vertrag läuft");
+  } else if (jetzt.vertrag) add(4, "Vertragskopf");
   if (jetzt.seiteVon) { if (jetzt.seiteVon.x === 1) add(6, "Seite 1 von n"); else add(-8, `Seite ${jetzt.seiteVon.x} von ${jetzt.seiteVon.n}`); }
   else if (jetzt.seiteNr !== undefined) { if (jetzt.seiteNr === 1) add(2, "Seite 1"); else add(-4, `Seite ${jetzt.seiteNr}`); }
   if (vorher?.seiteVon && vorher.seiteVon.x < vorher.seiteVon.n) add(-6, "Vorseite: es folgen weitere Seiten");
@@ -332,10 +362,11 @@ export function schnitteVorschlagen(seiten: Seite[]): Vorschlag {
   const merk = seiten.map((s) => s.zeilen && !s.leer ? seiteMerkmale(s.zeilen) : null);
   let anfang: Merkmale | null = merk[0];
   let letzte: Merkmale | null = merk[0];
+  let vertrag: Merkmale | null = merk[0]?.vertrag ? merk[0] : null;
   for (let i = 1; i < n; i++) {
     const m = merk[i]; if (!m) continue; // leere oder ungelesene Seite: gehört zum laufenden Brief
-    const { punkte, gruende: g } = schnittPunkte(letzte, m, anfang);
-    if (punkte >= SCHNITT_AB) { schnitte.set(i, "vorschlag"); gruende.set(i, g); anfang = m; }
+    const { punkte, gruende: g } = schnittPunkte(letzte, m, anfang, vertrag);
+    if (punkte >= SCHNITT_AB) { schnitte.set(i, "vorschlag"); gruende.set(i, g); anfang = m; vertrag = m.vertrag ? m : null; }
     letzte = m;
   }
   return { schnitte, weg, gruende, mitTrennblatt: false };

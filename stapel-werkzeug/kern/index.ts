@@ -10,12 +10,14 @@
  * Erkennung (Trennblatt-QR, leere Seite, Briefanfang) in ./erkennung.ts, ganz ohne Importe.
  */
 import { dunkelAnteil, istTrennblattText, leerSeite, schnitteVorschlagen, seitenAbdruck, teileAusSchnitten, trennblattImBild, wegVorschlagen, type Vorschlag, type WegGrund, type Zeile } from "./erkennung.ts";
+import { textschichtTaugt, textschichtUnsicher, unsicherVerdichten } from "./unsicher.ts";
 
 export * from "./erkennung.ts";
 export * from "./lesbar.ts";
 export * from "./stand.ts";
 export * from "./unsicher.ts";
 export * from "./zusammen.ts";
+export * from "./benennen.ts";
 
 // ---------- Werkzeuge, die der Aufrufer mitgibt ----------
 type PdfSeite = {
@@ -49,9 +51,13 @@ export type StapelWerkzeuge = {
   vorher?: Array<StapelSeite | undefined>;
   /** Jede fertige Seite (zum Merken für das Fortsetzen). */
   seiteFertig?: (i: number, seite: StapelSeite) => void | Promise<void>;
+  /** 2.28.120: vorhandene Textschicht nutzen, wenn sie taugt (Vorgabe true); false = „Immer selbst lesen“ (jede Seite mit Texterkennung). */
+  textNutzen?: boolean;
 };
 
 export type StapelSeite = { bild: string; trennblatt: boolean; leer: boolean; zeilen: Zeile[] | null; qr: number; /** Zeilen aus der Texterkennung (nicht aus der Textebene) */ ocr?: boolean;
+  /** 2.28.120: Zeilen aus der vorhandenen Textschicht übernommen (geprüft: taugt) */ textschicht?: boolean;
+  /** 2.28.120: schlecht gelesen – so viele Wörter waren unsicher; markiert bleiben nur wichtige Angaben (Hinweis: neu lesen mit „Genau“) */ schlecht?: number;
   /** dunkle Punkte 0 … 1 und Abdruck (Weglass-Vorschläge „fast leer“, „doppelt eingezogen“) */ dunkel?: number; abdruck?: string };
 export type Schnitt = { /** Schnitt vor dieser Seite (0-basiert) */ vorSeite: number; /** = vorSeite − 1: der Brief davor endet nach dieser Seite */ nachSeite: number; sicher: boolean; grund: string[] };
 export type StapelAnalyse = { seiten: StapelSeite[]; schnitte: Schnitt[];
@@ -125,12 +131,18 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
       const seite: StapelSeite = { bild: bildchen(c, neu), trennblatt: qr.gefunden, leer: leerSeite(g, c.width, c.height), zeilen: null, qr: qr.treffer, dunkel: dunkelAnteil(g, c.width, c.height), abdruck: seitenAbdruck(g, c.width, c.height) };
       c.width = c.height = 0;
       const text = await textZeilen(s).catch(() => [] as Zeile[]);
-      if (text.map((z) => z.text).join(" ").length > 40) seite.zeilen = text;
-      else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
+      // 2.28.120: eine vorhandene Textschicht (z. B. „durchsuchbare PDF“ des Scanners) nur übernehmen, wenn sie aus echten Wörtern besteht;
+      // Müll oder leer → nur diese Seite selbst lesen. Unsicheres der Textschicht über das Wörterbuch.
+      if (w.textNutzen !== false && textschichtTaugt(text.map((z) => z.text).join(" ")).taugt) {
+        seite.zeilen = text.map((z) => { const u = textschichtUnsicher(z.text); return u.length ? { ...z, unsicher: u } : z; }); seite.textschicht = true;
+      } else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
         if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
         // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
         const gross = await zeichnen(s, OCR_BREITE, neu);
-        try { seite.zeilen = await w.ocr(gross); seite.ocr = true; ocr = true; } catch { seite.zeilen = text.length ? text : null; }
+        try {
+          const v = unsicherVerdichten(await w.ocr(gross)); seite.zeilen = v.zeilen; seite.ocr = true; ocr = true;
+          if (v.schlecht) seite.schlecht = v.schlecht;
+        } catch { seite.zeilen = text.length ? text : null; }
         gross.width = gross.height = 0;
         if (seite.zeilen && istTrennblattText(seite.zeilen.map((z) => z.text).join(" "), w.trennblattWorte)) seite.trennblatt = true;
       } else if (text.length) seite.zeilen = text;
@@ -166,4 +178,6 @@ export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pd
 }
 
 export type Termin = { datum: string; titel: string; zitat: string; stand: "erkannt" | "bestaetigt" };
-export type TeilVorschlag = { datum: string | null; absender: string; titel: string; bereich: string; art: string; termine: Termin[] };
+export type TeilVorschlag = { datum: string | null; absender: string; titel: string; bereich: string; art: string; termine: Termin[];
+  /** 2.28.120: Name sicher („Art · Gegenpartei“)? false = „Mit KI benennen“ anbieten. Zusatz bei Verträgen: Nummer, Laufzeit, Kündigungsfrist. */
+  nameSicher?: boolean; zusatz?: { nummer?: string; laufzeit?: string; kuendigungsfrist?: string } };

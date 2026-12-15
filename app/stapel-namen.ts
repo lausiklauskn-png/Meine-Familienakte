@@ -30,3 +30,10 @@ export function stapelLernenSchreiben(z: Record<string, number>) { try { localSt
 const LERNPAARE = "familienakte-stapel-lernpaare-v1";
 export function stapelLernpaareLesen(): Array<{ alt: string; neu: string; n: number }> { try { const l = JSON.parse(localStorage.getItem(LERNPAARE) || "[]"); return Array.isArray(l) ? l.filter((p) => p && typeof p.alt === "string" && typeof p.neu === "string") : []; } catch { return []; } }
 export function stapelLernpaareSchreiben(l: Array<{ alt: string; neu: string; n: number }>) { try { localStorage.setItem(LERNPAARE, JSON.stringify(l)); } catch { /* nur in dieser Sitzung */ } }
+/** 2.28.120: als richtig bestätigte Wörter (unsichere Wörter mit ✓ oder „Alle als richtig“) – nur auf diesem Gerät, höchstens 3000. */
+const WOERTER = "familienakte-stapel-woerter-v1";
+export function stapelWoerterLesen(): string[] { try { const l = JSON.parse(localStorage.getItem(WOERTER) || "[]"); return Array.isArray(l) ? l.filter((w) => typeof w === "string") : []; } catch { return []; } }
+export function stapelWoerterMerken(neu: string[]) { try { const l = [...new Set([...stapelWoerterLesen(), ...neu])].slice(-3000); localStorage.setItem(WOERTER, JSON.stringify(l)); } catch { /* nur in dieser Sitzung */ } }
+/** 2.28.120: „Vorhandenen Text nutzen“ (Vorgabe an) / „Immer selbst lesen“ – je Gerät. */
+export const STAPEL_TEXT_NUTZEN = "familienakte-stapel-text-nutzen-v1";
+export function stapelTextNutzen(): boolean { try { return localStorage.getItem(STAPEL_TEXT_NUTZEN) !== "nein"; } catch { return true; } }

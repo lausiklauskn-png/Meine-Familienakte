@@ -47,8 +47,40 @@ export const GRUNDWOERTER: ReadonlySet<string> = new Set(GRUND.split(/\s+/).filt
 /** Wort für den Vergleich: klein, Satzzeichen am Rand weg. */
 export const wortKern = (w: string) => w.toLocaleLowerCase("de").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 
-/** Wichtige Angabe: bleibt markiert, wenn die Erkennung unsicher ist. */
-export function wichtigesWort(w: string): boolean { return /\p{N}/u.test(w) || /[€@/§%]/.test(w) || /^\p{Lu}{1,3}-?\p{Lu}{0,2}$/u.test(w.trim()); }
+/** Wichtige Angabe: bleibt markiert, wenn die Erkennung unsicher ist. Satzzeichen am Rand zählen nicht (2.28.120: „Kunden/“, „(GmbH)“). */
+export function wichtigesWort(w: string): boolean { const t = w.trim().replace(/^[^\p{L}\p{N}€@§%]+|[^\p{L}\p{N}€@§%]+$/gu, ""); return /\p{N}/u.test(t) || /[€@§%]/.test(t) || /^\p{Lu}{1,3}-?\p{Lu}{0,2}$/u.test(t); }
+
+// ---------- Wörterbuch des Lesens (2.28.120, Klaus' Tablet-Test der 119: 188 bzw. 697 unsichere Wörter je Stapel) ----------
+// Sicher erkannte Wörter ALLER Seiten (über den Stapel hinweg, nicht nur dieselbe Seite) und vom Nutzer als richtig bestätigte Wörter.
+// Die App füllt die bestätigten beim Start aus ihrem Speicher (woerterbuchErgaenzen); nur auf dem Gerät, ohne Namen der Herkunft.
+const LAUF = new Set<string>();
+export const WOERTERBUCH_MAX = 20000;
+/** Wörter ins Wörterbuch des Lesens (ab 3 Buchstaben, ohne Ziffern). */
+export function woerterbuchErgaenzen(woerter: Iterable<string>): void {
+  for (const w of woerter) {
+    const k = wortKern(String(w)); if (k.length < 3 || /\p{N}/u.test(k)) continue;
+    if (LAUF.has(k)) continue;
+    if (LAUF.size >= WOERTERBUCH_MAX) { const alt = LAUF.values().next().value; if (alt !== undefined) LAUF.delete(alt); }
+    LAUF.add(k);
+  }
+}
+export const woerterbuchLeeren = () => LAUF.clear();
+export const woerterbuchGroesse = () => LAUF.size;
+/** Zusammengesetztes Wort aus bekannten Teilen (je ≥ 4 Buchstaben, Fugen-s erlaubt): „Beitragsrechnung“, „Kundenservice“. */
+function zusammengesetzt(k: string, bekannt: ReadonlySet<string>, tiefe = 0): boolean {
+  if (k.length < 8 || tiefe > 1) return false;
+  const hat = (t: string) => GRUNDWOERTER.has(t) || bekannt.has(t) || LAUF.has(t);
+  for (let i = 4; i <= k.length - 4; i++) {
+    const links = k.slice(0, i), rechts = k.slice(i);
+    if (!hat(links) && !(links.endsWith("s") && hat(links.slice(0, -1)))) continue;
+    if (hat(rechts) || zusammengesetzt(rechts, bekannt, tiefe + 1)) return true;
+  }
+  return false;
+}
+/** Bekanntes Wort: Grundliste, Seiten-Wörterbuch, Wörterbuch des Lesens oder aus bekannten Teilen zusammengesetzt. */
+export function bekanntesWort(k: string, bekannt: ReadonlySet<string> = new Set()): boolean {
+  return k.length >= 2 && (GRUNDWOERTER.has(k) || bekannt.has(k) || LAUF.has(k) || zusammengesetzt(k, bekannt));
+}
 
 /**
  * Je Wort einer Seite: unsicher markieren? `sicherheit` 0–100, `grenze` wie der Lesekern (z. B. 63). `seite` = alle Wörter der Seite
@@ -59,8 +91,10 @@ export function unsicherMarkieren(wort: string, sicherheit: number, grenze: numb
   if (wichtigesWort(wort)) return sicherheit < Math.max(grenze, WICHTIG_AB);
   if (sicherheit >= grenze) return false;
   const k = wortKern(wort);
+  // 2.28.120: ein einzelner Buchstabe (Strich, Punkt, Rauschen als „i“, „l“, „|“) ist kein Wort, das man prüfen müsste
+  if (k.length < 2) return false;
   // bekanntes Wort: ab 4 Buchstaben nie (die Erkennung trifft so ein Wort kaum zufällig), kürzere ab mittlerer Sicherheit
-  if (k.length >= 2 && (GRUNDWOERTER.has(k) || bekannt.has(k)) && (k.length >= 4 || sicherheit >= grenze - MITTEL_ABSTAND)) return false;
+  if (bekanntesWort(k, bekannt) && (k.length >= 4 || sicherheit >= grenze - MITTEL_ABSTAND)) return false;
   return true;
 }
 
@@ -68,7 +102,50 @@ export function unsicherMarkieren(wort: string, sicherheit: number, grenze: numb
 export function seitenWoerter(woerter: Array<{ text?: string; confidence?: number }>): Set<string> {
   const s = new Set<string>();
   for (const w of woerter) { const k = wortKern(String(w.text || "")); if (k.length >= 3 && !/\p{N}/u.test(k) && (w.confidence ?? 0) >= BEKANNT_AB) s.add(k); }
+  woerterbuchErgaenzen(s); // 2.28.120: auch für die folgenden Seiten des Stapels
   return s;
+}
+
+// ---------- Schlecht gelesene Seite (2.28.120) ----------
+/** Ab so vielen unsicheren Wörtern (und diesem Anteil) gilt eine Seite als schlecht gelesen. */
+export const SCHLECHT_AB = 15, SCHLECHT_ANTEIL = 0.12;
+/** Eine schlecht gelesene Seite (z. B. 50 von 170 Wörtern unsicher) hat nicht 50 Stellen zum Prüfen, sondern ein Problem: sie sollte neu
+ *  gelesen werden („Genau“ oder „Text mit KI prüfen“). Dann bleiben nur wichtige Angaben markiert (Ziffern, Beträge, Daten, Zeichen);
+ *  `schlecht` = Zahl der vorher unsicheren Wörter (für den Hinweis an der Seite). Gute Seiten bleiben unverändert. */
+export function unsicherVerdichten<Z extends { text: string; unsicher?: Array<{ s: number; l: number; b?: unknown }> }>(zeilen: Z[]): { zeilen: Z[]; schlecht: number } {
+  const unsicher = zeilen.reduce((n, z) => n + (z.unsicher?.length || 0), 0);
+  const woerter = zeilen.reduce((n, z) => n + z.text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length, 0);
+  if (unsicher < SCHLECHT_AB || unsicher / Math.max(1, woerter) < SCHLECHT_ANTEIL) return { zeilen, schlecht: 0 };
+  return {
+    schlecht: unsicher,
+    zeilen: zeilen.map((z) => { if (!z.unsicher?.length) return z; const u = z.unsicher.filter((x) => wichtigesWort(z.text.slice(x.s, x.s + x.l))); return { ...z, unsicher: u.length ? u : undefined }; }),
+  };
+}
+
+// ---------- Vorhandene Textschicht (2.28.120: Epson „durchsuchbare PDF“) ----------
+/** Taugt die Textschicht einer Seite? Anteil echter Wörter (Grundliste/Wörterbuch) und Buchstaben. Gut → übernehmen, kein eigenes
+ *  Lesen; schlecht oder leer → die App liest nur diese Seite selbst. `anteil` = Anteil bekannter Wörter. */
+export function textschichtTaugt(text: string): { taugt: boolean; anteil: number; woerter: number } {
+  const roh = text.replace(/\s+/g, " ").trim();
+  const zeichen = roh.replace(/\s/g, ""); if (zeichen.length < 40) return { taugt: false, anteil: 0, woerter: 0 };
+  const buchst = (zeichen.match(/[\p{L}\p{N}]/gu) || []).length / zeichen.length;
+  const w = roh.split(" ").map(wortKern).filter((k) => k.length >= 2 && /\p{L}/u.test(k));
+  if (w.length < 6) return { taugt: false, anteil: 0, woerter: w.length };
+  const echt = w.filter((k) => bekanntesWort(k) || (k.length >= 4 && /^[a-zäöüß-]+$/.test(k) && /[aeiouäöüy]/.test(k) && !/[bcdfghjklmnpqrstvwxz]{5}/.test(k))).length / w.length;
+  const bekannt = w.filter((k) => bekanntesWort(k)).length / w.length;
+  return { taugt: buchst >= 0.7 && bekannt >= 0.08 && echt >= 0.55, anteil: bekannt, woerter: w.length };
+}
+/** Unsichere Wörter einer übernommenen Textschicht – über das Wörterbuch: nur Wörter, die nicht wie ein Wort aussehen
+ *  (Ziffern und Buchstaben gemischt wie „Rechn1ung“, verwechselte Zeichen, fünf Mitlaute hintereinander). Lage = Stelle im Zeilentext. */
+export function textschichtUnsicher(text: string): Array<{ s: number; l: number }> {
+  const aus: Array<{ s: number; l: number }> = [];
+  for (const m of text.matchAll(/\S+/g)) {
+    const w = m[0], k = wortKern(w); if (k.length < 3 || bekanntesWort(k)) continue;
+    const zb = zeichenBerichtigen(w);
+    const gemischt = /\p{L}/u.test(k) && /\p{N}/u.test(k) && !/^\d+[a-z]?$/i.test(k) && !/^[a-z]{1,3}\d/i.test(k) && !/^\d+(er|te|ten|st|nd)$/i.test(k);
+    if (zb.geaendert || zb.zweifel || gemischt || /[bcdfghjklmnpqrstvwxz]{5}/i.test(k) || /\p{Ll}\p{Lu}\p{Ll}/u.test(w)) aus.push({ s: m.index || 0, l: w.length });
+  }
+  return aus;
 }
 
 // ---------- Verwechselte Zeichen (Klaus 10.12.2026: „O und 0, 1 und T werden oft verwechselt, B und 3 bei schlechten Scans“) ----------

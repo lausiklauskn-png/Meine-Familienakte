@@ -157,11 +157,17 @@ try {
     ]);
     await page.waitForFunction(() => [...document.querySelectorAll(".intake-queue-item")].filter((e) => /Reihenfolge/.test(e.textContent) && e.querySelector("button.primary")?.disabled === false).length === 2);
     const namen = () => page.locator(".intake-queue-item .queue-zeile-titel").allTextContents();
-    const vorher = await namen();
+    // Reihenfolge an den Kennungen der Eingänge (Titel anderer Eingänge können sich nach dem Neuladen noch ändern, z. B. wenn ihre Analyse
+    // fertig wird – die Reihenfolge nicht). Nach dem Neuladen erst die ganze Liste abwarten, dann vergleichen (CI 15.12.: verglich zu früh).
+    const kennungen = () => page.$$eval(".intake-queue-item", (l) => l.map((e) => e.id));
+    const vorher = await namen(), vorherIds = await kennungen();
     assert.match(vorher[0], /Alpha/); assert.match(vorher[1], /Beta/);
     await eingang();
     await page.locator(".intake-queue-item", { hasText: "Reihenfolge" }).first().waitFor();
-    assert.deepEqual(await namen(), vorher);
+    await page.waitForFunction((n) => document.querySelectorAll(".intake-queue-item").length === n, vorherIds.length, { timeout: 30000 }).catch(() => undefined);
+    const nachher = await namen(), nachherIds = await kennungen();
+    assert.deepEqual(nachherIds, vorherIds, `Reihenfolge nach Neuladen: ${JSON.stringify(nachher)} statt ${JSON.stringify(vorher)}`);
+    assert.match(nachher[0], /Alpha/); assert.match(nachher[1], /Beta/);
   });
   await probe("Keine unbehandelten Seitenfehler", () => assert.deepEqual(fehler, []));
 } finally { await context?.close(); await app.stop(); if (!fehlgeschlagen) rmSync(profil, { recursive: true, force: true }); }
