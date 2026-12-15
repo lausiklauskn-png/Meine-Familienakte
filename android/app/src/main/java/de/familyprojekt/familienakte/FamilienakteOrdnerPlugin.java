@@ -208,6 +208,19 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             return new JSObject().put("ok", true).put("entfernt", n);
         });
     }
+    /** 2.28.121 (DO-Sitzung über HS3): Arbeitsdateien des Datei-Organizers entfernen, nachdem er sie an die Akte übergeben hat. Nur
+     *  „_Organizer-Arbeit/<name>“ direkt im gewählten Ordner (ein Name, kein Pfad, kein „..“); eine Datei oder ein Ordner (von innen
+     *  nach außen). Alles andere: FA_NICHT_ERLAUBT. Nicht da: ok mit entfernt 0. */
+    @PluginMethod public void arbeitEntfernen(PluginCall call) {
+        arbeit(call, () -> {
+            Ablage a = ablage(call); String p = call.getString("pfad", "");
+            if (!ARBEIT_NAME.matcher(p).matches()) throw new IOException("FA_NICHT_ERLAUBT");
+            if (!a.gibtEs(p)) return new JSObject().put("ok", true).put("entfernt", 0);
+            int n = baumLoeschen(a, p, 0);
+            return new JSObject().put("ok", true).put("entfernt", n);
+        });
+    }
+    static final java.util.regex.Pattern ARBEIT_NAME = java.util.regex.Pattern.compile("_Organizer-Arbeit/(?!\\.{1,2}$)[^/\\\\:*?\"<>|\\x00-\\x1f]{1,200}");
     static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner (07.12.2026: auch „Private-Akte-Backup/“ der Privaten Akte)
     static final String MARKE = "Zweiter_Ort.json";
     private static int baumLoeschen(Ablage a, String pfad, int tiefe) throws IOException {

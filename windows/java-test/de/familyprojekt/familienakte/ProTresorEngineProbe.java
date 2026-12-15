@@ -223,6 +223,15 @@ public final class ProTresorEngineProbe {
             fehler("FA_TRESOR_AKTION_UNGUELTIG", () -> ruf(e, "aktion", "dateiLoeschen", "token", token, "pfad", "fremd.txt"));
             ruf(e, "aktion", "eigeneDateiEntfernen", "token", token, "pfad", "Familienakte_Vollsicherung/Dateien/erfunden.bin");
             pruefe(!Files.exists(datei), "eigene Datei nicht entfernt");
+            // 2.28.121: Arbeitsdateien des Organizers – nur „_Organizer-Arbeit/<name>“ (Datei oder Ordner); alles andere abgewiesen
+            Path arbeit = dialog.sicherung.resolve("_Organizer-Arbeit"); Files.createDirectories(arbeit.resolve("Stapel 1"));
+            Files.writeString(arbeit.resolve("Brief 3.pdf"), "erfunden"); Files.writeString(arbeit.resolve("Stapel 1/Seite 1.png"), "erfunden");
+            pruefe(Integer.valueOf(1).equals(ruf(e, "aktion", "arbeitEntfernen", "token", token, "pfad", "_Organizer-Arbeit/Brief 3.pdf").get("entfernt")) && !Files.exists(arbeit.resolve("Brief 3.pdf")), "Arbeitsdatei nicht entfernt");
+            pruefe(Integer.valueOf(2).equals(ruf(e, "aktion", "arbeitEntfernen", "token", token, "pfad", "_Organizer-Arbeit/Stapel 1").get("entfernt")) && !Files.exists(arbeit.resolve("Stapel 1")), "Arbeitsordner nicht entfernt");
+            pruefe(Integer.valueOf(0).equals(ruf(e, "aktion", "arbeitEntfernen", "token", token, "pfad", "_Organizer-Arbeit/gibt-es-nicht.pdf").get("entfernt")), "nicht da = ok mit 0");
+            for (String fremd : new String[] { "fremd.txt", "_Organizer-Arbeit", "_Organizer-Arbeit/..", "_Organizer-Arbeit/../fremd.txt", "_Organizer-Arbeit/a/b", "Andere/_Organizer-Arbeit/x", "_Organizer-Arbeit\\x" })
+                fehler("FA_NICHT_ERLAUBT", () -> ruf(e, "aktion", "arbeitEntfernen", "token", token, "pfad", fremd));
+            pruefe(Files.exists(dialog.sicherung.resolve("fremd.txt")) && Files.isDirectory(arbeit), "Gegenprobe: Fremdes und der Arbeitsordner selbst bleiben");
             // Ausgabe über 20 MB stückweise, Abbruch verändert nichts
             dialog.ausgabe = null;
             String aus = (String) ruf(e, "aktion", "ausgabeBeginn", "name", "Gross.pdf").get("id");
@@ -235,6 +244,6 @@ public final class ProTresorEngineProbe {
             ruf(e, "aktion", "ausgabeVerwerfen", "id", aus);
             fehler("FA_STUECK_UNGUELTIG", () -> ruf(e, "aktion", "ausgabeSpeichern", "id", aus));
         }
-        System.out.println("Windows-Ordner: frei gewählter Sicherungsordner, Pfadschutz, Stücke, Lesen, Ausgabe 21 MB grün");
+        System.out.println("Windows-Ordner: frei gewählter Sicherungsordner, Pfadschutz, Stücke, Lesen, Organizer-Arbeit entfernen, Ausgabe 21 MB grün");
     }
 }
