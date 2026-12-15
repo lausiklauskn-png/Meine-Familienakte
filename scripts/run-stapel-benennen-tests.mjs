@@ -154,6 +154,29 @@ Kto. 12345 BLZ 200 300 40`;
   gruen("Textschicht im Lesen: gute Seite ohne Texterkennung, Müll und leer → Texterkennung nur dort (2 von 3); „Immer selbst lesen“ → 3 von 3; Gegenprobe alter Stand nahm Müll");
 }
 
+{
+  // HS2 15.12.: schlecht gelesene Seite im automatischen Lauf EINMAL mit „Genau“ nachlesen; bleibt sie schlecht → Brief „bitte prüfen“
+  const ix = await import("../stapel-werkzeug/kern/index.ts");
+  const leinwand = () => ({ width: 0, height: 0, getContext: () => ({ fillRect() {}, drawImage() {}, getImageData: (_x, _y, w, h) => { const d = new Uint8ClampedArray(w * h * 4).fill(255); for (let i = 0; i < d.length; i += 4 * 9) d[i] = d[i + 1] = d[i + 2] = 20; return { data: d }; } }), toDataURL: () => "data:image/jpeg;base64," });
+  const pdfjs = { getDocument: () => ({ promise: Promise.resolve({ numPages: 2, destroy: async () => {}, getPage: async () => ({ getViewport: ({ scale }) => ({ width: 600 * scale, height: 848 * scale }), render: () => ({ promise: Promise.resolve() }), getTextContent: async () => ({ items: [] }) }) }) }) };
+  const zeile = (t, w) => ({ text: t, y: 10, x: 5, w: 80, h: 2, unsicher: w.map((x) => ({ s: t.indexOf(x), l: x.length })) });
+  const schlecht = () => Array.from({ length: 8 }, (_, i) => zeile(`Wrot Kxabe Pluem ${10 + i},50 Euro`, ["Wrot", "Kxabe", "Pluem"]));
+  const gut = () => [zeile("Sehr geehrte Frau Beispiel, anbei die Abrechnung.", [])];
+  let nach = 0;
+  const mit = await ix.stapelAnalysieren(new Uint8Array(4), { pdfjs, leinwand, ocr: async () => schlecht(), nachlesen: async () => { nach++; return gut(); } });
+  assert.equal(nach, 2, "jede schlechte Seite genau einmal nachgelesen");
+  assert.ok(mit.seiten.every((x) => x.nachgelesen && !x.schlecht), JSON.stringify(mit.seiten.map((x) => [x.nachgelesen, x.schlecht])));
+  const ohne = await ix.stapelAnalysieren(new Uint8Array(4), { pdfjs, leinwand, ocr: async () => schlecht() });
+  assert.ok(ohne.seiten.every((x) => x.schlecht === 24 && !x.nachgelesen), "Gegenprobe ohne Nachlesen: schlecht");
+  const bleibt = await ix.stapelAnalysieren(new Uint8Array(4), { pdfjs, leinwand, ocr: async () => schlecht(), nachlesen: async () => schlecht() });
+  assert.ok(bleibt.seiten.every((x) => x.schlecht && x.nachgelesen), "auch mit „Genau“ schlecht → bleibt schlecht");
+  assert.deepEqual(ix.teilPruefen(bleibt, [0, 1]), ["Seite 1 schlecht gelesen", "Seite 2 schlecht gelesen"]);
+  assert.deepEqual(ix.teilPruefen(mit, [0, 1]), [], "Gegenprobe: nach dem Nachlesen gut → nichts zu prüfen");
+  const schon = await ix.stapelAnalysieren(new Uint8Array(4), { pdfjs, leinwand, ocr: async () => schlecht(), nachlesen: async () => null });
+  assert.ok(schon.seiten.every((x) => x.schlecht && !x.nachgelesen), "schon mit „Genau“ gelesen (null): nicht noch einmal");
+  gruen("Schlecht gelesene Seite: einmal mit „Genau“ nachgelesen (2 Seiten → 2 Aufrufe), danach gut; bleibt sie schlecht → „Seite n schlecht gelesen“ (bitte prüfen); Gegenprobe ohne Nachlesen: schlecht");
+}
+
 // ---------- Punkt 7: unsichere Wörter ----------
 {
   u.woerterbuchLeeren(); const G = 63;

@@ -11,7 +11,7 @@
  *  • Wach halten: `wach` (Android: Vordergrunddienst mit Leistenmeldung „… verarbeitet n von m“, auch bei ausgeschaltetem Bildschirm).
  * Ohne App-Namen: Name der Zeile und der Leistenmeldung kommen vom Aufrufer.
  */
-import { kleingedrucktAnwenden, kleingedrucktFinden, teileAusSchnitten, teilName, teilText } from "./kern/index.ts";
+import { kleingedrucktAnwenden, kleingedrucktFinden, teileAusSchnitten, teilName, teilPruefen, teilText } from "./kern/index.ts";
 import type { StapelAnalyse, StapelDienste, Wachhalten } from "./dienste";
 import type { StapelLesart, StapelQuelle, StapelTeil } from "./anschluss";
 import { kleinLesen } from "./lernen.ts";
@@ -121,13 +121,13 @@ export function nachtlauf(o: NachtlaufOptionen) {
             if (st) { s.aktuell = { name: q.name, seite: st.seite, seiten: st.n }; s.bewegt = jetzt(); }
             melden(); zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) });
             void wach?.update(`${leiste()} · ${nachtlaufText(s)}`, i, s.gesamt).catch(() => undefined);
-          });
+          }, { nachlesen: true }); // HS2: schlecht gelesene Seiten einmal mit „Genau“ nachlesen
           aktuelleDatei = null;
           const teile = vorschlagTeile(a, o.kleingedruckt);
           const ganz = teile.length === 1 && teile[0].length === a.seiten.length;
           const liste = ganz ? [a.seiten.map((_, x) => x)] : teile;
           const dateien = ganz ? [f] : await o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz));
-          const fertige: StapelTeil[] = dateien.map((datei, x) => ({ datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [] }));
+          const fertige: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(a, liste[x] || []); return { datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [], ...(pr.length ? { pruefen: pr } : {}) }; });
           s.teile += (await o.uebergeben(q, fertige, !ganz)).length;
           erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
           void o.dienste.stapelVergessen(f);

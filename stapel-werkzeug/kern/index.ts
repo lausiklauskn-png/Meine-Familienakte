@@ -53,11 +53,15 @@ export type StapelWerkzeuge = {
   seiteFertig?: (i: number, seite: StapelSeite) => void | Promise<void>;
   /** 2.28.120: vorhandene Textschicht nutzen, wenn sie taugt (Vorgabe true); false = „Immer selbst lesen“ (jede Seite mit Texterkennung). */
   textNutzen?: boolean;
+  /** 2.28.120 (HS2): eine schlecht gelesene Seite EINMAL mit „Genau“ nachlesen, bevor sie als schlecht gilt (automatischer Lauf).
+   *  null = nicht nötig (die Seite wurde schon mit „Genau“ gelesen). */
+  nachlesen?: (c: Leinwand) => Promise<Zeile[] | null>;
 };
 
 export type StapelSeite = { bild: string; trennblatt: boolean; leer: boolean; zeilen: Zeile[] | null; qr: number; /** Zeilen aus der Texterkennung (nicht aus der Textebene) */ ocr?: boolean;
   /** 2.28.120: Zeilen aus der vorhandenen Textschicht übernommen (geprüft: taugt) */ textschicht?: boolean;
   /** 2.28.120: schlecht gelesen – so viele Wörter waren unsicher; markiert bleiben nur wichtige Angaben (Hinweis: neu lesen mit „Genau“) */ schlecht?: number;
+  /** 2.28.120: einmal mit „Genau“ nachgelesen (automatischer Lauf) */ nachgelesen?: boolean;
   /** dunkle Punkte 0 … 1 und Abdruck (Weglass-Vorschläge „fast leer“, „doppelt eingezogen“) */ dunkel?: number; abdruck?: string };
 export type Schnitt = { /** Schnitt vor dieser Seite (0-basiert) */ vorSeite: number; /** = vorSeite − 1: der Brief davor endet nach dieser Seite */ nachSeite: number; sicher: boolean; grund: string[] };
 export type StapelAnalyse = { seiten: StapelSeite[]; schnitte: Schnitt[];
@@ -141,8 +145,10 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
         // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
         const gross = await zeichnen(s, OCR_BREITE, neu);
         try {
-          const v = unsicherVerdichten(await w.ocr(gross)); seite.zeilen = v.zeilen; seite.ocr = true; ocr = true;
-          if (v.schlecht) seite.schlecht = v.schlecht;
+          let v = unsicherVerdichten(await w.ocr(gross)); seite.ocr = true; ocr = true;
+          // HS2: im automatischen Lauf eine schlecht gelesene Seite zuerst EINMAL mit „Genau“ nachlesen
+          if (v.schlecht && w.nachlesen) { const genau = await w.nachlesen(gross).catch(() => null); if (genau) { v = unsicherVerdichten(genau); seite.nachgelesen = true; } }
+          seite.zeilen = v.zeilen; if (v.schlecht) seite.schlecht = v.schlecht;
         } catch { seite.zeilen = text.length ? text : null; }
         gross.width = gross.height = 0;
         if (seite.zeilen && istTrennblattText(seite.zeilen.map((z) => z.text).join(" "), w.trennblattWorte)) seite.trennblatt = true;
@@ -155,6 +161,11 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
     const wv = wegVorschlagen(seiten, vorschlag); const weg = [...wv.weg.keys()].sort((a, b) => a - b);
     return { seiten, schnitte: schnittListe(vorschlag), weg, wegGrund: Object.fromEntries(wv.weg), beilage: wv.beilage, teile: teileAusSchnitten(n, vorschlag.schnitte.keys(), weg), vorschlag, gelesen };
   } finally { await pdf.destroy?.().catch(() => undefined); }
+}
+
+/** 2.28.120 (HS2): Gründe „bitte prüfen“ eines Teils – „Seite n schlecht gelesen“ (n = Seite im Brief, ab 1). Leer = nichts zu prüfen. */
+export function teilPruefen(a: Pick<StapelAnalyse, "seiten">, seiten: number[]): string[] {
+  return seiten.map((x, j) => a.seiten[x]?.schlecht ? `Seite ${j + 1} schlecht gelesen` : "").filter(Boolean);
 }
 
 /** Text der Seiten eines Teils (für Fristen und Vorschlag, ohne zweite Texterkennung). */

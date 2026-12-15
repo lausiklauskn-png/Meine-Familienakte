@@ -37,7 +37,7 @@ export function hintergrundStarten(quellen: StapelQuelle[]) {
       if (j.haltWunsch) { fehler.push(`Angehalten nach Stapel ${i} von ${quellen.length} – gelesene Seiten sind gemerkt.`); break; }
       if (!q.file) continue;
       try {
-        const a = await stapelLesen(q.file, (t) => { j.text = `Stapel ${i + 1} von ${quellen.length} · ${t}`; melden(); });
+        const a = await stapelLesen(q.file, (t) => { j.text = `Stapel ${i + 1} von ${quellen.length} · ${t}`; melden(); }, { nachlesen: true }); // HS2: schlecht gelesene Seite einmal mit „Genau“
         j.analysen.set(q.key, a); j.fertig = i + 1; j.briefe += a.teile.length; melden();
       } catch (e) {
         if ((e as Error)?.name === "StapelAbgebrochen") { fehler.push(`Angehalten bei Stapel ${i + 1} von ${quellen.length} – gelesene Seiten sind gemerkt.`); break; }

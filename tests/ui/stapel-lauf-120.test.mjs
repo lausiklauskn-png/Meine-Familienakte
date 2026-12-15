@@ -52,7 +52,7 @@ try {
       const w = page.locator('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
       const attr = await w.getAttribute("aria-disabled"), titel = await w.getAttribute("title");
       await w.click({ force: true });
-      const h = await page.locator("[data-stapel-hinweis]").innerText().catch(() => "");
+      const h = await page.locator("[data-stapel-grund]").innerText().catch(() => "");
       return soll(attr === "true" && /Gesperrt: Erst ein PDF/.test(titel || "") && /Erst ein PDF wählen/.test(h), { attr, titel, h }) && h;
     });
     await lesenStarten(page, pdf);
@@ -60,24 +60,28 @@ try {
       const arten = new Set();
       for (let i = 0; i < 60 && arten.size < 2; i++) { const a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv").catch(() => null); if (a) arten.add(a); await page.waitForTimeout(100); }
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), a = p.querySelector("[data-stapel-aktiv]").getBoundingClientRect(), bl = p.querySelector("[data-stapel-balken]").getBoundingClientRect(), t = p.querySelector("[data-stapel-stand-text]");
-        return { mitteA: a.top + a.height / 2, mitteB: bl.top + bl.height / 2, vor: a.right <= bl.left + 1, text: t.textContent, hoch: p.getBoundingClientRect().height, ueber: document.documentElement.scrollWidth > innerWidth + 1, farbe: getComputedStyle(p.querySelector("[data-stapel-aktiv] i")).backgroundColor }; });
+        return { erstPdf: /Erst ein PDF/.test(document.querySelector("[data-stapel-pruefen]").innerText), punkt: p.querySelector("[data-stapel-aktiv] i").getBoundingClientRect().width, mitteA: a.top + a.height / 2, mitteB: bl.top + bl.height / 2, vor: a.right <= bl.left + 1, text: t.textContent, hoch: p.getBoundingClientRect().height, ueber: document.documentElement.scrollWidth > innerWidth + 1, farbe: getComputedStyle(p.querySelector("[data-stapel-aktiv] i")).backgroundColor }; });
       if (b === 1280) await page.screenshot({ path: `${FOTO}lesen-1280.png` }); else await page.screenshot({ path: `${FOTO}lesen-360.png` });
-      return soll(Math.abs(m.mitteA - m.mitteB) < 4 && m.vor && new RegExp(`^Datei 1 von 1 · Seite \\d+ von ${SEITEN.length} · Post Dezember\\.pdf`).test(m.text) && m.hoch <= 32 && !m.ueber && arten.has("erkennen") && m.farbe === "rgb(22, 114, 73)", { ...m, arten: [...arten] }) && `${m.text} · ${[...arten].join("/")}`;
+      return soll(Math.abs(m.mitteA - m.mitteB) < 4 && m.vor && new RegExp(`^Datei 1 von 1 · Seite \\d+ von ${SEITEN.length} · Post Dezember\\.pdf`).test(m.text) && m.hoch <= 32 && !m.ueber && arten.has("erkennen") && m.farbe === "rgb(22, 114, 73)" && m.punkt === 6 && !m.erstPdf, { ...m, arten: [...arten] }) && `${m.text} · ${[...arten].join("/")}`;
     });
     await step(`${b} px – gesperrt während des Lesens: „Trennung stimmt“ nennt „wird noch gelesen“`, async () => {
       const w = page.locator('[data-stapel-schritt="trennen"] [data-stapel-weiter]');
       const attr = await w.getAttribute("aria-disabled"); await w.click({ force: true });
-      const h = await page.locator("[data-stapel-hinweis]").innerText().catch(() => "");
+      const h = await page.locator("[data-stapel-grund]").innerText().catch(() => "");
       return soll(attr === "true" && /wird noch gelesen/.test(h), { attr, h }) && h;
     });
     await step(`${b} px – Stillstand: Punkte stehen, „hängt? Anhalten / Neu starten“ (Grenze in der Probe gesenkt; Gegenprobe vorher ohne Hinweis)`, async () => {
       const vorher = await page.locator("[data-stapel-haengt]").count();
       await page.evaluate(() => { window.__stapelHaengtAb = 1; });
       await page.waitForSelector("[data-stapel-haengt]", { timeout: 10000 });
-      const t = await page.locator("[data-stapel-haengt]").innerText(), a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv");
+      const a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv");
+      const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), r = p.getBoundingClientRect(); const t = p.innerText;
+        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim()).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1 || (getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1); });
+        const z = (w) => (t.match(new RegExp(w, "g")) || []).length;
+        return { t, ab, hängt: z("hängt\\?"), neu: z("Neu starten"), anhalten: z("Anhalten"), reihe: [...p.querySelectorAll("[data-stapel-aktiv], [data-stapel-haengt], [data-stapel-neu-starten], [data-stapel-abbrechen]")].map((e) => e.getBoundingClientRect().top < 0 ? -1 : e.dataset ? Object.keys(e.dataset)[0] : "") }; });
       if (b === 360) await page.screenshot({ path: `${FOTO}haengt-360.png` });
       await page.evaluate(() => { delete window.__stapelHaengtAb; });
-      return soll(vorher === 0 && /hängt\?\s*Anhalten\s*\/\s*Neu starten/.test(t) && a === "steht", { vorher, t, a }) && t;
+      return soll(vorher === 0 && a === "steht" && m.hängt === 1 && m.neu === 1 && m.anhalten === 1 && !m.ab, { vorher, a, ...m }) && m.t.replace(/\s+/g, " ");
     });
     await step(`${b} px – „Anhalten“: sofort „Hält an …“ und „Hält nach der aktuellen Seite an“, danach angehalten, Seiten gemerkt`, async () => {
       await page.click("[data-stapel-abbrechen]");
@@ -88,6 +92,27 @@ try {
     });
     await ctx.close();
     if (errors.filter((e) => !/cdnjs|ERR_TUNNEL|Failed to load resource|Detected \d+ diacritics/.test(e)).length) fail(`Seitenfehler ${b}`, errors.join(" | "));
+  }
+
+  // Stillstand bei der größten Schriftstufe A··A (150 %), 360 px: nichts abgeschnitten, jedes Wort einmal
+  if (!process.env.NUR_SPAETER) {
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "de-DE" });
+    await ctx.addInitScript(() => { try { localStorage.setItem("pro_schrift_v1", "150"); } catch { /* */ } });
+    const page = await ctx.newPage(); page.setDefaultTimeout(120000);
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    const pdf = Buffer.from(await scanPdf(page, SEITEN), "base64");
+    await oeffnen(page); await lesenStarten(page, pdf);
+    await step("360 px, Schrift 150 % – Stillstand: „hängt?“, „Neu starten“, „Anhalten“ je einmal, Zeile bricht um, nichts abgeschnitten", async () => {
+      await page.evaluate(() => { window.__stapelHaengtAb = 1; });
+      await page.waitForSelector("[data-stapel-haengt]", { timeout: 10000 });
+      const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), r = p.getBoundingClientRect(), t = p.innerText;
+        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim()).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1 || (getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1); });
+        const z = (w) => (t.match(new RegExp(w, "g")) || []).length;
+        return { schrift: document.documentElement.style.fontSize, ab, hängt: z("hängt\\?"), neu: z("Neu starten"), anhalten: z("Anhalten") }; });
+      await page.screenshot({ path: `${FOTO}haengt-360-schrift150.png` });
+      return soll(m.schrift === "150%" && m.hängt === 1 && m.neu === 1 && m.anhalten === 1 && !m.ab, m) && JSON.stringify(m);
+    });
+    await ctx.close();
   }
 
   // „Später weitermachen“ während des Lesens (1280)
@@ -118,11 +143,14 @@ try {
       await footer(page, "Einstellungen");
       const karte = page.locator("[data-texterkennung-karte]"); await karte.scrollIntoViewIfNeeded();
       const ab = await page.locator('[data-texterkennung-text-wahl="nutzen"]').isChecked();
+      await karte.screenshot({ path: `${FOTO}texterkennung-${b}.png` }); // Foto mit dem Zustand ab Werk (HS2 15.12.)
+      await page.locator('[aria-label="PDF mit Text erklären"]').click();
+      const hilfe = /automatisch verarbeiten“ liest immer mit „Genau“/.test(await page.locator("body").innerText());
+      await page.keyboard.press("Escape").catch(() => undefined);
       await page.locator('[data-texterkennung-text-wahl="selbst"]').locator("..").click();
       const wert = await page.evaluate(() => localStorage.getItem("familienakte-stapel-text-nutzen-v1"));
       const m = await page.evaluate(() => [...document.querySelectorAll("[data-texterkennung-text] label")].map((l) => ({ h: l.getBoundingClientRect().height, t: l.innerText })));
-      await karte.screenshot({ path: `${FOTO}texterkennung-${b}.png` });
-      return soll(ab && wert === "nein" && m.every((x) => x.h <= 32 && !/\n/.test(x.t)), { ab, wert, m }) && m.map((x) => x.t).join(" / ");
+      return soll(hilfe && ab && wert === "nein" && m.every((x) => x.h <= 32 && !/\n/.test(x.t)), { ab, wert, m }) && m.map((x) => x.t).join(" / ");
     });
     await ctx.close();
   }

@@ -7,15 +7,19 @@
 import { useEffect, useState } from "react";
 
 export const HAENGT_AB = 60000;
+/** Größe der Punkte in px – EIN Wert für alle Apps, die das Stapel-Werkzeug nutzen (HS2 15.12.: „etwa 6 px, App-Grün“). */
+export const AKTIV_PUNKT = 6;
 
-export function Aktiv({ art = "lesen", bewegt, onAnhalten, onNeu }: { art?: "lesen" | "erkennen"; bewegt?: number; onAnhalten?: () => void; onNeu?: () => void }) {
+/** Punkte; bei Stillstand stehen sie, dahinter „hängt?“ und „Neu starten“ (je einmal). „Anhalten“ steht einmal in der Zeile des Aufrufers. */
+export function Aktiv({ art = "lesen", bewegt, onNeu }: { art?: "lesen" | "erkennen"; bewegt?: number; onNeu?: () => void }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 2000); return () => clearInterval(t); }, []);
   const ab = (globalThis as { __stapelHaengtAb?: number }).__stapelHaengtAb ?? HAENGT_AB; // Proben dürfen die Grenze senken
   const steht = !!bewegt && Date.now() - bewegt > ab;
+  const punkt = { width: AKTIV_PUNKT, height: AKTIV_PUNKT };
   return <span className="stapel-aktiv-zeile">
-    <span className={`stapel-aktiv ${art}${steht ? " steht" : ""}`} aria-hidden="true" data-stapel-aktiv={steht ? "steht" : art}><i/><i/><i/><i/></span>
-    {steht && <span className="stapel-haengt" role="status" data-stapel-haengt>hängt?{onAnhalten && <> <button type="button" className="text-link" onClick={onAnhalten}>Anhalten</button></>}{onNeu && <> / <button type="button" className="text-link" onClick={onNeu}>Neu starten</button></>}</span>}
+    <span className={`stapel-aktiv ${art}${steht ? " steht" : ""}`} aria-hidden="true" data-stapel-aktiv={steht ? "steht" : art}><i style={punkt}/><i style={punkt}/><i style={punkt}/><i style={punkt}/></span>
+    {steht && <span className="stapel-haengt" role="status" data-stapel-haengt>hängt?{onNeu && <> <button type="button" className="text-link" onClick={onNeu} data-stapel-neu-starten>Neu starten</button></>}</span>}
   </span>;
 }
 

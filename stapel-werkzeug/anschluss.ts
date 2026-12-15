@@ -19,7 +19,8 @@ export type StapelModus = "akte" | "organizer";
 /** Ein gewählter Stapel: Datei aus der Auswahl oder ein PDF, das schon bei der App liegt (`itemId`). */
 export type StapelQuelle = { key: string; name: string; itemId?: string; file?: File; source?: string };
 /** Ein fertiger Teil: die Datei, ihr gelesener Text (leer = nicht gelesen) und die Seiten im Original (0-basiert). */
-export type StapelTeil = { datei: File; text: string; seiten: number[] };
+export type StapelTeil = { datei: File; text: string; seiten: number[];
+  /** 2.28.120 (HS2): Gründe für „bitte prüfen“ (z. B. „Seite 2 schlecht gelesen“) – die Liste der App filtert danach, auch ohne Wort-Markierungen */ pruefen?: string[] };
 export type BriefVorgabe = { bereich: string; titel: string; datum: string | null; absender: string; /** Frist aus „Mit KI bearbeiten“, angehakt */ frist?: { datum: string; was: string } };
 /** Ein Termin, den die App im Teil erkannt hat. `fest` = schon eingetragen; `uneinig` = zwei Lesungen stimmen nicht überein. */
 export type BriefTermin = { id: string; titel: string; datum: string; fest: boolean; uneinig: boolean; zitat?: string };

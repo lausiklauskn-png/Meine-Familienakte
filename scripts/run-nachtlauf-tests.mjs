@@ -88,4 +88,16 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   assert.deepEqual(ueb, ["1.pdf", "2.pdf", "3.pdf"], "Fortsetzen: 1 übersprungen, 2 und 3 gelesen");
   gruen("„Anhalten“: Hält an … sofort, nach der aktuellen Datei Schluss, Stand bleibt; nicht von selbst weiter; „Fortsetzen“ ohne Doppelung");
 }
+{
+  // HS2 15.12.: der automatische Lauf liest mit „nachlesen“ und gibt Gründe „bitte prüfen“ je Teil an die Liste
+  const opt = [], teile = [];
+  const d = dienste({ seiten: 4 });
+  const lesen = d.stapelLesen;
+  d.stapelLesen = async (f, cb, lo) => { opt.push(lo?.nachlesen === true); const a = await lesen(f, cb); a.seiten[3].schlecht = 30; return a; };
+  const nl = nachtlauf({ dienste: d, speicher: speicher(), name: "Lauf", uebergeben: async (_q, t) => { teile.push(...t.map((x) => x.pruefen || [])); return t.map(() => "x"); } });
+  await nl.starten(quellen(["1.pdf"]));
+  assert.deepEqual(opt, [true], "nachlesen an");
+  assert.deepEqual(teile, [[], ["Seite 2 schlecht gelesen"]], JSON.stringify(teile));
+  gruen("Automatischer Lauf: liest mit „einmal Genau nachlesen“; ein Teil mit schlecht gelesener Seite trägt „Seite 2 schlecht gelesen“ (bitte prüfen), der andere nichts");
+}
 console.log(`\nNachtlauf (2.28.120): ${n} grün`);
