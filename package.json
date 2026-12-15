@@ -1,7 +1,7 @@
 {
   "name": "meine-familienakte",
   "private": true,
-  "version": "2.28.120",
+  "version": "2.28.121",
   "type": "module",
   "description": "Private Familienakte im Browser – Unterlagen, Termine und Aufgaben übersichtlich geordnet.",
   "engines": {
