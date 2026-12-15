@@ -86,7 +86,7 @@ export function stapelDienste(o: DiensteOptionen) {
   }
 
   const halt = new Set<string>();
-  type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number }) => void;
+  type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void;
   const zuhoerer = new Map<string, Set<Hoerer>>();
   const letzterStand = new Map<string, [string, { seite: number; n: number; briefe: number } | undefined]>();
   /** „Abbrechen“: das Lesen hält vor der nächsten Seite an; Gelesenes bleibt gemerkt. */
@@ -94,7 +94,7 @@ export function stapelDienste(o: DiensteOptionen) {
 
   /** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. Seite für Seite, mit Fortsetzen, Abbrechen und
    *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
-  function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number }) => void, lo: { signal?: AbortSignal } = {}): Promise<StapelAnalyse> {
+  function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void, lo: { signal?: AbortSignal } = {}): Promise<StapelAnalyse> {
     const k = stapelSchluessel(file);
     // Mehrere Zuhörer je Stapel (Hintergrund und offenes Werkzeug zugleich); wer später dazukommt, sieht gleich den letzten Stand.
     let h = zuhoerer.get(k); if (!h) { h = new Set(); zuhoerer.set(k, h); }

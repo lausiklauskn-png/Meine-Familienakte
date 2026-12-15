@@ -14,7 +14,7 @@ import { dateiTeilen } from "./teilen";
 import { stapelDiensteAkte } from "./stapel-trennen";
 import { KOPIE_HINWEIS, kopieOrdnerOeffnen, kopieOrdnerWaehlen, kopienSchreiben, kopieWahlLesen, kopieWahlSchreiben } from "./lesbare-kopie";
 import { stapelOrdnerGemerkt, stapelOrdnerNativ, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
-import { hintergrundFenster, hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
+import { hintergrundAnhalten, hintergrundFenster, hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
 import { standMerken, standVergessen, type AkteStand } from "./stapel-stand";
 import { STAPEL_HILFE, STAPEL_SPEICHER, STAPEL_TEXTE } from "./stapel-namen";
 export { STAPEL_HILFE, STAPEL_SPEICHER, STAPEL_TEXTE };
@@ -32,7 +32,7 @@ const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) 
 export type StapelQuelle = WerkzeugQuelle & { source: DocumentIntakeSource };
 export type { BriefVorgabe };
 
-const HINTERGRUND: StapelHintergrund = { fenster: hintergrundFenster, hoeren: hintergrundHoeren, stand: hintergrundStand, starten: (q) => hintergrundStarten(q as StapelQuelle[]), uebernehmen: hintergrundUebernehmen };
+const HINTERGRUND: StapelHintergrund = { fenster: hintergrundFenster, hoeren: hintergrundHoeren, stand: hintergrundStand, starten: (q) => hintergrundStarten(q as StapelQuelle[]), uebernehmen: hintergrundUebernehmen, anhalten: hintergrundAnhalten };
 const ORDNER: StapelOrdner = { nativ: stapelOrdnerNativ, gemerkt: stapelOrdnerGemerkt, waehlen: stapelOrdnerWaehlen, wieder: stapelOrdnerWieder };
 const KOPIE: NonNullable<StapelEinordnen["kopie"]> = { hinweis: KOPIE_HINWEIS, lesen: kopieWahlLesen, schreiben: kopieWahlSchreiben, ordnerWaehlen: kopieOrdnerWaehlen, ordnerOeffnen: kopieOrdnerOeffnen, kopienSchreiben };
 const UI: StapelAnschluss["ui"] = { Info: InfoPopover, Datum: DatumFeld };

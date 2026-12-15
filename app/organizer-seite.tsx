@@ -12,6 +12,9 @@ import { FAWOGA_LIFE_AREAS } from "../lib/document-intake";
 import { ORGANIZER_BRIEF, dateiKopieren, type BriefAntwort } from "./organizer-annahme";
 import { istAbbruch, ordnerHolen, ordnerNativDa } from "./ordner-quelle";
 import { lernFremdZaehlen } from "./lern-zaehler";
+import { arbeitDienst } from "./arbeit-dienst";
+import { leserWaehlen, leserWahl } from "./lesekern";
+import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
 
 /** Lernbericht (DO-Vertrag 14.12.): der Organizer schickt jeweils seinen GANZEN Stand ({ abschnitt: "organizer", schluessel, anzahl }),
  *  lernFremdZaehlen addiert – darum geht nur der Zuwachs seit der letzten Meldung weiter (Stand je Gerät gemerkt). Wurde im Organizer
@@ -43,11 +46,26 @@ export type FamilienakteRahmen = {
   nativ: () => boolean;
   ordnerWaehlen: () => Promise<{ name: string; dateien: Array<{ pfad: string; datei: File }> } | null>;
   lernen: (werte: unknown) => void;
+  /** 2.28.120 Nachtlauf: Gerät wach halten (Android: Vordergrunddienst + WakeLock, Leiste „Familienakte verarbeitet n von m“) */
+  wach: () => Promise<{ start: (t: string) => Promise<unknown>; update: (t: string, n: number, gesamt: number) => Promise<unknown>; stop: () => Promise<unknown> }>;
+  /** 2.28.120 Nachtlauf: nachts „Genau“, danach die Wahl von vorher (dieselbe Wahl wie Einstellungen › Texterkennung) */
+  lesart: { lesen: () => "genau" | "schnell"; waehlen: (w: "genau" | "schnell") => void };
+  /** 2.28.120 Nachtlauf: der gemerkte Scan-Ordner der Akte (dauerhafte Freigabe) – Fortsetzen nach Neustart/Update ohne Neuwahl */
+  stapelOrdner: { gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] }>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
 };
+/** Leistenmeldung: „Familienakte verarbeitet 4 von 97 · Datei 4 von 97 · Seite 12 von 40 · Name.pdf“ → Titel vor dem ersten „ · “, Rest als Text. */
+const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { titel: t, text: "" } : { titel: t.slice(0, i), text: t.slice(i + 3) }; };
 (window as unknown as { FamilienakteRahmen?: FamilienakteRahmen }).FamilienakteRahmen = {
   ocr: async (c) => (await (await import("./wfpdf-kern")).ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher.map((u) => ({ s: u.s, l: u.l })) } : {}) })),
   nativ: ordnerNativDa,
   lernen: lernenVomOrganizer,
+  wach: async () => ({
+    start: (t) => { const l = leiste(t); return arbeitDienst.start(l.text, l.titel); },
+    update: (t, n, gesamt) => { const l = leiste(t); return arbeitDienst.update(l.text, n, gesamt, l.titel); },
+    stop: () => arbeitDienst.stop(),
+  }),
+  lesart: { lesen: leserWahl, waehlen: leserWaehlen },
+  stapelOrdner: { gemerkt: stapelOrdnerGemerkt, waehlen: stapelOrdnerWaehlen, wieder: stapelOrdnerWieder },
   ordnerWaehlen: async () => {
     try { const r = await ordnerHolen("Ordner für den Datei-Organizer wählen – alle Dateien darin (auch in Unterordnern)"); return { name: r.name, dateien: r.dateien }; }
     catch (e) { if (istAbbruch(e)) return null; throw e; }

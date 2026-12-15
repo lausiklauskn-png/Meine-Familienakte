@@ -42,5 +42,6 @@ export function organizerHintergrund(o: {
     // Die Teile sind schon in der Liste – im Fenster gibt es nichts zu übernehmen.
     uebernehmen: () => { const s = nl.stand(); if (!s || s.laeuft) return null; nl.quittieren(); return null; },
     starten: (quellen: StapelQuelle[]) => nl.starten(quellen) !== false,
+    anhalten: () => nl.anhalten(),
   };
 }

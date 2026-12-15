@@ -112,3 +112,26 @@
 .stapel-pruefen .stapel-trenn-ki .stapel-wahl-alle { min-height: 0; }
 .stapel-pruefen .stapel-teil > .pdf-leser, .stapel-pruefen .stapel-teil > .zf-flaeche { margin-top: .25rem; }
 .stapel-pruefen .zf-flaeche > .pdf-leser { margin-top: 0; }
+
+/* 2.28.120: Aktivitätszeichen (Punkte in der Farbe der App) vor dem benannten Balken, auf derselben Zeile; Text kürzt mit „…“ */
+.stapel-pruefen .stapel-stand.mit-balken { display: flex; align-items: center; gap: var(--knopf-luecke, 6px); flex-wrap: nowrap; min-width: 0; }
+.stapel-pruefen .stapel-stand.mit-balken .stapel-stand-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-aktiv-zeile { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.stapel-aktiv { display: inline-flex; gap: 3px; align-items: center; height: 10px; }
+.stapel-aktiv i { width: 5px; height: 5px; border-radius: 50%; background: var(--green, #167249); opacity: .35; display: block; }
+.stapel-aktiv.lesen i { animation: stapel-aktiv-lauf 1.2s infinite ease-in-out; }
+.stapel-aktiv.erkennen i { animation: stapel-aktiv-hupf .9s infinite ease-in-out; }
+.stapel-aktiv i:nth-child(2) { animation-delay: .15s; } .stapel-aktiv i:nth-child(3) { animation-delay: .3s; } .stapel-aktiv i:nth-child(4) { animation-delay: .45s; }
+.stapel-aktiv.steht i { animation: none; opacity: .5; }
+@keyframes stapel-aktiv-lauf { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@keyframes stapel-aktiv-hupf { 0%, 100% { transform: translateY(0); opacity: .45; } 35% { transform: translateY(-3px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .stapel-aktiv.lesen i, .stapel-aktiv.erkennen i { animation: stapel-aktiv-puls 2.4s infinite ease-in-out; transform: none; } }
+@keyframes stapel-aktiv-puls { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
+.stapel-haengt { color: var(--danger, #a3261c); white-space: nowrap; }
+.stapel-balken { flex: 0 0 72px; height: 6px; border-radius: 3px; background: var(--line, #d7dde3); overflow: hidden; position: relative; }
+.stapel-balken i { display: block; height: 100%; background: var(--green, #167249); }
+.stapel-balken.streifen i { width: 35%; animation: stapel-streifen 1.4s infinite linear; }
+@keyframes stapel-streifen { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .stapel-balken.streifen i { animation: none; width: 100%; opacity: .4; } }
+.stapel-pruefen .stapel-haelt { color: var(--muted, #5b6670); white-space: nowrap; }
+.stapel-pruefen .stapel-schlecht { font-size: .75rem; color: var(--danger, #a3261c); }

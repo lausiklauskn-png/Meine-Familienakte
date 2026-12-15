@@ -25,7 +25,7 @@ public class FamilienakteArbeitPlugin extends Plugin {
     }
     @PluginMethod public void update(PluginCall call) {
         Integer fortschritt = call.getInt("fortschritt"), gesamt = call.getInt("gesamt");
-        ArbeitDienst.aktualisieren(getContext(), call.getString("text", ""), fortschritt == null ? -1 : fortschritt, gesamt == null ? -1 : gesamt);
+        ArbeitDienst.aktualisieren(getContext(), call.getString("titel", null), call.getString("text", ""), fortschritt == null ? -1 : fortschritt, gesamt == null ? -1 : gesamt);
         call.resolve(new JSObject().put("ok", true));
     }
     @PluginMethod public void fertig(PluginCall call) {

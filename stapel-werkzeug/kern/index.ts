@@ -40,7 +40,7 @@ export type StapelWerkzeuge = {
   /** Leinwand anlegen (Vorgabe: document.createElement("canvas")). */
   leinwand?: () => Leinwand;
   /** Fortschritt „Seite 37 von 120 · Brief 9“ (Text) und als Zahlen. */
-  fortschritt?: (text: string, stand?: { seite: number; n: number; briefe: number }) => void;
+  fortschritt?: (text: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void;
   /** Seiten darüber werden nur auf das Trennblatt geprüft (Vorgabe: keine Grenze – alle Seiten werden gelesen). */
   lesenBis?: number;
   /** true = anhalten (vor der nächsten Seite); wirft StapelAbgebrochen. */
@@ -137,6 +137,7 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
         seite.zeilen = text.map((z) => { const u = textschichtUnsicher(z.text); return u.length ? { ...z, unsicher: u } : z; }); seite.textschicht = true;
       } else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
         if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
+        melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""} · Texterkennung`, { seite: i, n, briefe, erkennen: true }); // 2.28.120: Aktivitätszeichen „erkennt“
         // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
         const gross = await zeichnen(s, OCR_BREITE, neu);
         try {

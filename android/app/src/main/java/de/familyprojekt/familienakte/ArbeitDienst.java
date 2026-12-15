@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 
 /** Vordergrunddienst mit Dauer-Meldung (Stufe E). Zeigt nur Text und Fortschritt; die Daten bleiben in der App. */
@@ -60,11 +61,26 @@ public class ArbeitDienst extends Service {
         if (tipp != null) b.setContentIntent(tipp);
         try { nm.notify(ID + 1, b.build()); } catch (Exception ignoriert) { /* ohne Erlaubnis keine Leiste */ }
     }
-    static void aktualisieren(Context ctx, String neuerText, int f, int g) {
+    static void aktualisieren(Context ctx, String neuerText, int f, int g) { aktualisieren(ctx, null, neuerText, f, g); }
+    /** 2.28.120 (Nachtlauf): Titel der Leistenmeldung mitändern („Familienakte verarbeitet 4 von 97“). */
+    static void aktualisieren(Context ctx, String neuerTitel, String neuerText, int f, int g) {
+        if (neuerTitel != null && !neuerTitel.isEmpty()) titel = neuerTitel;
         text = neuerText == null ? "" : neuerText; fortschritt = f; gesamt = g;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) { try { nm.notify(ID, meldung(ctx)); } catch (Exception ignoriert) { /* ohne Erlaubnis keine Leiste */ } }
     }
+
+    /** 2.28.120 (Nachtlauf, Klaus' Tablet-Test der 119): der Prozessor bleibt wach, auch bei ausgeschaltetem Bildschirm – solange der
+     *  Dienst läuft, höchstens 10 Stunden (danach gibt Android ihn frei, auch wenn die App ihn nicht mehr freigeben konnte). */
+    private static PowerManager.WakeLock wach;
+    static final long WACH_HOECHSTENS = 10L * 60 * 60 * 1000;
+    private void wachHalten() {
+        try {
+            if (wach == null) { PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE); if (pm == null) return; wach = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "familienakte:arbeit"); wach.setReferenceCounted(false); }
+            if (!wach.isHeld()) wach.acquire(WACH_HOECHSTENS);
+        } catch (Exception ignoriert) { /* ohne Wachhalten läuft es, solange das Gerät wach ist */ }
+    }
+    private static void wachLoslassen() { try { if (wach != null && wach.isHeld()) wach.release(); } catch (Exception ignoriert) { /* schon frei */ } }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null) { titel = intent.getStringExtra("titel") == null ? titel : intent.getStringExtra("titel"); text = intent.getStringExtra("text") == null ? "" : intent.getStringExtra("text"); }
@@ -72,8 +88,9 @@ public class ArbeitDienst extends Service {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(ID, meldung(this), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
             else startForeground(ID, meldung(this));
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
+        wachHalten();
         return START_NOT_STICKY;
     }
-    @Override public void onDestroy() { fortschritt = -1; gesamt = -1; super.onDestroy(); }
+    @Override public void onDestroy() { wachLoslassen(); fortschritt = -1; gesamt = -1; titel = "Familienakte arbeitet"; super.onDestroy(); }
     @Override public IBinder onBind(Intent intent) { return null; }
 }

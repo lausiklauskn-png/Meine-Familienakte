@@ -105,6 +105,8 @@ export type StapelHintergrund<J = { laeuft: boolean; text?: string; briefe: numb
   stand: () => J | null;
   starten: (q: StapelQuelle[]) => boolean;
   uebernehmen: () => { quellen: StapelQuelle[]; fehler: string } | null;
+  /** 2.28.120 Punkt 10: „Anhalten“ – hält nach der aktuellen Datei an (der Stand meldet `haltWunsch`) */
+  anhalten?: () => void;
 };
 export type StapelOrdner = { nativ: () => boolean; gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] } | null>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
 

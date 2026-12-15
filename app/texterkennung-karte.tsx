@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { ScanText } from "lucide-react";
 import { InfoPopover } from "./ui-controls";
 import { leserVorgabe, leserWaehlen, leserWahl, type Leser } from "./lesekern";
+import { STAPEL_TEXT_NUTZEN, stapelTextNutzen } from "./stapel-namen";
+
+const TEXT_HILFE = "PDF mit Text\n• Viele Scanner speichern eine „durchsuchbare PDF“ mit eigener Texterkennung.\n• Vorhandenen Text nutzen (ab Werk): die Akte prüft je Seite, ob der Text aus echten Wörtern besteht – dann liest sie diese Seite nicht noch einmal.\n• Taugt der Text einer Seite nicht (oder fehlt er), liest die Akte nur diese Seite selbst.\n• Immer selbst lesen: jede Seite mit der eigenen Texterkennung (dauert länger).";
 
 export const TEXTERKENNUNG_HILFE = "Texterkennung\n• Genau (PaddleOCR) liest fast fehlerfrei, braucht aber etwa viermal so lange.\n• Schnell (Tesseract) ist der bisherige Leser – ab Werk.\n• Vorher wird jede Seite geputzt; dein gespeichertes Bild bleibt unverändert. Alles auf dem Gerät, ohne Netz.\n• Lizenzen: PaddleOCR-Modelle (Apache-2.0), ONNX Runtime Web (MIT), Tesseract (Apache-2.0); Texte im Ordner lesekern/ der App.";
 
@@ -11,6 +14,8 @@ export function TexterkennungKarte() {
   const [w, setW] = useState<Leser>(() => leserWahl());
   useEffect(() => { const neu = () => setW(leserWahl()); window.addEventListener("familienakte:texterkennung", neu); return () => window.removeEventListener("familienakte:texterkennung", neu); }, []);
   const vorgabe = leserVorgabe();
+  const [text, setText] = useState(() => stapelTextNutzen());
+  const textWaehlen = (an: boolean) => { try { localStorage.setItem(STAPEL_TEXT_NUTZEN, an ? "ja" : "nein"); } catch { /* nur diesmal */ } setText(an); };
   // Oberfläche 119 d (Klaus 14.12.2026): Titelzeile schlicht (Symbol links, ⓘ dahinter), die Wahl als kompakter Umschalter in derselben Zeile.
   // „PaddleOCR“/„Tesseract“ stehen im Tooltip und hinter ⓘ – der Knopf sagt, was er tut.
   return <section className="card texterkennung-karte" data-texterkennung-karte>
@@ -21,6 +26,16 @@ export function TexterkennungKarte() {
           <label key={wert} className={w === wert ? "aktiv" : ""} title={`${text} (${technik})${wert === vorgabe ? " · ab Werk" : ""}`}>
             <input type="radio" name="texterkennung" value={wert} checked={w === wert} onChange={() => { leserWaehlen(wert); setW(wert); }} data-texterkennung={wert}/>
             <span>{text}</span></label>)}
+      </div>
+    </div>
+    {/* 2.28.120 Punkt 2: vorhandene Textschicht (z. B. „durchsuchbare PDF“ des Scanners) nutzen oder immer selbst lesen */}
+    <div className="titel-mit-wahl">
+      <span className="ui-heading-help"><span>PDF mit Text</span><InfoPopover label="PDF mit Text erklären" text={TEXT_HILFE}/></span>
+      <div className="umschalter" role="radiogroup" aria-label="PDF mit Text" data-texterkennung-text>
+        {([[true, "Vorhandenen Text nutzen", "Vorhandenen nutzen"], [false, "Immer selbst lesen", "Selbst lesen"]] as const).map(([wert, lang, kurz]) =>
+          <label key={String(wert)} className={text === wert ? "aktiv" : ""} title={`${lang}${wert ? " · ab Werk" : ""}`}>
+            <input type="radio" name="texterkennung-text" checked={text === wert} onChange={() => textWaehlen(wert)} data-texterkennung-text-wahl={wert ? "nutzen" : "selbst"}/>
+            <span className="lang">{lang}</span><span className="kurz">{kurz}</span></label>)}
       </div>
     </div>
   </section>;
