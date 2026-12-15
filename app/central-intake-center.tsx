@@ -347,6 +347,6 @@ function EingangAngaben({ item, titel, bereich, wahl, onSpeichern }: { item: Cen
     <select value={b} onChange={(e) => setB(e.target.value)} aria-label="Bereich" data-angabe="bereich">{[...new Set([bereich, ...wahl.bereiche].filter(Boolean))].map((x) => <option key={x} value={x}>{x}</option>)}</select>
     {wahl.personen.length > 0 && <select value={p} onChange={(e) => setP(e.target.value)} aria-label="Person" data-angabe="person"><option value="">Person …</option>{wahl.personen.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
     {wahl.vorgaenge.length > 0 && <select value={v} onChange={(e) => setV(e.target.value)} aria-label="Vorgang" data-angabe="vorgang"><option value="">Vorgang …</option>{wahl.vorgaenge.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
-    <button type="submit" className={`button ${geaendert ? "primary" : "secondary"}`} data-angaben-speichern>✓ Übernehmen</button>
+    <button type="submit" className={`button ${geaendert ? "primary" : "secondary"}`} data-angaben-speichern>Übernehmen</button>
   </form>;
 }
