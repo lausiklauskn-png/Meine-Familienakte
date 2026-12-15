@@ -199,7 +199,8 @@ export const schriftPruefen = (page, { wurzel = "body" } = {}) => page.evaluate(
     for (const m of n.nodeValue.matchAll(/[A-Za-zÄÖÜäöüß]{4,}/g)) {
       // Teil eines Pfads, Dateinamens oder einer Adresse (das ganze Stück ohne Leerzeichen enthält - _ / . @ :): darf dort brechen.
       const t = n.nodeValue; let a = m.index, b = m.index + m[0].length; while (a > 0 && !/\s/.test(t[a - 1])) a--; while (b < t.length && !/\s/.test(t[b])) b++;
-      if (/[-_/.@:\\]/.test(t.slice(a, b))) continue;
+      // Satzzeichen am Rand gehören nicht zum Stück (HS3 15.12.2026: „Empfo hlen:“ fiel durch, weil der Doppelpunkt am Ende es zur „Adresse“ machte).
+      if (/[-_/.@:\\]/.test(t.slice(a, b).replace(/^[([„«"'‚“]+/, "").replace(/[.,:;!?)\]»“”"'‘…]+$/, ""))) continue;
       woerter++; rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
       const r = [...rg.getClientRects()].filter((x) => x.width > 0.5); if (r.length < 2) continue;
       if (Math.abs(r[r.length - 1].top - r[0].top) > 3 && !gesehen.has(m[0])) { gesehen.add(m[0]); funde.push(`„${m[0]}“ mitten im Wort umgebrochen (in ${p.tagName.toLowerCase()}${typeof p.className === "string" && p.className.trim() ? "." + p.className.trim().split(/\s+/)[0] : ""})`); }

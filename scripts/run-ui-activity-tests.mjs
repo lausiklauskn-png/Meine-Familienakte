@@ -50,7 +50,7 @@ await assert.rejects(copyActivityText(entries[0].text, async () => { throw new E
 count++; console.log("🟢 Verweigerte Zwischenablage meldet keinen Kopiererfolg");
 
 // Render the actual shared React component without a browser or local files.
-const js = ts.transpileModule(component, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/from "([^"]+)"/g, (_all, specifier) => `from ${JSON.stringify(specifier === "../lib/ui-activity" ? new URL("../lib/ui-activity.ts", import.meta.url).href : import.meta.resolve(specifier))}`);
+const js = ts.transpileModule(component, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/from "([^"]+)"/g, (_all, specifier) => `from ${JSON.stringify(specifier === "../lib/ui-activity" ? new URL("../lib/ui-activity.ts", import.meta.url).href : specifier === "./ui-controls" ? `data:text/javascript,${encodeURIComponent("export const InfoPopover = ({ text }) => text;")}` : import.meta.resolve(specifier))}`);
 const { ActivityLinesView } = await import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`);
 const markup = renderToStaticMarkup(React.createElement(ActivityLinesView, { entries }));
 check("React-Ausgabe enthält genau zwei Aktivitätszeilen und zwei Kopieren-Knöpfe", () => { assert.equal((markup.match(/class="global-activity-row /g) || []).length, 2); assert.equal((markup.match(/>Kopieren<\/button>/g) || []).length, 2); });

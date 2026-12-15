@@ -259,7 +259,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
         <div data-sicherung-hier><dt>Hier arbeitest du</dt><dd>{arbeitsort || hier || "noch kein Tresor gewählt"}</dd></div>
         <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{wohinText}{!laeuft && z?.geraet?.letzte ? <small data-zweiter-ort-geraet> · auf dem Gerät {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}</small> : null}</dd></div>
       </dl>
-      {einstellungFehler ? <p role="alert" className="pro-tresor-meldung" data-zweiter-ort-lesefehler>Gemerkte Sicherung gerade nicht lesbar: {speicherFehler(einstellungFehler).text}. <span className="fine-print">Grund: {speicherFehler(einstellungFehler).grund}</span>{" "}
+      {einstellungFehler ? <p role="alert" className="pro-tresor-meldung" data-zweiter-ort-lesefehler>Gemerkte Sicherung gerade nicht lesbar{speicherFehler(einstellungFehler).voll ? ": Speicher der App ist voll" : ""}. <InfoPopover text={`Technischer Grund: ${speicherFehler(einstellungFehler).grund}`} label="Technischer Grund"/>{" "}
         <button className="button secondary" type="button" onClick={() => void laden()} data-zweiter-ort-neu-lesen>Neu lesen</button></p> : null}
       <div className="button-row">{z
         ? <><button className={`button ${a?.ziel === "anderer" && stufe === "rot" ? "secondary" : "primary"}`} disabled={busy} {...sperrKnopf(!akte && { grund: "Erst muss die Akte lesbar sein – sie wird neu gelesen.", ziel: () => window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)) }, () => void sichern(z))} data-zweiter-ort-jetzt><RefreshCw size={16}/> Jetzt sichern</button>

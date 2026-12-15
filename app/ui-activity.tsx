@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, CircleHelp, Copy, TriangleAlert, X } from "lucide-react";
+import { InfoPopover } from "./ui-controls";
 import { activityEntry, appendActivity, resolveActivity, copyActivityText, type ActivityEntry, type ActivityFeedback, type ActivityKind } from "../lib/ui-activity";
 
 const ActivityContext = createContext<{ entries: ActivityEntry[]; report: (feedback: ActivityFeedback) => void; resolve: (issue: string) => void; dismiss: (id: number) => void }>({ entries: [], report: () => {}, resolve: () => {}, dismiss: () => {} });
@@ -52,7 +53,7 @@ function ActivityRow({ entry, position, onDismiss }: { entry: ActivityEntry; pos
     if (!entry) return;
     if (timer.current) clearTimeout(timer.current);
     try {
-      await copyActivityText(entry.text, (text) => navigator.clipboard.writeText(text));
+      await copyActivityText(entry.info ? `${entry.text} (${entry.info})` : entry.text, (text) => navigator.clipboard.writeText(text));
       if (!mounted.current) return;
       setCopyState("copied");
     } catch { if (!mounted.current) return; setCopyState("error"); }
@@ -61,8 +62,8 @@ function ActivityRow({ entry, position, onDismiss }: { entry: ActivityEntry; pos
   const Icon = entry?.kind === "success" ? CheckCircle2 : entry?.kind === "error" ? TriangleAlert : CircleHelp;
   return <div className={`global-activity-row activity-${entry?.kind || "empty"}`} aria-label={`Aktivitätszeile ${position}`}>
     <Icon size={17} aria-hidden="true"/>
-    <span className="global-activity-text" aria-live="polite" aria-atomic="true">{entry.text}</span>
-    {entry.knopf && <button type="button" className="button primary activity-knopf" onClick={() => { window.dispatchEvent(new Event(entry.knopf!.ereignis)); onDismiss(entry.id); }} data-meldung-knopf={entry.knopf.ereignis}>{entry.knopf.text}</button>}
+    <span className="global-activity-text" aria-live="polite" aria-atomic="true">{entry.text}{entry.info && <> <InfoPopover text={entry.info} label="Technischer Grund"/></>}</span>
+    {entry.knoepfe?.length ? <span className="activity-knoepfe">{entry.knoepfe.map((k) => <button key={k.ereignis} type="button" className="button primary activity-knopf" onClick={() => { window.dispatchEvent(new Event(k.ereignis)); onDismiss(entry.id); }} data-meldung-knopf={k.ereignis}>{k.text}</button>)}</span> : null}
     <div className="activity-copy-control"><button type="button" onClick={() => void copy()} aria-label={`Aktivitätszeile ${position} kopieren`}><Copy size={14} aria-hidden="true"/>Kopieren</button><span role="status">{copyState === "copied" ? "Kopiert" : copyState === "error" ? "Kopieren nicht möglich" : ""}</span></div>
     <button className="activity-dismiss" type="button" onClick={() => onDismiss(entry.id)} aria-label={`Aktivitätszeile ${position} ausblenden`} title="Hinweis ausblenden"><X size={15}/></button>
   </div>;

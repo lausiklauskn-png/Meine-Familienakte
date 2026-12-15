@@ -253,13 +253,13 @@ import { ablageTitel } from "../lib/organizer-uebernahme";
 import { stammSetzen } from "./stammdaten";
 import { titelUmbenennen, type TitelAenderung, type UmbenennenErgebnis } from "./umbenennen";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar";
-import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler } from "../lib/speicher-fehler";
+import { AKTE_NEU_OEFFNEN, AKTE_NEU_VERSUCHEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler, speicherMeldungAus } from "../lib/speicher-fehler";
 
 // Welche Fassung läuft (Klaus 2026-10-31: „damit ich nicht nur am Icon erkenne, was es für eine Version ist“):
 // in der Android- und der Windows-App „Pro“, im Browser (PWA) „Basic“ — wie BookLedgerPro / BookLedger Basic.
 const APP_VARIANTE: "Pro" | "Basic" = typeof window !== "undefined" && ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() || "__TAURI__" in window) ? "Pro" : "Basic";
 
-type Notice = { kind: "success" | "error" | "info"; text: string; issue?: string; laeuft?: boolean; knopf?: { text: string; ereignis: string } } | null;
+type Notice = { kind: "success" | "error" | "info"; text: string; issue?: string; laeuft?: boolean; knopf?: { text: string; ereignis: string }; knoepfe?: Array<{ text: string; ereignis: string }>; info?: string; ohneVorsatz?: boolean } | null;
 type ActionKey = "vault" | "upload" | "compare" | "update" | "chatgpt";
 type ActionState = "pending" | "success" | "failed";
 type DocumentLibraryRequest = { key: number; focusId: string | null; area: string; query: string };
@@ -956,7 +956,7 @@ function HealthPortalContent() {
       setAkteFehler(null);
     }).catch((error) => {
       const f = speicherFehler(error); setAkteFehler(f);
-      setNotice({ kind: "error", issue: "akte-lesen", text: `Akte öffnen: ${f.text}. Grund: ${f.grund}`, ...(f.voll ? { knopf: { text: "Organizer leeren", ereignis: ORGANIZER_LEEREN } } : {}) });
+      setNotice(speicherMeldungAus(f, "Akte öffnen", AKTE_NEU_VERSUCHEN, "akte-lesen"));
     });
   }, []);
   /** 2.28.121 A1 (Klaus 15.12.2026: voller Speicher beim Start → „Unterlagen 0“, „Tresor?“, Übergeben ging erst nach Neustart): die Akte
@@ -981,7 +981,7 @@ function HealthPortalContent() {
         setLocalVaultSummary(await getVaultSummary(local).catch(() => null));
         setAkteFehler(null); refreshProDestination();
         return local;
-      } catch (error) { setAkteFehler(speicherFehler(error)); return null; }
+      } catch (error) { const f = speicherFehler(error); akteFehlerRef.current = f; setAkteFehler(f); return null; }
       finally { akteOeffnenLauf.current = null; }
     })();
     return akteOeffnenLauf.current;
@@ -989,9 +989,11 @@ function HealthPortalContent() {
   useEffect(() => {
     const neu = () => { if (!akteStand.current.handle || akteStand.current.fehler) void akteSichern(); };
     const sicht = () => { if (document.visibilityState === "visible") neu(); };
-    window.addEventListener(AKTE_NEU_OEFFNEN, neu); window.addEventListener("focus", neu); document.addEventListener("visibilitychange", sicht);
-    return () => { window.removeEventListener(AKTE_NEU_OEFFNEN, neu); window.removeEventListener("focus", neu); document.removeEventListener("visibilitychange", sicht); };
-  }, [akteSichern]);
+    // „Neu versuchen“ an der Meldung: sagt, wie es ausging (sonst sähe der Tipp wirkungslos aus).
+    const versuch = () => { void akteSichern().then((h) => setNotice(h ? { kind: "success", issue: "akte-lesen", text: "Akte wieder geöffnet." } : speicherMeldungAus(akteFehlerRef.current || { voll: false, text: "", grund: "unbekannt" }, "Akte öffnen", AKTE_NEU_VERSUCHEN, "akte-lesen"))); };
+    window.addEventListener(AKTE_NEU_OEFFNEN, neu); window.addEventListener(AKTE_NEU_VERSUCHEN, versuch); window.addEventListener("focus", neu); document.addEventListener("visibilitychange", sicht);
+    return () => { window.removeEventListener(AKTE_NEU_OEFFNEN, neu); window.removeEventListener(AKTE_NEU_VERSUCHEN, versuch); window.removeEventListener("focus", neu); document.removeEventListener("visibilitychange", sicht); };
+  }, [akteSichern, setNotice]);
   // Jeder Seitenwechsel (auch „< Akte“ aus dem Organizer) versucht es, solange die Akte fehlt; ist sie offen, kehrt akteSichern sofort zurück.
   useEffect(() => { void akteSichern(); }, [active, akteSichern]);
   useEffect(() => { const h = () => go("organizer"); window.addEventListener(ORGANIZER_LEEREN, h); return () => window.removeEventListener(ORGANIZER_LEEREN, h); });
@@ -2095,7 +2097,7 @@ function HealthPortalContent() {
     tresor: () => {
       if (tresorStand === "gesperrt") { void proTresor.entsperren().then(() => refreshProDestination()).catch(() => zumTresor()); return; }
       // 2.28.121 A4: „Akte nicht lesbar“ öffnet still neu; klappt es nicht, Meldung mit Grund (bei vollem Speicher „Organizer leeren“).
-      if (tresorStand === "nicht_lesbar") { void akteSichern().then((h) => { if (!h) { const f = akteFehlerRef.current; setNotice({ kind: "error", issue: "akte-lesen", text: `Akte öffnen: ${f?.text || "nicht lesbar"}.${f ? ` Grund: ${f.grund}` : ""}`, ...(f?.voll ? { knopf: { text: "Organizer leeren", ereignis: ORGANIZER_LEEREN } } : {}) }); } }); return; }
+      if (tresorStand === "nicht_lesbar") { void akteSichern().then((h) => { if (!h) { const f = akteFehlerRef.current; setNotice(speicherMeldungAus(f || { voll: false, text: "", grund: "unbekannt" }, "Akte öffnen", AKTE_NEU_VERSUCHEN, "akte-lesen")); } }); return; }
       if (tresorStand === "ablage") { go("security", undefined, { ziel: "[data-pro-ablage-waehlen]" }); return; }
       zumTresor();
     },
@@ -5125,10 +5127,7 @@ function SecurityCenter({ aktenHandle, onDokumente, onProChange, proDestination 
   return <><PageTitle icon={<ShieldCheck/>} title="Tresor & Backup" text="Hier arbeitest du, dorthin wird gesichert. Die Familienakte lädt deine Unterlagen nicht in den Webspeicher dieser Seite hoch."/>
     {demoActive() && <section className="card demo-storage-card"><h2>Demo-Ablage</h2><span className={`badge ${localConnected ? "success" : "warning"}`}>{localConnected ? "Demo-Ablage bereit" : "Demo-Ablage wird vorbereitet"}</span><p>Die Beispieldateien liegen im getrennten lokalen Demobestand auf diesem Gerät. Dafür musst du keinen eigenen Tresor anlegen oder verbinden.</p><p>Deinen eigenen Tresor wählst du nach <strong>Demo verlassen</strong>. Seine Verbindung und Dateien bleiben von der Demo getrennt.</p></section>}
     {zweiterOrtKarte ? zweiterOrtKarte(connectedVaultLabel, mehr) : mehr}
-    {!demoActive() && <ProTresorAnschluss aktenHandle={aktenHandle} onChange={onProChange} onDokumente={onDokumente} teil="kurz"/>}
-    {/* 2.28.121 A6 (Klaus 15.12.2026): bei aktivem Pro-Tresor nur eine Zeile; das Wort „Browserspeicher“ nie in der App (Android/Windows). */}
-    {!demoActive() && browserStorage && proDestination && <p className="fine-print app-speicher-zeile" data-app-speicher-zeile>App-interner Speicher: nicht benutzt <InfoPopover label="App-internen Speicher erklären" text="Neue Originale gehen verschlüsselt in den Pro-Tresor. Im Speicher der App liegt nur das Verzeichnis der Akte (Register) und kleine Arbeitsstände."/></p>}
-    {!demoActive() && browserStorage && !proDestination && proOffen && <p className="fine-print app-speicher-zeile" data-app-speicher-zeile data-noch-hier>App-interner Speicher: neue Originale landen noch hier <button type="button" className="button secondary" onClick={() => hierZumZiel("[data-pro-ablage-waehlen]")}>Ablage im Pro-Tresor wählen</button></p>}
+    {!demoActive() && <ProTresorAnschluss aktenHandle={aktenHandle} onChange={onProChange} onDokumente={onDokumente} teil="kurz" appSpeicher={browserStorage}/>}
     {!demoActive() && browserStorage && !proDestination && !proOffen && <section className="card browser-storage-notice"><span className="ui-heading-help"><h2>{APP_VARIANTE === "Pro" ? "App-Speicher" : "Lokaler Browserspeicher"}</h2><InfoPopover label={APP_VARIANTE === "Pro" ? "App-Speicher erklären" : "Lokaler Browserspeicher erklären"} text="Deine bisherigen Unterlagen bleiben auf diesem Gerät gespeichert. Ein eigener Tresor für Originalunterlagen ist noch nicht gewählt. Wähle unten einen eigenen Ordner oder oben in der Pro-App den gemeinsamen Pro-Tresor. Vorhandene Dateien werden nicht automatisch verschoben."/></span><span className="badge warning">Noch kein eigener Tresor</span></section>}
   </>;
 }
