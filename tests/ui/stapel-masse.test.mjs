@@ -117,7 +117,7 @@ try {
     await page.waitForSelector("[data-stapel-pruefen]", { state: "detached", timeout: 30000 });
     const knopf = page.locator('[data-meldung-knopf="familienakte:stapel-pruefen-oeffnen"]');
     await knopf.waitFor({ timeout: 300000 });
-    const meldung = await knopf.locator("xpath=..").innerText();
+    const meldung = await knopf.locator("xpath=ancestor::*[contains(@class, \"global-activity-row\")][1]").innerText(); // Knöpfe stehen seit 2.28.121 in .activity-knoepfe
     const t0 = Date.now(); await knopf.click();
     await page.waitForSelector('[data-stapel-schritt="trennen"] [data-stapel-art]', { timeout: 5000 });
     const art = await page.locator("[data-stapel-art]").innerText(); const ms = Date.now() - t0;
