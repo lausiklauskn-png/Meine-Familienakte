@@ -9,7 +9,7 @@ export { StapelAbgebrochen } from "../stapel-werkzeug/kern/index.ts";
 export { bildVerhaeltnis, type StapelAnalyse } from "../stapel-werkzeug/dienste";
 import { briefkopfAusText } from "./sammel-ablage";
 import { teilVorschlag } from "../lib/stapel-vorschlag.ts";
-import { STAPEL_PROGRAMM, stapelLernpaareLesen } from "./stapel-namen";
+import { STAPEL_PROGRAMM, stapelLernpaareLesen, stapelTextNutzen, stapelWoerterLesen, stapelWoerterMerken } from "./stapel-namen";
 
 const dienste = stapelDienste({
   speicherName: "FamilienakteStapelLesen1",
@@ -21,6 +21,8 @@ const dienste = stapelDienste({
   wach: async () => (await import("./arbeit-dienst")).arbeitDienst,
   vorschlag: (text, name) => teilVorschlag(text, { name, briefkopf: briefkopfAusText }),
   lernpaare: stapelLernpaareLesen, // Paket 119 Punkt 7: übernommene KI-Berichtigungen beim nächsten Lesen von selbst
+  textNutzen: stapelTextNutzen, // 2.28.120: vorhandene Textschicht nutzen, wenn sie taugt
+  woerter: { lesen: stapelWoerterLesen, merken: stapelWoerterMerken }, // 2.28.120: bestätigte Wörter nicht wieder unsicher
 });
 export { dienste as stapelDiensteAkte };
 export const { stapelSchluessel, stapelLesen, stapelAbbrechen, stapelVergessen, stapelGemerkt, stapelTeilen, stapelText, briefVorschlag, stapelSeiteZeichnen, stapelKorrigieren, stapelAlleRichtig, stapelAlleRichtigZurueck, leserSeiten } = dienste;

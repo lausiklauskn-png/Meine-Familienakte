@@ -103,7 +103,7 @@ export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seite
 export function titelSchlecht(titel: string, dateiname = ""): boolean {
   const t = String(titel || "").trim(); if (!t) return true;
   const ohne = dateiname.replace(/\.[a-z0-9]{2,5}$/i, "").trim();
-  return (!!ohne && t === ohne) || /^\d{6,8}[ _-]?\d{0,6}\b/.test(t) || /\bBrief \d+ von \d+\b/i.test(t) || /^(scan|dokument|img|bild)[ _-]?\d/i.test(t);
+  return (!!ohne && t === ohne) || /^\d{6,8}[ _-]?\d{0,6}\b/.test(t) || /\bBrief \d+ von \d+\b/i.test(t) || /^(scan|dokument|img|bild)[ _-]?\d/i.test(t) || /^name\?$/i.test(t);
 }
 /** 2.28.115 Block E (Klaus 10.12.: aus dem Scan-Ordner muss alles wieder gehen): eine lesbare Kopie, die wieder eingelesen wird, bringt
  *  ihre bestätigten Angaben mit (Titel, Absender, Datum, Bereich · Art aus den Metadaten, die `lesbareKopie` schreibt). Andere PDFs: null. */

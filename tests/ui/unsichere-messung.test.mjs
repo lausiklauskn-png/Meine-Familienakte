@@ -37,7 +37,8 @@ async function schlechterScan(page, seiten, stufe) {
 
 async function messen(browser, filterAus) {
   const ctx = await browser.newContext(DESKTOP);
-  await ctx.addInitScript((aus) => { window.__unsicherMessen = []; if (aus) window.__unsicherFilterAus = true; }, filterAus);
+  // 2.28.120: UNSICHER_LESER=genau misst mit PaddleOCR („Genau“, wie der Nachtlauf)
+  await ctx.addInitScript(([aus, leser]) => { window.__unsicherMessen = []; if (aus) window.__unsicherFilterAus = true; if (leser) try { localStorage.setItem("familienakte-texterkennung-v1", leser); } catch { /* */ } }, [filterAus, process.env.UNSICHER_LESER || ""]);
   const page = await ctx.newPage(); page.setDefaultTimeout(600000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
@@ -64,8 +65,8 @@ try {
   let mit;
   await step(`Schlechter Scan (Stufe ${STUFE}): Fehlalarme (richtig gelesen, trotzdem markiert) unter 20 %; der Leser zeigt die neue Zahl`, async () => {
     mit = await messen(browser, false);
-    console.log(`   Wörter ${mit.woerter} (richtig ${mit.richtig}, falsch ${mit.falsch}) · markiert ${pz(mit.anteilVorher)} → ${pz(mit.anteilNachher)} · Fehlalarme ${pz(mit.fehlalarmVorher)} → ${pz(mit.fehlalarmNachher)} · Treffer ${pz(mit.trefferVorher)} → ${pz(mit.trefferNachher)} · berichtigt: ${mit.berichtigt.join(" ") || "–"}`);
-    return soll(mit.richtig > 200 && mit.fehlalarmVorher >= 0.2 && mit.fehlalarmNachher < 0.2 && mit.markiert === mit.nachher, mit) && `Fehlalarme ${pz(mit.fehlalarmVorher)} → ${pz(mit.fehlalarmNachher)}`;
+    console.log(`   im Leser markiert: ${mit.markiert} (nach der Wortprüfung ${mit.nachher}, ohne Filter ${mit.vorher}; 2.28.120: schlecht gelesene Seiten behalten nur Ziffern-Angaben)`); console.log(`   Wörter ${mit.woerter} (richtig ${mit.richtig}, falsch ${mit.falsch}) · markiert ${pz(mit.anteilVorher)} → ${pz(mit.anteilNachher)} · Fehlalarme ${pz(mit.fehlalarmVorher)} → ${pz(mit.fehlalarmNachher)} · Treffer ${pz(mit.trefferVorher)} → ${pz(mit.trefferNachher)} · berichtigt: ${mit.berichtigt.join(" ") || "–"}`);
+    return soll(mit.richtig > 200 && mit.fehlalarmVorher >= 0.2 && mit.fehlalarmNachher < 0.2 && mit.markiert <= mit.nachher, mit) && `Fehlalarme ${pz(mit.fehlalarmVorher)} → ${pz(mit.fehlalarmNachher)}`;
   });
   await step("Treffer nicht weniger: falsch gelesene Wörter sind mindestens so oft markiert wie vorher; jede falsch gelesene Angabe mit Ziffern ist markiert", async () => soll(mit.trefferNachher >= mit.trefferVorher && mit.zifferBleibt, mit) && `Treffer ${pz(mit.trefferVorher)} → ${pz(mit.trefferNachher)}, ${mit.ziffern} falsche Ziffern-Angaben alle markiert`);
   await step("Gegenprobe: Filter aus → Fehlalarme über 20 %", async () => {

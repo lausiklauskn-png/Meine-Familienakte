@@ -159,7 +159,12 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.ok(u.unsicherMarkieren("Stadtwarke", 55, G) && u.unsicherMarkieren("Kolgendes", 16, G), "unbekannte Wörter unter der Grenze bleiben markiert");
   assert.ok(u.unsicherMarkieren("30.12.2028", 76, G) && u.unsicherMarkieren("412,50", 70, G) && !u.unsicherMarkieren("30.12.2026", 92, G), "Ziffern: erst ab 80 % sicher");
   assert.ok(!u.unsicherMarkieren("Werkstattweg", 70, G), "über der Grenze: nicht markiert");
-  assert.ok(!u.unsicherMarkieren("Musterhausen", 50, G, u.seitenWoerter([{ text: "Musterhausen", confidence: 93 }])) && u.unsicherMarkieren("Musterhausen", 50, G), "Seiten-Wörterbuch: sicher erkannt an anderer Stelle (Gegenprobe ohne)");
+  u.woerterbuchLeeren();
+  assert.ok(u.unsicherMarkieren("Musterhausen", 50, G), "Gegenprobe: unbekannt, ohne Wörterbuch markiert");
+  assert.ok(!u.unsicherMarkieren("Musterhausen", 50, G, u.seitenWoerter([{ text: "Musterhausen", confidence: 93 }])), "Seiten-Wörterbuch: sicher erkannt an anderer Stelle");
+  // 2.28.120: das Wörterbuch des Lesens gilt auch für die folgenden Seiten (ohne Seiten-Wörterbuch dieser Seite)
+  assert.ok(!u.unsicherMarkieren("Musterhausen", 50, G), "Wörterbuch des Lesens: auf der nächsten Seite bekannt");
+  u.woerterbuchLeeren();
   const z = (w) => u.zeichenBerichtigen(w);
   assert.deepEqual([z("1O.12.2O26").wort, z("T5,OO").wort, z("O1234").wort, z("12:3O").wort, z("V0rgang").wort], ["10.12.2026", "15,00", "01234", "12:30", "Vorgang"]);
   assert.ok(z("2B.03.2026").zweifel && z("2B.03.2026").wort === "2B.03.2026", "B ↔ 3/8 nie geraten, nur Zweifel");
