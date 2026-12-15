@@ -1,6 +1,6 @@
 // 2.28.39 (Punkt 6/7): eine gemeinsame Auswahl-Leiste für Listen mit mehreren Einträgen. In der Bibliothek: „Alle“ hakt die
 // sichtbaren eigenen Dokumente an (halb, wenn nur einige), Sammelaktionen „Bereich ändern“ und „Person zuordnen“ enden mit
-// „✓ Speichern“ und „Gespeichert ✓“ an derselben Stelle. Alle Einträge erfunden.
+// „Speichern“ (seit 121 ohne Haken – Handlung) und „Gespeichert ✓“ an derselben Stelle. Alle Einträge erfunden.
 import { startApp, launchBrowser, DESKTOP, ready, footer, check, step, summary, collectErrors } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -82,7 +82,7 @@ try {
     soll(aufheben === 0, "Knopf „Auswahl aufheben“ ist noch da");
     return soll(zwei === "2" && eins === "1" && keine === "0", { zwei, eins, keine });
   });
-  await step("„Bereich ändern“: Auswahl, „✓ Speichern“, „Gespeichert ✓“ an der Stelle, Register geändert", async () => {
+  await step("„Bereich ändern“: Auswahl, „Speichern“ (ohne Haken), „Gespeichert ✓“ an der Stelle, Register geändert", async () => {
     await page.locator(`[data-bibliothek-wahl="${ids.a}"]`).first().check();
     await page.locator(`[data-bibliothek-wahl="${ids.b}"]`).first().check();
     await leiste.locator('[data-auswahl-aktion="bereich"]').click();
@@ -96,7 +96,7 @@ try {
     const text = await meldung.innerText();
     const d = (await register()).documents;
     const kat = [ids.a, ids.b, ids.c].map((id) => d.find((x) => x.id === id).category);
-    return soll(/✓ Speichern/.test(knopf) && /Gespeichert ✓/.test(text) && kat[0] === ziel && kat[1] === ziel && kat[2] === "Sammelprobe Ahornweg", { knopf, text, kat, ziel });
+    return soll(/^Speichern$/.test(knopf.trim()) && /Gespeichert ✓/.test(text) && kat[0] === ziel && kat[1] === ziel && kat[2] === "Sammelprobe Ahornweg", { knopf, text, kat, ziel });
   });
   await step("„Person zuordnen“: Name in der Auswahl (keine Kennung), Verknüpfung „betrifft“ angelegt", async () => {
     await page.locator("#bibliothek-suche").fill("Ahornweg Brief drei");

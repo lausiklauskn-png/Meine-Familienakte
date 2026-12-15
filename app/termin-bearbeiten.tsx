@@ -74,7 +74,7 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
       </div>
       {fehler && <p className="form-error" role="alert">{fehler}</p>}
       {onAkte && <button type="button" className="text-link" onClick={() => { onZu(); onAkte(); }} data-termin-akte>Ganze Akte ansehen ›</button>}
-      <div className="modal-actions"><ErinnerungLoeschen id={record.id} titel={titel || d.title} vaultHandle={vaultHandle} mitText onGeloescht={async (t) => { await onGespeichert(t); onZu(); }}/><button type="button" className="button secondary" onClick={onZu} disabled={busy}>Abbrechen</button><button type="button" className="button primary" onClick={() => void speichern()} disabled={busy || !titel.trim() || !datum} data-tb-speichern>{busy ? "Wird gespeichert …" : "✓ Speichern"}</button></div>
+      <div className="modal-actions"><ErinnerungLoeschen id={record.id} titel={titel || d.title} vaultHandle={vaultHandle} mitText onGeloescht={async (t) => { await onGespeichert(t); onZu(); }}/><button type="button" className="button secondary" onClick={onZu} disabled={busy}>Abbrechen</button><button type="button" className="button primary" onClick={() => void speichern()} disabled={busy || !titel.trim() || !datum} data-tb-speichern>{busy ? "Wird gespeichert …" : "Speichern"}</button></div>
     </section>
   </div>;
 }

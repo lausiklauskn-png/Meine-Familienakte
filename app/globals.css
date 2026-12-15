@@ -2698,6 +2698,9 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .auswahl-hinweis { flex-basis: 100%; color: var(--muted); }
 .auswahl-form { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .auswahl-form label { display: grid; gap: 4px; min-width: 220px; }
+/* HS3 15.12.2026 (Foto umbenennen-360): Knöpfe in eigener Zeile; am Handy rechts 64 px frei, dort schwebt der ✦-Knopf */
+.auswahl-form-knoepfe { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--knopf-luecke, 6px); margin-bottom: 4px; }
+@media (max-width: 600px) { .auswahl-form-knoepfe { padding-right: 64px; } }
 .auswahl-kaestchen { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; }
 .auswahl-platz { display: inline-block; width: 32px; }
 .button.gefahr { color: var(--red); border-color: #d9a9ad; }
