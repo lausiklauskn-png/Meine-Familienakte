@@ -8,7 +8,8 @@ import type { StapelQuelle } from "./stapel-pruefen";
 export const STAPEL_BEREIT = "familienakte:stapel-bereit";
 export const STAPEL_PRUEFEN_OEFFNEN = "familienakte:stapel-pruefen-oeffnen";
 
-export type HintergrundStand = { quellen: StapelQuelle[]; fertig: number; briefe: number; laeuft: boolean; text: string; fehler: string; analysen: Map<string, StapelAnalyse>; uebernommen?: boolean };
+export type HintergrundStand = { quellen: StapelQuelle[]; fertig: number; briefe: number; laeuft: boolean; text: string; fehler: string; analysen: Map<string, StapelAnalyse>; uebernommen?: boolean;
+  /** 2.28.120 Punkt 10: „Anhalten“ getippt – hält nach der aktuellen Datei an */ haltWunsch?: boolean };
 let job: HintergrundStand | null = null;
 const hoerer = new Set<(s: HintergrundStand | null) => void>();
 const melden = () => hoerer.forEach((h) => h(job));
@@ -21,6 +22,9 @@ export function hintergrundHoeren(h: (s: HintergrundStand | null) => void) { hoe
 /** Das Werkzeug übernimmt einen fertigen Auftrag (ein laufender bleibt im Hintergrund und meldet sich am Ende). */
 export function hintergrundUebernehmen(): HintergrundStand | null { const j = job; if (!j || j.laeuft) return null; j.uebernommen = true; job = null; melden(); return j; }
 
+/** 2.28.120 Punkt 10: „Anhalten“ – nach der aktuellen Datei; Gelesenes bleibt gemerkt. */
+export function hintergrundAnhalten() { if (job?.laeuft) { job.haltWunsch = true; melden(); } }
+
 /** Startet das Lesen aller gewählten Stapel (Dateien schon geholt). Läuft schon einer, wird nichts neu gestartet. */
 export function hintergrundStarten(quellen: StapelQuelle[]) {
   if (job?.laeuft) return false;
@@ -28,16 +32,19 @@ export function hintergrundStarten(quellen: StapelQuelle[]) {
   job = j; melden();
   void (async () => {
     const { stapelLesen } = await import("./stapel-trennen"); // erst beim Start laden (die Akte bindet nur die Ereignisnamen ein)
+    const fehler: string[] = [];
     for (const [i, q] of quellen.entries()) {
+      if (j.haltWunsch) { fehler.push(`Angehalten nach Stapel ${i} von ${quellen.length} – gelesene Seiten sind gemerkt.`); break; }
       if (!q.file) continue;
       try {
-        const a = await stapelLesen(q.file, (t) => { j.text = `Stapel ${i + 1} von ${quellen.length} · ${t}`; melden(); });
+        const a = await stapelLesen(q.file, (t) => { j.text = `Stapel ${i + 1} von ${quellen.length} · ${t}`; melden(); }, { nachlesen: true }); // HS2: schlecht gelesene Seite einmal mit „Genau“
         j.analysen.set(q.key, a); j.fertig = i + 1; j.briefe += a.teile.length; melden();
       } catch (e) {
-        j.fehler = (e as Error)?.name === "StapelAbgebrochen" ? `Angehalten bei Stapel ${i + 1} von ${quellen.length} – gelesene Seiten sind gemerkt.` : `„${q.name}“: ${e instanceof Error ? e.message : "nicht lesbar"}`;
-        break;
+        if ((e as Error)?.name === "StapelAbgebrochen") { fehler.push(`Angehalten bei Stapel ${i + 1} von ${quellen.length} – gelesene Seiten sind gemerkt.`); break; }
+        fehler.push(`„${q.name}“: ${e instanceof Error ? e.message : "nicht lesbar"}`); // 2.28.120: der Lauf hält nicht an – der nächste Stapel kommt dran
       }
     }
+    j.fehler = fehler.join(" · ");
     j.laeuft = false; j.text = ""; melden();
     if (j.uebernommen) return;
     window.dispatchEvent(new CustomEvent(STAPEL_BEREIT, { detail: { briefe: j.briefe, stapel: j.fertig, gesamt: quellen.length, fehler: j.fehler } }));

@@ -18,6 +18,10 @@ export const leserVorgabe = (): Leser => "schnell";
 export function leserWahl(): Leser { try { const w = localStorage.getItem(SCHLUESSEL); return w === "schnell" || w === "genau" ? w : leserVorgabe(); } catch { return leserVorgabe(); } }
 export function leserWaehlen(w: Leser) { try { localStorage.setItem(SCHLUESSEL, w); } catch { /* nur für diese Sitzung */ } window.dispatchEvent(new Event("familienakte:texterkennung")); }
 
+/** 2.28.120 (HS2): eine Erkennung erzwungen mit „Genau“ (automatischer Lauf: schlecht gelesene Seite einmal nachlesen), Wahl bleibt. */
+let genauZwang = 0;
+export async function mitGenau<T>(f: () => Promise<T>): Promise<T> { genauZwang++; try { return await f(); } finally { genauZwang--; } }
+
 export const lesekernStand = { geputzt: 0, paddle: 0, ersatz: 0, ausgelassen: 0, ungeputzt: 0, ersatzGrund: "" as string, fassung: 0 };
 (globalThis as { __lesekern?: typeof lesekernStand }).__lesekern = lesekernStand; // für die Probe tests/ui/lesekern.test.mjs
 const skript = (src: string) => new Promise<void>((ok, nein) => {
@@ -73,7 +77,7 @@ export function lesekernAnbinden(): Promise<boolean> {
       lesekernStand.fassung = K.FASSUNG;
       const ok = K.fensterAnbinden(window, {
         an: () => { if (ungeputzt) return false; try { return localStorage.getItem("familienakte-seite-putzen-v1") !== "aus"; } catch { return true; } },
-        leser: () => leserWahl() === "genau" && fw().WFPPaddleLeser ? "paddle" : "tesseract",
+        leser: () => (genauZwang > 0 || leserWahl() === "genau") && fw().WFPPaddleLeser ? "paddle" : "tesseract",
         paddle: () => fw().WFPPaddleLeser || null,
         auslassen: () => { const j = /pruefer-anhang\.js/.test(String(new Error().stack || "")); if (j) lesekernStand.ausgelassen++; return j; },
         melde: (m: { leser?: string; ersatz?: string }) => { lernZaehlen("texterkennung", m.leser === "paddle" ? "seiten.genau" : "seiten.schnell"); if (m.ersatz) lernZaehlen("texterkennung", "genau.ersatz-schnell"); lesekernStand.geputzt++; if (m.leser === "paddle") lesekernStand.paddle++; if (m.ersatz) { lesekernStand.ersatz++; lesekernStand.ersatzGrund = String(m.ersatz); } },

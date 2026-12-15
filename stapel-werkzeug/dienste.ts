@@ -26,6 +26,8 @@ export type DiensteOptionen = {
   lernpaare?: () => readonly Lernpaar[];
   /** 2.28.120: vorhandene Textschicht nutzen, wenn sie taugt (Vorgabe ja); false = „Immer selbst lesen“ */
   textNutzen?: () => boolean;
+  /** 2.28.120 (HS2): Texterkennung derselben Seite mit „Genau“ (automatischer Lauf: schlecht gelesene Seite einmal nachlesen); null = schon „Genau“ */
+  ocrGenau?: (c: HTMLCanvasElement) => Promise<Zeile[] | null>;
   /** 2.28.120: vom Nutzer als richtig bestätigte Wörter (nur auf dem Gerät) – beim nächsten Lesen nicht mehr unsicher */
   woerter?: { lesen: () => readonly string[]; merken: (neu: string[]) => void };
 };
@@ -86,7 +88,7 @@ export function stapelDienste(o: DiensteOptionen) {
   }
 
   const halt = new Set<string>();
-  type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number }) => void;
+  type Hoerer = (t: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void;
   const zuhoerer = new Map<string, Set<Hoerer>>();
   const letzterStand = new Map<string, [string, { seite: number; n: number; briefe: number } | undefined]>();
   /** „Abbrechen“: das Lesen hält vor der nächsten Seite an; Gelesenes bleibt gemerkt. */
@@ -94,7 +96,7 @@ export function stapelDienste(o: DiensteOptionen) {
 
   /** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. Seite für Seite, mit Fortsetzen, Abbrechen und
    *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
-  function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number }) => void, lo: { signal?: AbortSignal } = {}): Promise<StapelAnalyse> {
+  function stapelLesen(file: File, fortschritt?: (t: string, stand?: { seite: number; n: number; briefe: number; erkennen?: boolean }) => void, lo: { signal?: AbortSignal; /** HS2: automatischer Lauf – schlecht gelesene Seite einmal mit „Genau“ nachlesen */ nachlesen?: boolean } = {}): Promise<StapelAnalyse> {
     const k = stapelSchluessel(file);
     // Mehrere Zuhörer je Stapel (Hintergrund und offenes Werkzeug zugleich); wer später dazukommt, sieht gleich den letzten Stand.
     let h = zuhoerer.get(k); if (!h) { h = new Set(); zuhoerer.set(k, h); }
@@ -117,6 +119,7 @@ export function stapelDienste(o: DiensteOptionen) {
             fortschritt: (t, st) => { letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
             ocr: async (c) => lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []),
             textNutzen: o.textNutzen ? o.textNutzen() : true,
+            ...(lo.nachlesen && o.ocrGenau ? { nachlesen: async (c: HTMLCanvasElement) => { const z = await o.ocrGenau!(c); return z ? lernpaareAnwenden(z, o.lernpaare?.() || []) : null; } } : {}),
           });
           // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
           (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };

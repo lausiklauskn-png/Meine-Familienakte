@@ -164,6 +164,19 @@
         return akte().ordnerWaehlen().then(function (r) { return r && { name: r.name, dateien: r.dateien.map(function (d) { return { pfad: d.pfad, datei: hier(d.datei) }; }) }; });
       };
     } catch { /* Browser: eigene Ordnerwahl des Organizers */ }
+    // 2.28.120 Nachtlauf (Grundsatz: alles bleibt im Organizer): Wachhalten mit Leistenmeldung, nachts „Genau“, gemerkter Scan-Ordner
+    if (akte() && typeof akte().wach === "function") W.DO_RAHMEN.wach = function () { return akte().wach(); };
+    if (akte() && akte().lesart) W.DO_RAHMEN.lesart = { lesen: function () { return akte().lesart.lesen(); }, waehlen: function (w) { akte().lesart.waehlen(w); } };
+    try {
+      if (akte() && akte().nativ() && akte().stapelOrdner) {
+        var mitDateien = function (r) { return r && { name: r.name, dateien: r.dateien.map(hier) }; };
+        W.DO_RAHMEN.stapelOrdner = {
+          gemerkt: function () { return akte().stapelOrdner.gemerkt(); },
+          waehlen: function () { return akte().stapelOrdner.waehlen().then(mitDateien); },
+          wieder: function () { return akte().stapelOrdner.wieder().then(mitDateien); },
+        };
+      }
+    } catch { /* Browser: ohne gemerkten Ordner */ }
     // 6. Dateien aus der Akte (B5: gerade gezogene Blätter aus „Mehrere Seiten“) – als wären sie auf die Fläche gezogen worden.
     //    Der Organizer fügt sie zu dem dazu, was schon da ist (gleicher Inhalt = doppelt). Wartet, bis die Fläche da ist.
     var hineinlegen = function (dateien, id, versuch) {

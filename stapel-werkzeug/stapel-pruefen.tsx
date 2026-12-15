@@ -10,10 +10,11 @@ import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, GripVertical, 
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import "./stapel-pruefen.css";
 import type { StapelAnalyse } from "./dienste";
-import { kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilText, type KleinArt, type KleinWahl, type TeilVorschlag } from "./kern/index.ts";
+import { kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilPruefen, teilText, titelSchlecht, type KleinArt, type KleinWahl, type TeilVorschlag } from "./kern/index.ts";
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
 import { ZusammenContainer, type ZfZug } from "./zusammen-container";
+import { Aktiv, Balken } from "./aktiv";
 import { KI_STUECK, kiAlles, kiSortieren, kiTextPruefen, lernZaehlen, type KiBerichtigung, type KiOcrTeil, type KiSortVorschlag, type KiTeil, type LernEintrag } from "./ki-bearbeiten";
 import { lernpaarMerken } from "./kern/unsicher.ts";
 import { KiKopierFenster, type KopierSchritt } from "./ki-kopieren";
@@ -70,11 +71,13 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const [schritt, setSchritt] = useState<number>(fortsetzen ? fortsetzen.schritt : vomHintergrund ? 1 : 0);
   const [gewaehlt, setGewaehlt] = useState<StapelQuelle[]>(fortsetzen ? fortsetzen.quellen.map((q) => ({ key: q.key, name: q.name, itemId: q.itemId, file: q.datei, source: q.source || "Datei" })) : vomHintergrund?.quellen || []);
   const [imHg, setImHg] = useState(() => an.hintergrund?.stand()?.laeuft ? an.hintergrund.stand()!.text || "wird gelesen …" : "");
+  // 2.28.120 Punkt 10: „Anhalten“ im Hintergrund – sofort „Hält an …“, hält nach der aktuellen Datei an
+  const [hgHalt, setHgHalt] = useState(() => !!(an.hintergrund?.stand() as { haltWunsch?: boolean } | null)?.haltWunsch);
   // Klaus 10.12.2026 (2.28.112, 40-Seiten-Stapel): war das Fenster offen, als der Hintergrund fertig wurde, blieb es bei „1 Wählen · Weiter (0)“ –
   // das Ergebnis lag ungenutzt im Speicher. Jetzt steht groß „✓ n Briefe bereit – Jetzt prüfen“ (springt zu „2 Trennen“).
   const [bereitBriefe, setBereitBriefe] = useState<number | null>(null);
   useEffect(() => { an.hintergrund?.fenster(true); return () => an.hintergrund?.fenster(false); }, [an.hintergrund]);
-  useEffect(() => an.hintergrund?.hoeren((j) => { setImHg(j?.laeuft ? j.text || "wird gelesen …" : ""); setBereitBriefe(!organizer && j && !j.laeuft && j.briefe > 0 ? j.briefe : null); if (j && !j.laeuft && j.fehler) setHinweis(j.fehler); }), [an.hintergrund]);
+  useEffect(() => an.hintergrund?.hoeren((j) => { setImHg(j?.laeuft ? j.text || "wird gelesen …" : ""); setHgHalt(!!(j as { haltWunsch?: boolean } | null)?.haltWunsch && !!j?.laeuft); setBereitBriefe(!organizer && j && !j.laeuft && j.briefe > 0 ? j.briefe : null); if (j && !j.laeuft && j.fehler) setHinweis(j.fehler); }), [an.hintergrund]);
   const vorhandenePdfs = vorhanden;
   const dateiRef = useRef<HTMLInputElement>(null);
   const ordnerRef = useRef<HTMLInputElement>(null);
@@ -98,6 +101,15 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const [arbeit, setArbeit] = useState("");
   const [masse, setMasse] = useState(false);
   const laufend = useRef<File | null>(null);
+  // 2.28.120 Punkte 8–10: Fortschritt als Zahlen (Aktivitätszeichen + benannter Balken), „Anhalten“ mit „Hält an …“, „Später“ hält das Lesen an
+  type Lauf = { seite: number; n: number; erkennen: boolean; bewegt: number; fortgesetzt: boolean; datei?: number; dateien?: number; name?: string };
+  const [lauf, setLauf] = useState<Lauf | null>(null);
+  const [haelt, setHaelt] = useState(false);
+  const haltNachDatei = useRef(false);
+  const spaeterRef = useRef(false);
+  const neuRef = useRef(false);
+  const [neuLauf, setNeuLauf] = useState(0);
+  const laufVon = (t: string, st?: { seite: number; n: number; erkennen?: boolean }, extra: Partial<Lauf> = {}) => st ? setLauf({ seite: st.seite, n: st.n, erkennen: !!st.erkennen, bewegt: Date.now(), fortgesetzt: /fortgesetzt/.test(t), ...extra }) : undefined;
   const [sicherIds, setSicherIds] = useState<Set<string>>(() => new Set(fortsetzen?.einordnen?.sicher || []));
   const [nurUnsicher, setNurUnsicher] = useState(false);
   // Schritt 3/4
@@ -223,12 +235,12 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const [aktuelleDatei, setAktuelleDatei] = useState<File | null>(null);
   useEffect(() => {
     if (schritt !== 1 || !aktuell) return;
-    let aus = false; setFehler(""); setStand("Stapel ansehen …");
+    let aus = false; setFehler(""); setStand("Stapel ansehen …"); setLauf(null); setHaelt(false);
     void (async () => {
       try {
         const file = aktuell.file || await dateiVon(aktuell.itemId!);
         if (aus) return; setAktuelleDatei(file);
-        const a = await d.stapelLesen(file, (t) => { if (!aus) setStand(t); });
+        const a = await d.stapelLesen(file, (t, st) => { if (!aus) { setStand(t); laufVon(t, st); } });
         if (aus) return;
         zfDaten.current.set(aktuell.key, { file, analyse: a });
         const w = wiederTrennen.current && wiederTrennen.current.qKey === aktuell.key ? wiederTrennen.current : null;
@@ -245,12 +257,21 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         setGelesen({ key: aktuell.key, a });
       } catch (e) {
         if (aus) return;
+        if ((e as Error)?.name === "StapelAbgebrochen" && neuRef.current) { neuRef.current = false; setNeuLauf((x) => x + 1); return; } // „Neu starten“
+        if ((e as Error)?.name === "StapelAbgebrochen" && spaeterRef.current) return; // „Später weitermachen“ während des Lesens: Fenster geht zu
         if ((e as Error)?.name === "StapelAbgebrochen") { setFehler(""); setSchritt(0); setHinweis(`„${aktuell.name}“ angehalten – die gelesenen Seiten sind gemerkt. Beim nächsten Mal geht es dort weiter.`); return; }
         setFehler(e instanceof Error ? e.message : "Der Stapel ließ sich nicht lesen.");
       }
     })();
     return () => { aus = true; };
-  }, [schritt, k, aktuell?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [schritt, k, aktuell?.key, neuLauf]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 2.28.120 Punkt 8: gesperrte Knöpfe nennen ihren Grund – antippbar (aria-disabled), der Tipp zeigt den Grund; echtes disabled nur „läuft gerade“
+  const [grund, setGrund] = useState("");
+  useEffect(() => { if (!grund) return; const t = setTimeout(() => setGrund(""), 5000); return () => clearTimeout(t); }, [grund]);
+  useEffect(() => { setGrund(""); }, [schritt, k, gewaehlt.length, gelesen]); // nach dem Weitergehen gilt der Grund nicht mehr
+  const gesperrt = (g: string | false, los: () => void) => g ? { "aria-disabled": true as const, title: `Gesperrt: ${g}`, "data-gesperrt": g, onClick: () => setGrund(g) } : { onClick: () => { setGrund(""); los(); } };
+  const anhaltenLesen = () => { setHaelt(true); if (aktuelleDatei) d.stapelAbbrechen(aktuelleDatei); };
+  const neuStarten = () => { neuRef.current = true; setLauf(null); if (aktuelleDatei) d.stapelAbbrechen(aktuelleDatei); };
   const analyse = schritt === 1 && gelesen && gelesen.key === aktuell?.key ? gelesen.a : null;
   const n = analyse?.seiten.length || 0;
   // Weglassen (Klaus 09.12.): vorgeschlagen (Trennblatt, leer, fast leer, doppelt) schon grau; je Seite weglassen/zurückholen
@@ -366,7 +387,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         // Schmale Schnittstelle: fertige Teile mit ihrem Text an die App (ganz = das Original unverändert)
         const seitenJe = ganz ? [p.analyse.seiten.map((_, x) => x)] : p.teile;
         const dateien = ganz ? [p.file] : await d.stapelTeilen(p.file, p.analyse, p.teile, (nr, anz) => teilName(p.q.name, nr, anz), p.drehung);
-        const fertigeTeile: StapelTeil[] = dateien.map((datei, x) => ({ datei, text: teilText(p.analyse, seitenJe[x] || []), seiten: seitenJe[x] || [] }));
+        const fertigeTeile: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(p.analyse, seitenJe[x] || []); return { datei, text: teilText(p.analyse, seitenJe[x] || []), seiten: seitenJe[x] || [], ...(pr.length ? { pruefen: pr } : {}) }; });
         const ids = await an.uebergeben(p.q, fertigeTeile, !ganz);
         if (p.analyse.vorschlag.mitTrennblatt) ids.forEach((id) => sicherNeu.add(id));
         // je Brief die erkannten Zeilen seiner Seiten (für die Textschicht der lesbaren Kopie) und die Scan-Zeit
@@ -419,23 +440,25 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const restUebernehmen = async () => {
     if (!analyse || !aktuelleDatei || !teile.length) return;
     const neu: Plan[] = [...await bisher(), { q: aktuell, file: aktuelleDatei, analyse, teile, drehung }];
-    setMasse(true);
+    setMasse(true); haltNachDatei.current = false; setHaelt(false);
     try {
       for (let j = k + 1; j < gewaehlt.length; j++) {
+        if (haltNachDatei.current) { const e = new Error("angehalten"); e.name = "StapelAbgebrochen"; throw e; } // „Anhalten“: nach der aktuellen Datei
         const q = gewaehlt[j];
         const file = q.file || await dateiVon(q.itemId!);
         laufend.current = file;
-        setArbeit(`Stapel ${j + 1} von ${gewaehlt.length} · ${q.name}`);
-        const a = await d.stapelLesen(file, (t) => setArbeit(`Stapel ${j + 1} von ${gewaehlt.length} · ${t}`));
+        setArbeit(`Stapel ${j + 1} von ${gewaehlt.length} · ${q.name}`); setLauf(null);
+        const a = await d.stapelLesen(file, (t, st) => { setArbeit(`Stapel ${j + 1} von ${gewaehlt.length} · ${t}`); laufVon(t, st, { datei: j + 1, dateien: gewaehlt.length, name: q.name }); });
         neu.push({ q, file, analyse: a, teile: a.teile.length ? a.teile : [a.seiten.map((_, i) => i)] });
       }
       laufend.current = null; setPlaene(neu);
       await anlegen(neu);
     } catch (e) {
-      laufend.current = null;
+      laufend.current = null; setLauf(null); setHaelt(false);
+      if ((e as Error)?.name === "StapelAbgebrochen" && spaeterRef.current) return;
       if ((e as Error)?.name === "StapelAbgebrochen") { setPlaene(neu); setArbeit(""); setFehler(`Angehalten nach ${neu.length} von ${gewaehlt.length} Stapeln. Gelesene Seiten sind gemerkt – „Alle übrigen übernehmen“ macht dort weiter.`); }
       else { setArbeit(""); setFehler(e instanceof Error ? e.message : "Der Stapel ließ sich nicht lesen."); }
-    } finally { setMasse(false); }
+    } finally { setMasse(false); setLauf(null); }
   };
 
   // ---------- Block D: Später weitermachen ----------
@@ -453,11 +476,14 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       briefe: ids, herkunft: hk, ...(organizer ? {} : { einordnen: { karten, sicher: [...sicherIds], ablage } }), zusammen: { eintraege: zf, entnommen } };
   };
   const spaeter = async () => {
+    // 2.28.120 Punkt 8: auch WÄHREND des Lesens – Lesen sicher anhalten (gelesene Seiten sind gemerkt), Stand merken, Fenster zu
+    const liest = (schritt === 1 && !analyse && aktuelleDatei) || laufend.current;
+    if (liest) { spaeterRef.current = true; if (aktuelleDatei && !analyse) d.stapelAbbrechen(aktuelleDatei); if (laufend.current) d.stapelAbbrechen(laufend.current); }
     setArbeit("Wird gemerkt …");
-    try { if (await an.stand.merken(standJetzt())) onClose(); else setHinweis("Konnte nicht gemerkt werden (Speicher des Browsers voll oder gesperrt)."); }
+    try { if (await an.stand.merken(standJetzt())) onClose(); else { spaeterRef.current = false; setHinweis("Konnte nicht gemerkt werden (Speicher des Browsers voll oder gesperrt)."); } }
     finally { setArbeit(""); }
   };
-  const SpaeterKnopf = () => <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void spaeter()} title={an.texte.spaeter} data-stapel-spaeter><span className="stapel-lang">Später weitermachen</span><span className="stapel-kurz">Später weiter</span></button>;
+  const SpaeterKnopf = () => <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void spaeter()} title={arbeit ? `Gesperrt: ${arbeit}` : an.texte.spaeter} data-stapel-spaeter><span className="stapel-lang">Später weitermachen</span><span className="stapel-kurz">Später weiter</span></button>;
   // fertig abgelegt: der angefangene Stapel ist erledigt
   useEffect(() => { if (ergebnis || uebergeben !== null) void an.stand.vergessen(standId); }, [ergebnis, uebergeben, standId, an.stand]);
 
@@ -523,12 +549,12 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   // Paket 119 Punkt 7 (Klaus 14.12.: „muss für 100 Teile taugen“): in Stücken, EIN Balken „Teil 3 von 8“, Anhalten behält die fertigen,
   // „In einem Zug“ = Text prüfen + einordnen + benennen; ohne Schlüssel Kopier-Aufträge mit Zählung.
   const kiAbbruch = useRef<AbortController | null>(null);
-  const kiStart = async (weg: "alles" | "sortieren" | "ocr") => {
+  const kiStart = async (weg: "alles" | "sortieren" | "ocr", nur?: string[]) => {
     setKiMenue(false); setHinweis("");
     const ki = kiAn;
     if (!ki) { setHinweis(ein?.bearbeitenFehlt || "„Mit KI bearbeiten“ ist hier nicht eingerichtet."); return; }
     const tor = ki.tor(); if (!tor) { setHinweis(ki.torFehlt || "Ohne Pseudonymisierung geht nichts an eine KI – die Maske fehlt."); return; }
-    const gew = items.filter((it) => wahl.has(it.id) && karten[it.id]);
+    const gew = items.filter((it) => (nur ? nur.includes(it.id) : wahl.has(it.id)) && karten[it.id]);
     if (!gew.length) { setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“)."); return; }
     setArbeit("KI wird vorbereitet …");
     const ab = new AbortController(); kiAbbruch.current = ab;
@@ -619,8 +645,10 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const bestaetigte = items.filter((it) => karten[it.id]?.stimmt && bereit3(it));
   /** Unsicher = bitte genauer ansehen: Schnitt nur vorgeschlagen (kein Trennblatt), Datum oder Absender fehlt, allgemeiner Bereich,
    *  oder ein Termin, bei dem die zwei Lesungen nicht übereinstimmen. */
+  /** 2.28.120 (HS2): Gründe „bitte prüfen“ – eine schlecht gelesene Seite macht den ganzen Brief prüfenswert (auch ohne Wort-Markierungen). */
+  const pruefGruende = (id: string) => { const h = herkunft.current[id]; return h?.analyse && h.seiten?.length ? teilPruefen(h.analyse, h.seiten) : []; };
   const unsicher = (it: BriefEintrag) => { const c = karten[it.id]; if (!c) return true;
-    return !sicherIds.has(it.id) || !c.datum || !c.absender.trim() || !!ein?.allgemein.includes(c.bereich) || terminRecords(it).some((t) => !t.fest && t.uneinig); };
+    return pruefGruende(it.id).length > 0 || !sicherIds.has(it.id) || !c.datum || !c.absender.trim() || !!ein?.allgemein.includes(c.bereich) || terminRecords(it).some((t) => !t.fest && t.uneinig); };
 
   // ---------- 4 Ablegen ----------
   const [fertig, setFertig] = useState(0);
@@ -701,16 +729,20 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {vorhandenePdfs.length > 0 && <><h3 className="stapel-zwischen">{an.texte.vorhanden}</h3>
           <ul className="stapel-liste">{vorhandenePdfs.map((i) => { const key = `e|${i.id}`; const an = gewaehlt.some((g) => g.key === key);
             return <li key={i.id} className="stapel-datei-zeile"><input type="checkbox" checked={an} aria-label={`${i.titel || i.name} wählen`} onChange={() => setGewaehlt((alt) => an ? alt.filter((g) => g.key !== key) : [...alt, { key, name: i.name, itemId: i.id, source: i.source }])} data-stapel-eingang={i.id}/>{dateiLink(i.titel || i.name, () => dateiVon(i.id), { "data-stapel-dateilink": i.id })}</li>; })}</ul></>}
-        {imHg && <p className="stapel-stand" role="status" data-stapel-im-hintergrund><RefreshCw size={15} className="spin" aria-hidden="true"/> Im Hintergrund: {imHg} – die Meldung kommt, wenn alles bereit ist.</p>}
+        {imHg && <p className="stapel-stand mit-balken" role="status" data-stapel-im-hintergrund><Aktiv art="lesen"/><span className="stapel-stand-text">{hgHalt ? "Hält an … · " : "Im Hintergrund: "}{imHg}{hgHalt ? "" : " – die Meldung kommt, wenn alles bereit ist."}</span>
+          {an.hintergrund?.anhalten && (hgHalt ? <span className="stapel-haelt" data-stapel-haelt>Hält nach der aktuellen Datei an</span> : <button type="button" className="text-link" onClick={() => { setHgHalt(true); an.hintergrund?.anhalten?.(); }} data-stapel-hg-anhalten>Anhalten</button>)}</p>}
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
+        {grund && <p className="stapel-unterzeile" role="status" data-stapel-grund>{grund}</p>}
         {gewaehlt.filter((g) => g.file).length > 0 && <><h3 className="stapel-zwischen">Gewählt ({gewaehlt.filter((g) => g.file).length}){gewaehlt.filter((g) => g.file).length > 8 && <button type="button" className="text-link" onClick={() => setAlleZeigen((v) => !v)}>{alleZeigen ? " weniger zeigen" : " alle zeigen"}</button>}</h3><ul className="stapel-liste">{gewaehlt.filter((g) => g.file).slice(0, alleZeigen ? undefined : 8).map((g) => <li key={g.key} className="stapel-datei-zeile"><input type="checkbox" checked aria-label={`${g.name} abwählen`} onChange={() => setGewaehlt((alt) => alt.filter((x) => x.key !== g.key))}/>{dateiLink(g.name, () => g.file, { "data-stapel-dateilink": g.key })}</li>)}</ul></>}
         {!bereit && <p className="form-error">{an.texte.ohneSpeicher}</p>}
-        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}{organizer && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit} onClick={() => void ohneTrennen()} title="Jede gewählte Datei geht ganz weiter, ohne Lesen und Trennen" data-stapel-ohne-trennen><span className="stapel-lang">Weiter ohne Trennen</span><span className="stapel-kurz">Ohne Trennen</span></button>}{an.hintergrund && <button type="button" className="button secondary" disabled={!gewaehlt.length || !bereit || !!arbeit || !!imHg} onClick={() => void imHintergrund()} title={organizer ? "Lesen, Texterkennung und Trennen laufen weiter, auch wenn dieses Fenster zu ist. Die Teile kommen danach in die Liste." : "Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung."} data-stapel-hintergrund><span className="stapel-lang">Im Hintergrund vorbereiten</span><span className="stapel-kurz">Im Hintergrund</span></button>}<button type="button" className="button primary knopf-haupt" disabled={!gewaehlt.length || !bereit} onClick={() => { setPlaene([]); setK(0); setSchritt(1); }} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
+        <div className="modal-actions">{gewaehlt.length > 0 && <SpaeterKnopf/>}{organizer && <button type="button" className="button secondary" disabled={!!arbeit} title="Jede gewählte Datei geht ganz weiter, ohne Lesen und Trennen" {...gesperrt(!gewaehlt.length ? "Erst ein PDF wählen." : !bereit ? an.texte.ohneSpeicher : false, () => void ohneTrennen())} data-stapel-ohne-trennen><span className="stapel-lang">Weiter ohne Trennen</span><span className="stapel-kurz">Ohne Trennen</span></button>}{an.hintergrund && <button type="button" className="button secondary" disabled={!!arbeit} {...gesperrt(!gewaehlt.length ? "Erst ein PDF wählen." : !bereit ? an.texte.ohneSpeicher : imHg ? "Im Hintergrund läuft schon ein Lauf – erst anhalten oder abwarten." : false, () => void imHintergrund())} title={organizer ? "Lesen, Texterkennung und Trennen laufen weiter, auch wenn dieses Fenster zu ist. Die Teile kommen danach in die Liste." : "Lesen, Texterkennung und Trennvorschläge laufen weiter, auch wenn dieses Fenster zu ist. Danach kommt eine Meldung."} data-stapel-hintergrund><span className="stapel-lang">Im Hintergrund vorbereiten</span><span className="stapel-kurz">Im Hintergrund</span></button>}<button type="button" className="button primary knopf-haupt" {...gesperrt(!gewaehlt.length ? "Erst ein PDF wählen (oben „PDF wählen“ oder „Ordner wählen …“)." : !bereit ? an.texte.ohneSpeicher : false, () => { setPlaene([]); setK(0); setSchritt(1); })} data-stapel-weiter>Weiter ({gewaehlt.length}) <ChevronRight size={16} aria-hidden="true"/></button></div>
       </section>}
 
       {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">
         <p className="stapel-unterzeile"><span className="stapel-name">{gewaehlt.length > 1 ? `Stapel ${k + 1} von ${gewaehlt.length}: ` : ""}{dateiLink(aktuell?.name || "", () => aktuelleDatei, { "data-stapel-dateilink": "aktuell" })}</span></p>
-        {!analyse && !fehler && <p className="stapel-stand" role="status" data-stapel-stand><RefreshCw size={15} className="spin" aria-hidden="true"/> {stand} <button type="button" className="text-link" onClick={() => aktuelleDatei && d.stapelAbbrechen(aktuelleDatei)} data-stapel-abbrechen>Abbrechen</button></p>}
+        {!analyse && !fehler && <p className="stapel-stand mit-balken" role="status" data-stapel-stand><Aktiv art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt} onNeu={neuStarten}/><Balken n={lauf?.seite} gesamt={lauf?.n} name="Stapel lesen"/>
+          <span className="stapel-stand-text" data-stapel-stand-text>{haelt ? "Hält an …" : lauf ? `Datei ${k + 1} von ${gewaehlt.length} · Seite ${lauf.seite} von ${lauf.n} · ${aktuell?.name || ""}${lauf.fortgesetzt ? " · fortgesetzt" : ""}` : stand}</span>
+          {haelt ? <span className="stapel-haelt" data-stapel-haelt>Hält nach der aktuellen Seite an</span> : <button type="button" className="text-link" onClick={anhaltenLesen} data-stapel-abbrechen>Anhalten</button>}</p>}
         {fehler && <p className="form-error">{fehler}</p>}
         {analyse && <p className={`stapel-art ${sicher ? "sicher" : "vorschlag"}`} data-stapel-art={sicher ? "sicher" : "vorschlag"} data-stapel-briefe={teile.length}>{n} {n === 1 ? "Seite" : "Seiten"} · {teile.length} {teile.length === 1 ? "Brief" : "Briefe"} · {sicher ? "Trennblatt erkannt" : teile.length > 1 ? "Vorschlag – bitte prüfen" : "kein Briefanfang erkannt"}</p>}
         {analyse && (kiAn || ein?.bearbeitenFehlt) && (() => { const nT = teile.length, g = teile.filter((_, t) => trennGewaehlt.has(t)).length, alle = nT > 0 && g === nT, teil = g > 0 && !alle;
@@ -746,6 +778,8 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
             {weg.has(i) ? <><span className="stapel-weg" data-stapel-weg>{wegWahl.get(i) === "von dir" ? "weggelassen" : `weggelassen · ${wegWahl.get(i)}`}</span>
               <button type="button" className="button secondary klein" onClick={() => { const k = klein.find((x) => x.seite === i); if (k && wegWahl.get(i) === "Kleingedrucktes") kleinWaehlen(i, k.art, "anhaengen"); else weglassen(i); }} data-seite-zurueck={i}><Undo2 size={14} aria-hidden="true"/>Rückgängig</button></>
               : <>{analyse.beilage?.includes(i) && <span className="stapel-beilage" data-stapel-beilage>Beilage/Werbung?</span>}
+                {/* 2.28.120 Punkt 7: schlecht gelesene Seite – nur Ziffern-Angaben sind markiert; besser neu lesen (Genau) oder „Text mit KI prüfen“ */}
+                {analyse.seiten[i]?.schlecht ? <span className="stapel-schlecht" title={`${analyse.seiten[i].schlecht} Wörter waren unsicher – markiert sind nur Ziffern-Angaben. Besser mit „Genau“ neu lesen oder „Text mit KI prüfen“.`} data-stapel-schlecht={analyse.seiten[i].schlecht}>schlecht gelesen</span> : null}
                 {(() => { const k = klein.find((x) => x.seite === i); if (!k) return null; const vor = teilVon.get(i - 1);
                   return <span className="stapel-klein" data-stapel-klein={i} data-stapel-klein-art={k.art}>
                     <span className="stapel-klein-text" title={`Rückseite mit ${k.art === "Rechtliches" ? "Rechtstexten" : k.art} – gehört zum Brief davor`}>{k.art}-Rückseite</span>
@@ -765,12 +799,15 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
             arbeit={!!arbeit} ergebnis={zfErgebnis?.name || null}/>}
         </div>}
         {hinweis && schritt === 1 && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
-        {arbeit && <p className="stapel-stand" role="status" data-stapel-arbeit><RefreshCw size={15} className="spin" aria-hidden="true"/> {arbeit}{masse && <> <button type="button" className="text-link" onClick={() => laufend.current && d.stapelAbbrechen(laufend.current)} data-stapel-abbrechen>Abbrechen</button></>}</p>}
+        {grund && schritt === 1 && <p className="stapel-unterzeile" role="status" data-stapel-grund>{grund}</p>}
+        {arbeit && <p className="stapel-stand mit-balken" role="status" data-stapel-arbeit><Aktiv art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt}/>{masse && <Balken n={lauf?.seite} gesamt={lauf?.n} name="Stapel lesen"/>}
+          <span className="stapel-stand-text">{masse && haelt ? "Hält an …" : masse && lauf ? `Datei ${lauf.datei} von ${lauf.dateien} · Seite ${lauf.seite} von ${lauf.n} · ${lauf.name}` : arbeit}</span>
+          {masse && (haelt ? <span className="stapel-haelt" data-stapel-haelt>Hält nach der aktuellen Datei an</span> : <button type="button" className="text-link" onClick={() => { haltNachDatei.current = true; setHaelt(true); }} data-stapel-abbrechen>Anhalten</button>)}</p>}
         <div className="modal-actions stapel-knoepfe">
           <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => k > 0 ? setK(k - 1) : setSchritt(0)}><ChevronLeft size={16} aria-hidden="true"/>Zurück</button>
           <SpaeterKnopf/>
-          {gewaehlt.length - k > 1 && <button type="button" className="button secondary" disabled={!analyse || !!arbeit} onClick={() => void restUebernehmen()} data-stapel-rest><span className="stapel-lang">Alle übrigen übernehmen ({gewaehlt.length - k - 1})</span><span className="stapel-kurz">Alle übrigen ({gewaehlt.length - k - 1})</span></button>}
-          <button type="button" className="button primary knopf-haupt" disabled={!analyse || !!arbeit} onClick={() => void weiterTrennen()} data-stapel-weiter><span className="stapel-lang">{k + 1 < gewaehlt.length ? "Trennung stimmt – nächster Stapel" : organizer ? "Trennung stimmt – übergeben" : "Trennung stimmt – weiter zum Einordnen"}</span><span className="stapel-kurz">{k + 1 < gewaehlt.length ? "Nächster Stapel" : organizer ? "Übergeben" : "Weiter"}</span> <ChevronRight size={16} aria-hidden="true"/></button>
+          {gewaehlt.length - k > 1 && <button type="button" className="button secondary" disabled={!!arbeit} {...gesperrt(!analyse ? "Der Stapel wird noch gelesen – bitte warten (oder „Später weitermachen“)." : false, () => void restUebernehmen())} data-stapel-rest><span className="stapel-lang">Alle übrigen übernehmen ({gewaehlt.length - k - 1})</span><span className="stapel-kurz">Alle übrigen ({gewaehlt.length - k - 1})</span></button>}
+          <button type="button" className="button primary knopf-haupt" disabled={!!arbeit} {...gesperrt(!analyse ? "Der Stapel wird noch gelesen – bitte warten (oder „Später weitermachen“)." : false, () => void weiterTrennen())} data-stapel-weiter><span className="stapel-lang">{k + 1 < gewaehlt.length ? "Trennung stimmt – nächster Stapel" : organizer ? "Trennung stimmt – übergeben" : "Trennung stimmt – weiter zum Einordnen"}</span><span className="stapel-kurz">{k + 1 < gewaehlt.length ? "Nächster Stapel" : organizer ? "Übergeben" : "Weiter"}</span> <ChevronRight size={16} aria-hidden="true"/></button>
         </div>
       </section>}
 
@@ -786,6 +823,9 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
           {/* Klaus 14.12.2026: EIN Haken oben wie im Mail-Programm – alle an/aus, bei Teilauswahl Zwischenzustand, nächster Tipp wählt alle */}
           {(() => { const n = items.filter((it) => wahl.has(it.id)).length, alle = items.length > 0 && n === items.length, teil = n > 0 && !alle;
             return <label className="check-row stapel-wahl-alle"><input type="checkbox" checked={alle} aria-checked={teil ? "mixed" : alle} ref={(el) => { if (el) el.indeterminate = teil; }} onChange={() => setWahl(alle ? new Set() : new Set(items.map((it) => it.id)))} aria-label="Alle wählen" data-stapel-wahl-alle/><span>Alle{n > 0 ? ` (${n} gewählt)` : ""}</span></label>; })()}
+          {/* 2.28.120 Punkt 4: unsichere Namen („Name?“, Dateiname, „Brief n“) – alle mit einem Tipp pseudonymisiert benennen lassen, mit Rückweg */}
+          {(() => { const ohne = items.filter((it) => karten[it.id] && !karten[it.id].stimmt && titelSchlecht(karten[it.id].titel || "", it.name)).map((it) => it.id);
+            return ohne.length > 0 && <button type="button" className="button secondary klein" disabled={!!arbeit} onClick={() => void kiStart("sortieren", ohne)} title="Pseudonymisiert an die KI – nur Briefe ohne sicheren Namen; nichts wird ohne „Stimmt“ übernommen" data-stapel-ki-benennen={ohne.length}>✦ Mit KI benennen ({ohne.length})</button>; })()}
           <span className="stapel-ki-knopf"><button type="button" className="button secondary klein" disabled={!!arbeit} aria-expanded={kiMenue} onClick={() => wahl.size ? setKiMenue((v) => !v) : setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“).")} title="Pseudonymisiert an die KI – Vorschläge kommen zurück, nichts wird ohne „Stimmt“ übernommen" data-stapel-ki-bearbeiten>✦ Mit KI bearbeiten ({wahl.size})</button>
             {kiMenue && <span className="stapel-ki-menue" role="menu">
               <button type="button" role="menuitem" className="button secondary klein" onClick={() => void kiStart("alles")} title="Texterkennung prüfen, einordnen und benennen – in einem Zug" data-ki-weg="alles">Alles in einem Zug</button>
@@ -804,7 +844,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
             <header>{(() => { const h = herkunft.current[it.id]; const bild = h?.analyse && h.seiten?.length ? h.analyse.seiten[h.seiten[0]]?.bild : h?.bild;
               return bild ? <button type="button" className="stapel-mini" onClick={() => setAnsicht(it.id)} aria-label={`Brief ${nr + 1} ansehen`} data-stapel-mini={nr + 1}><img src={bild} alt=""/></button> : null; })()}
               <input type="checkbox" checked={wahl.has(it.id)} onChange={(e) => setWahl((alt) => { const x = new Set(alt); if (e.target.checked) x.add(it.id); else x.delete(it.id); return x; })} aria-label={`Brief ${nr + 1} für die KI wählen`} data-stapel-wahl={nr + 1}/>
-              <b>Brief {nr + 1}</b>{c?.vonKi && <small className="badge" data-stapel-von-ki>von KI</small>}{kiVorher.current[it.id] && <button type="button" className="text-link" onClick={() => kiZurueck(it.id)} title="Vorschlag der KI zurücknehmen" data-stapel-ki-zurueck={nr + 1}><Undo2 size={13} aria-hidden="true"/>KI rückgängig</button>}{!c && <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> wird gelesen …</small>}
+              <b>Brief {nr + 1}</b>{c?.vonKi && <small className="badge" data-stapel-von-ki>von KI</small>}{pruefGruende(it.id).length > 0 && <small className="badge stapel-pruefen-grund" title={pruefGruende(it.id).join(" · ")} data-stapel-bitte-pruefen={pruefGruende(it.id).join(" · ")}>bitte prüfen</small>}{kiVorher.current[it.id] && <button type="button" className="text-link" onClick={() => kiZurueck(it.id)} title="Vorschlag der KI zurücknehmen" data-stapel-ki-zurueck={nr + 1}><Undo2 size={13} aria-hidden="true"/>KI rückgängig</button>}{!c && <small className="stapel-stand"><RefreshCw size={13} className="spin" aria-hidden="true"/> wird gelesen …</small>}
               {herkunft.current[it.id]?.seiten?.length && herkunft.current[it.id]?.analyse ? <button type="button" className="text-link stapel-ansehen" onClick={() => setAnsicht(it.id)} data-stapel-ansehen={nr + 1}><Eye size={14} aria-hidden="true"/>Ansehen</button> : null}</header>
             {c && <div className="stapel-felder">
               <label><span>Titel</span><input value={c.titel} onChange={(e) => karteSetzen(it.id, { titel: e.target.value, stimmt: false })} data-feld="titel"/></label>
