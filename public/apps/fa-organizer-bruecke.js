@@ -60,7 +60,7 @@
   var schreib = function (l) { try { W.localStorage.setItem(MERK, JSON.stringify(l.slice(0, 12))); } catch { /* nur für diese Sitzung */ } };
   function ordnerAdapter(p) {
     var a = {};
-    ["ordnerListe", "dateiLesen", "dateiBeginn", "dateiAnhaengen", "dateiFertig", "speicherFrei", "pruefsumme"].forEach(function (m) {
+    ["ordnerListe", "dateiLesen", "dateiBeginn", "dateiAnhaengen", "dateiFertig", "speicherFrei", "pruefsumme", "arbeitEntfernen"].forEach(function (m) {
       if (typeof p[m] === "function") a[m] = function (x) { return p[m](x); };
     });
     a.ordnerWaehlen = function (x) {
