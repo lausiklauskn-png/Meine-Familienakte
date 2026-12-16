@@ -123,4 +123,25 @@ const V = await import("../app/local-vault.ts");
   assert.equal(suchWoerter("Straße STRASSE straße am 15.03.2027."), "strasse am 15.03.2027");
   gruen(`Suchwörter: 100 Seiten (${seiten.join("").length} Zeichen) → ${w.length} Zeichen, jedes Wort einmal, Wort von Seite 100 dabei`);
 }
+{
+  // Klaus (über HS4): die Wortliste gilt NUR für die Wortsuche – die Bedeutungssuche indexiert den zusammenhängenden Text in Abschnitten.
+  // Ein Satz, der nur auf Seite 100 steht, muss als Satz in einem Abschnitt des Index landen (das sieht das Bedeutungsmodell).
+  const { meaningSections, MEANING_SECTIONS_MAX } = await import("../app/private-meaning-index.ts");
+  const { readFileSync } = await import("node:fs");
+  const SATZ = "Die Heizkosten werden künftig nach dem tatsächlichen Verbrauch jeder Wohnung abgerechnet.";
+  const seitenB = Array.from({ length: 100 }, (_, i) => `Seite ${i + 1} von 100. ${"Allgemeine Hinweise zur Abrechnung und zum Vertrag. ".repeat(28)}${i === 99 ? SATZ : ""}`);
+  const h = new MemoryDirectoryHandle("B");
+  const textB = seitenB.join("\f");
+  const d = await V.saveLocalDocument(h, new File([new Uint8Array([37, 80, 68, 70, 10, 9])], "Mietvertrag.pdf", { type: "application/pdf" }), { category: "Wohnen", documentDate: null, notes: null, textAuszug: textB.slice(0, 20000), volltext: { text: textB, quelle: "eingang" } });
+  const voll = (await V.dokumentVolltext(h, d)).text;
+  const satzIn = (txt) => meaningSections(txt).texts.some((t) => t.includes(SATZ));
+  assert.ok(satzIn(voll), "der Satz von Seite 100 steht zusammenhängend in einem Abschnitt des Index");
+  assert.ok(!meaningSections(voll).limited && meaningSections(voll).texts.length <= MEANING_SECTIONS_MAX, "100 Seiten ganz indexiert");
+  // Gegenprobe: aus der Wortliste (suchWoerter) entstünde kein Satz mehr – so dürfte die Bedeutungssuche nie indexieren
+  assert.ok(!satzIn(suchWoerter(voll)), "Wortliste enthält den Satz nicht");
+  // und der Index-Weg liest wirklich den vollen Text (Quelltext: dokumentVolltext vor dem Auszug, kein suchWoerter)
+  const corpus = readFileSync(new URL("../app/private-meaning-corpus.ts", import.meta.url), "utf8");
+  assert.match(corpus, /dokumentVolltext\(handle, document\)/); assert.doesNotMatch(corpus, /suchWoerter/);
+  gruen("Bedeutungssuche: Satz von Seite 100 steht zusammenhängend in einem Index-Abschnitt (voller Text, 100 Seiten ganz); Gegenprobe: aus der Wortliste entstünde er nicht; der Index-Weg nimmt dokumentVolltext, nie die Wortliste");
+}
 console.log(`\nVoller Text (2.28.122): ${n} grün`);
