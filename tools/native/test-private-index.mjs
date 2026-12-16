@@ -55,7 +55,8 @@ try {
   check('Private cache contains model, revision, dimensions and text hashes; no source text',rows.every(r=>r.scope&&r.textHash.length===64&&r.model.revision.length===40&&r.vector.length===r.model.dim&&!('text' in r)));
   await new Promise((resolve,reject)=>{const tx=db.transaction('vectors','readwrite');for(const row of rows.filter(r=>r.scope===scope&&r.model.revision===base.revision))tx.objectStore('vectors').put({...row,vector:new Float32Array(384)});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});db.close();
   r=await I.searchMeaningIndex({scope,documents:docs,query:'Wohnung',currentScope:()=>scope,embed});check('Damaged vectors never enter search',r.hits.length===0);
-  const text='Anfang '+('Mitte '.repeat(20000))+' Schluss';const split=I.meaningSections(text);check('Bounded long-text coverage retains both ends and reports limit',split.limited&&split.texts.length===60&&split.texts[0].startsWith('Anfang')&&split.texts.at(-1).endsWith('Schluss'));
+  const text='Anfang '+('Mitte '.repeat(80000))+' Schluss';const split=I.meaningSections(text);check('Bounded long-text coverage retains both ends and reports limit',split.limited&&split.texts.length===I.MEANING_SECTIONS_MAX&&split.texts[0].startsWith('Anfang')&&split.texts.at(-1).endsWith('Schluss'));
+  { const voll=I.meaningSections('x '.repeat(70000)); check('2.28.122: ein voller Text von 100 Seiten (140.000 Zeichen) wird ganz indexiert, ohne Lücke', !voll.limited && voll.texts.length===Math.ceil((voll.texts.join('').length? 139999-200:0)/1400)); }
   await I.clearMeaningIndex('akte-a');check('Deleting rebuildable index preserves other vault',(await I.activeMeaningModel('akte-a'))===null&&(await I.activeMeaningModel('akte-b')).id===small.id);
   return results;
  });

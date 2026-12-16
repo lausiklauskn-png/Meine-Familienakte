@@ -64,6 +64,7 @@ export function CentralIntakeCenter({
   onReview,
   onExtractAttachments,
   onToggle,
+  onAlleSetzen,
   onSetStatus,
   onSammelAblegen,
   onLoeschen, akte = [], onAnsehen, onBeideBehalten,
@@ -98,6 +99,8 @@ export function CentralIntakeCenter({
   onReview: (id: string, frist?: boolean) => void;
   onExtractAttachments: (id: string) => void;
   onToggle: (id: string) => void;
+  /** 2.28.122: „Alle“ setzt fest (an/aus) statt umzuschalten – zwei schnelle Tipps hoben sich vorher gegenseitig auf. */
+  onAlleSetzen?: (ids: string[], wert: boolean) => void;
   onSetStatus: (ids: string[], status: CentralIntakeStatus) => void;
   /** Sammelbestätigung (2.28.39): angehakte Eingänge so ablegen wie „Geprüft lokal speichern“; fristIds = „Frist anlegen“ angehakt. */
   onSammelAblegen?: (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void) => Promise<{ abgelegt: number; fehler: string[] }>;
@@ -236,7 +239,7 @@ export function CentralIntakeCenter({
       {filter !== "alle" && <p className="queue-filter-hinweis" data-queue-filter-an>Gezeigt: nur „{FILTER_STATUS[filter]}“ ({sichtbar.length}). <button type="button" className="text-link" onClick={() => setFilter("alle")}>Alle zeigen</button></p>}
       <AuswahlLeiste name="Eingänge" gesamt={activeQueue.length} gewaehlt={selectedIds.length}
         zusatz={<button type="button" className="icon-button queue-alle-auf" onClick={alleUmschalten} aria-label={alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"} title={alleAuf ? "Zeilen zuklappen" : "Alle Zeilen aufklappen"} aria-expanded={alleAuf} data-eingang-alle-auf={alleAuf ? "ja" : "nein"}>{alleAuf ? <ChevronsDownUp size={16} aria-hidden="true"/> : <ChevronsUpDown size={16} aria-hidden="true"/>}</button>}
-        onAlle={(alle) => activeQueue.forEach((item) => item.selected !== alle && onToggle(item.id))}
+        onAlle={(alle) => onAlleSetzen && !(globalThis as { __sammelAlleAlt?: boolean }).__sammelAlleAlt ? onAlleSetzen(activeQueue.map((item) => item.id), alle) : activeQueue.forEach((item) => item.selected !== alle && onToggle(item.id))}
         hinweis={selectedIds.length > ablegbarIds.length ? `${selectedIds.length - ablegbarIds.length} davon bitte einzeln prüfen (✎) – sie bleiben liegen.` : "Abgelegt wird so, wie es in der Zeile steht. Unsichere sind abgewählt und werden einzeln geprüft (✎)."}
         aktionen={[
           ...(onSammelAblegen ? [{ key: "ablegen", haupt: true, kurz: sammel.laeuft ? `… ${sammel.fertig}/${sammel.gesamt}` : <><FolderInput size={16} aria-hidden="true"/> {ablegbarIds.length}</>, kurzName: sammel.laeuft ? `Wird abgelegt … ${sammel.fertig} von ${sammel.gesamt}` : `Ablegen (${ablegbarIds.length})`, disabled: sammel.laeuft,

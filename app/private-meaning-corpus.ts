@@ -1,4 +1,4 @@
-import { getVaultSummary, inventoryTextHint, readLocalDocumentFile, readLocalVaultData } from "./local-vault";
+import { dokumentVolltext, getVaultSummary, inventoryTextHint, readLocalDocumentFile, readLocalVaultData } from "./local-vault";
 import { loadPdfJs } from "./file-viewer";
 import { cockpitRecordLabel } from "../lib/family-cockpit";
 import { memoryData } from "../lib/family-memory";
@@ -34,6 +34,15 @@ export async function readMeaningCorpus(handle: FileSystemDirectoryHandle, check
   check(); const scope = (await getVaultSummary(handle)).vaultId, data = await readLocalVaultData(handle); check();
   const documents: MeaningDocument[] = [], targets = new Map<string, MeaningTarget>(); let metadataOnly = 0, partial = 0;
   for (const document of data.documents) {
+    // 2.28.122: liegt der ganze Text schon beim Dokument (Organizer, Eingang, Genau), nimmt der Index ihn – alle Seiten, keine neue Erkennung
+    const voll = await dokumentVolltext(handle, document).catch(() => null); check();
+    if (voll?.text.trim()) {
+      const id = "d:" + document.id;
+      documents.push({ id, text: indexText(document, voll.text) });
+      const sensitive = isSensitiveHealthText(document.originalName, document.category, document.notes);
+      targets.set(id, { targetId: document.id, section: sensitive ? "health" : "documents", title: protectedFamilyLabel({ label: document.originalName, category: document.category, notes: document.notes }) });
+      continue;
+    }
     check(); const file = await readLocalDocumentFile(handle, document.id); check();
     let text = "", limited = false;
     if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
