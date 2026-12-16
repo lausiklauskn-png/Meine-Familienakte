@@ -26,6 +26,16 @@ function herkunft(r: FamilyRecordUnion): string[] {
 }
 
 export const lebenderTermin = (r: FamilyRecordUnion) => istTermin(r) && r.status !== "archiviert" && !(r.data as { geloeschtAm?: string }).geloeschtAm;
+/** Nur Proben: Gegenprobe „alter Stand“ (vor 2.28.122) */
+export const merkerAus = () => Boolean((globalThis as { __erledigtMerkerAus?: boolean }).__erledigtMerkerAus);
+/** 2.28.122 (Erledigt-Merker): Termin, der nicht wieder offen werden darf – erledigt, archiviert, zurückgestellt oder im Papierkorb. */
+export const fertigerTermin = (r: FamilyRecordUnion) => istTermin(r) && (["erledigt", "archiviert", "zurückgestellt"].includes(String(r.status)) || Boolean((r.data as { geloeschtAm?: string }).geloeschtAm));
+/** 2.28.122: „Erledigt gewinnt“ beim Zusammenführen zweier gleicher Termine – ist einer erledigt, ist es der behaltene auch. */
+export function erledigtGewinnt(behalten: FamilyRecordUnion, anderer: FamilyRecordUnion): { status?: string; completedAt?: string } {
+  if (merkerAus() || behalten.status === "erledigt" || anderer.status !== "erledigt") return {};
+  const c = (anderer.data as { completedAt?: string }).completedAt;
+  return { status: "erledigt", ...(c ? { completedAt: c } : {}) };
+}
 
 export type DoppelGruppe = {
   /** Fester Schlüssel der Gruppe (für Haken und „Beide behalten“). */
@@ -93,7 +103,9 @@ export function schonDa(records: FamilyRecordUnion[], titel: string, tag: string
  *  Sicherung neu dazukäme, aber hier schon als offener Termin liegt (gleiche Kennung beim Anbieter oder gleicher Titel, Tag und Uhrzeit),
  *  wird nicht noch einmal angelegt. Liefert: Kennung in der Sicherung → Kennung des vorhandenen Termins hier. */
 export function schonHierBeimEinlesen(hier: FamilyRecordUnion[], neuDazu: FamilyRecordUnion[]): Map<string, string> {
-  const lebend = hier.filter(lebenderTermin).sort(aelter);
+  // 2.28.122: auch erledigte, archivierte, gelöschte hier sind Ziel – ein offener Stand aus der Sicherung belebt sie nicht wieder.
+  // Lebende zuerst (sie bekommen, was fehlt), dann die übrigen.
+  const lebend = [...hier.filter(lebenderTermin).sort(aelter), ...(merkerAus() ? [] : hier.filter((r) => fertigerTermin(r) && !lebenderTermin(r)).sort(aelter))];
   const nachHerkunft = new Map<string, string>(), nachSchluessel = new Map<string, string>();
   for (const r of lebend) { for (const k of herkunft(r)) if (!nachHerkunft.has(k)) nachHerkunft.set(k, r.id); const s = recordSchluessel(r); if (s && !nachSchluessel.has(s)) nachSchluessel.set(s, r.id); }
   const aus = new Map<string, string>();
@@ -122,6 +134,7 @@ export function termineEntdoppeln(hierRecords: FamilyRecordUnion[], ergebnis: { 
     // Kopie statt Änderung am Eingang (der Plan hält noch die Stände von hier).
     const da = { ...recs[i], data: { ...(recs[i].data as object) } } as FamilyRecordUnion;
     const erg = ergaenzung(da, dort); Object.assign(da.data as Record<string, unknown>, erg.data); if (erg.notes) da.notes = erg.notes;
+    const eg = erledigtGewinnt(da, dort); if (eg.status) { da.status = eg.status; if (eg.completedAt) (da.data as Record<string, unknown>).completedAt = eg.completedAt; } // 2.28.122
     if (erg.data.farbe) farben++;
     recs[i] = da;
   }
