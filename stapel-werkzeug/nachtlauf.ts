@@ -48,11 +48,11 @@ export type NachtlaufStand = {
   uebersprungen: number;
   teile: number;
   fehler: NachtlaufFehler[];
-  /** `speichern`: nach der letzten Seite – Briefe werden gespeichert (k von n), je Teil eine Bewegung (kein falsches „hängt?“) */
+  /** `speichern`: nach der letzten Seite – Briefe werden gespeichert (k von n), je Teil eine Bewegung (kein falscher Stillstand) */
   aktuell?: { name: string; seite: number; seiten: number; speichern?: { k: number; n: number } };
   /** Name des gemerkten Ordners (Fortsetzen ohne Neuwahl) */
   ordner?: string;
-  /** Zeit der letzten Bewegung (Seite gelesen) – für „hängt?“ */
+  /** Zeit der letzten Bewegung (Seite gelesen) – für die Stillstandsanzeige */
   bewegt: number;
   fertig?: boolean;
   /** 2.28.122: warum angehalten, wenn nicht vom Nutzer (z. B. die App meldete vollen Speicher über `vorStapel`) */
@@ -75,7 +75,7 @@ export function nachtlaufText(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell
 
 export type NachtlaufOptionen = {
   dienste: Pick<StapelDienste, "stapelLesen" | "stapelTeilen" | "stapelVergessen" | "stapelAbbrechen">;
-  /** Teile in die Liste der App; `teilFertig(k)` nach jedem gespeicherten Teil (k = 1 …) – zählt „Briefe speichern k von n“ und hält „hängt?“ fern */
+  /** Teile in die Liste der App; `teilFertig(k)` nach jedem gespeicherten Teil (k = 1 …) – zählt „Briefe speichern k von n“ und hält den Stillstand fern */
   uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean, teilFertig?: (k: number) => void) => Promise<string[]>;
   speicher: NachtlaufSpeicher;
   /** Dateien neu holen (gemerkter Ordner), z. B. nach einem Neustart; null = nicht möglich */
@@ -141,7 +141,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
           const teile = vorschlagTeile(a, o.kleingedruckt);
           const ganz = teile.length === 1 && teile[0].length === a.seiten.length;
           const liste = ganz ? [a.seiten.map((_, x) => x)] : teile;
-          // 2.28.122: nach der letzten Seite „Briefe speichern k von n“ – je Teil eine Bewegung, sonst stünde nach langem Speichern „hängt?“
+          // 2.28.122: nach der letzten Seite „Briefe speichern k von n“ – je Teil eine Bewegung, sonst stünde nach langem Speichern „Keine Bewegung“
           const speichern = (k: number) => {
             s.aktuell = { name: q.name, seite: a.seiten.length, seiten: a.seiten.length, speichern: { k, n: liste.length } }; s.bewegt = jetzt(); melden();
             zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) }); void wach?.update(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt).catch(() => undefined);
