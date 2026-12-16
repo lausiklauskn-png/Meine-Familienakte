@@ -1,27 +1,45 @@
 /**
  * Aktivitätszeichen (2.28.120, HS2 nach Klaus' Tablet-Test der 119): 3–4 kleine Punkte in der Farbe der App, die sich bewegen – beim Lesen
  * (Seite holen) ein Lauf von links nach rechts, beim Erkennen (Texterkennung) ein Hüpfen. Steht auf derselben Zeile vor dem Balken.
- * Bei „weniger Bewegung“ (prefers-reduced-motion) pulsieren sie ruhig. Bewegt sich über 60 s nichts (`bewegt` = Zeit der letzten Seite),
- * stehen die Punkte und es kommt „hängt? Anhalten / Neu starten“. Ohne App-Namen; Farbe aus `--green` (Ersatz Grün).
+ * Bei „weniger Bewegung“ (prefers-reduced-motion) pulsieren sie ruhig. 2.28.122 (Klaus über HS4): dauert ein Schritt länger als LANG_AB,
+ * steht dahinter, WAS gerade passiert („liest Seite 43 … (seit 2 min)“). Erst wenn über HAENGT_AB weder eine neue Seite (`bewegt`) noch ein
+ * Herzschlag der Arbeit kam (herzschlag.ts: Fortschritt der Texterkennung, Rechnung innerhalb ihrer Frist), stehen die Punkte und es kommt
+ * „Keine Bewegung seit … · Neu starten“ – das Wort „hängt“ gibt es nicht mehr. Ohne App-Namen; Farbe aus `--green` (Ersatz Grün).
  */
 import { useEffect, useState, type ReactNode } from "react";
 import "./aktiv.css";
-export { laufText } from "./aktiv-text.ts";
+import { letzterHerzschlag } from "./herzschlag.ts";
+import { phaseText, stillText } from "./aktiv-text.ts";
+export { laufText, phaseVon } from "./aktiv-text.ts";
 
 export const HAENGT_AB = 60000;
+/** Ab hier steht dahinter, was gerade passiert (lange Seite, Genau-Lesen). */
+export const LANG_AB = 15000;
 /** Größe der Punkte in px – EIN Wert für alle Apps, die das Stapel-Werkzeug nutzen (HS2 15.12.: „etwa 6 px, App-Grün“). */
 export const AKTIV_PUNKT = 6;
 
-/** Punkte; bei Stillstand stehen sie, dahinter „hängt?“ und „Neu starten“ (je einmal). „Anhalten“ steht einmal in der Zeile des Aufrufers. */
-export function Aktiv({ art = "lesen", bewegt, onNeu }: { art?: "lesen" | "erkennen"; bewegt?: number; onNeu?: () => void }) {
+/** Zustand der Bewegung (eine Uhr, tickt jede Sekunde): `dauert` = Schritt läuft länger als LANG_AB, lebt aber (Seite oder Herzschlag);
+ *  `steht` = über HAENGT_AB weder neue Seite noch Herzschlag. Gegenprobe `__stapelHerzAlt`: alter Stand (nur die neue Seite zählt, „hängt?“). */
+export function useBewegung(bewegt?: number): { steht: boolean; dauert: boolean; seit: number; still: number; alt: boolean } {
   const [, tick] = useState(0);
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 2000); return () => clearInterval(t); }, []);
-  const ab = (globalThis as { __stapelHaengtAb?: number }).__stapelHaengtAb ?? HAENGT_AB; // Proben dürfen die Grenze senken
-  const steht = !!bewegt && Date.now() - bewegt > ab;
+  useEffect(() => { if (!bewegt) return; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, [bewegt]);
+  const g = globalThis as { __stapelHaengtAb?: number; __stapelLangAb?: number; __stapelHerzAlt?: boolean };
+  const ab = g.__stapelHaengtAb ?? HAENGT_AB, lang = g.__stapelLangAb ?? LANG_AB; // Proben dürfen die Grenzen senken
+  const alt = !!g.__stapelHerzAlt, jetzt = Date.now();
+  if (!bewegt) return { steht: false, dauert: false, seit: 0, still: 0, alt };
+  const zuletzt = alt ? bewegt : Math.max(bewegt, letzterHerzschlag());
+  const steht = jetzt - zuletzt > ab;
+  return { steht, dauert: !steht && !alt && jetzt - bewegt > lang, seit: jetzt - bewegt, still: jetzt - zuletzt, alt };
+}
+
+/** Punkte; bei echtem Stillstand stehen sie, dahinter „Keine Bewegung seit …“ und „Neu starten“ (je einmal).
+ *  „Anhalten“ steht einmal in der Zeile des Aufrufers, die Phase bei langem Schritt im Text der Laufzeile. */
+export function Aktiv({ art = "lesen", bewegt, onNeu }: { art?: "lesen" | "erkennen"; bewegt?: number; onNeu?: () => void }) {
+  const { steht, still, alt } = useBewegung(bewegt);
   const punkt = { width: AKTIV_PUNKT, height: AKTIV_PUNKT };
   return <span className="stapel-aktiv-zeile">
     <span className={`stapel-aktiv ${art}${steht ? " steht" : ""}`} aria-hidden="true" data-stapel-aktiv={steht ? "steht" : art}><i style={punkt}/><i style={punkt}/><i style={punkt}/><i style={punkt}/></span>
-    {steht && <span className="stapel-haengt" role="status" data-stapel-haengt>hängt?{onNeu && <> <button type="button" className="text-link" onClick={onNeu} data-stapel-neu-starten>Neu starten</button></>}</span>}
+    {steht && <span className="stapel-haengt" role="status" data-stapel-haengt>{alt ? "hängt?" : stillText(still)}{onNeu && <> <button type="button" className="text-link" onClick={onNeu} data-stapel-neu-starten>Neu starten</button></>}</span>}
   </span>;
 }
 
@@ -38,23 +56,25 @@ export function Balken({ n, gesamt, name, rolle = true, klasse }: { n?: number; 
 /**
  * Laufzeile (2.28.122, HS4): EIN Baustein für jeden laufenden Vorgang – vier Punkte als Welle (ab Werk „erkennen“), Name, Text
  * („PDF k von N · Seite i von n · Name“), benannter Balken (ohne bekannte Menge ein Streifen), „Anhalten“ bzw. „Hält an …“,
- * bei Stillstand „hängt? Neu starten“, dahinter ein Platz `aktion`. Die Akte nutzt sie in `app/fortschritt.tsx` und im Stapel-Fenster,
+ * bei langem Schritt die Phase („liest Seite 43 … (seit 2 min)“), bei echtem Stillstand „Keine Bewegung seit … · Neu starten“, dahinter ein Platz `aktion`. Die Akte nutzt sie in `app/fortschritt.tsx` und im Stapel-Fenster,
  * der Organizer per Pin.
  *  • `balken`: "zeile" (schmal in derselben Zeile, Stapel-Fenster) · "unten" (ganze Breite darunter, Hintergrund-Zeilen) · false
  *  • `haelt`: true → „Hält an …“ statt des Textes, dazu (wenn gegeben) der Satz `haeltSatz` statt „Anhalten“
  */
-export function LaufZeile({ name, zeigeName = true, text, n, gesamt, art = "erkennen", bewegt, onNeu, onAnhalten, haelt, haeltSatz, aktion, balken = "zeile", balkenRolle = true, balkenKlasse }: {
+export function LaufZeile({ name, zeigeName = true, text, n, gesamt, art = "erkennen", bewegt, phase, onNeu, onAnhalten, haelt, haeltSatz, aktion, balken = "zeile", balkenRolle = true, balkenKlasse }: {
   name: string; zeigeName?: boolean; text?: ReactNode; n?: number; gesamt?: number; art?: "lesen" | "erkennen";
-  bewegt?: number; onNeu?: () => void; onAnhalten?: () => void; haelt?: boolean; haeltSatz?: string; aktion?: ReactNode;
+  bewegt?: number; /** was gerade passiert („liest Seite 43“), erscheint erst bei langem Schritt */ phase?: string; onNeu?: () => void; onAnhalten?: () => void; haelt?: boolean; haeltSatz?: string; aktion?: ReactNode;
   balken?: "zeile" | "unten" | false; balkenRolle?: boolean; balkenKlasse?: string;
 }) {
+  const lauf = useBewegung(haelt ? undefined : bewegt);
   const b = balken ? <Balken n={n} gesamt={gesamt} name={name} rolle={balkenRolle} klasse={`${balken === "unten" ? "unten" : ""}${balkenKlasse ? ` ${balkenKlasse}` : ""}`.trim() || undefined}/> : null;
   return <span className={`laufzeile${balken === "unten" ? " mit-balken-unten" : ""}`} data-laufzeile={name}>
     <span className="laufzeile-reihe">
       <Aktiv art={art} bewegt={haelt ? undefined : bewegt} onNeu={onNeu}/>
       {zeigeName && <strong className="laufzeile-name">{name}</strong>}
       {balken === "zeile" && b}
-      <span className="laufzeile-text stapel-stand-text" data-stapel-stand-text>{haelt ? "Hält an …" : text}</span>
+      <span className="laufzeile-text stapel-stand-text" data-stapel-stand-text>{haelt ? "Hält an …" : lauf.dauert
+        ? <><span className="stapel-phase" data-stapel-phase>{phaseText(phase, lauf.seit)}</span>{text ? <span className="laufzeile-rest"> · {text}</span> : null}</> : text}</span>
       {onAnhalten && (haelt
         ? (haeltSatz && <span className="stapel-haelt" data-stapel-haelt>{haeltSatz}</span>)
         : <button type="button" className="text-link" onClick={onAnhalten} data-stapel-abbrechen>Anhalten</button>)}
