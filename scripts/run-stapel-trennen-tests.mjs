@@ -151,6 +151,18 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   gruen("Drehen geht mit in die Ablage (90°/270° im Teil), Original unverändert; Gegenprobe ohne Drehung bleibt 0°");
 }
 {
+  // 2.28.122 Punkt 4: große Datei 72 Seiten → 41 Teile, je Teil sofort weitergegeben (jeTeil) – nichts gesammelt; jeder Teil ein gültiges PDF
+  const kern = await import("../stapel-werkzeug/kern/index.ts");
+  const c = { self: {}, window: {}, setTimeout, clearTimeout, setImmediate, queueMicrotask }; vm.createContext(c); vm.runInContext(readFileSync(new URL("../public/wfpdf/pdf-lib.min.js", import.meta.url), "utf8") + ";this.__L = typeof PDFLib !== 'undefined' ? PDFLib : (self.PDFLib || window.PDFLib); this.__liste = (a) => Array.from(a);", c);
+  const liste = (a) => c.__liste(a); const L0 = c.__L; const L = { ...L0, PDFDocument: { create: () => L0.PDFDocument.create(), load: (b, o) => L0.PDFDocument.load(b, o) }, degrees: L0.degrees };
+  const d = await L.PDFDocument.create(); for (let i = 0; i < 72; i++) d.addPage(liste([595, 842])); const orig = await d.save();
+  const teile = Array.from({ length: 41 }, (_, i) => i < 31 ? liste([i * 2, i * 2 + 1].filter((x) => x < 72)) : liste([62 + i - 31])).filter((t) => t.length);
+  const seen = []; const zurueck = await kern.stapelZerlegen(orig, liste(teile), L, {}, "", async (bytes, i) => { const p = await L.PDFDocument.load(bytes); seen.push(`${i}:${p.getPageCount()}`); });
+  assert.equal(zurueck.length, 0, "nichts gesammelt"); assert.equal(seen.length, teile.length); assert.equal(seen[0], "0:2"); assert.equal(seen.at(-1), `${teile.length - 1}:1`);
+  const alt = await kern.stapelZerlegen(orig, liste(teile), L); assert.equal(alt.length, teile.length, "Gegenprobe ohne jeTeil: alle auf einmal zurück");
+  gruen(`Große Datei 72 Seiten → ${teile.length} Teile einzeln weitergegeben (je ein gültiges PDF, nichts gesammelt) – Gegenprobe: ohne jeTeil alle ${alt.length} auf einmal`);
+}
+{
   // 2.28.115 Block G: weniger unsichere Wörter + verwechselte Zeichen (Klaus 10.12.: „O und 0, 1 und T, B und 3 bei schlechten Scans“).
   const u = await import("../stapel-werkzeug/kern/unsicher.ts");
   const G = 63;
@@ -201,6 +213,14 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.equal(ein.einordnen.ablage, "kopien"); assert.deepEqual(ein.herkunft, ein1.herkunft); assert.deepEqual(ein.quellen, ein1.quellen);
   assert.ok(!("ids" in ein) && !("karten" in ein) && !("sicherIds" in ein), "alte Felder aufgeräumt");
   assert.deepEqual(st.standLesen(ein), ein, "Fassung 2 bleibt, wie sie ist");
+  // 2.28.122 (Fund CI 16.12.): die Karte zeigt den gemerkten Stand sofort aus dem Ereignis, nicht erst nach dem Nachladen
+  const sa = await import("../app/stapel-stand.ts");
+  const vorher = [{ ...basis, schritt: 1, id: "s1" }];
+  const nachher = sa.standeFortschreiben(vorher, { stand: { ...ein, id: "s1", geaendert: "2026-12-16T10:00:00Z" } }, new Set(["x", "y", "z"]));
+  assert.equal(nachher.length, 1); assert.equal(st.standZeile(nachher[0]).stand, "3 Einordnen · 3 Briefe, 2 bestätigt");
+  assert.deepEqual(sa.standeFortschreiben(nachher, { weg: "s1" }, new Set()), []);
+  assert.equal(sa.standeFortschreiben(vorher, undefined, new Set()), vorher, "ohne Angabe bleibt die Liste");
+  gruen("Karte „Angefangene Stapel“: gemerkter Stand sofort aus dem Ereignis (Trennen → Einordnen, 2 bestätigt), Verwerfen sofort weg");
   assert.equal(st.standLesen({ ...ein, fassung: st.STAND_FASSUNG + 1 }), null, "neuere Fassung: nicht anfassen");
   { const f2 = { ...ein }; delete f2.zusammen; const v2 = { ...f2, fassung: 2 }; const v3 = st.standLesen(v2);
     assert.ok(v3.fassung === 3 && v3.zusammen.eintraege.length === 0 && v3.briefe.join() === ein.briefe.join(), "Fassung 2 → 3: Container leer, sonst gleich"); }
