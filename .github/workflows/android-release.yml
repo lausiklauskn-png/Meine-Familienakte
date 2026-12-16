@@ -47,6 +47,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - name: Tag prüfen
         env:
           TAG: ${{ inputs.tag }}

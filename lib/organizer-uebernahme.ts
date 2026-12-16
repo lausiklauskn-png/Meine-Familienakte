@@ -29,7 +29,8 @@ export const organizerSchluessel = (f: OrganizerDatei) => `${f.name.toLocaleLowe
 const plain = (v: unknown, max: number) => typeof v === "string" && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v) ? v.trim() : "";
 const datum = (v: unknown) => { const s = plain(v, 40); const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}.${m[2]}.${m[1]}` : ""; };
 /** Text aus dem Index: Zeilenwechsel/Tab bleiben, andere Steuerzeichen fallen weg, höchstens 300 000 Zeichen (wie dokumentTextLesen). */
-export const organizerText = (v: unknown) => typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, 300000).trim() : "";
+// 2.28.122: der Seitenvorschub (\f) bleibt – er trennt die Seiten im vollen Text (lib/volltext.ts, Seitenbereiche)
+export const organizerText = (v: unknown) => typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000e-\u001f\u007f]/g, "").slice(0, 300000).trim() : "";
 const leer = (): OrganizerUebernahme => ({ ok: false, vorschlaege: new Map(), doppelt: new Set() });
 const FELD_NAME: Record<string, string> = { kategorie: "Bereich", schriftstueck: "Art", absender: "Absender", datum: "Datum", frist: "Frist", betrag: "Betrag", betrifft: "Person" };
 

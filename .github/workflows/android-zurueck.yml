@@ -25,6 +25,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - name: Nur für die ausdrückliche Gegenprobe den bisherigen Host einsetzen
         if: inputs.counterprobe == true
         run: |
