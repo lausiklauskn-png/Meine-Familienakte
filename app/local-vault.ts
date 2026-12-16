@@ -1,3 +1,4 @@
+import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
@@ -13,7 +14,7 @@ import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, tex
 import { fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
 import { kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
-import { ergaenzung, lebenderTermin } from "../lib/kalender-doppelte.ts";
+import { ergaenzung, lebenderTermin, merkerAus } from "../lib/kalender-doppelte.ts";
 import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
 import { zusammenfuehrenPlan } from "../lib/vorgang.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
@@ -903,6 +904,8 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
   }
   // Wiederherstellung („beliebig“) schreibt die Sicherung unverändert zurück, auch ihren Stand; sonst zählt der Stand hoch.
   index.revision = options?.revision === "beliebig" ? (index.revision ?? 0) : existingRevision + 1;
+  // 2.28.122 (Erledigt-Merker): Merkmale erledigter/archivierter/gelöschter Termine nachziehen – an EINER Stelle für jedes Schreiben
+  if (Array.isArray(index.records)) { const m = merkerPflegen(index.kalenderErledigt as ErledigtMerker[] | undefined, index.records); if (m.length || index.kalenderErledigt) index.kalenderErledigt = m; }
   index.version = 5;
   index.modelVersion = FAMILY_DATA_MODEL_VERSION;
   if (!options?.preserveTimestamp) index.updatedAt = new Date().toISOString();
@@ -3963,7 +3966,7 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const now = new Date().toISOString();
-  const z = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0, ergaenzt: 0 };
+  const z = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0, ergaenzt: 0, erledigt: 0 };
   // Brief 2026-12-08 Punkt 18: das Ende aus dem Kalender („bis“-Tag, Ende-Uhrzeit) geht mit in die Akte.
   const endeSetzen = (data: Record<string, unknown>, felder: TerminFelder) => { if (felder.bisTag) data.bisTag = felder.bisTag; else delete data.bisTag; if (felder.endeZeit) data.endeZeit = felder.endeZeit; else delete data.endeZeit; };
   const setzen = (record: FamilyRecordUnion, felder: TerminFelder, termin: FremdTermin, standLokalVon: TerminFelder) => {
@@ -3973,6 +3976,9 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
     record.updatedAt = now;
   };
   for (const s of schritte) {
+    // 2.28.122 (Erledigt-Merker): erledigt, archiviert oder gelöscht – nie wieder anlegen; auch gegen den frischen Stand geprüft
+    // (der Plan rechnete mit der Liste der Oberfläche, das Register kennt dazu die Merker von Terminen, die es nicht mehr gibt).
+    if (s.art === "erledigt" || (s.art === "anlegen" && erledigtTreffer(index.records, index.kalenderErledigt as ErledigtMerker[] | undefined, anbieter, s.termin, s.felder, { geloeschteNeu: s.geloeschteNeu }))) { z.erledigt++; continue; }
     if (s.art === "anlegen") {
       const { id, sequences } = nextFamilyRecordId("deadline", index.sequences); index.sequences = sequences;
       const quelle = quelleAus(s.termin, anbieter, s.felder, kalenderName);
@@ -4019,7 +4025,9 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
       continue;
     }
     if (s.art === "archivieren") {
-      if (record.status !== "archiviert") { record.status = "archiviert"; record.updatedAt = now; z.archiviert++; }
+      // 2.28.122: ein erledigter Termin bleibt erledigt (vorher wurde aus „erledigt“ hier „archiviert“ – und archivierte fand das Holen
+      // nicht mehr als „schon da“: über einen anderen Weg kam er als offener Termin zurück)
+      if (record.status !== "archiviert" && !(record.status === "erledigt" && !merkerAus())) { record.status = "archiviert"; record.updatedAt = now; z.archiviert++; }
       (record.data as Record<string, unknown>).kalenderQuelle = { ...((record.data as KalenderFelder).kalenderQuelle || quelleAus(s.termin, anbieter, lokaleFelder(record), kalenderName)), stand: fremdStand(s.termin), am: now };
       index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin im Kalender gelöscht – in der Akte archiviert", recordId: record.id, details: `„${(record.data as { title?: string }).title || record.id}“ bleibt archiviert; nichts wurde gelöscht.` });
       continue;
@@ -4500,6 +4508,8 @@ async function kalenderDoppelteZusammenfuehrenEinmal(handle: FileSystemDirectory
       const weg = index.records.find((r) => r.id === wegId && lebenderTermin(r)); if (!weg) continue;
       const erg = ergaenzung(bleibt, weg);
       Object.assign(bleibt.data as Record<string, unknown>, erg.data);
+      // 2.28.122: ist einer der beiden erledigt, ist es der behaltene auch (vorher ging „erledigt“ mit dem anderen in den Papierkorb)
+      const eg = erledigtGewinnt(bleibt, weg); if (eg.status) { bleibt.status = eg.status; if (eg.completedAt) (bleibt.data as Record<string, unknown>).completedAt = eg.completedAt; }
       if (erg.notes) bleibt.notes = erg.notes;
       bleibt.updatedAt = now;
       // Eingelesen (Herkunft beim Anbieter): dessen Zuordnung nicht mitlöschen – sonst entfernte der nächste Abgleich den Eintrag dort.
