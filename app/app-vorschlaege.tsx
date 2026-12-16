@@ -1,3 +1,4 @@
+import { sperrKnopf } from "./gesperrt";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Download, Pencil, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -42,7 +43,7 @@ export function AppVorschlaege({ seite, wunsch, setWunsch, profil, onNotice }: {
   const anKi = () => { if (!block) return; setWunsch(block); fertig("Block steht im Feld – jetzt die KI wählen."); };
 
   return <div className="app-vorschlaege" data-app-vorschlaege>
-    <div className="modal-actions" style={{ justifyContent: "flex-start" }}><button type="button" className="button secondary" disabled={!wunsch.trim()} onClick={merken} data-vorschlag-merken><Plus size={15}/> Als Vorschlag merken</button></div>
+    <div className="modal-actions" style={{ justifyContent: "flex-start" }}><button type="button" className="button secondary" {...sperrKnopf(!wunsch.trim() && { grund: "Erst oben aufschreiben, was sich ändern soll.", ziel: "[data-ki-wunsch]" }, merken)} data-vorschlag-merken><Plus size={15}/> Als Vorschlag merken</button></div>
     {liste.length > 0 && <div className="vorschlag-liste">
       <div className="vorschlag-kopf"><label><input type="checkbox" checked={alle} onChange={() => setWahl(alle ? new Set() : new Set(liste.map((v) => v.id)))} data-vorschlag-alle/> Meine Vorschläge ({liste.length})</label><small>{gewaehlt.length} gewählt</small></div>
       {liste.map((v) => <div key={v.id} className={`vorschlag-zeile${v.geteilt ? " geteilt" : ""}`} data-vorschlag={v.id}>
@@ -54,7 +55,7 @@ export function AppVorschlaege({ seite, wunsch, setWunsch, profil, onNotice }: {
         <button type="button" className="icon-button" aria-label="Vorschlag löschen" onClick={() => { setListe((l) => vorschlagWeg(l, v.id)); setWahl((w) => { const n = new Set(w); n.delete(v.id); return n; }); }} data-vorschlag-weg><Trash2 size={15}/></button>
       </div>)}
     </div>}
-    {liste.length > 0 && <div className="modal-actions" style={{ justifyContent: "flex-start" }}><button type="button" className="button primary" disabled={!gewaehlt.length} onClick={() => setBlock(buendeln(gewaehlt, FASSUNG))} data-vorschlag-buendeln>Bündeln ({gewaehlt.length})</button></div>}
+    {liste.length > 0 && <div className="modal-actions" style={{ justifyContent: "flex-start" }}><button type="button" className="button primary" {...sperrKnopf(!gewaehlt.length && { grund: "Erst mindestens einen Vorschlag anhaken." }, () => setBlock(buendeln(gewaehlt, FASSUNG)))} data-vorschlag-buendeln>Bündeln ({gewaehlt.length})</button></div>}
     {block != null && <>
       <textarea className="vorschlag-block" rows={Math.min(10, block.split("\n").length + 1)} value={block} onChange={(e) => setBlock(e.target.value)} aria-label="Gebündelte Vorschläge" data-vorschlag-block/>
       <div className="modal-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>

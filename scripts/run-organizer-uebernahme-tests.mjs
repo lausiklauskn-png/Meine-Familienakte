@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { organizerUebernahme, organizerIndexText, organizerSchluessel, ORGANIZER_INDEX_MAX } from "../lib/organizer-uebernahme.ts";
-import { organizerRahmenPlan, organizerRahmenAntwort } from "../lib/organizer-rahmen.ts";
+import { indexMitTexten, organizerRahmenPlan, organizerRahmenAntwort } from "../lib/organizer-rahmen.ts";
+import { organizerTextAnhaengen } from "../lib/central-intake.ts";
 import { grundFuerOrganizer, dateiKopieren } from "../app/organizer-annahme.ts";
 
 // Erfundene Beispiele. Der Index hat die Form, die der Datei-Organizer schreibt (lib/index-format.ts dort).
@@ -28,6 +29,24 @@ test("2.28.122: Index-Feld vorgang → fertig mit „als Vorgang anlegen/verknü
   assert.equal(w.fertig.vorgang, null); assert.equal(w.fertig.vorgangAnlegen, false);
   const lang = organizerUebernahme(index([eintrag(brief.name, 1200, { kategorie: "Wohnen", vorgang: "x".repeat(300), sicherheit: { kategorie: "von dir" } })]), [brief], BEREICHE);
   assert.equal(lang.vorschlaege.get(organizerSchluessel(brief)).fertig.vorgang, null, "über 120 Zeichen: verworfen wie jedes zu lange Feld");
+});
+test("2.28.122: Index-`text` reist je Datei mit (Zeilenwechsel bleiben, Steuerzeichen fallen weg) – ohne `text` keiner (Gegenprobe)", () => {
+  const r = organizerUebernahme(index([eintrag(brief.name, 1200, { kategorie: "Wohnen", text: "Seite 1\nSeite 2\u0007\tEnde" }), eintrag(fremd.name, 99, { kategorie: "Wohnen" })]), [brief, fremd], BEREICHE);
+  assert.equal(r.vorschlaege.get(organizerSchluessel(brief)).text, "Seite 1\nSeite 2\tEnde");
+  assert.equal(r.vorschlaege.get(organizerSchluessel(fremd)).text, undefined);
+});
+test("2.28.122: Text aus der Übergabe-Nachricht füllt den Index, überschreibt aber keinen vorhandenen", () => {
+  const ix = index([eintrag("Brief A.pdf", 10, { kategorie: "Wohnen" }), eintrag("Brief B.pdf", 20, { kategorie: "Wohnen", text: "vom Index" })]);
+  const j = JSON.parse(indexMitTexten(ix, new Map([["brief a.pdf", "aus der Nachricht"], ["brief b.pdf", "nicht nehmen"]])));
+  assert.equal(j.dateien[0].text, "aus der Nachricht"); assert.equal(j.dateien[1].text, "vom Index");
+  assert.equal(indexMitTexten("kein json", new Map([["x", "y"]])), "kein json");
+});
+test("2.28.122: Organizer-Text am Eingang – längerer Text ersetzt den kürzeren gelesenen (gescannt: leer), kürzerer nicht (Gegenprobe)", () => {
+  const gescannt = organizerTextAnhaengen({ analysis: { contentHint: "" } }, "ganzer Text aller Seiten");
+  assert.equal(gescannt.analysis.contentHint, "ganzer Text aller Seiten"); assert.equal(gescannt.organizerText, "ganzer Text aller Seiten");
+  const voll = organizerTextAnhaengen({ analysis: { contentHint: "eine lange vorhandene Textebene mit viel mehr Inhalt" } }, "kurz");
+  assert.equal(voll.analysis.contentHint, "eine lange vorhandene Textebene mit viel mehr Inhalt");
+  assert.deepEqual(organizerTextAnhaengen({ analysis: null }, ""), { analysis: null });
 });
 test("Organizer: unbekannter Bereich wird nicht vorgeschlagen, Größe muss passen", () => {
   const r = organizerUebernahme(index([eintrag(brief.name, 1200, { kategorie: "Erfundener Bereich", schriftstueck: "Rechnung" }), eintrag(fremd.name, 100, { kategorie: "Wohnen" })]), [brief, fremd], BEREICHE);
