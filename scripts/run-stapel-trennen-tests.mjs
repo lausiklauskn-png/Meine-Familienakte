@@ -213,6 +213,14 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.equal(ein.einordnen.ablage, "kopien"); assert.deepEqual(ein.herkunft, ein1.herkunft); assert.deepEqual(ein.quellen, ein1.quellen);
   assert.ok(!("ids" in ein) && !("karten" in ein) && !("sicherIds" in ein), "alte Felder aufgeräumt");
   assert.deepEqual(st.standLesen(ein), ein, "Fassung 2 bleibt, wie sie ist");
+  // 2.28.122 (Fund CI 16.12.): die Karte zeigt den gemerkten Stand sofort aus dem Ereignis, nicht erst nach dem Nachladen
+  const sa = await import("../app/stapel-stand.ts");
+  const vorher = [{ ...basis, schritt: 1, id: "s1" }];
+  const nachher = sa.standeFortschreiben(vorher, { stand: { ...ein, id: "s1", geaendert: "2026-12-16T10:00:00Z" } }, new Set(["x", "y", "z"]));
+  assert.equal(nachher.length, 1); assert.equal(st.standZeile(nachher[0]).stand, "3 Einordnen · 3 Briefe, 2 bestätigt");
+  assert.deepEqual(sa.standeFortschreiben(nachher, { weg: "s1" }, new Set()), []);
+  assert.equal(sa.standeFortschreiben(vorher, undefined, new Set()), vorher, "ohne Angabe bleibt die Liste");
+  gruen("Karte „Angefangene Stapel“: gemerkter Stand sofort aus dem Ereignis (Trennen → Einordnen, 2 bestätigt), Verwerfen sofort weg");
   assert.equal(st.standLesen({ ...ein, fassung: st.STAND_FASSUNG + 1 }), null, "neuere Fassung: nicht anfassen");
   { const f2 = { ...ein }; delete f2.zusammen; const v2 = { ...f2, fassung: 2 }; const v3 = st.standLesen(v2);
     assert.ok(v3.fassung === 3 && v3.zusammen.eintraege.length === 0 && v3.briefe.join() === ein.briefe.join(), "Fassung 2 → 3: Container leer, sonst gleich"); }
