@@ -141,7 +141,8 @@ export type StapelAnschluss = {
   dateiVon: (id: string) => Promise<File>;
   textVon: (id: string) => Promise<string>;
   /** Fertige Teile an die App. `aufgeteilt` = mehr als ein Teil oder Seiten weggelassen/gedreht. Gibt die Kennungen der Teile zurück. */
-  uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean) => Promise<string[]>;
+  /** 2.28.122: `teilFertig(k)` nach jedem gespeicherten Teil (k = 1 …) – der Motor zählt damit „Briefe speichern k von n“ */
+  uebergeben: (q: StapelQuelle, teile: StapelTeil[], aufgeteilt: boolean, teilFertig?: (k: number) => void) => Promise<string[]>;
   /** 2.28.121 (DO über HS3): von Hand geänderter Brieftitel (Vorschlag → neu) – die App merkt ihn als Lernpaar; ohne = nichts gemerkt */
   titelLernen?: (alt: string, neu: string) => void;
   einordnen?: StapelEinordnen;
