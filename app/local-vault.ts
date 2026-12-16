@@ -94,6 +94,9 @@ export type LocalDocument = {
   mailHerkunft?: MailHerkunft | null;
   /** Steuermappe (Bausitzung D, 08.12.2026): Merkmal „Für die Steuer“ (Jahr, Kategorie, Person, Betrag) oder bewusst „nein“. */
   steuer?: SteuerMerkmal | null;
+  /** 2.28.122 (HS4 5c): „Genau“ im Hintergrund gelesen – wann, und je Seite die Zeilen klein (Text, x, y, w, h in % der Seite) für die
+   *  Textschicht beim Teilen/Weitergeben/„lesbare Kopie“. Seiten mit eigener Textebene: null. Das Original bleibt unverändert. */
+  genau?: { am: string; s: Array<Array<[string, number, number, number, number]> | null> } | null;
 };
 
 /** Obergrenze für den gespeicherten Textauszug je Dokument (Klaus 08.11.2026: nur Text, begrenzt). */
@@ -3156,6 +3159,24 @@ export async function dokumenteTitelSetzen(handle: FileSystemDirectoryHandle, ti
   }
   if (n) await writeIndex(handle, index);
   return n;
+}
+
+/** 2.28.122 (HS4 5c): Ergebnis von „Genau im Hintergrund“ eintragen – Textauszug (Suche) und kleiner Zeilen-Stand je Seite. Das Original
+ *  bleibt unverändert; die Textschicht entsteht erst beim Teilen/Weitergeben aus diesem Stand. */
+export async function dokumentGenauSetzen(handle: FileSystemDirectoryHandle, id: string, text: string, seiten: Array<Array<{ text: string; x?: number; y: number; w?: number; h?: number }> | null>) {
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle); const am = new Date().toISOString();
+    const document = index.documents.find((d) => d.id === id); if (!document) return false;
+    const r = (z?: number) => Math.round((z ?? 0) * 10) / 10;
+    const s = seiten.map((zeilen) => zeilen ? zeilen.filter((z) => z.text.trim()).slice(0, 120).map((z) => [z.text.trim().slice(0, 300), r(z.x), r(z.y), r(z.w), r(z.h)] as [string, number, number, number, number]) : null);
+    const t = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX);
+    if (t) document.textAuszug = t;
+    document.genau = { am, s }; document.updatedAt = am;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Genau gelesen", recordId: document.id, details: `„${document.titel || document.originalName}“: ${s.filter(Boolean).length} Seite(n) im Hintergrund genau gelesen; Original unverändert.` });
+    await writeIndex(handle, index);
+    return true;
+  });
 }
 
 /** S12: Herkunft aus einer Mail an Unterlagen nachtragen (aus dem übernommenen Eingang oder einmal aus einem sicheren Anker der Notiz).

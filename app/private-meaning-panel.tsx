@@ -78,6 +78,15 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
       setMessage(`Suchindex bereit: ${result.documents} Einträge, ${result.sections} Abschnitte. ${coverage} ${result.limited.length} lange Texte nur auszugsweise indexiert.`);
     } finally { setIndexStand(null); }
   });
+  // 2.28.122 (5c): nach „Genau im Hintergrund“ geänderte Texte – ist ein Suchindex aufgebaut, wird er neu berechnet (nur geänderte Abschnitte)
+  const buildRef = useRef(build); buildRef.current = build;
+  const busyRef = useRef(busy); busyRef.current = busy;
+  useEffect(() => {
+    const neu = async () => { if (busyRef.current || !handle) return; const scope = (await getVaultSummary(handle).catch(() => null))?.vaultId; if (scope && await activeMeaningModel(scope).catch(() => null)) buildRef.current(); };
+    const h = () => { void neu(); };
+    window.addEventListener("familienakte:bedeutung-neu", h);
+    return () => window.removeEventListener("familienakte:bedeutung-neu", h);
+  }, [handle]);
   const search = () => action(async signal => {
     if (!handle) throw Error("Bitte zuerst eine Akte öffnen.");
     const scope = (await getVaultSummary(handle)).vaultId;
