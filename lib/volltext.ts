@@ -51,3 +51,17 @@ export function volltextErsetzt(alt: Pick<VolltextVerweis, "quelle" | "zeichen">
   if (alt.quelle === "genau") return false;
   return neu.zeichen > alt.zeichen;
 }
+
+/** Für die Suche: jedes Wort des vollen Texts einmal (klein, ohne Akzente, ß → ss – wie normalizeFamilySearch), in der Reihenfolge des
+ *  ersten Vorkommens. Die Suche arbeitet wortweise; so durchsucht sie bei jeder Eingabe statt 150.000 Zeichen je Dokument nur die
+ *  verschiedenen Wörter (bei 100 Seiten wenige tausend) – wichtig bei vielen langen Texten auf dem Tablet. */
+export function suchWoerter(text: string, max = 200_000): string {
+  const gesehen = new Set<string>(); const out: string[] = []; let laenge = 0;
+  for (const w of text.toLocaleLowerCase("de").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").split(/[^a-z0-9.]+/)) {
+    const t = w.replace(/^\.+|\.+$/g, "");
+    if (t.length < 2 || gesehen.has(t)) continue;
+    gesehen.add(t); out.push(t); laenge += t.length + 1;
+    if (laenge > max) break;
+  }
+  return out.join(" ");
+}

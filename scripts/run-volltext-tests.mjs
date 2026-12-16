@@ -1,6 +1,6 @@
 // 2.28.122 (HS4): voller Text je Dokument – Form, Seitenbereiche, Lesen nur bei passender Kennung, wer wen ersetzt.
 import assert from "node:assert/strict";
-const { volltextBauen, volltextLesen, seitenText, volltextNoetig, volltextErsetzt, seitenBereiche, VOLLTEXT_MAX } = await import("../lib/volltext.ts");
+const { volltextBauen, volltextLesen, seitenText, volltextNoetig, volltextErsetzt, seitenBereiche, suchWoerter, VOLLTEXT_MAX } = await import("../lib/volltext.ts");
 let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
 
 const seiten = Array.from({ length: 100 }, (_, i) => `Seite ${i + 1} von 100\n${"Text ".repeat(300)}${i === 99 ? "\nZeugnis Fernwärme 4711" : ""}`);
@@ -116,4 +116,11 @@ const V = await import("../app/local-vault.ts");
   gruen("Endgültig löschen entfernt die Textdatei mit (Gegenprobe: anderes Dokument bleibt)");
 }
 
+{
+  const w = suchWoerter(seiten.join("\f"));
+  assert.ok(w.length < 2000, `Suchwörter klein: ${w.length}`);
+  assert.ok(w.split(" ").includes("fernwarme") && w.split(" ").includes("4711") && w.split(" ").includes("zeugnis"), w.slice(-80));
+  assert.equal(suchWoerter("Straße STRASSE straße am 15.03.2027."), "strasse am 15.03.2027");
+  gruen(`Suchwörter: 100 Seiten (${seiten.join("").length} Zeichen) → ${w.length} Zeichen, jedes Wort einmal, Wort von Seite 100 dabei`);
+}
 console.log(`\nVoller Text (2.28.122): ${n} grün`);

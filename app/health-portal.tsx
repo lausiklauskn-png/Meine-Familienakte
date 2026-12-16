@@ -208,7 +208,7 @@ import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems,
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
-import type { VolltextQuelle } from "@/lib/volltext";
+import { suchWoerter, type VolltextQuelle } from "@/lib/volltext";
 import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, organizerTextAnhaengen, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 // Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
@@ -866,14 +866,15 @@ function HealthPortalContent() {
     let aus = false;
     void (async () => {
       const neu = new Map<string, string>(), stand = new Map<string, string>();
-      for (const d of offen) { if (aus) return; const v = await dokumentVolltext(vaultHandle, d).catch(() => null); stand.set(d.id, d.volltext!.am); if (v) neu.set(d.id, v.text); }
+      // für die Suche nur die verschiedenen Wörter (suchWoerter) – nicht bei jeder Eingabe 150.000 Zeichen je Dokument aufbereiten
+      for (const d of offen) { if (aus) return; const v = await dokumentVolltext(vaultHandle, d).catch(() => null); stand.set(d.id, d.volltext!.am); if (v) neu.set(d.id, suchWoerter(v.text)); }
       if (aus) return;
       for (const [id, am] of stand) volltextStand.current.set(id, am);
       if (neu.size) setVolltexte((m) => new Map([...m, ...neu]));
     })();
     return () => { aus = true; };
   }, [vaultHandle, aktenDokumente]);
-  const suchDokumente = useMemo(() => volltexte.size ? aktenDokumente.map((d) => volltexte.has(d.id) ? { ...d, textAuszug: volltexte.get(d.id)! } : d) : aktenDokumente, [aktenDokumente, volltexte]);
+  const suchDokumente = useMemo(() => volltexte.size ? aktenDokumente.map((d) => volltexte.has(d.id) ? { ...d, textAuszug: `${d.textAuszug || ""}\n${volltexte.get(d.id)!}` } : d) : aktenDokumente, [aktenDokumente, volltexte]);
   // Klaus 07.12.2026: Beispiele gibt es nur noch in der Demo. Sobald in einer echten Akte Beispiele stehen (beim Laden, nach Sicherung
   // einlesen, Festplatte, Paket), nimmt die App sie heraus – nur Beispiel-Herkunft, nie Eigenes – und sagt es mit einem Hinweis.
   useEffect(() => {
