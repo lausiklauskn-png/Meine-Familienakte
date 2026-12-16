@@ -9,3 +9,17 @@ export function laufText(t: { pdf?: number; pdfs?: number; seite?: number; seite
   if (t.zusatz) x.push(t.zusatz);
   return x.join(" · ");
 }
+
+/** „2 min“, „45 s“ – Dauer für die Laufzeile (ab einer Minute in ganzen Minuten). */
+export function dauerText(ms: number): string { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`; }
+/** Was gerade passiert, wenn ein Schritt lange dauert: „liest Seite 43 … (seit 2 min)“ – nie „hängt“. */
+export function phaseText(phase: string | undefined, seitMs: number): string { return `${phase || "arbeitet"} … (seit ${dauerText(seitMs)})`; }
+/** Wirklich keine Bewegung (kein Herzschlag, keine neue Seite): „Keine Bewegung seit 5 min“. */
+export function stillText(seitMs: number): string { return `Keine Bewegung seit ${dauerText(seitMs)}`; }
+/** Phase aus dem Stand des Lesens: „liest Seite 43“, „erkennt Text auf Seite 43“, „schreibt Brief 5 von 14“. */
+export function phaseVon(t: { seite?: number; seiten?: number; erkennen?: boolean; speichern?: { k: number; n: number } }): string | undefined {
+  if (t.speichern) return `schreibt Brief ${Math.min(t.speichern.k + 1, t.speichern.n)} von ${t.speichern.n}`;
+  if (!t.seiten) return t.erkennen ? "erkennt Text" : undefined;
+  const nr = Math.max(1, Math.min(t.seite || 0, t.seiten)); // `seite` = die Seite, an der gerade gearbeitet wird (wie in laufText)
+  return t.erkennen ? `erkennt Text auf Seite ${nr}` : `liest Seite ${nr}`;
+}
