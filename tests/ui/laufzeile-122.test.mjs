@@ -11,7 +11,7 @@ import { stapel } from "./_stapel-briefe.mjs";
 const app = await startApp();
 const browser = await launchBrowser();
 const FOTO = new URL("../../docs/vorschau/laufzeile-122/", import.meta.url).pathname;
-const SEITEN = stapel([0, 2, 1, 3], {}).seiten;
+const SEITEN = stapel([0, 2], {}).seiten; // 3 Seiten (CI-Zeit)
 
 async function scanPdf(page, seiten) {
   return page.evaluate(async (seiten) => {
@@ -86,12 +86,12 @@ try {
   // Gegenprobe alter Stand: „Neu starten“ wartet auf die nächste Seite – die hängende kehrt nie zurück, also geht nichts weiter
   if (!process.env.NUR_NEU) {
     const { ctx, page } = await fenster(GROESSEN[0][0], "Post März.pdf");
-    await step("Gegenprobe alter Stand (__stapelNeuAlt): „Neu starten“ bei hängender Seite → 12 s lang kein Weiterlesen, kein Ergebnis", async () => {
+    await step("Gegenprobe alter Stand (__stapelNeuAlt): „Neu starten“ bei hängender Seite → 8 s lang kein Weiterlesen, kein Ergebnis", async () => {
       await page.evaluate(() => { window.__stapelNeuAlt = true; });
       await haengenLassen(page);
       const bei = await page.locator("[data-stapel-stand-text]").innerText();
       await page.click("[data-stapel-neu-starten]");
-      await page.waitForTimeout(12000);
+      await page.waitForTimeout(8000);
       const r = await page.evaluate(() => ({ text: document.querySelector("[data-stapel-stand-text]")?.textContent || "", art: !!document.querySelector("[data-stapel-art]") }));
       return soll(!/fortgesetzt/.test(r.text) && !r.art, { bei, ...r }) && `${bei} → steht`;
     });

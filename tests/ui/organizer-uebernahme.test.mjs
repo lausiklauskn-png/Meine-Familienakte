@@ -13,6 +13,9 @@ try {
   await page.addInitScript(directoryPickerStub);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
+  // 2.28.122: ein offener Vorgang „Wasserschaden Keller 2026“ liegt schon in der Akte (Unterlage A gehört laut Organizer dazu)
+  const vorhandenerVorgang = await page.evaluate(async () => { const f = window.__vaultFixture; return (await f.createLocalFamilyRecord(await f.browserVault(), { recordType: "case", data: { title: "Wasserschaden Keller 2026", caseType: "Vorgang" }, status: "offen", source: "Probe" })).id; });
+  await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   const eintraege = () => page.evaluate(() => new Promise((ok, nein) => { const r = indexedDB.open("FamilienakteStapel1"); r.onerror = () => nein(r.error); r.onsuccess = () => { const db = r.result; const t = db.transaction("eingang"); const a = t.objectStore("eingang").getAll(); t.oncomplete = () => { db.close(); ok(a.result.map((e) => ({ name: e.file?.name || e.ordnerDatei, status: e.status, vorschlag: e.uebergabeVorschlag || null, hinweis: e.uebergabeHinweis || "" }))); }; }; }));
   const nachrichten = async () => (await page.locator("[aria-live]").allInnerTexts()).join(" | ");
 
@@ -24,8 +27,8 @@ try {
       const zuk = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10); window.__zuk = zuk;
       const e = (pfad, groesse, mehr) => ({ pfad, name: pfad, groesse, pruefstand: "frei", gesiebt_bis: "Inhalt", dringlichkeit: "keine", nummern: [], sicherheit: {}, gruende: {}, kurzfassung: "", paperless: { tags: [] }, ...mehr });
       await schreib("organizer-index.json", JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-11-16T08:00:00.000Z", app: "Datei-Organizer Pro", hinweis: "", lernregeln: [], verlauf: [], dateien: [
-        e("Unterlage A.txt", a, { kategorie: "Versicherungen", schriftstueck: "Bescheinigung", absender: "Musterversicherung Beispielstadt", frist: zuk, sicherheit: { kategorie: "von dir" } }),
-        e("Unterlage D.txt", dd, { kategorie: "Versicherungen", schriftstueck: "Police", frist: "2025-03-01", sicherheit: { kategorie: "von dir" } }),
+        e("Unterlage A.txt", a, { kategorie: "Versicherungen", schriftstueck: "Bescheinigung", absender: "Musterversicherung Beispielstadt", frist: zuk, vorgang: "wasserschaden  Keller 2026", sicherheit: { kategorie: "von dir" } }),
+        e("Unterlage D.txt", dd, { kategorie: "Versicherungen", schriftstueck: "Police", frist: "2025-03-01", vorgang: "Garage Mietvertrag", sicherheit: { kategorie: "von dir" } }),
         e("Unterlage B.txt", b, { pruefstand: "auffällig", auffaellig: "Endung passt nicht zum Inhalt" }),
         e("Unterlage A Kopie.txt", c, { pruefstand: "doppelt", doppeltVon: "Unterlage A.txt" }) ] }));
       window.__naechsterOrdner = "Eingang-Probe";
@@ -59,6 +62,15 @@ try {
     const fristen = r.records.filter((x) => x.recordType === "deadline");
     const zuA = fristen.filter((x) => r.relations.some((rel) => rel.fromId === x.id && rel.toId === a.id)), zuD = fristen.filter((x) => r.relations.some((rel) => rel.fromId === x.id && rel.toId === d.id));
     return soll(zuA.length === 1 && zuA[0].data.dueAt === (await page.evaluate(() => window.__zuk)) && (zuA[0].data.erinnerungen || []).some((e) => String(e).startsWith("@")) && zuD.length === 0, { zuA: zuA.map((x) => x.data), zuD: zuD.length }) && "A und D abgelegt, Frist nur bei A";
+  });
+  await step("2.28.122 Vorgang aus dem Organizer: A hängt am VORHANDENEN offenen Vorgang (kein zweiter gleichen Namens), für D entsteht genau EINER", async () => {
+    let r; for (let i = 0; i < 20; i++) { r = await page.evaluate(async () => { const f = window.__vaultFixture; return f.readLocalVaultData(await f.browserVault()); }); if (r.records.some((x) => x.recordType === "case" && /Garage/.test(x.data.title || ""))) break; await page.waitForTimeout(500); }
+    const doc = (n) => r.documents.find((d) => d.originalName === n);
+    const faelle = (t) => r.records.filter((x) => x.recordType === "case" && String(x.data.title || "").toLowerCase().replace(/\s+/g, " ") === t.toLowerCase());
+    const zu = (docId) => r.relations.filter((rel) => rel.fromId === docId && rel.toType === "case").map((rel) => rel.toId);
+    const wasser = faelle("Wasserschaden Keller 2026"), garage = faelle("Garage Mietvertrag");
+    return soll(wasser.length === 1 && wasser[0].id === vorhandenerVorgang && zu(doc("Unterlage A.txt").id).includes(vorhandenerVorgang) && garage.length === 1 && zu(doc("Unterlage D.txt").id).includes(garage[0].id),
+      { wasser: wasser.map((x) => x.id), vorhandenerVorgang, garage: garage.map((x) => x.id), a: zu(doc("Unterlage A.txt")?.id), d: zu(doc("Unterlage D.txt")?.id) }) && `A → ${vorhandenerVorgang} (vorhanden), D → ${garage[0].id} (neu)`;
   });
   await step("Gesperrte Unterlage: Prüf-Fenster zeigt den Vorschlag mit Warnung", async () => {
     await footer(page, "Eingang");

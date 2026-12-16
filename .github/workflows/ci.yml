@@ -67,8 +67,9 @@ jobs:
         run: |
           DEBUG=pw:browser node tests/ui/_opfs-reload-diagnose.mjs
           DEBUG=pw:browser node tests/ui/pro-dokumente.test.mjs
-      - name: Oberflächenproben (Playwright)
-        run: npm run test:ui
+      - name: Oberflächenproben (Playwright), Teil 1 von 2
+        # 2.28.122: zusammen ≈ 95 min – nahe der Grenze. Teil 2 läuft parallel im Job „oberflaeche-2“; verteilt nach gemessener Dauer (tests/ui-dauer.json).
+        run: UI_TEIL=1/2 npm run test:ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -77,3 +78,28 @@ jobs:
             dist/
             dist-single/
           retention-days: 7
+
+  oberflaeche-2:
+    # Teil 2 der Oberflächenproben, parallel zu „pruefung“ (Teil 1). Beide müssen grün sein.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Build und Einzeldatei
+        run: npm run build:single
+      - name: Browser für die Oberflächenproben
+        run: |
+          if timeout 240 npx playwright install --with-deps chromium; then exit 0; fi
+          echo "Systempakete nicht erreichbar – Chromium ohne Systempakete"
+          for versuch in 1 2 3; do
+            if npx playwright install chromium; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+      - name: Oberflächenproben (Playwright), Teil 2 von 2
+        run: UI_TEIL=2/2 npm run test:ui
