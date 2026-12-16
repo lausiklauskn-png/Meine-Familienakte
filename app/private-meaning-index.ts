@@ -82,22 +82,26 @@ function exclusive<T>(work: () => Promise<T>) {
 export async function buildMeaningIndex(options: {
   scope: string; model: MeaningModel; read: () => Promise<MeaningDocument[]>; currentScope: () => string | null;
   embed: (text: string, model: MeaningModel) => Promise<Float32Array>; signal?: AbortSignal;
-  progress?: (done: number, total: number) => void;
+  progress?: (done: number, total: number, dokument?: { nr: number; von: number }) => void;
+  /** 2.28.122: Rechenzeit je neu berechnetem Abschnitt (Lernbericht) */
+  gemessen?: (ms: number) => void;
 }) {
   const build = async () => {
     const check = () => { options.signal?.throwIfAborted(); if (options.currentScope() !== options.scope) throw Error("INDEX_SCOPE_CHANGED"); };
     check(); const plan = await corpus(options.scope, options.model, await options.read()); check();
     let done = 0;
+    // „Dokument k von N“: Abschnitte stehen nach Dokument geordnet (corpus sortiert nach Kennung)
+    const dokNr = new Map<string, number>(); for (const sec of plan.sections) if (!dokNr.has(sec.id)) dokNr.set(sec.id, dokNr.size + 1);
     for (const section of plan.sections) {
       check(); let row = await get<VectorRow>("vectors", section.key); check();
       if (!rowValid(row, section, plan)) {
-        const vector = await options.embed("passage: " + section.text, plan.model); check();
+        const t0 = performance.now(); const vector = await options.embed("passage: " + section.text, plan.model); options.gemessen?.(performance.now() - t0); check();
         if (!vectorValid(vector, plan.model.dim)) throw Error("INDEX_VECTOR_INVALID");
         row = { key: section.key, scope: plan.scope, id: section.id, textHash: section.textHash, model: plan.model, vector };
         await put("vectors", row); check();
         if (!rowValid(await get<VectorRow>("vectors", section.key), section, plan)) throw Error("INDEX_VERIFY_FAILED");
       }
-      options.progress?.(++done, plan.sections.length);
+      options.progress?.(++done, plan.sections.length, { nr: dokNr.get(section.id) || 0, von: dokNr.size });
     }
     // The previous active generation survives cancellation, model failure, a full
     // disk and a changed corpus. Only this final committed pointer switches it.
