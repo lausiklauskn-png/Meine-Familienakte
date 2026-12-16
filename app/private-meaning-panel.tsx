@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { activeMeaningModel, buildMeaningIndex, clearMeaningIndex, searchMeaningIndex } from "./private-meaning-index";
+import { activeMeaningModel, clearMeaningIndex, searchMeaningIndex } from "./private-meaning-index";
 import { readMeaningCorpus, type MeaningTarget } from "./private-meaning-corpus";
+import { aufbauAbonnieren, aufbauAmOrt, aufbauStand, bedeutungAnhalten, bedeutungAufbauen, bedeutungAuftrag, bedeutungLaeuft, bedeutungRuntime, type AufbauStand } from "./bedeutung-aufbau";
 import { getVaultSummary } from "./local-vault";
-import { MeaningRuntime, MEANING_MODELS, MODEL_STAGES, browserModelleEinhaengen, deviceModelName, modelDevice, modelImBrowser, modelPlugin, type DeviceMeasurement, type ModelStage, type NativeModelsState } from "./private-meaning-runtime";
+import { MEANING_MODELS, MODEL_STAGES, browserModelleEinhaengen, deviceModelName, modelDevice, modelImBrowser, modelPlugin, type DeviceMeasurement, type ModelStage, type NativeModelsState } from "./private-meaning-runtime";
 import { browserModelle, browserModelleMoeglich } from "./browser-modelle";
 import type { SectionId } from "./portal-types";
 import { InfoPopover, SuchFeld } from "./ui-controls";
@@ -24,14 +25,20 @@ function errorText(error: unknown) {
 export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: FileSystemDirectoryHandle | null; query?: string; onOpen?: (section: SectionId, id?: string) => void }) {
   const [expanded, setExpanded] = useState(false), [state, setState] = useState<NativeModelsState | null>(null);
   const [measurement, setMeasurement] = useState<DeviceMeasurement | null>(null), [stage, setStage] = useState<ModelStage>("klein");
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const [busyOp, setBusy] = useState(false), [message, setMessage] = useState("");
   const [results, setResults] = useState<{ handle: FileSystemDirectoryHandle | null; items: MeaningTarget[] }>({ handle: null, items: [] }), [question, setQuestion] = useState(query);
   const hits = results.handle === handle ? results.items : [];
   const setHits = (items: MeaningTarget[]) => setResults({ handle, items });
-  const runtime = useRef(new MeaningRuntime()), operation = useRef<AbortController | null>(null), currentHandle = useRef(handle);
+  const runtime = useRef(bedeutungRuntime()), operation = useRef<AbortController | null>(null), currentHandle = useRef(handle);
   // Stufe G: Web-App ohne native Hülle – Modelle im Browser-Speicher, dieselben Knöpfe.
   if (!modelPlugin() && browserModelleMoeglich()) browserModelleEinhaengen(browserModelle);
-  useEffect(() => { currentHandle.current = handle; return () => { operation.current?.abort(); runtime.current.stop(); }; }, [handle]);
+  // 2.28.122: der Aufbau läuft ohne das Fenster weiter (bedeutung-aufbau.ts); beim Schließen endet nur eine laufende Suche.
+  useEffect(() => { currentHandle.current = handle; return () => { operation.current?.abort(); if (!bedeutungLaeuft()) runtime.current.stop(); }; }, [handle]);
+  const [aufbau, setAufbau] = useState<AufbauStand>(() => aufbauStand());
+  useEffect(() => aufbauAbonnieren(setAufbau), []);
+  const busy = busyOp || aufbau.laeuft;
+  // Regel „Fortschritt“: aufgeklappt zeigt das Fenster den Balken selbst, sonst steht die Zeile oben in der Hülle
+  useEffect(() => { if (!expanded) return; aufbauAmOrt(true); return () => aufbauAmOrt(false); }, [expanded]);
   // Getippter Text bleibt, wenn der Speicher erst nach dem Tippen bereitsteht (Demo, Windows-App): die Frage folgt nur der
   // Suchanfrage von außen, ein Speicherwechsel leert nur die Treffer.
   useEffect(() => { setQuestion(query); }, [query]);
@@ -45,7 +52,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
     window.addEventListener("familienakte:modelle", read);
     return () => { live = false; clearInterval(timer); window.removeEventListener("familienakte:modelle", read); };
   }, [expanded]);
-  const [indexStand, setIndexStand] = useState<{ done: number; total: number } | null>(null);
+  const indexStand = aufbau.laeuft ? aufbau : null;
 
   async function action(work: (signal: AbortSignal) => Promise<void>) {
     if (operation.current) return;
@@ -62,22 +69,12 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
     const next = await modelPlugin()!.install({ stage }); setState(next);
     setMessage("Download läuft. Du kannst ihn anhalten und später fortsetzen. Der bisherige Suchindex bleibt erhalten.");
   });
-  const build = () => action(async signal => {
-    if (!handle) throw Error("Bitte zuerst eine Akte öffnen.");
-    const scope = (await getVaultSummary(handle)).vaultId;
-    const currentScope = () => !signal.aborted && currentHandle.current === handle ? scope : null;
-    const check = () => { signal.throwIfAborted(); if (currentScope() !== scope) throw Error("INDEX_SCOPE_CHANGED"); };
-    let coverage = "";
-    // Stufe G (Entscheidung 10): gescannte Seiten ohne Text liest die Texterkennung einmal für den Index – auf diesem Gerät.
-    const ocr = async (file: File) => { setMessage(`Texterkennung für „${file.name}“ (nur für den Index) …`); const { dokumentTextOcr } = await import("./ki-auftrag-dialog"); return dokumentTextOcr(file); };
-    const read = async () => { const corpus = await readMeaningCorpus(handle, check, { ocr }); if (corpus.scope !== scope) throw Error("INDEX_SCOPE_CHANGED"); coverage = `${corpus.metadataOnly} Dateien nur nach Namen/Angaben, ${corpus.partial} Inhalte teilweise gelesen.`; return corpus.documents; };
-    setIndexStand({ done: 0, total: 0 });
-    try {
-      const result = await buildMeaningIndex({ scope, model: MEANING_MODELS[stage], currentScope, signal, read,
-        embed: (text, model) => runtime.current.embed(text, model), progress: (done, total) => { setIndexStand({ done, total }); setMessage(`Suchindex: ${done} von ${total} Abschnitten (${total ? Math.round(done / total * 100) : 0} %) …`); } });
-      setMessage(`Suchindex bereit: ${result.documents} Einträge, ${result.sections} Abschnitte. ${coverage} ${result.limited.length} lange Texte nur auszugsweise indexiert.`);
-    } finally { setIndexStand(null); }
-  });
+  const build = () => {
+    if (!handle) { setMessage("Bitte zuerst eine Akte öffnen."); return; }
+    setMessage(""); setHits([]);
+    void bedeutungAufbauen(bedeutungAuftrag(handle, stage));
+  };
+  // 2.28.122 (5c): Neuberechnung nach „Genau im Hintergrund“ hört jetzt die Hülle (bedeutungAnbinden), auch ohne offenes Fenster.
   const search = () => action(async signal => {
     if (!handle) throw Error("Bitte zuerst eine Akte öffnen.");
     const scope = (await getVaultSummary(handle)).vaultId;
@@ -110,7 +107,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
         {selected && <p>{selected.installed ? "Modell vollständig abgelegt" : selected.running ? "Modell wird geladen" : "Modell noch nicht vollständig"}: {mb(selected.present)} von etwa {mb(selected.total)}. {selected.error && (selected.error === "CANCELLED" ? "Download angehalten; später fortsetzbar." : selected.error === "APP_OFFLINE" ? "Internet ausgeschaltet; später fortsetzbar." : "Download nicht abgeschlossen. Verbindung und freien Speicher prüfen; später fortsetzen.")}</p>}
         {selected && (selected.running || (!selected.installed && selected.present > 0)) && selected.total > 0 && <div className="modell-fortschritt" data-modell-fortschritt={Math.round(Math.min(selected.running ? selected.done : selected.present, selected.total) / selected.total * 100)}><progress max={selected.total} value={Math.min(selected.running ? selected.done : selected.present, selected.total)} aria-label="Download des Modells"/><span>{Math.round(Math.min(selected.running ? selected.done : selected.present, selected.total) / selected.total * 100)} % · {mb(selected.running ? selected.done : selected.present)} von {mb(selected.total)}{selected.source ? ` · von ${selected.source}` : ""}</span></div>}
         {selected?.error === "MODEL_CHECKSUM" && <p className="form-error" data-modell-pruefsumme>Eine Modelldatei trug nicht den festen Fingerabdruck und wurde verworfen. Bitte erneut laden; passt es wieder nicht, stimmt die Quelle nicht.</p>}
-        {indexStand && indexStand.total > 0 && <div className="modell-fortschritt" data-index-fortschritt={Math.round(indexStand.done / indexStand.total * 100)}><progress max={indexStand.total} value={indexStand.done} aria-label="Aufbau des Suchindex"/><span>{Math.round(indexStand.done / indexStand.total * 100)} % · {indexStand.done} von {indexStand.total} Abschnitten</span></div>}
+        {indexStand && indexStand.total > 0 && <div className="modell-fortschritt" data-index-fortschritt={Math.round(indexStand.done / indexStand.total * 100)}><progress max={indexStand.total} value={indexStand.done} aria-label="Aufbau des Suchindex"/><span>{Math.round(indexStand.done / indexStand.total * 100)} % · Dokument {Math.max(1, indexStand.dok)} von {indexStand.doks} · {indexStand.done} von {indexStand.total} Abschnitten</span></div>}
         {state && !state.localAssets && <p>Die lokale Modellbereitstellung ist in dieser Hülle nicht verfügbar. Die Akte und die Wortsuche bleiben nutzbar.</p>}
         <div className="button-row">
           <button className="button secondary" disabled={busy || Boolean(downloading) || !state?.localAssets} onClick={install}>{selected?.installed ? "Modelldateien erneut prüfen" : "Gewähltes Modell laden / fortsetzen"}</button>
@@ -122,8 +119,8 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
         <span className="ui-heading-help"><label htmlFor="bedeutung-frage">Wonach suchst du?</label> <SuchFeld value={question} onChange={setQuestion} placeholder="z. B. Garantie Waschmaschine" ariaLabel="Wonach suchst du?" speechLabel="Bedeutungssuche" inputProps={{ maxLength: 500, id: "bedeutung-frage" }}/><InfoPopover label="Bedeutungssuche: wo wird gesucht?" text="Gesucht wird in deiner Familienakte, also in allen Unterlagen, die du hier gespeichert hast (in der Demo im Demo-Bestand). Du kannst in eigenen Worten fragen; die Treffer sind Vorschläge, das Original bitte selbst prüfen."/></span>
         <div className="button-row"><button className="button primary" disabled={busy || !handle || !question.trim()} onClick={search}>Nach Bedeutung suchen</button></div>
       </>}
-      {busy && <button className="button secondary" onClick={() => { operation.current?.abort(); runtime.current.stop(); }}>Suche / Index anhalten</button>}
-      {message && <p role="status">{message}</p>}
+      {(busy || aufbau.laeuft) && <button className="button secondary" onClick={() => { if (aufbau.laeuft) bedeutungAnhalten(); else { operation.current?.abort(); runtime.current.stop(); } }} data-index-anhalten>{aufbau.laeuft ? "Aufbau anhalten" : "Suche anhalten"}</button>}
+      {(() => { const text = aufbau.laeuft ? "" : message || (aufbau.fehler ? errorText(aufbau.fehler) : aufbau.meldung); return text ? <p role="status">{text}</p> : null; })()}
       {hits.length > 0 && <div className="search-results">{hits.map(hit => <button key={hit.targetId} className="button secondary" onClick={() => onOpen?.(hit.section, hit.targetId)}>{hit.title}</button>)}<p>Ähnliche Inhalte sind Vorschläge. Bitte den Originalbeleg selbst prüfen.</p></div>}
     </>}
   </section>;

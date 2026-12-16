@@ -5,7 +5,7 @@
  *  jeder Teil ansehen, neu trennen oder zusammenführen. Ohne App-Namen: Name und Link-Text kommen vom Aufrufer. */
 import type { StapelDienste, Wachhalten } from "./dienste";
 import type { StapelAnschluss, StapelHintergrund, StapelLesart, StapelQuelle } from "./anschluss";
-import { nachtlauf, nachtlaufText, type Nachtlauf, type NachtlaufSpeicher, type NachtlaufStand, type VorgangZeile } from "./nachtlauf.ts";
+import { nachtlauf, nachtlaufText, type Nachtlauf, type NachtlaufOptionen, type NachtlaufSpeicher, type NachtlaufStand, type VorgangZeile } from "./nachtlauf.ts";
 export { vorschlagTeile, type VorgangZeile } from "./nachtlauf.ts";
 
 export type OrganizerHgStand = { laeuft: boolean; text?: string; briefe: number; fehler?: string; fertig: number; gesamt: number; teile: number;
@@ -31,9 +31,11 @@ export function organizerHintergrund(o: {
   /** 2.28.120: Stand über einen Neustart (sonst nur diese Sitzung), Dateien neu holen (gemerkter Ordner), nachts „Genau“, wach halten */
   speicher?: NachtlaufSpeicher; quellen?: () => Promise<{ name: string; quellen: StapelQuelle[] } | null>;
   lesart?: Pick<StapelLesart, "lesen" | "waehlen">; wach?: () => Promise<Wachhalten>; leiste?: string;
+  /** 2.28.122: durchgereicht an den Motor (siehe NachtlaufOptionen) */
+  vorStapel?: NachtlaufOptionen["vorStapel"]; nachStapel?: NachtlaufOptionen["nachStapel"]; uebergebenEinzeln?: NachtlaufOptionen["uebergebenEinzeln"];
 }): StapelHintergrund<OrganizerHgStand> & { nachtlauf: Nachtlauf } {
   const nl = nachtlauf({ dienste: o.dienste, uebergeben: o.uebergeben, speicher: o.speicher || sitzungsSpeicher(), quellen: o.quellen, name: o.name, leiste: o.leiste,
-    vorgang: o.vorgang, link: o.link, lesart: o.lesart, wach: o.wach, kleingedruckt: o.kleingedruckt });
+    vorgang: o.vorgang, link: o.link, lesart: o.lesart, wach: o.wach, kleingedruckt: o.kleingedruckt, vorStapel: o.vorStapel, nachStapel: o.nachStapel, uebergebenEinzeln: o.uebergebenEinzeln });
   return {
     nachtlauf: nl,
     fenster: () => undefined,

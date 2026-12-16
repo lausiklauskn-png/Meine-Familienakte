@@ -61,7 +61,9 @@ try {
       // S1 Teil B: „+ Unterpunkt“ / „+ Eigenen Bereich anlegen“ öffnen einen Dialog statt einer Seite – wieder schließen.
       if (await page.locator("[data-unterpunkt-dialog], [data-bereich-dialog]").count()) await page.locator("[data-unterpunkt-dialog] button[aria-label='Fenster schließen'], [data-bereich-dialog] button[aria-label='Fenster schließen']").first().click();
       // B3/B5 (10.12.2026): der Datei-Organizer ist ein Vollbild-Werkzeug über der Akte – „‹ Akte“ führt zurück.
-      if (/Organizer/.test(eintrag)) { const z = page.locator("[data-organizer-zurueck]"); await z.waitFor({ timeout: 10000 }).catch(() => {}); if (await z.count()) { await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 }); } }
+      // 2.28.122: die Seite wird erst beim Öffnen geladen (lazy) – in der CI unter Last > 10 s; früher schluckte die Probe das Warten
+      // still, der Organizer ging danach über das Menü und der nächste Menüklick lief ins Leere. Jetzt bis 45 s warten, sonst laut scheitern.
+      if (/Organizer/.test(eintrag)) { const z = page.locator("[data-organizer-zurueck]"); await z.waitFor({ timeout: 45000 }); await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 15000 }); }
       check(errors.length === vorher, `Seite „${eintrag}“ ohne Fehler (${n} Elemente)`, errors.slice(vorher).join(" | ") || crumb.replace(/\n/g, " › "));
     }
   }
