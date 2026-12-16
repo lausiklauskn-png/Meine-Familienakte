@@ -9,7 +9,7 @@
  *
  * Erkennung (Trennblatt-QR, leere Seite, Briefanfang) in ./erkennung.ts, ganz ohne Importe.
  */
-import { dunkelAnteil, istTrennblattText, leerSeite, schnitteVorschlagen, seitenAbdruck, teileAusSchnitten, trennblattImBild, wegVorschlagen, type Vorschlag, type WegGrund, type Zeile } from "./erkennung.ts";
+import { dunkelAnteil, istTrennblattText, kopfzeileVon, leerSeite, schnitteVorschlagen, seiteMerkmale, seitenAbdruck, teileAusSchnitten, trennblattImBild, wegVorschlagen, type Vorschlag, type WegGrund, type Zeile } from "./erkennung.ts";
 import { textschichtTaugt, textschichtUnsicher, unsicherVerdichten } from "./unsicher.ts";
 
 export * from "./erkennung.ts";
@@ -178,9 +178,33 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
 }
 
 /** 2.28.120 (HS2): Gründe „bitte prüfen“ eines Teils – „Seite n schlecht gelesen“ (n = Seite im Brief, ab 1). Leer = nichts zu prüfen. */
-export function teilPruefen(a: Pick<StapelAnalyse, "seiten">, seiten: number[]): string[] {
-  return seiten.map((x, j) => a.seiten[x]?.schlecht ? `Seite ${j + 1} schlecht gelesen` : "").filter(Boolean);
+export function teilPruefen(a: Pick<StapelAnalyse, "seiten">, seiten: number[], alle?: number[][]): string[] {
+  const g = seiten.map((x, j) => a.seiten[x]?.schlecht ? `Seite ${j + 1} schlecht gelesen` : "").filter(Boolean);
+  if (alle && alle.length > 1) g.push(...seitenHinweise(a, seiten, alle));
+  return g;
 }
+
+/** 2.28.122 (HS4 Punkt 3): nur ein HINWEIS – eine Seite dieses Teils trägt die Kopfzeile mit Zeitraum oder die Vertrags-/Aktennummer eines
+ *  ANDEREN Teils (z. B. vertauschte Seiten im Stapel): „Seite 3 passt evtl. zu Brief 2“. Verschoben wird nichts (erst in 2.28.123). */
+export function seitenHinweise(a: Pick<StapelAnalyse, "seiten">, seiten: number[], alle: number[][]): string[] {
+  const merk = (x: number) => { const z = a.seiten[x]?.zeilen; return z?.length ? { kz: kopfzeileVon(z), m: seiteMerkmale(z) } : null; };
+  const anfang = alle.map((t) => (t.length ? merk(t[0]) : null));
+  const eigen = alle.findIndex((t) => t[0] === seiten[0]); const ich = eigen >= 0 ? anfang[eigen] : merk(seiten[0]);
+  const out: string[] = [];
+  for (const [j, x] of seiten.entries()) {
+    if (j === 0) continue;
+    const s = merk(x); if (!s) continue;
+    for (const [u, an] of anfang.entries()) {
+      if (u === eigen || !an) continue;
+      const kz = !!(s.kz?.zeit && an.kz && s.kz.norm === an.kz.norm && s.kz.zeit === an.kz.zeit && s.kz.zeit !== ich?.kz?.zeit);
+      const nr = !!(s.m.vertragNr && an.m.vertragNr && s.m.vertragNr === an.m.vertragNr && s.m.vertragNr !== ich?.m.vertragNr);
+      if (kz || nr) { out.push(`Seite ${j + 1} passt evtl. zu Brief ${u + 1}`); break; }
+    }
+  }
+  return out;
+}
+/** 2.28.122: große Überschrift der ersten Seite eines Teils (für StapelTeil.kopfzeile). */
+export const teilKopfzeile = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => (seiten.length ? kopfzeileVon(a.seiten[seiten[0]]?.zeilen || null)?.text : undefined) || undefined;
 
 /** Text der Seiten eines Teils (für Fristen und Vorschlag, ohne zweite Texterkennung). */
 export const teilText = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => seiten.map((i) => (a.seiten[i]?.zeilen || []).map((z) => z.text).join("\n")).filter(Boolean).join("\n\n");
