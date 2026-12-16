@@ -189,3 +189,12 @@ export function gegenseiteMail(caseId: string, records: FamilyRecordUnion[], rel
   for (const rel of rels) { const id = rel.fromId === caseId ? rel.toId : rel.fromId; const r = records.find((x) => x.id === id && ["person", "organisation"].includes(x.recordType)); if (r && adr(r)) return { an: adr(r), name: eintragName(r) }; }
   return null;
 }
+
+/** 2.28.122: offener Vorgang mit diesem Namen (ohne Groß-/Kleinschreibung, Leerzeichen zusammengefasst) – der älteste, sonst null.
+ *  Abgeschlossene (erledigt), archivierte und gelöschte zählen nicht: dann entsteht ein neuer. */
+export function offenerVorgangNamens(records: FamilyRecordUnion[], name: string): FamilyRecordUnion | null {
+  const n = (x: unknown) => String(x || "").toLocaleLowerCase("de").replace(/\s+/g, " ").trim();
+  const ziel = n(name); if (!ziel) return null;
+  return records.filter((r) => r.recordType === "case" && !["archiviert", "erledigt"].includes(String(r.status)) && !(r.data as { geloeschtAm?: string }).geloeschtAm && n((r.data as { title?: string }).title) === ziel)
+    .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")))[0] || null;
+}
