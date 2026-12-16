@@ -116,14 +116,9 @@
 /* 2.28.120: Aktivitätszeichen vor dem benannten Balken, auf derselben Zeile; Text kürzt mit „…“ (die Punkte selbst: aktiv.css) */
 .stapel-pruefen .stapel-stand.mit-balken { display: flex; align-items: center; gap: var(--knopf-luecke, 6px); flex-wrap: nowrap; min-width: 0; }
 .stapel-pruefen .stapel-stand.mit-balken .stapel-stand-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Stillstand: Zeile darf umbrechen, nichts wird abgeschnitten (HS2 15.12.) */
+/* Balken: aktiv.css (Laufzeile, 2.28.122). Stillstand: Zeile darf umbrechen, nichts wird abgeschnitten (HS2 15.12.) */
 .stapel-pruefen .stapel-stand.mit-balken:has([data-stapel-aktiv="steht"]) { flex-wrap: wrap; row-gap: 2px; }
 .stapel-pruefen .stapel-stand.mit-balken:has([data-stapel-aktiv="steht"]) .stapel-stand-text { white-space: normal; overflow: visible; flex-basis: 100%; }
-.stapel-balken { flex: 0 0 72px; height: 6px; border-radius: 3px; background: var(--line, #d7dde3); overflow: hidden; position: relative; }
-.stapel-balken i { display: block; height: 100%; background: var(--green, #167249); }
-.stapel-balken.streifen i { width: 35%; animation: stapel-streifen 1.4s infinite linear; }
-@keyframes stapel-streifen { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-@media (prefers-reduced-motion: reduce) { .stapel-balken.streifen i { animation: none; width: 100%; opacity: .4; } }
 .stapel-pruefen .stapel-haelt { color: var(--muted, #5b6670); white-space: nowrap; }
 .stapel-pruefen .stapel-schlecht { font-size: .75rem; color: var(--danger, #a3261c); }
 

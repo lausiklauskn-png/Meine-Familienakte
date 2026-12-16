@@ -8,7 +8,7 @@ import { stapel } from "./_stapel-briefe.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
-const SEITEN = stapel([0, 2, 1], {}).seiten;
+const SEITEN = stapel([0, 1], {}).seiten; // 2 Seiten (CI-Zeit, HS4 16.12.: Probe war mit 4 Seiten die langsamste)
 
 const NACHT = () => {
   // Bildschirm aus / Fenster verborgen: rAF feuert nie, die Seite meldet „hidden“.
@@ -45,9 +45,9 @@ async function lesen(display) {
   await page.waitForSelector("[data-stapel-pruefen]");
   await page.setInputFiles("[data-stapel-datei]", [{ name: "Nachtpost.pdf", mimeType: "application/pdf", buffer: pdf }]);
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
-  const ok = await page.waitForSelector("[data-stapel-art]", { timeout: display ? 25000 : 150000 }).then(() => true, () => false);
-  const text = await page.locator("[data-stapel-stand-text]").innerText().catch(() => "");
-  const briefe = await page.locator("[data-stapel-art]").getAttribute("data-stapel-briefe").catch(() => null);
+  const ok = await page.waitForSelector("[data-stapel-art]", { timeout: display ? 15000 : 150000 }).then(() => true, () => false);
+  // direkt lesen: das jeweils fehlende Element ließ den Locator die volle Wartezeit (120 s) warten (CI-Zeit, HS4 16.12.)
+  const { text, briefe } = await page.evaluate(() => ({ text: document.querySelector("[data-stapel-stand-text]")?.textContent || "", briefe: document.querySelector("[data-stapel-art]")?.getAttribute("data-stapel-briefe") ?? null }));
   await ctx.close();
   return { ok, text, briefe, errors };
 }

@@ -4,7 +4,7 @@
  * pdf-lib, Texterkennung, Wachhalten, Vorschlag je Brief, Name des Programms), gibt ihr Anschluss hinein: `stapelDienste(optionen)`.
  */
 import type { LeserSeite } from "./pdf-leser";
-import { lernpaareAnwenden, woerterbuchErgaenzen, stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type Lernpaar, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type LeseStand, type TeilVorschlag, type Zeile } from "./kern/index.ts";
+import { StapelAbgebrochen, lernpaareAnwenden, woerterbuchErgaenzen, stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type Lernpaar, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type LeseStand, type TeilVorschlag, type Zeile } from "./kern/index.ts";
 
 export type Wachhalten = { start: (t: string) => Promise<unknown>; update: (t: string, seite: number, n: number) => Promise<unknown>; stop: () => Promise<unknown> };
 export type DiensteOptionen = {
@@ -92,7 +92,21 @@ export function stapelDienste(o: DiensteOptionen) {
   const zuhoerer = new Map<string, Set<Hoerer>>();
   const letzterStand = new Map<string, [string, LeseStand | undefined]>();
   /** „Abbrechen“: das Lesen hält vor der nächsten Seite an; Gelesenes bleibt gemerkt. */
-  function stapelAbbrechen(file: Pick<File, "name" | "size">) { halt.add(stapelSchluessel(file)); }
+  /** 2.28.122: je Stapel der laufende Lesevorgang – „sofort“ beendet ihn auf der Stelle (auch wenn eine Seite hängt) */
+  const laeufe = new Map<string, { nr: number; sofort: (e: Error) => void }>();
+  let laufNr = 0;
+  /** Anhalten vor der nächsten Seite. `sofort` (2.28.122, „Neu starten“ bei echtem Stillstand): das Lesen endet gleich mit
+   *  StapelAbgebrochen; ein danach neu gestartetes Lesen derselben Datei macht ab den gemerkten Seiten weiter. Der alte Lauf hört an der
+   *  nächsten Prüfstelle auf und räumt nichts des neuen weg. */
+  function stapelAbbrechen(file: Pick<File, "name" | "size">, sofort = false) {
+    const k = stapelSchluessel(file); halt.add(k);
+    if (!sofort || (globalThis as { __stapelNeuAlt?: boolean }).__stapelNeuAlt) return; // Gegenprobe: alter Stand wartet auf die nächste Seite
+    const l = laeufe.get(k); if (!l) return;
+    laeufe.delete(k); analysen.delete(k); zuhoerer.delete(k); letzterStand.delete(k); halt.delete(k);
+    l.sofort(new StapelAbgebrochen(0));
+  }
+  /** Nur Proben: die nächsten n Texterkennungen hängen (kehren nie zurück) */
+  const probeHaengt = () => { const g = globalThis as { __stapelOcrHaengt?: number }; if (g.__stapelOcrHaengt && g.__stapelOcrHaengt > 0) { g.__stapelOcrHaengt--; return new Promise<never>(() => undefined); } return null; };
 
   /** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. Seite für Seite, mit Fortsetzen, Abbrechen und
    *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
@@ -105,7 +119,11 @@ export function stapelDienste(o: DiensteOptionen) {
     if (!p) {
       const alle = h;
       halt.delete(k);
-      p = (async () => {
+      const nr = ++laufNr; let sofort!: (e: Error) => void;
+      const abgebrochen = new Promise<never>((_, nein) => { sofort = nein; });
+      laeufe.set(k, { nr, sofort });
+      const meiner = () => laeufe.get(k)?.nr === nr;
+      const innen = (async () => {
         const pdfjs = await o.pdfjs();
         const arbeitDienst = o.wach ? await o.wach() : { start: async () => undefined, update: async () => undefined, stop: async () => undefined };
         const bytes = new Uint8Array(await file.arrayBuffer());
@@ -114,19 +132,21 @@ export function stapelDienste(o: DiensteOptionen) {
         await arbeitDienst.start(`Stapel „${file.name}“ wird gelesen`);
         try {
           const a = await stapelAnalysieren(bytes, {
-            pdfjs, vorher, abbrechen: () => halt.has(k), signal: lo.signal, trennblattWorte: o.trennblattWorte,
+            pdfjs, vorher, abbrechen: () => !meiner() || halt.has(k), signal: lo.signal, trennblattWorte: o.trennblattWorte,
             seiteFertig: (i, s) => seiteMerken(k, i, s),
-            fortschritt: (t, st) => { letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
-            ocr: async (c) => lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []),
+            fortschritt: (t, st) => { if (!meiner()) return; letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
+            ocr: async (c) => { const h2 = probeHaengt(); if (h2) await h2; return lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []); },
             textNutzen: o.textNutzen ? o.textNutzen() : true,
             ...(lo.nachlesen && o.ocrGenau ? { nachlesen: async (c: HTMLCanvasElement) => { const z = await o.ocrGenau!(c); return z ? lernpaareAnwenden(z, o.lernpaare?.() || []) : null; } } : {}),
           });
           // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
           (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
           return a;
-        } finally { halt.delete(k); letzterStand.delete(k); zuhoerer.delete(k); await arbeitDienst.stop(); }
+        } finally { if (meiner()) { laeufe.delete(k); halt.delete(k); letzterStand.delete(k); zuhoerer.delete(k); } await arbeitDienst.stop(); }
       })();
-      analysen.set(k, p); p.catch(() => analysen.delete(k));
+      innen.catch(() => undefined); // nach „sofort“ endet der alte Lauf still
+      const q = Promise.race([innen, abgebrochen]); p = q;
+      analysen.set(k, q); q.catch(() => { if (analysen.get(k) === q) analysen.delete(k); });
     }
     return p;
   }
