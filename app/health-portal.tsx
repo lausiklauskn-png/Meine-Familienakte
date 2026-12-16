@@ -1,3 +1,4 @@
+import { bedeutungAnbinden } from "./bedeutung-aufbau";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht } from "./genau-hintergrund";
 import { SchriftKnopf } from "./schrift-knopf";
 import { Fortschritt, HintergrundZeilen } from "./fortschritt";
@@ -1426,6 +1427,9 @@ function HealthPortalContent() {
     if (genauStand().liste.length) void genauStartenRef.current?.(); // Fortsetzen nach einem Neustart
     return ab;
   }, [vaultHandle]);
+  // 2.28.122: Bedeutungssuche aufbereiten im Hintergrund – Anhalten/Weiter in der Zeile oben, Neuberechnung nach „Genau“ auch ohne offenes Fenster
+  const bedeutungAkte = useRef(vaultHandle); bedeutungAkte.current = demoActive() ? null : vaultHandle;
+  useEffect(() => bedeutungAnbinden(() => bedeutungAkte.current), []);
   // ---------- Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): nur Anschluss an die vorhandenen Wege des Eingangs ----------
   const [stapelPruefenAuf, setStapelPruefenAuf] = useState(false);
   // 2.28.115 Block D: angefangene Stapel (IndexedDB, über einen Neustart) – Liste im Eingang, „Weitermachen“ öffnet das Werkzeug mit dem Stand
