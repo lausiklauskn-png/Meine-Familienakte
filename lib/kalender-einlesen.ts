@@ -10,6 +10,7 @@
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 import { kalenderFelder, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
 import { schonDa, terminSchluessel } from "./kalender-doppelte.ts";
+import { erledigtTreffer, type ErledigtMerker } from "./kalender-erledigt.ts";
 
 export type FremdTermin = {
   eintragId: string; kalenderId: string; titel: string;
@@ -22,7 +23,7 @@ export type FremdTermin = {
   farbe?: string | null;
 };
 export type EinleseSchritt =
-  | { art: "anlegen"; termin: FremdTermin; felder: TerminFelder }
+  | { art: "anlegen"; termin: FremdTermin; felder: TerminFelder; /** 2.28.122: geplant mit „Jetzt holen“ (gelöschte zählen nicht als erledigt) */ geloeschteNeu?: boolean }
   | { art: "aendern"; recordId: string; termin: FremdTermin; felder: TerminFelder }
   | { art: "archivieren"; recordId: string; termin: FremdTermin }
   | { art: "konflikt"; recordId: string; termin: FremdTermin; felder: TerminFelder; hier: TerminFelder; hierZeit: string | null; dortZeit: string | null; vorschlag: "hier" | "dort" }
@@ -32,7 +33,10 @@ export type EinleseSchritt =
   | { art: "eigener"; eintragId: string }
   /** Klaus 03.12.2026: gleicher Termin (Titel, Tag, Uhrzeit) liegt schon in der Akte oder kam im selben Lauf schon – nicht noch einmal anlegen.
    *  recordId = der vorhandene Termin (bekommt die Herkunft, wenn er noch keine hat); null = im selben Lauf schon dabei. */
-  | { art: "doppelt"; recordId: string | null; termin: FremdTermin; felder: TerminFelder };
+  | { art: "doppelt"; recordId: string | null; termin: FremdTermin; felder: TerminFelder }
+  /** 2.28.122 (Erledigt-Merker): derselbe Termin ist in der Akte schon erledigt, archiviert oder gelöscht – nie wieder anlegen.
+   *  recordId = dieser Datensatz, null = nur noch der Merker im Register (Papierkorb geleert). Es wird nichts geschrieben. */
+  | { art: "erledigt"; recordId: string | null; termin: FremdTermin; felder: TerminFelder };
 /** bisTag/endeZeit (Brief 2026-12-08 Punkt 18): Ende aus dem Kalender – mehrtägig bis zum letzten Tag, mit Uhrzeit des Endes. */
 export type TerminFelder = { title: string; dueAt: string; dueTime: string | null; bisTag?: string | null; endeZeit?: string | null };
 
@@ -81,7 +85,7 @@ export function istEigener(t: FremdTermin, records: FamilyRecordUnion[], anbiete
  *  in der Akte gelöschter Termin (Papierkorb) nicht mehr als „schon da“; steht der Eintrag im Kalender noch, kommt er neu herein. Der automatische
  *  Lauf lässt das aus – sonst käme ein gerade gelöschter Termin zurück, bevor der Abgleich ihn im Kalender entfernt hat. Ein lebender Termin mit
  *  derselben Herkunft geht immer vor einem gelöschten. */
-export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean } = {}): EinleseSchritt[] {
+export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean; erledigt?: ErledigtMerker[] } = {}): EinleseSchritt[] {
   const plan: EinleseSchritt[] = [];
   const geplant = new Set<string>();
   const quelle = new Map<string, FamilyRecordUnion>();
@@ -95,11 +99,14 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
     if (!da) {
       if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) plan.push({ art: "eigener", eintragId: t.eintragId }); continue; }
       const felder = felderAus(t), s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
+      // 2.28.122: schon erledigt/archiviert/gelöscht (auch über einen anderen Anbieter, mit neuer Kennung oder geändertem Titel) → nie neu
+      const fertig = erledigtTreffer(records, optionen.erledigt, anbieter, t, felder, optionen);
+      if (fertig) { plan.push({ art: "erledigt", recordId: fertig.recordId, termin: t, felder }); continue; }
       const vorhanden = schonDa(records, felder.title, felder.dueAt, felder.dueTime);
       if (vorhanden) { plan.push({ art: "doppelt", recordId: vorhanden, termin: t, felder }); continue; }
       if (s && geplant.has(s)) { plan.push({ art: "doppelt", recordId: null, termin: t, felder }); continue; }
       if (s) geplant.add(s);
-      plan.push({ art: "anlegen", termin: t, felder }); continue;
+      plan.push({ art: "anlegen", termin: t, felder, ...(optionen.geloeschteNeu ? { geloeschteNeu: true } : {}) }); continue;
     }
     const q = kalenderFelder(da).kalenderQuelle!;
     if (t.geloescht) { if (da.status !== "archiviert") plan.push({ art: "archivieren", recordId: da.id, termin: t }); else plan.push({ art: "gleich", recordId: da.id }); continue; }
@@ -117,7 +124,7 @@ export function quelleAus(t: FremdTermin, anbieter: KalenderAnbieter, felder: Te
   return { anbieter, kalenderId: t.kalenderId, eintragId: t.eintragId, stand: fremdStand(t), standLokal: lokalStand(felder), am: new Date().toISOString(), kalenderName: kalenderName || null };
 }
 export function einleseZaehlung(plan: EinleseSchritt[]) {
-  const z = { anlegen: 0, aendern: 0, archivieren: 0, konflikte: 0, gleich: 0, eigene: 0, doppelt: 0, ergaenzen: 0 };
-  for (const s of plan) { if (s.art === "doppelt") z.doppelt++; else if (s.art === "ergaenzen") z.ergaenzen++; else if (s.art === "anlegen") z.anlegen++; else if (s.art === "aendern") z.aendern++; else if (s.art === "archivieren") z.archivieren++; else if (s.art === "konflikt") z.konflikte++; else if (s.art === "gleich") z.gleich++; else z.eigene++; }
+  const z = { anlegen: 0, aendern: 0, archivieren: 0, konflikte: 0, gleich: 0, eigene: 0, doppelt: 0, ergaenzen: 0, erledigt: 0 };
+  for (const s of plan) { if (s.art === "erledigt") z.erledigt++; else if (s.art === "doppelt") z.doppelt++; else if (s.art === "ergaenzen") z.ergaenzen++; else if (s.art === "anlegen") z.anlegen++; else if (s.art === "aendern") z.aendern++; else if (s.art === "archivieren") z.archivieren++; else if (s.art === "konflikt") z.konflikte++; else if (s.art === "gleich") z.gleich++; else z.eigene++; }
   return z;
 }
