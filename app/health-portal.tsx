@@ -170,7 +170,7 @@ import { PapierkorbKarte } from "./papierkorb-karte";
 import { VorgangWeitergeben } from "./vorgang-weitergeben";
 import { VorgangMailsFenster } from "./vorgang-mails";
 import { VorgangAusfuellenFenster, VorgangTerminFenster } from "./vorgang-werkzeuge";
-import { vorgangVorschlag, type VorgangDok } from "../lib/vorgang";
+import { offenerVorgangNamens, vorgangVorschlag, type VorgangDok } from "../lib/vorgang";
 import { gegenseiteMail, istMail as istMailDok, kennzeichen, verwandteVorgaenge, vorgangAuge, vorgangNachbarn, zusammenZeitleiste } from "../lib/vorgang";
 import { vorgangStatusSetzen, vorgaengeZusammenfuehren } from "./local-vault";
 import { AppGlocke, MeinKalender, meinKalenderOeffnen, meinKalenderVergessen } from "./mein-kalender";
@@ -1334,7 +1334,7 @@ function HealthPortalContent() {
     vorgaben?: Map<string, { bereich: string; titel: string; datum: string | null; absender: string }>) => {
     if (!vaultHandle) { go("security"); return { abgelegt: 0, fehler: ["Bitte zuerst einen Speicherort verbinden."], abgelegtIds: [] as string[], docIds: {} as Record<string, string> }; }
     const fehler: string[] = []; const neu: LocalDocument[] = []; const gespeichertAls = new Map<string, string>();
-    const kiVorgaenge = new Map<string, string[]>(); const kiOrgs = new Map<string, string>();
+    const kiVorgaenge = new Map<string, { docs: string[]; quelle: string }>(); const kiOrgs = new Map<string, string>();
     let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0;
     for (const id of ids) {
       const queued = centralIntakeQueue.find((entry) => entry.id === id);
@@ -1384,17 +1384,18 @@ function HealthPortalContent() {
         if (kiA) {
           const fehlerKi = await kiVerknuepfen(item.id, kiA, kiOrgs).catch((reason) => [reason instanceof Error ? reason.message : "Verknüpfung nicht angelegt"]);
           fehler.push(...fehlerKi.map((m) => `„${dokumentTitel(item)}“: ${m}`));
-          if (kiA.vorgangAnlegen && kiA.vorgang) kiVorgaenge.set(kiA.vorgang, [...(kiVorgaenge.get(kiA.vorgang) || []), item.id]);
+          if (kiA.vorgangAnlegen && kiA.vorgang) { const v = kiVorgaenge.get(kiA.vorgang) || { docs: [], quelle: kiA.quelle || QUELLE_GROSSE_KI }; v.docs.push(item.id); kiVorgaenge.set(kiA.vorgang, v); }
         }
         if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: item.id, error: null } : entry))) fehler.push(`„${dokumentTitel(item)}“ ist abgelegt, der Arbeitsstand konnte noch nicht bestätigt werden.`);
         abgelegt++;
       } catch (reason) { fehler.push(`„${name}“: ${reason instanceof Error ? reason.message : "nicht abgelegt"}`); }
       fortschritt(abgelegt);
     }
-    for (const [titel, docIds] of kiVorgaenge) {
+    for (const [titel, { docs: docIds, quelle }] of kiVorgaenge) {
       try {
-        const fall = await createLocalFamilyRecord(vaultHandle, { recordType: "case", data: { title: titel, caseType: "Vorgang" }, source: QUELLE_GROSSE_KI });
-        for (const d of docIds) await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: d, toType: "case", toId: fall.id, relationType: "gehört zu", source: QUELLE_GROSSE_KI, notes: null });
+        // 2.28.122: ein offener Vorgang gleichen Namens wird genutzt (auch der Organizer gibt `vorgang` mit) – sonst entsteht EINER für alle
+        const fall = offenerVorgangNamens(familyRecords, titel) || await createLocalFamilyRecord(vaultHandle, { recordType: "case", data: { title: titel, caseType: "Vorgang" }, source: quelle });
+        for (const d of docIds) await createLocalFamilyRelation(vaultHandle, { fromType: "document", fromId: d, toType: "case", toId: fall.id, relationType: "gehört zu", source: quelle, notes: null });
       } catch (reason) { fehler.push(`Vorgang „${titel}“ nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); }
     }
     if (abgelegt) await refreshLocal(vaultHandle);

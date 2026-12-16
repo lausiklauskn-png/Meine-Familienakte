@@ -14,7 +14,7 @@ import { fertigeBriefe, kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngab
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
 import { ZusammenContainer, type ZfZug } from "./zusammen-container";
-import { Aktiv, Balken } from "./aktiv";
+import { LaufZeile, laufText } from "./aktiv";
 import { KI_STUECK, kiAlles, kiSortieren, kiTextPruefen, lernZaehlen, type KiBerichtigung, type KiOcrTeil, type KiSortVorschlag, type KiTeil, type LernEintrag } from "./ki-bearbeiten";
 import { lernpaarMerken } from "./kern/unsicher.ts";
 import { KiKopierFenster, type KopierSchritt } from "./ki-kopieren";
@@ -272,7 +272,8 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   useEffect(() => { setGrund(""); }, [schritt, k, gewaehlt.length, gelesen]); // nach dem Weitergehen gilt der Grund nicht mehr
   const gesperrt = (g: string | false, los: () => void) => g ? { "aria-disabled": true as const, title: `Gesperrt: ${g}`, "data-gesperrt": g, onClick: () => setGrund(g) } : { onClick: () => { setGrund(""); los(); } };
   const anhaltenLesen = () => { setHaelt(true); if (aktuelleDatei) d.stapelAbbrechen(aktuelleDatei); };
-  const neuStarten = () => { neuRef.current = true; setLauf(null); if (aktuelleDatei) d.stapelAbbrechen(aktuelleDatei); };
+  // 2.28.122: „Neu starten“ bricht einen echten Stillstand SOFORT ab (auch wenn eine Seite hängt) und liest dieselbe Datei ab den gemerkten Seiten
+  const neuStarten = () => { neuRef.current = true; setLauf(null); if (aktuelleDatei) d.stapelAbbrechen(aktuelleDatei, true); };
   const analyse = schritt === 1 && gelesen && gelesen.key === aktuell?.key ? gelesen.a : null;
   const n = analyse?.seiten.length || 0;
   // Weglassen (Klaus 09.12.): vorgeschlagen (Trennblatt, leer, fast leer, doppelt) schon grau; je Seite weglassen/zurückholen
@@ -762,8 +763,9 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {vorhandenePdfs.length > 0 && <><h3 className="stapel-zwischen">{an.texte.vorhanden}</h3>
           <ul className="stapel-liste">{vorhandenePdfs.map((i) => { const key = `e|${i.id}`; const an = gewaehlt.some((g) => g.key === key);
             return <li key={i.id} className="stapel-datei-zeile"><input type="checkbox" checked={an} aria-label={`${i.titel || i.name} wählen`} onChange={() => setGewaehlt((alt) => an ? alt.filter((g) => g.key !== key) : [...alt, { key, name: i.name, itemId: i.id, source: i.source }])} data-stapel-eingang={i.id}/>{dateiLink(i.titel || i.name, () => dateiVon(i.id), { "data-stapel-dateilink": i.id })}</li>; })}</ul></>}
-        {imHg && <p className="stapel-stand mit-balken" role="status" data-stapel-im-hintergrund><Aktiv art="lesen"/><span className="stapel-stand-text">{hgHalt ? "Hält an … · " : "Im Hintergrund: "}{imHg}{hgHalt ? "" : " – die Meldung kommt, wenn alles bereit ist."}</span>
-          {an.hintergrund?.anhalten && (hgHalt ? <span className="stapel-haelt" data-stapel-haelt>Hält nach der aktuellen Datei an</span> : <button type="button" className="text-link" onClick={() => { setHgHalt(true); an.hintergrund?.anhalten?.(); }} data-stapel-hg-anhalten>Anhalten</button>)}</p>}
+        {imHg && <p className="stapel-stand" role="status" data-stapel-im-hintergrund><LaufZeile name="Im Hintergrund" zeigeName={false} art="lesen" balken={false}
+          text={`${hgHalt ? "Hält an … · " : "Im Hintergrund: "}${imHg}${hgHalt ? "" : " – die Meldung kommt, wenn alles bereit ist."}`}
+          aktion={an.hintergrund?.anhalten && (hgHalt ? <span className="stapel-haelt" data-stapel-haelt>Hält nach der aktuellen Datei an</span> : <button type="button" className="text-link" onClick={() => { setHgHalt(true); an.hintergrund?.anhalten?.(); }} data-stapel-hg-anhalten>Anhalten</button>)}/></p>}
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {grund && <p className="stapel-unterzeile" role="status" data-stapel-grund>{grund}</p>}
         {gewaehlt.filter((g) => g.file).length > 0 && <><h3 className="stapel-zwischen">Gewählt ({gewaehlt.filter((g) => g.file).length}){gewaehlt.filter((g) => g.file).length > 8 && <button type="button" className="text-link" onClick={() => setAlleZeigen((v) => !v)}>{alleZeigen ? " weniger zeigen" : " alle zeigen"}</button>}</h3><ul className="stapel-liste">{gewaehlt.filter((g) => g.file).slice(0, alleZeigen ? undefined : 8).map((g) => <li key={g.key} className="stapel-datei-zeile"><input type="checkbox" checked aria-label={`${g.name} abwählen`} onChange={() => setGewaehlt((alt) => alt.filter((x) => x.key !== g.key))}/>{dateiLink(g.name, () => g.file, { "data-stapel-dateilink": g.key })}</li>)}</ul></>}
@@ -773,9 +775,10 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
 
       {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">
         <p className="stapel-unterzeile"><span className="stapel-name">{gewaehlt.length > 1 ? `Stapel ${k + 1} von ${gewaehlt.length}: ` : ""}{dateiLink(aktuell?.name || "", () => aktuelleDatei, { "data-stapel-dateilink": "aktuell" })}</span></p>
-        {!analyse && !fehler && <p className="stapel-stand mit-balken" role="status" data-stapel-stand><Aktiv art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt} onNeu={neuStarten}/><Balken n={lauf?.seite} gesamt={lauf?.n} name="Stapel lesen"/>
-          <span className="stapel-stand-text" data-stapel-stand-text>{haelt ? "Hält an …" : lauf ? `Datei ${k + 1} von ${gewaehlt.length} · Seite ${lauf.seite} von ${lauf.n} · ${aktuell?.name || ""}${lauf.fortgesetzt ? " · fortgesetzt" : ""}` : stand}</span>
-          {haelt ? <span className="stapel-haelt" data-stapel-haelt>Hält nach der aktuellen Seite an</span> : <button type="button" className="text-link" onClick={anhaltenLesen} data-stapel-abbrechen>Anhalten</button>}</p>}
+        {/* 2.28.122: EINE Laufzeile (Baustein des Pakets) – Welle beim Erkennen, Lauf beim Lesen; „Neu starten“ bricht einen echten Stillstand sofort ab */}
+        {!analyse && !fehler && <p className="stapel-stand" role="status" data-stapel-stand><LaufZeile name="Stapel lesen" zeigeName={false} art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt} onNeu={neuStarten}
+          n={lauf?.seite} gesamt={lauf?.n} text={lauf ? laufText({ pdf: k + 1, pdfs: gewaehlt.length, seite: lauf.seite, seiten: lauf.n, name: aktuell?.name, zusatz: lauf.fortgesetzt ? "fortgesetzt" : undefined }) : stand}
+          onAnhalten={anhaltenLesen} haelt={haelt} haeltSatz="Hält nach der aktuellen Seite an"/></p>}
         {/* 2.28.121 (DO über HS3): Live-Liste – je fertig gelesenem Brief eine Zeile; Auge zeigt nur seine Seiten, Umbenennen setzt Titel/Datum */}
         {liveFertig.length > 0 && <div className="stapel-live" data-stapel-live={liveFertig.length}>
           <h3 className="stapel-zwischen">Fertig gelesen ({liveFertig.length})</h3>
@@ -847,9 +850,10 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         </div>}
         {hinweis && schritt === 1 && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {grund && schritt === 1 && <p className="stapel-unterzeile" role="status" data-stapel-grund>{grund}</p>}
-        {arbeit && <p className="stapel-stand mit-balken" role="status" data-stapel-arbeit><Aktiv art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt}/>{masse && <Balken n={lauf?.seite} gesamt={lauf?.n} name="Stapel lesen"/>}
-          <span className="stapel-stand-text">{masse && haelt ? "Hält an …" : masse && lauf ? `Datei ${lauf.datei} von ${lauf.dateien} · Seite ${lauf.seite} von ${lauf.n} · ${lauf.name}` : arbeit}</span>
-          {masse && (haelt ? <span className="stapel-haelt" data-stapel-haelt>Hält nach der aktuellen Datei an</span> : <button type="button" className="text-link" onClick={() => { haltNachDatei.current = true; setHaelt(true); }} data-stapel-abbrechen>Anhalten</button>)}</p>}
+        {arbeit && <p className="stapel-stand" role="status" data-stapel-arbeit><LaufZeile name={masse ? "Stapel lesen" : arbeit} zeigeName={false} art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt}
+          balken={masse ? "zeile" : false} n={lauf?.seite} gesamt={lauf?.n}
+          text={masse && lauf ? laufText({ pdf: lauf.datei, pdfs: lauf.dateien, seite: lauf.seite, seiten: lauf.n, name: lauf.name }) : arbeit}
+          {...(masse ? { onAnhalten: () => { haltNachDatei.current = true; setHaelt(true); }, haelt, haeltSatz: "Hält nach der aktuellen Datei an" } : {})}/></p>}
         <div className="modal-actions stapel-knoepfe">
           <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => k > 0 ? setK(k - 1) : setSchritt(0)}><ChevronLeft size={16} aria-hidden="true"/>Zurück</button>
           <SpaeterKnopf/>

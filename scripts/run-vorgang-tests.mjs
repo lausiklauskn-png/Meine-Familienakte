@@ -1,7 +1,7 @@
 // Bausitzung G (08.12.2026): Vorgang als Arbeitsplatz – Weitergeben (Haken-Liste, Namen, Deckblatt), Auge, Zusammenführen,
 // Vorschlag „Gehört zum Vorgang …?“, Mails zum Vorgang. Erfundene Beispiele; je Regel eine Gegenprobe.
 import assert from "node:assert/strict";
-import { buendelListe, deckblattText, gegenseiteMail, mailPasst, mailSuchbegriffe, nummernIn, sprechenderName, verwandteVorgaenge, vorgangAuge, vorgangVorschlag, zusammenfuehrenPlan, zusammenZeitleiste } from "../lib/vorgang.ts";
+import { offenerVorgangNamens, buendelListe, deckblattText, gegenseiteMail, mailPasst, mailSuchbegriffe, nummernIn, sprechenderName, verwandteVorgaenge, vorgangAuge, vorgangVorschlag, zusammenfuehrenPlan, zusammenZeitleiste } from "../lib/vorgang.ts";
 import { VERSICHERUNGSFALL } from "../lib/versicherungsfall.ts";
 
 const rec = (id, recordType, data, status = "aktiv", notes = null) => ({ id, recordType, createdAt: "", updatedAt: "", status, source: null, notes, data });
@@ -91,5 +91,14 @@ test("Zusammen ansehen: gemeinsame Zeitleiste mit Kennzeichen, gleicher Eintrag 
 test("Mail schreiben: Adresse der Gegenseite", () => {
   assert.deepEqual(gegenseiteMail("VORG-1", records, relations), { an: "post@kiesel.example", name: "Hausverwaltung Kiesel" });
   assert.equal(gegenseiteMail("VORG-2", records, relations), null);
+});
+test("2.28.122: offener Vorgang gleichen Namens wird genutzt (Groß/klein, Leerzeichen egal); erledigt/archiviert/gelöscht nicht – Gegenprobe: dann keiner (→ neu)", () => {
+  assert.equal(offenerVorgangNamens(records, "  nebenkosten   LINDENWEG ")?.id, "VORG-1");
+  assert.equal(offenerVorgangNamens(records, "Kfz alt"), null, "erledigt zählt nicht");
+  const arch = rec("VORG-8", "case", { title: "Garage" }, "archiviert"), weg = rec("VORG-9", "case", { title: "Garage", geloeschtAm: "2026-12-01" }, "offen");
+  assert.equal(offenerVorgangNamens([...records, arch, weg], "Garage"), null);
+  const alt = { ...rec("VORG-5", "case", { title: "Garage" }, "offen"), createdAt: "2026-01-01" }, jung = { ...rec("VORG-6", "case", { title: "garage" }, "offen"), createdAt: "2026-06-01" };
+  assert.equal(offenerVorgangNamens([jung, alt], "Garage").id, "VORG-5", "bei zweien der älteste");
+  assert.equal(offenerVorgangNamens(records, ""), null);
 });
 console.log(`Vorgang (Bausitzung G): ${count} Proben grün`);

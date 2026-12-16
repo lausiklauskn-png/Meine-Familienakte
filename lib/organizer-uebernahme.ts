@@ -86,6 +86,8 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (bereich && (bekannt || neuerBereich)) vorschlag.lebensbereich = bekannt || bereich;
     if (art) vorschlag.dokumentart = art;
     const absender = plain(r.absender, 120), betrag = plain(r.betrag, 40), nummer = plain(r.archivnummer, 40), person = plain(r.betrifft, 80);
+    // 2.28.122 (DO, Index-Feld `vorgang`, ≤ 120 Zeichen): die Akte verknüpft mit einem offenen Vorgang gleichen Namens oder legt EINEN an
+    const vorgang = plain(r.vorgang, 120);
     const gesperrt = r.pruefstand === "auffällig" ? plain(r.auffaellig, 200) : "";
     const teile = [
       gesperrt ? `Im Organizer gesperrt: ${gesperrt}` : "",
@@ -96,6 +98,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
       betrag ? `Betrag: ${betrag}` : "",
       person && !["unbekannt", "allgemein"].includes(person) ? `Person: ${person}` : "",
       nummer ? `Archivnummer: ${nummer}` : "",
+      vorgang ? `Vorgang: ${vorgang}` : "",
     ].filter(Boolean);
     const felder = (wert: string) => Object.keys(FELD_NAME).filter((feld) => sicherheit[feld] === wert).map((feld) => FELD_NAME[feld]);
     const vonDir = felder("von dir"), pruefen = felder("bitte prüfen");
@@ -109,7 +112,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
       fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender),
-        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: null, vorgangAnlegen: false, quelle: ORGANIZER_ABLAGE_QUELLE,
+        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE,
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
         notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",

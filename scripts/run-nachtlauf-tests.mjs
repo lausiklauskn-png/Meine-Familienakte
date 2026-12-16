@@ -33,8 +33,8 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   // Kennung = SHA-256 des Inhalts (nicht des Namens)
   const a = await stapelKennung(datei("a.pdf", "gleich")), b = await stapelKennung(datei("b.pdf", "gleich")), c = await stapelKennung(datei("a.pdf", "anders"));
   assert.ok(a === b && a !== c && /^[0-9a-f]{64}$/.test(a));
-  assert.equal(nachtlaufText({ nr: 4, gesamt: 97, aktuell: { name: "Post März.pdf", seite: 12, seiten: 40 } }), "Datei 4 von 97 · Seite 12 von 40 · Post März.pdf");
-  gruen("Kennung = SHA-256 des Inhalts (gleicher Inhalt, anderer Name = derselbe Stapel); Fortschritt „Datei 4 von 97 · Seite 12 von 40 · Post März.pdf“");
+  assert.equal(nachtlaufText({ nr: 4, gesamt: 97, aktuell: { name: "Post März.pdf", seite: 12, seiten: 40 } }), "PDF 4 von 97 · Seite 12 von 40 · Post März.pdf");
+  gruen("Kennung = SHA-256 des Inhalts (gleicher Inhalt, anderer Name = derselbe Stapel); Fortschritt „PDF 4 von 97 · Seite 12 von 40 · Post März.pdf“");
 }
 {
   // Ein ganzer Lauf: kaputter Stapel hält nichts an, nachts „Genau“, danach die Wahl von vorher, Leistenmeldung n von m
@@ -49,7 +49,7 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   assert.deepEqual(uebergeben, ["1.pdf:2", "3.pdf:2"], "Stapel 2 kaputt – Stapel 3 kommt trotzdem dran");
   assert.deepEqual(s.fehler, [{ name: "2.pdf", grund: "PDF beschädigt" }]); assert.ok(s.fertig && !s.laeuft && s.teile === 4 && s.erledigt.length === 2);
   assert.deepEqual(wahlen, ["genau", "schnell"], "nachts „Genau“, danach die Wahl von vorher");
-  assert.equal(leiste[0], "Familienakte verarbeitet 1 von 3"); assert.ok(leiste.some((t) => /^Familienakte verarbeitet 3 von 3 · Datei 3 von 3 · Seite 4 von 4 · 3\.pdf$/.test(t)), leiste.join(" | ")); assert.equal(leiste.at(-1), "stop");
+  assert.equal(leiste[0], "Familienakte verarbeitet 1 von 3"); assert.ok(leiste.some((t) => /^Familienakte verarbeitet 3 von 3 · Seite 4 von 4 · 3\.pdf$/.test(t)), leiste.join(" | ")); assert.equal(leiste.at(-1), "stop");
   gruen("Lauf ohne Anhalten: kaputter Stapel steht als Fehler, der nächste kommt dran; nachts „Genau“, danach „Schnell“ wie vorher; Leiste „Familienakte verarbeitet n von m“");
 }
 {
@@ -111,7 +111,7 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   await nl.starten(namen.map((name) => ({ key: name, name, datei: async () => { geholt.push(name); return datei(name); } })));
   const starts = wach.filter((x) => x.startsWith("start")).length, stops = wach.filter((x) => x === "stop").length;
   assert.equal(starts, 1); assert.equal(stops, 1); assert.equal(wach[0], "start:Familienakte verarbeitet 1 von 13"); assert.equal(wach.at(-1), "stop");
-  assert.ok(wach.some((x) => /^update:Familienakte verarbeitet 13 von 13 · Datei 13 von 13/.test(x)), "Leiste zählt bis 13");
+  assert.ok(wach.some((x) => /^update:Familienakte verarbeitet 13 von 13 · Seite \d+ von \d+ · S13\.pdf/.test(x)), "Leiste zählt bis 13");
   assert.deepEqual(geholt, namen, "jede Datei genau einmal, in Reihenfolge, erst wenn dran");
   // Gegenprobe alter Stand: drei Läufe zu je 6/6/1 (wie der Organizer bis 0.4.43) → drei Wachdienste mit Lücken und „n von 6“
   const w2 = []; const d2 = dienste(); let sp2 = speicher();
@@ -151,5 +151,28 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   await nl.starten(quellen(["1.pdf", "2.pdf", "3.pdf"]));
   assert.deepEqual(nach, ["1.pdf:2", "2.pdf:0:PDF beschädigt", "3.pdf:2"]);
   gruen("nachStapel je Stapel – auch der unlesbare (fehler), der nächste kommt dran");
+}
+{
+  // 2.28.122 Punkt 2: nach der letzten Seite „Briefe speichern k von n“ mit Bewegung je Teil – kein falsches „hängt?“, wenn das Speichern
+  // vieler Teile länger als 60 s dauert. Uhr gestellt: jedes Teil braucht 40 s.
+  let uhr = 1000; const texte = [];
+  const nl = nachtlauf({ dienste: dienste(), speicher: speicher(), name: "N", jetzt: () => uhr,
+    vorgang: (m) => { if (m.text) texte.push(m.text); },
+    uebergeben: async (_q, teile, _a, teilFertig) => { for (const [k] of teile.entries()) { uhr += 40000; teilFertig?.(k + 1); } return teile.map(() => "x"); } });
+  await nl.starten(quellen(["Post.pdf"]));
+  const st = texte.filter((t) => /Briefe speichern/.test(t));
+  assert.deepEqual(st, ["PDF 1 von 1 · Briefe speichern 0 von 2 · Post.pdf", "PDF 1 von 1 · Briefe speichern 1 von 2 · Post.pdf", "PDF 1 von 1 · Briefe speichern 2 von 2 · Post.pdf"]);
+  // Gegenprobe alter Stand: uebergeben ohne Meldung je Teil → nach 2 × 40 s steht die letzte Bewegung 80 s zurück (über HAENGT_AB 60 s)
+  uhr = 1000; let ruhig = 0;
+  const nl2 = nachtlauf({ dienste: dienste(), speicher: speicher(), name: "N", jetzt: () => uhr,
+    uebergeben: async (_q, teile) => { uhr += 40000 * teile.length; ruhig = uhr - nl2.stand().bewegt; return teile.map(() => "x"); } });
+  await nl2.starten(quellen(["Post.pdf"]));
+  assert.ok(ruhig >= 80000, String(ruhig));
+  uhr = 1000; let ruhigNeu = 0;
+  const nl3 = nachtlauf({ dienste: dienste(), speicher: speicher(), name: "N", jetzt: () => uhr,
+    uebergeben: async (_q, teile, _a, teilFertig) => { for (const [k] of teile.entries()) { uhr += 40000; teilFertig(k + 1); ruhigNeu = Math.max(ruhigNeu, uhr - nl3.stand().bewegt); } return teile.map(() => "x"); } });
+  await nl3.starten(quellen(["Post.pdf"]));
+  assert.equal(ruhigNeu, 0);
+  gruen("Nach der letzten Seite „PDF 1 von 1 · Briefe speichern k von 2 · Post.pdf“, Bewegung je Teil (nie über 60 s still) – Gegenprobe ohne Meldung je Teil: 80 s still → „hängt?“");
 }
 console.log(`\nNachtlauf (2.28.120/122): ${n} grün`);
