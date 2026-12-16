@@ -47,6 +47,7 @@ const OCR_SEITEN = 5;
 type OcrPdf = { numPages: number; getPage: (n: number) => Promise<{ getViewport: (o: { scale: number }) => { width: number; height: number }; render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void> } }> };
 /** Texterkennung auf dem Gerät (Tesseract aus Workflow PDF, Sitzung F): gescannte PDF-Seiten ohne Textebene und Fotos. */
 export async function dokumentTextOcr(file: File): Promise<string> {
+  (globalThis as { __ocrLaeufe?: number }).__ocrLaeufe = ((globalThis as { __ocrLaeufe?: number }).__ocrLaeufe || 0) + 1; // nur Zähler für Proben (2.28.122)
   const leinwaende: HTMLCanvasElement[] = [];
   if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
     const lib = await loadPdfJs() as unknown as { getDocument: (o: { data: Uint8Array }) => { promise: Promise<OcrPdf> } };

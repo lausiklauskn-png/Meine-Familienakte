@@ -1,6 +1,6 @@
 // 2.28.120 Punkte 8–10 (HS2 nach Klaus' Tablet-Test der 119): Lesen im Werkzeug „Stapel prüfen“ –
 //  • Aktivitätszeichen (Punkte in App-Grün, beim Erkennen anders als beim Lesen) auf derselben Zeile vor dem benannten Balken,
-//    Fortschritt „PDF 1 von 1 · Seite x von n · Name.pdf“ (seit 2.28.122); Stillstand → Punkte stehen + „hängt? Anhalten / Neu starten“;
+//    Fortschritt „PDF 1 von 1 · Seite x von n · Name.pdf“ (seit 2.28.122); Stillstand → Punkte stehen + „Keine Bewegung seit … · Neu starten“ und „Anhalten“ (seit 2.28.122 ohne das Wort „hängt“);
 //  • „Anhalten“ zeigt sofort „Hält an …“ und „Hält nach der aktuellen Seite an“;
 //  • „Später weitermachen“ hält auch WÄHREND des Lesens sicher an und merkt den Stand (beim Weitermachen „fortgesetzt“, nicht fertig gelesen);
 //  • gesperrte Knöpfe nennen ihren Grund (antippbar, Grund erscheint); Einstellungen › Texterkennung: „PDF mit Text“.
@@ -70,18 +70,18 @@ try {
       const h = await page.locator("[data-stapel-grund]").innerText().catch(() => "");
       return soll(attr === "true" && /Liest noch …/.test(h), { attr, h }) && h;
     });
-    await step(`${b} px – Stillstand: Punkte stehen, „hängt? Anhalten / Neu starten“ (Grenze in der Probe gesenkt; Gegenprobe vorher ohne Hinweis)`, async () => {
+    await step(`${b} px – Stillstand: Punkte stehen, „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ je einmal, kein „hängt“ (Grenze gesenkt, Arbeit als stumm gestellt; Gegenprobe vorher ohne Hinweis)`, async () => {
       const vorher = await page.locator("[data-stapel-haengt]").count();
-      await page.evaluate(() => { window.__stapelHaengtAb = 1; });
+      await page.evaluate(() => { window.__stapelHerzStumm = true; window.__stapelHaengtAb = 1; });
       await page.waitForSelector("[data-stapel-haengt]", { timeout: 10000 });
       const a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv");
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), r = p.getBoundingClientRect(); const t = p.innerText;
         const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim()).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1 || (getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1); });
         const z = (w) => (t.match(new RegExp(w, "g")) || []).length;
-        return { t, ab, hängt: z("hängt\\?"), neu: z("Neu starten"), anhalten: z("Anhalten"), reihe: [...p.querySelectorAll("[data-stapel-aktiv], [data-stapel-haengt], [data-stapel-neu-starten], [data-stapel-abbrechen]")].map((e) => e.getBoundingClientRect().top < 0 ? -1 : e.dataset ? Object.keys(e.dataset)[0] : "") }; });
+        return { t, ab, still: z("Keine Bewegung seit \\d+ (s|min)"), haengtWort: z("hängt"), neu: z("Neu starten"), anhalten: z("Anhalten"), reihe: [...p.querySelectorAll("[data-stapel-aktiv], [data-stapel-haengt], [data-stapel-neu-starten], [data-stapel-abbrechen]")].map((e) => e.getBoundingClientRect().top < 0 ? -1 : e.dataset ? Object.keys(e.dataset)[0] : "") }; });
       if (b === 360) await page.screenshot({ path: `${FOTO}haengt-360.png` });
-      await page.evaluate(() => { delete window.__stapelHaengtAb; });
-      return soll(vorher === 0 && a === "steht" && m.hängt === 1 && m.neu === 1 && m.anhalten === 1 && !m.ab, { vorher, a, ...m }) && m.t.replace(/\s+/g, " ");
+      await page.evaluate(() => { delete window.__stapelHaengtAb; delete window.__stapelHerzStumm; });
+      return soll(vorher === 0 && a === "steht" && m.still === 1 && m.haengtWort === 0 && m.neu === 1 && m.anhalten === 1 && !m.ab, { vorher, a, ...m }) && m.t.replace(/\s+/g, " ");
     });
     await step(`${b} px – „Anhalten“: sofort „Hält an …“ und „Hält nach der aktuellen Seite an“, danach angehalten, Seiten gemerkt`, async () => {
       // CI 15.12.2026 (#384): auf dem schnellen CI-Rechner hielt das Lesen so schnell an, dass „Hält an …“ schon wieder weg war, als die Probe
@@ -106,15 +106,21 @@ try {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     const pdf = Buffer.from(await scanPdf(page, SEITEN), "base64");
     await oeffnen(page); await lesenStarten(page, pdf);
-    await step("360 px, Schrift 150 % – Stillstand: „hängt?“, „Neu starten“, „Anhalten“ je einmal, Zeile bricht um, nichts abgeschnitten", async () => {
-      await page.evaluate(() => { window.__stapelHaengtAb = 1; });
+    await step("360 px, Schrift 150 % – Stillstand: „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ je einmal, Zeile bricht um, nichts abgeschnitten", async () => {
+      await page.evaluate(() => { window.__stapelHerzStumm = true; window.__stapelHaengtAb = 1; });
       await page.waitForSelector("[data-stapel-haengt]", { timeout: 10000 });
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), r = p.getBoundingClientRect(), t = p.innerText;
         const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim()).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1 || (getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1); });
         const z = (w) => (t.match(new RegExp(w, "g")) || []).length;
-        return { schrift: document.documentElement.style.fontSize, ab, hängt: z("hängt\\?"), neu: z("Neu starten"), anhalten: z("Anhalten") }; });
+        return { schrift: document.documentElement.style.fontSize, ab, still: z("Keine Bewegung seit \\d+ (s|min)"), neu: z("Neu starten"), anhalten: z("Anhalten") }; });
       await page.screenshot({ path: `${FOTO}haengt-360-schrift150.png` });
-      return soll(m.schrift === "150%" && m.hängt === 1 && m.neu === 1 && m.anhalten === 1 && !m.ab, m) && JSON.stringify(m);
+      return soll(m.schrift === "150%" && m.still === 1 && m.neu === 1 && m.anhalten === 1 && !m.ab, m) && JSON.stringify(m);
+    });
+    await step("„hängt“ kommt nirgends mehr vor: weder im Text des Fensters noch in einem Hinweis (title/aria-label) – auch nicht im Stillstand", async () => {
+      const f = await page.evaluate(() => { const w = document.querySelector("[data-stapel-pruefen]"); const texte = [w.innerText, ...[...w.querySelectorAll("[title],[aria-label]")].map((e) => `${e.getAttribute("title") || ""} ${e.getAttribute("aria-label") || ""}`)];
+        return { still: !!w.querySelector("[data-stapel-haengt]"), funde: texte.filter((t) => /hängt/i.test(t)).map((t) => t.slice(0, 80)) }; });
+      await page.evaluate(() => { delete window.__stapelHaengtAb; delete window.__stapelHerzStumm; });
+      return soll(f.still && f.funde.length === 0, f) && "kein „hängt“ (im Stillstand geprüft)";
     });
     await ctx.close();
   }

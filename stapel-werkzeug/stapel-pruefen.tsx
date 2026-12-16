@@ -14,7 +14,7 @@ import { fertigeBriefe, kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngab
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
 import { ZusammenContainer, type ZfZug } from "./zusammen-container";
-import { LaufZeile, laufText } from "./aktiv";
+import { LaufZeile, laufText, phaseVon } from "./aktiv";
 import { KI_STUECK, kiAlles, kiSortieren, kiTextPruefen, lernZaehlen, type KiBerichtigung, type KiOcrTeil, type KiSortVorschlag, type KiTeil, type LernEintrag } from "./ki-bearbeiten";
 import { lernpaarMerken } from "./kern/unsicher.ts";
 import { KiKopierFenster, type KopierSchritt } from "./ki-kopieren";
@@ -776,7 +776,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       {schritt === 1 && <section className="stapel-teil" data-stapel-schritt="trennen">
         <p className="stapel-unterzeile"><span className="stapel-name">{gewaehlt.length > 1 ? `Stapel ${k + 1} von ${gewaehlt.length}: ` : ""}{dateiLink(aktuell?.name || "", () => aktuelleDatei, { "data-stapel-dateilink": "aktuell" })}</span></p>
         {/* 2.28.122: EINE Laufzeile (Baustein des Pakets) – Welle beim Erkennen, Lauf beim Lesen; „Neu starten“ bricht einen echten Stillstand sofort ab */}
-        {!analyse && !fehler && <p className="stapel-stand" role="status" data-stapel-stand><LaufZeile name="Stapel lesen" zeigeName={false} art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt} onNeu={neuStarten}
+        {!analyse && !fehler && <p className="stapel-stand" role="status" data-stapel-stand><LaufZeile name="Stapel lesen" zeigeName={false} art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt} phase={lauf ? phaseVon({ seite: lauf.seite, seiten: lauf.n, erkennen: lauf.erkennen }) : undefined} onNeu={neuStarten}
           n={lauf?.seite} gesamt={lauf?.n} text={lauf ? laufText({ pdf: k + 1, pdfs: gewaehlt.length, seite: lauf.seite, seiten: lauf.n, name: aktuell?.name, zusatz: lauf.fortgesetzt ? "fortgesetzt" : undefined }) : stand}
           onAnhalten={anhaltenLesen} haelt={haelt} haeltSatz="Hält nach der aktuellen Seite an"/></p>}
         {/* 2.28.121 (DO über HS3): Live-Liste – je fertig gelesenem Brief eine Zeile; Auge zeigt nur seine Seiten, Umbenennen setzt Titel/Datum */}
@@ -850,7 +850,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         </div>}
         {hinweis && schritt === 1 && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         {grund && schritt === 1 && <p className="stapel-unterzeile" role="status" data-stapel-grund>{grund}</p>}
-        {arbeit && <p className="stapel-stand" role="status" data-stapel-arbeit><LaufZeile name={masse ? "Stapel lesen" : arbeit} zeigeName={false} art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt}
+        {arbeit && <p className="stapel-stand" role="status" data-stapel-arbeit><LaufZeile name={masse ? "Stapel lesen" : arbeit} zeigeName={false} art={lauf?.erkennen ? "erkennen" : "lesen"} bewegt={lauf?.bewegt} phase={lauf ? phaseVon({ seite: lauf.seite, seiten: lauf.n, erkennen: lauf.erkennen }) : undefined}
           balken={masse ? "zeile" : false} n={lauf?.seite} gesamt={lauf?.n}
           text={masse && lauf ? laufText({ pdf: lauf.datei, pdfs: lauf.dateien, seite: lauf.seite, seiten: lauf.n, name: lauf.name }) : arbeit}
           {...(masse ? { onAnhalten: () => { haltNachDatei.current = true; setHaelt(true); }, haelt, haeltSatz: "Hält nach der aktuellen Datei an" } : {})}/></p>}
