@@ -212,7 +212,7 @@ import { suchWoerter, type VolltextQuelle } from "@/lib/volltext";
 import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, organizerTextAnhaengen, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 // Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
-import { standeAlle, standHolen, standVergessen, STAND_EREIGNIS, type AkteStand } from "./stapel-stand";
+import { standeAlle, standeFortschreiben, standHolen, standVergessen, STAND_EREIGNIS, type AkteStand, type StandAenderung } from "./stapel-stand";
 import { standAufraeumen, standZeile } from "../stapel-werkzeug/kern/stand.ts";
 const StapelPruefen = lazy(() => import("./stapel-pruefen").then((m) => ({ default: m.StapelPruefen })));
 const KiSortierenEingang = lazy(() => import("./ki-sortieren-eingang").then((m) => ({ default: m.KiSortierenEingang })));
@@ -1436,8 +1436,11 @@ function HealthPortalContent() {
   const [stapelFortsetzen, setStapelFortsetzen] = useState<AkteStand | null>(null);
   const offeneEingaenge = useMemo(() => centralIntakeQueue.filter((i) => i.status !== "Übernommen" && i.status !== "Nicht übernommen").map((i) => i.id).join("|"), [centralIntakeQueue]);
   useEffect(() => {
-    let aus = false; const laden = () => { void standeAlle(new Set(offeneEingaenge.split("|").filter(Boolean))).then((l) => { if (!aus) setAngefangen(l); }).catch(() => undefined); };
-    laden(); window.addEventListener(STAND_EREIGNIS, laden); return () => { aus = true; window.removeEventListener(STAND_EREIGNIS, laden); };
+    let aus = false; const offen = new Set(offeneEingaenge.split("|").filter(Boolean));
+    const laden = () => { void standeAlle(offen).then((l) => { if (!aus) setAngefangen(l); }).catch(() => undefined); };
+    // die Änderung steht im Ereignis – sofort zeigen, dann wie bisher aus dem Speicher nachladen
+    const geaendert = (e: Event) => { setAngefangen((l) => standeFortschreiben(l, (e as CustomEvent<StandAenderung>).detail, offen)); laden(); };
+    laden(); window.addEventListener(STAND_EREIGNIS, geaendert); return () => { aus = true; window.removeEventListener(STAND_EREIGNIS, geaendert); };
   }, [offeneEingaenge]);
   const stapelWeiter = async (id: string) => {
     const roh = await standHolen(id); const s = roh ? standAufraeumen(roh, new Set(offeneEingaenge.split("|").filter(Boolean))) : null;
