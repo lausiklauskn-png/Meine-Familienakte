@@ -1,3 +1,4 @@
+import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht } from "./genau-hintergrund";
 import { SchriftKnopf } from "./schrift-knopf";
 import { Fortschritt, HintergrundZeilen } from "./fortschritt";
 import { VORGANG_ZIEL, vorgangEnde, vorgangMelden } from "../lib/hintergrund";
@@ -189,7 +190,7 @@ import healthData from "./health-data.json";
  *  (health-data.json) gibt es nur in der Demo – sonst ist der Bestand leer. */
 const GESUNDHEIT_LEER: typeof healthData = { ...healthData, meta: { ...healthData.meta, owner: "", title: "", privacy: "", note: "" }, keyFacts: [], currentDiagnoses: [], doctors: [], auTimeline: [], oldAuWithoutCodes: [], sickPay: [], blockCases: [], priorCases: [], employerPriorPeriods: [], workHistory: [], correspondence: [], openItems: [], sources: [] };
 import { assessmentGroups, categories, coreDocuments, portalAreas } from "./portal-data";
-import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, updateLocalScheduleStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
+import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, dokumentGenauSetzen, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, updateLocalScheduleStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
 import { sicherungsOrdnerWaehlbar } from "./local-vault";
 import { createFamilyRecord, FamilyRecordUnion, FamilyRelation, type FamilyRecordType, formatFamilyRecordId, recordTypeDefinitions } from "@/lib/family-data-model";
 import { assignmentProposalHasNoAutomaticWrites, assignmentSequence, FAMILY_ASSIGNMENT_VERSION, proposeFamilyAssignment } from "@/lib/family-assignment";
@@ -1360,6 +1361,7 @@ function HealthPortalContent() {
     vorgaben?: Map<string, { bereich: string; titel: string; datum: string | null; absender: string }>) => {
     if (!vaultHandle) { go("security"); return { abgelegt: 0, fehler: ["Bitte zuerst einen Speicherort verbinden."], abgelegtIds: [] as string[], docIds: {} as Record<string, string> }; }
     const fehler: string[] = []; const neu: LocalDocument[] = []; const gespeichertAls = new Map<string, string>();
+    const genauNeu: Array<{ id: string; name: string; mime?: string }> = [];
     const kiVorgaenge = new Map<string, { docs: string[]; quelle: string }>(); const kiOrgs = new Map<string, string>();
     let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0;
     for (const id of ids) {
@@ -1414,6 +1416,8 @@ function HealthPortalContent() {
         }
         if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: item.id, error: null } : entry))) fehler.push(`„${dokumentTitel(item)}“ ist abgelegt, der Arbeitsstand konnte noch nicht bestätigt werden.`);
         abgelegt++;
+        // 2.28.122 (5c): gescannte Unterlagen aus dem Organizer oder aus „Stapel prüfen“ danach im Hintergrund genau lesen
+        if (queued.organizerFertig || queued.stapelTeil) genauNeu.push({ id: item.id, name: dokumentTitel(item), mime: item.mimeType });
       } catch (reason) { fehler.push(`„${name}“: ${reason instanceof Error ? reason.message : "nicht abgelegt"}`); }
       fortschritt(abgelegt);
     }
@@ -1425,10 +1429,24 @@ function HealthPortalContent() {
       } catch (reason) { fehler.push(`Vorgang „${titel}“ nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); }
     }
     if (abgelegt) await refreshLocal(vaultHandle);
+    if (genauNeu.length && !demoActive()) { genauVormerken(genauNeu); void genauStartenRef.current?.(); }
     setNotice({ kind: fehler.length ? (abgelegt ? "info" : "error") : "success", issue: "eingang-pruefung", text: `${abgelegt ? `Gespeichert ✓ ${abgelegt} ${abgelegt === 1 ? "Dokument liegt" : "Dokumente liegen"} im Tresor.${fristen ? ` ${fristen} ${fristen === 1 ? "Frist wurde" : "Fristen wurden"} mit dem Dokument verknüpft angelegt${zuBestaetigen ? ` – ${zuBestaetigen} davon „erkannt – bitte bestätigen“ unter „Fristen“` : ""}.` : ""}` : "Nichts abgelegt."}${fehler.length ? ` ${fehler.length} nicht abgelegt – bitte einzeln prüfen.` : ""} Originaldateien wurden nicht verschoben oder gelöscht.` });
     return { abgelegt, fehler, abgelegtIds: [...gespeichertAls.keys()], docIds: Object.fromEntries(gespeichertAls) as Record<string, string> };
   };
   sammelAblegenRef.current = sammelAblegen;
+  // ---------- 2.28.122 (5c): „Genau im Hintergrund“ – Warteliste abarbeiten, Anhalten/Weiter über die Laufzeile, nach Neustart weiter ----------
+  const genauStartenRef = useRef<(() => Promise<unknown>) | null>(null);
+  genauStartenRef.current = async () => {
+    if (!vaultHandle || demoActive()) return 0;
+    const h = vaultHandle;
+    return genauLauf({ datei: (id) => readLocalDocumentFile(h, id), setzen: (id, text, seiten) => dokumentGenauSetzen(h, id, text, seiten), nachher: () => refreshLocal(h).catch(() => undefined) });
+  };
+  useEffect(() => {
+    if (!vaultHandle) return;
+    const ab = genauSteuernAnbinden(() => { void genauStartenRef.current?.(); });
+    if (genauStand().liste.length) void genauStartenRef.current?.(); // Fortsetzen nach einem Neustart
+    return ab;
+  }, [vaultHandle]);
   // ---------- Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): nur Anschluss an die vorhandenen Wege des Eingangs ----------
   const [stapelPruefenAuf, setStapelPruefenAuf] = useState(false);
   // 2.28.115 Block D: angefangene Stapel (IndexedDB, über einen Neustart) – Liste im Eingang, „Weitermachen“ öffnet das Werkzeug mit dem Stand
@@ -2250,7 +2268,8 @@ function HealthPortalContent() {
     if (!local || !vaultHandle) { setNotice({ kind: "error", text: "Bitte den zugehörigen Tresor verbinden." }); return; }
     try {
       const file = await readLocalDocumentFile(vaultHandle, id);
-      const r = await dateiTeilen(new File([file], local.originalName, { type: file.type || local.mimeType }));
+      // 2.28.122 (5c): genau gelesen → die geteilte Kopie trägt die Textschicht aus dem Stand (das Original bleibt unverändert)
+      const r = await dateiTeilen(await mitTextschicht(new File([file], local.originalName, { type: file.type || local.mimeType }), local.genau));
       const t = teilenText(r, local.originalName); if (t) setNotice({ kind: r === "geteilt" ? "success" : "info", text: t });
     } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Datei konnte nicht geteilt werden." }); }
   };
