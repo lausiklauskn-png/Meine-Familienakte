@@ -154,7 +154,8 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
         seite.zeilen = text.map((z) => { const u = textschichtUnsicher(z.text); return u.length ? { ...z, unsicher: u } : z; }); seite.textschicht = true;
       } else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
         if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
-        melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""} · Texterkennung`, { seite: i, n, briefe, erkennen: true, teile: teileBisher, seiten }); // 2.28.120: Aktivitätszeichen „erkennt“
+        // 2.28.122: „(fortgesetzt)“ auch hier – sonst überschrieb diese zweite Meldung derselben Seite den Zusatz sofort wieder
+        melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""}${fortgesetzt ? " (fortgesetzt)" : ""} · Texterkennung`, { seite: i, n, briefe, erkennen: true, teile: teileBisher, seiten }); // 2.28.120: Aktivitätszeichen „erkennt“
         // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
         const gross = await zeichnen(s, OCR_BREITE, neu);
         try {
