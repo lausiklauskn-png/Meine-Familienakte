@@ -12,6 +12,8 @@
 @media (prefers-reduced-motion: reduce) { .stapel-aktiv.lesen i, .stapel-aktiv.erkennen i { animation: stapel-aktiv-puls 2.4s infinite ease-in-out; transform: none; } }
 @keyframes stapel-aktiv-puls { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
 .stapel-haengt { color: var(--danger, #a3261c); white-space: nowrap; }
+/* 2.28.122: was gerade passiert, wenn ein Schritt lange dauert – ruhig, eine Zeile, notfalls mit „…“ */
+.stapel-phase { color: var(--text, inherit); font-weight: 600; }
 
 /* Laufzeile (2.28.122): Punkte · Name · Balken · Text · Anhalten · Aktion in EINER Zeile; Text kürzt mit „…“, bei Stillstand bricht er um. */
 .laufzeile { display: flex; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
@@ -20,6 +22,16 @@
 .laufzeile-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .laufzeile-reihe:has([data-stapel-aktiv="steht"]) { flex-wrap: wrap; row-gap: 2px; }
 .laufzeile-reihe:has([data-stapel-aktiv="steht"]) .laufzeile-text { white-space: normal; overflow: visible; flex-basis: 100%; }
+/* 2.28.122: schmal – dauert ein Schritt lange, bekommt der Text (Phase zuerst) eine eigene Zeile, damit „liest Seite 43 … (seit 2 min)“ ganz lesbar bleibt */
+@media (max-width: 600px) {
+  .laufzeile-reihe:has([data-stapel-phase]) { flex-wrap: wrap; row-gap: 2px; }
+  .laufzeile-reihe:has([data-stapel-phase]) .laufzeile-text { order: 9; flex-basis: 100%; white-space: normal; overflow: visible; }
+  .laufzeile-reihe .laufzeile-rest { display: none; } /* schmal nur die Phase – die Seite steht schon darin */
+}
+/* Stillstand: Hinweis und „Neu starten“ dürfen umbrechen, statt über den Rand zu laufen (gefunden bei 360 px, Schrift 150 %) */
+.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-aktiv-zeile { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; row-gap: 2px; }
+.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-haengt { white-space: normal; }
+.stapel-haengt .text-link { white-space: nowrap; }
 .laufzeile .text-link, .laufzeile .stapel-haelt { flex: 0 0 auto; white-space: nowrap; }
 .stapel-balken { flex: 0 0 72px; height: 6px; border-radius: 3px; background: var(--line, #d7dde3); overflow: hidden; position: relative; display: block; }
 .stapel-balken i { display: block; height: 100%; background: var(--green, #167249); }
