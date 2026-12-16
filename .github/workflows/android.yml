@@ -30,6 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
       - run: npm ci
       - name: Pro-Tresor mit erfundener Kopie prüfen
         run: node tools/native/test-pro-tresor.mjs
