@@ -8,7 +8,7 @@ const app = await startApp();
 const browser = await launchBrowser();
 const FOTO = new URL("../../docs/vorschau/ui-zeilen-122/", import.meta.url).pathname;
 const GROESSEN = [[{ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: "de-DE" }, 1280], [{ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "de-DE" }, 360]];
-const kasten = (sel) => (el) => { const s = getComputedStyle(el); return { bg: s.backgroundColor, rand: s.borderTopWidth, pad: s.paddingTop }; };
+const kasten = () => (el) => { const s = getComputedStyle(el); return { bg: s.backgroundColor, rand: s.borderTopWidth, pad: s.paddingTop }; };
 const flach = (m) => (m.bg === "rgba(0, 0, 0, 0)" || m.bg === "transparent") && m.rand === "0px" && m.pad === "0px";
 
 try {
