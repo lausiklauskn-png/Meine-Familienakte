@@ -867,7 +867,7 @@ function HealthPortalContent() {
     void (async () => {
       const neu = new Map<string, string>(), stand = new Map<string, string>();
       // für die Suche nur die verschiedenen Wörter (suchWoerter) – nicht bei jeder Eingabe 150.000 Zeichen je Dokument aufbereiten
-      for (const d of offen) { if (aus) return; const v = await dokumentVolltext(vaultHandle, d).catch(() => null); stand.set(d.id, d.volltext!.am); if (v) neu.set(d.id, suchWoerter(v.text)); }
+      for (const d of offen) { if (aus) return; const v = await dokumentVolltext(vaultHandle, d).catch(() => null); stand.set(d.id, d.volltext!.am); if (v) neu.set(d.id, (globalThis as { __sucheAlt?: boolean }).__sucheAlt ? v.text : suchWoerter(v.text)); }
       if (aus) return;
       for (const [id, am] of stand) volltextStand.current.set(id, am);
       if (neu.size) setVolltexte((m) => new Map([...m, ...neu]));
@@ -1965,7 +1965,17 @@ function HealthPortalContent() {
   // Bsp.-Akten (Klaus 11.11.): Kennungen für das rote Dreieck; in der Demo nicht nötig, dort ist alles Beispiel.
   const bspIds = useMemo<ReadonlySet<string>>(() => demoActive() || !samplePresent ? new Set() : new Set([...beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }), ...documents.map((d) => d.id)]),
     [samplePresent, localDocuments, familyRecords, familyRelations, documents]);
-  const searchResults = useMemo(() => buildSearchResults(query, documents, suchDokumente, familyRecords, familyRelations, { beispiele: searchBeispiele }), [query, documents, suchDokumente, familyRecords, familyRelations, searchBeispiele]);
+  // 2.28.122: beim Tippen wird 250 ms nach der letzten Eingabe gesucht (nicht bei jedem Tastendruck). Ein ganzer Satz auf einmal (Beispielfrage,
+  // Einfügen, Spracheingabe) und Leeren suchen sofort. `__sucheAlt` = Gegenprobe alter Stand.
+  const [suchFrage, setSuchFrage] = useState(query);
+  const vorigeFrage = useRef(query);
+  useEffect(() => {
+    const vorher = vorigeFrage.current; vorigeFrage.current = query;
+    const getippt = Math.abs(query.length - vorher.length) <= 2 && (query.startsWith(vorher) || vorher.startsWith(query));
+    if (!query.trim() || !getippt || (globalThis as { __sucheAlt?: boolean }).__sucheAlt) { setSuchFrage(query); return; }
+    const t = setTimeout(() => setSuchFrage(query), 250); return () => clearTimeout(t);
+  }, [query]);
+  const searchResults = useMemo(() => buildSearchResults(suchFrage, documents, suchDokumente, familyRecords, familyRelations, { beispiele: searchBeispiele }), [suchFrage, documents, suchDokumente, familyRecords, familyRelations, searchBeispiele]);
   const searchInterpretation = useMemo(() => interpretFamilySearchQuery(query), [query]);
 
   const loadDocuments = async () => { setLoadingDocs(false); };
@@ -2465,7 +2475,7 @@ function HealthPortalContent() {
             : <><button className={active !== "overview" ? "pfad-start" : undefined} onClick={() => go("overview")}>Startseite</button>{active !== "overview" && <><ChevronRight className="pfad-start" size={14}/>{parentArea && parentArea.label !== sectionLabels[active] && <><button onClick={() => go(parentArea.landing, undefined, { bereich: parentArea.id })} data-pfad-bereich={parentArea.id}>{parentArea.label}</button><ChevronRight size={14}/></>}{pfadZiel ? <><button onClick={() => go(active, undefined, { bereich: parentArea?.id })}>{sectionLabels[active]}</button><ChevronRight size={14}/><span className="pfad-ende" aria-current="page" data-pfad-detail>{pfadZiel}</span></> : <span className="pfad-ende" aria-current="page">{sectionLabels[active]}</span>}</>}</>}
           </nav>
         </div>
-        {query && <><SearchPanel query={query} results={searchResults} interpretation={searchInterpretation} onOpen={go} onDocuments={openDocumentLibrary}/><PrivateMeaningPanel handle={vaultHandle} query={query} onOpen={go}/></>}
+        {query && <><SearchPanel query={query} wartet={query !== suchFrage} results={searchResults} interpretation={searchInterpretation} onOpen={go} onDocuments={openDocumentLibrary}/><PrivateMeaningPanel handle={vaultHandle} query={query} onOpen={go}/></>}
         {!query && active === "overview" && <Overview akteNichtLesbar={!!akteFehler}
           documents={documents} localDocuments={localDocuments}
           oneDriveName={oneDriveName} localVaultName={localVaultName}
@@ -3250,8 +3260,10 @@ const suchMehr = new Map<string, number>();
 const SUCH_SEITE = 5;
 const SUCH_MEHR = 20;
 
-function SearchPanel({ query, results, interpretation, onOpen, onDocuments }: {
+function SearchPanel({ query, wartet = false, results, interpretation, onOpen, onDocuments }: {
   query: string;
+  /** 2.28.122: Eingabe läuft noch (gesucht wird 250 ms nach der letzten) – keine alten Treffer zeigen */
+  wartet?: boolean;
   results: SearchResult[];
   interpretation: FamilySearchInterpretation;
   onOpen: (id: SectionId, targetId?: string, zusatz?: NavigationsZusatz) => void;
@@ -3267,7 +3279,7 @@ function SearchPanel({ query, results, interpretation, onOpen, onDocuments }: {
   return <><PageTitle icon={<Search/>} title={`Suche nach „${query}“`} text="Die Suche versteht häufige Alltagssätze, gleichbedeutende Wörter (Bankauszug = Kontoauszug), Monate und deutsche Daten. Mehrere Wörter grenzen ein, „oder“ verbindet. Ausgewertet wird nur innerhalb der Familienakte; es werden keine Daten an einen externen KI-Dienst gesendet."/>
     <section className="search-privacy"><ShieldCheck size={18}/><span><strong>Lokale interaktive Suche</strong> · berücksichtigt ähnliche Begriffe, Kategorien, Zeiträume, Dokumentbeschreibungen und gespeicherte Textauszüge.</span></section>
     {(interpretation.labels.length > 0 || datumHinweis) && <section className="search-interpretation" aria-live="polite"><strong>Verstanden als:</strong><div>{interpretation.labels.map((label) => <span key={label}>{label}</span>)}{datumHinweis && <span data-such-datum>Zeitraum: {datumHinweis.label}</span>}</div></section>}
-    <section className="card search-results" data-such-anzahl={datenTreffer}>{results.length ? <>
+    {wartet ? <section className="card search-wartet" role="status" data-such-wartet>Sucht …</section> : <section className="card search-results" data-such-anzahl={datenTreffer}>{results.length ? <>
       <p className="search-total" data-such-gesamt>{datenTreffer ? `${datenTreffer} Treffer in der Akte` : "Keine Einträge in der Akte gefunden"}{results.length > datenTreffer ? ` · ${results.length - datenTreffer} passende Bereiche der App` : ""} · nach Art getrennt, neueste zuerst</p>
       {groups.map((group) => { const n = zeigen(group.name); const rest = group.items.length - n; return <div className="search-group" key={group.name} data-such-gruppe={group.name}>
         <h3 className="eyebrow dark">{group.name === SEARCH_AREA_GROUP ? "Orte in der Familienakte" : group.name} ({group.items.length})</h3>
@@ -3275,7 +3287,7 @@ function SearchPanel({ query, results, interpretation, onOpen, onDocuments }: {
         {group.items.slice(0, n).map((item) => <article key={item.id} className="such-zeile" data-such-art={item.kind}><button className="such-zeile-knopf" onClick={() => oeffnen(item)} title={item.reason}><span className="such-datum">{item.date ? fmtDate(item.date.slice(0, 10)) : ""}</span><strong>{item.title}</strong><small>{item.bereich || item.kind}</small><ChevronRight size={16}/></button>{item.contextCaseId && <button className="text-link context-open-link such-zusammenhang" onClick={() => onOpen("cockpit", item.contextCaseId)} aria-label={`Zusammenhang zu „${item.title}“ öffnen`}>Zusammenhang <ChevronRight size={14}/></button>}</article>)}
         {(rest > 0 || (group.name === "Dokumente" && group.items.length > 1)) && <div className="button-row search-more">{rest > 0 && <button className="button secondary" data-such-mehr onClick={() => mehr(group.name, n + SUCH_MEHR)}>Weitere Ergebnisse ({rest})</button>}{group.name === "Dokumente" && group.items.length > 1 && <button className="text-link" onClick={() => onDocuments({ query })}>Alle in der Dokumentenbibliothek <ChevronRight size={15}/></button>}</div>}
       </div>; })}
-    </> : <div className="empty-state"><Search size={32}/><strong>Keine passende gespeicherte Angabe gefunden</strong><span>Versuche weniger Wörter, einen Namen, ein Datum (15.03.2026, März 2026) oder einen allgemeineren Begriff. Die Familienakte erfindet keine Treffer.</span></div>}</section></>;
+    </> : <div className="empty-state"><Search size={32}/><strong>Keine passende gespeicherte Angabe gefunden</strong><span>Versuche weniger Wörter, einen Namen, ein Datum (15.03.2026, März 2026) oder einen allgemeineren Begriff. Die Familienakte erfindet keine Treffer.</span></div>}</section>}</>;
 }
 
 function InventoryAssignmentEditor({ item, areaOptions, records, busy, onConfirm }: { item: InventoryItem; areaOptions: string[]; records: FamilyRecordUnion[]; busy: boolean; onConfirm: (itemId: string, canonicalLifeArea: string, personalLifeArea: string, documentType: string, keywords: string[], referenceChoices: InventoryReferenceChoice[]) => Promise<void> }) {

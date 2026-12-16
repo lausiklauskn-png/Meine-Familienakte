@@ -235,11 +235,21 @@ function dateMatches(wanted: FamilySearchDate, raw: string, dates: Array<string 
 
 /** Punktzahl eines Textes: 0, wenn ein Pflichtwort oder das Datum fehlt (mehr Wörter = weniger Treffer).
  *  dates: Datumsfelder des Eintrags (ISO), die nicht im Text stehen müssen. */
+/** 2.28.122 (voller Text): aufbereiteter Suchtext langer Texte bleibt gemerkt – die Suche bereitet ihn nicht bei jeder Eingabe neu auf
+ *  (bis 400 Texte, älteste fallen heraus). Kurze Texte werden wie bisher jedes Mal aufbereitet. `__sucheAlt` = Gegenprobe alter Stand. */
+const AUFBEREITET = new Map<string, { normalizedText: string; tokens: Set<string> }>();
+function aufbereitet(text: string) {
+  const neu = () => { const normalizedText = normalizeFamilySearch(text); return { normalizedText, tokens: new Set(normalizedText.split(/[\s.]+/).filter(Boolean)) }; };
+  if (text.length < 2000 || (globalThis as { __sucheAlt?: boolean }).__sucheAlt) return neu();
+  let a = AUFBEREITET.get(text);
+  if (!a) { a = neu(); AUFBEREITET.set(text, a); if (AUFBEREITET.size > 400) AUFBEREITET.delete(AUFBEREITET.keys().next().value!); }
+  return a;
+}
+
 export function scoreFamilySearchText(text: string, interpretation: FamilySearchInterpretation, dates: Array<string | null | undefined> = []): number {
   if (interpretation.alternatives.length) return Math.max(0, ...interpretation.alternatives.map((part) => scoreFamilySearchText(text, part, dates)));
   if (!interpretation.groups.length && !interpretation.date) return 0;
-  const normalizedText = normalizeFamilySearch(text);
-  const tokens = new Set(normalizedText.split(/[\s.]+/).filter(Boolean));
+  const { normalizedText, tokens } = aufbereitet(text);
   let score = 0;
   let required = 0;
   for (const group of interpretation.groups) {
