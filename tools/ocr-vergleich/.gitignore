@@ -1,0 +1,7 @@
+node_modules/
+modelle/
+ausgabe/
+mlkit-probe/app/src/androidTest/assets/
+mlkit-probe/.gradle/
+mlkit-probe/app/build/
+mlkit-probe/build/
