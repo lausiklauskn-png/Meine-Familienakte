@@ -1543,6 +1543,8 @@ function HealthPortalContent() {
     if (await setCentralIntakeQueue((current) => current.filter((item) => !weg.has(item.id)))) reportActivity({ kind: "success", text: `Erledigt ✓ ${ids.length} ${ids.length === 1 ? "Zeile" : "Zeilen"} aus dem Eingang genommen.` });
   };
   const toggleCentralIntake = (id: string) => setCentralIntakeQueue((current) => current.map((item) => item.id === id ? { ...item, selected: !item.selected } : item));
+  // 2.28.122: „Alle“ setzt den Haken fest – liest den Stand erst beim Schreiben, nicht aus der (evtl. veralteten) Darstellung.
+  const alleCentralIntakeSetzen = (ids: string[], wert: boolean) => setCentralIntakeQueue((current) => current.map((item) => ids.includes(item.id) ? { ...item, selected: wert } : item));
   // PDF-Raum: Bestandsdokumente kehren zum selben Eintrag zurück; neue/ungebundene Dateien gehen in den Eingang.
   const inWorkflowPdf = async (id: string, zurueckZiel?: string) => {
     if (!vaultHandle) { go("security"); return; }
@@ -2559,7 +2561,7 @@ function HealthPortalContent() {
           queue={centralIntakeQueue} storageReady={!!vaultHandle} oneDriveConnected={!!oneDriveHandle} inboxFolderName={inboxFolderName} busy={intakeBusy} checkedAt={intakeCheckedAt}
           onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onOrganizer={() => go("organizer")}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
-          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiMehrere={(ids) => setKiMehrere({ wo: "Eingang", ids })} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
+          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onAlleSetzen={alleCentralIntakeSetzen} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiMehrere={(ids) => setKiMehrere({ wo: "Eingang", ids })} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
           onStapelZurueck={(id) => void stapelZurueckholen(id)}
           angefangen={angefangen.map((a) => ({ id: a.id, ...standZeile(a) }))} onWeitermachen={(id) => void stapelWeiter(id)} onVerwerfen={(id) => void standVergessen(id)}
           onGo={(id, targetId) => go(id, targetId)}
@@ -5838,6 +5840,11 @@ async function dokumentTextLesen(file: File, ocrLaeuft: (an: boolean) => void = 
   return value.slice(0, 300000);
 }
 
+/** Nur Proben (2.28.122): __pruefEffektVerzoegerung (ms) lässt den Vorschlag des Prüf-Fensters verspätet ankommen (wie ein Effekt aus einer
+ *  Darstellung vor der Wahl); __pruefWahlAlt = Gegenprobe alter Stand (der Vorschlag liest den Stand seiner Darstellung). */
+const pruefVerzoegerung = () => (globalThis as { __pruefEffektVerzoegerung?: number }).__pruefEffektVerzoegerung || 0;
+const alteWahl = () => !!(globalThis as { __pruefWahlAlt?: boolean }).__pruefWahlAlt;
+
 /** Hinweise, die jede Ablage aus dem Eingang bekommt (Prüfdialog und Sammelbestätigung gleich). */
 function eingangNotizen(queued: CentralIntakeQueueItem | null | undefined, notes: string | null) {
   let text = notes;
@@ -5893,7 +5900,9 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   const [briefTitelHint, setBriefTitelHint] = useState("");
   // Klaus 2026-11-01: Absender · Empfänger · Datum · Nummern sichtbar und änderbar; von Hand Geändertes überschreibt kein neues Lesen.
   const [brief, setBrief] = useState<BriefAngaben | null>(null);
-  const [briefHand, setBriefHand] = useState(false);
+  const [briefHand, setBriefHandState] = useState(false);
+  const briefHandRef = useRef(false);
+  const setBriefHand = (an: boolean) => { briefHandRef.current = an; setBriefHandState(an); };
   const [briefNummern, setBriefNummern] = useState("");
   const [dragging, setDragging] = useState(false); const [submitting, setSubmitting] = useState(false); const [error, setError] = useActivityMessage("error", "Unterlage lokal speichern");
   // Steuermappe (Bausitzung D): Vorschlag „Für die Steuer“ beim Ablegen, gespeichert mit der Unterlage.
@@ -5915,7 +5924,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
         const m = emailAngaben(await file.text());
         if (aus) return;
         if (m.titel) setBriefTitelHint(m.titel);
-        if (!briefHand) { setBrief(m.brief); setBriefNummern(""); }
+        if (!briefHandRef.current) { setBrief(m.brief); setBriefNummern(""); }
         if (m.brief.datum) setDocumentDate((d) => d || m.brief.datum);
         return;
       }
@@ -5928,7 +5937,8 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
       const t = briefTitel(kopfRoh);
       if (!aus && t) setBriefTitelHint(t);
       const a = briefAngaben(kopf as BriefkopfRoh);
-      if (!aus && a && !briefHand) { setBrief(a); setBriefNummern(nummernText(a.nummern)); }
+      // 2.28.122: nach dem Lesen zählt, ob der Briefkopf INZWISCHEN von Hand geändert wurde (Ref), nicht der Stand beim Start
+      if (!aus && a && !briefHandRef.current) { setBrief(a); setBriefNummern(nummernText(a.nummern)); }
       // Dokumentdatum: Briefkopf zuerst, sonst „Kaufdatum“, „Datum“, „vom“ … aus dem gelesenen Text (Prüfbericht H5).
       const datum = a?.datum || erkenneDokumentDatum(textHint);
       if (!aus && datum) setDocumentDate((d) => d || datum);
@@ -5946,7 +5956,13 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   const [privacyClass, setPrivacyClass] = useState<IntakePrivacyClass>(initialPlan?.privacyClass || "vertraulich");
   const [choiceField, setChoiceField] = useState<"lifeArea" | "documentType" | "privacyClass" | "category" | null>(null);
   const [customChoice, setCustomChoice] = useState("");
-  const [overrides, setOverrides] = useState({ lifeArea: false, documentType: false, privacyClass: false, category: false });
+  const [overrides, setOverridesState] = useState({ lifeArea: false, documentType: false, privacyClass: false, category: false });
+  // 2.28.122 (HS4, Fund in der CI): was der Nutzer angefasst hat, steht SOFORT im Ref – ein später Vorschlag (Effekt aus einer Darstellung vor der
+  // Wahl) liest den Ref im Moment des Übernehmens und überschreibt nie ein angefasstes Feld. Vorher las er seinen alten Stand („noch nicht gewählt“).
+  const overridesRef = useRef(overrides);
+  const setOverrides = (neu: typeof overrides | ((alt: typeof overrides) => typeof overrides)) => {
+    const wert = typeof neu === "function" ? neu(overridesRef.current) : neu; overridesRef.current = wert; setOverridesState(wert);
+  };
   const [eigeneNeu, setEigeneNeu] = useState(0);
   const choiceOptions = useMemo(() => { const o = buildIntakeChoiceOptions(knownDocuments, categories); return { ...o, lifeAreas: mitEigenen(o.lifeAreas, "lifeArea"), documentTypes: mitEigenen(o.documentTypes, "documentType"), categories: mitEigenen(o.categories, "category") }; }, [knownDocuments, eigeneNeu]);
   const kontextBasis = useMemo(() => file ? suggestIncomingDocumentContext({ documents: knownDocuments.map((item) => ({ id: item.id, originalName: item.originalName, documentDate: item.documentDate, updatedAt: item.updatedAt })), records, relations, decisions, fileName: file.name, notes: [notes, documentType === "Dokument" ? "" : documentType, textHint.slice(0, 2000)].filter(Boolean).join(" "), date: documentDate || undefined }) : [], [file, knownDocuments, records, relations, decisions, notes, documentDate, documentType, textHint]);
@@ -5994,10 +6010,14 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   }, [file]);
   useEffect(() => {
     if (!plan) return;
-    if (!overrides.lifeArea) setLifeArea(plan.lifeArea);
-    if (!overrides.documentType) setDocumentType(plan.documentType);
-    if (!overrides.privacyClass) setPrivacyClass(plan.privacyClass);
-    if (!overrides.category) setCategory(plan.category);
+    const anwenden = () => {
+      const o = alteWahl() ? overrides : overridesRef.current; // Gegenprobe __pruefWahlAlt: alter Stand der Darstellung
+      if (!o.lifeArea) setLifeArea(plan.lifeArea);
+      if (!o.documentType) setDocumentType(plan.documentType);
+      if (!o.privacyClass) setPrivacyClass(plan.privacyClass);
+      if (!o.category) setCategory(plan.category);
+    };
+    const v = pruefVerzoegerung(); if (v) setTimeout(anwenden, v); else anwenden();
   }, [plan, overrides]);
   // Die Auswahl folgt dem Vorschlag, bis jemand selbst wählt (Klaus 2026-10-31: „wird jedes Mal wieder zurückgesetzt“). Vorher setzte
   // eine Automatik jede leere Auswahl sofort wieder auf den Vorschlag; „Nicht verknüpfen“ war wirkungslos.
@@ -6012,8 +6032,14 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   const [weitereZuordnung, setWeitereZuordnung] = useState("");
   const zuordnungListen = useMemo(() => (["person", "organisation", "object"] as const).map((typ) => ({ typ, items: records.filter((r) => r.recordType === typ && r.status !== "archiviert").sort((x, y) => cockpitRecordLabel(x).localeCompare(cockpitRecordLabel(y), "de")) })).filter((g) => g.items.length), [records]);
   // Titel: folgt dem Vorschlag, bis jemand ihn ändert.
-  const [titel, setTitel] = useState(""); const [titelHand, setTitelHand] = useState(false);
-  useEffect(() => { if (!titelHand && plan) setTitel(plan.title); }, [plan, titelHand]);
+  const [titel, setTitel] = useState(""); const [titelHand, setTitelHandState] = useState(false);
+  const titelHandRef = useRef(false);
+  const setTitelHand = (an: boolean) => { titelHandRef.current = an; setTitelHandState(an); };
+  useEffect(() => {
+    if (!plan) return;
+    const anwenden = () => { if (!(alteWahl() ? titelHand : titelHandRef.current)) setTitel(plan.title); };
+    const v = pruefVerzoegerung(); if (v) setTimeout(anwenden, v); else anwenden();
+  }, [plan, titelHand]);
   const entwurfSchluessel = pruefEntwurfSchluessel(initialFile);
   const entwurfGeladen = useRef(false);
   useEffect(() => {
