@@ -10,12 +10,15 @@
 type Herz = { letzter: number; laufend: Map<number, number>; nr: number };
 const herz = (): Herz => { const g = globalThis as { __stapelHerz?: Herz }; return (g.__stapelHerz ||= { letzter: 0, laufend: new Map(), nr: 0 }); };
 
+/** Nur Proben: die Arbeit gilt als stumm (kein Herzschlag zählt) – für Proben, die das Bild des Stillstands bei laufender Erkennung prüfen. */
+const stumm = () => !!(globalThis as { __stapelHerzStumm?: boolean }).__stapelHerzStumm;
 /** Lebenszeichen der laufenden Arbeit. */
-export function herzschlag(): void { herz().letzter = Date.now(); }
+export function herzschlag(): void { if (!stumm()) herz().letzter = Date.now(); }
 
 /** Zeit des letzten Lebenszeichens; läuft gerade eine Rechnung innerhalb ihrer Frist, ist das „jetzt“. */
 export function letzterHerzschlag(): number {
   const h = herz(), t = Date.now();
+  if (stumm()) return 0;
   for (const bis of h.laufend.values()) if (bis > t) return t;
   return h.letzter;
 }
