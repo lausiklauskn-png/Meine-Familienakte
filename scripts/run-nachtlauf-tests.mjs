@@ -200,4 +200,24 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   assert.equal(z2.spitze, 41);
   gruen("Große Datei 72 Seiten → 41 Teile einzeln: je Teil anlegen → übergeben → freigeben (höchstens 1 gleichzeitig), „Briefe speichern 41 von 41“ – Gegenprobe ohne: 41 auf einmal im Speicher");
 }
+
+// 2.28.122 (Klaus über HS4): Laufzeile – Phase statt „hängt?“, Stillstand nur ohne Herzschlag
+{
+  const { phaseText, stillText, phaseVon, dauerText } = await import("../stapel-werkzeug/aktiv-text.ts");
+  const { herzschlag, letzterHerzschlag, rechnet } = await import("../stapel-werkzeug/herzschlag.ts");
+  assert.equal(phaseText(phaseVon({ seite: 43, seiten: 100 }), 2 * 60000 + 5000), "liest Seite 43 … (seit 2 min)");
+  assert.equal(phaseText(phaseVon({ seite: 43, seiten: 100, erkennen: true }), 3 * 60000), "erkennt Text auf Seite 43 … (seit 3 min)");
+  assert.equal(phaseVon({ seite: 100, seiten: 100, speichern: { k: 4, n: 14 } }), "schreibt Brief 5 von 14");
+  assert.equal(stillText(5 * 60000), "Keine Bewegung seit 5 min");
+  assert.equal(dauerText(45000), "45 s");
+  for (const t of [phaseText("liest Seite 1", 9e5), stillText(9e5)]) assert.ok(!/hängt/i.test(t), "das Wort „hängt“ kommt nicht vor");
+  // Herzschlag: eine laufende Rechnung innerhalb ihrer Frist ist „jetzt“, danach zählt der letzte Schlag
+  const vorher = Date.now(); herzschlag(); assert.ok(letzterHerzschlag() >= vorher);
+  let fertig; const p = rechnet(new Promise((ok) => { fertig = ok; }), 60000);
+  await new Promise((ok) => setTimeout(ok, 30)); assert.ok(Date.now() - letzterHerzschlag() < 5, "Rechnung innerhalb der Frist lebt");
+  // Gegenprobe: eine Rechnung über ihrer Frist (Frist 1 ms) gilt NICHT mehr als lebendig
+  const stumm = rechnet(new Promise(() => undefined), 1); void stumm; fertig(); await p;
+  await new Promise((ok) => setTimeout(ok, 40)); assert.ok(Date.now() - letzterHerzschlag() >= 30, "über der eigenen Frist kein Herzschlag mehr");
+  gruen("Laufzeile: „liest Seite 43 … (seit 2 min)“, „schreibt Brief 5 von 14“, „Keine Bewegung seit 5 min“, nie „hängt“; Rechnung lebt nur innerhalb ihrer Frist (Gegenprobe)");
+}
 console.log(`\nNachtlauf (2.28.120/122): ${n} grün`);

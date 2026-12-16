@@ -19,7 +19,8 @@ export type OrganizerUebernahme = {
   ok: boolean; grund?: string;
   /** Schlüssel `name|größe` (Name klein geschrieben). */
   /** offen: 2.28.121 A3 – warum die Datei nicht „fertig“ ist (genaues Feld), nur ohne `fertig`. */
-  vorschlaege: Map<string, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage; offen?: string }>;
+  /** `text` (2.28.122): vom Organizer gelesener Text der ganzen Datei – die Akte liest dann nicht ein zweites Mal */
+  vorschlaege: Map<string, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage; offen?: string; text?: string }>;
   /** Dateien, die der Organizer als doppelt markiert hat und deren Gegenstück im selben Ordner liegt. */
   doppelt: Set<string>;
 };
@@ -27,6 +28,8 @@ export type OrganizerUebernahme = {
 export const organizerSchluessel = (f: OrganizerDatei) => `${f.name.toLocaleLowerCase("de")}|${f.size}`;
 const plain = (v: unknown, max: number) => typeof v === "string" && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v) ? v.trim() : "";
 const datum = (v: unknown) => { const s = plain(v, 40); const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}.${m[2]}.${m[1]}` : ""; };
+/** Text aus dem Index: Zeilenwechsel/Tab bleiben, andere Steuerzeichen fallen weg, höchstens 300 000 Zeichen (wie dokumentTextLesen). */
+export const organizerText = (v: unknown) => typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").slice(0, 300000).trim() : "";
 const leer = (): OrganizerUebernahme => ({ ok: false, vorschlaege: new Map(), doppelt: new Set() });
 const FELD_NAME: Record<string, string> = { kategorie: "Bereich", schriftstueck: "Art", absender: "Absender", datum: "Datum", frist: "Frist", betrag: "Betrag", betrifft: "Person" };
 
@@ -86,6 +89,8 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (bereich && (bekannt || neuerBereich)) vorschlag.lebensbereich = bekannt || bereich;
     if (art) vorschlag.dokumentart = art;
     const absender = plain(r.absender, 120), betrag = plain(r.betrag, 40), nummer = plain(r.archivnummer, 40), person = plain(r.betrifft, 80);
+    // 2.28.122 (DO, Index-Feld `vorgang`, ≤ 120 Zeichen): die Akte verknüpft mit einem offenen Vorgang gleichen Namens oder legt EINEN an
+    const vorgang = plain(r.vorgang, 120);
     const gesperrt = r.pruefstand === "auffällig" ? plain(r.auffaellig, 200) : "";
     const teile = [
       gesperrt ? `Im Organizer gesperrt: ${gesperrt}` : "",
@@ -96,6 +101,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
       betrag ? `Betrag: ${betrag}` : "",
       person && !["unbekannt", "allgemein"].includes(person) ? `Person: ${person}` : "",
       nummer ? `Archivnummer: ${nummer}` : "",
+      vorgang ? `Vorgang: ${vorgang}` : "",
     ].filter(Boolean);
     const felder = (wert: string) => Object.keys(FELD_NAME).filter((feld) => sicherheit[feld] === wert).map((feld) => FELD_NAME[feld]);
     const vonDir = felder("von dir"), pruefen = felder("bitte prüfen");
@@ -109,7 +115,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
       fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender),
-        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: null, vorgangAnlegen: false, quelle: ORGANIZER_ABLAGE_QUELLE,
+        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE,
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
         notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
@@ -123,7 +129,8 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
       : sicherheit.kategorie !== "von dir" ? "Bereich noch nicht von dir bestätigt"
       : pruefen.length ? `${pruefen.length === 1 ? "Feld" : "Felder"} ${pruefen.join(", ")}: bitte prüfen`
       : "Noch nicht von dir bestätigt";
-    aus.vorschlaege.set(k, { vorschlag, fertig, ...(offen ? { offen } : {}), hinweis: gesperrt ? `Der Datei-Organizer hat diese Datei gesperrt: ${gesperrt}. Bitte vor dem Ablegen ansehen.` : "" });
+    const text = organizerText(r.text);
+    aus.vorschlaege.set(k, { vorschlag, fertig, ...(offen ? { offen } : {}), ...(text ? { text } : {}), hinweis: gesperrt ? `Der Datei-Organizer hat diese Datei gesperrt: ${gesperrt}. Bitte vor dem Ablegen ansehen.` : "" });
   }
   aus.ok = true;
   return aus;

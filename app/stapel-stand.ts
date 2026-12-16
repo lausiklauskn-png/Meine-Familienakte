@@ -19,16 +19,28 @@ async function tun<T>(art: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
     t.oncomplete = () => { ok(r ? r.result : null); d.close(); }; t.onerror = t.onabort = () => { ok(null); d.close(); };
   });
 }
-const melden = () => { try { window.dispatchEvent(new Event(STAND_EREIGNIS)); } catch { /* ohne Fenster */ } };
+/** Das Ereignis trägt, was sich geändert hat (gemerkter Stand bzw. gelöschte Kennung) – die Karte „Angefangene Stapel“ zeigt das sofort,
+ *  statt erst nach dem Nachladen aus dem Speicher (Fund CI 16.12.: kurz nach „Später weitermachen“ stand dort noch der alte Schritt). */
+export type StandAenderung = { stand?: AkteStand; weg?: string };
+const melden = (detail: StandAenderung = {}) => { try { window.dispatchEvent(new CustomEvent<StandAenderung>(STAND_EREIGNIS, { detail })); } catch { /* ohne Fenster */ } };
+/** Liste nach einer Änderung sofort fortschreiben (ohne Speicherzugriff); `offen` wie bei standeAlle. */
+export function standeFortschreiben(liste: AkteStand[], a: StandAenderung | undefined, offen: ReadonlySet<string>): AkteStand[] {
+  if (!a) return liste;
+  if (a.weg) return liste.filter((s) => s.id !== a.weg);
+  if (!a.stand) return liste;
+  const s = standAufraeumen(a.stand, offen);
+  return standeOrdnen([...(s ? [s] : []), ...liste.filter((x) => x.id !== a.stand!.id)]);
+}
 
 /** Stand speichern (überschreibt denselben `id`). false = nicht möglich (kein IndexedDB, Speicher voll). */
 export async function standMerken(s: AkteStand): Promise<boolean> {
-  const r = await tun("readwrite", (f) => f.put({ ...s, geaendert: new Date().toISOString() }));
-  melden(); return r !== null;
+  const neu = { ...s, geaendert: new Date().toISOString() };
+  const r = await tun("readwrite", (f) => f.put(neu));
+  melden(r !== null ? { stand: neu } : {}); return r !== null;
 }
 /** Gemerkte Stände laufen über die Fassungs-Weiche (`standLesen`): ein Stand aus 2.28.115 (Fassung 1) öffnet ohne Verlust. */
 export async function standHolen(id: string): Promise<AkteStand | null> { return standLesen<File>(await tun<unknown>("readonly", (f) => f.get(id))); }
-export async function standVergessen(id: string) { await tun("readwrite", (f) => f.delete(id)); melden(); }
+export async function standVergessen(id: string) { await tun("readwrite", (f) => f.delete(id)); melden({ weg: id }); }
 
 /** Alle angefangenen Stapel zum Anzeigen, neueste zuerst. Gelöscht wird hier nur, was zu alt ist; Briefe, die nicht mehr offen im
  *  Eingang stehen, werden nur ausgeblendet (beim Start ist der Eingang evtl. noch leer – sonst wäre der Stand weg). */
