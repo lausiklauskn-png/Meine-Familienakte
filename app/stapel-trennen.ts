@@ -27,4 +27,4 @@ const dienste = stapelDienste({
   woerter: { lesen: stapelWoerterLesen, merken: stapelWoerterMerken }, // 2.28.120: bestätigte Wörter nicht wieder unsicher
 });
 export { dienste as stapelDiensteAkte };
-export const { stapelSchluessel, stapelLesen, stapelAbbrechen, stapelVergessen, stapelGemerkt, stapelTeilen, stapelText, briefVorschlag, stapelSeiteZeichnen, stapelKorrigieren, stapelAlleRichtig, stapelAlleRichtigZurueck, leserSeiten } = dienste;
+export const { stapelTextSetzen, stapelSchluessel, stapelLesen, stapelAbbrechen, stapelVergessen, stapelGemerkt, stapelTeilen, stapelText, briefVorschlag, stapelSeiteZeichnen, stapelKorrigieren, stapelAlleRichtig, stapelAlleRichtigZurueck, leserSeiten } = dienste;

@@ -1,8 +1,8 @@
-# Gesperrte Knöpfe ohne Grund – offene Stellen (Stand 2026-12-15)
+# Gesperrte Knöpfe ohne Grund – offene Stellen (Stand 2026-12-16)
 
 Erzeugt mit `node tools/gesperrt-zaehlen.mjs --liste` (Zustände-Regel, 2.28.121 C Punkt 15).
 
-- `disabled` gesamt: 355; davon nur „läuft gerade“ (erlaubt): 186; **ohne Grund: 169**.
+- `disabled` gesamt: 352; davon nur „läuft gerade“ (erlaubt): 187; **ohne Grund: 165**.
 - Umbau: Baustein `sperrKnopf` aus `app/gesperrt.ts` (Grund + Sprung zum offenen Schritt); echtes `disabled` nur für „läuft gerade“.
 
 ## Offen (Datei: Bedingung)
@@ -10,8 +10,6 @@ Erzeugt mit `node tools/gesperrt-zaehlen.mjs --liste` (Zustände-Regel, 2.28.121
 - `app/aktions-leiste.tsx: a.disabled`
 - `app/aktions-leiste.tsx: a.disabled`
 - `app/aktions-leiste.tsx: a.disabled`
-- `app/app-vorschlaege.tsx: !wunsch.trim()`
-- `app/app-vorschlaege.tsx: !gewaehlt.length`
 - `app/ausfuellen-dialog.tsx: !personId`
 - `app/ausfuellen-dialog.tsx: !!ki.leck`
 - `app/ausfuellen-dialog.tsx: !!ki.leck`
@@ -24,9 +22,7 @@ Erzeugt mit `node tools/gesperrt-zaehlen.mjs --liste` (Zustände-Regel, 2.28.121
 - `app/auswahl-leiste.tsx: disabled`
 - `app/besser-benennen.tsx: arbeit || !gewaehlt.length`
 - `app/central-intake-center.tsx: item.status === "Analyse läuft"`
-- `app/claude-chat.tsx: !neuerSchluessel.trim()`
 - `app/claude-chat.tsx: laeuft || bilder.length >= MAX_BILDER`
-- `app/claude-chat.tsx: !frage.trim() && !bilder.length`
 - `app/claude-chat.tsx: gesperrt || b.stand === "laeuft"`
 - `app/claude-chat.tsx: gesperrt || b.stand === "laeuft"`
 - `app/claude-chat.tsx: gesperrt || b.stand === "laeuft"`

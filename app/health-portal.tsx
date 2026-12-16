@@ -208,7 +208,7 @@ import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems,
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
-import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
+import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, organizerTextAnhaengen, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 // Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
 import { standeAlle, standeFortschreiben, standHolen, standVergessen, STAND_EREIGNIS, type AkteStand, type StandAenderung } from "./stapel-stand";
@@ -1082,7 +1082,7 @@ function HealthPortalContent() {
           if (!platz.ok) { abbruch = `Zu wenig freier Speicher für ${blockText(bi + 1, bloecke.length, block.length)}: ${mbBlock(platz.frei || 0)} frei, ${mbBlock(platz.noetig)} nötig. Bitte Platz schaffen (Papierkorb leeren, Sicherung auf eine Festplatte) und erneut prüfen.`; break; }
           if (bloecke.length > 1) { await arbeitDienst.update(`${blockText(bi + 1, bloecke.length, block.length)}`, bi, bloecke.length); }
           const analyzedBlock: CentralIntakeAnalysis[] = []; const kennungen = new Map<string, string | null>();
-          for (const item of block) { vorgangMelden({ id: "eingang-lesen", name: "Eingang lesen", n: bi * BLOCK + analyzedBlock.length, gesamt: placeholders.length, ...(bloecke.length > 1 ? { text: blockText(bi + 1, bloecke.length, block.length) } : {}) }); const file = await eingangDatei(item); kennungen.set(item.id, await pdfHerkunft(file)); analyzedBlock.push(await analyzeCentralIntakeFile({ file, source: item.source, documents: [...localDocuments, ...documents], records: familyRecords, gelesenerText: await textEbene(file) })); }
+          for (const item of block) { vorgangMelden({ id: "eingang-lesen", name: "Eingang lesen", n: bi * BLOCK + analyzedBlock.length, gesamt: placeholders.length, ...(bloecke.length > 1 ? { text: blockText(bi + 1, bloecke.length, block.length) } : {}) }); const file = await eingangDatei(item); kennungen.set(item.id, await pdfHerkunft(file)); analyzedBlock.push(await analyzeCentralIntakeFile({ file, source: item.source, documents: [...localDocuments, ...documents], records: familyRecords, gelesenerText: item.organizerText || await textEbene(file) })); }
           const grouped = groupCentralIntakeAnalyses(analyzedBlock);
           grouped.forEach((a) => checksumCounts.set(a.checksum, (checksumCounts.get(a.checksum) || 0) + 1));
           analyzedAll.push(...grouped);
@@ -1118,8 +1118,8 @@ function HealthPortalContent() {
   const organizerSortierungAnwenden = async (files: File[]) => {
     const texte: string[] = [], rest: File[] = [];
     for (const f of files) { const t = await organizerIndexText(f); if (t) texte.push(t); else rest.push(f); }
-    if (!texte.length) return { rest, zusatz: new Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>(), meldung: "" };
-    const zusatz = new Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>(), anAlten = new Map<string, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>();
+    if (!texte.length) return { rest, zusatz: new Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage; text?: string }>(), meldung: "" };
+    const zusatz = new Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage; text?: string }>(), anAlten = new Map<string, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage; text?: string }>();
     const wartend = centralIntakeQueue.filter((i) => eingangPruefbar(i) && !i.uebergabeVorschlag);
     for (const text of texte) {
       const neu = organizerUebernahme(text, rest, FAWOGA_LIFE_AREAS);
@@ -1127,11 +1127,12 @@ function HealthPortalContent() {
       const alt = organizerUebernahme(text, wartend.map((i) => i.file), FAWOGA_LIFE_AREAS);
       for (const i of wartend) { const v = alt.vorschlaege.get(organizerSchluessel(i.file)); if (v && !anAlten.has(i.id)) anAlten.set(i.id, v); }
     }
-    if (anAlten.size) await setCentralIntakeQueue((current) => current.map((i) => anAlten.has(i.id) && eingangPruefbar(i) && !i.uebergabeVorschlag ? { ...i, uebergabeVorschlag: anAlten.get(i.id)!.vorschlag, uebergabeHinweis: anAlten.get(i.id)!.hinweis || i.uebergabeHinweis, ...(anAlten.get(i.id)!.fertig ? { organizerFertig: anAlten.get(i.id)!.fertig } : {}) } : i));
+    organizerTexteMerken(wartend.filter((i) => anAlten.get(i.id)?.text).map((i) => [i.file, anAlten.get(i.id)!.text!]));
+    if (anAlten.size) await setCentralIntakeQueue((current) => current.map((i) => anAlten.has(i.id) && eingangPruefbar(i) && !i.uebergabeVorschlag ? organizerTextAnhaengen({ ...i, uebergabeVorschlag: anAlten.get(i.id)!.vorschlag, uebergabeHinweis: anAlten.get(i.id)!.hinweis || i.uebergabeHinweis, ...(anAlten.get(i.id)!.fertig ? { organizerFertig: anAlten.get(i.id)!.fertig } : {}) }, anAlten.get(i.id)!.text) : i));
     const n = zusatz.size + anAlten.size;
     return { rest, zusatz, meldung: n ? `Sortierung aus dem Datei-Organizer erkannt: ${n} ${n === 1 ? "Eingang hat" : "Eingänge haben"} jetzt einen Vorschlag.` : ORGANIZER_INDEX_ALLEIN };
   };
-  const queueCentralIntakeFiles = async (eingegeben: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage }>,
+  const queueCentralIntakeFiles = async (eingegeben: File[], source: DocumentIntakeSource, parentQueueId: string | null = null, stapelIds: string[] = [], zusatz?: Map<File, { vorschlag: UebergabeVorschlag; hinweis: string; fertig?: KiAblage; text?: string }>,
     /** Stapel prüfen: Teile liegen im Arbeitsspeicher (nicht im Eingangsordner), tragen ihre Herkunft und melden ihre Kennungen. */
     teil?: { extra: Map<File, Partial<CentralIntakeQueueItem>>; ids: (ids: Map<File, string>) => void }) => {
     if (!eingegeben.length) return false;
@@ -1143,14 +1144,16 @@ function HealthPortalContent() {
     else if (sortierung.meldung) setNotice({ kind: "info", text: sortierung.meldung });
     if (!files.length) return true;
     const metadata = await uebergabeVorschlaege(files);
-    const fertigMap = new Map<File, KiAblage>();
-    for (const [file, z] of [...sortierung.zusatz, ...(zusatz || [])]) if (z.fertig) fertigMap.set(file, z.fertig);
+    const fertigMap = new Map<File, KiAblage>(), textMap = new Map<File, string>();
+    for (const [file, z] of [...sortierung.zusatz, ...(zusatz || [])]) { if (z.fertig) fertigMap.set(file, z.fertig); if (z.text) textMap.set(file, z.text); }
+    // 2.28.122: vom Organizer gelesener Text – für dokumentTextLesen in dieser Sitzung (Prüf-Fenster, Fristen) und am Eingang (übersteht den Neustart)
+    organizerTexteMerken([...textMap]);
     for (const [file, z] of sortierung.zusatz) { metadata.vorschlaege.set(file, z.vorschlag); metadata.hinweise.set(file, z.hinweis); }
     // 2.28.65 (Cloud-Ordner): Herkunft und „neue Fassung“ stehen an der Karte; die Datei liegt als Kopie im Arbeitsspeicher.
     for (const [file, z] of zusatz || []) { metadata.vorschlaege.set(file, z.vorschlag); metadata.hinweise.set(file, z.hinweis); }
     // Stufe E: Dateien aus dem Eingangsordner bleiben dort und werden bei Bedarf gelesen – keine zweite Kopie im Arbeitsspeicher.
     const ordnerDatei = source === "local-inbox" && !teil ? (file: File) => file.name : () => null;
-    const placeholders: CentralIntakeQueueItem[] = files.map((file) => ({ id: crypto.randomUUID(), file, source, status: "Analyse läuft", selected: false, addedAt: new Date().toISOString(), analysis: null, error: null, parentQueueId, ordnerDatei: ordnerDatei(file), uebergabeVorschlag: metadata.vorschlaege.get(file), uebergabeHinweis: metadata.hinweise.get(file), ...(fertigMap.get(file) ? { organizerFertig: fertigMap.get(file) } : {}), ...(teil?.extra.get(file) || {}) }));
+    const placeholders: CentralIntakeQueueItem[] = files.map((file) => ({ id: crypto.randomUUID(), file, source, status: "Analyse läuft", selected: false, addedAt: new Date().toISOString(), analysis: null, error: null, parentQueueId, ordnerDatei: ordnerDatei(file), uebergabeVorschlag: metadata.vorschlaege.get(file), uebergabeHinweis: metadata.hinweise.get(file), ...(fertigMap.get(file) ? { organizerFertig: fertigMap.get(file) } : {}), ...(textMap.get(file) ? { organizerText: textMap.get(file) } : {}), ...(teil?.extra.get(file) || {}) }));
     teil?.ids(new Map(placeholders.map((p) => [p.file as File, p.id])));
     placeholders.forEach((item) => intakeAnalyses.current.add(item.id));
     // Erst die bestätigte Transaktion darf den Stapel freigeben; Analyse darf später fertig werden.
@@ -1165,6 +1168,8 @@ function HealthPortalContent() {
     pending.forEach((item) => intakeAnalyses.current.add(item.id));
     void resumeIntake.current(pending);
   }, [centralIntakeQueue]);
+  // 2.28.122: nach einem Neustart: Organizer-Texte der wartenden Eingänge wieder bereitstellen
+  useEffect(() => { organizerTexteMerken(centralIntakeQueue.filter((i) => i.organizerText && eingangPruefbar(i)).map((i) => [i.file, i.organizerText!])); }, [centralIntakeQueue]);
   // Im Datei-Organizer bestätigt = fertig (Klaus 30.11.2026): sobald der Eingang gelesen ist, ohne zweites Gegenlesen ablegen.
   // Jeder Eingang wird nur einmal versucht; was nicht abgelegt werden kann, bleibt im Eingang.
   const organizerVersucht = useRef(new Set<string>());
@@ -5772,10 +5777,22 @@ function ExportDialog({ sourceHandle, documents, localDocuments, records, relati
 type IntakeFristWahl = { recordType: "deadline" | "task"; title: string; dueAt: string; reminderAt?: string | null; fristPruefung?: FristPruefung };
 const ZUORDNUNG_NAMEN: Record<string, string> = { person: "Person", organisation: "Organisation", object: "Objekt", deadline: "Frist", task: "Aufgabe" };
 
+/** 2.28.122: vom Datei-Organizer gelesene Texte (Name|Größe → Text) für diese Sitzung; nach einem Neustart aus den Eingängen
+ *  (`organizerText`) wieder gefüllt. Dazu bekommt das Stapel-Werkzeug denselben Text (stapelTextSetzen) – keine zweite Texterkennung. */
+const ORGANIZER_TEXTE = new Map<string, string>();
+function organizerTexteMerken(paare: Array<[Pick<File, "name" | "size">, string]>) {
+  const neu = paare.filter(([f, t]) => t.trim() && ORGANIZER_TEXTE.get(`${f.name}|${f.size}`) !== t);
+  if (!neu.length) return;
+  for (const [f, t] of neu) ORGANIZER_TEXTE.set(`${f.name}|${f.size}`, t);
+  void import("./stapel-trennen").then((m) => { for (const [f, t] of neu) m.stapelTextSetzen(f, t); }).catch(() => undefined);
+}
+
 /** Text einer Unterlage wie im Prüfdialog: Textebene, sonst Texterkennung auf dem Gerät (Tesseract aus Workflow PDF). Nichts geht hinaus.
  *  Klaus 2026-10-31: „die Texterkennung hat nur Dokumentenscan und Datum erfasst“ – PDFs und Fotos werden darum ganz gelesen.
  *  Die Sammelbestätigung (2.28.39) liest mit derselben Funktion, damit beide Wege dieselben Angaben speichern. */
 async function dokumentTextLesen(file: File, ocrLaeuft: (an: boolean) => void = () => undefined) {
+  // 2.28.122: Text, den der Datei-Organizer (Übergabe) oder ein gelesener Stapel mitgebracht hat, zuerst – ganze Datei, keine zweite Texterkennung
+  const mit = ORGANIZER_TEXTE.get(`${file.name}|${file.size}`); if (mit?.trim()) return mit.slice(0, 300000);
   let value = await extractDocumentIntakeTextHint(file).catch(() => "");
   const istPdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf", istBild = /^image\/(jpeg|png|webp)$/.test(file.type);
   if (!value.trim() && (istPdf || istBild)) {
