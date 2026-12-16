@@ -32,7 +32,12 @@ export function hintergrundStarten(quellen: StapelQuelle[]) {
   job = j; melden();
   void (async () => {
     const { stapelLesen } = await import("./stapel-trennen"); // erst beim Start laden (die Akte bindet nur die Ereignisnamen ein)
+    // 2.28.122 (Nachttest): EIN Wachdienst über alle Stapel – sonst ist er zwischen zwei Stapeln kurz aus (das Lesen je Stapel
+    // startet und beendet ihn selbst), und bei ausgeschaltetem Bildschirm schläft die App genau dort ein.
+    const { arbeitDienst } = await import("./arbeit-dienst");
+    await arbeitDienst.start(`Stapel 1 von ${quellen.length}`, "Familienakte liest Stapel");
     const fehler: string[] = [];
+    try {
     for (const [i, q] of quellen.entries()) {
       if (j.haltWunsch) { fehler.push(`Angehalten nach Stapel ${i} von ${quellen.length} – gelesene Seiten sind gemerkt.`); break; }
       if (!q.file) continue;
@@ -44,12 +49,13 @@ export function hintergrundStarten(quellen: StapelQuelle[]) {
         fehler.push(`„${q.name}“: ${e instanceof Error ? e.message : "nicht lesbar"}`); // 2.28.120: der Lauf hält nicht an – der nächste Stapel kommt dran
       }
     }
+    } finally { await arbeitDienst.stop(); }
     j.fehler = fehler.join(" · ");
     j.laeuft = false; j.text = ""; melden();
     if (j.uebernommen) return;
     window.dispatchEvent(new CustomEvent(STAPEL_BEREIT, { detail: { briefe: j.briefe, stapel: j.fertig, gesamt: quellen.length, fehler: j.fehler } }));
     // Klaus 10.12.2026: Fenster zu → zusätzlich eine Mitteilung in der Android-Leiste; Antippen öffnet die App, oben steht „Jetzt prüfen“.
-    if (!fensterOffen) { const { arbeitDienst } = await import("./arbeit-dienst"); await arbeitDienst.fertig(`${j.briefe} ${j.briefe === 1 ? "Brief" : "Briefe"} bereit zum Prüfen`, "Stapel prüfen: antippen und „Jetzt prüfen“ wählen."); }
+    if (!fensterOffen) { await arbeitDienst.fertig(`${j.briefe} ${j.briefe === 1 ? "Brief" : "Briefe"} bereit zum Prüfen`, "Stapel prüfen: antippen und „Jetzt prüfen“ wählen."); }
   })();
   return true;
 }
