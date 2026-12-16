@@ -40,3 +40,19 @@ export function organizerRahmenAntwort(r: { angenommen: number; unbestaetigt: nu
     r.fehlen ? `${n(r.fehlen, "Datei fehlte", "Dateien fehlten")} schon im Organizer.` : ""];
   return teile.filter(Boolean).join(" ");
 }
+
+/** 2.28.122: Text je Datei aus der Übergabe-Nachricht (DO_RAHMEN.uebergeben) in den Index legen, wo der Index keinen trägt –
+ *  die Akte nimmt ihn dann wie den Index-`text` (keine zweite Texterkennung). Schlüssel: Dateiname ohne Groß-/Kleinschreibung. */
+export function indexMitTexten(index: string, texte: Map<string, string>): string {
+  if (!texte.size) return index;
+  try {
+    const j = JSON.parse(index) as { dateien?: Array<Record<string, unknown>> };
+    let geaendert = false;
+    for (const e of j.dateien || []) {
+      const name = String(e.pfad || e.name || "").split(/[\\/]/).pop()!.toLocaleLowerCase("de");
+      const t = texte.get(name);
+      if (t && !(typeof e.text === "string" && e.text.trim())) { e.text = t; geaendert = true; }
+    }
+    return geaendert ? JSON.stringify(j) : index;
+  } catch { return index; }
+}

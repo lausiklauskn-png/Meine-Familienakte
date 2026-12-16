@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
 import { NotizKnopf } from "./notiz-knopf";
-import { ORGANIZER_RAHMEN_MAX, organizerRahmenAntwort, organizerRahmenPlan } from "../lib/organizer-rahmen";
+import { ORGANIZER_RAHMEN_MAX, indexMitTexten, organizerRahmenAntwort, organizerRahmenPlan } from "../lib/organizer-rahmen";
 import { ORGANIZER_INDEX, organizerSchluessel, organizerUebernahme } from "../lib/organizer-uebernahme";
 import { FAWOGA_LIFE_AREAS } from "../lib/document-intake";
 import { ORGANIZER_BRIEF, dateiKopieren, type BriefAntwort } from "./organizer-annahme";
@@ -129,6 +129,10 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       }
       // 2. Nur von dir Bestätigtes geht in die Akte; alles andere bleibt im Organizer (E5/E6).
       const plan = typeof d.index === "string" ? organizerRahmenPlan(d.index, kopien.map((k) => ({ pfad: k.pfad, name: k.datei.name, size: k.datei.size }))) : { index: null, mehrdeutig: [] as string[], grund: "" };
+      // 2.28.122: Text je Datei aus der Nachricht (vom Organizer gelesen) – in den Index, wo der keinen trägt
+      const texte = new Map<string, string>();
+      for (const x of roh as Array<{ pfad?: unknown; text?: unknown }>) if (typeof x?.pfad === "string" && typeof x.text === "string" && x.text.trim()) texte.set(x.pfad.split(/[\\/]/).filter(Boolean).pop()!.toLocaleLowerCase("de"), x.text.slice(0, 300000));
+      if (plan.index && texte.size) plan.index = indexMitTexten(plan.index, texte);
       const sortierung = plan.index ? organizerUebernahme(plan.index, kopien.map((k) => k.datei), FAWOGA_LIFE_AREAS) : null;
       const doppelName = (k: { datei: File }) => plan.mehrdeutig.includes(k.datei.name.toLocaleLowerCase("de"));
       const fertig = kopien.filter((k) => !doppelName(k) && !!sortierung?.vorschlaege.get(organizerSchluessel(k.datei))?.fertig);
