@@ -69,5 +69,16 @@ check("Hochladen nur mit „ja“, nur dauerhaft signiert, Server-Kennung fest",
 check("keine Schlüsseldateien im Repo", keyfiles.length === 0, keyfiles.join(", "));
 check("Release-Workflow legt keinen Schlüssel ab und verlangt main", read(".github/workflows/android-release.yml").includes("refs/heads/main") && !read(".github/workflows/android-release.yml").includes("storepass \"familienakte"));
 if (existsSync(path.join(root, "dist/index.html"))) check("dist: Klebstoff im Paket", existsSync(path.join(root, "dist/native/familienakte-android.js")));
+// 16.12.2026 (Maven Central drosselte die CI mit 429): Googles Spiegel vor Maven Central in BEIDEN Blöcken; jeder Lauf mit gradlew speichert Gradle zwischen
+{
+  const spiegelZuerst = (t) => { const bloecke = [...t.matchAll(/repositories \{([\s\S]*?)\n\s*\}/g)].map((m) => m[1]);
+    return bloecke.length >= 2 && bloecke.every((b) => { const g = b.indexOf("maven-central.storage-download.googleapis.com"), c = b.indexOf("mavenCentral()"); return g >= 0 && c > g; }); };
+  const gradle = read("android/build.gradle");
+  check("Gradle: Googles Spiegel von Maven Central vor mavenCentral() (buildscript und allprojects)", spiegelZuerst(gradle));
+  check("Gradle: Gegenprobe – ohne Spiegel erkannt", !spiegelZuerst(gradle.replaceAll("maven-central.storage-download.googleapis.com", "x.invalid")));
+  const { readdirSync } = await import("node:fs");
+  const ohneCache = readdirSync(path.join(root, ".github/workflows")).filter((f) => /\.ya?ml$/.test(f)).filter((f) => { const t = read(`.github/workflows/${f}`); return /gradlew/.test(t) && !/cache: gradle/.test(t); });
+  check("CI: jeder Lauf mit gradlew speichert Gradle zwischen (setup-java cache: gradle)", ohneCache.length === 0, ohneCache.join(", "));
+}
 console.log(`Android-Hülle: ${gruen} grün · ${rot} rot`);
 process.exit(rot ? 1 : 0);
