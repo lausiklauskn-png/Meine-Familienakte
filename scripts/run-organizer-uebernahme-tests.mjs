@@ -20,6 +20,15 @@ test("Organizer: Bereich, Art und Hinweis reisen als Vorschlag mit", () => {
   assert.match(v.vorschlag.hinweis, /von dir bestätigt: Bereich/); assert.match(v.vorschlag.hinweis, /noch unsicher: Frist/);
   assert.equal(v.hinweis, "");
 });
+test("2.28.122: Index-Feld vorgang → fertig mit „als Vorgang anlegen/verknüpfen“ und im Hinweis; ohne Feld kein Vorgang (Gegenprobe)", () => {
+  const r = organizerUebernahme(index([eintrag(brief.name, 1200, { kategorie: "Wohnen", vorgang: "Nebenkosten Lindenweg 2025", sicherheit: { kategorie: "von dir" } }), eintrag(fremd.name, 99, { kategorie: "Wohnen", sicherheit: { kategorie: "von dir" } })]), [brief, fremd], BEREICHE);
+  const v = r.vorschlaege.get(organizerSchluessel(brief));
+  assert.equal(v.fertig.vorgang, "Nebenkosten Lindenweg 2025"); assert.equal(v.fertig.vorgangAnlegen, true); assert.match(v.vorschlag.hinweis, /Vorgang: Nebenkosten Lindenweg 2025/);
+  const w = r.vorschlaege.get(organizerSchluessel(fremd));
+  assert.equal(w.fertig.vorgang, null); assert.equal(w.fertig.vorgangAnlegen, false);
+  const lang = organizerUebernahme(index([eintrag(brief.name, 1200, { kategorie: "Wohnen", vorgang: "x".repeat(300), sicherheit: { kategorie: "von dir" } })]), [brief], BEREICHE);
+  assert.equal(lang.vorschlaege.get(organizerSchluessel(brief)).fertig.vorgang, null, "über 120 Zeichen: verworfen wie jedes zu lange Feld");
+});
 test("Organizer: unbekannter Bereich wird nicht vorgeschlagen, Größe muss passen", () => {
   const r = organizerUebernahme(index([eintrag(brief.name, 1200, { kategorie: "Erfundener Bereich", schriftstueck: "Rechnung" }), eintrag(fremd.name, 100, { kategorie: "Wohnen" })]), [brief, fremd], BEREICHE);
   assert.equal(r.vorschlaege.get(organizerSchluessel(brief)).vorschlag.lebensbereich, undefined);
