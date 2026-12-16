@@ -12,6 +12,7 @@
 // „Wer ist wer?“ mit „darf Claude sehen“, Bilder zur Frage (bis vier, unverdeckt, mit Hinweis) und die Zeile „Offen: …“.
 // Entschieden (Klaus 01.12.2026): Gesundheit gesperrt, je Auftrag nach Ja frei · die Wahl Maske/offen bleibt, bis man sie umstellt (Klaus 01.12., Gerätetest; vorher: jeder Auftrag beginnt mit Maske) · Grenze je
 // Auftrag und je Tag, änderbar. Das Gespräch selbst wird nicht gespeichert; es endet mit dem Schließen des Fensters.
+import { sperrKnopf } from "./gesperrt";
 import { WegweiserZeile, type Wegweiser } from "./wegweiser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Eye, EyeOff, Paperclip, Send, Square, Trash2, X } from "lucide-react";
@@ -473,7 +474,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       <p className="fine-print" data-claude-ort={stand.ort}>{ORT_TEXT[stand.ort]}</p>
       <div className="cl-taten">
         {stand.ort === "gesperrt" && <button type="button" className="cl-knopf" onClick={() => void tresorEntsperren()} data-claude-tresor-entsperren>Tresor entsperren</button>}
-        <button type="button" className="cl-knopf cl-ja" disabled={!neuerSchluessel.trim()} onClick={() => void schluesselEintragen()} data-claude-schluessel-speichern>Speichern</button>
+        <button type="button" className="cl-knopf cl-ja" {...sperrKnopf(!neuerSchluessel.trim() && { grund: "Erst den Schlüssel einfügen." }, () => void schluesselEintragen())} data-claude-schluessel-speichern>Speichern</button>
         <a className="cl-knopf" href={SCHLUESSEL_SEITE} target="_blank" rel="noopener noreferrer" data-claude-schluessel-seite>Schlüssel bei Anthropic holen ↗</a>
       </div>
     </div>
@@ -497,7 +498,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
         onPaste={(e) => { const d = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith("image/")); if (d.length) { e.preventDefault(); void bilderDazu(d); } }}/>
       <DictationButton value={frage} onChange={setFrage} label="Frage an Claude"/>
       {laeuft ? <button type="button" className="cl-knopf cl-rund" onClick={anhalten} aria-label="Anhalten" data-claude-anhalten><Square size={16}/></button>
-        : <button type="button" className="cl-knopf cl-rund cl-ja" onClick={() => void senden()} disabled={!frage.trim() && !bilder.length} aria-label="Senden" data-claude-senden><Send size={16}/></button>}
+        : <button type="button" className="cl-knopf cl-rund cl-ja" {...sperrKnopf(!frage.trim() && !bilder.length && { grund: "Erst eine Frage schreiben oder ein Bild einfügen." }, () => void senden(), "Senden")} aria-label="Senden" data-claude-senden><Send size={16}/></button>}
     </div>
     <WegweiserZeile text={frage} wegweiser={wegweiser}/>
   </>;
