@@ -66,6 +66,11 @@ try {
     });
     await step(`Suche der App: „${WORT}“ (nur auf Seite 100) findet das Dokument – auch nach Neuladen`, async () => {
       const vor = await findet(page, WORT);
+      // Der Test-Chromium der CI (Playwright-Bau 1243, Chrome 153) stürzt als GANZER Browser ab, sobald die App nach dem Neuladen den
+      // gemerkten Eingangsordner aus IndexedDB holt – hier ein OPFS-Ordner aus der gestellten Ordnerwahl (derselbe Fehler wie in
+      // pro-dokumente/_opfs-reload-diagnose; zweimal rot in #399, ≈ 1 s nach dem Neuladen, ohne Seitenfehler). Der Eingangsordner gehört
+      // nicht zur Aussage dieser Probe (Text bleibt nach dem Neuladen): die App vergisst ihn vorher auf ihrem eigenen Weg.
+      await page.evaluate(() => window.__vaultFixture.forgetInboxFolder());
       await page.reload({ waitUntil: "networkidle" }); await ready(page);
       const nach = await findet(page, WORT);
       return soll(vor.some((x) => /Jahresabrechnung/.test(x)) && nach.some((x) => /Jahresabrechnung/.test(x)), { vor, nach }) && `${nach.length} Treffer`;

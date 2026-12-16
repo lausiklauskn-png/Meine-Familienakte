@@ -1,0 +1,30 @@
+name: Diagnose volltext-122 (Wegwerf)
+on:
+  push:
+    branches: [claude/volltext-absturz-diagnose]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx vite build && node scripts/build-pwa.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: free -m
+      - name: A Minimalprobe ohne App (OPFS-Griff nach Neuladen aus IndexedDB), mitgelieferter Chromium
+        continue-on-error: true
+        run: DEBUG=pw:browser timeout 120 node tests/ui/_diag-opfs-chromium.mjs 2>&1 | tail -40
+      - name: B Probe alter Stand d0b6d77 (erwartet rot)
+        continue-on-error: true
+        run: node tests/ui/_diag-volltext-alt.mjs
+      - name: C Probe mit Fix, dreimal (erwartet gruen)
+        run: |
+          set -e
+          for i in 1 2 3; do node tests/ui/volltext-122.test.mjs; done
