@@ -3,6 +3,7 @@
  * mehrere Zuhörer), Teile zerlegen, Seiten zeichnen, unsichere Wörter korrigieren. Was nur die App weiß (Name des Speichers, pdf.js,
  * pdf-lib, Texterkennung, Wachhalten, Vorschlag je Brief, Name des Programms), gibt ihr Anschluss hinein: `stapelDienste(optionen)`.
  */
+import { herzschlag } from "./herzschlag.ts";
 import type { LeserSeite } from "./pdf-leser";
 import { StapelAbgebrochen, lernpaareAnwenden, woerterbuchErgaenzen, stapelAnalysieren, stapelZerlegen, teilText, wortKorrigieren, type Lernpaar, type PdfJs, type PdfLib, type StapelAnalyse, type StapelSeite, type LeseStand, type TeilVorschlag, type Zeile } from "./kern/index.ts";
 
@@ -108,6 +109,11 @@ export function stapelDienste(o: DiensteOptionen) {
   /** Nur Proben: die nächsten n Texterkennungen hängen (kehren nie zurück) */
   const probeHaengt = () => { const g = globalThis as { __stapelOcrHaengt?: number }; if (g.__stapelOcrHaengt && g.__stapelOcrHaengt > 0) { g.__stapelOcrHaengt--; return new Promise<never>(() => undefined); } return null; };
 
+  /** Nur Proben: die nächste Texterkennung rechnet `__stapelOcrLang` ms und meldet dabei jede halbe Sekunde einen Herzschlag
+   *  (wie der Fortschritt der echten Erkennung) – eine lange Seite, kein Stillstand. */
+  const probeLang = async () => { const g = globalThis as { __stapelOcrLang?: number }; const ms = g.__stapelOcrLang; if (!ms) return; g.__stapelOcrLang = 0;
+    const bis = Date.now() + ms; while (Date.now() < bis) { herzschlag(); await new Promise((ok) => setTimeout(ok, 500)); } };
+
   /** Einmal je Datei (Name+Größe); weitere Aufrufe bekommen dasselbe Ergebnis. Seite für Seite, mit Fortsetzen, Abbrechen und
    *  (Android) Dauer-Meldung, damit das Lesen bei ausgeschaltetem Bildschirm weiterläuft. */
   function stapelLesen(file: File, fortschritt?: (t: string, stand?: LeseStand) => void, lo: { signal?: AbortSignal; /** HS2: automatischer Lauf – schlecht gelesene Seite einmal mit „Genau“ nachlesen */ nachlesen?: boolean } = {}): Promise<StapelAnalyse> {
@@ -135,7 +141,7 @@ export function stapelDienste(o: DiensteOptionen) {
             pdfjs, vorher, abbrechen: () => !meiner() || halt.has(k), signal: lo.signal, trennblattWorte: o.trennblattWorte,
             seiteFertig: (i, s) => seiteMerken(k, i, s),
             fortschritt: (t, st) => { if (!meiner()) return; letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
-            ocr: async (c) => { const h2 = probeHaengt(); if (h2) await h2; return lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []); },
+            ocr: async (c) => { const h2 = probeHaengt(); if (h2) await h2; await probeLang(); return lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []); },
             textNutzen: o.textNutzen ? o.textNutzen() : true,
             ...(lo.nachlesen && o.ocrGenau ? { nachlesen: async (c: HTMLCanvasElement) => { const z = await o.ocrGenau!(c); return z ? lernpaareAnwenden(z, o.lernpaare?.() || []) : null; } } : {}),
           });

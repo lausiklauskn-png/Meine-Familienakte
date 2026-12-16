@@ -2,6 +2,7 @@
 // Familienakte-eigener Klebstoff (Sitzung F): Pfade, Rückrufe des Scanners, Texterkennung für Scans.
 // Alles liegt im Paket — keine Verbindung nach außen, geht offline und bei ausgeschaltetem Internetschalter.
 
+import { herzschlag } from "../stapel-werkzeug/herzschlag";
 import { seitenWoerter, unsicherMarkieren, zeichenBerichtigen } from "../stapel-werkzeug/kern/unsicher.ts";
 import { stammZeile, type Stamm } from "../stapel-werkzeug/kern/stammdaten.ts";
 import { stammGemerkt } from "./stammdaten";
@@ -129,7 +130,8 @@ async function ocrWorker() {
     // Lesekern (Seiten putzen, PaddleOCR „Genau“, Wortebene) bindet sich an Tesseract, bevor es geladen ist
     await (await import("./lesekern")).lesekernAnbinden();
     await skript(`${t}tesseract.min.js`);
-    const worker = await w().Tesseract!.createWorker("deu", 1, { workerPath: `${t}worker.min.js`, corePath: t, langPath: `${t}lang`, gzip: false, cacheMethod: "none" });
+    // 2.28.122: jeder Fortschritt der Erkennung ist ein Herzschlag – eine lange Seite zählt nicht als Stillstand (Laufzeile des Stapel-Pakets)
+    const worker = await w().Tesseract!.createWorker("deu", 1, { workerPath: `${t}worker.min.js`, corePath: t, langPath: `${t}lang`, gzip: false, cacheMethod: "none", logger: () => herzschlag() });
     // Leinwände tragen keine Auflösung; ohne Angabe schätzt Tesseract sie und meldet das auf der Konsole („Estimating resolution …“)
     await worker.setParameters?.({ user_defined_dpi: "300" }).catch(() => undefined);
     // Rückfall „geputzt leer → ungeputzt“ hängt der Lesekern-Anschluss an jeden Worker (app/lesekern.ts rueckfallAnbinden)
