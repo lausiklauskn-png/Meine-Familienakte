@@ -361,6 +361,19 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.deepEqual([...k.schnitteVorschlagen([z2(B[0].seiten[0]), z2(B[9].seiten[0])]).schnitte.keys()], [1], "zwei Briefe desselben Absenders bleiben getrennt");
   gruen("Gegenproben: Jahresabrechnung (3 Seiten, Überschrift auf jeder Seite, „Seite x von 3“) bleibt EIN Brief; zwei normale Briefe desselben Absenders bleiben getrennt");
 
+  // Fund CI 16.12. (Labor „Gross-102“): Briefe 0–9 sechsmal hintereinander; die Anlage „Anlage: Übersicht“ von Brief 6 kommt 6× vor und galt als
+  // wiederkehrende Überschrift → alle Schnitte dazwischen gelöscht (15 statt 59). Jetzt: Anlage zählt nie, nur Seiten mit Briefanfang, starke Schnitte bleiben.
+  const folge = []; for (let r = 0; r < 6; r++) for (let i = 0; i < 10; i++) folge.push(i);
+  const gross = stapel(folge); const gSeiten = gross.seiten.map((x) => ({ zeilen: x.zeilen.map((y) => ({ text: y.text, y: y.y, h: y.gr || 1.6, x: y.x, w: 50 })) }));
+  const gIst = [...k.schnitteVorschlagen(gSeiten).schnitte.keys()].sort((a, b) => a - b);
+  assert.deepEqual(gIst, gross.wahr.schnitte, `fehlt ${gross.wahr.schnitte.filter((x) => !gIst.includes(x))} · zu viel ${gIst.filter((x) => !gross.wahr.schnitte.includes(x))}`);
+  assert.equal(k.wiederkehrendeKopfzeilen(gSeiten).filter((g) => /Anlage/i.test(g.text)).length, 0, "„Anlage: …“ ist keine Briefüberschrift");
+  // Gegenprobe: zwischen zwei Mitteilungen liegt ein anderer Brief mit Anrede → bleibt eigener Brief (starker Schnitt wird nicht gelöscht)
+  const anderer = { zeilen: [zeile("Erfundene Versicherung AG", 3), zeile("Herrn Max Probe", 18), zeile("54321 Probehausen", 22), zeile("Sehr geehrter Herr Probe,", 34), zeile("Ihre Police liegt bei.", 40)] };
+  const mix = teileVon([...mitteilung(2022), anderer, ...mitteilung(2023)]);
+  assert.deepEqual(mix, [[0, 1], [2], [3, 4]], JSON.stringify(mix));
+  gruen(`Großer Stapel 102 Seiten (Briefe 0–9 sechsmal, Anlage wiederholt): ${gIst.length}/${gross.wahr.schnitte.length} Schnitte; Gegenprobe: anderer Brief zwischen zwei Mitteilungen bleibt eigener Brief`);
+
   // Hinweis „Seite passt evtl. zu Brief k“ (vertauschte Seite): die zweite Seite der Mitteilung 2023 liegt im Brief 2022
   const a = { seiten: [mitteilung(2022)[0], { zeilen: [zeile("Pensionskasse Musterland VVaG", 3), zeile("Jährliche Mitteilung 2023", 10, 3), zeile("Seite 2 von 2", 95), zeile("Fortsetzung", 40)] }, ...mitteilung(2023)] };
   const teile = [[0, 1], [2, 3]];

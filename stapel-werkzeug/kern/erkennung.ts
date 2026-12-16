@@ -375,6 +375,8 @@ export function kopfzeileVon(zeilen: Zeile[] | null): Kopfzeile | null {
     const t = z.text.trim(); if (z.y > 40 || t.length < 6 || t.length > 70) continue;
     const woerter = t.split(/\s+/).length; if (woerter > 9) continue;
     if (!DOKART.test(t) || ANREDE.test(t) || GRUSS.test(t) || BETREFF.test(t) || PLZ_ORT.test(t) || SEITE_VON.test(t)) continue;
+    // Anlage/Beilage/Fortsetzung ist nie der Anfang eines Briefs (Fund CI 16.12.: „Anlage: Übersicht“ 6× im großen Stapel löschte alle Schnitte dazwischen)
+    if (/^(anlage|anlagen|beilage|anhang|fortsetzung)\b/i.test(t)) continue;
     // eine Überschrift ist kein Satz: kein Punkt am Ende, keine Satzwörter (sonst wäre „Die Berechnung entnehmen Sie bitte der Übersicht.“ eine)
     if (/[.:,;]$/.test(t) || /\b(sie|wir|ihr|ihre|ihnen|bitte|haben|hat|wird|werden|ist|sind|entnehmen|erhalten|teilen|möchten|können)\b/i.test(t)) continue;
     if (!z.h && woerter > 6) continue;
@@ -440,11 +442,16 @@ export function schnitteVorschlagen(seiten: Seite[]): Vorschlag {
       const vor = j > 0 ? kz[j - 1] : null;
       const folge = (x.m?.seiteVon && x.m.seiteVon.x > 1) || (x.m?.seiteNr !== undefined && x.m.seiteNr > 1);
       const gleicheZeit = !!vor && !!x.k.zeit && x.k.zeit === vor.k.zeit;
-      if (j === 0 || (!folge && !gleicheZeit)) anfaenge.push(x.i);
+      // nur eine Seite mit Briefanfang zählt (Anrede, Anschriftfeld, Datum oben, „Seite 1 von n“) – sonst ist es eine Folge- oder Anlagenseite
+      const beginnt = !!x.m && (x.m.anrede || x.m.anschrift || x.m.datumOben || x.m.seiteVon?.x === 1);
+      if (beginnt && (anfaenge.length === 0 || (!folge && !gleicheZeit))) anfaenge.push(x.i);
     }
-    // zwischen dem ersten und dem letzten Anfang: nur an den Anfängen schneiden
+    if (anfaenge.length < 2) continue;
+    // zwischen dem ersten und dem letzten Anfang: schwache Schnitte fallen weg; ein deutlicher Briefanfang (Anrede, „Seite 1 von n“, Vertragskopf,
+    // anderer Briefkopf, eigene andere Überschrift) schneidet weiter – dort liegt ein anderer Brief dazwischen (Fund CI 16.12., großer Stapel)
     const erster = anfaenge[0], letzter = anfaenge[anfaenge.length - 1];
-    for (let i = erster + 1; i <= letzter; i++) if (!anfaenge.includes(i)) { schnitte.delete(i); gruende.delete(i); }
+    const deutlich = (i: number) => { const u = kopfzeileVon(seiten[i].zeilen); return (!!u && u.norm !== g.norm) || (gruende.get(i) || []).some((x) => /Anrede|Seite 1|Vertragskopf|anderer Briefkopf|Kopfzeile/.test(x)); };
+    for (let i = erster + 1; i <= letzter; i++) if (!anfaenge.includes(i) && schnitte.has(i) && !deutlich(i)) { schnitte.delete(i); gruende.delete(i); }
     for (const x of kz) if (anfaenge.includes(x.i) && x.i > 0) { schnitte.set(x.i, "vorschlag"); gruende.set(x.i, [`wiederkehrende Kopfzeile „${x.k.text}“ (${anfaenge.length}× im Stapel)`]); }
     // nach dem letzten Vorkommen: Folgeseiten gehören dazu, bis ein deutlicher Briefanfang kommt (Anrede, „Seite 1 von n“, Vertragskopf, anderer Briefkopf)
     for (let i = letzter + 1; i < n; i++) {
