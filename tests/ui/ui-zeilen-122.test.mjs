@@ -27,6 +27,15 @@ try {
       await page.screenshot({ path: `${FOTO}stapel-pruefen-${b}.png` });
       return soll(flach(t) && flach(z), { t, z }) && "flach";
     });
+    await step(`${b} px – Fußknöpfe im Knopfmaß: jeder 28 px, nur der EINE Hauptknopf (.knopf-haupt) 32 px`, async () => {
+      const hoehen = () => page.evaluate(() => [...document.querySelectorAll(".stapel-pruefen > .stapel-teil > .modal-actions .button")].filter((k) => k.offsetParent).map((k) => ({ t: k.innerText.trim(), h: Math.round(k.getBoundingClientRect().height), haupt: k.classList.contains("knopf-haupt") })));
+      const masz = (l) => l.length >= 2 && l.filter((k) => k.haupt).length <= 1 && l.every((k) => k.h === (k.haupt ? 32 : 28));
+      const l = await hoehen();
+      // Gegenprobe: wer das Maß überschreibt (40 px), fällt durch dieselbe Prüfung
+      await page.evaluate(() => document.documentElement.style.setProperty("--knopf-hoehe", "40px"));
+      const g = await hoehen(); await page.evaluate(() => document.documentElement.style.removeProperty("--knopf-hoehe"));
+      return soll(masz(l) && !masz(g), { l, g }) && l.map((k) => `${k.t} ${k.h}`).join(" · ");
+    });
     if (b === 1280) await step("Gegenprobe: die neue Regel aus dem Stilblatt genommen → die Überschrift ist wieder ein Kasten", async () => {
       const weg = await page.evaluate(() => { let n = 0; for (const sh of document.styleSheets) { let rs; try { rs = sh.cssRules; } catch { continue; } for (let i = rs.length - 1; i >= 0; i--) if (/stapel-pruefen-titel/.test(rs[i].cssText || "")) { sh.deleteRule(i); n++; } } return n; });
       const t = await page.locator("#stapel-pruefen-titel").evaluate(kasten());
