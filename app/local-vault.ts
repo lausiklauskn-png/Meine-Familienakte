@@ -25,6 +25,7 @@ import { kontaktPruefen, kontaktUebernehmen, type PersonKontakt } from "../lib/p
 import { steckbriefPruefen, steckbriefUebernehmen, type Steckbrief } from "../lib/person-steckbrief.ts";
 import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../lib/familie-stamm.ts";
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
+import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
 import { BACKUP_ORDNER } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
 import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
@@ -88,6 +89,8 @@ export type LocalDocument = {
   titel?: string | null;
   /** Kurzer gelesener Textauszug für die Suche (nur Text, höchstens TEXTAUSZUG_MAX Zeichen; keine zweite PDF). */
   textAuszug?: string | null;
+  /** 2.28.122: der ganze gelesene Text als eigene Datei (lib/volltext.ts) – nur wenn länger als der Auszug. */
+  volltext?: VolltextVerweis | null;
   /** „Aus der Akte nehmen“ (2.28.39): archiviert, nicht gelöscht. verschoben = Datei liegt im Ordner „Aussortiert“;
    *  false, wenn der Speicherweg das Verschieben nicht kann (Pro-Tresor) – dann bleibt die Datei an ihrem Platz. */
   aussortiert?: { am: string; vorherPfad: string; verschoben: boolean } | null;
@@ -2761,9 +2764,14 @@ async function inTresorKopieren(handle: FileSystemDirectoryHandle, document: Loc
       scanPaths.push(pfad);
     }
   }
-  return { proPath, scanPaths, checksum, size: file.size };
+  // 2.28.122: der volle Text zieht mit (verschlüsselt in den Tresor, daneben); fehlt er oder misslingt das, bleibt der Auszug
+  let volltext: VolltextVerweis | null = null;
+  const v = await dokumentVolltext(handle, document);
+  if (v) { try { volltext = await volltextAblegen(handle, { records: [], relations: [] } as unknown as VaultIndex, document, v, vaultId); } catch (error) { console.warn("Voller Text nicht in den Tresor kopiert", error); } }
+  return { proPath, scanPaths, checksum, size: file.size, volltext };
 }
-function aufTresorUmstellen(document: LocalDocument, k: { proPath: string; scanPaths: string[]; checksum: string; size: number }, now: string) {
+function aufTresorUmstellen(document: LocalDocument, k: { proPath: string; scanPaths: string[]; checksum: string; size: number; volltext?: VolltextVerweis | null }, now: string) {
+  if (k.volltext) document.volltext = k.volltext;
   document.storageLocations ||= [{ id: `LOC-${crypto.randomUUID()}`, storageType: document.storageType || "local", path: document.storedPath,
     source: document.source || "Bisheriger Aktenordner", checksum: k.checksum, fileSize: k.size, verifiedAt: now }];
   document.storageLocations.push({ id: `LOC-${crypto.randomUUID()}`, storageType: "external", path: k.proPath, source: "Gemeinsamer Pro-Tresor", checksum: k.checksum, fileSize: k.size, verifiedAt: now });
@@ -2890,7 +2898,56 @@ export async function getVaultSummary(handle: FileSystemDirectoryHandle): Promis
   return { vaultId: identity.vaultId, vaultName: identity.vaultName, updatedAt: index.updatedAt, documentCount: index.documents.length };
 }
 
-export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null }) {
+/** 2.28.122: voller Text je Dokument. Ohne Pro-Tresor im Aktenordner unter 01_Dokumente/Volltext/<Kennung>.json – dort läuft er mit jedem
+ *  Backup und jedem Einlesen mit und bleibt beim Aussortieren, Zurückholen und Bereichswechsel liegen (gefunden wird er über die Kennung).
+ *  Liegt das Original im Pro-Tresor, liegt der Text verschlüsselt im selben Bereichsordner daneben („<Kennung>-volltext“). */
+const VOLLTEXT_ORDNER = "01_Dokumente/Volltext";
+const volltextLokalPfad = (id: string) => `${ROOT}/${VOLLTEXT_ORDNER}/${clean(id)}.json`;
+async function volltextAblegen(handle: FileSystemDirectoryHandle, index: VaultIndex, doc: LocalDocument, datei: VolltextDatei, proId: string | null = istProOriginal(doc.storedPath) ? proOriginalVaultId(doc.storedPath) : null): Promise<VolltextVerweis> {
+  const json = JSON.stringify(datei);
+  const name = `${clean(doc.originalName).slice(0, 200)}.volltext.json`;
+  const file = new File([json], name, { type: "application/json" });
+  let pfad: string;
+  if (proId) {
+    const kennung = /^[a-z0-9-]{1,70}$/.test(doc.id) ? `${doc.id}-volltext` : undefined;
+    pfad = await proOriginalSpeichern(proId, file, await fileChecksum(file), 0, kennung, "", tresorOrdnerFuer(index, doc, doc.id));
+    await proOriginalLesen(pfad);
+  } else {
+    let ordner = await root(handle);
+    for (const teil of VOLLTEXT_ORDNER.split("/")) ordner = await ordner.getDirectoryHandle(teil, { create: true });
+    const h = await ordner.getFileHandle(`${clean(doc.id)}.json`, { create: true });
+    const w = await h.createWritable(); await w.write(file); await w.close();
+    if ((await h.getFile()).size !== file.size) throw new Error("Der volle Text wurde nicht vollständig geschrieben.");
+    pfad = volltextLokalPfad(doc.id);
+  }
+  return { pfad, zeichen: datei.text.length, seiten: datei.seiten.length, quelle: datei.quelle, am: datei.am };
+}
+/** Der ganze Text eines Dokuments – oder null (dann gilt der Auszug im Register). Ohne Verweis wird über die Kennung im Aktenordner gesucht
+ *  (z. B. nach dem Einlesen eines Backups in eine Akte, die das Dokument schon kannte). */
+export async function dokumentVolltext(handle: FileSystemDirectoryHandle, doc: Pick<LocalDocument, "id" | "volltext">): Promise<VolltextDatei | null> {
+  for (const pfad of [doc.volltext?.pfad, volltextLokalPfad(doc.id)].filter((p, i, a): p is string => !!p && a.indexOf(p) === i)) {
+    try { const v = volltextLesen(await (await fileFromStoredPath(handle, pfad)).text(), doc.id); if (v) return v; } catch { /* nächster Ort */ }
+  }
+  return null;
+}
+/** Ersetzt den vollen Text (z. B. Genau-Lesen im Hintergrund): „genau“ ersetzt immer, sonst nur ein längerer Text. true = ersetzt. */
+export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, id: string, text: string, quelle: VolltextQuelle): Promise<boolean> {
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle);
+    const doc = index.documents.find((d) => d.id === id);
+    if (!doc || !text.trim()) return false;
+    if (!volltextErsetzt(doc.volltext, { quelle, zeichen: text.length })) return false;
+    const am = new Date().toISOString();
+    doc.volltext = await volltextAblegen(handle, index, doc, volltextBauen(id, text, quelle, am));
+    doc.textAuszug = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX);
+    doc.updatedAt = am;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Voller Text gespeichert", recordId: id, details: `${text.length} Zeichen, Quelle ${quelle}.` });
+    await writeIndex(handle, index);
+    return true;
+  });
+}
+
+export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
@@ -2950,6 +3007,12 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),
     ...(data.textAuszug?.trim() ? { textAuszug: data.textAuszug.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX) } : {}),
     ...(merkmalLesen(data.steuer) ? { steuer: merkmalLesen(data.steuer) } : {}) };
+  // 2.28.122: der ganze Text neben dem Original (Tresor verschlüsselt, sonst 01_Dokumente/Volltext) – misslingt das, bleibt der Auszug
+  let volltextLokal = "";
+  if (data.volltext && volltextNoetig(data.volltext.text, TEXTAUSZUG_MAX)) {
+    try { item.volltext = await volltextAblegen(handle, index, item, volltextBauen(id, data.volltext.text, data.volltext.quelle, addedAt)); if (!istProOriginal(item.volltext.pfad)) volltextLokal = item.volltext.pfad; }
+    catch (error) { console.warn("Voller Text nicht abgelegt – der Auszug im Register bleibt", error); }
+  }
   index.documents.unshift(item);
   for (const link of data.assignmentLinks || []) {
     if (!index.records.some((record) => record.id === link.toId && record.recordType === link.toType)) continue;
@@ -2964,6 +3027,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
       try { await folder.removeEntry(storedName); } catch { /* bereits weg */ }
       if (scanOriginalsPath) { try { await (await folder.getDirectoryHandle("Scan-Originale")).removeEntry(id, { recursive: true }); } catch { /* bereits weg */ } }
     }
+    if (volltextLokal) { try { await removeFileByRelativePath(await root(handle), volltextLokal, true); } catch { /* bereits weg */ } }
   };
   index.auditLog.unshift({ id: crypto.randomUUID(), at: addedAt, action: "Dokument erfasst", recordId: item.id, details: `${item.originalName} wurde nach Benutzerbestätigung registriert; ${data.assignmentLinks?.length || 0} vorhandene Zuordnung${data.assignmentLinks?.length === 1 ? "" : "en"} verknüpft.${data.scanPageCount ? ` PDF aus ${data.scanPageCount} Scan-Seite${data.scanPageCount === 1 ? "" : "n"}; ${scanOriginals.length ? "Originalaufnahmen als Anlagen behalten" : "keine zusätzlichen Scan-Fotos gespeichert"}.` : ""}` });
   try { await writeIndex(handle, index); } catch (error) { await rueckgaengig(); throw error; }
@@ -3053,6 +3117,8 @@ export async function dokumenteEndgueltigLoeschen(handle: FileSystemDirectoryHan
   const basis = await root(handle);
   for (const d of weg) {
     const titel = d.titel || d.originalName;
+    // 2.28.122: der volle Text im Aktenordner geht mit (im Pro-Tresor bleibt er wie das Original liegen)
+    for (const pfad of new Set([d.volltext?.pfad, volltextLokalPfad(d.id)])) if (pfad && !istProOriginal(pfad)) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* war nicht da */ } }
     if (istProOriginal(d.storedPath)) { ergebnis.dateiBlieb.push(`${titel} (Pro-Tresor)`); continue; }
     try { if (await removeFileByRelativePath(basis, d.storedPath, true)) ergebnis.dateienEntfernt++; else ergebnis.dateiBlieb.push(titel); }
     catch (error) { ergebnis.fehler.push(`${titel}: ${error instanceof Error ? error.message : "Datei nicht entfernt"}`); }
@@ -3573,6 +3639,17 @@ export async function writeFullFamilyBackup(input: {
       document.scanOriginalsPath = `${ROOT}/${scanPath}`;
       delete document.proScanOriginals;
     }
+  }
+  // 2.28.122: voller Text aus dem Pro-Tresor – in DIESER Sicherung als Datei im Aktenordner (lokale liegen schon in 01_Dokumente/Volltext)
+  for (const document of index.documents) {
+    if (!document.volltext || !istProOriginal(document.volltext.pfad)) continue;
+    try {
+      const datei = await proOriginalLesen(document.volltext.pfad);
+      // liegt dort schon eine ältere Datei aus der Zeit vor dem Umzug, bekommt die Tresor-Fassung einen eigenen Namen (der Verweis zeigt auf sie)
+      const relative = w.files.some((f) => f.path === `${VOLLTEXT_ORDNER}/${clean(document.id)}.json`) ? `${VOLLTEXT_ORDNER}/${clean(document.id)}-tresor.json` : `${VOLLTEXT_ORDNER}/${clean(document.id)}.json`;
+      await sicherungsDateiSchreiben(w, relative, new File([datei], `${clean(document.id)}.json`, { type: "application/json" }));
+      document.volltext = { ...document.volltext, pfad: `${ROOT}/${relative}` };
+    } catch (error) { console.warn("Voller Text nicht gesichert – der Auszug im Register bleibt", error); document.volltext = null; }
   }
   if (index.proTresorId != null) index.proTresorId = null;
   melde({ phase: "register", n: geschrieben, gesamt: Math.max(gesamt, geschrieben) });

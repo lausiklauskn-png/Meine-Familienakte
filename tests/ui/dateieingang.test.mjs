@@ -342,7 +342,13 @@ try {
   await step("Sammelauswahl: zwei Häkchen → „Nicht übernehmen“", async () => {
     // 2.28.39: sichere Vorschläge stehen schon angehakt (Sammelbestätigung); darum zuerst „Alle“ abwählen.
     const leiste = page.locator('[data-auswahl-leiste="Eingänge"]');
-    for (let i = 0; i < 2 && (await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl")) !== "0"; i++) await leiste.locator("[data-auswahl-alle]").click();
+    // 2.28.122: nach jedem Tipp warten, bis die Zahl wirklich umgesprungen ist (sonst tippt die Probe auf den alten Stand).
+    for (let i = 0; i < 2; i++) {
+      const vorher = await leiste.locator("[data-auswahl-zahl]").getAttribute("data-auswahl-zahl");
+      if (vorher === "0") break;
+      await leiste.locator("[data-auswahl-alle]").click();
+      await page.waitForFunction((v) => document.querySelector('[data-auswahl-leiste="Eingänge"] [data-auswahl-zahl]')?.getAttribute("data-auswahl-zahl") !== v, vorher);
+    }
     for (const name of ["Nebenkosten_Uebersicht_2025.xlsx", "Foto_Garantiebeleg_Lavorix_Seite2.jpg"]) {
       const item = queueItem(name);
       await item.locator("[data-queue-wahl]").click();

@@ -1,6 +1,7 @@
 // Sammelbestätigung im Eingang (2.28.39, Punkt 6): viele Eingänge mit einem Knopf ablegen, ohne für jeden den
 // Prüfdialog zu öffnen. Abgelegt wird nur, was angehakt ist. Die Angaben entstehen genau wie im Einzel-Prüfdialog
 // (Titel aus dem Briefkopf, Dokumentdatum, Bereich, Textauszug, Gesundheitsschutz); nur von Hand Geändertes fehlt.
+import type { VolltextQuelle } from "../lib/volltext";
 import { briefAngaben, briefTitel, briefZeile, type BriefAngaben, type BriefkopfRoh } from "../lib/briefkopf-titel";
 import { erkenneDokumentDatum, erkenneFristen, type CentralIntakeQueueItem } from "../lib/central-intake";
 import { buildDocumentIntakePlan, type DocumentIntakeSource, type IntakeDocumentReference } from "../lib/document-intake";
@@ -57,6 +58,8 @@ export function sammelFrist(item: CentralIntakeQueueItem): string | null {
 export type SammelDaten = {
   category: string; documentDate: string | null; notes: string | null; assignmentLinks: [];
   titel: string | null; textAuszug: string | null;
+  /** 2.28.122: der ganze gelesene Text (eigene Datei beim Dokument, wenn länger als der Auszug) */
+  volltext: { text: string; quelle: VolltextQuelle } | null;
   fristen: Array<{ recordType: "deadline"; title: string; dueAt: string; reminderAt?: string; fristPruefung?: FristPruefung }>;
 };
 
@@ -95,6 +98,7 @@ export function sammelDaten(input: {
     // Brief 2026-12-08 Punkt 17: keine Abdeckung in der App (Klaus 30.11.) – auch Gesundheit trägt Titel und Auszug, sonst zeigt die Bibliothek den Dateinamen.
     titel: plan.title.trim() || null,
     textAuszug: text.slice(0, TEXTAUSZUG_MAX) || null,
+    volltext: text.trim() ? { text, quelle: item.organizerText ? "organizer" : item.stapelTeil ? "stapel" : "eingang" } : null,
     fristen,
   };
 }

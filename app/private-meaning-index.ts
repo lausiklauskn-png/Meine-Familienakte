@@ -23,12 +23,15 @@ function vectorValid(vector: unknown, dim: number): vector is Float32Array {
 
 // e5 has a bounded context. Long texts retain their beginning and end; the caller
 // receives the affected document IDs and must identify the partial coverage.
+// 2.28.122 (HS4: „Bedeutungs-Index aus allen Seiten“): bis 240 Abschnitte je Dokument (≈ 330.000 Zeichen, also auch ein voller Text von
+// 100 Seiten ganz); vorher 60 (≈ 84.000). Darüber bleiben Anfang und Ende, dazwischen gleichmäßig verteilt.
+export const MEANING_SECTIONS_MAX = 240;
 export function meaningSections(text: string) {
   const normalized = text.normalize("NFC").replace(/\s+/g, " ").trim();
   if (!normalized) return { texts: [] as string[], limited: false };
-  const count = Math.max(1, Math.ceil((normalized.length - 200) / 1400));
-  const selected = Math.min(60, count), starts = Array.from({ length: selected }, (_, i) => count <= 60 ? i * 1400 : Math.round(i * (normalized.length - 1600) / (selected - 1)));
-  return { texts: starts.map(start => normalized.slice(start, start + 1600)), limited: count > 60 };
+  const count = Math.max(1, Math.ceil((normalized.length - 200) / 1400)), max = MEANING_SECTIONS_MAX;
+  const selected = Math.min(max, count), starts = Array.from({ length: selected }, (_, i) => count <= max ? i * 1400 : Math.round(i * (normalized.length - 1600) / (selected - 1)));
+  return { texts: starts.map(start => normalized.slice(start, start + 1600)), limited: count > max };
 }
 async function corpus(scope: string, model: MeaningModel, documents: MeaningDocument[]) {
   checkScope(scope); const mk = modelKey(model), ids = new Set<string>(), sections: Section[] = [], limited: string[] = [], texts: Array<[string, string]> = [];
