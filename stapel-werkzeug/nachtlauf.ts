@@ -90,8 +90,12 @@ export type NachtlaufOptionen = {
   kleingedruckt?: string;
   /** 2.28.122: vor jedem Stapel (i = 0-basiert); `{ anhalten }` hält sofort an (Grund im Stand), „Fortsetzen“ macht bei diesem Stapel weiter */
   vorStapel?: (i: number) => Promise<void | { anhalten: string }>;
-  /** 2.28.122: nach jedem Stapel – Teile, oder warum keine (unlesbar: `fehler`, schon erledigt: `uebersprungen`) */
-  nachStapel?: (q: StapelQuelle, e: { teile: StapelTeil[]; fehler?: string; uebersprungen?: boolean }) => Promise<void>;
+  /** 2.28.122: nach jedem Stapel – Teile, oder warum keine (unlesbar: `fehler`, schon erledigt: `uebersprungen`); einzeln übergeben:
+   *  `teile` leer, `anzahl` = Zahl der Teile (die Dateien sind dann schon bei der App und hier nicht mehr im Speicher) */
+  nachStapel?: (q: StapelQuelle, e: { teile: StapelTeil[]; fehler?: string; uebersprungen?: boolean; anzahl?: number }) => Promise<void>;
+  /** 2.28.122 (große Dateien): Teile EINZELN übergeben – angelegt, übergeben, freigegeben, dann der nächste (kein Schub im Speicher).
+   *  Ohne: wie bisher alle Teile eines Stapels zusammen über `uebergeben`. Ein ganz gebliebener Stapel geht weiter über `uebergeben`. */
+  uebergebenEinzeln?: (q: StapelQuelle, teil: StapelTeil, k: number, n: number) => Promise<string | null>;
   /** Kennung eines Stapels (Vorgabe SHA-256) – Proben geben eine eigene hinein */
   kennung?: (f: File) => Promise<string>;
   jetzt?: () => number;
@@ -111,7 +115,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
 
   async function lauf(quellen: StapelQuelle[]) {
     const s = stand!; s.gesamt = quellen.length; s.laeuft = true; s.angehalten = false; s.fertig = false; delete s.grund; sichern(); melden();
-    const nach = async (q: StapelQuelle, e: { teile: StapelTeil[]; fehler?: string; uebersprungen?: boolean }) => { try { await o.nachStapel?.(q, e); } catch { /* Anzeige der App stört den Lauf nicht */ } };
+    const nach = async (q: StapelQuelle, e: { teile: StapelTeil[]; fehler?: string; uebersprungen?: boolean; anzahl?: number }) => { try { await o.nachStapel?.(q, e); } catch { /* Anzeige der App stört den Lauf nicht */ } };
     const vorher = o.lesart?.lesen(); if (o.lesart && vorher !== "genau") o.lesart.waehlen("genau");
     const wach = o.wach ? await o.wach().catch(() => null) : null;
     const leiste = () => `${o.leiste || o.name} ${Math.min(s.nr || 1, s.gesamt)} von ${s.gesamt}`;
@@ -147,6 +151,21 @@ export function nachtlauf(o: NachtlaufOptionen) {
             zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) }); void wach?.update(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt).catch(() => undefined);
           };
           speichern(0);
+          if (!ganz && o.uebergebenEinzeln) {
+            // große Dateien: je Teil anlegen → übergeben → freigeben
+            let ids = 0;
+            await o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz), {}, async (datei, x) => {
+              const pr = teilPruefen(a, liste[x] || []);
+              const id = await o.uebergebenEinzeln!(q, { datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [], ...(pr.length ? { pruefen: pr } : {}) }, x + 1, liste.length);
+              if (id) ids++;
+              speichern(x + 1);
+            });
+            s.teile += ids;
+            erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
+            await nach(q, { teile: [], anzahl: liste.length });
+            void o.dienste.stapelVergessen(f);
+            continue;
+          }
           const dateien = ganz ? [f] : await o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz));
           const fertige: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(a, liste[x] || []); return { datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [], ...(pr.length ? { pruefen: pr } : {}) }; });
           s.teile += (await o.uebergeben(q, fertige, !ganz, (k) => speichern(Math.min(k, liste.length)))).length;

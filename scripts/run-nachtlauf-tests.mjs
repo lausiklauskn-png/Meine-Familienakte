@@ -175,4 +175,29 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   assert.equal(ruhigNeu, 0);
   gruen("Nach der letzten Seite „PDF 1 von 1 · Briefe speichern k von 2 · Post.pdf“, Bewegung je Teil (nie über 60 s still) – Gegenprobe ohne Meldung je Teil: 80 s still → „hängt?“");
 }
+{
+  // 2.28.122 Punkt 4 (große Dateien; Klaus: 72 Seiten in 41 Teile hingen zweimal): mit uebergebenEinzeln entsteht je Teil eine Datei,
+  // wird übergeben und freigegeben, bevor die nächste entsteht – höchstens EINE gleichzeitig. Gegenprobe ohne: alle 41 auf einmal.
+  const SEITEN = 72, schnitte = new Map(Array.from({ length: 40 }, (_, i) => [1 + i, "vorschlag"]));
+  const gross = (zaehler) => ({ ...dienste({ seiten: SEITEN }),
+    stapelLesen: async (_f, cb) => { for (let x = 1; x <= SEITEN; x++) cb?.(`Seite ${x}`, { seite: x, n: SEITEN }); return { seiten: Array.from({ length: SEITEN }, () => ({ zeilen: [{ text: "T", y: 10 }] })), vorschlag: { schnitte, weg: new Set() }, wegGrund: {} }; },
+    stapelTeilen: async (_f, _a, teile, name, _d, jeTeil) => {
+      const mach = (i) => { zaehler.lebend++; zaehler.spitze = Math.max(zaehler.spitze, zaehler.lebend); return datei(name(i + 1, teile.length)); };
+      if (jeTeil) { for (const [i] of teile.entries()) await jeTeil(mach(i), i); return []; }
+      return teile.map((_, i) => mach(i));
+    } });
+  const z1 = { lebend: 0, spitze: 0 }, reihe = [], texte = [];
+  const nl = nachtlauf({ dienste: gross(z1), speicher: speicher(), name: "N", vorgang: (m) => { if (m.text && /Briefe speichern/.test(m.text)) texte.push(m.text); },
+    uebergeben: async () => { throw new Error("darf bei Einzelübergabe nicht gerufen werden"); },
+    uebergebenEinzeln: async (_q, teil, k, n2) => { reihe.push(`${k}/${n2}`); assert.ok(teil.datei && teil.seiten.length >= 1); z1.lebend--; return `ID${k}`; },
+    nachStapel: async (_q, e) => { assert.equal(e.teile.length, 0); assert.equal(e.anzahl, 41); } });
+  await nl.starten(quellen(["Gross 72 Seiten.pdf"]));
+  assert.equal(reihe.length, 41); assert.equal(reihe[0], "1/41"); assert.equal(reihe[40], "41/41"); assert.equal(z1.spitze, 1, `höchstens ein Teil gleichzeitig: ${z1.spitze}`);
+  assert.equal(nl.stand().teile, 41); assert.ok(texte.includes("PDF 1 von 1 · Briefe speichern 41 von 41 · Gross 72 Seiten.pdf"));
+  const z2 = { lebend: 0, spitze: 0 };
+  const alt = nachtlauf({ dienste: gross(z2), speicher: speicher(), name: "N", uebergeben: async (_q, teile) => teile.map((_, i) => `ID${i}`) });
+  await alt.starten(quellen(["Gross 72 Seiten.pdf"]));
+  assert.equal(z2.spitze, 41);
+  gruen("Große Datei 72 Seiten → 41 Teile einzeln: je Teil anlegen → übergeben → freigeben (höchstens 1 gleichzeitig), „Briefe speichern 41 von 41“ – Gegenprobe ohne: 41 auf einmal im Speicher");
+}
 console.log(`\nNachtlauf (2.28.120/122): ${n} grün`);

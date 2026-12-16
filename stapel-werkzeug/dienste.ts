@@ -152,14 +152,18 @@ export function stapelDienste(o: DiensteOptionen) {
   }
 
   /** Zerlegt und merkt den Text je Teil (für Fristen und Vorschlag). Namen: „… – Brief 2 von 3.pdf“. */
-  async function stapelTeilen(file: File, analyse: StapelAnalyse, teile: number[][], name: (nr: number, anzahl: number) => string, drehung: Record<number, number> = {}): Promise<File[]> {
-    const bytes = await stapelZerlegen(new Uint8Array(await file.arrayBuffer()), teile, await o.pdfLib(), drehung, o.programm);
+  /** Zerlegt in Teile. `jeTeil` (2.28.122, große Dateien): jeder Teil geht sofort an die App (anlegen, schreiben, freigeben) und wird
+   *  nicht gesammelt – dann ist die Rückgabe leer. */
+  async function stapelTeilen(file: File, analyse: StapelAnalyse, teile: number[][], name: (nr: number, anzahl: number) => string, drehung: Record<number, number> = {}, jeTeil?: (datei: File, i: number) => Promise<void>): Promise<File[]> {
     (globalThis as { __stapelTeile?: unknown }).__stapelTeile = teile.map((t) => ({ seiten: t, drehung: t.map((x) => drehung[x] || 0) })); // für die Probe pdf-leser
-    return bytes.map((b, i) => {
+    const alsDatei = (b: Uint8Array, i: number) => {
       const f = new File([b as BlobPart], name(i + 1, teile.length), { type: "application/pdf", lastModified: Date.now() });
       const t = teilText(analyse, teile[i]); if (t.trim()) texte.set(stapelSchluessel(f), t);
       return f;
-    });
+    };
+    const quelle = new Uint8Array(await file.arrayBuffer());
+    if (jeTeil) { await stapelZerlegen(quelle, teile, await o.pdfLib(), drehung, o.programm, (b, i) => jeTeil(alsDatei(b, i), i)); return []; }
+    return (await stapelZerlegen(quelle, teile, await o.pdfLib(), drehung, o.programm)).map(alsDatei);
   }
 
   /** Schon gelesener Text eines Teils oder ganzen Stapels; null = nicht gelesen (dann liest die App selbst). */

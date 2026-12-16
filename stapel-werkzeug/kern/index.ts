@@ -187,10 +187,12 @@ export const teilText = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => 
 
 /** Je Teil ein PDF aus den Seiten des Originals (0-basiert). Das Original bleibt unverändert. */
 /** `programm` = Name der App (Hersteller der Teile, aus dem Anschluss); leer = keine Angabe. */
-export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib, drehung: Record<number, number> = {}, programm = ""): Promise<Uint8Array[]> {
+/** 2.28.122 (große Dateien, Klaus: 72 Seiten in 41 Teile hingen zweimal): mit `jeTeil` wird jeder Teil sofort weitergegeben und nicht
+ *  gesammelt – anlegen, schreiben, freigeben, dann der nächste (kein Schub im Speicher); die Rückgabe ist dann leer. */
+export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib, drehung: Record<number, number> = {}, programm = "", jeTeil?: (bytes: Uint8Array, i: number) => Promise<void> | void): Promise<Uint8Array[]> {
   const P = pdfLib.PDFDocument; const quelle = await P.load(pdfBytes, { ignoreEncryption: true });
   const out: Uint8Array[] = [];
-  for (const seiten of teile) {
+  for (const [i, seiten] of teile.entries()) {
     const ziel = await P.create(); if (programm) { ziel.setProducer(programm); ziel.setCreator(`${programm} · Stapel getrennt`); }
     const kopien = await ziel.copyPages(quelle, seiten);
     kopien.forEach((s, j) => {
@@ -198,7 +200,8 @@ export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pd
       if (d && pdfLib.degrees) s.setRotation(pdfLib.degrees((s.getRotation().angle + d) % 360));
       ziel.addPage(s);
     });
-    out.push(await ziel.save());
+    const bytes = await ziel.save();
+    if (jeTeil) await jeTeil(bytes, i); else out.push(bytes);
   }
   return out;
 }
