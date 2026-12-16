@@ -1,6 +1,6 @@
 // 2.28.120 Punkte 8–10 (HS2 nach Klaus' Tablet-Test der 119): Lesen im Werkzeug „Stapel prüfen“ –
 //  • Aktivitätszeichen (Punkte in App-Grün, beim Erkennen anders als beim Lesen) auf derselben Zeile vor dem benannten Balken,
-//    Fortschritt „Datei 1 von 1 · Seite x von n · Name.pdf“; Stillstand → Punkte stehen + „hängt? Anhalten / Neu starten“;
+//    Fortschritt „PDF 1 von 1 · Seite x von n · Name.pdf“ (seit 2.28.122); Stillstand → Punkte stehen + „hängt? Anhalten / Neu starten“;
 //  • „Anhalten“ zeigt sofort „Hält an …“ und „Hält nach der aktuellen Seite an“;
 //  • „Später weitermachen“ hält auch WÄHREND des Lesens sicher an und merkt den Stand (beim Weitermachen „fortgesetzt“, nicht fertig gelesen);
 //  • gesperrte Knöpfe nennen ihren Grund (antippbar, Grund erscheint); Einstellungen › Texterkennung: „PDF mit Text“.
@@ -56,13 +56,13 @@ try {
       return soll(attr === "true" && /Gesperrt: Erst ein PDF/.test(titel || "") && /Erst ein PDF wählen/.test(h), { attr, titel, h }) && h;
     });
     await lesenStarten(page, pdf);
-    await step(`${b} px – Lesen: Punkte vor dem Balken auf derselben Zeile, „Datei 1 von 1 · Seite x von ${SEITEN.length} · Post Dezember.pdf“, beim Erkennen anderes Muster`, async () => {
+    await step(`${b} px – Lesen: Punkte vor dem Balken auf derselben Zeile, „PDF 1 von 1 · Seite x von ${SEITEN.length} · Post Dezember.pdf“, beim Erkennen anderes Muster`, async () => {
       const arten = new Set();
       for (let i = 0; i < 60 && arten.size < 2; i++) { const a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv").catch(() => null); if (a) arten.add(a); await page.waitForTimeout(100); }
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), a = p.querySelector("[data-stapel-aktiv]").getBoundingClientRect(), bl = p.querySelector("[data-stapel-balken]").getBoundingClientRect(), t = p.querySelector("[data-stapel-stand-text]");
         return { erstPdf: /Erst ein PDF/.test(document.querySelector("[data-stapel-pruefen]").innerText), punkt: p.querySelector("[data-stapel-aktiv] i").getBoundingClientRect().width, mitteA: a.top + a.height / 2, mitteB: bl.top + bl.height / 2, vor: a.right <= bl.left + 1, text: t.textContent, hoch: p.getBoundingClientRect().height, ueber: document.documentElement.scrollWidth > innerWidth + 1, farbe: getComputedStyle(p.querySelector("[data-stapel-aktiv] i")).backgroundColor }; });
       if (b === 1280) await page.screenshot({ path: `${FOTO}lesen-1280.png` }); else await page.screenshot({ path: `${FOTO}lesen-360.png` });
-      return soll(Math.abs(m.mitteA - m.mitteB) < 4 && m.vor && new RegExp(`^Datei 1 von 1 · Seite \\d+ von ${SEITEN.length} · Post Dezember\\.pdf`).test(m.text) && m.hoch <= 32 && !m.ueber && arten.has("erkennen") && m.farbe === "rgb(22, 114, 73)" && m.punkt === 6 && !m.erstPdf, { ...m, arten: [...arten] }) && `${m.text} · ${[...arten].join("/")}`;
+      return soll(Math.abs(m.mitteA - m.mitteB) < 4 && m.vor && new RegExp(`^PDF 1 von 1 · Seite \\d+ von ${SEITEN.length} · Post Dezember\\.pdf`).test(m.text) && m.hoch <= 32 && !m.ueber && arten.has("erkennen") && m.farbe === "rgb(22, 114, 73)" && m.punkt === 6 && !m.erstPdf, { ...m, arten: [...arten] }) && `${m.text} · ${[...arten].join("/")}`;
     });
     await step(`${b} px – gesperrt während des Lesens: „Trennung stimmt“ nennt „Liest noch …“ (2.28.121, DO über HS3)`, async () => {
       const w = page.locator('[data-stapel-schritt="trennen"] [data-stapel-weiter]');
