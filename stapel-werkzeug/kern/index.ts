@@ -22,7 +22,7 @@ export * from "./benennen.ts";
 // ---------- Werkzeuge, die der Aufrufer mitgibt ----------
 type PdfSeite = {
   getViewport: (o: { scale: number }) => { width: number; height: number };
-  render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void> };
+  render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown; intent?: "display" | "print" }) => { promise: Promise<void> };
   getTextContent: () => Promise<{ items: Array<{ str?: string; transform?: number[]; width?: number }> }>;
 };
 type PdfDok = { numPages: number; getPage: (n: number) => Promise<PdfSeite>; destroy?: () => Promise<void> };
@@ -76,7 +76,12 @@ async function zeichnen(seite: PdfSeite, breite: number, neu: () => Leinwand) {
   const v1 = seite.getViewport({ scale: 1 }); const vp = seite.getViewport({ scale: breite / v1.width });
   const c = neu(); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
   const x = c.getContext("2d", { willReadFrequently: true })!; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-  await seite.render({ canvasContext: x, viewport: vp }).promise;
+  // 2.28.122 (Klaus' Nachttest 16.12.: Lauf stand bei ausgeschaltetem Bildschirm still): „display“ zeichnet pdf.js schrittweise über
+  // requestAnimationFrame – im unsichtbaren Fenster (Bildschirm aus) feuert das nicht, das Zeichnen hing bis zum Einschalten.
+  // „print“ zeichnet ohne requestAnimationFrame; für die Erkennung gleichwertig. Der sichtbare PDF-Leser bleibt bei „display“.
+  // Nur für die Gegenprobe (UI-Probe nachtlauf-122): alter Stand mit „display“ erzwingen.
+  const intent = (globalThis as { __zeichnenDisplay?: boolean }).__zeichnenDisplay ? "display" : "print";
+  await seite.render({ canvasContext: x, viewport: vp, intent }).promise;
   return c;
 }
 function grau(c: Leinwand) {
@@ -149,7 +154,8 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
         seite.zeilen = text.map((z) => { const u = textschichtUnsicher(z.text); return u.length ? { ...z, unsicher: u } : z; }); seite.textschicht = true;
       } else if (w.ocr && !seite.leer && !seite.trennblatt && i <= bis) {
         if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
-        melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""} · Texterkennung`, { seite: i, n, briefe, erkennen: true, teile: teileBisher, seiten }); // 2.28.120: Aktivitätszeichen „erkennt“
+        // 2.28.122: „(fortgesetzt)“ auch hier – sonst überschrieb diese zweite Meldung derselben Seite den Zusatz sofort wieder
+        melden(`Seite ${i} von ${n}${briefe ? ` · Brief ${briefe}` : ""}${fortgesetzt ? " (fortgesetzt)" : ""} · Texterkennung`, { seite: i, n, briefe, erkennen: true, teile: teileBisher, seiten }); // 2.28.120: Aktivitätszeichen „erkennt“
         // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
         const gross = await zeichnen(s, OCR_BREITE, neu);
         try {

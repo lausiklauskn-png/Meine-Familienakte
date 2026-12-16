@@ -9,6 +9,10 @@
  *    angefangenen Stapel liest er ab der ersten ungelesenen Seite weiter (gemerkte Seiten der Lese-Dienste).
  *  • „Anhalten“ hält nach der aktuellen Datei an (`haltWunsch`), der Stand bleibt; „Fortsetzen“ macht dort weiter.
  *  • Wach halten: `wach` (Android: Vordergrunddienst mit Leistenmeldung „… verarbeitet n von m“, auch bei ausgeschaltetem Bildschirm).
+ *  • 2.28.122 (Klaus' Nachttest 16.12.: der Organizer startete den Motor je Schub zu 6 PDFs – zwischen den Schüben war der Dienst aus,
+ *    die Leiste zählte „n von 6“): EIN Lauf über den ganzen Ordner. Quellen dürfen ihre Datei erst bei Bedarf holen (`datei()`), der Motor
+ *    hält keine Datei länger als ihren Stapel. Speicherprüfung der App vor jedem Stapel (`vorStapel` – hält an statt zu warten, Warten
+ *    wäre ein Timer im unsichtbaren Fenster), Ergebnis je Stapel an die App (`nachStapel`, auch unlesbar/übersprungen).
  * Ohne App-Namen: Name der Zeile und der Leistenmeldung kommen vom Aufrufer.
  */
 import { kleingedrucktAnwenden, kleingedrucktFinden, teileAusSchnitten, teilName, teilPruefen, teilText } from "./kern/index.ts";
@@ -49,6 +53,8 @@ export type NachtlaufStand = {
   /** Zeit der letzten Bewegung (Seite gelesen) – für „hängt?“ */
   bewegt: number;
   fertig?: boolean;
+  /** 2.28.122: warum angehalten, wenn nicht vom Nutzer (z. B. die App meldete vollen Speicher über `vorStapel`) */
+  grund?: string;
   /** Ergebnis gesehen (die Oberfläche zeigt den fertigen Lauf nicht mehr); die erledigten Kennungen bleiben */
   quittiert?: boolean;
 };
@@ -82,6 +88,10 @@ export type NachtlaufOptionen = {
   lesart?: Pick<StapelLesart, "lesen" | "waehlen">;
   wach?: () => Promise<Wachhalten>;
   kleingedruckt?: string;
+  /** 2.28.122: vor jedem Stapel (i = 0-basiert); `{ anhalten }` hält sofort an (Grund im Stand), „Fortsetzen“ macht bei diesem Stapel weiter */
+  vorStapel?: (i: number) => Promise<void | { anhalten: string }>;
+  /** 2.28.122: nach jedem Stapel – Teile, oder warum keine (unlesbar: `fehler`, schon erledigt: `uebersprungen`) */
+  nachStapel?: (q: StapelQuelle, e: { teile: StapelTeil[]; fehler?: string; uebersprungen?: boolean }) => Promise<void>;
   /** Kennung eines Stapels (Vorgabe SHA-256) – Proben geben eine eigene hinein */
   kennung?: (f: File) => Promise<string>;
   jetzt?: () => number;
@@ -100,7 +110,8 @@ export function nachtlauf(o: NachtlaufOptionen) {
   const zeile = (m: Omit<VorgangZeile, "id" | "name">) => { try { o.vorgang?.({ id, name: o.name, ...m }); } catch { /* Anzeige stört den Lauf nicht */ } };
 
   async function lauf(quellen: StapelQuelle[]) {
-    const s = stand!; s.gesamt = quellen.length; s.laeuft = true; s.angehalten = false; s.fertig = false; sichern(); melden();
+    const s = stand!; s.gesamt = quellen.length; s.laeuft = true; s.angehalten = false; s.fertig = false; delete s.grund; sichern(); melden();
+    const nach = async (q: StapelQuelle, e: { teile: StapelTeil[]; fehler?: string; uebersprungen?: boolean }) => { try { await o.nachStapel?.(q, e); } catch { /* Anzeige der App stört den Lauf nicht */ } };
     const vorher = o.lesart?.lesen(); if (o.lesart && vorher !== "genau") o.lesart.waehlen("genau");
     const wach = o.wach ? await o.wach().catch(() => null) : null;
     const leiste = () => `${o.leiste || o.name} ${Math.min(s.nr || 1, s.gesamt)} von ${s.gesamt}`;
@@ -111,11 +122,15 @@ export function nachtlauf(o: NachtlaufOptionen) {
         if (s.haltWunsch) { s.angehalten = true; break; }
         s.nr = i + 1; s.aktuell = { name: q.name, seite: 0, seiten: 0 }; s.bewegt = jetzt(); sichern(); melden();
         zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) });
-        const f: File | undefined = q.file;
+        void wach?.update(`${leiste()} · ${nachtlaufText(s)}`, i, s.gesamt).catch(() => undefined);
+        const v = o.vorStapel ? await o.vorStapel(i).catch(() => undefined) : undefined;
+        if (v && typeof v === "object" && v.anhalten) { s.angehalten = true; s.grund = v.anhalten; s.nr = i; sichern(); melden(); break; }
+        let f: File | undefined;
         try {
+          f = q.file || (q.datei ? await q.datei() : undefined);
           if (!f) throw new Error("Datei nicht erreichbar");
           const k = await kennung(f);
-          if (erledigt.has(k)) { s.uebersprungen++; continue; } // schon erledigt (anderer Lauf, Neustart): nicht doppelt
+          if (erledigt.has(k)) { s.uebersprungen++; await nach(q, { teile: [], uebersprungen: true }); continue; } // schon erledigt (anderer Lauf, Neustart): nicht doppelt
           aktuelleDatei = f;
           const a = await o.dienste.stapelLesen(f, (_t, st) => {
             if (st) { s.aktuell = { name: q.name, seite: st.seite, seiten: st.n }; s.bewegt = jetzt(); }
@@ -130,12 +145,15 @@ export function nachtlauf(o: NachtlaufOptionen) {
           const fertige: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(a, liste[x] || []); return { datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [], ...(pr.length ? { pruefen: pr } : {}) }; });
           s.teile += (await o.uebergeben(q, fertige, !ganz)).length;
           erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
+          await nach(q, { teile: fertige });
           void o.dienste.stapelVergessen(f);
         } catch (e) {
           aktuelleDatei = null;
           if ((e as Error)?.name === "StapelAbgebrochen" && s.haltWunsch) { s.angehalten = true; break; } // nur, wenn der Nutzer es wollte
           // der Lauf hält nie an: Fehler merken, nächster Stapel
-          s.fehler.push({ name: q.name, grund: e instanceof Error ? e.message : "nicht lesbar" }); sichern(); melden();
+          const grund = e instanceof Error ? e.message : "nicht lesbar";
+          s.fehler.push({ name: q.name, grund }); sichern(); melden();
+          await nach(q, { teile: [], fehler: grund });
         }
       }
     } finally {
@@ -144,7 +162,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
     }
     s.laeuft = false; s.aktuell = undefined; s.haltWunsch = false; s.fertig = !s.angehalten; sichern(); melden();
     const f = s.fehler.length ? ` · ${s.fehler.length} nicht lesbar` : "";
-    zeile({ fertig: true, text: s.angehalten ? `Angehalten nach Datei ${s.nr} von ${s.gesamt} · ${s.teile} Teile in der Liste${f}` : `✓ ${s.teile} ${s.teile === 1 ? "Teil" : "Teile"} in der Liste${f}`, ...(o.link ? { link: o.link } : {}) });
+    zeile({ fertig: true, text: s.angehalten ? `${s.grund ? `Angehalten: ${s.grund}` : `Angehalten nach Datei ${s.nr} von ${s.gesamt}`} · ${s.teile} Teile in der Liste${f}` : `✓ ${s.teile} ${s.teile === 1 ? "Teil" : "Teile"} in der Liste${f}`, ...(o.link ? { link: o.link } : {}) });
   }
 
   function los(quellen: StapelQuelle[]) {

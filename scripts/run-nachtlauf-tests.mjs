@@ -100,4 +100,56 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   assert.deepEqual(teile, [[], ["Seite 2 schlecht gelesen"]], JSON.stringify(teile));
   gruen("Automatischer Lauf: liest mit „einmal Genau nachlesen“; ein Teil mit schlecht gelesener Seite trägt „Seite 2 schlecht gelesen“ (bitte prüfen), der andere nichts");
 }
-console.log(`\nNachtlauf (2.28.120): ${n} grün`);
+{
+  // 2.28.122 (Klaus' Nachttest: Motor je Schub zu 6 PDFs, Wachdienst dazwischen aus, Leiste „n von 6“): EIN Lauf über 13 Quellen mit
+  // Datei erst bei Bedarf – ein Wachdienst (start 1×, stop 1×), Leiste „n von 13“, jede Datei erst geholt, wenn ihr Stapel dran ist.
+  const d = dienste(), sp = speicher(), wach = [], geholt = [];
+  const namen = Array.from({ length: 13 }, (_, i) => `S${i + 1}.pdf`);
+  const nl = nachtlauf({ dienste: d, speicher: sp, name: "Nachtlauf", leiste: "Familienakte verarbeitet",
+    uebergeben: async (q, teile) => { assert.equal(geholt.at(-1), q.name, "Datei des laufenden Stapels geholt"); return teile.map((_, i) => `${q.name}#${i}`); },
+    wach: async () => ({ start: async (t) => wach.push(`start:${t}`), update: async (t) => wach.push(`update:${t}`), stop: async () => wach.push("stop") }) });
+  await nl.starten(namen.map((name) => ({ key: name, name, datei: async () => { geholt.push(name); return datei(name); } })));
+  const starts = wach.filter((x) => x.startsWith("start")).length, stops = wach.filter((x) => x === "stop").length;
+  assert.equal(starts, 1); assert.equal(stops, 1); assert.equal(wach[0], "start:Familienakte verarbeitet 1 von 13"); assert.equal(wach.at(-1), "stop");
+  assert.ok(wach.some((x) => /^update:Familienakte verarbeitet 13 von 13 · Datei 13 von 13/.test(x)), "Leiste zählt bis 13");
+  assert.deepEqual(geholt, namen, "jede Datei genau einmal, in Reihenfolge, erst wenn dran");
+  // Gegenprobe alter Stand: drei Läufe zu je 6/6/1 (wie der Organizer bis 0.4.43) → drei Wachdienste mit Lücken und „n von 6“
+  const w2 = []; const d2 = dienste(); let sp2 = speicher();
+  for (const teil of [namen.slice(0, 6), namen.slice(6, 12), namen.slice(12)]) {
+    const nl2 = nachtlauf({ dienste: d2, speicher: sp2, name: "N", leiste: "Familienakte verarbeitet", uebergeben: async (_q, t) => t.map(() => "x"),
+      wach: async () => ({ start: async (t) => w2.push(`start:${t}`), update: async () => undefined, stop: async () => w2.push("stop") }) });
+    await nl2.starten(quellen(teil));
+  }
+  assert.equal(w2.filter((x) => x.startsWith("start")).length, 3); assert.equal(w2[0], "start:Familienakte verarbeitet 1 von 6");
+  gruen("Ein Lauf über 13 Stapel: EIN Wachdienst (start/stop je 1×), Leiste „n von 13“, Dateien erst bei Bedarf (lazy) – Gegenprobe Schübe 6/6/1: 3 Wachdienste mit Lücken, „1 von 6“");
+}
+{
+  // vorStapel: die App meldet vollen Speicher → sofort angehalten mit Grund, keine weitere Datei geholt; Fortsetzen macht dort weiter
+  const d = dienste(), sp = speicher(), geholt = [], nach = [];
+  let voll = true;
+  const q = ["A.pdf", "B.pdf", "C.pdf"].map((name) => ({ key: name, name, datei: async () => { geholt.push(name); return datei(name); } }));
+  const nl = nachtlauf({ dienste: d, speicher: sp, name: "N", uebergeben: async (_q, t) => t.map(() => "x"),
+    vorStapel: async (i) => (voll && i === 1 ? { anhalten: "Speicher der App ist voll" } : undefined),
+    nachStapel: async (qq, e) => { nach.push(`${qq.name}:${e.teile.length}${e.fehler ? `:F:${e.fehler}` : ""}${e.uebersprungen ? ":U" : ""}`); } });
+  await nl.starten(q);
+  const s = nl.stand();
+  assert.ok(s.angehalten && !s.fertig && s.grund === "Speicher der App ist voll", JSON.stringify(s));
+  assert.deepEqual(geholt, ["A.pdf"], "nach dem Anhalten keine weitere Datei geholt");
+  assert.deepEqual(nach, ["A.pdf:2"]);
+  voll = false;
+  await nl.fortsetzen(q); while (nl.laeuft()) await new Promise((r) => setImmediate(r));
+  const s2 = nl.stand();
+  assert.ok(s2.fertig && !s2.grund, JSON.stringify(s2));
+  assert.deepEqual(nach, ["A.pdf:2", "A.pdf:0:U", "B.pdf:2", "C.pdf:2"], "Fortsetzen: A übersprungen (erledigt), B und C gelesen – nachStapel meldet jeden");
+  gruen("vorStapel „Speicher voll“: sofort angehalten mit Grund, keine weitere Datei geholt; Fortsetzen: Erledigtes übersprungen (nachStapel „übersprungen“), Rest gelesen");
+}
+{
+  // nachStapel meldet auch unlesbare Stapel (fehler) – der Lauf geht weiter
+  const d = dienste({ kaputt: ["2.pdf"] }), nach = [];
+  const nl = nachtlauf({ dienste: d, speicher: speicher(), name: "N", uebergeben: async (_q, t) => t.map(() => "x"),
+    nachStapel: async (q, e) => { nach.push(`${q.name}:${e.teile.length}${e.fehler ? `:${e.fehler}` : ""}`); } });
+  await nl.starten(quellen(["1.pdf", "2.pdf", "3.pdf"]));
+  assert.deepEqual(nach, ["1.pdf:2", "2.pdf:0:PDF beschädigt", "3.pdf:2"]);
+  gruen("nachStapel je Stapel – auch der unlesbare (fehler), der nächste kommt dran");
+}
+console.log(`\nNachtlauf (2.28.120/122): ${n} grün`);
