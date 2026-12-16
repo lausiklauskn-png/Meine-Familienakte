@@ -26,7 +26,7 @@ import { ORGANIZER_INDEX, ORGANIZER_INDEX_ALLEIN, ORGANIZER_INDEX_MAX, organizer
 import { BLOCK, blockText, dateiSchluessel, gesehenMerken, inBloecke, mbText as mbBlock, neueImOrdner, speicherReicht } from "../lib/eingang-bloecke";
 import { arbeitDienst } from "./arbeit-dienst";
 import { eingangOrdnerLeserSetzen } from "./eingang-ablage";
-import { dateiAusEingangsordner, updateLocalScheduleFamilie } from "./local-vault";
+import { dateiAusEingangsordner, dokumentVolltext, updateLocalScheduleFamilie } from "./local-vault";
 import { ordnerFehlerText } from "./nativer-ordner";
 import { DemoUebernahmeDialog, DEMO_NEU_MERKER, DEMO_UEBERNAHME_MERKER } from "./demo-uebernahme";
 import { DEMO_QUELLE_SCHLUESSEL, demoQuelleLesen } from "../lib/demo-kopie";
@@ -208,6 +208,7 @@ import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems,
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
+import type { VolltextQuelle } from "@/lib/volltext";
 import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, organizerTextAnhaengen, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
 // Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): wird erst beim Öffnen geladen.
@@ -854,6 +855,25 @@ function HealthPortalContent() {
   const samplePresent = useMemo(() => sampleDataPresent({ documents: localDocuments, records: familyRecords }), [localDocuments, familyRecords]);
   // „Aus der Akte nehmen“ (2.28.39): aussortierte Dokumente fehlen in Suche, Assistenz, Cockpit und Bibliotheksliste.
   const aktenDokumente = useMemo(() => localDocuments.filter((d) => !d.aussortiert), [localDocuments]);
+  // 2.28.122: voller Text je Dokument für die Suche – einmal je Dokument und Stand geladen (im Speicher dieser Sitzung), dann sucht die Suche
+  // in allen Seiten statt nur im Auszug des Registers. Nichts geht hinaus.
+  const [volltexte, setVolltexte] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const volltextStand = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (!vaultHandle) return;
+    const offen = aktenDokumente.filter((d) => d.volltext && volltextStand.current.get(d.id) !== d.volltext.am);
+    if (!offen.length) return;
+    let aus = false;
+    void (async () => {
+      const neu = new Map<string, string>(), stand = new Map<string, string>();
+      for (const d of offen) { if (aus) return; const v = await dokumentVolltext(vaultHandle, d).catch(() => null); stand.set(d.id, d.volltext!.am); if (v) neu.set(d.id, v.text); }
+      if (aus) return;
+      for (const [id, am] of stand) volltextStand.current.set(id, am);
+      if (neu.size) setVolltexte((m) => new Map([...m, ...neu]));
+    })();
+    return () => { aus = true; };
+  }, [vaultHandle, aktenDokumente]);
+  const suchDokumente = useMemo(() => volltexte.size ? aktenDokumente.map((d) => volltexte.has(d.id) ? { ...d, textAuszug: volltexte.get(d.id)! } : d) : aktenDokumente, [aktenDokumente, volltexte]);
   // Klaus 07.12.2026: Beispiele gibt es nur noch in der Demo. Sobald in einer echten Akte Beispiele stehen (beim Laden, nach Sicherung
   // einlesen, Festplatte, Paket), nimmt die App sie heraus – nur Beispiel-Herkunft, nie Eigenes – und sagt es mit einem Hinweis.
   useEffect(() => {
@@ -1372,7 +1392,7 @@ function HealthPortalContent() {
           daten.fristen = fristenOhneBlick(text, kiA.fristen, kiA.quelle === "Datei-Organizer" ? "organizer" : "ki", daten.titel || queued.file.name, { heute: heuteOrt(), jetzt: new Date().toISOString() }).map((f) => ({ recordType: "deadline" as const, ...f })); }
         // Stufe H auch beim Sammel-Ablegen (14.12.2026, Probe B5/E5): Original-Fotos eines Scans gehen mit, wie bei „Ablegen“ einzeln.
         const scan = (file as DocumentScanPdfFile).documentScan;
-        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
+        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
@@ -1944,7 +1964,7 @@ function HealthPortalContent() {
   // Bsp.-Akten (Klaus 11.11.): Kennungen für das rote Dreieck; in der Demo nicht nötig, dort ist alles Beispiel.
   const bspIds = useMemo<ReadonlySet<string>>(() => demoActive() || !samplePresent ? new Set() : new Set([...beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }), ...documents.map((d) => d.id)]),
     [samplePresent, localDocuments, familyRecords, familyRelations, documents]);
-  const searchResults = useMemo(() => buildSearchResults(query, documents, aktenDokumente, familyRecords, familyRelations, { beispiele: searchBeispiele }), [query, documents, aktenDokumente, familyRecords, familyRelations, searchBeispiele]);
+  const searchResults = useMemo(() => buildSearchResults(query, documents, suchDokumente, familyRecords, familyRelations, { beispiele: searchBeispiele }), [query, documents, suchDokumente, familyRecords, familyRelations, searchBeispiele]);
   const searchInterpretation = useMemo(() => interpretFamilySearchQuery(query), [query]);
 
   const loadDocuments = async () => { setLoadingDocs(false); };
@@ -2665,6 +2685,7 @@ function HealthPortalContent() {
           const { newCaseTitle, rejectedContext, resolveOpenPointEventId, fristen = [], ...documentData } = data;
           const queued = uploadQueueId ? centralIntakeQueue.find((entry) => entry.id === uploadQueueId) : null;
           documentData.notes = eingangNotizen(queued, documentData.notes);
+          if (documentData.volltext && queued) documentData.volltext = { ...documentData.volltext, quelle: queued.organizerText ? "organizer" : queued.stapelTeil ? "stapel" : "eingang" };
           if (newCaseTitle) {
             const createdCase = await createLocalFamilyRecord(vaultHandle, { recordType: "case", data: { title: newCaseTitle, caseType: "Benutzerbestätigter Vorgang" }, status: "offen", source: "Dokumenteneingang", notes: "Bewusst im Zusammenhangs-Dialog angelegt." });
             documentData.assignmentLinks = [...(documentData.assignmentLinks || []), { toType: "case", toId: createdCase.id, relationType: "gehört zu" }];
@@ -5848,7 +5869,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   onAnsehen: (id: string) => void;
   /** „Ist dasselbe“: nichts neu ablegen, den Eingang mit dem vorhandenen Dokument abschließen. */
   onDasselbe: (id: string) => void;
-  onSave: (file: File, data: { category: string; documentDate: string | null; notes: string | null; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordUnion["recordType"]; toId: string; relationType: string }>; newCaseTitle?: string; rejectedContext?: ContextLinkSuggestion; resolveOpenPointEventId?: string; titel?: string | null; textAuszug?: string | null; fristen?: IntakeFristWahl[]; steuer?: SteuerMerkmal | null }) => Promise<LocalDocument>;
+  onSave: (file: File, data: { category: string; documentDate: string | null; notes: string | null; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordUnion["recordType"]; toId: string; relationType: string }>; newCaseTitle?: string; rejectedContext?: ContextLinkSuggestion; resolveOpenPointEventId?: string; titel?: string | null; textAuszug?: string | null; volltext?: { text: string; quelle: VolltextQuelle } | null; fristen?: IntakeFristWahl[]; steuer?: SteuerMerkmal | null }) => Promise<LocalDocument>;
 }) {
   const reportActivity = useActivity();
   const initialPlan = initialFile ? buildDocumentIntakePlan({ file: initialFile, source, documents: knownDocuments, records }) : null;
@@ -6079,6 +6100,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     // Titel und kurzer Textauszug für die Suche – auch bei Gesundheit (keine Abdeckung in der App, Klaus 30.11.; Brief 2026-12-08 Punkt 17).
     try { await onSave(file, { category: category || "Sonstiges", documentDate: String(form.get("documentDate") || "") || null, notes: [userNotes, kleinNotiz, intakeNotes].filter(Boolean).join(" · ") || null, allowDuplicate, assignmentLinks, newCaseTitle: newCaseTitle.trim() || undefined, rejectedContext, resolveOpenPointEventId: resolveOpenPointEventId || undefined,
       titel: titel.trim() || null, textAuszug: textHint.slice(0, TEXTAUSZUG_MAX) || null, steuer,
+      volltext: textHint.trim() ? { text: textHint, quelle: "eingang" } : null,
       // angehakt mit Textstelle vor Augen = bestätigt (S4); Erinnerung mit Vorlauf und Postweg
       fristen: fristen.map((z) => { const b = z.befund; if (!b) return { recordType: z.recordType, title: z.title.trim(), dueAt: z.datum };
         const v = fristVorlauf(fristArtFuer(b, z.datum), z.datum, heuteOrt());
