@@ -10,7 +10,7 @@ import { Check, ChevronLeft, ChevronRight, Eye, FileText, Folder, GripVertical, 
 import { PdfLeser, type LeserSteuerung } from "./pdf-leser";
 import "./stapel-pruefen.css";
 import type { StapelAnalyse } from "./dienste";
-import { fertigeBriefe, kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilName, teilPruefen, teilText, titelSchlecht, type KleinArt, type KleinWahl, type LeseStand, type StapelSeite, type TeilVorschlag } from "./kern/index.ts";
+import { fertigeBriefe, kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngabenLesen, lesbarName, nameSaeubern, teileAusSchnitten, teilKopfzeile, teilName, teilPruefen, teilText, titelSchlecht, type KleinArt, type KleinWahl, type LeseStand, type StapelSeite, type TeilVorschlag } from "./kern/index.ts";
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
 import { ZusammenContainer, type ZfZug } from "./zusammen-container";
@@ -117,7 +117,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const [ids, setIds] = useState<string[]>(fortsetzen?.briefe || []);
   const [karten, setKarten] = useState<Record<string, Karte>>(fortsetzen?.einordnen?.karten || {});
   // je Brief: Zeilen (Textschicht der Kopie), Scan-Zeit und – für Vorschau und „Ansehen“ (Klaus 10.12.2026: „man sieht nicht, welcher Brief hinter der Karte steckt“) – seine Seiten im Stapel
-  const herkunft = useRef<Record<string, { zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; scan: number; seiten?: number[]; file?: File; analyse?: StapelAnalyse; drehung?: Record<number, number>; /** von Hand gesetzt (DO über HS3) */ hand?: { titel?: string; datum?: string }; /** gemerktes Vorschaubild (Weitermachen) */ bild?: string }>>(fortsetzen ? { ...fortsetzen.herkunft } : {});
+  const herkunft = useRef<Record<string, { zeilen: Array<Array<{ text: string; y: number; x?: number; w?: number; h?: number }> | null>; scan: number; seiten?: number[]; /** 2.28.122: alle Teile desselben Stapels (Hinweis „Seite passt evtl. zu Brief k“) */ alle?: number[][]; file?: File; analyse?: StapelAnalyse; drehung?: Record<number, number>; /** von Hand gesetzt (DO über HS3) */ hand?: { titel?: string; datum?: string }; /** gemerktes Vorschaubild (Weitermachen) */ bild?: string }>>(fortsetzen ? { ...fortsetzen.herkunft } : {});
   // Ablage (ab Werk) oder „Nur lesbare Kopien“ (nicht abgelegt, bei der App erledigt)
   const [ablage, setAblage] = useState<"akte" | "kopien">(fortsetzen?.einordnen?.ablage || "akte");
   const [ansicht, setAnsicht] = useState<string | null>(null);
@@ -419,12 +419,12 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         // Schmale Schnittstelle: fertige Teile mit ihrem Text an die App (ganz = das Original unverändert)
         const seitenJe = ganz ? [p.analyse.seiten.map((_, x) => x)] : p.teile;
         const dateien = ganz ? [p.file] : await d.stapelTeilen(p.file, p.analyse, p.teile, (nr, anz) => teilName(p.q.name, nr, anz), p.drehung);
-        const fertigeTeile: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(p.analyse, seitenJe[x] || []); const h = seitenJe[x]?.length ? hand[`${p.q.key}|${seitenJe[x][0]}`] : undefined;
-          return { datei, text: teilText(p.analyse, seitenJe[x] || []), seiten: seitenJe[x] || [], ...(pr.length ? { pruefen: pr } : {}), ...(h?.titel ? { titel: h.titel } : {}), ...(h?.datum ? { datum: h.datum } : {}) }; });
+        const fertigeTeile: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(p.analyse, seitenJe[x] || [], seitenJe); const kz = teilKopfzeile(p.analyse, seitenJe[x] || []); const h = seitenJe[x]?.length ? hand[`${p.q.key}|${seitenJe[x][0]}`] : undefined;
+          return { datei, text: teilText(p.analyse, seitenJe[x] || []), seiten: seitenJe[x] || [], ...(pr.length ? { pruefen: pr } : {}), ...(kz ? { kopfzeile: kz } : {}), ...(h?.titel ? { titel: h.titel } : {}), ...(h?.datum ? { datum: h.datum } : {}) }; });
         const ids = await an.uebergeben(p.q, fertigeTeile, !ganz);
         if (p.analyse.vorschlag.mitTrennblatt) ids.forEach((id) => sicherNeu.add(id));
         // je Brief die erkannten Zeilen seiner Seiten (für die Textschicht der lesbaren Kopie) und die Scan-Zeit
-        ids.forEach((id, j) => { const h = seitenJe[j]?.length ? hand[`${p.q.key}|${seitenJe[j][0]}`] : undefined; herkunft.current[id] = { ...(h ? { hand: h } : {}), zeilen: (seitenJe[j] || []).map((x) => p.analyse.seiten[x]?.ocr ? p.analyse.seiten[x].zeilen : null), scan: p.file.lastModified || Date.now(), seiten: seitenJe[j] || [], file: p.file, analyse: p.analyse, drehung: p.drehung }; });
+        ids.forEach((id, j) => { const h = seitenJe[j]?.length ? hand[`${p.q.key}|${seitenJe[j][0]}`] : undefined; herkunft.current[id] = { ...(h ? { hand: h } : {}), zeilen: (seitenJe[j] || []).map((x) => p.analyse.seiten[x]?.ocr ? p.analyse.seiten[x].zeilen : null), scan: p.file.lastModified || Date.now(), seiten: seitenJe[j] || [], alle: seitenJe, file: p.file, analyse: p.analyse, drehung: p.drehung }; });
         alle.push(...ids);
         void d.stapelVergessen(p.file);
       }
@@ -680,7 +680,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   /** Unsicher = bitte genauer ansehen: Schnitt nur vorgeschlagen (kein Trennblatt), Datum oder Absender fehlt, allgemeiner Bereich,
    *  oder ein Termin, bei dem die zwei Lesungen nicht übereinstimmen. */
   /** 2.28.120 (HS2): Gründe „bitte prüfen“ – eine schlecht gelesene Seite macht den ganzen Brief prüfenswert (auch ohne Wort-Markierungen). */
-  const pruefGruende = (id: string) => { const h = herkunft.current[id]; return h?.analyse && h.seiten?.length ? teilPruefen(h.analyse, h.seiten) : []; };
+  const pruefGruende = (id: string) => { const h = herkunft.current[id]; return h?.analyse && h.seiten?.length ? teilPruefen(h.analyse, h.seiten, h.alle) : []; };
   const unsicher = (it: BriefEintrag) => { const c = karten[it.id]; if (!c) return true;
     return pruefGruende(it.id).length > 0 || !sicherIds.has(it.id) || !c.datum || !c.absender.trim() || !!ein?.allgemein.includes(c.bereich) || terminRecords(it).some((t) => !t.fest && t.uneinig); };
 

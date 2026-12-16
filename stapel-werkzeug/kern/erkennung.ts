@@ -340,6 +340,71 @@ export function schnittPunkte(vorher: Merkmale | null, jetzt: Merkmale, briefAnf
   return { punkte: p, gruende: g };
 }
 
+// ---------- 2.28.122 (HS4 Punkt 3): wiederkehrende Kopfzeile ----------
+// Eine große Überschrift oben (Dokumentart: „Jährliche Mitteilung“, „Entgeltabrechnung für Januar 2026“ …), ohne Jahr/Monat/Zahlen
+// verglichen. Kommt sie im Stapel mindestens zweimal vor (gleicher Briefkopf), beginnt mit JEDEM Vorkommen ein Brief und zwischen zwei
+// Vorkommen wird NICHT geschnitten (Pensionskasse je „Jährliche Mitteilung“, Gehaltsabrechnungen je Monat). Ein Monats- bzw. Jahreswechsel
+// bestätigt den Schnitt; gleicher Zeitraum oder „Seite 2 von n“ = Folgeseite desselben Briefs.
+const MONATE = "januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|feb|mär|apr|jun|jul|aug|sep|sept|okt|nov|dez";
+const MONAT_RE = new RegExp(`\\b(${MONATE})\\.?\\b`, "i");
+const DOKART = /(mitteilung|abrechnung|bescheid|bescheinigung|nachweis|information|übersicht|uebersicht|auszug|rechnung|aufstellung|meldung|bestätigung|bestaetigung|benachrichtigung)/i;
+export type Kopfzeile = { text: string; norm: string; zeit: string | null };
+const MONATS_NR: Record<string, number> = { jan: 1, feb: 2, mär: 3, maer: 3, mar: 3, apr: 4, mai: 5, jun: 6, jul: 7, aug: 8, sep: 9, okt: 10, nov: 11, dez: 12 };
+/** Zeitraum aus der Überschrift: „2026-01“, „2026“, „01“ (Monat ohne Jahr) oder null. */
+function zeitraum(t: string): string | null {
+  const m = t.match(MONAT_RE), j = t.match(/\b(19|20)\d{2}\b/), mm = t.match(/\b(0?[1-9]|1[0-2])\s?[./]\s?((?:19|20)\d{2})\b/);
+  const monat = m ? MONATS_NR[m[1].toLowerCase().slice(0, 3).replace("mae", "maer")] || MONATS_NR[m[1].toLowerCase().slice(0, 3)] : mm ? Number(mm[1]) : 0;
+  const jahr = j ? j[0] : mm ? mm[2] : "";
+  if (monat && jahr) return `${jahr}-${String(monat).padStart(2, "0")}`;
+  if (jahr) return jahr;
+  if (monat) return String(monat).padStart(2, "0");
+  return null;
+}
+/** Überschrift ohne Jahr, Monat, Zahlen, Satzzeichen – zum Vergleich. */
+export function kopfzeileNorm(t: string): string {
+  return t.toLowerCase().normalize("NFC").replace(new RegExp(`\\b(${MONATE})\\.?\\b`, "gi"), " ").replace(/\d+/g, " ").replace(/[^a-zäöüß ]+/g, " ")
+    .replace(/\b(für|fuer|vom|zum|zur|im|in|des|der|den|monat|jahr|stand|per|ab|bis)\b/g, " ").replace(/\s+/g, " ").trim();
+}
+/** Große Überschrift oben einer Seite (Dokumentart), sonst null. Größe aus der Zeilenhöhe der Erkennung (h), sonst nur die Art. */
+export function kopfzeileVon(zeilen: Zeile[] | null): Kopfzeile | null {
+  if (!zeilen?.length) return null;
+  const hoehen = zeilen.map((z) => z.h || 0).filter((h) => h > 0).sort((a, b) => a - b);
+  const mitte = hoehen.length ? hoehen[Math.floor(hoehen.length / 2)] : 0;
+  let best: { z: Zeile; wert: number } | null = null;
+  for (const z of zeilen) {
+    const t = z.text.trim(); if (z.y > 40 || t.length < 6 || t.length > 70) continue;
+    const woerter = t.split(/\s+/).length; if (woerter > 9) continue;
+    if (!DOKART.test(t) || ANREDE.test(t) || GRUSS.test(t) || BETREFF.test(t) || PLZ_ORT.test(t) || SEITE_VON.test(t)) continue;
+    // Anlage/Beilage/Fortsetzung ist nie der Anfang eines Briefs (Fund CI 16.12.: „Anlage: Übersicht“ 6× im großen Stapel löschte alle Schnitte dazwischen)
+    if (/^(anlage|anlagen|beilage|anhang|fortsetzung)\b/i.test(t)) continue;
+    // eine Überschrift ist kein Satz: kein Punkt am Ende, keine Satzwörter (sonst wäre „Die Berechnung entnehmen Sie bitte der Übersicht.“ eine)
+    if (/[.:,;]$/.test(t) || /\b(sie|wir|ihr|ihre|ihnen|bitte|haben|hat|wird|werden|ist|sind|entnehmen|erhalten|teilen|möchten|können)\b/i.test(t)) continue;
+    if (!z.h && woerter > 6) continue;
+    const gross = mitte && z.h ? z.h / mitte : 1;
+    if (mitte && gross < 1.25) continue; // mit Zeilenhöhen: nur deutlich größere Schrift
+    const wert = gross * 10 - z.y / 10;
+    if (!best || wert > best.wert) best = { z, wert };
+  }
+  if (!best) return null;
+  const norm = kopfzeileNorm(best.z.text); if (norm.length < 5) return null;
+  return { text: best.z.text.trim(), norm, zeit: zeitraum(best.z.text) };
+}
+/** Briefköpfe zweier Seiten gleich genug (Absender)? kopfWorte = Wörter im obersten Streifen. */
+const gleicherKopf = (a: string[], b: string[]) => { if (!a.length || !b.length) return true; const x = new Set(a); return b.filter((w) => x.has(w)).length / Math.min(a.length, b.length) >= 0.4; };
+
+/** Gruppen wiederkehrender Kopfzeilen: Seiten (0-basiert) je Gruppe, nur ab zwei Vorkommen. */
+export function wiederkehrendeKopfzeilen(seiten: Seite[]): Array<{ norm: string; text: string; seiten: number[] }> {
+  const kz = seiten.map((s) => s.trennblatt || s.leer ? null : kopfzeileVon(s.zeilen));
+  const kopf = seiten.map((s) => s.zeilen ? kopfWorte(s.zeilen) : []);
+  const gruppen: Array<{ norm: string; text: string; seiten: number[] }> = [];
+  for (const [i, k] of kz.entries()) {
+    if (!k) continue;
+    const g = gruppen.find((x) => x.norm === k.norm && gleicherKopf(kopf[x.seiten[0]], kopf[i]));
+    if (g) g.seiten.push(i); else gruppen.push({ norm: k.norm, text: k.text, seiten: [i] });
+  }
+  return gruppen.filter((g) => g.seiten.length >= 2);
+}
+
 /** Schnitte für einen Stapel. Mit Trennblatt: nur dort (sicher), Trennblatt und leere Nachbarseiten fallen weg.
  *  Ohne: Vorschläge aus den Merkmalen der Texterkennung; leere Seiten gehören zur Vorseite. */
 export function schnitteVorschlagen(seiten: Seite[]): Vorschlag {
@@ -368,6 +433,33 @@ export function schnitteVorschlagen(seiten: Seite[]): Vorschlag {
     const { punkte, gruende: g } = schnittPunkte(letzte, m, anfang, vertrag);
     if (punkte >= SCHNITT_AB) { schnitte.set(i, "vorschlag"); gruende.set(i, g); anfang = m; vertrag = m.vertrag ? m : null; }
     letzte = m;
+  }
+  // 2.28.122: wiederkehrende Kopfzeile – mit jedem Vorkommen beginnt ein Brief, dazwischen kein Schnitt
+  if (!(globalThis as { __kopfzeileAus?: boolean }).__kopfzeileAus) for (const g of wiederkehrendeKopfzeilen(seiten)) {
+    const kz = g.seiten.map((i) => ({ i, k: kopfzeileVon(seiten[i].zeilen)!, m: merk[i] }));
+    const anfaenge: number[] = [];
+    for (const [j, x] of kz.entries()) {
+      const vor = j > 0 ? kz[j - 1] : null;
+      const folge = (x.m?.seiteVon && x.m.seiteVon.x > 1) || (x.m?.seiteNr !== undefined && x.m.seiteNr > 1);
+      const gleicheZeit = !!vor && !!x.k.zeit && x.k.zeit === vor.k.zeit;
+      // nur eine Seite mit Briefanfang zählt (Anrede, Anschriftfeld, Datum oben, „Seite 1 von n“) – sonst ist es eine Folge- oder Anlagenseite
+      const beginnt = !!x.m && (x.m.anrede || x.m.anschrift || x.m.datumOben || x.m.seiteVon?.x === 1);
+      if (beginnt && (anfaenge.length === 0 || (!folge && !gleicheZeit))) anfaenge.push(x.i);
+    }
+    if (anfaenge.length < 2) continue;
+    // zwischen dem ersten und dem letzten Anfang: schwache Schnitte fallen weg; ein deutlicher Briefanfang (Anrede, „Seite 1 von n“, Vertragskopf,
+    // anderer Briefkopf, eigene andere Überschrift) schneidet weiter – dort liegt ein anderer Brief dazwischen (Fund CI 16.12., großer Stapel)
+    const erster = anfaenge[0], letzter = anfaenge[anfaenge.length - 1];
+    const deutlich = (i: number) => { const u = kopfzeileVon(seiten[i].zeilen); return (!!u && u.norm !== g.norm) || (gruende.get(i) || []).some((x) => /Anrede|Seite 1|Vertragskopf|anderer Briefkopf|Kopfzeile/.test(x)); };
+    for (let i = erster + 1; i <= letzter; i++) if (!anfaenge.includes(i) && schnitte.has(i) && !deutlich(i)) { schnitte.delete(i); gruende.delete(i); }
+    for (const x of kz) if (anfaenge.includes(x.i) && x.i > 0) { schnitte.set(x.i, "vorschlag"); gruende.set(x.i, [`wiederkehrende Kopfzeile „${x.k.text}“ (${anfaenge.length}× im Stapel)`]); }
+    // nach dem letzten Vorkommen: Folgeseiten gehören dazu, bis ein deutlicher Briefanfang kommt (Anrede, „Seite 1 von n“, Vertragskopf, anderer Briefkopf)
+    for (let i = letzter + 1; i < n; i++) {
+      if (!schnitte.has(i)) continue;
+      const eigeneUeberschrift = kopfzeileVon(seiten[i].zeilen); // eigene Überschrift (z. B. „Rechnung“) = anderer Brief
+      if ((eigeneUeberschrift && eigeneUeberschrift.norm !== g.norm) || (gruende.get(i) || []).some((x) => /Anrede|Seite 1|Vertragskopf|anderer Briefkopf|Kopfzeile/.test(x))) break;
+      schnitte.delete(i); gruende.delete(i);
+    }
   }
   return { schnitte, weg, gruende, mitTrennblatt: false };
 }
