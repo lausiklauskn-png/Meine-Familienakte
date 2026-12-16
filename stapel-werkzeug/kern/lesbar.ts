@@ -87,16 +87,22 @@ export async function lesbareKopie(pdfBytes: Uint8Array, o: LesbarAngaben, seite
   for (let i = 0; i < seiten.length; i++) {
     const zeilen = seitenZeilen[i]; if (!zeilen?.length) continue;
     schrift = schrift || await dok.embedFont(pdfLib.StandardFonts.Helvetica);
-    const p = seiten[i]; const { width: W, height: H } = p.getSize();
-    for (const z of zeilen) {
-      const text = winAnsi(z.text).trim(); if (!text) continue;
-      const h = (z.h ?? 2.2) / 100 * H; const x = (z.x ?? 6) / 100 * W; const w = (z.w ?? 88) / 100 * W;
-      const breite1 = schrift.widthOfTextAtSize(text, 1) || 1;
-      const groesse = Math.max(2, Math.min(h * 0.9, w / breite1));
-      p.drawText(text, { x, y: H - (z.y / 100) * H - h * 0.8, size: groesse, font: schrift, opacity: 0 });
-    }
+    unsichtbarerText(seiten[i], zeilen, schrift);
   }
   return dok.save({ useObjectStreams: false });
+}
+
+/** Erkannten Text unsichtbar über eine Seite legen (an der Lage der Zeile, in % der Seite) – damit andere Programme sie durchsuchen
+ *  können. Gemeinsam für die lesbare Kopie und (2.28.122) neue Teil-PDFs. Nur für Seiten ohne Drehung (die Lage gilt für die ungedrehte Seite). */
+export function unsichtbarerText(p: Seite, zeilen: Zeile[], schrift: Schrift) {
+  const { width: W, height: H } = p.getSize();
+  for (const z of zeilen) {
+    const text = winAnsi(z.text).trim(); if (!text) continue;
+    const h = (z.h ?? 2.2) / 100 * H; const x = (z.x ?? 6) / 100 * W; const w = (z.w ?? 88) / 100 * W;
+    const breite1 = schrift.widthOfTextAtSize(text, 1) || 1;
+    const groesse = Math.max(2, Math.min(h * 0.9, w / breite1));
+    p.drawText(text, { x, y: H - (z.y / 100) * H - h * 0.8, size: groesse, font: schrift, opacity: 0 });
+  }
 }
 
 /** Titel, die nichts sagen (Klaus 10.12.2026): Dateiname/Zeitstempel („20261209 1449 – Brief 1 von 3“), „Brief x von y“, leer. Gute Titel bleiben. */

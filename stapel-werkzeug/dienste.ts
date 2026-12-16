@@ -162,8 +162,10 @@ export function stapelDienste(o: DiensteOptionen) {
       return f;
     };
     const quelle = new Uint8Array(await file.arrayBuffer());
-    if (jeTeil) { await stapelZerlegen(quelle, teile, await o.pdfLib(), drehung, o.programm, (b, i) => jeTeil(alsDatei(b, i), i)); return []; }
-    return (await stapelZerlegen(quelle, teile, await o.pdfLib(), drehung, o.programm)).map(alsDatei);
+    // 2.28.122: gescannte Seiten (Texterkennung) bekommen ihre erkannten Zeilen als unsichtbare Textschicht – der Teil ist durchsuchbar
+    const zeilen = (x: number) => ((globalThis as { __teilTextschichtAus?: boolean }).__teilTextschichtAus ? null : analyse.seiten[x]?.ocr ? analyse.seiten[x].zeilen : null); // Schalter nur für die Gegenprobe
+    if (jeTeil) { await stapelZerlegen(quelle, teile, await o.pdfLib(), drehung, o.programm, (b, i) => jeTeil(alsDatei(b, i), i), zeilen); return []; }
+    return (await stapelZerlegen(quelle, teile, await o.pdfLib(), drehung, o.programm, undefined, zeilen)).map(alsDatei);
   }
 
   /** Schon gelesener Text eines Teils oder ganzen Stapels; null = nicht gelesen (dann liest die App selbst). */

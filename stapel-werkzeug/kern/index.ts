@@ -9,6 +9,7 @@
  *
  * Erkennung (Trennblatt-QR, leere Seite, Briefanfang) in ./erkennung.ts, ganz ohne Importe.
  */
+import { unsichtbarerText } from "./lesbar.ts";
 import { dunkelAnteil, istTrennblattText, leerSeite, schnitteVorschlagen, seitenAbdruck, teileAusSchnitten, trennblattImBild, wegVorschlagen, type Vorschlag, type WegGrund, type Zeile } from "./erkennung.ts";
 import { textschichtTaugt, textschichtUnsicher, unsicherVerdichten } from "./unsicher.ts";
 
@@ -29,7 +30,7 @@ type PdfDok = { numPages: number; getPage: (n: number) => Promise<PdfSeite>; des
 export type PdfJs = { getDocument: (o: { data: Uint8Array }) => { promise: Promise<PdfDok> } };
 type PdfLibSeite = { getRotation: () => { angle: number }; setRotation: (d: unknown) => void };
 type PdfLibDok = { copyPages: (von: PdfLibDok, idx: number[]) => Promise<PdfLibSeite[]>; addPage: (s: PdfLibSeite) => unknown; save: () => Promise<Uint8Array>; setProducer: (s: string) => void; setCreator: (s: string) => void };
-export type PdfLib = { PDFDocument: { create: () => Promise<PdfLibDok>; load: (b: Uint8Array, o?: unknown) => Promise<PdfLibDok> }; degrees?: (d: number) => unknown };
+export type PdfLib = { PDFDocument: { create: () => Promise<PdfLibDok>; load: (b: Uint8Array, o?: unknown) => Promise<PdfLibDok> }; degrees?: (d: number) => unknown; /** 2.28.122: für die Textschicht der Teile */ StandardFonts?: { Helvetica: unknown } };
 export type Leinwand = HTMLCanvasElement;
 export type StapelWerkzeuge = {
   pdfjs: PdfJs;
@@ -189,17 +190,25 @@ export const teilText = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => 
 /** `programm` = Name der App (Hersteller der Teile, aus dem Anschluss); leer = keine Angabe. */
 /** 2.28.122 (große Dateien, Klaus: 72 Seiten in 41 Teile hingen zweimal): mit `jeTeil` wird jeder Teil sofort weitergegeben und nicht
  *  gesammelt – anlegen, schreiben, freigeben, dann der nächste (kein Schub im Speicher); die Rückgabe ist dann leer. */
-export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib, drehung: Record<number, number> = {}, programm = "", jeTeil?: (bytes: Uint8Array, i: number) => Promise<void> | void): Promise<Uint8Array[]> {
+/** 2.28.122 (HS4 Punkt 5b): `zeilen(seite)` = erkannte Zeilen einer gescannten Seite (Lage aus der Analyse) – sie kommen als unsichtbare
+ *  Textschicht in den Teil (durchsuchbar). Seiten mit eigener Textebene (null) und gedrehte Seiten bleiben ohne. Das Original bleibt unverändert. */
+export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib, drehung: Record<number, number> = {}, programm = "", jeTeil?: (bytes: Uint8Array, i: number) => Promise<void> | void, zeilen?: (seite: number) => Zeile[] | null | undefined): Promise<Uint8Array[]> {
   const P = pdfLib.PDFDocument; const quelle = await P.load(pdfBytes, { ignoreEncryption: true });
   const out: Uint8Array[] = [];
   for (const [i, seiten] of teile.entries()) {
     const ziel = await P.create(); if (programm) { ziel.setProducer(programm); ziel.setCreator(`${programm} · Stapel getrennt`); }
     const kopien = await ziel.copyPages(quelle, seiten);
-    kopien.forEach((s, j) => {
+    let schrift: unknown = null;
+    for (const [j, s] of kopien.entries()) {
       const d = ((drehung[seiten[j]] || 0) % 360 + 360) % 360;
       if (d && pdfLib.degrees) s.setRotation(pdfLib.degrees((s.getRotation().angle + d) % 360));
       ziel.addPage(s);
-    });
+      const z = zeilen?.(seiten[j]);
+      if (z?.length && !d && !(s.getRotation().angle % 360) && pdfLib.StandardFonts && (ziel as unknown as { embedFont?: unknown }).embedFont) {
+        schrift = schrift || await (ziel as unknown as { embedFont: (f: unknown) => Promise<unknown> }).embedFont(pdfLib.StandardFonts.Helvetica);
+        unsichtbarerText(s as unknown as Parameters<typeof unsichtbarerText>[0], z, schrift as Parameters<typeof unsichtbarerText>[2]);
+      }
+    }
     const bytes = await ziel.save();
     if (jeTeil) await jeTeil(bytes, i); else out.push(bytes);
   }
