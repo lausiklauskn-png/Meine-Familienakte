@@ -15,7 +15,7 @@
  *    wäre ein Timer im unsichtbaren Fenster), Ergebnis je Stapel an die App (`nachStapel`, auch unlesbar/übersprungen).
  * Ohne App-Namen: Name der Zeile und der Leistenmeldung kommen vom Aufrufer.
  */
-import { kleingedrucktAnwenden, kleingedrucktFinden, teileAusSchnitten, teilName, teilPruefen, teilText } from "./kern/index.ts";
+import { kleingedrucktAnwenden, kleingedrucktFinden, teileAusSchnitten, teilKopfzeile, teilName, teilPruefen, teilText } from "./kern/index.ts";
 import type { StapelAnalyse, StapelDienste, Wachhalten } from "./dienste";
 import type { StapelLesart, StapelQuelle, StapelTeil } from "./anschluss";
 import { kleinLesen } from "./lernen.ts";
@@ -142,7 +142,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
           const ganz = teile.length === 1 && teile[0].length === a.seiten.length;
           const liste = ganz ? [a.seiten.map((_, x) => x)] : teile;
           const dateien = ganz ? [f] : await o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz));
-          const fertige: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(a, liste[x] || []); return { datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [], ...(pr.length ? { pruefen: pr } : {}) }; });
+          const fertige: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(a, liste[x] || [], liste); const kz = teilKopfzeile(a, liste[x] || []); return { datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [], ...(pr.length ? { pruefen: pr } : {}), ...(kz ? { kopfzeile: kz } : {}) }; });
           s.teile += (await o.uebergeben(q, fertige, !ganz)).length;
           erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
           await nach(q, { teile: fertige });

@@ -322,4 +322,52 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.deepEqual(kernI.fertigeBriefe(null), []); assert.deepEqual(kernI.fertigeBriefe({}), []);
   gruen("Live-Liste: fertigeBriefe = alle bis auf den letzten; Gegenprobe ein Brief / kein Stand → keiner");
 }
+// ---------- 2.28.122 Punkt 3: wiederkehrende Kopfzeile (erfundene Seiten, Zeilenhöhe h wie aus der Texterkennung) ----------
+{
+  const ki = await import("../stapel-werkzeug/kern/index.ts");
+  const zeile = (text, y, h = 1.4) => ({ text, y, h, x: 8, w: 60 });
+  const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  // Gehaltsabrechnungen 2026: Arbeitgeber oben, große Überschrift mit Monat, Anschrift (PLZ) und Datum – ohne Anrede/Gruß;
+  // der März hat zwei Seiten (Seite 2 wiederholt die Überschrift mit demselben Monat)
+  const lohn = (m, zweite = false) => ({ zeilen: [zeile("Musterwerk Beispielstadt GmbH · Personalabteilung", 3), zeile(`Entgeltabrechnung für ${m} 2026`, 11, 2.8),
+    zeile("Frau Erika Probe", 18), zeile("Lindenweg 7", 20), zeile("12345 Beispielstadt", 22), zeile(`Abrechnungsdatum 28.${String(MONATE.indexOf(m) + 1).padStart(2, "0")}.2026`, 26),
+    ...(zweite ? [zeile("Seite 2 von 2", 95), zeile("Lohnsteuerbescheinigung Hinweise", 40)] : [zeile("Brutto 3.210,00 EUR", 40), zeile("Netto 2.180,55 EUR", 44)])] });
+  const jahr = MONATE.flatMap((m) => m === "März" ? [lohn(m), lohn(m, true)] : [lohn(m)]);
+  const teileVon = (seiten) => { const v = k.schnitteVorschlagen(seiten); return k.teileAusSchnitten(seiten.length, v.schnitte.keys(), v.weg); };
+  const t = teileVon(jahr);
+  assert.equal(jahr.length, 13); assert.equal(t.length, 12, JSON.stringify(t)); assert.deepEqual(t[2], [2, 3], "März mit beiden Seiten");
+  globalThis.__kopfzeileAus = true; const alt = teileVon(jahr); delete globalThis.__kopfzeileAus;
+  assert.notEqual(alt.length, 12, `Gegenprobe alter Stand: ${alt.length} Teile`);
+  gruen(`Jahresmappe Gehaltsabrechnungen 13 Seiten → 12 Briefe (März 2 Seiten), Monatswechsel bestätigt – Gegenprobe alter Stand: ${alt.length} ${alt.length === 1 ? "Brief" : "Briefe"}`);
+
+  // Pensionskasse: „Jährliche Mitteilung <Jahr>“, Seite 2 mit Tabelle (Datum, Versicherungsnummer, Anschrift der Kasse) – darf kein neuer Brief sein
+  const mitteilung = (j) => [
+    { zeilen: [zeile("Pensionskasse Musterland VVaG", 3), zeile(`Jährliche Mitteilung ${j}`, 10, 3), zeile("Herrn Max Probe", 18), zeile("Ahornweg 3", 20), zeile("54321 Probehausen", 22), zeile(`Stand 31.12.${j}`, 27), zeile("Sehr geehrter Herr Probe,", 34), zeile("Ihre Anwartschaft beträgt …", 40)] },
+    { zeilen: [zeile("Pensionskasse Musterland VVaG", 3), zeile(`Stichtag 31.12.${j}`, 12), zeile("Versicherungsnummer: PK-778899", 16), zeile("Pensionskasse, Postfach 10, 54300 Kassenstadt", 22), zeile("Beitrag Arbeitgeber 1.200,00", 40), zeile("Mit freundlichen Grüßen", 80)] }];
+  const kasse = [2022, 2023, 2024].flatMap(mitteilung);
+  const tk = teileVon(kasse);
+  assert.equal(tk.length, 3, JSON.stringify(tk));
+  globalThis.__kopfzeileAus = true; const altK = teileVon(kasse); delete globalThis.__kopfzeileAus;
+  assert.ok(altK.length > 3, `Gegenprobe: ${altK.length}`);
+  // Gegenprobe: nach der letzten Mitteilung folgt eine Rechnung ohne Anrede – bleibt ein eigener Brief
+  const rechnung = { zeilen: [zeile("Malerbetrieb Pinsel", 3), zeile("Rechnung Nr. 2025-117", 11, 2.6), zeile("Herrn Max Probe", 18), zeile("54321 Probehausen", 22), zeile("Datum 12.01.2025", 26), zeile("Betrag 480,00 EUR", 40)] };
+  assert.equal(teileVon([...kasse, rechnung]).length, 4, "Rechnung nach der letzten Mitteilung bleibt eigener Brief");
+  gruen(`Pensionskasse 3 × „Jährliche Mitteilung“ (je 2 Seiten) → 3 Briefe – Gegenprobe alter Stand: ${altK.length} Briefe (Seite 2 als neuer Brief)`);
+
+  // Gegenproben: Einzelbrief mit Überschrift bleibt ganz; normale Briefe desselben Absenders bleiben getrennt
+  const einzel = [1, 2, 3].map((x) => ({ zeilen: [zeile("Stadtwerke Beispielstadt", 3), zeile("Jahresabrechnung 2025", 11, 2.8), ...(x === 1 ? [zeile("12345 Beispielstadt", 22), zeile("Sehr geehrte Frau Probe,", 34)] : [zeile(`Seite ${x} von 3`, 95)]), zeile("Verbrauch 2.300 kWh", 50)] }));
+  assert.equal(teileVon(einzel).length, 1, "Einzelbrief mit wiederholter Überschrift bleibt ganz");
+  const B = briefe(); const z2 = (s) => ({ zeilen: s.map(({ text, y }) => ({ text, y })) });
+  assert.deepEqual([...k.schnitteVorschlagen([z2(B[0].seiten[0]), z2(B[9].seiten[0])]).schnitte.keys()], [1], "zwei Briefe desselben Absenders bleiben getrennt");
+  gruen("Gegenproben: Jahresabrechnung (3 Seiten, Überschrift auf jeder Seite, „Seite x von 3“) bleibt EIN Brief; zwei normale Briefe desselben Absenders bleiben getrennt");
+
+  // Hinweis „Seite passt evtl. zu Brief k“ (vertauschte Seite): die zweite Seite der Mitteilung 2023 liegt im Brief 2022
+  const a = { seiten: [mitteilung(2022)[0], { zeilen: [zeile("Pensionskasse Musterland VVaG", 3), zeile("Jährliche Mitteilung 2023", 10, 3), zeile("Seite 2 von 2", 95), zeile("Fortsetzung", 40)] }, ...mitteilung(2023)] };
+  const teile = [[0, 1], [2, 3]];
+  assert.deepEqual(ki.teilPruefen(a, teile[0], teile), ["Seite 2 passt evtl. zu Brief 2"]);
+  assert.deepEqual(ki.teilPruefen(a, teile[1], teile), []);
+  assert.deepEqual(ki.teilPruefen(a, teile[0]), [], "ohne die übrigen Teile kein Hinweis");
+  assert.equal(ki.teilKopfzeile(a, teile[1]), "Jährliche Mitteilung 2023");
+  gruen("Hinweis: vertauschte Seite „Seite 2 passt evtl. zu Brief 2“ (nur Hinweis, nichts verschoben); StapelTeil.kopfzeile = „Jährliche Mitteilung 2023“");
+}
 console.log(`\nStapel trennen: ${n} grün`);
