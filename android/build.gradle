@@ -4,8 +4,10 @@ buildscript {
     
     repositories {
         google()
+        // 16.12.2026: Maven Central (und repo1, dasselbe Netz) drosselte die CI dauerhaft mit 429 – zuerst Googles Spiegel von Maven Central,
+        // dann Maven Central selbst, dann repo1. Gleiche Dateien, Prüfsummen prüft Gradle wie immer.
+        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
         mavenCentral()
-        // Maven Central meldet zeitweise 404 oder 429 für vorhandene Dateien (20./21.11.2026 mehrfach in der CI): zweiter Spiegel derselben Dateien.
         maven { url "https://repo1.maven.org/maven2/" }
     }
     dependencies {
@@ -22,8 +24,10 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
+        // 16.12.2026: Maven Central (und repo1, dasselbe Netz) drosselte die CI dauerhaft mit 429 – zuerst Googles Spiegel von Maven Central,
+        // dann Maven Central selbst, dann repo1. Gleiche Dateien, Prüfsummen prüft Gradle wie immer.
+        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
         mavenCentral()
-        // Maven Central meldet zeitweise 404 oder 429 für vorhandene Dateien (20./21.11.2026 mehrfach in der CI): zweiter Spiegel derselben Dateien.
         maven { url "https://repo1.maven.org/maven2/" }
     }
 }
