@@ -21,9 +21,17 @@ const text = (s: unknown, max: number) => typeof s === "string" ? s.replace(/\s+
 const zahl = (z: unknown) => typeof z === "number" && Number.isFinite(z) && z >= 0 ? Math.floor(z) : undefined;
 
 /** Meldet einen Vorgang oder seinen neuen Stand. Dieselbe Kennung = dieselbe Zeile (nie zwei für einen Vorgang). */
+/** 2.28.124 (Regel „Fortschritt“, nie zwei Anzeigen für denselben Vorgang): ein Vorgang, der Teil eines größeren ist, schweigt, solange
+ *  der größere seine eigene Zeile zeigt (z. B. „Eingang lesen“ während „Aus dem Organizer übernehmen“). Zähler je Kennung. */
+const stumm = new Map<string, number>();
+export function vorgangStumm(id: string, an: boolean) {
+  const n = (stumm.get(id) || 0) + (an ? 1 : -1);
+  if (n > 0) stumm.set(id, n); else stumm.delete(id);
+  if (an) vorgangEnde(id);
+}
 export function vorgangMelden(m: VorgangMeldung) {
   const id = text(m.id, 80);
-  if (!id) return;
+  if (!id || stumm.has(id)) return;
   if (m.ende) { vorgangEnde(id); return; }
   const alt = liste.find((v) => v.id === id);
   const name = text(m.name, 60) || alt?.name || "";

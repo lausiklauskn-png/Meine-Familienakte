@@ -33,3 +33,21 @@ assert.ok(treffer("Termine", "Frist: Termin beim Amt") && treffer("Kontoauszüge
 assert.ok(treffer("Fahrzeugschein oder Zulassung", "Zulassungsbescheinigung.pdf"), "„oder“ verbindet Teilfragen.");
 console.log("🟢 Suche: Synonyme, Monate, deutsche Daten, UND-Verknüpfung, „oder“ und kurze Wörter geprüft");
 console.log("🟢 Suchschutz: lokale Auswertung ohne zweite Datenbank, externe KI oder Veränderung des Suchsatzes");
+{ // 2.28.124 (Klaus gesprochen: „zeig mir alle Unterlagen von der Deutschen Post“ → 2 statt 6). Erfundene Firma.
+  const docs = [
+    ...Array.from({ length: 4 }, (_, i) => `Arbeitsverhältnis · Muster Bahn AG · 0${i + 1}.02.1997 Absender: Muster Bahn AG Bereich Arbeit`),
+    "Versicherungsnachweis Muster Bahn Besoldungszentrum", "Lohnsteuerbescheinigung der Muster Bahn AG 1998",
+    "Rechnung Stadtwerke Beispielstadt", "Mietvertrag Lindenweg"];
+  const zaehle = (lib, satz) => { const q = lib.interpretFamilySearchQuery(satz); return docs.map((t) => lib.scoreFamilySearchText(t, q)); };
+  const neu = zaehle({ interpretFamilySearchQuery, scoreFamilySearchText }, "zeig mir alle Unterlagen von der Muster Bahn");
+  assert.equal(neu.filter((p) => p > 0).length, 6, JSON.stringify(neu));
+  assert.ok(Math.min(...neu.slice(0, 4)) > Math.max(neu[4], neu[5]), "Absender-Feld zuerst");
+  const p = interpretFamilySearchQuery("zeig mir alle Briefe von der Deutschen Post");
+  assert.ok(scoreFamilySearchText("Arbeitsvertrag Absender: Deutsche Post AG", p) > 0, "Beugung: Deutschen ↔ Deutsche, „Briefe“ nicht Pflicht");
+  globalThis.__sucheSatzAlt = true;
+  const alt = await import("../lib/family-search.ts?alt");
+  const vorher = zaehle(alt, "zeig mir alle Unterlagen von der Muster Bahn").filter((x) => x > 0).length;
+  delete globalThis.__sucheSatzAlt;
+  assert.ok(vorher < 6, String(vorher));
+  console.log(`🟢 Satzsuche: „zeig mir alle Unterlagen von der Muster Bahn“ → 6 von 6, Absender-Feld zuerst; „Deutschen“ trifft „Deutsche“; Gegenprobe alter Stand: ${vorher}`);
+}

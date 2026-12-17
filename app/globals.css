@@ -4785,3 +4785,19 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 .auswahl-leiste .auswahl-stufen { display: inline-flex; gap: var(--knopf-luecke, 6px); flex-wrap: nowrap; }
 .auswahl-leiste .auswahl-stufe { min-width: var(--knopf-hoehe, 32px); padding-inline: 8px; white-space: nowrap; }
 .auswahl-leiste .auswahl-stufe.aktiv { background: var(--teal, #0f766e); color: #fff; border-color: var(--teal, #0f766e); }
+
+/* Feste Regel „Knopf antwortet sofort“ (Klaus 17.12.2026 über HS5; Baustein app/knopf-antwort.ts): Eindrücken beim Tippen (unter 100 ms;
+   `scale` statt `transform`, damit vorhandene Verschiebungen bleiben) und laufende Punkte am Knopf, solange er arbeitet (`data-arbeitet`,
+   gesetzt, wenn der angetippte Knopf sich sperrt bzw. aria-busy trägt). Punkte in der Schriftfarbe des Knopfs, 4 px, ändern keine Höhe. */
+/* Eindrücken: 1 px nach unten und etwas dunkler – `translate`/`filter` ändern weder Größe noch einen vorhandenen `transform` (`scale` hätte die
+   Verschiebung des ✦-Knopfs mitgestaucht, CI-Fund ki-fenster-fliegend; Knöpfe maßen beim Messen 27 statt 28 px, CI-Fund lernbericht). */
+:is(button, a.icon-button, [role="button"]):not(:disabled):not([aria-disabled="true"]):is(:active, .knopf-gedrueckt) { translate: 0 1px; filter: brightness(.92); }
+:is(button, a.icon-button, [role="button"])[data-arbeitet] { position: relative; cursor: progress; }
+/* ⟳ Aktualisieren hat sein Zeichen schon (dreht sich) – keine zweite Anzeige (Regel „Fortschritt“) */
+:is(button, a.icon-button, [role="button"])[data-arbeitet]:not(.aktualisieren-knopf)::after {
+  content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
+  background: currentColor; box-shadow: -6px 0 0 currentColor, 6px 0 0 currentColor; opacity: 1; pointer-events: none;
+  animation: knopf-arbeitet .9s infinite ease-in-out;
+}
+@keyframes knopf-arbeitet { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { :is(button, a.icon-button, [role="button"])[data-arbeitet]::after { animation-duration: 2.4s; } }

@@ -25,6 +25,8 @@ export type FamilySearchInterpretation = {
   alternatives: FamilySearchInterpretation[];
   intents: FamilySearchIntent[];
   labels: string[];
+  /** 2.28.124: „… von X“ – Wörter des Absenders X (Treffer mit „Absender: X“ zuerst). */
+  von?: string[];
 };
 
 const stopWords = new Set([
@@ -36,7 +38,12 @@ const stopWords = new Set([
   "am", "an", "um", "auf", "bei", "bis", "ab", "nach", "seit", "uber", "ueber", "hat", "habe", "haben", "hatte", "war", "wir", "uns",
   "mal", "noch", "schon", "denn", "nachste", "naechste", "nachsten", "naechsten", "nachster", "naechster", "neueste", "neuesten",
   "aktuelle", "aktuellen", "dein", "deine", "wieder", "wird", "werden",
+  // 2.28.124 (Klaus gesprochen: „zeig mir alle Unterlagen von der Deutschen Post“ → 2 statt 6): Befehlswörter des Satzes
+  ...(!(globalThis as { __sucheSatzAlt?: boolean }).__sucheSatzAlt ? ["zeig", "zeigt", "zeigst", "gib", "hol", "hole", "liste", "list", "auf", "sachen", "allen", "alles", "ganze", "ganzen"] : []),
 ]);
+/** 2.28.124: allgemeine Wörter für Schriftstücke sind im Satz nur Beiwerk – helfen beim Einordnen, sind aber nie Pflicht. */
+const DOKUMENT_WOERTER = new Set(["unterlagen", "unterlage", "dokumente", "dokument", "briefe", "brief", "schreiben", "dateien", "datei", "papiere", "belege", "beleg"]);
+const satzAlt = () => !!(globalThis as { __sucheSatzAlt?: boolean }).__sucheSatzAlt;
 
 /** Kleine Liste gleichbedeutender Wörter (Alltagswort → Formen, die in Akte und Dateinamen stehen).
  *  Eine Form mit Leerzeichen verlangt alle ihre Wörter (Arzttermin ↔ „Arzt“ und „Termin“). */
@@ -154,7 +161,9 @@ function readQueryDate(raw: string, now = new Date()): { date: FamilySearchDate 
 /** Einfache Grundform: „Termine“ → „termin“, „Kontoauszüge“ → „kontoauszug“. */
 function stem(word: string) {
   if (word.length < 6) return null;
-  const suffix = ["en", "er", "e"].find((ending) => word.endsWith(ending) && word.length - ending.length >= 5);
+  // 2.28.124: Beugung auch mit -es/-n/-s (Firmen: „der Deutschen Post“ → deutsch, „des Musterhofs“ → musterhof)
+  const endungen = satzAlt() ? ["en", "er", "e"] : ["en", "es", "er", "e", "n", "s"];
+  const suffix = endungen.find((ending) => word.endsWith(ending) && word.length - ending.length >= 5);
   return suffix ? word.slice(0, -suffix.length) : null;
 }
 
@@ -167,12 +176,15 @@ function interpretSingle(value: string, intents: FamilySearchIntent[], now?: Dat
   const groups = meaningful.map((word): FamilySearchGroup => {
     const base = stem(word);
     const alternatives = [...new Set([word, ...(base ? [base] : []), ...(synonyms[word] || []), ...(base ? synonyms[base] || [] : [])].map(normalizeFamilySearch).filter(Boolean))];
-    return { word, alternatives, optional: intentWords.has(word) };
+    return { word, alternatives, optional: intentWords.has(word) || (!satzAlt() && DOKUMENT_WOERTER.has(word)) };
   });
   // Bereichswörter („Erinnerung“, „Dokumente“) helfen nur beim Einordnen; Pflicht werden sie, wenn sonst nichts gesucht wird.
   if (!groups.some((group) => !group.optional) && !date) groups.forEach((group) => { group.optional = false; });
   const terms = [...new Set(groups.flatMap((group) => group.alternatives))];
-  return { original: value, normalized, terms, groups, date, alternatives: [], intents, labels: intents.map((intent) => intent.label) };
+  // „… von (der/dem) X“ → X ist der Absender
+  const vonTeil = satzAlt() ? null : normalizeFamilySearch(value).match(/\bvon\s+(?:der|dem|den|die|das)?\s*(.+)$/);
+  const von = vonTeil ? groups.filter((g) => !g.optional && vonTeil[1].split(/\s+/).includes(g.word)).map((g) => stem(g.word) || g.word) : [];
+  return { original: value, normalized, terms, groups, date, alternatives: [], intents, labels: intents.map((intent) => intent.label), ...(von.length ? { von } : {}) };
 }
 
 export function interpretFamilySearchQuery(value: string, now?: Date): FamilySearchInterpretation {
@@ -265,6 +277,8 @@ export function scoreFamilySearchText(text: string, interpretation: FamilySearch
   }
   if (!required) return 0;
   if (interpretation.normalized.length > 2 && normalizedText.includes(interpretation.normalized)) score += 6;
+  // 2.28.124: „von X“ – steht X im Absender-Feld („Absender: X …“), kommt der Treffer zuerst
+  if (interpretation.von?.length) { const i = normalizedText.indexOf("absender "); if (i >= 0 && interpretation.von.every((w) => normalizedText.slice(i, i + 90).includes(w))) score += 8; }
   return score;
 }
 

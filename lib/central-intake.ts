@@ -388,7 +388,20 @@ export function erkenneFristen(value: string): ErkannteFrist[] {
 }
 
 /** Dokumentdatum aus dem gelesenen Text: „Datum“, „Kaufdatum“, „Rechnungsdatum“, „vom“ zuerst, sonst das erste Datum, das keine Frist ist. */
+/** 2.28.124 (Klaus' Versicherungsnachweis, Formular von 1997): „Ausgestellt am“ / „Ausstellungsdatum“ / „Erstellt am“ / „Datum der Ausstellung“
+ *  mit Datum dahinter – auch in Kästchen „24 | 02 | 97“, mit Leerzeichen „24 02 97“ und mit 19xx- oder zweistelligem Jahr (wie datumNormal:
+ *  bis heute + 1 → 20xx, sonst 19xx). Gegenprobe-Schalter `__ausgestelltAlt`. */
+const AUSGESTELLT = /(?:ausgestellt\s+am|ausstellungsdatum|erstellt\s+am|datum\s+der\s+ausstellung)\s*:?\s*(\d{1,2})\s*[.|/\s-]\s*(\d{1,2})\s*[.|/\s-]\s*(\d{4}|\d{2})(?!\d)/i;
+export function ausgestelltDatum(text: string, heute: Date = new Date()): string | null {
+  if ((globalThis as { __ausgestelltAlt?: boolean }).__ausgestelltAlt) return null;
+  const m = text.replace(/\s+/g, " ").match(AUSGESTELLT); if (!m) return null;
+  const d = Number(m[1]), mo = Number(m[2]);
+  const j = m[3].length === 4 ? Number(m[3]) : (Number(m[3]) <= (heute.getFullYear() % 100) + 1 ? 2000 : 1900) + Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(j, mo, 0)).getUTCDate() || j < 1900 || j > heute.getFullYear() + 1) return null;
+  return `${j}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
 export function erkenneDokumentDatum(value: string): string | null {
+  const ausgestellt = ausgestelltDatum(value); if (ausgestellt) return ausgestellt;
   const text = value.replace(/\s+/g, " ");
   const benannt = text.match(new RegExp(String.raw`(?:kaufdatum|rechnungsdatum|belegdatum|ausstellungsdatum|datum|vom)\s*:?\s*` + DATUM, "i"));
   if (benannt) return isoAus(benannt, 1);

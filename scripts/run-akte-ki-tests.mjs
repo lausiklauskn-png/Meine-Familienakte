@@ -9,8 +9,16 @@ assert.ok(voll && /Tagesgrenze/.test(voll) && /5,01 € von 5,00 €/.test(voll)
 gruen(`Tagesgrenze erreicht → keine Anfrage, Grund: „${voll.slice(0, 70)}…“`);
 assert.equal(tagesgrenzeErreicht({ tag: "2026-12-17", eur: 4.99, auftraege: 39 }, g), null);
 gruen("Gegenprobe: unter der Grenze (4,99 € von 5 €) wird gefragt");
-assert.equal(DIREKT_MAX_TOKENS, 8000);
-gruen("Antwortlänge 8000 Token (Teil mit bis zu 50 Dateien)");
+assert.equal(DIREKT_MAX_TOKENS, 64000);
+gruen("Antwortlänge 64 000 Token (2.28.124; alle drei wählbaren Modelle tragen 128K, gestreamt)");
+{ const { direktMaxTokens, DIREKT_MIN_TOKENS } = await import("../app/claude-direkt.ts");
+  const frisch = { tag: "2026-12-17", eur: 0, auftraege: 0 };
+  assert.equal(direktMaxTokens("claude-opus-5-5", frisch, g), 64000);
+  assert.equal(direktMaxTokens("claude-haiku-5-5", frisch, g), 64000);
+  assert.equal(direktMaxTokens("claude-opus-5-5", { ...frisch, eur: 4.9 }, g), 5000); // 0,10 € Rest / 20 $ je Mio. = 5000
+  assert.equal(direktMaxTokens("claude-opus-5-5", { ...frisch, eur: 4.99 }, g), DIREKT_MIN_TOKENS);
+  assert.equal(direktMaxTokens("unbekannt", frisch, g), 64000);
+  gruen("Tagesgrenze deckelt die Antwortlänge: 5 € frei → 64 000; 0,10 € frei (Opus 20 $/Mio.) → 5000; fast nichts frei → 4000 Mindestmaß"); }
 // 2.28.123 (HS4 3c): Organizer-Text vor dem Senden gegen das Profil der Akte – erfunden
 const profil = { personen: ["Tore Sandmoor", "Lerchenstieg 14"], stellen: ["Stadtwerke Beispielstadt"] };
 const l1 = leckVorDemSenden("Ordne ein: Lohnabrechnung für TORE SANDMOOR, Lerchenstieg 14", profil);
@@ -50,4 +58,20 @@ const nachLaden = leckVorDemSenden("Lohnabrechnung für TORE SANDMOOR", akteProf
 globalThis.__profilLeerAlt = true; akteProfilMerken(profilWennGeladen(false, leerProfil)); const altStart = leckVorDemSenden("Lohnabrechnung für TORE SANDMOOR", akteProfil()); delete globalThis.__profilLeerAlt;
 assert.ok(vorLaden.leck && vorLaden.grund === PROFIL_FEHLT_GRUND && nachLaden.leck && !altStart.leck, JSON.stringify({ vorLaden, nachLaden, altStart }));
 gruen("Akte noch nicht geladen → Profil null → „nicht geprüft“, nichts gesendet; nach dem Laden greift das Profil; Gegenprobe Stand 65279e1: leeres Profil beim Start = „kein Leck“, der Name ginge hinaus");
+// 2.28.124 (HS5): abgeschnitten / abgelehnt / leer → lesbarer Fehler statt stiller Rückgabe; Gegenprobe alter Stand
+{
+  const { direktAntwortText, DIREKT_ABGESCHNITTEN, DIREKT_ABGELEHNT, DIREKT_LEER } = await import("../app/claude-direkt.ts");
+  const halb = { content: [{ type: "text", text: '{"plan":[{"id":"D01"' }], stop_reason: "max_tokens" };
+  assert.throws(() => direktAntwortText(halb), (e) => e.message === DIREKT_ABGESCHNITTEN && /64\.000 Token/.test(e.message));
+  assert.throws(() => direktAntwortText(halb, 5000), (e) => /5\.000 Token, gedeckelt durch den Rest der Tagesgrenze/.test(e.message));
+  assert.throws(() => direktAntwortText({ content: [], stop_reason: "refusal" }), (e) => e.message === DIREKT_ABGELEHNT);
+  assert.throws(() => direktAntwortText({ content: [{ type: "text", text: "  " }], stop_reason: "end_turn" }), (e) => e.message === DIREKT_LEER);
+  assert.throws(() => direktAntwortText(undefined), (e) => e.message === DIREKT_LEER);
+  assert.equal(direktAntwortText({ content: [{ type: "text", text: "ok" }, { type: "tool_use" }], stop_reason: "end_turn" }), "ok");
+  gruen("Antwort abgeschnitten (max_tokens), abgelehnt oder leer → Fehler mit lesbarem Grund; vollständige Antwort geht durch");
+  globalThis.__direktAntwortAlt = true;
+  const alt = [direktAntwortText(halb), direktAntwortText({ content: [], stop_reason: "end_turn" })]; delete globalThis.__direktAntwortAlt;
+  assert.deepEqual(alt, ['{"plan":[{"id":"D01"', ""]);
+  gruen("Gegenprobe alter Stand (__direktAntwortAlt): halbe bzw. leere Antwort käme still zurück");
+}
 console.log(`\nDirekt mit Claude (Akte): ${n} grün`);

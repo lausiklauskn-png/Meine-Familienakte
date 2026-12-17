@@ -14,6 +14,9 @@ import { STEUER_KATEGORIEN, SITUATION_START, eur, kategorieTipp, kategorieVon, m
 import type { LocalDocument } from "./local-vault";
 
 const SITUATION_SCHLUESSEL = "familienakte-steuer-situation-v1";
+/** 2.28.124 (Klaus las „2 von 5 erwarteten Belegen“ als Zahl der Belege, obwohl alle Kacheln 0 zeigten): gezählt werden Punkte. */
+const STAND_HILFE = "Was zählt hier?\n• Jede Kachel unten steht für Belege, die in deiner Lage erwartet werden – jeder erwartete Beleg ist ein Punkt.\n• Erledigt ist ein Punkt, sobald ein passender Beleg in der Mappe liegt.\n• Was „kommt über ELSTER“ (z. B. Lohnsteuerbescheinigung, Krankenversicherung), zählt als erledigt – dafür musst du nichts tun.\n• Darum können Punkte erledigt sein, obwohl die Kacheln 0 Belege zeigen.";
+
 export function situationHolen(): SteuerSituation { try { return situationLesen(JSON.parse(workspaceStorage.getItem(SITUATION_SCHLUESSEL) || "null")); } catch { return SITUATION_START; } }
 function situationMerken(s: SteuerSituation) { try { workspaceStorage.setItem(SITUATION_SCHLUESSEL, JSON.stringify(s)); } catch { /* gilt bis zum Neuladen */ } }
 
@@ -148,7 +151,7 @@ export function SteuermappeSeite({ dokumente, personen, speichern, onOpenDocumen
       </div>}
     </section>
 
-    <section className="card sm-stand" data-steuer-stand={mappe.prozent}><strong className="sm-flach">Stand {mappe.prozent} %</strong><span className="sm-balken" aria-hidden="true"><i style={{ width: `${mappe.prozent}%` }}/></span><small className="sm-flach">{mappe.da} von {mappe.soll} erwarteten Belegen</small></section>
+    <section className="card sm-stand" data-steuer-stand={mappe.prozent}><strong className="sm-flach">Stand {mappe.prozent} %</strong><span className="sm-balken" aria-hidden="true"><i style={{ width: `${mappe.prozent}%` }}/></span><small className="sm-flach" data-steuer-punkte>{mappe.da} von {mappe.soll} Punkten erledigt</small><InfoPopover label="Stand erklären" text={STAND_HILFE}/></section>
 
     <h2 className="sm-eb">Kategorien</h2>
     <div className="sm-kacheln" data-steuer-kacheln>

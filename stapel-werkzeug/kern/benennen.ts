@@ -36,16 +36,29 @@ export const datumAnzeige = (iso: string) => { const m = iso.match(/^(\d{4})-(\d
 const DATUM_IM_TEXT = /(?<![\d.])(\d{1,2}\s?[./-]\s?\d{1,2}\s?[./-]\s?(?:\d{4}|\d{2})|\d{1,2}\.?\s+(?:Januar|Februar|März|Maerz|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s+\d{4})(?![\d])/gi;
 /** Wörter direkt vor einem Datum, die es zur Frist machen (nie Briefdatum). */
 const FRIST_VOR = /(?:\bzum|\bbis(?:\s+zum|\s+spätestens)?|\bspätestens(?:\s+(?:am|bis))?|\bfällig(?:\s+am)?|\bfrist(?:\s+bis)?|\bendet(?:\s+am)?|\bablauf|\bwirksam\s+(?:zum|ab)|\bkündigung\s+zum|\bab\s+dem|\bab|\bvom|\bgültig\s+(?:bis|ab))\s*:?\s*$/i;
-const BRIEF_KONTEXT = /\b(datum|bestätigt|ausgestellt(?:\s+am)?|ausstellungsdatum|rechnungsdatum|bescheiddatum|druckdatum|erstellt(?:\s+am)?)\b\s*:?/i;
+const BRIEF_KONTEXT = /\b(datum(?:\s+der\s+ausstellung)?|bestätigt|ausgestellt(?:\s+am)?|ausstellungsdatum|rechnungsdatum|bescheiddatum|druckdatum|erstellt(?:\s+am)?)\b\s*:?/i;
+/** 2.28.124 (Klaus' Versicherungsnachweis, Formular): Datum in Kästchen „24 | 02 | 97“ bzw. von der Texterkennung als „24 02 97“ gelesen.
+ *  Kästchen mit „|“ gelten immer als Datum; nur mit Leerzeichen getrennt nur in der Zeile eines Datumsworts oder direkt darunter. */
+const KAESTCHEN_STRICH = /(?<![\d|])(\d{1,2})\s*\|\s*(\d{1,2})\s*\|\s*(\d{4}|\d{2})(?![\d|])/g;
+const KAESTCHEN_LEER = /(?<![\d.])(\d{2})\s+(\d{2})\s+(\d{4}|\d{2})(?![\d.])/g;
+const kaestchenAlt = () => !!(globalThis as { __kaestchenDatumAlt?: boolean }).__kaestchenDatumAlt; // nur Gegenprobe: alter Stand
 const ORT_DEN = /(?:^|\s)[A-ZÄÖÜ][\wäöüß.-]{2,}(?:\s+[A-ZÄÖÜ(][\wäöüß.)-]+)?,\s*(?:den\s+)?$/;
 
 type Fund = { datum: string; zeile: number; vor: string; roh: string };
 function datumFunde(zeilen: string[], heute: Date): Fund[] {
   const aus: Fund[] = [];
-  zeilen.forEach((z, i) => {
+  zeilen.forEach((z0, i) => {
+    let z = z0;
+    if (!kaestchenAlt()) {
+      z = z.replace(KAESTCHEN_STRICH, "$1.$2.$3");
+      if (BRIEF_KONTEXT.test(z) || (i > 0 && BRIEF_KONTEXT.test(zeilen[i - 1]))) z = z.replace(KAESTCHEN_LEER, "$1.$2.$3");
+    }
     for (const m of z.matchAll(DATUM_IM_TEXT)) {
       const iso = datumNormal(m[1].replace(/\s+/g, " ").replace(/\s?([./-])\s?/g, "$1"), heute); if (!iso) continue;
-      aus.push({ datum: iso, zeile: i, vor: z.slice(Math.max(0, (m.index || 0) - 40), m.index || 0), roh: m[1] });
+      // Steht das Datum allein in seiner Zeile (Formular: Wort darüber, Datum darunter), gilt die Zeile darüber als Kontext
+      const vorHier = z.slice(Math.max(0, (m.index || 0) - 40), m.index || 0);
+      const vor = !vorHier.trim() && i > 0 && !kaestchenAlt() ? zeilen[i - 1].slice(-40) + " " : vorHier;
+      aus.push({ datum: iso, zeile: i, vor, roh: m[1] });
     }
   });
   return aus;
@@ -132,8 +145,19 @@ function taugtAlsAbsender(z: string): boolean {
 }
 
 /** Absender aus dem Text: erste Zeile des Absenderblocks (oben auf Seite 1), nie Bank-/Telefon-/Fußzeilen, nie der eigene Name. */
+/** 2.28.124 („Muster Werbe-⏎gesellschaft mbH“ wurde zu „gesellschaft mbH“): am Trennstrich umbrochene Zeilen zusammenziehen,
+ *  wenn die nächste Zeile klein beginnt („Werbe-“ + „gesellschaft“ → „Werbegesellschaft“). Gegenprobe `__trennstrichAlt`. */
+function trennZusammen(z: string[]): string[] {
+  if ((globalThis as { __trennstrichAlt?: boolean }).__trennstrichAlt) return z;
+  const aus: string[] = [];
+  for (let i = 0; i < z.length; i++) {
+    const n = z[i + 1];
+    if (/\p{L}-$/u.test(z[i]) && n && /^\p{Ll}/u.test(n)) { aus.push(z[i].slice(0, -1) + n); i++; } else aus.push(z[i]);
+  }
+  return aus;
+}
 export function absenderFinden(text: string, o: { eigene?: string[] } = {}): string {
-  const s = seitenVon(text)[0] || []; if (!s.length) return "";
+  const s = trennZusammen(seitenVon(text)[0] || []); if (!s.length) return "";
   const eigene = [...(o.eigene || []), ...empfaengerNamen(text)];
   const fussAb = Math.max(8, s.length - 5); // die letzten Zeilen der Seite: Fußzeile
   let best = "", bestP = -1;

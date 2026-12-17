@@ -12,6 +12,7 @@ import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 import { doppelteTermine } from "../lib/kalender-doppelte";
 import { erkanntStand } from "../lib/fristen-sicher";
 import { einlesenAusfuehren, einlesenVorbereiten, einleseText, exklusiv, type EinleseVorschau } from "./kalender-einlesen";
+import { einleseGeaendert } from "../lib/kalender-einlesen";
 import { X } from "lucide-react";
 import { readLocalVaultData, updateLocalScheduleKalender } from "./local-vault";
 import { Ablaufbild, zurStelle } from "./ablaufbild";
@@ -226,7 +227,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
         await exklusiv(async () => {
           const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
           if (v.zaehlung.konflikte) { offeneFragen = v; aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? " wurde" : "e wurden"} hier und im Kalender geändert.`, knopf: { text: "Jetzt entscheiden", ereignis: KALENDER_FRAGEN } }); return; }
-          if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren + v.zaehlung.doppelt + v.zaehlung.ergaenzen) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
+          if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren + v.zaehlung.doppelt + v.zaehlung.ergaenzen) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); if (einleseGeaendert(z)) aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
           else if (v.fehler.length) aktuell.current.melden({ kind: "error", text: `Kalender holen: ${v.fehler[0]}` });
         });
       } catch (g) { aktuell.current.melden(kalenderFehler(g)); }

@@ -51,6 +51,12 @@ export type StapelWerkzeuge = {
   signal?: AbortSignal;
   /** Fortsetzen: schon gelesene Seiten (Index 0-basiert), z. B. aus dem Gerätespeicher. */
   vorher?: Array<StapelSeite | undefined>;
+  /** 2.28.124 (große Scans): `vorher` erst laden, wenn die Seitenzahl feststeht – dann öffnet nur EIN getDocument die Datei
+   *  (vorher: einmal zum Zählen, einmal zum Lesen). Gilt nur, wenn `vorher` fehlt. */
+  vorherLaden?: (seiten: number) => Promise<Array<StapelSeite | undefined>>;
+  /** 2.28.124 (große Scans): true = `pdfBytes` gehen ohne Kopie an pdf.js (dürfen danach abgelöst/leer sein) – spart eine volle Kopie
+   *  der Datei im Speicher. Vorgabe false (Kopie, die Bytes des Aufrufers bleiben heil). */
+  bytesAbgeben?: boolean;
   /** Jede fertige Seite (zum Merken für das Fortsetzen). */
   seiteFertig?: (i: number, seite: StapelSeite) => void | Promise<void>;
   /** 2.28.120: vorhandene Textschicht nutzen, wenn sie taugt (Vorgabe true); false = „Immer selbst lesen“ (jede Seite mit Texterkennung). */
@@ -132,9 +138,10 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
   const neu = w.leinwand || (() => document.createElement("canvas"));
   const melden = w.fortschritt || (() => undefined);
   const bis = w.lesenBis ?? Infinity;
-  const pdf = await w.pdfjs.getDocument({ data: pdfBytes.slice() }).promise;
+  const pdf = await w.pdfjs.getDocument({ data: w.bytesAbgeben ? pdfBytes : pdfBytes.slice() }).promise;
   try {
     const n = pdf.numPages, seiten: StapelSeite[] = [];
+    if (!w.vorher && w.vorherLaden) w = { ...w, vorher: await w.vorherLaden(n).catch(() => []) };
     let ocr = false, fortgesetzt = 0;
     for (let i = 1; i <= n; i++) {
       if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);

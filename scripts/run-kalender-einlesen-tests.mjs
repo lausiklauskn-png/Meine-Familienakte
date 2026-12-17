@@ -116,4 +116,10 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   gruen("18: Rückweg – Termin mit „bis“ geht mit dem echten Ende in den Kalender");
 }
 
+{ // 2.28.124: stilles Holen ohne Änderung meldet sich nicht („Kalender geholt: 0 neu … 0 archiviert“)
+  const null0 = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0, ergaenzt: 0, erledigt: 0 };
+  assert.equal(e.einleseGeaendert(null0), false); assert.equal(e.einleseGeaendert({ ...null0, geaendert: 1 }), true);
+  globalThis.__kalenderNullAlt = true; assert.equal(e.einleseGeaendert(null0), true); delete globalThis.__kalenderNullAlt;
+  n++; console.log("🟢 Kalender geholt ohne Änderung: keine grüne Meldung; mit Änderung schon; Gegenprobe alter Stand meldet 0 neu");
+}
 console.log(`\nKalender einlesen: ${n} Proben grün.`);

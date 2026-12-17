@@ -374,6 +374,16 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   assert.equal(teileVon([...kasse, rechnung]).length, 4, "Rechnung nach der letzten Mitteilung bleibt eigener Brief");
   gruen(`Pensionskasse 3 × „Jährliche Mitteilung“ (je 2 Seiten) → 3 Briefe – Gegenprobe alter Stand: ${altK.length} Briefe (Seite 2 als neuer Brief)`);
 
+  // 2.28.124 (Klaus: „alle Gehaltseingänge einer Firma gescannt – die müssen getrennt werden“): 5 Versicherungsnachweise desselben
+  // Arbeitgebers (Formular, gleiche Kopfzeile, je Blatt „Ausgestellt am“ mit Datum in Kästchen, eigener Beschäftigungszeitraum) – wie aus
+  // der Texterkennung eines Bild-PDFs (Zeilen ohne Textschicht). Erfundene Firma und Person.
+  const nachweis = (j, tag) => ({ zeilen: [zeile("Muster Post AG · Besoldungszentrum", 3), zeile("Versicherungsnachweis", 10, 2.8), zeile("Ausgestellt am", 14), zeile(`${tag} | 02 | ${String(j + 1).slice(2)}`, 16),
+    zeile("Herrn Tore Sandmoor", 20), zeile("Lerchenstieg 14", 22), zeile("24937 Flensburg", 24), zeile(`Beschäftigungszeitraum 01.01.${j} – 31.12.${j}`, 32), zeile("Entgelt 41.250 DM", 36)] });
+  const nachweise = [1995, 1996, 1997, 1998, 1999].map((j, i) => nachweis(j, String(20 + i)));
+  const tn = teileVon(nachweise);
+  console.log(`   Versicherungsnachweise (5 Formularblätter): ${tn.length} Teile`);
+  assert.equal(tn.length, 5, `Formular-Nachweise: ${JSON.stringify(tn)}`);
+  gruen(`5 Versicherungsnachweise desselben Arbeitgebers (Formular, Datum in Kästchen) → 5 Briefe`);
   // Gegenproben: Einzelbrief mit Überschrift bleibt ganz; normale Briefe desselben Absenders bleiben getrennt
   const einzel = [1, 2, 3].map((x) => ({ zeilen: [zeile("Stadtwerke Beispielstadt", 3), zeile("Jahresabrechnung 2025", 11, 2.8), ...(x === 1 ? [zeile("12345 Beispielstadt", 22), zeile("Sehr geehrte Frau Probe,", 34)] : [zeile(`Seite ${x} von 3`, 95)]), zeile("Verbrauch 2.300 kWh", 50)] }));
   assert.equal(teileVon(einzel).length, 1, "Einzelbrief mit wiederholter Überschrift bleibt ganz");

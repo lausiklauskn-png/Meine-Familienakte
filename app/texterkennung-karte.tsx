@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { FileText, ScanText } from "lucide-react";
 import { InfoPopover } from "./ui-controls";
 import { leserVorgabe, leserWaehlen, leserWahl, type Leser } from "./lesekern";
-import { STAPEL_TEXT_NUTZEN, stapelTextNutzen } from "./stapel-namen";
+import { STAPEL_TEXT_NUTZEN_EREIGNIS, stapelTextNutzen, stapelTextNutzenWaehlen } from "./stapel-namen";
 
 const TEXT_HILFE = "PDF mit Text\n• „Alles automatisch verarbeiten“ liest immer mit „Genau“ – unabhängig von „Genau/Schnell“ oben.\n• Viele Scanner speichern eine „durchsuchbare PDF“ mit eigener Texterkennung.\n• Vorhandenen Text nutzen (ab Werk): die Akte prüft je Seite, ob der Text aus echten Wörtern besteht – dann liest sie diese Seite nicht noch einmal.\n• Taugt der Text einer Seite nicht (oder fehlt er), liest die Akte nur diese Seite selbst.\n• Immer selbst lesen: jede Seite mit der eigenen Texterkennung (dauert länger).";
 
@@ -15,7 +15,9 @@ export function TexterkennungKarte() {
   useEffect(() => { const neu = () => setW(leserWahl()); window.addEventListener("familienakte:texterkennung", neu); return () => window.removeEventListener("familienakte:texterkennung", neu); }, []);
   const vorgabe = leserVorgabe();
   const [text, setText] = useState(() => stapelTextNutzen());
-  const textWaehlen = (an: boolean) => { try { localStorage.setItem(STAPEL_TEXT_NUTZEN, an ? "ja" : "nein"); } catch { /* nur diesmal */ } setText(an); };
+  const textWaehlen = (an: boolean) => { stapelTextNutzenWaehlen(an); setText(an); };
+  // 2.28.124: Wahl kann auch aus dem Organizer kommen (DO_RAHMEN.textNutzen.waehlen) – Karte folgt
+  useEffect(() => { const neu = () => setText(stapelTextNutzen()); window.addEventListener(STAPEL_TEXT_NUTZEN_EREIGNIS, neu); return () => window.removeEventListener(STAPEL_TEXT_NUTZEN_EREIGNIS, neu); }, []);
   // Oberfläche 119 d (Klaus 14.12.2026): Titelzeile schlicht (Symbol links, ⓘ dahinter), die Wahl als kompakter Umschalter in derselben Zeile.
   // „PaddleOCR“/„Tesseract“ stehen im Tooltip und hinter ⓘ – der Knopf sagt, was er tut.
   return <><section className="card texterkennung-karte" data-texterkennung-karte>

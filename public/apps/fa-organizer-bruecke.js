@@ -199,6 +199,26 @@
     var gesAlt = false; try { gesAlt = !!W.parent.__gesundheitZurKiAlt; } catch { /* ohne Hülle */ }
     if (!gesAlt && akte() && typeof akte().gesundheitZurKi === "function") W.DO_RAHMEN.gesundheitZurKi = function () { try { return akte().gesundheitZurKi() === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } };
     if (akte() && akte().lesart) W.DO_RAHMEN.lesart = { lesen: function () { return akte().lesart.lesen(); }, waehlen: function (w) { akte().lesart.waehlen(w); } };
+    // 2.28.124 (DO „PDF mit Text“ im Organizer): vorhandene Textschicht nutzen (true) / immer selbst lesen (false) – dieselbe Wahl wie
+    //    Einstellungen › Texterkennung › „PDF mit Text“. Änderungen von beiden Seiten kommen im Rahmen als Ereignis „do-rahmen-text-nutzen“
+    //    (detail = true/false) an. Nur wenn die Akte den Haken hat (typeof) – alter Stand: kein DO_RAHMEN.textNutzen, der Organizer nimmt seine eigene Wahl.
+    var textAlt = false; try { textAlt = !!W.parent.__textNutzenAlt; } catch { /* ohne Hülle */ } // nur die Gegenprobe: alter Stand ohne Haken
+    if (!textAlt && akte() && akte().textNutzen && typeof akte().textNutzen.lesen === "function" && typeof akte().textNutzen.waehlen === "function") {
+      W.DO_RAHMEN.textNutzen = {
+        lesen: function () { try { return akte().textNutzen.lesen() !== false; } catch { return true; } },
+        waehlen: function (an) { akte().textNutzen.waehlen(an === true); },
+      };
+      if (typeof akte().textNutzen.hoeren === "function") {
+        try { akte().textNutzen.hoeren(function (an) { try { W.dispatchEvent(new CustomEvent("do-rahmen-text-nutzen", { detail: an !== false })); } catch { /* alter Browser: lesen() beim nächsten Lauf */ } }); } catch { /* ohne Ereignis */ }
+        // DO #183: hoeren(f) ruft f(true/false) bei jeder Änderung (Akte oder Organizer) und gibt die Abmelde-Funktion zurück.
+        W.DO_RAHMEN.textNutzen.hoeren = function (f) {
+          if (typeof f !== "function") return function () { /* nichts angemeldet */ };
+          var h = function (e) { try { f(e.detail !== false); } catch { /* Fehler des Zuhörers bleiben bei ihm */ } };
+          W.addEventListener("do-rahmen-text-nutzen", h);
+          return function () { W.removeEventListener("do-rahmen-text-nutzen", h); };
+        };
+      }
+    }
     try {
       if (akte() && akte().nativ() && akte().stapelOrdner) {
         var mitDateien = function (r) { return r && { name: r.name, dateien: r.dateien.map(hier) }; };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { detectCentralIntakeFileKind, extractEmlAttachments, mimeParameter, parseEmlText, runCentralIntakeSelfTests } from "../lib/central-intake.ts";
+import { ausgestelltDatum, erkenneDokumentDatum, detectCentralIntakeFileKind, extractEmlAttachments, mimeParameter, parseEmlText, runCentralIntakeSelfTests } from "../lib/central-intake.ts";
 
 const root = process.cwd();
 const read = (file) => readFileSync(resolve(root, file), "utf8");
@@ -125,4 +125,16 @@ console.log("🟢 Originalschutz: keine automatische Verschiebung, Umbenennung, 
   assert.ok(!/saveLocalDocument|assignmentLinks|savedDocumentId\s*=|status\s*[:=]\s*"Übernommen"/.test(begleit + kern), "Eine Vorsortierung darf nichts ablegen und keinen Status setzen.");
   assert.ok(verbund.indexOf("istProBegleitdatei(vertrag)") < verbund.indexOf("const quittung=await proUebergabeAnnehmen(vertrag,file)"), "Die Begleitdatei darf nie in die Dokument-Aufnahme laufen.");
   console.log("🟢 Vorsortierung aus Private Brain Pro: nur Vorschlag am Eingang der Mail, nie ein Dokument");
+}
+
+{ // 2.28.124 (Klaus' Versicherungsnachweis 1997, erfunden): „Ausgestellt am“ mit Kästchen-Datum und 19xx-Jahr
+  const H = new Date("2026-12-17");
+  assert.equal(ausgestelltDatum("Versicherungsnachweis\nAusgestellt am\n24 | 02 | 97\nBeschäftigung vom 01.01.1996", H), "1997-02-24");
+  assert.equal(ausgestelltDatum("Ausstellungsdatum: 24.02.1997", H), "1997-02-24");
+  assert.equal(ausgestelltDatum("Erstellt am 03 11 25", H), "2025-11-03");
+  assert.equal(ausgestelltDatum("Ausgestellt am 31 02 97", H), null);
+  assert.equal(erkenneDokumentDatum("Versicherungsnachweis\nAusgestellt am\n24 | 02 | 97"), "1997-02-24");
+  globalThis.__ausgestelltAlt = true; const alt = erkenneDokumentDatum("Versicherungsnachweis\nAusgestellt am\n24 | 02 | 97"); delete globalThis.__ausgestelltAlt;
+  assert.equal(alt, null);
+  console.log("🟢 2.28.124: „Ausgestellt am“ mit Kästchen-Datum „24 | 02 | 97“ → 24.02.1997 (auch 19xx, zweistellig, Leerzeichen; 31.02. nicht); Gegenprobe alter Stand: kein Datum");
 }

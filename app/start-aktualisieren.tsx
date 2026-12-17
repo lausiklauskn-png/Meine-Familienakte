@@ -88,7 +88,10 @@ export async function aktualisieren(nurKalender = false) { if (aktualisierer) aw
 /** Runder Knopf ⟳ „Aktualisieren“. `hell`: weiß auf dem blauen Feld der Startseite. */
 export function AktualisierenKnopf({ onLos, hell = false, titel = "Aktualisieren: Tresor abholen, Kalender abgleichen, Postfach nachsehen" }: { onLos: () => Promise<void>; hell?: boolean; titel?: string }) {
   const [laeuft, setLaeuft] = useState(false);
-  const los = async () => { if (laeuft) return; setLaeuft(true); try { await onLos(); } finally { setLaeuft(false); } };
+  const los = async () => { if (laeuft) return; setLaeuft(true); try {
+    const v = (window as unknown as { __aktualisierenVerzoegerung?: number }).__aktualisierenVerzoegerung; // nur Proben: langsames Gerät/Netz
+    if (v) await new Promise((r) => setTimeout(r, v));
+    await onLos(); } finally { setLaeuft(false); } };
   return <button type="button" className={`aktualisieren-knopf${hell ? " hell" : ""}${laeuft ? " dreht" : ""}`} onClick={() => void los()} aria-busy={laeuft}
     title={titel} aria-label={titel} data-aktualisieren={laeuft ? "laeuft" : "bereit"}><RefreshCw size={18}/></button>;
 }

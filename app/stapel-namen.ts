@@ -37,3 +37,7 @@ export function stapelWoerterMerken(neu: string[]) { try { const l = [...new Set
 /** 2.28.120: „Vorhandenen Text nutzen“ (Vorgabe an) / „Immer selbst lesen“ – je Gerät. */
 export const STAPEL_TEXT_NUTZEN = "familienakte-stapel-text-nutzen-v1";
 export function stapelTextNutzen(): boolean { try { return localStorage.getItem(STAPEL_TEXT_NUTZEN) !== "nein"; } catch { return true; } }
+/** 2.28.124: setzen an EINER Stelle (Einstellungen › Texterkennung › „PDF mit Text“ und DO_RAHMEN.textNutzen im Organizer) – meldet die
+ *  Änderung als „familienakte:texterkennung-text“, damit die Karte und der Rahmen synchron bleiben. */
+export const STAPEL_TEXT_NUTZEN_EREIGNIS = "familienakte:texterkennung-text";
+export function stapelTextNutzenWaehlen(an: boolean) { try { localStorage.setItem(STAPEL_TEXT_NUTZEN, an ? "ja" : "nein"); } catch { /* nur diesmal */ } window.dispatchEvent(new CustomEvent(STAPEL_TEXT_NUTZEN_EREIGNIS, { detail: an })); }
