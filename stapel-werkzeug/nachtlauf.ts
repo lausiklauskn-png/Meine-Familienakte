@@ -101,6 +101,14 @@ export type NachtlaufOptionen = {
   jetzt?: () => number;
 };
 
+/** Ein fertiger Teil aus der Lese-Analyse: Text, Seiten, Gründe für „bitte prüfen“ (schlecht gelesen, „Seite passt evtl. zu Brief k“ –
+ *  braucht ALLE Teile) und die Kopfzeile. EIN Weg für das gemeinsame und das einzelne Übergeben (2.28.123: vorher fehlten beim einzelnen
+ *  Übergeben Kopfzeile und Hinweis). */
+export function teilAus(a: StapelAnalyse, liste: number[][], x: number, datei: File): StapelTeil {
+  const seiten = liste[x] || [], pr = teilPruefen(a, seiten, liste), kz = teilKopfzeile(a, seiten);
+  return { datei, text: teilText(a, seiten), seiten, ...(pr.length ? { pruefen: pr } : {}), ...(kz ? { kopfzeile: kz } : {}) };
+}
+
 export function nachtlauf(o: NachtlaufOptionen) {
   const hoerer = new Set<(s: NachtlaufStand | null) => void>();
   const jetzt = o.jetzt || (() => Date.now());
@@ -155,8 +163,8 @@ export function nachtlauf(o: NachtlaufOptionen) {
             // große Dateien: je Teil anlegen → übergeben → freigeben
             let ids = 0;
             await o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz), {}, async (datei, x) => {
-              const pr = teilPruefen(a, liste[x] || []);
-              const id = await o.uebergebenEinzeln!(q, { datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [], ...(pr.length ? { pruefen: pr } : {}) }, x + 1, liste.length);
+              // 2.28.123 (Klaus über HS4): derselbe Teil wie beim gemeinsamen Übergeben – mit Kopfzeile und Hinweis „Seite passt evtl. zu Brief k“
+              const id = await o.uebergebenEinzeln!(q, teilAus(a, liste, x, datei), x + 1, liste.length);
               if (id) ids++;
               speichern(x + 1);
             });
@@ -167,7 +175,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
             continue;
           }
           const dateien = ganz ? [f] : await o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz));
-          const fertige: StapelTeil[] = dateien.map((datei, x) => { const pr = teilPruefen(a, liste[x] || [], liste); const kz = teilKopfzeile(a, liste[x] || []); return { datei, text: teilText(a, liste[x] || []), seiten: liste[x] || [], ...(pr.length ? { pruefen: pr } : {}), ...(kz ? { kopfzeile: kz } : {}) }; });
+          const fertige: StapelTeil[] = dateien.map((datei, x) => teilAus(a, liste, x, datei));
           s.teile += (await o.uebergeben(q, fertige, !ganz, (k) => speichern(Math.min(k, liste.length)))).length;
           erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
           await nach(q, { teile: fertige });
