@@ -132,13 +132,12 @@ export function stapelDienste(o: DiensteOptionen) {
       const innen = (async () => {
         const pdfjs = await o.pdfjs();
         const arbeitDienst = o.wach ? await o.wach() : { start: async () => undefined, update: async () => undefined, stop: async () => undefined };
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const n = await pdfjs.getDocument({ data: bytes.slice() }).promise.then(async (d) => { const z = d.numPages; await d.destroy?.().catch(() => undefined); return z; }).catch(() => 0);
-        const vorher = n ? await gemerkteSeiten(k, n) : [];
+        // 2.28.124 (große Scans): EINE Kopie der Datei, die ohne weitere Kopie an pdf.js geht; gemerkte Seiten lädt der Kern, sobald die
+        //   Seitenzahl feststeht (vorher: Datei + Kopie zum Zählen + Kopie zum Lesen ≈ dreifache Dateigröße im Speicher).
         await arbeitDienst.start(`Stapel „${file.name}“ wird gelesen`);
         try {
-          const a = await stapelAnalysieren(bytes, {
-            pdfjs, vorher, abbrechen: () => !meiner() || halt.has(k), signal: lo.signal, trennblattWorte: o.trennblattWorte,
+          const a = await stapelAnalysieren(new Uint8Array(await file.arrayBuffer()), {
+            pdfjs, vorherLaden: (n) => gemerkteSeiten(k, n), bytesAbgeben: true, abbrechen: () => !meiner() || halt.has(k), signal: lo.signal, trennblattWorte: o.trennblattWorte,
             seiteFertig: (i, s) => seiteMerken(k, i, s),
             fortschritt: (t, st) => { if (!meiner()) return; letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
             ocr: async (c) => { const h2 = probeHaengt(); if (h2) await h2; await probeLang(); return lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []); },

@@ -16,6 +16,7 @@ import { arbeitDienst } from "./arbeit-dienst";
 import { leserWaehlen, leserWahl } from "./lesekern";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
 import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
+import { STAPEL_TEXT_NUTZEN_EREIGNIS, stapelTextNutzen, stapelTextNutzenWaehlen } from "./stapel-namen";
 import { ichImTextRahmen, ichRahmen } from "./ich-person";
 import { akteProfil } from "./akte-profil";
 
@@ -54,6 +55,9 @@ export type FamilienakteRahmen = {
   wach: () => Promise<{ start: (t: string) => Promise<unknown>; update: (t: string, n: number, gesamt: number) => Promise<unknown>; stop: () => Promise<unknown> }>;
   /** 2.28.120 Nachtlauf: nachts „Genau“, danach die Wahl von vorher (dieselbe Wahl wie Einstellungen › Texterkennung) */
   lesart: { lesen: () => "genau" | "schnell"; waehlen: (w: "genau" | "schnell") => void };
+  /** 2.28.124 (DO 0.4.45 „PDF mit Text“ im Organizer): vorhandene Textschicht nutzen (true, ab Werk) oder immer selbst lesen – dieselbe Wahl
+   *  wie Einstellungen › Texterkennung › „PDF mit Text“ (Speicher familienakte-stapel-text-nutzen-v1). `hoeren` meldet Änderungen beider Seiten. */
+  textNutzen: { lesen: () => boolean; waehlen: (an: boolean) => void; hoeren: (f: (an: boolean) => void) => () => void };
   /** 2.28.120 Nachtlauf: der gemerkte Scan-Ordner der Akte (dauerhafte Freigabe) – Fortsetzen nach Neustart/Update ohne Neuwahl */
   stapelOrdner: { gemerkt: () => { name: string } | null; waehlen: () => Promise<{ name: string; dateien: File[] }>; wieder: () => Promise<{ name: string; dateien: File[] } | null> };
   /** 2.28.123 (Vorschlag DO #177): „Direkt mit Claude“ – derselbe Weg wie „Mit KI bearbeiten“ (eigener Schlüssel, Internetschalter gilt).
@@ -80,6 +84,11 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
     stop: () => arbeitDienst.stop(),
   }),
   lesart: { lesen: leserWahl, waehlen: leserWaehlen },
+  textNutzen: {
+    lesen: stapelTextNutzen,
+    waehlen: (an) => stapelTextNutzenWaehlen(an === true),
+    hoeren: (f) => { const h = () => f(stapelTextNutzen()); window.addEventListener(STAPEL_TEXT_NUTZEN_EREIGNIS, h); return () => window.removeEventListener(STAPEL_TEXT_NUTZEN_EREIGNIS, h); },
+  },
   stapelOrdner: { gemerkt: stapelOrdnerGemerkt, waehlen: stapelOrdnerWaehlen, wieder: stapelOrdnerWieder },
   kiDirekt: async () => (await import("./akte-ki")).claudeDirekt(),
   ich: ichRahmen,
