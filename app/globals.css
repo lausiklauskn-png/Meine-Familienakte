@@ -4789,7 +4789,9 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 /* Feste Regel „Knopf antwortet sofort“ (Klaus 17.12.2026 über HS5; Baustein app/knopf-antwort.ts): Eindrücken beim Tippen (unter 100 ms;
    `scale` statt `transform`, damit vorhandene Verschiebungen bleiben) und laufende Punkte am Knopf, solange er arbeitet (`data-arbeitet`,
    gesetzt, wenn der angetippte Knopf sich sperrt bzw. aria-busy trägt). Punkte in der Schriftfarbe des Knopfs, 4 px, ändern keine Höhe. */
-:is(button, a.icon-button, [role="button"]):not(:disabled):not([aria-disabled="true"]):is(:active, .knopf-gedrueckt) { scale: .97; }
+/* Eindrücken: 1 px nach unten und etwas dunkler – `translate`/`filter` ändern weder Größe noch einen vorhandenen `transform` (`scale` hätte die
+   Verschiebung des ✦-Knopfs mitgestaucht, CI-Fund ki-fenster-fliegend; Knöpfe maßen beim Messen 27 statt 28 px, CI-Fund lernbericht). */
+:is(button, a.icon-button, [role="button"]):not(:disabled):not([aria-disabled="true"]):is(:active, .knopf-gedrueckt) { translate: 0 1px; filter: brightness(.92); }
 :is(button, a.icon-button, [role="button"])[data-arbeitet] { position: relative; cursor: progress; }
 /* ⟳ Aktualisieren hat sein Zeichen schon (dreht sich) – keine zweite Anzeige (Regel „Fortschritt“) */
 :is(button, a.icon-button, [role="button"])[data-arbeitet]:not(.aktualisieren-knopf)::after {

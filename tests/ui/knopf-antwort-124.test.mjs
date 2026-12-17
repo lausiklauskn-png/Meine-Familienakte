@@ -39,11 +39,11 @@ try {
       const ms = await punkteNach(page, "[data-probe-knopf=busy]");
       return soll(ms >= 0 && ms <= 150, { ms }) && `${ms} ms`;
     });
-    await step(`${b} px – Eindrücken sofort beim Tippen (scale .97, vor dem Loslassen)`, async () => {
+    await step(`${b} px – Eindrücken sofort beim Tippen (1 px tiefer und dunkler, vor dem Loslassen; Größe bleibt)`, async () => {
       const k = page.locator("[data-probe-knopf=busy]"); await page.waitForTimeout(2200);
       const bx = await k.boundingBox(); await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down();
-      const sc = await k.evaluate((x) => getComputedStyle(x).scale); await page.mouse.up();
-      return soll(sc === "0.97", { sc }) && `scale ${sc}`;
+      const sc = await k.evaluate((x) => { const s = getComputedStyle(x); return { tr: s.translate, fi: s.filter, h: Math.round(x.getBoundingClientRect().height) }; }); await page.mouse.up();
+      return soll(/1px/.test(sc.tr) && /brightness/.test(sc.fi) && sc.h === Math.round(bx.height), sc) && `translate ${sc.tr}, ${sc.fi}, Höhe ${sc.h} px`;
     });
     await step(`${b} px – schneller Knopf (öffnet nur etwas) bekommt keine Punkte`, async () => {
       const r = await page.evaluate(() => new Promise((ok) => { const b = document.createElement("button"); b.className = "button secondary"; b.textContent = "Schnell"; b.onclick = () => {}; document.querySelector("main, #root").prepend(b); b.click(); setTimeout(() => ok(b.hasAttribute("data-arbeitet")), 300); }));

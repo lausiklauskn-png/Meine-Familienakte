@@ -54,8 +54,9 @@ export function knopfAntwortAnbinden(doc: Document = document) {
   doc.addEventListener("pointerdown", (e) => {
     if (alt()) return;
     const el = (e.target as Element | null)?.closest?.(KNOPF) as HTMLElement | null; if (!el) return;
-    el.classList.add("knopf-gedrueckt"); const seit = Date.now();
-    const los = () => { setTimeout(() => el.classList.remove("knopf-gedrueckt"), Math.max(0, 120 - (Date.now() - seit))); doc.removeEventListener("pointerup", los, true); doc.removeEventListener("pointercancel", los, true); };
+    el.classList.add("knopf-gedrueckt");
+    // genau so lange, wie der Finger liegt (eine Haltezeit danach verschob den Knopf noch beim Messen – CI-Fund lernbericht)
+    const los = () => { el.classList.remove("knopf-gedrueckt"); doc.removeEventListener("pointerup", los, true); doc.removeEventListener("pointercancel", los, true); };
     doc.addEventListener("pointerup", los, true); doc.addEventListener("pointercancel", los, true);
   }, true);
   // Erfassen VOR dem Klick-Handler der App: so ist der Stand „vorher“ gemerkt, bevor der Handler den Knopf sperrt.
