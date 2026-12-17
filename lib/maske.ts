@@ -478,7 +478,18 @@ export function maskeFunde(text: string): Fund[] {
     nimm(/(?:Steuer-?\s?Id(?:entifikations(?:nummer|nr\.?))?|steuerliche[nr]?\s+Identifikationsnummer|Identifikations-?(?:nummer|nr\.?)|\bIdNr\.?|\bID-Nr\.?|\bTIN)\s*[:.]?\s*([1-9]\d(?:[ /.]?\d{3}){3})(?![\d])/gi, "STEUERID", undefined, 1);
   // DO 17.12.2026: Aktenzeichen/Geschäftszeichen/Ihr Zeichen nach dem Feldwort GANZ als ⟦AKTENZEICHEN-n⟧ (gleicher Wert = gleicher Platzhalter,
   // für das Ausschlussverfahren); bisher blieb „Az.: 3 C 1234/25“ lesbar oder nur ein Teil wurde verdeckt. Nur mit Ziffer.
-  if (!H5_AUS()) nimm(/(?:Aktenzeichen|(?<![\p{L}])Az\.?|Geschäftszeichen|Gesch\.-?\s?(?:Z|Zeichen)\.?|(?:Ihr|Ihre|Unser|Unsere|Mein)\s+Zeichen|Kassenzeichen|Vorgangs-?(?:nummer|nr\.?))[ \t]*[:.]?[ \t]*([A-Za-z0-9ÄÖÜäöü](?:[A-Za-z0-9ÄÖÜäöü./-]|[ \t](?=[A-Za-z0-9]))*?[A-Za-z0-9])(?=[ \t]*(?:$|\n|,|;|\)|[ \t]{2}|[ \t]+(?:vom|v\.|und|Datum|Bitte|bitte)(?![\p{L}])))/gmu, "AKTENZEICHEN", (v) => /\d/.test(v) && v.length <= 40, 1);
+  if (!H5_AUS()) {
+    // HS4 A1: nur das Zeichen selbst – Teile mit Ziffer, Schrägstrich, Bindestrich oder kurze Großbuchstaben-Gruppen („3 C 1234/25“, „II-4 512/2026“,
+    // „KD 2024 118833“); Ende am ersten gewöhnlichen Wort, Komma, Gedankenstrich, Doppelpunkt oder zwei Leerzeichen; direkt nach dem Feldwort
+    // oder in der Folgezeile. Termin, Frist und Betrag dahinter bleiben lesbar.
+    const MIT_ZIFFER = "[A-Za-zÄÖÜäöü0-9./-]*\\d[A-Za-z0-9ÄÖÜäöü./-]*";
+    const TEIL = `(?:${MIT_ZIFFER}|(?:[A-ZÄÖÜ]{1,3}|[A-ZÄÖÜ][a-zäöü])(?=[ \\t]+${MIT_ZIFFER}))(?![\\p{L}\\p{N}])`;
+    const FELD = "(?:Aktenzeichen|(?<![\\p{L}])(?:Az|AZ|Gz)\\.?|Geschäftszeichen|Gesch\\.-?\\s?(?:Z|Zeichen)\\.?|(?:Ihr|Ihre|Unser|Unsere|Mein)\\s+Zeichen|Kassenzeichen)";
+    for (const m of text.matchAll(new RegExp(`${FELD}[ \\t]*[:.]?(?:[ \\t]*|[ \\t]*\\n[ \\t]*)(${TEIL}(?:[ \\t]${TEIL})*)`, "gu"))) {
+      const v = m[1].replace(/[.:]+$/, "").trim();
+      if (/\d/.test(v) && v.length <= 40) out.push({ type: "AKTENZEICHEN", value: v });
+    }
+  }
   nimm(/\b[A-Z]\d{9}\b/g, "KVNR", istKvnr);
   nimm(/\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b/g, "RVNR", istRvnr);
   nimm(/(?:Ausweis|Personalausweis|Reisepass|Pass|Dokumentennummer)[^\n\dA-Z]{0,25}([CFGHJKLMNPRTVWXYZ0-9]{9}\d)\b/g, "AUSWEIS", istAusweisNr, 1);
@@ -501,6 +512,8 @@ export function maskeFunde(text: string): Fund[] {
   // Ziffern hat; nicht mitten in einer längeren Zahlengruppe (IBAN, Aktenzeichen).
   nimm(/(?<![\d,/-] ?)(?<![\d.])((?:\+\d{2}|0)[\d ()/-]{6,18}\d)(?=[.!?](?:\s|$))/g, "TELEFON", (v) => v.replace(/\D/g, "").length >= 9, 1);
   nimm(/(?:Kunden|Vertrags|Versicherungs|Mitglieds|Policen|Zähler|Personal|Akten|Steuer)[-\s]?(?:nummer|nr\.?|schein-?nr\.?)\s*:?\s*([A-Z0-9][A-Z0-9 ./-]{3,24}[A-Z0-9])/gi, "NUMMER", (v) => /\d/.test(v), 1);
+  // Kurzformen „Pers.-Nr. 00417“, „Kd.-Nr.“, „Mitgl.-Nr.“ (A2: vorher nur zufällig über das alte PLZ-Muster „00417 Abt“ verdeckt)
+  nimm(/(?<![\p{L}])(?:Pers|Kd|Mitgl|Vers|Vertr)\.?-?\s?Nr\.?\s*:?\s*([A-Z0-9][A-Z0-9./-]{2,24})(?![A-Za-z0-9])/giu, "NUMMER", (v) => /\d/.test(v), 1);
   // ── 2.28.123 Härtung (HS4/DO, Lecks aus einem echten Organizer-Auftrag; Proben nur mit erfundenen Angaben) ──
   if (!HAERTUNG_AUS()) {
     // Konto und Bankleitzahl (alte Überweisungen, Lohnabrechnungen) – immer mit Feldwort.
@@ -536,7 +549,15 @@ export function maskeFunde(text: string): Fund[] {
     // Anschriftblock: Zeile mit Hausnummer direkt über der Zeile „PLZ Ort“ = Straße, auch ohne Straßenwort („Lerchenstieg 14⏎24999 Beispielhausen“).
     if (!H2_AUS()) { const zz = text.split("\n"); zz.forEach((z, i) => {
       const n = zz.slice(i + 1).find((x) => x.trim()) || "";
-      if (/^\s*\p{Lu}[\p{L}ß.'-]+(?:[ -]\p{L}[\p{L}ß.'-]+){0,3}\s+\d{1,4}\s?[a-zA-Z]?\s*$/u.test(z) && /^\s*(?:D-)?\d{5}\s+\p{Lu}/u.test(n) && !FIRMA_IN_ZEILE.test(z) && !/Postfach/i.test(z)) out.push({ type: "ADRESSE", value: z.trim() });
+      if (/^\s*\p{Lu}[\p{L}ß.'-]+(?:[ -]\p{L}[\p{L}ß.'-]+){0,3}\s+\d{1,4}\s?[a-zA-Z]?\s*$/u.test(z) && (/^\s*(?:D-)?\d{5}\s+\p{Lu}/u.test(n) || (!H5_AUS() && /^\s*(?:D-)?\d{5}\s*$/.test(n))) && !FIRMA_IN_ZEILE.test(z) && !/Postfach/i.test(z)) out.push({ type: "ADRESSE", value: z.trim() });
+    }); }
+    // HS4 A2: Anschriftblock über den Zeilenumbruch – Zeile nur PLZ, nächste Zeile 1–3 große Wörter, darüber Straße oder Name
+    if (!H5_AUS()) { const zz = text.split("\n").map((z) => z.trim()); zz.forEach((z, i) => {
+      const plz = z.match(/^(?:D-)?(\d{5})$/)?.[1]; if (!plz) return;
+      const ort = zz[i + 1] || "", ober = zz[i - 1] || "";
+      if (!/^\p{Lu}[\p{Ll}ß]+(?:[ -](?:(?:am|an der|bei|im|ob der)[ ])?\p{Lu}[\p{Ll}ß]+){0,2}$/u.test(ort)) return;
+      if (!(/\d{1,4}\s?[a-zA-Z]?$/.test(ober) || /^\p{Lu}\p{Ll}+(?:[ -]\p{Lu}\p{Ll}+){1,2}$/u.test(ober) || /^⟦/.test(ober))) return;
+      out.push({ type: "ORT", value: plz }, { type: "ORT", value: ort });
     }); }
     // Der Straßenname einer erkannten Anschrift gilt auch allein („Lindenweg E1“ → „Lindenweg“ in einer anderen Zeile).
     const namen = new Set<string>();
@@ -1093,6 +1114,27 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const ortOk = /Mitgliedsnummer ⟦NUMMER-\d+⟧/.test(ortNeu) && !/⟦ORT-\d+⟧ ⟦NUMMER/.test(ortNeu) && /⟦ORT-\d+⟧ ⟦NUMMER/.test(ortAlt);
       t("M6 + Aktenzeichen + PLZ/Ort: „Im Sommer“, „Sommer 2026“, „Kurz gesagt“ lesbar, „Herr Sommer“ verdeckt; Aktenzeichen als ⟦AKTENZEICHEN-n⟧ gleich über Texte; PLZ frisst keine Folgezeile",
         e5.length === 0 && rot5 >= 3 && ortOk, e5.length || !ortOk ? `${e5.join(" · ")} ${ortOk ? "" : `PLZ: ${ortNeu.replace(/\n/g, " / ")}`}` : `richtig; Gegenprobe Stand 52a7d71: ${rot5} Fehler, PLZ alt: ${ortAlt.split("\n").slice(1).join(" / ")}`);
+    }
+    // HS4 A1/A2: Aktenzeichen nur das Zeichen (Termin, Frist, Betrag dahinter bleiben), PLZ + Ort höchstens drei große Wörter in einer Zeile,
+    // Anschriftblock über den Zeilenumbruch nur mit Zeile „nur PLZ“ (Gegenprobe Stand 52a7d71 + altes PLZ-Muster).
+    {
+      const fa: Array<[string, string[], string[]]> = [
+        ["Az.: 3 C 1234/25 Termin am 12.01.2027 um 10 Uhr", ["3 C 1234/25"], ["Termin am 12.01.2027"]],
+        ["Kassenzeichen 4711-0815-22 Betrag 125,00 €", ["4711-0815-22"], ["Betrag 125,00 €"]],
+        ["Gz. II-4 512/2026 Zahlung bis 15.02.2027", ["II-4 512/2026"], ["Zahlung bis 15.02.2027"]],
+        ["Ihr Zeichen\nKD 2024 118833\nAz 1 Js 445/26 Sie werden geladen", ["KD 2024 118833", "1 Js 445/26"], ["Sie werden geladen"]],
+        ["Rechnungsnummer 24999\nZahlbar bis 15.01.2027", [], ["Zahlbar bis"]],
+        ["Jahresbrutto 38400 Euro laut Bescheinigung", [], ["38400 Euro laut"]],
+        ["40210 Senf mittelscharf 1,99", [], ["40210 Senf mittelscharf"]],
+        ["Wir liefern in 24999 Beispielhausen und Umgebung sowie nach Kiel.", ["24999 Beispielhausen"], ["und Umgebung sowie"]],
+        ["Herrn\nTore Sandmoor\nLerchenstieg 14\n24999\nBeispielhausen", ["Lerchenstieg 14", "24999", "Beispielhausen"], []],
+        ["Postfach 10 20, 60311 Frankfurt am Main, Tel. 069 123456", ["60311 Frankfurt am Main"], []],
+      ];
+      const laufA = () => fa.flatMap(([text, weg, bleibt]) => { const x = maskieren(p, text, leer).text.replace(/^⟦PSEUDONYMISIERT[^\n]*\n/, "");
+        const noch = weg.filter((w) => x.includes(w)), zuViel = bleibt.filter((w) => !x.includes(w)); return noch.length || zuViel.length ? [`${text.split("\n")[0]}: noch ${noch} zu viel ${zuViel}`] : []; });
+      const eA = laufA();
+      const gA = globalThis as { __maske5Aus?: boolean; __ortZeileAlt?: boolean }; gA.__maske5Aus = true; gA.__ortZeileAlt = true; const rotA = laufA().length; delete gA.__maske5Aus; delete gA.__ortZeileAlt;
+      t("Aktenzeichen nur das Zeichen, PLZ + Ort eng (A1/A2): Termin/Frist/Betrag, Zahlen und kleine Wörter bleiben lesbar, Anschriftblock über den Zeilenumbruch", eA.length === 0 && rotA >= 6, eA.length ? eA.join(" · ") : `10 Fälle richtig; Gegenprobe: ${rotA} falsch`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];
