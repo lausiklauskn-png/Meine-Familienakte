@@ -483,7 +483,7 @@ export function maskeFunde(text: string): Fund[] {
     // „KD 2024 118833“); Ende am ersten gewöhnlichen Wort, Komma, Gedankenstrich, Doppelpunkt oder zwei Leerzeichen; direkt nach dem Feldwort
     // oder in der Folgezeile. Termin, Frist und Betrag dahinter bleiben lesbar.
     const MIT_ZIFFER = "[A-Za-zÄÖÜäöü0-9./-]*\\d[A-Za-z0-9ÄÖÜäöü./-]*";
-    const TEIL = `(?:${MIT_ZIFFER}|(?:[A-ZÄÖÜ]{1,3}|[A-ZÄÖÜ][a-zäöü])(?=[ \\t]+${MIT_ZIFFER}))(?![\\p{L}\\p{N}])`;
+    const TEIL = `(?!\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})(?![\\d.]))(?:${MIT_ZIFFER}|(?:[A-ZÄÖÜ]{1,3}|[A-ZÄÖÜ][a-zäöü])(?=[ \\t]+${MIT_ZIFFER}))(?![\\p{L}\\p{N}])`;
     const FELD = "(?:Aktenzeichen|(?<![\\p{L}])(?:Az|AZ|Gz)\\.?|Geschäftszeichen|Gesch\\.-?\\s?(?:Z|Zeichen)\\.?|(?:Ihr|Ihre|Unser|Unsere|Mein)\\s+Zeichen|Kassenzeichen)";
     for (const m of text.matchAll(new RegExp(`${FELD}[ \\t]*[:.]?(?:[ \\t]*|[ \\t]*\\n[ \\t]*)(${TEIL}(?:[ \\t]${TEIL})*)`, "gu"))) {
       const v = m[1].replace(/[.:]+$/, "").trim();
@@ -1123,6 +1123,12 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
         ["Kassenzeichen 4711-0815-22 Betrag 125,00 €", ["4711-0815-22"], ["Betrag 125,00 €"]],
         ["Gz. II-4 512/2026 Zahlung bis 15.02.2027", ["II-4 512/2026"], ["Zahlung bis 15.02.2027"]],
         ["Ihr Zeichen\nKD 2024 118833\nAz 1 Js 445/26 Sie werden geladen", ["KD 2024 118833", "1 Js 445/26"], ["Sie werden geladen"]],
+        // Fälle des Organizers (DO #181): Datum direkt dahinter bleibt, ohne Zeichen bleibt alles, Wert in der Folgezeile
+        ["Az. 3 C 1234/25 15.01.2027 fällig", ["3 C 1234/25"], ["15.01.2027 fällig"]],
+        ["Ihr Zeichen, Ihre Nachricht vom 03.11.2026\nUnser Zeichen der Qualität", [], ["Ihr Zeichen, Ihre Nachricht vom 03.11.2026", "Unser Zeichen der Qualität"]],
+        ["Aktenzeichen: 501 Js 4455/26, Termin am 12.02.2027", ["501 Js 4455/26"], ["Termin am 12.02.2027"]],
+        ["Kassenzeichen SAN-2026-0412  Betrag 45,00 EUR", ["SAN-2026-0412"], ["Betrag 45,00 EUR"]],
+        ["Geschäftszeichen\nIV-2-4711/26\nSehr geehrte", ["IV-2-4711/26"], ["Sehr geehrte"]],
         ["Rechnungsnummer 24999\nZahlbar bis 15.01.2027", [], ["Zahlbar bis"]],
         ["Jahresbrutto 38400 Euro laut Bescheinigung", [], ["38400 Euro laut"]],
         ["40210 Senf mittelscharf 1,99", [], ["40210 Senf mittelscharf"]],
@@ -1134,7 +1140,7 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
         const noch = weg.filter((w) => x.includes(w)), zuViel = bleibt.filter((w) => !x.includes(w)); return noch.length || zuViel.length ? [`${text.split("\n")[0]}: noch ${noch} zu viel ${zuViel}`] : []; });
       const eA = laufA();
       const gA = globalThis as { __maske5Aus?: boolean; __ortZeileAlt?: boolean }; gA.__maske5Aus = true; gA.__ortZeileAlt = true; const rotA = laufA().length; delete gA.__maske5Aus; delete gA.__ortZeileAlt;
-      t("Aktenzeichen nur das Zeichen, PLZ + Ort eng (A1/A2): Termin/Frist/Betrag, Zahlen und kleine Wörter bleiben lesbar, Anschriftblock über den Zeilenumbruch", eA.length === 0 && rotA >= 6, eA.length ? eA.join(" · ") : `10 Fälle richtig; Gegenprobe: ${rotA} falsch`);
+      t("Aktenzeichen nur das Zeichen, PLZ + Ort eng (A1/A2): Termin/Frist/Betrag, Zahlen und kleine Wörter bleiben lesbar, Anschriftblock über den Zeilenumbruch", eA.length === 0 && rotA >= 6, eA.length ? eA.join(" · ") : `${fa.length} Fälle richtig (davon 5 des Organizers); Gegenprobe: ${rotA} falsch`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];
