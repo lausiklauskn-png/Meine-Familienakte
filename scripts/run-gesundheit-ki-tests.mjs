@@ -17,7 +17,8 @@ assert.equal(gesundheitAufteilen(liste, (x) => x, false).zurueck.length, 0);
 gruen("frei: alles geht");
 assert.equal(gesundheitHinweis(3), "3 Gesundheitsunterlagen nicht gesendet"); assert.equal(gesundheitHinweis(1), "1 Gesundheitsunterlage nicht gesendet");
 gruen("Hinweis „n Gesundheitsunterlagen nicht gesendet“");
-assert.ok(!istGesundheitsUnterlage({ titel: "Rechnung · Apotheke am Markt" }) && istGesundheitsUnterlage({ art: "Arbeitsunfähigkeitsbescheinigung" }));
+// Runde 7 Nachtrag (a): der ganze Bereich Gesundheit – auch die Apothekenrechnung bleibt hier (vorher: „Art entscheidet, Apotheke nicht“)
+assert.ok(istGesundheitsUnterlage({ titel: "Rechnung · Apotheke am Markt" }) && istGesundheitsUnterlage({ art: "Arbeitsunfähigkeitsbescheinigung" }) && !istGesundheitsUnterlage({ titel: "Rechnung · Baumarkt am Markt" }));
 gruen("Art entscheidet: Apothekenrechnung nicht, AU schon");
 globalThis.__gesundheitKiAlt = true; assert.equal(gesundheitAufteilen(liste, (x) => x, true).zurueck.length, 0); delete globalThis.__gesundheitKiAlt;
 gruen("Gegenprobe alter Stand (__gesundheitKiAlt): alles ginge hinaus, auch der Befund");
@@ -134,6 +135,27 @@ assert.ok(r7bAlt >= 4, `Gegenprobe nur ${r7bAlt}`);
 const sach2 = ["Feuerstättenschau\nBefund: in Ordnung", "Prüfprotokoll E-Check\nBefund: ohne Mängel", "Trinkwasseruntersuchung Brunnen\nBefund: Keime", "Schädlingsbekämpfung\nBefund: Mäuse"].filter((t) => /Gesundheit/.test(buildDocumentIntakePlanVorab("Scan.txt", t)));
 assert.deepEqual(sach2, []);
 gruen(`Runde 7 Nachtrag: Pathologie, Lungen-/Endoskopie-/Gefäßzentrum, Dr. med bleiben hier; Tiermedizin, Technologie, Baubiologie gehen (Gegenprobe ${r7bAlt} von 8 falsch); Eingang: Feuerstätte/E-Check/Trinkwasser/Schädling nicht Gesundheit`);
+// Runde 7 Nachtrag (a)–(d), erfunden: ganzer Bereich Gesundheit (Kasse, Apotheke, Pflege, Zahnzusatz), Kopf 6 Zeilen, Personen-Riegel vor
+// der Tier-Ausnahme, „au“ nur als Wort
+const r7c = [
+  ["Bescheid", "AOK Nordwest\nBescheid über die Kostenübernahme", "Archiv", true], ["Bescheinigung", "Techniker Krankenkasse\nMitgliedsbescheinigung", "Archiv", true],
+  ["Bescheid", "Pflegekasse der BKK Nord\nZuschuss Badumbau", "Archiv", true], ["Kassenbon", "Löwen-Apotheke\nIbuprofen 400", "Archiv", true],
+  ["Rechnung", "Pflegedienst Sonnenschein\nLeistungen März", "Archiv", true], ["Rechnung", "Seniorenheim Am Park\nHeimentgelt April", "Archiv", true],
+  ["Police", "Muster Versicherung\nZahnzusatzversicherung Tarif Z90", "Versicherungen", true],
+  ["Schreiben", "EINGANG 03.11.2026\nBearbeitet\nGemeinschaftspraxis Dr. Rabenhorst\nKontrolltermin", "Archiv", true],
+  ["Bescheinigung", "Kleintierpraxis Pfote\nBescheinigung für das Jobcenter: Mitarbeiterin mit Bandscheibenvorfall", "Archiv", true],
+  ["Zeugnis", "Pferdeklinik am Deich\nZwischenzeugnis, Schwerbehinderung (GdB 50) berücksichtigt", "Archiv", true],
+  ["Bescheinigung", "Techniker Krankenkasse\nBeitragsbescheinigung 2025 für Ihre Steuererklärung", "Steuern", false],
+  ["Entgeltabrechnung", "Stadtwerke Beispielstadt GmbH\nEntgeltabrechnung März, AOK-Beitrag 281,87", "Rente, Arbeit & Sozialversicherung", false],
+  ["Rechnung", "Kleintierpraxis Pfote\nDiagnose: Otitis beim Hund, Therapie mit Tropfen", "Archiv", false],
+];
+assert.deepEqual(r7c.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).map(([, x]) => x.split("\n")[0]), []);
+globalThis.__gesundheitKi7Alt = true; const r7cAlt = r7c.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).length; delete globalThis.__gesundheitKi7Alt;
+assert.ok(r7cAlt >= 8, `Gegenprobe nur ${r7cAlt}`);
+const auFrau = buildDocumentIntakePlanVorab("Brief.txt", "Sehr geehrte Frau Probe, der Neubau ist genau geplant.");
+globalThis.__intakeAuAlt = true; const auFrauAlt = buildDocumentIntakePlanVorab("Brief.txt", "Sehr geehrte Frau Probe, der Neubau ist genau geplant."); delete globalThis.__intakeAuAlt;
+assert.ok(!/Gesundheit/.test(auFrau) && /Gesundheit/.test(auFrauAlt), `${auFrau} / alt ${auFrauAlt}`);
+gruen(`Runde 7 Nachtrag: Kasse/Apotheke/Pflege/Zahnzusatz, Praxis in Zeile 3, Bandscheibe/GdB beim Tier-Absender bleiben hier; Beitragsbescheinigung/Lohnabrechnung/Tierarztrechnung gehen (Gegenprobe ${r7cAlt} von 13 falsch); „au“ nur als Wort: „Frau/Neubau/genau“ → ${auFrau} (alt ${auFrauAlt})`);
 const heizung = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");
 globalThis.__intakeDiagnoseAlt = true;
 const heizungAlt = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");

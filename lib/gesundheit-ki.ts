@@ -49,16 +49,33 @@ export function istGesundheitsUnterlage(u: GesundheitMerkmal): boolean {
 }
 /** Reihenfolge (Runde 3): Bereich und Art entscheiden zuerst; dann die enge Ausnahme aus dem Kopf (Tierarzt, Autohaus, Steuerbescheid);
  *  dann Arzt/Praxis im Kopf und der Textriegel. „Fahrzeug“ im Text eines D-Arzt-Berichts macht ihn nicht zur Kfz-Sache. */
+const r7Alt = () => r6Alt() || !!(globalThis as { __gesundheitKi6Alt?: boolean; __gesundheitKi7Alt?: boolean }).__gesundheitKi6Alt || !!(globalThis as { __gesundheitKi7Alt?: boolean }).__gesundheitKi7Alt;
+/** Runde 7 Nachtrag (a): der ganze Bereich Gesundheit – Kranken-/Pflegekasse, Apotheke, Pflegedienst/-heim, Sanitätshaus, Zahnzusatz im Kopf. */
+const KOPF_KASSE = /(?:krankenkasse|krankenversicherung|(?<![\p{L}])(?:AOK|BKK|IKK|DAK|KKH|hkk|TK|Barmer)(?![\p{L}])|ersatzkasse|pflegekasse|pflegeversicherung|apotheke|pflegedienst|pflegeheim|seniorenheim|seniorenresidenz|altenheim|sanitätshaus|zahnzusatz|zahnersatz)/iu;
+/** … außer reine Beitragsbescheinigung für die Steuer bzw. Lohnabrechnung (Arbeitgeber-Absender). */
+const KASSE_NICHT = /(?:beitragsbescheinigung|bescheinigung\s+(?:über|der)\s+(?:gezahlte|geleistete)n?\s+beitr|für\s+(?:die|ihre)\s+steuer|einkommensteuer|lohnabrechnung|gehaltsabrechnung|entgeltabrechnung|verdienstabrechnung|lohnsteuerbescheinigung)/iu;
+/** (c) bei Tier-Absender zählen die Personen-Riegel trotzdem (Bescheinigung fürs Jobcenter, GdB) – nur „Therapie/Diagnose/Patient“ allein nicht. */
+const BANDSCHEIBE = /(?<![\p{L}])Bandscheib\p{L}*/u;
 function gesundheitNachStelle(u: GesundheitMerkmal): boolean {
   const b = (u.bereich || "").trim();
   if (b === GESUNDHEIT_BEREICH || /^Gesundheit\b/i.test(b)) return true;
   const art = (u.art || (u.titel || "").split(/\s+[·–|]\s+|\s+-\s+/)[0] || "").trim();
-  const kopf = [u.titel || "", ...(u.text || "").split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2)].join("\n");
+  // (b) Kopf = Titel + erste 6 Zeilen (höchstens 400 Zeichen) – Eingangsstempel oben, Praxis in Zeile 3
+  const kopf = r7Alt() ? [u.titel || "", ...(u.text || "").split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2)].join("\n")
+    : [u.titel || "", ...(u.text || "").split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6)].join("\n").slice(0, 400 + (u.titel || "").length);
+  // Steuerbescheid und Autohaus gehen weiter vor (Runde 5: „Pauschbetrag wegen Behinderung“ im Steuerbescheid geht mit)
+  if (!r7Alt() && /(?:autohaus|steuerbescheid|bescheid\s+für\s+\d{4}\s+über\s+einkommensteuer)/iu.test(kopf)) return false;
+  if (!r7Alt() && u.text) {
+    // (c) erst die Riegel für die Person, dann die Tier-Ausnahme
+    const ohneTierworte = u.text.replace(/\p{L}*[Tt]herapie\p{L}*|(?<![\p{L}])(?:Diagnosen?|Patient(?:in|en)?|Anamnese|Medikation\p{L}*)(?![\p{L}])/gu, " ");
+    if (TEXT_RIEGEL_R5.test(u.text) || TEXT_RIEGEL_R6.test(ohneTierworte) || BANDSCHEIBE.test(u.text)) return true;
+  }
   // Runde 5: „Röntgen“ aus einer Tier-/Pferdepraxis ist keine Gesundheitsunterlage
   if (!r5Alt() && /röntgen/i.test(art) && /(?:tier|pferde|veterinär)/i.test(kopf)) return false;
   if (art && artGesund(art)) return true;
   if (NICHT_GESUND_KOPF.test(kopf)) return false;
   if (((globalThis as { __gesundheitKi6Alt?: boolean }).__gesundheitKi6Alt ? KOPF_ARZT_ALT : KOPF_ARZT).test(kopf)) return true;
+  if (!r7Alt() && KOPF_KASSE.test(kopf) && !KASSE_NICHT.test(`${kopf}\n${(u.text || "").slice(0, 600)}`)) return true;
   if (!u.text) return false;
   if (TEXT_RIEGEL.test(u.text) || (!r5Alt() && TEXT_RIEGEL_R5.test(u.text))) return true;
   if (r6Alt()) return !r5Alt() && (ERWERB.test(u.text) || UNTERBRINGUNG.test(u.text)); // Stand 566b22e: ohne Bezug
