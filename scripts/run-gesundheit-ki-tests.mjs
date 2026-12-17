@@ -107,6 +107,22 @@ globalThis.__intakeBefundAlt = true; const kfzAlt = buildDocumentIntakePlanVorab
 const arztBefund = buildDocumentIntakePlanVorab("Scan 4.txt", "Praxis Dr. Rabenhorst\nBefund vom 03.11.2026");
 assert.ok(!/Gesundheit/.test(kfz) && /Gesundheit/.test(kfzAlt) && /Gesundheit/.test(arztBefund), `${kfz} / alt ${kfzAlt} / Arzt ${arztBefund}`);
 gruen(`Runde 6: Krankheiten ohne Arzt (Epilepsie, Schwangerschaft, Herzinfarkt, Leukämie, Zöliakie, Sehbehinderung, Schizophrenie, Schwerhörigkeit) bleiben hier, Erwerbsminderung nur mit Bescheid, Unterbringung nur mit Gericht; Renteninformation/BU-Beitrag/Hotel gehen; Gegenprobe Stand 566b22e: ${r6Alt} von 13 falsch. Eingang: Kfz-„Befund“ → ${kfz} (alt ${kfzAlt}), Arzt-Befund → ${arztBefund}`);
+// Runde 7 (MITTEL): „…sucht“ nur feste Suchtwörter, Verkehrs-/Bahn-/Sichtbehinderung nicht, „Krankheit/Erkrankung“ auch groß und allein,
+// Erwerbsminderung/BU immer (außer Renteninformation/Beitragsrechnung …); F2 Eingang: „befund“ zählt außer bei Kfz/Gebäude/Feuerstätte im Kopf
+const r7 = [["Schreiben", "Stadt\nWir haben Sie besucht und versucht, die Wohnung zu untersuchen.", "Archiv", false], ["Info", "Straßenbauamt\nVerkehrsbehinderung wegen Baustelle", "Archiv", false],
+  ["Info", "Bahn\nSichtbehinderung durch Nebel", "Archiv", false], ["Schreiben", "Krankenkasse\nKrankheit seit 03.11.", "Archiv", true], ["Schreiben", "Arbeitgeber\nErkrankung gemeldet", "Archiv", true],
+  ["Schreiben", "Beratungsstelle\nAlkoholsucht, Termin", "Archiv", true], ["Mitteilung", "Versicherung\nLeistung wegen Berufsunfähigkeit wird geprüft", "Versicherungen", true]];
+const r7Falsch = r7.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).map(([, x]) => x.split("\n")[1]);
+assert.deepEqual(r7Falsch, []);
+globalThis.__gesundheitKi6Alt = true; const r7Alt = r7.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).length; delete globalThis.__gesundheitKi6Alt;
+assert.ok(r7Alt >= 5, `Gegenprobe nur ${r7Alt}`);
+const befunde = ["MVZ Nord\nHistologischer Befund: unauffällig", "Kardiologie am Hafen\nBefund Echokardiographie", "Gastroskopie vom 03.11.\nBefund: Gastritis", "Röntgen Thorax\nBefund ohne Auffälligkeiten", "Augenzentrum Kiel\nBefund Netzhaut", "Befund\nWerte im Normbereich"];
+const sachen = ["Kfz-Sachverständigenbüro\nBefund: Hagelschaden", "Bezirksschornsteinfeger Feuerstättenbescheid\nBefund: in Ordnung", "Baugutachten Bausubstanz\nBefund: Feuchte im Keller"];
+const f2 = () => [...befunde.filter((t) => !/Gesundheit/.test(buildDocumentIntakePlanVorab("Scan.txt", t))), ...sachen.filter((t) => /Gesundheit/.test(buildDocumentIntakePlanVorab("Scan.txt", t)))];
+assert.deepEqual(f2(), []);
+globalThis.__intakeBefund2Alt = true; const f2Alt = f2().length; delete globalThis.__intakeBefund2Alt;
+assert.ok(f2Alt >= 5, `Gegenprobe F2 nur ${f2Alt}`);
+gruen(`Runde 7: besucht/versucht/Verkehrsbehinderung gehen, Krankheit/Erkrankung/Alkoholsucht/Berufsunfähigkeit bleiben (Gegenprobe ${r7Alt} von 7 falsch); Eingang F2: 6 Arztbefunde ohne Arzt-Wort → Gesundheit, Kfz/Feuerstätte/Bau nicht (Gegenprobe Stand 0efcab7: ${f2Alt} falsch)`);
 const heizung = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");
 globalThis.__intakeDiagnoseAlt = true;
 const heizungAlt = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");

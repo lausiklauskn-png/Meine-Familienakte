@@ -248,4 +248,17 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   assert.ok(alt.length >= 10, `Gegenprobe nur ${alt.length}`);
   gruen(`Texterkennung prüfen: 8 Formulare ohne/mit Profil, 0 harte Angaben lesbar (Seite als Ganzes verdeckt); Gegenprobe Zeile für Zeile: ${alt.length} lesbar`);
 }
+{ // Runde 7 (F4): leckt ein Stück erst durch die gemeinsame Zuordnung, geht nie ein leerer Auftrag hinaus; nur die betroffene Unterlage
+  // bleibt zurück, die Meldung nennt keinen Namen. Gestellte Maske: „GEHEIM“ leckt erst, wenn schon etwas in der Zuordnung steht.
+  const stub = { ...tor, verdecken: (t, m) => { const v = tor.verdecken(t, m); return /GEHEIM/.test(t) && Object.keys(v.map).length > 1 ? { ...v, leck: "Geheimname" } : v; } };
+  const teile = [{ id: "a", text: "Stadtwerke Beispielstadt GmbH\nAbschlag für Mara Testfeld" }, { id: "b", text: "Wolkenpost AG\nBrief GEHEIM an Herrn Ole Brink" }, { id: "c", text: "Hausverwaltung Nord GmbH\nNebenkosten 2025" }];
+  const lauf = async () => { const r = await ki.kiSortieren(stub, null, teile, ["Sonstiges"], []); return "kopieren" in r ? r : { kopieren: [], fehler: [r.leck] }; };
+  const neu = await lauf();
+  assert.ok(neu.kopieren.length === 1 && neu.kopieren[0].auftrag.trim() && !/GEHEIM/.test(neu.kopieren[0].auftrag) && /### T1/.test(neu.kopieren[0].auftrag) && /### T3/.test(neu.kopieren[0].auftrag), JSON.stringify(neu.kopieren.map((k) => k.auftrag.slice(-120))));
+  assert.deepEqual(neu.fehler, [ki.NICHT_GESENDET(2)]);
+  assert.ok(!neu.fehler.join(" ").includes("Geheimname"));
+  globalThis.__leerAuftragAlt = true; const alt = await lauf(); delete globalThis.__leerAuftragAlt;
+  assert.ok(alt.kopieren.some((k) => !k.auftrag.trim()) || alt.fehler.some((f) => /Geheimname/.test(f)), JSON.stringify(alt.fehler));
+  gruen(`Kein leerer Auftrag: Unterlage 2 leckt erst mit der gemeinsamen Zuordnung → nur sie bleibt zurück („${ki.NICHT_GESENDET(2)}“), T1 und T3 gehen; Gegenprobe Stand 0efcab7: leerer Auftrag bzw. Name in der Meldung`);
+}
 console.log(`\nMit KI bearbeiten: ${n} grün`);

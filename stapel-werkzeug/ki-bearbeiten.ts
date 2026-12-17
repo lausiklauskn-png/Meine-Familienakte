@@ -227,11 +227,21 @@ const gemeinsameAus = () => !!(globalThis as { __zuordnungJeStueck?: boolean }).
 const harterFehler = (e: unknown) => /Schlüssel|Internet|angehalten|abort/i.test(String((e as Error)?.message || (e as Error)?.name));
 
 /** Ein Stück Sortieren: Teile mit Klartext fallen heraus (Fehlertext), der Rest geht als EIN Auftrag. */
+/** F4 (Runde 7): die Meldung nennt nie den Namen. Gegenprobe `__leerAuftragAlt` = Stand 0efcab7 (leerer Auftrag möglich, Name in der Meldung). */
+const leerAlt = () => !!(globalThis as { __leerAuftragAlt?: boolean }).__leerAuftragAlt;
+export const NICHT_GESENDET = (nr: number) => `Teil ${nr}: 1 Unterlage nicht gesendet (Name wäre lesbar geblieben).`;
 function sortierStueck(tor: KiTor, stueck: KiTeil[], bereiche: readonly string[], arten: readonly string[], nr0: number, fehler: string[], alle: readonly KiTeil[], z: { map: Record<string, string>; uebersicht?: string[] } = { map: {} }) {
-  const sauber = stueck.filter((t, j) => { const a = sortierAuftrag(tor, [t], bereiche, arten); if (a.leck) fehler.push(`Teil ${nr0 + j + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.`); return !a.leck; });
-  const a = sauber.length ? sortierAuftrag(tor, sauber, bereiche, arten, { alle, map: gemeinsameAus() ? undefined : z.map, uebersicht: gemeinsameAus() || uebersichtJeStueck() ? undefined : z.uebersicht }) : null;
-  if (a && !gemeinsameAus()) z.map = a.map;
-  return { sauber, a };
+  let sauber = stueck.filter((t, j) => { const a = sortierAuftrag(tor, [t], bereiche, arten); if (a.leck) fehler.push(leerAlt() ? `Teil ${nr0 + j + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.` : NICHT_GESENDET(nr0 + j + 1)); return !a.leck; });
+  const bauen = (liste: KiTeil[]) => liste.length ? sortierAuftrag(tor, liste, bereiche, arten, { alle, map: gemeinsameAus() ? undefined : z.map, uebersicht: gemeinsameAus() || uebersichtJeStueck() ? undefined : z.uebersicht }) : null;
+  let a = bauen(sauber);
+  // F4: leckt erst das ganze Stück (gemeinsame Zuordnung), die betroffene Unterlage herausnehmen und den Rest neu bauen – nie ein leerer Auftrag
+  if (a?.leck && !leerAlt()) {
+    const behalten: KiTeil[] = [];
+    for (const t of sauber) { const probe = bauen([...behalten, t]); if (probe?.leck) fehler.push(NICHT_GESENDET(nr0 + stueck.indexOf(t) + 1)); else behalten.push(t); }
+    sauber = behalten; a = bauen(sauber);
+  }
+  if (a && !a.leck && !gemeinsameAus()) z.map = a.map;
+  return { sauber, a: a && (a.leck || !a.auftrag.trim()) && !leerAlt() ? null : a };
 }
 /** Weg 1 (Sortieren und benennen) für beliebig viele Teile. */
 export async function kiSortieren(tor: KiTor, frager: KiFrager | null, teile: KiTeil[], bereiche: readonly string[], arten: readonly string[],
@@ -264,7 +274,7 @@ function ocrStueck(tor: KiTor, stueck: KiOcrTeil[], nr0: number, fehler: string[
   let map: Record<string, string> = {}; const teileA: Array<{ t: KiOcrTeil; vorsilbe: string; zeilen: Map<string, string> }> = []; const zeilen: string[] = []; let kopf = "";
   for (const [j, t] of stueck.entries()) {
     const a = ocrAuftrag(tor, t.seiten, map, `T${j + 1}`);
-    if (a.leck) { fehler.push(`Teil ${nr0 + j + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.`); continue; }
+    if (a.leck) { fehler.push(leerAlt() ? `Teil ${nr0 + j + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.` : NICHT_GESENDET(nr0 + j + 1)); continue; }
     map = a.map; teileA.push({ t, vorsilbe: `T${j + 1}`, zeilen: a.zeilen });
     const z = a.auftrag.split("\n"); if (!kopf) kopf = z.filter((x) => !/^T\d+S\d+Z\d+: /.test(x)).join("\n").trim();
     zeilen.push(...z.filter((x) => /^T\d+S\d+Z\d+: /.test(x)));

@@ -116,6 +116,11 @@ const H3_AUS = () => H2_AUS() || !!(globalThis as { __maske3Aus?: boolean }).__m
 /** Runde 5 (Hinweise der Prüf-Sitzung zur Mechanik): Gegenprobe Stand 027b53c. */
 /** Runde 6 (HS4): Gegenprobe Stand 97d399f. */
 /** Runde 6 Nachtrag (G, H2-Rest): Gegenprobe Stand 566b22e. */
+/** Runde 7 (letzte Bau-Runde, HS4): Gegenprobe Stand 0efcab7. */
+const H8_AUS = () => H7C_AUS() || !!(globalThis as { __maske10Aus?: boolean }).__maske10Aus;
+/** F1: feste Alltagsliste – Wörter, die auch nach Artikel gewöhnlich sind (Jahreszeiten, Eigenschaftswörter, Berufe/Tiere/Sachen). */
+const ALLTAGS_FEST = new Set([..."sommer winter frühling herbst lange lang kurz klein groß gross alt neu jung stark schön sauer fröhlich still richter koch bauer schäfer fischer weber wagner schneider müller fuchs wolf hahn vogel fink engel kaiser könig berg stein".split(" ")]);
+const alltagsFest = (v: string) => ALLTAGS_FEST.has(v.toLowerCase()) || KEIN_ORT.test(v);
 const H7C_AUS = () => H7B_AUS() || !!(globalThis as { __maske9Aus?: boolean }).__maske9Aus;
 const H7B_AUS = () => H7_AUS() || !!(globalThis as { __maske8Aus?: boolean }).__maske8Aus;
 const H7_AUS = () => H6_AUS() || !!(globalThis as { __maske7Aus?: boolean }).__maske7Aus;
@@ -140,7 +145,7 @@ const ARTIKEL_GROSS = ARTIKEL_VOR.split("|").map((a) => a[0].toUpperCase() + a.s
 /** Formular- und Fachwörter: nie ein Name („Arbeitslohn“, „Personen“, „Kreditinstitut“, „Beruf“, „MONAT“ …). */
 const FORMWORT_LISTE = new Set(`beruf arbeitgeber arbeitnehmer person personen angaben kreditinstitut geldinstitut erwerb monat jahr datum summe
   januar februar märz april mai juni juli august september oktober november dezember lohnsteuer anmeldung abmeldung kollegen partner partnerin
-  söhne erben akte sachen kollege kollegin hausarzt hausärztin autohaus praxis apotheke kanzlei büro hof`.split(/\s+/).filter(Boolean));
+  söhne erben akte sachen kollege kollegin hausarzt hausärztin autohaus praxis apotheke kanzlei büro hof zeitraum`.split(/\s+/).filter(Boolean));
 const FORMWORT_ENDE = /(?:lohn|löhne|geld|gelder|kasse|kassen|institut|datum|klasse|ung|ungen|heit|keit|schaft|nummer|betrag|beträge|stelle|amt|ämter|personen|angaben|erwerb|einkommen|steuer|steuern|versicherung|beitrag|beiträge|bescheinigung|zins|zinsen|rente|renten|konto|monat|summe|gebühr|kosten|leistung|zulage|zuschlag|abzug|freibetrag|arzt|ärztin|haus|akte)$/i;
 export function istFormwort(w: string): boolean {
   const k = w.toLowerCase().replace(/[.,;:]+$/, "");
@@ -423,7 +428,10 @@ function allerweltsName(text: string, v: string): boolean {
   const e = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // N2 (Runde 4): „kommt klein vor“ nur als ganzes Wort im Satz – nicht in Mail-Adresse, Dateiname, Webadresse („ilka.wolkenstein(at)…“)
   const klein = H6_AUS() ? new RegExp(`(?<![\\p{L}])${e.toLowerCase()}(?![\\p{L}])`, "u") : new RegExp(`(?<![\\p{L}\\p{N}_/@-]|[\\p{L}\\p{N}]\\.)${e.toLowerCase()}(?![\\p{L}\\p{N}_/@-]|\\.[\\p{L}\\p{N}]|\\(at\\))`, "u");
-  return istFormwort(v) || HAUPTWORT_ENDE.test(v) || alsHauptwort(text, v) || klein.test(text)
+  // F1 (Runde 7): „steht mit Artikel im Text“ zählt nicht, wenn eine Zeile dieser Unterlage das Wort als Namen führt („Herrn Sandmoor ⏎ Der
+  // Sandmoor aus dem dritten Stock“) – außer es steht auf der festen Alltagsliste
+  const mitArtikel = alsHauptwort(text, v) && (H8_AUS() || alltagsFest(v) || !text.split("\n").some((z) => nameInZeile(z, v)));
+  return istFormwort(v) || HAUPTWORT_ENDE.test(v) || mitArtikel || klein.test(text)
     // M6 (HS4 17.12.): vor einer Jahreszahl („Sommer 2026“) oder am Satzanfang vor einem kleinen Wort („Kurz gesagt“, „Lange dauert es“)
     || (!H5_AUS() && alltagsName(v) && new RegExp(`(?<![\\p{L}\\p{N}])${e}\\s+(?:19|20)\\d{2}(?!\\d)|(?:^|[.!?:]\\s+|\\n\\s*)${e}\\s+\\p{Ll}`, "u").test(text));
 }
@@ -734,7 +742,8 @@ export function leckSuchen(text: string, map: Record<string, string>): string | 
         if (fuegung(v, vor, nach)) continue;
         if (JAHRESZEIT.test(v) && (ARTIKEL_DAVOR.test(vor) || /^\s+(?:19|20)\d{2}(?!\d)/.test(nach)) && !nameInZeile(zeile, v)) continue;
         // nach Artikel kein Leck, außer in derselben Zeile steht es als Name (wie beim Verdecken; Namen anderer Unterlagen sind dort schon verdeckt)
-        if (ARTIKEL_DAVOR.test(vor) && !nameInZeile(zeile, v)) continue;
+        // F1 (b): nach Artikel kein Leck nur für die feste Alltagsliste, Formwörter und Hauptwort-Endungen
+        if (ARTIKEL_DAVOR.test(vor) && !nameInZeile(zeile, v) && (H8_AUS() || alltagsFest(v) || istFormwort(v) || HAUPTWORT_ENDE.test(v))) continue;
         return w;
       }
       // M6: ein Namenswort, das wie ein gewöhnliches Wort steht (vor Jahreszahl, am Satzanfang vor kleinem Wort), ist kein Leck
@@ -831,6 +840,13 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
     sicher.push(w);
     namen.push({ value: w, type: "NAME" });
   }
+  // F3 (Runde 7): „Familie/Fam./Eheleute/Ehepaar <Name>“ überall in der Zeile („Sehr geehrte Familie Krähenwinkel,“, „Mietvertrag mit Familie …“),
+  // außer Stopp-/Formwort („Familie und Beruf“, „Familie & Personen“)
+  if (!H8_AUS()) for (const m of text.matchAll(/(?<![\p{L}])(?:Familie|Fam\.|Eheleute[n]?|Ehepaar)[ \t]+(?:(?:\p{Lu}\p{Ll}+[ \t]+(?:und|u\.|&)[ \t]+)?\p{Lu}\p{Ll}+[ \t]+)?(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)(?![\p{L}])/gu)) {
+    const w = m[1]; if (nie.has(w.toLowerCase()) || istStopp(w) || istFormwort(w) || KEIN_NAMENSTEIL.has(w.toLowerCase()) || /^(?:Personen|Beruf|Kinder|Angehörige)$/.test(w)) continue;
+    sicher.push(w); namen.push({ value: w, type: "NAME" });
+    const ganz = m[0].replace(/^(?:Familie|Fam\.|Eheleute[n]?|Ehepaar)[ \t]+/u, "").trim(); if (ganz !== w) { sicher.push(ganz); namen.push({ value: ganz, type: "NAME" }); }
+  }
   // Runde 6 (H3): nach Herr/Frau/Familie ist auch ein Feld- oder Stellenwort ein Familienname („Herr Bank“, „Familie Ort“, „Frau Titel“)
   if (!H7B_AUS()) for (const m of text.matchAll(/(?<![\p{L}])(?:Herrn?|Frau|Familie)[ \t]+(\p{Lu}\p{Ll}{1,})(?=[ \t]*(?:[,.;:!?)\n]|$|[ \t]+\p{Ll}))/gu)) {
     const w = m[1]; if (nie.has(w.toLowerCase()) || AMT_TITEL.test(w) || /^(?:Doktor|Professor|Pfarrer|Direktor|Präsident|Minister|Kollege|Kollegin|Nachbar|Nachbarin)$/.test(w)) continue;
@@ -914,6 +930,8 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   const echterName = (v: string) => !H7B_AUS() && (alsNameImText(text, v) || v.split(/[\s,-]+/).some((x) => profilWoerter.has(x.toLowerCase())));
   const funde = maskeFunde(text).filter((f) => H6_AUS() || !/^(?:NAME|PERSON|GEBURTSORT|ORT)$/.test(f.type) || !nurBeschriftung(f.value) || (/^(?:NAME|PERSON)$/.test(f.type) && echterName(f.value)));
   if (!H6_AUS()) for (let i = namen.length - 1; i >= 0; i--) if (nurBeschriftung(namen[i].value) && !echterName(namen[i].value)) namen.splice(i, 1);
+  // F1 (Runde 7): Plural/Genitiv eines Namens („Bei den Brinkholms“, „Sandmoors Hund“) mit verdecken
+  if (!H8_AUS()) for (const n of [...namen]) { const w = n.value.trim(); if (/^\p{Lu}\p{Ll}{3,}$/u.test(w) && new RegExp(`(?<![\\p{L}])${w}s(?![\\p{L}])`, "u").test(text)) namen.push({ value: `${w}s`, type: n.type }); }
   const werte = [...funde, ...namen].sort((a, b) => b.value.length - a.value.length);
   // Werte früherer Texte gleich ersetzen (nur ganze Wörter) – außer was inzwischen bleiben darf.
   const vorher = bekannteEinsetzen(text, map, (wert) => nie.has(wert.trim().toLowerCase()) || ort.has(wert.trim()) || (!H6_AUS() && nurBeschriftung(wert)));
@@ -1350,6 +1368,25 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const e9 = r7();
       const g9 = globalThis as { __maske9Aus?: boolean }; g9.__maske9Aus = true; const rot9 = r7(); delete g9.__maske9Aus;
       t("Runde 6 Nachtrag: Straße allgemein vor PLZ, Formularzeile, „aus/in … geboren“", e9.length === 0 && rot9.length >= 3, e9.length ? e9.join(" · ") : `richtig; Gegenprobe Stand 566b22e: ${rot9.length} Fehler`);
+    }
+    // Runde 7 (letzte Bau-Runde): F1 echter Name nach Artikel, wenn eine Zeile ihn als Namen führt (auch Plural „die Brinkholms“);
+    // F3 „Familie/Fam./Eheleute/Ehepaar <Name>“ überall (Gegenprobe Stand 0efcab7)
+    {
+      const r10 = () => {
+        const fehler: string[] = [];
+        for (const [t10, w] of [["Beschwerde über Herrn Sandmoor\nDer Sandmoor aus dem dritten Stock lärmt.", "Sandmoor"], ["Frau Windlicht schreibt.\nDie Windlicht will kommen.", "Windlicht"],
+          ["Herr Hoffmann zahlt nicht.\nVom Hoffmann fehlt jede Spur.", "Hoffmann"], ["Familie Brinkholm, Lindenweg 3\nBei den Brinkholms ist es laut.", "Brinkholm"],
+          ["Sehr geehrte Familie Krähenwinkel,", "Krähenwinkel"], ["Mietvertrag mit Familie Möwenfeld über die Wohnung", "Möwenfeld"], ["Eheleute Tore und Ilka Sandmoor", "Sandmoor"], ["Ehepaar Wiekhoff zieht aus", "Wiekhoff"]] as Array<[string, string]>) {
+          const r = maskieren(p, t10, leer); if (r.text.includes(w)) fehler.push(`lesbar: ${w}`);
+        }
+        for (const [t10, w] of [["Vereinbarkeit von Familie und Beruf", "Familie und Beruf"], ["Name: Steuerklasse\nDie Steuerklasse wurde geändert. Der Zeitraum ist lang.\nHerr Zeitraum", "Der Zeitraum ist lang"], ["Herrn Malte Richter,\nder Richter hat entschieden.", "der Richter hat"]]) {
+          const r = maskieren(p, t10, leer); if (!r.text.includes(w) || r.leck) fehler.push(`zu viel/Fehlalarm: ${w} ${r.leck || ""}`);
+        }
+        return fehler;
+      };
+      const e10 = r10();
+      const g10 = globalThis as { __maske10Aus?: boolean }; g10.__maske10Aus = true; const rot10 = r10(); delete g10.__maske10Aus;
+      t("Runde 7: F1 Name nach Artikel (auch Plural), F3 Familie/Eheleute/Ehepaar + Name; Sachwort nach Artikel bleibt", e10.length === 0 && rot10.length >= 5, e10.length ? e10.join(" · ") : `richtig; Gegenprobe Stand 0efcab7: ${rot10.length} Fehler`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];

@@ -8,7 +8,9 @@ import { X } from "lucide-react";
 /** `kennungen`: „T1 = Dateiname“ – nur auf dem Gerät gezeigt, damit Rückfragen der KI („Was ist T4?“) zuzuordnen sind. */
 export type KopierSchritt = { auftrag: string; lesen: (antwort: string) => number; kennungen?: Array<{ k: string; name: string }> };
 
-export function KiKopierFenster({ titel, grund, auftraege, onClose }: { titel: string; grund: string; auftraege: KopierSchritt[]; onClose: () => void }) {
+export function KiKopierFenster({ titel, grund, auftraege: alleAuftraege, onClose }: { titel: string; grund: string; auftraege: KopierSchritt[]; onClose: () => void }) {
+  // F4 (Runde 7): nie einen leeren Auftrag zum Kopieren anbieten
+  const auftraege = (globalThis as { __leerAuftragAlt?: boolean }).__leerAuftragAlt ? alleAuftraege : alleAuftraege.filter((x) => x.auftrag.trim());
   const [k, setK] = useState(0);
   const [antwort, setAntwort] = useState("");
   const [stand, setStand] = useState("");

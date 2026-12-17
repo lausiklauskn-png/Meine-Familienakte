@@ -14,7 +14,9 @@ const artGesund = (art: string) => (r5Alt() ? GESUNDHEIT_ARTEN_ALT : GESUNDHEIT_
 const TEXT_RIEGEL_R5 = /(?<![\p{L}])(?:Depression\p{L}*|depressiv\p{L}*|ADHS|ADS|Autismus|Autist\p{L}*|Legasthenie|Dyskalkulie|GdB|Grad\s+der\s+Behinderung|Merkzeichen|arbeitsunfähig\s+erkrankt|Insulin\p{L}*|Metformin|Inkontinenz\p{L}*|Sanitätshaus\p{L}*|Eingliederungsmanagement|BEM-Gespräch)(?![\p{L}])/u;
 const r6Alt = () => r5Alt() || !!(globalThis as { __gesundheitKi5Alt?: boolean }).__gesundheitKi5Alt;
 /** Runde 6 (HS4 G): Krankheitsnamen und -endungen, auch im Wort („Sehbehinderung“, „Chemotherapie“, „Herzinfarkt“). */
-const TEXT_RIEGEL_R6 = /(?:\p{L}*(?:krankheit|erkrankung|behinderung|therapie|infarkt)\p{L}*|\p{L}+(?:sucht|abhängigkeit)(?![\p{L}])|(?<![\p{L}])(?:Epilepsie|epileptisch\p{L}*|Krebs\p{L}*|Tumor\p{L}*|Leukämie|Schwangerschaft\p{L}*|schwanger|Beschäftigungsverbot|Mutterschutz|Demenz|Alzheimer|Schizophrenie|Psychose|Zöliakie|Diabetes|Schwerhörig\p{L}*|Hörgerät\p{L}*|Blindengeld|Blindheit|Sehbehindert\p{L}*|Rollstuhl\p{L}*|Dialyse|Transplantation|HIV|Hepatitis)(?![\p{L}]))/u;
+/** Stand 0efcab7 (Gegenprobe `__gesundheitKi6Alt`): „…sucht“ traf auch „besucht/versucht“, jede „…behinderung“ zählte. */
+const TEXT_RIEGEL_R6_ALT = /(?:\p{L}*(?:krankheit|erkrankung|behinderung|therapie|infarkt)\p{L}*|\p{L}+(?:sucht|abhängigkeit)(?![\p{L}])|(?<![\p{L}])(?:Epilepsie|epileptisch\p{L}*|Krebs\p{L}*|Tumor\p{L}*|Leukämie|Schwangerschaft\p{L}*|schwanger|Beschäftigungsverbot|Mutterschutz|Demenz|Alzheimer|Schizophrenie|Psychose|Zöliakie|Diabetes|Schwerhörig\p{L}*|Hörgerät\p{L}*|Blindengeld|Blindheit|Sehbehindert\p{L}*|Rollstuhl\p{L}*|Dialyse|Transplantation|HIV|Hepatitis)(?![\p{L}]))/u;
+const TEXT_RIEGEL_R6 = /(?:(?<![\p{L}])(?!(?:Verkehrs|Bau|Bahn|Sicht|Betriebs|Straßen)behinderung)\p{L}*(?:[Kk]rankheit|[Ee]rkrankung|[Bb]ehinderung|[Tt]herapie|[Ii]nfarkt)\p{L}*|(?<![\p{L}])(?:Alkohol|Drogen|Spiel|Nikotin|Medikamenten|Mager|Ess|Kauf|Internet|Glücksspiel)?[Ss]ucht(?:erkrankung|klinik|beratung|kranke[rn]?)?(?![\p{L}])|\p{L}*(?:[Aa]lkohol|[Dd]rogen|[Mm]edikamenten|[Nn]ikotin)abhängigkeit|(?<![\p{L}])(?:Epilepsie|epileptisch\p{L}*|Krebs\p{L}*|Tumor\p{L}*|Leukämie|Schwangerschaft\p{L}*|schwanger|Beschäftigungsverbot|Mutterschutz|Demenz|Alzheimer|Schizophrenie|Psychose|Zöliakie|Diabetes|Schwerhörig\p{L}*|Hörgerät\p{L}*|Blindengeld|Blindheit|Sehbehindert\p{L}*|Rollstuhl\p{L}*|Dialyse|Transplantation|HIV|Hepatitis)(?![\p{L}]))/u;
 /** Erwerbsminderung/Berufsunfähigkeit nur mit Personenbezug (Bescheid, Bewilligung, Ablehnung, Antrag, „Ihre“) – nicht Renteninformation, nicht Beitragsrechnung. */
 const ERWERB = /(?<![\p{L}])(?:Erwerbsminderung\p{L}*|erwerbsgemindert\p{L}*|Berufsunfähigkeit\p{L}*|berufsunfähig)(?![\p{L}])/u;
 const ERWERB_PERSON = /(?<![\p{L}])(?:Bescheid|Bewilligung|bewilligt|Ablehnung|abgelehnt|Antrag|Ihre|Ihr|Leistungsfall|Gutachten)(?![\p{L}])/u;
@@ -57,9 +59,10 @@ function gesundheitNachStelle(u: GesundheitMerkmal): boolean {
   if (!u.text) return false;
   if (TEXT_RIEGEL.test(u.text) || (!r5Alt() && TEXT_RIEGEL_R5.test(u.text))) return true;
   if (r6Alt()) return !r5Alt() && (ERWERB.test(u.text) || UNTERBRINGUNG.test(u.text)); // Stand 566b22e: ohne Bezug
-  if (TEXT_RIEGEL_R6.test(u.text)) return true;
+  if (((globalThis as { __gesundheitKi6Alt?: boolean }).__gesundheitKi6Alt ? TEXT_RIEGEL_R6_ALT : TEXT_RIEGEL_R6).test(u.text)) return true;
   const ganz = `${u.titel || ""}\n${u.text}`;
-  if (ERWERB.test(u.text) && ERWERB_PERSON.test(ganz) && !ERWERB_NICHT.test(ganz)) return true;
+  // Runde 7: Erwerbsminderung/BU immer halten – nur die enge Ausnahmeliste (Renteninformation, Beitragsrechnung, Versicherungsschein, Nachtrag)
+  if (ERWERB.test(u.text) && ((globalThis as { __gesundheitKi6Alt?: boolean }).__gesundheitKi6Alt ? ERWERB_PERSON.test(ganz) : true) && !ERWERB_NICHT.test(ganz)) return true;
   return UNTERBRINGUNG.test(u.text) && UNTERBRINGUNG_KONTEXT.test(u.text);
 }
 /** Teilt eine Auswahl: was hinaus darf und was (bei verdeckter Gesundheit) hier bleibt. */
