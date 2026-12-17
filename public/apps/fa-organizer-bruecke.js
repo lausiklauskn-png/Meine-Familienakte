@@ -171,6 +171,19 @@
     } catch { /* Browser: eigene Ordnerwahl des Organizers */ }
     // 2.28.120 Nachtlauf (Grundsatz: alles bleibt im Organizer): Wachhalten mit Leistenmeldung, nachts „Genau“, gemerkter Scan-Ordner
     if (akte() && typeof akte().wach === "function") W.DO_RAHMEN.wach = function () { return akte().wach(); };
+    // 2.28.123 (Vorschlag DO #177): „Direkt mit Claude“ (Vertrag wie StapelKi.direkt) – der Organizer gibt nur pseudonymisierten Text
+    //    hinein. Der Abbruch kommt aus dem Rahmen; die Akte bekommt ein Signal ihres eigenen Fensters (fetch nimmt kein fremdes Signal).
+    var kiAlt = false; try { kiAlt = !!W.parent.__kiDirektAlt; } catch { /* ohne Hülle */ } // nur die Gegenprobe: alter Stand ohne Haken
+    if (!kiAlt && akte() && typeof akte().kiDirekt === "function") W.DO_RAHMEN.kiDirekt = function () {
+      return akte().kiDirekt().then(function (weg) {
+        if (!weg || typeof weg.fragen !== "function") return weg;
+        return { fragen: function (auftrag, signal) {
+          var c = new W.parent.AbortController();
+          if (signal) { if (signal.aborted) c.abort(); else signal.addEventListener("abort", function () { c.abort(); }, { once: true }); }
+          return weg.fragen(String(auftrag), c.signal);
+        } };
+      });
+    };
     if (akte() && akte().lesart) W.DO_RAHMEN.lesart = { lesen: function () { return akte().lesart.lesen(); }, waehlen: function (w) { akte().lesart.waehlen(w); } };
     try {
       if (akte() && akte().nativ() && akte().stapelOrdner) {
