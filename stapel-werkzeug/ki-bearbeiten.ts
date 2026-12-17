@@ -143,7 +143,9 @@ export function lernZaehlen(z: LernZaehler, e: LernEintrag): LernZaehler {
 // verliert die fertigen Stücke nicht. Ein Teil, der Klartext enthielte (`leck`), geht nicht hinaus; die übrigen schon.
 export type KiFrager = { fragen: (auftrag: string, signal?: AbortSignal) => Promise<string> };
 export type KiOcrTeil = { id: string; seiten: KiSeite[] };
-export type KopierAuftrag<E> = { auftrag: string; lesen: (antwort: string) => E };
+/** `kennungen`: welche Kennung im Auftrag (T1, T2 …) zu welchem Teil gehört – nur für die Anzeige auf dem Gerät (2.28.123, Klaus: die
+ *  Rückfragen der KI „T4 …“ ließen sich keiner Datei zuordnen). Die Namen der Dateien gehen nie in den Auftrag. */
+export type KopierAuftrag<E> = { auftrag: string; lesen: (antwort: string) => E; kennungen?: Array<{ k: string; id: string }> };
 export const KI_STUECK = 12;
 export const inStuecken = <T,>(liste: readonly T[], groesse = KI_STUECK): T[][] => Array.from({ length: Math.ceil(liste.length / groesse) }, (_, i) => liste.slice(i * groesse, i * groesse + groesse));
 type Lauf<E> = { fortschritt?: (i: number, n: number) => void; signal?: AbortSignal; jeStueck?: (e: E) => void; stueck?: number };
@@ -160,7 +162,7 @@ export async function kiSortieren(tor: KiTor, frager: KiFrager | null, teile: Ki
   const st = inStuecken(teile, o.stueck); const fehler: string[] = [];
   if (!frager) {
     const kopieren: Array<KopierAuftrag<Map<string, KiSortVorschlag>>> = [];
-    for (const [i, x] of st.entries()) { const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => sortierAntwortLesen(tor, antwort, a.map, sauber, bereiche) }); }
+    for (const [i, x] of st.entries()) { const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => sortierAntwortLesen(tor, antwort, a.map, sauber, bereiche), kennungen: sauber.map((t, j) => ({ k: `T${j + 1}`, id: t.id })) }); }
     if (!kopieren.length && fehler.length) return { leck: fehler[0] };
     return { kopieren, fehler };
   }
@@ -198,7 +200,7 @@ export async function kiTextPruefen(tor: KiTor, frager: KiFrager | null, teile: 
   const st = inStuecken(teile, o.stueck); const fehler: string[] = [];
   if (!frager) {
     const kopieren: Array<KopierAuftrag<Map<string, KiBerichtigung[]>>> = [];
-    for (const [i, x] of st.entries()) { const a = ocrStueck(tor, x, i * (o.stueck || KI_STUECK), fehler); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => ocrLesen(a.teileA, antwort) }); }
+    for (const [i, x] of st.entries()) { const a = ocrStueck(tor, x, i * (o.stueck || KI_STUECK), fehler); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => ocrLesen(a.teileA, antwort), kennungen: a.teileA.map((x) => ({ k: x.vorsilbe, id: x.t.id })) }); }
     if (!kopieren.length && fehler.length) return { leck: fehler[0] };
     return { kopieren, fehler };
   }
