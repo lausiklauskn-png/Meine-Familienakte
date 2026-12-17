@@ -111,8 +111,14 @@ const H2_AUS = () => HAERTUNG_AUS() || !!(globalThis as { __maske2Aus?: boolean 
 const H3_AUS = () => H2_AUS() || !!(globalThis as { __maske3Aus?: boolean }).__maske3Aus;
 /** Runde 3 der Prüfung (HS4 17.12.): nach der STELLE entscheiden – starker Zusammenhang verdeckt immer, ein Allerweltswort aber nur dort
  *  (nicht „im Winter“). Gegenprobe: Stand 65279e1. */
+/** M6/DO (HS4 17.12. nachmittags): Gegenprobe Stand 52a7d71. */
+const H5_AUS = () => H4_AUS() || !!(globalThis as { __maske5Aus?: boolean }).__maske5Aus;
 const H4_AUS = () => H3_AUS() || !!(globalThis as { __maske4Aus?: boolean }).__maske4Aus;
 const ARTIKEL_VOR = "der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|ihr|ihre|ihren|ihrem|unser|unsere|im|am|vom|zum|zur|beim|ins";
+/** M6: Nachnamen, die zugleich gewöhnliche Wörter sind – nur für sie gelten „vor Jahreszahl“ und „Satzanfang vor kleinem Wort“ als
+ *  gewöhnliches Wort (sonst bliebe „Mara ruft an“ lesbar). */
+const ALLTAGS_NAMEN = new Set("sommer winter frühling herbst lange lang kurz klein groß gross alt neu jung fröhlich freund kaiser könig bauer koch richter schäfer fuchs wolf hahn vogel fink berg stein engel weiss weiß schwarz braun roth roth grün brandt ernst frank fischer becker müller schmidt schneider weber wagner hoffmann krause neumann".split(" "));
+const alltagsName = (w: string) => ALLTAGS_NAMEN.has(w.toLowerCase().replace(/s$/, "")) || ALLTAGS_NAMEN.has(w.toLowerCase()) || istFormwort(w);
 const ARTIKEL_GROSS = ARTIKEL_VOR.split("|").map((a) => a[0].toUpperCase() + a.slice(1)).join("|");
 /** Formular- und Fachwörter: nie ein Name („Arbeitslohn“, „Personen“, „Kreditinstitut“, „Beruf“, „MONAT“ …). */
 const FORMWORT_LISTE = new Set(`beruf arbeitgeber arbeitnehmer person personen angaben kreditinstitut geldinstitut erwerb monat jahr datum summe
@@ -398,13 +404,18 @@ export function namenNah(text: string, teile: string[]): string[] {
 function allerweltsName(text: string, v: string): boolean {
   if (!v || /\s/.test(v) || !/^\p{Lu}/u.test(v) || /^⟦/.test(v)) return false;
   const e = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return istFormwort(v) || HAUPTWORT_ENDE.test(v) || alsHauptwort(text, v) || new RegExp(`(?<![\\p{L}])${e.toLowerCase()}(?![\\p{L}])`, "u").test(text);
+  return istFormwort(v) || HAUPTWORT_ENDE.test(v) || alsHauptwort(text, v) || new RegExp(`(?<![\\p{L}])${e.toLowerCase()}(?![\\p{L}])`, "u").test(text)
+    // M6 (HS4 17.12.): vor einer Jahreszahl („Sommer 2026“) oder am Satzanfang vor einem kleinen Wort („Kurz gesagt“, „Lange dauert es“)
+    || (!H5_AUS() && alltagsName(v) && new RegExp(`(?<![\\p{L}\\p{N}])${e}\\s+(?:19|20)\\d{2}(?!\\d)|(?:^|[.!?:]\\s+|\\n\\s*)${e}\\s+\\p{Ll}`, "u").test(text));
 }
 /** Nur dort ersetzen, wo das Wort als Name steht: genau so geschrieben (auch in GROSS), ganzes Wort, nicht im Platzhalter, ohne Artikel davor. */
 function ortsErsetzen(text: string, v: string, tok: string): string {
   const e = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const formen = [...new Set([v, v.toUpperCase()])].map(e).join("|");
-  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)(?:${formen})(?:s(?=[\\s.,;:!?)]|$))?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"), tok);
+  // M6: nicht vor einer Jahreszahl, nicht am Satzanfang vor einem kleinen Wort – dort ist es ein gewöhnliches Wort
+  const nichtGewoehnlich = H5_AUS() || !alltagsName(v) ? "" : `(?!\\s+(?:19|20)\\d{2}(?!\\d))`;
+  const satzanfang = (s0: string, i: number, nach: string) => !H5_AUS() && alltagsName(v) && /^\s+\p{Ll}/u.test(nach) && /(?:^|[.!?:]\s+|\n\s*)$/u.test(s0.slice(0, i));
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)(?:${formen})(?:s(?=[\\s.,;:!?)]|$))?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)${nichtGewoehnlich}`, "gu"), (m, i: number, s0: string) => (satzanfang(s0, i, s0.slice(i + m.length)) ? m : tok));
 }
 /** Feste Begriffe, die einen häufigen Nachnamen enthalten, aber kein Name sind (HS4/Klaus 17.12.2026: „Frau Müller“ verdecken,
  *  den Wein „Müller-Thurgau“ nicht). Nur diese Liste – sonst gilt: im Zweifel verdecken („Müller-Lüdenscheidt“ wird zu „⟦NAME-1⟧-Lüdenscheidt“). */
@@ -465,6 +476,9 @@ export function maskeFunde(text: string): Fund[] {
   // stehen – die Prüfziffer stimmte nicht): mit Feldwort davor gilt jede 11-stellige Nummer als Steuer-ID (Lesefehler, Probe-Daten).
   if (!(globalThis as { __maskeSteuerIdAlt?: boolean }).__maskeSteuerIdAlt)
     nimm(/(?:Steuer-?\s?Id(?:entifikations(?:nummer|nr\.?))?|steuerliche[nr]?\s+Identifikationsnummer|Identifikations-?(?:nummer|nr\.?)|\bIdNr\.?|\bID-Nr\.?|\bTIN)\s*[:.]?\s*([1-9]\d(?:[ /.]?\d{3}){3})(?![\d])/gi, "STEUERID", undefined, 1);
+  // DO 17.12.2026: Aktenzeichen/Geschäftszeichen/Ihr Zeichen nach dem Feldwort GANZ als ⟦AKTENZEICHEN-n⟧ (gleicher Wert = gleicher Platzhalter,
+  // für das Ausschlussverfahren); bisher blieb „Az.: 3 C 1234/25“ lesbar oder nur ein Teil wurde verdeckt. Nur mit Ziffer.
+  if (!H5_AUS()) nimm(/(?:Aktenzeichen|(?<![\p{L}])Az\.?|Geschäftszeichen|Gesch\.-?\s?(?:Z|Zeichen)\.?|(?:Ihr|Ihre|Unser|Unsere|Mein)\s+Zeichen|Kassenzeichen|Vorgangs-?(?:nummer|nr\.?))[ \t]*[:.]?[ \t]*([A-Za-z0-9ÄÖÜäöü](?:[A-Za-z0-9ÄÖÜäöü./-]|[ \t](?=[A-Za-z0-9]))*?[A-Za-z0-9])(?=[ \t]*(?:$|\n|,|;|\)|[ \t]{2}|[ \t]+(?:vom|v\.|und|Datum|Bitte|bitte)(?![\p{L}])))/gmu, "AKTENZEICHEN", (v) => /\d/.test(v) && v.length <= 40, 1);
   nimm(/\b[A-Z]\d{9}\b/g, "KVNR", istKvnr);
   nimm(/\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b/g, "RVNR", istRvnr);
   nimm(/(?:Ausweis|Personalausweis|Reisepass|Pass|Dokumentennummer)[^\n\dA-Z]{0,25}([CFGHJKLMNPRTVWXYZ0-9]{9}\d)\b/g, "AUSWEIS", istAusweisNr, 1);
@@ -613,9 +627,15 @@ export function leckSuchen(text: string, map: Record<string, string>): string | 
   text = ohneFeste(text);
   for (const w of Object.values(map)) {
     if (typeof w !== "string" || !w.trim()) continue;
-    const artikel = !H4_AUS() && !/\s/.test(w.trim()) ? `(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)` : ""; // „im Winter“ ist kein Leck des Namens „Winter“
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${artikel}${w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "iu");
-    if (re.test(text)) return w;
+    const einzeln = !/\s/.test(w.trim());
+    const artikel = !H4_AUS() && einzeln ? `(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)` : ""; // „im Winter“ ist kein Leck des Namens „Winter“
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${artikel}${w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu");
+    for (const m of text.matchAll(re)) {
+      // M6: ein Namenswort, das wie ein gewöhnliches Wort steht (vor Jahreszahl, am Satzanfang vor kleinem Wort), ist kein Leck
+      if (einzeln && !H5_AUS() && alltagsName(w.trim())) { const nach = text.slice((m.index || 0) + m[0].length), vor = text.slice(0, m.index || 0);
+        if (/^\s+(?:19|20)\d{2}(?!\d)/.test(nach) || (/^\s+\p{Ll}/u.test(nach) && /(?:^|[.!?:]\s+|\n\s*)$/u.test(vor))) continue; }
+      return w;
+    }
   }
   return null;
 }
@@ -1049,6 +1069,30 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const e4 = [...lauf4(), ...zwei];
       const g4 = globalThis as { __maske4Aus?: boolean }; g4.__maske4Aus = true; const rot4 = lauf4().length; delete g4.__maske4Aus;
       t("Runde 3 der Prüfung: Stelle statt Wort (Feld, Anrede, „, geb.“), Allerweltswort nur dort, Beschriftung + ein Wort, über zwei Texte", e4.length === 0 && rot4 >= 6, e4.length ? e4.join(" · ") : `11 Fälle + zwei Texte richtig; Gegenprobe Stand 65279e1: ${rot4} rot`);
+    }
+    // HS4/DO 17.12. nachmittags: M6 – Allerweltsnamen aus ANDEREN Unterlagen desselben Auftrags nur im Namenszusammenhang; Aktenzeichen
+    // nach dem Feldwort ganz und gleich; PLZ + Ort nur in einer Zeile (Gegenproben Stand 52a7d71 bzw. `__ortZeileAlt`).
+    {
+      const lauf5 = () => {
+        const a1 = maskieren(p, "Lohnabrechnung\nHerrn Tim Sommer\nName: Winter, Vorname: Lisa\nKontoinhaber: Rosa Kurz\nAz.: 3 C 1234/25", leer);
+        const a2 = maskieren(p, "Stadtwerke Beispielstadt GmbH\nIm Sommer sinkt der Abschlag. Sommer 2026: neuer Tarif.\nKurz gesagt: weniger zahlen. Im Winter steigt er.\nIhr Herr Sommer vom Kundenservice\nIn Sachen Az. 3 C 1234/25\nAktenzeichen 12 O 345/26, Ihr Zeichen: KD 2024 118833 vom 03.11.2026", leer, a1.map);
+        const x = a2.text;
+        const fehler: string[] = [];
+        for (const w of ["Im Sommer sinkt", "Sommer 2026", "Kurz gesagt", "Im Winter steigt", "vom 03.11.2026"]) if (!x.includes(w)) fehler.push(`verdeckt: ${w}`);
+        if (/Herr Sommer/.test(x)) fehler.push("Herr Sommer lesbar");
+        for (const w of ["3 C 1234/25", "12 O 345/26", "KD 2024 118833"]) if (x.includes(w)) fehler.push(`lesbar: ${w}`);
+        const az1 = Object.keys(a1.map).find((k) => a1.map[k] === "3 C 1234/25");
+        if (!az1 || !/^⟦AKTENZEICHEN-\d+⟧$/.test(az1) || !x.includes(`Az. ${az1}`)) fehler.push(`Aktenzeichen nicht gleich: ${az1}`);
+        if (a2.leck) fehler.push(`Leck gemeldet: ${a2.leck}`);
+        return fehler;
+      };
+      const e5 = lauf5();
+      const g5 = globalThis as { __maske5Aus?: boolean; __ortZeileAlt?: boolean }; g5.__maske5Aus = true; const rot5 = lauf5().length; delete g5.__maske5Aus;
+      const ort = (alt: boolean) => { if (alt) g5.__ortZeileAlt = true; const r = maskieren(p, "Postfach 10 20, 24103/12345\nMitgliedsnummer A123456789", leer).text; delete g5.__ortZeileAlt; return r; };
+      const ortNeu = ort(false), ortAlt = ort(true);
+      const ortOk = /Mitgliedsnummer ⟦NUMMER-\d+⟧/.test(ortNeu) && !/⟦ORT-\d+⟧ ⟦NUMMER/.test(ortNeu) && /⟦ORT-\d+⟧ ⟦NUMMER/.test(ortAlt);
+      t("M6 + Aktenzeichen + PLZ/Ort: „Im Sommer“, „Sommer 2026“, „Kurz gesagt“ lesbar, „Herr Sommer“ verdeckt; Aktenzeichen als ⟦AKTENZEICHEN-n⟧ gleich über Texte; PLZ frisst keine Folgezeile",
+        e5.length === 0 && rot5 >= 3 && ortOk, e5.length || !ortOk ? `${e5.join(" · ")} ${ortOk ? "" : `PLZ: ${ortNeu.replace(/\n/g, " / ")}`}` : `richtig; Gegenprobe Stand 52a7d71: ${rot5} Fehler, PLZ alt: ${ortAlt.split("\n").slice(1).join(" / ")}`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];

@@ -230,4 +230,22 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   assert.ok(neu.n <= 1000 && alt.n >= 5 * neu.n, `neu ${neu.n} / alt ${alt.n} Maskierungen`);
   gruen(`Übersicht einmal je Lauf: 200 Unterlagen, 17 Aufträge, ${neu.n} Maskierungen in ${neu.ms} ms (jeder Auftrag mit derselben vollen Übersicht); Gegenprobe Stand 65279e1: ${alt.n} Maskierungen in ${alt.ms} ms`);
 }
+{ // HS4 17.12. (H4): „Texterkennung prüfen“ und „In einem Zug“ verdeckten Zeile für Zeile – ohne Zusammenhang gingen harte Angaben
+  // lesbar hinaus. Jetzt die Seite als Ganzes. Die 8 Formulare der Prüf-Sitzung (erfunden), ohne und mit Profil.
+  const { FORMULARE } = await import("../tests/daten/pruef-formulare.mjs");
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const steht = (t, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?![\\p{L}\\p{N}])`, "u").test(t);
+  const pruefWeg = () => { const offen = []; for (const f of FORMULARE) for (const pr of [[], f.profil]) {
+    const t2 = claudeTor(p, { personen: pr, stellen: [] });
+    const seiten = [{ zeilen: f.text.split("\n").map((text) => ({ text })) }];
+    const a = ki.ocrAuftrag(t2, seiten);
+    if (a.leck) continue; // zurückgehalten ist dicht
+    for (const w of f.hart) if (steht(a.auftrag, w)) offen.push(`${f.name}: ${w}`);
+  } return offen; };
+  const neu = pruefWeg();
+  assert.deepEqual(neu, [], neu.join(" · "));
+  globalThis.__ocrZeilenAlt = true; const alt = pruefWeg(); delete globalThis.__ocrZeilenAlt;
+  assert.ok(alt.length >= 10, `Gegenprobe nur ${alt.length}`);
+  gruen(`Texterkennung prüfen: 8 Formulare ohne/mit Profil, 0 harte Angaben lesbar (Seite als Ganzes verdeckt); Gegenprobe Zeile für Zeile: ${alt.length} lesbar`);
+}
 console.log(`\nMit KI bearbeiten: ${n} grün`);

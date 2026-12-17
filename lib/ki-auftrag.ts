@@ -45,7 +45,8 @@ export const FAMILIEN_MUSTER: Array<{ type: string; regex: RegExp }> = [
   // Straße mit Hausnummer. Jedes Wort davor groß („Alte Gasse 3“) – sonst nahm das Muster den Satzanfang mit („Er wohnt Lindenweg 12“),
   // und der Buchstabe hinter der Nummer nur, wenn kein Wort folgt – sonst fehlte danach das Leerzeichen („⟦ADRESSE-1⟧in Kiel“, 01.12.2026).
   { type: "ADRESSE", regex: /(?<![A-Za-zÄÖÜäöüß])[A-ZÄÖÜ][a-zäöüß.-]+(?:[ -][A-ZÄÖÜ][a-zäöüß.-]+)*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s+\d+(?:\s?[a-z](?![a-zäöüß]))?(?![\d])/g },
-  { type: "ORT", regex: /\b\d{5}\s+[A-ZÄÖÜ][a-zäöüß]+(?:[ -][A-ZÄÖÜ]?[a-zäöüß]+)*/g },
+  // PLZ + Ort nur innerhalb einer Zeile (DO 17.12.2026: „…/12345⏎Mitgliedsnummer“ fraß die Folgezeile). Gegenprobe `__ortZeileAlt`.
+  { type: "ORT", get regex() { return (globalThis as { __ortZeileAlt?: boolean }).__ortZeileAlt ? /\b\d{5}\s+[A-ZÄÖÜ][a-zäöüß]+(?:[ -][A-ZÄÖÜ]?[a-zäöüß]+)*/g : /\b\d{5}[ \t]+[A-ZÄÖÜ][a-zäöüß]+(?:[ -][A-ZÄÖÜ]?[a-zäöüß]+)*/g; } },
   { type: "TELEFON", regex: /(?<![\d.])(?:\+\d{2}\s?|0)\d{2,4}(?:[ /-]\d{2,}){1,3}(?![\d.])/g },
   { type: "KENNZEICHEN", regex: /\b[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}\s?\d{1,4}[EH]?\b/g },
   { type: "NUMMER", regex: /\b(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9][A-Z0-9-]{7,}\b/g },

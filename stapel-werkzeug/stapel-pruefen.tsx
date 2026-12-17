@@ -322,15 +322,22 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     if (neu !== null) { void d.stapelKorrigieren(aktuelleDatei, analyse, b.seite, b.zeile, b.s, b.l, neu); setKorr((k2) => k2 + 1); }
     return true;
   };
-  const trennKiStart = async () => {
-    setHinweis("");
+  // HS4 17.12. (H4): auch „Text mit KI prüfen“ im Trenn-Schritt hat die Gesundheits-Schleuse (Text des Briefs; „mitsenden“ nur dieser Lauf)
+  const [trennGesperrt, setTrennGesperrt] = useState(0);
+  const trennKiStart = async (mitGesund = false) => {
+    setHinweis(""); setTrennGesperrt(0);
     if (!kiAn) { setHinweis(ein?.bearbeitenFehlt || "„Text mit KI prüfen“ ist hier nicht eingerichtet."); return; }
     const tor = kiAn.tor(); if (!tor) { setHinweis(kiAn.torFehlt || "Ohne Pseudonymisierung geht nichts an eine KI – die Maske fehlt."); return; }
     if (!analyse || !aktuell) return;
     const nr = [...trennGewaehlt].filter((t) => teile[t]).sort((a2, b2) => a2 - b2);
     if (!nr.length) { setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“)."); return; }
     const key = aktuell.key, teileJetzt = teile;
-    const ocrTeile: KiOcrTeil[] = nr.map((t) => ({ id: String(t), seiten: teileJetzt[t].map((x) => ({ zeilen: (analyse.seiten[x]?.zeilen || []).map((z) => ({ text: z.text })) })) }));
+    const briefText = (t: number) => teileJetzt[t].map((x) => (analyse.seiten[x]?.zeilen || []).map((z) => z.text).join("\n")).join("\n");
+    const gesundNr = mitGesund || (globalThis as { __trennGesundAlt?: boolean }).__trennGesundAlt ? [] : nr.filter((t) => kiAn.gesundheit?.({ text: briefText(t) }));
+    if (gesundNr.length) setTrennGesperrt(gesundNr.length);
+    const nrSenden = nr.filter((t) => !gesundNr.includes(t));
+    if (!nrSenden.length) { setHinweis(`${gesundNr.length} ${gesundNr.length === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet – sonst nichts gewählt.`); return; }
+    const ocrTeile: KiOcrTeil[] = nrSenden.map((t) => ({ id: String(t), seiten: teileJetzt[t].map((x) => ({ zeilen: (analyse.seiten[x]?.zeilen || []).map((z) => ({ text: z.text })) })) }));
     let zahl = 0;
     const dazu = (m: Map<string, KiBerichtigung[]>) => {
       const neu = [...m].flatMap(([t, l]) => l.map((b) => ({ ...b, seite: teileJetzt[Number(t)][b.seite] })));
@@ -813,8 +820,9 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {analyse && (kiAn || ein?.bearbeitenFehlt) && (() => { const nT = teile.length, g = teile.filter((_, t) => trennGewaehlt.has(t)).length, alle = nT > 0 && g === nT, teil = g > 0 && !alle;
           return <div className="stapel-trenn-ki" data-stapel-trenn-ki>
             <label className="check-row stapel-wahl-alle"><input type="checkbox" checked={alle} aria-checked={teil ? "mixed" : alle} ref={(el) => { if (el) el.indeterminate = teil; }} onChange={() => setTrennWahl({ key: aktuell?.key || "", t: alle ? new Set() : new Set(teile.map((_, t) => t)) })} aria-label="Alle Briefe wählen" data-stapel-trenn-alle/><span>Alle{g > 0 ? ` (${g} gewählt)` : ""}</span></label>
-            <button type="button" className="button secondary klein" disabled={!!arbeit} onClick={() => void trennKiStart()} title="Pseudonymisiert an die KI – Vorschläge kommen als markierte Wörter zurück, nichts ohne deine Bestätigung; Übernommenes lernt die Texterkennung" data-stapel-trenn-ki-start>✦ Text mit KI prüfen ({g})</button>
+            <button type="button" className="button secondary klein" disabled={!!arbeit} onClick={() => void trennKiStart(false)} title="Pseudonymisiert an die KI – Vorschläge kommen als markierte Wörter zurück, nichts ohne deine Bestätigung; Übernommenes lernt die Texterkennung" data-stapel-trenn-ki-start>✦ Text mit KI prüfen ({g})</button>
           </div>; })()}
+        {trennGesperrt > 0 && schritt === 1 && <p className="stapel-unterzeile" data-stapel-trenn-gesundheit={trennGesperrt}>{trennGesperrt} {trennGesperrt === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet · <button type="button" className="text-link" onClick={() => { const n = trennGesperrt; if (!window.confirm(`${n === 1 ? "Diese Gesundheitsunterlage" : `Diese ${n} Gesundheitsunterlagen`} jetzt mitsenden?\n\nSie gehen pseudonymisiert an die KI – nur bei diesem Lauf. Dauerhaft ändern lässt es sich in der App.`)) return; void trennKiStart(true); }} data-stapel-trenn-gesundheit-frei>{`Diese ${trennGesperrt} jetzt mitsenden`}</button></p>}
         {kiLauf && schritt === 1 && <div className="stapel-ki-lauf" role="progressbar" aria-valuenow={kiLauf.i} aria-valuemin={0} aria-valuemax={kiLauf.n} aria-label="KI" data-stapel-ki-lauf={`${kiLauf.i}/${kiLauf.n}`}><span>KI: Teil {kiLauf.i} von {kiLauf.n}</span><progress value={kiLauf.i} max={kiLauf.n}/><button type="button" className="text-link" onClick={() => kiAbbruch.current?.abort()} data-stapel-ki-anhalten>Anhalten</button></div>}
         {analyse && <div className="zf-flaeche" data-zf-offen={zfOffen ? "" : undefined}><PdfLeser seiten={leserSeitenKi} zeichne={zeichne} onWort={onWort} onAlleRichtig={onAlleRichtig} onAlleKi={trennKiAlle} drehung={drehung} onDrehen={(i, g) => setDrehung((alt) => ({ ...alt, [i]: g }))} onSeite={beiSeite} steuerung={leser}
           sprungmarken={teile.map((t, j) => ({ text: `Brief ${j + 1}${briefKopf(j) ? ` · ${briefKopf(j)}` : ""}`, seite: t[0] }))}

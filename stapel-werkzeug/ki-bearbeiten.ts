@@ -112,13 +112,40 @@ export type BerichtigungsArt = "O0" | "T1" | "VVW" | "B3" | "datum" | "betrag" |
 export type KiBerichtigung = { seite: number; zeile: number; s: number; l: number; alt: string; neu: string; art: BerichtigungsArt; /** Kennzeichen/IBAN/Aktenzeichen: nie vorausgewählt */ schutz: boolean };
 
 /** Auftrag für EINEN Teil: jede Zeile mit Nummer „S1Z3“, pseudonymisiert (Zuordnung `map` wird fortgeschrieben). */
+/** Steht ein Wert der Zuordnung noch lesbar im Text (ganzes Wort, ohne Groß/Klein)? Gibt ihn zurück. */
+function wertLesbar(text: string, map: Record<string, string>): string | null {
+  for (const w of Object.values(map)) {
+    const v = String(w || "").trim(); if (v.length < 3) continue;
+    if (new RegExp(`(?<![\\p{L}\\p{N}])${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "iu").test(text)) return v;
+  }
+  return null;
+}
 export function ocrAuftrag(tor: KiTor, seiten: KiSeite[], map: Record<string, string> = {}, vorsilbe = ""): { auftrag: string; map: Record<string, string>; leck: string | null; zeilen: Map<string, string> } {
   const zeilen = new Map<string, string>(); const liste: string[] = [];
-  for (const [s, seite] of seiten.entries()) for (const [z, zl] of seite.zeilen.entries()) {
-    if (!zl.text.trim()) continue;
-    const v = tor.verdecken(zl.text, map); map = v.map;
-    if (v.leck) return { auftrag: "", map, leck: v.leck, zeilen };
-    const k = `${vorsilbe}S${s + 1}Z${z + 1}`; zeilen.set(k, v.text); liste.push(`${k}: ${v.text}`);
+  if ((globalThis as { __ocrZeilenAlt?: boolean }).__ocrZeilenAlt) { // Gegenprobe: Stand bis 65279e1 – Zeile für Zeile, ohne Zusammenhang
+    for (const [s, seite] of seiten.entries()) for (const [z, zl] of seite.zeilen.entries()) {
+      if (!zl.text.trim()) continue;
+      const v = tor.verdecken(zl.text, map); map = v.map;
+      if (v.leck) return { auftrag: "", map, leck: v.leck, zeilen };
+      const k = `${vorsilbe}S${s + 1}Z${z + 1}`; zeilen.set(k, v.text); liste.push(`${k}: ${v.text}`);
+    }
+  } else for (const [s, seite] of seiten.entries()) {
+    // HS4 17.12. (H4): die Seite erst als GANZES verdecken – „Name, Vorname“ ⏎ „Brinkholm, Jesper“, Straße allein, GROSS-Anschriftblock,
+    // „Tag und Ort der Geburt“ ⏎ Werte brauchen den Zusammenhang. Dann die Zeilen aus dem verdeckten Text.
+    const nr = seite.zeilen.map((zl, z) => ({ z, t: zl.text })).filter((x) => x.t.trim());
+    if (!nr.length) continue;
+    const ganz = tor.verdecken(nr.map((x) => x.t.replace(/\n/g, " ")).join("\n"), map);
+    if (ganz.leck) return { auftrag: "", map: ganz.map, leck: ganz.leck, zeilen };
+    map = ganz.map;
+    let verdeckt = ganz.text.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "").split("\n");
+    if (verdeckt.length !== nr.length) {
+      // Zeilenzahl stimmt nicht (die Maske hat Zeilen zusammengefasst): jede Zeile mit der gefüllten Zuordnung verdecken und gegen alle
+      // Werte der Zuordnung prüfen – steht einer noch lesbar da, geht der Teil nicht hinaus.
+      verdeckt = nr.map((x) => { const v = tor.verdecken(x.t, map); map = v.map; return v.text.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, ""); });
+      const offen = wertLesbar(verdeckt.join("\n"), map);
+      if (offen) return { auftrag: "", map, leck: offen, zeilen };
+    }
+    nr.forEach((x, i) => { const k = `${vorsilbe}S${s + 1}Z${x.z + 1}`; const t = verdeckt[i].trim(); zeilen.set(k, t); liste.push(`${k}: ${t}`); });
   }
   const auftrag = [
     "Prüfe diesen Text aus einer Texterkennung auf Lesefehler (z. B. O statt 0, l/I/T statt 1, VV statt W, B statt 3 oder 8, falsch gelesene Daten und Beträge).",
