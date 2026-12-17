@@ -64,7 +64,7 @@ export type FamilienakteRahmen = {
   /** Abgleich in der Akte: steht der volle Name bzw. die eigene Anschrift im Text? Die Anschrift selbst verlässt die Akte nie. */
   ichImText: (text: string) => { name: boolean; anschrift: boolean };
   /** 2.28.123 (HS4 3c): Prüft Text vor dem Kopieren/Senden gegen das Profil der Akte – nur ja/nein und Grund, nie einen Namen. */
-  leckPruefen: (text: string) => Promise<{ leck: boolean; grund: string; kennung?: string }>;
+  leckPruefen: (text: string) => Promise<{ leck: boolean; grund: string; kennung?: string; kennungen: string[] }>;
   /** 2.28.123 (DO-Vorschlag): die Wahl „Gesundheit verdeckt / frei“ der Akte (✦-Fenster) – ab Werk „verdeckt“. Nur lesend. */
   gesundheitZurKi: () => "verdeckt" | "frei";
 };

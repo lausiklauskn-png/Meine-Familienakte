@@ -218,4 +218,16 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   assert.notDeepEqual(g14, g1, "Gegenprobe gleich");
   gruen(`Nummern über die Stücke: T1 und T14 (verschiedene Stücke) tragen dieselben Platzhalter ${p1.join(" ")}, auch „In einem Zug“; Rückweg Platzhalter → VS-4471-2290; Gegenprobe Zuordnung je Stück: ${g1.join(" ")} ≠ ${g14.join(" ")}`);
 }
+{ // Runde 3 der Prüfung (M5): die Übersicht EINMAL je Lauf rechnen – 200 Unterlagen in Stücken zu 12 (17 Aufträge)
+  const teile = Array.from({ length: 200 }, (_, i) => ({ id: `u${i}`, text: `Stadtwerke Beispielstadt GmbH\nAbschlag ${i + 1}\nKundennummer ${80000000 + i}\n${"Verbrauch und Zählerstand. ".repeat(20)}` }));
+  const zaehle = () => { let n = 0; return { t: { ...tor, verdecken: (x, m) => { n++; return tor.verdecken(x, m); } }, n: () => n }; };
+  const lauf = async () => { const z = zaehle(); const t0 = Date.now(); const r = await ki.kiSortieren(z.t, null, teile, ["Energie", "Sonstiges"], []); return { n: z.n(), ms: Date.now() - t0, k: "kopieren" in r ? r.kopieren : [] }; };
+  const neu = await lauf();
+  assert.equal(neu.k.length, 17);
+  assert.ok(neu.k.every((x) => (x.auftrag.match(/^T\d+: /gm) || []).length === 200), "Übersicht in jedem Auftrag vollständig");
+  assert.equal(neu.k[0].auftrag.split(/^Übersicht/m)[1].split("### ")[0], neu.k[16].auftrag.split(/^Übersicht/m)[1].split("### ")[0], "Übersicht in jedem Auftrag gleich");
+  globalThis.__uebersichtJeStueck = true; const alt = await lauf(); delete globalThis.__uebersichtJeStueck;
+  assert.ok(neu.n <= 1000 && alt.n >= 5 * neu.n, `neu ${neu.n} / alt ${alt.n} Maskierungen`);
+  gruen(`Übersicht einmal je Lauf: 200 Unterlagen, 17 Aufträge, ${neu.n} Maskierungen in ${neu.ms} ms (jeder Auftrag mit derselben vollen Übersicht); Gegenprobe Stand 65279e1: ${alt.n} Maskierungen in ${alt.ms} ms`);
+}
 console.log(`\nMit KI bearbeiten: ${n} grün`);

@@ -193,7 +193,7 @@
     // 2.28.123 (HS4 3c): Leck-Prüfung gegen das Profil der Akte vor jedem Kopieren/Senden – { leck, grund }, nie ein Name.
     var leckAlt = false; try { leckAlt = !!W.parent.__leckPruefenAlt; } catch { /* ohne Hülle */ }
     if (!leckAlt && akte() && typeof akte().leckPruefen === "function") W.DO_RAHMEN.leckPruefen = function (text) {
-      return akte().leckPruefen(String(text || "")).then(function (r) { return { leck: !!(r && r.leck), grund: String((r && r.grund) || ""), kennung: r && r.kennung ? String(r.kennung) : undefined }; });
+      return akte().leckPruefen(String(text || "")).then(function (r) { return { leck: !!(r && r.leck), grund: String((r && r.grund) || ""), kennung: r && r.kennung ? String(r.kennung) : undefined, kennungen: r && Array.isArray(r.kennungen) ? r.kennungen.map(String) : [] }; });
     };
     // 2.28.123 (DO-Vorschlag): Wahl „Gesundheit verdeckt / frei“ der Akte; im Zweifel „verdeckt“ (wie ohne Haken).
     var gesAlt = false; try { gesAlt = !!W.parent.__gesundheitZurKiAlt; } catch { /* ohne Hülle */ }

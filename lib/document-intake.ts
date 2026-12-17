@@ -57,7 +57,7 @@ function classifyFile(fileName: string, textHint = "") {
   // Gerätetest 2.28.107 (Punkt 4): Arbeit vor Gesundheit (eine Gehaltsabrechnung nennt „Krankenversicherung“), Versicherungspapiere vor
   // „Rechnung“/„Vertrag“ (Beitragsrechnung, Versicherungsschein). Nur eindeutige Wörter – „Kündigung“ allein bleibt bei den Verträgen.
   if (ARBEIT_WOERTER.test(text)) return { lifeArea: "Rente, Arbeit & Sozialversicherung" as const, category: "Arbeitgeber / Arbeitszeit", documentType: "Arbeit / Rente / Sozialversicherung", privacyClass: "vertraulich" as const };
-  if (has(text, ["arzt", "befund", "klinik", "labor", "diagnose", "krank", "au ", "eau", "krankenkasse", "pflege", "reha", "physio", "zahn", "heuschnupfen", "vorsorgezentrum", "impfpass", "sehtest", "sehtest", "vorsorgeheft", "optik"])) {
+  if (has(text, ["arzt", "befund", "klinik", "labor", ...((globalThis as { __intakeDiagnoseAlt?: boolean }).__intakeDiagnoseAlt ? ["diagnose"] : []), "krank", "au ", "eau", "krankenkasse", "pflege", "reha", "physio", "zahn", "heuschnupfen", "vorsorgezentrum", "impfpass", "sehtest", "sehtest", "vorsorgeheft", "optik"]) || (!(globalThis as { __intakeDiagnoseAlt?: boolean }).__intakeDiagnoseAlt && /(?<![\p{L}])diagnosen?(?![\p{L}])/u.test(text))) {
     return { lifeArea: "Gesundheit & Pflege" as const, category: has(text, ["au ", "eau", "krankmeldung"]) ? "AU / eAU / Krankmeldung" : has(text, ["krankenkasse", "leistung"]) ? "Krankenkasse / Leistungen" : "Ärztliche Unterlage / Befund", documentType: "Gesundheitsunterlage", privacyClass: "besonders geschützt" as const };
   }
   if (has(text, ["rente", "rentenversicherung", "teilzeit", "bescheid", "arbeitgeber", "arbeitszeit", "arbeitgeber", "sozialversicherung"])) {

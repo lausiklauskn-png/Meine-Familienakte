@@ -30,4 +30,24 @@ const mehrere = "### T1\nRechnung für ⟦NAME-1⟧\n### T2\nStromabrechnung\n##
 const k3 = leckVorDemSenden(mehrere, profil);
 assert.ok(k3.leck && k3.kennung === "T3" && /T3/.test(k3.grund) && !/Tore|Sandmoor/i.test(k3.grund), JSON.stringify(k3));
 gruen("Leck mit Kennung: nur T3 zurückhalten, Grund nennt T3, keinen Namen");
+// Runde 3 der Prüfung (M1): Markenzeile des Organizers „=== D07 ===“, mehrere Lecks als Liste, nie Namen im Grund
+const org = "=== D01 ===\nStromabrechnung ⟦NAME-1⟧\n=== D07 ===\nLohnabrechnung TORE SANDMOOR\n=== D09 ===\nKontoauszug, Inhaber Tore Sandmoor\n=== D10 ===\nMietvertrag ⟦NAME-2⟧";
+const ko = leckVorDemSenden(org, profil);
+assert.deepEqual(ko.kennungen, ["D07", "D09"], JSON.stringify(ko));
+assert.ok(ko.kennung === "D07" && /D07, D09/.test(ko.grund) && !/Tore|Sandmoor/i.test(ko.grund), ko.grund);
+assert.deepEqual(leckVorDemSenden(mehrere, profil).kennungen, ["T3"]);
+assert.deepEqual(leckVorDemSenden("Lohnabrechnung ⟦NAME-1⟧", profil).kennungen, []);
+globalThis.__kennungAlt = true; const koAlt = leckVorDemSenden(org, profil); delete globalThis.__kennungAlt;
+assert.deepEqual(koAlt.kennungen, [], JSON.stringify(koAlt));
+gruen("Markenzeile „=== D07 ===“: Kennungen D07, D09 als Liste (Grund ohne Namen); „### T3“ weiter; Gegenprobe Stand 65279e1: keine Kennung → ganzer Auftrag bliebe liegen");
+// Runde 3 der Prüfung (M2): solange die Akte nicht geladen ist (Start, Tresor zu), gibt es kein Profil → „nicht geprüft“, nichts senden
+const { profilWennGeladen, akteProfilMerken, akteProfil } = await import("../app/akte-profil.ts");
+const leerProfil = { personen: [], stellen: [] };
+akteProfilMerken(profilWennGeladen(false, leerProfil));
+const vorLaden = leckVorDemSenden("Lohnabrechnung für TORE SANDMOOR", akteProfil());
+akteProfilMerken(profilWennGeladen(true, profil));
+const nachLaden = leckVorDemSenden("Lohnabrechnung für TORE SANDMOOR", akteProfil());
+globalThis.__profilLeerAlt = true; akteProfilMerken(profilWennGeladen(false, leerProfil)); const altStart = leckVorDemSenden("Lohnabrechnung für TORE SANDMOOR", akteProfil()); delete globalThis.__profilLeerAlt;
+assert.ok(vorLaden.leck && vorLaden.grund === PROFIL_FEHLT_GRUND && nachLaden.leck && !altStart.leck, JSON.stringify({ vorLaden, nachLaden, altStart }));
+gruen("Akte noch nicht geladen → Profil null → „nicht geprüft“, nichts gesendet; nach dem Laden greift das Profil; Gegenprobe Stand 65279e1: leeres Profil beim Start = „kein Leck“, der Name ginge hinaus");
 console.log(`\nDirekt mit Claude (Akte): ${n} grün`);

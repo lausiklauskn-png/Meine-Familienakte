@@ -22,6 +22,8 @@ gruen("Art entscheidet: Apothekenrechnung nicht, AU schon");
 globalThis.__gesundheitKiAlt = true; assert.equal(gesundheitAufteilen(liste, (x) => x, true).zurueck.length, 0); delete globalThis.__gesundheitKiAlt;
 gruen("Gegenprobe alter Stand (__gesundheitKiAlt): alles ginge hinaus, auch der Befund");
 const { GESUNDHEIT_SCHALTER_KI } = await import("../lib/gesundheit-ki.ts");
+const { buildDocumentIntakePlan: intakePlan } = await import("../lib/document-intake.ts");
+const buildDocumentIntakePlanVorab = (name, text) => intakePlan({ file: { name, size: 10, textHint: text }, source: "upload", documents: [] }).lifeArea;
 const { GESUNDHEIT_SCHALTER } = await import("../lib/claude-akte.ts");
 assert.equal(GESUNDHEIT_SCHALTER_KI, GESUNDHEIT_SCHALTER);
 gruen("derselbe Schalter wie im ✦-Fenster");
@@ -29,8 +31,8 @@ gruen("derselbe Schalter wie im ✦-Fenster");
 const fall = (titel, text, bereich = "Archiv") => istGesundheitsUnterlage({ bereich, titel, text });
 assert.ok(fall("Schreiben 12.03.2026", "Sehr geehrte Patientin, Diagnose: J45.9, Therapie fortsetzen.", "Energie & Versorgung"), "Arztbrief mit falschem Bereich");
 assert.ok(fall("Bescheinigung", "Hiermit wird bescheinigt, dass Frau X arbeitsunfähig ist.", "Rente, Arbeit & Sozialversicherung"), "AU im Bereich Rente");
-assert.ok(!fall("Rechnung · Autohaus Krähenwinkel", "Fehlerdiagnose am Fahrzeug, Befund: Bremsen verschlissen", "Gesundheit & Pflege"), "Werkstatt bleibt nicht hängen");
-assert.ok(!fall("Steuerbescheid 2025", "Krankheitskosten als außergewöhnliche Belastung, Finanzamt Beispielstadt", "Gesundheit & Pflege"), "Steuerbescheid");
+assert.ok(!fall("Rechnung · Autohaus Krähenwinkel", "Fehlerdiagnose am Fahrzeug, Befund: Bremsen verschlissen", "Fahrzeuge"), "Werkstatt bleibt nicht hängen");
+assert.ok(!fall("Steuerbescheid 2025", "Krankheitskosten als außergewöhnliche Belastung, Pauschbetrag wegen Behinderung, Finanzamt Beispielstadt", "Steuern"), "Steuerbescheid");
 assert.ok(!fall("Rechnung · Tierarztpraxis Pfote", "Diagnose: Otitis beim Hund, Therapie mit Tropfen"), "Tierarzt");
 assert.ok(!fall("Entgeltabrechnung März", "Arbeitnehmerbeiträge zur gesetzlichen Krankenversicherung 281,87"), "Lohnabrechnung");
 gruen("Textriegel: Arztbrief/AU mit falschem Bereich bleiben hier; Werkstatt, Steuerbescheid, Tierarzt, Lohnabrechnung gehen");
@@ -38,6 +40,36 @@ globalThis.__gesundheitKi2Alt = true;
 const alt = [fall("Schreiben 12.03.2026", "Diagnose: J45.9, Therapie fortsetzen.", "Energie & Versorgung"), fall("Rechnung · Autohaus Krähenwinkel", "Fehlerdiagnose", "Gesundheit & Pflege")];
 delete globalThis.__gesundheitKi2Alt;
 assert.deepEqual(alt, [false, true]);
+// Runde 3 der Prüfung (HS4 17.12.): Bereich, Art und Textriegel gehen VOR der Ausnahme; die Ausnahme nur aus dem Kopf und nur
+// Tierarzt/Autohaus/Steuerbescheid. Erfundene Unterlagen.
+const r3 = [
+  ["Attest", "Praxis Dr. Sandmoor\nAttest\nDer Patient ist sportuntauglich.", "Archiv", true],
+  ["D-Arzt-Bericht", "Unfallchirurgie Klinikum Nord\nD-Arzt-Bericht\nVerkehrsunfall, Fahrzeug Totalschaden, Prellung Thorax", "Fahrzeuge", true],
+  ["Schreiben 03.03.2026", "Neurologische Praxis Rabenhorst\nSehr geehrte Kollegen, bei bekannter Epilepsie empfehlen wir … Fahrzeug führen derzeit nicht.", "Archiv", true],
+  ["Gutachten", "Medizinischer Dienst\nPflegegutachten\nPflegegrad 3 empfohlen", "Archiv", true],
+  ["Bescheinigung", "Betriebsarzt der Stadtwerke\nBescheinigung über die Untersuchung", "Rente, Arbeit & Sozialversicherung", true],
+  ["Bescheid", "Krankenkasse Nord\nKrankengeld ab 12.03.2026", "Versicherungen", true],
+  ["Medikationsplan", "Medikationsplan\nRamipril 5 mg morgens", "Archiv", true],
+  ["Bescheid", "Versorgungsamt\nFeststellung einer Behinderung, GdB 50", "Archiv", true],
+  ["Mutterpass", "Mutterpass\nSchwangerschaftswoche 20", "Archiv", true],
+  ["Rechnung · Autohaus Krähenwinkel", "Autohaus Krähenwinkel\nInspektion, Fehlerdiagnose am Fahrzeug", "Fahrzeuge", false],
+  ["Rechnung · Tierarztpraxis Pfote", "Tierarztpraxis Pfote\nPatient: Bello, Diagnose: Otitis", "Archiv", false],
+  ["Steuerbescheid 2025", "Finanzamt Beispielstadt\nSteuerbescheid für 2025, Pauschbetrag wegen Behinderung", "Steuern", false],
+  ["Rechnung · Autohaus Krähenwinkel", "Autohaus Krähenwinkel\nFehlerdiagnose", "Gesundheit & Pflege", true],
+];
+const r3Falsch = r3.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).map(([t, x]) => `${t}: ${x.split("\n")[0]}`);
+assert.deepEqual(r3Falsch, []);
+globalThis.__gesundheitKi3Alt = true;
+const r3Alt = r3.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).length;
+delete globalThis.__gesundheitKi3Alt;
+assert.ok(r3Alt >= 3, `Gegenprobe nur ${r3Alt} falsch`);
+gruen(`Runde 3: Attest, D-Arzt-Bericht mit „Fahrzeug“, Arztbrief Epilepsie, Pflegegutachten, Betriebsarzt, Krankengeld, Medikationsplan, Behinderung, Mutterpass bleiben hier; Autohaus/Tierarzt/Steuerbescheid gehen; Bereich Gesundheit geht immer vor; Gegenprobe Stand 65279e1: ${r3Alt} von 13 falsch`);
+const heizung = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");
+globalThis.__intakeDiagnoseAlt = true;
+const heizungAlt = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");
+delete globalThis.__intakeDiagnoseAlt;
+assert.ok(!/Gesundheit/.test(heizung) && /Gesundheit/.test(heizungAlt), `${heizung} / alt ${heizungAlt}`);
+gruen(`Eingang: „Fehlerdiagnose“ (Heizungswartung) ist kein Gesundheitsbrief → ${heizung}; Gegenprobe Teilwort: ${heizungAlt}`);
 gruen("Gegenprobe Stand vor Runde 2 (__gesundheitKi2Alt): Arztbrief im falschen Bereich ginge hinaus, Werkstatt bliebe hängen");
 // Strom/Gas/Wasser nur als ganzes Wort (document-intake): „Gastritis“, „Wassereinlagerung“ sind keine Energie
 const { buildDocumentIntakePlan } = await import("../lib/document-intake.ts");

@@ -15,16 +15,26 @@ export const DIREKT_MAX_TOKENS = 8000;
  *  `leckAusProfil`: Namensteile groß, Anschriften, Nummern). Steht etwas lesbar da, geht nichts hinaus. Der Grund nennt keinen Namen. */
 export const LECK_GRUND = "Nicht gesendet: eine Angabe aus deiner Akte (Name, Anschrift oder Nummer) stünde lesbar im Auftrag – bitte erst verdecken.";
 export const PROFIL_FEHLT_GRUND = "Nicht gesendet: die Akte ist nicht geladen – ohne ihr Profil lässt sich nicht prüfen, ob Namen lesbar wären.";
-/** Kennung des Schriftstücks, in dem das Leck steht (D07, T7 …) – so bleibt nur dieses zurück, nicht der ganze Auftrag. */
-function kennungVon(text: string, profil: MaskeProfil): string {
-  const teile = text.split(/^(?=(?:###\s*)?(?:T\d+|D\d{2,3})\b)/m);
-  for (const t of teile) { const k = t.match(/^(?:###\s*)?(T\d+|D\d{2,3})\b/)?.[1]; if (k && leckAusProfil(t, profil)) return k; }
-  return "";
+/** Kennungen der Schriftstücke, in denen ein Leck steht (D07, T7 …) – so bleiben nur diese zurück, nicht der ganze Auftrag.
+ *  Runde 3 (HS4 17.12.): die Markenzeile ganz prüfen – „### T3“ der Akte und „=== D07 ===“ des Organizers. */
+const MARKE_RE = /^(?:###|===)?[ \t]*([TD]\d+)[ \t]*(?:===)?[ \t]*$/;
+function kennungenVon(text: string, profil: MaskeProfil): string[] {
+  if ((globalThis as { __kennungAlt?: boolean }).__kennungAlt) { // Gegenprobe: Stand 65279e1
+    const teile = text.split(/^(?=(?:###\s*)?(?:T\d+|D\d{2,3})\b)/m);
+    for (const t of teile) { const k = t.match(/^(?:###\s*)?(T\d+|D\d{2,3})\b/)?.[1]; if (k && leckAusProfil(t, profil)) return [k]; }
+    return [];
+  }
+  const out: string[] = []; let k = "", blk: string[] = [];
+  const fertig = () => { if (k && leckAusProfil(blk.join("\n"), profil) && !out.includes(k)) out.push(k); };
+  for (const z of text.split("\n")) { const m = z.trim().match(MARKE_RE); if (m) { fertig(); k = m[1]; blk = []; } else blk.push(z); }
+  fertig();
+  return out;
 }
-export function leckVorDemSenden(text: string, profil: MaskeProfil | null): { leck: boolean; grund: string; kennung?: string } {
-  if ((globalThis as { __leckPruefenAlt?: boolean }).__leckPruefenAlt) return { leck: false, grund: "" };
-  if (!profil) return { leck: true, grund: PROFIL_FEHLT_GRUND };
-  if (!leckAusProfil(String(text || ""), profil)) return { leck: false, grund: "" };
-  const kennung = kennungVon(String(text || ""), profil);
-  return { leck: true, grund: kennung ? `${LECK_GRUND.replace("im Auftrag", `in ${kennung}`)} Nur ${kennung} zurückhalten, der Rest kann gehen.` : LECK_GRUND, ...(kennung ? { kennung } : {}) };
+export function leckVorDemSenden(text: string, profil: MaskeProfil | null): { leck: boolean; grund: string; kennung?: string; kennungen: string[] } {
+  if ((globalThis as { __leckPruefenAlt?: boolean }).__leckPruefenAlt) return { leck: false, grund: "", kennungen: [] };
+  if (!profil) return { leck: true, grund: PROFIL_FEHLT_GRUND, kennungen: [] };
+  if (!leckAusProfil(String(text || ""), profil)) return { leck: false, grund: "", kennungen: [] };
+  const kennungen = kennungenVon(String(text || ""), profil);
+  const liste = kennungen.join(", ");
+  return { leck: true, grund: kennungen.length ? `${LECK_GRUND.replace("im Auftrag", `in ${liste}`)} Nur ${liste} zurückhalten, der Rest kann gehen.` : LECK_GRUND, ...(kennungen.length ? { kennung: kennungen[0] } : {}), kennungen };
 }
