@@ -3220,6 +3220,24 @@ export async function dokumenteTitelNachtragen(handle: FileSystemDirectoryHandle
   return n;
 }
 
+/** 2.28.124: einmalige Titel-Reparatur (lib/titel-reparatur.ts) – nur der Titel, Protokoll „Titel bereinigt“ alt → neu. Ein Titel, der je
+ *  „Titel geändert“ wurde (von Hand oder bestätigter KI-Vorschlag), bleibt unberührt. */
+export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
+  if (!titel.length) return 0;
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+  const vonHand = new Set(index.auditLog.filter((e) => e.action === "Titel geändert").map((e) => e.recordId));
+  for (const { id, titel: wert } of titel) {
+    const document = index.documents.find((d) => d.id === id);
+    const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!document || !neu || !document.titel || document.titel === neu || vonHand.has(document.id)) continue;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel bereinigt", recordId: document.id, details: `„${document.titel}“ → „${neu}“ (2.28.124, einmalig).` });
+    document.titel = neu; document.updatedAt = am; n++;
+  }
+  if (n) await writeIndex(handle, index);
+  return n;
+}
+
 /** 2.28.115 C2 „Mit KI besser benennen“: Titel ersetzen (nur nach Bestätigung je Unterlage); alter und neuer Titel stehen im Protokoll. */
 export async function dokumenteTitelSetzen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>, quelle = "Vorschlag von KI, bestätigt") {
   if (!titel.length) return 0;

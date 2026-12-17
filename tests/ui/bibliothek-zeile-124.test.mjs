@@ -8,7 +8,7 @@ import { vaultFixture } from "./_vault-fixture.mjs";
 import { aktionszeilenPruefen } from "./_aktionszeile.mjs";
 
 const app = await startApp(); const browser = await launchBrowser();
-const BEREICH = "Arbeit & Beruf", TITEL = "Abrechnung · Muster Post AG Besoldungszentrum · 2";
+const BEREICH = "Arbeit & Beruf";
 async function seite(w, h) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: "de-DE", ...(w <= 400 ? { isMobile: true, hasTouch: true } : {}) });
   const page = await ctx.newPage(); page.setDefaultTimeout(30000);

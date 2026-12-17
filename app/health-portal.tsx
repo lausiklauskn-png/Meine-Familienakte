@@ -1,4 +1,5 @@
 import { bedeutungAnbinden } from "./bedeutung-aufbau";
+import { titelReparieren } from "../lib/titel-reparatur";
 import { neuesteGewinnt } from "../lib/neueste-gewinnt";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht } from "./genau-hintergrund";
 import { SchriftKnopf } from "./schrift-knopf";
@@ -91,7 +92,7 @@ import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
@@ -1313,6 +1314,20 @@ function HealthPortalContent() {
     titelNachgetragen.current = true;
     if (liste.length) void dokumenteTitelNachtragen(vaultHandle, liste).then((n) => n ? refreshLocal(vaultHandle) : undefined).catch(() => undefined);
   }, [vaultHandle, eingangBestand, centralIntakeQueue, localDocuments]);
+  // 2.28.124: einmalige Titel-Reparatur der Organizer-Übergaben aus 2.28.123 (lib/titel-reparatur.ts) – je Akte einmal (Merker im Gerät),
+  // Personen der Akte als Namen, die nie Titelteil sind; von Hand geänderte Titel bleiben (dokumenteTitelBereinigen).
+  const titelBereinigt = useRef(false);
+  useEffect(() => {
+    if (titelBereinigt.current || !vaultHandle || demoActive() || !localDocuments.length) return;
+    titelBereinigt.current = true;
+    const merker = `familienakte-titel-bereinigt-124:${vaultHandle.name}`;
+    try { if (localStorage.getItem(merker)) return; } catch { /* ohne Speicher: einmal je Sitzung */ }
+    const personen = familyRecords.filter((r) => r.recordType === "person").map((r) => String((r.data as { name?: unknown }).name || "")).filter(Boolean);
+    const liste = localDocuments.flatMap((d) => { const neu = titelReparieren({ titel: d.titel, documentDate: d.documentDate, addedAt: d.addedAt, notes: d.notes }, personen); return neu ? [{ id: d.id, titel: neu }] : []; });
+    const fertig = () => { try { localStorage.setItem(merker, new Date().toISOString()); } catch { /* nur diese Sitzung */ } };
+    if (!liste.length) { fertig(); return; }
+    void dokumenteTitelBereinigen(vaultHandle, liste).then((n) => { fertig(); if (n) { reportActivity({ kind: "info", text: `${n} Titel aus der Organizer-Übergabe bereinigt (Protokoll „Titel bereinigt“).` }); return refreshLocal(vaultHandle); } }).catch(() => undefined);
+  }, [vaultHandle, localDocuments, familyRecords]);
   // S12: Rückweg zur Mail an der Unterlage – aus dem übernommenen Eingang (Private Brain Pro, `herkunft`) und einmal aus einem sicheren
   // Anker in alten Notizen. Läuft nach jedem Ablegen; was eine Herkunft hat, wird nie überschrieben (kein zweites Schreiben).
   const herkunftLaeuft = useRef(false), herkunftVersucht = useRef(new Set<string>());
@@ -3021,7 +3036,7 @@ function Overview({ akteNichtLesbar = false, documents, localDocuments, oneDrive
       {termineAuf && <div className="ak-auf ak-termine" data-ak-termine>{offeneTermine.length ? <>{offeneTermine.map((t) => <button type="button" key={t.id} className={`ak-zeile${t.tag < heuteTag ? " vorbei" : ""}`} onClick={() => oeffne(t.art, t.id)} data-ak-termin={t.id} data-ak-art={t.art}><span className="ak-datum">{new Date(`${t.tag}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</span><span className="ak-titel">{t.titel}</span><ChevronRight size={14}/></button>)}
         <button type="button" className="ak-zeile ak-alle" onClick={() => onGo("reminders", undefined, kalenderZiel(undefined, undefined, true))} data-ak-alle><strong>{offeneTermine.length > 5 ? `Alle ${offeneTermine.length} im Kalender ansehen` : "Kalender öffnen"}</strong><ChevronRight size={14}/></button></>
         : <p className="muted">Nichts offen. <button type="button" className="text-link" onClick={() => onGo("reminders", undefined, kalenderZiel())}>Kalender öffnen</button></p>}</div>}
-      {eingangAuf && <div className="ak-auf ak-eingang" data-ak-eingang-liste>{eingangZeilenListe.length ? eingangZeilenListe.map((z) => <button type="button" key={`${z.art}-${z.id}`} className="ak-zeile" onClick={() => zeileOeffnen(z)} data-ak-eingang={z.art} data-ak-herkunft={z.herkunft}><span className={`ak-schild${z.herkunft === "Frist" ? " frist" : ""}`}>{z.herkunft}</span><span className="ak-titel">{z.titel}</span><ChevronRight size={14}/></button>)
+      {eingangAuf && <div className="ak-auf ak-eingang" data-ak-eingang-liste>{eingangZeilenListe.length ? eingangZeilenListe.map((z) => <button type="button" key={`${z.art}-${z.id}`} className="ak-zeile" onClick={() => zeileOeffnen(z)} data-ak-eingang={z.art} data-ak-herkunft={z.herkunft}><span className={`ak-schild${z.herkunft === "Frist" ? " frist" : ""}`}>{z.herkunft}</span><span className="ak-titel" title={z.datei ? `${z.titel} · Datei: ${z.datei}` : z.titel}>{z.titel}</span><ChevronRight size={14}/></button>)
         : <p className="muted">Nichts wartet.</p>}
         <button type="button" className="ak-zeile ak-alle" onClick={() => onGo("inbox")} data-ak-eingang-alle><strong>Zum Eingang – prüfen und ablegen</strong><ChevronRight size={14}/></button></div>}
       {/* Gerätetest 02.12.2026 (Entwurf Punkt 3): „Jetzt dran“ steht im blauen Feld statt einer zweiten Karte „Zuletzt wichtig“. */}
