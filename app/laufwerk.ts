@@ -13,7 +13,8 @@
 import { abgleichAnwenden, abgleichPlanen, basisAus, type AbgleichPlan, type Akte, type Basis, type Seite } from "../lib/abgleich";
 import { dateiEntschluesseln, dateiVerschluesseln, schluesselExportieren, schluesselImportieren, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { workspaceStorage } from "../lib/demo-workspace";
-import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, fileChecksum, folderPickerSupported, type LocalDocument } from "./local-vault";
+import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, folderPickerSupported, volltextNachAbgleich, type LocalDocument } from "./local-vault";
+import { volltextLesen, type VolltextVerweis } from "../lib/volltext";
 import { NativerOrdner, nativePlattform, ordnerPlugin } from "./nativer-ordner";
 import { gastgeberPruefen, netzOrdner, netzPlugin, tokenAusCode, type NetzZustand } from "./netz-laufwerk";
 
@@ -180,15 +181,21 @@ export async function abgleichVorbereiten(aktiv: FileSystemDirectoryHandle, ordn
   return { plan, revision, erstesMal: !gelesen, standVon: gelesen ? { geraet: gelesen.stand.geraet, zeit: gelesen.stand.zeit } : null, geraete: gelesen?.stand.geraete || {}, holen: holen.size, geben: geben.size, fehlen, zeiger: gelesen?.zeiger || null };
 }
 
-export type AbgleichErgebnis = { neu: number; uebernommen: number; konflikteDort: number; geholt: number; gegeben: number; fehlen: string[]; zeit: string };
+export type AbgleichErgebnis = { neu: number; uebernommen: number; konflikteDort: number; geholt: number; gegeben: number; fehlen: string[]; zeit: string; /** 2.28.123: volle Texte geholt/gegeben */ texteGeholt?: number; texteGegeben?: number };
+/** 2.28.123: der volle Text eines Dokuments liegt auf der Festplatte verschlüsselt neben den Originalen („<Kennung>.volltext.fav“). */
+const volltextName = (id: string) => `${id.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 80)}.volltext.fav`;
+/** Nur die Gegenprobe: alter Stand von 2.28.122 – der Abgleich trägt den vollen Text nicht. */
+const ohneVolltext = () => !!(globalThis as { __abgleichOhneVolltext?: boolean }).__abgleichOhneVolltext;
 /** Führt den Abgleich aus: Register zusammenführen, Originale holen und geben (verschlüsselt, stückweise, mit Prüfsumme),
  *  eigenes Register schreiben, Stand auf die Platte, Fingerabdrücke merken. */
 export async function abgleichAusfuehren(aktiv: FileSystemDirectoryHandle, ordner: FileSystemDirectoryHandle, daten: CryptoKey, gemerkt: GemerktesLaufwerk, vorschau: AbgleichVorschau, wahl: Record<string, Seite>, appVersion: string, fortschritt?: (text: string) => void): Promise<AbgleichErgebnis> {
   const basis = gemerkt.basis && Object.keys(gemerkt.basis).length ? gemerkt.basis : null;
   const { akte } = abgleichAnwenden(vorschau.plan, wahl, basis);
   const dateien = (await unterordner(ordner, "Dateien", true))!;
-  let geholt = 0, gegeben = 0; const fehlen: string[] = [];
+  let geholt = 0, gegeben = 0, texteGeholt = 0, texteGegeben = 0; const fehlen: string[] = [];
   const dokumente = akte.documents as unknown as LocalDocument[];
+  // 2.28.123: die eigenen Verweise auf den vollen Text (ein Pro-Tresor-Pfad des anderen Geräts gilt hier nicht)
+  const eigeneTexte = new Map<string, VolltextVerweis | null | undefined>(((await akteFuerAbgleich(aktiv)).akte.documents as unknown as LocalDocument[]).map((d) => [d.id, d.volltext]));
   for (let i = 0; i < dokumente.length; i++) {
     const d = dokumente[i];
     const lokal = await dokumentDateiOderNull(aktiv, d);
@@ -211,6 +218,25 @@ export async function abgleichAusfuehren(aktiv: FileSystemDirectoryHandle, ordne
       const datei = new File(teile as BlobPart[], d.originalName, { type: d.mimeType || "application/octet-stream" });
       dokumente[i] = await dokumentDateiAblegen(aktiv, d, datei); geholt++;
     } else if (!lokal && !geheim) fehlen.push(d.titel || d.originalName);
+    // 2.28.123: der volle Text reist mit – gilt der Stand im Register (`am`), wird er gegeben bzw. geholt; nie ein neuerer überschrieben
+    const soll = dokumente[i].volltext;
+    if (soll && !ohneVolltext()) {
+      const eigen = eigeneTexte.get(d.id);
+      const hier = await dokumentVolltext(aktiv, { id: d.id, volltext: eigen ?? null }).catch(() => null);
+      const vtDatei = await dateiLesenOderNull(dateien, volltextName(d.id));
+      const dort = vtDatei ? volltextLesen(await textEntschluesseln(daten, vtDatei).catch(() => ""), d.id) : null;
+      if (hier && hier.am >= soll.am && (!dort || dort.am < hier.am)) {
+        fortschritt?.(`Gebe den Text von „${d.titel || d.originalName}“ auf die Festplatte …`);
+        await textSchreiben(dateien, volltextName(d.id), await textVerschluesseln(daten, JSON.stringify(hier)));
+        const zurueck = volltextLesen(await textEntschluesseln(daten, await (await dateien.getFileHandle(volltextName(d.id))).getFile()), d.id);
+        if (!zurueck || zurueck.text !== hier.text) throw new Error(`Der Text von „${d.originalName}“ wurde auf der Festplatte nicht richtig abgelegt. Abgleich abgebrochen, nichts am Register geändert.`);
+        if (eigen) dokumente[i] = { ...dokumente[i], volltext: eigen };
+        texteGegeben++;
+      } else if (dort && dort.am >= soll.am && (!hier || hier.am < dort.am)) {
+        fortschritt?.(`Hole den Text von „${d.titel || d.originalName}“ von der Festplatte …`);
+        dokumente[i] = { ...dokumente[i], volltext: await volltextNachAbgleich(aktiv, dokumente[i], dort) }; texteGeholt++;
+      } else if (hier && eigen) dokumente[i] = { ...dokumente[i], volltext: eigen }; // beide gleich: der eigene Pfad gilt
+    }
   }
   const zeit = new Date().toISOString(); const geraet = geraetKennung();
   const konflikteDort = vorschau.plan.konflikte.filter((k) => wahl[k.schluessel] === "dort").length;
@@ -221,7 +247,7 @@ export async function abgleichAusfuehren(aktiv: FileSystemDirectoryHandle, ordne
   const geraete = { ...vorschau.geraete, [geraet.id]: { name: geraet.name, zuletzt: zeit } };
   await standSchreiben(ordner, daten, { zeit, geraet, fassung: appVersion, akte: frisch, geraete }, vorschau.zeiger);
   await laufwerkMerken({ ...gemerkt, basis: basisAus(frisch), letzterAbgleich: zeit });
-  return { neu: vorschau.plan.zaehlung.neu, uebernommen: vorschau.plan.zaehlung.uebernommen, konflikteDort, geholt, gegeben, fehlen, zeit };
+  return { neu: vorschau.plan.zaehlung.neu, uebernommen: vorschau.plan.zaehlung.uebernommen, konflikteDort, geholt, gegeben, fehlen, zeit, texteGeholt, texteGegeben };
 }
 
 // ---------- Platte finden ----------
