@@ -38,16 +38,18 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   const seiten = [{ zeilen: [{ text: "Rechnung vom 1O.12.2026 über 12O,50 €" }, { text: "Kennzeichen: XY-AB 12O" }, { text: "Sehr geehrte Frau Mara Testfeld" }, { text: "IBAN DE89 37O4 0044 0532 0130 00" }] }];
   const a = ki.ocrAuftrag(tor, seiten);
   assert.ok(!/Mara|Testfeld/.test(a.auftrag) && a.leck === null, a.auftrag);
+  // 2.28.123 Härtung: eine IBAN mit Feldwort geht auch mit Lesefehlern („37O4“) nie lesbar hinaus – die KI kann sie darum nicht berichtigen.
+  assert.ok(!/DE89|0532 0130/.test(a.auftrag), `IBAN lesbar: ${a.auftrag}`);
   const ant = JSON.stringify([{ zeile: "S1Z1", alt: "1O.12.2026", neu: "10.12.2026" }, { zeile: "S1Z1", alt: "12O,50", neu: "120,50" }, { zeile: "S1Z2", alt: "12O", neu: "120" },
     { zeile: "S1Z3", alt: [...a.zeilen.get("S1Z3").matchAll(/⟦[^⟧]+⟧/g)][0]?.[0] || "⟦NAME-1⟧", neu: "Anna" }, { zeile: "S1Z1", alt: "gibtsnicht", neu: "x" }, { zeile: "S1Z4", alt: "37O4", neu: "3704" }]);
   const b = ki.ocrAntwortLesen(ant, a.zeilen, seiten);
-  assert.equal(b.length, 4, JSON.stringify(b));
+  assert.equal(b.length, 3, JSON.stringify(b));
   const d = b.find((x) => x.alt === "1O.12.2026"); assert.ok(d && d.s === 13 && d.art === "datum" && !d.schutz);
   assert.ok(b.find((x) => x.alt === "12O,50").art === "betrag");
-  assert.ok(b.find((x) => x.zeile === 1).schutz, "Kennzeichen geschützt"); assert.ok(b.find((x) => x.zeile === 3).schutz, "IBAN geschützt");
+  assert.ok(b.find((x) => x.zeile === 1).schutz, "Kennzeichen geschützt"); assert.ok(!b.some((x) => x.zeile === 3), "IBAN verdeckt – keine Berichtigung");
   assert.equal(ki.berichtigungsArt("VVohnung", "Wohnung"), "VVW"); assert.equal(ki.berichtigungsArt("Tl", "11"), "T1"); assert.equal(ki.berichtigungsArt("B5", "35"), "B3");
   assert.ok(!ki.istGeschuetzt("1O.12.2026", "Rechnung vom 1O.12.2026"), "Gegenprobe: Datum nicht geschützt");
-  gruen("Texterkennung prüfen: 4 von 6 Vorschlägen angenommen (Platzhalter und Unbekanntes abgewiesen), Lage im echten Text, Kennzeichen/IBAN geschützt");
+  gruen("Texterkennung prüfen: 3 von 6 Vorschlägen angenommen (Platzhalter, verdeckte IBAN und Unbekanntes abgewiesen), Lage im echten Text, Kennzeichen geschützt");
 }
 { // Lernen – nur Zählwerte
   let z = {};
