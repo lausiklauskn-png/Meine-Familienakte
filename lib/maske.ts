@@ -104,9 +104,40 @@ export function kennzeichenFunde(text: string): string[] {
 
 /** Schalter nur für die Gegenprobe der Härtung 2.28.123 (alter Stand). */
 const HAERTUNG_AUS = () => !!(globalThis as { __maskeHaertungAus?: boolean }).__maskeHaertungAus;
+/** Schalter nur für die Gegenprobe der zweiten Härtung 2.28.123 (unabhängige Prüfung: Rückschritte 8/9, Lücken 7). */
+const H2_AUS = () => HAERTUNG_AUS() || !!(globalThis as { __maske2Aus?: boolean }).__maske2Aus;
+
+/** Beschriftungen in Formularen – nie selbst ein Wert („Frühere Namen“, „Doktorgrad“, „Geschlecht“ …). */
+const FELDWORT_RE = /^\s*(?:\d{1,2}[:.)](?!\d)\s*)?(?:(?:Familien|Nach|Geburts|Vor|Ruf)?namen?|Frühere[rn]?\s+Namen?|Namenszusatz|Doktorgrad|Titel|Akademischer\s+Grad|Geschlecht|Geburtsdatum|Geburtstag|Geburtsort|Geburtsland|Tag\s+und\s+Ort\s+der\s+Geburt|Staatsangehörigkeit|Familienstand|Religion|Konfession|Steuerklasse|Kinderfreibeträge|Stra(?:ß|ss)e(?:\s*(?:,|und|u\.|\/)\s*Haus(?:nummer|nr\.?))?|Hausnummer|Hausnr\.?|Postleitzahl|PLZ|Wohnort|Ort|Anschrift|Identifikationsnummer|Steuer-?ID|Versicherungsnummer|Personalnummer|Pers\.-?Nr\.?|Datum|Unterschrift|Telefon|E-Mail|(?:Familien|Nach)?name,\s*Vorname|Vorname,\s*(?:Familien|Nach)?name|BLZ|Konto(?:nummer)?|IBAN|BIC)\s*:?\s*$/i;
+export const istFeldwort = (z: string) => FELDWORT_RE.test(z);
+/** Art des Werts unter einer Beschriftung (Tabellenkopf: Werte stehen der Reihe nach darunter); null = kein persönlicher Wert. */
+function feldArt(z: string): string | null {
+  const w = z.replace(/^\s*(?:\d{1,2}[:.)](?!\d)\s*)?/, "").replace(/\s*:\s*$/, "").trim().toLowerCase();
+  if (/^(?:(?:familien|nach|geburts|vor|ruf)?namen?|frühere[rn]?\s+namen?|(?:familien|nach)?name,\s*vorname|vorname,\s*(?:familien|nach)?name)$/.test(w)) return "NAME";
+  if (/^(?:geburtsdatum|geburtstag)$/.test(w)) return "GEBURTSDATUM";
+  if (/^(?:geburtsort|geburtsland)$/.test(w)) return "GEBURTSORT";
+  if (/^tag\s+und\s+ort\s+der\s+geburt$/.test(w)) return "GEBURT";
+  if (/^(?:stra(?:ß|ss)e.*|anschrift|hausnummer|hausnr\.?)$/.test(w)) return "ADRESSE";
+  if (/^(?:wohnort|ort|postleitzahl|plz)$/.test(w)) return "ORT";
+  if (/^(?:identifikationsnummer|steuer-?id|versicherungsnummer|personalnummer|pers\.-?nr\.?|konto(?:nummer)?|blz|iban)$/.test(w)) return "NUMMER";
+  return null;
+}
+/** Lesefehler angleichen, bevor verglichen wird: rn→m, 0→o, 1/l/i→l, vv→w, ä→ae …, ß→ss (nur zum Vergleich, nie im Text). */
+export function falten(w: string): string {
+  return w.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/rn/g, "m").replace(/vv/g, "w").replace(/0/g, "o").replace(/[1i|]/g, "l");
+}
+/** Getrennte und gesperrte Schreibung zusammenziehen: „Sand-⏎moor“ → „Sandmoor“, „S a n d m o o r“ → „Sandmoor“. */
+export function zusammenziehen(text: string): string {
+  return text.replace(/(\p{L})-[ \t]*\n[ \t]*(\p{Ll})/gu, "$1$2").replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}){3,}(?![\p{L}\p{N}])/gu, (m) => m.replace(/ /g, ""));
+}
+/** Amts- und Berufstitel nach „Herrn/Frau“ sind kein Name („Herrn Amtsrat“). */
+const AMT_TITEL = /^(?:\p{Lu}\p{Ll}*(?:rat|rätin|meister|meisterin|inspektor|inspektorin|sekretär|sekretärin|direktor|direktorin)|Rechtsanwalt|Rechtsanwältin|Notar|Notarin|Pfarrer|Pfarrerin|Dr\.|Prof\.)$/u;
 
 function ibanPruefsumme(roh: string): boolean {
-  const s = roh.replace(/\s+/g, "").toUpperCase();
+  let s = roh.replace(/\s+/g, "").toUpperCase();
+  // Lesefehler im Kontoteil (O statt 0, I/L statt 1) – 2.28.123 zweite Härtung
+  if (!H2_AUS() && /^[A-Z]{2}\d{2}/.test(s)) s = s.slice(0, 4) + s.slice(4).replace(/O/g, "0").replace(/[IL]/g, "1");
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
   const z = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
   let r = 0; for (const c of z) r = (r * 10 + Number(c)) % 97;
@@ -122,9 +153,10 @@ const STRASSE_AM_RE = /(?<![\p{L}\p{N}])((?:Am|An der|An den|Im|In der|In den|Au
  *  Der Wert steht hinter dem Feldwort in derselben Zeile (nach Doppelpunkt oder zwei Leerzeichen) oder allein in der nächsten Zeile.
  *  Feldnummern („01:“, „5.“) davor sind erlaubt. */
 const FELDER: Array<{ re: RegExp; art: string }> = [
-  { re: /(?:Familien|Nach|Geburts|Vor)?name(?:n)?(?:,\s*Vorname(?:n)?)?|Vorname(?:n)?(?:,\s*(?:Familien|Nach)?name)?|Name\s+und\s+Vorname|Ehegatte|Ehegattin|Ehepartner(?:in)?|Kind/iy, art: "NAME" },
+  { re: /(?:Familien|Nach|Geburts|Vor)?name(?:n)?(?:,\s*Vorname(?:n)?)?|Vorname(?:n)?(?:,\s*(?:Familien|Nach)?name)?|Name\s+und\s+Vorname|Ehegatte|Ehegattin|Ehepartner(?:in)?|Kind|Arbeitnehmer(?:in)?|Versicherte[r]?|Kontoinhaber(?:in)?|Antragsteller(?:in)?|Steuerpflichtige[r]?/iy, art: "NAME" },
+  { re: /Tag\s+und\s+Ort\s+der\s+Geburt|Geburtsdatum\s+und\s+-?ort/iy, art: "GEBURT" },
   { re: /Geburtsort|Geburtsstadt|Geburtsland/iy, art: "GEBURTSORT" },
-  { re: /Stra(?:ß|ss)e(?:\s*(?:und|u\.|\/)\s*Haus(?:nummer|nr\.?))?|Anschrift|Wohnanschrift|Wohnort|Wohnsitz|Adresse/iy, art: "ADRESSE" },
+  { re: /Stra(?:ß|ss)e(?:\s*(?:,|und|u\.|\/)\s*Haus(?:nummer|nr\.?))?|Hausnummer|Hausnr\.?|Anschrift|Wohnanschrift|Wohnort|Wohnsitz|Adresse/iy, art: "ADRESSE" },
 ];
 export function feldWerte(text: string): Array<{ art: string; wert: string }> {
   const out: Array<{ art: string; wert: string }> = [];
@@ -135,26 +167,44 @@ export function feldWerte(text: string): Array<{ art: string; wert: string }> {
   if (nummeriert.length >= 2) for (const m of nummeriert) {
     const w = m[1].trim();
     if (/\d/.test(w) || w.split(/\s+/).length > 3 || !/^\p{Lu}/u.test(w) || FELDER.some((g) => { g.re.lastIndex = 0; return g.re.test(w); })) continue;
+    if (!H2_AUS() && istFeldwort(w)) continue; // „02: Frühere Namen“, „03: Doktorgrad“ sind Beschriftungen
     if (w.split(/[\s,-]+/).some((x) => stelleWort(x) || istStopp(x)) || FIRMA_IN_ZEILE.test(w)) continue;
     out.push({ art: "NAME", wert: w.replace(/[,;]+$/, "") });
   }
+  // Tabellenkopf: mehrere Beschriftungen untereinander, darunter die Werte der Reihe nach („Name⏎Vorname⏎Geburtsdatum⏎Sandmoor⏎Tore⏎12.03.1961“).
+  const kopfZeilen = new Set<number>();
+  if (!H2_AUS()) for (let i = 0; i < zeilen.length; i++) {
+    let k = i; while (k < zeilen.length && zeilen[k].trim() && istFeldwort(zeilen[k])) k++;
+    if (k - i < 2) continue;
+    const koepfe = zeilen.slice(i, k); const werte: string[] = [];
+    for (let j = k; j < zeilen.length && werte.length < koepfe.length; j++) { const w = zeilen[j].trim(); if (!w) continue; if (istFeldwort(w)) break; werte.push(w); }
+    koepfe.forEach((kopf, n) => { const art = feldArt(kopf), w = werte[n]; if (!art || !w) return; for (const e of feldEintraege(art, w)) out.push(e); });
+    for (let j = i; j < k; j++) kopfZeilen.add(j);
+    i = k - 1;
+  }
   for (let i = 0; i < zeilen.length; i++) {
+    if (kopfZeilen.has(i)) continue;
     const roh = zeilen[i];
     // ein oder mehrere Felder je Zeile („Name: Muster  Vorname: Erika“)
     for (const teil of roh.split(/\s{2,}|\t|;\s*|,\s+(?=[\p{L}.-]+\s*:)/u)) {
-      const z = teil.replace(/^\s*(?:\d{1,2}[:.)]\s*)?/, "");
+      const z = teil.replace(/^\s*(?:\d{1,2}[:.)](?!\d)\s*)?/, "");
       for (const f of FELDER) {
         f.re.lastIndex = 0;
         if (!f.re.test(z)) continue;
         const rest = z.slice(f.re.lastIndex).replace(/^\s*(?:\d{1,2}[:.)])?\s*/, "");
         let wert = "";
         if (/^[:]/.test(rest)) wert = rest.slice(1).trim();
-        else if (!rest.trim()) { for (let j = i + 1; j < Math.min(zeilen.length, i + 3); j++) { const n = zeilen[j].replace(/^\s*(?:\d{1,2}[:.)]\s*)?/, "").trim(); if (n) { wert = n; break; } } }
+        else if (!rest.trim()) { for (let j = i + 1; j < Math.min(zeilen.length, i + 3); j++) { const n = zeilen[j].replace(/^\s*(?:\d{1,2}[:.)](?!\d)\s*)?/, "").trim(); if (n) { if (!H2_AUS() && istFeldwort(zeilen[j])) break; wert = n; break; } } }
+        // Feld ohne Doppelpunkt: „Name, Vorname Sandmoor, Tore“, „Arbeitnehmer Kalle Distelkamp“ – nur großgeschriebene Namenswörter
+        else if (!H2_AUS() && f.art === "NAME" && /^\s+\p{Lu}[\p{L}'-]+(?:,?\s+\p{Lu}[\p{L}'-]+){0,2}\s*$/u.test(z.slice(f.re.lastIndex))) wert = rest.trim();
         else continue; // „Name des Arbeitgebers …“ – kein Feld mit Wert
         wert = wert.split(/\s{2,}|\t/)[0].replace(/[,;]+$/, "").trim();
         if (!wert || wert.length > 60 || !/\p{L}/u.test(wert) || FELDER.some((g) => { g.re.lastIndex = 0; return g.re.test(wert) && g.re.lastIndex >= wert.length - 1; })) break;
         if (f.art === "ADRESSE" && !/\d/.test(wert)) break;
         if (f.art !== "ADRESSE" && FIRMA_IN_ZEILE.test(wert)) break;
+        // Namen und Orte beginnen groß; „wie oben“, „ja“, „siehe Anlage“ sind keine Werte
+        if (!H2_AUS() && (f.art === "NAME" || f.art === "GEBURTSORT") && (!/^\p{Lu}/u.test(wert) || istStopp(wert.split(/[\s,]+/)[0]))) break;
+        if (!H2_AUS() && f.art === "GEBURT") { for (const e of feldEintraege("GEBURT", wert)) out.push(e); break; }
         out.push({ art: f.art, wert });
         break;
       }
@@ -163,8 +213,41 @@ export function feldWerte(text: string): Array<{ art: string; wert: string }> {
   return out;
 }
 
+/** Namen nach einer Anrede, die das Namensmuster nicht fängt: in GROSS („Herrn TORE SANDMOOR“, „für KALLE DISTELKAMP“ – nach „für“
+ *  nur zwei Wörter und mehr) und in der Zeile nach „Herrn“/„Frau“ mit oder ohne Titel („Herrn Amtsrat⏎Wendhaus“). */
+export function namenNachAnrede(text: string): string[] {
+  const out: string[] = [];
+  const NICHT = new Set("GMBH AG KG OHG UG EV DIE DER DAS UND FÜR VON MIT IHRE IHREN IHR SIE".split(" "));
+  for (const m of text.matchAll(/(?<![\p{L}])(Herrn?|Frau|für)[ \t]+([A-ZÄÖÜ]{2,}(?:-[A-ZÄÖÜ]{2,})?(?:[ \t]+[A-ZÄÖÜ]{2,}(?:-[A-ZÄÖÜ]{2,})?){0,2})(?![\p{L}])/gu)) {
+    const w = m[2].trim(), teile = w.split(/[ \t]+/);
+    if ((m[1] === "für" && teile.length < 2) || teile.some((x) => NICHT.has(x) || KZ_NICHT.has(x)) || FIRMA_IN_ZEILE.test(w)) continue;
+    out.push(w);
+  }
+  const zz = text.split("\n");
+  zz.forEach((z, i) => {
+    const m = z.match(/^\s*(?:Herrn?|Frau)(?:\s+(\S+(?:\s+\S+)?))?\s*$/u);
+    if (!m || (m[1] && !m[1].split(/\s+/).every((x) => AMT_TITEL.test(x)))) return;
+    const n = (zz.slice(i + 1).find((x) => x.trim()) || "").trim();
+    if (/^\p{Lu}[\p{L}'-]+(?:[ \t]+\p{Lu}[\p{L}'-]+){0,2}$/u.test(n) && !FIRMA_IN_ZEILE.test(n) && !n.split(/\s+/).some((x) => istStopp(x) || stelleWort(x))) out.push(n);
+  });
+  return [...new Set(out)];
+}
+
+/** Einträge zu einem Wert unter einer Beschriftung (Art aus `feldArt`). „Tag und Ort der Geburt“: Datum und Ort getrennt. */
+function feldEintraege(art: string, wert: string): Array<{ art: string; wert: string }> {
+  const w = wert.replace(/[,;]+$/, "").trim();
+  if (art === "GEBURT") {
+    const d = w.match(/\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}/)?.[0]; const ort = w.replace(d || "", "").replace(/^[\s,–-]+|[\s,]+$/g, "");
+    return [...(d ? [{ art: "GEBURTSDATUM", wert: d }] : []), ...(ort && /^\p{Lu}/u.test(ort) ? [{ art: "GEBURTSORT", wert: ort }] : [])];
+  }
+  if (art === "NAME" || art === "GEBURTSORT" || art === "ORT") return /^\p{Lu}/u.test(w) && !istStopp(w.split(/[\s,]+/)[0]) && !FIRMA_IN_ZEILE.test(w) ? [{ art, wert: w }] : [];
+  if (art === "ADRESSE" || art === "NUMMER") return /\d/.test(w) ? [{ art, wert: w }] : [];
+  if (art === "GEBURTSDATUM") return /\d/.test(w) ? [{ art, wert: w }] : [];
+  return [];
+}
+
 /** „MUSTERMANN, Erika“ / „MUSTER-FRAU, Eva Maria“ am Zeilenanfang (Formulare, Bescheinigungen): Nachname in GROSS, Komma, Vorname. */
-const GROSS_KOMMA_RE = /(?:^|\n)[ \t]*(?:\d{1,2}[:.)]\s*)?([A-ZÄÖÜ]{3,}(?:-[A-ZÄÖÜ]{2,})?),[ \t]+(\p{Lu}[\p{Ll}]+(?:[ -]\p{Lu}[\p{Ll}]+)?)[ \t]*(?=\n|$|,)/gu;
+const GROSS_KOMMA_RE = /(?:^|\n)[ \t]*(?:\d{1,2}[:.)](?!\d)\s*)?([A-ZÄÖÜ]{3,}(?:-[A-ZÄÖÜ]{2,})?),[ \t]+(\p{Lu}[\p{Ll}]+(?:[ -]\p{Lu}[\p{Ll}]+)?)[ \t]*(?=\n|$|,)/gu;
 const KEIN_VORNAME = new Set("den im am vom zum zur bis und der die das januar februar märz april mai juni juli august september oktober november dezember".split(" "));
 export function namenGross(text: string): string[] {
   const out: string[] = [];
@@ -192,18 +275,22 @@ function eins(a: string, b: string): boolean {
   return f + (a.length - i) + (b.length - j) <= 1;
 }
 export function namenNah(text: string, teile: string[]): string[] {
-  const bekannt = [...new Set(teile.map((t) => t.toLowerCase()).filter((t) => t.length >= 6))];
+  const h2 = !H2_AUS(); const norm = (x: string) => h2 ? falten(x) : x.toLowerCase();
+  const bekannt = [...new Set(teile.map(norm).filter((t) => t.length >= (h2 ? 5 : 6)))];
   if (!bekannt.length) return [];
   const out = new Set<string>();
-  for (const m of text.matchAll(/(?<![\p{L}\p{N}⟦])\p{L}{5,}(?![\p{L}\p{N}])(?![^⟦⟧]*⟧)/gu)) {
-    const w = m[0], k = w.toLowerCase();
-    if (bekannt.some((b) => b !== k && b[0] === k[0] && eins(b, k))) out.add(w);
+  // mit Faltung auch Wörter mit Ziffern-Lesefehlern („SANDM00R“)
+  for (const m of text.matchAll(h2 ? /(?<![\p{L}\p{N}⟦])[\p{L}0-9|]{5,}(?![\p{L}\p{N}])(?![^⟦⟧]*⟧)/gu : /(?<![\p{L}\p{N}⟦])\p{L}{5,}(?![\p{L}\p{N}])(?![^⟦⟧]*⟧)/gu)) {
+    const w = m[0], k = norm(w);
+    if (h2 && !/\p{L}/u.test(w)) continue;
+    if (bekannt.some((b) => b !== w.toLowerCase() && b[0] === k[0] && eins(b, k))) out.add(w);
   }
   return [...out];
 }
 
 /** Wächter aus der Akte: Namensteile (ab 4 Buchstaben) und Straßen der Personen dürfen nach dem Verdecken nirgends mehr stehen –
- *  ohne Rücksicht auf Groß-/Kleinschreibung. Steht einer noch da, ist das ein Leck und nichts geht hinaus. */
+ *  ganze Werte (mit Leerzeichen/Ziffern) ohne Rücksicht auf Groß-/Kleinschreibung, einzelne Namenswörter nur großgeschrieben und nach
+ *  Angleichen der Lesefehler. Steht einer noch da, ist das ein Leck und nichts geht hinaus. */
 export function leckAusProfil(text: string, profil: MaskeProfil): string | null {
   const nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((w) => w.trim().toLowerCase()));
   const werte = new Set<string>();
@@ -211,6 +298,20 @@ export function leckAusProfil(text: string, profil: MaskeProfil): string | null 
     const w = v.trim(); if (w.length < 4 || nie.has(w.toLowerCase())) continue;
     werte.add(w);
     if (!/[@\d]/.test(w)) for (const t of w.split(/[\s,-]+/)) if (t.length >= 4 && /^\p{Lu}/u.test(t) && !istStopp(t) && !KEIN_NAMENSTEIL.has(t.toLowerCase()) && !nie.has(t.toLowerCase())) werte.add(t);
+  }
+  if (!H2_AUS()) {
+    // 2.28.123 zweite Härtung: ein einzelnes Namenswort zählt nur großgeschrieben („Anliegen ernst“ ist kein Leck zu „Ernst Lange“);
+    // vor dem Vergleich Lesefehler angleichen und getrennte/gesperrte Schreibung zusammenziehen.
+    const t = zusammenziehen(text).replace(/⟦[^⟧]*⟧/g, " ");
+    const woerter = [...t.matchAll(/(?<![\p{L}\p{N}])[\p{Lu}][\p{L}0-9|'’-]*(?![\p{L}\p{N}])/gu)].map((m) => m[0].replace(/(?:['’]s|s|es|n)$/u, (e, o, all) => all.length - e.length >= 4 ? "" : e));
+    const gefaltet = new Set(woerter.map(falten));
+    for (const w of werte) {
+      if (/\s|\d|@/.test(w)) {
+        const re = new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "iu");
+        if (re.test(text)) return w;
+      } else if (gefaltet.has(falten(w))) return w;
+    }
+    return null;
   }
   for (const w of werte) {
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "iu");
@@ -229,14 +330,21 @@ export function maskeFunde(text: string): Fund[] {
   // 2.28.123 (DO, Klaus' KI-Fund 17.12.: „Identifikationsnummer 12 345 678 901“ auf einer erfundenen Lohnsteuerbescheinigung blieb
   // stehen – die Prüfziffer stimmte nicht): mit Feldwort davor gilt jede 11-stellige Nummer als Steuer-ID (Lesefehler, Probe-Daten).
   if (!(globalThis as { __maskeSteuerIdAlt?: boolean }).__maskeSteuerIdAlt)
-    nimm(/(?:Steuer-?\s?Id(?:entifikations(?:nummer|nr\.?))?|steuerliche[nr]?\s+Identifikationsnummer|Identifikations-?(?:nummer|nr\.?)|\bIdNr\.?|\bTIN)\s*[:.]?\s*([1-9]\d(?:[ /.]?\d{3}){3})(?![\d])/gi, "STEUERID", undefined, 1);
+    nimm(/(?:Steuer-?\s?Id(?:entifikations(?:nummer|nr\.?))?|steuerliche[nr]?\s+Identifikationsnummer|Identifikations-?(?:nummer|nr\.?)|\bIdNr\.?|\bID-Nr\.?|\bTIN)\s*[:.]?\s*([1-9]\d(?:[ /.]?\d{3}){3})(?![\d])/gi, "STEUERID", undefined, 1);
   nimm(/\b[A-Z]\d{9}\b/g, "KVNR", istKvnr);
   nimm(/\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b/g, "RVNR", istRvnr);
   nimm(/(?:Ausweis|Personalausweis|Reisepass|Pass|Dokumentennummer)[^\n\dA-Z]{0,25}([CFGHJKLMNPRTVWXYZ0-9]{9}\d)\b/g, "AUSWEIS", istAusweisNr, 1);
   nimm(/\bDE\s?\d{3}\s?\d{3}\s?\d{3}\b/g, "USTID");
   nimm(/(?:geb\.(?:\s*am)?|geboren(?: am)?|Geburtsdatum|Geburtstag|Geb\.-?\s?(?:Datum|Dat\.)|Geb\.\s?dat\.?)\s*:?\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})/gi, "GEBURTSDATUM", undefined, 1);
+  if (!H2_AUS()) {
+    nimm(/(?:geb\.(?:\s*am)?|geboren(?: am)?|Geburtsdatum|Geburtstag)\s*:?\s*(\d{1,2}\.\s?(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s\d{4})/gi, "GEBURTSDATUM", undefined, 1);
+    nimm(/(?:Geb\.?\s?-?Dat(?:um|\.)?|Geburtsdatum)\s*:?\s*(\d{6}(?:\d{2})?)(?!\d)/gi, "GEBURTSDATUM", undefined, 1);
+    nimm(/(?<![\p{L}\p{N}*])\*\s?(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})/gu, "GEBURTSDATUM", undefined, 1);
+    // Geburtsname „geb. Distelkamp“ (nicht „geb. am“, „geb. in“)
+    nimm(/\bgeb\.\s+(?!am\b|in\b)(\p{Lu}[\p{Ll}]+(?:-\p{Lu}[\p{Ll}]+)?)(?![\p{L}])/gu, "NAME", undefined, 1);
+  }
   // Telefonnummer nach Stichwort, auch am Satzende („Telefon 0170 1234567.“ – Lücke vom 14.11.2026, Modul 25 übersah sie vor dem Punkt).
-  nimm(/(?:Telefon(?:nummer)?|Tel\.|Mobil(?:nummer)?|Handy(?:nummer)?|Fax|Rufnummer)\s*:?\s*(\+?\d[\d ()/-]{5,18}\d)/gi, "TELEFON", (v) => v.replace(/\D/g, "").length >= 7, 1);
+  nimm(/(?:Telefon(?:nummer)?|Tel\.|Mobil(?:nummer)?|Handy(?:nummer)?|Fax|Rufnummer)\s*:?\s*(\(?\+?\d[\d ()/-]{5,18}\d)/gi, "TELEFON", (v) => v.replace(/\D/g, "").length >= 7, 1);
   // Rufnummer ohne Stichwort direkt vor dem Satzende („Rückruf 0170 1234567.“ – Lücke vom 01.12.2026, gefunden an einer Mail:
   // Modul 25 übersieht sie vor dem Punkt). Nur was wie eine Rufnummer beginnt (0… oder +Ländervorwahl) und mindestens neun
   // Ziffern hat; nicht mitten in einer längeren Zahlengruppe (IBAN, Aktenzeichen).
@@ -246,16 +354,22 @@ export function maskeFunde(text: string): Fund[] {
   if (!HAERTUNG_AUS()) {
     // Konto und Bankleitzahl (alte Überweisungen, Lohnabrechnungen) – immer mit Feldwort.
     nimm(/(?:Konto(?:-?\s?(?:nummer|nr\.?))?|Kto\.?(?:-?\s?nr\.?)?)\s*[:.]?\s*(\d(?:[ .]?\d){4,11})(?![\d])/gi, "KONTO", undefined, 1);
+    if (!H2_AUS()) {
+      nimm(/Bankverbindung\s*[:.]?\s*(\d(?:[ .]?\d){4,11})(?![\d])/gi, "KONTO", undefined, 1);
+      // Tabellenzeile „BLZ Konto“ (ohne Ziffern), Werte in der nächsten Zeile
+      const zz = text.split("\n");
+      zz.forEach((z, i) => { if (/\b(?:BLZ|Bankleitzahl)\b/i.test(z) && /\bKonto/i.test(z) && !/\d/.test(z)) { const n = (zz.slice(i + 1).find((x) => x.trim()) || "").trim(); for (const m of n.matchAll(/\d(?:[ .]?\d){4,}/g)) out.push({ type: "KONTO", value: m[0] }); } });
+    }
     nimm(/(?:BLZ|Bankleitzahl)\s*[:.]?\s*(\d{3}[ .]?\d{3}[ .]?\d{2})(?![\d])/gi, "BLZ", undefined, 1);
     // IBAN auch mit Leerzeichen/Lesefehlern: mit „IBAN“ davor immer, sonst nur mit stimmender Prüfsumme.
     nimm(/IBAN\s*[:.]?\s*([A-Z]{2}\s?\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?)/gi, "IBAN", undefined, 1);
     nimm(/(?<![A-Z0-9])([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?)(?![A-Z0-9])/g, "IBAN", ibanPruefsumme, 1);
     // Geburtsort: „geboren (am …) in Kiel“, „geb. in Kiel“, „Geburtsort: Kiel“ (auch in der nächsten Zeile, siehe Felder).
-    nimm(/(?:geboren|geb\.)(?:\s+(?:am\s+)?\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})?\s+in\s+(\p{Lu}[\p{L}.-]+(?:[ -]\p{Lu}[\p{L}.-]+){0,2})/gu, "GEBURTSORT", undefined, 1);
+    nimm(/(?:geboren|geb\.)(?:\s+(?:am\s+)?(?:\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}|\d{1,2}\.\s?(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s\d{4}))?\s+in\s+(\p{Lu}[\p{L}.-]+(?:[ -]\p{Lu}[\p{L}.-]+){0,2})/gu, "GEBURTSORT", undefined, 1);
     nimm(/(?:geb\.(?:\s*am)?|geboren(?: am)?|Geburtsdatum|Geburtstag|Geb\.-?\s?(?:Datum|Dat\.))\s*:?\s*\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}[ \t]*[,/]?[ \t]*(\p{Lu}[\p{L}.-]{2,}(?:[ -]\p{Lu}[\p{L}.-]+){0,2})(?=[ \t]*(?:[,;\n]|$))/gu, "GEBURTSORT", (v) => !/^(?:in|am|und|Kiel,)$/i.test(v), 1);
     // Renten-/Sozialversicherungsnummer mit Feldwort, auch mit nicht stimmender Prüfziffer; dahinter oft Geburtsdatum und -ort
     // („Versicherungsnummer 00 120368 M 000 08.11.68 Beispielhausen“, Lohnabrechnung).
-    for (const m of text.matchAll(/(?:Renten)?(?:Sozial)?versicherungs-?(?:nummer|nr\.?)|\bRV-?Nr\.?|\bSV-?(?:Nr\.?|Nummer)/giu)) {
+    for (const m of text.matchAll(H2_AUS() ? /(?:Renten)?(?:Sozial)?versicherungs-?(?:nummer|nr\.?)|\bRV-?Nr\.?|\bSV-?(?:Nr\.?|Nummer)/giu : /(?:Renten)?(?:Sozial)?versicherungs-?(?:nummer|nr\.?)|\bRV-?Nr\.?|\bSV-?(?:Nr\.?|Nummer)|\bVers\.?-?\s?Nr\.?/giu)) {
       const rest = text.slice((m.index || 0) + m[0].length);
       const r = rest.match(/^\s*[:.]?\s*(\d{2}\s?\d{6}\s?[A-Z]\s?\d{3})(?:[ \t]+(\d{1,2}\.\d{1,2}\.\d{2,4}))?(?:[ \t]+(\p{Lu}[\p{L}-]{2,}(?:[ -]\p{Lu}[\p{L}-]+)?))?/u);
       if (!r) continue;
@@ -268,6 +382,11 @@ export function maskeFunde(text: string): Fund[] {
     for (const m of text.matchAll(STRASSE_GROSS_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
     for (const m of text.matchAll(STRASSE_ZUSATZ_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
     for (const m of text.matchAll(STRASSE_AM_RE)) out.push({ type: "ADRESSE", value: m[1].trim() });
+    // Anschriftblock: Zeile mit Hausnummer direkt über der Zeile „PLZ Ort“ = Straße, auch ohne Straßenwort („Lerchenstieg 14⏎24999 Beispielhausen“).
+    if (!H2_AUS()) { const zz = text.split("\n"); zz.forEach((z, i) => {
+      const n = zz.slice(i + 1).find((x) => x.trim()) || "";
+      if (/^\s*\p{Lu}[\p{L}ß.'-]+(?:[ -]\p{L}[\p{L}ß.'-]+){0,3}\s+\d{1,4}\s?[a-zA-Z]?\s*$/u.test(z) && /^\s*(?:D-)?\d{5}\s+\p{Lu}/u.test(n) && !FIRMA_IN_ZEILE.test(z) && !/Postfach/i.test(z)) out.push({ type: "ADRESSE", value: z.trim() });
+    }); }
     // Der Straßenname einer erkannten Anschrift gilt auch allein („Lindenweg E1“ → „Lindenweg“ in einer anderen Zeile).
     const namen = new Set<string>();
     for (const f of out) if (f.type === "ADRESSE") { const n = f.value.match(/^(?:(?:Am|An der|An den|Im|In der|Auf dem|Auf der|Zum|Zur)\s+)?(\p{L}[\p{L}ß.-]{4,})/u)?.[1]; if (n && /(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)$/iu.test(n)) namen.add(n.replace(/\.$/, "")); }
@@ -421,6 +540,11 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // Teil einer „darf bleiben“-Wendung („Frau Sonnig“ → auch „Sonnig“ allein, wie das Namensmuster es findet).
   const nieWoerter = new Set([...nie].filter((n) => n.includes(" ")).flatMap((n) => n.split(/\s+/)).filter((x) => x.length >= 3));
   text = ocrUmlauteZusammen(text);
+  if (!H2_AUS()) {
+    const bekannt = new Set([...profil.personen, ...namenAusMap(map)].flatMap((n) => n.split(/[\s,-]+/)).filter((x) => x.length >= 4 && /^\p{Lu}/u.test(x)).map(falten));
+    if (bekannt.size) text = text.replace(/(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, (m, a, b) => bekannt.has(falten(a + b)) ? a + b : m)
+      .replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}){3,}(?![\p{L}\p{N}])/gu, (m) => bekannt.has(falten(m.replace(/ /g, ""))) ? m.replace(/ /g, "") : m);
+  }
   const fest = festeEinsetzen(text, profil.feste || [], map);
   text = fest.text; map = fest.map;
   const muster = namenImText(text);
@@ -432,6 +556,7 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
     if (w.length < 3 || /^⟦/.test(w) || nie.has(w.toLowerCase()) || w.split(/\s+/).some((x) => nie.has(x.toLowerCase())) || nieWoerter.has(w.toLowerCase())) continue;
     // Enge Maske: Firmen bleiben lesbar, zwei großgeschriebene Wörter allein sind kein Name (nur noch als „möglich“ gemeldet).
     if (t.grund === "firma") continue;
+    if (!H2_AUS() && w.split(/\s+/).every((x) => AMT_TITEL.test(x))) continue; // „Herrn Amtsrat“
     if (t.grund === "zweiWoerter") { moeglich.push(w); continue; }
     sicher.push(w);
     namen.push({ value: w, type: "NAME" });
@@ -443,15 +568,17 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   }
   // 2.28.123: Namen aus Formularfeldern („Name:“, „01: Name“ + nächste Zeile) und „NACHNAME, Vorname“ in GROSS.
   if (!HAERTUNG_AUS()) {
-    for (const f of feldWerte(text)) if (f.art === "NAME" && !nie.has(f.wert.toLowerCase())) { sicher.push(f.wert); namen.push({ value: f.wert, type: "NAME" }); for (const t of f.wert.split(/[\s,]+/)) if (t.length >= 3 && !istStopp(t) && !KEIN_NAMENSTEIL.has(t.toLowerCase()) && !nie.has(t.toLowerCase())) namen.push({ value: t, type: "NAME" }); }
+    for (const f of feldWerte(text)) if (f.art === "NAME" && !nie.has(f.wert.toLowerCase())) { sicher.push(f.wert); namen.push({ value: f.wert, type: "NAME" }); for (const t of f.wert.split(/[\s,]+/)) if (t.length >= 3 && (H2_AUS() || /^\p{Lu}/u.test(t)) && !istStopp(t) && !KEIN_NAMENSTEIL.has(t.toLowerCase()) && !nie.has(t.toLowerCase())) namen.push({ value: t, type: "NAME" }); }
     for (const w of namenGross(text)) if (!nie.has(w.toLowerCase())) { namen.push({ value: w, type: "NAME" }); if (/\s/.test(w)) sicher.push(w); }
   }
+  if (!H2_AUS()) for (const w of namenNachAnrede(text)) if (!nie.has(w.toLowerCase())) { sicher.push(w); namen.push({ value: w, type: "NAME" }); for (const t of w.split(/[\s,-]+/)) if (t.length >= 3 && !KEIN_NAMENSTEIL.has(t.toLowerCase())) namen.push({ value: t, type: "NAME" }); }
   for (const n of [...profil.personen, ...(profil.zusatz || [])]) {
     const w = n.trim();
     if (w.length >= 3 && !nie.has(w.toLowerCase())) { namen.push({ value: w, type: "PERSON" }); sicher.push(w); }
     // Nachname allein (letztes Wort ab 4 Zeichen) gehört zur Person aus der Akte.
     const teile = w.split(/\s+/);
-    if (teile.length > 1 && teile[teile.length - 1].length >= 4) namen.push({ value: teile[teile.length - 1], type: "PERSON" });
+    const nach = teile[teile.length - 1];
+    if (teile.length > 1 && nach.length >= 4 && (H2_AUS() || !new RegExp(`(?<![\\p{L}])${nach.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "u").test(text))) namen.push({ value: nach, type: "PERSON" });
   }
   // Namensteile einzeln (Klaus 29.11.2026, Gerätetest: „Herrn Klaus ⟦NAME-11⟧“ – der Vorname stand allein noch da):
   // jedes Wort eines verdeckten Namens aus mehreren Teilen wird überall im Text verdeckt, auch wo es allein steht. Nur Namen, die
@@ -640,6 +767,33 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
     // Wächter: ein Namensteil der Akte, den kein Muster fängt („Wendhaus-Stiftung“ in GROSS ohne Komma), blockiert das Hinausgehen.
     const w = leckAusProfil("Spende an WENDHAUSSTIFTUNG und WENDHAUS e.V.", { personen: ["Ole Wendhaus"], stellen: [] });
     t("Härtung: Leck-Wächter aus der Akte (ohne Groß-/Kleinschreibung)", w === "Wendhaus" && leckAusProfil("Spende an ⟦NAME-1⟧ e.V.", { personen: ["Ole Wendhaus"], stellen: [] }) === null, String(w));
+  }
+  // ── 2.28.123 zweite Härtung (unabhängige Prüfung, HS4): Rückschritte 8/9 und Lücken 7 – erfunden; Gegenprobe Stand #413 (__maske2Aus) ──
+  {
+    const leer: MaskeProfil = { personen: [], stellen: [] }, tore: MaskeProfil = { personen: ["Tore Sandmoor"], stellen: [] };
+    const faelle: Array<{ was: string; text: string; profil: MaskeProfil; weg: string[]; bleibt: string[]; ohneGegenprobe?: boolean }> = [
+      { was: "BZSt: Beschriftung hinter „0n:“ ist kein Name, Wert in der Folgezeile", text: "01: Familienname\nDISTELKAMP\n02: Frühere Namen\n\n03: Doktorgrad\n\n04: Vorname\nTore\n05: Geschlecht\nmännlich", profil: leer, weg: ["DISTELKAMP", "Tore"], bleibt: ["Frühere Namen", "Doktorgrad", "Geschlecht"] },
+      { was: "Tabellenkopf: Werte der Reihe nach unter den Beschriftungen", text: "Name\nVorname\nGeburtsdatum\nGeburtsort\nSandmoor\nTore\n12.03.1961\nBeispielhausen", profil: leer, weg: ["Sandmoor", "Tore", "12.03.1961", "Beispielhausen"], bleibt: ["Name", "Vorname", "Geburtsdatum", "Geburtsort"] },
+      { was: "Kleingeschriebenes ist nie ein Name („wie oben“, „ja“)", text: "Name: wie oben\nKind: ja\nWie oben beschrieben, ja.", profil: leer, weg: [], bleibt: ["wie oben", "Wie oben beschrieben, ja", "Kind: ja"] },
+      { was: "Leck-Wächter: „ernst“ klein ist kein Leck zu „Ernst Lange“", text: "Ihr Anliegen ist uns ernst und wichtig.", profil: { personen: ["Ernst Lange"], stellen: [] }, weg: [], bleibt: ["ernst und wichtig"] },
+      { was: "Anschriftblock: Zeile mit Hausnummer über „PLZ Ort“ ist die Straße", text: "Herrn\nTore Sandmoor\nLerchenstieg 14\n24999 Beispielhausen", profil: leer, weg: ["Tore", "Sandmoor", "Lerchenstieg 14"], bleibt: [] },
+      { was: "Feld „Straße, Hausnummer“", text: "Straße, Hausnummer: Lerchenstieg 14", profil: leer, weg: ["Lerchenstieg 14"], bleibt: [], ohneGegenprobe: true },
+      { was: "GROSS nach „Herrn“ und „für“", text: "Herrn TORE SANDMOOR\nAuszahlung für KALLE DISTELKAMP", profil: leer, weg: ["TORE", "SANDMOOR", "KALLE", "DISTELKAMP"], bleibt: [] },
+      { was: "Feld ohne Doppelpunkt, Titel nach „Herrn“", text: "Name, Vorname Sandmoor, Tore\nArbeitnehmer Kalle Distelkamp\nHerrn Amtsrat\nWendhaus", profil: leer, weg: ["Sandmoor", "Tore", "Kalle", "Distelkamp", "Wendhaus"], bleibt: ["Name, Vorname", "Arbeitnehmer", "Amtsrat"] },
+      { was: "Lesefehler, Trennstrich, gesperrte Schrift (Name aus der Akte)", text: "SANDM00R · S a n d m o o r · Sand-\nmoor · Sandrnoor", profil: tore, weg: ["SANDM00R", "S a n d m o o r", "Sand-\nmoor", "Sandrnoor"], bleibt: [] },
+      { was: "Geburt: Tag und Ort, Monatsname, „*“, „Geb.Dat. 120361“, „geb. Name“", text: "Tag und Ort der Geburt\n12.03.1961 Beispielhausen\ngeboren am 3. April 1958 in Musterdorf\n*12.03.1961\nGeb.Dat. 120361\ngeb. Distelkamp", profil: leer, weg: ["12.03.1961", "Beispielhausen", "3. April 1958", "Musterdorf", "120361", "Distelkamp"], bleibt: ["Tag und Ort der Geburt"] },
+      { was: "Nummern mit Feldwort trotz Prüfziffer, Konto-Tabelle, IBAN mit O, Tel. (…)", text: "ID-Nr. 12 345 678 901\nVers.-Nr. 12 120361 S 004\nBankverbindung: 1234567\nBLZ Konto\n210 501 70 7654321\nDE89 37O4 0044 0532 O130 00\nTel. (04321) 123456", profil: leer, weg: ["12 345 678 901", "120361", "1234567", "7654321", "37O4", "O130", "123456"], bleibt: ["BLZ Konto"] },
+    ];
+    const alt = globalThis as { __maske2Aus?: boolean };
+    for (const f of faelle) {
+      const r = maskieren(p, f.text, f.profil); const x = r.text.replace(/^⟦PSEUDONYMISIERT[^\n]*\n/, "");
+      const noch = f.weg.filter((w) => x.toLowerCase().includes(w.toLowerCase())), zuViel = f.bleibt.filter((w) => !x.includes(w));
+      alt.__maske2Aus = true; const g = maskieren(p, f.text, f.profil).text.replace(/^⟦PSEUDONYMISIERT[^\n]*\n/, ""); delete alt.__maske2Aus;
+      const gRot = f.weg.some((w) => g.toLowerCase().includes(w.toLowerCase())) || f.bleibt.some((w) => !g.includes(w)) || (f.profil.personen[0] === "Ernst Lange");
+      t(`Härtung 2: ${f.was}`, !noch.length && !zuViel.length && r.leck === null && (f.ohneGegenprobe || gRot), noch.length || zuViel.length ? `noch: ${noch.join(", ")} · zu viel: ${zuViel.join(", ")} · leck: ${r.leck}` : f.ohneGegenprobe ? "verdeckt" : "verdeckt; Gegenprobe Stand #413 rot");
+    }
+    alt.__maske2Aus = true; const lAlt = leckAusProfil("Ihr Anliegen ist uns ernst.", { personen: ["Ernst Lange"], stellen: [] }); delete alt.__maske2Aus;
+    t("Härtung 2: Wächter ohne Fehlalarm bei Kleinschreibung, GROSS bleibt Leck", leckAusProfil("Ihr Anliegen ist uns ernst.", { personen: ["Ernst Lange"], stellen: [] }) === null && leckAusProfil("Zahlung an ERNST LANGE", { personen: ["Ernst Lange"], stellen: [] }) !== null && lAlt === "Ernst", `alt: ${lAlt}`);
   }
   return tests;
 }

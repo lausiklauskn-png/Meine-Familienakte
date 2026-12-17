@@ -190,6 +190,11 @@
       W.DO_RAHMEN.ich = function () { var r = akte().ich(); return r ? { name: String(r.name), teile: r.teile.map(String) } : null; };
       W.DO_RAHMEN.ichImText = function (text) { var r = akte().ichImText(String(text || "")); return { name: !!r.name, anschrift: !!r.anschrift }; };
     }
+    // 2.28.123 (HS4 3c): Leck-Prüfung gegen das Profil der Akte vor jedem Kopieren/Senden – { leck, grund }, nie ein Name.
+    var leckAlt = false; try { leckAlt = !!W.parent.__leckPruefenAlt; } catch { /* ohne Hülle */ }
+    if (!leckAlt && akte() && typeof akte().leckPruefen === "function") W.DO_RAHMEN.leckPruefen = function (text) {
+      return akte().leckPruefen(String(text || "")).then(function (r) { return { leck: !!(r && r.leck), grund: String((r && r.grund) || "") }; });
+    };
     if (akte() && akte().lesart) W.DO_RAHMEN.lesart = { lesen: function () { return akte().lesart.lesen(); }, waehlen: function (w) { akte().lesart.waehlen(w); } };
     try {
       if (akte() && akte().nativ() && akte().stapelOrdner) {

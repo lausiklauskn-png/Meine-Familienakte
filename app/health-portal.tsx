@@ -255,6 +255,7 @@ import { BspEcke, BspProvider } from "./bsp-ecke";
 import { ablageTitel } from "../lib/organizer-uebernahme";
 import { stammSetzen } from "./stammdaten";
 import { ichPersonenMerken } from "./ich-person";
+import { akteProfilMerken } from "./akte-profil";
 import { titelUmbenennen, type TitelAenderung, type UmbenennenErgebnis } from "./umbenennen";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar";
 import { AKTE_NEU_OEFFNEN, AKTE_NEU_VERSUCHEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler, speicherMeldungAus } from "../lib/speicher-fehler";
@@ -2050,6 +2051,7 @@ function HealthPortalContent() {
   };
   // Namen, die vor dem KI-Auftrag unkenntlich werden: Personen, Firmen, Objekte, Vertragsnummern und Empfänger der Akte.
   const maskeProfil = useMemo(() => profilAusAkte(familyRecords as unknown as Array<{ type?: string; data?: Record<string, unknown> }>), [familyRecords]);
+  useEffect(() => { akteProfilMerken(maskeProfil); }, [maskeProfil]);
   const kiNamen = useMemo(() => familyRecords.flatMap((r) => { const d = (r as unknown as { data?: Record<string, unknown> }).data || {}; return ["displayName", "name", "contractNumber", "recipient", "recipientEmail"].map((k) => d[k]).filter((v): v is string => typeof v === "string" && v.trim().length >= 3); }), [familyRecords]);
   // ✦ an einer Stelle mit Zielfeld (Klaus 28.11.): das zuletzt benutzte Textfeld der Seite nimmt das Ergebnis wieder auf.
   const letztesFeld = useRef<{ el: HTMLTextAreaElement | HTMLInputElement; zeit: number } | null>(null);

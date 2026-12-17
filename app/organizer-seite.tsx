@@ -17,6 +17,7 @@ import { leserWaehlen, leserWahl } from "./lesekern";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
 import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
 import { ichImTextRahmen, ichRahmen } from "./ich-person";
+import { akteProfil } from "./akte-profil";
 
 
 /** Lernbericht (DO-Vertrag 14.12.): der Organizer schickt jeweils seinen GANZEN Stand ({ abschnitt: "organizer", schluessel, anzahl }),
@@ -62,6 +63,8 @@ export type FamilienakteRahmen = {
   ich: () => { name: string; teile: string[] } | null;
   /** Abgleich in der Akte: steht der volle Name bzw. die eigene Anschrift im Text? Die Anschrift selbst verlässt die Akte nie. */
   ichImText: (text: string) => { name: boolean; anschrift: boolean };
+  /** 2.28.123 (HS4 3c): Prüft Text vor dem Kopieren/Senden gegen das Profil der Akte – nur ja/nein und Grund, nie einen Namen. */
+  leckPruefen: (text: string) => Promise<{ leck: boolean; grund: string }>;
 };
 /** Leistenmeldung: „Familienakte verarbeitet 4 von 97 · Datei 4 von 97 · Seite 12 von 40 · Name.pdf“ → Titel vor dem ersten „ · “, Rest als Text. */
 const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { titel: t, text: "" } : { titel: t.slice(0, i), text: t.slice(i + 3) }; };
@@ -79,6 +82,7 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
   kiDirekt: async () => (await import("./akte-ki")).claudeDirekt(),
   ich: ichRahmen,
   ichImText: ichImTextRahmen,
+  leckPruefen: async (text) => (await import("./claude-direkt")).leckVorDemSenden(String(text || ""), akteProfil()),
   ordnerWaehlen: async () => {
     try { const r = await ordnerHolen("Ordner für den Datei-Organizer wählen – alle Dateien darin (auch in Unterordnern)"); return { name: r.name, dateien: r.dateien }; }
     catch (e) { if (istAbbruch(e)) return null; throw e; }
