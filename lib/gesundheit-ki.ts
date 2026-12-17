@@ -11,7 +11,16 @@ const GESUNDHEIT_ARTEN_NEU = /^(?:Laborbefund|Arztbrief|Entlass(?:ungs)?bericht|
 const r5Alt = () => !!(globalThis as { __gesundheitKi4Alt?: boolean }).__gesundheitKi4Alt;
 const artGesund = (art: string) => (r5Alt() ? GESUNDHEIT_ARTEN_ALT : GESUNDHEIT_ARTEN_NEU).test(art);
 /** Runde 5: Krankheit/Behinderung auch ohne Arzt – sicherer Weg, diese Unterlagen bleiben hier. */
-const TEXT_RIEGEL_R5 = /(?<![\p{L}])(?:Depression\p{L}*|depressiv\p{L}*|ADHS|ADS|Autismus|Autist\p{L}*|Legasthenie|Dyskalkulie|Erwerbsminderung\p{L}*|erwerbsgemindert\p{L}*|Berufsunfähigkeit\p{L}*|berufsunfähig|GdB|Grad\s+der\s+Behinderung|Merkzeichen|Unterbringung\p{L}*|arbeitsunfähig\s+erkrankt|Insulin\p{L}*|Metformin|Inkontinenz\p{L}*|Sanitätshaus\p{L}*|Eingliederungsmanagement|BEM-Gespräch)(?![\p{L}])/u;
+const TEXT_RIEGEL_R5 = /(?<![\p{L}])(?:Depression\p{L}*|depressiv\p{L}*|ADHS|ADS|Autismus|Autist\p{L}*|Legasthenie|Dyskalkulie|GdB|Grad\s+der\s+Behinderung|Merkzeichen|arbeitsunfähig\s+erkrankt|Insulin\p{L}*|Metformin|Inkontinenz\p{L}*|Sanitätshaus\p{L}*|Eingliederungsmanagement|BEM-Gespräch)(?![\p{L}])/u;
+const r6Alt = () => r5Alt() || !!(globalThis as { __gesundheitKi5Alt?: boolean }).__gesundheitKi5Alt;
+/** Runde 6 (HS4 G): Krankheitsnamen und -endungen, auch im Wort („Sehbehinderung“, „Chemotherapie“, „Herzinfarkt“). */
+const TEXT_RIEGEL_R6 = /(?:\p{L}*(?:krankheit|erkrankung|behinderung|therapie|infarkt)\p{L}*|\p{L}+(?:sucht|abhängigkeit)(?![\p{L}])|(?<![\p{L}])(?:Epilepsie|epileptisch\p{L}*|Krebs\p{L}*|Tumor\p{L}*|Leukämie|Schwangerschaft\p{L}*|schwanger|Beschäftigungsverbot|Mutterschutz|Demenz|Alzheimer|Schizophrenie|Psychose|Zöliakie|Diabetes|Schwerhörig\p{L}*|Hörgerät\p{L}*|Blindengeld|Blindheit|Sehbehindert\p{L}*|Rollstuhl\p{L}*|Dialyse|Transplantation|HIV|Hepatitis)(?![\p{L}]))/u;
+/** Erwerbsminderung/Berufsunfähigkeit nur mit Personenbezug (Bescheid, Bewilligung, Ablehnung, Antrag, „Ihre“) – nicht Renteninformation, nicht Beitragsrechnung. */
+const ERWERB = /(?<![\p{L}])(?:Erwerbsminderung\p{L}*|erwerbsgemindert\p{L}*|Berufsunfähigkeit\p{L}*|berufsunfähig)(?![\p{L}])/u;
+const ERWERB_PERSON = /(?<![\p{L}])(?:Bescheid|Bewilligung|bewilligt|Ablehnung|abgelehnt|Antrag|Ihre|Ihr|Leistungsfall|Gutachten)(?![\p{L}])/u;
+const ERWERB_NICHT = /(?<![\p{L}])(?:Renteninformation|Rentenauskunft|Beitragsrechnung|Beitragsübersicht|Versicherungsschein|Nachtrag)(?![\p{L}])/u;
+/** Unterbringung nur mit Gericht/Beschluss/Psychiatrie/geschlossen/§ 1906/PsychKG daneben (nicht Hotel). */
+const UNTERBRINGUNG = /(?<![\p{L}])Unterbringung\p{L}*(?![\p{L}])/u, UNTERBRINGUNG_KONTEXT = /(?:Gericht|Beschluss|Psychiatrie|psychiatrisch|geschlossen|§\s*1906|PsychKG|Betreuung)/u;
 /** Enger Textriegel (Prüfung Runde 2, M4): nur ganze Fachwörter der Behandlung oder ein ICD-Fund – kein „Krankenversicherung“. */
 const TEXT_RIEGEL = /(?<![\p{L}])(?:Diagnosen?|Anamnese|Therapie(?:plan|bericht)?|Patient(?:in|en)?|Medikation\p{L}*|Medikament\p{L}*|arbeitsunfähig\p{L}*|Arbeitsunfähigkeit\p{L}*|ärztlich\p{L}*|Psychotherap\p{L}*|Mutterpass|Behinderung\p{L}*|Schwerbehindert\p{L}*|Pflegegrad\p{L}*|Pflegestufe|Krankengeld\p{L}*|Attest|D-Arzt\p{L}*|Betriebsarzt\p{L}*|Durchgangsarzt\p{L}*)(?![\p{L}])|(?:ICD(?:-10)?(?:-GM)?|Diagnosen?|Dg\.)\s*:?\s*[A-TV-Z]\d{2}(?:\.\d{1,2})?/u;
 /** Nie Gesundheit, auch wenn ein Wort passt: Werkstatt/Fahrzeug („Fehlerdiagnose“, „Befund“ am Fahrzeug), Steuer („Krankheitskosten“), Tierarzt. */
@@ -45,7 +54,13 @@ function gesundheitNachStelle(u: GesundheitMerkmal): boolean {
   if (art && artGesund(art)) return true;
   if (NICHT_GESUND_KOPF.test(kopf)) return false;
   if (KOPF_ARZT.test(kopf)) return true;
-  return !!u.text && (TEXT_RIEGEL.test(u.text) || (!r5Alt() && TEXT_RIEGEL_R5.test(u.text)));
+  if (!u.text) return false;
+  if (TEXT_RIEGEL.test(u.text) || (!r5Alt() && TEXT_RIEGEL_R5.test(u.text))) return true;
+  if (r6Alt()) return !r5Alt() && (ERWERB.test(u.text) || UNTERBRINGUNG.test(u.text)); // Stand 566b22e: ohne Bezug
+  if (TEXT_RIEGEL_R6.test(u.text)) return true;
+  const ganz = `${u.titel || ""}\n${u.text}`;
+  if (ERWERB.test(u.text) && ERWERB_PERSON.test(ganz) && !ERWERB_NICHT.test(ganz)) return true;
+  return UNTERBRINGUNG.test(u.text) && UNTERBRINGUNG_KONTEXT.test(u.text);
 }
 /** Teilt eine Auswahl: was hinaus darf und was (bei verdeckter Gesundheit) hier bleibt. */
 export function gesundheitAufteilen<T>(liste: readonly T[], merkmal: (t: T) => GesundheitMerkmal, verdeckt: boolean): { senden: T[]; zurueck: T[] } {

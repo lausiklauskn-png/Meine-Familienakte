@@ -84,6 +84,29 @@ const r5Alt = r5.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).length;
 delete globalThis.__gesundheitKi4Alt;
 assert.ok(r5Alt >= 6, `Gegenprobe nur ${r5Alt} falsch`);
 gruen(`Runde 5: Legasthenie, Erwerbsminderung, GdB, Insulin/Metformin, Sanitätshaus, BEM, ADHS/Autismus bleiben hier; Kfz-/Baum-„Befund“ und Röntgen beim Pferd gehen; Gegenprobe Stand 027b53c: ${r5Alt} von 10 falsch`);
+// Runde 6 (HS4 G): Krankheiten ohne Arzt bleiben hier; Renteninformation, BU-Beitragsrechnung, Hotel-„Unterbringung“ gehen. Erfunden.
+const r6 = [
+  ["Bescheid", "Führerscheinstelle\nEpilepsie, Fahreignung", "Archiv", true], ["Bescheinigung", "Arbeitgeber\nSchwangerschaft, Beschäftigungsverbot", "Archiv", true],
+  ["Schreiben", "Lebensversicherung\nHerzinfarkt 2024", "Versicherungen", true], ["Schreiben", "Schule\nChemotherapie wegen Leukämie", "Archiv", true],
+  ["Bescheid", "Jobcenter\nMehrbedarf Zöliakie", "Archiv", true], ["Bescheid", "Landesamt\nBlindengeld wegen Sehbehinderung", "Archiv", true],
+  ["Beschluss", "Amtsgericht\nSchizophrenie, Betreuung", "Archiv", true], ["Rechnung", "Hörakustik\nHörgeräte bei Schwerhörigkeit", "Archiv", true],
+  ["Bescheid", "Deutsche Rentenversicherung\nBescheid über Rente wegen voller Erwerbsminderung", "Archiv", true],
+  ["Beschluss", "Amtsgericht\nUnterbringung nach § 1906 BGB", "Archiv", true],
+  ["Renteninformation", "Deutsche Rentenversicherung\nRenteninformation 2026: Rente wegen voller Erwerbsminderung: 1.200 € bekämen Sie", "Archiv", false],
+  ["Beitragsrechnung", "Muster Leben AG\nBeitragsrechnung Berufsunfähigkeitsversicherung 2026", "Versicherungen", false],
+  ["Rechnung", "Hotel Seeblick\nUnterbringung im Doppelzimmer", "Archiv", false],
+];
+const r6Falsch = r6.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).map(([t, x]) => `${t}: ${x.split("\n")[1]}`);
+assert.deepEqual(r6Falsch, []);
+globalThis.__gesundheitKi5Alt = true;
+const r6Alt = r6.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).length;
+delete globalThis.__gesundheitKi5Alt;
+assert.ok(r6Alt >= 8, `Gegenprobe nur ${r6Alt} falsch`);
+const kfz = buildDocumentIntakePlanVorab("Gutachten 2026.txt", "Kfz-Sachverständigenbüro Nord\nGutachten Hagelschaden\nBefund: Dach eingedellt");
+globalThis.__intakeBefundAlt = true; const kfzAlt = buildDocumentIntakePlanVorab("Gutachten 2026.txt", "Kfz-Sachverständigenbüro Nord\nGutachten Hagelschaden\nBefund: Dach eingedellt"); delete globalThis.__intakeBefundAlt;
+const arztBefund = buildDocumentIntakePlanVorab("Scan 4.txt", "Praxis Dr. Rabenhorst\nBefund vom 03.11.2026");
+assert.ok(!/Gesundheit/.test(kfz) && /Gesundheit/.test(kfzAlt) && /Gesundheit/.test(arztBefund), `${kfz} / alt ${kfzAlt} / Arzt ${arztBefund}`);
+gruen(`Runde 6: Krankheiten ohne Arzt (Epilepsie, Schwangerschaft, Herzinfarkt, Leukämie, Zöliakie, Sehbehinderung, Schizophrenie, Schwerhörigkeit) bleiben hier, Erwerbsminderung nur mit Bescheid, Unterbringung nur mit Gericht; Renteninformation/BU-Beitrag/Hotel gehen; Gegenprobe Stand 566b22e: ${r6Alt} von 13 falsch. Eingang: Kfz-„Befund“ → ${kfz} (alt ${kfzAlt}), Arzt-Befund → ${arztBefund}`);
 const heizung = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");
 globalThis.__intakeDiagnoseAlt = true;
 const heizungAlt = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");

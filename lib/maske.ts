@@ -115,6 +115,8 @@ const H3_AUS = () => H2_AUS() || !!(globalThis as { __maske3Aus?: boolean }).__m
 /** Runde 4 der Prüfung (HS4 17.12.): im Zweifel verdecken – Gegenprobe Stand df5ce89. */
 /** Runde 5 (Hinweise der Prüf-Sitzung zur Mechanik): Gegenprobe Stand 027b53c. */
 /** Runde 6 (HS4): Gegenprobe Stand 97d399f. */
+/** Runde 6 Nachtrag (G, H2-Rest): Gegenprobe Stand 566b22e. */
+const H7C_AUS = () => H7B_AUS() || !!(globalThis as { __maske9Aus?: boolean }).__maske9Aus;
 const H7B_AUS = () => H7_AUS() || !!(globalThis as { __maske8Aus?: boolean }).__maske8Aus;
 const H7_AUS = () => H6_AUS() || !!(globalThis as { __maske7Aus?: boolean }).__maske7Aus;
 /** Stand/Beruf statt Ort („geb. am 03.04.1950, Rentner“). */
@@ -612,9 +614,16 @@ export function maskeFunde(text: string): Fund[] {
         : "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ ](?:(?:am|an der|bei|im|ob der|a\\.[ ]?d\\.|v\\.[ ]?d\\.|i\\.|a\\.|b\\.)[ ])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}";
       const STR = "(?:\\p{L}*(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|pfad|hof|markt|berg|feld|garten|park|redder|twiete|kamp)[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?|⟦ADRESSE-\\d+⟧|\\p{Lu}\\p{Ll}+[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?(?=[ \\t]*(?:\\n|$)))";
       // Runde 6: auch nur Leerzeichen zwischen Straße und PLZ („Musterweg 1 24999 Beispielhausen info@…“, Fußzeile)
-      for (const m of text.matchAll(new RegExp(`(?:${STR}[ \\t]*(?:[,;|•·–—*-][ \\t]*|\\n[ \\t]*${H7B_AUS() ? "" : "|(?<=\\d[a-zA-Z]?)[ \\t]+"})|wohnhaft(?:[ \\t]+in)?[ \\t]+)(?:D-)?(\\d{5}[ \\t]+${ORTW})`, "gmu"))) {
+      for (const m of text.matchAll(new RegExp(`(?:${STR}[ \\t]*(?:[,;|•·–—*-][ \\t]*|\\n[ \\t]*${H7B_AUS() ? "" : "|(?<=\\d[a-zA-Z]?)[ \\t]+"})|wohnhaft(?:[ \\t]+in)?[ \\t]+${H7C_AUS() ? "" : "|(?<![\\\\p{L}])(?:aus|in|geboren\\\\s+in)[ \\\\t]+"})(?:D-)?(\\d{5}[ \\t]+${ORTW})`, "gmu"))) {
         const v = m[1].trim(); if (!v.split(/[ \t]+/).slice(1).some((x) => KEIN_ORT.test(x) || istFeldwort(x))) out.push({ type: "ORT", value: v });
       }
+    }
+    // Runde 6 (H2-Rest): Straße allgemein – großes Wort + Hausnummer + Trennzeichen/zwei Leerzeichen und danach PLZ + Ort in derselben Zeile
+    // („Krähenwinkel 3  24999 …“, „Lerchenkoppel 12 • 24999 …“), auch ohne Straßen-Endung
+    if (!H7C_AUS()) for (const m of text.matchAll(/(?<![\p{L}\p{N}])(\p{Lu}[\p{L}ß.'-]+(?:[ -]\p{L}[\p{L}ß.'-]+){0,2}[ \t]+\d{1,4}[ \t]?[a-zA-Z]?)(?:[ \t]*[,;|•·–—*][ \t]*|[ \t]{2,})(?:D-)?\d{5}[ \t]+\p{Lu}/gu)) {
+      const z = m[1], erstes = z.split(/[ \t-]+/)[0];
+      if (FIRMA_IN_ZEILE.test(z) || /Postfach/i.test(z) || istFormwort(erstes) || istFeldwort(erstes) || istStopp(erstes) || /^(?:Seite|Nr|Tel|Fax|Zimmer|Raum|Haus|Gebäude|Block|Etage)/i.test(erstes)) continue;
+      out.push({ type: "ADRESSE", value: z.trim() });
     }
     // HS4 A2: Anschriftblock über den Zeilenumbruch – Zeile nur PLZ, nächste Zeile 1–3 große Wörter, darüber Straße oder Name
     if (!H5_AUS()) { const zz = text.split("\n").map((z) => z.trim()); zz.forEach((z, i) => {
@@ -1326,6 +1335,21 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const e8 = r6();
       const g8 = globalThis as { __maske8Aus?: boolean }; g8.__maske8Aus = true; const rot8 = r6(); delete g8.__maske8Aus;
       t("Runde 6: H1 Eigenschafts-/Zeitwort-Namen, H2 PLZ + Ort, H3 Feldwort als Familienname, Sachwort nach Artikel", e8.length === 0 && rot8.length >= 8, e8.length ? e8.join(" · ") : `richtig; Gegenprobe Stand 97d399f: ${rot8.length} Fehler`);
+    }
+    // Runde 6 Nachtrag (HS4 H2-Rest): Straße allgemein vor PLZ (Trennzeichen, zwei Leerzeichen), Formularzeile, „aus/in … geboren“
+    {
+      const r7 = () => {
+        const fehler: string[] = [];
+        for (const [t7, weg] of [["Krähenwinkel 3  24999 Beispielhausen", ["Krähenwinkel 3", "Beispielhausen"]], ["Lerchenkoppel 12 • 24999 Beispielhausen", ["Lerchenkoppel 12", "Beispielhausen"]],
+          ["24999 Beispielhausen   deutsch   ledig", ["Beispielhausen"]], ["aus 24999 Beispielhausen stammend, in 37999 Wiesenfeld geboren", ["Beispielhausen", "Wiesenfeld"]]] as Array<[string, string[]]>) {
+          const x = maskieren(p, t7, leer).text; for (const w of weg) if (x.includes(w)) fehler.push(`lesbar: ${w}`);
+        }
+        for (const [t7, w] of [["Seite 3  24999 Beispielhausen", "Seite 3"], ["24999 Beispielhausen   deutsch   ledig", "deutsch   ledig"], ["aus 24999 Beispielhausen stammend", "stammend"]]) if (!maskieren(p, t7, leer).text.includes(w)) fehler.push(`zu viel: ${w}`);
+        return fehler;
+      };
+      const e9 = r7();
+      const g9 = globalThis as { __maske9Aus?: boolean }; g9.__maske9Aus = true; const rot9 = r7(); delete g9.__maske9Aus;
+      t("Runde 6 Nachtrag: Straße allgemein vor PLZ, Formularzeile, „aus/in … geboren“", e9.length === 0 && rot9.length >= 3, e9.length ? e9.join(" · ") : `richtig; Gegenprobe Stand 566b22e: ${rot9.length} Fehler`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];
