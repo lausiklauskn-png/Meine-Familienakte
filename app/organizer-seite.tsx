@@ -62,6 +62,8 @@ export type FamilienakteRahmen = {
   ich: () => { name: string; teile: string[] } | null;
   /** Abgleich in der Akte: steht der volle Name bzw. die eigene Anschrift im Text? Die Anschrift selbst verlässt die Akte nie. */
   ichImText: (text: string) => { name: boolean; anschrift: boolean };
+  /** 2.28.123 (DO-Vorschlag): die Wahl „Gesundheit verdeckt / frei“ der Akte (✦-Fenster) – ab Werk „verdeckt“. Nur lesend. */
+  gesundheitZurKi: () => "verdeckt" | "frei";
 };
 /** Leistenmeldung: „Familienakte verarbeitet 4 von 97 · Datei 4 von 97 · Seite 12 von 40 · Name.pdf“ → Titel vor dem ersten „ · “, Rest als Text. */
 const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { titel: t, text: "" } : { titel: t.slice(0, i), text: t.slice(i + 3) }; };
@@ -79,6 +81,8 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
   kiDirekt: async () => (await import("./akte-ki")).claudeDirekt(),
   ich: ichRahmen,
   ichImText: ichImTextRahmen,
+  // derselbe Schalter wie lib/claude-akte.ts gesundheitVerdecken() – hier ohne Import (das Modul lädt beim Start der Akte)
+  gesundheitZurKi: () => { try { return localStorage.getItem("familienakte-ki-gesundheit-v1") === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } },
   ordnerWaehlen: async () => {
     try { const r = await ordnerHolen("Ordner für den Datei-Organizer wählen – alle Dateien darin (auch in Unterordnern)"); return { name: r.name, dateien: r.dateien }; }
     catch (e) { if (istAbbruch(e)) return null; throw e; }

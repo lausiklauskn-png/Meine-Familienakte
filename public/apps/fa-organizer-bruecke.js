@@ -190,6 +190,9 @@
       W.DO_RAHMEN.ich = function () { var r = akte().ich(); return r ? { name: String(r.name), teile: r.teile.map(String) } : null; };
       W.DO_RAHMEN.ichImText = function (text) { var r = akte().ichImText(String(text || "")); return { name: !!r.name, anschrift: !!r.anschrift }; };
     }
+    // 2.28.123 (DO-Vorschlag): Wahl „Gesundheit verdeckt / frei“ der Akte; im Zweifel „verdeckt“ (wie ohne Haken).
+    var gesAlt = false; try { gesAlt = !!W.parent.__gesundheitZurKiAlt; } catch { /* ohne Hülle */ }
+    if (!gesAlt && akte() && typeof akte().gesundheitZurKi === "function") W.DO_RAHMEN.gesundheitZurKi = function () { try { return akte().gesundheitZurKi() === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } };
     if (akte() && akte().lesart) W.DO_RAHMEN.lesart = { lesen: function () { return akte().lesart.lesen(); }, waehlen: function (w) { akte().lesart.waehlen(w); } };
     try {
       if (akte() && akte().nativ() && akte().stapelOrdner) {
