@@ -14,7 +14,7 @@ import { fertigeBriefe, kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngab
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
 import { ZusammenContainer, type ZfZug } from "./zusammen-container";
-import { LaufZeile, laufKurz, laufText, phaseVon } from "./aktiv";
+import { LaufZeile, kurzAus, laufKurz, laufText, phaseVon } from "./aktiv";
 import { KI_STUECK, kiAlles, kiSortieren, kiTextPruefen, lernZaehlen, type KiBerichtigung, type KiOcrTeil, type KiSortVorschlag, type KiTeil, type LernEintrag } from "./ki-bearbeiten";
 import { lernpaarMerken } from "./kern/unsicher.ts";
 import { KiKopierFenster, type KopierSchritt } from "./ki-kopieren";
@@ -764,6 +764,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
           <ul className="stapel-liste">{vorhandenePdfs.map((i) => { const key = `e|${i.id}`; const an = gewaehlt.some((g) => g.key === key);
             return <li key={i.id} className="stapel-datei-zeile"><input type="checkbox" checked={an} aria-label={`${i.titel || i.name} wählen`} onChange={() => setGewaehlt((alt) => an ? alt.filter((g) => g.key !== key) : [...alt, { key, name: i.name, itemId: i.id, source: i.source }])} data-stapel-eingang={i.id}/>{dateiLink(i.titel || i.name, () => dateiVon(i.id), { "data-stapel-dateilink": i.id })}</li>; })}</ul></>}
         {imHg && <p className="stapel-stand" role="status" data-stapel-im-hintergrund><LaufZeile name="Im Hintergrund" zeigeName={false} art="lesen" balken={false}
+          kurz={hgHalt ? "Hält an …" : `Im Hintergrund · ${kurzAus(imHg) ?? imHg}`}
           text={`${hgHalt ? "Hält an … · " : "Im Hintergrund: "}${imHg}${hgHalt ? "" : " – die Meldung kommt, wenn alles bereit ist."}`}
           aktion={an.hintergrund?.anhalten && (hgHalt ? <span className="stapel-haelt" data-stapel-haelt>Hält nach der aktuellen Datei an</span> : <button type="button" className="text-link" onClick={() => { setHgHalt(true); an.hintergrund?.anhalten?.(); }} data-stapel-hg-anhalten>Anhalten</button>)}/></p>}
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
