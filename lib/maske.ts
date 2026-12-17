@@ -112,13 +112,21 @@ const H3_AUS = () => H2_AUS() || !!(globalThis as { __maske3Aus?: boolean }).__m
 /** Runde 3 der Prüfung (HS4 17.12.): nach der STELLE entscheiden – starker Zusammenhang verdeckt immer, ein Allerweltswort aber nur dort
  *  (nicht „im Winter“). Gegenprobe: Stand 65279e1. */
 /** M6/DO (HS4 17.12. nachmittags): Gegenprobe Stand 52a7d71. */
+/** Runde 4 der Prüfung (HS4 17.12.): im Zweifel verdecken – Gegenprobe Stand df5ce89. */
+const H6_AUS = () => H5_AUS() || !!(globalThis as { __maske6Aus?: boolean }).__maske6Aus;
+/** Runde 4: Feld-/Formwörter („Datum“, „Ort“, „Unterschrift“) sind nie ein Namens- oder Ortswert – auch nicht zusammen („Datum Ort“). */
+const nurBeschriftung = (v: string) => { const w = v.trim().split(/[\s,/]+/).filter(Boolean); return w.length > 0 && w.every((x) => /^(?:Datum|Ort|Unterschrift|Name|Vorname|Nachname|Tag|und|der|Geburt|Stempel)$/i.test(x) || istFeldwort(x)); };
 const H5_AUS = () => H4_AUS() || !!(globalThis as { __maske5Aus?: boolean }).__maske5Aus;
 const H4_AUS = () => H3_AUS() || !!(globalThis as { __maske4Aus?: boolean }).__maske4Aus;
 const ARTIKEL_VOR = "der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|ihr|ihre|ihren|ihrem|unser|unsere|im|am|vom|zum|zur|beim|ins";
 /** M6: Nachnamen, die zugleich gewöhnliche Wörter sind – nur für sie gelten „vor Jahreszahl“ und „Satzanfang vor kleinem Wort“ als
  *  gewöhnliches Wort (sonst bliebe „Mara ruft an“ lesbar). */
 const ALLTAGS_NAMEN = new Set("sommer winter frühling herbst lange lang kurz klein groß gross alt neu jung fröhlich freund kaiser könig bauer koch richter schäfer fuchs wolf hahn vogel fink berg stein engel weiss weiß schwarz braun roth roth grün brandt ernst frank fischer becker müller schmidt schneider weber wagner hoffmann krause neumann".split(" "));
-const alltagsName = (w: string) => ALLTAGS_NAMEN.has(w.toLowerCase().replace(/s$/, "")) || ALLTAGS_NAMEN.has(w.toLowerCase()) || istFormwort(w);
+/** N1 (Runde 4): die Ausnahme gilt NUR für Eigenschafts- und Zeitwörter – nie für Familien- und Berufsnamen (Müller, Richter, Koch …). */
+const ALLTAGS_EIGENSCHAFT = new Set("lange lang kurz klein groß gross alt neu jung stark schön sauer fröhlich still sommer winter frühling herbst".split(" "));
+const alltagsName = (w: string) => { const k = w.toLowerCase(); if (!H6_AUS()) return ALLTAGS_EIGENSCHAFT.has(k); return ALLTAGS_NAMEN.has(k.replace(/s$/, "")) || ALLTAGS_NAMEN.has(k) || istFormwort(w); };
+/** Steht das Wort in DIESER Unterlage als Name (nach Herr/Frau, im Namensfeld)? Dann gibt es keine Ausnahme. */
+const alsNameImText = (text: string, v: string) => new RegExp(`(?:Herrn?|Frau|Familie|(?:Familien|Nach|Vor|Geburts)?[Nn]ame)\\s*:?\\s+(?:\\p{Lu}[\\p{Ll}.]+\\s+){0,2}${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "u").test(text);
 const ARTIKEL_GROSS = ARTIKEL_VOR.split("|").map((a) => a[0].toUpperCase() + a.slice(1)).join("|");
 /** Formular- und Fachwörter: nie ein Name („Arbeitslohn“, „Personen“, „Kreditinstitut“, „Beruf“, „MONAT“ …). */
 const FORMWORT_LISTE = new Set(`beruf arbeitgeber arbeitnehmer person personen angaben kreditinstitut geldinstitut erwerb monat jahr datum summe
@@ -256,7 +264,7 @@ export function feldWerte(text: string): Array<{ art: string; wert: string }> {
         if (/^[:]/.test(rest)) wert = rest.slice(1).trim();
         // „Name    Sandmoor“: steht hinter der Beschriftung in derselben Zeile noch etwas, ist das der Wert (nicht die Folgezeile)
         else if (!rest.trim() && !H3_AUS() && ai + 1 < abschnitte.length && abschnitte[ai + 1].trim()) { wert = abschnitte[ai + 1].trim(); ai++; }
-        else if (!rest.trim()) { for (let j = i + 1; j < Math.min(zeilen.length, i + 3); j++) { const n = zeilen[j].replace(/^\s*(?:\d{1,2}[:.)](?!\d)\s*)?/, "").trim(); if (n) { if (!H2_AUS() && istFeldwort(zeilen[j])) break; wert = n; break; } } }
+        else if (!rest.trim()) { for (let j = i + 1; j < Math.min(zeilen.length, i + 3); j++) { const n = zeilen[j].replace(/^\s*(?:\d{1,2}[:.)](?!\d)\s*)?/, "").trim(); if (n) { if (!H6_AUS() && nurBeschriftung(n)) continue; if (!H2_AUS() && istFeldwort(zeilen[j])) break; wert = n; break; } } }
         // Feld ohne Doppelpunkt: „Name, Vorname Sandmoor, Tore“, „Arbeitnehmer Kalle Distelkamp“ – nur großgeschriebene Namenswörter
         else if (!H2_AUS() && f.art === "NAME" && (H3_AUS() ? /^\s+\p{Lu}[\p{L}'-]+(?:,?\s+\p{Lu}[\p{L}'-]+){0,2}\s*$/u : /^\s+\p{Lu}[\p{L}'-]+(?:,?\s+\p{Lu}[\p{L}'-]+){1,2}\s*$/u).test(z.slice(f.re.lastIndex))) { wert = rest.trim(); schwach = true; }
         // H2 (Runde 3): Beschriftung + EIN großes Wort ohne Doppelpunkt („Name Sandmoor“, „Kind Enno“, „Hausarzt Rabenhorst“) – wenn es kein
@@ -327,9 +335,9 @@ function feldEintraege(art: string, wert: string): Array<{ art: string; wert: st
   const w = wert.replace(/[,;]+$/, "").trim();
   if (art === "GEBURT") {
     const d = w.match(/\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}/)?.[0]; const ort = w.replace(d || "", "").replace(/^[\s,–-]+|[\s,]+$/g, "");
-    return [...(d ? [{ art: "GEBURTSDATUM", wert: d }] : []), ...(ort && /^\p{Lu}/u.test(ort) ? [{ art: "GEBURTSORT", wert: ort }] : [])];
+    return [...(d ? [{ art: "GEBURTSDATUM", wert: d }] : []), ...(ort && /^\p{Lu}/u.test(ort) && (H6_AUS() || !nurBeschriftung(ort)) ? [{ art: "GEBURTSORT", wert: ort }] : [])];
   }
-  if (art === "NAME" || art === "GEBURTSORT" || art === "ORT") return /^\p{Lu}/u.test(w) && !istStopp(w.split(/[\s,]+/)[0]) && !FIRMA_IN_ZEILE.test(w) ? [{ art, wert: w }] : [];
+  if (art === "NAME" || art === "GEBURTSORT" || art === "ORT") return /^\p{Lu}/u.test(w) && !istStopp(w.split(/[\s,]+/)[0]) && !FIRMA_IN_ZEILE.test(w) && (H6_AUS() || !nurBeschriftung(w)) ? [{ art, wert: w }] : [];
   if (art === "ADRESSE" || art === "NUMMER") return /\d/.test(w) ? [{ art, wert: w }] : [];
   if (art === "GEBURTSDATUM") return /\d/.test(w) ? [{ art, wert: w }] : [];
   return [];
@@ -404,18 +412,23 @@ export function namenNah(text: string, teile: string[]): string[] {
 function allerweltsName(text: string, v: string): boolean {
   if (!v || /\s/.test(v) || !/^\p{Lu}/u.test(v) || /^⟦/.test(v)) return false;
   const e = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return istFormwort(v) || HAUPTWORT_ENDE.test(v) || alsHauptwort(text, v) || new RegExp(`(?<![\\p{L}])${e.toLowerCase()}(?![\\p{L}])`, "u").test(text)
+  // N2 (Runde 4): „kommt klein vor“ nur als ganzes Wort im Satz – nicht in Mail-Adresse, Dateiname, Webadresse („ilka.wolkenstein(at)…“)
+  const klein = H6_AUS() ? new RegExp(`(?<![\\p{L}])${e.toLowerCase()}(?![\\p{L}])`, "u") : new RegExp(`(?<![\\p{L}\\p{N}_/@-]|[\\p{L}\\p{N}]\\.)${e.toLowerCase()}(?![\\p{L}\\p{N}_/@-]|\\.[\\p{L}\\p{N}]|\\(at\\))`, "u");
+  return istFormwort(v) || HAUPTWORT_ENDE.test(v) || alsHauptwort(text, v) || klein.test(text)
     // M6 (HS4 17.12.): vor einer Jahreszahl („Sommer 2026“) oder am Satzanfang vor einem kleinen Wort („Kurz gesagt“, „Lange dauert es“)
     || (!H5_AUS() && alltagsName(v) && new RegExp(`(?<![\\p{L}\\p{N}])${e}\\s+(?:19|20)\\d{2}(?!\\d)|(?:^|[.!?:]\\s+|\\n\\s*)${e}\\s+\\p{Ll}`, "u").test(text));
 }
 /** Nur dort ersetzen, wo das Wort als Name steht: genau so geschrieben (auch in GROSS), ganzes Wort, nicht im Platzhalter, ohne Artikel davor. */
-function ortsErsetzen(text: string, v: string, tok: string): string {
+function ortsErsetzen(text: string, v: string, tok: string, ausAnderen = true): string {
+  // N1: Ausnahmen (Artikel, Jahreszahl, Satzanfang) nur für Eigenschafts-/Zeitwörter aus ANDEREN Unterlagen, die hier nicht als Name stehen
+  const ausnahmen = H6_AUS() || (ausAnderen && alltagsName(v) && !alsNameImText(text, v));
   const e = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const formen = [...new Set([v, v.toUpperCase()])].map(e).join("|");
   // M6: nicht vor einer Jahreszahl, nicht am Satzanfang vor einem kleinen Wort – dort ist es ein gewöhnliches Wort
-  const nichtGewoehnlich = H5_AUS() || !alltagsName(v) ? "" : `(?!\\s+(?:19|20)\\d{2}(?!\\d))`;
-  const satzanfang = (s0: string, i: number, nach: string) => !H5_AUS() && alltagsName(v) && /^\s+\p{Ll}/u.test(nach) && /(?:^|[.!?:]\s+|\n\s*)$/u.test(s0.slice(0, i));
-  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)(?:${formen})(?:s(?=[\\s.,;:!?)]|$))?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)${nichtGewoehnlich}`, "gu"), (m, i: number, s0: string) => (satzanfang(s0, i, s0.slice(i + m.length)) ? m : tok));
+  const nichtGewoehnlich = H5_AUS() || !alltagsName(v) || !ausnahmen ? "" : `(?!\\s+(?:19|20)\\d{2}(?!\\d))`;
+  const satzanfang = (s0: string, i: number, nach: string) => !H5_AUS() && ausnahmen && alltagsName(v) && /^\s+\p{Ll}/u.test(nach) && /(?:^|[.!?:]\s+|\n\s*)$/u.test(s0.slice(0, i));
+  const artikel = ausnahmen ? `(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)` : "";
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${artikel}(?:${formen})(?:s(?=[\\s.,;:!?)]|$))?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)${nichtGewoehnlich}`, "gu"), (m, i: number, s0: string) => (satzanfang(s0, i, s0.slice(i + m.length)) ? m : tok));
 }
 /** Feste Begriffe, die einen häufigen Nachnamen enthalten, aber kein Name sind (HS4/Klaus 17.12.2026: „Frau Müller“ verdecken,
  *  den Wein „Müller-Thurgau“ nicht). Nur diese Liste – sonst gilt: im Zweifel verdecken („Müller-Lüdenscheidt“ wird zu „⟦NAME-1⟧-Lüdenscheidt“). */
@@ -452,7 +465,9 @@ export function leckAusProfil(text: string, profil: MaskeProfil): string | null 
     const gefaltet = new Set(woerter.map(falten));
     for (const w of werte) {
       if (/\s|\d|@/.test(w)) {
-        const re = new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "u");
+        // N3 (Runde 4): ganze Namen, Anschriften, Nummern in jeder Schreibung („tore sandmoor“, „DEICHWEG 12“, „vs-2024-ab1234“), ganze Namen auch mit . _ -
+        const re = H6_AUS() ? new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "u")
+          : new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, /\d/.test(w) ? "\\s+" : "[\\s._-]+")}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "iu");
         if (re.test(text)) return w;
       } else if (gefaltet.has(falten(w))) return w;
     }
@@ -649,11 +664,13 @@ export function leckSuchen(text: string, map: Record<string, string>): string | 
   for (const w of Object.values(map)) {
     if (typeof w !== "string" || !w.trim()) continue;
     const einzeln = !/\s/.test(w.trim());
-    const artikel = !H4_AUS() && einzeln ? `(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)` : ""; // „im Winter“ ist kein Leck des Namens „Winter“
+    // „im Winter“ ist kein Leck des Namens „Winter“ – ab Runde 4 nur für Eigenschafts-/Zeitwörter, die hier nicht als Name stehen (N1)
+    const gewoehnlich = einzeln && (H6_AUS() || (alltagsName(w.trim()) && !alsNameImText(text, w.trim())));
+    const artikel = !H4_AUS() && gewoehnlich ? `(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)` : "";
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${artikel}${w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu");
     for (const m of text.matchAll(re)) {
       // M6: ein Namenswort, das wie ein gewöhnliches Wort steht (vor Jahreszahl, am Satzanfang vor kleinem Wort), ist kein Leck
-      if (einzeln && !H5_AUS() && alltagsName(w.trim())) { const nach = text.slice((m.index || 0) + m[0].length), vor = text.slice(0, m.index || 0);
+      if (gewoehnlich && !H5_AUS() && alltagsName(w.trim())) { const nach = text.slice((m.index || 0) + m[0].length), vor = text.slice(0, m.index || 0);
         if (/^\s+(?:19|20)\d{2}(?!\d)/.test(nach) || (/^\s+\p{Ll}/u.test(nach) && /(?:^|[.!?:]\s+|\n\s*)$/u.test(vor))) continue; }
       return w;
     }
@@ -789,22 +806,39 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   }
   // Runde 3 H1: ein Allerweltswort als Name (Formwort, Hauptwort, kommt auch klein oder mit Artikel vor) nur an der Stelle verdecken, wo es
   // als Name steht – groß, ohne Artikel davor – nie überall („Name: Winter“ verdeckt, „im Winter“ bleibt). Auch Werte früherer Texte.
+  // N2 (Runde 4): Namen aus dem Profil auch klein in Mail-Adresse, Dateiname, Webadresse („scan_sandmoor_2026.pdf“, „…/tore-sandmoor“)
+  if (!H6_AUS()) {
+    const naechster = () => `⟦NAME-${Math.max(0, ...Object.keys(map).map((k) => Number(k.match(/^⟦NAME-(\d+)⟧$/)?.[1] || 0))) + 1}⟧`;
+    const teileProfil = [...new Set([...profil.personen, ...(profil.zusatz || [])].filter((x) => !/[@\d]/.test(x)).flatMap((x) => x.split(/[\s,-]+/))
+      .filter((t) => t.length >= 4 && /^\p{Lu}/u.test(t) && !istStopp(t) && !KEIN_NAMENSTEIL.has(t.toLowerCase()) && !nie.has(t.toLowerCase())))];
+    for (const t of teileProfil.sort((a, b) => b.length - a.length)) {
+      const e = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      // ein Punkt zählt nur zwischen Zeichen („ilka.wolkenstein“, „x.pdf“), nicht am Satzende („… ist klein.“)
+      const re = new RegExp(`(?<=[_/@-]|[\\p{L}\\p{N}⟧]\\.)${e}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)|(?<![\\p{L}\\p{N}])${e}(?=[_/@-]|\\.[\\p{L}\\p{N}⟦]|\\(at\\))(?![^⟦⟧]*⟧)`, "giu");
+      if (!re.test(text)) continue; re.lastIndex = 0;
+      const tok = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k].toLowerCase() === t.toLowerCase()) || naechster();
+      text = text.replace(re, tok); map = { ...map, [tok]: map[tok] || t };
+    }
+  }
   const ort = new Set<string>();
   if (!H4_AUS()) {
     // ausdrücklich zum Verdecken Nachgereichtes (`zusatz`, z. B. „gleich mit verdecken“) gilt überall
     const ueberall = new Set((profil.zusatz || []).map((x) => x.trim().toLowerCase()));
-    for (let i = namen.length - 1; i >= 0; i--) { const v = namen[i].value.trim(); if (!ueberall.has(v.toLowerCase()) && allerweltsName(text, v)) { ort.add(v); namen.splice(i, 1); } }
+    const hier = new Set<string>(); // aus DIESER Unterlage (Feld, Anrede …) – ohne Ausnahmen (N1); Teile von Namen ANDERER Unterlagen zählen nicht
+    const vonAnderen = new Set([...Object.values(map), ...profil.personen].flatMap((x) => String(x).split(/[\s,-]+/)).map((x) => x.toLowerCase()));
+    for (let i = namen.length - 1; i >= 0; i--) { const v = namen[i].value.trim(); if (!ueberall.has(v.toLowerCase()) && allerweltsName(text, v)) { ort.add(v); if (!vonAnderen.has(v.toLowerCase())) hier.add(v); namen.splice(i, 1); } }
     for (const v of Object.values(map)) if (typeof v === "string" && !ueberall.has(v.trim().toLowerCase()) && allerweltsName(text, v.trim())) ort.add(v.trim());
     for (const v of [...ort].sort((x, y) => y.length - x.length)) {
       const tok = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k].toLowerCase() === v.toLowerCase()) || `⟦NAME-${Math.max(0, ...Object.keys(map).map((k) => Number(k.match(/^⟦NAME-(\d+)⟧$/)?.[1] || 0))) + 1}⟧`;
-      const neu = ortsErsetzen(text, v, tok);
+      const neu = ortsErsetzen(text, v, tok, !hier.has(v));
       if (neu !== text || map[tok]) { text = neu; map = { ...map, [tok]: map[tok] || v }; }
     }
   }
-  const funde = maskeFunde(text);
+  const funde = maskeFunde(text).filter((f) => H6_AUS() || !/^(?:NAME|PERSON|GEBURTSORT|ORT)$/.test(f.type) || !nurBeschriftung(f.value));
+  if (!H6_AUS()) for (let i = namen.length - 1; i >= 0; i--) if (nurBeschriftung(namen[i].value)) namen.splice(i, 1);
   const werte = [...funde, ...namen].sort((a, b) => b.value.length - a.value.length);
   // Werte früherer Texte gleich ersetzen (nur ganze Wörter) – außer was inzwischen bleiben darf.
-  const vorher = bekannteEinsetzen(text, map, (wert) => nie.has(wert.trim().toLowerCase()) || ort.has(wert.trim()));
+  const vorher = bekannteEinsetzen(text, map, (wert) => nie.has(wert.trim().toLowerCase()) || ort.has(wert.trim()) || (!H6_AUS() && nurBeschriftung(wert)));
   const r = p.pseudonymize(vorher, {
     values: werte, map,
     types: ["SCHLUESSEL", "MAIL", "IBAN", "RECHNUNG", "TELEFON"],
@@ -1009,12 +1043,12 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   // ── 2.28.123 Runde 3 (Prüfung Runde 2: die Maske verdeckte zu viel) – erfunden; Gegenprobe Stand c36510b (__maske3Aus) ──
   {
     const leer: MaskeProfil = { personen: [], stellen: [] };
-    const faelle: Array<{ was: string; text: string; profil: MaskeProfil; weg: string[]; bleibt: string[] }> = [
+    const faelle: Array<{ was: string; text: string; profil: MaskeProfil; weg: string[]; bleibt: string[]; ohneGegenprobe?: boolean }> = [
       { was: "H1 Beschriftung, Leerraum, Wert in einer Zeile", text: "Name    Sandmoor\nVorname   Tore\nGeburtsdatum  12.03.1961\nArbeitnehmer   Kalle Distelkamp\nSteuerklasse 3\nDie Steuerklasse wurde geändert.", profil: leer, weg: ["Sandmoor", "Tore", "Kalle", "Distelkamp"], bleibt: ["Geburtsdatum", "Steuerklasse 3", "Die Steuerklasse"] },
       { was: "H2 Formwörter sind keine Namen", text: "Steuerpflichtiger Arbeitslohn   48.312,40\nVersicherte Personen\nKontoinhaber\nKreditinstitut\nName\nBeruf\nArbeitgeber\nAngaben zur Person\nsteuerpflichtiger Erwerb 12.000", profil: leer, weg: [], bleibt: ["Arbeitslohn", "Personen", "Kreditinstitut", "Beruf", "Arbeitgeber", "Angaben zur Person", "Erwerb"] },
       { was: "M1 nur das Paar vor dem bekannten Nachnamen", text: "Name: Ilka Wolkenstein\nIhr Hausarzt Wolkenstein, verheiratet mit Tjark Wolkenstein.\nDer Hausarzt hat die Akte.", profil: leer, weg: ["Ilka", "Tjark"], bleibt: ["Der Hausarzt hat die Akte"] },
       { was: "M2 „für“ + GROSS, „geb.“ + Fachwort, Datum in der Zukunft", text: "Abrechnung für MONAT MÄRZ\nAnmeldung für LOHNSTEUER ANMELDUNG\nZinsbindung geb. Sollzins 3,1 %\n*01.01.2099 Änderung der Bedingungen", profil: leer, weg: [], bleibt: ["MONAT MÄRZ", "LOHNSTEUER ANMELDUNG", "Sollzins", "01.01.2099"] },
-      { was: "M3 Hauptwort mit Artikel, „Kleines“ ist nicht „Klein“", text: "Kleines Blutbild unauffällig. Der Bauer liefert Milch.", profil: { personen: ["Rosa Klein", "Klaus Bauer"], stellen: [] }, weg: [], bleibt: ["Kleines Blutbild", "Der Bauer liefert"] },
+      { was: "M3 Hauptwort mit Artikel, „Kleines“ ist nicht „Klein“", text: "Kleines Blutbild unauffällig. Der Bauer liefert Milch.", profil: { personen: ["Rosa Klein", "Klaus Bauer"], stellen: [] }, weg: [], bleibt: ["Kleines Blutbild"], ohneGegenprobe: true }, // „Der Bauer liefert“: seit Runde 4 (N1) verdeckt – Familien-/Berufsname, im Zweifel verdecken
       { was: "Niedrig: Dipl.-Med., …praxis, Apotheke mit Namen", text: "Dipl.-Med. Wiebke Sandmoor\nZahnarztpraxis Rabenhorst\nApotheke Quittenbach", profil: leer, weg: ["Wiebke", "Sandmoor", "Rabenhorst", "Quittenbach"], bleibt: ["Zahnarztpraxis", "Apotheke"] },
       { was: "Übersicht (HS4): GROSS-Name unter Formularkopf, Versicherungsnehmer; Überschriften bleiben", text: "LOHNSTEUERKARTE 1988\nDISTELKAMP JOOST\nSteuerklasse III\nVersicherungsnehmer: Jonte Möwenfeld\nLETZTE MAHNUNG\nBITTE BEACHTEN\nWICHTIGE INFORMATION", profil: leer, weg: ["DISTELKAMP", "JOOST", "Jonte", "Möwenfeld"], bleibt: ["LOHNSTEUERKARTE 1988", "Steuerklasse III", "Versicherungsnehmer:", "LETZTE MAHNUNG", "BITTE BEACHTEN", "WICHTIGE INFORMATION"] },
     ];
@@ -1023,7 +1057,7 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const x = maskieren(p, f.text, f.profil).text.replace(/^⟦PSEUDONYMISIERT[^\n]*\n/, "");
       const noch = f.weg.filter((w) => new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(x)), zuViel = f.bleibt.filter((w) => !x.includes(w));
       alt.__maske3Aus = true; const g = maskieren(p, f.text, f.profil).text.replace(/^⟦PSEUDONYMISIERT[^\n]*\n/, ""); delete alt.__maske3Aus;
-      const gRot = f.weg.some((w) => new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(g)) || f.bleibt.some((w) => !g.includes(w));
+      const gRot = f.ohneGegenprobe || f.weg.some((w) => new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(g)) || f.bleibt.some((w) => !g.includes(w));
       t(`Runde 3: ${f.was}`, !noch.length && !zuViel.length && gRot, noch.length || zuViel.length ? `noch: ${noch.join(", ")} · zu viel: ${zuViel.join(", ")}` : "richtig; Gegenprobe Stand c36510b rot");
     }
     // Fachwort-Probe des Organizers (15 Prüfungen, erfunden): zwei Briefe in EINEM Auftrag (gemeinsame Zuordnung), ohne und mit Profil.
@@ -1074,9 +1108,10 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
         ["Versicherter: Jesper Hornung", leer, ["Jesper", "Hornung"], []],
         ["Erika Sandmoor, geb. Neuhaus\nZinsbindung geb. Sollzins 3,1 %", leer, ["Erika", "Sandmoor", "Neuhaus"], ["Sollzins"]],
         ["Herrn TORE NEUHAUS\nLindenweg 4", leer, ["TORE", "NEUHAUS"], []],
-        ["Name: Winter\nWir sehen uns im Winter wieder.", leer, ["Name: Winter"], ["im Winter"]],
-        ["Sehr geehrter Herr Malte Richter,\nder Richter hat entschieden.", leer, ["Malte", "Herr Malte Richter"], ["der Richter"]],
-        ["Liebe Wiebke Engel,\nein Engel kam vorbei.", { personen: ["Wiebke Engel"], stellen: [] }, ["Wiebke", "Wiebke Engel"], ["ein Engel"]],
+        // Runde 4 (N1): steht das Wort in DIESER Unterlage als Name, gibt es keine Ausnahme – im Zweifel verdecken
+        ["Name: Winter\nWir sehen uns im Winter wieder.", leer, ["Name: Winter", "im Winter"], []],
+        ["Sehr geehrter Herr Malte Richter,\nder Richter hat entschieden.", leer, ["Malte", "Herr Malte Richter", "der Richter"], []],
+        ["Liebe Wiebke Engel,\nein Engel kam vorbei.", { personen: ["Wiebke Engel"], stellen: [] }, ["Wiebke", "Wiebke Engel", "ein Engel"], []],
         ["Name Sandmoor\nVorname Tore", leer, ["Sandmoor", "Tore"], []],
         ["Arbeitnehmer Sandmoor\nKind Enno\nHausarzt Rabenhorst", leer, ["Sandmoor", "Enno", "Rabenhorst"], ["Arbeitnehmer", "Kind", "Hausarzt"]],
         ["Name Monat\nArbeitgeber Stadtwerke", leer, [], ["Monat", "Stadtwerke"]],
@@ -1084,9 +1119,10 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const lauf4 = () => f4.flatMap(([text, prof, weg, bleibt]) => { const r = maskieren(p, text, prof); const x = r.text.replace(/^⟦PSEUDONYMISIERT[^\n]*\n/, "");
         const noch = weg.filter((w) => wort4(x, w)), zuViel = bleibt.filter((w) => !x.includes(w));
         return noch.length || zuViel.length || r.leck || leckAusProfil(r.text, prof) ? [`${text.split("\n")[0]}: noch ${noch.join(",")} zu viel ${zuViel.join(",")} leck ${r.leck || leckAusProfil(r.text, prof) || "-"}`] : []; });
-      // über zwei Texte desselben Auftrags: „Name: Winter“ in T1, „im Winter“ und „Frau Winter“ in T2
-      const t1 = maskieren(p, "Name: Winter", leer), t2 = maskieren(p, "Im Winter kommt Frau Winter vorbei.", leer, t1.map);
-      const zwei = /Im Winter kommt Frau ⟦NAME-1⟧/.test(t2.text) && !t2.leck ? [] : [`zwei Texte: ${t2.text.split("\n")[1]} leck ${t2.leck}`];
+      // über zwei Texte desselben Auftrags: „Name: Winter“ in T1 → in T2 bleibt „Im Winter“ (Zeitwort aus einer ANDEREN Unterlage);
+      // steht in T2 „Frau Winter“, ist es dort ein Name → dann auch „Im Winter“ verdeckt (N1)
+      const t1 = maskieren(p, "Name: Winter", leer), t2 = maskieren(p, "Im Winter kommt der Bus.", leer, t1.map), t3 = maskieren(p, "Im Winter kommt Frau Winter vorbei.", leer, t1.map);
+      const zwei = /Im Winter kommt der Bus/.test(t2.text) && !t2.leck && /Im ⟦NAME-1⟧ kommt Frau ⟦NAME-1⟧/.test(t3.text) ? [] : [`zwei Texte: ${t2.text.split("\n")[1]} | ${t3.text.split("\n")[1]} leck ${t2.leck}`];
       const e4 = [...lauf4(), ...zwei];
       const g4 = globalThis as { __maske4Aus?: boolean }; g4.__maske4Aus = true; const rot4 = lauf4().length; delete g4.__maske4Aus;
       t("Runde 3 der Prüfung: Stelle statt Wort (Feld, Anrede, „, geb.“), Allerweltswort nur dort, Beschriftung + ein Wort, über zwei Texte", e4.length === 0 && rot4 >= 6, e4.length ? e4.join(" · ") : `11 Fälle + zwei Texte richtig; Gegenprobe Stand 65279e1: ${rot4} rot`);
@@ -1096,11 +1132,13 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
     {
       const lauf5 = () => {
         const a1 = maskieren(p, "Lohnabrechnung\nHerrn Tim Sommer\nName: Winter, Vorname: Lisa\nKontoinhaber: Rosa Kurz\nAz.: 3 C 1234/25", leer);
-        const a2 = maskieren(p, "Stadtwerke Beispielstadt GmbH\nIm Sommer sinkt der Abschlag. Sommer 2026: neuer Tarif.\nKurz gesagt: weniger zahlen. Im Winter steigt er.\nIhr Herr Sommer vom Kundenservice\nIn Sachen Az. 3 C 1234/25\nAktenzeichen 12 O 345/26, Ihr Zeichen: KD 2024 118833 vom 03.11.2026", leer, a1.map);
+        const a2 = maskieren(p, "Stadtwerke Beispielstadt GmbH\nIm Sommer sinkt der Abschlag. Sommer 2026: neuer Tarif.\nKurz gesagt: weniger zahlen. Im Winter steigt er.\nIn Sachen Az. 3 C 1234/25\nAktenzeichen 12 O 345/26, Ihr Zeichen: KD 2024 118833 vom 03.11.2026", leer, a1.map);
+        const a3 = maskieren(p, "Im Sommer sinkt der Abschlag.\nIhr Herr Sommer vom Kundenservice", leer, a1.map);
         const x = a2.text;
         const fehler: string[] = [];
         for (const w of ["Im Sommer sinkt", "Sommer 2026", "Kurz gesagt", "Im Winter steigt", "vom 03.11.2026"]) if (!x.includes(w)) fehler.push(`verdeckt: ${w}`);
-        if (/Herr Sommer/.test(x)) fehler.push("Herr Sommer lesbar");
+        // N1: steht „Herr Sommer“ in DIESER Unterlage, gibt es dort keine Ausnahme
+        if (/Sommer/.test(a3.text)) fehler.push(`Sommer lesbar: ${a3.text.split("\n").slice(1).join(" / ")}`);
         for (const w of ["3 C 1234/25", "12 O 345/26", "KD 2024 118833"]) if (x.includes(w)) fehler.push(`lesbar: ${w}`);
         const az1 = Object.keys(a1.map).find((k) => a1.map[k] === "3 C 1234/25");
         if (!az1 || !/^⟦AKTENZEICHEN-\d+⟧$/.test(az1) || !x.includes(`Az. ${az1}`)) fehler.push(`Aktenzeichen nicht gleich: ${az1}`);
@@ -1142,11 +1180,40 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const gA = globalThis as { __maske5Aus?: boolean; __ortZeileAlt?: boolean }; gA.__maske5Aus = true; gA.__ortZeileAlt = true; const rotA = laufA().length; delete gA.__maske5Aus; delete gA.__ortZeileAlt;
       t("Aktenzeichen nur das Zeichen, PLZ + Ort eng (A1/A2): Termin/Frist/Betrag, Zahlen und kleine Wörter bleiben lesbar, Anschriftblock über den Zeilenumbruch", eA.length === 0 && rotA >= 6, eA.length ? eA.join(" · ") : `${fa.length} Fälle richtig (davon 5 des Organizers); Gegenprobe: ${rotA} falsch`);
     }
+    // Runde 4 der Prüfung (HS4 17.12.): im Zweifel verdecken. N1 Familien-/Berufsnamen aus anderen Unterlagen nie als gewöhnliches Wort,
+    // N2 Profilnamen in Mail/Datei/Webadresse, N3 Leck-Prüfung ohne Groß/Klein für ganze Namen/Anschriften/Nummern, N4 PLZ + Ort vor „ - “,
+    // „ · “, „|“, „(“ und nie Zahl + Einheit, „Datum“ nie als Wert (Gegenprobe Stand df5ce89).
+    {
+      const r4 = () => {
+        const fehler: string[] = [];
+        const a1 = maskieren(p, "Herrn Klaus Müller\nKontoinhaber: Petra Schmidt\nName: Richter\nVersicherter: Jan Koch", leer);
+        const a2 = maskieren(p, "Müller erklärte die Lage. Schmidt hat gekündigt.\nRichter ist seit 1995 bei uns. Der Koch kommt.\nIm Sommer 2026 sinkt der Abschlag.", leer, a1.map);
+        for (const w of ["Müller erklärte", "Schmidt hat", "Richter ist", "Der Koch"]) if (a2.text.includes(w)) fehler.push(`N1 lesbar: ${w}`);
+        if (!a2.text.includes("Im Sommer 2026")) fehler.push("N1 zu viel: Im Sommer 2026");
+        const prof = { personen: ["Tore Sandmoor", "Ilka Wolkenstein"], stellen: [] };
+        const n2 = maskieren(p, "Mail: ilka.wolkenstein(at)example.org, Datei scan_sandmoor_2026.pdf, www.example.org/tore-sandmoor\nDas ist klein. Tore kommt.", prof).text;
+        for (const w of ["wolkenstein", "sandmoor", "ilka", "tore-"]) if (n2.toLowerCase().includes(w)) fehler.push(`N2 lesbar: ${w}`);
+        if (!n2.includes("ist klein.")) fehler.push("N2 zu viel: klein.");
+        const p3 = { personen: ["Tore Sandmoor", "Deichweg 12", "VS-2024-AB1234"], stellen: [] };
+        for (const t3 of ["tore sandmoor kommt", "im DEICHWEG 12", "Vertrag vs-2024-ab1234", "tore.sandmoor@example.org"]) if (!leckAusProfil(t3, p3)) fehler.push(`N3 kein Leck: ${t3}`);
+        if (leckAusProfil("Nehmen Sie das Anliegen ernst.", { personen: ["Ernst Lange"], stellen: [] })) fehler.push("N3 Fehlalarm: ernst");
+        for (const t4 of ["Stadtwerke · 24103 Kiel - Tel. 0431 1234", "Praxis | 24999 Beispielhausen | Tel.", "Sitz: 60311 Frankfurt am Main (Amtsgericht)", "24103 Kiel – Ihre Stadtwerke"]) if (/\d{5} \p{Lu}/u.test(maskieren(p, t4, leer).text)) fehler.push(`N4 lesbar: ${t4}`);
+        for (const [t4, w] of [["Strecke 12500 Kilometer lang", "12500 Kilometer"], ["Auflage 25000 Exemplare", "25000 Exemplare"], ["Stadt mit 24000 Einwohner", "24000 Einwohner"]]) if (!maskieren(p, t4, leer).text.includes(w)) fehler.push(`N4 zu viel: ${w}`);
+        const d1 = maskieren(p, "geboren am 12.03.1961 in Datum\nTag und Ort der Geburt\nDatum Ort\n12.03.1961 Beispielhausen", leer), d2 = maskieren(p, "Ort, Datum, Unterschrift", leer, d1.map);
+        if (!d2.text.includes("Ort, Datum, Unterschrift") || d1.text.includes("Beispielhausen")) fehler.push(`Datum: ${d1.text.split("\n").slice(1).join(" / ")} ‖ ${d2.text.split("\n")[1]}`);
+        return fehler;
+      };
+      const e6 = r4();
+      const g6 = globalThis as { __maske6Aus?: boolean }; g6.__maske6Aus = true; const rot6 = r4(); delete g6.__maske6Aus;
+      t("Runde 4 der Prüfung: N1 Familien-/Berufsnamen, N2 Mail/Datei/Webadresse, N3 Leck ohne Groß/Klein, N4 PLZ + Ort, „Datum“ nie als Wert", e6.length === 0 && rot6.length >= 10, e6.length ? e6.join(" · ") : `richtig; Gegenprobe Stand df5ce89: ${rot6.length} Fehler`);
+    }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];
     const alltag = "Dieser Brief betrifft Ihren Antrag auf Rente. Der Bäcker liefert weder heute noch morgen, wir bauen aus. Die Länge ist klein. In Ihrem Schreiben steht alles; der Richter und der Koch kommen im Winter, ein Fuchs und ein Hahn im Sommer.";
     const a = maskieren(p, alltag, { personen: namen, stellen: [] }).text.replace(/^⟦PSEUDONYMISIERT[^\n]*\n/, "");
-    const alltagsWorte = ["Dieser", "Ihren", "Rente", "Bäcker", "weder", "bauen", "Länge", "klein", "Ihrem", "Richter", "Koch", "Winter", "Fuchs", "Hahn", "Sommer"];
+    // Runde 4 (N1): „der Richter“, „der Koch“, „ein Fuchs“, „ein Hahn“ werden bei solchen Namen im Profil jetzt verdeckt (Familien-/Berufsname,
+    // im Zweifel verdecken); Zeitwörter („im Winter“, „im Sommer“) und gewöhnliche Wörter bleiben
+    const alltagsWorte = ["Dieser", "Ihren", "Rente", "Bäcker", "weder", "bauen", "Länge", "klein", "Ihrem", "Winter", "Sommer"];
     const verdeckt = alltagsWorte.filter((w) => !a.includes(w));
     alt.__maske3Aus = true; const ga = maskieren(p, alltag, { personen: namen, stellen: [] }).text; delete alt.__maske3Aus;
     const ocr = maskieren(p, "Herrn Dieter Beeker und Frau Renate VVeber", { personen: namen, stellen: [] }).text;
