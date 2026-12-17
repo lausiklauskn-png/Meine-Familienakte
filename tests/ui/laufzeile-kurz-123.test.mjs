@@ -28,6 +28,22 @@ async function scanPdf(page, seiten) {
 }
 const D = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, locale: "de-DE" };
 const H = { viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "de-DE" };
+const S = { viewport: { width: 280, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "de-DE" };
+// alter Stand (2.28.122) der Stillstand-Regeln – nur für die Gegenprobe eingesetzt
+const ALT_CSS = `.laufzeile-reihe:has([data-stapel-aktiv="steht"]) { flex-wrap: wrap; row-gap: 2px; }
+.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .laufzeile-text { white-space: normal; overflow: visible; flex-basis: 100%; }
+.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-aktiv-zeile { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; row-gap: 2px; }
+.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-haengt, .laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-haengt-text { white-space: normal; overflow: visible; }
+.laufzeile-reihe { flex-wrap: wrap; } .stapel-haengt { display: inline; }`;
+/** Höhe der Reihe und ob ein Teil umbricht (mehr als eine Textzeile hoch) */
+const zeilenMass = (page, wo) => page.evaluate((wo) => {
+  const r = document.querySelector(`${wo} .laufzeile-reihe`); if (!r) return null;
+  const teile = [...r.querySelectorAll(".stapel-haengt-text, .stapel-haengt, .laufzeile-text, [data-stapel-neu-starten], .text-link")].filter((e) => e.getBoundingClientRect().width > 0);
+  const hoch = (e) => { const lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.3; return e.getBoundingClientRect().height > lh * 1.6; };
+  const neu = r.querySelector("[data-stapel-neu-starten]")?.getBoundingClientRect();
+  return { hoch: Math.round(r.getBoundingClientRect().height), umbruch: teile.filter(hoch).map((e) => e.className || e.tagName), text: r.innerText.replace(/\s+/g, " ").trim(),
+    neuGanz: !neu || (neu.width > 20 && neu.right <= innerWidth + 1), ueber: document.documentElement.scrollWidth > innerWidth + 1 };
+}, wo);
 
 async function fenster(groesse, name, vor) {
   const ctx = await browser.newContext(groesse);
@@ -85,6 +101,43 @@ try {
       const nach = await zeile(page);
       await page.screenshot({ path: `${FOTO}stillstand-360.png` });
       return soll(!vor.neu && !vor.still && nach.neu && /^Keine Bewegung seit \d+ s/.test(nach.still) && nach.zeilen === 1 && !nach.ueber && nach.welle === "steht", { vor, nach }) && `vorher „${vor.reihe}“ · danach „${nach.reihe}“`;
+    });
+    await ctx.close();
+  }
+  // 2.28.123 (HS4, Klaus' Foto bei 280 px: der Text stand Wort für Wort untereinander) – EINE Zeile, auch schmal
+  {
+    const { ctx, page } = await fenster(S, "Post August.pdf", () => { window.__stapelOcrLang = 6000; });
+    await step("280 px – beim Lesen: EINE Zeile ≤ 32 px, kein Teil bricht um, nichts läuft über den Rand", async () => {
+      await page.waitForFunction(() => /S\. \d\/\d/.test(document.querySelector("[data-stapel-stand] [data-stapel-stand-text]")?.textContent || ""));
+      const m = await zeilenMass(page, "[data-stapel-stand]");
+      await page.screenshot({ path: `${FOTO}kurz-280.png` });
+      return soll(m.hoch <= 32 && !m.umbruch.length && !m.ueber, m) && `„${m.text}“ · ${m.hoch} px`;
+    });
+    await ctx.close();
+  }
+  for (const alt of [false, true]) {
+    const { ctx, page } = await fenster(S, alt ? "Post Oktober.pdf" : "Post September.pdf", alt
+      ? () => { window.__stapelHaengtAb = 3000; window.__stapelOcrHaengt = 1; window.__stapelLauf122 = true; }
+      : () => { window.__stapelHaengtAb = 3000; window.__stapelOcrHaengt = 1; });
+    if (alt) await page.addStyleTag({ content: ALT_CSS });
+    await step(alt ? "Gegenprobe alter Stand (Regeln von 2.28.122): Stillstand bei 280 px bricht um – höher als 32 px bzw. Text in mehreren Zeilen"
+                   : "280 px – Stillstand: „Keine Bewegung seit …“ (mit „…“ gekürzt) und „Neu starten“ ganz – EINE Zeile ≤ 32 px, nichts bricht um", async () => {
+      await page.waitForSelector("[data-stapel-stand] [data-stapel-neu-starten]", { timeout: 30000 });
+      const m = await zeilenMass(page, "[data-stapel-stand]");
+      if (!alt) await page.screenshot({ path: `${FOTO}stillstand-280.png` });
+      return soll(alt ? (m.hoch > 32 || m.umbruch.length > 0) : (m.hoch <= 32 && !m.umbruch.length && m.neuGanz && !m.ueber && /^Keine Beweg/.test(m.text)), m) && `„${m.text}“ · ${m.hoch} px${m.umbruch.length ? ` · bricht um: ${m.umbruch.join(", ")}` : ""}`;
+    });
+    await ctx.close();
+  }
+  for (const [groesse, b] of [[S, 280], [H, 360]]) {
+    const ctx = await browser.newContext(groesse); const page = await ctx.newPage(); page.setDefaultTimeout(30000);
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    await step(`${b} px – langer Wortlaut wie aus dem Organizer („PDF 71 von 93 · Briefe speichern 3 von 6 · 20261214-1207.pdf“) wird von selbst kurz: „PDF 71/93 · speichert 3/6“, eine Zeile`, async () => {
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("familienakte:vorgang", { detail: { id: "probe-org", name: "Organizer", n: 70, gesamt: 93, text: "PDF 71 von 93 · Briefe speichern 3 von 6 · 20261214-1207.pdf" } })));
+      await page.waitForSelector("[data-hintergrund-vorgang='probe-org'] [data-laufzeile]");
+      const m = await zeilenMass(page, "[data-hintergrund-vorgang='probe-org']");
+      if (b === 280) await page.screenshot({ path: `${FOTO}organizer-280.png`, clip: { x: 0, y: 0, width: 280, height: 220 } });
+      return soll(/PDF 71\/93 · speichert 3\/6/.test(m.text) && !/20261214/.test(m.text) && m.hoch <= 32 && !m.umbruch.length && !m.ueber, m) && `„${m.text}“ · ${m.hoch} px`;
     });
     await ctx.close();
   }

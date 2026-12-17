@@ -106,16 +106,16 @@ try {
   for (const [groesse, b] of process.env.NUR_NEU ? [] : GROESSEN) {
     const ctx = await browser.newContext(groesse); await ctx.addInitScript(() => { window.voll = (el) => el?.getAttribute("title") || el?.textContent || ""; }); const page = await ctx.newPage(); page.setDefaultTimeout(20000);
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-    await step(`${b} px – Hintergrund-Zeile = Laufzeile: Welle, Name, „Seite 3 von 9 · 3 von 9“, Balken darunter (33 %), genau EINE Rolle progressbar`, async () => {
+    await step(`${b} px – Hintergrund-Zeile = Laufzeile: Welle, Name, kurz „liest S. 3/9“ (ganzer Wortlaut „Seite 3 von 9 · 3 von 9“ im Hinweis, seit 2.28.123), Balken darunter (33 %), genau EINE Rolle progressbar`, async () => {
       await page.evaluate(() => window.dispatchEvent(new CustomEvent("familienakte:vorgang", { detail: { id: "probe-lauf", name: "Organizer sortiert", n: 3, gesamt: 9, text: "Seite 3 von 9" } })));
       await page.waitForSelector("[data-hintergrund-vorgang='probe-lauf'] [data-laufzeile]");
       const m = await page.evaluate(() => { const z = document.querySelector("[data-hintergrund-vorgang='probe-lauf']");
         const reihe = z.querySelector(".laufzeile-reihe").getBoundingClientRect(), bal = z.querySelector("[data-stapel-balken]").getBoundingClientRect();
-        return { welle: z.querySelector("[data-stapel-aktiv]")?.dataset.stapelAktiv, name: z.querySelector(".laufzeile-name")?.textContent, text: z.querySelector(".laufzeile-text")?.textContent,
+        return { welle: z.querySelector("[data-stapel-aktiv]")?.dataset.stapelAktiv, name: z.querySelector(".laufzeile-name")?.textContent, text: z.querySelector(".laufzeile-text")?.textContent, voll: z.querySelector(".laufzeile-text")?.getAttribute("title"),
           breite: z.querySelector("[data-stapel-balken] > i")?.style.width, darunter: bal.top >= reihe.bottom - 1, ganz: bal.width > reihe.width * 0.9,
           rollen: z.querySelectorAll("[role=progressbar]").length + (z.getAttribute("role") === "progressbar" ? 1 : 0), ueber: document.documentElement.scrollWidth > innerWidth + 1 }; });
       await page.screenshot({ path: `${FOTO}hintergrund-${b}.png` });
-      return soll(m.welle === "erkennen" && m.name === "Organizer sortiert" && m.text === "Seite 3 von 9 · 3 von 9" && m.breite === "33%" && m.darunter && m.ganz && m.rollen === 1 && !m.ueber, m) && `${m.name}: ${m.text}`;
+      return soll(m.welle === "erkennen" && m.name === "Organizer sortiert" && m.text === "liest S. 3/9" && m.voll === "Seite 3 von 9 · 3 von 9" && m.breite === "33%" && m.darunter && m.ganz && m.rollen === 1 && !m.ueber, m) && `${m.name}: ${m.text}`;
     });
     await ctx.close();
   }

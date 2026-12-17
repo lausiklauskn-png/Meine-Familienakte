@@ -21,17 +21,11 @@
 .laufzeile-reihe { display: flex; align-items: center; gap: var(--knopf-luecke, 6px); min-width: 0; flex-wrap: nowrap; }
 .laufzeile-name { font-weight: 700; flex: 0 0 auto; white-space: nowrap; }
 .laufzeile-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.laufzeile-reihe:has([data-stapel-aktiv="steht"]) { flex-wrap: wrap; row-gap: 2px; }
-.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .laufzeile-text { white-space: normal; overflow: visible; flex-basis: 100%; }
 /* 2.28.122: schmal – dauert ein Schritt lange, bekommt der Text (Phase zuerst) eine eigene Zeile, damit „liest Seite 43 … (seit 2 min)“ ganz lesbar bleibt */
 @media (max-width: 600px) {
-  .laufzeile-reihe:has([data-stapel-phase]) { flex-wrap: wrap; row-gap: 2px; }
-  .laufzeile-reihe:has([data-stapel-phase]) .laufzeile-text { order: 9; flex-basis: 100%; white-space: normal; overflow: visible; }
   .laufzeile-reihe .laufzeile-rest { display: none; } /* schmal nur die Phase – die Seite steht schon darin */
 }
-/* Stillstand: Hinweis und „Neu starten“ dürfen umbrechen, statt über den Rand zu laufen (gefunden bei 360 px, Schrift 150 %) */
-.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-aktiv-zeile { flex: 1 1 100%; flex-wrap: wrap; min-width: 0; row-gap: 2px; }
-.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-haengt { white-space: normal; }
+.laufzeile.kurz .laufzeile-details .laufzeile-rest { display: block; }
 .stapel-haengt .text-link { white-space: nowrap; }
 .laufzeile .text-link, .laufzeile .stapel-haelt { flex: 0 0 auto; white-space: nowrap; }
 .stapel-balken { flex: 0 0 72px; height: 6px; border-radius: 3px; background: var(--line, #d7dde3); overflow: hidden; position: relative; display: block; }
@@ -51,6 +45,15 @@
 .laufzeile.kurz .laufzeile-details .laufzeile-rest { overflow-wrap: anywhere; }
 .laufzeile.kurz .laufzeile-balken-kurz { position: absolute; left: 0; right: 0; bottom: -3px; display: block; pointer-events: none; }
 .laufzeile.kurz .laufzeile-balken-kurz .stapel-balken { width: 100%; flex: none; height: 3px; }
-.laufzeile.kurz .laufzeile-reihe:has([data-stapel-aktiv="steht"]) { flex-wrap: nowrap; }
-.laufzeile.kurz .laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-aktiv-zeile { flex: 1 1 auto; flex-wrap: nowrap; }
-.laufzeile.kurz .stapel-haengt { overflow: hidden; text-overflow: ellipsis; }
+
+/* 2.28.123 (HS4, Klaus' Foto bei 280 px: Text Wort für Wort untereinander): JEDE Laufzeile bleibt eine Zeile – nie umbrechen, der Text kürzt
+   mit „…“; bei Stillstand nimmt der Satz den Platz, „Neu starten“ bleibt ganz. Gilt für die kurze und die lange Form. */
+.laufzeile-reihe { flex-wrap: nowrap; }
+.laufzeile-reihe > * { min-width: 0; }
+.laufzeile-reihe .stapel-aktiv-zeile { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+.laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-aktiv-zeile { flex: 1 1 auto; }
+.stapel-haengt { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.stapel-haengt-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.laufzeile-text, .laufzeile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.laufzeile-name { flex: 0 1 auto; }
+.laufzeile.kurz .laufzeile-halt { display: block; }

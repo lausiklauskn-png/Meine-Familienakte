@@ -9,9 +9,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./aktiv.css";
 import { aufwachenAnbinden, herzschlag, letzterHerzschlag } from "./herzschlag.ts";
-import { HAENGT_AB, phaseText, stillText } from "./aktiv-text.ts";
+import { HAENGT_AB, kurzAus, phaseText, stillText } from "./aktiv-text.ts";
 export { HAENGT_AB } from "./aktiv-text.ts";
-export { laufKurz, laufText, phaseVon } from "./aktiv-text.ts";
+export { kurzAus, laufKurz, laufText, phaseVon } from "./aktiv-text.ts";
 
 /** Zwei Takte der Uhr weiter auseinander als das: die Seite war gedrosselt (Bildschirm aus) – das zählt als Bewegung, neu messen. */
 export const GEDROSSELT_AB = 5000;
@@ -51,7 +51,8 @@ export function Aktiv({ art = "lesen", bewegt, onNeu }: { art?: "lesen" | "erken
   const punkt = { width: AKTIV_PUNKT, height: AKTIV_PUNKT };
   return <span className="stapel-aktiv-zeile">
     <span className={`stapel-aktiv ${art}${steht ? " steht" : ""}`} aria-hidden="true" data-stapel-aktiv={steht ? "steht" : art}><i style={punkt}/><i style={punkt}/><i style={punkt}/><i style={punkt}/></span>
-    {steht && <span className="stapel-haengt" role="status" data-stapel-haengt>{alt ? "hängt?" : stillText(still)}{onNeu && <> <button type="button" className="text-link" onClick={onNeu} data-stapel-neu-starten>Neu starten</button></>}</span>}
+    {/* 2.28.123: der Satz kürzt mit „…“ (ganzer Satz als Hinweis), „Neu starten“ bleibt immer ganz – eine Zeile, auch bei 280 px */}
+    {steht && <span className="stapel-haengt" role="status" data-stapel-haengt><span className="stapel-haengt-text" title={alt ? undefined : stillText(still)}>{alt ? "hängt?" : stillText(still)}</span>{onNeu && <> <button type="button" className="text-link" onClick={onNeu} data-stapel-neu-starten>Neu starten</button></>}</span>}
   </span>;
 }
 
@@ -86,21 +87,26 @@ export function LaufZeile({ name, zeigeName = true, text, kurz, n, gesamt, art =
   const anhalten = onAnhalten && (haelt
     ? (haeltSatz && <span className="stapel-haelt" data-stapel-haelt>{haeltSatz}</span>)
     : <button type="button" className="text-link" onClick={onAnhalten} data-stapel-abbrechen>Anhalten</button>);
-  if (kurz !== undefined) {
-    const details = !!text || lauf.dauert;
+  // 2.28.123 (HS4, Klaus' Foto bei 280 px): ohne eigene Kurzform wird sie aus dem langen Wortlaut gebildet („PDF 71 von 93 · Briefe speichern 3 von 6“)
+  const kk = kurz !== undefined ? kurz : lauf122() ? undefined : kurzAus(text);
+  if (kk !== undefined) {
+    // bei Stillstand braucht die Zeile den Platz für „Keine Bewegung seit … · Neu starten“ – „Anhalten“ steht dann hinter ▾
+    const halt = lauf.steht && !!anhalten;
+    const details = !!text || lauf.dauert || halt;
     return <span className={`laufzeile kurz${balken === "unten" ? " mit-balken-unten" : ""}`} data-laufzeile={name} data-laufzeile-kurz>
       <span className="laufzeile-reihe">
         <Aktiv art={art} bewegt={haelt ? undefined : bewegt} onNeu={onNeu}/>
         {zeigeName && <strong className="laufzeile-name">{name}</strong>}
         {/* die ganze Zeile („PDF 1 von 1 · Seite 2 von 3 · Name“) als Hinweis an der Maus; bei Stillstand verborgen (eine Zeile) */}
-        <span className="laufzeile-text stapel-stand-text" data-stapel-stand-text title={typeof text === "string" ? text : undefined} hidden={lauf.steht}>{haelt ? "Hält an …" : kurz}</span>
-        {anhalten /* auch bei Stillstand: Anhalten geht immer */}
+        <span className="laufzeile-text stapel-stand-text" data-stapel-stand-text title={typeof text === "string" ? text : undefined} hidden={lauf.steht}>{haelt ? "Hält an …" : kk}</span>
+        {!lauf.steht && anhalten}
         {details && <button type="button" className="icon-button laufzeile-pfeil" aria-expanded={auf} aria-label={auf ? "Einzelheiten zuklappen" : "Einzelheiten zeigen"} title={auf ? "Einzelheiten zuklappen" : "Einzelheiten zeigen"} onClick={() => setAuf((v) => !v)} data-laufzeile-pfeil={auf ? "auf" : "zu"}>{auf ? "▴" : "▾"}</button>}
         {aktion}
       </span>
       {auf && details && <span className="laufzeile-details" data-laufzeile-details>
         {lauf.dauert && <span className="stapel-phase" data-stapel-phase>{phaseText(phase, lauf.seit)}</span>}
         {text && <span className="laufzeile-rest">{text}</span>}
+        {halt && <span className="laufzeile-halt">{anhalten}</span>}
       </span>}
       {balken === "zeile" && b ? <span className="laufzeile-balken-kurz">{b}</span> : null}
       {balken === "unten" && b}

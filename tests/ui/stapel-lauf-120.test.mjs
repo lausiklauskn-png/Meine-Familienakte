@@ -70,17 +70,20 @@ try {
       const h = await page.locator("[data-stapel-grund]").innerText().catch(() => "");
       return soll(attr === "true" && /Liest noch …/.test(h), { attr, h }) && h;
     });
-    await step(`${b} px – Stillstand: Punkte stehen, „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ je einmal, kein „hängt“ (Grenze gesenkt, Arbeit als stumm gestellt; Gegenprobe vorher ohne Hinweis)`, async () => {
+    await step(`${b} px – Stillstand: Punkte stehen, „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ (seit 2.28.123 hinter ▾) je einmal, kein „hängt“ (Grenze gesenkt, Arbeit als stumm gestellt; Gegenprobe vorher ohne Hinweis)`, async () => {
       const vorher = await page.locator("[data-stapel-haengt]").count();
       await page.evaluate(() => { window.__stapelHerzStumm = true; window.__stapelHaengtAb = 1; });
       await page.waitForSelector("[data-stapel-haengt]", { timeout: 10000 });
+      // 2.28.123 (HS4: eine Zeile): bei Stillstand steht „Anhalten“ hinter ▾ – aufklappen und mitzählen
+      await page.evaluate(() => document.querySelector('[data-stapel-stand] [data-laufzeile-pfeil="zu"]')?.click());
+      await page.waitForSelector("[data-stapel-stand] [data-laufzeile-details] [data-stapel-abbrechen]", { timeout: 5000 });
       const a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv");
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), r = p.getBoundingClientRect(); const t = p.innerText;
-        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim()).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1 || (getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1); });
+        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getBoundingClientRect().width > 0).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1; }); // 2.28.123: „…“ am Satz ist gewollt (eine Zeile), nur Überlauf zählt
         const z = (w) => (t.match(new RegExp(w, "g")) || []).length;
         return { t, ab, still: z("Keine Bewegung seit \\d+ (s|min)"), haengtWort: z("hängt"), neu: z("Neu starten"), anhalten: z("Anhalten"), reihe: [...p.querySelectorAll("[data-stapel-aktiv], [data-stapel-haengt], [data-stapel-neu-starten], [data-stapel-abbrechen]")].map((e) => e.getBoundingClientRect().top < 0 ? -1 : e.dataset ? Object.keys(e.dataset)[0] : "") }; });
       if (b === 360) await page.screenshot({ path: `${FOTO}haengt-360.png` });
-      await page.evaluate(() => { delete window.__stapelHaengtAb; delete window.__stapelHerzStumm; });
+      await page.evaluate(() => { delete window.__stapelHaengtAb; delete window.__stapelHerzStumm; document.querySelector('[data-stapel-stand] [data-laufzeile-pfeil="auf"]')?.click(); });
       return soll(vorher === 0 && a === "steht" && m.still === 1 && m.haengtWort === 0 && m.neu === 1 && m.anhalten === 1 && !m.ab, { vorher, a, ...m }) && m.t.replace(/\s+/g, " ");
     });
     await step(`${b} px – „Anhalten“: sofort „Hält an …“ und „Hält nach der aktuellen Seite an“, danach angehalten, Seiten gemerkt`, async () => {
@@ -106,11 +109,14 @@ try {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     const pdf = Buffer.from(await scanPdf(page, SEITEN), "base64");
     await oeffnen(page); await lesenStarten(page, pdf);
-    await step("360 px, Schrift 150 % – Stillstand: „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ je einmal, Zeile bricht um, nichts abgeschnitten", async () => {
+    await step("360 px, Schrift 150 % – Stillstand: „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ (hinter ▾) je einmal, eine Zeile (Satz notfalls mit „…“), nichts über den Rand", async () => {
       await page.evaluate(() => { window.__stapelHerzStumm = true; window.__stapelHaengtAb = 1; });
       await page.waitForSelector("[data-stapel-haengt]", { timeout: 10000 });
+      // 2.28.123 (HS4: eine Zeile): bei Stillstand steht „Anhalten“ hinter ▾ – aufklappen und mitzählen
+      await page.evaluate(() => document.querySelector('[data-stapel-stand] [data-laufzeile-pfeil="zu"]')?.click());
+      await page.waitForSelector("[data-stapel-stand] [data-laufzeile-details] [data-stapel-abbrechen]", { timeout: 5000 });
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), r = p.getBoundingClientRect(), t = p.innerText;
-        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim()).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1 || (getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1); });
+        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getBoundingClientRect().width > 0).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1; }); // 2.28.123: „…“ am Satz ist gewollt (eine Zeile), nur Überlauf zählt
         const z = (w) => (t.match(new RegExp(w, "g")) || []).length;
         return { schrift: document.documentElement.style.fontSize, ab, still: z("Keine Bewegung seit \\d+ (s|min)"), neu: z("Neu starten"), anhalten: z("Anhalten") }; });
       await page.screenshot({ path: `${FOTO}haengt-360-schrift150.png` });

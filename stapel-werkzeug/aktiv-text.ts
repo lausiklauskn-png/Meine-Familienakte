@@ -21,6 +21,17 @@ export function laufKurz(t: { pdf?: number; pdfs?: number; seite?: number; seite
   return x.join(" · ");
 }
 
+/** 2.28.123 (HS4, Klaus' Foto bei 280 px): Kurzform aus dem langen Wortlaut („PDF 71 von 93 · Briefe speichern 3 von 6 · Name.pdf“ →
+ *  „PDF 71/93 · speichert 3/6“). So wird jede Laufzeile kurz, auch wenn der Aufrufer (Organizer vor dem Pin, Hintergrund-Zeilen aus einem
+ *  Rahmen) nur den langen Text gibt. Ohne erkennbaren Stand: undefined (dann bleibt der Text, mit „…“ gekürzt). */
+export function kurzAus(text: unknown): string | undefined {
+  if (typeof text !== "string") return undefined;
+  const pdf = /PDF (\d+) von (\d+)/.exec(text), sp = /Briefe speichern (\d+) von (\d+)/.exec(text), se = /Seite (\d+) von (\d+)/.exec(text);
+  if (!pdf && !sp && !se) return undefined;
+  const k = laufKurz({ ...(pdf ? { pdf: +pdf[1], pdfs: +pdf[2] } : {}), ...(sp ? { speichern: { k: +sp[1], n: +sp[2] } } : se ? { seite: +se[1], seiten: +se[2] } : {}) });
+  return k || undefined;
+}
+
 /** „2 min“, „45 s“ – Dauer für die Laufzeile (ab einer Minute in ganzen Minuten). */
 export function dauerText(ms: number): string { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`; }
 /** Was gerade passiert, wenn ein Schritt lange dauert: „liest Seite 43 … (seit 2 min)“ – nie „hängt“. */
