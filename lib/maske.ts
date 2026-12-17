@@ -109,6 +109,10 @@ export function maskeFunde(text: string): Fund[] {
     for (const m of text.matchAll(re)) { const v = (m[gruppe] || "").trim(); if (v && (!pruef || pruef(v))) out.push({ type, value: v }); }
   };
   nimm(/(?<![\d])[1-9]\d(?:[ /]?\d{3}){3}(?![\d])/g, "STEUERID", istSteuerId);
+  // 2.28.123 (DO, Klaus' KI-Fund 17.12.: „Identifikationsnummer 12 345 678 901“ auf einer erfundenen Lohnsteuerbescheinigung blieb
+  // stehen – die Prüfziffer stimmte nicht): mit Feldwort davor gilt jede 11-stellige Nummer als Steuer-ID (Lesefehler, Probe-Daten).
+  if (!(globalThis as { __maskeSteuerIdAlt?: boolean }).__maskeSteuerIdAlt)
+    nimm(/(?:Steuer-?\s?Id(?:entifikations(?:nummer|nr\.?))?|steuerliche[nr]?\s+Identifikationsnummer|Identifikations-?(?:nummer|nr\.?)|\bIdNr\.?|\bTIN)\s*[:.]?\s*([1-9]\d(?:[ /.]?\d{3}){3})(?![\d])/gi, "STEUERID", undefined, 1);
   nimm(/\b[A-Z]\d{9}\b/g, "KVNR", istKvnr);
   nimm(/\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b/g, "RVNR", istRvnr);
   nimm(/(?:Ausweis|Personalausweis|Reisepass|Pass|Dokumentennummer)[^\n\dA-Z]{0,25}([CFGHJKLMNPRTVWXYZ0-9]{9}\d)\b/g, "AUSWEIS", istAusweisNr, 1);
@@ -400,6 +404,9 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   // Nachname aus einem früheren Text gelernt: der Vorname davor wurde nicht mehr erkannt („Herrn Klaus ⟦NAME-11⟧“).
   const frueher = maskieren(p, "Herrn Mara Testfeld\nGruß Mara", { personen: [], stellen: [] }, { "⟦NAME-11⟧": "Testfeld" });
   t("Vorname vor gelerntem Nachnamen", !frueher.text.includes("Mara") && frueher.text.includes("⟦NAME-11⟧"), frueher.text.replace(/\n/g, " / "));
+  // Steuer-ID mit Feldwort, auch ohne stimmende Prüfziffer (Lesefehler, erfundene Bescheinigung) – ohne Feldwort weiter nur mit Prüfziffer
+  const lst = maskieren(p, "Lohnsteuerbescheinigung 2025\nIdentifikationsnummer 12 345 678 901\nSteuer-ID: 98765432109\nAuftrag 12345678901", { personen: [], stellen: [] });
+  t("Steuer-ID mit Feldwort (ohne Prüfziffer)", !lst.text.includes("12 345 678 901") && !lst.text.includes("98765432109") && lst.text.includes("Auftrag 12345678901") && /⟦STEUERID-\d+⟧/.test(lst.text), lst.text.replace(/\n/g, " / "));
   const nicht = maskieren(p, "Nach § 37 SGB V 12 Wochen, KW 12, DIN EN 1234, Kfz-Steuer 2026. Die Haus über Nacht. Frau Sonnig grüßt.", { personen: [], stellen: [], nieVerdecken: ["Frau Sonnig"] });
   t("Keine Fehlalarme", !/KENNZEICHEN|ADRESSE/.test(nicht.text) && nicht.text.includes("Haus über") && nicht.text.includes("Sonnig"), nicht.text);
   const gemein = maskieren(p, "Laborwerte vom 23.10.2026. Alle Werte im Referenzbereich, Rabatt auf alle Sofas. Post an mara.testfeld@example.org, Frau Mara Testfeld.", { personen: [], stellen: [] });
