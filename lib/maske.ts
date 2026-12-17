@@ -191,7 +191,7 @@ const STRASSE_AM_RE = /(?<![\p{L}\p{N}])((?:Am|An der|An den|Im|In der|In den|Au
  *  Der Wert steht hinter dem Feldwort in derselben Zeile (nach Doppelpunkt oder zwei Leerzeichen) oder allein in der nächsten Zeile.
  *  Feldnummern („01:“, „5.“) davor sind erlaubt. */
 const FELDER: Array<{ re: RegExp; art: string }> = [
-  { re: /(?:Familien|Nach|Geburts|Vor)?name(?:n)?(?:,\s*Vorname(?:n)?)?|Vorname(?:n)?(?:,\s*(?:Familien|Nach)?name)?|Name\s+und\s+Vorname|Ehegatte|Ehegattin|Ehepartner(?:in)?|Kind|Arbeitnehmer(?:in)?|Versicherte[r]?|Kontoinhaber(?:in)?|Antragsteller(?:in)?|Versicherungsnehmer(?:in)?|Beitragszahler(?:in)?|Darlehensnehmer(?:in)?|Kreditnehmer(?:in)?|Erziehungsberechtigte[r]?|Steuerpflichtige[r]?|Frühere[rn]?\s+Namen?|(?:Haus|Zahn|Fach)?(?:arzt|ärztin)|Behandelnde[rn]?\s+(?:Arzt|Ärztin)/iy, art: "NAME" },
+  { re: /(?:Familien|Nach|Geburts|Vor)?name(?:n)?(?:,\s*Vorname(?:n)?)?|Vorname(?:n)?(?:,\s*(?:Familien|Nach)?name)?|Name\s+und\s+Vorname|Ehegatte|Ehegattin|Ehepartner(?:in)?|Kind|Arbeitnehmer(?:in)?|Versicherte[r]?|Kontoinhaber(?:in)?|Antragsteller(?:in)?|Versicherungsnehmer(?:in)?|Beitragszahler(?:in)?|Darlehensnehmer(?:in)?|Kreditnehmer(?:in)?|Erziehungsberechtigte[r]?|Steuerpflichtige[r]?|Pflegebedürftige[r]?|Hilfebedürftige[r]?|Leistungsberechtigte[r]?|Unterhaltsberechtigte[r]?|Betreute[r]?|Frühere[rn]?\s+Namen?|(?:Haus|Zahn|Fach)?(?:arzt|ärztin)|Behandelnde[rn]?\s+(?:Arzt|Ärztin)/iy, art: "NAME" },
   { re: /Tag\s+und\s+Ort\s+der\s+Geburt|Geburtsdatum\s+und\s+-?ort/iy, art: "GEBURT" },
   { re: /Geburtsort|Geburtsstadt|Geburtsland/iy, art: "GEBURTSORT" },
   { re: /Stra(?:ß|ss)e(?:\s*(?:,|und|u\.|\/)\s*Haus(?:nummer|nr\.?))?|Hausnummer|Hausnr\.?|Anschrift|Wohnanschrift|Wohnort|Wohnsitz|Adresse/iy, art: "ADRESSE" },
@@ -923,6 +923,28 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       alt.__maske3Aus = true; const g = maskieren(p, f.text, f.profil).text.replace(/^⟦PSEUDONYMISIERT[^\n]*\n/, ""); delete alt.__maske3Aus;
       const gRot = f.weg.some((w) => new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(g)) || f.bleibt.some((w) => !g.includes(w));
       t(`Runde 3: ${f.was}`, !noch.length && !zuViel.length && gRot, noch.length || zuViel.length ? `noch: ${noch.join(", ")} · zu viel: ${zuViel.join(", ")}` : "richtig; Gegenprobe Stand c36510b rot");
+    }
+    // Fachwort-Probe des Organizers (15 Prüfungen, erfunden): zwei Briefe in EINEM Auftrag (gemeinsame Zuordnung), ohne und mit Profil.
+    {
+      const d1 = "Ausdruck der elektronischen Lohnsteuerbescheinigung für 2023\nWerbetechnik Sonnenschein GmbH, Industriestraße 4, 12345 Beispielstadt\nHerrn Jonas Feldmark\nAhornweg 7\n54321 Probehausen\nDauer des Dienstverhältnisses 01.01.-31.12.\nSteuerklasse Faktor\nKinderfreibeträge 1,0\nKirchensteuermerkmale rk\nBruttoarbeitslohn einschl. Sachbezüge 38.400,00\nEinbehaltene Lohnsteuer 4.812,00\nEinbehaltener Solidaritätszuschlag 0,00\nEinbehaltene Kirchensteuer des Arbeitnehmers 385,00\nArbeitslohn Steuerklasse\nArbeitgeberanteil zur Rentenversicherung 3.571,20\nFinanzamt Beispielstadt Mitte\nIdentifikationsnummer 12 345 678 901";
+      const d2 = "Kunstwerk Werbetechnik GmbH\nEntgeltabrechnung November 2026\nHerrn Jonas Feldmark\nPersonalnummer 0815\nGesamtbrutto 3.210,00\nSteuerrechtliche Abzüge Lohnsteuer 312,00\nSozialversicherung Arbeitnehmer 588,10\nAuszahlungsbetrag 2.309,90\nMit freundlichen Grüßen Greta Holmquist, Personalabteilung";
+      const lesbarF = ["Steuerklasse", "Kinderfreibeträge", "Lohnsteuer", "Kirchensteuer", "Arbeitslohn", "Solidaritätszuschlag", "Einbehaltene Lohnsteuer", "Arbeitgeberanteil zur Rentenversicherung", "Entgeltabrechnung", "Gesamtbrutto", "Sozialversicherung", "Werbetechnik Sonnenschein GmbH", "Kunstwerk Werbetechnik GmbH"];
+      const wegF = ["Jonas", "Feldmark", "Ahornweg 7", "Industriestraße 4", "12 345 678 901", "Greta Holmquist", "Holmquist"];
+      const personenF = new Set(["Jonas Feldmark", "Greta Holmquist", "Feldmark", "Holmquist", "Jonas", "Greta"]);
+      const wortIn = (x: string, w: string) => new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "u").test(x);
+      const fehler: string[] = [];
+      for (const prof of [leer, { personen: ["Jonas Feldmark"], stellen: [] }]) {
+        const a1 = maskieren(p, d1, prof, {}), a2 = maskieren(p, d2, prof, a1.map), x = `${a1.text}\n${a2.text}`;
+        for (const w of lesbarF) if (!wortIn(x, w)) fehler.push(`verdeckt: ${w}`);
+        if (wegF.some((w) => x.includes(w))) fehler.push(`lesbar: ${wegF.filter((w) => x.includes(w)).join(", ")}`);
+        const fremd = Object.entries(a2.map).filter(([k, v]) => /^⟦NAME-\d+⟧$/.test(k) && !personenF.has(v)).map(([, v]) => v);
+        if (fremd.length) fehler.push(`⟦NAME⟧ für: ${fremd.join(", ")}`);
+      }
+      // Klassen: Eigenschaftswort + Fachwort lesbar, Name nach Rollenwort verdeckt
+      const kl = maskieren(p, "Allgemeine Mietbedingungen gelten. Private Unfallversicherung kündigen. Neuer Tarifplan ab Januar.\nSteuerpflichtiger Jonte Wiekhoff\nPflegebedürftige Alma Quellmann", leer).text;
+      for (const w of ["Allgemeine Mietbedingungen", "Private Unfallversicherung", "Neuer Tarifplan"]) if (!kl.includes(w)) fehler.push(`verdeckt: ${w}`);
+      for (const w of ["Wiekhoff", "Alma", "Quellmann"]) if (kl.includes(w)) fehler.push(`lesbar: ${w}`);
+      t("Fachwort-Probe des Organizers: 13 Fachwörter/Firmen lesbar, 7 Angaben verdeckt, ⟦NAME⟧ nur für Personen (ohne/mit Profil); Rollenwort + Name verdeckt", fehler.length === 0, fehler.length ? fehler.join(" · ") : "15 Prüfungen ×2 grün");
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];
