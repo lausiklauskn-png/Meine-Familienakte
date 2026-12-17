@@ -1,0 +1,19 @@
+{
+  "version": "2.28.123",
+  "source": "1ea2d26",
+  "recordedUtc": "2026-12-17T16:30:00Z",
+  "freigabe": "Auftrag 2.28.123 der Hauptsitzung HS4 (17.12.2026; Klaus an HS4: „Sag mir, wenn du sie fertig gebaut hast, sowohl in der APK, Windows und PWA-Version. Und die PWA-Version dann hochgeladen ist.“). Fassungs-PR mit Organizer-Klon #417, veröffentlicht von HS4 am 17.12.; Nachweis eingetragen vom FA-Hauptstrang.",
+  "inhalt": "#407 kurze Laufzeile/Stillstand nach 5 min, #408 voller Text auf Festplatte/Netz/Paket, #409 Windows hält wach, #410 Steuer-ID mit Feldwort, #411 Organizer „Direkt mit Claude“ über die Akte, #406 Kopfzeile beim Teil-für-Teil-Übergeben, #412 „Person = du“ im Organizer, #413/#416 Maske gehärtet mit Leck-Wächter, Gesundheit bleibt hier, #414 „20 · 30 · 50“ neben „Alle“, #415 Kennungen/Ausschlussverfahren, #417 Organizer 0.4.44 (DO #181) und Fassung.",
+  "releases": [
+    { "tag": "android-v2.28.123", "run": 50091089316, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release als prerelease auf main 1ea2d26." },
+    { "tag": "windows-v2.28.123", "run": 50091093879, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release auf main 1ea2d26." },
+    { "tag": "v2.28.123", "run": 50100093628, "attempt": 1, "ergebnis": "success", "hinweis": "Marktplatz-Release auf main 1ea2d26: APK und Windows-Installer byte-gleich (gleiche Größe und SHA-256 wie oben, GitHub-Digest verglichen), dazu SHA256SUMS-marktplatz (211 Bytes, sha256 68d1524065983506b671d6f2b1f72ea832878f9f02da35c40d9abd5a7e0abb78)." }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.123.apk", "bytes": 123419098, "sha256": "9da6c8700187b89d2f85f55697e91c699f699d445c4d6ef6c232768a3d06545f", "quelle": "von HS4 anonym heruntergeladen und nachgerechnet (17.12.2026); stimmt mit dem GitHub-Digest des Release-Assets (vom FA-Hauptstrang verglichen)" },
+    { "name": "Familienakte-Einzeldatei-2.28.123.html", "bytes": 6578606, "sha256": "c41e74418f1069505843b32e38593c1c4fd09b0423c5c545dc8ec602b4e09052", "quelle": "GitHub-Digest des Release-Assets" },
+    { "name": "Familienakte-Windows-2.28.123-x64-setup.exe", "bytes": 114320254, "sha256": "f9ba0a7812e44a315e001d68362de39971e43ac5ab9f1acff4e83d2e59290244", "quelle": "von HS4 anonym heruntergeladen und nachgerechnet (17.12.2026); stimmt mit dem GitHub-Digest des Release-Assets (vom FA-Hauptstrang verglichen)" }
+  ],
+  "ci": "Release-Läufe 50091089316 (Android), 50091093879 (Windows) und 50100093628 (Marktplatz) grün auf 1ea2d26; #417 mit pruefung, oberflaeche-2, android, windows, webview, Produktproben 31 und 35 grün.",
+  "geraet": "am Gerät noch nicht geprüft"
+}
