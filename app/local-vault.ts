@@ -2930,6 +2930,12 @@ export async function dokumentVolltext(handle: FileSystemDirectoryHandle, doc: P
   }
   return null;
 }
+/** 2.28.123 (Grenze aus 2.28.122): Geräte-Abgleich (Festplatte/Netz) – ein vom anderen Gerät geholter voller Text wird im eigenen
+ *  Aktenordner abgelegt (01_Dokumente/Volltext/<Kennung>.json); das Register schreibt der Abgleich selbst. */
+export async function volltextNachAbgleich(handle: FileSystemDirectoryHandle, doc: LocalDocument, datei: VolltextDatei): Promise<VolltextVerweis> {
+  if (datei.dokument !== doc.id) throw new Error("Der geholte volle Text gehört zu einem anderen Dokument.");
+  return volltextAblegen(handle, {} as VaultIndex, doc, datei, null);
+}
 /** Ersetzt den vollen Text (z. B. Genau-Lesen im Hintergrund): „genau“ ersetzt immer, sonst nur ein längerer Text. true = ersetzt. */
 export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, id: string, text: string, quelle: VolltextQuelle): Promise<boolean> {
   return beiKonfliktErneut(async () => {
