@@ -4,8 +4,14 @@
 
 export const GESUNDHEIT_BEREICH = "Gesundheit & Pflege";
 /** Arten, die immer Gesundheit sind – geprüft an der Art bzw. am ersten Teil des Titels („Befund · Praxis … · 12.03.2026“). */
-const GESUNDHEIT_ARTEN = /^(?:Befund|Laborbefund|Arztbrief|Entlass(?:ungs)?bericht|Rezept|E-?Rezept|(?:Heilmittel)?verordnung|Verordnung\s+\S+|Überweisung(?:sschein)?\s+(?:zum|zur)\s+\S+|Arbeitsunfähigkeitsbescheinigung|AU(?:-Bescheinigung)?|Krankmeldung|Attest|Impfpass|Impfnachweis|Diagnose|Therapiebericht|Pflegegutachten|Reha-?Bericht|Krankenhausbericht|Röntgenbefund|MRT-?Befund|Heil-\s*und\s*Kostenplan)$/i;
+const GESUNDHEIT_ARTEN_ALT = /^(?:Befund|Laborbefund|Arztbrief|Entlass(?:ungs)?bericht|Rezept|E-?Rezept|(?:Heilmittel)?verordnung|Verordnung\s+\S+|Überweisung(?:sschein)?\s+(?:zum|zur)\s+\S+|Arbeitsunfähigkeitsbescheinigung|AU(?:-Bescheinigung)?|Krankmeldung|Attest|Impfpass|Impfnachweis|Diagnose|Therapiebericht|Pflegegutachten|Reha-?Bericht|Krankenhausbericht|Röntgenbefund|MRT-?Befund|Heil-\s*und\s*Kostenplan)$/i;
+/** Runde 5 (HS4): „Befund“ allein ist keine Gesundheitsart (Kfz-, Bau-, Baumgutachten gehen mit). */
+const GESUNDHEIT_ARTEN_NEU = /^(?:Laborbefund|Arztbrief|Entlass(?:ungs)?bericht|Rezept|E-?Rezept|(?:Heilmittel)?verordnung|Verordnung\s+\S+|Überweisung(?:sschein)?\s+(?:zum|zur)\s+\S+|Arbeitsunfähigkeitsbescheinigung|AU(?:-Bescheinigung)?|Krankmeldung|Attest|Impfpass|Impfnachweis|Diagnose|Therapiebericht|Pflegegutachten|Reha-?Bericht|Krankenhausbericht|Röntgenbefund|MRT-?Befund|Heil-\s*und\s*Kostenplan)$/i;
 
+const r5Alt = () => !!(globalThis as { __gesundheitKi4Alt?: boolean }).__gesundheitKi4Alt;
+const artGesund = (art: string) => (r5Alt() ? GESUNDHEIT_ARTEN_ALT : GESUNDHEIT_ARTEN_NEU).test(art);
+/** Runde 5: Krankheit/Behinderung auch ohne Arzt – sicherer Weg, diese Unterlagen bleiben hier. */
+const TEXT_RIEGEL_R5 = /(?<![\p{L}])(?:Depression\p{L}*|depressiv\p{L}*|ADHS|ADS|Autismus|Autist\p{L}*|Legasthenie|Dyskalkulie|Erwerbsminderung\p{L}*|erwerbsgemindert\p{L}*|Berufsunfähigkeit\p{L}*|berufsunfähig|GdB|Grad\s+der\s+Behinderung|Merkzeichen|Unterbringung\p{L}*|arbeitsunfähig\s+erkrankt|Insulin\p{L}*|Metformin|Inkontinenz\p{L}*|Sanitätshaus\p{L}*|Eingliederungsmanagement|BEM-Gespräch)(?![\p{L}])/u;
 /** Enger Textriegel (Prüfung Runde 2, M4): nur ganze Fachwörter der Behandlung oder ein ICD-Fund – kein „Krankenversicherung“. */
 const TEXT_RIEGEL = /(?<![\p{L}])(?:Diagnosen?|Anamnese|Therapie(?:plan|bericht)?|Patient(?:in|en)?|Medikation\p{L}*|Medikament\p{L}*|arbeitsunfähig\p{L}*|Arbeitsunfähigkeit\p{L}*|ärztlich\p{L}*|Psychotherap\p{L}*|Mutterpass|Behinderung\p{L}*|Schwerbehindert\p{L}*|Pflegegrad\p{L}*|Pflegestufe|Krankengeld\p{L}*|Attest|D-Arzt\p{L}*|Betriebsarzt\p{L}*|Durchgangsarzt\p{L}*)(?![\p{L}])|(?:ICD(?:-10)?(?:-GM)?|Diagnosen?|Dg\.)\s*:?\s*[A-TV-Z]\d{2}(?:\.\d{1,2})?/u;
 /** Nie Gesundheit, auch wenn ein Wort passt: Werkstatt/Fahrzeug („Fehlerdiagnose“, „Befund“ am Fahrzeug), Steuer („Krankheitskosten“), Tierarzt. */
@@ -14,7 +20,7 @@ const NICHT_GESUND = /(?<![\p{L}])(?:Tierarzt\p{L}*|Tierärztin|Tierklinik|Tierp
 /** Runde 3 der Prüfung (HS4 17.12.): Arzt/Praxis/Klinik im Kopf (Titel, erste zwei Zeilen) ist Gesundheit. */
 const KOPF_ARZT = /(?:arzt|ärztin|ärztlich|praxis|klinik|krankenhaus|psychotherap|hebamme|physiotherap)/iu;
 /** Die Ausnahme nur aus Titel/Absender (erste zwei Zeilen) und nur Tierarzt, Autohaus, Steuerbescheid – sie geht nie vor Bereich und Art. */
-const NICHT_GESUND_KOPF = /(?:tierarzt|tierärztin|tierklinik|tierpraxis|autohaus|steuerbescheid|bescheid\s+für\s+\d{4}\s+über\s+einkommensteuer)/iu;
+const NICHT_GESUND_KOPF = /(?:tierarzt|tierärztin|tierklinik|tierpraxis|pferdepraxis|pferdeklinik|veterinär|autohaus|steuerbescheid|bescheid\s+für\s+\d{4}\s+über\s+einkommensteuer)/iu;
 export type GesundheitMerkmal = { bereich?: string | null; art?: string | null; titel?: string | null; text?: string | null };
 export function istGesundheitsUnterlage(u: GesundheitMerkmal): boolean {
   const alt = (globalThis as { __gesundheitKi2Alt?: boolean }).__gesundheitKi2Alt;
@@ -24,7 +30,7 @@ export function istGesundheitsUnterlage(u: GesundheitMerkmal): boolean {
   const b = (u.bereich || "").trim();
   if (b === GESUNDHEIT_BEREICH || /^Gesundheit\b/i.test(b)) return true;
   const art = (u.art || (u.titel || "").split(/\s+[·–|]\s+|\s+-\s+/)[0] || "").trim();
-  if (art && GESUNDHEIT_ARTEN.test(art)) return true;
+  if (art && artGesund(art)) return true;
   return !alt && !!u.text && TEXT_RIEGEL.test(u.text);
 }
 /** Reihenfolge (Runde 3): Bereich und Art entscheiden zuerst; dann die enge Ausnahme aus dem Kopf (Tierarzt, Autohaus, Steuerbescheid);
@@ -33,11 +39,13 @@ function gesundheitNachStelle(u: GesundheitMerkmal): boolean {
   const b = (u.bereich || "").trim();
   if (b === GESUNDHEIT_BEREICH || /^Gesundheit\b/i.test(b)) return true;
   const art = (u.art || (u.titel || "").split(/\s+[·–|]\s+|\s+-\s+/)[0] || "").trim();
-  if (art && GESUNDHEIT_ARTEN.test(art)) return true;
   const kopf = [u.titel || "", ...(u.text || "").split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2)].join("\n");
+  // Runde 5: „Röntgen“ aus einer Tier-/Pferdepraxis ist keine Gesundheitsunterlage
+  if (!r5Alt() && /röntgen/i.test(art) && /(?:tier|pferde|veterinär)/i.test(kopf)) return false;
+  if (art && artGesund(art)) return true;
   if (NICHT_GESUND_KOPF.test(kopf)) return false;
   if (KOPF_ARZT.test(kopf)) return true;
-  return !!u.text && TEXT_RIEGEL.test(u.text);
+  return !!u.text && (TEXT_RIEGEL.test(u.text) || (!r5Alt() && TEXT_RIEGEL_R5.test(u.text)));
 }
 /** Teilt eine Auswahl: was hinaus darf und was (bei verdeckter Gesundheit) hier bleibt. */
 export function gesundheitAufteilen<T>(liste: readonly T[], merkmal: (t: T) => GesundheitMerkmal, verdeckt: boolean): { senden: T[]; zurueck: T[] } {

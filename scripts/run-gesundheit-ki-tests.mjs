@@ -64,6 +64,26 @@ const r3Alt = r3.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).length;
 delete globalThis.__gesundheitKi3Alt;
 assert.ok(r3Alt >= 3, `Gegenprobe nur ${r3Alt} falsch`);
 gruen(`Runde 3: Attest, D-Arzt-Bericht mit „Fahrzeug“, Arztbrief Epilepsie, Pflegegutachten, Betriebsarzt, Krankengeld, Medikationsplan, Behinderung, Mutterpass bleiben hier; Autohaus/Tierarzt/Steuerbescheid gehen; Bereich Gesundheit geht immer vor; Gegenprobe Stand 65279e1: ${r3Alt} von 13 falsch`);
+// Runde 5 (HS4): Krankheit/Behinderung auch ohne Arzt bleibt hier; „Befund“ allein und Röntgen beim Tierarzt gehen. Erfunden.
+const r5 = [
+  ["Schreiben der Schule", "Grundschule Beispielstadt\nNachteilsausgleich wegen Legasthenie", "Archiv", true],
+  ["Bescheid", "Deutsche Rentenversicherung\nRente wegen voller Erwerbsminderung", "Rente, Arbeit & Sozialversicherung", true],
+  ["Bescheid", "Versorgungsamt\nGdB 50, Merkzeichen G", "Archiv", true],
+  ["Jahresübersicht 2025", "Löwen-Apotheke\nInsulin glargin, Metformin 1000", "Archiv", true],
+  ["Rechnung", "Sanitätshaus Muster\nInkontinenzmaterial März", "Archiv", true],
+  ["Einladung", "Personalabteilung\nBetriebliches Eingliederungsmanagement (BEM-Gespräch)", "Rente, Arbeit & Sozialversicherung", true],
+  ["Schreiben", "Jugendamt\nVerdacht auf ADHS und Autismus, Unterbringung", "Archiv", true],
+  ["Befund", "Kfz-Sachverständigenbüro Nord\nBefund: Hagelschaden am Dach", "Fahrzeuge", false],
+  ["Befund", "Baumpflege Grün\nBefund: Eiche standsicher", "Wohnen", false],
+  ["Röntgenbefund", "Pferdepraxis am Deich\nRöntgen Vorderhuf links", "Archiv", false],
+];
+const r5Falsch = r5.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).map(([t, x]) => `${t}: ${x.split("\n")[0]}`);
+assert.deepEqual(r5Falsch, []);
+globalThis.__gesundheitKi4Alt = true;
+const r5Alt = r5.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).length;
+delete globalThis.__gesundheitKi4Alt;
+assert.ok(r5Alt >= 6, `Gegenprobe nur ${r5Alt} falsch`);
+gruen(`Runde 5: Legasthenie, Erwerbsminderung, GdB, Insulin/Metformin, Sanitätshaus, BEM, ADHS/Autismus bleiben hier; Kfz-/Baum-„Befund“ und Röntgen beim Pferd gehen; Gegenprobe Stand 027b53c: ${r5Alt} von 10 falsch`);
 const heizung = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");
 globalThis.__intakeDiagnoseAlt = true;
 const heizungAlt = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");

@@ -113,6 +113,11 @@ const H3_AUS = () => H2_AUS() || !!(globalThis as { __maske3Aus?: boolean }).__m
  *  (nicht „im Winter“). Gegenprobe: Stand 65279e1. */
 /** M6/DO (HS4 17.12. nachmittags): Gegenprobe Stand 52a7d71. */
 /** Runde 4 der Prüfung (HS4 17.12.): im Zweifel verdecken – Gegenprobe Stand df5ce89. */
+/** Runde 5 (Hinweise der Prüf-Sitzung zur Mechanik): Gegenprobe Stand 027b53c. */
+const H7_AUS = () => H6_AUS() || !!(globalThis as { __maske7Aus?: boolean }).__maske7Aus;
+/** Stand/Beruf statt Ort („geb. am 03.04.1950, Rentner“). */
+const KEIN_ORT = /^(?:Rentner(?:in)?|Pensionär(?:in)?|Witwer?|Witwe|ledig|verheiratet|geschieden|verwitwet|Student(?:in)?|Schüler(?:in)?|Hausfrau|Hausmann|Angestellte[r]?|Arbeiter(?:in)?|Beamte[r]?|Beamtin|Selbst(?:st)?ändig\p{L}*|Arbeitslos\p{L}*|Familienstand|Steuerklasse|Staatsangehörigkeit|Religion|Konfession|Beruf)$/iu;
+const keinOrt = (v: string) => !H7_AUS() && (istFormwort(v) || istFeldwort(v) || KEIN_ORT.test(v.split(/[\s-]+/)[0]) || nurBeschriftung(v));
 const H6_AUS = () => H5_AUS() || !!(globalThis as { __maske6Aus?: boolean }).__maske6Aus;
 /** Runde 4: Feld-/Formwörter („Datum“, „Ort“, „Unterschrift“) sind nie ein Namens- oder Ortswert – auch nicht zusammen („Datum Ort“). */
 const nurBeschriftung = (v: string) => { const w = v.trim().split(/[\s,/]+/).filter(Boolean); return w.length > 0 && w.every((x) => /^(?:Datum|Ort|Unterschrift|Name|Vorname|Nachname|Tag|und|der|Geburt|Stempel)$/i.test(x) || istFeldwort(x)); };
@@ -498,9 +503,13 @@ export function maskeFunde(text: string): Fund[] {
     // „KD 2024 118833“); Ende am ersten gewöhnlichen Wort, Komma, Gedankenstrich, Doppelpunkt oder zwei Leerzeichen; direkt nach dem Feldwort
     // oder in der Folgezeile. Termin, Frist und Betrag dahinter bleiben lesbar.
     const MIT_ZIFFER = "[A-Za-zÄÖÜäöü0-9./-]*\\d[A-Za-z0-9ÄÖÜäöü./-]*";
-    const TEIL = `(?!\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})(?![\\d.]))(?:${MIT_ZIFFER}|(?:[A-ZÄÖÜ]{1,3}|[A-ZÄÖÜ][a-zäöü])(?=[ \\t]+${MIT_ZIFFER}))(?![\\p{L}\\p{N}])`;
+    const KERN = `(?:${MIT_ZIFFER}|(?:[A-ZÄÖÜ]{1,3}|[A-ZÄÖÜ][a-zäöü])(?=[ \\t]+${MIT_ZIFFER}))(?![\\p{L}\\p{N}])`;
+    // Runde 5: ein Datum gehört nur als SPÄTERER Teil nicht dazu und nur vor Leerzeichen/Zeilenende („Az.: 12.03.26-4471“ ist ganz das Zeichen);
+    // eine Uhrzeit („10:30 Uhr“) nie
+    const TEIL = H7_AUS() ? `(?!\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})(?![\\d.]))${KERN}` : `(?!\\d{1,2}\\.\\d{1,2}\\.(?:\\d{4}|\\d{2})(?=[ \\t]|\\n|$))(?!\\d{1,2}:\\d{2})${KERN}`;
+    const TEIL0 = H7_AUS() ? TEIL : `(?!\\d{1,2}:\\d{2})${KERN}`;
     const FELD = "(?:Aktenzeichen|(?<![\\p{L}])(?:Az|AZ|Gz)\\.?|Geschäftszeichen|Gesch\\.-?\\s?(?:Z|Zeichen)\\.?|(?:Ihr|Ihre|Unser|Unsere|Mein)\\s+Zeichen|Kassenzeichen)";
-    for (const m of text.matchAll(new RegExp(`${FELD}[ \\t]*[:.]?(?:[ \\t]*|[ \\t]*\\n[ \\t]*)(${TEIL}(?:[ \\t]${TEIL})*)`, "gu"))) {
+    for (const m of text.matchAll(new RegExp(`${FELD}[ \\t]*[:.]?(?:[ \\t]*|[ \\t]*\\n[ \\t]*)(${TEIL0}(?:[ \\t]${TEIL})*)`, "gu"))) {
       const v = m[1].replace(/[.:]+$/, "").trim();
       if (/\d/.test(v) && v.length <= 40) out.push({ type: "AKTENZEICHEN", value: v });
     }
@@ -545,7 +554,7 @@ export function maskeFunde(text: string): Fund[] {
     nimm(/(?<![A-Z0-9])([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?)(?![A-Z0-9])/g, "IBAN", ibanPruefsumme, 1);
     // Geburtsort: „geboren (am …) in Kiel“, „geb. in Kiel“, „Geburtsort: Kiel“ (auch in der nächsten Zeile, siehe Felder).
     nimm(/(?:geboren|geb\.)(?:\s+(?:am\s+)?(?:\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}|\d{1,2}\.\s?(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s\d{4}))?\s+in\s+(\p{Lu}[\p{L}.-]+(?:[ -]\p{Lu}[\p{L}.-]+){0,2})/gu, "GEBURTSORT", undefined, 1);
-    nimm(/(?:geb\.(?:\s*am)?|geboren(?: am)?|Geburtsdatum|Geburtstag|Geb\.-?\s?(?:Datum|Dat\.))\s*:?\s*\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}[ \t]*[,/]?[ \t]*(\p{Lu}[\p{L}.-]{2,}(?:[ -]\p{Lu}[\p{L}.-]+){0,2})(?=[ \t]*(?:[,;\n]|$))/gu, "GEBURTSORT", (v) => !/^(?:in|am|und|Kiel,)$/i.test(v), 1);
+    nimm(/(?:geb\.(?:\s*am)?|geboren(?: am)?|Geburtsdatum|Geburtstag|Geb\.-?\s?(?:Datum|Dat\.))\s*:?\s*\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}[ \t]*[,/]?[ \t]*(\p{Lu}[\p{L}.-]{2,}(?:[ -]\p{Lu}[\p{L}.-]+){0,2})(?=[ \t]*(?:[,;\n]|$))/gu, "GEBURTSORT", (v) => !/^(?:in|am|und|Kiel,)$/i.test(v) && !keinOrt(v), 1);
     // Renten-/Sozialversicherungsnummer mit Feldwort, auch mit nicht stimmender Prüfziffer; dahinter oft Geburtsdatum und -ort
     // („Versicherungsnummer 00 120368 M 000 08.11.68 Beispielhausen“, Lohnabrechnung).
     for (const m of text.matchAll(H2_AUS() ? /(?:Renten)?(?:Sozial)?versicherungs-?(?:nummer|nr\.?)|\bRV-?Nr\.?|\bSV-?(?:Nr\.?|Nummer)/giu : /(?:Renten)?(?:Sozial)?versicherungs-?(?:nummer|nr\.?)|\bRV-?Nr\.?|\bSV-?(?:Nr\.?|Nummer)|\bVers\.?-?\s?Nr\.?/giu)) {
@@ -554,7 +563,8 @@ export function maskeFunde(text: string): Fund[] {
       if (!r) continue;
       out.push({ type: "RVNR", value: r[1] });
       if (r[2]) out.push({ type: "GEBURTSDATUM", value: r[2] });
-      if (r[3]) out.push({ type: "GEBURTSORT", value: r[3] });
+      // Runde 5: Geburtsort hinter der Nummer nur MIT Datum dazwischen, nie ein Form-/Feldwort, nie vor „:“ oder einer Zahl
+      if (r[3] && (H7_AUS() || (r[2] && !keinOrt(r[3]) && !/^[ \t]*(?::|\d)/.test(rest.slice((r.index || 0) + r[0].length))))) out.push({ type: "GEBURTSORT", value: r[3] });
     }
     for (const f of feldWerte(text)) if (f.art !== "NAME") out.push({ type: f.art, value: f.wert });
     // Straßen in GROSS („HAUPTSTR. 12“, „LINDENSTRASSE 3“) und ohne Straßenwort („Am Markt 5“, „Im Winkel 3a“) – nur mit Hausnummer.
@@ -566,6 +576,15 @@ export function maskeFunde(text: string): Fund[] {
       const n = zz.slice(i + 1).find((x) => x.trim()) || "";
       if (/^\s*\p{Lu}[\p{L}ß.'-]+(?:[ -]\p{L}[\p{L}ß.'-]+){0,3}\s+\d{1,4}\s?[a-zA-Z]?\s*$/u.test(z) && (/^\s*(?:D-)?\d{5}\s+\p{Lu}/u.test(n) || (!H5_AUS() && /^\s*(?:D-)?\d{5}\s*$/.test(n))) && !FIRMA_IN_ZEILE.test(z) && !/Postfach/i.test(z)) out.push({ type: "ADRESSE", value: z.trim() });
     }); }
+    // Runde 5 (N4): steht DAVOR eine Anschrift (Straße/⟦ADRESSE⟧ in derselben Zeile oder darüber, „wohnhaft (in)“), ist PLZ + Ort ein Ort –
+    // egal, welches Wort folgt („…, Deichweg 3, 24999 Beispielhausen wegen Forderung“, „z. Hd.“, „geb.“)
+    if (!H7_AUS()) {
+      const ORTW = "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ \\t](?:(?:am|an der|bei|im|ob der)[ \\t])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}";
+      const STR = "(?:\\p{L}*(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|pfad|hof|markt|berg|feld|garten|park|redder|twiete|kamp)[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?|⟦ADRESSE-\\d+⟧|\\p{Lu}\\p{Ll}+[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?(?=[ \\t]*(?:\\n|$)))";
+      for (const m of text.matchAll(new RegExp(`(?:${STR}[ \\t]*(?:[,;|•·–—*-][ \\t]*|\\n[ \\t]*)|wohnhaft(?:[ \\t]+in)?[ \\t]+)(?:D-)?(\\d{5}[ \\t]+${ORTW})`, "gmu"))) {
+        const v = m[1].trim(); if (!v.split(/[ \t]+/).slice(1).some((x) => KEIN_ORT.test(x) || istFeldwort(x))) out.push({ type: "ORT", value: v });
+      }
+    }
     // HS4 A2: Anschriftblock über den Zeilenumbruch – Zeile nur PLZ, nächste Zeile 1–3 große Wörter, darüber Straße oder Name
     if (!H5_AUS()) { const zz = text.split("\n").map((z) => z.trim()); zz.forEach((z, i) => {
       const plz = z.match(/^(?:D-)?(\d{5})$/)?.[1]; if (!plz) return;
@@ -1206,6 +1225,31 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const e6 = r4();
       const g6 = globalThis as { __maske6Aus?: boolean }; g6.__maske6Aus = true; const rot6 = r4(); delete g6.__maske6Aus;
       t("Runde 4 der Prüfung: N1 Familien-/Berufsnamen, N2 Mail/Datei/Webadresse, N3 Leck ohne Groß/Klein, N4 PLZ + Ort, „Datum“ nie als Wert", e6.length === 0 && rot6.length >= 10, e6.length ? e6.join(" · ") : `richtig; Gegenprobe Stand df5ce89: ${rot6.length} Fehler`);
+    }
+    // Runde 5 (Hinweise der Prüf-Sitzung zur Mechanik): Formwort-Namen (Althaus) nie als Alltagswort, Profilname nach Artikel und klein im
+    // Dateinamen verdeckt, PLZ + Ort nach einer Anschrift egal welches Folgewort, Geburtsort nicht „Rentner“/„Steuerklasse“, Aktenzeichen, das
+    // wie ein Datum beginnt, ganz verdeckt, Uhrzeit dahinter lesbar (Gegenprobe Stand 027b53c).
+    {
+      const r5 = () => {
+        const fehler: string[] = [];
+        const a1 = maskieren(p, "Herrn Udo Althaus", leer), a2 = maskieren(p, "1. Althaus erklärt: alles gut.\nAlthaus: Antwort folgt", leer, a1.map);
+        if (/Althaus/.test(a2.text)) fehler.push("1 Althaus lesbar");
+        const b = maskieren(p, "Die Brinkholms kommen. Ordner: brinkholm_fotos\nDer Brinkholm aus dem dritten Stock", { personen: ["Jesper Brinkholm"], stellen: [] }).text;
+        if (/brinkholm/i.test(b)) fehler.push(`2 Brinkholm lesbar: ${b.split("\n").slice(1).join(" / ")}`);
+        const c = maskieren(p, "Herrn Tore Sandmoor, Deichweg 3, 24999 Beispielhausen wegen Forderung\nLerchenstieg 14\n24103 Kiel z. Hd. Frau Muster\nwohnhaft in 60311 Frankfurt am Main seit 2001", leer).text;
+        for (const w of ["Beispielhausen", "Kiel", "Frankfurt"]) if (c.includes(w)) fehler.push(`3 ${w} lesbar`);
+        if (!c.includes("wegen Forderung") || !c.includes("seit 2001")) fehler.push("3 zu viel");
+        const d = maskieren(p, "Versicherungsnummer 12 120361 S 513 Steuerklasse 1\ngeb. am 03.04.1950, Rentner\nVersicherungsnummer 12 120361 S 517 12.03.61 Beispielhausen", leer).text;
+        for (const w of ["Steuerklasse 1", "Rentner"]) if (!d.includes(w)) fehler.push(`4 verdeckt: ${w}`);
+        if (d.includes("Beispielhausen")) fehler.push("4 Geburtsort mit Datum lesbar");
+        const e = maskieren(p, "Az.: 12.03.26-4471\nAz. 17.12.2026/Mü-118 Termin\nAz. 3 C 12/25 10:30 Uhr\nAz. 3 C 1234/25 15.01.2027 fällig", leer).text;
+        for (const w of ["12.03.26-4471", "17.12.2026/Mü-118", "3 C 12/25", "3 C 1234/25"]) if (e.includes(w)) fehler.push(`5 lesbar: ${w}`);
+        for (const w of ["10:30 Uhr", "15.01.2027 fällig", "Termin"]) if (!e.includes(w)) fehler.push(`5 verdeckt: ${w}`);
+        return fehler;
+      };
+      const e7 = r5();
+      const g7 = globalThis as { __maske7Aus?: boolean }; g7.__maske7Aus = true; const rot7 = r5(); delete g7.__maske7Aus;
+      t("Runde 5: Formwort-Namen, Profilname nach Artikel/im Dateinamen, PLZ + Ort nach Anschrift, Geburtsort kein Stand/Feldwort, Aktenzeichen wie Datum", e7.length === 0 && rot7.length >= 4, e7.length ? e7.join(" · ") : `richtig; Gegenprobe Stand 027b53c: ${rot7.length} Fehler (${rot7.join(" · ").slice(0, 160)})`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];
