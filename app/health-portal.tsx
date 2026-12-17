@@ -4897,13 +4897,17 @@ function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, on
   // eigenen Bereich und bei schmaler Liste (Container-Abfrage, Bereich dann im Tooltip); die Symbolknöpfe klappen bei Tablet-Breite zu
   // „Auge + ⋯“ zusammen (`.library-zeile-knoepfe.schmal`, CSS „2.28.124 Bibliothekszeile“). Am Handy bleibt die zweizeilige Zeile.
   const titelTipp = `${item.title} · ${item.area}`;
+  // Am Handy steht das Datum in Zeile 2 – im Titel entfällt es dort, wenn es gleich dem Zeilendatum ist (HS5 22:12)
+  const zeilenDatum = item.date ? fmtDate(item.date) : "";
+  const titelHandy = zeilenDatum && item.title.endsWith(` · ${zeilenDatum}`) ? item.title.slice(0, -(zeilenDatum.length + 3)) : item.title;
+  const titelText = titelHandy !== item.title ? <><span className="titel-breit"><FlachText text={item.title}/></span><span className="titel-handy"><FlachText text={titelHandy}/></span></> : <FlachText text={item.title}/>;
   return <><article className={`library-zeile${item.sensitive ? " sensitive" : ""}${gewaehlt ? " gewaehlt" : ""}${imBereich ? " ohne-bereich" : ""}`} data-bibliothek-zeile={item.id}><BspEcke id={item.id}/>
     {onWahl ? <AuswahlKaestchen an={!!gewaehlt} onWechsel={onWahl} titel={item.title} data-bibliothek-wahl={item.id}/> : <span className="auswahl-platz"/>}
     <span className="library-zeile-datum">{item.date ? fmtDate(item.date) : "ohne Datum"}</span>
     {/* 2.28.121 B Punkt 11: das Schild „Name?“ sitzt in der Titelzelle (die Zeile ist ein festes Raster) */}
     {/* ohne Schild bleibt die Zeile wie bisher (Maß und Titelbreite); nur mit „Name?“ teilen sich Titel und Schild die Zelle */}
-    {nameFrage ? <span className="library-zeile-titelzelle"><button type="button" className={`library-zeile-titel${/\s/.test(item.title.trim()) ? "" : " ein-wort"}`} onClick={onOpen} title={titelTipp}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button><button type="button" className="badge warning name-frage" onClick={onBearbeiten || onOpen} title="Der Titel sagt nichts (Zahl, Datum, „Brief n von m“) – antippen und benennen" data-name-frage={item.id}>Name?</button></span>
-      : <button type="button" className={`library-zeile-titel${/\s/.test(item.title.trim()) ? "" : " ein-wort"}`} onClick={onOpen} title={titelTipp}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button>}
+    {nameFrage ? <span className="library-zeile-titelzelle"><button type="button" className="library-zeile-titel" onClick={onOpen} title={titelTipp} data-ein-wort={/\s/.test(item.title.trim()) ? undefined : ""}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}{titelText}</button><button type="button" className="badge warning name-frage" onClick={onBearbeiten || onOpen} title="Der Titel sagt nichts (Zahl, Datum, „Brief n von m“) – antippen und benennen" data-name-frage={item.id}>Name?</button></span>
+      : <button type="button" className="library-zeile-titel" onClick={onOpen} title={titelTipp} data-ein-wort={/\s/.test(item.title.trim()) ? undefined : ""}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}{titelText}</button>}
     {!imBereich && <button type="button" className="library-zeile-bereich" onClick={onArea} title={`Alle aus „${item.area}“`}>{item.area}</button>}
     {/* Auge wie in den übrigen Listen: klappt die volle Karte mit allen Knöpfen (Ausfüllen, Workflow PDF, Pro-Tresor …) darunter auf. */}
     <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): ✦ „An KI“ in der Farbe der Nachbarn. 2.28.124: bei Tablet-Breite bleiben nur Auge + „⋯“ (.nur-voll / .nur-schmal). */}

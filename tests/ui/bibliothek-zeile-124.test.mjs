@@ -22,11 +22,12 @@ async function seite(w, h) {
 const messen = (page) => page.evaluate(() => [...document.querySelectorAll("[data-bibliothek-liste] [data-bibliothek-zeile]")].slice(0, 4).map((e) => {
   const t = e.querySelector(".library-zeile-titel");
   // sichtbare Zeichen: FlachText teilt in Anfang/Ende (Mitte „…“) – je Teil Länge × sichtbare Breite / volle Breite
-  const teile = [...t.querySelectorAll(".flach-a, .flach-e")];
+  const sichtbarEl = (sel) => [...t.querySelectorAll(sel)].filter((x) => x.getClientRects().length);
+  const teile = sichtbarEl(".flach-a, .flach-e");
   const sichtbarZ = teile.reduce((n, x) => n + Math.floor(x.textContent.length * Math.min(1, x.clientWidth / Math.max(x.scrollWidth, 1))), 0);
   const sichtbar = (el) => !!el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
   // Absender „Muster Post AG …“: wie viele seiner Zeichen sind sichtbar? (zweizeilig ungekürzt = alle; einzeilig gekürzt = Anteil am Anfang)
-  const flach = t.querySelector(".flach"), a = t.querySelector(".flach-a"), voll = t.textContent;
+  const flach = sichtbarEl(".flach")[0], a = sichtbarEl(".flach-a")[0], voll = flach.textContent;
   const absenderLaenge = "Muster Post AG Besoldungszentrum".length, start = voll.indexOf("Muster");
   let absender;
   if (getComputedStyle(a).display === "inline") absender = flach.scrollHeight <= flach.clientHeight + 2 ? absenderLaenge : -1;
