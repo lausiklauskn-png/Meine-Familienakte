@@ -83,7 +83,7 @@ import { AppLandkarteHilfe, landkarteAufmachen } from "./app-landkarte-hilfe";
 import { DEMO_VERLASSEN, useLiveZustand } from "./live-zustand";
 import { ProVerbundHilfe } from "./pro-verbund-hilfe";
 import { DiscoveryHilfe, DiscoveryKnopf } from "./discovery-hilfe";
-import { AktionsLeiste } from "./aktions-leiste";
+import { AktionsLeiste, MehrMenue } from "./aktions-leiste";
 import { LernberichtKarte } from "./lernbericht-karte";
 import { lernZaehlen } from "./lern-zaehler";
 import { WasKannHilfe } from "./was-kann-hilfe";
@@ -4875,22 +4875,33 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
 
 
 /** Kompakte Zeile der Bibliothek (2.28.39, Punkt 7): Datum · Titel · Bereich; Karten bleiben wählbar. */
-function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer, nameFrage = false }: { nameFrage?: boolean; item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
+function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer, nameFrage = false, imBereich = false }: { /** 2.28.124: Liste zeigt schon diesen Bereich – keine Bereichs-Spalte */ imBereich?: boolean; nameFrage?: boolean; item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
   // 2.28.97 (Klaus 03.12.): erst die Zeile, das Auge klappt die schlanke Ansicht auf (ohne großes Vorschaubild), Mülleimer direkt an der Zeile.
   const [auf, setAuf] = useState(!!startOffen);
-  return <><article className={`library-zeile${item.sensitive ? " sensitive" : ""}${gewaehlt ? " gewaehlt" : ""}`} data-bibliothek-zeile={item.id}><BspEcke id={item.id}/>
+  // 2.28.124 (Klaus, geteilter Tablet-Bildschirm ≈ 1000 px: Titel auf 4–5 Zeichen gekürzt): Titel hat Vorrang. Die Bereichs-Spalte entfällt im
+  // eigenen Bereich und bei schmaler Liste (Container-Abfrage, Bereich dann im Tooltip); die Symbolknöpfe klappen bei Tablet-Breite zu
+  // „Auge + ⋯“ zusammen (`.library-zeile-knoepfe.schmal`, CSS „2.28.124 Bibliothekszeile“). Am Handy bleibt die zweizeilige Zeile.
+  const titelTipp = `${item.title} · ${item.area}`;
+  return <><article className={`library-zeile${item.sensitive ? " sensitive" : ""}${gewaehlt ? " gewaehlt" : ""}${imBereich ? " ohne-bereich" : ""}`} data-bibliothek-zeile={item.id}><BspEcke id={item.id}/>
     {onWahl ? <AuswahlKaestchen an={!!gewaehlt} onWechsel={onWahl} titel={item.title} data-bibliothek-wahl={item.id}/> : <span className="auswahl-platz"/>}
     <span className="library-zeile-datum">{item.date ? fmtDate(item.date) : "ohne Datum"}</span>
     {/* 2.28.121 B Punkt 11: das Schild „Name?“ sitzt in der Titelzelle (die Zeile ist ein festes Raster) */}
     {/* ohne Schild bleibt die Zeile wie bisher (Maß und Titelbreite); nur mit „Name?“ teilen sich Titel und Schild die Zelle */}
-    {nameFrage ? <span className="library-zeile-titelzelle"><button type="button" className="library-zeile-titel" onClick={onOpen} title={item.title}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button><button type="button" className="badge warning name-frage" onClick={onBearbeiten || onOpen} title="Der Titel sagt nichts (Zahl, Datum, „Brief n von m“) – antippen und benennen" data-name-frage={item.id}>Name?</button></span>
-      : <button type="button" className="library-zeile-titel" onClick={onOpen} title={item.title}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button>}
-    <button type="button" className="library-zeile-bereich" onClick={onArea} title={`Alle aus „${item.area}“`}>{item.area}</button>
+    {nameFrage ? <span className="library-zeile-titelzelle"><button type="button" className="library-zeile-titel" onClick={onOpen} title={titelTipp}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button><button type="button" className="badge warning name-frage" onClick={onBearbeiten || onOpen} title="Der Titel sagt nichts (Zahl, Datum, „Brief n von m“) – antippen und benennen" data-name-frage={item.id}>Name?</button></span>
+      : <button type="button" className="library-zeile-titel" onClick={onOpen} title={titelTipp}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button>}
+    {!imBereich && <button type="button" className="library-zeile-bereich" onClick={onArea} title={`Alle aus „${item.area}“`}>{item.area}</button>}
     {/* Auge wie in den übrigen Listen: klappt die volle Karte mit allen Knöpfen (Ausfüllen, Workflow PDF, Pro-Tresor …) darunter auf. */}
-    <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): der blasslila „KI“-Knopf sah gesperrt aus – jetzt Farbe der Nachbarn, Zeichen ✦ und Name „An KI“ wie im Eingang. */}
-      {onKi && <button type="button" className="icon-button" onClick={onKi} title="An KI – pseudonymisiert ins Pseudo-Fenster" aria-label={`An KI: „${item.title}“ (pseudonymisiert)`} data-bibliothek-ki={item.id}><Sparkles size={16}/></button>}
-    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button" onClick={onBearbeiten} title="Titel, Bereich oder Person ändern" aria-label={`„${item.title}“: Titel, Bereich oder Person ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}</span>
-  </article>{auf && karte && <div className="library-zeile-karte" data-bibliothek-karte={item.id}>{karte}</div>}</>;
+    <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): ✦ „An KI“ in der Farbe der Nachbarn. 2.28.124: bei Tablet-Breite bleiben nur Auge + „⋯“ (.nur-voll / .nur-schmal). */}
+      {onKi && <button type="button" className="icon-button nur-voll" onClick={onKi} title="An KI – pseudonymisiert ins Pseudo-Fenster" aria-label={`An KI: „${item.title}“ (pseudonymisiert)`} data-bibliothek-ki={item.id}><Sparkles size={16}/></button>}
+    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button nur-voll" onClick={onBearbeiten} title="Titel, Bereich oder Person ändern" aria-label={`„${item.title}“: Titel, Bereich oder Person ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer && <span className="nur-voll">{steuer}</span>}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen nur-voll" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}
+      {(onKi || onBearbeiten || onLoeschen || steuer) && <span className="nur-schmal" data-bibliothek-schmal={item.id}><MehrMenue aktionen={[
+        ...(onKi ? [{ id: "ki", text: "✦ An KI (pseudonymisiert)", onClick: onKi, data: { "data-bibliothek-mehr-ki": item.id } }] : []),
+        ...(steuer && karte ? [{ id: "steuer", text: "Steuer zuordnen …", onClick: () => setAuf(true), data: { "data-bibliothek-mehr-steuer": item.id } }] : []),
+        ...(onBearbeiten ? [{ id: "bearbeiten", text: "Titel, Bereich oder Person ändern", onClick: onBearbeiten, data: { "data-bibliothek-mehr-bearbeiten": item.id } }] : []),
+        ...(onLoeschen ? [{ id: "loeschen", text: "Aus der Akte nehmen", gefahr: true, onClick: onLoeschen, data: { "data-bibliothek-mehr-loeschen": item.id } }] : []),
+      ]}/></span>}
+    </span>
+  </article>{auf && karte && <div className="library-zeile-karte" data-bibliothek-karte={item.id}>{steuer && <span className="library-zeile-karte-steuer nur-schmal-karte">{steuer}</span>}{karte}</div>}</>;
 }
 
 type BibliothekSammel = {
@@ -5082,7 +5093,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     setEinzeln({ id, titelAlt: it?.title || "", titel: it?.title || "", bereichAlt: it?.area || "", bereich: it?.area || "", person: "" });
     window.setTimeout(() => document.querySelector("[data-sammel-form]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
   };
-  const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} nameFrage={nameFrage(item)} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} steuer={steuerKnopf && lokaleIds.has(item.id) ? steuerKnopf(item.id) : undefined} karte={card(item)}/>;
+  const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} nameFrage={nameFrage(item)} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} imBereich={!!area && item.area === area} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} steuer={steuerKnopf && lokaleIds.has(item.id) ? steuerKnopf(item.id) : undefined} karte={card(item)}/>;
   // 2.28.97 (Klaus 03.12.): nur noch Zeilen wie in der Privaten Akte – die Kartenansicht ist weg; das Auge klappt die Angaben auf.
   const liste = (eintraege: DocumentLibraryItem[], mitWahl = false) => <section className="library-zeilen" data-bibliothek-ansicht="zeilen">{eintraege.map((item) => zeile(item, mitWahl))}</section>;
   const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;

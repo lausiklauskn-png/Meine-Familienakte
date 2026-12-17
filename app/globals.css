@@ -4801,3 +4801,23 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 }
 @keyframes knopf-arbeitet { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { :is(button, a.icon-button, [role="button"])[data-arbeitet]::after { animation-duration: 2.4s; } }
+
+/* 2.28.124 Bibliothekszeile (Klaus, geteilter Tablet-Bildschirm ≈ 1000 px: Titel „Abrec…“): der Titel hat Vorrang. Container = .library-zeilen.
+   Breit (≥ 70rem): Datum · Titel · Bereich (höchstens 11rem) · Symbolknöpfe. Schmaler: Bereichs-Spalte weg (Bereich im Tooltip des Titels).
+   Tablet-Breite (30–50rem): die Symbolknöpfe klappen zu „Auge + ⋯“ zusammen. Am Handy (< 30rem) bleibt die zweizeilige Zeile mit allen Knöpfen.
+   Im eigenen Bereich (.ohne-bereich) nie eine Bereichs-Spalte. Höhe nach „Feste Höhen“ (36 px Zeile) unverändert. */
+.library-zeile .nur-schmal { display: none; }
+.library-zeile-karte .nur-schmal-karte { display: none; }
+.library-zeile { grid-template-columns: 32px 6.2rem minmax(0,1fr) minmax(0,11rem) auto; }
+.library-zeile.ohne-bereich { grid-template-columns: 32px 6.2rem minmax(0,1fr) auto; }
+@container (max-width: 70rem) {
+  .library-zeile > .library-zeile-bereich { display: none; }
+  .library-zeile, .library-zeile.ohne-bereich { grid-template-columns: 32px 6.2rem minmax(0,1fr) auto; }
+}
+@container (min-width: 30rem) and (max-width: 50rem) {
+  .library-zeile .nur-voll { display: none; }
+  .library-zeile .nur-schmal { display: inline-flex; }
+  .library-zeile-karte .nur-schmal-karte { display: inline-flex; }
+  .library-zeile, .library-zeile.ohne-bereich { grid-template-columns: 32px 5.6rem minmax(0,1fr) auto; }
+}
+.library-zeile-karte-steuer { display: inline-flex; margin: 0 0 6px; }
