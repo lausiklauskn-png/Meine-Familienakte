@@ -46,10 +46,24 @@ export function ablageTitel(o: { art?: string | null; absender?: string | null; 
   const abs = o.absender && o.absender !== "unbekannt" ? o.absender.trim() : "";
   return [o.art?.trim(), abs, d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" · ");
 }
-function organizerTitel(r: Record<string, unknown>, _dateiname: string, art: string, absender: string): string {
-  const name = (plain(r.titel, 200) || plain(r.name, 255).split(/[\\/]/).pop() || "").replace(/\.[a-z0-9]{2,5}$/i, "").trim();
+/** 2.28.124 (Klaus, Tablet 2.28.123: „Arbeitsverhältnis · Muster Post AG · 17.12.2026“ bei einer Unterlage ohne Briefdatum): das Datum aus
+ *  dem Index gilt nur als Briefdatum, wenn es nicht der Übergabetag ist – es sei denn, du hast es im Organizer selbst bestätigt. Ein Titel
+ *  aus dem Organizer verliert ein angehängtes Datum, das nicht dieses Briefdatum ist. Gegenprobe-Schalter `__titelDatumAlt`. */
+const titelDatumAlt = () => !!(globalThis as { __titelDatumAlt?: boolean }).__titelDatumAlt;
+export function briefDatum(r: Record<string, unknown>, heute: string): string {
+  const tag = isoTag(r.datum); if (!tag || titelDatumAlt()) return tag;
+  const sicherheit = r.sicherheit && typeof r.sicherheit === "object" ? r.sicherheit as Record<string, unknown> : {};
+  return tag !== heute || sicherheit.datum === "von dir" ? tag : "";
+}
+function organizerTitel(r: Record<string, unknown>, _dateiname: string, art: string, absender: string, brief: string): string {
+  // Endung nur vom Dateinamen abschneiden – am Titel wäre „.2026“ aus „17.12.2026“ sonst eine „Endung“ (Fund 2.28.124)
+  let name = (plain(r.titel, 200) || (plain(r.name, 255).split(/[\\/]/).pop() || "").replace(/\.[a-z0-9]{2,5}$/i, "")).trim();
+  if (!titelDatumAlt()) {
+    const m = /\s*·\s*(\d{2})\.(\d{2})\.(\d{4})$/.exec(name);
+    if (m && `${m[3]}-${m[2]}-${m[1]}` !== brief) name = name.slice(0, m.index).trim();
+  }
   if (name && !titelSchlecht(name)) return name; // ein sprechender Dateiname ist ein Organizer-Name; nur Zeitstempel, „Brief n von m“, „Scan 12“ zählen nicht
-  return ablageTitel({ art, absender, datum: isoTag(r.datum) });
+  return ablageTitel({ art, absender, datum: brief });
 }
 
 export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[], bereiche: readonly string[], heute: string = new Date().toISOString().slice(0, 10)): OrganizerUebernahme {
@@ -97,7 +111,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
       gesperrt ? `Im Organizer gesperrt: ${gesperrt}` : "",
       neuerBereich ? `Neuer Bereich aus dem Organizer: „${bereich}“ – entsteht hier mit dem Übernehmen` : "",
       absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
-      datum(r.datum) ? `Datum: ${datum(r.datum)}` : "",
+      briefDatum(r, heute) ? `Datum: ${datum(briefDatum(r, heute))}` : "",
       datum(r.frist) ? `Frist: ${datum(r.frist)}` : "",
       betrag ? `Betrag: ${betrag}` : "",
       person && !["unbekannt", "allgemein"].includes(person) ? `Person: ${person}` : "",
@@ -115,7 +129,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     let fertig: KiAblage | undefined;
     if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
-      fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender),
+      fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender, briefDatum(r, heute)), ...(briefDatum(r, heute) ? { datum: briefDatum(r, heute) } : {}),
         betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE,
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],

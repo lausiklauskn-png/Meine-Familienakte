@@ -1,4 +1,5 @@
 import { bedeutungAnbinden } from "./bedeutung-aufbau";
+import { neuesteGewinnt } from "../lib/neueste-gewinnt";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht } from "./genau-hintergrund";
 import { SchriftKnopf } from "./schrift-knopf";
 import { Fortschritt, HintergrundZeilen } from "./fortschritt";
@@ -933,6 +934,7 @@ function HealthPortalContent() {
   const [aktenBereicheStand, setAktenBereicheStand] = useState<AktenBereiche | null>(null);
   // Runde 3 der Prüfung (M2): erst wenn die Daten der Akte geladen sind, gilt ihr Profil – vorher „nicht geprüft“, nichts senden.
   const [akteGeladen, setAkteGeladen] = useState(false);
+  const akteLesung = useRef(neuesteGewinnt());
   const applyLocalData = (data: Awaited<ReturnType<typeof readLocalVaultData>>) => {
     setAkteGeladen(true);
     setLetzteSicherung(data.letzteVollsicherung ?? null);
@@ -947,16 +949,17 @@ function HealthPortalContent() {
     const h = vaultHandle;
     void akteAnbinden(aktenBereicheStand, (f) => aktenBereicheSpeichern(h, f), async (alt, neu) => {
       await bereichInAkteUmbenennen(h, alt, neu, [...FAMILY_CATEGORIES]);
-      const data = await readLocalVaultData(h); applyLocalData(data); return data.aktenBereiche;
+      const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(h)); if (aktuell) applyLocalData(data); return data.aktenBereiche;
     });
   }, [vaultHandle, aktenBereicheStand]);
   const refreshLocal = async (handle = vaultHandle, kind: "onedrive" | "local" = oneDriveHandle ? "onedrive" : "local") => {
+    // (Lesungen der Akte: nur die zuletzt gestartete gilt – siehe akteLesung)
     if (!handle) { setAkteGeladen(false); setAktenBereicheStand(null); setLocalDocuments([]); setFamilyRecords([]); setFamilyRelations([]); setMemoryDrafts([]); setLinkDecisions([]); setInventoryItems([]); setVaultAuditLog([]); return; }
     const summary = await getVaultSummary(handle);
     if (kind === "onedrive") setOneDriveSummary(summary); else setLocalVaultSummary(summary);
     if (kind === "onedrive" || !oneDriveHandle) {
-      const data = await readLocalVaultData(handle);
-      applyLocalData(data);
+      const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(handle));
+      if (aktuell) applyLocalData(data);
     }
   };
   useEffect(() => {
@@ -965,7 +968,7 @@ function HealthPortalContent() {
         setOneDriveHandle(oneDrive); setOneDriveName(oneDrive.name);
         if (await requestVaultPermission(oneDrive)) {
           await erinnerungenUmziehenLeise(oneDrive);
-          const data = await readLocalVaultData(oneDrive); applyLocalData(data); setOneDriveSummary(await getVaultSummary(oneDrive));
+          const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(oneDrive)); if (aktuell) applyLocalData(data); setOneDriveSummary(await getVaultSummary(oneDrive));
         }
       }
       if (local) {
@@ -977,7 +980,7 @@ function HealthPortalContent() {
         if (demoActive() && isBrowserVault(local) && demoQuelleLesen(localStorage)?.art !== "kopie") { setSampleBusy(true); await seedSampleFamily(local).catch((error) => { console.error("Beispieldaten konnten nicht geladen werden", error); return false; }); setSampleBusy(false); }
         if (await requestVaultPermission(local)) {
           await erinnerungenUmziehenLeise(local);
-          if (!oneDrive) { const data = await readLocalVaultData(local); applyLocalData(data); }
+          if (!oneDrive) { const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(local)); if (aktuell) applyLocalData(data); }
           setLocalVaultSummary(await getVaultSummary(local));
         }
       }
@@ -1004,8 +1007,8 @@ function HealthPortalContent() {
       try {
         const local = await rememberedVault();
         if (!local || !(await requestVaultPermission(local))) return null;
-        const data = await readLocalVaultData(local);
-        setLocalVaultHandle(local); setLocalVaultName(local.name); applyLocalData(data);
+        const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(local));
+        setLocalVaultHandle(local); setLocalVaultName(local.name); if (aktuell) applyLocalData(data);
         setLocalVaultSummary(await getVaultSummary(local).catch(() => null));
         setAkteFehler(null); refreshProDestination();
         return local;
@@ -1038,18 +1041,18 @@ function HealthPortalContent() {
   }, []);
   const connectOneDrive = async () => {
     setVaultBusy(true);
-    try { const handle = await chooseOneDriveVault(); setOneDriveHandle(handle); setOneDriveName(handle.name); const data = await readLocalVaultData(handle); applyLocalData(data); setOneDriveSummary(await getVaultSummary(handle)); setSyncPreview(null); setSyncResult(null); setActionState("vault", "success"); setNotice({ kind: "success", text: "Der lokale OneDrive-Ordner ist jetzt der primäre Tresor. Neue Dateien werden direkt dort abgelegt und nicht an die Website hochgeladen." }); }
+    try { const handle = await chooseOneDriveVault(); setOneDriveHandle(handle); setOneDriveName(handle.name); const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(handle)); if (aktuell) applyLocalData(data); setOneDriveSummary(await getVaultSummary(handle)); setSyncPreview(null); setSyncResult(null); setActionState("vault", "success"); setNotice({ kind: "success", text: "Der lokale OneDrive-Ordner ist jetzt der primäre Tresor. Neue Dateien werden direkt dort abgelegt und nicht an die Website hochgeladen." }); }
     catch (error) { if ((error as DOMException)?.name !== "AbortError") { setActionState("vault", "failed"); setNotice({ kind: "error", text: error instanceof Error ? error.message : "Ordner konnte nicht verbunden werden." }); } }
     finally { setVaultBusy(false); }
   };
   const connectLocalVault = async () => {
     setVaultBusy(true);
-    try { const handle = await chooseVault(); setLocalVaultHandle(handle); setLocalVaultName(handle.name); const summary = await getVaultSummary(handle); setLocalVaultSummary(summary); setSyncPreview(null); setSyncResult(null); if (!oneDriveHandle) { const data = await readLocalVaultData(handle); applyLocalData(data); } setActionState("vault", "success"); setNotice({ kind: "success", text: oneDriveHandle ? "Der PC-/USB-Tresor ist verbunden. Du kannst den kontrollierten Sicherungsabgleich jetzt prüfen." : "Der lokale Tresor ist verbunden. Neue Dateien bleiben auf diesem PC oder USB-Stick." }); }
+    try { const handle = await chooseVault(); setLocalVaultHandle(handle); setLocalVaultName(handle.name); const summary = await getVaultSummary(handle); setLocalVaultSummary(summary); setSyncPreview(null); setSyncResult(null); if (!oneDriveHandle) { const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(handle)); if (aktuell) applyLocalData(data); } setActionState("vault", "success"); setNotice({ kind: "success", text: oneDriveHandle ? "Der PC-/USB-Tresor ist verbunden. Du kannst den kontrollierten Sicherungsabgleich jetzt prüfen." : "Der lokale Tresor ist verbunden. Neue Dateien bleiben auf diesem PC oder USB-Stick." }); }
     catch (error) { if ((error as DOMException)?.name !== "AbortError") { setActionState("vault", "failed"); setNotice({ kind: "error", text: error instanceof Error ? error.message : "Ordner konnte nicht verbunden werden." }); } }
     finally { setVaultBusy(false); }
   };
   useKalenderAutoAbgleich(vaultHandle, familyRecords, familyRelations, async () => { if (vaultHandle) await refreshLocal(vaultHandle); }, setNotice);
-  const lockOneDrive = async () => { await forgetOneDriveVault(); setOneDriveHandle(null); setOneDriveName(""); setOneDriveSummary(null); setSyncPreview(null); setSyncResult(null); if (localVaultHandle && await requestVaultPermission(localVaultHandle)) { const data = await readLocalVaultData(localVaultHandle); applyLocalData(data); setActionState("vault", "success"); } else { setLocalDocuments([]); setFamilyRecords([]); setFamilyRelations([]); setMemoryDrafts([]); setLinkDecisions([]); setInventoryItems([]); setVaultAuditLog([]); setActionState("vault", "pending"); } setNotice({ kind: "info", text: "Die Verbindung zum OneDrive-Ordner ist getrennt. Dateien wurden nicht gelöscht." }); };
+  const lockOneDrive = async () => { await forgetOneDriveVault(); setOneDriveHandle(null); setOneDriveName(""); setOneDriveSummary(null); setSyncPreview(null); setSyncResult(null); if (localVaultHandle && await requestVaultPermission(localVaultHandle)) { const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(localVaultHandle)); if (aktuell) applyLocalData(data); setActionState("vault", "success"); } else { setLocalDocuments([]); setFamilyRecords([]); setFamilyRelations([]); setMemoryDrafts([]); setLinkDecisions([]); setInventoryItems([]); setVaultAuditLog([]); setActionState("vault", "pending"); } setNotice({ kind: "info", text: "Die Verbindung zum OneDrive-Ordner ist getrennt. Dateien wurden nicht gelöscht." }); };
   const lockLocalVault = async () => { await forgetVault(); setLocalVaultHandle(null); setLocalVaultName(""); setLocalVaultSummary(null); setSyncPreview(null); setSyncResult(null); if (!oneDriveHandle) { setLocalDocuments([]); setFamilyRecords([]); setFamilyRelations([]); setMemoryDrafts([]); setLinkDecisions([]); setInventoryItems([]); setVaultAuditLog([]); setActionState("vault", "pending"); } else setActionState("vault", "success"); setNotice({ kind: "info", text: "Die Verbindung zum PC-/USB-Ordner ist getrennt. Dateien wurden nicht gelöscht." }); };
   const beginLocalUpload = (file: File | null, source: DocumentIntakeSource, fromStart: boolean, suggestedCaseId: string | null = null, queueId: string | null = null, optionen: { fristAngehakt?: boolean; zurueck?: SectionId } = {}) => {
     if (!vaultHandle) { setActionState("upload", "failed"); zumTresor(); setNotice({ kind: "error", text: "Bitte zuerst den lokalen OneDrive-Ordner oder einen PC-/USB-Tresor verbinden." }); return; }
@@ -1396,6 +1399,7 @@ function HealthPortalContent() {
         // 121 B (Klaus 15.12.2026): Bereich/Art/Absender/Titel aus Organizer bzw. KI gelten unverändert – die Vermutung des Kerns
         // („Dokumentart: …“, „Absender: …“) fliegt heraus, sonst las die Bibliothek daraus einen anderen Bereich. Titel nie „Brief n von m“.
         if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, kiA.art && !/(^| · )Dokumentart: /.test(kiA.notiz) ? `Dokumentart: ${kiA.art}` : "", ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen|^Dokumentart: |^Absender: /.test(t))].filter(Boolean).join(" · ");
+          if (kiA.datum && !daten.documentDate) daten.documentDate = kiA.datum; // 2.28.124: Briefdatum aus dem Organizer-Index ging verloren
           if (kiA.titel?.trim()) daten.titel = kiA.titel.trim();
           else if (titelSchlecht(daten.titel || "", queued.file.name)) { const t = ablageTitel({ art: kiA.art, absender: kiA.absender, datum: daten.documentDate }); if (t) daten.titel = t; } // S4 (07.12.2026): Fristen der KI/des Organizers gelten erst nach Bestätigung – gegengelesen, mit Textstelle und Vorlauf, früherer Tag.
           daten.fristen = fristenOhneBlick(text, kiA.fristen, kiA.quelle === "Datei-Organizer" ? "organizer" : "ki", daten.titel || queued.file.name, { heute: heuteOrt(), jetzt: new Date().toISOString() }).map((f) => ({ recordType: "deadline" as const, ...f })); }

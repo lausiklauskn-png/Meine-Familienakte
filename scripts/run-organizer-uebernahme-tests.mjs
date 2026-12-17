@@ -153,4 +153,19 @@ test("Grund je Datei für den Organizer: verständlich, ohne „✎“ (Gegenpro
   assert.equal(await dateiKopieren(kurz, "Halb.txt"), null); count++;
   console.log("🟢 Datei vollständig zur Akte kopieren; unlesbar oder halb gelesen = nicht lesbar (Gegenproben)");
 }
+test("2.28.124 (Klaus, Tablet): ohne Briefdatum kein Datum im Titel – weder Übergabetag aus dem Index noch angehängt am Organizer-Titel; echtes Datum reist als Briefdatum mit", () => {
+  const scan = { name: "20261217 0812 – Brief 3 von 27.pdf", size: 1300 };
+  const H = "2026-12-17", fertigVon = (mehr) => organizerUebernahme(index([eintrag(scan.name, 1300, { kategorie: "Wohnen", schriftstueck: "Arbeitsverhältnis", absender: "Muster Post AG", sicherheit: { kategorie: "von dir" }, ...mehr })]), [scan], BEREICHE, H).vorschlaege.get(organizerSchluessel(scan)).fertig;
+  const heute = fertigVon({ datum: H });
+  assert.equal(heute.titel, "Arbeitsverhältnis · Muster Post AG"); assert.equal(heute.datum, undefined);
+  const imTitel = fertigVon({ titel: "Arbeitsverhältnis · Muster Post AG · 17.12.2026" });
+  assert.equal(imTitel.titel, "Arbeitsverhältnis · Muster Post AG");
+  const echt = fertigVon({ datum: "2026-03-04", titel: "Arbeitsverhältnis · Muster Post AG · 04.03.2026" });
+  assert.equal(echt.titel, "Arbeitsverhältnis · Muster Post AG · 04.03.2026"); assert.equal(echt.datum, "2026-03-04");
+  assert.equal(fertigVon({ datum: "2026-03-04" }).titel, "Arbeitsverhältnis · Muster Post AG · 04.03.2026");
+  const bestaetigt = fertigVon({ datum: H, sicherheit: { kategorie: "von dir", datum: "von dir" } });
+  assert.equal(bestaetigt.datum, H); assert.match(bestaetigt.titel, /17\.12\.2026$/);
+  globalThis.__titelDatumAlt = true; const alt = fertigVon({ datum: H }); delete globalThis.__titelDatumAlt;
+  assert.equal(alt.titel, "Arbeitsverhältnis · Muster Post AG · 17.12.2026");
+});
 console.log(`Organizer-Übernahme: ${count} grün`);

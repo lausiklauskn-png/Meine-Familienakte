@@ -147,7 +147,8 @@ export const direktAblegen = (z: Pick<PlanEintrag, "sicher">) => z.sicher !== "n
 
 export type KiAblage = { bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
   vorgangAnlegen: boolean; fristen: Array<{ title: string; dueAt: string; reminderAt?: string; /** Fundstelle (S4) */ zitat?: string; /** im Organizer vom Nutzer bestätigt (sicherheit.frist „von dir“) – nur dann fest (S4) */ vonDir?: boolean }>; notiz: string; quelle?: string;
-  /** 121 B: Titel der Unterlage aus Organizer/KI (nie „Brief n von m“); leer = Titel des Kerns bleibt. */ titel?: string };
+  /** 121 B: Titel der Unterlage aus Organizer/KI (nie „Brief n von m“); leer = Titel des Kerns bleibt. */ titel?: string;
+  /** 2.28.124: Briefdatum aus dem Organizer-Index (JJJJ-MM-TT), nie der Übergabetag; leer = kein Briefdatum bekannt. */ datum?: string };
 
 const echt = (p: Pseudonymisierer, t: string | undefined, map: Record<string, string>) => (t ? zurueckfuehren(p, t, map).text.trim() : "");
 
