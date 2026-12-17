@@ -16,7 +16,7 @@ const r6Alt = () => r5Alt() || !!(globalThis as { __gesundheitKi5Alt?: boolean }
 /** Runde 6 (HS4 G): Krankheitsnamen und -endungen, auch im Wort („Sehbehinderung“, „Chemotherapie“, „Herzinfarkt“). */
 /** Stand 0efcab7 (Gegenprobe `__gesundheitKi6Alt`): „…sucht“ traf auch „besucht/versucht“, jede „…behinderung“ zählte. */
 const TEXT_RIEGEL_R6_ALT = /(?:\p{L}*(?:krankheit|erkrankung|behinderung|therapie|infarkt)\p{L}*|\p{L}+(?:sucht|abhängigkeit)(?![\p{L}])|(?<![\p{L}])(?:Epilepsie|epileptisch\p{L}*|Krebs\p{L}*|Tumor\p{L}*|Leukämie|Schwangerschaft\p{L}*|schwanger|Beschäftigungsverbot|Mutterschutz|Demenz|Alzheimer|Schizophrenie|Psychose|Zöliakie|Diabetes|Schwerhörig\p{L}*|Hörgerät\p{L}*|Blindengeld|Blindheit|Sehbehindert\p{L}*|Rollstuhl\p{L}*|Dialyse|Transplantation|HIV|Hepatitis)(?![\p{L}]))/u;
-const TEXT_RIEGEL_R6 = /(?:(?<![\p{L}])(?!(?:Verkehrs|Bau|Bahn|Sicht|Betriebs|Straßen)behinderung)\p{L}*(?:[Kk]rankheit|[Ee]rkrankung|[Bb]ehinderung|[Tt]herapie|[Ii]nfarkt)\p{L}*|(?<![\p{L}])(?:Alkohol|Drogen|Spiel|Nikotin|Medikamenten|Mager|Ess|Kauf|Internet|Glücksspiel)?[Ss]ucht(?:erkrankung|klinik|beratung|kranke[rn]?)?(?![\p{L}])|\p{L}*(?:[Aa]lkohol|[Dd]rogen|[Mm]edikamenten|[Nn]ikotin)abhängigkeit|(?<![\p{L}])(?:Epilepsie|epileptisch\p{L}*|Krebs\p{L}*|Tumor\p{L}*|Leukämie|Schwangerschaft\p{L}*|schwanger|Beschäftigungsverbot|Mutterschutz|Demenz|Alzheimer|Schizophrenie|Psychose|Zöliakie|Diabetes|Schwerhörig\p{L}*|Hörgerät\p{L}*|Blindengeld|Blindheit|Sehbehindert\p{L}*|Rollstuhl\p{L}*|Dialyse|Transplantation|HIV|Hepatitis)(?![\p{L}]))/u;
+const TEXT_RIEGEL_R6 = /(?:(?<![\p{L}])(?!(?:Verkehrs|Bau|Bahn|Sicht|Betriebs|Straßen)behinderung)\p{L}*(?:[Kk]rankheit|[Ee]rkrankung|[Bb]ehinderung|[Tt]herapie|[Ii]nfarkt)\p{L}*|(?<![\p{L}])(?:Alkohol|Drogen|Spiel|Nikotin|Medikamenten|Mager|Ess|Kauf|Internet|Glücksspiel)?[Ss]ucht(?:erkrankung|klinik|beratung|kranke[rn]?)?(?![\p{L}])|\p{L}*(?:[Aa]lkohol|[Dd]rogen|[Mm]edikamenten|[Nn]ikotin)abhängigkeit|(?<![\p{L}])(?:Epilepsie|epileptisch\p{L}*|Krebs\p{L}*|Tumor\p{L}*|Leukämie|Schwangerschaft\p{L}*|schwanger|Beschäftigungsverbot|Mutterschutz|Demenz|Alzheimer|Schizophrenie|Psychose|Zöliakie|Diabetes|Schwerhörig\p{L}*|Hörgerät\p{L}*|Blindengeld|Blindheit|Sehbehindert\p{L}*|Rollstuhl\p{L}*|Dialyse|Transplantation|HIV|Hepatitis|Schlaganfall\p{L}*|Wiedereingliederung)(?![\p{L}]))/u;
 /** Erwerbsminderung/Berufsunfähigkeit nur mit Personenbezug (Bescheid, Bewilligung, Ablehnung, Antrag, „Ihre“) – nicht Renteninformation, nicht Beitragsrechnung. */
 const ERWERB = /(?<![\p{L}])(?:Erwerbsminderung\p{L}*|erwerbsgemindert\p{L}*|Berufsunfähigkeit\p{L}*|berufsunfähig)(?![\p{L}])/u;
 const ERWERB_PERSON = /(?<![\p{L}])(?:Bescheid|Bewilligung|bewilligt|Ablehnung|abgelehnt|Antrag|Ihre|Ihr|Leistungsfall|Gutachten)(?![\p{L}])/u;
@@ -55,6 +55,8 @@ const KOPF_KASSE = /(?:krankenkasse|krankenversicherung|(?<![\p{L}])(?:AOK|BKK|I
 /** … außer reine Beitragsbescheinigung für die Steuer bzw. Lohnabrechnung (Arbeitgeber-Absender). */
 const KASSE_NICHT = /(?:beitragsbescheinigung|bescheinigung\s+(?:über|der)\s+(?:gezahlte|geleistete)n?\s+beitr|für\s+(?:die|ihre)\s+steuer|einkommensteuer|lohnabrechnung|gehaltsabrechnung|entgeltabrechnung|verdienstabrechnung|lohnsteuerbescheinigung)/iu;
 /** (c) bei Tier-Absender zählen die Personen-Riegel trotzdem (Bescheinigung fürs Jobcenter, GdB) – nur „Therapie/Diagnose/Patient“ allein nicht. */
+/** Runde 7 (R2): Meldebescheinigung zur Sozialversicherung kommt oft von der Kasse, ist aber keine Gesundheitsunterlage. */
+const KASSE_NICHT_R7 = /meldebescheinigung/iu;
 const BANDSCHEIBE = /(?<![\p{L}])Bandscheib\p{L}*/u;
 function gesundheitNachStelle(u: GesundheitMerkmal): boolean {
   const b = (u.bereich || "").trim();
@@ -75,7 +77,7 @@ function gesundheitNachStelle(u: GesundheitMerkmal): boolean {
   if (art && artGesund(art)) return true;
   if (NICHT_GESUND_KOPF.test(kopf)) return false;
   if (((globalThis as { __gesundheitKi6Alt?: boolean }).__gesundheitKi6Alt ? KOPF_ARZT_ALT : KOPF_ARZT).test(kopf)) return true;
-  if (!r7Alt() && KOPF_KASSE.test(kopf) && !KASSE_NICHT.test(`${kopf}\n${(u.text || "").slice(0, 600)}`)) return true;
+  if (!r7Alt() && KOPF_KASSE.test(kopf) && !KASSE_NICHT.test(`${kopf}\n${(u.text || "").slice(0, 600)}`) && ((globalThis as { __gesundheitKi8Alt?: boolean }).__gesundheitKi8Alt || !KASSE_NICHT_R7.test(`${kopf}\n${(u.text || "").slice(0, 600)}`))) return true;
   if (!u.text) return false;
   if (TEXT_RIEGEL.test(u.text) || (!r5Alt() && TEXT_RIEGEL_R5.test(u.text))) return true;
   if (r6Alt()) return !r5Alt() && (ERWERB.test(u.text) || UNTERBRINGUNG.test(u.text)); // Stand 566b22e: ohne Bezug

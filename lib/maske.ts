@@ -119,8 +119,10 @@ const H3_AUS = () => H2_AUS() || !!(globalThis as { __maske3Aus?: boolean }).__m
 /** Runde 7 (letzte Bau-Runde, HS4): Gegenprobe Stand 0efcab7. */
 const H8_AUS = () => H7C_AUS() || !!(globalThis as { __maske10Aus?: boolean }).__maske10Aus;
 /** F1: feste Alltagsliste – Wörter, die auch nach Artikel gewöhnlich sind (Jahreszeiten, Eigenschaftswörter, Berufe/Tiere/Sachen). */
-const ALLTAGS_FEST = new Set([..."sommer winter frühling herbst lange lang kurz klein groß gross alt neu jung stark schön sauer fröhlich still richter koch bauer schäfer fischer weber wagner schneider müller fuchs wolf hahn vogel fink engel kaiser könig berg stein".split(" ")]);
-const alltagsFest = (v: string) => ALLTAGS_FEST.has(v.toLowerCase()) || KEIN_ORT.test(v);
+const ALLTAGS_FEST_ALT = new Set([..."sommer winter frühling herbst lange lang kurz klein groß gross alt neu jung stark schön sauer fröhlich still richter koch bauer schäfer fischer weber wagner schneider müller fuchs wolf hahn vogel fink engel kaiser könig berg stein".split(" ")]);
+/** R1 (Runde 7 Ergebnis): nur Jahreszeiten und Eigenschaftswörter – Berufs-/Tier-/Familiennamen nicht („Die Müller aus dem zweiten Stock“). */
+const ALLTAGS_FEST = new Set([..."sommer winter frühling herbst lange lang kurz klein groß gross alt neu jung stark schön sauer fröhlich still".split(" ")]);
+const alltagsFest = (v: string) => ((globalThis as { __maske11Aus?: boolean }).__maske11Aus ? ALLTAGS_FEST_ALT : ALLTAGS_FEST).has(v.toLowerCase()) || KEIN_ORT.test(v);
 const H7C_AUS = () => H7B_AUS() || !!(globalThis as { __maske9Aus?: boolean }).__maske9Aus;
 const H7B_AUS = () => H7_AUS() || !!(globalThis as { __maske8Aus?: boolean }).__maske8Aus;
 const H7_AUS = () => H6_AUS() || !!(globalThis as { __maske7Aus?: boolean }).__maske7Aus;
@@ -1207,7 +1209,8 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
         // Runde 6 (HS4, Angriffssatz): die Artikel-Ausnahme fällt nur weg, wenn das Wort in DERSELBEN Zeile nach Herr/Frau/Familie oder im
         // Namensfeld steht (sonst war ein Sachwort, das einmal fälschlich als Name galt, überall verdeckt)
         ["Name: Winter\nWir sehen uns im Winter wieder.", leer, ["Name: Winter"], ["im Winter"]],
-        ["Sehr geehrter Herr Malte Richter,\nder Richter hat entschieden.", leer, ["Malte", "Herr Malte Richter"], ["der Richter"]],
+        // R1 (Runde 7 Ergebnis): Berufsnamen stehen nicht mehr auf der festen Alltagsliste – „der Richter“ ist hier verdeckt
+        ["Sehr geehrter Herr Malte Richter,\nder Richter hat entschieden.", leer, ["Malte", "Herr Malte Richter", "der Richter"], []],
         ["Liebe Wiebke Engel,\nein Engel kam vorbei.", { personen: ["Wiebke Engel"], stellen: [] }, ["Wiebke", "Wiebke Engel", "ein Engel"], []],
         ["Name Sandmoor\nVorname Tore", leer, ["Sandmoor", "Tore"], []],
         ["Arbeitnehmer Sandmoor\nKind Enno\nHausarzt Rabenhorst", leer, ["Sandmoor", "Enno", "Rabenhorst"], ["Arbeitnehmer", "Kind", "Hausarzt"]],
@@ -1376,10 +1379,11 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
         const fehler: string[] = [];
         for (const [t10, w] of [["Beschwerde über Herrn Sandmoor\nDer Sandmoor aus dem dritten Stock lärmt.", "Sandmoor"], ["Frau Windlicht schreibt.\nDie Windlicht will kommen.", "Windlicht"],
           ["Herr Hoffmann zahlt nicht.\nVom Hoffmann fehlt jede Spur.", "Hoffmann"], ["Familie Brinkholm, Lindenweg 3\nBei den Brinkholms ist es laut.", "Brinkholm"],
+          ["Frau Erika Müller schreibt.\nDie Müller aus dem zweiten Stock beschwert sich.", "Müller"], ["Herrn Malte Richter,\nder Richter hat entschieden.", "Richter"],
           ["Sehr geehrte Familie Krähenwinkel,", "Krähenwinkel"], ["Mietvertrag mit Familie Möwenfeld über die Wohnung", "Möwenfeld"], ["Eheleute Tore und Ilka Sandmoor", "Sandmoor"], ["Ehepaar Wiekhoff zieht aus", "Wiekhoff"], ["Die Geschwister Distelkamp erben.", "Distelkamp"]] as Array<[string, string]>) {
           const r = maskieren(p, t10, leer); if (r.text.includes(w)) fehler.push(`lesbar: ${w}`);
         }
-        for (const [t10, w] of [["Vereinbarkeit von Familie und Beruf", "Familie und Beruf"], ["Name: Steuerklasse\nDie Steuerklasse wurde geändert. Der Zeitraum ist lang.\nHerr Zeitraum", "Der Zeitraum ist lang"], ["Herrn Malte Richter,\nder Richter hat entschieden.", "der Richter hat"]]) {
+        for (const [t10, w] of [["Vereinbarkeit von Familie und Beruf", "Familie und Beruf"], ["Name: Steuerklasse\nDie Steuerklasse wurde geändert. Der Zeitraum ist lang.\nHerr Zeitraum", "Der Zeitraum ist lang"]]) {
           const r = maskieren(p, t10, leer); if (!r.text.includes(w) || r.leck) fehler.push(`zu viel/Fehlalarm: ${w} ${r.leck || ""}`);
         }
         return fehler;
@@ -1387,6 +1391,12 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const e10 = r10();
       const g10 = globalThis as { __maske10Aus?: boolean }; g10.__maske10Aus = true; const rot10 = r10(); delete g10.__maske10Aus;
       t("Runde 7: F1 Name nach Artikel (auch Plural), F3 Familie/Eheleute/Ehepaar + Name; Sachwort nach Artikel bleibt", e10.length === 0 && rot10.length >= 5, e10.length ? e10.join(" · ") : `richtig; Gegenprobe Stand 0efcab7: ${rot10.length} Fehler`);
+      // R1: Berufs-/Familiennamen (Müller, Richter …) sind keine festen Wendungen mehr – „Die Müller aus dem zweiten Stock“ wird verdeckt
+      const r11 = () => [["Frau Erika Müller schreibt.\nDie Müller aus dem zweiten Stock beschwert sich.", "Die Müller"], ["Herrn Malte Richter,\nder Richter hat entschieden.", "der Richter"]]
+        .filter(([t11, w]) => maskieren(p, t11, leer).text.includes(w)).map(([, w]) => w);
+      const e11 = r11();
+      const g11 = globalThis as { __maske11Aus?: boolean }; g11.__maske11Aus = true; const rot11 = r11(); delete g11.__maske11Aus;
+      t("R1: Berufsname als Familienname nach Artikel verdeckt", e11.length === 0 && rot11.length === 2, e11.length ? `lesbar: ${e11.join(" · ")}` : `richtig; Gegenprobe alte Liste: ${rot11.length} lesbar`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];

@@ -174,4 +174,18 @@ gruen(`Eingang: Arztbrief mit „Gastritis“ → ${arzt} (vorher ${arztAlt}), S
 const { mitsendenText, mitsendenFrage } = await import("../lib/gesundheit-ki.ts");
 assert.ok(mitsendenText(2) === "Diese 2 jetzt mitsenden" && /nur bei diesem Lauf/.test(mitsendenFrage(2)) && /✦-Fenster/.test(mitsendenFrage(2)));
 gruen("„Diese n jetzt mitsenden“ mit Rückfrage – nur dieser Lauf, dauerhaft nur im ✦-Fenster");
+// R2/R3 (HS4 Runde 7): Werkstatt/Autohaus-Befund → nicht Gesundheit; Meldebescheinigung der Kasse geht; Schlaganfall/Wiedereingliederung bleibt hier
+{
+  const text = "Autohaus Krähenwinkel Werkstatt\nBefund: Bremsen verschlissen";
+  const neu = buildDocumentIntakePlanVorab("Scan.txt", text);
+  globalThis.__intakeKfzAlt = true; const alt = buildDocumentIntakePlanVorab("Scan.txt", text); delete globalThis.__intakeKfzAlt;
+  assert.ok(neu !== "Gesundheit & Pflege" && alt === "Gesundheit & Pflege", `${neu} / alt ${alt}`);
+  gruen(`R2 Eingang: Werkstattbefund → ${neu} (alter Stand ${alt})`);
+  const melde = { bereich: "Archiv", titel: "Meldung", text: "AOK Nord\nMeldebescheinigung zur Sozialversicherung 2026" };
+  assert.ok(!istGesundheitsUnterlage(melde)); globalThis.__gesundheitKi8Alt = true; assert.ok(istGesundheitsUnterlage(melde)); delete globalThis.__gesundheitKi8Alt;
+  gruen("R2: Meldebescheinigung der Kasse geht (Gegenprobe alter Stand: bliebe hier)");
+  const schlag = { bereich: "Archiv", titel: "Schreiben", text: "Arbeitgeber Krähenwinkel\nStufenweise Wiedereingliederung nach Schlaganfall ab 01.04.2026" };
+  assert.ok(istGesundheitsUnterlage(schlag)); globalThis.__gesundheitKi6Alt = true; assert.ok(!istGesundheitsUnterlage(schlag)); delete globalThis.__gesundheitKi6Alt;
+  gruen("R3: Schlaganfall/Wiedereingliederung bleibt hier (Gegenprobe alter Riegel: ginge hinaus)");
+}
 console.log(`\nGesundheit zur KI: ${n} grün`);
