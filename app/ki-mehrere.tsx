@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { sperrKnopf } from "./gesperrt";
 import { KI_STUECK, kiSortieren, type KiSortVorschlag } from "../stapel-werkzeug/ki-bearbeiten";
 import { KiKopierFenster } from "../stapel-werkzeug/ki-kopieren";
+import { gesundheitAufteilen, gesundheitHinweis, gesundheitVerdecktLesen, mitsendenFrage, mitsendenText } from "../lib/gesundheit-ki";
 import { titelSchlecht } from "../stapel-werkzeug/ki-einordnen";
 import type { StapelKi } from "../stapel-werkzeug/anschluss";
 import { Fortschritt } from "./fortschritt";
@@ -21,6 +22,10 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
 }) {
   const [lauf, setLauf] = useState<{ i: number; n: number } | null>(null);
   const [hinweis, setHinweis] = useState("");
+  // 2.28.123 (HS4): Gesundheitsunterlagen bleiben bei „Gesundheit verdecken“ hier (nach Bereich/Art, nicht nach Wörtern)
+  const [runde, setRunde] = useState(0);
+  const [gesperrt, setGesperrt] = useState(0);
+  const [mitGesund, setMitGesund] = useState(false); // nur für diesen Lauf (Prüfung Runde 2, M5)
   const [fehler, setFehler] = useState<string[]>([]);
   const [zeilen, setZeilen] = useState<Zeile[] | null>(null);
   const [kopie, setKopie] = useState<{ auftraege: Array<{ auftrag: string; lesen: (a: string) => Map<string, KiSortVorschlag>; kennungen?: Array<{ k: string; id: string }> }>; grund: string } | null>(null);
@@ -36,12 +41,15 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
     return { s, v, bereich: !!v.bereich && v.bereich !== s.bereich, titel: titelNeu, titelAn: !!titelNeu && titelSchlecht(s.titel), frist: false };
   });
   useEffect(() => {
+    const g = gesundheitAufteilen(stuecke, (x) => ({ bereich: x.bereich, titel: x.titel, text: x.text }), gesundheitVerdecktLesen() && !mitGesund);
+    setGesperrt(g.zurueck.length);
+    if (stuecke.length && !g.senden.length) { setHinweis(`${gesundheitHinweis(g.zurueck.length)} – nichts anderes gewählt.`); return; }
     if (!stuecke.length) { setHinweis(ohneText ? `Keine der ${ohneText} gewählten Unterlagen hat gelesenen Text – erst lesen lassen (Texterkennung), dann geht es.` : "Nichts gewählt."); return; }
     const tor = ki.tor(); if (!tor) { setHinweis(ki.torFehlt || "Die Maske fehlt – ohne Pseudonymisierung geht nichts an eine KI."); return; }
     let aus = false;
     void (async () => {
       const weg = await ki.direkt(); const frager = "fragen" in weg ? weg : null;
-      const teile = stuecke.map((s) => ({ id: s.id, text: s.text }));
+      const teile = g.senden.map((s) => ({ id: s.id, text: s.text }));
       abbruch.current = new AbortController();
       if (frager) setLauf({ i: 0, n: Math.ceil(teile.length / KI_STUECK) });
       const r = await kiSortieren(tor, frager, teile, bereiche, ki.arten || [], { fortschritt: (i, n) => { if (!aus) setLauf({ i, n }); }, signal: abbruch.current.signal, jeStueck: (m) => { if (!aus) dazu(m); } });
@@ -52,7 +60,7 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
       setFehler(r.abgebrochen ? [`Angehalten – ${r.vorschlaege.size} von ${teile.length} sind fertig und bleiben.`, ...r.fehler] : r.fehler); setZeilen((alt) => alt || []);
     })();
     return () => { aus = true; abbruch.current?.abort(); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [runde]); // eslint-disable-line react-hooks/exhaustive-deps
   const setz = (id: string, t: Partial<Zeile>) => setZeilen((z) => z && z.map((x) => x.s.id === id ? { ...x, ...t } : x));
   const gewaehlt = (zeilen || []).filter((z) => z.bereich || (z.titelAn && z.titel.trim()) || (z.frist && z.v.frist));
   const los = async () => {
@@ -66,6 +74,7 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
       <h2>✦ Mit KI bearbeiten <small>({stuecke.length} {stuecke.length === 1 ? "Unterlage" : "Unterlagen"})</small></h2>
       {lauf && <Fortschritt name="KI ordnet ein" n={lauf.i} gesamt={lauf.n} text={`Teil ${lauf.i} von ${lauf.n}`} data-ki-mehrere-lauf=""/>}
       {lauf && <button type="button" className="button secondary klein" onClick={() => abbruch.current?.abort()} data-ki-mehrere-anhalten>Anhalten</button>}
+      {gesperrt > 0 && <p className="fine-print" data-ki-mehrere-gesundheit={gesperrt}>{gesundheitHinweis(gesperrt)} · <button type="button" className="text-link" onClick={() => { if (!window.confirm(mitsendenFrage(gesperrt))) return; setMitGesund(true); setHinweis(""); setZeilen(null); setRunde((r) => r + 1); }} data-ki-mehrere-gesundheit-frei>{mitsendenText(gesperrt)}</button></p>}
       {hinweis && <p className="form-error" role="alert" data-ki-mehrere-hinweis>{hinweis}</p>}
       {ohneText > 0 && stuecke.length > 0 && <p className="fine-print" data-ki-mehrere-ohne-text>{ohneText} ohne gelesenen Text – bleiben unverändert.</p>}
       {fehler.length > 0 && <ul className="form-error" data-ki-mehrere-fehler>{fehler.map((f) => <li key={f}>{f}</li>)}</ul>}

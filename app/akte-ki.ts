@@ -5,7 +5,9 @@ import type { StapelKi } from "../stapel-werkzeug/anschluss";
 import { claudeTor } from "../lib/claude-tor";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { eurVon, kostenAusAntwort } from "../lib/claudekern/kosten.ts";
-import { DIREKT_MAX_TOKENS, tagesgrenzeErreicht } from "./claude-direkt.ts";
+import { DIREKT_MAX_TOKENS, leckVorDemSenden, tagesgrenzeErreicht } from "./claude-direkt.ts";
+import { akteProfil } from "./akte-profil.ts";
+import { gesundheitAufteilen, gesundheitVerdecktLesen } from "../lib/gesundheit-ki.ts";
 import { stapelLernenLesen, stapelLernenSchreiben, stapelLernpaareLesen, stapelLernpaareSchreiben } from "./stapel-namen";
 
 /** Direkt mit Claude über den eigenen Schlüssel (claude-bote, Internetschalter gilt) – oder der Grund, warum nicht (dann Kopier-Weg).
@@ -18,6 +20,8 @@ export const claudeDirekt: StapelKi["direkt"] = async () => {
   const bote = claudeBote(st.schluessel); const { modell, grenzen } = einstellungenLesen();
   return { fragen: async (auftrag, signal) => {
     const halt = tagesgrenzeErreicht(tagLesen(), grenzen); if (halt) throw new Error(halt);
+    // Organizer-Text kommt mit eigener Maske herein – vor dem Senden gegen das Profil der Akte prüfen (2.28.123, HS4 3c)
+    const l = leckVorDemSenden(auftrag, akteProfil()); if (l.leck) throw new Error(l.grund);
     const a = await bote.sende({ model: modell, max_tokens: DIREKT_MAX_TOKENS, messages: [{ role: "user", content: auftrag }] } as never, signal) as { content?: Array<{ type: string; text?: string }>; model?: string; usage?: Parameters<typeof kostenAusAntwort>[0]["usage"] };
     try { tagBuchen(eurVon(kostenAusAntwort(a).usd)); } catch { /* Buchen ist Beiwerk – die Antwort zählt */ }
     return (a.content || []).filter((b) => b.type === "text").map((b) => b.text || "").join("\n");
@@ -34,6 +38,8 @@ export function akteKi(profil: MaskeProfil): StapelKi {
     arten: ["Rechnung", "Bescheid", "Vertrag", "Mahnung", "Kündigung", "Abrechnung", "Befund", "Versicherungsschein", "Kontoauszug", "Brief"],
     lernen: { lesen: stapelLernenLesen, schreiben: stapelLernenSchreiben },
     lernpaare: { lesen: stapelLernpaareLesen, schreiben: stapelLernpaareSchreiben },
+    // 2.28.123 (HS4): Gesundheit bleibt hier, solange „Gesundheit verdecken“ an ist (Bereich/Art, nicht Wörter)
+    gesundheit: (u) => gesundheitAufteilen([u], (x) => x, gesundheitVerdecktLesen()).zurueck.length > 0,
   };
 }
 

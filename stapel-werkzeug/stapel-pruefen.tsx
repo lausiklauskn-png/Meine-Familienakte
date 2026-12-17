@@ -322,15 +322,22 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     if (neu !== null) { void d.stapelKorrigieren(aktuelleDatei, analyse, b.seite, b.zeile, b.s, b.l, neu); setKorr((k2) => k2 + 1); }
     return true;
   };
-  const trennKiStart = async () => {
-    setHinweis("");
+  // HS4 17.12. (H4): auch „Text mit KI prüfen“ im Trenn-Schritt hat die Gesundheits-Schleuse (Text des Briefs; „mitsenden“ nur dieser Lauf)
+  const [trennGesperrt, setTrennGesperrt] = useState(0);
+  const trennKiStart = async (mitGesund = false) => {
+    setHinweis(""); setTrennGesperrt(0);
     if (!kiAn) { setHinweis(ein?.bearbeitenFehlt || "„Text mit KI prüfen“ ist hier nicht eingerichtet."); return; }
     const tor = kiAn.tor(); if (!tor) { setHinweis(kiAn.torFehlt || "Ohne Pseudonymisierung geht nichts an eine KI – die Maske fehlt."); return; }
     if (!analyse || !aktuell) return;
     const nr = [...trennGewaehlt].filter((t) => teile[t]).sort((a2, b2) => a2 - b2);
     if (!nr.length) { setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“)."); return; }
     const key = aktuell.key, teileJetzt = teile;
-    const ocrTeile: KiOcrTeil[] = nr.map((t) => ({ id: String(t), seiten: teileJetzt[t].map((x) => ({ zeilen: (analyse.seiten[x]?.zeilen || []).map((z) => ({ text: z.text })) })) }));
+    const briefText = (t: number) => teileJetzt[t].map((x) => (analyse.seiten[x]?.zeilen || []).map((z) => z.text).join("\n")).join("\n");
+    const gesundNr = mitGesund || (globalThis as { __trennGesundAlt?: boolean }).__trennGesundAlt ? [] : nr.filter((t) => kiAn.gesundheit?.({ text: briefText(t) }));
+    if (gesundNr.length) setTrennGesperrt(gesundNr.length);
+    const nrSenden = nr.filter((t) => !gesundNr.includes(t));
+    if (!nrSenden.length) { setHinweis(`${gesundNr.length} ${gesundNr.length === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet – sonst nichts gewählt.`); return; }
+    const ocrTeile: KiOcrTeil[] = nrSenden.map((t) => ({ id: String(t), seiten: teileJetzt[t].map((x) => ({ zeilen: (analyse.seiten[x]?.zeilen || []).map((z) => ({ text: z.text })) })) }));
     let zahl = 0;
     const dazu = (m: Map<string, KiBerichtigung[]>) => {
       const neu = [...m].flatMap(([t, l]) => l.map((b) => ({ ...b, seite: teileJetzt[Number(t)][b.seite] })));
@@ -545,8 +552,8 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     setArbeit("Texte für die KI werden geholt …");
     try {
       const offen = auswahl || items.filter((it) => karten[it.id] && !karten[it.id].stimmt);
-      const st: Array<{ id: string; name: string; text: string }> = [];
-      for (const it of offen) { const text = (await textVon(it.id).catch(() => "")).trim(); if (text) st.push({ id: it.id, name: karten[it.id].titel || it.name, text }); }
+      const st: Array<{ id: string; name: string; text: string; bereich?: string }> = [];
+      for (const it of offen) { const text = (await textVon(it.id).catch(() => "")).trim(); if (text) st.push({ id: it.id, name: karten[it.id].titel || it.name, text, bereich: karten[it.id].bereich }); }
       if (!st.length) { setFehler("Kein Brief mit gelesenem Text zum Einordnen."); return; }
       setKiStuecke(st);
     } finally { setArbeit(""); }
@@ -560,6 +567,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const [wahl, setWahl] = useState<Set<string>>(new Set());
   const [kiMenue, setKiMenue] = useState(false);
   const [kiLauf, setKiLauf] = useState<{ i: number; n: number } | null>(null);
+  const [kiGesperrt, setKiGesperrt] = useState(0);
   const [kopierAuftrag, setKopierAuftrag] = useState<{ titel: string; grund: string; auftraege: KopierSchritt[] } | null>(null);
   const [kiBer, setKiBer] = useState<Record<string, KiBerichtigung[]>>({});
   const kiVorher = useRef<Record<string, Karte>>({});
@@ -583,13 +591,21 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   // Paket 119 Punkt 7 (Klaus 14.12.: „muss für 100 Teile taugen“): in Stücken, EIN Balken „Teil 3 von 8“, Anhalten behält die fertigen,
   // „In einem Zug“ = Text prüfen + einordnen + benennen; ohne Schlüssel Kopier-Aufträge mit Zählung.
   const kiAbbruch = useRef<AbortController | null>(null);
-  const kiStart = async (weg: "alles" | "sortieren" | "ocr", nur?: string[]) => {
+  const kiLetzter = useRef<{ weg: "alles" | "sortieren" | "ocr"; nur?: string[] } | null>(null);
+  /** `mitGesund`: „Diese n jetzt mitsenden“ – gilt nur für diesen Lauf (Prüfung Runde 2, M5) */
+  const kiStart = async (weg: "alles" | "sortieren" | "ocr", nur?: string[], mitGesund = false) => {
+    kiLetzter.current = { weg, nur };
     setKiMenue(false); setHinweis("");
     const ki = kiAn;
     if (!ki) { setHinweis(ein?.bearbeitenFehlt || "„Mit KI bearbeiten“ ist hier nicht eingerichtet."); return; }
     const tor = ki.tor(); if (!tor) { setHinweis(ki.torFehlt || "Ohne Pseudonymisierung geht nichts an eine KI – die Maske fehlt."); return; }
-    const gew = items.filter((it) => (nur ? nur.includes(it.id) : wahl.has(it.id)) && karten[it.id]);
-    if (!gew.length) { setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“)."); return; }
+    const gewAlle = items.filter((it) => (nur ? nur.includes(it.id) : wahl.has(it.id)) && karten[it.id]);
+    if (!gewAlle.length) { setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“)."); return; }
+    // 2.28.123 (HS4): Gesundheitsunterlagen bleiben bei „Gesundheit verdecken“ hier (die App entscheidet nach Bereich/Art)
+    const gesund = mitGesund ? [] : gewAlle.filter((it) => ki.gesundheit?.({ bereich: karten[it.id]?.bereich, titel: karten[it.id]?.titel }));
+    const gew = gewAlle.filter((it) => !gesund.includes(it));
+    setKiGesperrt(gesund.length);
+    if (!gew.length) { setHinweis(`${gesund.length} ${gesund.length === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet – sonst nichts gewählt.`); return; }
     setArbeit("KI wird vorbereitet …");
     const ab = new AbortController(); kiAbbruch.current = ab;
     let sortZahl = 0, berZahl = 0;
@@ -605,8 +621,15 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       const weg0 = await ki.direkt(); const frager = "fragen" in weg0 ? weg0 : null; const grund = "grund" in weg0 ? weg0.grund : "";
       const fortschritt = (i: number, n: number) => setKiLauf({ i, n });
       if (!frager && weg === "sortieren" && ein?.ki) { setHinweis(`${grund} Darum über das Fenster der KI (Kopieren).`); await kiOeffnen(gew); return; }
-      const sortTeile: KiTeil[] = []; if (weg !== "ocr") for (const it of gew) { const text = (await textVon(it.id).catch(() => "")).trim(); if (text) sortTeile.push({ id: it.id, text }); }
-      const ocrTeile: KiOcrTeil[] = weg === "sortieren" ? [] : gew.flatMap((it) => { const h = herkunft.current[it.id]; return h?.analyse && h.seiten?.length ? [{ id: it.id, seiten: h.seiten.map((x) => ({ zeilen: (h.analyse!.seiten[x]?.zeilen || []).map((z) => ({ text: z.text })) })) }] : []; });
+      // enger Textriegel für Gesundheit (Diagnose, Therapie, arbeitsunfähig, ICD …) – erst mit dem gelesenen Text möglich
+      const gesundText = new Set<string>();
+      const sortTeile: KiTeil[] = []; for (const it of gew) {
+        const text = (await textVon(it.id).catch(() => "")).trim();
+        if (!mitGesund && text && ki.gesundheit?.({ bereich: karten[it.id]?.bereich, titel: karten[it.id]?.titel, text })) { gesundText.add(it.id); continue; }
+        if (text && weg !== "ocr") sortTeile.push({ id: it.id, text });
+      }
+      if (gesundText.size) setKiGesperrt(gesund.length + gesundText.size);
+      const ocrTeile: KiOcrTeil[] = weg === "sortieren" ? [] : gew.filter((it) => !gesundText.has(it.id)).flatMap((it) => { const h = herkunft.current[it.id]; return h?.analyse && h.seiten?.length ? [{ id: it.id, seiten: h.seiten.map((x) => ({ zeilen: (h.analyse!.seiten[x]?.zeilen || []).map((z) => ({ text: z.text })) })) }] : []; });
       if (!sortTeile.length && !ocrTeile.length) { setHinweis("Für die gewählten Briefe liegt kein gelesener Text vor."); return; }
       if (frager && weg === "alles") {
         setKiLauf({ i: 0, n: Math.ceil(new Set([...sortTeile, ...ocrTeile].map((t) => t.id)).size / KI_STUECK) });
@@ -797,8 +820,9 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         {analyse && (kiAn || ein?.bearbeitenFehlt) && (() => { const nT = teile.length, g = teile.filter((_, t) => trennGewaehlt.has(t)).length, alle = nT > 0 && g === nT, teil = g > 0 && !alle;
           return <div className="stapel-trenn-ki" data-stapel-trenn-ki>
             <label className="check-row stapel-wahl-alle"><input type="checkbox" checked={alle} aria-checked={teil ? "mixed" : alle} ref={(el) => { if (el) el.indeterminate = teil; }} onChange={() => setTrennWahl({ key: aktuell?.key || "", t: alle ? new Set() : new Set(teile.map((_, t) => t)) })} aria-label="Alle Briefe wählen" data-stapel-trenn-alle/><span>Alle{g > 0 ? ` (${g} gewählt)` : ""}</span></label>
-            <button type="button" className="button secondary klein" disabled={!!arbeit} onClick={() => void trennKiStart()} title="Pseudonymisiert an die KI – Vorschläge kommen als markierte Wörter zurück, nichts ohne deine Bestätigung; Übernommenes lernt die Texterkennung" data-stapel-trenn-ki-start>✦ Text mit KI prüfen ({g})</button>
+            <button type="button" className="button secondary klein" disabled={!!arbeit} onClick={() => void trennKiStart(false)} title="Pseudonymisiert an die KI – Vorschläge kommen als markierte Wörter zurück, nichts ohne deine Bestätigung; Übernommenes lernt die Texterkennung" data-stapel-trenn-ki-start>✦ Text mit KI prüfen ({g})</button>
           </div>; })()}
+        {trennGesperrt > 0 && schritt === 1 && <p className="stapel-unterzeile" data-stapel-trenn-gesundheit={trennGesperrt}>{trennGesperrt} {trennGesperrt === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet · <button type="button" className="text-link" onClick={() => { const n = trennGesperrt; if (!window.confirm(`${n === 1 ? "Diese Gesundheitsunterlage" : `Diese ${n} Gesundheitsunterlagen`} jetzt mitsenden?\n\nSie gehen pseudonymisiert an die KI – nur bei diesem Lauf. Dauerhaft ändern lässt es sich in der App.`)) return; void trennKiStart(true); }} data-stapel-trenn-gesundheit-frei>{`Diese ${trennGesperrt} jetzt mitsenden`}</button></p>}
         {kiLauf && schritt === 1 && <div className="stapel-ki-lauf" role="progressbar" aria-valuenow={kiLauf.i} aria-valuemin={0} aria-valuemax={kiLauf.n} aria-label="KI" data-stapel-ki-lauf={`${kiLauf.i}/${kiLauf.n}`}><span>KI: Teil {kiLauf.i} von {kiLauf.n}</span><progress value={kiLauf.i} max={kiLauf.n}/><button type="button" className="text-link" onClick={() => kiAbbruch.current?.abort()} data-stapel-ki-anhalten>Anhalten</button></div>}
         {analyse && <div className="zf-flaeche" data-zf-offen={zfOffen ? "" : undefined}><PdfLeser seiten={leserSeitenKi} zeichne={zeichne} onWort={onWort} onAlleRichtig={onAlleRichtig} onAlleKi={trennKiAlle} drehung={drehung} onDrehen={(i, g) => setDrehung((alt) => ({ ...alt, [i]: g }))} onSeite={beiSeite} steuerung={leser}
           sprungmarken={teile.map((t, j) => ({ text: `Brief ${j + 1}${briefKopf(j) ? ` · ${briefKopf(j)}` : ""}`, seite: t[0] }))}
@@ -891,6 +915,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
             return <>{offen > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => { const it = items.find((x) => x.id === id); return [id, it && bereit3(it) ? { ...c, stimmt: true } : c]; })))} data-stapel-alle-stimmen>Alle bestätigen ({offen})</button>}
               {fest > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => [id, { ...c, stimmt: false }])))} data-stapel-alle-zuruecknehmen>Alle zurücknehmen ({fest})</button>}</>; })()}</div>
         {kiLauf && <div className="stapel-ki-lauf" role="progressbar" aria-valuenow={kiLauf.i} aria-valuemin={0} aria-valuemax={kiLauf.n} aria-label="KI" data-stapel-ki-lauf={`${kiLauf.i}/${kiLauf.n}`}><span>KI: Teil {kiLauf.i} von {kiLauf.n}</span><progress value={kiLauf.i} max={kiLauf.n}/><button type="button" className="text-link" onClick={() => kiAbbruch.current?.abort()} data-stapel-ki-anhalten>Anhalten</button></div>}
+        {kiGesperrt > 0 && <p className="stapel-unterzeile" data-stapel-ki-gesundheit={kiGesperrt}>{kiGesperrt} {kiGesperrt === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet{kiLetzter.current && <> · <button type="button" className="text-link" onClick={() => { const l = kiLetzter.current; const n = kiGesperrt; if (!l || !window.confirm(`${n === 1 ? "Diese Gesundheitsunterlage" : `Diese ${n} Gesundheitsunterlagen`} jetzt mitsenden?\n\nSie gehen pseudonymisiert an die KI – nur bei diesem Lauf. Dauerhaft ändern lässt es sich in der App.`)) return; setKiGesperrt(0); void kiStart(l.weg, l.nur, true); }} data-stapel-ki-gesundheit-frei>{`Diese ${kiGesperrt} jetzt mitsenden`}</button></>}</p>}
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         <div className="stapel-karten">{items.map((it, nr) => {
           if (nurUnsicher && !unsicher(it)) return null;

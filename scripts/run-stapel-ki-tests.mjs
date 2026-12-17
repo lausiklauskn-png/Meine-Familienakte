@@ -156,4 +156,109 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   assert.ok(!gz.includes(ki.AUSSCHLUSS_SATZ) && !/Kündigung|Beta Spedition/.test(gz), gz.slice(0, 600));
   gruen("Ausschlussverfahren: Satz und verdeckte Übersicht aller 13 Unterlagen vor jedem Stück, Nummern T1–T13 über die Stücke, Antwort „nr 13“ → Mai = Alfa; Gegenprobe alter Stand: Stück 2 ohne Kündigung/Vertrag");
 }
+{ // HS4 17.12. (HOCH in #415): die Übersicht ließ Namen lesbar hinaus – zwei Zeilen einzeln verdeckt, ohne Zusammenhang. Jetzt: Unterlage
+  // einmal ganz verdecken, Zeile aus DIESEM Text, Wächter wie beim Auftrag. Erfundene Namen, kein Profil (nur „Mara Testfeld“).
+  const faelle = [
+    ["Herrn\nTjark Wolkenstein\nMühlenweg 4\n24103 Kiel", ["Tjark", "Wolkenstein", "Mühlenweg"]],
+    ["Name, Vorname\nBrinkholm, Enno\nGeburtsdatum 03.04.1971", ["Brinkholm", "Enno", "1971"]],
+    ["Kontoinhaber Hiltrud Sandmoor\nIBAN DE89 3704 0044 0532 0130 00", ["Hiltrud", "Sandmoor", "DE89"]],
+    ["LOHNSTEUERKARTE 1988\nDISTELKAMP JOOST\nSteuerklasse III", ["DISTELKAMP", "JOOST"]],
+    ["An: Wiebke Rabenhorst\nBetreff: Mahnung", ["Wiebke", "Rabenhorst"]],
+    ["Frau\nGesa Brinkmeier\nLindenweg 12", ["Gesa", "Brinkmeier", "Lindenweg"]],
+    ["Antragsteller\nOle Kiefernhain\nAntrag auf Wohngeld", ["Ole", "Kiefernhain"]],
+    ["Versicherungsnehmer: Jonte Möwenfeld\nVertrag 4711-22", ["Jonte", "Möwenfeld"]],
+  ];
+  const teile = [...faelle.map(([text], i) => ({ id: `f${i}`, text })),
+    { id: "ok", text: "Stadtwerke Beispielstadt GmbH\nJahresabrechnung 2025" }, { id: "kopf", text: "LETZTE MAHNUNG\nBITTE BEACHTEN\nZahlung bis 30.12.2026" }];
+  const ueb = (a) => a.auftrag.split("\n").filter((z) => /^T\d+: /.test(z));
+  const neu = ueb(ki.sortierAuftrag(tor, [teile[8]], ["Sonstiges"], [], { alle: teile }));
+  const offen = (zeilen) => faelle.flatMap(([, w], i) => w.filter((x) => (zeilen[i] || "").includes(x)).map((x) => `T${i + 1} ${x}`));
+  assert.equal(neu.length, 10, neu.join("\n"));
+  assert.deepEqual(offen(neu), [], neu.join("\n"));
+  assert.ok(neu[8].includes("Stadtwerke Beispielstadt GmbH · Jahresabrechnung 2025") && neu[9].includes("LETZTE MAHNUNG · BITTE BEACHTEN"), neu.slice(8).join(" | "));
+  // auch der Text der Unterlage selbst (als Stück)
+  const stueckOffen = faelle.flatMap(([text, w], i) => { const v = tor.verdecken(text, {}); return w.filter((x) => v.text.includes(x)).map((x) => `F${i + 1} ${x}`); });
+  assert.deepEqual(stueckOffen, []);
+  // Wächter: was die Maske in der Zeile noch findet, geht nicht hinaus
+  const halb = { ...tor, verdecken: (t, m) => t.includes("Antrag auf") ? { text: t, map: m, leck: null } : tor.verdecken(t, m) }; // erster Durchgang übersieht den Namen, der Wächter findet ihn
+  const w = ueb(ki.sortierAuftrag(halb, [teile[8]], ["Sonstiges"], [], { alle: teile }));
+  assert.equal(w[6], "T7: (ohne Angaben)", w[6]);
+  globalThis.__uebersichtAlt = true;
+  const alt = ueb(ki.sortierAuftrag(tor, [teile[8]], ["Sonstiges"], [], { alle: teile }));
+  delete globalThis.__uebersichtAlt;
+  const altOffen = new Set(offen(alt).map((x) => x.split(" ")[0]));
+  assert.ok(altOffen.size >= 4, `Gegenprobe: nur ${[...altOffen].join(",")} lesbar\n${alt.join("\n")}`);
+  gruen(`Übersicht: 8 Fälle („Herrn“ ⏎ Name, „Name, Vorname“, Kontoinhaber, GROSS unter Formularkopf, „An:“, „Frau“ ⏎ Name, Antragsteller, Versicherungsnehmer) ohne lesbaren Namen, Kopf/Firma lesbar, Wächter greift; Gegenprobe Stand #415: ${altOffen.size} von 8 Zeilen mit Namen`);
+}
+{ // HS4/Klaus 17.12.: dieselbe Kundennummer/Versicherungsnummer/Vertragsnummer in Unterlagen verschiedener Stücke → derselbe Platzhalter,
+  // auch in der Übersicht; Rückweg: Platzhalter in der Antwort → echte Nummer. Erfunden: 14 Unterlagen, Stücke zu 12 → T1 und T14 in verschiedenen Stücken.
+  const nummern = ["Kundennummer 88213345", "Versicherungsnummer VS-4471-2290", "Vertragsnummer 55-102-9981"];
+  const teile = Array.from({ length: 14 }, (_, i) => ({ id: `n${i}`, text: i === 0 || i === 13
+    ? `Wolkenpost Versicherung AG\n${i ? "Schadenmeldung" : "Versicherungsschein"}\n${nummern.join("\n")}`
+    : `Stadtwerke Beispielstadt GmbH\nAbschlag ${i}\nKundennummer ${70000000 + i}` }));
+  const platz = (auftrag, teil) => { const blk = auftrag.split(/^### /m).find((b) => b.startsWith(`${teil}\n`)) || ""; return nummern.map((x) => blk.match(new RegExp(`${x.split(" ")[0]}:? (⟦[A-Z]+-\\d+⟧)`))?.[1] || "lesbar"); };
+  const lauf = async () => { const r = await ki.kiSortieren(tor, null, teile, ["Versicherungen", "Sonstiges"], []); return "kopieren" in r ? r.kopieren : []; };
+  const k = await lauf();
+  assert.equal(k.length, 2);
+  const p1 = platz(k[0].auftrag, "T1"), p14 = platz(k[1].auftrag, "T14");
+  assert.ok(p1.every((x) => x !== "lesbar"), `T1: ${p1}`);
+  assert.deepEqual(p14, p1, `Stück 1: ${p1} · Stück 2: ${p14}`);
+  // Rückweg: die KI nennt im zweiten Stück die Nummer als Platzhalter → auf dem Gerät die echte
+  const m = k[1].lesen(JSON.stringify([{ nr: 14, absender: "Wolkenpost Versicherung AG", art: "Schadenmeldung", datum: null, bereich: "Versicherungen", frist: "2027-01-15", fristWas: `Rückmeldung zu ${p1[1]}` }]));
+  assert.equal(m.get("n13")?.frist?.was, "Rückmeldung zu VS-4471-2290", JSON.stringify(m.get("n13")));
+  // In einem Zug (kiAlles) dieselbe Zuordnung über die Stücke
+  const auftraege = []; const frager = { fragen: async (a) => { auftraege.push(a); return "[]"; } };
+  await ki.kiAlles(tor, frager, teile, [], ["Versicherungen", "Sonstiges"], []);
+  const sort = auftraege.filter((a) => a.startsWith("Ordne jeden Brief ein"));
+  assert.deepEqual(platz(sort[1], "T14"), platz(sort[0], "T1"), "In einem Zug: Stücke mit verschiedener Zuordnung");
+  globalThis.__zuordnungJeStueck = true;
+  const g = await lauf();
+  delete globalThis.__zuordnungJeStueck;
+  const g1 = platz(g[0].auftrag, "T1"), g14 = platz(g[1].auftrag, "T14");
+  assert.notDeepEqual(g14, g1, "Gegenprobe gleich");
+  gruen(`Nummern über die Stücke: T1 und T14 (verschiedene Stücke) tragen dieselben Platzhalter ${p1.join(" ")}, auch „In einem Zug“; Rückweg Platzhalter → VS-4471-2290; Gegenprobe Zuordnung je Stück: ${g1.join(" ")} ≠ ${g14.join(" ")}`);
+}
+{ // Runde 3 der Prüfung (M5): die Übersicht EINMAL je Lauf rechnen – 200 Unterlagen in Stücken zu 12 (17 Aufträge)
+  const teile = Array.from({ length: 200 }, (_, i) => ({ id: `u${i}`, text: `Stadtwerke Beispielstadt GmbH\nAbschlag ${i + 1}\nKundennummer ${80000000 + i}\n${"Verbrauch und Zählerstand. ".repeat(20)}` }));
+  const zaehle = () => { let n = 0; return { t: { ...tor, verdecken: (x, m) => { n++; return tor.verdecken(x, m); } }, n: () => n }; };
+  const lauf = async () => { const z = zaehle(); const t0 = Date.now(); const r = await ki.kiSortieren(z.t, null, teile, ["Energie", "Sonstiges"], []); return { n: z.n(), ms: Date.now() - t0, k: "kopieren" in r ? r.kopieren : [] }; };
+  const neu = await lauf();
+  assert.equal(neu.k.length, 17);
+  assert.ok(neu.k.every((x) => (x.auftrag.match(/^T\d+: /gm) || []).length === 200), "Übersicht in jedem Auftrag vollständig");
+  assert.equal(neu.k[0].auftrag.split(/^Übersicht/m)[1].split("### ")[0], neu.k[16].auftrag.split(/^Übersicht/m)[1].split("### ")[0], "Übersicht in jedem Auftrag gleich");
+  globalThis.__uebersichtJeStueck = true; const alt = await lauf(); delete globalThis.__uebersichtJeStueck;
+  assert.ok(neu.n <= 1000 && alt.n >= 5 * neu.n, `neu ${neu.n} / alt ${alt.n} Maskierungen`);
+  gruen(`Übersicht einmal je Lauf: 200 Unterlagen, 17 Aufträge, ${neu.n} Maskierungen in ${neu.ms} ms (jeder Auftrag mit derselben vollen Übersicht); Gegenprobe Stand 65279e1: ${alt.n} Maskierungen in ${alt.ms} ms`);
+}
+{ // HS4 17.12. (H4): „Texterkennung prüfen“ und „In einem Zug“ verdeckten Zeile für Zeile – ohne Zusammenhang gingen harte Angaben
+  // lesbar hinaus. Jetzt die Seite als Ganzes. Die 8 Formulare der Prüf-Sitzung (erfunden), ohne und mit Profil.
+  const { FORMULARE } = await import("../tests/daten/pruef-formulare.mjs");
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const steht = (t, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?![\\p{L}\\p{N}])`, "u").test(t);
+  const pruefWeg = () => { const offen = []; for (const f of FORMULARE) for (const pr of [[], f.profil]) {
+    const t2 = claudeTor(p, { personen: pr, stellen: [] });
+    const seiten = [{ zeilen: f.text.split("\n").map((text) => ({ text })) }];
+    const a = ki.ocrAuftrag(t2, seiten);
+    if (a.leck) continue; // zurückgehalten ist dicht
+    for (const w of f.hart) if (steht(a.auftrag, w)) offen.push(`${f.name}: ${w}`);
+  } return offen; };
+  const neu = pruefWeg();
+  assert.deepEqual(neu, [], neu.join(" · "));
+  globalThis.__ocrZeilenAlt = true; const alt = pruefWeg(); delete globalThis.__ocrZeilenAlt;
+  assert.ok(alt.length >= 10, `Gegenprobe nur ${alt.length}`);
+  gruen(`Texterkennung prüfen: 8 Formulare ohne/mit Profil, 0 harte Angaben lesbar (Seite als Ganzes verdeckt); Gegenprobe Zeile für Zeile: ${alt.length} lesbar`);
+}
+{ // Runde 7 (F4): leckt ein Stück erst durch die gemeinsame Zuordnung, geht nie ein leerer Auftrag hinaus; nur die betroffene Unterlage
+  // bleibt zurück, die Meldung nennt keinen Namen. Gestellte Maske: „GEHEIM“ leckt erst, wenn schon etwas in der Zuordnung steht.
+  const stub = { ...tor, verdecken: (t, m) => { const v = tor.verdecken(t, m); return /GEHEIM/.test(t) && Object.keys(v.map).length > 1 ? { ...v, leck: "Geheimname" } : v; } };
+  const teile = [{ id: "a", text: "Stadtwerke Beispielstadt GmbH\nAbschlag für Mara Testfeld" }, { id: "b", text: "Wolkenpost AG\nBrief GEHEIM an Herrn Ole Brink" }, { id: "c", text: "Hausverwaltung Nord GmbH\nNebenkosten 2025" }];
+  const lauf = async () => { const r = await ki.kiSortieren(stub, null, teile, ["Sonstiges"], []); return "kopieren" in r ? r : { kopieren: [], fehler: [r.leck] }; };
+  const neu = await lauf();
+  assert.ok(neu.kopieren.length === 1 && neu.kopieren[0].auftrag.trim() && !/GEHEIM/.test(neu.kopieren[0].auftrag) && /### T1/.test(neu.kopieren[0].auftrag) && /### T3/.test(neu.kopieren[0].auftrag), JSON.stringify(neu.kopieren.map((k) => k.auftrag.slice(-120))));
+  assert.deepEqual(neu.fehler, [ki.NICHT_GESENDET(2)]);
+  assert.ok(!neu.fehler.join(" ").includes("Geheimname"));
+  globalThis.__leerAuftragAlt = true; const alt = await lauf(); delete globalThis.__leerAuftragAlt;
+  assert.ok(alt.kopieren.some((k) => !k.auftrag.trim()) || alt.fehler.some((f) => /Geheimname/.test(f)), JSON.stringify(alt.fehler));
+  gruen(`Kein leerer Auftrag: Unterlage 2 leckt erst mit der gemeinsamen Zuordnung → nur sie bleibt zurück („${ki.NICHT_GESENDET(2)}“), T1 und T3 gehen; Gegenprobe Stand 0efcab7: leerer Auftrag bzw. Name in der Meldung`);
+}
 console.log(`\nMit KI bearbeiten: ${n} grün`);

@@ -80,6 +80,9 @@ export type StapelKi = {
   lernen?: { lesen: () => LernZaehler; schreiben: (z: LernZaehler) => void };
   /** Lernpaare (falsch gelesen → richtig) aus übernommenen Berichtigungen, nur auf dem Gerät; die Texterkennung wendet sie an */
   lernpaare?: { lesen: () => Lernpaar[]; schreiben: (l: Lernpaar[]) => void };
+  /** 2.28.123 (HS4): true = diese Unterlage bleibt hier (Gesundheit und „Gesundheit verdecken“ ist an) – entscheidet nach Bereich/Art
+   *  und einem engen Textriegel, nicht nach beliebigen Wörtern. Ohne = alles darf hinaus. „Mitsenden“ gilt nur für einen Lauf (Werkzeug). */
+  gesundheit?: (u: { bereich?: string; titel?: string; text?: string }) => boolean;
 };
 
 /** Schritt Einordnen (nur Modus „akte“). */
@@ -93,7 +96,7 @@ export type StapelEinordnen = {
   /** „Nur lesbare Kopien“: diese Teile nicht ablegen – bei der App als erledigt vermerken */
   nurKopieErledigt?: (ids: string[]) => Promise<void>;
   /** „Mit KI einordnen“: Fenster der App; ohne = kein Knopf */
-  ki?: (p: { stuecke: Array<{ id: string; name: string; text: string }>; onEinordnen: (m: Map<string, KiEinordnung>) => void; onClose: () => void }) => ReactNode;
+  ki?: (p: { stuecke: Array<{ id: string; name: string; text: string; bereich?: string }>; onEinordnen: (m: Map<string, KiEinordnung>) => void; onClose: () => void }) => ReactNode;
   kopie?: StapelKopie;
   /** „Mit KI bearbeiten“; ohne = der Knopf sagt, was fehlt */
   bearbeiten?: StapelKi;

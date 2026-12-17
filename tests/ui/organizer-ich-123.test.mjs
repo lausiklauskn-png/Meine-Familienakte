@@ -12,9 +12,10 @@ async function organizer(page) {
   await page.frameLocator("[data-organizer-rahmen]").locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
   return page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url()));
 }
-async function akte({ besitzer, alt, gesAlt }) {
+async function akte({ besitzer, alt, leckAlt, gesAlt }) {
   const ctx = await browser.newContext(DESKTOP);
   if (alt) await ctx.addInitScript(() => { window.__ichAlt = true; });
+  if (leckAlt) await ctx.addInitScript(() => { window.__leckPruefenAlt = true; });
   if (gesAlt) await ctx.addInitScript(() => { window.__gesundheitZurKiAlt = true; });
   const page = await ctx.newPage(); page.setDefaultTimeout(30000);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
@@ -41,6 +42,10 @@ try {
       bruder: window.DO_RAHMEN.ichImText("Herrn Jonas Beispiel-Muster\nAm Hafen 3\n24937 Flensburg") }));
     return soll(r.eigen.name && r.eigen.anschrift && !r.bruder.name && !r.bruder.anschrift, r) && JSON.stringify(r);
   });
+  await step("DO_RAHMEN.leckPruefen (HS4 3c): Name/Straße der Akte im Text → leck, Grund ohne Namen; verdeckter Text → kein Leck", async () => {
+    const r = await fr.evaluate(async () => ({ roh: await window.DO_RAHMEN.leckPruefen("Lohnabrechnung für LENA BEISPIEL-MUSTER, Lindenstraße 12"), verdeckt: await window.DO_RAHMEN.leckPruefen("Lohnabrechnung für ⟦NAME-1⟧, ⟦ADRESSE-1⟧") }));
+    return soll(r.roh.leck === true && !/Lena|Beispiel|Muster|Linden/i.test(r.roh.grund) && r.roh.grund.length > 10 && r.verdeckt.leck === false, r) && `${r.roh.grund.slice(0, 60)}… · verdeckt: kein Leck`;
+  });
   await step("DO_RAHMEN.gesundheitZurKi liest die Wahl „Gesundheit verdeckt / frei“ der Akte (ab Werk verdeckt)", async () => {
     const vorher = await fr.evaluate(() => window.DO_RAHMEN?.gesundheitZurKi?.());
     await page.evaluate(() => localStorage.setItem("familienakte-ki-gesundheit-v1", "frei"));
@@ -60,10 +65,11 @@ try {
     const g = await akte({ besitzer: true, alt: true });
     const da = await g.fr.evaluate(() => typeof window.DO_RAHMEN?.ich);
     await g.ctx.close();
-    const h = await akte({ besitzer: false, gesAlt: true });
+    const h = await akte({ besitzer: false, leckAlt: true, gesAlt: true });
+    const leck = await h.fr.evaluate(() => typeof window.DO_RAHMEN?.leckPruefen);
     const ges = await h.fr.evaluate(() => typeof window.DO_RAHMEN?.gesundheitZurKi);
     await h.ctx.close();
-    return soll(da === "undefined" && ges === "undefined", { da, ges }) && `ich: ${da}, gesundheitZurKi: ${ges}`;
+    return soll(da === "undefined" && leck === "undefined" && ges === "undefined", { da, leck, ges }) && `ich: ${da}, leckPruefen: ${leck}, gesundheitZurKi: ${ges}`;
   });
 } catch (e) { fail("Ablauf", String(e?.message || e)); }
 finally { await browser.close(); await app.stop(); }

@@ -41,11 +41,22 @@ export function oeffnenAdresse(ziel: KiZiel, text: string, sitzung?: string): { 
 }
 
 // Was Modul 25 nicht kennt, aber in einer Familienakte steht: Anschriften, Kennzeichen, Versicherten- und Vertragsnummern.
+/** PLZ + Ort (HS4 A2, 17.12.2026): höchstens drei großgeschriebene Wörter (klein nur am/an der/bei/im/ob der im Ortsnamen), nur in
+ *  einer Zeile; kein Ort nach Euro/kWh/Stück …, nicht hinter Nummer/Betrag/Zählerstand/Menge/Artikel; danach Zeilenende, Satzzeichen,
+ *  ein Bindewort, eine Zahl oder ein großes Wort – nicht „40210 Senf mittelscharf“. Über den Zeilenumbruch nur im Anschriftblock (lib/maske.ts). */
+const ORT_RE = /(?<!(?:[Nn]ummer|[Nn]r\.?|Betrag|[Ss]tand|Menge|Artikel|Summe|brutto|netto|alt|neu)[ \t:]*)(?<![\d.,/])\b\d{5}[ \t]+(?!(?:Euro|EUR|Stück|Stk|Liter|kWh|Gramm|Meter|Prozent|Tage|Monate|Jahre)(?![\p{L}]))[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ \t](?:(?:am|an der|bei|im|ob der)[ \t])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}(?=[ \t]*(?:$|[\n,.;:)/])|[ \t]+(?:und|oder|sowie|bei|im|am|in|an|den|vom|von|ist|liegt|wohnt|statt|Tel)(?![\p{L}])|[ \t]+\d|[ \t]+\p{Lu})/gmu;
+/** N4 (Runde 4, HS4): nach dem Ort ist alles erlaubt außer einem kleinen Wort, das kein Bindewort ist („24103 Kiel - Tel.“, „· “, „|“, „(“);
+ *  Zahl + Einheit/Zählwort (Kilometer, Punkte, Exemplare, Einwohner, Quadratmeter, Stück, Euro, kWh …) ist nie ein Ort. */
+const ORT_RE_N4 = /(?<!(?:[Nn]ummer|[Nn]r\.?|Betrag|[Ss]tand|Menge|Artikel|Summe|brutto|netto|alt|neu)[ \t:]*)(?<![\d.,/])\b\d{5}[ \t]+(?!(?:Euro|EUR|Stück|Stk|Liter|kWh|Gramm|Meter|Kilometer|Quadratmeter|Punkte|Exemplare|Einwohner|Mitglieder|Personen|Prozent|Tage|Monate|Jahre|Seiten|Zeichen)(?![\p{L}]))[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ \t](?:(?:am|an der|bei|im|ob der)[ \t])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}(?![\p{L}])(?![ \t]+(?!(?:und|oder|sowie|bei|im|am|in|an|den|vom|von|ist|liegt|wohnt|statt|nach|zum|zur)(?![\p{L}]))\p{Ll})/gmu;
+/** Runde 6 (HS4 H2): zwei Leerzeichen/Tab beenden den Ort; „a. d.“, „v. d.“, „i.“, „a.“, „b.“ gehören zum Ortsnamen („06999 Bernstadt a. d. Saale“);
+ *  danach darf auch ein kleines Kürzel mit Punkt oder eine Mail-Adresse folgen („tel. 0461 …“, „z. Hd.“, „info@…“). */
+const ORT_RE_R6 = /(?<!(?:[Nn]ummer|[Nn]r\.?|Betrag|[Ss]tand|Menge|Artikel|Summe|brutto|netto|alt|neu)[ \t:]*)(?<![\d.,/])\b\d{5}[ \t]+(?!(?:Euro|EUR|Stück|Stk|Liter|kWh|Gramm|Meter|Kilometer|Quadratmeter|Punkte|Exemplare|Einwohner|Mitglieder|Personen|Prozent|Tage|Monate|Jahre|Seiten|Zeichen)(?![\p{L}]))[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ ](?:(?:am|an der|bei|im|ob der|a\.[ ]?d\.|v\.[ ]?d\.|i\.|a\.|b\.)[ ])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}(?![\p{L}])(?![ ](?!(?:und|oder|sowie|bei|im|am|in|an|den|vom|von|ist|liegt|wohnt|statt|nach|zum|zur)(?![\p{L}]))\p{Ll}\p{L}*(?![.@\p{L}]))/gmu;
 export const FAMILIEN_MUSTER: Array<{ type: string; regex: RegExp }> = [
   // Straße mit Hausnummer. Jedes Wort davor groß („Alte Gasse 3“) – sonst nahm das Muster den Satzanfang mit („Er wohnt Lindenweg 12“),
   // und der Buchstabe hinter der Nummer nur, wenn kein Wort folgt – sonst fehlte danach das Leerzeichen („⟦ADRESSE-1⟧in Kiel“, 01.12.2026).
   { type: "ADRESSE", regex: /(?<![A-Za-zÄÖÜäöüß])[A-ZÄÖÜ][a-zäöüß.-]+(?:[ -][A-ZÄÖÜ][a-zäöüß.-]+)*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s+\d+(?:\s?[a-z](?![a-zäöüß]))?(?![\d])/g },
-  { type: "ORT", regex: /\b\d{5}\s+[A-ZÄÖÜ][a-zäöüß]+(?:[ -][A-ZÄÖÜ]?[a-zäöüß]+)*/g },
+  // PLZ + Ort nur innerhalb einer Zeile (DO 17.12.2026: „…/12345⏎Mitgliedsnummer“ fraß die Folgezeile). Gegenprobe `__ortZeileAlt`.
+  { type: "ORT", get regex() { return (globalThis as { __ortZeileAlt?: boolean }).__ortZeileAlt ? /\b\d{5}\s+[A-ZÄÖÜ][a-zäöüß]+(?:[ -][A-ZÄÖÜ]?[a-zäöüß]+)*/g : (globalThis as { __maske6Aus?: boolean }).__maske6Aus ? ORT_RE : (globalThis as { __maske8Aus?: boolean }).__maske8Aus ? ORT_RE_N4 : ORT_RE_R6; } },
   { type: "TELEFON", regex: /(?<![\d.])(?:\+\d{2}\s?|0)\d{2,4}(?:[ /-]\d{2,}){1,3}(?![\d.])/g },
   { type: "KENNZEICHEN", regex: /\b[A-ZÄÖÜ]{1,3}-[A-Z]{1,2}\s?\d{1,4}[EH]?\b/g },
   { type: "NUMMER", regex: /\b(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9][A-Z0-9-]{7,}\b/g },

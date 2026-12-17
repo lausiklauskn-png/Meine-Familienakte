@@ -255,6 +255,7 @@ import { BspEcke, BspProvider } from "./bsp-ecke";
 import { ablageTitel } from "../lib/organizer-uebernahme";
 import { stammSetzen } from "./stammdaten";
 import { ichPersonenMerken } from "./ich-person";
+import { akteProfilMerken, profilWennGeladen } from "./akte-profil";
 import { titelUmbenennen, type TitelAenderung, type UmbenennenErgebnis } from "./umbenennen";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar";
 import { AKTE_NEU_OEFFNEN, AKTE_NEU_VERSUCHEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler, speicherMeldungAus } from "../lib/speicher-fehler";
@@ -930,7 +931,10 @@ function HealthPortalContent() {
     catch (error) { console.error("Umzug der Erinnerungen", error); }
   };
   const [aktenBereicheStand, setAktenBereicheStand] = useState<AktenBereiche | null>(null);
+  // Runde 3 der Prüfung (M2): erst wenn die Daten der Akte geladen sind, gilt ihr Profil – vorher „nicht geprüft“, nichts senden.
+  const [akteGeladen, setAkteGeladen] = useState(false);
   const applyLocalData = (data: Awaited<ReturnType<typeof readLocalVaultData>>) => {
+    setAkteGeladen(true);
     setLetzteSicherung(data.letzteVollsicherung ?? null);
     setAktenBereicheStand(data.aktenBereiche);
     setLocalDocuments(data.documents); setFamilyRecords(data.records); setFamilyRelations(data.relations); setMemoryDrafts(data.memoryDrafts); setLinkDecisions(data.linkDecisions); setInventoryItems(data.inventoryItems); setVaultAuditLog(data.auditLog);
@@ -947,7 +951,7 @@ function HealthPortalContent() {
     });
   }, [vaultHandle, aktenBereicheStand]);
   const refreshLocal = async (handle = vaultHandle, kind: "onedrive" | "local" = oneDriveHandle ? "onedrive" : "local") => {
-    if (!handle) { setAktenBereicheStand(null); setLocalDocuments([]); setFamilyRecords([]); setFamilyRelations([]); setMemoryDrafts([]); setLinkDecisions([]); setInventoryItems([]); setVaultAuditLog([]); return; }
+    if (!handle) { setAkteGeladen(false); setAktenBereicheStand(null); setLocalDocuments([]); setFamilyRecords([]); setFamilyRelations([]); setMemoryDrafts([]); setLinkDecisions([]); setInventoryItems([]); setVaultAuditLog([]); return; }
     const summary = await getVaultSummary(handle);
     if (kind === "onedrive") setOneDriveSummary(summary); else setLocalVaultSummary(summary);
     if (kind === "onedrive" || !oneDriveHandle) {
@@ -2050,6 +2054,7 @@ function HealthPortalContent() {
   };
   // Namen, die vor dem KI-Auftrag unkenntlich werden: Personen, Firmen, Objekte, Vertragsnummern und Empfänger der Akte.
   const maskeProfil = useMemo(() => profilAusAkte(familyRecords as unknown as Array<{ type?: string; data?: Record<string, unknown> }>), [familyRecords]);
+  useEffect(() => { akteProfilMerken(profilWennGeladen(akteGeladen, maskeProfil)); }, [maskeProfil, akteGeladen]);
   const kiNamen = useMemo(() => familyRecords.flatMap((r) => { const d = (r as unknown as { data?: Record<string, unknown> }).data || {}; return ["displayName", "name", "contractNumber", "recipient", "recipientEmail"].map((k) => d[k]).filter((v): v is string => typeof v === "string" && v.trim().length >= 3); }), [familyRecords]);
   // ✦ an einer Stelle mit Zielfeld (Klaus 28.11.): das zuletzt benutzte Textfeld der Seite nimmt das Ergebnis wieder auf.
   const letztesFeld = useRef<{ el: HTMLTextAreaElement | HTMLInputElement; zeit: number } | null>(null);
@@ -2601,7 +2606,7 @@ function HealthPortalContent() {
           fristAnlegen={async (docId, f) => { if (!vaultHandle) return; await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: f.was, dueAt: f.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: docId, relationType: "basiert auf" }] }); await refreshLocal(vaultHandle); }}
           onDokument={(docId) => { setStapelPruefenAuf(false); go("documents", docId); }} onFristen={() => { setStapelPruefenAuf(false); go("reminders"); }}
           onClose={() => { setStapelPruefenAuf(false); setStapelFortsetzen(null); }}/></Suspense>}{benennenIds && <Suspense fallback={null}><KiSortierenEingang
-          stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint }))}
+          stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint, bereich: localDocuments.find((d) => d.id === item.savedDocumentId)?.category || undefined }))}
           profil={maskeProfil} onVorschlaege={() => undefined} onClose={() => setBenennenIds(null)}
           onEinordnen={(m) => {
             const liste: BenennenVorschlag[] = [];

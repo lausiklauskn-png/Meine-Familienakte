@@ -11,6 +11,8 @@ import { eingangAuftrag, eingangPlanLesen, fragenLesbar, alsVorschlag, lehrfaell
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import { lehreAusText } from "../lib/sortier-vorschlag.ts";
 import { dateiTeilen } from "./teilen";
+import { gesundheitAufteilen, gesundheitHinweis, gesundheitVerdecktLesen, mitsendenFrage, mitsendenText } from "../lib/gesundheit-ki";
+
 
 const ZIELE = [
   { name: "Claude", url: "https://claude.ai/new" },
@@ -46,7 +48,10 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // Klaus 29.11.: was nach dem Verdecken noch durchscheint, steht mit Datei und Angabe da; ein Tipp verdeckt es auch und baut neu.
   const [extra, setExtra] = useState<string[]>([]);
-  const auftrag = useMemo<EingangAuftrag | null>(() => (p && stuecke.length ? eingangAuftrag(p, stuecke, profil, undefined, rueckfragen, extra) : null), [rueckfragen, extra]);
+  // 2.28.123 (HS4): Gesundheitsunterlagen bleiben bei „Gesundheit verdecken“ hier (Bereich/Art, nicht Wörter)
+  const [gesVerdeckt, setGesVerdeckt] = useState(gesundheitVerdecktLesen);
+  const ges = useMemo(() => gesundheitAufteilen(stuecke, (x) => ({ bereich: x.bereich, art: x.art, titel: x.name, text: x.text }), gesVerdeckt), [gesVerdeckt]);
+  const auftrag = useMemo<EingangAuftrag | null>(() => (p && ges.senden.length ? eingangAuftrag(p, ges.senden, profil, undefined, rueckfragen, extra) : null), [rueckfragen, extra, ges]);
   const [fragen, setFragen] = useState("");
   const [antwort, setAntwort] = useState("");
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
@@ -121,6 +126,7 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
       <div className="modal-head"><div><span className="badge neutral">{KI_HERKUNFT}</span><h2 id="ki-sort-titel">Mit großer KI sortieren</h2>
         <p>{auftrag ? `${Object.keys(auftrag.fassung).length} Eingänge pseudonymisiert${auftrag.zurueckgehalten ? ` · ${auftrag.zurueckgehalten} nicht an die KI gegangen (Liste unten)` : ""}. Namen, Anschriften und Nummern sind Platzhalter, Firmen und Stellen bleiben lesbar.${auftrag.rest ? ` Noch ${auftrag.rest} gewählte Eingänge gehen mit dem nächsten Auftrag.` : ""}` : "Pseudonymisieren nicht verfügbar – es geht nichts hinaus."}</p></div>
         <button className="icon-button" onClick={onClose} aria-label="Schließen"><X/></button></div>
+      {ges.zurueck.length > 0 && <p className="fine-print" data-ki-sort-gesundheit={ges.zurueck.length}>{gesundheitHinweis(ges.zurueck.length)} · <button type="button" className="text-link" onClick={() => { if (!window.confirm(mitsendenFrage(ges.zurueck.length))) return; setGesVerdeckt(false); setGelesen(new Set()); setZeilen([]); }} data-ki-sort-gesundheit-frei>{mitsendenText(ges.zurueck.length)}</button></p>}
       {auftrag && auftrag.zurueck.length > 0 && <div className="notice warning" data-ki-zurueck-liste>
         <strong>Nicht an die KI gegangen ({auftrag.zurueck.length})</strong> – darin stand nach dem Verdecken noch eine echte Angabe. Die Liste bleibt auf diesem Gerät.
         <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{auftrag.zurueck.map((z, i) => <li key={i}>{z.name} – „{z.wert}“</li>)}</ul>
