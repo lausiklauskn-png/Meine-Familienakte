@@ -16,6 +16,8 @@ import { arbeitDienst } from "./arbeit-dienst";
 import { leserWaehlen, leserWahl } from "./lesekern";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
 import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
+import { ichImTextRahmen, ichRahmen } from "./ich-person";
+
 
 /** Lernbericht (DO-Vertrag 14.12.): der Organizer schickt jeweils seinen GANZEN Stand ({ abschnitt: "organizer", schluessel, anzahl }),
  *  lernFremdZaehlen addiert – darum geht nur der Zuwachs seit der letzten Meldung weiter (Stand je Gerät gemerkt). Wurde im Organizer
@@ -56,6 +58,10 @@ export type FamilienakteRahmen = {
   /** 2.28.123 (Vorschlag DO #177): „Direkt mit Claude“ – derselbe Weg wie „Mit KI bearbeiten“ (eigener Schlüssel, Internetschalter gilt).
    *  Der Organizer gibt nur schon pseudonymisierten Auftragstext hinein; ohne Schlüssel kommt der Grund zurück (dann Kopier-Weg). */
   kiDirekt: () => Promise<{ fragen: (auftrag: string, signal?: AbortSignal) => Promise<string> } | { grund: string }>;
+  /** 2.28.123 (HS4/DO): Besitzer dieses Handys für „Person = du“ – nur Name und Namensteile; null ohne gewählten Besitzer. */
+  ich: () => { name: string; teile: string[] } | null;
+  /** Abgleich in der Akte: steht der volle Name bzw. die eigene Anschrift im Text? Die Anschrift selbst verlässt die Akte nie. */
+  ichImText: (text: string) => { name: boolean; anschrift: boolean };
 };
 /** Leistenmeldung: „Familienakte verarbeitet 4 von 97 · Datei 4 von 97 · Seite 12 von 40 · Name.pdf“ → Titel vor dem ersten „ · “, Rest als Text. */
 const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { titel: t, text: "" } : { titel: t.slice(0, i), text: t.slice(i + 3) }; };
@@ -71,6 +77,8 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
   lesart: { lesen: leserWahl, waehlen: leserWaehlen },
   stapelOrdner: { gemerkt: stapelOrdnerGemerkt, waehlen: stapelOrdnerWaehlen, wieder: stapelOrdnerWieder },
   kiDirekt: async () => (await import("./akte-ki")).claudeDirekt(),
+  ich: ichRahmen,
+  ichImText: ichImTextRahmen,
   ordnerWaehlen: async () => {
     try { const r = await ordnerHolen("Ordner für den Datei-Organizer wählen – alle Dateien darin (auch in Unterordnern)"); return { name: r.name, dateien: r.dateien }; }
     catch (e) { if (istAbbruch(e)) return null; throw e; }
