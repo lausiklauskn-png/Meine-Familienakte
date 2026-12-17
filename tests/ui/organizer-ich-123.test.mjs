@@ -1,0 +1,58 @@
+// 2.28.123 (HS4/DO): „Person = du“ – der Organizer im Rahmen bekommt den Besitzer dieses Handys (Name + Teile) und fragt die Akte,
+// ob der volle Name bzw. die eigene Anschrift in einem Text steht (ja/nein). Die Anschrift selbst kommt nie im Rahmen an.
+// Gegenproben: ohne gewählten Besitzer → null; fremde Anschrift → nein; alter Stand (__ichAlt) → kein DO_RAHMEN.ich.
+import { startApp, launchBrowser, DESKTOP, ready, step, summary, fail, soll } from "./_harness.mjs";
+import { vaultFixture } from "./_vault-fixture.mjs";
+
+const app = await startApp(); const browser = await launchBrowser();
+async function organizer(page) {
+  await page.locator("[data-ablegen-knopf]").click();
+  await page.locator('[data-ablegen="organizer"]').click();
+  await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 });
+  await page.frameLocator("[data-organizer-rahmen]").locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
+  return page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url()));
+}
+async function akte({ besitzer, alt }) {
+  const ctx = await browser.newContext(DESKTOP);
+  if (alt) await ctx.addInitScript(() => { window.__ichAlt = true; });
+  const page = await ctx.newPage(); page.setDefaultTimeout(30000);
+  await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+  await vaultFixture(page);
+  const id = await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault();
+    const p = await f.saveLocalStammRecord(h, { recordType: "person", angaben: { name: "Lena Beispiel-Muster", art: "", notiz: "" } });
+    await f.saveLocalStammRecord(h, { recordType: "person", angaben: { name: "Jonas Beispiel-Muster", art: "", notiz: "" } });
+    await f.updateLocalPersonContact(h, p.id, { street: "Lindenstraße 12", postalCode: "24103", city: "Kiel" });
+    return p.id; });
+  if (besitzer) await page.evaluate((id) => localStorage.setItem("familienakte-ich-v1", id), id);
+  await page.reload({ waitUntil: "networkidle" }); await ready(page);
+  return { ctx, page, fr: await organizer(page) };
+}
+try {
+  const { ctx, fr } = await akte({ besitzer: true });
+  await step("DO_RAHMEN.ich gibt Name und Namensteile des Handy-Besitzers – keine Anschrift, keine PLZ", async () => {
+    const r = await fr.evaluate(() => window.DO_RAHMEN?.ich?.());
+    const roh = JSON.stringify(r || {});
+    return soll(r?.name === "Lena Beispiel-Muster" && r.teile.join("|") === "Lena|Beispiel|Muster" && !/Linden|24103|Kiel/.test(roh), r) && roh;
+  });
+  await step("DO_RAHMEN.ichImText: eigener Name und eigene Anschrift im Brief → ja; Bruder mit gleichem Nachnamen und fremde Anschrift → nein", async () => {
+    const r = await fr.evaluate(() => ({
+      eigen: window.DO_RAHMEN.ichImText("Frau\nLena Beispiel-Muster\nLindenstr. 12\n24103 Kiel"),
+      bruder: window.DO_RAHMEN.ichImText("Herrn Jonas Beispiel-Muster\nAm Hafen 3\n24937 Flensburg") }));
+    return soll(r.eigen.name && r.eigen.anschrift && !r.bruder.name && !r.bruder.anschrift, r) && JSON.stringify(r);
+  });
+  await ctx.close();
+  await step("Gegenprobe: ohne gewählten Besitzer gibt ich() null und ichImText immer nein", async () => {
+    const g = await akte({ besitzer: false });
+    const r = await g.fr.evaluate(() => ({ ich: window.DO_RAHMEN.ich(), t: window.DO_RAHMEN.ichImText("Lena Beispiel-Muster, Lindenstraße 12, 24103 Kiel") }));
+    await g.ctx.close();
+    return soll(r.ich === null && !r.t.name && !r.t.anschrift, r) && JSON.stringify(r);
+  });
+  await step("Gegenprobe alter Stand (__ichAlt): kein DO_RAHMEN.ich", async () => {
+    const g = await akte({ besitzer: true, alt: true });
+    const da = await g.fr.evaluate(() => typeof window.DO_RAHMEN?.ich);
+    await g.ctx.close();
+    return soll(da === "undefined", da) && da;
+  });
+} catch (e) { fail("Ablauf", String(e?.message || e)); }
+finally { await browser.close(); await app.stop(); }
+process.exit(summary("Organizer: Person = du (2.28.123)"));

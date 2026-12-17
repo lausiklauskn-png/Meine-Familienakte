@@ -184,6 +184,12 @@
         } };
       });
     };
+    // 2.28.123 (HS4/DO): „Person = du“ – Name und Teile des Handy-Besitzers; die Anschrift nur als Abgleich ja/nein (bleibt in der Akte).
+    var ichAlt = false; try { ichAlt = !!W.parent.__ichAlt; } catch { /* ohne Hülle */ } // nur die Gegenprobe: alter Stand ohne Haken
+    if (!ichAlt && akte() && typeof akte().ich === "function") {
+      W.DO_RAHMEN.ich = function () { var r = akte().ich(); return r ? { name: String(r.name), teile: r.teile.map(String) } : null; };
+      W.DO_RAHMEN.ichImText = function (text) { var r = akte().ichImText(String(text || "")); return { name: !!r.name, anschrift: !!r.anschrift }; };
+    }
     if (akte() && akte().lesart) W.DO_RAHMEN.lesart = { lesen: function () { return akte().lesart.lesen(); }, waehlen: function (w) { akte().lesart.waehlen(w); } };
     try {
       if (akte() && akte().nativ() && akte().stapelOrdner) {
