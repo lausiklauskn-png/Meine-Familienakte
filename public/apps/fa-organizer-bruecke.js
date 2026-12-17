@@ -195,6 +195,9 @@
     if (!leckAlt && akte() && typeof akte().leckPruefen === "function") W.DO_RAHMEN.leckPruefen = function (text) {
       return akte().leckPruefen(String(text || "")).then(function (r) { return { leck: !!(r && r.leck), grund: String((r && r.grund) || "") }; });
     };
+    // 2.28.123 (DO-Vorschlag): Wahl „Gesundheit verdeckt / frei“ der Akte; im Zweifel „verdeckt“ (wie ohne Haken).
+    var gesAlt = false; try { gesAlt = !!W.parent.__gesundheitZurKiAlt; } catch { /* ohne Hülle */ }
+    if (!gesAlt && akte() && typeof akte().gesundheitZurKi === "function") W.DO_RAHMEN.gesundheitZurKi = function () { try { return akte().gesundheitZurKi() === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } };
     if (akte() && akte().lesart) W.DO_RAHMEN.lesart = { lesen: function () { return akte().lesart.lesen(); }, waehlen: function (w) { akte().lesart.waehlen(w); } };
     try {
       if (akte() && akte().nativ() && akte().stapelOrdner) {

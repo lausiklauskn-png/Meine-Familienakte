@@ -127,4 +127,33 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   let voll = []; for (let i = 0; i < u.LERNPAAR_MAX + 5; i++) voll = u.lernpaarMerken(voll, `Wort${i}x`, `Wort${i}y`); assert.equal(voll.length, u.LERNPAAR_MAX);
   gruen("Lernpaare: übernommen → nächstes Lesen ohne KI richtig (markiert, Wort-Box bleibt), nur ganze Wörter, keine Platzhalter/Mehrwort; Gegenprobe ohne Paar unverändert; begrenzt");
 }
+{ // 2.28.123 Ausschlussverfahren (Klaus): erst aus den übrigen Unterlagen ausschließen, dann fragen. Erfunden: Abrechnungen Firma A Jan–Okt,
+  // Kündigung bei A zum 31.10., Vertrag mit B ab 01.11.; eine Abrechnung „Mai“ ohne Firmenkopf im zweiten Stück (Stücke zu 12).
+  const monate = ["Januar", "Februar", "März", "April", "Juni", "Juli", "August", "September", "Oktober"];
+  const teile = [
+    ...monate.map((m, i) => ({ id: `a${i}`, text: `Alfa Logistik GmbH\nEntgeltabrechnung ${m} 2025\nMara Testfeld, Personal-Nr. 0815`})),
+    { id: "kuend", text: "Alfa Logistik GmbH\nKündigung des Arbeitsverhältnisses zum 31.10.2025\nMara Testfeld" },
+    { id: "vertrag", text: "Beta Spedition GmbH\nArbeitsvertrag mit Mara Testfeld, Beginn 01.11.2025" },
+    { id: "dez", text: "Beta Spedition GmbH\nEntgeltabrechnung Dezember 2025" },
+    { id: "mai", text: "Entgeltabrechnung Mai 2025\nMara Testfeld\nBrutto 3.000,00 €" },
+  ];
+  const r = await ki.kiSortieren(tor, null, teile, ["Arbeit & Einkommen", "Sonstiges"], ["Entgeltabrechnung", "Kündigung", "Vertrag"]);
+  assert.ok("kopieren" in r && r.kopieren.length === 2, JSON.stringify(Object.keys(r)));
+  const zwei = r.kopieren[1];
+  assert.ok(zwei.auftrag.includes(ki.AUSSCHLUSS_SATZ), "Ausschluss-Satz fehlt");
+  assert.ok(/Übersicht aller 13 gewählten Unterlagen/.test(zwei.auftrag) && /T10: Alfa Logistik GmbH · Kündigung des Arbeitsverhältnisses zum 31\.10\.2025/.test(zwei.auftrag) && /T11: Beta Spedition GmbH · Arbeitsvertrag mit ⟦[A-Z]+-\d+⟧, Beginn 01\.11\.2025/.test(zwei.auftrag), zwei.auftrag.slice(0, 1500));
+  assert.ok(/### T13\n/.test(zwei.auftrag) && !/### T1\n/.test(zwei.auftrag), "Nummern über die Stücke hinweg");
+  assert.ok(!/Mara|Testfeld/.test(zwei.auftrag), "Übersicht verdeckt keine Namen");
+  assert.deepEqual(zwei.kennungen.map((k) => k.k), ["T13"]);
+  // die KI ordnet ohne Rückfrage zu (Mai liegt vor der Kündigung zum 31.10.) – die Antwort mit „nr“: 13 trifft den Teil „mai“
+  const m = zwei.lesen(JSON.stringify([{ nr: 13, absender: "Alfa Logistik GmbH", art: "Entgeltabrechnung", datum: "2025-05-31", bereich: "Arbeit & Einkommen", frist: null, fristWas: "", grund: "Mai liegt vor der Kündigung bei Alfa zum 31.10.; Beta erst ab 01.11." }]));
+  assert.equal(m.get("mai")?.absender, "Alfa Logistik GmbH");
+  // Gegenprobe alter Stand: ohne Satz und Übersicht sieht das zweite Stück weder Kündigung noch Vertrag – die KI müsste fragen
+  globalThis.__ausschlussAlt = true;
+  const g = await ki.kiSortieren(tor, null, teile, ["Arbeit & Einkommen", "Sonstiges"], ["Entgeltabrechnung"]);
+  delete globalThis.__ausschlussAlt;
+  const gz = "kopieren" in g ? g.kopieren[1].auftrag : "";
+  assert.ok(!gz.includes(ki.AUSSCHLUSS_SATZ) && !/Kündigung|Beta Spedition/.test(gz), gz.slice(0, 600));
+  gruen("Ausschlussverfahren: Satz und verdeckte Übersicht aller 13 Unterlagen vor jedem Stück, Nummern T1–T13 über die Stücke, Antwort „nr 13“ → Mai = Alfa; Gegenprobe alter Stand: Stück 2 ohne Kündigung/Vertrag");
+}
 console.log(`\nMit KI bearbeiten: ${n} grün`);

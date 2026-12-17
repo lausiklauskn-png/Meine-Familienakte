@@ -4780,3 +4780,8 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
   html.win-menue .main-navigation.menue-zu { padding: 2px 8px; background: var(--navy); }
   html.win-menue .main-navigation .mega-menu { position: fixed; top: var(--kopf-hoehe, 90px); left: 8px; width: min(760px, calc(100vw - 16px)); border-radius: 0 0 12px 12px; }
 }
+
+/* 2.28.123 (Klaus 17.12.2026): „20 · 30 · 50“ neben „Alle“ – die ersten n mit einem Tipp; Knopfmaß, nicht umbrechend. */
+.auswahl-leiste .auswahl-stufen { display: inline-flex; gap: var(--knopf-luecke, 6px); flex-wrap: nowrap; }
+.auswahl-leiste .auswahl-stufe { min-width: var(--knopf-hoehe, 32px); padding-inline: 8px; white-space: nowrap; }
+.auswahl-leiste .auswahl-stufe.aktiv { background: var(--teal, #0f766e); color: #fff; border-color: var(--teal, #0f766e); }

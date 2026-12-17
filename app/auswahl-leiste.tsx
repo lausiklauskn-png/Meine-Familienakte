@@ -27,7 +27,10 @@ export type AuswahlAktion = {
   kurzName?: string;
 };
 
-export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinweis, zusatz, children }: {
+/** 2.28.123 (Klaus 17.12.2026: „mühsam, jeden einzelnen anzuwählen … neben Alle 20, 30, 50“): die ersten n mit einem Tipp. */
+export const AUSWAHL_STUFEN = [20, 30, 50] as const;
+
+export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, onErste, aktionen, hinweis, zusatz, children }: {
   /** Wofür die Auswahl gilt, z. B. „Eingänge“ – steht im Namen des Kästchens „Alle“. */
   name: string;
   /** Wie viele Einträge auswählbar sind. */
@@ -36,6 +39,9 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
   gewaehlt: number;
   /** true: alle anhaken, false: Auswahl aufheben. */
   onAlle: (alle: boolean) => void;
+  /** Die ersten n der Liste (in der gezeigten Reihenfolge) anhaken, alle übrigen ab – Knöpfe „20“, „30“, „50“ neben „Alle“,
+   *  nur die Stufen unter der Gesamtzahl. Ohne diesen Rückruf keine Knöpfe. */
+  onErste?: (n: number) => void;
   aktionen: AuswahlAktion[];
   /** Erklärung zur Auswahl – steht hinter ⓘ in derselben Zeile (z. B. „Unsichere bleiben abgewählt“). */
   hinweis?: string;
@@ -61,6 +67,10 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, aktionen, hinwei
       <input type="checkbox" checked={alle} aria-checked={stand} ref={(el) => { if (el) el.indeterminate = gewaehlt > 0 && !alle; }} onChange={() => onAlle(!alle)} data-auswahl-alle={stand} aria-label={alle ? `Auswahl der ${name} aufheben` : `Alle ${name} auswählen`}/>
       <span>Alle</span>
     </label>
+    {onErste && AUSWAHL_STUFEN.some((n) => n < gesamt) && <span className="auswahl-stufen" role="group" aria-label={`Die ersten ${name} auswählen`}>
+      {AUSWAHL_STUFEN.filter((n) => n < gesamt).map((n) => <button key={n} type="button" className={`button secondary auswahl-stufe${gewaehlt === n ? " aktiv" : ""}`} aria-pressed={gewaehlt === n}
+        onClick={() => onErste(n)} title={`Die ersten ${n} auswählen`} aria-label={`Die ersten ${n} ${name} auswählen`} data-auswahl-erste={n}>{n}</button>)}
+    </span>}
     <strong className="auswahl-zahl" data-auswahl-zahl={gewaehlt}>{gewaehlt ? <>({gewaehlt}<span className="nur-breit"> gewählt</span>)</> : `${gesamt} ${name}`}</strong>
     {gewaehlt > 0 && <span className="auswahl-aktionen">
       {aktionen.filter((a) => a.vorn).map(knopf)}

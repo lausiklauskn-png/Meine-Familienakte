@@ -619,19 +619,20 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
         const r = await kiAlles(tor, frager, sortTeile, ocrTeile, ein!.bereiche, ki.arten || [], { fortschritt, signal: ab.signal, jeStueck: (e) => { sortiert(e.vorschlaege); setzen(e.berichtigungen); } });
         melden(r.fehler, r.abgebrochen); return;
       }
+      const kName = (id: string) => karten[id]?.titel || items.find((it) => it.id === id)?.name || id;
       const kopien: KopierSchritt[] = []; const fehler: string[] = []; let abgebrochen = false;
       if (sortTeile.length) {
         if (frager) setKiLauf({ i: 0, n: Math.ceil(sortTeile.length / KI_STUECK) });
         const r = await kiSortieren(tor, frager, sortTeile, ein!.bereiche, ki.arten || [], { fortschritt, signal: ab.signal, jeStueck: (m) => { sortiert(m); } });
         if ("leck" in r) fehler.push(`Nicht gesendet: „${r.leck}“ wäre lesbar geblieben.`);
-        else if ("kopieren" in r) { fehler.push(...r.fehler); kopien.push(...r.kopieren.map((x) => ({ auftrag: x.auftrag, lesen: (a: string) => { const n = sortiert(x.lesen(a)); melden(); return n; } }))); }
+        else if ("kopieren" in r) { fehler.push(...r.fehler); kopien.push(...r.kopieren.map((x) => ({ auftrag: x.auftrag, kennungen: x.kennungen?.map((k) => ({ k: k.k, name: kName(k.id) })), lesen: (a: string) => { const n = sortiert(x.lesen(a)); melden(); return n; } }))); }
         else { fehler.push(...r.fehler); abgebrochen = !!r.abgebrochen; }
       }
       if (ocrTeile.length && !abgebrochen) {
         if (frager) setKiLauf({ i: 0, n: Math.ceil(ocrTeile.length / KI_STUECK) });
         const r = await kiTextPruefen(tor, frager, ocrTeile, { fortschritt, signal: ab.signal, jeStueck: (m) => { setzen(m); } });
         if ("leck" in r) fehler.push(`Nicht gesendet: „${r.leck}“ wäre lesbar geblieben.`);
-        else if ("kopieren" in r) { fehler.push(...r.fehler); kopien.push(...r.kopieren.map((x) => ({ auftrag: x.auftrag, lesen: (a: string) => { if (!/\[[\s\S]*\]/.test(a)) return 0; setzen(x.lesen(a)); melden(); return 1; } }))); }
+        else if ("kopieren" in r) { fehler.push(...r.fehler); kopien.push(...r.kopieren.map((x) => ({ auftrag: x.auftrag, kennungen: x.kennungen?.map((k) => ({ k: k.k, name: kName(k.id) })), lesen: (a: string) => { if (!/\[[\s\S]*\]/.test(a)) return 0; setzen(x.lesen(a)); melden(); return 1; } }))); }
         else { fehler.push(...r.fehler); abgebrochen = !!r.abgebrochen; }
       }
       if (kopien.length) { setKopierAuftrag({ titel: weg === "ocr" ? "Texterkennung prüfen" : weg === "sortieren" ? "Sortieren und benennen" : "Prüfen, einordnen und benennen", grund: `${grund} Darum über Kopieren.`, auftraege: kopien }); if (fehler.length) setHinweis(fehler.join(" ")); return; }
