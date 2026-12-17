@@ -7,8 +7,8 @@
 export type VorgangLink = { text: string; ziel: string };
 /** `fertig` (Paket 119 Punkt 9): kein Balken mehr, die Zeile ist eine Meldung mit Link (z. B. „Im Organizer ansehen“) und ×. */
 /** `steuern` (2.28.122): die Zeile trägt „Anhalten“ bzw. „Weiter“ – der Tipp sendet das Ereignis VORGANG_STEUERN `{ id, was }`. */
-export type Vorgang = { id: string; name: string; n?: number; gesamt?: number; text?: string; seit: number; fertig?: boolean; link?: VorgangLink; steuern?: "anhalten" | "weiter" };
-export type VorgangMeldung = { id: string; name?: string; n?: number; gesamt?: number; text?: string; ende?: boolean; fertig?: boolean; link?: VorgangLink; steuern?: "anhalten" | "weiter" };
+export type Vorgang = { id: string; name: string; n?: number; gesamt?: number; text?: string; /** 2.28.123: kurze Zeile, `text` dann hinter ▾ */ kurz?: string; seit: number; fertig?: boolean; link?: VorgangLink; steuern?: "anhalten" | "weiter" };
+export type VorgangMeldung = { id: string; name?: string; n?: number; gesamt?: number; text?: string; kurz?: string; ende?: boolean; fertig?: boolean; link?: VorgangLink; steuern?: "anhalten" | "weiter" };
 export const VORGANG_STEUERN = "familienakte:vorgang-steuern";
 /** Tipp auf den Link einer fertigen Zeile: Ereignis mit `{ id, ziel }`; die Hülle entscheidet, welche Ziele sie kennt. */
 export const VORGANG_ZIEL = "familienakte:vorgang-ziel";
@@ -30,7 +30,7 @@ export function vorgangMelden(m: VorgangMeldung) {
   if (!name) return;   // ohne Namen keine Zeile – ein Balken muss sagen, was läuft
   const gesamt = zahl(m.gesamt);
   const link = m.link && typeof m.link === "object" && text(m.link.text, 40) && /^[a-z0-9:-]{1,40}$/.test(String(m.link.ziel)) ? { text: text(m.link.text, 40), ziel: String(m.link.ziel) } : undefined;
-  const neu: Vorgang = { id, name, seit: alt?.seit ?? Date.now(), ...(gesamt && !m.fertig ? { gesamt, n: Math.min(zahl(m.n) ?? 0, gesamt) } : {}), ...(text(m.text, 120) ? { text: text(m.text, 120) } : {}),
+  const neu: Vorgang = { id, name, seit: alt?.seit ?? Date.now(), ...(gesamt && !m.fertig ? { gesamt, n: Math.min(zahl(m.n) ?? 0, gesamt) } : {}), ...(text(m.text, 120) ? { text: text(m.text, 120) } : {}), ...(!m.fertig && text(m.kurz, 60) ? { kurz: text(m.kurz, 60) } : {}),
     ...(m.fertig === true ? { fertig: true, ...(link ? { link } : {}) } : {}), ...(!m.fertig && (m.steuern === "anhalten" || m.steuern === "weiter") ? { steuern: m.steuern } : {}) };
   liste = alt ? liste.map((v) => v.id === id ? neu : v) : [...liste, neu];
   sagen();

@@ -3,7 +3,8 @@
 .stapel-aktiv-zeile { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .stapel-aktiv { display: inline-flex; gap: 3px; align-items: center; height: 12px; }
 .stapel-aktiv i { border-radius: 50%; background: var(--green, #167249); opacity: .45; display: block; flex: none; }
-.stapel-aktiv.lesen i { animation: stapel-aktiv-lauf 1.2s infinite ease-in-out; }
+/* 2.28.123 (Klaus 17.12.): die vier Punkte laufen IMMER als Welle auf und ab, solange etwas läuft – beim Lesen wie beim Erkennen */
+.stapel-aktiv.lesen i { animation: stapel-aktiv-hupf .9s infinite ease-in-out; }
 .stapel-aktiv.erkennen i { animation: stapel-aktiv-hupf .9s infinite ease-in-out; }
 .stapel-aktiv i:nth-child(2) { animation-delay: .15s; } .stapel-aktiv i:nth-child(3) { animation-delay: .3s; } .stapel-aktiv i:nth-child(4) { animation-delay: .45s; }
 .stapel-aktiv.steht i { animation: none; opacity: .7; }
@@ -39,3 +40,17 @@
 .stapel-balken.unten { flex: none; width: 100%; height: 8px; border-radius: 99px; }
 @keyframes stapel-streifen { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { .stapel-balken.streifen i { animation: none; width: 100%; opacity: .4; } }
+
+/* 2.28.123 (Klaus 17.12.): kurze Laufzeile – sichtbar nur Welle · „PDF 70/93 · speichert 2/9“ · Anhalten · ▾; alles Weitere hinter ▾.
+   Eine Zeile ohne Umbruch (auch 360 px), höchstens Knopfhöhe; der Balken liegt als dünne Linie unter der Zeile. */
+.laufzeile.kurz { position: relative; }
+.laufzeile.kurz .laufzeile-reihe { flex-wrap: nowrap; min-height: 0; }
+.laufzeile.kurz .laufzeile-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.laufzeile.kurz .laufzeile-pfeil { flex: 0 0 auto; width: var(--knopf-schritt-hoehe, 28px); height: var(--knopf-schritt-hoehe, 28px); min-height: 0; padding: 0; font-size: 14px; line-height: 1; }
+.laufzeile.kurz .laufzeile-details { display: flex; flex-direction: column; gap: 2px; font-size: .92em; color: var(--muted, #4c5966); padding-left: 2px; }
+.laufzeile.kurz .laufzeile-details .laufzeile-rest { overflow-wrap: anywhere; }
+.laufzeile.kurz .laufzeile-balken-kurz { position: absolute; left: 0; right: 0; bottom: -3px; display: block; pointer-events: none; }
+.laufzeile.kurz .laufzeile-balken-kurz .stapel-balken { width: 100%; flex: none; height: 3px; }
+.laufzeile.kurz .laufzeile-reihe:has([data-stapel-aktiv="steht"]) { flex-wrap: nowrap; }
+.laufzeile.kurz .laufzeile-reihe:has([data-stapel-aktiv="steht"]) .stapel-aktiv-zeile { flex: 1 1 auto; flex-wrap: nowrap; }
+.laufzeile.kurz .stapel-haengt { overflow: hidden; text-overflow: ellipsis; }
