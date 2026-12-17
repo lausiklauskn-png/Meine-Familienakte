@@ -210,6 +210,13 @@
       };
       if (typeof akte().textNutzen.hoeren === "function") {
         try { akte().textNutzen.hoeren(function (an) { try { W.dispatchEvent(new CustomEvent("do-rahmen-text-nutzen", { detail: an !== false })); } catch { /* alter Browser: lesen() beim nächsten Lauf */ } }); } catch { /* ohne Ereignis */ }
+        // DO #183: hoeren(f) ruft f(true/false) bei jeder Änderung (Akte oder Organizer) und gibt die Abmelde-Funktion zurück.
+        W.DO_RAHMEN.textNutzen.hoeren = function (f) {
+          if (typeof f !== "function") return function () { /* nichts angemeldet */ };
+          var h = function (e) { try { f(e.detail !== false); } catch { /* Fehler des Zuhörers bleiben bei ihm */ } };
+          W.addEventListener("do-rahmen-text-nutzen", h);
+          return function () { W.removeEventListener("do-rahmen-text-nutzen", h); };
+        };
       }
     }
     try {

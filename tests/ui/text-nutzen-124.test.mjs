@@ -41,6 +41,14 @@ try {
     const r = await fr.evaluate(() => { const t = window.DO_RAHMEN.textNutzen; t.waehlen(true); const a = t.lesen(); t.waehlen("ja"); const b = t.lesen(); t.waehlen(true); return { a, b, c: t.lesen() }; });
     return soll(r.a === true && r.b === false && r.c === true, r) && JSON.stringify(r);
   });
+  await step("hoeren(f) (DO #183): f(true/false) bei jeder Änderung, auch aus der Akte; nach dem Abmelden kein Aufruf mehr", async () => {
+    await fr.evaluate(() => { window.__hoeren = []; window.__ab = window.DO_RAHMEN.textNutzen.hoeren((an) => window.__hoeren.push(an)); window.DO_RAHMEN.textNutzen.waehlen(false); });
+    await page.locator('[data-texterkennung-text-wahl="nutzen"]').locator("..").click();
+    const vorAb = await fr.evaluate(() => window.__hoeren.slice());
+    await fr.evaluate(() => { window.__ab(); window.DO_RAHMEN.textNutzen.waehlen(false); });
+    const r = await fr.evaluate(() => ({ l: window.__hoeren.slice(), typ: typeof window.__ab, leer: typeof window.DO_RAHMEN.textNutzen.hoeren(null) }));
+    return soll(vorAb.join() === "false,true" && r.l.join() === "false,true" && r.typ === "function" && r.leer === "function", { vorAb, r }) && `vor dem Abmelden ${vorAb}, danach ${r.l}`;
+  });
   await ctx.close();
   await step("Gegenprobe alter Stand (__textNutzenAlt): kein DO_RAHMEN.textNutzen (der Organizer nimmt seine eigene Wahl)", async () => {
     const g = await akte({ alt: true });
