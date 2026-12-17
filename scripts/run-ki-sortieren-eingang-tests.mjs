@@ -105,7 +105,12 @@ ok("Lehrfall: Korrektur, ohne Platzhalter", lf[0].geaendert && !JSON.stringify(l
   const v = eingangAuftrag(p, st, { personen: ["Mara Testfeld"], stellen: ["Testfeld Bau GmbH"] }, "2026-11-29");
   ok("Leck in lesbarer Firma: gleich mit verdeckt, keine Datei zurück", v.zurueck.length === 0 && Object.keys(v.fassung).length === 2 && !v.text.includes("Testfeld") && v.verdeckt.includes("Testfeld"), JSON.stringify(v.zurueck));
   ok("Andere Firma bleibt lesbar", v.text.includes("Stadtwerke Beispielstadt GmbH"));
+  // 2.28.123: die gebeugte Form „Testfelds“ verdeckt die Maske jetzt selbst (Lesefehler-Nähe); die Liste „zurückgehalten“ prüft der alte Stand.
+  const neu = eingangAuftrag(p, [...st, { id: "c", name: "bank.pdf", text: "Konto von Mara Testfelds Bank, Stand 03.11.2026." }], { personen: ["Mara Testfeld"], stellen: [] }, "2026-11-29");
+  ok("2.28.123: „Testfelds“ wird verdeckt, nichts zurückgehalten", neu.zurueck.length === 0 && !Object.values(neu.fassung).some((t) => /Testfeld/.test(t)), JSON.stringify(neu.zurueck));
+  globalThis.__maskeHaertungAus = true;
   const rest = eingangAuftrag(p, [...st, { id: "c", name: "bank.pdf", text: "Konto von Mara Testfelds Bank, Stand 03.11.2026." }], { personen: ["Mara Testfeld"], stellen: [] }, "2026-11-29");
+  delete globalThis.__maskeHaertungAus;
   ok("Was bleibt, steht mit Datei und Angabe in der Liste", rest.zurueck.length === 1 && rest.zurueck[0].name === "bank.pdf" && rest.zurueckgehalten === 1 && !Object.values(rest.fassung).some((t) => /Testfeld/.test(t)), JSON.stringify(rest.zurueck));
   const firma = eingangAuftrag(p, [{ id: "d", name: "anwalt.pdf", text: "Kolex Rechtsanwalt\nIhr Zeichen 12/2026, Schreiben vom 03.11.2026 wegen Mietrecht." },
     { id: "e", name: "kosten.pdf", text: "Kosten des Kolex Rechtsanwalts laut Allgemeine Versicherungsbedingungen. Der Rechtsanwalts-Termin ist am 05.12.2026." }], { personen: [], stellen: [] }, "2026-11-29");
