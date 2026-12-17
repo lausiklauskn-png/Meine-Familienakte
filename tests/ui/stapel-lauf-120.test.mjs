@@ -56,11 +56,11 @@ try {
       return soll(attr === "true" && /Gesperrt: Erst ein PDF/.test(titel || "") && /Erst ein PDF wählen/.test(h), { attr, titel, h }) && h;
     });
     await lesenStarten(page, pdf);
-    await step(`${b} px – Lesen: Punkte vor dem Balken auf derselben Zeile, „PDF 1 von 1 · Seite x von ${SEITEN.length} · Post Dezember.pdf“, beim Erkennen anderes Muster`, async () => {
+    await step(`${b} px – Lesen: Punkte vor dem Balken auf derselben Zeile, „PDF 1 von 1 · Seite x von ${SEITEN.length} · Post Dezember.pdf“, beim Erkennen anderes Muster (2.28.123: kurze Zeile, Balken als Linie darunter, ganzer Wortlaut im Hinweis)`, async () => {
       const arten = new Set();
       for (let i = 0; i < 60 && arten.size < 2; i++) { const a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv").catch(() => null); if (a) arten.add(a); await page.waitForTimeout(100); }
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), a = p.querySelector("[data-stapel-aktiv]").getBoundingClientRect(), bl = p.querySelector("[data-stapel-balken]").getBoundingClientRect(), t = p.querySelector("[data-stapel-stand-text]");
-        return { erstPdf: /Erst ein PDF/.test(document.querySelector("[data-stapel-pruefen]").innerText), punkt: p.querySelector("[data-stapel-aktiv] i").getBoundingClientRect().width, mitteA: a.top + a.height / 2, mitteB: bl.top + bl.height / 2, vor: a.right <= bl.left + 1, text: t.textContent, hoch: p.getBoundingClientRect().height, ueber: document.documentElement.scrollWidth > innerWidth + 1, farbe: getComputedStyle(p.querySelector("[data-stapel-aktiv] i")).backgroundColor }; });
+        return { erstPdf: /Erst ein PDF/.test(document.querySelector("[data-stapel-pruefen]").innerText), punkt: p.querySelector("[data-stapel-aktiv] i").getBoundingClientRect().width, mitteA: a.top + a.height / 2, mitteB: t.getBoundingClientRect().top + t.getBoundingClientRect().height / 2, vor: a.right <= t.getBoundingClientRect().left + 1 && bl.top >= a.top, text: t.getAttribute("title") || t.textContent, hoch: p.getBoundingClientRect().height, ueber: document.documentElement.scrollWidth > innerWidth + 1, farbe: getComputedStyle(p.querySelector("[data-stapel-aktiv] i")).backgroundColor }; });
       if (b === 1280) await page.screenshot({ path: `${FOTO}lesen-1280.png` }); else await page.screenshot({ path: `${FOTO}lesen-360.png` });
       return soll(Math.abs(m.mitteA - m.mitteB) < 4 && m.vor && new RegExp(`^PDF 1 von 1 · Seite \\d+ von ${SEITEN.length} · Post Dezember\\.pdf`).test(m.text) && m.hoch <= 32 && !m.ueber && arten.has("erkennen") && m.farbe === "rgb(22, 114, 73)" && m.punkt === 6 && !m.erstPdf, { ...m, arten: [...arten] }) && `${m.text} · ${[...arten].join("/")}`;
     });
@@ -70,17 +70,20 @@ try {
       const h = await page.locator("[data-stapel-grund]").innerText().catch(() => "");
       return soll(attr === "true" && /Liest noch …/.test(h), { attr, h }) && h;
     });
-    await step(`${b} px – Stillstand: Punkte stehen, „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ je einmal, kein „hängt“ (Grenze gesenkt, Arbeit als stumm gestellt; Gegenprobe vorher ohne Hinweis)`, async () => {
+    await step(`${b} px – Stillstand: Punkte stehen, „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ (seit 2.28.123 hinter ▾) je einmal, kein „hängt“ (Grenze gesenkt, Arbeit als stumm gestellt; Gegenprobe vorher ohne Hinweis)`, async () => {
       const vorher = await page.locator("[data-stapel-haengt]").count();
       await page.evaluate(() => { window.__stapelHerzStumm = true; window.__stapelHaengtAb = 1; });
       await page.waitForSelector("[data-stapel-haengt]", { timeout: 10000 });
+      // 2.28.123 (HS4: eine Zeile): bei Stillstand steht „Anhalten“ hinter ▾ – aufklappen und mitzählen
+      await page.evaluate(() => document.querySelector('[data-stapel-stand] [data-laufzeile-pfeil="zu"]')?.click());
+      await page.waitForSelector("[data-stapel-stand] [data-laufzeile-details] [data-stapel-abbrechen]", { timeout: 5000 });
       const a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv");
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), r = p.getBoundingClientRect(); const t = p.innerText;
-        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim()).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1 || (getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1); });
+        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getBoundingClientRect().width > 0).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1; }); // 2.28.123: „…“ am Satz ist gewollt (eine Zeile), nur Überlauf zählt
         const z = (w) => (t.match(new RegExp(w, "g")) || []).length;
         return { t, ab, still: z("Keine Bewegung seit \\d+ (s|min)"), haengtWort: z("hängt"), neu: z("Neu starten"), anhalten: z("Anhalten"), reihe: [...p.querySelectorAll("[data-stapel-aktiv], [data-stapel-haengt], [data-stapel-neu-starten], [data-stapel-abbrechen]")].map((e) => e.getBoundingClientRect().top < 0 ? -1 : e.dataset ? Object.keys(e.dataset)[0] : "") }; });
       if (b === 360) await page.screenshot({ path: `${FOTO}haengt-360.png` });
-      await page.evaluate(() => { delete window.__stapelHaengtAb; delete window.__stapelHerzStumm; });
+      await page.evaluate(() => { delete window.__stapelHaengtAb; delete window.__stapelHerzStumm; document.querySelector('[data-stapel-stand] [data-laufzeile-pfeil="auf"]')?.click(); });
       return soll(vorher === 0 && a === "steht" && m.still === 1 && m.haengtWort === 0 && m.neu === 1 && m.anhalten === 1 && !m.ab, { vorher, a, ...m }) && m.t.replace(/\s+/g, " ");
     });
     await step(`${b} px – „Anhalten“: sofort „Hält an …“ und „Hält nach der aktuellen Seite an“, danach angehalten, Seiten gemerkt`, async () => {
@@ -106,11 +109,14 @@ try {
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
     const pdf = Buffer.from(await scanPdf(page, SEITEN), "base64");
     await oeffnen(page); await lesenStarten(page, pdf);
-    await step("360 px, Schrift 150 % – Stillstand: „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ je einmal, Zeile bricht um, nichts abgeschnitten", async () => {
+    await step("360 px, Schrift 150 % – Stillstand: „Keine Bewegung seit …“, „Neu starten“, „Anhalten“ (hinter ▾) je einmal, eine Zeile (Satz notfalls mit „…“), nichts über den Rand", async () => {
       await page.evaluate(() => { window.__stapelHerzStumm = true; window.__stapelHaengtAb = 1; });
       await page.waitForSelector("[data-stapel-haengt]", { timeout: 10000 });
+      // 2.28.123 (HS4: eine Zeile): bei Stillstand steht „Anhalten“ hinter ▾ – aufklappen und mitzählen
+      await page.evaluate(() => document.querySelector('[data-stapel-stand] [data-laufzeile-pfeil="zu"]')?.click());
+      await page.waitForSelector("[data-stapel-stand] [data-laufzeile-details] [data-stapel-abbrechen]", { timeout: 5000 });
       const m = await page.evaluate(() => { const p = document.querySelector("[data-stapel-stand]"), r = p.getBoundingClientRect(), t = p.innerText;
-        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim()).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1 || (getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth + 1); });
+        const ab = [...p.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() && e.getBoundingClientRect().width > 0).some((e) => { const q = e.getBoundingClientRect(); return q.right > r.right + 1 || q.right > innerWidth + 1; }); // 2.28.123: „…“ am Satz ist gewollt (eine Zeile), nur Überlauf zählt
         const z = (w) => (t.match(new RegExp(w, "g")) || []).length;
         return { schrift: document.documentElement.style.fontSize, ab, still: z("Keine Bewegung seit \\d+ (s|min)"), neu: z("Neu starten"), anhalten: z("Anhalten") }; });
       await page.screenshot({ path: `${FOTO}haengt-360-schrift150.png` });
@@ -131,15 +137,15 @@ try {
     await oeffnen(page);
     await lesenStarten(page, pdf, "Post Januar.pdf");
     await step("„Später weitermachen“ WÄHREND des Lesens: Fenster zu, „Angefangene Stapel“ da; Weitermachen liest „fortgesetzt“ weiter (das Lesen hatte angehalten, nicht im Hintergrund fertig gelesen)", async () => {
-      await page.waitForFunction(() => /Seite [2-5] von \d/.test(document.querySelector("[data-stapel-stand-text]")?.textContent || ""), null, { timeout: 120000 });
-      const bei = await page.locator("[data-stapel-stand-text]").innerText();
+      await page.waitForFunction(() => /Seite [2-5] von \d/.test(((e) => e?.getAttribute("title") || e?.textContent || "")(document.querySelector("[data-stapel-stand-text]")) || ""), null, { timeout: 120000 });
+      const bei = await page.evaluate(() => ((e) => e?.getAttribute("title") || e?.textContent || "")(document.querySelector("[data-stapel-stand-text]")));
       await page.click("[data-stapel-spaeter]"); await page.locator("[data-stapel-pruefen]").waitFor({ state: "detached" });
       await page.locator("[data-angefangene-stapel]").waitFor();
       const karte = await page.locator("[data-angefangene-stapel]").innerText();
       await page.waitForTimeout(4000); // läse er im Hintergrund weiter, wäre er jetzt fertig
       await page.click("[data-angefangen-weiter]");
       await page.waitForSelector('[data-stapel-pruefen="Trennen"]');
-      const weiter = await page.waitForFunction(() => { const t = document.querySelector("[data-stapel-stand-text]")?.textContent || ""; return /fortgesetzt/.test(t) ? t : document.querySelector("[data-stapel-art]") ? "fertig ohne Fortsetzen" : null; }, null, { timeout: 120000 }).then((h) => h.jsonValue());
+      const weiter = await page.waitForFunction(() => { const t = ((e) => e?.getAttribute("title") || e?.textContent || "")(document.querySelector("[data-stapel-stand-text]")) || ""; return /fortgesetzt/.test(t) ? t : document.querySelector("[data-stapel-art]") ? "fertig ohne Fortsetzen" : null; }, null, { timeout: 120000 }).then((h) => h.jsonValue());
       await page.waitForSelector("[data-stapel-briefe]", { timeout: 300000 });
       return soll(/Post Januar/.test(karte) && /fortgesetzt/.test(weiter), { bei, karte, weiter }) && `${bei} → ${weiter}`;
     });

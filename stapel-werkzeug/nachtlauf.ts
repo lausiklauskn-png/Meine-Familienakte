@@ -15,14 +15,15 @@
  *    wäre ein Timer im unsichtbaren Fenster), Ergebnis je Stapel an die App (`nachStapel`, auch unlesbar/übersprungen).
  * Ohne App-Namen: Name der Zeile und der Leistenmeldung kommen vom Aufrufer.
  */
-import { laufText } from "./aktiv-text.ts";
+import { laufKurz, laufText } from "./aktiv-text.ts";
+import { herzschlag, rechnet } from "./herzschlag.ts";
 import { kleingedrucktAnwenden, kleingedrucktFinden, teileAusSchnitten, teilKopfzeile, teilName, teilPruefen, teilText } from "./kern/index.ts";
 import type { StapelAnalyse, StapelDienste, Wachhalten } from "./dienste";
 import type { StapelLesart, StapelQuelle, StapelTeil } from "./anschluss";
 import { kleinLesen } from "./lernen.ts";
 
 /** Eine Zeile für die Fortschritts-Anzeige der App (B7). `fertig` = kein Balken mehr, nur die Meldung (mit Link). */
-export type VorgangZeile = { id: string; name: string; n?: number; gesamt?: number; text?: string; ende?: boolean; fertig?: boolean; link?: { text: string; ziel: string } };
+export type VorgangZeile = { id: string; name: string; n?: number; gesamt?: number; text?: string; /** 2.28.123: kurze Zeile („PDF 70/93 · speichert 2/9“), `text` dann hinter ▾ */ kurz?: string; ende?: boolean; fertig?: boolean; link?: { text: string; ziel: string } };
 
 /** Teile eines gelesenen Stapels nach dem Vorschlag (ohne Bestätigung): Schnitte, vorgeschlagene Weglassungen, Kleingedrucktes. */
 export function vorschlagTeile(a: Pick<StapelAnalyse, "seiten" | "vorschlag" | "wegGrund">, kleingedruckt?: string): number[][] {
@@ -67,6 +68,16 @@ export async function stapelKennung(f: Blob): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", await f.arrayBuffer());
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** 2.28.123: kurze Laufzeile „PDF 70/93 · speichert 2/9“ bzw. „PDF 4/97 · liest S. 12/40“ (Name und Rest hinter ▾) */
+export function nachtlaufKurz(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell">): string {
+  return laufKurz({ pdf: s.nr, pdfs: s.gesamt, seite: s.aktuell?.seite, seiten: s.aktuell?.seiten, speichern: s.aktuell?.speichern });
+}
+/** Nur die Gegenprobe: alter Stand von 2.28.122 (Speichern und Leistenmeldung zählen nicht als Bewegung). */
+const lauf122 = () => !!(globalThis as { __stapelLauf122?: boolean }).__stapelLauf122;
+/** 2.28.123: lange Schritte ohne eigene Meldung (Teilen, Übergeben/Speichern) gelten als lebendig, solange sie in ihrer Frist laufen. */
+const LANG_SCHRITT = 15 * 60000;
+const lebt = <T,>(p: Promise<T>): Promise<T> => lauf122() ? p : rechnet(p, LANG_SCHRITT);
 
 /** „PDF 4 von 97 · Seite 12 von 40 · Name.pdf“ bzw. „PDF 4 von 97 · Briefe speichern 3 von 9 · Name.pdf“ (Wortlaut der Laufzeile) */
 export function nachtlaufText(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell">, o: { ohnePdf?: boolean } = {}): string {
@@ -119,7 +130,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
   let aktuelleDatei: File | null = null;
   const sichern = () => { try { o.speicher.schreiben(stand); } catch { /* Stand nur im Speicher der Seite */ } };
   const melden = () => { const s = stand ? { ...stand } : null; hoerer.forEach((h) => h(s)); };
-  const zeile = (m: Omit<VorgangZeile, "id" | "name">) => { try { o.vorgang?.({ id, name: o.name, ...m }); } catch { /* Anzeige stört den Lauf nicht */ } };
+  const zeile = (m: Omit<VorgangZeile, "id" | "name">) => { try { o.vorgang?.({ id, name: o.name, ...(!m.fertig && stand && !lauf122() ? { kurz: nachtlaufKurz(stand) } : {}), ...m }); } catch { /* Anzeige stört den Lauf nicht */ } };
 
   async function lauf(quellen: StapelQuelle[]) {
     const s = stand!; s.gesamt = quellen.length; s.laeuft = true; s.angehalten = false; s.fertig = false; delete s.grund; sichern(); melden();
@@ -128,13 +139,15 @@ export function nachtlauf(o: NachtlaufOptionen) {
     const wach = o.wach ? await o.wach().catch(() => null) : null;
     const leiste = () => `${o.leiste || o.name} ${Math.min(s.nr || 1, s.gesamt)} von ${s.gesamt}`;
     await wach?.start(leiste()).catch(() => undefined);
+    // 2.28.123: jede Meldung an den Dienst (Android-Leiste) ist auch eine Bewegung der Laufzeile
+    const dienst = (t: string, n: number, g: number) => { if (!lauf122()) herzschlag(); void wach?.update(t, n, g).catch(() => undefined); };
     const erledigt = new Set(s.erledigt);
     try {
       for (const [i, q] of quellen.entries()) {
         if (s.haltWunsch) { s.angehalten = true; break; }
         s.nr = i + 1; s.aktuell = { name: q.name, seite: 0, seiten: 0 }; s.bewegt = jetzt(); sichern(); melden();
         zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) });
-        void wach?.update(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt).catch(() => undefined);
+        dienst(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt);
         const v = o.vorStapel ? await o.vorStapel(i).catch(() => undefined) : undefined;
         if (v && typeof v === "object" && v.anhalten) { s.angehalten = true; s.grund = v.anhalten; s.nr = i; sichern(); melden(); break; }
         let f: File | undefined;
@@ -147,7 +160,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
           const a = await o.dienste.stapelLesen(f, (_t, st) => {
             if (st) { s.aktuell = { name: q.name, seite: st.seite, seiten: st.n }; s.bewegt = jetzt(); }
             melden(); zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) });
-            void wach?.update(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt).catch(() => undefined);
+            dienst(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt);
           }, { nachlesen: true }); // HS2: schlecht gelesene Seiten einmal mit „Genau“ nachlesen
           aktuelleDatei = null;
           const teile = vorschlagTeile(a, o.kleingedruckt);
@@ -156,27 +169,27 @@ export function nachtlauf(o: NachtlaufOptionen) {
           // 2.28.122: nach der letzten Seite „Briefe speichern k von n“ – je Teil eine Bewegung, sonst stünde nach langem Speichern „Keine Bewegung“
           const speichern = (k: number) => {
             s.aktuell = { name: q.name, seite: a.seiten.length, seiten: a.seiten.length, speichern: { k, n: liste.length } }; s.bewegt = jetzt(); melden();
-            zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) }); void wach?.update(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt).catch(() => undefined);
+            zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) }); dienst(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt);
           };
           speichern(0);
           if (!ganz && o.uebergebenEinzeln) {
             // große Dateien: je Teil anlegen → übergeben → freigeben
             let ids = 0;
-            await o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz), {}, async (datei, x) => {
+            await lebt(o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz), {}, async (datei, x) => {
               // 2.28.123 (Klaus über HS4): derselbe Teil wie beim gemeinsamen Übergeben – mit Kopfzeile und Hinweis „Seite passt evtl. zu Brief k“
               const id = await o.uebergebenEinzeln!(q, teilAus(a, liste, x, datei), x + 1, liste.length);
               if (id) ids++;
               speichern(x + 1);
-            });
+            }));
             s.teile += ids;
             erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
             await nach(q, { teile: [], anzahl: liste.length });
             void o.dienste.stapelVergessen(f);
             continue;
           }
-          const dateien = ganz ? [f] : await o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz));
+          const dateien = ganz ? [f] : await lebt(o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz)));
           const fertige: StapelTeil[] = dateien.map((datei, x) => teilAus(a, liste, x, datei));
-          s.teile += (await o.uebergeben(q, fertige, !ganz, (k) => speichern(Math.min(k, liste.length)))).length;
+          s.teile += (await lebt(o.uebergeben(q, fertige, !ganz, (k) => speichern(Math.min(k, liste.length))))).length;
           erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
           await nach(q, { teile: fertige });
           void o.dienste.stapelVergessen(f);

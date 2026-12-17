@@ -244,4 +244,36 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   await new Promise((ok) => setTimeout(ok, 40)); assert.ok(Date.now() - letzterHerzschlag() >= 30, "über der eigenen Frist kein Herzschlag mehr");
   gruen("Laufzeile: „liest Seite 43 … (seit 2 min)“, „schreibt Brief 5 von 14“, „Keine Bewegung seit 5 min“, nie „hängt“; Rechnung lebt nur innerhalb ihrer Frist (Gegenprobe)");
 }
-console.log(`\nNachtlauf (2.28.120/122): ${n} grün`);
+{
+  // 2.28.123 (Klaus 17.12.): langes Speichern ohne Seitenwechsel ist Bewegung (kein „Keine Bewegung“), jede Leistenmeldung des Dienstes auch;
+  // die Zeile bekommt die Kurzform „PDF 1/1 · speichert 0/2“. Gegenprobe alter Stand (__stapelLauf122): beim Speichern kein Lebenszeichen.
+  const { letzterHerzschlag } = await import("../stapel-werkzeug/herzschlag.ts");
+  async function messen(alt) {
+    globalThis.__stapelLauf122 = alt; globalThis.__stapelHerz = undefined;
+    const zeilen = [], beimSpeichern = [];
+    const nl = nachtlauf({ dienste: dienste({ seiten: 4 }), speicher: speicher(), name: "Nachtlauf", vorgang: (m) => zeilen.push(m),
+      uebergeben: async (_q, t) => { // Speichern dauert: 300 ms ohne eigene Meldung
+        const t0 = Date.now(); await new Promise((r) => setTimeout(r, 150)); beimSpeichern.push(letzterHerzschlag() - t0); await new Promise((r) => setTimeout(r, 150)); return t.map(() => "x"); },
+      wach: async () => ({ start: async () => {}, update: async () => {}, stop: async () => {} }) });
+    const vor = Date.now(); await nl.starten(quellen(["Post.pdf"]));
+    globalThis.__stapelLauf122 = false;
+    return { lebt: beimSpeichern[0] >= 140, zeilen, vorDienst: letzterHerzschlag() >= vor };
+  }
+  const neu = await messen(false), alt = await messen(true);
+  assert.ok(neu.lebt, "während des Speicherns gilt die Arbeit als lebendig (Rechnung innerhalb ihrer Frist)");
+  assert.ok(neu.zeilen.some((z) => z.kurz === "PDF 1/1 · speichert 0/2"), JSON.stringify(neu.zeilen.map((z) => z.kurz)));
+  assert.ok(neu.zeilen.some((z) => z.kurz === "PDF 1/1 · liest S. 3/4"), "Kurzform beim Lesen");
+  assert.ok(neu.zeilen.every((z) => z.fertig ? !z.kurz : true), "fertige Zeile ohne Kurzform");
+  assert.ok(neu.vorDienst, "Leistenmeldungen des Dienstes zählen als Herzschlag");
+  assert.ok(!alt.lebt && alt.zeilen.every((z) => !z.kurz), "Gegenprobe alter Stand: beim Speichern kein Lebenszeichen, keine Kurzform");
+  gruen("langes Speichern ohne Seitenwechsel = Bewegung, Leistenmeldung = Herzschlag, Kurzform „PDF 1/1 · speichert 0/2“ / „liest S. 3/4“; Gegenprobe alter Stand rot");
+}
+{
+  const { laufKurz, HAENGT_AB } = await import("../stapel-werkzeug/aktiv-text.ts");
+  assert.equal(HAENGT_AB, 5 * 60000, "Stillstand erst nach 5 min (Klaus 17.12.)");
+  assert.equal(laufKurz({ pdf: 70, pdfs: 93, speichern: { k: 2, n: 9 }, seite: 40, seiten: 40 }), "PDF 70/93 · speichert 2/9");
+  assert.equal(laufKurz({ seite: 23, seiten: 40 }), "liest S. 23/40");
+  assert.equal(laufKurz({ seite: 23, seiten: 40, erkennen: true }), "erkennt S. 23/40");
+  gruen("Kurzform der Laufzeile: „PDF 70/93 · speichert 2/9“, „liest S. 23/40“; Stillstand erst nach 5 min");
+}
+console.log(`\nNachtlauf (2.28.120–123): ${n} grün`);

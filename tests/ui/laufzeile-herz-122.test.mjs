@@ -5,6 +5,7 @@
 //  • Gegenprobe alter Stand (__stapelHerzAlt): dieselbe lange Seite zeigt „hängt?“.
 // Grenzen für die Probe gesenkt (lang ab 2 s, Stillstand ab 4 s statt 15 s / 60 s). Fotos 1280, 360 und 360 bei Schrift 150 % in
 // docs/vorschau/laufzeile-herz-122/. Erfundene, gescannte Briefe (Bild-PDF ohne Textschicht).
+// 2.28.123: die Laufzeile ist kurz (Klaus 17.12.) – die Phase steht hinter ▾; die Probe klappt auf und misst die Zeile der Einzelheiten.
 import { startApp, launchBrowser, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
 import { stapel } from "./_stapel-briefe.mjs";
 
@@ -50,8 +51,10 @@ async function fenster(groesse, schrift, name, vor) {
 async function beobachten(page, ms, foto) {
   const phasen = new Set(), still = new Set(); let mass = null;
   for (const bis = Date.now() + ms; Date.now() < bis;) {
+    // 2.28.123 (Klaus 17.12.): die Phase steht hinter ▾ der kurzen Laufzeile – aufklappen, wenn zu
+    await page.evaluate(() => { const k = document.querySelector('[data-stapel-stand] [data-laufzeile-pfeil="zu"]'); if (k) k.click(); });
     const r = await page.evaluate(() => { const z = document.querySelector("[data-stapel-stand] [data-laufzeile]"); if (!z) return null;
-      const p = z.querySelector("[data-stapel-phase]"), h = z.querySelector("[data-stapel-haengt]"), t = z.querySelector("[data-stapel-stand-text]");
+      const p = z.querySelector("[data-stapel-phase]"), h = z.querySelector("[data-stapel-haengt]"), t = z.querySelector("[data-laufzeile-details]") || z.querySelector("[data-stapel-stand-text]");
       const pr = p?.getBoundingClientRect(), zr = z.getBoundingClientRect();
       // ganz lesbar: die Phase liegt im Rahmen der Laufzeile und wird nicht mit „…“ gekürzt
       return { phaseGanz: !!p && pr.right <= zr.right + 1 && pr.left >= zr.left - 1 && !(t.scrollWidth > t.clientWidth + 1 && t.textContent.startsWith(p.textContent) && t.clientWidth < pr.width), phase: p?.textContent || "", haengt: h?.textContent || "", hoch: Math.round(z.querySelector(".laufzeile-reihe").getBoundingClientRect().height), ueber: document.documentElement.scrollWidth > innerWidth + 1,

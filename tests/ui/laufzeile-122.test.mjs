@@ -31,6 +31,8 @@ const GROESSEN = [[{ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 
 
 async function fenster(groesse, name) {
   const ctx = await browser.newContext(groesse);
+  // 2.28.123: kurze Laufzeile – der ganze Wortlaut steht im Hinweis (title) des kurzen Textes
+  await ctx.addInitScript(() => { window.voll = (el) => el?.getAttribute("title") || el?.textContent || ""; });
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
@@ -46,7 +48,7 @@ async function fenster(groesse, name) {
 
 /** wartet, bis die Seite ≥ 2 erkannt wird, lässt dann die nächste Texterkennung hängen und senkt die Grenze für „hängt?“ */
 async function haengenLassen(page) {
-  await page.waitForFunction(() => /Seite [2-9] von/.test(document.querySelector("[data-stapel-stand-text]")?.textContent || ""), null, { timeout: 120000 });
+  await page.waitForFunction(() => /Seite [2-9] von/.test(window.voll(document.querySelector("[data-stapel-stand-text]")) || ""), null, { timeout: 120000 });
   await page.evaluate(() => { window.__stapelOcrHaengt = 1; window.__stapelHaengtAb = 3000; });
   await page.waitForSelector("[data-stapel-haengt]", { timeout: 60000 });
 }
@@ -59,8 +61,10 @@ try {
       for (let i = 0; i < 80 && !arten.has("erkennen"); i++) { const a = await page.locator("[data-stapel-stand] [data-stapel-aktiv]").getAttribute("data-stapel-aktiv").catch(() => null); if (a) arten.add(a); await page.waitForTimeout(100); }
       const m = await page.evaluate(() => { const z = document.querySelector("[data-stapel-stand] [data-laufzeile]"), r = z.getBoundingClientRect();
         const punkte = z.querySelectorAll("[data-stapel-aktiv] i").length, anim = getComputedStyle(z.querySelector("[data-stapel-aktiv] i:nth-child(2)")).animationName;
-        const teile = ["[data-stapel-aktiv]", "[data-stapel-balken]", "[data-stapel-stand-text]", "[data-stapel-abbrechen]"].map((s) => z.querySelector(s)?.getBoundingClientRect());
-        return { punkte, anim, text: z.querySelector("[data-stapel-stand-text]").textContent, hoch: Math.round(r.height), eineZeile: teile.every((t) => t && Math.abs((t.top + t.height / 2) - (teile[0].top + teile[0].height / 2)) < 6),
+        // 2.28.123: kurze Zeile – der Balken liegt als dünne Linie darunter (gehört dazu, steht aber nicht in der Mitte der Zeile)
+        const balken = !!z.querySelector("[data-stapel-balken]");
+        const teile = ["[data-stapel-aktiv]", "[data-stapel-stand-text]", "[data-stapel-abbrechen]"].map((s) => z.querySelector(s)?.getBoundingClientRect());
+        return { punkte, anim, text: window.voll(z.querySelector("[data-stapel-stand-text]")), hoch: Math.round(r.height), eineZeile: balken && teile.every((t) => t && Math.abs((t.top + t.height / 2) - (teile[0].top + teile[0].height / 2)) < 6),
           rollen: z.querySelectorAll("[role=progressbar]").length, ueber: document.documentElement.scrollWidth > innerWidth + 1 }; });
       await page.screenshot({ path: `${FOTO}stapel-fenster-${b}.png` });
       return soll(m.punkte === 4 && arten.has("erkennen") && new RegExp(`^PDF 1 von 1 · Seite \\d+ von ${SEITEN.length} · Post Februar\\.pdf`).test(m.text) && m.eineZeile && m.rollen === 1 && m.hoch <= 32 && !m.ueber, { ...m, arten: [...arten] }) && `${m.text} · Welle „${m.anim}“`;
@@ -68,11 +72,11 @@ try {
     if (b === 1280) {
       await step("„Neu starten“ bei echtem Stillstand (Texterkennung kehrt nie zurück): bricht SOFORT ab und liest dieselbe Datei ab den gemerkten Seiten weiter („fortgesetzt“), bis zum Ergebnis", async () => {
         await haengenLassen(page);
-        const bei = await page.locator("[data-stapel-stand-text]").innerText();
+        const bei = await page.evaluate(() => window.voll(document.querySelector("[data-stapel-stand-text]")));
         await page.screenshot({ path: `${FOTO}haengt-1280.png` });
         const t0 = Date.now();
         await page.click("[data-stapel-neu-starten]");
-        const weiter = await page.waitForFunction(() => /fortgesetzt/.test(document.querySelector("[data-stapel-stand-text]")?.textContent || "") ? document.querySelector("[data-stapel-stand-text]").textContent : null, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => null);
+        const weiter = await page.waitForFunction(() => /fortgesetzt/.test(window.voll(document.querySelector("[data-stapel-stand-text]")) || "") ? window.voll(document.querySelector("[data-stapel-stand-text]")) : null, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => null);
         const ms = Date.now() - t0;
         await page.waitForSelector("[data-stapel-art]", { timeout: 180000 });
         const briefe = await page.locator("[data-stapel-art]").getAttribute("data-stapel-briefe");
@@ -89,10 +93,10 @@ try {
     await step("Gegenprobe alter Stand (__stapelNeuAlt): „Neu starten“ bei hängender Seite → 8 s lang kein Weiterlesen, kein Ergebnis", async () => {
       await page.evaluate(() => { window.__stapelNeuAlt = true; });
       await haengenLassen(page);
-      const bei = await page.locator("[data-stapel-stand-text]").innerText();
+      const bei = await page.evaluate(() => window.voll(document.querySelector("[data-stapel-stand-text]")));
       await page.click("[data-stapel-neu-starten]");
       await page.waitForTimeout(8000);
-      const r = await page.evaluate(() => ({ text: document.querySelector("[data-stapel-stand-text]")?.textContent || "", art: !!document.querySelector("[data-stapel-art]") }));
+      const r = await page.evaluate(() => ({ text: window.voll(document.querySelector("[data-stapel-stand-text]")) || "", art: !!document.querySelector("[data-stapel-art]") }));
       return soll(!/fortgesetzt/.test(r.text) && !r.art, { bei, ...r }) && `${bei} → steht`;
     });
     await ctx.close();
@@ -100,18 +104,18 @@ try {
 
   // Hintergrund-Zeilen oben in der Hülle: dieselbe Laufzeile
   for (const [groesse, b] of process.env.NUR_NEU ? [] : GROESSEN) {
-    const ctx = await browser.newContext(groesse); const page = await ctx.newPage(); page.setDefaultTimeout(20000);
+    const ctx = await browser.newContext(groesse); await ctx.addInitScript(() => { window.voll = (el) => el?.getAttribute("title") || el?.textContent || ""; }); const page = await ctx.newPage(); page.setDefaultTimeout(20000);
     await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
-    await step(`${b} px – Hintergrund-Zeile = Laufzeile: Welle, Name, „Seite 3 von 9 · 3 von 9“, Balken darunter (33 %), genau EINE Rolle progressbar`, async () => {
+    await step(`${b} px – Hintergrund-Zeile = Laufzeile: Welle, Name, kurz „liest S. 3/9“ (ganzer Wortlaut „Seite 3 von 9 · 3 von 9“ im Hinweis, seit 2.28.123), Balken darunter (33 %), genau EINE Rolle progressbar`, async () => {
       await page.evaluate(() => window.dispatchEvent(new CustomEvent("familienakte:vorgang", { detail: { id: "probe-lauf", name: "Organizer sortiert", n: 3, gesamt: 9, text: "Seite 3 von 9" } })));
       await page.waitForSelector("[data-hintergrund-vorgang='probe-lauf'] [data-laufzeile]");
       const m = await page.evaluate(() => { const z = document.querySelector("[data-hintergrund-vorgang='probe-lauf']");
         const reihe = z.querySelector(".laufzeile-reihe").getBoundingClientRect(), bal = z.querySelector("[data-stapel-balken]").getBoundingClientRect();
-        return { welle: z.querySelector("[data-stapel-aktiv]")?.dataset.stapelAktiv, name: z.querySelector(".laufzeile-name")?.textContent, text: z.querySelector(".laufzeile-text")?.textContent,
+        return { welle: z.querySelector("[data-stapel-aktiv]")?.dataset.stapelAktiv, name: z.querySelector(".laufzeile-name")?.textContent, text: z.querySelector(".laufzeile-text")?.textContent, voll: z.querySelector(".laufzeile-text")?.getAttribute("title"),
           breite: z.querySelector("[data-stapel-balken] > i")?.style.width, darunter: bal.top >= reihe.bottom - 1, ganz: bal.width > reihe.width * 0.9,
           rollen: z.querySelectorAll("[role=progressbar]").length + (z.getAttribute("role") === "progressbar" ? 1 : 0), ueber: document.documentElement.scrollWidth > innerWidth + 1 }; });
       await page.screenshot({ path: `${FOTO}hintergrund-${b}.png` });
-      return soll(m.welle === "erkennen" && m.name === "Organizer sortiert" && m.text === "Seite 3 von 9 · 3 von 9" && m.breite === "33%" && m.darunter && m.ganz && m.rollen === 1 && !m.ueber, m) && `${m.name}: ${m.text}`;
+      return soll(m.welle === "erkennen" && m.name === "Organizer sortiert" && m.text === "liest S. 3/9" && m.voll === "Seite 3 von 9 · 3 von 9" && m.breite === "33%" && m.darunter && m.ganz && m.rollen === 1 && !m.ueber, m) && `${m.name}: ${m.text}`;
     });
     await ctx.close();
   }

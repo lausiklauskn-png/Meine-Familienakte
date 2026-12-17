@@ -31,3 +31,15 @@ export function rechnet<T>(p: Promise<T>, frist: number): Promise<T> {
   p.then(fertig, fertig);
   return p;
 }
+
+/** 2.28.123 (Klaus 17.12.: „Keine Bewegung“ nach Bildschirm aus/an, obwohl der Lauf weiterlief): bei gedrosselter Seite (Bildschirm aus,
+ *  App im Hintergrund) kommen Zeitgeber und Herzschläge nicht an. Wird die Seite wieder sichtbar, misst die Laufzeile neu – das zählt als
+ *  Bewegung. Einmal je Fenster angebunden. */
+export function aufwachenAnbinden(): void {
+  const g = globalThis as { __stapelHerzWach?: boolean; document?: Document; addEventListener?: Window["addEventListener"] };
+  if (g.__stapelHerzWach || !g.document || !g.addEventListener) return;
+  g.__stapelHerzWach = true;
+  const wach = () => { if (g.document!.visibilityState !== "hidden") herzschlag(); };
+  g.document.addEventListener("visibilitychange", wach);
+  g.addEventListener("pageshow", wach); g.addEventListener("focus", wach); g.addEventListener("resume", wach as EventListener);
+}

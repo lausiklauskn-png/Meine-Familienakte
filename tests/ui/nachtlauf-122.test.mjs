@@ -47,7 +47,7 @@ async function lesen(display) {
   await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
   const ok = await page.waitForSelector("[data-stapel-art]", { timeout: display ? 15000 : 150000 }).then(() => true, () => false);
   // direkt lesen: das jeweils fehlende Element ließ den Locator die volle Wartezeit (120 s) warten (CI-Zeit, HS4 16.12.)
-  const { text, briefe } = await page.evaluate(() => ({ text: document.querySelector("[data-stapel-stand-text]")?.textContent || "", briefe: document.querySelector("[data-stapel-art]")?.getAttribute("data-stapel-briefe") ?? null }));
+  const { text, briefe } = await page.evaluate(() => ({ text: ((e) => e?.getAttribute("title") || e?.textContent || "")(document.querySelector("[data-stapel-stand-text]")) || "", briefe: document.querySelector("[data-stapel-art]")?.getAttribute("data-stapel-briefe") ?? null }));
   await ctx.close();
   return { ok, text, briefe, errors };
 }

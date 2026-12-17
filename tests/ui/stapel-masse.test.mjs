@@ -33,6 +33,8 @@ const folge = (n) => Array.from({ length: n }, (_, i) => i % 10);
 /** Jeder Brief eigen (Aktenzeichen je Nummer) – sonst wären Brief 1 und 11 dieselbe Datei und die Akte legte sie zu Recht nicht doppelt ab. */
 const eigen = (st, nr) => ({ ...st, seiten: st.seiten.map((s) => s.zeilen ? { ...s, zeilen: [...s.zeilen, { text: `Unser Zeichen Probe-${nr}-${s.zeilen.length}`, y: 92, x: 12, gr: 1.2 }] } : s) });
 async function werkzeug(page) { if (!await page.locator("[data-eingang-kacheln]").isVisible().catch(() => false)) await footer(page, "Eingang"); await page.evaluate(() => dispatchEvent(new Event("familienakte:stapel-pruefen-oeffnen"))); await page.waitForSelector('[data-stapel-pruefen="Wählen"]'); }
+/** sichtbarer Kurztext der Laufzeile + ganzer Stand aus dem title (seit 2.28.123 kurz: „liest S. 12/30“). */
+const standVoll = () => { const p = document.querySelector("[data-stapel-stand]"); if (!p) return ""; const t = p.querySelector("[data-stapel-stand-text]"); return `${p.textContent || ""} ${t?.getAttribute("title") || ""}`; };
 const einordnenFertig = (page, n, ms) => page.waitForFunction((n) => document.querySelectorAll("[data-stapel-karte] [data-feld=titel]").length === n && ![...document.querySelectorAll("[data-stapel-termine]")].some((e) => e.dataset.stapelTermine === "liest"), n, { timeout: ms, polling: 1000 });
 
 try {
@@ -80,14 +82,14 @@ try {
     await page.setInputFiles("[data-stapel-datei]", [{ name: "Altakte Stapel.pdf", mimeType: "application/pdf", buffer: Buffer.from(await textPdf(page, st.seiten), "base64") }]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
     const halt = Math.floor(st.seiten.length * 0.4);
-    await page.waitForFunction((h) => { const m = (document.querySelector("[data-stapel-stand]")?.textContent || "").match(/Seite (\d+) von/); return m && Number(m[1]) >= h; }, halt, { timeout: 300000, polling: 50 });
-    const beimHalt = await page.locator("[data-stapel-stand]").innerText();
+    await page.waitForFunction(({ h, f }) => { const m = new Function(`return (${f})()`)().match(/Seite (\d+) von/); return m && Number(m[1]) >= h; }, { h: halt, f: standVoll.toString() }, { timeout: 300000, polling: 50 });
+    const beimHalt = await page.evaluate(`(${standVoll})()`);
     await page.click("[data-stapel-abbrechen]");
     await page.waitForSelector("[data-stapel-hinweis]", { timeout: 60000 });
     const t0 = Date.now();
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
-    await page.waitForFunction(() => /fortgesetzt/.test(document.querySelector("[data-stapel-stand]")?.textContent || "") || !!document.querySelector("[data-stapel-art]"), null, { timeout: 300000, polling: 50 });
-    const weiter = await page.locator("[data-stapel-stand], [data-stapel-art]").first().innerText();
+    await page.waitForFunction((f) => /fortgesetzt/.test(new Function(`return (${f})()`)()) || !!document.querySelector("[data-stapel-art]"), standVoll.toString(), { timeout: 300000, polling: 50 });
+    const weiter = await page.evaluate(`(${standVoll})() || document.querySelector("[data-stapel-art]")?.innerText || ""`);
     await page.waitForSelector("[data-stapel-art]", { timeout: 600000 });
     const art = await page.locator("[data-stapel-art]").innerText();
     const schnitte = await page.$$eval("[data-schnitt]", (b) => b.filter((x) => x.dataset.schnittArt !== "aus").map((x) => Number(x.dataset.schnitt)));

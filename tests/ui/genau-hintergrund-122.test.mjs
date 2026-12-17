@@ -32,7 +32,7 @@ const pdfText = (page, b64) => page.evaluate(async (b64) => {
 }, b64);
 const register = (page) => page.evaluate(async () => { const f = window.__vaultFixture; return f.readLocalVaultData(await f.browserVault()); });
 /** jede Fassung der Zeile „Genau lesen“ mitschreiben */
-const zeilenLog = (page) => page.evaluate(() => { window.__genauLog = []; new MutationObserver(() => { const e = document.querySelector("[data-hintergrund-vorgang='genau-lesen']"); const t = e ? e.innerText.replace(/\s+/g, " ") : ""; if (t && t !== window.__genauLog.at(-1)) window.__genauLog.push(t); }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
+const zeilenLog = (page) => page.evaluate(() => { window.__genauLog = []; new MutationObserver(() => { const e = document.querySelector("[data-hintergrund-vorgang='genau-lesen']"); const t = e ? `${e.innerText} ${e.querySelector("[data-stapel-stand-text]")?.getAttribute("title") || ""}`.replace(/\s+/g, " ").trim() : ""; if (t && t !== window.__genauLog.at(-1)) window.__genauLog.push(t); }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
 
 try {
   // 1) Übergabe aus dem Organizer (bestätigt) → abgelegt → „Genau lesen“ läuft von selbst, Ergebnis im Register
