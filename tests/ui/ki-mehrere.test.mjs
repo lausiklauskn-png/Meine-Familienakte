@@ -49,11 +49,20 @@ try {
     const grund = page.locator("[data-ki-kopieren-grund]"); await grund.waitFor({ timeout: 20000 });
     const t = await grund.innerText();
     soll(/Schlüssel/.test(t), t);
+    // 2.28.123 (Klaus: Rückfragen der KI „T4 …“ ließen sich keiner Datei zuordnen): „Kennungen (n)“ zeigt T1 = Name nur auf dem Gerät.
+    const kenn = await page.locator("[data-ki-kennungen]").evaluate((d) => { d.open = true; return [...d.querySelectorAll("[data-ki-kennung]")].map((li) => li.textContent.replace(/\s+/g, " ").trim()); });
+    const auftrag = await page.locator("[data-ki-kopier-auftrag]").inputValue();
+    soll(kenn.length === 3 && kenn.every((k, i) => k.startsWith(`T${i + 1} `)) && ["Wasser", "Kasse", "Verein"].every((w) => kenn.some((k) => k.includes(w))) && !/Brief (Wasser|Kasse|Verein)/.test(auftrag), { kenn, auftrag: auftrag.slice(0, 200) });
+    // Gegenprobe alter Stand: ohne die Liste sind „T1 … T3“ im Fenster nicht zuzuordnen
+    await page.evaluate(() => { window.__kennungenAlt = true; });
+    await page.locator("[data-ki-kopier-antwort]").fill(" "); await page.locator("[data-ki-kopier-antwort]").fill("");
+    soll(!(await page.locator("[data-ki-kennungen]").count()), "Gegenprobe: Kennungen trotz alt sichtbar");
+    await page.evaluate(() => { delete window.__kennungenAlt; });
     await page.locator("[data-ki-kopieren-zu]").click();
     soll(/nichts geändert/.test(await page.locator("[data-ki-mehrere-hinweis]").innerText()), "kein Hinweis nach dem Schließen des Kopier-Wegs");
     await page.locator("[data-ki-mehrere] .modal-actions button", { hasText: "Abbrechen" }).click();
     await page.locator("[data-ki-mehrere]").waitFor({ state: "detached" });
-    return t.slice(0, 120);
+    return `${t.slice(0, 80)} · Kennungen T1–T3 mit Namen, nicht im Auftrag`;
   });
 
   // Schlüssel eintragen (erfunden) über ✦ › Direkt mit Claude – in Basic gilt er nur bis zum Neuladen.

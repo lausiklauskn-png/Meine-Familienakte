@@ -23,7 +23,7 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
   const [hinweis, setHinweis] = useState("");
   const [fehler, setFehler] = useState<string[]>([]);
   const [zeilen, setZeilen] = useState<Zeile[] | null>(null);
-  const [kopie, setKopie] = useState<{ auftraege: Array<{ auftrag: string; lesen: (a: string) => Map<string, KiSortVorschlag> }>; grund: string } | null>(null);
+  const [kopie, setKopie] = useState<{ auftraege: Array<{ auftrag: string; lesen: (a: string) => Map<string, KiSortVorschlag>; kennungen?: Array<{ k: string; id: string }> }>; grund: string } | null>(null);
   const [arbeit, setArbeit] = useState(false);
   const [ergebnis, setErgebnis] = useState("");
   const abbruch = useRef<AbortController | null>(null);
@@ -85,6 +85,6 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
         {zeilen && zeilen.length > 0 && <button type="button" className="button primary" disabled={arbeit} {...sperrKnopf(!arbeit && !gewaehlt.length ? { grund: "Erst mindestens einen Vorschlag anhaken – dann übernehmen.", ziel: ".ki-mehrere input[type=checkbox], [data-ki-mehrere] input[type=checkbox]" } : null, () => void los())} data-ki-mehrere-uebernehmen>{arbeit ? "Wird übernommen …" : `Übernehmen (${gewaehlt.length})`}</button>}
       </div>
     </section>
-    {kopie && <KiKopierFenster titel="Mit KI einordnen" grund={kopie.grund} auftraege={kopie.auftraege.map((x) => ({ auftrag: x.auftrag, lesen: (a) => { const m = x.lesen(a); if (m.size) dazu(m); return m.size; } }))} onClose={() => { setKopie(null); if (!zeilen) setHinweis("Kopier-Weg geschlossen – nichts geändert."); }}/>}
+    {kopie && <KiKopierFenster titel="Mit KI einordnen" grund={kopie.grund} auftraege={kopie.auftraege.map((x) => ({ auftrag: x.auftrag, kennungen: x.kennungen?.map((k) => { const st = stuecke.find((y) => y.id === k.id); return { k: k.k, name: st?.titel || st?.name || k.id }; }), lesen: (a) => { const m = x.lesen(a); if (m.size) dazu(m); return m.size; } }))} onClose={() => { setKopie(null); if (!zeilen) setHinweis("Kopier-Weg geschlossen – nichts geändert."); }}/>}
   </div>;
 }

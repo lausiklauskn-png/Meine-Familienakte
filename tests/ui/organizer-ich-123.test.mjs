@@ -12,9 +12,10 @@ async function organizer(page) {
   await page.frameLocator("[data-organizer-rahmen]").locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
   return page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url()));
 }
-async function akte({ besitzer, alt }) {
+async function akte({ besitzer, alt, gesAlt }) {
   const ctx = await browser.newContext(DESKTOP);
   if (alt) await ctx.addInitScript(() => { window.__ichAlt = true; });
+  if (gesAlt) await ctx.addInitScript(() => { window.__gesundheitZurKiAlt = true; });
   const page = await ctx.newPage(); page.setDefaultTimeout(30000);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   await vaultFixture(page);
@@ -28,7 +29,7 @@ async function akte({ besitzer, alt }) {
   return { ctx, page, fr: await organizer(page) };
 }
 try {
-  const { ctx, fr } = await akte({ besitzer: true });
+  const { ctx, page, fr } = await akte({ besitzer: true });
   await step("DO_RAHMEN.ich gibt Name und Namensteile des Handy-Besitzers – keine Anschrift, keine PLZ", async () => {
     const r = await fr.evaluate(() => window.DO_RAHMEN?.ich?.());
     const roh = JSON.stringify(r || {});
@@ -40,6 +41,14 @@ try {
       bruder: window.DO_RAHMEN.ichImText("Herrn Jonas Beispiel-Muster\nAm Hafen 3\n24937 Flensburg") }));
     return soll(r.eigen.name && r.eigen.anschrift && !r.bruder.name && !r.bruder.anschrift, r) && JSON.stringify(r);
   });
+  await step("DO_RAHMEN.gesundheitZurKi liest die Wahl „Gesundheit verdeckt / frei“ der Akte (ab Werk verdeckt)", async () => {
+    const vorher = await fr.evaluate(() => window.DO_RAHMEN?.gesundheitZurKi?.());
+    await page.evaluate(() => localStorage.setItem("familienakte-ki-gesundheit-v1", "frei"));
+    const frei = await fr.evaluate(() => window.DO_RAHMEN.gesundheitZurKi());
+    await page.evaluate(() => localStorage.setItem("familienakte-ki-gesundheit-v1", "an"));
+    const wieder = await fr.evaluate(() => window.DO_RAHMEN.gesundheitZurKi());
+    return soll(vorher === "verdeckt" && frei === "frei" && wieder === "verdeckt", { vorher, frei, wieder }) && `${vorher} → ${frei} → ${wieder}`;
+  });
   await ctx.close();
   await step("Gegenprobe: ohne gewählten Besitzer gibt ich() null und ichImText immer nein", async () => {
     const g = await akte({ besitzer: false });
@@ -47,11 +56,14 @@ try {
     await g.ctx.close();
     return soll(r.ich === null && !r.t.name && !r.t.anschrift, r) && JSON.stringify(r);
   });
-  await step("Gegenprobe alter Stand (__ichAlt): kein DO_RAHMEN.ich", async () => {
+  await step("Gegenprobe alter Stand (__ichAlt / __gesundheitZurKiAlt): kein DO_RAHMEN.ich bzw. gesundheitZurKi", async () => {
     const g = await akte({ besitzer: true, alt: true });
     const da = await g.fr.evaluate(() => typeof window.DO_RAHMEN?.ich);
     await g.ctx.close();
-    return soll(da === "undefined", da) && da;
+    const h = await akte({ besitzer: false, gesAlt: true });
+    const ges = await h.fr.evaluate(() => typeof window.DO_RAHMEN?.gesundheitZurKi);
+    await h.ctx.close();
+    return soll(da === "undefined" && ges === "undefined", { da, ges }) && `ich: ${da}, gesundheitZurKi: ${ges}`;
   });
 } catch (e) { fail("Ablauf", String(e?.message || e)); }
 finally { await browser.close(); await app.stop(); }

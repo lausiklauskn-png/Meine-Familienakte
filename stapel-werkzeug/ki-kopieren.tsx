@@ -5,7 +5,8 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 
-export type KopierSchritt = { auftrag: string; lesen: (antwort: string) => number };
+/** `kennungen`: „T1 = Dateiname“ – nur auf dem Gerät gezeigt, damit Rückfragen der KI („Was ist T4?“) zuzuordnen sind. */
+export type KopierSchritt = { auftrag: string; lesen: (antwort: string) => number; kennungen?: Array<{ k: string; name: string }> };
 
 export function KiKopierFenster({ titel, grund, auftraege, onClose }: { titel: string; grund: string; auftraege: KopierSchritt[]; onClose: () => void }) {
   const [k, setK] = useState(0);
@@ -28,6 +29,11 @@ export function KiKopierFenster({ titel, grund, auftraege, onClose }: { titel: s
       <label className="stapel-ki-feld"><span>1 Auftrag (Namen und Anschriften sind ersetzt, z. B. ⟦NAME-1⟧)</span>
         <textarea readOnly value={jetzt.auftrag} rows={6} data-ki-kopier-auftrag/></label>
       <div className="button-row"><button type="button" className="button secondary" onClick={() => void kopieren()} data-ki-kopier-knopf>Kopieren</button></div>
+      {jetzt.kennungen && jetzt.kennungen.length > 0 && !(globalThis as { __kennungenAlt?: boolean }).__kennungenAlt && <details className="stapel-ki-kennungen" data-ki-kennungen={jetzt.kennungen.length}>
+        <summary>Kennungen ({jetzt.kennungen.length})</summary>
+        <ul>{jetzt.kennungen.map((x) => <li key={x.k} data-ki-kennung={x.k}><strong>{x.k}</strong> <span title={x.name}>{x.name}</span></li>)}</ul>
+        <small>Nur hier auf dem Gerät – die KI sieht nur die Kennungen.</small>
+      </details>}
       <label className="stapel-ki-feld"><span>2 Antwort der KI hier einfügen</span>
         <textarea value={antwort} onChange={(e) => setAntwort(e.target.value)} rows={5} data-ki-kopier-antwort/></label>
       {stand && <p className="stapel-unterzeile" role="status" data-ki-kopieren-stand>{stand}</p>}

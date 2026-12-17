@@ -17,22 +17,41 @@ const PLATZHALTER = /⟦[A-Z][A-Z0-9_]*-\d+⟧/;
 
 // ---------- Weg 1: Sortieren und benennen ----------
 export type KiTeil = { id: string; text: string };
+
+/** 2.28.123 (Klaus, Wortlaut wie im Organizer): erst ausschließen, dann fragen. */
+export const AUSSCHLUSS_SATZ = "Bevor du fragst: prüfe, ob die Antwort aus den übrigen Unterlagen folgt (Zeiträume, Eintritt/Kündigung, Absender, Aktenzeichen). Bleibt nur EINE Möglichkeit, ordne zu und nenne kurz den Grund; frage nur bei zwei oder mehr.";
+/** Nummer eines Teils in der Übersicht aller gewählten Teile (T1 … über alle Stücke hinweg). */
+const nummerIn = (alle: readonly KiTeil[], t: KiTeil, ersatz: number) => { const i = alle.findIndex((x) => x.id === t.id); return i >= 0 ? i + 1 : ersatz; };
 export type KiSortVorschlag = { absender: string; art: string; datum: string | null; bereich: string; frist: { datum: string; was: string } | null; titel: string };
 
 /** Auftrag für ALLE gewählten Teile (pseudonymisiert, eine Zuordnung). `null` = ein Teil hätte noch Klartext enthalten → nichts geht hinaus. */
-export function sortierAuftrag(tor: KiTor, teile: KiTeil[], bereiche: readonly string[], arten: readonly string[]): { auftrag: string; map: Record<string, string>; leck: string | null } {
+export function sortierAuftrag(tor: KiTor, teile: KiTeil[], bereiche: readonly string[], arten: readonly string[], o: { alle?: readonly KiTeil[] } = {}): { auftrag: string; map: Record<string, string>; leck: string | null } {
   let map: Record<string, string> = {};
   const stuecke: string[] = [];
+  const alle = o.alle || teile;
   for (const [i, t] of teile.entries()) {
     const v = tor.verdecken(t.text.slice(0, 6000), map); map = v.map;
     if (v.leck) return { auftrag: "", map, leck: v.leck };
-    stuecke.push(`### T${i + 1}\n${v.text}`);
+    stuecke.push(`### T${nummerIn(alle, t, i + 1)}\n${v.text}`);
+  }
+  // 2.28.123 Ausschlussverfahren: die verdeckte Übersicht ALLER gewählten Unterlagen (Kennung, Briefkopf und Betreff aus dem Text) steht vor jedem Teil,
+  // damit die KI auch über die Stücke zu 12 hinweg ausschließen kann (Kopier-Weg und direkter Weg gleich). Eine Zeile mit Klartext entfällt.
+  const ausschluss = !(globalThis as { __ausschlussAlt?: boolean }).__ausschlussAlt;
+  const uebersicht: string[] = [];
+  if (ausschluss && alle.length > 1) for (const [i, t] of alle.entries()) {
+    // aus dem INHALT (erste zwei Zeilen: Briefkopf und Betreff) – nie Titel oder Dateiname, die gehen nicht hinaus
+    const zeile = t.text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2).join(" · ").slice(0, 140);
+    const v = tor.verdecken(zeile, map);
+    if (v.leck) { uebersicht.push(`T${i + 1}: (ohne Angaben)`); continue; }
+    map = v.map; uebersicht.push(`T${i + 1}: ${v.text.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "").replace(/\s+/g, " ")}`);
   }
   const auftrag = [
     "Ordne jeden Brief ein. Namen und Anschriften sind durch Platzhalter wie ⟦NAME-1⟧ ersetzt – übernimm Platzhalter unverändert, erfinde keine.",
     `Bereich: genau einer aus dieser Liste: ${bereiche.join(" | ")}.`,
     arten.length ? `Art: möglichst eine aus: ${arten.join(" | ")}.` : "Art: kurzes Wort (z. B. Rechnung, Bescheid, Vertrag).",
-    "Antworte NUR mit JSON: [{\"nr\":1,\"absender\":\"…\",\"art\":\"…\",\"datum\":\"JJJJ-MM-TT oder null\",\"bereich\":\"…\",\"frist\":\"JJJJ-MM-TT oder null\",\"fristWas\":\"…\"}]",
+    ...(ausschluss ? [AUSSCHLUSS_SATZ] : []),
+    `Antworte NUR mit JSON: [{"nr":${nummerIn(alle, teile[0] || { id: "", text: "" }, 1)},"absender":"…","art":"…","datum":"JJJJ-MM-TT oder null","bereich":"…","frist":"JJJJ-MM-TT oder null","fristWas":"…"${ausschluss ? ',"grund":"kurz, wenn durch Ausschluss zugeordnet"' : ""}}]`,
+    ...(uebersicht.length ? ["", `Übersicht aller ${alle.length} gewählten Unterlagen (zum Ausschließen; eingeordnet werden nur die Briefe unten):`, ...uebersicht] : []),
     "",
     ...stuecke,
   ].join("\n");
@@ -48,12 +67,12 @@ const jsonAus = (antwort: string): unknown => {
 const tag = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
 /** Antwort lesen und LOKAL zurückübersetzen (echte Namen). Bereich nur aus der Liste; unbekannte Teile fallen weg. */
-export function sortierAntwortLesen(tor: KiTor, antwort: string, map: Record<string, string>, teile: KiTeil[], bereiche: readonly string[]): Map<string, KiSortVorschlag> {
+export function sortierAntwortLesen(tor: KiTor, antwort: string, map: Record<string, string>, teile: KiTeil[], bereiche: readonly string[], alle?: readonly KiTeil[]): Map<string, KiSortVorschlag> {
   const roh = jsonAus(antwort); const out = new Map<string, KiSortVorschlag>();
   if (!Array.isArray(roh)) return out;
   const echt = (v: unknown) => (typeof v === "string" ? tor.zurueck(v, map).text.replace(PLATZHALTER, "").trim() : "");
   for (const e of roh as Array<Record<string, unknown>>) {
-    const nr = Number(e?.nr); const t = teile[nr - 1]; if (!t || out.has(t.id)) continue;
+    const nr = Number(e?.nr); const t = alle ? teile.find((x, i) => nummerIn(alle, x, i + 1) === nr) : teile[nr - 1]; if (!t || out.has(t.id)) continue;
     const absender = echt(e.absender), art = echt(e.art), datum = tag(e.datum);
     const bereich = typeof e.bereich === "string" && bereiche.includes(e.bereich) ? e.bereich : "";
     const f = tag(e.frist);
@@ -143,24 +162,26 @@ export function lernZaehlen(z: LernZaehler, e: LernEintrag): LernZaehler {
 // verliert die fertigen Stücke nicht. Ein Teil, der Klartext enthielte (`leck`), geht nicht hinaus; die übrigen schon.
 export type KiFrager = { fragen: (auftrag: string, signal?: AbortSignal) => Promise<string> };
 export type KiOcrTeil = { id: string; seiten: KiSeite[] };
-export type KopierAuftrag<E> = { auftrag: string; lesen: (antwort: string) => E };
+/** `kennungen`: welche Kennung im Auftrag (T1, T2 …) zu welchem Teil gehört – nur für die Anzeige auf dem Gerät (2.28.123, Klaus: die
+ *  Rückfragen der KI „T4 …“ ließen sich keiner Datei zuordnen). Die Namen der Dateien gehen nie in den Auftrag. */
+export type KopierAuftrag<E> = { auftrag: string; lesen: (antwort: string) => E; kennungen?: Array<{ k: string; id: string }> };
 export const KI_STUECK = 12;
 export const inStuecken = <T,>(liste: readonly T[], groesse = KI_STUECK): T[][] => Array.from({ length: Math.ceil(liste.length / groesse) }, (_, i) => liste.slice(i * groesse, i * groesse + groesse));
-type Lauf<E> = { fortschritt?: (i: number, n: number) => void; signal?: AbortSignal; jeStueck?: (e: E) => void; stueck?: number };
+type Lauf<E> = { fortschritt?: (i: number, n: number) => void; signal?: AbortSignal; jeStueck?: (e: E) => void; stueck?: number; /** alle gewählten Teile (Übersicht, Nummern) – ab Werk die übergebenen */ alle?: readonly KiTeil[] };
 const harterFehler = (e: unknown) => /Schlüssel|Internet|angehalten|abort/i.test(String((e as Error)?.message || (e as Error)?.name));
 
 /** Ein Stück Sortieren: Teile mit Klartext fallen heraus (Fehlertext), der Rest geht als EIN Auftrag. */
-function sortierStueck(tor: KiTor, stueck: KiTeil[], bereiche: readonly string[], arten: readonly string[], nr0: number, fehler: string[]) {
+function sortierStueck(tor: KiTor, stueck: KiTeil[], bereiche: readonly string[], arten: readonly string[], nr0: number, fehler: string[], alle: readonly KiTeil[]) {
   const sauber = stueck.filter((t, j) => { const a = sortierAuftrag(tor, [t], bereiche, arten); if (a.leck) fehler.push(`Teil ${nr0 + j + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.`); return !a.leck; });
-  return { sauber, a: sauber.length ? sortierAuftrag(tor, sauber, bereiche, arten) : null };
+  return { sauber, a: sauber.length ? sortierAuftrag(tor, sauber, bereiche, arten, { alle }) : null };
 }
 /** Weg 1 (Sortieren und benennen) für beliebig viele Teile. */
 export async function kiSortieren(tor: KiTor, frager: KiFrager | null, teile: KiTeil[], bereiche: readonly string[], arten: readonly string[],
   o: Lauf<Map<string, KiSortVorschlag>> = {}): Promise<{ vorschlaege: Map<string, KiSortVorschlag>; fehler: string[]; abgebrochen?: boolean } | { kopieren: Array<KopierAuftrag<Map<string, KiSortVorschlag>>>; fehler: string[] } | { leck: string }> {
-  const st = inStuecken(teile, o.stueck); const fehler: string[] = [];
+  const st = inStuecken(teile, o.stueck); const fehler: string[] = []; const alle = o.alle || teile;
   if (!frager) {
     const kopieren: Array<KopierAuftrag<Map<string, KiSortVorschlag>>> = [];
-    for (const [i, x] of st.entries()) { const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => sortierAntwortLesen(tor, antwort, a.map, sauber, bereiche) }); }
+    for (const [i, x] of st.entries()) { const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler, alle); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => sortierAntwortLesen(tor, antwort, a.map, sauber, bereiche, alle), kennungen: sauber.map((t, j) => ({ k: `T${nummerIn(alle, t, j + 1)}`, id: t.id })) }); }
     if (!kopieren.length && fehler.length) return { leck: fehler[0] };
     return { kopieren, fehler };
   }
@@ -168,9 +189,9 @@ export async function kiSortieren(tor: KiTor, frager: KiFrager | null, teile: Ki
   for (const [i, x] of st.entries()) {
     if (o.signal?.aborted) return { vorschlaege, fehler, abgebrochen: true };
     o.fortschritt?.(i + 1, st.length);
-    const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler); if (!a) continue;
+    const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler, alle); if (!a) continue;
     try {
-      const m = sortierAntwortLesen(tor, await frager.fragen(a.auftrag, o.signal), a.map, sauber, bereiche);
+      const m = sortierAntwortLesen(tor, await frager.fragen(a.auftrag, o.signal), a.map, sauber, bereiche, alle);
       for (const [k, v] of m) vorschlaege.set(k, v);
       if (m.size < sauber.length) fehler.push(`Teil ${i + 1} von ${st.length}: ${sauber.length - m.size} ohne lesbare Antwort.`);
       o.jeStueck?.(m);
@@ -198,7 +219,7 @@ export async function kiTextPruefen(tor: KiTor, frager: KiFrager | null, teile: 
   const st = inStuecken(teile, o.stueck); const fehler: string[] = [];
   if (!frager) {
     const kopieren: Array<KopierAuftrag<Map<string, KiBerichtigung[]>>> = [];
-    for (const [i, x] of st.entries()) { const a = ocrStueck(tor, x, i * (o.stueck || KI_STUECK), fehler); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => ocrLesen(a.teileA, antwort) }); }
+    for (const [i, x] of st.entries()) { const a = ocrStueck(tor, x, i * (o.stueck || KI_STUECK), fehler); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => ocrLesen(a.teileA, antwort), kennungen: a.teileA.map((x) => ({ k: x.vorsilbe, id: x.t.id })) }); }
     if (!kopieren.length && fehler.length) return { leck: fehler[0] };
     return { kopieren, fehler };
   }
@@ -224,7 +245,7 @@ export async function kiAlles(tor: KiTor, frager: KiFrager, sortTeile: KiTeil[],
     o.fortschritt?.(i + 1, st.length);
     const set = new Set(x);
     const b = await kiTextPruefen(tor, frager, ocrTeile.filter((t) => set.has(t.id)), { signal: o.signal, stueck: x.length || 1 });
-    const v = await kiSortieren(tor, frager, sortTeile.filter((t) => set.has(t.id)), bereiche, arten, { signal: o.signal, stueck: x.length || 1 });
+    const v = await kiSortieren(tor, frager, sortTeile.filter((t) => set.has(t.id)), bereiche, arten, { signal: o.signal, stueck: x.length || 1, alle: sortTeile });
     const bm = "berichtigungen" in b ? b.berichtigungen : new Map<string, KiBerichtigung[]>(), vm = "vorschlaege" in v ? v.vorschlaege : new Map<string, KiSortVorschlag>();
     for (const r of [b, v]) if ("fehler" in r) fehler.push(...r.fehler.map((f) => `Teil ${i + 1} von ${st.length}: ${f.replace(/^Teil \d+ von \d+: /, "")}`)); else if ("leck" in r) fehler.push(`Teil ${i + 1} von ${st.length}: ${r.leck}`);
     for (const [k, w] of bm) berichtigungen.set(k, w); for (const [k, w] of vm) vorschlaege.set(k, w);
