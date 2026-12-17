@@ -32,6 +32,12 @@ try {
     const pop = await page.locator("text=Belege aufbewahren").count(); await page.keyboard.press("Escape");
     return soll(!sichtbar.length && pop > 0, { sichtbar, pop });
   });
+  await step("Stand nennt Punkte, nicht Belege (2.28.124): „n von m Punkten erledigt“, ⓘ erklärt ELSTER; kein „erwarteten Belegen“ mehr", async () => {
+    const t = await page.locator("[data-steuer-stand]").innerText();
+    await page.locator("[data-steuer-stand] button[aria-label='Stand erklären']").click();
+    const pop = await page.locator("text=zählt als erledigt").count(); await page.keyboard.press("Escape");
+    return soll(/\d+ von \d+ Punkten erledigt/.test(t) && !/erwarteten Belegen/.test(t) && pop > 0, { t, pop }) && t.replace(/\s+/g, " ");
+  });
   await step("„Fehlt noch“: Lohnsteuerbescheinigung „kommt über ELSTER“", async () => soll(/Lohnsteuerbescheinigung[\s\S]*kommt über ELSTER/.test(await page.locator("[data-steuer-fehlt]").innerText()), await page.locator("[data-steuer-fehlt]").innerText()));
   await step("Zum Bestätigen (2025): Nebenkostenabrechnung 2025 vorgeschlagen; „Ja“ legt sie in „Haus & Handwerker“, bleibt nach Neuladen", async () => {
     const v = page.locator("[data-steuer-vorschlag]", { hasText: "Nebenkostenabrechnung" }); await v.waitFor();

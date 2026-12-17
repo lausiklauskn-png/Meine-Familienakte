@@ -41,10 +41,19 @@ export function erinnerungVor(frist: string, heute: string): string { const d = 
 
 /** 121 B (Klaus 15.12.2026: „20261211 2342 – Brief 9 von 10“ in der Bibliothek): der Name aus dem Organizer, wenn er etwas sagt;
  *  sonst „Art · Absender · TT.MM.JJJJ“ (z. B. „Bescheinigung · DEKRA · 02.04.2024“); nie „Brief n von m“. Fehlt alles: leer. */
+/** 2.28.124 (Klaus' Eingangsliste nach der Übergabe): Titelteile säubern – kein Trennstrich am Ende („Muster Werbe-“), kein Zeitraum als
+ *  Titelteil („ab 01.02.1997“, „vom … bis …“, „seit …“), kein Datum doppelt, kein Teil doppelt. „&“ bleibt. Gegenprobe `__titelSaeubernAlt`. */
+const ZEITRAUM = /\s*\b(?:ab|seit|vom|von|bis)\s+\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}(?:\s*(?:bis|[–-])\s*\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})?/gi;
+export function titelSaeubern(titel: string): string {
+  if ((globalThis as { __titelSaeubernAlt?: boolean }).__titelSaeubernAlt) return titel;
+  const gesehen = new Set<string>();
+  return titel.split(/\s+·\s+/).map((t) => t.replace(ZEITRAUM, "").replace(/\s*[-–]+\s*$/, "").replace(/\s{2,}/g, " ").trim())
+    .filter((t) => { const k = t.toLocaleLowerCase("de"); if (!t || gesehen.has(k)) return false; gesehen.add(k); return true; }).join(" · ");
+}
 export function ablageTitel(o: { art?: string | null; absender?: string | null; datum?: string | null }): string {
   const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(o.datum || "");
   const abs = o.absender && o.absender !== "unbekannt" ? o.absender.trim() : "";
-  return [o.art?.trim(), abs, d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" · ");
+  return titelSaeubern([o.art?.trim(), abs, d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" · "));
 }
 /** 2.28.124 (Klaus, Tablet 2.28.123: „Arbeitsverhältnis · Muster Post AG · 17.12.2026“ bei einer Unterlage ohne Briefdatum): das Datum aus
  *  dem Index gilt nur als Briefdatum, wenn es nicht der Übergabetag ist – es sei denn, du hast es im Organizer selbst bestätigt. Ein Titel
@@ -62,6 +71,7 @@ function organizerTitel(r: Record<string, unknown>, _dateiname: string, art: str
     const m = /\s*·\s*(\d{2})\.(\d{2})\.(\d{4})$/.exec(name);
     if (m && `${m[3]}-${m[2]}-${m[1]}` !== brief) name = name.slice(0, m.index).trim();
   }
+  name = titelSaeubern(name);
   if (name && !titelSchlecht(name)) return name; // ein sprechender Dateiname ist ein Organizer-Name; nur Zeitstempel, „Brief n von m“, „Scan 12“ zählen nicht
   return ablageTitel({ art, absender, datum: brief });
 }

@@ -207,4 +207,22 @@ Kto. 12345 BLZ 200 300 40`;
   gruen("Unsichere Wörter: zusammengesetzte bekannte Wörter, einzelne Zeichen, Satzzeichen am Rand, Wörterbuch des Lesens (Gegenproben: verlesen bleibt markiert)");
 }
 
+// ---------- 2.28.124: Formular-Datum in Kästchen, Trennstrich am Zeilenende (Klaus' Versicherungsnachweis; erfunden) ----------
+{
+  const formular = "Muster Post AG · Besoldungszentrum\nVersicherungsnachweis\nAusgestellt am\n24 | 02 | 97\nHerrn Tore Sandmoor\nBeschäftigung vom 01.01.1996 bis 31.12.1996";
+  assert.equal(b.briefDatum(formular, H), "1997-02-24");
+  assert.equal(b.briefDatum("Ausgestellt am 24 02 97", H), "1997-02-24");
+  assert.equal(b.briefDatum("Datum der Ausstellung: 05|11|2003", H), "2003-11-05");
+  assert.equal(b.briefDatum("Telefon 24 02 97 12", H), null); // Ziffern mit Leerzeichen ohne Datumswort bleiben kein Datum
+  globalThis.__kaestchenDatumAlt = true; const alt = b.briefDatum(formular, H); delete globalThis.__kaestchenDatumAlt;
+  assert.equal(alt, null);
+  gruen("Formular: „Ausgestellt am“ + Datum in Kästchen „24 | 02 | 97“ (auch „24 02 97“, Wort darüber) → 24.02.1997; Ziffern ohne Datumswort nicht; Gegenprobe alter Stand: kein Datum");
+  const werbe = "Muster Werbe-\ngesellschaft mbH\nHafenstr. 1\n24103 Kiel\n\nHerrn Tore Sandmoor\nLerchenstieg 14\n24937 Flensburg";
+  assert.equal(b.absenderFinden(werbe), "Muster Werbegesellschaft mbH");
+  assert.equal(b.absenderFinden("B&R Muster Logistik GmbH\nHafenstr. 1\n24103 Kiel"), "B&R Muster Logistik GmbH");
+  globalThis.__trennstrichAlt = true; const altW = b.absenderFinden(werbe); delete globalThis.__trennstrichAlt;
+  assert.notEqual(altW, "Muster Werbegesellschaft mbH");
+  gruen(`Absender über Trennstrich am Zeilenende zusammengezogen („Muster Werbegesellschaft mbH“), „&“ bleibt; Gegenprobe alter Stand: „${altW}“`);
+}
+
 console.log(`\nStapel benennen (2.28.120): ${n} grün`);

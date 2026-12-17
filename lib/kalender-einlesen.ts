@@ -128,3 +128,10 @@ export function einleseZaehlung(plan: EinleseSchritt[]) {
   for (const s of plan) { if (s.art === "erledigt") z.erledigt++; else if (s.art === "doppelt") z.doppelt++; else if (s.art === "ergaenzen") z.ergaenzen++; else if (s.art === "anlegen") z.anlegen++; else if (s.art === "aendern") z.aendern++; else if (s.art === "archivieren") z.archivieren++; else if (s.art === "konflikt") z.konflikte++; else if (s.art === "gleich") z.gleich++; else z.eigene++; }
   return z;
 }
+
+/** 2.28.124 (Klaus: grüne Meldung „Kalender geholt: 0 neu …, 0 geändert, 0 archiviert“): das stille Holen meldet sich nur, wenn sich in der
+ *  Akte etwas geändert hat. Gegenprobe-Schalter `__kalenderNullAlt`: alter Stand (meldet immer). */
+export function einleseGeaendert(z: { angelegt: number; geaendert: number; archiviert: number; konflikteDort?: number; konflikteHier?: number; doppelt?: number; ergaenzt?: number; erledigt?: number }): boolean {
+  if ((globalThis as { __kalenderNullAlt?: boolean }).__kalenderNullAlt) return true;
+  return z.angelegt + z.geaendert + z.archiviert + (z.konflikteDort || 0) + (z.konflikteHier || 0) + (z.doppelt || 0) + (z.ergaenzt || 0) + (z.erledigt || 0) > 0;
+}

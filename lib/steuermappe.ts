@@ -306,7 +306,7 @@ export function uebersichtText(mappe: SteuerMappe, situation: SteuerSituation, p
   const name = (id?: string | null) => id ? personen.find((p) => p.id === id)?.name || "Person" : "Familie";
   const z: string[] = [`Steuermappe ${mappe.jahr}`, `Erstellt am ${heute.toLocaleDateString("de-DE")} mit der Familienakte. Nur Vorbereitung, keine Steuerberatung.`, ""];
   const chips = situationChips(situation); if (chips.length) z.push(`Meine Situation: ${chips.join(", ")}`, "");
-  z.push(`Stand: ${mappe.da} von ${mappe.soll} erwarteten Belegen (${mappe.prozent} %)`, "");
+  z.push(`Stand: ${mappe.da} von ${mappe.soll} Punkten erledigt (${mappe.prozent} %) – „kommt über ELSTER“ zählt als erledigt`, "");
   let nr = 0;
   for (const k of mappe.kacheln) {
     if (!k.belege.length) continue;

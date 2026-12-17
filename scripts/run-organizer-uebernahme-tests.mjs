@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { organizerUebernahme, organizerIndexText, organizerSchluessel, ORGANIZER_INDEX_MAX } from "../lib/organizer-uebernahme.ts";
+import { titelSaeubern, ablageTitel, organizerUebernahme, organizerIndexText, organizerSchluessel, ORGANIZER_INDEX_MAX } from "../lib/organizer-uebernahme.ts";
 import { indexMitTexten, organizerRahmenPlan, organizerRahmenAntwort } from "../lib/organizer-rahmen.ts";
 import { organizerTextAnhaengen } from "../lib/central-intake.ts";
 import { grundFuerOrganizer, dateiKopieren } from "../app/organizer-annahme.ts";
@@ -167,5 +167,14 @@ test("2.28.124 (Klaus, Tablet): ohne Briefdatum kein Datum im Titel – weder Ü
   assert.equal(bestaetigt.datum, H); assert.match(bestaetigt.titel, /17\.12\.2026$/);
   globalThis.__titelDatumAlt = true; const alt = fertigVon({ datum: H }); delete globalThis.__titelDatumAlt;
   assert.equal(alt.titel, "Arbeitsverhältnis · Muster Post AG · 17.12.2026");
+});
+test("2.28.124 Titel säubern: Trennstrich am Ende weg, „&“ bleibt, Zeitraum („ab …“, „vom … bis …“) nie Titelteil, kein Teil doppelt; Gegenprobe alter Stand", () => {
+  assert.equal(ablageTitel({ art: "Arbeitsverhältnis", absender: "Muster Werbe-", datum: "1999-02-15" }), "Arbeitsverhältnis · Muster Werbe · 15.02.1999");
+  assert.equal(ablageTitel({ art: "Arbeitsvertrag", absender: "B&R Muster Logistik GmbH" }), "Arbeitsvertrag · B&R Muster Logistik GmbH");
+  assert.equal(titelSaeubern("Arbeitsverhältnis · ab 01.02.1997 · Muster Transport · 01.02.1997"), "Arbeitsverhältnis · Muster Transport · 01.02.1997");
+  assert.equal(titelSaeubern("Versicherungsnachweis vom 01.01.1996 bis 31.12.1996 · Muster Post AG"), "Versicherungsnachweis · Muster Post AG");
+  assert.equal(titelSaeubern("Rechnung · Muster GmbH · Muster GmbH"), "Rechnung · Muster GmbH");
+  globalThis.__titelSaeubernAlt = true; const alt = titelSaeubern("Arbeitsverhältnis · ab 01.02.1997 · Muster Transport · 01.02.1997"); delete globalThis.__titelSaeubernAlt;
+  assert.equal(alt, "Arbeitsverhältnis · ab 01.02.1997 · Muster Transport · 01.02.1997");
 });
 console.log(`Organizer-Übernahme: ${count} grün`);
