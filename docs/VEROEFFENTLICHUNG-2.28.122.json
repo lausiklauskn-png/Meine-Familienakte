@@ -1,0 +1,16 @@
+{
+  "version": "2.28.122",
+  "source": "ef94e0b",
+  "recordedUtc": "2026-12-17T00:20:00Z",
+  "freigabe": "Auftrag 2.28.122 der Hauptsitzung HS4 (16.12.2026; Klaus: zuerst nur die APK, Windows erst, wenn die APK einwandfrei läuft). Fassungs-PR #404, Organizer-Klon #401, veröffentlicht von HS4 am 17.12.; Nachweis eingetragen vom FA-Hauptstrang. Kein Windows, kein Marktplatz/PWA-Tag.",
+  "inhalt": "#389/#398 Nachtlauf ohne requestAnimationFrame und Laufzeile mit Phase/Herzschlag, #392 Organizer-Text ganz, #393 schlichte Zeilen im Stapel-Fenster, #394 wiederkehrende Kopfzeile trennt je Mitteilung/Monat, #395 große Dateien Brief für Brief, #396 Text bei Übergabe/neu getrennte Briefe durchsuchbar, #397 Genau im Hintergrund, #399 voller Text je Dokument, #400 Gradle-Spiegel (CI), #402 Prüf-Wahl bleibt/„Alle“ setzt fest, #403 Bedeutungssuche aufbereiten im Hintergrund, #401 Organizer 0.4.44, #404 Fassung. Grundlegend (Fähnchen „Neu“).",
+  "releases": [
+    { "tag": "android-v2.28.122", "run": 49933526750, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release als prerelease auf main ef94e0b." }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.122.apk", "bytes": 123357658, "sha256": "1363b6edf4c49363e0f68b639aab866d28556eae80d12825f920712dbe891bda", "quelle": "GitHub-Digest des Release-Assets = SHA256SUMS; von HS4 und vom FA-Hauptstrang anonym heruntergeladen und nachgerechnet – stimmt" },
+    { "name": "Familienakte-Einzeldatei-2.28.122.html", "bytes": 6510029, "sha256": "01a7d087e8f529f2bd5012f35b8d8ff27cbf2d5f7bb868544d39fb890be40ab9", "quelle": "GitHub-Digest des Release-Assets" }
+  ],
+  "ci": "Release-Lauf 49933526750 grün; Bau-PRs je mit pruefung, oberflaeche-2, android, windows, webview, Produktproben 31 und 35 grün.",
+  "geraet": "am Gerät noch nicht geprüft (Klaus testet die APK); Windows wird erst nach Klaus' Freigabe ausgegeben"
+}
