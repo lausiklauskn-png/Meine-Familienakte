@@ -48,7 +48,7 @@ async function fenster(groesse, name) {
 
 /** wartet, bis die Seite ≥ 2 erkannt wird, lässt dann die nächste Texterkennung hängen und senkt die Grenze für „hängt?“ */
 async function haengenLassen(page) {
-  await page.waitForFunction(() => /Seite [2-9] von/.test(voll(document.querySelector("[data-stapel-stand-text]")) || ""), null, { timeout: 120000 });
+  await page.waitForFunction(() => /Seite [2-9] von/.test(window.voll(document.querySelector("[data-stapel-stand-text]")) || ""), null, { timeout: 120000 });
   await page.evaluate(() => { window.__stapelOcrHaengt = 1; window.__stapelHaengtAb = 3000; });
   await page.waitForSelector("[data-stapel-haengt]", { timeout: 60000 });
 }
@@ -64,7 +64,7 @@ try {
         // 2.28.123: kurze Zeile – der Balken liegt als dünne Linie darunter (gehört dazu, steht aber nicht in der Mitte der Zeile)
         const balken = !!z.querySelector("[data-stapel-balken]");
         const teile = ["[data-stapel-aktiv]", "[data-stapel-stand-text]", "[data-stapel-abbrechen]"].map((s) => z.querySelector(s)?.getBoundingClientRect());
-        return { punkte, anim, text: voll(z.querySelector("[data-stapel-stand-text]")), hoch: Math.round(r.height), eineZeile: balken && teile.every((t) => t && Math.abs((t.top + t.height / 2) - (teile[0].top + teile[0].height / 2)) < 6),
+        return { punkte, anim, text: window.voll(z.querySelector("[data-stapel-stand-text]")), hoch: Math.round(r.height), eineZeile: balken && teile.every((t) => t && Math.abs((t.top + t.height / 2) - (teile[0].top + teile[0].height / 2)) < 6),
           rollen: z.querySelectorAll("[role=progressbar]").length, ueber: document.documentElement.scrollWidth > innerWidth + 1 }; });
       await page.screenshot({ path: `${FOTO}stapel-fenster-${b}.png` });
       return soll(m.punkte === 4 && arten.has("erkennen") && new RegExp(`^PDF 1 von 1 · Seite \\d+ von ${SEITEN.length} · Post Februar\\.pdf`).test(m.text) && m.eineZeile && m.rollen === 1 && m.hoch <= 32 && !m.ueber, { ...m, arten: [...arten] }) && `${m.text} · Welle „${m.anim}“`;
@@ -72,11 +72,11 @@ try {
     if (b === 1280) {
       await step("„Neu starten“ bei echtem Stillstand (Texterkennung kehrt nie zurück): bricht SOFORT ab und liest dieselbe Datei ab den gemerkten Seiten weiter („fortgesetzt“), bis zum Ergebnis", async () => {
         await haengenLassen(page);
-        const bei = await page.evaluate(() => voll(document.querySelector("[data-stapel-stand-text]")));
+        const bei = await page.evaluate(() => window.voll(document.querySelector("[data-stapel-stand-text]")));
         await page.screenshot({ path: `${FOTO}haengt-1280.png` });
         const t0 = Date.now();
         await page.click("[data-stapel-neu-starten]");
-        const weiter = await page.waitForFunction(() => /fortgesetzt/.test(voll(document.querySelector("[data-stapel-stand-text]")) || "") ? voll(document.querySelector("[data-stapel-stand-text]")) : null, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => null);
+        const weiter = await page.waitForFunction(() => /fortgesetzt/.test(window.voll(document.querySelector("[data-stapel-stand-text]")) || "") ? window.voll(document.querySelector("[data-stapel-stand-text]")) : null, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => null);
         const ms = Date.now() - t0;
         await page.waitForSelector("[data-stapel-art]", { timeout: 180000 });
         const briefe = await page.locator("[data-stapel-art]").getAttribute("data-stapel-briefe");
@@ -93,10 +93,10 @@ try {
     await step("Gegenprobe alter Stand (__stapelNeuAlt): „Neu starten“ bei hängender Seite → 8 s lang kein Weiterlesen, kein Ergebnis", async () => {
       await page.evaluate(() => { window.__stapelNeuAlt = true; });
       await haengenLassen(page);
-      const bei = await page.evaluate(() => voll(document.querySelector("[data-stapel-stand-text]")));
+      const bei = await page.evaluate(() => window.voll(document.querySelector("[data-stapel-stand-text]")));
       await page.click("[data-stapel-neu-starten]");
       await page.waitForTimeout(8000);
-      const r = await page.evaluate(() => ({ text: voll(document.querySelector("[data-stapel-stand-text]")) || "", art: !!document.querySelector("[data-stapel-art]") }));
+      const r = await page.evaluate(() => ({ text: window.voll(document.querySelector("[data-stapel-stand-text]")) || "", art: !!document.querySelector("[data-stapel-art]") }));
       return soll(!/fortgesetzt/.test(r.text) && !r.art, { bei, ...r }) && `${bei} → steht`;
     });
     await ctx.close();

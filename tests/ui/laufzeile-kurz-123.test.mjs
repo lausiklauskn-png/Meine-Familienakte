@@ -46,7 +46,7 @@ async function fenster(groesse, name, vor) {
 }
 const zeile = (page) => page.evaluate(() => {
   const z = document.querySelector("[data-stapel-stand] [data-laufzeile-kurz]"); if (!z) return null;
-  const r = z.querySelector(".laufzeile-reihe"), rr = r.getBoundingClientRect(), zr = z.getBoundingClientRect();
+  const r = z.querySelector(".laufzeile-reihe"), rr = r.getBoundingClientRect();
   const kinder = [...r.children].filter((k) => k.getBoundingClientRect().width > 0);
   const tops = new Set(kinder.map((k) => Math.round(k.getBoundingClientRect().top + k.getBoundingClientRect().height / 2)));
   return { reihe: r.innerText.replace(/\s+/g, " ").trim(), hoch: Math.round(rr.height), zeilen: Math.max(...[...tops]) - Math.min(...[...tops]) <= 4 ? 1 : 2,
