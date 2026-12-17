@@ -88,6 +88,23 @@ fn fa_ordner_zeigen(pfad: String) -> Result<(), String> {
     { Err("OPEN_UNSUPPORTED".into()) }
 }
 
+/// 2.28.123: hält Windows wach, solange die Akte im Hintergrund arbeitet (Nachtlauf, Organizer, Stapel lesen, Genau) – wie der
+/// Vordergrunddienst unter Android. Nur das System bleibt wach (`ES_SYSTEM_REQUIRED`), der Bildschirm darf ausgehen. `an: false`
+/// gibt frei. Synchroner Befehl: läuft auf dem Hauptfaden, dessen Zustand mit `ES_CONTINUOUS` gilt, bis er zurückgesetzt wird.
+#[tauri::command]
+fn fa_wach(an: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+        let flags = if an { ES_CONTINUOUS | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS };
+        let vorher = unsafe { SetThreadExecutionState(flags) };
+        if vorher.0 == 0 { return Err("WACH_FEHLER".into()); }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    { let _ = an; Ok(()) }
+}
+
 /// „Drucker einrichten“ (Einstellungen › Drucker): öffnet genau die Windows-Seite „Drucker & Scanner“ (`ms-settings:printers`);
 /// keine Eingabe von außen, keine andere Adresse.
 #[tauri::command]
@@ -151,7 +168,7 @@ fn main() {
         .manage(modelle::ModelState::default())
         .manage(kalender::KalenderState::default())
         .manage(Startdateien(Mutex::new(dateiargumente(&std::env::args().collect::<Vec<_>>()))))
-        .invoke_handler(tauri::generate_handler![fa_diktat, fa_diktat_abbrechen, fa_plattform, fa_startdateien, fa_adresse_oeffnen, fa_ordner_zeigen, fa_drucker_einrichten, fa_update_pruefen, fa_update_installieren, fa_setup_angaben, pro_tresor::fa_pro_tresor, modelle::fa_modelle, kalender::fa_kalender])
+        .invoke_handler(tauri::generate_handler![fa_diktat, fa_diktat_abbrechen, fa_plattform, fa_startdateien, fa_adresse_oeffnen, fa_ordner_zeigen, fa_drucker_einrichten, fa_wach, fa_update_pruefen, fa_update_installieren, fa_setup_angaben, pro_tresor::fa_pro_tresor, modelle::fa_modelle, kalender::fa_kalender])
         .setup(|app| {
             // An unavailable optional model route does not disable the family app.
             // ModelState reports this and refuses downloads until it is available.
