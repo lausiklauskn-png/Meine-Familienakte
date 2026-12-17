@@ -38,3 +38,18 @@ export function leckVorDemSenden(text: string, profil: MaskeProfil | null): { le
   const liste = kennungen.join(", ");
   return { leck: true, grund: kennungen.length ? `${LECK_GRUND.replace("im Auftrag", `in ${liste}`)} Nur ${liste} zurückhalten, der Rest kann gehen.` : LECK_GRUND, ...(kennungen.length ? { kennung: kennungen[0] } : {}), kennungen };
 }
+
+/** 2.28.124 (HS5, Klaus „Direkt mit Claude (alle 27)“ endete still): keine Antwort kommt mehr still leer oder abgeschnitten zurück.
+ *  Abgeschnitten (stop_reason „max_tokens“), abgelehnt („refusal“) oder ohne Text → Fehler mit lesbarem Grund (der Organizer zeigt ihn).
+ *  Gegenprobe-Schalter `__direktAntwortAlt`: alter Stand (Text, wie er kommt, auch leer oder halb). */
+export const DIREKT_ABGESCHNITTEN = `Die Antwort von Claude war zu lang und wurde abgeschnitten (Grenze ${DIREKT_MAX_TOKENS} Token) – nichts übernommen. Bitte weniger Dateien je Teil schicken.`;
+export const DIREKT_ABGELEHNT = "Claude hat diese Anfrage abgelehnt – nichts übernommen. Bitte die Auswahl prüfen oder den Kopier-Weg nehmen.";
+export const DIREKT_LEER = "Claude hat eine leere Antwort geschickt – nichts übernommen. Bitte noch einmal senden.";
+export function direktAntwortText(a: { content?: Array<{ type: string; text?: string }>; stop_reason?: string | null } | null | undefined): string {
+  const text = ((a && a.content) || []).filter((b) => b && b.type === "text").map((b) => b.text || "").join("\n");
+  if ((globalThis as { __direktAntwortAlt?: boolean }).__direktAntwortAlt) return text;
+  if (a?.stop_reason === "max_tokens") throw new Error(DIREKT_ABGESCHNITTEN);
+  if (a?.stop_reason === "refusal") throw new Error(DIREKT_ABGELEHNT);
+  if (!text.trim()) throw new Error(DIREKT_LEER);
+  return text;
+}

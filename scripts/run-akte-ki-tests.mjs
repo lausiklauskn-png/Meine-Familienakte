@@ -50,4 +50,19 @@ const nachLaden = leckVorDemSenden("Lohnabrechnung für TORE SANDMOOR", akteProf
 globalThis.__profilLeerAlt = true; akteProfilMerken(profilWennGeladen(false, leerProfil)); const altStart = leckVorDemSenden("Lohnabrechnung für TORE SANDMOOR", akteProfil()); delete globalThis.__profilLeerAlt;
 assert.ok(vorLaden.leck && vorLaden.grund === PROFIL_FEHLT_GRUND && nachLaden.leck && !altStart.leck, JSON.stringify({ vorLaden, nachLaden, altStart }));
 gruen("Akte noch nicht geladen → Profil null → „nicht geprüft“, nichts gesendet; nach dem Laden greift das Profil; Gegenprobe Stand 65279e1: leeres Profil beim Start = „kein Leck“, der Name ginge hinaus");
+// 2.28.124 (HS5): abgeschnitten / abgelehnt / leer → lesbarer Fehler statt stiller Rückgabe; Gegenprobe alter Stand
+{
+  const { direktAntwortText, DIREKT_ABGESCHNITTEN, DIREKT_ABGELEHNT, DIREKT_LEER } = await import("../app/claude-direkt.ts");
+  const halb = { content: [{ type: "text", text: '{"plan":[{"id":"D01"' }], stop_reason: "max_tokens" };
+  assert.throws(() => direktAntwortText(halb), (e) => e.message === DIREKT_ABGESCHNITTEN && /8000 Token/.test(e.message));
+  assert.throws(() => direktAntwortText({ content: [], stop_reason: "refusal" }), (e) => e.message === DIREKT_ABGELEHNT);
+  assert.throws(() => direktAntwortText({ content: [{ type: "text", text: "  " }], stop_reason: "end_turn" }), (e) => e.message === DIREKT_LEER);
+  assert.throws(() => direktAntwortText(undefined), (e) => e.message === DIREKT_LEER);
+  assert.equal(direktAntwortText({ content: [{ type: "text", text: "ok" }, { type: "tool_use" }], stop_reason: "end_turn" }), "ok");
+  gruen("Antwort abgeschnitten (max_tokens), abgelehnt oder leer → Fehler mit lesbarem Grund; vollständige Antwort geht durch");
+  globalThis.__direktAntwortAlt = true;
+  const alt = [direktAntwortText(halb), direktAntwortText({ content: [], stop_reason: "end_turn" })]; delete globalThis.__direktAntwortAlt;
+  assert.deepEqual(alt, ['{"plan":[{"id":"D01"', ""]);
+  gruen("Gegenprobe alter Stand (__direktAntwortAlt): halbe bzw. leere Antwort käme still zurück");
+}
 console.log(`\nDirekt mit Claude (Akte): ${n} grün`);
