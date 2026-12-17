@@ -115,7 +115,11 @@ export const zeilenPruefen = (page, { wurzel = "body", hoechstens = 52, einzeili
     zeilen++;
     const h = Math.round(e.getBoundingClientRect().height * 10) / 10;
     // Einzeilig ist eine Zeile, deren Text in einer Reihe steht (Bibliothek ab 601 px).
-    const grenze = (e.matches(".library-zeile") && innerWidth > 600 ? einzeilig : hoechstens) * f;
+    // Ausnahme 2.28.124 „Listenzeile zweizeiliger Titel“ (Klaus' Foto ≈ 320 px: Absender abgeschnitten): am Handy darf der Titel der
+    // Bibliothekszeile auf 2 Zeilen umbrechen; darunter Datum + Auge/⋯ (28 px) → bis 72 px. Grund: der Titel ist der Inhalt der Zeile.
+    const t = e.matches(".library-zeile") ? e.querySelector(".library-zeile-titel") : null;
+    const zweiTitelZeilen = !!t && innerWidth <= 600 && t.getBoundingClientRect().height > parseFloat(getComputedStyle(t).lineHeight || "20") * 1.5;
+    const grenze = (e.matches(".library-zeile") && innerWidth > 600 ? einzeilig : zweiTitelZeilen ? 72 : hoechstens) * f;
     if (h > grenze + 0.5 * Math.max(1, f)) funde.push(`${z.name} „${(e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 24)}“ ${h} px hoch (soll ≤ ${grenze})`);
   }
   return { zeilen, funde };

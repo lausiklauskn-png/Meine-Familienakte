@@ -4821,3 +4821,20 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
   .library-zeile, .library-zeile.ohne-bereich { grid-template-columns: 32px 5.6rem minmax(0,1fr) auto; }
 }
 .library-zeile-karte-steuer { display: inline-flex; margin: 0 0 6px; }
+/* 2.28.124 Bibliothekszeile am Handy (Klaus' Foto ≈ 320 px: „Arbeitsverhältnis · C… 16.08.1999“ und darunter eine ganze Zeile nur mit Knöpfen):
+   Zeile 1 = Titel über die ganze Breite, bricht auf höchstens 2 Zeilen um (dann „…“), ohne „…“ in der Mitte – Art und Absender bleiben lesbar;
+   (Ein Titel ohne Leerzeichen – Dateiname – bleibt einzeilig mit „…“, sonst würde er abgeschnitten.)
+   Zeile 2 = Datum klein links, rechts nur Auge und „⋯“ (Rest im Menü). Höhe bis 2 Titelzeilen + Datum: Ausnahme „Listenzeile zweizeiliger Titel“
+   in tests/ui/_feste-hoehen.mjs (Grund: der Titel ist der Inhalt der Zeile, abgeschnitten war er unlesbar). */
+@media (max-width: 600px) {
+  .library-zeile > .library-zeile-titel:not(.ein-wort) { white-space: normal; align-items: flex-start; }
+  .library-zeile > .library-zeile-titel:not(.ein-wort) .flach { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; }
+  .library-zeile > .library-zeile-titel:not(.ein-wort) .flach > span { display: inline; white-space: normal; overflow: visible; }
+  .library-zeile > .library-zeile-titel:not(.ein-wort) .flach-p { display: none; }
+  .library-zeile > .library-zeile-titel:not(.ein-wort) .flach-p + .flach-e::before { content: " "; }
+  .library-zeile .nur-voll { display: none; }
+  .library-zeile .nur-schmal { display: inline-flex; }
+  .library-zeile-karte .nur-schmal-karte { display: inline-flex; }
+}
+/* neben Auge und „⋯“ passt das Datum auch unter 19rem wieder (vorher daneben fünf Knöpfe – darum war es dort ausgeblendet) */
+@container (max-width: 19rem) { .library-zeile > .library-zeile-datum { visibility: visible; width: auto; overflow: visible; } }

@@ -25,17 +25,25 @@ const messen = (page) => page.evaluate(() => [...document.querySelectorAll("[dat
   const teile = [...t.querySelectorAll(".flach-a, .flach-e")];
   const sichtbarZ = teile.reduce((n, x) => n + Math.floor(x.textContent.length * Math.min(1, x.clientWidth / Math.max(x.scrollWidth, 1))), 0);
   const sichtbar = (el) => !!el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
-  return { zeichen: sichtbarZ, anteil: Math.round(100 * t.getBoundingClientRect().width / e.getBoundingClientRect().width),
+  // Absender „Muster Post AG …“: wie viele seiner Zeichen sind sichtbar? (zweizeilig ungekürzt = alle; einzeilig gekürzt = Anteil am Anfang)
+  const flach = t.querySelector(".flach"), a = t.querySelector(".flach-a"), voll = t.textContent;
+  const absenderLaenge = "Muster Post AG Besoldungszentrum".length, start = voll.indexOf("Muster");
+  let absender;
+  if (getComputedStyle(a).display === "inline") absender = flach.scrollHeight <= flach.clientHeight + 2 ? absenderLaenge : -1;
+  else { const vis = Math.floor(a.textContent.length * Math.min(1, a.clientWidth / Math.max(a.scrollWidth, 1))); absender = Math.max(0, Math.min(absenderLaenge, vis - start)); }
+  const knoepfe = [...e.querySelectorAll(".library-zeile-knoepfe button")].filter((b) => b.offsetParent && b.getBoundingClientRect().width > 0).length;
+  return { absender, knoepfe, zeichen: sichtbarZ, anteil: Math.round(100 * t.getBoundingClientRect().width / e.getBoundingClientRect().width),
     hoehe: Math.round(e.getBoundingClientRect().height), bereich: sichtbar(e.querySelector(".library-zeile-bereich")), schmal: sichtbar(e.querySelector(".library-zeile-knoepfe .nur-schmal")), tipp: t.getAttribute("title") };
 }));
 try {
-  for (const [w, h] of [[1000, 1100], [1280, 800], [360, 740]]) {
+  for (const [w, h] of [[1000, 1100], [1280, 800], [360, 740], [320, 740]]) {
     const { ctx, page } = await seite(w, h);
-    await step(`${w}×${h}: Titel hat Vorrang (≥ 60 % der Zeile, mindestens 40 Zeichen sichtbar, am Handy 25), Bereich im Tooltip, Zeile im Maß`, async () => {
+    await step(`${w}×${h}: Titel hat Vorrang (≥ 60 % der Zeile, mindestens 40 Zeichen sichtbar; am Handy Absender lesbar, Titel bis 2 Zeilen, rechts nur Auge + ⋯), Bereich im Tooltip, Zeile im Maß`, async () => {
       const m = await messen(page);
       await page.locator("[data-bibliothek-liste] .library-zeilen").first().screenshot({ path: path.join(ROOT, `docs/vorschau/bibliothek-124/zeile-${w}.png`) });
-      const ok = m.length === 4 && m.every((z) => z.anteil >= 60 && z.zeichen >= (w <= 400 ? 25 : 40) && z.tipp.includes(BEREICH) && z.hoehe <= (w <= 400 ? 52 : 36));
-      return soll(ok, m) && `Titel ${m[0].anteil} %, ${m[0].zeichen} Zeichen, ${m[0].hoehe} px, Bereich-Spalte ${m[0].bereich ? "da" : "weg"}, Knöpfe ${m[0].schmal ? "„Auge + ⋯“" : "alle"}`;
+      const handy = w <= 400;
+      const ok = m.length === 4 && m.every((z) => z.anteil >= 60 && (handy ? z.absender >= 20 && z.knoepfe <= 2 && z.hoehe <= 72 : z.zeichen >= 40 && z.hoehe <= 36) && z.tipp.includes(BEREICH));
+      return soll(ok, m) && `Titel ${m[0].anteil} %, ${w <= 400 ? `Absender ${m[0].absender} Zeichen, ${m[0].knoepfe} Knöpfe` : `${m[0].zeichen} Zeichen`}, ${m[0].hoehe} px, Bereich-Spalte ${m[0].bereich ? "da" : "weg"}, Knöpfe ${m[0].schmal ? "„Auge + ⋯“" : "alle"}`;
     });
     if (w === 1000) await step("1000 px: Knöpfe zusammengeklappt – „⋯“ enthält An KI, Titel ändern und Aus der Akte nehmen (mit Text); Aktionszeile im Maß", async () => {
       const zeile = page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").first();
