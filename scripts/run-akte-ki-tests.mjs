@@ -21,4 +21,13 @@ assert.equal(l2.leck, false, JSON.stringify(l2));
 gruen("Gegenprobe: verdeckter Text (und Stelle aus der Akte) geht durch");
 globalThis.__leckPruefenAlt = true; assert.equal(leckVorDemSenden("Lohnabrechnung für TORE SANDMOOR", profil).leck, false); delete globalThis.__leckPruefenAlt;
 gruen("Gegenprobe alter Stand (__leckPruefenAlt): ohne Prüfung ginge der Name hinaus");
+// Prüfung Runde 2 (M3): Akte nicht geladen → „nicht geprüft“ statt „kein Leck“; Leck mit Kennung des Schriftstücks
+const { PROFIL_FEHLT_GRUND } = await import("../app/claude-direkt.ts");
+const nb = leckVorDemSenden("Lohnabrechnung für ⟦NAME-1⟧", null);
+assert.ok(nb.leck && nb.grund === PROFIL_FEHLT_GRUND, JSON.stringify(nb));
+gruen("Akte nicht geladen → nicht gesendet, Grund „nicht geprüft“ (nicht stillschweigend „kein Leck“)");
+const mehrere = "### T1\nRechnung für ⟦NAME-1⟧\n### T2\nStromabrechnung\n### T3\nLohnabrechnung TORE SANDMOOR";
+const k3 = leckVorDemSenden(mehrere, profil);
+assert.ok(k3.leck && k3.kennung === "T3" && /T3/.test(k3.grund) && !/Tore|Sandmoor/i.test(k3.grund), JSON.stringify(k3));
+gruen("Leck mit Kennung: nur T3 zurückhalten, Grund nennt T3, keinen Namen");
 console.log(`\nDirekt mit Claude (Akte): ${n} grün`);

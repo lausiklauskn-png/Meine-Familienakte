@@ -45,9 +45,12 @@ const normalize = (value: string) => value.toLocaleLowerCase("de").normalize("NF
 const has = (text: string, words: string[]) => words.some((word) => text.includes(normalize(word)));
 const titleFromName = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 
+const ENERGIE_RE = /(?<![a-z])(?:strom[a-z]*|gas|gas(?:versorgung|abschlag|abrechnung|rechnung|lieferung|vertrag|tarif|preis|zahler|zaehler|verbrauch|werk)[a-z]*|wasser|wasser(?:versorgung|abrechnung|rechnung|abschlag|zahler|zaehler|verbrauch|werk)[a-z]*|energie[a-z]*|vertragsportal|stadtwerke)(?![a-z])/;
 function classifyFile(fileName: string, textHint = "") {
   const text = normalize(`${fileName} ${textHint}`);
-  if (has(text, ["strom", "gas", "wasser", "energie", "vertragsportal", "stromanbieter", "stromtarif"])) return { lifeArea: "Energie & Versorgung" as const, category: has(text, ["vertragsportal", "anbieterwechsel", "stromanbieterwechsel", "stromtarifoptimierung"]) ? "Energievertrag / Anbieterwechsel" : "Energie / Versorgung", documentType: "Versorgungsunterlage", privacyClass: "vertraulich" as const };
+  // 2.28.123 (Prüfung Runde 2, M4): Strom/Gas/Wasser nur als ganzes Wort bzw. Wortanfang mit Versorgungswort – „Gastritis“,
+  // „Wassereinlagerung“ machen keinen Arztbrief zur Energie-Unterlage.
+  if ((globalThis as { __intakeEnergieAlt?: boolean }).__intakeEnergieAlt ? has(text, ["strom", "gas", "wasser", "energie", "vertragsportal", "stromanbieter", "stromtarif"]) : ENERGIE_RE.test(text)) return { lifeArea: "Energie & Versorgung" as const, category: has(text, ["vertragsportal", "anbieterwechsel", "stromanbieterwechsel", "stromtarifoptimierung"]) ? "Energievertrag / Anbieterwechsel" : "Energie / Versorgung", documentType: "Versorgungsunterlage", privacyClass: "vertraulich" as const };
   if (has(text, ["bescheinigung", "bescheinigung", "personalabteilung", "arbeitsbescheinigung", "bestatigung zum antrag"])) {
     return { lifeArea: "Rente, Arbeit & Sozialversicherung" as const, category: "Gutachten / Bescheinigungen", documentType: "Betrieblichee Unterlage", privacyClass: "besonders geschützt" as const };
   }

@@ -59,7 +59,7 @@ const maske = maskeAusProfilen(prof, akte, basis, nummern);
 const r = maskieren(p, brief, maske);
 for (const klar of ["Testfeld", "TESTFELD", "MARA", "Lindenweg", "118833", "Ole", "Brink"]) assert.ok(!r.text.includes(klar), `noch im Klartext: ${klar}\n${r.text}`);
 assert.ok(r.text.includes("⟦ICH-1⟧") && r.text.includes("⟦FAMILIE-1⟧"), r.text);
-assert.ok(r.text.includes("Wolkenpost") && r.text.includes("Zahnarztpraxis Kiesel"), "Stelle verdeckt, sollte bleiben");
+assert.ok(r.text.includes("Wolkenpost") && r.text.includes("Zahnarztpraxis Kiesel"), "Stelle verdeckt, sollte bleiben\n" + r.text);
 assert.equal(r.leck, null);
 ok("Feste Platzhalter ⟦ICH-1⟧/⟦FAMILIE-1⟧, Großschreibung, Nachname, Nummer ohne Feldwort verdeckt; Stellen bleiben");
 

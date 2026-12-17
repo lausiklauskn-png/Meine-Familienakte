@@ -80,10 +80,9 @@ export type StapelKi = {
   lernen?: { lesen: () => LernZaehler; schreiben: (z: LernZaehler) => void };
   /** Lernpaare (falsch gelesen → richtig) aus übernommenen Berichtigungen, nur auf dem Gerät; die Texterkennung wendet sie an */
   lernpaare?: { lesen: () => Lernpaar[]; schreiben: (l: Lernpaar[]) => void };
-  /** 2.28.123 (HS4): true = diese Unterlage bleibt hier (Gesundheit und „Gesundheit verdecken“ ist an) – entscheidet nach Bereich/Art,
-   *  nicht nach Wörtern. Ohne = alles darf hinaus. `gesundheitFreigeben` stellt den Schalter auf „frei“. */
-  gesundheit?: (u: { bereich?: string; titel?: string }) => boolean;
-  gesundheitFreigeben?: () => void;
+  /** 2.28.123 (HS4): true = diese Unterlage bleibt hier (Gesundheit und „Gesundheit verdecken“ ist an) – entscheidet nach Bereich/Art
+   *  und einem engen Textriegel, nicht nach beliebigen Wörtern. Ohne = alles darf hinaus. „Mitsenden“ gilt nur für einen Lauf (Werkzeug). */
+  gesundheit?: (u: { bereich?: string; titel?: string; text?: string }) => boolean;
 };
 
 /** Schritt Einordnen (nur Modus „akte“). */

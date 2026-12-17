@@ -156,4 +156,38 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   assert.ok(!gz.includes(ki.AUSSCHLUSS_SATZ) && !/Kündigung|Beta Spedition/.test(gz), gz.slice(0, 600));
   gruen("Ausschlussverfahren: Satz und verdeckte Übersicht aller 13 Unterlagen vor jedem Stück, Nummern T1–T13 über die Stücke, Antwort „nr 13“ → Mai = Alfa; Gegenprobe alter Stand: Stück 2 ohne Kündigung/Vertrag");
 }
+{ // HS4 17.12. (HOCH in #415): die Übersicht ließ Namen lesbar hinaus – zwei Zeilen einzeln verdeckt, ohne Zusammenhang. Jetzt: Unterlage
+  // einmal ganz verdecken, Zeile aus DIESEM Text, Wächter wie beim Auftrag. Erfundene Namen, kein Profil (nur „Mara Testfeld“).
+  const faelle = [
+    ["Herrn\nTjark Wolkenstein\nMühlenweg 4\n24103 Kiel", ["Tjark", "Wolkenstein", "Mühlenweg"]],
+    ["Name, Vorname\nBrinkholm, Enno\nGeburtsdatum 03.04.1971", ["Brinkholm", "Enno", "1971"]],
+    ["Kontoinhaber Hiltrud Sandmoor\nIBAN DE89 3704 0044 0532 0130 00", ["Hiltrud", "Sandmoor", "DE89"]],
+    ["LOHNSTEUERKARTE 1988\nDISTELKAMP JOOST\nSteuerklasse III", ["DISTELKAMP", "JOOST"]],
+    ["An: Wiebke Rabenhorst\nBetreff: Mahnung", ["Wiebke", "Rabenhorst"]],
+    ["Frau\nGesa Brinkmeier\nLindenweg 12", ["Gesa", "Brinkmeier", "Lindenweg"]],
+    ["Antragsteller\nOle Kiefernhain\nAntrag auf Wohngeld", ["Ole", "Kiefernhain"]],
+    ["Versicherungsnehmer: Jonte Möwenfeld\nVertrag 4711-22", ["Jonte", "Möwenfeld"]],
+  ];
+  const teile = [...faelle.map(([text], i) => ({ id: `f${i}`, text })),
+    { id: "ok", text: "Stadtwerke Beispielstadt GmbH\nJahresabrechnung 2025" }, { id: "kopf", text: "LETZTE MAHNUNG\nBITTE BEACHTEN\nZahlung bis 30.12.2026" }];
+  const ueb = (a) => a.auftrag.split("\n").filter((z) => /^T\d+: /.test(z));
+  const neu = ueb(ki.sortierAuftrag(tor, [teile[8]], ["Sonstiges"], [], { alle: teile }));
+  const offen = (zeilen) => faelle.flatMap(([, w], i) => w.filter((x) => (zeilen[i] || "").includes(x)).map((x) => `T${i + 1} ${x}`));
+  assert.equal(neu.length, 10, neu.join("\n"));
+  assert.deepEqual(offen(neu), [], neu.join("\n"));
+  assert.ok(neu[8].includes("Stadtwerke Beispielstadt GmbH · Jahresabrechnung 2025") && neu[9].includes("LETZTE MAHNUNG · BITTE BEACHTEN"), neu.slice(8).join(" | "));
+  // auch der Text der Unterlage selbst (als Stück)
+  const stueckOffen = faelle.flatMap(([text, w], i) => { const v = tor.verdecken(text, {}); return w.filter((x) => v.text.includes(x)).map((x) => `F${i + 1} ${x}`); });
+  assert.deepEqual(stueckOffen, []);
+  // Wächter: was die Maske in der Zeile noch findet, geht nicht hinaus
+  const halb = { ...tor, verdecken: (t, m) => t.includes("Antrag auf") ? { text: t, map: m, leck: null } : tor.verdecken(t, m) }; // erster Durchgang übersieht den Namen, der Wächter findet ihn
+  const w = ueb(ki.sortierAuftrag(halb, [teile[8]], ["Sonstiges"], [], { alle: teile }));
+  assert.equal(w[6], "T7: (ohne Angaben)", w[6]);
+  globalThis.__uebersichtAlt = true;
+  const alt = ueb(ki.sortierAuftrag(tor, [teile[8]], ["Sonstiges"], [], { alle: teile }));
+  delete globalThis.__uebersichtAlt;
+  const altOffen = new Set(offen(alt).map((x) => x.split(" ")[0]));
+  assert.ok(altOffen.size >= 4, `Gegenprobe: nur ${[...altOffen].join(",")} lesbar\n${alt.join("\n")}`);
+  gruen(`Übersicht: 8 Fälle („Herrn“ ⏎ Name, „Name, Vorname“, Kontoinhaber, GROSS unter Formularkopf, „An:“, „Frau“ ⏎ Name, Antragsteller, Versicherungsnehmer) ohne lesbaren Namen, Kopf/Firma lesbar, Wächter greift; Gegenprobe Stand #415: ${altOffen.size} von 8 Zeilen mit Namen`);
+}
 console.log(`\nMit KI bearbeiten: ${n} grün`);

@@ -1,5 +1,6 @@
 // 2.28.123 (HS4/unabhängige Prüfung): „Mit KI bearbeiten“ schickt Gesundheitsunterlagen nicht, solange „Gesundheit verdecken“ an ist –
-// entschieden nach Bereich/Art, nicht nach Wörtern (die Lohnabrechnung mit „Krankenversicherung“ geht). „freigeben“ nimmt sie mit.
+// entschieden nach Bereich/Art, nicht nach Wörtern (die Lohnabrechnung mit „Krankenversicherung“ geht). „Diese n jetzt mitsenden“
+// (mit Rückfrage) nimmt sie nur für diesen Lauf mit – der dauerhafte Schalter bleibt im ✦-Fenster (Prüfung Runde 2, M5).
 // Gegenprobe alter Stand (__gesundheitKiAlt): alles ginge hinaus. Alles erfunden.
 import { startApp, launchBrowser, ready, step, summary, fail, soll } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -25,17 +26,32 @@ async function seite(alt) {
 }
 try {
   const { ctx, page } = await seite(false);
-  await step("Verdeckt (ab Werk): der Befund bleibt hier, die Lohnabrechnung mit „Krankenversicherung“ geht – Hinweis mit „freigeben“", async () => {
+  await step("Verdeckt (ab Werk): der Befund bleibt hier, die Lohnabrechnung mit „Krankenversicherung“ geht – Hinweis mit „jetzt mitsenden“", async () => {
     const hinweis = await page.locator("[data-ki-mehrere-gesundheit]").innerText();
     const auftrag = await page.locator("[data-ki-kopier-auftrag]").inputValue();
     return soll(/1 Gesundheitsunterlage nicht gesendet/.test(hinweis) && /Entgeltabrechnung/.test(auftrag) && !/Blutbild|Befund vom/.test(auftrag), { hinweis, auftrag: auftrag.slice(0, 300) }) && hinweis;
   });
-  await step("„freigeben“ stellt den Schalter auf frei und schickt den Befund mit", async () => {
+  await step("„Diese 1 jetzt mitsenden“: Rückfrage, dann geht der Befund nur bei diesem Lauf mit – der Schalter bleibt „verdeckt“", async () => {
+    let frage = "";
+    page.once("dialog", (d) => { frage = d.message(); void d.accept(); });
     await page.locator("[data-ki-kopieren-zu]").click();
+    const knopf = await page.locator("[data-ki-mehrere-gesundheit-frei]").innerText();
     await page.locator("[data-ki-mehrere-gesundheit-frei]").click();
     await page.waitForFunction(() => /Blutbild/.test(document.querySelector("[data-ki-kopier-auftrag]")?.value || ""), null, { timeout: 30000 });
     const schalter = await page.evaluate(() => localStorage.getItem("familienakte-ki-gesundheit-v1"));
-    return soll(schalter === "frei" && !(await page.locator("[data-ki-mehrere-gesundheit]").count()), schalter) && `Schalter: ${schalter}`;
+    return soll(/Diese 1 jetzt mitsenden/.test(knopf) && /nur bei diesem Lauf/.test(frage) && schalter !== "frei", { knopf, frage, schalter }) && `${knopf} · Schalter: ${schalter ?? "ab Werk (verdeckt)"}`;
+  });
+  await step("Gegenprobe: Rückfrage abgelehnt → der Befund bleibt hier", async () => {
+    const g = await seite(false);
+    g.page.once("dialog", (d) => { void d.dismiss(); });
+    await g.page.locator("[data-ki-kopieren-zu]").click();
+    await g.page.locator("[data-ki-mehrere-gesundheit-frei]").click();
+    await g.page.waitForTimeout(800);
+    const offen = await g.page.locator("[data-ki-kopier-auftrag]").count();
+    const auftrag = offen ? await g.page.locator("[data-ki-kopier-auftrag]").inputValue() : "";
+    const hinweis = await g.page.locator("[data-ki-mehrere-gesundheit]").count();
+    await g.ctx.close();
+    return soll(!/Blutbild/.test(auftrag) && hinweis === 1, { offen, hinweis }) && "Befund bleibt, Hinweis steht";
   });
   await ctx.close();
   await step("Gegenprobe alter Stand (__gesundheitKiAlt): ohne Sperre ginge der Befund sofort hinaus", async () => {

@@ -38,12 +38,28 @@ export function sortierAuftrag(tor: KiTor, teile: KiTeil[], bereiche: readonly s
   // damit die KI auch über die Stücke zu 12 hinweg ausschließen kann (Kopier-Weg und direkter Weg gleich). Eine Zeile mit Klartext entfällt.
   const ausschluss = !(globalThis as { __ausschlussAlt?: boolean }).__ausschlussAlt;
   const uebersicht: string[] = [];
+  const ohneMarke = (x: string) => x.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "");
+  const glatt = (x: string) => x.replace(/\s+/g, " ").trim();
+  const ohne = (i: number) => `T${i + 1}: (ohne Angaben)`;
   if (ausschluss && alle.length > 1) for (const [i, t] of alle.entries()) {
-    // aus dem INHALT (erste zwei Zeilen: Briefkopf und Betreff) – nie Titel oder Dateiname, die gehen nicht hinaus
-    const zeile = t.text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2).join(" · ").slice(0, 140);
-    const v = tor.verdecken(zeile, map);
-    if (v.leck) { uebersicht.push(`T${i + 1}: (ohne Angaben)`); continue; }
-    map = v.map; uebersicht.push(`T${i + 1}: ${v.text.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "").replace(/\s+/g, " ")}`);
+    if ((globalThis as { __uebersichtAlt?: boolean }).__uebersichtAlt) { // Gegenprobe: Stand #415 – zwei Zeilen einzeln verdeckt, ohne Zusammenhang
+      const zeile = t.text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2).join(" · ").slice(0, 140);
+      const v = tor.verdecken(zeile, map);
+      if (v.leck) { uebersicht.push(ohne(i)); continue; }
+      map = v.map; uebersicht.push(`T${i + 1}: ${glatt(ohneMarke(v.text))}`); continue;
+    }
+    // HS4 17.12.: die Unterlage EINMAL ganz verdecken (mit ihrem Zusammenhang: „Herrn“ ⏎ Name, „Name, Vorname“ ⏎ Wert …) und die Zeile aus den
+    // ersten zwei Zeilen DIESES verdeckten Textes nehmen – nie Titel oder Dateiname. Leck → „(ohne Angaben)“.
+    const v = tor.verdecken(t.text.slice(0, 6000), map);
+    if (v.leck) { uebersicht.push(ohne(i)); continue; }
+    const zwei = ohneMarke(v.text).split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2);
+    let zeile = zwei.join(" · ");
+    if (zeile.length > 140) { zeile = zeile.slice(0, 140); const k = zeile.lastIndexOf("⟦"); if (k > zeile.lastIndexOf("⟧")) zeile = zeile.slice(0, k); zeile = zeile.trim(); }
+    // Wächter wie beim Auftrag: die fertige Zeile noch einmal durch die Maske – findet sie etwas Neues oder ein Leck, geht sie nicht hinaus.
+    // (die zwei Zeilen als Zeilen, damit „Herrn“ ⏎ Name zusammen geprüft wird)
+    const w = tor.verdecken(zwei.join("\n"), v.map);
+    if (w.leck || glatt(ohneMarke(w.text)) !== glatt(zwei.join("\n"))) { uebersicht.push(ohne(i)); continue; }
+    map = v.map; uebersicht.push(`T${i + 1}: ${glatt(zeile)}`);
   }
   const auftrag = [
     "Ordne jeden Brief ein. Namen und Anschriften sind durch Platzhalter wie ⟦NAME-1⟧ ersetzt – übernimm Platzhalter unverändert, erfinde keine.",
