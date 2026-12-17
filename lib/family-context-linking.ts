@@ -302,7 +302,12 @@ export function buildCaseTimeline(caseId: string, input: ContextInput): CaseTime
     const media = memory?.media.map((item) => ({ id: `${record.id}:${item.id}`, sourceId: record.id, type: "Foto" as const, title: sensitive ? "Geschütztes Medium" : item.name, at: dateValue(memory.eventAt), recordType: "event" as const, sensitive })) || [];
     return [base, ...media];
   });
-  const documentItems: CaseTimelineItem[] = documents.map((document) => ({ id: document.id, sourceId: document.id, type: "Dokument", title: isSensitiveText(documentText(document)) ? "Geschütztes Dokument" : document.originalName, at: documentDate(document), recordType: "document", sensitive: isSensitiveText(documentText(document)) }));
+  // 2.28.124 (Klaus: Vorgangschronologie zeigte „Geschütztes Dokument“ mit der Uhrzeit des Ablegens): seit 2.28.86 keine Abdeckung in der
+  // App – der echte Titel; als Datum nur das Briefdatum (ohne Briefdatum „Ohne Datum“, ans Ende), nie die Ablagezeit. Gegenprobe `__chronologieAlt`.
+  const alt = !!(globalThis as { __chronologieAlt?: boolean }).__chronologieAlt;
+  const documentItems: CaseTimelineItem[] = documents.map((document) => alt
+    ? { id: document.id, sourceId: document.id, type: "Dokument", title: isSensitiveText(documentText(document)) ? "Geschütztes Dokument" : document.originalName, at: documentDate(document), recordType: "document", sensitive: isSensitiveText(documentText(document)) }
+    : { id: document.id, sourceId: document.id, type: "Dokument", title: document.originalName, at: dateValue(document.documentDate), recordType: "document", sensitive: false });
   return [...recordItems, ...documentItems].sort((a, b) => (a.at || "9999").localeCompare(b.at || "9999") || a.title.localeCompare(b.title, "de"));
 }
 
