@@ -381,7 +381,23 @@ export function namenNah(text: string, teile: string[]): string[] {
 /** Wächter aus der Akte: Namensteile (ab 4 Buchstaben) und Straßen der Personen dürfen nach dem Verdecken nirgends mehr stehen –
  *  ganze Werte (mit Leerzeichen/Ziffern) ohne Rücksicht auf Groß-/Kleinschreibung, einzelne Namenswörter nur großgeschrieben und nach
  *  Angleichen der Lesefehler. Steht einer noch da, ist das ein Leck und nichts geht hinaus. */
+/** Feste Begriffe, die einen häufigen Nachnamen enthalten, aber kein Name sind (HS4/Klaus 17.12.2026: „Frau Müller“ verdecken,
+ *  den Wein „Müller-Thurgau“ nicht). Nur diese Liste – sonst gilt: im Zweifel verdecken („Müller-Lüdenscheidt“ wird zu „⟦NAME-1⟧-Lüdenscheidt“). */
+const FESTE_BEGRIFFE = ["Müller-Thurgau", "Müller-Milch", "Weber-Grill", "Fischer-Dübel", "Meyer-Werft"];
+const FEST_RE = new RegExp(`(?<![\\p{L}\\p{N}-])(?:${FESTE_BEGRIFFE.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}-])`, "gu");
+const festeAus = () => !!(globalThis as { __festeBegriffeAus?: boolean }).__festeBegriffeAus;
+/** Für Leck-Prüfungen: feste Begriffe zählen nicht als Name. */
+const ohneFeste = (text: string) => (festeAus() ? text : text.replace(FEST_RE, "⟦FEST⟧"));
+/** Vor dem Verdecken: feste Begriffe durch Merker ersetzen, danach zurück. */
+function festeSchuetzen(text: string): { text: string; zurueck: (t: string) => string } {
+  if (festeAus()) return { text, zurueck: (t) => t };
+  const liste: string[] = [];
+  const neu = text.replace(FEST_RE, (m) => { liste.push(m); return `⟦FEST-${liste.length}⟧`; });
+  return { text: neu, zurueck: (t) => (liste.length ? t.replace(/⟦FEST-(\d+)⟧/g, (m, n) => liste[Number(n) - 1] ?? m) : t) };
+}
+
 export function leckAusProfil(text: string, profil: MaskeProfil): string | null {
+  text = ohneFeste(text);
   const nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((w) => w.trim().toLowerCase()));
   const werte = new Set<string>();
   for (const v of [...profil.personen, ...(profil.zusatz || [])]) {
@@ -566,6 +582,7 @@ function namenAusMap(map: Record<string, string>): string[] {
 /** Steht ein verdeckter Wert noch im Text? Wie `findLeak` von Modul 25, aber nur als Wort (auch gebeugt: „Testfelds“, „Testfeld's“)
  *  und nicht in einem Platzhalter – ein Namensteil „Anna“ in „Annahme“ ist kein Leck (seit den Namensteilen, 29.11.2026). */
 export function leckSuchen(text: string, map: Record<string, string>): string | null {
+  text = ohneFeste(text);
   for (const w of Object.values(map)) {
     if (typeof w !== "string" || !w.trim()) continue;
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "u");
@@ -637,6 +654,7 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // „darf bleiben“ gilt für jede Namensquelle (Runde 3: „Zahnarztpraxis Kiesel“ als Stelle der Akte – „Kiesel“ bleibt lesbar).
   const bleibtLesbar = (w: string) => { const k = w.trim().toLowerCase(); return nie.has(k) || (!H3_AUS() && (nieWoerter.has(k) || k.split(/[\s,]+/).every((x) => nie.has(x) || nieWoerter.has(x)))); };
   text = ocrUmlauteZusammen(text);
+  const feste = festeSchuetzen(text); text = feste.text;
   if (!H2_AUS()) {
     const bekannt = new Set([...profil.personen, ...namenAusMap(map)].flatMap((n) => n.split(/[\s,-]+/)).filter((x) => x.length >= 4 && /^\p{Lu}/u.test(x)).map(falten));
     if (bekannt.size) text = text.replace(/(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, (m, a, b) => bekannt.has(falten(a + b)) ? a + b : m)
@@ -712,7 +730,7 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // ICD: Platzhalter bekommt die Gruppe dazu, damit eine KI nach Gesundheitsbereich sortieren kann.
   const mitGruppe = r.text.replace(/⟦ICD-\d+⟧(?! \[)/g, (tok) => `${tok} [${icdGruppe(ganz[tok] || "Z")}]`);
   const fertig = `${MARKE}\n${mitGruppe}`;
-  return { text: fertig, map: ganz, funde: r.findings.map((f) => ({ type: f.type, value: f.value })), leck: leckSuchen(fertig, ganz) || (HAERTUNG_AUS() ? null : leckAusProfil(fertig, profil)), unsicher, moeglich: [...new Set(moeglich)].filter((w) => fertig.includes(w)), schonPseudonymisiert: false };
+  return { text: feste.zurueck(fertig), map: ganz, funde: r.findings.map((f) => ({ type: f.type, value: f.value })), leck: leckSuchen(fertig, ganz) || (HAERTUNG_AUS() ? null : leckAusProfil(fertig, profil)), unsicher, moeglich: [...new Set(moeglich)].filter((w) => fertig.includes(w)), schonPseudonymisiert: false };
 }
 
 /** Zurückführen: Platzhalter einer KI-Antwort wieder durch die echten Angaben ersetzen (nur auf dem Gerät). */
@@ -945,6 +963,22 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       for (const w of ["Allgemeine Mietbedingungen", "Private Unfallversicherung", "Neuer Tarifplan"]) if (!kl.includes(w)) fehler.push(`verdeckt: ${w}`);
       for (const w of ["Wiekhoff", "Alma", "Quellmann"]) if (kl.includes(w)) fehler.push(`lesbar: ${w}`);
       t("Fachwort-Probe des Organizers: 13 Fachwörter/Firmen lesbar, 7 Angaben verdeckt, ⟦NAME⟧ nur für Personen (ohne/mit Profil); Rollenwort + Name verdeckt", fehler.length === 0, fehler.length ? fehler.join(" · ") : "15 Prüfungen ×2 grün");
+    }
+    // Bindestrich-Wörter (HS4/Klaus 17.12.): „Frau Müller“ verdeckt, „Müller-Thurgau“/„Müller-Milch“ lesbar, auch für die Leck-Prüfung;
+    // ein Doppelname „Müller-Lüdenscheidt“ bleibt im Zweifel verdeckt (benannte Grenze: nur die feste Liste FESTE_BEGRIFFE).
+    {
+      const mt = "Frau Müller trinkt gern Müller-Thurgau und Müller-Milch.\nAuch Frau Müller-Lüdenscheidt kommt. Gruß, Frau Müller";
+      const fehler: string[] = [];
+      for (const prof of [leer, { personen: ["Erika Müller"], stellen: [] }]) {
+        const r = maskieren(p, mt, prof);
+        if (!r.text.includes("Müller-Thurgau") || !r.text.includes("Müller-Milch")) fehler.push("Wein/Milch verdeckt");
+        if (/Frau Müller(?![-\p{L}])/u.test(r.text) || /(?<![\p{L}])Müller-Lüdenscheidt/u.test(r.text)) fehler.push("Frau Müller lesbar");
+        if (r.leck) fehler.push(`Leck gemeldet: ${r.leck}`);
+        if (leckAusProfil(r.text, prof)) fehler.push("Leck-Prüfung vor dem Senden schlägt an");
+      }
+      const alt = globalThis as { __festeBegriffeAus?: boolean }; alt.__festeBegriffeAus = true;
+      const g = maskieren(p, mt, leer).text; delete alt.__festeBegriffeAus;
+      t("Bindestrich: „Frau Müller“ verdeckt, Müller-Thurgau und Müller-Milch lesbar (ohne/mit Profil, keine Leck-Meldung), Doppelname verdeckt", fehler.length === 0 && !g.includes("Müller-Thurgau"), fehler.length ? fehler.join(" · ") : `richtig; Gegenprobe ohne Liste: ${g.split("\n")[1]}`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];

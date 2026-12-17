@@ -25,8 +25,9 @@ const nummerIn = (alle: readonly KiTeil[], t: KiTeil, ersatz: number) => { const
 export type KiSortVorschlag = { absender: string; art: string; datum: string | null; bereich: string; frist: { datum: string; was: string } | null; titel: string };
 
 /** Auftrag für ALLE gewählten Teile (pseudonymisiert, eine Zuordnung). `null` = ein Teil hätte noch Klartext enthalten → nichts geht hinaus. */
-export function sortierAuftrag(tor: KiTor, teile: KiTeil[], bereiche: readonly string[], arten: readonly string[], o: { alle?: readonly KiTeil[] } = {}): { auftrag: string; map: Record<string, string>; leck: string | null } {
-  let map: Record<string, string> = {};
+export function sortierAuftrag(tor: KiTor, teile: KiTeil[], bereiche: readonly string[], arten: readonly string[], o: { alle?: readonly KiTeil[]; map?: Record<string, string> } = {}): { auftrag: string; map: Record<string, string>; leck: string | null } {
+  // HS4/Klaus 17.12.: EINE Zuordnung je Auftrag über alle Stücke und die Übersicht – dieselbe Kundennummer heißt überall gleich (⟦NUMMER-3⟧).
+  let map: Record<string, string> = { ...(o.map || {}) };
   const stuecke: string[] = [];
   const alle = o.alle || teile;
   for (const [i, t] of teile.entries()) {
@@ -183,21 +184,25 @@ export type KiOcrTeil = { id: string; seiten: KiSeite[] };
 export type KopierAuftrag<E> = { auftrag: string; lesen: (antwort: string) => E; kennungen?: Array<{ k: string; id: string }> };
 export const KI_STUECK = 12;
 export const inStuecken = <T,>(liste: readonly T[], groesse = KI_STUECK): T[][] => Array.from({ length: Math.ceil(liste.length / groesse) }, (_, i) => liste.slice(i * groesse, i * groesse + groesse));
-type Lauf<E> = { fortschritt?: (i: number, n: number) => void; signal?: AbortSignal; jeStueck?: (e: E) => void; stueck?: number; /** alle gewählten Teile (Übersicht, Nummern) – ab Werk die übergebenen */ alle?: readonly KiTeil[] };
+type Lauf<E> = { fortschritt?: (i: number, n: number) => void; signal?: AbortSignal; jeStueck?: (e: E) => void; stueck?: number; /** alle gewählten Teile (Übersicht, Nummern) – ab Werk die übergebenen */ alle?: readonly KiTeil[]; /** gemeinsame Zuordnung über mehrere Aufrufe (In einem Zug) */ zuordnung?: { map: Record<string, string> } };
+/** Gegenprobe: Stand vor 17.12. – jedes Stück mit eigener Zuordnung. */
+const gemeinsameAus = () => !!(globalThis as { __zuordnungJeStueck?: boolean }).__zuordnungJeStueck;
 const harterFehler = (e: unknown) => /Schlüssel|Internet|angehalten|abort/i.test(String((e as Error)?.message || (e as Error)?.name));
 
 /** Ein Stück Sortieren: Teile mit Klartext fallen heraus (Fehlertext), der Rest geht als EIN Auftrag. */
-function sortierStueck(tor: KiTor, stueck: KiTeil[], bereiche: readonly string[], arten: readonly string[], nr0: number, fehler: string[], alle: readonly KiTeil[]) {
+function sortierStueck(tor: KiTor, stueck: KiTeil[], bereiche: readonly string[], arten: readonly string[], nr0: number, fehler: string[], alle: readonly KiTeil[], z: { map: Record<string, string> } = { map: {} }) {
   const sauber = stueck.filter((t, j) => { const a = sortierAuftrag(tor, [t], bereiche, arten); if (a.leck) fehler.push(`Teil ${nr0 + j + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.`); return !a.leck; });
-  return { sauber, a: sauber.length ? sortierAuftrag(tor, sauber, bereiche, arten, { alle }) : null };
+  const a = sauber.length ? sortierAuftrag(tor, sauber, bereiche, arten, { alle, map: gemeinsameAus() ? undefined : z.map }) : null;
+  if (a && !gemeinsameAus()) z.map = a.map;
+  return { sauber, a };
 }
 /** Weg 1 (Sortieren und benennen) für beliebig viele Teile. */
 export async function kiSortieren(tor: KiTor, frager: KiFrager | null, teile: KiTeil[], bereiche: readonly string[], arten: readonly string[],
   o: Lauf<Map<string, KiSortVorschlag>> = {}): Promise<{ vorschlaege: Map<string, KiSortVorschlag>; fehler: string[]; abgebrochen?: boolean } | { kopieren: Array<KopierAuftrag<Map<string, KiSortVorschlag>>>; fehler: string[] } | { leck: string }> {
-  const st = inStuecken(teile, o.stueck); const fehler: string[] = []; const alle = o.alle || teile;
+  const st = inStuecken(teile, o.stueck); const fehler: string[] = []; const alle = o.alle || teile; const z = o.zuordnung || { map: {} };
   if (!frager) {
     const kopieren: Array<KopierAuftrag<Map<string, KiSortVorschlag>>> = [];
-    for (const [i, x] of st.entries()) { const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler, alle); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => sortierAntwortLesen(tor, antwort, a.map, sauber, bereiche, alle), kennungen: sauber.map((t, j) => ({ k: `T${nummerIn(alle, t, j + 1)}`, id: t.id })) }); }
+    for (const [i, x] of st.entries()) { const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler, alle, z); if (a) kopieren.push({ auftrag: a.auftrag, lesen: (antwort) => sortierAntwortLesen(tor, antwort, a.map, sauber, bereiche, alle), kennungen: sauber.map((t, j) => ({ k: `T${nummerIn(alle, t, j + 1)}`, id: t.id })) }); }
     if (!kopieren.length && fehler.length) return { leck: fehler[0] };
     return { kopieren, fehler };
   }
@@ -205,7 +210,7 @@ export async function kiSortieren(tor: KiTor, frager: KiFrager | null, teile: Ki
   for (const [i, x] of st.entries()) {
     if (o.signal?.aborted) return { vorschlaege, fehler, abgebrochen: true };
     o.fortschritt?.(i + 1, st.length);
-    const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler, alle); if (!a) continue;
+    const { sauber, a } = sortierStueck(tor, x, bereiche, arten, i * (o.stueck || KI_STUECK), fehler, alle, z); if (!a) continue;
     try {
       const m = sortierAntwortLesen(tor, await frager.fragen(a.auftrag, o.signal), a.map, sauber, bereiche, alle);
       for (const [k, v] of m) vorschlaege.set(k, v);
@@ -255,13 +260,13 @@ export async function kiAlles(tor: KiTor, frager: KiFrager, sortTeile: KiTeil[],
   o: { fortschritt?: (i: number, n: number) => void; signal?: AbortSignal; jeStueck?: (e: { vorschlaege: Map<string, KiSortVorschlag>; berichtigungen: Map<string, KiBerichtigung[]> }) => void; stueck?: number } = {}) {
   const ids = [...new Set([...ocrTeile.map((t) => t.id), ...sortTeile.map((t) => t.id)])];
   const st = inStuecken(ids, o.stueck); const fehler: string[] = []; let abgebrochen = false;
-  const vorschlaege = new Map<string, KiSortVorschlag>(), berichtigungen = new Map<string, KiBerichtigung[]>();
+  const vorschlaege = new Map<string, KiSortVorschlag>(), berichtigungen = new Map<string, KiBerichtigung[]>(); const zuordnung = { map: {} as Record<string, string> };
   for (const [i, x] of st.entries()) {
     if (o.signal?.aborted) { abgebrochen = true; break; }
     o.fortschritt?.(i + 1, st.length);
     const set = new Set(x);
     const b = await kiTextPruefen(tor, frager, ocrTeile.filter((t) => set.has(t.id)), { signal: o.signal, stueck: x.length || 1 });
-    const v = await kiSortieren(tor, frager, sortTeile.filter((t) => set.has(t.id)), bereiche, arten, { signal: o.signal, stueck: x.length || 1, alle: sortTeile });
+    const v = await kiSortieren(tor, frager, sortTeile.filter((t) => set.has(t.id)), bereiche, arten, { signal: o.signal, stueck: x.length || 1, alle: sortTeile, zuordnung });
     const bm = "berichtigungen" in b ? b.berichtigungen : new Map<string, KiBerichtigung[]>(), vm = "vorschlaege" in v ? v.vorschlaege : new Map<string, KiSortVorschlag>();
     for (const r of [b, v]) if ("fehler" in r) fehler.push(...r.fehler.map((f) => `Teil ${i + 1} von ${st.length}: ${f.replace(/^Teil \d+ von \d+: /, "")}`)); else if ("leck" in r) fehler.push(`Teil ${i + 1} von ${st.length}: ${r.leck}`);
     for (const [k, w] of bm) berichtigungen.set(k, w); for (const [k, w] of vm) vorschlaege.set(k, w);
