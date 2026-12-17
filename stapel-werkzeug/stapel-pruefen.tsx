@@ -545,8 +545,8 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     setArbeit("Texte für die KI werden geholt …");
     try {
       const offen = auswahl || items.filter((it) => karten[it.id] && !karten[it.id].stimmt);
-      const st: Array<{ id: string; name: string; text: string }> = [];
-      for (const it of offen) { const text = (await textVon(it.id).catch(() => "")).trim(); if (text) st.push({ id: it.id, name: karten[it.id].titel || it.name, text }); }
+      const st: Array<{ id: string; name: string; text: string; bereich?: string }> = [];
+      for (const it of offen) { const text = (await textVon(it.id).catch(() => "")).trim(); if (text) st.push({ id: it.id, name: karten[it.id].titel || it.name, text, bereich: karten[it.id].bereich }); }
       if (!st.length) { setFehler("Kein Brief mit gelesenem Text zum Einordnen."); return; }
       setKiStuecke(st);
     } finally { setArbeit(""); }
@@ -560,6 +560,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const [wahl, setWahl] = useState<Set<string>>(new Set());
   const [kiMenue, setKiMenue] = useState(false);
   const [kiLauf, setKiLauf] = useState<{ i: number; n: number } | null>(null);
+  const [kiGesperrt, setKiGesperrt] = useState(0);
   const [kopierAuftrag, setKopierAuftrag] = useState<{ titel: string; grund: string; auftraege: KopierSchritt[] } | null>(null);
   const [kiBer, setKiBer] = useState<Record<string, KiBerichtigung[]>>({});
   const kiVorher = useRef<Record<string, Karte>>({});
@@ -588,8 +589,13 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     const ki = kiAn;
     if (!ki) { setHinweis(ein?.bearbeitenFehlt || "„Mit KI bearbeiten“ ist hier nicht eingerichtet."); return; }
     const tor = ki.tor(); if (!tor) { setHinweis(ki.torFehlt || "Ohne Pseudonymisierung geht nichts an eine KI – die Maske fehlt."); return; }
-    const gew = items.filter((it) => (nur ? nur.includes(it.id) : wahl.has(it.id)) && karten[it.id]);
-    if (!gew.length) { setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“)."); return; }
+    const gewAlle = items.filter((it) => (nur ? nur.includes(it.id) : wahl.has(it.id)) && karten[it.id]);
+    if (!gewAlle.length) { setHinweis("Bitte zuerst Briefe anhaken (oder „Alle“)."); return; }
+    // 2.28.123 (HS4): Gesundheitsunterlagen bleiben bei „Gesundheit verdecken“ hier (die App entscheidet nach Bereich/Art)
+    const gesund = gewAlle.filter((it) => ki.gesundheit?.({ bereich: karten[it.id]?.bereich, titel: karten[it.id]?.titel }));
+    const gew = gewAlle.filter((it) => !gesund.includes(it));
+    setKiGesperrt(gesund.length);
+    if (!gew.length) { setHinweis(`${gesund.length} ${gesund.length === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet – sonst nichts gewählt.`); return; }
     setArbeit("KI wird vorbereitet …");
     const ab = new AbortController(); kiAbbruch.current = ab;
     let sortZahl = 0, berZahl = 0;
@@ -890,6 +896,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
             return <>{offen > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => { const it = items.find((x) => x.id === id); return [id, it && bereit3(it) ? { ...c, stimmt: true } : c]; })))} data-stapel-alle-stimmen>Alle bestätigen ({offen})</button>}
               {fest > 0 && <button type="button" className="text-link" onClick={() => setKarten((alt) => Object.fromEntries(Object.entries(alt).map(([id, c]) => [id, { ...c, stimmt: false }])))} data-stapel-alle-zuruecknehmen>Alle zurücknehmen ({fest})</button>}</>; })()}</div>
         {kiLauf && <div className="stapel-ki-lauf" role="progressbar" aria-valuenow={kiLauf.i} aria-valuemin={0} aria-valuemax={kiLauf.n} aria-label="KI" data-stapel-ki-lauf={`${kiLauf.i}/${kiLauf.n}`}><span>KI: Teil {kiLauf.i} von {kiLauf.n}</span><progress value={kiLauf.i} max={kiLauf.n}/><button type="button" className="text-link" onClick={() => kiAbbruch.current?.abort()} data-stapel-ki-anhalten>Anhalten</button></div>}
+        {kiGesperrt > 0 && <p className="stapel-unterzeile" data-stapel-ki-gesundheit={kiGesperrt}>{kiGesperrt} {kiGesperrt === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet{kiAn?.gesundheitFreigeben && <> · <button type="button" className="text-link" onClick={() => { kiAn.gesundheitFreigeben?.(); setKiGesperrt(0); }} data-stapel-ki-gesundheit-frei>freigeben</button></>}</p>}
         {hinweis && <p className="stapel-unterzeile" role="status" data-stapel-hinweis>{hinweis}</p>}
         <div className="stapel-karten">{items.map((it, nr) => {
           if (nurUnsicher && !unsicher(it)) return null;

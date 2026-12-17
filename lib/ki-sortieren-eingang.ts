@@ -16,7 +16,8 @@ export const QUELLE_GROSSE_KI = "große KI";
 /** Sichtbare Herkunft (Klaus 29.11.2026: „von KI müsste da stehen“, nicht „unsicher“/„bitte prüfen“). Gespeichert bleibt QUELLE_GROSSE_KI. */
 export const KI_HERKUNFT = "von KI";
 
-export type EingangStueck = { id: string; name: string; text: string; datei?: File };
+/** `bereich`/`art`: nur für die Gesundheits-Sperre (lib/gesundheit-ki.ts) – gehen nicht in den Auftrag. */
+export type EingangStueck = { id: string; name: string; text: string; datei?: File; bereich?: string; art?: string };
 export type EingangAuftrag = { id: string; text: string; map: Record<string, string>; idVon: Record<string, string>; fassung: Record<string, string>; zurueckgehalten: number;
   /** Was nach dem Verdecken noch eine echte Angabe enthielt und darum nicht an die KI geht (Liste bleibt auf dem Gerät). */
   zurueck: Array<{ id: string; name: string; wert: string }>;

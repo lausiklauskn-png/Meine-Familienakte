@@ -7,6 +7,7 @@ import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { eurVon, kostenAusAntwort } from "../lib/claudekern/kosten.ts";
 import { DIREKT_MAX_TOKENS, leckVorDemSenden, tagesgrenzeErreicht } from "./claude-direkt.ts";
 import { akteProfil } from "./akte-profil.ts";
+import { gesundheitAufteilen, gesundheitFreigeben, gesundheitVerdecktLesen } from "../lib/gesundheit-ki.ts";
 import { stapelLernenLesen, stapelLernenSchreiben, stapelLernpaareLesen, stapelLernpaareSchreiben } from "./stapel-namen";
 
 /** Direkt mit Claude über den eigenen Schlüssel (claude-bote, Internetschalter gilt) – oder der Grund, warum nicht (dann Kopier-Weg).
@@ -37,6 +38,9 @@ export function akteKi(profil: MaskeProfil): StapelKi {
     arten: ["Rechnung", "Bescheid", "Vertrag", "Mahnung", "Kündigung", "Abrechnung", "Befund", "Versicherungsschein", "Kontoauszug", "Brief"],
     lernen: { lesen: stapelLernenLesen, schreiben: stapelLernenSchreiben },
     lernpaare: { lesen: stapelLernpaareLesen, schreiben: stapelLernpaareSchreiben },
+    // 2.28.123 (HS4): Gesundheit bleibt hier, solange „Gesundheit verdecken“ an ist (Bereich/Art, nicht Wörter)
+    gesundheit: (u) => gesundheitAufteilen([u], (x) => x, gesundheitVerdecktLesen()).zurueck.length > 0,
+    gesundheitFreigeben,
   };
 }
 

@@ -2603,7 +2603,7 @@ function HealthPortalContent() {
           fristAnlegen={async (docId, f) => { if (!vaultHandle) return; await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: f.was, dueAt: f.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: docId, relationType: "basiert auf" }] }); await refreshLocal(vaultHandle); }}
           onDokument={(docId) => { setStapelPruefenAuf(false); go("documents", docId); }} onFristen={() => { setStapelPruefenAuf(false); go("reminders"); }}
           onClose={() => { setStapelPruefenAuf(false); setStapelFortsetzen(null); }}/></Suspense>}{benennenIds && <Suspense fallback={null}><KiSortierenEingang
-          stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint }))}
+          stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint, bereich: localDocuments.find((d) => d.id === item.savedDocumentId)?.category || undefined }))}
           profil={maskeProfil} onVorschlaege={() => undefined} onClose={() => setBenennenIds(null)}
           onEinordnen={(m) => {
             const liste: BenennenVorschlag[] = [];

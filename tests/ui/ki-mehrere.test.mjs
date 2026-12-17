@@ -31,6 +31,9 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, locale: "de-DE" });
   const page = await ctx.newPage(); page.setDefaultTimeout(60000);
   await page.addInitScript(() => { window.open = () => null; });
+  // 2.28.123: der Brief der „Musterkasse Gesundheit“ liegt im Bereich Gesundheit – mit „Gesundheit verdeckt“ bliebe er hier
+  // (geprüft in gesundheit-ki-123). Diese Probe prüft den Weg mit drei Briefen, darum Gesundheit frei.
+  await page.addInitScript(() => { try { localStorage.setItem("familienakte-ki-gesundheit-v1", "frei"); } catch { /* ohne Speicher */ } });
   const errors = collectErrors(page);
   const buch = await anthropicStellen(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await internetAn(page); await vaultFixture(page);
