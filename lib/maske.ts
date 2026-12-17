@@ -253,11 +253,25 @@ export function maskeFunde(text: string): Fund[] {
     // Geburtsort: „geboren (am …) in Kiel“, „geb. in Kiel“, „Geburtsort: Kiel“ (auch in der nächsten Zeile, siehe Felder).
     nimm(/(?:geboren|geb\.)(?:\s+(?:am\s+)?\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})?\s+in\s+(\p{Lu}[\p{L}.-]+(?:[ -]\p{Lu}[\p{L}.-]+){0,2})/gu, "GEBURTSORT", undefined, 1);
     nimm(/(?:geb\.(?:\s*am)?|geboren(?: am)?|Geburtsdatum|Geburtstag|Geb\.-?\s?(?:Datum|Dat\.))\s*:?\s*\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}[ \t]*[,/]?[ \t]*(\p{Lu}[\p{L}.-]{2,}(?:[ -]\p{Lu}[\p{L}.-]+){0,2})(?=[ \t]*(?:[,;\n]|$))/gu, "GEBURTSORT", (v) => !/^(?:in|am|und|Kiel,)$/i.test(v), 1);
+    // Renten-/Sozialversicherungsnummer mit Feldwort, auch mit nicht stimmender Prüfziffer; dahinter oft Geburtsdatum und -ort
+    // („Versicherungsnummer 00 120368 M 000 08.11.68 Beispielhausen“, Lohnabrechnung).
+    for (const m of text.matchAll(/(?:Renten)?(?:Sozial)?versicherungs-?(?:nummer|nr\.?)|\bRV-?Nr\.?|\bSV-?(?:Nr\.?|Nummer)/giu)) {
+      const rest = text.slice((m.index || 0) + m[0].length);
+      const r = rest.match(/^\s*[:.]?\s*(\d{2}\s?\d{6}\s?[A-Z]\s?\d{3})(?:[ \t]+(\d{1,2}\.\d{1,2}\.\d{2,4}))?(?:[ \t]+(\p{Lu}[\p{L}-]{2,}(?:[ -]\p{Lu}[\p{L}-]+)?))?/u);
+      if (!r) continue;
+      out.push({ type: "RVNR", value: r[1] });
+      if (r[2]) out.push({ type: "GEBURTSDATUM", value: r[2] });
+      if (r[3]) out.push({ type: "GEBURTSORT", value: r[3] });
+    }
     for (const f of feldWerte(text)) if (f.art !== "NAME") out.push({ type: f.art, value: f.wert });
     // Straßen in GROSS („HAUPTSTR. 12“, „LINDENSTRASSE 3“) und ohne Straßenwort („Am Markt 5“, „Im Winkel 3a“) – nur mit Hausnummer.
     for (const m of text.matchAll(STRASSE_GROSS_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
     for (const m of text.matchAll(STRASSE_ZUSATZ_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
     for (const m of text.matchAll(STRASSE_AM_RE)) out.push({ type: "ADRESSE", value: m[1].trim() });
+    // Der Straßenname einer erkannten Anschrift gilt auch allein („Lindenweg E1“ → „Lindenweg“ in einer anderen Zeile).
+    const namen = new Set<string>();
+    for (const f of out) if (f.type === "ADRESSE") { const n = f.value.match(/^(?:(?:Am|An der|An den|Im|In der|Auf dem|Auf der|Zum|Zur)\s+)?(\p{L}[\p{L}ß.-]{4,})/u)?.[1]; if (n && /(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)$/iu.test(n)) namen.add(n.replace(/\.$/, "")); }
+    for (const n of namen) if (new RegExp(`(?<![\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(text)) out.push({ type: "ADRESSE", value: n });
   }
   for (const v of kennzeichenFunde(text)) out.push({ type: "KENNZEICHEN", value: v });
   for (const re of [STRASSE_RE]) for (const m of text.matchAll(re)) { const v = m[0].trim(); if (/\d/.test(v)) out.push({ type: "ADRESSE", value: v }); }
@@ -609,6 +623,8 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       { was: "Ort direkt hinter dem Geburtsdatum, Straße mit „E1“", text: "Geburtsdatum: 03.04.58 Musterhausen\nAnschrift Lindenweg E1, 24103 Kiel", profil: leer, weg: ["03.04.58", "Musterhausen", "Lindenweg E1"] },
       { was: "Konto/Bankleitzahl mit Leerzeichen vor dem Doppelpunkt", text: "Kontonummer : 1600123456\nBankleitzahl : 250 501 80", profil: leer, weg: ["1600123456", "250 501 80"] },
       { was: "Teil eines im selben Auftrag schon verdeckten Namens (anderer Text)", text: "Rückfrage zu BRINKHOLMS Antrag, Jesper ruft an.", profil: leer, weg: ["BRINKHOLM", "Jesper"], map: { "⟦NAME-1⟧": "Jesper Brinkholm" } },
+      { was: "Versicherungsnummer mit Geburtsdatum und -ort dahinter (Lohnabrechnung)", text: "Versicherungsnummer 00 120368 M 000 08.11.68 Beispielhausen\nBrutto 3.000,00", profil: leer, weg: ["120368", "08.11.68", "Beispielhausen"] },
+      { was: "Straßenname allein, nachdem die Anschrift erkannt ist", text: "Lindenweg E1\nfrüher:\nLindenweg\nWeg 30", profil: leer, weg: ["Lindenweg"] },
       { was: "Name aus der Akte in GROSS und mit Lesefehler", text: "WENDHAUS, OLE\nOle Wendhuas, Birkenweg 3", profil: { personen: ["Ole Wendhaus"], stellen: [] }, weg: ["WENDHAUS", "OLE", "Wendhuas"] },
     ];
     const alt = (globalThis as { __maskeHaertungAus?: boolean });
