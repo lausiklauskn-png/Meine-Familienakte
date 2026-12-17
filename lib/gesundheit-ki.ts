@@ -29,7 +29,10 @@ const TEXT_RIEGEL = /(?<![\p{L}])(?:Diagnosen?|Anamnese|Therapie(?:plan|bericht)
 const NICHT_GESUND = /(?<![\p{L}])(?:Tierarzt\p{L}*|Tierärztin|Tierklinik|Tierpraxis|Werkstatt|Autohaus|Kfz|Fahrzeug\p{L}*|Hauptuntersuchung|TÜV|Steuerbescheid|Einkommensteuer\p{L}*|Finanzamt)(?![\p{L}])/iu;
 
 /** Runde 3 der Prüfung (HS4 17.12.): Arzt/Praxis/Klinik im Kopf (Titel, erste zwei Zeilen) ist Gesundheit. */
-const KOPF_ARZT = /(?:arzt|ärztin|ärztlich|praxis|klinik|krankenhaus|psychotherap|hebamme|physiotherap)/iu;
+const KOPF_ARZT_ALT = /(?:arzt|ärztin|ärztlich|praxis|klinik|krankenhaus|psychotherap|hebamme|physiotherap)/iu;
+/** Runde 7 Nachtrag (HS4): auch Fachrichtungen im Kopf – Dr. med, MVZ, Heilkunde, Medizin (nicht Tier-/Veterinär), Patholog-, Radiolog-,
+ *  …logie/…iatrie/Orthopäd (nicht Techno-/Bio-/Öko-/Geo-/Theo-/Astro-/Sozio-…logie), Organ + „zentrum“. Auf dem rohen Text. */
+const KOPF_ARZT = /(?:arzt|ärztin|ärztlich|praxis|klinik|krankenhaus|psychotherap|hebamme|physiotherap|dr\.\s?med|(?<![\p{L}])MVZ(?![\p{L}])|heilkunde|(?<!tier|veterinär|Tier|Veterinär)medizin|patholog|radiolog|orthopäd|(?<![\p{L}])(?!(?:techno|bio|baubio|öko|geo|theo|astro|sozio|archäo|ideo|termino|metho|chrono|myth)logie)\p{L}{2,}logie|\p{L}{2,}iatrie|(?:haut|lungen|gefäß|augen|hör|herz|brust|darm|schmerz|schlaf|diagnostik|endoskopie)-?zentrum)/iu;
 /** Die Ausnahme nur aus Titel/Absender (erste zwei Zeilen) und nur Tierarzt, Autohaus, Steuerbescheid – sie geht nie vor Bereich und Art. */
 const NICHT_GESUND_KOPF = /(?:tierarzt|tierärztin|tierklinik|tierpraxis|pferdepraxis|pferdeklinik|veterinär|autohaus|steuerbescheid|bescheid\s+für\s+\d{4}\s+über\s+einkommensteuer)/iu;
 export type GesundheitMerkmal = { bereich?: string | null; art?: string | null; titel?: string | null; text?: string | null };
@@ -55,7 +58,7 @@ function gesundheitNachStelle(u: GesundheitMerkmal): boolean {
   if (!r5Alt() && /röntgen/i.test(art) && /(?:tier|pferde|veterinär)/i.test(kopf)) return false;
   if (art && artGesund(art)) return true;
   if (NICHT_GESUND_KOPF.test(kopf)) return false;
-  if (KOPF_ARZT.test(kopf)) return true;
+  if (((globalThis as { __gesundheitKi6Alt?: boolean }).__gesundheitKi6Alt ? KOPF_ARZT_ALT : KOPF_ARZT).test(kopf)) return true;
   if (!u.text) return false;
   if (TEXT_RIEGEL.test(u.text) || (!r5Alt() && TEXT_RIEGEL_R5.test(u.text))) return true;
   if (r6Alt()) return !r5Alt() && (ERWERB.test(u.text) || UNTERBRINGUNG.test(u.text)); // Stand 566b22e: ohne Bezug

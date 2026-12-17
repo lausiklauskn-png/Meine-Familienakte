@@ -123,6 +123,17 @@ assert.deepEqual(f2(), []);
 globalThis.__intakeBefund2Alt = true; const f2Alt = f2().length; delete globalThis.__intakeBefund2Alt;
 assert.ok(f2Alt >= 5, `Gegenprobe F2 nur ${f2Alt}`);
 gruen(`Runde 7: besucht/versucht/Verkehrsbehinderung gehen, Krankheit/Erkrankung/Alkoholsucht/Berufsunfähigkeit bleiben (Gegenprobe ${r7Alt} von 7 falsch); Eingang F2: 6 Arztbefunde ohne Arzt-Wort → Gesundheit, Kfz/Feuerstätte/Bau nicht (Gegenprobe Stand 0efcab7: ${f2Alt} falsch)`);
+// Runde 7 Nachtrag: Fachrichtungen im Kopf (Pathologie, Lungen-/Endoskopie-/Gefäßzentrum, Dr. med), nicht Tiermedizin/Technologie/Baubiologie;
+// Eingang: Ausnahmeliste auch ohne Umlaute (Feuerstätte, Prüfprotokoll, E-Check, Trinkwasser, Schädling)
+const r7b = [["Befund", "Pathologisches Institut Nord\nHistologie: Karzinom", "Archiv", true], ["Bericht", "Lungenzentrum Kiel\nCOPD Stadium II", "Archiv", true],
+  ["Bericht", "Endoskopie-Zentrum am Hafen\nKoloskopie unauffällig", "Archiv", true], ["Bericht", "Gefäßzentrum Süd\nDuplexsonographie", "Archiv", true], ["Bericht", "Dr. med. Sandmoor\nKontrolle", "Archiv", true],
+  ["Rechnung", "Kleintierpraxis Tiermedizin Nord\nImpfung Hund", "Archiv", false], ["Angebot", "Technologie GmbH\nAngebot Server", "Archiv", false], ["Bericht", "Baubiologie Muster\nRaumluftmessung", "Archiv", false]];
+assert.deepEqual(r7b.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).map(([, x]) => x), []);
+globalThis.__gesundheitKi6Alt = true; const r7bAlt = r7b.filter(([t, x, b, soll]) => fall(t, x, b) !== soll).length; delete globalThis.__gesundheitKi6Alt;
+assert.ok(r7bAlt >= 4, `Gegenprobe nur ${r7bAlt}`);
+const sach2 = ["Feuerstättenschau\nBefund: in Ordnung", "Prüfprotokoll E-Check\nBefund: ohne Mängel", "Trinkwasseruntersuchung Brunnen\nBefund: Keime", "Schädlingsbekämpfung\nBefund: Mäuse"].filter((t) => /Gesundheit/.test(buildDocumentIntakePlanVorab("Scan.txt", t)));
+assert.deepEqual(sach2, []);
+gruen(`Runde 7 Nachtrag: Pathologie, Lungen-/Endoskopie-/Gefäßzentrum, Dr. med bleiben hier; Tiermedizin, Technologie, Baubiologie gehen (Gegenprobe ${r7bAlt} von 8 falsch); Eingang: Feuerstätte/E-Check/Trinkwasser/Schädling nicht Gesundheit`);
 const heizung = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");
 globalThis.__intakeDiagnoseAlt = true;
 const heizungAlt = buildDocumentIntakePlanVorab("Wartung 2026.txt", "Heizungswartung: Fehlerdiagnose am Brenner, Abgasmessung in Ordnung.");

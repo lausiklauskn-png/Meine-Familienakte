@@ -842,10 +842,10 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   }
   // F3 (Runde 7): „Familie/Fam./Eheleute/Ehepaar <Name>“ überall in der Zeile („Sehr geehrte Familie Krähenwinkel,“, „Mietvertrag mit Familie …“),
   // außer Stopp-/Formwort („Familie und Beruf“, „Familie & Personen“)
-  if (!H8_AUS()) for (const m of text.matchAll(/(?<![\p{L}])(?:Familie|Fam\.|Eheleute[n]?|Ehepaar)[ \t]+(?:(?:\p{Lu}\p{Ll}+[ \t]+(?:und|u\.|&)[ \t]+)?\p{Lu}\p{Ll}+[ \t]+)?(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)(?![\p{L}])/gu)) {
+  if (!H8_AUS()) for (const m of text.matchAll(/(?<![\p{L}])(?:Familie|Fam\.|Eheleute[n]?|Ehepaar|Geschwister)[ \t]+(?:(?:\p{Lu}\p{Ll}+[ \t]+(?:und|u\.|&)[ \t]+)?\p{Lu}\p{Ll}+[ \t]+)?(\p{Lu}\p{Ll}+(?:-\p{Lu}\p{Ll}+)?)(?![\p{L}])/gu)) {
     const w = m[1]; if (nie.has(w.toLowerCase()) || istStopp(w) || istFormwort(w) || KEIN_NAMENSTEIL.has(w.toLowerCase()) || /^(?:Personen|Beruf|Kinder|Angehörige)$/.test(w)) continue;
     sicher.push(w); namen.push({ value: w, type: "NAME" });
-    const ganz = m[0].replace(/^(?:Familie|Fam\.|Eheleute[n]?|Ehepaar)[ \t]+/u, "").trim(); if (ganz !== w) { sicher.push(ganz); namen.push({ value: ganz, type: "NAME" }); }
+    const ganz = m[0].replace(/^(?:Familie|Fam\.|Eheleute[n]?|Ehepaar|Geschwister)[ \t]+/u, "").trim(); if (ganz !== w) { sicher.push(ganz); namen.push({ value: ganz, type: "NAME" }); }
   }
   // Runde 6 (H3): nach Herr/Frau/Familie ist auch ein Feld- oder Stellenwort ein Familienname („Herr Bank“, „Familie Ort“, „Frau Titel“)
   if (!H7B_AUS()) for (const m of text.matchAll(/(?<![\p{L}])(?:Herrn?|Frau|Familie)[ \t]+(\p{Lu}\p{Ll}{1,})(?=[ \t]*(?:[,.;:!?)\n]|$|[ \t]+\p{Ll}))/gu)) {
@@ -1376,7 +1376,7 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
         const fehler: string[] = [];
         for (const [t10, w] of [["Beschwerde über Herrn Sandmoor\nDer Sandmoor aus dem dritten Stock lärmt.", "Sandmoor"], ["Frau Windlicht schreibt.\nDie Windlicht will kommen.", "Windlicht"],
           ["Herr Hoffmann zahlt nicht.\nVom Hoffmann fehlt jede Spur.", "Hoffmann"], ["Familie Brinkholm, Lindenweg 3\nBei den Brinkholms ist es laut.", "Brinkholm"],
-          ["Sehr geehrte Familie Krähenwinkel,", "Krähenwinkel"], ["Mietvertrag mit Familie Möwenfeld über die Wohnung", "Möwenfeld"], ["Eheleute Tore und Ilka Sandmoor", "Sandmoor"], ["Ehepaar Wiekhoff zieht aus", "Wiekhoff"]] as Array<[string, string]>) {
+          ["Sehr geehrte Familie Krähenwinkel,", "Krähenwinkel"], ["Mietvertrag mit Familie Möwenfeld über die Wohnung", "Möwenfeld"], ["Eheleute Tore und Ilka Sandmoor", "Sandmoor"], ["Ehepaar Wiekhoff zieht aus", "Wiekhoff"], ["Die Geschwister Distelkamp erben.", "Distelkamp"]] as Array<[string, string]>) {
           const r = maskieren(p, t10, leer); if (r.text.includes(w)) fehler.push(`lesbar: ${w}`);
         }
         for (const [t10, w] of [["Vereinbarkeit von Familie und Beruf", "Familie und Beruf"], ["Name: Steuerklasse\nDie Steuerklasse wurde geändert. Der Zeitraum ist lang.\nHerr Zeitraum", "Der Zeitraum ist lang"], ["Herrn Malte Richter,\nder Richter hat entschieden.", "der Richter hat"]]) {
