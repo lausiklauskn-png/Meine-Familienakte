@@ -13,6 +13,7 @@ import { ORGANIZER_BRIEF, dateiKopieren, type BriefAntwort } from "./organizer-a
 import { istAbbruch, ordnerHolen, ordnerNativDa } from "./ordner-quelle";
 import { lernFremdZaehlen } from "./lern-zaehler";
 import { arbeitDienst } from "./arbeit-dienst";
+import { vorgangEnde, vorgangMelden, vorgangStumm } from "../lib/hintergrund";
 import { leserWaehlen, leserWahl } from "./lesekern";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
 import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
@@ -71,6 +72,20 @@ export type FamilienakteRahmen = {
   leckPruefen: (text: string) => Promise<{ leck: boolean; grund: string; kennung?: string; kennungen: string[] }>;
   /** 2.28.123 (DO-Vorschlag): die Wahl „Gesundheit verdeckt / frei“ der Akte (✦-Fenster) – ab Werk „verdeckt“. Nur lesend. */
   gesundheitZurKi: () => "verdeckt" | "frei";
+};
+/** 2.28.124 (Klaus: beim Übergeben von 27 Briefen nur ein kurzes Flackern „Scan … läuft“): die Annahme ist EIN benannter Vorgang nach
+ *  Regel „Fortschritt“ – „Aus dem Organizer übernehmen · k von n“, am Ende „✓ n in der Familienakte abgelegt“. „Eingang lesen“ schweigt
+ *  solange (gehört dazu). Gegenprobe-Schalter `__annahmeZeileAlt`: alter Stand ohne eigene Zeile. */
+export const ANNAHME_ID = "organizer-annahme", ANNAHME_NAME = "Aus dem Organizer übernehmen";
+const annahmeAlt = () => !!(window as unknown as { __annahmeZeileAlt?: boolean }).__annahmeZeileAlt;
+const annahme = {
+  start(gesamt: number) { if (annahmeAlt()) return; vorgangStumm("eingang-lesen", true); vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n: 0, gesamt, text: "liest die Dateien ein" }); },
+  stand(n: number, gesamt: number, text: string) { if (!annahmeAlt()) vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n, gesamt, text }); },
+  ende(abgelegt?: number, zurueck = 0) {
+    if (annahmeAlt()) return; vorgangStumm("eingang-lesen", false);
+    if (abgelegt === undefined) { vorgangEnde(ANNAHME_ID); return; }
+    vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, fertig: true, text: `✓ ${abgelegt} in der Familienakte abgelegt${zurueck ? ` · ${zurueck} zurück im Organizer` : ""}` });
+  },
 };
 /** Leistenmeldung: „Familienakte verarbeitet 4 von 97 · Datei 4 von 97 · Seite 12 von 40 · Name.pdf“ → Titel vor dem ersten „ · “, Rest als Text. */
 const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { titel: t, text: "" } : { titel: t.slice(0, i), text: t.slice(i + 3) }; };
@@ -150,7 +165,9 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       }
       // 1. Jede Datei vollständig zur Akte kopieren, bevor irgendetwas „angenommen“ heißt.
       const je: BriefAntwort[] = [], fehlt: string[] = [], kopien: Array<{ pfad: string; datei: File }> = [];
-      for (const x of liste) {
+      annahme.start(liste.length);
+      for (const [i, x] of liste.entries()) {
+        annahme.stand(i, liste.length, "liest die Dateien ein");
         const name = x.pfad.split(/[\\/]/).filter(Boolean).pop() || "Datei";
         const k = await dateiKopieren(x.datei, name);
         if (k) kopien.push({ pfad: x.pfad, datei: k });
@@ -171,8 +188,9 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       if (fertig.length) {
         try { ok = await uebergabe.current({ uebergabe: uid, dateien: fertig, index: new File([plan.index!], ORGANIZER_INDEX, { type: "application/json" }) }); } catch { ok = false; }
         for (const k of fertig) je.push({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: ok ? "angenommen" : "fehler", text: ok ? "Wird in die Familienakte abgelegt …" : "Die Familienakte konnte die Datei nicht annehmen. Ist der Tresor offen?" });
-        if (ok) lauf.current.set(uid, { gesamt: fertig.length, abgelegt: 0, zurueck: [], fehlt: [...fehlt] });
+        if (ok) { lauf.current.set(uid, { gesamt: fertig.length, abgelegt: 0, zurueck: [], fehlt: [...fehlt] }); annahme.stand(0, fertig.length, "legt in die Familienakte ab"); }
       }
+      if (!ok || !fertig.length) annahme.ende(); // nichts zum Ablegen (oder abgewiesen): die Antwort im Organizer sagt es, keine Zeile bleibt stehen
       const mehrdeutig = offen.filter(doppelName).length;
       antwort(ok, fertig.length && !ok ? "Die Familienakte konnte die Dateien nicht annehmen. Ist der Tresor offen?"
         : organizerRahmenAntwort({ angenommen: fertig.length, unbestaetigt: offen.length - mehrdeutig, fehlt, mehrdeutig, fehlen: Array.isArray(d.fehlen) ? d.fehlen.length : 0, ohneIndex: !plan.index }), je, fehlt.length > 0);
@@ -191,7 +209,8 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       const fertig = l.abgelegt + l.zurueck.length >= l.gesamt;
       // HS2 14.12.: „Neu hinzufügen“ nur, wenn in DIESER Übergabe wirklich eine Datei fehlte – und dann steht es auch im Satz
       setMeldung({ neu: l.fehlt.length > 0, ok: !l.zurueck.length && !l.fehlt.length, text: `${fertig ? "✓ " : ""}${l.abgelegt} von ${l.gesamt} in der Familienakte abgelegt.${l.zurueck.length ? ` Zurück im Organizer: ${l.zurueck.join(" · ")}` : ""}${l.fehlt.length ? ` Nicht lesbar: ${l.fehlt.map((n) => `„${n}“`).join(", ")} – bitte neu hinzufügen.` : ""}` });
-      if (fertig) lauf.current.delete(a.uebergabe);
+      if (fertig) { lauf.current.delete(a.uebergabe); annahme.ende(l.abgelegt, l.zurueck.length); }
+      else annahme.stand(l.abgelegt + l.zurueck.length, l.gesamt, "legt in die Familienakte ab");
     };
     window.addEventListener(ORGANIZER_BRIEF, brief);
     return () => window.removeEventListener(ORGANIZER_BRIEF, brief);

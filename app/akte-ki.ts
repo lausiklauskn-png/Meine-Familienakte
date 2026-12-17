@@ -5,7 +5,7 @@ import type { StapelKi } from "../stapel-werkzeug/anschluss";
 import { claudeTor } from "../lib/claude-tor";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { eurVon, kostenAusAntwort } from "../lib/claudekern/kosten.ts";
-import { DIREKT_MAX_TOKENS, direktAntwortText, leckVorDemSenden, tagesgrenzeErreicht } from "./claude-direkt.ts";
+import { direktAntwortText, direktMaxTokens, leckVorDemSenden, tagesgrenzeErreicht } from "./claude-direkt.ts";
 import { akteProfil } from "./akte-profil.ts";
 import { gesundheitAufteilen, gesundheitVerdecktLesen } from "../lib/gesundheit-ki.ts";
 import { stapelLernenLesen, stapelLernenSchreiben, stapelLernpaareLesen, stapelLernpaareSchreiben } from "./stapel-namen";
@@ -27,9 +27,10 @@ const direktVorbereiten: StapelKi["direkt"] = async () => {
     const halt = tagesgrenzeErreicht(tagLesen(), grenzen); if (halt) throw new Error(halt);
     // Organizer-Text kommt mit eigener Maske herein – vor dem Senden gegen das Profil der Akte prüfen (2.28.123, HS4 3c)
     const l = leckVorDemSenden(auftrag, akteProfil()); if (l.leck) throw new Error(l.grund);
-    const a = await bote.sende({ model: modell, max_tokens: DIREKT_MAX_TOKENS, messages: [{ role: "user", content: auftrag }] } as never, signal) as { content?: Array<{ type: string; text?: string }>; model?: string; stop_reason?: string | null; usage?: Parameters<typeof kostenAusAntwort>[0]["usage"] };
+    const grenze = direktMaxTokens(modell, tagLesen(), grenzen);
+    const a = await bote.sende({ model: modell, max_tokens: grenze, messages: [{ role: "user", content: auftrag }] } as never, signal) as { content?: Array<{ type: string; text?: string }>; model?: string; stop_reason?: string | null; usage?: Parameters<typeof kostenAusAntwort>[0]["usage"] };
     try { tagBuchen(eurVon(kostenAusAntwort(a).usd)); } catch { /* Buchen ist Beiwerk – die Antwort zählt */ } // gebucht wird auch eine abgeschnittene Antwort (sie kostet)
-    return direktAntwortText(a);
+    return direktAntwortText(a, grenze);
   } };
 };
 
