@@ -8,6 +8,7 @@
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { KiAblage } from "./ki-sortieren-eingang";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
+import { betraegeAusIndex, betraegeNotiz } from "./betraege.ts";
 
 export const ORGANIZER_INDEX = "organizer-index.json";
 export const ORGANIZER_QUELLE = "Datei-Organizer";
@@ -116,6 +117,8 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     const absender = plain(r.absender, 120), betrag = plain(r.betrag, 40), nummer = plain(r.archivnummer, 40), person = plain(r.betrifft, 80);
     // 2.28.122 (DO, Index-Feld `vorgang`, ≤ 120 Zeichen): die Akte verknüpft mit einem offenen Vorgang gleichen Namens oder legt EINEN an
     const vorgang = plain(r.vorgang, 120);
+    // 2.28.125: mehrere Beträge mit Rolle (`betraege`), sonst das alte `betrag` als Hauptbetrag; unlesbarer alter Text bleibt wie er war
+    const betraege = betraegeAusIndex(r), betragTeile = betraege.length ? betraegeNotiz(betraege) : betrag ? [`Betrag: ${betrag}`] : [];
     const gesperrt = r.pruefstand === "auffällig" ? plain(r.auffaellig, 200) : "";
     const teile = [
       gesperrt ? `Im Organizer gesperrt: ${gesperrt}` : "",
@@ -123,7 +126,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
       absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
       briefDatum(r, heute) ? `Datum: ${datum(briefDatum(r, heute))}` : "",
       datum(r.frist) ? `Frist: ${datum(r.frist)}` : "",
-      betrag ? `Betrag: ${betrag}` : "",
+      ...betragTeile,
       person && !["unbekannt", "allgemein"].includes(person) ? `Person: ${person}` : "",
       nummer ? `Archivnummer: ${nummer}` : "",
       vorgang ? `Vorgang: ${vorgang}` : "",
@@ -140,11 +143,11 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
       fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender, briefDatum(r, heute)), ...(briefDatum(r, heute) ? { datum: briefDatum(r, heute) } : {}),
-        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE,
+        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE, ...(betraege.length ? { betraege } : {}),
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
         notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
-          betrag ? `Betrag: ${betrag}` : "", frist && !kommt ? `Frist war: ${datum(r.frist)}` : "", nummer ? `Archivnummer: ${nummer}` : ""].filter(Boolean).join(" · ") };
+          ...betragTeile, frist && !kommt ? `Frist war: ${datum(r.frist)}` : "", nummer ? `Archivnummer: ${nummer}` : ""].filter(Boolean).join(" · ") };
     }
     // 2.28.121 A3 (Klaus 15.12.2026: „5× Noch nicht von dir bestätigt“ ohne zu sagen, was fehlt): der erste fehlende Punkt, verständlich.
     const offen = fertig ? undefined

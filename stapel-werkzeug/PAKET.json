@@ -12,7 +12,7 @@
     "dienste.ts": "3e5761c715f24c3f0954938a91ce194f4ece1aec3a2c09b6de9db2f68c34ca1f",
     "herzschlag.ts": "d3b3246384dafe3b2200241e3878a9beaa5d6ab4222f2646022ef95967ff042f",
     "hintergrund.ts": "5ee8fe72de0ccd1b9e1c19567b5b14adedaa972b12528c1a73a05dbd771208b7",
-    "kern/benennen.ts": "dfd6b656cd99609274d0482125eddf5ea8cac2a89ad6007aca53b11a550a28c5",
+    "kern/benennen.ts": "3ee4164061dc2d034d8b8c4691661e7be32bdfbc459462ee65b3f907e62d5975",
     "kern/erkennung.ts": "d805387ec354e818e5254a891147973203acf8a4f85cfa46d268978b6edf1a0a",
     "kern/index.ts": "5c0a195fd74b5c8d9b8b805ab67c3a7528f6efa01b6a2ac6541c6aee45c92362",
     "kern/lesbar.ts": "764cbc62c5ba7317d1fe9d3f8e8404fa6e0e918edfc98517ce75f242ac4ed6e4",
@@ -29,7 +29,7 @@
     "pdf-leser.css": "53a455c41e8b1439bf0db57ebde0a2bda5c1dc24b3f94e2cd40dba00208c7784",
     "pdf-leser.tsx": "989e3a0a9575fe42c8478eb303a7fb38b6650125a9504b8068dc94b75b934224",
     "stapel-pruefen.css": "a0681e19b15d71badb54c667b368e61768af6c7033296039dd4acd302c951179",
-    "stapel-pruefen.tsx": "059d18cc24dfb804da14ac6ccdd8081eb0d1ef5b38fa3619a0e4f9f66ed1e960",
+    "stapel-pruefen.tsx": "e98f18969e335c6782be4c52a21181a1b925435f2a90066a3254a29812f531f8",
     "ziehen.ts": "9d42e41c7194aad8adb75f8fc74954ce6f0861163e7cb7aea6b5677d993b184c",
     "zusammen-container.tsx": "a575d807943991400560038b33e4b723e18024123138f6a353c60542318fb9bb",
     "zusammen.css": "04aa68eee756fad2223d516ca91027d8fc2960f06d5d97f49d4d8f338cbe628e"

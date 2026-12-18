@@ -7,7 +7,7 @@ import { proUebergabePruefen } from "./pro-uebergabe";
 /** Datei-Organizer Pro sendet nur, er empfängt nichts aus der Familienakte. */
 const ORGANIZER_APP = "datei-organizer";
 export type ProZiel = Exclude<ProApp, "familienakte" | "datei-organizer">;
-export const PRO_ZIELE: Record<ProZiel,string> = { "workflow-pdf-pro": "Workflow PDF Pro", "private-brain": "Private Brain Pro", bookledgerpro: "BookLedgerPro" };
+export const PRO_ZIELE: Record<ProZiel,string> = { "workflow-pdf-pro": "Workflow PDF Pro", "private-brain": "Private Brain Pro", bookledgerpro: "BookLedgerPro", "private-akte": "Private Akte" };
 export function proVerbundFehler(error: unknown): string {
   const wert = typeof error === "string" ? error : error && typeof error === "object" ? String((error as { code?: string; message?: string }).code || (error as { message?: string }).message || "") : "";
   if (/ZU_GROSS/.test(wert)) return "Die Übergabe überschreitet 20 MiB. Bitte eine kleinere Datei auswählen.";
@@ -38,6 +38,8 @@ export async function proDateiWeitergeben(file: File,dokumentId: string,ziel: Pr
   // Steuermappe (Bausitzung D, 08.12.2026): zur Mappe gehören die Tabelle und die Daten (steuermappe-<jahr>.json), nur mit passendem Bezug.
   const steuermappe=!!bezug&&/^steuermappe-\d{4}$/.test(bezug)&&(file.name===`${bezug}.json`||file.name===`Steuermappe_${bezug.slice(-4)}.csv`);
   if(ziel==="bookledgerpro"&&(!file.size||(!pdf&&!bild&&!mail&&!steuermappe)))throw new Error("BookLedgerPro nimmt über diesen Weg nicht leere PDF, Bilder und E-Mails (.eml) an.");
+  // 2.28.125 (3): die Private Akte nimmt jede nicht leere Datei bis 20 MiB (Organizer-Ziel; Index als organizer-index.json)
+  if(ziel==="private-akte"&&!file.size)throw new Error("Eine leere Datei geht nicht an die Private Akte.");
   const m=await proUebergabeBauen(file,"familienakte",ziel,dokumentId);
   if(bezug)m.bezug=bezug;
   const key="ausgang:"+JSON.stringify([vaultId,dokumentId,ziel,m.name,m.mime,m.sha256,m.bezug||""]);
@@ -91,7 +93,9 @@ export async function proEingangAufnehmen(vaultId: string,entryId: string): Prom
   }
   // Sortierung aus Datei-Organizer Pro: nie ein Dokument. Erst merken, dann quittieren, dann an die Eingänge legen.
   // Erst bei einer Übergabe vom Organizer laden (hält den Verbund-Kern schlank).
-  const organizer=(vertrag as {quelle?:string}).quelle===ORGANIZER_APP?await import("./pro-organizer"):null;
+  // 2.28.125 (HS5): ebenso ein Organizer-Index aus der Privaten Akte (Ziel „familienakte“) – erkannt am Inhalt, sonst normale Übergabe
+  const quelle=(vertrag as {quelle?:string}).quelle;
+  const organizer=quelle===ORGANIZER_APP||quelle==="private-akte"?await import("./pro-organizer"):null;
   if(organizer) {
     const {proOrganizerMerken,proOrganizerAbgleichen}=organizer;
     const text=await (await import("../lib/organizer-uebernahme")).organizerIndexText(file);

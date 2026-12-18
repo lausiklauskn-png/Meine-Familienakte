@@ -1,4 +1,6 @@
 import { bedeutungAnbinden } from "./bedeutung-aufbau";
+import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
+import { betragText, hauptBetrag } from "../lib/betraege";
 import { titelReparieren } from "../lib/titel-reparatur";
 import { neuesteGewinnt } from "../lib/neueste-gewinnt";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht } from "./genau-hintergrund";
@@ -92,7 +94,7 @@ import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
@@ -646,7 +648,7 @@ function cockpitDocuments(documents: UploadedDocument[], localDocuments: LocalDo
   return [
     // Titel aus dem Prüfdialog statt Dateiname (2.28.39); geschützte Gesundheitsunterlagen behalten den Dateinamen und ihren Schutz.
     // „Aus der Akte nehmen“ (2.28.39): aussortierte Dokumente stehen nur noch unter „Aussortiert (n)“ in der Bibliothek.
-    ...localDocuments.filter((item) => !item.aussortiert).map((item) => ({ id: item.id, originalName: dokumentTitel(item), dateiname: item.titel ? item.originalName : null, textAuszug: item.textAuszug || null, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.addedAt, updatedAt: item.updatedAt, mimeType: item.mimeType, notes: item.notes, storageType: item.storageType, storedPath: item.storedPath, relativePath: item.relativePath, oneDrivePath: item.oneDrivePath })),
+    ...localDocuments.filter((item) => !item.aussortiert).map((item) => ({ id: item.id, originalName: dokumentTitel(item), dateiname: item.titel ? item.originalName : null, textAuszug: item.textAuszug || null, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.addedAt, updatedAt: item.updatedAt, mimeType: item.mimeType, notes: item.notes, storageType: item.storageType, storedPath: item.storedPath, relativePath: item.relativePath, oneDrivePath: item.oneDrivePath, ...(item.betraege?.length ? { betraege: item.betraege } : {}) })),
     ...documents.map((item) => ({ id: item.id, originalName: item.originalName, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.uploadedAt, updatedAt: null, mimeType: item.mimeType, previewUrl: item.mimeType.startsWith("image/") ? item.downloadUrl : null, notes: item.notes, storageType: "online-r2", downloadUrl: item.downloadUrl })),
   ];
 }
@@ -1223,7 +1225,7 @@ function HealthPortalContent() {
     bereit.forEach((i) => organizerVersucht.current.add(i.id));
     void sammelAblegenRef.current(bereit.map((i) => i.id), [], () => undefined, new Map(bereit.map((i) => [i.id, i.organizerFertig!]))).then((r) => {
       const ok = new Set(r.abgelegtIds);
-      for (const i of bereit) { const h = herkunftVon(i.id); if (h && ok.has(i.id)) herkunftVergessen(i.id); if (h && ok.has(i.id)) briefMelden({ uebergabe: h.uebergabe, pfad: h.pfad, name: i.file.name, stand: "abgelegt", text: "Liegt in der Familienakte." }); }
+      for (const i of bereit) { const h = herkunftVon(i.id); if (h && ok.has(i.id)) herkunftVergessen(i.id); if (h && ok.has(i.id)) briefMelden({ uebergabe: h.uebergabe, pfad: h.pfad, name: i.file.name, stand: "abgelegt", text: r.aktualisiertIds?.includes(i.id) ? "Lag schon in der Familienakte – dort aktualisiert." : "Liegt in der Familienakte." }); }
       zurueck(bereit.filter((i) => !ok.has(i.id)), (i) => grundFuerOrganizer(sammelLage(i, aktuelleGrenze().bytes).grund, i.error || (r.fehler.find((f) => f.includes(`„${i.file.name}“`) || f.includes(i.file.name.replace(/\.[^.]+$/, ""))) || "").replace(/^„[^“]*“:?\s*/, "").replace(/^bitte einzeln prüfen \(✎\)\.?$/, "") || null));
     });
   }, [centralIntakeQueue, vaultHandle, intakeBusy]);
@@ -1387,11 +1389,13 @@ function HealthPortalContent() {
     const fehler: string[] = []; const neu: LocalDocument[] = []; const gespeichertAls = new Map<string, string>();
     const genauNeu: Array<{ id: string; name: string; mime?: string }> = [];
     const kiVorgaenge = new Map<string, { docs: string[]; quelle: string }>(); const kiOrgs = new Map<string, string>();
-    let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0;
+    let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0; const aktualisiertIds: string[] = [];
     for (const id of ids) {
       const queued = centralIntakeQueue.find((entry) => entry.id === id);
       const name = queued?.analysis ? queued.analysis.title : queued?.file.name || id;
-      if (!queued?.analysis || (!sammelLage(queued, aktuelleGrenze().bytes).ablegbar && !(vorgaben?.has(id) && queued.status !== "Übernommen" && queued.status !== "Nicht übernommen" && queued.file.size <= aktuelleGrenze().bytes))) { fehler.push(`„${name}“: bitte einzeln prüfen (✎).`); continue; }
+      // 2.28.125: eine mögliche Dublette aus dem Organizer wird nicht übersprungen – sie aktualisiert unten das vorhandene Dokument
+      const organizerDublette = !organizerAktualisierenAlt() && ki?.get(id)?.quelle === "Datei-Organizer" && !!queued?.analysis?.plan.duplicateIds.length && !queued.error && queued.status !== "Übernommen" && queued.status !== "Nicht übernommen" && queued.file.size <= aktuelleGrenze().bytes;
+      if (!queued?.analysis || (!organizerDublette && !sammelLage(queued, aktuelleGrenze().bytes).ablegbar && !(vorgaben?.has(id) && queued.status !== "Übernommen" && queued.status !== "Nicht übernommen" && queued.file.size <= aktuelleGrenze().bytes))) { fehler.push(`„${name}“: bitte einzeln prüfen (✎).`); continue; }
       try {
         const file = await eingangDatei(queued);
         const text = queued.analysis.contentHint?.trim() ? queued.analysis.contentHint : await dokumentTextLesen(file);
@@ -1419,8 +1423,18 @@ function HealthPortalContent() {
           else if (titelSchlecht(daten.titel || "", queued.file.name)) { const t = ablageTitel({ art: kiA.art, absender: kiA.absender, datum: daten.documentDate }); if (t) daten.titel = t; } // S4 (07.12.2026): Fristen der KI/des Organizers gelten erst nach Bestätigung – gegengelesen, mit Textstelle und Vorlauf, früherer Tag.
           daten.fristen = fristenOhneBlick(text, kiA.fristen, kiA.quelle === "Datei-Organizer" ? "organizer" : "ki", daten.titel || queued.file.name, { heute: heuteOrt(), jetzt: new Date().toISOString() }).map((f) => ({ recordType: "deadline" as const, ...f })); }
         // Stufe H auch beim Sammel-Ablegen (14.12.2026, Probe B5/E5): Original-Fotos eines Scans gehen mit, wie bei „Ablegen“ einzeln.
+        // 2.28.125: erneute Übergabe aus dem Organizer – vorhandenes Dokument (gleiche Prüfsumme) aktualisieren statt Dublette/Fehler
+        if (kiA?.quelle === "Datei-Organizer") {
+          const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: kiA.betraege });
+          if (akt) {
+            neu.push(akt.document); gespeichertAls.set(id, akt.document.id); aktualisiertIds.push(id);
+            if (kiA.vorgangAnlegen && kiA.vorgang) { const fall = offenerVorgangNamens(familyRecords, kiA.vorgang); if (!fall || !familyRelations.some((r) => r.fromId === akt.document.id && r.toId === fall.id)) { const v = kiVorgaenge.get(kiA.vorgang) || { docs: [], quelle: kiA.quelle || QUELLE_GROSSE_KI }; v.docs.push(akt.document.id); kiVorgaenge.set(kiA.vorgang, v); } }
+            if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: akt.document.id, error: null } : entry))) fehler.push(`„${dokumentTitel(akt.document)}“ ist aktualisiert, der Arbeitsstand des Eingangs nicht.`);
+            abgelegt++; fortschritt(abgelegt); continue;
+          }
+        }
         const scan = (file as DocumentScanPdfFile).documentScan;
-        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
+        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
@@ -1456,7 +1470,7 @@ function HealthPortalContent() {
     if (abgelegt) await refreshLocal(vaultHandle);
     if (genauNeu.length && !demoActive()) { genauVormerken(genauNeu); void genauStartenRef.current?.(); }
     setNotice({ kind: fehler.length ? (abgelegt ? "info" : "error") : "success", issue: "eingang-pruefung", text: `${abgelegt ? `Gespeichert ✓ ${abgelegt} ${abgelegt === 1 ? "Dokument liegt" : "Dokumente liegen"} im Tresor.${fristen ? ` ${fristen} ${fristen === 1 ? "Frist wurde" : "Fristen wurden"} mit dem Dokument verknüpft angelegt${zuBestaetigen ? ` – ${zuBestaetigen} davon „erkannt – bitte bestätigen“ unter „Fristen“` : ""}.` : ""}` : "Nichts abgelegt."}${fehler.length ? ` ${fehler.length} nicht abgelegt – bitte einzeln prüfen.` : ""} Originaldateien wurden nicht verschoben oder gelöscht.` });
-    return { abgelegt, fehler, abgelegtIds: [...gespeichertAls.keys()], docIds: Object.fromEntries(gespeichertAls) as Record<string, string> };
+    return { abgelegt, fehler, abgelegtIds: [...gespeichertAls.keys()], aktualisiertIds, docIds: Object.fromEntries(gespeichertAls) as Record<string, string> };
   };
   sammelAblegenRef.current = sammelAblegen;
   // ---------- 2.28.122 (5c): „Genau im Hintergrund“ – Warteliste abarbeiten, Anhalten/Weiter über die Laufzeile, nach Neustart weiter ----------
@@ -4828,7 +4842,8 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
 }
 
 /** Beschreibung der Karte ohne das, was schon oben steht (Bereich, Art). */
-const beschreibungOhneDoppel = (t: string) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim())).join(" · ");
+// 2.28.125: stehen Beträge mit Rolle in eigener Zeile, fallen „Betrag:“/„Beträge:“ aus der Beschreibung (nichts doppelt)
+const beschreibungOhneDoppel = (t: string, ohneBetrag = false) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim()) && !(ohneBetrag && /^(Betrag|Beträge):/.test(teil.trim()))).join(" · ");
 
 function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
@@ -4862,7 +4877,9 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
       <button className="library-document-title" onClick={onOpen}>{item.title}</button>
       {/* Klaus 10.12. („Handy: kein Leerraum, nichts doppelt“): Datum, Stand und Dateiname in EINER Zeile; Bereich/Art nicht noch einmal im Text */}
       <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button>{item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname title={item.source.dateiname}>{item.source.dateiname}</small>}</div>
-      {beschreibungOhneDoppel(item.description) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description)}</p>}
+      {/* 2.28.125: Beträge mit Rolle – Hauptbetrag vorn („Auszahlung 1.799,85 €“), weitere dahinter; eine Zeile, ganze Liste im Tooltip */}
+      {!!item.source.betraege?.length && <p className="library-betraege" data-dokument-betraege={item.id} title={item.source.betraege.map(betragText).join(" · ")}><strong data-dokument-hauptbetrag>{betragText(hauptBetrag(item.source.betraege)!)}</strong>{item.source.betraege.filter((b) => !b.haupt).map((b) => <span key={`${b.rolle}-${b.cent}`} data-dokument-nebenbetrag> · {betragText(b)}</span>)}</p>}
+      {beschreibungOhneDoppel(item.description, !!item.source.betraege?.length) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description, !!item.source.betraege?.length)}</p>}
       {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
       {/* Knopfmaß-Zusatz „Handy“ (Klaus 10.12.2026, Vorbild Bibliothekszeile): EINE Aktionszeile – am Handy Teilen/Drucken als Symbol,
@@ -4897,7 +4914,8 @@ function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, on
   // 2.28.124 (Klaus, geteilter Tablet-Bildschirm ≈ 1000 px: Titel auf 4–5 Zeichen gekürzt): Titel hat Vorrang. Die Bereichs-Spalte entfällt im
   // eigenen Bereich und bei schmaler Liste (Container-Abfrage, Bereich dann im Tooltip); die Symbolknöpfe klappen bei Tablet-Breite zu
   // „Auge + ⋯“ zusammen (`.library-zeile-knoepfe.schmal`, CSS „2.28.124 Bibliothekszeile“). Am Handy bleibt die zweizeilige Zeile.
-  const titelTipp = `${item.title} · ${item.area}`;
+  const haupt = hauptBetrag(item.source.betraege); // 2.28.125: Hauptbetrag mit Rolle im Tooltip der Zeile (die Karte hinter dem Auge zeigt alle)
+  const titelTipp = `${item.title} · ${item.area}${haupt ? ` · ${betragText(haupt)}` : ""}`;
   // Am Handy steht das Datum in Zeile 2 – im Titel entfällt es dort, wenn es gleich dem Zeilendatum ist (HS5 22:12)
   const zeilenDatum = item.date ? fmtDate(item.date) : "";
   const titelHandy = zeilenDatum && item.title.endsWith(` · ${zeilenDatum}`) ? item.title.slice(0, -(zeilenDatum.length + 3)) : item.title;

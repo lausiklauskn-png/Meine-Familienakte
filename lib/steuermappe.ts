@@ -5,7 +5,7 @@
  */
 import { erkenneAbsender, erkenneBetrag, erkenneDatum } from "./sortierkern/erkennen.ts";
 import { betragBrutto } from "./betrag-brutto.ts";
-
+import { betragText, hauptBetrag, rolleWort, type Betrag } from "./betraege.ts";
 export type SteuerKategorieId = "lohn" | "arbeit" | "vorsorge" | "kinder" | "haus" | "gesundheit" | "spenden" | "geldanlage" | "vermietung" | "finanzamt";
 export type SteuerRichtung = "aus" | "ein" | "info";
 
@@ -133,7 +133,8 @@ const WOERTER: Array<{ k: SteuerKategorieId; w: RegExp; was: string }> = [
 ];
 
 export type SteuerVorschlag = { kategorie: SteuerKategorieId; jahr: number; cent: number | null; absender: string | null; grund: string; jahrPruefen: boolean };
-export type SteuerQuelle = { titel?: string | null; name?: string | null; text?: string | null; datum?: string | null; hinzugefuegt?: string | null; bereich?: string | null; absender?: string | null };
+export type SteuerQuelle = { titel?: string | null; name?: string | null; text?: string | null; datum?: string | null; hinzugefuegt?: string | null; bereich?: string | null; absender?: string | null;
+  /** 2.28.125: Beträge mit Rolle (Organizer) – Lohnanteil bzw. Hauptbetrag gehen vor dem Lesen im Text. */ betraege?: Betrag[] | null };
 
 const cent = (s: string) => Math.round(Number(s.replace(/[^\d,]/g, "").replace(",", ".")) * 100);
 const ZAHLUNG = /(?:bezahlt|gezahlt|überwiesen|ueberwiesen|zahlungseingang|abgebucht|eingezogen|zahlung)\s*(?:am|vom)?\s*:?\s*(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})/i;
@@ -160,7 +161,13 @@ export function steuerVorschlag(q: SteuerQuelle, situation: SteuerSituation = SI
   const genannt = `${kopf} ${text.slice(0, 1500)}`.match(/(?:bescheinigung|aufstellung|beiträge|beitraege|abrechnung|kosten|spenden?)\D{0,25}((?:19|20)\d{2})\b/i);
   if (genannt && ["lohn", "geldanlage", "kinder", "spenden", "haus", "vorsorge"].includes(treffer.k) && Math.abs(Number(genannt[1]) - jahr) <= 1) { jahr = Number(genannt[1]); jahrPruefen = false; }
   let betrag: number | null = null;
-  if (treffer.k === "haus") {
+  // 2.28.125: Beträge mit Rolle aus dem Organizer gehen vor – bei Handwerkern der Lohnanteil, sonst der Hauptbetrag (nicht bei Lohn/Finanzamt)
+  if (q.betraege?.length) {
+    const lohnanteil = q.betraege.find((b) => b.rolle === "lohnanteil");
+    if (treffer.k === "haus" && lohnanteil) betrag = lohnanteil.cent;
+    else if (treffer.k !== "lohn" && treffer.k !== "finanzamt" && treffer.k !== "haus") betrag = hauptBetrag(q.betraege)?.cent ?? null;
+  }
+  if (betrag === null && treffer.k === "haus") {
     const lohn = text.match(/(?:lohnanteil|arbeitskosten|lohnkosten|anteil (?:arbeit|lohn)|davon arbeit)[^0-9]{0,40}(\d{1,3}(?:\.\d{3})*,\d{2})/i);
     if (lohn) betrag = cent(lohn[1]);
   }
@@ -171,7 +178,10 @@ export function steuerVorschlag(q: SteuerQuelle, situation: SteuerSituation = SI
 }
 
 // ---------- Mappe ----------
-export type SteuerDokument = { id: string; titel: string; name: string; datum: string | null; hinzugefuegt: string; bereich: string; text?: string | null; mime?: string; groesse?: number; sha256?: string | null; steuer?: SteuerMerkmal | null; aussortiert?: boolean };
+export type SteuerDokument = { id: string; titel: string; name: string; datum: string | null; hinzugefuegt: string; bereich: string; text?: string | null; mime?: string; groesse?: number; sha256?: string | null; steuer?: SteuerMerkmal | null; aussortiert?: boolean;
+  /** 2.28.125: Beträge mit Rolle an der Unterlage (Hauptbetrag vorn). */ betraege?: Betrag[] | null };
+/** 2.28.125: die Rolle des Betrags, der im Merkmal steht (gleicher Cent-Wert in den Beträgen der Unterlage), sonst leer. */
+export const merkmalRolle = (b: SteuerBeleg): string | null => b.merkmal.cent != null ? b.dokument.betraege?.find((x) => x.cent === b.merkmal.cent)?.rolle ?? null : null;
 export type SteuerBeleg = { dokument: SteuerDokument; merkmal: SteuerMerkmal };
 export type SteuerKachel = { kategorie: SteuerKategorie; belege: SteuerBeleg[]; cent: number; status: "elster" | "voll" | "fehlt" | "leer" | "info"; fehlt: number };
 export type FehltNoch = { art: "vorjahr" | "typisch" | "elster"; titel: string; kurz: string; kategorie: SteuerKategorieId };
@@ -218,7 +228,7 @@ export function mappeBauen(dokumente: SteuerDokument[], jahr: number, situation:
   const bestaetigen: ZumBestaetigen[] = [];
   for (const d of aktiv) {
     if (d.steuer) continue;
-    const v = steuerVorschlag({ titel: d.titel, name: d.name, text: d.text, datum: d.datum, hinzugefuegt: d.hinzugefuegt, bereich: d.bereich }, situation);
+    const v = steuerVorschlag({ titel: d.titel, name: d.name, text: d.text, datum: d.datum, hinzugefuegt: d.hinzugefuegt, bereich: d.bereich, betraege: d.betraege }, situation);
     if (v && v.jahr === jahr) bestaetigen.push({ dokument: d, vorschlag: v });
   }
   bestaetigen.sort((a, b) => (b.dokument.datum || b.dokument.hinzugefuegt).localeCompare(a.dokument.datum || a.dokument.hinzugefuegt));
@@ -263,12 +273,15 @@ const csvFeld = (v: string) => /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"`
 /** Tabelle zum Ansehen: Semikolon, Komma-Dezimal, BOM für Tabellenprogramme. */
 export function steuerCsv(mappe: SteuerMappe, personen: SteuerPerson[]): string {
   const name = (id?: string | null) => id ? personen.find((p) => p.id === id)?.name || "Person" : "Familie";
-  const kopf = ["Jahr", "Kategorie", "Fachbegriff", "Anlage", "Datum", "Titel", "Absender", "Person", "Betrag", "Beleg"];
-  const zeilen = mappe.belege.map((b, i) => { const k = kategorieVon(b.merkmal.kategorie)!; return [String(mappe.jahr), k.wort, k.fach, k.anlage, tag(b.dokument.datum || b.dokument.hinzugefuegt), b.dokument.titel, b.merkmal.absender || "", name(b.merkmal.person), b.merkmal.cent != null ? kommaBetrag(b.merkmal.cent) : "", belegName(b, i + 1)]; });
+  // 2.28.125: zwei Spalten hinten dran – Art des Betrags (Rolle) und alle Beträge der Unterlage mit Rolle
+  const kopf = ["Jahr", "Kategorie", "Fachbegriff", "Anlage", "Datum", "Titel", "Absender", "Person", "Betrag", "Beleg", "Betragsart", "Alle Beträge"];
+  const zeilen = mappe.belege.map((b, i) => { const k = kategorieVon(b.merkmal.kategorie)!; return [String(mappe.jahr), k.wort, k.fach, k.anlage, tag(b.dokument.datum || b.dokument.hinzugefuegt), b.dokument.titel, b.merkmal.absender || "", name(b.merkmal.person), b.merkmal.cent != null ? kommaBetrag(b.merkmal.cent) : "", belegName(b, i + 1),
+    merkmalRolle(b) ? rolleWort(merkmalRolle(b)!) : "", (b.dokument.betraege || []).map(betragText).join("; ")]; });
   return "﻿" + [kopf, ...zeilen].map((z) => z.map(csvFeld).join(";")).join("\r\n") + "\r\n";
 }
 
-export type SteuerPosten = { id: string; datum: string; cent: number; richtung: SteuerRichtung; steuerart: string; anlage: string; unterart?: string; elster?: true; person: string; absender?: string; text: string; zuordnung: "privat-steuer"; beleg: { dokumentId: string; name: string; sha256?: string }; ersetzt?: string };
+export type SteuerPosten = { /** 2.28.125: Rolle des Betrags `cent` (z. B. "auszahlung", "lohnanteil") und alle Beträge der Unterlage mit Rolle – nur wenn bekannt */
+  rolle?: string; betraege?: Array<{ rolle: string; cent: number; haupt?: true }>; id: string; datum: string; cent: number; richtung: SteuerRichtung; steuerart: string; anlage: string; unterart?: string; elster?: true; person: string; absender?: string; text: string; zuordnung: "privat-steuer"; beleg: { dokumentId: string; name: string; sha256?: string }; ersetzt?: string };
 export type SteuermappeJson = {
   art: "steuermappe"; fassung: 1; quelle: "familienakte"; jahr: number; erstellt: string;
   personen: Array<{ id: string; rolle: "steuerpflichtig" | "person" | "familie"; name?: string }>;
@@ -290,7 +303,8 @@ export function steuermappeJson(mappe: SteuerMappe, personen: SteuerPerson[], ic
     const k = kategorieVon(b.merkmal.kategorie)!; const id = postenId(b);
     const sha = optionen.sha256?.[b.dokument.id] || b.dokument.sha256 || undefined;
     const unterart = unterartVon(b);
-    return { id, datum: (b.dokument.datum || b.dokument.hinzugefuegt).slice(0, 10), cent: Math.abs(b.merkmal.cent || 0), richtung: k.richtung, steuerart: k.steuerart, anlage: k.anlage,
+    const rolle = merkmalRolle(b), betraege = (b.dokument.betraege || []).map((x) => ({ rolle: x.rolle, cent: x.cent, ...(x.haupt ? { haupt: true as const } : {}) }));
+    return { id, datum: (b.dokument.datum || b.dokument.hinzugefuegt).slice(0, 10), cent: Math.abs(b.merkmal.cent || 0), ...(rolle ? { rolle } : {}), ...(betraege.length ? { betraege } : {}), richtung: k.richtung, steuerart: k.steuerart, anlage: k.anlage,
       ...(unterart ? { unterart } : {}), ...(kommtUeberElster(b) ? { elster: true as const } : {}),
       person: nr.get(b.merkmal.person || "")!, ...(b.merkmal.absender ? { absender: b.merkmal.absender } : {}), text: b.dokument.titel, zuordnung: "privat-steuer",
       beleg: { dokumentId: b.dokument.id, name: belegName(b, i + 1), ...(sha ? { sha256: sha } : {}) }, ...(b.merkmal.uebergeben && b.merkmal.uebergeben !== id ? { ersetzt: b.merkmal.uebergeben } : {}) };
