@@ -6,6 +6,8 @@ import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
+import { ausstellerIch, ichJetzt, istEigenerName } from "./ich.ts";
+import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import type { Lernregel } from "./typen.ts";
@@ -103,6 +105,17 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     // waren 44 von 93 so sicher gewordenen Absendern falsch – ein offener Absender macht die Datei ohnehin nicht mehr „unsicher“.)
     { const a = d.felder.absender;
       if (a && a.wert !== "unbekannt" && !d.email?.von) { const sauber = absenderSauber(a.wert); if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist eine Überschrift, kein Absender`, quelle: "regel" } : { ...a, wert: sauber }); } }
+    // 2.28.125 (HS5/Klaus 18.12.): der eigene Name bzw. der Empfänger („Herrn …“) ist nie der Absender – bei Gehaltsabrechnungen der Arbeitgeber,
+    // sonst bleibt der Absender offen
+    { const a = d.felder.absender;
+      if (a && !d.email?.von && istEigenerName(a.wert, voll)) {
+        const ag = istGehaltsabrechnung(voll) || istLohnsteuerBeleg(voll) ? (/betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im.exec(voll)?.[1]?.trim() || arbeitgeberZeile(voll)) : null;
+        setze(d, "absender", ag && !istEigenerName(ag, voll) ? { wert: ag, sicher: true, grund: `Arbeitgeber auf der Gehaltsabrechnung („${a.wert}“ ist der Empfänger)`, quelle: "regel" }
+          : { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist der Empfänger, nicht der Absender`, quelle: "regel" });
+      } }
+    // 2.28.125 (HS5 08:30): ausgehender Brief (dein Name im Briefkopf/in der Unterschrift, Empfänger jemand anderes) – du bist der Absender, Richtung „aus“
+    { const ich = !d.email?.von ? ausstellerIch(voll) : undefined;
+      if (ich) { setze(d, "absender", { wert: ich, sicher: true, grund: "du bist der Aussteller (dein Name im Briefkopf, Empfänger jemand anderes)", quelle: "regel" }); d.richtung = "aus"; } }
     // Gelerntes wirkt ab hier: es kennt den Absender
     absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
@@ -115,7 +128,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 0.4.45 (HS4/Klaus 17.12.): Person aus dem Haushalt der Hülle (Profil der Akte), wenn sie dort sicher erkannt wird; ein Kennzeichen ist das Fahrzeug, nicht die Person
       const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
       let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" as const };
-      if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } }
+      { const ICH = ichJetzt(); if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } } }
       setze(d, "betrifft", bz);
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
@@ -126,6 +139,13 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 2.28.124 (Klaus' feste Regel): die Auszahlung UNTER den Nettoabzügen geht vor – gehaltLesen nimmt sonst die erste „Auszahlung“ (alte Formulare: Brutto-Spalte)
       const lohn = betragLohn(voll);
       if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
+      // 2.28.125 (für BookLedger): alle Beträge mit Rolle; bei Gehalt die Auszahlung aus der festen Regel; `betrag` = Hauptbetrag (solange nicht von dir)
+      { const liste = betraegeLesen(voll), gehalt = !!g || istGehaltsabrechnung(voll);
+        const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
+        if (ausz) { const ohne = liste.filter((b) => b.rolle !== "auszahlung"); ohne.push({ rolle: "auszahlung", cent: ausz, quelle: "regel", sicher: lohn?.sicher !== false, grund: lohn?.grund || "Auszahlungsbetrag der Gehaltsabrechnung" }); liste.splice(0, liste.length, ...ohne); }
+        const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, gehalt), hb = liste.find((b) => b.rolle === haupt);
+        d.betraege = liste;
+        if (hb && hb.sicher && !d.felder.betrag?.sicher && centAus(d.felder.betrag?.wert) !== hb.cent) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" }); }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
   }
@@ -136,10 +156,8 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
 /** 0.4.45: Haushalt der Hülle (Personen, Fahrzeuge, Nummern aus dem Profil der Akte) – nur auf dem Gerät, ohne Hülle leer. */
 let HAUSHALT: Haushalt | null = null;
 export function haushaltSetzen(h: Haushalt | null | undefined) { HAUSHALT = h && Array.isArray(h.personen) ? h : null; }
-/** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte. `imText` prüft IN der Akte, ob dein Name (alle Teile) oder deine Anschrift im Text steht – die Anschrift kommt nie hierher. */
-export type Ich = { name: string; imText: (text: string) => { name: boolean; anschrift: boolean } };
-let ICH: Ich | null = null;
-export function ichSetzen(i: Ich | null | undefined) { ICH = i && i.name && typeof i.imText === "function" ? i : null; }
+/** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte – seit 2.28.125 in `lib/ich.ts` (auch das Lernen braucht ihn). */
+export { ichSetzen, type Ich } from "./ich.ts";
 
 /** Felder, die nach dem gegebenen Sieb noch unsicher sind (nur die dieses Siebs). */
 export function unsichereFelder(d: Datei, stufe: number): string[] {
@@ -158,3 +176,51 @@ export const KERN_FELDER = ["schriftstueck", "kategorie"] as const;
 export const unsicherKern = (d: Datei): boolean => offeneFelder(d).some((f) => f === "schriftstueck" || f === "kategorie");
 /** Offene Nebenfelder („Absender?“, „Person?“) für den Hinweis an der Zeile. */
 export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter((f) => f !== "schriftstueck" && f !== "kategorie");
+
+/** 2.28.125 (HS5 08:04): von Hand geändert (Stift, an der Trennlinie oder im Steckbrief gesetzt) – bleibt immer; „nur bestätigt“ (Haken, „Alles übernehmen“,
+ *  „Stimmt“, KI) darf eine neue Regel bzw. ein neuer KI-Plan überschreiben. */
+export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
+/** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
+ *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
+export const KERN_STAND = "2.28.125";
+/** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
+ *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
+ *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der
+ *  Abrechnungsmonat bzw. nicht die Auszahlung) – dann der neue Wert, gemerkt in `neuEingeordnet` (alt → neu). Alles andere (auch Nummern) kommt neu. */
+export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
+  if (gesperrt(d) || d.stufe < 2) return d;
+  const frisch = siebe({ ...d, felder: {}, bestaetigt: {}, gehalt: undefined, fahrzeug: undefined, stufe: 1 }, d.stufe, regeln);
+  const text = d.volltext || d.kopfText || "";
+  const alt = d.felder as Record<string, Wert | undefined>, neu = frisch.felder as Record<string, Wert | undefined>;
+  const vonHand = vonHandGeaendert;
+  const bestaetigt = (k: string, w?: Wert) => !!(d.bestaetigt?.[k as "kategorie"] || (w && (w.quelle === "du" || w.quelle === "ki")));
+  const gehalt = istGehaltsabrechnung(text);
+  const falsch = (k: string, a: Wert, n?: Wert): boolean => {
+    if (!n || n.wert === a.wert) return false;
+    if (k === "absender") return istEigenerName(a.wert, text);
+    if (k === "datum") {
+      const [j, m, t] = a.wert.split("-"), roh = `${t}\\.${m}\\.(?:${j}|${j.slice(2)})`;
+      if (new RegExp(`(?:eintritt|austritt|geburt\\w*|geb\\.|geboren)[^\\n]{0,20}?${roh}`, "i").test(text)) return true;
+      if (d.geaendert && a.wert === new Date(d.geaendert).toISOString().slice(0, 10) && !new RegExp(roh).test(text)) return true; // Übergabe-/Lesetag
+      return gehalt && /^Abrechnungsmonat/.test(n.grund || "");
+    }
+    if (k === "betrag") return gehalt && n.sicher && !!frisch.gehalt?.auszahlung && n.wert.replace(/\s*€$/, "") === frisch.gehalt.auszahlung;
+    return false;
+  };
+  const felder: Datei["felder"] = { nummern: frisch.felder.nummern };
+  const geaendert: Array<{ feld: string; von: string; zu: string }> = [];
+  for (const k of new Set([...Object.keys(alt), ...Object.keys(neu)])) {
+    if (k === "nummern") continue;
+    const a = alt[k], n = neu[k];
+    let w = n;
+    if (a && vonHand(a)) w = a;
+    else if (a && bestaetigt(k, a)) {
+      if (falsch(k, a, n)) { w = { ...n!, sicher: true, grund: `${n!.grund} (neu eingeordnet, vorher „${a.wert}“)` }; geaendert.push({ feld: k, von: a.wert, zu: n!.wert }); }
+      else w = a;
+    }
+    if (w) (felder as Record<string, Wert>)[k] = w;
+  }
+  const eigen: Betrag[] = (d.betraege || []).filter((b) => b.quelle !== "regel");
+  const betraege = [...eigen, ...(frisch.betraege || []).filter((b) => !eigen.some((e) => e.rolle === b.rolle))];
+  return { ...d, felder, gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...(betraege.length ? { betraege } : {}), ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
+}
