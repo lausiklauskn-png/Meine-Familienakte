@@ -47,4 +47,12 @@ test("Betrag = Gesamt/zu zahlen, nie Netto/MwSt/Einzelposten (Kern d8fada2 stimm
   assert.equal(betragBrutto("Brief ohne Geld"), null);
   assert.equal(betragBrutto("Nettobetrag 5,04 €\nMwSt 0,96 €"), null); // nur Netto/Steuer → kein Betrag statt eines falschen
 });
+{ // 2.28.124: Gehaltsabrechnung → Auszahlung (netto nach Abzügen); Rechnung bleibt brutto. Erfunden.
+  const lohn = "Musterwerk Beispielstadt GmbH\nEntgeltabrechnung für März 2026\nGesamtbrutto 3.210,00 EUR\nLohnsteuer 412,33 EUR\nSozialversicherung 655,12 EUR\nNettobetrag 2.142,55 EUR\nVermögenswirksame Leistung 40,00 EUR\nAuszahlungsbetrag 2.102,55 EUR";
+  assert.equal(betragBrutto(lohn)?.wert, "2.102,55 €");
+  assert.equal(betragBrutto("Rechnung Nr. 7\nNettobetrag 100,00 €\nMwSt 19,00 €\nGesamtbetrag 119,00 €")?.wert, "119,00 €");
+  globalThis.__gehaltBetragAlt = true; const alt = betragBrutto(lohn)?.wert; delete globalThis.__gehaltBetragAlt;
+  assert.notEqual(alt, "2.102,55 €");
+  n++; console.log(`🟢 Gehaltsabrechnung: Betrag = Auszahlung 2.102,55 € (nicht Gesamtbrutto); Rechnung bleibt 119,00 €; Gegenprobe alter Stand: ${alt}`);
+}
 console.log(`KI und Namen (121-B): ${n} grün`);

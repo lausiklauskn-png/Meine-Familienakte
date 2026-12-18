@@ -9,7 +9,8 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // Klaus 11.11.2026 (Textdurchsicht C): Unterzeile unter „Alles Wichtige an einem Ort“ gestrichen; Fußzeile ohne alten Namen.
 // Oberfläche 119 (Klaus 14.12.2026, HS2): Kopftext im blauen Feld weg, „Als Nächstes“ höchstens zwei – Referenz neu gesetzt.
 // 2.28.121 A4 (HS2 15.12.2026): „Unterlagen –“ bei nicht lesbarer Akte – Referenz neu gesetzt.
-export const START_PAGE_REFERENCE_SHA256 = "c14590712e7797ec559d2c1ac19069106d88dd047b4828c01c629d3ddaa288ef";
+// 2.28.124 (HS5, Klaus): Startkasten „Eingang“ – Vorschlagstitel mit Dateiname im Tooltip – Referenz neu gesetzt.
+export const START_PAGE_REFERENCE_SHA256 = "3ff721e0d5adfae8df966c9b508807c58147153661ebb9ca75c6dc6c969e4324";
 // Plan HS 07.12.2026 (S2): Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Kasten „Neue Unterlagen“ und „Neu in der Akte“.
 
 export type MenuSection =

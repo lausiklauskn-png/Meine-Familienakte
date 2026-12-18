@@ -3,6 +3,7 @@
 // Merkmal an der Bibliothekszeile; „Als PDF + Tabelle speichern“ (ZIP). Teil 2 als Pro-App mit gestelltem Pro-Tresor: Vorschlag im
 // Prüf-Fenster beim Ablegen, dann „An BookLedger geben“ (je Beleg eine Übergabe, Mappe, Tabelle, steuermappe-<jahr>.json).
 import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors, menuEintrag, footer } from "./_harness.mjs";
+import { zeilenHandlung } from "./_bibliothek.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { windowStub } from "./_stubs.mjs";
 
@@ -65,7 +66,7 @@ try {
   });
   await step("Bibliothek: Knopf „Für die Steuer“ an der Zeile setzt das Merkmal nachträglich (Kontoauszug → Geldanlage 12,34 €, Kachel erscheint)", async () => {
     await menuEintrag(page, "Dokumentenbibliothek"); await page.locator("[data-bibliothek-alle]").click(); await page.waitForTimeout(400);
-    const zeile = page.locator("[data-bibliothek-zeile]", { hasText: "Kontoauszug" }).first(); await zeile.locator("[data-bibliothek-steuer]").click();
+    const zeile = page.locator("[data-bibliothek-zeile]", { hasText: "Kontoauszug" }).first(); await zeilenHandlung(zeile, "steuer"); // 2.28.124: bei 1000 px im „⋯“
     await page.locator("[data-steuer-dialog]").waitFor(); await page.locator("[data-steuer-dialog-jahr]").selectOption(String(new Date().getFullYear()));
     await page.locator("[data-steuer-dialog-kategorie]").selectOption("geldanlage"); await page.locator("[data-steuer-dialog-betrag]").fill("12,34");
     await page.locator("[data-steuer-dialog-speichern]").click(); await page.locator("[data-steuer-dialog]").waitFor({ state: "detached" }); await page.waitForTimeout(600);

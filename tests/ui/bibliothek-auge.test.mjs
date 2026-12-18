@@ -5,6 +5,14 @@ import { windowStub } from "./_stubs.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 
+// 2.28.124 (HS5, Klaus' Foto ≈ 320 px): am Handy stehen an der Zeile nur Auge und „⋯“ – Stift und Mülleimer sind im Menü der Zeile.
+async function zeilenHandlung(page, id, was) {
+  const direkt = page.locator(`[data-bibliothek-${was}="${id}"]`).first();
+  if (await direkt.isVisible().catch(() => false)) return direkt.click();
+  const zeile = page.locator(`[data-bibliothek-liste] [data-bibliothek-zeile="${id}"]`).first();
+  await zeile.locator(".nur-schmal [data-aktion-mehr]").click();
+  await page.locator(`[data-bibliothek-mehr-${was}="${id}"]`).first().click();
+}
 const app = await startApp();
 const browser = await launchBrowser();
 try {
@@ -31,16 +39,16 @@ try {
       return soll(!vorschau && !pfeil && /Winterangebot Wolkenhaus/.test(text), { vorschau, pfeil, hoch });
     });
     await step(`${name}: kein Umschalter „Karten“ mehr`, async () => soll((await page.locator('[data-ansicht="karten"]').count()) === 0, "Umschalter noch da"));
-    await step(`${name}: Stift an der Zeile öffnet „Titel, Bereich oder Person ändern“ (2.28.121) für genau diese Unterlage`, async () => {
-      await page.locator(`[data-bibliothek-bearbeiten="${id}"]`).first().click();
+    await step(`${name}: Stift an der Zeile (am Handy im „⋯“ der Zeile, 2.28.124) öffnet „Titel, Bereich oder Person ändern“ (2.28.121) für genau diese Unterlage`, async () => {
+      await zeilenHandlung(page, id, "bearbeiten");
       await page.locator('[data-sammel-form="einzeln"] [data-umbenennen-titel]').waitFor();
       const zahl = await page.locator('[data-auswahl-leiste="Dokumente"] [data-auswahl-zahl]').getAttribute("data-auswahl-zahl");
       await page.locator('[data-sammel-form="einzeln"] button', { hasText: "Abbrechen" }).click();
       await page.locator('[data-auswahl-leiste="Dokumente"] button', { hasText: "Auswahl aufheben" }).click().catch(() => {});
       return soll(zahl === "1", { zahl });
     });
-    await step(`${name}: Mülleimer an der Zeile nimmt die Unterlage aus der Akte (nach Rückfrage)`, async () => {
-      await page.locator(`[data-bibliothek-loeschen="${id}"]`).first().click();
+    await step(`${name}: Mülleimer an der Zeile (am Handy im „⋯“ der Zeile, 2.28.124) nimmt die Unterlage aus der Akte (nach Rückfrage)`, async () => {
+      await zeilenHandlung(page, id, "loeschen");
       const dialog = page.locator(".page-dialog"); await dialog.waitFor();
       const frage = await dialog.innerText();
       await dialog.locator("button", { hasText: "Ja, fortfahren" }).click();

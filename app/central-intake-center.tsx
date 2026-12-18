@@ -1,4 +1,5 @@
 import { UI_HELP } from "../lib/ui-help";
+import { eingangTitel } from "../lib/eingang-titel";
 import { InfoPopover, InfoZeile } from "./ui-controls";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { sammelFristBefund, sammelLage } from "./sammel-ablage";
@@ -263,7 +264,8 @@ export function CentralIntakeCenter({
           const l = lage.get(item.id);
           const fristBefund = !erledigt && l?.ablegbar ? sammelFristBefund(item) : null; const fristTag = fristBefund ? fristBefund.vorschlag || fristBefund.frueherer : null;
           const auf = alleAuf || offen.has(item.id);
-          const titelEingang = item.angaben?.titel || (analysis ? centralIntakeDisplayTitle(analysis) : item.file.name);
+          // 2.28.124: Vorschlag „Art · Absender · Datum“ statt Dateiname (lib/eingang-titel.ts); der Dateiname steht dann im Tooltip
+          const eTitel = eingangTitel(item); const titelEingang = eTitel.titel || (analysis ? centralIntakeDisplayTitle(analysis) : item.file.name);
           const vomOrganizer = item.uebergabeVorschlag?.quelle === ORGANIZER_QUELLE;
           // Punkt 9: was der Datei-Organizer eingeordnet hat, heißt ehrlich so – mit seinem Vorschlag in der Zeile, damit ein Blick reicht.
           const stand = vomOrganizer && !erledigt && item.status !== "Analyse läuft" && item.status !== "Zurückgestellt" ? "vom Organizer eingeordnet" : item.status;
@@ -278,7 +280,7 @@ export function CentralIntakeCenter({
             <div className="queue-copy">
               {/* Punkt 8 (03.12.2026): eine Zeile je Eingang – Titel, Art, Bereich, Größe, Stand; ein Tipp klappt auf. */}
               <button type="button" className="queue-zeile" aria-expanded={auf} onClick={() => umschalten(item.id)} data-eingang-zeile={item.id}>
-                <strong className="queue-zeile-titel" data-stapel-teil={teilImTitel ? "" : undefined}>{titel}</strong>
+                <strong className="queue-zeile-titel" data-stapel-teil={teilImTitel ? "" : undefined} title={eTitel.datei && titel === titelEingang ? `${titel} · Datei: ${eTitel.datei}` : undefined} data-eingang-datei={eTitel.datei && titel === titelEingang ? eTitel.datei : undefined}>{titel}</strong>
                 {/* B8 (HS2 10.12.2026, Klaus 10.12. „Handy: kein Leerraum“): der Titel hat die Zeile für sich; Stand, Angaben und Zusatzschilder stehen in der Unterzeile. „Brief n von m“ nur, wenn es nicht schon im Titel steht. */}
                 <span className="queue-zeile-unter" data-eingang-unterzeile>
                   {/* Block F + B8: Stand vorn in der Unterzeile, Schilder nie übereinander */}
