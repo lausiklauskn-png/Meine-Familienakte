@@ -30,16 +30,16 @@ try {
     const { ctx, page } = await seite(false);
     const r = await page.evaluate(async () => {
       const f = window.__vaultFixture, h = await f.browserVault();
-      let laeuft = true, lesungen = 0; const fehler = [], verloren = []; let groesste = new Set();
-      const leser = (async () => { while (laeuft) { try { const l = await f.listLocalDocuments(h); lesungen++; const ids = new Set(l.map((d) => d.id)); for (const id of groesste) if (!ids.has(id)) verloren.push(id); if (ids.size >= groesste.size) groesste = ids; } catch (e) { fehler.push(String(e?.message || e).slice(0, 80)); } await new Promise((r) => setTimeout(r, 20)); } })();
+      let laeuft = true, lesungen = 0, speichert = false, waehrend = 0; const fehler = [], verloren = []; let groesste = new Set();
+      const leser = (async () => { while (laeuft) { try { const l = await f.listLocalDocuments(h); lesungen++; if (speichert) waehrend++; const ids = new Set(l.map((d) => d.id)); for (const id of groesste) if (!ids.has(id)) verloren.push(id); if (ids.size >= groesste.size) groesste = ids; } catch (e) { fehler.push(String(e?.message || e).slice(0, 80)); } await new Promise((r) => setTimeout(r, 20)); } })();
       const gespeichert = [];
-      for (let i = 1; i <= 6; i++) { const d = await f.saveLocalDocument(h, new File([`Erfundener Brief Nummer ${i} zur Probe.`], `Probe Lesen ${i}.txt`, { type: "text/plain", lastModified: i }), { category: "Finanzen & Bank", documentDate: null, notes: `Art: Probe ${i}`, titel: `Probe Lesen ${i}` }); gespeichert.push(d.id); }
+      for (let i = 1; i <= 6; i++) { speichert = true; const d = await f.saveLocalDocument(h, new File([`Erfundener Brief Nummer ${i} zur Probe.`], `Probe Lesen ${i}.txt`, { type: "text/plain", lastModified: i }), { category: "Finanzen & Bank", documentDate: null, notes: `Art: Probe ${i}`, titel: `Probe Lesen ${i}` }); speichert = false; gespeichert.push(d.id); }
       laeuft = false; await leser;
       const docs = (await f.readLocalVaultData(h)).documents;
-      return { lesungen, fehler, verloren: [...new Set(verloren)], fehlt: gespeichert.filter((id) => { const d = docs.find((x) => x.id === id); return !d || !/^Probe Lesen/.test(d.titel || "") || !/Art: Probe/.test(d.notes || ""); }) };
+      return { lesungen, waehrend, fehler, verloren: [...new Set(verloren)], fehlt: gespeichert.filter((id) => { const d = docs.find((x) => x.id === id); return !d || !/^Probe Lesen/.test(d.titel || "") || !/Art: Probe/.test(d.notes || ""); }) };
     });
     await ctx.close();
-    return soll(r.lesungen > 10 && !r.fehler.length && !r.verloren.length && !r.fehlt.length, r) && `${r.lesungen} Lesungen, 6 Dokumente mit Titel und „Art“`;
+    return soll(r.waehrend >= 3 && !r.fehler.length && !r.verloren.length && !r.fehlt.length, r) && `${r.lesungen} Lesungen, davon ${r.waehrend} während eines Speicherns; 6 Dokumente mit Titel und „Art“`;
   });
   await step("Drei gleichzeitige Änderungen am selben Dokument (Titel, Bereich, Steuer): alle drei gespeichert, keine abgewiesen", async () => {
     const { ctx, page } = await seite(false); const r = await parallel(page); await ctx.close();
