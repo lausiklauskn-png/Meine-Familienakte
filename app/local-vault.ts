@@ -962,6 +962,14 @@ async function beiKonfliktErneut<T>(vorgang: () => Promise<T>): Promise<T> {
   }
 }
 
+/** 2.28.126 (Hinweis der Privaten Akte über HS5): auch die übrigen kurzen Register-Änderungen (Titel, Bereich, Zuordnung, Verknüpfung,
+ *  Termin, Notiz …) lesen bei REGISTER_CONFLICT neu und führen dieselbe Änderung noch einmal aus – vorher wurde eine gleichzeitige Änderung
+ *  (z. B. während eines Kalender-Abgleichs) abgewiesen und fehlte. Nur Wege ohne Datei-/Tresor-Nebenwirkung vor dem Schreiben.
+ *  Gegenprobe-Schalter `__registerErneutAlt` (alter Stand: ein Versuch). */
+function kurzErneut<T>(vorgang: () => Promise<T>): Promise<T> {
+  return (globalThis as { __registerErneutAlt?: boolean }).__registerErneutAlt ? vorgang() : beiKonfliktErneut(vorgang);
+}
+
 async function writeIndex(handle: FileSystemDirectoryHandle, index: VaultIndex, options?: { preserveTimestamp?: boolean; diagnostics?: string[] }) {
   const resolvedRoot = await root(handle);
   return writeIndexToRegisterDirectory(() => resolvedRoot.getDirectoryHandle("00_Register", { create: true }), index, options);
@@ -3046,8 +3054,10 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
 }
 
 export async function updateLocalStatus(handle: FileSystemDirectoryHandle, id: string, status: LocalDocument["status"]) {
-  const index = await readIndex(handle); const item = index.documents.find((document) => document.id === id);
-  if (item) { item.status = status; item.updatedAt = new Date().toISOString(); } await writeIndex(handle, index);
+  return kurzErneut(async () => {
+    const index = await readIndex(handle); const item = index.documents.find((document) => document.id === id);
+    if (item) { item.status = status; item.updatedAt = new Date().toISOString(); } await writeIndex(handle, index);
+  });
 }
 
 /** Ergebnis von „Aus der Akte nehmen“ und „Zurückholen“: was verschoben wurde und was nur im Register umgestellt ist. */
@@ -3170,20 +3180,22 @@ export async function dokumenteZurueckholen(handle: FileSystemDirectoryHandle, i
 
 /** Sammelaktion „Bereich ändern“: nur der Eintrag im Register, die Datei bleibt, wo sie ist. */
 export async function dokumenteBereichSetzen(handle: FileSystemDirectoryHandle, ids: string[], bereich: string) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const wert = bereich.replace(/\s+/g, " ").trim().slice(0, 100);
-  if (!wert) throw new Error("Bitte einen Bereich wählen.");
-  const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
-  for (const document of index.documents.filter((d) => ids.includes(d.id))) {
-    if (document.category === wert) continue;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Bereich geändert", recordId: document.id, details: `„${document.category}“ → „${wert}“ (Sammelaktion).` });
-    document.category = wert; document.updatedAt = am; n++;
-    // Brief 2026-12-08 Punkt 16: Bibliothek und Eingang zeigen den beim Ablegen gewählten Lebensbereich („FaWoGa: …“ in der Notiz) –
-    // ohne diese Zeile blieb „Bereich ändern“ unsichtbar.
-    if (document.notes && /(^|·\s*)FaWoGa: [^·]*/.test(document.notes)) document.notes = document.notes.replace(/((?:^|·\s*)FaWoGa: )[^·]*?(\s*(?:·|$))/, `$1${wert}$2`);
-  }
-  await writeIndex(handle, index);
-  return n;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const wert = bereich.replace(/\s+/g, " ").trim().slice(0, 100);
+    if (!wert) throw new Error("Bitte einen Bereich wählen.");
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    for (const document of index.documents.filter((d) => ids.includes(d.id))) {
+      if (document.category === wert) continue;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Bereich geändert", recordId: document.id, details: `„${document.category}“ → „${wert}“ (Sammelaktion).` });
+      document.category = wert; document.updatedAt = am; n++;
+      // Brief 2026-12-08 Punkt 16: Bibliothek und Eingang zeigen den beim Ablegen gewählten Lebensbereich („FaWoGa: …“ in der Notiz) –
+      // ohne diese Zeile blieb „Bereich ändern“ unsichtbar.
+      if (document.notes && /(^|·\s*)FaWoGa: [^·]*/.test(document.notes)) document.notes = document.notes.replace(/((?:^|·\s*)FaWoGa: )[^·]*?(\s*(?:·|$))/, `$1${wert}$2`);
+    }
+    await writeIndex(handle, index);
+    return n;
+  });
 }
 
 /** Steuermappe (Bausitzung D): Merkmal „Für die Steuer“ setzen, ändern oder entfernen (null). Nur das Register, die Datei bleibt. */
@@ -3211,78 +3223,86 @@ export async function dokumentSteuerSetzen(handle: FileSystemDirectoryHandle, li
 
 /** Brief 2026-12-08 Punkt 17: Titel nachtragen, wo ein Dokument ohne eigenen Titel abgelegt wurde (bis 2.28.103 bei Gesundheit). Nur wo noch keiner steht. */
 export async function dokumenteTitelNachtragen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
-  if (!titel.length) return 0;
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
-  for (const { id, titel: wert } of titel) {
-    const document = index.documents.find((d) => d.id === id);
-    const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
-    if (!document || document.titel || !neu) continue;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel nachgetragen", recordId: document.id, details: `„${neu}“ aus dem Eingang.` });
-    document.titel = neu; n++;
-  }
-  if (n) await writeIndex(handle, index);
-  return n;
+  return kurzErneut(async () => {
+    if (!titel.length) return 0;
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    for (const { id, titel: wert } of titel) {
+      const document = index.documents.find((d) => d.id === id);
+      const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
+      if (!document || document.titel || !neu) continue;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel nachgetragen", recordId: document.id, details: `„${neu}“ aus dem Eingang.` });
+      document.titel = neu; n++;
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
 }
 
 /** 2.28.124: einmalige Titel-Reparatur (lib/titel-reparatur.ts) – nur der Titel, Protokoll „Titel bereinigt“ alt → neu. Ein Titel, der je
  *  „Titel geändert“ wurde (von Hand oder bestätigter KI-Vorschlag), bleibt unberührt. */
 export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
-  if (!titel.length) return 0;
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
-  const vonHand = new Set(index.auditLog.filter((e) => e.action === "Titel geändert").map((e) => e.recordId));
-  for (const { id, titel: wert } of titel) {
-    const document = index.documents.find((d) => d.id === id);
-    const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
-    if (!document || !neu || !document.titel || document.titel === neu || vonHand.has(document.id)) continue;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel bereinigt", recordId: document.id, details: `„${document.titel}“ → „${neu}“ (2.28.124, einmalig).` });
-    document.titel = neu; document.updatedAt = am; n++;
-  }
-  if (n) await writeIndex(handle, index);
-  return n;
+  return kurzErneut(async () => {
+    if (!titel.length) return 0;
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    const vonHand = new Set(index.auditLog.filter((e) => e.action === "Titel geändert").map((e) => e.recordId));
+    for (const { id, titel: wert } of titel) {
+      const document = index.documents.find((d) => d.id === id);
+      const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
+      if (!document || !neu || !document.titel || document.titel === neu || vonHand.has(document.id)) continue;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel bereinigt", recordId: document.id, details: `„${document.titel}“ → „${neu}“ (2.28.124, einmalig).` });
+      document.titel = neu; document.updatedAt = am; n++;
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
 }
 
 /** 2.28.125: erneute Übergabe aus dem Organizer – das vorhandene Dokument (gleiche Prüfsumme, sonst Name + Größe) wird aktualisiert statt
  *  einer Dublette (lib/organizer-aktualisieren.ts). Von Hand geänderte Felder bleiben. Protokoll „aus dem Organizer aktualisiert“ alt → neu.
  *  Rückgabe: null = kein vorhandenes Dokument (dann wird normal abgelegt). */
 export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu): Promise<{ document: LocalDocument; aenderungen: string[] } | null> {
-  if (organizerAktualisierenAlt()) return null;
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle); const checksum = await fileChecksum(file);
-  const document = index.documents.find((d) => d.checksum === checksum && !d.aussortiert) || index.documents.find((d) => !d.aussortiert && d.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && d.sizeBytes === file.size);
-  if (!document) return null;
-  const protokoll = index.auditLog.filter((e) => e.recordId === document.id);
-  const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert") };
-  const { felder, aenderungen } = organizerAktualisierung({ titel: document.titel, category: document.category, documentDate: document.documentDate, notes: document.notes, betraege: document.betraege }, { ...neu, betraege: betraegeLesen(neu.betraege) }, vonHand);
-  if (aenderungen.length) {
-    const am = new Date().toISOString();
-    if (felder.titel !== undefined) document.titel = felder.titel;
-    if (felder.category !== undefined) document.category = felder.category;
-    if (felder.documentDate !== undefined) document.documentDate = felder.documentDate;
-    if (felder.notes !== undefined) document.notes = felder.notes;
-    if (felder.betraege !== undefined) document.betraege = felder.betraege;
-    document.updatedAt = am;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: ORGANIZER_AKTUALISIERT, recordId: document.id, details: aenderungen.join(" · ").slice(0, 900) });
-    await writeIndex(handle, index);
-  }
-  return { document, aenderungen };
+  return kurzErneut(async () => {
+    if (organizerAktualisierenAlt()) return null;
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle); const checksum = await fileChecksum(file);
+    const document = index.documents.find((d) => d.checksum === checksum && !d.aussortiert) || index.documents.find((d) => !d.aussortiert && d.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && d.sizeBytes === file.size);
+    if (!document) return null;
+    const protokoll = index.auditLog.filter((e) => e.recordId === document.id);
+    const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert") };
+    const { felder, aenderungen } = organizerAktualisierung({ titel: document.titel, category: document.category, documentDate: document.documentDate, notes: document.notes, betraege: document.betraege }, { ...neu, betraege: betraegeLesen(neu.betraege) }, vonHand);
+    if (aenderungen.length) {
+      const am = new Date().toISOString();
+      if (felder.titel !== undefined) document.titel = felder.titel;
+      if (felder.category !== undefined) document.category = felder.category;
+      if (felder.documentDate !== undefined) document.documentDate = felder.documentDate;
+      if (felder.notes !== undefined) document.notes = felder.notes;
+      if (felder.betraege !== undefined) document.betraege = felder.betraege;
+      document.updatedAt = am;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: ORGANIZER_AKTUALISIERT, recordId: document.id, details: aenderungen.join(" · ").slice(0, 900) });
+      await writeIndex(handle, index);
+    }
+    return { document, aenderungen };
+  });
 }
 
 /** 2.28.115 C2 „Mit KI besser benennen“: Titel ersetzen (nur nach Bestätigung je Unterlage); alter und neuer Titel stehen im Protokoll. */
 export async function dokumenteTitelSetzen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>, quelle = "Vorschlag von KI, bestätigt") {
-  if (!titel.length) return 0;
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
-  for (const { id, titel: wert } of titel) {
-    const document = index.documents.find((d) => d.id === id);
-    const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
-    if (!document || !neu || document.titel === neu) continue;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel geändert", recordId: document.id, details: `„${document.titel || document.originalName}“ → „${neu}“ (${quelle}).` });
-    document.titel = neu; document.updatedAt = am; n++;
-  }
-  if (n) await writeIndex(handle, index);
-  return n;
+  return kurzErneut(async () => {
+    if (!titel.length) return 0;
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    for (const { id, titel: wert } of titel) {
+      const document = index.documents.find((d) => d.id === id);
+      const neu = wert.replace(/\s+/g, " ").trim().slice(0, 200);
+      if (!document || !neu || document.titel === neu) continue;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Titel geändert", recordId: document.id, details: `„${document.titel || document.originalName}“ → „${neu}“ (${quelle}).` });
+      document.titel = neu; document.updatedAt = am; n++;
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
 }
 
 /** 2.28.122 (HS4 5c): Ergebnis von „Genau im Hintergrund“ eintragen – Textauszug (Suche) und kleiner Zeilen-Stand je Seite. Das Original
@@ -3323,48 +3343,54 @@ export async function dokumenteMailHerkunftSetzen(handle: FileSystemDirectoryHan
 
 /** Sammelaktion „Person zuordnen“: je Dokument eine Verknüpfung „betrifft“; vorhandene bleiben unverändert. */
 export async function dokumenteZuordnen(handle: FileSystemDirectoryHandle, ids: string[], ziel: { type: FamilyRecordType; id: string }) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
-  if (!index.records.some((r) => r.id === ziel.id && r.recordType === ziel.type)) throw new Error("Die gewählte Person ist im Register nicht vorhanden.");
-  for (const document of index.documents.filter((d) => ids.includes(d.id))) {
-    if (index.relations.some((r) => r.fromType === "document" && r.fromId === document.id && r.toType === ziel.type && r.toId === ziel.id)) continue;
-    index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: document.id, toType: ziel.type, toId: ziel.id, relationType: "betrifft", createdAt: am, source: "Sammelaktion Bibliothek", notes: null }); n++;
-  }
-  if (n) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Verknüpfung angelegt", details: `${n} Dokument${n === 1 ? "" : "e"} nach Benutzerbestätigung zugeordnet (Sammelaktion).` });
-  await writeIndex(handle, index);
-  return n;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    if (!index.records.some((r) => r.id === ziel.id && r.recordType === ziel.type)) throw new Error("Die gewählte Person ist im Register nicht vorhanden.");
+    for (const document of index.documents.filter((d) => ids.includes(d.id))) {
+      if (index.relations.some((r) => r.fromType === "document" && r.fromId === document.id && r.toType === ziel.type && r.toId === ziel.id)) continue;
+      index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: document.id, toType: ziel.type, toId: ziel.id, relationType: "betrifft", createdAt: am, source: "Sammelaktion Bibliothek", notes: null }); n++;
+    }
+    if (n) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Verknüpfung angelegt", details: `${n} Dokument${n === 1 ? "" : "e"} nach Benutzerbestätigung zugeordnet (Sammelaktion).` });
+    await writeIndex(handle, index);
+    return n;
+  });
 }
 
 export async function attachLocalDocumentStorageLocation(handle: FileSystemDirectoryHandle, documentId: string, location: Omit<DocumentStorageLocation, "id">) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const document = index.documents.find((item) => item.id === documentId);
-  if (!document) throw new Error("Das Dokument wurde im lokalen Register nicht gefunden.");
-  document.storageLocations ||= [];
-  const existing = document.storageLocations.find((item) => item.path === location.path || (item.checksum && location.checksum && item.checksum === location.checksum && item.storageType === location.storageType));
-  if (existing) return existing;
-  const stored: DocumentStorageLocation = { ...location, id: `LOC-${crypto.randomUUID()}` };
-  document.storageLocations.push(stored);
-  document.updatedAt = new Date().toISOString();
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: document.updatedAt, action: "Speicherort ergänzt", recordId: document.id, details: `${document.id} behält einen fachlichen Datensatz und verweist nun zusätzlich auf ${stored.storageType}: ${stored.path}.` });
-  await writeIndex(handle, index);
-  return stored;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const document = index.documents.find((item) => item.id === documentId);
+    if (!document) throw new Error("Das Dokument wurde im lokalen Register nicht gefunden.");
+    document.storageLocations ||= [];
+    const existing = document.storageLocations.find((item) => item.path === location.path || (item.checksum && location.checksum && item.checksum === location.checksum && item.storageType === location.storageType));
+    if (existing) return existing;
+    const stored: DocumentStorageLocation = { ...location, id: `LOC-${crypto.randomUUID()}` };
+    document.storageLocations.push(stored);
+    document.updatedAt = new Date().toISOString();
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: document.updatedAt, action: "Speicherort ergänzt", recordId: document.id, details: `${document.id} behält einen fachlichen Datensatz und verweist nun zusätzlich auf ${stored.storageType}: ${stored.path}.` });
+    await writeIndex(handle, index);
+    return stored;
+  });
 }
 
 export async function linkLocalDocuments(handle: FileSystemDirectoryHandle, fromDocumentId: string, toDocumentId: string, relationType: string) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  if (!index.documents.some((item) => item.id === fromDocumentId) || !index.documents.some((item) => item.id === toDocumentId)) {
-    throw new Error("Mindestens eines der zu verbindenden Dokumente wurde nicht gefunden.");
-  }
-  const existing = index.relations.find((relation) => relation.fromType === "document" && relation.fromId === fromDocumentId && relation.toType === "document" && relation.toId === toDocumentId && relation.relationType === relationType);
-  if (existing) return existing;
-  const createdAt = new Date().toISOString();
-  const relation: FamilyRelation = { id: crypto.randomUUID(), fromType: "document", fromId: fromDocumentId, toType: "document", toId: toDocumentId, relationType, createdAt, source: "Bestätigte Eingang 2.28.0", notes: null };
-  index.relations.push(relation);
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: createdAt, action: "E-Mail und Anlage verknüpft", recordId: fromDocumentId, details: `${fromDocumentId} wurde als ${relationType} mit ${toDocumentId} verbunden. Beide Dokumentdatensätze bleiben eigenständig.` });
-  await writeIndex(handle, index);
-  return relation;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    if (!index.documents.some((item) => item.id === fromDocumentId) || !index.documents.some((item) => item.id === toDocumentId)) {
+      throw new Error("Mindestens eines der zu verbindenden Dokumente wurde nicht gefunden.");
+    }
+    const existing = index.relations.find((relation) => relation.fromType === "document" && relation.fromId === fromDocumentId && relation.toType === "document" && relation.toId === toDocumentId && relation.relationType === relationType);
+    if (existing) return existing;
+    const createdAt = new Date().toISOString();
+    const relation: FamilyRelation = { id: crypto.randomUUID(), fromType: "document", fromId: fromDocumentId, toType: "document", toId: toDocumentId, relationType, createdAt, source: "Bestätigte Eingang 2.28.0", notes: null };
+    index.relations.push(relation);
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: createdAt, action: "E-Mail und Anlage verknüpft", recordId: fromDocumentId, details: `${fromDocumentId} wurde als ${relationType} mit ${toDocumentId} verbunden. Beide Dokumentdatensätze bleiben eigenständig.` });
+    await writeIndex(handle, index);
+    return relation;
+  });
 }
 
 export async function listLocalFamilyRecords(handle: FileSystemDirectoryHandle) {
@@ -4314,17 +4340,19 @@ export async function createLocalFamilyRelation(
   handle: FileSystemDirectoryHandle,
   input: Omit<FamilyRelation, "id" | "createdAt">,
 ) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const endpointExists = (type: FamilyRecordType, id: string) => type === "document" ? index.documents.some((item) => item.id === id) : index.records.some((item) => item.id === id && item.recordType === type);
-  if (!endpointExists(input.fromType, input.fromId) || !endpointExists(input.toType, input.toId)) throw new Error("Die Verknüpfung verweist auf einen nicht vorhandenen Datensatz.");
-  const existing = index.relations.find((item) => item.fromType === input.fromType && item.fromId === input.fromId && item.toType === input.toType && item.toId === input.toId && item.relationType === input.relationType);
-  if (existing) return existing;
-  const relation: FamilyRelation = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
-  index.relations.push(relation);
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Verknüpfung angelegt", recordId: relation.id, details: `${relation.fromId} → ${relation.toId} wurde nach Benutzerbestätigung verknüpft.` });
-  await writeIndex(handle, index);
-  return relation;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const endpointExists = (type: FamilyRecordType, id: string) => type === "document" ? index.documents.some((item) => item.id === id) : index.records.some((item) => item.id === id && item.recordType === type);
+    if (!endpointExists(input.fromType, input.fromId) || !endpointExists(input.toType, input.toId)) throw new Error("Die Verknüpfung verweist auf einen nicht vorhandenen Datensatz.");
+    const existing = index.relations.find((item) => item.fromType === input.fromType && item.fromId === input.fromId && item.toType === input.toType && item.toId === input.toId && item.relationType === input.relationType);
+    if (existing) return existing;
+    const relation: FamilyRelation = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+    index.relations.push(relation);
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Verknüpfung angelegt", recordId: relation.id, details: `${relation.fromId} → ${relation.toId} wurde nach Benutzerbestätigung verknüpft.` });
+    await writeIndex(handle, index);
+    return relation;
+  });
 }
 
 export async function createLocalCorrespondenceBundle(handle: FileSystemDirectoryHandle, input: {
@@ -4334,44 +4362,48 @@ export async function createLocalCorrespondenceBundle(handle: FileSystemDirector
   documentIds?: string[];
   source?: string;
 }) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const allocation = nextFamilyRecordId("event", index.sequences);
-  const event = createFamilyRecord({
-    id: allocation.id,
-    recordType: "event",
-    status: input.status === "Erledigt" ? "erledigt" : "aktiv",
-    source: input.source || "Assistenz- und Korrespondenzzentrale",
-    notes: "Vom Benutzer geprüfter Korrespondenzeintrag. Kein automatischer Versand.",
-    data: input.data,
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const allocation = nextFamilyRecordId("event", index.sequences);
+    const event = createFamilyRecord({
+      id: allocation.id,
+      recordType: "event",
+      status: input.status === "Erledigt" ? "erledigt" : "aktiv",
+      source: input.source || "Assistenz- und Korrespondenzzentrale",
+      notes: "Vom Benutzer geprüfter Korrespondenzeintrag. Kein automatischer Versand.",
+      data: input.data,
+    });
+    if (input.caseId && !index.records.some((record) => record.recordType === "case" && record.id === input.caseId)) throw new Error("Der ausgewählte Vorgang wurde im gemeinsamen Register nicht gefunden.");
+    const documentIds = [...new Set(input.documentIds || [])].filter((id) => index.documents.some((document) => document.id === id));
+    const now = new Date().toISOString();
+    const relations: FamilyRelation[] = [
+      ...(input.caseId ? [{ id: crypto.randomUUID(), fromType: "event" as const, fromId: event.id, toType: "case" as const, toId: input.caseId, relationType: "gehört zu Vorgang", createdAt: now, source: "Vom Benutzer bestätigte Korrespondenz", notes: null }] : []),
+      ...documentIds.map((id): FamilyRelation => ({ id: crypto.randomUUID(), fromType: "event", fromId: event.id, toType: "document", toId: id, relationType: "basiert auf", createdAt: now, source: "Vom Benutzer bestätigte Korrespondenz", notes: null })),
+    ];
+    index.sequences = allocation.sequences;
+    index.records.push(event as FamilyRecordUnion);
+    index.relations.push(...relations);
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Korrespondenz gespeichert", recordId: event.id, details: `${input.status}; ${relations.length} bestätigte Verknüpfung${relations.length === 1 ? "" : "en"}; kein automatischer Versand.` });
+    await writeIndex(handle, index);
+    return { event, relations };
   });
-  if (input.caseId && !index.records.some((record) => record.recordType === "case" && record.id === input.caseId)) throw new Error("Der ausgewählte Vorgang wurde im gemeinsamen Register nicht gefunden.");
-  const documentIds = [...new Set(input.documentIds || [])].filter((id) => index.documents.some((document) => document.id === id));
-  const now = new Date().toISOString();
-  const relations: FamilyRelation[] = [
-    ...(input.caseId ? [{ id: crypto.randomUUID(), fromType: "event" as const, fromId: event.id, toType: "case" as const, toId: input.caseId, relationType: "gehört zu Vorgang", createdAt: now, source: "Vom Benutzer bestätigte Korrespondenz", notes: null }] : []),
-    ...documentIds.map((id): FamilyRelation => ({ id: crypto.randomUUID(), fromType: "event", fromId: event.id, toType: "document", toId: id, relationType: "basiert auf", createdAt: now, source: "Vom Benutzer bestätigte Korrespondenz", notes: null })),
-  ];
-  index.sequences = allocation.sequences;
-  index.records.push(event as FamilyRecordUnion);
-  index.relations.push(...relations);
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Korrespondenz gespeichert", recordId: event.id, details: `${input.status}; ${relations.length} bestätigte Verknüpfung${relations.length === 1 ? "" : "en"}; kein automatischer Versand.` });
-  await writeIndex(handle, index);
-  return { event, relations };
 }
 
 export async function updateLocalCorrespondenceStatus(handle: FileSystemDirectoryHandle, eventId: string, status: "Entwurf" | "Versandbereit" | "Versendet" | "Antwort ausstehend" | "Antwort eingegangen" | "Erledigt") {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const record = index.records.find((item) => item.recordType === "event" && item.id === eventId);
-  if (!record || (record.data as Record<string, unknown>).entryKind !== "correspondence") throw new Error("Der Korrespondenzeintrag wurde nicht gefunden.");
-  record.status = status === "Erledigt" ? "erledigt" : "aktiv";
-  record.updatedAt = new Date().toISOString();
-  (record.data as FamilyRecordPayloadMap["event"]).correspondenceStatus = status;
-  if (status === "Versendet" && !(record.data as FamilyRecordPayloadMap["event"]).sentAt) (record.data as FamilyRecordPayloadMap["event"]).sentAt = record.updatedAt;
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: record.updatedAt, action: "Korrespondenzstatus geändert", recordId: record.id, details: `Status nach Benutzerbestätigung: ${status}.` });
-  await writeIndex(handle, index);
-  return record;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const record = index.records.find((item) => item.recordType === "event" && item.id === eventId);
+    if (!record || (record.data as Record<string, unknown>).entryKind !== "correspondence") throw new Error("Der Korrespondenzeintrag wurde nicht gefunden.");
+    record.status = status === "Erledigt" ? "erledigt" : "aktiv";
+    record.updatedAt = new Date().toISOString();
+    (record.data as FamilyRecordPayloadMap["event"]).correspondenceStatus = status;
+    if (status === "Versendet" && !(record.data as FamilyRecordPayloadMap["event"]).sentAt) (record.data as FamilyRecordPayloadMap["event"]).sentAt = record.updatedAt;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: record.updatedAt, action: "Korrespondenzstatus geändert", recordId: record.id, details: `Status nach Benutzerbestätigung: ${status}.` });
+    await writeIndex(handle, index);
+    return record;
+  });
 }
 
 export async function confirmLocalContextLink(handle: FileSystemDirectoryHandle, input: {
@@ -4380,28 +4412,30 @@ export async function confirmLocalContextLink(handle: FileSystemDirectoryHandle,
   caseId: string;
   reason?: string | null;
 }) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  if (!index.records.some((record) => record.recordType === "case" && record.id === input.caseId)) throw new Error("Der ausgewählte Vorgang wurde nicht gefunden.");
-  const existing = index.relations.find((relation) => relation.fromType === input.sourceType && relation.fromId === input.sourceId && relation.toType === "case" && relation.toId === input.caseId);
-  if (existing) return existing;
-  const now = new Date().toISOString();
-  const relation: FamilyRelation = {
-    id: crypto.randomUUID(),
-    fromType: input.sourceType,
-    fromId: input.sourceId,
-    toType: "case",
-    toId: input.caseId,
-    relationType: input.sourceType === "event" ? "ergänzt Chronologie" : "gehört zu",
-    createdAt: now,
-    source: "Bestätigte Kontextverknüpfung",
-    notes: input.reason || null,
-  };
-  index.relations.push(relation);
-  index.linkDecisions = index.linkDecisions.filter((decision) => !(decision.sourceType === input.sourceType && decision.sourceId === input.sourceId && decision.caseId === input.caseId));
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenhang bestätigt", recordId: relation.id, details: `${input.sourceId} wurde nach Benutzerbestätigung mit ${input.caseId} verknüpft. Datensätze wurden nicht zusammengeführt.` });
-  await writeIndex(handle, index);
-  return relation;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    if (!index.records.some((record) => record.recordType === "case" && record.id === input.caseId)) throw new Error("Der ausgewählte Vorgang wurde nicht gefunden.");
+    const existing = index.relations.find((relation) => relation.fromType === input.sourceType && relation.fromId === input.sourceId && relation.toType === "case" && relation.toId === input.caseId);
+    if (existing) return existing;
+    const now = new Date().toISOString();
+    const relation: FamilyRelation = {
+      id: crypto.randomUUID(),
+      fromType: input.sourceType,
+      fromId: input.sourceId,
+      toType: "case",
+      toId: input.caseId,
+      relationType: input.sourceType === "event" ? "ergänzt Chronologie" : "gehört zu",
+      createdAt: now,
+      source: "Bestätigte Kontextverknüpfung",
+      notes: input.reason || null,
+    };
+    index.relations.push(relation);
+    index.linkDecisions = index.linkDecisions.filter((decision) => !(decision.sourceType === input.sourceType && decision.sourceId === input.sourceId && decision.caseId === input.caseId));
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenhang bestätigt", recordId: relation.id, details: `${input.sourceId} wurde nach Benutzerbestätigung mit ${input.caseId} verknüpft. Datensätze wurden nicht zusammengeführt.` });
+    await writeIndex(handle, index);
+    return relation;
+  });
 }
 
 export async function rejectLocalContextLink(handle: FileSystemDirectoryHandle, input: {
@@ -4410,15 +4444,17 @@ export async function rejectLocalContextLink(handle: FileSystemDirectoryHandle, 
   caseId: string;
   contextHash: string;
 }) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const now = new Date().toISOString();
-  index.linkDecisions = index.linkDecisions.filter((decision) => !(decision.sourceType === input.sourceType && decision.sourceId === input.sourceId && decision.caseId === input.caseId));
-  const decision: ContextLinkDecision = { id: crypto.randomUUID(), ...input, decision: "nicht_verknuepfen", decidedAt: now };
-  index.linkDecisions.push(decision);
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenhang abgelehnt", recordId: decision.id, details: `${input.sourceId} soll bei unverändertem Kontext nicht erneut mit ${input.caseId} vorgeschlagen werden.` });
-  await writeIndex(handle, index);
-  return decision;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const now = new Date().toISOString();
+    index.linkDecisions = index.linkDecisions.filter((decision) => !(decision.sourceType === input.sourceType && decision.sourceId === input.sourceId && decision.caseId === input.caseId));
+    const decision: ContextLinkDecision = { id: crypto.randomUUID(), ...input, decision: "nicht_verknuepfen", decidedAt: now };
+    index.linkDecisions.push(decision);
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenhang abgelehnt", recordId: decision.id, details: `${input.sourceId} soll bei unverändertem Kontext nicht erneut mit ${input.caseId} vorgeschlagen werden.` });
+    await writeIndex(handle, index);
+    return decision;
+  });
 }
 
 export async function removeLocalContextLink(handle: FileSystemDirectoryHandle, relationId: string) {
@@ -4441,19 +4477,21 @@ export async function changeLocalContextLink(handle: FileSystemDirectoryHandle, 
   previousRelationId?: string | null;
   caseId: string;
 }) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  if (!index.records.some((record) => record.recordType === "case" && record.id === input.caseId)) throw new Error("Der ausgewählte Vorgang wurde nicht gefunden.");
-  const now = new Date().toISOString();
-  if (input.previousRelationId) index.relations = index.relations.filter((relation) => relation.id !== input.previousRelationId);
-  let relation = index.relations.find((item) => item.fromType === input.sourceType && item.fromId === input.sourceId && item.toType === "case" && item.toId === input.caseId);
-  if (!relation) {
-    relation = { id: crypto.randomUUID(), fromType: input.sourceType, fromId: input.sourceId, toType: "case", toId: input.caseId, relationType: input.sourceType === "event" ? "ergänzt Chronologie" : "gehört zu", createdAt: now, source: "Geänderte Kontextverknüpfung", notes: null };
-    index.relations.push(relation);
-  }
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenhang geändert", recordId: relation.id, details: `${input.sourceId} wurde nach Benutzerbestätigung dem Vorgang ${input.caseId} zugeordnet. Originaldatensätze blieben unverändert.` });
-  await writeIndex(handle, index);
-  return relation;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    if (!index.records.some((record) => record.recordType === "case" && record.id === input.caseId)) throw new Error("Der ausgewählte Vorgang wurde nicht gefunden.");
+    const now = new Date().toISOString();
+    if (input.previousRelationId) index.relations = index.relations.filter((relation) => relation.id !== input.previousRelationId);
+    let relation = index.relations.find((item) => item.fromType === input.sourceType && item.fromId === input.sourceId && item.toType === "case" && item.toId === input.caseId);
+    if (!relation) {
+      relation = { id: crypto.randomUUID(), fromType: input.sourceType, fromId: input.sourceId, toType: "case", toId: input.caseId, relationType: input.sourceType === "event" ? "ergänzt Chronologie" : "gehört zu", createdAt: now, source: "Geänderte Kontextverknüpfung", notes: null };
+      index.relations.push(relation);
+    }
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenhang geändert", recordId: relation.id, details: `${input.sourceId} wurde nach Benutzerbestätigung dem Vorgang ${input.caseId} zugeordnet. Originaldatensätze blieben unverändert.` });
+    await writeIndex(handle, index);
+    return relation;
+  });
 }
 
 /**
@@ -4482,38 +4520,40 @@ export async function erinnerungenInAufgabenUmziehen(handle: FileSystemDirectory
 }
 
 export async function createLocalScheduleBundle(handle: FileSystemDirectoryHandle, input: CreateScheduleInput) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  if (!input.title.trim() || !input.dueAt) throw new Error("Bezeichnung und Fälligkeitsdatum sind erforderlich.");
-  const index = await readIndex(handle);
-  const now = new Date().toISOString();
-  const scheduleAllocation = nextFamilyRecordId(input.recordType, index.sequences);
-  index.sequences = scheduleAllocation.sequences;
-  const schedule = createFamilyRecord({
-    id: scheduleAllocation.id,
-    recordType: input.recordType,
-    status: "offen",
-    source: input.source || "Manuelle Eingabe",
-    notes: input.notes || null,
-    data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe({ ...input, dueAt: input.dueAt }), ...(input.familie ? familienEingabe(input.familie) : {}), ...(input.fristPruefung ? { fristPruefung: input.fristPruefung } : {}) },
-    now,
-  }) as FamilyRecordUnion;
-  index.records.push(schedule);
-  for (const reference of input.references.filter((item) => item.id.trim())) {
-    const exists = reference.recordType === "document" ? index.documents.some((item) => item.id === reference.id.trim()) : index.records.some((item) => item.id === reference.id.trim() && item.recordType === reference.recordType);
-    if (!exists) throw new Error(`Die Verknüpfung zu ${reference.id.trim()} ist ungültig.`);
-    if (index.relations.some((item) => item.fromType === input.recordType && item.fromId === schedule.id && item.toType === reference.recordType && item.toId === reference.id.trim() && item.relationType === reference.relationType)) continue;
-    index.relations.push({ id: crypto.randomUUID(), fromType: input.recordType, fromId: schedule.id, toType: reference.recordType, toId: reference.id.trim(), relationType: reference.relationType, createdAt: now, source: input.source || "Manuelle Eingabe", notes: null });
-  }
-  // 2.28.39 (Vorschau D): das Erinnerungsdatum gehört zur Aufgabe selbst – kein zweiter Datensatz „Erinnerung: …“ mehr.
-  const reminder: FamilyRecordUnion | null = null;
-  const eigeneZeit = erinnerungAusDatum(input.reminderAt);
-  if (eigeneZeit) {
-    const d = schedule.data as KalenderFelder;
-    d.erinnerungen = erinnerungenOrdnen([...(Array.isArray(d.erinnerungen) ? d.erinnerungen : ERINNERUNG_VORGABE), eigeneZeit]);
-  }
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist oder Aufgabe angelegt", recordId: schedule.id, details: input.fristPruefung?.stand === "erkannt" ? `${schedule.id} wurde aus einer Unterlage erkannt (${input.fristPruefung.weg}) und als „erkannt – bitte bestätigen“ angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` : `${schedule.id} wurde nach ausdrücklicher Benutzerbestätigung angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` });
-  await writeIndex(handle, index);
-  return { schedule, reminder };
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    if (!input.title.trim() || !input.dueAt) throw new Error("Bezeichnung und Fälligkeitsdatum sind erforderlich.");
+    const index = await readIndex(handle);
+    const now = new Date().toISOString();
+    const scheduleAllocation = nextFamilyRecordId(input.recordType, index.sequences);
+    index.sequences = scheduleAllocation.sequences;
+    const schedule = createFamilyRecord({
+      id: scheduleAllocation.id,
+      recordType: input.recordType,
+      status: "offen",
+      source: input.source || "Manuelle Eingabe",
+      notes: input.notes || null,
+      data: { title: input.title.trim(), dueAt: input.dueAt, ...kalenderEingabe({ ...input, dueAt: input.dueAt }), ...(input.familie ? familienEingabe(input.familie) : {}), ...(input.fristPruefung ? { fristPruefung: input.fristPruefung } : {}) },
+      now,
+    }) as FamilyRecordUnion;
+    index.records.push(schedule);
+    for (const reference of input.references.filter((item) => item.id.trim())) {
+      const exists = reference.recordType === "document" ? index.documents.some((item) => item.id === reference.id.trim()) : index.records.some((item) => item.id === reference.id.trim() && item.recordType === reference.recordType);
+      if (!exists) throw new Error(`Die Verknüpfung zu ${reference.id.trim()} ist ungültig.`);
+      if (index.relations.some((item) => item.fromType === input.recordType && item.fromId === schedule.id && item.toType === reference.recordType && item.toId === reference.id.trim() && item.relationType === reference.relationType)) continue;
+      index.relations.push({ id: crypto.randomUUID(), fromType: input.recordType, fromId: schedule.id, toType: reference.recordType, toId: reference.id.trim(), relationType: reference.relationType, createdAt: now, source: input.source || "Manuelle Eingabe", notes: null });
+    }
+    // 2.28.39 (Vorschau D): das Erinnerungsdatum gehört zur Aufgabe selbst – kein zweiter Datensatz „Erinnerung: …“ mehr.
+    const reminder: FamilyRecordUnion | null = null;
+    const eigeneZeit = erinnerungAusDatum(input.reminderAt);
+    if (eigeneZeit) {
+      const d = schedule.data as KalenderFelder;
+      d.erinnerungen = erinnerungenOrdnen([...(Array.isArray(d.erinnerungen) ? d.erinnerungen : ERINNERUNG_VORGABE), eigeneZeit]);
+    }
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist oder Aufgabe angelegt", recordId: schedule.id, details: input.fristPruefung?.stand === "erkannt" ? `${schedule.id} wurde aus einer Unterlage erkannt (${input.fristPruefung.weg}) und als „erkannt – bitte bestätigen“ angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` : `${schedule.id} wurde nach ausdrücklicher Benutzerbestätigung angelegt.${eigeneZeit ? " Erinnerungszeit gespeichert." : ""}` });
+    await writeIndex(handle, index);
+    return { schedule, reminder };
+  });
 }
 
 /**
@@ -4699,18 +4739,20 @@ async function kalenderDoppelteZusammenfuehrenEinmal(handle: FileSystemDirectory
 
 /** Anschrift und Kontakt an einer Person (Klaus 2026-10-31): nur nach ausdrücklichem Speichern, mit Protokollzeile ohne Inhalte. */
 export async function updateLocalPersonContact(handle: FileSystemDirectoryHandle, id: string, kontakt: PersonKontakt) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const { kontakt: sauber, fehler } = kontaktPruefen(kontakt);
-  if (fehler.length) throw new Error(fehler.join(" "));
-  const index = await readIndex(handle);
-  const record = index.records.find((item) => item.id === id);
-  if (!record || record.recordType !== "person") throw new Error("Die Person wurde im lokalen Register nicht gefunden.");
-  const now = new Date().toISOString();
-  record.data = kontaktUebernehmen((record.data || {}) as Record<string, unknown>, sauber) as typeof record.data;
-  record.updatedAt = now;
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Kontaktangaben geändert", recordId: record.id, details: `${record.id}: Anschrift/Kontakt nach ausdrücklichem Speichern geändert (${Object.keys(sauber).length} Angaben).` });
-  await writeIndex(handle, index);
-  return record;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const { kontakt: sauber, fehler } = kontaktPruefen(kontakt);
+    if (fehler.length) throw new Error(fehler.join(" "));
+    const index = await readIndex(handle);
+    const record = index.records.find((item) => item.id === id);
+    if (!record || record.recordType !== "person") throw new Error("Die Person wurde im lokalen Register nicht gefunden.");
+    const now = new Date().toISOString();
+    record.data = kontaktUebernehmen((record.data || {}) as Record<string, unknown>, sauber) as typeof record.data;
+    record.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Kontaktangaben geändert", recordId: record.id, details: `${record.id}: Anschrift/Kontakt nach ausdrücklichem Speichern geändert (${Object.keys(sauber).length} Angaben).` });
+    await writeIndex(handle, index);
+    return record;
+  });
 }
 
 /** Steckbrief einer Person (2.28.75, Klaus 19.11.): Ausweise mit Nummer und „gültig bis“, weitere Einträge. Nur im Register
@@ -4735,44 +4777,48 @@ export async function updateLocalPersonSteckbrief(handle: FileSystemDirectoryHan
 /** Punkt 8 (2.28.39): Person, Organisation, Objekt oder Vorgang selbst anlegen oder Name/Art/Notiz ändern.
  * Anlegen nutzt die vorhandene Vergabe der Kennnummer (nextFamilyRecordId/createFamilyRecord); die Nummer bleibt intern. */
 export async function saveLocalStammRecord(handle: FileSystemDirectoryHandle, input: { recordType: StammArt; id?: string; angaben: StammAngaben }) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const fehler = stammPruefen(input.recordType, input.angaben, index.records, input.id);
-  if (fehler.length) throw new Error(fehler.join(" "));
-  const notiz = input.angaben.notiz.trim() || null;
-  const now = new Date().toISOString();
-  if (!input.id) {
-    const allocation = nextFamilyRecordId(input.recordType, index.sequences);
-    const record = createFamilyRecord({ id: allocation.id, recordType: input.recordType, status: input.recordType === "case" ? "offen" : "aktiv", source: "Selbst angelegt", notes: notiz, data: stammDaten(input.recordType, input.angaben), now });
-    index.sequences = allocation.sequences;
-    index.records.push(record as FamilyRecordUnion);
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Datensatz angelegt", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label} wurde nach ausdrücklichem Speichern angelegt.` });
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const fehler = stammPruefen(input.recordType, input.angaben, index.records, input.id);
+    if (fehler.length) throw new Error(fehler.join(" "));
+    const notiz = input.angaben.notiz.trim() || null;
+    const now = new Date().toISOString();
+    if (!input.id) {
+      const allocation = nextFamilyRecordId(input.recordType, index.sequences);
+      const record = createFamilyRecord({ id: allocation.id, recordType: input.recordType, status: input.recordType === "case" ? "offen" : "aktiv", source: "Selbst angelegt", notes: notiz, data: stammDaten(input.recordType, input.angaben), now });
+      index.sequences = allocation.sequences;
+      index.records.push(record as FamilyRecordUnion);
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Datensatz angelegt", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label} wurde nach ausdrücklichem Speichern angelegt.` });
+      await writeIndex(handle, index);
+      return record as FamilyRecordUnion;
+    }
+    const record = index.records.find((item) => item.id === input.id);
+    if (!record || record.recordType !== input.recordType) throw new Error("Der Eintrag wurde im lokalen Register nicht gefunden.");
+    record.data = stammDaten(input.recordType, input.angaben, (record.data || {}) as Record<string, unknown>) as typeof record.data;
+    record.notes = notiz;
+    record.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Datensatz geändert", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label}: Name, Art oder Notiz nach ausdrücklichem Speichern geändert.` });
     await writeIndex(handle, index);
-    return record as FamilyRecordUnion;
-  }
-  const record = index.records.find((item) => item.id === input.id);
-  if (!record || record.recordType !== input.recordType) throw new Error("Der Eintrag wurde im lokalen Register nicht gefunden.");
-  record.data = stammDaten(input.recordType, input.angaben, (record.data || {}) as Record<string, unknown>) as typeof record.data;
-  record.notes = notiz;
-  record.updatedAt = now;
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Datensatz geändert", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label}: Name, Art oder Notiz nach ausdrücklichem Speichern geändert.` });
-  await writeIndex(handle, index);
-  return record;
+    return record;
+  });
 }
 
 export async function appendLocalFamilyRecordNote(handle: FileSystemDirectoryHandle, id: string, note: string) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const cleanNote = note.trim();
-  if (!cleanNote) throw new Error("Bitte zuerst eine Notiz eingeben.");
-  const index = await readIndex(handle);
-  const record = index.records.find((item) => item.id === id);
-  if (!record) throw new Error("Der Datensatz wurde im lokalen Register nicht gefunden.");
-  const now = new Date().toISOString();
-  record.notes = record.notes ? `${record.notes}\n\n${cleanNote}` : cleanNote;
-  record.updatedAt = now;
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Notiz ergänzt", recordId: record.id, details: `${record.id}: Notiz nach ausdrücklichem Benutzerbefehl ergänzt.` });
-  await writeIndex(handle, index);
-  return record;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const cleanNote = note.trim();
+    if (!cleanNote) throw new Error("Bitte zuerst eine Notiz eingeben.");
+    const index = await readIndex(handle);
+    const record = index.records.find((item) => item.id === id);
+    if (!record) throw new Error("Der Datensatz wurde im lokalen Register nicht gefunden.");
+    const now = new Date().toISOString();
+    record.notes = record.notes ? `${record.notes}\n\n${cleanNote}` : cleanNote;
+    record.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Notiz ergänzt", recordId: record.id, details: `${record.id}: Notiz nach ausdrücklichem Benutzerbefehl ergänzt.` });
+    await writeIndex(handle, index);
+    return record;
+  });
 }
 
 export type CreateLocalMemoryDraftInput = {
@@ -4829,46 +4875,50 @@ async function removeMemoryDraftFolder(handle: FileSystemDirectoryHandle, draftI
 }
 
 export async function createOrUpdateLocalMemoryDraft(handle: FileSystemDirectoryHandle, input: CreateLocalMemoryDraftInput) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const originalText = input.originalText.trim();
-  if (!originalText && !input.mediaFiles.length) throw new Error("Bitte zuerst eine Erinnerung eingeben.");
-  validateMemoryMediaFiles(input.mediaFiles);
-  const index = await readIndex(handle);
-  const existing = input.draftId ? index.memoryDrafts.find((item) => item.id === input.draftId) : null;
-  if (input.draftId && !existing) throw new Error("Der ausgewählte Tagebuch-Entwurf wurde nicht gefunden.");
-  const now = new Date().toISOString();
-  const id = existing?.id || memoryDraftId();
-  const media = await storeMemoryDraftMedia(handle, id, input.mediaFiles);
-  const draft = buildMemoryDraftEntry({
-    id,
-    originalText,
-    originalTranscript: input.originalTranscript,
-    captureType: input.captureType,
-    media,
-    capturedAt: existing?.capturedAt || now,
-    order: existing?.order || Math.max(0, ...index.memoryDrafts.map((item) => item.order)) + 1,
-    status: "unbehandelt",
-    suggestedCaseId: input.suggestedCaseId || existing?.suggestedCaseId,
-    stimmung: input.stimmung ?? existing?.stimmung,
-    verknuepft: input.verknuepft ?? existing?.verknuepft,
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const originalText = input.originalText.trim();
+    if (!originalText && !input.mediaFiles.length) throw new Error("Bitte zuerst eine Erinnerung eingeben.");
+    validateMemoryMediaFiles(input.mediaFiles);
+    const index = await readIndex(handle);
+    const existing = input.draftId ? index.memoryDrafts.find((item) => item.id === input.draftId) : null;
+    if (input.draftId && !existing) throw new Error("Der ausgewählte Tagebuch-Entwurf wurde nicht gefunden.");
+    const now = new Date().toISOString();
+    const id = existing?.id || memoryDraftId();
+    const media = await storeMemoryDraftMedia(handle, id, input.mediaFiles);
+    const draft = buildMemoryDraftEntry({
+      id,
+      originalText,
+      originalTranscript: input.originalTranscript,
+      captureType: input.captureType,
+      media,
+      capturedAt: existing?.capturedAt || now,
+      order: existing?.order || Math.max(0, ...index.memoryDrafts.map((item) => item.order)) + 1,
+      status: "unbehandelt",
+      suggestedCaseId: input.suggestedCaseId || existing?.suggestedCaseId,
+      stimmung: input.stimmung ?? existing?.stimmung,
+      verknuepft: input.verknuepft ?? existing?.verknuepft,
+    });
+    draft.updatedAt = now;
+    if (existing) index.memoryDrafts = index.memoryDrafts.map((item) => item.id === id ? draft : item);
+    else index.memoryDrafts.push(draft);
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: existing ? "Tagebuch-Entwurf ergänzt" : "Tagebuch-Entwurf vorgemerkt", recordId: id, details: `${id} wurde lokal als unbehandelter Entwurf gespeichert; noch keine Chronologie, Aufgabe, Frist oder Cockpit-Meldung erzeugt.` });
+    await writeIndex(handle, index);
+    return structuredClone(draft);
   });
-  draft.updatedAt = now;
-  if (existing) index.memoryDrafts = index.memoryDrafts.map((item) => item.id === id ? draft : item);
-  else index.memoryDrafts.push(draft);
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: existing ? "Tagebuch-Entwurf ergänzt" : "Tagebuch-Entwurf vorgemerkt", recordId: id, details: `${id} wurde lokal als unbehandelter Entwurf gespeichert; noch keine Chronologie, Aufgabe, Frist oder Cockpit-Meldung erzeugt.` });
-  await writeIndex(handle, index);
-  return structuredClone(draft);
 }
 
 export async function updateLocalMemoryDraftStatus(handle: FileSystemDirectoryHandle, draftId: string, status: MemoryDraftStatus) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const draft = index.memoryDrafts.find((item) => item.id === draftId);
-  if (!draft) throw new Error("Der ausgewählte Tagebuch-Entwurf wurde nicht gefunden.");
-  draft.status = status;
-  draft.updatedAt = new Date().toISOString();
-  await writeIndex(handle, index);
-  return structuredClone(draft);
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const draft = index.memoryDrafts.find((item) => item.id === draftId);
+    if (!draft) throw new Error("Der ausgewählte Tagebuch-Entwurf wurde nicht gefunden.");
+    draft.status = status;
+    draft.updatedAt = new Date().toISOString();
+    await writeIndex(handle, index);
+    return structuredClone(draft);
+  });
 }
 
 export async function readLocalMemoryDraftFiles(handle: FileSystemDirectoryHandle, draftId: string) {
@@ -5002,40 +5052,44 @@ export async function createLocalMemoryBundle(handle: FileSystemDirectoryHandle,
 }
 
 export async function updateLocalMemoryOpenPointStatus(handle: FileSystemDirectoryHandle, eventId: string, status: MemoryOpenStatus) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const event = index.records.find((record) => record.id === eventId && isMemoryRecord(record));
-  if (!event) throw new Error("Der Tagebuch-Eintrag wurde nicht gefunden.");
-  const data = memoryData(event)!;
-  if (!data.openPoint) throw new Error("Dieser Eintrag enthält keinen offenen Rückfrage.");
-  const previous = data.openPoint.status;
-  data.openPoint.status = status;
-  event.status = ["erledigt", "keine_weitere_erinnerung"].includes(status) ? "erledigt" : "offen";
-  event.updatedAt = new Date().toISOString();
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: event.updatedAt, action: "Status des Tagebuch-Eintrags geändert", recordId: event.id, details: `${event.id}: ${previous} → ${status}; Änderung durch Benutzerbefehl.` });
-  await writeIndex(handle, index);
-  return event;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const event = index.records.find((record) => record.id === eventId && isMemoryRecord(record));
+    if (!event) throw new Error("Der Tagebuch-Eintrag wurde nicht gefunden.");
+    const data = memoryData(event)!;
+    if (!data.openPoint) throw new Error("Dieser Eintrag enthält keinen offenen Rückfrage.");
+    const previous = data.openPoint.status;
+    data.openPoint.status = status;
+    event.status = ["erledigt", "keine_weitere_erinnerung"].includes(status) ? "erledigt" : "offen";
+    event.updatedAt = new Date().toISOString();
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: event.updatedAt, action: "Status des Tagebuch-Eintrags geändert", recordId: event.id, details: `${event.id}: ${previous} → ${status}; Änderung durch Benutzerbefehl.` });
+    await writeIndex(handle, index);
+    return event;
+  });
 }
 
 export type UpdateLocalMemoryInput = Partial<Pick<MemoryEventData, "title" | "eventAt" | "originalText" | "followUpAnswer" | "lifeArea" | "eventType" | "confidence" | "tags">>;
 
 export async function updateLocalMemoryRecord(handle: FileSystemDirectoryHandle, eventId: string, changes: UpdateLocalMemoryInput) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const event = index.records.find((record) => record.id === eventId && isMemoryRecord(record));
-  if (!event) throw new Error("Der Tagebuch-Eintrag wurde nicht gefunden.");
-  const data = memoryData(event)!;
-  const allowed: Array<keyof UpdateLocalMemoryInput> = ["title", "eventAt", "originalText", "followUpAnswer", "lifeArea", "eventType", "confidence", "tags"];
-  for (const key of allowed) {
-    const value = changes[key];
-    if (value !== undefined) (data as Record<string, unknown>)[key] = Array.isArray(value) ? [...value] : typeof value === "string" ? value.trim() : value;
-  }
-  if (!data.title || !data.eventAt || !data.lifeArea) throw new Error("Titel, Zeitpunkt und Lebensbereich dürfen nicht leer sein.");
-  const now = new Date().toISOString();
-  event.updatedAt = now;
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Tagebuch-Eintrag bearbeitet", recordId: event.id, details: `${event.id} wurde nach ausdrücklicher Benutzeraktion bearbeitet. Verknüpfte Datensätze blieben erhalten.` });
-  await writeIndex(handle, index);
-  return structuredClone(event);
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const event = index.records.find((record) => record.id === eventId && isMemoryRecord(record));
+    if (!event) throw new Error("Der Tagebuch-Eintrag wurde nicht gefunden.");
+    const data = memoryData(event)!;
+    const allowed: Array<keyof UpdateLocalMemoryInput> = ["title", "eventAt", "originalText", "followUpAnswer", "lifeArea", "eventType", "confidence", "tags"];
+    for (const key of allowed) {
+      const value = changes[key];
+      if (value !== undefined) (data as Record<string, unknown>)[key] = Array.isArray(value) ? [...value] : typeof value === "string" ? value.trim() : value;
+    }
+    if (!data.title || !data.eventAt || !data.lifeArea) throw new Error("Titel, Zeitpunkt und Lebensbereich dürfen nicht leer sein.");
+    const now = new Date().toISOString();
+    event.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Tagebuch-Eintrag bearbeitet", recordId: event.id, details: `${event.id} wurde nach ausdrücklicher Benutzeraktion bearbeitet. Verknüpfte Datensätze blieben erhalten.` });
+    await writeIndex(handle, index);
+    return structuredClone(event);
+  });
 }
 
 /** Termin einer Aufgabe/Frist ändern (Klaus 2026-11-05: Zeitpunkt jederzeit änderbar); der Kalender-Abgleich zieht nach. */
@@ -5113,20 +5167,22 @@ async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle
 
 /** Erinnerung (Aufgabe mit Termin) nachträglich an einen gespeicherten Tagebuch-Eintrag hängen. */
 export async function addLocalMemoryErinnerung(handle: FileSystemDirectoryHandle, eventId: string, e: NonNullable<CreateLocalMemoryInput["erinnerung"]>) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  if (!e.titel.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(e.dueAt)) throw new Error("Bitte Titel und Tag der Erinnerung angeben.");
-  const index = await readIndex(handle);
-  const event = index.records.find((record) => record.id === eventId && isMemoryRecord(record));
-  if (!event) throw new Error("Der Tagebuch-Eintrag wurde nicht gefunden.");
-  const now = new Date().toISOString();
-  const allocation = nextFamilyRecordId("task", index.sequences);
-  index.sequences = allocation.sequences;
-  const task = createFamilyRecord({ id: allocation.id, recordType: "task", status: "offen", source: event.id, notes: "Erinnerung aus einem Tagebuch-Eintrag, vom Benutzer bestätigt.", data: { title: e.titel.trim(), dueAt: e.dueAt, ...kalenderEingabe({ dueTime: e.dueTime, erinnerungen: e.erinnerungen as ErinnerungsWahl[], kalenderEintragen: e.kalenderEintragen, kalenderWahl: e.kalenderWahl }) }, now }) as FamilyRecordUnion;
-  index.records.push(task);
-  index.relations.push({ id: crypto.randomUUID(), fromType: "task", fromId: task.id, toType: "event", toId: event.id, relationType: "entstand aus", createdAt: now, source: "Bestätigter Tagebuch-Eintrag", notes: null });
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Erinnerung angelegt", recordId: task.id, details: `${task.id} zu ${event.id} nach ausdrücklicher Benutzeraktion angelegt.` });
-  await writeIndex(handle, index);
-  return structuredClone(task);
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    if (!e.titel.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(e.dueAt)) throw new Error("Bitte Titel und Tag der Erinnerung angeben.");
+    const index = await readIndex(handle);
+    const event = index.records.find((record) => record.id === eventId && isMemoryRecord(record));
+    if (!event) throw new Error("Der Tagebuch-Eintrag wurde nicht gefunden.");
+    const now = new Date().toISOString();
+    const allocation = nextFamilyRecordId("task", index.sequences);
+    index.sequences = allocation.sequences;
+    const task = createFamilyRecord({ id: allocation.id, recordType: "task", status: "offen", source: event.id, notes: "Erinnerung aus einem Tagebuch-Eintrag, vom Benutzer bestätigt.", data: { title: e.titel.trim(), dueAt: e.dueAt, ...kalenderEingabe({ dueTime: e.dueTime, erinnerungen: e.erinnerungen as ErinnerungsWahl[], kalenderEintragen: e.kalenderEintragen, kalenderWahl: e.kalenderWahl }) }, now }) as FamilyRecordUnion;
+    index.records.push(task);
+    index.relations.push({ id: crypto.randomUUID(), fromType: "task", fromId: task.id, toType: "event", toId: event.id, relationType: "entstand aus", createdAt: now, source: "Bestätigter Tagebuch-Eintrag", notes: null });
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Erinnerung angelegt", recordId: task.id, details: `${task.id} zu ${event.id} nach ausdrücklicher Benutzeraktion angelegt.` });
+    await writeIndex(handle, index);
+    return structuredClone(task);
+  });
 }
 
 export async function getLocalMemoryDeleteImpact(handle: FileSystemDirectoryHandle, eventId: string) {
@@ -5383,14 +5439,16 @@ export const vaultInternalsForTests = { readIndex, writeIndex };
 // ⚠ Das Register selbst ist nicht verschlüsselt: der Eingabe-Speicher liegt dort lesbar wie die übrigen Angaben der Akte.
 //   Unterschriften liegen nur als Paket des Schlosses (PBKDF2 + AES-GCM, public/wfpdf/schluesseltresor.js) dort.
 export async function setLocalDocumentAusfuellen(handle: FileSystemDirectoryHandle, id: string, info: AusfuellInfo | null) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  const item = index.documents.find((document) => document.id === id);
-  if (!item) throw new Error("Das Dokument wurde im lokalen Register nicht gefunden.");
-  item.ausfuellen = info; item.updatedAt = new Date().toISOString();
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: item.updatedAt, action: info ? `Ausfüllen: ${info.stand === "offen" ? "als „muss noch ausgefüllt werden“ vorgemerkt" : info.stand === "ausgefuellt" ? "ausgefüllt" : "ausgefüllte Fassung"}` : "Ausfüllen: Vormerkung entfernt", recordId: id, details: `${item.originalName}${info && "felder" in info ? ` · ${info.felder.length} Feld${info.felder.length === 1 ? "" : "er"}` : ""}. Die Originaldatei blieb unverändert.` });
-  await writeIndex(handle, index);
-  return item;
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    const item = index.documents.find((document) => document.id === id);
+    if (!item) throw new Error("Das Dokument wurde im lokalen Register nicht gefunden.");
+    item.ausfuellen = info; item.updatedAt = new Date().toISOString();
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: item.updatedAt, action: info ? `Ausfüllen: ${info.stand === "offen" ? "als „muss noch ausgefüllt werden“ vorgemerkt" : info.stand === "ausgefuellt" ? "ausgefüllt" : "ausgefüllte Fassung"}` : "Ausfüllen: Vormerkung entfernt", recordId: id, details: `${item.originalName}${info && "felder" in info ? ` · ${info.felder.length} Feld${info.felder.length === 1 ? "" : "er"}` : ""}. Die Originaldatei blieb unverändert.` });
+    await writeIndex(handle, index);
+    return item;
+  });
 }
 
 export type AusfuellAblage = { speicher: unknown; unterschriften: Record<string, unknown> };
@@ -5400,11 +5458,13 @@ export async function readAusfuellAblage(handle: FileSystemDirectoryHandle): Pro
   return { speicher: index.ausfuellSpeicher ?? null, unterschriften: u && typeof u === "object" ? structuredClone(u as Record<string, unknown>) : {} };
 }
 export async function writeAusfuellAblage(handle: FileSystemDirectoryHandle, teil: Partial<AusfuellAblage>) {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
-  if ("speicher" in teil) index.ausfuellSpeicher = teil.speicher;
-  if ("unterschriften" in teil) index.ausfuellUnterschriften = teil.unterschriften;
-  await writeIndex(handle, index);
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    if ("speicher" in teil) index.ausfuellSpeicher = teil.speicher;
+    if ("unterschriften" in teil) index.ausfuellUnterschriften = teil.unterschriften;
+    await writeIndex(handle, index);
+  });
 }
 
 // ---------- Origin-bound PDF workspace: one logical document, no duplicate register entry ----------
