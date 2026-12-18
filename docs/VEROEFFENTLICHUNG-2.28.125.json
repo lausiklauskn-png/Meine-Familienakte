@@ -1,0 +1,20 @@
+{
+  "version": "2.28.125",
+  "source": "fcb0448",
+  "recordedUtc": "2026-12-18T13:45:00Z",
+  "freigabe": "Auftrag FA-125 der Hauptsitzung HS5 (Klaus 18.12.2026, Montagsgrenze aufgehoben, Ausgabe nach grünen Proben). Fassungs-PR mit Organizer-Klon #424, veröffentlicht von HS5 am 18.12.; Nachweis eingetragen vom FA-Strang (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#423 erneute Organizer-Übergabe aktualisiert das vorhandene Dokument (von Hand Geändertes bleibt, Protokoll alt → neu), mehrere Beträge mit Rolle (Karte, Steuermappe, BookLedger-Export), Organizer-Ziel „Private Akte“ über den Pro-Tresor, Annahme aus der Privaten Akte mit Organizer-Vorschlag, Titel/Datum an der Schnittlinie nur von Hand; #424 Fassung 2.28.125 mit Organizer-Klon und Sortier-Kern @ Datei-Organizer 39100e8 (DO #184–#186).",
+  "releases": [
+    { "tag": "android-v2.28.125", "run": 50302993708, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release auf main fcb0448; SHA256SUMS 206 Bytes." },
+    { "tag": "windows-v2.28.125", "run": 50302997049, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release auf main fcb0448; latest.json 568 Bytes." },
+    { "tag": "pwa", "run": 50302972936, "attempt": 1, "ergebnis": "success", "hinweis": "PWA über GitHub Pages auf main fcb0448." },
+    { "tag": "v2.28.125", "run": 50307359682, "attempt": 1, "ergebnis": "success", "hinweis": "Marktplatz-Release auf main fcb0448: APK und Windows-Installer byte-gleich (gleiche Größe und SHA-256 wie oben, GitHub-Digest verglichen), dazu SHA256SUMS-marktplatz (211 Bytes, sha256 695c833684fcd35af3f0fb53b4e82436b9e5d37e3421426b8fd6212c63fa24ca)." }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.125.apk", "bytes": 123460159, "sha256": "e07b93d9a13d6d432b5366d987296d86dbde86b320d9b9164309e3bea9badf9b", "quelle": "von HS5 anonym heruntergeladen und nachgerechnet (18.12.2026, ~13:41); stimmt mit dem GitHub-Digest des Release-Assets (vom FA-Strang verglichen)" },
+    { "name": "Familienakte-Einzeldatei-2.28.125.html", "bytes": 6627540, "sha256": "8f796fad134e567978a0ce58f1640b99678d6067636676a46b4a4bc38c0b357d", "quelle": "GitHub-Digest des Release-Assets" },
+    { "name": "Familienakte-Windows-2.28.125-x64-setup.exe", "bytes": 114372741, "sha256": "fa74dd28660c7dfb23582096148b5f87974b69a670efdebab4224644fd2ac905", "quelle": "von HS5 anonym heruntergeladen und nachgerechnet (18.12.2026, ~13:41); stimmt mit dem GitHub-Digest des Release-Assets (vom FA-Strang verglichen)" }
+  ],
+  "ci": "Release-Läufe 50302993708 (Android), 50302997049 (Windows), 50302972936 (PWA) und 50307359682 (Marktplatz) grün auf fcb0448; #424 mit pruefung, oberflaeche-2, android, windows, webview, Produktproben 31 und 35 grün.",
+  "geraet": "am Gerät noch nicht geprüft"
+}
