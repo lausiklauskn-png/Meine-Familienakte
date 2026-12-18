@@ -4893,6 +4893,7 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
 function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer, nameFrage = false, imBereich = false }: { /** 2.28.124: Liste zeigt schon diesen Bereich – keine Bereichs-Spalte */ imBereich?: boolean; nameFrage?: boolean; item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
   // 2.28.97 (Klaus 03.12.): erst die Zeile, das Auge klappt die schlanke Ansicht auf (ohne großes Vorschaubild), Mülleimer direkt an der Zeile.
   const [auf, setAuf] = useState(!!startOffen);
+  const steuerZelle = useRef<HTMLSpanElement>(null);
   // 2.28.124 (Klaus, geteilter Tablet-Bildschirm ≈ 1000 px: Titel auf 4–5 Zeichen gekürzt): Titel hat Vorrang. Die Bereichs-Spalte entfällt im
   // eigenen Bereich und bei schmaler Liste (Container-Abfrage, Bereich dann im Tooltip); die Symbolknöpfe klappen bei Tablet-Breite zu
   // „Auge + ⋯“ zusammen (`.library-zeile-knoepfe.schmal`, CSS „2.28.124 Bibliothekszeile“). Am Handy bleibt die zweizeilige Zeile.
@@ -4912,15 +4913,16 @@ function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, on
     {/* Auge wie in den übrigen Listen: klappt die volle Karte mit allen Knöpfen (Ausfüllen, Workflow PDF, Pro-Tresor …) darunter auf. */}
     <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): ✦ „An KI“ in der Farbe der Nachbarn. 2.28.124: bei Tablet-Breite bleiben nur Auge + „⋯“ (.nur-voll / .nur-schmal). */}
       {onKi && <button type="button" className="icon-button nur-voll" onClick={onKi} title="An KI – pseudonymisiert ins Pseudo-Fenster" aria-label={`An KI: „${item.title}“ (pseudonymisiert)`} data-bibliothek-ki={item.id}><Sparkles size={16}/></button>}
-    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button nur-voll" onClick={onBearbeiten} title="Titel, Bereich oder Person ändern" aria-label={`„${item.title}“: Titel, Bereich oder Person ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer && <span className="nur-voll">{steuer}</span>}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen nur-voll" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}
+    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button nur-voll" onClick={onBearbeiten} title="Titel, Bereich oder Person ändern" aria-label={`„${item.title}“: Titel, Bereich oder Person ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer && <span className="steuer-zelle" ref={steuerZelle}>{steuer}</span>}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen nur-voll" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}
       {(onKi || onBearbeiten || onLoeschen || steuer) && <span className="nur-schmal" data-bibliothek-schmal={item.id}><MehrMenue aktionen={[
         ...(onKi ? [{ id: "ki", text: "✦ An KI (pseudonymisiert)", onClick: onKi, data: { "data-bibliothek-mehr-ki": item.id } }] : []),
-        ...(steuer && karte ? [{ id: "steuer", text: "Steuer zuordnen …", onClick: () => setAuf(true), data: { "data-bibliothek-mehr-steuer": item.id } }] : []),
+        // derselbe Weg wie der Knopf „Für die Steuer“: öffnet seinen Dialog (der Knopf selbst ist bei Tablet-Breite und am Handy ausgeblendet)
+        ...(steuer ? [{ id: "steuer", text: "Für die Steuer …", onClick: () => steuerZelle.current?.querySelector<HTMLButtonElement>(".steuer-knopf")?.click(), data: { "data-bibliothek-mehr-steuer": item.id } }] : []),
         ...(onBearbeiten ? [{ id: "bearbeiten", text: "Titel, Bereich oder Person ändern", onClick: onBearbeiten, data: { "data-bibliothek-mehr-bearbeiten": item.id } }] : []),
         ...(onLoeschen ? [{ id: "loeschen", text: "Aus der Akte nehmen", gefahr: true, onClick: onLoeschen, data: { "data-bibliothek-mehr-loeschen": item.id } }] : []),
       ]}/></span>}
     </span>
-  </article>{auf && karte && <div className="library-zeile-karte" data-bibliothek-karte={item.id}>{steuer && <span className="library-zeile-karte-steuer nur-schmal-karte">{steuer}</span>}{karte}</div>}</>;
+  </article>{auf && karte && <div className="library-zeile-karte" data-bibliothek-karte={item.id}>{karte}</div>}</>;
 }
 
 type BibliothekSammel = {

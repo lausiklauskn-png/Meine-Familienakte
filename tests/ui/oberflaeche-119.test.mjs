@@ -80,12 +80,24 @@ try {
       return soll(u && t && u.h <= (handy ? 34 : 38) && Math.abs((u.o + u.u) / 2 - (t.o + t.u) / 2) <= 6 && u.r <= w && karte.h <= 80 && /^Genau\s*Schnell$/.test(text.trim()) && genau === "genau" && aktiv.trim() === "Genau", { u, t, karte, text, genau, aktiv });
     });
     await step(`${name} f: Bibliothekszeile – „An KI“ hat die Farbe der Nachbarknöpfe und einen Namen`, async () => {
-      await zuSeite(page, "documents"); await ready(page); const ki = page.locator("[data-bibliothek-ki]").first(); await ki.waitFor();
+      await zuSeite(page, "documents"); await ready(page);
+      // 2.28.124: am Handy steht „An KI“ im „⋯“ der Zeile – dann gilt dieselbe Prüfung für „⋯“ (Farbe wie das Auge daneben) und den Eintrag „An KI“
+      await page.locator("[data-bibliothek-zeile]").first().waitFor();
+      if (!(await page.locator("[data-bibliothek-ki]").first().isVisible().catch(() => false))) {
+        const mehr = page.locator("[data-bibliothek-zeile] .nur-schmal [data-aktion-mehr]").first();
+        const r = await mehr.evaluate((k) => { const n = k.closest(".library-zeile-knoepfe").querySelector("[data-bibliothek-auge], .library-zeile-auf"); const a = getComputedStyle(k), b = getComputedStyle(n); return { mehr: [a.backgroundColor, a.color, a.borderTopColor, Math.round(k.getBoundingClientRect().width)], nachbar: [b.backgroundColor, b.color, b.borderTopColor, Math.round(n.getBoundingClientRect().width)] }; });
+        await mehr.click(); const eintrag = page.locator("[data-bibliothek-mehr-ki]").first(); await eintrag.waitFor();
+        const text = await eintrag.innerText(), gesperrt = await eintrag.isDisabled();
+        return soll(r.mehr.join() === r.nachbar.join() && /An KI/.test(text) && !gesperrt, { ...r, text, gesperrt });
+      }
+      const ki = page.locator("[data-bibliothek-ki]").first(); await ki.waitFor();
       const r = await ki.evaluate((k) => { const n = [...k.parentElement.querySelectorAll(".icon-button")].find((x) => x !== k); const a = getComputedStyle(k), b = getComputedStyle(n); return { ki: [a.backgroundColor, a.color, a.borderTopColor, Math.round(k.getBoundingClientRect().width)], nachbar: [b.backgroundColor, b.color, b.borderTopColor, Math.round(n.getBoundingClientRect().width)], name: k.getAttribute("aria-label"), titel: k.title, gesperrt: k.disabled }; });
       return soll(r.ki.join() === r.nachbar.join() && /^An KI/.test(r.name || "") && /^An KI/.test(r.titel || "") && !r.gesperrt, r);
     });
     await step(`${name} f: der Tipp auf „An KI“ tut etwas – das Pseudo-Fenster öffnet sich`, async () => {
-      await page.locator("[data-bibliothek-ki]").first().click();
+      const direkt = page.locator("[data-bibliothek-ki]").first();
+      if (await direkt.isVisible().catch(() => false)) await direkt.click();
+      else { const e = page.locator("[data-bibliothek-mehr-ki]").first(); if (!(await e.isVisible().catch(() => false))) await page.locator("[data-bibliothek-zeile] .nur-schmal [data-aktion-mehr]").first().click(); await page.locator("[data-bibliothek-mehr-ki]").first().click(); }
       await page.locator("[data-pseudo-stueck]").first().waitFor({ timeout: 30000 });
       return true;
     });

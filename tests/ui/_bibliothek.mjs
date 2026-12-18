@@ -73,3 +73,20 @@ export async function karteZuId(page, wort, id, { timeout = 20000 } = {}) {
   await karte.waitFor();
   return karte;
 }
+
+/** 2.28.124 (Bibliothekszeile: Titel hat Vorrang): bei Tablet-Breite und am Handy stehen an der Zeile nur Auge und „⋯“ – KI, Stift,
+ *  „Für die Steuer“ und Papierkorb sind im Menü der Zeile. Diese Hilfe tippt den Knopf direkt, wenn er sichtbar ist, sonst über „⋯“.
+ *  `was`: ki | bearbeiten | steuer | loeschen; `zeile`: Locator der Zeile. */
+export async function zeilenHandlung(zeile, was) {
+  const direkt = was === "steuer" ? zeile.locator("[data-bibliothek-steuer]").first() : zeile.locator(`[data-bibliothek-${was}]`).first();
+  if (await direkt.isVisible().catch(() => false)) return direkt.click();
+  await zeile.locator(".nur-schmal [data-aktion-mehr]").click();
+  await zeile.page().locator(`[data-bibliothek-mehr-${was}]`).first().click();
+}
+
+/** Bereich einer Zeile: aus der Bereichs-Spalte, wo sie steht, sonst aus dem Tooltip des Titels („Titel · Bereich“). */
+export async function zeilenBereich(zeile) {
+  const spalte = zeile.locator(".library-zeile-bereich");
+  if (await spalte.isVisible().catch(() => false)) return (await spalte.innerText()).trim();
+  return ((await zeile.locator(".library-zeile-titel").getAttribute("title")) || "").split(" · ").pop().trim();
+}

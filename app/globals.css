@@ -4807,7 +4807,6 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
    Tablet-Breite (30–50rem): die Symbolknöpfe klappen zu „Auge + ⋯“ zusammen. Am Handy (< 30rem) bleibt die zweizeilige Zeile mit allen Knöpfen.
    Im eigenen Bereich (.ohne-bereich) nie eine Bereichs-Spalte. Höhe nach „Feste Höhen“ (36 px Zeile) unverändert. */
 .library-zeile .nur-schmal { display: none; }
-.library-zeile-karte .nur-schmal-karte { display: none; }
 .library-zeile { grid-template-columns: 32px 6.2rem minmax(0,1fr) minmax(0,11rem) auto; }
 .library-zeile.ohne-bereich { grid-template-columns: 32px 6.2rem minmax(0,1fr) auto; }
 @container (max-width: 70rem) {
@@ -4817,10 +4816,9 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 @container (min-width: 30rem) and (max-width: 50rem) {
   .library-zeile .nur-voll { display: none; }
   .library-zeile .nur-schmal { display: inline-flex; }
-  .library-zeile-karte .nur-schmal-karte { display: inline-flex; }
+  .library-zeile .steuer-zelle > .steuer-knopf { display: none; }
   .library-zeile, .library-zeile.ohne-bereich { grid-template-columns: 32px 5.6rem minmax(0,1fr) auto; }
 }
-.library-zeile-karte-steuer { display: inline-flex; margin: 0 0 6px; }
 /* 2.28.124 Bibliothekszeile am Handy (Klaus' Foto ≈ 320 px: „Arbeitsverhältnis · C… 16.08.1999“ und darunter eine ganze Zeile nur mit Knöpfen):
    Zeile 1 = Titel über die ganze Breite, bricht auf höchstens 2 Zeilen um (dann „…“), ohne „…“ in der Mitte – Art und Absender bleiben lesbar;
    (Ein Titel ohne Leerzeichen – Dateiname – bleibt einzeilig mit „…“, sonst würde er abgeschnitten.)
@@ -4834,7 +4832,7 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
   .library-zeile > .library-zeile-titel:not([data-ein-wort]) .flach-p + .flach-e::before { content: " "; }
   .library-zeile .nur-voll { display: none; }
   .library-zeile .nur-schmal { display: inline-flex; }
-  .library-zeile-karte .nur-schmal-karte { display: inline-flex; }
+  .library-zeile .steuer-zelle > .steuer-knopf { display: none; }
 }
 /* neben Auge und „⋯“ passt das Datum auch unter 19rem wieder (vorher daneben fünf Knöpfe – darum war es dort ausgeblendet) */
 @container (max-width: 19rem) { .library-zeile > .library-zeile-datum { visibility: visible; width: auto; overflow: visible; } }
@@ -4842,3 +4840,4 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 .library-zeile-titel .titel-handy { display: none; }
 .library-zeile-titel .titel-breit { display: contents; }
 @media (max-width: 600px) { .library-zeile-titel .titel-breit { display: none; } .library-zeile-titel .titel-handy { display: contents; } }
+.library-zeile .steuer-zelle { display: contents; }
