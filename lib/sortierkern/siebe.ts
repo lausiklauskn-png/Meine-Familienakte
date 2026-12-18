@@ -1,11 +1,12 @@
-import { istGehaltsabrechnung, gehaltLesen } from "./gehalt.ts";
+import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
+import { personZuordnen, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
-import { absenderAusGruss, erkenneAbsender, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
-import { FOTOS } from "./kategorien.ts";
+import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
+import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
-import { lernregelAnwenden } from "./lernen.ts";
+import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import type { Lernregel } from "./typen.ts";
 
@@ -29,6 +30,7 @@ export const KOPF_ZEICHEN = 1500;
 export const gesperrt = (d: Datei) => Boolean(d.auffaellig || d.doppeltVon);
 const textOhne = (d: Datei) => !d.kopfText && !d.volltext;
 
+const MONATE_NAME = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 function setze(d: Datei, feld: keyof Omit<Datei["felder"], "nummern">, wert: Wert | undefined) {
   if (!wert || d.bestaetigt?.[feld as "kategorie"]) return;
   d.felder[feld] = wert;
@@ -46,15 +48,37 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       setze(d, "schriftstueck", { wert: "Foto", sicher: true, grund: d.bild?.aufnahme ? "Bild ohne lesbaren Text, Aufnahmedaten vorhanden" : "Bild ohne lesbaren Text", quelle: "regel" });
       if (d.bild?.aufnahme) setze(d, "datum", { wert: d.bild.aufnahme.slice(0, 10), sicher: true, grund: `Aufnahme laut Foto-Daten${d.bild.modell ? ` (${d.bild.modell})` : ""}`, quelle: "regel" });
     } else {
-      setze(d, "schriftstueck", istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abzüge)", quelle: "regel" } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff), `${d.email?.betreff || ""}\n${voll}`));
-      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" as const } : erkenneDatum(kopf);
+      // 0.4.45 (Klaus 17.12.): Lohnsteuerbescheinigung/-karte und Lohnunterlagen mit Lücken der Texterkennung sind nie eine Rechnung
+      const art = istLohnsteuerBeleg(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte erkannt", quelle: "regel" as const }
+        : istMeldebescheinigung(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" as const }
+        : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abzüge)", quelle: "regel" as const } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff), `${d.email?.betreff || ""}\n${voll}`);
+      // Eine „Rechnung“ mit Lohnwörtern (Steuerklasse, Lohnsteuer, Entgelt …) ist eine Gehaltsabrechnung mit Lücken der Texterkennung
+      setze(d, "schriftstueck", art?.wert === "Rechnung" && rechnungIstLohn(voll) ? { wert: "Abrechnung", sicher: true, grund: `Gehaltsabrechnung erkannt (${lohnWoerter(voll)} Lohnwörter wie Lohnsteuer, Steuerklasse, Entgelt – keine Rechnung)`, quelle: "regel" } : art);
+      // 2.28.124 (Klaus): bei Gehaltsabrechnungen ist das Datum der Abrechnungsmonat aus der Überschrift („November 2002“) – vor dem Druckdatum;
+      // Eintritt/Austritt/Geburtsdatum nie. Gespeichert als letzter Tag des Monats, im Titel steht nur der Monat (Grund „Abrechnungsmonat …“).
+      const zr = !d.email && istGehaltsabrechnung(voll) ? gehaltLesen(voll)?.zeitraum : undefined;
+      const monat = zr ? { wert: `${zr}-${String(new Date(Date.UTC(Number(zr.slice(0, 4)), Number(zr.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`, sicher: true,
+        grund: `Abrechnungsmonat ${MONATE_NAME[Number(zr.slice(5, 7)) - 1]} ${zr.slice(0, 4)}`, quelle: "regel" as const } : undefined;
+      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" as const } : monat || erkenneDatum(kopf);
       setze(d, "datum", datum || (d.geaendert ? { wert: new Date(d.geaendert).toISOString().slice(0, 10), sicher: false, grund: "kein Datum im Text – Änderungsdatum der Datei", quelle: "regel" } : undefined));
     }
   }
   if (stufe >= 3 && d.stufe < 3) {
     if (d.art === "bild" && textOhne(d)) setze(d, "kategorie", { wert: FOTOS, sicher: true, grund: "Foto ohne lesbaren Text – selbst zuordnen oder aus dem Organizer nehmen (Sortieren › Fotos ohne Text)", quelle: "regel" });
-    else if (istGehaltsabrechnung(voll)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Gehaltsabrechnung", quelle: "regel" });
+    else if (istLohnsteuerBeleg(voll)) setze(d, "kategorie", { wert: "Steuern & Behörden", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte", quelle: "regel" });
+    else if (istMeldebescheinigung(voll)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" });
+    else if (istGehaltsabrechnung(voll) || /^Gehaltsabrechnung erkannt \(\d+ Lohnwörter/.test(d.felder.schriftstueck?.grund || "")) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Gehaltsabrechnung", quelle: "regel" });
     else setze(d, "kategorie", bereichMitModell(erkenneKategorie(`${d.email?.betreff || ""}\n${kopf}`, d.email?.von || erkenneAbsender(kopf)?.wert || absenderAusGruss(voll)?.wert || "", d.felder.schriftstueck?.wert), `${d.email?.betreff || ""}\n${voll}`));
+    // 0.4.45 (HS4/Klaus 17.12.): ein Kfz-Kennzeichen im Text macht einen unsicheren Bereich zu „Auto & Mobilität“ (sicher); ein sicherer anderer Bereich bleibt
+    // Prüf-Sitzung 17.12. (Punkt 11): nur ein Kennzeichen mit Feldwort, und nie „sicher“ gegen einen anderen Vorschlag
+    { const kz = textOhne(d) ? undefined : kennzeichenImText(voll, { streng: true })[0];
+      const k = d.felder.kategorie, fahrzeugBereich = k?.wert === "Auto & Mobilität"; // „Motorrad“ bleibt offen: Wohnmobil/Kraftrad verwechselt der Kern (Messung 17.12.)
+      if (kz && k && !k.sicher && fahrzeugBereich) setze(d, "kategorie", { ...k, sicher: true, grund: `${k.grund} – Kfz-Kennzeichen ${kz} im Text` });
+      else if (kz && !k?.sicher && (!k?.wert || k.wert === UNKLAR))
+        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: true, grund: `Kfz-Kennzeichen ${kz} im Text`, quelle: "regel" });
+      // ein anderer (unsicherer) Vorschlag: „Auto & Mobilität“ wird Vorschlag, bleibt aber zu prüfen (nie „sicher“ gegen einen anderen Vorschlag)
+      else if (kz && k && !k.sicher && k.wert !== "Motorrad")
+        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: false, grund: `Kfz-Kennzeichen ${kz} im Text (vorher „${k.wert}“) – bitte prüfen`, quelle: "regel" }); }
     d.felder.nummern = erkenneNummern(kopf + "\n" + (d.email?.betreff || ""));
   }
   if (stufe >= 4 && d.stufe < 4) {
@@ -62,13 +86,25 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     else if (!textOhne(d)) {
       // Feste Regeln zuerst; finden sie keinen sicheren Absender, wählt die gelernte Absender-Wahl unter den Zeilen (lib/absenderwahl.ts)
       const kopfW = erkenneAbsender(kopf), gruss = absenderAusGruss(voll), regel = kopfW || gruss;
-      setze(d, "absender", (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
+      // 0.4.45 (Klaus 17.12.): auf einer Lohnsteuerbescheinigung/-karte ist der Arbeitgeber der Absender (erste Zeile mit Rechtsform), nicht
+      // „Nach § 41b EStG übermittelt“ oder die Überschrift
+      // 2.28.124 (Klaus' Abrechnung 2002: Absender war der Empfänger): bei Gehaltsabrechnungen ohne sicheren Briefkopf der Arbeitgeber – „Betriebsstätte …“ bzw.
+      // die erste Zeile mit Rechtsform –, nie der Name im Empfängerfeld
+      const betrieb = !regel?.sicher && istGehaltsabrechnung(voll) ? (/betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im.exec(voll)?.[1]?.trim() || arbeitgeberZeile(voll)) : null;
+      const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : istMeldebescheinigung(voll) ? meldeAbsender(voll) : betrieb;
+      setze(d, "absender", ag ? { wert: ag, sicher: true, grund: istLohnsteuerBeleg(voll) ? "Arbeitgeber auf der Lohnsteuerbescheinigung" : istMeldebescheinigung(voll) ? "Arbeitgeber/Krankenkasse auf der Meldebescheinigung" : "Arbeitgeber auf der Gehaltsabrechnung (Betriebsstätte)", quelle: "regel" }
+        : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
     }
     // Nur ein Bild ohne Text ist ein eigenes Foto; ein PDF ohne lesbaren Text (Scan, Texterkennung fehlgeschlagen) bleibt offen (Training 14.11.2026;
     // Fehlerbehebung, nicht eigens gemessen)
     else if (d.art === "bild") setze(d, "absender", { wert: d.bild?.modell ? `eigenes Foto (${d.bild.modell})` : "eigenes Foto", sicher: true, grund: "Foto ohne Text", quelle: "regel" });
     else setze(d, "absender", { wert: "unbekannt", sicher: false, grund: "kein lesbarer Text (Scan ohne Textebene?)", quelle: "regel" });
+    // 0.4.45 (HS4/Klaus 17.12.): ohne „TAN 22198786“-Reste und lange Ziffernfolgen. („Steht im Briefkopf → sicher“ nicht gebaut: an den Prüfstapeln
+    // waren 44 von 93 so sicher gewordenen Absendern falsch – ein offener Absender macht die Datei ohnehin nicht mehr „unsicher“.)
+    { const a = d.felder.absender;
+      if (a && a.wert !== "unbekannt" && !d.email?.von) { const sauber = absenderSauber(a.wert); if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist eine Überschrift, kein Absender`, quelle: "regel" } : { ...a, wert: sauber }); } }
     // Gelerntes wirkt ab hier: es kennt den Absender
+    absenderAusGelerntem(d, regeln);
     for (const r of regeln) lernregelAnwenden(d, r);
   }
   if (stufe >= 5 && d.stufe < 5) {
@@ -76,19 +112,34 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // erst jetzt der ganze Text; Nummern ergänzen, die nur weiter unten stehen
       const weitere = erkenneNummern(voll).filter((n) => !d.felder.nummern?.some((x) => x.art === n.art && x.wert === n.wert));
       d.felder.nummern = [...(d.felder.nummern || []), ...weitere];
-      setze(d, "betrifft", erkenneBetrifft(voll) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" });
+      // 0.4.45 (HS4/Klaus 17.12.): Person aus dem Haushalt der Hülle (Profil der Akte), wenn sie dort sicher erkannt wird; ein Kennzeichen ist das Fahrzeug, nicht die Person
+      const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
+      let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" as const };
+      if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } }
+      setze(d, "betrifft", bz);
+      const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
       setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum));
       setze(d, "betrag", erkenneBetrag(voll));
       const g = gehaltLesen(voll);
-      if (g) { d.gehalt = g; if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
+      // 2.28.124 (Klaus' feste Regel): die Auszahlung UNTER den Nettoabzügen geht vor – gehaltLesen nimmt sonst die erste „Auszahlung“ (alte Formulare: Brutto-Spalte)
+      const lohn = betragLohn(voll);
+      if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
     }
     for (const r of regeln) lernregelAnwenden(d, r);
   }
   d.stufe = Math.max(d.stufe, stufe);
   return d;
 }
+
+/** 0.4.45: Haushalt der Hülle (Personen, Fahrzeuge, Nummern aus dem Profil der Akte) – nur auf dem Gerät, ohne Hülle leer. */
+let HAUSHALT: Haushalt | null = null;
+export function haushaltSetzen(h: Haushalt | null | undefined) { HAUSHALT = h && Array.isArray(h.personen) ? h : null; }
+/** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte. `imText` prüft IN der Akte, ob dein Name (alle Teile) oder deine Anschrift im Text steht – die Anschrift kommt nie hierher. */
+export type Ich = { name: string; imText: (text: string) => { name: boolean; anschrift: boolean } };
+let ICH: Ich | null = null;
+export function ichSetzen(i: Ich | null | undefined) { ICH = i && i.name && typeof i.imText === "function" ? i : null; }
 
 /** Felder, die nach dem gegebenen Sieb noch unsicher sind (nur die dieses Siebs). */
 export function unsichereFelder(d: Datei, stufe: number): string[] {
@@ -101,3 +152,9 @@ export const istUnsicher = (d: Datei, stufe: number) => unsichereFelder(d, stufe
 
 /** Alle noch unsicheren Felder aus allen Sieben, die über die Datei gelaufen sind (für die Prüfliste). */
 export const offeneFelder = (d: Datei): string[] => [2, 3, 4, 5].filter((s) => s <= d.stufe).flatMap((s) => unsichereFelder(d, s));
+
+/** 0.4.45 (HS4/Klaus 17.12.): „unsicher“ heißt Art oder Bereich offen. Offene Nebenfelder (Absender, Person) stehen an der Zeile, machen die Datei aber nicht unsicher. */
+export const KERN_FELDER = ["schriftstueck", "kategorie"] as const;
+export const unsicherKern = (d: Datei): boolean => offeneFelder(d).some((f) => f === "schriftstueck" || f === "kategorie");
+/** Offene Nebenfelder („Absender?“, „Person?“) für den Hinweis an der Zeile. */
+export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter((f) => f !== "schriftstueck" && f !== "kategorie");
