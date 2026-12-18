@@ -23,7 +23,7 @@ function situationMerken(s: SteuerSituation) { try { workspaceStorage.setItem(SI
 /** LocalDocument → Sicht der Steuermappe. */
 export function steuerDokument(d: LocalDocument): SteuerDokument {
   return { id: d.id, titel: (d.titel || d.originalName.replace(/\.[A-Za-z0-9]{1,6}$/, "").replace(/_/g, " ")).replace(/\s+/g, " ").trim(), name: d.originalName, datum: d.documentDate, hinzugefuegt: d.addedAt, bereich: d.category,
-    text: d.textAuszug, mime: d.mimeType, groesse: d.sizeBytes, sha256: d.checksum || null, steuer: merkmalLesen(d.steuer), aussortiert: !!d.aussortiert };
+    text: d.textAuszug, mime: d.mimeType, groesse: d.sizeBytes, sha256: d.checksum || null, steuer: merkmalLesen(d.steuer), aussortiert: !!d.aussortiert, ...(d.betraege?.length ? { betraege: d.betraege } : {}) };
 }
 const centAus = (t: string): number | null => { const s = t.replace(/[€\s]/g, ""); if (!s) return null; const z = Number(s.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return Number.isFinite(z) && z >= 0 ? Math.round(z * 100) : null; };
 const centText = (c: number | null | undefined) => c == null ? "" : (c / 100).toFixed(2).replace(".", ",");
@@ -72,7 +72,7 @@ export function SteuerDialog({ titel, start, vorschlag, personen, onSpeichern, o
 export function SteuerKnopf({ dokument, personen, onSpeichern }: { dokument: LocalDocument; personen: SteuerPerson[]; onSpeichern: (m: SteuerMerkmal | null) => Promise<void> }) {
   const [auf, setAuf] = useState(false);
   const d = steuerDokument(dokument); const ja = d.steuer?.stand === "ja";
-  const v = auf && !d.steuer ? steuerVorschlag({ titel: d.titel, name: d.name, text: d.text, datum: d.datum, hinzugefuegt: d.hinzugefuegt }, situationHolen()) : null;
+  const v = auf && !d.steuer ? steuerVorschlag({ titel: d.titel, name: d.name, text: d.text, datum: d.datum, hinzugefuegt: d.hinzugefuegt, betraege: d.betraege }, situationHolen()) : null;
   return <><button type="button" className={`icon-button steuer-knopf${ja ? " an" : ""}`} onClick={() => setAuf(true)} title={ja ? `Für die Steuer ${d.steuer!.jahr}: ${kategorieVon(d.steuer!.kategorie)?.wort}` : "Für die Steuer"} aria-label={`„${d.titel}“ für die Steuer`} data-bibliothek-steuer={d.id}><Receipt size={16} aria-hidden="true"/></button>
     {auf && <SteuerDialog titel={d.titel} start={d.steuer} vorschlag={v} personen={personen} onSpeichern={onSpeichern} onZu={() => setAuf(false)}/>}</>;
 }

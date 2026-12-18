@@ -1,5 +1,6 @@
 import { bedeutungAnbinden } from "./bedeutung-aufbau";
 import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
+import { betragText, hauptBetrag } from "../lib/betraege";
 import { titelReparieren } from "../lib/titel-reparatur";
 import { neuesteGewinnt } from "../lib/neueste-gewinnt";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht } from "./genau-hintergrund";
@@ -647,7 +648,7 @@ function cockpitDocuments(documents: UploadedDocument[], localDocuments: LocalDo
   return [
     // Titel aus dem Prüfdialog statt Dateiname (2.28.39); geschützte Gesundheitsunterlagen behalten den Dateinamen und ihren Schutz.
     // „Aus der Akte nehmen“ (2.28.39): aussortierte Dokumente stehen nur noch unter „Aussortiert (n)“ in der Bibliothek.
-    ...localDocuments.filter((item) => !item.aussortiert).map((item) => ({ id: item.id, originalName: dokumentTitel(item), dateiname: item.titel ? item.originalName : null, textAuszug: item.textAuszug || null, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.addedAt, updatedAt: item.updatedAt, mimeType: item.mimeType, notes: item.notes, storageType: item.storageType, storedPath: item.storedPath, relativePath: item.relativePath, oneDrivePath: item.oneDrivePath })),
+    ...localDocuments.filter((item) => !item.aussortiert).map((item) => ({ id: item.id, originalName: dokumentTitel(item), dateiname: item.titel ? item.originalName : null, textAuszug: item.textAuszug || null, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.addedAt, updatedAt: item.updatedAt, mimeType: item.mimeType, notes: item.notes, storageType: item.storageType, storedPath: item.storedPath, relativePath: item.relativePath, oneDrivePath: item.oneDrivePath, ...(item.betraege?.length ? { betraege: item.betraege } : {}) })),
     ...documents.map((item) => ({ id: item.id, originalName: item.originalName, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.uploadedAt, updatedAt: null, mimeType: item.mimeType, previewUrl: item.mimeType.startsWith("image/") ? item.downloadUrl : null, notes: item.notes, storageType: "online-r2", downloadUrl: item.downloadUrl })),
   ];
 }
@@ -1424,7 +1425,7 @@ function HealthPortalContent() {
         // Stufe H auch beim Sammel-Ablegen (14.12.2026, Probe B5/E5): Original-Fotos eines Scans gehen mit, wie bei „Ablegen“ einzeln.
         // 2.28.125: erneute Übergabe aus dem Organizer – vorhandenes Dokument (gleiche Prüfsumme) aktualisieren statt Dublette/Fehler
         if (kiA?.quelle === "Datei-Organizer") {
-          const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes) });
+          const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: kiA.betraege });
           if (akt) {
             neu.push(akt.document); gespeichertAls.set(id, akt.document.id); aktualisiertIds.push(id);
             if (kiA.vorgangAnlegen && kiA.vorgang) { const fall = offenerVorgangNamens(familyRecords, kiA.vorgang); if (!fall || !familyRelations.some((r) => r.fromId === akt.document.id && r.toId === fall.id)) { const v = kiVorgaenge.get(kiA.vorgang) || { docs: [], quelle: kiA.quelle || QUELLE_GROSSE_KI }; v.docs.push(akt.document.id); kiVorgaenge.set(kiA.vorgang, v); } }
@@ -1433,7 +1434,7 @@ function HealthPortalContent() {
           }
         }
         const scan = (file as DocumentScanPdfFile).documentScan;
-        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
+        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
@@ -4841,7 +4842,8 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
 }
 
 /** Beschreibung der Karte ohne das, was schon oben steht (Bereich, Art). */
-const beschreibungOhneDoppel = (t: string) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim())).join(" · ");
+// 2.28.125: stehen Beträge mit Rolle in eigener Zeile, fallen „Betrag:“/„Beträge:“ aus der Beschreibung (nichts doppelt)
+const beschreibungOhneDoppel = (t: string, ohneBetrag = false) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim()) && !(ohneBetrag && /^(Betrag|Beträge):/.test(teil.trim()))).join(" · ");
 
 function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
@@ -4875,7 +4877,9 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
       <button className="library-document-title" onClick={onOpen}>{item.title}</button>
       {/* Klaus 10.12. („Handy: kein Leerraum, nichts doppelt“): Datum, Stand und Dateiname in EINER Zeile; Bereich/Art nicht noch einmal im Text */}
       <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button>{item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname title={item.source.dateiname}>{item.source.dateiname}</small>}</div>
-      {beschreibungOhneDoppel(item.description) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description)}</p>}
+      {/* 2.28.125: Beträge mit Rolle – Hauptbetrag vorn („Auszahlung 1.799,85 €“), weitere dahinter; eine Zeile, ganze Liste im Tooltip */}
+      {!!item.source.betraege?.length && <p className="library-betraege" data-dokument-betraege={item.id} title={item.source.betraege.map(betragText).join(" · ")}><strong data-dokument-hauptbetrag>{betragText(hauptBetrag(item.source.betraege)!)}</strong>{item.source.betraege.filter((b) => !b.haupt).map((b) => <span key={`${b.rolle}-${b.cent}`} data-dokument-nebenbetrag> · {betragText(b)}</span>)}</p>}
+      {beschreibungOhneDoppel(item.description, !!item.source.betraege?.length) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description, !!item.source.betraege?.length)}</p>}
       {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
       {/* Knopfmaß-Zusatz „Handy“ (Klaus 10.12.2026, Vorbild Bibliothekszeile): EINE Aktionszeile – am Handy Teilen/Drucken als Symbol,
@@ -4910,7 +4914,8 @@ function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, on
   // 2.28.124 (Klaus, geteilter Tablet-Bildschirm ≈ 1000 px: Titel auf 4–5 Zeichen gekürzt): Titel hat Vorrang. Die Bereichs-Spalte entfällt im
   // eigenen Bereich und bei schmaler Liste (Container-Abfrage, Bereich dann im Tooltip); die Symbolknöpfe klappen bei Tablet-Breite zu
   // „Auge + ⋯“ zusammen (`.library-zeile-knoepfe.schmal`, CSS „2.28.124 Bibliothekszeile“). Am Handy bleibt die zweizeilige Zeile.
-  const titelTipp = `${item.title} · ${item.area}`;
+  const haupt = hauptBetrag(item.source.betraege); // 2.28.125: Hauptbetrag mit Rolle im Tooltip der Zeile (die Karte hinter dem Auge zeigt alle)
+  const titelTipp = `${item.title} · ${item.area}${haupt ? ` · ${betragText(haupt)}` : ""}`;
   // Am Handy steht das Datum in Zeile 2 – im Titel entfällt es dort, wenn es gleich dem Zeilendatum ist (HS5 22:12)
   const zeilenDatum = item.date ? fmtDate(item.date) : "";
   const titelHandy = zeilenDatum && item.title.endsWith(` · ${zeilenDatum}`) ? item.title.slice(0, -(zeilenDatum.length + 3)) : item.title;

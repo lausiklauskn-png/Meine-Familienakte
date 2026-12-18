@@ -6,6 +6,7 @@ import { connectedFamilyIds } from "./family-relations.ts";
 
 export const FAMILY_COCKPIT_VERSION = 1 as const;
 
+import type { Betrag } from "./betraege";
 export type FamilyCockpitDocument = FamilyNewsDocument & {
   storageType?: string | null;
   storedPath?: string | null;
@@ -18,6 +19,8 @@ export type FamilyCockpitDocument = FamilyNewsDocument & {
   textAuszug?: string | null;
   /** Gespeicherter Textauszug (falls das Register ihn führt); wird mit durchsucht. */
   textauszug?: string | null;
+  /** 2.28.125: Beträge mit Rolle (Hauptbetrag vorn). */
+  betraege?: Betrag[] | null;
 };
 
 export type CockpitSection = "cockpit" | "documents" | "inbox" | "health" | "medical" | "benefits" | "work" | "assessment" | "correspondence" | "family" | "home" | "vehicles" | "purchases" | "reminders" | "memory" | "directory" | "versions";

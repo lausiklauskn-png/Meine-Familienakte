@@ -4,8 +4,10 @@
 // (Art, Absender, Betrag, Archivnummer …) – außer Feldern, die in der Akte von Hand geändert wurden (Protokoll „Titel geändert“, „Bereich
 // geändert“). Gegenprobe-Schalter `__organizerAktualisierenAlt` (alter Stand: Dublette → Fehler). Ohne Oberfläche, ohne Speicher.
 
-export type AktualisierungsStand = { titel?: string | null; category: string; documentDate: string | null; notes: string | null };
-export type AktualisierungsNeu = { titel?: string | null; category: string; documentDate: string | null; notes: string | null };
+import { betraegeGleich, betragText, type Betrag } from "./betraege.ts";
+
+export type AktualisierungsStand = { titel?: string | null; category: string; documentDate: string | null; notes: string | null; betraege?: Betrag[] | null };
+export type AktualisierungsNeu = { titel?: string | null; category: string; documentDate: string | null; notes: string | null; betraege?: Betrag[] | null };
 export type VonHand = { titel: boolean; bereich: boolean; datum: boolean };
 export const ORGANIZER_AKTUALISIERT = "aus dem Organizer aktualisiert";
 export const organizerAktualisierenAlt = () => !!(globalThis as { __organizerAktualisierenAlt?: boolean }).__organizerAktualisierenAlt;
@@ -23,6 +25,11 @@ export function organizerAktualisierung(alt: AktualisierungsStand, neu: Aktualis
   if (!vonHand.titel) setze("titel", "Titel", alt.titel ?? null, neu.titel ?? null);
   if (!vonHand.bereich) setze("category", "Bereich", alt.category, neu.category);
   if (!vonHand.datum) setze("documentDate", "Datum", alt.documentDate, neu.documentDate);
+  // 2.28.125 (2): Beträge mit Rolle – liefert der Organizer welche und unterscheiden sie sich, gelten seine
+  if (neu.betraege?.length && !betraegeGleich(alt.betraege, neu.betraege)) {
+    felder.betraege = neu.betraege; const liste = (b?: Betrag[] | null) => b?.length ? b.map(betragText).join("; ") : "–";
+    aenderungen.push(`Beträge: „${liste(alt.betraege)}“ → „${liste(neu.betraege)}“`);
+  }
   // Notiz: die Organizer-Teile werden ersetzt, eigene Teile (von Hand, Herkunft, Steuer …) bleiben stehen
   const teile = (s: string | null) => String(s || "").split(" · ").map((t) => t.trim()).filter(Boolean);
   const eigene = teile(alt.notes).filter((t) => !ORGANIZER_TEIL.test(t));
