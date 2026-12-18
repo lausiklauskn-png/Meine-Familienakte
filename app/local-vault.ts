@@ -1,4 +1,5 @@
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
+import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, type AktualisierungsNeu } from "../lib/organizer-aktualisieren.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
@@ -3236,6 +3237,31 @@ export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle
   }
   if (n) await writeIndex(handle, index);
   return n;
+}
+
+/** 2.28.125: erneute Übergabe aus dem Organizer – das vorhandene Dokument (gleiche Prüfsumme, sonst Name + Größe) wird aktualisiert statt
+ *  einer Dublette (lib/organizer-aktualisieren.ts). Von Hand geänderte Felder bleiben. Protokoll „aus dem Organizer aktualisiert“ alt → neu.
+ *  Rückgabe: null = kein vorhandenes Dokument (dann wird normal abgelegt). */
+export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu): Promise<{ document: LocalDocument; aenderungen: string[] } | null> {
+  if (organizerAktualisierenAlt()) return null;
+  if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+  const index = await readIndex(handle); const checksum = await fileChecksum(file);
+  const document = index.documents.find((d) => d.checksum === checksum && !d.aussortiert) || index.documents.find((d) => !d.aussortiert && d.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && d.sizeBytes === file.size);
+  if (!document) return null;
+  const protokoll = index.auditLog.filter((e) => e.recordId === document.id);
+  const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert") };
+  const { felder, aenderungen } = organizerAktualisierung({ titel: document.titel, category: document.category, documentDate: document.documentDate, notes: document.notes }, neu, vonHand);
+  if (aenderungen.length) {
+    const am = new Date().toISOString();
+    if (felder.titel !== undefined) document.titel = felder.titel;
+    if (felder.category !== undefined) document.category = felder.category;
+    if (felder.documentDate !== undefined) document.documentDate = felder.documentDate;
+    if (felder.notes !== undefined) document.notes = felder.notes;
+    document.updatedAt = am;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: ORGANIZER_AKTUALISIERT, recordId: document.id, details: aenderungen.join(" · ").slice(0, 900) });
+    await writeIndex(handle, index);
+  }
+  return { document, aenderungen };
 }
 
 /** 2.28.115 C2 „Mit KI besser benennen“: Titel ersetzen (nur nach Bestätigung je Unterlage); alter und neuer Titel stehen im Protokoll. */
