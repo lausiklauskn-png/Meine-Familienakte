@@ -398,7 +398,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   const kopfOeffnen = (seitenAlle: readonly StapelSeite[] | undefined, seiten: number[], nr: number) => { const b = angabeVon(seitenAlle, seiten); const vd = (vorschlagVon(seitenAlle, seiten)?.datum || "").slice(0, 10);
     setKopfForm({ key: handKey(seiten), nr, titel: b.titel || b.vorschlag, datum: (b.datum || "").slice(0, 10), vorschlag: b.vorschlag, vorschlagDatum: vd }); };
   const kopfSpeichern = () => {
-    if (!kopfForm) return; const titel = kopfForm.titel.trim(), datum = /^\d{4}-\d{2}-\d{2}$/.test(kopfForm.datum) ? kopfForm.datum : "";
+    if (!kopfForm) return; const titel = kopfForm.titel.trim();
     const vorher = hand[kopfForm.key];
     // 2.28.125 (DO über HS5): nur wirklich von Hand Gesetztes wird Vorgabe – nie das unverändert gespeicherte vorgeschlagene Datum (kern/benennen.ts)
     setHand((alt) => ({ ...alt, [kopfForm.key]: kopfVorgabe(kopfForm, vorher, !!(globalThis as { __kopfDatumAlt?: boolean }).__kopfDatumAlt) }));
