@@ -146,3 +146,27 @@
 .stapel-ki-kennungen ul { list-style: none; margin: 4px 0; padding: 0; max-height: 12em; overflow: auto; }
 .stapel-ki-kennungen li { display: flex; gap: 8px; min-width: 0; white-space: nowrap; }
 .stapel-ki-kennungen li span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* 2.28.127 Vorschau H: „Trennstellen von Claude prüfen“ (Knopf, Lauf, Ergebnis, Marke an der Linie) – Maße aus den Variablen der App */
+.stapel-pruefen .stapel-claude { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke, 6px); margin: 4px 0; }
+.stapel-pruefen .stapel-claude-info { font-size: .75rem; color: var(--muted, #5b6470); }
+.stapel-pruefen .stapel-claude-rot { border-color: var(--danger, #a3262a); color: var(--danger, #a3262a); }
+.stapel-pruefen .stapel-claude-grund { color: var(--danger, #a3262a); }
+.stapel-pruefen .stapel-claude-lauf { display: flex; align-items: center; gap: 8px; }
+.stapel-pruefen .stapel-claude-ergebnis { margin: 4px 0; padding: 6px 8px; border: 1px solid var(--line, #d7dde4); border-radius: 8px; font-size: .8125rem; }
+.stapel-pruefen .stapel-claude-summe { margin: 0 0 4px; }
+.stapel-pruefen .stapel-claude-chip { display: inline-flex; align-items: center; height: 1.375rem; padding: 0 6px; border-radius: 999px; font-size: .75rem; background: #eef0ff; color: #3b3f8f; }
+.stapel-pruefen .stapel-claude-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.stapel-pruefen .stapel-claude-liste li { display: flex; align-items: center; gap: var(--knopf-luecke, 6px); min-width: 0; }
+.stapel-pruefen .stapel-claude-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stapel-pruefen .stapel-claude-warum { color: var(--muted, #5b6470); }
+.stapel-pruefen .stapel-claude-zeile { margin: 4px 0 0; color: var(--muted, #5b6470); }
+.stapel-pruefen .stapel-claude-alle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke, 6px); margin-top: 4px; }
+.stapel-pruefen .stapel-claude-mark { font-size: .75rem; font-weight: 600; padding: 0 4px; border-radius: 4px; }
+.stapel-pruefen .stapel-claude-mark.stimmt { color: #1d6b38; }
+.stapel-pruefen .stapel-claude-mark.neu { color: #3b3f8f; background: #eef0ff; }
+.stapel-pruefen .stapel-claude-mark.weg { color: var(--danger, #a3262a); background: #fdf0ef; }
+@media (max-width: 600px) {
+  .stapel-pruefen .stapel-claude-liste li { flex-wrap: wrap; }
+  .stapel-pruefen .stapel-claude-text { flex-basis: 100%; white-space: normal; }
+}

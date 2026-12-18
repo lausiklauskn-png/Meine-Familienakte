@@ -152,6 +152,8 @@ export type StapelAnschluss = {
   einordnen?: StapelEinordnen;
   /** „Text mit KI prüfen“ im Schritt Trennen – in BEIDEN Modi (Paket 119, Klaus 14.12.: aus den unsicheren Wörtern lernen). Ohne: `einordnen.bearbeiten`. */
   ki?: StapelKi;
+  /** 2.28.127 (Vorschau H): „Trennstellen von Claude prüfen“ – eigener Anschluss (tor/direkt/gesundheit wie StapelKi); ohne: `ki` bzw. `einordnen.bearbeiten`. */
+  trennKi?: StapelKi;
   /** Text eines übergebenen Teils hat sich geändert (angenommene Berichtigungen) */
   textGeaendert?: (id: string, text: string) => Promise<void>;
 };

@@ -14,10 +14,11 @@ import { fertigeBriefe, kleingedrucktAnwenden, kleingedrucktFinden, lesbareAngab
 import { STAND_FASSUNG, type StapelStand } from "./kern/stand.ts";
 import { seitenZusammenfuegen, zfDazu, zfEntfernen, zfQuellen, zfVerschieben, type PdfLib, type ZfEintrag } from "./kern/index.ts";
 import { ZusammenContainer, type ZfZug } from "./zusammen-container";
-import { LaufZeile, kurzAus, laufKurz, laufText, phaseVon } from "./aktiv";
+import { Aktiv, LaufZeile, kurzAus, laufKurz, laufText, phaseVon } from "./aktiv";
 import { KI_STUECK, kiAlles, kiSortieren, kiTextPruefen, lernZaehlen, type KiBerichtigung, type KiOcrTeil, type KiSortVorschlag, type KiTeil, type LernEintrag } from "./ki-bearbeiten";
 import { lernpaarMerken } from "./kern/unsicher.ts";
 import { kopfVorgabe } from "./kern/benennen.ts";
+import { trennAntwortLesen, trennAuftrag, trennStellen, trennUnsicher, trennZusammenfassung, vorschlagAnwenden, vorschlagGilt, type TrennVorschlag } from "./kern/trennstellen.ts";
 import { KiKopierFenster, type KopierSchritt } from "./ki-kopieren";
 import { ziehenAnfangen, zielVor } from "./ziehen";
 import { karteEinordnen, type KiEinordnung } from "./ki-einordnen";
@@ -595,6 +596,49 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
   // „In einem Zug“ = Text prüfen + einordnen + benennen; ohne Schlüssel Kopier-Aufträge mit Zählung.
   const kiAbbruch = useRef<AbortController | null>(null);
   const kiLetzter = useRef<{ weg: "alles" | "sortieren" | "ocr"; nur?: string[] } | null>(null);
+  // ---------- 2.28.127 Vorschau H (HS5/Klaus 18.12.): „Trennstellen von Claude prüfen“ – nur auf Tipp, nur bei UNSICHEREN Stapeln,
+  // pseudonymisiert (dieselbe Maske, Direkt mit Claude der App mit ihrer Leck-Prüfung, ohne Schlüssel Kopier-Weg); Gesundheit ab Werk nicht;
+  // Claude ändert nie selbst: je Vorschlag Übernehmen/Verwerfen. Nie still: jeder Ausgang steht mit Grund da.
+  const trennKiAn = an.trennKi || kiAn;
+  const [claude, setClaude] = useState<{ key: string; liste: TrennVorschlag[]; zurueck: number[]; zahl: number } | null>(null);
+  const [claudeLauf, setClaudeLauf] = useState<{ n: number; seit: number } | null>(null);
+  const [claudeTakt, setClaudeTakt] = useState(0);
+  const [claudeFehler, setClaudeFehler] = useState<{ key: string; grund: string } | null>(null);
+  const [claudeGesund, setClaudeGesund] = useState("");
+  const claudeAbbruch = useRef<AbortController | null>(null);
+  useEffect(() => { if (!claudeLauf) return; const t = window.setInterval(() => setClaudeTakt((x) => x + 1), 1000); return () => window.clearInterval(t); }, [claudeLauf]);
+  // Gegenprobe der Oberflächenprobe: __trennClaudeAlt = Stand vor 2.28.127 (kein Knopf)
+  const claudeUnsicher = useMemo(() => analyse && !(globalThis as { __trennClaudeAlt?: boolean }).__trennClaudeAlt ? trennUnsicher(analyse, teile, unsichere) : { unsicher: false, gruende: [] as string[] }, [analyse, teile, unsichere]);
+  const claudeAlle = claude && claude.key === aktuell?.key ? claude.liste.filter((v) => vorschlagGilt(v, schnitte)) : [];
+  const claudeOffen = claudeAlle.filter((v) => v.urteil !== "stimmt");
+  const claudeMark = new Map(claudeAlle.map((v) => [v.vor - 1, v]));
+  const claudeFehlt = claudeFehler && claudeFehler.key === aktuell?.key ? claudeFehler.grund : "";
+  const claudeStart = async (mitGesund = false) => {
+    setHinweis(""); setClaudeGesund(""); setClaudeFehler(null);
+    if (!analyse || !aktuell) return;
+    const key = aktuell.key, fehlt = (grund: string) => setClaudeFehler({ key, grund });
+    if (!trennKiAn) { fehlt(ein?.bearbeitenFehlt || "„Trennstellen prüfen“ ist hier nicht eingerichtet."); return; }
+    const tor = trennKiAn.tor(); if (!tor) { fehlt(trennKiAn.torFehlt || "Ohne Pseudonymisierung geht nichts an eine KI – die Maske fehlt."); return; }
+    const teileJetzt = teile;
+    const text = teileJetzt.flat().map((x) => (analyse.seiten[x]?.zeilen || []).map((z) => z.text).join("\n")).join("\n");
+    if (!mitGesund && trennKiAn.gesundheit?.({ text })) { setClaudeGesund(key); return; }
+    const a = trennAuftrag(tor, analyse.seiten, teileJetzt, { extra: [...unsichere] });
+    if (a.alleZurueck) { fehlt(`Nicht gesendet: auf ${a.zurueck.length === 1 ? "der Seite" : "allen Seiten"} wäre nach dem Verdecken noch etwas lesbar geblieben.`); return; }
+    const zahl = trennStellen(teileJetzt).length;
+    const lesen = (antwort: string) => { const v = trennAntwortLesen(tor, antwort, a.map, teileJetzt, a.gesendet); if (!v) return false; setClaude({ key, liste: v, zurueck: a.zurueck, zahl }); return true; };
+    const ab = new AbortController(); claudeAbbruch.current = ab;
+    setClaudeLauf({ n: zahl, seit: Date.now() }); setClaudeTakt(0);
+    try {
+      const weg0 = await trennKiAn.direkt();
+      if ("grund" in weg0) { setKopierAuftrag({ titel: "Trennstellen prüfen", grund: `${weg0.grund} Darum über Kopieren.`, auftraege: [{ auftrag: a.auftrag, lesen: (x: string) => lesen(x) ? 1 : 0 }] }); return; }
+      const antwort = await weg0.fragen(a.auftrag, ab.signal);
+      if (!lesen(antwort)) fehlt("Die Antwort von Claude war nicht lesbar – nichts geändert. Noch einmal tippen.");
+    } catch (e) { fehlt(ab.signal.aborted ? "Angehalten – nichts geändert." : `Claude prüfen ging nicht: ${e instanceof Error && e.message ? e.message : "unbekannter Fehler"} – nichts geändert.`); }
+    finally { setClaudeLauf(null); claudeAbbruch.current = null; }
+  };
+  const claudeWeg = (v: TrennVorschlag) => setClaude((alt) => alt ? { ...alt, liste: alt.liste.filter((x) => x !== v) } : alt);
+  const claudeUebernehmen = (vs: TrennVorschlag[]) => { setSchnitte((alt) => vs.reduce((m, v) => vorschlagAnwenden(m, v, "hand" as const), alt)); setClaude((alt) => alt ? { ...alt, liste: alt.liste.filter((x) => !vs.includes(x)) } : alt); };
+  const seitenText = (l: number[]) => l.length === 1 ? `Seite ${l[0]}` : `Seite ${l.slice(0, -1).join(", ")} und ${l[l.length - 1]}`;
   /** `mitGesund`: „Diese n jetzt mitsenden“ – gilt nur für diesen Lauf (Prüfung Runde 2, M5) */
   const kiStart = async (weg: "alles" | "sortieren" | "ocr", nur?: string[], mitGesund = false) => {
     kiLetzter.current = { weg, nur };
@@ -826,6 +870,32 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
             <button type="button" className="button secondary klein" disabled={!!arbeit} onClick={() => void trennKiStart(false)} title="Pseudonymisiert an die KI – Vorschläge kommen als markierte Wörter zurück, nichts ohne deine Bestätigung; Übernommenes lernt die Texterkennung" data-stapel-trenn-ki-start>✦ Text mit KI prüfen ({g})</button>
           </div>; })()}
         {trennGesperrt > 0 && schritt === 1 && <p className="stapel-unterzeile" data-stapel-trenn-gesundheit={trennGesperrt}>{trennGesperrt} {trennGesperrt === 1 ? "Gesundheitsunterlage" : "Gesundheitsunterlagen"} nicht gesendet · <button type="button" className="text-link" onClick={() => { const n = trennGesperrt; if (!window.confirm(`${n === 1 ? "Diese Gesundheitsunterlage" : `Diese ${n} Gesundheitsunterlagen`} jetzt mitsenden?\n\nSie gehen pseudonymisiert an die KI – nur bei diesem Lauf. Dauerhaft ändern lässt es sich in der App.`)) return; void trennKiStart(true); }} data-stapel-trenn-gesundheit-frei>{`Diese ${trennGesperrt} jetzt mitsenden`}</button></p>}
+        {/* 2.28.127 Vorschau H: „Trennstellen von Claude prüfen“ – nur bei unsicherem Stapel, nur auf Tipp; Ergebnis als Vorschläge */}
+        {analyse && schritt === 1 && claudeUnsicher.unsicher && trennStellen(teile).length > 0 && (trennKiAn || ein?.bearbeitenFehlt) && !claudeLauf && <div className="stapel-claude" data-stapel-claude={claudeUnsicher.gruende.join(", ")}>
+          <button type="button" className={`button secondary klein${claudeFehlt ? " stapel-claude-rot" : ""}`} disabled={!!arbeit} onClick={() => void claudeStart(false)}
+            title={`Pseudonymisiert an Claude – es kommen nur Vorschläge zurück, nichts ändert sich ohne „Übernehmen“. Unsicher: ${claudeUnsicher.gruende.join(", ")}`} data-stapel-claude-start>{claudeFehlt ? "Claude prüfen?" : <>✦ <span className="stapel-lang">Trennstellen von Claude prüfen</span><span className="stapel-kurz">Trennstellen prüfen</span> ({trennStellen(teile).length})</>}</button>
+          <span className="stapel-claude-info">{n} Seiten · pseudonymisiert</span>
+        </div>}
+        {claudeFehlt && schritt === 1 && <p className="stapel-unterzeile stapel-claude-grund" role="status" data-stapel-claude-fehler>{claudeFehlt}</p>}
+        {claudeGesund && claudeGesund === aktuell?.key && schritt === 1 && <p className="stapel-unterzeile" data-stapel-claude-gesundheit>Gesundheitsunterlage – nicht an Claude gesendet · <button type="button" className="text-link" onClick={() => { if (!window.confirm("Diesen Stapel jetzt mitsenden?\n\nEr geht pseudonymisiert an Claude – nur bei diesem Lauf. Dauerhaft ändern lässt es sich in der App.")) return; void claudeStart(true); }} data-stapel-claude-gesundheit-frei>Diesen Stapel jetzt mitsenden</button></p>}
+        {claudeLauf && schritt === 1 && <div className="stapel-ki-lauf stapel-claude-lauf" role="status" data-stapel-claude-lauf><Aktiv bewegt={claudeLauf.seit + claudeTakt}/>
+          <span>Claude prüft {claudeLauf.n} {claudeLauf.n === 1 ? "Trennstelle" : "Trennstellen"} … seit {Math.floor(claudeTakt / 60)}:{String(claudeTakt % 60).padStart(2, "0")}</span>
+          <button type="button" className="text-link" onClick={() => claudeAbbruch.current?.abort()} data-stapel-claude-anhalten>Anhalten</button></div>}
+        {claudeAlle.length > 0 && schritt === 1 && (() => { const stimmt = claudeAlle.filter((v) => v.urteil === "stimmt").map((v) => v.vor - 1);
+          const danach = teileAusSchnitten(n, claudeOffen.reduce((m, v) => vorschlagAnwenden(m, v, "hand" as const), new Map(schnitte)).keys(), weg);
+          return <div className="stapel-claude-ergebnis" data-stapel-claude-ergebnis>
+            <p className="stapel-claude-summe"><b data-stapel-claude-summe>{trennZusammenfassung(claudeAlle)}</b> <span className="stapel-claude-chip">von KI</span></p>
+            {claudeOffen.length > 0 && <ul className="stapel-claude-liste">{claudeOffen.map((v) => <li key={`${v.vor}${v.urteil}`} data-stapel-claude-vorschlag={`${v.vor}-${v.urteil}`}>
+              <span className="stapel-claude-text"><b>{v.urteil === "weg" ? `Trennlinie nach Seite ${v.vor - 1} entfernen` : `Neue Trennlinie nach Seite ${v.vor - 1}`}</b>{v.grund && <span className="stapel-claude-warum" title={v.grund}> · {v.grund}</span>}</span>
+              <button type="button" className="button secondary klein" onClick={() => claudeUebernehmen([v])} data-stapel-claude-uebernehmen={`${v.vor}-${v.urteil}`}>Übernehmen</button>
+              <button type="button" className="button secondary klein" onClick={() => claudeWeg(v)} data-stapel-claude-verwerfen={`${v.vor}-${v.urteil}`}>Verwerfen</button></li>)}</ul>}
+            {stimmt.length > 0 && <p className="stapel-claude-zeile" data-stapel-claude-stimmt={stimmt.join(",")}>{stimmt.length === 1 ? "Trennlinie" : "Trennlinien"} nach {seitenText(stimmt)} {stimmt.length === 1 ? "stimmt" : "stimmen"}</p>}
+            {claude && claude.zurueck.length > 0 && <p className="stapel-claude-zeile" data-stapel-claude-zurueck={claude.zurueck.join(",")}>{seitenText(claude.zurueck)} {claude.zurueck.length === 1 ? "blieb" : "blieben"} hier – nach dem Verdecken wäre noch etwas lesbar gewesen</p>}
+            {claudeOffen.length > 1 && <div className="stapel-claude-alle"><button type="button" className="button secondary klein" onClick={() => claudeUebernehmen(claudeOffen)} data-stapel-claude-alle>Alle Vorschläge übernehmen ({claudeOffen.length})</button>
+              <button type="button" className="text-link" onClick={() => setClaude((alt) => alt ? { ...alt, liste: alt.liste.filter((x) => x.urteil === "stimmt") } : alt)} data-stapel-claude-alle-weg>Alle verwerfen</button></div>}
+            {claudeOffen.length > 0 && <p className="stapel-claude-zeile" data-stapel-claude-danach={danach.length}>Danach {danach.length} {danach.length === 1 ? "Brief" : "Briefe"}: {danach.map((t) => t.length > 1 ? `${t[0] + 1}–${t[t.length - 1] + 1}` : `${t[0] + 1}`).join(" · ")}</p>}
+            {claudeOffen.length === 0 && <button type="button" className="text-link" onClick={() => setClaude(null)} data-stapel-claude-schliessen>Ausblenden</button>}
+          </div>; })()}
         {kiLauf && schritt === 1 && <div className="stapel-ki-lauf" role="progressbar" aria-valuenow={kiLauf.i} aria-valuemin={0} aria-valuemax={kiLauf.n} aria-label="KI" data-stapel-ki-lauf={`${kiLauf.i}/${kiLauf.n}`}><span>KI: Teil {kiLauf.i} von {kiLauf.n}</span><progress value={kiLauf.i} max={kiLauf.n}/><button type="button" className="text-link" onClick={() => kiAbbruch.current?.abort()} data-stapel-ki-anhalten>Anhalten</button></div>}
         {analyse && <div className="zf-flaeche" data-zf-offen={zfOffen ? "" : undefined}><PdfLeser seiten={leserSeitenKi} zeichne={zeichne} onWort={onWort} onAlleRichtig={onAlleRichtig} onAlleKi={trennKiAlle} drehung={drehung} onDrehen={(i, g) => setDrehung((alt) => ({ ...alt, [i]: g }))} onSeite={beiSeite} steuerung={leser}
           sprungmarken={teile.map((t, j) => ({ text: `Brief ${j + 1}${briefKopf(j) ? ` · ${briefKopf(j)}` : ""}`, seite: t[0] }))}
@@ -848,6 +918,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
                 <Scissors size={14} aria-hidden="true"/>{art ? (kopf || <span className="stapel-briefkopf">Schnitt</span>) : <span className="stapel-spalt-text">hier trennen</span>}</button>
               {art === "vorschlag" && <InfoPopover label="Warum hier getrennt?" text={`Vorgeschlagen, weil: ${(analyse.vorschlag.gruende.get(i) || ["Briefanfang erkannt"]).join(", ")}. Tippen auf die Linie entfernt den Schnitt.`}/>}
               {art === "sicher" && <span className="stapel-spalt-art">Trennblatt</span>}
+              {claudeMark.get(i) && (() => { const v = claudeMark.get(i)!; return <span className={`stapel-claude-mark ${v.urteil}`} title={v.grund || undefined} data-claude-mark={v.urteil}>{v.urteil === "stimmt" ? "✓" : v.urteil === "neu" ? "+" : "✕"} Claude</span>; })()}
               {!art && kopf}
               {aendern}
             </div>;
