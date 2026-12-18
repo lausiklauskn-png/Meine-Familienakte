@@ -1,8 +1,8 @@
 /**
  * 2.28.121 B Punkt 9 (Klaus 15.12.2026): der Betrag einer Rechnung ist der Gesamtbetrag (brutto, „zu zahlen“), nie Netto, MwSt oder ein
  * Einzelposten. Der Sortier-Kern (Pin aus dem Datei-Organizer, `erkenneBetrag`) nahm das erste „…betrag“ – auch „Nettobetrag 5,04 €“ –
- * und lieferte 5,04 / 106,72 / 1,00 statt 6,00 / 127,00 / 85,00. Diese Fassung der Akte geht vor; die Kern-Fassung bleibt unverändert
- * (Fix gehört in den Organizer, gemeldet). Ohne Importe.
+ * und lieferte 5,04 / 106,72 / 1,00 statt 6,00 / 127,00 / 85,00. Diese Fassung der Akte geht vor. Seit Datei-Organizer d8fada2 (2.28.124)
+ * ist der Kern bei Rechnungen selbst korrigiert (Probe run-ki-namen-tests). Ohne Importe.
  */
 export type Brutto = { wert: string; cent: number; grund: string; sicher: boolean };
 

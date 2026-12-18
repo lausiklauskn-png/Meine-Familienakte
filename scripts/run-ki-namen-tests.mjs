@@ -38,10 +38,12 @@ test("Titel aus dem Organizer: nie „Brief n von m“ → „Art · Absender ·
 const R1 = "Bäckerei Probe\nBrötchen 6 x 1,00 €\nNettobetrag 5,04 €\nMwSt 7 % 0,96 €\nGesamtbetrag 6,00 €";
 const R2 = "Werkstatt Musterhausen\nRechnung Nr. 4711\nArbeitslohn 80,00 €\nMaterial 26,72 €\nNettobetrag 106,72 €\nzzgl. 19 % MwSt 20,28 €\nZu zahlen: 127,00 €";
 const R3 = "Beispiel-Versand\nPos. 1 Kabel 1,00 €\nPos. 2 Lampe 84,00 €\nSumme 85,00 €\nenthaltene USt 13,57 €";
-test("Betrag = Gesamt/zu zahlen, nie Netto/MwSt/Einzelposten (Gegenprobe: alter Kern-Weg nimmt Netto bzw. Einzelposten)", () => {
+test("Betrag = Gesamt/zu zahlen, nie Netto/MwSt/Einzelposten (Kern d8fada2 stimmt jetzt überein)", () => {
   assert.deepEqual([R1, R2, R3].map((t) => betragBrutto(t)?.wert), ["6,00 €", "127,00 €", "85,00 €"]);
-  const alt = [R1, R2].map((t) => erkenneBetrag(t)?.wert);
-  assert.deepEqual(alt, ["5,04 €", "106,72 €"]); // Gegenprobe: so lieferte es der Kern
+  // 2.28.124: der Kern (Datei-Organizer d8fada2, DO #183) ist inzwischen selbst korrigiert – früher lieferte er „5,04 €“/„106,72 €“ (Netto).
+  // Die Probe hält jetzt fest, dass Kern und Akte übereinstimmen (fällt der Kern zurück, wird es hier rot).
+  const kern = [R1, R2].map((t) => erkenneBetrag(t)?.wert);
+  assert.deepEqual(kern, ["6,00 €", "127,00 €"]);
   assert.equal(betragBrutto("Brief ohne Geld"), null);
   assert.equal(betragBrutto("Nettobetrag 5,04 €\nMwSt 0,96 €"), null); // nur Netto/Steuer → kein Betrag statt eines falschen
 });

@@ -46,6 +46,14 @@ export type Felder = {
 export type FeldName = "schriftstueck" | "kategorie" | "absender" | "betrifft" | "datum" | "frist";
 
 export type Datei = {
+  /** 0.4.44 (FA 2.28.122): Vorgang, zu dem der Brief gehört (aus dem KI-Plan), ≤ 120 Zeichen – geht als Index-Feld `vorgang` an die Akte,
+   *  die einen offenen Vorgang gleichen Namens nutzt oder EINEN anlegt. Der Kern sortiert nicht danach. */
+  vorgang?: string;
+  /** 2.28.121 (Klaus 15.12.): Haken „bestätigt“ in der Liste – alle Felder gelten als von dir bestätigt (true), ausdrücklich nicht (false),
+   *  sonst entscheiden die Felder. Nur Oberfläche und Index, der Kern sortiert nicht danach. */
+  haken?: boolean;
+  /** 0.4.44 (HS3/Klaus 16.12.): Stand der sieben Felder, als der Haken gesetzt wurde – ändert sich danach ein Feld (Siebe, KI, Stift), verfällt der Haken. */
+  hakenFp?: string;
   /** Pfad im Ordner, z. B. „Eingang/scan_0412.pdf“. Eindeutig. */
   pfad: string;
   name: string;
@@ -71,6 +79,8 @@ export type Datei = {
   /** Ganzer Text – erst Sieb 5. */
   volltext?: string;
   textQuelle?: "pdf" | "email" | "text" | "office" | "ocr" | "keiner";
+  /** Warum kein Text gelesen wurde (HS4/Klaus 17.12.: „zu groß“, „Scan ohne Textebene“) – an Zeile und Steckbrief mit „Jetzt lesen“. */
+  textGrund?: string;
   /** Bis zu welchem Sieb die Datei gesiebt ist (0 = nur im Eingang). */
   stufe: number;
   felder: Felder;
@@ -78,6 +88,8 @@ export type Datei = {
   archivnummer?: string;
   /** Gelesene Gehaltsabrechnung (Zeitraum, Brutto, Netto, Abzüge, Steuer-ID …), nur bei Gehaltsabrechnungen. */
   gehalt?: import("./gehalt.ts").Gehalt;
+  /** 0.4.45 (HS4/Klaus 17.12.): Kfz-Kennzeichen aus dem Text – Bezug „Fahrzeug“, nicht die Person. */
+  fahrzeug?: string;
   /** Felder, die der Nutzer bestätigt oder korrigiert hat. */
   bestaetigt?: Partial<Record<FeldName, true>>;
 };

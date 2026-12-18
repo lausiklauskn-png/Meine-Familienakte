@@ -43,7 +43,7 @@ const MONATE = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "a
 export function datumeImText(t: string): Array<{ iso: string; pos: number }> {
   const aus: Array<{ iso: string; pos: number }> = [];
   for (const m of t.matchAll(/\b(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})\b/g)) {
-    const j = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    const j = m[3].length === 2 ? jahrVoll(Number(m[3])) : Number(m[3]);
     const iso = isoDatum(j, Number(m[2]), Number(m[1]));
     if (iso) aus.push({ iso, pos: m.index ?? 0 });
   }
@@ -61,16 +61,30 @@ export function isoDatum(j: number, m: number, t: number): string | null {
   return d.toISOString().slice(0, 10);
 }
 
-export function erkenneDatum(kopf: string): Wert | undefined {
+/** 2.28.124 (Klaus' Versicherungsnachweis, Formular; wie Paket `benennen.ts` @ FA 702c08d): Datum in Kästchen „24 | 02 | 97“ gilt immer als Datum,
+ *  nur mit Leerzeichen getrennt („24 02 97“, Texterkennung ohne Striche) nur in der Zeile eines Datumsworts oder direkt darunter. */
+const DATUM_WORT = /\b(?:datum(?:\s+der\s+ausstellung)?|ausgestellt(?:\s+am)?|ausstellungsdatum|bescheiddatum|rechnungsdatum|druckdatum)\b/i;
+export function kaestchenDatum(text: string): string {
+  const z = text.split("\n");
+  return z.map((l, i) => {
+    let x = l.replace(/(?<![\d|])(\d{1,2})\s*\|\s*(\d{1,2})\s*\|\s*(\d{4}|\d{2})(?![\d|])/g, "$1.$2.$3");
+    if (DATUM_WORT.test(x) || (i > 0 && DATUM_WORT.test(z[i - 1]))) x = x.replace(/(?<![\d.])(\d{2})\s+(\d{2})\s+(\d{4}|\d{2})(?![\d.])/g, "$1.$2.$3");
+    return x;
+  }).join("\n");
+}
+export function erkenneDatum(kopf0: string): Wert | undefined {
+  const kopf = kaestchenDatum(kopf0);
   // „Datum: 12.03.2026“ oder „Sellenbrück, (den) 12.03.2026“ – „den“/„vom“ allein (Termin „am Mittwoch, den …“, „Vertrag vom …“) zählen nicht
-  const m = kopf.match(/(?:datum|briefdatum)\s*:?\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})/i) || kopf.match(/(?:^|\n)[^\n]{0,60}?[A-ZÄÖÜ][a-zäöüß-]+(?:\s[a-zäöüßA-ZÄÖÜ.-]+)?,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})\s*(?:\n|$)/) || kopf.match(/[A-ZÄÖÜ][a-zäöüß-]+,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/);
+  const m = kopf.match(/(?:datum(?:\s+der\s+ausstellung)?|briefdatum)\s*:?\s*(\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})/i) || kopf.match(/(?:^|\n)[^\n]{0,60}?[A-ZÄÖÜ][a-zäöüß-]+(?:\s[a-zäöüßA-ZÄÖÜ.-]+)?,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})\s*(?:\n|$)/) || kopf.match(/[A-ZÄÖÜ][a-zäöüß-]+,\s*(?:den\s*)?(\d{1,2}\.\s?\d{1,2}\.\s?\d{4})/);
   if (m) { const d = datumeImText(m[1])[0]; if (d) return w(d.iso, true, `Briefdatum „${m[0].trim()}“`); }
   // eine Zeile, die nur ein Datum trägt (rechtsbündig im Briefkopf)
   const zeile = kopf.slice(0, 1200).match(/(?:^|\n)[ \t]*(\d{1,2}\.\s?\d{1,2}\.\s?\d{4}|\d{1,2}\.\s?(?:januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember)\s\d{4})[ \t]*(?:\n|$)/i);
   if (zeile) { const d = datumeImText(zeile[1])[0]; if (d) return w(d.iso, true, `Datumszeile „${zeile[1]}“`); }
   const kurz = kopf.slice(0, 900);
-  const alle = datumeImText(kurz).filter((d) => !/(?:\bvom|\bv\.|\bbis|\bam|\bden|\bdem|\bab|\bzum|\bseit|\bper|\bgeb\.|geboren|\bum|anreise|abreise|beginn|termin|\bwann)\s*(?:\(?\w{2,10}\.?,?\s+)?$/i.test(kurz.slice(Math.max(0, d.pos - 25), d.pos)));
-  const erstes = alle[0] || datumeImText(kurz)[0];
+  const alle = datumeImText(kurz).filter((d) => !/(?:\bvom|\bv\.|\bbis|\bam|\bden|\bdem|\bab|\bzum|\bseit|\bper|\bgeb\.|geboren|geburtsdatum|eintritt|austritt|eintrittsdatum|austrittsdatum|\bum|anreise|abreise|beginn|termin|\bwann)\s*(?:\(?\w{2,10}\.?,?\s+)?$/i.test(kurz.slice(Math.max(0, d.pos - 25), d.pos)));
+  // 2.28.124 (Klaus' Abrechnung: „Eintritt 19.08.2002“ als Briefdatum): Eintritt/Austritt/Geburt auch im Rückfall nie
+  const hart = (d: { pos: number }) => /(?:eintritt|austritt|geburt|\bgeb\.|geboren)\w*\s*(?:am|datum)?\s*:?\s*$/i.test(kurz.slice(Math.max(0, d.pos - 25), d.pos));
+  const erstes = alle[0] || datumeImText(kurz).filter((d) => !hart(d))[0];
   return erstes ? w(erstes.iso, false, "erstes Datum im Kopf") : undefined;
 }
 
@@ -78,8 +92,10 @@ export function erkenneDatum(kopf: string): Wert | undefined {
 const NUMMER_REGELN: Array<{ art: string; muster: RegExp }> = [
   { art: "Kundennummer", muster: /(?:kunden(?:-?nr\.?|nummer)|kd\.?-?nr\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{2,20}[A-Z0-9])/i },
   { art: "Rechnungsnummer", muster: /(?:rechnungs(?:-?nr\.?|nummer)|rg\.?-?nr\.?|beleg(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,24})/i },
-  { art: "Vertragsnummer", muster: /(?:vertrags(?:-?nr\.?|nummer)|versicherungs(?:-?nr\.?|nummer|schein-?nr\.?)|police(?:n-?nr\.?|nummer)?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{2,20}[A-Z0-9])/i },
-  { art: "Aktenzeichen", muster: /(?:aktenzeichen|\baz\.?|geschäftszeichen|zeichen)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ .]{2,24}[A-Z0-9])/i },
+  // 2.28.124 (Klaus' Abrechnung: „Vertragsnummer: Pers“ aus „Pers.-Nr.“): eine Nummer braucht mindestens eine Ziffer
+  { art: "Vertragsnummer", muster: /(?:vertrags(?:-?nr\.?|nummer)|versicherungs(?:-?nr\.?|nummer|schein-?nr\.?)|police(?:n-?nr\.?|nummer)?)\s*[:.]?\s*((?=[A-Z0-9\-/ ]{0,20}\d)[A-Z0-9][A-Z0-9\-/ ]{2,20}[A-Z0-9])/i },
+  // HS4/Klaus 17.12.: nur mit Feldwort und Wortgrenze – „Kennzeichen: HH-C 1932“ ist kein Aktenzeichen (vorher traf „…zeichen“ mitten im Wort)
+  { art: "Aktenzeichen", muster: /(?<![\p{L}])(?:aktenzeichen|az\.?|gz\.?|geschäftszeichen|kassenzeichen|buchungszeichen|(?:ihr|unser|mein)\s+zeichen|^[ \t]*zeichen(?=[ \t]*:))(?![\p{L}])\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ .]{2,24}[A-Z0-9])/imu },
   { art: "Steuernummer", muster: /(?:steuer(?:-?nr\.?|nummer))\s*[:.]?\s*(\d{2,3}\/\d{3}\/\d{4,5})/i },
   { art: "Mitgliedsnummer", muster: /(?:mitglieds(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,20})/i },
   { art: "Auftragsnummer", muster: /(?:auftrags(?:-?nr\.?|nummer)|bestell(?:-?nr\.?|nummer)|order(?:-?nr\.?| number))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,24})/i },
@@ -96,16 +112,22 @@ export function erkenneNummern(t: string): Nummer[] {
   const iban = t.match(/\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?)\b/);
   if (iban) { const roh = iban[1].replace(/\s/g, ""); neu("IBAN", `${roh.slice(0, 4)} … ${roh.slice(-4)}`); }
   for (const k of kennzeichenImText(t)) neu("Kennzeichen", k);
-  return aus;
+  // ein Wert, der schon Kennzeichen ist, ist kein Aktenzeichen
+  const kz = new Set(aus.filter((n) => n.art === "Kennzeichen").map((n) => n.wert.replace(/[\s-]/g, "").toUpperCase()));
+  return aus.filter((n) => n.art !== "Aktenzeichen" || !kz.has(n.wert.replace(/[\s-]/g, "").toUpperCase()));
 }
 
-/** Deutsche Kennzeichen „HH-AB 1234“, „BSP-FA 12“ (mit Bindestrich oder Leerzeichen, optional E/H). */
-export function kennzeichenImText(t: string): string[] {
+/** Deutsche Kennzeichen „HH-AB 1234“, „BSP-FA 12“ (mit Bindestrich oder Leerzeichen, optional E/H).
+ *  `streng` (Prüf-Sitzung 17.12., Punkt 11): nur mit Feldwort in der Nähe (Kennzeichen, amtl., Kfz, Fahrzeug) – „DIN-A4“, „KV-AN 281“ sind keine. */
+export function kennzeichenImText(t: string, o: { streng?: boolean } = {}): string[] {
   const aus = new Set<string>();
   for (const m of t.matchAll(/\b([A-ZÄÖÜ]{1,3})[- ]([A-Z]{1,2})[ -]?(\d{1,4})([EH])?\b/g)) {
+    if (o.streng && /^[-/.]\d/.test(t.slice((m.index ?? 0) + m[0].length))) continue; // „BV-F-26-08812“ ist eine Fund-/Aktennummer
     // „Kennzeichen“ in der Nähe oder typisches Format; vermeidet „IBAN DE12“ u. ä.
-    const umfeld = klein(t.slice(Math.max(0, (m.index ?? 0) - 40), (m.index ?? 0)));
-    if (/kennzeichen|kfz|fahrzeug|amtl/.test(umfeld) || m[0].includes("-")) aus.add(`${m[1]}-${m[2]} ${m[3]}${m[4] || ""}`);
+    const i = m.index ?? 0, umfeld = klein(t.slice(Math.max(0, i - 80), i)), danach = klein(t.slice(i + m[0].length, i + m[0].length + 30));
+    // Feldwort (Kennzeichen, amtl., Kfz, Fahrzeug) oder ein Fahrzeug-Wort davor (Pkw, Auto, Wagen, Wohnmobil …)
+    const feldwort = /kennz|kfz|fahrzeug|amtl|\bpkw|\bautos?\b|wagen\b|wohnmobil|transporter|motorrad|anhänger/.test(umfeld) || /^\s*[(,:–-]?\s*(amtl|kennz|kfz)/.test(danach);
+    if (feldwort || (!o.streng && m[0].includes("-"))) aus.add(`${m[1]}-${m[2]} ${m[3]}${m[4] || ""}`);
   }
   return [...aus];
 }
@@ -336,11 +358,15 @@ export function erkenneBetrifft(text: string): Wert | undefined {
   const rolle = text.match(/(?:patient(?:in)?|schüler(?:in)?|kind|versicherte[r]?)\s*:\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
   if (rolle) return w(rolle[1], true, `„${rolle[0].trim()}“`);
   const feld = text.match(/^(herrn|frau)\s*\n?\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)+)/im);
-  if (feld) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${feld[2].split(" ").slice(-1)[0]}`, true, "Anschriftfeld");
+  // 0.4.45: der Name endet an der Zeile (vorher „Herr Feldmark\nAhornweg“ – die Straße der nächsten Zeile hing mit dran)
+  // Prüf-Sitzung 17.12. (Punkt 15): „Herrn Amtsrat⏎Tore Sandmoor“ – ein Titel allein auf der Zeile ist nicht der Name
+  if (feld) { const zeilen = feld[2].split("\n").map((x) => x.trim()).filter(Boolean);
+    const titel = /^((ober|regierungs|amts|justiz|studien|stadt|bau)?(rat|rätin)|dr\.?|prof\.?|rechtsanwalt|rechtsanwältin|notar|notarin|steuerberater|steuerberaterin|pfarrer|pfarrerin)$/i;
+    const zeile = titel.test(zeilen[0] || "") && zeilen[1] ? zeilen[1] : zeilen[0] || "";
+    return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${zeile.split(/\s+/).slice(-1)[0]}`, true, "Anschriftfeld"); }
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld „Familie …“");
-  const k = kennzeichenImText(text)[0];
-  if (k) return w(`Fahrzeug ${k}`, true, "Kennzeichen im Text");
+  // 0.4.45 (HS4/Klaus 17.12.): ein Kennzeichen ist der Bezug „Fahrzeug“ (Datei.fahrzeug, Sieb 5), nicht die Person
   if (/sehr geehrte damen und herren|liebe eltern|liebe kundin|lieber kunde/i.test(text)) return w("allgemein", false, "allgemeine Anrede");
   return undefined;
 }
@@ -353,7 +379,7 @@ const MONAT_KURZ: Record<string, number> = { jan: 1, feb: 2, "mär": 3, mrz: 3, 
 function datumsStellen(t: string, bezug?: string): Array<{ iso: string; pos: number; ende: number; ohneJahr: boolean }> {
   const aus: Array<{ iso: string; pos: number; ende: number; ohneJahr: boolean }> = [];
   const mitJahr = (tag: number, monat: number, jahr: string | undefined): { iso: string | null; ohneJahr: boolean } => {
-    if (jahr) return { iso: isoDatum(jahr.length === 2 ? 2000 + Number(jahr) : Number(jahr), monat, tag), ohneJahr: false };
+    if (jahr) return { iso: isoDatum(jahr.length === 2 ? jahrVoll(Number(jahr)) : Number(jahr), monat, tag), ohneJahr: false };
     if (!bezug) return { iso: null, ohneJahr: true };
     const j = Number(bezug.slice(0, 4)); const dies = isoDatum(j, monat, tag);
     // bis zu drei Wochen vor dem Briefdatum gilt noch dasselbe Jahr (Brief nennt einen gerade vergangenen Tag), sonst das nächste
@@ -438,18 +464,74 @@ export function erkenneFrist(text: string, dokumentDatum?: string, datumSicher =
   return undefined;
 }
 
+// 2.28.121 B (Klaus 15.12.2026): der Betrag einer Rechnung ist der Gesamtbetrag (brutto, „zu zahlen“), nie Netto, MwSt, Zwischensumme oder ein
+// Einzelposten. Vorher nahm der Kern das erste „…betrag“ – auch „Nettobetrag 5,04 €“ (5,04 / 106,72 / 1,00 statt 6,00 / 127,00 / 85,00).
+// Regel wie in der Familienakte (lib/betrag-brutto.ts dort, FA-PR #383): Kandidaten je Zeile mit dem Text davor, Rangfolge der Wörter, Netto & Co. raus.
+const B_BETRAG = /(\d{1,3}(?:[.\s]\d{3})*,\d{2})(?!\d)/;
+const bCent = (s: string) => Math.round(Number(s.replace(/[.\s]/g, "").replace(",", ".")) * 100);
+const B_NICHT = /(netto|mwst|ust\b|umsatzsteuer|mehrwertsteuer|steuer\b|steuerbetrag|zwischen\s?summe|rabatt|skonto|nachlass|einzelpreis|e-?preis|stückpreis|je stück|pro stück|anzahlung|bereits bezahlt|abschlag(?:s)?zahlung erhalten|gutschrift)/i;
+const B_RANG: RegExp[] = [
+  /(zu zahlen(?:der betrag)?|zahlbetrag|endbetrag|gesamtbetrag|rechnungsbetrag|bruttobetrag|gesamtsumme|brutto|offener betrag|noch zu zahlen)/i,
+  /(gesamt|summe|total|betrag)/i,
+];
+/** 2.28.124 (Klaus, feste Regel – Herkunft des Betrags, 124 Punkt 4a): bei Gehalts-/Lohnabrechnungen, Bezügemitteilungen und Brutto-Netto-Abrechnungen
+ *  zählt NUR die Auszahlung UNTER den Nettoabzügen („Summe Nettoabzüge … ⏎ Auszahlung/Auszahlungsbetrag/Überweisung …“, meist rechte Spalte). Eine
+ *  „Auszahlung“ weiter oben (Brutto-Spalte alter Formulare), Gesamtbrutto, Steuer-/SV-Brutto, Verpflegungsmehraufwand und Zwischensummen nie.
+ *  Probe: Auszahlung ≈ Netto − Nettoabzüge (stimmt es nicht, bleibt der Betrag unsicher). Kein Treffer → undefined (dann gilt die allgemeine Regel nicht). */
+const LOHN_ART = /\b(gehalts|lohn|entgelt|verdienst|bezüge|bezuege)\s*-?\s*(abrechnung|mitteilung|nachweis)|bezügemitteilung|brutto\s*[-/]?\s*netto\s*-?\s*(abrechnung|bezüge|bezuege)|abrechnung\s+der\s+brutto/i;
+const NETTO_ABZUG = /(summe\s+)?netto\s*-?\s*(be-?\s*\/\s*)?abz(ü|ue)ge|abz(ü|ue)ge\s+vom\s+netto|sonstige\s+abz(ü|ue)ge/i;
+/** „Summe Netto Be-/Abzüge“ bzw. „Summe Nettoabzüge“ – der eigentliche Anker; nur wenn es keine Summe gibt, die erste Netto-Abzüge-Zeile. */
+const NETTO_SUMME = /summe\s+netto\s*-?\s*(be-?\s*\/\s*)?abz(ü|ue)ge/i;
+const AUSZAHLUNG = /(?<![\p{L}])(auszahlung(sbetrag)?|auszuzahlen(der\s+betrag)?|überweisung(sbetrag)?|ueberweisung(sbetrag)?|zahlbetrag)(?![\p{L}])/iu;
+export function betragLohn(text: string): Wert | undefined {
+  if (!text || !LOHN_ART.test(text.slice(0, 2500))) return undefined;
+  const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const betraege = (z: string) => [...z.matchAll(new RegExp(B_BETRAG.source, "g"))].map((m) => m[1]);
+  const summeIdx = zeilen.findIndex((z) => NETTO_SUMME.test(z)), abzugIdx = summeIdx >= 0 ? summeIdx : zeilen.findIndex((z) => NETTO_ABZUG.test(z));
+  if (abzugIdx < 0) return undefined;
+  // Klaus' Abrechnung 2002: „Auszahlung 3.520,21 DM   Auszahlung 1.799,85 EUR“ – das Feld ganz rechts, bei DM und EUR das EUR-Feld; „Auszahlung **“ (Jahreswerte) nie
+  const felder = (z: string) => [...z.matchAll(new RegExp(String.raw`(?<![\p{L}])(?:auszahlung(?:sbetrag)?|auszuzahlen(?:der\s+betrag)?|überweisung(?:sbetrag)?|ueberweisung(?:sbetrag)?|zahlbetrag)(?![\p{L}])\s*(\*+)?[^\d*]{0,25}?(${B_BETRAG.source})\s*(eur|€|dm)?`, "giu"))]
+    .filter((m) => !m[1]).map((m) => ({ wert: m[2].replace(/\s/g, "."), waehrung: (m[4] || "").toLowerCase() }));
+  // die Auszahlung UNTER den Nettoabzügen: dieselbe Zeile hinter dem Abzug-Wort oder eine der nächsten Zeilen; rechte Spalte = letzter Betrag der Zeile
+  for (let i = abzugIdx; i < Math.min(zeilen.length, abzugIdx + 8); i++) {
+    const z = zeilen[i], m = AUSZAHLUNG.exec(z); if (!m) continue;
+    if (i === abzugIdx && (m.index || 0) < (NETTO_ABZUG.exec(z)?.index || 0)) continue;
+    let fs = felder(i === abzugIdx ? z.slice(m.index || 0) : z);
+    if (!fs.length && /\*\*/.test(z)) continue; // Jahreswerte
+    if (!fs.length) { const b = betraege(z.slice(m.index || 0)).length ? betraege(z.slice(m.index || 0)) : (zeilen[i + 1] && !AUSZAHLUNG.test(zeilen[i + 1]) ? betraege(zeilen[i + 1]) : []); fs = b.map((x) => ({ wert: x.replace(/\s/g, "."), waehrung: "" })); }
+    if (!fs.length) continue;
+    const eur = fs.filter((f) => f.waehrung === "eur" || f.waehrung === "€"), f = (eur.length ? eur : fs)[(eur.length ? eur : fs).length - 1];
+    const wert = f.wert, cent = bCent(wert), dm = f.waehrung === "dm";
+    // Logik-Probe: Netto-Verdienst ± Summe Netto Be-/Abzüge (Netto-Bezüge wie Verpflegungsmehraufwand werden addiert, Abzüge abgezogen)
+    const nettoZ = zeilen.slice(0, abzugIdx + 1).reverse().find((x) => /(?<![\p{L}])netto\s*-?\s*(bezug|bezüge|verdienst|betrag|entgelt|lohn|gehalt)?(?![\p{L}])/iu.test(x) && !NETTO_ABZUG.test(x) && betraege(x).length);
+    const nur = (x?: string) => (x ? bCent(betraege(x).slice(-1)[0]) : 0);
+    const netto = nur(nettoZ), abz = betraege(zeilen[abzugIdx]).length ? nur(zeilen[abzugIdx]) : 0;
+    const passt = !netto || !abz || Math.abs(netto - abz - cent) <= 100 || Math.abs(netto + abz - cent) <= 100;
+    return w(`${wert} ${dm ? "DM" : "€"}`, passt, passt ? `Auszahlung unter den Netto-Be-/Abzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto ± Abzügen – bitte prüfen`);
+  }
+  return undefined;
+}
 export function erkenneBetrag(text: string): Wert | undefined {
-  // „Zwischensumme“ ist nicht der Betrag (lange Bons vom Großeinkauf). Fehlerbehebung, gefunden und gemessen nur am eigenen Generator
-  // (Bon-Betrag 73 → 86 %), kein Nachweis an einem fremden Stapel (Training 14.11.2026, Prüfbericht Befund 3).
-  const t = text.replace(/\s+/g, " ").replace(/zwischen\s?summe[^0-9]{0,30}\d{1,3}(?:\.\d{3})*,\d{2}/gi, " ");
-  const genannt = t.match(/(?:gesamtbetrag|rechnungsbetrag|zu zahlen|betrag|summe|offener betrag)[^0-9]{0,30}(\d{1,3}(?:\.\d{3})*,\d{2})\s?(?:€|eur)/i)
-    || t.match(/(?:summe|gesamt|total|zu zahlen)\s*(?:eur|€)?\s*:?\s*(\d{1,3}(?:\.\d{3})*,\d{2})(?!\d)/i);
-  if (genannt) return w(`${genannt[1]} €`, true, `„${genannt[0].trim()}“`);
-  const alle = [...t.matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2})\s?(?:€|eur)\b/gi)].map((m) => m[1]);
-  if (!alle.length) return undefined;
-  const zahl = (s: string) => Number(s.replace(/\./g, "").replace(",", "."));
-  const groesster = alle.sort((a, b) => zahl(b) - zahl(a))[0];
-  return w(`${groesster} €`, false, "größter Betrag im Text");
+  if (!text) return undefined;
+  const lohn = betragLohn(text); if (lohn) return lohn;
+  const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const kand: Array<{ wert: string; cent: number; vor: string; rang: number; idx: number }> = [];
+  zeilen.forEach((z, idx) => {
+    for (const m of z.matchAll(new RegExp(B_BETRAG.source, "g"))) {
+      const vor = z.slice(Math.max(0, (m.index || 0) - 60), m.index || 0);
+      const nachEuro = /^\s?(€|eur)/i.test(z.slice((m.index || 0) + m[0].length)) || /(€|eur)\s*$/i.test(vor);
+      if (!nachEuro && !B_RANG.some((r) => r.test(vor))) continue;
+      const nicht = B_NICHT.test(vor) && !B_RANG[0].test(vor.replace(/.*(netto|mwst|ust|steuer)/i, ""));
+      const rang = nicht ? 99 : B_RANG.findIndex((r) => r.test(vor));
+      kand.push({ wert: m[1].replace(/\s/g, "."), cent: bCent(m[1]), vor, rang: rang < 0 ? 50 : rang, idx });
+    }
+  });
+  const gut = kand.filter((k) => k.rang < 99 && k.cent > 0);
+  if (!gut.length) return undefined;
+  // bester Rang; bei Gleichstand der letzte (die Summe steht unten), ohne Wort davor der größte
+  const best = Math.min(...gut.map((k) => k.rang));
+  const wahl = best === 50 ? gut.filter((k) => k.rang === 50).sort((a, b) => b.cent - a.cent)[0] : gut.filter((k) => k.rang === best).sort((a, b) => b.idx - a.idx)[0];
+  return w(`${wahl.wert} €`, best < 50, best === 50 ? "größter Betrag im Text (ohne Netto/MwSt)" : `„${wahl.vor.trim().slice(-30)} ${wahl.wert}“`);
 }
 
 /** Dringlichkeit aus der Frist, bezogen auf heute (ISO). */
@@ -459,3 +541,16 @@ export function dringlichkeit(frist: string | undefined, heute: string): "Frist 
   const tage = (Date.parse(`${frist}T12:00:00Z`) - Date.parse(`${heute}T12:00:00Z`)) / 864e5;
   return tage <= 7 ? "diese Woche" : "später";
 }
+
+/** 0.4.45 (HS4/Klaus 17.12.): Absender ohne Reste wie „TAN 22198786“ oder lange Ziffernfolgen („Betriebsstätte West TAN 22198786“ → „Betriebsstätte West“). */
+export function absenderSauber(s: string): string {
+  // Prüf-Sitzung 17.12. (Punkt 15): eine Überschrift ist kein Absender („Lohnsteuerkarte 1996“, „Lohnsteuerbescheinigung 2024“)
+  if (/^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(karte|bescheinigung)\b/i.test(s.trim())) return "unbekannt";
+  const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ")
+    .replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
+  return t.length >= 3 ? t : s;
+}
+
+/** 0.4.45 (HS4/Klaus 17.12.): zweistelliges Jahr – liegt „20JJ“ mehr als ein Jahr in der Zukunft, ist „19JJ“ gemeint („29.02.96“ → 1996, nicht 2096). */
+// Prüf-Sitzung 17.12. (Punkt 12): Fenster bis zum laufenden Jahr + 10 – „28“ ist 2028 (eine Frist), „96“ ist 1996
+export function jahrVoll(jj: number, jetzt = new Date().getFullYear()): number { return 2000 + jj > jetzt + 10 ? 1900 + jj : 2000 + jj; }

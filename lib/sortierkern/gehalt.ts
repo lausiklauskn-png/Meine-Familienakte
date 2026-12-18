@@ -21,7 +21,54 @@ const zeile = (t: string, wort: string) => {
 /** Ist das eine Gehaltsabrechnung? (Brutto und Netto/Auszahlung und mindestens ein Sozialversicherungs- oder Steuerwort) */
 export function istGehaltsabrechnung(text: string): boolean {
   const t = text.toLowerCase();
+  // Prüf-Sitzung 17.12. (Punkt 15): Krankengeld-/Elterngeld-Bescheid und Arbeitsvertrag nennen Brutto/Netto, sind aber keine Abrechnung
+  const kopf = t.split("\n").slice(0, 8).join("\n");
+  if (/(kranken|eltern|mutterschafts|übergangs|arbeitslosen)geld/.test(kopf) && /bescheid|bewilligung/.test(kopf)) return false;
+  if (/\barbeitsvertrag\b|\banstellungsvertrag\b/.test(kopf)) return false;
   return /(brutto|bezüge|entgelt|bruttolohn)/.test(t) && /(netto|auszahlung)/.test(t) && /(lohnsteuer|rentenversicherung|krankenversicherung|sv-nummer|sozialversicherung)/.test(t);
+}
+
+/** 0.4.45 (Klaus 17.12.2026, Tablet-Test): Lohnsteuerbescheinigung, Lohnsteuerkarte – eindeutig Lohn und Steuer, nie Rechnung. */
+export function istLohnsteuerBeleg(text: string): boolean {
+  // nur als Titel (Zeilenanfang) – „bitte senden Sie die Lohnsteuerbescheinigung“ in einem Brief ist keine (Messung 17.12.).
+  // Prüf-Sitzung 17.12. (Punkt 14): auch mit Lücken der Texterkennung („beschein igung“) und weiter unten (bis Zeile 15)
+  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 15);
+  return kopf.some((z) => /^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(b\s*e\s*s\s*c\s*h\s*e\s*i\s*n\s*i\s*g\s*u\s*n\s*g|k\s*a\s*r\s*t\s*e)(?![\p{L}])/iu.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
+}
+/** 0.4.45 (HS4/Klaus 17.12.): „Meldebescheinigung zur Sozialversicherung“ (Jahresmeldung, Anmeldung …) als Titel in den ersten Zeilen. */
+export function istMeldebescheinigung(text: string): boolean {
+  const kopf = text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6);
+  return kopf.some((z) => /^meldebescheinigung\s+zur\s+sozialversicherung\b/i.test(z) && !/\b(bitte|senden|reichen|fehlt|benötig)/i.test(z));
+}
+/** Absender einer Meldebescheinigung: der Arbeitgeber (Rechtsform/„Arbeitgeber:“), sonst die Krankenkasse aus dem Kopf. */
+export function meldeAbsender(text: string): string | null {
+  const ag = arbeitgeberZeile(text); if (ag) return ag;
+  const z = text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  const kk = z.find((x) => /\b(krankenkasse|AOK|BKK|IKK|DAK|Barmer|Techniker Krankenkasse|Ersatzkasse|Knappschaft)\b/i.test(x) && x.length <= 80 && !/^meldebescheinigung/i.test(x));
+  return kk ? kk.replace(/\s+/g, " ").trim() : null;
+}
+/** Arbeitgeber auf Lohnsteuerbescheinigung/-karte: „Arbeitgeber: …“ oder die erste Zeile mit Rechtsform in den ersten zwölf Zeilen (ohne Finanzamt). */
+export function arbeitgeberZeile(text: string): string | null {
+  const z = text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  const feld = z.map((x) => /\barbeitgeber\s*:\s*(.{3,80}?)(?=\s{2,}|\s*[,;·|]|\s+arbeitnehmer|$)/i.exec(x)?.[1]).find(Boolean);
+  const mitForm = feld || z.find((x) => (/\b(gmbh|mbh|gbr)\b/i.test(x) || /\b(AG|KG|OHG|UG|SE|e\.\s?K\.|e\.\s?V\.)(?![\p{L}])/u.test(x)) && !/finanzamt|krankenkasse/i.test(x));
+  if (!mitForm) return null;
+  return mitForm.replace(/^.*?\barbeitgeber\s*:\s*/i, "").split(/\s*[,·|;]\s*|\s{2,}|\s+arbeitnehmer\b/i)[0].replace(/\s+/g, " ").trim().slice(0, 80) || null;
+}
+/** Wörter, die nur auf Lohn- und Gehaltsunterlagen stehen (nicht „brutto/netto“ allein – die hat jede Rechnung mit Mehrwertsteuer). */
+const LOHN_WORT = /\b(lohnsteuer|steuerklasse|sozialversicherung|rentenversicherung|arbeitslosenversicherung|pflegeversicherung|solidarit(ä|ae)tszuschlag|kirchensteuer|arbeitslohn|bruttolohn|nettolohn|bruttoarbeitslohn|monatslohn|stundenlohn|entgelt\w*|gehalt\w*|lohnabrechnung|arbeitgeber\w*|arbeitnehmer\w*|personalnummer|sv-?nummer|kinderfreibetr(a|ä)g\w*)\b/gi;
+/** Wie viele verschiedene Lohnwörter im Text stehen. */
+export function lohnWoerter(text: string): number {
+  return new Set((text.match(LOHN_WORT) || []).map((w) => w.toLowerCase().replace(/ae/g, "ä"))).size;
+}
+/** Umsatzsteuer, „Rechnung Nr.“, Rechnungsbetrag, zzgl. – dann ist es eine Rechnung, auch mit Lohnwörtern. */
+export const hatRechnungsMerkmal = (text: string) => /(umsatzsteuer|\bust\b|\bust[.-]|mwst|mehrwertsteuer|rechnungsbetrag|rechnung\s*(nr|nummer|-nr)|zzgl\.?)/i.test(text);
+/** Was der Kern sonst „Rechnung“ nennen würde, ist mit mindestens zwei Lohnwörtern eine Gehaltsabrechnung (Texterkennung mit Lücken, kein „Netto“).
+ *  Nur als Korrektur einer „Rechnung“ – Steuerbescheide, Arbeitsverträge, Rentenbescheide tragen dieselben Wörter (Messung 17.12.). */
+export function rechnungIstLohn(text: string): boolean {
+  // Rechnungsmerkmale (Umsatzsteuer, „Rechnung Nr.“, Rechnungsbetrag) gehen vor: ein Lohnbüro oder eine Steuerkanzlei stellt Lohnabrechnungen in Rechnung
+  if (hatRechnungsMerkmal(text)) return false;
+  return lohnWoerter(text) >= 2 && /\b(lohnsteuer|steuerklasse|monatslohn|stundenlohn|bruttolohn|nettolohn|gehalt\b|gehaltsabrechnung|lohnabrechnung|entgeltabrechnung)\b/i.test(text);
 }
 
 export function gehaltLesen(text: string): Gehalt | null {

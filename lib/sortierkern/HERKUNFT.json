@@ -1,19 +1,19 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "d52bb30803fd01b6519d43ae2bdf42facf92a747",
- "stand": "2026-12-07",
+ "commit": "d8fada2804c461ba2354b15f65a93123c441c3f6",
+ "stand": "2026-12-18",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
-  "typen.ts": "0853822acbc3a84f06ad83ea023499f7bb616cb98bd214ef5fe98fa3bcbeb9b8",
+  "typen.ts": "88f7d776758fe54a98499535f2f430b37f1e1251a2a17640ba2a16f8e88322b4",
   "kategorien.ts": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
-  "erkennen.ts": "4036d50e2931c81287b6b101eb352a52fd73d9768885aa06dcbef183cc1537d3",
-  "gehalt.ts": "81b68eae61b07d2fd4128749feb2054888cc4372a84bd1b3f88962e2e549b833",
+  "erkennen.ts": "bc8c58409ffcde8e1e34e1ca632a7b348f58f1d187257e61bf1df6056d6f6cb5",
+  "gehalt.ts": "cd74da1cfe1dbb437623d4c3e4fb4eba0df208af8ab20126d9d984fdf68d1c5f",
   "eml.ts": "45ad4ad99f37644bf6532a7c0a8ed6e52f5d6055753cf25bf73ed04bd3f38d03",
-  "lernen.ts": "1ad87a83afd3c35882567416f485138eedbb14c7f21bc1ed466341a1b9e0feb8",
+  "lernen.ts": "a5d3363d4685d1deae90b28e7dfbf46f3d840e89633db20b26e7e09ce9e29039",
   "wortmodell.ts": "2bead2913ccb979644d7294461f409e499651d91d9b325bd79f47bd9dfe0cf67",
   "wortmodell-daten.ts": "20a0b3842d00a4c13048d88ae63778310dd9e97cfdb8e41bb49cc686d5d85463",
-  "siebe.ts": "d459d398b710252b86c8d63a7acd5631ecac1bd02743b46a3fcc60d71459456e",
+  "siebe.ts": "562bdb664c467ab2b402fcfe44866b8df3544779fa0d6e8d21ff1bb4351a88cc",
   "artmodell.ts": "c2c663ee4ee9185f325b297e374c0802c025022dfa392880ca94cecbda248c99",
   "artmodell-daten.ts": "f0e44c43ea3beb0942509d857e6b5957972eb62d0c3898547dfdc92a197f1f2c",
   "absenderwahl.ts": "656d873e47838e3086f404e78fb80044e9d250daf734aa0cddfdd5e6687e9846",
@@ -21,7 +21,8 @@
   "fristwahl.ts": "5f4e339f68bfdab1da53e9b9898351b38ed5bcef44a3c9d6bacfce81cd6411ab",
   "fristwahl-daten.ts": "46ea4609f7c20ab759553e7898a3f543210e56be57588175299e55d1f50aae97",
   "htmltext.ts": "d56cde6580d29e10a03839fc99cda7b19460e04d518f9bbc1fc830c7fbb49822",
-  "ki-sortieren.ts": "91f4e65e279099747e2ecc75effaab325ef722e7a9ea9915f1481422619bf03a",
-  "lehrmodell.ts": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c"
+  "ki-sortieren.ts": "d221b9084aeddbc6a67d2e8907c31d223e9cdca2bacd3dd498a6c913bba52ca6",
+  "lehrmodell.ts": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c",
+  "personen.ts": "4b75d3ff05b8f18a96e46ba9e3b6ea9ed664ad6871de14ffb0330f823d5650a2"
  }
 }
