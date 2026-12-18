@@ -14,7 +14,9 @@ const DATEIEN = ["typen.ts", "kategorien.ts", "erkennen.ts", "gehalt.ts", "eml.t
   // „Mit großer KI sortieren“: Auftrag, Plan-Prüfung, Lehrfall (Datei-Organizer, Klaus 28.11.2026)
   "ki-sortieren.ts", "lehrmodell.ts",
   // „Person = du“ und Personen der Akte in den Sieben (Datei-Organizer 2.28.124, DO #183)
-  "personen.ts"];
+  "personen.ts",
+  // „Person = du“ (ich.ts) und Beträge mit Rolle (betraege.ts) – vom Kern importiert (Datei-Organizer 2.28.125, DO #184–#186)
+  "ich.ts", "betraege.ts"];
 const git = (...a) => execFileSync("git", ["-C", quelle, ...a], { encoding: "utf8" }).trim();
 if (git("status", "--porcelain", "--", "lib")) { console.error("Quelle hat ungesicherte Änderungen in lib/ – erst dort einchecken."); process.exit(1); }
 const commit = git("log", "-1", "--format=%H", "--", "lib"); mkdirSync(ziel, { recursive: true });
