@@ -225,4 +225,17 @@ Kto. 12345 BLZ 200 300 40`;
   gruen(`Absender über Trennstrich am Zeilenende zusammengezogen („Muster Werbegesellschaft mbH“), „&“ bleibt; Gegenprobe alter Stand: „${altW}“`);
 }
 
+{ // 2.28.125 (DO über HS5): unverändert gespeichertes Vorschlagsdatum wird keine Vorgabe „von Hand“
+  const f = { titel: "Steuerrückstände · Finanzamt Musterstadt", datum: "2026-12-17", vorschlag: "Steuerrückstände · Finanzamt Musterstadt", vorschlagDatum: "2026-12-17" };
+  assert.deepEqual(b.kopfVorgabe(f), {});
+  assert.deepEqual(b.kopfVorgabe({ ...f, datum: "2026-11-03" }), { datum: "2026-11-03" });
+  assert.deepEqual(b.kopfVorgabe({ ...f, titel: "Mein Brief" }), { titel: "Mein Brief" });
+  assert.deepEqual(b.kopfVorgabe(f, { datum: "2026-12-17" }), { datum: "2026-12-17" }); // schon von Hand gesetzt: bleibt
+  assert.deepEqual(b.kopfVorgabe({ ...f, vorschlagDatum: "" }), { datum: "2026-12-17" }); // kein Vorschlag → eingetragenes Datum ist von Hand
+  assert.deepEqual(b.kopfVorgabe({ ...f, datum: "17.12." }), {});
+  const alt = b.kopfVorgabe(f, undefined, true);
+  assert.deepEqual(alt, { datum: "2026-12-17" });
+  gruen("Titel/Datum an der Schnittlinie: nur Geändertes wird Vorgabe von Hand; unverändert gespeichertes Vorschlagsdatum nicht; Gegenprobe alter Stand: Datum wurde Vorgabe");
+}
+
 console.log(`\nStapel benennen (2.28.120): ${n} grün`);

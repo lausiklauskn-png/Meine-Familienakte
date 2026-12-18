@@ -276,4 +276,12 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   assert.equal(laufKurz({ seite: 23, seiten: 40, erkennen: true }), "erkennt S. 23/40");
   gruen("Kurzform der Laufzeile: „PDF 70/93 · speichert 2/9“, „liest S. 23/40“; Stillstand erst nach 5 min");
 }
+{ // 2.28.125 (DO über HS5): der automatische Lauf gibt nie Titel/Datum als Vorgabe mit – die kämen im Organizer als „von dir“ an
+  const { teilAus } = await import("../stapel-werkzeug/nachtlauf.ts");
+  const seite = (text) => ({ text, zeilen: text.split("\n").map((t, i) => ({ text: t, y: i * 5 })), leer: false });
+  const a = { seiten: [seite("Finanzamt Musterstadt\nSteuerrückstände\nMusterstadt, 17.12.2026"), seite("Seite 2")], vorschlag: [], wegGrund: {} };
+  const t = teilAus(a, [[0, 1]], 0, new File(["x"], "Brief.pdf", { type: "application/pdf" }));
+  assert.ok(!("titel" in t) && !("datum" in t), JSON.stringify(Object.keys(t)));
+  gruen("Automatischer Lauf (teilAus): kein Titel, kein Datum am Teil – Vorgaben nur von Hand an der Schnittlinie");
+}
 console.log(`\nNachtlauf (2.28.120–123): ${n} grün`);

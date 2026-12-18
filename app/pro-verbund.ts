@@ -93,7 +93,9 @@ export async function proEingangAufnehmen(vaultId: string,entryId: string): Prom
   }
   // Sortierung aus Datei-Organizer Pro: nie ein Dokument. Erst merken, dann quittieren, dann an die Eingänge legen.
   // Erst bei einer Übergabe vom Organizer laden (hält den Verbund-Kern schlank).
-  const organizer=(vertrag as {quelle?:string}).quelle===ORGANIZER_APP?await import("./pro-organizer"):null;
+  // 2.28.125 (HS5): ebenso ein Organizer-Index aus der Privaten Akte (Ziel „familienakte“) – erkannt am Inhalt, sonst normale Übergabe
+  const quelle=(vertrag as {quelle?:string}).quelle;
+  const organizer=quelle===ORGANIZER_APP||quelle==="private-akte"?await import("./pro-organizer"):null;
   if(organizer) {
     const {proOrganizerMerken,proOrganizerAbgleichen}=organizer;
     const text=await (await import("../lib/organizer-uebernahme")).organizerIndexText(file);

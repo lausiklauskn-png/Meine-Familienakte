@@ -9,6 +9,8 @@ import type { ProUebergabe } from "../lib/pro-verbund-vertrag";
 import { stapelDatenbank } from "./stapel-ablage";
 
 export const ORGANIZER_APP = "datei-organizer";
+/** 2.28.125 (HS5): auch die Private Akte schickt Organizer-Pakete über den Pro-Tresor (Ziel „familienakte“) – Index + Dateien wie der Organizer. */
+export const ORGANIZER_QUELLEN: readonly string[] = [ORGANIZER_APP, "private-akte"];
 type Gemerkt = { id: string; typ: "organizer-index"; vertrag: ProUebergabe; text: string; eingetroffen: string };
 
 async function mitDb<T>(tun: (db: IDBDatabase) => Promise<T>): Promise<T> { const db = await stapelDatenbank(); try { return await tun(db); } finally { db.close(); } }
@@ -31,11 +33,13 @@ export async function proOrganizerAbgleichen(): Promise<number> {
       t.oncomplete = () => resolve([a.result.filter((x: { typ?: string }) => x.typ === "organizer-index"), b.result]); t.onabort = () => reject(t.error);
     });
     if (!belege.length) return 0;
-    const offen = eingang.filter((i) => i.proUebergabe?.quelle === ORGANIZER_APP && eingangPruefbar(i) && !i.uebergabeVorschlag);
-    if (!offen.length) return 0;
+    const alleOffen = eingang.filter((i) => ORGANIZER_QUELLEN.includes(i.proUebergabe?.quelle || "") && eingangPruefbar(i) && !i.uebergabeVorschlag);
+    if (!alleOffen.length) return 0;
     const neu = new Map<string, CentralIntakeQueueItem>();
-    // Neueste Sortierung zuerst: sie kennt den letzten Stand im Organizer.
+    // Neueste Sortierung zuerst: sie kennt den letzten Stand im Organizer. Eine Sortierung gilt nur für Eingänge derselben Quelle.
     for (const b of [...belege].sort((x, y) => y.eingetroffen.localeCompare(x.eingetroffen))) {
+      const offen = alleOffen.filter((i) => i.proUebergabe?.quelle === (b.vertrag.quelle || ORGANIZER_APP));
+      if (!offen.length) continue;
       const r = organizerUebernahme(b.text, offen.map((i) => i.file), FAWOGA_LIFE_AREAS);
       for (const i of offen) {
         const v = r.vorschlaege.get(organizerSchluessel(i.file));

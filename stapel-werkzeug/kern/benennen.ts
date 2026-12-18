@@ -252,3 +252,13 @@ export function vertragAngaben(text: string): VertragAngaben {
   if (kf) a.kuendigungsfrist = kf[1].trim();
   return a;
 }
+
+/** 2.28.125 (DO über HS5: Organizer übernahm „Steuerrückstände · … · 17.12.2026“ als „von dir“): was aus dem Fenster „Titel und Datum“
+ *  an der Schnittlinie als Vorgabe von Hand gilt (geht als StapelTeil.titel/datum an die App, dort „von dir“). Nur was der Nutzer wirklich
+ *  geändert hat: ein Titel ungleich dem Vorschlag, ein Datum ungleich dem vorgeschlagenen Briefdatum – oder schon vorher von Hand gesetzt.
+ *  Unverändert gespeichert = keine Vorgabe (der Vorschlag bleibt Vorschlag). `alt` = Gegenprobe (alter Stand: jedes Datum wird Vorgabe). */
+export function kopfVorgabe(f: { titel: string; datum: string; vorschlag: string; vorschlagDatum: string }, vorher?: { titel?: string; datum?: string }, alt = false): { titel?: string; datum?: string } {
+  const titel = f.titel.trim(), datum = /^\d{4}-\d{2}-\d{2}$/.test(f.datum) ? f.datum : "";
+  const handDatum = !!datum && (alt || datum !== f.vorschlagDatum.slice(0, 10) || !!vorher?.datum);
+  return { ...(titel && titel !== f.vorschlag ? { titel } : {}), ...(handDatum ? { datum } : {}) };
+}

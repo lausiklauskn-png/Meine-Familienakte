@@ -28,11 +28,12 @@ Ein alter Index mit nur `betrag` („1.799,85 €“) ergibt **einen** Hauptbetr
 
 ## Rollen-Wörter
 
-Kleingeschrieben, höchstens 30 Zeichen. Bekannt (Wort in der Oberfläche): `auszahlung` Auszahlung · `brutto` Brutto · `netto` Netto ·
-`rechnungsbetrag` Rechnungsbetrag · `gesamt` Gesamt · `erstattung` Erstattung · `nachzahlung` Nachzahlung · `beitrag` Beitrag ·
-`lohnanteil` Lohnanteil · `mwst` MwSt. · `vorauszahlung` Vorauszahlung · `miete` Miete · `nebenkosten` Nebenkosten · `rate` Rate ·
-`gebuehr` Gebühr · `zuzahlung` Zuzahlung · `eigenanteil` Eigenanteil · `steuer` Steuer · `betrag` (ohne Rolle) · `sonstiges` Sonstiges.
-Andere Wörter aus dem Organizer reisen unverändert mit (bitte als Text anzeigen, nicht abweisen). Die endgültige Liste stimmt HS5 mit der DO-Sitzung ab.
+Kleingeschrieben, höchstens 30 Zeichen. **Festgelegt von HS5 mit der DO-Sitzung (18.12.2026):** `auszahlung` Auszahlung · `zu-zahlen` Zu zahlen ·
+`erstattung` Erstattung · `nachzahlung` Nachzahlung · `offen` Offen · `brutto` Brutto · `netto` Netto · `verpflegung` Verpflegung ·
+`retoure` Retoure · `mwst` MwSt. · `gebuehr` Gebühr · `beitrag` Beitrag · `sonstiges` Sonstiges. Genau ein Hauptbetrag (`haupt: true`);
+das alte `betrag` ist der Hauptbetrag. Zusätzlich kennt die Akte `lohnanteil` (§ 35a), `rechnungsbetrag`, `gesamt`, `vorauszahlung`, `miete`,
+`nebenkosten`, `rate`, `zuzahlung`, `eigenanteil`, `steuer` und `betrag` (= ohne Rolle, alter Index). Andere Wörter reisen unverändert mit
+(bitte als Text anzeigen, nicht abweisen).
 
 ## `Steuermappe_<jahr>.csv` – zwei Spalten hinten dran
 

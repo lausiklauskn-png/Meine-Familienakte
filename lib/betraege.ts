@@ -7,8 +7,11 @@
  */
 export type Betrag = { rolle: string; cent: number; quelle?: string; sicher?: boolean; haupt?: boolean };
 
-/** Bekannte Rollen → Wort in der Oberfläche. Unbekannte Rollen bleiben als Wort stehen (erster Buchstabe groß). */
+/** Bekannte Rollen → Wort in der Oberfläche. Unbekannte Rollen bleiben als Wort stehen (erster Buchstabe groß).
+ *  Festgelegt von HS5 mit der DO-Sitzung (18.12.2026): auszahlung, zu-zahlen, erstattung, nachzahlung, offen, brutto, netto, verpflegung,
+ *  retoure, mwst, gebuehr, beitrag, sonstiges; die übrigen Einträge nimmt die Akte zusätzlich an (z. B. lohnanteil für § 35a). */
 export const BETRAG_ROLLEN: Record<string, string> = {
+  "zu-zahlen": "Zu zahlen", offen: "Offen", verpflegung: "Verpflegung", retoure: "Retoure",
   auszahlung: "Auszahlung", brutto: "Brutto", netto: "Netto", rechnungsbetrag: "Rechnungsbetrag", gesamt: "Gesamt",
   erstattung: "Erstattung", nachzahlung: "Nachzahlung", beitrag: "Beitrag", lohnanteil: "Lohnanteil", mwst: "MwSt.",
   vorauszahlung: "Vorauszahlung", miete: "Miete", nebenkosten: "Nebenkosten", rate: "Rate", gebuehr: "Gebühr",
