@@ -35,3 +35,17 @@ assert.equal(zeilen.length - 1 + 2, neueUnterlagenZaehlen({ eingang: voll, ordne
 assert.equal(eingangHerkunft({ uebergabeVorschlag: { mail: { art: "mail" } }, file: { name: "a.pdf" } }), "Mail", "Anhang aus einer Mail (Private Brain) trägt „Mail“.");
 assert.deepEqual(eingangZeilen({ eingang: [], tresorUebergaben: null }), [], "Nichts wartet: leere Liste.");
 console.log("🟢 Startkasten „Eingang“ zählt nur Wartendes und listet es mit Herkunft (Fund 9)");
+{ // 2.28.124 (Klaus: „Tresor · <Scan-Zeitstempel> – Brief 4 von 19“ im Startkasten): Vorschlag als Titel, Dateiname klein; Herkunft ehrlich. Erfunden.
+  const teil = { id: "S4", status: "Prüfung erforderlich", file: { name: "20261217 0812 – Brief 4 von 19.pdf" }, analysis: { title: "20261217 0812 – Brief 4 von 19", date: "1997-02-24" },
+    stapelTeil: { vonId: "X", nr: 4, anzahl: 19, name: "Scan" }, uebergabeVorschlag: { quelle: "KI", name: "x", dokumentart: "Versicherungsnachweis", hinweis: "Absender: Muster Post AG · Datum: 24.02.1997" } };
+  const ki = { id: "K1", status: "Neu", file: { name: "Scan 12.pdf" }, uebergabeVorschlag: { quelle: "KI", name: "x", dokumentart: "Rechnung", hinweis: "Absender: Stadtwerke Beispielstadt" } };
+  const ohne = { id: "O1", status: "Neu", file: { name: "20261217 0815 – Brief 5 von 19.pdf" }, analysis: { title: "20261217 0815 – Brief 5 von 19" } };
+  const z = eingangZeilen({ eingang: [teil, ki, ohne] });
+  assert.deepEqual(z.map((x) => [x.herkunft, x.titel, x.datei || ""]), [
+    ["Stapel", "Versicherungsnachweis · Muster Post AG · 24.02.1997", "20261217 0812 – Brief 4 von 19.pdf"],
+    ["Vorschlag", "Rechnung · Stadtwerke Beispielstadt", "Scan 12.pdf"],
+    ["Datei", "20261217 0815 – Brief 5 von 19.pdf", ""]]);
+  globalThis.__eingangTitelAlt = true; const alt = eingangZeilen({ eingang: [teil, ki] }); delete globalThis.__eingangTitelAlt;
+  assert.deepEqual(alt.map((x) => [x.herkunft, x.titel]), [["Tresor", "20261217 0812 – Brief 4 von 19"], ["Tresor", "Scan 12.pdf"]]);
+  console.log("🟢 2.28.124 Eingangszeilen: Vorschlag „Art · Absender · Datum“ als Titel, Dateiname klein; „Stapel“/„Vorschlag“ statt „Tresor“; Gegenprobe alter Stand: „Tresor · … – Brief 4 von 19“");
+}

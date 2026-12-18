@@ -1,4 +1,5 @@
 import { bedeutungAnbinden } from "./bedeutung-aufbau";
+import { titelReparieren } from "../lib/titel-reparatur";
 import { neuesteGewinnt } from "../lib/neueste-gewinnt";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht } from "./genau-hintergrund";
 import { SchriftKnopf } from "./schrift-knopf";
@@ -83,7 +84,7 @@ import { AppLandkarteHilfe, landkarteAufmachen } from "./app-landkarte-hilfe";
 import { DEMO_VERLASSEN, useLiveZustand } from "./live-zustand";
 import { ProVerbundHilfe } from "./pro-verbund-hilfe";
 import { DiscoveryHilfe, DiscoveryKnopf } from "./discovery-hilfe";
-import { AktionsLeiste } from "./aktions-leiste";
+import { AktionsLeiste, MehrMenue } from "./aktions-leiste";
 import { LernberichtKarte } from "./lernbericht-karte";
 import { lernZaehlen } from "./lern-zaehler";
 import { WasKannHilfe } from "./was-kann-hilfe";
@@ -91,7 +92,7 @@ import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
@@ -1313,6 +1314,20 @@ function HealthPortalContent() {
     titelNachgetragen.current = true;
     if (liste.length) void dokumenteTitelNachtragen(vaultHandle, liste).then((n) => n ? refreshLocal(vaultHandle) : undefined).catch(() => undefined);
   }, [vaultHandle, eingangBestand, centralIntakeQueue, localDocuments]);
+  // 2.28.124: einmalige Titel-Reparatur der Organizer-Übergaben aus 2.28.123 (lib/titel-reparatur.ts) – je Akte einmal (Merker im Gerät),
+  // Personen der Akte als Namen, die nie Titelteil sind; von Hand geänderte Titel bleiben (dokumenteTitelBereinigen).
+  const titelBereinigt = useRef(false);
+  useEffect(() => {
+    if (titelBereinigt.current || !vaultHandle || demoActive() || !localDocuments.length) return;
+    titelBereinigt.current = true;
+    const merker = `familienakte-titel-bereinigt-124:${vaultHandle.name}`;
+    try { if (localStorage.getItem(merker)) return; } catch { /* ohne Speicher: einmal je Sitzung */ }
+    const personen = familyRecords.filter((r) => r.recordType === "person").map((r) => String((r.data as { name?: unknown }).name || "")).filter(Boolean);
+    const liste = localDocuments.flatMap((d) => { const neu = titelReparieren({ titel: d.titel, documentDate: d.documentDate, addedAt: d.addedAt, notes: d.notes }, personen); return neu ? [{ id: d.id, titel: neu }] : []; });
+    const fertig = () => { try { localStorage.setItem(merker, new Date().toISOString()); } catch { /* nur diese Sitzung */ } };
+    if (!liste.length) { fertig(); return; }
+    void dokumenteTitelBereinigen(vaultHandle, liste).then((n) => { fertig(); if (n) { reportActivity({ kind: "info", text: `${n} Titel aus der Organizer-Übergabe bereinigt (Protokoll „Titel bereinigt“).` }); return refreshLocal(vaultHandle); } }).catch(() => undefined);
+  }, [vaultHandle, localDocuments, familyRecords]);
   // S12: Rückweg zur Mail an der Unterlage – aus dem übernommenen Eingang (Private Brain Pro, `herkunft`) und einmal aus einem sicheren
   // Anker in alten Notizen. Läuft nach jedem Ablegen; was eine Herkunft hat, wird nie überschrieben (kein zweites Schreiben).
   const herkunftLaeuft = useRef(false), herkunftVersucht = useRef(new Set<string>());
@@ -3021,7 +3036,7 @@ function Overview({ akteNichtLesbar = false, documents, localDocuments, oneDrive
       {termineAuf && <div className="ak-auf ak-termine" data-ak-termine>{offeneTermine.length ? <>{offeneTermine.map((t) => <button type="button" key={t.id} className={`ak-zeile${t.tag < heuteTag ? " vorbei" : ""}`} onClick={() => oeffne(t.art, t.id)} data-ak-termin={t.id} data-ak-art={t.art}><span className="ak-datum">{new Date(`${t.tag}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</span><span className="ak-titel">{t.titel}</span><ChevronRight size={14}/></button>)}
         <button type="button" className="ak-zeile ak-alle" onClick={() => onGo("reminders", undefined, kalenderZiel(undefined, undefined, true))} data-ak-alle><strong>{offeneTermine.length > 5 ? `Alle ${offeneTermine.length} im Kalender ansehen` : "Kalender öffnen"}</strong><ChevronRight size={14}/></button></>
         : <p className="muted">Nichts offen. <button type="button" className="text-link" onClick={() => onGo("reminders", undefined, kalenderZiel())}>Kalender öffnen</button></p>}</div>}
-      {eingangAuf && <div className="ak-auf ak-eingang" data-ak-eingang-liste>{eingangZeilenListe.length ? eingangZeilenListe.map((z) => <button type="button" key={`${z.art}-${z.id}`} className="ak-zeile" onClick={() => zeileOeffnen(z)} data-ak-eingang={z.art} data-ak-herkunft={z.herkunft}><span className={`ak-schild${z.herkunft === "Frist" ? " frist" : ""}`}>{z.herkunft}</span><span className="ak-titel">{z.titel}</span><ChevronRight size={14}/></button>)
+      {eingangAuf && <div className="ak-auf ak-eingang" data-ak-eingang-liste>{eingangZeilenListe.length ? eingangZeilenListe.map((z) => <button type="button" key={`${z.art}-${z.id}`} className="ak-zeile" onClick={() => zeileOeffnen(z)} data-ak-eingang={z.art} data-ak-herkunft={z.herkunft}><span className={`ak-schild${z.herkunft === "Frist" ? " frist" : ""}`}>{z.herkunft}</span><span className="ak-titel" title={z.datei ? `${z.titel} · Datei: ${z.datei}` : z.titel}>{z.titel}</span><ChevronRight size={14}/></button>)
         : <p className="muted">Nichts wartet.</p>}
         <button type="button" className="ak-zeile ak-alle" onClick={() => onGo("inbox")} data-ak-eingang-alle><strong>Zum Eingang – prüfen und ablegen</strong><ChevronRight size={14}/></button></div>}
       {/* Gerätetest 02.12.2026 (Entwurf Punkt 3): „Jetzt dran“ steht im blauen Feld statt einer zweiten Karte „Zuletzt wichtig“. */}
@@ -4875,21 +4890,38 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
 
 
 /** Kompakte Zeile der Bibliothek (2.28.39, Punkt 7): Datum · Titel · Bereich; Karten bleiben wählbar. */
-function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer, nameFrage = false }: { nameFrage?: boolean; item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
+function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer, nameFrage = false, imBereich = false }: { /** 2.28.124: Liste zeigt schon diesen Bereich – keine Bereichs-Spalte */ imBereich?: boolean; nameFrage?: boolean; item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
   // 2.28.97 (Klaus 03.12.): erst die Zeile, das Auge klappt die schlanke Ansicht auf (ohne großes Vorschaubild), Mülleimer direkt an der Zeile.
   const [auf, setAuf] = useState(!!startOffen);
-  return <><article className={`library-zeile${item.sensitive ? " sensitive" : ""}${gewaehlt ? " gewaehlt" : ""}`} data-bibliothek-zeile={item.id}><BspEcke id={item.id}/>
+  const steuerZelle = useRef<HTMLSpanElement>(null);
+  // 2.28.124 (Klaus, geteilter Tablet-Bildschirm ≈ 1000 px: Titel auf 4–5 Zeichen gekürzt): Titel hat Vorrang. Die Bereichs-Spalte entfällt im
+  // eigenen Bereich und bei schmaler Liste (Container-Abfrage, Bereich dann im Tooltip); die Symbolknöpfe klappen bei Tablet-Breite zu
+  // „Auge + ⋯“ zusammen (`.library-zeile-knoepfe.schmal`, CSS „2.28.124 Bibliothekszeile“). Am Handy bleibt die zweizeilige Zeile.
+  const titelTipp = `${item.title} · ${item.area}`;
+  // Am Handy steht das Datum in Zeile 2 – im Titel entfällt es dort, wenn es gleich dem Zeilendatum ist (HS5 22:12)
+  const zeilenDatum = item.date ? fmtDate(item.date) : "";
+  const titelHandy = zeilenDatum && item.title.endsWith(` · ${zeilenDatum}`) ? item.title.slice(0, -(zeilenDatum.length + 3)) : item.title;
+  const titelText = titelHandy !== item.title ? <><span className="titel-breit"><FlachText text={item.title}/></span><span className="titel-handy"><FlachText text={titelHandy}/></span></> : <FlachText text={item.title}/>;
+  return <><article className={`library-zeile${item.sensitive ? " sensitive" : ""}${gewaehlt ? " gewaehlt" : ""}${imBereich ? " ohne-bereich" : ""}`} data-bibliothek-zeile={item.id}><BspEcke id={item.id}/>
     {onWahl ? <AuswahlKaestchen an={!!gewaehlt} onWechsel={onWahl} titel={item.title} data-bibliothek-wahl={item.id}/> : <span className="auswahl-platz"/>}
     <span className="library-zeile-datum">{item.date ? fmtDate(item.date) : "ohne Datum"}</span>
     {/* 2.28.121 B Punkt 11: das Schild „Name?“ sitzt in der Titelzelle (die Zeile ist ein festes Raster) */}
     {/* ohne Schild bleibt die Zeile wie bisher (Maß und Titelbreite); nur mit „Name?“ teilen sich Titel und Schild die Zelle */}
-    {nameFrage ? <span className="library-zeile-titelzelle"><button type="button" className="library-zeile-titel" onClick={onOpen} title={item.title}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button><button type="button" className="badge warning name-frage" onClick={onBearbeiten || onOpen} title="Der Titel sagt nichts (Zahl, Datum, „Brief n von m“) – antippen und benennen" data-name-frage={item.id}>Name?</button></span>
-      : <button type="button" className="library-zeile-titel" onClick={onOpen} title={item.title}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}<FlachText text={item.title}/></button>}
-    <button type="button" className="library-zeile-bereich" onClick={onArea} title={`Alle aus „${item.area}“`}>{item.area}</button>
+    {nameFrage ? <span className="library-zeile-titelzelle"><button type="button" className="library-zeile-titel" onClick={onOpen} title={titelTipp} data-ein-wort={/\s/.test(item.title.trim()) ? undefined : ""}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}{titelText}</button><button type="button" className="badge warning name-frage" onClick={onBearbeiten || onOpen} title="Der Titel sagt nichts (Zahl, Datum, „Brief n von m“) – antippen und benennen" data-name-frage={item.id}>Name?</button></span>
+      : <button type="button" className="library-zeile-titel" onClick={onOpen} title={titelTipp} data-ein-wort={/\s/.test(item.title.trim()) ? undefined : ""}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}{titelText}</button>}
+    {!imBereich && <button type="button" className="library-zeile-bereich" onClick={onArea} title={`Alle aus „${item.area}“`}>{item.area}</button>}
     {/* Auge wie in den übrigen Listen: klappt die volle Karte mit allen Knöpfen (Ausfüllen, Workflow PDF, Pro-Tresor …) darunter auf. */}
-    <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): der blasslila „KI“-Knopf sah gesperrt aus – jetzt Farbe der Nachbarn, Zeichen ✦ und Name „An KI“ wie im Eingang. */}
-      {onKi && <button type="button" className="icon-button" onClick={onKi} title="An KI – pseudonymisiert ins Pseudo-Fenster" aria-label={`An KI: „${item.title}“ (pseudonymisiert)`} data-bibliothek-ki={item.id}><Sparkles size={16}/></button>}
-    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button" onClick={onBearbeiten} title="Titel, Bereich oder Person ändern" aria-label={`„${item.title}“: Titel, Bereich oder Person ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}</span>
+    <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): ✦ „An KI“ in der Farbe der Nachbarn. 2.28.124: bei Tablet-Breite bleiben nur Auge + „⋯“ (.nur-voll / .nur-schmal). */}
+      {onKi && <button type="button" className="icon-button nur-voll" onClick={onKi} title="An KI – pseudonymisiert ins Pseudo-Fenster" aria-label={`An KI: „${item.title}“ (pseudonymisiert)`} data-bibliothek-ki={item.id}><Sparkles size={16}/></button>}
+    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button nur-voll" onClick={onBearbeiten} title="Titel, Bereich oder Person ändern" aria-label={`„${item.title}“: Titel, Bereich oder Person ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer && <span className="steuer-zelle" ref={steuerZelle}>{steuer}</span>}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen nur-voll" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}
+      {(onKi || onBearbeiten || onLoeschen || steuer) && <span className="nur-schmal" data-bibliothek-schmal={item.id}><MehrMenue aktionen={[
+        ...(onKi ? [{ id: "ki", text: "✦ An KI (pseudonymisiert)", onClick: onKi, data: { "data-bibliothek-mehr-ki": item.id } }] : []),
+        // derselbe Weg wie der Knopf „Für die Steuer“: öffnet seinen Dialog (der Knopf selbst ist bei Tablet-Breite und am Handy ausgeblendet)
+        ...(steuer ? [{ id: "steuer", text: "Für die Steuer …", onClick: () => steuerZelle.current?.querySelector<HTMLButtonElement>(".steuer-knopf")?.click(), data: { "data-bibliothek-mehr-steuer": item.id } }] : []),
+        ...(onBearbeiten ? [{ id: "bearbeiten", text: "Titel, Bereich oder Person ändern", onClick: onBearbeiten, data: { "data-bibliothek-mehr-bearbeiten": item.id } }] : []),
+        ...(onLoeschen ? [{ id: "loeschen", text: "Aus der Akte nehmen", gefahr: true, onClick: onLoeschen, data: { "data-bibliothek-mehr-loeschen": item.id } }] : []),
+      ]}/></span>}
+    </span>
   </article>{auf && karte && <div className="library-zeile-karte" data-bibliothek-karte={item.id}>{karte}</div>}</>;
 }
 
@@ -5082,7 +5114,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     setEinzeln({ id, titelAlt: it?.title || "", titel: it?.title || "", bereichAlt: it?.area || "", bereich: it?.area || "", person: "" });
     window.setTimeout(() => document.querySelector("[data-sammel-form]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
   };
-  const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} nameFrage={nameFrage(item)} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} steuer={steuerKnopf && lokaleIds.has(item.id) ? steuerKnopf(item.id) : undefined} karte={card(item)}/>;
+  const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} nameFrage={nameFrage(item)} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} imBereich={!!area && item.area === area} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} steuer={steuerKnopf && lokaleIds.has(item.id) ? steuerKnopf(item.id) : undefined} karte={card(item)}/>;
   // 2.28.97 (Klaus 03.12.): nur noch Zeilen wie in der Privaten Akte – die Kartenansicht ist weg; das Auge klappt die Angaben auf.
   const liste = (eintraege: DocumentLibraryItem[], mitWahl = false) => <section className="library-zeilen" data-bibliothek-ansicht="zeilen">{eintraege.map((item) => zeile(item, mitWahl))}</section>;
   const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;

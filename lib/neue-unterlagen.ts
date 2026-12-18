@@ -10,6 +10,7 @@
  * Erkannte Fristen zählt S4 (`fristenZuBestaetigen` in lib/fristen-sicher.ts) – ein Weg, keine zweite Regel.
  */
 import { fristenZuBestaetigen, fristenZuBestaetigenListe } from "./fristen-sicher.ts";
+import { eingangTitel, type EingangTitelQuelle } from "./eingang-titel.ts";
 
 export type NeueUnterlagenZahl = { eingang: number; tresor: number | null; fristen: number; gesamt: number };
 
@@ -42,15 +43,17 @@ export function neueUnterlagenText(z: NeueUnterlagenZahl): string {
  * Klappt eine Liste auf: was wartet, je Zeile ein Herkunfts-Schildchen – Tresor (andere Pro-Apps), Mail, Ordner, Datei (selbst
  * abgelegt), Frist (erkannt, noch zu bestätigen). Zählt genau dasselbe wie `neueUnterlagenZaehlen` (eine Regel).
  */
-export type EingangHerkunft = "Tresor" | "Mail" | "Ordner" | "Datei" | "Frist";
-export type EingangZeile = { art: "eingang" | "frist" | "tresor"; id: string; herkunft: EingangHerkunft; titel: string };
-type EingangVoll = EingangEintrag & { id?: string; file?: { name?: string }; source?: string; ordnerDatei?: string | null; analysis?: { title?: string } | null;
-  proUebergabe?: unknown; uebergabeVorschlag?: { mail?: unknown } | null };
+export type EingangHerkunft = "Tresor" | "Mail" | "Ordner" | "Datei" | "Frist" | "Vorschlag" | "Stapel";
+export type EingangZeile = { art: "eingang" | "frist" | "tresor"; id: string; herkunft: EingangHerkunft; titel: string; /** 2.28.124: Dateiname, wenn der Titel ein Vorschlag ist */ datei?: string };
+type EingangVoll = EingangEintrag & Omit<EingangTitelQuelle, "uebergabeVorschlag"> & { id?: string; file?: { name?: string }; source?: string; ordnerDatei?: string | null;
+  proUebergabe?: unknown; uebergabeVorschlag?: { mail?: unknown; dokumentart?: string; hinweis?: string } | null; stapelTeil?: unknown };
 type FristSatz = Datensatz & { id: string };
 
 export function eingangHerkunft(item: EingangVoll): EingangHerkunft {
   if (item.uebergabeVorschlag?.mail || /\.eml$/i.test(item.file?.name || "")) return "Mail";
-  if (item.proUebergabe || item.uebergabeVorschlag) return "Tresor";
+  // 2.28.124: „Tresor“ nur für echte Pro-Tresor-Übergaben; ein KI-/Übergabe-Vorschlag heißt „Vorschlag“, ein Teil aus „Stapel prüfen“ „Stapel“
+  if ((globalThis as { __eingangTitelAlt?: boolean }).__eingangTitelAlt) { if (item.proUebergabe || item.uebergabeVorschlag) return "Tresor"; }
+  else { if (item.proUebergabe) return "Tresor"; if (item.stapelTeil) return "Stapel"; if (item.uebergabeVorschlag) return "Vorschlag"; }
   if (item.ordnerDatei || item.source === "local-inbox" || item.source === "onedrive-inbox") return "Ordner";
   return "Datei";
 }
@@ -59,7 +62,7 @@ export function eingangZeilen(input: { eingang: EingangVoll[]; ordnerDateien?: s
   const zeilen: EingangZeile[] = [];
   const tresor = typeof input.tresorUebergaben === "number" && input.tresorUebergaben > 0 ? input.tresorUebergaben : 0;
   if (tresor) zeilen.push({ art: "tresor", id: "tresor", herkunft: "Tresor", titel: `${tresor} Übergabe${tresor === 1 ? "" : "n"} im Pro-Tresor – wird gleich abgeholt` });
-  input.eingang.filter(eingangWartet).forEach((e, i) => zeilen.push({ art: "eingang", id: e.id || `e${i}`, herkunft: eingangHerkunft(e), titel: e.analysis?.title || e.file?.name || "Unterlage" }));
+  input.eingang.filter(eingangWartet).forEach((e, i) => { const t = eingangTitel(e); zeilen.push({ art: "eingang", id: e.id || `e${i}`, herkunft: eingangHerkunft(e), titel: t.titel, ...(t.datei ? { datei: t.datei } : {}) }); });
   (input.ordnerDateien || []).forEach((name, i) => zeilen.push({ art: "eingang", id: `ordner-${i}`, herkunft: "Ordner", titel: name }));
   for (const r of fristenZuBestaetigenListe(input.records || [])) {
     const d = (r.data || {}) as { title?: string; dueAt?: string }; const tag = /^\d{4}-\d{2}-\d{2}/.test(String(d.dueAt || "")) ? ` bis ${String(d.dueAt).slice(8, 10)}.${String(d.dueAt).slice(5, 7)}.` : "";

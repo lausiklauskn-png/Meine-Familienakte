@@ -3,6 +3,7 @@
 // 4 Gehaltsabrechnung und Teilzeitantrag unter „Rente, Arbeit & Sozialversicherung“, nicht unter „Versicherungen“ · 5 Vorgang „Versicherungsfall“
 // mit Versicherung/Fahrzeug/Gegenseite, Suche findet den Fall über die Versicherung · 6 Bibliothek „Nach Jahr“ und Filter „Jahr“.
 import { startApp, launchBrowser, DESKTOP, HANDY, step, soll, summary, collectErrors, footer } from "./_harness.mjs";
+import { zeilenBereich, zeilenHandlung } from "./_bibliothek.mjs";
 import { demoUmschalten } from "./_demo.mjs";
 
 const app = await startApp();
@@ -20,7 +21,9 @@ try {
     if (name === "Desktop") {
       await step("4: Kachel „Versicherungen“ ohne Gehaltsabrechnung und Teilzeitantrag; beide unter „Rente, Arbeit & Sozialversicherung“", async () => {
         await alleAnsehen(page);
-        const alle = await page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").allInnerTexts();
+        // 2.28.124: bei 1000 px keine Bereichs-Spalte – der Bereich steht im Tooltip des Titels („Titel · Bereich“); Text + Bereich je Zeile
+        const zl = page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]"); const alle = [];
+        for (let i = 0; i < await zl.count(); i++) alle.push(`${await zl.nth(i).innerText()}\n${await zeilenBereich(zl.nth(i))}`);
         const zeile = async (t) => alle.find((z) => z.includes(t)) || `fehlt: ${t} in ${alle.length} Zeilen: ${alle.map((z) => z.split("\n")[0]).join(" | ")}`;
         const gehalt = await zeile("Gehaltsabrechnung"), teilzeit = await zeile("Teilzeit"), hausrat = await zeile("Hausrat");
         return soll(/Rente, Arbeit/.test(gehalt) && !/Versicherungen/.test(gehalt) && /Rente, Arbeit/.test(teilzeit) && /Versicherungen/.test(hausrat), { gehalt, teilzeit, hausrat });
@@ -61,8 +64,9 @@ try {
     });
     await step(`${name} · 1: „KI“ an einer Bibliothekszeile springt zum Kasten „Zur KI“`, async () => {
       await bibliothek(page);
-      const ki = page.locator("[data-bibliothek-neueste] [data-bibliothek-ki]").first();
-      await ki.scrollIntoViewIfNeeded(); await ki.click();
+      // 2.28.124: bei 1000 px und am Handy ist „KI“ im „⋯“ der Zeile – derselbe Weg (onKi)
+      const zeile = page.locator("[data-bibliothek-neueste] [data-bibliothek-zeile]").filter({ has: page.locator("[data-bibliothek-ki], [data-bibliothek-schmal]") }).first();
+      await zeile.scrollIntoViewIfNeeded(); await zeilenHandlung(zeile, "ki");
       const kasten = page.locator("[data-pseudo-ki]");
       await page.locator("[data-pseudo-stueck]").first().waitFor({ timeout: 30000 });
       await page.waitForTimeout(1800);

@@ -6,6 +6,7 @@
 // „Alle ansehen“ = Unterlagen-Treffer der Suche oben, auch aus dem Pro-Tresor und aus Mails); Schrift bleibt im Rahmen. Beispielfamilie (erfunden).
 // Dateiname aus 2.28.106 behalten (Probe angepasst, nicht ersetzt).
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, step, soll, summary, collectErrors, footer, zuSeite } from "./_harness.mjs";
+import { zeilenBereich, zeilenHandlung } from "./_bibliothek.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 
 const app = await startApp();
@@ -73,7 +74,9 @@ try {
     await page.locator("[data-bibliothek-filter] select").first().selectOption("Haus & Wohnung"); await page.waitForTimeout(300);
     const titel = await page.locator("[data-bibliothek-anzahl]").innerText();
     const aktiv = await page.locator(".library-filter-zahl").innerText();
-    const bereiche = await page.locator("[data-bibliothek-liste] .library-zeile-bereich").allInnerTexts();
+    // 2.28.124: im gewählten Bereich steht keine Bereichs-Spalte mehr – der Bereich je Zeile kommt dann aus dem Tooltip des Titels
+    const zeilen = page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]"); const bereiche = [];
+    for (let i = 0; i < await zeilen.count(); i++) bereiche.push(await zeilenBereich(zeilen.nth(i)));
     await page.locator("[data-bibliothek-liste-schliessen]").click(); await page.locator("[data-bibliothek-filter-knopf]").click();
     return soll(["Bereich", "Person", "Dokumentart", "Von", "Bis"].every((f) => felder.includes(f)) && /^\d+ von \d+ Unterlagen$/.test(titel) && /1 Filter aktiv/.test(aktiv) && bereiche.length > 0 && bereiche.every((b) => b === "Haus & Wohnung")
       && (await page.locator("[data-bibliothek-liste]").count()) === 0, { felder, titel, aktiv, bereiche });
@@ -141,7 +144,7 @@ try {
   });
   await step("Gegenprobe: „Aus der Akte nehmen“ – die Unterlage fehlt in allen drei Zahlen (nur noch unter „Aussortiert“)", async () => {
     const zeile = page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").filter({ hasText: "Anhang aus einer Mail" });
-    await zeile.locator("[data-bibliothek-loeschen]").click(); await bestaetigen(page); await page.waitForTimeout(600);
+    await zeilenHandlung(zeile, "loeschen"); await bestaetigen(page); await page.waitForTimeout(600);
     const z = await zaehlen(page);
     const raus = await page.locator("[data-aussortiert-zeile]").filter({ hasText: "Anhang aus einer Mail" }).count();
     return soll(z.start === vorher.start + 1 && z.bib === z.start && z.suche === z.start && raus === 1, { z, raus });
