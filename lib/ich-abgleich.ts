@@ -84,3 +84,30 @@ export function personImText(personen: ReadonlyArray<PersonAbgleich>, text: stri
   const { p, treffer } = liste[0];
   return { id: p.id, name: p.name, treffer, sicher: treffer.some((a) => STARK.has(a)) || treffer.length >= 2 };
 }
+
+/** 2.28.128 (HS5 19.12.): Haushalt für den Organizer – alle Personen nur mit Kennung, Vorname, Nachname, Anrede/Rolle. Keine Anschrift, keine Nummern. */
+export type HaushaltQuelle = { id: string; name: string; rolle?: string; geburt?: string };
+export type HaushaltFuerRahmen = { name: string; personen: Array<{ id: string; vorname: string; name: string; anrede: string }> };
+const KIND_ROLLE = /\b(?:kind|sohn|tochter|enkel(?:in)?|pflegekind|baby)\b/i;
+const FRAU_ROLLE = /\b(?:mutter|mama|ehefrau|frau|partnerin|oma|gro(?:ß|ss)mutter|schwester|tante|lebensgef[äa]hrtin)\b/i;
+const HERR_ROLLE = /\b(?:vater|papa|ehemann|mann|partner|opa|gro(?:ß|ss)vater|bruder|onkel|lebensgef[äa]hrte)\b/i;
+function alterJahre(geburt: string | undefined, heute: Date): number | null {
+  const m = String(geburt || "").match(/^(\d{4})-(\d{2})-(\d{2})/) || String(geburt || "").match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (!m) return null;
+  const [j, mo, t] = m[1].length === 4 ? [+m[1], +m[2], +m[3]] : [+m[3], +m[2], +m[1]];
+  let a = heute.getFullYear() - j; if (heute.getMonth() + 1 < mo || (heute.getMonth() + 1 === mo && heute.getDate() < t)) a--;
+  return a;
+}
+export function haushaltFuerRahmen(quelle: ReadonlyArray<HaushaltQuelle>, heute = new Date()): HaushaltFuerRahmen | null {
+  const personen = quelle.map((q) => {
+    const teile = String(q.name || "").trim().split(/\s+/).filter(Boolean);
+    if (teile.length < 2) return null;
+    const rolle = String(q.rolle || ""), alter = alterJahre(q.geburt, heute);
+    const anrede = KIND_ROLLE.test(rolle) || (alter !== null && alter < 18) ? "Kind" : FRAU_ROLLE.test(rolle) ? "Frau" : HERR_ROLLE.test(rolle) ? "Herr" : "";
+    return { id: q.id, vorname: teile[0], name: teile[teile.length - 1], anrede };
+  }).filter((p): p is { id: string; vorname: string; name: string; anrede: string } => !!p);
+  if (!personen.length) return null;
+  const zahl = new Map<string, number>(); for (const p of personen) zahl.set(p.name, (zahl.get(p.name) || 0) + 1);
+  const name = [...zahl.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  return { name, personen };
+}
