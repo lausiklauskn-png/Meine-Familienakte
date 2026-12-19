@@ -70,6 +70,7 @@ export type StapelSeite = { bild: string; trennblatt: boolean; leer: boolean; ze
   /** 2.28.120: Zeilen aus der vorhandenen Textschicht übernommen (geprüft: taugt) */ textschicht?: boolean;
   /** 2.28.120: schlecht gelesen – so viele Wörter waren unsicher; markiert bleiben nur wichtige Angaben (Hinweis: neu lesen mit „Genau“) */ schlecht?: number;
   /** 2.28.120: einmal mit „Genau“ nachgelesen (automatischer Lauf) */ nachgelesen?: boolean;
+  /** 2.28.130: gleich mit „Genau“ gelesen (nach schlecht gelesenen Seiten in Folge, ohne „Schnell“ vorher) */ direktGenau?: boolean;
   /** dunkle Punkte 0 … 1 und Abdruck (Weglass-Vorschläge „fast leer“, „doppelt eingezogen“) */ dunkel?: number; abdruck?: string };
 export type Schnitt = { /** Schnitt vor dieser Seite (0-basiert) */ vorSeite: number; /** = vorSeite − 1: der Brief davor endet nach dieser Seite */ nachSeite: number; sicher: boolean; grund: string[] };
 export type StapelAnalyse = { seiten: StapelSeite[]; schnitte: Schnitt[];
@@ -122,6 +123,14 @@ export function schnittListe(v: Vorschlag): Schnitt[] {
   return [...v.schnitte.entries()].sort((a, b) => a[0] - b[0]).map(([i, art]) => ({ vorSeite: i, nachSeite: i - 1, sicher: art === "sicher", grund: v.gruende.get(i) || [] }));
 }
 
+/** 2.28.130 (Tempo): Hybrid passt sich an. Nach `GENAU_AB` schlecht gelesenen Seiten in Folge liest der Lauf gleich „Genau“ (sonst läse er jede
+ *  Seite zweimal: 1,25× langsamer als nur Genau); jede `PROBE_ALLE`-te Seite versucht er wieder „Schnell“ – ist sie gut, gilt wieder Hybrid. */
+export const GENAU_AB = 2, PROBE_ALLE = 4;
+export function direktGenau(schlechtFolge: number, seitGenau: number): boolean {
+  if ((globalThis as { __stapelGenauFolgeAlt?: boolean }).__stapelGenauFolgeAlt) return false; // nur die Gegenprobe: alter Hybrid ohne Anpassung
+  return schlechtFolge >= GENAU_AB && (seitGenau + 1) % PROBE_ALLE !== 0;
+}
+
 /** Stand während des Lesens (siehe `fortschritt`). */
 export type LeseStand = { seite: number; n: number; briefe: number; erkennen?: boolean; teile?: number[][]; seiten?: readonly StapelSeite[] };
 
@@ -142,7 +151,7 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
   try {
     const n = pdf.numPages, seiten: StapelSeite[] = [];
     if (!w.vorher && w.vorherLaden) w = { ...w, vorher: await w.vorherLaden(n).catch(() => []) };
-    let ocr = false, fortgesetzt = 0;
+    let ocr = false, fortgesetzt = 0, schlechtFolge = 0, seitGenau = 0;
     for (let i = 1; i <= n; i++) {
       if (w.abbrechen?.() || w.signal?.aborted) throw new StapelAbgebrochen(i);
       const bisher = i > 1 ? schnitteVorschlagen(seiten) : null;
@@ -167,9 +176,17 @@ export async function stapelAnalysieren(pdfBytes: Uint8Array, w: StapelWerkzeuge
         // gescannt (ohne Textebene): diese Seite gleich lesen – auch mit Trennblatt, damit je Brief Datum, Absender und Termine da sind
         const gross = await zeichnen(s, OCR_BREITE, neu);
         try {
-          let v = unsicherVerdichten(await w.ocr(gross)); seite.ocr = true; ocr = true;
-          // HS2: im automatischen Lauf eine schlecht gelesene Seite zuerst EINMAL mit „Genau“ nachlesen
-          if (v.schlecht && w.nachlesen) { const genau = await w.nachlesen(gross).catch(() => null); if (genau) { v = unsicherVerdichten(genau); seite.nachgelesen = true; } }
+          // 2.28.130: nach schlecht gelesenen Seiten in Folge gleich „Genau“ (jede PROBE_ALLE-te Seite wieder erst „Schnell“)
+          const direkt = w.nachlesen && direktGenau(schlechtFolge, seitGenau) ? await w.nachlesen(gross).catch(() => null) : null;
+          let v: { zeilen: Zeile[]; schlecht: number };
+          if (direkt) { v = unsicherVerdichten(direkt); seite.nachgelesen = true; seite.direktGenau = true; seitGenau++; }
+          else {
+            v = unsicherVerdichten(await w.ocr(gross));
+            schlechtFolge = v.schlecht ? schlechtFolge + 1 : 0; seitGenau = 0;
+            // HS2: im automatischen Lauf eine schlecht gelesene Seite zuerst EINMAL mit „Genau“ nachlesen
+            if (v.schlecht && w.nachlesen) { const genau = await w.nachlesen(gross).catch(() => null); if (genau) { v = unsicherVerdichten(genau); seite.nachgelesen = true; } }
+          }
+          seite.ocr = true; ocr = true;
           seite.zeilen = v.zeilen; if (v.schlecht) seite.schlecht = v.schlecht;
         } catch { seite.zeilen = text.length ? text : null; }
         gross.width = gross.height = 0;

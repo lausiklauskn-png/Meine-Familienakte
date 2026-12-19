@@ -50,12 +50,14 @@ function lernenVomOrganizer(werte: unknown) {
  *  Moduls gesetzt – also bevor der Rahmen lädt. Texterkennung: der Lesekern der Akte mit ihrer Wahl Genau/Schnell (R9). */
 export type FamilienakteRahmen = {
   ocr: (c: HTMLCanvasElement) => Promise<Array<{ text: string; y: number; x?: number; w?: number; h?: number; unsicher?: Array<{ s: number; l: number }> }>>;
+  /** 2.28.130 (Tempo): dieselbe Seite einmal mit „Genau“ (PaddleOCR) lesen – der automatische Lauf liest „Schnell“ und nur schlecht gelesene Seiten genau */
+  ocrGenau: (c: HTMLCanvasElement) => Promise<Array<{ text: string; y: number; x?: number; w?: number; h?: number; unsicher?: Array<{ s: number; l: number }> }>>;
   nativ: () => boolean;
   ordnerWaehlen: () => Promise<{ name: string; dateien: Array<{ pfad: string; datei: File }> } | null>;
   lernen: (werte: unknown) => void;
   /** 2.28.120 Nachtlauf: Gerät wach halten (Android: Vordergrunddienst + WakeLock, Leiste „Familienakte verarbeitet n von m“) */
   wach: () => Promise<{ start: (t: string) => Promise<unknown>; update: (t: string, n: number, gesamt: number) => Promise<unknown>; stop: () => Promise<unknown> }>;
-  /** 2.28.120 Nachtlauf: nachts „Genau“, danach die Wahl von vorher (dieselbe Wahl wie Einstellungen › Texterkennung) */
+  /** 2.28.120 Nachtlauf: Lesart im Lauf (seit 2.28.130 „Schnell“ + Genau nur für schlecht gelesene Seiten), danach die Wahl von vorher */
   lesart: { lesen: () => "genau" | "schnell"; waehlen: (w: "genau" | "schnell") => void };
   /** 2.28.124 (DO 0.4.45 „PDF mit Text“ im Organizer): vorhandene Textschicht nutzen (true, ab Werk) oder immer selbst lesen – dieselbe Wahl
    *  wie Einstellungen › Texterkennung › „PDF mit Text“ (Speicher familienakte-stapel-text-nutzen-v1). `hoeren` meldet Änderungen beider Seiten. */
@@ -98,6 +100,8 @@ const annahme = {
 const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { titel: t, text: "" } : { titel: t.slice(0, i), text: t.slice(i + 3) }; };
 (window as unknown as { FamilienakteRahmen?: FamilienakteRahmen }).FamilienakteRahmen = {
   ocr: async (c) => (await (await import("./wfpdf-kern")).ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher.map((u) => ({ s: u.s, l: u.l })) } : {}) })),
+  ocrGenau: async (c) => { const lk = await import("./lesekern"); const k = await import("./wfpdf-kern");
+    return (await lk.mitGenau(() => k.ocrZeilen(c))).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher.map((u) => ({ s: u.s, l: u.l })) } : {}) })); },
   nativ: ordnerNativDa,
   lernen: lernenVomOrganizer,
   wach: async () => ({

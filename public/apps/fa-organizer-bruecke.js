@@ -169,6 +169,8 @@
     //    Aufräumen) – die Akte öffnet daraufhin ihren Aktenordner still neu, falls er beim vollen Speicher fehlte. Kein Neustart.
     W.DO_RAHMEN.speicherFrei = function () { melde({ typ: "fa-speicher-frei" }); };
     if (akte() && typeof akte().ocr === "function") W.DO_RAHMEN.ocr = function (c) { return akte().ocr(c); };
+    // 2.28.130 (Tempo): der automatische Lauf liest „Schnell“; eine schlecht gelesene Seite liest der Organizer einmal mit „Genau“ der Akte nach
+    if (akte() && typeof akte().ocrGenau === "function") W.DO_RAHMEN.ocrGenau = function (c) { return akte().ocrGenau(c); };
     // Lernbericht: Zählwerte des Organizers (ganzer Stand, nur feste Schlüssel) – die Akte nimmt nur den Zuwachs (lernFremdZaehlen)
     if (akte() && typeof akte().lernen === "function") W.DO_RAHMEN.lernen = function (werte) { try { akte().lernen(werte); } catch { /* Lernbericht ist Beiwerk */ } };
     // Dateien aus dem Fenster der Akte sind im Rahmen keine „File“ (anderes Fenster) – als Dateien des Rahmens weitergeben.

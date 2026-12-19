@@ -39,7 +39,7 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
 {
   // Ein ganzer Lauf: kaputter Stapel hält nichts an, nachts „Genau“, danach die Wahl von vorher, Leistenmeldung n von m
   const d = dienste({ kaputt: ["2.pdf"] }), sp = speicher(), uebergeben = [], leiste = [];
-  let wahl = "schnell"; const wahlen = [];
+  let wahl = "genau"; const wahlen = []; // 2.28.130: im Lauf „Schnell“ (Hybrid: Genau nur für schlecht gelesene Seiten), danach die Wahl von vorher
   const nl = nachtlauf({ dienste: d, speicher: sp, name: "Nachtlauf", leiste: "Familienakte verarbeitet",
     uebergeben: async (q, teile) => { uebergeben.push(`${q.name}:${teile.length}`); return teile.map((_, i) => `${q.name}#${i}`); },
     lesart: { lesen: () => wahl, waehlen: (w) => { wahl = w; wahlen.push(w); } },
@@ -48,9 +48,9 @@ const quellen = (namen) => namen.map((name) => ({ key: name, name, file: datei(n
   const s = nl.stand();
   assert.deepEqual(uebergeben, ["1.pdf:2", "3.pdf:2"], "Stapel 2 kaputt – Stapel 3 kommt trotzdem dran");
   assert.deepEqual(s.fehler, [{ name: "2.pdf", grund: "PDF beschädigt" }]); assert.ok(s.fertig && !s.laeuft && s.teile === 4 && s.erledigt.length === 2);
-  assert.deepEqual(wahlen, ["genau", "schnell"], "nachts „Genau“, danach die Wahl von vorher");
+  assert.deepEqual(wahlen, ["schnell", "genau"], "im Lauf „Schnell“ (Hybrid), danach die Wahl von vorher");
   assert.equal(leiste[0], "Familienakte verarbeitet 1 von 3"); assert.ok(leiste.some((t) => /^Familienakte verarbeitet 3 von 3 · Seite 4 von 4 · 3\.pdf$/.test(t)), leiste.join(" | ")); assert.equal(leiste.at(-1), "stop");
-  gruen("Lauf ohne Anhalten: kaputter Stapel steht als Fehler, der nächste kommt dran; nachts „Genau“, danach „Schnell“ wie vorher; Leiste „Familienakte verarbeitet n von m“");
+  gruen("Lauf ohne Anhalten: kaputter Stapel steht als Fehler, der nächste kommt dran; im Lauf „Schnell“ (Hybrid), danach „Genau“ wie vorher; Leiste „Familienakte verarbeitet n von m“");
 }
 {
   // HS2-Probe: Stand 30/97 + 2 erledigte Stapel → Start bei Stapel 3 (ab Seite 31), keine Doppelung

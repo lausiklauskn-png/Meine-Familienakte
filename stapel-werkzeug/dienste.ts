@@ -142,10 +142,11 @@ export function stapelDienste(o: DiensteOptionen) {
             fortschritt: (t, st) => { if (!meiner()) return; letzterStand.set(k, [t, st]); alle.forEach((f) => f(t, st)); if (st) void arbeitDienst.update(t, st.seite, st.n); },
             ocr: async (c) => { const h2 = probeHaengt(); if (h2) await h2; await probeLang(); return lernpaareAnwenden(await o.ocr(c), o.lernpaare?.() || []); },
             textNutzen: o.textNutzen ? o.textNutzen() : true,
-            ...(lo.nachlesen && o.ocrGenau ? { nachlesen: async (c: HTMLCanvasElement) => { const z = await o.ocrGenau!(c); return z ? lernpaareAnwenden(z, o.lernpaare?.() || []) : null; } } : {}),
+            // 2.28.130: `__stapelNachlesen` nur für die Messung (tests/ui/lesetempo-messung): Hybrid auch im Fenster „Stapel prüfen“
+            ...((lo.nachlesen || (globalThis as { __stapelNachlesen?: boolean }).__stapelNachlesen) && o.ocrGenau ? { nachlesen: async (c: HTMLCanvasElement) => { const z = await o.ocrGenau!(c); return z ? lernpaareAnwenden(z, o.lernpaare?.() || []) : null; } } : {}),
           });
           // Für die Proben (tests/ui/stapel-trennen.test.mjs): was der Kern je Seite gesehen hat – ohne Bilder.
-          (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen })), schnitte: a.schnitte };
+          (globalThis as { __stapelProbe?: unknown }).__stapelProbe = { name: file.name, gelesen: a.gelesen, seiten: a.seiten.map((s) => ({ trennblatt: s.trennblatt, leer: s.leer, qr: s.qr, zeilen: s.zeilen, schlecht: s.schlecht, nachgelesen: s.nachgelesen, direktGenau: s.direktGenau })), schnitte: a.schnitte };
           return a;
         } finally { if (meiner()) { laeufe.delete(k); halt.delete(k); letzterStand.delete(k); zuhoerer.delete(k); } await arbeitDienst.stop(); }
       })();

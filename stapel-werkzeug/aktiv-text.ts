@@ -29,7 +29,9 @@ export function kurzAus(text: unknown): string | undefined {
   const pdf = /PDF (\d+) von (\d+)/.exec(text), sp = /Briefe speichern (\d+) von (\d+)/.exec(text), se = /Seite (\d+) von (\d+)/.exec(text);
   if (!pdf && !sp && !se) return undefined;
   const k = laufKurz({ ...(pdf ? { pdf: +pdf[1], pdfs: +pdf[2] } : {}), ...(sp ? { speichern: { k: +sp[1], n: +sp[2] } } : se ? { seite: +se[1], seiten: +se[2] } : {}) });
-  return k || undefined;
+  // 2.28.130 (Tempo): die geschätzte Restzeit bleibt auch in der Kurzform stehen („PDF 51/122 · liest S. 21/71 · Rest ≈ 9 h“)
+  const rest = /Rest ≈ ([^·]+?)\s*(?:·|$)/.exec(text);
+  return k ? (rest ? `${k} · Rest ≈ ${rest[1].trim()}` : k) : undefined;
 }
 
 /** „2 min“, „45 s“ – Dauer für die Laufzeile (ab einer Minute in ganzen Minuten). */
