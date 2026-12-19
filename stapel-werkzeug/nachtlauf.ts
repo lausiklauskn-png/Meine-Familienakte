@@ -60,6 +60,11 @@ export type NachtlaufStand = {
   grund?: string;
   /** Ergebnis gesehen (die Oberfläche zeigt den fertigen Lauf nicht mehr); die erledigten Kennungen bleiben */
   quittiert?: boolean;
+  /** 2.28.130 (Tempo, Klaus' Tablet: 51 von 122 Scans nach 24 h): gemessene Zeit je Seite (gleitendes Mittel, ms) und geschätzte Restzeit (ms);
+   *  `seitenJeDatei` = Seitenzahlen der schon gelesenen Dateien (für den Rest der übrigen Dateien) */
+  msSeite?: number;
+  restMs?: number;
+  seitenJeDatei?: number[];
 };
 export type NachtlaufSpeicher = { lesen: () => NachtlaufStand | null; schreiben: (s: NachtlaufStand | null) => void };
 
@@ -70,9 +75,28 @@ export async function stapelKennung(f: Blob): Promise<string> {
 }
 
 /** 2.28.123: kurze Laufzeile „PDF 70/93 · speichert 2/9“ bzw. „PDF 4/97 · liest S. 12/40“ (Name und Rest hinter ▾) */
-export function nachtlaufKurz(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell">): string {
-  return laufKurz({ pdf: s.nr, pdfs: s.gesamt, seite: s.aktuell?.seite, seiten: s.aktuell?.seiten, speichern: s.aktuell?.speichern });
+export function nachtlaufKurz(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell"> & { restMs?: number }): string {
+  const k = laufKurz({ pdf: s.nr, pdfs: s.gesamt, seite: s.aktuell?.seite, seiten: s.aktuell?.seiten, speichern: s.aktuell?.speichern });
+  return s.restMs ? `${k} · Rest ≈ ${restText(s.restMs)}` : k;
 }
+/** 2.28.130: „Rest ≈ 3 h 10 min“ / „Rest ≈ 25 min“ / „Rest ≈ 1 min“ (gerundet, nie Sekunden) */
+export function restText(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), r = min - h * 60;
+  return h >= 10 || r < 5 ? `${h + (r >= 30 && h >= 10 ? 1 : 0)} h` : `${h} h ${Math.round(r / 5) * 5} min`;
+}
+/** 2.28.130: Restzeit aus dem gleitenden Mittel je Seite – Rest der aktuellen Datei + übrige Dateien × mittlere Seitenzahl. Erst ab 3 gemessenen Seiten. */
+export function restSchaetzen(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell" | "msSeite" | "seitenJeDatei">, gemessen: number): number | undefined {
+  if (!s.msSeite || gemessen < 3 || !s.aktuell?.seiten) return undefined;
+  const bekannt = [...(s.seitenJeDatei || []), s.aktuell.seiten];
+  const mittel = bekannt.reduce((a, b) => a + b, 0) / bekannt.length;
+  const hier = Math.max(0, s.aktuell.seiten - Math.max(0, s.aktuell.seite - 1));
+  const ms = Math.round((hier + Math.max(0, s.gesamt - s.nr) * mittel) * s.msSeite);
+  return ms >= 60000 ? ms : undefined; // unter einer Minute: keine Angabe
+}
+/** Nur die Gegenprobe: alter Stand bis 2.28.129 – der automatische Lauf liest JEDE Seite mit „Genau“ (statt erst „Schnell“, Genau nur für schlecht gelesene). */
+const genauAlt = () => !!(globalThis as { __nachtGenauAlt?: boolean }).__nachtGenauAlt;
 /** Nur die Gegenprobe: alter Stand von 2.28.122 (Speichern und Leistenmeldung zählen nicht als Bewegung). */
 const lauf122 = () => !!(globalThis as { __stapelLauf122?: boolean }).__stapelLauf122;
 /** 2.28.123: lange Schritte ohne eigene Meldung (Teilen, Übergeben/Speichern) gelten als lebendig, solange sie in ihrer Frist laufen. */
@@ -80,8 +104,8 @@ const LANG_SCHRITT = 15 * 60000;
 const lebt = <T,>(p: Promise<T>): Promise<T> => lauf122() ? p : rechnet(p, LANG_SCHRITT);
 
 /** „PDF 4 von 97 · Seite 12 von 40 · Name.pdf“ bzw. „PDF 4 von 97 · Briefe speichern 3 von 9 · Name.pdf“ (Wortlaut der Laufzeile) */
-export function nachtlaufText(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell">, o: { ohnePdf?: boolean } = {}): string {
-  return laufText({ ...(o.ohnePdf ? {} : { pdf: s.nr, pdfs: s.gesamt }), seite: s.aktuell?.seite, seiten: s.aktuell?.seiten, speichern: s.aktuell?.speichern, name: s.aktuell?.name });
+export function nachtlaufText(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell"> & { restMs?: number }, o: { ohnePdf?: boolean } = {}): string {
+  return laufText({ ...(o.ohnePdf ? {} : { pdf: s.nr, pdfs: s.gesamt }), seite: s.aktuell?.seite, seiten: s.aktuell?.seiten, speichern: s.aktuell?.speichern, name: s.aktuell?.name, ...(s.restMs ? { zusatz: `Rest ≈ ${restText(s.restMs)}` } : {}) });
 }
 
 export type NachtlaufOptionen = {
@@ -95,7 +119,8 @@ export type NachtlaufOptionen = {
   name: string; leiste?: string;
   vorgang?: (m: VorgangZeile) => void;
   link?: { text: string; ziel: string };
-  /** nachts „Genau“, danach die Wahl von vorher */
+  /** 2.28.130 (Tempo): im Lauf „Schnell“ – schlecht gelesene Seiten liest der Kern einmal mit „Genau“ nach (Hybrid); danach die Wahl von vorher.
+   *  Bis 2.28.129 hieß das „nachts Genau“ für jede Seite (≈ 4× langsamer ohne mehrere Fäden). */
   lesart?: Pick<StapelLesart, "lesen" | "waehlen">;
   wach?: () => Promise<Wachhalten>;
   kleingedruckt?: string;
@@ -135,7 +160,16 @@ export function nachtlauf(o: NachtlaufOptionen) {
   async function lauf(quellen: StapelQuelle[]) {
     const s = stand!; s.gesamt = quellen.length; s.laeuft = true; s.angehalten = false; s.fertig = false; delete s.grund; sichern(); melden();
     const nach = async (q: StapelQuelle, e: { teile: StapelTeil[]; fehler?: string; uebersprungen?: boolean; anzahl?: number }) => { try { await o.nachStapel?.(q, e); } catch { /* Anzeige der App stört den Lauf nicht */ } };
-    const vorher = o.lesart?.lesen(); if (o.lesart && vorher !== "genau") o.lesart.waehlen("genau");
+    const laufWahl: "genau" | "schnell" = genauAlt() ? "genau" : "schnell";
+    const vorher = o.lesart?.lesen(); if (o.lesart && vorher !== laufWahl) o.lesart.waehlen(laufWahl);
+    // 2.28.130: Zeit je Seite messen (gleitendes Mittel) → „Rest ≈ x h“ in der Laufzeile; eine Pause über 30 min (Gerät schlief) zählt nicht
+    let letzteSeite = 0, letzteZeit = 0, gemessen = 0; const frueher = !!s.msSeite; // gemerkte Zeit je Seite (vor dem Neustart/Update) gilt sofort
+    const seiteGemessen = (seite: number) => {
+      const t = jetzt();
+      if (seite > letzteSeite && letzteZeit) { const dt = (t - letzteZeit) / (seite - letzteSeite); if (dt > 0 && dt < 30 * 60000) { s.msSeite = s.msSeite ? Math.round(s.msSeite * 0.8 + dt * 0.2) : Math.round(dt); gemessen++; } }
+      if (seite !== letzteSeite) { letzteSeite = seite; letzteZeit = t; }
+      s.restMs = restSchaetzen(s, frueher ? Math.max(3, gemessen) : gemessen);
+    };
     const wach = o.wach ? await o.wach().catch(() => null) : null;
     const leiste = () => `${o.leiste || o.name} ${Math.min(s.nr || 1, s.gesamt)} von ${s.gesamt}`;
     await wach?.start(leiste()).catch(() => undefined);
@@ -157,12 +191,14 @@ export function nachtlauf(o: NachtlaufOptionen) {
           const k = await kennung(f);
           if (erledigt.has(k)) { s.uebersprungen++; await nach(q, { teile: [], uebersprungen: true }); continue; } // schon erledigt (anderer Lauf, Neustart): nicht doppelt
           aktuelleDatei = f;
+          letzteSeite = 0; letzteZeit = 0;
           const a = await o.dienste.stapelLesen(f, (_t, st) => {
-            if (st) { s.aktuell = { name: q.name, seite: st.seite, seiten: st.n }; s.bewegt = jetzt(); }
+            if (st) { s.aktuell = { name: q.name, seite: st.seite, seiten: st.n }; s.bewegt = jetzt(); seiteGemessen(st.seite); }
             melden(); zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) });
             dienst(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt);
           }, { nachlesen: true }); // HS2: schlecht gelesene Seiten einmal mit „Genau“ nachlesen
           aktuelleDatei = null;
+          s.seitenJeDatei = [...(s.seitenJeDatei || []), a.seiten.length].slice(-50);
           const teile = vorschlagTeile(a, o.kleingedruckt);
           const ganz = teile.length === 1 && teile[0].length === a.seiten.length;
           const liste = ganz ? [a.seiten.map((_, x) => x)] : teile;
@@ -204,9 +240,9 @@ export function nachtlauf(o: NachtlaufOptionen) {
       }
     } finally {
       await wach?.stop().catch(() => undefined);
-      if (o.lesart && vorher && vorher !== "genau") o.lesart.waehlen(vorher);
+      if (o.lesart && vorher && vorher !== laufWahl) o.lesart.waehlen(vorher);
     }
-    s.laeuft = false; s.aktuell = undefined; s.haltWunsch = false; s.fertig = !s.angehalten; sichern(); melden();
+    s.laeuft = false; s.aktuell = undefined; s.haltWunsch = false; delete s.restMs; s.fertig = !s.angehalten; sichern(); melden();
     const f = s.fehler.length ? ` · ${s.fehler.length} nicht lesbar` : "";
     zeile({ fertig: true, text: s.angehalten ? `${s.grund ? `Angehalten: ${s.grund}` : `Angehalten nach Datei ${s.nr} von ${s.gesamt}`} · ${s.teile} Teile in der Liste${f}` : `✓ ${s.teile} ${s.teile === 1 ? "Teil" : "Teile"} in der Liste${f}`, ...(o.link ? { link: o.link } : {}) });
   }
