@@ -2,9 +2,9 @@
 // liest jede Seite erst „Schnell“, nur schlecht gelesene Seiten einmal „Genau“ (Hybrid, Kern: `nachlesen`); er misst die Zeit je Seite
 // (gleitendes Mittel) und zeigt „Rest ≈ x h“; ein laufender Lauf beginnt nach einem Update nicht neu. Lese-Dienste gestellt, alles erfunden.
 //   node scripts/run-stapel-tempo-tests.mjs              → grün
-//   node scripts/run-stapel-tempo-tests.mjs --gegenprobe → alter Stand (jede Seite „Genau“, `__nachtGenauAlt`): muss ROT werden
+//   node scripts/run-stapel-tempo-tests.mjs --gegenprobe → alter Stand (jede Seite „Genau“, `__nachtGenauAlt`; Messung je Datei neu, `__restEinseitigAlt`): muss ROT werden
 const gegen = process.argv.includes("--gegenprobe");
-if (gegen) { globalThis.__nachtGenauAlt = true; globalThis.__stapelGenauFolgeAlt = true; }
+if (gegen) { globalThis.__nachtGenauAlt = true; globalThis.__stapelGenauFolgeAlt = true; globalThis.__restEinseitigAlt = true; }
 const { nachtlauf, nachtlaufText, nachtlaufKurz, restText } = await import("../stapel-werkzeug/nachtlauf.ts");
 const { kurzAus } = await import("../stapel-werkzeug/aktiv-text.ts");
 const { direktGenau } = await import("../stapel-werkzeug/kern/index.ts");
@@ -89,6 +89,15 @@ let zeilen = [];
   const alle = plan(Array(12).fill(true)), gut = plan(Array(12).fill(false));
   soll(`Ganz schlecht: nach 2 schlechten Seiten gleich „Genau“ – ${alle.t} s statt 600 s, höchstens 10 % über „nur Genau“ (480 s)`, alle.t <= 528 && /^S\+G S\+G G G G S\+G G G G S\+G/.test(alle.art), alle.art);
   soll("Gut gescannt: nur „Schnell“, nie „Genau“", gut.t === 120 && !/G/.test(gut.art), gut.art);
+}
+{ // Lauter einseitige Scans (Fund DO-125 19.12.): die Zeit je Seite wird über den Wechsel zur nächsten Datei gemessen → „Rest ≈“ erscheint
+  uhr = 0; const z1 = []; let w1 = "schnell";
+  const d1 = dienste({ seiten: 1, wahl: () => w1 });
+  const nl1 = nachtlauf({ dienste: d1, speicher: speicher(), name: "Nachtlauf", jetzt, lesart: { lesen: () => w1, waehlen: (w) => { w1 = w; } },
+    vorgang: (m) => z1.push(m), uebergeben: async (q, t) => t.map((_, i) => `${q.name}#${i}`) });
+  await nl1.starten(quellen(Array.from({ length: 12 }, (_, i) => `e${i + 1}.pdf`)));
+  const r1 = z1.filter((m) => /Rest ≈/.test(m.text || ""));
+  soll(`Einseitige Scans: „Rest ≈ …“ erscheint (12 PDF zu je 1 Seite, 10 s je Seite; ${r1.length} Zeilen mit Restzeit)`, r1.length > 0 && /Rest ≈ 1 min/.test(r1[0].text), r1[0]?.text || z1.at(-1)?.text);
 }
 soll("Kurzform aus dem langen Wortlaut behält die Restzeit (Organizer-Laufzeile)", kurzAus("PDF 51 von 122 · Seite 21 von 71 · scan.pdf · Rest ≈ 9 h 15 min") === "PDF 51/122 · liest S. 21/71 · Rest ≈ 9 h 15 min" && kurzAus("PDF 2 von 5 · Seite 1 von 3 · a.pdf") === "PDF 2/5 · liest S. 1/3");
 console.log(`\n${gruen} grün, ${rot} rot (Lesetempo 2.28.130${gegen ? ", Gegenprobe" : ""})`);

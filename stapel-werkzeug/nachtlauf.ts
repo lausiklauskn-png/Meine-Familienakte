@@ -96,6 +96,7 @@ export function restSchaetzen(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell
   return ms >= 60000 ? ms : undefined; // unter einer Minute: keine Angabe
 }
 /** Nur die Gegenprobe: alter Stand bis 2.28.129 – der automatische Lauf liest JEDE Seite mit „Genau“ (statt erst „Schnell“, Genau nur für schlecht gelesene). */
+const einseitigAlt = () => !!(globalThis as { __restEinseitigAlt?: boolean }).__restEinseitigAlt; // nur Gegenprobe: Messung ohne Dateiwechsel
 const genauAlt = () => !!(globalThis as { __nachtGenauAlt?: boolean }).__nachtGenauAlt;
 /** Nur die Gegenprobe: alter Stand von 2.28.122 (Speichern und Leistenmeldung zählen nicht als Bewegung). */
 const lauf122 = () => !!(globalThis as { __stapelLauf122?: boolean }).__stapelLauf122;
@@ -163,11 +164,13 @@ export function nachtlauf(o: NachtlaufOptionen) {
     const laufWahl: "genau" | "schnell" = genauAlt() ? "genau" : "schnell";
     const vorher = o.lesart?.lesen(); if (o.lesart && vorher !== laufWahl) o.lesart.waehlen(laufWahl);
     // 2.28.130: Zeit je Seite messen (gleitendes Mittel) → „Rest ≈ x h“ in der Laufzeile; eine Pause über 30 min (Gerät schlief) zählt nicht
-    let letzteSeite = 0, letzteZeit = 0, gemessen = 0; const frueher = !!s.msSeite; // gemerkte Zeit je Seite (vor dem Neustart/Update) gilt sofort
+    // Beim Wechsel zur nächsten Datei zählt die Zeit seit der letzten Seite als eine Seite (letzte Seite + Speichern) – sonst gäbe es bei
+    // lauter einseitigen Scans nie eine Messung und keine Restzeit (Fund DO-125 19.12.: 77 einseitige PDFs, kein „Rest ≈“)
+    let letzteSeite = 0, letzteZeit = 0, letzteNr = 0, gemessen = 0; const frueher = !!s.msSeite; // gemerkte Zeit je Seite (vor dem Neustart/Update) gilt sofort
     const seiteGemessen = (seite: number) => {
-      const t = jetzt();
-      if (seite > letzteSeite && letzteZeit) { const dt = (t - letzteZeit) / (seite - letzteSeite); if (dt > 0 && dt < 30 * 60000) { s.msSeite = s.msSeite ? Math.round(s.msSeite * 0.8 + dt * 0.2) : Math.round(dt); gemessen++; } }
-      if (seite !== letzteSeite) { letzteSeite = seite; letzteZeit = t; }
+      const t = jetzt(), neueDatei = s.nr !== letzteNr && letzteNr > 0 && !einseitigAlt(), schritte = neueDatei ? 1 : seite - letzteSeite;
+      if (schritte > 0 && letzteZeit) { const dt = (t - letzteZeit) / schritte; if (dt > 0 && dt < 30 * 60000) { s.msSeite = s.msSeite ? Math.round(s.msSeite * 0.8 + dt * 0.2) : Math.round(dt); gemessen++; } }
+      if (neueDatei || seite !== letzteSeite || !letzteZeit) { letzteSeite = seite; letzteZeit = t; letzteNr = s.nr; }
       s.restMs = restSchaetzen(s, frueher ? Math.max(3, gemessen) : gemessen);
     };
     const wach = o.wach ? await o.wach().catch(() => null) : null;
@@ -191,7 +194,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
           const k = await kennung(f);
           if (erledigt.has(k)) { s.uebersprungen++; await nach(q, { teile: [], uebersprungen: true }); continue; } // schon erledigt (anderer Lauf, Neustart): nicht doppelt
           aktuelleDatei = f;
-          letzteSeite = 0; letzteZeit = 0;
+          if (einseitigAlt()) { letzteSeite = 0; letzteZeit = 0; } // alter Stand: Messung beginnt je Datei neu (nur Gegenprobe)
           const a = await o.dienste.stapelLesen(f, (_t, st) => {
             if (st) { s.aktuell = { name: q.name, seite: st.seite, seiten: st.n }; s.bewegt = jetzt(); seiteGemessen(st.seite); }
             melden(); zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) });
