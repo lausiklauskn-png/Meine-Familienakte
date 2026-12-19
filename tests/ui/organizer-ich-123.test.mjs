@@ -42,6 +42,20 @@ try {
       bruder: window.DO_RAHMEN.ichImText("Herrn Jonas Beispiel-Muster\nAm Hafen 3\n24937 Flensburg") }));
     return soll(r.eigen.name && r.eigen.anschrift && !r.bruder.name && !r.bruder.anschrift, r) && JSON.stringify(r);
   });
+  await step("DO_RAHMEN.personImText (2.28.128): Lena mit Anschrift → Lena sicher; Jonas nur mit vollem Namen → Jonas; Rückgabe ohne Anschrift; fremder Brief → null", async () => {
+    const r = await fr.evaluate(() => ({
+      lena: window.DO_RAHMEN.personImText?.("Frau\nLena Beispiel-Muster\nLindenstr. 12\n24103 Kiel"),
+      jonas: window.DO_RAHMEN.personImText?.("Herrn\nJonas Beispiel-Muster\nAm Hafen 3\n24937 Flensburg"),
+      fremd: window.DO_RAHMEN.personImText?.("Herrn\nOle Brink\nAm Hafen 3\n24937 Flensburg") }));
+    const roh = JSON.stringify(r);
+    return soll(r.lena?.name === "Lena Beispiel-Muster" && r.lena.sicher && r.lena.treffer.includes("name") && r.jonas?.name === "Jonas Beispiel-Muster" && r.jonas.id !== r.lena.id && r.fremd === null && !/Linden|24103|Kiel/.test(roh), r) && roh.slice(0, 160);
+  });
+  await step("DO_RAHMEN.haushalt (2.28.128): alle Personen der Akte mit Vorname/Nachname/Anrede – keine Anschrift", async () => {
+    const h = await fr.evaluate(() => window.DO_RAHMEN.haushalt?.());
+    const roh = JSON.stringify(h || {});
+    const namen = (h?.personen || []).map((p) => `${p.vorname} ${p.name}`);
+    return soll(h?.name && namen.includes("Lena Beispiel-Muster") && namen.includes("Jonas Beispiel-Muster") && h.personen.every((p) => p.id && Object.keys(p).sort().join() === "anrede,id,name,vorname") && !/Linden|24103|Kiel/.test(roh), h) && roh.slice(0, 160);
+  });
   await step("DO_RAHMEN.leckPruefen (HS4 3c): Name/Straße der Akte im Text → leck, Grund ohne Namen; verdeckter Text → kein Leck", async () => {
     const r = await fr.evaluate(async () => ({ roh: await window.DO_RAHMEN.leckPruefen("Lohnabrechnung für LENA BEISPIEL-MUSTER, Lindenstraße 12"), verdeckt: await window.DO_RAHMEN.leckPruefen("Lohnabrechnung für ⟦NAME-1⟧, ⟦ADRESSE-1⟧") }));
     return soll(r.roh.leck === true && !/Lena|Beispiel|Muster|Linden/i.test(r.roh.grund) && r.roh.grund.length > 10 && r.verdeckt.leck === false, r) && `${r.roh.grund.slice(0, 60)}… · verdeckt: kein Leck`;
@@ -64,12 +78,14 @@ try {
   await step("Gegenprobe alter Stand (__ichAlt / __gesundheitZurKiAlt): kein DO_RAHMEN.ich bzw. gesundheitZurKi", async () => {
     const g = await akte({ besitzer: true, alt: true });
     const da = await g.fr.evaluate(() => typeof window.DO_RAHMEN?.ich);
+    const pit = await g.fr.evaluate(() => typeof window.DO_RAHMEN?.personImText);
+    const hh = await g.fr.evaluate(() => typeof window.DO_RAHMEN?.haushalt);
     await g.ctx.close();
     const h = await akte({ besitzer: false, leckAlt: true, gesAlt: true });
     const leck = await h.fr.evaluate(() => typeof window.DO_RAHMEN?.leckPruefen);
     const ges = await h.fr.evaluate(() => typeof window.DO_RAHMEN?.gesundheitZurKi);
     await h.ctx.close();
-    return soll(da === "undefined" && leck === "undefined" && ges === "undefined", { da, leck, ges }) && `ich: ${da}, leckPruefen: ${leck}, gesundheitZurKi: ${ges}`;
+    return soll(da === "undefined" && pit === "undefined" && hh === "undefined" && leck === "undefined" && ges === "undefined", { da, pit, hh, leck, ges }) && `ich: ${da}, personImText: ${pit}, haushalt: ${hh}, leckPruefen: ${leck}, gesundheitZurKi: ${ges}`;
   });
 } catch (e) { fail("Ablauf", String(e?.message || e)); }
 finally { await browser.close(); await app.stop(); }
