@@ -1,7 +1,7 @@
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
 import { personZuordnen, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
-import { absenderAusGruss, absenderAusRuecksende, absenderBestaetigt, absenderSauber, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
+import { absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
 import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
@@ -80,7 +80,12 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: true, grund: `Kfz-Kennzeichen ${kz} im Text`, quelle: "regel" });
       // ein anderer (unsicherer) Vorschlag: „Auto & Mobilität“ wird Vorschlag, bleibt aber zu prüfen (nie „sicher“ gegen einen anderen Vorschlag)
       else if (kz && k && !k.sicher && k.wert !== "Motorrad")
-        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: false, grund: `Kfz-Kennzeichen ${kz} im Text (vorher „${k.wert}“) – bitte prüfen`, quelle: "regel" }); }
+        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: false, grund: `Kfz-Kennzeichen ${kz} im Text (vorher „${k.wert}“) – bitte prüfen`, quelle: "regel" });
+      // 2.28.129 (HS5/Klaus 19.12., Werkstattrechnung stand unter „Technik, Geräte & Reparaturen“): Fahrzeug (Kennzeichen mit Feldwort oder
+      // Fahrgestellnummer) + eigenes Fahrzeug aus dem Haushalt oder Werkstatt-Wort → Fahrzeugbereich, sicher, auch gegen einen anderen Bereich der Regeln
+      // nie auf Kontoauszügen (Buchungszeilen „Kfz-Versicherung …“, „Miete Werkstatt“); ein schon gefundenes „Motorrad“ wird nie zu „Auto“
+      const wb = !textOhne(d) && !__werkstattBereichAlt && d.felder.schriftstueck?.wert !== "Kontoauszug" ? werkstattBereich(voll, kz) : undefined, kv = d.felder.kategorie;
+      if (wb && !(kv?.wert === wb.wert && kv.sicher) && !(kv?.wert === "Motorrad" && wb.wert === "Auto & Mobilität")) setze(d, "kategorie", { wert: wb.wert, sicher: true, grund: wb.grund, quelle: "regel" }); }
     d.felder.nummern = erkenneNummern(kopf + "\n" + (d.email?.betreff || ""));
   }
   if (stufe >= 4 && d.stufe < 4) {
@@ -109,10 +114,20 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     // Grußformel); sonst nimmt die Rücksendezeile über dem Anschriftfeld (sicherste Quelle) seinen Platz ein, wenn sie bestätigt ist oder eine Firma nennt
     { const a = d.felder.absender;
       if (a && !a.sicher && !d.email?.von && !textOhne(d) && !(globalThis as { __absenderAlt?: boolean }).__absenderAlt) {
-        const b = a.wert !== "unbekannt" && !istEigenerName(a.wert, voll) ? absenderBestaetigt(a.wert, voll) : undefined;
-        const r = b ? undefined : absenderAusRuecksende(voll);
+        const va = anschriftText(voll);
+        const b = a.wert !== "unbekannt" && !istEigenerName(a.wert, voll) ? absenderBestaetigt(a.wert, va) : undefined;
+        const r = b ? undefined : absenderAusRuecksende(va);
         if (b) setze(d, "absender", { ...a, sicher: true, grund: b });
         else if (r?.sicher && !istEigenerName(r.wert, voll)) setze(d, "absender", r);
+      } }
+    // 2.28.129 (HS5/Klaus 19.12., Werkstattrechnung): steht rechts oben nur das Marken-Logo („MUSTER Service“) und die Rücksendezeile nennt den Betrieb
+    // mit diesem Wort vorn („Muster Car Service Probstadt, Am Werk 29d, …“), ist der Betrieb der Absender – nie die Marke allein
+    { const a = d.felder.absender;
+      if (a && a.quelle !== "du" && a.quelle !== "ki" && !d.email?.von && !textOhne(d) && !(globalThis as { __werkstattAlt?: boolean }).__werkstattAlt) {
+        const r = ruecksendeZeile(anschriftText(voll));
+        const marke = a.wert.trim().toLowerCase();
+        if (r && marke && marke !== r.name.toLowerCase() && r.name.toLowerCase().startsWith(marke + " ") && marke.split(/\s+/).length <= 2 && !istEigenerName(r.name, voll))
+          setze(d, "absender", { wert: r.name, sicher: true, grund: `Briefkopf und Rücksendezeile, nicht nur die Marke „${a.wert}“`, quelle: "regel" });
       } }
     // 2.28.125 (HS5/Klaus 18.12.): der eigene Name bzw. der Empfänger („Herrn …“) ist nie der Absender – bei Gehaltsabrechnungen der Arbeitgeber,
     // sonst bleibt der Absender offen
@@ -135,10 +150,10 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       const weitere = erkenneNummern(voll).filter((n) => !d.felder.nummern?.some((x) => x.art === n.art && x.wert === n.wert));
       d.felder.nummern = [...(d.felder.nummern || []), ...weitere];
       // 0.4.45 (HS4/Klaus 17.12.): Person aus dem Haushalt der Hülle (Profil der Akte), wenn sie dort sicher erkannt wird; ein Kennzeichen ist das Fahrzeug, nicht die Person
-      const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
+      const va = anschriftText(voll), b = erkenneBetrifft(va), hz = personZuordnen(va, b?.wert, HAUSHALT);
       let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" as const };
       // 2.28.128 (HS5/Klaus 19.12.): dein Name im Anschriftfeld (auch mit Lesefehlern) – du bist gemeint, ohne Rückfrage
-      { const ICH = ichJetzt(); if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && ICH && !(globalThis as { __personAlt?: boolean }).__personAlt && ichImAnschriftfeld(voll) && !(hz && hz.wert !== "unbekannt" && !hz.sicher && !nameGleich(hz.wert, ICH.name))) bz = { wert: ICH.name, sicher: true, grund: "dein Name im Anschriftfeld", quelle: "regel" }; }
+      { const ICH = ichJetzt(); if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && ICH && !(globalThis as { __personAlt?: boolean }).__personAlt && ichImAnschriftfeld(va) && !(hz && hz.wert !== "unbekannt" && !hz.sicher && !nameGleich(hz.wert, ICH.name))) bz = { wert: ICH.name, sicher: true, grund: "dein Name im Anschriftfeld", quelle: "regel" }; }
       { const ICH = ichJetzt(); if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } } }
       // 2.28.128 (HS5/Klaus 19.12.): die Akte gleicht alle Personen ab (Name, Anschrift, Geburtsdatum, Nummern) – sicher → ohne Rückfrage, sonst Vorschlag
       if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && !(globalThis as { __personAktenAlt?: boolean }).__personAktenAlt) {
@@ -171,6 +186,26 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
 
 /** 0.4.45: Haushalt der Hülle (Personen, Fahrzeuge, Nummern aus dem Profil der Akte) – nur auf dem Gerät, ohne Hülle leer. */
 let HAUSHALT: Haushalt | null = null;
+/** Prüfschalter für die Gegenprobe (nur Proben): alter Bereich bei Werkstattrechnungen. */
+export let __werkstattBereichAlt = false;
+export function __werkstattBereichAltSetzen(an: boolean) { __werkstattBereichAlt = an; }
+const WERKSTATT_WORT = /(?<![a-zäöüß])(?:HU\s*\/\s*AU|hauptuntersuchung|abgasuntersuchung|inspektion|ölwechsel|oelwechsel|motoröl|bremsbel(?:ä|ae)ge?|bremsscheiben?|bremsflüssigkeit|reifenwechsel|radwechsel|zahnriemen|kupplung|auspuff|stoßdämpfer|achsvermessung|einspritz[a-zäöüß]*|kfz-werkstatt|autowerkstatt|werkstatt[a-zäöüß]*|kilometerstand|km-stand|tachostand)(?![a-zäöüß])/i;
+const FAHRGESTELL = /\b(?:fahrgestell(?:-?nr\.?|nummer)|FIN|VIN)\s*:?\s*([A-HJ-NPR-Z0-9]{17})\b/i;
+const MOTORRAD_WORT = /(^|[^a-zäöü])(motorrad[a-zäöü]*|kraftrad|leichtkraftrad|krad|motorroller)($|[^a-zäöü])/i;
+const AUTO_WORT = /(^|[^a-zäöü])(auto|autos|pkw|pkws|personenkraftwagen|wohnmobil)($|[^a-zäöü])/i; // wie FA lib/fahrzeug-erkennung.ts: Auto vor Motorrad
+const kzNorm = (s: string) => s.toUpperCase().replace(/[^A-ZÄÖÜ0-9]/g, "");
+/** Fahrzeugbereich einer Werkstatt-/Fahrzeugunterlage: Kennzeichen (mit Feldwort) oder Fahrgestellnummer, dazu ein eigenes Fahrzeug
+ *  aus dem Haushalt oder ein Werkstatt-Wort. Motorrad nur bei Motorrad-Wort ohne Auto-Wort (Auto vor Motorrad wie die FA), sonst Auto & Mobilität. */
+export function werkstattBereich(text: string, kz?: string): { wert: "Auto & Mobilität" | "Motorrad"; grund: string } | undefined {
+  const fin = FAHRGESTELL.exec(text)?.[1];
+  if (!kz && !fin) return undefined;
+  const eigene = (HAUSHALT?.fahrzeuge || []).map((f) => kzNorm(typeof f === "string" ? f : f.kennzeichen));
+  const eigenes = kz && eigene.includes(kzNorm(kz));
+  const w = WERKSTATT_WORT.exec(text)?.[0];
+  if (!eigenes && !w) return undefined;
+  const was = kz ? `Kfz-Kennzeichen ${kz}` : "Fahrgestellnummer";
+  return { wert: MOTORRAD_WORT.test(text) && !AUTO_WORT.test(text) ? "Motorrad" : "Auto & Mobilität", grund: `${was} im Text und ${eigenes ? "eigenes Fahrzeug" : `„${w}“`} – Fahrzeugunterlage` };
+}
 export function haushaltSetzen(h: Haushalt | null | undefined) { HAUSHALT = h && Array.isArray(h.personen) ? h : null; }
 /** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte – seit 2.28.125 in `lib/ich.ts` (auch das Lernen braucht ihn). */
 export { ichSetzen, type Ich } from "./ich.ts";
@@ -198,7 +233,7 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
 export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
-export const KERN_STAND = "2.28.128";
+export const KERN_STAND = "2.28.129";
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
  *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der
