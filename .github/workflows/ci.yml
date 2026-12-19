@@ -46,6 +46,8 @@ jobs:
           node scripts/run-pdf-arbeitsraum-tests.mjs
       - name: Fachprüfungen und Systemprüfung
         run: npm run check
+      - name: Gegenprobe Werkstattrechnungen trennen (alter Stand ohne Rechnungsnummer muss rot sein)
+        run: "! node scripts/run-stapel-rechnung-tests.mjs --gegenprobe"
       - name: Signierwerkzeug (Wegwerf-Schlüssel, kein echter)
         run: npm run check:signing
       - name: Build und Einzeldatei
