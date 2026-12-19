@@ -1,12 +1,12 @@
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
 import { personZuordnen, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
-import { absenderAusGruss, absenderSauber, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
+import { absenderAusGruss, absenderAusRuecksende, absenderBestaetigt, absenderSauber, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
 import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
-import { ausstellerIch, ichJetzt, istEigenerName } from "./ich.ts";
+import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.ts";
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
@@ -105,6 +105,15 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     // waren 44 von 93 so sicher gewordenen Absendern falsch – ein offener Absender macht die Datei ohnehin nicht mehr „unsicher“.)
     { const a = d.felder.absender;
       if (a && a.wert !== "unbekannt" && !d.email?.von) { const sauber = absenderSauber(a.wert); if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist eine Überschrift, kein Absender`, quelle: "regel" } : { ...a, wert: sauber }); } }
+    // 2.28.128 (HS5/Klaus 19.12.): ein unsicherer Absender wird sicher, wenn er an einer zweiten Stelle steht (Rücksendezeile, Fußzeile mit Impressum,
+    // Grußformel); sonst nimmt die Rücksendezeile über dem Anschriftfeld (sicherste Quelle) seinen Platz ein, wenn sie bestätigt ist oder eine Firma nennt
+    { const a = d.felder.absender;
+      if (a && !a.sicher && !d.email?.von && !textOhne(d) && !(globalThis as { __absenderAlt?: boolean }).__absenderAlt) {
+        const b = a.wert !== "unbekannt" && !istEigenerName(a.wert, voll) ? absenderBestaetigt(a.wert, voll) : undefined;
+        const r = b ? undefined : absenderAusRuecksende(voll);
+        if (b) setze(d, "absender", { ...a, sicher: true, grund: b });
+        else if (r?.sicher && !istEigenerName(r.wert, voll)) setze(d, "absender", r);
+      } }
     // 2.28.125 (HS5/Klaus 18.12.): der eigene Name bzw. der Empfänger („Herrn …“) ist nie der Absender – bei Gehaltsabrechnungen der Arbeitgeber,
     // sonst bleibt der Absender offen
     { const a = d.felder.absender;
@@ -128,7 +137,14 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 0.4.45 (HS4/Klaus 17.12.): Person aus dem Haushalt der Hülle (Profil der Akte), wenn sie dort sicher erkannt wird; ein Kennzeichen ist das Fahrzeug, nicht die Person
       const b = erkenneBetrifft(voll), hz = personZuordnen(voll, b?.wert, HAUSHALT);
       let bz = (hz?.sicher ? hz : b || hz) || { wert: "unbekannt", sicher: false, grund: "keine Anrede, kein Anschriftfeld", quelle: "regel" as const };
+      // 2.28.128 (HS5/Klaus 19.12.): dein Name im Anschriftfeld (auch mit Lesefehlern) – du bist gemeint, ohne Rückfrage
+      { const ICH = ichJetzt(); if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && ICH && !(globalThis as { __personAlt?: boolean }).__personAlt && ichImAnschriftfeld(voll) && !(hz && hz.wert !== "unbekannt" && !hz.sicher && !nameGleich(hz.wert, ICH.name))) bz = { wert: ICH.name, sicher: true, grund: "dein Name im Anschriftfeld", quelle: "regel" }; }
       { const ICH = ichJetzt(); if (!bz.sicher && ICH) { try { const t = ICH.imText(voll); if (t?.name || t?.anschrift) bz = { wert: ICH.name, sicher: true, grund: t.name ? "dein Name steht im Text" : "deine Anschrift steht im Text", quelle: "regel" }; } catch { /* Hülle antwortet nicht – bleibt offen */ } } }
+      // 2.28.128 (HS5/Klaus 19.12.): die Akte gleicht alle Personen ab (Name, Anschrift, Geburtsdatum, Nummern) – sicher → ohne Rückfrage, sonst Vorschlag
+      if ((!bz.sicher || /^(?:herrn?|frau)\s/i.test(bz.wert) && !hz?.sicher) && !(globalThis as { __personAktenAlt?: boolean }).__personAktenAlt) {
+        const pt = personAbgleich(voll);
+        if (pt && (pt.sicher || !bz.sicher)) bz = { wert: pt.name, sicher: pt.sicher, grund: `aus der Akte: ${pt.treffer.join(", ") || "Treffer"}`, quelle: "regel" };
+      }
       setze(d, "betrifft", bz);
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
@@ -182,7 +198,7 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
 export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
-export const KERN_STAND = "2.28.125";
+export const KERN_STAND = "2.28.128";
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
  *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der

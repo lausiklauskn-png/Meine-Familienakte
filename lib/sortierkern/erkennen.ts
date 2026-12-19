@@ -348,6 +348,78 @@ export function absenderAusGruss(text: string): Wert | undefined {
   return undefined;
 }
 
+// ---------- 2.28.128 (HS5/Klaus 19.12.): Absender bestätigt, wenn er an einer zweiten, unabhängigen Stelle steht ----------
+// Klaus' Gerät (0.4.44 in FA 2.28.127): bei Gehaltsabrechnungen und Rechnungen fragte der Organizer „Absender?“, obwohl der Name im Kopf UND in der
+// Rücksendezeile über dem Anschriftfeld bzw. in der Fußzeile (Geschäftsführung, Registergericht, USt-IdNr.) steht. Eine Stelle allein bleibt unsicher
+// (Absender-Runde: „Briefkopf → sicher“ war in 44 von 93 Fällen falsch); zwei übereinstimmende Stellen sind die Bestätigung.
+/** Buchstaben ohne Akzente, klein; Umlaute als a/o/u (Texterkennung liest „ü“ oft als „u“). */
+const faltB = (s: string) => s.toLowerCase().replace(/ß/g, "ss").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+const ABS_FUELL = new Set(["und", "der", "die", "das", "des", "den", "dem", "fur", "fuer", "von", "vom", "zum", "zur", "bei", "mbh", "gmbh", "ag", "kg", "eg", "ug", "se", "ohg", "co", "ev", "beispiel"]);
+/** Tokens eines Namens, die ihn ausmachen (ab 3 Buchstaben, ohne Füllwörter und Rechtsform). */
+const absTokens = (s: string) => faltB(s).split(/[^a-z0-9]+/).filter((x) => x.length >= 3 && !ABS_FUELL.has(x));
+/** gleich bis auf einen Lesefehler (ab 5 Buchstaben ein Zeichen anders/fehlt) */
+function fastGleich(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, fehler = 0;
+  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++fehler > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+  return fehler + (a.length - i) + (b.length - j) <= 1;
+}
+/** Steht der Name `wert` in `zeile`? Alle prägenden Tokens (bei einem Token: es selbst, ab 4 Buchstaben), je mit höchstens einem Lesefehler. */
+export function nameInZeile(wert: string, zeile: string): boolean {
+  const n = absTokens(wert), z = absTokens(zeile); if (!n.length || !z.length) return false;
+  if (n.length === 1 && n[0].length < 4) return false;
+  return n.every((t) => z.some((x) => fastGleich(t, x)));
+}
+const IMPRESSUM = /gesch(?:ä|ae|a)ftsf(?:ü|ue|u)hr|registergericht|amtsgericht|\bhrb?\s*\d|ust[.\s-]*id|umsatzsteuer|steuer-?nr|\bsitz\b|vorstand|inhaber|aufsichtsrat|handelsregister|gl(?:ä|ae|a)ubiger-?id/i;
+/** Rücksendezeile über dem Anschriftfeld: „Firma · Straße 1 · 12345 Ort“ (auch „ - “, „ | “, „, “ als Trenner, Postfach) im Kopf, danach das Anschriftfeld. */
+export function ruecksendeZeile(text: string): { name: string; zeile: string } | undefined {
+  const zeilen = text.split(/\r?\n/).map((z) => z.trim()).filter(Boolean).slice(0, 25);
+  for (let i = 0; i < zeilen.length; i++) {
+    const z = zeilen[i];
+    if (EMPFAENGER_ZEILE.test(z) || ANREDE_ZEILE.test(z)) continue;
+    const teile = z.split(/\s+[·•|–—-]\s+|\s*[·•|]\s*|,\s+/).map((x) => x.trim()).filter(Boolean);
+    if (teile.length < 2 || teile.length > 5) continue;
+    const rest = teile.slice(1).join(" ");
+    if (!/\b\d{5}\b|postfach/i.test(rest)) continue;
+    if (!/[a-zäöüß.](straße|strasse|str\.|weg|platz|ring|allee|gasse|damm|chaussee|ufer|markt)\s*\d|postfach|\b\d{1,4}[a-z]?\b/i.test(rest)) continue;
+    // darunter (innerhalb von drei Zeilen) beginnt das Anschriftfeld: „Herrn/Frau/Firma …“ oder ein Name mit Straße/PLZ darunter
+    const darunter = zeilen.slice(i + 1, i + 4), STR = /[a-zäöüß.](straße|strasse|str\.|weg|platz|ring|allee|gasse|damm|chaussee|ufer)\s*\d|^\d{5}\s+\S|postfach/i;
+    const feld = darunter.some((x, k) => (EMPFAENGER_ZEILE.test(x) || /^[A-ZÄÖÜ][a-zäöüß.-]+(?:\s+[A-ZÄÖÜ][\wäöüß.-]+){1,3}$/.test(x)) && STR.test(darunter[k + 1] || "") || EMPFAENGER_ZEILE.test(x) && STR.test(x));
+    if (!feld) continue;
+    const name = nameAusZeile(teile[0]);
+    if (darunter.some((x) => nameInZeile(name, x))) continue; // die Zeile nennt den Empfänger selbst
+    if (name && namensartig(name) && !KEIN_ABSENDER(name) && !istTitel(name)) return { name, zeile: z };
+  }
+  return undefined;
+}
+/** Zweite Stelle für den Absender `wert` (außer der, an der er gefunden wurde): Rücksendezeile, Fußzeile mit Impressum/Rechtsform, Grußformel. */
+export function absenderBestaetigt(wert: string, text: string): string | undefined {
+  if (!wert || wert === "unbekannt") return undefined;
+  // ein Ortsname („12345 Beispielstadt“, „Beispielstadt, 04.09.2026“) ist kein Absender, auch wenn er oben und unten steht
+  const wq = wert.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (new RegExp(`\\b\\d{5}\\s+${wq}\\b|(?:^|\\n)\\s*${wq}\\s*,\\s*(?:den\\s+)?\\d{1,2}\\.`, "i").test(text)) return undefined;
+  const zeilen = text.split(/\r?\n/).map((z) => z.trim()).filter(Boolean);
+  const r = ruecksendeZeile(text);
+  const kopf = zeilen.slice(0, 8).some((z) => nameInZeile(wert, z) && z !== r?.zeile);
+  if (r && nameInZeile(wert, r.name) && kopf) return "Briefkopf und Rücksendezeile über dem Anschriftfeld stimmen überein";
+  const fuss = zeilen.slice(Math.max(8, zeilen.length - 10));
+  // Fußzeile: die Zeile mit dem Namen trägt selbst Rechtsform/Impressum oder steht direkt neben einer Impressum-Zeile (nicht bloß ein Ortsname irgendwo unten)
+  const fi = fuss.findIndex((z, k) => nameInZeile(wert, z) && (RECHTSFORM.test(z) || IMPRESSUM.test(z) || IMPRESSUM.test(fuss[k - 1] || "") || IMPRESSUM.test(fuss[k + 1] || "")));
+  if (fi >= 0 && (kopf || (r && nameInZeile(wert, r.name))) && !/^(?:stadt|gemeinde)?\s*[a-zäöüß-]+$/i.test(absTokens(wert).length === 1 ? wert : "")) return r && nameInZeile(wert, r.name) ? "Rücksendezeile und Fußzeile stimmen überein" : "Briefkopf und Fußzeile (Impressum) stimmen überein";
+  const g = absenderAusGruss(text);
+  if (g && g.wert !== wert && nameInZeile(wert, g.wert) && kopf && g.sicher) return "Briefkopf und Grußformel stimmen überein";
+  return undefined;
+}
+
+/** Absender aus der Rücksendezeile: sicher, wenn er dort UND an einer zweiten Stelle steht oder eine Firma/Stelle ist (FIRMA). */
+export function absenderAusRuecksende(text: string): Wert | undefined {
+  const r = ruecksendeZeile(text); if (!r) return undefined;
+  const b = absenderBestaetigt(r.name, text);
+  if (b) return w(r.name, true, b);
+  return FIRMA.test(r.name) ? w(r.name, true, "Rücksendezeile über dem Anschriftfeld") : w(r.name, false, "Rücksendezeile über dem Anschriftfeld, ohne zweite Stelle");
+}
+
 // ---------- Sieb 5: wer ist gemeint, Frist, Betrag ----------
 export function erkenneBetrifft(text: string): Wert | undefined {
   const anrede = text.match(/sehr geehrte[r]?\s+(frau|herr)\s+((?:dr\.\s+)?[A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
