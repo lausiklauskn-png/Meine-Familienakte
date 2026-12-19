@@ -54,7 +54,16 @@ try {
       const vorher = errors.length;
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.locator(".main-navigation .nav-cluster > button").nth(i).click({ force: true });
-      await page.locator(".mega-menu .mega-group button", { hasText: eintrag }).first().click();
+      // CI-Fund #422/#430: direkt nach dem Organizer fand die Probe „Anfragen & Antworten“ 8 s lang nicht – ohne Hinweis, warum.
+      // Scheitert der Tipp, steht jetzt der Zustand im Fehler (Seite, Menü offen?, was liegt über dem Menüknopf, Sperren der Akte).
+      await page.locator(".mega-menu .mega-group button", { hasText: eintrag }).first().click().catch(async (e) => {
+        const zustand = await page.evaluate((nr) => { const b = document.querySelectorAll(".main-navigation .nav-cluster > button")[nr]; const r = b?.getBoundingClientRect();
+          const oben = r ? document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) : null;
+          return { hash: location.hash, megaMenue: !!document.querySelector(".mega-menu"), aufgeklappt: b?.getAttribute("aria-expanded"), ueberKnopf: oben ? `${oben.tagName}.${String(oben.className).slice(0, 40)}` : null,
+            organizerOffen: document.documentElement.classList.contains("organizer-offen"), akteInert: !!document.getElementById("root")?.hasAttribute("inert"), organizerSeite: document.querySelector("[data-organizer-halter]")?.getAttribute("data-organizer-seite") ?? null,
+            fenster: document.querySelectorAll(".modal-backdrop").length }; }, i).catch(() => ({}));
+        throw new Error(`Menüeintrag „${eintrag}“ nicht antippbar: ${e.message.split("\n")[0]} · Zustand ${JSON.stringify(zustand)}`);
+      });
       await page.waitForTimeout(350);
       const crumb = await page.locator(".breadcrumb").innerText().catch(() => "");
       const n = await sammeln(page, `${clusters[i].trim()} › ${eintrag}`, "desktop"); seiten++;
@@ -63,7 +72,15 @@ try {
       // B3/B5 (10.12.2026): der Datei-Organizer ist ein Vollbild-Werkzeug über der Akte – „‹ Akte“ führt zurück.
       // 2.28.122: die Seite wird erst beim Öffnen geladen (lazy) – in der CI unter Last > 10 s; früher schluckte die Probe das Warten
       // still, der Organizer ging danach über das Menü und der nächste Menüklick lief ins Leere. Jetzt bis 45 s warten, sonst laut scheitern.
-      if (/Organizer/.test(eintrag)) { const z = page.locator("[data-organizer-zurueck]"); await z.waitFor({ timeout: 45000 }); await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 15000 }); }
+      // 2.28.127 (CI-Fund #430): der Rahmen des Organizers lädt beim ersten Öffnen rund 17 MB im Hauptfaden der Akte. In der CI tippte die
+      // Probe „‹ Akte“ nach 0,6 s, der Rahmen lud versteckt weiter, und der nächste Menütipp kam nicht an. Erst „bereit“ abwarten (wie ein
+      // Mensch, der die Seite sieht), dann zurück; danach muss die Akte wieder frei sein.
+      if (/Organizer/.test(eintrag)) {
+        const z = page.locator("[data-organizer-zurueck]"); await z.waitFor({ timeout: 45000 });
+        await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 90000 });
+        await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 15000 });
+        await page.waitForFunction(() => !document.documentElement.classList.contains("organizer-offen") && !document.getElementById("root")?.hasAttribute("inert"), null, { timeout: 15000 });
+      }
       check(errors.length === vorher, `Seite „${eintrag}“ ohne Fehler (${n} Elemente)`, errors.slice(vorher).join(" | ") || crumb.replace(/\n/g, " › "));
     }
   }
