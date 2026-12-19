@@ -73,7 +73,8 @@ export function anschriftfeldZeilen(text: string): string[] {
     if (m) { aus.push((m[1] || "").trim() || z[i + 1] || ""); return; }
     const n1 = z[i + 1] || "", n2 = z[i + 2] || "";
     if (/^[A-ZÄÖÜ][^\d,:]{2,48}$/.test(l) && !FIRMA.test(l) && (/\d{1,4}\s*[a-z]?\s*$/i.test(n1) && /^\d{5}\s/.test(n2) || /^\d{5}\s/.test(n1))) aus.push(l);
-    else if (/^[A-ZÄÖÜ][^\d]{2,48},\s*[^,]*\d[^,]*,\s*\d{5}\s/.test(l)) aus.push(l.split(",")[0]);
+    // einzeilig „Name, Straße 1, 12345 Ort“ – aber nicht die Rücksendezeile über einem Anschriftfeld („Firma, Am Werk 29d, 01234 Ort“ ⏎ „Herrn …“, 2.28.129)
+    else if (/^[A-ZÄÖÜ][^\d]{2,48},\s*[^,]*\d[^,]*,\s*\d{5}\s/.test(l) && ((globalThis as { __werkstattAlt?: boolean }).__werkstattAlt || !z.slice(i + 1, i + 4).some((x) => /^(?:herrn?|frau|firma)\b/i.test(x)))) aus.push(l.split(",")[0]);
   });
   return aus.filter(Boolean);
 }

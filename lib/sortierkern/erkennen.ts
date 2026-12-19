@@ -421,6 +421,24 @@ export function absenderAusRuecksende(text: string): Wert | undefined {
 }
 
 // ---------- Sieb 5: wer ist gemeint, Frist, Betrag ----------
+/** 2.28.129 (HS5/Klaus 19.12., Werkstattrechnung eines Vertragsbetriebs): das Anschriftfeld so, wie ein Brief es meint – die Zeile „Herrn/Frau“ und die
+ *  drei Zeilen darunter ohne die rechte Spalte (ab drei Leerzeichen: Rechnungsdatum, Kundennummer …), „Nachname, Vorname“ als „Vorname Nachname“.
+ *  Alle übrigen Zeilen bleiben, wie sie sind. */
+export function anschriftText(text: string): string {
+  if ((globalThis as { __werkstattAlt?: boolean }).__werkstattAlt) return text;
+  const z = (text || "").split("\n"), links = (l: string) => l.replace(/^\s+/, "").split(/\s{3,}|\t/)[0].trimEnd();
+  for (let i = 0; i < Math.min(z.length, 60); i++) {
+    if (!/^(?:herrn?|frau)\b\.?$/i.test(links(z[i]))) continue;
+    z[i] = links(z[i]);
+    for (let k = 1; k <= 3 && i + k < z.length; k++) {
+      const l = links(z[i + k]);
+      const um = k === 1 ? /^((?:von\s+|van\s+|de\s+)?[A-ZÄÖÜ][\wäöüß-]+(?:-[A-ZÄÖÜ][\wäöüß-]+)?),\s*((?:dr\.\s+)?[A-ZÄÖÜ][\wäöüß-]+(?:[\s-][A-ZÄÖÜ][\wäöüß-]+)?)$/.exec(l) : null;
+      z[i + k] = um ? `${um[2]} ${um[1]}` : l;
+    }
+    break;
+  }
+  return z.join("\n");
+}
 export function erkenneBetrifft(text: string): Wert | undefined {
   const anrede = text.match(/sehr geehrte[r]?\s+(frau|herr)\s+((?:dr\.\s+)?[A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
   if (anrede) return w(`${anrede[1][0].toUpperCase()}${anrede[1].slice(1).toLowerCase()} ${anrede[2]}`, true, `Anrede „${anrede[0].trim()}“`);
