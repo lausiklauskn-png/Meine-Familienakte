@@ -38,13 +38,19 @@ for (const { kurz, name } of STAPEL_TEMPO) {
 
 // Netz und Telemetrie: was ML Kit mitbringt (roh) und was nach dem harten Abschalten übrig ist (hart).
 const NETZ = /android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE)/g;
-const DIENST = /android:name="(com\.google\.(android\.datatransport|firebase|android\.gms\.(measurement|ads|analytics))[^"]*)"/g;
-const blick = (xml) => xml == null ? null : { rechte: [...new Set([...xml.matchAll(NETZ)].map((m) => m[1]))], dienste: [...new Set([...xml.matchAll(DIENST)].map((m) => m[1]))] };
+// Nur echte Bestandteile (service/receiver/provider) zählen; die <meta-data> „com.google.firebase.components:…Registrar“ sind nur
+// Einträge für die Komponenten-Suche von ML Kit, kein Dienst und kein Netz.
+const BAUTEIL = /<(service|receiver|provider)\b[^>]*?android:name="([^"]+)"/gs;
+const TELEMETRIE = /^com\.google\.(android\.datatransport|firebase|android\.gms\.(measurement|ads|analytics|clearcut))/;
+const blick = (xml) => xml == null ? null : { rechte: [...new Set([...xml.matchAll(NETZ)].map((m) => m[1]))], dienste: [...new Set([...xml.matchAll(BAUTEIL)].map((m) => m[2]).filter((n) => TELEMETRIE.test(n)))] };
 const roh = blick(lies("manifest-roh.xml")), hart = blick(lies("manifest-hart.xml"));
 const abh = (lies("abhaengigkeiten-hart.txt") || "");
 const bibl = [...new Set([...abh.matchAll(/(com\.google\.(android\.datatransport|firebase|android\.gms)[^:\s]*:[^:\s]+)/g)].map((m) => m[1]))].sort();
 const log = lies("mlkit/logcat.txt") || "";
-const logNetz = log.split("\n").filter((z) => /TransportRuntime|datatransport|UnknownHostException|SocketException|EPERM|clearcut|firebase/i.test(z));
+// Nur Zeilen aus dem Prozess der Mess-App (Systemdienste des Emulators wie Clearcut/GMS sind nicht ML Kit).
+const pids = new Set([...log.matchAll(/Start proc (\d+):de\.familyprojekt\.mlkitmessung/g)].map((m) => m[1]));
+const ausApp = (z) => { const m = z.match(/^\S+\s+\S+\s+(\d+)\s/); return m && pids.has(m[1]); };
+const logNetz = log.split("\n").filter((z) => ausApp(z) && /TransportRuntime|datatransport|UnknownHostException|SocketException|EPERM|clearcut|firebase|https?:\/\//i.test(z));
 ergebnis.netz = { roh, hart, bibliotheken: bibl, internetRechtZurLaufzeit: ml.internetRecht, flugmodus: (lies("mlkit/flugmodus.txt") || "").trim(), logZeilen: logNetz.length };
 
 const netzSauber = hart && hart.rechte.length === 0 && hart.dienste.length === 0 && ml.internetRecht === false;
@@ -65,7 +71,7 @@ const md = [
   `- **roh** (wie ML Kit es mitbringt): Rechte ${roh?.rechte.join(", ") || "keine"} · Dienste ${roh?.dienste.join(", ") || "keine"}`,
   `- **hart** (per Manifest-Merge entfernt, gemessen): Rechte ${hart?.rechte.join(", ") || "keine"} · Dienste ${hart?.dienste.join(", ") || "keine"} · INTERNET zur Laufzeit ${ml.internetRecht ? "ja" : "nein"} · Flugmodus ${ergebnis.netz.flugmodus || "?"}`,
   `- Bibliotheken im Paket (Google/Firebase): ${bibl.join(", ") || "keine"}`,
-  `- Protokollzeilen mit Transport/Netz: ${logNetz.length}${logNetz.length ? "\n```\n" + logNetz.slice(0, 15).join("\n") + "\n```" : ""}`,
+  `- Protokollzeilen der Mess-App mit Transport/Netz (Prozess ${[...pids].join(", ") || "?"}): ${logNetz.length}${logNetz.length ? "\n```\n" + logNetz.slice(0, 15).join("\n") + "\n```" : ""}`,
   "",
   `### Urteil: Treffer ${trefferOk ? "✓" : "✗"} (gut ${gut.abstand == null ? "–" : (gut.abstand * 100).toFixed(1)}, gemischt ${gem.abstand == null ? "–" : (gem.abstand * 100).toFixed(1)} Pkt., Grenze −1) · Netz hart aus ${netzSauber ? "✓" : "✗"} → ${ergebnis.urteil.bauen ? "**bauen möglich**" : "**nicht bauen**"}`,
 ].join("\n");
