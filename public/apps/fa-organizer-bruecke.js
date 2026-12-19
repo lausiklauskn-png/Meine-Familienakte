@@ -198,6 +198,8 @@
     if (!ichAlt && akte() && typeof akte().ich === "function") {
       W.DO_RAHMEN.ich = function () { var r = akte().ich(); return r ? { name: String(r.name), teile: r.teile.map(String) } : null; };
       W.DO_RAHMEN.ichImText = function (text) { var r = akte().ichImText(String(text || "")); return { name: !!r.name, anschrift: !!r.anschrift }; };
+      // 2.28.128 (HS5/Klaus 19.12.): Person für alle Personen der Akte – nur Kennung, Name, Trefferarten, sicher (Anschrift/Nummern bleiben in der Akte)
+      if (typeof akte().personImText === "function") W.DO_RAHMEN.personImText = function (text) { var r = akte().personImText(String(text || "")); return r ? { id: String(r.id), name: String(r.name), treffer: (r.treffer || []).map(String), sicher: !!r.sicher } : null; };
     }
     // 2.28.123 (HS4 3c): Leck-Prüfung gegen das Profil der Akte vor jedem Kopieren/Senden – { leck, grund }, nie ein Name.
     var leckAlt = false; try { leckAlt = !!W.parent.__leckPruefenAlt; } catch { /* ohne Hülle */ }
