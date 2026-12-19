@@ -253,6 +253,8 @@ export type Merkmale = {
   vertrag?: string; vertragNr?: string; datum?: string;
   /** Seite mit Kleingedrucktem/Bedingungen (AGB, Widerruf, Kündigungsrecht, Anlage, Paragraphen) – kein Schnitt bei Anrede/Gruß */
   klein?: boolean;
+  /** 2.28.129 (HS5/Klaus 19.12., Werkstattrechnungen): Rechnungsnummer oben („Rechnung 0050122378“, „Rechnungsnummer: RE-2026-17“) */
+  belegNr?: string;
 };
 export type SchnittArt = "sicher" | "vorschlag";
 export type Vorschlag = {
@@ -278,6 +280,7 @@ const BETREFF = /^(Betreff|Betr\.|Ihr Zeichen|Unser Zeichen|Ihre Nachricht|Kunde
 const VERTRAG_KOPF = /^(?:[A-ZÄÖÜ][\wäöüß-]*\s){0,2}?((?:[A-ZÄÖÜ][a-zäöüß]+)?(?:vertrag|versicherungsvertrag)|Versicherungsschein|Versicherungspolice|Police|Kontoeröffnung(?:santrag)?|Eröffnungsantrag|Antrag auf (?:Konto|Depot)?eröffnung|Depoteröffnung|Kreditkartenvertrag)\b(?!s?nummer|s?-?nr|spartner|sbeginn|sende|slaufzeit)/i;
 const VERTRAG_NR = /\b(?:vertrags|konto|versicherungs(?:schein)?|darlehens|kredit|police)[-\s]*(?:nummer|nr\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9/.-]{2,24})/i;
 const KLEIN_KOPF = /^(?:(?:allgemeine|besondere|zusätzliche|sonder)\s+)?(?:geschäfts|vertrags|versicherungs|kredit|konto|darlehens)?bedingungen\b|^widerruf|^kündigung(?:srecht|sfristen)\b|^anlage\b|^anhang\b|^preis-?\s*und\s*leistungsverzeichnis|^datenschutzhinweis|^informationen? (?:zum|über) (?:den )?datenschutz|^merkblatt|^produktinformationsblatt|^europäische standardinformation/i;
+const BELEG_NR = /^Rechnung(?:s-?(?:nummer|nr\.?))?\s*(?:Nr\.?|Nummer)?\s*[:.]?\s*((?:[A-Z]{1,4}-?)?\d[\d/-]{4,15}\d)\b/i;
 const PARAGRAPH = /^(§\s*\d+|\d+(\.\d+)+\s|\(\d+\)\s|nr\.\s*\d+\s)/i;
 const kurzDatum = (t: string) => { const m = t.match(/\b(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(?:19|20)?(\d{2})\b/); return m ? `${Number(m[1])}.${Number(m[2])}.${m[3]}` : undefined; };
 const kopfWorte = (zeilen: Zeile[]) => [...new Set(zeilen.filter((z) => z.y < 14).flatMap((z) => z.text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9äöüß]+/)).filter((w) => w.length >= 4 && !/^\d+$/.test(w)))];
@@ -297,6 +300,12 @@ export function seiteMerkmale(zeilen: Zeile[]): Merkmale {
     if (z.y < 35 && !m.vertrag && t.split(/\s+/).length <= 8) { const v = t.match(VERTRAG_KOPF); if (v) m.vertrag = v[1]; }
     if (z.y < 50 && !m.vertragNr) { const n = t.match(VERTRAG_NR); if (n) m.vertragNr = n[1].replace(/[.-]+$/, ""); }
     if (z.y < 45 && !m.datum && DATUM.test(t)) m.datum = kurzDatum(t);
+    if (z.y < 60 && !m.belegNr && !(globalThis as { __belegNrAus?: boolean }).__belegNrAus) { const b = t.match(BELEG_NR); if (b) m.belegNr = b[1].replace(/[\s-]/g, "").toUpperCase(); }
+  }
+  // Rechnungsnummer im Block rechts: Wort und Nummer als zwei Spalten derselben Zeile („Rechnung“ … „0050122378“)
+  if (!m.belegNr && !(globalThis as { __belegNrAus?: boolean }).__belegNrAus) {
+    const reihen = new Map<number, Zeile[]>(); for (const z of zeilen) if (z.y < 60) { const k = Math.round(z.y); reihen.set(k, [...(reihen.get(k) || []), z]); }
+    for (const r of reihen.values()) { const b = r.sort((a, b) => (a.x || 0) - (b.x || 0)).map((z) => z.text.trim()).join(" ").match(BELEG_NR); if (b) { m.belegNr = b[1].replace(/[\s-]/g, "").toUpperCase(); break; } }
   }
   const text = zeilen.map((z) => z.text).join(" ");
   const fach = KLEIN.reduce((n, [, re]) => n + new Set((text.match(re) || []).map((w) => w.toLowerCase())).size, 0);
@@ -324,6 +333,12 @@ export function schnittPunkte(vorher: Merkmale | null, jetzt: Merkmale, briefAnf
     if (jetzt.klein) { add(-SCHNITT_AB - 4, "Bedingungen/Kleingedrucktes gehören zum Vertrag"); return { punkte: p, gruende: g }; }
     add(-2, "Vertrag läuft");
   } else if (jetzt.vertrag) add(4, "Vertragskopf");
+  // 2.28.129: gleiche Rechnungsnummer wie die Vorseite = Folgeseite derselben Rechnung (auch ohne „Seite k von n“); eine andere = neue Rechnung.
+  // Ausnahme: Anrede oder neues Anschriftfeld mit anderem Datum (z. B. Mahnung, die die alte Rechnungsnummer nennt) – dann zählen die übrigen Merkmale.
+  if (vorher?.belegNr && jetzt.belegNr) {
+    if (jetzt.belegNr === vorher.belegNr && !jetzt.anrede && !(jetzt.anschrift && jetzt.datum && vorher.datum && jetzt.datum !== vorher.datum)) { add(-SCHNITT_AB - 4, `gleiche Rechnungsnummer ${jetzt.belegNr}`); return { punkte: p, gruende: g }; }
+    if (jetzt.belegNr !== vorher.belegNr) add(SCHNITT_AB, `neue Rechnungsnummer ${jetzt.belegNr}`);
+  }
   if (jetzt.seiteVon) { if (jetzt.seiteVon.x === 1) add(6, "Seite 1 von n"); else add(-8, `Seite ${jetzt.seiteVon.x} von ${jetzt.seiteVon.n}`); }
   else if (jetzt.seiteNr !== undefined) { if (jetzt.seiteNr === 1) add(2, "Seite 1"); else add(-4, `Seite ${jetzt.seiteNr}`); }
   if (vorher?.seiteVon && vorher.seiteVon.x < vorher.seiteVon.n) add(-6, "Vorseite: es folgen weitere Seiten");
@@ -442,9 +457,12 @@ export function schnitteVorschlagen(seiten: Seite[]): Vorschlag {
       const vor = j > 0 ? kz[j - 1] : null;
       const folge = (x.m?.seiteVon && x.m.seiteVon.x > 1) || (x.m?.seiteNr !== undefined && x.m.seiteNr > 1);
       const gleicheZeit = !!vor && !!x.k.zeit && x.k.zeit === vor.k.zeit;
+      // 2.28.129: dieselbe Rechnungsnummer wie die vorige Seite mit dieser Kopfzeile = Folgeseite derselben Rechnung
+      const davor = x.i > 0 ? merk[x.i - 1] : null;
+      const gleicheNr = !!x.m?.belegNr && x.m.belegNr === davor?.belegNr && !x.m.anrede && !(x.m.anschrift && x.m.datum && davor.datum && x.m.datum !== davor.datum);
       // nur eine Seite mit Briefanfang zählt (Anrede, Anschriftfeld, Datum oben, „Seite 1 von n“) – sonst ist es eine Folge- oder Anlagenseite
       const beginnt = !!x.m && (x.m.anrede || x.m.anschrift || x.m.datumOben || x.m.seiteVon?.x === 1);
-      if (beginnt && (anfaenge.length === 0 || (!folge && !gleicheZeit))) anfaenge.push(x.i);
+      if (beginnt && !gleicheNr && (anfaenge.length === 0 || (!folge && !gleicheZeit))) anfaenge.push(x.i);
     }
     if (anfaenge.length < 2) continue;
     // zwischen dem ersten und dem letzten Anfang: schwache Schnitte fallen weg; ein deutlicher Briefanfang (Anrede, „Seite 1 von n“, Vertragskopf,
