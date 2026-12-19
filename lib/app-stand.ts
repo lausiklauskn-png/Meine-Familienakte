@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.127: Stapel-Werkzeug – Trennstellen von Claude prüfen (#428); Organizer-Klon @ Datei-Organizer da998f5 (DO #190: stapel-werkzeug @ FA 181dc20)
   // 2.28.126: kurze Register-Änderungen wiederholen bei Konflikt (#425); Organizer-Klon @ Datei-Organizer e2f5b54 (DO #189: stapel-werkzeug @ FA 785cdbc, kopfVorgabe)
   // 2.28.125: erneute Organizer-Übergabe aktualisiert, Beträge mit Rolle, Organizer-Ziel Private Akte, Annahme aus der Privaten Akte, Titel/Datum nur von Hand (#423); Organizer-Klon + Sortier-Kern @ Datei-Organizer 39100e8 (DO #184–#186)
   // 2.28.124: Knopf antwortet sofort (#419), DO_RAHMEN.textNutzen, große Scans mit einer Kopie, Direkt mit Claude ohne stilles Ende und 64 000 Token, Annahme als eine Zeile, kein Übergabetag im Titel, Kästchen-Datum, Satzsuche, Vorgangschronologie mit Briefdatum (#419); Bibliothekszeile Titel zuerst, Eingangstitel und ehrliche Herkunft, Gehalt = Auszahlung, Titel-Reparatur (#420); Organizer-Klon + Sortier-Kern @ Datei-Organizer d8fada2 (DO #183)
