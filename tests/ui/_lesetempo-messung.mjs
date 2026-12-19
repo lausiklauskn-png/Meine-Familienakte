@@ -12,6 +12,7 @@
 // Nicht in der CI (≈ 5 min, nahe der Zeitgrenze der Oberflächenproben): node tests/ui/_lesetempo-messung.mjs (TEMPO_DUMP=datei.json für die Zahlen)
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, fail, soll } from "./_harness.mjs";
 import { stapel } from "./_stapel-briefe.mjs";
+import { STAPEL_TEMPO } from "./_mlkit-stapel.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
@@ -69,7 +70,7 @@ const zeig = (r) => `${r.modus}: ${(r.ms / 1000).toFixed(1)} s (${(r.msSeite / 1
 const ergebnis = {};
 
 try {
-  for (const [name, stufen] of [["gut gescannt (alle Seiten Stufe 0,7)", [0.7]], ["gemischt (4 von 6 Seiten gut gescannt, Stufe 0,7 · 2 Seiten Stufe 1,5)", [0.7, 0.7, 1.5]], ["ganz schlecht (alle Seiten Stufe 1,5)", [1.5]]]) {
+  for (const { name, stufen } of STAPEL_TEMPO) {
     const r = {};
     await step(`Stapel ${name}: Schnell, Genau (alt) und Hybrid (neu) gelesen`, async () => {
       for (const m of ["schnell", "genau", "hybrid"]) { r[m] = await lesen(m, stufen); console.log(`   ${zeig(r[m])}`); }

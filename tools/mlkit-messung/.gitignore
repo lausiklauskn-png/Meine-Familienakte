@@ -1,0 +1,5 @@
+seiten/
+build/
+.gradle/
+messung/build/
+local.properties

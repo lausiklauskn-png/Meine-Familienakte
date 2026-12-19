@@ -1,0 +1,35 @@
+// Zwei Fassungen derselben Mess-App:
+//   roh  – ML Kit, wie die Bibliothek es mitbringt (nur gebaut; ihr zusammengeführtes Manifest zeigt Netzrechte und Telemetrie-Dienste),
+//   hart – dieselbe App, Netzrechte und Transport-Dienste per Manifest-Merge entfernt; nur sie wird gemessen (Emulator ohne Netz).
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'de.familyprojekt.mlkitmessung'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'de.familyprojekt.mlkitmessung'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    flavorDimensions = ['netz']
+    productFlavors {
+        roh { dimension 'netz' }
+        hart { dimension 'netz' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // Die Seitenbilder werden erst in der CI erzeugt (tests/ui/_mlkit-seiten.mjs) und nur in die Prüf-APK gelegt.
+    sourceSets { androidTest { assets.srcDirs = ['../seiten'] } }
+}
+
+dependencies {
+    // Texterkennung v2, lateinische Schrift, Modell IM Paket (nicht über Google Play nachgeladen).
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+}

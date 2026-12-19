@@ -1,0 +1,100 @@
+name: Messung – ML Kit gegen „Genau“ (nur Zahlen, kein Einbau)
+# 2.28.131 (HS5/Klaus 19.12.2026, Punkt 3 Weg b): gebündeltes ML Kit v2 Latein auf denselben drei erfundenen Stapeln wie die
+# Lesetempo-Messung – Treffer und Zeit, dazu was die Bibliothek an Netz und Telemetrie mitbringt und ob es sich hart abschalten lässt.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['tools/mlkit-messung/**', 'tests/ui/_mlkit-*.mjs', 'tests/ui/_lesetempo-messung.mjs', '.github/workflows/mlkit-messung.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mlkit-messung-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  seiten-genau:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Chromium
+        run: |
+          if timeout 240 npx playwright install --with-deps chromium; then exit 0; fi
+          npx playwright install chromium
+      - name: Seitenbilder und Originalwörter (erfunden)
+        run: node tests/ui/_mlkit-seiten.mjs work/seiten
+      - name: Bauen (für Genau/Schnell/Hybrid in der App)
+        run: npm run build
+      - name: Genau, Schnell, Hybrid auf denselben Stapeln (Lesetempo-Messung)
+        run: TEMPO_DUMP=work/genau.json node tests/ui/_lesetempo-messung.mjs || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mlkit-seiten-genau
+          path: work/
+          if-no-files-found: error
+          retention-days: 7
+  mlkit:
+    needs: seiten-genau
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/download-artifact@v4
+        with:
+          name: mlkit-seiten-genau
+          path: work/
+      - name: Seiten in die Prüf-APK legen
+        run: mkdir -p tools/mlkit-messung/seiten && cp work/seiten/*.jpg tools/mlkit-messung/seiten/ && ls tools/mlkit-messung/seiten | wc -l
+      - name: Bauen (roh und hart), Manifeste und Abhängigkeiten festhalten
+        run: |
+          set -euo pipefail
+          g="android/gradlew --no-daemon --max-workers=2 -p tools/mlkit-messung"
+          $g :messung:assembleRohDebug :messung:assembleHartDebug :messung:assembleHartDebugAndroidTest
+          for v in roh hart; do
+            V="$(tr '[:lower:]' '[:upper:]' <<< "${v:0:1}")${v:1}"
+            m=$(find tools/mlkit-messung/messung/build/intermediates -path "*merged_manifest*/${v}Debug/*" -name AndroidManifest.xml | head -1)
+            cp "$m" "work/manifest-$v.xml"
+            $g :messung:dependencies --configuration "${v}DebugRuntimeClasspath" > "work/abhaengigkeiten-$v.txt"
+          done
+          grep -E "uses-permission|<service|<receiver|<provider" work/manifest-roh.xml || true
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Messen auf dem Emulator (API 35, ohne Netz)
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash tools/mlkit-messung/geraet.sh
+      - name: Auswerten
+        if: always()
+        run: node tests/ui/_mlkit-auswerten.mjs work
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mlkit-ergebnis
+          path: |
+            work/ergebnis.*
+            work/genau.json
+            work/manifest-*.xml
+            work/abhaengigkeiten-*.txt
+            work/mlkit/
+          retention-days: 14
