@@ -162,7 +162,7 @@ try {
       await page.mouse.move(1, 1); await page.evaluate(() => document.querySelectorAll(".kurzhinweis-blase").forEach((e) => e.remove())); await page.waitForTimeout(700);
       await karte.screenshot({ path: `${FOTO}texterkennung-${b}.png` }); // Foto mit dem Zustand ab Werk (HS2 15.12.)
       await page.locator('[aria-label="PDF mit Text erklären"]').click();
-      const hilfe = /automatisch verarbeiten“ liest immer mit „Genau“/.test(await page.locator("body").innerText());
+      const hilfe = /automatisch verarbeiten“ liest erst „Schnell“ und schlecht gelesene Seiten „Genau“/.test(await page.locator("body").innerText());
       await page.keyboard.press("Escape").catch(() => undefined);
       await page.locator('[data-texterkennung-text-wahl="selbst"]').locator("..").click();
       const wert = await page.evaluate(() => localStorage.getItem("familienakte-stapel-text-nutzen-v1"));
