@@ -1,7 +1,7 @@
 {
   "hinweis": "Byte-gleicher Klon von app/ des Datei-Organizers (ohne Discovery, Service Worker, Pseudonymisierer, eigenen Lesekern). Nur index.html trägt die Abweichung. Nachziehen mit node tools/organizer-app-nachziehen.mjs – nie von Hand. Familienakte-eigen: public/apps/fa-organizer-bruecke.js, public/apps/fa-organizer-thema.css.",
   "quelle": "lausiklauskn-png/Datei-Organizer",
-  "stand": "e62b233206dff6654230a64d5f5703ef26ddbfdd",
+  "stand": "e8dac5553c84cdfc689f8e6f4dfbb255f16fecde",
   "ordner": "public/apps/organizer",
   "bytes": 18466938,
   "abweichungen": {
