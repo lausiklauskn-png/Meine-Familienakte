@@ -55,6 +55,9 @@ export type AuftragOptionen = { faecher?: readonly string[]; wort?: "Fach" | "Be
 /** Ausschlussverfahren (HS4 17.12.): erst aus den übrigen Unterlagen schließen, nur fragen, wenn danach zwei oder mehr Möglichkeiten bleiben. */
 export const AUSSCHLUSS_REGEL = "Bevor du fragst oder „niedrig“ wählst: prüfe, ob die Antwort aus den übrigen Unterlagen dieses Auftrags folgt (Zeiträume, Eintritt/Kündigung, Absender, Aktenzeichen, Reihenfolge der Daten). Gibt es im fraglichen Zeitraum nur EINE passende Stelle, Firma oder einen Vertrag, ordne zu und frage nicht. Frage nur, wenn nach dem Ausschluss wirklich zwei oder mehr Möglichkeiten bleiben. Ordnest du so zu: sicher höchstens „mittel“, und die begruendung beginnt mit „Ausschluss:“ und nennt kurz den Grund (z. B. „Ausschluss: Mai 2024 nur ⟦FIRMA⟧, Kündigung zum 31.10.“).";
 
+/** 2.28.130 (HS5/Klaus 19.12.): bestätigte Vorbilder (gleiche Kennung) stehen über dem Text – die KI ordnet wie das Sortierprogramm. */
+export const VORBILD_REGEL = "Steht über einem Schriftstück „[Vorbild (von mir bestätigt, gleiche …): …]“, sind das Werte eines anderen, von mir bestätigten Schriftstücks mit derselben Kennung (Konto, Personal-, Kunden-, Vertragsnummer …). Übernimm Absender, Person, Bereich und Art von dort, außer der Text widerspricht deutlich – dann nenne den Widerspruch in der begruendung.";
+
 const UNSICHTBAR = /[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]|[\u{E0000}-\u{E007F}]/gu;
 const STEUER = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const rein = (t: string) => t.replace(UNSICHTBAR, "").replace(STEUER, "").normalize("NFC");
@@ -80,6 +83,7 @@ export function sortierAuftrag(stuecke: SortierStueck[], o: AuftragOptionen = {}
     ...FACHREGEL.map((r, i) => `${i + 1}. ${r.fall} → ${r.fach}, zweites: ${r.zweitfach}`), FACHREGEL_RESTE,
     "", "Arten (nur diese):", ...KI_ARTEN.map((a) => `- ${a}`),
     "", AUSSCHLUSS_REGEL,
+    VORBILD_REGEL,
     ...(o.rueckfragen ? ["", "Erst nachfragen: Ist dir bei einzelnen Schriftstücken etwas unklar (Fach, Art, Frist, Vorgang, ob doppelt), stelle zuerst höchstens 8 kurze, nummerierte Fragen, jeweils mit der Kennung (z. B. „D07: …“), und warte auf meine Antworten. Platzhalter bleiben Platzhalter. Ist nichts unklar, gleich den Plan.", "Nach meinen Antworten (oder wenn nichts unklar ist):"] : []),
     "", "Der Plan enthält jedes Schriftstück genau einmal – alle Kennungen, auch die ohne Frage oder ohne Zweifel.", o.rueckfragen ? "Antwort: nur ein JSON-Block mit dem ganzen Plan, sonst nichts:" : "Antwort: nur ein JSON-Block, sonst nichts:", "```json",
     `{${o.auftragId ? `"auftrag":"${o.auftragId}",` : ""}"plan":[{"kennung":"D01","${feld}":"…","${feld === "bereich" ? "zweitbereich" : "zweitfach"}":"…","fristen":[{"datum":"JJJJ-MM-TT","was":"…"}],"art":"…","absender":"…","vorgang":"…","betrifft":["⟦NAME-1⟧"],"betrag":"0,00","betraege":[{"rolle":"auszahlung","betrag":"0,00"}],"richtung":"rein|raus","begruendung":"ein Satz","sicher":"hoch|mittel|niedrig"}]}`, "```",

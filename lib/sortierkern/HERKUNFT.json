@@ -1,7 +1,7 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "e8dac5553c84cdfc689f8e6f4dfbb255f16fecde",
+ "commit": "b71ac8ab2a6f044ba45dccc94e82484ec51d4d5b",
  "stand": "2026-12-19",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
@@ -21,10 +21,13 @@
   "fristwahl.ts": "5f4e339f68bfdab1da53e9b9898351b38ed5bcef44a3c9d6bacfce81cd6411ab",
   "fristwahl-daten.ts": "46ea4609f7c20ab759553e7898a3f543210e56be57588175299e55d1f50aae97",
   "htmltext.ts": "d56cde6580d29e10a03839fc99cda7b19460e04d518f9bbc1fc830c7fbb49822",
-  "ki-sortieren.ts": "4845e33f434d0e3fd3b51edbd9111e18a41c1c6af242f80c634d32a1fe41eced",
+  "ki-sortieren.ts": "975872cc315b38f7b1e79edcff86d77082ee30f17bf15a28b48be086c365980b",
   "lehrmodell.ts": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c",
   "personen.ts": "b87bde2c368a1b8bce11ce395c984fa13bf8d08415ec1eb88b3ac8ea6e6291d6",
   "ich.ts": "e2f1aa853c47881f5d78a917b841d7eaf5c8de77f5daf6d156c0b66edc55a438",
-  "betraege.ts": "b46f60bb3897736c5d32f57b84d5b2a704d822fdb46e290b9ab6ce733b6f1860"
+  "betraege.ts": "b46f60bb3897736c5d32f57b84d5b2a704d822fdb46e290b9ab6ce733b6f1860",
+  "vorbild.ts": "60188daf52c49a9f914cd06d43b63a25db61092e5577f551d81302ae9633db73",
+  "blz.ts": "45d5034bb6f43523caaa92dee5bcfbce25d92f3d7e3a3bb986746e0710b60bfc",
+  "blz-daten.ts": "f44dbd5b625092a46f6321beffdc9903178f1d6d221d7f2e38ed07f1e36dd287"
  }
 }
