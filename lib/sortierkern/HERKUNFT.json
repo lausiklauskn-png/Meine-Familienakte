@@ -1,7 +1,7 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "a8b91dd2123a69acebcc9ea544028d2b00a340ca",
+ "commit": "e62b233206dff6654230a64d5f5703ef26ddbfdd",
  "stand": "2026-12-19",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
@@ -13,7 +13,7 @@
   "lernen.ts": "32fdb3e9b92b7ae42498fd7121fea41bb9b8088870a335f33aeb2e1cfc52f7f3",
   "wortmodell.ts": "2bead2913ccb979644d7294461f409e499651d91d9b325bd79f47bd9dfe0cf67",
   "wortmodell-daten.ts": "20a0b3842d00a4c13048d88ae63778310dd9e97cfdb8e41bb49cc686d5d85463",
-  "siebe.ts": "8fadf351608c2efc6e9793bc07a124e1ed825f43d01cd90989eb0ef26439039c",
+  "siebe.ts": "c78bf3053c3564294991d186a0e6defeaaec6006f54c6ab42589047706ca5cc1",
   "artmodell.ts": "c2c663ee4ee9185f325b297e374c0802c025022dfa392880ca94cecbda248c99",
   "artmodell-daten.ts": "f0e44c43ea3beb0942509d857e6b5957972eb62d0c3898547dfdc92a197f1f2c",
   "absenderwahl.ts": "656d873e47838e3086f404e78fb80044e9d250daf734aa0cddfdd5e6687e9846",

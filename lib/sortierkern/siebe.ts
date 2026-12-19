@@ -80,7 +80,12 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: true, grund: `Kfz-Kennzeichen ${kz} im Text`, quelle: "regel" });
       // ein anderer (unsicherer) Vorschlag: „Auto & Mobilität“ wird Vorschlag, bleibt aber zu prüfen (nie „sicher“ gegen einen anderen Vorschlag)
       else if (kz && k && !k.sicher && k.wert !== "Motorrad")
-        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: false, grund: `Kfz-Kennzeichen ${kz} im Text (vorher „${k.wert}“) – bitte prüfen`, quelle: "regel" }); }
+        setze(d, "kategorie", { wert: "Auto & Mobilität", sicher: false, grund: `Kfz-Kennzeichen ${kz} im Text (vorher „${k.wert}“) – bitte prüfen`, quelle: "regel" });
+      // 2.28.129 (HS5/Klaus 19.12., Werkstattrechnung stand unter „Technik, Geräte & Reparaturen“): Fahrzeug (Kennzeichen mit Feldwort oder
+      // Fahrgestellnummer) + eigenes Fahrzeug aus dem Haushalt oder Werkstatt-Wort → Fahrzeugbereich, sicher, auch gegen einen anderen Bereich der Regeln
+      // nie auf Kontoauszügen (Buchungszeilen „Kfz-Versicherung …“, „Miete Werkstatt“); ein schon gefundenes „Motorrad“ wird nie zu „Auto“
+      const wb = !textOhne(d) && !__werkstattBereichAlt && d.felder.schriftstueck?.wert !== "Kontoauszug" ? werkstattBereich(voll, kz) : undefined, kv = d.felder.kategorie;
+      if (wb && !(kv?.wert === wb.wert && kv.sicher) && !(kv?.wert === "Motorrad" && wb.wert === "Auto & Mobilität")) setze(d, "kategorie", { wert: wb.wert, sicher: true, grund: wb.grund, quelle: "regel" }); }
     d.felder.nummern = erkenneNummern(kopf + "\n" + (d.email?.betreff || ""));
   }
   if (stufe >= 4 && d.stufe < 4) {
@@ -181,6 +186,26 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
 
 /** 0.4.45: Haushalt der Hülle (Personen, Fahrzeuge, Nummern aus dem Profil der Akte) – nur auf dem Gerät, ohne Hülle leer. */
 let HAUSHALT: Haushalt | null = null;
+/** Prüfschalter für die Gegenprobe (nur Proben): alter Bereich bei Werkstattrechnungen. */
+export let __werkstattBereichAlt = false;
+export function __werkstattBereichAltSetzen(an: boolean) { __werkstattBereichAlt = an; }
+const WERKSTATT_WORT = /(?<![a-zäöüß])(?:HU\s*\/\s*AU|hauptuntersuchung|abgasuntersuchung|inspektion|ölwechsel|oelwechsel|motoröl|bremsbel(?:ä|ae)ge?|bremsscheiben?|bremsflüssigkeit|reifenwechsel|radwechsel|zahnriemen|kupplung|auspuff|stoßdämpfer|achsvermessung|einspritz[a-zäöüß]*|kfz-werkstatt|autowerkstatt|werkstatt[a-zäöüß]*|kilometerstand|km-stand|tachostand)(?![a-zäöüß])/i;
+const FAHRGESTELL = /\b(?:fahrgestell(?:-?nr\.?|nummer)|FIN|VIN)\s*:?\s*([A-HJ-NPR-Z0-9]{17})\b/i;
+const MOTORRAD_WORT = /(^|[^a-zäöü])(motorrad[a-zäöü]*|kraftrad|leichtkraftrad|krad|motorroller)($|[^a-zäöü])/i;
+const AUTO_WORT = /(^|[^a-zäöü])(auto|autos|pkw|pkws|personenkraftwagen|wohnmobil)($|[^a-zäöü])/i; // wie FA lib/fahrzeug-erkennung.ts: Auto vor Motorrad
+const kzNorm = (s: string) => s.toUpperCase().replace(/[^A-ZÄÖÜ0-9]/g, "");
+/** Fahrzeugbereich einer Werkstatt-/Fahrzeugunterlage: Kennzeichen (mit Feldwort) oder Fahrgestellnummer, dazu ein eigenes Fahrzeug
+ *  aus dem Haushalt oder ein Werkstatt-Wort. Motorrad nur bei Motorrad-Wort ohne Auto-Wort (Auto vor Motorrad wie die FA), sonst Auto & Mobilität. */
+export function werkstattBereich(text: string, kz?: string): { wert: "Auto & Mobilität" | "Motorrad"; grund: string } | undefined {
+  const fin = FAHRGESTELL.exec(text)?.[1];
+  if (!kz && !fin) return undefined;
+  const eigene = (HAUSHALT?.fahrzeuge || []).map((f) => kzNorm(typeof f === "string" ? f : f.kennzeichen));
+  const eigenes = kz && eigene.includes(kzNorm(kz));
+  const w = WERKSTATT_WORT.exec(text)?.[0];
+  if (!eigenes && !w) return undefined;
+  const was = kz ? `Kfz-Kennzeichen ${kz}` : "Fahrgestellnummer";
+  return { wert: MOTORRAD_WORT.test(text) && !AUTO_WORT.test(text) ? "Motorrad" : "Auto & Mobilität", grund: `${was} im Text und ${eigenes ? "eigenes Fahrzeug" : `„${w}“`} – Fahrzeugunterlage` };
+}
 export function haushaltSetzen(h: Haushalt | null | undefined) { HAUSHALT = h && Array.isArray(h.personen) ? h : null; }
 /** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte – seit 2.28.125 in `lib/ich.ts` (auch das Lernen braucht ihn). */
 export { ichSetzen, type Ich } from "./ich.ts";
