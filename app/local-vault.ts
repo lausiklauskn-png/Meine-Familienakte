@@ -3,6 +3,8 @@ import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisier
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
+import { cockpitRecordLabel } from "../lib/family-cockpit.ts";
+import { FELD_WORT, HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, artAusNotiz, notizMitFeld, notizSetzen, notizWert, unterlagenAusRegister, type AkteFeld, type AkteUnterlage } from "../lib/akte-vorbild.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
@@ -116,6 +118,8 @@ export type VaultAuditEntry = {
   action: string;
   recordId?: string | null;
   details: string;
+  /** 2.28.131: „Rückgängig“ – diese Einträge zählen nicht mehr (z. B. „von Hand“) */
+  zurueckIds?: string[];
 };
 
 type VaultIndex = {
@@ -3192,6 +3196,8 @@ export async function dokumenteBereichSetzen(handle: FileSystemDirectoryHandle, 
       // Brief 2026-12-08 Punkt 16: Bibliothek und Eingang zeigen den beim Ablegen gewählten Lebensbereich („FaWoGa: …“ in der Notiz) –
       // ohne diese Zeile blieb „Bereich ändern“ unsichtbar.
       if (document.notes && /(^|·\s*)FaWoGa: [^·]*/.test(document.notes)) document.notes = document.notes.replace(/((?:^|·\s*)FaWoGa: )[^·]*?(\s*(?:·|$))/, `$1${wert}$2`);
+      // 2.28.131: ohne „FaWoGa:“ bestimmte „Im Datei-Organizer eingeordnet: …“ bzw. die Art weiter den gezeigten Bereich – die Änderung blieb unsichtbar.
+      else if (!(globalThis as { __bereichMarkeAlt?: boolean }).__bereichMarkeAlt) document.notes = notizSetzen(document.notes, "FaWoGa", wert);
     }
     await writeIndex(handle, index);
     return n;
@@ -3353,6 +3359,78 @@ export async function dokumenteMailHerkunftSetzen(handle: FileSystemDirectoryHan
 }
 
 /** Sammelaktion „Person zuordnen“: je Dokument eine Verknüpfung „betrifft“; vorhandene bleiben unverändert. */
+/** 2.28.131 Vorbild-Abgleich: Unterlagen der Akte so, wie der Abgleich sie braucht (Absender/Art aus der Notiz, Bereich wie die Bibliothek,
+ *  Person aus der Verknüpfung, Text = Auszug, von Hand = Protokoll). Liest nur. */
+export async function vorbildUnterlagen(handle: FileSystemDirectoryHandle): Promise<AkteUnterlage[]> {
+  const index = await readIndex(handle);
+  return unterlagenAusRegister(index.documents, index.relations, index.auditLog, (d) => dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]));
+}
+
+export type FeldSetzen = { id: string; feld: AkteFeld; wert: string };
+/** Stand VOR einer Änderung – genug, um sie zurückzunehmen. */
+export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[]; protokoll?: string[] };
+
+/**
+ * 2.28.131: Absender, Art, Bereich oder Person einer oder mehrerer Unterlagen setzen – nur das Register; Originale (auch im Pro-Tresor) bleiben, wo sie sind.
+ * `vorbild` gesetzt = mitgeändert nach einem Vorbild (Protokoll „Aus Vorbild übernommen“, zählt nicht als von Hand); sonst von Hand („Absender geändert“ …).
+ * Person ersetzt die bisherige Person-Zuordnung („betrifft“). Gibt den Stand vorher für „Rückgängig“ zurück.
+ */
+export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }, o: { personDazu?: boolean } = {}) {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle); const am = new Date().toISOString();
+    const rueck: FeldRueck[] = []; let n = 0;
+    const personName = (id: string | null) => { const r = id ? index.records.find((x) => x.id === id) : null; return r ? cockpitRecordLabel(r) : (id || "–"); };
+    for (const a of liste) {
+      const document = index.documents.find((d) => d.id === a.id); const wert = a.wert.replace(/\s+/g, " ").trim().slice(0, 160);
+      if (!document || !wert) continue;
+      const personen = index.relations.filter((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "person" && (!r.relationType || r.relationType === "betrifft"));
+      if (!rueck.some((r) => r.id === document.id)) rueck.push({ id: document.id, notes: document.notes, category: document.category, personen: personen.map((r) => ({ ...r })) });
+      let alt: string | null;
+      if (a.feld === "person") {
+        if (!index.records.some((r) => r.id === wert && r.recordType === "person")) throw new Error("Die gewählte Person ist im Register nicht vorhanden.");
+        if (!o.personDazu && personen.length === 1 && personen[0].toId === wert) continue;
+        alt = personen.length ? personName(personen[0].toId) : null;
+        // personDazu (Steckbrief: „könnte zu … gehören“): weitere Person dazu, die bisherige bleibt
+        if (o.personDazu && personen.some((r) => r.toId === wert)) continue;
+        if (!o.personDazu) index.relations = index.relations.filter((r) => !personen.includes(r));
+        index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: document.id, toType: "person", toId: wert, relationType: "betrifft", createdAt: am, source: vorbild ? "Vorbild-Abgleich" : "Bibliothek", notes: null });
+      } else {
+        alt = a.feld === "bereich" ? dokumentBereich(document as unknown as Parameters<typeof dokumentBereich>[0]) : null;
+        const neu = notizMitFeld(document.notes, a.feld, wert);
+        if (neu === document.notes && (a.feld !== "bereich" || document.category === wert)) continue;
+        if (a.feld !== "bereich") alt = a.feld === "absender" ? notizWert(document.notes, "Absender") : artAusNotiz(document.notes);
+        document.notes = neu; if (a.feld === "bereich") document.category = wert;
+      }
+      document.updatedAt = am; n++;
+      const eintragId = crypto.randomUUID(); rueck.find((r) => r.id === document.id)!.protokoll = [...(rueck.find((r) => r.id === document.id)!.protokoll || []), eintragId];
+      const feldText = `${FELD_WORT[a.feld]} „${alt ?? "–"}“ → „${a.feld === "person" ? personName(wert) : wert}“`;
+      index.auditLog.unshift(vorbild
+        ? { id: eintragId, at: am, action: vorbild.aktion || VORBILD_AKTION, recordId: document.id, details: vorbild.aktion ? `${feldText} (${vorbild.grund}).` : `${feldText} wie „${vorbild.von}“ (${vorbild.grund}).` }
+        : { id: eintragId, at: am, action: HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.` });
+    }
+    if (n) await writeIndex(handle, index);
+    return { n, rueck };
+  });
+}
+
+/** „Rückgängig“: Notiz, Kategorie und Person-Zuordnung wie vorher. */
+export async function dokumenteFelderZurueck(handle: FileSystemDirectoryHandle, rueck: FeldRueck[]) {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
+    for (const r of rueck) {
+      const document = index.documents.find((d) => d.id === r.id); if (!document) continue;
+      document.notes = r.notes; document.category = r.category; document.updatedAt = am;
+      index.relations = index.relations.filter((x) => !(x.fromType === "document" && x.fromId === r.id && x.toType === "person" && (!x.relationType || x.relationType === "betrifft"))).concat(r.personen);
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VORBILD_ZURUECK, recordId: r.id, details: "Angaben wie vorher.", ...(r.protokoll?.length ? { zurueckIds: r.protokoll } : {}) });
+      n++;
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
+}
+
 export async function dokumenteZuordnen(handle: FileSystemDirectoryHandle, ids: string[], ziel: { type: FamilyRecordType; id: string }) {
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");

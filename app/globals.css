@@ -4844,3 +4844,40 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 .library-zeile-titel .titel-breit { display: contents; }
 @media (max-width: 600px) { .library-zeile-titel .titel-breit { display: none; } .library-zeile-titel .titel-handy { display: contents; } }
 .library-zeile .steuer-zelle { display: contents; }
+
+/* 2.28.131 Vorbild-Abgleich in der Bibliothek: EINE Zeile „Auch n weitere … ändern?“ (Maße nur aus den Variablen) */
+.vorbild-zeile { display: flex; flex-direction: column; gap: var(--knopf-luecke, 6px); margin: 4px 0; font-size: .8125rem; }
+.vorbild-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke, 6px); min-width: 0; }
+.vorbild-satz { flex: 1 1 14rem; min-width: 0; font-weight: 600; }
+.vorbild-satz.frage { padding: 0 6px; border-radius: 6px; }
+.vorbild-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 18rem; overflow-y: auto; }
+.vorbild-liste li label { display: flex; align-items: center; gap: var(--knopf-luecke, 6px); min-height: var(--zeile-hoehe, 2.25rem); min-width: 0; }
+.vorbild-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.vorbild-alt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #555); font-size: .75rem; }
+@media (max-width: 600px) { .vorbild-zeile { padding-right: 64px; } }
+.vorbild-alle-haken { display: inline-flex; align-items: center; gap: var(--knopf-luecke, 6px); font-weight: 600; white-space: nowrap; }
+/* 2.28.131 Zahlendreher-Warnung: eigene Zeile unter dem Eintrag (am Handy sonst ein schmaler Streifen) */
+.eintrag-zeile .zahlendreher { grid-column: 1 / -1; }
+
+/* 2.28.131 Griffe greifbar (Gerätefund Klaus: Tablet im geteilten Bildschirm, Handy): Griff der Seitenleiste und schwebender ✦-Knopf.
+   Fangzone mindestens 44×44 px (wächst mit A··A) per Skript (useFangzone): nur wo darunter NICHTS Bedienbares liegt – ein Knopf neben dem
+   Griff bleibt tippbar (Klaus: nichts verdecken); keine unsichtbare Fläche über dem Inhalt. Der ✦ ist mit 46 px schon groß genug. Kommt Maus/Stift
+   auf ≈ 40 px heran (data-nah) oder fasst ein Finger zu (data-fasst), wird es sichtbar ≈ 1,5× größer, solange gezogen wird (useNahGross in
+   app/fliegend.tsx). Der Griff lässt sich jetzt senkrecht verschieben (ab 6 px Weg; ein Tipp öffnet wie bisher). Beide bleiben Ausnahmen in
+   tests/ui/_feste-hoehen.mjs (Griff, ✦): kein Knopf im Knopfmaß, sondern ein Griff zum Ziehen. Gilt in jeder Breite, auch geteilt. */
+.seitenleiste-griff { position: relative; touch-action: none; transition: width .12s ease, height .12s ease; }
+.seitenleiste-griff[data-nah], .seitenleiste-griff[data-fasst] { width: 27px; height: 114px; background: var(--navy); }
+.seitenleiste-griff[data-nah] span, .seitenleiste-griff[data-fasst] span { width: 6px; height: 48px; }
+@media (max-width: 620px) {
+  .seitenleiste-griff[data-nah], .seitenleiste-griff[data-fasst] { width: 15px; height: 96px; }
+  .seitenleiste-griff[data-nah] span, .seitenleiste-griff[data-fasst] span { width: 4px; height: 39px; }
+}
+/* Größer nur optisch über einen Ring hinter dem Knopf (::after, gleiche Farbe), Kasten und Platz bleiben 46 px – NICHT `scale` (skaliert die Verschiebung
+   mit, der verschobene ✦ sprang) und NICHT Breite/Höhe (Kasten und Lage ändern sich, solange die Maus darüber steht; Probe ki-fenster-fliegend). */
+.ki-fab { isolation: isolate; }
+.ki-fab::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: inherit; box-shadow: inherit; transition: inset .12s ease; pointer-events: none; }
+/* Am Seitenende Platz für den ✦ (46 px + 16 px Rand): die letzte Zeile/der letzte Knopf liegt nie darunter, ohne den ✦ wegzuschieben. */
+main.site-main::after { content: ""; display: block; height: 4.5rem; }
+html { scroll-padding-bottom: 4.5rem; }
+.ki-fab[data-nah]::after, .ki-fab[data-fasst]::after { inset: -11.5px; }
+@media (prefers-reduced-motion: reduce) { .seitenleiste-griff, .ki-fab, .ki-fab::after { transition: none; } }

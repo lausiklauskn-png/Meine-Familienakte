@@ -16,11 +16,7 @@ export function ichPersonenMerken(records: ReadonlyArray<FamilyRecordUnion>) {
     const d = (r as { data?: PersonDaten }).data || {};
     return [r.id, { name: d.displayName || "", strasse: d.street, plz: d.postalCode, ort: d.city }];
   }));
-  abgleich = records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => {
-    const d = (r as { data?: PersonDaten & Record<string, unknown> }).data || {};
-    const sb = steckbriefLesen(d);
-    return { id: r.id, name: d.displayName || "", strasse: d.street, plz: d.postalCode, ort: d.city, geburt: d.birthDate, nummern: [...sb.ausweise.map((a) => a.nummer), ...sb.eintraege.map((e) => e.wert)].filter(Boolean) };
-  }).filter((p) => p.name);
+  abgleich = personAbgleichAus(records);
   haushaltQuelle = records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => {
     const d = (r as { data?: PersonDaten }).data || {};
     return { id: r.id, name: d.displayName || "", rolle: d.rolle, geburt: d.birthDate };
@@ -28,6 +24,14 @@ export function ichPersonenMerken(records: ReadonlyArray<FamilyRecordUnion>) {
   // 2.28.131 (HS5/Klaus 20.12.): Personen geändert (Name, Anschrift, Nummern …) → der Organizer im Rahmen ordnet neu ein (Brücke: „do-rahmen-personen“)
   const st = personenStand(abgleich), vorher = stand; stand = st;
   if (vorher && vorher !== st && typeof window !== "undefined") window.dispatchEvent(new Event(PERSONEN_GEAENDERT));
+}
+/** 2.28.131: Abgleich-Liste aus den Personen (auch für einen gerade gespeicherten, noch nicht neu geladenen Steckbrief). */
+export function personAbgleichAus(records: ReadonlyArray<FamilyRecordUnion>): PersonAbgleich[] {
+  return records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => {
+    const d = (r as { data?: PersonDaten & Record<string, unknown> }).data || {};
+    const sb = steckbriefLesen(d);
+    return { id: r.id, name: d.displayName || "", strasse: d.street, plz: d.postalCode, ort: d.city, geburt: d.birthDate, nummern: [...sb.ausweise.map((a) => a.nummer), ...sb.eintraege.map((e) => e.wert)].filter(Boolean) };
+  }).filter((p) => p.name);
 }
 /** Ereignis am Fenster der Akte, wenn sich die Personen geändert haben (die Organizer-Brücke reicht es als „do-rahmen-personen“ weiter). */
 export const PERSONEN_GEAENDERT = "familienakte:personen-geaendert";

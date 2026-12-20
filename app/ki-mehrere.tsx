@@ -10,16 +10,20 @@ import { gesundheitAufteilen, gesundheitHinweis, gesundheitVerdecktLesen, mitsen
 import { titelSchlecht } from "../stapel-werkzeug/ki-einordnen";
 import type { StapelKi } from "../stapel-werkzeug/anschluss";
 import { Fortschritt } from "./fortschritt";
+import { mitVorbild } from "../lib/akte-vorbild";
 
-export type KiStueck = { id: string; name: string; text: string; bereich: string; titel: string };
-export type KiUebernahme = { id: string; bereich?: string; titel?: string; frist?: { datum: string; was: string }; absender?: string; art?: string };
+export type KiStueck = { id: string; name: string; text: string; bereich: string; titel: string;
+  /** 2.28.131 (Bibliothek): heutige Angaben, Person der Akte im Text (bleibt auf dem Gerät) und die Vorbild-Zeile (geht verdeckt mit) */
+  absender?: string; art?: string; person?: string | null; personVorschlag?: { id: string; name: string; sicher: boolean } | null; vorbild?: string };
+export type KiUebernahme = { id: string; bereich?: string; titel?: string; frist?: { datum: string; was: string }; absender?: string; art?: string; person?: string };
 
-type Zeile = { s: KiStueck; v: KiSortVorschlag; bereich: boolean; titel: string; titelAn: boolean; frist: boolean };
+type Zeile = { s: KiStueck; v: KiSortVorschlag; bereich: boolean; titel: string; titelAn: boolean; frist: boolean; absender: boolean; art: boolean; person: boolean };
 
 export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, onClose }: {
   wo: "Eingang" | "Bibliothek"; stuecke: KiStueck[]; ohneText: number; ki: StapelKi; bereiche: readonly string[];
   onUebernehmen: (liste: KiUebernahme[]) => Promise<string>; onClose: () => void;
 }) {
+  const bib = wo === "Bibliothek";
   const [lauf, setLauf] = useState<{ i: number; n: number } | null>(null);
   const [hinweis, setHinweis] = useState("");
   // 2.28.123 (HS4): Gesundheitsunterlagen bleiben bei „Gesundheit verdecken“ hier (nach Bereich/Art, nicht nach Wörtern)
@@ -38,7 +42,11 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
     const v = m.get(s.id)!;
     const titelNeu = v.titel && v.titel !== s.titel ? v.titel : "";
     // Bereich vorausgewählt, wenn er sich ändert; Titel nur, wenn der alte nichtssagend ist; Frist nie (bewusst bestätigen).
-    return { s, v, bereich: !!v.bereich && v.bereich !== s.bereich, titel: titelNeu, titelAn: !!titelNeu && titelSchlecht(s.titel), frist: false };
+    // 2.28.131 (Bibliothek): Absender/Art vorausgewählt nur, wenn das Feld leer ist; Person nur, wenn die Akte sie sicher im Text erkennt und keine da ist
+    const neuAbs = bib && !!v.absender && v.absender !== (s.absender || ""), neuArt = bib && !!v.art && v.art !== (s.art || "");
+    const p = bib && s.personVorschlag && s.personVorschlag.id !== s.person ? s.personVorschlag : null;
+    return { s, v, bereich: !!v.bereich && v.bereich !== s.bereich, titel: titelNeu, titelAn: !!titelNeu && titelSchlecht(s.titel), frist: false,
+      absender: neuAbs && !s.absender, art: neuArt && !s.art, person: !!p && p.sicher && !s.person };
   });
   useEffect(() => {
     const g = gesundheitAufteilen(stuecke, (x) => ({ bereich: x.bereich, titel: x.titel, text: x.text }), gesundheitVerdecktLesen() && !mitGesund);
@@ -49,7 +57,8 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
     let aus = false;
     void (async () => {
       const weg = await ki.direkt(); const frager = "fragen" in weg ? weg : null;
-      const teile = g.senden.map((s) => ({ id: s.id, text: s.text }));
+      // 2.28.131: Vorbilder verdeckt mitgeben (Regel + „[Vorbild …]“ vor dem Text – geht durch dieselbe Maske)
+      const teile = g.senden.map((s) => ({ id: s.id, text: mitVorbild(s.text, s.vorbild) }));
       abbruch.current = new AbortController();
       if (frager) setLauf({ i: 0, n: Math.ceil(teile.length / KI_STUECK) });
       const r = await kiSortieren(tor, frager, teile, bereiche, ki.arten || [], { fortschritt: (i, n) => { if (!aus) setLauf({ i, n }); }, signal: abbruch.current.signal, jeStueck: (m) => { if (!aus) dazu(m); } });
@@ -62,10 +71,10 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
     return () => { aus = true; abbruch.current?.abort(); };
   }, [runde]); // eslint-disable-line react-hooks/exhaustive-deps
   const setz = (id: string, t: Partial<Zeile>) => setZeilen((z) => z && z.map((x) => x.s.id === id ? { ...x, ...t } : x));
-  const gewaehlt = (zeilen || []).filter((z) => z.bereich || (z.titelAn && z.titel.trim()) || (z.frist && z.v.frist));
+  const gewaehlt = (zeilen || []).filter((z) => z.bereich || (z.titelAn && z.titel.trim()) || (z.frist && z.v.frist) || z.absender || z.art || z.person);
   const los = async () => {
     setArbeit(true);
-    try { setErgebnis(await onUebernehmen(gewaehlt.map((z) => ({ id: z.s.id, ...(z.bereich ? { bereich: z.v.bereich } : {}), ...(z.titelAn && z.titel.trim() ? { titel: z.titel.trim() } : {}), ...(z.frist && z.v.frist ? { frist: z.v.frist } : {}), absender: z.v.absender || undefined, art: z.v.art || undefined })))); setZeilen(null); }
+    try { setErgebnis(await onUebernehmen(gewaehlt.map((z) => ({ id: z.s.id, ...(z.bereich ? { bereich: z.v.bereich } : {}), ...(z.titelAn && z.titel.trim() ? { titel: z.titel.trim() } : {}), ...(z.frist && z.v.frist ? { frist: z.v.frist } : {}), ...(bib ? { absender: z.absender ? z.v.absender : undefined, art: z.art ? z.v.art : undefined, person: z.person ? z.s.personVorschlag?.id : undefined } : { absender: z.v.absender || undefined, art: z.v.art || undefined }) })))); setZeilen(null); }
     catch (e) { setErgebnis(e instanceof Error ? e.message : "Nicht übernommen."); }
     finally { setArbeit(false); }
   };
@@ -85,7 +94,10 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
           {z.v.bereich && z.v.bereich !== z.s.bereich && <label><input type="checkbox" checked={z.bereich} onChange={(e) => setz(z.s.id, { bereich: e.target.checked })} data-feld="bereich"/><span>Bereich: <s>{z.s.bereich}</s> → {z.v.bereich}</span></label>}
           {z.titel && <label><input type="checkbox" checked={z.titelAn} onChange={(e) => setz(z.s.id, { titelAn: e.target.checked })} data-feld="titel-an"/><span>Titel:</span><input value={z.titel} onChange={(e) => setz(z.s.id, { titel: e.target.value })} data-feld="titel" aria-label="Neuer Titel"/></label>}
           {z.v.frist && <label><input type="checkbox" checked={z.frist} onChange={(e) => setz(z.s.id, { frist: e.target.checked })} data-feld="frist"/><span>Frist {z.v.frist.datum.split("-").reverse().join(".")}: {z.v.frist.was}</span></label>}
-          {(z.v.absender || z.v.art) && <small>{[z.v.absender, z.v.art].filter(Boolean).join(" · ")} <span className="ki-marke">von KI</span></small>}
+          {bib && z.v.absender && z.v.absender !== (z.s.absender || "") && <label><input type="checkbox" checked={z.absender} onChange={(e) => setz(z.s.id, { absender: e.target.checked })} data-feld="absender"/><span>Absender: {z.s.absender && <><s>{z.s.absender}</s> → </>}{z.v.absender}</span></label>}
+          {bib && z.v.art && z.v.art !== (z.s.art || "") && <label><input type="checkbox" checked={z.art} onChange={(e) => setz(z.s.id, { art: e.target.checked })} data-feld="art"/><span>Art: {z.s.art && <><s>{z.s.art}</s> → </>}{z.v.art}</span></label>}
+          {bib && z.s.personVorschlag && z.s.personVorschlag.id !== z.s.person && <label><input type="checkbox" checked={z.person} onChange={(e) => setz(z.s.id, { person: e.target.checked })} data-feld="person"/><span>Person: {z.s.personVorschlag.name}</span></label>}
+          {!bib && (z.v.absender || z.v.art) && <small>{[z.v.absender, z.v.art].filter(Boolean).join(" · ")} <span className="ki-marke">von KI</span></small>}
         </li>)}
       </ul>}
       {ergebnis && <p className="notiz-gespeichert" role="status" data-ki-mehrere-ergebnis>{ergebnis}</p>}
