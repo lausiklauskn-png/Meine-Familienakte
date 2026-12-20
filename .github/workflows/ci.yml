@@ -52,6 +52,8 @@ jobs:
         run: "! node scripts/run-stapel-tempo-tests.mjs --gegenprobe"
       - name: Gegenprobe 2.28.131 Briefe speichern – gemeinsame Seitenbilder in jedem Teil, Restzeit ohne Speichern (alter Stand) muss ROT sein
         run: "! node scripts/run-stapel-speichern-tests.mjs --gegenprobe"
+      - name: 2.28.132 Organizer-Herkunft – Gegenprobe (alter Stand – Dublette, Titel nur Datum) muss ROT sein
+        run: "! node scripts/run-organizer-herkunft-tests.mjs --gegenprobe"
       - name: 2.28.131 Personen (personenStand, nummer-aehnlich, Person bei erneuter Übergabe) – Gegenprobe muss ROT sein
         run: "! node scripts/run-personen-131-tests.mjs --gegenprobe"
       - name: Signierwerkzeug (Wegwerf-Schlüssel, kein echter)

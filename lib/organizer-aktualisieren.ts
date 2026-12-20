@@ -50,3 +50,56 @@ export function personAktualisierung(vorhanden: ReadonlyArray<{ id: string; toId
   const weg = vorhanden.filter((v) => vomOrganizer(v.source) && !neu.includes(v.toId)).map((v) => v.id);
   return { dazu, weg };
 }
+
+/** 2.28.132 (HS5/Klaus 20.12.: ~60 Unterlagen aus einer früheren Übergabe desselben Scan-Ordners; neu getrennt haben die Briefe andere Bytes):
+ *  Herkunft eines getrennten Briefs aus dem Organizer-Index (Quelldatei, deren Größe, Seiten 1-basiert). */
+export type OrganizerHerkunft = { datei: string; groesse?: number; seiten: number[] };
+export const organizerHerkunftAlt = () => !!(globalThis as { __organizerHerkunftAlt?: boolean }).__organizerHerkunftAlt;
+/** Herkunft aus dem Index lesen (Daten, nie Anweisung): nur ein Dateiname, eine Größe und ganze Seitenzahlen ≥ 1. */
+export function herkunftLesen(x: unknown): OrganizerHerkunft | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const r = x as Record<string, unknown>;
+  const datei = typeof r.datei === "string" ? r.datei.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 255) : "";
+  const seiten = Array.isArray(r.seiten) ? r.seiten.filter((s): s is number => Number.isInteger(s) && (s as number) >= 1 && (s as number) <= 100000).slice(0, 2000) : [];
+  if (!datei || !seiten.length) return undefined;
+  const groesse = Number.isInteger(r.groesse) && (r.groesse as number) > 0 ? r.groesse as number : undefined;
+  return { datei, ...(groesse ? { groesse } : {}), seiten };
+}
+const gleicheHerkunft = (a: OrganizerHerkunft, b: OrganizerHerkunft) => a.datei.toLocaleLowerCase("de") === b.datei.toLocaleLowerCase("de")
+  && (!a.groesse || !b.groesse || a.groesse === b.groesse) && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
+/** „<Stapel> – Brief k von n.pdf“ → „<stapel> – brief “ (klein), sonst null. */
+const BRIEF = /^(.*?) – Brief \d+ von \d+(?:_\d+)?\.[a-z0-9]{2,5}$/i;
+const stapelVon = (name: string) => { const m = BRIEF.exec(name.trim()); return m ? `${m[1].toLocaleLowerCase("de")} – brief ` : null; };
+const woerter = (t: string) => new Set((t.slice(0, 4000).toLocaleLowerCase("de").match(/[\p{L}\d][\p{L}\d.,/-]{2,}/gu) || []).map((w) => w.replace(/[.,]+$/, "")));
+/** Wie ähnlich zwei gelesene Texte sind (Anteil gemeinsamer Wörter, Zahlen eingeschlossen – Monat, Betrag, Datum unterscheiden Serienbriefe). */
+export function textAehnlich(a: string, b: string): number {
+  const A = woerter(a), B = woerter(b); if (A.size < 15 || B.size < 15) return 0;
+  let gemein = 0; for (const w of A) if (B.has(w)) gemein++;
+  return gemein / (A.size + B.size - gemein);
+}
+export type GegenstueckDok = { id: string; checksum?: string | null; originalName: string; sizeBytes: number; aussortiert?: unknown; organizerHerkunft?: OrganizerHerkunft | null; textAuszug?: string | null };
+/** Welche vorhandene Unterlage ist dieser Brief aus dem Organizer? 1 gleiche Prüfsumme, 2 gleicher Name + Größe, 3 gleiche Herkunft (Quelldatei + Seiten),
+ *  4 (Unterlagen aus einer früheren Übergabe ohne Herkunft) Brief desselben Stapels („<Stapel> – Brief k von n“) mit sehr ähnlichem Text – gleicher Name
+ *  ab 50 % gemeinsamer Wörter, sonst ab 80 % und deutlich vor dem nächsten (die Trennung kann sich seither geändert haben: „Brief 5 von 36“ ist dann
+ *  ein anderer Brief). Eine Unterlage mit anderer Herkunft ist nie das Gegenstück. `vergeben`: in dieser Übergabe schon zugeordnete Unterlagen. */
+export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[], neu: { checksum: string; name: string; size: number; herkunft?: OrganizerHerkunft; text?: string }, vergeben: ReadonlySet<string> = new Set()): { doc: D; wie: "pruefsumme" | "name" | "herkunft" | "text" } | null {
+  const da = docs.filter((d) => !d.aussortiert && !vergeben.has(d.id));
+  const p = da.find((d) => d.checksum === neu.checksum); if (p) return { doc: p, wie: "pruefsumme" };
+  const n = da.find((d) => d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") && d.sizeBytes === neu.size); if (n) return { doc: n, wie: "name" };
+  if (organizerHerkunftAlt()) return null;
+  if (neu.herkunft) { const h = da.find((d) => d.organizerHerkunft && gleicheHerkunft(d.organizerHerkunft, neu.herkunft!)); if (h) return { doc: h, wie: "herkunft" }; }
+  const stapel = stapelVon(neu.name); if (!stapel || !neu.text?.trim()) return null;
+  const kandidaten = da.filter((d) => d.originalName.toLocaleLowerCase("de").startsWith(stapel) && !!BRIEF.exec(d.originalName) && !d.organizerHerkunft && d.textAuszug?.trim())
+    .map((d) => ({ d, a: textAehnlich(neu.text!, d.textAuszug!), gleich: d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") }))
+    .sort((x, y) => y.a - x.a);
+  const g = kandidaten.find((k) => k.gleich);
+  if (g && g.a >= 0.5 && (kandidaten[0] === g || kandidaten[0].a - g.a < 0.1)) return { doc: g.d, wie: "text" };
+  const [erster, zweiter] = kandidaten;
+  if (erster && erster.a >= 0.8 && (!zweiter || erster.a - zweiter.a >= 0.1)) return { doc: erster.d, wie: "text" };
+  return null;
+}
+
+/** 2.28.132 (HS5): Antwort an die Zeile im Organizer, wenn der Brief schon in der Akte lag (aktualisiert statt neu). */
+export const SCHON_IN_AKTE = "Lag schon in der Familienakte – dort aktualisiert.";
+/** Zusatz der Schlusszeile der Übergabe: „ n schon in der Akte – Angaben aktualisiert.“ (leer ohne Treffer). */
+export const schonInAkteText = (n: number) => n > 0 ? ` ${n} schon in der Akte – Angaben aktualisiert.` : "";

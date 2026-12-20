@@ -2,6 +2,7 @@
 // Pin public/apps/organizer.herkunft.json, tools/organizer-app-nachziehen.mjs) in einem Rahmen. Speicher, Ordnerzugriff und
 // Übergabe stellt die Brücke public/apps/fa-organizer-bruecke.js. Was der Organizer übergibt, geht in den Eingang der Akte – mit
 // seiner Sortierung als Vorschlag; von dir Bestätigtes legt der Eingang danach selbst ab (alle Prüfungen wie sonst auch).
+import { SCHON_IN_AKTE, schonInAkteText } from "../lib/organizer-aktualisieren.ts";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
@@ -177,7 +178,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
     window.addEventListener(ORGANIZER_LEEREN, h); return () => window.removeEventListener(ORGANIZER_LEEREN, h); }, []);
   const [bereit, setBereit] = useState(false);
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string; neu?: boolean } | null>(null);
-  const lauf = useRef(new Map<string, { gesamt: number; abgelegt: number; zurueck: string[]; fehlt: string[] }>());
+  const lauf = useRef(new Map<string, { gesamt: number; abgelegt: number; aktualisiert?: number; zurueck: string[]; fehlt: string[] }>());
   const zurueck = useRef(onZurueck); zurueck.current = onZurueck;
   const knopf = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -252,10 +253,10 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       const a = (e as CustomEvent<BriefAntwort>).detail; if (!a) return;
       rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text }, location.origin);
       const l = lauf.current.get(a.uebergabe); if (!l) return;
-      if (a.stand === "abgelegt") l.abgelegt++; else l.zurueck.push(`„${a.name}“ – ${a.text}`);
+      if (a.stand === "abgelegt") { l.abgelegt++; if (a.text === SCHON_IN_AKTE) l.aktualisiert = (l.aktualisiert || 0) + 1; } else l.zurueck.push(`„${a.name}“ – ${a.text}`);
       const fertig = l.abgelegt + l.zurueck.length >= l.gesamt;
       // HS2 14.12.: „Neu hinzufügen“ nur, wenn in DIESER Übergabe wirklich eine Datei fehlte – und dann steht es auch im Satz
-      setMeldung({ neu: l.fehlt.length > 0, ok: !l.zurueck.length && !l.fehlt.length, text: `${fertig ? "✓ " : ""}${l.abgelegt} von ${l.gesamt} in der Familienakte abgelegt.${l.zurueck.length ? ` Zurück im Organizer: ${l.zurueck.join(" · ")}` : ""}${l.fehlt.length ? ` Nicht lesbar: ${l.fehlt.map((n) => `„${n}“`).join(", ")} – bitte neu hinzufügen.` : ""}` });
+      setMeldung({ neu: l.fehlt.length > 0, ok: !l.zurueck.length && !l.fehlt.length, text: `${fertig ? "✓ " : ""}${l.abgelegt} von ${l.gesamt} in der Familienakte abgelegt.${schonInAkteText(l.aktualisiert || 0)}${l.zurueck.length ? ` Zurück im Organizer: ${l.zurueck.join(" · ")}` : ""}${l.fehlt.length ? ` Nicht lesbar: ${l.fehlt.map((n) => `„${n}“`).join(", ")} – bitte neu hinzufügen.` : ""}` });
       if (fertig) { lauf.current.delete(a.uebergabe); annahme.ende(l.abgelegt, l.zurueck.length); }
       else annahme.stand(l.abgelegt + l.zurueck.length, l.gesamt, "legt in die Familienakte ab");
     };

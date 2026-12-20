@@ -1,3 +1,4 @@
+import { SCHON_IN_AKTE } from "../lib/organizer-aktualisieren.ts";
 import { bedeutungAnbinden } from "./bedeutung-aufbau";
 import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
 import { betragText, hauptBetrag } from "../lib/betraege";
@@ -1243,7 +1244,7 @@ function HealthPortalContent() {
     bereit.forEach((i) => organizerVersucht.current.add(i.id));
     void sammelAblegenRef.current(bereit.map((i) => i.id), [], () => undefined, new Map(bereit.map((i) => [i.id, i.organizerFertig!]))).then((r) => {
       const ok = new Set(r.abgelegtIds);
-      for (const i of bereit) { const h = herkunftVon(i.id); if (h && ok.has(i.id)) herkunftVergessen(i.id); if (h && ok.has(i.id)) briefMelden({ uebergabe: h.uebergabe, pfad: h.pfad, name: i.file.name, stand: "abgelegt", text: r.aktualisiertIds?.includes(i.id) ? "Lag schon in der Familienakte – dort aktualisiert." : "Liegt in der Familienakte." }); }
+      for (const i of bereit) { const h = herkunftVon(i.id); if (h && ok.has(i.id)) herkunftVergessen(i.id); if (h && ok.has(i.id)) briefMelden({ uebergabe: h.uebergabe, pfad: h.pfad, name: i.file.name, stand: "abgelegt", text: r.aktualisiertIds?.includes(i.id) ? SCHON_IN_AKTE : "Liegt in der Familienakte." }); }
       zurueck(bereit.filter((i) => !ok.has(i.id)), (i) => grundFuerOrganizer(sammelLage(i, aktuelleGrenze().bytes).grund, i.error || (r.fehler.find((f) => f.includes(`„${i.file.name}“`) || f.includes(i.file.name.replace(/\.[^.]+$/, ""))) || "").replace(/^„[^“]*“:?\s*/, "").replace(/^bitte einzeln prüfen \(✎\)\.?$/, "") || null));
     });
   }, [centralIntakeQueue, vaultHandle, intakeBusy]);
@@ -1407,7 +1408,7 @@ function HealthPortalContent() {
     const fehler: string[] = []; const neu: LocalDocument[] = []; const gespeichertAls = new Map<string, string>();
     const genauNeu: Array<{ id: string; name: string; mime?: string }> = [];
     const kiVorgaenge = new Map<string, { docs: string[]; quelle: string }>(); const kiOrgs = new Map<string, string>();
-    let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0; const aktualisiertIds: string[] = [];
+    let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0; const aktualisiertIds: string[] = []; const zugeordnet = new Set<string>();
     for (const id of ids) {
       const queued = centralIntakeQueue.find((entry) => entry.id === id);
       const name = queued?.analysis ? queued.analysis.title : queued?.file.name || id;
@@ -1446,8 +1447,10 @@ function HealthPortalContent() {
           // 2.28.131: die Person(en), die der Organizer jetzt nennt – nur vorhandene Personen gleichen Namens (wie kiVerknuepfen)
           const pers = (kiA.betrifft || []).map((n) => familyRecords.find((r) => r.recordType === "person" && String((r.data as { displayName?: string }).displayName || "").trim().toLocaleLowerCase("de") === n.trim().toLocaleLowerCase("de"))).filter((r): r is FamilyRecordUnion => !!r);
           const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: kiA.betraege },
-            { ids: pers.map((r) => r.id), quellen: [kiA.quelle || "Datei-Organizer", "Datei-Organizer", QUELLE_GROSSE_KI], namen: Object.fromEntries(familyRecords.filter((r) => r.recordType === "person").map((r) => [r.id, String((r.data as { displayName?: string }).displayName || r.id)])) });
+            { ids: pers.map((r) => r.id), quellen: [kiA.quelle || "Datei-Organizer", "Datei-Organizer", QUELLE_GROSSE_KI], namen: Object.fromEntries(familyRecords.filter((r) => r.recordType === "person").map((r) => [r.id, String((r.data as { displayName?: string }).displayName || r.id)])) },
+            { herkunft: kiA.herkunft, text, vergeben: zugeordnet }); // 2.28.132: derselbe Brief auch mit anderen Bytes (neu getrennt)
           if (akt) {
+            zugeordnet.add(akt.document.id);
             neu.push(akt.document); gespeichertAls.set(id, akt.document.id); aktualisiertIds.push(id);
             if (kiA.vorgangAnlegen && kiA.vorgang) { const fall = offenerVorgangNamens(familyRecords, kiA.vorgang); if (!fall || !familyRelations.some((r) => r.fromId === akt.document.id && r.toId === fall.id)) { const v = kiVorgaenge.get(kiA.vorgang) || { docs: [], quelle: kiA.quelle || QUELLE_GROSSE_KI }; v.docs.push(akt.document.id); kiVorgaenge.set(kiA.vorgang, v); } }
             if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: akt.document.id, error: null } : entry))) fehler.push(`„${dokumentTitel(akt.document)}“ ist aktualisiert, der Arbeitsstand des Eingangs nicht.`);
@@ -1455,7 +1458,7 @@ function HealthPortalContent() {
           }
         }
         const scan = (file as DocumentScanPdfFile).documentScan;
-        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
+        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), ...(kiA?.herkunft ? { organizerHerkunft: kiA.herkunft } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
