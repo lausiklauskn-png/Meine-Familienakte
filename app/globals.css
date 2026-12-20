@@ -4872,11 +4872,12 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
   .seitenleiste-griff[data-nah], .seitenleiste-griff[data-fasst] { width: 15px; height: 96px; }
   .seitenleiste-griff[data-nah] span, .seitenleiste-griff[data-fasst] span { width: 4px; height: 39px; }
 }
-/* Größer über Breite/Höhe, Mitte bleibt (negativer Rand rechts/unten gleicht aus) – NICHT `scale`: das skaliert die Verschiebung (transform) mit, der
-   verschobene ✦ sprang beim Annähern um das 1,5-Fache (Fund der Probe griffe-131). */
-.ki-fab { transition: width .12s ease, height .12s ease, margin .12s ease; }
+/* Größer nur optisch über einen Ring hinter dem Knopf (::after, gleiche Farbe), Kasten und Platz bleiben 46 px – NICHT `scale` (skaliert die Verschiebung
+   mit, der verschobene ✦ sprang) und NICHT Breite/Höhe (Kasten und Lage ändern sich, solange die Maus darüber steht; Probe ki-fenster-fliegend). */
+.ki-fab { isolation: isolate; }
+.ki-fab::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: inherit; box-shadow: inherit; transition: inset .12s ease; pointer-events: none; }
 /* Am Seitenende Platz für den ✦ (46 px + 16 px Rand): die letzte Zeile/der letzte Knopf liegt nie darunter, ohne den ✦ wegzuschieben. */
 main.site-main::after { content: ""; display: block; height: 4.5rem; }
 html { scroll-padding-bottom: 4.5rem; }
-.ki-fab[data-nah], .ki-fab[data-fasst] { width: 69px; height: 69px; margin: 0 -11.5px -11.5px 0; }
-@media (prefers-reduced-motion: reduce) { .seitenleiste-griff, .ki-fab { transition: none; } }
+.ki-fab[data-nah]::after, .ki-fab[data-fasst]::after { inset: -11.5px; }
+@media (prefers-reduced-motion: reduce) { .seitenleiste-griff, .ki-fab, .ki-fab::after { transition: none; } }

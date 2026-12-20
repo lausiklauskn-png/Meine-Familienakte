@@ -16,8 +16,10 @@ try {
     const errors = collectErrors(page);
     const cdp = await ctx.newCDPSession(page);
     const lage = async (sel) => page.locator(sel).evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, cy: r.top + r.height / 2, cx: r.left + r.width / 2 }; });
+    // der ✦ wächst nur optisch (Ring ::after), sein Kasten bleibt 46 px
+    const sichtbar = async (sel) => page.locator(sel).evaluate((e) => Math.max(e.getBoundingClientRect().width, parseFloat(getComputedStyle(e, "::after").width) || 0));
     const zustand = () => page.evaluate(() => ({ griff: document.querySelector(".seitenleiste-griff")?.dataset.fasst || "", ki: document.querySelector(".ki-fab")?.dataset.fasst || "",
-      gb: document.querySelector(".seitenleiste-griff")?.getBoundingClientRect().width || 0, kb: document.querySelector(".ki-fab")?.getBoundingClientRect().width || 0 }));
+      gb: document.querySelector(".seitenleiste-griff")?.getBoundingClientRect().width || 0, kb: (() => { const e = document.querySelector(".ki-fab"); return e ? Math.max(e.getBoundingClientRect().width, parseFloat(getComputedStyle(e, "::after").width) || 0) : 0; })() }));
     const finger = async (wege) => {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: wege[0][0], y: wege[0][1] }] });
       for (const [x, y] of wege.slice(1)) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] }); await page.waitForTimeout(16); }
@@ -120,9 +122,9 @@ try {
       await page.mouse.move(g.x - 30, g.cy); await page.waitForTimeout(200);
       const gn = await lage(".seitenleiste-griff"); await page.screenshot({ path: `${FOTO}/griff-nah-${w}.png` });
       await page.mouse.move(k.x - 25, k.cy); await page.waitForTimeout(200);
-      const kn = await lage(".ki-fab"); await page.screenshot({ path: `${FOTO}/ki-nah-${w}.png` });
+      const kn = { w: await sichtbar(".ki-fab") }; await page.screenshot({ path: `${FOTO}/ki-nah-${w}.png` });
       await page.mouse.move(400, 400); await page.waitForTimeout(200);
-      const gw = await lage(".seitenleiste-griff"), kw = await lage(".ki-fab");
+      const gw = await lage(".seitenleiste-griff"), kw = { w: await sichtbar(".ki-fab") };
       return soll(gn.w >= g.w * 1.4 && kn.w >= k.w * 1.4 && Math.abs(gw.w - g.w) < 1 && Math.abs(kw.w - k.w) < 1, { g: g.w, gn: gn.w, gw: gw.w, k: k.w, kn: kn.w, kw: kw.w });
     });
 
