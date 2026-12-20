@@ -146,7 +146,7 @@ export function lehrfaelle(zeilen: Array<EingangPlanZeile & { wahl: string }>, a
  * auch, was nach beantworteten Fragen von Hand angehakt wurde). */
 export const direktAblegen = (z: Pick<PlanEintrag, "sicher">) => z.sicher !== "niedrig";
 
-export type KiAblage = { bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
+export type KiAblage = { /** 2.28.132: getrennter Brief aus dem Organizer – Quelldatei + Seiten (erkennt eine erneute Übergabe) */ herkunft?: { datei: string; groesse?: number; seiten: number[] }; bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
   vorgangAnlegen: boolean; fristen: Array<{ title: string; dueAt: string; reminderAt?: string; /** Fundstelle (S4) */ zitat?: string; /** im Organizer vom Nutzer bestätigt (sicherheit.frist „von dir“) – nur dann fest (S4) */ vonDir?: boolean }>; notiz: string; quelle?: string;
   /** 121 B: Titel der Unterlage aus Organizer/KI (nie „Brief n von m“); leer = Titel des Kerns bleibt. */ titel?: string;
   /** 2.28.124: Briefdatum aus dem Organizer-Index (JJJJ-MM-TT), nie der Übergabetag; leer = kein Briefdatum bekannt. */ datum?: string;

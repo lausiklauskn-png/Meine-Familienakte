@@ -1,5 +1,5 @@
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
-import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, personAktualisierung, type AktualisierungsNeu } from "../lib/organizer-aktualisieren.ts";
+import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
@@ -100,6 +100,8 @@ export type LocalDocument = {
   aussortiert?: { am: string; vorherPfad: string; verschoben: boolean } | null;
   /** S12: Herkunft aus einer Mail (Private Brain Pro, `herkunft` beim Ablegen) – für „Mail öffnen ›“ an der Unterlage. */
   mailHerkunft?: MailHerkunft | null;
+  /** 2.28.132: getrennter Brief aus dem Datei-Organizer – Quelldatei, Größe, Seiten (1-basiert); erkennt eine erneute Übergabe mit anderen Bytes. */
+  organizerHerkunft?: OrganizerHerkunft | null;
   /** Steuermappe (Bausitzung D, 08.12.2026): Merkmal „Für die Steuer“ (Jahr, Kategorie, Person, Betrag) oder bewusst „nein“. */
   steuer?: SteuerMerkmal | null;
   /** 2.28.125: Beträge mit Rolle (Hauptbetrag vorn mit `haupt: true`), z. B. aus dem Datei-Organizer. Alte Dokumente: keine. */
@@ -2969,7 +2971,7 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
   });
 }
 
-export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null }) {
+export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; organizerHerkunft?: OrganizerHerkunft | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
@@ -3023,7 +3025,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     addedAt, updatedAt: addedAt, storedPath, relativePath: storedPath,
     storageType, oneDrivePath: !proId && identity.storageKind === "onedrive" ? storedPath : null,
     source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor",
-    checksum, ...(kennung ? { pdfKennung: kennung } : {}), ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
+    checksum, ...(kennung ? { pdfKennung: kennung } : {}), ...(data.organizerHerkunft ? { organizerHerkunft: data.organizerHerkunft } : {}), ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
     storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
     scanPageCount: data.scanPageCount, scanOriginalCount: scanOriginals.length, scanOriginalsPath, ...(proId ? { proScanOriginals } : {}),
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),
@@ -3268,13 +3270,16 @@ export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle
 /** 2.28.125: erneute Übergabe aus dem Organizer – das vorhandene Dokument (gleiche Prüfsumme, sonst Name + Größe) wird aktualisiert statt
  *  einer Dublette (lib/organizer-aktualisieren.ts). Von Hand geänderte Felder bleiben. Protokoll „aus dem Organizer aktualisiert“ alt → neu.
  *  Rückgabe: null = kein vorhandenes Dokument (dann wird normal abgelegt). */
-export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu, personen?: { ids: string[]; quellen: string[]; namen?: Record<string, string> }): Promise<{ document: LocalDocument; aenderungen: string[] } | null> {
+export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu, personen?: { ids: string[]; quellen: string[]; namen?: Record<string, string> },
+  // 2.28.132: Herkunft (Quelldatei + Seiten) und Text des Briefs – erkennen denselben Brief auch mit anderen Bytes; `vergeben` = in dieser Übergabe schon zugeordnet
+  wieder?: { herkunft?: OrganizerHerkunft; text?: string; vergeben?: ReadonlySet<string> }): Promise<{ document: LocalDocument; aenderungen: string[]; wie: string } | null> {
   return kurzErneut(async () => {
     if (organizerAktualisierenAlt()) return null;
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle); const checksum = await fileChecksum(file);
-    const document = index.documents.find((d) => d.checksum === checksum && !d.aussortiert) || index.documents.find((d) => !d.aussortiert && d.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && d.sizeBytes === file.size);
-    if (!document) return null;
+    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, herkunft: wieder?.herkunft, text: wieder?.text }, wieder?.vergeben);
+    if (!treffer) return null;
+    const document = treffer.doc;
     const protokoll = index.auditLog.filter((e) => e.recordId === document.id);
     const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert") };
     const { felder, aenderungen } = organizerAktualisierung({ titel: document.titel, category: document.category, documentDate: document.documentDate, notes: document.notes, betraege: document.betraege }, { ...neu, betraege: betraegeLesen(neu.betraege) }, vonHand);
@@ -3289,7 +3294,11 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
       for (const toId of pa.dazu) index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: document.id, toType: "person", toId, relationType: "betrifft", createdAt: am, source: personen!.quellen[0] || "Datei-Organizer", notes: null });
       aenderungen.push(`Person: „${alt.join(", ") || "–"}“ → „${neuN.join(", ") || "–"}“`);
     }
-    if (aenderungen.length) {
+    // 2.28.132: die Herkunft merken (eine spätere Übergabe erkennt den Brief dann direkt daran); bei einem Treffer über den Text steht es im Protokoll
+    const herkunftNeu = !!wieder?.herkunft && !document.organizerHerkunft && !organizerHerkunftAlt();
+    if (herkunftNeu) document.organizerHerkunft = wieder!.herkunft!;
+    if (treffer.wie === "text") aenderungen.push("derselbe Brief (neu getrennt, Text gleich) – Datei bleibt die vorhandene");
+    if (aenderungen.length || herkunftNeu) {
       const am = new Date().toISOString();
       if (felder.titel !== undefined) document.titel = felder.titel;
       if (felder.category !== undefined) document.category = felder.category;
@@ -3300,7 +3309,7 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
       index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: ORGANIZER_AKTUALISIERT, recordId: document.id, details: aenderungen.join(" · ").slice(0, 900) });
       await writeIndex(handle, index);
     }
-    return { document, aenderungen };
+    return { document, aenderungen, wie: treffer.wie };
   });
 }
 

@@ -5,6 +5,7 @@
  * Was der Organizer als doppelt markiert hat, wird nicht geholt, wenn das Gegenstück im selben Ordner liegt.
  * Rein, ohne Browser. Der Index ist fremder Inhalt: nur schlichte Texte, feste Längen, keine Pfade.
  */
+import { herkunftLesen, organizerHerkunftAlt } from "./organizer-aktualisieren.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { KiAblage } from "./ki-sortieren-eingang";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
@@ -54,8 +55,13 @@ export function titelSaeubern(titel: string): string {
 export function ablageTitel(o: { art?: string | null; absender?: string | null; datum?: string | null }): string {
   const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(o.datum || "");
   const abs = o.absender && o.absender !== "unbekannt" ? o.absender.trim() : "";
-  return titelSaeubern([o.art?.trim(), abs, d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" · "));
+  // 2.28.132 (HS5/Klaus 20.12.: ein Titel bestand nur aus dem Datum): ohne Art und Absender „Unterlage · Datum“
+  const art = o.art?.trim() || (!abs && d && !nurDatumAlt() ? "Unterlage" : "");
+  return titelSaeubern([art, abs, d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" · "));
 }
+const nurDatumAlt = () => !!(globalThis as { __titelNurDatumAlt?: boolean }).__titelNurDatumAlt;
+/** Nur ein Datum („15.03.2002“, „2002-03-15“, „15.03.2002 · 16.03.2002“) – kein Titel. */
+const NUR_DATUM = /^(\d{1,2}\.\d{1,2}\.\d{2,4}|\d{4}-\d{2}-\d{2})(\s*·\s*(\d{1,2}\.\d{1,2}\.\d{2,4}|\d{4}-\d{2}-\d{2}))*$/;
 /** 2.28.124 (Klaus, Tablet 2.28.123: „Arbeitsverhältnis · Muster Post AG · 17.12.2026“ bei einer Unterlage ohne Briefdatum): das Datum aus
  *  dem Index gilt nur als Briefdatum, wenn es nicht der Übergabetag ist – es sei denn, du hast es im Organizer selbst bestätigt. Ein Titel
  *  aus dem Organizer verliert ein angehängtes Datum, das nicht dieses Briefdatum ist. Gegenprobe-Schalter `__titelDatumAlt`. */
@@ -73,7 +79,7 @@ function organizerTitel(r: Record<string, unknown>, _dateiname: string, art: str
     if (m && `${m[3]}-${m[2]}-${m[1]}` !== brief) name = name.slice(0, m.index).trim();
   }
   name = titelSaeubern(name);
-  if (name && !titelSchlecht(name)) return name; // ein sprechender Dateiname ist ein Organizer-Name; nur Zeitstempel, „Brief n von m“, „Scan 12“ zählen nicht
+  if (name && !titelSchlecht(name) && (nurDatumAlt() || !NUR_DATUM.test(name))) return name; // ein sprechender Dateiname ist ein Organizer-Name; nur Zeitstempel, „Brief n von m“, „Scan 12“ zählen nicht
   return ablageTitel({ art, absender, datum: brief });
 }
 
@@ -143,7 +149,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
       fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender, briefDatum(r, heute)), ...(briefDatum(r, heute) ? { datum: briefDatum(r, heute) } : {}),
-        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE, ...(betraege.length ? { betraege } : {}),
+        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE, ...(!organizerHerkunftAlt() && herkunftLesen(r.herkunft) ? { herkunft: herkunftLesen(r.herkunft) } : {}), ...(betraege.length ? { betraege } : {}),
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
         notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
