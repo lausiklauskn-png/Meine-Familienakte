@@ -1,0 +1,20 @@
+{
+  "version": "2.28.131",
+  "source": "96e6116",
+  "recordedUtc": "2026-12-20T17:00:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5 (Klaus 20.12., Sammel mit Datei-Organizer 0.4.47). Fassungs-PR #446, veröffentlicht von HS5 am 20.12.; Nachweis eingetragen vom Strang DO-125 (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#443 Personen für den Organizer (Brücke personenStand/personImText). #444 Akte sortiert selbst (Vorbild-Abgleich, Neu einordnen, Person). #445 Paket stapel-werkzeug: Briefe speichern schnell (je Teil nur die genutzten Seitenbilder, `ressourcenSchlank`) und Restzeit mit Speicherphase. #446 Fassung 2.28.131 mit Organizer-Klon @ Datei-Organizer 0.4.47 (main cd85255: #200 Kontoauszüge, #201 Personen der Akte → neu einordnen, #202 Titel wandert mit / Sammel-Bearbeiten, #203 Griff der Seitenleiste, #204 Briefe speichern schnell und Teil fortsetzen, #205 Fassung 0.4.47). KERN_STAND 2.28.131.",
+  "releases": [
+    { "tag": "android-v2.28.131", "run": 50650287436, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release auf main 96e6116; SHA256SUMS 206 Bytes." },
+    { "tag": "windows-v2.28.131", "run": 50650289289, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release auf main 96e6116; latest.json 568 Bytes." },
+    { "tag": "pwa", "run": 50650279848, "attempt": 1, "ergebnis": "success", "hinweis": "PWA über GitHub Pages auf main 96e6116 (Push-Lauf)." },
+    { "tag": "v2.28.131", "run": 50653074503, "attempt": 1, "ergebnis": "success", "hinweis": "Marktplatz-Release auf main 96e6116: APK und Windows-Installer byte-gleich (gleiche Größe und SHA-256 wie oben, GitHub-Digest verglichen), dazu SHA256SUMS-marktplatz (211 Bytes, sha256 172bfdc9b6c619b7f1688f9aa7af714dcffea4e5e20c96e53f95a1ae791dcf9d)." }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.131.apk", "bytes": 123656767, "sha256": "a214e9974269edac4cd6041863015c87889a00527b0feb03c933b08b8ee23175", "quelle": "von HS5 anonym heruntergeladen und nachgerechnet (20.12.2026); stimmt mit dem GitHub-Digest des Release-Assets (von DO-125 verglichen)" },
+    { "name": "Familienakte-Einzeldatei-2.28.131.html", "bytes": 6880724, "sha256": "08d232a080e1db1235042e39030aaf1602b6de641429215309ed93f256d3ef71", "quelle": "GitHub-Digest des Release-Assets" },
+    { "name": "Familienakte-Windows-2.28.131-x64-setup.exe", "bytes": 114513772, "sha256": "be9055112bc9a1ec731ab5b0d5eaaffd6b663165bd677f8752e21ce11fe99e05", "quelle": "von HS5 anonym heruntergeladen und nachgerechnet (20.12.2026); stimmt mit dem GitHub-Digest des Release-Assets (von DO-125 verglichen)" }
+  ],
+  "ci": "Release-Läufe 50650287436 (Android), 50650289289 (Windows), 50650279848 (PWA) und 50653074503 (Marktplatz) grün auf 96e6116 (je Versuch 1).",
+  "geraet": "am Gerät noch nicht geprüft"
+}
