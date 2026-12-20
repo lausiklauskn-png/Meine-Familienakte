@@ -47,7 +47,7 @@ export function ichImText(p: IchPerson | null | undefined, text: string): IchImT
 export type PersonAbgleich = { id: string; name: string; strasse?: string; plz?: string; ort?: string; geburt?: string; nummern?: string[] };
 export type PersonTreffer = { id: string; name: string; treffer: string[]; sicher: boolean };
 /** Gewicht je Trefferart: was nur diese eine Person hat (voller Name, Nummer, Geburtsdatum) zählt mehr als die geteilte Anschrift. */
-export const TREFFER_GEWICHT: Record<string, number> = { name: 3, nummer: 3, geburtsdatum: 3, "vorname+ort": 2, "nachname+strasse": 1, "strasse+plz": 1, strasse: 1, "plz+ort": 1 };
+export const TREFFER_GEWICHT: Record<string, number> = { name: 3, nummer: 3, geburtsdatum: 3, "vorname+ort": 2, "nachname+strasse": 1, "strasse+plz": 1, strasse: 1, "plz+ort": 1, "nummer-aehnlich": 1 };
 const STARK = new Set(["name", "nummer", "geburtsdatum"]);
 const dicht = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Datum „JJJJ-MM-TT“ in den üblichen Schreibweisen im Text (24.02.1997, 24.2.1997, 24.02.97). */
@@ -73,7 +73,36 @@ export function personTreffer(p: PersonAbgleich, text: string): string[] {
   if (datumImText(p.geburt, text)) tr.push("geburtsdatum");
   const td = dicht(text);
   if ((p.nummern || []).some((n) => { const d = dicht(n); return d.length >= 5 && /\d/.test(d) && td.includes(d); })) tr.push("nummer");
+  // 2.28.131 (HS5/Klaus 20.12.): eine Nummer im Text, die nur in einer Ziffer oder zwei vertauschten von einer Nummer des Steckbriefs abweicht –
+  // „nummer-aehnlich“ (schwach, nie allein sicher): der Organizer stellt das Feld auf „bitte prüfen … Zahlendreher?“
+  else if (!zahlendreherAlt()) {
+    const tok = textTeile(text);
+    if ((p.nummern || []).some((n) => { const d = dicht(n); return d.length >= 6 && (d.match(/\d/g) || []).length >= 5 && tok.some((t) => zahlendreher(t, d)); })) tr.push("nummer-aehnlich");
+  }
   return tr;
+}
+const zahlendreherAlt = () => !!(globalThis as { __nummerAehnlichAlt?: boolean }).__nummerAehnlichAlt;
+/** Zahlendreher (gleich wie der Organizer-Kern `zahlendreher` in lib/sortierkern/vorbild.ts): gleich lang, ≥ 6 Zeichen mit ≥ 5 Ziffern, genau eine
+ *  Ziffer anders oder genau zwei benachbarte vertauscht. */
+export function zahlendreher(a: string, b: string): boolean {
+  a = dicht(a); b = dicht(b);
+  if (a === b || a.length !== b.length || a.length < 6 || (a.match(/\d/g) || []).length < 5) return false;
+  const anders = [...a].map((ch, i) => (ch !== b[i] ? i : -1)).filter((i) => i >= 0);
+  if (anders.length === 1) return /\d/.test(a[anders[0]]) && /\d/.test(b[anders[0]]);
+  return anders.length === 2 && anders[1] === anders[0] + 1 && a[anders[0]] === b[anders[1]] && a[anders[1]] === b[anders[0]];
+}
+/** Zeichenfolgen des Texts, die eine Nummer sein können: einzelne Wörter und bis zu 4 aufeinanderfolgende (Nummern mit Leerzeichen/Punkten). */
+function textTeile(text: string): string[] {
+  const roh = String(text || "").split(/[^A-Za-z0-9]+/).filter(Boolean), aus = new Set<string>();
+  for (let i = 0; i < roh.length; i++) { let s = ""; for (let j = i; j < Math.min(roh.length, i + 4); j++) { s += roh[j].toLowerCase(); if (s.length > 30) break; aus.add(s); } }
+  return [...aus];
+}
+/** 2.28.131: Stand der Personen (kurzer Prüfwert über Kennung, Name, Anschrift, Geburtsdatum, Nummern) – ändert er sich, ordnet der Organizer neu ein.
+ *  Nur der Prüfwert verlässt die Akte, keine Angabe. */
+export function personenStand(personen: ReadonlyArray<PersonAbgleich>): string {
+  const roh = [...personen].sort((a, b) => a.id.localeCompare(b.id)).map((p) => [p.id, p.name, p.strasse || "", p.plz || "", p.ort || "", p.geburt || "", [...(p.nummern || [])].sort().join(",")].join("|")).join("\n");
+  let h = 0x811c9dc5; for (let i = 0; i < roh.length; i++) { h ^= roh.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `${personen.length}-${h.toString(16).padStart(8, "0")}`;
 }
 /** Die Person der Akte, um die es im Text geht: die mit den meisten (gewichteten) Treffern; Gleichstand → null (dann fragt der Organizer).
  *  sicher = ein starker Treffer (Name, Nummer, Geburtsdatum) oder mehrere schwache zusammen; ein einzelner schwacher = Vorschlag. */

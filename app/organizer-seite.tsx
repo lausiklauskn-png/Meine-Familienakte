@@ -18,7 +18,7 @@ import { leserWaehlen, leserWahl } from "./lesekern";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
 import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
 import { STAPEL_TEXT_NUTZEN_EREIGNIS, stapelTextNutzen, stapelTextNutzenWaehlen } from "./stapel-namen";
-import { haushaltRahmen, ichImTextRahmen, ichRahmen, personImTextRahmen } from "./ich-person";
+import { haushaltRahmen, ichImTextRahmen, ichRahmen, personenStandRahmen, personImTextRahmen } from "./ich-person";
 import { akteProfil } from "./akte-profil";
 import { privateAkteAntwort, zielLesen } from "../lib/organizer-ziel";
 
@@ -75,6 +75,8 @@ export type FamilienakteRahmen = {
    *  Treffer („name“, „nachname+strasse“, „strasse+plz“, „vorname+ort“, „geburtsdatum“, „nummer“ …); Gleichstand/nichts → null. */
   personImText: (text: string) => { id: string; name: string; treffer: string[]; sicher: boolean } | null;
   haushalt: () => { name: string; personen: Array<{ id: string; vorname: string; name: string; anrede: string }> } | null;
+  /** 2.28.131 (HS5/Klaus 20.12.): Prüfwert der Personen – ändert er sich (Ereignis „familienakte:personen-geaendert“), ordnet der Organizer neu ein. */
+  personenStand: () => string;
   /** 2.28.123 (HS4 3c): Prüft Text vor dem Kopieren/Senden gegen das Profil der Akte – nur ja/nein und Grund, nie einen Namen. */
   leckPruefen: (text: string) => Promise<{ leck: boolean; grund: string; kennung?: string; kennungen: string[] }>;
   /** 2.28.123 (DO-Vorschlag): die Wahl „Gesundheit verdeckt / frei“ der Akte (✦-Fenster) – ab Werk „verdeckt“. Nur lesend. */
@@ -121,6 +123,7 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
   ichImText: ichImTextRahmen,
   personImText: personImTextRahmen,
   haushalt: haushaltRahmen,
+  personenStand: personenStandRahmen,
   leckPruefen: async (text) => (await import("./claude-direkt")).leckVorDemSenden(String(text || ""), akteProfil()),
   // derselbe Schalter wie lib/claude-akte.ts gesundheitVerdecken() – hier ohne Import (das Modul lädt beim Start der Akte)
   gesundheitZurKi: () => { try { return localStorage.getItem("familienakte-ki-gesundheit-v1") === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } },
