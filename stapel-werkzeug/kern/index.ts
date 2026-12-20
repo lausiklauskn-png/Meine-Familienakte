@@ -234,6 +234,46 @@ export const teilKopfzeile = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]
 /** Text der Seiten eines Teils (für Fristen und Vorschlag, ohne zweite Texterkennung). */
 export const teilText = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => seiten.map((i) => (a.seiten[i]?.zeilen || []).map((z) => z.text).join("\n")).filter(Boolean).join("\n\n");
 
+/** 2.28.131 (Klaus' Tablet: „Briefe speichern 6 → 17 von 36“ in 3,5 h): viele Scanner legen EIN Ressourcen-Verzeichnis mit ALLEN Seitenbildern an,
+ *  auf das jede Seite zeigt. `copyPages` nimmt dann in jeden Teil alle Bilder mit – jeder Brief so groß wie der ganze Stapel (gemessen: 35 Teile eines
+ *  70-Seiten-Scans 1.470 MB statt 42 MB), und Brücke, Arbeitsordner und Einlesen schleppen das je Brief. Hier bekommt jede Seite der GELADENEN Quelle
+ *  (nur im Speicher; das Original bleibt Byte für Byte) eigene Ressourcen mit nur den XObjects (Bilder, Formulare), die ihr Inhalt mit „Do“ nennt.
+ *  Was sich nicht sicher lesen lässt (unbekannter Filter, Name fehlt im Verzeichnis), bleibt unverändert. Rückgabe: Zahl der verschlankten Seiten. */
+type PdfObj = { constructor: unknown };
+export function ressourcenSchlank(quelle: unknown, pdfLib: unknown): number {
+  const L = pdfLib as { PDFName?: { of: (s: string) => unknown }; PDFDict?: new (...a: never[]) => unknown; PDFArray?: new (...a: never[]) => unknown; PDFRawStream?: new (...a: never[]) => unknown; decodePDFRawStream?: (s: unknown) => { decode: () => Uint8Array } };
+  if (!L.PDFName || !L.PDFDict || !L.PDFArray || !L.PDFRawStream || !L.decodePDFRawStream) return 0;
+  type Dict = PdfObj & { get: (k: unknown) => unknown; set: (k: unknown, v: unknown) => void; keys: () => Array<{ toString: () => string }>; clone: (c: unknown) => Dict };
+  const dok = quelle as { context: { lookup: (x: unknown) => unknown; obj: (o: object) => Dict }; getPages: () => Array<{ node: Dict & { getInheritableAttribute?: (k: unknown) => unknown; Contents?: () => unknown } }> };
+  const ctx = dok.context; const N = (s: string) => L.PDFName!.of(s);
+  const ist = (x: unknown, K: unknown) => !!x && ((x as PdfObj).constructor === K || x instanceof (K as new () => unknown));
+  const text = (st: unknown): string | null => {
+    if (ist(st, L.PDFRawStream)) { try { const b = L.decodePDFRawStream!(st).decode(); let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t; } catch { return null; } }
+    const c = (st as { getContents?: () => Uint8Array }).getContents?.(); if (!c) return null; let t = ""; for (let i = 0; i < c.length; i += 8192) t += String.fromCharCode(...c.subarray(i, i + 8192)); return t;
+  };
+  let n = 0;
+  for (const p of dok.getPages()) {
+    try {
+      const res = ctx.lookup(p.node.getInheritableAttribute?.(N("Resources")) ?? p.node.get(N("Resources"))) as Dict | undefined;
+      if (!res || !ist(res, L.PDFDict)) continue;
+      const xo = ctx.lookup(res.get(N("XObject"))) as Dict | undefined;
+      if (!xo || !ist(xo, L.PDFDict)) continue;
+      const alle = xo.keys(); if (alle.length < 2) continue;
+      const roh = ctx.lookup(p.node.get(N("Contents")));
+      const teile = ist(roh, L.PDFArray) ? (roh as { asArray: () => unknown[] }).asArray().map((r) => ctx.lookup(r)) : [roh];
+      let inhalt = ""; let ok = true;
+      for (const st of teile) { const t = st ? text(st) : null; if (t === null) { ok = false; break; } inhalt += `${t}\n`; }
+      if (!ok) continue;
+      const genutzt = new Set<string>(); for (const m of inhalt.matchAll(/\/([^\s/[\]()<>{}%]+)\s*Do\b/g)) genutzt.add(`/${m[1]}`);
+      const da = new Set(alle.map((k) => k.toString()));
+      if ([...genutzt].some((g) => !da.has(g)) || genutzt.size >= alle.length) continue; // fehlt ein Name oder braucht sie alle: so lassen
+      const neuXo = ctx.obj({}); for (const k of alle) if (genutzt.has(k.toString())) neuXo.set(k, xo.get(k));
+      const neuRes = res.clone(ctx); neuRes.set(N("XObject"), neuXo); p.node.set(N("Resources"), neuRes); n++;
+    } catch { /* Seite so lassen */ }
+  }
+  return n;
+}
+
 /** Je Teil ein PDF aus den Seiten des Originals (0-basiert). Das Original bleibt unverändert. */
 /** `programm` = Name der App (Hersteller der Teile, aus dem Anschluss); leer = keine Angabe. */
 /** 2.28.122 (große Dateien, Klaus: 72 Seiten in 41 Teile hingen zweimal): mit `jeTeil` wird jeder Teil sofort weitergegeben und nicht
@@ -242,6 +282,7 @@ export const teilText = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => 
  *  Textschicht in den Teil (durchsuchbar). Seiten mit eigener Textebene (null) und gedrehte Seiten bleiben ohne. Das Original bleibt unverändert. */
 export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pdfLib: PdfLib, drehung: Record<number, number> = {}, programm = "", jeTeil?: (bytes: Uint8Array, i: number) => Promise<void> | void, zeilen?: (seite: number) => Zeile[] | null | undefined): Promise<Uint8Array[]> {
   const P = pdfLib.PDFDocument; const quelle = await P.load(pdfBytes, { ignoreEncryption: true });
+  if (!(globalThis as { __ressourcenSchlankAus?: boolean }).__ressourcenSchlankAus) ressourcenSchlank(quelle, pdfLib); // Schalter nur für die Gegenprobe
   const out: Uint8Array[] = [];
   for (const [i, seiten] of teile.entries()) {
     const ziel = await P.create(); if (programm) { ziel.setProducer(programm); ziel.setCreator(`${programm} · Stapel getrennt`); }
