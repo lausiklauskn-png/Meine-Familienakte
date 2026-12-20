@@ -1,0 +1,56 @@
+// 2.28.131: Vorbild-Abgleich in der Akte (lib/akte-vorbild.ts über den Sortier-Kern). Erfundene Unterlagen.
+import assert from "node:assert/strict";
+import { HAND_AKTION, VORBILD_AKTION, notizMitFeld, notizSetzen, notizWert, planSatz, unterlagenAusRegister, vorbildPlan } from "../lib/akte-vorbild.ts";
+let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
+const iban = "DE89 3704 0044 0532 0130 00"; // bekannte Test-IBAN
+const auszug = (i) => ({ id: `ka${i}`, titel: `Kontoauszug ${i}/2025`, absender: "Falsche Bank eG", art: "Kontoauszug", bereich: "Finanzen & Konten",
+  text: `Kontoauszug Nr. ${i}\nIBAN: ${iban}\nKontoinhaber: Erika Probe\nAuszug vom 0${(i % 9) + 1}.02.2025\n03.02. Gutschrift Muster GmbH 100,00\n` });
+const konto = Array.from({ length: 12 }, (_, i) => auszug(i + 1));
+const fremd = { id: "x1", titel: "Kontoauszug anderes Konto", absender: "Falsche Bank eG", art: "Kontoauszug", bereich: "Finanzen & Konten", text: "Kontoauszug Nr. 1\nIBAN: DE02 1203 0000 0000 2020 51\n01.02. Lastschrift 5,00\n" };
+
+{ const p = vorbildPlan([...konto, fremd], { id: "ka1", feld: "absender", wert: "Muster Sparkasse" });
+  assert.equal(p.vorschlaege.length, 11); assert.ok(p.vorschlaege.every((v) => v.alt === "Falsche Bank eG" && v.neu === "Muster Sparkasse"));
+  assert.ok(!p.vorschlaege.some((v) => v.id === "x1" || v.id === "ka1"));
+  assert.equal(planSatz(p), "Auch 11 weitere Unterlagen mit derselben Kontonummer …3000 ändern?");
+  gruen("Bankkorrektur an einem Kontoauszug → 11 weitere desselben Kontos (anderes Konto nicht); „Auch 11 weitere Unterlagen mit derselben Kontonummer …3000 ändern?“"); }
+
+{ const liste = konto.map((d, i) => i === 4 ? { ...d, absender: "Von Hand Bank", vonHand: { absender: true } } : i === 6 ? { ...d, vonHand: { absender: true } } : d);
+  const p = vorbildPlan(liste, { id: "ka1", feld: "absender", wert: "Muster Sparkasse" });
+  assert.equal(p.vorschlaege.length, 9); assert.ok(!p.vorschlaege.some((v) => v.id === "ka5" || v.id === "ka7"));
+  gruen("Nie überschreiben, was von Hand gesetzt ist: zwei von Hand gesetzte Auszüge (anderer bzw. alter Wert) bleiben, die übrigen 9 werden vorgeschlagen"); }
+
+{ const az = (i, bereich) => ({ id: `az${i}`, titel: `Schreiben ${i}`, absender: "Muster Versicherung AG", art: "Brief", bereich,
+    text: `Muster Versicherung AG\nAktenzeichen: 12 C 3456/25\nSehr geehrte Frau Probe,\nText ${i}\n` });
+  const briefe = [az(1, "Versicherungen"), az(2, "Versicherungen"), az(3, "Versicherungen"), az(4, "Versicherungen"), { ...az(5, "Versicherungen"), text: "Aktenzeichen: 99 X 1/26\n" }];
+  const p = vorbildPlan(briefe, { id: "az1", feld: "bereich", wert: "Rechtsstreit" });
+  assert.deepEqual(p.vorschlaege.map((v) => v.id), ["az2", "az3", "az4"]);
+  assert.match(planSatz(p), /^Auch 3 weitere Unterlagen mit demselben Aktenzeichen …/);
+  // Aktenzeichen gibt nie den Absender weiter
+  assert.equal(vorbildPlan(briefe, { id: "az1", feld: "absender", wert: "Amtsgericht Musterstadt" }), null);
+  gruen("Bereichswechsel Versicherung → Rechtsstreit an einer Unterlage mit Aktenzeichen → 3 weitere; das Aktenzeichen gibt den Absender nie weiter"); }
+
+{ assert.equal(vorbildPlan(konto, { id: "ka1", feld: "absender", wert: "Falsche Bank eG" }), null);
+  assert.equal(vorbildPlan([{ id: "o", titel: "ohne", absender: "A", text: "kein Kopf mit Nummer" }, { id: "p", titel: "p", absender: "A", text: "auch nicht" }], { id: "o", feld: "absender", wert: "B" }), null);
+  const o = globalThis.__vorbildAlt; globalThis.__vorbildAlt = true; const alt = vorbildPlan(konto, { id: "ka1", feld: "absender", wert: "Muster Sparkasse" }); globalThis.__vorbildAlt = o;
+  assert.equal(alt, null);
+  gruen("Nichts zu tun: gleicher Wert, keine starke Kennung; Gegenprobe Kern ohne Abgleich (__vorbildAlt) → kein Vorschlag"); }
+
+{ assert.equal(notizWert("FaWoGa: Haus · Absender: Muster AG · Dokumentart: Brief", "Absender"), "Muster AG");
+  assert.equal(notizSetzen("FaWoGa: Haus · Absender: Alt AG", "Absender", "Neu AG"), "FaWoGa: Haus · Absender: Neu AG");
+  assert.equal(notizSetzen("FaWoGa: Haus", "Dokumentart", "Kontoauszug"), "Dokumentart: Kontoauszug · FaWoGa: Haus");
+  assert.equal(notizSetzen("Absender: X", "Absender", null), null);
+  gruen("Notiz-Marken lesen, ersetzen, ergänzen, entfernen"); }
+{ const docs = [
+    { id: "d1", titel: "Auszug", originalName: "a.pdf", category: "Finanzen & Konten", notes: "FaWoGa: Finanzen & Konten · Absender: Bank A · Art: Kontoauszug", textAuszug: "IBAN" },
+    { id: "d2", originalName: "b.pdf", category: "Versicherungen", notes: "Dokumentart: Brief · Art: Schreiben", textAuszug: null },
+    { id: "d3", originalName: "weg.pdf", category: "X", notes: null, aussortiert: { am: "2026-12-01" } }];
+  const rel = [{ fromType: "document", fromId: "d2", toType: "person", toId: "P1", relationType: "betrifft" }, { fromType: "document", fromId: "d1", toType: "object", toId: "O1", relationType: "betrifft" }];
+  const log = [{ action: HAND_AKTION.absender, recordId: "d1" }, { action: VORBILD_AKTION, recordId: "d2" }, { action: "Bereich geändert", recordId: "d2" }];
+  const u = unterlagenAusRegister(docs, rel, log, (d) => d.category);
+  assert.equal(u.length, 2);
+  assert.deepEqual(u[0], { id: "d1", titel: "Auszug", text: "IBAN", absender: "Bank A", art: "Kontoauszug", bereich: "Finanzen & Konten", person: null, vonHand: { absender: true } });
+  assert.deepEqual([u[1].titel, u[1].art, u[1].person, u[1].vonHand], ["b.pdf", "Brief", "P1", { bereich: true }]);
+  assert.equal(notizMitFeld("FaWoGa: Alt · Art: Brief", "art", "Mahnung"), "Dokumentart: Mahnung · FaWoGa: Alt · Art: Mahnung");
+  assert.equal(notizMitFeld("Im Datei-Organizer eingeordnet: Versicherungen", "bereich", "Rechtsstreit"), "FaWoGa: Rechtsstreit · Im Datei-Organizer eingeordnet: Versicherungen");
+  gruen("Register → Unterlagen: Absender/Art aus der Notiz (Dokumentart vor Art), Person aus „betrifft“, von Hand nur aus „… geändert“ (Vorbild zählt nicht), Aussortiertes fehlt; Bereich setzt „FaWoGa:“ vor die Organizer-Marke"); }
+console.log(`Vorbild-Abgleich in der Akte: ${n} grün`);
