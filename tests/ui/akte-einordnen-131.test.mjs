@@ -29,6 +29,8 @@ try {
     const vers = (i, mitName) => `Muster Versicherung AG\nVersicherungsnummer: VS-4471-2290\n${mitName ? "Frau Erika Probe\nLindenweg 5\n12345 Musterstadt\n" : ""}Beitragsrechnung ${i} für Ihre Hausratversicherung über 12,50 Euro monatlich. Bitte überweisen Sie den Beitrag.\n`;
     await leg("v0.txt", "Versicherung bestätigt Neuprobe", "FaWoGa: Versicherungen · Absender: Muster Versicherung AG · Dokumentart: Beitragsrechnung", vers(0, false), "Versicherungen");
     for (let i = 1; i <= 2; i++) await leg(`v${i}.txt`, `scan_00${i} Neuprobe`, null, vers(i, true), "Archiv");
+    for (const [i, tag] of [[1, "2015-03-31"], [2, "2015-04-30"], [3, "2015-05-29"]]) await f.saveLocalDocument(h, new File([`Santander Auszug ${i}`], `s${i}.txt`, { type: "text/plain" }),
+      { category: "Finanzen & Konten", documentDate: tag, notes: "FaWoGa: Finanzen & Konten · Absender: Santander · Dokumentart: Kontoauszug", titel: `Kontoauszug · Klaus Titelprobe ${i}`, textAuszug: `Santander Auszug ${i}` });
     for (let i = 1; i <= 2; i++) await leg(`k${i}.txt`, `Mitteilung Kasse ${i} Neuprobe`, "FaWoGa: Gesundheit & Pflege", `Krankenkasse Muster\nVersichertennummer: K123456789\nMitteilung ${i} über Ihre Beiträge.\n`, "Gesundheit & Pflege");
   });
   await page.reload({ waitUntil: "networkidle" }); await ready(page); await internetAn(page); await vaultFixture(page);
@@ -156,6 +158,49 @@ try {
     const zurueck = (await register()).filter((u) => /Mitteilung Kasse/.test(u.titel)).every((u) => !u.absender && !u.art && !u.vonHand?.absender && !u.vonHand?.art);
     await fenster.locator(".modal-actions button", { hasText: "Schließen" }).click();
     return soll(haken === 4 && gesetzt && zurueck, { haken, gesetzt, zurueck, r: r.map((u) => [u.absender, u.art]) });
+  });
+
+  const titelVon = async () => Object.fromEntries((await register()).filter((u) => /Santander|Titelprobe/.test(u.titel)).map((u) => [u.id, u.titel]));
+  await step("Titel wandern mit: einen Auszug „Kontoauszug · Santander · 03/2015“ nennen → „Auch 2 weitere Unterlagen so benennen?“ → 04/2015, 05/2015 aus ihren Daten → Rückgängig", async () => {
+    const vorher = await titelVon();
+    await bibliothekSuchen(page, "Klaus Titelprobe 1");
+    const z = page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").filter({ hasText: "Titelprobe 1" }).first(); await z.waitFor();
+    await page.locator(`[data-bibliothek-bearbeiten="${await z.getAttribute("data-bibliothek-zeile")}"]`).first().click();
+    const form = page.locator("[data-umbenennen-form]"); await form.waitFor();
+    await form.locator("[data-umbenennen-titel]").fill("Kontoauszug · Santander · 03/2015"); await form.locator("[data-umbenennen-speichern]").click();
+    const zeile = page.locator("[data-vorbild-zeile]"); await zeile.waitFor();
+    const satz = (await zeile.locator("[data-vorbild-satz]").innerText()).trim();
+    for (const [w, hh] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(250); await zeile.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${FOTO}/titel-${w}.png` }); }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await zeile.locator("[data-vorbild-alle]").click(); await zeile.locator("[data-vorbild-fertig]").waitFor();
+    const nachher = Object.values(await titelVon()).sort();
+    await zeile.locator("[data-vorbild-zurueck]").click(); await page.locator("[data-vorbild-zurueckgenommen]").waitFor();
+    const zurueck = await titelVon();
+    const zwei = Object.keys(vorher).filter((id) => !/Titelprobe 1$/.test(vorher[id]));
+    if (await page.locator("[data-vorbild-schliessen]").count()) await page.locator("[data-vorbild-schliessen]").click();
+    return soll(satz === "Auch 2 weitere Unterlagen so benennen?" && nachher.join("|") === "Kontoauszug · Santander · 03/2015|Kontoauszug · Santander · 04/2015|Kontoauszug · Santander · 05/2015"
+      && zwei.every((id) => zurueck[id] === vorher[id]), { satz, nachher, zurueck });
+  });
+
+  await step("Sammel-Bearbeiten mit Titelmuster: 3 Auszüge → „Konto Santander · März 2015“ für den ersten → die anderen aus ihren Daten (Vorschau; von Hand benannter nicht vorausgewählt)", async () => {
+    await bibliothekSuchen(page, "Santander"); await page.waitForTimeout(300);
+    await alleWaehlen(3);
+    await page.locator('[data-auswahl-aktion="angaben"]').click();
+    const form = page.locator('[data-sammel-form="angaben"]'); await form.waitFor();
+    const erster = await form.locator("label.umbenennen-titel span").first().innerText();
+    const datum = { "Kontoauszug · Santander · 03/2015": "2015-03", "Kontoauszug · Klaus Titelprobe 2": "2015-04", "Kontoauszug · Klaus Titelprobe 3": "2015-05" };
+    const monat = Object.entries(datum).find(([t]) => erster.includes(`„${t}“`))?.[1] || "2015-03";
+    const name = { "2015-03": "März", "2015-04": "April", "2015-05": "Mai" }[monat];
+    await form.locator('[data-angaben="titel"]').fill(`Konto Santander · ${name} 2015`);
+    await form.locator("[data-angaben-vorschau]").click();
+    const fenster = page.locator('[data-neu-einordnen="Angaben ändern"]'); await fenster.waitFor();
+    // der vorher per Stift (von Hand) benannte Auszug ist angeboten, aber nicht vorausgewählt – bewusst anhaken
+    const titelHaken = await fenster.locator('input[data-feld="titel"]:checked').count(), angeboten = await fenster.locator('input[data-feld="titel"]').count();
+    await fenster.locator('input[data-feld="titel"]:not(:checked)').check();
+    await fenster.locator("[data-neu-einordnen-uebernehmen]").click(); await fenster.locator("[data-neu-einordnen-ergebnis]").waitFor();
+    const t = Object.values(await titelVon()).sort();
+    await fenster.locator(".modal-actions button", { hasText: "Schließen" }).click();
+    return soll(titelHaken === 2 && angeboten === 3 && t.join("|") === "Konto Santander · April 2015|Konto Santander · Mai 2015|Konto Santander · März 2015", { titelHaken, t, erster });
   });
 
   const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x));

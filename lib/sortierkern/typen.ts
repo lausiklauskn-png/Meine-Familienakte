@@ -92,6 +92,10 @@ export type Datei = {
   betraege?: import("./betraege.ts").Betrag[];
   /** 2.28.125: „aus“ = von dir geschrieben (ausgehend); fehlt = eingehend. */
   richtung?: "aus";
+  /** 2.28.131: von dir umbenannt – ein Titelmuster einer anderen Datei überschreibt diesen Namen nicht. */
+  titelVonHand?: boolean;
+  /** 2.28.131: gedruckter Zeitraum eines Kontoauszugs (von–bis, ISO). */
+  zeitraum?: { von: string; bis: string; grund?: string };
   /** 2.28.125: beim Neu-Einordnen ersetzte, vorher nur bestätigte Werte (alt → neu) – Hinweis „neu eingeordnet“ an der Zeile. */
   neuEingeordnet?: Array<{ feld: string; von: string; zu: string }>;
   /** 0.4.45 (HS4/Klaus 17.12.): Kfz-Kennzeichen aus dem Text – Bezug „Fahrzeug“, nicht die Person. */

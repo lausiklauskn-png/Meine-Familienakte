@@ -1,4 +1,5 @@
 import type { Nummer, Wert } from "./typen.ts";
+import { vorzeichen } from "./vorzeichen.ts";
 import { KATEGORIE_WOERTER, UNKLAR } from "./kategorien.ts";
 
 /**
@@ -557,7 +558,8 @@ export function erkenneFrist(text: string, dokumentDatum?: string, datumSicher =
 // 2.28.121 B (Klaus 15.12.2026): der Betrag einer Rechnung ist der Gesamtbetrag (brutto, „zu zahlen“), nie Netto, MwSt, Zwischensumme oder ein
 // Einzelposten. Vorher nahm der Kern das erste „…betrag“ – auch „Nettobetrag 5,04 €“ (5,04 / 106,72 / 1,00 statt 6,00 / 127,00 / 85,00).
 // Regel wie in der Familienakte (lib/betrag-brutto.ts dort, FA-PR #383): Kandidaten je Zeile mit dem Text davor, Rangfolge der Wörter, Netto & Co. raus.
-const B_BETRAG = /(\d{1,3}(?:[.\s]\d{3})*,\d{2})(?!\d)/;
+// 2.28.131: auch vierstellig ohne Tausenderpunkt („2940,95“ – vorher „940,95“)
+const B_BETRAG = /(?<![\d.,])(\d{1,3}(?:[.\s]\d{3})+,\d{2}|\d+,\d{2})(?!\d)/;
 const bCent = (s: string) => Math.round(Number(s.replace(/[.\s]/g, "").replace(",", ".")) * 100);
 const B_NICHT = /(netto|mwst|ust\b|umsatzsteuer|mehrwertsteuer|steuer\b|steuerbetrag|zwischen\s?summe|rabatt|skonto|nachlass|einzelpreis|e-?preis|stückpreis|je stück|pro stück|anzahlung|bereits bezahlt|abschlag(?:s)?zahlung erhalten|gutschrift)/i;
 const B_RANG: RegExp[] = [
@@ -613,7 +615,9 @@ export function erkenneBetrag(text: string): Wert | undefined {
       if (!nachEuro && !B_RANG.some((r) => r.test(vor))) continue;
       const nicht = B_NICHT.test(vor) && !B_RANG[0].test(vor.replace(/.*(netto|mwst|ust|steuer)/i, ""));
       const rang = nicht ? 99 : B_RANG.findIndex((r) => r.test(vor));
-      kand.push({ wert: m[1].replace(/\s/g, "."), cent: bCent(m[1]), vor, rang: rang < 0 ? 50 : rang, idx });
+      // 2.28.131: Vorzeichen am Betrag („120,00-“, „S/H“, „Soll/Haben“, „DR/CR“, „-120,00“) – Gutschriften und Belastungen mit Minus
+      const minus = !(globalThis as { __vorzeichenAlt?: boolean }).__vorzeichenAlt && vorzeichen(z, m.index || 0, (m.index || 0) + m[0].length) < 0;
+      kand.push({ wert: (minus ? "-" : "") + m[1].replace(/\s/g, "."), cent: bCent(m[1]), vor, rang: rang < 0 ? 50 : rang, idx });
     }
   });
   const gut = kand.filter((k) => k.rang < 99 && k.cent > 0);

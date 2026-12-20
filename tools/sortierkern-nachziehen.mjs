@@ -18,7 +18,13 @@ const DATEIEN = ["typen.ts", "kategorien.ts", "erkennen.ts", "gehalt.ts", "eml.t
   // „Person = du“ (ich.ts) und Beträge mit Rolle (betraege.ts) – vom Kern importiert (Datei-Organizer 2.28.125, DO #184–#186)
   "ich.ts", "betraege.ts",
   // Abgleich mit schon Ausgefülltem (Vorbild) und Bank aus der Bankleitzahl (Datei-Organizer 2.28.130, DO #196, #197)
-  "vorbild.ts", "blz.ts", "blz-daten.ts"];
+  "vorbild.ts", "blz.ts", "blz-daten.ts",
+  // Titel wandern mit: Titelmuster aus einem umbenannten Brief (Datei-Organizer 2.28.131, DO #202)
+  "titelmuster.ts",
+  // Vorzeichen der Beträge (Gutschrift/Lastschrift) – von betraege.ts importiert (Datei-Organizer, DO #200/#201)
+  "vorzeichen.ts",
+  // Konto/IBAN gemeinsam für Siebe und Vorbild (Datei-Organizer, DO #200)
+  "konto.ts"];
 const git = (...a) => execFileSync("git", ["-C", quelle, ...a], { encoding: "utf8" }).trim();
 if (git("status", "--porcelain", "--", "lib")) { console.error("Quelle hat ungesicherte Änderungen in lib/ – erst dort einchecken."); process.exit(1); }
 const commit = git("log", "-1", "--format=%H", "--", "lib"); mkdirSync(ziel, { recursive: true });

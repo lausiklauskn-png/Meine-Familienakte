@@ -11,7 +11,7 @@ import { FELD_WORT, planSatz, type AkteFeld, type VorbildPlan } from "../lib/akt
 export type VorbildZeileProps<R> = {
   plan: VorbildPlan;
   /** Anzeige eines Werts (Person: Name statt Kennung) */
-  wertText?: (feld: AkteFeld, wert: string) => string;
+  wertText?: (feld: AkteFeld | "titel", wert: string) => string;
   uebernehmen: (ids: string[]) => Promise<{ n: number; rueck: R }>;
   zurueck: (rueck: R) => Promise<number>;
   onFertig: () => void;
@@ -57,7 +57,7 @@ export function VorbildZeile<R>({ plan, wertText = (_f, w) => w, uebernehmen, zu
       <ul className="vorbild-liste" data-vorbild-liste>{plan.vorschlaege.map((v) => <li key={v.id} data-vorbild-eintrag={v.id}>
         <label><input type="checkbox" checked={wahl.has(v.id)} onChange={() => setWahl((w) => { const n = new Set(w); if (n.has(v.id)) n.delete(v.id); else n.add(v.id); return n; })} data-vorbild-haken/>
           <span className="vorbild-titel" title={v.titel}>{v.titel}</span>
-          <span className="vorbild-alt" title={v.grund}>{v.alt ? wertText(plan.feld, v.alt) : "–"} → {neu}</span></label>
+          <span className="vorbild-alt" title={`${v.alt ? wertText(plan.feld, v.alt) : "–"} → ${wertText(plan.feld, v.neu)} · ${v.grund}`}>{plan.feld === "titel" ? wertText(plan.feld, v.neu) : <>{v.alt ? wertText(plan.feld, v.alt) : "–"} → {neu}</>}</span></label>
       </li>)}</ul>
       <div className="vorbild-reihe">
         <button type="button" className="button secondary" onClick={() => { if (!laeuft) setStand("frage"); }}>Zurück</button>

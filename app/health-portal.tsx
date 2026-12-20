@@ -255,7 +255,7 @@ import { runFamilyAssistantSelfTests, type CorrespondenceKind } from "@/lib/fami
 import { createLocalCorrespondenceBundle } from "./local-vault";
 import { isBrowserVault, browserStorageKind, folderPickerSupported } from "./local-vault";
 import { dokumenteFelderSetzen, dokumenteFelderZurueck, vorbildUnterlagen, type FeldRueck, type FeldSetzen } from "./local-vault";
-import { NEU_EINGEORDNET, VON_KI, artAusNotiz, neuEinordnenPlan, type EinordnenVorschlag, notizWert, unterlagenAusRegister, vorbildPlan, vorbildZeilen, type AkteUnterlage, type VorbildPlan } from "../lib/akte-vorbild.ts";
+import { NEU_EINGEORDNET, VON_KI, artAusNotiz, titelFuerAuswahl, titelPlan, titelSatz, type AkteFeld, neuEinordnenPlan, type EinordnenVorschlag, notizWert, unterlagenAusRegister, vorbildPlan, vorbildZeilen, type AkteUnterlage, type VorbildPlan } from "../lib/akte-vorbild.ts";
 import { personImTextRahmen } from "./ich-person";
 import { VorbildZeile } from "./vorbild-zeile";
 import { NeuEinordnen } from "./neu-einordnen";
@@ -2599,6 +2599,7 @@ function HealthPortalContent() {
             felder: async (liste, vorbild) => { const r = await dokumenteFelderSetzen(vaultHandle, liste, vorbild); await refreshLocal(vaultHandle); return r; },
             felderZurueck: async (rueck) => { const n = await dokumenteFelderZurueck(vaultHandle, rueck); await refreshLocal(vaultHandle); return n; },
             unterlagen: () => vorbildUnterlagen(vaultHandle),
+            titelSetzen: async (liste, quelle) => { const n = await dokumenteTitelSetzen(vaultHandle, liste, quelle); await refreshLocal(vaultHandle); return n; },
           } : undefined}
         />}
         {!query && active === "inventory" && <InventoryCenter
@@ -4977,6 +4978,8 @@ type BibliothekSammel = {
   felder?: (liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }) => Promise<{ n: number; rueck: FeldRueck[] }>;
   felderZurueck?: (rueck: FeldRueck[]) => Promise<number>;
   unterlagen?: () => Promise<AkteUnterlage[]>;
+  /** 2.28.131 Titel wandern mit: Titel mehrerer Unterlagen (Titelmuster), Rückgabe der alten Titel für „Rückgängig“ */
+  titelSetzen?: (liste: Array<{ id: string; titel: string }>, quelle: string) => Promise<number>;
 };
 
 /** Ehrlicher Satz, wohin die Dateien gegangen sind (Pro-Tresor kann nicht verschieben). */
@@ -5084,7 +5087,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const wechsel = (id: string) => setWahl((alt) => { const neu = new Set(alt); if (neu.has(id)) neu.delete(id); else neu.add(id); return neu; });
   const [sammelForm, setSammelForm] = useState<"bereich" | "person" | "einzeln" | "angaben" | null>(null);
   // 2.28.131 (HS5/Klaus): Sammel-Bearbeiten – Absender, Person, Bereich, Art für alle Gewählten, mit Vorschau alt → neu und Rückgängig
-  const [angaben, setAngaben] = useState({ absender: "", person: "", bereich: "", art: "" });
+  const [angaben, setAngaben] = useState({ absender: "", person: "", bereich: "", art: "", titel: "" });
   const [sammelWert, setSammelWert] = useState("");
   // 2.28.121 B Punkt 10 (Klaus 15.12.2026): der Stift an einer Zeile = „Titel, Bereich oder Person ändern“, Titel oben.
   const [einzeln, setEinzeln] = useState<{ id: string; titelAlt: string; titel: string; bereichAlt: string; bereich: string; person: string; absenderAlt: string; absender: string; artAlt: string; art: string } | null>(null);
@@ -5099,6 +5102,9 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       // von Hand Gesetztes nur mit eigenem Haken (nicht vorausgewählt)
       liste.push({ id: u.id, titel: u.titel, feld, alt: u[feld] || null, neu, grund: u.vonHand?.[feld] ? "dort von Hand gesetzt" : "Sammel-Bearbeiten", vorausgewaehlt: !u.vonHand?.[feld] });
     }
+    // Titelmuster: so soll die ERSTE gewählte heißen – die übrigen aus ihren eigenen Angaben (Kern lib/sortierkern/titelmuster.ts)
+    for (const t of titelFuerAuswahl(ids.map((id) => alle.find((u) => u.id === id)).filter((u): u is AkteUnterlage => !!u), angaben.titel, personLabel))
+      liste.push({ id: t.id, titel: t.titel, feld: "titel", alt: t.alt, neu: t.neu, grund: t.vonHand ? "Titel dort von Hand gesetzt" : "Titelmuster", vorausgewaehlt: !t.vonHand });
     setNeuEinordnen({ vorschlaege: liste, anzahl: ids.length, titel: "Angaben ändern", vonHand: true });
   };
   const neuEinordnenOeffnen = async (ids: string[]) => {
@@ -5126,13 +5132,14 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     if (!await askConfirm(`${gewaehlt.length} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} aus der Akte nehmen?\n\nNichts wird gelöscht: die ${gewaehlt.length === 1 ? "Datei wandert" : "Dateien wandern"} in den Ordner „Aussortiert“ und ${gewaehlt.length === 1 ? "steht" : "stehen"} unten unter „Aussortiert“ mit „Zurückholen“. Liegt ein Original im gemeinsamen Pro-Tresor, bleibt es dort an seinem Platz.`)) return;
     await fuehre("liste", async () => aussortierText(await sammel.aussortieren(gewaehlt), false));
   };
+  const personLabel = (id: string) => { const p = personen.find((x) => x.id === id); return p ? cockpitRecordLabel(p) : id; };
   const leiste = sammel ? <><AuswahlLeiste name="Dokumente" gesamt={zeigen ? waehlbar.length : gewaehlt.length} gewaehlt={gewaehlt.length} onAlle={(alle) => setWahl(alle ? new Set(waehlbar) : new Set())}
     onErste={zeigen && !(globalThis as { __auswahlStufenAlt?: boolean }).__auswahlStufenAlt ? (n) => setWahl(new Set(waehlbar.slice(0, n))) : undefined}
     aktionen={[
       { key: "bereich", label: "Bereich ändern", disabled: sammelLaeuft, onClick: () => { setSammelForm("bereich"); setSammelWert(""); setSammelMeldung(null); } },
       { key: "person", label: "Person zuordnen", disabled: sammelLaeuft || !personen.length, title: personen.length ? undefined : "Noch keine Person angelegt", onClick: () => { setSammelForm("person"); setSammelWert(""); setSammelMeldung(null); } },
       ...(onKiMehrere ? [{ key: "kimehr", vorn: true, kurz: `✦ KI (${gewaehlt.length})`, label: `✦ Mit KI bearbeiten (${gewaehlt.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(gewaehlt) }] : []),
-      ...(sammel.unterlagen && sammel.felder ? [{ key: "angaben", label: "Angaben ändern", title: "Absender, Person, Bereich oder Art für alle gewählten auf einmal – mit Vorschau alt → neu und Rückgängig", disabled: sammelLaeuft, onClick: () => { setSammelForm("angaben"); setAngaben({ absender: "", person: "", bereich: "", art: "" }); setSammelMeldung(null); } }] : []),
+      ...(sammel.unterlagen && sammel.felder ? [{ key: "angaben", label: "Angaben ändern", title: "Absender, Person, Bereich oder Art für alle gewählten auf einmal – mit Vorschau alt → neu und Rückgängig", disabled: sammelLaeuft, onClick: () => { setSammelForm("angaben"); setAngaben({ absender: "", person: "", bereich: "", art: "", titel: "" }); setSammelMeldung(null); } }] : []),
       ...(sammel.unterlagen && sammel.felder ? [{ key: "neu", label: `Neu einordnen (${gewaehlt.length})`, title: "Sortier-Kern und Vorbilder aus der Akte schlagen Absender, Person, Bereich, Art vor – nichts ohne Haken und „Übernehmen“", disabled: sammelLaeuft, onClick: () => void neuEinordnenOeffnen(gewaehlt) }] : []),
       ...(onKi ? [{ key: "ki", label: "An KI", title: "Die gewählten Unterlagen pseudonymisiert ins Pseudo-Fenster", onClick: () => onKi(gewaehlt) }] : []),
       { key: "aussortieren", label: "Aus der Akte nehmen", gefahr: true, disabled: sammelLaeuft, onClick: () => void aussortieren() },
@@ -5153,9 +5160,15 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
         if (e.art.trim() && e.art.trim() !== e.artAlt && sammel.felder) teile.push(`Art „${e.art.trim()}“`);
         if (e.bereich && e.bereich !== e.bereichAlt) teile.push(`Bereich „${e.bereich}“`);
         if (e.person) teile.push("Person zugeordnet");
+        if (!geaendert.length) setVorbildPlaene([]);
         if (geaendert.length && sammel.unterlagen) {
           const alle = await sammel.unterlagen();
           setVorbildPlaene(geaendert.map((g) => vorbildPlan(alle, g)).filter((p): p is VorbildPlan => !!p).map((plan) => ({ plan, von: e.titel.trim() || e.titelAlt })));
+        }
+        // Titel wandern mit: aus dem neuen Titel ein Muster (Kern), „Auch n weitere so benennen?“ für dieselbe Gruppe
+        if (e.titel.trim() && e.titel.trim() !== e.titelAlt && sammel.unterlagen && sammel.titelSetzen) {
+          const alle = await sammel.unterlagen(), tp = titelPlan(alle, { id: e.id, titel: e.titel.trim() }, personLabel);
+          if (tp) setVorbildPlaene((alt) => [...alt, { plan: tp, von: e.titel.trim() }]);
         }
         setEinzeln(null);
         return teile.length ? `Gespeichert ✓ ${teile.join(" · ")}.` : "Nichts geändert.";
@@ -5170,6 +5183,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       <button type="submit" className="button primary" aria-busy={sammelLaeuft || undefined} data-umbenennen-speichern>{sammelLaeuft ? "Wird gespeichert …" : "Speichern"}</button></span>
     </form>}
     {sammelForm === "angaben" && gewaehlt.length > 0 && <form className="auswahl-form umbenennen-form" data-sammel-form="angaben" onSubmit={(event) => { event.preventDefault(); void angabenVorschau(gewaehlt); }}>
+      <label className="umbenennen-titel"><span>Titel wie bei „{(items.find((x) => x.id === gewaehlt[0])?.title || "").slice(0, 40)}“ <InfoPopover label="Titelmuster erklären" text="So soll die erste gewählte Unterlage heißen. Was aus ihren eigenen Angaben stammt (Art, Absender, Person, Datum), wechselt – die übrigen bekommen den Titel aus IHREN Angaben, z. B. „Kontoauszug · Santander · 03 2015“ → „… · 04 2015“."/></span><input value={angaben.titel} onChange={(e) => setAngaben({ ...angaben, titel: e.target.value })} placeholder="unverändert" maxLength={200} data-angaben="titel"/></label>
       <label><span>Absender</span><input value={angaben.absender} onChange={(e) => setAngaben({ ...angaben, absender: e.target.value })} placeholder="unverändert" maxLength={160} data-angaben="absender"/></label>
       <label><span>Art</span><input value={angaben.art} onChange={(e) => setAngaben({ ...angaben, art: e.target.value })} placeholder="unverändert" maxLength={100} list="bibliothek-arten-sammel" data-angaben="art"/><datalist id="bibliothek-arten-sammel">{documentTypes.filter(Boolean).map((t) => <option key={t} value={t}/>)}</datalist></label>
       <label><span>Bereich</span><select value={angaben.bereich} onChange={(e) => setAngaben({ ...angaben, bereich: e.target.value })} data-angaben="bereich"><option value="">unverändert</option>{bereichsWahl.map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
@@ -5187,12 +5201,22 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const meldung = <>{sammelMeldung?.wo === "liste" ? <p className={sammelMeldung.ok ? "notiz-gespeichert" : "form-error"} role="status" data-bibliothek-meldung>{sammelMeldung.text}</p> : null}
     {vorbild && sammel?.felder && sammel.felderZurueck && <VorbildZeile key={`${vorbild.plan.feld}-${vorbild.plan.wert}-${vorbildPlaene.length}`} plan={vorbild.plan}
       wertText={(feld, w) => feld === "person" ? (personen.find((p) => p.id === w) ? cockpitRecordLabel(personen.find((p) => p.id === w)!) : w) : w}
-      uebernehmen={(ids) => sammel.felder!(ids.map((id) => ({ id, feld: vorbild.plan.feld, wert: vorbild.plan.wert })), { von: vorbild.von, grund: vorbild.plan.kennung })}
-      zurueck={(rueck) => sammel.felderZurueck!(rueck)} onFertig={() => setVorbildPlaene((p) => p.slice(1))}/>}
+      satz={vorbild.plan.feld === "titel" ? titelSatz(vorbild.plan) : undefined} alleText={vorbild.plan.feld === "titel" ? "Alle so benennen" : undefined}
+      uebernehmen={async (ids): Promise<{ n: number; rueck: FeldRueck[] | Array<{ id: string; titel: string }> }> => {
+        const p = vorbild.plan;
+        if (p.feld === "titel") { const wahl = p.vorschlaege.filter((v) => ids.includes(v.id)); const n = await sammel.titelSetzen!(wahl.map((v) => ({ id: v.id, titel: v.neu })), `Titelmuster wie „${vorbild.von}“`); return { n, rueck: wahl.map((v) => ({ id: v.id, titel: v.alt || v.titel })) }; }
+        return sammel.felder!(ids.map((id) => ({ id, feld: p.feld as AkteFeld, wert: p.wert })), { von: vorbild.von, grund: p.kennung });
+      }}
+      zurueck={async (rueck) => vorbild.plan.feld === "titel" ? sammel.titelSetzen!(rueck as Array<{ id: string; titel: string }>, "Titelmuster rückgängig") : sammel.felderZurueck!(rueck as FeldRueck[])} onFertig={() => setVorbildPlaene((p) => p.slice(1))}/>}
     {neuEinordnen && sammel?.felder && sammel.felderZurueck && <NeuEinordnen vorschlaege={neuEinordnen.vorschlaege} anzahl={neuEinordnen.anzahl} titel={neuEinordnen.titel}
       wertText={(feld, w) => feld === "person" ? (personen.find((p) => p.id === w) ? cockpitRecordLabel(personen.find((p) => p.id === w)!) : w) : w}
-      uebernehmen={(liste) => sammel.felder!(liste.map((v) => ({ id: v.id, feld: v.feld, wert: v.neu })), neuEinordnen.vonHand ? undefined : { von: "Neu einordnen", grund: "Sortier-Kern bzw. Vorbild, bestätigt", aktion: NEU_EINGEORDNET })}
-      zurueck={(rueck) => sammel.felderZurueck!(rueck)} onClose={() => { setNeuEinordnen(null); setWahl(new Set()); setSammelForm(null); }}/>}</>;
+      uebernehmen={async (liste) => {
+        const felder = liste.filter((v) => v.feld !== "titel"), titel = liste.filter((v) => v.feld === "titel");
+        const r = felder.length ? await sammel.felder!(felder.map((v) => ({ id: v.id, feld: v.feld as AkteFeld, wert: v.neu })), neuEinordnen.vonHand ? undefined : { von: "Neu einordnen", grund: "Sortier-Kern bzw. Vorbild, bestätigt", aktion: NEU_EINGEORDNET }) : { n: 0, rueck: [] as FeldRueck[] };
+        const t = titel.length && sammel.titelSetzen ? await sammel.titelSetzen(titel.map((v) => ({ id: v.id, titel: v.neu })), "Titelmuster (Sammel-Bearbeiten)") : 0;
+        return { n: new Set([...(r.n ? felder.map((v) => v.id) : []), ...(t ? titel.map((v) => v.id) : [])]).size, rueck: { felder: r.rueck, titel: titel.map((v) => ({ id: v.id, titel: v.alt || v.titel })) } };
+      }}
+      zurueck={async (rueck) => { const a = rueck.felder.length ? await sammel.felderZurueck!(rueck.felder) : 0; const b = rueck.titel.length && sammel.titelSetzen ? await sammel.titelSetzen(rueck.titel, "Titelmuster rückgängig") : 0; return a + b; }} onClose={() => { setNeuEinordnen(null); setWahl(new Set()); setSammelForm(null); }}/>}</>;
   const personName = person ? (personen.find((p) => p.id === person) ? cockpitRecordLabel(personen.find((p) => p.id === person)!) : "Person") : "";
   const filterText = [area && `Bereich „${area}“`, person && `Person „${personName}“`, documentType && `Art „${documentType}“`, jahr && `Jahr ${jahr}`, query && `Suche „${query}“`, (startDate || endDate) && `Zeitraum ${startDate ? fmtDate(startDate) : "…"} bis ${endDate ? fmtDate(endDate) : "…"}`].filter(Boolean).join(" · ");
   const selected = initialFocusId ? items.find((item) => item.id === initialFocusId) || null : null;

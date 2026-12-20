@@ -1,6 +1,6 @@
 // 2.28.131: Vorbild-Abgleich in der Akte (lib/akte-vorbild.ts über den Sortier-Kern). Erfundene Unterlagen.
 import assert from "node:assert/strict";
-import { HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, neuEinordnenPlan, notizMitFeld, notizSetzen, notizWert, planSatz, unterlagenAusRegister, vorbildPlan } from "../lib/akte-vorbild.ts";
+import { HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, neuEinordnenPlan, titelPlan, titelFuerAuswahl, notizMitFeld, notizSetzen, notizWert, planSatz, unterlagenAusRegister, vorbildPlan } from "../lib/akte-vorbild.ts";
 let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
 const iban = "DE89 3704 0044 0532 0130 00"; // bekannte Test-IBAN
 const auszug = (i) => ({ id: `ka${i}`, titel: `Kontoauszug ${i}/2025`, absender: "Falsche Bank eG", art: "Kontoauszug", bereich: "Finanzen & Konten",
@@ -48,7 +48,7 @@ const fremd = { id: "x1", titel: "Kontoauszug anderes Konto", absender: "Falsche
   const log = [{ action: HAND_AKTION.absender, recordId: "d1" }, { action: VORBILD_AKTION, recordId: "d2" }, { action: "Bereich geändert", recordId: "d2" }];
   const u = unterlagenAusRegister(docs, rel, log, (d) => d.category);
   assert.equal(u.length, 2);
-  assert.deepEqual(u[0], { id: "d1", titel: "Auszug", text: "IBAN", absender: "Bank A", art: "Kontoauszug", bereich: "Finanzen & Konten", person: null, vonHand: { absender: true } });
+  assert.deepEqual(u[0], { id: "d1", titel: "Auszug", text: "IBAN", absender: "Bank A", art: "Kontoauszug", bereich: "Finanzen & Konten", person: null, vonHand: { absender: true }, datum: null });
   assert.deepEqual([u[1].titel, u[1].art, u[1].person, u[1].vonHand], ["b.pdf", "Brief", "P1", { bereich: true }]);
   assert.equal(notizMitFeld("FaWoGa: Alt · Art: Brief", "art", "Mahnung"), "Dokumentart: Mahnung · FaWoGa: Alt · Art: Mahnung");
   assert.equal(notizMitFeld("Im Datei-Organizer eingeordnet: Versicherungen", "bereich", "Rechtsstreit"), "FaWoGa: Rechtsstreit · Im Datei-Organizer eingeordnet: Versicherungen");
@@ -91,4 +91,15 @@ const fremd = { id: "x1", titel: "Kontoauszug anderes Konto", absender: "Falsche
   const log = [{ id: "r", action: VORBILD_ZURUECK, recordId: "z1", zurueckIds: ["h1"] }, { id: "h1", action: HAND_AKTION.absender, recordId: "z1" }, { id: "h0", action: HAND_AKTION.art, recordId: "z1" }];
   assert.deepEqual(unterlagenAusRegister(doc, [], log, () => "X")[0].vonHand, { art: true });
   gruen("Rückgängig nimmt auch „von Hand“ zurück: der zurückgenommene Absender schützt nicht mehr, die ältere Art bleibt von Hand"); }
+{ const ka = (i, o = {}) => ({ id: `t${i}`, titel: `Kontoauszug · Klaus Probe ${i}`, absender: "Santander", art: "Kontoauszug", bereich: "Finanzen & Konten", datum: `2015-${String(i + 2).padStart(2, "0")}-28`, text: `Kontoauszug\nIBAN: ${iban}\n`, ...o });
+  const liste = [ka(1), ka(2), ka(3), ka(4, { titelVonHand: true }), ka(5, { datum: null }), { ...ka(6), absender: "Andere Bank", text: "Kontoauszug\nIBAN: DE02 1203 0000 0000 2020 51\n" }];
+  const p = titelPlan(liste, { id: "t1", titel: "Kontoauszug · Santander · 03/2015" });
+  assert.deepEqual(p.vorschlaege.map((v) => [v.id, v.neu]), [["t2", "Kontoauszug · Santander · 04/2015"], ["t3", "Kontoauszug · Santander · 05/2015"]]);
+  assert.equal(titelPlan(liste, { id: "t1", titel: "Mein Lieblingsauszug" }), null, "ohne wechselnden Teil nichts weiterzugeben");
+  // gleiche Kennung, anderer Absender-Text → gleiche Gruppe über das Konto
+  const p2 = titelPlan([ka(1), { ...ka(2), absender: "Santander Consumer Bank AG" }], { id: "t1", titel: "Auszug 03/2015" });
+  assert.equal(p2?.vorschlaege[0]?.neu, "Auszug 04/2015");
+  const s = titelFuerAuswahl([ka(1), ka(2), ka(5, { datum: null })], "Konto Santander · März 2015");
+  assert.deepEqual(s.map((x) => x.neu), ["Konto Santander · März 2015", "Konto Santander · April 2015"]);
+  gruen("Titel wandern mit: „Kontoauszug · Santander · 03/2015“ → 04/2015, 05/2015 aus den eigenen Daten; von Hand benannt, ohne Datum, anderes Konto bleiben; gleiche Kennung genügt; Sammel-Titel für die Auswahl"); }
 console.log(`Vorbild-Abgleich in der Akte (mit Zahlendreher): ${n} grün`);

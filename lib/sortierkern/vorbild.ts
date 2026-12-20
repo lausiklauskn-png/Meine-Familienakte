@@ -16,6 +16,7 @@
  *  · Gemerkt wird je Kennung nur ein Hash (nie die Nummer selbst) mit den Feldwerten – für Dokumente, die später kommen.
  */
 import { bankAusBlz, blzSchreibweise } from "./blz.ts";
+import { absenderFuerKontoauszug, kontoKennung, kontoinhaber } from "./konto.ts";
 import type { Datei, Wert } from "./typen.ts";
 
 export const VORBILD_FELDER = ["absender", "betrifft", "kategorie", "schriftstueck"] as const;
@@ -44,48 +45,8 @@ const WORT: Record<string, string> = { Konto: "Konto", Personalnummer: "Personal
 export type Kennung = { art: string; wert: string };
 const norm = (s: string) => s.toUpperCase().replace(/[\s.\-/]/g, "");
 
-// ---------- Konto aus dem Kopf eines Kontoauszugs ----------
-/** Buchungszeile: beginnt mit einem Datum („12.03.“, „12.03.2024“) – Gegenkonten darin zählen nie. */
-const BUCHUNG = /^\s*\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?:\s|$)/;
-const VERWECHSEL: Record<string, string[]> = { O: ["0"], "0": ["O", "8", "6"], I: ["1"], L: ["1"], "1": ["7", "I"], S: ["5"], "5": ["S", "6"], B: ["8"], "8": ["B", "0", "3"], Z: ["2"], "2": ["Z"], G: ["6"], "6": ["G", "5", "8"], "3": ["8"], "7": ["1"], "4": ["9"], "9": ["4"] };
-export function ibanGueltig(iban: string): boolean {
-  const s = iban.replace(/\s/g, "").toUpperCase();
-  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
-  const r = s.slice(4) + s.slice(0, 4); let rest = 0;
-  for (const ch of r) { const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55); for (const z of v) rest = (rest * 10 + Number(z)) % 97; }
-  return rest === 1;
-}
-/** IBAN mit höchstens EINEM Lesefehler (O/0, I/1, S/5, B/8 …) über die Prüfziffer berichtigen; eindeutig oder null. */
-export function ibanBerichtigen(roh: string): string | null {
-  const s = roh.replace(/\s/g, "").toUpperCase();
-  if (ibanGueltig(s)) return s;
-  const treffer = new Set<string>();
-  for (let i = 2; i < s.length; i++) for (const e of VERWECHSEL[s[i]] || []) { const t = s.slice(0, i) + e + s.slice(i + 1); if (ibanGueltig(t)) treffer.add(t); }
-  return treffer.size === 1 ? [...treffer][0] : null;
-}
-/** Konto-Kennung eines Kontoauszugs aus dem Kopf (Zeilen vor der ersten Buchung): IBAN, sonst Kontonummer + BLZ, sonst Kontonummer mit Feldwort.
- *  Deutsche IBAN und Kontonummer + BLZ ergeben dieselbe Kennung („DE|BLZ|Konto“). */
-export function kontoKennung(text: string): Kennung | null {
-  const kopf: string[] = [];
-  for (const z of text.split(/\r?\n/)) { if (BUCHUNG.test(z) && kopf.length > 2) break; kopf.push(z); if (kopf.length > 40) break; }
-  const k = kopf.join("\n");
-  for (const m of k.matchAll(/IBAN[ \t]*:?[ \t]*([A-Z]{2} ?\d{2}(?: ?[A-Z0-9]{2,4}){3,8})/gi)) {
-    const iban = ibanBerichtigen(m[1]);
-    if (!iban) continue;
-    if (iban.startsWith("DE") && iban.length === 22) return { art: "Konto", wert: `DE|${iban.slice(4, 12)}|${iban.slice(12).replace(/^0+/, "")}` };
-    return { art: "Konto", wert: iban };
-  }
-  const blz = /\b(?:BLZ|Bankleitzahl)\s*:?\s*(\d{3}\s?\d{3}\s?\d{2})\b/i.exec(k)?.[1]?.replace(/\s/g, "");
-  const nr = /\b(?:Konto(?:-?nr\.?|nummer)?|Kto\.?(?:-?Nr\.?)?)\s*:?\s*(\d[\d ]{3,12}\d)\b/i.exec(k)?.[1]?.replace(/\s/g, "");
-  if (nr && blz) return { art: "Konto", wert: `DE|${blz}|${nr.replace(/^0+/, "")}` };
-  if (nr) return { art: "Konto", wert: `NR|${nr.replace(/^0+/, "")}` };
-  return null;
-}
-/** „Kontoinhaber: Vorname Nachname“ im Kopf eines Kontoauszugs. */
-export function kontoinhaber(text: string): string | null {
-  const m = /Konto(?:inhaber(?:in)?|inh\.)[ \t]*:?[ \t]*([A-ZÄÖÜ][\p{L}'-]+(?:[ \t]+[A-ZÄÖÜ][\p{L}'-]+){1,3})/u.exec(text.split(/\r?\n/).slice(0, 40).join("\n"));
-  return m ? m[1].trim() : null;
-}
+// Konto aus dem Kopf eines Kontoauszugs: lib/konto.ts (2.28.131 dorthin gezogen, die Siebe brauchen es auch)
+export { ibanGueltig, ibanBerichtigen, kontoKennung, kontoinhaber } from "./konto.ts";
 
 /** Starke Kennungen eines Dokuments: Nummern mit Feldwort aus dem Kopf (`felder.nummern`) und – nur beim Kontoauszug – das Konto. */
 export function kennungenVon(d: Pick<Datei, "felder" | "kopfText" | "volltext">): Kennung[] {
@@ -135,6 +96,8 @@ export function vorbilderSammeln(dateien: Datei[], o: VorbildOptionen = {}): Vor
       // beim Konto zählt auch ein sicher im Kopf erkannter Wert (Bank im Briefkopf, Kontoinhaber im Anschriftfeld) – sonst nur Bestätigtes
       for (const f of WEITER[k.art]) {
         const w = d.felder[f]; if (!w?.wert || leerWert(w.wert) || istVorbildWert(w)) continue;
+        // 2.28.131 (Gerätefund Kontoauszüge): der Kontoinhaber ist nie der Absender – ein (auch bestätigter) Inhaber-Absender ist kein Vorbild
+        if (f === "absender" && absenderFuerKontoauszug(w.wert, d.volltext || d.kopfText || "", d.felder.schriftstueck?.wert) !== undefined) continue;
         const ja = best(d, f), kopf = !ja && k.art === "Konto" && w.sicher && w.quelle === "regel";
         if (!ja && !kopf) continue;
         const h = kennungHash(k), e = (neu[h] ||= { felder: {}, kopf: {}, von: d.name, art: k.art });
@@ -177,6 +140,10 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
     if (best(d, "betrifft") && !istVorbildWert(d.felder.betrifft) && !leerWert(d.felder.betrifft?.wert)) e.betrifft.add(d.felder.betrifft!.wert);
     if (best(d, "kategorie") && !istVorbildWert(d.felder.kategorie) && !leerWert(d.felder.kategorie?.wert)) e.kategorie.add(d.felder.kategorie!.wert);
   }
+  // 2.28.131 (HS5/Klaus 20.12.): Zahlendreher – Kennungen bestätigter Dokumente (roh, nur im Speicher), um eine fast gleiche Nummer zu erkennen
+  const roh: Array<{ art: string; wert: string; person: string; von: string }> = [];
+  if (!(globalThis as { __zahlendreherAlt?: boolean }).__zahlendreherAlt)
+    for (const d of dateien) { const p = d.felder.betrifft; if (!p?.wert || leerWert(p.wert) || !best(d, "betrifft") || istVorbildWert(p)) continue; for (const k of kennungenVon(d)) roh.push({ art: k.art, wert: k.wert, person: p.wert, von: d.name }); }
   let geaendert = 0;
   const aus = dateien.map((d) => {
     let neu: Datei | null = null;
@@ -205,8 +172,19 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
             setze(f, { ...w, grund: `${w.grund} · Vorbild „${e.von}“ sagt „${v}“ – nicht übernommen` });
           continue;
         }
+        if (f === "absender" && absenderFuerKontoauszug(v, d.volltext || d.kopfText || "", (neu || d).felder.schriftstueck?.wert) !== undefined) continue; // Kontoinhaber nie Absender
         setze(f, { wert: v, sicher: true, quelle: "gelernt", grund: `${VORBILD_GRUND} „${e.von}“ · gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` });
       }
+    }
+    // Zahlendreher: eine Kennung, die nur in einer Ziffer (oder zwei vertauschten) von der eines bestätigten Dokuments abweicht, und die Person ist eine
+    // andere oder offen → „bitte prüfen“ mit beiden Werten; nie still übernommen, nie überschrieben
+    if (roh.length) for (const k of kennungenVon(d)) {
+      if (speicher[kennungHash(k)]) continue;
+      const c = roh.find((r) => r.art === k.art && r.von !== d.name && zahlendreher(k.wert, r.wert)); if (!c) continue;
+      const w = (neu || d).felder.betrifft; if (w?.wert && w.wert === c.person) continue;
+      if (/^bitte prüfen/.test(w?.grund || "")) continue;
+      setze("betrifft", { wert: w?.wert || "unbekannt", sicher: false, quelle: w?.quelle || "regel", grund: `bitte prüfen: ${WORT[k.art] || k.art} …${k.wert.slice(-4)} fast wie …${c.wert.slice(-4)} bei „${c.von}“ (${c.person}) – Zahlendreher?` });
+      break;
     }
     // Bank aus der Bankleitzahl (Verzeichnis der Bundesbank): nur beim Kontoauszug, Konto aus dem Kopf, Absender noch offen/unsicher und kein Vorbild;
     // sicher nur, wenn die BLZ eindeutig zu einer Bank gehört (HS5 19.12.)
@@ -233,6 +211,15 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
     return neu || d;
   });
   return { dateien: aus, geaendert, speicher };
+}
+
+/** Zahlendreher: gleich lang, mindestens 6 Zeichen mit mindestens 5 Ziffern, genau eine Stelle anders oder genau zwei benachbarte vertauscht. */
+export function zahlendreher(a: string, b: string): boolean {
+  a = norm(a); b = norm(b);
+  if (a === b || a.length !== b.length || a.length < 6 || (a.match(/\d/g) || []).length < 5) return false;
+  const anders = [...a].map((ch, i) => (ch !== b[i] ? i : -1)).filter((i) => i >= 0);
+  if (anders.length === 1) return /\d/.test(a[anders[0]]) && /\d/.test(b[anders[0]]);
+  return anders.length === 2 && anders[1] === anders[0] + 1 && a[anders[0]] === b[anders[1]] && a[anders[1]] === b[anders[0]];
 }
 
 /** Für den KI-Auftrag: eine Zeile über dem Text eines offenen Dokuments („Vorbild (von mir bestätigt, gleiche Personalnummer): Absender: … · Person: …“).

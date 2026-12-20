@@ -8,7 +8,8 @@
  * des Sortier-Kerns (`lib/sortierkern/vorbild.ts`, byte-gleich aus dem Datei-Organizer). Diese Datei übersetzt nur Unterlagen der Akte in den Kern und
  * zurück. Rein, ohne Oberfläche und ohne Speicher.
  */
-import { VORBILD_GRUND, vorbildAbgleich, vorbilderSammeln, vorbildZeile, type VorbildFeld } from "./sortierkern/vorbild.ts";
+import { VORBILD_GRUND, kennungHash, kennungenVon, vorbildAbgleich, vorbilderSammeln, vorbildZeile, type VorbildFeld } from "./sortierkern/vorbild.ts";
+import { gleicheGruppe, titelAusMuster, titelMusterLernen, type TitelDaten, type TitelMuster } from "./sortierkern/titelmuster.ts";
 import { VORBILD_REGEL } from "./sortierkern/ki-sortieren.ts";
 import { erkenneNummern } from "./sortierkern/erkennen.ts";
 import { KOPF_ZEICHEN, siebe } from "./sortierkern/siebe.ts";
@@ -17,7 +18,7 @@ import type { Datei, Nummer, Wert } from "./sortierkern/typen.ts";
 export type AkteFeld = "absender" | "person" | "bereich" | "art";
 export const AKTE_FELDER: readonly AkteFeld[] = ["absender", "person", "bereich", "art"];
 const ZU_KERN: Record<AkteFeld, VorbildFeld> = { absender: "absender", person: "betrifft", bereich: "kategorie", art: "schriftstueck" };
-export const FELD_WORT: Record<AkteFeld, string> = { absender: "Absender", person: "Person", bereich: "Bereich", art: "Art" };
+export const FELD_WORT: Record<AkteFeld | "titel", string> = { absender: "Absender", person: "Person", bereich: "Bereich", art: "Art", titel: "Titel" };
 
 /** Eine Unterlage, wie die Akte sie dem Abgleich gibt. `person` ist die Kennung des Personen-Datensatzes (für den Kern nur ein Wert). */
 export type AkteUnterlage = {
@@ -27,9 +28,11 @@ export type AkteUnterlage = {
   text?: string | null;
   /** Felder, die in der Akte von Hand gesetzt wurden – sie werden nie überschrieben */
   vonHand?: Partial<Record<AkteFeld, boolean>>;
+  /** Briefdatum (ISO) und ob der Titel von Hand gesetzt wurde – für das Titelmuster */
+  datum?: string | null; titelVonHand?: boolean;
 };
 export type VorbildVorschlag = { id: string; titel: string; alt: string | null; neu: string; grund: string };
-export type VorbildPlan = { feld: AkteFeld; wert: string; kennung: string; vorschlaege: VorbildVorschlag[] };
+export type VorbildPlan = { feld: AkteFeld | "titel"; wert: string; kennung: string; vorschlaege: VorbildVorschlag[] };
 
 // ---------- Notiz-Marken der Akte („Absender: …“, „Dokumentart: …“, „FaWoGa: …“) ----------
 const marke = (label: string) => new RegExp(`(?:^|[·\\n])\\s*${label}:\\s*([^·\\n]+)`, "i");
@@ -114,9 +117,9 @@ export const VORBILD_ZURUECK = "Vorbild rückgängig";
 export const NEU_EINGEORDNET = "Neu eingeordnet";
 export const VON_KI = "Von KI übernommen";
 
-export type RegisterDokument = { id: string; titel?: string | null; originalName: string; category: string; notes: string | null; textAuszug?: string | null; aussortiert?: unknown };
+export type RegisterDokument = { id: string; titel?: string | null; originalName: string; category: string; notes: string | null; textAuszug?: string | null; aussortiert?: unknown; documentDate?: string | null };
 export type RegisterBezug = { fromType: string; fromId: string; toType: string; toId: string; relationType?: string | null };
-export type RegisterProtokoll = { id?: string; action: string; recordId?: string | null; zurueckIds?: string[] };
+export type RegisterProtokoll = { id?: string; action: string; recordId?: string | null; zurueckIds?: string[]; details?: string };
 
 /** Person einer Unterlage = erste Verknüpfung „betrifft“ zu einer Person. */
 export const personVon = (id: string, bezuege: readonly RegisterBezug[]) =>
@@ -128,12 +131,15 @@ export function unterlagenAusRegister(dokumente: readonly RegisterDokument[], be
   // zurückgenommene Änderungen („Rückgängig“) zählen nicht mehr als von Hand
   const weg = new Set(protokoll.flatMap((e) => e.zurueckIds || []));
   for (const e of protokoll) for (const f of AKTE_FELDER) if (e.recordId && e.action === HAND_AKTION[f] && !(e.id && weg.has(e.id))) (hand.get(e.recordId) || hand.set(e.recordId, new Set()).get(e.recordId)!).add(f);
+  // Titel von Hand: „Titel geändert“ mit Quelle „Von Hand geändert“ (Stift in der Bibliothek), nicht zurückgenommen
+  const titelHand = new Set(protokoll.filter((e) => e.recordId && e.action === "Titel geändert" && /\(Von Hand geändert\)\.?$/.test(e.details || "") && !(e.id && weg.has(e.id))).map((e) => e.recordId!));
   return dokumente.filter((d) => !d.aussortiert).map((d) => {
     const h = hand.get(d.id);
     return {
       id: d.id, titel: d.titel || d.originalName, text: d.textAuszug || null,
       absender: notizWert(d.notes, "Absender"), art: artAusNotiz(d.notes), bereich: bereichVon(d) || null, person: personVon(d.id, bezuege),
       vonHand: h ? Object.fromEntries([...h].map((f) => [f, true])) : undefined,
+      datum: d.documentDate || null, ...(titelHand.has(d.id) ? { titelVonHand: true } : {}),
     };
   });
 }
@@ -148,7 +154,7 @@ export function notizMitFeld(notes: string | null, feld: Exclude<AkteFeld, "pers
 }
 
 // ---------- Teil 2: „Neu einordnen“ in der Bibliothek ----------
-export type EinordnenVorschlag = { id: string; titel: string; feld: AkteFeld; alt: string | null; neu: string; grund: string; vorausgewaehlt: boolean };
+export type EinordnenVorschlag = { id: string; titel: string; feld: AkteFeld | "titel"; alt: string | null; neu: string; grund: string; vorausgewaehlt: boolean };
 export type EinordnenOptionen = {
   /** Person der Akte im Text (lib/ich-abgleich `personImText`) – Kennung, Name, sicher */
   personImText?: (text: string) => { id: string; name: string; sicher: boolean } | null;
@@ -223,3 +229,41 @@ export function vorbildZeilen(alle: readonly AkteUnterlage[], ids: readonly stri
 }
 /** Text für die KI: Regel + Vorbild-Zeile vor den gelesenen Text (nur wenn es ein Vorbild gibt). */
 export const mitVorbild = (text: string, zeile?: string) => zeile ? `${VORBILD_REGEL}\n${zeile}${text}` : text;
+
+// ---------- Titel wandern mit (Titelmuster aus dem Kern, lib/sortierkern/titelmuster.ts) ----------
+/** Angaben einer Unterlage für das Titelmuster; `kennungen` = dieselben Werte wie beim Vorbild-Abgleich. */
+export function titelDaten(u: AkteUnterlage, personName: (id: string) => string = (id) => id): TitelDaten & { kennungen: string[] } {
+  return { art: u.art || undefined, absender: u.absender || undefined, person: u.person ? personName(u.person) : undefined, datum: u.datum || undefined,
+    kennungen: kennungenVon(zuDatei(u)).map(kennungHash) };
+}
+/**
+ * Nach dem Umbenennen einer Unterlage: Muster lernen (feste Teile vs. wechselnde aus den eigenen Angaben) und für alle Unterlagen derselben Gruppe
+ * (gleiche Art + gleicher Absender oder gleiche starke Kennung) den Titel aus IHREN Angaben vorschlagen. Von Hand benannte bleiben; fehlt eine Angabe,
+ * bleibt die Unterlage, wie sie ist. null = nichts weiterzugeben.
+ */
+export function titelPlan(alle: readonly AkteUnterlage[], aenderung: { id: string; titel: string }, personName?: (id: string) => string): (VorbildPlan & { muster: TitelMuster }) | null {
+  const quelle = alle.find((u) => u.id === aenderung.id); if (!quelle) return null;
+  const q = titelDaten(quelle, personName);
+  const muster = titelMusterLernen(aenderung.titel, q); if (!muster) return null;
+  const vorschlaege: VorbildVorschlag[] = [];
+  for (const u of alle) {
+    if (u.id === quelle.id || u.titelVonHand) continue;
+    const d = titelDaten(u, personName);
+    if (!gleicheGruppe(q, d)) continue;
+    const neu = titelAusMuster(muster, d);
+    if (!neu || neu === u.titel) continue;
+    vorschlaege.push({ id: u.id, titel: u.titel, alt: u.titel, neu, grund: "gleiche Art und gleicher Absender bzw. gleiche Kennung" });
+  }
+  return vorschlaege.length ? { feld: "titel", wert: aenderung.titel.trim(), kennung: "", vorschlaege, muster } : null;
+}
+/** Sammel-Bearbeiten: der Titel, wie er für die ERSTE gewählte Unterlage heißen soll → Muster → Titel für alle gewählten aus ihren Angaben.
+ *  Ohne wechselnden Teil bekommen alle denselben Titel; fehlt einer Unterlage eine Angabe, bleibt sie, wie sie ist. */
+export function titelFuerAuswahl(gewaehlt: readonly AkteUnterlage[], titel: string, personName?: (id: string) => string): Array<{ id: string; titel: string; alt: string; neu: string; vonHand: boolean }> {
+  const t = titel.trim(); if (!t || !gewaehlt.length) return [];
+  const muster = titelMusterLernen(t, titelDaten(gewaehlt[0], personName));
+  return gewaehlt.flatMap((u, i) => {
+    const neu = i === 0 || !muster ? t : titelAusMuster(muster, titelDaten(u, personName));
+    return neu && neu !== u.titel ? [{ id: u.id, titel: u.titel, alt: u.titel, neu, vonHand: !!u.titelVonHand }] : [];
+  });
+}
+export const titelSatz = (p: VorbildPlan) => `Auch ${p.vorschlaege.length} weitere ${p.vorschlaege.length === 1 ? "Unterlage" : "Unterlagen"} so benennen?`;

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronsDownUp, ChevronsUpDown, CircleHelp, House, LayoutGrid, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useNahGross, useVerschiebbar } from "./fliegend";
+import { useFangzone, useNahGross, useVerschiebbar } from "./fliegend";
 
 /**
  * Mitwandernde Seitenleiste rechts (Klaus 07.11.2026, Plan Punkt 9): ein schmaler Griff am rechten Rand, mittig, wandert beim
@@ -26,9 +26,10 @@ export function Seitenleiste({ seite, zurStartseite, zurAuswahl, zurHilfe, zurue
   const [klapp, setKlapp] = useState({ anzahl: 0, offen: 0 });
   const rahmen = useRef<HTMLElement>(null);
   // 2.28.131: Griff senkrecht verschiebbar (ab 6 px Weg; ein Tipp ohne Bewegung öffnet wie bisher), nah/gefasst sichtbar größer
-  const flug = useVerschiebbar<HTMLElement>("familienakte_seitenleiste_lage_v1", { ganz: true, auchAufSteuer: true, ref: rahmen, aus: offen });
+  const flug = useVerschiebbar<HTMLElement>("familienakte_seitenleiste_lage_v1", { ganz: true, auchAufSteuer: true, ref: rahmen, aus: offen, andocken: 24 });
   const griff = useRef<HTMLButtonElement>(null);
   useNahGross(griff);
+  useFangzone(griff, flug.starten, () => setOffen(true), offen);
   useEffect(() => { setOffen(false); }, [seite]);
   useEffect(() => {
     if (!offen) return;

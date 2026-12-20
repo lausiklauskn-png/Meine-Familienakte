@@ -11,7 +11,7 @@ const schluessel = (v: EinordnenVorschlag) => `${v.id}|${v.feld}`;
 
 export function NeuEinordnen<R>({ vorschlaege, anzahl, titel = "Neu einordnen", wertText = (_f, w) => w, uebernehmen, zurueck, onClose }: {
   vorschlaege: EinordnenVorschlag[]; anzahl: number; titel?: string;
-  wertText?: (feld: AkteFeld, wert: string) => string;
+  wertText?: (feld: AkteFeld | "titel", wert: string) => string;
   uebernehmen: (liste: EinordnenVorschlag[]) => Promise<{ n: number; rueck: R }>;
   zurueck: (rueck: R) => Promise<number>;
   onClose: () => void;
