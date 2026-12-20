@@ -4856,3 +4856,5 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 .vorbild-alt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #555); font-size: .75rem; }
 @media (max-width: 600px) { .vorbild-zeile { padding-right: 64px; } }
 .vorbild-alle-haken { display: inline-flex; align-items: center; gap: var(--knopf-luecke, 6px); font-weight: 600; white-space: nowrap; }
+/* 2.28.131 Zahlendreher-Warnung: eigene Zeile unter dem Eintrag (am Handy sonst ein schmaler Streifen) */
+.eintrag-zeile .zahlendreher { grid-column: 1 / -1; }

@@ -1,6 +1,6 @@
 // 2.28.131: Vorbild-Abgleich in der Akte (lib/akte-vorbild.ts über den Sortier-Kern). Erfundene Unterlagen.
 import assert from "node:assert/strict";
-import { HAND_AKTION, VORBILD_AKTION, notizMitFeld, notizSetzen, notizWert, planSatz, unterlagenAusRegister, vorbildPlan } from "../lib/akte-vorbild.ts";
+import { HAND_AKTION, VORBILD_AKTION, neuEinordnenPlan, notizMitFeld, notizSetzen, notizWert, planSatz, unterlagenAusRegister, vorbildPlan } from "../lib/akte-vorbild.ts";
 let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
 const iban = "DE89 3704 0044 0532 0130 00"; // bekannte Test-IBAN
 const auszug = (i) => ({ id: `ka${i}`, titel: `Kontoauszug ${i}/2025`, absender: "Falsche Bank eG", art: "Kontoauszug", bereich: "Finanzen & Konten",
@@ -53,4 +53,38 @@ const fremd = { id: "x1", titel: "Kontoauszug anderes Konto", absender: "Falsche
   assert.equal(notizMitFeld("FaWoGa: Alt · Art: Brief", "art", "Mahnung"), "Dokumentart: Mahnung · FaWoGa: Alt · Art: Mahnung");
   assert.equal(notizMitFeld("Im Datei-Organizer eingeordnet: Versicherungen", "bereich", "Rechtsstreit"), "FaWoGa: Rechtsstreit · Im Datei-Organizer eingeordnet: Versicherungen");
   gruen("Register → Unterlagen: Absender/Art aus der Notiz (Dokumentart vor Art), Person aus „betrifft“, von Hand nur aus „… geändert“ (Vorbild zählt nicht), Aussortiertes fehlt; Bereich setzt „FaWoGa:“ vor die Organizer-Marke"); }
-console.log(`Vorbild-Abgleich in der Akte: ${n} grün`);
+{ // Neu einordnen: Auszug 1 von Hand „Muster Sparkasse“, die übrigen 11 gewählt → Absender aus dem Vorbild, vorausgewählt; Person aus dem Text (Akte-Kennung)
+  const liste = konto.map((d, i) => i === 0 ? { ...d, absender: "Muster Sparkasse", vonHand: { absender: true } } : i === 3 ? { ...d, bereich: null, person: null } : d);
+  const ids = liste.slice(1).map((d) => d.id);
+  const v = neuEinordnenPlan(liste, ids, { personImText: (t) => /Erika Probe/.test(t) ? { id: "P-ERIKA", name: "Erika Probe", sicher: true } : null });
+  const abs = v.filter((x) => x.feld === "absender");
+  assert.equal(abs.length, 11); assert.ok(abs.every((x) => x.neu === "Muster Sparkasse" && x.alt === "Falsche Bank eG" && x.vorausgewaehlt && /^wie bestätigtes Dokument/.test(x.grund)));
+  const p4 = v.find((x) => x.id === "ka4" && x.feld === "person"); assert.equal(p4?.neu, "P-ERIKA"); assert.ok(p4.vorausgewaehlt);
+  assert.ok(!v.some((x) => x.id === "ka1"));
+  // von Hand an einer gewählten Unterlage wird nie vorgeschlagen
+  const v2 = neuEinordnenPlan(liste.map((d) => d.id === "ka5" ? { ...d, absender: "Von Hand Bank", vonHand: { absender: true } } : d), ids, {});
+  assert.ok(!v2.some((x) => x.id === "ka5" && x.feld === "absender"));
+  // Gegenprobe Kern ohne Vorbild-Abgleich → kein Absender aus dem Vorbild
+  const o = globalThis.__vorbildAlt; globalThis.__vorbildAlt = true; const v3 = neuEinordnenPlan(liste, ids, {}); globalThis.__vorbildAlt = o;
+  assert.ok(!v3.some((x) => x.feld === "absender" && x.neu === "Muster Sparkasse"));
+  gruen("Neu einordnen: 11 gewählte Auszüge bekommen den Absender aus dem von Hand korrigierten (vorausgewählt), Person aus dem Text als Akte-Kennung; von Hand Gesetztes nie; Gegenprobe ohne Abgleich kein Vorbild"); }
+{ const brief = { id: "b1", titel: "scan_0042", text: "Stadtwerke Musterstadt GmbH\nMusterweg 1, 12345 Musterstadt\nFrau Erika Probe\nLindenweg 5\n12345 Musterstadt\n\nJahresabrechnung Strom 2025\nKundennummer: 4711 0815\nZählernummer: 1ESY1160123456\nSehr geehrte Frau Probe,\nanbei Ihre Jahresabrechnung für Strom. Der Abschlag beträgt künftig 85,00 €.\nMit freundlichen Grüßen\nStadtwerke Musterstadt GmbH" };
+  const v = neuEinordnenPlan([brief], ["b1"], {});
+  const bereich = v.find((x) => x.feld === "bereich");
+  assert.equal(bereich?.neu, "Energie & Versorgung"); assert.equal(bereich.alt, null);
+  gruen("Neu einordnen ohne Vorbild: der Sortier-Kern schlägt für eine leere Unterlage den Bereich vor („Energie & Versorgung“)"); }
+{ const { zahlendreherWarnung, nummerArt } = await import("../lib/nummer-pruefung.ts");
+  // erfundene, gültige Nummern: Test-IBAN, Steuer-ID mit stimmender Prüfziffer, SV-Nr. nach Muster
+  const ibanOk = "DE89 3704 0044 0532 0130 00", ibanDreher = "DE89 3704 0044 0523 0130 00";
+  assert.equal(zahlendreherWarnung("IBAN", ibanOk), null);
+  assert.match(zahlendreherWarnung("Konto", ibanDreher), /^IBAN: Prüfziffer passt nicht – Zahlendreher\?/);
+  assert.equal(nummerArt("Handy 2", ibanDreher), "iban");
+  assert.equal(zahlendreherWarnung("Steuer-ID", "65929970489"), null);
+  assert.match(zahlendreherWarnung("Steuer-ID", "65929970498"), /^Steuer-ID: Prüfziffer passt nicht/);
+  assert.equal(zahlendreherWarnung("Steuer-ID", "6592997"), null, "mitten im Tippen keine Warnung");
+  assert.equal(zahlendreherWarnung("Sozialversicherungsausweis", "12010180M002"), null);
+  assert.match(zahlendreherWarnung("Rentenversicherung", "12001180M002"), /^Sozialversicherungsnummer: Prüfziffer/);
+  assert.equal(zahlendreherWarnung("Führerschein", "B072RRE2I55"), null);
+  assert.ok(!/65929970498|0523/.test(zahlendreherWarnung("Steuer-ID", "65929970498") + zahlendreherWarnung("IBAN", ibanDreher)));
+  gruen("Zahlendreher-Warnung: IBAN, Steuer-ID, SV-Nr. mit falscher Prüfziffer gewarnt (nennt die Nummer nie), gültige und halbe Eingaben still, andere Ausweise ohne Prüfung"); }
+console.log(`Vorbild-Abgleich in der Akte (mit Zahlendreher): ${n} grün`);

@@ -8,9 +8,10 @@
  * des Sortier-Kerns (`lib/sortierkern/vorbild.ts`, byte-gleich aus dem Datei-Organizer). Diese Datei übersetzt nur Unterlagen der Akte in den Kern und
  * zurück. Rein, ohne Oberfläche und ohne Speicher.
  */
-import { VORBILD_GRUND, vorbildAbgleich, type VorbildFeld } from "./sortierkern/vorbild.ts";
+import { VORBILD_GRUND, vorbildAbgleich, vorbilderSammeln, vorbildZeile, type VorbildFeld } from "./sortierkern/vorbild.ts";
+import { VORBILD_REGEL } from "./sortierkern/ki-sortieren.ts";
 import { erkenneNummern } from "./sortierkern/erkennen.ts";
-import { KOPF_ZEICHEN } from "./sortierkern/siebe.ts";
+import { KOPF_ZEICHEN, siebe } from "./sortierkern/siebe.ts";
 import type { Datei, Nummer, Wert } from "./sortierkern/typen.ts";
 
 export type AkteFeld = "absender" | "person" | "bereich" | "art";
@@ -109,6 +110,9 @@ export const HAND_AKTION: Record<AkteFeld, string> = { absender: "Absender geän
 /** Protokoll eines mitgeänderten Felds (Vorbild) – zählt NICHT als von Hand. */
 export const VORBILD_AKTION = "Aus Vorbild übernommen";
 export const VORBILD_ZURUECK = "Vorbild rückgängig";
+/** Bestätigte Vorschläge aus „Neu einordnen“ bzw. der KI – zählen wie Vorbilder NICHT als von Hand. */
+export const NEU_EINGEORDNET = "Neu eingeordnet";
+export const VON_KI = "Von KI übernommen";
 
 export type RegisterDokument = { id: string; titel?: string | null; originalName: string; category: string; notes: string | null; textAuszug?: string | null; aussortiert?: unknown };
 export type RegisterBezug = { fromType: string; fromId: string; toType: string; toId: string; relationType?: string | null };
@@ -140,3 +144,80 @@ export function notizMitFeld(notes: string | null, feld: Exclude<AkteFeld, "pers
   const mitArt = notizWert(notes, "Art") ? notizSetzen(notes, "Art", wert) : notes;
   return notizSetzen(mitArt, "Dokumentart", wert);
 }
+
+// ---------- Teil 2: „Neu einordnen“ in der Bibliothek ----------
+export type EinordnenVorschlag = { id: string; titel: string; feld: AkteFeld; alt: string | null; neu: string; grund: string; vorausgewaehlt: boolean };
+export type EinordnenOptionen = {
+  /** Person der Akte im Text (lib/ich-abgleich `personImText`) – Kennung, Name, sicher */
+  personImText?: (text: string) => { id: string; name: string; sicher: boolean } | null;
+  /** Name → Kennung einer Person der Akte (für einen Namen, den der Kern im Anschriftfeld findet) */
+  personNachName?: (name: string) => string | null;
+};
+const leer = (v?: string | null) => !v || !v.trim() || v === "unbekannt" || v === "Unklar";
+/**
+ * Gewählte Unterlagen neu einordnen: Sortier-Kern (frisch gesiebt aus dem gelesenen Text) + Vorbilder aus den übrigen Unterlagen der Akte (sie gelten
+ * als bestätigt – abgelegt ist geprüft) + Personen der Akte. Ergebnis: Vorschläge je Unterlage und Feld; nichts wird geändert (das macht erst der Haken).
+ * Von Hand Gesetztes wird nie vorgeschlagen. Vorausgewählt nur, was aus einem Vorbild kommt oder ein leeres Feld sicher füllt.
+ */
+export function neuEinordnenPlan(alle: readonly AkteUnterlage[], ids: readonly string[], o: EinordnenOptionen = {}): EinordnenVorschlag[] {
+  const gewaehlt = new Set(ids);
+  const dateien: Datei[] = alle.map((u) => {
+    const d = zuDatei(u);
+    if (!gewaehlt.has(u.id) || (u.text || "").trim().length < 40) return d;
+    const kern = siebe({ ...d, groesse: (u.text || "").length, art: "text", textQuelle: "text", stufe: 0, felder: {} } as Datei, 5).felder;
+    // Kernwerte unsicher halten, damit ein Vorbild sie ersetzen darf; von Hand Gesetztes bleibt wie es ist
+    const unsicher = (w?: Wert): Wert | undefined => w?.wert && !leer(w.wert) ? { ...w, sicher: false, grund: `Sortier-Kern: ${w.grund || ""}`.trim(), kernSicher: w.sicher } as Wert : undefined;
+    const f = d.felder;
+    return { ...d, felder: { ...f, nummern: kern.nummern?.length ? kern.nummern : f.nummern,
+      absender: u.vonHand?.absender ? f.absender : unsicher(kern.absender), schriftstueck: u.vonHand?.art ? f.schriftstueck : unsicher(kern.schriftstueck),
+      kategorie: u.vonHand?.bereich ? f.kategorie : unsicher(kern.kategorie && kern.kategorie.wert !== "Archiv" ? kern.kategorie : undefined),
+      betrifft: f.betrifft && u.vonHand?.person ? f.betrifft : undefined } };
+  });
+  const { dateien: neu } = vorbildAbgleich(dateien, { bestaetigt: (d, feld) => !gewaehlt.has(d.pfad) ? !!d.felder[feld]?.wert : vonHandFeld(alle, d.pfad, feld) });
+  const aus: EinordnenVorschlag[] = [];
+  for (const u of alle) {
+    if (!gewaehlt.has(u.id)) continue;
+    const d = neu.find((x) => x.pfad === u.id)!;
+    for (const feld of AKTE_FELDER) {
+      if (u.vonHand?.[feld]) continue;
+      const alt = (u[feld] || "").trim() || null;
+      let w = d.felder[ZU_KERN[feld]] as (Wert & { kernSicher?: boolean }) | undefined, wert = w?.wert, grund = w?.grund || "";
+      const vorbild = !!w && (w.grund || "").startsWith(VORBILD_GRUND);
+      if (feld === "person") {
+        // Person immer als Kennung der Akte: aus einem Vorbild (dort steht schon die Kennung) oder aus dem Text
+        if (!vorbild) {
+          const t = o.personImText?.(u.text || "");
+          if (t) { wert = t.id; grund = `Person im Text (${t.name})`; w = { wert: t.id, sicher: t.sicher, quelle: "regel", grund } as Wert; }
+          else if (wert && o.personNachName) { const id = o.personNachName(wert); wert = id || undefined; }
+          else wert = undefined;
+        }
+      }
+      if (!wert || leer(wert) || wert === alt) continue;
+      const sicher = vorbild || !!w?.sicher || !!w?.kernSicher;
+      // einen vorhandenen Wert ersetzt nur ein Vorbild oder ein sicherer Kernwert – unsicheres Raten nur für leere Felder
+      if (alt && !sicher) continue;
+      aus.push({ id: u.id, titel: u.titel, feld, alt, neu: wert, grund: grund || "Sortier-Kern", vorausgewaehlt: vorbild || (!alt && sicher) });
+    }
+  }
+  return aus;
+}
+const vonHandFeld = (alle: readonly AkteUnterlage[], id: string, f: VorbildFeld) => {
+  const feld = (Object.keys(ZU_KERN) as AkteFeld[]).find((k) => ZU_KERN[k] === f)!;
+  return !!alle.find((u) => u.id === id)?.vonHand?.[feld];
+};
+
+// ---------- Teil 2: Vorbilder für „✦ Mit KI bearbeiten“ ----------
+/**
+ * Je gewählter Unterlage die Vorbild-Zeile des Kerns („[Vorbild (von mir bestätigt, gleiche Konto): Absender: … · Bereich: …]“) aus den ÜBRIGEN Unterlagen
+ * der Akte (abgelegt = bestätigt). Die Person steht als Name da (nie die Kennung). Der Text geht danach durch die Maske wie jeder andere Text.
+ */
+export function vorbildZeilen(alle: readonly AkteUnterlage[], ids: readonly string[], personName: (id: string) => string = (id) => id): Record<string, string> {
+  const gewaehlt = new Set(ids);
+  const dateien = alle.map((u) => zuDatei({ ...u, person: u.person ? personName(u.person) : u.person }));
+  const speicher = vorbilderSammeln(dateien, { bestaetigt: (d, f) => !gewaehlt.has(d.pfad) && !!d.felder[f]?.wert });
+  const aus: Record<string, string> = {};
+  for (const d of dateien) if (gewaehlt.has(d.pfad)) { const z = vorbildZeile(d, speicher); if (z) aus[d.pfad] = z; }
+  return aus;
+}
+/** Text für die KI: Regel + Vorbild-Zeile vor den gelesenen Text (nur wenn es ein Vorbild gibt). */
+export const mitVorbild = (text: string, zeile?: string) => zeile ? `${VORBILD_REGEL}\n${zeile}${text}` : text;

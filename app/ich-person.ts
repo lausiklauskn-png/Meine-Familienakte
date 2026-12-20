@@ -16,14 +16,18 @@ export function ichPersonenMerken(records: ReadonlyArray<FamilyRecordUnion>) {
     const d = (r as { data?: PersonDaten }).data || {};
     return [r.id, { name: d.displayName || "", strasse: d.street, plz: d.postalCode, ort: d.city }];
   }));
-  abgleich = records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => {
-    const d = (r as { data?: PersonDaten & Record<string, unknown> }).data || {};
-    const sb = steckbriefLesen(d);
-    return { id: r.id, name: d.displayName || "", strasse: d.street, plz: d.postalCode, ort: d.city, geburt: d.birthDate, nummern: [...sb.ausweise.map((a) => a.nummer), ...sb.eintraege.map((e) => e.wert)].filter(Boolean) };
-  }).filter((p) => p.name);
+  abgleich = personAbgleichAus(records);
   haushaltQuelle = records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => {
     const d = (r as { data?: PersonDaten }).data || {};
     return { id: r.id, name: d.displayName || "", rolle: d.rolle, geburt: d.birthDate };
+  }).filter((p) => p.name);
+}
+/** 2.28.131: Abgleich-Liste aus den Personen (auch für einen gerade gespeicherten, noch nicht neu geladenen Steckbrief). */
+export function personAbgleichAus(records: ReadonlyArray<FamilyRecordUnion>): PersonAbgleich[] {
+  return records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => {
+    const d = (r as { data?: PersonDaten & Record<string, unknown> }).data || {};
+    const sb = steckbriefLesen(d);
+    return { id: r.id, name: d.displayName || "", strasse: d.street, plz: d.postalCode, ort: d.city, geburt: d.birthDate, nummern: [...sb.ausweise.map((a) => a.nummer), ...sb.eintraege.map((e) => e.wert)].filter(Boolean) };
   }).filter((p) => p.name);
 }
 const ich = (): IchPerson | null => { const id = handyBesitzer(); return (id && personen.get(id)) || null; };

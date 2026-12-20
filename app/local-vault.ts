@@ -3,6 +3,7 @@ import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisier
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
+import { cockpitRecordLabel } from "../lib/family-cockpit.ts";
 import { FELD_WORT, HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, artAusNotiz, notizMitFeld, notizSetzen, notizWert, unterlagenAusRegister, type AkteFeld, type AkteUnterlage } from "../lib/akte-vorbild.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
@@ -3361,12 +3362,12 @@ export type FeldRueck = { id: string; notes: string | null; category: string; pe
  * `vorbild` gesetzt = mitgeändert nach einem Vorbild (Protokoll „Aus Vorbild übernommen“, zählt nicht als von Hand); sonst von Hand („Absender geändert“ …).
  * Person ersetzt die bisherige Person-Zuordnung („betrifft“). Gibt den Stand vorher für „Rückgängig“ zurück.
  */
-export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, liste: FeldSetzen[], vorbild?: { von: string; grund: string }) {
+export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }, o: { personDazu?: boolean } = {}) {
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle); const am = new Date().toISOString();
     const rueck: FeldRueck[] = []; let n = 0;
-    const personName = (id: string | null) => { const r = id ? index.records.find((x) => x.id === id) : null; return r ? String((r as { title?: string; name?: string }).title || (r as { name?: string }).name || id) : (id || "–"); };
+    const personName = (id: string | null) => { const r = id ? index.records.find((x) => x.id === id) : null; return r ? cockpitRecordLabel(r) : (id || "–"); };
     for (const a of liste) {
       const document = index.documents.find((d) => d.id === a.id); const wert = a.wert.replace(/\s+/g, " ").trim().slice(0, 160);
       if (!document || !wert) continue;
@@ -3375,9 +3376,11 @@ export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, l
       let alt: string | null;
       if (a.feld === "person") {
         if (!index.records.some((r) => r.id === wert && r.recordType === "person")) throw new Error("Die gewählte Person ist im Register nicht vorhanden.");
-        if (personen.length === 1 && personen[0].toId === wert) continue;
+        if (!o.personDazu && personen.length === 1 && personen[0].toId === wert) continue;
         alt = personen.length ? personName(personen[0].toId) : null;
-        index.relations = index.relations.filter((r) => !personen.includes(r));
+        // personDazu (Steckbrief: „könnte zu … gehören“): weitere Person dazu, die bisherige bleibt
+        if (o.personDazu && personen.some((r) => r.toId === wert)) continue;
+        if (!o.personDazu) index.relations = index.relations.filter((r) => !personen.includes(r));
         index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: document.id, toType: "person", toId: wert, relationType: "betrifft", createdAt: am, source: vorbild ? "Vorbild-Abgleich" : "Bibliothek", notes: null });
       } else {
         alt = a.feld === "bereich" ? dokumentBereich(document as unknown as Parameters<typeof dokumentBereich>[0]) : null;
@@ -3389,7 +3392,7 @@ export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, l
       document.updatedAt = am; n++;
       const feldText = `${FELD_WORT[a.feld]} „${alt ?? "–"}“ → „${a.feld === "person" ? personName(wert) : wert}“`;
       index.auditLog.unshift(vorbild
-        ? { id: crypto.randomUUID(), at: am, action: VORBILD_AKTION, recordId: document.id, details: `${feldText} wie „${vorbild.von}“ (${vorbild.grund}).` }
+        ? { id: crypto.randomUUID(), at: am, action: vorbild.aktion || VORBILD_AKTION, recordId: document.id, details: vorbild.aktion ? `${feldText} (${vorbild.grund}).` : `${feldText} wie „${vorbild.von}“ (${vorbild.grund}).` }
         : { id: crypto.randomUUID(), at: am, action: HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.` });
     }
     if (n) await writeIndex(handle, index);

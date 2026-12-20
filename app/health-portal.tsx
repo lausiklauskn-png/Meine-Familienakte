@@ -255,8 +255,10 @@ import { runFamilyAssistantSelfTests, type CorrespondenceKind } from "@/lib/fami
 import { createLocalCorrespondenceBundle } from "./local-vault";
 import { isBrowserVault, browserStorageKind, folderPickerSupported } from "./local-vault";
 import { dokumenteFelderSetzen, dokumenteFelderZurueck, vorbildUnterlagen, type FeldRueck, type FeldSetzen } from "./local-vault";
-import { artAusNotiz, notizWert, vorbildPlan, type AkteUnterlage, type VorbildPlan } from "../lib/akte-vorbild.ts";
+import { NEU_EINGEORDNET, VON_KI, artAusNotiz, neuEinordnenPlan, type EinordnenVorschlag, notizWert, unterlagenAusRegister, vorbildPlan, vorbildZeilen, type AkteUnterlage, type VorbildPlan } from "../lib/akte-vorbild.ts";
+import { personImTextRahmen } from "./ich-person";
 import { VorbildZeile } from "./vorbild-zeile";
+import { NeuEinordnen } from "./neu-einordnen";
 import { beispielIdsVon, removeSampleFamily, sampleDataPresent, seedSampleFamily } from "./sample-family";
 import { BspEcke, BspProvider } from "./bsp-ecke";
 import { ablageTitel } from "../lib/organizer-uebernahme";
@@ -689,7 +691,17 @@ function HealthPortalContent() {
   const kiMehrereStuecke = (k: { wo: "Eingang" | "Bibliothek"; ids: string[] }): { stuecke: KiStueck[]; ohneText: number } => {
     const alle: KiStueck[] = k.wo === "Eingang"
       ? centralIntakeQueue.filter((i) => k.ids.includes(i.id)).map((i) => ({ id: i.id, name: i.file.name, text: (i.analysis?.contentHint || "").trim(), bereich: i.uebergabeVorschlag?.lebensbereich || i.analysis?.plan.lifeArea || "Sonstiges", titel: i.analysis?.title || i.file.name }))
-      : localDocuments.filter((d) => k.ids.includes(d.id)).map((d) => ({ id: d.id, name: d.originalName, text: (d.textAuszug || "").trim(), bereich: eingangBestand?.get(d.id)?.bereich || d.category, titel: dokumentTitel(d) }));
+      : (() => {
+        // 2.28.131: Absender/Art/Person dazu, Person der Akte im Text (bleibt hier), Vorbild-Zeilen aus den übrigen Unterlagen (gehen verdeckt mit)
+        const akte = unterlagenAusRegister(localDocuments, familyRelations, [], (d) => dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]));
+        const name = (id: string) => { const r = familyRecords.find((x) => x.id === id); return r ? cockpitRecordLabel(r) : id; };
+        const zeilen = vorbildZeilen(akte, k.ids, name);
+        return localDocuments.filter((d) => k.ids.includes(d.id)).map((d) => {
+          const u = akte.find((x) => x.id === d.id), t = personImTextRahmen((d.textAuszug || "").trim());
+          return { id: d.id, name: d.originalName, text: (d.textAuszug || "").trim(), bereich: eingangBestand?.get(d.id)?.bereich || d.category, titel: dokumentTitel(d),
+            absender: u?.absender || "", art: u?.art || "", person: u?.person || null, personVorschlag: t ? { id: t.id, name: t.name, sicher: t.sicher } : null, vorbild: zeilen[d.id] };
+        });
+      })();
     const stuecke = alle.filter((x) => x.text.length >= 20);
     return { stuecke, ohneText: alle.length - stuecke.length };
   };
@@ -710,11 +722,14 @@ function HealthPortalContent() {
     for (const [bereich, ids] of jeBereich) await dokumenteBereichSetzen(vaultHandle, ids, bereich);
     const titel = liste.filter((u) => u.titel).map((u) => ({ id: u.id, titel: u.titel! }));
     if (titel.length) await dokumenteTitelSetzen(vaultHandle, titel);
+    // 2.28.131: Absender, Art, Person aus der KI (nur Angehaktes) – Protokoll „Von KI übernommen“ (nicht von Hand)
+    const felder: FeldSetzen[] = liste.flatMap((u): FeldSetzen[] => [...(u.absender ? [{ id: u.id, feld: "absender" as const, wert: u.absender }] : []), ...(u.art ? [{ id: u.id, feld: "art" as const, wert: u.art }] : []), ...(u.person ? [{ id: u.id, feld: "person" as const, wert: u.person }] : [])]);
+    if (felder.length) await dokumenteFelderSetzen(vaultHandle, felder, { von: "KI", grund: "Vorschlag der KI, bestätigt", aktion: VON_KI });
     const fristen = liste.filter((u) => u.frist);
     for (const u of fristen) await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: u.frist!.was, dueAt: u.frist!.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: u.id, relationType: "basiert auf" }] });
     await refreshLocal(vaultHandle);
     const b = [...jeBereich.values()].reduce((n, l) => n + l.length, 0);
-    return [b ? `${b}× Bereich` : "", titel.length ? `${titel.length}× Titel` : "", fristen.length ? `${fristen.length} ${fristen.length === 1 ? "Frist" : "Fristen"}` : ""].filter(Boolean).join(", ") + " übernommen ✓";
+    return [b ? `${b}× Bereich` : "", titel.length ? `${titel.length}× Titel` : "", fristen.length ? `${fristen.length} ${fristen.length === 1 ? "Frist" : "Fristen"}` : "", felder.length ? `${felder.length}× Absender/Art/Person` : ""].filter(Boolean).join(", ") + " übernommen ✓";
   };
   const [benennen, setBenennen] = useState<BenennenVorschlag[] | null>(null);
   const [uploadInitialFile, setUploadInitialFile] = useState<File | null>(null);
@@ -4959,7 +4974,7 @@ type BibliothekSammel = {
   /** 2.28.121 B Punkt 10: neuer Titel (Akte, lesbare Kopie, Lernpaar – app/umbenennen.ts). */
   titel?: (a: TitelAenderung) => Promise<UmbenennenErgebnis>;
   /** 2.28.131 Vorbild-Abgleich: Absender/Art/Bereich/Person setzen (von Hand oder nach Vorbild), zurücknehmen, Unterlagen für den Abgleich. */
-  felder?: (liste: FeldSetzen[], vorbild?: { von: string; grund: string }) => Promise<{ n: number; rueck: FeldRueck[] }>;
+  felder?: (liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }) => Promise<{ n: number; rueck: FeldRueck[] }>;
   felderZurueck?: (rueck: FeldRueck[]) => Promise<number>;
   unterlagen?: () => Promise<AkteUnterlage[]>;
 };
@@ -5073,6 +5088,16 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const [einzeln, setEinzeln] = useState<{ id: string; titelAlt: string; titel: string; bereichAlt: string; bereich: string; person: string; absenderAlt: string; absender: string; artAlt: string; art: string } | null>(null);
   // 2.28.131: Vorschläge „Auch n weitere … ändern?“ nach einer Korrektur – je geändertem Feld einer, gezeigt wird immer nur EINE Zeile
   const [vorbildPlaene, setVorbildPlaene] = useState<Array<{ plan: VorbildPlan; von: string }>>([]);
+  const [neuEinordnen, setNeuEinordnen] = useState<{ vorschlaege: EinordnenVorschlag[]; anzahl: number } | null>(null);
+  const neuEinordnenOeffnen = async (ids: string[]) => {
+    if (!sammel?.unterlagen) return;
+    setSammelMeldung(null);
+    try {
+      const alle = await sammel.unterlagen();
+      const nachName = (n: string) => { const k = n.toLocaleLowerCase("de").trim(); return personen.find((p) => cockpitRecordLabel(p).toLocaleLowerCase("de").trim() === k)?.id || null; };
+      setNeuEinordnen({ anzahl: ids.length, vorschlaege: neuEinordnenPlan(alle, ids, { personImText: personImTextRahmen, personNachName: nachName }) });
+    } catch (e) { setSammelMeldung({ ok: false, text: e instanceof Error ? e.message : "Neu einordnen ging nicht.", wo: "liste" }); }
+  };
   const [sammelLaeuft, setSammelLaeuft] = useState(false);
   const [sammelMeldung, setSammelMeldung] = useState<{ ok: boolean; text: string; wo: "liste" | "aussortiert" } | null>(null);
   const [rausWahl, setRausWahl] = useState<Set<string>>(() => new Set());
@@ -5095,6 +5120,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       { key: "bereich", label: "Bereich ändern", disabled: sammelLaeuft, onClick: () => { setSammelForm("bereich"); setSammelWert(""); setSammelMeldung(null); } },
       { key: "person", label: "Person zuordnen", disabled: sammelLaeuft || !personen.length, title: personen.length ? undefined : "Noch keine Person angelegt", onClick: () => { setSammelForm("person"); setSammelWert(""); setSammelMeldung(null); } },
       ...(onKiMehrere ? [{ key: "kimehr", vorn: true, kurz: `✦ KI (${gewaehlt.length})`, label: `✦ Mit KI bearbeiten (${gewaehlt.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(gewaehlt) }] : []),
+      ...(sammel.unterlagen && sammel.felder ? [{ key: "neu", label: `Neu einordnen (${gewaehlt.length})`, title: "Sortier-Kern und Vorbilder aus der Akte schlagen Absender, Person, Bereich, Art vor – nichts ohne Haken und „Übernehmen“", disabled: sammelLaeuft, onClick: () => void neuEinordnenOeffnen(gewaehlt) }] : []),
       ...(onKi ? [{ key: "ki", label: "An KI", title: "Die gewählten Unterlagen pseudonymisiert ins Pseudo-Fenster", onClick: () => onKi(gewaehlt) }] : []),
       { key: "aussortieren", label: "Aus der Akte nehmen", gefahr: true, disabled: sammelLaeuft, onClick: () => void aussortieren() },
     ]}>
@@ -5141,7 +5167,11 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
     {vorbild && sammel?.felder && sammel.felderZurueck && <VorbildZeile key={`${vorbild.plan.feld}-${vorbild.plan.wert}-${vorbildPlaene.length}`} plan={vorbild.plan}
       wertText={(feld, w) => feld === "person" ? (personen.find((p) => p.id === w) ? cockpitRecordLabel(personen.find((p) => p.id === w)!) : w) : w}
       uebernehmen={(ids) => sammel.felder!(ids.map((id) => ({ id, feld: vorbild.plan.feld, wert: vorbild.plan.wert })), { von: vorbild.von, grund: vorbild.plan.kennung })}
-      zurueck={(rueck) => sammel.felderZurueck!(rueck)} onFertig={() => setVorbildPlaene((p) => p.slice(1))}/>}</>;
+      zurueck={(rueck) => sammel.felderZurueck!(rueck)} onFertig={() => setVorbildPlaene((p) => p.slice(1))}/>}
+    {neuEinordnen && sammel?.felder && sammel.felderZurueck && <NeuEinordnen vorschlaege={neuEinordnen.vorschlaege} anzahl={neuEinordnen.anzahl}
+      wertText={(feld, w) => feld === "person" ? (personen.find((p) => p.id === w) ? cockpitRecordLabel(personen.find((p) => p.id === w)!) : w) : w}
+      uebernehmen={(liste) => sammel.felder!(liste.map((v) => ({ id: v.id, feld: v.feld, wert: v.neu })), { von: "Neu einordnen", grund: "Sortier-Kern bzw. Vorbild, bestätigt", aktion: NEU_EINGEORDNET })}
+      zurueck={(rueck) => sammel.felderZurueck!(rueck)} onClose={() => { setNeuEinordnen(null); setWahl(new Set()); }}/>}</>;
   const personName = person ? (personen.find((p) => p.id === person) ? cockpitRecordLabel(personen.find((p) => p.id === person)!) : "Person") : "";
   const filterText = [area && `Bereich „${area}“`, person && `Person „${personName}“`, documentType && `Art „${documentType}“`, jahr && `Jahr ${jahr}`, query && `Suche „${query}“`, (startDate || endDate) && `Zeitraum ${startDate ? fmtDate(startDate) : "…"} bis ${endDate ? fmtDate(endDate) : "…"}`].filter(Boolean).join(" · ");
   const selected = initialFocusId ? items.find((item) => item.id === initialFocusId) || null : null;

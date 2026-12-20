@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { X } from "lucide-react";
+import { sperrKnopf } from "./gesperrt";
 import { FELD_WORT, planSatz, type AkteFeld, type VorbildPlan } from "../lib/akte-vorbild.ts";
 
 export type VorbildZeileProps<R> = {
@@ -14,9 +15,11 @@ export type VorbildZeileProps<R> = {
   uebernehmen: (ids: string[]) => Promise<{ n: number; rueck: R }>;
   zurueck: (rueck: R) => Promise<number>;
   onFertig: () => void;
+  /** eigener Satz und Knopftext (Steckbrief: „n Unterlagen könnten zu … gehören – prüfen?“) */
+  satz?: string; alleText?: string;
 };
 
-export function VorbildZeile<R>({ plan, wertText = (_f, w) => w, uebernehmen, zurueck, onFertig }: VorbildZeileProps<R>) {
+export function VorbildZeile<R>({ plan, wertText = (_f, w) => w, uebernehmen, zurueck, onFertig, satz, alleText = "Alle ändern" }: VorbildZeileProps<R>) {
   const [stand, setStand] = useState<"frage" | "einzeln" | "fertig" | "zurueck">("frage");
   const [wahl, setWahl] = useState<Set<string>>(() => new Set(plan.vorschlaege.map((v) => v.id)));
   const [laeuft, setLaeuft] = useState(false);
@@ -39,9 +42,9 @@ export function VorbildZeile<R>({ plan, wertText = (_f, w) => w, uebernehmen, zu
   const schliessen = <button type="button" className="icon-button" aria-label="Schließen" title="Schließen" onClick={onFertig} data-vorbild-schliessen><X size={16}/></button>;
   return <div className="vorbild-zeile" data-vorbild-zeile data-stand={stand} data-feld={plan.feld}>
     {stand === "frage" && <div className="vorbild-reihe">
-      <span className="vorbild-satz frage" title={titel} data-vorbild-satz>{planSatz(plan)}</span>
-      <button type="button" className="button primary" aria-busy={laeuft || undefined} disabled={laeuft} onClick={() => void los(plan.vorschlaege.map((v) => v.id))} data-vorbild-alle>Alle ändern</button>
-      <button type="button" className="button secondary" disabled={laeuft} onClick={() => setStand("einzeln")} data-vorbild-einzeln>Einzeln ansehen</button>
+      <span className="vorbild-satz frage" title={titel} data-vorbild-satz>{satz || planSatz(plan)}</span>
+      <button type="button" className="button primary" aria-busy={laeuft || undefined} onClick={() => { if (!laeuft) void los(plan.vorschlaege.map((v) => v.id)); }} data-vorbild-alle>{alleText}</button>
+      <button type="button" className="button secondary" onClick={() => { if (!laeuft) setStand("einzeln"); }} data-vorbild-einzeln>Einzeln ansehen</button>
       <button type="button" className="icon-button" aria-label="Nicht ändern" title="Nicht ändern" onClick={onFertig} data-vorbild-nein><X size={16}/></button>
     </div>}
     {stand === "einzeln" && <>
@@ -57,13 +60,14 @@ export function VorbildZeile<R>({ plan, wertText = (_f, w) => w, uebernehmen, zu
           <span className="vorbild-alt" title={v.grund}>{v.alt ? wertText(plan.feld, v.alt) : "–"} → {neu}</span></label>
       </li>)}</ul>
       <div className="vorbild-reihe">
-        <button type="button" className="button secondary" disabled={laeuft} onClick={() => setStand("frage")}>Zurück</button>
-        <button type="button" className="button primary" aria-busy={laeuft || undefined} disabled={laeuft || !wahl.size} onClick={() => void los([...wahl])} data-vorbild-uebernehmen>Übernehmen ({wahl.size})</button>
+        <button type="button" className="button secondary" onClick={() => { if (!laeuft) setStand("frage"); }}>Zurück</button>
+        <button type="button" className="button primary" aria-busy={laeuft || undefined}
+          {...sperrKnopf(!wahl.size ? { grund: "Erst mindestens eine Unterlage anhaken – dann übernehmen.", ziel: "[data-vorbild-haken]" } : null, () => { if (!laeuft) void los([...wahl]); })} data-vorbild-uebernehmen>Übernehmen ({wahl.size})</button>
       </div>
     </>}
     {stand === "fertig" && ergebnis && <div className="vorbild-reihe">
       <span className="notiz-gespeichert" role="status" data-erledigt data-vorbild-fertig>✓ {ergebnis.n} {ergebnis.n === 1 ? "Unterlage" : "Unterlagen"} geändert</span>
-      <button type="button" className="button secondary" aria-busy={laeuft || undefined} disabled={laeuft} onClick={() => void rueckgaengig()} data-vorbild-zurueck>Rückgängig</button>
+      <button type="button" className="button secondary" aria-busy={laeuft || undefined} onClick={() => { if (!laeuft) void rueckgaengig(); }} data-vorbild-zurueck>Rückgängig</button>
       {schliessen}
     </div>}
     {stand === "zurueck" && <div className="vorbild-reihe"><span role="status" data-vorbild-zurueckgenommen>Wie vorher – nichts mitgeändert.</span>{schliessen}</div>}

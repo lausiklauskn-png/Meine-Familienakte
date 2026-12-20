@@ -10,7 +10,11 @@ import { buildCockpitDossier, cockpitRecordLabel, type CockpitReference, type Fa
 import { stammLesen } from "../lib/familie-stamm";
 import { KONTAKT_BESCHRIFTUNG, KONTAKT_FELDER, kontaktPruefen, type PersonKontakt } from "../lib/person-kontakt";
 import { AUSWEIS_ARTEN, ausweisStand, steckbriefLesen, steckbriefPruefen, type Ausweis, type Steckbrief, type SteckbriefEintrag } from "../lib/person-steckbrief";
-import { readLocalDocumentFile, saveLocalDocument, saveLocalStammRecord, updateLocalPersonSteckbrief } from "./local-vault";
+import { dokumenteFelderSetzen, dokumenteFelderZurueck, readLocalDocumentFile, saveLocalDocument, saveLocalStammRecord, updateLocalPersonSteckbrief } from "./local-vault";
+import { personKandidaten } from "./person-kandidaten";
+import { VorbildZeile } from "./vorbild-zeile";
+import { zahlendreherWarnung } from "../lib/nummer-pruefung";
+import type { VorbildPlan } from "../lib/akte-vorbild";
 import { KlappKarte, klappSetzen } from "./klapp-karte";
 import { InfoPopover, VoiceInput } from "./ui-controls";
 import { BspEcke } from "./bsp-ecke";
@@ -86,14 +90,14 @@ export function PersonenAnsicht({ records, relations, dokumente, vaultHandle, on
         <button type="button" className="text-link" onClick={() => onBibliothek("Familie & persönliche Dokumente")}>Familienunterlagen in der Bibliothek ›</button>
       </>}
       {person && <PersonSteckbrief key={person.record.id} record={person.record} name={person.name} rolle={person.art} notiz={person.notiz}
-        bezug={buildCockpitDossier(input, person.record.id)?.related || []} vaultHandle={vaultHandle} onRefresh={onRefresh}
+        bezug={buildCockpitDossier(input, person.record.id)?.related || []} vaultHandle={vaultHandle} onRefresh={onRefresh} records={records} relations={relations}
         onOeffne={onOeffne} onSaveContact={onSaveContact} onBearbeiten={() => onBearbeiten(person.record)} onNotice={onNotice}/>}
     </section>
   </div>;
 }
 
-function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRefresh, onOeffne, onSaveContact, onBearbeiten, onNotice }: {
-  record: FamilyRecordUnion; name: string; rolle: string; notiz: string; bezug: CockpitReference[];
+function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRefresh, onOeffne, onSaveContact, onBearbeiten, onNotice, records, relations }: {
+  record: FamilyRecordUnion; name: string; rolle: string; notiz: string; bezug: CockpitReference[]; records: FamilyRecordUnion[]; relations: FamilyRelation[];
   vaultHandle: FileSystemDirectoryHandle | null; onRefresh: () => Promise<void>; onOeffne: (ref: CockpitReference) => void;
   onSaveContact: (id: string, kontakt: PersonKontakt) => Promise<boolean>; onBearbeiten: () => void;
   onNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void;
@@ -106,16 +110,23 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
   const [arbeit, setArbeit] = useState(false);
   const kontaktZahl = KONTAKT_FELDER.filter((k) => String(daten[k] ?? "").trim()).length;
   const gespeichert = steckbriefLesen(daten);
+  // 2.28.131: nach dem Speichern von Steckbrief oder Anschrift – „n Unterlagen könnten zu … gehören – prüfen“ (nichts still)
+  const [kandidaten, setKandidaten] = useState<VorbildPlan | null>(null);
+  const kandidatenPruefen = async (neueDaten: Record<string, unknown>) => {
+    if (!vaultHandle) return;
+    try { setKandidaten(await personKandidaten(vaultHandle, record.id, records.map((r) => r.id === record.id ? { ...r, data: { ...(r.data || {}), ...neueDaten } } as FamilyRecordUnion : r), relations)); }
+    catch { setKandidaten(null); }
+  };
 
   const kontaktSpeichern = async () => {
     const p = kontaktPruefen(kontakt); if (p.fehler.length) { onNotice({ kind: "error", text: p.fehler.join(" ") }); return; }
-    setArbeit(true); try { if (await onSaveContact(record.id, p.kontakt)) setGeaendert(""); } finally { setArbeit(false); }
+    setArbeit(true); try { if (await onSaveContact(record.id, p.kontakt)) { setGeaendert(""); void kandidatenPruefen({ ...p.kontakt }); } } finally { setArbeit(false); }
   };
   const sbSpeichern = async (neu: Steckbrief = sb) => {
     if (!vaultHandle) { onNotice({ kind: "error", text: "Bitte zuerst einen Speicherort für die Akte verbinden." }); return false; }
     const p = steckbriefPruefen(neu); if (p.fehler.length) { onNotice({ kind: "error", text: p.fehler.join(" ") }); return false; }
     setArbeit(true);
-    try { await updateLocalPersonSteckbrief(vaultHandle, record.id, p.steckbrief); await onRefresh(); setSb(p.steckbrief); setGeaendert(""); onNotice({ kind: "success", text: "Gespeichert ✓ Steckbrief." }); return true; }
+    try { await updateLocalPersonSteckbrief(vaultHandle, record.id, p.steckbrief); await onRefresh(); setSb(p.steckbrief); setGeaendert(""); onNotice({ kind: "success", text: "Gespeichert ✓ Steckbrief." }); void kandidatenPruefen({ ausweise: p.steckbrief.ausweise, eintraege: p.steckbrief.eintraege }); return true; }
     catch (e) { onNotice({ kind: "error", text: e instanceof Error ? e.message : "Der Steckbrief konnte nicht gespeichert werden." }); return false; }
     finally { setArbeit(false); }
   };
@@ -140,6 +151,12 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
     <div className="person-kopf"><UserRound size={22}/><div><h2>{name || "Ohne Namen"}</h2>{rolle && <small>{rolle}</small>}{notiz && <p className="muted">{notiz}</p>}</div>
       {vaultHandle && <button type="button" className="icon-button" onClick={onBearbeiten} aria-label={`${name} ändern: Name, Rolle, Notiz`} title="Name, Rolle, Notiz ändern" data-person-aendern><Pencil size={16}/></button>}</div>
 
+    {kandidaten && vaultHandle && <VorbildZeile key={kandidaten.vorschlaege.map((v) => v.id).join()} plan={kandidaten} alleText="Alle zuordnen"
+      satz={`${kandidaten.vorschlaege.length} ${kandidaten.vorschlaege.length === 1 ? "Unterlage könnte" : "Unterlagen könnten"} zu ${name || "dieser Person"} gehören – prüfen?`}
+      wertText={() => name || "diese Person"}
+      uebernehmen={async (ids) => { const r = await dokumenteFelderSetzen(vaultHandle, ids.map((id) => ({ id, feld: "person" as const, wert: record.id })), { von: name, grund: "im Text erkannt, bestätigt", aktion: "Person zugeordnet (Steckbrief)" }, { personDazu: true }); await onRefresh(); return r; }}
+      zurueck={async (rueck) => { const n = await dokumenteFelderZurueck(vaultHandle, rueck); await onRefresh(); return n; }} onFertig={() => setKandidaten(null)}/>}
+
     <KlappKarte id="person-kontakt" titel="Kontakt" zahl={kontaktZahl || null} hilfe="Anschrift, E-Mail und Telefon. Wird beim Ausfüllen eines Formulars als Vorschlag eingesetzt.">
       <div className="person-felder">{KONTAKT_FELDER.map((k) => <label key={k}><span>{KONTAKT_BESCHRIFTUNG[k]}</span>
         <VoiceInput type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} value={kontakt[k] || ""} speechLabel={KONTAKT_BESCHRIFTUNG[k]} autoComplete="off" data-kontakt={k}
@@ -151,7 +168,7 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
       hilfe="Personalausweis, Führerschein, Sozialversicherung, Steuer-ID, Reisepass, Krankenkasse … je mit Nummer und „gültig bis“. Fotos der Ausweise liegen als Unterlage im Tresor bei der Person. Alles nur im verschlüsselten Tresor und im Backup.">
       {sb.ausweise.map((a) => { const stand = ausweisStand(a.gueltigBis); return <div className="ausweis-zeile" key={a.id} data-ausweis={a.art}>
         <label><span>Art</span><VoiceInput list="fa-ausweis-arten" value={a.art} speechLabel="Art" onValueChange={(v) => ausweisSetzen(a.id, { art: v })} autoComplete="off" data-ausweis-art/></label>
-        {/* Keine Abdeckung in der App (Klaus 30.11.2026): der Tresor verschlüsselt, verdeckt wird nur, was hinausgeht. */}<label><span>Nummer</span><VoiceInput value={a.nummer} speechLabel="Nummer" onValueChange={(v) => ausweisSetzen(a.id, { nummer: v })} autoComplete="off" data-ausweis-nummer/></label>
+        {/* Keine Abdeckung in der App (Klaus 30.11.2026): der Tresor verschlüsselt, verdeckt wird nur, was hinausgeht. */}<label><span>Nummer</span><VoiceInput value={a.nummer} speechLabel="Nummer" onValueChange={(v) => ausweisSetzen(a.id, { nummer: v })} autoComplete="off" data-ausweis-nummer/>{zahlendreherWarnung(a.art, a.nummer) && <em className="ausweis-stand gelb zahlendreher" role="alert" data-zahlendreher>{zahlendreherWarnung(a.art, a.nummer)}</em>}</label>
         <label><span>Gültig bis</span><input type="date" value={a.gueltigBis} onChange={(e) => ausweisSetzen(a.id, { gueltigBis: e.target.value })} data-ausweis-gueltig/>{stand === "abgelaufen" ? <em className="ausweis-stand rot">abgelaufen</em> : stand === "bald" ? <em className="ausweis-stand gelb">läuft bald ab</em> : null}</label>
         <div className="ausweis-fotos">{(a.dokumentIds || []).map((id) => <AusweisFoto key={id} id={id} vaultHandle={vaultHandle} onOeffne={() => onOeffne({ id, type: "document", label: a.art, section: "documents", sensitive: false })}/>)}
           <label className="button secondary compact-button ausweis-foto-knopf"><Camera size={15}/> Foto<input type="file" accept="image/*,application/pdf" className="sr-only" disabled={arbeit || !vaultHandle} onChange={(e) => { const f = e.target.files?.[0]; e.currentTarget.value = ""; if (f) void fotoAblegen(a, f); }} data-ausweis-foto/></label>
@@ -167,6 +184,7 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
         <label><span>Name</span><VoiceInput value={e.name} speechLabel="Name des Eintrags" onValueChange={(v) => eintragSetzen(e.id, { name: v })} autoComplete="off" data-eintrag-name/></label>
         <label><span>Wert</span><VoiceInput value={e.wert} speechLabel="Wert" onValueChange={(v) => eintragSetzen(e.id, { wert: v })} autoComplete="off" data-eintrag-wert/></label>
         <button type="button" className="icon-button" onClick={() => { setSb((s) => ({ ...s, eintraege: s.eintraege.filter((x) => x.id !== e.id) })); setGeaendert("steckbrief"); }} aria-label={`${e.name || "Eintrag"} entfernen`}><Trash2 size={15}/></button>
+        {zahlendreherWarnung(e.name, e.wert) && <em className="ausweis-stand gelb zahlendreher" role="alert" data-zahlendreher>{zahlendreherWarnung(e.name, e.wert)}</em>}
       </div>)}
       <div className="button-row"><button type="button" className="button secondary compact-button" onClick={() => setSb((s) => ({ ...s, eintraege: [...s.eintraege, { id: neueId(), name: "", wert: "" }] }))} data-eintrag-neu><Plus size={15}/> Eintrag</button>
         {geaendert === "steckbrief" && <button type="button" className="button primary compact-button" disabled={arbeit} onClick={() => void sbSpeichern()} data-steckbrief-speichern>Speichern</button>}</div>
