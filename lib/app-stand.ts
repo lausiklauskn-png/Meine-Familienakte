@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.131: Akte sortiert selbst (Vorbild-Abgleich, Neu einordnen, Person, #444), Personen für den Organizer (#443), Briefe speichern schnell + Restzeit mit Speicherphase (#445); Organizer-Klon @ Datei-Organizer 0.4.47 (DO #200–#205)
   // 2.28.130: Lesetempo (Hybrid „Schnell“ + „Genau“ für schlechte Seiten, „Rest ≈“, #438); Organizer-Klon + Sortier-Kern @ Datei-Organizer (DO #196 Vorbild-Abgleich, #197 Bank aus der BLZ)
   // 2.28.129: Werkstattrechnungen – Rechnungsnummer beim Trennen (#435), Person bei „Nachname, Vorname“, Betrieb statt Marke als Absender; Organizer-Klon + Sortier-Kern @ Datei-Organizer e8dac55 (DO #193, #194)
   // 2.28.128: Person und Absender ohne Rückfrage (Anschriftfeld, Kopf/Rücksendezeile/Fuß, Steckbrief); DO_RAHMEN.personImText + haushalt (#432); Organizer-Klon + Sortier-Kern @ Datei-Organizer a3c56f3 (DO #192)
