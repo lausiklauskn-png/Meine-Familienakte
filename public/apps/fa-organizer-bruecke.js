@@ -205,8 +205,8 @@
       // 2.28.128 (HS5 19.12.): Haushalt = alle Personen der Akte, nur Kennung, Vorname, Nachname, Anrede (keine Anschrift, keine Nummern)
       // 2.28.131 (HS5/Klaus 20.12.): Prüfwert der Personen; ändern sie sich in der Akte, meldet die Brücke „do-rahmen-personen“ – der Organizer ordnet neu ein
       if (typeof akte().personenStand === "function") {
-        W.DO_RAHMEN.personenStand = function () { try { return String(akte().personenStand() || ""); } catch (e) { return ""; } };
-        try { W.parent.addEventListener("familienakte:personen-geaendert", function () { W.dispatchEvent(new Event("do-rahmen-personen")); }); } catch (e) { /* ohne Hülle */ }
+        W.DO_RAHMEN.personenStand = function () { try { return String(akte().personenStand() || ""); } catch { return ""; } };
+        try { W.parent.addEventListener("familienakte:personen-geaendert", function () { W.dispatchEvent(new Event("do-rahmen-personen")); }); } catch { /* ohne Hülle */ }
       }
       if (typeof akte().haushalt === "function") W.DO_RAHMEN.haushalt = function () { var h = akte().haushalt(); return h ? { name: String(h.name), personen: h.personen.map(function (p) { return { id: String(p.id), vorname: String(p.vorname), name: String(p.name), anrede: String(p.anrede || "") }; }) } : null; };
     }
