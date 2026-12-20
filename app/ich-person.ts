@@ -1,6 +1,6 @@
 // 2.28.123 „Person = du“: hält die Personen der Akte nur im Speicher dieser Seite (wie app/stammdaten.ts) und gibt dem Organizer
 // im Rahmen den Besitzer dieses Handys – Name und Teile; die Anschrift nur als Abgleich ja/nein (lib/ich-abgleich.ts). Nichts an eine KI.
-import { haushaltFuerRahmen, ichFuerRahmen, ichImText, personImText, type HaushaltFuerRahmen, type HaushaltQuelle, type IchFuerRahmen, type IchImText, type IchPerson, type PersonAbgleich, type PersonTreffer } from "../lib/ich-abgleich.ts";
+import { haushaltFuerRahmen, ichFuerRahmen, ichImText, personenStand, personImText, type HaushaltFuerRahmen, type HaushaltQuelle, type IchFuerRahmen, type IchImText, type IchPerson, type PersonAbgleich, type PersonTreffer } from "../lib/ich-abgleich.ts";
 import { steckbriefLesen } from "../lib/person-steckbrief";
 import { handyBesitzer } from "./handy-besitzer";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
@@ -25,7 +25,15 @@ export function ichPersonenMerken(records: ReadonlyArray<FamilyRecordUnion>) {
     const d = (r as { data?: PersonDaten }).data || {};
     return { id: r.id, name: d.displayName || "", rolle: d.rolle, geburt: d.birthDate };
   }).filter((p) => p.name);
+  // 2.28.131 (HS5/Klaus 20.12.): Personen geändert (Name, Anschrift, Nummern …) → der Organizer im Rahmen ordnet neu ein (Brücke: „do-rahmen-personen“)
+  const st = personenStand(abgleich), vorher = stand; stand = st;
+  if (vorher && vorher !== st && typeof window !== "undefined") window.dispatchEvent(new Event(PERSONEN_GEAENDERT));
 }
+/** Ereignis am Fenster der Akte, wenn sich die Personen geändert haben (die Organizer-Brücke reicht es als „do-rahmen-personen“ weiter). */
+export const PERSONEN_GEAENDERT = "familienakte:personen-geaendert";
+let stand = "";
+/** 2.28.131: Prüfwert der Personen für den Organizer (`DO_RAHMEN.personenStand`) – keine Angabe, nur der Prüfwert. */
+export const personenStandRahmen = (): string => stand || personenStand(abgleich);
 const ich = (): IchPerson | null => { const id = handyBesitzer(); return (id && personen.get(id)) || null; };
 export const ichRahmen = (): IchFuerRahmen | null => ichFuerRahmen(ich());
 export const ichImTextRahmen = (text: string): IchImText => ichImText(ich(), String(text || ""));

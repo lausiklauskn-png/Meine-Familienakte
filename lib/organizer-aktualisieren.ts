@@ -38,3 +38,15 @@ export function organizerAktualisierung(alt: AktualisierungsStand, neu: Aktualis
   if (vomOrganizer.length && notiz !== (alt.notes || null)) { felder.notes = notiz; aenderungen.push("Angaben aus dem Organizer (Art, Absender, Betrag …)"); }
   return { felder, aenderungen };
 }
+
+/** 2.28.131 (HS5/Klaus 20.12.: Personen in der Akte nachgetragen, dann erneut übergeben): Person mit aktualisieren. `vorhanden` = Verknüpfungen
+ *  Dokument → Person („betrifft“) mit ihrer Quelle; `neu` = Personen, die der Organizer jetzt nennt (nur vorhandene Personen der Akte).
+ *  Hinzu kommt, was fehlt; weg fällt nur, was der Organizer (oder seine KI) früher selbst gesetzt hat – von Hand Zugeordnetes bleibt immer.
+ *  Nennt der Organizer niemanden, ändert sich nichts. */
+export function personAktualisierung(vorhanden: ReadonlyArray<{ id: string; toId: string; source?: string | null }>, neu: ReadonlyArray<string>, organizerQuellen: ReadonlyArray<string>): { dazu: string[]; weg: string[] } {
+  if (!neu.length || organizerAktualisierenAlt() || (globalThis as { __organizerPersonAlt?: boolean }).__organizerPersonAlt) return { dazu: [], weg: [] };
+  const vomOrganizer = (q?: string | null) => !!q && organizerQuellen.includes(q);
+  const dazu = [...new Set(neu)].filter((p) => !vorhanden.some((v) => v.toId === p));
+  const weg = vorhanden.filter((v) => vomOrganizer(v.source) && !neu.includes(v.toId)).map((v) => v.id);
+  return { dazu, weg };
+}

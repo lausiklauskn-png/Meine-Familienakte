@@ -203,6 +203,11 @@
       // 2.28.128 (HS5/Klaus 19.12.): Person für alle Personen der Akte – nur Kennung, Name, Trefferarten, sicher (Anschrift/Nummern bleiben in der Akte)
       if (typeof akte().personImText === "function") W.DO_RAHMEN.personImText = function (text) { var r = akte().personImText(String(text || "")); return r ? { id: String(r.id), name: String(r.name), treffer: (r.treffer || []).map(String), sicher: !!r.sicher } : null; };
       // 2.28.128 (HS5 19.12.): Haushalt = alle Personen der Akte, nur Kennung, Vorname, Nachname, Anrede (keine Anschrift, keine Nummern)
+      // 2.28.131 (HS5/Klaus 20.12.): Prüfwert der Personen; ändern sie sich in der Akte, meldet die Brücke „do-rahmen-personen“ – der Organizer ordnet neu ein
+      if (typeof akte().personenStand === "function") {
+        W.DO_RAHMEN.personenStand = function () { try { return String(akte().personenStand() || ""); } catch { return ""; } };
+        try { W.parent.addEventListener("familienakte:personen-geaendert", function () { W.dispatchEvent(new Event("do-rahmen-personen")); }); } catch { /* ohne Hülle */ }
+      }
       if (typeof akte().haushalt === "function") W.DO_RAHMEN.haushalt = function () { var h = akte().haushalt(); return h ? { name: String(h.name), personen: h.personen.map(function (p) { return { id: String(p.id), vorname: String(p.vorname), name: String(p.name), anrede: String(p.anrede || "") }; }) } : null; };
     }
     // 2.28.123 (HS4 3c): Leck-Prüfung gegen das Profil der Akte vor jedem Kopieren/Senden – { leck, grund }, nie ein Name.

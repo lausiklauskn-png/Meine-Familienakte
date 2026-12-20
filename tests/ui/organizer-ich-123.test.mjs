@@ -56,6 +56,14 @@ try {
     const namen = (h?.personen || []).map((p) => `${p.vorname} ${p.name}`);
     return soll(h?.name && namen.includes("Lena Beispiel-Muster") && namen.includes("Jonas Beispiel-Muster") && h.personen.every((p) => p.id && Object.keys(p).sort().join() === "anrede,id,name,vorname") && !/Linden|24103|Kiel/.test(roh), h) && roh.slice(0, 160);
   });
+  await step("DO_RAHMEN.personenStand (2.28.131): kurzer Prüfwert ohne Namen/Anschrift; „familienakte:personen-geaendert“ der Akte kommt im Organizer als „do-rahmen-personen“ an", async () => {
+    const st = await fr.evaluate(() => window.DO_RAHMEN.personenStand?.());
+    await fr.evaluate(() => { window.__personenEreignis = 0; window.addEventListener("do-rahmen-personen", () => { window.__personenEreignis++; }); });
+    await page.evaluate(() => window.dispatchEvent(new Event("familienakte:personen-geaendert")));
+    await page.waitForTimeout(200);
+    const n = await fr.evaluate(() => window.__personenEreignis);
+    return soll(typeof st === "string" && /^\d+-[0-9a-f]{8}$/.test(st) && !/Lena|Linden|24103|Kiel/.test(st) && n === 1, { st, n }) && `${st} · Ereignis ${n}×`;
+  });
   await step("DO_RAHMEN.leckPruefen (HS4 3c): Name/Straße der Akte im Text → leck, Grund ohne Namen; verdeckter Text → kein Leck", async () => {
     const r = await fr.evaluate(async () => ({ roh: await window.DO_RAHMEN.leckPruefen("Lohnabrechnung für LENA BEISPIEL-MUSTER, Lindenstraße 12"), verdeckt: await window.DO_RAHMEN.leckPruefen("Lohnabrechnung für ⟦NAME-1⟧, ⟦ADRESSE-1⟧") }));
     return soll(r.roh.leck === true && !/Lena|Beispiel|Muster|Linden/i.test(r.roh.grund) && r.roh.grund.length > 10 && r.verdeckt.leck === false, r) && `${r.roh.grund.slice(0, 60)}… · verdeckt: kein Leck`;
@@ -67,6 +75,15 @@ try {
     await page.evaluate(() => localStorage.setItem("familienakte-ki-gesundheit-v1", "an"));
     const wieder = await fr.evaluate(() => window.DO_RAHMEN.gesundheitZurKi());
     return soll(vorher === "verdeckt" && frei === "frei" && wieder === "verdeckt", { vorher, frei, wieder }) && `${vorher} → ${frei} → ${wieder}`;
+  });
+  await step("personenStand ändert sich, wenn eine Person dazukommt, sonst nicht", async () => {
+    const vorher = await fr.evaluate(() => window.DO_RAHMEN.personenStand?.());
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); const fr2 = await organizer(page);
+    const gleich = await fr2.evaluate(() => window.DO_RAHMEN.personenStand?.());
+    await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(); await f.saveLocalStammRecord(h, { recordType: "person", angaben: { name: "Mia Beispiel-Muster", art: "", notiz: "" } }); });
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); const fr3 = await organizer(page);
+    const nachher = await fr3.evaluate(() => window.DO_RAHMEN.personenStand?.());
+    return soll(vorher && vorher === gleich && nachher && nachher !== vorher && Number(nachher.split("-")[0]) === Number(vorher.split("-")[0]) + 1, { vorher, gleich, nachher }) && `${vorher} = ${gleich} → ${nachher}`;
   });
   await ctx.close();
   await step("Gegenprobe: ohne gewählten Besitzer gibt ich() null und ichImText immer nein", async () => {
