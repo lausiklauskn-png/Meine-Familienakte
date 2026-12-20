@@ -4,12 +4,13 @@
 import { vorzeichen, sollHabenSpalten, spalte } from "./vorzeichen.ts";
 /** Feste Kennwörter (Schnittstelle mit dem FA-Strang, HS5 18.12. 08:15) – Anzeige-Wörter macht jede App selbst (`ROLLE_ANZEIGE`). */
 // 2.28.131 (HS5/Klaus 20.12.): Kontoauszug – nur die Kopfzahlen (alter/neuer Saldo, Summe Gutschriften/Belastungen), keine Einzelbuchungen
-export const BETRAG_ROLLEN = ["auszahlung", "zu-zahlen", "erstattung", "nachzahlung", "offen", "brutto", "netto", "verpflegung", "retoure", "mwst", "gebuehr", "beitrag", "sonstiges", "saldo-alt", "saldo-neu", "gutschriften", "belastungen"] as const;
+export const BETRAG_ROLLEN = ["auszahlung", "zu-zahlen", "erstattung", "nachzahlung", "offen", "brutto", "netto", "verpflegung", "retoure", "mwst", "gebuehr", "beitrag", "sonstiges", "saldo-alt", "saldo-neu", "gutschriften", "belastungen", "lohnsteuer", "soli", "kirchensteuer", "sv-an"] as const;
 export type BetragRolle = typeof BETRAG_ROLLEN[number];
 /** Anzeige-Wörter des Organizers (Deutsch). */
 export const ROLLE_ANZEIGE: Record<string, string> = { auszahlung: "Auszahlung", "zu-zahlen": "Zu zahlen", erstattung: "Erstattung", nachzahlung: "Nachzahlung", offen: "Offener Betrag",
   brutto: "Brutto", netto: "Netto", verpflegung: "Verpflegung", retoure: "Retoure", mwst: "MwSt", gebuehr: "Gebühr", beitrag: "Beitrag", sonstiges: "Sonstiges",
-  "saldo-alt": "Alter Saldo", "saldo-neu": "Neuer Saldo", gutschriften: "Summe Gutschriften", belastungen: "Summe Belastungen" };
+  "saldo-alt": "Alter Saldo", "saldo-neu": "Neuer Saldo", gutschriften: "Summe Gutschriften", belastungen: "Summe Belastungen",
+  lohnsteuer: "Lohnsteuer", soli: "Solidaritätszuschlag", kirchensteuer: "Kirchensteuer", "sv-an": "SV-Anteil Arbeitnehmer" };
 export const rolleAnzeige = (r: string) => ROLLE_ANZEIGE[r] || r;
 /** Kennwort aus Kennwort oder Anzeige-Wort („Zu zahlen“, „Offener Betrag“ …); sonst null. */
 export function rolleAus(v: string): BetragRolle | null {

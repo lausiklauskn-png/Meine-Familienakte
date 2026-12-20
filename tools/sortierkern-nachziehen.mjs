@@ -24,7 +24,9 @@ const DATEIEN = ["typen.ts", "kategorien.ts", "erkennen.ts", "gehalt.ts", "eml.t
   // Vorzeichen der Beträge (Gutschrift/Lastschrift) – von betraege.ts importiert (Datei-Organizer, DO #200/#201)
   "vorzeichen.ts",
   // Konto/IBAN gemeinsam für Siebe und Vorbild (Datei-Organizer, DO #200)
-  "konto.ts"];
+  "konto.ts",
+  // Summen-Reihe der Gehaltsabrechnungen und „Neu auswerten“ (Datei-Organizer 0.4.48, DO #210/#211)
+  "lohnreihe.ts", "neu-auswerten.ts"];
 const git = (...a) => execFileSync("git", ["-C", quelle, ...a], { encoding: "utf8" }).trim();
 if (git("status", "--porcelain", "--", "lib")) { console.error("Quelle hat ungesicherte Änderungen in lib/ – erst dort einchecken."); process.exit(1); }
 const commit = git("log", "-1", "--format=%H", "--", "lib"); mkdirSync(ziel, { recursive: true });

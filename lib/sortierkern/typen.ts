@@ -45,7 +45,13 @@ export type Felder = {
 
 export type FeldName = "schriftstueck" | "kategorie" | "absender" | "betrifft" | "datum" | "frist";
 
+/** 0.4.48: Herkunft eines getrennten Briefs (Quelldatei, deren Größe, Seiten 1-basiert). */
+export type Herkunft = { datei: string; groesse?: number; seiten: number[] };
+
 export type Datei = {
+  /** 0.4.48 (HS5 20.12.): getrennter Brief – aus welcher Datei und welchen Seiten (1-basiert) er stammt. Geht als Index-Feld `herkunft` an die Akte:
+   *  eine erneute Übergabe desselben Briefs (andere Bytes nach neuem Trennen) aktualisiert dort die vorhandene Unterlage statt einer zweiten. */
+  herkunft?: Herkunft;
   /** 0.4.44 (FA 2.28.122): Vorgang, zu dem der Brief gehört (aus dem KI-Plan), ≤ 120 Zeichen – geht als Index-Feld `vorgang` an die Akte,
    *  die einen offenen Vorgang gleichen Namens nutzt oder EINEN anlegt. Der Kern sortiert nicht danach. */
   vorgang?: string;
