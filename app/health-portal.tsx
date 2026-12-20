@@ -1425,7 +1425,10 @@ function HealthPortalContent() {
         // Stufe H auch beim Sammel-Ablegen (14.12.2026, Probe B5/E5): Original-Fotos eines Scans gehen mit, wie bei „Ablegen“ einzeln.
         // 2.28.125: erneute Übergabe aus dem Organizer – vorhandenes Dokument (gleiche Prüfsumme) aktualisieren statt Dublette/Fehler
         if (kiA?.quelle === "Datei-Organizer") {
-          const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: kiA.betraege });
+          // 2.28.131: die Person(en), die der Organizer jetzt nennt – nur vorhandene Personen gleichen Namens (wie kiVerknuepfen)
+          const pers = (kiA.betrifft || []).map((n) => familyRecords.find((r) => r.recordType === "person" && String((r.data as { displayName?: string }).displayName || "").trim().toLocaleLowerCase("de") === n.trim().toLocaleLowerCase("de"))).filter((r): r is FamilyRecordUnion => !!r);
+          const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: kiA.betraege },
+            { ids: pers.map((r) => r.id), quellen: [kiA.quelle || "Datei-Organizer", "Datei-Organizer", QUELLE_GROSSE_KI], namen: Object.fromEntries(familyRecords.filter((r) => r.recordType === "person").map((r) => [r.id, String((r.data as { displayName?: string }).displayName || r.id)])) });
           if (akt) {
             neu.push(akt.document); gespeichertAls.set(id, akt.document.id); aktualisiertIds.push(id);
             if (kiA.vorgangAnlegen && kiA.vorgang) { const fall = offenerVorgangNamens(familyRecords, kiA.vorgang); if (!fall || !familyRelations.some((r) => r.fromId === akt.document.id && r.toId === fall.id)) { const v = kiVorgaenge.get(kiA.vorgang) || { docs: [], quelle: kiA.quelle || QUELLE_GROSSE_KI }; v.docs.push(akt.document.id); kiVorgaenge.set(kiA.vorgang, v); } }

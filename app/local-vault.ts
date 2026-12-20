@@ -1,5 +1,5 @@
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
-import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, type AktualisierungsNeu } from "../lib/organizer-aktualisieren.ts";
+import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, personAktualisierung, type AktualisierungsNeu } from "../lib/organizer-aktualisieren.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
@@ -3262,7 +3262,7 @@ export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle
 /** 2.28.125: erneute Übergabe aus dem Organizer – das vorhandene Dokument (gleiche Prüfsumme, sonst Name + Größe) wird aktualisiert statt
  *  einer Dublette (lib/organizer-aktualisieren.ts). Von Hand geänderte Felder bleiben. Protokoll „aus dem Organizer aktualisiert“ alt → neu.
  *  Rückgabe: null = kein vorhandenes Dokument (dann wird normal abgelegt). */
-export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu): Promise<{ document: LocalDocument; aenderungen: string[] } | null> {
+export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu, personen?: { ids: string[]; quellen: string[]; namen?: Record<string, string> }): Promise<{ document: LocalDocument; aenderungen: string[] } | null> {
   return kurzErneut(async () => {
     if (organizerAktualisierenAlt()) return null;
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
@@ -3272,6 +3272,17 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     const protokoll = index.auditLog.filter((e) => e.recordId === document.id);
     const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert") };
     const { felder, aenderungen } = organizerAktualisierung({ titel: document.titel, category: document.category, documentDate: document.documentDate, notes: document.notes, betraege: document.betraege }, { ...neu, betraege: betraegeLesen(neu.betraege) }, vonHand);
+    // 2.28.131: Person mit aktualisieren – von Hand Zugeordnetes bleibt, nur frühere Organizer-Zuordnungen werden ersetzt
+    const pv = index.relations.filter((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "person" && r.relationType === "betrifft");
+    const pa = personAktualisierung(pv.map((r) => ({ id: r.id, toId: r.toId, source: r.source })), personen?.ids || [], personen?.quellen || []);
+    if (pa.dazu.length || pa.weg.length) {
+      const name = (id: string) => personen?.namen?.[id] || id;
+      const alt = pv.map((r) => name(r.toId)), neuN = [...pv.filter((r) => !pa.weg.includes(r.id)).map((r) => name(r.toId)), ...pa.dazu.map(name)];
+      const am = new Date().toISOString();
+      index.relations = index.relations.filter((r) => !pa.weg.includes(r.id));
+      for (const toId of pa.dazu) index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: document.id, toType: "person", toId, relationType: "betrifft", createdAt: am, source: personen!.quellen[0] || "Datei-Organizer", notes: null });
+      aenderungen.push(`Person: „${alt.join(", ") || "–"}“ → „${neuN.join(", ") || "–"}“`);
+    }
     if (aenderungen.length) {
       const am = new Date().toISOString();
       if (felder.titel !== undefined) document.titel = felder.titel;
