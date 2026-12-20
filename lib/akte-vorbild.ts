@@ -116,7 +116,7 @@ export const VON_KI = "Von KI übernommen";
 
 export type RegisterDokument = { id: string; titel?: string | null; originalName: string; category: string; notes: string | null; textAuszug?: string | null; aussortiert?: unknown };
 export type RegisterBezug = { fromType: string; fromId: string; toType: string; toId: string; relationType?: string | null };
-export type RegisterProtokoll = { action: string; recordId?: string | null };
+export type RegisterProtokoll = { id?: string; action: string; recordId?: string | null; zurueckIds?: string[] };
 
 /** Person einer Unterlage = erste Verknüpfung „betrifft“ zu einer Person. */
 export const personVon = (id: string, bezuege: readonly RegisterBezug[]) =>
@@ -125,7 +125,9 @@ export const personVon = (id: string, bezuege: readonly RegisterBezug[]) =>
 export function unterlagenAusRegister(dokumente: readonly RegisterDokument[], bezuege: readonly RegisterBezug[], protokoll: readonly RegisterProtokoll[],
   bereichVon: (d: RegisterDokument) => string): AkteUnterlage[] {
   const hand = new Map<string, Set<AkteFeld>>();
-  for (const e of protokoll) for (const f of AKTE_FELDER) if (e.recordId && e.action === HAND_AKTION[f]) (hand.get(e.recordId) || hand.set(e.recordId, new Set()).get(e.recordId)!).add(f);
+  // zurückgenommene Änderungen („Rückgängig“) zählen nicht mehr als von Hand
+  const weg = new Set(protokoll.flatMap((e) => e.zurueckIds || []));
+  for (const e of protokoll) for (const f of AKTE_FELDER) if (e.recordId && e.action === HAND_AKTION[f] && !(e.id && weg.has(e.id))) (hand.get(e.recordId) || hand.set(e.recordId, new Set()).get(e.recordId)!).add(f);
   return dokumente.filter((d) => !d.aussortiert).map((d) => {
     const h = hand.get(d.id);
     return {

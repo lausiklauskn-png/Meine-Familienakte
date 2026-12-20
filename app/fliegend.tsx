@@ -85,6 +85,31 @@ export function useVerschiebbar<T extends HTMLElement>(key: string, o: { ganz?: 
   };
 }
 
+/**
+ * 2.28.131 (Gerätefund Klaus, Tablet geteilt und Handy): kleine Griffe (✦-Knopf, Griff der Seitenleiste) waren kaum zu fassen. Kommt Maus oder Stift
+ * auf ≈ 40 px heran oder berührt ein Finger das Teil, trägt es `data-nah` bzw. `data-fasst` – das CSS macht es dann sichtbar größer (≈ 1,5×), solange
+ * gezogen wird. Die unsichtbare Tippfläche (≥ 44 px) steht im CSS. Gegenprobe-Schalter `__griffNahAlt` (alter Stand: nie größer).
+ */
+export const NAH_PX = 40;
+export function useNahGross<T extends HTMLElement>(ref: { current: T | null }) {
+  useEffect(() => {
+    if ((globalThis as { __griffNahAlt?: boolean }).__griffNahAlt) return;
+    const nah = (e: PointerEvent) => {
+      const el = ref.current; if (!el || e.pointerType === "touch") return;
+      const r = el.getBoundingClientRect();
+      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      const jetzt = Math.hypot(dx, dy) <= NAH_PX;
+      if (jetzt !== (el.dataset.nah === "ja")) { if (jetzt) el.dataset.nah = "ja"; else delete el.dataset.nah; }
+    };
+    const fasst = (e: PointerEvent) => { const el = ref.current; if (el && el.contains(e.target as Node)) el.dataset.fasst = "ja"; };
+    const los = () => { const el = ref.current; if (el) delete el.dataset.fasst; };
+    document.addEventListener("pointermove", nah, { passive: true });
+    document.addEventListener("pointerdown", fasst, { capture: true, passive: true });
+    document.addEventListener("pointerup", los, true); document.addEventListener("pointercancel", los, true);
+    return () => { document.removeEventListener("pointermove", nah); document.removeEventListener("pointerdown", fasst, true); document.removeEventListener("pointerup", los, true); document.removeEventListener("pointercancel", los, true); };
+  }, [ref]);
+}
+
 const GROESSE_MIN = { w: 360, h: 260 };
 /** Drei Größen des ✦-Fensters (Klaus 01.12.2026): „klein“ = nur die Eingabezeile, als Kästchen zum Hinschieben (wie der kleine
  *  Copilot in anderen Programmen); „normal“; „voll“ = ganzer Bildschirm zum Arbeiten. */
@@ -127,6 +152,7 @@ export function useFensterGroesse<T extends HTMLElement>(ref: { current: T | nul
 /** Der ✦-Knopf: ein Tipp öffnet „Mit KI arbeiten“, Ziehen setzt ihn an einen anderen Platz (bleibt ganz im Fenster). */
 export function KiKnopf({ titel, onOeffnen }: { titel: string; onOeffnen: () => void }) {
   const flug = useVerschiebbar<HTMLButtonElement>("familienakte_ki_knopf_lage_v1", { ganz: true, auchAufSteuer: true });
+  useNahGross(flug.ref);
   const [da, setDa] = useState(false);
   useEffect(() => { setDa(true); }, []);
   // Am <body>, damit der Knopf auch über Vollbild-Rahmen (Postfach, Discovery) und Dialogen bleibt (Klaus 01.12.2026: „immer oben“).

@@ -118,6 +118,8 @@ export type VaultAuditEntry = {
   action: string;
   recordId?: string | null;
   details: string;
+  /** 2.28.131: „Rückgängig“ – diese Einträge zählen nicht mehr (z. B. „von Hand“) */
+  zurueckIds?: string[];
 };
 
 type VaultIndex = {
@@ -3355,7 +3357,7 @@ export async function vorbildUnterlagen(handle: FileSystemDirectoryHandle): Prom
 
 export type FeldSetzen = { id: string; feld: AkteFeld; wert: string };
 /** Stand VOR einer Änderung – genug, um sie zurückzunehmen. */
-export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[] };
+export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[]; protokoll?: string[] };
 
 /**
  * 2.28.131: Absender, Art, Bereich oder Person einer oder mehrerer Unterlagen setzen – nur das Register; Originale (auch im Pro-Tresor) bleiben, wo sie sind.
@@ -3390,10 +3392,11 @@ export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, l
         document.notes = neu; if (a.feld === "bereich") document.category = wert;
       }
       document.updatedAt = am; n++;
+      const eintragId = crypto.randomUUID(); rueck.find((r) => r.id === document.id)!.protokoll = [...(rueck.find((r) => r.id === document.id)!.protokoll || []), eintragId];
       const feldText = `${FELD_WORT[a.feld]} „${alt ?? "–"}“ → „${a.feld === "person" ? personName(wert) : wert}“`;
       index.auditLog.unshift(vorbild
-        ? { id: crypto.randomUUID(), at: am, action: vorbild.aktion || VORBILD_AKTION, recordId: document.id, details: vorbild.aktion ? `${feldText} (${vorbild.grund}).` : `${feldText} wie „${vorbild.von}“ (${vorbild.grund}).` }
-        : { id: crypto.randomUUID(), at: am, action: HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.` });
+        ? { id: eintragId, at: am, action: vorbild.aktion || VORBILD_AKTION, recordId: document.id, details: vorbild.aktion ? `${feldText} (${vorbild.grund}).` : `${feldText} wie „${vorbild.von}“ (${vorbild.grund}).` }
+        : { id: eintragId, at: am, action: HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.` });
     }
     if (n) await writeIndex(handle, index);
     return { n, rueck };
@@ -3409,7 +3412,7 @@ export async function dokumenteFelderZurueck(handle: FileSystemDirectoryHandle, 
       const document = index.documents.find((d) => d.id === r.id); if (!document) continue;
       document.notes = r.notes; document.category = r.category; document.updatedAt = am;
       index.relations = index.relations.filter((x) => !(x.fromType === "document" && x.fromId === r.id && x.toType === "person" && (!x.relationType || x.relationType === "betrifft"))).concat(r.personen);
-      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VORBILD_ZURUECK, recordId: r.id, details: "Mitgeänderte Angaben wie vorher." });
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VORBILD_ZURUECK, recordId: r.id, details: "Angaben wie vorher.", ...(r.protokoll?.length ? { zurueckIds: r.protokoll } : {}) });
       n++;
     }
     if (n) await writeIndex(handle, index);

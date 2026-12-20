@@ -5082,13 +5082,25 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   // „Bearbeiten“ (Stift) an einer Zeile in „Neueste“ oder einem Bereich: die Zeile ist gewählt, auch wenn die ganze Liste zu ist.
   const gewaehlt = zeigen ? waehlbar.filter((id) => wahl.has(id)) : [...wahl].filter((id) => lokaleIds.has(id));
   const wechsel = (id: string) => setWahl((alt) => { const neu = new Set(alt); if (neu.has(id)) neu.delete(id); else neu.add(id); return neu; });
-  const [sammelForm, setSammelForm] = useState<"bereich" | "person" | "einzeln" | null>(null);
+  const [sammelForm, setSammelForm] = useState<"bereich" | "person" | "einzeln" | "angaben" | null>(null);
+  // 2.28.131 (HS5/Klaus): Sammel-Bearbeiten – Absender, Person, Bereich, Art für alle Gewählten, mit Vorschau alt → neu und Rückgängig
+  const [angaben, setAngaben] = useState({ absender: "", person: "", bereich: "", art: "" });
   const [sammelWert, setSammelWert] = useState("");
   // 2.28.121 B Punkt 10 (Klaus 15.12.2026): der Stift an einer Zeile = „Titel, Bereich oder Person ändern“, Titel oben.
   const [einzeln, setEinzeln] = useState<{ id: string; titelAlt: string; titel: string; bereichAlt: string; bereich: string; person: string; absenderAlt: string; absender: string; artAlt: string; art: string } | null>(null);
   // 2.28.131: Vorschläge „Auch n weitere … ändern?“ nach einer Korrektur – je geändertem Feld einer, gezeigt wird immer nur EINE Zeile
   const [vorbildPlaene, setVorbildPlaene] = useState<Array<{ plan: VorbildPlan; von: string }>>([]);
-  const [neuEinordnen, setNeuEinordnen] = useState<{ vorschlaege: EinordnenVorschlag[]; anzahl: number } | null>(null);
+  const [neuEinordnen, setNeuEinordnen] = useState<{ vorschlaege: EinordnenVorschlag[]; anzahl: number; titel?: string; vonHand?: boolean } | null>(null);
+  const angabenVorschau = async (ids: string[]) => {
+    if (!sammel?.unterlagen) return;
+    const alle = await sammel.unterlagen(), liste: EinordnenVorschlag[] = [];
+    for (const u of alle.filter((x) => ids.includes(x.id))) for (const feld of ["absender", "person", "bereich", "art"] as const) {
+      const neu = angaben[feld].trim(); if (!neu || (u[feld] || "") === neu) continue;
+      // von Hand Gesetztes nur mit eigenem Haken (nicht vorausgewählt)
+      liste.push({ id: u.id, titel: u.titel, feld, alt: u[feld] || null, neu, grund: u.vonHand?.[feld] ? "dort von Hand gesetzt" : "Sammel-Bearbeiten", vorausgewaehlt: !u.vonHand?.[feld] });
+    }
+    setNeuEinordnen({ vorschlaege: liste, anzahl: ids.length, titel: "Angaben ändern", vonHand: true });
+  };
   const neuEinordnenOeffnen = async (ids: string[]) => {
     if (!sammel?.unterlagen) return;
     setSammelMeldung(null);
@@ -5120,6 +5132,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       { key: "bereich", label: "Bereich ändern", disabled: sammelLaeuft, onClick: () => { setSammelForm("bereich"); setSammelWert(""); setSammelMeldung(null); } },
       { key: "person", label: "Person zuordnen", disabled: sammelLaeuft || !personen.length, title: personen.length ? undefined : "Noch keine Person angelegt", onClick: () => { setSammelForm("person"); setSammelWert(""); setSammelMeldung(null); } },
       ...(onKiMehrere ? [{ key: "kimehr", vorn: true, kurz: `✦ KI (${gewaehlt.length})`, label: `✦ Mit KI bearbeiten (${gewaehlt.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(gewaehlt) }] : []),
+      ...(sammel.unterlagen && sammel.felder ? [{ key: "angaben", label: "Angaben ändern", title: "Absender, Person, Bereich oder Art für alle gewählten auf einmal – mit Vorschau alt → neu und Rückgängig", disabled: sammelLaeuft, onClick: () => { setSammelForm("angaben"); setAngaben({ absender: "", person: "", bereich: "", art: "" }); setSammelMeldung(null); } }] : []),
       ...(sammel.unterlagen && sammel.felder ? [{ key: "neu", label: `Neu einordnen (${gewaehlt.length})`, title: "Sortier-Kern und Vorbilder aus der Akte schlagen Absender, Person, Bereich, Art vor – nichts ohne Haken und „Übernehmen“", disabled: sammelLaeuft, onClick: () => void neuEinordnenOeffnen(gewaehlt) }] : []),
       ...(onKi ? [{ key: "ki", label: "An KI", title: "Die gewählten Unterlagen pseudonymisiert ins Pseudo-Fenster", onClick: () => onKi(gewaehlt) }] : []),
       { key: "aussortieren", label: "Aus der Akte nehmen", gefahr: true, disabled: sammelLaeuft, onClick: () => void aussortieren() },
@@ -5156,7 +5169,15 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       <span className="auswahl-form-knoepfe" data-auswahl-form-knoepfe><button type="button" className="button secondary" onClick={() => { setSammelForm(null); setEinzeln(null); }}>Abbrechen</button>
       <button type="submit" className="button primary" aria-busy={sammelLaeuft || undefined} data-umbenennen-speichern>{sammelLaeuft ? "Wird gespeichert …" : "Speichern"}</button></span>
     </form>}
-    {sammelForm && sammelForm !== "einzeln" && gewaehlt.length > 0 && <form className="auswahl-form" data-sammel-form={sammelForm} onSubmit={(event) => { event.preventDefault(); if (!sammelWert) return; void fuehre("liste", async () => sammelForm === "bereich" ? `Gespeichert ✓ Bereich „${sammelWert}“ für ${await sammel.bereich(gewaehlt, sammelWert)} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} gesetzt.` : `Gespeichert ✓ ${await sammel.person(gewaehlt, sammelWert)} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} „${cockpitRecordLabel(personen.find((p) => p.id === sammelWert)!)}“ zugeordnet.`); }}>
+    {sammelForm === "angaben" && gewaehlt.length > 0 && <form className="auswahl-form umbenennen-form" data-sammel-form="angaben" onSubmit={(event) => { event.preventDefault(); void angabenVorschau(gewaehlt); }}>
+      <label><span>Absender</span><input value={angaben.absender} onChange={(e) => setAngaben({ ...angaben, absender: e.target.value })} placeholder="unverändert" maxLength={160} data-angaben="absender"/></label>
+      <label><span>Art</span><input value={angaben.art} onChange={(e) => setAngaben({ ...angaben, art: e.target.value })} placeholder="unverändert" maxLength={100} list="bibliothek-arten-sammel" data-angaben="art"/><datalist id="bibliothek-arten-sammel">{documentTypes.filter(Boolean).map((t) => <option key={t} value={t}/>)}</datalist></label>
+      <label><span>Bereich</span><select value={angaben.bereich} onChange={(e) => setAngaben({ ...angaben, bereich: e.target.value })} data-angaben="bereich"><option value="">unverändert</option>{bereichsWahl.map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
+      {personen.length > 0 && <label><span>Person</span><select value={angaben.person} onChange={(e) => setAngaben({ ...angaben, person: e.target.value })} data-angaben="person"><option value="">unverändert</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}
+      <span className="auswahl-form-knoepfe" data-auswahl-form-knoepfe><button type="button" className="button secondary" onClick={() => setSammelForm(null)}>Abbrechen</button>
+      <button type="submit" className="button primary" {...(!Object.values(angaben).some((v) => v.trim()) ? sperrKnopf({ grund: "Erst mindestens eine Angabe eintragen.", ziel: "[data-angaben]" }, () => undefined) : {})} data-angaben-vorschau>Vorschau ({gewaehlt.length})</button></span>
+    </form>}
+    {sammelForm && sammelForm !== "einzeln" && sammelForm !== "angaben" && gewaehlt.length > 0 && <form className="auswahl-form" data-sammel-form={sammelForm} onSubmit={(event) => { event.preventDefault(); if (!sammelWert) return; void fuehre("liste", async () => sammelForm === "bereich" ? `Gespeichert ✓ Bereich „${sammelWert}“ für ${await sammel.bereich(gewaehlt, sammelWert)} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} gesetzt.` : `Gespeichert ✓ ${await sammel.person(gewaehlt, sammelWert)} ${gewaehlt.length === 1 ? "Dokument" : "Dokumente"} „${cockpitRecordLabel(personen.find((p) => p.id === sammelWert)!)}“ zugeordnet.`); }}>
       <label><span>{sammelForm === "bereich" ? "Neuer Bereich" : "Person"}</span><select value={sammelWert} onChange={(event) => setSammelWert(event.target.value)} data-sammel-wert><option value="">Bitte wählen</option>{sammelForm === "bereich" ? bereichsWahl.map((b) => <option key={b} value={b}>{b}</option>) : personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>
       <span className="auswahl-form-knoepfe" data-auswahl-form-knoepfe><button type="button" className="button secondary" onClick={() => setSammelForm(null)}>Abbrechen</button>
       <button type="submit" className="button primary" disabled={sammelLaeuft} {...(!sammelWert ? sperrKnopf({ grund: sammelForm === "bereich" ? "Erst einen Bereich wählen." : "Erst eine Person wählen.", ziel: "[data-sammel-wert]" }, () => undefined) : {})} data-sammel-speichern>{sammelLaeuft ? "Wird gespeichert …" : "Speichern"}</button></span>
@@ -5168,10 +5189,10 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       wertText={(feld, w) => feld === "person" ? (personen.find((p) => p.id === w) ? cockpitRecordLabel(personen.find((p) => p.id === w)!) : w) : w}
       uebernehmen={(ids) => sammel.felder!(ids.map((id) => ({ id, feld: vorbild.plan.feld, wert: vorbild.plan.wert })), { von: vorbild.von, grund: vorbild.plan.kennung })}
       zurueck={(rueck) => sammel.felderZurueck!(rueck)} onFertig={() => setVorbildPlaene((p) => p.slice(1))}/>}
-    {neuEinordnen && sammel?.felder && sammel.felderZurueck && <NeuEinordnen vorschlaege={neuEinordnen.vorschlaege} anzahl={neuEinordnen.anzahl}
+    {neuEinordnen && sammel?.felder && sammel.felderZurueck && <NeuEinordnen vorschlaege={neuEinordnen.vorschlaege} anzahl={neuEinordnen.anzahl} titel={neuEinordnen.titel}
       wertText={(feld, w) => feld === "person" ? (personen.find((p) => p.id === w) ? cockpitRecordLabel(personen.find((p) => p.id === w)!) : w) : w}
-      uebernehmen={(liste) => sammel.felder!(liste.map((v) => ({ id: v.id, feld: v.feld, wert: v.neu })), { von: "Neu einordnen", grund: "Sortier-Kern bzw. Vorbild, bestätigt", aktion: NEU_EINGEORDNET })}
-      zurueck={(rueck) => sammel.felderZurueck!(rueck)} onClose={() => { setNeuEinordnen(null); setWahl(new Set()); }}/>}</>;
+      uebernehmen={(liste) => sammel.felder!(liste.map((v) => ({ id: v.id, feld: v.feld, wert: v.neu })), neuEinordnen.vonHand ? undefined : { von: "Neu einordnen", grund: "Sortier-Kern bzw. Vorbild, bestätigt", aktion: NEU_EINGEORDNET })}
+      zurueck={(rueck) => sammel.felderZurueck!(rueck)} onClose={() => { setNeuEinordnen(null); setWahl(new Set()); setSammelForm(null); }}/>}</>;
   const personName = person ? (personen.find((p) => p.id === person) ? cockpitRecordLabel(personen.find((p) => p.id === person)!) : "Person") : "";
   const filterText = [area && `Bereich „${area}“`, person && `Person „${personName}“`, documentType && `Art „${documentType}“`, jahr && `Jahr ${jahr}`, query && `Suche „${query}“`, (startDate || endDate) && `Zeitraum ${startDate ? fmtDate(startDate) : "…"} bis ${endDate ? fmtDate(endDate) : "…"}`].filter(Boolean).join(" · ");
   const selected = initialFocusId ? items.find((item) => item.id === initialFocusId) || null : null;

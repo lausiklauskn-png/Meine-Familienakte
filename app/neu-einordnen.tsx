@@ -9,8 +9,8 @@ import { FELD_WORT, type AkteFeld, type EinordnenVorschlag } from "../lib/akte-v
 
 const schluessel = (v: EinordnenVorschlag) => `${v.id}|${v.feld}`;
 
-export function NeuEinordnen<R>({ vorschlaege, anzahl, wertText = (_f, w) => w, uebernehmen, zurueck, onClose }: {
-  vorschlaege: EinordnenVorschlag[]; anzahl: number;
+export function NeuEinordnen<R>({ vorschlaege, anzahl, titel = "Neu einordnen", wertText = (_f, w) => w, uebernehmen, zurueck, onClose }: {
+  vorschlaege: EinordnenVorschlag[]; anzahl: number; titel?: string;
   wertText?: (feld: AkteFeld, wert: string) => string;
   uebernehmen: (liste: EinordnenVorschlag[]) => Promise<{ n: number; rueck: R }>;
   zurueck: (rueck: R) => Promise<number>;
@@ -41,9 +41,9 @@ export function NeuEinordnen<R>({ vorschlaege, anzahl, wertText = (_f, w) => w, 
     finally { setArbeit(false); }
   };
   return <div className="modal-backdrop" role="presentation">
-    <section className="modal ki-mehrere neu-einordnen" role="dialog" aria-modal="true" aria-label="Neu einordnen" data-neu-einordnen>
-      <h2>Neu einordnen <small>({anzahl} {anzahl === 1 ? "Unterlage" : "Unterlagen"})</small></h2>
-      {!vorschlaege.length && !ergebnis && <p data-neu-einordnen-leer>Nichts zu ändern – Sortier-Kern und Vorbilder sagen dasselbe wie die Akte (ohne gelesenen Text bleibt eine Unterlage, wie sie ist).</p>}
+    <section className="modal ki-mehrere neu-einordnen" role="dialog" aria-modal="true" aria-label={titel} data-neu-einordnen={titel}>
+      <h2>{titel} <small>({anzahl} {anzahl === 1 ? "Unterlage" : "Unterlagen"})</small></h2>
+      {!vorschlaege.length && !ergebnis && <p data-neu-einordnen-leer>{titel === "Neu einordnen" ? "Nichts zu ändern – Sortier-Kern und Vorbilder sagen dasselbe wie die Akte (ohne gelesenen Text bleibt eine Unterlage, wie sie ist)." : "Nichts zu ändern – die gewählten Unterlagen haben diese Angaben schon."}</p>}
       {vorschlaege.length > 0 && !ergebnis && <>
         {/* Feste Regel „Alle-Haken“ */}
         <label className="vorbild-alle-haken"><input type="checkbox" checked={alle} aria-checked={teil ? "mixed" : alle ? "true" : "false"} ref={(el) => { if (el) el.indeterminate = teil; }}

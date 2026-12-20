@@ -1,6 +1,6 @@
 // 2.28.131: Vorbild-Abgleich in der Akte (lib/akte-vorbild.ts über den Sortier-Kern). Erfundene Unterlagen.
 import assert from "node:assert/strict";
-import { HAND_AKTION, VORBILD_AKTION, neuEinordnenPlan, notizMitFeld, notizSetzen, notizWert, planSatz, unterlagenAusRegister, vorbildPlan } from "../lib/akte-vorbild.ts";
+import { HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, neuEinordnenPlan, notizMitFeld, notizSetzen, notizWert, planSatz, unterlagenAusRegister, vorbildPlan } from "../lib/akte-vorbild.ts";
 let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
 const iban = "DE89 3704 0044 0532 0130 00"; // bekannte Test-IBAN
 const auszug = (i) => ({ id: `ka${i}`, titel: `Kontoauszug ${i}/2025`, absender: "Falsche Bank eG", art: "Kontoauszug", bereich: "Finanzen & Konten",
@@ -87,4 +87,8 @@ const fremd = { id: "x1", titel: "Kontoauszug anderes Konto", absender: "Falsche
   assert.equal(zahlendreherWarnung("Führerschein", "B072RRE2I55"), null);
   assert.ok(!/65929970498|0523/.test(zahlendreherWarnung("Steuer-ID", "65929970498") + zahlendreherWarnung("IBAN", ibanDreher)));
   gruen("Zahlendreher-Warnung: IBAN, Steuer-ID, SV-Nr. mit falscher Prüfziffer gewarnt (nennt die Nummer nie), gültige und halbe Eingaben still, andere Ausweise ohne Prüfung"); }
+{ const doc = [{ id: "z1", originalName: "z.pdf", category: "X", notes: null }];
+  const log = [{ id: "r", action: VORBILD_ZURUECK, recordId: "z1", zurueckIds: ["h1"] }, { id: "h1", action: HAND_AKTION.absender, recordId: "z1" }, { id: "h0", action: HAND_AKTION.art, recordId: "z1" }];
+  assert.deepEqual(unterlagenAusRegister(doc, [], log, () => "X")[0].vonHand, { art: true });
+  gruen("Rückgängig nimmt auch „von Hand“ zurück: der zurückgenommene Absender schützt nicht mehr, die ältere Art bleibt von Hand"); }
 console.log(`Vorbild-Abgleich in der Akte (mit Zahlendreher): ${n} grün`);

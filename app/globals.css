@@ -4858,3 +4858,21 @@ p.ui-heading-help:has(.text-button) { flex-wrap: wrap; }
 .vorbild-alle-haken { display: inline-flex; align-items: center; gap: var(--knopf-luecke, 6px); font-weight: 600; white-space: nowrap; }
 /* 2.28.131 Zahlendreher-Warnung: eigene Zeile unter dem Eintrag (am Handy sonst ein schmaler Streifen) */
 .eintrag-zeile .zahlendreher { grid-column: 1 / -1; }
+
+/* 2.28.131 Griffe greifbar (Gerätefund Klaus: Tablet im geteilten Bildschirm, Handy): Griff der Seitenleiste und schwebender ✦-Knopf.
+   Unsichtbare Tippfläche mindestens 44×44 px (2.75rem, wächst mit A··A) – sichtbar bleibt das Teil so klein wie bisher. Kommt Maus/Stift
+   auf ≈ 40 px heran (data-nah) oder fasst ein Finger zu (data-fasst), wird es sichtbar ≈ 1,5× größer, solange gezogen wird (useNahGross in
+   app/fliegend.tsx). Der Griff lässt sich jetzt senkrecht verschieben (ab 6 px Weg; ein Tipp öffnet wie bisher). Beide bleiben Ausnahmen in
+   tests/ui/_feste-hoehen.mjs (Griff, ✦): kein Knopf im Knopfmaß, sondern ein Griff zum Ziehen. Gilt in jeder Breite, auch geteilt. */
+.seitenleiste-griff { position: relative; touch-action: none; transition: width .12s ease, height .12s ease; }
+.seitenleiste-griff::before { content: ""; position: absolute; right: 0; top: 50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem); transform: translateY(-50%); }
+.seitenleiste-griff[data-nah], .seitenleiste-griff[data-fasst] { width: 27px; height: 114px; background: var(--navy); }
+.seitenleiste-griff[data-nah] span, .seitenleiste-griff[data-fasst] span { width: 6px; height: 48px; }
+@media (max-width: 620px) {
+  .seitenleiste-griff[data-nah], .seitenleiste-griff[data-fasst] { width: 15px; height: 96px; }
+  .seitenleiste-griff[data-nah] span, .seitenleiste-griff[data-fasst] span { width: 4px; height: 39px; }
+}
+.ki-fab { transition: scale .12s ease; }
+.ki-fab::before { content: ""; position: absolute; inset: -0.375rem; border-radius: 50%; }
+.ki-fab[data-nah], .ki-fab[data-fasst] { scale: 1.5; }
+@media (prefers-reduced-motion: reduce) { .seitenleiste-griff, .ki-fab { transition: none; } }
