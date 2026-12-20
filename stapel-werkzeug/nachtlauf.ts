@@ -65,6 +65,10 @@ export type NachtlaufStand = {
   msSeite?: number;
   restMs?: number;
   seitenJeDatei?: number[];
+  /** 2.28.131 (Klaus' Tablet: „speichert 6 → 17 von 36“, „Rest ≈ 6 h 10 min“ stand still): gemessene Zeit je gespeichertem Brief (gleitendes Mittel, ms)
+   *  und Briefe je schon gespeicherter Datei – die Speicherphase geht in die Restzeit ein */
+  msBrief?: number;
+  briefeJeDatei?: number[];
 };
 export type NachtlaufSpeicher = { lesen: () => NachtlaufStand | null; schreiben: (s: NachtlaufStand | null) => void };
 
@@ -86,18 +90,28 @@ export function restText(ms: number): string {
   const h = Math.floor(min / 60), r = min - h * 60;
   return h >= 10 || r < 5 ? `${h + (r >= 30 && h >= 10 ? 1 : 0)} h` : `${h} h ${Math.round(r / 5) * 5} min`;
 }
-/** 2.28.130: Restzeit aus dem gleitenden Mittel je Seite – Rest der aktuellen Datei + übrige Dateien × mittlere Seitenzahl. Erst ab 3 gemessenen Seiten. */
-export function restSchaetzen(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell" | "msSeite" | "seitenJeDatei">, gemessen: number): number | undefined {
-  if (!s.msSeite || gemessen < 3 || !s.aktuell?.seiten) return undefined;
-  const bekannt = [...(s.seitenJeDatei || []), s.aktuell.seiten];
-  const mittel = bekannt.reduce((a, b) => a + b, 0) / bekannt.length;
-  const hier = Math.max(0, s.aktuell.seiten - Math.max(0, s.aktuell.seite - 1));
-  const ms = Math.round((hier + Math.max(0, s.gesamt - s.nr) * mittel) * s.msSeite);
+/** 2.28.130: Restzeit aus dem gleitenden Mittel je Seite – Rest der aktuellen Datei + übrige Dateien × mittlere Seitenzahl. Erst ab 3 gemessenen Seiten.
+ *  2.28.131: dazu die Speicherphase – übrige Briefe der aktuellen Datei bzw. übrige Dateien × mittlere Briefzahl, je × Zeit je gespeichertem Brief. */
+export function restSchaetzen(s: Pick<NachtlaufStand, "nr" | "gesamt" | "aktuell" | "msSeite" | "seitenJeDatei" | "msBrief" | "briefeJeDatei">, gemessen: number): number | undefined {
+  if (!s.aktuell?.seiten) return undefined;
+  const sp = s.aktuell.speichern, msB = restOhneSpeichernAlt() ? 0 : s.msBrief || 0;
+  const seitenOk = !!s.msSeite && gemessen >= 3;
+  if (!seitenOk && !(sp && msB)) return undefined;
+  const msS = seitenOk ? s.msSeite! : 0;
+  const mw = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0);
+  const mittel = mw([...(s.seitenJeDatei || []), s.aktuell.seiten]);
+  const briefe = mw(s.briefeJeDatei || []) || (sp ? sp.n : 1);
+  const rest = Math.max(0, s.gesamt - s.nr);
+  const hierSeiten = sp && !restOhneSpeichernAlt() ? 0 : Math.max(0, s.aktuell.seiten - Math.max(0, s.aktuell.seite - 1));
+  const hierBriefe = sp ? Math.max(0, sp.n - sp.k) : briefe;
+  const ms = Math.round((hierSeiten + rest * mittel) * msS + (hierBriefe + rest * briefe) * msB);
   return ms >= 60000 ? ms : undefined; // unter einer Minute: keine Angabe
 }
 /** Nur die Gegenprobe: alter Stand bis 2.28.129 – der automatische Lauf liest JEDE Seite mit „Genau“ (statt erst „Schnell“, Genau nur für schlecht gelesene). */
 const einseitigAlt = () => !!(globalThis as { __restEinseitigAlt?: boolean }).__restEinseitigAlt; // nur Gegenprobe: Messung ohne Dateiwechsel
 const genauAlt = () => !!(globalThis as { __nachtGenauAlt?: boolean }).__nachtGenauAlt;
+/** Nur die Gegenprobe: alter Stand bis 2.28.130 – die Speicherphase zählt nicht zur Restzeit. */
+const restOhneSpeichernAlt = () => !!(globalThis as { __restOhneSpeichernAlt?: boolean }).__restOhneSpeichernAlt;
 /** Nur die Gegenprobe: alter Stand von 2.28.122 (Speichern und Leistenmeldung zählen nicht als Bewegung). */
 const lauf122 = () => !!(globalThis as { __stapelLauf122?: boolean }).__stapelLauf122;
 /** 2.28.123: lange Schritte ohne eigene Meldung (Teilen, Übergeben/Speichern) gelten als lebendig, solange sie in ihrer Frist laufen. */
@@ -206,8 +220,20 @@ export function nachtlauf(o: NachtlaufOptionen) {
           const ganz = teile.length === 1 && teile[0].length === a.seiten.length;
           const liste = ganz ? [a.seiten.map((_, x) => x)] : teile;
           // 2.28.122: nach der letzten Seite „Briefe speichern k von n“ – je Teil eine Bewegung, sonst stünde nach langem Speichern „Keine Bewegung“
+          // 2.28.131: Zeit je gespeichertem Brief messen (gleitendes Mittel) → Restzeit läuft auch beim Speichern weiter
+          let briefZeit = 0;
           const speichern = (k: number) => {
-            s.aktuell = { name: q.name, seite: a.seiten.length, seiten: a.seiten.length, speichern: { k, n: liste.length } }; s.bewegt = jetzt(); melden();
+            const t = jetzt();
+            if (!restOhneSpeichernAlt()) {
+              if (k > 0 && briefZeit) { const dt = t - briefZeit; if (dt > 0 && dt < 30 * 60000) s.msBrief = s.msBrief ? Math.round(s.msBrief * 0.7 + dt * 0.3) : Math.round(dt); }
+              // die letzte Seite der Datei ist mit dem Beginn des Speicherns gelesen – das zählt als eine Seite (auch bei einseitigen Scans);
+              // die Zeit des Speicherns selbst ist keine Lesezeit: die erste Seite der nächsten Datei misst neu
+              if (k === 0 && letzteZeit && letzteNr === s.nr) { const dt = t - letzteZeit; if (dt > 0 && dt < 30 * 60000) { s.msSeite = s.msSeite ? Math.round(s.msSeite * 0.8 + dt * 0.2) : Math.round(dt); gemessen++; } }
+              briefZeit = t; letzteZeit = 0;
+            }
+            s.aktuell = { name: q.name, seite: a.seiten.length, seiten: a.seiten.length, speichern: { k, n: liste.length } }; s.bewegt = t;
+            if (!restOhneSpeichernAlt()) s.restMs = restSchaetzen(s, frueher ? Math.max(3, gemessen) : gemessen);
+            melden();
             zeile({ n: i, gesamt: s.gesamt, text: nachtlaufText(s) }); dienst(`${leiste()} · ${nachtlaufText(s, { ohnePdf: true })}`, i, s.gesamt);
           };
           speichern(0);
@@ -221,6 +247,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
               speichern(x + 1);
             }));
             s.teile += ids;
+            if (!restOhneSpeichernAlt()) s.briefeJeDatei = [...(s.briefeJeDatei || []), liste.length].slice(-50);
             erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
             await nach(q, { teile: [], anzahl: liste.length });
             void o.dienste.stapelVergessen(f);
@@ -229,6 +256,7 @@ export function nachtlauf(o: NachtlaufOptionen) {
           const dateien = ganz ? [f] : await lebt(o.dienste.stapelTeilen(f, a, teile, (nr, anz) => teilName(q.name, nr, anz)));
           const fertige: StapelTeil[] = dateien.map((datei, x) => teilAus(a, liste, x, datei));
           s.teile += (await lebt(o.uebergeben(q, fertige, !ganz, (k) => speichern(Math.min(k, liste.length))))).length;
+          if (!restOhneSpeichernAlt()) s.briefeJeDatei = [...(s.briefeJeDatei || []), liste.length].slice(-50);
           erledigt.add(k); s.erledigt = [...erledigt]; sichern(); melden();
           await nach(q, { teile: fertige });
           void o.dienste.stapelVergessen(f);
