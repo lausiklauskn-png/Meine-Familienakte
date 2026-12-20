@@ -1,19 +1,19 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "9a3ab3238b33c4bf0a594f958e26f872004b6b87",
+ "commit": "a6e9d68c74423f44a5aac16ab21bb5f2fdc979bf",
  "stand": "2026-12-20",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
-  "typen.ts": "60ccdfab6a36a3e1e7ed630bce6c983af98c5b30799f93625d8b6c98ef800a8e",
+  "typen.ts": "1a52eebf631d030e0ff4465e76101a835c94e3bea39bb03980368d9453e481d8",
   "kategorien.ts": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
-  "erkennen.ts": "3e9ee2ccf36e43398205d7c844dc76ce4737f64afb7d6eec9051395953e0fad9",
+  "erkennen.ts": "e5fb7a550f93384623626122afb7fa554c10f5e8cdac10980bbecc148efda6a8",
   "gehalt.ts": "cd74da1cfe1dbb437623d4c3e4fb4eba0df208af8ab20126d9d984fdf68d1c5f",
   "eml.ts": "45ad4ad99f37644bf6532a7c0a8ed6e52f5d6055753cf25bf73ed04bd3f38d03",
   "lernen.ts": "32fdb3e9b92b7ae42498fd7121fea41bb9b8088870a335f33aeb2e1cfc52f7f3",
   "wortmodell.ts": "2bead2913ccb979644d7294461f409e499651d91d9b325bd79f47bd9dfe0cf67",
   "wortmodell-daten.ts": "20a0b3842d00a4c13048d88ae63778310dd9e97cfdb8e41bb49cc686d5d85463",
-  "siebe.ts": "0b00258c534490bb1cba2c20b63626f987e6c59200112e7d5e3bda04850fece3",
+  "siebe.ts": "084646fdbdb8fd3acdeef2f562e7fb434d50c5e0a2980a8ce717bc18bc48bae3",
   "artmodell.ts": "c2c663ee4ee9185f325b297e374c0802c025022dfa392880ca94cecbda248c99",
   "artmodell-daten.ts": "f0e44c43ea3beb0942509d857e6b5957972eb62d0c3898547dfdc92a197f1f2c",
   "absenderwahl.ts": "656d873e47838e3086f404e78fb80044e9d250daf734aa0cddfdd5e6687e9846",
@@ -25,12 +25,14 @@
   "lehrmodell.ts": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c",
   "personen.ts": "b87bde2c368a1b8bce11ce395c984fa13bf8d08415ec1eb88b3ac8ea6e6291d6",
   "ich.ts": "e2f1aa853c47881f5d78a917b841d7eaf5c8de77f5daf6d156c0b66edc55a438",
-  "betraege.ts": "aeef61f2553c47eb8c3a0527e602412a50179c83d37429ef1deaf57067d0855b",
+  "betraege.ts": "141ba75556b5ac7dcbb1c2810cf5e4b4a16438f4c9be74b8b814fb098e699063",
   "vorbild.ts": "ba1a6c8eef907e67df138b7f4465c85a1639f15b20d1e75451ec46271dca8050",
   "blz.ts": "45d5034bb6f43523caaa92dee5bcfbce25d92f3d7e3a3bb986746e0710b60bfc",
   "blz-daten.ts": "f44dbd5b625092a46f6321beffdc9903178f1d6d221d7f2e38ed07f1e36dd287",
   "titelmuster.ts": "e4b1a348158c28aea21b512e0c492ea652d036a1602466ae96cff5fe42972d84",
   "vorzeichen.ts": "9f6657cc3ccaca9c2b04da4fcc8a527f3620e8345fd3091334e3c7464b7e6bf1",
-  "konto.ts": "964e40343f7ec909b0f453f486ba0411c1002e06c13563747ac769327a68cca5"
+  "konto.ts": "964e40343f7ec909b0f453f486ba0411c1002e06c13563747ac769327a68cca5",
+  "lohnreihe.ts": "5f2fcb49751f7a9a193b900b8ff79eb3e5fd2f0f54ec72746834261ed92e2d05",
+  "neu-auswerten.ts": "82303bdfeb7b6ada89b25de5ee2fee5f9fa92ff982875388bd6289d04636d0f3"
  }
 }
