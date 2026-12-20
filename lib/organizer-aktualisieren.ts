@@ -68,7 +68,7 @@ export function herkunftLesen(x: unknown): OrganizerHerkunft | undefined {
 const gleicheHerkunft = (a: OrganizerHerkunft, b: OrganizerHerkunft) => a.datei.toLocaleLowerCase("de") === b.datei.toLocaleLowerCase("de")
   && (!a.groesse || !b.groesse || a.groesse === b.groesse) && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
 /** „<Stapel> – Brief k von n.pdf“ → „<stapel> – brief “ (klein), sonst null. */
-const BRIEF = /^(.*?) – Brief \d+ von \d+(?:_\d+)?\.pdf$/i;
+const BRIEF = /^(.*?) – Brief \d+ von \d+(?:_\d+)?\.[a-z0-9]{2,5}$/i;
 const stapelVon = (name: string) => { const m = BRIEF.exec(name.trim()); return m ? `${m[1].toLocaleLowerCase("de")} – brief ` : null; };
 const woerter = (t: string) => new Set((t.slice(0, 4000).toLocaleLowerCase("de").match(/[\p{L}\d][\p{L}\d.,/-]{2,}/gu) || []).map((w) => w.replace(/[.,]+$/, "")));
 /** Wie ähnlich zwei gelesene Texte sind (Anteil gemeinsamer Wörter, Zahlen eingeschlossen – Monat, Betrag, Datum unterscheiden Serienbriefe). */
@@ -98,3 +98,8 @@ export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[
   if (erster && erster.a >= 0.8 && (!zweiter || erster.a - zweiter.a >= 0.1)) return { doc: erster.d, wie: "text" };
   return null;
 }
+
+/** 2.28.132 (HS5): Antwort an die Zeile im Organizer, wenn der Brief schon in der Akte lag (aktualisiert statt neu). */
+export const SCHON_IN_AKTE = "Lag schon in der Familienakte – dort aktualisiert.";
+/** Zusatz der Schlusszeile der Übergabe: „ n schon in der Akte – Angaben aktualisiert.“ (leer ohne Treffer). */
+export const schonInAkteText = (n: number) => n > 0 ? ` ${n} schon in der Akte – Angaben aktualisiert.` : "";
