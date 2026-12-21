@@ -1431,7 +1431,7 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
   .intake-method-heading { min-height: 0; }
   .intake-method-card.intake-camera { border-width: 2px; }
   .intake-info ul { grid-template-columns: 1fr; }
-  .start-info-panel { position: fixed; top: auto; right: 16px; bottom: 16px; left: 16px; width: auto; }
+  .start-info-panel { position: fixed; top: auto; right: 16px; bottom: calc(16px + var(--unten-frei, 0px)); left: 16px; width: auto; }
   .intake-results > div, .intake-analysis dl { grid-template-columns: 1fr; }
   .intake-modal .intake-analysis dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .scan-modal { width: calc(100vw - 12px); max-height: calc(100vh - 12px); }
@@ -1652,7 +1652,7 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
   .app-shell :is(.assistant-mode-grid,.assistant-evidence-grid,.assistant-analysis-grid,.security-grid-three,.security-grid-two,.form-grid,.inventory-steps,.card-grid,.memory-capture-grid) { grid-template-columns: minmax(0,1fr); }
   .app-shell .card { padding: 12px; }
   .app-shell .dictation-control { max-width: 74px; }
-  .start-info-panel { position: fixed; top: auto; right: 12px; bottom: 12px; left: 12px; width: auto; max-height: 60dvh; }
+  .start-info-panel { position: fixed; top: auto; right: 12px; bottom: calc(12px + var(--unten-frei, 0px)); left: 12px; width: auto; max-height: 60dvh; }
   .app-shell .inventory-item-actions { align-items: flex-end; }
   .app-shell .button-row > .button { flex: 1 1 150px; }
   .app-shell .start-info-trigger { width: 44px; height: 44px; min-width: 44px; }
@@ -4881,3 +4881,21 @@ main.site-main::after { content: ""; display: block; height: 4.5rem; }
 html { scroll-padding-bottom: 4.5rem; }
 .ki-fab[data-nah]::after, .ki-fab[data-fasst]::after { inset: -11.5px; }
 @media (prefers-reduced-motion: reduce) { .seitenleiste-griff, .ki-fab, .ki-fab::after { transition: none; } }
+
+/* 2.28.133 Unten frei (Gerätefund Klaus: Tablet quer, Android-Navigationsleiste eingeblendet – „APK wird geladen …“ und andere Leisten unten lagen
+   darunter). `--unten-frei` = Höhe der Systemleiste, die gerade ÜBER der Seite liegt: ab Werk `env(safe-area-inset-bottom)`, in der Android-Hülle
+   setzt MainActivity sie aus den WindowInsets (auch für die beim Wischen eingeblendete Leiste, die keinen Rand bekommt). Alles, was unten fixiert
+   ist, steht mindestens 8 px darüber. Probe UI `unten-frei-133`. */
+:root { --unten-frei: env(safe-area-inset-bottom, 0px); }
+.ki-fab { bottom: calc(16px + var(--unten-frei)); }
+.auswahl-leiste { bottom: calc(8px + var(--unten-frei)); }
+@media (max-width: 600px) { .auswahl-leiste { bottom: calc(4px + var(--unten-frei)); } }
+.stapel-pruefen > .stapel-teil > .modal-actions { padding-bottom: var(--unten-frei); }
+.modal-backdrop { padding-bottom: calc(20px + var(--unten-frei)); }
+.modal { max-height: calc(100vh - 40px - var(--unten-frei)); }
+@media (max-width: 699px) { .hilfe-vorschau { bottom: calc(16px + var(--unten-frei)); } }
+main.site-main::after { height: calc(4.5rem + var(--unten-frei)); }
+html { scroll-padding-bottom: calc(4.5rem + var(--unten-frei)); }
+/* 133: das schwebende KI-Fenster hat am Rechner mit Maus eine eigene Höchsthöhe, voll füllt es den Bildschirm – beide enden über der Systemleiste. */
+@media (min-width: 900px) and (pointer: fine) { .ki-fliegend.ki-normal { max-height: calc(100vh - 16px - var(--unten-frei)); } }
+.ki-fliegend.ki-voll { bottom: var(--unten-frei); height: auto; }

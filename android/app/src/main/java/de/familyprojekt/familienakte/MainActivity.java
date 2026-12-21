@@ -72,6 +72,7 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         bridge.getWebView().getSettings().setBlockNetworkLoads(AppNetwork.isOffline());
         bridge.getWebView().setNetworkAvailable(!AppNetwork.isOffline());
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
+            @Override public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); untenFreiSenden(); }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (de.familyprojekt.privatebrain.pro.FamilyMailLinks.istMailLink(request.getUrl()))
                     return new android.webkit.WebResourceResponse("text/plain", "UTF-8", new java.io.ByteArrayInputStream(new byte[0]));
@@ -129,14 +130,38 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
      * lässt sich nicht ausblenden; die randlose App lag dann darunter. Die Hülle hält so viel Rand, wie die gerade sichtbaren
      * Systemleisten brauchen – im Vollbild sind sie ausgeblendet, der Rand ist 0 und nichts verschiebt sich.
      */
-    private static void freiVonLeisten(View huelle) {
+    private void freiVonLeisten(View huelle) {
         if (huelle == null) return;
         ViewCompat.setOnApplyWindowInsetsListener(huelle, (v, insets) -> {
             Insets rand = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(rand.left, rand.top, rand.right, rand.bottom);
+            untenFreiMessen(insets, rand.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(huelle);
+    }
+
+    /**
+     * 2.28.133 Unten frei (Gerätefund Klaus: Tablet quer, Navigationsleiste eingeblendet – „APK wird geladen …“ lag darunter). Eine beim Wischen
+     * eingeblendete Leiste liegt ÜBER der Seite (sie bekommt keinen Rand, `getInsets` meldet 0). Ist die Navigationsleiste sichtbar, bekommt die Seite
+     * ihre Höhe abzüglich des schon gehaltenen Rands als CSS-Variable `--unten-frei` (in CSS-Pixeln); 0 = Variable entfernt (dann gilt env(…)).
+     */
+    private int untenFreiPx = 0;
+    private void untenFreiMessen(WindowInsetsCompat insets, int schonFrei) {
+        int leiste = insets.isVisible(WindowInsetsCompat.Type.navigationBars())
+            ? Math.max(insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom, insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom) : 0;
+        float dichte = getResources().getDisplayMetrics().density;
+        int px = Math.round(Math.max(0, leiste - schonFrei) / (dichte > 0 ? dichte : 1));
+        if (px == untenFreiPx) return;
+        untenFreiPx = px;
+        untenFreiSenden();
+    }
+    private void untenFreiSenden() {
+        if (bridge == null || bridge.getWebView() == null) return;
+        String js = untenFreiPx > 0
+            ? "document.documentElement.style.setProperty('--unten-frei','" + untenFreiPx + "px')"
+            : "document.documentElement.style.removeProperty('--unten-frei')";
+        bridge.getWebView().post(() -> bridge.getWebView().evaluateJavascript(js, null));
     }
 
     @Override public void onMultiWindowModeChanged(boolean geteilt, android.content.res.Configuration neu) {
