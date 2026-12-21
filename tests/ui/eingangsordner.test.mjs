@@ -35,7 +35,9 @@ try {
     return `${w.eintraege.length} Einträge · Kopien im Arbeitsspeicher: ${w.kopien}`;
   });
   // Wie der 60-Sekunden-Takt der App: anstoßen, bis alles da ist (ein Anstoß während der Analyse wird bewusst übersprungen).
-  const holeBis = async (n) => { const ende = Date.now() + 120000; while (Date.now() < ende) { await page.evaluate(() => window.dispatchEvent(new Event("familienakte:eingangsordner-pruefen"))); await page.waitForTimeout(800); const w = await warteschlange(); if (w.eintraege.length >= n && w.eintraege.every((e) => e.status !== "Analyse läuft")) return w; } throw new Error(`nach 120 s nicht ${n} Einträge`); };
+  // 2.28.133: nur anstoßen, solange der Block noch fehlt – stehen die n Einträge schon da (Analyse läuft noch), nur warten. Vorher stieß die Schleife
+  // auch dann an: war die Analyse von Block 2 zwischen Lesen und Anstoß fertig, holte der Anstoß schon Block 3 („{n:45}“ statt 40, rot auf main 71398e0).
+  const holeBis = async (n) => { const ende = Date.now() + 120000; let w = await warteschlange(); while (Date.now() < ende) { if (w.eintraege.length < n) await page.evaluate(() => window.dispatchEvent(new Event("familienakte:eingangsordner-pruefen"))); await page.waitForTimeout(800); w = await warteschlange(); if (w.eintraege.length >= n && w.eintraege.every((e) => e.status !== "Analyse läuft")) return w; } throw new Error(`nach 120 s nicht ${n} Einträge`); };
   await step("Nächste Prüfung holt Block 2 (20), dann Block 3 (5); nichts doppelt", async () => {
     const w40 = await holeBis(40); soll(w40.eintraege.length === 40, { n: w40.eintraege.length });
     await holeBis(45);
