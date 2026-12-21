@@ -29,6 +29,9 @@
       keys: async function (name) { return Array.from(tabelle(name).keys()); },
       get: async function (name, id) { return kopie(tabelle(name).get(id)); },
       put: async function (name, obj) { if (!obj || obj.id == null) throw new Error("Arbeitskennung fehlt"); tabelle(name).set(obj.id, kopie(obj)); return obj.id; },
+      // Kern 1.2.5 (2.28.134, Datenverlust): lesen, fn setzt nur die eigenen Felder, schreiben – ohne Pause dazwischen. Wie DB.aendern im Kern:
+      // fn === false schreibt nichts, ein inzwischen gelöschter Datensatz wird nicht wieder angelegt (Ergebnis null), fn wirft → nichts geschrieben.
+      aendern: async function (name, id, fn) { var d = kopie(tabelle(name).get(id)); if (!d || fn(d) === false) return null; tabelle(name).set(id, kopie(d)); return d; },
       del: async function (name, id) { tabelle(name).delete(id); if (name === "files") { tabelle(name).delete(id + "~original"); ableitungenWeg(id); } },
       putFile: async function (id, bytes) { tabelle("files").set(id, { id: id, bytes: kopie(bytes) }); ableitungenWeg(id); },
       getFile: async function (id) { var f = tabelle("files").get(id); return f ? kopie(f.bytes) : null; },

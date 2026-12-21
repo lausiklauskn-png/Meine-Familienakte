@@ -9,7 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
-  // 2.28.134: drittes Organizer-Ziel „Private Brain Pro“ über den Pro-Tresor (Fach eingang-private-brain); Organizer-Klon @ Datei-Organizer 0.4.50 (DO #217)
+  // 2.28.134: drittes Organizer-Ziel „Private Brain Pro“ über den Pro-Tresor (Fach eingang-private-brain); Organizer-Klon @ Datei-Organizer 0.4.50 (DO #217); Workflow PDF Basic 1.2.5 (82efe68) als Klon und Kern, Brücke mit DB.aendern
   // 2.28.133: unten frei – Meldungen, ✦ und Leisten über der Android-Navigationsleiste (#451); Organizer-Klon + Sortier-Kern unverändert @ Datei-Organizer 0.4.48
   // 2.28.132: erneute Organizer-Übergabe erkennt neu getrennte Briefe (Herkunft, #448); Organizer-Klon + Sortier-Kern @ Datei-Organizer 0.4.48 (DO #207–#212: halber Stapel, Herkunft, Lesen-Zeile, Gehalt 2004/Lexware, Vorschau 60 s, Neu auswerten, Nummern)
   // 2.28.131: Akte sortiert selbst (Vorbild-Abgleich, Neu einordnen, Person, #444), Personen für den Organizer (#443), Briefe speichern schnell + Restzeit mit Speicherphase (#445); Organizer-Klon @ Datei-Organizer 0.4.47 (DO #200–#205)
