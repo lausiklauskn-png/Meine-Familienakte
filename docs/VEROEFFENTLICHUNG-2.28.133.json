@@ -1,0 +1,20 @@
+{
+  "version": "2.28.133",
+  "source": "e171c6a",
+  "recordedUtc": "2026-12-21T12:45:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5 (21.12., Sammel mit Datei-Organizer 0.4.49). Fassungs-PR #452, veröffentlicht von HS5 am 21.12.; Nachweis eingetragen vom Strang DO-125 (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#451 Unten frei: Meldungen, ✦ und Leisten über der Android-Navigationsleiste (MainActivity setzt --unten-frei aus den WindowInsets). #452 Fassung 2.28.133, dazu Probe eingangsordner ohne Wettlauf (stößt nur an, solange der Block noch fehlt). Organizer-Klon und Sortier-Kern unverändert @ Datei-Organizer 0.4.48.",
+  "releases": [
+    { "tag": "android-v2.28.133", "run": 50799215669, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release auf main e171c6a; SHA256SUMS 206 Bytes." },
+    { "tag": "windows-v2.28.133", "run": 50799219075, "attempt": 1, "updateServer": "server=ja", "ergebnis": "success", "hinweis": "Release auf main e171c6a; latest.json 568 Bytes." },
+    { "tag": "pwa", "run": 50799204140, "attempt": 1, "ergebnis": "success", "hinweis": "PWA über GitHub Pages auf main e171c6a (Push-Lauf)." },
+    { "tag": "v2.28.133", "run": 50802474515, "attempt": 1, "ergebnis": "success", "hinweis": "Marktplatz-Release auf main e171c6a: APK und Windows-Installer byte-gleich (gleiche Größe und SHA-256 wie oben, GitHub-Digest verglichen), dazu SHA256SUMS-marktplatz (211 Bytes, sha256 56adbbf21be6099f0620d01ad86114d522a8b1bacdf2ca9e92aa9ccd4f617035)." }
+  ],
+  "downloadProof": [
+    { "name": "Familienakte-android-v2.28.133.apk", "bytes": 123673151, "sha256": "29c6ea738488e73f0c0a248ec3d088171aff91d4037b9be109741943c64fca19", "quelle": "von HS5 anonym heruntergeladen und nachgerechnet (21.12.2026); stimmt mit dem GitHub-Digest des Release-Assets (von DO-125 verglichen)" },
+    { "name": "Familienakte-Einzeldatei-2.28.133.html", "bytes": 6892119, "sha256": "0c74f070c61c7dae4d881a74b0df406dbd28339723ad08db8a0e34e6f890002b", "quelle": "GitHub-Digest des Release-Assets" },
+    { "name": "Familienakte-Windows-2.28.133-x64-setup.exe", "bytes": 114534877, "sha256": "8005d3931d340a19afb658a9fd9aa60d88d6edb71387bed0c463806f0b6e4701", "quelle": "von HS5 anonym heruntergeladen und nachgerechnet (21.12.2026); stimmt mit dem GitHub-Digest des Release-Assets (von DO-125 verglichen)" }
+  ],
+  "ci": "Release-Läufe 50799215669 (Android), 50799219075 (Windows), 50799204140 (PWA) und 50802474515 (Marktplatz) grün auf e171c6a (je Versuch 1).",
+  "geraet": "am Gerät noch nicht geprüft"
+}
