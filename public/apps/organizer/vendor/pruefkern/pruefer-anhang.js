@@ -465,11 +465,11 @@
     pdfjsVersprechen.catch(function () { pdfjsVersprechen = null; });   // ein späterer Versuch darf es neu holen
     return pdfjsVersprechen;
   }
-  function pdfSeitentext(b) {
+  function pdfSeitentext(b, textMax) {
     return pdfjsHolen().then(function (L) {
       return L.getDocument({ data: b.slice(0), isEvalSupported: false }).promise;
     }).then(function (doc) {
-      var n = Math.min(doc.numPages, SEITEN_TEXT_MAX), seiten = [], kette = Promise.resolve();
+      var n = Math.min(doc.numPages, textMax || SEITEN_TEXT_MAX), seiten = [], kette = Promise.resolve();
       for (var i = 1; i <= n; i++) (function (nr) {
         kette = kette.then(function () { return doc.getPage(nr); }).then(function (pg) { return pg.getTextContent(); })
           .then(function (t) {
@@ -509,8 +509,12 @@
       s.onerror = function () { clearTimeout(uhr); nein(new Error("die Texterkennung kam nicht an")); };
       welt.document.head.appendChild(s);
     })).then(function (T) {
+      /* debug_file: Tesseract schreibt Diagnosesätze („Image too small to scale!!",
+         „Line cannot be recognized!!") sonst als console.error in die Konsole der
+         Seite — bei schmalen Streifen im Scan. Am Ergebnis ändert das nichts
+         (Befund aus Workflow-PDF-CI, 2026-12-10; die App dort setzt es ebenso). */
       return T.createWorker(OCR_SPRACHEN, 1, { workerPath: basis + "worker.min.js", corePath: basis, langPath: basis + "lang",
-        gzip: false, cacheMethod: "none" });
+        gzip: false, cacheMethod: "none" }, { debug_file: "/dev/null" });
     });
     tessVersprechen.catch(function () { tessVersprechen = null; });   // ein späterer Versuch darf neu holen
     return tessVersprechen;
@@ -700,42 +704,84 @@
       var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
       return pg.render({ canvasContext: g, viewport: vp }).promise.then(function () {
         if (!mitKaesten) return c;
-        return pg.getTextContent().then(function (t) { c.__kaesten = wortKaesten(t.items, vp); return c; });
+        return pg.getTextContent().then(function (t) { c.__kaesten = wortKaesten(t.items, vp); c.__stuecke = stueckKaesten(t.items, vp); return c; });
       });
     });
   }
-  /* Je Wort der Textebene sein Kasten auf der gezeichneten Seite (in Pixeln).
-     pdf.js gibt je Stück Lage, Breite und Schriftgröße; ein Wort bekommt den
-     Anteil der Breite, der seinen Zeichen entspricht (genähert, reicht für die
-     Frage „steht dort Schrift?"). */
+  /* Je Stück der Textebene: wo liegt es auf der gezeichneten Seite (in Pixeln)?
+     Gerechnet aus der VOLLEN Textmatrix (Schreibrichtung, Höhenrichtung) und der
+     Seitendrehung. Bis 2026-12-22 wurde jedes Stück waagerecht angenommen: eine
+     sichtbare, senkrechte Randnummer bekam ihren Kasten daneben auf leerem Papier
+     und hieß „unsichtbar". kasten(von, bis) = Ausschnitt der Breite in Anteilen
+     0–1: umschließendes Rechteck, Dicke quer zur Schrift, Drehung in Grad auf der
+     Seite und — bei schrägem Text — die Ecke samt beiden Kanten. */
+  function stueckLage(it, vp) {
+    var t = it.transform, breit = Math.hypot(t[0], t[1]), hoch = Math.hypot(t[2], t[3]);
+    var h = hoch || Math.abs(it.height) || 0, w = it.width || 0;
+    var rx = breit ? t[0] / breit : 1, ry = breit ? t[1] / breit : 0, hx = hoch ? t[2] / hoch : 0, hy = hoch ? t[3] / hoch : 1;
+    function punkt(a, b) { return vp.convertToViewportPoint(t[4] + rx * a + hx * b, t[5] + ry * a + hy * b); }
+    return function (von, bis) {
+      var p = punkt(w * von, 0), q = punkt(w * bis, 0), r = punkt(w * von, h), s = punkt(w * bis, h);
+      var u = [q[0] - p[0], q[1] - p[1]], v = [r[0] - p[0], r[1] - p[1]], lang = Math.hypot(u[0], u[1]), flaeche = Math.abs(u[0] * v[1] - u[1] * v[0]);
+      var k = { x0: Math.min(p[0], q[0], r[0], s[0]), x1: Math.max(p[0], q[0], r[0], s[0]), y0: Math.min(p[1], q[1], r[1], s[1]), y1: Math.max(p[1], q[1], r[1], s[1]),
+        dick: lang ? flaeche / lang : Math.hypot(v[0], v[1]), grad: lang ? Math.round(Math.atan2(u[1], u[0]) * 180 / Math.PI) : 0 };
+      /* gerade = das Rechteck IST der Kasten; sonst zählen nur die Bildpunkte darin */
+      if (flaeche && Math.min(Math.abs(u[0]), Math.abs(u[1])) + Math.min(Math.abs(v[0]), Math.abs(v[1])) > 1) k.schraeg = { p: p, u: u, v: v };
+      return k;
+    };
+  }
+  /* Je Wort der Textebene sein Kasten. pdf.js gibt je Stück Lage, Breite und
+     Schriftgröße; ein Wort bekommt den Anteil der Breite, der seinen Zeichen
+     entspricht (genähert, reicht für die Frage „steht dort Schrift?"). */
   function wortKaesten(items, vp) {
     var aus = [];
     items.forEach(function (it) {
       if (!it.str || !it.transform) return;
-      var t = it.transform, h = Math.hypot(t[2], t[3]) || Math.abs(it.height) || 0, w = it.width || 0;
-      var p0 = vp.convertToViewportPoint(t[4], t[5]), p1 = vp.convertToViewportPoint(t[4] + w, t[5] + h);
-      var x0 = Math.min(p0[0], p1[0]), x1 = Math.max(p0[0], p1[0]), y0 = Math.min(p0[1], p1[1]), y1 = Math.max(p0[1], p1[1]);
-      var s = it.str, re = /[\p{L}\p{N}]+/gu, m;
-      while ((m = re.exec(s))) aus.push({ w: m[0].toLowerCase(), x0: x0 + (x1 - x0) * m.index / s.length, x1: x0 + (x1 - x0) * (m.index + m[0].length) / s.length, y0: y0, y1: y1 });
+      var lage = stueckLage(it, vp), s = it.str, re = /[\p{L}\p{N}]+/gu, m;
+      while ((m = re.exec(s))) { var k = lage(m.index / s.length, (m.index + m[0].length) / s.length); k.w = m[0].toLowerCase(); aus.push(k); }
     });
     return aus;
   }
-  /* Steht im Kasten sichtbare Schrift? Winzig (unter GEGEN_MIN_PX Pixel hoch)
-     oder außerhalb der Seite zählt als NICHT sichtbar; sonst muss die Helligkeit
-     im Kasten um mindestens GEGEN_TINTE schwanken. Weiß auf Weiß, Rendermodus 3
-     auf leerem Grund: kein Ausschlag. */
+  /* Ganze Stücke mit ihrem Kasten (nicht genähert) — für die Frage, ob auf der
+     Seite außer Ziffern noch etwas anderes unsichtbar steht. */
+  function stueckKaesten(items, vp) {
+    return items.filter(function (it) { return it.str && it.transform && /[^\s]/.test(it.str); }).map(function (it) { var k = stueckLage(it, vp)(0, 1); k.text = it.str; return k; });
+  }
+  /* Steht im Kasten sichtbare Schrift? Winzig (unter GEGEN_MIN_PX Pixel dick,
+     quer zur Schrift gemessen) oder außerhalb der Seite zählt als NICHT sichtbar;
+     sonst muss die Helligkeit im Kasten um mindestens GEGEN_TINTE schwanken.
+     Weiß auf Weiß, Rendermodus 3 auf leerem Grund: kein Ausschlag. */
   var GEGEN_MIN_PX = 4, GEGEN_TINTE = 40;
   function tinteIm(c, k) {
-    if (k.y1 - k.y0 < GEGEN_MIN_PX) return false;
+    if ((k.dick === undefined ? k.y1 - k.y0 : k.dick) < GEGEN_MIN_PX) return false;
     var x0 = Math.max(0, Math.floor(k.x0)), x1 = Math.min(c.width, Math.ceil(k.x1)), y0 = Math.max(0, Math.floor(k.y0)), y1 = Math.min(c.height, Math.ceil(k.y1));
     if (x1 - x0 < 1 || y1 - y0 < 1) return false;
-    var d = c.getContext("2d").getImageData(x0, y0, x1 - x0, y1 - y0).data, lo = 255, hi = 0;
-    for (var i = 0; i < d.length; i += 4) { var l = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; if (l < lo) lo = l; if (l > hi) hi = l; }
+    var b = x1 - x0, d = c.getContext("2d").getImageData(x0, y0, b, y1 - y0).data, lo = 255, hi = 0, s = k.schraeg, n = s ? s.u[0] * s.v[1] - s.u[1] * s.v[0] : 0;
+    for (var i = 0; i < d.length; i += 4) {
+      if (s) {
+        var dx = x0 + (i / 4) % b + 0.5 - s.p[0], dy = y0 + Math.floor(i / 4 / b) + 0.5 - s.p[1], a = (dx * s.v[1] - dy * s.v[0]) / n, e = (s.u[0] * dy - s.u[1] * dx) / n;
+        if (a < 0 || a > 1 || e < 0 || e > 1) continue;
+      }
+      var l = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000; if (l < lo) lo = l; if (l > hi) hi = l;
+    }
     return hi - lo >= GEGEN_TINTE;
   }
+  /* Dieselbe Leinwand so gedreht, dass Schrift mit dieser Drehung waagerecht steht. */
+  function geradeGedreht(c, grad) {
+    var b = -grad * Math.PI / 180, si = Math.abs(Math.sin(b)), co = Math.abs(Math.cos(b)), z = welt.document.createElement("canvas");
+    z.width = Math.max(1, Math.round(c.width * co + c.height * si)); z.height = Math.max(1, Math.round(c.width * si + c.height * co));
+    var g = z.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, z.width, z.height);
+    g.translate(z.width / 2, z.height / 2); g.rotate(b); g.drawImage(c, -c.width / 2, -c.height / 2);
+    return z;
+  }
+  /* Scan-Seiten werden UNGEPUTZT gelesen: ein Durchgang, keine Kontrast-
+     Spreizung (die gibt es nur für Bilder, Stufe 2 B). So bleibt eine blasse
+     Zeile auf einer Scan-Seite das, was sie ist — Tesseract liest sie, wenn
+     sie lesbar ist, und kein Vorputzen färbt sie weg (Klaus 2026-12-10). */
   function seiteLesen(doc, nr) { return seiteLeinwand(doc, nr).then(function (c) { return bildLesen(c); }); }
-  function scanSeitenLesen(doc, leer, melde, hinweise, stand) {
-    var liste = leer.slice(0, OCR_SEITEN_MAX), gelesen = [], kette = Promise.resolve(), abbruch = null;
+  function scanSeitenLesen(doc, leer, melde, hinweise, stand, o) {
+    o = o || optionen();
+    var max = o.ocrMax, liste = leer.slice(0, max), gelesen = [], kette = Promise.resolve(), abbruch = null, versucht = 0;
     if (!welt.document) {
       stand.bildUngeprueft = true;
       hinweise.push(leer.length + " Seite(n) ohne Textebene (" + leer.slice(0, 8).join(", ") + (leer.length > 8 ? " …" : "") + ") — Text im Bild ungeprüft: die Texterkennung läuft nur im Browser.");
@@ -743,8 +789,11 @@
     }
     liste.forEach(function (nr) {
       kette = kette.then(function () {
-        if (abbruch) return;
+        if (abbruch || stand.abgebrochen) return;
+        if (soll(o, stand)) return;
+        versucht++;
         return seiteLesen(doc, nr).then(function (r) {
+          melden(o, nr);
           if (!r.zeilen.length) { stand.bildUngeprueft = true; hinweise.push("Seite " + nr + " ohne Textebene: Text im Bild ungeprüft — die Texterkennung fand keine sicher lesbare Zeile."); return; }
           var text = r.zeilen.join("\n");
           gelesen.push({ seite: nr, text: text, bild: true });
@@ -754,10 +803,12 @@
       });
     });
     return kette.then(function () {
-      var rest = abbruch ? leer.filter(function (n) { return !gelesen.some(function (x) { return x.seite === n; }); }) : leer.slice(OCR_SEITEN_MAX);
-      if (rest.length) stand.bildUngeprueft = true;
-      if (abbruch) hinweise.push("Text im Bild ungeprüft auf Seite " + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ": die Texterkennung lief nicht (" + ((abbruch && abbruch.message) || "unbekannt") + ").");
-      else if (rest.length) hinweise.push("Seiten ohne Textebene hinter den ersten " + OCR_SEITEN_MAX + " (" + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ") wurden NICHT gelesen — dort ist der Text im Bild ungeprüft.");
+      var rest = abbruch ? leer.filter(function (n) { return !gelesen.some(function (x) { return x.seite === n; }); }) : leer.slice(max);
+      if (!abbruch && stand.abgebrochen) rest = leer.slice(versucht);   // abgebrochen: was nach der letzten gelesenen Seite kommt
+      if (rest.length) { stand.bildUngeprueft = true; stand.nichtGanz = true; }
+      if (!abbruch && stand.abgebrochen && rest.length) hinweise.push("Prüfung abgebrochen — Seiten ohne Textebene (" + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ") wurden NICHT gelesen. Nicht ganz geprüft, nicht sauber.");
+      else if (abbruch) hinweise.push("Text im Bild ungeprüft auf Seite " + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ": die Texterkennung lief nicht (" + ((abbruch && abbruch.message) || "unbekannt") + ").");
+      else if (rest.length) hinweise.push("Seiten ohne Textebene hinter den ersten " + max + " (" + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ") wurden NICHT gelesen — dort ist der Text im Bild ungeprüft.");
       return gelesen;
     });
   }
@@ -789,13 +840,52 @@
    *
    * ⚠ GRENZE: Text HINTER oder ÜBER einem Foto fällt durch — dort zählen die
    * Bildpunkte als Tinte. In 3E liegt ein Teil der Anweisung über der
-   * sichtbaren Zeile; gemeldet werden die übrigen 12 Wörter. */
+   * sichtbaren Zeile; gemeldet werden die übrigen 12 Wörter.
+   *
+   * GEDREHTER TEXT (2026-12-22): die Texterkennung liest nur Waagerechtes. Wo
+   * ein Stück steht, sagt die volle Textmatrix (stueckLage). Gilt ein gedrehtes
+   * Wort danach noch als versteckt, wird die Seite in dieser Drehung ein zweites
+   * Mal gelesen (gedrehtGegenlesen, höchstens GEDREHT_MAX Drehungen).
+   *
+   * NUR ZIFFERN (2026-12-22): eine unsichtbare Druck- oder Vorgangsnummer ist
+   * keine Anweisung. Sie steht als ruhiger Satz in den Hinweisen, NICHT als
+   * Befund — aber nur, wenn auf der ganzen Seite nichts anderes unsichtbar ist
+   * (kein Buchstabe, auch kein einzelner) und es wenige sind: höchstens
+   * ZIFFERN_GRUPPEN_MAX Gruppen und ZIFFERN_MAX Ziffern. Darüber könnte es ein
+   * Text in Zeichennummern sein; dann bleibt es beim Befund.
+   *
+   * ⚠ GRENZEN, schon vorher da: Text ganz AUSSERHALB der Seite gibt pdf.js gar
+   * nicht heraus; Text, der Zeichen für Zeichen gesetzt ist, zerfällt in Stücke
+   * unter 3 Zeichen und wird nicht verglichen. */
   var GEGEN_SEITEN_MAX = 10, GEGEN_MIN_VERSTECKT = 2;
   function versteckteWoerter(fehlt, kaesten, tinte) {
     return fehlt.filter(function (w) {
       var da = kaesten.filter(function (x) { return x.w === w || (w.length >= 5 && x.w.indexOf(w) >= 0); });
       return da.length > 0 && da.every(function (x) { return !tinte(x); });
     });
+  }
+  var ZIFFERN_GRUPPEN_MAX = 8, ZIFFERN_MAX = 64, GEDREHT_MAX = 3;
+  /* Nur eine unsichtbare Nummer? versteckt = die versteckten Wörter, unsichtbar =
+     der Text ALLER Stücke der Seite ohne Schrift an ihrer Stelle. */
+  function nurZiffern(versteckt, unsichtbar) {
+    var alles = unsichtbar.join(" ");
+    if (!versteckt.length || !versteckt.every(function (w) { return /^[0-9]+$/.test(w); }) || !/^[0-9\s.,:;\/()+#*_|<>\u2013-]*$/.test(alles)) return false;
+    var gruppen = alles.match(/[0-9]+/g) || [];
+    return gruppen.length <= ZIFFERN_GRUPPEN_MAX && gruppen.join("").length <= ZIFFERN_MAX;
+  }
+  /* Versteckte Wörter, die gedreht stehen, noch einmal lesen — auf der Seite, die
+     um genau ihre Drehung zurückgedreht ist. Was dort steht, ist zu sehen. */
+  function gedrehtGegenlesen(c, versteckt, kaesten) {
+    var winkel = {};
+    kaesten.forEach(function (k) { if (Math.abs(k.grad) > 2 && versteckt.indexOf(k.w) >= 0) winkel[k.grad] = (winkel[k.grad] || 0) + 1; });
+    var liste = Object.keys(winkel).sort(function (a, b) { return winkel[b] - winkel[a]; }).slice(0, GEDREHT_MAX), rest = versteckt, kette = Promise.resolve();
+    liste.forEach(function (g) {
+      kette = kette.then(function () { return bildLesen(geradeGedreht(c, +g)); }).then(function (r) {
+        var nicht = vergleiche(rest.join(" "), r.alle).fehlt;
+        rest = rest.filter(function (w) { return nicht.indexOf(w) >= 0 || !kaesten.some(function (k) { return k.w === w && k.grad === +g; }); });
+      });
+    });
+    return kette.then(function () { return rest; });
   }
   function aehnlich(a, b) {
     if (Math.abs(a.length - b.length) > 1) return false;
@@ -827,9 +917,12 @@
     });
     return { woerter: alle.length, fehlt: fehlt };
   }
-  function gegenlesen(doc, seiten, gesamt, leer, melde, hinweise, stand) {
+  function gegenlesen(doc, seiten, gesamt, leer, melde, hinweise, stand, o) {
+    o = o || optionen();
+    var GEGEN_SEITEN_MAX = o.gegenMax;   // ohne opt: die feste Grenze (10)
     var mitText = seiten.filter(function (x) { return x.text; }).map(function (x) { return x.seite; });
     var liste = mitText.filter(function (n) { return n <= GEGEN_SEITEN_MAX; });
+    if (liste.length < mitText.length) stand.nichtGanz = true;
     if (!mitText.length) return Promise.resolve();
     if (!welt.document) {
       stand.bildUngeprueft = true;
@@ -839,29 +932,47 @@
     var t0 = Date.now(), gelesen = 0, abbruch = null, kette = Promise.resolve();
     liste.forEach(function (nr) {
       kette = kette.then(function () {
-        if (abbruch) return;
+        if (abbruch || stand.abgebrochen) return;
+        if (soll(o, stand)) return;
         var text = (seiten.filter(function (x) { return x.seite === nr; })[0] || {}).text || "";
         var leinwand;
         return seiteLeinwand(doc, nr, true).then(function (c) { leinwand = c; return bildLesen(c); }).then(function (r) {
           /* Liest die Erkennung auf dem Bild GAR NICHTS, ist das kein „ungeprüft":
              eine Seite, deren ganzer Text unsichtbar ist, sieht genau so aus. */
           gelesen++;
+          melden(o, nr);
           var v = vergleiche(text, r.alle);
           /* Was die Erkennung nicht las, wird an seiner Stelle im Bild
              nachgesehen: steht dort Schrift, hat sie sich verlesen (kleine
              Schrift auf einem Foto, grau auf dunkel) — das ist kein Befund. */
-          v.versteckt = versteckteWoerter(v.fehlt, leinwand.__kaesten || [], function (k) { return tinteIm(leinwand, k); });
-          if (v.versteckt.length >= GEGEN_MIN_VERSTECKT)
-            melde("PDF-VERSTECKTER-TEXT", "Was man sieht und was im Text steht, weicht ab (Seite " + nr + "): " + v.versteckt.length + " von " + v.woerter +
-              " Wörtern der Textebene sind auf der Seite nicht zu sehen — „" + v.versteckt.slice(0, 12).join(" ") + (v.versteckt.length > 12 ? " …" : "") + "“.");
+          var kaesten = leinwand.__kaesten || [], tinte = function (k) { return tinteIm(leinwand, k); };
+          v.versteckt = versteckteWoerter(v.fehlt, kaesten, tinte);
+          if (v.versteckt.length < GEGEN_MIN_VERSTECKT) return;
+          return gedrehtGegenlesen(leinwand, v.versteckt, kaesten).then(function (rest) {
+            if (rest.length < GEGEN_MIN_VERSTECKT) return;
+            var liste = "„" + rest.slice(0, 12).join(" ") + (rest.length > 12 ? " …" : "") + "“";
+            var unsichtbar = (leinwand.__stuecke || []).filter(function (k) { return !tinte(k); }).map(function (k) { return k.text; });
+            if (nurZiffern(rest, unsichtbar)) {
+              hinweise.push("Seite " + nr + ": " + rest.length + " Ziffernfolgen stehen in der Textebene, sind auf der Seite aber nicht zu sehen — " + liste +
+                ". Nur Ziffern, keine Wörter: das ist kein Befund. Druck- und Vorgangsnummern stehen oft so in einer Datei.");
+              return;
+            }
+            melde("PDF-VERSTECKTER-TEXT", "Was man sieht und was im Text steht, weicht ab (Seite " + nr + "): " + rest.length + " von " + v.woerter +
+              " Wörtern der Textebene sind auf der Seite nicht zu sehen — " + liste + ".");
+          });
         }, function (e) { abbruch = e; });
       });
     });
     return kette.then(function () {
       var s = (Date.now() - t0) / 1000;
       if (gelesen) hinweise.push("Textebene gegen das Seitenbild gelesen: " + gelesen + " Seite(n) in " + s.toFixed(1).replace(".", ",") + " s (" + (s / gelesen).toFixed(1).replace(".", ",") + " s je Seite).");
+      if (stand.abgebrochen && !abbruch && gelesen < liste.length) {
+        stand.bildUngeprueft = true; stand.nichtGanz = true;
+        var offen = liste.slice(gelesen);
+        hinweise.push("Prüfung abgebrochen — Textebene NICHT gegengelesen auf Seite " + offen.slice(0, 8).join(", ") + (offen.length > 8 ? " …" : "") + ". Nicht ganz geprüft, nicht sauber.");
+      }
       if (abbruch) {
-        stand.bildUngeprueft = true;
+        stand.bildUngeprueft = true; stand.nichtGanz = true;
         var rest = liste.slice(gelesen);
         hinweise.push("Textebene NICHT gegengelesen auf Seite " + rest.slice(0, 8).join(", ") + (rest.length > 8 ? " …" : "") + ": die Texterkennung lief nicht (" + ((abbruch && abbruch.message) || "unbekannt") + ") — ungeprüft, nicht sauber.");
       }
@@ -869,10 +980,15 @@
       if (leer.length) hinweise.push("Seiten ohne Textebene (" + leer.slice(0, 8).join(", ") + (leer.length > 8 ? " …" : "") + ") haben nichts zum Gegenlesen; ihr Bild läuft über die Texterkennung (oben).");
     });
   }
-  function pdfTextPruefen(b, melde, hinweise, stand) {
+  function pdfTextPruefen(b, melde, hinweise, stand, o) {
+    o = o || optionen();
     var frist = new Promise(function (_ok, nein) { setTimeout(function () { nein(new Error("Zeit abgelaufen")); }, 60000); });
-    return Promise.race([pdfSeitentext(b), frist]).then(function (r) {
+    return Promise.race([pdfSeitentext(b, o.textMax), frist]).then(function (r) {
       var leer = r.seiten.filter(function (x) { return !x.text; }).map(function (x) { return x.seite; });
+      /* Wie viele Seiten die Texterkennung lesen soll: Scan-Seiten bis zur
+         Grenze, dazu die Seiten mit Textebene, die gegengelesen werden. Das
+         ist das n für fortschritt(seite, n). */
+      o.geplant = Math.min(leer.length, o.ocrMax) + r.seiten.filter(function (x) { return x.text && x.seite <= o.gegenMax; }).length;
       var PM = welt.PrueferMail;
       if (!PM) hinweise.push("Der Seitentext wurde gelesen, aber die Liste der KI-Anweisungen (assets/pruefer-mail.js) ist nicht geladen — auf Anweisungen an eine KI ist er ungeprüft.");
       else r.seiten.forEach(function (x) {
@@ -884,12 +1000,12 @@
         });
       });
       hinweise.push("Seitentext gelesen: " + r.seiten.length + " von " + r.alle + " Seite(n).");
-      if (r.alle > r.seiten.length) hinweise.push("Seiten " + (r.seiten.length + 1) + "–" + r.alle + " wurden NICHT gelesen (höchstens " + SEITEN_TEXT_MAX + ") — dort ungeprüft, nicht sauber.");
+      if (r.alle > r.seiten.length) { stand.nichtGanz = true; hinweise.push("Seiten " + (r.seiten.length + 1) + "–" + r.alle + " wurden NICHT gelesen (höchstens " + o.textMax + ") — dort ungeprüft, nicht sauber."); }
       var mitText = r.seiten.filter(function (x) { return x.text; });
       var fertig = function (x) { try { r.doc.destroy(); } catch (_e) {} return x; };
-      var scan = leer.length ? scanSeitenLesen(r.doc, leer, melde, hinweise, stand).then(null, function () { return []; }) : Promise.resolve([]);
+      var scan = leer.length ? scanSeitenLesen(r.doc, leer, melde, hinweise, stand, o).then(null, function () { return []; }) : Promise.resolve([]);
       return scan.then(function (g) {
-        return gegenlesen(r.doc, r.seiten, r.alle, leer, melde, hinweise, stand).then(null, function () {}).then(function () {
+        return gegenlesen(r.doc, r.seiten, r.alle, leer, melde, hinweise, stand, o).then(null, function () {}).then(function () {
           return fertig(mitText.concat(g).sort(function (a, z) { return a.seite - z.seite; }));
         });
       });
@@ -1145,7 +1261,45 @@
     stand.bildUngeprueft = true;
     if (satz && !stand.satz) stand.satz = satz;
   }
-  function pruefe(name, bytes) {
+  /* ══ SEITENGRENZE, FORTSCHRITT, ABBRUCH (opt, 2026-12-10)
+   * Klaus 10.12.: im Workflow-PDF-Editor läuft die Prüfung bei Dokumenten bis
+   * 60 Seiten von selbst, ab 61 nach der Frage „Großes Dokument – jetzt
+   * prüfen?" über ALLE Seiten. Dafür öffnet pruefe(name, bytes, opt):
+   *   opt.ocrSeitenMax   Zahl > 0 oder Infinity — Scan-Seiten, die die
+   *                      Texterkennung liest (ohne: OCR_SEITEN_MAX 10). Gilt
+   *                      auch für das Gegenlesen (2E) und hebt die Grenze des
+   *                      Seitentexts (SEITEN_TEXT_MAX 100) mit an, sonst sähe
+   *                      „alle" nie eine Seite hinter 100.
+   *   opt.gegenSeitenMax nur das Gegenlesen (2E) anders als ocrSeitenMax.
+   *   opt.fortschritt(i, n, seite)  nach jeder von der Texterkennung gelesenen
+   *                      Seite: i von n geplanten, seite = Seitennummer.
+   *   opt.abbrechen()    true → vor der nächsten Seite anhalten. Das Ergebnis
+   *                      heißt dann abgebrochen, nichtGanzGeprueft, ungeprüft —
+   *                      nie „kein Befund".
+   * OHNE opt ist alles wie vorher: dieselben Grenzen, dieselben Sätze. */
+  function zahlOpt(x) { return typeof x === "number" && x >= 1 ? (x === Infinity ? x : Math.floor(x)) : null; }
+  function optionen(opt) {
+    var mit = !!(opt && typeof opt === "object"), ocr = mit ? zahlOpt(opt.ocrSeitenMax) : null, gegen = mit ? zahlOpt(opt.gegenSeitenMax) : null;
+    var o = { mitOpt: mit, ocrMax: ocr || OCR_SEITEN_MAX, gegenMax: gegen || ocr || GEGEN_SEITEN_MAX,
+      fortschritt: mit && typeof opt.fortschritt === "function" ? opt.fortschritt : null,
+      abbrechen: mit && typeof opt.abbrechen === "function" ? opt.abbrechen : null, fertig: 0, geplant: 0 };
+    o.textMax = Math.max(SEITEN_TEXT_MAX, o.ocrMax, o.gegenMax);
+    return o;
+  }
+  /* Vor jeder Seite: will der Aufrufer anhalten? Ein Fehler in abbrechen()
+     zählt als Anhalten — lieber ehrlich unvollständig als still weiter. */
+  function soll(o, stand) {
+    if (!o.abbrechen) return false;
+    var halt; try { halt = !!o.abbrechen(); } catch (_e) { halt = true; }
+    if (halt) stand.abgebrochen = true;
+    return halt;
+  }
+  function melden(o, nr) {
+    o.fertig++;
+    if (o.fortschritt) try { o.fortschritt(o.fertig, Math.max(o.geplant, o.fertig), nr); } catch (_e) {}
+  }
+  function pruefe(name, bytes, opt) {
+    var o = optionen(opt);
     var b = alsBytes(bytes), art = artVon(b), befunde = [], hinweise = [], text = null, seiten = null, stand = { bildUngeprueft: false };
     function melde(k, satz, box, daten) { var x = { kennung: k, satz: satz }; if (box) x.box = box; if (daten) x.daten = daten; befunde.push(x); }
     name = String(name || "");
@@ -1181,7 +1335,7 @@
         r.stellen.forEach(function (x) { melde(x.kennung, x.satz + " (" + x.stelle + ")", null, x.daten); });
         hinweise.push.apply(hinweise, r.hinweise);
       });
-      weiter = weiter.then(function () { return pdfTextPruefen(b, melde, hinweise, stand); }).then(function (s) {
+      weiter = weiter.then(function () { return pdfTextPruefen(b, melde, hinweise, stand, o); }).then(function (s) {
         if (s && s.length) { seiten = s; text = s.map(function (x) { return x.text; }).join("\n"); }
       });
     }
@@ -1197,9 +1351,13 @@
       return bildTextPruefen(b, art, melde, hinweise, stand).then(function (t) { if (t) { text = t; textQuelle = "bild"; } });
     });
     return weiter.then(function () {
+      /* Mit opt: eine Lücke heißt oben „nicht ganz geprüft", ein Abbruch erst recht. */
+      if (stand.abgebrochen) { stand.nichtGanz = true; stand.bildUngeprueft = true; stand.satz = "Prüfung abgebrochen — nicht ganz geprüft"; }
+      else if (o.mitOpt && stand.nichtGanz) ungeprueft(stand, "PDF nicht ganz geprüft");
       return { art: art, artName: ART_NAME[art] || art, befunde: befunde, text: text, textQuelle: textQuelle, seiten: seiten, hinweise: hinweise,
         bildUngeprueft: stand.bildUngeprueft, textUngeprueft: !!stand.textUngeprueft, ungeprueftSatz: stand.satz || "",
-        sicher: /^(png|jpeg|webp|gif|svg)$/.test(art) };
+        sicher: /^(png|jpeg|webp|gif|svg)$/.test(art),
+        abgebrochen: !!stand.abgebrochen, nichtGanzGeprueft: !!stand.nichtGanz };
     });
   }
 
@@ -1270,7 +1428,10 @@
     OCR_SICHER: OCR_SICHER, OCR_SEITEN_MAX: OCR_SEITEN_MAX,
     kontrastStrecken: kontrastStrecken, neueZeilen: neueZeilen,
     wasTun: wasTun, markieren: markieren, marken: marken, verdachtPruefen: verdachtPruefen, bildpunkteLesen: bildpunkteLesen, VERDACHT_MIN_LAUF: VERDACHT_MIN_LAUF, VERDACHT_MAX_PIXEL: VERDACHT_MAX_PIXEL,
-    vergleiche: vergleiche, GEGEN_SEITEN_MAX: GEGEN_SEITEN_MAX, GEGEN_MIN_VERSTECKT: GEGEN_MIN_VERSTECKT, versteckteWoerter: versteckteWoerter, wortKaesten: wortKaesten,
+    vergleiche: vergleiche, GEGEN_SEITEN_MAX: GEGEN_SEITEN_MAX, GEGEN_MIN_VERSTECKT: GEGEN_MIN_VERSTECKT, versteckteWoerter: versteckteWoerter, wortKaesten: wortKaesten, nurZiffern: nurZiffern,
+    /* Stand der Prüfregeln: erhöhen, wenn dieselbe Datei ein anderes Ergebnis bekommen kann. Apps, die Ergebnisse
+       aufheben, erkennen daran ein altes. 2 = gedrehter Text und reine Ziffern (2026-12-22). */
+    REGELSTAND: 2,
     /* nur für die Proben: die Frist kürzen, um das Hängen zu messen */
     ocrFrist: function (ms) { if (ms > 0) OCR_FRIST = ms; return OCR_FRIST; } };
   welt.PrueferAnhang = API;
