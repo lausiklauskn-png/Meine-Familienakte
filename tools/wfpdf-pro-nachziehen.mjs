@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// tools/wfpdf-pro-nachziehen.mjs — gemeinsame Bausteine aus Workflow PDF Pro (native/) für den eingebetteten Klon von Workflow PDF
+// (2.28.136, HS5/Klaus 22.12.2026; Übernahmeliste dort docs/UEBERNAHME-ANDERE-APPS.md). Ziel public/apps/wfpdf-pro/, geladen von der Brücke
+// (public/apps/fa-wfpdf-bruecke.js, Abschnitt 5) — der Klon selbst bleibt byte-1:1. NIE von Hand ändern, nur in Workflow PDF Pro.
+//   node tools/wfpdf-pro-nachziehen.mjs --quelle ../workflow-pdf-pro   # sauberer Klon auf dem gewünschten Stand
+//   node tools/wfpdf-pro-nachziehen.mjs --pruefen                      # Pins vergleichen (läuft in check:herkunft)
+// `dateien` sind byte-gleich. `ausschnitte` sind wortgleiche Stücke zwischen zwei Marken einer Quelldatei: native-ocr.js trägt den Knopf „OCR“ mit
+// eigener Textschicht, den die Akte (noch) nicht übernimmt; gebraucht werden nur die Schreib-Helfer und die Tipp-Brücke. Fehlt eine Marke, bricht es ab.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), ZIEL = "public/apps/wfpdf-pro", ziel = path.join(root, ZIEL), PIN = path.join(ziel, "HERKUNFT.json");
+export const DATEIEN = [];
+export const AUSSCHNITTE = {
+  "schreiben.js": { aus: "native-ocr.js", von: "  /* Datei ersetzen und den Seitentext in derselben Folge neu setzen", bis: "  /* ---------- Fassung vor der Textschicht" },
+};
+const sha = (b) => createHash("sha256").update(b).digest("hex");
+const alle = (dir, vor = "") => readdirSync(dir).flatMap((n) => statSync(path.join(dir, n)).isDirectory() ? alle(path.join(dir, n), `${vor}${n}/`) : [`${vor}${n}`]);
+
+export function ausschneiden(text, { aus, von, bis }) {
+  const a = text.indexOf(von), b = text.indexOf(bis);
+  if (a < 0 || b <= a || text.indexOf(von, a + 1) >= 0 || text.indexOf(bis, b + 1) >= 0) throw new Error(`${aus}: Marke des Ausschnitts nicht eindeutig gefunden`);
+  return `/* Ausschnitt aus Workflow PDF Pro native/${aus}, wortgleich (tools/wfpdf-pro-nachziehen.mjs) — nie von Hand ändern. */\n(function () {\n  'use strict';\n${text.slice(a, b)}})();\n`;
+}
+
+function pruefen() {
+  const pin = JSON.parse(readFileSync(PIN, "utf8")); let ab = 0;
+  for (const [datei, soll] of Object.entries(pin.dateien)) {
+    const voll = path.join(ziel, datei), ist = existsSync(voll) ? sha(readFileSync(voll)) : "fehlt";
+    if (ist !== soll) { ab++; console.log(`🔴 ${ZIEL}/${datei} weicht ab: ${ist} statt ${soll}`); }
+  }
+  for (const datei of alle(ziel)) if (datei !== "HERKUNFT.json" && !(datei in pin.dateien)) { ab++; console.log(`🔴 ${ZIEL}/${datei} steht nicht in den Pins`); }
+  for (const datei of [...DATEIEN, ...Object.keys(AUSSCHNITTE)]) if (!(datei in pin.dateien)) { ab++; console.log(`🔴 ${ZIEL}/${datei} fehlt in den Pins`); }
+  if (!ab) console.log(`🟢 ${ZIEL}/ (${Object.keys(pin.dateien).length} Dateien) wie ${pin.quelle}/${pin.pfad} @ ${pin.commit.slice(0, 7)}`);
+  return ab ? 1 : 0;
+}
+
+function nachziehen(klon) {
+  const git = (...a) => execFileSync("git", a, { cwd: klon, encoding: "utf8" }).trim();
+  if (git("status", "--porcelain", "--untracked-files=no")) throw new Error("Workflow PDF Pro hat nicht eingecheckte Änderungen");
+  const commit = git("rev-parse", "HEAD"), lesen = (d) => readFileSync(path.join(klon, "native", d)), neu = new Map(), ausschnitte = {};
+  for (const d of DATEIEN) neu.set(d, lesen(d));
+  for (const [d, a] of Object.entries(AUSSCHNITTE)) { const roh = lesen(a.aus); neu.set(d, Buffer.from(ausschneiden(roh.toString("utf8"), a))); ausschnitte[d] = { aus: a.aus, quelle: sha(roh) }; }
+  if (existsSync(ziel)) rmSync(ziel, { recursive: true });
+  for (const [d, b] of neu) { mkdirSync(path.dirname(path.join(ziel, d)), { recursive: true }); writeFileSync(path.join(ziel, d), b); }
+  writeFileSync(PIN, JSON.stringify({ hinweis: "Bausteine aus Workflow PDF Pro; nur mit tools/wfpdf-pro-nachziehen.mjs, nie von Hand ändern.", quelle: "lausiklauskn-png/Workflow-PDF-Pro", pfad: "native/", commit,
+    dateien: Object.fromEntries([...neu].map(([d, b]) => [d, sha(b)])), ausschnitte }, null, 2) + "\n");
+  console.log(`Workflow PDF Pro ${commit.slice(0, 7)}: ${neu.size} Dateien → ${ZIEL}/`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes("--pruefen")) process.exit(pruefen());
+  const i = process.argv.indexOf("--quelle"); nachziehen(path.resolve(i > 0 ? process.argv[i + 1] : path.join(root, "../workflow-pdf-pro")));
+}
