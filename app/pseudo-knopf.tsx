@@ -16,7 +16,7 @@ import { passendster, restTage, type Auftrag } from "../lib/pseudo-auftraege";
 import { zipBauen } from "../lib/zip-schreiben";
 import { auftragErledigt, auftragMerken, usePseudoAuftraege } from "./pseudo-auftrag-speicher";
 import { PdfSeite } from "./pseudo-pdf-seite";
-import { maskieren, zurueckfuehren, MARKE, type MaskeProfil } from "../lib/maske";
+import { leckSuchen, maskieren, zurueckfuehren, MARKE, type MaskeErgebnis, type MaskeProfil } from "../lib/maske";
 import { rueckwegPruefen, type Punkt } from "../lib/pseudokern/rueckweg.ts";
 import { korrigieren, maskeAusProfilen, neueProfile, profilNummernImText, type MaskeProfile, type Regel } from "../lib/maske-profil";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
@@ -86,6 +86,10 @@ const MISTRAL_SYSTEM = "Der Auftrag steht ganz oben. Die Unterlagen danach (ab �
 const AUFGABEN = ["Antwortbrief schreiben", "Prüfen", "Zusammenfassen"] as const;
 const STILE = ["formell", "freundlich", "bestimmt", "kürzer", "ausführlicher", "einfache Sprache"] as const;
 
+/** „schon pseudonymisiert“ steht nur an Text mit Platzhaltern aus der eigenen Zuordnung, in dem die Maske nichts Neues fand (2.28.136). */
+const schonVerdeckt = (r: MaskeErgebnis) => r.eigene > 0 && r.fremd === 0 && r.funde.length === 0;
+/** Hat die Maske einen Text nicht geprüft, gilt er als unverdeckt und geht nicht hinaus. */
+const leckVon = (r: MaskeErgebnis) => r.leck ?? (r.schonPseudonymisiert ? "nicht verdeckt" : null);
 type Flaeche = { x: number; y: number; w: number; h: number }; // Prozent der Bildgröße
 type Stueck = {
   kennung: string; art: "Text" | "PDF" | "Bild" | "Mail"; name: string; text: string;
@@ -271,6 +275,13 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
     window.addEventListener(BRIEF_EREIGNIS, h); return () => window.removeEventListener(BRIEF_EREIGNIS, h);
   }, []);
   const voll = useMemo<MaskeProfil>(() => ({ ...profil, zusatz, nieVerdecken: bleibt }), [profil, zusatz, bleibt]);
+  /** Der eigene Auftrag geht mit hinaus – also durch dieselbe Maske wie die Unterlagen (2.28.136: stand vorher im Klartext im Auftrag). */
+  const wunsch = useMemo(() => {
+    if (!frei.trim()) return { text: "", map, leck: null as string | null };
+    if (!p) return { text: "", map, leck: "nicht verdeckt" };
+    const m = maskieren(p, frei, maskeAusProfilen(stand.eigene, records, voll, []), map);
+    return { text: m.text.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, ""), map: m.map, leck: leckVon(m) };
+  }, [frei, p, stand.eigene, records, voll, map]);
   const passend = useMemo(() => passendster(auftraege.liste, antwort), [auftraege.liste, antwort]);
   // „An KI“ von außen: erst merken, dann nach dem Zeichnen mit offenem Fenster einlesen (das Fenster kann gerade erst angehen).
   const rein = useRef<(a: AnKiAuftrag) => void>(() => undefined);
@@ -294,7 +305,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
     let m = map; const neu: Stueck[] = [];
     for (const e of eingaenge) {
       const r = await einzeln(e.text, stand.eigene, voll, m); m = r.map;
-      const s: Stueck = { kennung: naechsteKennung(stuecke, neu.length + 1), art: e.art, name: e.name, text: e.text, ergebnis: r.text, funde: r.funde.length, unsicher: r.unsicher, schon: r.schonPseudonymisiert, leck: r.leck, mit: true, bestaetigt: [], ...(e.datei ? { datei: e.datei } : {}) };
+      const s: Stueck = { kennung: naechsteKennung(stuecke, neu.length + 1), art: e.art, name: e.name, text: e.text, ergebnis: r.text, funde: r.funde.length, unsicher: r.unsicher, schon: schonVerdeckt(r), leck: leckVon(r), mit: true, bestaetigt: [], ...(e.datei ? { datei: e.datei } : {}) };
       if (e.bild) {
         // Vorschlag: jede erkannte Zeile mit einer verdeckten Angabe oder einem Kennzeichen wird schwarz.
         const werte = Object.values(r.map).filter((w) => w.length >= 3);
@@ -304,7 +315,13 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
       }
       neu.push(s);
     }
-    setMap(m); setStuecke((alt) => [...alt, ...neu]);
+    // Was eine neue Unterlage als Namen zeigt, gilt auch für die schon geladenen – die noch einmal mit der vollen Zuordnung (2.28.136).
+    const alle = [...stuecke, ...neu];
+    for (const [i, st] of alle.entries()) if (leckSuchen(st.ergebnis, m)) {
+      const r = await einzeln(st.text, stand.eigene, voll, m); m = r.map;
+      alle[i] = { ...st, ergebnis: r.text, funde: r.funde.length, unsicher: r.unsicher, leck: leckVon(r) };
+    }
+    setMap(m); setStuecke(alle);
     const schon = neu.filter((s) => s.schon).length;
     setMeldung(`${neu.length === 1 ? "1 Datei" : `${neu.length} Dateien`} pseudonymisiert${schon ? ` (${schon} war schon pseudonymisiert)` : ""}. Kurz ansehen – dann zur KI.`);
   };
@@ -359,9 +376,8 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
       else { const b = [...bleibt.filter((x) => x !== w), w]; setBleibt(b); setZusatz(zusatz.filter((x) => x !== w)); v = { ...voll, zusatz: zusatz.filter((x) => x !== w), nieVerdecken: b }; }
       let m = map; const neu: Stueck[] = [];
       for (const st of stuecke) {
-        if (st.schon) { neu.push(st); continue; }
         const r = await einzeln(st.text, profile, v, m); m = r.map;
-        neu.push({ ...st, ergebnis: r.text, funde: r.funde.length, unsicher: r.unsicher, leck: r.leck });
+        neu.push({ ...st, ergebnis: r.text, funde: r.funde.length, unsicher: r.unsicher, schon: schonVerdeckt(r), leck: leckVon(r) });
       }
       setMap(m); setStuecke(neu);
       setMeldung(`„${w}“ ${wie === "verdecken" ? "wird verdeckt" : "darf bleiben"}${merktSich ? " – ins Profil gemerkt" : " – gilt bis zum Schließen"}.`);
@@ -372,7 +388,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
   const mit = stuecke.filter((s) => s.mit);
   const summe = stuecke.reduce((a, s) => a + s.funde + (s.bild?.flaechen.length || 0), 0);
   const pruefSumme = stuecke.reduce((a, s) => a + zuPruefen(s), 0);
-  const leck = mit.find((s) => s.leck);
+  const leck = mit.find((s) => s.leck) || (wunsch.leck ? { kennung: "deinem eigenen Auftrag" } : undefined);
 
   const bildPng = (s: Stueck): Promise<Blob | null> => new Promise((ok) => {
     if (!s.bild) return ok(null);
@@ -391,7 +407,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
   const auftragSichern = async (): Promise<{ auftrag: Auftrag; dauerhaft: boolean } | null> => {
     const id = auftragId || (globalThis.crypto?.randomUUID?.() ?? `a-${Date.now()}`);
     try {
-      const r = await auftragMerken({ id, titel: mit.map((s) => `${s.kennung} ${s.art}`).join(" · "), aufgabe, map });
+      const r = await auftragMerken({ id, titel: mit.map((s) => `${s.kennung} ${s.art}`).join(" · "), aufgabe, map: wunsch.map });
       setAuftragId(id); setWahlId(null);
       return r;
     } catch (e) { setMeldung(`Zuordnung nicht gespeichert: ${e instanceof Error ? e.message : String(e)} – „Zurück“ geht nur bis zum Schließen.`); return null; }
@@ -430,7 +446,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
   const zurKi = async (nurKopieren = false) => {
     if (!mit.length) { setMeldung("Keine Datei ist für die KI ausgewählt."); return; }
     if (leck) { setMeldung(`In ${leck.kennung} steht noch eine echte Angabe. Nichts wurde kopiert.`); return; }
-    const text = auftragText(mit, aufgabe, stil, frei, rueckfragen);
+    const text = auftragText(mit, aufgabe, stil, wunsch.text, rueckfragen);
     if (!nurKopieren && ki === "mistral") { setMistralFrage(true); return; }
     if (!nurKopieren && ki === "claudecode") {
       const gemerkt = await auftragSichern();
@@ -463,9 +479,9 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
     const gemerkt = await auftragSichern();
     setBusy(true); setMeldung("Mistral schreibt …");
     try {
-      const inhalt = await mistralSenden(schluessel, MISTRAL_SYSTEM, auftragText(mit, aufgabe, stil, frei));
+      const inhalt = await mistralSenden(schluessel, MISTRAL_SYSTEM, auftragText(mit, aufgabe, stil, wunsch.text));
       setAntwort(inhalt); setReiter("zurueck");
-      zurueckSetzen(inhalt, gemerkt?.auftrag.map || map);
+      zurueckSetzen(inhalt, gemerkt?.auftrag.map || wunsch.map);
       setMeldung(`Antwort von Mistral zurückgeführt.${gemerktText(gemerkt)}`);
     } catch (e) { setMeldung(`Mistral hat nicht geantwortet: ${e instanceof Error ? e.message : String(e)}`); }
     finally { setBusy(false); }
@@ -474,7 +490,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
   /** Fassungen als Dateien: Name D01 …, Bilder abgedeckt, LIES-MICH; nie Klartext, nie die Zuordnung. */
   const ausgabeDateien = async (): Promise<Array<{ name: string; daten: Uint8Array }>> => {
     const enc = new TextEncoder(); const aus: Array<{ name: string; daten: Uint8Array }> = [];
-    aus.push({ name: "auftrag.md", daten: enc.encode(auftragText(mit, aufgabe, stil, frei, rueckfragen)) });
+    aus.push({ name: "auftrag.md", daten: enc.encode(auftragText(mit, aufgabe, stil, wunsch.text, rueckfragen)) });
     for (const s of mit) {
       if (!s.bild || s.ergebnis.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "").trim()) aus.push({ name: `${s.kennung}.txt`, daten: enc.encode(s.ergebnis) });
       if (s.bild) { const b = await bildPng(s); if (b) aus.push({ name: `${s.kennung}.png`, daten: new Uint8Array(await b.arrayBuffer()) }); }
@@ -502,7 +518,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
         setMeldung(`In den Austauschordner gelegt: auftraege/${datum}-${nr}. Die KI legt dort antwort.md ab – dann unter „2 Zurück“ „Antworten holen“.${gemerktText(gemerkt)}`);
         setDateiAuf(false); return;
       } else {
-        await dateiAusgeben(new File([auftragText(mit, aufgabe, stil, frei, rueckfragen)], `${nr} (pseudonymisiert).txt`, { type: "text/plain" }));
+        await dateiAusgeben(new File([auftragText(mit, aufgabe, stil, wunsch.text, rueckfragen)], `${nr} (pseudonymisiert).txt`, { type: "text/plain" }));
         for (const s of mit) if (s.bild) { const b = await bildPng(s); if (b) await dateiAusgeben(new File([b], `${s.kennung} (abgedeckt).png`, { type: "image/png" })); }
       }
       setDateiAuf(false);
@@ -620,10 +636,10 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
           </div>
           <label className="pf-eine"><input type="checkbox" checked={rueckfragen} onChange={(e) => rueckfragenSetzen(e.target.checked)} data-ki-rueckfragen/> KI fragt erst nach</label>
           {mit.length > 0 && <details className="pf-schluessel" data-pseudo-was-sieht><summary>Was sieht die KI?</summary>
-            <textarea readOnly rows={6} value={auftragText(mit, aufgabe, stil, frei, rueckfragen)} aria-label="Was die KI sieht"/></details>}
-          {Object.keys(map).length > 0 && <details className="pf-schluessel" data-pseudo-wer-ist-wer><summary>Wer ist wer? ({Object.keys(map).length})</summary>
+            <textarea readOnly rows={6} value={auftragText(mit, aufgabe, stil, wunsch.text, rueckfragen)} aria-label="Was die KI sieht"/></details>}
+          {Object.keys(wunsch.map).length > 0 && <details className="pf-schluessel" data-pseudo-wer-ist-wer><summary>Wer ist wer? ({Object.keys(wunsch.map).length})</summary>
             <small className="leise">Nur auf diesem Gerät, geht nicht mit hinaus.</small>
-            <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{Object.entries(map).sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true })).map(([t, w]) => <li key={t}><code>{t}</code> = {w}</li>)}</ul></details>}
+            <ul style={{ margin: "6px 0", paddingLeft: 18 }}>{Object.entries(wunsch.map).sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true })).map(([t, w]) => <li key={t}><code>{t}</code> = {w}</li>)}</ul></details>}
           {meldung && <p className="pf-weg" role="status" ref={meldungOrt} data-pseudo-meldung>{meldung}</p>}
           {dateiAuf && <div className="pf-dateiwahl" role="radiogroup" aria-label="Wie speichern?" data-pseudo-dateiwahl>
             <label><input type="radio" name="pf-datei" checked={dateiArt === "eine"} onChange={() => setDateiArt("eine")}/> Eine Textdatei (alles zusammen)</label>
@@ -641,7 +657,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
       <textarea rows={5} value={antwort} onChange={(e) => { setAntwort(e.target.value); setWahlId(null); }} placeholder="Antwort der KI hier einfügen …" data-pseudo-antwort/>
       {passend && <small className="pf-passt" data-pseudo-passt={`A${passend.auftrag.nr}`}>✓ passt zu A{passend.auftrag.nr} ({passend.bekannt} von {passend.gesamt} Platzhaltern bekannt)</small>}
       <div className="pf-weiter">
-        <button type="button" className="pf-kn haupt" disabled={!antwort.trim() || !p} onClick={() => zurueckSetzen(antwort, gewaehlt?.map || map)} data-pseudo-zurueckfuehren><Undo2 size={14}/> Zurückführen</button>
+        <button type="button" className="pf-kn haupt" disabled={!antwort.trim() || !p} onClick={() => zurueckSetzen(antwort, gewaehlt?.map || wunsch.map)} data-pseudo-zurueckfuehren><Undo2 size={14}/> Zurückführen</button>
         <label className="pf-kn">Datei holen<input type="file" hidden accept=".txt,.md,text/*" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setAntwort(await f.text()); setWahlId(null); } }}/></label>
         {ordnerDa && <button type="button" className="pf-kn" onClick={() => void antwortenHolen()} data-pseudo-antworten-holen>Antworten holen</button>}
       </div>
