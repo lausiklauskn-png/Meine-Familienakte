@@ -847,14 +847,27 @@ async function readExistingRegisterText(handle: FileSystemDirectoryHandle): Prom
   return readExistingRegisterTextFromDirectory(directory);
 }
 
+/** 2.28.136 (CI-Fund, nachgestellt): während „Familienakte_Register.json“ ersetzt wird, fehlt die Datei für Millisekunden (NotFoundError) oder lässt sich nicht
+ *  lesen (NotReadableError). Das galt als „noch keine Akte“ – die Liste war für diesen Augenblick leer. Fehlt die Datei, obwohl daneben eine temporäre
+ *  Registerdatei oder Registersicherungen liegen, wird darum kurz gewartet und neu gelesen (zusammen höchstens gut eine Sekunde); ein neuer, leerer Ordner
+ *  bleibt sofort leer. Gegenprobe-Schalter `__registerFehltAlt`. */
 async function readExistingRegisterTextFromDirectory(directory: FileSystemDirectoryHandle): Promise<string | null> {
-  try {
-    const file = await directory.getFileHandle("Familienakte_Register.json");
-    return await (await file.getFile()).text();
-  } catch (error) {
-    if (isNotFoundError(error)) return null;
-    throw error;
+  for (let versuch = 0; ; versuch++) {
+    try {
+      const file = await directory.getFileHandle("Familienakte_Register.json");
+      return await (await file.getFile()).text();
+    } catch (error) {
+      const fehlt = isNotFoundError(error), letzter = versuch >= 7 || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt;
+      if (letzter || (!fehlt && fileSystemErrorName(error) !== "NotReadableError") || (fehlt && !await registerGabEsSchon(directory))) { if (fehlt) return null; throw error; }
+      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** versuch));
+    }
   }
+}
+async function registerGabEsSchon(directory: FileSystemDirectoryHandle): Promise<boolean> {
+  const iterable = directory as FileSystemDirectoryHandle & { values?: () => AsyncIterableIterator<FileSystemFileHandle | FileSystemDirectoryHandle> };
+  try { if (iterable.values) for await (const e of iterable.values()) if (e.name === "Sicherungen" || e.name === "Familienakte_Register.json" || /^(?:Familienakte_Register_TEMP_|FA_TEMP_).*\.json$/.test(e.name)) return true; }
+  catch { return true; } // der Ordner ändert sich gerade
+  return false;
 }
 
 async function readIndex(handle: FileSystemDirectoryHandle): Promise<VaultIndex> {
