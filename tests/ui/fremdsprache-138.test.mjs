@@ -22,8 +22,8 @@ const dialog = (page) => page.locator(".page-dialog");
 const pruefen = async (page) => {
   await dialog(page).waitFor({ timeout: GEGEN ? 4000 : 20000 });
   const oben = await page.evaluate(() => [...document.querySelectorAll(".page-dialog button, .page-dialog h2")].every((e) => { const r = e.getBoundingClientRect(), o = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!o && (e.contains(o) || o.contains(e)); }));
-  const t = await dialog(page).innerText();
-  soll(oben, "Dialog verdeckt"); soll(/anderen Sprache/.test(t) && !/Testfield|Meadow|533401372/.test(t), t);
+  const t = await dialog(page).evaluate((d) => { const k = d.cloneNode(true); k.querySelector("[data-dialog-text]")?.remove(); return k.textContent; });
+  soll(await page.evaluate(() => document.activeElement?.hasAttribute("data-dialog-abbrechen")), "Enter allein gäbe frei"); soll(oben, "Dialog verdeckt"); soll(/anderen Sprache/.test(t) && !/Testfield|Meadow|533401372/.test(t), t);
 };
 const nein = (page) => dialog(page).locator("[data-dialog-abbrechen]").click();
 const ja = (page) => dialog(page).locator("button[type=submit]").click();
@@ -51,7 +51,9 @@ const stern = () => step("✦ Mit KI arbeiten (360×740): englischer Wunsch – 
   await page.locator(".ki-fab").click(); const f = page.locator("[data-ki-weg]"); await f.waitFor();
   const k = f.locator('[data-ki-weg-knopf]:not([data-ki-weg-knopf=claude])').first(); if (await k.count() && await k.getAttribute("aria-checked") !== "true") await k.click();
   await f.locator("[data-ki-zweck=brief]").click(); await f.locator("[data-ki-wunsch]").fill(`Bitte antworten auf:\n${ENGLISCH}`);
-  await f.locator("[data-ki-kopieren]").click(); await pruefen(page); await page.screenshot({ path: `${bilder}stern-360.png` }); await nein(page);
+  await f.locator("[data-ki-kopieren]").click(); await pruefen(page); await page.screenshot({ path: `${bilder}stern-360.png` });
+  await dialog(page).locator("[data-dialog-text] summary").click(); const zeigt = await dialog(page).locator("[data-dialog-text] pre").innerText(); await page.waitForTimeout(150); await page.screenshot({ path: `${bilder}stern-text-360.png` });
+  soll(/please pay/.test(zeigt), "Text nicht zu sehen"); await nein(page);
   await page.waitForTimeout(400); const a = await zwischen(page);
   await f.locator("[data-ki-kopieren]").click(); await pruefen(page); await ja(page);
   await page.waitForTimeout(800); const b = await zwischen(page); await ctx.close();

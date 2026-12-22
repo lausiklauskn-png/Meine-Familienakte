@@ -5,6 +5,6 @@ import { askConfirm } from "./page-dialogs";
 /** true = darf hinaus (deutsch, schon erlaubt oder jetzt bestätigt); false = bleibt hier. */
 export async function fremdFrage(text: string | null | undefined): Promise<boolean> {
   const t = String(text || ""); if (!fremdOffen(t)) return true;
-  if (!await askConfirm(FREMD_FRAGE)) return false;
+  if (!await askConfirm(FREMD_FRAGE, t)) return false;
   fremdErlauben(t); return true;
 }
