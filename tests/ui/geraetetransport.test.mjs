@@ -22,6 +22,8 @@ async function start(i){
  });
  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(app.base))external.push(r.url());});
  await page.goto(app.base);await ready(page);await footer(page,'Einstellungen');
+ // 2.28.136: Einstellungen sind eine Liste – den Abschnitt „Pro-Apps“ öffnen (bleibt danach gemerkt offen)
+ const zeile=page.locator('[data-einst=proapps]:not([open]) > summary');if(await zeile.count())await zeile.click();
  // 2.28.61: ohne gespeicherte Übergaben ist die alte Karte weg (Gegenprobe); die Probe schaltet sie für den Rest ein.
  await page.locator('[data-einstellungen-pro-apps]').first().waitFor();await page.waitForTimeout(500); // 02.12.2026: Meine Geräte nur noch, wenn eingerichtet
  if(!await page.evaluate(()=>localStorage.getItem('familienakte-alte-einzeluebergabe'))){

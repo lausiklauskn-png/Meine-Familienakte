@@ -63,6 +63,7 @@ const QUELLE_GROSSE_KI = "große KI"; // = QUELLE_GROSSE_KI in lib/ki-sortieren-
 /** Sichtbar heißt die Herkunft „von KI“ (Klaus 29.11.2026), gespeichert bleibt QUELLE_GROSSE_KI. */
 const quelleSichtbar = (q: string) => (q === QUELLE_GROSSE_KI ? "von KI" : q);
 import { askChoice, askConfirm } from "./page-dialogs";
+import { EinstAbschnitt, useBedeutungZustand, useMaskeZustand, useProAppsZustand, useSpracheZustand, useTexterkennungZustand } from "./einstellungen-liste";
 import { entwuerfeAufraeumen, entwurfLesen, entwurfLoeschen } from "./wfpdf-entwurf";
 import type { WfpdfRaum } from "./workflow-pdf-seite";
 import { festerBackupOrdner, SPEICHER_HINWEIS, sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, zielAnzeige, type Sicherungsziel } from "./sicherungsziel";
@@ -116,7 +117,7 @@ import {
   Users, X, HardDrive, FolderInput, ChevronLeft, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
   Copy, ExternalLink, MousePointerClick, ListTree, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, 
   PenLine, CalendarDays, BellPlus, Check, Pencil, Share2, Trash2, Settings, EyeOff, Circle,
-} from "lucide-react";
+  ScanText, Layers, Info } from "lucide-react";
 import { eigeneWahl, eigeneWahlMerken, mitEigenen, EIGENE_WAHL_EREIGNIS } from "./eigene-wahl";
 import { DictationButton, InfoPopover, InfoZeile, SuchFeld, VoiceInput, VoiceTextarea } from "./ui-controls";
 import { FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -5422,28 +5423,34 @@ function DruckerKarte() {
 /** Sicherung einfach (Klaus 04.12.2026): was nicht zum Sichern gehört, steht hier – Bedeutungssuche, Spracherkennung, KI-Modelle/Ablage,
  *  Profile für die Maske und unter „Pro-Apps“ Zusammenarbeit, Pro-Eingang, Gemerkter Ausgang, Zielbestätigung, Gerätetransport. */
 function Einstellungen({ aktenHandle, onMeaningOpen, onEingang, maskeProfileKarte = null, onGo }: { aktenHandle: FileSystemDirectoryHandle | null; onMeaningOpen: (section: SectionId, targetId?: string) => void; onEingang?: () => void; maskeProfileKarte?: ReactNode; onGo: GehMitZiel }) {
-  return <><PageTitle icon={<Settings/>} title="Einstellungen" text="Spracherkennung, Texterkennung, Bedeutungssuche, Drucker, Maske und die Zusammenarbeit mit den Pro-Apps."/>
-    <SpracherkennungKarte/>
-    <TexterkennungKarte/>
-    <PrivateMeaningPanel handle={aktenHandle} onOpen={onMeaningOpen}/>
-    <DruckerKarte/>
-    {maskeProfileKarte}
-    <h2 className="einstellungen-gruppe" data-einstellungen-pro-apps>Pro-Apps</h2>
-    <ProTresorAnschluss aktenHandle={aktenHandle} teil="proapps"/>
-    <ProGeraetetransportPanel handle={aktenHandle} onEingang={onEingang}/>
-    <WegeKarte/>
-    {/* Plan HS 07.12.2026 (S1, Klaus): der Fuß entfällt – Fassung, Rechtstexte und Netz (Mycel) stehen hier. */}
-    <h2 className="einstellungen-gruppe" data-einstellungen-ueber>Über die App</h2>
-    <section className="card ueber-die-app" data-ueber-die-app>
-      <p><strong>FAMILIENAKTE {APP_VARIANTE}</strong> · Fassung <b data-ueber-fassung>{APP_FASSUNG}</b></p>
-      <div className="button-row">
-        <button type="button" className="button secondary" onClick={() => onGo("help", undefined, { ziel: () => zurStelle(NEU_IN_DER_APP_ZIEL, { sofort: true }) })} data-ueber-neu>Neu in der App</button>
-        <a className="button secondary" href="./datenschutz.html" data-ueber-datenschutz>Impressum &amp; Datenschutz</a>
-        <button type="button" className="button secondary" onClick={() => onGo("netz")} data-einstellungen-netz>Netz (Mycel)</button>
-        {/* Stapel-Labor (Bausitzung N, 09.12.2026): Prüfwerkzeug, löschbar – docs/STAPEL-LABOR-ENTFERNEN.md */}
-        <a className="button secondary" href="./apps/stapel-labor/index.html" data-stapel-labor-link>Stapel-Labor (Test)</a>
-      </div>
-    </section>
+  // 2.28.136 Stufe 3: eine Liste statt neun Karten untereinander – Zustand steht in der Zeile, ein Tipp klappt auf (app/einstellungen-liste.tsx)
+  const sprache = useSpracheZustand(), texterk = useTexterkennungZustand(), bedeutung = useBedeutungZustand(aktenHandle), maske = useMaskeZustand(APP_VARIANTE === "Basic"), proApps = useProAppsZustand();
+  return <><PageTitle icon={<Settings/>} title="Einstellungen" text="Spracherkennung, Texterkennung, Bedeutungssuche, Drucker, Maske und die Zusammenarbeit mit den Pro-Apps. Rechts steht der Stand; ein Tipp klappt den Abschnitt auf."/>
+    <div className="einst-liste" data-einst-liste>
+      <EinstAbschnitt id="sprache" titel="Spracherkennung" symbol={<Mic size={18}/>} zustand={sprache}><SpracherkennungKarte/></EinstAbschnitt>
+      <EinstAbschnitt id="texterkennung" titel="Texterkennung" symbol={<ScanText size={18}/>} zustand={texterk}><TexterkennungKarte/></EinstAbschnitt>
+      <EinstAbschnitt id="bedeutung" titel="Bedeutungssuche" symbol={<Search size={18}/>} zustand={bedeutung}><PrivateMeaningPanel handle={aktenHandle} onOpen={onMeaningOpen}/></EinstAbschnitt>
+      <EinstAbschnitt id="maske" titel="Profile für die Maske" symbol={<EyeOff size={18}/>} zustand={maske}>{maskeProfileKarte}</EinstAbschnitt>
+      <EinstAbschnitt id="drucker" titel="Drucker" symbol={<Printer size={18}/>} zustand={{ text: "über dein Gerät" }}><DruckerKarte/></EinstAbschnitt>
+      <EinstAbschnitt id="proapps" titel="Pro-Apps" symbol={<Layers size={18}/>} zustand={proApps} data-einstellungen-pro-apps="">
+        {!proTresorVerfuegbar() && <p className="einst-satz">Die Pro-Apps arbeiten über den gemeinsamen Pro-Tresor zusammen. Den gibt es in der Android- und der Windows-App.</p>}
+        <ProTresorAnschluss aktenHandle={aktenHandle} teil="proapps"/><ProGeraetetransportPanel handle={aktenHandle} onEingang={onEingang}/>
+      </EinstAbschnitt>
+      <EinstAbschnitt id="experte" titel="Für Fortgeschrittene" symbol={<Settings size={18}/>} zustand={{ text: istExpertenModus() ? "Expertenmodus an" : "aus" }}><WegeKarte/></EinstAbschnitt>
+      {/* Plan HS 07.12.2026 (S1, Klaus): der Fuß entfällt – Fassung, Rechtstexte und Netz (Mycel) stehen hier. */}
+      <EinstAbschnitt id="ueber" titel="Über die App" symbol={<Info size={18}/>} zustand={{ text: `Fassung ${APP_FASSUNG}` }}>
+        <section className="card ueber-die-app" data-ueber-die-app data-einstellungen-ueber>
+          <p><strong>FAMILIENAKTE {APP_VARIANTE}</strong> · Fassung <b data-ueber-fassung>{APP_FASSUNG}</b></p>
+          <div className="button-row">
+            <button type="button" className="button secondary" onClick={() => onGo("help", undefined, { ziel: () => zurStelle(NEU_IN_DER_APP_ZIEL, { sofort: true }) })} data-ueber-neu>Neu in der App</button>
+            <a className="button secondary" href="./datenschutz.html" data-ueber-datenschutz>Impressum &amp; Datenschutz</a>
+            <button type="button" className="button secondary" onClick={() => onGo("netz")} data-einstellungen-netz>Netz (Mycel)</button>
+            {/* Stapel-Labor (Bausitzung N, 09.12.2026): Prüfwerkzeug, löschbar – docs/STAPEL-LABOR-ENTFERNEN.md */}
+            <a className="button secondary" href="./apps/stapel-labor/index.html" data-stapel-labor-link>Stapel-Labor (Test)</a>
+          </div>
+        </section>
+      </EinstAbschnitt>
+    </div>
   </>;
 }
 

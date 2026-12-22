@@ -4904,3 +4904,29 @@ html { scroll-padding-bottom: calc(4.5rem + var(--unten-frei)); }
 /* 133: das schwebende KI-Fenster hat am Rechner mit Maus eine eigene Höchsthöhe, voll füllt es den Bildschirm – beide enden über der Systemleiste. */
 @media (min-width: 900px) and (pointer: fine) { .ki-fliegend.ki-normal { max-height: calc(100vh - 16px - var(--unten-frei)); } }
 .ki-fliegend.ki-voll { bottom: var(--unten-frei); height: auto; }
+
+/* 2.28.136 Stufe 3: Einstellungen als eine Liste (app/einstellungen-liste.tsx). Zeile 36 px (--zeile-hoehe), innen kein Kasten im Kasten. Der ⓘ der Karte
+   rückt in die Zeile des offenen Abschnitts – ihre Überschrift stünde sonst doppelt da. */
+.einst-liste { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); overflow: clip; }
+.einst + .einst { border-top: 1px solid var(--line); }
+.einst-zeile { display: flex; align-items: center; gap: .5rem; height: var(--zeile-hoehe); padding: 0 .625rem; cursor: pointer; list-style: none; }
+.einst-zeile::-webkit-details-marker { display: none; }
+.einst-zeile:hover { background: var(--canvas); }
+.einst-zeile:focus-visible { outline: 2px solid var(--navy-2); outline-offset: -2px; }
+.einst-symbol { flex: none; display: grid; color: var(--teal); }
+.app-shell .einst-zeile > h2 { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: .875rem; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.einst-zustand { flex: 0 1 auto; min-width: 0; margin-left: auto; font-size: .8125rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.einst-zustand.gut { color: #167249; font-weight: 600; }
+.einst-pfeil { flex: none; color: var(--muted); transition: transform .15s; }
+.einst-zeile:not(:has(.einst-zustand)) .einst-pfeil { margin-left: auto; }
+.einst[open] > .einst-zeile .einst-pfeil { transform: rotate(90deg); }
+.einst-rumpf { position: relative; padding: .25rem .625rem .75rem; }
+.einst-satz { margin: 0; font-size: .8125rem; color: var(--muted); }
+.app-shell .einst-rumpf .card { margin: 0; padding: 0 !important; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.app-shell .einst-rumpf > * + * { margin-top: .625rem; }
+.einst:is([data-einst=sprache], [data-einst=bedeutung], [data-einst=drucker], [data-einst=maske])[open] > .einst-zeile .einst-zustand { margin-right: 1.75rem; }
+.app-shell .einst:is([data-einst=sprache], [data-einst=bedeutung], [data-einst=drucker], [data-einst=maske]) > .einst-rumpf > .card > .ui-heading-help:first-child,
+.app-shell .einst:is([data-einst=sprache], [data-einst=maske]) > .einst-rumpf > .card > .card-heading:first-child > .ui-heading-help { position: absolute; right: 2.125rem; top: calc(var(--zeile-hoehe) / -2); transform: translateY(-50%); }
+.app-shell .einst:is([data-einst=sprache], [data-einst=bedeutung], [data-einst=drucker], [data-einst=maske]) > .einst-rumpf > .card .ui-heading-help > h2, .einst[data-einst=experte] > .einst-rumpf > .card > h2 { display: none; }
+.app-shell .einst[data-einst=sprache] .card-heading:first-child { display: contents; }
+@media (prefers-reduced-motion: reduce) { .einst-pfeil { transition: none; } }
