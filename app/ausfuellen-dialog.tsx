@@ -9,6 +9,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEven
 import { Check, Copy, Download, ExternalLink, LoaderCircle, PenLine, ScanLine, Share2, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { loadPdfJs } from "./file-viewer";
 import { oeffneDatumsfenster } from "./datum-feld";
+import { askChoice } from "./page-dialogs";
+import { ausfuellEntwurfLesen, ausfuellEntwurfLoeschen, ausfuellEntwurfSchreiben, ausfuellStand } from "./ausfuell-entwurf";
 import type { PdfQuelle } from "../lib/pdf-bearbeitung";
 import type { LocalDocument, AusfuellAblage } from "./local-vault";
 import { brauchtUnicode, kernErkennung, kernExport, kernReinigung, kernSchloss, ocrZeilen, scannen, unicodeSchrift } from "./wfpdf-kern";
@@ -152,9 +154,11 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
   const [ergebnis, setErgebnis] = useState<File | null>(null);
   const quelle = useRef<PdfQuelle | null>(null);
   const [quelleName, setQuelleName] = useState(dokument.originalName);
+  // 2.28.136 (Datenverlust): Stand, ab dem Eingaben zählen; null = noch nicht geöffnet. Ein neuer Scan liegt nicht in der Akte → kein Entwurf dazu.
+  const grund = useRef<string | null>(null), vomScan = useRef(false), entwurfFehler = useRef(false), spaeter = useRef(false);
   const ziehen = useRef<{ id: string; art: "schieben" | "groesse"; sx: number; sy: number; f: AusfuellFeld; rect: DOMRect } | null>(null);
 
-  const oeffnen = async (datei: File, gemerkt?: AusfuellInfo | null) => {
+  const oeffnen = async (datei: File, gemerkt?: AusfuellInfo | null, ausEntwurf?: AusfuellFeld[]) => {
     setZustand("laden"); setFelder([]); setSeiten([]);
     try {
       const b = istPdf(datei) ? new Uint8Array(await datei.arrayBuffer()) : istBild(datei) ? await bildZuPdf(datei) : null;
@@ -167,8 +171,8 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
         const widget = r.felder.find(a => a.page === f.page && iou(a, f) > 0.8);
         return { ...f, value: widget?.value ?? (f.type === "check" ? false : "") };
       }) : r.felder;
-      setFelder(maske);
-      setModus(maske.length ? "ausfuellen" : "setzen");
+      grund.current = ausfuellStand(maske); setFelder(ausEntwurf || maske);
+      setModus((ausEntwurf || maske).length ? "ausfuellen" : "setzen");
       setZustand("bereit");
     } catch (e) { setMeldung((e as Error).message || "Die Unterlage konnte nicht gelesen werden."); setZustand("fehler"); }
   };
@@ -176,10 +180,37 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
   useEffect(() => {
     void (async () => {
       try { const a = await ablage.lesen(); setSpeicher(speicherLesen(a.speicher)); setUnterschriften(a.unterschriften); } catch { /* ohne Ablage weiter */ }
-      try { const arbeit = await leseDatei(); quelle.current = arbeit.quelle; await oeffnen(arbeit.file, dokument.ausfuellen); } catch (e) { setMeldung((e as Error).message); setZustand("fehler"); }
+      try {
+        const arbeit = await leseDatei(); quelle.current = arbeit.quelle;
+        let entwurf = ausfuellEntwurfLesen(arbeit.quelle);
+        if (entwurf) {
+          const wahl = await askChoice(`Entwurf vom ${new Date(entwurf.zeit).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr\nDu hast hier etwas eingetragen und noch nicht gespeichert.${entwurf.ohneUnterschrift ? "\nDie Unterschrift ist nicht im Entwurf. Bitte neu einsetzen." : ""}${entwurf.checksum !== arbeit.quelle.checksum ? "\nAchtung: Die Unterlage in der Akte wurde seitdem geändert." : ""}`,
+            [{ id: "weiter", label: "Entwurf weiterbearbeiten" }, { id: "verwerfen", label: "Entwurf verwerfen" }], "Abbrechen");
+          if (!wahl) { onClose(); return; }
+          if (wahl === "verwerfen") { ausfuellEntwurfLoeschen(arbeit.quelle); entwurf = null; }
+        }
+        await oeffnen(arbeit.file, dokument.ausfuellen, entwurf?.felder);
+      } catch (e) { setMeldung((e as Error).message); setZustand("fehler"); }
     })();
   }, []);
 
+  const offen = () => grund.current !== null && ausfuellStand(felder) !== grund.current;
+  // Jede Eingabe sofort als Entwurf auf dem Gerät: übersteht Schließen, Seitenwechsel, Neuladen und App-Ende.
+  useEffect(() => {
+    const q = quelle.current; if (!q || grund.current === null || vomScan.current) return;
+    try { if (offen()) ausfuellEntwurfSchreiben(q, felder); else ausfuellEntwurfLoeschen(q); entwurfFehler.current = false; }
+    catch { if (!entwurfFehler.current) onNotice({ kind: "error", text: "Der Entwurf lässt sich auf diesem Gerät nicht sichern (Speicher voll?). Bitte gleich speichern." }); entwurfFehler.current = true; }
+  }, [felder]);
+  const schliessen = async () => {
+    if (!offen()) { onClose(); return; }
+    const behalten = !vomScan.current && !entwurfFehler.current;
+    if (behalten && spaeter.current) { onClose(); return; } // „Später ausfüllen“ ist die Antwort schon: der Entwurf liegt da
+    const wahl = await askChoice(`Eingaben noch nicht gespeichert\n${behalten ? "Als Entwurf bleiben sie auf diesem Gerät und werden beim nächsten Öffnen angeboten." : vomScan.current ? "Der neue Scan liegt noch nicht in der Akte. Beim Schließen sind Scan und Eingaben weg." : "Der Entwurf lässt sich auf diesem Gerät nicht sichern. Beim Schließen sind die Eingaben weg."}`,
+      [...(behalten ? [{ id: "behalten", label: "Als Entwurf behalten" }] : []), { id: "verwerfen", label: "Eingaben verwerfen" }], "Weiter bearbeiten");
+    if (!wahl) return;
+    if (wahl === "verwerfen" && quelle.current && !vomScan.current) ausfuellEntwurfLoeschen(quelle.current);
+    onClose();
+  };
   const aendern = (id: string, teil: Partial<AusfuellFeld>) => setFelder((alt) => alt.map((f) => f.id === id ? { ...f, ...teil } : f));
   const stand = bereitZumSpeichern(felder);
 
@@ -334,7 +365,8 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
       const file = new File([r.bytes as BlobPart], ergebnisName(dokument.originalName, art), { type: "application/pdf" });
       const info: AusfuellInfo = { stand: "ausgefuellt", pdfFelder: art === "ausfuellbar", felder: (art === "ausfuellbar" ? felder : []).map((f) => ({ ...f, value: f.type === "check" ? false : "", vorschlag: undefined })), seiten: seiten.map((s) => ({ t: s.t, w: s.w, h: s.h })), geaendertAm: new Date().toISOString() };
       if (!quelle.current) throw new Error("Die Herkunft der Bearbeitung fehlt.");
-      quelle.current = await onErgebnis(file, art, info, quelle.current);
+      const davor = quelle.current; quelle.current = await onErgebnis(file, art, info, davor);
+      ausfuellEntwurfLoeschen(davor); vomScan.current = false; grund.current = ausfuellStand(felder);
       await speicherSchreiben(merken(speicher, felder));
       setErgebnis(file);
       onNotice({ kind: "success", text: `Die Änderungen wurden am selben Dokument in der Akte gespeichert.${r.hinweise.length ? ` Hinweis: ${r.hinweise.join(" ")}` : ""}` });
@@ -349,12 +381,13 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
   const vormerken = async (an: boolean) => {
     try {
       await onVormerken(an ? { stand: "offen", felder: felder.map((f) => ({ ...f, value: f.type === "check" ? false : "", vorschlag: undefined })), seiten: seiten.map((s) => ({ t: s.t, w: s.w, h: s.h })), geaendertAm: new Date().toISOString() } : null);
-      onNotice({ kind: "success", text: an ? "Vorgemerkt: „Muss noch ausgefüllt werden“ — steht jetzt unter „Vorgänge“. Die Felder sind gemerkt." : "Vormerkung entfernt." });
+      spaeter.current = an;
+      onNotice({ kind: "success", text: an ? `Vorgemerkt: „Muss noch ausgefüllt werden“ — steht jetzt unter „Vorgänge“. ${offen() && !vomScan.current && !entwurfFehler.current ? "Felder und Eingaben sind auf diesem Gerät gemerkt." : "Die Felder sind gemerkt."}` : "Vormerkung entfernt." });
     } catch (e) { onNotice({ kind: "error", text: (e as Error).message }); }
   };
   const neuScannen = async () => {
     try {
-      await scannen({ titel: "Unterlage scannen", fertigText: "Weiter zum Ausfüllen", name: dokument.originalName.replace(/\.[a-z0-9]{2,5}$/i, ""), fertig: async (file) => { setQuelleName(file.name); await oeffnen(file); onNotice({ kind: "info", text: "Der Scan ist die Vorlage zum Ausfüllen. Gespeichert wird er erst mit der ausgefüllten Fassung." }); } });
+      await scannen({ titel: "Unterlage scannen", fertigText: "Weiter zum Ausfüllen", name: dokument.originalName.replace(/\.[a-z0-9]{2,5}$/i, ""), fertig: async (file) => { vomScan.current = true; setQuelleName(file.name); await oeffnen(file); onNotice({ kind: "info", text: "Der Scan ist die Vorlage zum Ausfüllen. Gespeichert wird er erst mit der ausgefüllten Fassung." }); } });
     } catch (e) { onNotice({ kind: "error", text: (e as Error).message }); }
   };
 
@@ -364,7 +397,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
 
   return <div className="modal-backdrop af-backdrop" role="presentation">
     <div className="modal af-dialog" role="dialog" aria-modal="true" aria-labelledby="af-titel" data-af>
-      <div className="modal-head"><div><span className="badge neutral">Ausfüllen</span><h2 id="af-titel">{dokument.originalName}</h2><p>{seiten.length ? `${seiten.length}${gesamt > seiten.length ? ` von ${gesamt}` : ""} Seite${seiten.length === 1 ? "" : "n"} · ${felder.length} Feld${felder.length === 1 ? "" : "er"}` : "…"} · Speichern aktualisiert diese Unterlage an derselben Stelle.</p></div><button className="icon-button" onClick={onClose} aria-label="Ausfüllen schließen"><X/></button></div>
+      <div className="modal-head"><div><span className="badge neutral">Ausfüllen</span><h2 id="af-titel">{dokument.originalName}</h2><p>{seiten.length ? `${seiten.length}${gesamt > seiten.length ? ` von ${gesamt}` : ""} Seite${seiten.length === 1 ? "" : "n"} · ${felder.length} Feld${felder.length === 1 ? "" : "er"}` : "…"} · Speichern aktualisiert diese Unterlage an derselben Stelle.</p></div><button className="icon-button" onClick={() => void schliessen()} aria-label="Ausfüllen schließen"><X/></button></div>
 
       {zustand === "laden" && <div className="empty-state"><LoaderCircle className="file-viewer-spin" size={28}/><strong>{meldung}</strong></div>}
       {zustand === "fehler" && <div className="empty-state"><strong>{meldung}</strong><button className="button secondary" onClick={() => void neuScannen()}><ScanLine size={16}/> Papier-Unterlage scannen</button></div>}

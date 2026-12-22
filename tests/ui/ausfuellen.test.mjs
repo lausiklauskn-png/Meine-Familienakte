@@ -189,6 +189,8 @@ try {
     await k.waitFor();
     const t = await k.innerText();
     await k.locator("button", { hasText: GLEICHES_DOKUMENT }).click();
+    // 2.28.136: „Später ausfüllen“ behält auch die Eingaben (Entwurf); ✕ hat oben nicht gefragt, beim Öffnen werden sie angeboten
+    await page.locator('[data-dialog-wahl="weiter"]').click();
     await dlg.locator(".af-seite").first().waitFor({ timeout: 30000 });
     return soll(t.includes("Muss noch ausgefüllt werden"), t.slice(0, 200)) && "Cockpit-Eintrag öffnet das Ausfüllen";
   });

@@ -30,7 +30,8 @@
       all: async function (name) { return Array.from(tabelle(name).values(), kopie); },
       keys: async function (name) { return Array.from(tabelle(name).keys()); },
       get: async function (name, id) { return kopie(tabelle(name).get(id)); },
-      put: async function (name, obj) { if (!obj || obj.id == null) throw new Error("Arbeitskennung fehlt"); tabelle(name).set(obj.id, kopie(obj)); entwurf.angestossen(); return obj.id; },
+      // 2.28.136 (Datenverlust): die Bausteine aus Workflow PDF Pro ersetzen die PDF mit put("files", …) statt putFile – auch das ist eine Eingabe
+      put: async function (name, obj) { if (!obj || obj.id == null) throw new Error("Arbeitskennung fehlt"); tabelle(name).set(obj.id, kopie(obj)); if (name === "files") entwurf.dateien(obj.id); entwurf.angestossen(); return obj.id; },
       // Kern 1.2.5 (2.28.134, Datenverlust): lesen, fn setzt nur die eigenen Felder, schreiben – ohne Pause dazwischen. Wie DB.aendern im Kern:
       // fn === false schreibt nichts, ein inzwischen gelöschter Datensatz wird nicht wieder angelegt (Ergebnis null), fn wirft → nichts geschrieben.
       aendern: async function (name, id, fn) { var d = kopie(tabelle(name).get(id)); if (!d || fn(d) === false) return null; tabelle(name).set(id, kopie(d)); entwurf.angestossen(); return d; },
@@ -112,6 +113,14 @@
   function melde(d) { if (!eingebettet) return; try { W.parent.postMessage(d, location.origin); } catch { /* still: ohne diese Fähigkeit läuft der Klon wie vorher */ } }
   W.FA_BRUECKE = { eingebettet: eingebettet, db: DB_NEU, schluessel: KEY_NEU, melde: melde, arbeitsraum: arbeitsraum };
   W.addEventListener("load", function () { melde({ typ: "fa-wfpdf-bereit" }); });
+  // 3a. Bausteine aus Workflow PDF Pro (public/apps/wfpdf-pro/, byte-gleich mit Pin, tools/wfpdf-pro-nachziehen.mjs). Sie bauen auf dem Kern auf, darum
+  //     nach dessen Skripten; „load“ und damit die Bereit-Meldung an die Akte warten auf sie. Der Klon selbst bleibt byte-1:1.
+  //     schreiben.js (2.28.136): Tipp-Brücke – entstehen die Seiten neu (Drehen, Zoom, geteilter Bildschirm), bleibt das Feld, in dem getippt wird,
+  //     samt Schreibstelle; dazu Schreiben je Angabe (WPPDocAendern) und je Datei nacheinander (WPPDateiFolge).
+  var BAUSTEINE = ["schreiben.js"];
+  document.addEventListener("DOMContentLoaded", function () {
+    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; document.head.appendChild(s); });
+  });
   // 3b. Entwurf (2.28.135, HS5 22.12.2026, Datenverlust): Eingetragenes überlebt Seitenwechsel, Neuladen und App-Ende. Nur für die an die Akte
   //     gebundene Unterlage und nur, solange etwas davon nicht zurückgespeichert ist; nur auf diesem Gerät (eigene Datenbank, nie Tresor/Sicherung).
   //     Gegenstück der Akte: app/wfpdf-entwurf.ts (anbieten, verwerfen, nach 30 Tagen löschen).
