@@ -314,6 +314,35 @@ await fall("Trennstellen prüfen", async () => {
     const offen = STRASSEN.flatMap((s) => [`${s}`, `Er wohnt in der ${s}.`, `Lieferung an ${s} erfolgt.`, `An Frau Mara Testfeld, ${s}`, `Objekt (${s})`].map((satz) => zu(satz)).filter((v) => s.split(/[^\p{L}]+/u).filter((x) => x.length > 3).some((x) => v.includes(x)) || /\d/.test(v.replace(/⟦[^⟧]*⟧/g, ""))));
     assert.ok(!offen.length, `noch lesbar (${offen.length}): ${offen.slice(0, 6).join(" | ")}`);
   });
+  // 2.28.138 (Funde HS-WPP): Rufnummern mit Klammern ohne „Tel.“, gespeicherte Nummern in jeder Schreibweise, Fehlertexte ohne Klartext
+  const alt15 = (fn) => { if (GEGEN) globalThis.__maske15Aus = true; try { return fn(); } finally { delete globalThis.__maske15Aus; } };
+  const leer15 = (x, profil = { personen: [], stellen: [] }) => maske.maskieren(p, x, profil).text.split("\n").slice(1).join("\n");
+  await fall("Rufnummern ohne „Tel.“ davor: „+49 (0) 4321 987654“, „0049 (0) 171 …“, „(0 43 21) 98 76 54“, „04321.987654“", () => alt15(() => {
+    const offen = [];
+    for (const n of ["+49 (0) 4321 987654", "(04321) 987654", "0049 (0) 171 9876543", "+49 (0)4321 987654", "+49(0)4321/987654", "+49 (4321) 987654", "(+49) 4321 987654", "0 43 21 / 98 76 54", "(0 43 21) 98 76 54", "+43 (0) 1 9876543", "00 49 171 9876543", "04321.987654", "+49.4321.987654"])
+      for (const [v, h] of [["Bitte notieren: ", ""], ["Bitte notieren: ", " und zurückrufen."], ["Sie erreichen uns (", ") bis 12 Uhr."], ["", "\nKiel"]]) { const x = leer15(v + n + h), rest = x.replace(/⟦[^⟧]*⟧/g, ""); if (/\d/.test(rest.replace("12 Uhr", ""))) offen.push(x); }
+    assert.deepEqual(offen, []);
+  }));
+  await fall0("Keine Rufnummer: Datum, Zeitraum, Betrag, Rechnungsnummer mit Klammer bleiben lesbar", () => {
+    for (const x of ["Rechnung (2026) 123456 vom 01.02.2026", "Betrag (04) 12 Stück 500", "Zeitraum 01.01.2026 - 31.12.2026", "Zeitraum 01/2026 - 03/2026", "gültig 01.02.26/03.02.26", "Menge 0 bis 100 000", "1.234.567,89 EUR", "0,75 % (0) 12 3456", "Maße 049 x 300 x 4000", "Stand 0.982 / 1.000 / 2.000"]) assert.equal(leer15(x), x);
+  });
+  await fall("Gespeicherte Nummer in jeder Schreibweise, auch für den Wächter", () => alt15(() => {
+    const profil = { personen: ["Mara Testfeld"], stellen: [], zusatz: ["04321 987654", "KD 4711 0815 22"] }, offen = [];
+    for (const n of ["4321 – 98 76 54", "+49 / 4321 / 98-76-54", "0 4 3 2 1 9 8 7 6 5 4", "KD-4711.0815.22", "kd47110815 22"]) { const x = `Nummer ${n} heute`; if (/\d/.test(leer15(x, profil).replace(/⟦[^⟧]*⟧/g, ""))) offen.push(leer15(x, profil)); if (!maske.leckAusProfil(x, profil)) offen.push(`Wächter still: ${n}`); }
+    assert.deepEqual(offen, []); assert.equal(leer15("Nummer 4321 987655 heute", profil), "Nummer 4321 987655 heute");
+  }));
+  await fall("Überlanger gespeicherter Wert: verdeckt und zurück; ein Abbruch der Maske nennt nie den Text", () => {
+    if (GEGEN) { globalThis.__maske15Aus = true; globalThis.__maskeFehlerAlt = true; }
+    try {
+      const lang = "Geheime Notiz Wendhaus ".repeat(3000).trim(), profil = { personen: ["Mara Testfeld", lang], stellen: [] }, x = `Anfang ${lang} Ende.`, r = maske.maskieren(p, x, profil);
+      assert.ok(!r.text.includes("Wendhaus") && r.text.length < 200, `${r.text.length} Zeichen`); assert.equal(maske.zurueckfuehren(p, r.text, r.map).text, x); assert.ok(maske.leckAusProfil(x, profil));
+      let meldung = ""; try { maske.maskieren({ ...p, pseudonymize: (y) => new RegExp(`(${y}`).test(y) }, "Kundin Mara Wendhaus", { personen: [], stellen: [] }); } catch (e) { meldung = String(e.message); }
+      assert.equal(meldung, "Die Angaben ließen sich nicht sicher verdecken – es wurde nichts weitergegeben.");
+    } finally { delete globalThis.__maske15Aus; delete globalThis.__maskeFehlerAlt; }
+  });
+  await fall0("Rufnummern-Suche: lange Zahlen-, Klammer- und Strichreihen je unter 1 s", () => {
+    const lahm = []; for (const [was, x] of [["0 0 0", "0 ".repeat(20000)], ["(0", "(0".repeat(20000)], ["+49 (", "+49 (".repeat(10000)], ["1 2 3", "1 2 3 ".repeat(10000)], ["04321", "04321 ".repeat(8000)], ["Striche", "0" + "-".repeat(20000)]]) { const t0 = Date.now(); maske.maskeFunde(x); maske.nummerStellen(x, ["04321 987654", "+49 171 9876543"]); if (Date.now() - t0 > 1000) lahm.push(`${was} ${Date.now() - t0} ms`); } assert.deepEqual(lahm, []);
+  });
   await fall0("Keine Straße: gewöhnliche Sätze bleiben lesbar", () => {
     for (const s of ["Die Straße 5 Meter weiter", "Der Weg 2 führt ans Ziel", "Platz 3 im Rennen", "Karl-Marx-Straße ist gesperrt", "auf Platz 1 der Liste", "Zahlungs-Weg 3: Lastschrift", "Arbeits-Platz 3 frei", "Dienst-Weg 4 km", "Schul-Weg 2026", "Parkplatz 20,00 EUR"]) assert.equal(zu(s).split("\n").pop(), s);
   });

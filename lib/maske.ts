@@ -769,13 +769,21 @@ function festeSchuetzen(text: string): { text: string; zurueck: (t: string) => s
   return { text: neu, zurueck: (t) => (liste.length ? t.replace(/⟦FEST-(\d+)⟧/g, (m, n) => liste[Number(n) - 1] ?? m) : t) };
 }
 
-export function leckAusProfil(text: string, profil: MaskeProfil): string | null {
+/** 2.28.138 (Fund HS-WPP): bricht die Maske ab, nennt der Fehler nie den Text, den sie verdecken sollte – die Meldung der Laufzeit enthält sonst das Muster samt Klartext. */
+export const MASKE_FEHLER = "Die Angaben ließen sich nicht sicher verdecken – es wurde nichts weitergegeben.";
+export function ohneKlartext<T>(fn: () => T): T { try { return fn(); } catch (e) { if ((globalThis as { __maskeFehlerAlt?: boolean }).__maskeFehlerAlt) throw e; throw new Error(MASKE_FEHLER); } }
+/** Ein gespeicherter Wert ab dieser Länge ist für ein Muster zu groß: genau so ersetzt bzw. gesucht, nicht in Schreibweisen. */
+const LANGER_WERT = 1000;
+export const leckAusProfil = (text: string, profil: MaskeProfil): string | null => ohneKlartext(() => leckProfilKern(text, profil));
+function leckProfilKern(text: string, profil: MaskeProfil): string | null {
   const wert = (v: string) => (LECK_TEILE_AUS() ? v : ebnen(v)).trim();
   text = ohnePlatzhalter(ohneFeste(ebnen(namenTrennen(text, profil.personen))));
   const nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((w) => wert(w).toLowerCase()));
   const werte = new Set<string>();
+  for (const v of nummerStellen(text, [...profil.personen, ...(profil.zusatz || [])])) if (!nie.has(v.toLowerCase())) return v;
   for (const v of [...profil.personen, ...(profil.zusatz || [])]) {
     const w = wert(v); if (w.length < 4 || nie.has(w.toLowerCase())) continue;
+    if (w.length > LANGER_WERT) { if (text.includes(w)) return w; continue; }
     werte.add(w);
     if (!/[@\d]/.test(w)) for (const t of w.split(/[\s,-]+/)) if (t.length >= 4 && /^\p{Lu}/u.test(t) && !istStopp(t) && !KEIN_NAMENSTEIL.has(t.toLowerCase()) && !nie.has(t.toLowerCase())) werte.add(t);
   }
@@ -808,6 +816,41 @@ export function leckAusProfil(text: string, profil: MaskeProfil): string | null 
 }
 
 /** Nummern und Angaben, die Modul 25 nicht kennt – nur mit stimmender Prüfziffer oder mit Feldwort davor. */
+/** 2.28.138 (Fund Workflow PDF Pro): Rufnummern ohne „Tel.“ mit Klammern, Punkten oder gruppierter Vorwahl – „+49 (0) 4321 987654“, „0049 (0) 171 …“, „(0 43 21) 98 76 54“, „04321.987654“.
+ *  Zeichen für Zeichen gelesen (höchstens 40), kein Muster über mehrere Gruppen. Schalter `__maske15Aus` = alter Stand. */
+const M15_AUS = () => !!(globalThis as { __maske15Aus?: boolean }).__maske15Aus;
+const RUF_ANFANG_RE = /(?<![\p{L}\p{N}_@/-])(?<!\p{N}[ .,/:-])(?:\(?\+(?=\d)|\(?00(?=[ ]?[1-9])|\(?0(?=[ ]?\d))/gu;
+export function telefonSuchen(text: string): string[] {
+  const aus: string[] = []; if (M15_AUS()) return aus;
+  for (const m of text.matchAll(RUF_ANFANG_RE)) {
+    const ab = m.index!; let ziffern = 0, luecke = 0, ende = -1, guteStelle = -1;
+    for (let i = ab; i < text.length && i < ab + 40; i++) {
+      const c = text[i];
+      if (c >= "0" && c <= "9") { if (luecke && ziffern >= 9) guteStelle = ende; ziffern++; luecke = 0; ende = i + 1; if (ziffern > 15) break; }
+      else if (i === ab || (/[ \t()/.+–-]/.test(c) && ++luecke <= 3 && !(c === "+" && i > ab + 1))) continue; else break;
+    }
+    if (ziffern > 15) { if (guteStelle < 0 || m[0].endsWith("0")) continue; ende = guteStelle; } // „+49 171 … 12 Stück …“ bis zur letzten vollen Gruppe; lange Zahlenreihen mit 0 vorn sind keine Rufnummer
+    if (ende < 0 || /^(?:[\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|%))/u.test(text.slice(ende, ende + 4))) continue;
+    let wert = text.slice(ab, ende); if (wert.startsWith("(") && !wert.includes(")")) wert = wert.slice(1);
+    const n = wert.replace(/\D/g, "").length, vorn = m[0].replace("(", "");
+    if (/(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4})(?!\d)|(?<!\d)\d{1,2}\/(?:19|20)\d{2}(?!\d)/.test(wert)) continue; // Datum, Zeitraum
+    if (vorn === "0" ? n >= 9 && (/[()/]/.test(wert) || /^0\d{2,4}\.\d{5,}$/.test(wert)) : vorn === "00" ? n >= 11 && /\D/.test(wert) : n >= 9) aus.push(wert);
+  }
+  return aus;
+}
+/** Eine gespeicherte Nummer (ab sieben Ziffern, höchstens zwei Buchstaben) in jeder Schreibweise: zwischen zwei Zeichen bis zu drei andere, bei Rufnummern Vorwahl national oder mit Land. */
+export function nummerStellen(text: string, werte: readonly string[]): string[] {
+  const aus: string[] = []; if (M15_AUS()) return aus;
+  const L = "[^\\p{L}\\p{N}⟦⟧]{0,3}";
+  for (const w of werte) {
+    const roh = w.trim(), dicht = roh.replace(/[^\p{L}\p{N}]/gu, ""), z = dicht.replace(/\D/g, ""); if (z.length < 7 || dicht.length - z.length > 2 || dicht.length > 40) continue;
+    const ruf = /^\(?(?:\+|0)/.test(roh) && dicht === z, kern = ruf ? z.replace(/^(?:00)?49(?=\d{8})|^\+?0(?=[1-9])/, "").replace(/^0/, "") : dicht; if (kern.length < 6) continue;
+    const vorn = ruf ? `(?:\\(?(?:\\+|00)${L}4${L}9${L})?(?:\\(?0${L})?\\(?` : "";
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${vorn}${[...kern].join(L)}(?![\\p{L}\\p{N}])`, "giu");
+    for (const m of text.matchAll(re)) aus.push(m[0]);
+  }
+  return aus;
+}
 export function maskeFunde(text: string): Fund[] {
   const out: Fund[] = [];
   const nimm = (re: RegExp, type: string, pruef?: (v: string) => boolean, gruppe = 0) => {
@@ -843,6 +886,7 @@ export function maskeFunde(text: string): Fund[] {
     // Datei-Organizer 22.12.2026: Vorwahl in Klammern oder Handynummer am Stück ohne Feldwort; deutsche IBAN mit Lesefehler (Prüfziffer passt nicht)
     nimm(TELEFON_KLAMMER_RE, "TELEFON");
     nimm(HANDY_RE, "TELEFON");
+    for (const v of telefonSuchen(text)) out.push({ type: "TELEFON", value: v });
     if (!M13_AUS()) nimm(TELEFON_STRICH_RE, "TELEFON", (v) => v.replace(/\D/g, "").length >= 9);
     nimm(IBAN_DE_FORM_RE, "IBAN");
     if (!M13_AUS()) { nimm(KVNR_WEIT_RE, "KVNR"); nimm(KARTE_WEIT_RE, "KARTE", istKartenNr); nimm(IBAN_WEIT_RE, "IBAN"); }
@@ -1030,7 +1074,8 @@ function namenAusMap(map: Record<string, string>): string[] {
 
 /** Steht ein verdeckter Wert noch im Text? Wie `findLeak` von Modul 25, aber nur als Wort (auch gebeugt: „Testfelds“, „Testfeld's“)
  *  und nicht in einem Platzhalter – ein Namensteil „Anna“ in „Annahme“ ist kein Leck (seit den Namensteilen, 29.11.2026). */
-export function leckSuchen(text: string, map: Record<string, string>): string | null {
+export const leckSuchen = (text: string, map: Record<string, string>): string | null => ohneKlartext(() => leckMapKern(text, map));
+function leckMapKern(text: string, map: Record<string, string>): string | null {
   text = ohnePlatzhalter(ohneFeste(ebnen(text)));
   for (const w of Object.values(werteEbnen(map))) {
     if (typeof w !== "string" || !w.trim()) continue;
@@ -1234,7 +1279,16 @@ function ganzesZuerst(text: string, map: Record<string, string>, namen: string[]
  *  großer Rechtsform und Stellen aus der Akte bleiben, alles Persönliche wird ⟦TYP-n⟧. Schon Pseudonymisiertes bleibt
  *  byte-gleich – nur, wenn der Aufrufer es als eigenen Durchlauf angibt (`wahl.eigenerDurchlauf`); sonst wird immer ganz verdeckt.
  *  `map` setzt Platzhalter aus früheren Texten fort. */
-export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string> = {}, wahl: MaskeWahl = {}): MaskeErgebnis {
+export const maskieren = (p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string> = {}, wahl: MaskeWahl = {}): MaskeErgebnis => ohneKlartext(() => maskierenKern(p, text, profil, map, wahl));
+function maskierenKern(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string>, wahl: MaskeWahl): MaskeErgebnis {
+  if (!M15_AUS() && !(wahl.eigenerDurchlauf && istPseudonymisiert(text))) { // überlange gespeicherte Werte vorab genau so ersetzen, danach nicht mehr in Muster geben
+    const alle = [...profil.personen, ...(profil.zusatz || []), ...(profil.feste || []).flatMap((f) => f.werte)], lang = alle.filter((w) => w.length > LANGER_WERT);
+    if (lang.length) {
+      for (const w of lang) if (text.includes(w)) { const tok = Object.keys(map).find((k) => map[k] === w) || naechsterToken(map, "NUMMER"); map = { ...map, [tok]: w }; text = text.split(w).join(tok); }
+      const kurz = (l?: string[]) => (l || []).filter((w) => w.length <= LANGER_WERT);
+      profil = { ...profil, personen: kurz(profil.personen), zusatz: kurz(profil.zusatz), ...(profil.feste ? { feste: profil.feste.map((f) => ({ ...f, werte: kurz(f.werte) })).filter((f) => f.werte.length) } : {}) };
+    }
+  }
   const e = (l?: string[]) => (l || []).map(ebnen), fr = wahl.firmenRegel;
   const urtext = text; text = namenTrennen(text, [...profil.personen, ...namenAusMap(map)]);
   const mitSs = (l: string[]) => (LECK_TEILE_AUS() ? l : [...new Set([...l, ...l.filter((x) => x.includes("ß")).map((x) => x.replace(/ß/g, "ss"))])]); // „WEISS“ zu „Weiß“
@@ -1405,6 +1459,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // F1 (Runde 7): Plural/Genitiv eines Namens („Bei den Brinkholms“, „Sandmoors Hund“) mit verdecken
   if (!H8_AUS()) for (const n of [...namen]) { const w = n.value.trim(); if (/^\p{Lu}\p{Ll}{3,}$/u.test(w) && new RegExp(`(?<![\\p{L}])${w}s(?![\\p{L}])`, "u").test(text)) namen.push({ value: `${w}s`, type: n.type }); }
   for (const f of inFeldern) if (!bleibtLesbar(f.value)) funde.push(f);
+  for (const v of nummerStellen(text, [...profil.personen, ...(profil.zusatz || []), ...Object.values(map)])) if (!bleibtLesbar(v)) funde.push({ type: "NUMMER", value: v });
   const werte = [...funde, ...namen].sort((a, b) => b.value.length - a.value.length);
   // Werte früherer Texte gleich ersetzen (nur ganze Wörter) – außer was inzwischen bleiben darf.
   const vorher = bekannteEinsetzen(text, map, (wert) => nie.has(wert.trim().toLowerCase()) || ort.has(wert.trim()) || (!H6_AUS() && nurBeschriftung(wert)));
