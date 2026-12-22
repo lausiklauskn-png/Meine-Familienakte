@@ -845,21 +845,26 @@ function leckProfilKern(text: string, profil: MaskeProfil): string | null {
  *  Zeichen für Zeichen gelesen (höchstens 40), kein Muster über mehrere Gruppen. Schalter `__maske15Aus` = alter Stand. */
 const M15_AUS = () => !!(globalThis as { __maske15Aus?: boolean }).__maske15Aus;
 const RUF_ANFANG_RE = /(?<![\p{L}\p{N}_@/-])(?<!\p{N}[ .,/:-])(?:\(?\+(?=\d)|\(?00(?=[ ]?[1-9])|\(?0(?=[ ]?\d))/gu;
+const RUF_EINHEIT = /^[ \t]?(?:Euro|Tage?n?|Wochen?|Monate?n?|Jahre?n?|Stunden?|Minuten?|Stück|Stk\.?|Uhr|km|kg|kWh|cm|qm|m[²³]?|x|mal|Personen)(?![\p{L}])/u;
 export function telefonSuchen(text: string): string[] {
   const aus: string[] = []; if (M15_AUS()) return aus;
   for (const m of text.matchAll(RUF_ANFANG_RE)) {
-    const ab = m.index!; let ziffern = 0, luecke = 0, ende = -1, guteStelle = -1;
+    const ab = m.index!, vorn = m[0].replace("(", ""), enden: number[] = []; let ziffern = 0, luecke = 0, leer = false, ende = -1;
     for (let i = ab; i < text.length && i < ab + 40; i++) {
       const c = text[i];
-      if (c >= "0" && c <= "9") { if (luecke && ziffern >= 9) guteStelle = ende; ziffern++; luecke = 0; ende = i + 1; if (ziffern > 15) break; }
-      else if (i === ab || (/[ \t()/.+–-]/.test(c) && ++luecke <= 3 && !(c === "+" && i > ab + 1))) continue; else break;
+      if (c >= "0" && c <= "9") { if (leer && ende > 0) enden.push(ende); ziffern++; luecke = 0; leer = false; ende = i + 1; if (ziffern > 15) { ende = -1; break; } }
+      else if (i === ab || (/[ \t()/.+–-]/.test(c) && ++luecke <= 3 && !(c === "+" && i > ab + 1))) { if (i > ab && (c === " " || c === "\t")) leer = true; continue; } else break;
     }
-    if (ziffern > 15) { if (guteStelle < 0 || m[0].endsWith("0")) continue; ende = guteStelle; } // „+49 171 … 12 Stück …“ bis zur letzten vollen Gruppe; lange Zahlenreihen mit 0 vorn sind keine Rufnummer
-    if (ende < 0 || /^(?:[\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|%))/u.test(text.slice(ende, ende + 4))) continue;
-    let wert = text.slice(ab, ende); if (wert.startsWith("(") && !wert.includes(")")) wert = wert.slice(1);
-    const n = wert.replace(/\D/g, "").length, vorn = m[0].replace("(", "");
-    if (/(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4})(?!\d)|(?<!\d)\d{1,2}\/(?:19|20)\d{2}(?!\d)/.test(wert)) continue; // Datum, Zeitraum
-    if (vorn === "0" ? n >= 9 && (/[()/]/.test(wert) || /^0\d{2,4}\.\d{5,}$/.test(wert)) : vorn === "00" ? n >= 11 && /\D/.test(wert) : n >= 9) aus.push(wert);
+    if (ende > 0) enden.push(ende);
+    // Vom längsten Ende zur letzten vollen Gruppe zurück: „+49 (0) 4321 987654 12,00 EUR“, „… 7 Tage“, „… 12.03.2026“ – die letzte Zahl gehört nicht mehr zur Nummer (Fund Private Akte)
+    for (let k = enden.length - 1; k >= 0; k--) {
+      const e = enden[k], nach = text.slice(e, e + 14), gekuerzt = k < enden.length - 1 || ziffern > 15; let wert = text.slice(ab, e); if (wert.startsWith("(") && !wert.includes(")")) wert = wert.slice(1);
+      const n = wert.replace(/\D/g, "").length; if (vorn === "0" ? n < 9 : vorn === "00" ? n < 11 : n < 9) break;
+      if (/^(?:[\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|%))/u.test(nach) || RUF_EINHEIT.test(nach) || (/^\.[ \t]\p{Lu}\p{Ll}/u.test(nach) && /\d{6,}[ \t]\d{1,2}$/.test(wert))) { if (/^\+?\d{1,3}(?:[ .]\d{3})+$/.test(wert)) break; continue; } // „+12 000 000 000 Euro“ ist ein Betrag
+      if (/(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4})(?!\d)|(?<!\d)\d{1,2}\/(?:19|20)\d{2}(?!\d)/.test(wert)) continue; // Datum, Zeitraum
+      if (gekuerzt && vorn === "00" && !/^\(?00[1-9]/.test(wert)) break; // lange Zahlenreihen mit 0 vorn sind keine Rufnummer
+      if (vorn === "0" ? /[()/]/.test(wert) || /^0\d{2,4}\.\d{5,}$/.test(wert) : vorn === "00" ? /\D/.test(wert) : true) { aus.push(wert); break; }
+    }
   }
   return aus;
 }
