@@ -29,6 +29,8 @@ export type Tor = {
   pruefen: (antwort: string, klar: string, map: Record<string, string>, gesendet: string) => string[];
   /** Angaben, die auch ohne Eintrag in der Zuordnung verdeckt werden müssen (Personen der Akte, heute). */
   bekannt?: string[];
+  /** 2.28.136: Schreibweise für die Erkennung (geschützte Leerzeichen, Bindestriche …) – der Verlauf behält seine Zeichen. */
+  ebnen?: (text: string) => string;
 };
 
 /** Ein Stück Inhalt aus der Akte, im Klartext, wie die App es gelesen und geprüft hat. */
@@ -231,12 +233,13 @@ export const NAME_ERST_JETZT = "Ein Name wurde erst beim Lesen erkannt und stand
  *  Ergebnisse der Werkzeuge und Antworttexte werden zeilenweise nachverdeckt, mit `eingaben` auch die Eingaben von Werkzeugen (im
  *  laufenden Auftrag); steht danach noch etwas lesbar da (Denkblöcke lassen sich nicht ändern), ist der Verlauf nicht dicht → null. */
 export function verlaufNachdecken(tor: Tor, verlauf: readonly Nachricht[], map: Record<string, string>, eingaben = false): { verlauf: Nachricht[]; map: Record<string, string> } | null {
-  const werte = [...new Set([...Object.values(map), ...(tor.bekannt || [])].map((w) => (typeof w === "string" ? w.trim() : "")).filter((w) => w.length >= 3))].sort((a, b) => b.length - a.length);
+  const glatt = tor.ebnen || ((t: string) => t);
+  const werte = [...new Set([...Object.values(map), ...(tor.bekannt || [])].map((w) => (typeof w === "string" ? glatt(w).trim() : "")).filter((w) => w.length >= 3))].sort((a, b) => b.length - a.length);
   if (!werte.length || !verlauf.length) return { verlauf: [...verlauf], map };
   const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${werte.map((w) => esc(w).replace(/\s+/g, "\\s+")).join("|")})(?![\\p{L}\\p{N}])`, "u");
   // Nur Zeilen anfassen, in denen ein bekannter Wert steht und die Maske ihn heute verdecken würde („im Winter“ bleibt).
   let dicht = true;
-  const zeile = (z: string) => { if (!re.test(z)) return z; const v = tor.verdecken(z, map); if (v.leck) { dicht = false; return z; } map = v.map; return v.text; };
+  const zeile = (z: string) => { if (!re.test(glatt(z))) return z; const v = tor.verdecken(z, map); if (v.leck) { dicht = false; return z; } map = v.map; return v.text; };
   const neu = (t: string) => t.split("\n").map(zeile).join("\n");
   const fest = (x: unknown): void => { if (typeof x === "string") { if (neu(x) !== x) dicht = false; } else if (Array.isArray(x)) x.forEach(fest); else if (x && typeof x === "object") Object.values(x).forEach(fest); };
   const tief = (x: unknown): unknown => typeof x === "string" ? neu(x) : Array.isArray(x) ? x.map(tief) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tief(v)])) : x;

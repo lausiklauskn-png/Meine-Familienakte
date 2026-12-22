@@ -4,7 +4,7 @@
  * Plan-Prüfung aus dem Datei-Organizer (lib/sortierkern/ki-sortieren.ts, Pin), Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, Pin).
  * Ergebnis sind Vorschläge an den Eingängen („große KI“), die erst im Prüf-Fenster bestätigt werden. Kein Netzweg, kein DOM.
  */
-import { fremdeEntschaerfen, leckSuchen, mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
+import { ebnen, leckSuchen, mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil, werteEbnen } from "./maske.ts";
 import type { Betrag } from "./betraege";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, echteLecks, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
@@ -47,13 +47,13 @@ export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], pr
     const idVon: Record<string, string> = {}, fassung: Record<string, string> = {};
     const zurueck: Array<{ id: string; name: string; wert: string }> = [];
     const einer = (s: EingangStueck, i: number) => {
-      const r = maskieren(p, fs.schuetzen(fremdeEntschaerfen(s.text, map).text), p2, map, { firmen: true });
+      const r = maskieren(p, s.text, p2, map, { firmenRegel: fs });
       map = r.map;
       // Geprüft wird der Text mit den lesbaren Firmen – steckt ein verdeckter Name in einer Firma („Testfeld Bau GmbH“), ist das ein Leck.
       // Firmen, Stellen und Berufe selbst sind keins (Klaus 29.11., Gerätetest im Datei-Organizer: „Bulex Rechtsanwalt“, „Rechtsanwalt“,
       // „Allgemeine Vers“ hielten 10 von 12 Dateien zurück) – `echteLecks` aus dem Sortier-Kern prüft alle Werte, nicht nur den ersten.
-      const fertig = fs.zurueck(r.text);
-      const leck = echteLecks(fertig, mitNamensTeilen(map), firmen)[0] ?? (r.schonPseudonymisiert ? "nicht verdeckt" : null);
+      const fertig = r.text;
+      const leck = echteLecks(ebnen(fertig), mitNamensTeilen(werteEbnen(map)), firmen.map(ebnen))[0] ?? (r.schonPseudonymisiert ? "nicht verdeckt" : null);
       if (leck) { zurueck.push({ id: s.id, name: s.name, wert: leck }); return; }
       const k = kennung(i);
       idVon[k] = s.id; fassung[k] = fertig;

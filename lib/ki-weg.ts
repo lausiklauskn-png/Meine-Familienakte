@@ -4,7 +4,7 @@
  * (Firmen und Stellen bleiben lesbar), Klick zum Anbieter oder „Als Datei“, „KI fragt erst nach“, Antwort einfügen,
  * Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, Pin), echte Angaben zurück. Kein Netzweg, kein DOM.
  */
-import { fremdeEntschaerfen, leckSuchen, maskieren, zurueckfuehren, MARKE, type MaskeProfil } from "./maske.ts";
+import { leckSuchen, maskieren, zurueckfuehren, MARKE, type MaskeProfil } from "./maske.ts";
 import { auftragBauen, type Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, firmenBleiben, firmenSchuetzen } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
@@ -32,7 +32,7 @@ export function kiWegAuftrag(p: Pseudonymisierer, o: { zweck: KiZweck; wunsch: s
   const fs = firmenSchuetzen(firmen);
   const p2: MaskeProfil = { ...o.profil, nieVerdecken: [...(o.profil.nieVerdecken || []), ...firmen] };
   let map: Record<string, string> = {};
-  const teil = (t: string) => { const r = maskieren(p, fs.schuetzen(fremdeEntschaerfen(t, map).text), p2, map, { firmen: true }); map = r.map; return { text: fs.zurueck(ohneMarke(r.text)), leck: r.leck ?? (r.schonPseudonymisiert ? "nicht verdeckt" : null) }; };
+  const teil = (t: string) => { const r = maskieren(p, t, p2, map, { firmenRegel: fs }); map = r.map; return { text: ohneMarke(r.text), leck: r.leck ?? (r.schonPseudonymisiert ? "nicht verdeckt" : null) }; };
   let w = o.wunsch.trim() ? teil(o.wunsch.trim()) : { text: "", leck: null };
   const zurueckgehalten: string[] = [];
   const fassung: Array<{ kennung: string; text: string }> = [], roh: KiWegStueck[] = [];
