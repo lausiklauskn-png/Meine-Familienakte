@@ -238,38 +238,89 @@ export const teilText = (a: Pick<StapelAnalyse, "seiten">, seiten: number[]) => 
  *  auf das jede Seite zeigt. `copyPages` nimmt dann in jeden Teil alle Bilder mit – jeder Brief so groß wie der ganze Stapel (gemessen: 35 Teile eines
  *  70-Seiten-Scans 1.470 MB statt 42 MB), und Brücke, Arbeitsordner und Einlesen schleppen das je Brief. Hier bekommt jede Seite der GELADENEN Quelle
  *  (nur im Speicher; das Original bleibt Byte für Byte) eigene Ressourcen mit nur den XObjects (Bilder, Formulare), die ihr Inhalt mit „Do“ nennt.
- *  Was sich nicht sicher lesen lässt (unbekannter Filter, Name fehlt im Verzeichnis), bleibt unverändert. Rückgabe: Zahl der verschlankten Seiten. */
+ *  2.28.136 (HS5, DO-Messung: ein sichtbares Bild fehlte im getrennten Brief): gekürzt wird eine Seite NUR, wenn sicher ist, was sie zeichnet.
+ *  Mitgezählt wird auch, was Formulare (Form-XObjects), Anmerkungen und weiche Masken zeichnen; findet eines davon sein Bild nicht in den eigenen
+ *  Ressourcen (dann gelten die der Seite), oder ist etwas unklar (Muster, Type3-Schrift, ungewöhnlicher Name, anderer Filter oder Predictor, Bild im
+ *  Inhalt, Verschlüsselung, Lesefehler), bleibt die Seite, wie sie ist: lieber ein größerer Brief als ein fehlendes Bild.
+ *  Rückgabe: Zahl der verschlankten Seiten. */
 type PdfObj = { constructor: unknown };
+type PdfDictArt = PdfObj & { get: (k: unknown) => unknown; set: (k: unknown, v: unknown) => void; keys: () => Array<{ toString: () => string }>; clone: (c: unknown) => PdfDictArt };
+class Unklar extends Error {}
+/** Namen, die ein Inhaltsstrom mit „Do“ zeichnet (Namen mit „/“ davor). Richtig zerlegt: Texte, Kommentare und Hex-Texte zählen nicht. */
+export function gezeichneteNamen(inhalt: string): Set<string> {
+  const aus = new Set<string>(); let letzter = "", i = 0; const ENDE = /[\x00\t\n\f\r ()<>[\]{}/%]/;
+  while (i < inhalt.length) {
+    const c = inhalt[i];
+    if (c === "(") { let tiefe = 1; for (i++; i < inhalt.length && tiefe; i++) { if (inhalt[i] === "\\") i++; else if (inhalt[i] === "(") tiefe++; else if (inhalt[i] === ")") tiefe--; } if (tiefe) throw new Unklar("Text ohne Ende"); letzter = ""; continue; }
+    if (c === "%") { while (i < inhalt.length && !/[\r\n]/.test(inhalt[i])) i++; continue; }
+    if (c === "<" && inhalt[i + 1] !== "<") { const e = inhalt.indexOf(">", i); if (e < 0) throw new Unklar("Hex-Text ohne Ende"); i = e + 1; letzter = ""; continue; }
+    if (c !== "/" && ENDE.test(c)) { i++; continue; }
+    let e = i + 1; while (e < inhalt.length && !ENDE.test(inhalt[e])) e++;
+    const wort = inhalt.slice(i, e); i = e;
+    if (wort === "BI") throw new Unklar("Bild im Inhalt"); // seine Rohdaten lassen sich nicht sicher überspringen
+    if (wort === "Do") { if (!/^\/[A-Za-z0-9_.+-]+$/.test(letzter)) throw new Unklar("ungewöhnlicher Name"); aus.add(letzter); }
+    letzter = wort;
+  }
+  return aus;
+}
 export function ressourcenSchlank(quelle: unknown, pdfLib: unknown): number {
   const L = pdfLib as { PDFName?: { of: (s: string) => unknown }; PDFDict?: new (...a: never[]) => unknown; PDFArray?: new (...a: never[]) => unknown; PDFRawStream?: new (...a: never[]) => unknown; decodePDFRawStream?: (s: unknown) => { decode: () => Uint8Array } };
   if (!L.PDFName || !L.PDFDict || !L.PDFArray || !L.PDFRawStream || !L.decodePDFRawStream) return 0;
-  type Dict = PdfObj & { get: (k: unknown) => unknown; set: (k: unknown, v: unknown) => void; keys: () => Array<{ toString: () => string }>; clone: (c: unknown) => Dict };
-  const dok = quelle as { context: { lookup: (x: unknown) => unknown; obj: (o: object) => Dict }; getPages: () => Array<{ node: Dict & { getInheritableAttribute?: (k: unknown) => unknown; Contents?: () => unknown } }> };
+  const dok = quelle as { isEncrypted?: boolean; context: { lookup: (x: unknown) => unknown; obj: (o: object) => PdfDictArt; trailerInfo?: { Encrypt?: unknown } }; getPages: () => Array<{ node: PdfDictArt & { getInheritableAttribute?: (k: unknown) => unknown } }> };
+  if ((dok.isEncrypted || dok.context.trailerInfo?.Encrypt) && !(globalThis as { __ressourcenSchlankAlt?: boolean }).__ressourcenSchlankAlt) return 0;
   const ctx = dok.context; const N = (s: string) => L.PDFName!.of(s);
   const ist = (x: unknown, K: unknown) => !!x && ((x as PdfObj).constructor === K || x instanceof (K as new () => unknown));
-  const text = (st: unknown): string | null => {
-    if (ist(st, L.PDFRawStream)) { try { const b = L.decodePDFRawStream!(st).decode(); let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t; } catch { return null; } }
-    const c = (st as { getContents?: () => Uint8Array }).getContents?.(); if (!c) return null; let t = ""; for (let i = 0; i < c.length; i += 8192) t += String.fromCharCode(...c.subarray(i, i + 8192)); return t;
+  const dict = (x: unknown): PdfDictArt | null => { const o = ctx.lookup(x); return ist(o, L.PDFDict) ? o as PdfDictArt : null; };
+  const liste = (x: unknown): unknown[] | null => { const o = ctx.lookup(x); return ist(o, L.PDFArray) ? (o as { asArray: () => unknown[] }).asArray() : null; };
+  const strom = (x: unknown) => { const o = ctx.lookup(x); return ist(o, L.PDFRawStream) ? o as { dict: PdfDictArt } : null; };
+  /** Inhalt eines Stroms als Zeichen (ein Byte = ein Zeichen); nur ungepackt oder schlicht Flate, sonst unklar. */
+  const text = (st: { dict: PdfDictArt }): string => {
+    const filter = ctx.lookup(st.dict.get(N("Filter"))), namen = (liste(st.dict.get(N("Filter"))) || (filter ? [filter] : [])).map((x) => String(ctx.lookup(x)));
+    if (namen.some((x) => x !== "/FlateDecode" && x !== "/Fl") || namen.length > 1 || st.dict.get(N("F"))) throw new Unklar("Filter");
+    const roh = st.dict.get(N("DecodeParms")) ?? st.dict.get(N("DP"));
+    for (const x of liste(roh) || [roh]) { const p = dict(x); if (p && p.keys().length) throw new Unklar("Predictor"); }
+    const b = L.decodePDFRawStream!(st).decode(); let t = ""; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return t;
   };
+  /** Ressourcen, bei denen ohne „Do“ im Inhalt gezeichnet werden kann: Muster und Type3-Schriften → unklar; weiche Masken werden mitgeprüft. */
+  const nebenwege = (res: PdfDictArt | null, tiefe: number) => {
+    if (!res) return;
+    const muster = dict(res.get(N("Pattern"))); if (muster && muster.keys().length) throw new Unklar("Muster");
+    const schriften = dict(res.get(N("Font"))); for (const k of schriften?.keys() || []) if (String(ctx.lookup(dict(schriften!.get(k))?.get(N("Subtype")))) === "/Type3") throw new Unklar("Type3-Schrift");
+    const gs = dict(res.get(N("ExtGState"))); for (const k of gs?.keys() || []) { const maske = dict(dict(gs!.get(k))?.get(N("SMask"))); if (maske) formular(maske.get(N("G")), tiefe + 1); }
+  };
+  const geprueft = new Set<unknown>();
+  /** Ein Formular (auch die Darstellung einer Anmerkung): jedes Bild, das es zeichnet, muss in seinen eigenen Ressourcen stehen. */
+  const formular = (x: unknown, tiefe: number): void => {
+    const st = strom(x); if (!st) throw new Unklar("Formular nicht lesbar"); if (geprueft.has(st)) return; if (tiefe > 12) throw new Unklar("zu tief");
+    const res = dict(st.dict.get(N("Resources"))), xo = res && dict(res.get(N("XObject")));
+    nebenwege(res, tiefe);
+    for (const name of gezeichneteNamen(text(st))) { const k = xo?.keys().find((y) => y.toString() === name); if (!k) throw new Unklar("Bild steht nicht im Formular"); gezeichnet(xo!.get(k), tiefe); }
+    geprueft.add(st); // erst nach bestandener Prüfung; ein unklares wird bei jeder Seite wieder unklar
+  };
+  const gezeichnet = (x: unknown, tiefe: number) => {
+    const st = strom(x); if (!st) throw new Unklar("XObject nicht lesbar"); const art = String(ctx.lookup(st.dict.get(N("Subtype"))));
+    if (art === "/Form") formular(x, tiefe + 1); else if (art !== "/Image") throw new Unklar("unbekanntes XObject");
+  };
+  const darstellung = (x: unknown) => { if (strom(x)) formular(x, 1); else for (const k of dict(x)?.keys() || []) if (strom(dict(x)!.get(k))) formular(dict(x)!.get(k), 1); };
+  /** Nur für die Gegenprobe (`__ressourcenSchlankAlt`): Stand 2.28.131 bis 2.28.135 – zählt allein die „Do“ im Seiteninhalt, ohne jede Prüfung. */
+  const alt = (p: { node: PdfDictArt }) => { const aus = new Set<string>(); for (const r of liste(p.node.get(N("Contents"))) || [p.node.get(N("Contents"))]) { const b = L.decodePDFRawStream!(strom(r)).decode(); for (const m of Array.from(b, (c) => String.fromCharCode(c)).join("").matchAll(/\/([^\s/[\]()<>{}%]+)\s*Do\b/g)) aus.add(`/${m[1]}`); } return aus; };
+  const alterStand = !!(globalThis as { __ressourcenSchlankAlt?: boolean }).__ressourcenSchlankAlt;
   let n = 0;
   for (const p of dok.getPages()) {
     try {
-      const res = ctx.lookup(p.node.getInheritableAttribute?.(N("Resources")) ?? p.node.get(N("Resources"))) as Dict | undefined;
-      if (!res || !ist(res, L.PDFDict)) continue;
-      const xo = ctx.lookup(res.get(N("XObject"))) as Dict | undefined;
-      if (!xo || !ist(xo, L.PDFDict)) continue;
+      const res = dict(p.node.getInheritableAttribute?.(N("Resources")) ?? p.node.get(N("Resources"))); if (!res) continue;
+      const xo = dict(res.get(N("XObject"))); if (!xo) continue;
       const alle = xo.keys(); if (alle.length < 2) continue;
-      const roh = ctx.lookup(p.node.get(N("Contents")));
-      const teile = ist(roh, L.PDFArray) ? (roh as { asArray: () => unknown[] }).asArray().map((r) => ctx.lookup(r)) : [roh];
-      let inhalt = ""; let ok = true;
-      for (const st of teile) { const t = st ? text(st) : null; if (t === null) { ok = false; break; } inhalt += `${t}\n`; }
-      if (!ok) continue;
-      const genutzt = new Set<string>(); for (const m of inhalt.matchAll(/\/([^\s/[\]()<>{}%]+)\s*Do\b/g)) genutzt.add(`/${m[1]}`);
-      const da = new Set(alle.map((k) => k.toString()));
-      if ([...genutzt].some((g) => !da.has(g)) || genutzt.size >= alle.length) continue; // fehlt ein Name oder braucht sie alle: so lassen
+      if (alterStand) { const g = alt(p), x = ctx.obj({}), neu = res.clone(ctx); if ([...g].some((y) => !alle.some((k) => k.toString() === y)) || g.size >= alle.length) continue; for (const k of alle) if (g.has(k.toString())) x.set(k, xo.get(k)); neu.set(N("XObject"), x); p.node.set(N("Resources"), neu); n++; continue; }
+      const inhalt = (liste(p.node.get(N("Contents"))) || [p.node.get(N("Contents"))]).map((r) => { const st = strom(r); if (!st) throw new Unklar("Inhalt"); return text(st); }).join("\n");
+      const genutzt = gezeichneteNamen(inhalt), da = new Map(alle.map((k) => [k.toString(), k]));
+      if (genutzt.size >= alle.length) continue; // braucht alle
+      nebenwege(res, 0);
+      for (const g of genutzt) { const k = da.get(g); if (!k) throw new Unklar("Name fehlt"); gezeichnet(xo.get(k), 0); }
+      for (const a of liste(p.node.get(N("Annots"))) || []) { const ap = dict(dict(a)?.get(N("AP"))); for (const k of ap?.keys() || []) darstellung(ap!.get(k)); }
       const neuXo = ctx.obj({}); for (const k of alle) if (genutzt.has(k.toString())) neuXo.set(k, xo.get(k));
       const neuRes = res.clone(ctx); neuRes.set(N("XObject"), neuXo); p.node.set(N("Resources"), neuRes); n++;
-    } catch { /* Seite so lassen */ }
+    } catch { /* unklar: Seite so lassen */ }
   }
   return n;
 }
