@@ -1,4 +1,6 @@
 import { workspaceStorage } from "../lib/demo-workspace.ts";
+import { FREMD_NEIN } from "../lib/fremdsprache";
+import { fremdFrage } from "./fremd-frage";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Copy, Download, FileText, Maximize2, Minimize2, Minus, Square, Undo2, Upload, X } from "lucide-react";
@@ -154,13 +156,14 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
     catch { onStateChange("failed"); onNotice({ kind: "error", text: "Der Auftrag konnte nicht automatisch kopiert werden. Bitte markiere den Text unter „Was sieht die KI?“ und kopiere ihn von Hand." }); return false; }
   };
   const bereit = Boolean(auftrag) && !auftrag?.leck && (zweck === "sortieren" ? stuecke.length > 0 : wunsch.trim().length > 0 || stuecke.length > 0);
+  const darfHinaus = async (text: string) => { const ja = await fremdFrage(text); if (!ja) onNotice({ kind: "info", text: FREMD_NEIN }); return ja; };
   const zurKi = async (url?: string) => {
-    if (!auftrag || !bereit) return;
+    if (!auftrag || !bereit || !await darfHinaus(auftrag.text)) return;
     await kopieren(auftrag.text, "Auftrag kopiert – bei der KI einfügen und senden, dann die Antwort hier einfügen.");
     if (url) window.open(url, "_blank", "noopener,noreferrer");
   };
-  const alsDatei = () => {
-    if (!auftrag || !bereit) return;
+  const alsDatei = async () => {
+    if (!auftrag || !bereit || !await darfHinaus(auftrag.text)) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([auftrag.text], { type: "text/markdown;charset=utf-8" }));
     a.download = `KI-Auftrag-${auftrag.id}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -214,8 +217,8 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
     {auftrag && auftrag.zurueckgehalten.length > 0 && <p className="fine-print">Zurückgehalten: {auftrag.zurueckgehalten.join(", ")}</p>}
     <div className="modal-actions" data-ki-wege style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
       {ZIELE.map((z) => <button key={z.name} type="button" className="button secondary" disabled={!bereit} onClick={() => void zurKi(z.url)} data-ki-ziel={z.name}><Copy size={15}/> {z.name}</button>)}
-      <button type="button" className="button secondary" disabled={!auftrag || Boolean(auftrag.leck)} onClick={() => auftrag && void kopieren(auftrag.text, "Auftrag kopiert – bei der KI einfügen und senden.")} data-ki-kopieren>{kopiertAn === "auftrag" ? <><Check size={15}/> Kopiert</> : <><Copy size={15}/> Auftrag kopieren</>}</button>
-      <button type="button" className="button secondary" disabled={!bereit} onClick={alsDatei} data-ki-datei><Download size={15}/> Als Datei</button>
+      <button type="button" className="button secondary" disabled={!auftrag || Boolean(auftrag.leck)} onClick={() => { if (auftrag) void darfHinaus(auftrag.text).then((ja) => ja && kopieren(auftrag.text, "Auftrag kopiert – bei der KI einfügen und senden.")); }} data-ki-kopieren>{kopiertAn === "auftrag" ? <><Check size={15}/> Kopiert</> : <><Copy size={15}/> Auftrag kopieren</>}</button>
+      <button type="button" className="button secondary" disabled={!bereit} onClick={() => void alsDatei()} data-ki-datei><Download size={15}/> Als Datei</button>
       <button type="button" className="button secondary" onClick={() => { onClose(); grossesKiFenster(); }} title="Mehr Platz: ganze Ordner, Fotos, Wörter von Hand verdecken, Bildstellen abdecken, Mistral mit eigenem Schlüssel" data-ki-gross><Maximize2 size={15}/> Großes Fenster</button>
     </div>
 

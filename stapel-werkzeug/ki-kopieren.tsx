@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 /** `kennungen`: „T1 = Dateiname“ – nur auf dem Gerät gezeigt, damit Rückfragen der KI („Was ist T4?“) zuzuordnen sind. */
 export type KopierSchritt = { auftrag: string; lesen: (antwort: string) => number; kennungen?: Array<{ k: string; name: string }> };
 
-export function KiKopierFenster({ titel, grund, auftraege: alleAuftraege, onClose }: { titel: string; grund: string; auftraege: KopierSchritt[]; onClose: () => void }) {
+export function KiKopierFenster({ titel, grund, auftraege: alleAuftraege, onClose, darfHinaus }: { titel: string; grund: string; auftraege: KopierSchritt[]; onClose: () => void; /** Rückfrage der App, bevor ein Auftrag kopiert wird (z. B. Text in einer anderen Sprache); ein Text = Grund, warum nicht */ darfHinaus?: (auftrag: string) => Promise<string | null> }) {
   // F4 (Runde 7): nie einen leeren Auftrag zum Kopieren anbieten
   const auftraege = (globalThis as { __leerAuftragAlt?: boolean }).__leerAuftragAlt ? alleAuftraege : alleAuftraege.filter((x) => x.auftrag.trim());
   const [k, setK] = useState(0);
@@ -16,7 +16,7 @@ export function KiKopierFenster({ titel, grund, auftraege: alleAuftraege, onClos
   const [stand, setStand] = useState("");
   const jetzt = auftraege[k];
   const n = auftraege.length;
-  const kopieren = async () => { try { await navigator.clipboard.writeText(jetzt.auftrag); setStand("Kopiert – jetzt in die KI einfügen."); } catch { setStand("Kopieren ging nicht – bitte den Text markieren und kopieren."); } };
+  const kopieren = async () => { const nein = await darfHinaus?.(jetzt.auftrag); if (nein) { setStand(nein); return; } try { await navigator.clipboard.writeText(jetzt.auftrag); setStand("Kopiert – jetzt in die KI einfügen."); } catch { setStand("Kopieren ging nicht – bitte den Text markieren und kopieren."); } };
   const uebernehmen = () => {
     const z = jetzt.lesen(antwort);
     if (!z) { setStand("In der Antwort war nichts Lesbares – bitte die ganze Antwort (mit [ … ]) einfügen."); return; }

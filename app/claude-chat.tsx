@@ -380,7 +380,7 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       const gemeldet = new Set<string>();
       const aufSchritt = (s: Schritt) => { for (const x of s.gesperrt) if (!gemeldet.has(x.kennung)) { gemeldet.add(x.kennung); anhaengen({ art: "halt", titel: x.titel, grund: x.grund }); } };
       const r = await auftragFahren({
-        bote: claudeBote(stand.schluessel), modell: einstellungen.modell, modus, verlauf: g.verlauf, map: g.map, frage: text, verlaufVerwerfen: gesundheitAn && verlaufMitGesundheit(g.verlauf),
+        bote: claudeBote(stand.schluessel, { offen: modus === "offen" }), modell: einstellungen.modell, modus, verlauf: g.verlauf, map: g.map, frage: text, verlaufVerwerfen: gesundheitAn && verlaufMitGesundheit(g.verlauf),
         lage: `Heute: ${new Date().toISOString().slice(0, 10)} · Geöffnete Seite der App: ${seite}${gesundheitAn ? "" : ` · ${GESUNDHEIT_FREI}`}${frueher ? ` · Deine Vorschläge bisher: ${frueher}` : ""} · Ausgeschaltete Werkzeuge: ${aus.length ? aus.join(", ") : "keine"}`,
         zuschnitt: { werkzeuge: aktiveWerkzeuge(wahl) },
         ...(mit.length ? { bilder: mit.map((b) => ({ typ: b.typ, daten: b.daten })) } : {}),
