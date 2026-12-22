@@ -16,6 +16,11 @@ const FREMD = {
   Niederländisch: "Geachte mevrouw Proef, wij hebben uw betaling niet ontvangen.", Tschechisch: "Vážená paní Zkušební, prosím zaplaťte fakturu.",
   Ungarisch: "Tisztelt Próba Anna, kérjük fizesse be az összeget.", Griechisch: "Αγαπητή κυρία Δοκιμή, παρακαλώ πληρώστε.", Arabisch: "السيدة آنا المحترمة، يرجى دفع الفاتورة",
 };
+fall("Kurze Zeilen (Beleg, Suchfrage, nur Anschrift) – allein und mitten in einem langen deutschen Auftrag", () => {
+  const deutsch = "Bitte ordne die folgenden Unterlagen ein und antworte nur mit der Liste.\n".repeat(20);
+  for (const t of ["BILL TO: John Inventedson, 12 Elm Street, Sampletown", "Refund 50.00 EUR to John Inventedson", "FATURA\nAlıcı: Kerem Örnekoğlu\nToplam 119,00 EUR", "12 rue des Tilleuls, 75999 Exempleville", "Rogamos devolver 50,00 EUR a Lucía Inventada", "Si prega di rimborsare 50,00 EUR a Ginevra Inventati", "ИНН 770099012345 счёт", "Passport No. 533401372, date of birth 12 March 1980", "Phone 0113 496 0123, John Probewood, 14 Meadow Road"])
+    for (const x of [t, `${deutsch}${t}\n${deutsch}`]) assert.ok(fremdsprachig(x), t);
+});
 for (const [s, t] of Object.entries(FREMD)) fall(`${s} erkannt, auch mitten in einem deutschen Auftrag`, () => {
   assert.ok(fremdsprachig(t)); const deutsch = "Bitte ordne die folgenden Unterlagen ein und antworte nur mit der Liste. Die Namen sind durch Platzhalter ersetzt.\n".repeat(20);
   assert.ok(fremdsprachig(`${deutsch}### T1\n${t}\n${deutsch}`), "im Auftrag");
@@ -23,7 +28,7 @@ for (const [s, t] of Object.entries(FREMD)) fall(`${s} erkannt, auch mitten in e
 });
 immer("Deutsche Texte, fremde Namen und Produktnamen lösen keine Frage aus", () => {
   for (const t of ["Sehr geehrte Frau Testfeld, bitte zahlen Sie den Betrag bis 12.03. an die Stadtwerke.", "Adobe Creative Cloud All Apps, The North Face Jacke, Bed and Breakfast London, USB-C Cable for iPhone, House of Cards", "Best of Rock – Tickets for the Show in Kiel, 2 Karten zu je 40 EUR",
-    "Łukasz Testowski, Çiçek Deneme, José Prueba, Zoë Prova", "De La Cruz, Maria; Van der Heide, Ole; El Hadi, Omar", "α, β und γ sind Winkel. Ω = 5", "Netflix Premium Monthly, Spotify Family, Amazon Prime Video, Google One", "TÜV NORD IT OR NO", ""]) assert.equal(fremdsprachig(t), false, t);
+    "Łukasz Testowski, Çiçek Deneme, José Prueba, Zoë Prova", "De La Cruz, Maria; Van der Heide, Ole; El Hadi, Omar", "α, β und γ sind Winkel. Ω = 5", "Netflix Premium Monthly, Spotify Family, Amazon Prime Video, Google One", "TÜV NORD IT OR NO", "Mr. Wash Autoservice AG Rechnung 12,50 EUR", "10 Euro pro St. und 5 Stück", "via Telefon 0431 987654", "Amazon Prime Mitgliedschaft 8,99", "Café Crème 3,20", "Honorar (russisch): счёт, Rechnung 12", ""]) assert.equal(fremdsprachig(t), false, t);
   for (const d of readdirSync(new URL("../tests/testdateien/", import.meta.url)).filter((x) => /\.(txt|csv)$/.test(x))) assert.equal(fremdsprachig(readFileSync(new URL(`../tests/testdateien/${d}`, import.meta.url), "utf8")), false, d);
 });
 fall("Ein Ja gilt für genau diesen Text, auch in Teilen und im nächsten Auftrag; ein anderer fragt neu", () => {
