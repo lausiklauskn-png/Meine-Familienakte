@@ -401,7 +401,7 @@ const ZUSATZ_DANACH = new RegExp(`^[ \\t]+(?:der|des|dem|am|an der|an den|zum|zu
 const KEIN_VORWORT = new Set("der die das den dem des ein eine einen einem einer eines dieser diese dieses diesen diesem jeder jede jedes welcher welche welches alle viele mehrere beide im am in an auf auch ab aus bei beim zum zur vom von mit nach und oder auf unser unsere ihr ihre mein meine sein seine kein keine erster erste erstes zweiter zweite zweites dritter dritte drittes letzter letzte letztes nächster nächste nächstes weiterer weitere weiteres freier freie freies leeres neues herr herrn frau familie wohnhaft anschrift adresse straße strasse platz weg etage tel telefon".split(" "));
 function strassenSuchen(text: string): string[] {
   const out: string[] = [];
-  if (LECK_TEILE_AUS() || H8_AUS()) return out; // Gegenproben: ältere Stände kannten die Straßensuche nicht
+  if (LECK_TEILE_AUS() || H8_AUS() || M11_AUS()) return out; // Gegenproben: ältere Stände kannten die Straßensuche nicht
   for (const m of text.matchAll(/\p{L}+/gu)) {
     const wort = m[0], i = m.index!, laut = wort.length <= 40 ? wort.slice(-14) : ""; if (!laut) continue;
     const eigen = STRASSENWORT.test(wort), endung = !eigen && STRASSENENDE.test(laut), haus = !eigen && !endung && NUR_VERBUNDEN.test(wort); if (!eigen && !endung && !haus) continue;
