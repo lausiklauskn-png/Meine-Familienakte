@@ -102,7 +102,7 @@ import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSe
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { OriginalZeile, type OriginalTat } from "./original-zeile";
-import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
+import { offeneVorschau, openFile, pdfAblageSetzen, pdfBearbeitenSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
 import { dateiTeilen, dateiOeffnenNativ, teilenText } from "./teilen";
 import { dateiDrucken, druckerEinrichten, druckerEinrichtenMoeglich, DRUCKER_HILFE } from "./drucken";
 import { lazy, Suspense } from "react";
@@ -1641,6 +1641,8 @@ function HealthPortalContent() {
   // 2.28.122: „Alle“ setzt den Haken fest – liest den Stand erst beim Schreiben, nicht aus der (evtl. veralteten) Darstellung.
   const alleCentralIntakeSetzen = (ids: string[], wert: boolean) => setCentralIntakeQueue((current) => current.map((item) => ids.includes(item.id) ? { ...item, selected: wert } : item));
   // PDF-Raum: Bestandsdokumente kehren zum selben Eintrag zurück; neue/ungebundene Dateien gehen in den Eingang.
+  const inWfpdfRef = useRef<(id: string) => void>(() => undefined);
+  useEffect(() => { pdfBearbeitenSetzen((id) => inWfpdfRef.current(id)); return () => pdfBearbeitenSetzen(null); }, []);
   const inWorkflowPdf = async (id: string, zurueckZiel?: string) => {
     if (!vaultHandle) { go("security"); return; }
     const anfrage = ++wfpdfAnfrage.current;
@@ -1662,6 +1664,7 @@ function HealthPortalContent() {
     }
     catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Unterlage konnte nicht geöffnet werden." }); }
   };
+  useEffect(() => { inWfpdfRef.current = (id) => void inWorkflowPdf(id); });
   const dateiInWorkflowPdf = (datei: File) => { wfpdfAnfrage.current++; setWfpdfSitzung(null); setWfpdfOeffnen([datei]); setWfpdfScan(false); setWfpdfStart((n) => n + 1); go("workflowpdf"); };
   const inProTresor = async (id: string) => {
     if (!vaultHandle) return;
