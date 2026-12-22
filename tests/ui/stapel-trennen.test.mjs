@@ -153,6 +153,9 @@ try {
     const rest = await page.locator("[data-stapel-teil]", { hasText: "von 2" }).count();
     return soll(teile.filter((t) => /Brief \d von 2/.test(t)).length >= 2 && rest === 0, { teile, rest }) && `Teile ${teile.filter((t) => /von 2/.test(t)).join(", ")} → zurückgeholt, ${rest} Teile übrig (abgelegte Briefe des vorigen Ablaufs bleiben)`;
   });
+  await step("2.28.138: die Bibliothek, mit der die Akte trennt und speichert, trägt den Baustein „PDF ohne Reste“ (copyPages und save)", async () => {
+    const r = await page.evaluate(() => { const P = window.PDFLib?.PDFDocument?.prototype; return { kopieren: !!P?.copyPages?.__kern, speichern: !!P?.save?.__kern }; }); return soll(r.kopieren && r.speichern, r);
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 
   // ---------- Rahmen: Handy und Tablet ----------
