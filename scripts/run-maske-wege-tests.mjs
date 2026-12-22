@@ -276,11 +276,24 @@ await fall("Trennstellen prüfen", async () => {
     const offen = STRASSEN.flatMap((s) => [`${s}`, `Er wohnt in der ${s}.`, `Lieferung an ${s} erfolgt.`, `An Frau Mara Testfeld, ${s}`, `Objekt (${s})`].map((satz) => zu(satz)).filter((v) => s.split(/[^\p{L}]+/u).filter((x) => x.length > 3).some((x) => v.includes(x)) || /\d/.test(v.replace(/⟦[^⟧]*⟧/g, ""))));
     assert.ok(!offen.length, `noch lesbar (${offen.length}): ${offen.slice(0, 6).join(" | ")}`);
   });
+  // Weitere Formen aus den Proben von Private Akte (0.9.62), Datei-Organizer (0.4.53) und Workflow PDF Pro, in zwölf Umgebungen
+  await fall("Straße mit angehängter oder allein stehender Endung: „Kornmarkt 7“, „Lindenhof 3“, „Neuer Wall 10“, „Ernst-Reuter-Haus 4“ – in jeder Umgebung", () => {
+    const formen = ["Lange Straße 4", "Alte Straße 12", "Berliner Allee 10 a", "Karl-Marx-Str. 5", "Platz der Einheit 2", "Lange Gasse 1", "Heinrich-Heine-Ring 12", "Lange Str. 12", "Breiter Weg 5", "Kleine Gasse 3", "Hans Sachs Weg 3", "Unter den Linden 5", "St.-Johannes-Straße 4", "Bahnhof-Straße 12", "Konrad-Adenauer-Ufer 3", "Käthe-Kollwitz-Str.12",
+      "Lerchenstieg 14", "Rosenpfad 2", "Lindenhof 3", "Willy-Brandt-Promenade 9", "KARL-MARX-STRASSE 5", "Berliner Platz 3-5", "Straße des 17. Juni 135a", "Karl-Marx-\nStraße 5", "Neuer Wall 10", "Rotes Feld 3", "Kornmarkt 7", "Mühlgraben 12", "Kaiserwall 30", "Mühlenkamp 14", "Rosenwinkel 3", "Strandpromenade 8", "Kirchberg 4", "KORNMARKT 7", "Stadtgraben 5 b",
+      "Alter Markt 5", "Weg am Berg 4", "Ernst-Reuter-Haus 4", "Hinter dem Hof 8", "Lerchenfeld 3", "Jungfernstieg 7", "Sonnenhang 4", "Seeblick 2", "Brunnentwiete 6"];
+    const umgebung = [["Er wohnt in ", " und zahlt morgen."], ["Anfahrt über ", ", danach links."], ["Sie wohnt ", " bis morgen."], ["Sie wohnt ", ", 24103 Kiel, seit Mai."], ["Sie wohnt ", " 24103 Kiel"], ["Sie wohnt ", ", D-24103 Kiel"], ["Sie wohnt ", " | 24103 KIEL"], ["Herrn\nOle Brinkholm\n", "\n24103 Kiel\n\nSehr geehrter Herr Brinkholm,"], ["Anschrift: ", ", 24103 Kiel."], ["(", ")"], ["„", "“"], ["Schaden: ", ""]];
+    const offen = formen.flatMap((s) => umgebung.map(([v, h]) => zu(v + s + h)).filter((t) => { const rest = t.replace(/⟦[^⟧]*⟧/g, ""); return s.split(/[^\p{L}]+/u).filter((x) => x.length > 3 && !/^(?:Straße|Platz|Allee)$/.test(x)).some((x) => rest.includes(x)); }));
+    assert.deepEqual(offen, []);
+    const nochmal = zu("Sie wohnt Karl-Marx-Straße 5. Die Karl-Marx-Straße ist gesperrt."); assert.ok(!/Marx/.test(nochmal), nochmal);
+  });
+  await fall0("Keine Straße: Endungen gewöhnlicher Wörter bleiben lesbar („Anstieg 5“, „Eingabefeld 3“, „Bauhof 2“)", () => {
+    for (const s of ["Der Anstieg 5 ist steil.", "Der Supermarkt 3 hat offen.", "Preisanstieg 5 Prozent.", "Friedhof 3 bleibt zu.", "Der Bauhof ist zu.", "Bauhof 2 öffnet um 8 Uhr.", "Aktienmarkt 2026 im Überblick", "Überblick 2: Kosten", "Eingabefeld 3 ausfüllen", "Erstes Feld 3 ausfüllen", "Blickwinkel 45 Grad", "Lernpfad 3: Bruchrechnen", "Anhang 3 liegt bei.", "Treffen am Bahnhof 5 Minuten vorher.", "Damm 3 von 4 ist fertig.", "Tabelle Straße 3 und Weg 4.", "Alte Straße 12 m breit.", "VIP-Platz 3 ist frei.", "Neuer Markt 2026", "Am Hof 5 Autos", "Handlungsfeld 2: Bildung", "Heidelberg 3 Tage"]) assert.equal(zu(s).split("\n").pop(), s);
+  });
   await fall0("Keine Straße: gewöhnliche Sätze bleiben lesbar", () => {
     for (const s of ["Die Straße 5 Meter weiter", "Der Weg 2 führt ans Ziel", "Platz 3 im Rennen", "Karl-Marx-Straße ist gesperrt", "auf Platz 1 der Liste", "Zahlungs-Weg 3: Lastschrift", "Arbeits-Platz 3 frei", "Dienst-Weg 4 km", "Schul-Weg 2026", "Parkplatz 20,00 EUR"]) assert.equal(zu(s).split("\n").pop(), s);
   });
   await fall("Lange Bindestrich-Wörter halten die Maske nicht auf (vorher verdoppelte jeder Teil die Zeit)", () => {
-    const gemessen = []; for (const n of GEGEN || globalThis.__leckTeileAus ? [26] : [50, 3000]) for (const t2 of ["Ab-".repeat(n), `${"Karl-".repeat(n)}Straße 5`, `${"Ab.-".repeat(n)}Straße 5`, "Lange ".repeat(n) + "Straße 5", "-Straße".repeat(n)]) { const t0 = Date.now(); maske.maskeFunde(t2); gemessen.push([t2.slice(0, 12), n, Date.now() - t0]); }
+    const gemessen = []; for (const n of GEGEN || globalThis.__leckTeileAus ? [26] : [50, 3000]) for (const t2 of ["Ab-".repeat(n), `${"Karl-".repeat(n)}Straße 5`, `${"Ab.-".repeat(n)}Straße 5`, "Lange ".repeat(n) + "Straße 5", "-Straße".repeat(n), "Kornmarkt ".repeat(n) + "7", "Neuer Markt 3 ".repeat(n), "Karl-\n".repeat(n) + "Straße 5"]) { const t0 = Date.now(); maske.maskeFunde(t2); gemessen.push([t2.slice(0, 12), n, Date.now() - t0]); }
     const langsam = gemessen.filter((x) => x[2] > 1500); assert.ok(!langsam.length, JSON.stringify(langsam));
   });
   await fall0("Füllzeichen, die als Buchstabe zählen (U+3164, U+115F, U+1160, U+FFA0): 20 000 Zeichen in höchstens 2 s, Name gesehen", () => {
