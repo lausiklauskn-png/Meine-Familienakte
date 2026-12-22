@@ -164,6 +164,13 @@ await fall("Teil 3: Name und Rufnummer über den Zeilenumbruch, Rufnummer mit St
   weg([["Lüdtke zahlt. Müller mahnt.", "Lüdtke", "Müller"], ["heute zahlt lüdtke nicht", "lüdtke"]], D); assert.equal(zu("Im Winter zahlt niemand.", D).includes("Im Winter"), true);
   for (const t of ["Frau Mara\nTestfeld, Tel. 0170\n1234567, Ruf 0171 – 5550123"]) { const v = D.verdecken(t, {}); assert.equal(D.zurueck(v.text, v.map).text, t); }
 });
+await fall("Teil 3 (Workflow PDF): Gedankenstriche in Nummer und Doppelname; Kopf einer Abrechnung und Beträge sind keine Angaben; keine Gesundheitsgruppe hinter dem Platzhalter", async () => {
+  const T = claudeTor(p, { personen: ["Mara Li"], stellen: [] });
+  for (const z of "‐‑‒–—―−") weg([[`Ruf 0431${z}556677 an, Mara Müller${z}Lüdtke kommt`, "5566", "Lüdtke"]], T);
+  for (const t of ["Name Verbrauch Kosten\nWohnung 1 120 kWh 40,00 EUR", "Stellplatz 20,00 EUR\nParkplatz 12 EUR"]) assert.ok(zu(t, T).includes(t), zu(t, T));
+  const v = zu("Lies die Liste. Mara Li liest. Diagnose: F32.1", T); assert.ok(v.includes("Lies die Liste.") && !/F32|Mara|\[/.test(v), v); assert.ok(/⟦ADRESSE/.test(zu("wohnt Rosenplatz 20, 24103 Kiel", T)));
+});
+await fall0("Teil 3: lange Ketten halten die Maske nicht an", async () => { const ab = performance.now(); for (const l of ["A-".repeat(20000), "Anna-".repeat(8000), "Alpha Beta ".repeat(3000)]) zu(l, claudeTor(p, leer)); assert.ok(performance.now() - ab < 15000, `${performance.now() - ab} ms`); });
 await fall0("Teil 3: Zeilen nach einem Namen und gewöhnliche Zahlen bleiben lesbar", async () => {
   for (const [t, bleibt] of [["Sehr geehrte Frau Mara\nVielen Dank für Ihr Schreiben", "Vielen Dank für Ihr Schreiben"], ["Frau Beispiel\nRechnung Nr. 3", "Rechnung Nr. 3"], ["Betrag 0171 - 20 Stück\n2026 - 12\nNr. 0170\n12 Teile", "0171 - 20 Stück\n2026 - 12\nNr. 0170\n12 Teile"], ["Haus 0123 - 456 Seiten", "0123 - 456 Seiten"]]) { const v = zu(t, claudeTor(p, leer)); assert.ok(v.includes(bleibt), v); }
 });

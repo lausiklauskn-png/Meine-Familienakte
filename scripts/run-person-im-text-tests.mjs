@@ -23,7 +23,7 @@ soll(personTreffer(erik, "ERIK PROBEMANN · LINDENWEG 4 · 12345 BEISPIELSTADT")
 soll(personImText([], "Erik Probemann") === null && personImText(P, "") === null, "ohne Personen / ohne Text → null");
 // Haushalt für den Organizer: nur Kennung, Vorname, Nachname, Anrede (Rolle oder Alter) – keine Anschrift, keine Nummern
 const H = haushaltFuerRahmen([{ id: "P-1", name: "Erik Probemann", rolle: "Vater" }, { id: "P-2", name: "Lina Probemann", rolle: "Mutter" }, { id: "P-3", name: "Ben Probemann", rolle: "", geburt: "2015-05-03" }, { id: "P-4", name: "Oma", rolle: "Großmutter" }], new Date(2026, 11, 19));
-soll(H?.name === "Probemann" && H.personen.map((p) => `${p.vorname}/${p.name}/${p.anrede}`).join() === "Erik/Probemann/Herr,Lina/Probemann/Frau,Ben/Probemann/Kind", "Haushalt: Vater → Herr, Mutter → Frau, unter 18 → Kind; nur Vorname ohne Nachname fällt weg", H);
+soll(H?.name === "Probemann" && H.personen.map((p) => `${p.vorname}/${p.name}/${p.anrede}`).join() === "Erik/Probemann/Herr,Lina/Probemann/Frau,Ben/Probemann/Kind,Oma//Frau", "Haushalt: Vater → Herr, Mutter → Frau, unter 18 → Kind; nur ein Wort → Vorname ohne Nachname (2.28.137, sonst kennt die Maske des Organizers ihn nicht)", H);
 soll(!/strasse|plz|nummer|geburt/i.test(JSON.stringify(H)), "Haushalt ohne Anschrift, Nummern, Geburtsdatum", H);
-soll(haushaltFuerRahmen([]) === null, "Gegenprobe: ohne Personen kein Haushalt (Organizer bleibt beim heutigen Weg)");
+soll(JSON.stringify(haushaltFuerRahmen([])) === '{"name":"","personen":[]}', "Akte ohne Personen: leerer Haushalt, nicht null – null heißt „Akte lädt noch“ und hielte den KI-Auftrag im Organizer an (2.28.137)");
 console.log(`\nPerson im Text: ${n} grün`);

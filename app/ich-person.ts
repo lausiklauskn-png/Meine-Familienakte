@@ -3,6 +3,7 @@
 import { haushaltFuerRahmen, ichFuerRahmen, ichImText, personenStand, personImText, type HaushaltFuerRahmen, type HaushaltQuelle, type IchFuerRahmen, type IchImText, type IchPerson, type PersonAbgleich, type PersonTreffer } from "../lib/ich-abgleich.ts";
 import { steckbriefLesen } from "../lib/person-steckbrief";
 import { handyBesitzer } from "./handy-besitzer";
+import { akteProfil } from "./akte-profil";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 
 type PersonDaten = { displayName?: string; rolle?: string; street?: string; postalCode?: string; city?: string; birthDate?: string };
@@ -44,4 +45,5 @@ export const ichImTextRahmen = (text: string): IchImText => ichImText(ich(), Str
 /** 2.28.128 (HS5/Klaus 19.12.): um welche Person der Akte geht es? Nur Kennung, Name, Trefferarten, sicher – nie Anschrift oder Nummer. */
 export const personImTextRahmen = (text: string): PersonTreffer | null => personImText(abgleich, String(text || ""));
 /** 2.28.128 (HS5 19.12.): alle Personen der Akte als Haushalt – nur Kennung, Vorname, Nachname, Anrede/Rolle */
-export const haushaltRahmen = (): HaushaltFuerRahmen | null => haushaltFuerRahmen(haushaltQuelle);
+/** null nur, solange die Akte noch nicht geladen ist (2.28.137) – ohne Personen kommt ein leerer Haushalt */
+export const haushaltRahmen = (): HaushaltFuerRahmen | null => (akteProfil() ? haushaltFuerRahmen(haushaltQuelle) : null);

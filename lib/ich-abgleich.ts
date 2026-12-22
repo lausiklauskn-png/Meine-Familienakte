@@ -127,16 +127,15 @@ function alterJahre(geburt: string | undefined, heute: Date): number | null {
   let a = heute.getFullYear() - j; if (heute.getMonth() + 1 < mo || (heute.getMonth() + 1 === mo && heute.getDate() < t)) a--;
   return a;
 }
-export function haushaltFuerRahmen(quelle: ReadonlyArray<HaushaltQuelle>, heute = new Date()): HaushaltFuerRahmen | null {
+export function haushaltFuerRahmen(quelle: ReadonlyArray<HaushaltQuelle>, heute = new Date()): HaushaltFuerRahmen {
   const personen = quelle.map((q) => {
     const teile = String(q.name || "").trim().split(/\s+/).filter(Boolean);
-    if (teile.length < 2) return null;
+    if (!teile.length) return null;
     const rolle = String(q.rolle || ""), alter = alterJahre(q.geburt, heute);
     const anrede = KIND_ROLLE.test(rolle) || (alter !== null && alter < 18) ? "Kind" : FRAU_ROLLE.test(rolle) ? "Frau" : HERR_ROLLE.test(rolle) ? "Herr" : "";
-    return { id: q.id, vorname: teile[0], name: teile[teile.length - 1], anrede };
+    return { id: q.id, vorname: teile[0], name: teile.length > 1 ? teile[teile.length - 1] : "", anrede }; // nur ein Wort („Mara“): Vorname, damit der Organizer es verdecken kann
   }).filter((p): p is { id: string; vorname: string; name: string; anrede: string } => !!p);
-  if (!personen.length) return null;
-  const zahl = new Map<string, number>(); for (const p of personen) zahl.set(p.name, (zahl.get(p.name) || 0) + 1);
-  const name = [...zahl.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const zahl = new Map<string, number>(); for (const p of personen) if (p.name) zahl.set(p.name, (zahl.get(p.name) || 0) + 1);
+  const name = [...zahl.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
   return { name, personen };
 }

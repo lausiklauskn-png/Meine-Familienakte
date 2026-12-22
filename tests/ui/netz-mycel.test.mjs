@@ -69,6 +69,20 @@ try {
     const ws = await page.evaluate(() => window.__ws.length);
     return imFenster === "Tablet Küche" && ws === 0 ? "Fenster offen, 0 Verbindungen" : false;
   });
+  // 2.28.137 (HS5, Befund HS-WPP): der „KI-Richter“ schickte Frage und Treffer-Titel im Klartext an einen KI-Anbieter
+  const richter = (p2) => p2.evaluate(async () => {
+    // Der Richter läuft nur mit der Prüfliste – in der Akte ist sie da, sobald „Direkt mit Claude“ sie geladen hat
+    await new Promise((ok, nein) => { const s = document.createElement("script"); s.src = "apps/workflow-pdf/assets/pruefer-mail.js"; s.onload = ok; s.onerror = nein; document.head.appendChild(s); });
+    const t = window.SbkimRendezvousUI._test, hinaus = [], echt = window.fetch; window.fetch = (u, o) => { hinaus.push(`${u} ${o?.body || ""}`); return Promise.reject(new Error("gestellt")); };
+    try { t.setKi({ on: true, key: "sk-probe", provider: "claude" }); t.renderAnswer({ nodeName: "Probe" }, { tookMs: 100, bestaetigt: true, results: [{ label: "Vertrag Mara Testfeld", score: 0.8 }] }, "Was steht im Vertrag von Mara Testfeld?"); await new Promise((r) => setTimeout(r, 600)); }
+    finally { window.fetch = echt; t.setKi({ on: false, key: "" }); }
+    const panel = document.getElementById("sbkim-rdv-panel"); return { hinaus, zeile: /KI-Richter/.test(panel.textContent.replace(document.getElementById("sbkim-rdv-out")?.textContent || "\u0000", "")), feld: panel.querySelectorAll('input[type="password"]').length };
+  });
+  await step("KI-Richter: keine Zeile im Fenster, und auch eingeschaltet geht nichts an einen KI-Anbieter", async () => { const r = await richter(page); if (r.hinaus.length || r.zeile || r.feld) throw new Error(JSON.stringify(r).slice(0, 400)); return "keine Zeile, 0 Anfragen"; });
+  await step("Gegenprobe alter Stand: der Richter schickte Frage und Titel im Klartext hinaus", async () => {
+    const alt = await context.newPage(); await alt.addInitScript(() => { window.__mycelRichterAlt = true; }); await alt.goto(app.base, { waitUntil: "networkidle" }); await zurNetzSeite(alt); await alt.locator("[data-netz-zustand]", { hasText: "bereit" }).waitFor({ timeout: 20000 });
+    await alt.evaluate(() => window.FamilienakteMycel.oeffnen()); const r = await richter(alt); await alt.close(); if (!r.zeile || !r.hinaus.some((x) => /Mara Testfeld/.test(x))) throw new Error(JSON.stringify(r).slice(0, 400)); return `Zeile da, ${r.hinaus.length} Anfrage mit Klartext`;
+  });
   await step("Seite verlassen schließt das Fenster", async () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Dokumente" }).first().click({ force: true });
