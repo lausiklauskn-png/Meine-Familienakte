@@ -35,6 +35,7 @@ export class KalenderFehler extends Error {
 const fehlerText: Record<string, string> = {
   FA_KALENDER_KEIN_RECHT: "Die Familienakte darf den Kalender nicht benutzen. In den Android-Einstellungen bei der App „Kalender“ erlauben.",
   FA_KALENDER_LESEN: "Die Kalender auf dem Gerät konnten nicht gelesen werden.",
+  FA_KALENDER_SERIE: "Dieser Termin gehört zu einer Serie. Bitte die einzelne Folge in der Kalender-App ändern.",
   FA_KALENDER_SCHREIBEN: "Der Termin konnte nicht in den Kalender geschrieben werden.",
   KALENDER_ZEIT_ABGELAUFEN: "Die Anmeldung wurde nicht innerhalb von 5 Minuten abgeschlossen.",
   KALENDER_ABGELEHNT: "Die Anmeldung wurde abgelehnt oder abgebrochen.",
@@ -63,7 +64,7 @@ export interface Anbieter {
   wiederaufnehmen?(): Promise<boolean>;
   /** Stufe D: Termine eines Kalenders lesen. `stand` ist der Merker des letzten Lesens (Google syncToken, Microsoft deltaLink);
    *  ohne Merker oder wenn er abgelaufen ist, kommt das ganze Fenster (30 Tage zurück, 365 voraus) und `voll: true`. */
-  lesen?(kalenderId: string, stand?: string | null): Promise<{ termine: FremdTermin[]; stand: string | null; voll: boolean }>;
+  lesen?(kalenderId: string, stand?: string | null): Promise<{ termine: FremdTermin[]; stand: string | null; voll: boolean; /** bis wohin wirklich gelesen wurde (sonst leseFenster) */ fenster?: { von: Date; bis: Date } }>;
 }
 export const LESE_FENSTER = { zurueckTage: 30, vorausTage: 365 };
 export function leseFenster(jetzt = Date.now()) {
@@ -110,14 +111,18 @@ const geraet: Anbieter = {
     if (!p?.lesen) throw new KalenderFehler("plattform", "Diese Android-App kann den Gerätekalender noch nicht lesen (Fassung aktualisieren).");
     const f = leseFenster();
     const r = await p.lesen({ kalenderId, von: f.von.getTime(), bis: f.bis.getTime() }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); });
-    const termine: FremdTermin[] = (r?.termine || []).map((t) => ({
-      eintragId: String(t.eintragId), kalenderId, titel: t.titel || "", ganztags: Boolean(t.ganztags),
+    // Jede Folge einer Serie braucht ihre eigene Kennung (lib/kalender-einlesen.ts folgeBasis); die Hülle liefert „EVENT_ID#Beginn“, eine ältere nur die EVENT_ID.
+    const roh = r?.termine || [], oft = new Map<string, number>(); for (const t of roh) oft.set(String(t.eintragId), (oft.get(String(t.eintragId)) || 0) + 1);
+    const serieAlt = (globalThis as { __kalenderSerieAlt?: boolean }).__kalenderSerieAlt, kennung = (t: { eintragId: string; beginn: number }) => serieAlt ? String(t.eintragId).split("#")[0] : (oft.get(String(t.eintragId)) || 0) > 1 ? `${t.eintragId}#${t.beginn}` : String(t.eintragId);
+    const termine: FremdTermin[] = roh.map((t) => ({
+      eintragId: kennung(t), kalenderId, titel: t.titel || "", ganztags: Boolean(t.ganztags),
       beginn: t.ganztags ? new Date(t.beginn).toISOString().slice(0, 10) : new Date(t.beginn).toISOString(),
       ende: t.ende ? (t.ganztags ? new Date(t.ende).toISOString().slice(0, 10) : new Date(t.ende).toISOString()) : null,
       beschreibung: t.beschreibung || null, uid: t.uid || null, geaendert: t.geaendert ? new Date(t.geaendert).toISOString() : null,
       farbe: naechsteFarbe(t.farbe),
     }));
-    return { termine, stand: null, voll: true };
+    // Die Hülle liefert höchstens 2000 Termine (nach Beginn): was danach käme, gilt nicht als gelöscht.
+    return { termine, stand: null, voll: true, fenster: { von: f.von, bis: roh.length >= 2000 ? new Date(roh[roh.length - 1].beginn) : f.bis } };
   },
 };
 
@@ -281,8 +286,8 @@ const google: Anbieter = {
   },
   async schreiben(kalenderId, eintrag, eintragId) {
     const basis = `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events`;
-    if (eintragId) {
-      const r = await api("google", `${basis}/${encodeURIComponent(eintragId)}`, { method: "PUT", body: JSON.stringify(googleEreignis(eintrag)) });
+    if (eintragId) { // PATCH ändert nur die mitgeschickten Felder; PUT ersetzte den ganzen Termin – Ort, Beschreibung, Teilnehmer des Nutzers wären weg (2.28.137)
+      const r = await api("google", `${basis}/${encodeURIComponent(eintragId)}`, { method: "PATCH", body: JSON.stringify(googleEreignis(eintrag)) });
       if (r.ok) return ((await r.json()) as { id: string }).id;
       if (r.status !== 404 && r.status !== 410) throw new KalenderFehler(`http-${r.status}`, `Der Kalender hat abgelehnt (${r.status}).`);
     }

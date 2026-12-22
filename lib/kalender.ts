@@ -139,6 +139,8 @@ export type KalenderEintrag = {
   /** Stufe D: eingelesener Termin, der in der Akte geändert wurde – beim Anbieter nur Titel und Zeit anpassen, nicht
    *  Beschreibung oder Erinnerungen des Nutzers. */
   quelle?: boolean;
+  /** Eingelesener Termin ohne Uhrzeit: bleibt ganztägig (erster Tag, Tag nach dem letzten) – vorher wurde daraus 9:00–9:30 Uhr. */
+  ganztags?: { von: string; bis: string };
 };
 
 type Termin = Extract<FamilyRecordUnion, { recordType: "deadline" | "task" }>;
@@ -269,7 +271,7 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
       const eintrag = lokal !== quelle.standLokal && soll(record) ? kalenderEintrag(record, { vorgabe: opt.vorgabe, relations: opt.relations, records, geschuetzt: opt.geschuetzt?.(record) }) : null;
       // Schon hinausgeschrieben (die Zuordnung trägt den Stand dieses Eintrags): nicht noch einmal. standLokal ändert sich erst
       // beim nächsten Einlesen – ohne diese Prüfung schrieb der Abgleich denselben Termin endlos in Kalender und Register.
-      if (eintrag && zuordnung && zuordnung.stand !== eintrag.stand) plan.push({ art: "aendern", recordId: record.id, kalenderId: quelle.kalenderId, eintrag: { ...eintrag, quelle: true }, zuordnung });
+      if (eintrag && zuordnung && zuordnung.stand !== eintrag.stand) plan.push({ art: "aendern", recordId: record.id, kalenderId: quelle.kalenderId, eintrag: { ...eintrag, quelle: true, ...(gueltigeUhrzeit(felder.dueTime) ? {} : { ganztags: ganzeTage(record.data as KalenderFelder & { dueAt?: string }) }) }, zuordnung });
       else plan.push({ art: "gleich", recordId: record.id, kalenderId: quelle.kalenderId });
       continue;
     }
@@ -285,6 +287,11 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
     else if (eintrag) plan.push({ art: "gleich", recordId: record.id, kalenderId });
   }
   return plan;
+}
+
+function ganzeTage(d: KalenderFelder & { dueAt?: string }) {
+  const von = String(d.dueAt).slice(0, 10), letzter = d.bisTag && d.bisTag > von ? d.bisTag : von, [j, m, t] = letzter.split("-").map(Number);
+  return { von, bis: new Date(Date.UTC(j, m - 1, t + 1)).toISOString().slice(0, 10) };
 }
 
 /** Neue Zuordnungsliste eines Datensatzes nach einem Schritt (ersetzt die für denselben Kalender). */
@@ -328,7 +335,9 @@ export function icsDatei(eintraege: KalenderEintrag[], opt: { jetzt?: Date; abge
 // ---------- Nutzlast je Anbieter ----------
 
 export function googleEreignis(e: KalenderEintrag) {
-  if (e.quelle) return { summary: e.titel, start: { dateTime: e.beginn }, end: { dateTime: e.ende } };
+  // Teil-Änderung (PATCH): das jeweils andere Feld ausdrücklich leeren, damit aus „ganztägig“ und „mit Uhrzeit“ nicht beides wird
+  if (e.quelle) return e.ganztags ? { summary: e.titel, start: { date: e.ganztags.von, dateTime: null }, end: { date: e.ganztags.bis, dateTime: null } }
+    : { summary: e.titel, start: { dateTime: e.beginn, date: null }, end: { dateTime: e.ende, date: null } };
   return {
     summary: e.titel, description: e.beschreibung, visibility: "private", transparency: "transparent",
     start: { dateTime: e.beginn }, end: { dateTime: e.ende },
@@ -340,7 +349,8 @@ export function googleEreignis(e: KalenderEintrag) {
 /** Microsoft Graph kennt eine Erinnerung je Termin: die früheste gewählte. */
 export function graphEreignis(e: KalenderEintrag) {
   const utc = (iso: string) => iso.replace(/Z$/, "").replace(/\.\d{3}$/, "");
-  if (e.quelle) return { subject: e.titel, start: { dateTime: utc(e.beginn), timeZone: "UTC" }, end: { dateTime: utc(e.ende), timeZone: "UTC" } };
+  if (e.quelle && e.ganztags) return { subject: e.titel, isAllDay: true, start: { dateTime: `${e.ganztags.von}T00:00:00`, timeZone: "UTC" }, end: { dateTime: `${e.ganztags.bis}T00:00:00`, timeZone: "UTC" } };
+  if (e.quelle) return { subject: e.titel, isAllDay: false, start: { dateTime: utc(e.beginn), timeZone: "UTC" }, end: { dateTime: utc(e.ende), timeZone: "UTC" } };
   return {
     subject: e.titel, body: { contentType: "text", content: e.beschreibung }, sensitivity: "private", showAs: "free",
     start: { dateTime: utc(e.beginn), timeZone: "UTC" }, end: { dateTime: utc(e.ende), timeZone: "UTC" },
@@ -350,6 +360,7 @@ export function graphEreignis(e: KalenderEintrag) {
 }
 
 export function geraetEreignis(e: KalenderEintrag, zeitzone: string) {
-  if (e.quelle) return { titel: e.titel, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone };
+  if (e.quelle && e.ganztags) return { titel: e.titel, ganztags: true, beginn: Date.parse(`${e.ganztags.von}T00:00:00Z`), ende: Date.parse(`${e.ganztags.bis}T00:00:00Z`), zeitzone: "UTC" };
+  if (e.quelle) return { titel: e.titel, ganztags: false, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone };
   return { titel: e.titel, beschreibung: e.beschreibung, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone, erinnerungen: e.erinnerungen, uid: e.uid };
 }

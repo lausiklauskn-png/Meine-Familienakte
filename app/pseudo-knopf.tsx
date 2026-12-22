@@ -16,7 +16,7 @@ import { passendster, restTage, type Auftrag } from "../lib/pseudo-auftraege";
 import { zipBauen } from "../lib/zip-schreiben";
 import { auftragErledigt, auftragMerken, usePseudoAuftraege } from "./pseudo-auftrag-speicher";
 import { PdfSeite } from "./pseudo-pdf-seite";
-import { leckSuchen, maskieren, zurueckfuehren, MARKE, type MaskeErgebnis, type MaskeProfil } from "../lib/maske";
+import { ebnen, leckSuchen, maskieren, zurueckfuehren, MARKE, type MaskeErgebnis, type MaskeProfil } from "../lib/maske";
 import { rueckwegPruefen, type Punkt } from "../lib/pseudokern/rueckweg.ts";
 import { korrigieren, maskeAusProfilen, neueProfile, profilNummernImText, type MaskeProfile, type Regel } from "../lib/maske-profil";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
@@ -308,8 +308,8 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
       const s: Stueck = { kennung: naechsteKennung(stuecke, neu.length + 1), art: e.art, name: e.name, text: e.text, ergebnis: r.text, funde: r.funde.length, unsicher: r.unsicher, schon: schonVerdeckt(r), leck: leckVon(r), mit: true, bestaetigt: [], ...(e.datei ? { datei: e.datei } : {}) };
       if (e.bild) {
         // Vorschlag: jede erkannte Zeile mit einer verdeckten Angabe oder einem Kennzeichen wird schwarz.
-        const werte = Object.values(r.map).filter((w) => w.length >= 3);
-        const flaechen = e.bild.zeilen.filter((z) => werte.some((w) => z.text.includes(w)) || /\b[A-ZÄÖÜ]{1,3}[ -][A-Z]{1,2} ?\d{1,4}[EH]?\b/.test(z.text))
+        const werte = Object.values(r.map).map(ebnen).filter((w) => w.length >= 3);
+        const flaechen = e.bild.zeilen.filter((z) => werte.some((w) => ebnen(z.text).includes(w)) || /\b[A-ZÄÖÜ]{1,3}[ -][A-Z]{1,2} ?\d{1,4}[EH]?\b/.test(z.text))
           .map((z) => ({ x: Math.max(0, z.x - 0.5), y: Math.max(0, z.y - 0.5), w: Math.min(100, z.w + 1), h: Math.min(100, z.h + 1) }));
         s.bild = { url: e.bild.url, breite: e.bild.breite, hoehe: e.bild.hoehe, flaechen };
       }

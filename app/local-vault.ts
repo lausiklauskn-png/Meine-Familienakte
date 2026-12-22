@@ -16,7 +16,7 @@ import { istNativerOrdner, nativenOrdnerWaehlen, nativePlattform, ordnerPlugin, 
 import { DEMO_PRAEFIX, eigeneDatenDa, wasAendertSich, type DemoQuelle } from "../lib/demo-kopie.ts";
 import { erinnerungenUmziehen } from "../lib/erinnerung-umzug.ts";
 import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf, type Tresor } from "../lib/sicherung-krypto.ts";
-import { fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
+import { endeFehlt, fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
 import { kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { ergaenzung, lebenderTermin, merkerAus } from "../lib/kalender-doppelte.ts";
@@ -853,14 +853,29 @@ async function readExistingRegisterText(handle: FileSystemDirectoryHandle): Prom
   return readExistingRegisterTextFromDirectory(directory);
 }
 
+/** 2.28.136 (CI-Fund, nachgestellt): während „Familienakte_Register.json“ ersetzt wird, fehlt die Datei für Millisekunden (NotFoundError) oder lässt sich nicht
+ *  lesen (NotReadableError). Das galt als „noch keine Akte“ – die Liste war für diesen Augenblick leer. Fehlt die Datei, obwohl daneben eine temporäre
+ *  Registerdatei oder Registersicherungen liegen, wird darum kurz gewartet und neu gelesen (zusammen höchstens gut eine Sekunde); ein neuer, leerer Ordner
+ *  bleibt sofort leer. Gegenprobe-Schalter `__registerFehltAlt`. */
 async function readExistingRegisterTextFromDirectory(directory: FileSystemDirectoryHandle): Promise<string | null> {
-  try {
-    const file = await directory.getFileHandle("Familienakte_Register.json");
-    return await (await file.getFile()).text();
-  } catch (error) {
-    if (isNotFoundError(error)) return null;
-    throw error;
+  for (let versuch = 0; ; versuch++) {
+    try {
+      const file = await directory.getFileHandle("Familienakte_Register.json"), text = await (await file.getFile()).text();
+      // allererstes Schreiben: die Datei ist angelegt, ihr Inhalt kommt erst beim Schließen – kurz warten statt „nicht lesbar“
+      if (text || versuch >= 7 || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt) return text;
+      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** versuch));
+    } catch (error) {
+      const fehlt = isNotFoundError(error), letzter = versuch >= 7 || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt;
+      if (letzter || (!fehlt && fileSystemErrorName(error) !== "NotReadableError") || (fehlt && !await registerGabEsSchon(directory))) { if (fehlt) return null; throw error; }
+      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** versuch));
+    }
   }
+}
+async function registerGabEsSchon(directory: FileSystemDirectoryHandle): Promise<boolean> {
+  const iterable = directory as FileSystemDirectoryHandle & { values?: () => AsyncIterableIterator<FileSystemFileHandle | FileSystemDirectoryHandle> };
+  try { if (iterable.values) for await (const e of iterable.values()) if (e.name === "Sicherungen" || e.name === "Familienakte_Register.json" || /^(?:Familienakte_Register_TEMP_|FA_TEMP_).*\.json$/.test(e.name)) return true; }
+  catch { return true; } // der Ordner ändert sich gerade
+  return false;
 }
 
 async function readIndex(handle: FileSystemDirectoryHandle): Promise<VaultIndex> {
@@ -4332,7 +4347,7 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const now = new Date().toISOString();
-  const z = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0, ergaenzt: 0, erledigt: 0 };
+  const z = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0, ergaenzt: 0, erledigt: 0 }; let still = 0;
   // Brief 2026-12-08 Punkt 18: das Ende aus dem Kalender („bis“-Tag, Ende-Uhrzeit) geht mit in die Akte.
   const endeSetzen = (data: Record<string, unknown>, felder: TerminFelder) => { if (felder.bisTag) data.bisTag = felder.bisTag; else delete data.bisTag; if (felder.endeZeit) data.endeZeit = felder.endeZeit; else delete data.endeZeit; };
   const setzen = (record: FamilyRecordUnion, felder: TerminFelder, termin: FremdTermin, standLokalVon: TerminFelder) => {
@@ -4345,6 +4360,8 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
     // 2.28.122 (Erledigt-Merker): erledigt, archiviert oder gelöscht – nie wieder anlegen; auch gegen den frischen Stand geprüft
     // (der Plan rechnete mit der Liste der Oberfläche, das Register kennt dazu die Merker von Terminen, die es nicht mehr gibt).
     if (s.art === "erledigt" || (s.art === "anlegen" && erledigtTreffer(index.records, index.kalenderErledigt as ErledigtMerker[] | undefined, anbieter, s.termin, s.felder, { geloeschteNeu: s.geloeschteNeu }))) { z.erledigt++; continue; }
+    // auch gegen den frischen Stand: denselben Eintrag beim Anbieter nie zweimal anlegen
+    if (s.art === "anlegen" && index.records.some((r) => { const d = r.data as KalenderFelder & { geloeschtAm?: string }; return !d.geloeschtAm && d.kalenderQuelle?.anbieter === anbieter && d.kalenderQuelle.eintragId === s.termin.eintragId; })) continue;
     if (s.art === "anlegen") {
       const { id, sequences } = nextFamilyRecordId("deadline", index.sequences); index.sequences = sequences;
       const quelle = quelleAus(s.termin, anbieter, s.felder, kalenderName);
@@ -4380,6 +4397,17 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
       continue;
     }
     const record = index.records.find((r) => r.id === s.recordId); if (!record) continue;
+    if (s.art === "umhaengen" || (s.art === "aendern" && s.still)) {
+      const d = record.data as KalenderFelder & Record<string, unknown>, alt = d.kalenderQuelle, neu = quelleAus(s.termin, anbieter, s.felder, kalenderName); still++;
+      if (s.art === "umhaengen") {
+        // Verschobener Datensatz einer Serie: zurück auf seine Folge. Sonst bleiben Titel, Tag und Uhrzeit – eine hier wartende Änderung geht weiter hinaus.
+        if (s.tag) { d.dueAt = s.felder.dueAt; if (s.felder.dueTime) d.dueTime = s.felder.dueTime; else delete d.dueTime; endeSetzen(d, s.felder); record.updatedAt = now; }
+        else if (alt) neu.standLokal = alt.standLokal;
+        if (alt && Array.isArray(d.kalender)) d.kalender = d.kalender.map((k) => k.anbieter === anbieter && k.eintragId === alt.eintragId ? { ...k, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId } : k);
+        index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin im Kalender wiedererkannt", recordId: record.id, details: `„${(d.title as string) || record.id}“ gehört jetzt zu dem Termin am ${s.felder.dueAt}${s.felder.dueTime ? ` ${s.felder.dueTime}` : ""}; der Stand „${record.status}“ bleibt.` });
+      } else if (endeFehlt(record, s.felder)) { if (s.felder.bisTag) d.bisTag = s.felder.bisTag; if (s.felder.endeZeit) d.endeZeit = s.felder.endeZeit; }
+      d.kalenderQuelle = neu; continue;
+    }
     if (s.art === "aendern") { setzen(record, s.felder, s.termin, s.felder); z.geaendert++; continue; }
     if (s.art === "ergaenzen") {
       // Nur fehlende Felder; Titel, Tag, Uhrzeit und die Merker bleiben, wie sie sind.
@@ -4400,10 +4428,11 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
     }
     if (s.art === "konflikt") {
       if (wahl[s.recordId] === "dort") { setzen(record, s.felder, s.termin, s.felder); z.konflikteDort++; }
-      else { (record.data as Record<string, unknown>).kalenderQuelle = quelleAus(s.termin, anbieter, lokaleFelder(record), kalenderName); z.konflikteHier++; }
+      // „die Fassung der Akte“ gewählt: sie geht beim nächsten Abgleich in den Kalender (Merker = Stand dort); ohne Wahl bleibt es nur hier so stehen
+      else { (record.data as Record<string, unknown>).kalenderQuelle = quelleAus(s.termin, anbieter, wahl[s.recordId] === "hier" ? s.felder : lokaleFelder(record), kalenderName); z.konflikteHier++; }
     }
   }
-  if (z.angelegt + z.geaendert + z.archiviert + z.konflikteDort + z.konflikteHier + z.doppelt + z.ergaenzt) await writeIndex(handle, index);
+  if (z.angelegt + z.geaendert + z.archiviert + z.konflikteDort + z.konflikteHier + z.doppelt + z.ergaenzt + still) await writeIndex(handle, index);
   return z;
 }
 
@@ -4791,10 +4820,10 @@ function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerun
  * Kalender am Datensatz (Klaus 2026-11-05): Haken setzen/abnehmen und die Zuordnung (Anbieter, Kalender, Eintrag, Stand)
  * nach einem Abgleich festhalten. Im Protokoll stehen nur Kennung und Anbieter, kein Inhalt.
  */
-export async function updateLocalScheduleKalender(handle: FileSystemDirectoryHandle, aenderungen: Array<{ id: string; kalenderEintragen?: boolean; ziel?: { anbieter: KalenderAnbieter; kalenderId: string }; zuordnung?: KalenderZuordnung | null }>) {
+export async function updateLocalScheduleKalender(handle: FileSystemDirectoryHandle, aenderungen: Array<{ id: string; kalenderEintragen?: boolean; ziel?: { anbieter: KalenderAnbieter; kalenderId: string }; zuordnung?: KalenderZuordnung | null; /** geholter Termin, eben hinausgeschrieben: Stand seiner Felder dabei */ standLokal?: string }>) {
   return beiKonfliktErneut(() => updateLocalScheduleKalenderEinmal(handle, aenderungen));
 }
-async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHandle, aenderungen: Array<{ id: string; kalenderEintragen?: boolean; ziel?: { anbieter: KalenderAnbieter; kalenderId: string }; zuordnung?: KalenderZuordnung | null }>) {
+async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHandle, aenderungen: Array<{ id: string; kalenderEintragen?: boolean; ziel?: { anbieter: KalenderAnbieter; kalenderId: string }; zuordnung?: KalenderZuordnung | null; /** geholter Termin, eben hinausgeschrieben: Stand seiner Felder dabei */ standLokal?: string }>) {
   if (!aenderungen.length) return [];
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
@@ -4811,6 +4840,8 @@ async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHand
         index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Kalender", recordId: record.id, details: `${record.id}: ${aenderung.kalenderEintragen ? "in den Kalender eintragen" : "nicht mehr in den Kalender"}; Änderung durch Benutzerbefehl.` });
       }
       if (aenderung.ziel && aenderung.zuordnung !== undefined) data.kalender = zuordnungSetzen(data.kalender, aenderung.zuordnung, aenderung.ziel);
+      // 2.28.137: die eigene Änderung steht jetzt im Kalender – sonst kam sie beim nächsten Holen als „hier und im Kalender geändert“ zurück
+      if (aenderung.standLokal && data.kalenderQuelle && data.kalenderQuelle.eintragId === aenderung.zuordnung?.eintragId && !(globalThis as { __kalenderSerieAlt?: boolean }).__kalenderSerieAlt) data.kalenderQuelle = { ...data.kalenderQuelle, standLokal: aenderung.standLokal };
       geaendert.push(record.id);
     }
   }

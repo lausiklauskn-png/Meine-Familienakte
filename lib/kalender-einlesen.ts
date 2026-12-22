@@ -24,7 +24,11 @@ export type FremdTermin = {
 };
 export type EinleseSchritt =
   | { art: "anlegen"; termin: FremdTermin; felder: TerminFelder; /** 2.28.122: geplant mit „Jetzt holen“ (gelöschte zählen nicht als erledigt) */ geloeschteNeu?: boolean }
-  | { art: "aendern"; recordId: string; termin: FremdTermin; felder: TerminFelder }
+  /** `still`: hier und dort steht schon dasselbe (z. B. die eigene Änderung kommt zurück) – nur die Merker nachziehen, keine Frage, keine Meldung. */
+  | { art: "aendern"; recordId: string; termin: FremdTermin; felder: TerminFelder; still?: true }
+  /** 2.28.137: derselbe Termin hat beim Anbieter eine andere Kennung (Folge einer Serie bekam eine eigene, Konto neu eingerichtet) – umhängen,
+   *  Stand und Angaben der Akte bleiben. `tag`: die Folge, zu der ein durch den alten Fehler verschobener Datensatz gehört. */
+  | { art: "umhaengen"; recordId: string; termin: FremdTermin; felder: TerminFelder; tag?: true }
   | { art: "archivieren"; recordId: string; termin: FremdTermin }
   | { art: "konflikt"; recordId: string; termin: FremdTermin; felder: TerminFelder; hier: TerminFelder; hierZeit: string | null; dortZeit: string | null; vorschlag: "hier" | "dort" }
   | { art: "gleich"; recordId: string }
@@ -80,12 +84,53 @@ export function istEigener(t: FremdTermin, records: FamilyRecordUnion[], anbiete
   return records.some((r) => !(ohneGeloeschte && geloescht(r)) && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId === t.eintragId && !kalenderFelder(r).kalenderQuelle));
 }
 
+/** Gerätekalender (Android): alle Folgen einer Serie tragen dieselbe EVENT_ID. Jede Folge bekommt darum „EVENT_ID#Beginn“ (Beginn in ms, wie ihn die Serie
+ *  vorsieht). 2.28.137 (Gerätefund Klaus 22.12.2026: „Abgehaktes kommt wieder“): vorher hing die ganze Serie an EINEM Datensatz, der bei jedem Holen auf eine
+ *  andere Folge sprang – auch auf eine schon abgehakte. Gegenprobe-Schalter `__kalenderSerieAlt`. */
+export const folgeBasis = (eintragId: string): string | null => /^(\d{1,18})#\d{1,15}$/.exec(eintragId)?.[1] ?? null;
+const serieAlt = () => Boolean((globalThis as { __kalenderSerieAlt?: boolean }).__kalenderSerieAlt);
+/** Vollständiges Lesen: was die Akte aus diesem Kalender kennt und im gelesenen Fenster nicht mehr vorkommt, ist dort gelöscht. Nur INNERHALB des Fensters –
+ *  ein Termin davor oder danach wurde gar nicht gelesen und bleibt, wie er ist. */
+export function fehlendeTermine(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, kalenderId: string, fenster: { von: Date; bis: Date }): FremdTermin[] {
+  const da = new Set(termine.map((t) => t.eintragId)), serien = new Set(termine.map((t) => folgeBasis(t.eintragId)));
+  const von = tagVon(fenster.von), bis = tagVon(fenster.bis);
+  return records.flatMap((r) => {
+    const q = kalenderFelder(r).kalenderQuelle, tag = lokaleFelder(r).dueAt.slice(0, 10);
+    if (!q || q.anbieter !== anbieter || q.kalenderId !== kalenderId || da.has(q.eintragId) || r.status === "archiviert") return [];
+    if (!serieAlt() && (serien.has(q.eintragId) || !(tag > von && tag < bis))) return [];
+    return [{ eintragId: q.eintragId, kalenderId, titel: "", beginn: "", ganztags: false, geloescht: true }];
+  });
+}
+/** Datensätze, deren Termin beim Anbieter jetzt eine andere Kennung hat. */
+function umhaengen(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, heute: string): Map<FremdTermin, { recordId: string; felder: TerminFelder; tag?: true }> {
+  const aus = new Map<FremdTermin, { recordId: string; felder: TerminFelder; tag?: true }>(); if (serieAlt()) return aus;
+  const da = new Set(termine.filter((t) => !t.geloescht).map((t) => t.eintragId)), weg = new Set(termine.filter((t) => t.geloescht).map((t) => t.eintragId)), belegt = new Set<string>();
+  const eigen = new Map(records.flatMap((r) => { const q = kalenderFelder(r).kalenderQuelle; return q && q.anbieter === anbieter && !geloescht(r) ? [[r, q] as const] : []; }));
+  const bekannt = new Set([...eigen.values()].map((q) => q.eintragId));
+  const neue = termine.filter((t) => !t.geloescht && !bekannt.has(t.eintragId)).map((t) => ({ t, f: felderAus(t), basis: folgeBasis(t.eintragId) }));
+  const nimm = (r: FamilyRecordUnion, n: (typeof neue)[number] | undefined, tag?: true) => { if (!n) return; aus.set(n.t, { recordId: r.id, felder: n.f, ...(tag ? { tag } : {}) }); belegt.add(r.id); };
+  const frei = (n: (typeof neue)[number]) => !aus.has(n.t);
+  const schluessel = (r: FamilyRecordUnion) => { const l = lokaleFelder(r); return terminSchluessel(l.title, l.dueAt, l.dueTime); };
+  for (const [r, q] of eigen) {
+    if (da.has(q.eintragId)) continue;
+    const folgen = neue.filter((n) => n.basis === q.eintragId && frei(n)), l = lokaleFelder(r);
+    if (folgen.length) {
+      // abgehakt, aber durch das Springen auf einer Folge in der Zukunft gelandet: es gehört zur letzten Folge bis heute
+      if (r.status === "erledigt" && l.dueAt > heute) { const n = folgen.filter((x) => x.f.dueAt <= heute).pop(); if (n) { nimm(r, n, true); continue; } }
+      nimm(r, folgen.find((n) => n.f.dueAt === l.dueAt && n.f.dueTime === l.dueTime) || folgen.find((n) => n.f.dueAt === l.dueAt));
+    } else if (weg.has(q.eintragId) && r.status !== "archiviert") {
+      const s = schluessel(r); if (s) nimm(r, neue.find((n) => frei(n) && n.t.kalenderId === q.kalenderId && terminSchluessel(n.f.title, n.f.dueAt, n.f.dueTime) === s));
+    }
+  }
+  return aus;
+}
+
 /** Plant das Einlesen einer Liste fremder Termine eines Anbieters. */
 /** `geloeschteNeu` (Klaus 04.12.2026, Bug: alles gelöscht, Kalender neu verbunden, „Jetzt holen“ – nichts kam): beim Tipp auf „Jetzt holen“ zählt ein
  *  in der Akte gelöschter Termin (Papierkorb) nicht mehr als „schon da“; steht der Eintrag im Kalender noch, kommt er neu herein. Der automatische
  *  Lauf lässt das aus – sonst käme ein gerade gelöschter Termin zurück, bevor der Abgleich ihn im Kalender entfernt hat. Ein lebender Termin mit
  *  derselben Herkunft geht immer vor einem gelöschten. */
-export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean; erledigt?: ErledigtMerker[] } = {}): EinleseSchritt[] {
+export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean; erledigt?: ErledigtMerker[]; heute?: string } = {}): EinleseSchritt[] {
   const plan: EinleseSchritt[] = [];
   const geplant = new Set<string>();
   const quelle = new Map<string, FamilyRecordUnion>();
@@ -94,15 +139,21 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
     if (optionen.geloeschteNeu && geloescht(r)) continue;
     const da = quelle.get(q.eintragId); if (!da || (geloescht(da) && !geloescht(r))) quelle.set(q.eintragId, r);
   }
+  const heute = optionen.heute || tagVon(new Date()), um = umhaengen(records, termine, anbieter, heute), umgehaengt = new Set([...um.values()].map((u) => u.recordId));
+  // ein Datensatz, der auf seine Folge zurückgeht, steht nicht mehr an seinem falschen Tag
+  const versetzt = new Set([...um.values()].filter((u) => u.tag).map((u) => u.recordId)), ohneVersetzte = versetzt.size ? records.filter((r) => !versetzt.has(r.id)) : records;
   for (const t of termine) {
-    const da = quelle.get(t.eintragId);
+    const da = quelle.get(t.eintragId), u = um.get(t);
+    if (u) { plan.push({ art: "umhaengen", termin: t, ...u }); continue; }
+    if (da && t.geloescht && umgehaengt.has(da.id)) continue; // dieselbe Frist steht unter neuer Kennung im Kalender
     if (!da) {
       if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) plan.push({ art: "eigener", eintragId: t.eintragId }); continue; }
       const felder = felderAus(t), s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
       // 2.28.122: schon erledigt/archiviert/gelöscht (auch über einen anderen Anbieter, mit neuer Kennung oder geändertem Titel) → nie neu
-      const fertig = erledigtTreffer(records, optionen.erledigt, anbieter, t, felder, optionen);
+      const fertig = erledigtTreffer(ohneVersetzte, optionen.erledigt?.filter((m) => !versetzt.has(m.id)), anbieter, t, felder, optionen);
       if (fertig) { plan.push({ art: "erledigt", recordId: fertig.recordId, termin: t, felder }); continue; }
-      const vorhanden = schonDa(records, felder.title, felder.dueAt, felder.dueTime);
+      const vorhanden = schonDa(ohneVersetzte, felder.title, felder.dueAt, felder.dueTime);
+      if (!vorhanden && !serieAlt() && folgeBasis(t.eintragId) && felder.dueAt < heute) continue; // vergangene Folge einer Serie: nicht nachträglich als offen anlegen
       if (vorhanden) { plan.push({ art: "doppelt", recordId: vorhanden, termin: t, felder }); continue; }
       if (s && geplant.has(s)) { plan.push({ art: "doppelt", recordId: null, termin: t, felder }); continue; }
       if (s) geplant.add(s);
@@ -113,6 +164,7 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
     const hier = lokaleFelder(da), dort = felderAus(t);
     const hierGeaendert = lokalStand(hier) !== q.standLokal, dortGeaendert = fremdStand(t) !== q.stand;
     if (!dortGeaendert) { plan.push(endeFehlt(da, dort) ? { art: "ergaenzen", recordId: da.id, termin: t, felder: dort } : { art: "gleich", recordId: da.id }); continue; }
+    if (!serieAlt() && hier.title.trim() === dort.title && hier.dueAt === dort.dueAt && hier.dueTime === dort.dueTime) { plan.push({ art: "aendern", recordId: da.id, termin: t, felder: dort, still: true }); continue; }
     if (!hierGeaendert) { plan.push({ art: "aendern", recordId: da.id, termin: t, felder: dort }); continue; }
     const hz = da.updatedAt || null, dz = t.geaendert || null;
     plan.push({ art: "konflikt", recordId: da.id, termin: t, felder: dort, hier, hierZeit: hz, dortZeit: dz, vorschlag: hz && dz && dz > hz ? "dort" : "hier" });
@@ -124,8 +176,8 @@ export function quelleAus(t: FremdTermin, anbieter: KalenderAnbieter, felder: Te
   return { anbieter, kalenderId: t.kalenderId, eintragId: t.eintragId, stand: fremdStand(t), standLokal: lokalStand(felder), am: new Date().toISOString(), kalenderName: kalenderName || null };
 }
 export function einleseZaehlung(plan: EinleseSchritt[]) {
-  const z = { anlegen: 0, aendern: 0, archivieren: 0, konflikte: 0, gleich: 0, eigene: 0, doppelt: 0, ergaenzen: 0, erledigt: 0 };
-  for (const s of plan) { if (s.art === "erledigt") z.erledigt++; else if (s.art === "doppelt") z.doppelt++; else if (s.art === "ergaenzen") z.ergaenzen++; else if (s.art === "anlegen") z.anlegen++; else if (s.art === "aendern") z.aendern++; else if (s.art === "archivieren") z.archivieren++; else if (s.art === "konflikt") z.konflikte++; else if (s.art === "gleich") z.gleich++; else z.eigene++; }
+  const z: Record<"anlegen" | "aendern" | "archivieren" | "konflikte" | "gleich" | "eigene" | "doppelt" | "ergaenzen" | "erledigt", number> & { still?: number } = { anlegen: 0, aendern: 0, archivieren: 0, konflikte: 0, gleich: 0, eigene: 0, doppelt: 0, ergaenzen: 0, erledigt: 0 };
+  for (const s of plan) { if (s.art === "erledigt") z.erledigt++; else if (s.art === "doppelt") z.doppelt++; else if (s.art === "ergaenzen") z.ergaenzen++; else if (s.art === "umhaengen" || (s.art === "aendern" && s.still)) z.still = (z.still || 0) + 1; else if (s.art === "anlegen") z.anlegen++; else if (s.art === "aendern") z.aendern++; else if (s.art === "archivieren") z.archivieren++; else if (s.art === "konflikt") z.konflikte++; else if (s.art === "gleich") z.gleich++; else z.eigene++; }
   return z;
 }
 
