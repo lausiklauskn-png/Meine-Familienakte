@@ -97,7 +97,7 @@ const EIN_DATUM = new RegExp(DATUM_IM_TEXT.source, "i");
 
 const tabellenkopfAlt = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
 const KOPF_WORT = /^(brutto|netto|steuerklasse|stkl\.?|anteil|anteile|tage|summe|betrag|beträge|lohnart|bezeichnung|menge|faktor|satz|abzüge|abzug|bezüge|monat|jahr|kumuliert|gesamt|arbeitgeber|arbeitnehmer|ag|an|kv|rv|av|pv|uv|sv|lst|kist|soli|solz|st|kirchensteuer|lohnsteuer|einheit|stunden|std\.?|zuschlag|zulage|freibetrag|kinder|kinderfreibetrag|konfession|gruppe|schlüssel|pgr|bgr)$/i;
-/** 2.28.138, Regel gleich im Datei-Organizer (lib/erkennen.ts, 0.4.54). (Klaus' Abrechnungen 2004: „SV-Tage KV RV AV PV St-Tage SV-AG Anteil“ war der Absender): eine Zeile aus Spaltenköpfen und Abkürzungen der
+/** (Klaus' Abrechnungen 2004: „SV-Tage KV RV AV PV St-Tage SV-AG Anteil“ war der Absender): eine Zeile aus Spaltenköpfen und Abkürzungen der
  *  Abrechnungstabelle ist nie ein Absender – mindestens drei Wörter, davon mindestens drei Viertel Kürzel (bis 4 Großbuchstaben, „SV-Tage“, „St-Tage“)
  *  oder Spaltenwörter, keine Rechtsform. */
 export function istTabellenkopf(s: string): boolean {

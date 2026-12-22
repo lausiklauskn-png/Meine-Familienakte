@@ -1,4 +1,4 @@
-/** 2.28.138 (Datenschutz, Fund Private Brain Pro und Datei-Organizer): ein Brief aus einem Stapel trägt nur seine eigenen Seiten.
+/** 2.28.138 (Datenschutz): ein Brief aus einem Stapel trägt nur seine eigenen Seiten.
  *  `copyPages` von pdf-lib nimmt über Links, Notizen und die Seitenangabe einer Anmerkung auch fremde Seiten samt Text und Bild mit in die Datei – nicht
  *  sichtbar, aber darin. Hier vor dem Speichern: Verweise auf Seiten, die nicht zum Ergebnis gehören, gehen weg (ein Verweis auf eine EIGENE Seite, die
  *  pdf-lib doppelt anlegt, zeigt danach auf diese); danach fällt heraus, was von der Datei aus nicht mehr erreichbar ist.
