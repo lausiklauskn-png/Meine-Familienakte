@@ -1717,7 +1717,8 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 }
 
 /* Rückfragen innerhalb der Seite (Ersatz für Browser-Dialoge) */
-.page-dialog-backdrop { z-index: 120; }
+/* 2.28.138: eine Rückfrage liegt über allem, was sie auslösen kann – das ✦-Fenster (1050) verdeckte sie; nur die Abmeldeseite bleibt darüber */
+.page-dialog-backdrop, html.organizer-offen #root .page-dialog-backdrop { z-index: 1400; }
 .page-dialog { width: min(540px, 100%); }
 .page-dialog .modal-head p { margin-top: 6px; }
 

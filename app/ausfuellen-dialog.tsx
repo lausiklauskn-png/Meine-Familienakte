@@ -4,6 +4,8 @@
 // Die Maschine ist Workflow PDF (public/wfpdf/, byte-1:1): Linien-Erkennung, Beschriftung, Export mit pdf-lib, Reinigung,
 // Schloss, Scanner, Texterkennung. Dieser Klebstoff ist Familienakte-eigen (React), Vorbild der Editor in Workflow PDF.
 import { dateiTeilen, teilenText } from "./teilen";
+import { FREMD_NEIN } from "../lib/fremdsprache";
+import { fremdFrage } from "./fremd-frage";
 import { PasswortZeigen } from "./ui-controls";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Check, Copy, Download, ExternalLink, LoaderCircle, PenLine, ScanLine, Share2, Sparkles, Trash2, Wand2, X } from "lucide-react";
@@ -287,8 +289,9 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
     } catch (e) { onNotice({ kind: "error", text: (e as Error).message }); }
     finally { setArbeit(""); }
   };
+  const darfHinaus = async (text: string) => { const ja = await fremdFrage(text); if (!ja) onNotice({ kind: "info", text: FREMD_NEIN }); return ja; };
   const kiOeffnen = async () => {
-    if (!ki || ki.leck) return;
+    if (!ki || ki.leck || !await darfHinaus(ki.text)) return;
     const { url, textInAdresse } = oeffnenAdresse(kiZiel, ki.text);
     if (!textInAdresse) { try { await navigator.clipboard.writeText(ki.text); onNotice({ kind: "success", text: `Auftrag kopiert. In ${KI_ZIELE[kiZiel].name} einfügen.` }); } catch { onNotice({ kind: "info", text: "Bitte den Auftrag markieren und von Hand kopieren." }); } }
     window.open(url, "_blank", "noopener");
@@ -433,7 +436,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
           <div className="button-row">
             <select value={kiZiel} onChange={(e) => setKiZiel(e.target.value as KiZiel)} aria-label="KI wählen">{(Object.keys(KI_ZIELE) as KiZiel[]).map((z) => <option key={z} value={z}>{KI_ZIELE[z].name}</option>)}</select>
             <button className="button primary" disabled={!!ki.leck} onClick={() => void kiOeffnen()}><ExternalLink size={16}/> Öffnen</button>
-            <button className="button secondary" disabled={!!ki.leck} onClick={() => void navigator.clipboard.writeText(ki.text).then(() => onNotice({ kind: "success", text: "Auftrag kopiert." }), () => onNotice({ kind: "info", text: "Bitte von Hand kopieren." }))}><Copy size={16}/> Kopieren</button>
+            <button className="button secondary" disabled={!!ki.leck} onClick={() => void darfHinaus(ki.text).then((ja) => !ja ? undefined : navigator.clipboard.writeText(ki.text).then(() => onNotice({ kind: "success", text: "Auftrag kopiert." }), () => onNotice({ kind: "info", text: "Bitte von Hand kopieren." })))}><Copy size={16}/> Kopieren</button>
           </div>
           <label><span>Antwort der KI hier einfügen</span><textarea value={kiAntwort} onChange={(e) => setKiAntwort(e.target.value)} rows={4} data-af-ki-antwort data-kein-mikro/></label>
           <div className="button-row"><button className="button secondary" onClick={() => setKi(null)}>Abbrechen</button><button className="button primary" disabled={!kiAntwort.trim()} onClick={kiUebernehmen} data-af-ki-uebernehmen>Benennungen übernehmen</button></div>

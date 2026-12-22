@@ -1062,7 +1062,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       </section>}
     </div>
     {kiStuecke && ein?.ki && ein.ki({ stuecke: kiStuecke, onEinordnen: kiEinordnen, onClose: () => setKiStuecke(null) })}
-    {kopierAuftrag && <KiKopierFenster titel={kopierAuftrag.titel} grund={kopierAuftrag.grund} auftraege={kopierAuftrag.auftraege} onClose={() => setKopierAuftrag(null)}/>}
+    {kopierAuftrag && <KiKopierFenster titel={kopierAuftrag.titel} grund={kopierAuftrag.grund} auftraege={kopierAuftrag.auftraege} darfHinaus={kiAn?.darfHinaus} onClose={() => setKopierAuftrag(null)}/>}
     {zfAnsicht && (() => { const q = zfDaten.current.get(zfAnsicht.qKey); if (!q) return null; const e = zfAnsicht;
       return <div className="modal-backdrop stapel-ansicht-hinten" role="presentation">
         <div className="modal stapel-ansicht" role="dialog" aria-modal="true" aria-label={`Seite ${e.seite + 1} aus ${e.name}`} data-zf-ansicht={`${e.qKey}#${e.seite}`}>
