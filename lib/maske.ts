@@ -1219,7 +1219,7 @@ const GEWERBE = /(?:haus|häuser|werk|werkstatt|markt|zentrum|center|service|die
 function namenUeberAnschrift(text: string): string[] {
   const z = text.split("\n").map((x) => x.trim()), out: string[] = [];
   for (let i = 0; i + 2 < z.length; i++) {
-    if (!new RegExp(`^${N_WORT}(?:[ \\t]+${N_WORT}){1,2}$`, "u").test(z[i])) continue;
+    if (!new RegExp(`^${N_WORT}(?:[ \\t]+${N_WORT}){1,2}$`, "u").test(z[i]) && ((globalThis as { __grossBlockAlt?: boolean }).__grossBlockAlt || !new RegExp(`^${G_KETTE}(?:[ \\t]+(?:${G_ZUSATZ}[ \\t]+)?${G_KETTE}){1,2}$`, "u").test(z[i]) || z[i].split(/[ \t]+/).some((x) => !N_PARTIKEL.test(x) && keinGross(x, true)))) continue; // „JORIN MOOSKAMP⏎LINDENALLEE 12A⏎25813 HUSUM“
     if (!/^\p{Lu}[^\n]{1,40}?\s\d{1,4}\s?[a-zA-Z]?$/u.test(z[i + 1]) || !/^(?:D-)?\d{5}\s+\p{Lu}/u.test(z[i + 2])) continue;
     const w = z[i].split(/[ \t]+/);
     if (w.some((x) => GEWERBE.test(x) || stelleWort(x) || istFormwort(x) || istFeldwort(x) || istStopp(x)) || FIRMA_IN_ZEILE.test(z[i])) continue;
