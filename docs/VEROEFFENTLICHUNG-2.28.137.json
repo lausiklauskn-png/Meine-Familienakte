@@ -1,0 +1,62 @@
+{
+  "version": "2.28.137",
+  "source": "dba6a8c",
+  "recordedUtc": "2026-12-22T20:40:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5; Veröffentlichung von HS5 am 22.12.; Nachweis von der Bausitzung für Nachweise eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#471 Maske und Wächter prüfen Wortteile einzeln: Namen in Dateinamen, Webadressen und zusammengesetzten Wörtern, Straßen mit Bindestrich, Straßen aus mehreren Wörtern.",
+  "releases": [
+    {
+      "tag": "android-v2.28.137",
+      "run": 51155656117,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main dba6a8c (Vorabfassung wie bisher); SHA256SUMS 206 Bytes. Upload auf family-projekt.de und Prüfung von außen im Lauf grün."
+    },
+    {
+      "tag": "windows-v2.28.137",
+      "run": 51155660284,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main dba6a8c; latest.json 568 Bytes. aktuell-windows.json gebaut, Upload auf family-projekt.de und Prüfung von außen im Lauf grün."
+    },
+    {
+      "tag": "pwa",
+      "run": 51155660323,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages auf main dba6a8c (Push-Lauf)."
+    },
+    {
+      "tag": "v2.28.137",
+      "run": 51161669783,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer byte-gleich (gleiche Größe und GitHub-Digest), dazu SHA256SUMS-marktplatz (211 Bytes, sha256 f2288f7e654c77793e0df19e02265a5425042773b710c6472d2e15a34319f05a)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.137.apk",
+      "bytes": 123710190,
+      "sha256": "734dd08613513925ec32dbf121223d8b8a2482fdc43a19b063212716461fdfb0",
+      "quelle": "von HS5 anonym geprüft (22.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.137.html",
+      "bytes": 6954392,
+      "sha256": "7aaef5ba4f6e12a7cd47410941a9509981eecc0f2d7d0777cd26c424f9ac5cb8",
+      "quelle": "GitHub-Digest des Release-Assets (nicht selbst geladen)"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.137-x64-setup.exe",
+      "bytes": 114574510,
+      "sha256": "be4a2631914efbd2f029e59fe774f83af843696a3fd35ff220c158479d892e79",
+      "quelle": "von HS5 anonym geprüft (22.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 51155656117 (Android), 51155660284 (Windows), 51155660323 (PWA) und 51161669783 (Marktplatz) grün auf dba6a8c (je Versuch 1).",
+  "geraet": "am Gerät noch nicht geprüft",
+  "grenzen": "Bekannte Grenzen der Maske, geplant behoben mit #466 (2.28.138): zwei Hausnummern mit Komma, Kommazahl hinter der Hausnummer (Stockwerk, Zimmer), Straßen mit Amtsnamen davor und ein Nachname in Großbuchstaben hinter dem Vornamen bleiben lesbar. Texte in anderen Sprachen sind nicht abgedeckt."
+}
