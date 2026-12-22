@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.137: Maske und Wächter vor dem Senden – Wortteile einzeln, unsichtbare Zeichen trennen Namen, Doppelnamen-Hälften (lib/maske.ts, Schalter __leckTeileAus); Kalender: jede Folge einer Serie ein eigener Termin, Erledigtes bleibt erledigt (#470)
   // 2.28.136: Schutz vor Verlust beim Ausfüllen (app/ausfuell-entwurf.ts, #458); Maske auf allen KI-Wegen ganz (lib/maske.ts, lib/claudekern/lauf.ts); Stapel trennen behält jedes gezeichnete Bild (stapel-werkzeug/kern/index.ts)
   // 2.28.135: PDF-Arbeitsraum – Rückfrage beim Verlassen, Entwurf je Unterlage auf dem Gerät (app/wfpdf-entwurf.ts, #456)
   // 2.28.134: drittes Organizer-Ziel „Private Brain Pro“ über den Pro-Tresor (Fach eingang-private-brain); Organizer-Klon @ Datei-Organizer 0.4.50 (DO #217); Workflow PDF Basic 1.2.5 (82efe68) als Klon und Kern, Brücke mit DB.aendern

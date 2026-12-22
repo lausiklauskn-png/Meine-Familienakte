@@ -291,13 +291,26 @@ await fall("Trennstellen prüfen", async () => {
   await fall("Wächter: ein Name neben einem Strich, Trennzeichen oder einer Zahl fällt auf – jede Schreibweise", () => { const still = frei.filter((x) => !leckVorDemSenden(`Brief an ${x}.`, akte).leck); assert.ok(!still.length, `übersehen: ${still.map((x) => JSON.stringify(x)).join(", ")}`); });
   await fall("Wächter: Doppelname, der in der Akte selbst mit Sonderstrich steht", () => { const still = STRICHE.filter((s) => !leckVorDemSenden(`Brief an Testfeld${s}Probewald.`, doppelt).leck); assert.ok(!still.length, `übersehen bei ${still.map((s) => "U+" + s.codePointAt(0).toString(16)).join(", ")}`); });
   await fall("Maske: Trennzeichen zwischen zwei Namen, Vorname vor einer Zahl, WEISS zu Weiß", () => { const v = [...frei, "Scan Mara2024.pdf", "Herrn Jorin WEISS", "WEISS zahlt"].map((x) => zu(`Brief an ${x} heute.`, claudeTor(p, akte))).filter((x) => /testfeld|mara|weiss/i.test(x)); assert.ok(!v.length, v.join(" | ")); });
+  await fall("Unsichtbares Zeichen zwischen zwei Angaben trennt sie, mit und ohne Akte (Regel wie im Datei-Organizer)", () => {
+    for (const z of ["\u00ad", "\u200b", "\u2060", "\ufeff"]) for (const [t2, muster, nurAkte] of [[`Mara${z}Testfeld zahlt`, /mara|testfeld/i], [`Herrn Ben${z}Probewald`, /ben|probewald/i], [`Telefon${z}0170 1234567`, /0170|4567/], [`Kundennummer${z}4711223344`, /4711/], [`2026${z}Testfeld`, /testfeld/i, true], [`MARA${z}TESTFELD zahlt`, /mara|testfeld/i, true]])
+      for (const profil of nurAkte ? [akte] : [akte, leer]) { const v = zu(t2, claudeTor(p, profil)); assert.ok(!muster.test(v), `U+${z.codePointAt(0).toString(16)}: ${v}`); }
+  });
+  await fall0("Lange Ketten unsichtbarer Zeichen halten Maske und Wächter nicht auf; Mail-Adressen bleiben ganz", () => {
+    const start = Date.now(); leckVorDemSenden(("a" + "\u200b".repeat(60)).repeat(2000) + "a\u200bB".repeat(5000), akte); assert.ok(Date.now() - start < 8000, `${Date.now() - start} ms`);
+    for (const z of ["\u00ad", "\u200b"]) assert.match(zu(`Mail an mara${z}Testfeld@example.org`, claudeTor(p, akte)), /^Mail an ⟦MAIL-\d+⟧$/);
+  });
   await fall("Doppelname ohne Akte: jede Hälfte auch allein, auch im nächsten Text", () => {
     for (const kopf of ["Sehr geehrte Frau Mara Müller-Lüdtke,", "Vertrag Mara Müller-Lüdtke ab Januar.", "Name: Müller-Lüdtke, Mara", "Familie Müller-Lüdtke", "Herrn JORIN MÜLLER-LÜDTKE"]) {
       const v = zu(`${kopf}\nLüdtke zahlt morgen, Müller auch.`); assert.ok(!/müller|lüdtke/i.test(v), v);
       const a = tor5.verdecken(kopf, {}), b = tor5.verdecken("Lüdtke zahlt morgen, Müller auch.", a.map); assert.ok(!/müller|lüdtke/i.test(b.text), `nächster Text: ${b.text}`);
     }
   });
+  await fall("Doppelname der Akte: jede Hälfte ist verdeckt oder hält den Text auf – nie still lesbar", () => {
+    for (const name of ["Mara Müller-Lüdtke", "Mara Rhein-Main", "Jorin Winter-Klein", "Ann-Kathrin Brink"]) { const [a, b] = name.split(" ").find((x) => x.includes("-")).split("-"), profil = { personen: [name], stellen: [] };
+      for (const satz of [`${b} zahlt morgen.`, `${a} ruft an. Bitte ${b} fragen.`, `Hat ${b} bezahlt?`, `Scan ${b}2024.pdf`]) { const r = claudeTor(p, profil).verdecken(satz, {}); assert.ok(r.leck !== null || !new RegExp(`${a}|${b}`).test(r.text), `${name}: ${r.text}`); assert.ok(leckVorDemSenden(satz, profil).leck, `Wächter still: ${satz}`); } }
+  });
   await fall0("Doppelname: gewöhnliche Wörter, Orte und Firmen bleiben lesbar", () => {
+    for (const [t2, wort] of [["Name: Rhein-Main-Verkehrsverbund\nMain bleibt.", "Main bleibt"], ["Empfänger: Kfz-Haftpflicht Versicherung\nHaftpflicht zahlt.", "Haftpflicht zahlt"], ["Kontakt: Haus-Service Team\nService hilft.", "Service hilft"], ["Fahrkarte vom Rhein-Main-Verkehrsverbund. Der Main ist schön.", "Der Main ist schön"]]) assert.ok(zu(t2).includes(wort), zu(t2));
     const v = zu("Frau Winter-Klein,\nim Winter ist der Abschlag klein.\nStadtwerke Bonn-Beuel GmbH, Rhein-Sieg-Kreis. Bonn und Beuel, Rhein und Sieg."); assert.ok(["im Winter ist der Abschlag klein", "Bonn und Beuel, Rhein und Sieg", "Rhein-Sieg-Kreis"].every((x) => v.includes(x)), v);
   });
   await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {

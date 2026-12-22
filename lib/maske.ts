@@ -33,18 +33,19 @@ const GRUPPEN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ \t]{1,4}[A-Z0-9]{4}){3,7}(?:
 export const ebnen = (t: string): string => (EBNEN_AUS() ? t : gleichZeichen(ohneUnsichtbares(t)).replace(/\r\n/g, "\n")
   .replace(/(?<=\p{L})-[ \t]*\n[ \t]*(?=\p{Ll})(?!(?:und|oder|bzw|sowie|bis|noch)(?!\p{L}))/gu, "").replace(GRUPPEN, (m) => m.replace(/[ \t]+/g, " ")));
 /** Schritt 1: Unsichtbares heraus, zerlegte Umlaute und Ligaturen zusammen. Das bleibt auch im Text, der hinausgeht. */
-const UNSICHTBAR = "(?:(?![\\u0600-\\u0605\\u06dd])(?:\\p{Cf}|\\p{Default_Ignorable_Code_Point}|[\\u0000-\\u0008\\u000e-\\u001f\\u007f-\\u0084\\u0086-\\u009f]))+";
+/** Eine Zeichenklasse, keine Auswahl: überlappende Zweige liefen sich bei langen Ketten fest. */
+const UNSICHTBAR = "(?:(?![\\u0600-\\u0605\\u06dd])[\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u0000-\\u0008\\u000e-\\u001f\\u007f-\\u0084\\u0086-\\u009f])+";
 const LECK_TEILE_AUS = () => !!(globalThis as { __leckTeileAus?: boolean }).__leckTeileAus; // Gegenprobe: Stand 2.28.136
-const TRENNT_RE = new RegExp(`(?<=\\p{Ll})${UNSICHTBAR}(?=\\p{Lu}\\p{Ll})`, "gu");
-const trenner = (m: string) => (m.includes("\u00ad") ? "-" : " ");
+/** „Mara|Testfeld“, „Telefon|0170 …“, „2026|Testfeld“ – nie in einer Mail-Adresse, nie vor einem kleinen Wort („Winter|reifen“). */
+const TRENNT_RE = new RegExp(`(?:(?<=[\\p{Ll}\\p{M}])${UNSICHTBAR}(?=\\p{Lu}\\p{M}*[\\p{Ll}.])|(?<=[\\p{Ll}\\p{M}])${UNSICHTBAR}(?=\\p{Nd}{2})|(?<=\\p{Nd})${UNSICHTBAR}(?=\\p{Lu}\\p{M}*\\p{Ll}))(?![^\\s@]{0,254}@)`, "gu");
 /** Weiches Trennzeichen oder ein anderes unsichtbares Zeichen neben einem Namen der Akte trennt zwei Wörter – fiele es nur weg, klebten sie zusammen („TestfeldProbewald“). */
 function namenTrennen(text: string, werte: string[]): string {
   if (LECK_TEILE_AUS() || EBNEN_AUS() || !new RegExp(UNSICHTBAR, "u").test(text)) return text;
   const teile = [...new Set(werte.flatMap((w) => ebnen(w).split(/[\s,-]+/)).filter((w) => w.length >= 3 && /^\p{L}+$/u.test(w)))];
-  for (const n of teile) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(${n})(${UNSICHTBAR})(?=\\p{L}{3})|(?<=\\p{L}{3})(${UNSICHTBAR})(${n})(?![\\p{L}\\p{N}])`, "giu"), (m, a, x, y, b, i, all) => (!/\p{Lu}/u.test(a ? all[i + m.length] : b[0]) ? m : a ? a + trenner(x) : trenner(y) + b)); // „Winter­reifen“ ist nur getrennt
+  for (const n of teile) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(${n})(${UNSICHTBAR})(?=\\p{L}{3})(?![^\\s@]{0,254}@)|(?<=\\p{L}{3})(${UNSICHTBAR})(${n})(?![\\p{L}\\p{N}])(?![^\\s@]{0,254}@)`, "giu"), (m, a, _x, _y, b, i, all) => (!/\p{Lu}/u.test(a ? all[i + m.length] : b[0]) ? m : a ? `${a} ` : ` ${b}`)); // „Winter­reifen“ ist nur getrennt
   return text;
 }
-const ohneUnsichtbares = (t: string) => (LECK_TEILE_AUS() ? t : t.replace(TRENNT_RE, trenner)).normalize("NFC").replace(/[\ufb00-\ufb06\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize("NFKC"))
+const ohneUnsichtbares = (t: string) => (LECK_TEILE_AUS() ? t : t.replace(TRENNT_RE, " ")).normalize("NFC").replace(/[\ufb00-\ufb06\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize("NFKC"))
   .replace(/\u00ad[\p{Zs}\t]*(?:\r?\n|[\r\u0085\u2028\u2029])[\p{Zs}\t]*(?=[\p{Ll}\d])/gu, "")
   .replace(/(?![\u0600-\u0605\u06dd])(?:\p{Cf}|\p{Default_Ignorable_Code_Point}|[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f])(?!(?<=[\u200c\u200d])\p{Script=Arabic})/gu, "");
 /** Schritt 2, nur für die Erkennung und Zeichen für Zeichen (gleiche Länge): jede Art Leerzeichen, Bindestrich, Zeilenwechsel, breite und fremde Ziffern. */
@@ -925,14 +926,18 @@ sonstige sonstiges gesamte gesamter erste erster zweite letzte letzter nächste 
 // Endungen von Hauptwörtern („Werte“, „Rechnung“, „Gesundheit“) – solche Wörter sind als Namensteil zu riskant.
 const HAUPTWORT_ENDE = /(?:ung|ungen|heit|keit|schaft|tion|ität|nis|tum|ment|ismus|werte|wert|ende|enden)$/i;
 
+/** Wörter, die nie Teil eines Personennamens sind, aber im Namensfeld eines Briefs stehen können. */
+const KEINE_PERSON = /^(?:Kfz|Pkw|Lkw)$|(?:verbund|versicherung(?:en)?|haftpflicht|service|team|vertriebs?|werke?|gesellschaft|verein|verband|kasse|zentrale?|abteilung|verwaltung|dienste?|gruppe|kreis|stelle|büro|schule|klinik(?:um)?)$/iu;
 /** `text`: ein Wort, das im Text auch kleingeschrieben steht („alle“), ist kein Name – Modul 25 verdeckt ohne Rücksicht auf
  *  Groß-/Kleinschreibung, so würde aus „auf alle Sofas“ ein Platzhalter. */
 export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWoerter: Set<string> = new Set(), text = ""): string[] {
   const out = new Set<string>();
   for (const name of namen) {
     const ganz = name.replace(/⟦[^⟧]*⟧/g, " ").split(/[\s,]+/).filter(Boolean);
-    // 2.28.137 (Fund Datei-Organizer): auch ohne Akte gilt jede Hälfte eines verdeckten Doppelnamens allein („Müller-Lüdtke“ → „Lüdtke zahlt morgen“)
-    const teile = LECK_TEILE_AUS() ? ganz : ganz.flatMap((t) => (t.includes("-") ? [t, ...t.split("-")] : [t]));
+    // 2.28.137 (Fund Datei-Organizer): auch ohne Akte gilt jede Hälfte eines verdeckten Doppelnamens allein („Müller-Lüdtke“ → „Lüdtke zahlt morgen“) –
+    // nur bei Personen: zwei Hälften, kein Sach- oder Firmenwort im Namen („Rhein-Main-Verkehrsverbund“, „Kfz-Haftpflicht Versicherung“ bleiben ganz)
+    const person = !LECK_TEILE_AUS() && ganz.length <= 4 && !ganz.some((t) => { const h = t.split("-"); return h.length > 2 || h.some((x) => KEINE_PERSON.test(x)); });
+    const teile = ganz.flatMap((t) => (person && t.includes("-") ? [t, ...t.split("-")] : [t]));
     if (teile.length < 2) continue;
     for (const teil of teile) {
       const w = teil.replace(/[.,;:]+$/, "");
@@ -1296,12 +1301,19 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
     for (const n of [...new Set([...profil.personen, ...(profil.zusatz || []), ...sicher, ...ausMap])].filter((x) => !/[@\d]/.test(x) && !bleibtLesbar(x)).sort((a, b) => b.length - a.length)) {
       const w = n.split(/[\s,-]+/).filter((x) => x.length >= 2 && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !AMT_TITEL.test(x)); if (w.length < 2) continue;
       if (w.join("").length >= 7) for (const f of [w, [...w].reverse()]) ersetzen(new RegExp(`${f.map(esc).join("[._-]?")}(?![\\p{L}\\p{N}._-]*@)${FREI}`, "giu"));
-      // 2.28.137: jeder Namensteil direkt vor einer Zahl, auch in GROSS („Mara2024“, „TESTFELD2024“)
-      if (!LECK_TEILE_AUS()) for (const x of w) if (x.length >= 4 && !istStopp(x) && !nie.has(x.toLowerCase())) { const g = x.toLocaleUpperCase("de"); ersetzen(new RegExp(`(?<!\\p{L})(?:${esc(g[0] + x.slice(1))}|${esc(g)})(?=\\d)${FREI}`, "gu")); }
       const nach = w[w.length - 1]; if (nach.length < 4 || istStopp(nach) || nie.has(nach.toLowerCase())) continue;
       const N = esc(nach[0].toLocaleUpperCase("de") + nach.slice(1));
       ersetzen(new RegExp(`(?:(?<=\\p{Ll}|\\d|(?<!\\p{L})\\p{Lu})${N}(?!\\p{Ll})|(?<!\\p{L})${N}(?=\\d))${FREI}`, "gu"));
     }
+  }
+  // 2.28.137: jeder Namensteil direkt vor einer Zahl, auch in GROSS („Mara2024“, „TESTFELD2024“)
+  if (!LECK_TEILE_AUS()) {
+    const teile = [...new Set([...profil.personen, ...(profil.zusatz || []), ...sicher, ...ausMap].filter((x) => !/[@\d]/.test(x) && !bleibtLesbar(x)).flatMap((x) => x.split(/[\s,-]+/)))]
+      .filter((x) => x.length >= 4 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !AMT_TITEL.test(x) && !nie.has(x.toLowerCase())).sort((a, b) => b.length - a.length);
+    for (const x of teile) text = text.replace(new RegExp(`(?<!\\p{L})(?:${esc(x)}|${esc(x.toLocaleUpperCase("de"))})(?=\\d)(?![^⟦⟧\\n]*⟧)`, "gu"), (m) => {
+      const tok = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k] === m) || naechsterToken(map, "NAME");
+      map = { ...map, [tok]: m }; return tok;
+    });
   }
   const ort = new Set<string>();
   if (!H4_AUS()) {
