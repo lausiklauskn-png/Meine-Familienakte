@@ -1,7 +1,7 @@
 {
   "repo": "lausiklauskn-png/Workflow-PDF",
-  "commit": "82efe68dbaa589e96758f5ed2356cf87d024af16",
-  "stand": "2026-12-21",
+  "commit": "39dc2de327b6e532b6e6b277e5a38d20df8d6ba4",
+  "stand": "2026-12-22",
   "dateien": {
     "public/wfpdf/scanner.js": {
       "quelle": "assets/scanner.js",
