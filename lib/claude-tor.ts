@@ -11,6 +11,8 @@ export type Tor = {
   verdecken: (text: string, map: Record<string, string>) => { text: string; map: Record<string, string>; leck: string | null };
   zurueck: (text: string, map: Record<string, string>) => { text: string; offen: string[] };
   pruefen: (antwort: string, klar: string, map: Record<string, string>, gesendet: string) => string[];
+  /** Angaben, die auch ohne Eintrag in der Zuordnung verdeckt werden müssen (Personen der Akte, heute). */
+  bekannt?: string[];
 };
 
 /** Meldet die Maske „schon verdeckt“, hat sie nichts geprüft – hier kommt nur Klartext herein, also gilt das als Leck (2.28.136). */
@@ -33,7 +35,9 @@ export function claudeTor(p: Pseudonymisierer, profil: MaskeProfil, frei: string
   const firmen = [...new Set(profil.stellen)];
   const fs = firmenSchuetzen(firmen);
   const p2: MaskeProfil = { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] };
+  const bekannt = [...new Set([...profil.personen, ...(profil.zusatz || []), ...(profil.feste || []).flatMap((f) => f.werte)].flatMap((w) => [w, ...(/^[\p{L}' ,-]+$/u.test(w) ? w.split(/[ ,]+/) : [])]).map((w) => w.trim()).filter((w) => w.length >= 3 && !istFreigegeben(w, satz)))];
   return {
+    ...((globalThis as { __nachdeckenEinmal?: boolean }).__nachdeckenEinmal ? {} : { bekannt }),
     verdecken(text, map) {
       const r = maskieren(p, fs.schuetzen(fremdeEntschaerfen(text, map).text), p2, map, { firmen: true });
       let t = fs.zurueck(ohneMarke(r.text));

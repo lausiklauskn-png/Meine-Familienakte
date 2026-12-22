@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const GEGEN = process.argv.includes("--gegenprobe");
-if (GEGEN) { globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; }
+if (GEGEN) { globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__nachdeckenEinmal = true; }
 const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
@@ -24,6 +24,9 @@ const dicht = (t, wo) => { const k = KLAR.filter((w) => t.includes(w)); assert.o
 let gruen = 0, rot = 0;
 const fall = async (name, f) => { try { await f(); gruen++; console.log(`🟢 ${name}`); } catch (e) { rot++; console.log(`🔴 ${name} – ${String(e.message).split("\n")[0]}`); } };
 
+const tor5 = claudeTor(p, leer);
+/** Gegenfall („bleibt lesbar“): gilt im alten und im neuen Stand, zählt darum nicht in der Gegenprobe. */
+const fall0 = (name, f) => (GEGEN ? undefined : fall(name, f));
 // ── Copilot: Bote fängt jede Anfrage ab ──
 const text = (t) => ({ type: "text", text: t }), ruf = (name, input) => ({ type: "tool_use", id: `t${Math.random()}`, name, input });
 const fahren = async (antworten, mehr) => {
@@ -83,6 +86,41 @@ await fall("Copilot 4: Name ohne Anrede in der Frage, den die offene Unterlage v
 await fall("Copilot 4b: zwei gelesene Stücke, erst das zweite verrät den Namen des ersten", async () => {
   const { r, letzte } = await fahren([[ruf("suchen", { frage: "Vertrag" })]], { ausfuehrer: { suchen: async () => ({ stuecke: [stueck("U1", OHNE, OHNE), stueck("U2", "Brief", KOPF)], gesperrt: [] }) } });
   assert.equal(r.ende, "fertig", r.meldung); assert.ok(letzte.includes("U1") && letzte.includes("U2")); dicht(letzte, "Stücke");
+});
+
+// Nachtrag: Name erst später bekannt – der bisherige Verlauf wird vor JEDER Anfrage nachverdeckt, das Gespräch bleibt.
+await fall("Copilot 5a: Person nach der ersten Frage in der Akte angelegt", async () => {
+  const a = await fahren([], { frage: `${OHNE} Der Rest ist klar.` });
+  assert.ok(a.hinaus.includes("Jorin"), "Voraussetzung: vorher nicht als Name erkannt");
+  const b = await fahren([], { verlauf: a.r.verlauf, map: a.r.map, frage: "Und jetzt?", tor: claudeTor(p, { personen: ["Jorin Distelkamp"], stellen: [] }) });
+  assert.equal(b.r.ende, "fertig"); dicht(b.hinaus, "alter Verlauf"); assert.ok(b.hinaus.includes("Der Rest ist klar.") && !b.r.hinweise.length, "Gespräch verloren");
+  assert.ok(Object.values(b.r.map).some((w) => /Distelkamp/.test(w)), "Zuordnung fehlt – die Antwort ließe sich nicht zurückführen");
+});
+await fall("Copilot 5b: Name erst in der neuen Frage erkannt", async () => {
+  const a = await fahren([], { frage: OHNE });
+  const b = await fahren([], { verlauf: a.r.verlauf, map: a.r.map, frage: "Der Brief geht an Herrn Jorin Distelkamp." });
+  assert.equal(b.r.ende, "fertig"); dicht(b.hinaus, "alter Verlauf"); assert.ok(/Vertrag ⟦NAME-\d+⟧ ab Januar/.test(b.hinaus), b.hinaus);
+});
+await fall("Copilot 5c: Name erst im Ergebnis eines Werkzeugs erkannt – auch die Eingabe des Werkzeugs", async () => {
+  const { r, letzte } = await fahren([[ruf("suchen", { frage: "Jorin Distelkamp" })], [ruf("unterlage_lesen", { kennung: "U1" })]], { frage: OHNE, ausfuehrer: { suchen: async () => ({ stuecke: [], gesperrt: [] }), unterlage_lesen: async () => ({ stuecke: [stueck("U1", "Brief", KOPF)], gesperrt: [] }) } });
+  assert.equal(r.ende, "fertig", r.meldung); assert.ok(letzte.includes("U1")); dicht(letzte, "zweite Anfrage");
+});
+await fall("Copilot 5d: steht der Name schon in einem Denkblock, geht nichts weiter hinaus; die nächste Frage ist dicht", async () => {
+  const mehr = { frage: OHNE, ausfuehrer: { unterlage_lesen: async () => ({ stuecke: [stueck("U1", "Brief", KOPF)], gesperrt: [] }) } };
+  const { r, letzte } = await fahren([[{ type: "thinking", thinking: "Es geht um Jorin Distelkamp.", signature: "x" }, ruf("unterlage_lesen", { kennung: "U1" })]], mehr);
+  assert.equal(r.ende, "leck"); assert.ok(!letzte.includes("U1") && /noch einmal fragen/.test(r.meldung), r.meldung);
+  const b = await fahren([], { ...mehr, verlauf: r.verlauf, map: r.map }); assert.equal(b.r.ende, "fertig"); dicht(b.hinaus, "noch einmal gefragt");
+});
+await fall("Formularfelder in einer Zeile und ohne Doppelpunkt; persönliche Beschriftungen", async () => {
+  const t = tor5.verdecken("Vorname Jorin Nachname Distelkamp Geburtsdatum 12.04.1985 Geburtsort Husum PLZ/Ort 24103 Kiel Versicherungsnummer 12 345678 A 901\nGeburtsort Husum", {}).text;
+  dicht(t, "Formular"); assert.ok(!/Husum|12\.04|24103|345678/.test(t), t);
+  for (const x of ["Vorname Nachname Geburtsdatum Geburtsort", "Vorname Kind Nachname Antragsteller", "Geburtsort Angaben zum Kind"]) assert.ok(tor5.verdecken(x, {}).text.endsWith(x), `leeres Formular verändert: ${x}`);
+});
+await fall("Nachnamen, die wie eine Stelle enden; Name im Anschriftblock ohne Anrede", async () => {
+  for (const x of ["Mit freundlichen Grüßen\nTilda Sandbank", "Liebe Tilda Sandbank,", "Tilda Sandbank\nFliederweg 7\n24103 Kiel", "zwischen Tilda Sandbank und Ole Neumarkt", "TILDA SANDBANK\nFLIEDERWEG 7", "Mit freundlichen Grüßen\nTilda Hartung"]) { const t = tor5.verdecken(x, {}).text; assert.ok(!/Tilda|Sandbank|Neumarkt|TILDA|SANDBANK|Hartung/.test(t), t); }
+});
+await fall0("Banken, Stellen und Gewerbe bleiben lesbar", async () => {
+  for (const [x, w] of [["Mit freundlichen Grüßen\nKieler Volksbank", "Kieler Volksbank"], ["Kieler Volksbank\nHafenstraße 7\n24103 Kiel", "Kieler Volksbank"], ["Autohaus Nordlicht\nFliederweg 7\n24103 Kiel", "Autohaus Nordlicht"], ["Stadtwerke Kiel\nAm Hafen 7\n24103 Kiel", "Stadtwerke Kiel"]]) assert.ok(tor5.verdecken(x, {}).text.includes(w), `${w} verdeckt`);
 });
 
 // ── ✦ Mit KI arbeiten (Kopier-Weg) und Eingang „Mit großer KI sortieren“ ──

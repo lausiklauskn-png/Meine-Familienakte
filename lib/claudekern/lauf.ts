@@ -27,6 +27,8 @@ export type Tor = {
   zurueck: (text: string, map: Record<string, string>) => { text: string; offen: string[] };
   /** Hinweise der Rückweg-Prüfung (erfundene Platzhalter, neue Namen …), schon als Sätze. */
   pruefen: (antwort: string, klar: string, map: Record<string, string>, gesendet: string) => string[];
+  /** Angaben, die auch ohne Eintrag in der Zuordnung verdeckt werden müssen (Personen der Akte, heute). */
+  bekannt?: string[];
 };
 
 /** Ein Stück Inhalt aus der Akte, im Klartext, wie die App es gelesen und geprüft hat. */
@@ -224,27 +226,30 @@ export function verlaufHatKlartext(verlauf: readonly Nachricht[]): boolean {
 }
 export const NEU_BEGONNEN = "Frühere Nachrichten dieses Gesprächs waren offen oder sind inzwischen gesperrt. Sie gingen nicht noch einmal hinaus; Claude kennt sie in dieser Antwort nicht.";
 const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Verlauf mit der heutigen Maske noch einmal prüfen (Freigabe zurückgenommen, Name erst später erkannt). Eigene Nachrichten, Ergebnisse
- *  der Werkzeuge und Antworttexte werden zeilenweise nachverdeckt; steht danach noch etwas lesbar da (Eingaben von Werkzeugen,
- *  Denkblöcke lassen sich nicht ändern), gilt der Verlauf als nicht dicht → null. */
-export function verlaufNachdecken(tor: Tor, verlauf: readonly Nachricht[], map: Record<string, string>): Nachricht[] | null {
-  const werte = [...new Set(Object.values(map).map((w) => (typeof w === "string" ? w.trim() : "")).filter((w) => w.length >= 3))].sort((a, b) => b.length - a.length);
-  if (!werte.length || !verlauf.length) return [...verlauf];
+export const NAME_ERST_JETZT = "Ein Name wurde erst beim Lesen erkannt und stand schon in den Überlegungen zu dieser Frage. Es ging nichts weiter hinaus. Bitte noch einmal fragen, dann ist er von Anfang an verdeckt.";
+/** Verlauf mit der heutigen Maske noch einmal prüfen (Freigabe zurückgenommen, Name erst später erkannt oder angelegt). Eigene Nachrichten,
+ *  Ergebnisse der Werkzeuge und Antworttexte werden zeilenweise nachverdeckt, mit `eingaben` auch die Eingaben von Werkzeugen (im
+ *  laufenden Auftrag); steht danach noch etwas lesbar da (Denkblöcke lassen sich nicht ändern), ist der Verlauf nicht dicht → null. */
+export function verlaufNachdecken(tor: Tor, verlauf: readonly Nachricht[], map: Record<string, string>, eingaben = false): { verlauf: Nachricht[]; map: Record<string, string> } | null {
+  const werte = [...new Set([...Object.values(map), ...(tor.bekannt || [])].map((w) => (typeof w === "string" ? w.trim() : "")).filter((w) => w.length >= 3))].sort((a, b) => b.length - a.length);
+  if (!werte.length || !verlauf.length) return { verlauf: [...verlauf], map };
   const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${werte.map((w) => esc(w).replace(/\s+/g, "\\s+")).join("|")})(?![\\p{L}\\p{N}])`, "u");
   // Nur Zeilen anfassen, in denen ein bekannter Wert steht und die Maske ihn heute verdecken würde („im Winter“ bleibt).
-  const zeile = (z: string) => { if (!re.test(z)) return z; const v = tor.verdecken(z, map); return v.leck ? null : v.text; };
   let dicht = true;
-  const neu = (t: string) => t.split("\n").map((z) => { const n = zeile(z); if (n === null) { dicht = false; return z; } return n; }).join("\n");
+  const zeile = (z: string) => { if (!re.test(z)) return z; const v = tor.verdecken(z, map); if (v.leck) { dicht = false; return z; } map = v.map; return v.text; };
+  const neu = (t: string) => t.split("\n").map(zeile).join("\n");
   const fest = (x: unknown): void => { if (typeof x === "string") { if (neu(x) !== x) dicht = false; } else if (Array.isArray(x)) x.forEach(fest); else if (x && typeof x === "object") Object.values(x).forEach(fest); };
+  const tief = (x: unknown): unknown => typeof x === "string" ? neu(x) : Array.isArray(x) ? x.map(tief) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, tief(v)])) : x;
   const block = (b: unknown): unknown => {
-    const x = b as { type?: string; text?: string; content?: unknown };
+    const x = b as { type?: string; text?: string; content?: unknown; input?: unknown };
     if (x.type === "text" && typeof x.text === "string") return { ...x, text: neu(x.text) };
     if (x.type === "tool_result") return { ...x, content: typeof x.content === "string" ? neu(x.content) : Array.isArray(x.content) ? x.content.map(block) : x.content };
+    if (x.type === "tool_use" && eingaben) return { ...x, input: tief(x.input) };
     if (x.type !== "image") fest(x);
     return b;
   };
   const aus = verlauf.map((n) => ({ ...n, content: typeof n.content === "string" ? neu(n.content) : Array.isArray(n.content) ? n.content.map(block) : n.content }) as Nachricht);
-  return dicht ? aus : null;
+  return dicht ? { verlauf: aus, map } : null;
 }
 
 /** Fährt einen Auftrag. Wirft nicht: jedes Ende steht im Ergebnis und im Protokoll. */
@@ -252,11 +257,13 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
   const jetzt = o.jetzt || Date.now;
   // 2.28.136: nach dem Umschalten von „offen“ auf „durch die Maske“ geht der alte Klartext nicht noch einmal mit.
   const alt = !!(globalThis as { __copilotDichtAus?: boolean }).__copilotDichtAus; // Gegenprobe: Stand bis 2.28.135
-  const frueher = alt ? [...o.verlauf] : (o.verlaufVerwerfen && o.verlauf.length) || (o.modus === "maske" && verlaufHatKlartext(o.verlauf)) ? null
-    : o.modus === "maske" ? verlaufNachdecken(o.tor, o.verlauf, o.map) : [...o.verlauf];
-  const klartext = frueher === null;
-  const start = o.verlauf, verlauf: Nachricht[] = frueher || [];
-  let map = { ...o.map }, kosten: Kosten = { ...KEINE_KOSTEN };
+  // Nur bis zum Nachtrag „Name erst später bekannt“ (Gegenprobe): nachgedeckt wird einmal vor der Frage, nicht vor jeder Anfrage.
+  const einmal = !!(globalThis as { __nachdeckenEinmal?: boolean }).__nachdeckenEinmal;
+  const frueher = alt ? { verlauf: [...o.verlauf], map: o.map } : (o.verlaufVerwerfen && o.verlauf.length) || (o.modus === "maske" && verlaufHatKlartext(o.verlauf)) ? null
+    : o.modus === "maske" ? verlaufNachdecken(o.tor, o.verlauf, o.map) : { verlauf: [...o.verlauf], map: o.map };
+  let klartext = frueher === null;
+  const start = o.verlauf; let verlauf: Nachricht[] = frueher ? frueher.verlauf : [];
+  let map = { ...(frueher ? frueher.map : o.map) }, kosten: Kosten = { ...KEINE_KOSTEN };
   const schritte: Schritt[] = [], gesendet: string[] = [], vorschlaege: Vorschlag[] = [];
   let bilderHinaus = 0;
   // Angeboten wird nur, was in der festen Liste steht – eine Auswahl kann sie kürzen, nie erweitern.
@@ -264,7 +271,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
   const zuschnitt: Zuschnitt = o.zuschnitt?.werkzeuge ? { ...o.zuschnitt, werkzeuge: o.zuschnitt.werkzeuge.filter((w) => angeboten.has(w.name as WerkzeugName)) } : o.zuschnitt || {};
   const schritt = (s: Schritt) => { schritte.push(s); gesendet.push(s.hinaus); try { o.aufSchritt?.(s); } catch { /* die Anzeige hält den Lauf nicht auf */ } };
 
-  const schluss = (ende: Ende, mehr: { antwortHinaus?: string; meldung?: string } = {}): Ergebnis => {
+  const schluss = (ende: Ende, mehr: { antwortHinaus?: string; meldung?: string; mapBehalten?: boolean } = {}): Ergebnis => {
     const antwortHinaus = mehr.antwortHinaus || "";
     const r = antwortHinaus ? o.tor.zurueck(antwortHinaus, map) : { text: "", offen: [] };
     const hinweise = antwortHinaus && Object.keys(map).length ? o.tor.pruefen(antwortHinaus, r.text, map, gesendet.join("\n")) : [];
@@ -276,7 +283,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
       antwort: r.text.trim(), hinweise, vorschlaege: vorschlaege.length, ...(bilderHinaus ? { bilder: bilderHinaus } : {}), kosten, eur: eurVon(kosten.usd), ...(mehr.meldung ? { meldung: mehr.meldung } : {}),
     };
     return { ende, antwort: r.text.trim(), antwortHinaus, offen: r.offen, hinweise, ...(mehr.meldung ? { meldung: mehr.meldung } : {}),
-      verlauf: ende === "fertig" ? verlauf : start, map: ende === "fertig" ? map : { ...o.map }, vorschlaege: ende === "fertig" ? vorschlaege : [], protokoll, kosten };
+      verlauf: ende === "fertig" ? verlauf : start, map: ende === "fertig" || mehr.mapBehalten ? map : { ...o.map }, vorschlaege: ende === "fertig" ? vorschlaege : [], protokoll, kosten };
   };
 
   /** Sätze der App (Lage, Ablehnung, Fehler, „nichts gefunden“) können Angaben enthalten: mit Maske verdeckt, sonst der feste Ersatz. */
@@ -340,6 +347,13 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
     if (eur >= tagFrei) { if (!(await fragen("tag", eur))) return schluss("grenze", { meldung: "Die Grenze je Tag ist erreicht." }); tagFrei += o.grenzeAuftragEur; }
     if (runde === (o.maxRunden ?? MAX_RUNDEN)) return schluss("runden", { meldung: "Claude hat sehr oft nachgesehen, ohne fertig zu werden. Der Auftrag wurde angehalten." });
 
+    // Was inzwischen als Name bekannt ist, wird vor jeder Anfrage auch im bisherigen Verlauf verdeckt.
+    if (!alt && !einmal && o.modus === "maske") {
+      let n = verlaufNachdecken(o.tor, verlauf, map, runde > 0);
+      if (!n && runde === 0 && verlauf.length > 1) { klartext = true; n = verlaufNachdecken(o.tor, verlauf.slice(-1), map); }
+      if (!n) return schluss("leck", { meldung: NAME_ERST_JETZT, mapBehalten: true });
+      verlauf = n.verlauf; map = n.map;
+    }
     let a: Antwort;
     try { a = await o.bote.sende(baueBitte(o.modell, verlauf, zuschnitt), o.signal); }
     catch (e) {

@@ -251,7 +251,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
       }
       const kand = felder.map((f, n) => ({ nr: n + 1, seite: f.page, x: f.x, y: f.y, w: f.w, h: f.h, typ: f.type, text: f.label }));
       const akte = akteProfil();
-      const a = kiFelderVerdeckt(p, kand, texte, { personen: [...new Set([...(akte?.personen || []), ...namen])], stellen: akte?.stellen || [] });
+      const a = kiFelderVerdeckt(p, kand, texte, { ...(akte || {}), personen: [...new Set([...(akte?.personen || []), ...namen])], stellen: akte?.stellen || [] });
       setKi({ text: a.text, map: a.map, leck: a.leck }); setKiAntwort("");
     } catch (e) { onNotice({ kind: "error", text: (e as Error).message }); }
     finally { setArbeit(""); }

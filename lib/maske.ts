@@ -351,6 +351,7 @@ export function feldWerte(text: string): Array<{ art: string; wert: string }> {
         // H2 (Runde 3): Beschriftung + EIN großes Wort ohne Doppelpunkt („Name Sandmoor“, „Kind Enno“, „Hausarzt Rabenhorst“) – wenn es kein
         // Feld-/Formwort ist und im Text nicht klein vorkommt
         else if (!H4_AUS() && f.art === "NAME" && /^\s+\p{Lu}\p{Ll}{2,}[\p{L}'-]*\s*$/u.test(z.slice(f.re.lastIndex)) && !istFeldwort(rest.trim()) && !istFormwort(rest.trim()) && !istStopp(rest.trim()) && !stelleWort(rest.trim()) && !new RegExp(`(?<![\\p{L}])${rest.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "u").test(text)) { wert = rest.trim(); schwach = true; }
+        else if (!N124_AUS() && f.art === "GEBURTSORT" && /^\s+\p{Lu}\p{Ll}{2,}[\p{L}'-]*(?:[ ]\p{Lu}[\p{L}'-]+){0,2}\s*$/u.test(z.slice(f.re.lastIndex)) && !rest.trim().split(/\s+/).some((x) => istFeldwort(x) || istFormwort(x) || istStopp(x))) wert = rest.trim();
         else continue; // „Name des Arbeitgebers …“ – kein Feld mit Wert
         wert = wert.split(/\s{2,}|\t/)[0].replace(/[,;]+$/, "").trim();
         if (!wert || wert.length > 60 || !/\p{L}/u.test(wert) || FELDER.some((g) => { g.re.lastIndex = 0; return g.re.test(wert) && g.re.lastIndex >= wert.length - 1; })) break;
@@ -365,6 +366,27 @@ export function feldWerte(text: string): Array<{ art: string; wert: string }> {
         break;
       }
     }
+  }
+  if (!N124_AUS()) for (const e of feldWerteInZeile(text)) if (!out.some((x) => x.art === e.art && x.wert === e.wert)) out.push(e);
+  return out;
+}
+
+/** Formular als eine Zeile gelesen („Vorname Jorin Nachname Distelkamp Geburtsort Husum“): der Wert steht zwischen zwei Beschriftungen,
+ *  hinter der letzten bis zum Zeilenende. Nur Zeilen mit mindestens zwei Beschriftungen; reine Beschriftungen geben keinen Wert. */
+const ZEILENFELD_RE = /(?<![\p{L}/-])(?:(?:Familien|Nach|Geburts|Vor|Ruf)namen?|Geburts(?:ort|stadt|datum|tag|land)|Staatsangehörigkeit|Familienstand|Geschlecht|Religion|Beruf|Stra(?:ß|ss)e(?:\s*(?:,|und|u\.|\/)\s*Haus(?:nummer|nr\.?))?|Haus(?:nummer|nr\.?)|Anschrift|Adresse|PLZ(?:\s*[/,]\s*(?:Wohno|O)rt)?|Postleitzahl|Wohnort|Ort|Telefon(?:nummer)?|Tel\.|Mobil|E-?Mail(?:-Adresse)?|(?:Versicherungs|Versicherten|Kranken(?:versicherten)?|Renten(?:versicherungs)?|Sozialversicherungs|Steuer|Personal|Kunden|Mitglieds)(?:nummer|nr\.?)|Steuer-ID|IBAN|Datum|Unterschrift)(?![\p{L}])/giu;
+function feldWerteInZeile(text: string): Array<{ art: string; wert: string }> {
+  const out: Array<{ art: string; wert: string }> = [];
+  for (const z of text.split("\n")) {
+    const m = [...z.matchAll(ZEILENFELD_RE)].filter((x) => /^\p{Lu}/u.test(x[0]));
+    if (m.length < 2) continue;
+    m.forEach((x, n) => {
+      const art = /namen?$/i.test(x[0]) ? "NAME" : /^Geburts(?:ort|stadt)$/i.test(x[0]) ? "GEBURTSORT" : ""; if (!art) return;
+      const w = z.slice((x.index || 0) + x[0].length, m[n + 1]?.index ?? z.length).replace(/^[\s:]+|[\s,;.]+$/g, "");
+      if (!/^\p{Lu}[\p{L}'-]+(?:,?[ -]\p{Lu}[\p{L}'-]+){0,3}$/u.test(w)) return;
+      const worte = w.split(/[\s,]+/);
+      if (worte.some((y) => istFeldwort(y) || istFormwort(y) || istStopp(y) || KEIN_NAMENSTEIL.has(y.toLowerCase()) || (art === "NAME" && (stelleWort(y) || alsHauptwort(text, y))))) return;
+      out.push({ art, wert: w });
+    });
   }
   return out;
 }
@@ -867,7 +889,13 @@ const ZWISCHEN_RECHTS_RE = new RegExp(`(?<![\\p{L}\\p{N}])zwischen[ \\t]+[^\\n]{
 /** Rechtsform direkt hinter dem Namen („Ole Brink GmbH“) – dann ist es eine Firma und bleibt lesbar. */
 const RECHTSFORM_DANACH = /^[ \t]*(?:GmbH|AG|KG|OHG|UG|SE|mbH|e\.\s?K|e\.\s?V|GbR|&[ \t]*Co)(?![\p{L}])/u;
 /** Wort einer Stelle, auch zusammengesetzt („Hausverwaltung“, „Stadtwerke“, „Krankenkasse“): kein Personenname. */
-const stelleWort = (w: string) => HAUPTWORT_ENDE.test(w) || KEIN_NAMENSTEIL.has(w.toLowerCase()) || /(?:amt|kasse|bank|werke|praxis|klinik|gericht|schule|verein|gemeinde|beh(?:ö|oe)rde|versicherung|verwaltung)$/i.test(w);
+const stelleWort = (w: string) => !(!N124_AUS() && NACHNAME_WIE_STELLE(w)) && (HAUPTWORT_ENDE.test(w) || KEIN_NAMENSTEIL.has(w.toLowerCase()) || /(?:amt|kasse|bank|werke|praxis|klinik|gericht|schule|verein|gemeinde|beh(?:ö|oe)rde|versicherung|verwaltung)$/i.test(w));
+/** Nachnamen, die wie eine Stelle oder ein Hauptwort enden („Sandbank“, „Hartung“, „Siewert“). Auf „-bank“ bleibt nur lesbar, was
+ *  wirklich nach einer Bank heißt; alles andere gilt als Name (im Zweifel verdecken). */
+const N124_AUS = () => (globalThis as { __maske12Aus?: boolean }).__maske12Aus === true; // Gegenprobe
+const BANK_WORT = /^(?:volks|spar(?:da|kassen)?|landes|post|commerz|privat|direkt|netz|haus|kredit|hypo(?:theken)?|noten|zentral|bundes|welt|stadt|kreis|förde|foerde|nord|süd|sued|west|ost|norddeutsche|süddeutsche|handels|genossenschafts|raiffeisen|gewerbe|industrie|invest(?:itions|ment)?|förder|foerder|aufbau|umwelt|auto(?:mobil)?|ärzte|apotheker|kirchen|beamten|bau|geschäfts|depot|filial|groß|gross|regional|universal|partner|empfänger|absender|daten|online|noris|targo|consors|comdirect|ethik|triodos|team|merkur|santander|sutor|solaris|edeka|audi|volkswagen|bmw|mercedes|ikano|allianz|deutsche)?-?bank$/i;
+const NACHNAME_WORT = new Set("hartung hornung adelung dennis denis yannis jannis janis giannis siewert ewert seiwert steinwert clement klement behrende freiheit hoffnung".split(" "));
+const NACHNAME_WIE_STELLE = (w: string) => NACHNAME_WORT.has(w.toLowerCase()) || (/\p{L}bank$/iu.test(w) && !BANK_WORT.test(w));
 const FIRMA_IN_ZEILE = /\b(?:GmbH|AG|KG|OHG|UG|e\.\s?V|mbH|Stadtwerke|Verwaltung|Versicherung|Kasse|Bank|Amt|Gericht|Beh(?:ö|oe)rde|Praxis|Klinik|Schule|Verein|Gemeinde|Stadt)\b/u;
 /** Namen an Stellen, an denen nur ein Name stehen kann: nach einem Titel, unter einer Grußformel, in der Empfängerzeile. */
 export function namenNachStelle(text: string): string[] {
@@ -885,7 +913,23 @@ export function namenNachStelle(text: string): string[] {
       if (!w.split(/\s+/).some((x) => istStopp(x))) out.push(w);
     }
   }
+  if (!N124_AUS()) out.push(...namenUeberAnschrift(text));
   return [...new Set(out)];
+}
+
+/** Name im Anschriftblock ohne „Herrn/Frau“ („Tilda Sandbank⏎Fliederweg 7⏎24103 Kiel“): zwei oder drei Namenswörter allein in der Zeile
+ *  direkt über Straße und Ort. Firmen, Stellen und Gewerbe („Autohaus Nordlicht“, „Kieler Volksbank“) bleiben lesbar. */
+const GEWERBE = /(?:haus|häuser|werk|werkstatt|markt|zentrum|center|service|dienst|dienste|technik|logistik|handel|versand|shop|store|laden|studio|salon|verlag|hotel|gasthof|restaurant|café|cafe|apotheke|kanzlei|büro|verband|bund|stiftung|club|partei|labor|optik|reisen|mobile|motors|energie|telekom|mobilfunk|media|medien|systeme|solutions|immobilien|bau|garten|möbel|küchen|reifen|sanitär|heizung|elektro|druck|gruppe|group|kontor|genossenschaft|universität|akademie|museum|theater|kita|hort|heim|stift|pflege|team|agentur|spedition|post|bahn|partner|bäckerei|metzgerei|fleischerei|gärtnerei|druckerei|tischlerei|schreinerei|schlosserei|malerei|wäscherei|reinigung|steuerberater|rechtsanwälte|rechtsanwalt|notar|ärzte)$/i;
+function namenUeberAnschrift(text: string): string[] {
+  const z = text.split("\n").map((x) => x.trim()), out: string[] = [];
+  for (let i = 0; i + 2 < z.length; i++) {
+    if (!new RegExp(`^${N_WORT}(?:[ \\t]+${N_WORT}){1,2}$`, "u").test(z[i])) continue;
+    if (!/^\p{Lu}[^\n]{1,40}?\s\d{1,4}\s?[a-zA-Z]?$/u.test(z[i + 1]) || !/^(?:D-)?\d{5}\s+\p{Lu}/u.test(z[i + 2])) continue;
+    const w = z[i].split(/[ \t]+/);
+    if (w.some((x) => GEWERBE.test(x) || stelleWort(x) || istFormwort(x) || istFeldwort(x) || istStopp(x)) || FIRMA_IN_ZEILE.test(z[i])) continue;
+    out.push(z[i]);
+  }
+  return out;
 }
 
 /** Pseudonymisiert einen Text (ein Klick „Pseudo“). Daten und Beträge bleiben stehen (Sortieren, Fristen), Firmen mit
