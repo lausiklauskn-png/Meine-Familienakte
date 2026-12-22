@@ -259,6 +259,11 @@ await fall("Trennstellen prüfen", async () => {
   });
   await fall0("Lange Ketten unsichtbarer Zeichen halten Maske und Wächter nicht auf; Mail-Adressen bleiben ganz", () => {
     const start = Date.now(); leckVorDemSenden(("a" + "\u200b".repeat(60)).repeat(2000) + "a\u200bB".repeat(5000), akte); assert.ok(Date.now() - start < 8000, `${Date.now() - start} ms`);
+    // Jede Kette nur einmal ansehen: Zeichen, die selbst Kombinationszeichen sind (U+034F, U+FE0F), brauchten mit einem Blick zurück im Muster 92 s
+    for (const z of ["\u034f", "\ufe0f", "\u200b", "\u00ad", "\u2066"]) { const t0 = Date.now(), text = `Mara${z.repeat(50000)}Testfeld`; ebnen(text); assert.ok(leckVorDemSenden(text, akte).leck, `U+${z.codePointAt(0).toString(16)}: Name nicht gesehen`); assert.ok(Date.now() - t0 < 4000, `U+${z.codePointAt(0).toString(16)}: ${Date.now() - t0} ms`); }
+    // Gegenprobe: dasselbe Muster mit Blick zurück ist schon bei 6000 Zeichen mindestens zehnmal so langsam
+    const messen = (f) => { const t0 = performance.now(); f(); return performance.now() - t0; }, kurz = "a" + "\u034f".repeat(6000);
+    const rueckblick = messen(() => kurz.replace(/(?<=[\p{Ll}\p{M}])[\p{Cf}\p{Default_Ignorable_Code_Point}]+(?=\p{Lu})/gu, " ")), einmal = messen(() => ebnen(kurz)); assert.ok(rueckblick > 10 * einmal, `Gegenprobe: ${rueckblick.toFixed(0)} ms gegen ${einmal.toFixed(1)} ms`);
     for (const z of ["\u00ad", "\u200b"]) assert.match(zu(`Mail an mara${z}Testfeld@example.org`, claudeTor(p, akte)), /^Mail an ⟦MAIL-\d+⟧$/);
   });
   await fall("Doppelname ohne Akte: jede Hälfte auch allein, auch im nächsten Text", () => {

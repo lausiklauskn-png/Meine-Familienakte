@@ -35,8 +35,14 @@ export const ebnen = (t: string): string => (EBNEN_AUS() ? t : gleichZeichen(ohn
 /** Eine Zeichenklasse, keine Auswahl: überlappende Zweige liefen sich bei langen Ketten fest. */
 const UNSICHTBAR = "(?:(?![\\u0600-\\u0605\\u06dd])[\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u0000-\\u0008\\u000e-\\u001f\\u007f-\\u0084\\u0086-\\u009f])+";
 const LECK_TEILE_AUS = () => !!(globalThis as { __leckTeileAus?: boolean }).__leckTeileAus; // Gegenprobe: Stand 2.28.136
-/** „Mara|Testfeld“, „Telefon|0170 …“, „2026|Testfeld“ – nie in einer Mail-Adresse, nie vor einem kleinen Wort („Winter|reifen“). */
-const TRENNT_RE = new RegExp(`(?:(?<=[\\p{Ll}\\p{M}])${UNSICHTBAR}(?=\\p{Lu}\\p{M}*[\\p{Ll}.])|(?<=[\\p{Ll}\\p{M}])${UNSICHTBAR}(?=\\p{Nd}{2})|(?<=\\p{Nd})${UNSICHTBAR}(?=\\p{Lu}\\p{M}*\\p{Ll}))(?![^\\s@]{0,254}@)`, "gu");
+const KETTE_RE = new RegExp(UNSICHTBAR, "gu");
+/** „Mara|Testfeld“, „Telefon|0170 …“, „2026|Testfeld“ – nie in einer Mail-Adresse, nie vor einem kleinen Wort („Winter|reifen“). Jede Kette wird genau
+ *  einmal angesehen: ein Blick zurück im Muster griffe in jeder ihrer Stellen neu (U+034F ist selbst ein Kombinationszeichen – 8000 Zeichen, 3 s). */
+function ketteTrennt(kette: string, ab: number, text: string): string {
+  const vor = text.slice(Math.max(0, ab - 2), ab), nach = text.slice(ab + kette.length, ab + kette.length + 256);
+  const grenze = /[\p{Ll}\p{M}]$/u.test(vor) ? /^(?:\p{Lu}\p{M}*[\p{Ll}.]|\p{Nd}{2})/u.test(nach) : /\p{Nd}$/u.test(vor) && /^\p{Lu}\p{M}*\p{Ll}/u.test(nach);
+  return grenze && !/^[^\s@]*@/.test(nach) ? " " : kette; // was hier bleibt, fällt gleich danach weg
+}
 /** Weiches Trennzeichen oder ein anderes unsichtbares Zeichen neben einem Namen der Akte trennt zwei Wörter – fiele es nur weg, klebten sie zusammen („TestfeldProbewald“). */
 function namenTrennen(text: string, werte: string[]): string {
   if (LECK_TEILE_AUS() || EBNEN_AUS() || !new RegExp(UNSICHTBAR, "u").test(text)) return text;
@@ -44,7 +50,7 @@ function namenTrennen(text: string, werte: string[]): string {
   for (const n of teile) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(${n})(${UNSICHTBAR})(?=\\p{L}{3})(?![^\\s@]{0,254}@)|(?<=\\p{L}{3})(${UNSICHTBAR})(${n})(?![\\p{L}\\p{N}])(?![^\\s@]{0,254}@)`, "giu"), (m, a, _x, _y, b, i, all) => (!/\p{Lu}/u.test(a ? all[i + m.length] : b[0]) ? m : a ? `${a} ` : ` ${b}`)); // „Winter­reifen“ ist nur getrennt
   return text;
 }
-const ohneUnsichtbares = (t: string) => (LECK_TEILE_AUS() ? t : t.replace(TRENNT_RE, " ")).normalize("NFC").replace(/[\ufb00-\ufb06\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize("NFKC"))
+const ohneUnsichtbares = (t: string) => (LECK_TEILE_AUS() ? t : t.replace(KETTE_RE, ketteTrennt)).normalize("NFC").replace(/[\ufb00-\ufb06\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize("NFKC"))
   .replace(/\u00ad[\p{Zs}\t]*(?:\r?\n|[\r\u0085\u2028\u2029])[\p{Zs}\t]*(?=[\p{Ll}\d])/gu, "")
   .replace(/(?![\u0600-\u0605\u06dd])(?:\p{Cf}|\p{Default_Ignorable_Code_Point}|[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f])(?!(?<=[\u200c\u200d])\p{Script=Arabic})/gu, "");
 /** Schritt 2, nur für die Erkennung und Zeichen für Zeichen (gleiche Länge): jede Art Leerzeichen, Bindestrich, Zeilenwechsel, breite und fremde Ziffern. */
