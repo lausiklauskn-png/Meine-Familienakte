@@ -49,7 +49,7 @@ try {
     if (r.headers().authorization !== "Bearer probe-zugang") return route.fulfill({ status: 401, body: "{}" });
     if (url.pathname.endsWith("/calendarList")) return route.fulfill({ json: { items: [{ id: "primary", summary: "Familie", primary: true }, { id: "arbeit@group", summary: "Arbeit" }] } });
     if (r.method() === "POST") { if (google.fehler) return route.fulfill({ status: 500, body: "{}" }); const body = r.postDataJSON(); google.neu.push({ kalender: url.pathname.split("/")[4], body }); return route.fulfill({ json: { id: `ev${++google.n}` } }); }
-    if (r.method() === "PUT") { google.geaendert.push(url.pathname.split("/").pop()); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
+    if (r.method() === "PATCH") { google.geaendert.push(url.pathname.split("/").pop()); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
     if (r.method() === "GET" && url.pathname.includes("/events/")) return route.fulfill(google.geloescht.includes(url.pathname.split("/").pop()) ? { status: 410, body: "{}" } : { json: { id: url.pathname.split("/").pop(), status: "confirmed" } });
     if (r.method() === "DELETE") { google.geloescht.push(url.pathname.split("/").pop()); return route.fulfill({ status: 204 }); }
     return route.fulfill({ status: 404, body: "{}" });

@@ -104,7 +104,7 @@ try {
     if (r.headers().authorization !== "Bearer probe-zugang") return route.fulfill({ status: 401, body: "{}" });
     if (url.pathname.endsWith("/calendarList")) return route.fulfill({ json: { items: [{ id: "primary", summary: "Familie", primary: true }, { id: "arbeit@group", summary: "Arbeit" }] } });
     if (r.method() === "GET" && /\/events$/.test(url.pathname)) { google.laeufe.push({ sync: url.searchParams.get("syncToken") }); return route.fulfill({ json: google.antwort }); }
-    if (r.method() === "PUT") { google.puts.push({ id: url.pathname.split("/").pop(), body: r.postDataJSON() }); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
+    if (r.method() === "PATCH") { google.puts.push({ id: url.pathname.split("/").pop(), body: r.postDataJSON() }); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
     if (r.method() === "POST") return route.fulfill({ json: { id: `ev-${Date.now()}` } });
     if (r.method() === "GET" && url.pathname.includes("/events/")) return route.fulfill({ json: { id: url.pathname.split("/").pop(), status: "confirmed" } });
     return route.fulfill({ status: 404, body: "{}" });
@@ -172,6 +172,17 @@ try {
     await frage.locator("[data-kalender-hol-los]").click(); await frage.waitFor({ state: "detached", timeout: 30000 });
     const nach = (await register()).find((x) => x.id === probeId);
     return soll(nach.data.title === "Wasserzähler ablesen 10 Uhr", nach.data) && "Fragen direkt offen, jüngere Fassung (Kalender) übernommen";
+  });
+
+  await step("2.28.137: „Fassung der Akte“ gewählt → sie geht in den Kalender; die Änderung dort wurde vor der Frage nicht überschrieben", async () => {
+    await page.evaluate(async (id) => { const f = window.__vaultFixture; await f.updateLocalScheduleTermin(await f.browserVault(), id, { title: "Wasserzähler ablesen (Bad)" }); }, probeId);
+    google.puts = []; google.antwort = { items: [{ id: "g-probe", summary: "Wasserzähler ablesen 11 Uhr", start: { dateTime: "2026-12-18T10:00:00Z" }, end: { dateTime: "2026-12-18T10:30:00Z" }, updated: new Date(Date.now() + 60000).toISOString() }], nextSyncToken: "tok4" };
+    await page.locator("[data-hero] [data-aktualisieren]").click();
+    const frage = page.locator("[data-kalender-hol-konflikte]"); await frage.waitFor({ timeout: 30000 }); const vorher = google.puts.length;
+    await frage.locator("[data-kalender-hol-konflikt] input").first().check(); await frage.locator("[data-kalender-hol-los]").click(); await frage.waitFor({ state: "detached", timeout: 30000 });
+    google.antwort = { items: [], nextSyncToken: "tok5" }; await page.locator("[data-hero] [data-aktualisieren]").click();
+    for (let i = 0; i < 100 && !google.puts.length; i++) await page.waitForTimeout(100);
+    return soll(vorher === 0 && google.puts.length >= 1 && google.puts[0].id === "g-probe" && google.puts[0].body.summary === "Wasserzähler ablesen (Bad)", { vorher, puts: google.puts }) && `erst gefragt, dann geschrieben: „${google.puts[0].body.summary}“`;
   });
 
   await step("Fund 8: „neue Fassung laden“ (Web-App) trägt ein anderes Zeichen als ⟳", async () => {
