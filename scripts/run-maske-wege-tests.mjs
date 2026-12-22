@@ -423,6 +423,8 @@ await fall("Trennstellen prüfen", async () => {
   await fall0("50 000 Buchstaben am Stück halten die Suche nach Anschriften nicht auf (vorher 5 s); Straße und Ort dahinter sind verdeckt", () => {
     for (const b of ["a", "A", "Aa"]) { const t0 = Date.now(); maske.maskeFunde(b.repeat(50000 / b.length)); assert.ok(Date.now() - t0 < 600, `${b}: ${Date.now() - t0} ms`); }
     assert.ok(!/Husum|25813/.test(zu("Jorin Mooskamp, Birkenstieg 4, 25813 Husum")));
+    // Getrennte Namen am Zeilenende (Fund Datei-Organizer): dieselbe Schranke, dieselben Treffer
+    { const quelle = readFileSync(new URL("../lib/maske.ts", import.meta.url), "utf8"), a = /(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, n = /(?<!\p{L})(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, s = "Test-\nfeld, Moos- \n kamp und 3x-\ny"; assert.ok(quelle.includes(n.source) && !quelle.includes(`/${a.source}`), "Muster ohne Schranke"); assert.deepEqual(s.match(n), s.match(a)); const t0 = Date.now(); "a".repeat(50000).replace(n, ""); assert.ok(Date.now() - t0 < 300); }
     // Gegenprobe: ohne Schranke setzt das Muster an jedem Buchstaben neu an; gefunden wird dasselbe
     const alt = /\p{L}*(?:straße|weg|stieg)[ \t]+\d{1,4}/gu, neu = /(?<!\p{L})\p{L}*(?:straße|weg|stieg)[ \t]+\d{1,4}/gu, dauer = (re) => { const t0 = performance.now(); "a".repeat(12000).match(re); return performance.now() - t0; }, s = "Birkenstieg 4, am weg 3, 5weg 7, Fliederweg 12 und x-straße 9";
     assert.deepEqual(s.match(neu), s.match(alt)); const a = dauer(alt), n = dauer(neu); assert.ok(a > 10 * n, `Gegenprobe: ${a.toFixed(1)} ms gegen ${n.toFixed(1)} ms`);

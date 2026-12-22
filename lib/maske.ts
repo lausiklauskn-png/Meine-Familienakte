@@ -1470,7 +1470,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   const inFeldern = M13_AUS() ? [] : persoenlicheFelder(text);
   if (!H2_AUS()) {
     const bekannt = new Set([...profil.personen, ...namenAusMap(map)].flatMap((n) => n.split(/[\s,-]+/)).filter((x) => x.length >= 4 && /^\p{Lu}/u.test(x)).map(falten));
-    if (bekannt.size) text = text.replace(/(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, (m, a, b) => bekannt.has(falten(a + b)) ? a + b : m)
+    if (bekannt.size) text = text.replace(/(?<!\p{L})(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, (m, a, b) => bekannt.has(falten(a + b)) ? a + b : m)
       .replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}){3,}(?![\p{L}\p{N}])/gu, (m) => bekannt.has(falten(m.replace(/ /g, ""))) ? m.replace(/ /g, "") : m);
   }
   const ohneAnrede = [...new Set([...tabelleOhneTrenner(text).filter((x) => x.art === "NAME").map((x) => x.wert), ...namenAusFeldern(text), ...namenHinterAnrede(text), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
