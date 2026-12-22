@@ -21,6 +21,7 @@ const app = await startApp();
 const browser = await launchBrowser();
 const context = await browser.newContext(DESKTOP);
 await context.addInitScript(capacitorStub + "\n" + diktatStub);
+if (process.env.GEGEN === "1") await context.addInitScript(() => { window.__aufnahmeAlt = true; }); // Gegenprobe: Stand bis 2.28.138
 const page = await context.newPage(); page.setDefaultTimeout(15000);
 const errors = collectErrors(page);
 try {
@@ -54,6 +55,15 @@ try {
     await knopf.click();
     await page.waitForFunction(() => window.__diktat.stops === 1, null, { timeout: 5000 });
     return wert;
+  });
+  // 22.12.2026: wie das echte Plugin – solange die Erlaubnis gefragt wird, hört es nicht zu, und stop() tut dann nichts.
+  await step("Stopp während Androids Erlaubnis-Frage: danach hört das Plugin nicht weiter zu", async () => {
+    await page.evaluate(() => { const P = window.Capacitor.Plugins.AndroidDiktat, d = window.__diktat; window.__alt = { start: P.start, stop: P.stop }; d.hoert = false;
+      P.start = async (o) => { d.starts.push(o); await new Promise((r) => setTimeout(r, 800)); d.hoert = true; return {}; }; P.stop = async () => { d.stops++; if (d.hoert) { d.hoert = false; d.emit("ende", {}); } return {}; }; });
+    const n = await page.evaluate(() => window.__diktat.starts.length), knopf = page.locator(".global-search .dictation-control button").first();
+    await knopf.click(); await page.waitForFunction((x) => window.__diktat.starts.length > x, n, { timeout: 5000 }); await page.waitForTimeout(150); await knopf.click(); await page.waitForTimeout(1300);
+    const hoert = await page.evaluate(() => { const h = window.__diktat.hoert; Object.assign(window.Capacitor.Plugins.AndroidDiktat, window.__alt); return h; });
+    return soll(!hoert, "Plugin hört noch zu") && "aus";
   });
   await step("Gegenrichtung: „Google“ gewählt – das Plugin wird nicht gestartet", async () => {
     await footer(page, "Einstellungen"); await karte.waitFor();

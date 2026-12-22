@@ -163,6 +163,16 @@ try {
     await p2.waitForFunction(() => [...document.querySelectorAll(".such-feld input, .voice-field input")].some((i) => /Waschmaschine/.test(i.value)), null, { timeout: 15000 });
     const m = await mik(); return soll(m.offen === 0, m) && "Text da, Mikrofon zu";
   });
+  await step("Fest gewähltes Mikrofon, das nicht mehr da ist (zweite Anfrage im Baustein): Stopp dazwischen – kein Mikrofon bleibt offen", async () => {
+    await p2.evaluate(() => { localStorage.setItem("fb-mikrofon", "abgesteckt"); window.__mik.langsam = 700; }); const knopf = p2.locator(".dictation-button").first();
+    await knopf.click(); await p2.locator(".dictation-status").first().waitFor({ timeout: 5000 }); await p2.waitForTimeout(300); await knopf.click();
+    const still = await aus(), m = await mik(); await p2.evaluate(() => localStorage.removeItem("fb-mikrofon")); return soll(still && m.offen === 0, { still, m }) && "zu";
+  });
+  await step("Aufnahme scheitert nach dem Öffnen (kein AudioContext): das Mikrofon geht wieder zu", async () => {
+    await p2.evaluate(() => { window.__mik.langsam = 0; window.__AC = window.AudioContext; window.AudioContext = class { constructor() { throw new Error("kein Ton"); } }; }); const vorher = await mik(), knopf = p2.locator(".dictation-button").first();
+    await knopf.click(); await p2.waitForFunction((n) => window.__mik.auf > n, vorher.auf, { timeout: 5000 });
+    const still = await aus(), m = await mik(); await p2.evaluate(() => { window.AudioContext = window.__AC; }); return soll(still && m.offen === vorher.offen && m.offen === 0, { still, vorher, m }) && "zu";
+  });
   await step("Testfeld in den Einstellungen: „Fertig“ vor dem Öffnen beendet, kein Mikrofon bleibt offen", async () => {
     await p2.evaluate(() => { window.__mik.langsam = 900; }); await footer(p2, "Einstellungen"); const k = p2.locator("[data-spracherkennung]"); await k.waitFor(); if (!await k.locator("[data-sr-satz]").count()) await k.locator("[data-sr-test]").click();
     const vorher = await mik(); await k.locator('[data-sr-los="geraet"]').click(); await k.locator("[data-sr-fertig]").click(); await k.locator('[data-sr-los="geraet"]').waitFor({ timeout: 5000 });
