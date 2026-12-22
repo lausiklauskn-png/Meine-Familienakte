@@ -21,6 +21,8 @@ export type FamilyCockpitDocument = FamilyNewsDocument & {
   textauszug?: string | null;
   /** 2.28.125: Beträge mit Rolle (Hauptbetrag vorn). */
   betraege?: Betrag[] | null;
+  /** 2.28.136: unverändertes Original einer bearbeiteten Unterlage (Name und Tag der ersten Bearbeitung). */
+  original?: { name: string; am: string } | null;
 };
 
 export type CockpitSection = "cockpit" | "documents" | "inbox" | "health" | "medical" | "benefits" | "work" | "assessment" | "correspondence" | "family" | "home" | "vehicles" | "purchases" | "reminders" | "memory" | "directory" | "versions";

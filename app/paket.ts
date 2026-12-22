@@ -4,7 +4,7 @@
  *  die Festplatte. Der Schlüssel je Partner wird nach dem ersten Mal auf beiden Geräten gemerkt (eigener App-Speicher). */
 import { abgleichAnwenden, abgleichPlanen, basisAus, BEREICHE, fingerabdruck, ohneLokaleFelder, schluessel as schl, type AbgleichPlan, type Akte, type Basis, type Bereich, type Seite } from "../lib/abgleich";
 import { b64, dateiEntschluesseln, dateiVerschluesseln, schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, unb64, type SicherungsKopf } from "../lib/sicherung-krypto";
-import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, volltextNachAbgleich, type LocalDocument } from "./local-vault";
+import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, originalDatei, originalNachAbgleich, volltextNachAbgleich, type LocalDocument } from "./local-vault";
 import { volltextLesen, type VolltextDatei, type VolltextVerweis } from "../lib/volltext";
 import { geraetKennung, laufwerkTx, type Geraet } from "./laufwerk";
 
@@ -61,6 +61,11 @@ export async function paketErstellen(aktiv: FileSystemDirectoryHandle, partner: 
       if (groesse + f.size > PAKET_GRENZE) { zuGross.push(d.titel || d.originalName); continue; }
       groesse += f.size;
       originale.push({ id: d.id, checksum: d.checksum || await fileChecksum(f), name: d.originalName, typ: f.type || d.mimeType || "application/octet-stream", b64: b64(new Uint8Array(await f.arrayBuffer())) });
+      // 2.28.136: das unveränderte Original einer bearbeiteten Unterlage kommt mit (gefunden wird es an seiner Prüfsumme)
+      const o = d.original, of = o ? await originalDatei(aktiv, o).catch(() => null) : null;
+      if (!o || !of) continue;
+      if (groesse + of.size > PAKET_GRENZE) { zuGross.push(`${d.titel || d.originalName} (Original)`); continue; }
+      groesse += of.size; originale.push({ id: d.id, checksum: o.checksum, name: o.name, typ: o.mimeType || "application/pdf", b64: b64(new Uint8Array(await of.arrayBuffer())) });
     }
   }
   // 2.28.123: der volle Text reist mit (auch ohne Originale – er gehört zum Eintrag); zählt zur Grenze des Pakets
@@ -123,7 +128,8 @@ export type PaketUebernahme = { neu: number; uebernommen: number; konflikteDort:
 export async function paketAnwenden(aktiv: FileSystemDirectoryHandle, kopf: PaketKopf, inhalt: PaketInhalt, schluessel: string, vorschau: PaketVorschau, wahl: Record<string, Seite>, partner: PaketPartner | null): Promise<PaketUebernahme> {
   const basis = partner?.basis && Object.keys(partner.basis).length ? partner.basis : null;
   // 2.28.123: die eigenen Verweise auf den vollen Text (ein Pfad des anderen Geräts gilt hier nicht)
-  const eigeneTexte = new Map<string, VolltextVerweis | null | undefined>(((await akteFuerAbgleich(aktiv)).akte.documents as unknown as LocalDocument[]).map((d) => [d.id, d.volltext]));
+  const eigeneDokumente = new Map(((await akteFuerAbgleich(aktiv)).akte.documents as unknown as LocalDocument[]).map((d) => [d.id, d]));
+  const eigeneTexte = new Map<string, VolltextVerweis | null | undefined>([...eigeneDokumente].map(([id, d]) => [id, d.volltext]));
   const { akte } = abgleichAnwenden(vorschau.plan, wahl, basis);
   const dokumente = akte.documents as unknown as LocalDocument[];
   const nachSumme = new Map(inhalt.originale.map((o) => [o.checksum, o]));
@@ -135,6 +141,11 @@ export async function paketAnwenden(aktiv: FileSystemDirectoryHandle, kopf: Pake
       const o = d.checksum ? nachSumme.get(d.checksum) : undefined;
       if (!o) fehlen++;
       else { const file = new File([unb64(o.b64) as BlobPart], d.originalName || o.name, { type: o.typ }); dokumente[i] = await dokumentDateiAblegen(aktiv, d, file); abgelegt++; }
+    }
+    if (dokumente[i].original) {
+      const o = dokumente[i].original!, mit = nachSumme.get(o.checksum);
+      const r = await originalNachAbgleich(aktiv, dokumente[i], eigeneDokumente.get(d.id), async () => (mit ? new File([unb64(mit.b64) as BlobPart], o.name, { type: mit.typ }) : null));
+      dokumente[i] = r.dokument; if (r.geholt) abgelegt++; else if (r.fehlt) fehlen++;
     }
     // 2.28.123: voller Text – geholt, wenn das Paket den gültigen (oder einen neueren) trägt und hier keiner oder ein älterer liegt
     const soll = dokumente[i].volltext; if (!soll) continue;

@@ -41,7 +41,9 @@ try {
     await r.waitForFunction(() => document.querySelector("#seiten canvas")?.width > 100); page.setDefaultTimeout(ZEIT); return r;
   };
   // Über eine Textzeile ziehen (Anteile der Seite in Prozent), wie mit Stift oder Maus
-  const ziehen = async (r, y, x0 = 12, x1 = 60) => { const b = await r.locator('#seiten > .seite[data-i="0"]').boundingBox(); await page.mouse.move(b.x + b.width * x0 / 100, b.y + b.height * y / 100); await page.mouse.down(); await page.mouse.move(b.x + b.width * x1 / 100, b.y + b.height * y / 100, { steps: 5 }); await page.mouse.up(); };
+  // Nach jedem Strich zeichnet der Kern die Seite neu – dazwischen hat sie kurz keine Fläche; auf sie warten statt ins Leere greifen.
+  const blatt = async (r) => { for (let i = 0; i < 100; i++) { const b = await r.locator('#seiten > .seite[data-i="0"]').boundingBox().catch(() => null); if (b && b.height > 50) return b; await page.waitForTimeout(100); } throw new Error("Seite 1 wird nicht gezeichnet"); };
+  const ziehen = async (r, y, x0 = 12, x1 = 60) => { const b = await blatt(r); await page.mouse.move(b.x + b.width * x0 / 100, b.y + b.height * y / 100); await page.mouse.down(); await page.mouse.move(b.x + b.width * x1 / 100, b.y + b.height * y / 100, { steps: 5 }); await page.mouse.up(); };
   const zeile = (n) => (842 - (760 - n * 40) - 5) / 842 * 100;
   const marken = (r) => r.evaluate(() => window.WPPDokument.marker.ruhe().then(() => window.WPPDokument.marker.neu()).then(() => window.WPPDokument.marker.marken.map((m) => ({ art: m.art, farbe: m.farbe, seite: m.seite, notiz: m.notiz }))));
   const blaetter = (r) => r.evaluate(async () => { const o = []; for (let i = 1; i <= window.__wfpdf.S.pdf.numPages; i++) { const t = await (await window.__wfpdf.S.pdf.getPage(i)).getTextContent(); o.push(/Blatt (\d)/.exec(t.items.map((x) => x.str).join(" "))?.[1]); } return o.join(""); });
@@ -68,7 +70,7 @@ try {
   await step("markieren, unterstreichen, Notiz: stehen als Anmerkung in der PDF", async () => {
     await werkzeug(r, "markieren"); await ziehen(r, zeile(1)); await r.locator('#wppUnter [data-farbe="Grün"]').click(); await ziehen(r, zeile(2));
     await r.locator("#wppUnter [data-unterstreichen]").click(); await ziehen(r, zeile(0));
-    await r.locator('#wppUnter [data-werkzeug="notiz"]').click(); const b = await r.locator('#seiten > .seite[data-i="0"]').boundingBox(); await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * zeile(3) / 100);
+    await r.locator('#wppUnter [data-werkzeug="notiz"]').click(); const b = await blatt(r); await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * zeile(3) / 100);
     await r.locator("[data-pm-notiz]").fill("Beginn klären"); await r.locator("[data-pm-zu]").click(); const m = await marken(r); await foto("markieren");
     return soll(m.length === 4 && m.filter((x) => x.art === "Highlight").map((x) => x.farbe).sort().join() === "Gelb,Grün" && m.some((x) => x.art === "Underline") && m.some((x) => x.art === "Text" && x.notiz === "Beginn klären"), m);
   });
@@ -108,7 +110,7 @@ try {
     page.setDefaultTimeout(15000); await start(); await footer(page, "Workflow PDF"); await page.locator('[data-wfpdf-bereit="1"]').waitFor(); r = klon();
     await r.locator("#inDatei").setInputFiles([DATEI]); await r.waitForFunction(() => window.__wfpdf.S.docs.length === 1); await r.evaluate(() => window.__wfpdf.S.doc || window.__wfpdf.oeffneDok(window.__wfpdf.S.docs[0].id)); await r.locator("#sc-ed.on").waitFor(); page.setDefaultTimeout(ZEIT);
     await r.locator('[data-gruppe="seiten"]').first().click(); await r.locator('#wppSeiten [data-werkzeug="zusammen"]').click(); await r.locator('[data-zf-seite-dazu="0"]').click(); await r.locator('[data-zf-seite-dazu="2"]').click(); await foto("zusammen");
-    for (const [w, h] of [[360, 740], [1280, 800]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); const b = await page.evaluate(() => { const k = document.querySelector("[data-wfpdf-rahmen]").getBoundingClientRect(); return { unten: innerHeight - k.bottom, hoch: k.height }; }); soll(b.unten >= 0 && b.unten <= 24 && b.hoch >= 420, { w, ...b }); }
+    for (const [w, h] of [[360, 740], [1280, 800]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); const b = await page.evaluate(() => { window.scrollTo(0, 9999); /* CI-Fund: war etwas unter dem Rahmen, schob ein Sprung im Rahmen die ganze Seite hoch */ const k = document.querySelector("[data-wfpdf-rahmen]").getBoundingClientRect(); return { unten: innerHeight - k.bottom, hoch: k.height }; }); soll(b.unten >= 0 && b.unten <= 24 && b.hoch >= 420, { w, ...b }); }
     const teilen = await r.locator("[data-dok-teilen]").getAttribute("title"); await r.locator("[data-zf-los]").click(); await r.locator("[data-zf-ergebnis]").waitFor(); await r.locator("[data-zf-oeffnen]").click(); await r.waitForFunction(() => window.__wfpdf.S.doc?.pages.length === 2 && window.__wfpdf.S.pdf?.numPages === 2 && document.querySelector("#seiten canvas")?.width > 100);
     const n = await r.evaluate(async () => (await window.WFP.DB.all("docs")).map((d) => d.pages.length).sort().join());
     return soll(await blaetter(r) === "13" && n === "2,3" && teilen === "In die Akte", { n, teilen });

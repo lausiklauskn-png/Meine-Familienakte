@@ -13,6 +13,7 @@
  *    Übernehmen der anderen Fassung erhalten (Stufe C: zwei Geräte legen dieselbe Datei an verschiedenen Pfaden ab). */
 
 /** Felder, die je Gerät verschieden sein dürfen, ohne dass der Eintrag als geändert gilt. */
+import { originalMitOrt, originalOhneOrt } from "./original-fassung.ts";
 import { termineEntdoppeln } from "./kalender-doppelte.ts";
 import { doppelteKennungenTrennen, zaehlerNachziehen } from "./kennungen.ts";
 import { aktenBereicheZusammenfuehren, type AktenBereiche } from "./akten-bereiche.ts";
@@ -20,12 +21,12 @@ import { aktenBereicheZusammenfuehren, type AktenBereiche } from "./akten-bereic
 export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe"] as const;
 export function ohneLokaleFelder(bereich: Bereich, x: Item): Item {
   if (bereich !== "documents") return x;
-  const o: Item = { ...x }; for (const f of LOKALE_DOKUMENTFELDER) delete o[f]; return o;
+  const o: Item = { ...x }; for (const f of LOKALE_DOKUMENTFELDER) delete o[f]; if (o.original) o.original = originalOhneOrt(o.original); return o;
 }
 /** Übernimmt `dort`, behält aber die gerätelokalen Felder von `hier`. */
 export function mitLokalenFeldern(bereich: Bereich, dort: Item, hier: Item | undefined): Item {
   if (bereich !== "documents" || !hier) return dort;
-  const o: Item = { ...dort }; for (const f of LOKALE_DOKUMENTFELDER) { if (hier[f] !== undefined) o[f] = hier[f]; else delete o[f]; } return o;
+  const o: Item = { ...dort }; for (const f of LOKALE_DOKUMENTFELDER) { if (hier[f] !== undefined) o[f] = hier[f]; else delete o[f]; } if (o.original) o.original = originalMitOrt(o.original, hier.original); return o;
 }
 
 export type Bereich = "documents" | "records" | "relations" | "memoryDrafts" | "linkDecisions";

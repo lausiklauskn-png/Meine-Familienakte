@@ -95,8 +95,11 @@ try {
     if(nach.documents.length!==vorher.documents.length||d.checksum===original.checksum)throw new Error('Eintrag dupliziert oder Bytes nicht geändert');
     for(const k of ['id','originalName','category','documentDate','addedAt','notes'])if(d[k]!==original[k])throw new Error('Zuordnung geändert: '+k);
     if(JSON.stringify(nach.relations)!==JSON.stringify(vorher.relations))throw new Error('Beziehungen geändert');
-    if((await dateien()).filter(n=>/\.pdf$/i.test(n)).length!==pdfZahl)throw new Error('Zusätzliche dauerhafte PDF-Datei');
-    return 'gleicher Eintrag, gleiche Zuordnung, kein zusätzlicher Eingang und keine zweite PDF';
+    // 2.28.136 „Original bleibt“ (HS5): bis 2.28.135 wurde die bisherige PDF entfernt („keine zweite PDF“). Jetzt gibt es genau eine
+    // weitere Datei, und zwar das unveränderte Original am selben Eintrag – kein zweiter Eintrag.
+    if((await dateien()).filter(n=>/\.pdf$/i.test(n)).length!==pdfZahl+1)throw new Error('Nicht genau Original und bearbeitete Fassung');
+    if(d.original?.pfad!==original.storedPath||d.original.checksum!==original.checksum)throw new Error('Original nicht am Eintrag');
+    return 'gleicher Eintrag, gleiche Zuordnung, kein zusätzlicher Eingang; Original bleibt am Eintrag';
   });
   await step('Erneutes Öffnen liest den zurückgegebenen Inhalt; unveränderte Rückgabe bleibt ein Eintrag', async () => {
     const vor=await register(), d=vor.documents.find(d=>d.id===original.id);
