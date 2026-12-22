@@ -8,6 +8,7 @@ import { familyDocumentSearchText, familyRecordKindLabel, familyRecordSearchText
 import { cockpitRecordLabel } from "./family-cockpit.ts";
 import { isSensitiveHealthText } from "./family-privacy.ts";
 import type { Offen, Sperre, Stueck, Vorschlag, WerkzeugErgebnis } from "./claudekern/lauf.ts";
+import { sicherKuerzen } from "../stapel-werkzeug/kern/kuerzen.ts";
 import { istAdressen } from "./claudekern/werkzeuge.ts";
 import type { CentralIntakeQueueItem } from "./central-intake.ts";
 
@@ -56,8 +57,8 @@ export class Kennungen {
 
 const datum = (iso?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? `${m[3]}.${m[2]}.${m[1]}` : ""; };
 /** Wie `kurz`, behält aber die Zeilen: die Maske erkennt einen Namen in der Empfängerzeile („An …“) nur am Zeilenanfang. */
-const kurzZeilen = (t: string, n: number) => { const s = t.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); return s.length > n ? `${s.slice(0, n)} …` : s; };
-const kurz = (t: string, n: number) => { const s = t.replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n)} …` : s; };
+const kurzZeilen = (t: string, n: number) => { const s = t.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); return s.length > n ? `${sicherKuerzen(s, n)} …` : s; };
+const kurz = (t: string, n: number) => { const s = t.replace(/\s+/g, " ").trim(); return s.length > n ? `${sicherKuerzen(s, n)} …` : s; };
 
 /** Ausschnitt um das erste Suchwort herum, sonst der Anfang. */
 function ausschnitt(text: string, woerter: string[], breite = 220): string {

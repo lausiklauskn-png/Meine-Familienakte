@@ -88,6 +88,10 @@ await immer("Anderer Brief bleibt ein anderer; unbrauchbare Angaben zählen nich
   const u = organizerUebernahme(JSON.stringify({ format: "datei-organizer-index", fassung: 1, dateien: [eintrag] }), [datei], ["Wohnen"]), v = u.vorschlaege.get(organizerSchluessel(datei));
   assert.ok(v?.fertig, JSON.stringify(u.grund || v?.offen || u)); assert.equal(v.fertig.bereinigtVon, S1);
 });
+await immer("Fingerabdruck-Liste der Akte trägt `bereinigtVon` je Eintrag, wenn bekannt; Fassung bleibt 1", async () => {
+  const { fingerabdruckEintraege, fingerabdruckListe } = await import("../lib/fingerabdruecke.ts"), e = fingerabdruckEintraege([{ sha256: S2, bereinigtVon: S1.toUpperCase() }, { sha256: "c".repeat(64), bereinigtVon: "kaputt" }]);
+  assert.equal(fingerabdruckListe("G", e).fassung, 1); assert.deepEqual(e.map((x) => x.bereinigtVon), [S1, undefined]); assert.ok(!("bereinigtVon" in e[1]));
+});
 await immer("Abgleich zwischen Geräten: hier bereinigt, dort unverändert – kein zweiter Eintrag", async () => {
   const akte = (d) => ({ documents: [d], records: [], relations: [], auditLog: [] });
   const p = abgleichPlanen(akte(dok({ id: "hier", checksum: S2, bereinigtVon: S1 })), akte(dok({ id: "dort" }))); assert.ok(p.liste.some((z) => z.art === "gleich-datei"), JSON.stringify(p.liste));

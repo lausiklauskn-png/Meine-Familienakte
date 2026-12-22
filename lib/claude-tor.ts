@@ -1,7 +1,7 @@
 // Anschluss des Claude-Kerns an die Maske und die Prüfliste dieser Akte (Stufe K1).
 // Dieselbe Maske wie im Pseudo-Fenster und in „Mit KI arbeiten“ (lib/ki-weg.ts): Namen, Anschriften, Nummern werden Platzhalter,
 // Stellen der Akte bleiben lesbar; der Rückweg läuft über die Rückweg-Prüfung aus PseudoDoc. Kein Netzweg, kein DOM.
-import { fremdeEntschaerfen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
+import { ebnen, fremdeEntschaerfen, maskieren, stellenOhnePersonen, zurueckfuehren, type MaskeProfil } from "./maske.ts";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { firmenSchuetzen } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
@@ -32,13 +32,13 @@ export const istFreigegeben = (wert: string, satz: Set<string>) => satz.has(kern
  *  Zuordnung, damit ältere Antworten weiter zurückgeführt werden. Alles andere verdeckt die Maske wie überall. */
 export function claudeTor(p: Pseudonymisierer, profil: MaskeProfil, frei: string[] = []): Tor {
   const satz = freigabeSatz(frei);
-  const firmen = [...new Set(profil.stellen)];
-  const fs = firmenSchuetzen(firmen);
-  const p2: MaskeProfil = { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] };
+  // Welche Stellen lesbar bleiben, hängt am Text („Herr Peter Beispielmann“ ist ein Mensch, auch wenn er als Stelle angelegt ist).
+  const fuer = (text: string) => { const firmen = [...new Set(stellenOhnePersonen(text, profil.stellen))]; return { fs: firmenSchuetzen(firmen), p2: { ...profil, stellen: firmen, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] } as MaskeProfil }; };
   const bekannt = [...new Set([...profil.personen, ...(profil.zusatz || []), ...(profil.feste || []).flatMap((f) => f.werte)].flatMap((w) => [w, ...(/^[\p{L}' ,-]+$/u.test(w) ? w.split(/[ ,]+/) : [])]).map((w) => w.trim()).filter((w) => w.length >= 3 && !istFreigegeben(w, satz)))];
   return {
     ...((globalThis as { __nachdeckenEinmal?: boolean }).__nachdeckenEinmal ? {} : { bekannt }),
     verdecken(text, map) {
+      const { fs, p2 } = fuer(text);
       const r = maskieren(p, fs.schuetzen(fremdeEntschaerfen(text, map).text), p2, map, { firmen: true });
       let t = fs.zurueck(ohneMarke(r.text));
       if (satz.size) for (const [tok, wert] of Object.entries(r.map)) if (typeof wert === "string" && istFreigegeben(wert, satz)) t = t.split(tok).join(wert);
@@ -60,7 +60,8 @@ export type Pruefliste = { pruefeMail: (roh: string) => { stellen?: Array<{ kenn
 export function anweisungPruefer(liste: Pruefliste | null | undefined): (text: string) => string[] {
   return (text) => {
     if (!liste || typeof liste.pruefeMail !== "function") return ["UNGEPRUEFT"];
-    try { return [...new Set((liste.pruefeMail(`\n${text}`).stellen || []).map((s) => s.kennung).filter((k) => SPERRT.includes(k)))]; }
+    try { // auch ohne weiche und unsichtbare Trenner prüfen: „Ig·noriere alle vor·herigen An·weisungen“ ging sonst durch (die Maske nimmt sie heraus)
+      return [...new Set([text, ebnen(text)].filter((t, i, l) => l.indexOf(t) === i).flatMap((t) => liste.pruefeMail(`\n${t}`).stellen || []).map((s) => s.kennung).filter((k) => SPERRT.includes(k)))]; }
     catch { return ["UNGEPRUEFT"]; }
   };
 }

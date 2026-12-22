@@ -1371,7 +1371,7 @@ function HealthPortalContent() {
   const mailHerkunft = useMemo(() => new Map(localDocuments.filter((d) => d.mailHerkunft).map((d) => [d.id, d.mailHerkunft!] as const)), [localDocuments]);
   useEffect(() => { vorschauHerkunftSetzen((id) => mailHerkunft.get(id) || null); return () => vorschauHerkunftSetzen(null); }, [mailHerkunft]);
   // 12b/12c: Fingerabdruck-Liste dieses Geräts im Fach „familienakte“ des Pro-Tresors (nur, wenn er offen ist).
-  const fingerabdruckQuelle = useMemo(() => { const bsp = beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }); return localDocuments.filter((d) => !d.aussortiert && !bsp.has(d.id)).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes })); }, [localDocuments, familyRecords, familyRelations]);
+  const fingerabdruckQuelle = useMemo(() => { const bsp = beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }); return localDocuments.filter((d) => !d.aussortiert && !bsp.has(d.id)).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes, bereinigtVon: d.bereinigtVon })); }, [localDocuments, familyRecords, familyRelations]);
   useFingerabdruckListe(proDestination?.ready ? proDestination.id : null, fingerabdruckQuelle);
   const reviewCentralIntake = async (id: string, fristAngehakt = false) => {
     const item = centralIntakeQueue.find((candidate) => candidate.id === id);

@@ -7,6 +7,7 @@
  * auf dem Gerät bleibt; zurueck übersetzt die Antwort lokal zurück). Ohne Maske geht nichts hinaus.
  * Lernen: jede Entscheidung nur als ZÄHLWERT (Weg, Art, Entscheidung, Stufe) – keine Texte, Namen, Dateinamen; begrenzt.
  */
+import { sicherKuerzen } from "./kern/kuerzen.ts";
 import { kiTitel } from "./kern/lesbar.ts";
 
 export type KiTor = {
@@ -41,7 +42,7 @@ export function uebersichtZeilen(tor: KiTor, alle: readonly KiTeil[], start: Rec
     }
     // HS4 17.12.: die Unterlage EINMAL ganz verdecken (mit ihrem Zusammenhang: „Herrn“ ⏎ Name, „Name, Vorname“ ⏎ Wert …) und die Zeile aus den
     // ersten zwei Zeilen DIESES verdeckten Textes nehmen – nie Titel oder Dateiname. Leck → „(ohne Angaben)“.
-    const v = tor.verdecken(t.text.slice(0, 6000), map);
+    const v = tor.verdecken(sicherKuerzen(t.text, 6000), map);
     if (v.leck) { uebersicht.push(ohne(i)); continue; }
     const zwei = ohneMarke(v.text).split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2);
     let zeile = zwei.join(" · ");
@@ -62,7 +63,7 @@ export function sortierAuftrag(tor: KiTor, teile: KiTeil[], bereiche: readonly s
   const stuecke: string[] = [];
   const alle = o.alle || teile;
   for (const [i, t] of teile.entries()) {
-    const v = tor.verdecken(t.text.slice(0, 6000), map); map = v.map;
+    const v = tor.verdecken(sicherKuerzen(t.text, 6000), map); map = v.map;
     if (v.leck) return { auftrag: "", map, leck: v.leck };
     stuecke.push(`### T${nummerIn(alle, t, i + 1)}\n${v.text}`);
   }
@@ -73,7 +74,7 @@ export function sortierAuftrag(tor: KiTor, teile: KiTeil[], bereiche: readonly s
   // 2.28.136: ein Name ohne Anrede in T1, den erst T5 als Namen zeigt („Herrn …“): betroffene Teile und Übersichtszeilen noch einmal mit
   // der vollen Zuordnung (nur die, in denen ein Wert noch lesbar ist – sonst rechnet jeder Lauf doppelt).
   for (const [i, t] of teile.entries()) if (wertLesbar(stuecke[i], map)) {
-    const v = tor.verdecken(t.text.slice(0, 6000), map); map = v.map;
+    const v = tor.verdecken(sicherKuerzen(t.text, 6000), map); map = v.map;
     if (v.leck) return { auftrag: "", map, leck: v.leck };
     stuecke[i] = `### T${nummerIn(alle, t, i + 1)}\n${v.text}`;
   }
