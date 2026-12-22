@@ -1,0 +1,61 @@
+{
+  "version": "2.28.135",
+  "source": "55bd4f0",
+  "recordedUtc": "2026-12-22T05:07:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5; Veröffentlichung von HS5 am 22.12.; Nachweis von der Bausitzung für Nachweise eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#456 PDF-Arbeitsraum: Eingetragenes überlebt Seitenwechsel, Neuladen und App-Ende (Rückfrage beim Verlassen, Entwurf je Unterlage auf dem Gerät, höchstens 30 Tage; der Entwurf geht mit der endgültig gelöschten Unterlage).",
+  "releases": [
+    {
+      "tag": "android-v2.28.135",
+      "run": 50973972537,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main 55bd4f0. aktuell-android.json 2.28.135, auf family-projekt.de hochgeladen und von außen geprüft. SHA256SUMS 206 Bytes. (Vorabfassung wie bisher)"
+    },
+    {
+      "tag": "windows-v2.28.135",
+      "run": 50973975261,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main 55bd4f0; latest.json 568 Bytes. aktuell-windows.json 2.28.135, auf family-projekt.de hochgeladen und von außen geprüft."
+    },
+    {
+      "tag": "pwa",
+      "run": 50973865869,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages auf main 55bd4f0 (Push-Lauf)."
+    },
+    {
+      "tag": "v2.28.135",
+      "run": 50977672965,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer byte-gleich (gleiche Größe und GitHub-Digest), dazu SHA256SUMS-marktplatz (211 Bytes, sha256 1e74c359dffe88d762c010b1d28059c7b5ff89c34f00a0ca7f50b131b8eecf7c)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.135.apk",
+      "bytes": 123681343,
+      "sha256": "5c75c2b4ad479e3db70d62f41f3e84a6c2cdb4ebcbfd120a90218362d20bae77",
+      "quelle": "von HS5 anonym geprüft (22.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.135.html",
+      "bytes": 6899340,
+      "sha256": "dc55f504469fbabff72ea5130abdbd61b95b2d82f001b0a3a1219db1421b62de",
+      "quelle": "GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.135-x64-setup.exe",
+      "bytes": 114557084,
+      "sha256": "8baa6aa1c232a6cb3615380133c43f7224683bee8367f6f14e9a6fe1bbcc8dfe",
+      "quelle": "von HS5 anonym geprüft (22.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 50973972537 (Android), 50973975261 (Windows), 50973865869 (PWA) und 50977672965 (Marktplatz) grün auf 55bd4f0 (je Versuch 1).",
+  "geraet": "am Gerät noch nicht geprüft"
+}
