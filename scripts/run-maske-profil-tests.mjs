@@ -68,7 +68,11 @@ const r2 = maskieren(p, "Liebe mara testfeld, bitte an Ole Brink weiterleiten.",
 assert.ok(r2.text.includes("⟦ICH-1⟧") && r2.text.includes("⟦FAMILIE-1⟧"), r2.text);
 const zur = zurueckfuehren(p, `${MARKE}\nAntwort an ⟦ICH-1⟧ und ⟦FAMILIE-1⟧.`, r2.map);
 assert.equal(zur.text, "Antwort an Mara Testfeld und Ole Brink."); assert.deepEqual(zur.offen, []);
-assert.ok(maskieren(p, r.text, maske).schonPseudonymisiert, "zweiter Durchlauf");
+const eigen = maskieren(p, r.text, maske, r.map, { eigenerDurchlauf: true });
+assert.ok(eigen.schonPseudonymisiert && eigen.text === r.text, "eigener zweiter Durchlauf");
+const nochmal = maskieren(p, r.text, maske, r.map);
+assert.ok(!nochmal.schonPseudonymisiert && nochmal.text === r.text && nochmal.fremd === 0, `zweiter Durchlauf ohne Angabe\n${nochmal.text}`);
+assert.ok(maskieren(p, r.text, maske).fremd > 0, "ohne Zuordnung sind Platzhalter fremd");
 ok("Gleiche Person = gleicher Platzhalter in allen Texten; Zurückführen; nie doppelt");
 
 // 6 · Stelle auf „immer verdecken“ → ⟦STELLE-n⟧; „darf bleiben“ hat Vorrang vor Namensmustern, nie vor Prüfziffern.
