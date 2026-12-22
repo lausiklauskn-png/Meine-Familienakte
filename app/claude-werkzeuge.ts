@@ -9,6 +9,7 @@ import { Kennungen, MailMerker, akteSuchen, akteUebersicht, dokumentTitel, istGe
 import { KEIN_KONTO, KEIN_POSTFACH, mailGeraet, mailTextHolen, mailZeilenHolen } from "./claude-mail";
 import { inventoryTextHint, type LocalDocument } from "./local-vault";
 import { loadPdfJs } from "./file-viewer";
+import { sicherKuerzen } from "../stapel-werkzeug/kern/kuerzen.ts";
 import { dateiPruefen } from "./wfpdf-kern";
 
 export const LESE_SEITEN = 10;
@@ -87,7 +88,7 @@ export function claudeAusfuehrer(akte: () => AkteZugang, k: GespraechKennungen, 
       }
     } else text = (await inventoryTextHint(datei)).textHint;
     if (!text.trim()) return { stuecke: [], gesperrt: [], leer: `${kennung} hat keinen lesbaren Text (Scan oder Foto ohne erkannten Text).` };
-    if (text.length > LESE_ZEICHEN) { text = text.slice(0, LESE_ZEICHEN); hinweis = [hinweis, `gekürzt auf ${LESE_ZEICHEN.toLocaleString("de-DE")} Zeichen`].filter(Boolean).join("; "); }
+    if (text.length > LESE_ZEICHEN) { text = sicherKuerzen(text, LESE_ZEICHEN); hinweis = [hinweis, `gekürzt auf ${LESE_ZEICHEN.toLocaleString("de-DE")} Zeichen`].filter(Boolean).join("; "); }
     const kopf = [d.category ? `Bereich: ${d.category}` : "", d.documentDate ? `Datum: ${d.documentDate}` : ""].filter(Boolean).join(" · ");
     return { stuecke: [{ kennung, art: "unterlage", titel, text: [kopf, text].filter(Boolean).join("\n\n"), ...(hinweis ? { hinweis } : {}) }], gesperrt: [] };
   };

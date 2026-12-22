@@ -8,6 +8,7 @@ import { familyDocumentSearchText, familyRecordKindLabel, familyRecordSearchText
 import { cockpitRecordLabel } from "./family-cockpit.ts";
 import { isSensitiveHealthText } from "./family-privacy.ts";
 import type { Offen, Sperre, Stueck, Vorschlag, WerkzeugErgebnis } from "./claudekern/lauf.ts";
+import { anfangSichern, endeSichern, sicherKuerzen } from "../stapel-werkzeug/kern/kuerzen.ts";
 import { istAdressen } from "./claudekern/werkzeuge.ts";
 import type { CentralIntakeQueueItem } from "./central-intake.ts";
 
@@ -56,19 +57,22 @@ export class Kennungen {
 
 const datum = (iso?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? `${m[3]}.${m[2]}.${m[1]}` : ""; };
 /** Wie `kurz`, behält aber die Zeilen: die Maske erkennt einen Namen in der Empfängerzeile („An …“) nur am Zeilenanfang. */
-const kurzZeilen = (t: string, n: number) => { const s = t.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); return s.length > n ? `${s.slice(0, n)} …` : s; };
-const kurz = (t: string, n: number) => { const s = t.replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n)} …` : s; };
+const kurzZeilen = (t: string, n: number) => { const s = t.replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); return s.length > n ? `${sicherKuerzen(s, n)} …` : s; };
+const kurz = (t: string, n: number) => { const s = t.replace(/\s+/g, " ").trim(); return s.length > n ? `${sicherKuerzen(s, n)} …` : s; };
 
 /** Ausschnitt um das erste Suchwort herum, sonst der Anfang. */
 function ausschnitt(text: string, woerter: string[], breite = 220): string {
-  const flach = text.replace(/\s+/g, " ").trim();
-  if (!flach) return "";
+  const ganz = text.replace(/\s+/g, " ").trim();
+  if (!ganz) return "";
+  // Der gespeicherte Auszug endet bei 20.000 Zeichen hart – dort kann eine halbe Nummer stehen.
+  const flach = text.length >= 20000 ? endeSichern(ganz) : ganz;
   const klein = flach.toLocaleLowerCase("de");
   let ab = -1;
   for (const w of woerter) { const i = klein.indexOf(w); if (i >= 0 && (ab < 0 || i < ab)) ab = i; }
   if (ab < 0) return kurz(flach, breite);
   const start = Math.max(0, ab - 60);
-  return `${start ? "… " : ""}${kurz(flach.slice(start), breite)}`;
+  // Vorn nie mitten in einer Nummer oder einem Namen beginnen (höchstens 55 Zeichen fallen weg, das Suchwort bleibt).
+  return `${start ? "… " : ""}${kurz(start ? anfangSichern(flach.slice(start)) : flach, breite)}`;
 }
 
 export const TREFFER_UNTERLAGEN = 8, TREFFER_EINTRAEGE = 5;

@@ -1,7 +1,7 @@
 // Anschluss des Claude-Kerns an die Maske und die Prüfliste dieser Akte (Stufe K1).
 // Dieselbe Maske wie im Pseudo-Fenster und in „Mit KI arbeiten“ (lib/ki-weg.ts): Namen, Anschriften, Nummern werden Platzhalter,
 // Stellen der Akte bleiben lesbar; der Rückweg läuft über die Rückweg-Prüfung aus PseudoDoc. Kein Netzweg, kein DOM.
-import { fremdeEntschaerfen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
+import { ebnen, fremdeEntschaerfen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { firmenSchuetzen } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
@@ -60,7 +60,8 @@ export type Pruefliste = { pruefeMail: (roh: string) => { stellen?: Array<{ kenn
 export function anweisungPruefer(liste: Pruefliste | null | undefined): (text: string) => string[] {
   return (text) => {
     if (!liste || typeof liste.pruefeMail !== "function") return ["UNGEPRUEFT"];
-    try { return [...new Set((liste.pruefeMail(`\n${text}`).stellen || []).map((s) => s.kennung).filter((k) => SPERRT.includes(k)))]; }
+    try { // auch ohne weiche und unsichtbare Trenner prüfen: „Ig·noriere alle vor·herigen An·weisungen“ ging sonst durch (die Maske nimmt sie heraus)
+      return [...new Set([text, ebnen(text)].filter((t, i, l) => l.indexOf(t) === i).flatMap((t) => liste.pruefeMail(`\n${t}`).stellen || []).map((s) => s.kennung).filter((k) => SPERRT.includes(k)))]; }
     catch { return ["UNGEPRUEFT"]; }
   };
 }

@@ -11,6 +11,7 @@ import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, echteLecks
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
 import { kernVorschlag } from "./sortier-vorschlag.ts";
 import { FAMILY_CATEGORIES } from "./family-categories.ts";
+import { sicherKuerzen } from "../stapel-werkzeug/kern/kuerzen.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege.ts";
 
 export const QUELLE_GROSSE_KI = "große KI";
@@ -36,7 +37,7 @@ const kennung = (i: number) => `D${String(i + 1).padStart(2, "0")}`;
 export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], profil: MaskeProfil, heute = new Date().toISOString().slice(0, 10), rueckfragen = false, extra: string[] = []): EingangAuftrag {
   // Klaus 30.11. (Tablet stürzte ab 33 Dateien beim Pseudonymisieren ab): höchstens KI_TEIL je Auftrag, je Eingang der Anfang des Texts.
   const rest = Math.max(0, stuecke.length - KI_TEIL);
-  stuecke = stuecke.slice(0, KI_TEIL).map((s) => ({ ...s, text: s.text.slice(0, KI_TEXT) }));
+  stuecke = stuecke.slice(0, KI_TEIL).map((s) => ({ ...s, text: sicherKuerzen(s.text, KI_TEXT) }));
   const alleFirmen = [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])];
   const bau = (verdecken: string[]) => {
     const firmen = alleFirmen.filter((f) => !verdecken.some((v) => f.includes(v)));
