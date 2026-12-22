@@ -1,0 +1,61 @@
+{
+  "version": "2.28.134",
+  "source": "8310ccd",
+  "recordedUtc": "2026-12-22T02:25:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5; Veröffentlichung von HS5 am 22.12.; Nachweis von der Bausitzung für Nachweise eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#454 Drittes Organizer-Ziel „Private Brain Pro“ über den Pro-Tresor; jeder Einstieg legt dazu (Organizer-Klon @ Datei-Organizer 0.4.50); Workflow PDF 1.2.5 (keine verlorene Änderung).",
+  "releases": [
+    {
+      "tag": "android-v2.28.134",
+      "run": 50949700127,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main 8310ccd (Vorabfassung wie bisher); SHA256SUMS 206 Bytes. aktuell-android.json 2.28.134, auf family-projekt.de hochgeladen und von außen geprüft."
+    },
+    {
+      "tag": "windows-v2.28.134",
+      "run": 50949702888,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main 8310ccd; latest.json 568 Bytes. aktuell-windows.json 2.28.134, auf family-projekt.de hochgeladen und von außen geprüft."
+    },
+    {
+      "tag": "pwa",
+      "run": 50949600361,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages auf main 8310ccd (Push-Lauf)."
+    },
+    {
+      "tag": "v2.28.134",
+      "run": 50953368751,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release auf main 8310ccd: APK und Windows-Installer byte-gleich (gleiche Größe und GitHub-Digest), dazu SHA256SUMS-marktplatz (211 Bytes, sha256 584cbe4266b9ef6c7cf75f216718dfc6a3f5c6c5dce15fbb0310da11a6216d02)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.134.apk",
+      "bytes": 123677247,
+      "sha256": "25dbc5279c0fb411eaedb1b2ca4be7c0b85222597b67e0c7a219e2fab854b250",
+      "quelle": "von HS5 anonym geprüft (22.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.134.html",
+      "bytes": 6893681,
+      "sha256": "38aac7395bbef6487f147f82336d5a68882872af08ab7341de6ef8e02167af7d",
+      "quelle": "GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.134-x64-setup.exe",
+      "bytes": 114563035,
+      "sha256": "e9371d37f0dc243c5441ad8e5844e569e12e1e43b3b1f6551ced7861a2aa2b3a",
+      "quelle": "von HS5 anonym geprüft (22.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 50949700127 (Android), 50949702888 (Windows), 50949600361 (PWA) und 50953368751 (Marktplatz) grün auf 8310ccd (je Versuch 1).",
+  "geraet": "am Gerät noch nicht geprüft"
+}
