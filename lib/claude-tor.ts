@@ -1,7 +1,7 @@
 // Anschluss des Claude-Kerns an die Maske und die Prüfliste dieser Akte (Stufe K1).
 // Dieselbe Maske wie im Pseudo-Fenster und in „Mit KI arbeiten“ (lib/ki-weg.ts): Namen, Anschriften, Nummern werden Platzhalter,
 // Stellen der Akte bleiben lesbar; der Rückweg läuft über die Rückweg-Prüfung aus PseudoDoc. Kein Netzweg, kein DOM.
-import { ebnen, fremdeEntschaerfen, maskieren, stellenOhnePersonen, zurueckfuehren, type MaskeProfil } from "./maske.ts";
+import { ebnen, maskieren, stellenOhnePersonen, zurueckfuehren, type MaskeProfil } from "./maske.ts";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { firmenSchuetzen } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
@@ -13,6 +13,8 @@ export type Tor = {
   pruefen: (antwort: string, klar: string, map: Record<string, string>, gesendet: string) => string[];
   /** Angaben, die auch ohne Eintrag in der Zuordnung verdeckt werden müssen (Personen der Akte, heute). */
   bekannt?: string[];
+  /** 2.28.136: Schreibweise für die Erkennung (geschützte Leerzeichen, Bindestriche …). */
+  ebnen?: (text: string) => string;
 };
 
 /** Meldet die Maske „schon verdeckt“, hat sie nichts geprüft – hier kommt nur Klartext herein, also gilt das als Leck (2.28.136). */
@@ -36,11 +38,12 @@ export function claudeTor(p: Pseudonymisierer, profil: MaskeProfil, frei: string
   const fuer = (text: string) => { const firmen = [...new Set(stellenOhnePersonen(text, profil.stellen))]; return { fs: firmenSchuetzen(firmen), p2: { ...profil, stellen: firmen, nieVerdecken: [...(profil.nieVerdecken || []), ...firmen] } as MaskeProfil }; };
   const bekannt = [...new Set([...profil.personen, ...(profil.zusatz || []), ...(profil.feste || []).flatMap((f) => f.werte)].flatMap((w) => [w, ...(/^[\p{L}' ,-]+$/u.test(w) ? w.split(/[ ,]+/) : [])]).map((w) => w.trim()).filter((w) => w.length >= 3 && !istFreigegeben(w, satz)))];
   return {
+    ebnen,
     ...((globalThis as { __nachdeckenEinmal?: boolean }).__nachdeckenEinmal ? {} : { bekannt }),
     verdecken(text, map) {
       const { fs, p2 } = fuer(text);
-      const r = maskieren(p, fs.schuetzen(fremdeEntschaerfen(text, map).text), p2, map, { firmen: true });
-      let t = fs.zurueck(ohneMarke(r.text));
+      const r = maskieren(p, text, p2, map, { firmenRegel: fs });
+      let t = ohneMarke(r.text);
       if (satz.size) for (const [tok, wert] of Object.entries(r.map)) if (typeof wert === "string" && istFreigegeben(wert, satz)) t = t.split(tok).join(wert);
       return { text: t, map: r.map, leck: r.leck ?? (r.schonPseudonymisiert ? NICHT_VERDECKT : null) };
     },

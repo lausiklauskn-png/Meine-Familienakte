@@ -52,6 +52,10 @@ jobs:
         run: "! node scripts/run-stapel-tempo-tests.mjs --gegenprobe"
       - name: Gegenprobe 2.28.131 Briefe speichern – gemeinsame Seitenbilder in jedem Teil, Restzeit ohne Speichern (alter Stand) muss ROT sein
         run: "! node scripts/run-stapel-speichern-tests.mjs --gegenprobe"
+      - name: 2.28.136 Stapel trennen behält jedes gezeichnete Bild
+        run: node scripts/run-stapel-bild-tests.mjs
+      - name: Gegenprobe 2.28.136 Bild bleibt beim Trennen (alte Zählung der gezeichneten Bilder) muss ROT sein
+        run: "! node scripts/run-stapel-bild-tests.mjs --gegenprobe"
       - name: 2.28.132 Organizer-Herkunft – Gegenprobe (alter Stand – Dublette, Titel nur Datum) muss ROT sein
         run: "! node scripts/run-organizer-herkunft-tests.mjs --gegenprobe"
       - name: 2.28.131 Personen (personenStand, nummer-aehnlich, Person bei erneuter Übergabe) – Gegenprobe muss ROT sein

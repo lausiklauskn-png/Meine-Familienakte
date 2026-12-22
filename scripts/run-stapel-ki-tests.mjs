@@ -183,9 +183,9 @@ let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
   const halb = { ...tor, verdecken: (t, m) => t.includes("Antrag auf") ? { text: t, map: m, leck: null } : tor.verdecken(t, m) }; // erster Durchgang übersieht den Namen, der Wächter findet ihn
   const w = ueb(ki.sortierAuftrag(halb, [teile[8]], ["Sonstiges"], [], { alle: teile }));
   assert.equal(w[6], "T7: (ohne Angaben)", w[6]);
-  globalThis.__uebersichtAlt = true;
+  globalThis.__uebersichtAlt = true; globalThis.__maske14Aus = true; // alter Stand ganz: auch die Maske von damals (kannte Vorname + Nachname ohne Anrede nicht)
   const alt = ueb(ki.sortierAuftrag(tor, [teile[8]], ["Sonstiges"], [], { alle: teile }));
-  delete globalThis.__uebersichtAlt;
+  delete globalThis.__uebersichtAlt; delete globalThis.__maske14Aus;
   const altOffen = new Set(offen(alt).map((x) => x.split(" ")[0]));
   assert.ok(altOffen.size >= 4, `Gegenprobe: nur ${[...altOffen].join(",")} lesbar\n${alt.join("\n")}`);
   gruen(`Übersicht: 8 Fälle („Herrn“ ⏎ Name, „Name, Vorname“, Kontoinhaber, GROSS unter Formularkopf, „An:“, „Frau“ ⏎ Name, Antragsteller, Versicherungsnehmer) ohne lesbaren Namen, Kopf/Firma lesbar, Wächter greift; Gegenprobe Stand #415: ${altOffen.size} von 8 Zeilen mit Namen`);
