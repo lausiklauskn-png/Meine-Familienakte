@@ -117,10 +117,40 @@
   //     nach dessen Skripten; „load“ und damit die Bereit-Meldung an die Akte warten auf sie. Der Klon selbst bleibt byte-1:1.
   //     schreiben.js (2.28.136): Tipp-Brücke – entstehen die Seiten neu (Drehen, Zoom, geteilter Bildschirm), bleibt das Feld, in dem getippt wird,
   //     samt Schreibstelle; dazu Schreiben je Angabe (WPPDocAendern) und je Datei nacheinander (WPPDateiFolge).
-  var BAUSTEINE = ["schreiben.js"];
+  var BAUSTEINE = ["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"], BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
   document.addEventListener("DOMContentLoaded", function () {
+    var thema = document.querySelector('link[href*="fa-wfpdf-thema.css"]'); // die Farben der Akte bleiben das letzte Stylesheet
+    BAUSTEIN_FORMEN.forEach(function (n) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../wfpdf-pro/" + n; document.head.insertBefore(l, thema); });
     BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; document.head.appendChild(s); });
   });
+  //     Die Dokumentansicht (2.28.136, von Klaus in Workflow PDF Pro bestätigt): schmaler Kopf, schwebende Werkzeugleiste, Markieren, Radieren, Notizen,
+  //     Filter, Seiten ordnen, Zusammenführen. Was die Akte anders macht, steht hier und in fa-wfpdf-thema.css („Dokumentansicht“):
+  //     • Beschriftung sagt, was der Druck hier tut: „Teilen“ legt in die Akte ab (4a) → „In die Akte“; im Arbeitsraum speichert das Speichern-Symbol
+  //       und „Speichern“ in die Akte zurück → „In Akte zurückspeichern“ (statt „In diesem Browser gespeichert“).
+  //     • Schriftstufe der Akte (A··A): die Maße der Bausteine stehen in rem.
+  if (arbeitsraum) html.setAttribute("data-fa-raum", "1");
+  // arabische Einträge: die Schrift liegt bei den Bausteinen, nicht im Klon
+  var holen = W.fetch; if (holen) W.fetch = function (u, o) { return holen.call(W, typeof u === "string" && u.indexOf("native/schriften/") === 0 ? "../wfpdf-pro/" + u.slice(7) : u, o); };
+  try {
+    var oben2 = eingebettet && W.parent.document.documentElement;
+    var schrift = function () { var f = Number(oben2.dataset.proSchrift || 100); html.style.fontSize = f > 0 && f !== 100 ? f + "%" : ""; };
+    if (oben2) { schrift(); new MutationObserver(schrift).observe(oben2, { attributes: true, attributeFilter: ["data-pro-schrift"] }); }
+  } catch { /* fremder Rahmen: 100 % */ }
+  var RUECK = "In Akte zurückspeichern", ABLEGEN = "In die Akte";
+  var deutsch = function () { return String(html.lang || "de").slice(0, 2) === "de"; };
+  var beschriften = function () {
+    if (!eingebettet || !deutsch()) return;
+    var setz = function (wahl, text) { document.querySelectorAll(wahl).forEach(function (b) {
+      if (b.title === text) return; b.title = text; b.setAttribute("aria-label", text); var w = b.querySelector("span"); if (w) w.textContent = text;
+    }); };
+    setz("[data-dok-teilen], #wppUnter [data-werkzeug=teilen]", ABLEGEN);
+    if (arbeitsraum) setz("[data-dok-speichern], #wppLeisteMehr [data-werkzeug=speichern]", RUECK);
+  };
+  document.addEventListener("DOMContentLoaded", function () { new MutationObserver(beschriften).observe(document.body, { childList: true, subtree: true }); });
+  if (arbeitsraum) document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-dok-speichern], [data-werkzeug=speichern]"); if (!b || !W.FA_BRUECKE.zurueck) return;
+    e.preventDefault(); e.stopImmediatePropagation(); W.FA_BRUECKE.zurueck();
+  }, true);
   // 3b. Entwurf (2.28.135, HS5 22.12.2026, Datenverlust): Eingetragenes überlebt Seitenwechsel, Neuladen und App-Ende. Nur für die an die Akte
   //     gebundene Unterlage und nur, solange etwas davon nicht zurückgespeichert ist; nur auf diesem Gerät (eigene Datenbank, nie Tresor/Sicherung).
   //     Gegenstück der Akte: app/wfpdf-entwurf.ts (anbieten, verwerfen, nach 30 Tagen löschen).
@@ -154,7 +184,7 @@
         eNotWeg(); return;
       }
       var d = kopie(eDok()), nr = dateiNr;
-      var kopf = { id: eId(), zeit: Date.now(), name: d.name, checksum: raumQuelle.checksum, dok: raumDokument, grund: grund, bytesNeu: bytesNeu,
+      var kopf = { id: eId(), nr: nr, zeit: Date.now(), name: d.name, checksum: raumQuelle.checksum, dok: raumDokument, grund: grund, bytesNeu: bytesNeu,
         docs: Array.from(tabelle("docs").values(), function (x) { return x.id === d.id ? d : kopie(x); }), folders: Array.from(tabelle("folders").values(), kopie) };
       var dateien = nr === geschriebenNr ? null : { id: eId(), files: Array.from(tabelle("files").values(), kopie) };
       await eMit("readwrite", function (t) { t.objectStore("kopf").put(kopf); if (dateien) t.objectStore("dateien").put(dateien); });
@@ -170,7 +200,7 @@
     // Beim Verstecken/Verlassen schreibt der Kern synchron seine Notstand-Kopie der Felder; sie überlebt auch, wenn IndexedDB nicht mehr fertig wird.
     entwurf.notstand = function (v) {
       try { if (!raumQuelle || !entwurf.offen()) return; var n = JSON.parse(v); if (n.id !== raumDokument) return;
-        W.localStorage.setItem(ENOT, JSON.stringify({ id: eId(), zeit: Date.now(), name: n.name, checksum: raumQuelle.checksum, dok: n.id, stand: n.updatedAt || "", fields: n.fields })); } catch { /* zu groß: der Entwurf in IndexedDB bleibt */ }
+        W.localStorage.setItem(ENOT, JSON.stringify({ id: eId(), nr: dateiNr, zeit: Date.now(), name: n.name, checksum: raumQuelle.checksum, dok: n.id, stand: n.updatedAt || "", fields: n.fields })); } catch { /* zu groß: der Entwurf in IndexedDB bleibt */ }
     };
     // Zurückgespeichert oder verworfen: nichts mehr schreiben, laufendes Schreiben abwarten, dann löschen.
     entwurf.weg = async function () { zu = true; if (lauf) await lauf; eNotWeg(); await eMit("readwrite", function (t) { t.objectStore("kopf").delete(eId()); t.objectStore("dateien").delete(eId()); }); };
@@ -185,10 +215,13 @@
       if (!e.kopf) return false;
       e.kopf.docs.forEach(function (x) { tabelle("docs").set(x.id, x); }); e.kopf.folders.forEach(function (x) { tabelle("folders").set(x.id, x); }); e.dateien.files.forEach(function (x) { tabelle("files").set(x.id, x); });
       raumDokument = e.kopf.dok; W.__wfpdf.S.docs = Array.from(tabelle("docs").values(), kopie);
-      grund = e.kopf.grund; bytesNeu = e.kopf.bytesNeu; geschrieben = true; geschriebenNr = dateiNr;
+      grund = e.kopf.grund; bytesNeu = e.kopf.bytesNeu; if (e.kopf.nr !== undefined) dateiNr = e.kopf.nr; geschrieben = true; geschriebenNr = dateiNr;
       return true;
     };
+    // Die Notstand-Kopie trägt nur Felder: sie gilt nur für die PDF, zu der sie gehört (nr zählt jede ersetzte Datei). Nach „Seiten ordnen“ lägen
+    // die Felder sonst auf der falschen Seite.
     entwurf.notEinspielen = function (e) {
+      if (e.not && e.not.nr !== undefined && e.not.nr !== dateiNr) return;
       var d = tabelle("docs").get(raumDokument); if (!e.not || !d || (e.kopf && (e.not.dok !== raumDokument || (d.updatedAt || "") >= e.not.stand))) return;
       d.fields = e.not.fields; if (e.not.name) d.name = e.not.name; d.updatedAt = e.not.stand;
     };
@@ -274,13 +307,11 @@
         if (arbeitsraum) { raumDokument = gefunden.id; entwurf.grundSetzen(); if (alt) entwurf.notEinspielen(alt); await W.__wfpdf.oeffneDok(raumDokument); if (alt) void entwurf.angestossen(); }
       }
     };
-    W.addEventListener("message", function (e) {
-      if (e.origin !== location.origin || e.source !== W.parent) return;
-      var d = e.data || {};
-      if (d.typ === "fa-wfpdf-zurueck" && arbeitsraum && raumQuelle && d.sitzung === raumQuelle.sitzung) {
+    if (arbeitsraum) W.FA_BRUECKE.zurueck = function () {
         void (async function () {
-          if (!raumDokument) throw new Error("Die Arbeitsdatei ist noch nicht bereit.");
-          var kern = W.__wfpdf;
+          if (!raumQuelle || !raumDokument) throw new Error("Die Arbeitsdatei ist noch nicht bereit.");
+          var kern = W.__wfpdf, marken = W.WPPDokument && W.WPPDokument.marker;
+          if (marken && marken.ruhe) await marken.ruhe(); // der letzte Strich steht erst dann in der PDF
           if (kern.S.doc && kern.S.doc.id !== raumDokument) throw new Error("Bitte zuerst zur aus der Akte geöffneten Unterlage zurückkehren.");
           if (!kern.S.doc) {
             if (!await W.WFP.DB.get("docs", raumDokument)) throw new Error("Die Arbeitsdatei wurde verworfen. Die Unterlage in der Akte bleibt erhalten.");
@@ -288,8 +319,11 @@
           }
           await kern.dlg.teilenDocs([raumDokument]);
         })().catch(function (err) { W.__wfpdf.dlg.toast(err.message); });
-        return;
-      }
+    };
+    W.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || e.source !== W.parent) return;
+      var d = e.data || {};
+      if (d.typ === "fa-wfpdf-zurueck" && arbeitsraum && raumQuelle && d.sitzung === raumQuelle.sitzung) { W.FA_BRUECKE.zurueck(); return; }
       if (d.typ !== "fa-wfpdf-oeffnen" || typeof d.id !== "string" || d.id.length > 160 || !Array.isArray(d.dateien) || !d.dateien.length) return;
       var lauf = oeffnenLauf.then(function () { return empfangen(d.dateien, d.bindung, d.entwurf === true); });
       oeffnenLauf = lauf.catch(function () {});

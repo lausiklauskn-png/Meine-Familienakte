@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { ausfuellen, felderSetzen } from "./_wfpdf.mjs";
 
 const zumKlon = async (page) => {
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -47,7 +48,7 @@ try {
     await klon.locator("#inDatei").setInputFiles({ name: "Garantiebeleg.pdf", mimeType: "application/pdf", buffer: readFileSync(PDF) });
     // ein einzelnes PDF öffnet den Editor: zurück zur Bibliothek
     await klon.waitForFunction(() => document.querySelectorAll(".dok").length > 0 || document.querySelector("#sc-ed.on"), null, { timeout: 30000 });
-    if (await klon.locator("#sc-ed.on").count()) await klon.locator("#edZurueck").click();
+    if (await klon.locator("#sc-ed.on").count()) await klon.locator("[data-dok-zurueck]").click();
     await klon.locator(".dok", { hasText: "Garantiebeleg" }).first().waitFor({ timeout: 30000 });
     return true;
   });
@@ -69,7 +70,7 @@ try {
 
   await step("Eigene Kategorie: Feld mit Inhalt als ★ Feldart merken und wiederverwenden", async () => {
     await klon.locator(".dok", { hasText: "Garantiebeleg" }).first().locator(".dok-akt button[data-auf]").click();
-    await klon.locator("#mBearbeiten").click();
+    await felderSetzen(klon);
     await klon.waitForFunction(() => document.querySelector('#seiten canvas')?.width > 100);
     await klon.locator('[data-t="text"]').click();
     await klon.locator("#seiten .lage").first().click({ position: { x: 100, y: 150 } });
@@ -83,14 +84,14 @@ try {
     await klon.locator(".dlg-grund [data-ok]").click();
     await klon.locator("[data-v]", { hasText: "Mein Aktenzeichen" }).click();
     await klon.locator("#seiten .lage").first().click({ position: { x: 100, y: 240 } });
-    await klon.locator("#mAusfuellen").click();
+    await ausfuellen(klon);
     const werte = await klon.locator("#seiten .feld input, #seiten .feld textarea").evaluateAll(es => es.map(e => e.value));
     if (werte.filter(v => v === "AZ-ERFUNDEN-42").length !== 2) return false;
-    await klon.locator("#edZurueck").click();
+    await klon.locator("[data-dok-zurueck]").click();
     await page.reload({ waitUntil: "networkidle" }); await ready(page);
     klon = await zumKlon(page);
     await klon.locator(".dok", { hasText: "Garantiebeleg" }).first().locator(".dok-akt button[data-auf]").click();
-    await klon.locator("#mBearbeiten").click();
+    await felderSetzen(klon);
     await klon.locator("[data-v]", { hasText: "Mein Aktenzeichen" }).waitFor();
     return "Name, Inhalt und erneute Verwendung; nach Neuladen noch vorhanden";
   });

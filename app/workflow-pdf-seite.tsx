@@ -7,6 +7,7 @@
 // Eingetragenes als Entwurf auf diesem Gerät (2.28.135, app/wfpdf-entwurf.ts), die Akte fragt vor dem Verlassen.
 import type { PdfQuelle } from "../lib/pdf-bearbeitung";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { InfoPopover } from "./ui-controls";
 
 export const KLON_ADRESSE = "apps/workflow-pdf/index.html";
 /** Griff der Akte auf den Arbeitsraum (2.28.135): Rückfrage beim Verlassen, Entwurf. */
@@ -40,6 +41,12 @@ export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen
     raum.current = griff;
     return () => { if (raum.current === griff) raum.current = null; if (griff.offen()) { void e()?.sichern(); verlassen.current?.(); } };
   }, [raum]);
+  // 2.28.136 „Erste Bildschirmseite“: der Rahmen endet am unteren Bildschirmrand, egal wie hoch Kopf, Suche und Titel darüber sind.
+  useLayoutEffect(() => {
+    const messen = () => { const r = rahmen.current; if (r) r.style.setProperty("--fa-wfpdf-oben", `${Math.round(r.getBoundingClientRect().top + window.scrollY)}px`); };
+    messen(); const b = new ResizeObserver(messen); b.observe(document.body); window.addEventListener("resize", messen);
+    return () => { b.disconnect(); window.removeEventListener("resize", messen); };
+  }, []);
   const [imRaum, setImRaum] = useState(false);
   const [bereit, setBereit] = useState(false);
   const [fehler, setFehler] = useState(false);
@@ -81,9 +88,10 @@ export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen
   const [src] = useState(() => new URL(KLON_ADRESSE + (bindung ? "?akte=1" : scan ? "?scan=1&von=Familienakte" : ""), document.baseURI).href);
   return (
     <div className="fa-wfpdf-seite" data-wfpdf-seite data-wfpdf-oeffnen-offen={oeffnen?.length ? "1" : "0"} data-wfpdf-bereit={bereit ? "1" : "0"}>
-      {kopf}
-      {bindung && <div className="card" data-wfpdf-arbeitsraum>
-        <p>Bearbeitungsraum. Erst „In Akte zurückspeichern“ ändert die Unterlage; bis dahin bleiben deine Eingaben als Entwurf auf diesem Gerät.</p>
+      {/* 2.28.136: im Arbeitsraum eine schlanke Zeile statt Seitentitel und Karte – die Höhe gehört dem Dokument */}
+      {!bindung ? kopf : <div className="fa-wfpdf-zeile" data-wfpdf-arbeitsraum>
+        <h1>PDF bearbeiten</h1>
+        <InfoPopover text="Hier füllst du die Unterlage aus, markierst, machst Notizen und ordnest Seiten. Erst „In Akte zurückspeichern“ ändert die Unterlage; bis dahin bleiben deine Eingaben als Entwurf auf diesem Gerät." label="Was passiert hier?"/>
         <button type="button" className="button primary" disabled={!imRaum} onClick={() => rahmen.current?.contentWindow?.postMessage({ typ: "fa-wfpdf-zurueck", sitzung: bindung.sitzung }, location.origin)} data-wfpdf-zurueck>In Akte zurückspeichern</button>
       </div>}
       {entwurfFehler && <div role="alert" data-wfpdf-entwurf-fehler>{entwurfFehler}</div>}

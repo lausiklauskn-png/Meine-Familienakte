@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, check, summary, collectErrors, ROOT } from './_harness.mjs';
 import { windowStub } from './_stubs.mjs';
 import { karteZuId } from './_bibliothek.mjs';
+import { felderSetzen } from './_wfpdf.mjs';
 import { vaultFixture } from './_vault-fixture.mjs';
 const GEGEN = process.env.GEGEN === '1', FOTO = process.env.FOTO === '1' && path.join(ROOT, 'docs/vorschau/2.28.135');
 if (FOTO) mkdirSync(FOTO, { recursive: true });
@@ -39,7 +40,7 @@ try {
     return { raum, frage };
   };
   const eintragen = async (raum, wert, warten = 1200, y = 240) => {
-    if (await raum.locator('#mBearbeiten').count()) await raum.locator('#mBearbeiten').click();
+    await felderSetzen(raum);
     await raum.waitForFunction(() => document.querySelector('#seiten canvas')?.width > 100);
     await raum.locator('[data-t="text"]').click(); await raum.locator('#seiten .lage').first().click({ position: { x: 180, y } });
     await raum.waitForFunction(() => document.activeElement?.id === 'eigLabel'); await raum.locator('#eigLabel').fill('Probe'); await raum.locator('#eigWert').fill(wert);

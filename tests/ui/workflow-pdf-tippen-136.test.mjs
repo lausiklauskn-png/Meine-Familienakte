@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { startApp, launchBrowser, step, soll, check, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { ausfuellen, felderSetzen } from "./_wfpdf.mjs";
 const GEGEN = process.env.GEGEN === "1", PDF = readFileSync(path.join(ROOT, "tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf")).toString("base64");
 const app = await startApp(), browser = await launchBrowser();
 try {
@@ -34,8 +35,8 @@ try {
     return page.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open("FamilienakteWfpdfEntwurf1", 1); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = db.transaction("dateien").objectStore("dateien").get("v1|d1"); q.onsuccess = () => { db.close(); ok(!!q.result?.files?.length); }; }); });
   });
   await klon.waitForFunction(() => document.querySelector("#seiten canvas")?.width > 100);
-  await klon.locator("#mBearbeiten").click(); await klon.locator('[data-t="text"]').click(); await klon.locator("#seiten .lage").first().click({ position: { x: 180, y: 240 } });
-  await klon.waitForFunction(() => document.activeElement?.id === "eigLabel"); await klon.locator("#mAusfuellen").click();
+  await felderSetzen(klon); await klon.locator('[data-t="text"]').click(); await klon.locator("#seiten .lage").first().click({ position: { x: 180, y: 240 } });
+  await klon.waitForFunction(() => document.activeElement?.id === "eigLabel"); await ausfuellen(klon);
   const feld = klon.locator("#seiten .feld input, #seiten .feld textarea").first(), wert = () => klon.evaluate(() => window.__wfpdf.S.doc.fields[0].value);
   for (const [name, breite, hoehe, erwartet] of [["hochkant gedreht", 700, 1000, "Mara Testfeld"], ["zurück ins Querformat", 1000, 700, "Mara Testfeld, Musterstadt"]])
     await step(`weitertippen, während die Seiten neu entstehen (${name}): kein Zeichen fehlt`, async () => {

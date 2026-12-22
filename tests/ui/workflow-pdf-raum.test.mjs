@@ -2,6 +2,7 @@
 // window opening is stubbed. No durable document write in the iframe is allowed.
 import path from 'node:path';
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, check, summary, collectErrors, ROOT } from './_harness.mjs';
+import { felderSetzen } from './_wfpdf.mjs';
 import { windowStub } from './_stubs.mjs';
 import { karteZuId } from './_bibliothek.mjs';
 const FORM = path.join(ROOT, 'tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf');
@@ -64,7 +65,7 @@ try {
     return abgewiesen && stand.documents.find(d => d.id === original.id).checksum === original.checksum;
   });
   await step('Eintrag ausfüllen und unter derselben Dokumentkennung zurückspeichern', async () => {
-    await raum.locator('#mBearbeiten').click();
+    await felderSetzen(raum);
     await raum.waitForFunction(()=>document.querySelector('#seiten canvas')?.width>100);
     await raum.locator('[data-t="text"]').click();
     await raum.locator('#seiten .lage').first().click({position:{x:180,y:240}});
