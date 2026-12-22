@@ -8,6 +8,7 @@
 export type Fassung = { fassung: string; datum: string; inhalt: string; grundlegend?: true };
 
 export const FASSUNGEN: Fassung[] = [
+  { fassung: "2.28.136", datum: "22.12.2026", inhalt: "Eingetragenes geht nicht mehr verloren: Im Fenster „Ausfüllen“ bleibt jede Eingabe als Entwurf auf diesem Gerät, und beim Drehen oder im geteilten Bildschirm bleibt die Schreibstelle im Feld. Vor jeder Frage an eine KI verdeckt die Akte mehr: Namen, Anschriften, Nummern und Formularfelder in weiteren Schreibweisen, auch im bisherigen Gespräch. Beim Trennen eines Stapels bleibt jedes sichtbare Bild im Brief." },
   { fassung: "2.28.135", datum: "22.12.2026", inhalt: "PDF aus der Akte in Workflow PDF: Eingetragenes geht nicht mehr verloren. Beim Verlassen fragt die Akte, ob sie zurückspeichern soll; wird die App geschlossen, bleibt ein Entwurf auf diesem Gerät und wird beim nächsten Öffnen angeboten (höchstens 30 Tage)." },
   { fassung: "2.28.134", datum: "21.12.2026", inhalt: "Der Organizer hat ein drittes Ziel: „Private Brain Pro“. Fertig Sortiertes geht wie bei der Privaten Akte über den gemeinsamen Pro-Tresor dorthin. Neue Dateien kommen im Organizer immer zu dem dazu, was schon in der Liste steht – nichts wird mehr ersetzt. Workflow PDF 1.2.5: Beim Anhängen von Seiten und bei der Prüfung im Hintergrund geht keine Änderung mehr verloren." },
   { fassung: "2.28.133", datum: "21.12.2026", inhalt: "Meldungen und Knöpfe unten werden nicht mehr von der Tablet-Navigationsleiste verdeckt." },
