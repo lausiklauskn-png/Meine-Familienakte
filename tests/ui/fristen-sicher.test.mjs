@@ -58,10 +58,9 @@ try {
     return soll(an && datum === "2030-10-21" && /Postweg/.test(vorlauf) && /Erinnerung am/.test(vorlauf), { an, datum, vorlauf });
   });
   await step("Speichern: Frist mit Textstelle, beiden Lesungen und „bestätigt“, Erinnerung vor dem Abschicken", async () => {
-    const vorher = (await register()).records.length;
     await modal.locator("button[type=submit]").click();
     await modal.waitFor({ state: "detached", timeout: 20000 });
-    await wartenBis(page, async (n) => { const f = window.__vaultFixture; return (await f.readLocalVaultData(await f.browserVault())).records.length > n; }, vorher, { timeout: 20000 });
+    await wartenBis(page, async (tag) => { const f = window.__vaultFixture; return (await f.readLocalVaultData(await f.browserVault())).records.some((r) => r.recordType === "deadline" && r.data.dueAt === tag && r.data.fristPruefung?.stand === "bestaetigt"); }, "2030-10-21", { timeout: 20000 }); // die beim Eingang erkannte Frist wird bestätigt, es kommt kein Eintrag dazu
     const am21 = (await register()).records.filter((r) => r.recordType === "deadline" && r.data.dueAt === "2030-10-21");
     soll(am21.length === 1, { doppelt: am21.length });
     const frist = am21[0];

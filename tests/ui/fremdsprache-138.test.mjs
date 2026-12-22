@@ -11,7 +11,9 @@ const bilder = new URL("../../docs/vorschau/fremdsprache-138/", import.meta.url)
 const app = await startApp(); const browser = await launchBrowser();
 const seite = async (viewport = { width: 1280, height: 800 }) => {
   const ctx = await browser.newContext({ viewport, permissions: ["clipboard-read", "clipboard-write"], locale: "de-DE" });
-  await ctx.addInitScript((gegen) => { window.open = () => null; if (gegen) window.__fremdAlt = true; }, GEGEN);
+  await ctx.addInitScript((gegen) => { window.open = () => null; if (gegen) window.__fremdAlt = true;
+    // Fokus in dem Augenblick, in dem die Rückfrage in die Seite kommt (22.12.2026: kam erst danach, in der CI unter Last sichtbar)
+    new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches?.(".page-dialog-backdrop") || n.querySelector?.(".page-dialog-backdrop"))) window.__fokusSofort = !!document.activeElement?.hasAttribute("data-dialog-abbrechen"); }).observe(document, { childList: true, subtree: true }); }, GEGEN);
   const page = await ctx.newPage(); page.setDefaultTimeout(20000); const buch = await anthropicStellen(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await internetAn(page);
   await page.evaluate(() => navigator.clipboard.writeText("leer"));
@@ -19,11 +21,13 @@ const seite = async (viewport = { width: 1280, height: 800 }) => {
 };
 const dialog = (page) => page.locator(".page-dialog");
 /** Ist der Dialog wirklich obenauf (nicht vom ✦ oder vom Organizer verdeckt)? Und steht nichts aus dem Text darin? */
-const pruefen = async (page) => {
+const pruefen = async (page, imRahmen = false) => {
   await dialog(page).waitFor({ timeout: GEGEN ? 4000 : 20000 });
   const oben = await page.evaluate(() => [...document.querySelectorAll(".page-dialog button, .page-dialog h2")].every((e) => { const r = e.getBoundingClientRect(), o = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!o && (e.contains(o) || o.contains(e)); }));
   const t = await dialog(page).evaluate((d) => { const k = d.cloneNode(true); k.querySelector("[data-dialog-text]")?.remove(); return k.textContent; });
-  soll(await page.evaluate(() => document.activeElement?.hasAttribute("data-dialog-abbrechen")), "Enter allein gäbe frei"); soll(oben, "Dialog verdeckt"); soll(/anderen Sprache/.test(t) && !/Testfield|Meadow|533401372/.test(t), t);
+  // Über dem Organizer ist die Akte gesperrt (inert), bis der Dialog da ist: dort kommt der Fokus gleich danach, sonst schon mit dem ersten Zeichnen.
+  if (imRahmen) await page.waitForFunction(() => document.activeElement?.hasAttribute("data-dialog-abbrechen"), null, { timeout: 5000 }).catch(() => {});
+  soll(await page.evaluate(() => document.activeElement?.hasAttribute("data-dialog-abbrechen")), "Enter allein gäbe frei"); soll(imRahmen || await page.evaluate(() => window.__fokusSofort === true), "Fokus kam erst nach dem ersten Zeichnen"); soll(oben, "Dialog verdeckt"); soll(/anderen Sprache/.test(t) && !/Testfield|Meadow|533401372/.test(t), t);
 };
 const nein = (page) => dialog(page).locator("[data-dialog-abbrechen]").click();
 const ja = (page) => dialog(page).locator("button[type=submit]").click();
@@ -79,8 +83,8 @@ const organizer = () => step("Organizer in der Akte: vor dem Kopieren und Senden
   await page.locator("[data-ablegen-knopf]").click(); await page.locator('[data-ablegen="organizer"]').click();
   await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 }); await page.frameLocator("[data-organizer-rahmen]").locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
   const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url())), frage = (t) => fr.evaluate((t) => window.DO_RAHMEN.leckPruefen(t), t);
-  const de = await frage(`=== D01 ===\n${DEUTSCH}`); const l1 = frage(`=== D01 ===\n${ENGLISCH}`); await pruefen(page); await page.screenshot({ path: `${bilder}organizer-1280.png` }); await nein(page); const a = await l1;
-  const l2 = frage(`=== D01 ===\n${ENGLISCH}`); await pruefen(page); await ja(page); const b = await l2; await ctx.close();
+  const de = await frage(`=== D01 ===\n${DEUTSCH}`); const l1 = frage(`=== D01 ===\n${ENGLISCH}`); await pruefen(page, true); await page.screenshot({ path: `${bilder}organizer-1280.png` }); await nein(page); const a = await l1;
+  const l2 = frage(`=== D01 ===\n${ENGLISCH}`); await pruefen(page, true); await ja(page); const b = await l2; await ctx.close();
   return soll(de.leck === false && a.leck === true && /^Nicht weitergegeben/.test(a.grund) && b.leck === false, { de, a, b });
 });
 for (const w of [pseudo, stern, direkt, organizer]) await w().catch((e) => fail("Ablauf", String(e?.message || e)));
