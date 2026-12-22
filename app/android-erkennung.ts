@@ -26,9 +26,10 @@ export const androidAktiv = (whisper: boolean) => !whisper && androidGewaehlt() 
 
 /** Ein Stopp während der Erlaubnis-Frage kommt beim Plugin an, bevor es zuhört, und ging verloren – danach hörte es weiter (22.12.2026). Hier wird nach dem
  *  späten Start noch einmal gestoppt. Der Baustein in lib/sprache bleibt unverändert. */
+let lauf = 0; // ein später Halt darf ein inzwischen neu begonnenes Diktat nicht beenden
 function fensterMitStopp(gestoppt: () => boolean): Window {
   const P = androidDiktat(window); if (!P || (window as { __aufnahmeAlt?: boolean }).__aufnahmeAlt) return window;
-  const sicher = { start: async (o: Parameters<AndroidDiktatPlugin["start"]>[0]) => { const r = await P.start(o); if (gestoppt()) await P.stop(); return r; }, stop: () => P.stop(), addListener: (n: "ende", f: (d: { fehler?: string }) => void) => P.addListener(n, f) };
+  const nr = ++lauf, sicher = { start: async (o: Parameters<AndroidDiktatPlugin["start"]>[0]) => { const r = await P.start(o); if (gestoppt() && nr === lauf) await P.stop(); return r; }, stop: () => P.stop(), addListener: (n: "ende", f: (d: { fehler?: string }) => void) => P.addListener(n, f) };
   return { Capacitor: { isNativePlatform: () => true, Plugins: { AndroidDiktat: sicher } } } as unknown as Window;
 }
 /** Hülle in der Form der Browser-Erkennung. Endet erst, wenn stop() kommt oder das Plugin aufgibt (oneShot: die Sitzung startet

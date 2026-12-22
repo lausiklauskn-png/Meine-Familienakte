@@ -65,6 +65,15 @@ try {
     const hoert = await page.evaluate(() => { const h = window.__diktat.hoert; Object.assign(window.Capacitor.Plugins.AndroidDiktat, window.__alt); return h; });
     return soll(!hoert, "Plugin hört noch zu") && "aus";
   });
+  if (process.env.GEGEN !== "1") await step("Stopp während der Frage und gleich neu gestartet: der späte Halt des ersten beendet das zweite Diktat nicht", async () => {
+    await page.evaluate(() => { const P = window.Capacitor.Plugins.AndroidDiktat, d = window.__diktat; window.__alt = { start: P.start, stop: P.stop }; d.hoert = false; let warten = 900;
+      P.start = async (o) => { d.starts.push(o); const w = warten; warten = 100; await new Promise((r) => setTimeout(r, w)); d.hoert = true; return {}; }; P.stop = async () => { d.stops++; if (d.hoert) { d.hoert = false; d.emit("ende", {}); } return {}; }; });
+    const knopf = page.locator(".global-search .dictation-control button").first();
+    await knopf.click(); await page.waitForTimeout(100); await knopf.click(); await page.waitForTimeout(100); await knopf.click(); await page.waitForTimeout(1300);
+    const hoert = await page.evaluate(() => window.__diktat.hoert), an = await knopf.getAttribute("aria-pressed"); await knopf.click(); await page.waitForTimeout(200);
+    const danach = await page.evaluate(() => { const h = window.__diktat.hoert; Object.assign(window.Capacitor.Plugins.AndroidDiktat, window.__alt); return h; });
+    return soll(hoert && an === "true" && !danach, { hoert, an, danach }) && "läuft weiter, Stopp wirkt";
+  });
   await step("Gegenrichtung: „Google“ gewählt – das Plugin wird nicht gestartet", async () => {
     await footer(page, "Einstellungen"); await karte.waitFor();
     await karte.locator('[data-sr-weg="google"]').click();
