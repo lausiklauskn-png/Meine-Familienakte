@@ -2,7 +2,7 @@
 // Ersetzt window.confirm() und window.prompt(), die in eingebetteten Seiten
 // (z. B. als Link auf claude.ai) vom Browser unterdrückt werden.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** Knopf einer Auswahl; der erste ist der Hauptknopf. Der letzte Knopf ist immer „abbrechen“ (Ergebnis null) mit eigenem Wortlaut. */
 export type DialogWahl = { id: string; label: string };
@@ -67,6 +67,8 @@ export function PageDialogHost() {
     setValue(current.defaultValue);
     window.setTimeout(() => (current.kind === "prompt" ? inputRef.current?.focus() : current.text ? neinRef.current?.focus() : confirmRef.current?.focus()), 0);
   }, [current?.id]);  
+  // Bei der Rückfrage vor dem Weitergeben liegt der Fokus schon mit dem ersten Zeichnen auf „Abbrechen“ – auf einem langsamen Gerät träfe Enter sonst noch den Knopf dahinter.
+  useLayoutEffect(() => { if (current?.text) neinRef.current?.focus(); }, [current?.id, current?.text]);
   if (!current) return null;
   const cancel = () => finish(current, current.kind === "confirm" ? false : null);
   const accept = () => finish(current, current.kind === "prompt" ? value : current.kind === "choice" ? current.wahl![0].id : true);
