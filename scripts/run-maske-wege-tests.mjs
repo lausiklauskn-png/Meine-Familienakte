@@ -28,7 +28,9 @@ const tor5 = claudeTor(p, leer);
 /** Gegenfall („bleibt lesbar“): gilt im alten und im neuen Stand, zählt darum nicht in der Gegenprobe. */
 const fall0 = (name, f) => (GEGEN ? undefined : fall(name, f));
 // ── Copilot: Bote fängt jede Anfrage ab ──
-const text = (t) => ({ type: "text", text: t }), ruf = (name, input) => ({ type: "tool_use", id: `t${Math.random()}`, name, input });
+let rufNr = 0;
+const text = (t) => ({ type: "text", text: t }), // Feste Kennungen: zufällige trugen einmal Ziffern der erfundenen IBAN („0532“) und meldeten Klartext, wo keiner war.
+  ruf = (name, input) => ({ type: "tool_use", id: `werkzeug-${String.fromCharCode(97 + rufNr++ % 26)}`, name, input });
 const fahren = async (antworten, mehr) => {
   const hinaus = []; let n = 0;
   const bote = { sende: async (b) => { hinaus.push(JSON.stringify(b.messages)); const c = antworten[n++] || [text("Fertig.")]; return { content: c, stop_reason: c.some((x) => x.type === "tool_use") ? "tool_use" : "end_turn", model: "claude-haiku-5-5", usage: { input_tokens: 1, output_tokens: 1 } }; } };
