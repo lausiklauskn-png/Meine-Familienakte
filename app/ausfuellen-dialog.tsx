@@ -13,10 +13,12 @@ import type { PdfQuelle } from "../lib/pdf-bearbeitung";
 import type { LocalDocument, AusfuellAblage } from "./local-vault";
 import { brauchtUnicode, kernErkennung, kernExport, kernReinigung, kernSchloss, ocrZeilen, scannen, unicodeSchrift } from "./wfpdf-kern";
 import {
-  AUSFUELL_TYPEN, FELD_GROESSE, bereitZumSpeichern, ergebnisName, feldArt, kiAnwenden, kiFelderAntwort, kiFelderAuftrag, merken, speicherLesen,
+  AUSFUELL_TYPEN, FELD_GROESSE, bereitZumSpeichern, ergebnisName, feldArt, kiAnwenden, kiFelderAntwort, merken, speicherLesen,
   speicherZahl, typAusLabel, vergessen, vorbelegen, vorschlaege, type AusfuellFeld, type AusfuellInfo, type AusfuellSeite, type AusfuellTyp, type EingabeSpeicher, type PersonAngaben,
 } from "../lib/ausfuellen";
-import { anonymisieren, KI_ZIELE, oeffnenAdresse, zurueckSetzen, type KiZiel, type Pseudonymisierer } from "../lib/ki-auftrag";
+import { akteProfil } from "./akte-profil";
+import { kiFelderVerdeckt } from "../lib/ausfuellen-ki";
+import { KI_ZIELE, oeffnenAdresse, zurueckSetzen, type KiZiel, type Pseudonymisierer } from "../lib/ki-auftrag";
 
 type Notice = { kind: "success" | "error" | "info"; text: string } | null;
 export type AusfuellPerson = { id: string; name: string; angaben: PersonAngaben };
@@ -248,8 +250,8 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
         texte.push(items.map((t) => t.str).join(" ").replace(/\s+/g, " ").trim());
       }
       const kand = felder.map((f, n) => ({ nr: n + 1, seite: f.page, x: f.x, y: f.y, w: f.w, h: f.h, typ: f.type, text: f.label }));
-      const roh = kiFelderAuftrag(kand, texte);
-      const a = anonymisieren(p, roh, namen, {}, true);
+      const akte = akteProfil();
+      const a = kiFelderVerdeckt(p, kand, texte, { personen: [...new Set([...(akte?.personen || []), ...namen])], stellen: akte?.stellen || [] });
       setKi({ text: a.text, map: a.map, leck: a.leck }); setKiAntwort("");
     } catch (e) { onNotice({ kind: "error", text: (e as Error).message }); }
     finally { setArbeit(""); }

@@ -14,6 +14,50 @@ export function istPseudonymisiert(text: string): boolean {
   return text.trimStart().startsWith("⟦PSEUDONYMISIERT") || (text.match(TOKEN_G) || []).length >= 3;
 }
 
+/** 2.28.136: Kopfzeile und Platzhalter sind kein Nachweis, dass ein Text verdeckt ist – beides kann in einer fremden Unterlage stehen.
+ *  Eigene Platzhalter sind nur die aus der mitgegebenen Zuordnung. Gegenprobe-Schalter `__maskeFremdAus`: alter Stand. */
+const FREMD_AUS = () => !!(globalThis as { __maskeFremdAus?: boolean }).__maskeFremdAus;
+const FIRMEN_MARKE = /^⟦F\d{1,4}⟧$/;
+const EIGENER_KOPF = /^\s*⟦PSEUDONYMISIERT v\d+⟧[ \t]*\n?/;
+/** Eckige Doppelklammern, die nicht zu einem eigenen Platzhalter gehören, werden runde Klammern; der Inhalt bleibt Text und wird
+ *  danach ganz normal verdeckt. `firmen`: Merker ⟦F1⟧ aus `firmenSchuetzen` behalten – nur, wenn der Text vorher schon einmal hier war. */
+export function fremdeEntschaerfen(text: string, map: Record<string, string> = {}, firmen = false): { text: string; fremd: number; eigene: number } {
+  if (FREMD_AUS()) return { text, fremd: 0, eigene: 0 };
+  let fremd = 0, eigene = 0;
+  const neu = text.replace(EIGENER_KOPF, "")
+    .replace(/⟦[^⟦⟧\n]*⟧|[⟦⟧]/g, (m) => {
+      if (Object.prototype.hasOwnProperty.call(map, m)) { eigene++; return m; }
+      if (firmen && FIRMEN_MARKE.test(m)) return m;
+      fremd++;
+      return m === "⟦" ? "(" : m === "⟧" ? ")" : `(${m.slice(1, -1)})`;
+    })
+    .replace(/\[\[([A-Z][A-Z0-9_]*_\d+)\]\]/g, (m, a) => { fremd++; return `(${a})`; }); // Schreibweise der ersten Generation (Modul 25 liest sie noch)
+  return { text: neu, fremd, eigene };
+}
+/** Arten, die diese Maske, das Profil und Modul 25 vergeben. Alles andere in ⟦…⟧ ist für die Leck-Prüfung gewöhnlicher Text. */
+const PLATZHALTER_ARTEN = "ADRESSE|AKTENZEICHEN|AUSWEIS|BETRAG|BLZ|DATUM|FAMILIE|FEST|FIRMA|GEBURT|GEBURTSDATUM|GEBURTSORT|IBAN|ICD|ICH|KENNZEICHEN|KONTAKT|KONTO|KVNR|MAIL|NAME|NAMENSVORSCHLAG|NUMMER|ORT|PERSON|RECHNUNG|RVNR|SCHLUESSEL|STELLE|STEUERID|TELEFON|USTID";
+const BEKANNT_G = new RegExp(`⟦(?:(?:${PLATZHALTER_ARTEN})-\\d{1,6}|FEST|F\\d{1,4}|PSEUDONYMISIERT v\\d+)⟧`, "g");
+const FREMDE_ART = new RegExp(`⟦(?!(?:${PLATZHALTER_ARTEN})-)[A-Z][A-Z0-9_]*-\\d+⟧`);
+/** Für Leck-Prüfungen: bekannte Platzhalter weg, übrige Klammern zählen als Text (sonst wäre alles in ⟦…⟧ unsichtbar). */
+const ohnePlatzhalter = (text: string) => (FREMD_AUS() ? text : text.replace(BEKANNT_G, " ").replace(/[⟦⟧]/g, " "));
+/** Letzte Sicherung vor dem Senden, ohne Profil und ohne Zuordnung: ein Platzhalter einer Art, die es hier nicht gibt, oder eine
+ *  Nummer mit stimmender Prüfziffer (IBAN, Steuer-ID, Krankenversicherten-, Rentenversicherungsnummer) – beides verdeckt die Maske immer. */
+export function unverdecktZeichen(text: string): string | null {
+  if (FREMD_AUS()) return null;
+  const fremd = text.match(FREMDE_ART); if (fremd) return fremd[0];
+  for (const m of text.matchAll(/(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?:[ \t]?[A-Z0-9]){11,30}(?![A-Za-z0-9])/g)) if (istIban(m[0])) return m[0];
+  for (const [re, test] of [[/(?<!\d)[1-9]\d(?:[ /]?\d{3}){3}(?!\d)/g, istSteuerId], [/(?<![A-Za-z0-9])[A-Z]\d{9}(?!\d)/g, istKvnr], [/(?<!\d)\d{8}[A-Z]\d{3}(?!\d)/g, istRvnr]] as Array<[RegExp, (v: string) => boolean]>)
+    for (const m of text.matchAll(re)) if (test(m[0])) return m[0];
+  return null;
+}
+/** IBAN mit stimmender Prüfsumme (Rest 1 nach ISO 7064). */
+function istIban(roh: string): boolean {
+  const w = roh.replace(/\s/g, ""); if (w.length < 15 || w.length > 34) return false;
+  let rest = 0;
+  for (const z of w.slice(4) + w.slice(0, 4)) for (const c of /\d/.test(z) ? z : String(z.charCodeAt(0) - 55)) rest = (rest * 10 + Number(c)) % 97;
+  return rest === 1;
+}
+
 // ── Prüfziffern (Verfahren öffentlich beschrieben: BZSt, GKV-Spitzenverband, DRV, BSI TR-03127) ─────────────────
 const ziff = (s: string) => s.split("").map(Number);
 const quer = (n: number) => String(n).split("").reduce((a, c) => a + Number(c), 0);
@@ -492,7 +536,7 @@ function festeSchuetzen(text: string): { text: string; zurueck: (t: string) => s
 }
 
 export function leckAusProfil(text: string, profil: MaskeProfil): string | null {
-  text = ohneFeste(text);
+  text = ohnePlatzhalter(ohneFeste(text));
   const nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((w) => w.trim().toLowerCase()));
   const werte = new Set<string>();
   for (const v of [...profil.personen, ...(profil.zusatz || [])]) {
@@ -729,7 +773,7 @@ function namenAusMap(map: Record<string, string>): string[] {
 /** Steht ein verdeckter Wert noch im Text? Wie `findLeak` von Modul 25, aber nur als Wort (auch gebeugt: „Testfelds“, „Testfeld's“)
  *  und nicht in einem Platzhalter – ein Namensteil „Anna“ in „Annahme“ ist kein Leck (seit den Namensteilen, 29.11.2026). */
 export function leckSuchen(text: string, map: Record<string, string>): string | null {
-  text = ohneFeste(text);
+  text = ohnePlatzhalter(ohneFeste(text));
   for (const w of Object.values(map)) {
     if (typeof w !== "string" || !w.trim()) continue;
     const einzeln = !/\s/.test(w.trim());
@@ -759,7 +803,12 @@ export function leckSuchen(text: string, map: Record<string, string>): string | 
 
 /** `unsicher`: seit der engen Maske immer leer (es wird nichts mehr „im Zweifel“ verdeckt); `moeglich`: großgeschriebene Wortpaare,
  *  die ein Name sein könnten und lesbar geblieben sind. */
-export type MaskeErgebnis = { text: string; map: Record<string, string>; funde: Fund[]; leck: string | null; unsicher: string[]; moeglich: string[]; schonPseudonymisiert: boolean };
+export type MaskeErgebnis = { text: string; map: Record<string, string>; funde: Fund[]; leck: string | null; unsicher: string[]; moeglich: string[]; schonPseudonymisiert: boolean;
+  /** 2.28.136: eigene (aus der Zuordnung) und fremde Platzhalter im hereingegebenen Text. */
+  eigene: number; fremd: number };
+/** `eigenerDurchlauf`: der Aufrufer hat diesen Text selbst mit dieser Maske verdeckt – dann bleibt er Zeichen für Zeichen, wie er ist.
+ *  `firmen`: der Text enthält Merker aus `firmenSchuetzen` (vorher durch `fremdeEntschaerfen` gegangen). */
+export type MaskeWahl = { eigenerDurchlauf?: boolean; firmen?: boolean };
 
 // ── Enge Maske (Klaus 01.12.2026, Gerätetest „Direkt mit Claude“: in der Liste der Bereiche stand „⟦NAME-1⟧ / Befund“) ──
 // Verdeckt wird nur, was zu einer Person gehört. Ein Name gilt als Name, wenn die Akte oder das Profil ihn kennt, wenn eine Anrede
@@ -811,9 +860,11 @@ export function namenNachStelle(text: string): string[] {
 
 /** Pseudonymisiert einen Text (ein Klick „Pseudo“). Daten und Beträge bleiben stehen (Sortieren, Fristen), Firmen mit
  *  großer Rechtsform und Stellen aus der Akte bleiben, alles Persönliche wird ⟦TYP-n⟧. Schon Pseudonymisiertes bleibt
- *  byte-gleich. `map` setzt Platzhalter aus früheren Texten fort. */
-export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string> = {}): MaskeErgebnis {
-  if (istPseudonymisiert(text)) return { text, map, funde: [], leck: null, unsicher: [], moeglich: [], schonPseudonymisiert: true };
+ *  byte-gleich – nur, wenn der Aufrufer es als eigenen Durchlauf angibt (`wahl.eigenerDurchlauf`); sonst wird immer ganz verdeckt.
+ *  `map` setzt Platzhalter aus früheren Texten fort. */
+export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string> = {}, wahl: MaskeWahl = {}): MaskeErgebnis {
+  if ((wahl.eigenerDurchlauf || FREMD_AUS()) && istPseudonymisiert(text)) return { text, map, funde: [], leck: null, unsicher: [], moeglich: [], schonPseudonymisiert: true, eigene: 0, fremd: 0 };
+  const rein = fremdeEntschaerfen(text, map, wahl.firmen); text = rein.text;
   const nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((w) => w.trim().toLowerCase()).filter(Boolean));
   // Teil einer „darf bleiben“-Wendung („Frau Sonnig“ → auch „Sonnig“ allein, wie das Namensmuster es findet).
   const nieWoerter = new Set([...nie].filter((n) => n.includes(" ")).flatMap((n) => n.split(/\s+/)).filter((x) => x.length >= 3));
@@ -946,7 +997,7 @@ export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // ICD: Platzhalter bekommt die Gruppe dazu, damit eine KI nach Gesundheitsbereich sortieren kann.
   const mitGruppe = r.text.replace(/⟦ICD-\d+⟧(?! \[)/g, (tok) => `${tok} [${icdGruppe(ganz[tok] || "Z")}]`);
   const fertig = `${MARKE}\n${mitGruppe}`;
-  return { text: feste.zurueck(fertig), map: ganz, funde: r.findings.map((f) => ({ type: f.type, value: f.value })), leck: leckSuchen(fertig, ganz) || (HAERTUNG_AUS() ? null : leckAusProfil(fertig, profil)), unsicher, moeglich: [...new Set(moeglich)].filter((w) => fertig.includes(w)), schonPseudonymisiert: false };
+  return { text: feste.zurueck(fertig), map: ganz, funde: r.findings.map((f) => ({ type: f.type, value: f.value })), leck: leckSuchen(fertig, ganz) || (HAERTUNG_AUS() ? null : leckAusProfil(fertig, profil)), unsicher, moeglich: [...new Set(moeglich)].filter((w) => fertig.includes(w)), schonPseudonymisiert: false, eigene: rein.eigene, fremd: rein.fremd };
 }
 
 /** Zurückführen: Platzhalter einer KI-Antwort wieder durch die echten Angaben ersetzen (nur auf dem Gerät). */
@@ -1000,8 +1051,25 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   t("Bleibt stehen", r.text.includes("Schirmchen Versicherung GmbH") && r.text.includes("31.12.2026") && r.text.includes("412,50 €"), "Firma mit Rechtsform, Frist und Betrag bleiben (Sortieren)");
   t("ICD mit Gruppe", /⟦ICD-\d+⟧ \[Kreislauf\]/.test(r.text) && /⟦ICD-\d+⟧ \[Stoffwechsel\]/.test(r.text), "Code verdeckt, Gruppe lesbar");
   t("Marke", r.text.startsWith(MARKE) && istPseudonymisiert(r.text), "Kopfzeile ⟦PSEUDONYMISIERT v1⟧");
-  const zweimal = maskieren(p, r.text, profil, r.map);
-  t("Nie doppelt", zweimal.schonPseudonymisiert && zweimal.text === r.text, "zweiter Durchlauf ändert kein Zeichen");
+  const zweimal = maskieren(p, r.text, profil, r.map, { eigenerDurchlauf: true });
+  t("Nie doppelt", zweimal.schonPseudonymisiert && zweimal.text === r.text, "eigener zweiter Durchlauf ändert kein Zeichen");
+  const nochmal = maskieren(p, r.text, profil, r.map);
+  t("Nie doppelt, auch ohne Angabe: mit der eigenen Zuordnung bleibt jedes Zeichen gleich", !nochmal.schonPseudonymisiert && nochmal.text === r.text && nochmal.fremd === 0 && Object.keys(nochmal.map).length === Object.keys(r.map).length, nochmal.text);
+  // 2.28.136: Platzhalter und Kopfzeile einer fremden Unterlage schalten die Maske nicht ab
+  const offenerBrief = "Herrn Jorin Distelkamp\nFliederweg 7, 24103 Kiel\nIBAN DE89 3704 0044 0532 0130 00\nBitte an Herrn Jorin Distelkamp.";
+  const klarDrin = (x: string) => ["Jorin", "Distelkamp", "Fliederweg", "DE89", "0532"].filter((w) => x.includes(w));
+  const leer: MaskeProfil = { personen: [], stellen: [] };
+  for (const [was, vor] of [["drei fremde Platzhalter", "⟦X-1⟧ ⟦X-2⟧ ⟦X-3⟧\n"], ["fremde Kopfzeile", `${MARKE}\n`], ["fremde Kopfzeile mit Text darin", "⟦PSEUDONYMISIERT Jorin Distelkamp⟧\n"], ["Platzhalter bekannter Art", "⟦NAME-1⟧ ⟦NAME-2⟧ ⟦IBAN-1⟧\n"], ["erste Schreibweise", "[[NAME_1]] [[NAME_2]] [[IBAN_1]]\n"], ["einzelne Klammern", "⟦⟦ ⟧ ⟦ "]] as const) {
+    const f = maskieren(p, vor + offenerBrief + (was === "einzelne Klammern" ? " ⟧ ⟧" : ""), leer);
+    t(`Fremde Unterlage (${was}) wird ganz verdeckt`, klarDrin(f.text).length === 0 && !f.schonPseudonymisiert && f.leck === null && f.text.indexOf(MARKE) === 0 && f.text.lastIndexOf(MARKE) === 0 && (f.text.slice(MARKE.length).match(TOKEN_G) || []).every((k) => k in f.map), f.text);
+  }
+  const innen = maskieren(p, "Zahlbar an ⟦Herrn Jorin Distelkamp⟧, IBAN ⟦DE89 3704 0044 0532 0130 00⟧.", leer);
+  t("Angaben in fremden Klammern werden verdeckt", klarDrin(innen.text).length === 0, innen.text);
+  const eins = maskieren(p, "Herrn Ole Brink, Lindenweg 12, 12345 Musterstadt", leer);
+  const dazu = maskieren(p, `${Object.keys(eins.map).slice(0, 3).join(" ")}\n${offenerBrief}`, leer, eins.map);
+  t("Drei eigene Platzhalter und neuer Klartext: eigene bleiben, neues wird verdeckt", Object.keys(eins.map).length >= 3 && dazu.eigene === 3 && dazu.fremd === 0 && klarDrin(dazu.text).length === 0 && Object.keys(eins.map).slice(0, 3).every((k) => dazu.text.includes(k) && dazu.map[k] === eins.map[k]), dazu.text);
+  const lp: MaskeProfil = { personen: ["Jorin Distelkamp"], stellen: [] };
+  t("Leck-Prüfung sieht auch in fremde Klammern", leckAusProfil("An ⟦Jorin Distelkamp⟧", lp) !== null && leckAusProfil("An ⟦NAME-1⟧ ⟧", lp) === null && leckSuchen("An ⟦Jorin Distelkamp⟧", { "⟦NAME-1⟧": "Jorin Distelkamp" }) !== null && unverdecktZeichen("⟦X-1⟧") !== null && unverdecktZeichen("IBAN DE89 3704 0044 0532 0130 00") !== null && unverdecktZeichen("IBAN DE88 3704 0044 0532 0130 00, Platzhalter wie ⟦NAME-1⟧, ⟦TYP-n⟧") === null, "Klammern, unbekannte Arten, IBAN");
   const tokName = Object.keys(r.map).find((k) => r.map[k] === "Mara Testfeld") || "";
   const zur = zurueckfuehren(p, `${MARKE}\nLiebe ${tokName}, Ihre Steuer-ID ist bekannt. ⟦NAME-99⟧`, r.map);
   t("Zurückführen", zur.text.startsWith("Liebe Mara Testfeld,") && zur.offen.join() === "⟦NAME-99⟧", zur.text);
