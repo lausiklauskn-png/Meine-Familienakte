@@ -291,6 +291,15 @@ await fall("Trennstellen prüfen", async () => {
   await fall("Wächter: ein Name neben einem Strich, Trennzeichen oder einer Zahl fällt auf – jede Schreibweise", () => { const still = frei.filter((x) => !leckVorDemSenden(`Brief an ${x}.`, akte).leck); assert.ok(!still.length, `übersehen: ${still.map((x) => JSON.stringify(x)).join(", ")}`); });
   await fall("Wächter: Doppelname, der in der Akte selbst mit Sonderstrich steht", () => { const still = STRICHE.filter((s) => !leckVorDemSenden(`Brief an Testfeld${s}Probewald.`, doppelt).leck); assert.ok(!still.length, `übersehen bei ${still.map((s) => "U+" + s.codePointAt(0).toString(16)).join(", ")}`); });
   await fall("Maske: Trennzeichen zwischen zwei Namen, Vorname vor einer Zahl, WEISS zu Weiß", () => { const v = [...frei, "Scan Mara2024.pdf", "Herrn Jorin WEISS", "WEISS zahlt"].map((x) => zu(`Brief an ${x} heute.`, claudeTor(p, akte))).filter((x) => /testfeld|mara|weiss/i.test(x)); assert.ok(!v.length, v.join(" | ")); });
+  await fall("Doppelname ohne Akte: jede Hälfte auch allein, auch im nächsten Text", () => {
+    for (const kopf of ["Sehr geehrte Frau Mara Müller-Lüdtke,", "Vertrag Mara Müller-Lüdtke ab Januar.", "Name: Müller-Lüdtke, Mara", "Familie Müller-Lüdtke", "Herrn JORIN MÜLLER-LÜDTKE"]) {
+      const v = zu(`${kopf}\nLüdtke zahlt morgen, Müller auch.`); assert.ok(!/müller|lüdtke/i.test(v), v);
+      const a = tor5.verdecken(kopf, {}), b = tor5.verdecken("Lüdtke zahlt morgen, Müller auch.", a.map); assert.ok(!/müller|lüdtke/i.test(b.text), `nächster Text: ${b.text}`);
+    }
+  });
+  await fall0("Doppelname: gewöhnliche Wörter, Orte und Firmen bleiben lesbar", () => {
+    const v = zu("Frau Winter-Klein,\nim Winter ist der Abschlag klein.\nStadtwerke Bonn-Beuel GmbH, Rhein-Sieg-Kreis. Bonn und Beuel, Rhein und Sieg."); assert.ok(["im Winter ist der Abschlag klein", "Bonn und Beuel, Rhein und Sieg", "Rhein-Sieg-Kreis"].every((x) => v.includes(x)), v);
+  });
   await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {
     const N = ["Testfeld", "Klein", "Winter", "Müller", "Stein", "Weiß", "Ernst"], W = [(n) => `${n}-Auftrag`, (n) => `der ${n}-Hof`, (n) => `Scan ${n}2024.pdf`, (n) => `${n.toUpperCase()}-REIFEN`, (n) => `${n}s-Akte`, (n) => `${n}-Bau GmbH`, (n) => `Mail-${n}-Ordner`, (n) => `${n}|42`, (n) => `${n.toUpperCase()} zahlt`, (n) => `https://${n}-shop.example/x`];
     for (const n of N) for (const f of W) { const profil = { personen: [`Mara ${n}`], stellen: [] }, v = zu(`Guten Tag,\n${f(n)} – bitte prüfen. ${f("Mara")}`, claudeTor(p, profil)); assert.equal(leckVorDemSenden(v, profil).leck, false, `Fehlalarm: ${v}`); }
