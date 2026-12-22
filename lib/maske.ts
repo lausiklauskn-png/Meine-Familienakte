@@ -844,16 +844,20 @@ function leckProfilKern(text: string, profil: MaskeProfil): string | null {
 /** 2.28.138 (Fund Workflow PDF Pro): Rufnummern ohne „Tel.“ mit Klammern, Punkten oder gruppierter Vorwahl – „+49 (0) 4321 987654“, „0049 (0) 171 …“, „(0 43 21) 98 76 54“, „04321.987654“.
  *  Zeichen für Zeichen gelesen (höchstens 40), kein Muster über mehrere Gruppen. Schalter `__maske15Aus` = alter Stand. */
 const M15_AUS = () => !!(globalThis as { __maske15Aus?: boolean }).__maske15Aus;
-const RUF_ANFANG_RE = /(?<![\p{L}\p{N}_@/-])(?<!\p{N}[ .,/:-])(?:\(?\+(?=\d)|\(?00(?=[ ]?[1-9])|\(?0(?=[ ]?\d))/gu;
+/** Direkt hinter einer Zahl beginnt eine Rufnummer nur nach einem Datum, einer Uhrzeit, „4711, “ oder einer alleinstehenden kurzen Zahl oder Jahreszahl („Nr. 5 0049 …“) – sonst ist es eine
+ *  Gruppe aus IBAN oder Kontonummer („DE89 3704 0044 …“, „12 34 0049 …“). Mit „+“ immer. (2.28.139, Fund Private Akte) */
+const RUF_DAVOR = /(?:(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})?,?[ \t]{1,3}|(?<!\d)\d{1,2}:\d{2},?[ \t]{1,3}|\p{N},[ \t]{1,3}|(?<!\p{N}[ .,/:-]{0,2})(?:(?:19|20)\d{2}|\d{1,2})[ \t]{1,3})$/u;
+const RUF_ANFANG_RE = /(?<![\p{L}\p{N}_@/-])(?:\(?\+(?=\d)|\(?00(?=[ ]?[1-9])|\(?0(?=[ ]?\d))/gu;
 const RUF_EINHEIT = /^[ \t]?(?:Euro|Tage?n?|Wochen?|Monate?n?|Jahre?n?|Stunden?|Minuten?|Stück|Stk\.?|Uhr|km|kg|kWh|cm|qm|m[²³]?|x|mal|Personen)(?![\p{L}])/u;
 export function telefonSuchen(text: string): string[] {
   const aus: string[] = []; if (M15_AUS()) return aus;
   for (const m of text.matchAll(RUF_ANFANG_RE)) {
+    const vor = text.slice(Math.max(0, m.index! - 20), m.index!); if (/\p{N}[ .,/:-]$/u.test(vor) && ((globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt || !(m[0].includes("+") || RUF_DAVOR.test(vor)))) continue;
     const ab = m.index!, vorn = m[0].replace("(", ""), enden: number[] = []; let ziffern = 0, luecke = 0, leer = false, ende = -1;
     for (let i = ab; i < text.length && i < ab + 40; i++) {
       const c = text[i];
       if (c >= "0" && c <= "9") { if (leer && ende > 0) enden.push(ende); ziffern++; luecke = 0; leer = false; ende = i + 1; if (ziffern > 15) { ende = -1; break; } }
-      else if (i === ab || (/[ \t()/.+–-]/.test(c) && ++luecke <= 3 && !(c === "+" && i > ab + 1))) { if (i > ab && (c === " " || c === "\t")) leer = true; continue; } else break;
+      else if (i === ab || (/[ \t()/.+–-]/.test(c) && ++luecke <= 3 && !(c === "+" && i > ab + 1))) { if (i > ab && /[ \t/–-]/.test(c)) leer = true; continue; } else break;
     }
     if (ende > 0) enden.push(ende);
     // Vom längsten Ende zur letzten vollen Gruppe zurück: „+49 (0) 4321 987654 12,00 EUR“, „… 7 Tage“, „… 12.03.2026“ – die letzte Zahl gehört nicht mehr zur Nummer (Fund Private Akte)
