@@ -29,7 +29,7 @@ try {
     if (r.headers().authorization !== "Bearer probe-zugang") return route.fulfill({ status: 401, body: "{}" });
     if (url.pathname.endsWith("/calendarList")) return route.fulfill({ json: { items: [{ id: "primary", summary: "Familie", primary: true }, { id: "arbeit@group", summary: "Arbeit" }] } });
     if (r.method() === "GET" && /\/events$/.test(url.pathname)) { if (google.warte) await new Promise((w) => setTimeout(w, google.warte)); google.laeufe.push({ kalender: decodeURIComponent(url.pathname.split("/")[4]), sync: url.searchParams.get("syncToken"), timeMin: url.searchParams.get("timeMin") }); return route.fulfill({ json: google.antwort }); }
-    if (r.method() === "PUT") { google.puts.push({ id: url.pathname.split("/").pop(), body: r.postDataJSON() }); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
+    if (r.method() === "PATCH") { google.puts.push({ id: url.pathname.split("/").pop(), body: r.postDataJSON() }); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
     if (r.method() === "POST") { google.posts.push(r.postDataJSON()); return route.fulfill({ json: { id: `ev${google.posts.length}` } }); }
     if (r.method() === "GET" && url.pathname.includes("/events/")) return route.fulfill({ json: { id: url.pathname.split("/").pop(), status: "confirmed" } });
     return route.fulfill({ status: 404, body: "{}" });
@@ -115,7 +115,14 @@ try {
     await karte.locator("[data-kalender-abgleichen]").click();
     await warteMeldung(page, /Kalender abgeglichen/);
     const put = google.puts.find((p) => p.id === "g-eltern");
-    return soll(put && put.body.summary === "Elternabend Klasse 3b – 19 Uhr" && !("description" in put.body) && !("reminders" in put.body) && !("extendedProperties" in put.body), google.puts) && `PUT g-eltern: ${Object.keys(put.body).join(", ")}`;
+    return soll(put && put.body.summary === "Elternabend Klasse 3b – 19 Uhr" && !("description" in put.body) && !("reminders" in put.body) && !("extendedProperties" in put.body), google.puts) && `PATCH g-eltern: ${Object.keys(put.body).join(", ")}`;
+  });
+  await step("Die eigene Änderung kommt beim nächsten Holen zurück: keine Frage (2.28.137)", async () => {
+    google.antwort = { items: [{ id: "g-eltern", summary: "Elternabend Klasse 3b – 19 Uhr", start: { dateTime: "2026-11-26T19:00:00+01:00" }, end: { dateTime: "2026-11-26T19:30:00+01:00" }, updated: new Date(Date.now() + 120000).toISOString() }], nextSyncToken: "tok4" };
+    const vorher = google.laeufe.length; await karte.locator("[data-kalender-jetzt-holen]").click();
+    for (let i = 0; i < 50 && google.laeufe.length === vorher; i++) await page.waitForTimeout(100); await page.waitForTimeout(1500);
+    const eltern = (await register()).filter((r) => r.data.kalenderQuelle?.eintragId === "g-eltern");
+    return soll(google.laeufe.length > vorher && (await page.locator("[data-kalender-hol-konflikte]").count()) === 0 && eltern.length === 1 && eltern[0].data.title === "Elternabend Klasse 3b – 19 Uhr" && eltern[0].data.dueTime === "19:00", eltern) && "keine Frage, ein Termin";
   });
   await step("Im Kalender gelöscht → in der Akte archiviert, nicht gelöscht", async () => {
     google.antwort = { items: [{ id: "g-urlaub", status: "cancelled" }], nextSyncToken: "tok4" };

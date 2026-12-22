@@ -11,7 +11,7 @@ import { kalenderAbgleichen, kalenderDateiAusgeben, kalenderEinstLesen, kalender
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 import { doppelteTermine } from "../lib/kalender-doppelte";
 import { erkanntStand } from "../lib/fristen-sicher";
-import { einlesenAusfuehren, einlesenVorbereiten, einleseText, exklusiv, type EinleseVorschau } from "./kalender-einlesen";
+import { einlesenAusfuehren, fragenAbtrennen, einlesenVorbereiten, einleseText, exklusiv, type EinleseVorschau } from "./kalender-einlesen";
 import { einleseGeaendert } from "../lib/kalender-einlesen";
 import { X } from "lucide-react";
 import { readLocalVaultData, updateLocalScheduleKalender } from "./local-vault";
@@ -54,7 +54,7 @@ export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Pro
     let geholt = "";
     if (einst.einlesen?.an && einst.einlesen.kalender.length) {
       const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
-      if (v.zaehlung.konflikte) { kalenderFragenOeffnen(v); geholt = ` ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? "" : "e"} hier und im Kalender geändert – bitte entscheiden.`; }
+      if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); if (t.rest.schritte.length) await einlesenAusfuehren(vaultHandle, einst, t.rest); kalenderFragenOeffnen(t.fragen); geholt = ` ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? "" : "e"} hier und im Kalender geändert – bitte entscheiden.`; }
       else if (v.schritte.length) { const z = await einlesenAusfuehren(vaultHandle, einst, v); geholt = ` Geholt: ${einleseText(z)}`; }
       else if (v.fehler.length) return { text: `Kalender holen: ${v.fehler[0]}`, fehler: true };
     }
@@ -62,6 +62,9 @@ export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Pro
     return { text: `Kalender abgeglichen${r.angelegt + r.geaendert + r.entfernt ? ` (${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt)` : ""}.${geholt}` };
   });
 }
+
+/** Gibt es etwas ins Register zu schreiben? */
+const aenderungen = ({ zaehlung: z }: EinleseVorschau) => z.anlegen + z.aendern + z.archivieren + z.doppelt + z.ergaenzen + (z.still || 0) > 0;
 
 /** Einmal an der Seite: zeigt die Fragen, wenn KALENDER_FRAGEN kommt (⟳, automatisches Holen über „Jetzt entscheiden“). */
 export function KalenderFragenHost({ vaultHandle, onRefresh, onNotice }: { vaultHandle: FileSystemDirectoryHandle | null; onRefresh: () => Promise<void>; onNotice: (n: Notice) => void }) {
@@ -226,8 +229,8 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
       try {
         await exklusiv(async () => {
           const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
-          if (v.zaehlung.konflikte) { offeneFragen = v; aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? " wurde" : "e wurden"} hier und im Kalender geändert.`, knopf: { text: "Jetzt entscheiden", ereignis: KALENDER_FRAGEN } }); return; }
-          if (v.zaehlung.anlegen + v.zaehlung.aendern + v.zaehlung.archivieren + v.zaehlung.doppelt + v.zaehlung.ergaenzen) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); if (einleseGeaendert(z)) aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
+          if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); offeneFragen = t.fragen; if (aenderungen(t.rest)) { await einlesenAusfuehren(vaultHandle, einst, t.rest); await aktuell.current.aktualisieren(); } aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? " wurde" : "e wurden"} hier und im Kalender geändert.`, knopf: { text: "Jetzt entscheiden", ereignis: KALENDER_FRAGEN } }); return; }
+          if (aenderungen(v)) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); if (einleseGeaendert(z)) aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
           else if (v.fehler.length) aktuell.current.melden({ kind: "error", text: `Kalender holen: ${v.fehler[0]}` });
         });
       } catch (g) { aktuell.current.melden(kalenderFehler(g)); }

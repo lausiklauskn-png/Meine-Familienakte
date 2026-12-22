@@ -57,12 +57,14 @@ try {
       let offen = 3; P.getFileHandle = function (name, o) { if (name === "Familienakte_Register.json" && !o?.create && offen-- > 0) return Promise.reject(new DOMException("gerade ersetzt", art)); return echt.call(this, name, o); };
       try { erg[art] = (await f.listLocalDocuments(h)).length; } catch (e) { erg[art] = String(e?.name || e); } finally { P.getFileHandle = echt; }
     }
+    // allererstes Schreiben: Datei schon da, aber noch leer
+    { const G = FileSystemFileHandle.prototype, alt = G.getFile; let leer = 3; G.getFile = function () { return this.name === "Familienakte_Register.json" && leer-- > 0 ? Promise.resolve(new File([""], this.name)) : alt.call(this); }; try { erg.leer = (await f.listLocalDocuments(h)).length; } catch (e) { erg.leer = String(e?.name || e); } finally { G.getFile = alt; } }
     const neu = await (await navigator.storage.getDirectory()).getDirectoryHandle(`leer-${Date.now()}`, { create: true }), ab = performance.now(); erg.neu = (await f.listLocalDocuments(neu)).length; erg.neuMs = Math.round(performance.now() - ab);
     return { voll, ...erg };
   });
   for (const alt of [false, true]) await step(alt ? "Gegenprobe alter Stand (__registerFehltAlt): in der Lücke ist die Akte leer bzw. nicht lesbar" : "Registerdatei fehlt für einen Augenblick (wird gerade ersetzt): die Liste bleibt voll; ein neuer Ordner ist sofort leer", async () => {
     const { ctx, page } = await seite(false); await page.evaluate((a) => { window.__registerFehltAlt = a; }, alt); const r = await luecke(page); await ctx.close();
-    return soll(r.voll > 0 && r.neu === 0 && r.neuMs < 500 && (alt ? r.NotFoundError === 0 && r.NotReadableError === "NotReadableError" : r.NotFoundError === r.voll && r.NotReadableError === r.voll), r) && JSON.stringify(r);
+    return soll(r.voll > 0 && r.neu === 0 && r.neuMs < 500 && (alt ? r.NotFoundError === 0 && r.NotReadableError === "NotReadableError" && typeof r.leer === "string" : r.NotFoundError === r.voll && r.NotReadableError === r.voll && r.leer === r.voll), r) && JSON.stringify(r);
   });
 } catch (e) { fail("Ablauf", String(e?.message || e)); }
 finally { await browser.close(); await app.stop(); }

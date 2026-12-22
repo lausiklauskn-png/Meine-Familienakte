@@ -1,8 +1,8 @@
 /** Stufe D: Termine aus den gewählten Kalendern des verbundenen Anbieters holen (Google, Microsoft, Gerätekalender).
  *  Plan aus lib/kalender-einlesen.ts, Übernahme über local-vault; Merker je Kalender (syncToken/deltaLink) in den Einstellungen. */
-import { einlesePlan, einleseZaehlung, type EinleseSchritt, type FremdTermin } from "../lib/kalender-einlesen";
+import { einlesePlan, einleseZaehlung, fehlendeTermine, type EinleseSchritt, type FremdTermin } from "../lib/kalender-einlesen";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
-import { ANBIETER, KalenderFehler } from "./kalender-anbieter";
+import { ANBIETER, KalenderFehler, leseFenster } from "./kalender-anbieter";
 import { kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
 import { kalenderTermineEinlesen } from "./local-vault";
 import type { Lauf } from "./lauf-anzeige";
@@ -26,13 +26,7 @@ export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: K
       const r = await a.lesen(k.id, staende[k.id] || null);
       let termine: FremdTermin[] = r.termine;
       // Vollständiges Lesen (kein Merker): Einträge, die im Fenster nicht mehr vorkommen, gelten als im Kalender gelöscht.
-      if (r.voll) {
-        const da = new Set(r.termine.map((t) => t.eintragId));
-        for (const rec of records) {
-          const q = (rec.data as { kalenderQuelle?: { anbieter: string; kalenderId: string; eintragId: string } }).kalenderQuelle;
-          if (q && q.anbieter === einst.anbieter && q.kalenderId === k.id && !da.has(q.eintragId) && rec.status !== "archiviert") termine = [...termine, { eintragId: q.eintragId, kalenderId: k.id, titel: "", beginn: "", ganztags: false, geloescht: true }];
-        }
-      }
+      if (r.voll) termine = [...termine, ...fehlendeTermine(records, termine, einst.anbieter, k.id, r.fenster || leseFenster())];
       for (const s of einlesePlan(records, termine, einst.anbieter, optionen)) schritte.push({ ...s, kalenderName: k.name });
       staende[k.id] = r.stand;
     } catch (g) {
@@ -41,6 +35,14 @@ export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: K
     }
   }
   return { schritte, zaehlung: einleseZaehlung(schritte), staende, fehler };
+}
+
+/** 2.28.137: eine offene Frage („hier und im Kalender geändert“) hält das übrige Holen nicht auf. `rest` = alles ohne Frage; Kalender mit einer Frage behalten
+ *  ihren alten Merker (sonst käme die Frage nie wieder). `fragen` = nur die Fragen, mit den neuen Merkern für nach der Antwort. */
+export function fragenAbtrennen(v: EinleseVorschau, einst: KalenderEinst): { rest: EinleseVorschau; fragen: EinleseVorschau } {
+  const mit = new Set(v.schritte.filter((s) => s.art === "konflikt").map((s) => s.kalenderName)), rest = v.schritte.filter((s) => s.art !== "konflikt"), fragen = v.schritte.filter((s) => s.art === "konflikt");
+  const staende = { ...v.staende }; for (const k of einst.einlesen?.kalender || []) if (mit.has(k.name)) staende[k.id] = einst.einlesen?.staende[k.id] ?? null;
+  return { rest: { ...v, schritte: rest, zaehlung: einleseZaehlung(rest), staende }, fragen: { ...v, schritte: fragen, zaehlung: einleseZaehlung(fragen) } };
 }
 
 /** Übernimmt die Vorschau (ohne Fragen oder mit Wahl), merkt die Stände. */
