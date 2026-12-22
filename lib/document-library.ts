@@ -1,7 +1,7 @@
 import type { FamilyRecordType, FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import type { FamilyCockpitDocument } from "./family-cockpit.ts";
 import { cockpitRecordLabel } from "./family-cockpit.ts";
-import { interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchText } from "./family-search.ts";
+import { interpretFamilySearchQuery, normalisierterSuchtext, normalizeFamilySearch, scoreFamilySearchText } from "./family-search.ts";
 import { protectedFamilyLabel } from "./family-privacy.ts";
 import { readIntakeMetadata } from "./document-intake-metadata.ts";
 import { ARBEIT_WOERTER, VERSICHERUNG_WOERTER } from "./sortier-woerter.ts";
@@ -257,7 +257,7 @@ export function filterDocumentLibraryItems(items: DocumentLibraryItem[], filters
       const endOfDay = new Date(end); endOfDay.setHours(23, 59, 59, 999);
       if (!date || date > endOfDay) return false;
     }
-    if (query && scoreFamilySearchText(item.searchable, interpretation, [item.date]) === 0 && !normalizeFamilySearch(item.searchable).includes(query)) return false;
+    if (query && scoreFamilySearchText(item.searchable, interpretation, [item.date]) === 0 && !normalisierterSuchtext(item.searchable).includes(query)) return false;
     return true;
   });
   const time = (item: DocumentLibraryItem, updated = false) => validDate(updated ? item.updatedAt : item.date || item.updatedAt)?.getTime() || 0;

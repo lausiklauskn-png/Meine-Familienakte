@@ -3431,9 +3431,12 @@ export async function dokumentGenauSetzen(handle: FileSystemDirectoryHandle, id:
     const document = index.documents.find((d) => d.id === id); if (!document) return false;
     const r = (z?: number) => Math.round((z ?? 0) * 10) / 10;
     const s = seiten.map((zeilen) => zeilen ? zeilen.filter((z) => z.text.trim()).slice(0, 120).map((z) => [z.text.trim().slice(0, 300), r(z.x), r(z.y), r(z.w), r(z.h)] as [string, number, number, number, number]) : null);
-    const t = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX);
+    // 2.28.139: der ganze Text als eigene Datei – vorher blieb nur der Auszug (20 000 Zeichen), lange Unterlagen waren hinten nicht durchsuchbar
+    const ganz = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(), t = ganz.replace(/\s*\f\s*/g, "\n\n").slice(0, TEXTAUSZUG_MAX);
     if (t) document.textAuszug = t;
-    document.genau = { am, s }; document.updatedAt = am;
+    if (ganz && !(globalThis as { __textLesenAlt?: boolean }).__textLesenAlt && (volltextNoetig(ganz, TEXTAUSZUG_MAX) || document.volltext)) document.volltext = await volltextAblegen(handle, index, document, volltextBauen(id, ganz, "genau", am));
+    if (s.some(Boolean)) document.genau = { am, s };
+    document.updatedAt = am;
     index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Genau gelesen", recordId: document.id, details: `„${document.titel || document.originalName}“: ${s.filter(Boolean).length} Seite(n) im Hintergrund genau gelesen; Original unverändert.` });
     await writeIndex(handle, index);
     return true;

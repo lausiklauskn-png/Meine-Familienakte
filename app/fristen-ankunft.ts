@@ -6,7 +6,7 @@
 import type { CentralIntakeQueueItem } from "../lib/central-intake";
 import { ankunftsFristen, hinweisFrist, type AnkunftTeil, type Mitgebracht } from "../lib/fristen-ankunft";
 import { heuteOrt, type AutoFrist, type FristPruefung } from "../lib/fristen-sicher";
-import { createLocalFamilyRelation, createLocalScheduleBundle, fristBestaetigen } from "./local-vault";
+import { createLocalFamilyRelation, createLocalScheduleBundle, fristBestaetigen, readLocalVaultData } from "./local-vault";
 
 /** Ob ein Eingang noch bei Ankunft gelesen werden soll. Organizer-„fertig“ liest die Sammelablage selbst (gleich danach). */
 export function ankunftLesen(i: CentralIntakeQueueItem): boolean {
@@ -62,4 +62,24 @@ export async function ankunftVerbinden<T extends { dueAt: string; fristPruefung?
     if (f.fristPruefung?.stand === "bestaetigt") await fristBestaetigen(handle, vorhanden, f.dueAt, kalender).catch(() => undefined);
   }
   return rest;
+}
+
+/**
+ * 2.28.139: eine Unterlage, die schon in der Akte liegt und deren ganzer Text erst jetzt gelesen wurde („Text lesen“, lange Scans).
+ * Nur kommende Fristen, und nur Tage, die an dieser Unterlage noch nicht stehen; sie sind „erkannt – bitte bestätigen“. Gibt die Anzahl zurück.
+ */
+export async function unterlageAufFristenLesen(handle: FileSystemDirectoryHandle, docId: string, name: string, text: string): Promise<number> {
+  const heute = heuteOrt(), jetzt = new Date().toISOString();
+  const kommend = ankunftsFristen([{ name, text }], [], name, { heute, jetzt }).fristen.filter((f) => f.dueAt.slice(0, 10) >= heute);
+  if (!kommend.length) return 0;
+  const { records, relations } = await readLocalVaultData(handle);
+  const dran = new Set(relations.filter((r) => (r.toType === "document" && r.toId === docId) || (r.fromType === "document" && r.fromId === docId)).map((r) => r.toId === docId ? r.fromId : r.toId));
+  const tage = new Set(records.filter((r) => dran.has(r.id)).map((r) => String((r.data as { dueAt?: string }).dueAt || "").slice(0, 10)));
+  let n = 0;
+  for (const f of kommend) {
+    if (tage.has(f.dueAt.slice(0, 10))) continue; tage.add(f.dueAt.slice(0, 10));
+    const r = await createLocalScheduleBundle(handle, { recordType: "deadline", title: f.title, dueAt: f.dueAt, reminderAt: f.reminderAt, fristPruefung: { ...f.fristPruefung, teil: f.teil }, source: `Unterlage: ${name}`, notes: null, references: [] });
+    await createLocalFamilyRelation(handle, { fromType: "deadline", fromId: r.schedule.id, toType: "document", toId: docId, relationType: "basiert auf", source: "Frist beim Lesen der Unterlage", notes: null }).catch(() => undefined); n++;
+  }
+  return n;
 }

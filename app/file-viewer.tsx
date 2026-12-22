@@ -86,7 +86,8 @@ export function loadPdfJs(): Promise<PdfJs> {
 }
 
 /** Text aus der Textebene eines PDF (für den KI-Auftrag), höchstens `maxSeiten` Seiten. Gescannte Seiten ohne Textebene liefern nichts. */
-export async function pdfText(file: File, maxSeiten = 30): Promise<string> {
+export const PDFTEXT_SEITEN = 30;
+export async function pdfText(file: File, maxSeiten = PDFTEXT_SEITEN): Promise<string> {
   const lib = await loadPdfJs();
   type TextSeite = { getTextContent: () => Promise<{ items: Array<{ str?: string; hasEOL?: boolean }> }> };
   const doc = await (lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise as unknown as Promise<{ numPages: number; getPage: (n: number) => Promise<TextSeite> }>);

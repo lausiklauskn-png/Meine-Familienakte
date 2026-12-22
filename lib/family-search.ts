@@ -258,6 +258,9 @@ function aufbereitet(text: string) {
   return a;
 }
 
+/** Suchtext in Normalform; lange Texte sind gemerkt (nicht bei jeder Eingabe neu). */
+export const normalisierterSuchtext = (text: string) => aufbereitet(text).normalizedText;
+
 export function scoreFamilySearchText(text: string, interpretation: FamilySearchInterpretation, dates: Array<string | null | undefined> = []): number {
   if (interpretation.alternatives.length) return Math.max(0, ...interpretation.alternatives.map((part) => scoreFamilySearchText(text, part, dates)));
   if (!interpretation.groups.length && !interpretation.date) return 0;
