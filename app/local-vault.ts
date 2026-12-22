@@ -1,5 +1,5 @@
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
-import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
+import { FASSUNG_VERKNUEPFT, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { pdfStandMerken } from "./pdf-rein.ts";
@@ -3363,13 +3363,14 @@ export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle
  *  Rückgabe: null = kein vorhandenes Dokument (dann wird normal abgelegt). */
 export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu, personen?: { ids: string[]; quellen: string[]; namen?: Record<string, string> },
   // 2.28.132: Herkunft (Quelldatei + Seiten) und Text des Briefs – erkennen denselben Brief auch mit anderen Bytes; `vergeben` = in dieser Übergabe schon zugeordnet
-  wieder?: { bereinigtVon?: string; herkunft?: OrganizerHerkunft; text?: string; vergeben?: ReadonlySet<string> }): Promise<{ document: LocalDocument; aenderungen: string[]; wie: string } | null> {
+  wieder?: { bereinigtVon?: string; fassungVon?: string; /** nur finden, nichts ändern (Original einer Fassung) */ nurFinden?: boolean; herkunft?: OrganizerHerkunft; text?: string; vergeben?: ReadonlySet<string> }): Promise<{ document: LocalDocument; aenderungen: string[]; wie: string } | null> {
   return kurzErneut(async () => {
     if (organizerAktualisierenAlt()) return null;
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle); const checksum = await fileChecksum(file);
-    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, bereinigtVon: wieder?.bereinigtVon, herkunft: wieder?.herkunft, text: wieder?.text }, wieder?.vergeben);
+    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, bereinigtVon: wieder?.bereinigtVon, fassungVon: wieder?.fassungVon, herkunft: wieder?.herkunft, text: wieder?.text }, wieder?.vergeben);
     if (!treffer) return null;
+    if (wieder?.nurFinden) return { document: treffer.doc, aenderungen: [], wie: treffer.wie };
     const document = treffer.doc;
     const protokoll = index.auditLog.filter((e) => e.recordId === document.id);
     const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert") };
@@ -3579,7 +3580,7 @@ export async function linkLocalDocuments(handle: FileSystemDirectoryHandle, from
     const createdAt = new Date().toISOString();
     const relation: FamilyRelation = { id: crypto.randomUUID(), fromType: "document", fromId: fromDocumentId, toType: "document", toId: toDocumentId, relationType, createdAt, source: "Bestätigte Eingang 2.28.0", notes: null };
     index.relations.push(relation);
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: createdAt, action: "E-Mail und Anlage verknüpft", recordId: fromDocumentId, details: `${fromDocumentId} wurde als ${relationType} mit ${toDocumentId} verbunden. Beide Dokumentdatensätze bleiben eigenständig.` });
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: createdAt, action: relationType === FASSUNG_VERKNUEPFT ? "Original und Fassung verknüpft" : "E-Mail und Anlage verknüpft", recordId: fromDocumentId, details: `${fromDocumentId} wurde als ${relationType} mit ${toDocumentId} verbunden. Beide Dokumentdatensätze bleiben eigenständig.` });
     await writeIndex(handle, index);
     return relation;
   });

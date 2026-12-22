@@ -1,4 +1,4 @@
-import { SCHON_IN_AKTE } from "../lib/organizer-aktualisieren.ts";
+import { FASSUNG_VERKNUEPFT, istOriginalVon, SCHON_IN_AKTE } from "../lib/organizer-aktualisieren.ts";
 import { bedeutungAnbinden } from "./bedeutung-aufbau";
 import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
 import { betragText, hauptBetrag } from "../lib/betraege";
@@ -1458,10 +1458,10 @@ function HealthPortalContent() {
           const pers = (kiA.betrifft || []).map((n) => familyRecords.find((r) => r.recordType === "person" && String((r.data as { displayName?: string }).displayName || "").trim().toLocaleLowerCase("de") === n.trim().toLocaleLowerCase("de"))).filter((r): r is FamilyRecordUnion => !!r);
           const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: kiA.betraege },
             { ids: pers.map((r) => r.id), quellen: [kiA.quelle || "Datei-Organizer", "Datei-Organizer", QUELLE_GROSSE_KI], namen: Object.fromEntries(familyRecords.filter((r) => r.recordType === "person").map((r) => [r.id, String((r.data as { displayName?: string }).displayName || r.id)])) },
-            { bereinigtVon: kiA.bereinigtVon, herkunft: kiA.herkunft, text, vergeben: zugeordnet }); // 2.28.132: derselbe Brief auch mit anderen Bytes (neu getrennt)
+            { bereinigtVon: kiA.bereinigtVon, fassungVon: kiA.fassungVon, nurFinden: kiA.begleitOriginal, herkunft: kiA.herkunft, text, vergeben: zugeordnet }); // 2.28.132: derselbe Brief auch mit anderen Bytes (neu getrennt)
           if (akt) {
             zugeordnet.add(akt.document.id);
-            neu.push(akt.document); gespeichertAls.set(id, akt.document.id); aktualisiertIds.push(id);
+            neu.push(akt.document); gespeichertAls.set(id, akt.document.id); if (!kiA.begleitOriginal) aktualisiertIds.push(id);
             if (kiA.vorgangAnlegen && kiA.vorgang) { const fall = offenerVorgangNamens(familyRecords, kiA.vorgang); if (!fall || !familyRelations.some((r) => r.fromId === akt.document.id && r.toId === fall.id)) { const v = kiVorgaenge.get(kiA.vorgang) || { docs: [], quelle: kiA.quelle || QUELLE_GROSSE_KI }; v.docs.push(akt.document.id); kiVorgaenge.set(kiA.vorgang, v); } }
             if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: akt.document.id, error: null } : entry))) fehler.push(`„${dokumentTitel(akt.document)}“ ist aktualisiert, der Arbeitsstand des Eingangs nicht.`);
             abgelegt++; fortschritt(abgelegt); continue;
@@ -1503,6 +1503,12 @@ function HealthPortalContent() {
       } catch (reason) { fehler.push(`Vorgang „${titel}“ nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); }
     }
     if (abgelegt) await refreshLocal(vaultHandle);
+    // 2.28.139: bearbeitete Fassung aus dem Organizer mit ihrem Original verknüpfen – egal, welches zuerst kam oder schon in der Akte lag
+    for (const [id, docId] of gespeichertAls) {
+      const von = ki?.get(id)?.fassungVon; if (!von) continue;
+      const orig = [...neu, ...localDocuments].find((d) => d.id !== docId && !d.aussortiert && istOriginalVon(d, von));
+      if (orig) await linkLocalDocuments(vaultHandle, orig.id, docId, FASSUNG_VERKNUEPFT).catch((reason) => { fehler.push(`Verknüpfung mit dem Original nicht angelegt: ${reason instanceof Error ? reason.message : "unbekannter Fehler"}`); });
+    }
     if (genauNeu.length && !demoActive()) { genauVormerken(genauNeu); void genauStartenRef.current?.(); }
     void restVormerken(einzeln);
     setNotice({ kind: fehler.length ? (abgelegt ? "info" : "error") : "success", issue: "eingang-pruefung", text: `${abgelegt ? `Gespeichert ✓ ${abgelegt} ${abgelegt === 1 ? "Dokument liegt" : "Dokumente liegen"} im Tresor.${fristen ? ` ${fristen} ${fristen === 1 ? "Frist wurde" : "Fristen wurden"} mit dem Dokument verknüpft angelegt${zuBestaetigen ? ` – ${zuBestaetigen} davon „erkannt – bitte bestätigen“ unter „Fristen“` : ""}.` : ""}` : "Nichts abgelegt."}${fehler.length ? ` ${fehler.length} nicht abgelegt – bitte einzeln prüfen.` : ""} Originaldateien wurden nicht verschoben oder gelöscht.` });
