@@ -289,6 +289,14 @@ await fall("Trennstellen prüfen", async () => {
   await fall0("Keine Straße: Endungen gewöhnlicher Wörter bleiben lesbar („Anstieg 5“, „Eingabefeld 3“, „Bauhof 2“)", () => {
     for (const s of ["Der Anstieg 5 ist steil.", "Der Supermarkt 3 hat offen.", "Preisanstieg 5 Prozent.", "Friedhof 3 bleibt zu.", "Der Bauhof ist zu.", "Bauhof 2 öffnet um 8 Uhr.", "Aktienmarkt 2026 im Überblick", "Überblick 2: Kosten", "Eingabefeld 3 ausfüllen", "Erstes Feld 3 ausfüllen", "Blickwinkel 45 Grad", "Lernpfad 3: Bruchrechnen", "Anhang 3 liegt bei.", "Treffen am Bahnhof 5 Minuten vorher.", "Damm 3 von 4 ist fertig.", "Tabelle Straße 3 und Weg 4.", "Alte Straße 12 m breit.", "VIP-Platz 3 ist frei.", "Neuer Markt 2026", "Am Hof 5 Autos", "Handlungsfeld 2: Bildung", "Heidelberg 3 Tage"]) assert.equal(zu(s).split("\n").pop(), s);
   });
+  await fall0("Trennzeilen („Rechnung -------- Ende“, bis 200 Striche, auch „und-hof-und-…“) halten keinen Weg auf und bleiben lesbar", async () => {
+    const auftrag = await import("../lib/ki-auftrag.ts"), lahm = [];
+    for (const n of [40, 50, 80, 200]) for (const [was, x] of [["Zeile", `Rechnung ${"-".repeat(n)} Ende`], ["eigene Zeile", `Rechnung\n${"-".repeat(n)}\nEnde`], ["klein", `Kiel und-${"hof-und-".repeat(n / 2)}Ende`], ["Unterstrich", `Rechnung ${"_".repeat(n)} 5`], ["Punkte", `Rechnung ${".".repeat(n)} 5`], ["Strich, Leer", `24103 Kiel ${"- ".repeat(n)}5`]]) {
+      const t0 = Date.now(); let aus = maske.maskieren(p, x, { personen: ["Mara Testfeld"], stellen: [] }).text; auftrag.anonymisieren(p, x, ["Mara Testfeld"]); leckVorDemSenden(x, akte);
+      if (Date.now() - t0 > 1000) lahm.push(`${was} ${n}: ${Date.now() - t0} ms`); if (was === "Zeile" && !aus.includes(x)) lahm.push(`${was} ${n} nicht lesbar: ${aus.slice(-80)}`);
+    }
+    assert.deepEqual(lahm, []);
+  });
   await fall0("Keine Straße: gewöhnliche Sätze bleiben lesbar", () => {
     for (const s of ["Die Straße 5 Meter weiter", "Der Weg 2 führt ans Ziel", "Platz 3 im Rennen", "Karl-Marx-Straße ist gesperrt", "auf Platz 1 der Liste", "Zahlungs-Weg 3: Lastschrift", "Arbeits-Platz 3 frei", "Dienst-Weg 4 km", "Schul-Weg 2026", "Parkplatz 20,00 EUR"]) assert.equal(zu(s).split("\n").pop(), s);
   });

@@ -3,7 +3,7 @@
 import { workspaceStorage } from "../lib/demo-workspace.ts";
 import { abgleichPlan, ERINNERUNG_VORGABE, erinnerungenOrdnen, icsDatei, kalenderEintrag, kalenderFelder, kalenderUid, soll, type ErinnerungsWahl, type KalenderAnbieter, type KalenderEintrag } from "../lib/kalender";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
-import { lokaleFelder, lokalStand } from "../lib/kalender-einlesen";
+import { lokaleFelder, lokalStand, zeitStand } from "../lib/kalender-einlesen";
 import { ANBIETER, KalenderFehler } from "./kalender-anbieter";
 import { dateiAusgeben } from "./dateiausgabe";
 import { updateLocalScheduleKalender } from "./local-vault";
@@ -63,7 +63,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
         aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: null }); ergebnis.entfernt++; continue;
       }
       const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined);
-      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)) } : {}) });
+      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;
     } catch (grund) {
       ergebnis.fehler.push(`${schritt.recordId}: ${grund instanceof Error ? grund.message : String(grund)}`);

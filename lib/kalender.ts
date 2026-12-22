@@ -106,7 +106,9 @@ export type KalenderZuordnung = {
 
 /** Stufe D: der Eintrag stammt aus dem Kalender (eingelesen). stand = Fingerabdruck beim Anbieter, standLokal = Fingerabdruck der
  *  Felder in der Akte beim letzten Einlesen; weichen sie ab, hat die jeweilige Seite geändert. */
-export type KalenderQuelle = { anbieter: KalenderAnbieter; kalenderId: string; eintragId: string; stand: string; standLokal: string; am: string; kalenderName?: string | null };
+export type KalenderQuelle = { anbieter: KalenderAnbieter; kalenderId: string; eintragId: string; stand: string; standLokal: string; am: string; kalenderName?: string | null;
+  /** 2.28.137: Titel und Zeit, wie die Akte sie zuletzt hinausgeschrieben hat (`zeitStand`) – kommt genau das zurück, ist es keine fremde Änderung. */
+  geschrieben?: string };
 
 export type KalenderFelder = {
   dueTime?: string;
