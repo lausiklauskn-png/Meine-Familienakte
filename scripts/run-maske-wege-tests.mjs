@@ -415,6 +415,10 @@ await fall("Trennstellen prüfen", async () => {
   await fall("Namensfeld ohne Akte: dahinter geht der Satz weiter („… Rechnung vom“, „. Betrag“) – Name verdeckt, der Rest lesbar", () => {
     for (const f of [...FELDER, ...STELLEN]) for (const [rest, bleibt] of [[". Betrag 40,00 EUR", "Betrag 40,00 EUR"], [" Rechnung vom 12.03.2027", "Rechnung vom 12.03.2027"], [" zahlt morgen.", "zahlt morgen."]]) { const v = zu(`Bitte prüfen. ${f}: Jorin Mooskamp${rest}`); assert.ok(!/Jorin|Mooskamp/.test(v) && (v.includes(bleibt) || f === "Nachname, Vorname"), v); } // „Vorname:“ nach dem Komma nimmt schon immer den ganzen Rest der Zeile
   });
+  await fall("Eingerücktes Formular: viele Leerzeichen vor dem Doppelpunkt („Name          : …“, „Geburtsort    : …“) – verdeckt, Betrag lesbar", () => {
+    for (const n of [1, 4, 10, 40, 150]) { const l = " ".repeat(n), v = zu(["Name", "Straße", "Ort", "Geburtsdatum", "Geburtsort", "Telefon", "Betrag"].map((f, i) => `${f}${l}: ${["Jorin Mooskamp", "Fliederweg 3", "25813 Husum", "12.03.1980", "Husum", "04321 987654", "40,00 EUR"][i]}`).join("\n"));
+      assert.ok(!/Jorin|Mooskamp|Flieder|Husum|1980|987654/.test(v) && v.includes(": 40,00 EUR"), v); const m = zu(`Bitte prüfen. Halter${l}: Jorin Mooskamp`); assert.ok(!/Jorin|Mooskamp/.test(m), m); }
+  });
   await fall("Anrede mit Adelswort: „Herr von Heydekamp“, „Frau de Vries“, „Sehr geehrter Herr von der Heydekamp“ – auch der Nachname allein danach", () => {
     for (const s of ["Herr von Heydekamp zahlt.", "Herr de Vries kommt", "Herr van Dorn", "Sehr geehrter Herr von der Heydekamp,", "Sehr geehrte Frau zu Anhalt,", "Frau von Heydekamp und Herr de Vries kommen.", "Familie von Heydekamp", "Herrn Dr. von Heydekamp", "Eheleute van Dorn", "Herrn\nvon Heydekamp", "Hallo Herr von Heydekamp!\nHeydekamp zahlt.", "Herr Baron von Heydekamp"]) { const v = zu(s); assert.ok(!/Heydekamp|Vries|Dorn|Anhalt/.test(v), v); }
   });
@@ -440,6 +444,7 @@ await fall("Trennstellen prüfen", async () => {
     for (const [was, x] of [["Kunde + Leerzeichen", `Kunde${" ".repeat(100000)}`], ["Kunde + Zeilen", `Kunde${"\n".repeat(60000)}`], ["Kundennummer + Leerzeichen", `Kundennummer${" ".repeat(60000)}`], ["geb. + Tab", `geb.${"\t".repeat(60000)}`], ["Großwörter", woerter.join(" ")], ["fünf Hauptwörter", Array.from({ length: 20000 }, (_, i) => ["Haus", "Dach", "Wand", "Tisch", "Lampe"][i % 5]).join(" ")], ["20 000 erfundene Wörter", erfunden.join(" ")], ["Straßen ohne Nummer", woerter.map((w) => `${w}-Hof`).join(" ")], ["Name: …", "Name: ".repeat(15000)]]) {
       const t0 = Date.now(), v = zu(`${x}\nHerrn Jorin Mooskamp, Fliederweg 3`, claudeTor(p, akte)); leckVorDemSenden(x, akte); if (Date.now() - t0 > 3000) lahm.push(`${was}: ${Date.now() - t0} ms`); assert.ok(!/Mooskamp|Fliederweg/.test(v), v.slice(-120));
     }
+    { const t0 = Date.now(), w = maske.feldWerte(`Name${" ".repeat(50000)}: Jorin Mooskamp`); assert.ok(Date.now() - t0 < 300 && w.some((x) => /Mooskamp/.test(x.wert)), `feldWerte direkt: ${Date.now() - t0} ms, ${JSON.stringify(w)}`); }
     assert.deepEqual(lahm, []); const tab = `Betrag${" ".repeat(120)}12 EUR`; assert.equal(ebnen(tab), tab); assert.equal(ebnen(ebnen(`a${" ".repeat(5000)}b`)), ebnen(`a${" ".repeat(5000)}b`));
     // Gegenprobe: dasselbe Muster mit zwei Lücken hintereinander rechnet quadratisch, die neue Form findet dasselbe
     const alt = /Kunde\s*:?\s+(\p{Lu}\p{Ll}+)/u, neu = /Kunde(?:\s*:)?\s+(\p{Lu}\p{Ll}+)/u, luecke = `Kunde${" ".repeat(12000)}`, dauer = (re) => { const t0 = performance.now(); re.test(luecke); return performance.now() - t0; };
