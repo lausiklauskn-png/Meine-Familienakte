@@ -16,7 +16,7 @@ async function start(i){
  });
  await c.route('**/__transport_probe/*',async route=>{
   const name=new URL(route.request().url()).pathname.split('/').pop();
-  if(!['pro-geraetetransport','pro-uebergabe','stapel-ablage','dateiausgabe'].includes(name))return route.abort();
+  if(!['pro-geraetetransport','pro-uebergabe','stapel-ablage','dateiausgabe','pdf-rein'].includes(name))return route.abort();
   const result=ts.transpileModule(readFileSync(path.join(ROOT,'app',name+'.ts'),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});
   await route.fulfill({contentType:'text/javascript',body:result.outputText});
  });

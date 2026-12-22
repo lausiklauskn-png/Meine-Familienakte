@@ -27,14 +27,19 @@ check("ModellAblage: Lesen /_modellablage/ im WebViewClient UND im ServiceWorker
 check("Manifest: Kamera nur optional (Dokument fotografieren)", manifest.includes("android.permission.CAMERA") && manifest.includes('android:required="false"'));
 // 2.28.133 Unten frei: eine sichtbare Navigationsleiste, die über der Seite liegt, kommt als --unten-frei an die Seite (auch nach jedem Seitenladen)
 const untenFrei = (q) => /isVisible\(WindowInsetsCompat\.Type\.navigationBars\(\)\)/.test(q) && q.includes("getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())")
-  && q.includes("'--unten-frei'") && /onPageFinished[^\n]*untenFreiSenden\(\)/.test(q) && /untenFreiMessen\(insets, rand\.bottom\)/.test(q);
+  && q.includes("'--unten-frei'") && /onPageFinished[^\n]*untenFreiSenden\(\)/.test(q) && /untenFreiMessen\(insets, rand\.bottom \+ rahmen\.getPaddingBottom\(\)\)/.test(q);
 // 2.28.136 Datenverlust: jede Änderung, für die das Fenster nicht angemeldet ist, baut die Activity neu auf und lädt die Seite neu – offene Eingaben weg
 const WECHSEL = ["orientation", "screenSize", "smallestScreenSize", "screenLayout", "density", "keyboard", "keyboardHidden", "navigation", "touchscreen", "uiMode", "locale", "layoutDirection", "fontScale", "fontWeightAdjustment", "colorMode"];
 const wechselFehlt = (m) => { const da = (/android:configChanges="([^"]+)"/.exec(m)?.[1] || "").split("|"); return WECHSEL.filter((w) => !da.includes(w)); };
 check("Manifest: kein Neuaufbau bei Drehen, Falten, DeX, Tastatur, Schriftgröße, Farbmodus, Sprache; Textzoom bleibt fest 100 %", !wechselFehlt(manifest).length && main.includes("setTextZoom(100)"), wechselFehlt(manifest).join(", "));
 check("Manifest: Gegenprobe – Stand 2.28.135 (ohne fontScale …) erkannt", wechselFehlt(manifest.replace("|fontScale|fontWeightAdjustment|layoutDirection|colorMode|touchscreen", "")).length === 5);
 check("MainActivity: sichtbare Navigationsleiste → CSS --unten-frei (WindowInsets, nach jedem Seitenladen)", untenFrei(main));
-check("MainActivity: Gegenprobe – ohne Weitergabe an die Seite erkannt", !untenFrei(main.replace("untenFreiMessen(insets, rand.bottom);", "")));
+check("MainActivity: Gegenprobe – ohne Weitergabe an die Seite erkannt", !untenFrei(main.replace("untenFreiMessen(insets, rand.bottom + rahmen.getPaddingBottom());", "")));
+// 2.28.137 Handy-Ränder: ohne viewport-fit=cover polstert Capacitor das Fenster selbst (Leisten, Aussparung, Tastatur) – die Seite darf cover darum nicht setzen
+const sysBars = read("node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/plugin/SystemBars.java");
+const raender = (seite, q) => !/viewport-fit\s*=\s*cover/.test(seite) && /seite\.left - rahmen\.getPaddingLeft\(\)/.test(q) && /seite\.right - rahmen\.getPaddingRight\(\)/.test(q);
+check("Handy-Ränder: Seite ohne viewport-fit=cover, Capacitor polstert vier Seiten samt Aussparung und Tastatur, eingeblendete Leiste rechts/links bleibt frei", raender(read("index.html"), main) && /displayCutout\(\)/.test(sysBars) && /keyboardVisible \? imeInsets\.bottom : systemBarsInsets\.bottom/.test(sysBars));
+check("Handy-Ränder: Gegenprobe – cover oder fehlende Seitenränder erkannt", !raender(read("index.html").replace("initial-scale=1", "initial-scale=1, viewport-fit=cover"), main) && !raender(read("index.html"), main.replace("seite.right - rahmen.getPaddingRight()", "0")));
 check("MainActivity registriert ProNetwork, ProSpeech, FamilienakteShare", ["FamilienakteNetworkPlugin", "FamilienakteSpeechPlugin", "FamilienakteSharePlugin"].every((p) => main.includes(`registerPlugin(${p}.class)`)));
 check("Internetschalter: Standard aus in AppNetwork", read("android/app/src/main/java/de/familyprojekt/familienakte/AppNetwork.java").includes('getBoolean("offline", true)'));
 check("Plugin-Namen passen zum Klebstoff (ProNetwork, ProSpeech, FamilienakteShare)", read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteNetworkPlugin.java").includes('name = "ProNetwork"') && read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteSpeechPlugin.java").includes('name = "ProSpeech"') && read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteSharePlugin.java").includes('name = "FamilienakteShare"'));

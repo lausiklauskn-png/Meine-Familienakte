@@ -134,8 +134,13 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         if (huelle == null) return;
         ViewCompat.setOnApplyWindowInsetsListener(huelle, (v, insets) -> {
             Insets rand = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(rand.left, rand.top, rand.right, rand.bottom);
-            untenFreiMessen(insets, rand.bottom);
+            // Capacitor (SystemBars, 8.5.3) hält am Fensterrahmen schon Rand für dauerhaft sichtbare Leisten, Kamera-Aussparung und Tastatur – auf allen vier
+            // Seiten; dann ist `rand` hier 0. 2.28.137: was der Rahmen schon freihält, zählt nicht noch einmal (geteilter Bildschirm: 48 px doppelt), und eine
+            // beim Wischen eingeblendete Leiste an der Seite (Handy quer, drei Tasten) deckt den rechten Rand mit „Schließen“ nicht mehr zu.
+            View rahmen = getWindow().getDecorView();
+            Insets seite = insets.isVisible(WindowInsetsCompat.Type.navigationBars()) ? insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()) : Insets.NONE;
+            v.setPadding(Math.max(rand.left, seite.left - rahmen.getPaddingLeft()), rand.top, Math.max(rand.right, seite.right - rahmen.getPaddingRight()), rand.bottom);
+            untenFreiMessen(insets, rand.bottom + rahmen.getPaddingBottom());
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(huelle);
