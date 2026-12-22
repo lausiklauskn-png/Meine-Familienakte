@@ -13,6 +13,7 @@
   var W = window, eingebettet = W.parent !== W;
   var DB_ALT = "WorkflohPDF1", DB_NEU = "FamilienakteWFPDF1";
   var arbeitsraum = eingebettet && new URLSearchParams(location.search).get("akte") === "1";
+  var STRICHE = arbeitsraum ? "FamilienakteStricheRaum1" : "FamilienakteStriche1", stricheBereit = false;
   var raumQuelle = null, raumDokument = null, raumSpeicher = new Map(), raumSicher = true;
   // A document opened from the Familienakte lives only in this iframe's memory.
   // 2.28.135: what the user has entered and not yet returned is additionally kept as a draft on this device (Abschnitt „Entwurf“ unten).
@@ -79,14 +80,17 @@
   // 1b. Datenbank
   try {
     var IF = W.IDBFactory && W.IDBFactory.prototype;
-    var dbUm = function (n) { return n === DB_ALT ? DB_NEU : n; };
+    //     Auch der Notstand der Markierungen (native-dokument.js ab 1.0.32) bekommt einen eigenen Namen: am selben Ursprung teilten sich sonst Workflow PDF Pro und
+    //     die Akte eine Datenbank. Arbeitsraum und Bibliothek getrennt; der Name der Akte steht auch in app/wfpdf-entwurf.ts.
+    var DB_UM = {}; DB_UM[DB_ALT] = DB_NEU; DB_UM.WPPStricheNotstand1 = STRICHE;
+    var dbUm = function (n) { return Object.prototype.hasOwnProperty.call(DB_UM, n) ? DB_UM[n] : n; };
     var open = IF.open; IF.open = function (n, v) { return arguments.length > 1 ? open.call(this, dbUm(n), v) : open.call(this, dbUm(n)); };
     var del = IF.deleteDatabase; IF.deleteDatabase = function (n) { return del.call(this, dbUm(n)); };
     if (IF.databases) {
       var dbs = IF.databases;
       IF.databases = function () {
         return dbs.call(this).then(function (l) {
-          return l.filter(function (d) { return d.name !== DB_ALT; }).map(function (d) { return d.name === DB_NEU ? { name: DB_ALT, version: d.version } : d; });
+          return l.filter(function (d) { return !Object.prototype.hasOwnProperty.call(DB_UM, d.name); }).map(function (d) { return d.name === DB_NEU ? { name: DB_ALT, version: d.version } : d; });
         });
       };
     }
@@ -117,18 +121,24 @@
   //     nach dessen Skripten; „load“ und damit die Bereit-Meldung an die Akte warten auf sie. Der Klon selbst bleibt byte-1:1.
   //     schreiben.js (2.28.136): Tipp-Brücke – entstehen die Seiten neu (Drehen, Zoom, geteilter Bildschirm), bleibt das Feld, in dem getippt wird,
   //     samt Schreibstelle; dazu Schreiben je Angabe (WPPDocAendern) und je Datei nacheinander (WPPDateiFolge).
-  var BAUSTEINE = (W.__pdfReinAlt ? [] : ["pro-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
+  //     native-pdf-rein.js (1.0.32): was vor dem Aufräumen in der Bibliothek abgelegt wurde, geht schon sauber hinaus; geschrieben wird dabei nie. Nicht im
+  //     Arbeitsraum: dort liegt die Unterlage der Akte, die ohne Änderung byte-gleich bleibt.
+  var BAUSTEINE = (W.__pdfReinAlt ? [] : arbeitsraum || W.__altbestandAlt ? ["pro-pdf-rein.js"] : ["pro-pdf-rein.js", "native-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
   //     PDFs ohne Reste (Datenschutz): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
   var letzterRest = ""; // Grund, warum in der zuletzt geschriebenen PDF noch Gelöschtes stecken kann – reist mit in die Akte (4a)
   function ohneReste() {
     var R = W.WFPPdfRein; if (!R || W.__pdfReinAlt) return; // __pdfReinAlt: Gegenprobe
-    R.melden = function (grund) { console.error("PDF aufräumen", grund); letzterRest = grund; try { W.parent.dispatchEvent(new W.parent.CustomEvent("familienakte:pdf-nicht-rein", { detail: grund })); } catch { /* ohne Hülle */ } };
-    R.speichernUmhuellen(W.PDFLib);
+    var melden = function (grund) { console.error("PDF aufräumen", grund); letzterRest = grund; try { W.parent.dispatchEvent(new W.parent.CustomEvent("familienakte:pdf-nicht-rein", { detail: grund })); } catch { /* ohne Hülle */ } };
+    R.melden = melden; R.speichernUmhuellen(W.PDFLib);
+    if (BAUSTEINE.indexOf("native-pdf-rein.js") < 0) return;
+    // native-pdf-rein.js bindet sich beim Laden der Seite an; hier kommt es erst danach – seine Anbindung läuft darum sofort. Der eigene Hinweis bleibt aus, die Akte meldet.
+    W.WPPPdfRein = { zurueckschreiben: false, hinweis: false, melden: melden };
+    var an = document.addEventListener; document.addEventListener = function (art, tun) { if (art === "DOMContentLoaded") { document.addEventListener = an; tun(); return; } return an.apply(document, arguments); };
   }
   document.addEventListener("DOMContentLoaded", function () {
     var thema = document.querySelector('link[href*="fa-wfpdf-thema.css"]'); // die Farben der Akte bleiben das letzte Stylesheet
     BAUSTEIN_FORMEN.forEach(function (n) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../wfpdf-pro/" + n; document.head.insertBefore(l, thema); });
-    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; if (n === "pro-pdf-rein.js") s.onload = ohneReste; document.head.appendChild(s); });
+    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; if (n === "pro-pdf-rein.js") s.onload = ohneReste; else if (n === "native-pdf-rein.js") s.onload = s.onerror = function () { delete document.addEventListener; }; document.head.appendChild(s); });
   });
   //     Die Dokumentansicht (2.28.136, von Klaus in Workflow PDF Pro bestätigt): schmaler Kopf, schwebende Werkzeugleiste, Markieren, Radieren, Notizen,
   //     Filter, Seiten ordnen, Zusammenführen. Was die Akte anders macht, steht hier und in fa-wfpdf-thema.css („Dokumentansicht“):
@@ -210,7 +220,18 @@
         W.localStorage.setItem(ENOT, JSON.stringify({ id: eId(), nr: dateiNr, zeit: Date.now(), name: n.name, checksum: raumQuelle.checksum, dok: n.id, stand: n.updatedAt || "", fields: n.fields })); } catch { /* zu groß: der Entwurf in IndexedDB bleibt */ }
     };
     // Zurückgespeichert oder verworfen: nichts mehr schreiben, laufendes Schreiben abwarten, dann löschen.
-    entwurf.weg = async function () { zu = true; if (lauf) await lauf; eNotWeg(); await eMit("readwrite", function (t) { t.objectStore("kopf").delete(eId()); t.objectStore("dateien").delete(eId()); }); };
+    // Markierungen, die beim Ende der App noch nicht in der PDF standen (native-dokument.js, Notstand): sie gehören zur Unterlage, nicht zur Arbeitskennung des
+    // Fensters. Beim Öffnen auf die neue Arbeitskennung umhängen, dann trägt der Baustein sie nach (er prüft Zahl, Größe und Inhalt der Seiten). `ablage` = Unterlage. Verworfen wird mit dem Entwurf (app/wfpdf-entwurf.ts).
+    W.WFPNativeVault = { gate: { get blocked() { return !stricheBereit; }, fault: null }, aktiv: function () { return raumQuelle ? { id: eId() } : null; } };
+    var sMit = function (tun) { return new Promise(function (ok, nein) {
+      var r = W.indexedDB.open(STRICHE, 1); r.onupgradeneeded = function () { r.result.createObjectStore("schritte", { keyPath: "nr", autoIncrement: true }); }; r.onerror = function () { nein(r.error); };
+      r.onsuccess = function () { var db = r.result, t = db.transaction("schritte", "readwrite"); t.objectStore("schritte").openCursor().onsuccess = function (e) { var c = e.target.result; if (!c) return; if (c.value.ablage === eId()) tun(c); c.continue(); };
+        t.oncomplete = function () { db.close(); ok(); }; t.onerror = t.onabort = function () { db.close(); nein(t.error); }; }; }); };
+    entwurf.striche = async function () {
+      try { await sMit(function (c) { if (c.value.k !== raumDokument) c.update(Object.assign(c.value, { k: raumDokument })); }); } catch (e) { console.warn("Notstand der Markierungen", e); }
+      stricheBereit = true;
+    };
+    entwurf.weg = async function () { zu = true; if (lauf) await lauf; eNotWeg(); await sMit(function (c) { c.delete(); }).catch(function () {}); await eMit("readwrite", function (t) { t.objectStore("kopf").delete(eId()); t.objectStore("dateien").delete(eId()); }); };
     entwurf.lesen = async function () {
       var kopf = await eMit("readonly", function (t) { return t.objectStore("kopf").get(eId()); }), dateien = kopf ? await eMit("readonly", function (t) { return t.objectStore("dateien").get(eId()); }) : null, not = null;
       try { not = JSON.parse(W.localStorage.getItem(ENOT) || "null"); if (!not || not.id !== eId() || !Array.isArray(not.fields)) not = null; } catch { not = null; }
@@ -275,9 +296,10 @@
       var teilen = N.share ? N.share.bind(N) : null;
       N.share = function (daten) {
         var fs = daten && daten.files ? Array.from(daten.files) : [];
-        if (fs.length) return abgeben(fs, "teilen");
+        if (fs.length) return abgeben(fs, "teilen"); // in die Akte, nicht nach draußen: die Rückfrage zu Resten stellt die Akte beim Weitergeben
         return teilen ? teilen(daten) : Promise.reject(new Error("Teilen nicht möglich."));
       };
+      N.share.__wppRest = true;
       var kann = N.canShare ? N.canShare.bind(N) : null;
       N.canShare = function (daten) { if (daten && daten.files && daten.files.length) return Array.from(daten.files).every(function(f) { return istDatei(f) && f.size <= 20 * 1024 * 1024; }); return kann ? kann(daten) : false; };
     } catch { /* ohne Browserfähigkeit bleibt das Werkzeug verfügbar */ }
@@ -293,15 +315,15 @@
         raumQuelle = bindung; letzterRest = "";
       }
       if (!W.__wfpdf || !W.WFP || !W.WFP.DB) throw new Error("Workflow PDF ist noch nicht bereit.");
-      var db = W.WFP.DB, alt = arbeitsraum && mitEntwurf ? await entwurf.lesen() : null;
-      if (alt && entwurf.herstellen(alt)) { entwurf.notEinspielen(alt); await W.__wfpdf.oeffneDok(raumDokument); return; }
+      var db = W.WFP.DB, alt = arbeitsraum && mitEntwurf ? await entwurf.lesen() : null, wieAbgelegt = db.getFile.__kern || db.getFile; // ohne Aufräumen beim Lesen
+      if (alt && entwurf.herstellen(alt)) { entwurf.notEinspielen(alt); await W.__wfpdf.oeffneDok(raumDokument); await entwurf.striche(); return; }
       for (var f of fs) {
         if (!istDatei(f) || f.size > 20 * 1024 * 1024) throw new Error("Dateigrenze überschritten.");
         var sha = await hash(await f.arrayBuffer()), name = f.name.replace(/\.[^.]+$/, "");
         var originalId = function (d) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name) ? d.id + "~original" : d.id; };
         var passt = async function (d) {
           if (!d || d.name !== name) return false;
-          var bytes = await db.getFile(originalId(d));
+          var bytes = await wieAbgelegt.call(db, originalId(d));
           return bytes && await hash(bytes) === sha && !!await db.get("docs", d.id) && !!await db.getFile(d.id);
         };
         var gefunden = null;
@@ -311,7 +333,7 @@
           if (!neu || neu.length !== 1 || !await passt(neu[0])) throw new Error("Workflow PDF hat die Arbeitsdatei nicht bestätigt.");
           gefunden = neu[0];
         }
-        if (arbeitsraum) { raumDokument = gefunden.id; entwurf.grundSetzen(); if (alt) entwurf.notEinspielen(alt); await W.__wfpdf.oeffneDok(raumDokument); if (alt) void entwurf.angestossen(); }
+        if (arbeitsraum) { raumDokument = gefunden.id; entwurf.grundSetzen(); if (alt) entwurf.notEinspielen(alt); await W.__wfpdf.oeffneDok(raumDokument); if (alt) void entwurf.angestossen(); await entwurf.striche(); }
       }
     };
     if (arbeitsraum) W.FA_BRUECKE.zurueck = function () {
