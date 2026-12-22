@@ -35,6 +35,8 @@ export async function entwurfLoeschen(q: Pick<PdfQuelle, "vaultId" | "dokumentId
   if (notLesen()?.id === id) localStorage.removeItem(ENTWURF_NOT);
   await mit("readwrite", (t) => { t.objectStore("kopf").delete(id); t.objectStore("dateien").delete(id); });
 }
+/** Unterlage endgültig gelöscht → ihr Entwurf auch (nach „Aussortieren“ noch nicht, das lässt sich zurückholen). */
+export async function entwuerfeMitloeschen(vaultId: string, dokumentIds: string[]) { for (const dokumentId of dokumentIds) await entwurfLoeschen({ vaultId, dokumentId }); }
 /** Beim Start: Entwürfe älter als 30 Tage weg. Ergebnis: Zahl der gelöschten. */
 export async function entwuerfeAufraeumen(jetzt = Date.now()): Promise<number> {
   let n = 0; const not = notLesen(); if (not && abgelaufen(not.zeit, jetzt)) { localStorage.removeItem(ENTWURF_NOT); n++; }

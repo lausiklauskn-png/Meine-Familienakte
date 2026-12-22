@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, footer, step, check, summary, collectErrors, ROOT } from './_harness.mjs';
 import { windowStub } from './_stubs.mjs';
 import { karteZuId } from './_bibliothek.mjs';
+import { vaultFixture } from './_vault-fixture.mjs';
 const GEGEN = process.env.GEGEN === '1', FOTO = process.env.FOTO === '1' && path.join(ROOT, 'docs/vorschau/2.28.135');
 if (FOTO) mkdirSync(FOTO, { recursive: true });
 const FORM = path.join(ROOT, 'tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf'), NAME = 'Garantiebeleg_Waschautomat_Lavorix.pdf';
@@ -108,6 +109,12 @@ try {
     const altern = (tage) => page.evaluate(async (t) => { const db = await new Promise((ok) => { const r = indexedDB.open('FamilienakteWfpdfEntwurf1', 1); r.onsuccess = () => ok(r.result); }); await new Promise((ok) => { const x = db.transaction('kopf', 'readwrite'), s = x.objectStore('kopf'), q = s.getAll(); q.onsuccess = () => q.result.forEach((k) => s.put({ ...k, zeit: Date.now() - t * 864e5 })); x.oncomplete = ok; }); db.close(); const n = JSON.parse(localStorage.getItem('fa_wfpdf_entwurf_notstand') || 'null'); if (n) localStorage.setItem('fa_wfpdf_entwurf_notstand', JSON.stringify({ ...n, zeit: Date.now() - t * 864e5 })); }, tage);
     await start(); await altern(29); await start(); await page.waitForTimeout(500); S.soll(await speicher() > 0, 'nach 29 Tagen schon weg');
     await altern(31); await start(); await page.waitForTimeout(800); return await speicher() === 0;
+  });
+  await step('Unterlage aussortiert: Entwurf bleibt (zurückholbar); endgültig gelöscht: Entwurf geht mit', async () => {
+    const { raum } = await oeffnen(null); await eintragen(raum, 'WERT_SECHS'); await start(); await vaultFixture(page);
+    await page.evaluate(async (id) => { const f = window.__vaultFixture; await f.dokumenteAussortieren(await f.browserVault(), [id]); }, original.id); S.soll(await speicher() > 0, 'nach Aussortieren schon weg');
+    const r = await page.evaluate(async (id) => { const f = window.__vaultFixture; return f.dokumenteEndgueltigLoeschen(await f.browserVault(), [id]); }, original.id);
+    S.soll(r.geloescht === 1 && !r.fehler.length, JSON.stringify(r)); return await speicher() === 0;
   });
   check(errors.length === 0, 'keine Seitenfehler', errors.join(' | '));
 } finally { await browser.close(); await app.stop(); }
