@@ -2,7 +2,7 @@ import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } 
 import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
-import { eigeneOhneReste } from "./pdf-rein.ts";
+import { pdfStandMerken } from "./pdf-rein.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
 import { cockpitRecordLabel } from "../lib/family-cockpit.ts";
@@ -1049,7 +1049,7 @@ export async function originalWiederherstellen(handle: FileSystemDirectoryHandle
     Object.assign(d, { storedPath: o.pfad, relativePath: o.pfad, originalName: o.name, mimeType: o.mimeType, sizeBytes: o.sizeBytes, checksum: o.checksum, updatedAt: zeit });
     if (d.oneDrivePath === bearbeitet) d.oneDrivePath = o.pfad;
     d.storageLocations = [...(d.storageLocations || []).filter((l) => l.path !== bearbeitet), { id: ort?.id || `LOC-${crypto.randomUUID()}`, storageType: ort?.storageType || d.storageType || "local", path: o.pfad, source: ort?.source || d.source || "Aktenordner", checksum: o.checksum, fileSize: o.sizeBytes, verifiedAt: zeit }];
-    delete d.original; d.pdfRueckgabe = { sitzung: crypto.randomUUID(), quelle: summe || "", ergebnis: o.checksum }; // andere Geräte holen daran die richtige Datei
+    delete d.original; d.pdfRueckgabe = { sitzung: crypto.randomUUID(), quelle: summe || "", ergebnis: o.checksum, original: true }; // andere Geräte holen daran die richtige Datei
     if (d.ausfuellen && "felder" in d.ausfuellen) d.ausfuellen = { ...d.ausfuellen, felder: [] };
     if (!istProOriginal(bearbeitet) && bearbeitet !== o.pfad && summe) index.pdfAltdateien = [...pdfAltdateien(index), { dokumentId: d.id, pfad: bearbeitet, checksum: summe }];
     index.auditLog.unshift({ id: crypto.randomUUID(), at: zeit, action: "Original wiederhergestellt", recordId: d.id, details: "Das unveränderte Original ist wieder die gezeigte Fassung; die bearbeitete Fassung wurde entfernt." });
@@ -1081,6 +1081,8 @@ async function documentFile(handle: FileSystemDirectoryHandle, document: LocalDo
     if (m.size !== document.sizeBytes || (document.checksum && document.checksum !== m.sha256))
       throw new Error("Pro-Tresor-Verweis und Aktenregister beschreiben nicht dieselbe Originaldatei.");
   }
+  // 2.28.138: nur eine in der Akte bearbeitete PDF gilt beim Weitergeben als geändert; alles andere ging so ein und geht so hinaus (app/pdf-rein.ts)
+  if (document.pdfRueckgabe || document.original) pdfStandMerken(document.checksum, { geaendert: !document.pdfRueckgabe?.original, rest: document.pdfRueckgabe?.rest });
   return fileFromStoredPath(handle, document.storedPath);
 }
 
@@ -3060,11 +3062,9 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
   const grenze = aktuelleGrenze(!data.ohneProTresor && !!proZiel(index));
   if (file.size > grenze.bytes) throw new Error(`Die Datei hat ${mbText(file.size)}. Dieses Gerät schafft sicher ${mbText(grenze.bytes)}.`);
-  // 2.28.136: PDFs unserer Apps kommen ohne Reste in die Akte (fremde Originale Byte für Byte; eine Pro-Übergabe behält ihre Prüfsumme).
-  const eingegangen = file, summeRoh = await fileChecksum(file);
-  if (!data.proUebergabe && !data.migration) file = await eigeneOhneReste(file);
-  const checksum = file === eingegangen ? summeRoh : await fileChecksum(file);
-  const bereinigtVon = file !== eingegangen ? summeRoh : data.bereinigtVon || null, summen = [checksum, summeRoh, ...(data.bereinigtVon ? [data.bereinigtVon] : [])];
+  // 2.28.138: abgelegt wird immer Byte für Byte, was ankommt – bereinigt wird erst die Kopie, die hinausgeht (app/pdf-rein.ts).
+  const checksum = await fileChecksum(file);
+  const bereinigtVon = data.bereinigtVon || null, summen = [checksum, ...(data.bereinigtVon ? [data.bereinigtVon] : [])];
   if (data.proUebergabe && (data.proUebergabe.sha256 !== checksum || data.proUebergabe.groesse !== file.size)) throw new Error("Die Übergabe-Herkunft passt nicht zur Originaldatei.");
   const possibleDuplicate = index.documents.find((document) => [document.checksum, document.original?.checksum, document.bereinigtVon].some((s) => !!s && summen.includes(s)) || (document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
   if (possibleDuplicate && !data.allowDuplicate) throw new Error(`Mögliche Dublette: „${possibleDuplicate.titel || possibleDuplicate.originalName}“ ist schon abgelegt. Bitte das vorhandene Dokument zuerst ansehen oder die bewusste Übernahme bestätigen.`);
@@ -3106,13 +3106,13 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     scanOriginalsPath = `${ROOT}/${data.migration ? "02_Online-Bestand_gesichert" : "01_Dokumente"}/${clean(data.category)}/Scan-Originale/${id}`;
   }
   const storageType = proId ? "external" : identity.storageKind || "local";
-  const kennung = await pdfHerkunft(eingegangen);
+  const kennung = await pdfHerkunft(file);
   const item: LocalDocument = { id, originalName: file.name, category: data.category, documentDate: data.documentDate,
     mimeType: file.type || "application/octet-stream", sizeBytes: file.size, status: "hochgeladen", notes: data.notes,
     addedAt, updatedAt: addedAt, storedPath, relativePath: storedPath,
     storageType, oneDrivePath: !proId && identity.storageKind === "onedrive" ? storedPath : null,
     source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor",
-    checksum, ...(kennung ? { pdfKennung: kennung } : {}), ...(data.organizerHerkunft ? { organizerHerkunft: data.organizerHerkunft } : {}), ...(bereinigtVon ? { bereinigtVon, ...(file !== eingegangen ? { bereinigtGroesse: eingegangen.size } : {}) } : {}), ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
+    checksum, ...(kennung ? { pdfKennung: kennung } : {}), ...(data.organizerHerkunft ? { organizerHerkunft: data.organizerHerkunft } : {}), ...(bereinigtVon ? { bereinigtVon } : {}), ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
     storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
     scanPageCount: data.scanPageCount, scanOriginalCount: scanOriginals.length, scanOriginalsPath, ...(proId ? { proScanOriginals } : {}),
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),
@@ -5750,7 +5750,7 @@ export async function beginLocalPdfEdit(handle: FileSystemDirectoryHandle, dokum
       file: new File([file], dokument.originalName, { type: dokument.mimeType || file.type, lastModified: file.lastModified }) };
   });
 }
-export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle: PdfQuelle, file: File, ausfuellen?: AusfuellInfo): Promise<{ dokument: LocalDocument; quelle: PdfQuelle; aufraeumenOffen: number }> {
+export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle: PdfQuelle, file: File, ausfuellen?: AusfuellInfo, rest?: string): Promise<{ dokument: LocalDocument; quelle: PdfQuelle; aufraeumenOffen: number }> {
   pruefePdfQuelle(quelle);
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   if (file.size > LIMITS.documentBytes || file.size < 5 || new TextDecoder().decode(await file.slice(0, 5).arrayBuffer()) !== "%PDF-") throw new Error("Die Rückgabe muss eine gültige PDF-Datei bis 20 MB sein.");
@@ -5766,7 +5766,9 @@ export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle
     }
     if (dokument.storedPath !== quelle.storedPath || aktuellSha !== quelle.checksum || (dokument.checksum && dokument.checksum !== aktuellSha)) throw new Error("Das Dokument wurde inzwischen geändert oder verschoben. Die neuere Fassung wurde nicht überschrieben.");
     if (checksum === aktuellSha) {
-      dokument.pdfRueckgabe = { sitzung: quelle.sitzung, quelle: quelle.checksum, ergebnis: checksum };
+      // Datei unverändert: war sie bisher nie bearbeitet, bleibt sie das Original
+      const nieGeaendert = !dokument.original && (!dokument.pdfRueckgabe || dokument.pdfRueckgabe.original);
+      dokument.pdfRueckgabe = { sitzung: quelle.sitzung, quelle: quelle.checksum, ergebnis: checksum, ...(nieGeaendert ? { original: true as const } : dokument.pdfRueckgabe?.rest ? { rest: dokument.pdfRueckgabe.rest } : {}) };
       if (ausfuellen) dokument.ausfuellen = ausfuellen;
       await pdfRegisterSchreiben(handle, index);
       return { dokument, quelle, aufraeumenOffen: pdfAltdateien(index).length };
@@ -5801,7 +5803,7 @@ export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle
     if (dokument.oneDrivePath === altPfad) dokument.oneDrivePath = neuPfad;
     dokument.mimeType = "application/pdf"; dokument.sizeBytes = file.size; dokument.checksum = checksum; dokument.updatedAt = zeit;
     dokument.storageLocations = [...(dokument.storageLocations || []).filter(l => l.path !== altPfad), { id: alterOrt?.id || `LOC-${crypto.randomUUID()}`, storageType: alterOrt?.storageType || dokument.storageType || "local", path: neuPfad, source: alterOrt?.source || dokument.source || "Aktenordner", checksum, fileSize: file.size, verifiedAt: zeit }];
-    dokument.pdfRueckgabe = { sitzung: quelle.sitzung, quelle: quelle.checksum, ergebnis: checksum };
+    dokument.pdfRueckgabe = { sitzung: quelle.sitzung, quelle: quelle.checksum, ergebnis: checksum, ...(rest ? { rest } : {}) };
     if (dokument.proUebergabe) { dokument.proBezug ||= dokument.proUebergabe.id; delete dokument.proUebergabe; }
     if (ausfuellen) dokument.ausfuellen = ausfuellen;
     else if (dokument.ausfuellen && "felder" in dokument.ausfuellen) dokument.ausfuellen = { ...dokument.ausfuellen, felder: [] };

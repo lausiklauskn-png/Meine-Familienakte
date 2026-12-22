@@ -117,11 +117,12 @@
   //     nach dessen Skripten; „load“ und damit die Bereit-Meldung an die Akte warten auf sie. Der Klon selbst bleibt byte-1:1.
   //     schreiben.js (2.28.136): Tipp-Brücke – entstehen die Seiten neu (Drehen, Zoom, geteilter Bildschirm), bleibt das Feld, in dem getippt wird,
   //     samt Schreibstelle; dazu Schreiben je Angabe (WPPDocAendern) und je Datei nacheinander (WPPDateiFolge).
-  var BAUSTEINE = ["pro-pdf-rein.js", "schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"], BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
+  var BAUSTEINE = (W.__pdfReinAlt ? [] : ["pro-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
   //     PDFs ohne Reste (Datenschutz): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
+  var letzterRest = ""; // Grund, warum in der zuletzt geschriebenen PDF noch Gelöschtes stecken kann – reist mit in die Akte (4a)
   function ohneReste() {
     var R = W.WFPPdfRein; if (!R || W.__pdfReinAlt) return; // __pdfReinAlt: Gegenprobe
-    R.beiFehler = function (e) { console.error("PDF aufräumen", e); try { W.parent.dispatchEvent(new W.parent.CustomEvent("familienakte:pdf-nicht-rein")); } catch { /* ohne Hülle */ } };
+    R.melden = function (grund) { console.error("PDF aufräumen", grund); letzterRest = grund; try { W.parent.dispatchEvent(new W.parent.CustomEvent("familienakte:pdf-nicht-rein", { detail: grund })); } catch { /* ohne Hülle */ } };
     R.speichernUmhuellen(W.PDFLib);
   }
   document.addEventListener("DOMContentLoaded", function () {
@@ -265,7 +266,7 @@
       return new Promise(function (resolve, reject) {
         var timer = setTimeout(function () { quittungen.delete(anfrage); reject(new Error("Noch keine Eingangsbestätigung. Quelle behalten und erneut teilen.")); }, 60000);
         quittungen.set(anfrage, { resolve: resolve, reject: reject, timer: timer, sitzung: arbeitsraum ? raumQuelle.sitzung : null });
-        melde({ typ: "fa-wfpdf-ablegen", id: anfrage, quelle: quelle, dateien: fs, vertraege: vertraege, bearbeitung: arbeitsraum ? raumQuelle.sitzung : null });
+        melde({ typ: "fa-wfpdf-ablegen", id: anfrage, quelle: quelle, dateien: fs, vertraege: vertraege, bearbeitung: arbeitsraum ? raumQuelle.sitzung : null, rest: arbeitsraum && letzterRest ? letzterRest : undefined });
       });
     };
     // 4a. Teilen wartet auf Datei + Eingangsdatensatz + wiederholbare Quittung der Familienakte.
@@ -289,7 +290,7 @@
         if (!raumSicher || !bindung || typeof bindung.sitzung !== "string" || !bindung.dokumentId || !/^[a-f0-9]{64}$/.test(bindung.checksum) || fs.length !== 1) throw new Error("Der Bearbeitungsraum ist nicht sicher an eine Quelle gebunden.");
         if (await hash(await fs[0].arrayBuffer()) !== bindung.checksum) throw new Error("Die Arbeitsdatei passt nicht zur Quelle.");
         if (raumQuelle) { if (raumQuelle.sitzung !== bindung.sitzung || raumQuelle.dokumentId !== bindung.dokumentId) throw new Error("Der Arbeitsraum gehört bereits zu einer anderen Unterlage."); if (raumDokument) return; }
-        raumQuelle = bindung;
+        raumQuelle = bindung; letzterRest = "";
       }
       if (!W.__wfpdf || !W.WFP || !W.WFP.DB) throw new Error("Workflow PDF ist noch nicht bereit.");
       var db = W.WFP.DB, alt = arbeitsraum && mitEntwurf ? await entwurf.lesen() : null;

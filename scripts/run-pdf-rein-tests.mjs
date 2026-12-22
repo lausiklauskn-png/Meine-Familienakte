@@ -7,8 +7,9 @@ import zlib from "node:zlib";
 const GEGEN = process.argv.includes("--gegenprobe"), fenster = { PDFLib: null };
 const skript = (d) => new Function("window", "self", "globalThis", "document", readFileSync(new URL(`../${d}`, import.meta.url), "utf8"));
 skript("public/wfpdf/pdf-lib.min.js").call(fenster, fenster, fenster, fenster); const L = fenster.PDFLib || globalThis.PDFLib;
-skript("public/apps/wfpdf-pro/pro-pdf-rein.js")(fenster, fenster, fenster); const Rein = fenster.WFPPdfRein;
-let fehler = 0; Rein.beiFehler = (e) => { fehler++; console.error(e); };
+// Der Baustein hängt sich beim Laden selbst ein; die Gegenprobe lädt ihn darum gar nicht.
+if (!GEGEN) skript("public/apps/wfpdf-pro/pro-pdf-rein.js")(fenster, fenster, fenster); const Rein = fenster.WFPPdfRein;
+let fehler = 0; if (Rein) Rein.melden = (grund) => { fehler++; console.error("gemeldet:", grund); };
 if (!GEGEN) assert.ok(Rein.speichernUmhuellen(L));
 globalThis.window = fenster; fenster.WFP = {}; globalThis.PDFLib = L;
 new Function("window", readFileSync(new URL("../public/wfpdf/export.js", import.meta.url), "utf8"))(fenster);
@@ -16,7 +17,7 @@ const { stapelZerlegen } = await import("../stapel-werkzeug/kern/index.ts"), { s
 
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 // ohne den Baustein gebaut, wie eine alte Datei
-const rohSpeichern = async (d) => { const v = fenster.__reinAlt; fenster.__reinAlt = { aus: true }; globalThis.window = fenster; try { return new Uint8Array(await d.save({ useObjectStreams: false })); } finally { fenster.__reinAlt = v; } };
+const rohSpeichern = async (d) => new Uint8Array(await (L.PDFDocument.prototype.save.__kern || L.PDFDocument.prototype.save).call(d, { useObjectStreams: false }));
 async function bau({ link = 0, feld = 0 } = {}) {
   const d = await L.PDFDocument.create(), f = await d.embedFont(L.StandardFonts.Helvetica), a = d.addPage([300, 300]), b = d.addPage([300, 300]);
   a.drawText("APFELSAFT", { x: 20, y: 250, font: f, size: 14 }); b.drawText("ZEBRAKUCHEN", { x: 20, y: 250, font: f, size: 14 }); b.drawImage(await d.embedPng(PNG), { x: 20, y: 50, width: 90, height: 90 });
@@ -53,10 +54,24 @@ await fall("Alte Datei: lesbare Kopie, Mappe und Vorgang daraus sind rein", asyn
 });
 await immer("Alte Datei beim Weitergeben: Kopie rein, zweimal gleich, Vorlage unverändert; ohne Reste und unterschrieben bleibt alles gleich", async () => {
   const alt = await alteDatei(), vorher = Buffer.from(alt).toString("hex");
-  const a = await Rein.bytes(alt, L, { gepackt: true }), b = await Rein.bytes(alt, L, { gepackt: true });
+  const a = await Rein.bytes(alt, L, { unberuehrt: true }), b = await Rein.bytes(alt, L, { unberuehrt: true });
   assert.ok(a.geaendert); await rein(a.bytes, 1, "Weitergabe"); assert.deepEqual(Buffer.from(a.bytes), Buffer.from(b.bytes), "zwei Weitergaben ergeben verschiedene Dateien"); assert.equal(Buffer.from(alt).toString("hex"), vorher, "Original verändert");
-  const sauber = await bau(); assert.equal((await Rein.bytes(sauber, L, { gepackt: true })).bytes, sauber);
-  const unterschrieben = new Uint8Array(Buffer.concat([Buffer.from(alt), Buffer.from("\n% /ByteRange [0 1 2 3]\n")])); assert.equal((await Rein.bytes(unterschrieben, L, { gepackt: true })).bytes, unterschrieben);
+  const sauber = await bau(); assert.equal((await Rein.bytes(sauber, L, { unberuehrt: true })).bytes, sauber);
+  const u = await L.PDFDocument.load(await bau(), { updateMetadata: false }); u.context.register(u.context.obj({ Type: "Sig", ByteRange: [0, 1, 2, 3], Contents: "x" })); u.catalog.set(L.PDFName.of("Probe"), u.context.enumerateIndirectObjects().at(-1)[0]); u.removePage(1);
+  const unterschrieben = await rohSpeichern(u), r = await Rein.bytes(unterschrieben, L, { unberuehrt: true }); assert.equal(r.bytes, unterschrieben, "unterschriebene Datei verändert"); assert.equal(r.grund, "unterschrieben"); assert.ok(r.verdacht);
+});
+
+// Pflicht (2.28.138): was so in die Akte kam und nie geändert wurde, geht Byte für Byte so hinaus
+await immer("Original byte-gleich: eigene Datei mit losem Kleinkram, fremde Datei mit gelöschter Seite, angehängte Änderungen", async () => {
+  const lose = async (hersteller) => { const d = await L.PDFDocument.load(await bau(), { updateMetadata: false }); if (hersteller) { d.setProducer(hersteller); d.setCreator(hersteller); } d.context.register(d.context.obj({ Nichts: [1, 2, 3] })); return rohSpeichern(d); };
+  const eigen = await lose("Datei-Organizer · Stapel getrennt"), r = await Rein.bytes(eigen, L, { unberuehrt: true });
+  assert.equal(r.bytes, eigen, "eigene, nie geänderte Datei umgeschrieben"); assert.equal(r.verdacht, false);
+  const ohne = await Rein.bytes(eigen, L, {}); assert.ok(ohne.geaendert && ohne.bytes !== eigen, "Gegenprobe: ohne `unberuehrt` wird dieselbe Datei umgeschrieben");
+  // fremd: pdf-lib schreibt immer seine Kennung in die zweite Zeile; ein anderes Programm nicht
+  const alt = await alteDatei(), text = Buffer.from(alt).toString("latin1"), fremd = new Uint8Array(Buffer.from(text.replace(/^(%PDF-1\.\d\n)%[\s\S]{4}/, "$1%abcd").replace(/pdf-lib/g, "anderes").replace(/7064662D6C6962/gi, "616E6465726573").replace(/007000640066002D006C00690062/gi, "0061006E00640065007200650073"), "latin1"));
+  const f = await Rein.bytes(fremd, L, { unberuehrt: true }); assert.equal(f.bytes, fremd, "fremde Datei umgeschrieben");
+  const an = new Uint8Array(Buffer.concat([Buffer.from(fremd), Buffer.from("\n5 0 obj\n<</Neu 1>>\nendobj\nxref\n0 0\ntrailer\n<</Root 1 0 R /Prev 10>>\nstartxref\n"), Buffer.from(String(fremd.length + 30)), Buffer.from("\n%%EOF\n")]));
+  assert.equal((await Rein.bytes(an, L, { unberuehrt: true })).bytes, an, "Datei mit angehängten Änderungen umgeschrieben");
 });
 
 // Ausfüllen: der alte Inhalt eines Formularfelds steht in keiner Ausgabe mehr

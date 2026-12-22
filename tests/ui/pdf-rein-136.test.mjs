@@ -1,5 +1,6 @@
 // 2.28.136 (Datenschutz): eine PDF, die von früher noch eine gelöschte Seite in sich trägt, geht aus der Akte nur bereinigt hinaus; in der
 // Akte bleibt sie Byte für Byte. Und in beiden Rahmen (Workflow PDF, Datei-Organizer) schreibt pdf-lib ohne Reste. Alles erfunden.
+// Regel 2.28.138: in der Akte wird nie eine Datei umgeschrieben; bleibt ein Rest, fragt die Akte vor dem Weitergeben.
 // Gegenprobe: GEGEN=1 = Stand bis 2.28.135 (`__pdfReinAlt`), dann rot.
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, soll, fail, summary, collectErrors, menuEintrag } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -43,19 +44,46 @@ try {
     return soll(!r.rest && r.seiten === 1 && inAkte === alt, { r, original: inAkte === alt }) && `${vorher.bytes} → ${r.bytes} Bytes, „${g.name}“`;
   });
 
-  await step("Ablegen: eine PDF aus unseren Apps kommt bereinigt in die Akte und wird wiedererkannt; ein fremdes Original bleibt Byte für Byte", async () => {
-    // Beide Dateien tragen Reste. Gebaut mit einem frischen Fenster ohne Baustein, wie von einer älteren Fassung geschrieben.
-    const alter = await context.newPage(); await alter.goto(app.base + "impressum-gibt-es-nicht.html").catch(() => undefined); await alter.setContent("<p>x</p>"); await alter.addScriptTag({ url: new URL("wfpdf/pdf-lib.min.js", app.base).href });
-    const eigen = await alter.evaluate(`(${mitRest})("${WORT}", "Datei-Organizer · Stapel getrennt").then(${alsB64})`), fremd = await alter.evaluate(`(${mitRest})("${WORT}", "Fremdes Programm").then(${alsB64})`); await alter.close();
-    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
-    const r = await page.evaluate(`(async (eigen, fremd) => { const f = window.__vaultFixture, h = await f.browserVault(), datei = (b, n) => new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], n, { type: "application/pdf" }), daten = { category: "Wohnen", documentDate: null, notes: null };
-      const a = await f.saveLocalDocument(h, datei(eigen, "Brief-Probe-1.pdf"), daten), b = await f.saveLocalDocument(h, datei(fremd, "Brief-Probe-2.pdf"), daten); let doppelt = "";
-      try { await f.saveLocalDocument(h, datei(eigen, "Brief-Probe-umbenannt.pdf"), daten); } catch (e) { doppelt = e.message; }
-      const lesen = async (id) => (${alsB64})(new Uint8Array(await (await f.readLocalDocumentFile(h, id)).arrayBuffer()));
-      return { a: await lesen(a.id), b: await lesen(b.id), von: a.bereinigtVon || "", vonFremd: b.bereinigtVon || "", doppelt }; })("${eigen}", "${fremd}")`);
-    await lib(page, "wfpdf/pdf-lib.min.js"); const vorher = await page.evaluate(steht, { b64: eigen, wort: WORT }), inAkte = await page.evaluate(steht, { b64: r.a, wort: WORT });
-    soll(vorher.rest, "Voraussetzung fehlt");
-    return soll(!inAkte.rest && inAkte.seiten === 1 && /^[0-9a-f]{64}$/.test(r.von) && r.b === fremd && !r.vonFremd && /Mögliche Dublette/.test(r.doppelt), { inAkte, von: r.von, fremdGleich: r.b === fremd, doppelt: r.doppelt }) && `${vorher.bytes} → ${inAkte.bytes} Bytes; zweites Mal: „Mögliche Dublette“`;
+  // Beide Dateien tragen Reste bzw. loses Kleinkram. Gebaut in einem Fenster ohne Baustein, wie von einer älteren Fassung oder einem anderen Programm geschrieben.
+  const alter = await context.newPage(); await alter.goto(app.base + "impressum-gibt-es-nicht.html").catch(() => undefined); await alter.setContent("<p>x</p>"); await alter.addScriptTag({ url: new URL("wfpdf/pdf-lib.min.js", app.base).href });
+  const eigen = await alter.evaluate(`(${mitRest})("${WORT}", "Datei-Organizer · Stapel getrennt").then(${alsB64})`);
+  const lose = await alter.evaluate(`(async () => { const L = window.PDFLib, d = await L.PDFDocument.create(); d.setCreator("Datei-Organizer · Stapel getrennt"); d.addPage([300, 300]).drawText("APFELSAFT", { x: 20, y: 250 }); d.context.register(d.context.obj({ Nichts: [1, 2, 3] })); return (${alsB64})(new Uint8Array(await d.save({ useObjectStreams: false }))); })()`);
+  const signiert = await alter.evaluate(`(async () => { const L = window.PDFLib, d = await L.PDFDocument.create(), a = d.addPage([300, 300]), b = d.addPage([300, 300]); a.drawText("APFELSAFT", { x: 20, y: 250 }); b.drawText("${WORT}", { x: 20, y: 250 }); d.setCreator("Datei-Organizer");
+    d.catalog.set(L.PDFName.of("Probe"), d.context.register(d.context.obj({ Type: "Sig", ByteRange: [0, 1, 2, 3] }))); await d.flush(); d.removePage(1); return (${alsB64})(new Uint8Array(await d.save({ useObjectStreams: false }))); })()`);
+  await alter.close();
+  const ablegen = async (b64, name) => { await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
+    const neueId = await page.evaluate(async ({ b64, name }) => { const f = window.__vaultFixture; return (await f.saveLocalDocument(await f.browserVault(), new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name, { type: "application/pdf" }), { category: "Wohnen", documentDate: null, notes: null })).id; }, { b64, name });
+    await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); return neueId; };
+  const inAkte = (doc) => page.evaluate(`(async () => { const f = window.__vaultFixture; return (${alsB64})(new Uint8Array(await (await f.readLocalDocumentFile(await f.browserVault(), "${doc}")).arrayBuffer())); })()`);
+  const teilen = async (doc) => { await footer(page, "Dokumentenbibliothek"); await page.locator("button", { hasText: "Alle ansehen" }).first().click(); const z = page.locator(`[data-bibliothek-zeile="${doc}"]`).first(); await z.waitFor(); await z.locator("[data-bibliothek-auge]").click(); await page.locator(`[data-bibliothek-karte="${doc}"] [data-dokument-teilen]`).first().click(); };
+  const geteilt = async (n = 1) => { await page.waitForFunction((k) => (window.__capState.geteilt || []).length === k, n); return page.evaluate(() => { const s = window.__capState, x = s.geteilt.at(-1); return s.ausgang[x.id]; }); };
+
+  await step("Ablegen: in der Akte bleibt jede PDF Byte für Byte, auch eine aus unseren Apps mit Resten; geteilt wird sie ohne die gelöschte Seite", async () => {
+    const doc = await ablegen(eigen, "Brief-Probe-1.pdf"), gespeichert = await inAkte(doc); await teilen(doc); const g = await geteilt();
+    await lib(page, "wfpdf/pdf-lib.min.js"); const r = await page.evaluate(steht, { b64: g, wort: WORT }), danach = await inAkte(doc);
+    return soll(gespeichert === eigen && danach === eigen && !r.rest && r.seiten === 1, { unveraendert: gespeichert === eigen, danach: danach === eigen, r }) && `${eigen.length} → ${g.length} Zeichen`;
+  });
+  let loseId = "";
+  await step("Original byte-gleich: eine nie geänderte Datei geht genau so hinaus, wie sie einging; Gegenprobe ohne „unberührt“ schriebe sie um", async () => {
+    const doc = loseId = await ablegen(lose, "Brief-Probe-2.pdf"); await teilen(doc); const g = await geteilt(); if (GEGEN) return soll(false, "Gegenprobe: dieser Schritt zählt nur mit dem Baustein");
+    await page.evaluate(() => { window.__pdfUnberuehrtAlt = true; }); await page.locator(`[data-bibliothek-karte="${doc}"] [data-dokument-teilen]`).first().click(); const ohne = await geteilt(2); await page.evaluate(() => { delete window.__pdfUnberuehrtAlt; });
+    return soll(g === lose && ohne !== lose, { gleich: g === lose, gegenprobe: ohne !== lose });
+  });
+  await step("In der Akte bearbeitet: gilt als geändert, lose Teile gehen nicht mit hinaus; „Original wiederherstellen“ macht sie wieder unberührt", async () => {
+    const doc = loseId;
+    const r = await page.evaluate(`(async () => { const f = window.__vaultFixture, h = await f.browserVault(), q = await f.beginLocalPdfEdit(h, "${doc}"), roh = new Uint8Array(await q.file.arrayBuffer()), neu = new Uint8Array(roh.length + 1); neu.set(roh); neu[roh.length] = 10; const s = await f.saveLocalPdfEdit(h, q.quelle, new File([neu], "Brief-Probe.pdf", { type: "application/pdf" }), undefined, "gemeinsam"); return { rueck: s.dokument.pdfRueckgabe, groesse: neu.length }; })()`);
+    await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); await teilen(doc);
+    // der Vermerk „gemeinsam“ aus dem Speichern reist mit: gefragt wird nur, wenn wirklich noch etwas gefunden wird – hier nicht
+    const g = await geteilt(), wieder = await page.evaluate(`(async () => { const f = window.__vaultFixture; const d = await f.originalWiederherstellen(await f.browserVault(), "${doc}"); return d.pdfRueckgabe; })()`), zurueck = await inAkte(doc);
+    return soll(r.rueck.rest === "gemeinsam" && !r.rueck.original && atob(g).length !== r.groesse && wieder.original === true && zurueck === lose, { rueck: r.rueck, umgeschrieben: atob(g).length !== r.groesse, wieder, gleich: zurueck === lose });
+  });
+  await step("Unterschriebene PDF mit Gelöschtem: die Akte fragt vorher; „Abbrechen“ gibt nichts weiter, „Trotzdem weitergeben“ die Datei unverändert", async () => {
+    const doc = await ablegen(signiert, "Vertrag-Probe.pdf"); await teilen(doc);
+    const frage = page.locator(".page-dialog"); await frage.waitFor({ timeout: 8000 }); const text = await frage.innerText();
+    if (process.env.FOTOS) for (const [b, h] of [[360, 740], [1280, 800]]) { await page.setViewportSize({ width: b, height: h }); await page.waitForTimeout(300); await page.screenshot({ path: new URL(`../../docs/vorschau/2.28.138/pdf-rest-frage-${b}.png`, import.meta.url).pathname }); } await page.setViewportSize(DESKTOP.viewport);
+    await frage.getByRole("button", { name: "Abbrechen" }).click(); await page.waitForTimeout(500); const nichts = await page.evaluate(() => (window.__capState.geteilt || []).length);
+    await page.locator(`[data-bibliothek-karte="${doc}"] [data-dokument-teilen]`).first().click(); await frage.waitFor(); await frage.getByRole("button", { name: "Trotzdem weitergeben" }).click(); const g = await geteilt();
+    return soll(/Trotzdem weitergeben\?/.test(text) && /unterschrieben/.test(text) && !nichts && g === signiert, { text, nichts, gleich: g === signiert });
   });
 
   await step("Workflow PDF im Rahmen: eine entfernte Seite steht nach dem Speichern nicht mehr in der Datei", async () => {

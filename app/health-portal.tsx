@@ -270,7 +270,7 @@ import { ablageTitel } from "../lib/organizer-uebernahme";
 import { stammSetzen } from "./stammdaten";
 import { ichPersonenMerken } from "./ich-person";
 import { akteProfilMerken, profilWennGeladen } from "./akte-profil";
-import { ohneReste, PDF_REIN_TEXT, PDF_REIN_WARNUNG } from "./pdf-rein";
+import { ohneReste, pdfReinText, PDF_REIN_WARNUNG } from "./pdf-rein";
 import { titelUmbenennen, type TitelAenderung, type UmbenennenErgebnis } from "./umbenennen";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar";
 import { AKTE_NEU_OEFFNEN, AKTE_NEU_VERSUCHEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler, speicherMeldungAus } from "../lib/speicher-fehler";
@@ -1687,11 +1687,11 @@ function HealthPortalContent() {
       setNotice({ kind: "success", text: r.stand === "im-eingang" ? `${PRO_ZIELE[ziel]} hat diese Fassung bereits im Eingang bestätigt. Die Quelle bleibt erhalten.` : `An ${PRO_ZIELE[ziel]} weitergegeben. Die Zielbestätigung ist noch offen; die Quelle bleibt erhalten. Unter „Tresor & Backup“ kannst du die Bestätigung prüfen.` });
     } catch (e) { setNotice({ kind: "error", text: proVerbundFehler(e) }); }
   };
-  const ausWorkflowPdf = async ({ quelle, dateien, vertraege, bearbeitung }: WfpdfAblage) => {
+  const ausWorkflowPdf = async ({ quelle, dateien, vertraege, bearbeitung, rest }: WfpdfAblage) => {
     if (bearbeitung) {
       const sitzung = wfpdfSitzung;
       if (!vaultHandle || !sitzung || sitzung.quelle.sitzung !== bearbeitung || dateien.length !== 1) throw new Error("Die Rückgabe ist nicht an das geöffnete Dokument gebunden.");
-      const r = await saveLocalPdfEdit(vaultHandle, sitzung.quelle, dateien[0]);
+      const r = await saveLocalPdfEdit(vaultHandle, sitzung.quelle, dateien[0], undefined, rest);
       await refreshLocal(vaultHandle);
       setWfpdfSitzung(aktuell => aktuell?.quelle.sitzung === bearbeitung ? { ...aktuell, quelle: r.quelle } : aktuell);
       setNotice({ kind: "success", text: `Die PDF wurde im selben Dokument in der Akte gespeichert.${r.aufraeumenOffen ? " Eine alte Arbeitsdatei wird beim nächsten Öffnen erneut bereinigt." : ""}` });
@@ -2132,7 +2132,7 @@ function HealthPortalContent() {
   };
   // Namen, die vor dem KI-Auftrag unkenntlich werden: Personen, Firmen, Objekte, Vertragsnummern und Empfänger der Akte.
   const maskeProfil = useMemo(() => profilAusAkte(familyRecords as unknown as Array<{ type?: string; data?: Record<string, unknown> }>), [familyRecords]);
-  useEffect(() => { const h = () => setNotice({ kind: "error", text: PDF_REIN_TEXT }); window.addEventListener(PDF_REIN_WARNUNG, h); return () => window.removeEventListener(PDF_REIN_WARNUNG, h); }, []);
+  useEffect(() => { const h = (e: Event) => setNotice({ kind: "error", text: pdfReinText((e as CustomEvent<string>).detail) }); window.addEventListener(PDF_REIN_WARNUNG, h); return () => window.removeEventListener(PDF_REIN_WARNUNG, h); }, []);
   useEffect(() => { akteProfilMerken(profilWennGeladen(akteGeladen, maskeProfil)); }, [maskeProfil, akteGeladen]);
   const kiNamen = useMemo(() => familyRecords.flatMap((r) => { const d = (r as unknown as { data?: Record<string, unknown> }).data || {}; return ["displayName", "name", "contractNumber", "recipient", "recipientEmail"].map((k) => d[k]).filter((v): v is string => typeof v === "string" && v.trim().length >= 3); }), [familyRecords]);
   // ✦ an einer Stelle mit Zielfeld (Klaus 28.11.): das zuletzt benutzte Textfeld der Seite nimmt das Ergebnis wieder auf.

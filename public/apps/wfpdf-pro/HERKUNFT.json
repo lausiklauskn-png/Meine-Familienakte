@@ -4,7 +4,7 @@
   "pfad": "native/",
   "commit": "562b1663494d946640e089a873c72547bd9901ea",
   "dateien": {
-    "pro-pdf-rein.js": "b1038c3e159abb3f27b17c2abd2dbeae4b6523c53281c6b130ce71431731507f",
+    "pro-pdf-rein.js": "e0e5edb6ad901759e575774cf828536c64844cb422e80cbc98b3ae779856fb59",
     "pro-markieren.js": "8458fb01252015f4c293db1279f7125bd368f1eb5356c175c56000d9ad530235",
     "pro-markieren.css": "9b42e92c748f2a9b4678149b8c969b1889279bb908a699b40a7af86751422820",
     "pro-ziehen.js": "2f66bdf34bd39fed8b0aff16ba570c968ef2a015f7dec961a810301062cb21ea",
@@ -21,5 +21,8 @@
       "aus": "native-ocr.js",
       "quelle": "3158f567b0efa1871c884c0f8837ebe611b2abdd47d03d124c643b33f71e0377"
     }
+  },
+  "einzeln": {
+    "pro-pdf-rein.js": "3596e9a2dd11df4b44f3021fe9b6191a0c90f00d"
   }
 }

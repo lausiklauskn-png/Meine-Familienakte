@@ -13,7 +13,7 @@ export const KLON_ADRESSE = "apps/workflow-pdf/index.html";
 /** Griff der Akte auf den Arbeitsraum (2.28.135): Rückfrage beim Verlassen, Entwurf. */
 export type WfpdfRaum = { offen: () => boolean; zurueck: () => void; verwerfen: () => Promise<void> };
 type Entwurf = { offen: () => boolean; sichern: () => Promise<void>; weg: () => Promise<void> };
-export type WfpdfAblage = { quelle: "teilen" | "scan"; dateien: File[]; vertraege: unknown[]; bearbeitung?: string | null };
+export type WfpdfAblage = { quelle: "teilen" | "scan"; dateien: File[]; vertraege: unknown[]; bearbeitung?: string | null; /** Grund, warum in der Rückgabe noch Gelöschtes stecken kann */ rest?: string };
 
 export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen, onGeoeffnet, bindung = null, onZurueck, entwurf = false, raum, onVerlassen, onRueckFehler }: {
   kopf: React.ReactNode; scan?: boolean; oeffnen?: File[] | null; onAblegen?: (a: WfpdfAblage) => Promise<unknown>; onGeoeffnet?: () => void; bindung?: PdfQuelle | null; onZurueck?: () => void;
@@ -55,7 +55,7 @@ export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen
   useEffect(() => {
     const an = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== rahmen.current?.contentWindow) return;
-      const d = (e.data || {}) as { typ?: string; quelle?: string; id?: string; ok?: boolean; dateien?: unknown[]; vertraege?: unknown[]; bearbeitung?: string; sitzung?: string };
+      const d = (e.data || {}) as { typ?: string; quelle?: string; id?: string; ok?: boolean; dateien?: unknown[]; vertraege?: unknown[]; bearbeitung?: string; sitzung?: string; rest?: unknown };
       if (d.typ === "fa-wfpdf-rueckgabe-fertig" && d.id === bestaetigteRueckgabe.current && d.sitzung === quelle.current?.sitzung) { bestaetigteRueckgabe.current = null; rueckweg.current?.(); }
       if (d.typ === "fa-wfpdf-bereit") setBereit(true);
       if (d.typ === "fa-wfpdf-entwurf" && d.sitzung === quelle.current?.sitzung) setEntwurfFehler(d.ok === false ? "Der Entwurf lässt sich auf diesem Gerät nicht sichern (Speicher voll?). Bitte gleich „In Akte zurückspeichern“." : "");
@@ -69,7 +69,7 @@ export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen
         if (!dateien.length || dateien.length > 30 || dateien.length !== d.dateien.length || dateien.length !== d.vertraege.length || !ablegen.current) { antwort(false); return; }
         if (quelle.current && (d.bearbeitung !== quelle.current.sitzung || dateien.length !== 1)) { antwort(false); return; }
         if (!quelle.current && d.bearbeitung) { antwort(false); return; }
-        void ablegen.current({ bearbeitung: d.bearbeitung || null, quelle: d.quelle === "scan" ? "scan" : "teilen", dateien, vertraege: d.vertraege }).then(() => { bestaetigteRueckgabe.current = d.id!; setRueckFehler(""); antwort(true); }, (error) => { if (quelle.current) setRueckFehler(error instanceof Error ? error.message : "Die Rückgabe wurde nicht bestätigt. Der Arbeitsraum bleibt offen."); antwort(false); });
+        void ablegen.current({ bearbeitung: d.bearbeitung || null, quelle: d.quelle === "scan" ? "scan" : "teilen", dateien, vertraege: d.vertraege, ...(typeof d.rest === "string" && /^[a-z]{2,20}$/.test(d.rest) ? { rest: d.rest } : {}) }).then(() => { bestaetigteRueckgabe.current = d.id!; setRueckFehler(""); antwort(true); }, (error) => { if (quelle.current) setRueckFehler(error instanceof Error ? error.message : "Die Rückgabe wurde nicht bestätigt. Der Arbeitsraum bleibt offen."); antwort(false); });
       }
     };
     window.addEventListener("message", an);

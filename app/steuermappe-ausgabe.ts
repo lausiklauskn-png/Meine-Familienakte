@@ -7,7 +7,7 @@ import { dateiAusgeben, MAX_AUSGABE_BYTES } from "./dateiausgabe";
 import { dokumentSteuerSetzen, readLocalDocumentFile } from "./local-vault";
 import { proDateiWeitergeben } from "./pro-verbund";
 import { pdfsZusammenfuegen } from "./stapel";
-import { ohneReste } from "./pdf-rein";
+import { istAbgebrochen, ohneReste } from "./pdf-rein";
 
 const PRO_GRENZE = 20 * 1024 * 1024;
 const hex = async (d: Blob | Uint8Array) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", d instanceof Blob ? await d.arrayBuffer() : (d as Uint8Array<ArrayBuffer>)))].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -25,7 +25,7 @@ export async function belegeLesen(handle: FileSystemDirectoryHandle, mappe: Steu
       const k = kategorieVon(b.merkmal.kategorie)!;
       belege.push({ name: belegName(b, i + 1), ordner: `${String(STEUER_ORDNER(k.id)).padStart(2, "0")}_${k.wort.replace(/&/g, "und").replace(/[^\p{L}\p{N} ]+/gu, "").trim().replace(/\s+/g, "_")}`, file, dokumentId: b.dokument.id, sha256: file === original && b.dokument.sha256 ? b.dokument.sha256 : await hex(file) }); // Prüfsumme der Datei, die hinausgeht
 
-    } catch { fehlend.push(b.dokument.titel); }
+    } catch (e) { if (istAbgebrochen(e)) throw e; fehlend.push(b.dokument.titel); }
   }
   return { belege, fehlend };
 }

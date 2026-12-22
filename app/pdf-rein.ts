@@ -1,21 +1,31 @@
-/** PDFs ohne Reste (2.28.136, Datenschutz; Baustein aus Workflow PDF Pro, public/apps/wfpdf-pro/pro-pdf-rein.js, byte-gleich mit Pin).
+/** PDFs ohne Reste (Datenschutz; Baustein aus Workflow PDF Pro, public/apps/wfpdf-pro/pro-pdf-rein.js, byte-gleich mit Pin, dort docs/PDF-REIN.md).
  *  Eine PDF konnte gelöschte Seiten, alte Feldinhalte oder Notizen unsichtbar weitertragen. Zwei Stellen:
  *   • `reinBinden()` nach jedem Laden von pdf-lib: was die Akte ab jetzt schreibt, wird ohne Reste gespeichert.
- *   • `ohneReste(datei)` vor jedem Weg nach draußen (Teilen, Mail, Pro-Apps, Speichern, Drucken, Mappen): die Kopie, die hinausgeht, ist
- *     bereinigt. In der Akte selbst wird nichts umgeschrieben – Originale bleiben Byte für Byte, unterschriebene PDFs bleiben auch draußen gleich. */
+ *   • `ohneReste(datei)` vor jedem Weg nach draußen (Teilen, Mail, Pro-Apps, Speichern, Drucken, Mappen): die Kopie, die hinausgeht, ist bereinigt.
+ *  **Regel (2.28.138): In der Akte wird nie eine Datei umgeschrieben** – auch beim Ablegen nicht; Originale und Backup bleiben Byte für Byte. Eine Datei,
+ *  die seit dem Einlesen nie geändert wurde, geht auch genau so hinaus, solange keine weggelassene Seite, Notiz oder loser Feldwert darin steckt
+ *  (`unberuehrt`). Ob sie geändert wurde, weiß das Register (`pdfStandMerken`). Lässt sich etwas nicht bereinigen, fragt die Akte vor dem Weitergeben. */
 type PdfLib = { PDFDocument: unknown };
+type Wahl = { unberuehrt?: boolean; geaendert?: boolean; vorher?: string };
 type Rein = {
   speichernUmhuellen(lib: PdfLib | undefined): boolean;
-  verdacht(b: Uint8Array): { unterschrieben?: boolean; ja?: boolean; gepackt?: boolean };
-  bytes(b: Uint8Array, lib: PdfLib, o?: { seiten?: number; gepackt?: boolean }): Promise<{ bytes: Uint8Array; geaendert: boolean; grund?: string }>;
-  beiFehler: ((e: unknown) => void) | null;
+  anzeichen(b: Uint8Array): { seiten?: boolean; notiz?: boolean; gepackt?: boolean; eigen?: boolean; kennung?: boolean; angehaengt?: boolean };
+  bytes(b: Uint8Array, lib: PdfLib, o?: Wahl): Promise<{ bytes: Uint8Array; geaendert: boolean; grund: string; verdacht: boolean }>;
+  melden: ((grund: string, info?: unknown) => void) | null;
 };
-type Fenster = Window & { WFPPdfRein?: Rein; PDFLib?: PdfLib; __pdfReinAlt?: boolean };
+type Fenster = Window & { WFPPdfRein?: Rein; PDFLib?: PdfLib; __pdfReinAlt?: boolean; __pdfUnberuehrtAlt?: boolean };
 const w = () => globalThis as unknown as Fenster;
-/** Meldung, wenn eine PDF sich nicht aufräumen ließ – gespeichert ist trotzdem alles. */
+/** Meldung beim SPEICHERN, wenn eine PDF sich nicht ganz aufräumen ließ – gespeichert ist trotzdem alles. `detail` = Grund. */
 export const PDF_REIN_WARNUNG = "familienakte:pdf-nicht-rein";
 export const PDF_REIN_TEXT = "Diese PDF ließ sich nicht aufräumen. Gelöschte Seiten oder alte Feldinhalte könnten noch darin stecken – vor dem Weitergeben bitte prüfen.";
-const warnen = (e: unknown) => { console.error("PDF aufräumen", e); window.dispatchEvent(new CustomEvent(PDF_REIN_WARNUNG)); };
+const GRUND_TEXT: Record<string, string> = {
+  gemeinsam: "In dieser PDF könnte noch ein Bild einer gelöschten Seite stecken.",
+  angehaengt: "Ein anderes Programm hat diese PDF geändert. Darin stecken noch frühere Seiten oder Inhalte.",
+  unterschrieben: "Diese PDF ist unterschrieben und trägt noch Gelöschtes. Bereinigen würde die Unterschrift ungültig machen.",
+  verschluesselt: "Diese PDF ist mit einem Passwort geschützt. Ob noch Gelöschtes darin steckt, lässt sich nicht prüfen.",
+};
+export const pdfReinText = (grund?: string | null) => GRUND_TEXT[grund || ""] || PDF_REIN_TEXT;
+const melden = (grund: string) => { console.error("PDF aufräumen", grund); window.dispatchEvent(new CustomEvent(PDF_REIN_WARNUNG, { detail: grund })); };
 
 let laden: Promise<void> | null = null;
 function baustein(): Promise<void> {
@@ -31,37 +41,44 @@ function baustein(): Promise<void> {
 export async function reinBinden(): Promise<void> {
   if (w().__pdfReinAlt) return; // Gegenprobe: Stand bis 2.28.135
   await baustein(); const r = w().WFPPdfRein!;
-  r.beiFehler = warnen; r.speichernUmhuellen(w().PDFLib);
+  r.melden = melden; r.speichernUmhuellen(w().PDFLib);
 }
 
-/** PDFs, die eine unserer Apps geschrieben hat (Hersteller/Ersteller) – nur die werden beim Ablegen bereinigt, fremde Originale nie. */
-const EIGENE_APP = /Familienakte|Private Akte|Datei-Organizer|Workf(?:low|loh) PDF|lesbare Kopie/i;
-/** Beim Ablegen: ein von unseren Apps geschriebenes PDF mit Resten kommt bereinigt in die Akte; alles andere bleibt Byte für Byte. */
-export async function eigeneOhneReste(datei: File): Promise<File> {
-  if (typeof document === "undefined" || w().__pdfReinAlt || !istPdf(datei) || !datei.size) return datei;
-  try {
-    await baustein();
-    const roh = new Uint8Array(await datei.arrayBuffer()), v = w().WFPPdfRein!.verdacht(roh);
-    if (v.unterschrieben || !(v.ja || v.gepackt)) return datei;
-    const { pdfLibLaden } = await import("./stapel"), lib = (await pdfLibLaden()) as unknown as PdfLib & { PDFDocument: { load(b: Uint8Array, o: object): Promise<{ getProducer(): string | undefined; getCreator(): string | undefined }> } };
-    const d = await lib.PDFDocument.load(roh, { ignoreEncryption: true, updateMetadata: false });
-    if (!EIGENE_APP.test(`${d.getProducer() || ""} ${d.getCreator() || ""}`)) return datei;
-    const r = await w().WFPPdfRein!.bytes(roh, lib, { gepackt: true });
-    return r.geaendert ? new File([r.bytes as Uint8Array<ArrayBuffer>], datei.name, { type: "application/pdf", lastModified: datei.lastModified }) : datei;
-  } catch (e) { console.error("PDF aufräumen", e); return datei; } // abgelegt wird immer; beim Weitergeben prüft ohneReste noch einmal
+/** Was das Register über eine Datei weiß, je Prüfsumme (gilt auch, wenn der Aufrufer sie umbenannt oder neu verpackt hat). */
+const STAND = new Map<string, Wahl>();
+export function pdfStandMerken(summe: string | null | undefined, stand: { geaendert?: boolean; rest?: string | null }): void {
+  if (!summe) return;
+  if (stand.geaendert || stand.rest) STAND.set(summe, { ...(stand.geaendert ? { geaendert: true } : {}), ...(stand.rest ? { vorher: stand.rest } : {}) }); else STAND.delete(summe);
+}
+const summeVon = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b as Uint8Array<ArrayBuffer>))].map((x) => x.toString(16).padStart(2, "0")).join("");
+
+/** Der Nutzer hat vor dem Weitergeben „Abbrechen“ gewählt: nichts geht hinaus. */
+export class WeitergabeAbgebrochen extends Error { constructor() { super("Abgebrochen – nichts weitergegeben."); this.name = "AbortError"; } }
+export const istAbgebrochen = (e: unknown): boolean => e instanceof WeitergabeAbgebrochen;
+let jaBis = 0; // ein Ja gilt zwei Minuten (Mappe oder Mail mit mehreren PDFs fragt nur einmal)
+async function fragen(grund: string, name?: string): Promise<void> {
+  if (Date.now() < jaBis) return;
+  const { askChoice } = await import("./page-dialogs");
+  const a = await askChoice(`Trotzdem weitergeben?\n${name ? `„${name}“: ` : ""}${pdfReinText(grund)}`, [{ id: "ja", label: "Trotzdem weitergeben" }], "Abbrechen");
+  if (a !== "ja") throw new WeitergabeAbgebrochen();
+  jaBis = Date.now() + 120000;
 }
 
 const istPdf = (f: Blob & { name?: string }) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
-/** Dieselbe Datei, wenn nichts zu tun ist; sonst eine bereinigte Kopie mit gleichem Namen. Hält das Weitergeben nie auf. */
+/** Dieselbe Datei, wenn nichts zu tun ist; sonst eine bereinigte Kopie mit gleichem Namen. Bleibt ein Rest, fragt die Akte (Abbrechen → WeitergabeAbgebrochen). */
 export async function ohneReste<T extends Blob & { name?: string }>(datei: T): Promise<T | File> {
   if (typeof document === "undefined" || w().__pdfReinAlt || !istPdf(datei) || !datei.size) return datei;
-  let verdacht = false;
+  let grund = "", aus: T | File = datei, verdacht = false;
   try {
     await baustein();
-    const roh = new Uint8Array(await datei.arrayBuffer()), v = w().WFPPdfRein!.verdacht(roh); verdacht = !!v.ja;
-    if (v.unterschrieben || !(v.ja || v.gepackt)) return datei;
+    const roh = new Uint8Array(await datei.arrayBuffer()), rein = w().WFPPdfRein!, a = rein.anzeichen(roh), stand = STAND.size ? STAND.get(await summeVon(roh)) : undefined;
+    verdacht = !!a.seiten || !!stand?.vorher;
+    if (!stand && !(a.seiten || a.notiz || a.gepackt || a.eigen || a.kennung || a.angehaengt)) return datei;
     const { pdfLibLaden } = await import("./stapel");
-    const r = await w().WFPPdfRein!.bytes(roh, (await pdfLibLaden()) as unknown as PdfLib, { gepackt: true });
-    return r.geaendert ? new File([r.bytes as Uint8Array<ArrayBuffer>], datei.name || "Dokument.pdf", { type: "application/pdf" }) : datei;
-  } catch (e) { if (verdacht) warnen(e); return datei; }
+    const r = await rein.bytes(roh, (await pdfLibLaden()) as unknown as PdfLib, { ...stand, unberuehrt: !stand?.geaendert && !w().__pdfUnberuehrtAlt });
+    if (r.geaendert) aus = new File([r.bytes as Uint8Array<ArrayBuffer>], datei.name || "Dokument.pdf", { type: "application/pdf" });
+    if (r.verdacht) grund = r.grund;
+  } catch (e) { console.error("PDF aufräumen", e); if (verdacht) grund = "rest"; }
+  if (grund) await fragen(grund, datei.name);
+  return aus;
 }
