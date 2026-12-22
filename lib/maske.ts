@@ -317,6 +317,7 @@ export function istFormwort(w: string): boolean {
 }
 /** Steht das Wort im Text mit Artikel davor, ist es ein Hauptwort („Der Bauer liefert“, „Die Steuerklasse“) – kein Name. */
 export function alsHauptwort(text: string, w: string): boolean {
+  if (w.length > 200) return false; // überlanges „Wort“: kein Hauptwort, und als Muster zu groß
   return new RegExp(`(?<![\\p{L}])(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|ihr|ihre|ihren|ihrem|unser|unsere|im|am|vom|zum|zur|beim|ins)\\s+${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(text);
 }
 /** Gleich bis auf TYPISCHE Lesefehler (rn/m, 0/o, 1/l/i, vv/w, c/e, c/o, fehlender Umlaut) – kein beliebiger Buchstabe Abstand
@@ -702,6 +703,7 @@ export function namenNah(text: string, teile: string[]): string[] {
  *  Angleichen der Lesefehler. Steht einer noch da, ist das ein Leck und nichts geht hinaus. */
 /** Ein einzelnes Wort, das auch ein gewöhnliches Wort ist: Formwort, Hauptwort-Endung, steht im Text mit Artikel oder klein. */
 function allerweltsName(text: string, v: string): boolean {
+  if (v.length > 200) return false;
   if (!v || /\s/.test(v) || !/^\p{Lu}/u.test(v) || /^⟦/.test(v)) return false;
   const e = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // N2 (Runde 4): „kommt klein vor“ nur als ganzes Wort im Satz – nicht in Mail-Adresse, Dateiname, Webadresse („ilka.wolkenstein(at)…“)
@@ -1032,6 +1034,7 @@ export function leckSuchen(text: string, map: Record<string, string>): string | 
   text = ohnePlatzhalter(ohneFeste(ebnen(text)));
   for (const w of Object.values(werteEbnen(map))) {
     if (typeof w !== "string" || !w.trim()) continue;
+    if (w.length > 1000) { if (text.includes(w.trim())) return w.trim(); continue; } // zu groß für ein Muster
     const einzeln = !/\s/.test(w.trim());
     // „im Winter“ ist kein Leck des Namens „Winter“ – ab Runde 4 nur für Eigenschafts-/Zeitwörter, die hier nicht als Name stehen (N1)
     const gewoehnlich = einzeln && (H6_AUS() || (alltagsName(w.trim()) && !alsNameImText(text, w.trim())));
@@ -1250,6 +1253,9 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   const nieWoerter = new Set([...nie].filter((n) => n.includes(" ")).flatMap((n) => n.split(/\s+/)).filter((x) => x.length >= 3));
   // „darf bleiben“ gilt für jede Namensquelle (Runde 3: „Zahnarztpraxis Kiesel“ als Stelle der Akte – „Kiesel“ bleibt lesbar).
   const bleibtLesbar = (w: string) => { const k = w.trim().toLowerCase(); return nie.has(k) || (!H3_AUS() && (nieWoerter.has(k) || k.split(/[\s,]+/).every((x) => nie.has(x) || nieWoerter.has(x)))); };
+  // 2.28.138 (Fund Datei-Organizer): ein „Wort“ ab 300 Zeichen ist kein lesbarer Text – als Ganzes verdeckt (als NUMMER, nie als Name), bevor es in Muster eingesetzt wird („Ab-Ab-…“,
+  // 21 000 Zeichen, sprengte sie: „Stack overflow“). Der längste Doppelname und die längste Anschrift bleiben weit darunter.
+  if (!(globalThis as { __langesWortAlt?: boolean }).__langesWortAlt) text = text.replace(/[\p{L}\p{M}'’.-]{300,}/gu, (m) => { if (!/\p{L}{2}/u.test(m)) return m; const tok = Object.keys(map).find((k) => k.startsWith("⟦NUMMER-") && map[k] === m) || naechsterToken(map, "NUMMER"); map = { ...map, [tok]: m }; return tok; });
   text = ocrUmlauteZusammen(text);
   const feste = festeSchuetzen(text); text = feste.text;
   if (!M13_AUS()) text = gewoehnlicheFelder(text);
@@ -1360,7 +1366,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
     const FREI = "(?![^⟦⟧\\n]*⟧)";
     for (const n of [...new Set([...profil.personen, ...(profil.zusatz || []), ...sicher, ...ausMap])].filter((x) => !/[@\d]/.test(x) && !bleibtLesbar(x)).sort((a, b) => b.length - a.length)) {
       const w = n.split(/[\s,-]+/).filter((x) => x.length >= 2 && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !AMT_TITEL.test(x)); if (w.length < 2) continue;
-      if (w.join("").length >= 7) for (const f of [w, [...w].reverse()]) ersetzen(new RegExp(`${f.map(esc).join("[._-]?")}(?![\\p{L}\\p{N}._-]*@)${FREI}`, "giu"));
+      if (w.join("").length >= 7) for (const f of [w, [...w].reverse()]) ersetzen(new RegExp(`${f.map(esc).join("[._-]?")}(?![\\p{L}\\p{N}._-]*@)(?!(?:-\\p{L}{1,40}){0,3}-(?:stra(?:ß|ss)e|str|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?!\\p{L})\\.?[ \\t]?\\d)${FREI}`, "giu")); // „Mara-Testfeld-Weg 7“ verdeckt die Anschrift als Ganzes
       const nach = w[w.length - 1]; if (nach.length < 4 || istStopp(nach) || nie.has(nach.toLowerCase())) continue;
       const N = esc(nach[0].toLocaleUpperCase("de") + nach.slice(1));
       ersetzen(new RegExp(`(?:(?<=\\p{Ll}|\\d|(?<!\\p{L})\\p{Lu})${N}(?!\\p{Ll})|(?<!\\p{L})${N}(?=\\d))${FREI}`, "gu"));

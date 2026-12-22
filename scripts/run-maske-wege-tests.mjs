@@ -321,6 +321,11 @@ await fall("Trennstellen prüfen", async () => {
     const gemessen = []; for (const n of GEGEN || globalThis.__leckTeileAus ? [26] : [50, 3000]) for (const t2 of ["Ab-".repeat(n), `${"Karl-".repeat(n)}Straße 5`, `${"Ab.-".repeat(n)}Straße 5`, "Lange ".repeat(n) + "Straße 5", "-Straße".repeat(n)]) { const t0 = Date.now(); maske.maskeFunde(t2); gemessen.push([t2.slice(0, 12), n, Date.now() - t0]); }
     const langsam = gemessen.filter((x) => x[2] > 1500); assert.ok(!langsam.length, JSON.stringify(langsam));
   });
+  await fall("Ein „Wort“ aus Zehntausenden Zeichen („Ab-Ab-…“) wird als Ganzes verdeckt: kein Abbruch, kommt zurück, Text daneben bleibt", () => {
+    if (GEGEN) globalThis.__langesWortAlt = true;
+    try { for (const wort of GEGEN ? ["x".repeat(30000)] : ["Ab-".repeat(20000), "Testfeld-".repeat(3000), "x".repeat(30000)]) { const t2 = `Guten Tag, Herrn ${wort}Ende, Rechnung liegt bei.`, t0 = Date.now(), r = claudeTor(p, akte).verdecken(t2, {}); assert.ok(r.text.includes("Rechnung liegt bei") && r.text.length < 400, `${r.text.length} Zeichen`); assert.equal(maske.zurueckfuehren(p, r.text, r.map).text, t2); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`); } }
+    finally { delete globalThis.__langesWortAlt; }
+  });
   await fall0("Füllzeichen, die als Buchstabe zählen (U+3164, U+115F, U+1160, U+FFA0): 20 000 Zeichen in höchstens 2 s, Name gesehen", () => {
     for (const z of ["\u3164", "\u115f", "\u1160", "\uffa0"]) { const t0 = Date.now(), text = `Mara${z.repeat(20000)}Testfeld`; assert.ok(leckVorDemSenden(text, akte).leck); zu(text, claudeTor(p, akte)); assert.ok(Date.now() - t0 < 2000, `U+${z.codePointAt(0).toString(16)}: ${Date.now() - t0} ms`); }
   });
