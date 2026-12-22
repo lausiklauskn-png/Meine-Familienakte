@@ -860,15 +860,17 @@ export function telefonSuchen(text: string): string[] {
       else if (i === ab || (/[ \t()/.+–-]/.test(c) && ++luecke <= 3 && !(c === "+" && i > ab + 1))) { if (i > ab && /[ \t/–-]/.test(c)) leer = true; continue; } else break;
     }
     if (ende > 0) enden.push(ende);
+    let ganz = ""; // „+49 (0) 4321 987654 €“: mit Klammer, Schrägstrich oder 0 vorn ist die ganze Zahl kein Betrag
     // Vom längsten Ende zur letzten vollen Gruppe zurück: „+49 (0) 4321 987654 12,00 EUR“, „… 7 Tage“, „… 12.03.2026“ – die letzte Zahl gehört nicht mehr zur Nummer (Fund Private Akte)
     for (let k = enden.length - 1; k >= 0; k--) {
       const e = enden[k], nach = text.slice(e, e + 14), gekuerzt = k < enden.length - 1 || ziffern > 15; let wert = text.slice(ab, e); if (wert.startsWith("(") && !wert.includes(")")) wert = wert.slice(1);
       const n = wert.replace(/\D/g, "").length; if (vorn === "0" ? n < 9 : vorn === "00" ? n < 11 : n < 9) break;
-      if (/^(?:[\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|%))/u.test(nach) || RUF_EINHEIT.test(nach) || (/^\.[ \t]\p{Lu}\p{Ll}/u.test(nach) && /\d{6,}[ \t]\d{1,2}$/.test(wert))) { if (/^\+?\d{1,3}(?:[ .]\d{3})+$/.test(wert)) break; continue; } // „+12 000 000 000 Euro“ ist ein Betrag
+      if (/^(?:[\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|%))/u.test(nach) || RUF_EINHEIT.test(nach) || (/^\.[ \t]\p{Lu}\p{Ll}/u.test(nach) && /\d{6,}[ \t]\d{1,2}$/.test(wert))) { if (/^\+?\d{1,3}(?:[ .]\d{3})+$/.test(wert)) break; if (!gekuerzt && !/^(?:[\p{L}\p{N}]|[.,]\d)/u.test(nach) && !(globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt && (/[()/]/.test(wert) || wert.startsWith("0")) && !/\d{5,}[ \t]\d{1,3}$/.test(wert) && !/\d{1,2}\.\d{1,2}\.\d{2}|\d\/(?:19|20)\d{2}(?!\d)/.test(wert)) ganz = wert; continue; } // „+12 000 000 000 Euro“ ist ein Betrag
       if (/(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4})(?!\d)|(?<!\d)\d{1,2}\/(?:19|20)\d{2}(?!\d)/.test(wert)) continue; // Datum, Zeitraum
       if (gekuerzt && vorn === "00" && !/^\(?00[1-9]/.test(wert)) break; // lange Zahlenreihen mit 0 vorn sind keine Rufnummer
-      if (vorn === "0" ? /[()/]/.test(wert) || /^0\d{2,4}\.\d{5,}$/.test(wert) : vorn === "00" ? /\D/.test(wert) : true) { aus.push(wert); break; }
+      if (vorn === "0" ? /[()/]/.test(wert) || /^0\d{2,4}\.\d{5,}$/.test(wert) : vorn === "00" ? /\D/.test(wert) : true) { aus.push(wert); ganz = ""; break; }
     }
+    if (ganz) aus.push(ganz);
   }
   return aus;
 }
