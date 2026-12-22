@@ -262,7 +262,7 @@ await fall("Trennstellen prüfen", async () => {
     for (const z of ["\u00ad", "\u200b", "\u2060\u2060", "\ufeff", "\u034f", "\ufe0f", "\u00ad\n"]) for (const a of angaben) for (let i = 1; i < a.length; i++) {
       if (z.endsWith("\n") && !/\p{Ll}/u.test(a[i])) continue; // nur im Wort getrennt
       const t2 = `Guten Tag,\nKontakt ${a.slice(0, i)}${z}${a.slice(i)} heute.`, r = claudeTor(p, akte).verdecken(t2, {}); zahl++;
-      assert.equal(zurueckfuehren(p, r.text, r.map).text, t2, `U+${z.codePointAt(0).toString(16)} an Stelle ${i} von „${a}“`); assert.ok(!/[\u00ad\u200b\u2060\ufeff\u034f\ufe0f]/.test(r.text), "Unsichtbares ging hinaus");
+      assert.equal(zurueckfuehren(p, r.text, r.map).text, t2, `U+${z.codePointAt(0).toString(16)} an Stelle ${i} von „${a}“`); assert.ok(!/[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(r.text), "Unsichtbares ging hinaus");
     }
     assert.ok(zahl > 300, String(zahl));
   });
