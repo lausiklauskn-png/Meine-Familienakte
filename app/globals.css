@@ -4904,3 +4904,7 @@ html { scroll-padding-bottom: calc(4.5rem + var(--unten-frei)); }
 /* 133: das schwebende KI-Fenster hat am Rechner mit Maus eine eigene Höchsthöhe, voll füllt es den Bildschirm – beide enden über der Systemleiste. */
 @media (min-width: 900px) and (pointer: fine) { .ki-fliegend.ki-normal { max-height: calc(100vh - 16px - var(--unten-frei)); } }
 .ki-fliegend.ki-voll { bottom: var(--unten-frei); height: auto; }
+/* 2.28.136 (CI-Fund): die Seite „Workflow PDF“ endet mit dem Rahmen. Der Platz für ✦ am Seitenende (4,5rem) machte sie 112 px höher als
+   den Bildschirm – ein Sprung im Dokument schob dann die ganze Seite hoch, unten blieb eine Lücke und oben fehlte der Kopf. */
+main.site-main:has(.fa-wfpdf-rahmen) { padding-bottom: 0; min-height: 0; }
+main.site-main:has(.fa-wfpdf-rahmen)::after { display: none; }
