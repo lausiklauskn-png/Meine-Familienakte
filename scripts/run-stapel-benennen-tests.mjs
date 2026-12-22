@@ -238,4 +238,18 @@ Kto. 12345 BLZ 200 300 40`;
   gruen("Titel/Datum an der Schnittlinie: nur Geändertes wird Vorgabe von Hand; unverändert gespeichertes Vorschlagsdatum nicht; Gegenprobe alter Stand: Datum wurde Vorgabe");
 }
 
+{ // 2.28.138 (Fund Datei-Organizer an Gehaltsabrechnungen, erfundener Nachbau): der Spaltenkopf der Sozialversicherung ist nie Titel oder Absender
+  const abrechnung = (kopf, firma = "") => `${firma}Herrn\nOle Probe\nLindenweg 4\n12345 Beispielstadt\nAbrechnung der Brutto/Netto-Bezüge für Mai 2004\n${kopf}\n30 1 1 1 1 30 1\nPersonalnummer 004711 Steuerklasse 3\nGesamt-Brutto 2.900,00\nNetto-Verdienst 2.003,85\nAuszahlung 1.879,85`;
+  const koepfe = ["SV-Tage KV RV AV PV St-Tage SV-AG Anteil", "St-Tage SV-AG-Anteil", "SV - Tage KV RV AV PV St - Tage SV - AG Anteil", "KV RV AV PV", "SV-Tg. St-Tg. SV-AG-Anteil"], muell = /SV|St-?T|KV|AV|Anteil|Tage/;
+  for (const k of koepfe) {
+    const ohne = b.briefName(abrechnung(k), { heute: H }), mit = b.briefName(abrechnung(k, "Muster Lohnbau GmbH · Hafenstraße 6 · 12345 Beispielstadt\n"), { heute: H });
+    assert.ok(!muell.test(ohne.titel) && ohne.gegenpartei === "" && !ohne.sicher, `${k}: ${JSON.stringify(ohne)}`);
+    assert.equal(mit.gegenpartei, "Muster Lohnbau GmbH", k); assert.ok(!muell.test(mit.titel), mit.titel);
+  }
+  for (const x of ["AOK Nord", "VW AG", "DRK Kiel e.V.", "Muster Tage GmbH", "HNO Praxis Kiel", "Stadt Kiel"]) assert.equal(b.istTabellenkopf(x), false, x);
+  globalThis.__tabellenkopfAlt = true; const alt = koepfe.map((k) => b.briefName(abrechnung(k), { heute: H })); delete globalThis.__tabellenkopfAlt;
+  assert.ok(alt.some((x) => muell.test(x.titel) && x.sicher), JSON.stringify(alt));
+  gruen(`Spaltenkopf der Sozialversicherung (fünf Schreibweisen) nie Titel oder Absender, Firma oben bleibt; Gegenprobe alter Stand: „${alt.find((x) => muell.test(x.titel) && x.sicher).titel}“ als sicher`);
+}
+
 console.log(`\nStapel benennen (2.28.120): ${n} grün`);
