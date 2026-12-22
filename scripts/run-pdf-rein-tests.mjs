@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import zlib from "node:zlib";
 const GEGEN = process.argv.includes("--gegenprobe"), fenster = { PDFLib: null };
+if (GEGEN) globalThis.__fremdeSeitenAlt = true; // alter Stand auch im Stapel-Paket: sonst räumt dessen eigener Schritt die Reste weg
 const skript = (d) => new Function("window", "self", "globalThis", "document", readFileSync(new URL(`../${d}`, import.meta.url), "utf8"));
 skript("public/wfpdf/pdf-lib.min.js").call(fenster, fenster, fenster, fenster); const L = fenster.PDFLib || globalThis.PDFLib;
 // Der Baustein hängt sich beim Laden selbst ein; die Gegenprobe lädt ihn darum gar nicht.
