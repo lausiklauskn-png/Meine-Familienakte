@@ -400,6 +400,14 @@ await fall("Trennstellen prüfen", async () => {
     try { for (const wort of GEGEN ? ["x".repeat(30000)] : ["Ab-".repeat(20000), "Testfeld-".repeat(3000), "x".repeat(30000)]) { const t2 = `Guten Tag, Herrn ${wort}Ende, Rechnung liegt bei.`, t0 = Date.now(), r = claudeTor(p, akte).verdecken(t2, {}); assert.ok(r.text.includes("Rechnung liegt bei") && r.text.length < 400, `${r.text.length} Zeichen`); assert.equal(maske.zurueckfuehren(p, r.text, r.map).text, t2); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`); } }
     finally { delete globalThis.__langesWortAlt; }
   });
+  await fall0("Füllstriche und -punkte sind kein langes Wort: „Betrag-----… 12 EUR“ bleibt lesbar, Name und Straße daneben sind verdeckt", () => {
+    for (const c of ["-", ".", "_"]) for (const n of [200, 400, 1000, 30000]) {
+      const s = `Betrag${c.repeat(n)} 12 EUR`; assert.equal(zu(s).split("\n").pop(), s, `${c} ${n}`);
+      const v = zu(`Mara Testfeld${c.repeat(n)}Fliederweg 3`, claudeTor(p, akte)); assert.ok(!/Mara|Testfeld|Fliederweg/.test(v), v.replace(/(.)\1{20,}/g, "$1…"));
+    }
+    const viele = `Ab${"-".repeat(25)}`.repeat(2000), t0 = Date.now(); zu(viele); assert.ok(Date.now() - t0 < 3000, `viele Stücke: ${Date.now() - t0} ms`);
+    const wort = "Testfeld-".repeat(3000); assert.ok(!zu(`Betrag${"-".repeat(400)}${wort}`).includes("Testfeld-Testfeld"), "langes Wort hinter Füllstrichen");
+  });
   await fall0("Füllzeichen, die als Buchstabe zählen (U+3164, U+115F, U+1160, U+FFA0): 20 000 Zeichen in höchstens 2 s, Name gesehen", () => {
     for (const z of ["\u3164", "\u115f", "\u1160", "\uffa0"]) { const t0 = Date.now(), text = `Mara${z.repeat(20000)}Testfeld`; assert.ok(leckVorDemSenden(text, akte).leck); zu(text, claudeTor(p, akte)); assert.ok(Date.now() - t0 < 2000, `U+${z.codePointAt(0).toString(16)}: ${Date.now() - t0} ms`); }
   });
