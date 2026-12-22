@@ -62,7 +62,9 @@ import type { KiAblage } from "../lib/ki-sortieren-eingang";
 const QUELLE_GROSSE_KI = "große KI"; // = QUELLE_GROSSE_KI in lib/ki-sortieren-eingang.ts (nicht statisch laden, bleibt lazy)
 /** Sichtbar heißt die Herkunft „von KI“ (Klaus 29.11.2026), gespeichert bleibt QUELLE_GROSSE_KI. */
 const quelleSichtbar = (q: string) => (q === QUELLE_GROSSE_KI ? "von KI" : q);
-import { askConfirm } from "./page-dialogs";
+import { askChoice, askConfirm } from "./page-dialogs";
+import { entwuerfeAufraeumen, entwurfLesen, entwurfLoeschen } from "./wfpdf-entwurf";
+import type { WfpdfRaum } from "./workflow-pdf-seite";
 import { festerBackupOrdner, SPEICHER_HINWEIS, sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, zielAnzeige, type Sicherungsziel } from "./sicherungsziel";
 import { AuswahlKaestchen, AuswahlLeiste } from "./auswahl-leiste";
 import { briefkopfAusText, heuteOrt, quelleName, sammelDaten, sammelLage } from "./sammel-ablage";
@@ -796,6 +798,10 @@ function HealthPortalContent() {
   const [wfpdfOeffnen, setWfpdfOeffnen] = useState<File[] | null>(null);
   const [wfpdfScan, setWfpdfScan] = useState(false);
   const [wfpdfStart, setWfpdfStart] = useState(0);
+  // 2.28.135: Griff auf den PDF-Arbeitsraum (Rückfrage beim Verlassen), Ziel nach „In Akte zurückspeichern“ aus der Rückfrage.
+  const wfpdfRaum = useRef<WfpdfRaum | null>(null), wfpdfDanach = useRef<(() => void) | null>(null);
+  const [wfpdfEntwurf, setWfpdfEntwurf] = useState(false);
+  useEffect(() => { void entwuerfeAufraeumen().catch(() => { /* beim nächsten Start wieder */ }); }, []);
   const [wfpdfSitzung, setWfpdfSitzung] = useState<{ quelle: PdfQuelle; zurueck: SectionId; /** Bausitzung G: Rückweg in denselben Vorgang */ zurueckZiel?: string } | null>(null);
   const wfpdfAnfrage = useRef(0);
   // B5 (10.12.2026): „Mehrere Seiten“ zieht die Blätter gerade und gibt sie dem Datei-Organizer (keine Stapel-Seite mehr).
@@ -1640,7 +1646,16 @@ function HealthPortalContent() {
       const original = localDocuments.find(d => d.id === id);
       if (!original) throw new Error("Die Unterlage wurde nicht gefunden."); // Klaus 02.12.2026: Gesundheit ohne Sonderweg
       const arbeit = await beginLocalPdfEdit(vaultHandle, id);
+      const entwurf = await entwurfLesen(arbeit.quelle);
+      let weiter = false;
+      if (entwurf) {
+        const wahl = await askChoice(`Entwurf vom ${new Date(entwurf.zeit).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr\nDu hast in „${dokumentTitel(original)}“ etwas eingetragen und noch nicht in die Akte zurückgespeichert.${entwurf.checksum !== arbeit.quelle.checksum ? "\nAchtung: Die Unterlage in der Akte wurde seitdem geändert. Der Entwurf baut auf der früheren Fassung auf; Zurückspeichern ersetzt die neuere." : ""}`,
+          [{ id: "weiter", label: "Entwurf weiterbearbeiten" }, { id: "verwerfen", label: "Entwurf verwerfen" }], "Abbrechen");
+        if (!wahl) return;
+        weiter = wahl === "weiter"; if (!weiter) await entwurfLoeschen(arbeit.quelle);
+      }
       if (anfrage !== wfpdfAnfrage.current) return;
+      setWfpdfEntwurf(weiter); wfpdfDanach.current = null;
       setWfpdfSitzung({ quelle: arbeit.quelle, zurueck: active, zurueckZiel }); setWfpdfOeffnen([arbeit.file]); setWfpdfScan(false); setWfpdfStart((n) => n + 1); go("workflowpdf");
     }
     catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Unterlage konnte nicht geöffnet werden." }); }
@@ -2127,9 +2142,11 @@ function HealthPortalContent() {
     openChatGPTEdit(vorgang ? `Vorgang „${cockpitRecordLabel(vorgang)}“: Was ist offen, was fehlt, was ist der nächste Schritt?` : "");
   };
   const openDocumentLibrary = (request: Partial<Omit<DocumentLibraryRequest, "key">> = {}) => {
+    if (raumOffen()) { void raumVerlassen(() => openLibraryRef.current(request)); return; }
     navigation.navigate("documents", request.focusId || null, { area: request.area || "", query: request.query || "" });
     setMobileOpen(false); setMegaOpen(null);
   };
+  const openLibraryRef = useRef(openDocumentLibrary); openLibraryRef.current = openDocumentLibrary;
   const ensureMemoryVault = () => {
     if (vaultHandle) return true;
     go("security");
@@ -2198,7 +2215,19 @@ function HealthPortalContent() {
   useEffect(() => { document.documentElement.classList.toggle("win-menue", winMenue); }, [winMenue]);
   const [menueZu, setMenueZu] = useState(() => { try { localStorage.removeItem(MENUELEISTE_ZU); return localStorage.getItem(SEITENLEISTE_AUF) !== "1"; } catch { return true; } });
   const menueZuSetzen = (zu: boolean) => { setMenueZu(zu); setMegaOpen(null); try { if (zu) localStorage.removeItem(SEITENLEISTE_AUF); else localStorage.setItem(SEITENLEISTE_AUF, "1"); } catch { /* nur für diese Sitzung */ } };
+  // 2.28.135 (Datenverlust): den PDF-Arbeitsraum nie still verlassen, solange Eingetragenes nicht in der Akte ist.
+  const raumOffen = () => active === "workflowpdf" && !!wfpdfRaum.current?.offen();
+  const raumVerlassen = async (weiter: () => void) => {
+    setMobileOpen(false); setMegaOpen(null);
+    const raum = wfpdfRaum.current;
+    const wahl = await askChoice("Eingaben in die Akte zurückspeichern?\nWas du in dieser PDF eingetragen hast, steht noch nicht in der Akte.", [{ id: "zurueck", label: "In Akte zurückspeichern" }, { id: "verwerfen", label: "Eingaben verwerfen" }], "Weiter bearbeiten");
+    if (!wahl || !raum) return;
+    if (wahl === "zurueck") { wfpdfDanach.current = weiter; raum.zurueck(); return; }
+    try { await raum.verwerfen(); } catch { setNotice({ kind: "error", text: "Der Entwurf ließ sich nicht löschen. Er wird beim nächsten Öffnen noch einmal angeboten." }); }
+    weiter();
+  };
   const go = (id: SectionId, targetId?: string, zusatz?: NavigationsZusatz) => {
+    if (active === "workflowpdf" && id !== "workflowpdf" && id !== "assistant" && raumOffen()) { void raumVerlassen(() => goRef.current(id, targetId, zusatz)); return; }
     lernZaehlen("bedienung", `seite.${id}`); // Lernbericht: nur die feste Kennung der Seite, nie Inhalte
     // Plan HS 07.12.2026 (S1, Klaus' Ja): keine Seite „Assistenz“ mehr – der Weg öffnet ✦, mit dem Vorgang, wo es einen gibt.
     if (id === "assistant") { kiMitVorgang(targetId); setMobileOpen(false); setMegaOpen(null); return; }
@@ -2558,8 +2587,8 @@ function HealthPortalContent() {
           {(navigation.canBack || navigation.canForward) && <span className="navigation-history" aria-label="Ansichtsverlauf">
             {/* aria-disabled statt disabled: ein deaktivierter Knopf bekommt keine Mausereignisse – die Maus-Zurück-Taste über ihm erreichte die
                 App nicht, der Browser verließ sie (Probe zurueck-am-anfang, 08.12.2026). back()/forward() tun am Rand ohnehin nichts. */}
-            <button type="button" onClick={navigation.back} aria-disabled={!navigation.canBack} aria-label="Zur vorherigen Ansicht" title="Zurück (Strg+Z)"><ArrowLeft size={15}/><span>Zurück</span></button>
-            <button type="button" onClick={navigation.forward} aria-disabled={!navigation.canForward} aria-label="Zur nächsten Ansicht" title="Vorwärts (Strg+Umschalt+Z)"><ArrowRight size={15}/></button>
+            <button type="button" onClick={() => raumOffen() ? void raumVerlassen(navigation.back) : navigation.back()} aria-disabled={!navigation.canBack} aria-label="Zur vorherigen Ansicht" title="Zurück (Strg+Z)"><ArrowLeft size={15}/><span>Zurück</span></button>
+            <button type="button" onClick={() => raumOffen() ? void raumVerlassen(navigation.forward) : navigation.forward()} aria-disabled={!navigation.canForward} aria-label="Zur nächsten Ansicht" title="Vorwärts (Strg+Umschalt+Z)"><ArrowRight size={15}/></button>
           </span>}
           <nav className="pfad" aria-label="Du bist hier" data-pfad>{query
             ? <><button className="pfad-start" onClick={() => go("overview")}>Startseite</button><ChevronRight className="pfad-start" size={14}/><span className="pfad-ende" aria-current="page">Suche „{query}“</span></>
@@ -2705,7 +2734,7 @@ function HealthPortalContent() {
             if (ok) for (const [n, f] of mitOriginal.entries()) if (!aufgenommen.has(f)) briefMelden({ uebergabe, pfad: dateien[n].pfad, name: f.name, stand: "fehler", text: "Liegt schon im Eingang der Familienakte – dort prüfen und ablegen." });
             return ok; }}/></Suspense>}
         {!query && active === "workflowpdf" && demoActive() && <p>Workflow PDF hat eine eigene Bibliothek. Bitte die Demo verlassen, um sie zu verwenden.</p>}
-        {!query && active === "workflowpdf" && !demoActive() && <Suspense fallback={null}><WorkflowPdfSeite key={wfpdfStart} scan={wfpdfScan} oeffnen={wfpdfOeffnen} bindung={wfpdfSitzung?.quelle} onZurueck={() => { const sitzung = wfpdfSitzung; setWfpdfSitzung(null); setWfpdfOeffnen(null); if (sitzung) go(sitzung.zurueck, sitzung.zurueckZiel || sitzung.quelle.dokumentId); }} onAblegen={ausWorkflowPdf} onGeoeffnet={() => { setWfpdfOeffnen(null); setWfpdfScan(false); }} kopf={<PageTitle icon={<FileText/>} title="Workflow PDF" extra={scanRueckweg && !wfpdfSitzung ? <button type="button" className="button secondary compact-button" onClick={() => go(scanRueckweg)} data-scan-zurueck><ArrowLeft size={15}/> Zurück: {scanRueckweg === "overview" ? "Startseite" : sectionLabels[scanRueckweg] || "Eingang"}</button> : undefined} text={scanRueckweg && !wfpdfSitzung ? "Dokument fotografieren: Seiten aufnehmen und „PDF erstellen“ tippen – danach öffnet sich die Prüfung für die Akte. Zurück führt ohne Scan an die Stelle, von der du kamst." : wfpdfSitzung ? "PDF bearbeiten und an dieselbe Stelle in der Akte zurückspeichern. Keine dauerhafte Zweitablage im PDF-Raum." : "Das ganze Werkzeug von Workflow PDF in der Familienakte: scannen, zuschneiden, Felder erkennen und setzen, ausfüllen, Prüfbericht, PDF ausgeben. Eigene Bibliothek, getrennt von der Workflow-PDF-App; nichts geht ins Netz, bis du es selbst wählst."}/>}/></Suspense>}
+        {active === "workflowpdf" && !demoActive() && (!query || !!wfpdfSitzung) && <Suspense fallback={null}><div hidden={!!query}><WorkflowPdfSeite key={wfpdfStart} entwurf={wfpdfEntwurf} raum={wfpdfRaum} onRueckFehler={() => { wfpdfDanach.current = null; }} onVerlassen={() => setNotice({ kind: "info", text: "Deine Eingaben in der PDF sind als Entwurf auf diesem Gerät gesichert. Öffne die Unterlage wieder in Workflow PDF, um weiterzumachen." })} scan={wfpdfScan} oeffnen={wfpdfOeffnen} bindung={wfpdfSitzung?.quelle} onZurueck={() => { const sitzung = wfpdfSitzung, danach = wfpdfDanach.current; wfpdfDanach.current = null; setWfpdfSitzung(null); setWfpdfOeffnen(null); if (danach) danach(); else if (sitzung) go(sitzung.zurueck, sitzung.zurueckZiel || sitzung.quelle.dokumentId); }} onAblegen={ausWorkflowPdf} onGeoeffnet={() => { setWfpdfOeffnen(null); setWfpdfScan(false); }} kopf={<PageTitle icon={<FileText/>} title="Workflow PDF" extra={scanRueckweg && !wfpdfSitzung ? <button type="button" className="button secondary compact-button" onClick={() => go(scanRueckweg)} data-scan-zurueck><ArrowLeft size={15}/> Zurück: {scanRueckweg === "overview" ? "Startseite" : sectionLabels[scanRueckweg] || "Eingang"}</button> : undefined} text={scanRueckweg && !wfpdfSitzung ? "Dokument fotografieren: Seiten aufnehmen und „PDF erstellen“ tippen – danach öffnet sich die Prüfung für die Akte. Zurück führt ohne Scan an die Stelle, von der du kamst." : wfpdfSitzung ? "PDF bearbeiten und an dieselbe Stelle in der Akte zurückspeichern. Bis dahin bleiben deine Eingaben nur als Entwurf auf diesem Gerät." : "Das ganze Werkzeug von Workflow PDF in der Familienakte: scannen, zuschneiden, Felder erkennen und setzen, ausfüllen, Prüfbericht, PDF ausgeben. Eigene Bibliothek, getrennt von der Workflow-PDF-App; nichts geht ins Netz, bis du es selbst wählst."}/>}/></div></Suspense>}
         {!query && active === "netz" && <Suspense fallback={null}><NetzSeite vaultHandle={vaultHandle} kopf={<PageTitle icon={<Network/>} title="Netz (Mycel)" text="Zeigt dieses Gerät auf Wunsch mit einer Visitenkarte im offenen Netz der SBKIM-Apps. Es gleicht keine Daten zwischen deinen Geräten ab. Beim Öffnen der Akte geht nichts ins Netz."/>}/></Suspense>}
         {!query && active === "security" && <SecurityCenter onDokumente={() => go("documents")}
           aktenHandle={vaultHandle} onProChange={() => { refreshProDestination(); void profileLaden(APP_VARIANTE === "Basic"); }} proDestination={proDestination} proOffen={proOffen} browserStorage={browserStorage} folderSelectionSupported={folderPickerSupported()}

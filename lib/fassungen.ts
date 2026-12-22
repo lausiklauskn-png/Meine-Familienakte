@@ -8,6 +8,7 @@
 export type Fassung = { fassung: string; datum: string; inhalt: string; grundlegend?: true };
 
 export const FASSUNGEN: Fassung[] = [
+  { fassung: "2.28.135", datum: "22.12.2026", inhalt: "PDF aus der Akte in Workflow PDF: Eingetragenes geht nicht mehr verloren. Beim Verlassen fragt die Akte, ob sie zurückspeichern soll; wird die App geschlossen, bleibt ein Entwurf auf diesem Gerät und wird beim nächsten Öffnen angeboten (höchstens 30 Tage)." },
   { fassung: "2.28.134", datum: "21.12.2026", inhalt: "Der Organizer hat ein drittes Ziel: „Private Brain Pro“. Fertig Sortiertes geht wie bei der Privaten Akte über den gemeinsamen Pro-Tresor dorthin. Neue Dateien kommen im Organizer immer zu dem dazu, was schon in der Liste steht – nichts wird mehr ersetzt. Workflow PDF 1.2.5: Beim Anhängen von Seiten und bei der Prüfung im Hintergrund geht keine Änderung mehr verloren." },
   { fassung: "2.28.133", datum: "21.12.2026", inhalt: "Meldungen und Knöpfe unten werden nicht mehr von der Tablet-Navigationsleiste verdeckt." },
   { fassung: "2.28.132", datum: "20.12.2026", inhalt: "Übergibst du denselben Scan noch einmal aus dem Organizer, erkennt die Akte die Briefe wieder und aktualisiert sie statt Doppelte anzulegen. Im Organizer (0.4.48): Briefe mit den heutigen Regeln neu auswerten (alt → neu je Feld), Gehaltsabrechnungen mit der Monats-Auszahlung statt Jahres- oder Bruttowert, ein Tabellenkopf ist nie Absender, die Lesen-Zeile ist deutlich, die Vorschau wartet bis zu 60 Sekunden." },

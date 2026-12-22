@@ -1,5 +1,6 @@
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
 import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
+import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
@@ -3141,6 +3142,8 @@ export async function dokumenteEndgueltigLoeschen(handle: FileSystemDirectoryHan
   for (const d of weg) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Endgültig gelöscht", recordId: d.id, details: `„${d.titel || d.originalName}“ aus dem Papierkorb (Aussortiert) nach Rückfrage endgültig gelöscht.` });
   await writeIndex(handle, index);
   ergebnis.geloescht = weg.length;
+  // 2.28.135: der Entwurf aus dem PDF-Arbeitsraum gehört zur Unterlage und geht mit
+  try { await entwuerfeMitloeschen((await vaultIdentity(handle)).vaultId, [...wegIds]); } catch { ergebnis.fehler.push("Entwurf aus Workflow PDF: auf diesem Gerät nicht gelöscht, er verschwindet spätestens nach 30 Tagen"); }
   const basis = await root(handle);
   for (const d of weg) {
     const titel = d.titel || d.originalName;

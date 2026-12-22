@@ -6,7 +6,7 @@ Design, PDF-Kern und Dokumentinhalt werden durch diesen Adapter nicht umgestalte
 | Bedienweg | Speicherung |
 |---|---|
 | Familienakte → Ausfüllen | Liest die vorhandene Datei. Speichern aktualisiert denselben Akteneintrag. Die ausfüllbare Fassung enthält echte Formularwerte; die zusätzliche Feldmaske enthält keine Eingaben oder Unterschriftsbilder. |
-| Familienakte → In Workflow PDF öffnen | Ein einzelnes gebundenes Dokument wird ausschließlich im Arbeitsspeicher des eingebetteten Frames geöffnet. Keine zusätzliche dauerhafte PDF-Bibliothek und keine gespeicherten Notstandskopien. |
+| Familienakte → In Workflow PDF öffnen | Ein einzelnes gebundenes Dokument wird im Arbeitsspeicher des eingebetteten Frames geöffnet; noch nicht zurückgespeicherte Eingaben liegen seit 2.28.135 zusätzlich als Entwurf auf dem Gerät (nie im Tresor oder in einer Sicherung, höchstens 30 Tage). Keine zusätzliche dauerhafte PDF-Bibliothek. |
 | Gebundener Raum → In Akte zurückspeichern / Teilen | Der unveränderte PDF-Exporter liefert das Ergebnis. Die Brücke prüft die Herkunft. Erst nach bestätigter dauerhafter Speicherung im ursprünglichen Akteneintrag schließt sich der Raum und kehrt zur Herkunftsansicht zurück. |
 | Workflow PDF direkt aus dem Menü / Scan | Der bisherige unabhängige Bibliotheks- und Eingangspfad bleibt verfügbar. Neue, dort erzeugte Unterlagen gehen über die Eingangsprüfung. |
 | Eigenständige Pro-App | Eigene Bibliothek und Pro-Tresor. Kein allgemeiner Abgleich der Dokumentbestände mit der Familienakte. |
