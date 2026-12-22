@@ -400,6 +400,19 @@ await fall("Trennstellen prüfen", async () => {
     try { for (const wort of GEGEN ? ["x".repeat(30000)] : ["Ab-".repeat(20000), "Testfeld-".repeat(3000), "x".repeat(30000)]) { const t2 = `Guten Tag, Herrn ${wort}Ende, Rechnung liegt bei.`, t0 = Date.now(), r = claudeTor(p, akte).verdecken(t2, {}); assert.ok(r.text.includes("Rechnung liegt bei") && r.text.length < 400, `${r.text.length} Zeichen`); assert.equal(maske.zurueckfuehren(p, r.text, r.map).text, t2); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`); } }
     finally { delete globalThis.__langesWortAlt; }
   });
+  await fall("Nachname in GROSS hinter dem Vornamen, mit und ohne Anrede, in Formularen und Doppelnamen: verdeckt, auch allein danach", () => {
+    for (const s of ["Frau Mara TESTFELD zahlt morgen.", "Herrn Jorin PROBEWALD, bitte melden.", "Frau Dr. Mara TESTFELD kommt.", "Mara TESTFELD zahlt morgen.", "Mara Lena TESTFELD, 12.03.1980", "MARA TESTFELD zahlt", "Frau MARA TESTFELD zahlt", "TESTFELD Mara", "Mara\nTESTFELD\nFliederweg 3", "Mara\tTESTFELD\t12.03.1980", "Familie TESTFELD", "Frau Xenobia TESTFELD zahlt", "Mara Musterholz, geb. TESTFELD", "Herr Ole VON DER TESTFELD kommt", "Mara TESTFELDs Vertrag", "Brief_Frau_Mara_TESTFELD.pdf"]) {
+      const v = zu(s); assert.ok(!/TESTFELD|PROBEWALD|Mara|MARA|Jorin/.test(v), v);
+    }
+    for (const s of ["Frau Mara MÜLLER-LÜDTKE zahlt.\nLüdtke zahlt morgen, Müller auch.", "Merit MÜLLER-LÜDTKE zahlt.\nHeute zahlt Lüdtke."]) { const v = zu(s); assert.ok(!/müller|lüdtke/i.test(v), v); }
+    const t2 = "Frau Mara TESTFELD, Fliederweg 3. TESTFELD zahlt.", r = claudeTor(p, akte).verdecken(t2, {}); assert.ok(!/TESTFELD/.test(r.text) && r.leck === null, r.text);
+  });
+  await fall0("Abkürzungen, Marken, Firmen und betonte Wörter hinter einem Vornamen bleiben lesbar", () => {
+    for (const [s, wort] of [["Claudia ADAC Mitglied", "ADAC"], ["Karl MAN Lkw", "MAN"], ["Ernst KLETT GmbH liefert", "KLETT GmbH"], ["Frau Mara AOK Versicherte", "AOK"], ["Mara IBAN DE", "IBAN"], ["Mara RECHNUNG liegt bei", "RECHNUNG"], ["Mara HAT bezahlt", "HAT"], ["Eva NICHT anrufen", "NICHT"], ["LETZTE MAHNUNG", "LETZTE MAHNUNG"], ["Mara\nRECHNUNG\nBetrag", "RECHNUNG"]]) assert.ok(zu(s).includes(wort), zu(s));
+  });
+  await fall("Hausnummer, Komma, Stockwerk oder Zimmer: „Lindenweg 17,2. OG links“ ist eine Anschrift, keine Kommazahl", () => {
+    for (const s of ["Lindenweg 17,2. OG links", "Musterstr. 5,3 Zimmer", "Lindenweg 5,2 Treppen", "Sie wohnt Karl-Marx-Straße 5,3. Stock", "Lindenweg 5,1 Treppe links", "Am Markt 5,2. OG"]) { const v = zu(s); assert.ok(/⟦ADRESSE-1⟧/.test(v) && !/weg|str|Straße|Markt|17|5/i.test(v.replace(/⟦[^⟧]*⟧/g, "").split("\n").pop()), v); }
+  });
   await fall0("Füllstriche und -punkte sind kein langes Wort: „Betrag-----… 12 EUR“ bleibt lesbar, Name und Straße daneben sind verdeckt", () => {
     for (const c of ["-", ".", "_"]) for (const n of [200, 400, 1000, 30000]) {
       const s = `Betrag${c.repeat(n)} 12 EUR`; assert.equal(zu(s).split("\n").pop(), s, `${c} ${n}`);
