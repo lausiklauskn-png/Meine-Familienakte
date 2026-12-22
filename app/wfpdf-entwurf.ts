@@ -1,6 +1,7 @@
 // Entwurf im PDF-Arbeitsraum (2.28.135, HS5 22.12.2026, Datenverlust): die Brücke (public/apps/fa-wfpdf-bruecke.js) sichert Eingetragenes je Unterlage
 // laufend im Speicher der App auf DIESEM Gerät – nie im Tresor, nie in einer Sicherung. Hier: nachsehen, verwerfen, nach 30 Tagen löschen.
 import type { PdfQuelle } from "../lib/pdf-bearbeitung";
+import { ausfuellEntwuerfeAufraeumen, ausfuellEntwurfLoeschen } from "./ausfuell-entwurf.ts";
 
 export const ENTWURF_DB = "FamilienakteWfpdfEntwurf1", ENTWURF_NOT = "fa_wfpdf_entwurf_notstand", ENTWURF_TAGE = 30;
 export type WfpdfEntwurf = { zeit: number; name: string; checksum: string };
@@ -35,11 +36,11 @@ export async function entwurfLoeschen(q: Pick<PdfQuelle, "vaultId" | "dokumentId
   if (notLesen()?.id === id) localStorage.removeItem(ENTWURF_NOT);
   await mit("readwrite", (t) => { t.objectStore("kopf").delete(id); t.objectStore("dateien").delete(id); });
 }
-/** Unterlage endgültig gelöscht → ihr Entwurf auch (nach „Aussortieren“ noch nicht, das lässt sich zurückholen). */
-export async function entwuerfeMitloeschen(vaultId: string, dokumentIds: string[]) { for (const dokumentId of dokumentIds) await entwurfLoeschen({ vaultId, dokumentId }); }
+/** Unterlage endgültig gelöscht → ihre Entwürfe auch, hier und im Fenster „Ausfüllen“ (nach „Aussortieren“ noch nicht, das lässt sich zurückholen). */
+export async function entwuerfeMitloeschen(vaultId: string, dokumentIds: string[]) { for (const dokumentId of dokumentIds) { ausfuellEntwurfLoeschen({ vaultId, dokumentId }); await entwurfLoeschen({ vaultId, dokumentId }); } }
 /** Beim Start: Entwürfe älter als 30 Tage weg. Ergebnis: Zahl der gelöschten. */
 export async function entwuerfeAufraeumen(jetzt = Date.now()): Promise<number> {
-  let n = 0; const not = notLesen(); if (not && abgelaufen(not.zeit, jetzt)) { localStorage.removeItem(ENTWURF_NOT); n++; }
+  let n = ausfuellEntwuerfeAufraeumen(jetzt); const not = notLesen(); if (not && abgelaufen(not.zeit, jetzt)) { localStorage.removeItem(ENTWURF_NOT); n++; }
   const alle = await mit<Array<WfpdfEntwurf & { id: string }>>("readonly", (t) => t.objectStore("kopf").getAll()) || [];
   const alt = alle.filter((e) => abgelaufen(e.zeit, jetzt)).map((e) => e.id);
   if (alt.length) await mit("readwrite", (t) => { for (const id of alt) { t.objectStore("kopf").delete(id); t.objectStore("dateien").delete(id); } });

@@ -1,0 +1,15 @@
+{
+  "hinweis": "Bausteine aus Workflow PDF Pro; nur mit tools/wfpdf-pro-nachziehen.mjs, nie von Hand ändern.",
+  "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
+  "pfad": "native/",
+  "commit": "bfded5a7a54859f1b7655bb9307e4de179ba9b67",
+  "dateien": {
+    "schreiben.js": "b17deadd662014be8caed438a60207e627a9979a67c59bf8c7958667809bcba5"
+  },
+  "ausschnitte": {
+    "schreiben.js": {
+      "aus": "native-ocr.js",
+      "quelle": "3158f567b0efa1871c884c0f8837ebe611b2abdd47d03d124c643b33f71e0377"
+    }
+  }
+}

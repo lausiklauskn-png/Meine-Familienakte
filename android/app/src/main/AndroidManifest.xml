@@ -12,8 +12,10 @@
         android:theme="@style/AppTheme">
 
         <service android:name=".ArbeitDienst" android:exported="false" android:foregroundServiceType="dataSync" />
+        <!-- 2.28.136: auch Schriftgröße, fette Schrift, Leserichtung, Farbmodus und Eingabegerät (DeX, Tastaturhülle) bauen das Fenster nicht neu auf –
+             ein Neuaufbau lädt die Seite neu, und offene Eingaben wären weg. Der Textzoom bleibt fest auf 100 % (MainActivity). -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale|fontWeightAdjustment|layoutDirection|colorMode|touchscreen"
             android:name=".MainActivity"
             android:screenOrientation="fullUser"
             android:label="@string/title_activity_main"

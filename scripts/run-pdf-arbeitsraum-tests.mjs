@@ -12,7 +12,7 @@ function raum(code = bruecke) {
     class Storage { constructor(){this.backing=new Map()} getItem(k){return this.backing.get(String(k))??null} setItem(k,v){this.backing.set(String(k),String(v))} removeItem(k){this.backing.delete(String(k))} }
     class IDBFactory { open(){zugriffe.db++;throw new Error('Unerlaubter permanenter Dokumentzugriff')} deleteDatabase(){zugriffe.db++;throw new Error('Unerlaubtes Löschen')} }
     const location={search:'?akte=1',origin:'https://example.invalid',protocol:'https:'};
-    const document={documentElement:{setAttribute(){}}};
+    const document={documentElement:{setAttribute(){}},addEventListener(n,f){(hooks['document:'+n]??=[]).push(f)}};
     const navigator={}; const indexedDB=new IDBFactory();
     const window={parent:{postMessage(){}},Storage,IDBFactory,document,navigator,indexedDB,location,addEventListener(n,f){(hooks[n]??=[]).push(f)}};
     const localStorage=window.localStorage=new Storage(); const sessionStorage=window.sessionStorage=new Storage();
