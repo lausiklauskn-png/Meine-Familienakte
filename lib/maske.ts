@@ -1336,7 +1336,8 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   const bleibtLesbar = (w: string) => { const k = w.trim().toLowerCase(); return nie.has(k) || (!H3_AUS() && (nieWoerter.has(k) || k.split(/[\s,]+/).every((x) => nie.has(x) || nieWoerter.has(x)))); };
   // 2.28.138 (Fund Datei-Organizer): ein „Wort“ ab 300 Zeichen ist kein lesbarer Text – als Ganzes verdeckt (als NUMMER, nie als Name), bevor es in Muster eingesetzt wird („Ab-Ab-…“,
   // 21 000 Zeichen, sprengte sie: „Stack overflow“). Der längste Doppelname und die längste Anschrift bleiben weit darunter.
-  if (!(globalThis as { __langesWortAlt?: boolean }).__langesWortAlt) text = text.replace(/[\p{L}\p{M}'’.-]{300,}/gu, (m) => { if (!/\p{L}{2}/u.test(m)) return m; const tok = Object.keys(map).find((k) => k.startsWith("⟦NUMMER-") && map[k] === m) || naechsterToken(map, "NUMMER"); map = { ...map, [tok]: m }; return tok; });
+  if (!(globalThis as { __langesWortAlt?: boolean }).__langesWortAlt) text = text.replace(/[\p{L}\p{M}'’.-]{300,}/gu, (lang) => lang.split(/((?:-{20,}|\.{20,}))/).map((m) => { // Füllstriche („Betrag-----… 12 EUR“) sind kein Wort: sie trennen
+    if (m.length < 300 || !/\p{L}{2}/u.test(m)) return m; const tok = Object.keys(map).find((k) => k.startsWith("⟦NUMMER-") && map[k] === m) || naechsterToken(map, "NUMMER"); map = { ...map, [tok]: m }; return tok; }).join(""));
   text = ocrUmlauteZusammen(text);
   const feste = festeSchuetzen(text, profil.nieVerdecken); text = feste.text;
   if (!M13_AUS()) text = gewoehnlicheFelder(text);
