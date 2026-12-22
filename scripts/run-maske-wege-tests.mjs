@@ -420,6 +420,10 @@ await fall("Trennstellen prüfen", async () => {
       const v = zu(`${vor}${nr} ${d}`), rest = v.replace(/⟦[^⟧]*⟧/g, ""); assert.ok(!/4321|987654|171|5550123|\(0\)/.test(rest), v); assert.ok(d === "2026" || d === "2. Mahnung" || v.endsWith(d), v);
     } } finally { delete globalThis.__maske15Aus; }
   });
+  await fall("Rufnummer direkt hinter einem Datum, einer Uhrzeit oder einer kurzen Zahl, mit Durchwahl „/12“: verdeckt; IBAN und Kontonummern bleiben ganz", () => {
+    if (GEGEN) globalThis.__rufDavorAlt = true; try { for (const v2 of ["am 03.01.2027 ", "am 03.01.27, ", "um 14:30 ", "Nr. 5 ", "Kd-Nr. 4711, ", "Seite 12 ", "2027 "]) for (const nr of ["04321 / 98 76 54", "+49 (4321) 987654", "0049 (0) 171 5550123", "0171 / 987 65 43", "0049 (0) 171 9876543/12"]) { const v = zu(v2 + nr); assert.ok(!/98|555|4321|171|65 43/.test(v.replace(/⟦[^⟧]*⟧/g, "").replace(v2, "")), v); } } finally { delete globalThis.__rufDavorAlt; }
+    for (const s of ["IBAN DE89 3704 0044 0532 0130 00", "Konto 12 34 0049 1234 567 890", "Zähler 1234 0049 5678 9012", "Betrag 5 000 000 EUR", "Maße 12 0,5 / 3,25 x 0,75 / 12345", "Zeitraum 5 01.02.2026 / 03.04.2026", "Rechnung 5 0,5 % Skonto (03.12.2026) 1.203,00"]) assert.deepEqual(maske.telefonSuchen(s), [], s);
+  });
   await fall0("Beträge und lange Zahlenreihen sind keine Rufnummern", () => {
     for (const s of ["Umsatz +12 000 000 000 Euro", "Umsatz +120 000 000 000 Euro", "Zählwerk 00 123 456 789 012 345 678", "Zeitraum 01.02.2026 (03.04.2026)"]) assert.deepEqual(maske.telefonSuchen(s), [], s);
   });
