@@ -32,7 +32,19 @@ const GRUPPEN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ \t]{1,4}[A-Z0-9]{4}){3,7}(?:
 export const ebnen = (t: string): string => (EBNEN_AUS() ? t : gleichZeichen(ohneUnsichtbares(t)).replace(/\r\n/g, "\n")
   .replace(/(?<=\p{L})-[ \t]*\n[ \t]*(?=\p{Ll})(?!(?:und|oder|bzw|sowie|bis|noch)(?!\p{L}))/gu, "").replace(GRUPPEN, (m) => m.replace(/[ \t]+/g, " ")));
 /** Schritt 1: Unsichtbares heraus, zerlegte Umlaute und Ligaturen zusammen. Das bleibt auch im Text, der hinausgeht. */
-const ohneUnsichtbares = (t: string) => t.normalize("NFC").replace(/[\ufb00-\ufb06\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize("NFKC"))
+/** Eine Zeichenklasse, keine Auswahl: überlappende Zweige liefen sich bei langen Ketten fest. */
+const UNSICHTBAR = "(?:(?![\\u0600-\\u0605\\u06dd])[\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u0000-\\u0008\\u000e-\\u001f\\u007f-\\u0084\\u0086-\\u009f])+";
+const LECK_TEILE_AUS = () => !!(globalThis as { __leckTeileAus?: boolean }).__leckTeileAus; // Gegenprobe: Stand 2.28.136
+/** „Mara|Testfeld“, „Telefon|0170 …“, „2026|Testfeld“ – nie in einer Mail-Adresse, nie vor einem kleinen Wort („Winter|reifen“). */
+const TRENNT_RE = new RegExp(`(?:(?<=[\\p{Ll}\\p{M}])${UNSICHTBAR}(?=\\p{Lu}\\p{M}*[\\p{Ll}.])|(?<=[\\p{Ll}\\p{M}])${UNSICHTBAR}(?=\\p{Nd}{2})|(?<=\\p{Nd})${UNSICHTBAR}(?=\\p{Lu}\\p{M}*\\p{Ll}))(?![^\\s@]{0,254}@)`, "gu");
+/** Weiches Trennzeichen oder ein anderes unsichtbares Zeichen neben einem Namen der Akte trennt zwei Wörter – fiele es nur weg, klebten sie zusammen („TestfeldProbewald“). */
+function namenTrennen(text: string, werte: string[]): string {
+  if (LECK_TEILE_AUS() || EBNEN_AUS() || !new RegExp(UNSICHTBAR, "u").test(text)) return text;
+  const teile = [...new Set(werte.flatMap((w) => ebnen(w).split(/[\s,-]+/)).filter((w) => w.length >= 3 && /^\p{L}+$/u.test(w)))];
+  for (const n of teile) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(${n})(${UNSICHTBAR})(?=\\p{L}{3})(?![^\\s@]{0,254}@)|(?<=\\p{L}{3})(${UNSICHTBAR})(${n})(?![\\p{L}\\p{N}])(?![^\\s@]{0,254}@)`, "giu"), (m, a, _x, _y, b, i, all) => (!/\p{Lu}/u.test(a ? all[i + m.length] : b[0]) ? m : a ? `${a} ` : ` ${b}`)); // „Winter­reifen“ ist nur getrennt
+  return text;
+}
+const ohneUnsichtbares = (t: string) => (LECK_TEILE_AUS() ? t : t.replace(TRENNT_RE, " ")).normalize("NFC").replace(/[\ufb00-\ufb06\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize("NFKC"))
   .replace(/\u00ad[\p{Zs}\t]*(?:\r?\n|[\r\u0085\u2028\u2029])[\p{Zs}\t]*(?=[\p{Ll}\d])/gu, "")
   .replace(/(?![\u0600-\u0605\u06dd])(?:\p{Cf}|\p{Default_Ignorable_Code_Point}|[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f])(?!(?<=[\u200c\u200d])\p{Script=Arabic})/gu, "");
 /** Schritt 2, nur für die Erkennung und Zeichen für Zeichen (gleiche Länge): jede Art Leerzeichen, Bindestrich, Zeilenwechsel, breite und fremde Ziffern. */
@@ -685,11 +697,12 @@ function festeSchuetzen(text: string): { text: string; zurueck: (t: string) => s
 }
 
 export function leckAusProfil(text: string, profil: MaskeProfil): string | null {
-  text = ohnePlatzhalter(ohneFeste(ebnen(text)));
-  const nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((w) => w.trim().toLowerCase()));
+  const wert = (v: string) => (LECK_TEILE_AUS() ? v : ebnen(v)).trim();
+  text = ohnePlatzhalter(ohneFeste(ebnen(namenTrennen(text, profil.personen))));
+  const nie = new Set([...(profil.nieVerdecken || []), ...profil.stellen].map((w) => wert(w).toLowerCase()));
   const werte = new Set<string>();
   for (const v of [...profil.personen, ...(profil.zusatz || [])]) {
-    const w = v.trim(); if (w.length < 4 || nie.has(w.toLowerCase())) continue;
+    const w = wert(v); if (w.length < 4 || nie.has(w.toLowerCase())) continue;
     werte.add(w);
     if (!/[@\d]/.test(w)) for (const t of w.split(/[\s,-]+/)) if (t.length >= 4 && /^\p{Lu}/u.test(t) && !istStopp(t) && !KEIN_NAMENSTEIL.has(t.toLowerCase()) && !nie.has(t.toLowerCase())) werte.add(t);
   }
@@ -701,7 +714,9 @@ export function leckAusProfil(text: string, profil: MaskeProfil): string | null 
     const woerter = H3_AUS()
       ? [...t.matchAll(/(?<![\p{L}\p{N}])[\p{Lu}][\p{L}0-9|'’-]*(?![\p{L}\p{N}])/gu)].map((m) => m[0].replace(/(?:['’]s|s|es|n)$/u, (e, o, all) => all.length - e.length >= 4 ? "" : e))
       : [...t.matchAll(/(?<![\p{L}\p{N}])[\p{Lu}][\p{L}0-9|'’-]*(?![\p{L}\p{N}])/gu)].filter((m) => !/(?:^|[^\p{L}])(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|im|am|vom|zum|zur|beim|ins)\s+$/iu.test(t.slice(Math.max(0, (m.index || 0) - 12), m.index || 0))).flatMap((m) => [m[0], m[0].replace(/['’]?s$/u, "")]);
-    const gefaltet = new Set(woerter.map(falten));
+    // 2.28.137: jeder Teil zählt auch einzeln – „Testfeld-Probewald“, „Mail-Testfeld-Ordner“, „Testfeld|42“, „Testfeld2024“
+    const einzeln = LECK_TEILE_AUS() ? [] : woerter.flatMap((w) => w.split(/[-'’|]+/).flatMap((x) => { const y = x.replace(/\d+$/, ""); return [x, y, y.replace(/s$/u, "")]; })).filter((x) => /^\p{Lu}/u.test(x));
+    const gefaltet = new Set([...woerter, ...einzeln].map(falten));
     for (const w of werte) {
       if (/\s|\d|@/.test(w)) {
         // N3 (Runde 4): ganze Namen, Anschriften, Nummern in jeder Schreibung („tore sandmoor“, „DEICHWEG 12“, „vs-2024-ab1234“), ganze Namen auch mit . _ -
@@ -902,7 +917,9 @@ const HAUPTWORT_ENDE = /(?:ung|ungen|heit|keit|schaft|tion|ität|nis|tum|ment|is
 export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWoerter: Set<string> = new Set(), text = ""): string[] {
   const out = new Set<string>();
   for (const name of namen) {
-    const teile = name.replace(/⟦[^⟧]*⟧/g, " ").split(/[\s,]+/).filter(Boolean);
+    const ganz = name.replace(/⟦[^⟧]*⟧/g, " ").split(/[\s,]+/).filter(Boolean);
+    // 2.28.137 (Fund Datei-Organizer): auch ohne Akte gilt jede Hälfte eines verdeckten Doppelnamens allein („Müller-Lüdtke“ → „Lüdtke zahlt morgen“)
+    const teile = LECK_TEILE_AUS() ? ganz : ganz.flatMap((t) => (t.includes("-") ? [t, ...t.split("-")] : [t]));
     if (teile.length < 2) continue;
     for (const teil of teile) {
       const w = teil.replace(/[.,;:]+$/, "");
@@ -1110,7 +1127,9 @@ function ganzesZuerst(text: string, map: Record<string, string>, namen: string[]
  *  `map` setzt Platzhalter aus früheren Texten fort. */
 export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string> = {}, wahl: MaskeWahl = {}): MaskeErgebnis {
   const e = (l?: string[]) => (l || []).map(ebnen), fr = wahl.firmenRegel;
-  const r = geebnetMaskieren(p, text, { ...profil, personen: e(profil.personen), stellen: e(profil.stellen), nieVerdecken: e(profil.nieVerdecken), zusatz: e(profil.zusatz), ...(profil.feste ? { feste: profil.feste.map((f) => ({ ...f, werte: e(f.werte) })) } : {}) }, werteEbnen(map), fr ? { ...wahl, firmen: false } : wahl);
+  text = namenTrennen(text, [...profil.personen, ...namenAusMap(map)]);
+  const mitSs = (l: string[]) => (LECK_TEILE_AUS() ? l : [...new Set([...l, ...l.filter((x) => x.includes("ß")).map((x) => x.replace(/ß/g, "ss"))])]); // „WEISS“ zu „Weiß“
+  const r = geebnetMaskieren(p, text, { ...profil, personen: mitSs(e(profil.personen)), stellen: e(profil.stellen), nieVerdecken: e(profil.nieVerdecken), zusatz: e(profil.zusatz), ...(profil.feste ? { feste: profil.feste.map((f) => ({ ...f, werte: e(f.werte) })) } : {}) }, werteEbnen(map), fr ? { ...wahl, firmen: false } : wahl);
   if (r.schonPseudonymisiert) return { ...r, map };
   const o = wieImOriginal(text, fr ? fr.zurueck(r.text) : r.text, r.map, map);
   const wie = new Map(Object.entries(r.map).map(([k, v]) => [v, o.map[k]]));
@@ -1221,6 +1240,15 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
       const tok = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k].toLowerCase() === t.toLowerCase()) || naechster();
       text = text.replace(re, tok); map = { ...map, [tok]: map[tok] || t };
     }
+  }
+  // 2.28.137: jeder Namensteil direkt vor einer Zahl, auch in GROSS („Mara2024“, „TESTFELD2024“)
+  if (!LECK_TEILE_AUS()) {
+    const teile = [...new Set([...profil.personen, ...(profil.zusatz || []), ...sicher, ...ausMap].filter((x) => !/[@\d]/.test(x) && !bleibtLesbar(x)).flatMap((x) => x.split(/[\s,-]+/)))]
+      .filter((x) => x.length >= 4 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !AMT_TITEL.test(x) && !nie.has(x.toLowerCase())).sort((a, b) => b.length - a.length);
+    for (const x of teile) text = text.replace(new RegExp(`(?<!\\p{L})(?:${esc(x)}|${esc(x.toLocaleUpperCase("de"))})(?=\\d)(?![^⟦⟧\\n]*⟧)`, "gu"), (m) => {
+      const tok = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k] === m) || naechsterToken(map, "NAME");
+      map = { ...map, [tok]: m }; return tok;
+    });
   }
   const ort = new Set<string>();
   if (!H4_AUS()) {

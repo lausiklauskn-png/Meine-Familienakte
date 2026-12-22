@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const GEGEN = process.argv.includes("--gegenprobe");
-if (GEGEN) { globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
+if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
 const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
@@ -245,6 +245,38 @@ await fall("Trennstellen prüfen", async () => {
   const a = trennAuftrag(tor, [s(OHNE), s(BRIEF)], [[0], [1]]);
   assert.deepEqual(a.zurueck, []); assert.deepEqual(a.gesendet, [1, 2]); assert.ok(/40,00 Euro/.test(a.auftrag), a.auftrag); dicht(a.auftrag, "Trennstellen");
 });
+// 2.28.137 (Fund der Privaten Akte): der letzte Wächter vor dem Senden prüft jeden Teil eines Worts einzeln
+{
+  const { leckVorDemSenden } = await import("../app/claude-direkt.ts"), akte = { personen: ["Mara Testfeld", "Jorin Weiß"], stellen: [] }, doppelt = { personen: ["Al Testfeld\u2011Probewald"], stellen: [] };
+  const STRICHE = ["-", "\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212", "\u00ad", "\u200b", "\u2060"];
+  const frei = STRICHE.flatMap((s) => [`Testfeld${s}Probewald`, `Probewald${s}Testfeld`, `Probewald${s}Testfelds Akte`, `TESTFELD${s}PROBEWALD`]).concat("Mail-Testfeld-Ordner", "Testfeld|42 Euro", "Testfeld\u2019Probewald", "Scan Testfeld2024.pdf", "Scan TESTFELD2024", "WEISS-ORDNER");
+  await fall("Wächter: ein Name neben einem Strich, Trennzeichen oder einer Zahl fällt auf – jede Schreibweise", () => { const still = frei.filter((x) => !leckVorDemSenden(`Brief an ${x}.`, akte).leck); assert.ok(!still.length, `übersehen: ${still.map((x) => JSON.stringify(x)).join(", ")}`); });
+  await fall("Wächter: Doppelname, der in der Akte selbst mit Sonderstrich steht", () => { const still = STRICHE.filter((s) => !leckVorDemSenden(`Brief an Testfeld${s}Probewald.`, doppelt).leck); assert.ok(!still.length, `übersehen bei ${still.map((s) => "U+" + s.codePointAt(0).toString(16)).join(", ")}`); });
+  await fall("Maske: Trennzeichen zwischen zwei Namen, Vorname vor einer Zahl, WEISS zu Weiß", () => { const v = [...frei, "Scan Mara2024.pdf", "Herrn Jorin WEISS", "WEISS zahlt"].map((x) => zu(`Brief an ${x} heute.`, claudeTor(p, akte))).filter((x) => /testfeld|mara|weiss/i.test(x)); assert.ok(!v.length, v.join(" | ")); });
+  await fall("Unsichtbares Zeichen zwischen zwei Angaben trennt sie, mit und ohne Akte (Regel wie im Datei-Organizer)", () => {
+    for (const z of ["\u00ad", "\u200b", "\u2060", "\ufeff"]) for (const [t2, muster, nurAkte] of [[`Mara${z}Testfeld zahlt`, /mara|testfeld/i], [`Herrn Ben${z}Probewald`, /ben|probewald/i], [`Telefon${z}0170 1234567`, /0170|4567/], [`Kundennummer${z}4711223344`, /4711/], [`2026${z}Testfeld`, /testfeld/i, true], [`MARA${z}TESTFELD zahlt`, /mara|testfeld/i, true]])
+      for (const profil of nurAkte ? [akte] : [akte, leer]) { const v = zu(t2, claudeTor(p, profil)); assert.ok(!muster.test(v), `U+${z.codePointAt(0).toString(16)}: ${v}`); }
+  });
+  await fall0("Lange Ketten unsichtbarer Zeichen halten Maske und Wächter nicht auf; Mail-Adressen bleiben ganz", () => {
+    const start = Date.now(); leckVorDemSenden(("a" + "\u200b".repeat(60)).repeat(2000) + "a\u200bB".repeat(5000), akte); assert.ok(Date.now() - start < 8000, `${Date.now() - start} ms`);
+    for (const z of ["\u00ad", "\u200b"]) assert.match(zu(`Mail an mara${z}Testfeld@example.org`, claudeTor(p, akte)), /^Mail an ⟦MAIL-\d+⟧$/);
+  });
+  await fall("Doppelname ohne Akte: jede Hälfte auch allein, auch im nächsten Text", () => {
+    for (const kopf of ["Sehr geehrte Frau Mara Müller-Lüdtke,", "Vertrag Mara Müller-Lüdtke ab Januar.", "Name: Müller-Lüdtke, Mara", "Familie Müller-Lüdtke", "Herrn JORIN MÜLLER-LÜDTKE"]) {
+      const v = zu(`${kopf}\nLüdtke zahlt morgen, Müller auch.`); assert.ok(!/müller|lüdtke/i.test(v), v);
+      const a = tor5.verdecken(kopf, {}), b = tor5.verdecken("Lüdtke zahlt morgen, Müller auch.", a.map); assert.ok(!/müller|lüdtke/i.test(b.text), `nächster Text: ${b.text}`);
+    }
+  });
+  await fall0("Doppelname: gewöhnliche Wörter, Orte und Firmen bleiben lesbar", () => {
+    const v = zu("Frau Winter-Klein,\nim Winter ist der Abschlag klein.\nStadtwerke Bonn-Beuel GmbH, Rhein-Sieg-Kreis. Bonn und Beuel, Rhein und Sieg."); assert.ok(["im Winter ist der Abschlag klein", "Bonn und Beuel, Rhein und Sieg", "Rhein-Sieg-Kreis"].every((x) => v.includes(x)), v);
+  });
+  await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {
+    const N = ["Testfeld", "Klein", "Winter", "Müller", "Stein", "Weiß", "Ernst"], W = [(n) => `${n}-Auftrag`, (n) => `der ${n}-Hof`, (n) => `Scan ${n}2024.pdf`, (n) => `${n.toUpperCase()}-REIFEN`, (n) => `${n}s-Akte`, (n) => `${n}-Bau GmbH`, (n) => `Mail-${n}-Ordner`, (n) => `${n}|42`, (n) => `${n.toUpperCase()} zahlt`, (n) => `https://${n}-shop.example/x`];
+    for (const n of N) for (const f of W) { const profil = { personen: [`Mara ${n}`], stellen: [] }, v = zu(`Guten Tag,\n${f(n)} – bitte prüfen. ${f("Mara")}`, claudeTor(p, profil)); assert.equal(leckVorDemSenden(v, profil).leck, false, `Fehlalarm: ${v}`); }
+    const winter = { personen: ["Mara Winter"], stellen: [] };
+    assert.ok(zu("Neue Winter\u00adreifen liegen im Keller.", claudeTor(p, winter)).includes("Winterreifen"), "getrenntes Alltagswort zerrissen");
+  });
+}
 await fall("Ausfüllen › Felder benennen: Seitentext und Beschriftung, Name groß, Steuer-ID, fremde Platzhalter", async () => {
   const { kiFelderVerdeckt } = await import("../lib/ausfuellen-ki.ts");
   const a = kiFelderVerdeckt(p, [{ nr: 1, seite: 0, x: 1, y: 1, w: 9, h: 2, typ: "text", text: "Vorname" }, { nr: 2, seite: 0, x: 1, y: 5, w: 9, h: 2, typ: "text", text: OHNE }], [`${BRIEF}\nName: DISTELKAMP, JORIN\nSteuer-ID 47158203699`], leer);
