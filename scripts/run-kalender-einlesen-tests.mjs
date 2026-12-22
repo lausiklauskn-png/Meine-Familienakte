@@ -63,8 +63,8 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   assert.equal(plan[0].art, "aendern"); assert.equal(plan[0].kalenderId, "primary", "in seinem Kalender, nicht im Zielkalender der Einstellung");
   assert.equal(plan[0].eintrag.quelle, true);
   const g = k.googleEreignis(plan[0].eintrag); assert.deepEqual(Object.keys(g).sort(), ["end", "start", "summary"]);
-  const m = k.graphEreignis(plan[0].eintrag); assert.deepEqual(Object.keys(m).sort(), ["end", "start", "subject"]);
-  const d = k.geraetEreignis(plan[0].eintrag, "Europe/Berlin"); assert.deepEqual(Object.keys(d).sort(), ["beginn", "ende", "titel", "zeitzone"]);
+  const m = k.graphEreignis(plan[0].eintrag); assert.deepEqual(Object.keys(m).sort(), ["end", "isAllDay", "start", "subject"]);
+  const d = k.geraetEreignis(plan[0].eintrag, "Europe/Berlin"); assert.deepEqual(Object.keys(d).sort(), ["beginn", "ende", "ganztags", "titel", "zeitzone"]);
   gruen("Hinausschreiben: eingelesener Termin wird nie entfernt; Änderung geht nur mit Titel und Zeit zurück (Google, Microsoft, Gerät)");
   // Nach dem Hinausschreiben trägt die Zuordnung den Stand des Eintrags (wie kalenderAbgleichen ihn vermerkt): Ruhe.
   const geaendert = { ...rec, data: { ...rec.data, title: "Elternabend 19 Uhr" } };
@@ -122,4 +122,42 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   globalThis.__kalenderNullAlt = true; assert.equal(e.einleseGeaendert(null0), true); delete globalThis.__kalenderNullAlt;
   n++; console.log("🟢 Kalender geholt ohne Änderung: keine grüne Meldung; mit Änderung schon; Gegenprobe alter Stand meldet 0 neu");
 }
+// 2.28.137 (Gerätefund Klaus 22.12.2026: „Abgehaktes kommt wieder“): Serien im Gerätekalender, Umhängen, nur im Fenster löschen, eigene Änderung ohne Frage.
+{
+  const ms = (tag) => Date.parse(`${tag}T16:00:00.000Z`), folge = (tag, titel = "Turnen", basis = "12") => ({ eintragId: `${basis}#${ms(tag)}`, kalenderId: "3", titel, beginn: `${tag}T16:00:00.000Z`, ende: `${tag}T17:00:00.000Z`, ganztags: false });
+  const heute = "2026-12-22", tage = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05"], serie = tage.map((t) => folge(t));
+  const alsFrist = (id, t, extra = {}) => { const f = e.felderAus(t), q = e.quelleAus(t, "geraet", f, "Familie"); return frist(id, { ...f, kalenderEintragen: true, kalenderQuelle: q, kalender: [{ anbieter: "geraet", kalenderId: "3", eintragId: t.eintragId, stand: q.stand, am: "t" }] }, extra); };
+  const plan = (recs, termine, o = {}) => e.einlesePlan(recs, termine, "geraet", { heute, ...o });
+  // neu: heute und künftige Folgen je ein Eintrag, vergangene nicht nachträglich als offen
+  assert.deepEqual(plan([], serie).map((s) => [s.art, s.felder.dueAt]), [["anlegen", "2026-12-22"], ["anlegen", "2026-12-29"], ["anlegen", "2027-01-05"]]);
+  const da = tage.slice(3).map((t, i) => alsFrist(`FRI-00001${i}`, folge(t))); da[0].status = "erledigt";
+  assert.ok(plan(da, serie).every((s) => s.art === "gleich"), "nochmal holen ändert nichts, Abgehaktes bleibt");
+  // alter Bestand: EIN Datensatz mit der bloßen EVENT_ID
+  const alt = (id, tag, status) => alsFrist(id, { ...folge(tag), eintragId: "12" }, { status });
+  const offen = plan([alt("FRI-000020", "2026-12-29", "offen")], serie); assert.deepEqual(offen.map((s) => [s.art, s.felder.dueAt]), [["anlegen", "2026-12-22"], ["umhaengen", "2026-12-29"], ["anlegen", "2027-01-05"]]);
+  const fertig = plan([alt("FRI-000021", "2027-01-05", "erledigt")], serie); assert.deepEqual(fertig.map((s) => [s.art, s.felder.dueAt, !!s.tag]), [["umhaengen", "2026-12-22", true], ["anlegen", "2026-12-29", false], ["anlegen", "2027-01-05", false]], "abgehakt und in die Zukunft gesprungen → letzte Folge bis heute");
+  // neue Kennung beim Anbieter (Konto neu eingerichtet): derselbe Datensatz, Stand bleibt, nichts wird archiviert
+  const einzel = { eintragId: "50", kalenderId: "3", titel: "Zahnarzt", beginn: "2026-12-30T09:00:00.000Z", ende: null, ganztags: false }, neu = { ...einzel, eintragId: "81" }, fenster = { von: new Date("2026-11-22"), bis: new Date("2027-12-22") };
+  for (const status of ["offen", "erledigt"]) { const r = alsFrist("FRI-000030", einzel, { status }); assert.deepEqual(plan([r], [neu, ...e.fehlendeTermine([r], [neu], "geraet", "3", fenster)]).map((s) => [s.art, s.recordId]), [["umhaengen", "FRI-000030"]]); }
+  // gelöscht gilt nur, was im gelesenen Fenster fehlt
+  const weg = (tag) => e.fehlendeTermine([alsFrist("FRI-000040", { ...einzel, beginn: `${tag}T09:00:00.000Z` })], [], "geraet", "3", fenster).length;
+  assert.deepEqual(["2026-10-01", "2026-12-30", "2028-02-01"].map(weg), [0, 1, 0]);
+  // eigene Änderung kommt zurück: hier und dort gleich → keine Frage
+  const g = termin("g9", "Elternabend", "2026-12-29T18:00:00Z"), rg = frist("FRI-000050", { ...e.felderAus({ ...g, titel: "Elternabend Aula" }), kalenderQuelle: e.quelleAus(g, "google", e.felderAus(g)) });
+  const still = e.einlesePlan([rg], [{ ...g, titel: "Elternabend Aula" }], "google"); assert.deepEqual([still[0].art, still[0].still], ["aendern", true]); assert.equal(e.einleseZaehlung(still).aendern, 0);
+  // ganztägig bleibt ganztägig (Google, Microsoft, Gerät)
+  const ur = termin("g10", "Urlaub", "2026-12-24", { ganztags: true, ende: "2026-12-27" }), uf = e.felderAus(ur), uq = e.quelleAus(ur, "google", uf), ru = frist("FRI-000060", { ...uf, title: "Urlaub Nordsee", kalenderEintragen: true, kalenderQuelle: uq, kalender: [{ anbieter: "google", kalenderId: "primary", eintragId: "g10", stand: uq.stand, am: "t" }] });
+  const ue = k.abgleichPlan([ru], { anbieter: "google", kalenderId: "primary" })[0].eintrag;
+  assert.deepEqual(k.googleEreignis(ue), { summary: "Urlaub Nordsee", start: { date: "2026-12-24", dateTime: null }, end: { date: "2026-12-27", dateTime: null } });
+  assert.equal(k.graphEreignis(ue).isAllDay, true); assert.deepEqual([k.geraetEreignis(ue, "Europe/Berlin").ganztags, k.geraetEreignis(ue, "Europe/Berlin").ende], [true, Date.UTC(2026, 11, 27)]);
+  gruen("Serie: je Folge ein Eintrag, Abgehaktes bleibt; alter Bestand wird umgehängt; neue Kennung behält den Stand; gelöscht nur im Fenster; eigene Änderung ohne Frage; ganztägig bleibt ganztägig");
+  // Gegenprobe alter Stand: alle Folgen unter einer Kennung, der abgehakte Datensatz springt
+  globalThis.__kalenderSerieAlt = true;
+  const altPlan = plan([alt("FRI-000021", "2026-12-22", "erledigt")], serie.map((t) => ({ ...t, eintragId: "12" })));
+  assert.ok(altPlan.filter((s) => s.art === "aendern").length >= 4, JSON.stringify(altPlan.map((s) => s.art)));
+  assert.equal(e.fehlendeTermine([alsFrist("FRI-000040", { ...einzel, beginn: "2028-02-01T09:00:00.000Z" })], [], "geraet", "3", fenster).length, 1);
+  delete globalThis.__kalenderSerieAlt;
+  gruen("Gegenprobe alter Stand: ein Datensatz für die ganze Serie springt auf andere Folgen; ein nicht gelesener Termin galt als gelöscht");
+}
+
 console.log(`\nKalender einlesen: ${n} Proben grün.`);

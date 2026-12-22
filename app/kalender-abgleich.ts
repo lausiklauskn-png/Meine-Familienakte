@@ -3,6 +3,7 @@
 import { workspaceStorage } from "../lib/demo-workspace.ts";
 import { abgleichPlan, ERINNERUNG_VORGABE, erinnerungenOrdnen, icsDatei, kalenderEintrag, kalenderFelder, kalenderUid, soll, type ErinnerungsWahl, type KalenderAnbieter, type KalenderEintrag } from "../lib/kalender";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
+import { lokaleFelder, lokalStand } from "../lib/kalender-einlesen";
 import { ANBIETER, KalenderFehler } from "./kalender-anbieter";
 import { dateiAusgeben } from "./dateiausgabe";
 import { updateLocalScheduleKalender } from "./local-vault";
@@ -45,16 +46,24 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
   const ergebnis: AbgleichErgebnis = { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [] };
   const aenderungen: Parameters<typeof updateLocalScheduleKalender>[1] = [];
   const am = new Date().toISOString();
+  // 2.28.137: bevor ein geholter Termin zurückgeschrieben wird, nachsehen, ob er dort inzwischen auch geändert wurde – dann bleibt er liegen,
+  // bis die Frage beim Holen beantwortet ist (vorher überschrieb die Akte die Änderung im Kalender ungefragt).
+  const warten = new Set<string>();
+  if (plan.some((s) => s.art === "aendern" && s.eintrag.quelle) && einst.einlesen?.an) {
+    const v = await (await import("./kalender-einlesen")).einlesenVorbereiten(records, einst);
+    for (const s of v.schritte) if (s.art === "konflikt") warten.add(s.recordId);
+    if (v.fehler.length) { ergebnis.fehler.push(v.fehler[0]); for (const s of plan) if (s.art === "aendern" && s.eintrag.quelle) warten.add(s.recordId); }
+  }
   for (const schritt of plan) {
     try {
-      if (schritt.art === "gleich") { ergebnis.gleich++; continue; }
+      if (schritt.art === "gleich" || warten.has(schritt.recordId)) { ergebnis.gleich++; continue; }
       const hier = { anbieter: einst.anbieter, kalenderId: schritt.kalenderId }; // je Eintrag eigener Kalender möglich
       if (schritt.art === "entfernen") {
         await anbieter.entfernen(schritt.kalenderId, schritt.zuordnung.eintragId);
         aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: null }); ergebnis.entfernt++; continue;
       }
       const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined);
-      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, am } });
+      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;
     } catch (grund) {
       ergebnis.fehler.push(`${schritt.recordId}: ${grund instanceof Error ? grund.message : String(grund)}`);
