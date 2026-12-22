@@ -267,7 +267,12 @@ await fall("Trennstellen prüfen", async () => {
       const a = tor5.verdecken(kopf, {}), b = tor5.verdecken("Lüdtke zahlt morgen, Müller auch.", a.map); assert.ok(!/müller|lüdtke/i.test(b.text), `nächster Text: ${b.text}`);
     }
   });
+  await fall("Doppelname der Akte: jede Hälfte ist verdeckt oder hält den Text auf – nie still lesbar", () => {
+    for (const name of ["Mara Müller-Lüdtke", "Mara Rhein-Main", "Jorin Winter-Klein", "Ann-Kathrin Brink"]) { const [a, b] = name.split(" ").find((x) => x.includes("-")).split("-"), profil = { personen: [name], stellen: [] };
+      for (const satz of [`${b} zahlt morgen.`, `${a} ruft an. Bitte ${b} fragen.`, `Hat ${b} bezahlt?`, `Scan ${b}2024.pdf`]) { const r = claudeTor(p, profil).verdecken(satz, {}); assert.ok(r.leck !== null || !new RegExp(`${a}|${b}`).test(r.text), `${name}: ${r.text}`); assert.ok(leckVorDemSenden(satz, profil).leck, `Wächter still: ${satz}`); } }
+  });
   await fall0("Doppelname: gewöhnliche Wörter, Orte und Firmen bleiben lesbar", () => {
+    for (const [t2, wort] of [["Name: Rhein-Main-Verkehrsverbund\nMain bleibt.", "Main bleibt"], ["Empfänger: Kfz-Haftpflicht Versicherung\nHaftpflicht zahlt.", "Haftpflicht zahlt"], ["Kontakt: Haus-Service Team\nService hilft.", "Service hilft"], ["Fahrkarte vom Rhein-Main-Verkehrsverbund. Der Main ist schön.", "Der Main ist schön"]]) assert.ok(zu(t2).includes(wort), zu(t2));
     const v = zu("Frau Winter-Klein,\nim Winter ist der Abschlag klein.\nStadtwerke Bonn-Beuel GmbH, Rhein-Sieg-Kreis. Bonn und Beuel, Rhein und Sieg."); assert.ok(["im Winter ist der Abschlag klein", "Bonn und Beuel, Rhein und Sieg", "Rhein-Sieg-Kreis"].every((x) => v.includes(x)), v);
   });
   await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {

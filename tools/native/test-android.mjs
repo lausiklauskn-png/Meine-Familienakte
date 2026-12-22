@@ -86,6 +86,26 @@ if (existsSync(path.join(root, "dist/index.html"))) check("dist: Klebstoff im Pa
   const gradle = read("android/build.gradle");
   check("Gradle: Googles Spiegel von Maven Central vor mavenCentral() (buildscript und allprojects)", spiegelZuerst(gradle));
   check("Gradle: Gegenprobe – ohne Spiegel erkannt", !spiegelZuerst(gradle.replaceAll("maven-central.storage-download.googleapis.com", "x.invalid")));
+  // 22.12.2026 (Lauf 51090904408): :capacitor-android bringt ein eigenes buildscript mit mavenCentral() mit – der Spiegel muss auch dort zuerst stehen.
+  // Mit echtem Gradle an einem Nachbau gemessen: Reihenfolge der Quellen je Projekt, ohne etwas zu laden.
+  const block = read("android/settings.gradle").match(/gradle\.beforeProject \{[\s\S]*?\n\}/)?.[0] || "";
+  check("Gradle: Spiegel steht in settings.gradle vor der Auswertung jedes Projekts", /buildscript\.repositories/.test(block) && /maven-central\.storage-download\.googleapis\.com/.test(block));
+  const { spawnSync } = await import("node:child_process"), { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs"), { tmpdir } = await import("node:os");
+  if (spawnSync("gradle", ["--version"], { encoding: "utf8" }).status === 0) {
+    const messen = (vorspann) => {
+      const ort = mkdtempSync(path.join(tmpdir(), "fa-spiegel-"));
+      try {
+        mkdirSync(path.join(ort, "unter")); writeFileSync(path.join(ort, "settings.gradle"), `${vorspann}\ninclude ':unter'\n`); writeFileSync(path.join(ort, "build.gradle"), gradle.match(/allprojects \{[\s\S]*?\n\}/)[0]);
+        const eigene = read("node_modules/@capacitor/android/capacitor/build.gradle").match(/buildscript \{\s*(repositories \{[\s\S]*?\n {4}\})/)?.[1] || "repositories { mavenCentral() }";
+        writeFileSync(path.join(ort, "unter/build.gradle"), `buildscript { ${eigene} }\nprintln "QUELLEN " + buildscript.repositories.collect { it.url.toString() }.join(" ")\nprintln "QUELLEN " + repositories.collect { it.url.toString() }.join(" ")\n`);
+        const r = spawnSync("gradle", ["-q", "--no-daemon", "--offline", "help"], { cwd: ort, encoding: "utf8", timeout: 180000 }), zeilen = r.stdout.split("\n").filter((z) => z.startsWith("QUELLEN"));
+        return { ok: zeilen.length === 2 && zeilen.every((z) => { const g = z.indexOf("maven-central.storage-download.googleapis.com"), c = z.indexOf("repo.maven.apache.org"); return g >= 0 && c > g; }), text: zeilen.join(" | ") || r.stderr.slice(0, 400) };
+      } finally { rmSync(ort, { recursive: true, force: true }); }
+    };
+    const mit = messen(block), ohne = messen("");
+    check("Gradle (echt): im Unterprojekt mit eigenem buildscript kommt der Spiegel vor Maven Central", mit.ok, mit.text);
+    check("Gradle (echt): Gegenprobe – ohne den Block fragt es Maven Central zuerst", !ohne.ok && /repo\.maven\.apache\.org/.test(ohne.text), ohne.text);
+  } else console.log("• Gradle nicht installiert: Reihenfolge der Quellen nur am Text geprüft");
   const { readdirSync } = await import("node:fs");
   const ohneCache = readdirSync(path.join(root, ".github/workflows")).filter((f) => /\.ya?ml$/.test(f)).filter((f) => { const t = read(`.github/workflows/${f}`); return /gradlew/.test(t) && !/cache: gradle/.test(t); });
   check("CI: jeder Lauf mit gradlew speichert Gradle zwischen (setup-java cache: gradle)", ohneCache.length === 0, ohneCache.join(", "));
