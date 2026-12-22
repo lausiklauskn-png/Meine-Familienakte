@@ -9,6 +9,13 @@ export async function appMenu(page, gruppe, eintrag) {
   await page.waitForFunction((e) => [...document.querySelectorAll('.mega-menu button strong')].some((s) => s.textContent.trim() === e), eintrag, { timeout: 15000 });
   await page.evaluate((e) => [...document.querySelectorAll('.mega-menu button')].find((b) => b.querySelector('strong')?.textContent.trim() === e).click(), eintrag);
 }
+/** Einstellungen sind eine Liste zum Aufklappen (2.28.136): Seite öffnen und den Abschnitt mit `inhalt` aufklappen, wie ein Nutzer. */
+export async function einstellungOeffnen(page, inhalt) {
+ await appMenu(page,'Hilfe','Einstellungen');
+ const abschnitt=page.locator('details[data-einst]').filter({has:page.locator(inhalt)});await abschnitt.waitFor();
+ if(!await abschnitt.evaluate(d=>d.open))await abschnitt.locator('summary').first().click();
+ await page.locator(inhalt).waitFor();
+}
 export async function openDemoFixture(page) {
   await page.waitForSelector('.site-header[data-demo-bereit="ja"]', { state: 'attached', timeout: 120000 });
   if (new URL(page.url()).searchParams.get('demo') !== '1') {
