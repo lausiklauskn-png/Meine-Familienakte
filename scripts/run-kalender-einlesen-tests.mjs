@@ -145,6 +145,26 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   // eigene Änderung kommt zurück: hier und dort gleich → keine Frage
   const g = termin("g9", "Elternabend", "2026-12-29T18:00:00Z"), rg = frist("FRI-000050", { ...e.felderAus({ ...g, titel: "Elternabend Aula" }), kalenderQuelle: e.quelleAus(g, "google", e.felderAus(g)) });
   const still = e.einlesePlan([rg], [{ ...g, titel: "Elternabend Aula" }], "google"); assert.deepEqual([still[0].art, still[0].still], ["aendern", true]); assert.equal(e.einleseZaehlung(still).aendern, 0);
+  // zweimal hier geändert, ohne dazwischen zu holen (Rückschritt aus #470, Fund Private Brain Pro): die erste Änderung kommt zurück – keine fremde, keine Frage, die zweite geht hinaus
+  {
+    const g2 = termin("g11", "Elternabend", "2026-12-29T18:00:00Z", { ende: "2026-12-29T20:00:00Z" }), f0 = e.felderAus(g2), ziel = { anbieter: "google", kalenderId: "primary" };
+    const basis = frist("FRI-000051", { ...f0, title: "Elternabend Aula", kalenderEintragen: true, kalenderQuelle: e.quelleAus(g2, "google", f0), kalender: [{ ...ziel, eintragId: "g11", stand: "alt", am: "" }] });
+    const raus1 = k.abgleichPlan([basis], ziel)[0]; assert.equal(raus1.art, "aendern");
+    const nach1 = { ...basis.data, kalender: [{ ...ziel, eintragId: "g11", stand: raus1.eintrag.stand, am: "" }], kalenderQuelle: { ...basis.data.kalenderQuelle, standLokal: e.lokalStand(e.lokaleFelder(basis)), geschrieben: e.zeitStand(raus1.eintrag) } };
+    const zwei = { ...basis, data: { ...nach1, title: "Elternabend Aula 2" } };
+    // derselbe Zeitpunkt in anderer Schreibweise des Anbieters
+    const dort1 = { ...g2, titel: raus1.eintrag.titel, beginn: "2026-12-29T19:00:00+01:00", ende: "2026-12-29T21:00:00+01:00", geaendert: "2026-12-22T10:00:00Z" };
+    assert.deepEqual(e.einlesePlan([zwei], [dort1], "google").map((s) => s.art), ["gleich"]);
+    assert.deepEqual(k.abgleichPlan([zwei], ziel).map((s) => [s.art, s.eintrag?.titel]), [["aendern", "Elternabend Aula 2"]]);
+    // wirklich dort geändert (Titel, Beginn oder nur das Ende): weiter eine Frage
+    for (const x of [{ titel: "Elternabend Turnhalle" }, { beginn: "2026-12-29T18:30:00Z" }, { ende: "2026-12-29T21:30:00Z" }]) assert.deepEqual(e.einlesePlan([zwei], [{ ...dort1, ...x }], "google").map((s) => s.art), ["konflikt"], JSON.stringify(x));
+    // ganztägig ebenso
+    const u = termin("g12", "Urlaub", "2026-12-24", { ganztags: true, ende: "2026-12-27" }), fu = e.felderAus(u), r1 = frist("FRI-000061", { ...fu, title: "Urlaub A", kalenderEintragen: true, kalenderQuelle: e.quelleAus(u, "google", fu), kalender: [{ ...ziel, eintragId: "g12", stand: "alt", am: "" }] }), w = k.abgleichPlan([r1], ziel)[0].eintrag;
+    const r2 = { ...r1, data: { ...r1.data, title: "Urlaub B", kalenderQuelle: { ...r1.data.kalenderQuelle, geschrieben: e.zeitStand(w), standLokal: e.lokalStand(e.lokaleFelder(r1)) } } };
+    assert.deepEqual(e.einlesePlan([r2], [{ ...u, titel: "Urlaub A" }], "google").map((s) => s.art), ["gleich"]);
+    globalThis.__kalenderEigeneAlt = true; assert.deepEqual(e.einlesePlan([zwei], [dort1], "google").map((s) => s.art), ["konflikt"]); delete globalThis.__kalenderEigeneAlt;
+    gruen("Zweimal hier geändert ohne Holen: keine Frage, die zweite Änderung geht hinaus; fremde Änderung fragt weiter; Gegenprobe Stand #470 fragt fälschlich");
+  }
   // ganztägig bleibt ganztägig (Google, Microsoft, Gerät)
   const ur = termin("g10", "Urlaub", "2026-12-24", { ganztags: true, ende: "2026-12-27" }), uf = e.felderAus(ur), uq = e.quelleAus(ur, "google", uf), ru = frist("FRI-000060", { ...uf, title: "Urlaub Nordsee", kalenderEintragen: true, kalenderQuelle: uq, kalender: [{ anbieter: "google", kalenderId: "primary", eintragId: "g10", stand: uq.stand, am: "t" }] });
   const ue = k.abgleichPlan([ru], { anbieter: "google", kalenderId: "primary" })[0].eintrag;

@@ -50,9 +50,10 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, onErste, aktione
   /** Platz für eine Meldung an derselben Stelle (z. B. „Gespeichert ✓“). */
   children?: ReactNode;
 }) {
-  if (!gesamt) return null;
+  // Hooks immer zuerst: eine leere Liste (gesamt 0 → n → 0) darf ihre Reihenfolge nicht ändern, sonst bricht React die Seite ab.
   const schmal = useSchmal();
   const [erklaert, setErklaert] = useState(false);
+  if (!gesamt) return null;
   const alle = gewaehlt > 0 && gewaehlt === gesamt;
   // Feste Regel „Alle-Haken“ (Klaus 14.12.2026 über HS2): EIN Haken oben an der Liste wie im Mail-Programm – Tipp = alle an, noch einmal =
   // alle aus; bei Teilauswahl Zwischenzustand (Strich, aria-checked „mixed“), der nächste Tipp wählt alle. Daneben „n gewählt“ und direkt

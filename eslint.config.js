@@ -14,7 +14,9 @@ export default tseslint.config(
     plugins: { "react-hooks": reactHooks, "jsx-a11y": jsxA11y },
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      // 2.28.138: ausdrücklich, nicht über „recommended“ – dessen Regeln kamen hier nie an, ein Hook hinter einem frühen return blieb unbemerkt (Auswahl-Leiste).
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
       ...jsxA11y.configs.recommended.rules,
       // Steuerzeichen in Mustern sind Absicht: sie säubern Dateinamen und erkennen Binärinhalt (local-vault, family-assignment).
       "no-control-regex": "off",
