@@ -132,6 +132,18 @@ const weg = (liste, tor) => { for (const [t, ...klar] of liste) { const v = zu(t
 await fall("Teil 3: zerlegte Umlaute, besondere Leerzeichen, weiche und unsichtbare Trenner im Namen", async () => {
   const N = "Mühlbach".normalize("NFD"); weg([[`Ilka ${N} und Frau Jana ${N}`, "Mühlbach"], ["Frau\u00a0Jana\u2009Distelkamp", "Jana", "Distelkamp"], ["Ma\u200bra Test\u00adfeld und Mara\u00adTestfeld", "Test", "Mara", "ra "]]);
 });
+await fall("Teil 3: unsichtbare Zeichen mitten in Name und IBAN – mit und ohne Akte, auch am letzten Wächter vor dem Senden", async () => {
+  const { leckVorDemSenden } = await import("../app/claude-direkt.ts"), akte = { personen: ["Mara Brinkhoff"], stellen: [] };
+  for (const z of ["\u00ad", "\u00ad\n", "\u200b", "\u2060", "\u200e", "\u202c", "\u2066", "\u034f", "\u180e", "\ufe0f", "\ufeff", "\u0001", "\u{e0020}"]) {
+    const name = `U+${z.codePointAt(0).toString(16)}`, t = `Sehr geehrte Frau Brink${z}hoff, Konto DE02 1203 0000${z.trim()} 0000 2020 51, danke Brinkhoff.`;
+    for (const profil of [leer, akte]) { const v = zu(t, claudeTor(p, profil)); assert.ok(!/Brink|hoff|1203|2020/.test(v), `${name}: ${v}`); }
+    assert.ok(leckVorDemSenden(`Konto DE02 1203 0000${z.trim()} 0000 2020 51`, akte).leck, `${name}: Wächter sieht die IBAN nicht`);
+  }
+  weg([["IBAN \uff24\uff25\uff10\uff12 1203 0000 0000 2020 51", "1203", "2020"], ["Herr Ole P\ufb01ster zahlt. P\ufb01ster kommt.", "ster"]]);
+});
+await fall0("Teil 3: Arabisch, Emoji und Seitenvorschub bleiben lesbar", async () => {
+  const v = zu("می\u200cخواهم الخدمة\fZweite Seite 👍 ab 3. März"); assert.ok(v.includes("می\u200cخواهم الخدمة\fZweite Seite 👍 ab 3. März"), JSON.stringify(v));
+});
 await fall("Teil 3: Versicherten-, Karten- und Kontonummern mit Punkt, doppeltem Leerzeichen, Zeilenumbruch; Betrag und Datum bleiben", async () => {
   for (const x of ["A.123.456.780", "a  123  456  780", "A 123 456\n780", "4111  1111  1111  1111", "4111.1111.1111.1111", "4111 1111\n1111 1111", "DE89.3704.0044.0532.0130.00"]) { const v = zu(`Nummern: ${x} und Betrag 1.234,56 Euro am 11.02.2027`); assert.ok(!/456.{0,3}780|1111|3704/.test(v) && v.includes("1.234,56 Euro am 11.02.2027"), v); }
 });

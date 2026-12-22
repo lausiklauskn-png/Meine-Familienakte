@@ -22,9 +22,14 @@ const EIGENER_KOPF = /^\s*⟦PSEUDONYMISIERT v\d+⟧[ \t]*\n?/;
 /** Eckige Doppelklammern, die nicht zu einem eigenen Platzhalter gehören, werden runde Klammern; der Inhalt bleibt Text und wird
  *  danach ganz normal verdeckt. `firmen`: Merker ⟦F1⟧ aus `firmenSchuetzen` behalten – nur, wenn der Text vorher schon einmal hier war. */
 const M13_AUS = () => !!(globalThis as { __maske13Aus?: boolean }).__maske13Aus; // Gegenprobe: Stand ohne Maske Teil 3
-/** Gleiche Zeichen gleich schreiben: zerlegte Umlaute („u“ + Trema), besondere Leerzeichen, unsichtbare und weiche Trenner – sonst erkennt kein
- *  Muster den Namen oder die Nummer. Arabische Verbinder bleiben. */
-export const ebnen = (t: string): string => (M13_AUS() ? t : t.normalize("NFC").replace(/[\u00ad\u200b-\u200f\u2060-\u2064\ufeff](?!\p{Script=Arabic})/gu, "").replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, " "));
+/** Gleiche Zeichen gleich schreiben: zerlegte Umlaute („u“ + Trema), besondere Leerzeichen, breite Zeichen und Ligaturen („ﬁ“), und alles
+ *  Unsichtbare heraus (weiche Trenner, Format- und Steuerzeichen, Variantenwähler – kommen in Newslettern und PDFs auch ohne Absicht vor). Sonst
+ *  erkennt kein Muster den Namen oder die Nummer. Verdecken, Leck-Prüfung und Schleuse sehen damit denselben Text. Arabische Verbinder bleiben. */
+export const ebnen = (t: string): string => (M13_AUS() ? t : t.normalize("NFC").replace(/[\uff01-\uff5e\ufb00-\ufb06]/g, (c) => c.normalize("NFKC"))
+  .replace(/\u00ad[ \t]*\r?\n[ \t]*(?=\p{Ll})/gu, "").replace(/\r\n?|[\u0085\u2028\u2029]/g, "\n")
+  // eslint-disable-next-line no-control-regex
+  .replace(/(?![\u0600-\u0605\u06dd])(?:\p{Cf}|\u034f|\u17b4|\u17b5|\p{Variation_Selector}|[\u115f\u1160\u3164\uffa0\u0000-\u0008\u000b\u000e-\u001f\u007f-\u009f])(?!(?<=[\u200c\u200d])\p{Script=Arabic})/gu, "")
+  .replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g, " "));
 export function fremdeEntschaerfen(text: string, map: Record<string, string> = {}, firmen = false): { text: string; fremd: number; eigene: number } {
   text = ebnen(text);
   if (FREMD_AUS()) return { text, fremd: 0, eigene: 0 };
@@ -49,6 +54,7 @@ const ohnePlatzhalter = (text: string) => (FREMD_AUS() ? text : text.replace(BEK
  *  Nummer mit stimmender Prüfziffer (IBAN, Steuer-ID, Krankenversicherten-, Rentenversicherungsnummer) – beides verdeckt die Maske immer. */
 export function unverdecktZeichen(text: string): string | null {
   if (FREMD_AUS()) return null;
+  text = ebnen(text);
   const fremd = text.match(FREMDE_ART); if (fremd) return fremd[0];
   for (const m of text.matchAll(/(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?:[ \t]?[A-Z0-9]){11,30}(?![A-Za-z0-9])/g)) if (istIban(m[0])) return m[0];
   for (const m of text.matchAll(KARTE_RE)) if (istKartenNr(m[0])) return m[0];
