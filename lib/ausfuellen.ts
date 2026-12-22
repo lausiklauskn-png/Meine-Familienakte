@@ -183,7 +183,7 @@ export function kiFelderAuftrag(kandidaten: KiKandidat[], seitenText: string[]):
     "Antworte NUR mit JSON in genau dieser Form, ohne weiteren Text:",
     '{"felder":[{"nr":1,"bezeichnung":"Vorname","typ":"text"}],"kein":[]}',
     "typ ist einer von: text, datum, kaestchen, unterschrift, email, telefon. In \"kein\" stehen Nummern, die keine Eingabestelle sind.",
-    "Platzhalter wie [PERSON_1] bitte unverändert lassen.",
+    "Platzhalter wie ⟦NAME-1⟧ bitte unverändert lassen.",
     "",
     "Eingabestellen:",
     ...zeilen,

@@ -81,6 +81,10 @@ type Rueckfrage = Anlass & { antworten: (ja: boolean) => void };
 
 const pseudo = () => (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym;
 /** Ohne Maske (offen): der Text bleibt, wie er ist. Platzhalter aus früheren Aufträgen des Gesprächs führt die Maske weiter zurück. */
+/** Steht in der Lagezeile jeder Frage, bei der Gesundheit frei war – daran erkennt die App (auch bei gespeicherten Gesprächen), dass der
+ *  alte Verlauf nach „Gesundheit verdecken“ nicht noch einmal mitgehen darf. */
+const GESUNDHEIT_FREI = "Gesundheit: freigegeben";
+const verlaufMitGesundheit = (verlauf: Nachricht[]) => JSON.stringify(verlauf.filter((n) => n.role === "user")).includes(` · ${GESUNDHEIT_FREI}`);
 const OFFEN_TOR: Tor = { verdecken: (text, map) => ({ text, map, leck: null }), zurueck: (text) => ({ text, offen: [] }), pruefen: () => [] };
 /** Kurzwort je Modell für die Auswahl oben (Klaus 01.12.2026: die Wahl soll sichtbar sein – schwierige Aufgaben mit Opus). */
 const MODELL_WORT: Record<string, string> = { "claude-opus-5-5": "gründlich", "claude-sonnet-5-5": "ausgewogen", "claude-haiku-5-5": "günstig" };
@@ -376,8 +380,8 @@ export default function ClaudeChat({ seite, documents, records, profil, basic, z
       const gemeldet = new Set<string>();
       const aufSchritt = (s: Schritt) => { for (const x of s.gesperrt) if (!gemeldet.has(x.kennung)) { gemeldet.add(x.kennung); anhaengen({ art: "halt", titel: x.titel, grund: x.grund }); } };
       const r = await auftragFahren({
-        bote: claudeBote(stand.schluessel), modell: einstellungen.modell, modus, verlauf: g.verlauf, map: g.map, frage: text,
-        lage: `Heute: ${new Date().toISOString().slice(0, 10)} · Geöffnete Seite der App: ${seite}${frueher ? ` · Deine Vorschläge bisher: ${frueher}` : ""} · Ausgeschaltete Werkzeuge: ${aus.length ? aus.join(", ") : "keine"}`,
+        bote: claudeBote(stand.schluessel), modell: einstellungen.modell, modus, verlauf: g.verlauf, map: g.map, frage: text, verlaufVerwerfen: gesundheitAn && verlaufMitGesundheit(g.verlauf),
+        lage: `Heute: ${new Date().toISOString().slice(0, 10)} · Geöffnete Seite der App: ${seite}${gesundheitAn ? "" : ` · ${GESUNDHEIT_FREI}`}${frueher ? ` · Deine Vorschläge bisher: ${frueher}` : ""} · Ausgeschaltete Werkzeuge: ${aus.length ? aus.join(", ") : "keine"}`,
         zuschnitt: { werkzeuge: aktiveWerkzeuge(wahl) },
         ...(mit.length ? { bilder: mit.map((b) => ({ typ: b.typ, daten: b.daten })) } : {}),
         ...(offenDoc && offen ? { offen: offenFuerUnterlage(offenDoc, g.kennungen.unterlagen, offen.wo, false) } : {}),

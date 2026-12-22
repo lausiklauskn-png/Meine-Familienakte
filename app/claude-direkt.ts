@@ -1,7 +1,7 @@
 // 2.28.123: Grenzen für „Direkt mit Claude“ der Akte (Mit KI bearbeiten, Organizer im Rahmen) – ohne Importe außer dem Kosten-Kern,
 // damit Node-Proben sie laden können.
 import { PREISE, eurText, eurVon, type Grenzen, type TagesStand } from "../lib/claudekern/kosten.ts";
-import { leckAusProfil, type MaskeProfil } from "../lib/maske.ts";
+import { leckAusProfil, unverdecktZeichen, type MaskeProfil } from "../lib/maske.ts";
 
 /** 2.28.123 (HS4): auch auf dem direkten Weg gilt die Tagesgrenze der Akte (✦ › Einstellungen) – vor jeder Anfrage geprüft, nach jeder
  *  Antwort gebucht (dieselbe Tagessumme wie der Chat). Rückgabe: der Grund, warum nicht gefragt wird, sonst null. */
@@ -30,6 +30,9 @@ export const LECK_GRUND = "Nicht gesendet: eine Angabe aus deiner Akte (Name, An
 export const PROFIL_FEHLT_GRUND = "Nicht gesendet: die Akte ist nicht geladen – ohne ihr Profil lässt sich nicht prüfen, ob Namen lesbar wären.";
 /** Kennungen der Schriftstücke, in denen ein Leck steht (D07, T7 …) – so bleiben nur diese zurück, nicht der ganze Auftrag.
  *  Runde 3 (HS4 17.12.): die Markenzeile ganz prüfen – „### T3“ der Akte und „=== D07 ===“ des Organizers. */
+/** 2.28.136: neben dem Profil der Akte zählt auch, was nach der Maske nie mehr dastehen kann (Platzhalter fremder Art, Nummer mit
+ *  stimmender Prüfziffer) – dann hat der Aufrufer den Text nicht selbst verdeckt. */
+const leckIn = (t: string, profil: MaskeProfil) => leckAusProfil(t, profil) ?? unverdecktZeichen(t);
 const MARKE_RE = /^(?:###|===)?[ \t]*([TD]\d+)[ \t]*(?:===)?[ \t]*$/;
 function kennungenVon(text: string, profil: MaskeProfil): string[] {
   if ((globalThis as { __kennungAlt?: boolean }).__kennungAlt) { // Gegenprobe: Stand 65279e1
@@ -38,7 +41,7 @@ function kennungenVon(text: string, profil: MaskeProfil): string[] {
     return [];
   }
   const out: string[] = []; let k = "", blk: string[] = [];
-  const fertig = () => { if (k && leckAusProfil(blk.join("\n"), profil) && !out.includes(k)) out.push(k); };
+  const fertig = () => { if (k && leckIn(blk.join("\n"), profil) && !out.includes(k)) out.push(k); };
   for (const z of text.split("\n")) { const m = z.trim().match(MARKE_RE); if (m) { fertig(); k = m[1]; blk = []; } else blk.push(z); }
   fertig();
   return out;
@@ -46,7 +49,7 @@ function kennungenVon(text: string, profil: MaskeProfil): string[] {
 export function leckVorDemSenden(text: string, profil: MaskeProfil | null): { leck: boolean; grund: string; kennung?: string; kennungen: string[] } {
   if ((globalThis as { __leckPruefenAlt?: boolean }).__leckPruefenAlt) return { leck: false, grund: "", kennungen: [] };
   if (!profil) return { leck: true, grund: PROFIL_FEHLT_GRUND, kennungen: [] };
-  if (!leckAusProfil(String(text || ""), profil)) return { leck: false, grund: "", kennungen: [] };
+  if (!leckIn(String(text || ""), profil)) return { leck: false, grund: "", kennungen: [] };
   const kennungen = kennungenVon(String(text || ""), profil);
   const liste = kennungen.join(", ");
   return { leck: true, grund: kennungen.length ? `${LECK_GRUND.replace("im Auftrag", `in ${liste}`)} Nur ${liste} zurückhalten, der Rest kann gehen.` : LECK_GRUND, ...(kennungen.length ? { kennung: kennungen[0] } : {}), kennungen };
