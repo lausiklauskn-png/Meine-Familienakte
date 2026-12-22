@@ -5,5 +5,5 @@
   "loggingBehavior": "none",
   "server": { "androidScheme": "https" },
   "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false, "resolveServiceWorkerRequests": true },
-  "plugins": { "CapacitorHttp": { "enabled": false } }
+  "plugins": { "CapacitorHttp": { "enabled": false }, "SystemBars": { "insetsHandling": "disable" } }
 }

@@ -25,11 +25,11 @@ const manifest = readFileSync(new URL("../android/app/src/main/AndroidManifest.x
 pruefe(/android:screenOrientation="fullUser"/.test(manifest), "Android dreht in alle Lagen und achtet die Drehsperre (fullUser)");
 const main = readFileSync(new URL("../android/app/src/main/java/de/familyprojekt/familienakte/MainActivity.java", import.meta.url), "utf8");
 pruefe(/hide\(WindowInsetsCompat\.Type\.systemBars\(\)\)/.test(main) && /BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE/.test(main) && /onWindowFocusChanged/.test(main), "Android: Vollbild, Leisten per Wischen, nach Fokus wieder");
-// Seit 2.28.137 sind links/rechts mindestens der sichtbare Rand (Math.max(rand.…)), oben/unten unverändert genau der Rand.
-const freiVonLeisten = (q) => /setOnApplyWindowInsetsListener/.test(q) && /getInsets\(WindowInsetsCompat\.Type\.systemBars\(\)\)/.test(q)
-  && /v\.setPadding\(Math\.max\(rand\.left, [^;]*?\), rand\.top, Math\.max\(rand\.right, [^;]*?\), rand\.bottom\);/.test(q) && /onMultiWindowModeChanged/.test(q);
-pruefe(freiVonLeisten(main), "Android: geteilter Bildschirm – Inhalt bleibt frei von sichtbaren Systemleisten");
-pruefe(["Math.max(rand.left, ", "rand.top, ", "Math.max(rand.right, ", ", rand.bottom);"].every((s) => main.includes(s) && !freiVonLeisten(main.replace(s, s.replace(/rand\.\w+/, "0")))), "Android: Gegenprobe – fehlt eine der vier Seiten, wird es erkannt");
+// Seit 2.28.138 hält FensterRaender (gemeinsame Klasse, byte-gleich) den Abstand an allen vier Seiten am Inhalt.
+const fenster = readFileSync(new URL("../android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java", import.meta.url), "utf8");
+const freiVonLeisten = (q, r) => /FensterRaender\.anInhalt\(this\)/.test(q) && /onMultiWindowModeChanged/.test(q) && /Type\.systemBars\(\) \| WindowInsetsCompat\.Type\.displayCutout\(\)/.test(r) && /inhalt\.setPadding\(a\.left, a\.top, a\.right, a\.bottom\);/.test(r);
+pruefe(freiVonLeisten(main, fenster), "Android: geteilter Bildschirm – Inhalt bleibt frei von sichtbaren Systemleisten");
+pruefe(["a.left", "a.top", "a.right", "a.bottom"].every((s) => !freiVonLeisten(main, fenster.replace(`inhalt.setPadding(a.left, a.top, a.right, a.bottom)`, `inhalt.setPadding(a.left, a.top, a.right, a.bottom)`.replace(s, "0")))) && !freiVonLeisten(main.replace("FensterRaender.anInhalt(this)", ""), fenster), "Android: Gegenprobe – fehlt eine der vier Seiten oder der Aufruf, wird es erkannt");
 const tauri = JSON.parse(readFileSync(new URL("../windows/src-tauri/tauri.conf.json", import.meta.url), "utf8"));
 pruefe(tauri.app.windows[0].maximized === true, "Windows startet maximiert");
 const cap = JSON.parse(readFileSync(new URL("../windows/src-tauri/capabilities/default.json", import.meta.url), "utf8"));
