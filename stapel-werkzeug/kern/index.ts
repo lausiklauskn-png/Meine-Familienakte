@@ -9,6 +9,7 @@
  *
  * Erkennung (Trennblatt-QR, leere Seite, Briefanfang) in ./erkennung.ts, ganz ohne Importe.
  */
+import { nurEigeneSeiten } from "./eigene-seiten.ts";
 import { unsichtbarerText } from "./lesbar.ts";
 import { dunkelAnteil, istTrennblattText, kopfzeileVon, leerSeite, schnitteVorschlagen, seiteMerkmale, seitenAbdruck, teileAusSchnitten, trennblattImBild, wegVorschlagen, type Vorschlag, type WegGrund, type Zeile } from "./erkennung.ts";
 import { textschichtTaugt, textschichtUnsicher, unsicherVerdichten } from "./unsicher.ts";
@@ -349,6 +350,7 @@ export async function stapelZerlegen(pdfBytes: Uint8Array, teile: number[][], pd
         unsichtbarerText(s as unknown as Parameters<typeof unsichtbarerText>[0], z, schrift as Parameters<typeof unsichtbarerText>[2]);
       }
     }
+    await nurEigeneSeiten(ziel, pdfLib);
     const bytes = await ziel.save();
     if (jeTeil) await jeTeil(bytes, i); else out.push(bytes);
   }

@@ -103,6 +103,7 @@
   function starten() {
     if (start) return start;
     start = (async () => {
+      window.SAGE_KI_RICHTER_AUS = !window.__mycelRichterAlt; // Schalter des Kanons (Sage, 22.12.2026): auch Stufe B und jeder andere Aufruf; dazu kiRichterAus unten
       window.SBKIM_DB_SUFFIX = SUFFIX;   // vor Modul 01 (Kanon-Regel: eigene Schublade unabhängig von der Init-Reihenfolge)
       for (const [datei, typ] of STAPEL) await laden(datei, typ);
       await warte(() => !!window.SbkimNostrRelay);
