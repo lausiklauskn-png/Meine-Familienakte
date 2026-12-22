@@ -415,6 +415,14 @@ await fall("Trennstellen prüfen", async () => {
   await fall("Namensfeld ohne Akte: dahinter geht der Satz weiter („… Rechnung vom“, „. Betrag“) – Name verdeckt, der Rest lesbar", () => {
     for (const f of [...FELDER, ...STELLEN]) for (const [rest, bleibt] of [[". Betrag 40,00 EUR", "Betrag 40,00 EUR"], [" Rechnung vom 12.03.2027", "Rechnung vom 12.03.2027"], [" zahlt morgen.", "zahlt morgen."]]) { const v = zu(`Bitte prüfen. ${f}: Jorin Mooskamp${rest}`); assert.ok(!/Jorin|Mooskamp/.test(v) && (v.includes(bleibt) || f === "Nachname, Vorname"), v); } // „Vorname:“ nach dem Komma nimmt schon immer den ganzen Rest der Zeile
   });
+  await fall("Rufnummer direkt vor einem Betrag, einer Frist oder einem Datum: „+49 (0) 4321 987654 12,00 EUR“, „0049 (0) 171 5550123 40 EUR“ – verdeckt, die Angabe dahinter lesbar", () => {
+    if (GEGEN) globalThis.__maske15Aus = true; try { for (const vor of ["Ruf an: ", "Rückruf unter ", ""]) for (const nr of ["+49 (0) 4321 987654", "0049 (0) 171 5550123", "+49 (0)4321/987654", "04321.987654"]) for (const d of ["12,00 EUR", "40 EUR", "7 Tage", "3 Stück", "412,50 €", "1.250,00 EUR", "12.03.2026", "15 Uhr", "10%", "5 km", "2026", "2. Mahnung"]) {
+      const v = zu(`${vor}${nr} ${d}`), rest = v.replace(/⟦[^⟧]*⟧/g, ""); assert.ok(!/4321|987654|171|5550123|\(0\)/.test(rest), v); assert.ok(d === "2026" || d === "2. Mahnung" || v.endsWith(d), v);
+    } } finally { delete globalThis.__maske15Aus; }
+  });
+  await fall0("Beträge und lange Zahlenreihen sind keine Rufnummern", () => {
+    for (const s of ["Umsatz +12 000 000 000 Euro", "Umsatz +120 000 000 000 Euro", "Zählwerk 00 123 456 789 012 345 678", "Zeitraum 01.02.2026 (03.04.2026)"]) assert.deepEqual(maske.telefonSuchen(s), [], s);
+  });
   await fall("Eingerücktes Formular: viele Leerzeichen vor dem Doppelpunkt („Name          : …“, „Geburtsort    : …“) – verdeckt, Betrag lesbar", () => {
     for (const n of [1, 4, 10, 40, 150]) { const l = " ".repeat(n), v = zu(["Name", "Straße", "Ort", "Geburtsdatum", "Geburtsort", "Telefon", "Betrag"].map((f, i) => `${f}${l}: ${["Jorin Mooskamp", "Fliederweg 3", "25813 Husum", "12.03.1980", "Husum", "04321 987654", "40,00 EUR"][i]}`).join("\n"));
       assert.ok(!/Jorin|Mooskamp|Flieder|Husum|1980|987654/.test(v) && v.includes(": 40,00 EUR"), v); const m = zu(`Bitte prüfen. Halter${l}: Jorin Mooskamp`); assert.ok(!/Jorin|Mooskamp/.test(m), m); }
