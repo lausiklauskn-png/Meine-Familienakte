@@ -4,7 +4,7 @@
  * Plan-Prüfung aus dem Datei-Organizer (lib/sortierkern/ki-sortieren.ts, Pin), Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, Pin).
  * Ergebnis sind Vorschläge an den Eingängen („große KI“), die erst im Prüf-Fenster bestätigt werden. Kein Netzweg, kein DOM.
  */
-import { mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
+import { fremdeEntschaerfen, leckSuchen, mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
 import type { Betrag } from "./betraege";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, echteLecks, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
@@ -45,18 +45,21 @@ export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], pr
     let map: Record<string, string> = {};
     const idVon: Record<string, string> = {}, fassung: Record<string, string> = {};
     const zurueck: Array<{ id: string; name: string; wert: string }> = [];
-    stuecke.forEach((s, i) => {
-      const r = maskieren(p, fs.schuetzen(s.text), p2, map);
+    const einer = (s: EingangStueck, i: number) => {
+      const r = maskieren(p, fs.schuetzen(fremdeEntschaerfen(s.text, map).text), p2, map, { firmen: true });
       map = r.map;
       // Geprüft wird der Text mit den lesbaren Firmen – steckt ein verdeckter Name in einer Firma („Testfeld Bau GmbH“), ist das ein Leck.
       // Firmen, Stellen und Berufe selbst sind keins (Klaus 29.11., Gerätetest im Datei-Organizer: „Bulex Rechtsanwalt“, „Rechtsanwalt“,
       // „Allgemeine Vers“ hielten 10 von 12 Dateien zurück) – `echteLecks` aus dem Sortier-Kern prüft alle Werte, nicht nur den ersten.
       const fertig = fs.zurueck(r.text);
-      const leck = echteLecks(fertig, mitNamensTeilen(map), firmen)[0] ?? null;
+      const leck = echteLecks(fertig, mitNamensTeilen(map), firmen)[0] ?? (r.schonPseudonymisiert ? "nicht verdeckt" : null);
       if (leck) { zurueck.push({ id: s.id, name: s.name, wert: leck }); return; }
       const k = kennung(i);
       idVon[k] = s.id; fassung[k] = fertig;
-    });
+    };
+    stuecke.forEach(einer);
+    // 2.28.136: was ein späterer Eingang als Namen zeigt, gilt auch für die früheren – die noch einmal mit der vollen Zuordnung.
+    stuecke.forEach((s, i) => { const k = kennung(i); if (fassung[k] === undefined || !leckSuchen(fassung[k], map)) return; delete fassung[k]; delete idVon[k]; einer(s, i); });
     return { map, idVon, fassung, zurueck };
   };
   let verdecken = [...new Set(extra)];

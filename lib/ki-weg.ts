@@ -4,7 +4,7 @@
  * (Firmen und Stellen bleiben lesbar), Klick zum Anbieter oder „Als Datei“, „KI fragt erst nach“, Antwort einfügen,
  * Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, Pin), echte Angaben zurück. Kein Netzweg, kein DOM.
  */
-import { maskieren, zurueckfuehren, MARKE, type MaskeProfil } from "./maske.ts";
+import { fremdeEntschaerfen, leckSuchen, maskieren, zurueckfuehren, MARKE, type MaskeProfil } from "./maske.ts";
 import { auftragBauen, type Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, firmenBleiben, firmenSchuetzen } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
@@ -32,11 +32,19 @@ export function kiWegAuftrag(p: Pseudonymisierer, o: { zweck: KiZweck; wunsch: s
   const fs = firmenSchuetzen(firmen);
   const p2: MaskeProfil = { ...o.profil, nieVerdecken: [...(o.profil.nieVerdecken || []), ...firmen] };
   let map: Record<string, string> = {};
-  const teil = (t: string) => { const r = maskieren(p, fs.schuetzen(t), p2, map); map = r.map; return { text: fs.zurueck(ohneMarke(r.text)), leck: r.leck }; };
-  const w = o.wunsch.trim() ? teil(o.wunsch.trim()) : { text: "", leck: null };
+  const teil = (t: string) => { const r = maskieren(p, fs.schuetzen(fremdeEntschaerfen(t, map).text), p2, map, { firmen: true }); map = r.map; return { text: fs.zurueck(ohneMarke(r.text)), leck: r.leck ?? (r.schonPseudonymisiert ? "nicht verdeckt" : null) }; };
+  let w = o.wunsch.trim() ? teil(o.wunsch.trim()) : { text: "", leck: null };
   const zurueckgehalten: string[] = [];
-  const fassung: Array<{ kennung: string; text: string }> = [];
-  stuecke.forEach((s) => { const r = teil(s.text); if (r.leck) { zurueckgehalten.push(s.titel); return; } fassung.push({ kennung: kennung(fassung.length), text: r.text }); });
+  const fassung: Array<{ kennung: string; text: string }> = [], roh: KiWegStueck[] = [];
+  stuecke.forEach((s) => { const r = teil(s.text); if (r.leck) { zurueckgehalten.push(s.titel); return; } roh.push(s); fassung.push({ kennung: "", text: r.text }); });
+  // 2.28.136: ein Name ohne Anrede (im Wunsch oder in einer früheren Unterlage), den erst eine spätere Unterlage als Namen zeigt –
+  // noch einmal mit der vollen Zuordnung. Vorher hielt die Leck-Prüfung den ganzen Auftrag an.
+  if (w.text && leckSuchen(w.text, map)) w = teil(o.wunsch.trim());
+  for (let i = fassung.length - 1; i >= 0; i--) if (leckSuchen(fassung[i].text, map)) {
+    const r = teil(roh[i].text);
+    if (r.leck) { zurueckgehalten.push(roh[i].titel); fassung.splice(i, 1); roh.splice(i, 1); } else fassung[i].text = r.text;
+  }
+  fassung.forEach((f, i) => { f.kennung = kennung(i); });
   const id = `K${Date.now().toString(36).toUpperCase()}`;
   const heute = o.heute || new Date().toISOString().slice(0, 10);
   let text: string;

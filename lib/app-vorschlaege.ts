@@ -33,5 +33,5 @@ export function buendeln(liste: AppVorschlag[], fassung: string, heute = new Dat
 export function zumTeilen(p: Pseudonymisierer | undefined, text: string, profil: MaskeProfil): { text: string; verdeckt: number; leck: string | null } | null {
   if (!p) return null;
   const r = maskieren(p, text.replace(new RegExp(`^${MARKE.replace(/[⟦⟧]/g, "\\$&")}\\n?`), ""), { ...profil, nieVerdecken: [...(profil.nieVerdecken || []), ...profil.stellen] });
-  return { text: r.text.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, ""), verdeckt: Object.keys(r.map).length, leck: r.leck };
+  return { text: r.text.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, ""), verdeckt: Object.keys(r.map).length, leck: r.leck ?? (r.schonPseudonymisiert ? "nicht verdeckt" : null) };
 }
