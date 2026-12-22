@@ -1,0 +1,45 @@
+// Entwurf im PDF-Arbeitsraum (2.28.135, HS5 22.12.2026, Datenverlust): die Brücke (public/apps/fa-wfpdf-bruecke.js) sichert Eingetragenes je Unterlage
+// laufend im Speicher der App auf DIESEM Gerät – nie im Tresor, nie in einer Sicherung. Hier: nachsehen, verwerfen, nach 30 Tagen löschen.
+import type { PdfQuelle } from "../lib/pdf-bearbeitung";
+
+export const ENTWURF_DB = "FamilienakteWfpdfEntwurf1", ENTWURF_NOT = "fa_wfpdf_entwurf_notstand", ENTWURF_TAGE = 30;
+export type WfpdfEntwurf = { zeit: number; name: string; checksum: string };
+export const entwurfSchluessel = (q: Pick<PdfQuelle, "vaultId" | "dokumentId">) => `${q.vaultId}|${q.dokumentId}`;
+
+const oeffnen = () => new Promise<IDBDatabase>((ok, nein) => {
+  const r = indexedDB.open(ENTWURF_DB, 1);
+  r.onupgradeneeded = () => { for (const n of ["kopf", "dateien"]) r.result.createObjectStore(n, { keyPath: "id" }); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); r.onblocked = () => nein(new Error("Entwurfsspeicher belegt"));
+});
+async function mit<T>(modus: IDBTransactionMode, f: (t: IDBTransaction) => IDBRequest<T> | void): Promise<T | undefined> {
+  const db = await oeffnen();
+  try {
+    return await new Promise((ok, nein) => { const t = db.transaction(["kopf", "dateien"], modus), q = f(t); t.oncomplete = () => ok(q ? q.result : undefined); t.onerror = t.onabort = () => nein(t.error); });
+  } finally { db.close(); }
+}
+type Not = WfpdfEntwurf & { id: string };
+const notLesen = (): Not | null => { try { const n = JSON.parse(localStorage.getItem(ENTWURF_NOT) || "null"); return n && typeof n.id === "string" ? n : null; } catch { return null; } };
+const abgelaufen = (zeit: number, jetzt: number) => !(zeit > jetzt - ENTWURF_TAGE * 86_400_000);
+
+/** Entwurf zu dieser Unterlage, sonst null. Scheitert das Lesen, wirft es – der Aufrufer öffnet dann nicht still ohne Entwurf. */
+export async function entwurfLesen(q: PdfQuelle, jetzt = Date.now()): Promise<WfpdfEntwurf | null> {
+  const id = entwurfSchluessel(q), not = notLesen();
+  const kopf = await mit<WfpdfEntwurf>("readonly", (t) => t.objectStore("kopf").get(id));
+  const e = [kopf, not?.id === id ? not : null].filter((x): x is WfpdfEntwurf => !!x).sort((a, b) => b.zeit - a.zeit)[0];
+  if (!e) return null;
+  if (abgelaufen(e.zeit, jetzt)) { await entwurfLoeschen(q); return null; }
+  return { zeit: e.zeit, name: e.name, checksum: e.checksum };
+}
+export async function entwurfLoeschen(q: Pick<PdfQuelle, "vaultId" | "dokumentId">) {
+  const id = entwurfSchluessel(q);
+  if (notLesen()?.id === id) localStorage.removeItem(ENTWURF_NOT);
+  await mit("readwrite", (t) => { t.objectStore("kopf").delete(id); t.objectStore("dateien").delete(id); });
+}
+/** Beim Start: Entwürfe älter als 30 Tage weg. Ergebnis: Zahl der gelöschten. */
+export async function entwuerfeAufraeumen(jetzt = Date.now()): Promise<number> {
+  let n = 0; const not = notLesen(); if (not && abgelaufen(not.zeit, jetzt)) { localStorage.removeItem(ENTWURF_NOT); n++; }
+  const alle = await mit<Array<WfpdfEntwurf & { id: string }>>("readonly", (t) => t.objectStore("kopf").getAll()) || [];
+  const alt = alle.filter((e) => abgelaufen(e.zeit, jetzt)).map((e) => e.id);
+  if (alt.length) await mit("readwrite", (t) => { for (const id of alt) { t.objectStore("kopf").delete(id); t.objectStore("dateien").delete(id); } });
+  return n + alt.length;
+}

@@ -3,22 +3,43 @@
 // Rahmen. Der Klon hat eine eigene Bibliothek (FamilienakteWFPDF1, public/apps/fa-wfpdf-bruecke.js), keinen eigenen Service
 // Worker und keinen Mycel-Knoten. Der Rahmen wird erst auf dieser Seite geladen.
 // Stück 2: „📤 Teilen“ im Klon und ein Scan, den die Akte gestartet hat, kommen über die Brücke zurück (onAblegen);
-// Bestandsunterlagen werden quellgebunden nur im Arbeitsspeicher geöffnet und kehren nach bestätigtem Speichern zur Akte zurück.
+// Bestandsunterlagen werden quellgebunden geöffnet und kehren nach bestätigtem Speichern zur Akte zurück; bis dahin sichert die Brücke
+// Eingetragenes als Entwurf auf diesem Gerät (2.28.135, app/wfpdf-entwurf.ts), die Akte fragt vor dem Verlassen.
 import type { PdfQuelle } from "../lib/pdf-bearbeitung";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export const KLON_ADRESSE = "apps/workflow-pdf/index.html";
+/** Griff der Akte auf den Arbeitsraum (2.28.135): Rückfrage beim Verlassen, Entwurf. */
+export type WfpdfRaum = { offen: () => boolean; zurueck: () => void; verwerfen: () => Promise<void> };
+type Entwurf = { offen: () => boolean; sichern: () => Promise<void>; weg: () => Promise<void> };
 export type WfpdfAblage = { quelle: "teilen" | "scan"; dateien: File[]; vertraege: unknown[]; bearbeitung?: string | null };
 
-export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen, onGeoeffnet, bindung = null, onZurueck }: {
+export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen, onGeoeffnet, bindung = null, onZurueck, entwurf = false, raum, onVerlassen, onRueckFehler }: {
   kopf: React.ReactNode; scan?: boolean; oeffnen?: File[] | null; onAblegen?: (a: WfpdfAblage) => Promise<unknown>; onGeoeffnet?: () => void; bindung?: PdfQuelle | null; onZurueck?: () => void;
+  entwurf?: boolean; raum?: React.RefObject<WfpdfRaum | null>; /** Seite weg, Eingaben nicht zurückgespeichert (als Entwurf gesichert) */ onVerlassen?: () => void; onRueckFehler?: () => void;
 }) {
   const rahmen = useRef<HTMLIFrameElement>(null);
   const gesendet = useRef<string | null>(null);
   const quelle = useRef(bindung); quelle.current = bindung;
   const rueckweg = useRef(onZurueck); rueckweg.current = onZurueck;
   const bestaetigteRueckgabe = useRef<string | null>(null);
-  const [rueckFehler, setRueckFehler] = useState("");
+  const [rueckFehler, setRueckFehlerText] = useState("");
+  const [entwurfFehler, setEntwurfFehler] = useState("");
+  const fehlerMelden = useRef(onRueckFehler); fehlerMelden.current = onRueckFehler;
+  const setRueckFehler = (t: string) => { setRueckFehlerText(t); if (t) fehlerMelden.current?.(); };
+  const verlassen = useRef(onVerlassen); verlassen.current = onVerlassen;
+  // Layout-Effekt: beim Verlassen muss der Rahmen noch da sein, wenn der Entwurf zuletzt gesichert wird.
+  useLayoutEffect(() => {
+    if (!raum) return;
+    const e = () => (rahmen.current?.contentWindow as (Window & { FA_BRUECKE?: { entwurf?: Entwurf } }) | null)?.FA_BRUECKE?.entwurf;
+    const griff: WfpdfRaum = {
+      offen: () => !!quelle.current && !!e()?.offen(),
+      zurueck: () => rahmen.current?.contentWindow?.postMessage({ typ: "fa-wfpdf-zurueck", sitzung: quelle.current?.sitzung }, location.origin),
+      verwerfen: async () => { await e()?.weg(); },
+    };
+    raum.current = griff;
+    return () => { if (raum.current === griff) raum.current = null; if (griff.offen()) { void e()?.sichern(); verlassen.current?.(); } };
+  }, [raum]);
   const [imRaum, setImRaum] = useState(false);
   const [bereit, setBereit] = useState(false);
   const [fehler, setFehler] = useState(false);
@@ -30,6 +51,7 @@ export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen
       const d = (e.data || {}) as { typ?: string; quelle?: string; id?: string; ok?: boolean; dateien?: unknown[]; vertraege?: unknown[]; bearbeitung?: string; sitzung?: string };
       if (d.typ === "fa-wfpdf-rueckgabe-fertig" && d.id === bestaetigteRueckgabe.current && d.sitzung === quelle.current?.sitzung) { bestaetigteRueckgabe.current = null; rueckweg.current?.(); }
       if (d.typ === "fa-wfpdf-bereit") setBereit(true);
+      if (d.typ === "fa-wfpdf-entwurf" && d.sitzung === quelle.current?.sitzung) setEntwurfFehler(d.ok === false ? "Der Entwurf lässt sich auf diesem Gerät nicht sichern (Speicher voll?). Bitte gleich „In Akte zurückspeichern“." : "");
       if (d.typ === "fa-wfpdf-geoeffnet" && d.id === gesendet.current) {
         if (d.ok === true) { gesendet.current = null; setFehler(false); setImRaum(true); fertig.current?.(); }
         else setFehler(true);
@@ -52,18 +74,19 @@ export function WorkflowPdfSeite({ kopf, scan = false, oeffnen = null, onAblegen
     if (oeffnen?.length) {
       setFehler(false);
       const id = gesendet.current || crypto.randomUUID(); gesendet.current = id;
-      rahmen.current?.contentWindow?.postMessage({ typ: "fa-wfpdf-oeffnen", id, dateien: oeffnen, bindung: quelle.current }, location.origin);
+      rahmen.current?.contentWindow?.postMessage({ typ: "fa-wfpdf-oeffnen", id, dateien: oeffnen, bindung: quelle.current, entwurf }, location.origin);
     } else if (scan) fertig.current?.();
-  }, [bereit, oeffnen, scan, versuch]);
+  }, [bereit, oeffnen, scan, versuch, entwurf]);
   // Die Adresse gilt für die ganze Lebenszeit des Rahmens: ein späteres scan=false lädt ihn nicht neu.
   const [src] = useState(() => new URL(KLON_ADRESSE + (bindung ? "?akte=1" : scan ? "?scan=1&von=Familienakte" : ""), document.baseURI).href);
   return (
     <div className="fa-wfpdf-seite" data-wfpdf-seite data-wfpdf-oeffnen-offen={oeffnen?.length ? "1" : "0"} data-wfpdf-bereit={bereit ? "1" : "0"}>
       {kopf}
       {bindung && <div className="card" data-wfpdf-arbeitsraum>
-        <p>Vorübergehender Bearbeitungsraum. Beim Zurückspeichern bleiben Dokument und Zuordnung in der Akte erhalten.</p>
+        <p>Bearbeitungsraum. Erst „In Akte zurückspeichern“ ändert die Unterlage; bis dahin bleiben deine Eingaben als Entwurf auf diesem Gerät.</p>
         <button type="button" className="button primary" disabled={!imRaum} onClick={() => rahmen.current?.contentWindow?.postMessage({ typ: "fa-wfpdf-zurueck", sitzung: bindung.sitzung }, location.origin)} data-wfpdf-zurueck>In Akte zurückspeichern</button>
       </div>}
+      {entwurfFehler && <div role="alert" data-wfpdf-entwurf-fehler>{entwurfFehler}</div>}
       {rueckFehler && <div role="alert" data-wfpdf-rueckfehler>{rueckFehler}</div>}
       {fehler && <div role="alert">Workflow PDF hat die Ablage noch nicht bestätigt. Die Quelle bleibt in der Familienakte. <button type="button" onClick={() => setVersuch(v => v + 1)}>Erneut übergeben</button></div>}
       <iframe ref={rahmen} className="fa-wfpdf-rahmen" title="Workflow PDF" src={src}

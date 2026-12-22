@@ -4,9 +4,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
+/** Knopf einer Auswahl; der erste ist der Hauptknopf. Der letzte Knopf ist immer „abbrechen“ (Ergebnis null) mit eigenem Wortlaut. */
+export type DialogWahl = { id: string; label: string };
 type DialogRequest = {
   id: number;
-  kind: "confirm" | "prompt";
+  kind: "confirm" | "prompt" | "choice";
+  wahl?: DialogWahl[];
   message: string;
   defaultValue: string;
   resolve: (value: boolean | string | null) => void;
@@ -17,9 +20,9 @@ let queue: DialogRequest[] = [];
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
-function enqueue(kind: DialogRequest["kind"], message: string, defaultValue = "") {
+function enqueue(kind: DialogRequest["kind"], message: string, defaultValue = "", wahl?: DialogWahl[]) {
   return new Promise<boolean | string | null>((resolve) => {
-    queue = [...queue, { id: nextId++, kind, message, defaultValue, resolve }];
+    queue = [...queue, { id: nextId++, kind, message, defaultValue, wahl, resolve }];
     notify();
   });
 }
@@ -32,6 +35,11 @@ export function askConfirm(message: string): Promise<boolean> {
 /** Texteingabe innerhalb der Seite; null bei „Abbrechen“. */
 export function askPrompt(message: string, defaultValue = ""): Promise<string | null> {
   return enqueue("prompt", message, defaultValue) as Promise<string | null>;
+}
+
+/** Auswahl mit benannten Knöpfen; null = `abbrechen` (auch Escape und Tipp daneben). */
+export function askChoice(message: string, wahl: DialogWahl[], abbrechen: string): Promise<string | null> {
+  return enqueue("choice", message, abbrechen, wahl) as Promise<string | null>;
 }
 
 function finish(request: DialogRequest, value: boolean | string | null) {
@@ -57,15 +65,15 @@ export function PageDialogHost() {
     window.setTimeout(() => (current.kind === "prompt" ? inputRef.current?.focus() : confirmRef.current?.focus()), 0);
   }, [current?.id]);  
   if (!current) return null;
-  const cancel = () => finish(current, current.kind === "prompt" ? null : false);
-  const accept = () => finish(current, current.kind === "prompt" ? value : true);
+  const cancel = () => finish(current, current.kind === "confirm" ? false : null);
+  const accept = () => finish(current, current.kind === "prompt" ? value : current.kind === "choice" ? current.wahl![0].id : true);
   const [headline, ...rest] = current.message.split("\n");
   return <div className="modal-backdrop page-dialog-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()} onKeyDown={(event) => { if (event.key === "Escape") cancel(); }}>
     <div className="modal page-dialog" role="alertdialog" aria-modal="true" aria-labelledby={`page-dialog-${current.id}`}>
       <div className="modal-head"><div><span className="badge neutral">{current.kind === "prompt" ? "Eingabe" : "Bitte bestätigen"}</span><h2 id={`page-dialog-${current.id}`}>{headline}</h2>{rest.filter((line) => line.trim()).map((line, index) => <p key={index}>{line}</p>)}</div></div>
       <form onSubmit={(event) => { event.preventDefault(); accept(); }}>
         {current.kind === "prompt" && <label><span>Eingabe</span><textarea ref={inputRef} id={`page-dialog-input-${current.id}`} rows={Math.min(8, Math.max(2, value.split("\n").length + 1))} value={value} onChange={(event) => setValue(event.target.value)}/></label>}
-        <div className="modal-actions"><button type="button" className="button secondary" onClick={cancel}>Abbrechen</button><button ref={confirmRef} type="submit" className="button primary">{current.kind === "prompt" ? "Übernehmen" : "Ja, fortfahren"}</button></div>
+        <div className="modal-actions"><button type="button" className="button secondary" onClick={cancel} data-dialog-abbrechen>{current.kind === "choice" ? current.defaultValue : "Abbrechen"}</button>{current.wahl?.slice(1).map((w) => <button key={w.id} type="button" className="button secondary" onClick={() => finish(current, w.id)} data-dialog-wahl={w.id}>{w.label}</button>)}<button ref={confirmRef} type="submit" className="button primary" data-dialog-wahl={current.wahl?.[0].id}>{current.kind === "prompt" ? "Übernehmen" : current.kind === "choice" ? current.wahl![0].label : "Ja, fortfahren"}</button></div>
       </form>
     </div>
   </div>;

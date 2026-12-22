@@ -15,6 +15,8 @@
   var arbeitsraum = eingebettet && new URLSearchParams(location.search).get("akte") === "1";
   var raumQuelle = null, raumDokument = null, raumSpeicher = new Map(), raumSicher = true;
   // A document opened from the Familienakte lives only in this iframe's memory.
+  // 2.28.135: what the user has entered and not yet returned is additionally kept as a draft on this device (Abschnitt „Entwurf“ unten).
+  var entwurf = { angestossen: function () {}, notstand: function () {}, dateien: function () {} };
   // The canonical PDF core stays byte-identical; its DB interface is adapted here.
   if (arbeitsraum) {
     var tabellen = new Map();
@@ -28,12 +30,12 @@
       all: async function (name) { return Array.from(tabelle(name).values(), kopie); },
       keys: async function (name) { return Array.from(tabelle(name).keys()); },
       get: async function (name, id) { return kopie(tabelle(name).get(id)); },
-      put: async function (name, obj) { if (!obj || obj.id == null) throw new Error("Arbeitskennung fehlt"); tabelle(name).set(obj.id, kopie(obj)); return obj.id; },
+      put: async function (name, obj) { if (!obj || obj.id == null) throw new Error("Arbeitskennung fehlt"); tabelle(name).set(obj.id, kopie(obj)); entwurf.angestossen(); return obj.id; },
       // Kern 1.2.5 (2.28.134, Datenverlust): lesen, fn setzt nur die eigenen Felder, schreiben – ohne Pause dazwischen. Wie DB.aendern im Kern:
       // fn === false schreibt nichts, ein inzwischen gelöschter Datensatz wird nicht wieder angelegt (Ergebnis null), fn wirft → nichts geschrieben.
-      aendern: async function (name, id, fn) { var d = kopie(tabelle(name).get(id)); if (!d || fn(d) === false) return null; tabelle(name).set(id, kopie(d)); return d; },
-      del: async function (name, id) { tabelle(name).delete(id); if (name === "files") { tabelle(name).delete(id + "~original"); ableitungenWeg(id); } },
-      putFile: async function (id, bytes) { tabelle("files").set(id, { id: id, bytes: kopie(bytes) }); ableitungenWeg(id); },
+      aendern: async function (name, id, fn) { var d = kopie(tabelle(name).get(id)); if (!d || fn(d) === false) return null; tabelle(name).set(id, kopie(d)); entwurf.angestossen(); return d; },
+      del: async function (name, id) { tabelle(name).delete(id); if (name === "files") { tabelle(name).delete(id + "~original"); ableitungenWeg(id); } entwurf.angestossen(); },
+      putFile: async function (id, bytes) { tabelle("files").set(id, { id: id, bytes: kopie(bytes) }); ableitungenWeg(id); entwurf.dateien(id); entwurf.angestossen(); },
       getFile: async function (id) { var f = tabelle("files").get(id); return f ? kopie(f.bytes) : null; },
       vektorenWeg: async function (id) { for (var k of tabelle("vektoren").keys()) if (k === id || String(k).indexOf(id + "#") === 0) tabelle("vektoren").delete(k); },
       persist: async function () { return false; }
@@ -60,7 +62,7 @@
       if (nurImRaum(k)) { if (n === "removeItem") { raumSpeicher.delete(String(k)); return; } return raumSpeicher.get(String(k)) ?? null; }
       return o.call(this, um(k));
     }; });
-    var set = SP.setItem; SP.setItem = function (k, v) { if (nurImRaum(k)) { raumSpeicher.set(String(k), String(v)); return; } return set.call(this, um(k), v); };
+    var set = SP.setItem; SP.setItem = function (k, v) { if (nurImRaum(k)) { raumSpeicher.set(String(k), String(v)); if (/^wfpdf_notstand/.test(String(k))) entwurf.notstand(String(v)); return; } return set.call(this, um(k), v); };
   } catch { if (arbeitsraum) raumSicher = false; }
   // 1c. „Durchsuchbar“ im Scanner ab Werk an (Klaus 2026-11-04): einmal je Gerät gesetzt (Marke), danach gilt die eigene Wahl.
   //     Nicht im Arbeitsraum (der bekommt keine bleibenden Einstellungen). scanner.js bleibt byte-1:1 und liest wfpdf_scan_v1.
@@ -110,6 +112,79 @@
   function melde(d) { if (!eingebettet) return; try { W.parent.postMessage(d, location.origin); } catch { /* still: ohne diese Fähigkeit läuft der Klon wie vorher */ } }
   W.FA_BRUECKE = { eingebettet: eingebettet, db: DB_NEU, schluessel: KEY_NEU, melde: melde, arbeitsraum: arbeitsraum };
   W.addEventListener("load", function () { melde({ typ: "fa-wfpdf-bereit" }); });
+  // 3b. Entwurf (2.28.135, HS5 22.12.2026, Datenverlust): Eingetragenes überlebt Seitenwechsel, Neuladen und App-Ende. Nur für die an die Akte
+  //     gebundene Unterlage und nur, solange etwas davon nicht zurückgespeichert ist; nur auf diesem Gerät (eigene Datenbank, nie Tresor/Sicherung).
+  //     Gegenstück der Akte: app/wfpdf-entwurf.ts (anbieten, verwerfen, nach 30 Tagen löschen).
+  if (arbeitsraum) {
+    var EDB = "FamilienakteWfpdfEntwurf1", ENOT = "fa_wfpdf_entwurf_notstand";
+    var grund = null, bytesNeu = false, dateiNr = 0, geschriebenNr = -1, geschrieben = false, zu = false, lauf = null, nochmal = false;
+    var eMit = function (modus, f) {
+      return new Promise(function (ok, nein) {
+        var r = W.indexedDB.open(EDB, 1);
+        r.onupgradeneeded = function () { ["kopf", "dateien"].forEach(function (n) { r.result.createObjectStore(n, { keyPath: "id" }); }); };
+        r.onerror = function () { nein(r.error); };
+        r.onsuccess = function () {
+          var db = r.result, t = db.transaction(["kopf", "dateien"], modus), q = f(t);
+          t.oncomplete = function () { db.close(); ok(q ? q.result : undefined); };
+          t.onerror = t.onabort = function () { db.close(); nein(t.error); };
+        };
+      });
+    };
+    var eId = function () { return raumQuelle.vaultId + "|" + raumQuelle.dokumentId; };
+    // Nur was du änderst zählt (Name, Felder, Seiten, PDF) – Prüfung und Texterkennung im Hintergrund sind kein Entwurf.
+    var eStand = function (d) { return JSON.stringify([d.name, d.fields || [], (d.pages || []).map(function (p) { return [p.w, p.h]; })]); };
+    var eDok = function () { var s = W.__wfpdf && W.__wfpdf.S.doc; return s && s.id === raumDokument && tabelle("docs").has(raumDokument) ? s : tabelle("docs").get(raumDokument); };
+    entwurf.offen = function () { if (zu || grund === null) return false; var d = eDok(); return !!d && (bytesNeu || eStand(d) !== grund); };
+    entwurf.grundSetzen = function (g, b) { grund = g === undefined ? eStand(eDok()) : g; bytesNeu = !!b; };
+    entwurf.dateien = function (id) { dateiNr++; if (grund !== null && id === raumDokument) bytesNeu = true; };
+    var eNotWeg = function (bis) { try { var n = JSON.parse(W.localStorage.getItem(ENOT) || "null"); if (n && n.id === eId() && (bis === undefined || (n.stand || "") <= bis)) W.localStorage.removeItem(ENOT); } catch { /* nichts gemerkt */ } };
+    var eSchreiben = async function () {
+      if (zu || grund === null) return;
+      if (!entwurf.offen()) {
+        if (geschrieben) { await eMit("readwrite", function (t) { t.objectStore("kopf").delete(eId()); t.objectStore("dateien").delete(eId()); }); geschrieben = false; geschriebenNr = -1; }
+        eNotWeg(); return;
+      }
+      var d = kopie(eDok()), nr = dateiNr;
+      var kopf = { id: eId(), zeit: Date.now(), name: d.name, checksum: raumQuelle.checksum, dok: raumDokument, grund: grund, bytesNeu: bytesNeu,
+        docs: Array.from(tabelle("docs").values(), function (x) { return x.id === d.id ? d : kopie(x); }), folders: Array.from(tabelle("folders").values(), kopie) };
+      var dateien = nr === geschriebenNr ? null : { id: eId(), files: Array.from(tabelle("files").values(), kopie) };
+      await eMit("readwrite", function (t) { t.objectStore("kopf").put(kopf); if (dateien) t.objectStore("dateien").put(dateien); });
+      geschrieben = true; geschriebenNr = nr; eNotWeg(d.updatedAt || "");
+    };
+    // Höchstens ein Schreiben zugleich; was währenddessen dazukommt, folgt sofort danach.
+    entwurf.angestossen = function () {
+      if (zu || grund === null) return Promise.resolve();
+      if (lauf) { nochmal = true; return lauf; }
+      lauf = (async function () { try { do { nochmal = false; await eSchreiben(); } while (nochmal && !zu); melde({ typ: "fa-wfpdf-entwurf", sitzung: raumQuelle.sitzung, ok: true }); } catch (e) { melde({ typ: "fa-wfpdf-entwurf", sitzung: raumQuelle.sitzung, ok: false, text: String(e && e.message || e) }); } finally { lauf = null; } })();
+      return lauf;
+    };
+    // Beim Verstecken/Verlassen schreibt der Kern synchron seine Notstand-Kopie der Felder; sie überlebt auch, wenn IndexedDB nicht mehr fertig wird.
+    entwurf.notstand = function (v) {
+      try { if (!raumQuelle || !entwurf.offen()) return; var n = JSON.parse(v); if (n.id !== raumDokument) return;
+        W.localStorage.setItem(ENOT, JSON.stringify({ id: eId(), zeit: Date.now(), name: n.name, checksum: raumQuelle.checksum, dok: n.id, stand: n.updatedAt || "", fields: n.fields })); } catch { /* zu groß: der Entwurf in IndexedDB bleibt */ }
+    };
+    // Zurückgespeichert oder verworfen: nichts mehr schreiben, laufendes Schreiben abwarten, dann löschen.
+    entwurf.weg = async function () { zu = true; if (lauf) await lauf; eNotWeg(); await eMit("readwrite", function (t) { t.objectStore("kopf").delete(eId()); t.objectStore("dateien").delete(eId()); }); };
+    entwurf.lesen = async function () {
+      var kopf = await eMit("readonly", function (t) { return t.objectStore("kopf").get(eId()); }), dateien = kopf ? await eMit("readonly", function (t) { return t.objectStore("dateien").get(eId()); }) : null, not = null;
+      try { not = JSON.parse(W.localStorage.getItem(ENOT) || "null"); if (!not || not.id !== eId() || !Array.isArray(not.fields)) not = null; } catch { not = null; }
+      if (kopf && !dateien) throw new Error("Der Entwurf ist unvollständig.");
+      return { kopf: kopf, dateien: dateien, not: not };
+    };
+    /** Stellt den Entwurf her; true = Arbeitsdatei steht bereit, false = nur die Notstand-Kopie ist da (dann erst die Quelle einlesen, danach notEinspielen). */
+    entwurf.herstellen = function (e) {
+      if (!e.kopf) return false;
+      e.kopf.docs.forEach(function (x) { tabelle("docs").set(x.id, x); }); e.kopf.folders.forEach(function (x) { tabelle("folders").set(x.id, x); }); e.dateien.files.forEach(function (x) { tabelle("files").set(x.id, x); });
+      raumDokument = e.kopf.dok; W.__wfpdf.S.docs = Array.from(tabelle("docs").values(), kopie);
+      grund = e.kopf.grund; bytesNeu = e.kopf.bytesNeu; geschrieben = true; geschriebenNr = dateiNr;
+      return true;
+    };
+    entwurf.notEinspielen = function (e) {
+      var d = tabelle("docs").get(raumDokument); if (!e.not || !d || (e.kopf && (e.not.dok !== raumDokument || (d.updatedAt || "") >= e.not.stand))) return;
+      d.fields = e.not.fields; if (e.not.name) d.name = e.not.name; d.updatedAt = e.not.stand;
+    };
+    W.FA_BRUECKE.entwurf = { offen: function () { return entwurf.offen(); }, sichern: function () { return entwurf.angestossen(); }, weg: function () { return entwurf.weg(); } };
+  }
   // 4. Stück 2 (Klaus 2026-11-01): Ergebnis in die Akte, Unterlage aus der Akte. Nur eingebettet.
   if (eingebettet) {
     var istDatei = function (f) { return f && typeof f.name === "string" && typeof f.size === "number"; };
@@ -121,7 +196,7 @@
       var d = e.data || {}, p = quittungen.get(d.id);
       if (d.typ !== "fa-wfpdf-abgelegt" || !p) return;
       quittungen.delete(d.id); clearTimeout(p.timer);
-      if (d.ok === true) { p.resolve(); if (p.sitzung) melde({ typ: "fa-wfpdf-rueckgabe-fertig", id: d.id, sitzung: p.sitzung }); } else p.reject(new Error("Die Familienakte hat den Eingang nicht bestätigt. Die Quelle bleibt erhalten."));
+      if (d.ok === true) { p.resolve(); if (p.sitzung) { var fertigMelden = function () { melde({ typ: "fa-wfpdf-rueckgabe-fertig", id: d.id, sitzung: p.sitzung }); }; entwurf.weg().then(fertigMelden, fertigMelden); } } else p.reject(new Error("Die Familienakte hat den Eingang nicht bestätigt. Die Quelle bleibt erhalten."));
     });
     var abgeben = async function (fs, quelle) {
       if (arbeitsraum) {
@@ -161,7 +236,7 @@
     // diese bestehende Brücke den bereits offengelegten normalen Importer (gleiche Prüfung/Ablage).
     // Der Klon bleibt bytegleich. Vor einer Quittung werden Metadaten UND Originalbytes nachgelesen.
     var oeffnenLauf = Promise.resolve();
-    var empfangen = async function (fs, bindung) {
+    var empfangen = async function (fs, bindung, mitEntwurf) {
       if (arbeitsraum) {
         if (!raumSicher || !bindung || typeof bindung.sitzung !== "string" || !bindung.dokumentId || !/^[a-f0-9]{64}$/.test(bindung.checksum) || fs.length !== 1) throw new Error("Der Bearbeitungsraum ist nicht sicher an eine Quelle gebunden.");
         if (await hash(await fs[0].arrayBuffer()) !== bindung.checksum) throw new Error("Die Arbeitsdatei passt nicht zur Quelle.");
@@ -169,7 +244,8 @@
         raumQuelle = bindung;
       }
       if (!W.__wfpdf || !W.WFP || !W.WFP.DB) throw new Error("Workflow PDF ist noch nicht bereit.");
-      var db = W.WFP.DB;
+      var db = W.WFP.DB, alt = arbeitsraum && mitEntwurf ? await entwurf.lesen() : null;
+      if (alt && entwurf.herstellen(alt)) { entwurf.notEinspielen(alt); await W.__wfpdf.oeffneDok(raumDokument); return; }
       for (var f of fs) {
         if (!istDatei(f) || f.size > 20 * 1024 * 1024) throw new Error("Dateigrenze überschritten.");
         var sha = await hash(await f.arrayBuffer()), name = f.name.replace(/\.[^.]+$/, "");
@@ -186,7 +262,7 @@
           if (!neu || neu.length !== 1 || !await passt(neu[0])) throw new Error("Workflow PDF hat die Arbeitsdatei nicht bestätigt.");
           gefunden = neu[0];
         }
-        if (arbeitsraum) { raumDokument = gefunden.id; await W.__wfpdf.oeffneDok(raumDokument); }
+        if (arbeitsraum) { raumDokument = gefunden.id; entwurf.grundSetzen(); if (alt) entwurf.notEinspielen(alt); await W.__wfpdf.oeffneDok(raumDokument); if (alt) void entwurf.angestossen(); }
       }
     };
     W.addEventListener("message", function (e) {
@@ -206,7 +282,7 @@
         return;
       }
       if (d.typ !== "fa-wfpdf-oeffnen" || typeof d.id !== "string" || d.id.length > 160 || !Array.isArray(d.dateien) || !d.dateien.length) return;
-      var lauf = oeffnenLauf.then(function () { return empfangen(d.dateien, d.bindung); });
+      var lauf = oeffnenLauf.then(function () { return empfangen(d.dateien, d.bindung, d.entwurf === true); });
       oeffnenLauf = lauf.catch(function () {});
       lauf.then(function () { melde({ typ: "fa-wfpdf-geoeffnet", id: d.id, ok: true }); }, function () { melde({ typ: "fa-wfpdf-geoeffnet", id: d.id, ok: false }); });
     });
