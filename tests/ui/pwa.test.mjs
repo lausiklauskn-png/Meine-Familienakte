@@ -1,7 +1,7 @@
 // PWA: Service Worker, Offline-Neustart, Manifest mit PNG-Symbolen, version.json und Bau-Kennung, Hinweisleiste.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, ROOT } from "./_harness.mjs";
+import { startApp, launchBrowser, wartenBis, DESKTOP, ready, check, step, summary, ROOT } from "./_harness.mjs";
 
 // Auch bei vorhandenem dist frisch bauen: prüft den UI_BUILD-Weg einschließlich Service Worker.
 process.env.UI_BUILD = "1";
@@ -17,8 +17,8 @@ try {
   await step("Manifest hat PNG-Symbole (192, 512, maskable) und eine feste id", async () => { const m = await (await fetch(app.base + "manifest.webmanifest")).json(); const sizes = m.icons.map((i) => i.sizes + (i.purpose ? ":" + i.purpose : "")); return sizes.includes("192x192") && sizes.includes("512x512") && sizes.includes("512x512:maskable") && m.id === "./index.html" ? sizes.join(" ") : false; });
   await step("Web-App heißt „Familienakte Basic“ (Android/Windows bleiben „Familienakte Pro“)", async () => { const m = await (await fetch(app.base + "manifest.webmanifest")).json(); return m.name === "Familienakte Basic" && m.short_name === "Familienakte Basic" ? m.name : false; });
   await step("Service Worker ist angemeldet und hat den Vorrat gefüllt", async () => {
-    await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active); }, null, { timeout: 30000 });
-    await page.waitForFunction(async () => (await caches.keys()).some((k) => k.startsWith("familienakte-")), null, { timeout: 30000 });
+    await wartenBis(page, async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active); }, null, { timeout: 30000 });
+    await wartenBis(page, async () => (await caches.keys()).some((k) => k.startsWith("familienakte-")), null, { timeout: 30000 });
     const keys = await page.evaluate(async () => { const k = (await caches.keys()).filter((k) => k.startsWith("familienakte-")); const c = await caches.open(k[0]); return [k[0], (await c.keys()).length]; });
     const v = JSON.parse(readFileSync(path.join(ROOT, "dist/version.json"), "utf8")); const expected = v.vorrat ?? v.files;   // Texterkennung/Blatterkennung (wfpdf/vendor) kommen erst beim ersten Gebrauch
     if (!(keys[1] >= expected)) throw new Error(`nur ${keys[1]} von ${expected}`);

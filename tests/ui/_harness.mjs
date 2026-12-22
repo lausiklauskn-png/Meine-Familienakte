@@ -33,6 +33,12 @@ export async function step(name, fn) {
   catch (e) { fail(name, String(e?.message || e).split("\n")[0].slice(0, 200)); return false; }
 }
 /** Zusicherung für step(): step() wertet einen zurückgegebenen Text als grün, darum scheitert soll() mit einer Ausnahme. */
+/** Wartet, bis eine ASYNCHRONE Bedingung in der Seite wahr ist. Nie `waitForFunction(async …)`: das zurückgegebene Versprechen gilt sofort als wahr, die Probe wartet dann nicht
+ *  (`scripts/check-proben-warten.mjs` verbietet es). Wirft nach `timeout`. */
+export async function wartenBis(page, bedingung, arg = null, { timeout = 30000 } = {}) {
+  const ende = Date.now() + timeout;
+  for (;;) { const wert = await page.evaluate(bedingung, arg); if (wert) return wert; if (Date.now() > ende) throw new Error(`wartenBis: nach ${timeout} ms nicht erfüllt`); await page.waitForTimeout(100); }
+}
 export const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 export function summary(title) {
   console.log(`${title}: ${gruen} grün · ${rot} rot${rot ? ` (${rote.join(" | ")})` : ""}`);

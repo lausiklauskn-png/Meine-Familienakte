@@ -39,8 +39,11 @@
 /* Klaus 10.12.2026 (40 Seiten): Kopf (Schritte, Stapel-Zeile, Werkzeugleiste des Lesers) und Fuß (Haupthandlungen) stehen fest,
    nur Miniaturen und Seiten scrollen; in den anderen Schritten scrollt der Inhalt, die Knöpfe bleiben unten sichtbar. */
 .modal-backdrop:has(> .stapel-pruefen) { padding: 12px; }
-.stapel-pruefen { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); overflow: hidden; }
-.stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 24px); }
+/* Fensterhöhe: ältere WebViews (vor 108) kennen „dvh“ nicht; ein Ersatzwert davor fällt je nach Bau heraus, darum eine Variable */
+:root { --stapel-fenster: 100vh; }
+@supports (height: 100dvh) { :root { --stapel-fenster: 100dvh; } }
+.stapel-pruefen { display: flex; flex-direction: column; max-height: calc(var(--stapel-fenster) - 24px); overflow: hidden; }
+.stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(var(--stapel-fenster) - 24px); }
 .stapel-pruefen > .modal-head, .stapel-pruefen > .stapel-schritte { flex: none; }
 .stapel-pruefen > .stapel-teil { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .stapel-pruefen > .stapel-teil > * { flex: none; }
@@ -50,8 +53,8 @@
 .stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-unterzeile, .stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-art { margin: 4px 0; }
 @media (max-width: 480px) {
   .modal-backdrop:has(> .stapel-pruefen) { padding: 4px; }
-  .stapel-pruefen { padding: 10px; max-height: calc(100dvh - 8px); }
-  .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 8px); }
+  .stapel-pruefen { padding: 10px; max-height: calc(var(--stapel-fenster) - 8px); }
+  .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(var(--stapel-fenster) - 8px); }
   .stapel-pruefen .stapel-schritte { margin: 6px 0 2px; }
   .stapel-pruefen > .stapel-teil > .modal-actions { margin-top: 6px; padding-top: 6px; gap: 6px; }
 }

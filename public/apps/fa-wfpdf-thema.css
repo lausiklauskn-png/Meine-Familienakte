@@ -38,7 +38,7 @@
 body.wpp-dok-on>.kopf{height:37px;min-height:0;padding-top:2px;padding-bottom:2px;box-sizing:border-box;border-bottom-width:1px}
 body.wpp-dok-on>.kopf .floh-knopf,body.wpp-dok-on>.kopf .floh{width:32px;height:32px}
 body.wpp-dok-on>.kopf .marke-sub{display:none}
-body.wpp-dok-on #sc-ed.on{height:calc(100dvh - 37px)}
+body.wpp-dok-on #sc-ed.on{height: calc(100vh - 37px); height: calc(100dvh - 37px)}
 body.wpp-dok-on>.kopf .kopf-rechts .ikon{width:28px;height:28px;min-width:28px;min-height:28px}
 /* Kein Knopf ohne Wirkung: Texterkennung läuft hier von selbst (Kern), der Copilot der Akte ist ✦, „Weiterleiten“ täte dasselbe wie „In die Akte“. */
 .wpp-wzleiste [data-gruppe="ocr"],.wpp-wzleiste [data-gruppe="ki"],.wpp-copilot-platz,#wppUnter [data-werkzeug="weiterleiten"]{display:none!important}

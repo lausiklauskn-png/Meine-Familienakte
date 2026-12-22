@@ -1,7 +1,7 @@
 // Stufe E (Plan 08.11.2026, Entscheidung 9): Eingangsordner mit Blöcken. 45 Dateien liegen im Ordner; die App holt sie in drei
 // Blöcken zu 20, nacheinander, ohne Zweitkopie im Arbeitsspeicher; schon Geholtes kommt nicht wieder; zu wenig freier Speicher
 // hält ehrlich an. Ordnerwahl gestellt (OPFS-Ordner als gewählter Ordner), Dateien erfunden.
-import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors, fail } from "./_harness.mjs";
+import { startApp, launchBrowser, wartenBis, DESKTOP, ready, footer, step, summary, collectErrors, fail } from "./_harness.mjs";
 import { directoryPickerStub } from "./_stubs.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
@@ -14,7 +14,7 @@ try {
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   const warteschlange = () => page.evaluate(() => new Promise((ok, nein) => { const r = indexedDB.open("FamilienakteStapel1"); r.onerror = () => nein(r.error); r.onsuccess = () => { const db = r.result; const t = db.transaction(["eingang", "eingang-dateien"]); const a = t.objectStore("eingang").getAll(), b = t.objectStore("eingang-dateien").count(); t.oncomplete = () => { db.close(); ok({ eintraege: a.result.map((e) => ({ status: e.status, name: e.file?.name, ordnerDatei: e.ordnerDatei || null })), kopien: b.result }); }; }; }));
-  const warteBis = (fn, ms = 90000) => page.waitForFunction(fn, null, { timeout: ms, polling: 500 });
+  const warteBis = (fn, ms = 90000) => wartenBis(page, fn, null, { timeout: ms });
   const nachrichten = async () => (await page.locator("[aria-live]").allInnerTexts()).join(" | ");
 
   await step("45 Dateien im Ordner; „Ordner auswählen“ holt den ersten Block zu 20 und sagt, dass 25 folgen", async () => {
@@ -25,7 +25,6 @@ try {
     await page.waitForFunction(() => /Eingangsordner „Eingang-Probe“/.test([...document.querySelectorAll("[aria-live]")].map((e) => e.textContent).join(" ")), null, { timeout: 30000 });
     const m = await nachrichten();
     soll(/20 Dateien aus dem Eingangsordner/.test(m) && /25 weitere folgen/.test(m), m.slice(0, 300));
-    await page.waitForFunction(async () => true, null, { timeout: 1000 }).catch(() => {});
     return m.match(/20 Dateien[^.]*\./)?.[0];
   });
   await step("Block 1 ist analysiert: 20 Einträge, keine Kopie im Arbeitsspeicher (Datei bleibt im Ordner)", async () => {

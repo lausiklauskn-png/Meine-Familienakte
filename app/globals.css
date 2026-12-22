@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Fensterhöhe (2.28.138): „100dvh“ kennen erst neuere Android-WebViews (ab 108); ältere ließen die ganze Höhe fallen. Ein Ersatzwert davor hilft nicht, den nimmt der Bau heraus –
+   darum eine Variable. Im eigenen CSS nie „dvh“ direkt schreiben (Wächter scripts/check-alte-webview.mjs nach dem Bau). */
+:root { --fenster: 100vh; }
+@supports (height: 100dvh) { :root { --fenster: 100dvh; } }
+
 :root {
   --navy: #0b3154;
   --navy-2: #164f7d;
@@ -1614,7 +1619,7 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 .ui-heading-help > .start-info-popover { flex: 0 0 auto; }
 .app-shell .page-title > .ui-heading-help { flex: 1 1 auto; }
 .start-info-trigger { width: 40px; height: 40px; min-width: 40px; }
-.start-info-panel { display: grid; gap: 8px; font-size: .9rem; max-height: min(420px,70dvh); overflow-y: auto; overflow-wrap: anywhere; text-align: left; }
+.start-info-panel { display: grid; gap: 8px; font-size: .9rem; max-height: min(420px, calc(var(--fenster) * .7)); overflow-y: auto; overflow-wrap: anywhere; text-align: left; }
 .start-info-panel > strong { padding-right: 26px; color: #174f7b; }
 .start-info-panel .info-close { position: absolute; right: 5px; top: 5px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; color: #173f61; background: #edf5fc; border-radius: 8px; }
 .app-shell .voice-field,.app-shell .dictation-field,.app-shell .memory-text > div,.app-shell .memory-follow-up > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: start; min-width: 0; width: 100%; }
@@ -1652,7 +1657,7 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
   .app-shell :is(.assistant-mode-grid,.assistant-evidence-grid,.assistant-analysis-grid,.security-grid-three,.security-grid-two,.form-grid,.inventory-steps,.card-grid,.memory-capture-grid) { grid-template-columns: minmax(0,1fr); }
   .app-shell .card { padding: 12px; }
   .app-shell .dictation-control { max-width: 74px; }
-  .start-info-panel { position: fixed; top: auto; right: 12px; bottom: calc(12px + var(--unten-frei, 0px)); left: 12px; width: auto; max-height: 60dvh; }
+  .start-info-panel { position: fixed; top: auto; right: 12px; bottom: calc(12px + var(--unten-frei, 0px)); left: 12px; width: auto; max-height: calc(var(--fenster) * .6); }
   .app-shell .inventory-item-actions { align-items: flex-end; }
   .app-shell .button-row > .button { flex: 1 1 150px; }
   .app-shell .start-info-trigger { width: 44px; height: 44px; min-width: 44px; }
@@ -4100,8 +4105,8 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 /* Klaus 10.12.2026 (40 Seiten): Kopf (Schritte, Stapel-Zeile, Werkzeugleiste des Lesers) und Fuß (Haupthandlungen) stehen fest,
    nur Miniaturen und Seiten scrollen; in den anderen Schritten scrollt der Inhalt, die Knöpfe bleiben unten sichtbar. */
 .modal-backdrop:has(> .stapel-pruefen) { padding: 12px; }
-.stapel-pruefen { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); overflow: hidden; }
-.stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 24px); }
+.stapel-pruefen { display: flex; flex-direction: column; max-height: calc(var(--fenster) - 24px); overflow: hidden; }
+.stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(var(--fenster) - 24px); }
 .stapel-pruefen > .modal-head, .stapel-pruefen > .stapel-schritte { flex: none; }
 .stapel-pruefen > .stapel-teil { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .stapel-pruefen > .stapel-teil > * { flex: none; }
@@ -4111,8 +4116,8 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-unterzeile, .stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-art { margin: 4px 0; }
 @media (max-width: 480px) {
   .modal-backdrop:has(> .stapel-pruefen) { padding: 4px; }
-  .stapel-pruefen { padding: 10px; max-height: calc(100dvh - 8px); }
-  .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 8px); }
+  .stapel-pruefen { padding: 10px; max-height: calc(var(--fenster) - 8px); }
+  .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(var(--fenster) - 8px); }
   .stapel-pruefen .stapel-schritte { margin: 6px 0 2px; }
   .stapel-pruefen > .stapel-teil > .modal-actions { margin-top: 6px; padding-top: 6px; gap: 6px; }
   .stapel-pruefen > .stapel-teil > .modal-actions .button { min-height: 34px; padding: 5px 9px; font-size: .84rem; }
@@ -4144,7 +4149,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-mini { flex: none; width: 44px; height: 58px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #fff; overflow: hidden; cursor: pointer; }
 .stapel-mini img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .modal-backdrop.stapel-ansicht-hinten { z-index: 95; padding: 12px; }
-.stapel-ansicht { width: min(1000px, 100%); height: calc(100dvh - 24px); max-height: none; display: flex; flex-direction: column; overflow: hidden; }
+.stapel-ansicht { width: min(1000px, 100%); height: calc(var(--fenster) - 24px); max-height: none; display: flex; flex-direction: column; overflow: hidden; }
 .stapel-ansicht > .pdf-leser { flex: 1 1 auto; height: auto; min-height: 200px; margin-top: 8px; }
 .stapel-ansicht h2 { margin: 0; font-size: 1.05rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stapel-felder { display: grid; gap: 6px; }
@@ -4510,7 +4515,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   /* Wird das Fenster schmaler (Drehen, geteilter Bildschirm), misst die Leiste erst nach 150 ms neu – bis dahin ragt die mittige Reihe
      rechts hinaus und die Seite ließe sich seitlich schieben. Der Kopf schneidet das ab (nur waagerecht; das Menü hängt darunter). */
   .masthead { overflow-x: clip; }
-  .site-header .kl-menue { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); width: auto; max-width: none; max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .site-header .kl-menue { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); width: auto; max-width: none; max-height: calc(var(--fenster) - 70px); overflow-y: auto; }
   .kl-menue-kopf small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kl-menue-liste .kl-k .kopf-wort, .kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
