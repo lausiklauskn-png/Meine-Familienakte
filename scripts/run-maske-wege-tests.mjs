@@ -420,6 +420,13 @@ await fall("Trennstellen prüfen", async () => {
       const v = zu(`${vor}${nr} ${d}`), rest = v.replace(/⟦[^⟧]*⟧/g, ""); assert.ok(!/4321|987654|171|5550123|\(0\)/.test(rest), v); assert.ok(d === "2026" || d === "2. Mahnung" || v.endsWith(d), v);
     } } finally { delete globalThis.__maske15Aus; }
   });
+  await fall0("50 000 Buchstaben am Stück halten die Suche nach Anschriften nicht auf (vorher 5 s); Straße und Ort dahinter sind verdeckt", () => {
+    for (const b of ["a", "A", "Aa"]) { const t0 = Date.now(); maske.maskeFunde(b.repeat(50000 / b.length)); assert.ok(Date.now() - t0 < 600, `${b}: ${Date.now() - t0} ms`); }
+    assert.ok(!/Husum|25813/.test(zu("Jorin Mooskamp, Birkenstieg 4, 25813 Husum")));
+    // Gegenprobe: ohne Schranke setzt das Muster an jedem Buchstaben neu an; gefunden wird dasselbe
+    const alt = /\p{L}*(?:straße|weg|stieg)[ \t]+\d{1,4}/gu, neu = /(?<!\p{L})\p{L}*(?:straße|weg|stieg)[ \t]+\d{1,4}/gu, dauer = (re) => { const t0 = performance.now(); "a".repeat(12000).match(re); return performance.now() - t0; }, s = "Birkenstieg 4, am weg 3, 5weg 7, Fliederweg 12 und x-straße 9";
+    assert.deepEqual(s.match(neu), s.match(alt)); const a = dauer(alt), n = dauer(neu); assert.ok(a > 10 * n, `Gegenprobe: ${a.toFixed(1)} ms gegen ${n.toFixed(1)} ms`);
+  });
   await fall0("Beträge und lange Zahlenreihen sind keine Rufnummern", () => {
     for (const s of ["Umsatz +12 000 000 000 Euro", "Umsatz +120 000 000 000 Euro", "Zählwerk 00 123 456 789 012 345 678", "Zeitraum 01.02.2026 (03.04.2026)"]) assert.deepEqual(maske.telefonSuchen(s), [], s);
   });

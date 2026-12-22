@@ -992,7 +992,7 @@ export function maskeFunde(text: string): Fund[] {
     if (!H7_AUS()) {
       const ORTW = H7B_AUS() ? "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ \\t](?:(?:am|an der|bei|im|ob der)[ \\t])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}"
         : "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ ](?:(?:am|an der|bei|im|ob der|a\\.[ ]?d\\.|v\\.[ ]?d\\.|i\\.|a\\.|b\\.)[ ])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}";
-      const STR = "(?:\\p{L}*(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|pfad|hof|markt|berg|feld|garten|park|redder|twiete|kamp)[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?|⟦ADRESSE-\\d+⟧|\\p{Lu}\\p{Ll}+[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?(?=[ \\t]*(?:\\n|$)))";
+      const STR = "(?:(?<!\\p{L})\\p{L}*(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|pfad|hof|markt|berg|feld|garten|park|redder|twiete|kamp)[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?|⟦ADRESSE-\\d+⟧|\\p{Lu}\\p{Ll}+[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?(?=[ \\t]*(?:\\n|$)))";
       // Runde 6: auch nur Leerzeichen zwischen Straße und PLZ („Musterweg 1 24999 Beispielhausen info@…“, Fußzeile)
       for (const m of text.matchAll(new RegExp(`(?:${STR}[ \\t]*(?:[,;|•·–—*-][ \\t]*|\\n[ \\t]*${H7B_AUS() ? "" : "|(?<=\\d[a-zA-Z]?)[ \\t]+"})|wohnhaft(?:[ \\t]+in)?[ \\t]+${H7C_AUS() ? "" : "|(?<![\\\\p{L}])(?:aus|in|geboren\\\\s+in)[ \\\\t]+"})(?:D-)?(\\d{5}[ \\t]+${ORTW})`, "gmu"))) {
         const v = m[1].trim(); if (!v.split(/[ \t]+/).slice(1).some((x) => KEIN_ORT.test(x) || istFeldwort(x))) out.push({ type: "ORT", value: v });
