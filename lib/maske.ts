@@ -240,7 +240,7 @@ export function ocrUmlauteZusammen(text: string): string {
 // Straße mit Hausnummer, tolerant: Hausnummer mit oder ohne Leerzeichen („Ärmelweg14“), Buchstabe dahinter („4b“, „4 b“),
 // mehrere Wörter („Alte Gasse 3“), Umlaut am Wortanfang (\b in JavaScript kennt kein „Ä“).
 const STRASSE_ALT_RE = /(?<![\p{L}\p{N}])(?:\p{Lu}[\p{L}.-]*[ -])*\p{Lu}[\p{Ll}.-]*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?:\s?\d{1,4}(?:\s?[a-zA-Z](?![\p{L}]))?(?:\s?[-/]\s?\d{1,4}[a-zA-Z]?)?)(?![\p{L}\p{N}])/gu;
-const STRASSE_RE = /(?<![\p{L}\p{N}])(?:\p{Lu}[\p{L}.]{0,30}[ -]){0,6}\p{Lu}[\p{Ll}.]{0,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?:\s?\d{1,4}(?:\s?[a-zA-Z](?![\p{L}]))?(?:\s?[-/]\s?\d{1,4}[a-zA-Z]?)?)(?![\p{L}\p{N}]|[.,](?!\d{5}[ \t]+\p{Lu})\d|[ \t]*(?:%|€|Euro|EUR|Uhr|Prozent|Stück|Tage|Wochen|Monate|Jahre)(?![\p{L}]))/gu; // „Stellplatz 20,00 EUR“, „Parkplatz 12 EUR“ sind Beträge „Fliederweg 17,24103 Kiel“ ist keiner
+const STRASSE_RE = /(?<![\p{L}\p{N}])(?:\p{Lu}[\p{L}.]{0,30}[ -]){0,6}\p{Lu}[\p{Ll}.]{0,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?:\s?\d{1,4}(?:\s?[a-zA-Z](?![\p{L}]))?(?:\s?[-/]\s?\d{1,4}[a-zA-Z]?|,(?!\d+[ \t]*(?:€|Euro|EUR|%|Prozent|Uhr|km|Kilometer|m|cm|Meter|qm|kg|Std|Stunden|Tage|Wochen|Monate|Jahre|Punkte)(?!\p{L})|00(?!\d)|(?<=(?:[Pp]ark|[Ss]tell|[Ss]itz|[Ll]iege|[Ss]teh|[Cc]amping)platz\s?\d{1,4},)\d{2}(?!\d))\d{1,3}[a-zA-Z]?(?!\d))?)(?![\p{L}\p{N}]|[.,](?!\d{5}[ \t]+\p{Lu})\d|[ \t]*(?:%|€|Euro|EUR|Uhr|Prozent|Stück|Tage|Wochen|Monate|Jahre)(?![\p{L}]))/gu; // „Stellplatz 20,00 EUR“, „Parkplatz 12 EUR“ sind Beträge „Fliederweg 17,24103 Kiel“ ist keiner · „Fliederweg 12,14“ sind zwei Hausnummern
 
 // ── Kfz-Kennzeichen (Klaus 29.11.2026: „Kennzeichen: XY AB 1234 XY C 1932“ ging im Klartext hinaus) ──
 // Deutsche Form: Ort 1–3 Buchstaben, 1–2 Buchstaben, 1–4 Ziffern, optional E (Elektro) oder H (Oldtimer).
@@ -397,7 +397,7 @@ const STRASSENENDE = /(?:markt|graben|wall|kamp|winkel|promenade|stieg|stiege|st
 const NUR_VERBUNDEN = /^(?:Haus|Tor|Park|Garten|Brücke|Kai|Zeile|Passage|Tal|Höhe|Grund|See|Quartier|Hafen)$/iu;
 // „Anstieg 5“, „Eingabefeld 3“, „Bahnhof 5“, „Supermarkt 3“, „Überblick 2“ sind keine Straßen (Ende des Worts, klein verglichen)
 const KEIN_STRASSENENDE = /(?:(?:an|ab|auf|um|ein|aus|zu|über|kosten|preis|temperatur)stieg|(?:bahn|bus|geh|bürger|an|lauf)steig|(?:bahn|fried|innen|hinter|schul|pausen|gerichts|bau|betriebs|wertstoff|recycling|bauern|vor|werk)hof|(?:super|bau|arbeits|aktien|floh|wochen|weihnachts|getränke|verbraucher|fach|elektro|garten|wert|welt|binnen|finanz|kapital|immobilien|wohnungs|energie|strom|lebensmittel|drogerie|möbel|absatz|jahr|bio|groß|einzel)markt|(?:erd|schutz|grenz|fire|pay|ring)wall|(?:schützen|straßen|entwässerungs|abwasser)graben|(?:lehr|datei|lern|klick|trampel|such|verzeichnis|ordner|menü|karriere)pfad|(?:blick|neigungs|kurs|dreh|steigungs|öffnungs|anstell|knick|betrachtungs)winkel|(?:an|ab|zusammen|vor|über|aus|um)hang|(?:nürn|heidel|bam|witten|königs|frei|arn|vorarl|württem|branden|eis|schulden|müll)berg|(?:um|text|eingabe|ausgabe|formular|daten|datums|spiel|such|pflicht|ankreuz|namens?|adress|zahlen|auswahl|schrift|betreff|vor|biele|kre|magnet|zusatz|kontroll|options|status|themen|berufs|hand|markier|code|wahl|(?:ung|keit|heit|schaft|ion|tät|beit)s)feld|(?:über|rück|ein|aus|augen|durch|seiten|weit|an)blick)$/u;
-const HAUSNUMMER = "(?!(?:19|20)\\d{2}(?!\\d))\\d{1,4}(?:[ \\t]?(?![mM](?![\\p{L}\\p{N}]))[a-zA-Z](?![\\p{L}\\p{N}]))?(?:[ \\t]?[-/][ \\t]?\\d{1,4}[a-zA-Z]?(?![\\p{L}\\p{N}]))?(?![\\p{L}\\p{N}]|[.,:](?!\\d{5}[ \\t]+\\p{Lu})\\d|\\.[ \\t]*\\p{Ll}|[ \\t]*(?:%|€|Euro|EUR|Uhr|Prozent|Stück|Meter|Grad|km|m|cm|Tage?|Wochen?|Monate?|Jahre?|Stunden?|Minuten?|Personen|Plätze|von[ \\t]+\\d+)(?![\\p{L}]))";
+const HAUSNUMMER = "(?!(?:19|20)\\d{2}(?!\\d))\\d{1,4}(?:[ \\t]?(?![mM](?![\\p{L}\\p{N}]))[a-zA-Z](?![\\p{L}\\p{N}]))?(?:[ \\t]?[-/][ \\t]?\\d{1,4}[a-zA-Z]?(?![\\p{L}\\p{N}])|,(?!\\d+[ \\t]*(?:€|Euro|EUR|%|Prozent|Uhr|km|Kilometer|m|cm|Meter|qm|kg|Std|Stunden|Tage|Wochen|Monate|Jahre|Punkte)(?!\\p{L})|00(?!\\d))\\d{1,3}[a-zA-Z]?(?![\\p{L}\\p{N}]))?(?![\\p{L}\\p{N}]|[.,:](?!\\d{5}[ \\t]+\\p{Lu})\\d|\\.[ \\t]*\\p{Ll}|[ \\t]*(?:%|€|Euro|EUR|Uhr|Prozent|Stück|Meter|Grad|km|m|cm|Tage?|Wochen?|Monate?|Jahre?|Stunden?|Minuten?|Personen|Plätze|von[ \\t]+\\d+)(?![\\p{L}]))";
 const NUMMER_DANACH = new RegExp(`^[ \\t]{0,3}${HAUSNUMMER}`, "u"); // bis zu drei Leerzeichen (Text aus einer PDF)
 const ZUSATZ_DANACH = new RegExp(`^[ \\t]+(?:der|des|dem|am|an der|an den|zum|zur|von)[ \\t]+(?:\\d{1,2}\\.[ \\t]+)?\\p{Lu}[\\p{L}-]{1,40}(?:[ \\t]+\\p{Lu}[\\p{L}-]{1,40})?[ \\t]+${HAUSNUMMER}`, "u");
 const KEIN_VORWORT = new Set("der die das den dem des ein eine einen einem einer eines dieser diese dieses diesen diesem jeder jede jedes welcher welche welches alle viele mehrere beide im am in an auf auch ab aus bei beim zum zur vom von mit nach und oder auf unser unsere ihr ihre mein meine sein seine kein keine erster erste erstes zweiter zweite zweites dritter dritte drittes letzter letzte letztes nächster nächste nächstes weiterer weitere weiteres freier freie freies leeres neues herr herrn frau familie wohnhaft anschrift adresse straße strasse platz weg etage tel telefon".split(" "));
@@ -418,12 +418,15 @@ function strassenSuchen(text: string): string[] {
     // „Lange “, „Karl Marx “ davor: großgeschriebene Wörter derselben Zeile, höchstens drei (vor den weiteren Endungen nur ein Beiwort)
     const solo = endung && STRASSENENDE.exec(laut)![0].length === wort.length;
     let woerter = 0; for (let q = vor.length - (i - ab); q > 1 && /[ \t]/.test(vor[q - 1]) && woerter < (eigen ? 3 : solo && !verbunden ? 1 : 0); woerter++) { let e = q - 1; while (e > q - 3 && e > 0 && /[ \t]/.test(vor[e - 1])) e--; let k = e; while (k > 0 && /[\p{L}.-]/u.test(vor[k - 1])) k--; const w = vor.slice(k, e), klein = w.toLocaleLowerCase("de"); if (!/^\p{Lu}[\p{L}.-]*$/u.test(w) || /[.!?]$/.test(w) && w.length > 4 || KEIN_VORWORT.has(klein) || (KEINE_STRASSE.has(klein) && klein !== "alter") || (!eigen && !/^\p{Lu}\p{L}*(?:e|er|es|en)$/iu.test(w)) || (k > 0 && /[\p{N}@_/⟧]/u.test(vor[k - 1]))) break; ab = i - (vor.length - k); q = k; }
+    // „Karl von Ossietzky Straße 5“: ein kleines „von/van/von der“ gehört dazu, wenn davor ein geläufiger Vorname steht („Umzug von Kieler Straße 5“ nicht)
+    if (eigen && woerter > 0) { const v = /(?<![\p{L}\p{N}-])(\p{Lu}[\p{L}-]{1,30})[ \t]{1,3}(?:von|van|zu|de)(?:[ \t]{1,3}(?:der|den|dem|de))?[ \t]{1,3}$/u.exec(text.slice(Math.max(0, ab - 60), ab)); if (v && VORNAMEN.has(v[1].toLocaleLowerCase("de"))) ab -= v[0].length; }
     const zusatz = /\p{L}{2}/u.test(nummer[0]);
     if (/^\p{Ll}/u.test(wort) && !verbunden) continue; // „die straße 5“
     if (!zusatz && ab === i && (eigen || haus || solo)) continue; // „Die Straße 5“, „auf Platz 1“, „Hof 3“
     if (endung && !solo && (/^\p{Ll}/u.test(wort) || KEIN_STRASSENENDE.test(wort.toLocaleLowerCase("de")))) continue; // „Anstieg 5“, „Eingabefeld 3“
+    if (solo && teile === 1 && KEIN_STRASSENENDE.test((erstes + wort).toLocaleLowerCase("de"))) continue; // „Pausen-Hof 2“, „Bau-Hof 2“
     if (haus && teile < 2) continue; // nur „Ernst-Reuter-Haus 4“
-    if (!zusatz && verbunden && woerter === 0 && teile === 1 && (keineStrasse(erstes) || /(?:ungs|eits|ions|täts|dienst|schul|rechts)$/iu.test(erstes) || (/^\p{Lu}{2,4}$/u.test(erstes) && /^(?:Platz|Weg|Hof)$/u.test(wort)))) continue; // „Zahlungs-Weg 3“, „Arbeits-Platz 3“, „VIP-Platz 3“ (aber „ABC-Straße 5“)
+    if (!zusatz && verbunden && woerter === 0 && teile === 1 && ((keineStrasse(erstes) && !/(?:haus|amt|kasse)$/iu.test(erstes)) || /(?:ungs|eits|ions|täts|dienst|schul|rechts)$/iu.test(erstes) || (/^\p{Lu}{2,4}$/u.test(erstes) && /^(?:Platz|Weg|Hof)$/u.test(wort)))) continue; // „Zahlungs-Weg 3“, „Arbeits-Platz 3“, „VIP-Platz 3“ (aber „ABC-Straße 5“)
     const name = text.slice(ab, ende); out.push(name + nummer[0]);
     // derselbe Straßenname noch einmal ohne Hausnummer („Die Karl-Marx-Straße ist gesperrt.“)
     if (!zusatz && ab < i && !rand && text.indexOf(name) !== text.lastIndexOf(name)) out.push(name);
@@ -777,9 +780,12 @@ const festeAus = () => !!(globalThis as { __festeBegriffeAus?: boolean }).__fest
 /** Für Leck-Prüfungen: feste Begriffe zählen nicht als Name. */
 const ohneFeste = (text: string) => (festeAus() ? text : text.replace(FEST_RE, "⟦FEST⟧"));
 /** Vor dem Verdecken: feste Begriffe durch Merker ersetzen, danach zurück. */
-function festeSchuetzen(text: string): { text: string; zurueck: (t: string) => string } {
+function festeSchuetzen(text: string, erlaubt: readonly string[] = []): { text: string; zurueck: (t: string) => string } {
   if (festeAus()) return { text, zurueck: (t) => t };
   const liste: string[] = [];
+  // „darf bleiben“ gilt auch für eine Straße („Berliner Platz 3“ als Treffpunkt). Ohne Hausnummer erlaubt heißt nicht mit Hausnummer erlaubt.
+  const strassen = LECK_TEILE_AUS() ? [] : erlaubt.map((x) => x.trim()).filter((x) => x.length >= 5 && x.length <= 120 && /(?:stra(?:ß|ss)e|str\.?|weg|allee|platz|gasse|ring|damm|ufer|chaussee|markt|hof|graben|wall|promenade|stieg|pfad)(?:[ \t]*\d{1,4}[ \t]?[a-z]?)?$/iu.test(x)).sort((a, b) => b.length - a.length);
+  for (const s of strassen) { const nr = /\d[ \t]?[a-z]?$/iu.test(s); text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}⟦-])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "[ \\t]+")}(?![\\p{L}\\p{N}-])${nr ? "" : "(?![ \\t]{0,3}\\d)"}`, "gu"), (m) => { liste.push(m); return `⟦FEST-${liste.length}⟧`; }); }
   const neu = text.replace(FEST_RE, (m) => { liste.push(m); return `⟦FEST-${liste.length}⟧`; });
   return { text: neu, zurueck: (t) => (liste.length ? t.replace(/⟦FEST-(\d+)⟧/g, (m, n) => liste[Number(n) - 1] ?? m) : t) };
 }
@@ -1053,6 +1059,8 @@ const HAUPTWORT_ENDE = /(?:ung|ungen|heit|keit|schaft|tion|ität|nis|tum|ment|is
 
 /** Wörter, die nie Teil eines Personennamens sind, aber im Namensfeld eines Briefs stehen können. */
 const KEINE_PERSON = /^(?:Kfz|Pkw|Lkw)$|(?:verbund|versicherung(?:en)?|haftpflicht|service|team|vertriebs?|werke?|gesellschaft|verein|verband|kasse|zentrale?|abteilung|verwaltung|dienste?|gruppe|kreis|stelle|büro|schule|klinik(?:um)?)$/iu;
+/** Steht eines dieser Wörter VOR einem Doppelwort, ist es ein Ort oder eine Stelle, keine Person („Bezirk Tempelhof-Schöneberg“) – nur als ganzes erstes Wort, denn „Mara Neustadt-Kammer“ ist eine Person. */
+const GEBIET_WORT = /^(?:Bezirk|Region|Gebiet|Gemeinde|Stadt|Ortsteil|Stadtteil|Landkreis|Bahn|Flughafen|Kammer|Gericht|Amt)$/u;
 /** `text`: ein Wort, das im Text auch kleingeschrieben steht („alle“), ist kein Name – Modul 25 verdeckt ohne Rücksicht auf
  *  Groß-/Kleinschreibung, so würde aus „auf alle Sofas“ ein Platzhalter. */
 export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWoerter: Set<string> = new Set(), text = ""): string[] {
@@ -1061,7 +1069,7 @@ export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWo
     const ganz = name.replace(/⟦[^⟧]*⟧/g, " ").split(/[\s,]+/).filter(Boolean);
     // 2.28.137 (Fund Datei-Organizer): auch ohne Akte gilt jede Hälfte eines verdeckten Doppelnamens allein („Müller-Lüdtke“ → „Lüdtke zahlt morgen“) –
     // nur bei Personen: zwei Hälften, kein Sach- oder Firmenwort im Namen („Rhein-Main-Verkehrsverbund“, „Kfz-Haftpflicht Versicherung“ bleiben ganz)
-    const person = !LECK_TEILE_AUS() && ganz.length <= 4 && !ganz.some((t) => { const h = t.split("-"); return h.length > 2 || h.some((x) => KEINE_PERSON.test(x)); });
+    const person = !LECK_TEILE_AUS() && ganz.length <= 4 && !GEBIET_WORT.test(ganz[0] ?? "") && !ganz.some((t) => { const h = t.split("-"); return h.length > 2 || h.some((x) => KEINE_PERSON.test(x)); });
     const teile = ganz.flatMap((t) => (person && t.includes("-") ? [t, ...t.split("-")] : [t]));
     if (teile.length < 2) continue;
     for (const teil of teile) {
@@ -1265,7 +1273,7 @@ export function namenOhneAnrede(text: string): string[] {
         for (let k = i + 1; k < w.length && grosse < (spalten ? 1 : 2); k++) { if (!gross(w[k])) continue; if (w[k].split("-").some(keinNachname)) break; ende = k; grosse++; }
       } else if (gross(w[i]) && w[i + 1].includes("-") && gross(w[i + 1])) {
         const teile = [...w[i].split("-"), ...w[i + 1].split("-")];
-        if (w[i] !== "Bad" && teile.every((x) => x.length >= 3 && !sachwort(x) && !HAUPTWORT_ENDE.test(x)) && !/(?:isch|lich|ig|los|bar|sam|haft|sch|eut|ell|iv|al|när|end)(?:e|er|es|en|em)$/iu.test(w[i])) ende = i + 1;
+        if (w[i] !== "Bad" && (LECK_TEILE_AUS() || !GEBIET_WORT.test(w[i])) && teile.every((x) => x.length >= 3 && !sachwort(x) && !HAUPTWORT_ENDE.test(x)) && !/(?:isch|lich|ig|los|bar|sam|haft|sch|eut|ell|iv|al|när|end)(?:e|er|es|en|em)$/iu.test(w[i])) ende = i + 1;
       }
       if (ende === i) continue;
       const folgt = w[ende + 1] ?? "";
@@ -1330,7 +1338,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // 21 000 Zeichen, sprengte sie: „Stack overflow“). Der längste Doppelname und die längste Anschrift bleiben weit darunter.
   if (!(globalThis as { __langesWortAlt?: boolean }).__langesWortAlt) text = text.replace(/[\p{L}\p{M}'’.-]{300,}/gu, (m) => { if (!/\p{L}{2}/u.test(m)) return m; const tok = Object.keys(map).find((k) => k.startsWith("⟦NUMMER-") && map[k] === m) || naechsterToken(map, "NUMMER"); map = { ...map, [tok]: m }; return tok; });
   text = ocrUmlauteZusammen(text);
-  const feste = festeSchuetzen(text); text = feste.text;
+  const feste = festeSchuetzen(text, profil.nieVerdecken); text = feste.text;
   if (!M13_AUS()) text = gewoehnlicheFelder(text);
   const inFeldern = M13_AUS() ? [] : persoenlicheFelder(text);
   if (!H2_AUS()) {

@@ -373,6 +373,24 @@ await fall("Trennstellen prüfen", async () => {
   await fall0("Keine Straße: gewöhnliche Sätze bleiben lesbar", () => {
     for (const s of ["Die Straße 5 Meter weiter", "Der Weg 2 führt ans Ziel", "Platz 3 im Rennen", "Karl-Marx-Straße ist gesperrt", "auf Platz 1 der Liste", "Zahlungs-Weg 3: Lastschrift", "Arbeits-Platz 3 frei", "Dienst-Weg 4 km", "Schul-Weg 2026", "Parkplatz 20,00 EUR"]) assert.equal(zu(s).split("\n").pop(), s);
   });
+  await fall("Straße mit Amts- oder Hausnamen, mit „von“ im Namen: ganz verdeckt", () => {
+    for (const s of ["Rathaus-Platz 5", "Bahnhofs-Weg 5", "Karl von Ossietzky Straße 5"]) assert.match(zu(`Sie wohnt ${s} seit Mai.`), /Sie wohnt ⟦ADRESSE-1⟧ seit Mai\.$/, s);
+    assert.match(zu("Umzug von Kieler Straße 5 morgen."), /Umzug von ⟦ADRESSE-1⟧ morgen\.$/);
+  });
+  await fall("Zwei Hausnummern „12,14“ sind eine Anschrift, ein Betrag oder Maß dahinter nicht", () => {
+    for (const s of ["Fliederweg 12,14", "Karl-Marx-Straße 12,14", "Fliederweg 12,14a", "Lange Straße 7,9"]) assert.match(zu(`Sie wohnt ${s} seit Mai.`), /Sie wohnt ⟦ADRESSE-1⟧ seit Mai\.$/, s);
+    for (const s of ["Fliederweg 17,2 km", "Lange Straße 7,5 km", "Parkplatz 20,00 EUR", "Parkplatz 12,50 monatlich", "Stellplatz 35,90 im Monat", "Fliederweg 17,50 Euro", "Weg 3,25 m", "Fliederweg 17.12.2026"]) assert.equal(zu(s).split("\n").pop(), s);
+  });
+  await fall("„Darf bleiben“ gilt auch für eine Straße – aber nur so, wie sie dort steht", () => {
+    const mit = (s, nie) => maske.maskieren(p, s, { personen: [], stellen: [], nieVerdecken: nie }).text.split("\n").pop();
+    for (const o of ["Berliner Platz 3", "Fliederweg 3"]) { assert.equal(mit(`Treffpunkt ${o} um 10 Uhr.`, [o]), `Treffpunkt ${o} um 10 Uhr.`); assert.ok(!mit(`Treffpunkt ${o}4 um 10 Uhr.`, [o]).includes(o), "andere Hausnummer lesbar"); }
+    assert.ok(!mit("Treffpunkt Fliederweg 3 um 10 Uhr.", ["Fliederweg"]).includes("Fliederweg 3"), "ohne Hausnummer erlaubt gibt keine Hausnummer frei");
+  });
+  await fall0("Orte und Stellen sind keine Personen: „Bezirk Tempelhof-Schöneberg“, „Pausen-Hof 2“; ein Name mit solcher Endung bleibt verdeckt", () => {
+    for (const s of ["Bezirk Tempelhof-Schöneberg", "Region Rhein-Main", "Flughafen Köln-Bonn", "Gemeinde Neu-Wulmstorf"]) { const letzt = s.split("-").pop(), v = zu(`${s}\nNach ${letzt} fahren.`); assert.ok(v.includes(s) && v.includes(`Nach ${letzt} fahren.`), v); }
+    for (const s of ["Pausen-Hof 2 ist zu.", "Bau-Hof 2 öffnet", "Schul-Hof 3"]) assert.equal(zu(s).split("\n").pop(), s);
+    assert.ok(!/Kammer|Neustadt/.test(zu("Mara Neustadt-Kammer zahlt.\nKammer zahlt.")));
+  });
   await fall("Lange Bindestrich-Wörter halten die Maske nicht auf (vorher verdoppelte jeder Teil die Zeit)", () => {
     const gemessen = []; for (const n of GEGEN || globalThis.__leckTeileAus ? [26] : [50, 3000]) for (const t2 of ["Ab-".repeat(n), `${"Karl-".repeat(n)}Straße 5`, `${"Ab.-".repeat(n)}Straße 5`, "Lange ".repeat(n) + "Straße 5", "-Straße".repeat(n), "Kornmarkt ".repeat(n) + "7", "Neuer Markt 3 ".repeat(n), "Karl-\n".repeat(n) + "Straße 5"]) { const t0 = Date.now(); maske.maskeFunde(t2); gemessen.push([t2.slice(0, 12), n, Date.now() - t0]); }
     const langsam = gemessen.filter((x) => x[2] > 1500); assert.ok(!langsam.length, JSON.stringify(langsam));
