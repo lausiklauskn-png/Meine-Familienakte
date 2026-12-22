@@ -8,7 +8,7 @@ const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
 const { claudeTor } = await import("../lib/claude-tor.ts");
-const { ebnen } = await import("../lib/maske.ts");
+const maske = await import("../lib/maske.ts"), { ebnen } = maske;
 const { auftragFahren } = await import("../lib/claudekern/lauf.ts");
 const { kiWegAuftrag } = await import("../lib/ki-weg.ts");
 const { eingangAuftrag } = await import("../lib/ki-sortieren-eingang.ts");
@@ -256,6 +256,18 @@ await fall("Trennstellen prüfen", async () => {
   await fall("Unsichtbares Zeichen zwischen zwei Angaben trennt sie, mit und ohne Akte (Regel wie im Datei-Organizer)", () => {
     for (const z of ["\u00ad", "\u200b", "\u2060", "\ufeff"]) for (const [t2, muster, nurAkte] of [[`Mara${z}Testfeld zahlt`, /mara|testfeld/i], [`Herrn Ben${z}Probewald`, /ben|probewald/i], [`Telefon${z}0170 1234567`, /0170|4567/], [`Kundennummer${z}4711223344`, /4711/], [`2026${z}Testfeld`, /testfeld/i, true], [`MARA${z}TESTFELD zahlt`, /mara|testfeld/i, true]])
       for (const profil of nurAkte ? [akte] : [akte, leer]) { const v = zu(t2, claudeTor(p, profil)); assert.ok(!muster.test(v), `U+${z.codePointAt(0).toString(16)}: ${v}`); }
+  });
+  await fall("Rückweg: eine verdeckte Angabe kommt samt unsichtbarer Zeichen darin zeichengenau zurück", () => {
+    const { zurueckfuehren } = maske, angaben = ["Mara Testfeld", "DE89 3704 0044 0532 0130 00", "mara.testfeld@example.org", "0170 1234567"]; let zahl = 0;
+    for (const z of ["\u00ad", "\u200b", "\u2060\u2060", "\ufeff", "\u034f", "\ufe0f", "\u00ad\n"]) for (const a of angaben) for (let i = 1; i < a.length; i++) {
+      if (z.endsWith("\n") && !/\p{Ll}/u.test(a[i])) continue; // nur im Wort getrennt
+      const t2 = `Guten Tag,\nKontakt ${a.slice(0, i)}${z}${a.slice(i)} heute.`, r = claudeTor(p, akte).verdecken(t2, {}); zahl++;
+      assert.equal(zurueckfuehren(p, r.text, r.map).text, t2, `U+${z.codePointAt(0).toString(16)} an Stelle ${i} von „${a}“`); assert.ok(!/[\u00ad\u200b\u2060\ufeff\u034f\ufe0f]/.test(r.text), "Unsichtbares ging hinaus");
+    }
+    assert.ok(zahl > 300, String(zahl));
+  });
+  await fall0("Rückweg, benannte Grenze: Unsichtbares außerhalb verdeckter Angaben bleibt draußen (Schutz vor versteckten Anweisungen)", () => {
+    const r = claudeTor(p, akte).verdecken("Vor\u200bher, Herrn Mara Testfeld", {}); assert.equal(maske.zurueckfuehren(p, r.text, r.map).text, "Vorher, Herrn Mara Testfeld");
   });
   await fall0("Lange Ketten unsichtbarer Zeichen halten Maske und Wächter nicht auf; Mail-Adressen bleiben ganz", () => {
     const start = Date.now(); leckVorDemSenden(("a" + "\u200b".repeat(60)).repeat(2000) + "a\u200bB".repeat(5000), akte); assert.ok(Date.now() - start < 8000, `${Date.now() - start} ms`);

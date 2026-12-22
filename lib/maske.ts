@@ -59,14 +59,37 @@ const gleichZeichen = (t: string) => t.replace(/[\uff01-\uff5e]/g, (c) => c.norm
   .replace(/\p{Zs}/gu, " ").replace(/\r(?!\n)|[\u000b\u0085\u2028\u2029]/g, "\n")
   .replace(/[\u2010\u2011\u2012\u2212\ufe63]|(?<=[\p{L}\d])\u2013(?=[\p{L}\d])|(?<=\d ?)\u2013(?= ?\d)/gu, "-");
 export const werteEbnen = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, typeof v === "string" ? ebnen(v) : v]));
+const KETTE_GANZ = new RegExp(`^${UNSICHTBAR}$`, "u");
+const STUECK_RE = new RegExp(`${UNSICHTBAR}|(?!${UNSICHTBAR})[^](?:(?!${UNSICHTBAR})\\p{M})*`, "gu");
+const TRENN_ENDE = /^[\p{Zs}\t]*(?:\r?\n|[\r\u0085\u2028\u2029])[\p{Zs}\t]*(?=[\p{Ll}\d])/u;
+/** Zu jedem Zeichen von `ohneUnsichtbares(roh)` sein Stück im Original – damit eine verdeckte Angabe samt unsichtbarer Zeichen darin zurückkommt. Geht die
+ *  Zuordnung an einer Stelle nicht auf, null: dann gilt der bereinigte Text. */
+function urStellen(roh: string, rein: string): { von: number[]; bis: number[] } | null {
+  const von: number[] = [], bis: number[] = []; let q = 0, weg = 0, trenner = false;
+  for (const m of roh.matchAll(STUECK_RE)) {
+    const c = m[0], i = m.index!, kette = KETTE_GANZ.test(c);
+    if (i < weg) continue;
+    if (trenner && !kette) { trenner = false; const ende = TRENN_ENDE.exec(roh.slice(i, i + 200)); if (ende) { weg = i + ende[0].length; continue; } } // „Test<U+00AD>⏎feld“
+    // eine Kette blieb stehen, wurde ein Leerzeichen (ketteTrennt, namenTrennen) oder fiel weg
+    const danach = roh[i + c.length], neu = kette ? (rein.startsWith(c, q) ? c : rein[q] === " " && danach !== undefined && danach !== " " ? " " : "") : c.normalize("NFC").replace(/[\ufb00-\ufb06\u{1d400}-\u{1d7ff}]/gu, (x) => x.normalize("NFKC"));
+    if (kette) trenner = neu === "" && c.endsWith("\u00ad");
+    if (!rein.startsWith(neu, q)) return null;
+    for (let k = 0; k < neu.length; k++) { von.push(i); bis.push(i + c.length); }
+    q += neu.length;
+  }
+  return q === rein.length ? { von, bis } : null;
+}
 /** Verdeckt wird der geebnete Text – hinaus geht der übrige Text mit seinen eigenen Zeichen (geschützte Leerzeichen, Bindestriche, Zeilenwechsel), und die Zuordnung
- *  merkt sich jede neue Angabe, wie sie dastand: der Rückweg ergibt den Ausgangstext. Lässt sich eine Stelle nicht sicher zuordnen, bleibt der geebnete Text stehen
+ *  merkt sich jede neue Angabe, wie sie dastand, auch mit unsichtbaren Zeichen darin: der Rückweg ergibt den Ausgangstext. Unsichtbares AUSSERHALB verdeckter
+ *  Angaben bleibt draußen (Schutz vor versteckten Anweisungen, gewollt). Lässt sich eine Stelle nicht sicher zuordnen, bleibt der geebnete Text stehen
  *  (nie umgekehrt). `verdeckt` ist das Ergebnis aus `ebnen(roh)`, `alt` die Zuordnung vorher. */
-function wieImOriginal(roh: string, verdeckt: string, neu: Record<string, string>, alt: Record<string, string>): { text: string; map: Record<string, string> } {
+function wieImOriginal(roh: string, verdeckt: string, neu: Record<string, string>, alt: Record<string, string>, urtext = roh): { text: string; map: Record<string, string> } {
   const map = { ...neu, ...alt }, normal = { text: verdeckt, map };
   if (EBNEN_AUS() || (globalThis as { __originalAus?: boolean }).__originalAus) return normal;
   const rein = ohneUnsichtbares(roh), flach = gleichZeichen(rein);
-  if (rein.length !== flach.length || ebnen(roh) === rein) return normal;
+  const anders = urtext !== rein && !LECK_TEILE_AUS();
+  if (rein.length !== flach.length || (ebnen(roh) === rein && !anders)) return normal;
+  const ur = anders ? urStellen(urtext, rein) : null, original = (a: number, b: number) => (ur && b > a ? urtext.slice(ur.von[a], ur.bis[b - 1]) : rein.slice(a, b));
   const kopf = verdeckt.startsWith(`${MARKE}\n`) ? `${MARKE}\n` : "", teile = verdeckt.slice(kopf.length).split(/(⟦[^⟦⟧\n]*⟧(?:(?<=⟦ICD-\d+⟧) \[[^\]\n]*\])?)/);
   const luecke = /[-\s]/, gleich = (a: string, b: string | undefined) => a === b || (b !== undefined && a.toLowerCase() === b.toLowerCase());
   const ohneNr = (t: string) => t.replace(/⟦([A-Z]+)-\d+⟧/g, "⟦$1⟧").replace(/\s/g, "");
@@ -82,8 +105,8 @@ function wieImOriginal(roh: string, verdeckt: string, neu: Record<string, string
       let ende = typeof wert === "string" ? passt(wert, pos) : -1; const ganz = ende >= 0;
       if (ganz && !beginnt(ende) && /^['’]?s/i.test(flach.slice(ende, ende + 2))) ende += /^['’]/.test(flach[ende]) ? 2 : 1;
       if (ende < 0 || !beginnt(ende)) { if (!folgt && !ende0) return normal; ende = -1; for (let q = pos + 1; q <= Math.min(flach.length, pos + 200); q++) if (beginnt(q)) { ende = q; break; } if (ende < 0) return normal; }
-      let marke = tok; const bis = ganz ? passt(wert, pos) : -1, stueck = rein.slice(pos, bis);
-      if (bis >= 0 && gleichZeichen(stueck).replace(/[-\s]/g, "") === wert.replace(/[-\s]/g, "")) {
+      let marke = tok; const bis = ganz ? passt(wert, pos) : -1, geebnet = bis >= 0 ? gleichZeichen(rein.slice(pos, bis)) : "", stueck = bis >= 0 ? original(pos, bis) : "";
+      if (bis >= 0 && geebnet.replace(/[-\s]/g, "") === wert.replace(/[-\s]/g, "")) {
         if (!(tok in alt) && !gemerkt.has(tok)) map[tok] = stueck;
         // Dieselbe Nummer in zwei Schreibweisen: eigener Platzhalter, damit beide Stellen richtig zurückkommen. Namen behalten einen – sonst hielte die KI eine Person für zwei.
         else if (map[tok] !== stueck && !/^⟦(?:NAME|PERSON|ICH|FAMILIE|KONTAKT|STELLE)-/.test(tok)) {
@@ -1137,11 +1160,11 @@ function ganzesZuerst(text: string, map: Record<string, string>, namen: string[]
  *  `map` setzt Platzhalter aus früheren Texten fort. */
 export function maskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string> = {}, wahl: MaskeWahl = {}): MaskeErgebnis {
   const e = (l?: string[]) => (l || []).map(ebnen), fr = wahl.firmenRegel;
-  text = namenTrennen(text, [...profil.personen, ...namenAusMap(map)]);
+  const urtext = text; text = namenTrennen(text, [...profil.personen, ...namenAusMap(map)]);
   const mitSs = (l: string[]) => (LECK_TEILE_AUS() ? l : [...new Set([...l, ...l.filter((x) => x.includes("ß")).map((x) => x.replace(/ß/g, "ss"))])]); // „WEISS“ zu „Weiß“
   const r = geebnetMaskieren(p, text, { ...profil, personen: mitSs(e(profil.personen)), stellen: e(profil.stellen), nieVerdecken: e(profil.nieVerdecken), zusatz: e(profil.zusatz), ...(profil.feste ? { feste: profil.feste.map((f) => ({ ...f, werte: e(f.werte) })) } : {}) }, werteEbnen(map), fr ? { ...wahl, firmen: false } : wahl);
   if (r.schonPseudonymisiert) return { ...r, map };
-  const o = wieImOriginal(text, fr ? fr.zurueck(r.text) : r.text, r.map, map);
+  const o = wieImOriginal(text, fr ? fr.zurueck(r.text) : r.text, r.map, map, urtext);
   const wie = new Map(Object.entries(r.map).map(([k, v]) => [v, o.map[k]]));
   return { ...r, ...o, funde: r.funde.map((f) => ({ ...f, value: wie.get(f.value) ?? f.value })) };
 }
