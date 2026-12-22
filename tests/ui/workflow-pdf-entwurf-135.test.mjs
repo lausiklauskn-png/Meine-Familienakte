@@ -4,7 +4,7 @@
 //   GEGEN=1 …                                                 → ohne Entwurf in der Brücke (Stand 2.28.134) – ROT
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, footer, step, check, summary, collectErrors, ROOT } from './_harness.mjs';
+import { startApp, launchBrowser, DESKTOP, ready, footer, step, check, summary, collectErrors, ROOT } from './_harness.mjs';
 import { windowStub } from './_stubs.mjs';
 import { karteZuId } from './_bibliothek.mjs';
 import { vaultFixture } from './_vault-fixture.mjs';
