@@ -35,7 +35,7 @@ export function fremdeEntschaerfen(text: string, map: Record<string, string> = {
   return { text: neu, fremd, eigene };
 }
 /** Arten, die diese Maske, das Profil und Modul 25 vergeben. Alles andere in ⟦…⟧ ist für die Leck-Prüfung gewöhnlicher Text. */
-const PLATZHALTER_ARTEN = "ADRESSE|AKTENZEICHEN|AUSWEIS|BETRAG|BLZ|DATUM|FAMILIE|FEST|FIRMA|GEBURT|GEBURTSDATUM|GEBURTSORT|IBAN|ICD|ICH|KENNZEICHEN|KONTAKT|KONTO|KVNR|MAIL|NAME|NAMENSVORSCHLAG|NUMMER|ORT|PERSON|RECHNUNG|RVNR|SCHLUESSEL|STELLE|STEUERID|TELEFON|USTID";
+const PLATZHALTER_ARTEN = "ADRESSE|AKTENZEICHEN|AUSWEIS|BETRAG|BLZ|DATUM|FAMILIE|FEST|FIRMA|GEBURT|GEBURTSDATUM|GEBURTSORT|IBAN|ICD|ICH|KARTE|KENNZEICHEN|KONTAKT|KONTO|KVNR|MAIL|NAME|NAMENSVORSCHLAG|NUMMER|ORT|PERSON|RECHNUNG|RVNR|SCHLUESSEL|STELLE|STEUERID|TELEFON|USTID";
 const BEKANNT_G = new RegExp(`⟦(?:(?:${PLATZHALTER_ARTEN})-\\d{1,6}|FEST|F\\d{1,4}|PSEUDONYMISIERT v\\d+)⟧`, "g");
 const FREMDE_ART = new RegExp(`⟦(?!(?:${PLATZHALTER_ARTEN})-)[A-Z][A-Z0-9_]*-\\d+⟧`);
 /** Für Leck-Prüfungen: bekannte Platzhalter weg, übrige Klammern zählen als Text (sonst wäre alles in ⟦…⟧ unsichtbar). */
@@ -46,6 +46,7 @@ export function unverdecktZeichen(text: string): string | null {
   if (FREMD_AUS()) return null;
   const fremd = text.match(FREMDE_ART); if (fremd) return fremd[0];
   for (const m of text.matchAll(/(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?:[ \t]?[A-Z0-9]){11,30}(?![A-Za-z0-9])/g)) if (istIban(m[0])) return m[0];
+  for (const m of text.matchAll(KARTE_RE)) if (istKartenNr(m[0])) return m[0];
   for (const [re, test] of [[/(?<!\d)[1-9]\d(?:[ /]?\d{3}){3}(?!\d)/g, istSteuerId], [/(?<![A-Za-z0-9])[A-Z]\d{9}(?!\d)/g, istKvnr], [/(?<!\d)\d{8}[A-Z]\d{3}(?!\d)/g, istRvnr]] as Array<[RegExp, (v: string) => boolean]>)
     for (const m of text.matchAll(re)) if (test(m[0])) return m[0];
   return null;
@@ -265,6 +266,26 @@ const STRASSE_GROSS_RE = /(?<![\p{L}\p{N}])[A-ZÄÖÜ][A-ZÄÖÜß-]{2,}(?:STRAS
 /** Straße mit Zusatz statt Hausnummer („Lindenweg E1“, „Birkenstraße App. 4“, „Am Hang Whg. 2“). */
 const STRASSE_ZUSATZ_RE = /(?<![\p{L}\p{N}])\p{Lu}[\p{Ll}ß-]*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s(?:[A-Z]\d{1,3}|(?:App|Whg|Wohnung|Haus)\.?\s?\d{1,3}[a-z]?)(?![\p{L}\p{N}])/gu;
 const STRASSE_AM_RE = /(?<![\p{L}\p{N}])((?:Am|An der|An den|Im|In der|In den|Auf dem|Auf der|Zum|Zur|Hinter der|Hinter dem|Unter den|Vor dem)\s+\p{Lu}[\p{Ll}ß-]+\s(?:[1-9]\d{0,2})\s?[a-z]?)(?=\s*(?:,|\n|$|\d{5}\b))/gu;
+/** 2.28.136 (HS5, Vorlage Workflow PDF Pro): Straße ohne Straßenwort auch mitten im Satz und mit bis zu drei Wörtern („Am Alten Markt 7 und …“,
+ *  „In der Au 14b“). Kein Treffer, wenn ein Wort sagt, dass die Zahl etwas anderes zählt („In der Anlage 3“, „Im Mai 12“, „Zur Rechnung 12“).
+ *  Gegenprobe-Schalter `__maske11Aus`: alter Stand für Straße, Kartennummer und Versichertennummer mit Leerzeichen. */
+const M11_AUS = () => !!(globalThis as { __maske11Aus?: boolean }).__maske11Aus;
+const STRASSE_SATZ_RE = /(?<![\p{L}\p{N}])(?:Am|An der|An den|An dem|Im|In der|In den|Auf dem|Auf der|Auf den|Zum|Zur|Hinter der|Hinter dem|Unter den|Vor dem|Bei der|Beim|Unterm|Überm)[ \t]+((?:\p{Lu}[\p{Ll}ß-]*[ \t]+){0,2}\p{Lu}[\p{Ll}ß-]+)[ \t]+[1-9]\d{0,2}(?:[ \t]?[a-z](?![\p{L}]))?(?![\p{L}\p{N}]|[.,]\d|[ \t]*(?:%|€|Euro|EUR|Uhr|Prozent|Tage|Wochen|Monate|Jahre)(?![\p{L}]))/gu;
+const KEINE_STRASSE = new Set("anlage anlagen tabelle abbildung abb zeile spalte seite fassung klasse gruppe stufe woche kalenderwoche regel summe höhe jahr jahre monat monate tag tage quartal ziffer nummer nr punkt abschnitt absatz paragraf paragraph kapitel phase runde version folge etage stock reihe rang platz band heft ausgabe artikel position pos teil schritt fall alter umfang wert betrag jänner januar februar märz april mai juni juli august september oktober november dezember montag dienstag mittwoch donnerstag freitag samstag sonntag minute minuten stunde stunden prozent euro raum zimmer gleis halle tor bereich haus wohnung rechnung vertrag brief schreiben bescheid paket termin kurs saal bus linie zug tisch nächsten letzten ersten alter".split(" "));
+const keineStrasse = (name: string) => name.split(/\s+/).some((w) => KEINE_STRASSE.has(w.toLocaleLowerCase("de")) || istFormwort(w) || /(?:nummer|datum|zeichen|seite|jahr|tag|woche)$/i.test(w));
+/** Kartennummer: 16 Ziffern in Vierergruppen (oder am Stück) bzw. 15 als 4-6-5, nur mit stimmender Prüfziffer. */
+const KARTE_RE = /(?<![\p{L}\p{N}.,/-])(?:\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}|3[47]\d{2}([ -]?)\d{6}\2\d{5})(?![\p{L}\p{N}]|[.,]\d)/gu;
+export function istKartenNr(roh: string): boolean {
+  const z = [...roh.replace(/\D/g, "")].reverse(); if (z.length < 15 || new Set(z).size < 2) return false;
+  return z.reduce((n, c, i) => { let d = Number(c); if (i % 2) { d *= 2; if (d > 9) d -= 9; } return n + d; }, 0) % 10 === 0;
+}
+/** „(0171) 9876543“ (Vorwahl ab drei Ziffern, danach mindestens fünf – „(05) 12 Stück“ bleibt) und „01719876543“ (nur Handy-Vorwahlen 015–017). */
+const TELEFON_KLAMMER_RE = /(?<![\p{L}\p{N}])\(0\d{2,4}\)[ \t]?\d{2,}(?:[ \t/-]?\d{2,})*(?<=\)[ \t]?(?:\d[ \t/-]?){4,}\d)(?![\p{L}\p{N}]|[.,]\d)/gu;
+const HANDY_RE = /(?<![\p{L}\p{N}.,/-])01[5-7]\d{8,9}(?![\p{L}\p{N}]|[.,]\d)/gu;
+/** Form einer deutschen IBAN (DE + 20 Ziffern, am Stück oder in Vierergruppen) – die Form allein reicht zum Verdecken. */
+const IBAN_DE_FORM_RE = /(?<![\p{L}\p{N}])DE[ \t]?\d{2}(?:[ \t]?\d{4}){4}[ \t]?\d{2}(?!\d)/gu;
+/** Versichertennummer in Dreiergruppen („A 123 456 780“) – die Schreibweise der Karte reicht, die Prüfziffer wird nicht verlangt. */
+const KVNR_GRUPPEN_RE = /(?<![\p{L}\p{N}])[A-Z][ \t]?\d{3}[ \t]\d{3}[ \t]\d{3}(?![\p{L}\p{N}]|[.,]\d)/gu;
 
 /** Feldwort und Wert in Formularen: „Name: Muster“, „01: Name\nMUSTER“, „Geburtsort\nBeispielstadt“, „Straße 05:\nAm Markt 5“.
  *  Der Wert steht hinter dem Feldwort in derselben Zeile (nach Doppelpunkt oder zwei Leerzeichen) oder allein in der nächsten Zeile.
@@ -600,6 +621,15 @@ export function maskeFunde(text: string): Fund[] {
     }
   }
   nimm(/\b[A-Z]\d{9}\b/g, "KVNR", istKvnr);
+  if (!M11_AUS()) {
+    nimm(KVNR_GRUPPEN_RE, "KVNR");
+    nimm(KARTE_RE, "KARTE", istKartenNr);
+    // Datei-Organizer 22.12.2026: Vorwahl in Klammern oder Handynummer am Stück ohne Feldwort; deutsche IBAN mit Lesefehler (Prüfziffer passt nicht)
+    nimm(TELEFON_KLAMMER_RE, "TELEFON");
+    nimm(HANDY_RE, "TELEFON");
+    nimm(IBAN_DE_FORM_RE, "IBAN");
+    for (const m of text.matchAll(STRASSE_SATZ_RE)) if (!keineStrasse(m[1])) out.push({ type: "ADRESSE", value: m[0].trim() });
+  }
   nimm(/\b\d{2}\s?\d{6}\s?[A-Z]\s?\d{3}\b/g, "RVNR", istRvnr);
   nimm(/(?:Ausweis|Personalausweis|Reisepass|Pass|Dokumentennummer)[^\n\dA-Z]{0,25}([CFGHJKLMNPRTVWXYZ0-9]{9}\d)\b/g, "AUSWEIS", istAusweisNr, 1);
   nimm(/\bDE\s?\d{3}\s?\d{3}\s?\d{3}\b/g, "USTID");
@@ -655,7 +685,7 @@ export function maskeFunde(text: string): Fund[] {
     // Straßen in GROSS („HAUPTSTR. 12“, „LINDENSTRASSE 3“) und ohne Straßenwort („Am Markt 5“, „Im Winkel 3a“) – nur mit Hausnummer.
     for (const m of text.matchAll(STRASSE_GROSS_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
     for (const m of text.matchAll(STRASSE_ZUSATZ_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
-    for (const m of text.matchAll(STRASSE_AM_RE)) out.push({ type: "ADRESSE", value: m[1].trim() });
+    for (const m of text.matchAll(STRASSE_AM_RE)) if (M11_AUS() || !keineStrasse(m[1].replace(/^(?:Am|An der|An den|Im|In der|In den|Auf dem|Auf der|Zum|Zur|Hinter der|Hinter dem|Unter den|Vor dem)\s+|\s+\d.*$/gu, ""))) out.push({ type: "ADRESSE", value: m[1].trim() });
     // Anschriftblock: Zeile mit Hausnummer direkt über der Zeile „PLZ Ort“ = Straße, auch ohne Straßenwort („Lerchenstieg 14⏎24999 Beispielhausen“).
     if (!H2_AUS()) { const zz = text.split("\n"); zz.forEach((z, i) => {
       const n = zz.slice(i + 1).find((x) => x.trim()) || "";
@@ -1055,6 +1085,17 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
   t("Nie doppelt", zweimal.schonPseudonymisiert && zweimal.text === r.text, "eigener zweiter Durchlauf ändert kein Zeichen");
   const nochmal = maskieren(p, r.text, profil, r.map);
   t("Nie doppelt, auch ohne Angabe: mit der eigenen Zuordnung bleibt jedes Zeichen gleich", !nochmal.schonPseudonymisiert && nochmal.text === r.text && nochmal.fremd === 0 && Object.keys(nochmal.map).length === Object.keys(r.map).length, nochmal.text);
+  // 2.28.136 (HS5): Versichertennummer in Gruppen, Kartennummer, Straße ohne Straßenwort mitten im Satz
+  const drei = maskieren(p, "Versicherte A 123 456 780, Karte 4111 1111 1111 1111 und 4111-1111-1111-1111. Sie wohnt Am Alten Markt 7 und schreibt an In der Au 14b, danach Im Winkel 9 sind Gäste.", { personen: [], stellen: [] });
+  t("Versichertennummer in Gruppen, Kartennummer, Straße ohne Straßenwort", !/123 456|4111|Alten Markt|Au 14b|Winkel 9/.test(drei.text) && /⟦KVNR-1⟧/.test(drei.text) && /⟦KARTE-1⟧/.test(drei.text) && drei.leck === null, drei.text);
+  const bleibt = "Am 7. Mai steht In der Anlage 3, Zum 1. Januar und Im Jahr 2026 alles. Im Mai 12 Termine, Zur Rechnung 12 und Im Vertrag 4 nichts. Am Montag 3 Stunden, Im Umkreis 5 Euro. Bestellung 4111 1111 1111 1112, Zähler 1234 5678 9012 3456.";
+  const nix = maskieren(p, bleibt, { personen: [], stellen: [] });
+  t("Gegenfälle bleiben lesbar (Anlage 3, Im Mai 12, Rechnung 12, Zahl ohne Prüfziffer)", nix.text === `${MARKE}\n${bleibt}`, nix.text);
+  const tel = maskieren(p, "Rückruf unter (0171) 9876543 möglich. Oder ruf (0171) 98 76 543 an, ruf 01719876543 an. Bitte auf DE03 1203 0000 0000 2020 51 zahlen.", { personen: [], stellen: [] });
+  t("Telefon ohne Feldwort (Klammer, am Stück), deutsche IBAN mit Lesefehler ganz", !/0171|98 ?76|DE03|1203|2020/.test(tel.text) && /auf ⟦IBAN-\d+⟧ zahlen/.test(tel.text) && tel.leck === null, tel.text);
+  const rechnung = "Rechnung RE-2026-0012 vom 03.12.2026 (0,5 % Skonto) über 1.203,00 €, Artikel AB12 (05) 12 Stück, Auftrag 01234567890 offen.";
+  const rn = maskieren(p, rechnung, { personen: [], stellen: [] });
+  t("Rechnungsangaben bleiben lesbar", rn.text.includes("(0,5 % Skonto) über 1.203,00 €") && rn.text.includes("(05) 12 Stück, Auftrag 01234567890 offen."), rn.text);
   // 2.28.136: Platzhalter und Kopfzeile einer fremden Unterlage schalten die Maske nicht ab
   const offenerBrief = "Herrn Jorin Distelkamp\nFliederweg 7, 24103 Kiel\nIBAN DE89 3704 0044 0532 0130 00\nBitte an Herrn Jorin Distelkamp.";
   const klarDrin = (x: string) => ["Jorin", "Distelkamp", "Fliederweg", "DE89", "0532"].filter((w) => x.includes(w));
