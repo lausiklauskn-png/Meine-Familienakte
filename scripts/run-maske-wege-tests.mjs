@@ -407,6 +407,18 @@ await fall("Trennstellen prüfen", async () => {
     for (const s of ["Frau Mara MÜLLER-LÜDTKE zahlt.\nLüdtke zahlt morgen, Müller auch.", "Merit MÜLLER-LÜDTKE zahlt.\nHeute zahlt Lüdtke."]) { const v = zu(s); assert.ok(!/müller|lüdtke/i.test(v), v); }
     const t2 = "Frau Mara TESTFELD, Fliederweg 3. TESTFELD zahlt.", r = claudeTor(p, akte).verdecken(t2, {}); assert.ok(!/TESTFELD/.test(r.text) && r.leck === null, r.text);
   });
+  const FELDER = ["Name", "Vor- und Nachname", "Name des Kindes", "Mein Name", "Versicherte Person", "Mitarbeiter", "Unterschrift", "Zahler", "Fahrer", "Halter", "Schüler", "Kontoinhaber", "Mieter", "Ansprechpartner"], STELLEN = ["Absender", "Von", "An", "Kunde", "Empfänger", "Kontakt"];
+  const LAGEN = [(f, n) => `Bitte prüfen. ${f}: ${n}, danke`, (f, n) => `- ${f}: ${n}`, (f, n) => `\t${f}:\t${n}`, (f, n) => `• ${f}: ${n}`, (f, n) => `**${f}:** ${n}`, (f, n) => `1) ${f}: ${n} | Datum 3.4.2026`, (f, n) => `Hinweis. ${f} = ${n}`, (f, n) => `- ${f}:\n${n}\nBetrag 12 EUR`];
+  await fall("Namensfeld ohne Akte: mitten in der Zeile, hinter Spiegelstrich, Tab oder fett, Wert in der nächsten Zeile – je Beschriftung", () => {
+    for (const f of [...FELDER, ...STELLEN]) for (const lage of LAGEN) for (const n of ["Jorin Mooskamp", "Jorin von der Mooskamp"]) { const s = lage(f, n), v = zu(s); assert.ok(!/jorin|mooskamp/i.test(v), v); assert.ok(!s.includes("Betrag") || v.includes("Betrag 12 EUR"), v); }
+  });
+  await fall("Namensfeld ohne Akte: klein geschriebener Name und Nachname allein", () => {
+    for (const f of FELDER) for (const lage of LAGEN.slice(0, 7)) for (const n of ["jorin mooskamp", "Mooskamp"]) { const v = zu(lage(f, n)); assert.ok(!/jorin|mooskamp/i.test(v), v); }
+    const r = claudeTor(p, akte).verdecken("- Halter: Jorin Mooskamp\nMooskamp zahlt morgen.", {}); assert.ok(!/Mooskamp/.test(r.text) && r.leck === null, r.text);
+  });
+  await fall0("Namensfeld: Firmen, Hinweise und leere Felder bleiben lesbar", () => {
+    for (const s of ["- Von: Montag bis Freitag", "Von: Kiel nach Hamburg", "- Absender: Stadtwerke Kiel", "- Kunde: Muster Bau GmbH", "- Unterschrift: Ort, Datum", "- Unterschrift: Siehe Anlage", "- Kind: ja", "- Halter: Stadt Kiel", "- Fahrer: unbekannt", "- Name: Rechnung Mai", "- An: Finanzamt Kiel", "- Mitarbeiter: Bitte melden", "- Name:\nBetrag 12 EUR", "- Name:\nGeburtsdatum\nAnschrift", "- Name:\n- Vorname:\n- Ort:", "Der Mieter - Herr der Lage", "Kind - Krankenkasse zahlt", "- Name: wird nachgereicht", "- Name:\nwird noch nachgereicht", "- Name: wie oben beschrieben", "- Fahrer:\nFahrzeug", "- Nachname:\nAktenzeichen", "Dateiname: Kontoauszug Januar"]) assert.equal(zu(s).replace(/^⟦PSEUDONYMISIERT v1⟧\n/, ""), s);
+  });
   await fall0("Abkürzungen, Marken, Firmen und betonte Wörter hinter einem Vornamen bleiben lesbar", () => {
     for (const [s, wort] of [["Claudia ADAC Mitglied", "ADAC"], ["Karl MAN Lkw", "MAN"], ["Ernst KLETT GmbH liefert", "KLETT GmbH"], ["Frau Mara AOK Versicherte", "AOK"], ["Mara IBAN DE", "IBAN"], ["Mara RECHNUNG liegt bei", "RECHNUNG"], ["Mara HAT bezahlt", "HAT"], ["Eva NICHT anrufen", "NICHT"], ["LETZTE MAHNUNG", "LETZTE MAHNUNG"], ["Mara\nRECHNUNG\nBetrag", "RECHNUNG"]]) assert.ok(zu(s).includes(wort), zu(s));
   });

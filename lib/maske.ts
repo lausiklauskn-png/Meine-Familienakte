@@ -1316,6 +1316,27 @@ export function grossNamen(text: string): string[] {
   }
   return [...out];
 }
+// ── 2.28.138 (Fund Familienbüro, Co-Pilot): „Name: …“ auch in einer Aufzählung, fett, mitten im Satz oder klein („- Name: …“, „**Name:** …“, „Bitte prüfen. Name: …, danke“) ──
+const NAMENSFELD = "(?:Vor-?[ ]?(?:und|u\\.|&|/)[ ]?(?:Nach|Zu|Familien)name|(?:Vor|Nach|Zu|Familien|Geburts|Ruf|Mädchen|Ehe|Kunden|Patienten)?name(?:[ ](?:des|der|vom|von)[ ](?:Kindes|Mutter|Vaters|Ehegatten|Ehefrau|Ehemanns|Partners|Partnerin|Patienten|Patientin|Versicherten|Kunden|Kundin|Antragstellers|Antragstellerin|Mieters|Mieterin|Schülers|Schülerin|Kontoinhabers|Kontoinhaberin|Halters|Halterin|Fahrers|Fahrerin|Ansprechpartners|Person))?)";
+const PERSONENFELD = "(?:Versicherte[rn]?(?:[ ]Person)?|(?:Betreute|Verstorbene|Geschädigte|Bevollmächtigte)[rn]?(?:[ ]Person)?|(?:Mit)?Fahrer(?:in)?|(?:Fahrzeug|Tier)?Halter(?:in)?|(?:Mit)?Schüler(?:in)?|Mitarbeiter(?:in)?|Sachbearbeiter(?:in)?|Unterschrift|Unterzeichner(?:in)?|Zahler(?:in)?|(?:Unter|Ver)?Mieter(?:in)?|Patient(?:in)?|(?:Konto|Karten)inhaber(?:in)?|Antragsteller(?:in)?|Ehegatt(?:e|in)|Ehefrau|Ehemann|Ehepartner(?:in)?|Lebenspartner(?:in)?|Kind|Sohn|Tochter|Mutter|Vater|Arbeitnehmer(?:in)?|Ansprechpartner(?:in)?)";
+const STELLENFELD = "(?:Kontakt(?:person)?|Kund(?:e|in)|Empfänger(?:in)?|Absender(?:in)?|Auftraggeber(?:in)?|Käufer(?:in)?|Verkäufer(?:in)?|Eigentümer(?:in)?|Vertragspartner(?:in)?)"; // hier steht auch eine Firma: erst ab zwei Wörtern
+const NAME_ZEILE_RE = new RegExp(`(?<![\\p{L}\\p{N}_/.-])(?:(${NAMENSFELD})|(${PERSONENFELD})|(${STELLENFELD})|Von|An)[*_]{0,3}[ \\t]{0,3}(?::|=|[-–](?=[ \\t]))[*_]{0,3}[ \\t]{0,8}(\\n[ \\t]{0,8})?(?:(?:Herrn?|Frau)[ \\t]+)?([\\p{L}][\\p{L}'’-]{1,30}(?:[ \\t]+[\\p{L}][\\p{L}'’-]{1,30}){0,4})(?=[ \\t]*(?:$|[\\n,;.()|*_!?]))`, "giu");
+const FELD_KEIN_NAME = /^(?:wird|werden|wurden?|ist|sind|hat|haben|kann|soll|muss|darf|folgt|fehlt|bitte|siehe|wie|oben|unten|vorne?|hinten|hier|dort|dito|ebenso|selbst|gleich(?:e[rs]?)?|beschrieben|genannt|angegeben|vorhanden|bekannt|unbekannt|leer|eintragen|ausfüllen|angeben|noch|nicht|kein(?:e[rsn]?)?|ja|nein|und|oder|mit|ohne|für|bei|bis|nach|alle|info|kaution|aufnahme|entlassung|fahrzeug|aktenzeichen|zentrale|vollzeit|teilzeit|minijob|kunden(?:service|dienst|center)|.*(?:service|center|zeichen|zeug|abteilung|team|zentrale))$/i;
+const N_PARTIKEL = /^(?:von|van|der|den|dem|de|zu|zur|al|el)$/i;
+export function namenAusFeldern(text: string): string[] {
+  if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __maske16Aus?: boolean }).__maske16Aus) return [];
+  const out = new Set<string>();
+  for (const [, name, person, stelle, zeile, wert] of text.matchAll(NAME_ZEILE_RE)) {
+    let w = wert.trim().split(/[ \t]+/); const gross = /^\p{Lu}/u.test(w[0]);
+    if (gross) { let n = 1; while (n < w.length && (/^\p{Lu}/u.test(w[n]) || (N_PARTIKEL.test(w[n]) && n + 1 < w.length))) n++; w = w.slice(0, n); } // „Jorin Mooskamp bitte melden“
+    const teile = w.filter((x) => !N_PARTIKEL.test(x)), voll = w.join(" ");
+    if (!gross && (!(name || ((person || stelle) && !zeile)) || teile.length < 2 || teile.length > 3)) continue; // klein nie hinter „von“/„an“, und nur zwei oder drei Wörter
+    if (!teile.length || (teile.length < 2 && !(name || person))) continue;
+    if (voll.length < 3 || teile.some((x) => FELD_KEIN_NAME.test(x) || sachwort(x) || istStopp(x) || HAUPTWORT_ENDE.test(x) || KZ_NICHT.has(x) || (!gross && alltagsFest(x))) || FIRMA_IN_ZEILE.test(voll)) continue;
+    out.add(voll);
+  }
+  return [...out];
+}
 const MAIL_GANZ = "[\\p{L}\\p{N}._%+-]{1,64}@[\\p{L}\\p{N}.-]{1,255}\\.\\p{L}{2,}";
 /** Regel nur außerhalb von Mail-Adressen anwenden – ein lesbarer Firmenname in „mara@stadtwerke-….de“ risse die Adresse sonst auseinander. */
 const ohneMail = (regel: (t: string) => string) => (t: string): string => (M14_AUS() ? regel(t) : t.split(new RegExp(`(${MAIL_GANZ})`, "gu")).map((x, i) => (i % 2 ? x : regel(x))).join(""));
@@ -1377,7 +1398,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
     if (bekannt.size) text = text.replace(/(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, (m, a, b) => bekannt.has(falten(a + b)) ? a + b : m)
       .replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}){3,}(?![\p{L}\p{N}])/gu, (m) => bekannt.has(falten(m.replace(/ /g, ""))) ? m.replace(/ /g, "") : m);
   }
-  const ohneAnrede = [...new Set([...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
+  const ohneAnrede = [...new Set([...namenAusFeldern(text), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
   const ganzes = ganzesZuerst(text, map, ohneAnrede, profil.personen.filter((x) => !/[@\d]/.test(x)).flatMap((x) => [...x.split(/[\s,-]+/), x.trim().split(/\s+/).pop()!]).filter((x) => x.length >= 3 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !nie.has(x.toLowerCase())),
     new Set((profil.feste || []).flatMap((f) => f.werte).map((w) => w.trim().toLowerCase())), bleibtLesbar);
   text = ganzes.text; map = ganzes.map;
