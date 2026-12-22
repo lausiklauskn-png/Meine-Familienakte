@@ -69,7 +69,15 @@ export function sortierAuftrag(tor: KiTor, teile: KiTeil[], bereiche: readonly s
   // 2.28.123 Ausschlussverfahren: die verdeckte Übersicht ALLER gewählten Unterlagen (Kennung, Briefkopf und Betreff aus dem Text) steht vor jedem Teil,
   // damit die KI auch über die Stücke zu 12 hinweg ausschließen kann (Kopier-Weg und direkter Weg gleich). Eine Zeile mit Klartext entfällt.
   const ausschluss = !(globalThis as { __ausschlussAlt?: boolean }).__ausschlussAlt;
-  const uebersicht: string[] = ausschluss && alle.length > 1 ? (o.uebersicht || (() => { const u = uebersichtZeilen(tor, alle, map); map = u.map; return u.zeilen; })()) : [];
+  const uebersicht: string[] = ausschluss && alle.length > 1 ? [...(o.uebersicht || (() => { const u = uebersichtZeilen(tor, alle, map); map = u.map; return u.zeilen; })())] : [];
+  // 2.28.136: ein Name ohne Anrede in T1, den erst T5 als Namen zeigt („Herrn …“): betroffene Teile und Übersichtszeilen noch einmal mit
+  // der vollen Zuordnung (nur die, in denen ein Wert noch lesbar ist – sonst rechnet jeder Lauf doppelt).
+  for (const [i, t] of teile.entries()) if (wertLesbar(stuecke[i], map)) {
+    const v = tor.verdecken(t.text.slice(0, 6000), map); map = v.map;
+    if (v.leck) return { auftrag: "", map, leck: v.leck };
+    stuecke[i] = `### T${nummerIn(alle, t, i + 1)}\n${v.text}`;
+  }
+  uebersicht.forEach((z, i) => { if (!wertLesbar(z, map)) return; const v = tor.verdecken(z.replace(/^T\d+: /, ""), map); map = v.map; uebersicht[i] = `T${i + 1}: ${v.leck ? "(ohne Angaben)" : v.text.replace(/^⟦PSEUDONYMISIERT[^⟧]*⟧\n?/, "").replace(/\s+/g, " ").trim()}`; });
   const auftrag = [
     "Ordne jeden Brief ein. Namen und Anschriften sind durch Platzhalter wie ⟦NAME-1⟧ ersetzt – übernimm Platzhalter unverändert, erfinde keine.",
     `Bereich: genau einer aus dieser Liste: ${bereiche.join(" | ")}.`,
@@ -270,8 +278,8 @@ export async function kiSortieren(tor: KiTor, frager: KiFrager | null, teile: Ki
 }
 
 /** Ein Stück Texterkennung prüfen: Zeilen mit Vorsilbe T1, T2 … in EINEM Auftrag (eine Zuordnung). */
-function ocrStueck(tor: KiTor, stueck: KiOcrTeil[], nr0: number, fehler: string[]) {
-  let map: Record<string, string> = {}; const teileA: Array<{ t: KiOcrTeil; vorsilbe: string; zeilen: Map<string, string> }> = []; const zeilen: string[] = []; let kopf = "";
+function ocrStueck(tor: KiTor, stueck: KiOcrTeil[], nr0: number, fehlerAlle: string[], start?: Record<string, string>): { auftrag: string; teileA: Array<{ t: KiOcrTeil; vorsilbe: string; zeilen: Map<string, string> }> } | null {
+  let map: Record<string, string> = { ...start }; const fehler: string[] = []; const teileA: Array<{ t: KiOcrTeil; vorsilbe: string; zeilen: Map<string, string> }> = []; const zeilen: string[] = []; let kopf = "";
   for (const [j, t] of stueck.entries()) {
     const a = ocrAuftrag(tor, t.seiten, map, `T${j + 1}`);
     if (a.leck) { fehler.push(leerAlt() ? `Teil ${nr0 + j + 1}: nicht gesendet – „${a.leck}“ wäre lesbar geblieben.` : NICHT_GESENDET(nr0 + j + 1)); continue; }
@@ -279,6 +287,9 @@ function ocrStueck(tor: KiTor, stueck: KiOcrTeil[], nr0: number, fehler: string[
     const z = a.auftrag.split("\n"); if (!kopf) kopf = z.filter((x) => !/^T\d+S\d+Z\d+: /.test(x)).join("\n").trim();
     zeilen.push(...z.filter((x) => /^T\d+S\d+Z\d+: /.test(x)));
   }
+  // 2.28.136: was ein späterer Teil als Namen zeigt, gilt auch für die früheren – einmal neu mit der vollen Zuordnung
+  if (!start && wertLesbar(zeilen.join("\n"), map)) return ocrStueck(tor, stueck, nr0, fehlerAlle, map);
+  fehlerAlle.push(...fehler);
   return teileA.length ? { auftrag: `${kopf}\n\n${zeilen.join("\n")}`, teileA } : null;
 }
 const ocrLesen = (teileA: Array<{ t: KiOcrTeil; vorsilbe: string; zeilen: Map<string, string> }>, antwort: string) => new Map(teileA.map((x) => [x.t.id, ocrAntwortLesen(antwort, x.zeilen, x.t.seiten, x.vorsilbe)]));
