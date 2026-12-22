@@ -13,7 +13,7 @@
 import { abgleichAnwenden, abgleichPlanen, basisAus, type AbgleichPlan, type Akte, type Basis, type Seite } from "../lib/abgleich";
 import { dateiEntschluesseln, dateiVerschluesseln, schluesselExportieren, schluesselImportieren, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { workspaceStorage } from "../lib/demo-workspace";
-import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, folderPickerSupported, volltextNachAbgleich, type LocalDocument } from "./local-vault";
+import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, folderPickerSupported, originalDatei, originalNachAbgleich, volltextNachAbgleich, type LocalDocument } from "./local-vault";
 import { volltextLesen, type VolltextVerweis } from "../lib/volltext";
 import { NativerOrdner, nativePlattform, ordnerPlugin } from "./nativer-ordner";
 import { gastgeberPruefen, netzOrdner, netzPlugin, tokenAusCode, type NetzZustand } from "./netz-laufwerk";
@@ -169,6 +169,7 @@ export async function abgleichVorbereiten(aktiv: FileSystemDirectoryHandle, ordn
   const plan = abgleichPlanen(hier, dort, basis);
   const ergebnis = abgleichAnwenden(plan, Object.fromEntries(plan.konflikte.map((k) => [k.schluessel, k.vorschlag])), basis).akte;
   const dateien = await unterordner(ordner, "Dateien", false);
+  const eigene = new Map((hier.documents as unknown as LocalDocument[]).map((d) => [d.id, d]));
   const geben = new Set<string>(), holen = new Set<string>(); const fehlen: string[] = [];
   for (const d of ergebnis.documents as unknown as LocalDocument[]) {
     const lokal = await dokumentDateiOderNull(aktiv, d);
@@ -177,6 +178,11 @@ export async function abgleichVorbereiten(aktiv: FileSystemDirectoryHandle, ordn
     if (lokal && summe && !dortDa) geben.add(summe);          // dieselbe Datei zählt nur einmal
     else if (!lokal && dortDa && summe) holen.add(summe);
     else if (!lokal && !dortDa) fehlen.push(d.titel || d.originalName);
+    // 2.28.136: das unveränderte Original einer bearbeiteten Unterlage reist mit
+    if (d.original) {
+      const hierO = eigene.get(d.id), da = !(await originalNachAbgleich(aktiv, d, hierO, async () => null)).fehlt, dortO = dateien ? Boolean(await geheimDatei(dateien, d.original.checksum)) : false;
+      if (da && !dortO) geben.add(d.original.checksum); else if (!da && dortO) holen.add(d.original.checksum); else if (!da && !dortO) fehlen.push(`${d.titel || d.originalName} (Original)`);
+    }
   }
   return { plan, revision, erstesMal: !gelesen, standVon: gelesen ? { geraet: gelesen.stand.geraet, zeit: gelesen.stand.zeit } : null, geraete: gelesen?.stand.geraete || {}, holen: holen.size, geben: geben.size, fehlen, zeiger: gelesen?.zeiger || null };
 }
@@ -195,7 +201,16 @@ export async function abgleichAusfuehren(aktiv: FileSystemDirectoryHandle, ordne
   let geholt = 0, gegeben = 0, texteGeholt = 0, texteGegeben = 0; const fehlen: string[] = [];
   const dokumente = akte.documents as unknown as LocalDocument[];
   // 2.28.123: die eigenen Verweise auf den vollen Text (ein Pro-Tresor-Pfad des anderen Geräts gilt hier nicht)
-  const eigeneTexte = new Map<string, VolltextVerweis | null | undefined>(((await akteFuerAbgleich(aktiv)).akte.documents as unknown as LocalDocument[]).map((d) => [d.id, d.volltext]));
+  const eigeneDokumente = new Map(((await akteFuerAbgleich(aktiv)).akte.documents as unknown as LocalDocument[]).map((d) => [d.id, d]));
+  const eigeneTexte = new Map<string, VolltextVerweis | null | undefined>([...eigeneDokumente].map(([id, d]) => [id, d.volltext]));
+  const aufPlatte = async (summe: string, datei: File, name: string) => {
+    const h = await dateien.getFileHandle(`${summe}.fav`, { create: true }); const w = await h.createWritable();
+    try { await dateiVerschluesseln(daten, datei, (teil) => w.write(teil as unknown as ArrayBuffer)); await w.close(); }
+    catch (error) { await w.abort?.().catch(() => undefined); throw error; }
+    const klar = await vonPlatte(await h.getFile());
+    if (klar.size !== datei.size || await fileChecksum(klar) !== summe) throw new Error(`„${name}“ wurde auf der Festplatte nicht richtig abgelegt. Abgleich abgebrochen, nichts am Register geändert.`);
+  };
+  const vonPlatte = async (geheim: File) => { const teile: Uint8Array[] = []; await dateiEntschluesseln(daten, geheim, async (t) => { teile.push(t); }); return new Blob(teile as BlobPart[]); };
   for (let i = 0; i < dokumente.length; i++) {
     const d = dokumente[i];
     const lokal = await dokumentDateiOderNull(aktiv, d);
@@ -205,19 +220,21 @@ export async function abgleichAusfuehren(aktiv: FileSystemDirectoryHandle, ordne
     const geheim = await geheimDatei(dateien, summe);
     if (lokal && !geheim) {
       fortschritt?.(`Gebe „${d.titel || d.originalName}“ auf die Festplatte …`);
-      const h = await dateien.getFileHandle(`${summe}.fav`, { create: true }); const w = await h.createWritable();
-      try { await dateiVerschluesseln(daten, lokal, (teil) => w.write(teil as unknown as ArrayBuffer)); await w.close(); }
-      catch (error) { await w.abort?.().catch(() => undefined); throw error; }
-      const teile: Uint8Array[] = []; await dateiEntschluesseln(daten, await h.getFile(), async (t) => { teile.push(t); });
-      const klar = new Blob(teile as BlobPart[]);
-      if (klar.size !== lokal.size || await fileChecksum(klar) !== summe) throw new Error(`„${d.originalName}“ wurde auf der Festplatte nicht richtig abgelegt. Abgleich abgebrochen, nichts am Register geändert.`);
+      await aufPlatte(summe, lokal, d.originalName);
       gegeben++;
     } else if (!lokal && geheim) {
       fortschritt?.(`Hole „${d.titel || d.originalName}“ von der Festplatte …`);
-      const teile: Uint8Array[] = []; await dateiEntschluesseln(daten, geheim, async (t) => { teile.push(t); });
-      const datei = new File(teile as BlobPart[], d.originalName, { type: d.mimeType || "application/octet-stream" });
+      const datei = new File([await vonPlatte(geheim)], d.originalName, { type: d.mimeType || "application/octet-stream" });
       dokumente[i] = await dokumentDateiAblegen(aktiv, d, datei); geholt++;
     } else if (!lokal && !geheim) fehlen.push(d.titel || d.originalName);
+    // 2.28.136: Original einer bearbeiteten Unterlage – hier suchen (oft die bisherige Datei), sonst holen; der Platte geben, was ihr fehlt
+    if (dokumente[i].original) {
+      const o = dokumente[i].original!, dortO = await geheimDatei(dateien, o.checksum);
+      const r = await originalNachAbgleich(aktiv, dokumente[i], eigeneDokumente.get(d.id), async () => (dortO ? new File([await vonPlatte(dortO)], o.name, { type: o.mimeType }) : null));
+      dokumente[i] = r.dokument;
+      if (r.fehlt) fehlen.push(`${d.titel || d.originalName} (Original)`); else if (r.geholt) geholt++;
+      else if (!dortO) { await aufPlatte(o.checksum, await originalDatei(aktiv, r.dokument.original!), o.name); gegeben++; }
+    }
     // 2.28.123: der volle Text reist mit – gilt der Stand im Register (`am`), wird er gegeben bzw. geholt; nie ein neuerer überschrieben
     const soll = dokumente[i].volltext;
     if (soll && !ohneVolltext()) {

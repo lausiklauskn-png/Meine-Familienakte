@@ -17,5 +17,8 @@ try {
   assert.notEqual(r.status, 0, 'Entfernter Konfliktschutz darf nicht grün werden');
   assert.match(r.stdout, /Unveränderte Rückgabe erzeugt weder Datei/);
   assert.match(r.stderr, /Missing expected rejection/, 'Die Gegenprobe muss am verlorenen Konfliktschutz scheitern, nicht am Start');
+  // 2.28.136 „Original bleibt“: mit dem Stand bis 2.28.135 (bisherige Datei wird entfernt) muss die Probe an genau dieser Stelle scheitern.
+  const o = spawnSync(process.execPath, ['--import', 'data:text/javascript,globalThis.__originalBleibtAus=true', 'scripts/run-pdf-rueckgabe-tests.mjs'], { encoding: 'utf8', timeout: 30000 });
+  assert.notEqual(o.status, 0, 'Entferntes Original darf nicht grün werden'); assert.match(o.stderr, /Original nach dem ersten Zurückspeichern verändert oder weg/);
   console.log('PDF-Rückgabe-Gegenprobe: absichtlich entfernter Konfliktschutz wird von der echten Speicherprüfung gefangen.');
 } finally { rmSync(temp, { recursive: true, force: true }); }
