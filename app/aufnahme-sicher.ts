@@ -7,7 +7,7 @@ type Wunsch = NonNullable<Parameters<typeof aufnehmen>[0]>;
 export function aufnehmenSicher(o: Wunsch = {}): Aufnahme {
   if ((globalThis as { __aufnahmeAlt?: boolean }).__aufnahmeAlt) return aufnehmen(o); // Gegenprobe: Stand bis 2.28.138
   const medien = navigator.mediaDevices; let zu = false, offen = false, leer = () => {};
-  const vorher = new Promise<Awaited<Aufnahme["fertig"]>>((gut) => { leer = () => gut({ audio: new Float32Array(0), rate: 16000, sek: 0 }); });
+  const vorher = new Promise<Awaited<Aufnahme["fertig"]>>((gut) => { leer = () => gut({ audio: new Float32Array(0), rate: 16000 }); });
   const kern = aufnehmen({ ...o, medien: medien && { getUserMedia: async (c: MediaStreamConstraints) => {
     const strom = await medien.getUserMedia(c);
     if (zu) { strom.getTracks().forEach((t) => t.stop()); throw new DOMException("beendet", "AbortError"); }
