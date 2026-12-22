@@ -50,7 +50,7 @@ export function AuswahlLeiste({ name, gesamt, gewaehlt, onAlle, onErste, aktione
   /** Platz für eine Meldung an derselben Stelle (z. B. „Gespeichert ✓“). */
   children?: ReactNode;
 }) {
-  // Hooks immer zuerst: eine leere Liste (gesamt 0 → n → 0) darf ihre Reihenfolge nicht ändern, sonst bricht React die Seite ab.
+  // Hooks immer zuerst: hinter dem frühen return räumte React sie beim Wechsel auf 0 nicht auf (je Runde blieb ein Zuhörer hängen).
   const schmal = useSchmal();
   const [erklaert, setErklaert] = useState(false);
   if (!gesamt) return null;
