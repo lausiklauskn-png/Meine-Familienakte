@@ -30,8 +30,10 @@ const GRUPPEN = /(?<![\p{L}\p{N}])[A-Z]{2}\d{2}(?:[ \t]{1,4}[A-Z0-9]{4}){3,7}(?:
  *  Bindestrich, am Zeilenende getrennte Wörter („Flieder-⏎weg“, nicht „Haupt-⏎und Nebenkosten“) – und alles Unsichtbare heraus (weiche Trenner, Format- und
  *  Steuerzeichen, Variantenwähler). Word, PDF und Newsletter setzen solche Zeichen auch ohne Absicht; ohne das erkennt kein Muster den Namen oder die Nummer.
  *  Verdecken, Leck-Prüfung und Schleuse sehen denselben Text. Ein Gedankenstrich im Satz und arabische Verbinder bleiben. */
-export const ebnen = (t: string): string => (EBNEN_AUS() ? t : gleichZeichen(ohneUnsichtbares(t)).replace(/\r\n/g, "\n")
+export const ebnen = (t: string): string => (EBNEN_AUS() ? t : kurzerLeerraum(gleichZeichen(ohneUnsichtbares(t)).replace(/\r\n/g, "\n"))
   .replace(/(?<=\p{L})-[ \t]*\n[ \t]*(?=\p{Ll})(?!(?:und|oder|bzw|sowie|bis|noch)(?!\p{L}))/gu, "").replace(GRUPPEN, (m) => m.replace(/[ \t]+/g, " ")));
+/** Leerraum über 200 Zeichen sagt nichts, kostete aber je Muster ein Vielfaches („Kunde“ + 100 000 Leerzeichen: 7 s): Zeilen bleiben Zeilen, der Rest wird kurz. */
+function kurzerLeerraum(t: string): string { return LECK_TEILE_AUS() || (globalThis as { __maske16Aus?: boolean }).__maske16Aus ? t : t.replace(/\s{200,}/g, (m) => (m.includes("\n") ? "\n\n\n" : m.slice(0, 60))); }
 /** Schritt 1: Unsichtbares heraus, zerlegte Umlaute und Ligaturen zusammen. Das bleibt auch im Text, der hinausgeht. */
 /** Eine Zeichenklasse, keine Auswahl: überlappende Zweige liefen sich bei langen Ketten fest. */
 const UNSICHTBAR = "(?:(?![\\u0600-\\u0605\\u06dd])[\\p{Cf}\\p{Default_Ignorable_Code_Point}\\u0000-\\u0008\\u000e-\\u001f\\u007f-\\u0084\\u0086-\\u009f])+";
@@ -1317,23 +1319,30 @@ export function grossNamen(text: string): string[] {
   return [...out];
 }
 // ── 2.28.138 (Fund Familienbüro, Co-Pilot): „Name: …“ auch in einer Aufzählung, fett, mitten im Satz oder klein („- Name: …“, „**Name:** …“, „Bitte prüfen. Name: …, danke“) ──
-const NAMENSFELD = "(?:Vor-?[ ]?(?:und|u\\.|&|/)[ ]?(?:Nach|Zu|Familien)name|(?:Vor|Nach|Zu|Familien|Geburts|Ruf|Mädchen|Ehe|Kunden|Patienten)?name(?:[ ](?:des|der|vom|von)[ ](?:Kindes|Mutter|Vaters|Ehegatten|Ehefrau|Ehemanns|Partners|Partnerin|Patienten|Patientin|Versicherten|Kunden|Kundin|Antragstellers|Antragstellerin|Mieters|Mieterin|Schülers|Schülerin|Kontoinhabers|Kontoinhaberin|Halters|Halterin|Fahrers|Fahrerin|Ansprechpartners|Person))?)";
-const PERSONENFELD = "(?:Versicherte[rn]?(?:[ ]Person)?|(?:Betreute|Verstorbene|Geschädigte|Bevollmächtigte)[rn]?(?:[ ]Person)?|(?:Mit)?Fahrer(?:in)?|(?:Fahrzeug|Tier)?Halter(?:in)?|(?:Mit)?Schüler(?:in)?|Mitarbeiter(?:in)?|Sachbearbeiter(?:in)?|Unterschrift|Unterzeichner(?:in)?|Zahler(?:in)?|(?:Unter|Ver)?Mieter(?:in)?|Patient(?:in)?|(?:Konto|Karten)inhaber(?:in)?|Antragsteller(?:in)?|Ehegatt(?:e|in)|Ehefrau|Ehemann|Ehepartner(?:in)?|Lebenspartner(?:in)?|Kind|Sohn|Tochter|Mutter|Vater|Arbeitnehmer(?:in)?|Ansprechpartner(?:in)?)";
-const STELLENFELD = "(?:Kontakt(?:person)?|Kund(?:e|in)|Empfänger(?:in)?|Absender(?:in)?|Auftraggeber(?:in)?|Käufer(?:in)?|Verkäufer(?:in)?|Eigentümer(?:in)?|Vertragspartner(?:in)?)"; // hier steht auch eine Firma: erst ab zwei Wörtern
-const NAME_ZEILE_RE = new RegExp(`(?<![\\p{L}\\p{N}_/.-])(?:(${NAMENSFELD})|(${PERSONENFELD})|(${STELLENFELD})|Von|An)[*_]{0,3}[ \\t]{0,3}(?::|=|[-–](?=[ \\t]))[*_]{0,3}[ \\t]{0,8}(\\n[ \\t]{0,8})?(?:(?:Herrn?|Frau)[ \\t]+)?([\\p{L}][\\p{L}'’-]{1,30}(?:[ \\t]+[\\p{L}][\\p{L}'’-]{1,30}){0,4})(?=[ \\t]*(?:$|[\\n,;.()|*_!?]))`, "giu");
-const FELD_KEIN_NAME = /^(?:wird|werden|wurden?|ist|sind|hat|haben|kann|soll|muss|darf|folgt|fehlt|bitte|siehe|wie|oben|unten|vorne?|hinten|hier|dort|dito|ebenso|selbst|gleich(?:e[rs]?)?|beschrieben|genannt|angegeben|vorhanden|bekannt|unbekannt|leer|eintragen|ausfüllen|angeben|noch|nicht|kein(?:e[rsn]?)?|ja|nein|und|oder|mit|ohne|für|bei|bis|nach|alle|info|kaution|aufnahme|entlassung|fahrzeug|aktenzeichen|zentrale|vollzeit|teilzeit|minijob|kunden(?:service|dienst|center)|.*(?:service|center|zeichen|zeug|abteilung|team|zentrale))$/i;
+const IN = "(?:[/:*]?\\(?-?in(?:nen)?\\)?)?"; // „Mieter/in“, „Fahrer(in)“, „Kundinnen“
+const NAMENSFELD = "(?:(?:(?:Nach|Familien)?name),[ ]?Vorname|Vorname,[ ]?(?:Nach|Familien)?name|Vor-?[ ]?(?:und|u\\.|&|/)[ ]?(?:Nach|Zu|Familien)name|(?:Vor|Nach|Zu|Familien|Geburts|Ruf|Mädchen|Ehe|Kunden|Patienten)?namen?(?:[ ](?:des|der|vom|von)[ ](?:Kindes|Mutter|Vaters|Ehegatten|Ehefrau|Ehemanns|Partners|Partnerin|Patienten|Patientin|Versicherten|Kunden|Kundin|Antragstellers|Antragstellerin|Mieters|Mieterin|Schülers|Schülerin|Kontoinhabers|Kontoinhaberin|Halters|Halterin|Fahrers|Fahrerin|Ansprechpartners|Person))?|(?:Full|First|Last|Family|Given|Middle|Maiden|Customer|Patient|Insured|Client|Member|Employee|Contact|Tenant|Applicant)(?:['’]s)?[ ]?names?|Surname)";
+const PERSONENFELD = `(?:(?:Mit)?Versicherte[rn]?(?:[ ]Person)?|(?:Betreute|Verstorbene|Geschädigte|Bevollmächtigte|Erziehungsberechtigte|Sorgeberechtigte)[rn]?(?:[ ]Person)?|(?:Mit)?Fahrer${IN}|(?:Fahrzeug|Tier)?Halter${IN}|(?:Mit)?Schüler${IN}|Mitarbeiter${IN}|(?:Sach)?bearbeiter${IN}|Betreuer${IN}|Unterschrift|Unterzeichner${IN}|Zahler${IN}|(?:Unter|Haupt|Mit|Ver)?mieter${IN}|Patient${IN}|(?:Konto|Karten)inhaber${IN}|Antragsteller${IN}|Ehegatt(?:e|in)|Ehefrau|Ehemann|Ehepartner${IN}|Lebenspartner${IN}|Kind(?:er)?|Sohn|Tochter|Bruder|Schwester|(?:Groß|Schwieger|Pflege)?(?:eltern|mutter|vater)|Arbeitnehmer${IN}|Ansprech(?:partner${IN}|person)|Kontaktperson|Notfallkontakt|Insured(?:[ ]Person)?|(?:Policy|Account|Card)[ ]?holder|Beneficiary|Driver|Employee|Tenant|Landlord|Applicant|Guardian|Spouse|Child(?:ren)?|Son|Daughter|Mother|Father|Signed[ ]by|Next[ ]of[ ]kin|Contact[ ]person)`;
+const STELLENFELD = `(?:Kontakt|Kund(?:e|in)|(?:Rechnungs|Zahlungs|Leistungs|Waren|Brief|Mit)?empfänger${IN}|(?:Vertrags|Firmen)?inhaber${IN}|Absender${IN}|Auftrag(?:geber|nehmer)${IN}|(?:Ver)?Käufer${IN}|Eigentümer${IN}|Vertragspartner${IN}|Contact|Customer|Client|Recipient|Sender|Payee|Payer|Claimant|Buyer|Seller)`; // hier steht auch eine Firma: erst ab zwei Wörtern
+const WERT_WORT = "[\\p{L}][\\p{L}'’-]{1,30}";
+const NAME_ZEILE_RE = new RegExp(`(?<![\\p{L}\\p{N}_/.-])(?:(${NAMENSFELD})|(${PERSONENFELD})|(${STELLENFELD})|Von|An|From|To)[*_]{0,3}[ \\t]{0,3}(?::|=|[-–](?=[ \\t]))[*_]{0,3}[ \\t]{0,8}(\\n[ \\t]{0,8})?(?:(?:Herrn?|Frau)[ \\t]+)?(${WERT_WORT}(?:[ \\t]+(?:&[ \\t]+)?${WERT_WORT}){0,7})(,[ \\t]?${WERT_WORT})?(?=[ \\t]*(?:$|[\\n,;.()|*_!?]))`, "giu");
+const FELD_KEIN_NAME = /^(?:wird|werden|wurden?|ist|sind|hat|haben|kann|soll|muss|darf|folgt|fehlt|bitte|siehe|wie|oben|unten|vorne?|hinten|hier|dort|dito|ebenso|selbst|gleich(?:e[rs]?)?|beschrieben|genannt|angegeben|vorhanden|bekannt|unbekannt|leer|eintragen|ausfüllen|angeben|noch|nicht|kein(?:e[rsn]?)?|ja|nein|und|oder|mit|ohne|für|bei|bis|nach|alle|info|kaution|aufnahme|entlassung|fahrzeug|aktenzeichen|zentrale|vollzeit|teilzeit|minijob|mädchen|junge|team|support|corp|office|see|none|below|above|kunden(?:service|dienst|center)|.*(?:service|center|zeichen|zeug|abteilung|team|zentrale))$/i;
 const N_PARTIKEL = /^(?:von|van|der|den|dem|de|zu|zur|al|el)$/i;
 export function namenAusFeldern(text: string): string[] {
   if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __maske16Aus?: boolean }).__maske16Aus) return [];
   const out = new Set<string>();
-  for (const [, name, person, stelle, zeile, wert] of text.matchAll(NAME_ZEILE_RE)) {
-    let w = wert.trim().split(/[ \t]+/); const gross = /^\p{Lu}/u.test(w[0]);
-    if (gross) { let n = 1; while (n < w.length && (/^\p{Lu}/u.test(w[n]) || (N_PARTIKEL.test(w[n]) && n + 1 < w.length))) n++; w = w.slice(0, n); } // „Jorin Mooskamp bitte melden“
-    const teile = w.filter((x) => !N_PARTIKEL.test(x)), voll = w.join(" ");
-    if (!gross && (!(name || ((person || stelle) && !zeile)) || teile.length < 2 || teile.length > 3)) continue; // klein nie hinter „von“/„an“, und nur zwei oder drei Wörter
-    if (!teile.length || (teile.length < 2 && !(name || person))) continue;
-    if (voll.length < 3 || teile.some((x) => FELD_KEIN_NAME.test(x) || sachwort(x) || istStopp(x) || HAUPTWORT_ENDE.test(x) || KZ_NICHT.has(x) || (!gross && alltagsFest(x))) || FIRMA_IN_ZEILE.test(voll)) continue;
-    out.add(voll);
+  for (const [, name, person, stelle, zeile, wert, danach] of text.matchAll(NAME_ZEILE_RE)) {
+    // „Tilda und Jorin Mooskamp“ sind zwei Namen, „Mooskamp, Jorin“ hinter einem Namensfeld auch
+    let doppelt = false; const stuecke = wert.trim().split(/[ \t]+(?:und|and|sowie|&)[ \t]+/iu); const nach = danach ? danach.slice(1).trim() : ""; if (nach && stuecke.length === 1 && /^\p{Lu}\S*$/u.test(stuecke[0]) && /^\p{Lu}/u.test(nach) && (name || person || VORNAMEN.has(nach.toLocaleLowerCase("de")))) { stuecke.push(nach); doppelt = !name && !person; }
+    const zwei = doppelt || stuecke.length > 1 && stuecke.some((x) => /[ \t]/.test(x)); // „Kunde: Tilda und Jorin Mooskamp“: auch der Vorname allein
+    for (const stueck of stuecke) {
+      let w = stueck.split(/[ \t]+/); const gross = /^\p{Lu}/u.test(w[0]);
+      if (gross) { let n = 1; while (n < w.length && (/^\p{Lu}/u.test(w[n]) || (N_PARTIKEL.test(w[n]) && n + 1 < w.length))) n++; w = w.slice(0, n); } // „Jorin Mooskamp bitte melden“
+      const teile = w.filter((x) => !N_PARTIKEL.test(x)), voll = w.join(" ");
+      if (!gross && (!(name || ((person || stelle) && !zeile)) || teile.length < 2 || teile.length > 3)) continue; // klein nie hinter „von“/„an“, und nur zwei oder drei Wörter
+      if (!teile.length || teile.length > 5 || (teile.length < 2 && !(name || person || zwei))) continue;
+      if (voll.length < 3 || teile.some((x) => FELD_KEIN_NAME.test(x) || sachwort(x) || istStopp(x) || HAUPTWORT_ENDE.test(x) || KZ_NICHT.has(x) || (!gross && alltagsFest(x))) || FIRMA_IN_ZEILE.test(voll)) continue;
+      out.add(voll);
+    }
   }
   return [...out];
 }

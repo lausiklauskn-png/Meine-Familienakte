@@ -21,7 +21,7 @@ const PARTIKEL = '(?:(?:van der|van den|von der|von dem|von|van|de|der|den|zu|zu
 const TITEL = '(?:(?:Dr|Prof|Dipl|Ing|Mag|Med|Jur|Rer|Nat|Phil|Habil|Dent)\\.(?:-Ing\\.)?\\s*)*';
 
 const ANREDE_RE = new RegExp('\\b(?:Herrn?|Frau|Hr\\.|Fr\\.|Mr\\.?|Mrs\\.?|Ms\\.?|Fräulein)\\s+' + TITEL + '(' + WORT + '(?:[ \\t]+' + PARTIKEL + WORT + '){0,2})', 'gu');
-const KONTEXT_RE = new RegExp('(?:z\\.\\s?Hd\\.|z\\.\\s?H\\.|zu Händen(?: von)?|Ansprechpartner(?:in)?|Kontakt(?:person)?|Inhaber(?:in)?|Kund(?:e|in)|Sachbearbeiter(?:in)?|Bearbeiter(?:in)?|Berater(?:in)?|Geschäftsführer(?:in)?|Vertreten durch|Mieter(?:in)?|Vermieter(?:in)?|Patient(?:in)?|Mandant(?:in)?|Empfänger(?:in)?|Auftraggeber(?:in)?|Attn\\.?|Attention)\\s*:?\\s+' + TITEL + '(' + WORT + '(?:[ \\t]+' + PARTIKEL + WORT + '){0,3})', 'gu');
+const KONTEXT_RE = new RegExp('(?:z\\.\\s?Hd\\.|z\\.\\s?H\\.|zu Händen(?: von)?|Ansprechpartner(?:in)?|Kontakt(?:person)?|Inhaber(?:in)?|Kund(?:e|in)|Sachbearbeiter(?:in)?|Bearbeiter(?:in)?|Berater(?:in)?|Geschäftsführer(?:in)?|Vertreten durch|Mieter(?:in)?|Vermieter(?:in)?|Patient(?:in)?|Mandant(?:in)?|Empfänger(?:in)?|Auftraggeber(?:in)?|Attn\\.?|Attention)(?:\\s*:)?\\s+' + TITEL + '(' + WORT + '(?:[ \\t]+' + PARTIKEL + WORT + '){0,3})', 'gu');
 const FIRMA_RE = new RegExp('\\b((?:' + WORT + '|\\p{Lu}{2,}|&|\\+)(?:\\s+(?:' + WORT + '|\\p{Lu}{2,}|&|\\+)){0,4}\\s+(?:GmbH(?:\\s*&\\s*Co\\.?\\s*KGaA|\\s*&\\s*Co\\.?\\s*KG)?|AG|UG(?:\\s*\\(haftungsbeschränkt\\))?|KG|KGaA|OHG|GbR|e\\.\\s?K\\.|e\\.\\s?V\\.|SE|mbH|Ltd\\.?|Inc\\.?|LLC|S\\.A\\.|B\\.V\\.|N\\.V\\.|Sàrl|S\\.r\\.l\\.))(?=[\\s,.;:)]|$)', 'gu');
 const ZWEI_RE = new RegExp('(?<![\\p{L}\\p{N}-])(' + WORT + ')[ \\t]+(?:(' + WORT + ')[ \\t]+)?' + PARTIKEL + '(' + WORT + ')(?![\\p{L}\\p{N}-])', 'gu');
 
