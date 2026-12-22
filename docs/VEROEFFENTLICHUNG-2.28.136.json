@@ -1,0 +1,61 @@
+{
+  "version": "2.28.136",
+  "source": "e86aa65",
+  "recordedUtc": "2026-12-22T15:46:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5; Veröffentlichung von HS5 am 22.12.; Nachweis von der Bausitzung für Nachweise eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#458 Schutz vor Verlust, Stufe 1 (Eingetragenes geht nicht mehr verloren); #462 und #469 Maske auf allen KI-Wegen und für weitere Schreibweisen, Rückweg zeichengenau; Register nie leer beim Ersetzen; Stapel trennen behält jedes gezeichnete Bild.",
+  "releases": [
+    {
+      "tag": "android-v2.28.136",
+      "run": 51090904408,
+      "attempt": 2,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main e86aa65 (Vorabfassung wie bisher); SHA256SUMS 206 Bytes. Erster Versuch scheiterte an HTTP 429 von Maven Central (laut HS5). aktuell-android.json 2.28.136, auf family-projekt.de hochgeladen und von außen geprüft."
+    },
+    {
+      "tag": "windows-v2.28.136",
+      "run": 51090912158,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main e86aa65; latest.json 568 Bytes. aktuell-windows.json 2.28.136, auf family-projekt.de hochgeladen und von außen geprüft."
+    },
+    {
+      "tag": "pwa",
+      "run": 51090863155,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages auf main e86aa65 (Push-Lauf)."
+    },
+    {
+      "tag": "v2.28.136",
+      "run": 51090918176,
+      "attempt": 2,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer byte-gleich (gleiche Größe und GitHub-Digest), dazu SHA256SUMS-marktplatz (211 Bytes, sha256 40f4481370142adb1fd42d977777b4c0847d9fabdda9dc14b6aab1a1828cfb55). Erster Versuch lief vor dem Android-Release (laut HS5)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.136.apk",
+      "bytes": 123706094,
+      "sha256": "b0926e8c43df531785918869516c508b75f04b8b141ec791b821f75de60d672f",
+      "quelle": "von HS5 anonym geprüft (22.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.136.html",
+      "bytes": 6938243,
+      "sha256": "35905e0e06daff62b0668195c1ef9893f58853612a66ae62c6e2809a085e94a6",
+      "quelle": "GitHub-Digest des Release-Assets (nicht selbst geladen)"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.136-x64-setup.exe",
+      "bytes": 114567663,
+      "sha256": "5820fe0fb9d20edd295c73c2b0c26d83812ccdb2ca77287893b1e1a2c1a23b28",
+      "quelle": "von HS5 anonym geprüft (22.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 51090904408 (Android, Versuch 2), 51090912158 (Windows), 51090863155 (PWA) und 51090918176 (Marktplatz, Versuch 2) grün auf e86aa65. Der Prüf-Bau der Android-Hülle auf main (51090863702) ist rot: Gradle bekam HTTP 429 von Maven Central.",
+  "geraet": "am Gerät noch nicht geprüft"
+}

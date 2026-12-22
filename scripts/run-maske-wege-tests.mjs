@@ -8,7 +8,7 @@ const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
 const { claudeTor } = await import("../lib/claude-tor.ts");
-const { ebnen } = await import("../lib/maske.ts");
+const maske = await import("../lib/maske.ts"), { ebnen } = maske;
 const { auftragFahren } = await import("../lib/claudekern/lauf.ts");
 const { kiWegAuftrag } = await import("../lib/ki-weg.ts");
 const { eingangAuftrag } = await import("../lib/ki-sortieren-eingang.ts");
@@ -294,6 +294,35 @@ await fall("Trennstellen prüfen", async () => {
   await fall("Unsichtbares Zeichen zwischen zwei Angaben trennt sie, mit und ohne Akte (Regel wie im Datei-Organizer)", () => {
     for (const z of ["\u00ad", "\u200b", "\u2060", "\ufeff"]) for (const [t2, muster, nurAkte] of [[`Mara${z}Testfeld zahlt`, /mara|testfeld/i], [`Herrn Ben${z}Probewald`, /ben|probewald/i], [`Telefon${z}0170 1234567`, /0170|4567/], [`Kundennummer${z}4711223344`, /4711/], [`2026${z}Testfeld`, /testfeld/i, true], [`MARA${z}TESTFELD zahlt`, /mara|testfeld/i, true]])
       for (const profil of nurAkte ? [akte] : [akte, leer]) { const v = zu(t2, claudeTor(p, profil)); assert.ok(!muster.test(v), `U+${z.codePointAt(0).toString(16)}: ${v}`); }
+  });
+  await fall("Rückweg: eine verdeckte Angabe kommt samt unsichtbarer Zeichen darin zeichengenau zurück", () => {
+    const { zurueckfuehren } = maske, angaben = ["Mara Testfeld", "DE89 3704 0044 0532 0130 00", "mara.testfeld@example.org", "0170 1234567"]; let zahl = 0;
+    for (const z of ["\u00ad", "\u200b", "\u2060\u2060", "\ufeff", "\u034f", "\ufe0f", "\u00ad\n"]) for (const a of angaben) for (let i = 1; i < a.length; i++) {
+      if (z.endsWith("\n") && !/\p{Ll}/u.test(a[i])) continue; // nur im Wort getrennt
+      const t2 = `Guten Tag,\nKontakt ${a.slice(0, i)}${z}${a.slice(i)} heute.`, r = claudeTor(p, akte).verdecken(t2, {}); zahl++;
+      assert.equal(zurueckfuehren(p, r.text, r.map).text, t2, `U+${z.codePointAt(0).toString(16)} an Stelle ${i} von „${a}“`); assert.ok(!/[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(r.text), "Unsichtbares ging hinaus");
+    }
+    assert.ok(zahl > 300, String(zahl));
+  });
+  await fall0("Rückweg, benannte Grenze: Unsichtbares außerhalb verdeckter Angaben bleibt draußen (Schutz vor versteckten Anweisungen)", () => {
+    const r = claudeTor(p, akte).verdecken("Vor\u200bher, Herrn Mara Testfeld", {}); assert.equal(maske.zurueckfuehren(p, r.text, r.map).text, "Vorher, Herrn Mara Testfeld");
+  });
+  // Straße mit eigenem Straßenwort (Leck, Fund Private Akte) – in jedem Satz und ohne PLZ-Zeile
+  const STRASSEN = ["Karl-Marx-Straße 5", "Karl-von-Ossietzky-Straße 5", "Von-der-Heydt-Straße 12", "Mara-Testfeld-Weg 7", "Hans-und-Sophie-Scholl-Platz 3", "Straße des 17. Juni 5", "Karl-Marx-Str. 5a", "Dr.-Lea-Probe-Allee 14 b", "Karl-Marx-Straße5", "Platz der Republik 1",
+    "Allee der Kosmonauten 12", "Karl Marx Straße 5", "Lange Straße 7", "Neuer Weg 2", "Straße der Einheit 4-6", "Bürgermeister-Probe-Straße 5/7", "Am Karl-Marx-Platz 3", "Ossietzky-Ring 9", "St.-Georg-Straße 2", "Karl\u2011Marx\u2011Straße 5", "Johann-Sebastian-Bach-Str 5", "Hinter-dem-Dorf-Weg 5"];
+  await fall("Straße mit eigenem Straßenwort: „Karl-von-Ossietzky-Straße 5“, „Lange Straße 7“, „Straße des 17. Juni 5“ – in jedem Satz", () => {
+    const offen = STRASSEN.flatMap((s) => [`${s}`, `Er wohnt in der ${s}.`, `Lieferung an ${s} erfolgt.`, `An Frau Mara Testfeld, ${s}`, `Objekt (${s})`].map((satz) => zu(satz)).filter((v) => s.split(/[^\p{L}]+/u).filter((x) => x.length > 3).some((x) => v.includes(x)) || /\d/.test(v.replace(/⟦[^⟧]*⟧/g, ""))));
+    assert.ok(!offen.length, `noch lesbar (${offen.length}): ${offen.slice(0, 6).join(" | ")}`);
+  });
+  await fall0("Keine Straße: gewöhnliche Sätze bleiben lesbar", () => {
+    for (const s of ["Die Straße 5 Meter weiter", "Der Weg 2 führt ans Ziel", "Platz 3 im Rennen", "Karl-Marx-Straße ist gesperrt", "auf Platz 1 der Liste", "Zahlungs-Weg 3: Lastschrift", "Arbeits-Platz 3 frei", "Dienst-Weg 4 km", "Schul-Weg 2026", "Parkplatz 20,00 EUR"]) assert.equal(zu(s).split("\n").pop(), s);
+  });
+  await fall("Lange Bindestrich-Wörter halten die Maske nicht auf (vorher verdoppelte jeder Teil die Zeit)", () => {
+    const gemessen = []; for (const n of GEGEN || globalThis.__leckTeileAus ? [26] : [50, 3000]) for (const t2 of ["Ab-".repeat(n), `${"Karl-".repeat(n)}Straße 5`, `${"Ab.-".repeat(n)}Straße 5`, "Lange ".repeat(n) + "Straße 5", "-Straße".repeat(n)]) { const t0 = Date.now(); maske.maskeFunde(t2); gemessen.push([t2.slice(0, 12), n, Date.now() - t0]); }
+    const langsam = gemessen.filter((x) => x[2] > 1500); assert.ok(!langsam.length, JSON.stringify(langsam));
+  });
+  await fall0("Füllzeichen, die als Buchstabe zählen (U+3164, U+115F, U+1160, U+FFA0): 20 000 Zeichen in höchstens 2 s, Name gesehen", () => {
+    for (const z of ["\u3164", "\u115f", "\u1160", "\uffa0"]) { const t0 = Date.now(), text = `Mara${z.repeat(20000)}Testfeld`; assert.ok(leckVorDemSenden(text, akte).leck); zu(text, claudeTor(p, akte)); assert.ok(Date.now() - t0 < 2000, `U+${z.codePointAt(0).toString(16)}: ${Date.now() - t0} ms`); }
   });
   await fall0("Lange Ketten unsichtbarer Zeichen halten Maske und Wächter nicht auf; Mail-Adressen bleiben ganz", () => {
     const start = Date.now(); leckVorDemSenden(("a" + "\u200b".repeat(60)).repeat(2000) + "a\u200bB".repeat(5000), akte); assert.ok(Date.now() - start < 8000, `${Date.now() - start} ms`);
