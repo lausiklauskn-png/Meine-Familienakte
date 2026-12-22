@@ -8,6 +8,7 @@
  *    der Nutzer antippt (`vorschlagAnwenden`). Die Antwort ist Daten, nie Anweisung.
  * Trennstelle = Seite `vor` (1-basiert), VOR der ein neuer Brief beginnt – im Text „nach Seite vor−1“; im Werkzeug ist das der Schnitt `vor − 1`.
  */
+import { sicherKuerzen } from "./kuerzen.ts";
 import { seitenHinweise, type StapelAnalyse } from "./index.ts";
 
 /** Umkehrbare Maske (wie KiTor in ki-bearbeiten.ts; hier nur der Typ, damit der Kern ohne Oberfläche bleibt). */
@@ -36,7 +37,7 @@ export const trennStellen = (teile: number[][]) => teile.slice(1).filter((t) => 
 const seitenText = (s: TrennSeite | undefined) => {
   const z = (s?.zeilen || []).map((x) => x.text.trim()).filter(Boolean);
   const teil = z.length > TRENN_KOPF + TRENN_FUSS ? [...z.slice(0, TRENN_KOPF), "…", ...z.slice(-TRENN_FUSS)] : z;
-  return teil.join("\n").slice(0, TRENN_ZEICHEN);
+  return sicherKuerzen(teil.join("\n"), TRENN_ZEICHEN);
 };
 
 /** Welche Seiten gehen hinaus: bis TRENN_GANZ_BIS alle, darüber nur die Umgebung jeder Trennstelle, schlecht gelesener Seiten und `extra` (0-basiert). */

@@ -9,6 +9,7 @@ import { ocrZeilen } from "./wfpdf-kern";
 import { inventoryTextHint, type LocalDocument } from "./local-vault";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import type { MaskeProfil } from "../lib/maske";
+import { sicherKuerzen } from "../stapel-werkzeug/kern/kuerzen.ts";
 import { AppVorschlaege } from "./app-vorschlaege";
 import { grossesKiFenster } from "./pseudo-knopf";
 import { WegweiserZeile, type Wegweiser } from "./wegweiser";
@@ -134,10 +135,10 @@ export function KiAuftragDialog({ seite, initialRequest, documents, records = []
     setLade(true);
     try {
       const datei = await file();
-      let text = (await dokumentText(datei)).slice(0, 40000), ocr = false;
+      let text = sicherKuerzen(await dokumentText(datei), 40000), ocr = false;
       if (!text.trim() && (/\.pdf$/i.test(datei.name) || datei.type === "application/pdf" || datei.type.startsWith("image/"))) {
         onNotice({ kind: "info", text: `„${titel}“ hat keine Textebene — Texterkennung auf dem Gerät läuft …` });
-        try { text = (await dokumentTextOcr(datei)).slice(0, 40000); ocr = Boolean(text.trim()); } catch (e) { onNotice({ kind: "error", text: `Texterkennung für „${titel}“ ging nicht: ${(e as Error).message}` }); }
+        try { text = sicherKuerzen(await dokumentTextOcr(datei), 40000); ocr = Boolean(text.trim()); } catch (e) { onNotice({ kind: "error", text: `Texterkennung für „${titel}“ ging nicht: ${(e as Error).message}` }); }
       }
       setGewaehlt((alt) => [...alt, { key, titel, text, lesbar: Boolean(text.trim()), ocr }]);
     } catch (e) {

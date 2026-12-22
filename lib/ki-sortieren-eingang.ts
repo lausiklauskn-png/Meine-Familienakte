@@ -4,13 +4,14 @@
  * Plan-Prüfung aus dem Datei-Organizer (lib/sortierkern/ki-sortieren.ts, Pin), Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, Pin).
  * Ergebnis sind Vorschläge an den Eingängen („große KI“), die erst im Prüf-Fenster bestätigt werden. Kein Netzweg, kein DOM.
  */
-import { fremdeEntschaerfen, leckSuchen, mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil } from "./maske.ts";
+import { fremdeEntschaerfen, leckSuchen, mitNamensTeilen, maskieren, stellenOhnePersonen, zurueckfuehren, type MaskeProfil } from "./maske.ts";
 import type { Betrag } from "./betraege";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, echteLecks, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
 import { kernVorschlag } from "./sortier-vorschlag.ts";
 import { FAMILY_CATEGORIES } from "./family-categories.ts";
+import { sicherKuerzen } from "../stapel-werkzeug/kern/kuerzen.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege.ts";
 
 export const QUELLE_GROSSE_KI = "große KI";
@@ -36,8 +37,8 @@ const kennung = (i: number) => `D${String(i + 1).padStart(2, "0")}`;
 export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], profil: MaskeProfil, heute = new Date().toISOString().slice(0, 10), rueckfragen = false, extra: string[] = []): EingangAuftrag {
   // Klaus 30.11. (Tablet stürzte ab 33 Dateien beim Pseudonymisieren ab): höchstens KI_TEIL je Auftrag, je Eingang der Anfang des Texts.
   const rest = Math.max(0, stuecke.length - KI_TEIL);
-  stuecke = stuecke.slice(0, KI_TEIL).map((s) => ({ ...s, text: s.text.slice(0, KI_TEXT) }));
-  const alleFirmen = [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])];
+  stuecke = stuecke.slice(0, KI_TEIL).map((s) => ({ ...s, text: sicherKuerzen(s.text, KI_TEXT) }));
+  const alleFirmen = stellenOhnePersonen(stuecke.map((s) => s.text).join("\n"), [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])]);
   const bau = (verdecken: string[]) => {
     const firmen = alleFirmen.filter((f) => !verdecken.some((v) => f.includes(v)));
     const fs = firmenSchuetzen(firmen);
