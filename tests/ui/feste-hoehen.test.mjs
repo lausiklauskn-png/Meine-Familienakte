@@ -47,6 +47,16 @@ try {
       return `${gesamt} gemessen (${r.m.zahl.knopf} Knöpfe, ${r.m.zahl.symbol} Symbolknöpfe, ${r.m.zahl.feld + r.m.zahl.suche} Felder, ${r.m.zahl.chip} Chips), ${r.z.zeilen} Listenzeilen, ${r.a.zahl.karten} Karten, ${r.s.woerter} Wörter`;
     };
     await step(`${name} Startseite`, () => messen());
+    // 2.28.138 (Fund der Sage-Sitzung): die Einträge der aufgeklappten Seitenleiste waren 34 px hoch – die Probe hatte die Leiste nie geöffnet
+    await step(`${name} Seitenleiste rechts aufgeklappt: Einträge ≤ 32 px, Schließen 28 px; Gegenprobe alte Höhe erkannt`, async () => {
+      await page.locator(".seitenleiste-griff").click(); await page.locator(".seitenleiste-knoepfe [data-leiste]").first().waitFor(); await page.waitForTimeout(300);
+      const r = await festeHoehenPruefen(page, { wurzel: ".seitenleiste" }), n = await page.locator(".seitenleiste-knoepfe [data-leiste]").count();
+      await page.addStyleTag({ content: ".seitenleiste-knoepfe button { height: auto !important; min-height: 2.75rem !important; }" }).then((s) => s.evaluate((e) => { e.id = "probe-alt"; }));
+      const alt = await festeHoehenPruefen(page, { wurzel: ".seitenleiste" }); await page.evaluate(() => document.getElementById("probe-alt")?.remove());
+      await page.keyboard.press("Escape"); await page.locator(".seitenleiste-griff").waitFor();
+      soll(!r.funde.length && n >= 4 && alt.funde.length >= n, { funde: r.funde, eintraege: n, gegenprobe: alt.funde.length });
+      return `${n} Einträge, Gegenprobe ${alt.funde.length} Funde`;
+    });
     await step(`${name} Eingang mit zwei Eingängen und Hinweiszeile`, async () => {
       await zuSeite(page, "inbox"); await ready(page);
       await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([

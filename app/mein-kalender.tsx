@@ -273,7 +273,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
         : !neu && <p className="muted">{alleZeigen ? "Nichts offen." : zeigtTag || ansicht === "tag" ? "Nichts an diesem Tag." : "Nichts in diesem Zeitraum."}</p>}
       {!alleZeigen && ueberfaellig.length > 0 && <details className="mk-kommend mk-ueberfaellig" data-mk-ueberfaellig><summary>Überfällig ({ueberfaellig.length})</summary><ul className="mk-liste">{mitSchluessel(ueberfaellig).map(([e, k]) => zeile(e, k))}</ul></details>}
     </div>
-    {doppelteAuf && vaultHandle && <DoppelteTermine vaultHandle={vaultHandle} records={records} onZu={() => setDoppelteAuf(false)} onFertig={async (t) => { setDoppelteAuf(false); await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
+    {doppelteAuf && vaultHandle && <DoppelteTermine vaultHandle={vaultHandle} records={records} onZu={() => setDoppelteAuf(false)} onFertig={async (t) => { await onRefresh(); setDoppelteAuf(false); onNotice({ kind: "success", text: t }); }}/>}
     {bearbeitet && vaultHandle && <TerminBearbeiten record={bearbeitet} vaultHandle={vaultHandle} onZu={() => setBearbeiten(null)} onGespeichert={async (t) => { await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
   </section>;
 }

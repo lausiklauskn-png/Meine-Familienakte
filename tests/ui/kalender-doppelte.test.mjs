@@ -36,12 +36,14 @@ try {
     return soll(gruppen === 1 && haken && erster && /1 doppelte/.test(frage), { gruppen, haken, erster, frage });
   });
   await step("Ja: im Register bleibt der ältere mit Farbe Mint und bekommt die Notiz; der andere liegt im Papierkorb; Knopf weg", async () => {
+    // 2.28.138: wie auf einem langsamen Gerät (6-fach gebremst) – das Fenster schloss, bevor die Liste neu gelesen war, der Knopf stand noch da
+    const cdp = await context.newCDPSession(page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
     await page.locator("[data-doppelte-ja]").click();
-    await page.locator("[data-doppelte-termine]").waitFor({ state: "detached", timeout: 8000 });
+    await page.locator("[data-doppelte-termine]").waitFor({ state: "detached", timeout: 30000 });
+    const knopf = await kal.locator("[data-mk-doppelte]").count(); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     const l = await lebend();
     const el = l.filter((x) => /elternabend/i.test(x.t));
     const korb = await page.evaluate(async () => { const f = window.__vaultFixture; return (await f.papierkorbLesen(await f.browserVault())).length; });
-    const knopf = await kal.locator("[data-mk-doppelte]").count();
     const zahn = l.filter((x) => x.t === "Zahnarzt").length;
     return soll(el.length === 1 && el[0].f === "mint" && el[0].n === "Raum 12" && zahn === 1 && korb >= 1 && knopf === 0, { el, zahn, korb, knopf });
   });
