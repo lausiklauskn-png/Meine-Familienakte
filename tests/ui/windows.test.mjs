@@ -1,6 +1,6 @@
 // Windows-Hülle (gestellte Tauri-Brücke): Internetschalter über localStorage, Diktat über SAPI, Startdateien
 // („Öffnen mit“) in den Eingang, Update-Prüfung über die Versionszeile (nur bei Internet an).
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, soll } from "./_harness.mjs";
 import { tauriStub } from "./_tauri-stub.mjs";
 
 const app = await startApp();
@@ -14,6 +14,18 @@ try {
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
   await step("Windows-Brücke erkannt: Plattform windows, Internet standardmäßig aus, kein Service Worker", async () => page.evaluate(async () => window.Capacitor?.getPlatform() === "windows" && document.documentElement.dataset.appOffline === "true" && !(await navigator.serviceWorker.getRegistration())));
+  // 2.28.137 (Fund in einer anderen Pro-App: nach einem Neustart fehlte die Hülle, weil ein Worker alte Dateien ausgab): zwölf Starts ohne Wartezeit
+  await step("Zwölf Neustarts hintereinander: Hülle jedes Mal da, nie ein Worker, nichts im Vorrat; Gegenprobe Browser hat ihn", async () => {
+    const stand = (s) => s.evaluate(async () => ({ huelle: window.Capacitor?.getPlatform?.() === "windows" && !!window.Capacitor.Plugins?.FamilienakteTresor?.zustand, netz: !!window.PBNetwork, worker: (await navigator.serviceWorker.getRegistrations()).length + (navigator.serviceWorker.controller ? 1 : 0), vorrat: (await caches.keys()).filter((k) => k.startsWith("familienakte-")).length }));
+    for (let i = 1; i <= 12; i++) {
+      const s = await context.newPage(); await s.goto(app.base, { waitUntil: i % 3 ? "domcontentloaded" : "load" });
+      const x = await stand(s); soll(x.huelle && x.netz && !x.worker && !x.vorrat, { start: i, ...x }); await s.close();
+    }
+    const web = await browser.newContext(DESKTOP); await web.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+    const w = await web.newPage(); await w.goto(app.base, { waitUntil: "load" });
+    await w.waitForFunction(async () => (await navigator.serviceWorker.getRegistrations()).length > 0, null, { timeout: 20000 }).catch(() => {});
+    const y = await stand(w); await web.close(); return soll(y.worker > 0 && !y.huelle, { gegenprobe: y });
+  });
   await step("Kein Installieren-Knopf in der Windows-App (html.app-installiert)", async () => { await page.waitForSelector(".header-actions"); await page.waitForTimeout(600); return page.evaluate(() => document.documentElement.classList.contains("app-installiert") && !document.querySelector(".header-actions [data-install-knopf]")?.offsetParent); });
   await step("Diktat über SAPI: Tipp → Text im Feld, Diktat endet, auch bei Internet aus", async () => {
     const button = page.locator(".dictation-button").first();

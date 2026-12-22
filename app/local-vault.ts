@@ -4734,10 +4734,10 @@ function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerun
  * Kalender am Datensatz (Klaus 2026-11-05): Haken setzen/abnehmen und die Zuordnung (Anbieter, Kalender, Eintrag, Stand)
  * nach einem Abgleich festhalten. Im Protokoll stehen nur Kennung und Anbieter, kein Inhalt.
  */
-export async function updateLocalScheduleKalender(handle: FileSystemDirectoryHandle, aenderungen: Array<{ id: string; kalenderEintragen?: boolean; ziel?: { anbieter: KalenderAnbieter; kalenderId: string }; zuordnung?: KalenderZuordnung | null; /** geholter Termin, eben hinausgeschrieben: Stand seiner Felder dabei */ standLokal?: string }>) {
+export async function updateLocalScheduleKalender(handle: FileSystemDirectoryHandle, aenderungen: Array<{ id: string; kalenderEintragen?: boolean; ziel?: { anbieter: KalenderAnbieter; kalenderId: string }; zuordnung?: KalenderZuordnung | null; /** geholter Termin, eben hinausgeschrieben: Stand seiner Felder dabei */ standLokal?: string; geschrieben?: string }>) {
   return beiKonfliktErneut(() => updateLocalScheduleKalenderEinmal(handle, aenderungen));
 }
-async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHandle, aenderungen: Array<{ id: string; kalenderEintragen?: boolean; ziel?: { anbieter: KalenderAnbieter; kalenderId: string }; zuordnung?: KalenderZuordnung | null; /** geholter Termin, eben hinausgeschrieben: Stand seiner Felder dabei */ standLokal?: string }>) {
+async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHandle, aenderungen: Array<{ id: string; kalenderEintragen?: boolean; ziel?: { anbieter: KalenderAnbieter; kalenderId: string }; zuordnung?: KalenderZuordnung | null; /** geholter Termin, eben hinausgeschrieben: Stand seiner Felder dabei */ standLokal?: string; geschrieben?: string }>) {
   if (!aenderungen.length) return [];
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
@@ -4755,7 +4755,7 @@ async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHand
       }
       if (aenderung.ziel && aenderung.zuordnung !== undefined) data.kalender = zuordnungSetzen(data.kalender, aenderung.zuordnung, aenderung.ziel);
       // 2.28.137: die eigene Änderung steht jetzt im Kalender – sonst kam sie beim nächsten Holen als „hier und im Kalender geändert“ zurück
-      if (aenderung.standLokal && data.kalenderQuelle && data.kalenderQuelle.eintragId === aenderung.zuordnung?.eintragId && !(globalThis as { __kalenderSerieAlt?: boolean }).__kalenderSerieAlt) data.kalenderQuelle = { ...data.kalenderQuelle, standLokal: aenderung.standLokal };
+      if (aenderung.standLokal && data.kalenderQuelle && data.kalenderQuelle.eintragId === aenderung.zuordnung?.eintragId && !(globalThis as { __kalenderSerieAlt?: boolean }).__kalenderSerieAlt) data.kalenderQuelle = { ...data.kalenderQuelle, standLokal: aenderung.standLokal, ...(aenderung.geschrieben ? { geschrieben: aenderung.geschrieben } : {}) };
       geaendert.push(record.id);
     }
   }

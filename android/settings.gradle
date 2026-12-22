@@ -1,3 +1,10 @@
+// 22.12.2026: Der Spiegel aus build.gradle galt nicht für Unterprojekte mit eigenem buildscript (:capacitor-android holt sein Android-Gradle-Plugin
+// selbst) – Maven Central drosselte den Bau dort mit 429. Vor der Auswertung JEDES Projekts steht der Spiegel jetzt zuerst; die node_modules bleiben unberührt.
+gradle.beforeProject { projekt ->
+    projekt.buildscript.repositories.google()
+    projekt.buildscript.repositories.maven { url = "https://maven-central.storage-download.googleapis.com/maven2/" }
+}
+
 include ':app'
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')

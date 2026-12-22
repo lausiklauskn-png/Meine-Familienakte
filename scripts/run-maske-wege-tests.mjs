@@ -3,12 +3,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const GEGEN = process.argv.includes("--gegenprobe");
-if (GEGEN) { globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
+if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
 const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
 const { claudeTor } = await import("../lib/claude-tor.ts");
-const { ebnen } = await import("../lib/maske.ts");
+const maske = await import("../lib/maske.ts"), { ebnen } = maske;
 const { auftragFahren } = await import("../lib/claudekern/lauf.ts");
 const { kiWegAuftrag } = await import("../lib/ki-weg.ts");
 const { eingangAuftrag } = await import("../lib/ki-sortieren-eingang.ts");
@@ -245,6 +245,104 @@ await fall("Trennstellen prüfen", async () => {
   const a = trennAuftrag(tor, [s(OHNE), s(BRIEF)], [[0], [1]]);
   assert.deepEqual(a.zurueck, []); assert.deepEqual(a.gesendet, [1, 2]); assert.ok(/40,00 Euro/.test(a.auftrag), a.auftrag); dicht(a.auftrag, "Trennstellen");
 });
+// 2.28.137 (Fund der Privaten Akte): der letzte Wächter vor dem Senden prüft jeden Teil eines Worts einzeln
+{
+  const { leckVorDemSenden } = await import("../app/claude-direkt.ts"), akte = { personen: ["Mara Testfeld", "Jorin Weiß"], stellen: [] }, doppelt = { personen: ["Al Testfeld\u2011Probewald"], stellen: [] };
+  const STRICHE = ["-", "\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212", "\u00ad", "\u200b", "\u2060"];
+  const frei = STRICHE.flatMap((s) => [`Testfeld${s}Probewald`, `Probewald${s}Testfeld`, `Probewald${s}Testfelds Akte`, `TESTFELD${s}PROBEWALD`]).concat("Mail-Testfeld-Ordner", "Testfeld|42 Euro", "Testfeld\u2019Probewald", "Scan Testfeld2024.pdf", "Scan TESTFELD2024", "WEISS-ORDNER");
+  await fall("Wächter: ein Name neben einem Strich, Trennzeichen oder einer Zahl fällt auf – jede Schreibweise", () => { const still = frei.filter((x) => !leckVorDemSenden(`Brief an ${x}.`, akte).leck); assert.ok(!still.length, `übersehen: ${still.map((x) => JSON.stringify(x)).join(", ")}`); });
+  await fall("Wächter: Doppelname, der in der Akte selbst mit Sonderstrich steht", () => { const still = STRICHE.filter((s) => !leckVorDemSenden(`Brief an Testfeld${s}Probewald.`, doppelt).leck); assert.ok(!still.length, `übersehen bei ${still.map((s) => "U+" + s.codePointAt(0).toString(16)).join(", ")}`); });
+  await fall("Maske: Trennzeichen zwischen zwei Namen, Vorname vor einer Zahl, WEISS zu Weiß", () => { const v = [...frei, "Scan Mara2024.pdf", "Herrn Jorin WEISS", "WEISS zahlt"].map((x) => zu(`Brief an ${x} heute.`, claudeTor(p, akte))).filter((x) => /testfeld|mara|weiss/i.test(x)); assert.ok(!v.length, v.join(" | ")); });
+  await fall("Unsichtbares Zeichen zwischen zwei Angaben trennt sie, mit und ohne Akte (Regel wie im Datei-Organizer)", () => {
+    for (const z of ["\u00ad", "\u200b", "\u2060", "\ufeff"]) for (const [t2, muster, nurAkte] of [[`Mara${z}Testfeld zahlt`, /mara|testfeld/i], [`Herrn Ben${z}Probewald`, /ben|probewald/i], [`Telefon${z}0170 1234567`, /0170|4567/], [`Kundennummer${z}4711223344`, /4711/], [`2026${z}Testfeld`, /testfeld/i, true], [`MARA${z}TESTFELD zahlt`, /mara|testfeld/i, true]])
+      for (const profil of nurAkte ? [akte] : [akte, leer]) { const v = zu(t2, claudeTor(p, profil)); assert.ok(!muster.test(v), `U+${z.codePointAt(0).toString(16)}: ${v}`); }
+  });
+  await fall("Rückweg: eine verdeckte Angabe kommt samt unsichtbarer Zeichen darin zeichengenau zurück", () => {
+    const { zurueckfuehren } = maske, angaben = ["Mara Testfeld", "DE89 3704 0044 0532 0130 00", "mara.testfeld@example.org", "0170 1234567"]; let zahl = 0;
+    for (const z of ["\u00ad", "\u200b", "\u2060\u2060", "\ufeff", "\u034f", "\ufe0f", "\u00ad\n"]) for (const a of angaben) for (let i = 1; i < a.length; i++) {
+      if (z.endsWith("\n") && !/\p{Ll}/u.test(a[i])) continue; // nur im Wort getrennt
+      const t2 = `Guten Tag,\nKontakt ${a.slice(0, i)}${z}${a.slice(i)} heute.`, r = claudeTor(p, akte).verdecken(t2, {}); zahl++;
+      assert.equal(zurueckfuehren(p, r.text, r.map).text, t2, `U+${z.codePointAt(0).toString(16)} an Stelle ${i} von „${a}“`); assert.ok(!/[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(r.text), "Unsichtbares ging hinaus");
+    }
+    assert.ok(zahl > 300, String(zahl));
+  });
+  await fall0("Rückweg, benannte Grenze: Unsichtbares außerhalb verdeckter Angaben bleibt draußen (Schutz vor versteckten Anweisungen)", () => {
+    const r = claudeTor(p, akte).verdecken("Vor\u200bher, Herrn Mara Testfeld", {}); assert.equal(maske.zurueckfuehren(p, r.text, r.map).text, "Vorher, Herrn Mara Testfeld");
+  });
+  // Straße mit eigenem Straßenwort (Leck, Fund Private Akte) – in jedem Satz und ohne PLZ-Zeile
+  const STRASSEN = ["Karl-Marx-Straße 5", "Karl-von-Ossietzky-Straße 5", "Von-der-Heydt-Straße 12", "Mara-Testfeld-Weg 7", "Hans-und-Sophie-Scholl-Platz 3", "Straße des 17. Juni 5", "Karl-Marx-Str. 5a", "Dr.-Lea-Probe-Allee 14 b", "Karl-Marx-Straße5", "Platz der Republik 1",
+    "Allee der Kosmonauten 12", "Karl Marx Straße 5", "Lange Straße 7", "Neuer Weg 2", "Straße der Einheit 4-6", "Bürgermeister-Probe-Straße 5/7", "Am Karl-Marx-Platz 3", "Ossietzky-Ring 9", "St.-Georg-Straße 2", "Karl\u2011Marx\u2011Straße 5", "Johann-Sebastian-Bach-Str 5", "Hinter-dem-Dorf-Weg 5"];
+  await fall("Straße mit eigenem Straßenwort: „Karl-von-Ossietzky-Straße 5“, „Lange Straße 7“, „Straße des 17. Juni 5“ – in jedem Satz", () => {
+    const offen = STRASSEN.flatMap((s) => [`${s}`, `Er wohnt in der ${s}.`, `Lieferung an ${s} erfolgt.`, `An Frau Mara Testfeld, ${s}`, `Objekt (${s})`].map((satz) => zu(satz)).filter((v) => s.split(/[^\p{L}]+/u).filter((x) => x.length > 3).some((x) => v.includes(x)) || /\d/.test(v.replace(/⟦[^⟧]*⟧/g, ""))));
+    assert.ok(!offen.length, `noch lesbar (${offen.length}): ${offen.slice(0, 6).join(" | ")}`);
+  });
+  // Weitere Formen aus den Proben von Private Akte (0.9.62), Datei-Organizer (0.4.53) und Workflow PDF Pro, in zwölf Umgebungen
+  await fall("Straße mit angehängter oder allein stehender Endung: „Kornmarkt 7“, „Lindenhof 3“, „Neuer Wall 10“, „Ernst-Reuter-Haus 4“ – in jeder Umgebung", () => {
+    const formen = ["Lange Straße 4", "Alte Straße 12", "Berliner Allee 10 a", "Karl-Marx-Str. 5", "Platz der Einheit 2", "Lange Gasse 1", "Heinrich-Heine-Ring 12", "Lange Str. 12", "Breiter Weg 5", "Kleine Gasse 3", "Hans Sachs Weg 3", "Unter den Linden 5", "St.-Johannes-Straße 4", "Bahnhof-Straße 12", "Konrad-Adenauer-Ufer 3", "Käthe-Kollwitz-Str.12",
+      "Lerchenstieg 14", "Rosenpfad 2", "Lindenhof 3", "Willy-Brandt-Promenade 9", "KARL-MARX-STRASSE 5", "Berliner Platz 3-5", "Straße des 17. Juni 135a", "Karl-Marx-\nStraße 5", "Neuer Wall 10", "Rotes Feld 3", "Kornmarkt 7", "Mühlgraben 12", "Kaiserwall 30", "Mühlenkamp 14", "Rosenwinkel 3", "Strandpromenade 8", "Kirchberg 4", "KORNMARKT 7", "Stadtgraben 5 b",
+      "Alter Markt 5", "Weg am Berg 4", "Ernst-Reuter-Haus 4", "Hinter dem Hof 8", "Lerchenfeld 3", "Jungfernstieg 7", "Sonnenhang 4", "Seeblick 2", "Brunnentwiete 6"];
+    const umgebung = [["Er wohnt in ", " und zahlt morgen."], ["Anfahrt über ", ", danach links."], ["Sie wohnt ", " bis morgen."], ["Sie wohnt ", ", 24103 Kiel, seit Mai."], ["Sie wohnt ", " 24103 Kiel"], ["Sie wohnt ", ", D-24103 Kiel"], ["Sie wohnt ", " | 24103 KIEL"], ["Herrn\nOle Brinkholm\n", "\n24103 Kiel\n\nSehr geehrter Herr Brinkholm,"], ["Anschrift: ", ", 24103 Kiel."], ["(", ")"], ["„", "“"], ["Schaden: ", ""]];
+    const offen = formen.flatMap((s) => umgebung.map(([v, h]) => zu(v + s + h)).filter((t) => { const rest = t.replace(/⟦[^⟧]*⟧/g, ""); return s.split(/[^\p{L}]+/u).filter((x) => x.length > 3 && !/^(?:Straße|Platz|Allee)$/.test(x)).some((x) => rest.includes(x)); }));
+    assert.deepEqual(offen, []);
+    // Fund Private Akte: andere Leerzeichen (schmal, geschützt, zwei), unsichtbare Zeichen, breite Ziffern – auch bei Rufnummern
+    const breit = (s) => s.replace(/\d/g, (c) => String.fromCharCode(0xff10 + Number(c))), arten = [["\u202f", (s) => s.replace(/ /g, "\u202f")], ["\u00a0", (s) => s.replace(/ /g, "\u00a0")], ["\u2009", (s) => s.replace(/ /g, "\u2009")], ["zwei Leer", (s) => s.replace(/ /g, "  ")], ["Tab", (s) => s.replace(/ /g, "\t")], ["weich", (s) => s.replace(/(\p{L}{3})(?=\p{L})/u, "$1\u00ad")], ["vor der Zahl", (s) => s.replace(/ (\d)/, " \u200b$1")], ["breit", breit], ["breit, schmal", (s) => breit(s).replace(/ /g, "\u202f")]];
+    const sonder = ["Alte Straße 5", "Karl-Marx-Straße 5", "Kornmarkt 7", "Lindenhof 3", "Platz der Einheit 2", "Am Alten Markt 7", "Fliederweg 17", "Straße des 17. Juni 5", "Neuer Wall 10", "04321 987654", "+49 171 9876543"].flatMap((s) => arten.flatMap(([art, f]) => [`Er wohnt in ${f(s)} und zahlt.`, `Bitte: ${f(s)}`].map((x) => [art, s, zu(x).replace(/⟦[^⟧]*⟧/g, "").normalize("NFKC").replace(/\p{Cf}/gu, "")]))).filter(([, s, x]) => (s.match(/\p{L}{4,}|\d{4,}/gu) || []).some((y) => !/^(?:Straße|Platz|Karl)$/.test(y) && x.includes(y)));
+    assert.deepEqual(sonder, []);
+    // Hinweise des Datei-Organizers: Kürzel vor „-Straße“, Komma ohne Leerzeichen vor der PLZ; PLZ und Ort gehen mit, auch wenn der Satz weitergeht
+    for (const s of ["ABC-Straße 5", "Fliederweg 17", "Fliederweg 17a", "Fliederweg 17/19", "Karl-Marx-Straße 5", "Alte Straße 5", "Kornmarkt 7", "Am Alten Markt 7", "Platz der Einheit 2"]) for (const o of [",24103 Kiel", ", 24103 Kiel seit Mai", ",24103 Kiel seit Mai", ".24103 Kiel", " 24103 Kiel seit Mai", ";24103 Kiel"]) { const x = zu(`Sie wohnt ${s}${o}`).split("\n").pop().replace(/⟦[^⟧]*⟧/g, ""); assert.ok(!/\d/.test(x) && !/Kiel|Straße|Flieder|Markt|Einheit/.test(x), `${s}${o} → ${x}`); }
+    const nochmal = zu("Sie wohnt Karl-Marx-Straße 5. Die Karl-Marx-Straße ist gesperrt."); assert.ok(!/Marx/.test(nochmal), nochmal);
+  });
+  await fall0("Keine Straße: Endungen gewöhnlicher Wörter bleiben lesbar („Anstieg 5“, „Eingabefeld 3“, „Bauhof 2“)", () => {
+    for (const s of ["Der Anstieg 5 ist steil.", "Der Supermarkt 3 hat offen.", "Preisanstieg 5 Prozent.", "Friedhof 3 bleibt zu.", "Der Bauhof ist zu.", "Bauhof 2 öffnet um 8 Uhr.", "Aktienmarkt 2026 im Überblick", "Überblick 2: Kosten", "Eingabefeld 3 ausfüllen", "Erstes Feld 3 ausfüllen", "Blickwinkel 45 Grad", "Lernpfad 3: Bruchrechnen", "Anhang 3 liegt bei.", "Treffen am Bahnhof 5 Minuten vorher.", "Damm 3 von 4 ist fertig.", "Tabelle Straße 3 und Weg 4.", "Alte Straße 12 m breit.", "VIP-Platz 3 ist frei.", "Fliederweg 17,2 km", "Lange Straße 7,5 km", "Parkplatz 20,00 EUR", "Neuer Markt 2026", "Am Hof 5 Autos", "Handlungsfeld 2: Bildung", "Heidelberg 3 Tage"]) assert.equal(zu(s).split("\n").pop(), s);
+  });
+  await fall0("Trennzeilen („Rechnung -------- Ende“, bis 200 Striche, auch „und-hof-und-…“) halten keinen Weg auf und bleiben lesbar", async () => {
+    const auftrag = await import("../lib/ki-auftrag.ts"), lahm = [];
+    for (const n of [40, 50, 80, 200]) for (const [was, x] of [["Zeile", `Rechnung ${"-".repeat(n)} Ende`], ["eigene Zeile", `Rechnung\n${"-".repeat(n)}\nEnde`], ["klein", `Kiel und-${"hof-und-".repeat(n / 2)}Ende`], ["Unterstrich", `Rechnung ${"_".repeat(n)} 5`], ["Punkte", `Rechnung ${".".repeat(n)} 5`], ["Strich, Leer", `24103 Kiel ${"- ".repeat(n)}5`]]) {
+      const t0 = Date.now(); let aus = maske.maskieren(p, x, { personen: ["Mara Testfeld"], stellen: [] }).text; auftrag.anonymisieren(p, x, ["Mara Testfeld"]); leckVorDemSenden(x, akte);
+      if (Date.now() - t0 > 1000) lahm.push(`${was} ${n}: ${Date.now() - t0} ms`); if (was === "Zeile" && !aus.includes(x)) lahm.push(`${was} ${n} nicht lesbar: ${aus.slice(-80)}`);
+    }
+    assert.deepEqual(lahm, []);
+  });
+  await fall0("Keine Straße: gewöhnliche Sätze bleiben lesbar", () => {
+    for (const s of ["Die Straße 5 Meter weiter", "Der Weg 2 führt ans Ziel", "Platz 3 im Rennen", "Karl-Marx-Straße ist gesperrt", "auf Platz 1 der Liste", "Zahlungs-Weg 3: Lastschrift", "Arbeits-Platz 3 frei", "Dienst-Weg 4 km", "Schul-Weg 2026", "Parkplatz 20,00 EUR"]) assert.equal(zu(s).split("\n").pop(), s);
+  });
+  await fall("Lange Bindestrich-Wörter halten die Maske nicht auf (vorher verdoppelte jeder Teil die Zeit)", () => {
+    const gemessen = []; for (const n of GEGEN || globalThis.__leckTeileAus ? [26] : [50, 3000]) for (const t2 of ["Ab-".repeat(n), `${"Karl-".repeat(n)}Straße 5`, `${"Ab.-".repeat(n)}Straße 5`, "Lange ".repeat(n) + "Straße 5", "-Straße".repeat(n), "Kornmarkt ".repeat(n) + "7", "Neuer Markt 3 ".repeat(n), "Karl-\n".repeat(n) + "Straße 5"]) { const t0 = Date.now(); maske.maskeFunde(t2); gemessen.push([t2.slice(0, 12), n, Date.now() - t0]); }
+    const langsam = gemessen.filter((x) => x[2] > 1500); assert.ok(!langsam.length, JSON.stringify(langsam));
+  });
+  await fall0("Füllzeichen, die als Buchstabe zählen (U+3164, U+115F, U+1160, U+FFA0): 20 000 Zeichen in höchstens 2 s, Name gesehen", () => {
+    for (const z of ["\u3164", "\u115f", "\u1160", "\uffa0"]) { const t0 = Date.now(), text = `Mara${z.repeat(20000)}Testfeld`; assert.ok(leckVorDemSenden(text, akte).leck); zu(text, claudeTor(p, akte)); assert.ok(Date.now() - t0 < 2000, `U+${z.codePointAt(0).toString(16)}: ${Date.now() - t0} ms`); }
+  });
+  await fall0("Lange Ketten unsichtbarer Zeichen halten Maske und Wächter nicht auf; Mail-Adressen bleiben ganz", () => {
+    const start = Date.now(); leckVorDemSenden(("a" + "\u200b".repeat(60)).repeat(2000) + "a\u200bB".repeat(5000), akte); assert.ok(Date.now() - start < 8000, `${Date.now() - start} ms`);
+    // Jede Kette nur einmal ansehen: Zeichen, die selbst Kombinationszeichen sind (U+034F, U+FE0F), brauchten mit einem Blick zurück im Muster 92 s
+    for (const z of ["\u034f", "\ufe0f", "\u200b", "\u00ad", "\u2066"]) { const t0 = Date.now(), text = `Mara${z.repeat(50000)}Testfeld`; ebnen(text); assert.ok(leckVorDemSenden(text, akte).leck, `U+${z.codePointAt(0).toString(16)}: Name nicht gesehen`); assert.ok(Date.now() - t0 < 4000, `U+${z.codePointAt(0).toString(16)}: ${Date.now() - t0} ms`); }
+    // Gegenprobe: dasselbe Muster mit Blick zurück ist schon bei 6000 Zeichen mindestens zehnmal so langsam
+    const messen = (f) => { const t0 = performance.now(); f(); return performance.now() - t0; }, kurz = "a" + "\u034f".repeat(6000);
+    const rueckblick = messen(() => kurz.replace(/(?<=[\p{Ll}\p{M}])[\p{Cf}\p{Default_Ignorable_Code_Point}]+(?=\p{Lu})/gu, " ")), einmal = messen(() => ebnen(kurz)); assert.ok(rueckblick > 10 * einmal, `Gegenprobe: ${rueckblick.toFixed(0)} ms gegen ${einmal.toFixed(1)} ms`);
+    for (const z of ["\u00ad", "\u200b"]) assert.match(zu(`Mail an mara${z}Testfeld@example.org`, claudeTor(p, akte)), /^Mail an ⟦MAIL-\d+⟧$/);
+  });
+  await fall("Doppelname ohne Akte: jede Hälfte auch allein, auch im nächsten Text", () => {
+    for (const kopf of ["Sehr geehrte Frau Mara Müller-Lüdtke,", "Vertrag Mara Müller-Lüdtke ab Januar.", "Name: Müller-Lüdtke, Mara", "Familie Müller-Lüdtke", "Herrn JORIN MÜLLER-LÜDTKE"]) {
+      const v = zu(`${kopf}\nLüdtke zahlt morgen, Müller auch.`); assert.ok(!/müller|lüdtke/i.test(v), v);
+      const a = tor5.verdecken(kopf, {}), b = tor5.verdecken("Lüdtke zahlt morgen, Müller auch.", a.map); assert.ok(!/müller|lüdtke/i.test(b.text), `nächster Text: ${b.text}`);
+    }
+  });
+  await fall("Doppelname der Akte: jede Hälfte ist verdeckt oder hält den Text auf – nie still lesbar", () => {
+    for (const name of ["Mara Müller-Lüdtke", "Mara Rhein-Main", "Jorin Winter-Klein", "Ann-Kathrin Brink"]) { const [a, b] = name.split(" ").find((x) => x.includes("-")).split("-"), profil = { personen: [name], stellen: [] };
+      for (const satz of [`${b} zahlt morgen.`, `${a} ruft an. Bitte ${b} fragen.`, `Hat ${b} bezahlt?`, `Scan ${b}2024.pdf`]) { const r = claudeTor(p, profil).verdecken(satz, {}); assert.ok(r.leck !== null || !new RegExp(`${a}|${b}`).test(r.text), `${name}: ${r.text}`); assert.ok(leckVorDemSenden(satz, profil).leck, `Wächter still: ${satz}`); } }
+  });
+  await fall0("Doppelname: gewöhnliche Wörter, Orte und Firmen bleiben lesbar", () => {
+    for (const [t2, wort] of [["Name: Rhein-Main-Verkehrsverbund\nMain bleibt.", "Main bleibt"], ["Empfänger: Kfz-Haftpflicht Versicherung\nHaftpflicht zahlt.", "Haftpflicht zahlt"], ["Kontakt: Haus-Service Team\nService hilft.", "Service hilft"], ["Fahrkarte vom Rhein-Main-Verkehrsverbund. Der Main ist schön.", "Der Main ist schön"]]) assert.ok(zu(t2).includes(wort), zu(t2));
+    const v = zu("Frau Winter-Klein,\nim Winter ist der Abschlag klein.\nStadtwerke Bonn-Beuel GmbH, Rhein-Sieg-Kreis. Bonn und Beuel, Rhein und Sieg."); assert.ok(["im Winter ist der Abschlag klein", "Bonn und Beuel, Rhein und Sieg", "Rhein-Sieg-Kreis"].every((x) => v.includes(x)), v);
+  });
+  await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {
+    const N = ["Testfeld", "Klein", "Winter", "Müller", "Stein", "Weiß", "Ernst"], W = [(n) => `${n}-Auftrag`, (n) => `der ${n}-Hof`, (n) => `Scan ${n}2024.pdf`, (n) => `${n.toUpperCase()}-REIFEN`, (n) => `${n}s-Akte`, (n) => `${n}-Bau GmbH`, (n) => `Mail-${n}-Ordner`, (n) => `${n}|42`, (n) => `${n.toUpperCase()} zahlt`, (n) => `https://${n}-shop.example/x`];
+    for (const n of N) for (const f of W) { const profil = { personen: [`Mara ${n}`], stellen: [] }, v = zu(`Guten Tag,\n${f(n)} – bitte prüfen. ${f("Mara")}`, claudeTor(p, profil)); assert.equal(leckVorDemSenden(v, profil).leck, false, `Fehlalarm: ${v}`); }
+    const winter = { personen: ["Mara Winter"], stellen: [] };
+    assert.ok(zu("Neue Winter\u00adreifen liegen im Keller.", claudeTor(p, winter)).includes("Winterreifen"), "getrenntes Alltagswort zerrissen");
+  });
+}
 await fall("Ausfüllen › Felder benennen: Seitentext und Beschriftung, Name groß, Steuer-ID, fremde Platzhalter", async () => {
   const { kiFelderVerdeckt } = await import("../lib/ausfuellen-ki.ts");
   const a = kiFelderVerdeckt(p, [{ nr: 1, seite: 0, x: 1, y: 1, w: 9, h: 2, typ: "text", text: "Vorname" }, { nr: 2, seite: 0, x: 1, y: 5, w: 9, h: 2, typ: "text", text: OHNE }], [`${BRIEF}\nName: DISTELKAMP, JORIN\nSteuer-ID 47158203699`], leer);

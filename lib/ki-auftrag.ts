@@ -54,7 +54,8 @@ const ORT_RE_R6 = /(?<!(?:[Nn]ummer|[Nn]r\.?|Betrag|[Ss]tand|Menge|Artikel|Summe
 export const FAMILIEN_MUSTER: Array<{ type: string; regex: RegExp }> = [
   // Straße mit Hausnummer. Jedes Wort davor groß („Alte Gasse 3“) – sonst nahm das Muster den Satzanfang mit („Er wohnt Lindenweg 12“),
   // und der Buchstabe hinter der Nummer nur, wenn kein Wort folgt – sonst fehlte danach das Leerzeichen („⟦ADRESSE-1⟧in Kiel“, 01.12.2026).
-  { type: "ADRESSE", regex: /(?<![A-Za-zÄÖÜäöüß])[A-ZÄÖÜ][a-zäöüß.-]+(?:[ -][A-ZÄÖÜ][a-zäöüß.-]+)*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s+\d+(?:\s?[a-z](?![a-zäöüß]))?(?![\d])/g },
+  // „Stellplatz 20,00 EUR“ ist ein Betrag (2.28.137); Wortlängen begrenzt, damit lange Bindestrich-Ketten die App nicht anhalten
+  { type: "ADRESSE", get regex() { return (globalThis as { __maske13Aus?: boolean }).__maske13Aus ? /(?<![A-Za-zÄÖÜäöüß])[A-ZÄÖÜ][a-zäöüß.-]+(?:[ -][A-ZÄÖÜ][a-zäöüß.-]+)*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s+\d+(?:\s?[a-z](?![a-zäöüß]))?(?![\d])/g : /(?<![A-Za-zÄÖÜäöüß])[A-ZÄÖÜ][a-zäöüß.]{1,30}(?:[ -][A-ZÄÖÜ][a-zäöüß.]{1,30}){0,6}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)\s+\d+(?:\s?[a-z](?![a-zäöüß]))?(?![\d]|[.,](?!\d{5}[ \t]+[A-ZÄÖÜ])\d|\s*(?:%|€|Euro|EUR|Uhr|Prozent|Stück|Tage|Wochen|Monate|Jahre)(?![a-zäöüß]))/g; } },
   // PLZ + Ort nur innerhalb einer Zeile (DO 17.12.2026: „…/12345⏎Mitgliedsnummer“ fraß die Folgezeile). Gegenprobe `__ortZeileAlt`.
   { type: "ORT", get regex() { return (globalThis as { __ortZeileAlt?: boolean }).__ortZeileAlt ? /\b\d{5}\s+[A-ZÄÖÜ][a-zäöüß]+(?:[ -][A-ZÄÖÜ]?[a-zäöüß]+)*/g : (globalThis as { __maske6Aus?: boolean }).__maske6Aus ? ORT_RE : (globalThis as { __maske8Aus?: boolean }).__maske8Aus ? ORT_RE_N4 : ORT_RE_R6; } },
   { type: "TELEFON", regex: /(?<![\d.])(?:\+\d{2}\s?|0)\d{2,4}(?:[ /-]\d{2,}){1,3}(?![\d.])/g },

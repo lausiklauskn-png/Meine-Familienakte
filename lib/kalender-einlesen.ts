@@ -71,6 +71,11 @@ export function endeFehlt(record: FamilyRecordUnion, dort: TerminFelder) {
 }
 export const fremdStand = (t: FremdTermin) => kurzHash(JSON.stringify({ t: (t.titel || "").trim(), b: t.beginn, e: t.ende || null, g: Boolean(t.ganztags) }));
 export const lokalStand = (f: TerminFelder) => kurzHash(JSON.stringify({ t: (f.title || "").trim(), d: f.dueAt, u: f.dueTime || null }));
+/** Titel, Beginn und Ende unabhängig von der Schreibweise des Anbieters (Zeitpunkt in ms, ganztags der Tag). */
+export const zeitStand = (t: { titel: string; beginn: string; ende?: string | null; ganztags?: boolean | { von: string; bis: string } | null }) => {
+  const g = typeof t.ganztags === "object" && t.ganztags ? t.ganztags : null, ganz = Boolean(t.ganztags), wann = (x?: string | null) => (!x ? null : ganz ? x.slice(0, 10) : Date.parse(x));
+  return kurzHash(JSON.stringify([(t.titel || "").trim(), wann(g ? g.von : t.beginn), wann(g ? g.bis : t.ende), ganz]));
+};
 export function lokaleFelder(record: FamilyRecordUnion): TerminFelder {
   const d = record.data as { title?: string; dueAt?: string; dueTime?: string | null };
   return { title: d.title || "", dueAt: d.dueAt || "", dueTime: d.dueTime || null };
@@ -89,6 +94,8 @@ export function istEigener(t: FremdTermin, records: FamilyRecordUnion[], anbiete
  *  andere Folge sprang – auch auf eine schon abgehakte. Gegenprobe-Schalter `__kalenderSerieAlt`. */
 export const folgeBasis = (eintragId: string): string | null => /^(\d{1,18})#\d{1,15}$/.exec(eintragId)?.[1] ?? null;
 const serieAlt = () => Boolean((globalThis as { __kalenderSerieAlt?: boolean }).__kalenderSerieAlt);
+/** Gegenprobe: Stand von #470 (die eigene, schon hinausgeschriebene Änderung galt als fremde). */
+const eigeneAlt = () => !!(globalThis as { __kalenderEigeneAlt?: boolean }).__kalenderEigeneAlt;
 /** Vollständiges Lesen: was die Akte aus diesem Kalender kennt und im gelesenen Fenster nicht mehr vorkommt, ist dort gelöscht. Nur INNERHALB des Fensters –
  *  ein Termin davor oder danach wurde gar nicht gelesen und bleibt, wie er ist. */
 export function fehlendeTermine(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, kalenderId: string, fenster: { von: Date; bis: Date }): FremdTermin[] {
@@ -162,7 +169,7 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
     const q = kalenderFelder(da).kalenderQuelle!;
     if (t.geloescht) { if (da.status !== "archiviert") plan.push({ art: "archivieren", recordId: da.id, termin: t }); else plan.push({ art: "gleich", recordId: da.id }); continue; }
     const hier = lokaleFelder(da), dort = felderAus(t);
-    const hierGeaendert = lokalStand(hier) !== q.standLokal, dortGeaendert = fremdStand(t) !== q.stand;
+    const hierGeaendert = lokalStand(hier) !== q.standLokal, dortGeaendert = fremdStand(t) !== q.stand && !(q.geschrieben && zeitStand(t) === q.geschrieben && !eigeneAlt());
     if (!dortGeaendert) { plan.push(endeFehlt(da, dort) ? { art: "ergaenzen", recordId: da.id, termin: t, felder: dort } : { art: "gleich", recordId: da.id }); continue; }
     if (!serieAlt() && hier.title.trim() === dort.title && hier.dueAt === dort.dueAt && hier.dueTime === dort.dueTime) { plan.push({ art: "aendern", recordId: da.id, termin: t, felder: dort, still: true }); continue; }
     if (!hierGeaendert) { plan.push({ art: "aendern", recordId: da.id, termin: t, felder: dort }); continue; }
