@@ -1717,10 +1717,11 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 }
 
 /* Rückfragen innerhalb der Seite (Ersatz für Browser-Dialoge) */
-/* 2.28.138: eine Rückfrage liegt über allem, was sie auslösen kann – das ✦-Fenster (1050) verdeckte sie; nur die Abmeldeseite bleibt darüber */
+.page-dialog-backdrop { z-index: 120; }
+/* 2.28.138: die Rückfrage vor dem Weitergeben an eine KI kommt aus dem ✦-Fenster (1050) und muss darüber liegen; alle anderen Dialoge bleiben darunter (Klaus 01.12.) */
+.page-dialog-backdrop.ueber-ki, html.organizer-offen #root .page-dialog-backdrop.ueber-ki { z-index: 1400; }
 .page-dialog-text { margin: 0 0 .5rem; font-size: .8125rem; }
 .page-dialog-text pre { max-height: 40vh; overflow: auto; margin: .375rem 0 0; padding: .5rem; border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
-.page-dialog-backdrop, html.organizer-offen #root .page-dialog-backdrop { z-index: 1400; }
 .page-dialog { width: min(540px, 100%); }
 .page-dialog .modal-head p { margin-top: 6px; }
 
