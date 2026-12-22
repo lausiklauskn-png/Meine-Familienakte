@@ -7,7 +7,7 @@ import { capacitorStub } from "./_capacitor-stub.mjs";
 
 const GEGEN = process.env.GEGEN === "1", WORT = "ZEBRAKUCHEN";
 // PDF mit zwei Seiten, die zweite aus dem Verzeichnis genommen – ihr Text bleibt ohne Bereinigung in der Datei.
-const mitRest = async (wort) => { const L = window.PDFLib, d = await L.PDFDocument.create(), a = d.addPage([300, 300]), b = d.addPage([300, 300]); a.drawText("APFELSAFT", { x: 20, y: 250 }); b.drawText(wort, { x: 20, y: 250 }); await d.flush(); d.removePage(1); return new Uint8Array(await d.save({ useObjectStreams: false })); };
+const mitRest = async (wort, ersteller) => { const L = window.PDFLib, d = await L.PDFDocument.create(), a = d.addPage([300, 300]), b = d.addPage([300, 300]); a.drawText("APFELSAFT", { x: 20, y: 250 }); b.drawText(wort, { x: 20, y: 250 }); if (ersteller) d.setCreator(ersteller); await d.flush(); d.removePage(1); return new Uint8Array(await d.save({ useObjectStreams: false })); };
 const steht = async ({ b64, wort }) => {
   const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), roh = new TextDecoder("latin1").decode(u); let t = roh;
   for (const m of roh.matchAll(/stream\r?\n/g)) { const i = m.index + m[0].length; let e = roh.indexOf("endstream", i); if (e < 0) continue; while (/[\r\n]/.test(roh[e - 1])) e--; try { t += new TextDecoder("latin1").decode(await new Response(new Blob([u.slice(i, e)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()); } catch { /* nicht gepackt */ } }
@@ -41,6 +41,21 @@ try {
     const inAkte = await page.evaluate(`(async () => { const f = window.__vaultFixture; const d = await f.readLocalDocumentFile(await f.browserVault(), "${id}"); return (${alsB64})(new Uint8Array(await d.arrayBuffer())); })()`);
     soll(vorher.rest && vorher.seiten === 1, `Voraussetzung fehlt: ${JSON.stringify(vorher)}`);
     return soll(!r.rest && r.seiten === 1 && inAkte === alt, { r, original: inAkte === alt }) && `${vorher.bytes} → ${r.bytes} Bytes, „${g.name}“`;
+  });
+
+  await step("Ablegen: eine PDF aus unseren Apps kommt bereinigt in die Akte und wird wiedererkannt; ein fremdes Original bleibt Byte für Byte", async () => {
+    // Beide Dateien tragen Reste. Gebaut mit einem frischen Fenster ohne Baustein, wie von einer älteren Fassung geschrieben.
+    const alter = await context.newPage(); await alter.goto(app.base + "impressum-gibt-es-nicht.html").catch(() => undefined); await alter.setContent("<p>x</p>"); await alter.addScriptTag({ url: new URL("wfpdf/pdf-lib.min.js", app.base).href });
+    const eigen = await alter.evaluate(`(${mitRest})("${WORT}", "Datei-Organizer · Stapel getrennt").then(${alsB64})`), fremd = await alter.evaluate(`(${mitRest})("${WORT}", "Fremdes Programm").then(${alsB64})`); await alter.close();
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
+    const r = await page.evaluate(`(async (eigen, fremd) => { const f = window.__vaultFixture, h = await f.browserVault(), datei = (b, n) => new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], n, { type: "application/pdf" }), daten = { category: "Wohnen", documentDate: null, notes: null };
+      const a = await f.saveLocalDocument(h, datei(eigen, "Brief-Probe-1.pdf"), daten), b = await f.saveLocalDocument(h, datei(fremd, "Brief-Probe-2.pdf"), daten); let doppelt = "";
+      try { await f.saveLocalDocument(h, datei(eigen, "Brief-Probe-umbenannt.pdf"), daten); } catch (e) { doppelt = e.message; }
+      const lesen = async (id) => (${alsB64})(new Uint8Array(await (await f.readLocalDocumentFile(h, id)).arrayBuffer()));
+      return { a: await lesen(a.id), b: await lesen(b.id), von: a.bereinigtVon || "", vonFremd: b.bereinigtVon || "", doppelt }; })("${eigen}", "${fremd}")`);
+    await lib(page, "wfpdf/pdf-lib.min.js"); const vorher = await page.evaluate(steht, { b64: eigen, wort: WORT }), inAkte = await page.evaluate(steht, { b64: r.a, wort: WORT });
+    soll(vorher.rest, "Voraussetzung fehlt");
+    return soll(!inAkte.rest && inAkte.seiten === 1 && /^[0-9a-f]{64}$/.test(r.von) && r.b === fremd && !r.vonFremd && /Mögliche Dublette/.test(r.doppelt), { inAkte, von: r.von, fremdGleich: r.b === fremd, doppelt: r.doppelt }) && `${vorher.bytes} → ${inAkte.bytes} Bytes; zweites Mal: „Mögliche Dublette“`;
   });
 
   await step("Workflow PDF im Rahmen: eine entfernte Seite steht nach dem Speichern nicht mehr in der Datei", async () => {

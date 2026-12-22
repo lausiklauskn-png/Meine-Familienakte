@@ -11,7 +11,7 @@ type Rein = {
   beiFehler: ((e: unknown) => void) | null;
 };
 type Fenster = Window & { WFPPdfRein?: Rein; PDFLib?: PdfLib; __pdfReinAlt?: boolean };
-const w = () => window as Fenster;
+const w = () => globalThis as unknown as Fenster;
 /** Meldung, wenn eine PDF sich nicht aufräumen ließ – gespeichert ist trotzdem alles. */
 export const PDF_REIN_WARNUNG = "familienakte:pdf-nicht-rein";
 export const PDF_REIN_TEXT = "Diese PDF ließ sich nicht aufräumen. Gelöschte Seiten oder alte Feldinhalte könnten noch darin stecken – vor dem Weitergeben bitte prüfen.";
@@ -34,10 +34,27 @@ export async function reinBinden(): Promise<void> {
   r.beiFehler = warnen; r.speichernUmhuellen(w().PDFLib);
 }
 
+/** PDFs, die eine unserer Apps geschrieben hat (Hersteller/Ersteller) – nur die werden beim Ablegen bereinigt, fremde Originale nie. */
+const EIGENE_APP = /Familienakte|Private Akte|Datei-Organizer|Workf(?:low|loh) PDF|lesbare Kopie/i;
+/** Beim Ablegen: ein von unseren Apps geschriebenes PDF mit Resten kommt bereinigt in die Akte; alles andere bleibt Byte für Byte. */
+export async function eigeneOhneReste(datei: File): Promise<File> {
+  if (typeof document === "undefined" || w().__pdfReinAlt || !istPdf(datei) || !datei.size) return datei;
+  try {
+    await baustein();
+    const roh = new Uint8Array(await datei.arrayBuffer()), v = w().WFPPdfRein!.verdacht(roh);
+    if (v.unterschrieben || !(v.ja || v.gepackt)) return datei;
+    const { pdfLibLaden } = await import("./stapel"), lib = (await pdfLibLaden()) as unknown as PdfLib & { PDFDocument: { load(b: Uint8Array, o: object): Promise<{ getProducer(): string | undefined; getCreator(): string | undefined }> } };
+    const d = await lib.PDFDocument.load(roh, { ignoreEncryption: true, updateMetadata: false });
+    if (!EIGENE_APP.test(`${d.getProducer() || ""} ${d.getCreator() || ""}`)) return datei;
+    const r = await w().WFPPdfRein!.bytes(roh, lib, { gepackt: true });
+    return r.geaendert ? new File([r.bytes as Uint8Array<ArrayBuffer>], datei.name, { type: "application/pdf", lastModified: datei.lastModified }) : datei;
+  } catch (e) { console.error("PDF aufräumen", e); return datei; } // abgelegt wird immer; beim Weitergeben prüft ohneReste noch einmal
+}
+
 const istPdf = (f: Blob & { name?: string }) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
 /** Dieselbe Datei, wenn nichts zu tun ist; sonst eine bereinigte Kopie mit gleichem Namen. Hält das Weitergeben nie auf. */
 export async function ohneReste<T extends Blob & { name?: string }>(datei: T): Promise<T | File> {
-  if (w().__pdfReinAlt || !istPdf(datei) || !datei.size) return datei;
+  if (typeof document === "undefined" || w().__pdfReinAlt || !istPdf(datei) || !datei.size) return datei;
   let verdacht = false;
   try {
     await baustein();

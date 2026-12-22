@@ -72,5 +72,25 @@ await immer("Schriften und Felder bleiben: ausfüllbare PDF lässt sich danach �
   const r = await fenster.WFP.Export.exportieren(doc, q, "ausfuellbar"), d = await L.PDFDocument.load(r.bytes || r), felder = d.getForm().getFields();
   assert.equal(felder.length, 1); felder[0].setText("KIRSCHTORTE"); assert.ok(steht(await d.save({ useObjectStreams: false }), "KIRSCHTORTE")); assert.equal(fehler, 0, "Aufräumen meldete einen Fehler");
 });
+// Doppel-Erkennung: derselbe Brief, einmal vor und einmal nach dem Bereinigen (Feld `bereinigtVon` im Index des Organizers und am Dokument)
+if (GEGEN) globalThis.__bereinigtVonAlt = true;
+const { organizerGegenstueck, bereinigtVonLesen } = await import("../lib/organizer-aktualisieren.ts"), { organizerUebernahme, organizerSchluessel } = await import("../lib/organizer-uebernahme.ts"), { abgleichPlanen } = await import("../lib/abgleich.ts");
+const S1 = "a".repeat(64), S2 = "b".repeat(64), dok = (x) => ({ id: "d1", originalName: "alt.pdf", sizeBytes: 9, checksum: S1, ...x });
+await fall("Annahme aus dem Organizer: bereinigte Kopie und alter Brief sind dieselbe Unterlage – in beide Richtungen", async () => {
+  assert.equal(organizerGegenstueck([dok()], { checksum: S2, bereinigtVon: S1, name: "neu.pdf", size: 5 })?.wie, "pruefsumme");
+  assert.equal(organizerGegenstueck([dok({ checksum: S2, bereinigtVon: S1 })], { checksum: S1, name: "neu.pdf", size: 5 })?.wie, "pruefsumme");
+});
+await immer("Anderer Brief bleibt ein anderer; unbrauchbare Angaben zählen nicht; der Index reicht das Feld durch", async () => {
+  assert.equal(organizerGegenstueck([dok()], { checksum: S2, bereinigtVon: "c".repeat(64), name: "neu.pdf", size: 5 }), null);
+  assert.equal(organizerGegenstueck([dok({ checksum: null, bereinigtVon: null })], { checksum: S2, name: "neu.pdf", size: 5 }), null);
+  assert.equal(bereinigtVonLesen("../x"), undefined); assert.equal(bereinigtVonLesen(S1.toUpperCase()), S1);
+  const datei = { name: "Brief.pdf", size: 5 }, eintrag = { pfad: "Brief.pdf", name: "Brief.pdf", groesse: 5, kategorie: "Wohnen", schriftstueck: "Rechnung", absender: "Muster GmbH", sicherheit: { kategorie: "von dir" }, bereinigtVon: S1 };
+  const u = organizerUebernahme(JSON.stringify({ format: "datei-organizer-index", fassung: 1, dateien: [eintrag] }), [datei], ["Wohnen"]), v = u.vorschlaege.get(organizerSchluessel(datei));
+  assert.ok(v?.fertig, JSON.stringify(u.grund || v?.offen || u)); assert.equal(v.fertig.bereinigtVon, S1);
+});
+await immer("Abgleich zwischen Geräten: hier bereinigt, dort unverändert – kein zweiter Eintrag", async () => {
+  const akte = (d) => ({ documents: [d], records: [], relations: [], auditLog: [] });
+  const p = abgleichPlanen(akte(dok({ id: "hier", checksum: S2, bereinigtVon: S1 })), akte(dok({ id: "dort" }))); assert.ok(p.liste.some((z) => z.art === "gleich-datei"), JSON.stringify(p.liste));
+});
 console.log(`PDF ohne Reste: ${gruen} grün · ${rot} rot${GEGEN ? " (Gegenprobe, erwartet rot)" : ""}`);
 process.exit(GEGEN ? (gruen ? 0 : 1) : rot ? 1 : 0);

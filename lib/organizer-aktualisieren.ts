@@ -65,6 +65,8 @@ export function herkunftLesen(x: unknown): OrganizerHerkunft | undefined {
   const groesse = Number.isInteger(r.groesse) && (r.groesse as number) > 0 ? r.groesse as number : undefined;
   return { datei, ...(groesse ? { groesse } : {}), seiten };
 }
+/** 2.28.136: der Organizer gibt PDFs ohne Reste weiter; `bereinigtVon` ist die SHA-256 des ursprünglichen Briefs (klein, hex). */
+export const bereinigtVonLesen = (x: unknown): string | undefined => typeof x === "string" && /^[0-9a-f]{64}$/i.test(x.trim()) ? x.trim().toLowerCase() : undefined;
 const gleicheHerkunft = (a: OrganizerHerkunft, b: OrganizerHerkunft) => a.datei.toLocaleLowerCase("de") === b.datei.toLocaleLowerCase("de")
   && (!a.groesse || !b.groesse || a.groesse === b.groesse) && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
 /** „<Stapel> – Brief k von n.pdf“ → „<stapel> – brief “ (klein), sonst null. */
@@ -77,14 +79,16 @@ export function textAehnlich(a: string, b: string): number {
   let gemein = 0; for (const w of A) if (B.has(w)) gemein++;
   return gemein / (A.size + B.size - gemein);
 }
-export type GegenstueckDok = { id: string; checksum?: string | null; originalName: string; sizeBytes: number; aussortiert?: unknown; organizerHerkunft?: OrganizerHerkunft | null; textAuszug?: string | null };
-/** Welche vorhandene Unterlage ist dieser Brief aus dem Organizer? 1 gleiche Prüfsumme, 2 gleicher Name + Größe, 3 gleiche Herkunft (Quelldatei + Seiten),
+export type GegenstueckDok = { id: string; checksum?: string | null; bereinigtVon?: string | null; original?: { checksum: string } | null; originalName: string; sizeBytes: number; aussortiert?: unknown; organizerHerkunft?: OrganizerHerkunft | null; textAuszug?: string | null };
+/** Welche vorhandene Unterlage ist dieser Brief aus dem Organizer? 1 gleiche Prüfsumme (auch die des Briefs vor dem Bereinigen, `bereinigtVon`, oder des Originals), 2 gleicher Name + Größe, 3 gleiche Herkunft (Quelldatei + Seiten),
  *  4 (Unterlagen aus einer früheren Übergabe ohne Herkunft) Brief desselben Stapels („<Stapel> – Brief k von n“) mit sehr ähnlichem Text – gleicher Name
  *  ab 50 % gemeinsamer Wörter, sonst ab 80 % und deutlich vor dem nächsten (die Trennung kann sich seither geändert haben: „Brief 5 von 36“ ist dann
  *  ein anderer Brief). Eine Unterlage mit anderer Herkunft ist nie das Gegenstück. `vergeben`: in dieser Übergabe schon zugeordnete Unterlagen. */
-export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[], neu: { checksum: string; name: string; size: number; herkunft?: OrganizerHerkunft; text?: string }, vergeben: ReadonlySet<string> = new Set()): { doc: D; wie: "pruefsumme" | "name" | "herkunft" | "text" } | null {
+export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[], neu: { checksum: string; bereinigtVon?: string; name: string; size: number; herkunft?: OrganizerHerkunft; text?: string }, vergeben: ReadonlySet<string> = new Set()): { doc: D; wie: "pruefsumme" | "name" | "herkunft" | "text" } | null {
   const da = docs.filter((d) => !d.aussortiert && !vergeben.has(d.id));
-  const p = da.find((d) => d.checksum === neu.checksum); if (p) return { doc: p, wie: "pruefsumme" };
+  const alt = !!(globalThis as { __bereinigtVonAlt?: boolean }).__bereinigtVonAlt; // Gegenprobe: Stand bis 2.28.135
+  const summen = alt ? [neu.checksum] : [neu.checksum, neu.bereinigtVon].filter(Boolean);
+  const p = da.find((d) => (alt ? [d.checksum] : [d.checksum, d.bereinigtVon, d.original?.checksum]).some((s) => !!s && summen.includes(s))); if (p) return { doc: p, wie: "pruefsumme" };
   const n = da.find((d) => d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") && d.sizeBytes === neu.size); if (n) return { doc: n, wie: "name" };
   if (organizerHerkunftAlt()) return null;
   if (neu.herkunft) { const h = da.find((d) => d.organizerHerkunft && gleicheHerkunft(d.organizerHerkunft, neu.herkunft!)); if (h) return { doc: h, wie: "herkunft" }; }

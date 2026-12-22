@@ -2,6 +2,7 @@ import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } 
 import { ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
+import { eigeneOhneReste } from "./pdf-rein.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
 import { cockpitRecordLabel } from "../lib/family-cockpit.ts";
@@ -106,6 +107,8 @@ export type LocalDocument = {
   mailHerkunft?: MailHerkunft | null;
   /** 2.28.132: getrennter Brief aus dem Datei-Organizer – Quelldatei, Größe, Seiten (1-basiert); erkennt eine erneute Übergabe mit anderen Bytes. */
   organizerHerkunft?: OrganizerHerkunft | null;
+  /** 2.28.136: abgelegt wurde eine bereinigte Kopie (PDF ohne Reste) – Prüfsumme und Größe der ursprünglichen Datei. Erkennt denselben Brief wieder. */
+  bereinigtVon?: string | null; bereinigtGroesse?: number | null;
   /** Steuermappe (Bausitzung D, 08.12.2026): Merkmal „Für die Steuer“ (Jahr, Kategorie, Person, Betrag) oder bewusst „nein“. */
   steuer?: SteuerMerkmal | null;
   /** 2.28.125: Beträge mit Rolle (Hauptbetrag vorn mit `haupt: true`), z. B. aus dem Datei-Organizer. Alte Dokumente: keine. */
@@ -484,7 +487,7 @@ export const rememberedDevelopmentBaseFolder = () => rememberedVaultFor(DEVELOPM
 export const forgetDevelopmentBaseFolder = () => forgetVaultFor(DEVELOPMENT_BASE_KEY);
 
 async function scanDirectory(directory: FileSystemDirectoryHandle, source: IncomingFolderFile["source"], known: LocalDocument[]) {
-  const knownKeys = new Set(known.map((item) => `${item.originalName.toLocaleLowerCase("de")}|${item.sizeBytes}`));
+  const knownKeys = new Set(known.flatMap((item) => [item.sizeBytes, ...(item.bereinigtGroesse ? [item.bereinigtGroesse] : [])].map((g) => `${item.originalName.toLocaleLowerCase("de")}|${g}`)));
   const files: IncomingFolderFile[] = [];
   for await (const entry of (directory as DirectoryWithEntries).values()) {
     // organizer-index.json ist der Begleitzettel des Datei-Organizers, keine Unterlage (lib/organizer-uebernahme.ts).
@@ -3036,15 +3039,19 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
   });
 }
 
-export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; organizerHerkunft?: OrganizerHerkunft | null }) {
+export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; /** 2.28.136: Prüfsumme des ursprünglichen Briefs, wenn eine bereinigte Kopie kommt */ bereinigtVon?: string; organizerHerkunft?: OrganizerHerkunft | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
   const grenze = aktuelleGrenze(!data.ohneProTresor && !!proZiel(index));
   if (file.size > grenze.bytes) throw new Error(`Die Datei hat ${mbText(file.size)}. Dieses Gerät schafft sicher ${mbText(grenze.bytes)}.`);
-  const checksum = await fileChecksum(file);
+  // 2.28.136: PDFs unserer Apps kommen ohne Reste in die Akte (fremde Originale Byte für Byte; eine Pro-Übergabe behält ihre Prüfsumme).
+  const eingegangen = file, summeRoh = await fileChecksum(file);
+  if (!data.proUebergabe && !data.migration) file = await eigeneOhneReste(file);
+  const checksum = file === eingegangen ? summeRoh : await fileChecksum(file);
+  const bereinigtVon = file !== eingegangen ? summeRoh : data.bereinigtVon || null, summen = [checksum, summeRoh, ...(data.bereinigtVon ? [data.bereinigtVon] : [])];
   if (data.proUebergabe && (data.proUebergabe.sha256 !== checksum || data.proUebergabe.groesse !== file.size)) throw new Error("Die Übergabe-Herkunft passt nicht zur Originaldatei.");
-  const possibleDuplicate = index.documents.find((document) => document.checksum === checksum || document.original?.checksum === checksum || (document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
+  const possibleDuplicate = index.documents.find((document) => [document.checksum, document.original?.checksum, document.bereinigtVon].some((s) => !!s && summen.includes(s)) || (document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
   if (possibleDuplicate && !data.allowDuplicate) throw new Error(`Mögliche Dublette: „${possibleDuplicate.titel || possibleDuplicate.originalName}“ ist schon abgelegt. Bitte das vorhandene Dokument zuerst ansehen oder die bewusste Übernahme bestätigen.`);
   const id = crypto.randomUUID();
   const storedName = `${data.documentDate || new Date().toISOString().slice(0, 10)}_${id.slice(0, 8)}_${clean(file.name)}`;
@@ -3084,13 +3091,13 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     scanOriginalsPath = `${ROOT}/${data.migration ? "02_Online-Bestand_gesichert" : "01_Dokumente"}/${clean(data.category)}/Scan-Originale/${id}`;
   }
   const storageType = proId ? "external" : identity.storageKind || "local";
-  const kennung = await pdfHerkunft(file);
+  const kennung = await pdfHerkunft(eingegangen);
   const item: LocalDocument = { id, originalName: file.name, category: data.category, documentDate: data.documentDate,
     mimeType: file.type || "application/octet-stream", sizeBytes: file.size, status: "hochgeladen", notes: data.notes,
     addedAt, updatedAt: addedAt, storedPath, relativePath: storedPath,
     storageType, oneDrivePath: !proId && identity.storageKind === "onedrive" ? storedPath : null,
     source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor",
-    checksum, ...(kennung ? { pdfKennung: kennung } : {}), ...(data.organizerHerkunft ? { organizerHerkunft: data.organizerHerkunft } : {}), ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
+    checksum, ...(kennung ? { pdfKennung: kennung } : {}), ...(data.organizerHerkunft ? { organizerHerkunft: data.organizerHerkunft } : {}), ...(bereinigtVon ? { bereinigtVon, ...(file !== eingegangen ? { bereinigtGroesse: eingegangen.size } : {}) } : {}), ...(data.proUebergabe ? { proUebergabe: data.proUebergabe } : {}), ...(data.proBezug ? { proBezug: data.proBezug } : {}),
     storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType, path: storedPath, source: proId ? "Gemeinsamer Pro-Tresor" : identity.storageKind === "onedrive" ? "OneDrive-Tresor" : "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: addedAt }],
     scanPageCount: data.scanPageCount, scanOriginalCount: scanOriginals.length, scanOriginalsPath, ...(proId ? { proScanOriginals } : {}),
     ...(data.titel?.trim() ? { titel: data.titel.replace(/\s+/g, " ").trim().slice(0, 200) } : {}),
@@ -3341,12 +3348,12 @@ export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle
  *  Rückgabe: null = kein vorhandenes Dokument (dann wird normal abgelegt). */
 export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu, personen?: { ids: string[]; quellen: string[]; namen?: Record<string, string> },
   // 2.28.132: Herkunft (Quelldatei + Seiten) und Text des Briefs – erkennen denselben Brief auch mit anderen Bytes; `vergeben` = in dieser Übergabe schon zugeordnet
-  wieder?: { herkunft?: OrganizerHerkunft; text?: string; vergeben?: ReadonlySet<string> }): Promise<{ document: LocalDocument; aenderungen: string[]; wie: string } | null> {
+  wieder?: { bereinigtVon?: string; herkunft?: OrganizerHerkunft; text?: string; vergeben?: ReadonlySet<string> }): Promise<{ document: LocalDocument; aenderungen: string[]; wie: string } | null> {
   return kurzErneut(async () => {
     if (organizerAktualisierenAlt()) return null;
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle); const checksum = await fileChecksum(file);
-    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, herkunft: wieder?.herkunft, text: wieder?.text }, wieder?.vergeben);
+    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, bereinigtVon: wieder?.bereinigtVon, herkunft: wieder?.herkunft, text: wieder?.text }, wieder?.vergeben);
     if (!treffer) return null;
     const document = treffer.doc;
     const protokoll = index.auditLog.filter((e) => e.recordId === document.id);

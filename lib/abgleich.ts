@@ -110,10 +110,12 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
   const umbenannt: Record<string, string> = {}, liste: Zeile[] = [];
   // 1. Dokumente: gleiche Prüfsumme unter anderer Kennung = dieselbe Datei.
   const hierDoc = new Map(hier.documents.map((d) => [d.id, d]));
-  const nachSumme = new Map(hier.documents.filter((d) => typeof d.checksum === "string" && d.checksum).map((d) => [d.checksum as string, d]));
+  // 2.28.136: dieselbe Datei auch, wenn eine Seite sie beim Ablegen bereinigt hat (`bereinigtVon` = Prüfsumme davor).
+  const summen = (d: Akte["documents"][number]) => [d.checksum, d.bereinigtVon].filter((s): s is string => typeof s === "string" && !!s);
+  const nachSumme = new Map(hier.documents.flatMap((d) => summen(d).map((s) => [s, d] as const)));
   for (const d of dort.documents) {
     if (hierDoc.has(d.id) || typeof d.checksum !== "string" || !d.checksum) continue;
-    const gleich = nachSumme.get(d.checksum);
+    const gleich = summen(d).map((s) => nachSumme.get(s)).find(Boolean);
     if (gleich) { umbenannt[d.id] = gleich.id; liste.push({ art: "gleich-datei", bereich: "documents", titel: titelVon("documents", d) }); }
   }
   // 2. Einträge mit laufender Nummer: gleiche Nummer, andere Anlagezeit → neue Nummer für den hinzukommenden.

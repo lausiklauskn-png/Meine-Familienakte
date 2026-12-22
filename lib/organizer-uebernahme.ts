@@ -5,7 +5,7 @@
  * Was der Organizer als doppelt markiert hat, wird nicht geholt, wenn das Gegenstück im selben Ordner liegt.
  * Rein, ohne Browser. Der Index ist fremder Inhalt: nur schlichte Texte, feste Längen, keine Pfade.
  */
-import { herkunftLesen, organizerHerkunftAlt } from "./organizer-aktualisieren.ts";
+import { bereinigtVonLesen, herkunftLesen, organizerHerkunftAlt } from "./organizer-aktualisieren.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { KiAblage } from "./ki-sortieren-eingang";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
@@ -149,7 +149,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
       fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender, briefDatum(r, heute)), ...(briefDatum(r, heute) ? { datum: briefDatum(r, heute) } : {}),
-        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE, ...(!organizerHerkunftAlt() && herkunftLesen(r.herkunft) ? { herkunft: herkunftLesen(r.herkunft) } : {}), ...(betraege.length ? { betraege } : {}),
+        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE, ...(!organizerHerkunftAlt() && herkunftLesen(r.herkunft) ? { herkunft: herkunftLesen(r.herkunft) } : {}), ...(bereinigtVonLesen(r.bereinigtVon) ? { bereinigtVon: bereinigtVonLesen(r.bereinigtVon) } : {}), ...(betraege.length ? { betraege } : {}),
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
         notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
