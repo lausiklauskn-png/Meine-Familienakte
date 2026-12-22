@@ -36,7 +36,7 @@ const uebergeben = (fr, ziel) => fr.evaluate(async (ziel) => {
   const index = JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-12-18T08:00:00.000Z", dateien: [
     e(a, { kategorie: "Versicherungen", schriftstueck: "Beitragsrechnung", absender: "Muster Versicherung AG", sicherheit: { kategorie: "von dir" }, betraege: [{ rolle: "beitrag", cent: 21450, haupt: true }] }),
     e(b, { kategorie: "Versicherungen", sicherheit: { kategorie: "bitte prüfen" } })] });
-  const bereit = window.DO_RAHMEN.zielBereit ? await window.DO_RAHMEN.zielBereit("private-akte") : null;
+  const bereit = window.DO_RAHMEN.zielBereit ? await window.DO_RAHMEN.zielBereit(ziel || "private-akte") : null;
   const antwort = await window.DO_RAHMEN.uebergeben({ ordner: "A", index, dateien: [{ pfad: a.name, datei: a }, { pfad: b.name, datei: b }], fehlen: [], ...(ziel ? { ziel } : {}) });
   return { bereit, antwort, ziele: (window.DO_RAHMEN.ziele || []).map((z) => z.id) };
 }, ziel);
@@ -53,12 +53,36 @@ try {
     const eingang = await page.evaluate(() => [...document.querySelectorAll(".intake-queue-item")].filter((z) => /Beitrag 2026|Werbung/.test(z.textContent || "")).length);
     await ctx.close();
     const idx = sends[1] ? JSON.parse(sends[1].text) : null;
-    const ok = r.ziele.join() === "familienakte,private-akte" && r.bereit?.ok === true && r.antwort.ok === true
+    const ok = r.ziele.join() === "familienakte,private-akte,private-brain" && r.bereit?.ok === true && r.antwort.ok === true
       && sends.length === 2 && sends.every((s) => s.ziel === "private-akte" && s.bezug === sends[0].bezug && /^organizer-/.test(s.bezug)) && sends[0].name === "Beitrag 2026.txt" && /^organizer:[0-9a-f]{32}$/.test(sends[0].documentId)
       && sends[1].name === "organizer-index.json" && idx.dateien.length === 1 && idx.dateien[0].pfad === "Beitrag 2026.txt" && idx.dateien[0].betraege[0].rolle === "beitrag"
       && briefe.length === 1 && briefe[0].stand === "abgelegt" && briefe[0].ziel === "private-akte" && /Private Akte/.test(briefe[0].text)
       && (r.antwort.je || []).some((j) => j.name === "Werbung.txt" && j.stand === "unbestaetigt") && /1 von 1 an die Private Akte übergeben/.test(leiste) && eingang === 0;
     return soll(ok, { r, sends: sends.map((s) => ({ ...s, text: s.text.slice(0, 80) })), briefe, leiste, eingang }) && `${sends.length} Sendungen (${sends.map((s) => s.name).join(", ")}) · Leiste „${leiste.slice(0, 70)}…“`;
+  });
+  // 2.28.134 (HS5 21.12.2026): drittes Ziel „Private Brain Pro“ – derselbe Weg, Fach eingang-private-brain (ziel „private-brain“)
+  await step("Ziel „Private Brain Pro“: bestätigte Datei + Index (nur diese Datei) gehen mit ziel „private-brain“, Brief „an Private Brain Pro übergeben“, nichts im Eingang", async () => {
+    const { ctx, page, fr } = await seite("offen");
+    const r = await uebergeben(fr, "private-brain");
+    await warten(page, async () => (await fr.evaluate(() => window.__briefe.length)) >= 1 && (await page.evaluate(() => window.__pa.sends.length)) >= 2);
+    const sends = await page.evaluate(() => window.__pa.sends); const briefe = await fr.evaluate(() => window.__briefe);
+    const leiste = await page.locator("[data-organizer-meldung]").innerText().catch(() => "");
+    await page.locator("[data-organizer-zurueck]").click(); await footer(page, "Eingang"); await page.locator("[data-eingang-kopf]").waitFor(); await page.waitForTimeout(800);
+    const eingang = await page.evaluate(() => [...document.querySelectorAll(".intake-queue-item")].filter((z) => /Beitrag 2026|Werbung/.test(z.textContent || "")).length);
+    await ctx.close();
+    const idx = sends[1] ? JSON.parse(sends[1].text) : null;
+    const ok = r.ziele.includes("private-brain") && r.bereit?.ok === true && r.antwort.ok === true
+      && sends.length === 2 && sends.every((s) => s.ziel === "private-brain" && s.bezug === sends[0].bezug) && sends[0].name === "Beitrag 2026.txt"
+      && sends[1].name === "organizer-index.json" && idx.dateien.length === 1 && idx.dateien[0].pfad === "Beitrag 2026.txt"
+      && briefe.length === 1 && briefe[0].stand === "abgelegt" && briefe[0].ziel === "private-brain" && /Private Brain Pro/.test(briefe[0].text)
+      && /1 von 1 an Private Brain Pro übergeben/.test(leiste) && eingang === 0;
+    return soll(ok, { r, sends: sends.map((s) => ({ ...s, text: s.text.slice(0, 80) })), briefe, leiste, eingang }) && `${sends.length} Sendungen an private-brain · Leiste „${leiste.slice(0, 70)}…“`;
+  });
+  await step("Gegenprobe Private Brain Pro bei gesperrtem Pro-Tresor: Grund je Datei, nichts gesendet", async () => {
+    const { ctx, page, fr } = await seite("gesperrt");
+    const r = await uebergeben(fr, "private-brain"); await page.waitForTimeout(500);
+    const sends = await page.evaluate(() => window.__pa.sends); await ctx.close();
+    return soll(r.bereit?.ok === false && /Private Brain Pro/.test(r.bereit.grund) && r.antwort.ok === false && r.antwort.je.every((j) => j.stand === "fehler" && /Pro-Tresor/.test(j.text)) && !sends.length, { r, sends }) && `„${r.bereit.grund.slice(0, 60)}…“`;
   });
   await step("Gegenprobe Pro-Tresor gesperrt: zielBereit nennt den Grund, jede Datei kommt mit Grund zurück, nichts gesendet", async () => {
     const { ctx, page, fr } = await seite("gesperrt");

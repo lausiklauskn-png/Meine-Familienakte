@@ -122,7 +122,7 @@
       // 2.28.121 A2: Knopf „Organizer leeren“ in der Akte → Ereignis „do-rahmen-leeren“ im Organizer (er zeigt seinen eigenen Leeren-Weg).
       if (d.typ === "fa-organizer-leeren") { try { W.dispatchEvent(new CustomEvent("do-rahmen-leeren")); } catch { /* alter Browser */ } return; }
       if (d.typ !== "fa-organizer-brief") return;
-      try { W.dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { uebergabe: d.id, pfad: d.pfad, name: d.name, stand: d.stand, text: d.text, ziel: d.ziel === "private-akte" ? "private-akte" : "familienakte" } })); } catch { /* alter Browser: die Leiste der Akte zeigt es */ }
+      try { W.dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { uebergabe: d.id, pfad: d.pfad, name: d.name, stand: d.stand, text: d.text, ziel: d.ziel === "private-akte" || d.ziel === "private-brain" ? d.ziel : "familienakte" } })); } catch { /* alter Browser: die Leiste der Akte zeigt es */ }
     });
     W.DO_RAHMEN = {
       name: "Familienakte",
@@ -131,8 +131,9 @@
         return new Promise(function (fertig) {
           var timer = setTimeout(function () { offen.delete(id); fertig({ ok: false, text: "Die Familienakte hat nicht geantwortet. Bitte noch einmal versuchen." }); }, 300000);
           offen.set(id, { fertig: fertig, timer: timer });
-          // 2.28.125 (3): paket.ziel = "private-akte" → über den Pro-Tresor an die Private Akte; fehlt es, gilt die Familienakte
-          melde({ typ: "fa-organizer-uebergabe", id: id, ordner: paket.ordner, index: paket.index, dateien: paket.dateien, fehlen: paket.fehlen, ziel: paket.ziel === "private-akte" ? "private-akte" : undefined });
+          // 2.28.125 (3): paket.ziel = "private-akte" → über den Pro-Tresor an die Private Akte; 2.28.134: „private-brain“ → an Private Brain Pro;
+          //    fehlt es, gilt die Familienakte
+          melde({ typ: "fa-organizer-uebergabe", id: id, ordner: paket.ordner, index: paket.index, dateien: paket.dateien, fehlen: paket.fehlen, ziel: paket.ziel === "private-akte" || paket.ziel === "private-brain" ? paket.ziel : undefined });
         });
       }
     };
@@ -154,11 +155,13 @@
     W.DO_RAHMEN.ziel = { name: "Familienakte", art: "akte" };
     // 2.28.125 (3) (Vorschlag an die DO-Sitzung über HS5): wählbare Ziele. „Private Akte“ geht über den gemeinsamen Pro-Tresor ins Fach
     //    eingang-private-akte; zielBereit(id) → Promise<{ ok, grund? }> sagt vor dem Übergeben, ob das gerade geht (Tresor offen).
-    W.DO_RAHMEN.ziele = [{ id: "familienakte", name: "Familienakte", art: "akte" }, { id: "private-akte", name: "Private Akte", art: "akte", ueber: "pro-tresor" }];
+    //    2.28.134 (HS5): drittes Ziel „Private Brain Pro“ – derselbe Weg, Fach eingang-private-brain.
+    W.DO_RAHMEN.ziele = [{ id: "familienakte", name: "Familienakte", art: "akte" }, { id: "private-akte", name: "Private Akte", art: "akte", ueber: "pro-tresor" },
+      { id: "private-brain", name: "Private Brain Pro", art: "app", ueber: "pro-tresor" }];
     W.DO_RAHMEN.zielBereit = function (id) {
-      if (id !== "private-akte") return Promise.resolve({ ok: true });
-      var a = akte();
-      return a && a.privateAkte ? a.privateAkte.bereit() : Promise.resolve({ ok: false, grund: "Diese Fassung der Familienakte kennt die Private Akte als Ziel noch nicht." });
+      if (id !== "private-akte" && id !== "private-brain") return Promise.resolve({ ok: true });
+      var a = akte(), weg = a && (id === "private-brain" ? a.privateBrain : a.privateAkte);
+      return weg ? weg.bereit() : Promise.resolve({ ok: false, grund: id === "private-brain" ? "Diese Fassung der Familienakte kennt Private Brain Pro als Ziel noch nicht." : "Diese Fassung der Familienakte kennt die Private Akte als Ziel noch nicht." });
     };
     W.DO_RAHMEN.fortschritt = function (v) {
       if (!v || typeof v.id !== "string") return;

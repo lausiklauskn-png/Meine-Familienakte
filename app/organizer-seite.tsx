@@ -21,7 +21,7 @@ import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./
 import { STAPEL_TEXT_NUTZEN_EREIGNIS, stapelTextNutzen, stapelTextNutzenWaehlen } from "./stapel-namen";
 import { haushaltRahmen, ichImTextRahmen, ichRahmen, personenStandRahmen, personImTextRahmen } from "./ich-person";
 import { akteProfil } from "./akte-profil";
-import { privateAkteAntwort, zielLesen } from "../lib/organizer-ziel";
+import { privateAkteAntwort, zielLesen, type TresorOrganizerZiel } from "../lib/organizer-ziel";
 
 
 /** Lernbericht (DO-Vertrag 14.12.): der Organizer schickt jeweils seinen GANZEN Stand ({ abschnitt: "organizer", schluessel, anzahl }),
@@ -84,6 +84,8 @@ export type FamilienakteRahmen = {
   gesundheitZurKi: () => "verdeckt" | "frei";
   /** 2.28.125 (3): zweites Ziel „Private Akte“ über den Pro-Tresor – kann gerade übergeben werden? (Brücke: DO_RAHMEN.zielBereit) */
   privateAkte: { bereit: () => Promise<{ ok: boolean; grund?: string }> };
+  /** 2.28.134: drittes Ziel „Private Brain Pro“ über den Pro-Tresor (Fach eingang-private-brain) – derselbe Weg. */
+  privateBrain: { bereit: () => Promise<{ ok: boolean; grund?: string }> };
 };
 /** 2.28.124 (Klaus: beim Übergeben von 27 Briefen nur ein kurzes Flackern „Scan … läuft“): die Annahme ist EIN benannter Vorgang nach
  *  Regel „Fortschritt“ – „Aus dem Organizer übernehmen · k von n“, am Ende „✓ n in der Familienakte abgelegt“. „Eingang lesen“ schweigt
@@ -129,6 +131,7 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
   // derselbe Schalter wie lib/claude-akte.ts gesundheitVerdecken() – hier ohne Import (das Modul lädt beim Start der Akte)
   gesundheitZurKi: () => { try { return localStorage.getItem("familienakte-ki-gesundheit-v1") === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } },
   privateAkte: { bereit: async () => { const grund = await (await import("./organizer-private-akte")).privateAkteBereit(); return grund ? { ok: false, grund } : { ok: true }; } },
+  privateBrain: { bereit: async () => { const grund = await (await import("./organizer-private-akte")).privateAkteBereit("private-brain"); return grund ? { ok: false, grund } : { ok: true }; } },
   ordnerWaehlen: async () => {
     try { const r = await ordnerHolen("Ordner für den Datei-Organizer wählen – alle Dateien darin (auch in Unterordnern)"); return { name: r.name, dateien: r.dateien }; }
     catch (e) { if (istAbbruch(e)) return null; throw e; }
@@ -137,18 +140,23 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
 
 /** 2.28.125 (3): Organizer-Ziel „Private Akte“ – EINE benannte Zeile „An die Private Akte übergeben · k von n“, Antwort an den Organizer
  *  zuerst („angenommen“), dann je Datei ein Brief (abgelegt = im Pro-Tresor für die Private Akte, fehler = Grund). Nichts in den Eingang. */
-const PA_ID = "organizer-private-akte", PA_NAME = "An die Private Akte übergeben";
+// 2.28.134: dasselbe für das dritte Ziel „Private Brain Pro“ (Fach eingang-private-brain).
+const TRESOR_VORGANG: Record<TresorOrganizerZiel, { id: string; name: string; an: string }> = {
+  "private-akte": { id: "organizer-private-akte", name: "An die Private Akte übergeben", an: "an die Private Akte" },
+  "private-brain": { id: "organizer-private-brain", name: "An Private Brain Pro übergeben", an: "an Private Brain Pro" },
+};
 async function anDiePrivateAkte(uid: string, fertig: Array<{ pfad: string; datei: File }>, index: string | null, unbestaetigt: number, je: BriefAntwort[], fehlt: string[],
-  antwort: (ok: boolean, text: string, je?: BriefAntwort[], neu?: boolean) => void) {
+  antwort: (ok: boolean, text: string, je?: BriefAntwort[], neu?: boolean) => void, ziel: TresorOrganizerZiel = "private-akte") {
+  const { id: PA_ID, name: PA_NAME, an } = TRESOR_VORGANG[ziel];
   annahme.ende();
-  if (!fertig.length) { antwort(false, privateAkteAntwort({ gesendet: 0, gesamt: 0, fehler: 0, unbestaetigt }), je, fehlt.length > 0); return; }
-  antwort(true, `${fertig.length} ${fertig.length === 1 ? "Datei geht" : "Dateien gehen"} an die Private Akte …`, [...je, ...fertig.map((k) => ({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: "angenommen" as const, text: "Geht an die Private Akte …" }))], fehlt.length > 0);
+  if (!fertig.length) { antwort(false, privateAkteAntwort({ gesendet: 0, gesamt: 0, fehler: 0, unbestaetigt }, ziel), je, fehlt.length > 0); return; }
+  antwort(true, `${fertig.length} ${fertig.length === 1 ? "Datei geht" : "Dateien gehen"} ${an} …`, [...je, ...fertig.map((k) => ({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: "angenommen" as const, text: `Geht ${an} …` }))], fehlt.length > 0);
   vorgangMelden({ id: PA_ID, name: PA_NAME, n: 0, gesamt: fertig.length });
   const { anPrivateAkte } = await import("./organizer-private-akte");
-  const ergebnis = await anPrivateAkte(uid, fertig, index, (k) => vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }));
-  for (const r of ergebnis) window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ...r } }));
+  const ergebnis = await anPrivateAkte(uid, fertig, index, (k) => vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }), ziel);
+  for (const r of ergebnis) window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ziel, ...r } }));
   const gesendet = ergebnis.filter((r) => r.stand === "abgelegt").length;
-  const text = privateAkteAntwort({ gesendet, gesamt: fertig.length, fehler: fertig.length - gesendet, unbestaetigt });
+  const text = privateAkteAntwort({ gesendet, gesamt: fertig.length, fehler: fertig.length - gesendet, unbestaetigt }, ziel);
   vorgangMelden({ id: PA_ID, name: PA_NAME, fertig: true, text });
   window.dispatchEvent(new CustomEvent(ORGANIZER_MELDUNG_PA, { detail: { ok: gesendet === fertig.length, text } }));
 }
@@ -197,7 +205,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       //    ohne lesbare Akte startet die Übergabe nicht; jede Datei bekommt den Grund, nichts wird kopiert.
       // 2.28.125 (3): Ziel „Private Akte“ braucht den offenen Pro-Tresor, nicht die eigene Akte
       const ziel = zielLesen(d.ziel);
-      const nichtBereit = ziel === "private-akte" ? await (await import("./organizer-private-akte")).privateAkteBereit()
+      const nichtBereit = ziel !== "familienakte" ? await (await import("./organizer-private-akte")).privateAkteBereit(ziel)
         : bereitRef.current ? await bereitRef.current().catch(() => AKTE_NICHT_LESBAR) : null;
       if (nichtBereit) {
         antwort(false, nichtBereit, liste.map((x) => ({ uebergabe: uid, pfad: x.pfad, name: x.pfad.split(/[\\/]/).filter(Boolean).pop() || "Datei", stand: "fehler", text: nichtBereit })));
@@ -224,7 +232,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       const fertig = kopien.filter((k) => !doppelName(k) && !!sortierung?.vorschlaege.get(organizerSchluessel(k.datei))?.fertig);
       const offen = kopien.filter((k) => !fertig.includes(k));
       for (const k of offen) je.push({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: "unbestaetigt", text: doppelName(k) ? "Gleicher Name in mehreren Unterordnern – bitte umbenennen, dann bestätigen." : `${(sortierung?.vorschlaege.get(organizerSchluessel(k.datei))?.offen) || (plan.index ? "Im Organizer noch nicht eingeordnet" : "Noch nicht von dir bestätigt")} – bleibt im Organizer.` });
-      if (ziel === "private-akte") { await anDiePrivateAkte(uid, fertig, plan.index, offen.length, je, fehlt, antwort); return; }
+      if (ziel !== "familienakte") { await anDiePrivateAkte(uid, fertig, plan.index, offen.length, je, fehlt, antwort, ziel); return; }
       let ok = fertig.length > 0;
       if (fertig.length) {
         try { ok = await uebergabe.current({ uebergabe: uid, dateien: fertig, index: new File([plan.index!], ORGANIZER_INDEX, { type: "application/json" }) }); } catch { ok = false; }
@@ -242,7 +250,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   }, []);
   // 2.28.125 (3): Briefe und Schlussmeldung des Ziels „Private Akte“ – direkt an den Rahmen bzw. in die Leiste der Hülle
   useEffect(() => {
-    const brief = (e: Event) => { const a = (e as CustomEvent<BriefAntwort>).detail; if (a) rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: "private-akte" }, location.origin); };
+    const brief = (e: Event) => { const a = (e as CustomEvent<BriefAntwort & { ziel?: TresorOrganizerZiel }>).detail; if (a) rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: a.ziel === "private-brain" ? "private-brain" : "private-akte" }, location.origin); };
     const meldung = (e: Event) => { const m = (e as CustomEvent<{ ok: boolean; text: string }>).detail; if (m) setMeldung({ ok: m.ok, text: m.text }); };
     window.addEventListener(ORGANIZER_BRIEF_PA, brief); window.addEventListener(ORGANIZER_MELDUNG_PA, meldung);
     return () => { window.removeEventListener(ORGANIZER_BRIEF_PA, brief); window.removeEventListener(ORGANIZER_MELDUNG_PA, meldung); };
