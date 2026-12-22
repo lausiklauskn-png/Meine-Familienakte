@@ -71,7 +71,7 @@ export function PageDialogHost() {
   const cancel = () => finish(current, current.kind === "confirm" ? false : null);
   const accept = () => finish(current, current.kind === "prompt" ? value : current.kind === "choice" ? current.wahl![0].id : true);
   const [headline, ...rest] = current.message.split("\n");
-  return <div className="modal-backdrop page-dialog-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()} onKeyDown={(event) => { if (event.key === "Escape") cancel(); }}>
+  return <div className={`modal-backdrop page-dialog-backdrop${current.text ? " ueber-ki" : ""}`} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()} onKeyDown={(event) => { if (event.key === "Escape") cancel(); }}>
     <div className="modal page-dialog" role="alertdialog" aria-modal="true" aria-labelledby={`page-dialog-${current.id}`}>
       <div className="modal-head"><div><span className="badge neutral">{current.kind === "prompt" ? "Eingabe" : "Bitte bestätigen"}</span><h2 id={`page-dialog-${current.id}`}>{headline}</h2>{rest.filter((line) => line.trim()).map((line, index) => <p key={index}>{line}</p>)}</div></div>
       <form onSubmit={(event) => { event.preventDefault(); accept(); }}>
