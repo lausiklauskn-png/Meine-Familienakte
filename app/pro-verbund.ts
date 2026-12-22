@@ -4,6 +4,7 @@ import { proTresor, proTresorUebergaben } from "./pro-tresor";
 import { istProBegleitdatei, type BegleitStand } from "../lib/pro-begleitdatei";
 import { proBegleitAbgleichen, proBegleitAnnehmen, proBegleitStand } from "./pro-begleit";
 import { proUebergabePruefen } from "./pro-uebergabe";
+import { ohneReste } from "./pdf-rein";
 /** Datei-Organizer Pro sendet nur, er empfängt nichts aus der Familienakte. */
 const ORGANIZER_APP = "datei-organizer";
 export type ProZiel = Exclude<ProApp, "familienakte" | "datei-organizer">;
@@ -31,8 +32,8 @@ async function offen() {
   if(stand.status!=="offen" || !stand.id || !stand.uebergaben) throw new Error("Bitte den gemeinsamen Pro-Tresor in der aktuellen Android-/Windows-App verbinden und entsperren.");
   return stand.id;
 }
-export async function proDateiWeitergeben(file: File,dokumentId: string,ziel: ProZiel,bezug?: string): Promise<ProAusgang> {
-  const vaultId=await offen();
+export async function proDateiWeitergeben(roh: File,dokumentId: string,ziel: ProZiel,bezug?: string): Promise<ProAusgang> {
+  const vaultId=await offen(), file=await ohneReste(roh);
   const pdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name),bild=file.type.startsWith("image/")||/\.(jpe?g|png|webp|gif|heic|heif|tiff?)$/i.test(file.name),mail=file.type==="message/rfc822"||/\.eml$/i.test(file.name);
   if(ziel==="workflow-pdf-pro"&&!pdf&&!bild)throw new Error("Workflow PDF Pro nimmt über diesen Weg PDF und Bilder an.");
   // Steuermappe (Bausitzung D, 08.12.2026): zur Mappe gehören die Tabelle und die Daten (steuermappe-<jahr>.json), nur mit passendem Bezug.

@@ -5,6 +5,7 @@
 // einzeln über „In Workflow PDF öffnen“ → ✂️ Zuschneiden. PDFs (vom Scanner) gehen unverändert durch.
 // Rechnung byte-1:1 aus Workflow PDF (public/wfpdf/scan-bild.js, blatt.js; Scanic im Klon), hier nur der Ablauf.
 import { basis, vendorBasis } from "./wfpdf-kern";
+import { reinBinden } from "./pdf-rein";
 
 type Ecken = number[][];
 type ScanBild = {
@@ -45,9 +46,10 @@ function skript(url: string) {
 }
 async function kern() {
   for (const d of ["pdf-lib.min.js", "scan-bild.js", "blatt.js"]) await skript(new URL(d, basis()).href);
+  await reinBinden();
 }
 /** pdf-lib aus dem Kern von Workflow PDF (für „Stapel trennen“, app/stapel-trennen.ts). */
-export async function pdfLibLaden() { await skript(new URL("pdf-lib.min.js", basis()).href); return w().PDFLib!; }
+export async function pdfLibLaden() { await skript(new URL("pdf-lib.min.js", basis()).href); await reinBinden(); return w().PDFLib!; }
 let scanic: Promise<{ scanDocument: (c: HTMLCanvasElement, o?: unknown) => Promise<{ success?: boolean; corners?: unknown; score?: number }> } | null> | null = null;
 function scanicLaden() {
   if (!scanic) scanic = import(/* @vite-ignore */ `${vendorBasis()}scanic/scanic.js`).catch(() => null);

@@ -36,6 +36,7 @@ export async function step(name, fn) {
 export const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 export function summary(title) {
   console.log(`${title}: ${gruen} grün · ${rot} rot${rot ? ` (${rote.join(" | ")})` : ""}`);
+  if (rot) process.exitCode = 1; // auch Proben ohne process.exit(summary(…)) melden Rot an die CI (acht taten das bis 2.28.135 nicht)
   return rot ? 1 : 0;
 }
 

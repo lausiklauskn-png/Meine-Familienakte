@@ -12,6 +12,7 @@ import { dateiDrucken } from "./drucken";
 import { readLocalDocumentFile } from "./local-vault";
 import { bildAlsPdf, pdfsZusammenfuegen } from "./stapel";
 import { dateiTeilen, teilenText } from "./teilen";
+import { ohneReste } from "./pdf-rein";
 
 export type BuendelFormat = "pdf" | "zip";
 export type BuendelWeg = "drucken" | "teilen" | "speichern";
@@ -27,7 +28,7 @@ export async function buendelBauen(handle: FileSystemDirectoryHandle, fall: Fami
   const deckblatt = textAlsPdf(deckblattText(fall, records, relations, dokumente, gewaehlt), `Vorgang ${titel}`);
   const fehlend: string[] = []; const nurImZip: string[] = [];
   const dateien: Array<{ e: BuendelEintrag; roh: Blob }> = [];
-  for (const e of gewaehlt) { try { dateien.push({ e, roh: await readLocalDocumentFile(handle, e.id) }); } catch { fehlend.push(e.titel); } }
+  for (const e of gewaehlt) { try { dateien.push({ e, roh: await ohneReste(await readLocalDocumentFile(handle, e.id)) }); } catch { fehlend.push(e.titel); } }
   // Dateiname nach außen nur aus einfachen Zeichen (Browser ersetzen sonst den ganzen Namen durch „download“); innen bleiben die Namen lesbar.
   const basis = `Vorgang_${nameSauber(titel.replace(/[ÄÖÜäöüß]/g, (c) => ({ Ä: "Ae", Ö: "Oe", Ü: "Ue", ä: "ae", ö: "oe", ü: "ue", ß: "ss" })[c] || c).replace(/[^A-Za-z0-9 _.-]+/g, " "), 50)}`;
   if (format === "zip") {

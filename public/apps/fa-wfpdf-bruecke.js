@@ -117,11 +117,17 @@
   //     nach dessen Skripten; „load“ und damit die Bereit-Meldung an die Akte warten auf sie. Der Klon selbst bleibt byte-1:1.
   //     schreiben.js (2.28.136): Tipp-Brücke – entstehen die Seiten neu (Drehen, Zoom, geteilter Bildschirm), bleibt das Feld, in dem getippt wird,
   //     samt Schreibstelle; dazu Schreiben je Angabe (WPPDocAendern) und je Datei nacheinander (WPPDateiFolge).
-  var BAUSTEINE = ["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"], BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
+  var BAUSTEINE = ["pro-pdf-rein.js", "schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"], BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
+  //     PDFs ohne Reste (Datenschutz): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
+  function ohneReste() {
+    var R = W.WFPPdfRein; if (!R || W.__pdfReinAlt) return; // __pdfReinAlt: Gegenprobe
+    R.beiFehler = function (e) { console.error("PDF aufräumen", e); try { W.parent.dispatchEvent(new W.parent.CustomEvent("familienakte:pdf-nicht-rein")); } catch { /* ohne Hülle */ } };
+    R.speichernUmhuellen(W.PDFLib);
+  }
   document.addEventListener("DOMContentLoaded", function () {
     var thema = document.querySelector('link[href*="fa-wfpdf-thema.css"]'); // die Farben der Akte bleiben das letzte Stylesheet
     BAUSTEIN_FORMEN.forEach(function (n) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../wfpdf-pro/" + n; document.head.insertBefore(l, thema); });
-    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; document.head.appendChild(s); });
+    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; if (n === "pro-pdf-rein.js") s.onload = ohneReste; document.head.appendChild(s); });
   });
   //     Die Dokumentansicht (2.28.136, von Klaus in Workflow PDF Pro bestätigt): schmaler Kopf, schwebende Werkzeugleiste, Markieren, Radieren, Notizen,
   //     Filter, Seiten ordnen, Zusammenführen. Was die Akte anders macht, steht hier und in fa-wfpdf-thema.css („Dokumentansicht“):

@@ -10,6 +10,7 @@ import { deutschesDatum, emailAngaben, extractEmlAttachments } from "../lib/cent
 import { textAlsPdf } from "../lib/text-pdf.ts";
 import { herkunftSatz, rueckwegMoeglich, type MailHerkunft } from "../lib/akte-annahme.ts";
 import { mailOeffnen, postfachDa } from "./postfach";
+import { ohneReste } from "./pdf-rein";
 
 type ViewRequest = { id: number; file: File; title: string; dokumentId?: string };
 const istEml = (file: File) => file.type === "message/rfc822" || /\.eml$/i.test(file.name);
@@ -212,7 +213,7 @@ export function FileViewerHost() {
   const close = () => { current = null; notify(); };
   const mail = view.dokumentId && herkunftVon ? herkunftVon(view.dokumentId) : null;
   const drucken = async () => { const r = await dateiDrucken(view.file); setDruckMeldung(r === "fehler" ? "Drucken ging nicht. „Drucker einrichten“ steht unter Einstellungen." : r === "nicht-druckbar" ? "Diesen Dateityp kann die Akte nicht direkt drucken." : ""); };
-  const openOutside = () => { const url = URL.createObjectURL(view.file); window.open(url, "_blank", "noopener,noreferrer"); window.setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  const openOutside = async () => { const url = URL.createObjectURL(await ohneReste(view.file)); window.open(url, "_blank", "noopener,noreferrer"); window.setTimeout(() => URL.revokeObjectURL(url), 60000); };
   return <div className="modal-backdrop file-viewer-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
     <div className="modal file-viewer" role="dialog" aria-modal="true" aria-labelledby={`file-viewer-${view.id}`}>
       <div className="modal-head"><div><span className="badge neutral">Dokumentvorschau</span><h2 id={`file-viewer-${view.id}`}>{view.title}</h2><p>{view.file.name} · {(view.file.size / 1024).toLocaleString("de-DE", { maximumFractionDigits: 0 })} KB</p>{mail && <p className="queue-herkunft" data-vorschau-herkunft>{herkunftSatz(mail)}{rueckwegMoeglich(mail) && postfachDa() && <> · <button type="button" className="text-link" onClick={() => { close(); mailOeffnen(mail); }} data-vorschau-mail-oeffnen>Mail öffnen ›</button></>}</p>}</div><button className="icon-button" onClick={close} aria-label="Vorschau schließen" autoFocus><X/></button></div>

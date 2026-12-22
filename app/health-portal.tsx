@@ -270,6 +270,7 @@ import { ablageTitel } from "../lib/organizer-uebernahme";
 import { stammSetzen } from "./stammdaten";
 import { ichPersonenMerken } from "./ich-person";
 import { akteProfilMerken, profilWennGeladen } from "./akte-profil";
+import { ohneReste, PDF_REIN_TEXT, PDF_REIN_WARNUNG } from "./pdf-rein";
 import { titelUmbenennen, type TitelAenderung, type UmbenennenErgebnis } from "./umbenennen";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar";
 import { AKTE_NEU_OEFFNEN, AKTE_NEU_VERSUCHEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler, speicherMeldungAus } from "../lib/speicher-fehler";
@@ -2131,6 +2132,7 @@ function HealthPortalContent() {
   };
   // Namen, die vor dem KI-Auftrag unkenntlich werden: Personen, Firmen, Objekte, Vertragsnummern und Empfänger der Akte.
   const maskeProfil = useMemo(() => profilAusAkte(familyRecords as unknown as Array<{ type?: string; data?: Record<string, unknown> }>), [familyRecords]);
+  useEffect(() => { const h = () => setNotice({ kind: "error", text: PDF_REIN_TEXT }); window.addEventListener(PDF_REIN_WARNUNG, h); return () => window.removeEventListener(PDF_REIN_WARNUNG, h); }, []);
   useEffect(() => { akteProfilMerken(profilWennGeladen(akteGeladen, maskeProfil)); }, [maskeProfil, akteGeladen]);
   const kiNamen = useMemo(() => familyRecords.flatMap((r) => { const d = (r as unknown as { data?: Record<string, unknown> }).data || {}; return ["displayName", "name", "contractNumber", "recipient", "recipientEmail"].map((k) => d[k]).filter((v): v is string => typeof v === "string" && v.trim().length >= 3); }), [familyRecords]);
   // ✦ an einer Stelle mit Zielfeld (Klaus 28.11.): das zuletzt benutzte Textfeld der Seite nimmt das Ergebnis wieder auf.
@@ -2950,7 +2952,7 @@ function HealthPortalContent() {
         onProfil={() => go("einstellungen", undefined, { ziel: "[data-maske-profile]" })}
         eingang={centralIntakeQueue} postFach={async () => (await proEingangLesen()).items.length}
         mailEntwurf={async (e) => {
-          if (postfachDa()) { setPostfachEntwurf({ an: e.an, betreff: e.betreff, text: e.text, ...(e.anlage ? { anlage: { name: e.anlage.name, typ: e.anlage.type || "application/octet-stream", bytes: new Uint8Array(await e.anlage.arrayBuffer()) } } : {}) }); return "postfach"; }
+          if (postfachDa()) { setPostfachEntwurf({ an: e.an, betreff: e.betreff, text: e.text, ...(e.anlage ? { anlage: { name: e.anlage.name, typ: e.anlage.type || "application/octet-stream", bytes: new Uint8Array(await (await ohneReste(e.anlage)).arrayBuffer()) } } : {}) }); return "postfach"; }
           await inMailAppOeffnen({ an: e.an, betreff: e.betreff, text: e.text, anlagen: e.anlage ? [e.anlage] : [] });
           return "mailapp";
         }}

@@ -9,6 +9,7 @@ import { proBegleitAbgleichen } from "./pro-begleit";
 import { istProBegleitdatei, type BegleitZahlen } from "../lib/pro-begleitdatei";
 import { proTresor } from "./pro-tresor";
 import { nativePlattform } from "./nativer-ordner";
+import { ohneReste } from "./pdf-rein";
 
 export const mailWahl = (): MailWahl => { try { return wahlLesen(workspaceStorage.getItem(MAIL_WAHL_SCHLUESSEL)); } catch { return wahlLesen(null); } };
 export function mailWahlSetzen(w: MailWahl) { try { workspaceStorage.setItem(MAIL_WAHL_SCHLUESSEL, JSON.stringify(w)); } catch { /* nur diese Sitzung */ } window.dispatchEvent(new Event("familienakte:mail-wahl")); }
@@ -26,6 +27,7 @@ export type MailAppErgebnis = "geoeffnet" | "geteilt" | "kopiert" | "abgebrochen
 /** Android: Auswahl nur mit Mail-Apps, Anlagen über die geschützte Dateifreigabe. Browser: Teilen mit Dateien, ohne Anlagen mailto:.
  *  Windows (e4): kein sicheres „Mail-App mit Anlage öffnen“ – Text wird kopiert, Anlagen gespeichert, die Mail-App öffnet ohne Anlagen. */
 export async function inMailAppOeffnen(m: { an: string; betreff: string; text: string; anlagen: File[] }): Promise<MailAppErgebnis> {
+  m = { ...m, anlagen: await Promise.all(m.anlagen.map((f) => ohneReste(f))) };
   const p = sharePlugin();
   if (p?.mailOeffnen) {
     const anlagen: Array<{ id: string; name: string; mime: string }> = [];

@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), ZIEL = "public/apps/wfpdf-pro", ziel = path.join(root, ZIEL), PIN = path.join(ziel, "HERKUNFT.json");
-export const DATEIEN = ["pro-markieren.js", "pro-markieren.css", "pro-ziehen.js", "pro-zusammen.js", "pro-zusammen.css", "native-dokument.js", "native-dokument.css",
+export const DATEIEN = ["pro-pdf-rein.js", "pro-markieren.js", "pro-markieren.css", "pro-ziehen.js", "pro-zusammen.js", "pro-zusammen.css", "native-dokument.js", "native-dokument.css",
   "schriften/NotoSansArabic-Regular.ttf", "schriften/OFL-NotoSansArabic.txt"];
 export const AUSSCHNITTE = {
   "schreiben.js": { aus: "native-ocr.js", von: "  /* Datei ersetzen und den Seitentext in derselben Folge neu setzen", bis: "  /* ---------- Fassung vor der Textschicht" },

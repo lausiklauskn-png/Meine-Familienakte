@@ -3,6 +3,7 @@
  *  des Systems fragt vor dem Drucken – die Akte druckt nie von selbst. Windows/Browser: die Datei in einem unsichtbaren Rahmen
  *  an den Druckdialog des Systems geben. „Drucker einrichten“ öffnet die Druckeinstellungen des Systems (Android) bzw.
  *  „Drucker & Scanner“ (Windows, nur ms-settings:printers). */
+import { ohneReste } from "./pdf-rein";
 type DruckPlugin = {
   dateiStueck(a: { id: string; data: string }): Promise<void>;
   datei(a: { id: string; name: string; mime: string }): Promise<unknown>;
@@ -22,8 +23,9 @@ export const druckbar = (file: File) => file.type === "application/pdf" || /\.pd
 export type DruckErgebnis = "geoeffnet" | "nicht-druckbar" | "fehler";
 
 /** Gibt die Datei an den Druckdialog des Systems. */
-export async function dateiDrucken(file: File): Promise<DruckErgebnis> {
-  if (!druckbar(file)) return "nicht-druckbar";
+export async function dateiDrucken(roh: File): Promise<DruckErgebnis> {
+  if (!druckbar(roh)) return "nicht-druckbar";
+  const file = await ohneReste(roh); // „Als PDF speichern“ im Druckdialog gibt die Datei weiter
   const p = plugin();
   try {
     if (p?.dateiStueck && p.datei) {
