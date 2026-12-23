@@ -1,0 +1,62 @@
+{
+  "version": "2.28.139",
+  "source": "130cd3d",
+  "recordedUtc": "2026-12-23T12:00:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5; Veröffentlichung von HS5 am 23.12.; Nachweis von der Bausitzung eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#474 Text ändern im eingebauten Workflow PDF, Unterlagen nachträglich ganz lesen, Maske für Listen, Tabellen, Dateinamen und Suchtreffer, keine unverdeckten KI-Wege, Netz-Antwort nur bei offener Akte, Zwischenkopien räumen, Rechtstexte in den Einstellungen, Kern Workflow PDF 1.2.16, Bausteine aus Workflow PDF Pro 1.0.33.",
+  "releases": [
+    {
+      "tag": "android-v2.28.139",
+      "run": 51320316701,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main 130cd3d; SHA256SUMS 206 Bytes."
+    },
+    {
+      "tag": "windows-v2.28.139",
+      "run": 51320319769,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main 130cd3d; latest.json 568 Bytes."
+    },
+    {
+      "tag": "pwa",
+      "run": 51320270210,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages auf main 130cd3d (Push-Lauf); ein weiterer Lauf 51326239478 lief beim Eintragen noch."
+    },
+    {
+      "tag": "v2.28.139",
+      "run": 51326258151,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer mit gleicher Größe und gleichem GitHub-Digest, dazu SHA256SUMS-marktplatz (211 Bytes, sha256 a85f6ce34f418a3967b6b91059fd1455819b5f003b94b15ac6cc39c5adfe8591)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.139.apk",
+      "bytes": 127761845,
+      "sha256": "bfa9d3825f7e1c67a01fbe628c5920ae27f1e23cce578ed946e8ccae4f9dd8fa",
+      "quelle": "von HS5 anonym geprüft (23.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.139.html",
+      "bytes": 7098899,
+      "sha256": "c6d6aeed56e625604991d7eb8e2e4267ef1cb63db1b4649a41bd7d845886682b",
+      "quelle": "GitHub-Digest des Release-Assets (nicht selbst geladen)"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.139-x64-setup.exe",
+      "bytes": 118154594,
+      "sha256": "d34aef6e4265705d3dc9f0a8423681e67d70071b1107fcafc6f1164567e77b88",
+      "quelle": "von HS5 anonym geprüft (23.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 51320316701 (Android), 51320319769 (Windows), 51320270210 (PWA) und 51326258151 (Marktplatz) grün auf 130cd3d (je Versuch 1). Der PR-Lauf auf 049ea57 (gleicher Inhalt) war ganz grün; „windows“ und „oberflaeche-2“ dort im zweiten Versuch.",
+  "geraet": "am Gerät noch nicht geprüft",
+  "grenzen": "Offen für 2.28.140: abgehakte Termine aus dem Kalender bekommen dort noch kein „✓ “, Änderungen an selbst eingetragenen Terminen kommen nicht zurück; KI-Vorschläge in „Stapel prüfen“ gehen beim Verlassen des Eingangs verloren; die Trefferliste der Mails (Absender, Betreff) wird ohne den Text der Mail verdeckt; kyrillische Schrift wird nicht erkannt."
+}
