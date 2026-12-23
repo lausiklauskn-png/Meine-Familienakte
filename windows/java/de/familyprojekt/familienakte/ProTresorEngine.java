@@ -31,6 +31,9 @@ public final class ProTresorEngine implements Closeable {
     public ProTresorEngine(Path einstellungen, Dialoge dialoge) throws IOException {
         FamilyFolders.datenOrdner(einstellungen.toAbsolutePath().getParent());
         this.einstellungen = einstellungen.toAbsolutePath().normalize(); this.dialoge = dialoge;
+        // Nach einem Absturz beim Speichern blieb die lesbare Zwischenkopie im Temp-Ordner liegen (2.28.139)
+        Thread raeumen = new Thread(() -> { try { Zwischenkopien.raeumen(new java.io.File(System.getProperty("java.io.tmpdir")), Zwischenkopien.WINDOWS_AUSGABE, false, System.currentTimeMillis()); } catch (RuntimeException egal) { /* nie den Start aufhalten */ } }, "zwischenkopien");
+        raeumen.setDaemon(true); raeumen.start();
         if (Files.exists(einstellungen)) {
             try {
                 if (Files.size(einstellungen) > 256 * 1024) throw new IOException();

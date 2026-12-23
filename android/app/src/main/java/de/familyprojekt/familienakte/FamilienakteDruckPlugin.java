@@ -102,6 +102,8 @@ public class FamilienakteDruckPlugin extends Plugin {
                 rueck.onWriteFinished(new PageRange[] { PageRange.ALL_PAGES });
             } catch (Exception fehler) { rueck.onWriteFailed(null); }
         }
+        /** Druckfenster zu (gedruckt oder abgebrochen): der Druckdienst hat seine eigene Fassung, unsere lesbare Kopie geht sofort. */
+        @Override public void onFinish() { quelle.delete(); }
         private void bildAlsSeite(OutputStream out) throws Exception {
             Bitmap bmp = BitmapFactory.decodeFile(quelle.getAbsolutePath());
             if (bmp == null) throw new java.io.IOException("bild");

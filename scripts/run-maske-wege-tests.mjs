@@ -600,6 +600,25 @@ await fall("Trennstellen prüfen", async () => {
     for (const [s, wort] of [["Pflegedienst Beispielhilfe        Mara Testfeld", "Pflegedienst Beispielhilfe"], ["Unterhalt Mara        450,00", "Unterhalt"], ["Taufe Johann Karl Testfeld, 14.03.1902", "Taufe"], ["Stadtwerke Musterstadt        Mara Testfeld", "Stadtwerke Musterstadt"]]) assert.ok(zu(s).includes(wort), `${s} → ${zu(s)}`);
     for (const z of [" ".repeat(50000), "\t ".repeat(20000), "Mara Testfeld  ".repeat(3000), "Ab Cd / ".repeat(8000)]) { const t0 = Date.now(); maske.namenNebeneinander(`Bernd${z}Okka\n`.repeat(2)); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`); }
   });
+  await fall("Tabelle mit „ · “, „ – “, „ / “ oder „ | “ zwischen den Spalten: Name, Vorname und Geburtstag verdeckt; eine Warenliste bleibt", () => {
+    if (GEGEN) globalThis.__tabPunktAlt = true; try {
+      for (const tr of [" · ", " • ", " – ", " — ", " - ", " / ", " | "]) { const t = [["Name", "Vorname", "Geburtsdatum", "Telefon"], ["Winterscheid", "Ute", "19.01.1977", "04321 987654"], ["Kiefer", "Halina", "01.02.1980", "0171 9876543"]].map((z) => z.join(tr)).join("\n"), v = zu(t); assert.ok(!/Winterscheid|Ute|Kiefer|Halina|1977|1980|987/.test(v.replace(/⟦[^⟧]*⟧/g, "")), v); }
+      if (!GEGEN) for (const t of ["Teil · Preis · Ort\nSchraube · 2,00 · Kiel", "Name · Preis\nHammer · 12,00", "Preisliste / Menge / Ort\nBlech / 4 / Kiel"]) assert.equal(zu(t), t);
+    } finally { delete globalThis.__tabPunktAlt; }
+  });
+  await fall("Nachname hinter einem verdeckten Vornamen: mit „von der …“ und in anderer Schreibweise verdeckt; Schule und Telekom bleiben", () => {
+    if (GEGEN) globalThis.__nachnameAlt = true; try {
+      for (const [t, re] of [["Schreiben Jean-Luc von der Heide", /Heide/], ["Frau Olha YILDIZ kam. Schreiben Olha Yıldız", /Y[ıi]ld[ıi]z/i]]) { const r = tor5.verdecken(t, {}); assert.equal(r.leck, null); assert.ok(!re.test(r.text), r.text); assert.equal(tor5.zurueck(r.text, r.map).text, t, "Rückweg"); }
+      if (!GEGEN) for (const t of ["Anna von der Schule abholen", "Anna Rechnung bezahlen", "Peter Kasse 3 Euro", "Anna Montag abholen"]) assert.equal(zu(t), t);
+    } finally { delete globalThis.__nachnameAlt; }
+  });
+  await fall("Ort schon verdeckt (aus einer anderen Unterlage in der gemeinsamen Zuordnung): die Straße darüber und davor bleibt verdeckt", () => {
+    // Der Fehler entstand aus Teil 3 der Maske: für die Gegenprobe bleibt Teil 3 an
+    const teil3 = globalThis.__maske13Aus; if (GEGEN) { globalThis.__ortVerdecktAlt = true; delete globalThis.__maske13Aus; } try {
+      for (const t of ["Herrn Jorin Mooskamp\nHafenkante 3a\n00102 Beispielstadt-Nord", "An\nHafenkante 3a\n00102 Beispielstadt-Nord\n\nRechnung 12", ...(GEGEN ? [] : ["Lieferung: Hafenkante 3a, 00102 Beispielstadt-Nord"])]) {
+        const r = tor5.verdecken(t, { "⟦NAME-1⟧": "Beispielstadt-Nord" }); assert.ok(!/Hafenkante|Beispielstadt/.test(r.text), r.text); assert.equal(tor5.zurueck(r.text, r.map).text, t, "Rückweg"); }
+    } finally { delete globalThis.__ortVerdecktAlt; if (teil3) globalThis.__maske13Aus = teil3; }
+  });
   await fall("Rufnummern ohne Stichwort: jede Schreibweise in jeder Umgebung ganz verdeckt, auch zwei hintereinander und am Satzende (16 875 Kombinationen)", () => {
     const VOR = ["", "Hallo ", "Anna, ", "- ", "– ", "am 03.01.2027 ", "am 03.01.2027, ", "am 3. 1. 27 ", "am 2027-01-03 ", "Kd-Nr. 4711, ", "Nr. 4711,", "Nr. 4711/", "03.01.2027,", "Anna: ", "Anna; ", "Seite 5 ", "um 14:30 ", "Handy-", "Büro/", "melden,", "(", "Haus 12 - ", "• ", "Tag\n", "Mobil privat\t", "am 03.01.2027 - ", "oder "],
       NR = ["0171 9876543", "01719876543", "0171/9876543", "0171-9876543", "0171 987 65 43", "0171 98 76 54 3", "04321 987654", "04321987654", "04321 98 76 54", "04321 / 98 76 54", "04321/987654", "04321-987654", "(04321) 987654", "(0 43 21) 98 76 54", "+49 171 9876543", "+491719876543", "+49 (0) 171 9876543", "+49 (0)171 9876543", "0049 171 9876543", "00491719876543", "0049 (0) 171 9876543", "+49-171-9876543", "0171.9876543", "030 98765432", "+43 660 9876543"],

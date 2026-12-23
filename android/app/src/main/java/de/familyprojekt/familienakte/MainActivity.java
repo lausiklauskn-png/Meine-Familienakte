@@ -38,9 +38,20 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         if (!eigene && (name.startsWith("de.familyprojekt.privatebrain.") || name.startsWith("de.familyprojekt.hintergrund.")) && !PB_ERLAUBT.contains(name)) return;
         super.registerPlugin(plugin);
     }
+    /** Je Start der App einmal, neben dem Hauptfaden: alte lesbare Kopien (Teilen, Drucken, Mail-Anlagen, Kamerabilder) entfernen. */
+    private static final java.util.concurrent.atomic.AtomicBoolean geraeumt = new java.util.concurrent.atomic.AtomicBoolean();
+    private void zwischenkopienRaeumen() {
+        if (!geraeumt.compareAndSet(false, true)) return;
+        java.io.File cache = getCacheDir(), bilder = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
+        new Thread(() -> {
+            try { long jetzt = System.currentTimeMillis(); Zwischenkopien.zwischenspeicher(cache, jetzt); Zwischenkopien.raeumen(bilder, Zwischenkopien.KAMERA, false, jetzt); }
+            catch (RuntimeException egal) { /* Aufräumen hält den Start nie auf */ }
+        }, "zwischenkopien").start();
+    }
     @Override public void onCreate(Bundle state) {
         AppNetwork.initialize(this);
         FamilyOutputCache.start(this);
+        zwischenkopienRaeumen();
         eigene = true;
         registerPlugin(de.familyprojekt.workflowpdf.pro.ProFilesPlugin.class);
         registerPlugin(FamilienakteNetworkPlugin.class);

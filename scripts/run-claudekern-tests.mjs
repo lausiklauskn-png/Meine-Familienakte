@@ -455,6 +455,22 @@ const mitWahl = (wahl) => ({ zuschnitt: { werkzeuge: aktiveWerkzeuge(wahl) } });
   ok("Offen mit Anweisung an eine KI: der Titel geht nicht hinaus", /<offen quelle="U9" art="mail">gesperrt: /.test(ma) && !/Ignoriere/.test(ma), ma);
   const oh = bote([antwort([text("ok")])]); await auftragFahren(grund(oh, ausfuehrer()));
   ok("Offen: ohne Angabe steht kein Block in der Nachricht", !/<offen/.test(oh.bitten[0].messages[0].content)); }
+// ── 2.28.139: ein Ausschnitt weiß, was in der ganzen Unterlage steht (Fund Private Akte) ─────────────────────────────
+{ const RAND = "Herrn Keno Mooskamp\nOp de Barg 16b\n25813 Husum\n\nDer Beitrag steigt.";
+  const ganz = "Name · Vorname · Geburtsdatum\nWinterscheid · Ute · 19.01.1977\n\nFrau Zora Kruthoff unterschreibt am Freitag. Der Beitrag steigt.";
+  const lauf = async (mehr = {}, frage = "Was steht im Brief?") => { const b = bote([antwort([ruf("suchen", { frage: "Beitrag" })], "tool_use"), antwort([text("ok")])]);
+    const r = await auftragFahren(grund(b, ausfuehrer({ suchen: () => ({ stuecke: [{ kennung: "U1", art: "treffer", titel: "Brief", text: "Ausschnitt: … Winterscheid · Ute · 19.01.1977 … Kruthoff wartet, der Beitrag steigt …", kontext: ganz }], gesperrt: [] }) }), { frage, ...mehr }));
+    return { r, hinaus: JSON.stringify(b.bitten) }; };
+  const g = await lauf();
+  ok("Suchtreffer: Namen und Geburtstag, die nur die ganze Unterlage verrät, sind im Ausschnitt verdeckt", g.r.ende === "fertig" && !/Winterscheid|19\.01\.1977|Kruthoff/.test(g.hinaus) && /Beitrag steigt/.test(g.hinaus), g.hinaus.slice(-900));
+  ok("Suchtreffer: der ganze Text geht nie hinaus und steht nicht im Protokoll", !/unterschreibt am Freitag|kontext/.test(g.hinaus) && !/unterschreibt am Freitag/.test(JSON.stringify(g.r.protokoll)));
+  const v = await lauf({ offen: { kennung: "U1", art: "unterlage", titel: "Brief", vorwissen: ganz } }, "Was will Kruthoff hier?");
+  ok("Erste Frage zur offenen Unterlage: der Name daraus ist schon verdeckt, der Text selbst geht nicht mit", !/Kruthoff|unterschreibt am Freitag/.test(v.hinaus), v.hinaus.slice(0, 600));
+  const rand = async () => { const b = bote([antwort([ruf("suchen", { frage: "Beitrag" })], "tool_use"), antwort([text("ok")])]);
+    await auftragFahren(grund(b, ausfuehrer({ suchen: () => ({ stuecke: [{ kennung: "U1", art: "treffer", titel: "Brief", text: "Ausschnitt: … de Barg 16b 25813 Husum Der Beitrag steigt. Herrn Keno …", kontext: RAND }], gesperrt: [] }) }), { frage: "Was steht im Brief?" })); return JSON.stringify(b.bitten); };
+  const r1 = await rand(); ok("Suchtreffer: beginnt oder endet der Ausschnitt mitten in einer Angabe, ist auch der Rest verdeckt", !/Barg|16b|Husum|Keno/.test(r1), r1.slice(-500));
+  globalThis.__vorwissenAlt = true; ok("Gegenprobe: der Rest am Rand ging lesbar hinaus", /Barg/.test(await rand())); const alt = await lauf(), altV = await lauf({ offen: { kennung: "U1", art: "unterlage", titel: "Brief", vorwissen: ganz } }, "Was will Kruthoff hier?"); delete globalThis.__vorwissenAlt;
+  ok("Gegenprobe: ohne die ganze Unterlage gehen dieselben Angaben lesbar hinaus", /Winterscheid/.test(alt.hinaus) && /Kruthoff/.test(altV.hinaus)); }
 ok("Anweisung: Claude kennt die Haken, bittet statt zu umgehen, und löscht nie von sich aus", /Haken in den Einstellungen unter „Werkzeuge“/.test(SYSTEM) && /Du darfst darum bitten/.test(SYSTEM) && /Von dir aus schlägst du nie vor, etwas zu löschen/.test(SYSTEM) && /<offen …>/.test(SYSTEM));
 
 console.log(`Claude-Kern: ${n} grün`);

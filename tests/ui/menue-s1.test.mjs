@@ -45,14 +45,14 @@ try {
     return soll(start.zu && start.breite <= 60 && start.gruppen === 8 && start.texte === 0 && !auf.zu && auf.breite >= 200 && auf.texte === 8 && !nachNeuladen.zu && wieder.zu && wieder.breite <= 60, { start, auf, nachNeuladen, wieder });
   });
 
-  await step("Einstellungen › Über die App: Fassung, Neu in der App, Impressum & Datenschutz, Netz (Mycel)", async () => {
+  await step("Einstellungen › Über die App: Fassung, Neu in der App, Rechtstexte, Netz (Mycel)", async () => {
     await footer(page, "Einstellungen");
     const fassung = (await page.locator("[data-ueber-fassung]").innerText()).trim();
     const links = await page.locator("[data-ueber-datenschutz]").getAttribute("href");
     await page.locator("[data-ueber-neu]").click(); await page.waitForTimeout(600);
     const offen = await page.locator('[data-hilfe-thema="neu-in-der-app"]').evaluate((d) => d.open).catch(() => false);
     const erste = await page.locator("[data-neu-in-der-app] li").first().getAttribute("data-fassung");
-    return soll(fassung === FASSUNG && links === "./datenschutz.html" && offen && erste === FASSUNG, { fassung, links, offen, erste });
+    return soll(fassung === FASSUNG && links === "./datenschutz.html#datenschutz" && offen && erste === FASSUNG, { fassung, links, offen, erste });
   });
 
   await step("Erster Start mit diesem Stand: kein Fähnchen „Neu“, Fassung gemerkt", async () => {

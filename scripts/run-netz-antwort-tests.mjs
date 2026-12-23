@@ -81,6 +81,25 @@ hits = await rdv.cfg.match.queryLocal("Rechnung Stromanbieter", 3);
 assert.ok(hits.length >= 1, "auch bei Liste aus Modul 03: Float32Array für Modul 04");
 liste = false;
 ok("Vektoren werden Float32Array (Modul 04 validateCorpus), auch wenn Modul 03 eine Liste liefert");
+// Gesperrte Akte antwortet nicht (HS5 23.12.2026): der Tresor geht zu, während das Antworten läuft
+let tresor = "offen", kaputt = false;
+globalThis.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { FamilienakteTresor: { zustand: async () => { if (kaputt) throw new Error("weg"); return { status: tresor }; } } } };
+r = await appNetz.antwortenAn(docs, { ausschnitt: true, gesundheit: false }); assert.equal(r.ok, true, r.reason);
+const frage = () => rdv.cfg.match.queryLocal("Rechnung Stromanbieter Abschlag Strom Kundennummer", 5);
+assert.ok((await frage()).some((h) => /Kundennummer 4711/.test(h.label)), "offen: antwortet mit Ausschnitt");
+for (const zu of ["gesperrt", "nicht_erreichbar"]) { tresor = zu; assert.deepEqual(await frage(), [], zu); }
+kaputt = true; assert.deepEqual(await frage(), [], "Zustand nicht lesbar"); kaputt = false;
+ok("Akte gesperrt, Speicher weg oder Zustand nicht lesbar: keine Antwort, auch kein Titel");
+tresor = "offen"; const davor = echt.queryLocal; echt.queryLocal = async (...x) => { const h = await davor.apply(echt, x); tresor = "gesperrt"; return h; };
+assert.deepEqual(await frage(), []); echt.queryLocal = davor;
+ok("Während des Suchens gesperrt: die gefundene Zeile geht nicht mehr hinaus");
+tresor = "gesperrt"; r = await appNetz.antwortenAn(docs, { ausschnitt: true, gesundheit: false }); assert.equal(r.ok, false); assert.match(r.reason, /gesperrt/);
+ok("Gesperrte Akte: Einschalten verweigert");
+tresor = "getrennt"; r = await appNetz.antwortenAn(docs, { ausschnitt: true, gesundheit: false }); assert.equal(r.ok, true); assert.ok((await frage()).length >= 1);
+ok("Ohne Pro-Tresor (kein Schloss): antwortet wie bisher");
+tresor = "gesperrt"; globalThis.__netzSperreAlt = true; const altHits = await frage(); delete globalThis.__netzSperreAlt; assert.ok(altHits.length >= 1);
+ok("Gegenprobe alter Stand: bei gesperrtem Tresor ging die Antwort hinaus");
+delete globalThis.Capacitor;
 appNetz.antwortenAus();
 assert.equal(rdv._meta.answering, false); assert.equal(rdv.cfg.match, null);
 ok("Aus: Antworten aus, Filter und Korpus weg");
