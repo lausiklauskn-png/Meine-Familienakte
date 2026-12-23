@@ -83,6 +83,10 @@
     //     Auch der Notstand der Markierungen (native-dokument.js ab 1.0.32) bekommt einen eigenen Namen: am selben Ursprung teilten sich sonst Workflow PDF Pro und
     //     die Akte eine Datenbank. Arbeitsraum und Bibliothek getrennt; der Name der Akte steht auch in app/wfpdf-entwurf.ts.
     var DB_UM = {}; DB_UM[DB_ALT] = DB_NEU; DB_UM.WPPStricheNotstand1 = STRICHE;
+    //     Ebenso die Lesestände von „Stapel prüfen“ im Klon (stapel.js). In der Android- und Windows-App teilt niemand den Ursprung: dort bleibt der bisherige
+    //     Name, damit angefangene Stapel nicht verschwinden.
+    var huelle = false; try { var C = W.parent.Capacitor; huelle = !!(W.parent.__TAURI__ || W.parent.__TAURI_INTERNALS__ || C && C.isNativePlatform && C.isNativePlatform()); } catch { /* fremder Rahmen */ }
+    if (!huelle && !W.__stapelNameAlt) DB_UM.WorkflohPDFStapel1 = "FamilienakteWFPDFStapel1";
     var dbUm = function (n) { return Object.prototype.hasOwnProperty.call(DB_UM, n) ? DB_UM[n] : n; };
     var open = IF.open; IF.open = function (n, v) { return arguments.length > 1 ? open.call(this, dbUm(n), v) : open.call(this, dbUm(n)); };
     var del = IF.deleteDatabase; IF.deleteDatabase = function (n) { return del.call(this, dbUm(n)); };
