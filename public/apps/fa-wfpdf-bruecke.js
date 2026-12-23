@@ -46,6 +46,30 @@
     Object.defineProperty(raumWfp, "DB", { configurable: false, enumerable: true, get: function () { return memoryDb; }, set: function () {} });
     W.WFP = raumWfp;
   }
+  // 0a. „Mit KI übersetzen“ (2.28.138, Datenschutz): der Kern schickt Text nur verdeckt an eine KI, wenn ihm die Hülle eine Maske gibt (WFP.kiMaske, Kern ab
+  //     1.2.14). Hier steht sie, bevor ein Skript des Kerns läuft, und lässt sich nicht ersetzen. Gerechnet wird mit der Maske der Akte (lib/uebersetzen-maske.ts);
+  //     ist sie nicht erreichbar, geht nichts hinaus. `kiMaskePflicht` (Kern ab 1.2.15): ohne Maske sperrt der Kern selbst.
+  if (!W.__kiMaskeAlt) (function () { // __kiMaskeAlt: Gegenprobe
+    var SPERRE = "Die Maske der Akte ist nicht erreichbar.";
+    // Seitentext aus den Wortstücken [Text, x, y, Breite, Höhe] der Bibliothek: Zeile für Zeile, große Lücken bleiben Spalten
+    var seite = function (stuecke) {
+      var zeilen = []; (Array.isArray(stuecke) ? stuecke : []).filter(function (s) { return Array.isArray(s) && typeof s[0] === "string"; }).sort(function (a, b) { return a[2] - b[2] || a[1] - b[1]; }).forEach(function (s) {
+        var z = zeilen[zeilen.length - 1]; if (z && Math.abs(z.y - s[2]) < Math.max(0.6, (+s[4] || 1) * 0.45)) z.s.push(s); else zeilen.push({ y: s[2], s: [s] }); });
+      return zeilen.map(function (z) { var ende = null; return z.s.sort(function (a, b) { return a[1] - b[1]; }).map(function (s) { var luecke = ende === null ? "" : s[1] - ende > 3 ? "\t" : " "; ende = s[1] + (+s[3] || 0); return luecke + s[0]; }).join(""); }).join("\n");
+    };
+    var maske = { verdecken: async function (texte, info) {
+      try {
+        var akte = eingebettet && W.parent.FamilienakteUebersetzen; if (!akte) throw new Error();
+        var ganz = ""; if (info && info.dok) { var d = await W.WFP.DB.get("texte", info.dok); if (d && Array.isArray(d.seiten)) ganz = d.seiten.map(seite).join("\n"); }
+        var r = await akte.verdecken(texte, info || {}, ganz);
+        if (!r || r.sperre || !Array.isArray(r.texte) || r.texte.length !== texte.length) return { texte: [], sperre: (r && r.sperre) || SPERRE, zurueck: function () { return Promise.reject(new Error(SPERRE)); } };
+        return { texte: Array.from(r.texte, String), sperre: "", zurueck: async function (a) { return Array.from(await r.zurueck(a), String); } };
+      } catch { return { texte: [], sperre: SPERRE, zurueck: function () { return Promise.reject(new Error(SPERRE)); } }; }
+    } };
+    var wfp = W.WFP = W.WFP || {};
+    Object.defineProperty(wfp, "kiMaske", { configurable: false, enumerable: true, get: function () { return maske; }, set: function () {} });
+    Object.defineProperty(wfp, "kiMaskePflicht", { value: true });
+  })();
   // 0. Diktat (Klaus 2026-11-24, Galaxy Z Fold 7): die WebView der App hat keine eigene Spracherkennung. Die Akte setzt dafür
   //    das Sprachfenster des Systems ein (native/familienakte-android.js bzw. -windows.js, Marke FamilienakteDiktat); im Rahmen
   //    nimmt der Klon dasselbe, damit sein Mikrofon (sprechen.js, byte-1:1) über die Akte hört. Im Browser bleibt alles wie es ist.
@@ -83,6 +107,10 @@
     //     Auch der Notstand der Markierungen (native-dokument.js ab 1.0.32) bekommt einen eigenen Namen: am selben Ursprung teilten sich sonst Workflow PDF Pro und
     //     die Akte eine Datenbank. Arbeitsraum und Bibliothek getrennt; der Name der Akte steht auch in app/wfpdf-entwurf.ts.
     var DB_UM = {}; DB_UM[DB_ALT] = DB_NEU; DB_UM.WPPStricheNotstand1 = STRICHE;
+    //     Ebenso die Lesestände von „Stapel prüfen“ im Klon (stapel.js). In der Android- und Windows-App teilt niemand den Ursprung: dort bleibt der bisherige
+    //     Name, damit angefangene Stapel nicht verschwinden.
+    var huelle = false; try { var C = W.parent.Capacitor; huelle = !!(W.parent.__TAURI__ || W.parent.__TAURI_INTERNALS__ || C && C.isNativePlatform && C.isNativePlatform()); } catch { /* fremder Rahmen */ }
+    if (!huelle && !W.__stapelNameAlt) DB_UM.WorkflohPDFStapel1 = "FamilienakteWFPDFStapel1";
     var dbUm = function (n) { return Object.prototype.hasOwnProperty.call(DB_UM, n) ? DB_UM[n] : n; };
     var open = IF.open; IF.open = function (n, v) { return arguments.length > 1 ? open.call(this, dbUm(n), v) : open.call(this, dbUm(n)); };
     var del = IF.deleteDatabase; IF.deleteDatabase = function (n) { return del.call(this, dbUm(n)); };
@@ -124,7 +152,8 @@
   //     native-pdf-rein.js (1.0.32): was vor dem Aufräumen in der Bibliothek abgelegt wurde, geht schon sauber hinaus; geschrieben wird dabei nie. Nicht im
   //     Arbeitsraum: dort liegt die Unterlage der Akte, die ohne Änderung byte-gleich bleibt.
   var BAUSTEINE = (W.__pdfReinAlt ? [] : arbeitsraum || W.__altbestandAlt ? ["pro-pdf-rein.js"] : ["pro-pdf-rein.js", "native-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
-  //     PDFs ohne Reste (Datenschutz): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
+  //     PDFs ohne Reste (Datenschutz; seit Kern 1.2.9 trägt der Klon dieselbe Datei selbst, assets/pro-pdf-rein.js: doppelt geladen gilt die neuere Fassung,
+  //     umhüllt wird nur einmal): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
   var letzterRest = ""; // Grund, warum in der zuletzt geschriebenen PDF noch Gelöschtes stecken kann – reist mit in die Akte (4a)
   function ohneReste() {
     var R = W.WFPPdfRein; if (!R || W.__pdfReinAlt) return; // __pdfReinAlt: Gegenprobe

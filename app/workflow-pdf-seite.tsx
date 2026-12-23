@@ -6,8 +6,14 @@
 // Bestandsunterlagen werden quellgebunden geöffnet und kehren nach bestätigtem Speichern zur Akte zurück; bis dahin sichert die Brücke
 // Eingetragenes als Entwurf auf diesem Gerät (2.28.135, app/wfpdf-entwurf.ts), die Akte fragt vor dem Verlassen.
 import type { PdfQuelle } from "../lib/pdf-bearbeitung";
+import type { UebersetzenInfo } from "../lib/uebersetzen-maske";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { InfoPopover } from "./ui-controls";
+
+// 2.28.138 (Datenschutz): Maske für „Mit KI übersetzen“ im Rahmen – erst beim Gebrauch geladen; lädt sie nicht, sperrt die Brücke.
+(window as unknown as { FamilienakteUebersetzen?: unknown }).FamilienakteUebersetzen = {
+  verdecken: async (texte: string[], info: UebersetzenInfo, dokText: string) => (await import("./uebersetzen-maske")).maske.verdecken(texte, info, dokText),
+};
 
 export const KLON_ADRESSE = "apps/workflow-pdf/index.html";
 /** Griff der Akte auf den Arbeitsraum (2.28.135): Rückfrage beim Verlassen, Entwurf. */
