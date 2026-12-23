@@ -852,7 +852,7 @@ function leckProfilKern(text: string, profil: MaskeProfil): string | null {
 const M15_AUS = () => !!(globalThis as { __maske15Aus?: boolean }).__maske15Aus;
 /** Direkt hinter einer Zahl beginnt eine Rufnummer nur nach einem Datum, einer Uhrzeit, „4711, “ oder einer alleinstehenden kurzen Zahl oder Jahreszahl („Nr. 5 0049 …“) – sonst ist es eine
  *  Gruppe aus IBAN oder Kontonummer („DE89 3704 0044 …“, „12 34 0049 …“). Mit „+“ immer. (2.28.139, Fund Private Akte) */
-const RUF_DAVOR = /(?:(?<!\d)\d{1,2}\.[ ]?\d{1,2}\.(?:[ ]?(?:\d{4}|\d{2}))?,?[ \t]{1,3}|(?<!\d)\d{1,2}:\d{2},?[ \t]{1,3}|\p{N},[ \t]{1,3}|(?<!\p{N}[ .,/:-]{0,2})(?:(?:19|20)\d{2}|\d{1,2})[ \t]{1,3})$/u;
+const RUF_DAVOR = /(?:(?<!\d)(?:(?:19|20)\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}([-/])\d{1,2}\1(?:19|20)?\d{2}|(?:19|20)\d{2}-\d{2}),?[ \t]{1,3}|(?<!\d)\d{1,2}\.[ ]?\d{1,2}\.(?:[ ]?(?:\d{4}|\d{2}))?,?[ \t]{1,3}|(?<!\d)\d{1,2}:\d{2},?[ \t]{1,3}|\p{N},[ \t]{1,3}|(?<!\p{N}[ .,/:-]{0,2})(?:(?:19|20)\d{2}|\d{1,2})[ \t]{1,3})$/u;
 const RUF_ANFANG_RE = /(?<![\p{L}\p{N}_@/-])(?:\(?\+(?=\d)|\(?00(?=[ ]?[1-9])|\(?0(?=[ ]?\d))/gu;
 const RUF_EINHEIT = /^[ \t]?(?:Euro|Tage?n?|Wochen?|Monate?n?|Jahre?n?|Stunden?|Minuten?|Stück|Stk\.?|Uhr|km|kg|kWh|cm|qm|m[²³]?|x|mal|Personen)(?![\p{L}])/u;
 export function telefonSuchen(text: string): string[] {
@@ -860,6 +860,7 @@ export function telefonSuchen(text: string): string[] {
   for (const m of text.matchAll(RUF_ANFANG_RE)) {
     const vor = text.slice(Math.max(0, m.index! - 20), m.index!); if (/\p{N}[ .,/:-]$/u.test(vor) && ((globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt || !(m[0].includes("+") || RUF_DAVOR.test(vor)))) continue;
     if (/(?<!\d)\d{1,2}\.[ ]?$/.test(vor) && /^\d{1,2}\.[ ]?(?:\d{4}|\d{2})(?!\d)/.test(text.slice(m.index!, m.index! + 12)) && !(globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt) continue; // der Monat in „03. 01. 2027“
+    if (/^0\d([-/])(?:0?[1-9]|1[0-2])\1(?:19|20)\d{2}(?!\d)/.test(text.slice(m.index!, m.index! + 12)) && !(globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt) continue; // „03-01-2027“ ist ein Datum
     const ab = m.index!, vorn = m[0].replace("(", ""), enden: number[] = []; let ziffern = 0, luecke = 0, leer = false, ende = -1;
     for (let i = ab; i < text.length && i < ab + 40; i++) {
       const c = text[i];
