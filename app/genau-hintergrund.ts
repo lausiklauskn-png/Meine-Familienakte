@@ -117,7 +117,8 @@ export async function genauLauf(d: Dienste): Promise<number> {
       await d.nachher?.();
     }
     const a = lesen(); schreiben({ liste: [], angehalten: false, fertig: 0, ohne: 0 });
-    vorgangMelden({ id: GENAU_ID, name: "Genau lesen", fertig: true, text: `✓ ${a.fertig} ${a.fertig === 1 ? "Unterlage" : "Unterlagen"} genau gelesen – Suche aktualisiert${a.ohne ? ` · ${a.ohne} ohne lesbaren Text` : ""}` });
+    const schnell = !d.ocr && (await import("./lesekern")).genauAusgefallen(); // „Genau“ antwortet nicht: gelesen hat „Schnell“
+    vorgangMelden({ id: GENAU_ID, name: "Genau lesen", fertig: true, text: `✓ ${a.fertig} ${a.fertig === 1 ? "Unterlage" : "Unterlagen"} ${schnell ? "„Schnell“" : "genau"} gelesen – Suche aktualisiert${a.ohne ? ` · ${a.ohne} ohne lesbaren Text` : ""}` });
     if (n) window.dispatchEvent(new Event(BEDEUTUNG_NEU));
     return n;
   } finally { laeuft = false; await arbeitDienst.stop().catch(() => undefined); }

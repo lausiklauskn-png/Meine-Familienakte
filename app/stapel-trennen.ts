@@ -20,7 +20,7 @@ const dienste = stapelDienste({
   ocr: async (c) => (await (await import("./wfpdf-kern")).ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher } : {}) })),
   wach: async () => (await import("./arbeit-dienst")).arbeitDienst,
   // 2.28.120 (HS2): automatischer Lauf – eine schlecht gelesene Seite einmal mit „Genau“ nachlesen (schon „Genau“ gelesen: nicht nötig)
-  ocrGenau: async (c) => { const lk = await import("./lesekern"); if (lk.leserWahl() === "genau") return null; return lk.mitGenau(async () => (await (await import("./wfpdf-kern")).ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher } : {}) }))); },
+  ocrGenau: async (c) => { const lk = await import("./lesekern"); if (lk.leserWahl() === "genau" || lk.genauAusgefallen()) return null; return lk.mitGenau(async () => (await (await import("./wfpdf-kern")).ocrZeilen(c)).map((z) => ({ text: z.text, y: z.y, x: z.x, w: z.w, h: z.h, ...(z.unsicher ? { unsicher: z.unsicher } : {}) }))); },
   vorschlag: (text, name) => teilVorschlag(text, { name, briefkopf: briefkopfAusText }),
   lernpaare: stapelLernpaareLesen, // Paket 119 Punkt 7: übernommene KI-Berichtigungen beim nächsten Lesen von selbst
   textNutzen: stapelTextNutzen, // 2.28.120: vorhandene Textschicht nutzen, wenn sie taugt

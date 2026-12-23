@@ -23,6 +23,21 @@ export function leserWaehlen(w: Leser) { try { localStorage.setItem(SCHLUESSEL, 
 let genauZwang = 0;
 export async function mitGenau<T>(f: () => Promise<T>): Promise<T> { genauZwang++; try { return await f(); } finally { genauZwang--; } }
 
+/** 2.28.139 (Funde Windows/Datei-Organizer über HS5): „Genau“ kann hängen (Rechenfäden kommen nicht an die Dateien) – der Leser gibt dann erst nach
+ *  seiner eigenen Frist von 120 s auf, und das bei jeder Seite neu. Läuft die Zeit ab, stirbt sein Worker oder scheitert er zweimal hintereinander,
+ *  liest die Akte bis zum Neustart „Schnell“. Die Wahl „Genau“ bleibt gespeichert, die Einstellungen sagen es. **Regel:** keine eigene Frist um
+ *  `recognize` legen, die kürzer ist – sie gäbe vor dem Leser auf, „Schnell“ spränge nicht ein und die Seite bliebe ohne Text. */
+let ausfall = false, fehlerFolge = 0;
+const schutzAus = () => !!(globalThis as { __genauAusfallAlt?: boolean }).__genauAusfallAlt; // Gegenprobe: jede Seite versucht „Genau“ neu
+export const genauAusgefallen = () => ausfall && !schutzAus();
+function genauFehler(e: unknown) {
+  fehlerFolge++;
+  if (ausfall || !(fehlerFolge >= 2 || /Zeit abgelaufen|Worker/i.test(String((e as Error)?.message || e)))) return;
+  ausfall = true; lernZaehlen("texterkennung", "genau.ausfall"); window.dispatchEvent(new Event("familienakte:texterkennung"));
+}
+/** Merkt sich, wie „Genau“ ausging; das Ergebnis bleibt unverändert (bei einem Fehler liest der Lesekern die Seite „Schnell“). */
+export function genauBeobachten<T>(p: Promise<T>): Promise<T> { p.then(() => { fehlerFolge = 0; }, genauFehler); return p; }
+
 export const lesekernStand = { geputzt: 0, paddle: 0, ersatz: 0, ausgelassen: 0, ungeputzt: 0, ersatzGrund: "" as string, fassung: 0 };
 (globalThis as { __lesekern?: typeof lesekernStand }).__lesekern = lesekernStand; // für die Probe tests/ui/lesekern.test.mjs
 const skript = (src: string) => new Promise<void>((ok, nein) => {
@@ -64,7 +79,7 @@ function paddleMitHerz(p: unknown): unknown {
   if (!h) {
     const roh = p as PaddleLeser;
     h = Object.assign(Object.create(roh), {
-      ...(roh.lesen ? { lesen: (q: unknown, opt?: { frist?: number }) => rechnet(roh.lesen!(q, opt), (opt?.frist || 120000) + 5000) } : {}),
+      ...(roh.lesen ? { lesen: (q: unknown, opt?: { frist?: number }) => rechnet(genauBeobachten(roh.lesen!(q, opt)), (opt?.frist || 120000) + 5000) } : {}),
       ...(roh.vorbereiten ? { vorbereiten: (opt?: { frist?: number }) => rechnet(roh.vorbereiten!(opt), (opt?.frist || 120000) + 5000) } : {}),
     }) as PaddleLeser;
     paddleHuellen.set(p, h);
@@ -95,7 +110,7 @@ export function lesekernAnbinden(): Promise<boolean> {
       lesekernStand.fassung = K.FASSUNG;
       const ok = K.fensterAnbinden(window, {
         an: () => { if (ungeputzt) return false; try { return localStorage.getItem("familienakte-seite-putzen-v1") !== "aus"; } catch { return true; } },
-        leser: () => (genauZwang > 0 || leserWahl() === "genau") && fw().WFPPaddleLeser ? "paddle" : "tesseract",
+        leser: () => !genauAusgefallen() && (genauZwang > 0 || leserWahl() === "genau") && fw().WFPPaddleLeser ? "paddle" : "tesseract",
         paddle: () => paddleMitHerz(fw().WFPPaddleLeser),
         auslassen: () => { const j = /pruefer-anhang\.js/.test(String(new Error().stack || "")); if (j) lesekernStand.ausgelassen++; return j; },
         melde: (m: { leser?: string; ersatz?: string }) => { lernZaehlen("texterkennung", m.leser === "paddle" ? "seiten.genau" : "seiten.schnell"); if (m.ersatz) lernZaehlen("texterkennung", "genau.ersatz-schnell"); lesekernStand.geputzt++; if (m.leser === "paddle") lesekernStand.paddle++; if (m.ersatz) { lesekernStand.ersatz++; lesekernStand.ersatzGrund = String(m.ersatz); } },
