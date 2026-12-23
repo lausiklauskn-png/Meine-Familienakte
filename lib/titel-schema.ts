@@ -1,9 +1,10 @@
 // 2.28.141 (HS5/Klaus 23.12.2026, 557 Unterlagen aus dem Organizer: „die Dateinamenbezeichnungen Familienakte angepasst“): Titel nach dem Schema der Akte
 // („Art · Absender · TT.MM.JJJJ“) und der Dateiname, unter dem eine Unterlage hinausgeht (Teilen, Drucken). Ohne Oberfläche, ohne Speicher.
-import { ablageTitel, titelSaeubern } from "./organizer-uebernahme.ts";
+import { schemaTitel, titelSaeubern } from "./organizer-uebernahme.ts";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
 import { artAusNotiz, notizWert, type EinordnenVorschlag, type RegisterDokument, type RegisterProtokoll } from "./akte-vorbild.ts";
 
+export { schemaTitel };
 const ohneEndung = (n: string) => n.replace(/\.[a-z0-9]{1,5}$/i, "").trim();
 const VERBOTEN = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
 export const AUSGABE_NAME_LAENGE = 120;
@@ -22,12 +23,6 @@ export function ausgabeName(d: { titel?: string | null; originalName: string }):
 }
 
 const AUS_ORGANIZER = /Im Datei-Organizer eingeordnet/;
-/** Titel nach dem Schema, wenn die Art und dazu Absender oder Datum bekannt sind; sonst null. */
-export function schemaTitel(o: { art?: string | null; absender?: string | null; datum?: string | null }): string | null {
-  const art = o.art?.trim() || "", abs = o.absender?.trim() || "", gut = (x: string) => !!x && !/^(?:unbekannt|unklar)$/i.test(x);
-  if (!gut(art) || (!gut(abs) && !/^\d{4}-\d{2}-\d{2}/.test(o.datum || ""))) return null;
-  return ablageTitel({ art, absender: gut(abs) ? abs : null, datum: o.datum }) || null;
-}
 /** „Titel an das Schema anpassen (n)“: Vorschläge für schon Übergebenes, nie von selbst angewendet. Angeboten wird, was aus dem Organizer kam und dessen Titel nicht schon aus
  *  mehreren Teilen („… · …“) besteht. In der Akte von Hand Benanntes kommt nicht vor. Vorausgewählt ist nur, wo der Titel noch der Dateiname ist oder nichts sagt – ein anderer
  *  Titel kann im Organizer von Hand vergeben worden sein, das weiß die Akte bei früheren Übergaben nicht. */
