@@ -1507,9 +1507,22 @@ const DATEI_ENDUNG = "pdf|docx?|odt|rtf|txt|xlsx?|ods|csv|pptx?|jpe?g|png|webp|t
 const DATEI_WORT = /^(?:\p{L}*(?:vertrag|rechnung|bescheid|schreiben|antrag|auszug|zeugnis|nachweis|mahnung|kündigung|quittung|beleg|vollmacht|attest|befund|rezept|angebot|police|ausweis|urkunde|formular|abrechnung|pass|schein|karte|liste|plan|akte|unterlagen?|untersuchung|versicherung|steuer|kosten|kauf|reise|urlaub|ticket|zeit|brille|medikament|labor|röntgen|bilder?|fotos?)|brief|kopie|scan|original|entwurf|fassung|seite|anlage|foto|bild|lohn|gehalt|miete|post|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|feb|mrz|apr|jun|jul|aug|sep|okt|nov|dez|neu|alt|final|fertig|unterschrieben|an|von|für|und|mit|der|die|das|vom|zum|zur|nr|tel|telefon|mobil|handy|fax)$/iu;
 const DATEI_RE = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_.@⟦-])(?:(?:[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}'’+()/-]{0,40},?[ ]){0,6}[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}_.()+'’-]{0,250}\\.(?:${DATEI_ENDUNG})(?![\\p{L}\\p{N}_@]|\\.\\p{L})|[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}.()+'’-]{0,80}_[\\p{L}\\p{N}\\p{M}_.()+'’-]{1,250}|[\\p{L}\\p{N}]{2,40}(?:-[\\p{L}\\p{N}]{1,40}){2,8}(?![\\p{L}\\p{N}_@-]))`, "giu");
 const DATEI_ARTEN = /^⟦(?:RECHNUNG|BETRAG|DATUM|ORT)-/;
+/** Ein Datum im Dateinamen („Konto_2026_12_23.pdf“) ist keine Kontonummer und verdeckt nicht die Nummer dahinter („Konto_2026_12_23_1234567890“): es bleibt beim Lesen weg.
+ *  Nicht beim Geburtsdatum und nicht, wenn es mit demselben Trenner an Ziffern hängt („04321_2026_12_23“ kann eine Rufnummer sein). Acht Ziffern am Stück gelten nur vor einer
+ *  weiteren Nummer als Datum. */
+const DD_J = "(?:19|20)\\d{2}", DD_M = "(?:0?[1-9]|1[0-2])", DD_T = "(?:0?[1-9]|[12]\\d|3[01])";
+const DATEI_DATUM = new RegExp(`(?<geb>geb(?:oren|urt\\p{L}*)?[_. -]+(?:am[_. -]+)?)?(?<!\\p{N})(?:(?:${DD_J}(?<a>[_.-])${DD_M}\\k<a>${DD_T}|${DD_T}(?<b>[_.-])${DD_M}\\k<b>${DD_J})(?!\\p{N})|(?<!\\p{N}[_. -])(?:${DD_J}[_.-](?:${DD_M}|${DD_J})|${DD_M}[_.-]${DD_J})(?![_. -]?\\p{N})|${DD_J}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01])(?=[_. -]+\\p{N}{5}))`, "giu");
+function ohneDatum(stamm: string): string {
+  const strich = stamm.includes("_") ? "_" : "-";
+  return stamm.replace(DATEI_DATUM, (...a) => {
+    const m = String(a[0]), stelle = Number(a[a.length - 3]), trenner = m.match(/[_.-]/)?.[0], danach = stamm.slice(stelle + m.length);
+    if ((a[a.length - 1] as { geb?: string }).geb || (trenner && stelle > 1 && stamm[stelle - 1] === trenner && /\p{N}/u.test(stamm[stelle - 2]))) return m;
+    return /^[_. -]*\p{L}/u.test(danach) ? `${strich}und${strich}` : strich;
+  });
+}
 function dateiSatz(roh: string): string | null {
-  const ende = new RegExp(`\\.(?:${DATEI_ENDUNG})$`, "i"), datei = ende.test(roh), stamm = roh.replace(ende, "");
-  if (!datei && /^(?:MAX|MIN)_|_(?:MAX|MIN)$|^[A-Z]+(?:_[A-Z0-9]+)*_(?:MAX|MIN)_/.test(stamm)) return null; // „MAX_BILDER“
+  const ende = new RegExp(`\\.(?:${DATEI_ENDUNG})$`, "i"), datei = ende.test(roh), voll = roh.replace(ende, ""), stamm = ohneDatum(voll);
+  if (!datei && /^(?:MAX|MIN)_|_(?:MAX|MIN)$|^[A-Z]+(?:_[A-Z0-9]+)*_(?:MAX|MIN)_/.test(voll)) return null; // „MAX_BILDER“
   const teile = (stamm.includes("_") ? stamm.replace(/[_.()+]+/g, " ") : datei ? stamm.replace(/(?<=\d{4})-(?=\d{2}-\d{2}(?!\d))|(?<=\d{4}-\d{2})-(?=\d{2}(?!\d))/g, "\u0000").replace(/[_.()+-]+/g, " ").replace(/\u0000/g, "-") : stamm.replace(/-+/g, " ")).split(/[ ]+/).filter(Boolean);
   if (!datei && !stamm.includes("_") && !teile.some((x) => DATEI_WORT.test(x) && x.length > 3)) return null; // „Rhein-Main-Verkehrsverbund“, „Karl-Marx-Straße“ sind keine Dateinamen
   return teile.flatMap((w) => w.replace(/(?<=\p{Ll}{2})(?=\p{Lu}\p{Ll}{2})/gu, " ").split(" ")).map((w) => {
@@ -1530,14 +1543,16 @@ function dateiNamenVerdecken(p: Pseudonymisierer, text: string, map: Record<stri
   const stark = new Set(funde.keys()); // nur diese gelten auch im übrigen Text; das bloße Wortpaar mit Vorname („Impfpass Ella“) nur im Dateinamen
   const kein = (x: string) => x.length < 3 || !/^\p{Lu}\p{Ll}/u.test(x) || DATEI_WORT.test(x) || sachwort(x) || istFormwort(x) || istFeldwort(x) || HAUPTWORT_ENDE.test(x) || GEBIET_WORT.test(x);
   for (const s of saetze.values()) { const w = s.replace(/,/g, "").split(" "); for (let i = 0; i + 1 < w.length; i++) if (!kein(w[i]) && !kein(w[i + 1]) && [w[i], w[i + 1]].some((x) => x.split("-").some((y) => VORNAMEN.has(y.toLocaleLowerCase("de"))))) funde.set(`${w[i]} ${w[i + 1]}`, "NAME"); } // auch Nachname zuerst
-  const liste = [...funde].filter(([v]) => v.length >= 3 && !bleibt(v)).sort((a, b) => b[0].length - a[0].length); if (!liste.length) return { text, map, namen: [] };
+  const liste = [...funde].filter(([v]) => v.length >= 3 && !bleibt(v)).sort((a, b) => b[0].length - a[0].length); if (!liste.length && ![...saetze.keys()].some((x) => /geb/i.test(x))) return { text, map, namen: [] };
   const namen = new Set<string>();
   text = text.replace(DATEI_RE, (roh) => {
-    const satz = saetze.get(roh); if (!satz) return roh; let aus = roh;
+    const satz = saetze.get(roh); if (!satz) return roh;
+    const platz = (art: string, x: string) => { const da = Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === x); if (da) return da; const tok = naechsterToken(map, art); map = { ...map, [tok]: x }; return tok; };
+    let aus = roh.replace(DATEI_DATUM, (...a) => { const m = String(a[0]), geb = (a[a.length - 1] as { geb?: string }).geb; return geb ? geb + platz("GEBURTSDATUM", m.slice(geb.length)) : m; });
     for (const [v, art] of liste) { if (!satz.includes(v) && !satz.replace(/,/g, "").includes(v)) continue;
       aus = aus.replace(new RegExp(`(?<![\\p{L}\\p{N}⟦])(?<!⟦[A-Z]{1,14}-)${v.split(/[\s,]+/).map(esc).join("[\\s_.,()+-]*")}(?![\\p{L}\\p{N}⟧])`, "iu"), (x) => { if (art === "NAME" && x.includes("-") && !/\p{Ll}/u.test(x) && !v.split(/[\s,-]+/).some((y) => VORNAMEN.has(y.toLocaleLowerCase("de")))) return x; // „BRIEF_PRIVATE-KRANKENKASSE“ ist kein Doppelname
-        if (art === "NAME" && stark.has(v)) namen.add(v); const da = Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === x); if (da) return da; const tok = naechsterToken(map, art); map = { ...map, [tok]: x }; return tok; }); }
-    return aus; });
+        if (art === "NAME" && stark.has(v)) namen.add(v); return platz(art, x); }); }
+    return aus.replace(/(?<=⟦(?:KONTO|NUMMER|TELEFON|IBAN|AKTENZEICHEN)-\d+⟧[_. -])(?!(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d))\d{5,}(?![\d⟧])/g, (x) => platz("NUMMER", x)); }); // Rest einer Nummer, die mit einem Datum zu beginnen schien
   return { text, map, namen: [...namen] };
 }
 function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string>, wahl: MaskeWahl): MaskeErgebnis {
