@@ -93,6 +93,7 @@ export function DictationButton({ value, onChange, label, append = true, onDicta
   const sessionRef = useRef<ReturnType<typeof createDictationSession> | null>(null);
   const ortRef = useRef<HTMLSpanElement | null>(null);
   const whisperRef = useRef<{ stop: () => void } | null>(null);
+  const frageRef = useRef<symbol | null>(null); // die Mikrofon-Erlaubnis wird gerade gefragt
   useEffect(() => {
     // Spracherkennung (Nachtsitzung 01.12.2026): bei „Auf dem Gerät“ erkennt Whisper (app/spracherkennung.ts), sonst das heutige
     // Mikrofon. Während Laden/Erkennen stehen drei drehende Punkte mit laufender Zeit am Feld (denkt, ohne Neuzeichnen).
@@ -104,7 +105,7 @@ export function DictationButton({ value, onChange, label, append = true, onDicta
     // Internetschalter der App (Standard aus): Browser-Diktat nur mit eingeschaltetem Internet; ein natives Diktat
     // (Android/Windows, window.FamilienakteDiktat) arbeitet auf dem Gerät und bleibt auch bei „aus“ erlaubt.
     const online = () => { if (geraetAktiv() || androidAktiv(false)) return true; const w = window as unknown as { PBNetwork?: { ready: boolean; offline: boolean }; FamilienakteDiktat?: { offlineFaehig?: boolean } }; if (w.FamilienakteDiktat?.offlineFaehig) return true; if (navigator.onLine === false) return false; return !w.PBNetwork || (w.PBNetwork.ready && !w.PBNetwork.offline); };
-    const session = createDictationSession({ constructor: erkennung, online, onText: (text) => latest.current.onChange(text), onState: (an) => { setListening(an); if (!an) whisperRef.current = null; }, onHint: (text, error) => { setHint(text); if (text && error) latest.current.report({ kind: "error", text: `Spracheingabe · ${text}` }); } });
+    const session = createDictationSession({ constructor: erkennung, online, onText: (text) => latest.current.onChange(text), onState: (an) => { setListening(an); if (!an) whisperRef.current = null; }, onHint: (text, error, laut) => { setHint(text); if (text && laut) latest.current.report({ kind: "info", text: `Spracheingabe · ${text}` }); if (text && error) latest.current.report({ kind: "error", text: `Spracheingabe · ${text}` }); } });
     sessionRef.current = session;
     const availability = () => { const reason = microphoneBlockedReason(); setBlocked(reason); setAvailable(supported() && online() && !reason); setHint(!online() ? (navigator.onLine !== false && (window as unknown as { PBNetwork?: { offline: boolean } }).PBNetwork?.offline ? "Internet für die App ist aus – oben einschalten oder tippen." : "Offline – bitte tippen.") : !supported() ? "Sprache nicht verfügbar – bitte tippen." : ""); };
     const offline = () => { session.offline(); availability(); };
@@ -119,12 +120,14 @@ export function DictationButton({ value, onChange, label, append = true, onDicta
   const toggle = () => {
     const session = sessionRef.current;
     if (!session) return;
+    if (frageRef.current && !(window as { __aufnahmeAlt?: boolean }).__aufnahmeAlt) { frageRef.current = null; return; }
     if (session.active) { const w = whisperRef.current; if (w) { w.stop(); return; } session.stop(); return; }
     whisperRef.current = null;
     window.dispatchEvent(new CustomEvent("family-dictation-start", { detail: id }));
     onDictationStart?.();
     // Whisper braucht die Aufnahme in der WebView: Erlaubnis vorher über die APK holen (geht die App dabei zu, verliert sie nichts).
-    if (geraetAktiv()) { void mikro("diktat").then((ja) => { if (ja) session.start(value, append); else setHint("Ohne Mikrofon-Erlaubnis geht es nicht – bitte tippen."); }); return; }
+    // Ein Tipp während der Frage bricht ab: danach geht kein Mikrofon mehr auf (22.12.2026).
+    if (geraetAktiv()) { const frage = Symbol("frage"); frageRef.current = frage; void mikro("diktat").then((ja) => { if (frageRef.current !== frage && !(window as { __aufnahmeAlt?: boolean }).__aufnahmeAlt) return; frageRef.current = null; if (ja) session.start(value, append); else setHint("Ohne Mikrofon-Erlaubnis geht es nicht – bitte tippen."); }); return; }
     session.start(value, append);
   };
   return <span className="dictation-control" ref={ortRef}>

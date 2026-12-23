@@ -51,3 +51,13 @@ console.log("🟢 Suchschutz: lokale Auswertung ohne zweite Datenbank, externe K
   assert.ok(vorher < 6, String(vorher));
   console.log(`🟢 Satzsuche: „zeig mir alle Unterlagen von der Muster Bahn“ → 6 von 6, Absender-Feld zuerst; „Deutschen“ trifft „Deutsche“; Gegenprobe alter Stand: ${vorher}`);
 }
+{ // 2.28.139 (Fund Private Akte): Wörter in anderer Schrift – die Suche fand sie nie. Erfundene Texte.
+  const { suchWoerter } = await import("../lib/volltext.ts");
+  const paare = [["Договор аренды квартиры", "аренды"], ["Йодная настойка", "ЙОДНАЯ"], ["Πληρωμή ενοικίου", "ενοικίου"], ["Łukasz Testowski", "Łukasz"]];
+  const zahl = (lib, voll) => paare.filter(([t, q]) => lib.scoreFamilySearchText(voll ? suchWoerter(t) : t, lib.interpretFamilySearchQuery(q)) > 0).length;
+  assert.equal(zahl({ interpretFamilySearchQuery, scoreFamilySearchText }, false), 4); assert.equal(zahl({ interpretFamilySearchQuery, scoreFamilySearchText }, true), 4, "auch im vollen Text");
+  assert.equal(scoreFamilySearchText("Договор аренды квартиры", interpretFamilySearchQuery("паспорт")), 0, "anderes Wort kein Treffer");
+  assert.ok(scoreFamilySearchText("Große Straße", interpretFamilySearchQuery("grosse strasse")) > 0);
+  globalThis.__sucheSchriftAlt = true; const alt = await import("../lib/family-search.ts?schrift"); delete globalThis.__sucheSchriftAlt;
+  assert.ok(zahl(alt, false) < 4, "Gegenprobe alter Stand"); console.log(`🟢 Suche in anderer Schrift: 4 von 4, auch im vollen Text; Gegenprobe alter Stand: ${zahl(alt, false)}`);
+}

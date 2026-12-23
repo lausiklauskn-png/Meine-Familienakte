@@ -1,3 +1,4 @@
+import { organizerGegenstueck } from "../lib/organizer-aktualisieren.ts";
 import assert from "node:assert/strict";
 import { titelSaeubern, ablageTitel, organizerUebernahme, organizerIndexText, organizerSchluessel, ORGANIZER_INDEX_MAX } from "../lib/organizer-uebernahme.ts";
 import { indexMitTexten, organizerRahmenPlan, organizerRahmenAntwort } from "../lib/organizer-rahmen.ts";
@@ -176,5 +177,26 @@ test("2.28.124 Titel säubern: Trennstrich am Ende weg, „&“ bleibt, Zeitraum
   assert.equal(titelSaeubern("Rechnung · Muster GmbH · Muster GmbH"), "Rechnung · Muster GmbH");
   globalThis.__titelSaeubernAlt = true; const alt = titelSaeubern("Arbeitsverhältnis · ab 01.02.1997 · Muster Transport · 01.02.1997"); delete globalThis.__titelSaeubernAlt;
   assert.equal(alt, "Arbeitsverhältnis · ab 01.02.1997 · Muster Transport · 01.02.1997");
+});
+test("2.28.139 Bearbeitete Fassung mit ihrem Original: das unbestätigte Original kommt mit (Einordnung der Fassung, keine zweite Frist, eigener Titel), Gesperrtes nicht; Gegenprobe alter Stand: es bliebe liegen", () => {
+  const sha = "a".repeat(64), sauber = "b".repeat(64), O = { name: "Police.pdf", size: 900 }, F = { name: "Police – bearbeitet.pdf", size: 950 }, X = { name: "Fremd.pdf", size: 70 };
+  const fassung = eintrag(F.name, F.size, { sha256: "c".repeat(64), fassungVon: sha, kategorie: "Wohnen", schriftstueck: "Police", absender: "Muster AG", frist: "2099-05-01", sicherheit: { kategorie: "von dir" } });
+  const lauf = (orig, dateien = [O, F, X]) => organizerUebernahme(index([eintrag(O.name, O.size, orig), fassung, eintrag(X.name, X.size, { sha256: "d".repeat(64), kategorie: "Wohnen" })]), dateien, BEREICHE, "2026-12-22").vorschlaege;
+  for (const orig of [{ sha256: sha, titel: "Police alt", kategorie: "Wohnen" }, { sha256: sauber, bereinigtVon: sha, titel: "Police alt", kategorie: null, schriftstueck: null, absender: null }]) {
+    const v = lauf(orig), o = v.get(organizerSchluessel(O))?.fertig, f = v.get(organizerSchluessel(F))?.fertig;
+    assert.equal(o?.begleitOriginal, true); assert.equal(o.bereich, "Wohnen"); assert.equal(o.art, "Police"); assert.equal(o.titel, "Police alt"); assert.deepEqual(o.fristen, []); assert.equal(o.fassungVon, undefined);
+    assert.equal(f.fassungVon, sha); assert.equal(f.begleitOriginal, undefined); assert.equal(f.fristen.length, 1); assert.equal(v.get(organizerSchluessel(X))?.fertig, undefined, "fremde Datei bleibt unbestätigt");
+  }
+  assert.equal(lauf({ sha256: sha }, [O]).get(organizerSchluessel(O))?.fertig?.begleitOriginal, true, "Original kommt später allein an (Pro-Tresor)");
+  assert.equal(lauf({ sha256: sha, pruefstand: "auffällig", auffaellig: "Skript" }).get(organizerSchluessel(O))?.fertig, undefined, "gesperrt bleibt gesperrt");
+  assert.equal(lauf({ sha256: sha, kategorie: "Wohnen", sicherheit: { kategorie: "von dir" } }).get(organizerSchluessel(O))?.fertig?.begleitOriginal, undefined, "selbst bestätigt: wie bisher");
+  globalThis.__fassungVonAlt = true; const alt = lauf({ sha256: sha, kategorie: "Wohnen" }); delete globalThis.__fassungVonAlt;
+  assert.equal(alt.get(organizerSchluessel(O))?.fertig, undefined); assert.equal(alt.get(organizerSchluessel(F)).fertig.fassungVon, undefined);
+});
+test("2.28.139 Eine Fassung ist nie ihr Original: gleicher Name und gleiche Größe treffen es nicht (Gegenprobe alter Stand träfe es)", () => {
+  const sha = "a".repeat(64), orig = { id: "O", checksum: sha, originalName: "Police.pdf", sizeBytes: 900 }, neu = { checksum: "c".repeat(64), fassungVon: sha, name: "Police.pdf", size: 900 };
+  assert.equal(organizerGegenstueck([orig], neu), null); assert.equal(organizerGegenstueck([{ ...orig, checksum: "e".repeat(64), original: { checksum: sha } }], neu), null);
+  assert.equal(organizerGegenstueck([orig, { id: "F", checksum: neu.checksum, originalName: "Police – bearbeitet.pdf", sizeBytes: 950 }], neu)?.doc.id, "F");
+  globalThis.__fassungVonAlt = true; const alt = organizerGegenstueck([orig], neu); delete globalThis.__fassungVonAlt; assert.equal(alt?.doc.id, "O");
 });
 console.log(`Organizer-Übernahme: ${count} grün`);

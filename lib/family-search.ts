@@ -92,8 +92,10 @@ const MONTHS: Array<[number, string[]]> = [
 const MONTH_BY_WORD = new Map(MONTHS.flatMap(([month, words]) => words.map((word) => [word, month] as const)));
 const MONTH_NAMES = ["", "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
+/** Trennt an allem, was kein Buchstabe und keine Ziffer ist – in jeder Schrift (2.28.139: kyrillische Wörter fielen vorher ganz heraus). Gegenprobe `__sucheSchriftAlt`. */
+export const KEIN_WORT = (globalThis as { __sucheSchriftAlt?: boolean }).__sucheSchriftAlt ? /[^a-z0-9.]+/g : /[^\p{L}\p{N}.]+/gu;
 export function normalizeFamilySearch(value: string) {
-  return value.toLocaleLowerCase("de").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9.]+/g, " ").trim();
+  return value.toLocaleLowerCase("de").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(KEIN_WORT, " ").trim();
 }
 
 const intentDefinitions: FamilySearchIntent[] = [
@@ -257,6 +259,9 @@ function aufbereitet(text: string) {
   if (!a) { a = neu(); AUFBEREITET.set(text, a); if (AUFBEREITET.size > 400) AUFBEREITET.delete(AUFBEREITET.keys().next().value!); }
   return a;
 }
+
+/** Suchtext in Normalform; lange Texte sind gemerkt (nicht bei jeder Eingabe neu). */
+export const normalisierterSuchtext = (text: string) => aufbereitet(text).normalizedText;
 
 export function scoreFamilySearchText(text: string, interpretation: FamilySearchInterpretation, dates: Array<string | null | undefined> = []): number {
   if (interpretation.alternatives.length) return Math.max(0, ...interpretation.alternatives.map((part) => scoreFamilySearchText(text, part, dates)));

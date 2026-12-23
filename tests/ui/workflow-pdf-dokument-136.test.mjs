@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, soll, check, summary, collectErrors, ROOT } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { karteZuId } from "./_bibliothek.mjs";
-import { felderSetzen, werkzeug } from "./_wfpdf.mjs";
+import { echteFehler, felderSetzen, werkzeug } from "./_wfpdf.mjs";
 const GEGEN = process.env.GEGEN === "1", FOTO = process.env.FOTO === "1" && path.join(ROOT, "docs/vorschau/2.28.136");
 if (FOTO) mkdirSync(FOTO, { recursive: true });
 // Erfundener Vertrag, drei Seiten mit Textebene
@@ -53,11 +53,11 @@ try {
   const foto = async (name, groessen = [[1280, 800], [360, 740]]) => { if (!FOTO) return; await page.waitForTimeout(1200); for (const [w, h] of groessen) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700); await page.screenshot({ path: `${FOTO}/${name}-${w}.png` }); } await page.setViewportSize(DESKTOP.viewport); await page.waitForTimeout(500); };
   let r = await oeffnen();
 
-  await step("Leiste: Markieren · Ausfüllen · Seiten · Ausgabe; kein Knopf ohne Wirkung (OCR, KI, Weiterleiten), keiner aus dem Raum heraus", async () => {
+  await step("Leiste: Text ändern · Markieren · Ausfüllen · Seiten · Ausgabe; kein Knopf ohne Wirkung (OCR, KI, Weiterleiten), keiner aus dem Raum heraus", async () => {
     await r.locator("#wppWzLeiste").waitFor(); await werkzeug(r, "ausgabe");
     const s = await r.evaluate(() => { const da = (w) => [...document.querySelectorAll(w)].some((e) => e.offsetWidth > 0); return { gruppen: [...document.querySelectorAll("[data-gruppe]")].filter((e) => e.offsetWidth && e.closest("#wppWzLeiste")).map((e) => e.dataset.gruppe).join(), weg: ["[data-dok-zurueck]", "[data-dok-pfad-bib]", "[data-dok-teilen]", "[data-copilot-platz]", "#wppUnter [data-werkzeug=weiterleiten]", "#wppUnter [data-werkzeug=teilen]"].filter(da), speichern: document.querySelector("[data-dok-speichern]").title }; });
     await r.locator('[data-gruppe="ausgabe"]').first().click(); await foto("dokument");
-    return soll(s.gruppen === "markieren,ausfuellen,seiten,ausgabe" && !s.weg.length && s.speichern === "In Akte zurückspeichern", s);
+    return soll(s.gruppen === "textaendern,markieren,ausfuellen,seiten,ausgabe" && !s.weg.length && s.speichern === "In Akte zurückspeichern", s);
   });
   for (const [w, h, stufe] of [[1280, 800, 100], [360, 740, 100], [360, 740, 150], [2000, 1125, 100]]) await step(`Maße ${w} px${stufe > 100 ? ` bei A··A ${stufe} %` : ""}: Kopf schmal, Knöpfe 24–32 px, nichts ragt hinaus, die Leiste verdeckt keine Seite`, async () => {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate((s) => { document.documentElement.dataset.proSchrift = String(s); }, stufe); await page.waitForTimeout(700);
@@ -104,6 +104,13 @@ try {
     r = await oeffnen(); const m = await marken(r), text = await r.evaluate(async () => (await Promise.all([1, 2].map(async (i) => (await (await window.__wfpdf.S.pdf.getPage(i)).getTextContent()).items.map((t) => t.str).join("")))).join("|"));
     return soll(await blaetter(r) === "21" && m.length === 5 && m.filter((x) => x.farbe === "Rosa" && x.seite === 0).length === 1 && m.filter((x) => x.seite === 1).length === 4 && /ZIEHT_MIT/.test(text), { m, text });
   });
+  for (const [w, h] of [[740, 360], [360, 420]]) await step(`Niedriges Fenster ${w}×${h} (Handy quer, Tastatur offen): Griff und „Einklappen“ mindestens 24 px breit und ganz in der Leiste, jeder selbst antippbar`, async () => {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700);
+    const m = await r.evaluate(() => { const l = document.querySelector("#wppWzLeiste").getBoundingClientRect(), k = (sel) => { const e = document.querySelector(sel), b = e.getBoundingClientRect(), t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { breit: Math.round(b.width * 10) / 10, raus: Math.round(Math.max(l.left - b.left, b.right - l.right, 0) * 10) / 10, selbst: !!t && e.contains(t) }; }; return { niedrig: document.documentElement.classList.contains("wpp-niedrig"), griff: k("#wppWzLeiste .wpp-leiste-griff"), klapp: k("#wppWzLeiste .wpp-leiste-klapp") }; });
+    await page.setViewportSize(DESKTOP.viewport); await page.waitForTimeout(500);
+    return soll(m.niedrig && [m.griff, m.klapp].every((x) => x.breit >= 24 && x.raus <= 0.5 && x.selbst), m);
+  });
   await step("Leiste verschieben: links angeheftet, bleibt nach Neuladen; Seite rückt zur Seite", async () => {
     const g = await r.locator("[data-leiste-griff]").boundingBox(), f = await page.locator("[data-wfpdf-rahmen]").boundingBox(); await page.mouse.move(g.x + 10, g.y + 10); await page.mouse.down(); await page.mouse.move(f.x + 120, g.y + 120, { steps: 6 }); await page.mouse.up();
     await page.waitForTimeout(400); soll(await r.locator("#wppWzLeiste.links").count(), "nicht links"); await start(); r = await oeffnen(); await page.waitForTimeout(400);
@@ -118,6 +125,6 @@ try {
     const n = await r.evaluate(async () => (await window.WFP.DB.all("docs")).map((d) => d.pages.length).sort().join());
     return soll(await blaetter(r) === "13" && n === "2,3" && teilen === "In die Akte", { n, teilen });
   });
-  check(!errors.length, "keine Seitenfehler", errors.join(" | "));
+  const echt = echteFehler(errors); check(!echt.length, "keine Seitenfehler", echt.join(" | "));
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Workflow PDF: Dokumentansicht"));

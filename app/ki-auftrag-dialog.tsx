@@ -46,7 +46,7 @@ function lesen<T>(key: string, vorgabe: T): T { try { return { ...vorgabe, ...JS
 function schreiben(key: string, wert: unknown) { try { workspaceStorage.setItem(key, JSON.stringify(wert)); } catch { /* ohne Speicher geht es weiter */ } }
 const pseudo = () => (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym;
 
-const OCR_SEITEN = 5;
+export const OCR_SEITEN = 5;
 type OcrPdf = { numPages: number; getPage: (n: number) => Promise<{ getViewport: (o: { scale: number }) => { width: number; height: number }; render: (o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }) => { promise: Promise<void> } }> };
 /** Texterkennung auf dem Gerät (Tesseract aus Workflow PDF, Sitzung F): gescannte PDF-Seiten ohne Textebene und Fotos. */
 export async function dokumentTextOcr(file: File): Promise<string> {

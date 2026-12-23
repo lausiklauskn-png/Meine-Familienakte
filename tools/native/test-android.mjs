@@ -29,10 +29,10 @@ check("Manifest: Kamera nur optional (Dokument fotografieren)", manifest.include
 const untenFrei = (q) => /isVisible\(WindowInsetsCompat\.Type\.navigationBars\(\)\)/.test(q) && q.includes("getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())")
   && q.includes("'--unten-frei'") && /onPageFinished[^\n]*untenFreiSenden\(\)/.test(q) && /untenFreiMessen\(insets, inhalt\.getPaddingBottom\(\)\)/.test(q);
 // 2.28.136 Datenverlust: jede Änderung, für die das Fenster nicht angemeldet ist, baut die Activity neu auf und lädt die Seite neu – offene Eingaben weg
-const WECHSEL = ["orientation", "screenSize", "smallestScreenSize", "screenLayout", "density", "keyboard", "keyboardHidden", "navigation", "touchscreen", "uiMode", "locale", "layoutDirection", "fontScale", "fontWeightAdjustment", "colorMode"];
+const WECHSEL = ["orientation", "screenSize", "smallestScreenSize", "screenLayout", "density", "keyboard", "keyboardHidden", "navigation", "touchscreen", "uiMode", "locale", "layoutDirection", "fontScale", "fontWeightAdjustment", "colorMode", "grammaticalGender", "mcc", "mnc"];
 const wechselFehlt = (m) => { const da = (/android:configChanges="([^"]+)"/.exec(m)?.[1] || "").split("|"); return WECHSEL.filter((w) => !da.includes(w)); };
 check("Manifest: kein Neuaufbau bei Drehen, Falten, DeX, Tastatur, Schriftgröße, Farbmodus, Sprache; Textzoom bleibt fest 100 %", !wechselFehlt(manifest).length && main.includes("setTextZoom(100)"), wechselFehlt(manifest).join(", "));
-check("Manifest: Gegenprobe – Stand 2.28.135 (ohne fontScale …) erkannt", wechselFehlt(manifest.replace("|fontScale|fontWeightAdjustment|layoutDirection|colorMode|touchscreen", "")).length === 5);
+check("Manifest: Gegenprobe – Stand 2.28.135 (ohne fontScale …) erkannt", wechselFehlt(manifest.replace("|fontScale|fontWeightAdjustment|layoutDirection|colorMode|touchscreen|grammaticalGender|mcc|mnc", "")).length === 8);
 check("MainActivity: sichtbare Navigationsleiste → CSS --unten-frei (WindowInsets, nach jedem Seitenladen)", untenFrei(main));
 check("MainActivity: Gegenprobe – ohne Weitergabe an die Seite erkannt", !untenFrei(main.replace("untenFreiMessen(insets, inhalt.getPaddingBottom());", "")));
 // 2.28.138 Fensterränder: genau EINE Stelle hält Abstand (FensterRaender am Inhalt, byte-gleich mit Pin); Capacitors eigener Weg am ganzen Fenster ist aus, sonst
@@ -44,6 +44,13 @@ const kapa = read("capacitor.config.json");
 check("Fensterränder: FensterRaender am Inhalt, Capacitors Weg aus, kein zweiter Abstand in MainActivity, kein viewport-fit=cover", raender(read("index.html"), main, kapa, fensterR) && /INSETS_HANDLING_DISABLE\.equals\(insetsHandling\)\) \{\s*return;/.test(sysBars));
 check("Fensterränder: Gegenprobe – cover, Capacitors Weg an, zweiter Abstand oder Stand 2.28.137 erkannt", !raender(read("index.html").replace("initial-scale=1", "initial-scale=1, viewport-fit=cover"), main, kapa, fensterR) && !raender(read("index.html"), main, kapa.replace("disable", "css"), fensterR)
   && !raender(read("index.html"), `${main}\nv.setPadding(0, 48, 0, 0);`, kapa, fensterR) && !raender(read("index.html"), main.replace(/de\.familyprojekt\.fenster\.FensterRaender\.anInhalt\(this\);/, ""), kapa, fensterR));
+// 2.28.139 Tastatur-Hilfe (gemeinsame Klasse, byte-gleich mit Pin): sieht jede Berührung und ändert sie nicht; entsteht erst, wenn die WebView da ist.
+const tastatur = (q) => /dispatchTouchEvent\(android\.view\.MotionEvent e\) \{ if \(tastaturHilfe != null\) tastaturHilfe\.beruehrt\(e\); return super\.dispatchTouchEvent\(e\); \}/.test(q) && q.indexOf("if (bridge == null) return;") > 0 && q.indexOf("tastaturHilfe = new") > q.indexOf("if (bridge == null) return;");
+check("Tastatur-Hilfe: an jede Berührung angeschlossen, das Ereignis geht weiter; Gegenprobe ohne Anschluss erkannt", tastatur(main) && !tastatur(main.replace("tastaturHilfe.beruehrt(e);", "")) && !tastatur(main.replace("tastaturHilfe = new", "// ")));
+const tastaturPlatz = (m) => /android:windowSoftInputMode="adjustResize"/.test(m);
+check("Manifest: die Tastatur verkleinert die Seite (adjustResize); Gegenprobe ohne erkannt", tastaturPlatz(manifest) && !tastaturPlatz(manifest.replace('="adjustResize"', '="adjustPan"')));
+const streifen = (q) => /FensterRaender\.anInhalt\(this\);[^\n]*\n\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/.test(q) && /super\.onConfigurationChanged\(neu\);\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/.test(q);
+check("TastenStreifen: beim Start und nach jedem Hell/Dunkel-Wechsel; Gegenprobe ohne den zweiten Aufruf erkannt", streifen(main) && !streifen(main.replace(/super\.onConfigurationChanged\(neu\);\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/, "super.onConfigurationChanged(neu);")));
 check("MainActivity registriert ProNetwork, ProSpeech, FamilienakteShare", ["FamilienakteNetworkPlugin", "FamilienakteSpeechPlugin", "FamilienakteSharePlugin"].every((p) => main.includes(`registerPlugin(${p}.class)`)));
 check("Internetschalter: Standard aus in AppNetwork", read("android/app/src/main/java/de/familyprojekt/familienakte/AppNetwork.java").includes('getBoolean("offline", true)'));
 check("Plugin-Namen passen zum Klebstoff (ProNetwork, ProSpeech, FamilienakteShare)", read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteNetworkPlugin.java").includes('name = "ProNetwork"') && read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteSpeechPlugin.java").includes('name = "ProSpeech"') && read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteSharePlugin.java").includes('name = "FamilienakteShare"'));
@@ -88,6 +95,28 @@ check("Hochladen nur mit „ja“, nur dauerhaft signiert, Server-Kennung fest",
 check("keine Schlüsseldateien im Repo", keyfiles.length === 0, keyfiles.join(", "));
 check("Release-Workflow legt keinen Schlüssel ab und verlangt main", read(".github/workflows/android-release.yml").includes("refs/heads/main") && !read(".github/workflows/android-release.yml").includes("storepass \"familienakte"));
 if (existsSync(path.join(root, "dist/index.html"))) check("dist: Klebstoff im Paket", existsSync(path.join(root, "dist/native/familienakte-android.js")));
+// 2.28.139 Zwischenkopien (HS5, Fund Workflow PDF Pro): beim Start geht, was an lesbaren Kopien älter als ein Tag ist; die Druckkopie gleich nach dem Druckfenster
+{
+  const druck = read(`${javaOrdner}/FamilienakteDruckPlugin.java`);
+  const raeumt = (m) => /onCreate\(Bundle state\) \{[\s\S]{0,200}?zwischenkopienRaeumen\(\)/.test(m) && m.includes("Zwischenkopien.zwischenspeicher(cache, jetzt)") && m.includes("getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)");
+  check("Zwischenkopien: jeder Start räumt Teilen, Drucken, Mail-Anlagen und Kamerabilder auf", raeumt(main));
+  check("Zwischenkopien: Gegenprobe – Stand 2.28.138 (nur beim nächsten Teilen oder Drucken) erkannt", !raeumt(main.replace("        zwischenkopienRaeumen();\n", "")));
+  check("Drucken: die lesbare Kopie geht, sobald das Druckfenster zu ist", /onFinish\(\) \{ quelle\.delete\(\); \}/.test(druck));
+  // jeder Ordner, in den ein in der Akte zugelassenes Plugin lesbare Kopien legt, steht in der Liste
+  const liste = read(`${javaOrdner}/Zwischenkopien.java`), genutzt = [`${javaOrdner}/FamilienakteSharePlugin.java`, `${javaOrdner}/FamilienakteDruckPlugin.java`, "android/app/src/main/java/de/familyprojekt/privatebrain/pro/ProMailPlugin.java", "android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProFilesPlugin.java"]
+    .flatMap((f) => [...read(f).matchAll(/getCacheDir\(\), "([^"]+)"/g)].map((m) => m[1].split("/")[0]));
+  check("Zwischenkopien: alle benutzten Ordner stehen in der Liste", genutzt.length >= 4 && genutzt.every((o) => liste.includes(`"${o}"`)), genutzt.join(", "));
+  check("Windows: der Kern räumt beim Start seine Ausgabe-Kopien im Temp-Ordner auf", read("windows/java/de/familyprojekt/familienakte/ProTresorEngine.java").includes("Zwischenkopien.WINDOWS_AUSGABE") && read("windows/tools/build-pro-tresor.mjs").includes("familienakte/Zwischenkopien.java"));
+  const { spawnSync } = await import("node:child_process"), { mkdtempSync, rmSync } = await import("node:fs"), { tmpdir } = await import("node:os");
+  if (spawnSync("javac", ["-version"]).status === 0) {
+    const ort = mkdtempSync(path.join(tmpdir(), "fa-kopien-"));
+    try {
+      const b = spawnSync("javac", ["-encoding", "UTF-8", "-d", path.join(ort, "k"), path.join(root, javaOrdner, "Zwischenkopien.java"), path.join(root, "tools/native/java-probe/de/familyprojekt/familienakte/ZwischenkopienProbe.java")], { encoding: "utf8" });
+      const r = spawnSync("java", ["-cp", path.join(ort, "k"), "de.familyprojekt.familienakte.ZwischenkopienProbe", ort], { encoding: "utf8" });
+      check("Zwischenkopien (echte Dateien): Altes weg, Junges, Fremdes und das Ziel eines Verweises bleiben", r.status === 0 && r.stdout.startsWith("GRUEN"), `${b.stderr}${r.stdout}${r.stderr}`.slice(0, 600));
+    } finally { rmSync(ort, { recursive: true, force: true }); }
+  } else console.log("• javac nicht installiert: Zwischenkopien nur am Text geprüft");
+}
 // 16.12.2026 (Maven Central drosselte die CI mit 429): Googles Spiegel vor Maven Central in BEIDEN Blöcken; jeder Lauf mit gradlew speichert Gradle zwischen
 {
   const spiegelZuerst = (t) => { const bloecke = [...t.matchAll(/repositories \{([\s\S]*?)\n\s*\}/g)].map((m) => m[1]);

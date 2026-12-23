@@ -67,6 +67,13 @@ export function herkunftLesen(x: unknown): OrganizerHerkunft | undefined {
 }
 /** 2.28.136: der Organizer gibt PDFs ohne Reste weiter; `bereinigtVon` ist die SHA-256 des ursprünglichen Briefs (klein, hex). */
 export const bereinigtVonLesen = (x: unknown): string | undefined => typeof x === "string" && /^[0-9a-f]{64}$/i.test(x.trim()) ? x.trim().toLowerCase() : undefined;
+/** 2.28.139: der Organizer gibt eine bearbeitete Fassung mit der SHA-256 ihres Originals weiter (Index-Feld `fassungVon`). Gegenprobe `__fassungVonAlt`. */
+export const fassungAlt = () => !!(globalThis as { __fassungVonAlt?: boolean }).__fassungVonAlt;
+export const fassungVonLesen = bereinigtVonLesen;
+/** Wort der Verknüpfung Original → Fassung an beiden Unterlagen. */
+export const FASSUNG_VERKNUEPFT = "bearbeitete Fassung";
+/** Ist diese Unterlage das Original mit der Prüfsumme `sha` (auch vor dem Bereinigen oder nach einer Bearbeitung in der Akte)? */
+export const istOriginalVon = (d: Pick<GegenstueckDok, "checksum" | "bereinigtVon" | "original">, sha: string) => [d.checksum, d.bereinigtVon, d.original?.checksum].some((s) => !!s && s.toLowerCase() === sha);
 const gleicheHerkunft = (a: OrganizerHerkunft, b: OrganizerHerkunft) => a.datei.toLocaleLowerCase("de") === b.datei.toLocaleLowerCase("de")
   && (!a.groesse || !b.groesse || a.groesse === b.groesse) && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
 /** „<Stapel> – Brief k von n.pdf“ → „<stapel> – brief “ (klein), sonst null. */
@@ -84,8 +91,8 @@ export type GegenstueckDok = { id: string; checksum?: string | null; bereinigtVo
  *  4 (Unterlagen aus einer früheren Übergabe ohne Herkunft) Brief desselben Stapels („<Stapel> – Brief k von n“) mit sehr ähnlichem Text – gleicher Name
  *  ab 50 % gemeinsamer Wörter, sonst ab 80 % und deutlich vor dem nächsten (die Trennung kann sich seither geändert haben: „Brief 5 von 36“ ist dann
  *  ein anderer Brief). Eine Unterlage mit anderer Herkunft ist nie das Gegenstück. `vergeben`: in dieser Übergabe schon zugeordnete Unterlagen. */
-export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[], neu: { checksum: string; bereinigtVon?: string; name: string; size: number; herkunft?: OrganizerHerkunft; text?: string }, vergeben: ReadonlySet<string> = new Set()): { doc: D; wie: "pruefsumme" | "name" | "herkunft" | "text" } | null {
-  const da = docs.filter((d) => !d.aussortiert && !vergeben.has(d.id));
+export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[], neu: { checksum: string; bereinigtVon?: string; /** Original einer bearbeiteten Fassung – es ist nie selbst das Gegenstück */ fassungVon?: string; name: string; size: number; herkunft?: OrganizerHerkunft; text?: string }, vergeben: ReadonlySet<string> = new Set()): { doc: D; wie: "pruefsumme" | "name" | "herkunft" | "text" } | null {
+  const da = docs.filter((d) => !d.aussortiert && !vergeben.has(d.id) && !(neu.fassungVon && !fassungAlt() && istOriginalVon(d, neu.fassungVon)));
   const alt = !!(globalThis as { __bereinigtVonAlt?: boolean }).__bereinigtVonAlt; // Gegenprobe: Stand bis 2.28.135
   const summen = alt ? [neu.checksum] : [neu.checksum, neu.bereinigtVon].filter(Boolean);
   const p = da.find((d) => (alt ? [d.checksum] : [d.checksum, d.bereinigtVon, d.original?.checksum]).some((s) => !!s && summen.includes(s))); if (p) return { doc: p, wie: "pruefsumme" };

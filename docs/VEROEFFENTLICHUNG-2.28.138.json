@@ -1,0 +1,62 @@
+{
+  "version": "2.28.138",
+  "source": "6fd6181",
+  "recordedUtc": "2026-12-23T08:20:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5; Veröffentlichung von HS5 am 23.12.; Nachweis von der Bausitzung eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#466 PDFs ohne Reste beim Weitergeben, Briefe nur mit eigenen Seiten, Maske Teil 3 und Rufnummern, Rückfrage bei anderer Sprache, Bausteine aus Workflow PDF Pro 1.0.32, Kern Workflow PDF 1.2.14, Fensterränder.",
+  "releases": [
+    {
+      "tag": "android-v2.28.138",
+      "run": 51274896280,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main 6fd6181; SHA256SUMS 206 Bytes."
+    },
+    {
+      "tag": "windows-v2.28.138",
+      "run": 51274899969,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release auf main 6fd6181; latest.json 568 Bytes."
+    },
+    {
+      "tag": "pwa",
+      "run": 51281555623,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages auf main 6fd6181; der Push-Lauf 51274870774 war ebenfalls grün."
+    },
+    {
+      "tag": "v2.28.138",
+      "run": 51281579473,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer mit gleicher Größe und gleichem GitHub-Digest, dazu SHA256SUMS-marktplatz (211 Bytes, sha256 a11d61ef786dc0f64ec2804c9ec75a530fc409b0a1241c4eca4a8a784bb0cf62)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.138.apk",
+      "bytes": 124006744,
+      "sha256": "9bcb325ce2a9566fe2de1fd69c445a2c951f6771f367e840aa24b1ee0063f549",
+      "quelle": "von HS5 anonym geprüft (23.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.138.html",
+      "bytes": 7065351,
+      "sha256": "7f2220bebf90b50a622b81c653cfa639c0f79bf19a0146cf95fb2bf65f7a3833",
+      "quelle": "GitHub-Digest des Release-Assets (nicht selbst geladen)"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.138-x64-setup.exe",
+      "bytes": 114889073,
+      "sha256": "3e4b16b82df52b228ea2bd60625388d9f11afc1f22d1ac94be5c1a33a190928d",
+      "quelle": "von HS5 anonym geprüft (23.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 51274896280 (Android), 51274899969 (Windows), 51281555623 (PWA) und 51281579473 (Marktplatz) grün auf 6fd6181 (je Versuch 1).",
+  "geraet": "am Gerät noch nicht geprüft",
+  "grenzen": "Bekannte Grenzen der Maske, behoben mit #474 (2.28.139): Suchtreffer unter „Direkt mit Claude“ (Ausschnitt ohne den übrigen Text der Unterlage), der Name aus der offenen Unterlage in der ersten Frage, Personenlisten und Tabellen mit „ · “ oder „ – “, sehr lange Texte langsam. Zwischenkopien vom Teilen und Drucken räumt erst der nächste gleiche Vorgang."
+}

@@ -279,7 +279,7 @@ export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von 
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
 const lohnRollenAlt = () => !!(globalThis as { __lohnRollenAlt?: boolean }).__lohnRollenAlt;
 const tabellenkopfAltS = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
-export const KERN_STAND = "2.28.132"; // 0.4.48: Absender an „*“ und Formulartext abgeschnitten
+export const KERN_STAND = "2.28.138"; // 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
  *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der
@@ -293,8 +293,11 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
   const bestaetigt = (k: string, w?: Wert) => !!(d.bestaetigt?.[k as "kategorie"] || (w && (w.quelle === "du" || w.quelle === "ki")));
   const gehalt = istGehaltsabrechnung(text);
   const falsch = (k: string, a: Wert, n?: Wert): boolean => {
+    if (k === "absender" && !n && istTabellenkopf(a.wert)) return true;
+    // 0.4.54 (HS5 22.12.2026: „Bewerbungsunterlagen · Name · 17.12.2026“ – der Scan-Tag): ein bestätigtes Datum, dessen Jahr nirgends im Text steht, kam nicht aus dem Dokument
+    if (k === "datum" && /^\d{4}-/.test(a.wert) && text.trim() && !new RegExp(`(?<!\\d)${a.wert.slice(0, 4)}(?!\\d)|[./-]\\s?${a.wert.slice(2, 4)}(?!\\d)`).test(text)) return n?.wert !== a.wert;
     if (!n || n.wert === a.wert) return false;
-    if (k === "absender") return istEigenerName(a.wert, text) || (/kontoauszug/i.test(frisch.felder.schriftstueck?.wert || "") && !kontoauszugAlt() && istKontoinhaber(a.wert, text));
+    if (k === "absender") return istTabellenkopf(a.wert) || istEigenerName(a.wert, text) || (/kontoauszug/i.test(frisch.felder.schriftstueck?.wert || "") && !kontoauszugAlt() && istKontoinhaber(a.wert, text));
     if (k === "datum") {
       const [j, m, t] = a.wert.split("-"), roh = `${t}\\.${m}\\.(?:${j}|${j.slice(2)})`;
       if (new RegExp(`(?:eintritt|austritt|geburt\\w*|geb\\.|geboren)[^\\n]{0,20}?${roh}`, "i").test(text)) return true;
@@ -312,7 +315,9 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
     let w = n;
     if (a && vonHand(a)) w = a;
     else if (a && bestaetigt(k, a)) {
-      if (falsch(k, a, n)) { w = { ...n!, sicher: true, grund: `${n!.grund} (neu eingeordnet, vorher „${a.wert}“)` }; geaendert.push({ feld: k, von: a.wert, zu: n!.wert }); }
+      if (k === "datum" && !n && falsch(k, a, n)) { w = undefined; geaendert.push({ feld: k, von: a.wert, zu: "–" }); }
+      else if (falsch(k, a, n) && (!n || n.wert === "unbekannt")) { w = { wert: "unbekannt", sicher: false, quelle: "regel", grund: `bisher „${a.wert}“ – das ist ein Tabellenkopf bzw. nicht der Absender, bitte prüfen` }; geaendert.push({ feld: k, von: a.wert, zu: "unbekannt" }); }
+      else if (falsch(k, a, n)) { w = { ...n!, sicher: true, grund: `${n!.grund} (neu eingeordnet, vorher „${a.wert}“)` }; geaendert.push({ feld: k, von: a.wert, zu: n!.wert }); }
       else w = a;
     }
     if (w) (felder as Record<string, Wert>)[k] = w;

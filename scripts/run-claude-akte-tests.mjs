@@ -160,6 +160,10 @@ const eingang = [
   ok("Entwurf: unbekannte Kennung oder ein Name statt einer Adresse – nicht möglich", !e({ kennung: "M99" }).ok && !e({ an: "Hausverwaltung Pustelblume" }).ok && !/Pustelblume/.test(e({ an: "Hausverwaltung Pustelblume" }).grund));
 }
 
+{ const lang = "Frau Zora Kruthoff\n" + "Ein ganz normaler Satz. ".repeat(60) + "Der Zählerstand von Kruthoff fehlt.";
+  const r = akteSuchen("Zählerstand", [{ ...dokumente[0], id: "K1", titel: "Ablesung", textAuszug: lang }], [], new Kennungen()).stuecke.find((x) => x.art === "treffer");
+  ok("Suche: der Treffer trägt den ganzen Text nur für die Maske mit, gezeigt wird der Ausschnitt – auch bei einem Suchwort mit Umlaut", r && /Zählerstand/.test(r.text) && r.kontext.includes("Frau Zora Kruthoff") && !r.text.includes("Frau Zora Kruthoff") && r.text.length < 900); }
+
 // Klaus 02.12.2026: Schalter „Gesundheit verdecken“ statt Rückfrage – ab Werk an (oben geprüft), ausgeschaltet geht Gesundheit wie alles
 // andere hinaus (die Maske verdeckt Namen im Kern). Gespeichert je Gerät.
 { const speicher = new Map(); globalThis.localStorage = { getItem: (k) => speicher.get(k) ?? null, setItem: (k, v) => speicher.set(k, String(v)) };

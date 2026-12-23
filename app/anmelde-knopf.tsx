@@ -49,6 +49,7 @@ export function AnmeldeKnopf({ art }: { art: "kopf" | "menue" }) {
       let tresorZu = false;
       try { if (proTresorVerfuegbar()) { await proTresor.sperren(); tresorZu = true; } } catch { /* nicht verbunden: trotzdem abmelden */ }
       window.dispatchEvent(new Event("familienakte:pro-tresor"));
+      window.dispatchEvent(new Event("familienakte:abgemeldet")); // „Im Netz antworten“ endet auch ohne Pro-Tresor
       if (await appSchliessen()) return;
       setAbgemeldet({ tresorZu });
     } finally { setBusy(false); }

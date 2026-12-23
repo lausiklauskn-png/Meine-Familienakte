@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { stufenName } from "../lib/sprachkern/spracherkennung.mjs";
 import { EREIGNIS, wahl, windowsSapi } from "./spracherkennung";
-import { leserWahl } from "./lesekern";
+import { genauAusgefallen, leserWahl } from "./lesekern";
 import { useMaskeProfile } from "./maske-profil-speicher";
 import { proTresor, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 import { activeMeaningModel } from "./private-meaning-index";
@@ -41,7 +41,7 @@ export function EinstAbschnitt({ id, titel, symbol, zustand = null, children, ..
 function useEreignis(namen: string[]) { const [, neu] = useState(0); useEffect(() => { const f = () => neu((n) => n + 1); namen.forEach((n) => window.addEventListener(n, f)); return () => namen.forEach((n) => window.removeEventListener(n, f)); }, []); }
 
 export function useSpracheZustand(): Zustand { useEreignis([EREIGNIS]); const w = wahl(); return { text: w.weg === "geraet" ? `Auf dem Gerät · ${stufenName(w.stufe)}` : windowsSapi() ? "Windows" : "Google" }; }
-export function useTexterkennungZustand(): Zustand { useEreignis(["familienakte:texterkennung"]); return { text: leserWahl() === "genau" ? "Genau" : "Schnell" }; }
+export function useTexterkennungZustand(): Zustand { useEreignis(["familienakte:texterkennung"]); return { text: leserWahl() !== "genau" ? "Schnell" : genauAusgefallen() ? "Genau · zurzeit Schnell" : "Genau" }; }
 export function useMaskeZustand(basic: boolean): Zustand {
   const s = useMaskeProfile(basic), n = s.eigene?.eintraege.length || 0;
   return s.ort === "laedt" ? null : { text: s.ort === "basic" ? "nur in Pro" : s.ort === "demo" ? "in der Demo aus" : s.ort === "gesperrt" ? "Tresor gesperrt" : n ? `${n} ${n === 1 ? "Profil" : "Profile"}` : "keine" };

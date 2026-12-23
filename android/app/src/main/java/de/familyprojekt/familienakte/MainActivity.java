@@ -30,14 +30,28 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
     private static final java.util.Set<String> PB_ERLAUBT = new java.util.HashSet<>(Arrays.asList(
         "de.familyprojekt.privatebrain.pro.ProMailPlugin", "de.familyprojekt.privatebrain.pro.ProLinksPlugin"));
     private boolean eigene;
+    /** Bleibt die Bildschirmtastatur nach dem Antippen eines Textfelds aus, holt sie die Verbindung einmal neu (gemeinsame Klasse mit Workflow PDF Pro, 2.28.139). */
+    private de.familyprojekt.fenster.TastaturHilfe tastaturHilfe;
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { if (tastaturHilfe != null) tastaturHilfe.beruehrt(e); return super.dispatchTouchEvent(e); }
     @Override public void registerPlugin(Class<? extends com.getcapacitor.Plugin> plugin) {
         String name = plugin.getName();
         if (!eigene && (name.startsWith("de.familyprojekt.privatebrain.") || name.startsWith("de.familyprojekt.hintergrund.")) && !PB_ERLAUBT.contains(name)) return;
         super.registerPlugin(plugin);
     }
+    /** Je Start der App einmal, neben dem Hauptfaden: alte lesbare Kopien (Teilen, Drucken, Mail-Anlagen, Kamerabilder) entfernen. */
+    private static final java.util.concurrent.atomic.AtomicBoolean geraeumt = new java.util.concurrent.atomic.AtomicBoolean();
+    private void zwischenkopienRaeumen() {
+        if (!geraeumt.compareAndSet(false, true)) return;
+        java.io.File cache = getCacheDir(), bilder = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
+        new Thread(() -> {
+            try { long jetzt = System.currentTimeMillis(); Zwischenkopien.zwischenspeicher(cache, jetzt); Zwischenkopien.raeumen(bilder, Zwischenkopien.KAMERA, false, jetzt); }
+            catch (RuntimeException egal) { /* Aufräumen hält den Start nie auf */ }
+        }, "zwischenkopien").start();
+    }
     @Override public void onCreate(Bundle state) {
         AppNetwork.initialize(this);
         FamilyOutputCache.start(this);
+        zwischenkopienRaeumen();
         eigene = true;
         registerPlugin(de.familyprojekt.workflowpdf.pro.ProFilesPlugin.class);
         registerPlugin(FamilienakteNetworkPlugin.class);
@@ -61,10 +75,12 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         eigene = false;
         super.onCreate(state);
         de.familyprojekt.fenster.FensterRaender.anInhalt(this); // Leisten, Fensterleiste, Tasten, Tastatur – am Inhalt, nie am Fenster; Capacitors Weg ist aus (insetsHandling)
+        de.familyprojekt.fenster.TastenStreifen.anwenden(this);   // Android 15, dunkles System: eingeblendete Tasten sonst kaum zu sehen (2.28.139)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) workerWeg();
         vollbild();
         if (bridge == null) return;
         leisteUeberDerSeite((View) bridge.getWebView().getParent());
+        tastaturHilfe = new de.familyprojekt.fenster.TastaturHilfe(this, bridge.getWebView());
         // Internetschalter (Standard aus): auch Bilder, Schriften und der Service Worker bleiben im Gerät.
         // Textzoom fest 100 %: die WebView vergrößert sonst nur den Text nach der System-Schriftgröße (Chrome zoomt die
         // ganze Seite). Folge war eine 1,5-fach große, zerschossene Darstellung gegenüber der PWA (Klaus 2026-10-28).
@@ -153,6 +169,12 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
             ? "document.documentElement.style.setProperty('--unten-frei','" + untenFreiPx + "px')"
             : "document.documentElement.style.removeProperty('--unten-frei')";
         bridge.getWebView().post(() -> bridge.getWebView().evaluateJavascript(js, null));
+    }
+
+    /** Hell/Dunkel-Wechsel des Systems lädt die Seite nicht neu (configChanges) – der Streifen hinter den Tasten zieht hier nach. */
+    @Override public void onConfigurationChanged(android.content.res.Configuration neu) {
+        super.onConfigurationChanged(neu);
+        de.familyprojekt.fenster.TastenStreifen.anwenden(this);
     }
 
     @Override public void onMultiWindowModeChanged(boolean geteilt, android.content.res.Configuration neu) {

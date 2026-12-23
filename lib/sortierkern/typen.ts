@@ -52,6 +52,18 @@ export type Datei = {
   /** 0.4.48 (HS5 20.12.): getrennter Brief – aus welcher Datei und welchen Seiten (1-basiert) er stammt. Geht als Index-Feld `herkunft` an die Akte:
    *  eine erneute Übergabe desselben Briefs (andere Bytes nach neuem Trennen) aktualisiert dort die vorhandene Unterlage statt einer zweiten. */
   herkunft?: Herkunft;
+  /** 0.4.50 (HS5 21.12.): Ordner, aus dem die Datei kam, und ihr Pfad darin – in der Liste können mehrere Ordner stehen, und eine geänderte Datei heißt
+   *  dort „Name (2)“. Nur zum Wieder-Öffnen des Originals, geht nicht in den Index. */
+  quelle?: { art: string; name: string; merkId?: string; pfad: string };
+  /** 0.4.54 (HS5 22.12.): von dir bearbeitete Fassung (Markierungen, Notizen, Seiten) – Pfad des unveränderten Originals in derselben Liste.
+   *  Nur Oberfläche; in den Index geht `fassungVonSha`. */
+  fassungVon?: string;
+  /** SHA-256 dieses Originals, beim Anlegen der Fassung gemerkt (gilt auch, wenn das Original die Liste schon verlassen hat). Index-Feld `fassungVon`:
+   *  die Akte hebt das Original am Eintrag auf und verknüpft beides. */
+  fassungVonSha?: string;
+  /** 0.4.54 (HS5 22.12.): nur im Übergabe-Index – diese Datei ist die bereinigte Kopie eines gespeicherten Briefs, hier dessen SHA-256. Die Akte
+   *  erkennt daran einen früher (mit Resten) übergebenen Brief wieder. In der Liste selbst nie gesetzt. */
+  bereinigtVon?: string;
   /** 0.4.44 (FA 2.28.122): Vorgang, zu dem der Brief gehört (aus dem KI-Plan), ≤ 120 Zeichen – geht als Index-Feld `vorgang` an die Akte,
    *  die einen offenen Vorgang gleichen Namens nutzt oder EINEN anlegt. Der Kern sortiert nicht danach. */
   vorgang?: string;

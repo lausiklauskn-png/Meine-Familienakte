@@ -4,6 +4,7 @@
  *  Akte werden bewusst nicht benutzt: dort kann ein anderes Modell (mittel/groß, 768/1024 Werte) gewählt sein, und Modelle
  *  werden nicht vermischt. Alles bleibt im Speicher dieses Geräts; nichts wird gemerkt außer den zwei Schaltern. */
 import { antwortFilter, netzKorpusEintraege, type NetzAntwortEinstellung, type NetzDokument } from "../lib/netz-antwort.ts";
+import { proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
 
 type Rdv = {
   _meta?: { network?: string; answering?: boolean; answeredCount?: number };
@@ -29,6 +30,15 @@ export function einstellungMerken(e: NetzAntwortEinstellung) {
 /** Steht Modul 23 gerade in einem eigenen Netz? Bei jeder Frage neu gelesen. */
 export const imEigenenNetz = () => w().SbkimRendezvous?._meta?.network === "eigen";
 
+/** Darf die Akte gerade antworten? Ist ein Pro-Tresor eingerichtet, muss er offen sein; nicht erreichbar oder ein Fehler zählt als gesperrt. Ohne Pro-Tresor gibt es kein Schloss
+ *  („getrennt“). Schalter `__netzSperreAlt` = alter Stand (2.28.138: das Antworten lief bei gesperrtem Tresor weiter). */
+export async function akteOffen(): Promise<boolean> {
+  if ((globalThis as { __netzSperreAlt?: boolean }).__netzSperreAlt) return true;
+  if (!proTresorVerfuegbar()) return true;
+  try { const s = (await proTresor.zustand()).status; return s === "offen" || s === "getrennt"; } catch { return false; }
+}
+export const AKTE_GESPERRT = "Antworten ist aus: die Akte ist gesperrt.";
+
 let an = false;
 let anzahl = 0;
 export const antwortStand = () => ({ an: an && !!w().SbkimRendezvous?._meta?.answering, anzahl, beantwortet: Number(w().SbkimRendezvous?._meta?.answeredCount) || 0 });
@@ -38,6 +48,7 @@ export async function antwortenAn(docs: NetzDokument[], e: NetzAntwortEinstellun
   const r = w().SbkimRendezvous, emb = w().SbkimEmbedding, echt = w().SbkimMatch;
   if (!r || typeof r.enableAnswering !== "function" || typeof r.configure !== "function") return { ok: false, reason: "Die Netz-Bausteine sind noch nicht geladen." };
   if (!imEigenenNetz()) return { ok: false, reason: "Antworten gibt es nur im eigenen Netz. Im Fenster „Verbinden …“ unter „Netz“ ein eigenes Netz wählen (Beitritts-Link oder Code)." };
+  if (!(await akteOffen())) return { ok: false, reason: AKTE_GESPERRT };
   if (!echt || typeof echt.queryLocal !== "function") return { ok: false, reason: "Der Treffer-Baustein (Modul 04) ist nicht geladen." };
   if (!emb || typeof emb.embedPassage !== "function") return { ok: false, reason: "Dafür braucht es das Sprachmodell der Netz-Bausteine." };
   if (r._meta?.answering) antwortenAus();
@@ -57,8 +68,9 @@ export async function antwortenAn(docs: NetzDokument[], e: NetzAntwortEinstellun
   } catch (err) {
     return { ok: false, reason: `Das Sprachmodell ist nicht bereit (${String((err as Error)?.message || err).slice(0, 120)}). Es wird beim ersten Mal aus dem Internet geladen.` };
   }
+  if (!(await akteOffen())) return { ok: false, reason: AKTE_GESPERRT }; // während des Vorbereitens gesperrt
   const auszuege = e.ausschnitt ? new Map(eintraege.filter((x) => x.auszug).map((x) => [x.anchorId, x.auszug])) : null;
-  try { r.configure({ prepareCorpus: async () => korpus, match: antwortFilter(echt, { eigen: imEigenenNetz, auszuege }) }); }
+  try { r.configure({ prepareCorpus: async () => korpus, match: antwortFilter(echt, { eigen: imEigenenNetz, auszuege, offen: akteOffen }) }); }
   catch (err) { return { ok: false, reason: String((err as Error)?.message || err) }; }
   echt.setLocalCorpus?.(korpus);
   if (typeof r.connectAndAnnounce === "function") {

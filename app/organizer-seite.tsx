@@ -3,7 +3,7 @@
 // Übergabe stellt die Brücke public/apps/fa-organizer-bruecke.js. Was der Organizer übergibt, geht in den Eingang der Akte – mit
 // seiner Sortierung als Vorschlag; von dir Bestätigtes legt der Eingang danach selbst ab (alle Prüfungen wie sonst auch).
 import { SCHON_IN_AKTE, schonInAkteText } from "../lib/organizer-aktualisieren.ts";
-import { FREMD_NEIN } from "../lib/fremdsprache";
+import { fremdOffen, FREMD_NEIN } from "../lib/fremdsprache";
 import { fremdFrage } from "./fremd-frage";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -82,6 +82,8 @@ export type FamilienakteRahmen = {
   personenStand: () => string;
   /** 2.28.123 (HS4 3c): Prüft Text vor dem Kopieren/Senden gegen das Profil der Akte – nur ja/nein und Grund, nie einen Namen. */
   leckPruefen: (text: string) => Promise<{ leck: boolean; grund: string; kennung?: string; kennungen: string[] }>;
+  /** 2.28.139: `leckPruefen` stellt die Rückfrage bei Text in einer anderen Sprache selbst – der Organizer fragt dann nicht noch einmal. */
+  fremdFragt: boolean;
   /** 2.28.123 (DO-Vorschlag): die Wahl „Gesundheit verdeckt / frei“ der Akte (✦-Fenster) – ab Werk „verdeckt“. Nur lesend. */
   gesundheitZurKi: () => "verdeckt" | "frei";
   /** 2.28.125 (3): zweites Ziel „Private Akte“ über den Pro-Tresor – kann gerade übergeben werden? (Brücke: DO_RAHMEN.zielBereit) */
@@ -131,9 +133,13 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
   personenStand: personenStandRahmen,
   // 2.28.138: der Organizer fragt vor jedem Kopieren und Senden hier nach – darum auch die Rückfrage bei Text in einer anderen Sprache
   leckPruefen: async (text) => {
-    const l = (await import("./claude-direkt")).leckVorDemSenden(String(text || ""), akteProfil());
-    return l.leck || await fremdFrage(text) ? l : { leck: true, grund: FREMD_NEIN, kennungen: [] };
+    const { leckVorDemSenden, kennungenMit } = await import("./claude-direkt"), l = leckVorDemSenden(String(text || ""), akteProfil());
+    if (l.leck || await fremdFrage(text)) return l;
+    // 2.28.139 (Bitte der Datei-Organizer-Sitzung): welche Briefe fremdsprachig sind, damit nur sie zurückbleiben und nicht der ganze Teil
+    const kennungen = kennungenMit(String(text || ""), fremdOffen);
+    return { leck: true, grund: FREMD_NEIN, ...(kennungen.length ? { kennung: kennungen[0] } : {}), kennungen };
   },
+  fremdFragt: true,
   // derselbe Schalter wie lib/claude-akte.ts gesundheitVerdecken() – hier ohne Import (das Modul lädt beim Start der Akte)
   gesundheitZurKi: () => { try { return localStorage.getItem("familienakte-ki-gesundheit-v1") === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } },
   privateAkte: { bereit: async () => { const grund = await (await import("./organizer-private-akte")).privateAkteBereit(); return grund ? { ok: false, grund } : { ok: true }; } },

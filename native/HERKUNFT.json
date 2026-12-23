@@ -287,6 +287,34 @@
       "commit": "69f31f32317cd6046664672cc60131d62bdf9f96",
       "sha256": "853bf8214e784cb55d95dfdf0bdeed8ca901df81a3fe70d499fee26e8ed9c2dc",
       "zweck": "Rechenprobe zu FensterRaender"
+    },
+    "android/app/src/main/java/de/familyprojekt/fenster/TastaturHilfe.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/fenster/TastaturHilfe.java",
+      "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
+      "sha256": "e483bb93507e512cbf71c4ff836f41fc1860831f6dc72d743a95b4cc07970b59",
+      "zweck": "Bildschirmtastatur nach dem Antippen neu verbinden; gemeinsam für alle Pro-Apps"
+    },
+    "android/app/src/test/java/de/familyprojekt/fenster/TastaturHilfeTest.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/test/java/de/familyprojekt/fenster/TastaturHilfeTest.java",
+      "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
+      "sha256": "1fcd290150328f19d97b59fba30157ee9e40844e86babeb6452287800de4afe5",
+      "zweck": "Rechenprobe zu TastaturHilfe"
+    },
+    "android/app/src/main/java/de/familyprojekt/fenster/TastenStreifen.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/fenster/TastenStreifen.java",
+      "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
+      "sha256": "99bb4af8b73cb0879c811026da8d226f4cf4124e756b1bd20add3ac2bb58673d",
+      "zweck": "Android 15 mit dunklem System: dunkler Streifen hinter den drei Tasten; gemeinsam für alle Pro-Apps"
+    },
+    "android/app/src/test/java/de/familyprojekt/fenster/TastenStreifenTest.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/test/java/de/familyprojekt/fenster/TastenStreifenTest.java",
+      "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
+      "sha256": "5a9ed4a438bffb84cf29b72f1e9464f1d6041c07a89da43297965440afb2489c",
+      "zweck": "Rechenprobe zu TastenStreifen"
     }
   }
 }

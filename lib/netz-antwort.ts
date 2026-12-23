@@ -6,7 +6,8 @@
  *    im öffentlichen Netz nie, auch nicht, wenn das Netz während des Antwortens gewechselt wird;
  *  - Antwortzeile: Titel · Bereich · Datum; ein kurzer Ausschnitt nur mit dem Schalter „Mit Ausschnitt“;
  *  - geschützte Unterlagen (Gesundheit & Pflege, Vorsorge, Gesundheitswörter im Titel) nur mit „Gesundheit einbeziehen“;
- *  - aus der Akte genommene Unterlagen nie.
+ *  - aus der Akte genommene Unterlagen nie;
+ *  - bei gesperrter Akte (Pro-Tresor zu oder nicht erreichbar, abgemeldet) antwortet nichts – bei jeder Frage neu geprüft, im Zweifel keine Antwort (HS5 23.12.2026).
  * Vorbild: BookLedgerPro `src/domain/ueberall.js` (antwortFilter, ausschnittLabel) und `src/sbkim/netz.js`.
  */
 import { kurzfassungGeschuetzt } from "./tresor-kurzfassung.ts";
@@ -75,13 +76,16 @@ type Match = { queryLocal: (frage: string, k?: number, opts?: unknown) => Promis
 /**
  * Antwort-Filter für Modul 23 (`configure({ match })`): erbt alles von Modul 04, nur `queryLocal` ist umhüllt.
  *  - Kein eigenes Netz → leere Antwort (bei JEDER Frage neu geprüft).
+ *  - Akte gesperrt (`offen` meldet nicht ausdrücklich ja oder scheitert) → leere Antwort, geprüft vor und nach dem Suchen.
  *  - Mit Ausschnitt: hängt an jede Zeile einen kurzen Ausschnitt um die Suchwörter.
  */
-export function antwortFilter(echt: Match, p: { eigen: () => boolean; auszuege: Map<string, string> | null }): Match {
+export function antwortFilter(echt: Match, p: { eigen: () => boolean; auszuege: Map<string, string> | null; offen: () => Promise<boolean> }): Match {
   const f = Object.create(echt) as Match;
+  const darf = async () => { try { return p.eigen() === true && (await p.offen()) === true; } catch { return false; } };
   f.queryLocal = async (frage: string, k?: number, opts?: unknown) => {
-    if (typeof p.eigen !== "function" || !p.eigen()) return [];
+    if (!(await darf())) return [];
     const hits = await echt.queryLocal(frage, k, opts);
+    if (!(await darf())) return []; // während des Suchens gesperrt
     return (Array.isArray(hits) ? hits : []).map((h) => {
       const t = p.auszuege && h && typeof h.anchorId === "string" ? p.auszuege.get(h.anchorId) || "" : "";
       return t ? { ...h, label: ausschnittLabel(String(h.label || ""), t, frage) } : h;

@@ -11,19 +11,25 @@ import { laufText } from "../stapel-werkzeug/aktiv-text.ts";
 const SCHLUESSEL = "familienakte-genau-warteliste-v1";
 export const GENAU_ID = "genau-lesen";
 export const BEDEUTUNG_NEU = "familienakte:bedeutung-neu";
-export type GenauStand = { liste: Array<{ id: string; name: string }>; angehalten: boolean; fertig: number };
+/** `fristen`: der ganze Text wurde beim Ankommen nicht gelesen (alte oder lange Unterlage) – danach auf kommende Fristen durchsehen. */
+export type GenauStand = { liste: Array<{ id: string; name: string; fristen?: boolean }>; angehalten: boolean; fertig: number; /** gelesen, aber kein Text darin */ ohne?: number };
+const alt = () => !!(globalThis as { __textLesenAlt?: boolean }).__textLesenAlt; // Gegenprobe: Stand bis 2.28.138
 
 function lesen(): GenauStand {
-  try { const j = JSON.parse(localStorage.getItem(SCHLUESSEL) || "null"); if (j && Array.isArray(j.liste)) return { liste: j.liste.filter((x: { id?: unknown }) => typeof x?.id === "string"), angehalten: !!j.angehalten, fertig: Number(j.fertig) || 0 }; } catch { /* leer */ }
+  try { const j = JSON.parse(localStorage.getItem(SCHLUESSEL) || "null"); if (j && Array.isArray(j.liste)) return { liste: j.liste.filter((x: { id?: unknown }) => typeof x?.id === "string"), angehalten: !!j.angehalten, fertig: Number(j.fertig) || 0, ohne: Number(j.ohne) || 0 }; } catch { /* leer */ }
   return { liste: [], angehalten: false, fertig: 0 };
 }
 function schreiben(s: GenauStand) { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(s)); } catch { /* nur in dieser Sitzung */ } }
 export const genauStand = () => lesen();
 
-/** Gescannte Unterlagen (PDF/Bild) vormerken; schon vorgemerkte nicht doppelt. */
-export function genauVormerken(docs: Array<{ id: string; name: string; mime?: string }>) {
+/** Lässt sich darin Text lesen? PDF und Fotos. */
+export const textLesbar = (d: { name: string; mime?: string }) => /^(application\/pdf|image\/(jpeg|png|webp))/.test(d.mime || "") || /\.(pdf|jpe?g|png|webp)$/i.test(d.name);
+/** Gescannte Unterlagen (PDF/Bild) vormerken; schon vorgemerkte nicht doppelt. `fristen`: danach auch auf kommende Fristen durchsehen;
+ *  `weiter`: ausdrücklich gestartet („Text lesen“) – ein angehaltener Lauf geht weiter. */
+export function genauVormerken(docs: Array<{ id: string; name: string; mime?: string }>, o: { fristen?: boolean; weiter?: boolean } = {}) {
   const s = lesen(); const da = new Set(s.liste.map((x) => x.id));
-  for (const d of docs) if (!da.has(d.id) && (/^(application\/pdf|image\/(jpeg|png|webp))/.test(d.mime || "") || /\.(pdf|jpe?g|png|webp)$/i.test(d.name))) { s.liste.push({ id: d.id, name: d.name }); da.add(d.id); }
+  for (const d of docs) if (!da.has(d.id) && textLesbar(d)) { s.liste.push({ id: d.id, name: d.name, ...(o.fristen ? { fristen: true } : {}) }); da.add(d.id); }
+  if (o.weiter) s.angehalten = false;
   schreiben(s);
   return s.liste.length;
 }
@@ -31,7 +37,9 @@ export function genauVormerken(docs: Array<{ id: string; name: string; mime?: st
 type Zeile = { text: string; x?: number; y: number; w?: number; h?: number };
 type Dienste = {
   datei: (id: string) => Promise<File>;
+  /** Text aller Seiten, durch Seitenvorschub getrennt (eigene Textebene und Erkanntes); `seiten` nur Erkanntes, null = eigene Textebene */
   setzen: (id: string, text: string, seiten: Array<Zeile[] | null>) => Promise<unknown>;
+  fristen?: (id: string, text: string, name: string) => Promise<unknown>;
   /** Proben dürfen die Erkennung stellen; sonst Lesekern „Genau“ */
   ocr?: (c: HTMLCanvasElement) => Promise<Zeile[]>;
   nachher?: () => void | Promise<void>;
@@ -40,23 +48,25 @@ type Dienste = {
 let laeuft = false, haltWunsch = false;
 const OCR_BREITE = 1800;
 
-async function seitenLesen(file: File, ocr: (c: HTMLCanvasElement) => Promise<Zeile[]>, je: (i: number, n: number) => boolean): Promise<Array<Zeile[] | null> | null> {
-  const out: Array<Zeile[] | null> = [];
+type Seite = { zeilen: Zeile[] | null; text: string };
+const gelesen = (zeilen: Zeile[]): Seite => ({ zeilen, text: zeilen.map((z) => z.text).join("\n") });
+async function seitenLesen(file: File, ocr: (c: HTMLCanvasElement) => Promise<Zeile[]>, je: (i: number, n: number) => boolean): Promise<Array<Seite> | null> {
+  const out: Seite[] = [];
   if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
     const { loadPdfJs } = await import("./file-viewer");
-    const lib = await loadPdfJs() as unknown as { getDocument: (o: { data: Uint8Array }) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getViewport: (o: { scale: number }) => { width: number; height: number }; getTextContent: () => Promise<{ items: Array<{ str?: string }> }>; render: (o: unknown) => { promise: Promise<void> } }>; destroy?: () => Promise<void> }> } };
+    const lib = await loadPdfJs() as unknown as { getDocument: (o: { data: Uint8Array }) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getViewport: (o: { scale: number }) => { width: number; height: number }; getTextContent: () => Promise<{ items: Array<{ str?: string; hasEOL?: boolean }> }>; render: (o: unknown) => { promise: Promise<void> } }>; destroy?: () => Promise<void> }> } };
     const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
     try {
       for (let i = 1; i <= pdf.numPages; i++) {
         if (!je(i, pdf.numPages)) return null;
         const page = await pdf.getPage(i);
-        const eigen = (await page.getTextContent().catch(() => ({ items: [] }))).items.map((x) => x.str || "").join(" ").trim();
-        if (eigen.length > 40) { out.push(null); continue; } // eigene Textebene: nichts zu lesen
+        const eigen = (await page.getTextContent().catch(() => ({ items: [] }))).items.map((x) => (x.str || "") + (x.hasEOL ? "\n" : " ")).join("").replace(/[ \t]+/g, " ").trim();
+        if (eigen.length > 40) { out.push({ zeilen: null, text: alt() ? "" : eigen }); continue; } // eigene Textebene: nichts zu lesen
         const v1 = page.getViewport({ scale: 1 }); const vp = page.getViewport({ scale: OCR_BREITE / v1.width });
         const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
         const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
         await page.render({ canvasContext: x, viewport: vp, intent: "print" }).promise; // ohne requestAnimationFrame (auch bei dunklem Bildschirm)
-        try { out.push(await ocr(c)); } finally { c.width = c.height = 0; }
+        try { out.push(gelesen(await ocr(c))); } finally { c.width = c.height = 0; }
       }
     } finally { await pdf.destroy?.().catch(() => undefined); }
   } else {
@@ -64,7 +74,7 @@ async function seitenLesen(file: File, ocr: (c: HTMLCanvasElement) => Promise<Ze
     const bmp = await createImageBitmap(file); const f = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width * f); c.height = Math.round(bmp.height * f);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-    try { out.push(await ocr(c)); } finally { c.width = c.height = 0; }
+    try { out.push(gelesen(await ocr(c))); } finally { c.width = c.height = 0; }
   }
   return out;
 }
@@ -97,15 +107,18 @@ export async function genauLauf(d: Dienste): Promise<number> {
         melden({ n: i - 1, gesamt: m, text: laufText({ pdf: nr, pdfs: gesamt, seite: i, seiten: m, name: ein.name }), steuern: "anhalten" });
         void arbeitDienst.update(`Genau lesen · ${laufText({ pdf: nr, pdfs: gesamt, seite: i, seiten: m })}`, i, m).catch(() => undefined);
         return !haltWunsch;
-      }).catch(() => [] as Array<Zeile[] | null>);
+      }).catch(() => [] as Seite[]);
       if (seiten === null) { const a = lesen(); schreiben({ ...a, angehalten: true }); melden({ text: `Angehalten – ${a.liste.length} ${a.liste.length === 1 ? "Unterlage wartet" : "Unterlagen warten"}`, steuern: "weiter" }); return n; }
-      const text = seiten.map((z) => (z || []).map((x) => x.text).join("\n")).filter(Boolean).join("\n\n");
-      if (seiten.some(Boolean)) { await d.setzen(ein.id, text, seiten).catch(() => undefined); n++; }
-      const a = lesen(); schreiben({ ...a, liste: a.liste.filter((x) => x.id !== ein.id), fertig: a.fertig + 1 });
+      // 2.28.139: auch Seiten mit eigener Textebene zählen – vorher fehlte ihr Text im Ergebnis, sobald eine Seite daneben gescannt war
+      const text = seiten.map((x) => x.text).join("\f"), da = !!text.trim();
+      if (da || seiten.some((x) => x.zeilen)) { await d.setzen(ein.id, text, seiten.map((x) => x.zeilen)).catch(() => undefined); n++; }
+      if (da && ein.fristen && !alt()) await d.fristen?.(ein.id, text, ein.name).catch(() => undefined);
+      const a = lesen(); schreiben({ ...a, liste: a.liste.filter((x) => x.id !== ein.id), fertig: a.fertig + 1, ohne: (a.ohne || 0) + (da ? 0 : 1) });
       await d.nachher?.();
     }
-    const a = lesen(); schreiben({ liste: [], angehalten: false, fertig: 0 });
-    vorgangMelden({ id: GENAU_ID, name: "Genau lesen", fertig: true, text: `✓ ${a.fertig} ${a.fertig === 1 ? "Unterlage" : "Unterlagen"} genau gelesen – Suche aktualisiert` });
+    const a = lesen(); schreiben({ liste: [], angehalten: false, fertig: 0, ohne: 0 });
+    const schnell = !d.ocr && (await import("./lesekern")).genauAusgefallen(); // „Genau“ antwortet nicht: gelesen hat „Schnell“
+    vorgangMelden({ id: GENAU_ID, name: "Genau lesen", fertig: true, text: `✓ ${a.fertig} ${a.fertig === 1 ? "Unterlage" : "Unterlagen"} ${schnell ? "„Schnell“" : "genau"} gelesen – Suche aktualisiert${a.ohne ? ` · ${a.ohne} ohne lesbaren Text` : ""}` });
     if (n) window.dispatchEvent(new Event(BEDEUTUNG_NEU));
     return n;
   } finally { laeuft = false; await arbeitDienst.stop().catch(() => undefined); }
@@ -120,6 +133,22 @@ export function genauSteuernAnbinden(weiter: () => void) {
   };
   window.addEventListener(VORGANG_STEUERN, h);
   return () => window.removeEventListener(VORGANG_STEUERN, h);
+}
+
+/** 2.28.139: Beim Einlesen einer einzelnen Datei liest das Prüf-Fenster nur den Anfang (Texterkennung 5, Textebene 30 Seiten) und bei
+ *  gemischten PDF nur die Textebene, damit das Ablegen nicht wartet. Steht dahinter noch Ungelesenes, liest die Akte die ganze Unterlage nach dem Ablegen im Hintergrund. */
+export async function restUngelesen(file: File): Promise<boolean> {
+  if (alt() || !(/\.pdf$/i.test(file.name) || file.type === "application/pdf")) return false;
+  try {
+    const { loadPdfJs, PDFTEXT_SEITEN } = await import("./file-viewer"), { OCR_SEITEN } = await import("./ki-auftrag-dialog");
+    const pdf = await (await loadPdfJs() as unknown as { getDocument: (o: { data: Uint8Array }) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items: Array<{ str?: string }> }> }>; destroy?: () => Promise<void> }> } }).getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    try {
+      if (pdf.numPages > PDFTEXT_SEITEN) return true;
+      let mit = 0, ohne = 0;
+      for (let i = 1; i <= pdf.numPages; i++) if ((await (await pdf.getPage(i)).getTextContent()).items.map((x) => x.str || "").join(" ").trim().length > 40) mit++; else ohne++;
+      return ohne > OCR_SEITEN || (mit > 0 && ohne > 0); // gemischt: das Prüf-Fenster nimmt die Textebene und lässt die gescannten Seiten aus
+    } finally { await pdf.destroy?.().catch(() => undefined); }
+  } catch { return false; }
 }
 
 /** Beim Teilen/Weitergeben/„lesbare Kopie“: aus dem gemerkten Zeilen-Stand eine unsichtbare Textschicht auf eine Kopie legen (das Original

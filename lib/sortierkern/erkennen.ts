@@ -607,7 +607,7 @@ const LOHN_ART = /\b(gehalts|lohn|entgelt|verdienst|bezüge|bezuege)\s*-?\s*(abr
 const NETTO_ABZUG = /(summe\s+)?netto\s*-?\s*(be-?\s*\/\s*)?abz(ü|ue)ge|abz(ü|ue)ge\s+vom\s+netto|sonstige\s+abz(ü|ue)ge/i;
 /** „Summe Netto Be-/Abzüge“ bzw. „Summe Nettoabzüge“ – der eigentliche Anker; nur wenn es keine Summe gibt, die erste Netto-Abzüge-Zeile. */
 const NETTO_SUMME = /summe\s+netto\s*-?\s*(be-?\s*\/\s*)?abz(ü|ue)ge/i;
-const AUSZAHLUNG = /(?<![\p{L}])(auszahlung(sbetrag)?|auszuzahlen(der\s+betrag)?|überweisung(sbetrag)?|ueberweisung(sbetrag)?|zahlbetrag)(?![\p{L}])/iu;
+const AUSZAHLUNG = /(?<![\p{L}])(ausz\.(?=\s*(?:betrag)?[^\p{L}]*\d)|ausza[hn][l1i]ungs?(?=\s*-?\s*(?:betrag)?[^\p{L}]*\d)|auszahlung(sbetrag)?|auszuzahlen(der\s+betrag)?|überweisung(sbetrag)?|ueberweisung(sbetrag)?|zahlbetrag)(?![\p{L}])/iu;
 const jahrAlt = () => !!(globalThis as { __lohnJahrAlt?: boolean }).__lohnJahrAlt;
 /** Spaltenkopf einer Jahres-/kumulierten Spalte („Jahr“, „kumuliert“, „Jahressumme“, „lfd. Jahr“, „bis lfd. Monat“, „seit Jahresbeginn“). */
 const JAHR_SPALTE = /(?<![\p{L}])(jahres(?:summe|wert|werte|betrag|betr(?:ä|ae)ge)|kumuliert|kumul\.|lfd\.?\s*jahr|bis\s+(?:lfd\.?\s*)?monat|seit\s+jahresbeginn|jahr)(?![\p{L}])/iu;
@@ -656,7 +656,17 @@ export function betragLohn(text: string): Wert | undefined {
   const gut = kandidaten.filter((k) => k.cent > 0 && !JAHR_ZEILE.test(k.zeile) && !(Number.isFinite(bruttoMonat) && k.cent > bruttoMonat + 100));
   // bleiben zwei, gilt die kleinere: eine aufgelaufene Summe ist nie kleiner als der Monat (DM/EUR: EUR ist kleiner)
   if (gut.length) return gut.reduce((a, b) => (b.cent < a.cent ? b : a)).w;
+  if (!kandidaten.length && !ohneNettoAlt()) return ohneAuszahlungswort(zeilen, abzugIdx, betraege, spalte);
   return kandidaten.length ? { ...kandidaten[0].w, sicher: false, grund: "Auszahlung größer als das Gesamt-Brutto des Monats bzw. ein Jahreswert – bitte prüfen" } : undefined;
+}
+/** 0.4.54 (HS5 22.12.2026, Klaus' Bildschirm: 120,00 € statt der Auszahlung): der Netto-Abzüge-Block ist da, aber das Wort „Auszahlung“ ist nicht lesbar – dann
+ *  galt bisher das Gesamt-Brutto, sogar sicher. Jetzt: der Betrag, der genau Netto − Abzüge (oder Netto + Bezüge) ist und unter dem Block steht; sonst offen. */
+function ohneAuszahlungswort(zeilen: string[], abzugIdx: number, betraege: (z: string) => string[], spalte: (n: number) => number): Wert | undefined {
+  if (zeilen.slice(abzugIdx + 12).some((z) => AUSZAHLUNG.test(z) && betraege(z).length)) return undefined; // weiter unten steht sie doch (lib/gehalt.ts liest sie)
+  const nur = (z?: string) => { const b = z ? betraege(z) : []; return b.length ? bCent(b[spalte(b.length)] ?? b[0]) : 0; };
+  const netto = nur(zeilen.slice(0, abzugIdx).reverse().find((z) => /(?<![\p{L}])netto\s*-?\s*(bezug|bezüge|verdienst|betrag|entgelt|lohn|gehalt)?(?![\p{L}])/iu.test(z) && !NETTO_ABZUG.test(z) && !JAHR_ZEILE.test(z) && betraege(z).length)), abz = nur(zeilen[abzugIdx]);
+  if (netto && abz) for (const ziel of [netto - abz, netto + abz]) for (const z of zeilen.slice(abzugIdx, abzugIdx + 12)) { const b = betraege(z).find((x) => bCent(x) === ziel); if (b && !JAHR_ZEILE.test(z)) return w(`${b.replace(/\s/g, ".")} €`, true, "Netto-Verdienst und Netto-Be-/Abzüge ergeben genau diesen Betrag darunter"); }
+  return w("", false, "Gehaltsabrechnung ohne lesbare Auszahlung – Brutto, Abzüge und Jahreswerte sind nie der Betrag, bitte prüfen");
 }
 const ohneNettoAlt = () => !!(globalThis as { __ohneNettoAlt?: boolean }).__ohneNettoAlt;
 /** 0.4.48 (HS5/Klaus 20.12., Gerätefund: Gehaltsabrechnung August 2012 mit Betrag 9.000,00 € – ohne Block „Netto-Abzüge“ nahm der allgemeine Leser
@@ -745,9 +755,12 @@ const KOPF_WORT = /^(brutto|netto|steuerklasse|stkl\.?|anteil|anteile|tage|summe
  *  oder Spaltenwörter, keine Rechtsform. */
 export function istTabellenkopf(s: string): boolean {
   if (tabellenkopfAlt()) return false;
-  const w = s.replace(/[|·:;,/]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  // 0.4.54 (HS5 22.12.2026, Klaus' Bildschirm): auch mit Leerzeichen um den Strich („SV - Tage“), „SV-Tg.“, „SV-AG-Anteil“ und als kurzer Rest („AV PV“, „SV-Tage KV“)
+  const w = s.replace(/[|·:;,/]+/g, " ").replace(/\s+[-–]\s+(?=\p{L})/gu, "-").trim().split(/\s+/).filter(Boolean);
+  const SPALTE = /^(?:[S5]V|St)-(?:Tage?|Tg|AG|AN)(?:-Anteile?)?\.?$/i, ZWEIG = /^(?:KV|RV|AV|PV|UV)$/;
+  if (w.length && w.every((x) => SPALTE.test(x) || ZWEIG.test(x) || /^(?:Anteile?|Tage|Tg\.?)$/i.test(x)) && (w.length > 1 || SPALTE.test(w[0]))) return true;
   if (w.length < 3 || /(?<![-\p{L}])(?:GmbH|mbH|AG|KG|OHG|UG|SE|GbR|KGaA)(?![-\p{L}])|e\.\s?[VK]\./u.test(s)) return false; // „SV-AG“ ist keine Rechtsform
-  const kurz = (x: string) => /^[A-ZÄÖÜ]{1,4}(?:-[A-Za-zÄÖÜäöüß]{1,8})?\.?$/.test(x) || /^[A-ZÄÖÜ][a-zäöü]?-[A-ZÄÖÜ][a-zäöüß]{1,8}$/.test(x) || KOPF_WORT.test(x.replace(/\.$/, ""));
+  const kurz = (x: string) => /^[A-ZÄÖÜ]{1,4}(?:-[A-Za-zÄÖÜäöüß]{1,8}){0,2}\.?$/.test(x) || /^[A-ZÄÖÜ][a-zäöü]?-[A-ZÄÖÜ][a-zäöüß]{1,8}$/.test(x) || KOPF_WORT.test(x.replace(/\.$/, ""));
   return w.filter(kurz).length >= Math.ceil(w.length * 0.75);
 }
 export function absenderSauber(s: string): string {

@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Trash2, FolderOpen, Check } from "lucide-react";
 import { InfoPopover } from "./ui-controls";
 import { denkt } from "./denkt";
+import { aufnehmenSicher } from "./aufnahme-sicher";
 import { createDictationSession, speechConstructor, type SpeechBrowser } from "../lib/browser-dictation";
 import {
-  STUFEN_FOLGE, aufnehmen, erkenne, freigeben, geladeneStufe, ladeGroesse, mb, probesatz, rechenStand, speicherUrteil, stufeLaden,
+  STUFEN_FOLGE, erkenne, freigeben, geladeneStufe, ladeGroesse, mb, probesatz, rechenStand, speicherUrteil, stufeLaden,
   stufeLoeschen, stufenName, trefferquote, urteilText, type Aufnahme, type Stufe,
 } from "../lib/sprachkern/spracherkennung.mjs";
 import { WHISPER_ORDNER, andereApps, entfernen, hfUrl, holen, paket, weiterNachStart } from "../lib/sprachkern/modellablage.mjs";
@@ -138,7 +139,7 @@ export function SpracherkennungKarte() {
     if (!(await mikro("testfeld"))) { setMeldung("Ohne Mikrofon-Erlaubnis geht es nicht."); return; }
     const k = sprache.split("-")[0];
     setLaeuft("hoert");
-    aufn.current = aufnehmen({ maxSek: 60, stilleEnde: Infinity });   /* hört bis „Fertig“ (Luft holen beendet nichts) */
+    aufn.current = aufnehmenSicher({ maxSek: 60, stilleEnde: Infinity });   /* hört bis „Fertig“ (Luft holen beendet nichts) */
     let ton: { audio: Float32Array };
     try { ton = await aufn.current.fertig; } catch (e) { aufn.current = null; setLaeuft(""); setMeldung(`Mikrofon: ${String((e as Error)?.message || e)}`); return; }
     aufn.current = null; setLaeuft("rechnet");

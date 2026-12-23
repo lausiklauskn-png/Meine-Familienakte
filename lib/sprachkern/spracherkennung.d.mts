@@ -29,7 +29,7 @@ export function freigeben(): void;
 export function geladeneStufe(): Stufe | null;
 export function freigebenImHintergrund(doc?: Document): void;
 export type Aufnahme = { fertig: Promise<{ audio: Float32Array; rate?: number }>; stopp: () => void };
-export function aufnehmen(o?: { maxSek?: number; stilleEnde?: number; beiPegel?: (p: number) => void }): Aufnahme;
+export function aufnehmen(o?: { maxSek?: number; stilleEnde?: number; beiPegel?: (p: number) => void; medien?: { getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream> } }): Aufnahme;
 export function geraetErkennung(o?: { stufe?: Stufe; beiArbeit?: (an: boolean) => void; beiPhase?: (p: "hoert" | "laedt" | "erkennt" | "") => void; url?: string; aufnahme?: typeof aufnehmen }): new () => {
   lang: string; continuous: boolean; interimResults: boolean;
   onstart: (() => void) | null; onend: (() => void) | null;

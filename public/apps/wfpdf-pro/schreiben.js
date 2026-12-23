@@ -6,6 +6,7 @@
      schreibt ihn hier gleich darüber: erst die Datei, dann den Text (überschreiben, nie löschen), dann die Vektoren weg (die Bedeutungssuche
      ordnet neu ein). Ohne Text (rec = null) bleibt es beim Weg des Kerns. Gegenprobe-Schalter window.__dateiAltLoeschen = alter Weg. */
   async function dateiMitText(DB, id, bytes, rec) {
+    if (DB.dateiMitText && !window.__dateiAltLoeschen) return DB.dateiMitText(id, bytes, rec);   // Tresor: ein Zug, gesammelt und verschlüsselt zwischengelegt (vault-db.js)
     if (!rec || window.__dateiAltLoeschen) { await DB.putFile(id, bytes); if (rec) await DB.put('texte', rec); return; }
     await DB.put('files', { id: id, bytes: bytes });
     await DB.put('texte', rec);
@@ -46,7 +47,7 @@
     B.merken = function () { if (!B.el || !B.fid) return; B.werte[B.fid].jetzt = B.el.value; if (!B.nachlauf && B.alt && B.alt.isConnected) B.alt.value = B.el.value; };
     B.auf = function (feld) { // Brücke für dieses Feld (neu oder gewandert)
       B.merken(); var fid = feld.closest('.feld').dataset.id, st = stelleVon(feld), w = B.werte[fid] = B.werte[fid] || { start: feld.value, jetzt: feld.value }, r = feld.getBoundingClientRect();
-      B.fid = fid; B.alt = feld; if (window.__ohneBruecke) return;
+      B.fid = fid; B.alt = feld;
       var el = document.createElement(feld.tagName === 'TEXTAREA' ? 'textarea' : 'input'); if (feld.type && el.tagName === 'INPUT') el.type = feld.type;
       ['inputmode', 'enterkeyhint', 'autocapitalize', 'autocomplete', 'autocorrect', 'spellcheck', 'lang', 'dir', 'aria-label'].forEach(function (a) { if (feld.hasAttribute(a)) el.setAttribute(a, feld.getAttribute(a)); });
       el.className = 'wpp-bruecke'; el.tabIndex = -1; el.dataset.keinUe = '';
@@ -97,7 +98,7 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wacheStellen); else wacheStellen();
   window.WPPCursorMerken = function (id) {
-    var S = window.__wfpdf.S; if (!S.doc || S.doc.id !== id) return function () {};
+    var S = window.__wfpdf.S; if (!S.doc || S.doc.id !== id || window.__ohneBruecke) return function () {}; // __ohneBruecke: nur Gegenprobe, die GANZE Brücke (auch ihr Schluss setzt den Fokus zurück)
     if (bruecke && bruecke.id !== id) bruecke.schluss();
     if (bruecke) { bruecke.n++; bruecke.nachlauf = false; clearTimeout(bruecke.uhr); } else bruecke = brueckeAuf(id);
     var B = bruecke, zu = false;
@@ -112,7 +113,7 @@
     // Der Dokumentname im Kopf ebenso: der Kern setzt beim Zeichnen den gelesenen Namen ein, die letzten Zeichen kämen weg
     var nameEl = document.getElementById('edName'), getippt = null, nameStelle = null, nameTippt = function () { getippt = nameEl.value; nameStelle = stelleVon(nameEl); }; if (nameEl) nameEl.addEventListener('input', nameTippt);
     try {
-    try { await w.oeffneDok(id); } finally { history.pushState = push; if (nameEl) nameEl.removeEventListener('input', nameTippt); }
+    try { await w.oeffneDok(id, null, { auffrischen: true }); } finally { history.pushState = push; if (nameEl) nameEl.removeEventListener('input', nameTippt); }
     var neu = S.doc; if (!alt || !neu || neu === alt || neu.id !== id || window.__nichtNachtragen) return;
     var spaet = [], name = getippt != null && (getippt.trim() || 'Dokument') !== neu.name;
     if (name) { var ns = stelleVon(nameEl), imNamen = document.activeElement === nameEl; nameEl.value = getippt; if (imNamen) stelleSetzen(nameEl, nameStelle || ns); } // sofort, vor der nächsten Taste

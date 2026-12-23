@@ -40,8 +40,12 @@ function kennungenVon(text: string, profil: MaskeProfil): string[] {
     for (const t of teile) { const k = t.match(/^(?:###\s*)?(T\d+|D\d{2,3})\b/)?.[1]; if (k && leckAusProfil(t, profil)) return [k]; }
     return [];
   }
+  return kennungenMit(text, (blk) => !!leckIn(blk, profil));
+}
+/** Kennungen der Schriftstücke, deren Text `trifft` erfüllt. */
+export function kennungenMit(text: string, trifft: (blk: string) => boolean): string[] {
   const out: string[] = []; let k = "", blk: string[] = [];
-  const fertig = () => { if (k && leckIn(blk.join("\n"), profil) && !out.includes(k)) out.push(k); };
+  const fertig = () => { if (k && trifft(blk.join("\n")) && !out.includes(k)) out.push(k); };
   for (const z of text.split("\n")) { const m = z.trim().match(MARKE_RE); if (m) { fertig(); k = m[1]; blk = []; } else blk.push(z); }
   fertig();
   return out;

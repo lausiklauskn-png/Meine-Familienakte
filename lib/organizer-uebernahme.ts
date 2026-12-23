@@ -5,7 +5,7 @@
  * Was der Organizer als doppelt markiert hat, wird nicht geholt, wenn das Gegenstück im selben Ordner liegt.
  * Rein, ohne Browser. Der Index ist fremder Inhalt: nur schlichte Texte, feste Längen, keine Pfade.
  */
-import { bereinigtVonLesen, herkunftLesen, organizerHerkunftAlt } from "./organizer-aktualisieren.ts";
+import { bereinigtVonLesen, fassungAlt, fassungVonLesen, herkunftLesen, organizerHerkunftAlt } from "./organizer-aktualisieren.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { KiAblage } from "./ki-sortieren-eingang";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
@@ -107,11 +107,12 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
   for (const f of dateien) da.set(organizerSchluessel(f), (da.get(organizerSchluessel(f)) || 0) + 1);
   const namenDa = new Set(dateien.map((f) => f.name.toLocaleLowerCase("de")));
 
-  for (const f of dateien) {
-    const k = organizerSchluessel(f), r = imIndex.get(k);
-    if (!r || da.get(k) !== 1) continue;
-    const gegenstueck = plain(r.doppeltVon, 255).toLocaleLowerCase("de");
-    if (r.pruefstand === "doppelt" && gegenstueck && gegenstueck !== f.name.toLocaleLowerCase("de") && oben.has(gegenstueck) && namenDa.has(gegenstueck)) { aus.doppelt.add(k); continue; }
+  // 2.28.139 (Organizer ab 0.4.54): `fassungVon` = Prüfsumme des Originals, aus dem eine bearbeitete Fassung entstand. Das Original kommt mit, auch
+  // wenn nur die Fassung bestätigt ist – es bekommt dann deren Einordnung (daher stammt sie) und geht als eigene, unveränderte Unterlage mit in die Akte.
+  const fassungen = new Map<string, Record<string, unknown>>();
+  if (!fassungAlt()) for (const r of imIndex.values()) { const von = r && fassungVonLesen(r.fassungVon); if (r && von && !fassungen.has(von)) fassungen.set(von, r); }
+  const fassungAus = (r: Record<string, unknown>) => [bereinigtVonLesen(r.sha256), bereinigtVonLesen(r.bereinigtVon)].map((s) => (s ? fassungen.get(s) : undefined)).find(Boolean);
+  const lesen = (r: Record<string, unknown>, f: OrganizerDatei) => {
     const vorschlag: UebergabeVorschlag = { quelle: ORGANIZER_QUELLE, name: f.name };
     const bereich = plain(r.kategorie, 100), art = plain(r.schriftstueck, 100);
     // Eigene Kategorie aus dem Organizer (Klaus 16.11.): nur wenn dort von Hand gesetzt oder daraus gelernt – sie entsteht hier mit dem Bestätigen.
@@ -142,14 +143,14 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     if (vonDir.length) teile.push(`Im Organizer von dir bestätigt: ${vonDir.join(", ")}`);
     if (pruefen.length) teile.push(`Dort noch unsicher: ${pruefen.join(", ")}`);
     if (teile.length) vorschlag.hinweis = teile.join(" · ").slice(0, 1000);
-    if (!vorschlag.lebensbereich && !vorschlag.dokumentart && !vorschlag.hinweis) continue;
+    if (!vorschlag.lebensbereich && !vorschlag.dokumentart && !vorschlag.hinweis) return null;
     // Klaus 30.11.2026: im Organizer von dir (oder von der großen KI) bestätigt = fertig, direkt abgelegt. Abgelaufene Frist: nur ablegen,
     // keine offene Frist; kommende Frist mit Erinnerung. Unsicheres (ein Feld „bitte prüfen“, gesperrt, ohne Bereich) bleibt im Eingang.
     let fertig: KiAblage | undefined;
     if (!gesperrt && r.pruefstand !== "doppelt" && sicherheit.kategorie === "von dir" && vorschlag.lebensbereich && !pruefen.length) {
       const frist = isoTag(r.frist), kommt = !!frist && frist >= heute;
       fertig = { bereich: vorschlag.lebensbereich, art: art || null, absender: absender && absender !== "unbekannt" ? absender : null, titel: organizerTitel(r, f.name, art, absender, briefDatum(r, heute)), ...(briefDatum(r, heute) ? { datum: briefDatum(r, heute) } : {}),
-        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE, ...(!organizerHerkunftAlt() && herkunftLesen(r.herkunft) ? { herkunft: herkunftLesen(r.herkunft) } : {}), ...(bereinigtVonLesen(r.bereinigtVon) ? { bereinigtVon: bereinigtVonLesen(r.bereinigtVon) } : {}), ...(betraege.length ? { betraege } : {}),
+        betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, quelle: ORGANIZER_ABLAGE_QUELLE, ...(!organizerHerkunftAlt() && herkunftLesen(r.herkunft) ? { herkunft: herkunftLesen(r.herkunft) } : {}), ...(!fassungAlt() && fassungVonLesen(r.fassungVon) ? { fassungVon: fassungVonLesen(r.fassungVon) } : {}), ...(bereinigtVonLesen(r.bereinigtVon) ? { bereinigtVon: bereinigtVonLesen(r.bereinigtVon) } : {}), ...(betraege.length ? { betraege } : {}),
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
         notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
@@ -164,7 +165,22 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
       : pruefen.length ? `${pruefen.length === 1 ? "Feld" : "Felder"} ${pruefen.join(", ")}: bitte prüfen`
       : "Noch nicht von dir bestätigt";
     const text = organizerText(r.text);
-    aus.vorschlaege.set(k, { vorschlag, fertig, ...(offen ? { offen } : {}), ...(text ? { text } : {}), hinweis: gesperrt ? `Der Datei-Organizer hat diese Datei gesperrt: ${gesperrt}. Bitte vor dem Ablegen ansehen.` : "" });
+    return { vorschlag, fertig, ...(offen ? { offen } : {}), ...(text ? { text } : {}), hinweis: gesperrt ? `Der Datei-Organizer hat diese Datei gesperrt: ${gesperrt}. Bitte vor dem Ablegen ansehen.` : "" };
+  };
+  for (const f of dateien) {
+    const k = organizerSchluessel(f), r = imIndex.get(k);
+    if (!r || da.get(k) !== 1) continue;
+    const gegenstueck = plain(r.doppeltVon, 255).toLocaleLowerCase("de");
+    if (r.pruefstand === "doppelt" && gegenstueck && gegenstueck !== f.name.toLocaleLowerCase("de") && oben.has(gegenstueck) && namenDa.has(gegenstueck)) { aus.doppelt.add(k); continue; }
+    let v = lesen(r, f);
+    const fassung = !v?.fertig && r.pruefstand !== "auffällig" && r.pruefstand !== "doppelt" ? fassungAus(r) : undefined;
+    const vonFassung = fassung ? lesen(fassung, { name: String(fassung.pfad), size: Number(fassung.groesse) })?.fertig : undefined;
+    if (vonFassung) {
+      const { fassungVon: _f, herkunft: _h, bereinigtVon: _b, ...einordnung } = vonFassung, herkunft = !organizerHerkunftAlt() ? herkunftLesen(r.herkunft) : undefined, bereinigt = bereinigtVonLesen(r.bereinigtVon), text = organizerText(r.text);
+      v = { vorschlag: v?.vorschlag || { quelle: ORGANIZER_QUELLE, name: f.name, lebensbereich: einordnung.bereich }, hinweis: "", ...(text ? { text } : {}),
+        fertig: { ...einordnung, titel: organizerTitel(r, f.name, einordnung.art || "", einordnung.absender || "", einordnung.datum || ""), fristen: [], begleitOriginal: true, ...(herkunft ? { herkunft } : {}), ...(bereinigt ? { bereinigtVon: bereinigt } : {}) } };
+    }
+    if (v) aus.vorschlaege.set(k, v);
   }
   aus.ok = true;
   return aus;

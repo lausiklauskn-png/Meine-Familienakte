@@ -57,7 +57,7 @@ export function volltextErsetzt(alt: Pick<VolltextVerweis, "quelle" | "zeichen">
  *  verschiedenen Wörter (bei 100 Seiten wenige tausend) – wichtig bei vielen langen Texten auf dem Tablet. */
 export function suchWoerter(text: string, max = 200_000): string {
   const gesehen = new Set<string>(); const out: string[] = []; let laenge = 0;
-  for (const w of text.toLocaleLowerCase("de").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").split(/[^a-z0-9.]+/)) {
+  for (const w of text.toLocaleLowerCase("de").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").split(/[^\p{L}\p{N}.]+/u)) {
     const t = w.replace(/^\.+|\.+$/g, "");
     if (t.length < 2 || gesehen.has(t)) continue;
     gesehen.add(t); out.push(t); laenge += t.length + 1;

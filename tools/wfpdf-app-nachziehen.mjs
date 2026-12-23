@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // tools/wfpdf-app-nachziehen.mjs — die ganze App Workflow PDF byte-1:1 als Klon nach public/apps/workflow-pdf/ (Klaus 2026-11-01,
-// Weg B). Vorbild: BookLedgerPro tools/apps-nachziehen.mjs. Nur index.html bekommt die kontrollierte Abweichung aus
+// Weg B). Vorbild: BookLedgerPro tools/apps-nachziehen.mjs. Nur index.html und impressum.html bekommen die kontrollierte Abweichung aus
 // tools/wfpdf-app-patch.mjs. Pins (SHA-256 je Datei, Commit) in public/apps/HERKUNFT.json; scripts/run-ausfuellen-tests.mjs prüft.
 // Nur in Workflow-PDF ändern, dann hier nachziehen — NIE von Hand.
 //   node tools/wfpdf-app-nachziehen.mjs            # Klon unter ../Workflow-PDF (sonst WFPDF_KLON=…)
@@ -9,7 +9,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { patchIndex } from "./wfpdf-app-patch.mjs";
+import { PATCHES } from "./wfpdf-app-patch.mjs";
 
 const WURZEL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ZIEL = "public/apps/workflow-pdf";
@@ -47,8 +47,8 @@ export function nachziehen(klon, wurzel = WURZEL) {
     if (!lstatSync(join(klon, rel)).isFile()) throw new Error("Keine normale Quelldatei: " + rel);
     const roh = readFileSync(join(klon, rel));
     let out = roh;
-    if (rel === "index.html") {
-      const { html, aenderungen } = patchIndex(roh.toString("utf8"));
+    if (PATCHES[rel]) {
+      const { html, aenderungen } = PATCHES[rel](roh.toString("utf8"));
       out = Buffer.from(html, "utf8");
       e.abweichungen[rel] = { quelle: sha(roh), aenderungen };
     }
@@ -67,7 +67,7 @@ export function nachziehen(klon, wurzel = WURZEL) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const klon = resolve(WURZEL, process.env.WFPDF_KLON || "../Workflow-PDF");
   const e = nachziehen(klon);
-  const h = { hinweis: "Byte-1:1-Klon von Workflow PDF; nur index.html trägt die kontrollierte Abweichung (tools/wfpdf-app-patch.mjs). Nachziehen mit node tools/wfpdf-app-nachziehen.mjs — nie von Hand ändern. Familienakte-eigen: public/apps/fa-wfpdf-bruecke.js, public/apps/fa-wfpdf-thema.css.", apps: { "workflow-pdf": e } };
+  const h = { hinweis: "Byte-1:1-Klon von Workflow PDF; nur index.html und impressum.html tragen die kontrollierte Abweichung (tools/wfpdf-app-patch.mjs). Nachziehen mit node tools/wfpdf-app-nachziehen.mjs — nie von Hand ändern. Familienakte-eigen: public/apps/fa-wfpdf-bruecke.js, public/apps/fa-wfpdf-thema.css.", apps: { "workflow-pdf": e } };
   writeFileSync(join(WURZEL, "public", "apps", "HERKUNFT.json"), JSON.stringify(h, null, 2) + "\n");
   console.log(`Workflow PDF ${e.commit.slice(0, 7)}: ${Object.keys(e.dateien).length} Dateien → ${ZIEL}/`);
 }

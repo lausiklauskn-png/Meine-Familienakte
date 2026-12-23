@@ -70,6 +70,18 @@
     Object.defineProperty(wfp, "kiMaske", { configurable: false, enumerable: true, get: function () { return maske; }, set: function () {} });
     Object.defineProperty(wfp, "kiMaskePflicht", { value: true });
   })();
+  // 0b. Wege, auf denen Text oder Seitenbilder unverdeckt hinausgingen (2.28.139, HS5 23.12.2026): in der Akte liegen Gesundheits- und Personendaten. „Mit
+  //     Chrome übersetzen“ (Text an Google), „Mit KI erkennen“ und ChatGPT im Scanner (Seitenbild – ein Bild kann die Maske nicht verdecken) gibt es hier nicht.
+  //     `wegeAus` nimmt sie im Kern (ab 1.2.15) ganz heraus: Knopf, Hilfe und die Funktion dahinter; auf der Datenschutzseite macht das tools/wfpdf-app-patch.mjs.
+  //     Dazu ein Riegel am Netz: eine Anfrage mit Bild an eine KI verlässt den Rahmen nie, gleich woher sie kommt.
+  if (!W.__wegeAlt) { // __wegeAlt: Gegenprobe
+    W.WFP = W.WFP || {}; W.WFP.wegeAus = ["chrome", "kiErkennen", "chatgpt"];
+    var netz = W.fetch; if (netz) W.fetch = function (u, o) {
+      var k = o && typeof o.body === "string" ? o.body : "";
+      if (k && /"(?:image_url|media_type)"\s*:|"type"\s*:\s*"image"|data:image\//.test(k)) return Promise.reject(new Error("Seitenbilder gehen aus der Akte nicht an eine KI."));
+      return netz.apply(W, arguments);
+    };
+  }
   // 0. Diktat (Klaus 2026-11-24, Galaxy Z Fold 7): die WebView der App hat keine eigene Spracherkennung. Die Akte setzt dafür
   //    das Sprachfenster des Systems ein (native/familienakte-android.js bzw. -windows.js, Marke FamilienakteDiktat); im Rahmen
   //    nimmt der Klon dasselbe, damit sein Mikrofon (sprechen.js, byte-1:1) über die Akte hört. Im Browser bleibt alles wie es ist.
@@ -151,9 +163,12 @@
   //     samt Schreibstelle; dazu Schreiben je Angabe (WPPDocAendern) und je Datei nacheinander (WPPDateiFolge).
   //     native-pdf-rein.js (1.0.32): was vor dem Aufräumen in der Bibliothek abgelegt wurde, geht schon sauber hinaus; geschrieben wird dabei nie. Nicht im
   //     Arbeitsraum: dort liegt die Unterlage der Akte, die ohne Änderung byte-gleich bleibt.
-  var BAUSTEINE = (W.__pdfReinAlt ? [] : arbeitsraum || W.__altbestandAlt ? ["pro-pdf-rein.js"] : ["pro-pdf-rein.js", "native-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
-  //     PDFs ohne Reste (Datenschutz; seit Kern 1.2.9 trägt der Klon dieselbe Datei selbst, assets/pro-pdf-rein.js: doppelt geladen gilt die neuere Fassung,
-  //     umhüllt wird nur einmal): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
+  //     textkern/ + pro-text-aendern.js (1.0.33): „Text ändern“. Was der Baustein von der Texterkennung braucht, liefert fa-wfpdf-text.js (Akte), ohne die
+  //     Unterlage anzufassen.
+  var TEXT = W.__textAendernAus ? [] : ["../fa-wfpdf-text.js", "textkern/text-kern.js", "textkern/text-bild.js", "textkern/text-aendern.js", "textkern/text-umgebung.js", "pro-text-aendern.js"];
+  //     pro-pdf-rein.js lädt index.html selbst (Abweichung 5 in tools/wfpdf-app-patch.mjs) an der Stelle, an der der Kern seine ältere Fassung lüde.
+  var BAUSTEINE = (W.__pdfReinAlt || arbeitsraum || W.__altbestandAlt ? [] : ["native-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js"], TEXT, ["native-dokument.js", "native-scan-gerade.js", "native-seiten-gerade.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css", "pro-text-aendern.css"];
+  //     PDFs ohne Reste (Datenschutz): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
   var letzterRest = ""; // Grund, warum in der zuletzt geschriebenen PDF noch Gelöschtes stecken kann – reist mit in die Akte (4a)
   function ohneReste() {
     var R = W.WFPPdfRein; if (!R || W.__pdfReinAlt) return; // __pdfReinAlt: Gegenprobe
@@ -167,13 +182,15 @@
   document.addEventListener("DOMContentLoaded", function () {
     var thema = document.querySelector('link[href*="fa-wfpdf-thema.css"]'); // die Farben der Akte bleiben das letzte Stylesheet
     BAUSTEIN_FORMEN.forEach(function (n) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../wfpdf-pro/" + n; document.head.insertBefore(l, thema); });
-    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; if (n === "pro-pdf-rein.js") s.onload = ohneReste; else if (n === "native-pdf-rein.js") s.onload = s.onerror = function () { delete document.addEventListener; }; document.head.appendChild(s); });
+    ohneReste();
+    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; if (n === "native-pdf-rein.js") s.onload = s.onerror = function () { delete document.addEventListener; }; document.head.appendChild(s); });
   });
   //     Die Dokumentansicht (2.28.136, von Klaus in Workflow PDF Pro bestätigt): schmaler Kopf, schwebende Werkzeugleiste, Markieren, Radieren, Notizen,
   //     Filter, Seiten ordnen, Zusammenführen. Was die Akte anders macht, steht hier und in fa-wfpdf-thema.css („Dokumentansicht“):
   //     • Beschriftung sagt, was der Druck hier tut: „Teilen“ legt in die Akte ab (4a) → „In die Akte“; im Arbeitsraum speichert das Speichern-Symbol
   //       und „Speichern“ in die Akte zurück → „In Akte zurückspeichern“ (statt „In diesem Browser gespeichert“).
   //     • Schriftstufe der Akte (A··A): die Maße der Bausteine stehen in rem.
+  W.WPP_PROGRAMM = "Familienakte"; // Name in zusammengeführten PDFs und an Anmerkungen (sonst „Workflow PDF Pro“)
   if (arbeitsraum) html.setAttribute("data-fa-raum", "1");
   // arabische Einträge: die Schrift liegt bei den Bausteinen, nicht im Klon
   var holen = W.fetch; if (holen) W.fetch = function (u, o) { return holen.call(W, typeof u === "string" && u.indexOf("native/schriften/") === 0 ? "../wfpdf-pro/" + u.slice(7) : u, o); };

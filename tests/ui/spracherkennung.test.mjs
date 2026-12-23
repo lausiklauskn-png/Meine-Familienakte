@@ -41,6 +41,7 @@ const kontrastSkript = () => [...document.querySelectorAll(".spracherkennung-kar
   return { text: (el.textContent || "").trim().slice(0, 30), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
 }).filter((x) => x.text);
 
+const GEGEN = process.env.GEGEN === "1"; // Gegenprobe zu „Stopp vor dem Öffnen“: Stand bis 2.28.138 (__aufnahmeAlt)
 const app = await startApp();
 const browser = await launchBrowser({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 try {
@@ -138,6 +139,44 @@ try {
     soll(/Modell (lädt|erkennt) … \d+ s/.test(denkt) && /"wo":"diktat"/.test(st.weiter || "") && st.danach === null, { denkt, st });
     await p2.waitForFunction(() => !document.querySelector("[data-denkt]"), null, { timeout: 5000 });
     return `„${denkt}“ · Weiter-Merker während der Frage, danach weg`;
+  });
+  // 22.12.2026 (Fund Workflow PDF Pro): ein Stopp, bevor das Mikrofon offen ist, wurde verschluckt – es ging danach auf und blieb an. Gezählt werden geöffnete und geschlossene Mikrofone.
+  await p2.evaluate((alt) => {
+    window.__aufnahmeAlt = alt; const m = navigator.mediaDevices, o = m.getUserMedia.bind(m), x = window.__mik = { langsam: 900, frage: 0, auf: 0, zu: 0 }, warte = (n) => new Promise((r) => setTimeout(r, n));
+    m.getUserMedia = async (c) => { await warte(x.langsam); const s = await o(c); x.auf++; for (const t of s.getTracks()) { const stop = t.stop.bind(t); t.stop = () => { x.zu++; stop(); }; } return s; };
+    const P = window.Capacitor.Plugins.ModellAblage, e = P.checkPermissions; P.checkPermissions = async () => { await warte(x.frage); return e(); };
+  }, GEGEN);
+  const mik = () => p2.evaluate(() => ({ auf: window.__mik.auf, offen: window.__mik.auf - window.__mik.zu }));
+  const aus = async () => { await p2.waitForTimeout(1500); return p2.evaluate(() => !document.querySelector(".dictation-status") && !document.querySelector("[data-denkt]")); };
+  await step("Stopp, bevor das Mikrofon offen ist: es geht gleich wieder zu, die Anzeige ist aus", async () => {
+    const knopf = p2.locator(".dictation-button").first(); await knopf.click(); await p2.locator(".dictation-status").first().waitFor({ timeout: 5000 }); await knopf.click();
+    const still = await aus(), m = await mik(); return soll(still && m.offen === 0 && m.auf === 1, { still, m }) && "auf und sofort zu";
+  });
+  await step("Zweiter Tipp während der Erlaubnis-Frage: das Mikrofon geht gar nicht erst auf", async () => {
+    await p2.evaluate(() => { window.__mik.frage = 700; window.__mik.langsam = 0; }); const vorher = await mik(), knopf = p2.locator(".dictation-button").first();
+    await knopf.click(); await p2.waitForTimeout(150); await knopf.click();
+    const still = await aus(), m = await mik(); return soll(still && m.auf === vorher.auf, { still, vorher, m }) && "zu geblieben";
+  });
+  if (!GEGEN) await step("Danach geht das Diktat wie immer: aufnehmen, „Fertig“, Text im Feld, Mikrofon zu", async () => {
+    await p2.evaluate(() => { window.__mik.frage = 0; }); const feld = p2.locator(".such-feld input, .voice-field input").first(); await feld.fill(""); const knopf = p2.locator(".dictation-button").first();
+    await knopf.click(); await p2.locator(".dictation-status").first().waitFor({ timeout: 5000 }); await p2.waitForTimeout(900); await knopf.click();
+    await p2.waitForFunction(() => [...document.querySelectorAll(".such-feld input, .voice-field input")].some((i) => /Waschmaschine/.test(i.value)), null, { timeout: 15000 });
+    const m = await mik(); return soll(m.offen === 0, m) && "Text da, Mikrofon zu";
+  });
+  await step("Fest gewähltes Mikrofon, das nicht mehr da ist (zweite Anfrage im Baustein): Stopp dazwischen – kein Mikrofon bleibt offen", async () => {
+    await p2.evaluate(() => { localStorage.setItem("fb-mikrofon", "abgesteckt"); window.__mik.langsam = 700; }); const knopf = p2.locator(".dictation-button").first();
+    await knopf.click(); await p2.locator(".dictation-status").first().waitFor({ timeout: 5000 }); await p2.waitForTimeout(300); await knopf.click();
+    const still = await aus(), m = await mik(); await p2.evaluate(() => localStorage.removeItem("fb-mikrofon")); return soll(still && m.offen === 0, { still, m }) && "zu";
+  });
+  await step("Aufnahme scheitert nach dem Öffnen (kein AudioContext): das Mikrofon geht wieder zu", async () => {
+    await p2.evaluate(() => { window.__mik.langsam = 0; window.__AC = window.AudioContext; window.AudioContext = class { constructor() { throw new Error("kein Ton"); } }; }); const vorher = await mik(), knopf = p2.locator(".dictation-button").first();
+    await knopf.click(); await p2.waitForFunction((n) => window.__mik.auf > n, vorher.auf, { timeout: 5000 });
+    const still = await aus(), m = await mik(); await p2.evaluate(() => { window.AudioContext = window.__AC; }); return soll(still && m.offen === vorher.offen && m.offen === 0, { still, vorher, m }) && "zu";
+  });
+  await step("Testfeld in den Einstellungen: „Fertig“ vor dem Öffnen beendet, kein Mikrofon bleibt offen", async () => {
+    await p2.evaluate(() => { window.__mik.langsam = 900; }); await footer(p2, "Einstellungen"); const k = p2.locator("[data-spracherkennung]"); await k.waitFor(); if (!await k.locator("[data-sr-satz]").count()) await k.locator("[data-sr-test]").click();
+    const vorher = await mik(); await k.locator('[data-sr-los="geraet"]').click(); await k.locator("[data-sr-fertig]").click(); await k.locator('[data-sr-los="geraet"]').waitFor({ timeout: 5000 });
+    await p2.waitForTimeout(1200); const m = await mik(); return soll(m.offen === vorher.offen && m.offen === 0, { vorher, m }) && "beendet";
   });
   if (fehler2.length) console.log("Konsole (APK):", fehler2.slice(0, 8));
   await ctx.close();

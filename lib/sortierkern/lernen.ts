@@ -1,6 +1,7 @@
 import type { Datei, FeldName, Korrektur, Lernregel } from "./typen.ts";
 import { hatRechnungsMerkmal, lohnWoerter } from "./gehalt.ts";
 import { ausgehend, istEigenerName } from "./ich.ts";
+import { istTabellenkopf } from "./erkennen.ts";
 
 /**
  * Lernen aus Bestätigtem (nie aus eigenen Vorschlägen): korrigiert oder bestätigt der Nutzer bei einer Datei
@@ -39,7 +40,7 @@ const ARBEIT = "Rente, Arbeit & Sozialversicherung";
 export function lernen(regeln: Lernregel[], datei: Datei, k: Korrektur): Lernregel[] {
   if (!lernbar(k.feld)) return regeln;
   const abs = datei.felder.absender?.wert;
-  if (!abs || abs === "unbekannt" || /^eigenes foto/i.test(abs)) return regeln;
+  if (!abs || abs === "unbekannt" || istTabellenkopf(abs) || /^eigenes foto/i.test(abs)) return regeln;
   // 2.28.125 (HS5/Klaus 18.12.): nie nach dem eigenen Namen/Empfänger lernen – er war nur fälschlich als Absender vorgeschlagen
   if (istEigenerName(abs, datei.volltext || datei.kopfText || "")) return regeln;
   // Punkt 7 (13.11.2026): nach Sache merken. Neben „Absender → Bereich“ wird „Absender + Vorschlag des Kerns → Bereich“ gemerkt;
@@ -98,7 +99,7 @@ export function lernregelAnwenden(d: Datei, r: Lernregel) {
 export function absenderAusGelerntem(d: Datei, regeln: Lernregel[]) {
   const a = d.felder.absender; if (!a || d.bestaetigt?.absender || a.quelle === "du") return;
   const text = d.volltext || d.kopfText || "";
-  regeln = regeln.filter((r) => !istEigenerName(r.wenn.absender, text)); // 2.28.125: der eigene Name ist nie ein „bekannter Absender“
+  regeln = regeln.filter((r) => !istTabellenkopf(r.wenn.absender) && !istEigenerName(r.wenn.absender, text)); // 2.28.125: der eigene Name ist nie ein „bekannter Absender“
   let best: Lernregel | undefined, gleich = false;
   for (const r of regeln) {
     if (schluessel(r.wenn.absender) === schluessel(a.wert)) { if (!gleich || r.anzahl > (best?.anzahl || 0)) { best = r; gleich = true; } }
@@ -137,6 +138,7 @@ export const regelnOhneEigene = (regeln: Lernregel[], texte: string[] = []): Ler
   // 2.28.125 (HS5 08:30): eine Regel auf deinen Namen bleibt, wenn es in der Liste ausgehende Briefe von dir gibt
   const aus = texte.some((t) => ausgehend(t));
   return regeln.filter((r) => {
+    if (istTabellenkopf(r.wenn.absender)) return false; // 0.4.54: „SV-Tage KV RV …“ war einmal als Absender bestätigt
     if (istEigenerName(r.wenn.absender)) return aus; // dein Name (aus der Akte): bleibt nur mit ausgehenden Briefen
     return !texte.some((t) => istEigenerName(r.wenn.absender, t) && !ausgehend(t)); // ohne Akte: der Empfänger eines Briefs der Liste
   });
