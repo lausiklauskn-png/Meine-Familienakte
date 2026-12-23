@@ -1,0 +1,62 @@
+{
+  "version": "2.28.140",
+  "source": "311d2d1",
+  "recordedUtc": "2026-12-23T17:00:00Z",
+  "freigabe": "Auftrag der Hauptsitzung HS5; Veröffentlichung von HS5 am 23.12.; Nachweis von der Bausitzung eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#476 Klauseln in Kredit- und Versicherungsverträgen sind keine Gesundheitsangabe, Datei-Organizer 0.4.57 (Klon und Sortier-Kern).",
+  "releases": [
+    {
+      "tag": "android-v2.28.140",
+      "run": 51380255640,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release von main; SHA256SUMS 206 Bytes."
+    },
+    {
+      "tag": "windows-v2.28.140",
+      "run": 51380260538,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release von main; latest.json 568 Bytes."
+    },
+    {
+      "tag": "pwa",
+      "run": 51380180281,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages von main (Push-Lauf)."
+    },
+    {
+      "tag": "v2.28.140",
+      "run": 51386660922,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer mit gleicher Größe und gleichem GitHub-Digest, dazu SHA256SUMS-marktplatz (211 Bytes, sha256 ddb26670eeb16c2f1668fb0ef651a187a999bfbaafca4799d789b030c7e51562)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.140.apk",
+      "bytes": 127802805,
+      "sha256": "9bf6d3150f27103e59a6144813eaf47df955317b7e8e07610e84945a30b6fe29",
+      "quelle": "von HS5 anonym geprüft (23.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.140.html",
+      "bytes": 7104996,
+      "sha256": "490d52f4cd321fa2bb4f2b3c98abda902714a98f94b3997b2bfcc86cbdcb6f16",
+      "quelle": "GitHub-Digest des Release-Assets (nicht selbst geladen)"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.140-x64-setup.exe",
+      "bytes": 118228875,
+      "sha256": "a017a2a7e814ff450ea102e3d89182764448a5460add63ca99390c504e3042bb",
+      "quelle": "von HS5 anonym geprüft (23.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 51380255640 (Android), 51380260538 (Windows), 51380180281 (PWA) und 51386660922 (Marktplatz) grün (je Versuch 1). Der PR-Lauf auf fd0b7e2 (gleicher Inhalt) war ganz grün.",
+  "geraet": "am Gerät noch nicht geprüft",
+  "grenzen": "Offen für 2.28.141: abgehakte Termine aus dem Kalender bekommen dort noch kein „✓ “, Änderungen an selbst eingetragenen Terminen kommen nicht zurück; KI-Vorschläge in „Stapel prüfen“ gehen beim Verlassen des Eingangs verloren; die Trefferliste der Mails wird ohne den Text der Mail verdeckt."
+}
