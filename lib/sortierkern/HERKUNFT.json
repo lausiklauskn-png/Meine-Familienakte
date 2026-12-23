@@ -1,7 +1,7 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "a5568335697a6fcb307894dc5bea5fbc560e349f",
+ "commit": "7c64dc49a6708442f5e114f898a54a63d6752853",
  "stand": "2026-12-23",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
