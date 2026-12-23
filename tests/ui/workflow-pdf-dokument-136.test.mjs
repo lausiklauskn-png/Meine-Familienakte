@@ -50,11 +50,11 @@ try {
   const foto = async (name, groessen = [[1280, 800], [360, 740]]) => { if (!FOTO) return; await page.waitForTimeout(1200); for (const [w, h] of groessen) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700); await page.screenshot({ path: `${FOTO}/${name}-${w}.png` }); } await page.setViewportSize(DESKTOP.viewport); await page.waitForTimeout(500); };
   let r = await oeffnen();
 
-  await step("Leiste: Markieren · Ausfüllen · Seiten · Ausgabe; kein Knopf ohne Wirkung (OCR, KI, Weiterleiten), keiner aus dem Raum heraus", async () => {
+  await step("Leiste: Text ändern · Markieren · Ausfüllen · Seiten · Ausgabe; kein Knopf ohne Wirkung (OCR, KI, Weiterleiten), keiner aus dem Raum heraus", async () => {
     await r.locator("#wppWzLeiste").waitFor(); await werkzeug(r, "ausgabe");
     const s = await r.evaluate(() => { const da = (w) => [...document.querySelectorAll(w)].some((e) => e.offsetWidth > 0); return { gruppen: [...document.querySelectorAll("[data-gruppe]")].filter((e) => e.offsetWidth && e.closest("#wppWzLeiste")).map((e) => e.dataset.gruppe).join(), weg: ["[data-dok-zurueck]", "[data-dok-pfad-bib]", "[data-dok-teilen]", "[data-copilot-platz]", "#wppUnter [data-werkzeug=weiterleiten]", "#wppUnter [data-werkzeug=teilen]"].filter(da), speichern: document.querySelector("[data-dok-speichern]").title }; });
     await r.locator('[data-gruppe="ausgabe"]').first().click(); await foto("dokument");
-    return soll(s.gruppen === "markieren,ausfuellen,seiten,ausgabe" && !s.weg.length && s.speichern === "In Akte zurückspeichern", s);
+    return soll(s.gruppen === "textaendern,markieren,ausfuellen,seiten,ausgabe" && !s.weg.length && s.speichern === "In Akte zurückspeichern", s);
   });
   for (const [w, h, stufe] of [[1280, 800, 100], [360, 740, 100], [360, 740, 150], [2000, 1125, 100]]) await step(`Maße ${w} px${stufe > 100 ? ` bei A··A ${stufe} %` : ""}: Kopf schmal, Knöpfe 24–32 px, nichts ragt hinaus, die Leiste verdeckt keine Seite`, async () => {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate((s) => { document.documentElement.dataset.proSchrift = String(s); }, stufe); await page.waitForTimeout(700);

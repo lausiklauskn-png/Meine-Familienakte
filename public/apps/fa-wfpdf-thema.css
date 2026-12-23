@@ -38,7 +38,8 @@
 body.wpp-dok-on>.kopf{height:37px;min-height:0;padding-top:2px;padding-bottom:2px;box-sizing:border-box;border-bottom-width:1px}
 body.wpp-dok-on>.kopf .floh-knopf,body.wpp-dok-on>.kopf .floh{width:32px;height:32px}
 body.wpp-dok-on>.kopf .marke-sub{display:none}
-body.wpp-dok-on #sc-ed.on{height: calc(100vh - 37px); height: calc(100dvh - 37px)}
+/* sehr niedriges Fenster (Baustein ab 1.0.33): der Kopf der App ist dort weg, die Höhe steht im Baustein */
+html:not(.wpp-niedrig) body.wpp-dok-on #sc-ed.on{height: calc(100vh - 37px); height: calc(100dvh - 37px)}
 body.wpp-dok-on>.kopf .kopf-rechts .ikon{width:28px;height:28px;min-width:28px;min-height:28px}
 /* Kein Knopf ohne Wirkung: Texterkennung läuft hier von selbst (Kern), der Copilot der Akte ist ✦, „Weiterleiten“ täte dasselbe wie „In die Akte“. */
 .wpp-wzleiste [data-gruppe="ocr"],.wpp-wzleiste [data-gruppe="ki"],.wpp-copilot-platz,#wppUnter [data-werkzeug="weiterleiten"]{display:none!important}
@@ -47,5 +48,9 @@ body.wpp-dok-on>.kopf .kopf-rechts .ikon{width:28px;height:28px;min-width:28px;m
 html[data-fa-raum] :is([data-dok-zurueck],[data-dok-pfad-bib],[data-dok-pfad-bib]+.wpp-dok-sep,[data-dok-pfad-ordner],[data-dok-pfad-sep],[data-dok-teilen],#wppUnter [data-werkzeug="teilen"],[data-ausgabe-wahl],
   [data-werkzeug="zusammen"],[data-werkzeug="uebersetzen"],[data-seiten-pdf],[data-seiten-neu]){display:none!important}
 html[data-fa-raum] .kopf .floh-knopf{pointer-events:none}
+/* „Text ändern“ (2.28.139): Hauptknopf und Rahmen in den Farben der Akte */
+.wpp-ta-k.ok,.wpp-ta-leiste .wpp-ta-fertig,.wpp-ta-frage .wpp-ta-fertig{background:var(--rot-d);border-color:var(--rot-d)}
+.wpp-ta-box{outline-color:var(--rot)}
+.wpp-ta-liest{background:var(--rot-d)}
 /* Handy: zwei Seiten nebeneinander statt einer */
 @media (max-width:600px){.wpp-raster-gitter{grid-template-columns:repeat(auto-fill,minmax(6rem,1fr))}}

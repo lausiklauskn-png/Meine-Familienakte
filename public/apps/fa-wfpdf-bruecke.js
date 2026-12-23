@@ -123,7 +123,11 @@
   //     samt Schreibstelle; dazu Schreiben je Angabe (WPPDocAendern) und je Datei nacheinander (WPPDateiFolge).
   //     native-pdf-rein.js (1.0.32): was vor dem Aufräumen in der Bibliothek abgelegt wurde, geht schon sauber hinaus; geschrieben wird dabei nie. Nicht im
   //     Arbeitsraum: dort liegt die Unterlage der Akte, die ohne Änderung byte-gleich bleibt.
-  var BAUSTEINE = (W.__pdfReinAlt ? [] : arbeitsraum || W.__altbestandAlt ? ["pro-pdf-rein.js"] : ["pro-pdf-rein.js", "native-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
+  //     textkern/ + pro-text-aendern.js (1.0.33): „Text ändern“. Was der Baustein von der Texterkennung braucht, liefert fa-wfpdf-text.js (Akte), ohne die
+  //     Unterlage anzufassen.
+  var TEXT = W.__textAendernAus ? [] : ["../fa-wfpdf-text.js", "textkern/text-kern.js", "textkern/text-bild.js", "textkern/text-aendern.js", "textkern/text-umgebung.js", "pro-text-aendern.js"];
+  //     pro-pdf-rein.js lädt index.html selbst (Abweichung 5 in tools/wfpdf-app-patch.mjs) an der Stelle, an der der Kern seine ältere Fassung lüde.
+  var BAUSTEINE = (W.__pdfReinAlt || arbeitsraum || W.__altbestandAlt ? [] : ["native-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js"], TEXT, ["native-dokument.js", "native-scan-gerade.js", "native-seiten-gerade.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css", "pro-text-aendern.css"];
   //     PDFs ohne Reste (Datenschutz): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
   var letzterRest = ""; // Grund, warum in der zuletzt geschriebenen PDF noch Gelöschtes stecken kann – reist mit in die Akte (4a)
   function ohneReste() {
@@ -138,13 +142,15 @@
   document.addEventListener("DOMContentLoaded", function () {
     var thema = document.querySelector('link[href*="fa-wfpdf-thema.css"]'); // die Farben der Akte bleiben das letzte Stylesheet
     BAUSTEIN_FORMEN.forEach(function (n) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../wfpdf-pro/" + n; document.head.insertBefore(l, thema); });
-    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; if (n === "pro-pdf-rein.js") s.onload = ohneReste; else if (n === "native-pdf-rein.js") s.onload = s.onerror = function () { delete document.addEventListener; }; document.head.appendChild(s); });
+    ohneReste();
+    BAUSTEINE.forEach(function (n) { var s = document.createElement("script"); s.async = false; s.src = "../wfpdf-pro/" + n; if (n === "native-pdf-rein.js") s.onload = s.onerror = function () { delete document.addEventListener; }; document.head.appendChild(s); });
   });
   //     Die Dokumentansicht (2.28.136, von Klaus in Workflow PDF Pro bestätigt): schmaler Kopf, schwebende Werkzeugleiste, Markieren, Radieren, Notizen,
   //     Filter, Seiten ordnen, Zusammenführen. Was die Akte anders macht, steht hier und in fa-wfpdf-thema.css („Dokumentansicht“):
   //     • Beschriftung sagt, was der Druck hier tut: „Teilen“ legt in die Akte ab (4a) → „In die Akte“; im Arbeitsraum speichert das Speichern-Symbol
   //       und „Speichern“ in die Akte zurück → „In Akte zurückspeichern“ (statt „In diesem Browser gespeichert“).
   //     • Schriftstufe der Akte (A··A): die Maße der Bausteine stehen in rem.
+  W.WPP_PROGRAMM = "Familienakte"; // Name in zusammengeführten PDFs und an Anmerkungen (sonst „Workflow PDF Pro“)
   if (arbeitsraum) html.setAttribute("data-fa-raum", "1");
   // arabische Einträge: die Schrift liegt bei den Bausteinen, nicht im Klon
   var holen = W.fetch; if (holen) W.fetch = function (u, o) { return holen.call(W, typeof u === "string" && u.indexOf("native/schriften/") === 0 ? "../wfpdf-pro/" + u.slice(7) : u, o); };

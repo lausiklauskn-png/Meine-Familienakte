@@ -2,8 +2,8 @@
 // schwebenden Werkzeugleiste. Hier der Weg, den ein Mensch geht.
 /** Gruppe öffnen und ihr Werkzeug antippen, z. B. ("ausfuellen", "felder"). */
 export async function werkzeug(raum, gruppe, id) {
-  await raum.locator(`[data-gruppe="${gruppe}"]`).waitFor();
-  if (await raum.locator(`#wppUnter[data-gruppe="${gruppe}"]`).count() === 0) await raum.locator(`[data-gruppe="${gruppe}"]`).click();
+  await raum.locator(`button[data-gruppe="${gruppe}"]`).waitFor();
+  if (await raum.locator(`#wppUnter[data-gruppe="${gruppe}"]`).count() === 0) await raum.locator(`button[data-gruppe="${gruppe}"]`).click();
   if (id) await raum.locator(`#wppUnter [data-werkzeug="${id}"]`).click();
 }
 /** Modus „Felder setzen“ (die Zeile „Feld setzen“ des Kerns erscheint). Ist er schon an, bleibt er an. */

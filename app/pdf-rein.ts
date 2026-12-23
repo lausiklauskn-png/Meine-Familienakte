@@ -2,18 +2,18 @@
  *  Eine PDF konnte gelöschte Seiten, alte Feldinhalte oder Notizen unsichtbar weitertragen. Zwei Stellen:
  *   • `reinBinden()` nach jedem Laden von pdf-lib: was die Akte ab jetzt schreibt, wird ohne Reste gespeichert.
  *   • `ohneReste(datei)` vor jedem Weg nach draußen (Teilen, Mail, Pro-Apps, Speichern, Drucken, Mappen): die Kopie, die hinausgeht, ist bereinigt.
- *  **Regel (2.28.138): In der Akte wird nie eine Datei umgeschrieben** – auch beim Ablegen nicht; Originale und Backup bleiben Byte für Byte. Eine Datei,
- *  die seit dem Einlesen nie geändert wurde, geht auch genau so hinaus, solange keine weggelassene Seite, Notiz oder loser Feldwert darin steckt
- *  (`unberuehrt`). Ob sie geändert wurde, weiß das Register (`pdfStandMerken`). Lässt sich etwas nicht bereinigen, fragt die Akte vor dem Weitergeben. */
+ *  **Regel (2.28.138): In der Akte wird nie eine Datei umgeschrieben** – auch beim Ablegen nicht; Originale und Backup bleiben Byte für Byte. Auch die
+ *  Kopie, die hinausgeht, schreibt der Baustein (ab Fassung 9) nur neu, wenn etwas Inhaltliches zurückblieb: Seite, Notiz, Bild, Feldwert oder Text, der
+ *  sonst nirgends steht. Ob eine Datei in der Akte geändert wurde, weiß das Register (`pdfStandMerken`). Lässt sich etwas nicht bereinigen, fragt die Akte vor dem Weitergeben. */
 type PdfLib = { PDFDocument: unknown };
-type Wahl = { unberuehrt?: boolean; geaendert?: boolean; vorher?: string };
+type Wahl = { geaendert?: boolean; vorher?: string };
 type Rein = {
   speichernUmhuellen(lib: PdfLib | undefined): boolean;
   anzeichen(b: Uint8Array): { seiten?: boolean; notiz?: boolean; gepackt?: boolean; eigen?: boolean; kennung?: boolean; angehaengt?: boolean };
   bytes(b: Uint8Array, lib: PdfLib, o?: Wahl): Promise<{ bytes: Uint8Array; geaendert: boolean; grund: string; verdacht: boolean }>;
   melden: ((grund: string, info?: unknown) => void) | null;
 };
-type Fenster = Window & { WFPPdfRein?: Rein; PDFLib?: PdfLib; __pdfReinAlt?: boolean; __pdfUnberuehrtAlt?: boolean };
+type Fenster = Window & { WFPPdfRein?: Rein; PDFLib?: PdfLib; __pdfReinAlt?: boolean };
 const w = () => globalThis as unknown as Fenster;
 /** Meldung beim SPEICHERN, wenn eine PDF sich nicht ganz aufräumen ließ – gespeichert ist trotzdem alles. `detail` = Grund. */
 export const PDF_REIN_WARNUNG = "familienakte:pdf-nicht-rein";
@@ -75,7 +75,7 @@ export async function ohneReste<T extends Blob & { name?: string }>(datei: T): P
     verdacht = !!a.seiten || !!stand?.vorher;
     if (!stand && !(a.seiten || a.notiz || a.gepackt || a.eigen || a.kennung || a.angehaengt)) return datei;
     const { pdfLibLaden } = await import("./stapel");
-    const r = await rein.bytes(roh, (await pdfLibLaden()) as unknown as PdfLib, { ...stand, unberuehrt: !stand?.geaendert && !w().__pdfUnberuehrtAlt });
+    const r = await rein.bytes(roh, (await pdfLibLaden()) as unknown as PdfLib, { ...stand });
     if (r.geaendert) aus = new File([r.bytes as Uint8Array<ArrayBuffer>], datei.name || "Dokument.pdf", { type: "application/pdf" });
     if (r.verdacht) grund = r.grund;
   } catch (e) { console.error("PDF aufräumen", e); if (verdacht) grund = "rest"; }

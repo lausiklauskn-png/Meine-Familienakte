@@ -44,7 +44,7 @@ if (existsSync(`${klon}/assets/scanner.js`)) {
   for (const pflicht of ["index.html", "assets/app.js", "assets/db.js", "assets/eingang.js", "assets/briefkopf.js", "vendor/pdfjs/pdf.min.js", "vendor/tesseract/tesseract.min.js", "vendor/tesseract/lang/deu.traineddata", "vendor/scanic/scanic.js"])
     assert.ok(klonPins.dateien[pflicht], `Klon pinnt ${pflicht} nicht.`);
   assert.ok(!Object.keys(klonPins.dateien).some((r) => r === "sw.js" || r.startsWith("sbkim/")), "Klon trägt eigenen Service Worker oder Mycel-Knoten.");
-  assert.ok(istGepatcht(readFileSync(`${klonPins.ordner}/index.html`, "utf8")), "Klon: index.html ohne die vier Abweichungen (Brücke, Farben, kein Service Worker, kein Mycel).");
+  assert.ok(istGepatcht(readFileSync(`${klonPins.ordner}/index.html`, "utf8")), "Klon: index.html ohne die fünf Abweichungen (Brücke, Farben, kein Service Worker, kein Mycel, PDFs ohne Reste aus wfpdf-pro).");
   console.log(`🟢 Klon Workflow PDF: ${pins.length} Dateien byte-gleich mit ${klonPins.commit.slice(0, 7)}, index.html mit Brücke/Farben, ohne Service Worker/Mycel`);
   if (existsSync(`${klon}/index.html`)) {
     let anders = 0;

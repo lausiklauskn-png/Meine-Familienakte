@@ -14,8 +14,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), ZIEL = "public/apps/wfpdf-pro", ziel = path.join(root, ZIEL), PIN = path.join(ziel, "HERKUNFT.json");
-export const DATEIEN = ["pro-pdf-rein.js", "native-pdf-rein.js", "pro-markieren.js", "pro-markieren.css", "pro-ziehen.js", "pro-zusammen.js", "pro-zusammen.css", "native-dokument.js", "native-dokument.css",
-  "schriften/NotoSansArabic-Regular.ttf", "schriften/OFL-NotoSansArabic.txt"];
+export const DATEIEN = ["pro-pdf-rein.js", "native-pdf-rein.js", "pro-markieren.js", "pro-markieren.css", "pro-ziehen.js", "pro-zusammen.js", "pro-zusammen.css", "native-dokument.js", "native-dokument.css", "native-scan-gerade.js", "native-seiten-gerade.js",
+  "schriften/NotoSansArabic-Regular.ttf", "schriften/OFL-NotoSansArabic.txt",
+  // „Text ändern“ (1.0.33): Rechenkern mit Ersatzschriften (rund 7 MB, geholt erst beim Gebrauch) und die Bedienung in der Dokumentansicht. Der eigene Pin
+  // des Kerns (textkern/HERKUNFT.json) kommt mit.
+  "pro-text-aendern.js", "pro-text-aendern.css", ...["text-kern.js", "text-bild.js", "text-aendern.js", "text-umgebung.js", "HERKUNFT.json", "SCHNITTSTELLE.md"].map((n) => `textkern/${n}`),
+  ...["LiberationSans", "LiberationSerif", "LiberationMono", "Carlito"].flatMap((f) => ["Regular", "Bold", "Italic", "BoldItalic"].map((s) => `textkern/schriften/${f}-${s}.ttf`)),
+  "textkern/schriften/OFL-Liberation.txt", "textkern/schriften/OFL-Carlito.txt"];
 export const AUSSCHNITTE = {
   "schreiben.js": { aus: "native-ocr.js", von: "  /* Datei ersetzen und den Seitentext in derselben Folge neu setzen", bis: "  /* ---------- Fassung vor der Textschicht" },
 };
