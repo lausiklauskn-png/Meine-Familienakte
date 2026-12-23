@@ -46,6 +46,30 @@
     Object.defineProperty(raumWfp, "DB", { configurable: false, enumerable: true, get: function () { return memoryDb; }, set: function () {} });
     W.WFP = raumWfp;
   }
+  // 0a. „Mit KI übersetzen“ (2.28.138, Datenschutz): der Kern schickt Text nur verdeckt an eine KI, wenn ihm die Hülle eine Maske gibt (WFP.kiMaske, Kern ab
+  //     1.2.14). Hier steht sie, bevor ein Skript des Kerns läuft, und lässt sich nicht ersetzen. Gerechnet wird mit der Maske der Akte (lib/uebersetzen-maske.ts);
+  //     ist sie nicht erreichbar, geht nichts hinaus. `kiMaskePflicht` (Kern ab 1.2.15): ohne Maske sperrt der Kern selbst.
+  if (!W.__kiMaskeAlt) (function () { // __kiMaskeAlt: Gegenprobe
+    var SPERRE = "Die Maske der Akte ist nicht erreichbar.";
+    // Seitentext aus den Wortstücken [Text, x, y, Breite, Höhe] der Bibliothek: Zeile für Zeile, große Lücken bleiben Spalten
+    var seite = function (stuecke) {
+      var zeilen = []; (Array.isArray(stuecke) ? stuecke : []).filter(function (s) { return Array.isArray(s) && typeof s[0] === "string"; }).sort(function (a, b) { return a[2] - b[2] || a[1] - b[1]; }).forEach(function (s) {
+        var z = zeilen[zeilen.length - 1]; if (z && Math.abs(z.y - s[2]) < Math.max(0.6, (+s[4] || 1) * 0.45)) z.s.push(s); else zeilen.push({ y: s[2], s: [s] }); });
+      return zeilen.map(function (z) { var ende = null; return z.s.sort(function (a, b) { return a[1] - b[1]; }).map(function (s) { var luecke = ende === null ? "" : s[1] - ende > 3 ? "\t" : " "; ende = s[1] + (+s[3] || 0); return luecke + s[0]; }).join(""); }).join("\n");
+    };
+    var maske = { verdecken: async function (texte, info) {
+      try {
+        var akte = eingebettet && W.parent.FamilienakteUebersetzen; if (!akte) throw new Error();
+        var ganz = ""; if (info && info.dok) { var d = await W.WFP.DB.get("texte", info.dok); if (d && Array.isArray(d.seiten)) ganz = d.seiten.map(seite).join("\n"); }
+        var r = await akte.verdecken(texte, info || {}, ganz);
+        if (!r || r.sperre || !Array.isArray(r.texte) || r.texte.length !== texte.length) return { texte: [], sperre: (r && r.sperre) || SPERRE, zurueck: function () { return Promise.reject(new Error(SPERRE)); } };
+        return { texte: Array.from(r.texte, String), sperre: "", zurueck: async function (a) { return Array.from(await r.zurueck(a), String); } };
+      } catch { return { texte: [], sperre: SPERRE, zurueck: function () { return Promise.reject(new Error(SPERRE)); } }; }
+    } };
+    var wfp = W.WFP = W.WFP || {};
+    Object.defineProperty(wfp, "kiMaske", { configurable: false, enumerable: true, get: function () { return maske; }, set: function () {} });
+    Object.defineProperty(wfp, "kiMaskePflicht", { value: true });
+  })();
   // 0. Diktat (Klaus 2026-11-24, Galaxy Z Fold 7): die WebView der App hat keine eigene Spracherkennung. Die Akte setzt dafür
   //    das Sprachfenster des Systems ein (native/familienakte-android.js bzw. -windows.js, Marke FamilienakteDiktat); im Rahmen
   //    nimmt der Klon dasselbe, damit sein Mikrofon (sprechen.js, byte-1:1) über die Akte hört. Im Browser bleibt alles wie es ist.
