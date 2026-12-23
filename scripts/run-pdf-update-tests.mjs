@@ -20,7 +20,7 @@ try {
   put(join(quelle, 'assets/erkennung.js'), 'window.WFP={Erkennung:{schonBelegt(){return ""}}};');
   put(join(quelle, 'assets/app.js'), '// erfundene Bedienung');
   put(join(quelle, 'assets/style.css'), 'body{color:teal}');
-  put(join(quelle, 'index.html'), '<html><head><meta charset="utf-8"><script defer src="assets/sbkim-init.js?v=1"></script></head><body><script>if(\'serviceWorker\' in navigator&&location.protocol===\'https:\')navigator.serviceWorker.register(\'sw.js\').catch(function(){});</script></body></html>');
+  put(join(quelle, 'index.html'), '<html><head><meta charset="utf-8"><script defer src="assets/sbkim-init.js?v=1"></script><script defer src="assets/pro-pdf-rein.js?v=1"></script></head><body><script>if(\'serviceWorker\' in navigator&&location.protocol===\'https:\')navigator.serviceWorker.register(\'sw.js\').catch(function(){});</script></body></html>');
   commit(quelle); proSync();
   const app = appKopieren(quelle, fa), kern = kernKopieren(quelle, fa);
   put(join(fa, 'public/apps/HERKUNFT.json'), JSON.stringify({ apps: { 'workflow-pdf': app } }));
