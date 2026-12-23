@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { FileText, ScanText } from "lucide-react";
 import { InfoPopover } from "./ui-controls";
-import { leserVorgabe, leserWaehlen, leserWahl, type Leser } from "./lesekern";
+import { genauAusgefallen, leserVorgabe, leserWaehlen, leserWahl, type Leser } from "./lesekern";
 import { STAPEL_TEXT_NUTZEN_EREIGNIS, stapelTextNutzen, stapelTextNutzenWaehlen } from "./stapel-namen";
 
 const TEXT_HILFE = "PDF mit Text\n• „Alles automatisch verarbeiten“ liest erst „Schnell“ und schlecht gelesene Seiten „Genau“ – unabhängig von „Genau/Schnell“ oben.\n• Viele Scanner speichern eine „durchsuchbare PDF“ mit eigener Texterkennung.\n• Vorhandenen Text nutzen (ab Werk): die Akte prüft je Seite, ob der Text aus echten Wörtern besteht – dann liest sie diese Seite nicht noch einmal.\n• Taugt der Text einer Seite nicht (oder fehlt er), liest die Akte nur diese Seite selbst.\n• Immer selbst lesen: jede Seite mit der eigenen Texterkennung (dauert länger).";
@@ -12,7 +12,8 @@ export const TEXTERKENNUNG_HILFE = "Texterkennung\n• „Alles automatisch vera
 
 export function TexterkennungKarte() {
   const [w, setW] = useState<Leser>(() => leserWahl());
-  useEffect(() => { const neu = () => setW(leserWahl()); window.addEventListener("familienakte:texterkennung", neu); return () => window.removeEventListener("familienakte:texterkennung", neu); }, []);
+  const [aus, setAus] = useState(genauAusgefallen);
+  useEffect(() => { const neu = () => { setW(leserWahl()); setAus(genauAusgefallen()); }; window.addEventListener("familienakte:texterkennung", neu); return () => window.removeEventListener("familienakte:texterkennung", neu); }, []);
   const vorgabe = leserVorgabe();
   const [text, setText] = useState(() => stapelTextNutzen());
   const textWaehlen = (an: boolean) => { stapelTextNutzenWaehlen(an); setText(an); };
@@ -30,6 +31,7 @@ export function TexterkennungKarte() {
             <span>{text}</span></label>)}
       </div>
     </div>
+    {aus && w === "genau" && <p className="texterkennung-ausfall" role="status" data-genau-ausfall>„Genau“ antwortet nicht. Bis zum Neustart der App liest „Schnell“.</p>}
   </section>
   {/* 2.28.120 Punkt 2: vorhandene Textschicht (z. B. „durchsuchbare PDF“ des Scanners) nutzen oder immer selbst lesen – eigene flache Karte
       (die Karte „Texterkennung“ bleibt eine Zeile, Oberfläche 119 d) */}
