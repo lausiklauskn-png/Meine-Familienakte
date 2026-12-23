@@ -6,6 +6,8 @@ export type SpeechRecognitionLike = {
   onstart: (() => void) | null; onend: (() => void) | null;
   onresult: ((event: { resultIndex: number; results: ArrayLike<SpeechResultLike> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
+  /** Hinweis, ohne dass das Diktat endet („Noch nichts verstanden …“); nur die Android-Hülle nutzt ihn. */
+  onhint?: ((text: string) => void) | null;
   start: () => void; stop: () => void; abort: () => void;
 };
 export type SpeechConstructor = new () => SpeechRecognitionLike;
@@ -36,7 +38,8 @@ export function createDictationSession(options: {
   online: () => boolean;
   onText: (text: string) => void;
   onState: (active: boolean) => void;
-  onHint: (text: string, error: boolean) => void;
+  /** `laut`: ein Hinweis, der sichtbar gehört (nicht nur in den Tooltip). */
+  onHint: (text: string, error: boolean, laut?: boolean) => void;
   schedule?: (callback: () => void) => unknown;
   cancel?: (id: unknown) => void;
 }) {
@@ -70,6 +73,7 @@ export function createDictationSession(options: {
       const priorFinal = finalText;
       const finals = new Map<number, string>();
       current.onstart = () => { if (active && recognition === current) { options.onState(true); options.onHint("", false); } };
+      if ("onhint" in current) current.onhint = (text) => { if (active && !disposed && recognition === current) options.onHint(text, false, true); };
       current.onresult = (event) => {
         if (!active || disposed || recognition !== current) return;
         const interim: string[] = [];
@@ -87,6 +91,7 @@ export function createDictationSession(options: {
         if (event.error === "not-allowed" || event.error === "service-not-allowed") unavailable("Mikrofonzugriff verweigert – bitte tippen.", true);
         else if (event.error === "audio-capture") unavailable("Kein Mikrofon verfügbar – bitte tippen.", true);
         else if (event.error === "network") unavailable("Sprache derzeit nicht erreichbar – bitte tippen.", true);
+        else if (event.error === "stumm") unavailable("Androids Spracherkennung antwortet nicht – unter Einstellungen › Spracherkennung einen anderen Weg wählen oder tippen.", true);
         else if (!["no-speech", "aborted"].includes(event.error)) unavailable("Diktat unterbrochen – bitte erneut starten oder tippen.", true);
       };
       current.onend = () => {

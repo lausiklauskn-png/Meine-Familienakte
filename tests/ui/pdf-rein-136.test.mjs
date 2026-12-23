@@ -21,7 +21,7 @@ const browser = await launchBrowser();
 try {
   const context = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" });
   await context.addInitScript(capacitorStub);
-  if (GEGEN) await context.addInitScript(() => { window.__pdfReinAlt = true; });
+  if (GEGEN) { await context.addInitScript(() => { window.__pdfReinAlt = true; }); await context.route(/apps\/(workflow-pdf\/assets|wfpdf-pro)\/pro-pdf-rein\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: "" })); }
   const page = await context.newPage(); page.setDefaultTimeout(30000); const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   const lib = (ziel, src) => ziel.evaluate((u) => new Promise((ok, nein) => { if (window.PDFLib) return ok(); const s = document.createElement("script"); s.src = new URL(u, document.baseURI).href; s.onload = ok; s.onerror = nein; document.head.appendChild(s); }), src);
@@ -64,18 +64,17 @@ try {
     return soll(gespeichert === eigen && danach === eigen && !r.rest && r.seiten === 1, { unveraendert: gespeichert === eigen, danach: danach === eigen, r }) && `${eigen.length} → ${g.length} Zeichen`;
   });
   let loseId = "";
-  await step("Original byte-gleich: eine nie geänderte Datei geht genau so hinaus, wie sie einging; Gegenprobe ohne „unberührt“ schriebe sie um", async () => {
+  await step("Original byte-gleich: eine nie geänderte Datei geht genau so hinaus, wie sie einging, auch mit losem Kleinkram", async () => {
     const doc = loseId = await ablegen(lose, "Brief-Probe-2.pdf"); await teilen(doc); const g = await geteilt(); if (GEGEN) return soll(false, "Gegenprobe: dieser Schritt zählt nur mit dem Baustein");
-    await page.evaluate(() => { window.__pdfUnberuehrtAlt = true; }); await page.locator(`[data-bibliothek-karte="${doc}"] [data-dokument-teilen]`).first().click(); const ohne = await geteilt(2); await page.evaluate(() => { delete window.__pdfUnberuehrtAlt; });
-    return soll(g === lose && ohne !== lose, { gleich: g === lose, gegenprobe: ohne !== lose });
+    return soll(g === lose, "umgeschrieben");
   });
-  await step("In der Akte bearbeitet: gilt als geändert, lose Teile gehen nicht mit hinaus; „Original wiederherstellen“ macht sie wieder unberührt", async () => {
+  await step("In der Akte bearbeitet: gilt als geändert, ohne Inhaltliches zu verlieren geht die neue Fassung hinaus; „Original wiederherstellen“ macht sie wieder unberührt", async () => {
     const doc = loseId;
     const r = await page.evaluate(`(async () => { const f = window.__vaultFixture, h = await f.browserVault(), q = await f.beginLocalPdfEdit(h, "${doc}"), roh = new Uint8Array(await q.file.arrayBuffer()), neu = new Uint8Array(roh.length + 1); neu.set(roh); neu[roh.length] = 10; const s = await f.saveLocalPdfEdit(h, q.quelle, new File([neu], "Brief-Probe.pdf", { type: "application/pdf" }), undefined, "gemeinsam"); return { rueck: s.dokument.pdfRueckgabe, groesse: neu.length }; })()`);
     await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); await teilen(doc);
     // der Vermerk „gemeinsam“ aus dem Speichern reist mit: gefragt wird nur, wenn wirklich noch etwas gefunden wird – hier nicht
     const g = await geteilt(), wieder = await page.evaluate(`(async () => { const f = window.__vaultFixture; const d = await f.originalWiederherstellen(await f.browserVault(), "${doc}"); return d.pdfRueckgabe; })()`), zurueck = await inAkte(doc);
-    return soll(r.rueck.rest === "gemeinsam" && !r.rueck.original && atob(g).length !== r.groesse && wieder.original === true && zurueck === lose, { rueck: r.rueck, umgeschrieben: atob(g).length !== r.groesse, wieder, gleich: zurueck === lose });
+    return soll(r.rueck.rest === "gemeinsam" && !r.rueck.original && atob(g).length === r.groesse && wieder.original === true && zurueck === lose, { rueck: r.rueck, laenge: [atob(g).length, r.groesse], wieder, gleich: zurueck === lose });
   });
   await step("Unterschriebene PDF mit Gelöschtem: die Akte fragt vorher; „Abbrechen“ gibt nichts weiter, „Trotzdem weitergeben“ die Datei unverändert", async () => {
     const doc = await ablegen(signiert, "Vertrag-Probe.pdf"); await teilen(doc);

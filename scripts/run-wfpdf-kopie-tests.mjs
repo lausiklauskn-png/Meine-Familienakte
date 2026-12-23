@@ -10,7 +10,7 @@ try {
   const quelle = join(tmp, "quelle"), ziel = join(tmp, "ziel");
   mkdirSync(join(quelle, "assets"), { recursive: true });
   const git = (...args) => execFileSync("git", args, { cwd: quelle, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  const index = '<html><head><meta charset="utf-8"><script defer src="assets/sbkim-init.js?v=1"></script></head><body><script>if(\'serviceWorker\' in navigator&&location.protocol===\'https:\')navigator.serviceWorker.register(\'sw.js\').catch(function(){});</script></body></html>';
+  const index = '<html><head><meta charset="utf-8"><script defer src="assets/sbkim-init.js?v=1"></script><script defer src="assets/pro-pdf-rein.js?v=1"></script></head><body><script>if(\'serviceWorker\' in navigator&&location.protocol===\'https:\')navigator.serviceWorker.register(\'sw.js\').catch(function(){});</script></body></html>';
   writeFileSync(join(quelle, "index.html"), index);
   writeFileSync(join(quelle, "assets/app.js"), "// erfundener Kern\n");
   mkdirSync(join(ziel, ZIEL), { recursive: true });

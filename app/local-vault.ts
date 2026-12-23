@@ -3058,7 +3058,7 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
 
 export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; /** 2.28.136: Prüfsumme des ursprünglichen Briefs, wenn eine bereinigte Kopie kommt */ bereinigtVon?: string; organizerHerkunft?: OrganizerHerkunft | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-  const index = await readIndex(handle);
+  let index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
   const grenze = aktuelleGrenze(!data.ohneProTresor && !!proZiel(index));
   if (file.size > grenze.bytes) throw new Error(`Die Datei hat ${mbText(file.size)}. Dieses Gerät schafft sicher ${mbText(grenze.bytes)}.`);
@@ -3066,8 +3066,9 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   const checksum = await fileChecksum(file);
   const bereinigtVon = data.bereinigtVon || null, summen = [checksum, ...(data.bereinigtVon ? [data.bereinigtVon] : [])];
   if (data.proUebergabe && (data.proUebergabe.sha256 !== checksum || data.proUebergabe.groesse !== file.size)) throw new Error("Die Übergabe-Herkunft passt nicht zur Originaldatei.");
-  const possibleDuplicate = index.documents.find((document) => [document.checksum, document.original?.checksum, document.bereinigtVon].some((s) => !!s && summen.includes(s)) || (document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
-  if (possibleDuplicate && !data.allowDuplicate) throw new Error(`Mögliche Dublette: „${possibleDuplicate.titel || possibleDuplicate.originalName}“ ist schon abgelegt. Bitte das vorhandene Dokument zuerst ansehen oder die bewusste Übernahme bestätigen.`);
+  const doppelt = (stand: VaultIndex) => { const possibleDuplicate = stand.documents.find((document) => [document.checksum, document.original?.checksum, document.bereinigtVon].some((s) => !!s && summen.includes(s)) || (document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
+  if (possibleDuplicate && !data.allowDuplicate) throw new Error(`Mögliche Dublette: „${possibleDuplicate.titel || possibleDuplicate.originalName}“ ist schon abgelegt. Bitte das vorhandene Dokument zuerst ansehen oder die bewusste Übernahme bestätigen.`); };
+  doppelt(index);
   const id = crypto.randomUUID();
   const storedName = `${data.documentDate || new Date().toISOString().slice(0, 10)}_${id.slice(0, 8)}_${clean(file.name)}`;
   // Bsp.-Akten (11.11.): erfundene Beispiel-Unterlagen nie in den gemeinsamen Pro-Tresor – dort würden sie beim Entfernen bleiben.
@@ -3125,12 +3126,13 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     try { item.volltext = await volltextAblegen(handle, index, item, volltextBauen(id, data.volltext.text, data.volltext.quelle, addedAt)); if (!istProOriginal(item.volltext.pfad)) volltextLokal = item.volltext.pfad; }
     catch (error) { console.warn("Voller Text nicht abgelegt – der Auszug im Register bleibt", error); }
   }
-  index.documents.unshift(item);
+  const eintragen = () => { index.documents.unshift(item);
   for (const link of data.assignmentLinks || []) {
     if (!index.records.some((record) => record.id === link.toId && record.recordType === link.toType)) continue;
     if (index.relations.some((relation) => relation.fromType === "document" && relation.fromId === item.id && relation.toType === link.toType && relation.toId === link.toId)) continue;
     index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: item.id, toType: link.toType, toId: link.toId, relationType: link.relationType, createdAt: addedAt, source: "Bestätigter Dokumenteneingang", notes: null });
   }
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: addedAt, action: "Dokument erfasst", recordId: item.id, details: `${item.originalName} wurde nach Benutzerbestätigung registriert; ${data.assignmentLinks?.length || 0} vorhandene Zuordnung${data.assignmentLinks?.length === 1 ? "" : "en"} verknüpft.${data.scanPageCount ? ` PDF aus ${data.scanPageCount} Scan-Seite${data.scanPageCount === 1 ? "" : "n"}; ${scanOriginals.length ? "Originalaufnahmen als Anlagen behalten" : "keine zusätzlichen Scan-Fotos gespeichert"}.` : ""}` }); };
   // A5: Schlägt das Registerschreiben fehl, bleibt keine Dateileiche zurück.
   const rueckgaengig = async () => {
     // Kanonische Originale niemals löschen. Bei Registerabbruch bleiben Quelle und native Fassung
@@ -3141,8 +3143,12 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     }
     if (volltextLokal) { try { await removeFileByRelativePath(await root(handle), volltextLokal, true); } catch { /* bereits weg */ } }
   };
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: addedAt, action: "Dokument erfasst", recordId: item.id, details: `${item.originalName} wurde nach Benutzerbestätigung registriert; ${data.assignmentLinks?.length || 0} vorhandene Zuordnung${data.assignmentLinks?.length === 1 ? "" : "en"} verknüpft.${data.scanPageCount ? ` PDF aus ${data.scanPageCount} Scan-Seite${data.scanPageCount === 1 ? "" : "n"}; ${scanOriginals.length ? "Originalaufnahmen als Anlagen behalten" : "keine zusätzlichen Scan-Fotos gespeichert"}.` : ""}` });
-  try { await writeIndex(handle, index); } catch (error) { await rueckgaengig(); throw error; }
+  // 2.28.139: schrieb inzwischen ein anderer Vorgang (der Eingang trägt die erkannte Frist im Hintergrund ein), wird derselbe Eintrag in den neuen Stand gesetzt – die Datei liegt schon.
+  //  Vorher kam „Das Register wurde zwischenzeitlich … geändert“, und man musste noch einmal speichern. Schalter `__registerErneutAlt` = alter Stand.
+  try {
+    let erneut = false;
+    await kurzErneut(async () => { if (erneut) { index = await readIndex(handle); if (!data.allowDuplicate) doppelt(index); } erneut = true; eintragen(); await writeIndex(handle, index); });
+  } catch (error) { await rueckgaengig(); throw error; }
   return item;
 }
 

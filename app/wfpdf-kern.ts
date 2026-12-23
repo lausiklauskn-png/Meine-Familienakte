@@ -19,7 +19,7 @@ export type WfpErkennung = {
 export type WfpReinigung = { versteckt: (st: { s: string; x: number; y: number; w: number; fh: number }, img: ImageData, scale: number) => string | null; grundSatz: (g: string) => string };
 export type WfpSchloss = { zu: (passwort: string, klartext: string) => Promise<unknown>; auf: (passwort: string, paket: unknown) => Promise<string>; istPaket: (d: unknown) => boolean };
 type WfpScanner = { oeffnen: (opt: Record<string, unknown>) => unknown; pfade: (p: Record<string, string>) => unknown; zustand: () => Record<string, unknown> | null; hinzu: (f: File[]) => Promise<void> };
-type Fenster = Window & { WFP?: { Export?: WfpExport; Erkennung?: WfpErkennung; Reinigung?: WfpReinigung; Scanner?: WfpScanner }; PDFLib?: PdfLibNs; WERKSTATT_SCHLUESSEL?: WfpSchloss; fontkit?: unknown;
+type Fenster = Window & { WFP?: { Export?: WfpExport; Erkennung?: WfpErkennung; Reinigung?: WfpReinigung; Scanner?: WfpScanner; wegeAus?: string[] }; PDFLib?: PdfLibNs; WERKSTATT_SCHLUESSEL?: WfpSchloss; fontkit?: unknown;
   Tesseract?: { createWorker: (sprache: string, oem: number, opt: Record<string, unknown>) => Promise<TessWorker> } };
 type TessWorker = { recognize: (bild: HTMLCanvasElement, o?: unknown, a?: unknown) => Promise<{ data: { leser?: string; unsicherSchwelle?: number; blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ text?: string; confidence: number; bbox: { x0: number; y0: number; x1: number; y1: number } }> }> }> } }>; terminate: () => Promise<void>; setParameters?: (p: Record<string, string>) => Promise<unknown> };
 const w = () => window as Fenster;
@@ -107,6 +107,7 @@ export async function scannen(opt: { titel?: string; fertigText?: string; name?:
   for (const d of ["pdf-lib.min.js", "scan-bild.js", "blatt.js", "zip.js", "scanner.js"]) await skript(d);
   await reinBinden();
   const SC = w().WFP!.Scanner!;
+  w().WFP!.wegeAus = ["chrome", "kiErkennen", "chatgpt"]; // 2.28.139: ChatGPT bekäme das Seitenbild unverdeckt – gibt es in der Akte nicht (Kern ab 1.2.15)
   const b = basis();
   const vb = vendorBasis();
   SC.pfade({ vendor: b, scanic: `${vb}scanic/`, ocr: vb });

@@ -31,7 +31,7 @@ if (existsSync(`${klon}/assets/scanner.js`)) {
 }
 // Klon der ganzen App Workflow PDF (2026-11-01, Weg B): byte-1:1, nur index.html mit der kontrollierten Abweichung.
 {
-  const { istGepatcht, patchIndex } = await import("../tools/wfpdf-app-patch.mjs");
+  const { istGepatcht, PATCHES, WEGE_ZEILE, WEGE_AUS } = await import("../tools/wfpdf-app-patch.mjs");
   const klonPins = JSON.parse(readFileSync("public/apps/HERKUNFT.json", "utf8")).apps["workflow-pdf"];
   assert.equal(klonPins.repo, "lausiklauskn-png/Workflow-PDF");
   assert.match(klonPins.commit, /^[0-9a-f]{40}$/, "Klon: HERKUNFT nennt keinen Commit.");
@@ -44,14 +44,16 @@ if (existsSync(`${klon}/assets/scanner.js`)) {
   for (const pflicht of ["index.html", "assets/app.js", "assets/db.js", "assets/eingang.js", "assets/briefkopf.js", "vendor/pdfjs/pdf.min.js", "vendor/tesseract/tesseract.min.js", "vendor/tesseract/lang/deu.traineddata", "vendor/scanic/scanic.js"])
     assert.ok(klonPins.dateien[pflicht], `Klon pinnt ${pflicht} nicht.`);
   assert.ok(!Object.keys(klonPins.dateien).some((r) => r === "sw.js" || r.startsWith("sbkim/")), "Klon trägt eigenen Service Worker oder Mycel-Knoten.");
-  assert.ok(istGepatcht(readFileSync(`${klonPins.ordner}/index.html`, "utf8")), "Klon: index.html ohne die vier Abweichungen (Brücke, Farben, kein Service Worker, kein Mycel).");
+  assert.ok(istGepatcht(readFileSync(`${klonPins.ordner}/index.html`, "utf8")), "Klon: index.html ohne die fünf Abweichungen (Brücke, Farben, kein Service Worker, kein Mycel, PDFs ohne Reste aus wfpdf-pro).");
+  assert.ok(readFileSync(`${klonPins.ordner}/impressum.html`, "utf8").includes(WEGE_ZEILE), "Klon: impressum.html nennt Wege, die es in der Akte nicht gibt");
+  for (const datei of ["public/apps/fa-wfpdf-bruecke.js", "app/wfpdf-kern.ts"]) assert.ok(readFileSync(datei, "utf8").includes(`wegeAus = ${JSON.stringify(WEGE_AUS).replace(/,/g, ", ")}`), `${datei}: andere Wege ausgeschaltet als auf der Datenschutzseite`);
   console.log(`🟢 Klon Workflow PDF: ${pins.length} Dateien byte-gleich mit ${klonPins.commit.slice(0, 7)}, index.html mit Brücke/Farben, ohne Service Worker/Mycel`);
   if (existsSync(`${klon}/index.html`)) {
     let anders = 0;
     for (const [rel] of pins) {
       if (!existsSync(`${klon}/${rel}`)) { anders++; continue; }
       const q = readFileSync(`${klon}/${rel}`);
-      const soll = rel === "index.html" ? Buffer.from(patchIndex(q.toString("utf8")).html, "utf8") : q;
+      const soll = PATCHES[rel] ? Buffer.from(PATCHES[rel](q.toString("utf8")).html, "utf8") : q;
       if (!soll.equals(readFileSync(`${klonPins.ordner}/${rel}`))) anders++;
     }
     console.log(anders ? `🟡 Klon: ${anders} Dateien im Workflow-PDF-Klon daneben inzwischen anders (nachziehen?)` : "🟢 Klon gleich mit dem Workflow-PDF-Klon daneben");
