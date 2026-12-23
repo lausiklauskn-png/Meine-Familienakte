@@ -188,4 +188,34 @@ gruen("„Diese n jetzt mitsenden“ mit Rückfrage – nur dieser Lauf, dauerha
   assert.ok(istGesundheitsUnterlage(schlag)); globalThis.__gesundheitKi6Alt = true; assert.ok(!istGesundheitsUnterlage(schlag)); delete globalThis.__gesundheitKi6Alt;
   gruen("R3: Schlaganfall/Wiedereingliederung bleibt hier (Gegenprobe alter Riegel: ginge hinaus)");
 }
+// 2.28.140 (HS5/Klaus): Klauseln in Kredit- und Ratenschutzverträgen sind keine Gesundheitsunterlage; Angaben zu einer Person bleiben hier (dieselbe Regel wie im Datei-Organizer 0.4.57)
+{
+  const K = "Musterbank Beispielstadt AG\nKreditvertrag Nr. 4711\nDarlehensnehmer: Frau Mara Testfeld\nVertrag vom 03.03.2026\nNettodarlehensbetrag 5.000,00 EUR, Sollzins 6,90 %\n\n", V = "Beispiel Versicherung AG\n", FIN = "Finanzen & Konten";
+  const vertrag = (t) => [K + t, "Vertrag"], F = [
+    ...["Ratenschutzversicherung für den Todesfall, bei Arbeitsunfähigkeit und Arbeitslosigkeit.", "Kein Schutz besteht bei einer Krankheit, die bei Beginn bekannt war.", "Ausgeschlossen sind Leistungen bei Schwangerschaft und während des Mutterschutzes.",
+      "Endet das Arbeitsverhältnis wegen Berufsunfähigkeit, ruht die Leistung.", "Sofern Sie an einer Erkrankung\nbehandelt werden, besteht kein Versicherungsschutz.", "Die Arbeitsunfähigkeit ist durch eine ärztliche Bescheinigung nachzuweisen.",
+      "Ernstliche Erkrankungen sind insbesondere Krebs, Diabetes, Epilepsie und Schlaganfall.", "Bei Behinderung des Zahlungsverkehrs verlängert sich die Frist.", "Arbeitsunfähigkeit: Leistung nach 42 Tagen, höchstens 12 Raten.",
+      "Die versicherte Person ist arbeitsunfähig im Sinne der Bedingungen, sofern sie ihren Beruf nicht ausüben kann."].map((t) => [...vertrag(t), false]),
+    ["Seite 4\nVersäumte Raten können die Aufnahme eines Kredits erschweren.\nKein Schutz bei Krankheit oder Schwangerschaft.", "Vertrag", false],
+    [`${V}Allgemeine Versicherungsbedingungen für die Ratenschutzversicherung\n§ 3 Kein Versicherungsschutz besteht bei Berufsunfähigkeit, Krankheit oder Schwangerschaft, die bei Beginn bekannt war.\n§ 4 Die Arbeitsunfähigkeit ist ärztlich nachzuweisen.`, "Bedingungen", false],
+    ...["Frau Testfeld ist nach längerer Erkrankung im Rückstand.", "Die Rate wird wegen einer Depression gestundet.", "Versicherte Person: Mara Testfeld, Vorerkrankung Epilepsie. Kein Versicherungsschutz.", "Wegen Ihrer Erkrankung stunden wir drei Raten.",
+      "Die Kreditnehmerin ist arbeitsunfähig seit 03.03.2026.", "Gesundheitsfragen: Bestand in den letzten 12 Monaten eine Erkrankung? nein", "Bestehende Erkrankung ☒", "Wir erkennen die Berufsunfähigkeit an und stellen die Raten frei.", "Nachweis liegt bei: ICD-10 F32.1",
+      "Kein Versicherungsschutz für Ihre Vorerkrankungen Krebs, Diabetes und Epilepsie.",
+      // eigene Fälle: Tatsache neben einem Klauselwort
+      "Der Darlehensnehmer ist wegen Krankheit arbeitslos, der Schutz ruht.", "Versicherte Person: Jorin Mooskamp, Vorerkrankung Rücken, Versicherung ab Mai.", "Versicherungsangaben\nVorerkrankung: Rücken", "Es besteht derzeit Arbeitsunfähigkeit, daher kein Versicherungsschutz.",
+      "Anlage\nÄrztliches Attest\nPatientin Mara Testfeld ist nicht belastbar."].map((t) => [...vertrag(t), true]),
+    ["Mara Testfeld\nKreditvertrag Nr. 4711\nWegen längerer Krankheit kann ich die Raten nicht zahlen.", "Brief", true],
+    ["Beispiel Leben AG\nAntrag auf Berufsunfähigkeitsversicherung\nVersicherungsbedingungen erhalten\nGesundheitsfragen\nWaren Sie in den letzten 5 Jahren in Behandlung? Ja\nErkrankung: Rücken", "Antrag", true],
+    [`${V}Ratenschutzversicherung Nr. 4711\nSehr geehrte Frau Testfeld,\nfür Ihre Arbeitsunfähigkeit ab 03.03.2026 zahlen wir 210,00 EUR monatlich.`, "Bescheid", true],
+    [`${V}Ratenschutzversicherung\nIhren Antrag müssen wir ablehnen. Grund: bestehende Erkrankung.`, "Brief", true], ["Musterbank\nKreditvertrag\nBei Ihnen besteht eine Erkrankung, daher Stundung.", "Brief", true],
+    ["Musterbank\nKreditvertrag\nMara Testfeld: Schwangerschaft, Stundung bis Mai.", "Brief", true], [`${V}Leistungsantrag Ratenschutzversicherung\nGrund: Krankheit`, "Brief", true],
+  ];
+  const ist = ([text, art]) => istGesundheitsUnterlage({ bereich: FIN, art, titel: `${art} · Musterbank`, text });
+  assert.deepEqual(F.filter((f) => ist(f) !== f[2]).map((f) => `${f[2] ? "ginge hinaus" : "bliebe hier"}: ${f[0].slice(-110)}`), []);
+  // der Bereich allein macht keinen Vertrag, der Bereich Gesundheit geht weiter vor
+  assert.ok(istGesundheitsUnterlage({ bereich: "Gesundheit & Pflege", art: "Vertrag", text: K })); assert.ok(istGesundheitsUnterlage({ bereich: FIN, titel: "Schreiben", text: "Kontowechsel\nBei Krankheit besteht kein Anspruch." }));
+  globalThis.__gesundheitKlauselAlt = true; const alt = F.filter((f) => !f[2] && ist(f)).length; delete globalThis.__gesundheitKlauselAlt; assert.ok(alt >= 9, `Gegenprobe nur ${alt}`);
+  const lang = K + "Kein Schutz bei Krankheit, Schwangerschaft oder Berufsunfähigkeit ".repeat(4000), t0 = Date.now(); istGesundheitsUnterlage({ bereich: FIN, art: "Vertrag", text: lang }); assert.ok(Date.now() - t0 < 4000, `${Date.now() - t0} ms`);
+  gruen(`Klauseln in Kredit- und Ratenschutzverträgen gehen (${F.filter((f) => !f[2]).length} Fälle), Angaben zur Person bleiben hier (${F.filter((f) => f[2]).length}); Gegenprobe alter Stand: ${alt} Verträge blieben hängen`);
+}
 console.log(`\nGesundheit zur KI: ${n} grün`);

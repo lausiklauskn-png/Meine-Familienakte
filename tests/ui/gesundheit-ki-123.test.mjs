@@ -7,19 +7,22 @@ import { vaultFixture } from "./_vault-fixture.mjs";
 import { bibliothekSuchen } from "./_bibliothek.mjs";
 
 const app = await startApp(); const browser = await launchBrowser();
-async function seite(alt) {
+async function seite(alt, vertrag = "") {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1, locale: "de-DE" });
   if (alt) await ctx.addInitScript(() => { window.__gesundheitKiAlt = true; });
+  if (vertrag === "alt") await ctx.addInitScript(() => { window.__gesundheitKlauselAlt = true; });
   const page = await ctx.newPage(); page.setDefaultTimeout(30000);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
   await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault();
     await f.saveLocalDocument(h, new File(["befund-probe"], "befund.txt", { type: "text/plain" }), { category: "Gesundheit & Pflege", documentDate: null, notes: null, titel: "Wolkenbrief Befund", textAuszug: "Praxis Rabenhorst\nBefund vom 12.03.2026\nBlutbild unauffällig, Kontrolle in 6 Monaten." });
     await f.saveLocalDocument(h, new File(["lohn-probe"], "lohn.txt", { type: "text/plain" }), { category: "Arbeit & Einkommen", documentDate: null, notes: null, titel: "Wolkenbrief Lohn", textAuszug: "Krähenwinkel Maschinenbau GmbH\nEntgeltabrechnung März 2026\nArbeitnehmerbeiträge zur gesetzlichen Krankenversicherung 281,87" }); });
+  if (vertrag) await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault();
+    await f.saveLocalDocument(h, new File(["kredit-probe"], "kredit.txt", { type: "text/plain" }), { category: "Finanzen & Konten", documentDate: null, notes: null, titel: "Wolkenbrief Kredit", textAuszug: "Musterbank Beispielstadt AG\nKreditvertrag Nr. 4711\nRatenschutzversicherung: Kein Schutz besteht bei Krankheit, Schwangerschaft oder Berufsunfähigkeit, die bei Beginn bekannt war.\nSollzins 6,90 %" }); });
   await page.reload({ waitUntil: "networkidle" }); await ready(page);
   await bibliothekSuchen(page, "Wolkenbrief");
   const leiste = page.locator('[data-auswahl-leiste="Dokumente"]');
   await leiste.locator("[data-auswahl-alle]").click();
-  await page.waitForFunction(() => Number(document.querySelector('[data-auswahl-leiste="Dokumente"] [data-auswahl-zahl]')?.dataset.auswahlZahl) === 2);
+  await page.waitForFunction((n) => Number(document.querySelector('[data-auswahl-leiste="Dokumente"] [data-auswahl-zahl]')?.dataset.auswahlZahl) === n, vertrag ? 3 : 2);
   await page.locator('[data-auswahl-aktion="kimehr"]').click();
   await page.locator("[data-ki-kopier-auftrag]").waitFor({ timeout: 30000 });
   return { ctx, page };
@@ -54,6 +57,11 @@ try {
     return soll(!/Blutbild/.test(auftrag) && hinweis === 1, { offen, hinweis }) && "Befund bleibt, Hinweis steht";
   });
   await ctx.close();
+  await step("Kreditvertrag mit Ratenschutz-Klauseln (Krankheit, Berufsunfähigkeit) geht mit, der Befund bleibt hier; Gegenprobe alter Stand: der Vertrag bliebe hängen", async () => {
+    const lesen = async (art) => { const g = await seite(false, art), auftrag = await g.page.locator("[data-ki-kopier-auftrag]").inputValue(), hinweis = await g.page.locator("[data-ki-mehrere-gesundheit]").innerText(); await g.ctx.close(); return { vertrag: /Ratenschutzversicherung/.test(auftrag), befund: /Blutbild/.test(auftrag), hinweis }; };
+    const neu = await lesen("neu"), alt = await lesen("alt");
+    return soll(neu.vertrag && !neu.befund && /^1 Gesundheitsunterlage/.test(neu.hinweis) && !alt.vertrag && /^2 Gesundheitsunterlagen/.test(alt.hinweis), { neu, alt }) && neu.hinweis;
+  });
   await step("Gegenprobe alter Stand (__gesundheitKiAlt): ohne Sperre ginge der Befund sofort hinaus", async () => {
     const g = await seite(true);
     const auftrag = await g.page.locator("[data-ki-kopier-auftrag]").inputValue();

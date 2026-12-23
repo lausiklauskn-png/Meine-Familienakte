@@ -35,7 +35,9 @@ const KOPF_ARZT_ALT = /(?:arzt|ärztin|ärztlich|praxis|klinik|krankenhaus|psych
 const KOPF_ARZT = /(?:arzt|ärztin|ärztlich|praxis|klinik|krankenhaus|psychotherap|hebamme|physiotherap|dr\.\s?med|(?<![\p{L}])MVZ(?![\p{L}])|heilkunde|(?<!tier|veterinär|Tier|Veterinär)medizin|patholog|radiolog|orthopäd|(?<![\p{L}])(?!(?:techno|bio|baubio|öko|geo|theo|astro|sozio|archäo|ideo|termino|metho|chrono|myth)logie)\p{L}{2,}logie|\p{L}{2,}iatrie|(?:haut|lungen|gefäß|augen|hör|herz|brust|darm|schmerz|schlaf|diagnostik|endoskopie)-?zentrum)/iu;
 /** Die Ausnahme nur aus Titel/Absender (erste zwei Zeilen) und nur Tierarzt, Autohaus, Steuerbescheid – sie geht nie vor Bereich und Art. */
 const NICHT_GESUND_KOPF = /(?:tierarzt|tierärztin|tierklinik|tierpraxis|pferdepraxis|pferdeklinik|veterinär|autohaus|steuerbescheid|bescheid\s+für\s+\d{4}\s+über\s+einkommensteuer)/iu;
-export type GesundheitMerkmal = { bereich?: string | null; art?: string | null; titel?: string | null; text?: string | null };
+export type GesundheitMerkmal = { bereich?: string | null; art?: string | null; titel?: string | null; text?: string | null;
+  /** Art laut Akte, nur um einen Vertrag zu erkennen (Klauseln) – sie macht nichts zur Gesundheitsunterlage und hebt den Titel nicht auf. */
+  dokumentart?: string | null };
 export function istGesundheitsUnterlage(u: GesundheitMerkmal): boolean {
   const alt = (globalThis as { __gesundheitKi2Alt?: boolean }).__gesundheitKi2Alt;
   if (!alt && !(globalThis as { __gesundheitKi3Alt?: boolean }).__gesundheitKi3Alt) return gesundheitNachStelle(u);
@@ -58,10 +60,49 @@ const KASSE_NICHT = /(?:beitragsbescheinigung|bescheinigung\s+(?:über|der)\s+(?
 /** Runde 7 (R2): Meldebescheinigung zur Sozialversicherung kommt oft von der Kasse, ist aber keine Gesundheitsunterlage. */
 const KASSE_NICHT_R7 = /meldebescheinigung/iu;
 const BANDSCHEIBE = /(?<![\p{L}])Bandscheib\p{L}*/u;
+// 2.28.140 (HS5/Klaus 23.12.2026: Kreditverträge mit Ratenschutz galten als Gesundheit; dieselbe Regel wie im Datei-Organizer 0.4.57, src/gesundheit.ts): eine Klausel („kein Schutz bei
+// Krankheit“) sagt nichts über eine Person. Nur in Kredit- und Versicherungsverträgen und nur satzweise: ein allgemeines Wort zählt dort nicht, wenn sein Satz eine Regel ist UND in der
+// Nähe keine Tatsache steht. Bereich, Art, Arzt/Kasse im Kopf und jede beim Namen genannte Krankheit entscheiden wie bisher. Im Zweifel bleibt die Unterlage hier.
+const KREDIT = /(kreditvertrag|darlehens?vertrag|verbraucherdarlehen|ratenkredit|nettodarlehensbetrag|darlehensnehmer|kreditnehmer|sollzins|ratenschutz|restschuldversicherung|restkreditversicherung|kreditlebensversicherung|versicherungsbedingungen)/i;
+const VERTRAG_GESUND = /(betreuungsvertrag|pflegevertrag|heimvertrag|behandlungsvertrag|krankenversicherung|krankentagegeld|krankenzusatz|zahnzusatz|gesundheitsfrage|gesundheitserklärung|gesundheitsprüfung|gesundheitszustand|gesundheitsangaben)/i;
+const LEISTUNGSBRIEF = /(leistungsantrag|leistungsmitteilung|leistungsprüfung|leistungsabrechnung|schaden(?:s)?(?:meldung|anzeige|nummer)|versicherungsfall vom|krankmeldung|attest|(?:ihr|ihre|ihren) (?:antrag auf leistung|meldung|leistungsfall|versicherungsfall))/i;
+/** Allgemeine Wörter, wie sie in Klauseln stehen; eine genannte Krankheit (Depression, Krebs …) gehört nicht dazu. */
+const KLAUSELWORT = /(?<![\p{L}])(?:(?:vor)?(?:krankheit|erkrankung)(?:en|s)?|schwangerschaft(?:en)?|mutterschutz(?:es|frist|fristen)?|berufsunfähig(?:keit)?|erwerbsminderung|arbeitsunfähig(?:keit)?|krankengeld|ärztlich\p{L}*|behinderung(?:en)?)(?![\p{L}])/giu;
+/** Beim Namen Genanntes: erst ab drei im selben Satz und nur in einer Ausschluss-Aufzählung („… insbesondere Krebs, Diabetes, Epilepsie“) ist es eine Klausel. */
+const GENANNT = /(?<![\p{L}])(?:depression\p{L}*|krebs\p{L}*|tumor\p{L}*|leukämie|epilepsie|diabetes|herzinfarkt|schlaganfall\p{L}*|hiv|hepatitis|demenz|alzheimer|schizophrenie|psychose|\p{L}*sucht)(?![\p{L}])/giu;
+const AUSSCHLUSS = /(ausgeschlossen|ausschluss|ausschlüsse|kein(?:e|en)? (?:anspruch|leistung|schutz|versicherungsschutz)|nicht versichert|insbesondere|\bz\.\s?b\.|ernstlich|ernsthaft)/i;
+const BEDINGT = /(\bwenn\b|\bfalls\b|\bsofern\b|\bsoweit\b|im falle|im fall|im sinne|\bbei\b)/i;
+/** Eine Tatsache über jemanden: Beginn, Anerkennung, Ablehnung, „wegen Ihrer …“, „derzeit“, angekreuzt … */
+const TATSACHE = /(diagnos|bei ihnen\b|\bgrund:|\bablehn|\blehnen wir|\b(?:länger|schwer|chronisch|akut|langwierig)\p{L}* \p{L}*(?:krank|erkrank|behinder)|\bicd\b|arbeitsunfähig erkrankt|\b(?:derzeit|zurzeit|zur zeit|aktuell|momentan)\b|\bseit (?:dem )?\d|\b(?:vom|ab(?: dem)?) \d{1,2}\.|\b(?:wegen|aufgrund|auf grund|infolge) (?:ihr|sein|mein|dein|der|einer)\p{L}* (?:\p{L}+ )?\p{L}*(?:krank|unfähig|behinder|schwanger|minderung)|\bleide[tn]?\b|\banerkannt|\berkennen\b|bewillig|\bich (?:bin|war|habe|hatte)\b|\bmeine[rnms]? \p{L}*(?:krank|erkrank|unfähig|behinder|schwanger|minderung)|☒|☑|\[x\]|:\s*ja\b)/iu;
+const TATSACHE_SIE = /(\bda sie\b|\bsie (?:sind|waren|haben|hatten)\b|\b(?:darlehensnehmer|kreditnehmer|versicherungsnehmer|versicherte|kunde|kundin)\p{L}*(?: person)? (?:ist|war|hat|hatte)\b|\bihre[rnms]?\s+(?:\p{L}+\s+)?\p{L}*(?:krankheit|erkrankung|behinderung|schwangerschaft|unfähig|minderung))/iu;
+/** Name in derselben Zeile: „Frau Testfeld“, „Versicherte Person: Mara Testfeld“ */
+const ZEILE_PERSON = /(?<![\p{L}])(?:Herrn?|Frau)\s+\p{Lu}|(?:[Pp]erson|[Nn]ehmer(?:in)?|[Nn]ame|Kund(?:e|in)|Versicherte[rn]?)\s*:\s*\p{Lu}\p{L}+[ ,]+\p{Lu}/u;
+/** Woran eine Klausel zu erkennen ist – ohne so ein Wort im selben Satz zählt das Gesundheitswort. */
+const KLAUSEL = /(\bwenn\b|\bfalls\b|\bsofern\b|\bsoweit\b|im falle|im fall|versicher|leistung|anspruch|\bschutz|todesfall|\btod\b|arbeitslos|ausgeschlossen|ausschluss|ausschlüsse|nachzuweisen|nachweis|karenzzeit|wartezeit|bedingung|risik|prämie|zahlungsverkehr|\bz\.\s?b\.|insbesondere|\bruht\b)/i;
+/** Der Text ohne Vertragsklauseln; unverändert, wenn es kein Kredit- oder Versicherungsvertrag ist. `art` ist die Art der Unterlage. Schalter `__gesundheitKlauselAlt` = alter Stand. */
+export function ohneKlauseln(u: GesundheitMerkmal, art: string): string {
+  const text = u.text || ""; if ((globalThis as { __gesundheitKlauselAlt?: boolean }).__gesundheitKlauselAlt || !text) return text;
+  if (!/vertrag/i.test(art) && u.dokumentart) art = u.dokumentart.trim();
+  const vertragArt = /vertrag/i.test(art), kopf = [u.titel || "", ...text.split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 8)].join("\n");
+  if (!KREDIT.test(text) && !(/^(?:kredit|darlehens)?vertrag/i.test(art) && /\b(?:kredit|darlehen)/i.test(text))) return text; // auch eine einzelne Vertragsseite ohne Überschrift
+  if (!vertragArt && (/sehr geehrte/i.test(text) || !KREDIT.test(kopf))) return text; // ein Brief an jemanden ist kein Vertragstext
+  if (VERTRAG_GESUND.test(text) || LEISTUNGSBRIEF.test(`${u.titel || ""}\n${text.slice(0, 800)}`)) return text;
+  return text.split(/(?<=[.;!?])\s+(?=[\p{Lu}\d(•–-])|\n\s*\n/u).map((satz) => {
+    const nahe = (von: number, bis: number) => {
+      const a = Math.max(satz.lastIndexOf("\n", von) + 1, von - 300), e = satz.slice(bis, bis + 300).indexOf("\n"), zeile = satz.slice(a, e < 0 ? bis + 300 : bis + e), t = satz.slice(Math.max(0, von - 90), bis + 60);
+      const feld = /^[ \t]*:[ \t]*(\S[^\n]*)/.exec(satz.slice(bis, bis + 300)); // „Vorerkrankung: Rücken“ ist eine Angabe, „Arbeitsunfähigkeit: Leistung nach 42 Tagen“ eine Klausel
+      return TATSACHE.test(t) || (TATSACHE_SIE.test(t) && !BEDINGT.test(t)) || ZEILE_PERSON.test(zeile) || (!!feld && !KLAUSEL.test(feld[1]));
+    };
+    const genannt = new Set([...satz.matchAll(GENANNT)].map((m) => m[0].toLowerCase()));
+    if (genannt.size >= 3 && AUSSCHLUSS.test(satz) && !nahe(0, satz.length)) return "";
+    return satz.replace(KLAUSELWORT, (w: string, p: number) => (!KLAUSEL.test(satz.slice(Math.max(0, p - 600), p) + satz.slice(p + w.length, p + 600)) || nahe(p, p + w.length) ? w : " "));
+  }).join("\n");
+}
 function gesundheitNachStelle(u: GesundheitMerkmal): boolean {
   const b = (u.bereich || "").trim();
   if (b === GESUNDHEIT_BEREICH || /^Gesundheit\b/i.test(b)) return true;
   const art = (u.art || (u.titel || "").split(/\s+[·–|]\s+|\s+-\s+/)[0] || "").trim();
+  u = { ...u, text: ohneKlauseln(u, art) };
   // (b) Kopf = Titel + erste 6 Zeilen (höchstens 400 Zeichen) – Eingangsstempel oben, Praxis in Zeile 3
   const kopf = r7Alt() ? [u.titel || "", ...(u.text || "").split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 2)].join("\n")
     : [u.titel || "", ...(u.text || "").split("\n").map((z) => z.trim()).filter(Boolean).slice(0, 6)].join("\n").slice(0, 400 + (u.titel || "").length);
