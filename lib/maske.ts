@@ -242,7 +242,7 @@ export function ocrUmlauteZusammen(text: string): string {
 // Straße mit Hausnummer, tolerant: Hausnummer mit oder ohne Leerzeichen („Ärmelweg14“), Buchstabe dahinter („4b“, „4 b“),
 // mehrere Wörter („Alte Gasse 3“), Umlaut am Wortanfang (\b in JavaScript kennt kein „Ä“).
 const STRASSE_ALT_RE = /(?<![\p{L}\p{N}])(?:\p{Lu}[\p{L}.-]*[ -])*\p{Lu}[\p{Ll}.-]*(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?:\s?\d{1,4}(?:\s?[a-zA-Z](?![\p{L}]))?(?:\s?[-/]\s?\d{1,4}[a-zA-Z]?)?)(?![\p{L}\p{N}])/gu;
-const STRASSE_RE = /(?<![\p{L}\p{N}])(?:\p{Lu}[\p{L}.]{0,30}[ -]){0,6}\p{Lu}[\p{Ll}.]{0,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?<!(?<!\p{L}|[Aa]m )(?:Ein|Mehr|Um|Hin|Rück|Arbeits|Rechts)weg)(?:\s?\d{1,4}(?:\s?[a-zA-Z](?![\p{L}]))?(?:\s?[-/]\s?\d{1,4}[a-zA-Z]?|,(?!\d+[ \t]*(?:€|Euro|EUR|%|Prozent|Uhr|km|Kilometer|m|cm|Meter|qm|kg|Std|Stunden|Tage|Wochen|Monate|Jahre|Punkte)(?!\p{L})|00(?!\d)|(?<=(?:[Pp]ark|[Ss]tell|[Ss]itz|[Ll]iege|[Ss]teh|[Cc]amping)platz\s?\d{1,4},)\d{2}(?!\d))\d{1,3}[a-zA-Z]?(?!\d))?)(?![\p{L}\p{N}]|[.,](?!\d{5}[ \t]+\p{Lu})\d|[ \t]*(?:%|€|Euro|EUR|Uhr|Prozent|Stück|Tage|Wochen|Monate|Jahre)(?![\p{L}]))/gu; // „Stellplatz 20,00 EUR“, „Parkplatz 12 EUR“ sind Beträge „Fliederweg 17,24103 Kiel“ ist keiner · „Fliederweg 12,14“ sind zwei Hausnummern
+const STRASSE_RE = /(?<![\p{L}\p{N}])(?:\p{Lu}[\p{L}.]{0,30}[ -]){0,6}\p{Lu}[\p{Ll}.]{0,30}(?:straße|strasse|str\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?:(?<!(?<!\p{L}|[AaIi]m )(?:Ein|Mehr)weg)|(?=[ \t]?\d{1,4}[ \t]?[a-zA-Z]?[^\p{L}\p{N}]{1,4}(?:D-)?\d{5}(?!\d)))(?:\s?\d{1,4}(?:\s?[a-zA-Z](?![\p{L}]))?(?:\s?[-/]\s?\d{1,4}[a-zA-Z]?|,(?!\d+[ \t]*(?:€|Euro|EUR|%|Prozent|Uhr|km|Kilometer|m|cm|Meter|qm|kg|Std|Stunden|Tage|Wochen|Monate|Jahre|Punkte)(?!\p{L})|00(?!\d)|(?<=(?:[Pp]ark|[Ss]tell|[Ss]itz|[Ll]iege|[Ss]teh|[Cc]amping)platz\s?\d{1,4},)\d{2}(?!\d))\d{1,3}[a-zA-Z]?(?!\d))?)(?![\p{L}\p{N}]|[.,](?!\d{5}[ \t]+\p{Lu})\d|[ \t]*(?:%|€|Euro|EUR|Uhr|Prozent|Stück|Tage|Wochen|Monate|Jahre)(?![\p{L}]))/gu; // „Stellplatz 20,00 EUR“, „Parkplatz 12 EUR“ sind Beträge „Fliederweg 17,24103 Kiel“ ist keiner · „Fliederweg 12,14“ sind zwei Hausnummern
 
 // ── Kfz-Kennzeichen (Klaus 29.11.2026: „Kennzeichen: XY AB 1234 XY C 1932“ ging im Klartext hinaus) ──
 // Deutsche Form: Ort 1–3 Buchstaben, 1–2 Buchstaben, 1–4 Ziffern, optional E (Elektro) oder H (Oldtimer).
@@ -403,7 +403,7 @@ const HAUSNUMMER = "(?!(?:19|20)\\d{2}(?!\\d))\\d{1,4}(?:[ \\t]?(?![mM](?![\\p{L
 const NUMMER_DANACH = new RegExp(`^[ \\t]{0,3}${HAUSNUMMER}`, "u"); // bis zu drei Leerzeichen (Text aus einer PDF)
 const ZUSATZ_DANACH = new RegExp(`^[ \\t]+(?:der|des|dem|am|an der|an den|zum|zur|von)[ \\t]+(?:\\d{1,2}\\.[ \\t]+)?\\p{Lu}[\\p{L}-]{1,40}(?:[ \\t]+\\p{Lu}[\\p{L}-]{1,40})?[ \\t]+${HAUSNUMMER}`, "u");
 const KEIN_VORWORT = new Set("der die das den dem des ein eine einen einem einer eines dieser diese dieses diesen diesem jeder jede jedes welcher welche welches alle viele mehrere beide im am in an auf auch ab aus bei beim zum zur vom von mit nach und oder auf unser unsere ihr ihre mein meine sein seine kein keine erster erste erstes zweiter zweite zweites dritter dritte drittes letzter letzte letztes nächster nächste nächstes weiterer weitere weiteres freier freie freies leeres neues herr herrn frau familie wohnhaft anschrift adresse straße strasse platz weg etage tel telefon".split(" "));
-const KEIN_WEG = /^(?:Ein|Mehr|Um|Hin|Rück|Arbeits|Rechts)weg$/i; // „Handschuhe Mehrweg 12,50“, „Arbeitsweg 14“
+const KEIN_WEG = /^(?:Ein|Mehr)weg$/i; // „Handschuhe Mehrweg 12,50“ – mit „am“/„im“ davor oder einer Postleitzahl dahinter doch eine Anschrift
 function strassenSuchen(text: string): string[] {
   const out: string[] = [];
   if (LECK_TEILE_AUS() || H8_AUS() || M11_AUS()) return out; // Gegenproben: ältere Stände kannten die Straßensuche nicht
@@ -411,7 +411,7 @@ function strassenSuchen(text: string): string[] {
     const wort = m[0], i = m.index!, laut = wort.length <= 40 ? wort.slice(-14) : ""; if (!laut) continue;
     const eigen = STRASSENWORT.test(wort), endung = !eigen && STRASSENENDE.test(laut), haus = !eigen && !endung && NUR_VERBUNDEN.test(wort); if (!eigen && !endung && !haus) continue;
     if (i > 0 && /\p{N}/u.test(text[i - 1])) continue;
-    if (KEIN_WEG.test(wort) && !/[Aa]m[ \t]+$/.test(text.slice(Math.max(0, i - 6), i)) && !(globalThis as { __maske17Aus?: boolean }).__maske17Aus) continue;
+    if (KEIN_WEG.test(wort) && !/[AaIi]m[ \t]+$/.test(text.slice(Math.max(0, i - 6), i)) && !/^[ \t]*\d{1,4}[ \t]?[a-zA-Z]?[ \t]*[^\p{L}\p{N}]{1,4}(?:D-)?\d{5}(?!\d)/u.test(text.slice(i + wort.length, i + wort.length + 30)) && !(globalThis as { __maske17Aus?: boolean }).__maske17Aus) continue;
     const punkt = eigen && text[i + wort.length] === "." ? 1 : 0, ende = i + wort.length + punkt, nach = text.slice(ende, ende + 140);
     const nummer = NUMMER_DANACH.exec(nach) || (eigen && /^\p{Lu}/u.test(wort) ? ZUSATZ_DANACH.exec(nach) : null); if (!nummer) continue;
     const vor = text.slice(Math.max(0, i - 120), i);
@@ -867,7 +867,7 @@ export function telefonSuchen(text: string): string[] {
     for (let k = enden.length - 1; k >= 0; k--) {
       const e = enden[k], nach = text.slice(e, e + 14), gekuerzt = k < enden.length - 1 || ziffern > 15; let wert = text.slice(ab, e); if (wert.startsWith("(") && !wert.includes(")")) wert = wert.slice(1);
       const n = wert.replace(/\D/g, "").length; if (vorn === "0" ? n < 9 : vorn === "00" ? n < 11 : n < 9) break;
-      if (/^(?:[\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|%))/u.test(nach) || RUF_EINHEIT.test(nach) || (/^\.[ \t]\p{Lu}\p{Ll}/u.test(nach) && /\d{6,}[ \t]\d{1,2}$/.test(wert))) { if (/^\+?\d{1,3}(?:[ .]\d{3})+$/.test(wert)) break; if (!gekuerzt && !/^(?:[\p{L}\p{N}]|[.,]\d)/u.test(nach) && !(globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt && (/[()/]/.test(wert) || wert.startsWith("0")) && !/\d{5,}[ \t]\d{1,3}$/.test(wert) && !/\d{1,2}\.\d{1,2}\.\d{2}|\d\/(?:19|20)\d{2}(?!\d)/.test(wert)) ganz = wert; continue; } // „+12 000 000 000 Euro“ ist ein Betrag
+      if (/^(?:[\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|%))/u.test(nach) || RUF_EINHEIT.test(nach) || (/^\.[ \t]\p{Lu}\p{Ll}/u.test(nach) && /\d{6,}[ \t]\d{1,2}$/.test(wert))) { if (/^\+?\d{1,3}(?:[ .]\d{3})+$/.test(wert)) break; if (!gekuerzt && !/^(?:[\p{L}\p{N}]|[.,]\d)/u.test(nach) && !(globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt && (/[()/]/.test(wert) || /^0(?:\d{2,}|[ ]\d)/.test(wert) && !/\.\d{1,4}$/.test(wert)) && !/\d{5,}[ \t]\d{1,3}$/.test(wert) && !/\d{1,2}\.\d{1,2}\.\d{2}|\d\/(?:19|20)\d{2}(?!\d)/.test(wert)) ganz = wert; continue; } // „+12 000 000 000 Euro“ ist ein Betrag
       if (/(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4})(?!\d)|(?<!\d)\d{1,2}\/(?:19|20)\d{2}(?!\d)/.test(wert)) continue; // Datum, Zeitraum
       if (gekuerzt && vorn === "00" && !/^\(?00[1-9]/.test(wert)) break; // lange Zahlenreihen mit 0 vorn sind keine Rufnummer
       if (vorn === "0" ? /[()/]/.test(wert) || /^0\d{2,4}\.\d{5,}$/.test(wert) : vorn === "00" ? /\D/.test(wert) : true) { aus.push(wert); ganz = ""; break; }
@@ -991,7 +991,7 @@ export function maskeFunde(text: string): Fund[] {
     for (const m of text.matchAll(STRASSE_ZUSATZ_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
     for (const m of text.matchAll(STRASSE_AM_RE)) if (M11_AUS() || !keineStrasse(m[1].replace(/^(?:Am|An der|An den|Im|In der|In den|Auf dem|Auf der|Zum|Zur|Hinter der|Hinter dem|Unter den|Vor dem)\s+|\s+\d.*$/gu, ""))) out.push({ type: "ADRESSE", value: m[1].trim() });
     // 2.28.139: „AM MARKT 81, 25813 HUSUM“, „ZUR MÜHLE 7“ in GROSS in einer Zeile
-    if (!(globalThis as { __ortAlt?: boolean }).__ortAlt) for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:AM|AN DER|AN DEN|AN DEM|IM|IN DER|IN DEN|AUF DEM|AUF DER|ZUM|ZUR|HINTER DER|HINTER DEM|UNTER DEN|VOR DEM|BEI DER|BEIM|OP DE|BI DE)[ \t]+([A-ZÄÖÜ][A-ZÄÖÜß-]{2,}(?:[ \t]+[A-ZÄÖÜ][A-ZÄÖÜß-]{2,}){0,2})[ \t]+[1-9]\d{0,2}(?:[ \t]?[A-Za-z](?![\p{L}]))?(?=[ \t]*(?:,|\n|$|(?:D-)?\d{5}(?!\d)))/gu)) if (!keineStrasse(m[1])) out.push({ type: "ADRESSE", value: m[0].trim() });
+    if (!(globalThis as { __ortAlt?: boolean }).__ortAlt) for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:AM|AN DER|AN DEN|AN DEM|IM|IN DER|IN DEN|AUF DEM|AUF DER|ZUM|ZUR|HINTER DER|HINTER DEM|UNTER DEN|VOR DEM|BEI DER|BEIM|OP DE|BI DE)[ \t]+([A-ZÄÖÜ][A-ZÄÖÜß-]{2,}(?:[ \t]+[A-ZÄÖÜ][A-ZÄÖÜß-]{2,}){0,2})[ \t]{1,3}[1-9]\d{0,2}(?:[ \t]?[A-Za-z](?![\p{L}]))?(?=[ \t]*(?:,(?!\d)|,\d{5}(?!\d)|,\d{1,2}\.?[ \t]?(?:OG|Stock|Etage|Zimmer|Treppen?)(?!\p{L})|\n|$|(?:D-)?\d{5}(?!\d)))/gu)) if (!keineStrasse(m[1])) out.push({ type: "ADRESSE", value: m[0].trim() });
     // Anschriftblock: Zeile mit Hausnummer direkt über der Zeile „PLZ Ort“ = Straße, auch ohne Straßenwort („Lerchenstieg 14⏎24999 Beispielhausen“).
     if (!H2_AUS()) { const zz = text.split("\n"); zz.forEach((z, i) => {
       const n = zz.slice(i + 1).find((x) => x.trim()) || "";
@@ -1174,6 +1174,7 @@ export type MaskeWahl = { eigenerDurchlauf?: boolean; firmen?: boolean;
 // Firma mit Rechtsform bleibt lesbar – außer es steckt ein so erkannter Name darin (dann wird nur der Name verdeckt).
 const N_WORT = "\\p{Lu}\\p{Ll}+(?:[-']\\p{Lu}?\\p{Ll}+)*";
 const N_ZU = "(?:(?:von der|von dem|van der|van den|von|van|vom|de|der|zu|zur|ten|ter|al|el)[ \\t]+)?"; // „Zora von Heydekamp“ unter dem Gruß oder über der Anschrift
+const ARTIKEL_VORN = /^(?:Der|Die|Das|Den|Dem|Zur?)[ \t]/; // „Mit freundlichen Grüßen⏎Der Vorstand“ ist kein Name
 const ADEL_ALT = (w: string) => !!(globalThis as { __adelAlt?: boolean }).__adelAlt && w.split(/\s+/).some((x) => /^\p{Ll}/u.test(x)); // Gegenprobe: ein Adelswort dazwischen beendete den Namen
 const TITEL_NAME_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:Dr|Prof)\\.(?:[ \\t]*(?:Dr|Prof|med|dent|jur|rer|nat|phil|h\\.\\s?c|Ing|habil)\\.)*[ \\t]+(${N_WORT}(?:[ \\t]+${N_WORT}){0,2})`, "gu");
 /** Name unter bzw. hinter der Grußformel – am Zeilenende oder vor Komma/Semikolon/Punkt („Mit freundlichen Grüßen Ole Brink,
@@ -1217,7 +1218,7 @@ export function namenNachStelle(text: string): string[] {
       // Firma mit Rechtsform bleibt lesbar („Ole Brink GmbH“).
       const ende = m.indices?.[i]?.[1] ?? ((m.index || 0) + m[0].length);
       if ((re === ZWISCHEN_NAME_RE || re === ZWISCHEN_RECHTS_RE) && RECHTSFORM_DANACH.test(text.slice(ende))) continue;
-      const nurNamen = w.split(/\s+/).filter((x) => !N_PARTIKEL.test(x)); if (nurNamen.length && !ADEL_ALT(w) && !nurNamen.some((x) => istStopp(x))) out.push(w); // „Zora von Heydekamp“: „von“ zählt nicht
+      const nurNamen = w.split(/\s+/).filter((x) => !N_PARTIKEL.test(x)); if (nurNamen.length && !ADEL_ALT(w) && !ARTIKEL_VORN.test(w) && !nurNamen.some((x) => istStopp(x))) out.push(w); // „Zora von Heydekamp“: „von“ zählt nicht
     }
   }
   if (!N124_AUS()) out.push(...namenUeberAnschrift(text));
@@ -1230,7 +1231,7 @@ const GEWERBE = /(?:haus|häuser|werk|werkstatt|markt|zentrum|center|service|die
 function namenUeberAnschrift(text: string): string[] {
   const z = text.split("\n").map((x) => x.trim()), out: string[] = [];
   for (let i = 0; i + 2 < z.length; i++) {
-    if (!(new RegExp(`^${N_WORT}(?:[ \\t]+${N_ZU}${N_WORT}){1,2}$`, "u").test(z[i]) && !ADEL_ALT(z[i])) && ((globalThis as { __grossBlockAlt?: boolean }).__grossBlockAlt || !new RegExp(`^${G_KETTE}(?:[ \\t]+(?:${G_ZUSATZ}[ \\t]+)?${G_KETTE}){1,2}$`, "u").test(z[i]) || z[i].split(/[ \t]+/).some((x) => !N_PARTIKEL.test(x) && keinGross(x, true)))) continue; // „JORIN MOOSKAMP⏎LINDENALLEE 12A⏎25813 HUSUM“
+    if (!(new RegExp(`^${N_WORT}(?:[ \\t]+${N_ZU}${N_WORT}){1,2}$`, "u").test(z[i]) && !ADEL_ALT(z[i]) && !ARTIKEL_VORN.test(z[i])) && ((globalThis as { __grossBlockAlt?: boolean }).__grossBlockAlt || !new RegExp(`^${G_KETTE}(?:[ \\t]+(?:${G_ZUSATZ}[ \\t]+)?${G_KETTE}){1,2}$`, "u").test(z[i]) || z[i].split(/[ \t]+/).some((x) => !N_PARTIKEL.test(x) && keinGross(x, true)))) continue; // „JORIN MOOSKAMP⏎LINDENALLEE 12A⏎25813 HUSUM“
     if (!/^\p{Lu}[^\n]{1,40}?\s\d{1,4}\s?[a-zA-Z]?$/u.test(z[i + 1]) || !/^(?:D-)?\d{5}\s+\p{Lu}/u.test(z[i + 2])) continue;
     const w = z[i].split(/[ \t]+/).filter((x) => !N_PARTIKEL.test(x));
     if (w.some((x) => GEWERBE.test(x) || stelleWort(x) || istFormwort(x) || istFeldwort(x) || istStopp(x)) || FIRMA_IN_ZEILE.test(z[i])) continue;
@@ -1380,7 +1381,7 @@ const FLUG_RE = /(?<![\p{L}\p{N}/])(\p{Lu}[\p{L}'’-]{1,30}(?:[ \t]\p{Lu}[\p{L}
 const LISTE_STUECK = new RegExp(`^(?:(?:Herrn?|Frau)[ \\t]+)?(\\p{Lu}[\\p{L}'’-]{1,30}(?:[ \\t]+(?:(?:von|van|de|der|den|zu|al|el)[ \\t]+){0,2}\\p{Lu}[\\p{L}'’-]{1,30}){0,3})$`, "u");
 export function namenInListen(text: string): string[] {
   if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __maske17Aus?: boolean }).__maske17Aus) return [];
-  const out = new Set<string>(), kein = (x: string) => FELD_KEIN_NAME.test(x) || sachwort(x) || istFeldwort(x) || HAUPTWORT_ENDE.test(x) || KZ_NICHT.has(x) || G_WORTE.has(x) || GEBIET_WORT.test(x) || /^(?:Bad|Sankt|St|Insel)$/.test(x);
+  const out = new Set<string>(), kein = (x: string) => FELD_KEIN_NAME.test(x) || sachwort(x) || istFeldwort(x) || HAUPTWORT_ENDE.test(x) || KZ_NICHT.has(x) || G_WORTE.has(x) || GEBIET_WORT.test(x) || /^(?:Bad|Sankt|St|Insel|Fach|Klasse|Kurs|Gruppe|Stufe|Station|Raum|Haus|Platz|Sitz|Etage|Anreise|Abreise|Beginn|Ende|Thema|Modul|Lehrgang|Stand|Lektion)$/.test(x);
   const vorname = (x: string) => x.split("-").some((y) => VORNAMEN.has(y.toLocaleLowerCase("de")));
   const personVorn = new RegExp(`(?:${LISTENFELD}|${PERSONENFELD}|${NAMENSFELD})[ \\t]*:[^\\n]*$`, "iu");
   // „KOPF/HALS MR“ ist eine Untersuchung: „MR“ allein zählt nur mit Vorname oder Personenfeld davor
