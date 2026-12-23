@@ -100,7 +100,8 @@ const NUMMER_REGELN: Array<{ art: string; muster: RegExp }> = [
   { art: "Steuernummer", muster: /(?:steuer(?:-?nr\.?|nummer))\s*[:.]?\s*(\d{2,3}\/\d{3}\/\d{4,5})/i },
   { art: "Mitgliedsnummer", muster: /(?:mitglieds(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,20})/i },
   { art: "Auftragsnummer", muster: /(?:auftrags(?:-?nr\.?|nummer)|bestell(?:-?nr\.?|nummer)|order(?:-?nr\.?| number))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{2,24})/i },
-  { art: "Personalnummer", muster: /(?:personal(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{1,15})/i },
+  // 0.4.57: „Pers.-Nr.“ (übliche Schreibung auf Gehaltsabrechnungen), „PersNr“, „Mitarbeiter-Nr.“ – ohne sie griff der Abgleich mit bestätigten Abrechnungen nicht
+  { art: "Personalnummer", muster: /(?<![A-Za-zÄÖÜäöüß])(?:personal[ -]{0,2}(?:nr\.?|nummer)|pers\.?[ -]{0,2}(?:nr\.?|nummer)|mitarbeiter[ -]{0,2}(?:nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/]{1,15})/i },
   { art: "Zählernummer", muster: /(?:zähler(?:-?nr\.?|nummer))\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/ ]{3,20}[A-Z0-9])/i },
   { art: "Sendungsnummer", muster: /(?:sendungs(?:-?nr\.?|nummer)|tracking)\s*[:.]?\s*([A-Z0-9]{8,30})/i },
 ];
@@ -128,6 +129,15 @@ function nummerWert(t: string, r: { art: string; muster: RegExp }): string | nul
   return null;
 }
 
+/** 0.4.57 (HS5/Klaus 23.12.): Betriebsnummer des ARBEITGEBERS (acht Ziffern, auf Meldebescheinigungen); die der Krankenkasse/Einzugsstelle zählt nicht. */
+export function betriebsnummer(t: string): string | null {
+  for (const m of t.matchAll(/(?<![A-Za-zÄÖÜäöüß])betriebs[ -]{0,2}(?:nr\.?|nummer)((?:[^\S\n]|[:.()/]|des|der|arbeitgebers?|firma){0,8}\n?[^\S\n]*)(\d{8})(?!\d)/gi)) {
+    const davor = t.slice(Math.max(0, (m.index ?? 0) - 45), m.index).split("\n").pop() || "";
+    if (!/kasse|einzugsstelle|versicherungsträger/i.test(davor)) return m[2];
+  }
+  return null;
+}
+
 export function erkenneNummern(t: string): Nummer[] {
   const aus: Nummer[] = [];
   const gesehen = new Set<string>();
@@ -137,6 +147,7 @@ export function erkenneNummern(t: string): Nummer[] {
     const w = nummerWert(t, r);
     if (w) neu(r.art, w);
   }
+  const bn = betriebsnummer(t); if (bn) neu("Betriebsnummer", bn);
   const iban = t.match(/\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?)\b/);
   if (iban) { const roh = iban[1].replace(/\s/g, ""); neu("IBAN", `${roh.slice(0, 4)} … ${roh.slice(-4)}`); }
   for (const k of kennzeichenImText(t)) neu("Kennzeichen", k);

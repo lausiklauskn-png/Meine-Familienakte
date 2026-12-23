@@ -16,7 +16,8 @@
  *  · Gemerkt wird je Kennung nur ein Hash (nie die Nummer selbst) mit den Feldwerten – für Dokumente, die später kommen.
  */
 import { bankAusBlz, blzSchreibweise } from "./blz.ts";
-import { istTabellenkopf } from "./erkennen.ts";
+import { erkenneNummern, istTabellenkopf } from "./erkennen.ts";
+import { istGehaltsabrechnung } from "./gehalt.ts";
 import { absenderFuerKontoauszug, kontoKennung, kontoinhaber } from "./konto.ts";
 import type { Datei, Wert } from "./typen.ts";
 
@@ -28,6 +29,8 @@ export const VORBILD_GRUND = "wie bestätigtes Dokument";
 const WEITER: Record<string, VorbildFeld[]> = {
   Konto: ["absender", "betrifft", "kategorie", "schriftstueck"],
   Personalnummer: ["absender", "betrifft", "kategorie", "schriftstueck"],
+  // 0.4.57: die Betriebsnummer nennt den Arbeitgeber, steht aber auch in Briefen der Krankenkasse und bei jedem Kollegen → von selbst nur der Bereich, den Rest fragt die Karte (`gleicheFuerFeld`)
+  Betriebsnummer: ["kategorie"],
   Kundennummer: ["absender", "betrifft", "kategorie"],
   Vertragsnummer: ["absender", "betrifft", "kategorie"],
   // Messung Prüfstapel 19.12.: Einladung und Beitragsrechnung desselben Vereins gehören in verschiedene Bereiche
@@ -40,7 +43,7 @@ const WEITER: Record<string, VorbildFeld[]> = {
   // ein Auto fahren mehrere (Halter ≠ Fahrer) → nur der Bereich, und nur bei genau einem Kennzeichen im Dokument
   Kennzeichen: ["kategorie"],
 };
-const WORT: Record<string, string> = { Konto: "Konto", Personalnummer: "Personalnummer", Kundennummer: "Kundennummer", Vertragsnummer: "Vertrags-/Versicherungsnummer",
+const WORT: Record<string, string> = { Konto: "Konto", Personalnummer: "Personalnummer", Betriebsnummer: "Betriebsnummer", Kundennummer: "Kundennummer", Vertragsnummer: "Vertrags-/Versicherungsnummer",
   Mitgliedsnummer: "Mitgliedsnummer", Steuernummer: "Steuernummer", Zählernummer: "Zählernummer", Aktenzeichen: "Aktenzeichen", Kennzeichen: "Kennzeichen" };
 
 export type Kennung = { art: string; wert: string };
@@ -49,11 +52,27 @@ const norm = (s: string) => s.toUpperCase().replace(/[\s.\-/]/g, "");
 // Konto aus dem Kopf eines Kontoauszugs: lib/konto.ts (2.28.131 dorthin gezogen, die Siebe brauchen es auch)
 export { ibanGueltig, ibanBerichtigen, kontoKennung, kontoinhaber } from "./konto.ts";
 
+const AUS_TEXT = new WeakMap<object, Array<{ art: string; wert: string }>>();
+function ausText(d: Pick<Datei, "felder" | "kopfText" | "volltext">) {
+  let v = AUS_TEXT.get(d); if (v) return v;
+  const t = d.volltext || d.kopfText || ""; v = /pers|mitarbeiter|betriebs/i.test(t) ? erkenneNummern(t).filter((n) => n.art === "Personalnummer" || n.art === "Betriebsnummer") : [];
+  AUS_TEXT.set(d, v); return v;
+}
+/** 0.4.57: kurze Personalnummern („1023“) vergibt jeder Arbeitgeber – unter sechs Zeichen gilt ein Vorbild nur, wenn sein Arbeitgeber auch in diesem Text steht. */
+function kennungGilt(k: Kennung, arbeitgeber: string | undefined, d: Datei): boolean {
+  if (k.art !== "Personalnummer" || k.wert.length >= 6 || !arbeitgeber) return true;
+  const glatt = (s: string) => s.toLocaleLowerCase("de").replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss");
+  const wort = glatt(arbeitgeber).split(/[^a-z0-9]+/).filter((w) => w.length >= 3).sort((a, b) => b.length - a.length)[0];
+  return !wort || glatt(d.volltext || d.kopfText || "").includes(wort);
+}
+
 /** Starke Kennungen eines Dokuments: Nummern mit Feldwort aus dem Kopf (`felder.nummern`) und – nur beim Kontoauszug – das Konto. */
 export function kennungenVon(d: Pick<Datei, "felder" | "kopfText" | "volltext">): Kennung[] {
   const aus: Kennung[] = [];
-  const kz = (d.felder.nummern || []).filter((n) => n.art === "Kennzeichen").length;
-  for (const n of d.felder.nummern || []) if (WEITER[n.art] && n.art !== "Konto") {
+  const nummern = [...(d.felder.nummern || [])], kz = nummern.filter((n) => n.art === "Kennzeichen").length;
+  // 0.4.57: Abrechnungen von vor dem Update tragen „Pers.-Nr.“ noch nicht in den Nummern – aus dem Text nachholen
+  nummern.push(...ausText(d).filter((n) => !nummern.some((x) => x.art === n.art)));
+  for (const n of nummern) if (WEITER[n.art] && n.art !== "Konto") {
     const w = norm(n.wert);
     // keine Platzhalter („000000“, „XXXX“), mindestens 3 Zeichen mit Ziffer; Kennzeichen nur, wenn es das einzige ist
     if (w.length < 3 || !/\d/.test(w) || /^(.)\1+$/.test(w) || (n.art === "Kennzeichen" && kz !== 1)) continue;
@@ -92,7 +111,7 @@ const leerWert = (v?: string) => !v || istTabellenkopf(v) || /^(?:unbekannt|unkl
 export function vorbilderSammeln(dateien: Datei[], o: VorbildOptionen = {}): VorbildSpeicher {
   const best = o.bestaetigt || bestaetigtVorgabe, jetzt = o.jetzt ?? Date.now();
   // je Kennung und Feld: bestätigte Werte (gehen vor) und – nur beim Konto – sicher im Kopf erkannte
-  const neu: Record<string, { felder: Partial<Record<VorbildFeld, Set<string>>>; kopf: Partial<Record<VorbildFeld, Set<string>>>; von: string; art: string }> = {};
+  const neu: Record<string, { hand: Partial<Record<VorbildFeld, Set<string>>>; felder: Partial<Record<VorbildFeld, Set<string>>>; kopf: Partial<Record<VorbildFeld, Set<string>>>; von: string; art: string }> = {};
   for (const d of dateien) {
     for (const k of kennungenVon(d)) {
       // beim Konto zählt auch ein sicher im Kopf erkannter Wert (Bank im Briefkopf, Kontoinhaber im Anschriftfeld) – sonst nur Bestätigtes
@@ -102,15 +121,16 @@ export function vorbilderSammeln(dateien: Datei[], o: VorbildOptionen = {}): Vor
         if (f === "absender" && absenderFuerKontoauszug(w.wert, d.volltext || d.kopfText || "", d.felder.schriftstueck?.wert) !== undefined) continue;
         const ja = best(d, f), kopf = !ja && k.art === "Konto" && w.sicher && w.quelle === "regel";
         if (!ja && !kopf) continue;
-        const h = kennungHash(k), e = (neu[h] ||= { felder: {}, kopf: {}, von: d.name, art: k.art });
-        if (ja) { if (!e.felder[f]?.size) e.von = d.name; (e.felder[f] ||= new Set()).add(w.wert); } else (e.kopf[f] ||= new Set()).add(w.wert);
+        const h = kennungHash(k), e = (neu[h] ||= { hand: {}, felder: {}, kopf: {}, von: d.name, art: k.art });
+        if (ja) { if (!e.felder[f]?.size) e.von = d.name; (e.felder[f] ||= new Set()).add(w.wert); if (vonHand(w)) { if (!e.hand[f] && e.felder[f]!.size > 1) e.von = d.name; /* nur, wenn der Stift etwas anderes sagt als das schon Bestätigte */ (e.hand[f] ||= new Set()).add(w.wert); } } else (e.kopf[f] ||= new Set()).add(w.wert);
       }
     }
   }
   const aus: VorbildSpeicher = { ...(o.speicher || {}) };
   for (const [h, e] of Object.entries(neu)) {
     const felder: Partial<Record<VorbildFeld, string>> = {}, streit: VorbildFeld[] = [];
-    for (const f of VORBILD_FELDER) { const v = e.felder[f]?.size ? e.felder[f] : e.kopf[f]; if (v && v.size === 1) felder[f] = [...v][0]; else if (e.felder[f] && e.felder[f]!.size > 1) streit.push(f); }
+    for (const f of VORBILD_FELDER) { // 0.4.57 (Klaus 23.12.: seine Korrektur wanderte nicht mit): dein Stift geht vor bloß Bestätigtem („Alles übernehmen“, KI) – sonst hob der alte, falsche Wert ihn auf
+      const v = e.hand[f]?.size ? e.hand[f] : e.felder[f]?.size ? e.felder[f] : e.kopf[f]; if (v && v.size === 1) felder[f] = [...v][0]; else if (e.felder[f] && e.felder[f]!.size > 1) streit.push(f); }
     if (Object.keys(felder).length || streit.length) aus[h] = { felder, von: e.von, art: e.art, zeit: jetzt, ...(streit.length ? { streit } : {}) };
     else delete aus[h];
   }
@@ -158,7 +178,7 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
     const darf = (f: VorbildFeld) => { const w = (neu || d).felder[f]; if (best(d, f) || vonHand(w) || /bitte prüfen/.test(w?.grund || "")) return false; return !w?.wert || !w.sicher || istVorbildWert(w); };
     // stark
     for (const k of kennungenVon(d)) {
-      const e = speicher[kennungHash(k)]; if (!e) continue;
+      const e = speicher[kennungHash(k)]; if (!e || !kennungGilt(k, e.felder.absender, d)) continue;
       for (const f of WEITER[k.art]) {
         const v = e.felder[f], w = (neu || d).felder[f];
         // widersprechen sich die bestätigten Vorbilder inzwischen, gilt ein früher übernommener Wert nicht mehr als sicher (nie raten)
@@ -215,6 +235,26 @@ export function vorbildAbgleich(dateien: Datei[], o: VorbildOptionen = {}): Abgl
   return { dateien: aus, geaendert, speicher };
 }
 
+/** 0.4.57 (HS5/Klaus 23.12.): nach einer Korrektur von Hand – welche anderen Dokumente gehören dazu und folgen NICHT von selbst (bestätigt, sicher erkannt oder
+ *  Widerspruch)? Gleiche starke Kennung, die dieses Feld weitergibt; bei Gehaltsabrechnungen auch gleicher Arbeitgeber (bzw. derselbe falsche Wert von vorher).
+ *  Nur ein Vorschlag: übernommen wird erst auf Tipp. Von Hand Gesetztes steht nie darin. */
+export function gleicheFuerFeld(d: Datei, f: VorbildFeld, von: string, dateien: Datei[], bestaetigt: (d: Datei, f: VorbildFeld) => boolean = bestaetigtVorgabe): Array<{ pfad: string; alt: string; grund: string }> {
+  const zu = d.felder[f]?.wert; if (!zu || leerWert(zu)) return [];
+  const klein = (s?: string) => (s || "").toLocaleLowerCase("de").replace(/\s+/g, " ").trim(), lohn = (x: Datei) => istGehaltsabrechnung(x.volltext || x.kopfText || "");
+  const eigene = kennungenVon(d).filter((k) => k.art === "Betriebsnummer" || WEITER[k.art].includes(f)), selbst = eigene.filter((k) => WEITER[k.art].includes(f)), ag = f === "absender" ? von : d.felder.absender?.wert, meinLohn = lohn(d);
+  return dateien.flatMap((x) => {
+    const w = x.felder[f]; if (x.pfad === d.pfad || w?.wert === zu || vonHand(w)) return [];
+    if (!bestaetigt(x, f) && !/bitte prüfen/.test(w?.grund || "") && (!w?.wert || !w.sicher || istVorbildWert(w)) && selbst.length) { if (kennungenVon(x).some((k) => selbst.some((e) => e.art === k.art && e.wert === k.wert))) return []; } // folgt von selbst
+    const k = kennungenVon(x).find((n) => eigene.some((e) => e.art === n.art && e.wert === n.wert) && kennungGilt(n, f === "absender" ? zu : ag, x));
+    if (k && !(k.art === "Betriebsnummer" && f === "betrifft" && verschiedeneNummer(d, x))) return [{ pfad: x.pfad, alt: w?.wert || "", grund: `gleiche ${WORT[k.art] || k.art} ${kurzWert(k)}` }];
+    if (meinLohn && f !== "schriftstueck" && klein(ag) && klein(x.felder.absender?.wert) === klein(ag) && lohn(x)
+      && !(f === "betrifft" && verschiedeneNummer(d, x))) return [{ pfad: x.pfad, alt: w?.wert || "", grund: "gleicher Arbeitgeber" }];
+    return [];
+  });
+}
+/** Zwei Abrechnungen mit verschiedenen Personalnummern gehören verschiedenen Personen (oder Verträgen) – dann nie die Person vorschlagen. */
+const verschiedeneNummer = (a: Datei, b: Datei) => { const n = (d: Datei) => kennungenVon(d).find((k) => k.art === "Personalnummer")?.wert, x = n(a), y = n(b); return !!x && !!y && x !== y; };
+
 /** Zahlendreher: gleich lang, mindestens 6 Zeichen mit mindestens 5 Ziffern, genau eine Stelle anders oder genau zwei benachbarte vertauscht. */
 export function zahlendreher(a: string, b: string): boolean {
   a = norm(a); b = norm(b);
@@ -237,6 +277,6 @@ export function vorbildZeile(d: Datei, speicher: VorbildSpeicher): string {
 /** Für den KI-Auftrag: passende Vorbilder eines offenen Dokuments als Feldwerte (ohne Nummern; die Maske verdeckt Namen wie im übrigen Auftrag). */
 export function vorbilderFuer(d: Datei, speicher: VorbildSpeicher): Array<{ kennung: string; felder: Partial<Record<VorbildFeld, string>> }> {
   const aus: Array<{ kennung: string; felder: Partial<Record<VorbildFeld, string>> }> = [];
-  for (const k of kennungenVon(d)) { const e = speicher[kennungHash(k)]; if (e) aus.push({ kennung: `gleiche ${WORT[k.art] || k.art}`, felder: e.felder }); }
+  for (const k of kennungenVon(d)) { const e = speicher[kennungHash(k)]; if (e && kennungGilt(k, e.felder.absender, d)) aus.push({ kennung: `gleiche ${WORT[k.art] || k.art}`, felder: e.felder }); }
   return aus;
 }
