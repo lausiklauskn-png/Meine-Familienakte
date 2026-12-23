@@ -43,7 +43,10 @@ try {
   // Über eine Textzeile ziehen (Anteile der Seite in Prozent), wie mit Stift oder Maus
   // Nach jedem Strich zeichnet der Kern die Seite neu – dazwischen hat sie kurz keine Fläche; auf sie warten statt ins Leere greifen.
   const blatt = async (r) => { for (let i = 0; i < 100; i++) { const b = await r.locator('#seiten > .seite[data-i="0"]').boundingBox().catch(() => null); if (b && b.height > 50) return b; await page.waitForTimeout(100); } throw new Error("Seite 1 wird nicht gezeichnet"); };
-  const ziehen = async (r, y, x0 = 12, x1 = 60) => { const b = await blatt(r); await page.mouse.move(b.x + b.width * x0 / 100, b.y + b.height * y / 100); await page.mouse.down(); await page.mouse.move(b.x + b.width * x1 / 100, b.y + b.height * y / 100, { steps: 5 }); await page.mouse.up(); };
+  // CI-Fund (unter Last): der nächste Strich begann, während der vorige noch gespeichert und die Seite neu gezeichnet wurde, und landete auf einer anderen Zeile.
+  // Darum erst, wenn die Marken ruhen und das Blatt zweimal hintereinander an derselben Stelle steht.
+  const ruhig = async (r) => { await r.evaluate(() => window.WPPDokument.marker.ruhe()); let a = await blatt(r); for (let i = 0; i < 60; i++) { await page.waitForTimeout(80); const b = await blatt(r); if (Math.abs(b.y - a.y) < 0.5 && Math.abs(b.height - a.height) < 0.5 && Math.abs(b.x - a.x) < 0.5) return b; a = b; } return a; };
+  const ziehen = async (r, y, x0 = 12, x1 = 60) => { const b = await ruhig(r); await page.mouse.move(b.x + b.width * x0 / 100, b.y + b.height * y / 100); await page.mouse.down(); await page.mouse.move(b.x + b.width * x1 / 100, b.y + b.height * y / 100, { steps: 5 }); await page.mouse.up(); };
   const zeile = (n) => (842 - (760 - n * 40) - 5) / 842 * 100;
   const marken = (r) => r.evaluate(() => window.WPPDokument.marker.ruhe().then(() => window.WPPDokument.marker.neu()).then(() => window.WPPDokument.marker.marken.map((m) => ({ art: m.art, farbe: m.farbe, seite: m.seite, notiz: m.notiz }))));
   const blaetter = (r) => r.evaluate(async () => { const o = []; for (let i = 1; i <= window.__wfpdf.S.pdf.numPages; i++) { const t = await (await window.__wfpdf.S.pdf.getPage(i)).getTextContent(); o.push(/Blatt (\d)/.exec(t.items.map((x) => x.str).join(" "))?.[1]); } return o.join(""); });
@@ -70,7 +73,7 @@ try {
   await step("markieren, unterstreichen, Notiz: stehen als Anmerkung in der PDF", async () => {
     await werkzeug(r, "markieren"); await ziehen(r, zeile(1)); await r.locator('#wppUnter [data-farbe="Grün"]').click(); await ziehen(r, zeile(2));
     await r.locator("#wppUnter [data-unterstreichen]").click(); await ziehen(r, zeile(0));
-    await r.locator('#wppUnter [data-werkzeug="notiz"]').click(); const b = await blatt(r); await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * zeile(3) / 100);
+    await r.locator('#wppUnter [data-werkzeug="notiz"]').click(); const b = await ruhig(r); await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * zeile(3) / 100);
     await r.locator("[data-pm-notiz]").fill("Beginn klären"); await r.locator("[data-pm-zu]").click(); const m = await marken(r); await foto("markieren");
     return soll(m.length === 4 && m.filter((x) => x.art === "Highlight").map((x) => x.farbe).sort().join() === "Gelb,Grün" && m.some((x) => x.art === "Underline") && m.some((x) => x.art === "Text" && x.notiz === "Beginn klären"), m);
   });
