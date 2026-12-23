@@ -71,7 +71,7 @@ export function bekannteEinsetzen(text: string, map: Record<string, string>, beh
   for (const [tok, wert] of Object.entries(map).sort((a, b) => b[1].length - a[1].length)) {
     if (!wert || behalten(wert)) continue;
     if (wert.length > 1000) { t = t.split(wert).join(tok); continue; } // zu groß für ein Muster
-    t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu"), () => tok);
+    t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]{0,40}⟧)`, "gu"), () => tok);
   }
   return t;
 }

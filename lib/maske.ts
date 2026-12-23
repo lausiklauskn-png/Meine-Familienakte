@@ -320,11 +320,19 @@ export function istFormwort(w: string): boolean {
 /** Der Text in Kleinschreibung, gemerkt für den zuletzt gefragten Text. */
 let kleinVon = "", kleinDazu = "";
 function kleinText(text: string): string { if (text !== kleinVon) { kleinVon = text; kleinDazu = text.toLowerCase(); } return kleinDazu; }
-/** Steht das Wort im Text mit Artikel davor, ist es ein Hauptwort („Der Bauer liefert“, „Die Steuerklasse“) – kein Name. */
+/** Steht das Wort im Text mit Artikel davor, ist es ein Hauptwort („Der Bauer liefert“, „Die Steuerklasse“) – kein Name. Je Text gemerkt: derselbe Name steht in einer langen Unterlage oft
+ *  tausendfach (2.28.139, Fund Workflow PDF Pro). */
+let hauptVon: string | null = null; const hauptDazu = new Map<string, boolean>();
 export function alsHauptwort(text: string, w: string): boolean {
   if (w.length > 200) return false; // überlanges „Wort“: kein Hauptwort, und als Muster zu groß
-  if (!kleinText(text).includes(w.toLowerCase())) return false; // kommt gar nicht vor: kein Muster nötig (viele Namen in einem langen Text)
-  return new RegExp(`(?<![\\p{L}])(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|ihr|ihre|ihren|ihrem|unser|unsere|im|am|vom|zum|zur|beim|ins)\\s+${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(text);
+  if (hauptVon !== text) { hauptVon = text; hauptDazu.clear(); }
+  let ja = hauptDazu.get(w);
+  if (ja === undefined) {
+    // kommt gar nicht vor: kein Muster nötig (viele Namen in einem langen Text)
+    ja = kleinText(text).includes(w.toLowerCase()) && new RegExp(`(?<![\\p{L}])(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|ihr|ihre|ihren|ihrem|unser|unsere|im|am|vom|zum|zur|beim|ins)\\s+${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(text);
+    hauptDazu.set(w, ja);
+  }
+  return ja;
 }
 /** Gleich bis auf TYPISCHE Lesefehler (rn/m, 0/o, 1/l/i, vv/w, c/e, c/o, fehlender Umlaut) – kein beliebiger Buchstabe Abstand
  *  (sonst würden „dieser“ zu „Dieter“, „Rente“ zu „Renate“, „Bäcker“ zu „Becker“). */
@@ -710,10 +718,10 @@ export function namenNah(text: string, teile: string[]): string[] {
   const h2 = !H2_AUS(); const norm = (x: string) => h2 ? falten(x) : x.toLowerCase();
   const bekannt = [...new Set(teile.map(norm).filter((t) => t.length >= (h2 ? 5 : 6)))];
   if (!bekannt.length) return [];
-  const out = new Set<string>();
+  const out = new Set<string>(), gesehen = new Set<string>(); teile = [...new Set(teile)];
   // mit Faltung auch Wörter mit Ziffern-Lesefehlern („SANDM00R“)
-  for (const m of text.matchAll(h2 ? /(?<![\p{L}\p{N}⟦])[\p{L}0-9|]{5,}(?![\p{L}\p{N}])(?![^⟦⟧]*⟧)/gu : /(?<![\p{L}\p{N}⟦])\p{L}{5,}(?![\p{L}\p{N}])(?![^⟦⟧]*⟧)/gu)) {
-    const w = m[0], k = norm(w);
+  for (const m of text.matchAll(h2 ? /(?<![\p{L}\p{N}⟦])[\p{L}0-9|]{5,}(?![\p{L}\p{N}])(?![^⟦⟧]{0,40}⟧)/gu : /(?<![\p{L}\p{N}⟦])\p{L}{5,}(?![\p{L}\p{N}])(?![^⟦⟧]{0,40}⟧)/gu)) {
+    const w = m[0]; if (gesehen.has(w)) continue; gesehen.add(w); const k = norm(w);
     if (h2 && !/\p{L}/u.test(w)) continue;
     if (!H3_AUS()) {
       // nur großgeschriebene Wörter; Genitiv-s zählt mit („BRINKHOLMS“, „Sandmoors“)
@@ -759,7 +767,7 @@ const nameInZeile = (zeile: string, v: string) => new RegExp(`(?:Herrn?|Frau|Fam
 function ortsErsetzen(text: string, v: string, tok: string, ausAnderen = true): string {
   const e = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const formen = [...new Set([v, v.toUpperCase()])].map(e).join("|");
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${formen})(?:s(?=[\\s.,;:!?)]|$))?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu");
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${formen})(?:s(?=[\\s.,;:!?)]|$))?(?![\\p{L}\\p{N}])(?![^⟦⟧]{0,40}⟧)`, "gu");
   if (H7B_AUS()) { // Gegenprobe: Stand 97d399f
     const ausnahmen = H6_AUS() || (ausAnderen && alltagsName(v) && !alsNameImText(text, v));
     return text.replace(re, (m, i: number, s0: string) => {
@@ -832,15 +840,15 @@ function leckProfilKern(text: string, profil: MaskeProfil): string | null {
     for (const w of werte) {
       if (/\s|\d|@/.test(w)) {
         // N3 (Runde 4): ganze Namen, Anschriften, Nummern in jeder Schreibung („tore sandmoor“, „DEICHWEG 12“, „vs-2024-ab1234“), ganze Namen auch mit . _ -
-        const re = H6_AUS() ? new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "u")
-          : new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, /\d/.test(w) ? "\\s+" : "[\\s._-]+")}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "iu");
+        const re = H6_AUS() ? new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])(?![^⟦⟧]{0,40}⟧)`, "u")
+          : new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, /\d/.test(w) ? "\\s+" : "[\\s._-]+")}(?![\\p{L}\\p{N}])(?![^⟦⟧]{0,40}⟧)`, "iu");
         if (re.test(text)) return w;
       } else if (gefaltet.has(falten(w))) return w;
     }
     return null;
   }
   for (const w of werte) {
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "iu");
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]{0,40}⟧)`, "iu");
     if (re.test(text)) return w;
   }
   return null;
@@ -956,6 +964,18 @@ export function nummerStellen(text: string, werte: readonly string[]): string[] 
   }
   return aus;
 }
+/** 2.28.139: Mitglieder- und Adresslisten („Vorname Nachname, Birkenstieg 4, 25813 Husum“, mindestens drei verschiedene): vor Straße, Postleitzahl und Ort steht eine Person, auch wenn ihr Vorname
+ *  nicht in der Liste ist. Eine einzelne solche Zeile kann ebenso gut ein Briefkopf sein („Discount Probe, Am Markt 3, …“) – dort entscheiden die übrigen Regeln. Schalter `__nameVorAnschriftAlt` = alter Stand. */
+const NAME_VOR_ANSCHRIFT = /(?<![\p{L}\p{N}@._/-])((?:\p{Lu}\p{Ll}{1,30}(?:-\p{Lu}\p{Ll}{1,30})?[ ]+){1,3}(?:(?:von|van|de|der|den|dem|zu|zum|zur)[ ]+){0,2}\p{Lu}\p{Ll}{1,30}(?:-\p{Lu}\p{Ll}{1,30})?)[ ]?[,;|\t][ ]*(?=\p{Lu}[\p{L}.' -]{2,50}[ ]\d{1,4}[ ]?[a-zA-Z]?[ ]?[,;|\t][ ]*(?:D[- ])?\d{5}[ ]+\p{Lu})/gu;
+export function namenVorAnschrift(text: string): string[] {
+  const aus: string[] = []; if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __nameVorAnschriftAlt?: boolean }).__nameVorAnschriftAlt) return aus;
+  for (const m of text.matchAll(NAME_VOR_ANSCHRIFT)) {
+    let w = m[1].split(/[ ]+/); while (w.length > 2 && sachwort(w[0])) w = w.slice(1);
+    if (w.length < 2 || w.some((x) => /^\p{Lu}/u.test(x) && sachwort(x))) continue;
+    aus.push(w.join(" "));
+  }
+  return new Set(aus).size >= 3 ? [...new Set(aus)] : [];
+}
 export function maskeFunde(text: string): Fund[] {
   const out: Fund[] = [];
   const nimm = (re: RegExp, type: string, pruef?: (v: string) => boolean, gruppe = 0) => {
@@ -992,6 +1012,7 @@ export function maskeFunde(text: string): Fund[] {
     nimm(TELEFON_KLAMMER_RE, "TELEFON");
     nimm(HANDY_RE, "TELEFON");
     for (const v of telefonSuchen(text)) out.push({ type: "TELEFON", value: v });
+    for (const v of namenVorAnschrift(text)) out.push({ type: "NAME", value: v });
     if (!M13_AUS()) nimm(TELEFON_STRICH_RE, "TELEFON", (v) => v.replace(/\D/g, "").length >= 9);
     nimm(IBAN_DE_FORM_RE, "IBAN");
     if (!M13_AUS()) { nimm(KVNR_WEIT_RE, "KVNR"); nimm(KARTE_WEIT_RE, "KARTE", istKartenNr); nimm(IBAN_WEIT_RE, "IBAN"); }
@@ -1129,7 +1150,7 @@ export function festeEinsetzen(text: string, feste: Array<{ token: string; werte
     .sort((a, b) => b.wert.length - a.wert.length);
   let t = text; const m = { ...map };
   for (const { token, wert, name } of paare) {
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "giu");
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])(?![^⟦⟧]{0,40}⟧)`, "giu");
     if (re.test(t)) { t = t.replace(re, token); m[token] = m[token] || name; }
   }
   return { text: t, map: m };
@@ -1197,12 +1218,13 @@ function leckMapKern(text: string, map: Record<string, string>): string | null {
   text = ohnePlatzhalter(ohneFeste(ebnen(text)));
   for (const w of Object.values(werteEbnen(map))) {
     if (typeof w !== "string" || !w.trim()) continue;
-    if (w.length > 1000) { if (text.includes(w.trim())) return w.trim(); continue; } // zu groß für ein Muster
+    if (!text.includes(w.trim())) continue; // steht nirgends: kein Muster nötig
+    if (w.length > 1000) return w.trim(); // zu groß für ein Muster
     const einzeln = !/\s/.test(w.trim());
     // „im Winter“ ist kein Leck des Namens „Winter“ – ab Runde 4 nur für Eigenschafts-/Zeitwörter, die hier nicht als Name stehen (N1)
     const gewoehnlich = einzeln && (H6_AUS() || (alltagsName(w.trim()) && !alsNameImText(text, w.trim())));
     const artikel = !H4_AUS() && gewoehnlich ? `(?<!(?:${ARTIKEL_VOR})\\s)(?<!(?:${ARTIKEL_GROSS})\\s)` : "";
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${artikel}${w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)`, "gu");
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${artikel}${w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:s|es|n|['’]s)?(?![\\p{L}\\p{N}])(?![^⟦⟧]{0,40}⟧)`, "gu");
     for (const m of text.matchAll(re)) {
       if (einzeln && !H7B_AUS()) { // Runde 6: dieselben Regeln wie beim Verdecken
         const i = m.index || 0, vor = text.slice(0, i), nach = text.slice(i + m[0].length), v = w.trim();
@@ -1509,7 +1531,7 @@ export function tabelleOhneTrenner(text: string): Array<{ art: string; wert: str
     let letzte = erste; while (kopf[letzte + 1] === "N" || kopf[letzte + 1] === "V") letzte++;
     const zahlDanach = letzte + 1 >= kopf.length || "0GTZ".includes(kopf[letzte + 1]);
     for (let j = i + 1, leer = 0, schon = false; j < zeilen.length; j++) {
-      const z = zeilen[j]; if (!z.trim()) { if (++leer > 1 || schon) break; continue; } if (/^[\s|:+=-]+$/.test(z)) continue; if (z.length > 400) break; // nach der ersten Zeile endet die Tabelle mit einer Leerzeile
+      const z = zeilen[j]; if (z === zeilen[i]) break; /* derselbe Tabellenkopf noch einmal: ab dort liest der nächste Durchgang */ if (!z.trim()) { if (++leer > 1 || schon) break; continue; } if (/^[\s|:+=-]+$/.test(z)) continue; if (z.length > 400) break; // nach der ersten Zeile endet die Tabelle mit einer Leerzeile
       const m = new RegExp(`^[ \\t]*((?:[^\\s\\p{L}]*\\d[^\\s\\p{L}]*[ \\t]+){0,${erste ? 4 : 1}})(\\p{Lu}[\\p{L}.'’-]*(?:,?[ \\t]+(?:(?:von|van|de|der|den|zu)[ \\t]+){0,2}\\p{Lu}[\\p{L}.'’-]*){0,6})(?=[ \\t]|$)`, "u").exec(z); if (!m || /⟦/.test(z)) break;
       if (!/\d/.test(z) && !kopf.every((x) => "NVOx".includes(x))) break; // Fließtext unter der Tabelle
       let w = m[2].split(/[ \t]+/); const hoechstens = zahlDanach ? 6 : Math.max(2, letzte - erste + 1); let grosse = 0; w = w.filter((x) => (/^\p{Lu}/u.test(x) ? ++grosse <= hoechstens : grosse < hoechstens));
@@ -1590,7 +1612,7 @@ function ganzesZuerst(text: string, map: Record<string, string>, namen: string[]
   const doppel = new Set(namen.flatMap((n) => [n, n.split(/\s+/).pop()!]).filter((n) => n.includes("-")));
   // Doppelname um einen Namen der Akte: „Testfeld“ → „Testfeld-Probewald“, „Müller-Lüdtke“
   for (const t of new Set(teile)) for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}@._/-])(?:${V_WORT}-)*${esc(t)}(?:-${V_WORT})*(?![\\p{L}\\p{N}@_/-]|\\.[\\p{L}\\p{N}])`, "gu"))) if (m[0].includes("-") && !m[0].split("-").some((x) => x !== t && sachwort(x))) doppel.add(m[0]);
-  for (const d of [...doppel].filter((x) => !bleibt(x)).sort((a, b) => b.length - a.length)) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}@._/-])${esc(d)}(?=s?(?![\\p{L}\\p{N}@_/-]))(?![^⟦⟧]*⟧)`, "gu"), () => nimm(d, "NAME"));
+  for (const d of [...doppel].filter((x) => !bleibt(x)).sort((a, b) => b.length - a.length)) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}@._/-])${esc(d)}(?=s?(?![\\p{L}\\p{N}@_/-]))(?![^⟦⟧]{0,40}⟧)`, "gu"), () => nimm(d, "NAME"));
   return { text, map };
 }
 
@@ -1788,7 +1810,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
     for (const t of teileProfil.sort((a, b) => b.length - a.length)) {
       const e = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       // ein Punkt zählt nur zwischen Zeichen („ilka.wolkenstein“, „x.pdf“), nicht am Satzende („… ist klein.“)
-      const re = new RegExp(`(?<=[_/@-]|[\\p{L}\\p{N}⟧]\\.)${e}(?![\\p{L}\\p{N}])(?![^⟦⟧]*⟧)|(?<![\\p{L}\\p{N}])${e}(?=[_/@-]|\\.[\\p{L}\\p{N}⟦]|\\(at\\))(?![^⟦⟧]*⟧)`, "giu");
+      const re = new RegExp(`(?<=[_/@-]|[\\p{L}\\p{N}⟧]\\.)${e}(?![\\p{L}\\p{N}])(?![^⟦⟧]{0,40}⟧)|(?<![\\p{L}\\p{N}])${e}(?=[_/@-]|\\.[\\p{L}\\p{N}⟦]|\\(at\\))(?![^⟦⟧]{0,40}⟧)`, "giu");
       if (!re.test(text)) continue; re.lastIndex = 0;
       const tok = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k].toLowerCase() === t.toLowerCase()) || naechster();
       text = text.replace(re, tok); map = { ...map, [tok]: map[tok] || t };
@@ -1797,7 +1819,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // Teil 3: bekannte Namen auch zusammengeschrieben oder an Ziffern („BriefMaraTestfeld2026“, „TestfeldMara“, „MTestfeld.pdf“); „Testfelder“ bleibt.
   if (!M13_AUS()) {
     const ersetzen = (wort: string, re: RegExp) => { if (kleinText(text).includes(wort.toLowerCase())) text = text.replace(re, (m) => { const da = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k] === m), tok = da || `⟦NAME-${Math.max(0, ...Object.keys(map).map((k) => Number(k.match(/^⟦NAME-(\d+)⟧$/)?.[1] || 0))) + 1}⟧`; if (!da) map = { ...map, [tok]: m }; return tok; }); };
-    const FREI = "(?![^⟦⟧\\n]*⟧)";
+    const FREI = "(?![^⟦⟧\\n]{0,40}⟧)";
     for (const n of [...new Set([...profil.personen, ...(profil.zusatz || []), ...sicher, ...ausMap])].filter((x) => !/[@\d]/.test(x) && !bleibtLesbar(x)).sort((a, b) => b.length - a.length)) {
       const w = n.split(/[\s,-]+/).filter((x) => x.length >= 2 && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !AMT_TITEL.test(x)); if (w.length < 2) continue;
       const nachName = w[w.length - 1];
@@ -1811,7 +1833,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   if (!LECK_TEILE_AUS()) {
     const teile = [...new Set([...profil.personen, ...(profil.zusatz || []), ...sicher, ...ausMap].filter((x) => !/[@\d]/.test(x) && !bleibtLesbar(x)).flatMap((x) => x.split(/[\s,-]+/)))]
       .filter((x) => x.length >= 4 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !AMT_TITEL.test(x) && !nie.has(x.toLowerCase())).sort((a, b) => b.length - a.length);
-    for (const x of teile) text = text.replace(new RegExp(`(?<!\\p{L})(?:${esc(x)}|${esc(x.toLocaleUpperCase("de"))})(?=\\d)(?![^⟦⟧\\n]*⟧)`, "gu"), (m) => {
+    for (const x of teile) text = text.replace(new RegExp(`(?<!\\p{L})(?:${esc(x)}|${esc(x.toLocaleUpperCase("de"))})(?=\\d)(?![^⟦⟧\\n]{0,40}⟧)`, "gu"), (m) => {
       const tok = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k] === m) || naechsterToken(map, "NAME");
       map = { ...map, [tok]: m }; return tok;
     });
@@ -1841,7 +1863,8 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   if (!H8_AUS()) for (const n of [...namen]) { const w = n.value.trim(); if (/^\p{Lu}\p{Ll}{3,}$/u.test(w) && new RegExp(`(?<![\\p{L}])${w}s(?![\\p{L}])`, "u").test(text)) namen.push({ value: `${w}s`, type: n.type }); }
   for (const f of inFeldern) if (!bleibtLesbar(f.value)) funde.push(f);
   for (const v of nummerStellen(text, [...profil.personen, ...(profil.zusatz || []), ...Object.values(map)])) if (!bleibtLesbar(v)) funde.push({ type: "NUMMER", value: v });
-  const werte = [...funde, ...namen].sort((a, b) => b.value.length - a.value.length);
+  // jeden Wert nur einmal (der erste gilt, wie bisher): Modul 25 sucht jeden im ganzen Text – tausend gleiche Funde rechneten tausendmal (2.28.139)
+  const einmal = new Set<string>(), werte = [...funde, ...namen].sort((a, b) => b.value.length - a.value.length).filter((x) => !einmal.has(x.value) && !!einmal.add(x.value));
   // Werte früherer Texte gleich ersetzen (nur ganze Wörter) – außer was inzwischen bleiben darf.
   let vorher = bekannteEinsetzen(text, map, (wert) => nie.has(wert.trim().toLowerCase()) || ort.has(wert.trim()) || (!H6_AUS() && nurBeschriftung(wert)));
   // 2.28.139: hängt eine Rufnummer an etwas, das selbst wie ein Zeichen aussieht („HANDY-0049 (0) 171 …“, „04321 555111/0049 …“), nahm das längere oder frühere Stück nur ihren Anfang mit – darum zuerst.
