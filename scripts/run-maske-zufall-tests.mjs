@@ -2,7 +2,7 @@
 // Text auf –, Beträge und Fristen bleiben lesbar. Fester Startwert, also jedes Mal dieselben Briefe. `--gegenprobe`: mit den Schaltern der älteren Stände ist mehr als jeder dritte Brief nicht dicht.
 // `--vergleich <Ordner>`: derselbe Lauf mit der Maske eines anderen Standes (z. B. Arbeitskopie von 2.28.137), listet, was dort und was hier lesbar ist.
 import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 const GEGEN = process.argv.includes("--gegenprobe"), wo = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : ""; }, ANZAHL = Number(wo("--anzahl")) || (GEGEN ? 60 : 600), ZEIG = Number(wo("--zeig")) || 12;
 const laden = async (ordner) => {
   const w = {}; new Function("window", "self", "globalThis", readFileSync(`${ordner}/public/native/25_pseudonym.js`, "utf8"))(w, w, w);
@@ -23,7 +23,7 @@ function brief() {
   const persoenlich = [v, ...n.split("-"), ...(text.includes(tel) ? tel.match(/\d{5,}/g) || [tel.slice(-8)] : []), ...(text.includes(geb) ? [geb] : []), strasse.replace(/^(?:Am|Im|Zur|Op de) |\.$/g, ""), ...ort.split(/[ ()]+/).filter((x) => x.length > 3 && x !== "Main"), plz];
   return { text, persoenlich, bleibt: [betrag, frist] };
 }
-const zu = await laden(new URL("..", import.meta.url).pathname.replace(/\/$/, "")), anders = wo("--vergleich") ? await laden(wo("--vergleich")) : null;
+const zu = await laden(fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "")), anders = wo("--vergleich") ? await laden(wo("--vergleich")) : null;
 if (GEGEN) for (const s of ["__leckTeileAus", "__maske15Aus", "__maske16Aus", "__ortAlt", "__grossBlockAlt", "__rufDavorAlt"]) globalThis[s] = true;
 let leck = 0, viel = 0, halt = 0, nurAlt = 0, nurNeu = 0; const arten = new Map(), t0 = Date.now();
 const lesbar = (v, b) => { const rest = v.replace(/⟦[^⟧]*⟧/g, "§").toLocaleLowerCase("de"); return b.persoenlich.filter((x) => new RegExp(`(?<![\\p{L}\\p{N}])${x.toLocaleLowerCase("de").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\p{N})`, "u").test(rest)); };

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const GEGEN = process.argv.includes("--gegenprobe");
-if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__maske13Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
+if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__dateiNamenAlt = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__maske13Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
 const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
@@ -488,9 +488,12 @@ await fall("Trennstellen prüfen", async () => {
       { const v = zu(s); assert.ok(!/lenz|henrik|jaworski|ewa|okafor|amara|tiedemann|maren/i.test(v), `${s} → ${v}`); }
   });
   await fall0("Personenliste: Orte, Zimmer, Waren und Firmen daneben bleiben lesbar; Einweg und Mehrweg sind keine Straße", () => {
-    for (const [s, wort] of [["Gast: Lenz Henrik, Zimmer 12, Anreise Montag", "Zimmer 12, Anreise Montag"], ["Mieter: Lenz Henrik, Hamburg", "Hamburg"], ["Kunde: Müller GmbH, Hamburg", "Müller GmbH, Hamburg"], ["Fahrer: Lenz Henrik, Volkswagen Golf", "Volkswagen Golf"], ["Gäste:\nLenz Henrik\nFrühstück Montag 12 EUR", "Frühstück Montag 12 EUR"], ["Teilnehmer: Anmeldung bis Freitag, Beginn 10 Uhr", "Anmeldung bis Freitag, Beginn 10 Uhr"], ["Befund: KOPF/HALS MR", "KOPF/HALS MR"], ["Umhänge Einweg 29,34", "Umhänge Einweg 29,34"], ["Handschuhe Mehrweg 12,50", "Mehrweg 12,50"], ["Arbeitsweg 14", "Arbeitsweg 14"]])
+    for (const [s, wort] of [["Gast: Lenz Henrik, Zimmer 12, Anreise Montag", "Zimmer 12, Anreise Montag"], ["Mieter: Lenz Henrik, Hamburg", "Hamburg"], ["Kunde: Müller GmbH, Hamburg", "Müller GmbH, Hamburg"], ["Fahrer: Lenz Henrik, Volkswagen Golf", "Volkswagen Golf"], ["Schülerin: Lenz Henrike, Fach Klavier, Einzelunterricht", "Fach Klavier, Einzelunterricht"], ["Gäste:\nLenz Henrik\nFrühstück Montag 12 EUR", "Frühstück Montag 12 EUR"], ["Teilnehmer: Anmeldung bis Freitag, Beginn 10 Uhr", "Anmeldung bis Freitag, Beginn 10 Uhr"], ["Befund: KOPF/HALS MR", "KOPF/HALS MR"], ["Umhänge Einweg 29,34", "Umhänge Einweg 29,34"], ["Handschuhe Mehrweg 12,50", "Mehrweg 12,50"]]) 
       { const v = zu(s); assert.ok(v.includes(wort), `${s} → ${v}`); }
-    assert.match(zu("Sie wohnt am Einweg 12"), /⟦ADRESSE-1⟧/);
+    for (const s of ["Sie wohnt am Einweg 12", "Einweg 12, 24103 Kiel", "Frau Runa Torfstich, Arbeitsweg 22, 24103 Kiel", "Arbeitsweg 22 · 24103 Kiel", "Runa wohnt im Arbeitsweg 22."]) { const v = zu(s); assert.ok(/⟦ADRESSE-1⟧/.test(v) && !/weg|22/.test(v), `${s} → ${v}`); }
+  });
+  await fall0("Beträge, Daten und Ämter bleiben lesbar: Kassenzeile in GROSS mit „AM“, Datum mit Leerzeichen vor einem Betrag, „Der Vorstand“ unter dem Gruß", () => {
+    for (const s of ["TANKSTELLE AM SIEL BEISPIEL      71,30", "SPIELKISTE AM TURM KRAEHENFURT          64,90", "SALAMI AM STUECK                    3,9  A", "neue Nettomiete ab 01 11 2026 1139.94 EUR", "Leistungen Pos 01-07 847000€", "Mit freundlichen Grüßen\nDer Vorstand", "Mit freundlichen Grüßen\nDie Verwalterin"]) assert.equal(zu(s), s);
   });
   await fall0("Abkürzungen, Marken, Firmen und betonte Wörter hinter einem Vornamen bleiben lesbar", () => {
     for (const [s, wort] of [["Claudia ADAC Mitglied", "ADAC"], ["Karl MAN Lkw", "MAN"], ["Ernst KLETT GmbH liefert", "KLETT GmbH"], ["Frau Mara AOK Versicherte", "AOK"], ["Mara IBAN DE", "IBAN"], ["Mara RECHNUNG liegt bei", "RECHNUNG"], ["Mara HAT bezahlt", "HAT"], ["Eva NICHT anrufen", "NICHT"], ["LETZTE MAHNUNG", "LETZTE MAHNUNG"], ["Mara\nRECHNUNG\nBetrag", "RECHNUNG"]]) assert.ok(zu(s).includes(wort), zu(s));
@@ -531,6 +534,19 @@ await fall("Trennstellen prüfen", async () => {
   await fall0("Doppelname: gewöhnliche Wörter, Orte und Firmen bleiben lesbar", () => {
     for (const [t2, wort] of [["Name: Rhein-Main-Verkehrsverbund\nMain bleibt.", "Main bleibt"], ["Empfänger: Kfz-Haftpflicht Versicherung\nHaftpflicht zahlt.", "Haftpflicht zahlt"], ["Kontakt: Haus-Service Team\nService hilft.", "Service hilft"], ["Fahrkarte vom Rhein-Main-Verkehrsverbund. Der Main ist schön.", "Der Main ist schön"]]) assert.ok(zu(t2).includes(wort), zu(t2));
     const v = zu("Frau Winter-Klein,\nim Winter ist der Abschlag klein.\nStadtwerke Bonn-Beuel GmbH, Rhein-Sieg-Kreis. Bonn und Beuel, Rhein und Sieg."); assert.ok(["im Winter ist der Abschlag klein", "Bonn und Beuel, Rhein und Sieg", "Rhein-Sieg-Kreis"].every((x) => v.includes(x)), v);
+  });
+  const DATEI_UM = [["", ""], ["Anlage: ", " liegt bei."], ["Siehe „", "“, bitte prüfen."], ["Ordner/Post/", " (2 MB)"]];
+  // je Fall eine frische Sammlung – sonst lernt die Maske den Namen aus einem anderen Dateinamen, und die Messung ist falsch gut
+  await fall("Dateinamen: Unterstrich, Punkt und Bindestrich trennen Wörter – Name, Rufnummer, IBAN und Anschrift sind verdeckt, der Rückweg stimmt genau", () => {
+    for (const n of ["Brief_Frau_Mara_Testfeld.docx", "Brief_Mara_Testfeld_2026.pdf", "Testfeld_Mara_Rechnung.pdf", "Kündigung-Frau-Mara-Testfeld.pdf", "2026-11-02_Herr_Jorin_Mooskamp_Vertrag.pdf", "mara_testfeld.pdf", "Tel_04321_987654.pdf", "Brief_Mara_Müller-Lüdtke_final.pdf", "Familie_Mooskamp_Mietvertrag.pdf", "Fr._Dr._Jorin_Mooskamp.pdf", "Frau_Mooskamp_Mahnung_3.jpg", "Scan_2026-11-02_Mara_Testfeld", "Lohn_08_2026_Testfeld_Mara.PDF", "Mobil_0171_5550123.txt", "Brief_an_Frau_Testfeld", "Testfeld-Mara-Rechnung", "DE02_1203_0000_0000_2020_51", "DE02_1203_0000_0000_2020_51.pdf", "Lindenweg_17_Kiel", "Lindenweg_17_Kiel.pdf", "Tel 04321 987654.txt", "Mahnung.Mara.Testfeld.pdf", "MARA_TESTFELD_RECHNUNG.pdf", "Rechnung-Mara-Testfeld-2026.pdf", "MaraTestfeld.pdf", "mara.testfeld@example.org", "Brief Mara Testfeld.pdf", "Rechnung Testfeld Mara.pdf", "Testfeld, Mara.pdf", "Vertrag-Mara-Testfeld.pdf"]) for (const [v, h] of DATEI_UM) {
+      const s = v + n + h, r = tor5.verdecken(s, {}); assert.equal(r.leck, null, s); assert.ok(!/Mara|Testfeld|Jorin|Mooskamp|Lüdtke|Müller|987654|5550123|1203|Lindenweg/i.test(r.text.replace(/⟦[^⟧]*⟧/g, "")), `${s} → ${r.text}`);
+      assert.equal(tor5.zurueck(r.text, r.map).text, s, "Rückweg"); }
+    const r = tor5.verdecken("Anlage: Brief_Frau_Mara_Testfeld_2026.pdf\nTestfeld zahlt morgen.", {}); assert.ok(!/Testfeld/.test(r.text), `im übrigen Text: ${r.text}`);
+  });
+  await fall0("Dateinamen ohne Person bleiben lesbar; viele Dateinamen halten die Maske nicht auf", () => {
+    for (const n of ["Steuerbescheid_2025_Finanzamt_Kiel.pdf", "Rechnung_Stadtwerke_Musterstadt_Dezember.pdf", "IMG_20261102_081532.jpg", "Kontoauszug_Nr_5_2026.pdf", "Winter-Rabatt.pdf", "Bild-Kopie.png", "Mietvertrag_Entwurf_2.docx", "Nebenkosten_August_2026.xlsx", "mein_wort_mit_strichen", "Scan_20261102_0001.pdf", "2026-11-02_Rechnung_Bosch_Service.pdf", "KD_2026_15", "Nebenkostenabrechnung-2025-Hausverwaltung-Beispiel.pdf", "app/health-portal.tsx", "run-maske-wege-tests.mjs", "Formular_Einkommensteuer_Anlage_N.pdf", "Lohnabrechnung_Januar_2026.pdf", "Garantiebeleg_Waschautomat_Bosch.pdf"]) for (const [v, h] of DATEI_UM) assert.equal(zu(v + n + h), v + n + h);
+    const viele = Array.from({ length: 300 }, (_, i) => `Mara_Testfeld${"abcdefghij"[i % 10]}${"abcdefghij"[(i / 10 | 0) % 10]}${"abc"[i / 100 | 0]}.pdf`).join("\n"), t0 = Date.now(), v = zu(viele);
+    assert.ok(!/Mara|Testfeld/.test(v)); assert.ok(Date.now() - t0 < 12000, `${Date.now() - t0} ms`);
   });
   await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {
     const N = ["Testfeld", "Klein", "Winter", "Müller", "Stein", "Weiß", "Ernst"], W = [(n) => `${n}-Auftrag`, (n) => `der ${n}-Hof`, (n) => `Scan ${n}2024.pdf`, (n) => `${n.toUpperCase()}-REIFEN`, (n) => `${n}s-Akte`, (n) => `${n}-Bau GmbH`, (n) => `Mail-${n}-Ordner`, (n) => `${n}|42`, (n) => `${n.toUpperCase()} zahlt`, (n) => `https://${n}-shop.example/x`];
