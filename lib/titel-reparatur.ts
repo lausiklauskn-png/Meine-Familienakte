@@ -1,6 +1,6 @@
 // 2.28.124 (Klaus' Bibliothek nach der Organizer-Übergabe in 2.28.123): einmalige, vorsichtige Reparatur schon abgelegter Titel – nur Dokumente
 // aus der Organizer-Übergabe, nur der Titel. Entfernt: das angehängte Ablagedatum, wenn es kein Briefdatum gibt; Strich am Ende, Zeitraum-Teile
-// („ab …“, „vom … bis …“), doppelte Teile (titelSaeubern); reine Nummern-Teile („09081168N031“); Teile, die einem Personennamen der Akte
+// („ab …“, „vom … bis …“), doppelte Teile (titelSaeubern); reine Nummern-Teile („65010190T012“); Teile, die einem Personennamen der Akte
 // entsprechen (auch „Nachname Vorname“, „Nachname, Vorname“ und mit Lesefehler-Leerzeichen). Von Hand geänderte Titel fasst der Aufrufer nie an.
 // Gegenprobe-Schalter `__titelReparaturAlt`. Ohne Oberfläche.
 import { titelSaeubern } from "./organizer-uebernahme.ts";

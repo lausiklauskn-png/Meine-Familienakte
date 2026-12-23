@@ -8,7 +8,7 @@ assert.equal(r("Arbeitsverhältnis · Muster Post AG · 17.12.2026"), "Arbeitsve
 assert.equal(r("Arbeitsverhältnis · Muster Post AG · 17.12.2026", { documentDate: "2026-12-17" }), null, "Briefdatum = Ablagetag bleibt, wenn documentDate da ist");
 assert.equal(r("Arbeitsverhältnis · Muster Werbe- · 15.02.1999"), "Arbeitsverhältnis · Muster Werbe · 15.02.1999");
 assert.equal(r("Arbeitsverhältnis · ab 01.02.1997 · Muster Transport · 01.02.1997"), "Arbeitsverhältnis · Muster Transport · 01.02.1997");
-assert.equal(r("Versicherungsnachweis · 09081168N031 · Muster Post AG"), "Versicherungsnachweis · Muster Post AG");
+assert.equal(r("Versicherungsnachweis · 65010190T012 · Muster Post AG"), "Versicherungsnachweis · Muster Post AG");
 assert.equal(r("Lohnsteuerbescheinigung · Sandmoor Tore · Muster Post AG"), "Lohnsteuerbescheinigung · Muster Post AG");
 assert.equal(r("Bescheid · Sand moor, Tore · Stadt Beispielstadt"), "Bescheid · Stadt Beispielstadt", "Lesefehler-Leerzeichen im Namen");
 assert.equal(r("Rechnung · Muster GmbH · 04.03.2026"), null, "nichts zu tun");
