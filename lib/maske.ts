@@ -1172,6 +1172,7 @@ export type MaskeWahl = { eigenerDurchlauf?: boolean; firmen?: boolean;
 // Firma mit Rechtsform bleibt lesbar – außer es steckt ein so erkannter Name darin (dann wird nur der Name verdeckt).
 const N_WORT = "\\p{Lu}\\p{Ll}+(?:[-']\\p{Lu}?\\p{Ll}+)*";
 const N_ZU = "(?:(?:von der|von dem|van der|van den|von|van|vom|de|der|zu|zur|ten|ter|al|el)[ \\t]+)?"; // „Zora von Heydekamp“ unter dem Gruß oder über der Anschrift
+const ADEL_ALT = (w: string) => !!(globalThis as { __adelAlt?: boolean }).__adelAlt && w.split(/\s+/).some((x) => /^\p{Ll}/u.test(x)); // Gegenprobe: ein Adelswort dazwischen beendete den Namen
 const TITEL_NAME_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:Dr|Prof)\\.(?:[ \\t]*(?:Dr|Prof|med|dent|jur|rer|nat|phil|h\\.\\s?c|Ing|habil)\\.)*[ \\t]+(${N_WORT}(?:[ \\t]+${N_WORT}){0,2})`, "gu");
 /** Name unter bzw. hinter der Grußformel – am Zeilenende oder vor Komma/Semikolon/Punkt („Mit freundlichen Grüßen Ole Brink,
  *  Hausverwaltung …“, Befund Datei-Organizer 10.12.2026: vorher nur am Zeilenende). */
@@ -1214,7 +1215,7 @@ export function namenNachStelle(text: string): string[] {
       // Firma mit Rechtsform bleibt lesbar („Ole Brink GmbH“).
       const ende = m.indices?.[i]?.[1] ?? ((m.index || 0) + m[0].length);
       if ((re === ZWISCHEN_NAME_RE || re === ZWISCHEN_RECHTS_RE) && RECHTSFORM_DANACH.test(text.slice(ende))) continue;
-      const nurNamen = w.split(/\s+/).filter((x) => !N_PARTIKEL.test(x)); if (nurNamen.length && !nurNamen.some((x) => istStopp(x))) out.push(w); // „Zora von Heydekamp“: „von“ zählt nicht
+      const nurNamen = w.split(/\s+/).filter((x) => !N_PARTIKEL.test(x)); if (nurNamen.length && !ADEL_ALT(w) && !nurNamen.some((x) => istStopp(x))) out.push(w); // „Zora von Heydekamp“: „von“ zählt nicht
     }
   }
   if (!N124_AUS()) out.push(...namenUeberAnschrift(text));
@@ -1227,7 +1228,7 @@ const GEWERBE = /(?:haus|häuser|werk|werkstatt|markt|zentrum|center|service|die
 function namenUeberAnschrift(text: string): string[] {
   const z = text.split("\n").map((x) => x.trim()), out: string[] = [];
   for (let i = 0; i + 2 < z.length; i++) {
-    if (!new RegExp(`^${N_WORT}(?:[ \\t]+${N_ZU}${N_WORT}){1,2}$`, "u").test(z[i]) && ((globalThis as { __grossBlockAlt?: boolean }).__grossBlockAlt || !new RegExp(`^${G_KETTE}(?:[ \\t]+(?:${G_ZUSATZ}[ \\t]+)?${G_KETTE}){1,2}$`, "u").test(z[i]) || z[i].split(/[ \t]+/).some((x) => !N_PARTIKEL.test(x) && keinGross(x, true)))) continue; // „JORIN MOOSKAMP⏎LINDENALLEE 12A⏎25813 HUSUM“
+    if (!(new RegExp(`^${N_WORT}(?:[ \\t]+${N_ZU}${N_WORT}){1,2}$`, "u").test(z[i]) && !ADEL_ALT(z[i])) && ((globalThis as { __grossBlockAlt?: boolean }).__grossBlockAlt || !new RegExp(`^${G_KETTE}(?:[ \\t]+(?:${G_ZUSATZ}[ \\t]+)?${G_KETTE}){1,2}$`, "u").test(z[i]) || z[i].split(/[ \t]+/).some((x) => !N_PARTIKEL.test(x) && keinGross(x, true)))) continue; // „JORIN MOOSKAMP⏎LINDENALLEE 12A⏎25813 HUSUM“
     if (!/^\p{Lu}[^\n]{1,40}?\s\d{1,4}\s?[a-zA-Z]?$/u.test(z[i + 1]) || !/^(?:D-)?\d{5}\s+\p{Lu}/u.test(z[i + 2])) continue;
     const w = z[i].split(/[ \t]+/).filter((x) => !N_PARTIKEL.test(x));
     if (w.some((x) => GEWERBE.test(x) || stelleWort(x) || istFormwort(x) || istFeldwort(x) || istStopp(x)) || FIRMA_IN_ZEILE.test(z[i])) continue;
