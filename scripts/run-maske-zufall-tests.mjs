@@ -1,5 +1,5 @@
 // Zufallsbriefe gegen die Maske (HS5 22.12.2026): erfundene Briefe aus Bausteinen, bei jedem steht fest, was persönlich ist. Kein Teil davon darf lesbar bleiben – oder der Wächter hält den
-// Text auf –, Beträge und Fristen bleiben lesbar. Fester Startwert, also jedes Mal dieselben Briefe. `--gegenprobe`: Stand 2.28.136 (__leckTeileAus) lässt vieles stehen.
+// Text auf –, Beträge und Fristen bleiben lesbar. Fester Startwert, also jedes Mal dieselben Briefe. `--gegenprobe`: mit den Schaltern der älteren Stände ist mehr als jeder dritte Brief nicht dicht.
 // `--vergleich <Ordner>`: derselbe Lauf mit der Maske eines anderen Standes (z. B. Arbeitskopie von 2.28.137), listet, was dort und was hier lesbar ist.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -24,7 +24,7 @@ function brief() {
   return { text, persoenlich, bleibt: [betrag, frist] };
 }
 const zu = await laden(new URL("..", import.meta.url).pathname.replace(/\/$/, "")), anders = wo("--vergleich") ? await laden(wo("--vergleich")) : null;
-if (GEGEN) globalThis.__leckTeileAus = true;
+if (GEGEN) for (const s of ["__leckTeileAus", "__maske15Aus", "__maske16Aus", "__ortAlt", "__grossBlockAlt", "__rufDavorAlt"]) globalThis[s] = true;
 let leck = 0, viel = 0, halt = 0, nurAlt = 0, nurNeu = 0; const arten = new Map(), t0 = Date.now();
 const lesbar = (v, b) => { const rest = v.replace(/⟦[^⟧]*⟧/g, "§").toLocaleLowerCase("de"); return b.persoenlich.filter((x) => new RegExp(`(?<![\\p{L}\\p{N}])${x.toLocaleLowerCase("de").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\p{N})`, "u").test(rest)); };
 for (let i = 0; i < ANZAHL; i++) {
@@ -35,4 +35,4 @@ for (let i = 0; i < ANZAHL; i++) {
 }
 for (const x of [...arten.values()].slice(0, ZEIG)) console.log(`🔴 ${x}`);
 console.log(`Zufallsbriefe: ${ANZAHL - leck} von ${ANZAHL} dicht · ${leck} mit Lesbarem · ${viel} mit verdecktem Betrag oder Frist · ${halt} zurückgehalten · ${Date.now() - t0} ms${anders ? ` · nur im anderen Stand lesbar ${nurAlt}, nur hier ${nurNeu}` : ""}${GEGEN ? " (Gegenprobe, erwartet rot)" : ""}`);
-process.exitCode = GEGEN ? (leck > ANZAHL / 2 ? 1 : 0) : leck || viel || halt > ANZAHL / 50 ? 1 : 0;
+process.exitCode = GEGEN ? (leck > ANZAHL / 3 ? 1 : 0) : leck || viel || halt > ANZAHL / 50 ? 1 : 0;
