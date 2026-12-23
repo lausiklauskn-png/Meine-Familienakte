@@ -2,7 +2,7 @@
   "hinweis": "Bausteine aus Workflow PDF Pro; nur mit tools/wfpdf-pro-nachziehen.mjs, nie von Hand ändern.",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
   "pfad": "native/",
-  "commit": "c349ae563c4ffbdd891eb4e0ac4f285aaef4c825",
+  "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
   "dateien": {
     "pro-pdf-rein.js": "e0ad3d257e825dfdfd39a5a0584f6a906fc232a2ce53c5d117acdd98636bc828",
     "native-pdf-rein.js": "c900796f92bdecd9ef35bebc4b5d220813a5cf3d3c36fd5476fd53c02e3885b0",
@@ -11,7 +11,7 @@
     "pro-ziehen.js": "2f66bdf34bd39fed8b0aff16ba570c968ef2a015f7dec961a810301062cb21ea",
     "pro-zusammen.js": "82cce920bc260f0be661542092f09771c2804626a65ca84f786c5b0f6587534f",
     "pro-zusammen.css": "e527dd4e83924a6bbb3bea8813c093f99940251fff7a895b9c6dc553399ebcb8",
-    "native-dokument.js": "9089f8ae5c16ec175636ad7c58d280ab92893e18836ad7919c4d9609332f9212",
+    "native-dokument.js": "01035e04f24f1c6324f3cbcfd9b00762a9cc570f6209dd8b7249b9f0dc8d2a11",
     "native-dokument.css": "3c470e6a14def24422527038381302ea4cc9890b02f807c84836a1a39e968805",
     "native-scan-gerade.js": "c99e570e9f4976bc6182869b64289ee670bc1b25f093a0e6501c2b44cee26fea",
     "native-seiten-gerade.js": "31ec0610b81f2744d456fcc6c44654c53d945394326cd3fbc5bcee7b35cf7281",
