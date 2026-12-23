@@ -774,6 +774,11 @@ export function istTabellenkopf(s: string): boolean {
   const kurz = (x: string) => /^[A-ZÄÖÜ]{1,4}(?:-[A-Za-zÄÖÜäöüß]{1,8}){0,2}\.?$/.test(x) || /^[A-ZÄÖÜ][a-zäöü]?-[A-ZÄÖÜ][a-zäöüß]{1,8}$/.test(x) || KOPF_WORT.test(x.replace(/\.$/, ""));
   return w.filter(kurz).length >= Math.ceil(w.length * 0.75);
 }
+/** 0.4.58 (Klaus 23.12.): Briefkopf der Bundesagentur, einer Agentur für Arbeit oder eines Jobcenters (erste drei Zeilen, nicht als Empfänger, nicht der Ärztliche Dienst) */
+export function istArbeitsagentur(kopf: string): boolean {
+  const z = kopf.split("\n").map((x) => x.trim()).filter(Boolean);
+  return !/ärztlicher dienst/i.test(z.slice(0, 12).join(" ")) && z.slice(0, 3).some((x, i) => /^(?:[^\s]{1,3}\s+){0,2}(?:Bundesagentur für Arbeit|Agentur für Arbeit|Jobcenter)(?!\p{L})/iu.test(x) && !/^(?:an|zu)\s/i.test(x) && !/^an(?: (?:die|das))?:?$/i.test(z[i - 1] || ""));
+}
 export function absenderSauber(s: string): string {
   if (istTabellenkopf(s)) return "unbekannt";
   // Prüf-Sitzung 17.12. (Punkt 15): eine Überschrift ist kein Absender („Lohnsteuerkarte 1996“, „Lohnsteuerbescheinigung 2024“)
@@ -782,6 +787,8 @@ export function absenderSauber(s: string): string {
   // Folgetext aus dem Formular („Firma GmbH 5. Einbehaltener Solidaritätszuschlag“) gehören nicht zum Absender – abgeschnitten an „*“, vor einer
   // Feldnummer („5.“) und vor einem Formularwort hinter der Rechtsform
   if (!absenderSchnittAlt()) s = absenderSchnitt(s);
+  // 0.4.58 (Klaus 23.12.: „DI Bundesagentur für Arbeit“): Reste des Logos (ein, zwei Zeichen) vor einer Behörde fallen weg; „An Jobcenter …“ bleibt (Empfänger)
+  s = s.replace(/^\s*(?!(?:an|zu|im|am|in)\s)(?:[^\s]{1,2}\s+){1,2}(?=(?:Bundesagentur für Arbeit|Agentur für Arbeit|Jobcenter|Familienkasse|Deutsche Rentenversicherung|Finanzamt)(?![\p{L}]))/iu, "");
   const t = s.replace(/(?<![\p{L}\d-])TAN(?:-Nr\.?)?\s*:?\s*\d{4,}(?![\p{L}\d-])/gu, " ").replace(/(?<=\s)\d{6,}(?![\p{L}\d-])/gu, " ")
     .replace(/\s{2,}/g, " ").replace(/[\s,;:·|–-]+$/, "").trim();
   return t.length >= 3 ? t : s;

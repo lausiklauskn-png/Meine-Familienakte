@@ -5,6 +5,7 @@
  * Was der Organizer als doppelt markiert hat, wird nicht geholt, wenn das Gegenstück im selben Ordner liegt.
  * Rein, ohne Browser. Der Index ist fremder Inhalt: nur schlichte Texte, feste Längen, keine Pfade.
  */
+import { schemaTitel, type SchemaAngaben } from "./schema-name.ts";
 import { bereinigtVonLesen, fassungAlt, fassungVonLesen, herkunftLesen, organizerHerkunftAlt } from "./organizer-aktualisieren.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { KiAblage } from "./ki-sortieren-eingang";
@@ -59,12 +60,6 @@ export function ablageTitel(o: { art?: string | null; absender?: string | null; 
   const art = o.art?.trim() || (!abs && d && !nurDatumAlt() ? "Unterlage" : "");
   return titelSaeubern([art, abs, d ? `${d[3]}.${d[2]}.${d[1]}` : ""].filter(Boolean).join(" · "));
 }
-/** Titel nach dem Schema, wenn die Art und dazu Absender oder Datum bekannt sind; sonst null. */
-export function schemaTitel(o: { art?: string | null; absender?: string | null; datum?: string | null }): string | null {
-  const art = o.art?.trim() || "", abs = o.absender?.trim() || "", gut = (x: string) => !!x && !/^(?:unbekannt|unklar)$/i.test(x);
-  if (!gut(art) || (!gut(abs) && !/^\d{4}-\d{2}-\d{2}/.test(o.datum || ""))) return null;
-  return ablageTitel({ art, absender: gut(abs) ? abs : null, datum: o.datum }) || null;
-}
 const nurDatumAlt = () => !!(globalThis as { __titelNurDatumAlt?: boolean }).__titelNurDatumAlt;
 /** Nur ein Datum („15.03.2002“, „2002-03-15“, „15.03.2002 · 16.03.2002“) – kein Titel. */
 const NUR_DATUM = /^(\d{1,2}\.\d{1,2}\.\d{2,4}|\d{4}-\d{2}-\d{2})(\s*·\s*(\d{1,2}\.\d{1,2}\.\d{2,4}|\d{4}-\d{2}-\d{2}))*$/;
@@ -77,6 +72,12 @@ export function briefDatum(r: Record<string, unknown>, heute: string): string {
   const sicherheit = r.sicherheit && typeof r.sicherheit === "object" ? r.sicherheit as Record<string, unknown> : {};
   return tag !== heute || sicherheit.datum === "von dir" ? tag : "";
 }
+/** Angaben des Index für den Namensbaustein; ein Datum „bitte prüfen“ steht nie im Namen. */
+function schemaAngaben(r: Record<string, unknown>, art: string, absender: string, brief: string): SchemaAngaben {
+  const sicher = (r.sicherheit || {}) as Record<string, unknown>, grund = (r.gruende || {}) as Record<string, unknown>, z = (r.zeitraum || {}) as Record<string, unknown>;
+  return { art, absender, datum: brief, datumSicher: sicher.datum !== "bitte prüfen", datumGrund: plain(grund.datum, 200), person: sicher.betrifft === "bitte prüfen" ? null : plain(r.betrifft, 80), konto: plain(r.konto, 80),
+    zeitraum: isoTag(z.von) && isoTag(z.bis) ? { von: isoTag(z.von), bis: isoTag(z.bis) } : null, text: organizerText(r.text) };
+}
 /** 2.28.141 (HS5/Klaus 23.12.2026): ab 0.4.59 sagt der Index je Datei, ob der Name im Organizer von Hand vergeben wurde (`titelVonHand`). Ja → er bleibt genau so; nein → Titel nach dem
  *  Schema, sobald Art und Absender oder Datum bekannt sind („RG-4711 final (2)“ → „Rechnung · … · …“), außer der Name besteht schon aus Teilen („… · …“); fehlt das Feld (älterer
  *  Organizer), bleibt alles wie bisher. Gegenprobe `__titelVonHandAlt`. */
@@ -84,7 +85,7 @@ function organizerTitel(r: Record<string, unknown>, _dateiname: string, art: str
   if (typeof r.titelVonHand === "boolean" && !(globalThis as { __titelVonHandAlt?: boolean }).__titelVonHandAlt) {
     const eigen = (plain(r.titel, 200) || (plain(r.name, 255).split(/[\\/]/).pop() || "").replace(/\.[a-z0-9]{2,5}$/i, "")).trim();
     if (r.titelVonHand && eigen) return eigen;
-    const schema = /\s·\s/.test(eigen) ? null : schemaTitel({ art, absender, datum: brief }); if (schema) return schema;
+    const schema = /\s·\s/.test(eigen) ? null : schemaTitel(schemaAngaben(r, art, absender, brief)); if (schema) return schema;
   }
   // Endung nur vom Dateinamen abschneiden – am Titel wäre „.2026“ aus „17.12.2026“ sonst eine „Endung“ (Fund 2.28.124)
   let name = (plain(r.titel, 200) || (plain(r.name, 255).split(/[\\/]/).pop() || "").replace(/\.[a-z0-9]{2,5}$/i, "")).trim();

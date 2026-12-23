@@ -1,7 +1,7 @@
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
 import { personZuordnen, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
-import { absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istTabellenkopf, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
+import { istArbeitsagentur, absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istTabellenkopf, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
 import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
@@ -10,7 +10,8 @@ import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag, type BetragRolle } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
-import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber, zeitraumImKontoauszug } from "./konto.ts";
+import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber } from "./konto.ts";
+import { kontoErgaenzen } from "./namen.ts";
 /** Prüfschalter für die Gegenprobe (nur Proben): Kontoauszug wie vor 2.28.131. */
 const kontoauszugAlt = () => !!(globalThis as { __kontoauszugAlt?: boolean }).__kontoauszugAlt;
 export { istKontoinhaber } from "./konto.ts";
@@ -75,6 +76,8 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     else if (istMeldebescheinigung(voll)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" });
     else if (istGehaltsabrechnung(voll) || /^Gehaltsabrechnung erkannt \(\d+ Lohnwörter/.test(d.felder.schriftstueck?.grund || "")) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Gehaltsabrechnung", quelle: "regel" });
     else setze(d, "kategorie", bereichMitModell(erkenneKategorie(`${d.email?.betreff || ""}\n${kopf}`, d.email?.von || erkenneAbsender(kopf)?.wert || absenderAusGruss(voll)?.wert || "", d.felder.schriftstueck?.wert), `${d.email?.betreff || ""}\n${voll}`));
+    // 0.4.58 (Klaus 23.12.): ein Brief der Bundesagentur nennt oft Krankenkasse und Arzt – er gehört trotzdem nicht zu „Gesundheit & Pflege“
+    if (d.felder.kategorie?.wert === "Gesundheit & Pflege" && istArbeitsagentur(kopf)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Briefkopf der Agentur für Arbeit bzw. des Jobcenters", quelle: "regel" });
     // 0.4.45 (HS4/Klaus 17.12.): ein Kfz-Kennzeichen im Text macht einen unsicheren Bereich zu „Auto & Mobilität“ (sicher); ein sicherer anderer Bereich bleibt
     // Prüf-Sitzung 17.12. (Punkt 11): nur ein Kennzeichen mit Feldwort, und nie „sicher“ gegen einen anderen Vorschlag
     { const kz = textOhne(d) ? undefined : kennzeichenImText(voll, { streng: true })[0];
@@ -185,7 +188,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         const ki = kontoinhaber(voll); if (ki) bz = { wert: ki, sicher: true, grund: "Kontoinhaber im Kopf des Kontoauszugs", quelle: "regel" };
       }
       setze(d, "betrifft", bz);
-      if (/kontoauszug/i.test(d.felder.schriftstueck?.wert || "") && !kontoauszugAlt()) { const zr = zeitraumImKontoauszug(voll); if (zr) d.zeitraum = zr; else delete d.zeitraum; }
+      if (!kontoauszugAlt()) { const k = kontoErgaenzen(d); for (const f of ["konto", "zeitraum"] as const) { if (k[f]) (d as Record<string, unknown>)[f] = k[f]; else delete d[f]; } } // 0.4.59: Konto und Zeitraum; von dir Gesetztes bleibt
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
@@ -279,7 +282,7 @@ export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von 
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
 const lohnRollenAlt = () => !!(globalThis as { __lohnRollenAlt?: boolean }).__lohnRollenAlt;
 const tabellenkopfAltS = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
-export const KERN_STAND = "2.28.140"; // 0.4.57: „Pers.-Nr.“ ist eine Personalnummer · 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
+export const KERN_STAND = "2.28.142"; // 0.4.59: Konto als Feld · 0.4.58: Agentur für Arbeit nie „Gesundheit“, Logo-Rest vor Behörden weg · 0.4.57: „Pers.-Nr.“ ist eine Personalnummer · 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
  *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der

@@ -50,12 +50,12 @@ try {
     const zeilen = await fenster.locator("[data-neu-einordnen-zeile]").evaluateAll((l) => l.map((x) => [x.innerText.replace(/\s+/g, " ").trim(), x.querySelector("input").checked]));
     const hinweis = await fenster.locator("[data-schema-hinweis]").count();
     const an = zeilen.filter((z) => z[1]).length, oma = zeilen.find((z) => /Omas/.test(z[0]));
-    return soll(zeilen.length === 4 && an === 3 && oma && !oma[1] && hinweis === 1 && zeilen.some((z) => z[0] === "RG-4711 final (2) → Rechnung · Probewerk GmbH · 05.03.2024") && maße.every((m) => m.breit <= 0 && m.seite <= 0), { zeilen, maße, hinweis });
+    return soll(zeilen.length === 4 && an === 3 && oma && !oma[1] && hinweis === 1 && zeilen.some((z) => z[0] === "RG-4711 final (2) → Rechnung · Probewerk · 05.03.2024") && maße.every((m) => m.breit <= 0 && m.seite <= 0), { zeilen, maße, hinweis });
   });
   await step("Übernehmen (3) → drei Titel nach Schema, Dateiname und Ablageort unverändert, eigener Name bleibt", async () => {
     await fenster.locator("[data-neu-einordnen-uebernehmen]").click(); await fenster.locator("[data-neu-einordnen-ergebnis]").waitFor();
     const r = await register(), t = r.map((d) => d.titel);
-    return soll(["Rechnung · Probewerk GmbH · 05.03.2024", "Kontoauszug · Muster Sparkasse · 30.04.2024", "Vertrag · Beispiel Energie AG · 02.11.2023", "Omas Lieblingsrechnung", "selbst_abgelegt"].every((x) => t.includes(x))
+    return soll(["Rechnung · Probewerk · 05.03.2024", "Kontoauszug · Muster Sparkasse · 30.04.2024", "Vertrag · Beispiel Energie · 02.11.2023", "Omas Lieblingsrechnung", "selbst_abgelegt"].every((x) => t.includes(x))
       && vorher.every((v) => r.some((d) => d.name === v.name && d.pfad === v.pfad)), { t });
   });
   await step("Rückgängig → alle Titel wie vorher; danach noch einmal übernehmen", async () => {

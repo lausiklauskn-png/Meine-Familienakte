@@ -3480,7 +3480,9 @@ export async function vorbildUnterlagen(handle: FileSystemDirectoryHandle): Prom
 /** 2.28.141: Vorschläge für „Titel an das Schema anpassen (n)“ aus dem Register (nur lesen; Regeln in lib/titel-schema.ts). */
 export async function titelSchemaVorschlaege(handle: FileSystemDirectoryHandle): Promise<EinordnenVorschlag[]> {
   const index = await readIndex(handle);
-  return schemaVorschlaege(index.documents, index.auditLog);
+  const person = new Map<string, string>(), name = new Map(index.records.filter((r) => r.recordType === "person").map((r) => [r.id, cockpitRecordLabel(r)]));
+  for (const r of index.relations) if (r.fromType === "document" && r.toType === "person" && (!r.relationType || r.relationType === "betrifft") && !person.has(r.fromId) && name.has(r.toId)) person.set(r.fromId, name.get(r.toId)!);
+  return schemaVorschlaege(index.documents, index.auditLog, (id) => person.get(id) || null);
 }
 
 export type FeldSetzen = { id: string; feld: AkteFeld; wert: string };
