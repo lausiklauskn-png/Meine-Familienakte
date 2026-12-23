@@ -846,13 +846,66 @@ function leckProfilKern(text: string, profil: MaskeProfil): string | null {
 const M15_AUS = () => !!(globalThis as { __maske15Aus?: boolean }).__maske15Aus;
 /** Direkt hinter einer Zahl beginnt eine Rufnummer nur nach einem Datum, einer Uhrzeit, „4711, “ oder einer alleinstehenden kurzen Zahl oder Jahreszahl („Nr. 5 0049 …“) – sonst ist es eine
  *  Gruppe aus IBAN oder Kontonummer („DE89 3704 0044 …“, „12 34 0049 …“). Mit „+“ immer. (Fund Private Akte) */
-const RUF_DAVOR = /(?:(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})?,?[ \t]{1,3}|(?<!\d)\d{1,2}:\d{2},?[ \t]{1,3}|\p{N},[ \t]{1,3}|(?<!\p{N}[ .,/:-]{0,2})(?:(?:19|20)\d{2}|\d{1,2})[ \t]{1,3})$/u;
+const RUF_DAVOR = /(?:(?<!\d)(?:(?:19|20)\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}-\d{1,2}-(?:19|20)?\d{2}|\d{1,2}\/\d{1,2}\/(?:19|20)?\d{2}|(?:19|20)\d{2}-\d{2}),?[ \t]{1,3}|(?<!\d)\d{1,2}\.[ ]?\d{1,2}\.(?:[ ]?(?:\d{4}|\d{2}))?,?[ \t]{1,3}|(?<!\d)\d{1,2}:\d{2},?[ \t]{1,3}|\p{N},[ \t]{1,3}|(?<!\p{N}[ .,/:-]{0,2})(?:(?:19|20)\d{2}|\d{1,2})[ \t]{1,3})$/u;
 const RUF_ANFANG_RE = /(?<![\p{L}\p{N}_@/-])(?:\(?\+(?=\d)|\(?00(?=[ ]?[1-9])|\(?0(?=[ ]?\d))/gu;
 const RUF_EINHEIT = /^[ \t]?(?:Euro|Tage?n?|Wochen?|Monate?n?|Jahre?n?|Stunden?|Minuten?|Stück|Stk\.?|Uhr|km|kg|kWh|cm|qm|m[²³]?|x|mal|Personen)(?![\p{L}])/u;
+// ── 2.28.138 (Funde Private Akte, Familienbüro, Private Brain Pro): Rufnummern ohne Stichwort in jeder Schreibweise und Umgebung – am Satzende, hinter Komma, Strich, Schrägstrich, Datum oder
+//    „Nr. 4711,“, in einem Stück („01712345678“), zwei hintereinander. Ein Durchgang: Gruppen von Ziffern sammeln, dann vom längsten Ende zurück, bis dahinter nichts mehr dazugehört.
+//    Schalter `__rufAlt` = alter Stand. ──
+const RUF_START = /(?<![\p{L}\p{N}_@⟦])(?:\(?\+[ ]?(?=[1-9])|\(?00[ ]?(?=[1-9])|\(?0(?=[ ]?[1-9]))/gu;
+/** Kein Anfang einer Rufnummer: Datum („03.01.2027“, „03-01-27“), Monat/Jahr („01/2026“) oder Zehnergruppen („01 02 03 04“). */
+const RUF_KEIN_START = /^0\d(?:([./-])[ ]?(?:0?[1-9]|1[0-2])\1[ ]?(?:(?:19|20)\d{2}|\d{2})(?!\d)|[./-](?:19|20)\d{2}(?!\d)|(?:[ ]\d{2}){3,}(?!\d)|:\d{2})/;
+/** Nummern mit eigenem Namen, die in einem Stück geschrieben sind, bleiben, was sie sind („Rechnung 0312345678“). */
+const RUF_ANDERE = /(?:Rechnung|Beleg|Bestell|Auftrag|Artikel|Art\.|EAN|ISBN|Vorgang|Lieferschein|Seriennummer|Sendung|Paket)[\p{L}]*[ .:-]*(?:Nr\.?|Nummer)?[ .:#]*$/iu;
+export function rufNummern(text: string): string[] {
+  const aus: string[] = []; if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __rufAlt?: boolean }).__rufAlt) return aus;
+  let bis = 0;
+  for (const m of text.matchAll(RUF_START)) {
+    const ab = m.index!, plus = m[0].includes("+"), land = plus || m[0].includes("00"); if (ab < bis) continue;
+    const vor = text.slice(Math.max(0, ab - 24), ab), ganz = text.slice(ab, ab + 48);
+    if (!plus && RUF_KEIN_START.test(ganz)) continue;
+    if (!plus && /(?<!\d)\d{1,2}\.[ ]?$/.test(vor) && /^\d{1,2}\.[ ]?(?:\d{4}|\d{2})(?!\d)/.test(ganz)) continue; // der Monat in „03. 01. 2027“
+    if (/(?<!\d)(?:19|20)\d{2}[-/.]$/.test(vor) && /^\d{1,2}(?:[-/.]\d{1,2})?(?!\d)/.test(ganz) || /(?<!\d)(?:19|20)\d{2}[-/.]\d{1,2}[-/.]$/.test(vor) && /^\d{1,2}(?!\d)/.test(ganz)) continue; // Monat und Tag in „2027/01/03“
+    // Hinter einer Zahl nur, wo es keine Gruppe aus IBAN oder Kontonummer sein kann; ein Punkt oder Strich dazwischen gehört zur selben Nummer – außer vor Mobilnummer oder Landesvorwahl
+    if (!plus && /\d[ \t]*$/.test(vor) && !RUF_DAVOR.test(vor)) continue;
+    if (!plus && (/\d\.[ \t]?$/.test(vor) && !RUF_DAVOR.test(vor) || /\d-$/.test(vor) && !/^\(?0(?:0[ ]?4[139]|1[5-7])/.test(ganz))) continue;
+    // Gruppen sammeln
+    const gruppen: Array<{ ende: number; ziffern: number; laenge: number; trenner: string }> = []; let i = ab, ziffern = 0, trenner = "";
+    while (i < text.length && i < ab + 44) {
+      if (/\d/.test(text[i])) { let k = i; while (k < text.length && k < i + 20 && /\d/.test(text[k])) k++; ziffern += k - i; gruppen.push({ ende: k, ziffern, laenge: k - i, trenner }); i = k; trenner = ""; if (ziffern > 24) break; continue; }
+      if (!/[ \t()/.–+-]/.test(text[i]) || trenner.length >= 3 || (text[i] === "+" && i > ab + 1) || (text[i] === "." && trenner.includes("."))) break;
+      // eine zweite Nummer beginnt: „0171 9876543 / 04321 987654“
+      if (gruppen.length && ziffern >= 9 && /[ \t/–-]/.test(text[i])) { const rest = text.slice(i, i + 26).replace(/^[ \t/–-]+/, ""); if (/^\(?(?:\+\d|0)/.test(rest) && ((rest.match(/^[\d ()+/-]+/)?.[0] || "").match(/\d/g) || []).length >= 9) break; }
+      trenner += text[i]; i++;
+    }
+    if (!gruppen.length) continue;
+    if (!plus && (land ? /^\(?00[ ](?!4[139])/.test(ganz) : gruppen[0].laenge === 2 && !m[0].startsWith("(")) || /(?:konto|kto)\p{L}*\.?(?:[- ]?(?:nr\.?|nummer))?[ ]?[:.]?[ ]*$/iu.test(vor)) continue; // „00 3404 …“ (Sendung), „01-07“, „06 -09“; Kontonummern haben ihre eigene Regel
+    const stueck = gruppen[0].laenge === gruppen[0].ziffern && gruppen.length === 1, min = land ? (plus ? 9 : 11) : 9, max = land ? 15 : 13;
+    if (stueck && !plus) { const n = gruppen[0].laenge, z = ganz.replace(/^\(/, ""); // in einem Stück: Mobilnummer, Vorwahl mit 10 bis 12 Ziffern, 0049 …
+      if (!(land ? /^00(?:49|41|43)\d{9,11}(?!\d)/.test(z) : n >= 10 && n <= 12) || RUF_ANDERE.test(vor)) continue; }
+    if (!land && gruppen.length >= 4 && gruppen.slice(0, 4).every((g) => g.laenge === 4)) continue; // Kassenzeichen, Kartennummer
+    for (let g = gruppen.length - 1; g >= 0; g--) {
+      const e = gruppen[g].ende, n = gruppen[g].ziffern, nach = text.slice(e, e + 14); let wert = text.slice(ab, e);
+      if (n < min) break; if (n > max) continue;
+      if (wert.startsWith("(") && !wert.includes(")")) wert = wert.slice(1);
+      if (/^(?:[\p{L}\p{N}_@]|[.,:]\d)/u.test(nach)) continue; // hier geht die Zahl weiter („12,50“)
+      if (/(?<!\d)\d{1,2}\.[ ]?\d{1,2}\.[ ]?(?:\d{2}|\d{4})(?!\d)|(?<!\d)(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}(?!\d)|[ (](?:19|20)\d{2}-\d{1,2}(?:-\d{1,2})?$/.test(wert)) continue; // Datum, Zeitraum
+      const tausender = /^\+?\d{1,3}(?:[ .]\d{3})+$/.test(wert);
+      if (/^[ ]?(?:€|EUR|%)/.test(nach) || RUF_EINHEIT.test(nach)) { if (tausender) break; // ein Betrag
+        const davor = g > 0 ? gruppen[g - 1].ziffern : 0; if (davor >= min && gruppen[g].laenge <= 3) continue; if (stueck) break; } // „0171 9876543 7 Tage“
+      if (plus && tausender && wert.includes(".")) break;
+      if (/\./.test(wert) && !land && !/^\(?0\d{2,4}\)?[. ]{1,2}\d{3,}/.test(wert)) continue;
+      aus.push(wert); bis = e; break;
+    }
+  }
+  return aus;
+}
 export function telefonSuchen(text: string): string[] {
-  const aus: string[] = []; if (M15_AUS()) return aus;
+  const neu = rufNummern(text), aus: string[] = []; if (M15_AUS()) return neu;
   for (const m of text.matchAll(RUF_ANFANG_RE)) {
     const vor = text.slice(Math.max(0, m.index! - 20), m.index!); if (/\p{N}[ .,/:-]$/u.test(vor) && ((globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt || !(m[0].includes("+") || RUF_DAVOR.test(vor)))) continue;
+    if (/(?<!\d)\d{1,2}\.[ ]?$/.test(vor) && /^\d{1,2}\.[ ]?(?:\d{4}|\d{2})(?!\d)/.test(text.slice(m.index!, m.index! + 12)) && !(globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt) continue; // der Monat in „03. 01. 2027“
+    if (/^0\d([-/])(?:0?[1-9]|1[0-2])\1(?:19|20)\d{2}(?!\d)/.test(text.slice(m.index!, m.index! + 12)) && !(globalThis as { __rufDavorAlt?: boolean }).__rufDavorAlt) continue; // „03-01-2027“ ist ein Datum
     const ab = m.index!, vorn = m[0].replace("(", ""), enden: number[] = []; let ziffern = 0, luecke = 0, leer = false, ende = -1;
     for (let i = ab; i < text.length && i < ab + 40; i++) {
       const c = text[i];
@@ -865,12 +918,12 @@ export function telefonSuchen(text: string): string[] {
       const e = enden[k], nach = text.slice(e, e + 14), gekuerzt = k < enden.length - 1 || ziffern > 15; let wert = text.slice(ab, e); if (wert.startsWith("(") && !wert.includes(")")) wert = wert.slice(1);
       const n = wert.replace(/\D/g, "").length; if (vorn === "0" ? n < 9 : vorn === "00" ? n < 11 : n < 9) break;
       if (/^(?:[\p{L}\p{N}]|[.,]\d|[ ]?(?:€|EUR|%))/u.test(nach) || RUF_EINHEIT.test(nach) || (/^\.[ \t]\p{Lu}\p{Ll}/u.test(nach) && /\d{6,}[ \t]\d{1,2}$/.test(wert))) { if (/^\+?\d{1,3}(?:[ .]\d{3})+$/.test(wert)) break; continue; } // „+12 000 000 000 Euro“ ist ein Betrag
-      if (/(?<!\d)\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4})(?!\d)|(?<!\d)\d{1,2}\/(?:19|20)\d{2}(?!\d)/.test(wert)) continue; // Datum, Zeitraum
+      if (/(?<!\d)\d{1,2}\.[ ]?\d{1,2}\.[ ]?(?:\d{2}|\d{4})(?!\d)|(?<!\d)\d{1,2}\/(?:19|20)\d{2}(?!\d)/.test(wert)) continue; // Datum, Zeitraum
       if (gekuerzt && vorn === "00" && !/^\(?00[1-9]/.test(wert)) break; // lange Zahlenreihen mit 0 vorn sind keine Rufnummer
       if (vorn === "0" ? /[()/]/.test(wert) || /^0\d{2,4}\.\d{5,}$/.test(wert) : vorn === "00" ? /\D/.test(wert) : true) { aus.push(wert); break; }
     }
   }
-  return aus;
+  return [...neu, ...aus.filter((x) => !neu.some((n) => x !== n && x.includes(n)))]; // „0171 … / 0171“ über zwei Nummern hinweg gilt nicht
 }
 /** Eine gespeicherte Nummer (ab sieben Ziffern, höchstens zwei Buchstaben) in jeder Schreibweise: zwischen zwei Zeichen bis zu drei andere, bei Rufnummern Vorwahl national oder mit Land. */
 export function nummerStellen(text: string, werte: readonly string[]): string[] {
@@ -946,8 +999,8 @@ export function maskeFunde(text: string): Fund[] {
   nimm(/(?:Telefon(?:nummer)?|Tel\.|Mobil(?:nummer)?|Handy(?:nummer)?|Fax|Rufnummer)\s*:?\s*(\(?\+?\d[\d ()/-]{5,18}\d)/gi, "TELEFON", (v) => v.replace(/\D/g, "").length >= 7, 1);
   // Rufnummer ohne Stichwort direkt vor dem Satzende („Rückruf 0170 1234567.“ – Lücke vom 01.12.2026, gefunden an einer Mail:
   // Modul 25 übersieht sie vor dem Punkt). Nur was wie eine Rufnummer beginnt (0… oder +Ländervorwahl) und mindestens neun
-  // Ziffern hat; nicht mitten in einer längeren Zahlengruppe (IBAN, Aktenzeichen).
-  nimm(/(?<![\d,/-] ?)(?<![\d.])((?:\+\d{2}|0)[\d ()/-]{6,18}\d)(?=[.!?](?:\s|$))/g, "TELEFON", (v) => v.replace(/\D/g, "").length >= 9, 1);
+  // Ziffern hat; nicht mitten in einer längeren Zahlengruppe (IBAN, Aktenzeichen). Seit 2.28.138 zusätzlich zu `rufNummern`.
+  nimm(/(?<![\d,/-] ?)(?<![\d.])(?<!(?:[Kk]onto|Kto\.?)[ .:]{0,3})((?:\+\d{2}|0)[\d ()/-]{6,18}\d)(?=[.!?](?:\s|$))/g, "TELEFON", (v) => v.replace(/\D/g, "").length >= 9, 1);
   nimm(/(?:Kunden|Vertrags|Versicherungs|Mitglieds|Policen|Zähler|Personal|Akten|Steuer)[-\s]?(?:nummer|nr\.?|schein-?nr\.?)\s*:?\s*([A-Z0-9][A-Z0-9 ./-]{3,24}[A-Z0-9])/gi, "NUMMER", (v) => /\d/.test(v), 1);
   // dieselben Nummern nur bis zum nächsten Leerzeichen – der lange Griff nahm die folgende Angabe mit („4711-22. IBAN DE…“) und fand dann nichts mehr
   if (!M14_AUS()) nimm(/(?:Kunden|Vertrags|Versicherungs|Mitglieds|Policen|Zähler|Personal|Akten|Steuer)[-\s]?(?:nummer|nr\.?|schein-?nr\.?)\s*:?\s*([A-Z0-9]+(?:[./-][A-Z0-9]+)*)(?![A-Za-z0-9])/gi, "NUMMER", (v) => /\d/.test(v) && v.length >= 4, 1);

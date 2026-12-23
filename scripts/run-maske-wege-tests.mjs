@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const GEGEN = process.argv.includes("--gegenprobe");
-if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__zweiNamenAlt = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__maske13Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
+if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__zweiNamenAlt = true; globalThis.__rufAlt = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__maske13Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
 const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
@@ -532,6 +532,20 @@ await fall("Trennstellen prüfen", async () => {
   await fall0("Neben einem Namen bleibt lesbar, was keiner ist: Betrieb, Zweck, Ort, Wochentag", () => {
     for (const [s, wort] of [["Pflegedienst Beispielhilfe        Mara Testfeld", "Pflegedienst Beispielhilfe"], ["Unterhalt Mara        450,00", "Unterhalt"], ["Taufe Johann Karl Testfeld, 14.03.1902", "Taufe"], ["Stadtwerke Musterstadt        Mara Testfeld", "Stadtwerke Musterstadt"]]) assert.ok(zu(s).includes(wort), `${s} → ${zu(s)}`);
     for (const z of [" ".repeat(50000), "\t ".repeat(20000), "Mara Testfeld  ".repeat(3000), "Ab Cd / ".repeat(8000)]) { const t0 = Date.now(); maske.namenNebeneinander(`Bernd${z}Okka\n`.repeat(2)); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`); }
+  });
+  await fall("Rufnummern ohne Stichwort: jede Schreibweise in jeder Umgebung ganz verdeckt, auch zwei hintereinander und am Satzende (16 875 Kombinationen)", () => {
+    const VOR = ["", "Hallo ", "Anna, ", "- ", "– ", "am 03.01.2027 ", "am 03.01.2027, ", "am 3. 1. 27 ", "am 2027-01-03 ", "Kd-Nr. 4711, ", "Nr. 4711,", "Nr. 4711/", "03.01.2027,", "Anna: ", "Anna; ", "Seite 5 ", "um 14:30 ", "Handy-", "Büro/", "melden,", "(", "Haus 12 - ", "• ", "Tag\n", "Mobil privat\t", "am 03.01.2027 - ", "oder "],
+      NR = ["0171 9876543", "01719876543", "0171/9876543", "0171-9876543", "0171 987 65 43", "0171 98 76 54 3", "04321 987654", "04321987654", "04321 98 76 54", "04321 / 98 76 54", "04321/987654", "04321-987654", "(04321) 987654", "(0 43 21) 98 76 54", "+49 171 9876543", "+491719876543", "+49 (0) 171 9876543", "+49 (0)171 9876543", "0049 171 9876543", "00491719876543", "0049 (0) 171 9876543", "+49-171-9876543", "0171.9876543", "030 98765432", "+43 660 9876543"],
+      NACH = ["", " ", ".", ". Danke.", "..", ".\"", ".“", "!", "?", ".)", ")", ";", ":", ", danke", ".\nGruß", "\n", " und 0171 9876543.", " oder 04321 987654", " / 0171 9876543 ab 9 Uhr", " anrufen.", "/12", "…", " (privat)", " 12,50 EUR", " am 03.01.2027."];
+    const zahl = (t) => (t.match(/\d/g) || []).length; let offen = 0, erst = "", n = 0; const nummern = NACH.map((h) => zahl(h.replace(/0171 9876543|04321 987654/g, "")));
+    // `maskieren` je Fall mit frischer Sammlung; in der Gegenprobe genügt ein Ausschnitt
+    for (const v of GEGEN ? VOR.slice(0, 6) : VOR) for (const nr of NR) for (const [i, h] of NACH.entries()) { n++; const x = zu(v + nr + h).replace(/⟦[^⟧]*⟧/g, ""); if (zahl(x) > zahl(v) + nummern[i] || /9876|7654|98 76|65 43/.test(x)) { offen++; erst ||= JSON.stringify([v + nr + h, x]); } }
+    assert.equal(offen, 0, `${offen} von ${n} offen, z. B. ${erst}`);
+  });
+  await fall0("Keine Rufnummern: Daten, Zeiträume, Beträge, Sendungs- und Rechnungsnummern, IBAN bleiben, was sie sind", () => {
+    for (const s of ["Rechnung 2026-0045678.", "Am 01.01.2027.", "Betrag 1.234,56 EUR.", "Art. 4006381333931.", "Zeitraum 01.01.2026 - 31.12.2026", "Termin 2027/01/03", "Frist 03-01-2027 bis 07-01-2027", "Sendungsnummer 00 3404 4771 2000 0481", "Lose 01 02 03 04 05 06", "Rechnung 0312345678", "Pos 01-07 847000 €", "geöffnet 08:00 - 12:00 und 13:00 - 18:00"]) assert.equal(zu(s), s);
+    assert.match(zu("DE89 3704 0044 0532 0130 00. Danke"), /^⟦IBAN-1⟧\. Danke$/); assert.match(zu("Konto 0532013000."), /^Konto ⟦KONTO-1⟧\.$/);
+    const t0 = Date.now(); maske.rufNummern("0171 ".repeat(20000)); maske.rufNummern("0".repeat(100000)); maske.rufNummern("+4 (".repeat(20000)); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
   });
   await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {
     const N = ["Testfeld", "Klein", "Winter", "Müller", "Stein", "Weiß", "Ernst"], W = [(n) => `${n}-Auftrag`, (n) => `der ${n}-Hof`, (n) => `Scan ${n}2024.pdf`, (n) => `${n.toUpperCase()}-REIFEN`, (n) => `${n}s-Akte`, (n) => `${n}-Bau GmbH`, (n) => `Mail-${n}-Ordner`, (n) => `${n}|42`, (n) => `${n.toUpperCase()} zahlt`, (n) => `https://${n}-shop.example/x`];
