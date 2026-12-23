@@ -317,9 +317,13 @@ export function istFormwort(w: string): boolean {
   if (FORMWORT_LISTE.has(k)) return true;
   const m = k.match(FORMWORT_ENDE); return !!m && k.length >= m[0].length + 3;
 }
+/** Der Text in Kleinschreibung, gemerkt für den zuletzt gefragten Text. */
+let kleinVon = "", kleinDazu = "";
+function kleinText(text: string): string { if (text !== kleinVon) { kleinVon = text; kleinDazu = text.toLowerCase(); } return kleinDazu; }
 /** Steht das Wort im Text mit Artikel davor, ist es ein Hauptwort („Der Bauer liefert“, „Die Steuerklasse“) – kein Name. */
 export function alsHauptwort(text: string, w: string): boolean {
   if (w.length > 200) return false; // überlanges „Wort“: kein Hauptwort, und als Muster zu groß
+  if (!kleinText(text).includes(w.toLowerCase())) return false; // kommt gar nicht vor: kein Muster nötig (viele Namen in einem langen Text)
   return new RegExp(`(?<![\\p{L}])(?:der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|kein|keine|ihr|ihre|ihren|ihrem|unser|unsere|im|am|vom|zum|zur|beim|ins)\\s+${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "iu").test(text);
 }
 /** Gleich bis auf TYPISCHE Lesefehler (rn/m, 0/o, 1/l/i, vv/w, c/e, c/o, fehlender Umlaut) – kein beliebiger Buchstabe Abstand
@@ -735,7 +739,7 @@ function allerweltsName(text: string, v: string): boolean {
   // F1 (Runde 7): „steht mit Artikel im Text“ zählt nicht, wenn eine Zeile dieser Unterlage das Wort als Namen führt („Herrn Sandmoor ⏎ Der
   // Sandmoor aus dem dritten Stock“) – außer es steht auf der festen Alltagsliste
   const mitArtikel = alsHauptwort(text, v) && (H8_AUS() || alltagsFest(v) || !text.split("\n").some((z) => nameInZeile(z, v)));
-  return istFormwort(v) || HAUPTWORT_ENDE.test(v) || mitArtikel || klein.test(text)
+  return istFormwort(v) || HAUPTWORT_ENDE.test(v) || mitArtikel || (text.includes(v.toLowerCase()) && klein.test(text))
     // M6 (HS4 17.12.): vor einer Jahreszahl („Sommer 2026“) oder am Satzanfang vor einem kleinen Wort („Kurz gesagt“, „Lange dauert es“)
     || (!H5_AUS() && alltagsName(v) && new RegExp(`(?<![\\p{L}\\p{N}])${e}\\s+(?:19|20)\\d{2}(?!\\d)|(?:^|[.!?:]\\s+|\\n\\s*)${e}\\s+\\p{Ll}`, "u").test(text));
 }
@@ -1120,7 +1124,7 @@ export function mitNamensTeilen(map: Record<string, string>): Record<string, str
 
 /** Namen aus früheren Texten (Platzhalter NAME/PERSON), damit ihre Teile auch in diesem Text verdeckt werden. */
 function namenAusMap(map: Record<string, string>): string[] {
-  return Object.entries(map).filter(([tok]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(tok)).map(([, w]) => w);
+  return Object.entries(map).filter(([tok]) => /^⟦(?:NAME|PERSON)-\d+⟧$/.test(tok)).map(([, w]) => (/\p{L}[_.]+\p{L}/u.test(w) ? w.replace(/[_.()+]+/g, " ") : w)); // aus einem Dateinamen: „Mara_Testfeld“
 }
 
 /** Steht ein verdeckter Wert noch im Text? Wie `findLeak` von Modul 25, aber nur als Wort (auch gebeugt: „Testfelds“, „Testfeld's“)
@@ -1165,7 +1169,9 @@ export type MaskeErgebnis = { text: string; map: Record<string, string>; funde: 
  *  `firmen`: der Text enthält Merker aus `firmenSchuetzen` (vorher durch `fremdeEntschaerfen` gegangen). */
 export type MaskeWahl = { eigenerDurchlauf?: boolean; firmen?: boolean;
   /** 2.28.136: Firmen, die lesbar bleiben (`firmenSchuetzen`) – hier hineingereicht, damit sie den geebneten Text sehen und Mail-Adressen nicht zerreißen. */
-  firmenRegel?: { schuetzen: (t: string) => string; zurueck: (t: string) => string } };
+  firmenRegel?: { schuetzen: (t: string) => string; zurueck: (t: string) => string };
+  /** nur für den eigenen Durchgang über Dateinamen (`dateiNamenVerdecken`) */
+  ohneDateinamen?: boolean };
 
 // ── Enge Maske (Klaus 01.12.2026, Gerätetest „Direkt mit Claude“: in der Liste der Bereiche stand „⟦NAME-1⟧ / Befund“) ──
 // Verdeckt wird nur, was zu einer Person gehört. Ein Name gilt als Name, wenn die Akte oder das Profil ihn kennt, wenn eine Anrede
@@ -1494,6 +1500,46 @@ function maskierenKern(p: Pseudonymisierer, text: string, profil: MaskeProfil, m
   const wie = new Map(Object.entries(r.map).map(([k, v]) => [v, o.map[k]]));
   return { ...r, ...o, funde: r.funde.map((f) => ({ ...f, value: wie.get(f.value) ?? f.value })) };
 }
+// ── 2.28.139 (Funde Private Akte, Private Brain Pro, Workflow PDF Pro): in Dateinamen beginnt an „_“, „-“ und „.“ für die Muster kein neues Wort, und eine Endung direkt hinter der Nummer
+//    verhindert das Erkennen („Brief_Mara_Testfeld_2026.pdf“, „Tel 04321 987654.txt“, „DE02_1203_….pdf“). Gelesen wird der Name darum als Satz – ohne Endung, Trenner als Leerzeichen –,
+//    mit derselben Maske; verdeckt wird die Stelle, wie sie dasteht, damit der Rückweg genau stimmt. Schalter `__dateiNamenAlt` = alter Stand. ──
+const DATEI_ENDUNG = "pdf|docx?|odt|rtf|txt|xlsx?|ods|csv|pptx?|jpe?g|png|webp|tiff?|heic|eml|msg|html?|zip";
+const DATEI_WORT = /^(?:\p{L}*(?:vertrag|rechnung|bescheid|schreiben|antrag|auszug|zeugnis|nachweis|mahnung|kündigung|quittung|beleg|vollmacht|attest|befund|rezept|angebot|police|ausweis|urkunde|formular|abrechnung|pass|schein|karte|liste|plan|akte|unterlagen?|untersuchung|versicherung|steuer|kosten|kauf|reise|urlaub|ticket|zeit|brille|medikament|labor|röntgen|bilder?|fotos?)|brief|kopie|scan|original|entwurf|fassung|seite|anlage|foto|bild|lohn|gehalt|miete|post|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|jan|feb|mrz|apr|jun|jul|aug|sep|okt|nov|dez|neu|alt|final|fertig|unterschrieben|an|von|für|und|mit|der|die|das|vom|zum|zur|nr|tel|telefon|mobil|handy|fax)$/iu;
+const DATEI_RE = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_.@⟦-])(?:(?:[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}'’+()/-]{0,40},?[ ]){0,6}[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}_.()+'’-]{0,250}\\.(?:${DATEI_ENDUNG})(?![\\p{L}\\p{N}_@]|\\.\\p{L})|[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}.()+'’-]{0,80}_[\\p{L}\\p{N}\\p{M}_.()+'’-]{1,250}|[\\p{L}\\p{N}]{2,40}(?:-[\\p{L}\\p{N}]{1,40}){2,8}(?![\\p{L}\\p{N}_@-]))`, "giu");
+const DATEI_ARTEN = /^⟦(?:RECHNUNG|BETRAG|DATUM|ORT)-/;
+function dateiSatz(roh: string): string | null {
+  const ende = new RegExp(`\\.(?:${DATEI_ENDUNG})$`, "i"), datei = ende.test(roh), stamm = roh.replace(ende, "");
+  if (!datei && /^(?:MAX|MIN)_|_(?:MAX|MIN)$|^[A-Z]+(?:_[A-Z0-9]+)*_(?:MAX|MIN)_/.test(stamm)) return null; // „MAX_BILDER“
+  const teile = (stamm.includes("_") ? stamm.replace(/[_.()+]+/g, " ") : datei ? stamm.replace(/(?<=\d{4})-(?=\d{2}-\d{2}(?!\d))|(?<=\d{4}-\d{2})-(?=\d{2}(?!\d))/g, "\u0000").replace(/[_.()+-]+/g, " ").replace(/\u0000/g, "-") : stamm.replace(/-+/g, " ")).split(/[ ]+/).filter(Boolean);
+  if (!datei && !stamm.includes("_") && !teile.some((x) => DATEI_WORT.test(x) && x.length > 3)) return null; // „Rhein-Main-Verkehrsverbund“, „Karl-Marx-Straße“ sind keine Dateinamen
+  return teile.flatMap((w) => w.replace(/(?<=\p{Ll}{2})(?=\p{Lu}\p{Ll}{2})/gu, " ").split(" ")).map((w) => {
+    if (/^(?:fr|hr|fam)$/i.test(w)) return ({ f: "Frau", h: "Herr" } as Record<string, string>)[w.length === 2 ? w[0].toLowerCase() : ""] || "Familie";
+    if (/^(?:dr|prof)$/i.test(w)) return `${w[0].toUpperCase()}${w.slice(1).toLowerCase()}.`;
+    if (/^\p{Lu}{4,}$/u.test(w) || (/^\p{Lu}{3}$/u.test(w) && VORNAMEN.has(w.toLocaleLowerCase("de")))) return w[0] + w.slice(1).toLocaleLowerCase("de");
+    return /^\p{Ll}/u.test(w) && !/^(?:an|von|vom|für|und|mit|der|die|das|den|dem|de|van|zu|zum|zur)$/.test(w) ? w[0].toLocaleUpperCase("de") + w.slice(1) : w;
+  }).join(" ");
+}
+/** Namen und Nummern in Dateinamen, wie sie dastehen; `namen` = die Personen darin in gewöhnlicher Schreibweise (gelten auch im übrigen Text). */
+function dateiNamenVerdecken(p: Pseudonymisierer, text: string, map: Record<string, string>, profil: MaskeProfil, wahl: MaskeWahl, bleibt: (w: string) => boolean): { text: string; map: Record<string, string>; namen: string[] } {
+  if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __dateiNamenAlt?: boolean }).__dateiNamenAlt) return { text, map, namen: [] };
+  const saetze = new Map<string, string>(); for (const m of text.matchAll(DATEI_RE)) if (!saetze.has(m[0])) { const s = dateiSatz(m[0]); if (s) saetze.set(m[0], s); }
+  if (!saetze.size) return { text, map, namen: [] };
+  // Alle Dateinamen in einem Durchgang; die Zwischenzeile hält sie auseinander
+  const funde = new Map<string, string>(), r = geebnetMaskieren(p, [...saetze.values()].join("\n\n-----\n\n"), { personen: [], stellen: profil.stellen, nieVerdecken: profil.nieVerdecken }, {}, { ...wahl, firmenRegel: undefined, ohneDateinamen: true });
+  for (const [k, v] of Object.entries(r.map)) if (!DATEI_ARTEN.test(k) && !(k.startsWith("⟦NUMMER-") && /\p{L}{4}/u.test(v))) funde.set(k.startsWith("⟦ADRESSE-") ? v.replace(/^\p{L}+(?=[ ])/u, (x) => (DATEI_WORT.test(x) ? "" : x)).trim() : v, k.slice(1, k.lastIndexOf("-")).replace(/^PERSON$/, "NAME"));
+  const stark = new Set(funde.keys()); // nur diese gelten auch im übrigen Text; das bloße Wortpaar mit Vorname („Impfpass Ella“) nur im Dateinamen
+  const kein = (x: string) => x.length < 3 || !/^\p{Lu}\p{Ll}/u.test(x) || DATEI_WORT.test(x) || sachwort(x) || istFormwort(x) || istFeldwort(x) || HAUPTWORT_ENDE.test(x) || GEBIET_WORT.test(x);
+  for (const s of saetze.values()) { const w = s.replace(/,/g, "").split(" "); for (let i = 0; i + 1 < w.length; i++) if (!kein(w[i]) && !kein(w[i + 1]) && [w[i], w[i + 1]].some((x) => x.split("-").some((y) => VORNAMEN.has(y.toLocaleLowerCase("de"))))) funde.set(`${w[i]} ${w[i + 1]}`, "NAME"); } // auch Nachname zuerst
+  const liste = [...funde].filter(([v]) => v.length >= 3 && !bleibt(v)).sort((a, b) => b[0].length - a[0].length); if (!liste.length) return { text, map, namen: [] };
+  const namen = new Set<string>();
+  text = text.replace(DATEI_RE, (roh) => {
+    const satz = saetze.get(roh); if (!satz) return roh; let aus = roh;
+    for (const [v, art] of liste) { if (!satz.includes(v) && !satz.replace(/,/g, "").includes(v)) continue;
+      aus = aus.replace(new RegExp(`(?<![\\p{L}\\p{N}⟦])(?<!⟦[A-Z]{1,14}-)${v.split(/[\s,]+/).map(esc).join("[\\s_.,()+-]*")}(?![\\p{L}\\p{N}⟧])`, "iu"), (x) => { if (art === "NAME" && x.includes("-") && !/\p{Ll}/u.test(x) && !v.split(/[\s,-]+/).some((y) => VORNAMEN.has(y.toLocaleLowerCase("de")))) return x; // „BRIEF_PRIVATE-KRANKENKASSE“ ist kein Doppelname
+        if (art === "NAME" && stark.has(v)) namen.add(v); const da = Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === x); if (da) return da; const tok = naechsterToken(map, art); map = { ...map, [tok]: x }; return tok; }); }
+    return aus; });
+  return { text, map, namen: [...namen] };
+}
 function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string>, wahl: MaskeWahl): MaskeErgebnis {
   if ((wahl.eigenerDurchlauf || FREMD_AUS()) && istPseudonymisiert(text)) return { text, map, funde: [], leck: null, unsicher: [], moeglich: [], schonPseudonymisiert: true, eigene: 0, fremd: 0 };
   const rein = fremdeEntschaerfen(text, map, wahl.firmen); text = wahl.firmenRegel ? ohneMail(wahl.firmenRegel.schuetzen)(rein.text) : rein.text;
@@ -1520,6 +1566,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   const ganzes = ganzesZuerst(text, map, ohneAnrede, profil.personen.filter((x) => !/[@\d]/.test(x)).flatMap((x) => [...x.split(/[\s,-]+/), x.trim().split(/\s+/).pop()!]).filter((x) => x.length >= 3 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !nie.has(x.toLowerCase())),
     new Set((profil.feste || []).flatMap((f) => f.werte).map((w) => w.trim().toLowerCase())), bleibtLesbar);
   text = ganzes.text; map = ganzes.map;
+  const dateien = wahl.ohneDateinamen ? null : dateiNamenVerdecken(p, text, map, profil, wahl, bleibtLesbar); if (dateien) { text = dateien.text; map = dateien.map; }
   const fest = festeEinsetzen(text, profil.feste || [], map);
   text = fest.text; map = fest.map;
   const muster = namenImText(text);
@@ -1564,6 +1611,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   if (!H2_AUS()) for (const w of namenNachAnrede(text)) if (!bleibtLesbar(w)) { sicher.push(w); namen.push({ value: w, type: "NAME" }); for (const t of w.split(/[\s,-]+/)) if (t.length >= 3 && !KEIN_NAMENSTEIL.has(t.toLowerCase())) namen.push({ value: t, type: "NAME" }); }
   // Teil 3: Name in einem Dateinamen („Brief_Frau_Jana_Distelkamp.pdf“) gilt auch für den übrigen Text.
   if (!M13_AUS()) for (const m of text.matchAll(DATEINAME_RE)) { const teile = m[0].split(/[_-]/).filter((t) => t.length >= 3); const w = teile.join(" "); if (!w || bleibtLesbar(w) || teile.some((t) => istStopp(t) || istFormwort(t) || stelleWort(t))) continue; sicher.push(w); namen.push({ value: m[0], type: "NAME" }, { value: w, type: "NAME" }); for (const t of teile) namen.push({ value: t, type: "NAME" }); }
+  for (const w of dateien?.namen || []) { sicher.push(w); namen.push({ value: w, type: "NAME" }); }
   for (const n of [...profil.personen, ...(profil.zusatz || [])]) {
     const w = n.trim();
     if (w.length >= 3 && !nie.has(w.toLowerCase())) { namen.push({ value: w, type: "PERSON" }); sicher.push(w); }
@@ -1614,14 +1662,15 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   }
   // Teil 3: bekannte Namen auch zusammengeschrieben oder an Ziffern („BriefMaraTestfeld2026“, „TestfeldMara“, „MTestfeld.pdf“); „Testfelder“ bleibt.
   if (!M13_AUS()) {
-    const ersetzen = (re: RegExp) => { text = text.replace(re, (m) => { const da = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k] === m), tok = da || `⟦NAME-${Math.max(0, ...Object.keys(map).map((k) => Number(k.match(/^⟦NAME-(\d+)⟧$/)?.[1] || 0))) + 1}⟧`; if (!da) map = { ...map, [tok]: m }; return tok; }); };
+    const ersetzen = (wort: string, re: RegExp) => { if (kleinText(text).includes(wort.toLowerCase())) text = text.replace(re, (m) => { const da = Object.keys(map).find((k) => /^⟦NAME-\d+⟧$/.test(k) && map[k] === m), tok = da || `⟦NAME-${Math.max(0, ...Object.keys(map).map((k) => Number(k.match(/^⟦NAME-(\d+)⟧$/)?.[1] || 0))) + 1}⟧`; if (!da) map = { ...map, [tok]: m }; return tok; }); };
     const FREI = "(?![^⟦⟧\\n]*⟧)";
     for (const n of [...new Set([...profil.personen, ...(profil.zusatz || []), ...sicher, ...ausMap])].filter((x) => !/[@\d]/.test(x) && !bleibtLesbar(x)).sort((a, b) => b.length - a.length)) {
       const w = n.split(/[\s,-]+/).filter((x) => x.length >= 2 && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !AMT_TITEL.test(x)); if (w.length < 2) continue;
-      if (w.join("").length >= 7) for (const f of [w, [...w].reverse()]) ersetzen(new RegExp(`${f.map(esc).join("[._-]?")}(?![\\p{L}\\p{N}._-]*@)(?!(?:-\\p{L}{1,40}){0,3}-(?:stra(?:ß|ss)e|str|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?!\\p{L})\\.?[ \\t]?\\d)${FREI}`, "giu")); // „Mara-Testfeld-Weg 7“ verdeckt die Anschrift als Ganzes
+      const nachName = w[w.length - 1];
+      if (w.join("").length >= 7) for (const f of [w, [...w].reverse()]) ersetzen(nachName, new RegExp(`${f.map(esc).join("[._-]?")}(?![\\p{L}\\p{N}._-]*@)(?!(?:-\\p{L}{1,40}){0,3}-(?:stra(?:ß|ss)e|str|weg|allee|platz|gasse|ring|damm|ufer|chaussee)(?!\\p{L})\\.?[ \\t]?\\d)${FREI}`, "giu")); // „Mara-Testfeld-Weg 7“ verdeckt die Anschrift als Ganzes
       const nach = w[w.length - 1]; if (nach.length < 4 || istStopp(nach) || nie.has(nach.toLowerCase())) continue;
       const N = esc(nach[0].toLocaleUpperCase("de") + nach.slice(1));
-      ersetzen(new RegExp(`(?:(?<=\\p{Ll}|\\d|(?<!\\p{L})\\p{Lu})${N}(?!\\p{Ll})|(?<!\\p{L})${N}(?=\\d))${FREI}`, "gu"));
+      ersetzen(nach, new RegExp(`(?:(?<=\\p{Ll}|\\d|(?<!\\p{L})\\p{Lu})${N}(?!\\p{Ll})|(?<!\\p{L})${N}(?=\\d))${FREI}`, "gu"));
     }
   }
   // 2.28.137: jeder Namensteil direkt vor einer Zahl, auch in GROSS („Mara2024“, „TESTFELD2024“)
