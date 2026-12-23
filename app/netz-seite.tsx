@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { InfoPopover } from "./ui-controls";
 import { listLocalDocuments } from "./local-vault";
 import { demoActive } from "../lib/demo-workspace";
-import { antwortenAn, antwortenAus, antwortStand, einstellungLesen, einstellungMerken, imEigenenNetz } from "./netz-antwort";
+import { AKTE_GESPERRT, akteOffen, antwortenAn, antwortenAus, antwortStand, einstellungLesen, einstellungMerken, imEigenenNetz } from "./netz-antwort";
 
 const ANTWORT_HILFE = "Andere Geräte in deinem eigenen Netz (z. B. BookLedgerPro mit „Überall suchen“) erfahren, dass die Familienakte etwas Passendes hat. Hinaus geht nur eine Zeile: Titel · Bereich · Datum. Im öffentlichen Netz antwortet die Akte nie. Mit Ausschnitt: dazu ein kurzer Ausschnitt aus dem gelesenen Text. Gesundheit & Pflege und Vorsorge bleiben ohne den dritten Schalter draußen. Nach dem Neuladen ist das Antworten wieder aus.";
 
@@ -59,7 +59,13 @@ export function NetzSeite({ kopf, vaultHandle }: { kopf: React.ReactNode; vaultH
     window.addEventListener("pb:network", neu);
     const uhr = window.setInterval(neu, 2000);
     klebstoffLaden().then((a) => { setName(a.geraetename()); return a.starten(); }).then(neu).catch((e: Error) => { if (!aus) setFehler(e.message); });
-    return () => { aus = true; antwortenAus(); window.removeEventListener("familienakte:mycel", neu); window.removeEventListener("pb:network", neu); window.clearInterval(uhr); api()?.schliessen(); };
+    // Gesperrt oder abgemeldet: Antworten sofort aus, der vorbereitete Text ist aus dem Speicher (die Prüfung je Frage bleibt zusätzlich)
+    const alt = () => !!(globalThis as { __netzSperreAlt?: boolean }).__netzSperreAlt;
+    const zu = () => { if (alt() || !antwortStand().an) return; antwortenAus(); if (!aus) { setAntwortAn(false); setAntwortText(AKTE_GESPERRT); } };
+    const tresor = () => { if (antwortStand().an) void akteOffen().then((offen) => { if (!offen) zu(); }); };
+    window.addEventListener("familienakte:pro-tresor", tresor); window.addEventListener("familienakte:abgemeldet", zu);
+    const sperrUhr = window.setInterval(tresor, 5000); // der Tresor kann auch ohne Tipp in der Akte zugehen
+    return () => { aus = true; window.clearInterval(sperrUhr); window.removeEventListener("familienakte:pro-tresor", tresor); window.removeEventListener("familienakte:abgemeldet", zu); antwortenAus(); window.removeEventListener("familienakte:mycel", neu); window.removeEventListener("pb:network", neu); window.clearInterval(uhr); api()?.schliessen(); };
   }, []);
   const zeile = (label: string, wert: string, gut: boolean | null) => <div className="fa-netz-zeile"><span>{label}</span><strong className={gut === null ? "" : gut ? "gut" : "aus"}>{wert}</strong></div>;
   return <>

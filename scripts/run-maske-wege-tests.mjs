@@ -447,6 +447,25 @@ await fall("Trennstellen prüfen", async () => {
     for (const t of ["Teilnehmer 04321.987654", "Modellbau 04321.987654"]) assert.ok(!/987654/.test(zu(t)), zu(t)); // nur das Sachwort selbst nimmt die Zahl aus
     for (const t of ["PLZ 10115,01587", "Az. 0123/2026", "Zählerstand 012345.678 kWh", "Zeitraum 01-02-2026/03-04-2026", "Rechnung 2026.04.00123", "2027-01-03/04:05:06"]) assert.deepEqual(maske.rufNummern(t), [], t);
   });
+  await fall("Adressliste („Vorname Nachname, Straße 4, 25813 Husum“, mindestens drei): jede Person ganz verdeckt, auch mit seltenem Vornamen; Stellen und Firmen bleiben, eine einzelne Kopfzeile auch", () => {
+    if (GEGEN) globalThis.__nameVorAnschriftAlt = true; try { for (const tr of [", ", "; ", " | ", "\t"]) { const l = ["Jorin Mooskamp", "Zora Wendhaus", "Mitglied Keno van der Heyde", "Insa-Lena Brookmoor"].map((n, i) => [n, `Birkenstieg ${i + 4}`, "25813 Husum"].join(tr)).join("\n"), v = zu(l);
+      assert.ok(!/Jorin|Mooskamp|Zora|Wendhaus|Keno|Heyde|Insa|Brookmoor|Husum/.test(v), v); } } finally { delete globalThis.__nameVorAnschriftAlt; }
+    const f = ["Stadtwerke Husum", "Muster Bau GmbH", "Amtsgericht Wolkenfeld", "Gasthof Krone"]; const v = zu(f.map((n, i) => `${n}, Am Markt ${i + 3}, 25813 Husum`).join("\n")); for (const n of f) assert.ok(v.includes(n), v);
+    assert.ok(zu("Discount Probe, Am Markt 3, 25813 Husum").includes("Discount Probe"));
+  });
+  await fall0("72 000 Zeichen mit immer denselben Namen, Nummern oder Tabellenköpfen: je unter 5 s (vorher bis 48 s), jeder Wert wird nur einmal gesucht", () => {
+    const profil = { personen: ["Berit Moosgrund", "Oke Moosgrund", "Mara Testfeld"], stellen: [], zusatz: ["Birkenstieg 4"] }; let werte = 0;
+    const gezaehlt = { ...p, pseudonymize: (t, o) => { werte = Math.max(werte, o.values.length); return p.pseudonymize(t, o); } };
+    for (const s of ["Liebe Berit, liebe Oke, ", "Mara Testfeld ", "Mara Testfeld\n", "Name: Mara Testfeld; ", "Herrn Oke Moosgrund, ", "Name\tOrt\nMara Testfeld\tHusum\n", "DE89 3704 0044 0532 0130 00 ", "Frau Mara Testfeld, Birkenstieg 4, 25813 Husum, Tel. 04321 987654.\n"]) {
+      const t = s.repeat(Math.ceil(72000 / s.length)), t0 = Date.now(), v = maske.maskieren(gezaehlt, t, profil, { "⟦NAME-1⟧": "Berit", "⟦NAME-2⟧": "Oke" }).text, ms = Date.now() - t0;
+      assert.ok(ms < 5000, `${JSON.stringify(s)}: ${ms} ms`); assert.ok(!/Berit|Oke|Mara|Testfeld|987654|3704/.test(v), v.slice(0, 200));
+    }
+    assert.ok(werte < 60, `${werte} Werte`);
+    // Gegenprobe: ohne Grenze läuft die Vorausschau „steht nicht in einem Platzhalter“ ohne Platzhalter jedes Mal bis zum Textende; gefunden wird dasselbe
+    const quelle = readFileSync(new URL("../lib/maske.ts", import.meta.url), "utf8") + readFileSync(new URL("../lib/ki-auftrag.ts", import.meta.url), "utf8"); assert.ok(!/\(\?!\[\^⟦⟧(?:\\\\n)?\]\*⟧\)/.test(quelle), "Vorausschau ohne Grenze");
+    const alt = /(?<!\p{L})Berit(?!\p{L})(?![^⟦⟧]*⟧)/gu, neu = /(?<!\p{L})Berit(?!\p{L})(?![^⟦⟧]{0,40}⟧)/gu, dauer = (re) => { const x = "⟦NAME-9⟧ " + "Liebe Berit, ".repeat(3000), t0 = performance.now(); x.match(re); return performance.now() - t0; }, a = dauer(alt), n = dauer(neu); assert.ok(a > 10 * n, `Gegenprobe: ${a.toFixed(1)} ms gegen ${n.toFixed(1)} ms`);
+    for (const x of ["Berit ⟦NAME-1⟧ Berit", "⟦Berit⟧ Berit", "⟦VOR Berit⟧"]) assert.deepEqual(x.match(neu), x.match(alt), x);
+  });
   await fall0("50 000 Buchstaben am Stück halten die Suche nach Anschriften nicht auf (vorher 5 s); Straße und Ort dahinter sind verdeckt", () => {
     for (const b of ["a", "A", "Aa"]) { const t0 = Date.now(); maske.maskeFunde(b.repeat(50000 / b.length)); assert.ok(Date.now() - t0 < 600, `${b}: ${Date.now() - t0} ms`); }
     assert.ok(!/Husum|25813/.test(zu("Jorin Mooskamp, Birkenstieg 4, 25813 Husum")));
@@ -580,6 +599,25 @@ await fall("Trennstellen prüfen", async () => {
   await fall0("Neben einem Namen bleibt lesbar, was keiner ist: Betrieb, Zweck, Ort, Wochentag", () => {
     for (const [s, wort] of [["Pflegedienst Beispielhilfe        Mara Testfeld", "Pflegedienst Beispielhilfe"], ["Unterhalt Mara        450,00", "Unterhalt"], ["Taufe Johann Karl Testfeld, 14.03.1902", "Taufe"], ["Stadtwerke Musterstadt        Mara Testfeld", "Stadtwerke Musterstadt"]]) assert.ok(zu(s).includes(wort), `${s} → ${zu(s)}`);
     for (const z of [" ".repeat(50000), "\t ".repeat(20000), "Mara Testfeld  ".repeat(3000), "Ab Cd / ".repeat(8000)]) { const t0 = Date.now(); maske.namenNebeneinander(`Bernd${z}Okka\n`.repeat(2)); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`); }
+  });
+  await fall("Tabelle mit „ · “, „ – “, „ / “ oder „ | “ zwischen den Spalten: Name, Vorname und Geburtstag verdeckt; eine Warenliste bleibt", () => {
+    if (GEGEN) globalThis.__tabPunktAlt = true; try {
+      for (const tr of [" · ", " • ", " – ", " — ", " - ", " / ", " | "]) { const t = [["Name", "Vorname", "Geburtsdatum", "Telefon"], ["Winterscheid", "Ute", "19.01.1977", "04321 987654"], ["Kiefer", "Halina", "01.02.1980", "0171 9876543"]].map((z) => z.join(tr)).join("\n"), v = zu(t); assert.ok(!/Winterscheid|Ute|Kiefer|Halina|1977|1980|987/.test(v.replace(/⟦[^⟧]*⟧/g, "")), v); }
+      if (!GEGEN) for (const t of ["Teil · Preis · Ort\nSchraube · 2,00 · Kiel", "Name · Preis\nHammer · 12,00", "Preisliste / Menge / Ort\nBlech / 4 / Kiel"]) assert.equal(zu(t), t);
+    } finally { delete globalThis.__tabPunktAlt; }
+  });
+  await fall("Nachname hinter einem verdeckten Vornamen: mit „von der …“ und in anderer Schreibweise verdeckt; Schule und Telekom bleiben", () => {
+    if (GEGEN) globalThis.__nachnameAlt = true; try {
+      for (const [t, re] of [["Schreiben Jean-Luc von der Heide", /Heide/], ["Frau Olha YILDIZ kam. Schreiben Olha Yıldız", /Y[ıi]ld[ıi]z/i]]) { const r = tor5.verdecken(t, {}); assert.equal(r.leck, null); assert.ok(!re.test(r.text), r.text); assert.equal(tor5.zurueck(r.text, r.map).text, t, "Rückweg"); }
+      if (!GEGEN) for (const t of ["Anna von der Schule abholen", "Anna Rechnung bezahlen", "Peter Kasse 3 Euro", "Anna Montag abholen"]) assert.equal(zu(t), t);
+    } finally { delete globalThis.__nachnameAlt; }
+  });
+  await fall("Ort schon verdeckt (aus einer anderen Unterlage in der gemeinsamen Zuordnung): die Straße darüber und davor bleibt verdeckt", () => {
+    // Der Fehler entstand aus Teil 3 der Maske: für die Gegenprobe bleibt Teil 3 an
+    const teil3 = globalThis.__maske13Aus; if (GEGEN) { globalThis.__ortVerdecktAlt = true; delete globalThis.__maske13Aus; } try {
+      for (const t of ["Herrn Jorin Mooskamp\nHafenkante 3a\n00102 Beispielstadt-Nord", "An\nHafenkante 3a\n00102 Beispielstadt-Nord\n\nRechnung 12", ...(GEGEN ? [] : ["Lieferung: Hafenkante 3a, 00102 Beispielstadt-Nord"])]) {
+        const r = tor5.verdecken(t, { "⟦NAME-1⟧": "Beispielstadt-Nord" }); assert.ok(!/Hafenkante|Beispielstadt/.test(r.text), r.text); assert.equal(tor5.zurueck(r.text, r.map).text, t, "Rückweg"); }
+    } finally { delete globalThis.__ortVerdecktAlt; if (teil3) globalThis.__maske13Aus = teil3; }
   });
   await fall("Rufnummern ohne Stichwort: jede Schreibweise in jeder Umgebung ganz verdeckt, auch zwei hintereinander und am Satzende (16 875 Kombinationen)", () => {
     const VOR = ["", "Hallo ", "Anna, ", "- ", "– ", "am 03.01.2027 ", "am 03.01.2027, ", "am 3. 1. 27 ", "am 2027-01-03 ", "Kd-Nr. 4711, ", "Nr. 4711,", "Nr. 4711/", "03.01.2027,", "Anna: ", "Anna; ", "Seite 5 ", "um 14:30 ", "Handy-", "Büro/", "melden,", "(", "Haus 12 - ", "• ", "Tag\n", "Mobil privat\t", "am 03.01.2027 - ", "oder "],

@@ -5499,7 +5499,10 @@ function Einstellungen({ aktenHandle, onMeaningOpen, onEingang, maskeProfileKart
           <p><strong>FAMILIENAKTE {APP_VARIANTE}</strong> · Fassung <b data-ueber-fassung>{APP_FASSUNG}</b></p>
           <div className="button-row">
             <button type="button" className="button secondary" onClick={() => onGo("help", undefined, { ziel: () => zurStelle(NEU_IN_DER_APP_ZIEL, { sofort: true }) })} data-ueber-neu>Neu in der App</button>
-            <a className="button secondary" href="./datenschutz.html" data-ueber-datenschutz>Impressum &amp; Datenschutz</a>
+            {/* Klaus 23.12.2026: kein Fuß wie auf einer Internetseite – die drei Rechtstexte stehen hier, je ein Tipp; auch bei gesperrtem Pro-Tresor */}
+            <a className="button secondary" href="./datenschutz.html#impressum" data-ueber-recht="impressum">Impressum</a>
+            <a className="button secondary" href="./datenschutz.html#datenschutz" data-ueber-recht="datenschutz" data-ueber-datenschutz>Datenschutz</a>
+            <a className="button secondary" href="./datenschutz.html#haftung" data-ueber-recht="haftung">Haftungsausschluss</a>
             <button type="button" className="button secondary" onClick={() => onGo("netz")} data-einstellungen-netz>Netz (Mycel)</button>
             {/* Stapel-Labor (Bausitzung N, 09.12.2026): Prüfwerkzeug, löschbar – docs/STAPEL-LABOR-ENTFERNEN.md */}
             <a className="button secondary" href="./apps/stapel-labor/index.html" data-stapel-labor-link>Stapel-Labor (Test)</a>

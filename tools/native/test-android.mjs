@@ -95,6 +95,28 @@ check("Hochladen nur mit „ja“, nur dauerhaft signiert, Server-Kennung fest",
 check("keine Schlüsseldateien im Repo", keyfiles.length === 0, keyfiles.join(", "));
 check("Release-Workflow legt keinen Schlüssel ab und verlangt main", read(".github/workflows/android-release.yml").includes("refs/heads/main") && !read(".github/workflows/android-release.yml").includes("storepass \"familienakte"));
 if (existsSync(path.join(root, "dist/index.html"))) check("dist: Klebstoff im Paket", existsSync(path.join(root, "dist/native/familienakte-android.js")));
+// 2.28.139 Zwischenkopien (HS5, Fund Workflow PDF Pro): beim Start geht, was an lesbaren Kopien älter als ein Tag ist; die Druckkopie gleich nach dem Druckfenster
+{
+  const druck = read(`${javaOrdner}/FamilienakteDruckPlugin.java`);
+  const raeumt = (m) => /onCreate\(Bundle state\) \{[\s\S]{0,200}?zwischenkopienRaeumen\(\)/.test(m) && m.includes("Zwischenkopien.zwischenspeicher(cache, jetzt)") && m.includes("getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES)");
+  check("Zwischenkopien: jeder Start räumt Teilen, Drucken, Mail-Anlagen und Kamerabilder auf", raeumt(main));
+  check("Zwischenkopien: Gegenprobe – Stand 2.28.138 (nur beim nächsten Teilen oder Drucken) erkannt", !raeumt(main.replace("        zwischenkopienRaeumen();\n", "")));
+  check("Drucken: die lesbare Kopie geht, sobald das Druckfenster zu ist", /onFinish\(\) \{ quelle\.delete\(\); \}/.test(druck));
+  // jeder Ordner, in den ein in der Akte zugelassenes Plugin lesbare Kopien legt, steht in der Liste
+  const liste = read(`${javaOrdner}/Zwischenkopien.java`), genutzt = [`${javaOrdner}/FamilienakteSharePlugin.java`, `${javaOrdner}/FamilienakteDruckPlugin.java`, "android/app/src/main/java/de/familyprojekt/privatebrain/pro/ProMailPlugin.java", "android/app/src/main/java/de/familyprojekt/workflowpdf/pro/ProFilesPlugin.java"]
+    .flatMap((f) => [...read(f).matchAll(/getCacheDir\(\), "([^"]+)"/g)].map((m) => m[1].split("/")[0]));
+  check("Zwischenkopien: alle benutzten Ordner stehen in der Liste", genutzt.length >= 4 && genutzt.every((o) => liste.includes(`"${o}"`)), genutzt.join(", "));
+  check("Windows: der Kern räumt beim Start seine Ausgabe-Kopien im Temp-Ordner auf", read("windows/java/de/familyprojekt/familienakte/ProTresorEngine.java").includes("Zwischenkopien.WINDOWS_AUSGABE") && read("windows/tools/build-pro-tresor.mjs").includes("familienakte/Zwischenkopien.java"));
+  const { spawnSync } = await import("node:child_process"), { mkdtempSync, rmSync } = await import("node:fs"), { tmpdir } = await import("node:os");
+  if (spawnSync("javac", ["-version"]).status === 0) {
+    const ort = mkdtempSync(path.join(tmpdir(), "fa-kopien-"));
+    try {
+      const b = spawnSync("javac", ["-encoding", "UTF-8", "-d", path.join(ort, "k"), path.join(root, javaOrdner, "Zwischenkopien.java"), path.join(root, "tools/native/java-probe/de/familyprojekt/familienakte/ZwischenkopienProbe.java")], { encoding: "utf8" });
+      const r = spawnSync("java", ["-cp", path.join(ort, "k"), "de.familyprojekt.familienakte.ZwischenkopienProbe", ort], { encoding: "utf8" });
+      check("Zwischenkopien (echte Dateien): Altes weg, Junges, Fremdes und das Ziel eines Verweises bleiben", r.status === 0 && r.stdout.startsWith("GRUEN"), `${b.stderr}${r.stdout}${r.stderr}`.slice(0, 600));
+    } finally { rmSync(ort, { recursive: true, force: true }); }
+  } else console.log("• javac nicht installiert: Zwischenkopien nur am Text geprüft");
+}
 // 16.12.2026 (Maven Central drosselte die CI mit 429): Googles Spiegel vor Maven Central in BEIDEN Blöcken; jeder Lauf mit gradlew speichert Gradle zwischen
 {
   const spiegelZuerst = (t) => { const bloecke = [...t.matchAll(/repositories \{([\s\S]*?)\n\s*\}/g)].map((m) => m[1]);

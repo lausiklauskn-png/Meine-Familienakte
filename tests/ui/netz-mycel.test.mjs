@@ -2,7 +2,9 @@
 // Geprüft: beim Start wird kein SBKIM-Baustein geladen und keine Verbindung geöffnet · Seite „Netz (Mycel)“ lädt die
 // byte-gleichen Kanon-Module, öffnet aber nichts ins Netz · kein schwebender Kanon-Knopf · Gerätename wird gemerkt und
 // steht im Kanon-Fenster · „Verbinden …“ öffnet nur das Fenster · Seite verlassen schließt es · Handy ohne Querrollen.
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, internetAn, footer } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, internetAn, footer, soll } from "./_harness.mjs";
+import { capacitorStub } from "./_capacitor-stub.mjs";
+import { vaultFixture } from "./_vault-fixture.mjs";
 
 const ZAEHLER = `(() => { const W = window.WebSocket; window.__ws = [];
   window.WebSocket = function (url, p) { window.__ws.push(String(url)); return new W(url, p); };
@@ -92,6 +94,32 @@ try {
     await page.waitForTimeout(500);
     return !(await page.locator("#sbkim-rdv-panel").isVisible());
   });
+  // 2.28.139 (HS5, Fund Workflow PDF Pro): geht der Tresor zu, während die Akte im eigenen Netz antwortet, antwortet nichts mehr. Netz und Sprachmodell sind gestellt.
+  const sperren = async (alt) => {
+    const c = await browser.newContext(DESKTOP);
+    await c.addInitScript(`${capacitorStub}
+;(() => { window.__tresor = "offen"; ${alt ? "window.__netzSperreAlt = true;" : ""} window.Capacitor.Plugins.FamilienakteTresor = { zustand: async () => ({ status: window.__tresor, id: "erfundener-tresor-1", ort: "Tablet/Family-Projekt" }), sperren: async () => { window.__tresor = "gesperrt"; } }; })();`);
+    const s = await c.newPage(); await s.goto(app.base, { waitUntil: "networkidle" }); await ready(s); await vaultFixture(s);
+    await s.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); }); await s.reload({ waitUntil: "networkidle" }); await ready(s); await zurNetzSeite(s);
+    await s.locator("[data-netz-zustand]", { hasText: "bereit" }).waitFor();
+    await s.evaluate(async () => {
+      const cfg = window.__cfg = {}, vek = (t) => { const v = new Float32Array(384); v[0] = 3; for (const w of t.toLowerCase().split(/[^a-zäöüß0-9]+/)) if (w.length > 2) { let h = 7; for (const z of w) h = Math.imul(h ^ z.codePointAt(0), 16777619); v[1 + Math.abs(h) % 383] += 1; } const n = Math.hypot(...v); return v.map((x) => x / n); };
+      window.SbkimEmbedding = { init: async () => {}, embedPassage: async (t) => vek(t), embedQuery: async (t) => vek(t) };
+      window.SbkimMatch = { setLocalCorpus() {}, queryLocal: async () => (cfg.korpus || []).slice(0, 3).map((e) => ({ label: e.label, anchorId: e.anchorId })) };
+      const m = { network: "eigen", answering: false };
+      window.SbkimRendezvous = { _meta: m, configure: (o) => { Object.assign(cfg, o); if (o.prepareCorpus) void o.prepareCorpus().then((k) => { cfg.korpus = k; }); }, connectAndAnnounce: async () => ({ ok: true }), enableAnswering: async () => { m.answering = true; return { ok: true }; }, disableAnswering: () => { m.answering = false; } };
+    });
+    const schalter = s.locator("[data-netz-antworten]"); await schalter.click();
+    await s.locator("[data-netz-antwort-text]", { hasText: "Antwortet im eigenen Netz" }).waitFor({ timeout: 15000 });
+    const fragen = () => s.evaluate(async () => (window.__cfg.match ? (await window.__cfg.match.queryLocal("Rechnung", 3)).length : 0));
+    const vorher = await fragen(); await s.evaluate(() => { window.__match = window.__cfg.match; window.__tresor = "gesperrt"; });
+    const gleich = await s.evaluate(async () => (await window.__match.queryLocal("Rechnung", 3)).length); // die Prüfung je Frage, noch bevor die Seite es merkt
+    await s.evaluate(() => window.dispatchEvent(new Event("familienakte:pro-tresor"))); await s.waitForTimeout(400);
+    const r = { vorher, gleich, an: await schalter.isChecked(), antwortet: await s.evaluate(() => window.SbkimRendezvous._meta.answering), text: await s.locator("[data-netz-antwort-text]").innerText() };
+    await c.close(); return r;
+  };
+  await step("Tresor gesperrt: keine Antwort mehr, Schalter aus, Grund steht da", async () => { const r = await sperren(false); return soll(r.vorher > 0 && r.gleich === 0 && !r.an && !r.antwortet && /Akte ist gesperrt/.test(r.text), JSON.stringify(r)) && JSON.stringify(r); });
+  await step("Gegenprobe alter Stand: bei gesperrtem Tresor geht die Antwort hinaus", async () => { const r = await sperren(true); return soll(r.gleich > 0 && r.antwortet, JSON.stringify(r)) && JSON.stringify(r); });
   const handy = await (await browser.newContext(HANDY)).newPage();
   await handy.goto(app.base, { waitUntil: "networkidle" }); await ready(handy);
   await step("Handy 390 px: Netz-Seite ohne Querrollen", async () => {

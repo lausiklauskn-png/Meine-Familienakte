@@ -66,9 +66,11 @@ function ausschnitt(text: string, woerter: string[], breite = 220): string {
   if (!ganz) return "";
   // Der gespeicherte Auszug endet bei 20.000 Zeichen hart – dort kann eine halbe Nummer stehen.
   const flach = text.length >= 20000 ? endeSichern(ganz) : ganz;
-  const klein = flach.toLocaleLowerCase("de");
+  // Die Suchwörter kommen gefaltet („zahlerstand“), der Text trägt Umlaute – ohne Falten zeigte der Treffer nur den Anfang der Unterlage (2.28.139). `ort`: Stelle im echten Text.
+  let klein = ""; const ort: number[] = [];
+  for (let i = 0; i < flach.length; i++) for (const c of flach[i].toLocaleLowerCase("de").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss")) { klein += c; ort.push(i); }
   let ab = -1;
-  for (const w of woerter) { const i = klein.indexOf(w); if (i >= 0 && (ab < 0 || i < ab)) ab = i; }
+  for (const w of woerter) { const i = klein.indexOf(w); if (i >= 0 && (ab < 0 || ort[i] < ab)) ab = ort[i]; }
   if (ab < 0) return kurz(flach, breite);
   const start = Math.max(0, ab - 60);
   // Vorn nie mitten in einer Nummer oder einem Namen beginnen (höchstens 55 Zeichen fallen weg, das Suchwort bleibt).
@@ -104,7 +106,7 @@ export function akteSuchen(frage: string, dokumente: AkteDokument[], records: Fa
     if (istGesundheit(d)) { gesperrt.push({ kennung, titel: dokumentTitel(d), grund: GESUNDHEIT_GRUND }); continue; }
     const zeile = [d.category ? `Bereich: ${d.category}` : "", datum(d.documentDate) ? `Datum: ${datum(d.documentDate)}` : "", d.notes ? `Notiz: ${kurz(d.notes, 160)}` : ""].filter(Boolean).join(" · ");
     const aus = ausschnitt(d.textAuszug || "", woerter);
-    stuecke.push({ kennung, art: "treffer", titel: dokumentTitel(d), text: [zeile, aus ? `Ausschnitt: ${aus}` : ""].filter(Boolean).join("\n") });
+    stuecke.push({ kennung, art: "treffer", titel: dokumentTitel(d), text: [zeile, aus ? `Ausschnitt: ${aus}` : ""].filter(Boolean).join("\n"), ...(d.textAuszug || d.notes ? { kontext: [d.notes, d.textAuszug].filter(Boolean).join("\n") } : {}) });
   }
   let nr = 0, verborgen = 0;
   for (const { r } of eintraege.slice(0, TREFFER_EINTRAEGE)) {
@@ -237,7 +239,7 @@ export function postNachsehen(eingang: PostEingang[], kennungen: Kennungen, bere
       a.possibleDeadline ? `frist (vermutet): ${fristTag || kurz(a.possibleDeadline, 120)}` : "",
       a.contentReadable && a.contentHint.trim() ? `auszug: ${kurzZeilen(a.contentHint, POST_AUSZUG)}` : "text nicht gelesen (Scan, Foto oder unbekannte Datei)",
     ];
-    stuecke.push({ kennung, art: "post", titel: postTitel(e), text: zeilen.filter(Boolean).join("\n") });
+    stuecke.push({ kennung, art: "post", titel: postTitel(e), text: zeilen.filter(Boolean).join("\n"), ...(a.contentReadable && a.contentHint.trim() ? { kontext: a.contentHint } : {}) });
   }
   if (wartend.length > POST_ZEIGEN) stuecke[stuecke.length - 1] = { ...stuecke[stuecke.length - 1], hinweis: `${wartend.length - POST_ZEIGEN} weitere Eingänge sind nicht gezeigt.` };
   return { stuecke, gesperrt };
@@ -377,8 +379,9 @@ export function mailsVorschlagAufloesen(v: Extract<Vorschlag, { art: "mails" }>,
  *  bleibt gesperrt, bis sie für diesen Auftrag freigegeben ist (dann liest Claude sie ohnehin erst mit unterlage_lesen). */
 export function offenFuerUnterlage(d: AkteDokument, kennungen: Kennungen, wo: string, freigegeben: boolean): Offen {
   const kennung = kennungen.fuer(d.id);
-  if (istGesundheit(d) && !freigegeben) return { kennung, art: "unterlage", titel: dokumentTitel(d), gesperrt: GESUNDHEIT_GRUND };
-  return { kennung, art: "unterlage", titel: dokumentTitel(d), mehr: `bereich: ${d.category || "ohne"} · gezeigt in: ${wo}` };
+  const vorwissen = d.textAuszug ? { vorwissen: d.textAuszug } : {}; // nur für die Maske, geht nie hinaus
+  if (istGesundheit(d) && !freigegeben) return { kennung, art: "unterlage", titel: dokumentTitel(d), gesperrt: GESUNDHEIT_GRUND, ...vorwissen };
+  return { kennung, art: "unterlage", titel: dokumentTitel(d), ...vorwissen, mehr: `bereich: ${d.category || "ohne"} · gezeigt in: ${wo}` };
 }
 export function offenFuerMail(z: MailZeile, merker: MailMerker): Offen {
   const kennung = merker.fuer(z);
