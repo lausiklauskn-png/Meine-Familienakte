@@ -8,6 +8,9 @@
 //   3. Keine eigene Service-Worker-Anmeldung (die Dateien kommen aus dem Vorrat der Familienakte).
 //   4. Kein Mycel-Knoten (Klaus: „Weglassen“; die Akte hat ihre eigene Netz-Seite): sbkim-init.js wird nicht geladen.
 export const BRUECKE_ZEILE = '<script src="../fa-wfpdf-bruecke.js?v=2"></script>';
+/** Fehlt die Brücke oder bricht sie ab, startet der Kern gar nicht erst (2.28.138, Hinweis der Privaten Akte): ohne sie gälten weder die eigene Bibliothek noch die Maske für Text an
+ *  eine KI. `window.stop` beendet das Lesen der Seite, die folgenden Skripte laufen nicht. */
+export const RIEGEL_ZEILE = '<script>window.FA_BRUECKE||(window.stop(),document.documentElement.textContent="Workflow PDF konnte nicht sicher starten. Bitte die Familienakte neu laden.")</script>';
 export const THEMA_ZEILE = '<link rel="stylesheet" href="../fa-wfpdf-thema.css?v=1">';
 export const SW_ERSATZ = "<!-- Familienakte: kein eigener Service Worker im Klon — der Vorrat kommt von der Familienakte (public/apps/HERKUNFT.json) -->";
 export const MYCEL_ERSATZ = "<!-- Familienakte: kein Mycel-Knoten im Klon — die Akte hat ihre eigene Netz-Seite -->";
@@ -24,7 +27,7 @@ export function patchIndex(html) {
   if (!SW_ZEILE.test(s)) throw new Error("index.html: Service-Worker-Anmeldung nicht gefunden");
   if (!MYCEL_ZEILE.test(s)) throw new Error("index.html: sbkim-init.js nicht gefunden");
   if (s.includes(BRUECKE_ZEILE) || s.includes(THEMA_ZEILE)) throw new Error("index.html: ist schon gepatcht");
-  let out = s.replace(CHARSET, CHARSET + "\n" + BRUECKE_ZEILE);
+  let out = s.replace(CHARSET, CHARSET + "\n" + BRUECKE_ZEILE + "\n" + RIEGEL_ZEILE);
   out = out.replace(SW_ZEILE, SW_ERSATZ);
   out = out.replace(MYCEL_ZEILE, MYCEL_ERSATZ);
   out = out.replace("</head>", THEMA_ZEILE + "\n</head>");
@@ -35,7 +38,7 @@ export function patchIndex(html) {
 export function istGepatcht(html) {
   const s = String(html);
   const ersteSkript = s.indexOf("<script");
-  return s.includes(BRUECKE_ZEILE) && s.includes(THEMA_ZEILE) && s.includes(SW_ERSATZ) && s.includes(MYCEL_ERSATZ)
+  return s.includes(`${BRUECKE_ZEILE}\n${RIEGEL_ZEILE}`) && s.includes(THEMA_ZEILE) && s.includes(SW_ERSATZ) && s.includes(MYCEL_ERSATZ)
     && !/serviceWorker\.register/.test(s) && !/<script[^>]*sbkim-init\.js/.test(s) && ersteSkript === s.indexOf(BRUECKE_ZEILE)
     && s.lastIndexOf("<link rel=\"stylesheet\"") === s.indexOf(THEMA_ZEILE);
 }

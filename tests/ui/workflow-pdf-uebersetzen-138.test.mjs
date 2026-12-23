@@ -38,6 +38,12 @@ try {
     return soll(!raus.length && !KLAR.test(t), { raus: raus.length, t });
   });
   await step("Die Maske am Kern lässt sich nicht ersetzen", async () => soll(await r.evaluate(() => { const m = window.WFP.kiMaske; try { window.WFP.kiMaske = null; } catch { /* streng */ } return !!m && window.WFP.kiMaske === m && window.WFP.kiMaskePflicht === true; }), "ersetzt"));
+  await step("Lädt die Brücke nicht oder bricht sie ab, startet Workflow PDF gar nicht erst", async () => {
+    const p2 = await ctx.newPage(), aus = {}; for (const [wie, antwort] of [["fehlt", { status: 404, body: "" }], ["bricht ab", { status: 200, contentType: "text/javascript", body: "throw new Error('erfunden')" }]]) {
+      await p2.route(/fa-wfpdf-bruecke\.js/, (x) => x.fulfill(antwort)); await p2.goto(`${app.base}apps/workflow-pdf/index.html`, { waitUntil: "commit" }); await p2.waitForTimeout(2500);
+      aus[wie] = await p2.evaluate(() => ({ kern: !!window.__wfpdf || !!window.WFP, text: document.documentElement.textContent.slice(0, 60) })); await p2.unroute(/fa-wfpdf-bruecke\.js/); }
+    await p2.close(); return soll(Object.values(aus).every((x) => !x.kern && /nicht sicher starten/.test(x.text)), aus);
+  });
   check(!errors.length, "keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Workflow PDF: Übersetzen verdeckt"));
