@@ -83,6 +83,10 @@
     //     Auch der Notstand der Markierungen (native-dokument.js ab 1.0.32) bekommt einen eigenen Namen: am selben Ursprung teilten sich sonst Workflow PDF Pro und
     //     die Akte eine Datenbank. Arbeitsraum und Bibliothek getrennt; der Name der Akte steht auch in app/wfpdf-entwurf.ts.
     var DB_UM = {}; DB_UM[DB_ALT] = DB_NEU; DB_UM.WPPStricheNotstand1 = STRICHE;
+    //     Ebenso die Lesestände von „Stapel prüfen“ im Klon (stapel.js). In der Android- und Windows-App teilt niemand den Ursprung: dort bleibt der bisherige
+    //     Name, damit angefangene Stapel nicht verschwinden.
+    var huelle = false; try { var C = W.parent.Capacitor; huelle = !!(W.parent.__TAURI__ || W.parent.__TAURI_INTERNALS__ || C && C.isNativePlatform && C.isNativePlatform()); } catch { /* fremder Rahmen */ }
+    if (!huelle && !W.__stapelNameAlt) DB_UM.WorkflohPDFStapel1 = "FamilienakteWFPDFStapel1";
     var dbUm = function (n) { return Object.prototype.hasOwnProperty.call(DB_UM, n) ? DB_UM[n] : n; };
     var open = IF.open; IF.open = function (n, v) { return arguments.length > 1 ? open.call(this, dbUm(n), v) : open.call(this, dbUm(n)); };
     var del = IF.deleteDatabase; IF.deleteDatabase = function (n) { return del.call(this, dbUm(n)); };
@@ -124,7 +128,8 @@
   //     native-pdf-rein.js (1.0.32): was vor dem Aufräumen in der Bibliothek abgelegt wurde, geht schon sauber hinaus; geschrieben wird dabei nie. Nicht im
   //     Arbeitsraum: dort liegt die Unterlage der Akte, die ohne Änderung byte-gleich bleibt.
   var BAUSTEINE = (W.__pdfReinAlt ? [] : arbeitsraum || W.__altbestandAlt ? ["pro-pdf-rein.js"] : ["pro-pdf-rein.js", "native-pdf-rein.js"]).concat(["schreiben.js", "pro-markieren.js", "pro-ziehen.js", "pro-zusammen.js", "native-dokument.js"]), BAUSTEIN_FORMEN = ["pro-markieren.css", "pro-zusammen.css", "native-dokument.css"];
-  //     PDFs ohne Reste (Datenschutz): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
+  //     PDFs ohne Reste (Datenschutz; seit Kern 1.2.9 trägt der Klon dieselbe Datei selbst, assets/pro-pdf-rein.js: doppelt geladen gilt die neuere Fassung,
+  //     umhüllt wird nur einmal): pdf-lib schrieb gelöschte Seiten und alte Feldinhalte mit; ab hier speichert im Rahmen jeder Weg ohne sie.
   var letzterRest = ""; // Grund, warum in der zuletzt geschriebenen PDF noch Gelöschtes stecken kann – reist mit in die Akte (4a)
   function ohneReste() {
     var R = W.WFPPdfRein; if (!R || W.__pdfReinAlt) return; // __pdfReinAlt: Gegenprobe

@@ -54,6 +54,9 @@ try {
   });
   const dbs = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
   check(dbs.includes("FamilienakteWFPDF1"), "Eigene Datenbank „FamilienakteWFPDF1“", dbs.join(", "));
+  // „Stapel prüfen“ im Klon merkt sich Gelesenes in einer zweiten Datenbank: auch sie darf der Workflow-PDF-PWA nicht gehören
+  const stapelDb = await klon.evaluate(() => new Promise((ok) => { const r = indexedDB.open("WorkflohPDFStapel1", 1); r.onupgradeneeded = () => { r.result.createObjectStore("seiten"); r.result.createObjectStore("stapel"); }; r.onsuccess = () => { const n = r.result.name; r.result.close(); ok(n); }; }));
+  check(stapelDb === "FamilienakteWFPDFStapel1", "Lesestände von „Stapel prüfen“ im Klon in eigener Datenbank", stapelDb);
   const fremd = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("WorkflohPDF1"); r.onsuccess = () => { const db = r.result; const n = [...db.objectStoreNames]; if (!n.includes("docs")) { db.close(); return ok(-1); } const c = db.transaction("docs").objectStore("docs").count(); c.onsuccess = () => { db.close(); ok(c.result); }; }; }));
   check(fremd === 0, "Datenbank der Workflow-PDF-PWA unberührt (0 Dokumente)", String(fremd));
   await klon.evaluate(() => localStorage.setItem("wfpdf_probe_v1", "klon"));
