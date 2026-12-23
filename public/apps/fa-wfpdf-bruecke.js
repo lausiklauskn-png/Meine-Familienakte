@@ -70,6 +70,21 @@
     Object.defineProperty(wfp, "kiMaske", { configurable: false, enumerable: true, get: function () { return maske; }, set: function () {} });
     Object.defineProperty(wfp, "kiMaskePflicht", { value: true });
   })();
+  // 0b. Wege, auf denen Text oder Seitenbilder unverdeckt hinausgingen (2.28.139, HS5 23.12.2026): in der Akte liegen Gesundheits- und Personendaten. „Mit
+  //     Chrome übersetzen“ (Text an Google), „Mit KI erkennen“ und ChatGPT im Scanner (Seitenbild – ein Bild kann die Maske nicht verdecken) gibt es hier nicht.
+  //     `wegeAus` wirkt im Kern ab 1.2.15 (Knopf, Hilfe, Datenschutztext); bis dahin blendet fa-wfpdf-thema.css sie aus, und ein Tipp darauf tut nichts.
+  //     Dazu ein Riegel am Netz: eine Anfrage mit Bild an eine KI verlässt den Rahmen nie, gleich woher sie kommt.
+  var UNVERDECKT = '[data-weg="chrome"], [data-tabreihe], .wahl[data-ki], [data-bildki], [data-bildnach], [data-bildholen]';
+  if (!W.__wegeAlt) { // __wegeAlt: Gegenprobe
+    W.WFP = W.WFP || {}; W.WFP.wegeAus = ["chrome", "kiErkennen", "chatgpt"];
+    document.documentElement.setAttribute("data-fa-verdeckt", "1");
+    W.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest(UNVERDECKT)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    var netz = W.fetch; if (netz) W.fetch = function (u, o) {
+      var k = o && typeof o.body === "string" ? o.body : "";
+      if (k && /"(?:image_url|media_type)"\s*:|"type"\s*:\s*"image"|data:image\//.test(k)) return Promise.reject(new Error("Seitenbilder gehen aus der Akte nicht an eine KI."));
+      return netz.apply(W, arguments);
+    };
+  }
   // 0. Diktat (Klaus 2026-11-24, Galaxy Z Fold 7): die WebView der App hat keine eigene Spracherkennung. Die Akte setzt dafür
   //    das Sprachfenster des Systems ein (native/familienakte-android.js bzw. -windows.js, Marke FamilienakteDiktat); im Rahmen
   //    nimmt der Klon dasselbe, damit sein Mikrofon (sprechen.js, byte-1:1) über die Akte hört. Im Browser bleibt alles wie es ist.

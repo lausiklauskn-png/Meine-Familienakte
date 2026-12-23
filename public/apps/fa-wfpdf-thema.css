@@ -54,3 +54,5 @@ html[data-fa-raum] .kopf .floh-knopf{pointer-events:none}
 .wpp-ta-liest{background:var(--rot-d)}
 /* Handy: zwei Seiten nebeneinander statt einer */
 @media (max-width:600px){.wpp-raster-gitter{grid-template-columns:repeat(auto-fill,minmax(6rem,1fr))}}
+/* Wege, auf denen etwas unverdeckt hinausginge, gibt es in der Akte nicht (2.28.139, fa-wfpdf-bruecke.js 0b) */
+html[data-fa-verdeckt] :is([data-weg="chrome"],[data-tabreihe],.wahl[data-ki],.scan-knoepfe:has([data-bildki]),.scan-knoepfe:has([data-bildki])+.hinweis){display:none!important}
