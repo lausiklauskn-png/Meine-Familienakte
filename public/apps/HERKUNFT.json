@@ -4,14 +4,14 @@
     "workflow-pdf": {
       "repo": "lausiklauskn-png/Workflow-PDF",
       "name": "Workflow PDF",
-      "commit": "fdbe8059de1ed953ce768bc9041f82ed8f28f04d",
+      "commit": "a3e05b35da961d4a0aeb8d956b6a3671dfbe69a9",
       "ordner": "public/apps/workflow-pdf",
       "stand": "2026-12-23",
       "dateien": {
         ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "LICENSE": "cb78137549787e6406741a9b4741cb650b029c4863a531527e4807fedd5c907e",
         "THIRD_PARTY.md": "23d49476098ea683814c667b61e144791be117584e56ffc02f741d1d06fe3aad",
-        "assets/app.js": "980161244d0748a6740b492eb18ef6c1753fe8d9053f883fd04a5e2b588e63a2",
+        "assets/app.js": "792e1e818c72d36a551e6e7ab658ecc98e438666b88c49bbf36f43eb2afab41b",
         "assets/bedeutung.js": "749cea778b0bcc9bb86c733827aa7467a8468286cf78f22f7f189f465223ac7d",
         "assets/bildbeschreibung.js": "a1ed516f9e59bb3e01eb75ab56dca0e8a7b47a323afcbb4b50bba0d63599cfa3",
         "assets/blatt.js": "88e8ae8c03b662ce7f8bbfe0401cd0c5c59ca78a5b788b747518ace1d90a7188",
