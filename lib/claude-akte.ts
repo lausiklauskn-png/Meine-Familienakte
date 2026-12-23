@@ -377,8 +377,9 @@ export function mailsVorschlagAufloesen(v: Extract<Vorschlag, { art: "mails" }>,
  *  bleibt gesperrt, bis sie für diesen Auftrag freigegeben ist (dann liest Claude sie ohnehin erst mit unterlage_lesen). */
 export function offenFuerUnterlage(d: AkteDokument, kennungen: Kennungen, wo: string, freigegeben: boolean): Offen {
   const kennung = kennungen.fuer(d.id);
-  if (istGesundheit(d) && !freigegeben) return { kennung, art: "unterlage", titel: dokumentTitel(d), gesperrt: GESUNDHEIT_GRUND };
-  return { kennung, art: "unterlage", titel: dokumentTitel(d), mehr: `bereich: ${d.category || "ohne"} · gezeigt in: ${wo}` };
+  const vorwissen = d.textAuszug ? { vorwissen: d.textAuszug } : {}; // nur für die Maske, geht nie hinaus
+  if (istGesundheit(d) && !freigegeben) return { kennung, art: "unterlage", titel: dokumentTitel(d), gesperrt: GESUNDHEIT_GRUND, ...vorwissen };
+  return { kennung, art: "unterlage", titel: dokumentTitel(d), ...vorwissen, mehr: `bereich: ${d.category || "ohne"} · gezeigt in: ${wo}` };
 }
 export function offenFuerMail(z: MailZeile, merker: MailMerker): Offen {
   const kennung = merker.fuer(z);

@@ -99,7 +99,9 @@ export const bildGueltig = (b: unknown): b is Bild => Boolean(b) && typeof b ===
 
 /** Was die Person gerade vor sich hat (Unterlage in der Vorschau, im Ausfüllen, in Workflow PDF; die offene Mail). Claude erfährt
  *  Titel, Art und was die App dazu nennt – durch Prüfliste und Maske wie jedes Stück. `gesperrt`: nur der Grund geht hinaus. */
-export type Offen = { kennung: string; art: "unterlage" | "mail"; titel: string; mehr?: string; gesperrt?: string };
+export type Offen = { kennung: string; art: "unterlage" | "mail"; titel: string; mehr?: string; gesperrt?: string;
+  /** Text der offenen Unterlage, nur für die Maske auf diesem Gerät: Namen und Anschriften daraus sind schon in der ersten Frage verdeckt. Geht nie hinaus. */
+  vorwissen?: string };
 
 export type Ende = "fertig" | "grenze" | "abgebrochen" | "abgelehnt" | "runden" | "fehler" | "leck";
 export type ProtokollEintrag = {
@@ -302,6 +304,10 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
   let frageHinaus = o.frage.trim();
   if (!frageHinaus) return schluss("fehler", { meldung: "Die Frage ist leer." });
   if (o.modus === "maske") {
+    // 2.28.139 (Vergleich auf dem echten Weg): „Was will Zora Kruthoff hier?“ ging lesbar hinaus, solange die offene Unterlage noch nicht gelesen war. Von ihren Angaben bleibt in der
+    // Zuordnung nur, was in der Frage steht. Schalter `__vorwissenAlt` = alter Stand.
+    const vor = !alt && !(globalThis as { __vorwissenAlt?: boolean }).__vorwissenAlt && o.offen?.vorwissen ? o.tor.verdecken(o.offen.vorwissen.slice(0, 40000), map).map : null;
+    if (vor) { const g = o.tor.verdecken(frageHinaus, vor); if (!g.leck) map = { ...map, ...Object.fromEntries(Object.entries(g.map).filter(([t]) => g.text.includes(t))) }; }
     const v = o.tor.verdecken(frageHinaus, map);
     if (v.leck) return schluss("leck", { meldung: `„${v.leck}“ ließ sich in der Frage nicht verdecken. So geht nichts hinaus.` });
     frageHinaus = v.text; map = v.map;

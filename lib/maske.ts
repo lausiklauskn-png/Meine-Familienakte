@@ -966,15 +966,16 @@ export function nummerStellen(text: string, werte: readonly string[]): string[] 
 }
 /** 2.28.139: Mitglieder- und Adresslisten („Vorname Nachname, Birkenstieg 4, 25813 Husum“, mindestens drei verschiedene): vor Straße, Postleitzahl und Ort steht eine Person, auch wenn ihr Vorname
  *  nicht in der Liste ist. Eine einzelne solche Zeile kann ebenso gut ein Briefkopf sein („Discount Probe, Am Markt 3, …“) – dort entscheiden die übrigen Regeln. Schalter `__nameVorAnschriftAlt` = alter Stand. */
-const NAME_VOR_ANSCHRIFT = /(?<![\p{L}\p{N}@._/-])((?:\p{Lu}\p{Ll}{1,30}(?:-\p{Lu}\p{Ll}{1,30})?[ ]+){1,3}(?:(?:von|van|de|der|den|dem|zu|zum|zur)[ ]+){0,2}\p{Lu}\p{Ll}{1,30}(?:-\p{Lu}\p{Ll}{1,30})?)[ ]?[,;|\t][ ]*(?=\p{Lu}[\p{L}.' -]{2,50}[ ]\d{1,4}[ ]?[a-zA-Z]?[ ]?[,;|\t][ ]*(?:D[- ])?\d{5}[ ]+\p{Lu})/gu;
+const NAME_VOR_ANSCHRIFT = /(?<![\p{L}\p{N}@._/-])(⟦[A-Z]{3,10}-\d{1,5}⟧|(?:\p{Lu}\p{Ll}{1,30}(?:-\p{Lu}\p{Ll}{1,30})?[ ]+){1,3}(?:(?:von|van|de|der|den|dem|zu|zum|zur)[ ]+){0,2}\p{Lu}\p{Ll}{1,30}(?:-\p{Lu}\p{Ll}{1,30})?)[ ]?[,;|\t][ ]*(?=\p{Lu}[\p{L}.' -]{2,50}[ ]\d{1,4}[ ]?[a-zA-Z]?[ ]?[,;|\t][ ]*(?:D[- ])?\d{5}[ ]+\p{Lu})/gu;
 export function namenVorAnschrift(text: string): string[] {
-  const aus: string[] = []; if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __nameVorAnschriftAlt?: boolean }).__nameVorAnschriftAlt) return aus;
+  const aus: string[] = [], alle = new Set<string>(); if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __nameVorAnschriftAlt?: boolean }).__nameVorAnschriftAlt) return aus;
   for (const m of text.matchAll(NAME_VOR_ANSCHRIFT)) {
+    if (m[1].startsWith("⟦")) { alle.add(m[1]); continue; } // schon verdeckt, zählt als Eintrag
     let w = m[1].split(/[ ]+/); while (w.length > 2 && sachwort(w[0])) w = w.slice(1);
-    if (w.length < 2 || w.some((x) => /^\p{Lu}/u.test(x) && sachwort(x))) continue;
-    aus.push(w.join(" "));
+    if (w.length < 2 || sachwort(w[0]) || w.some((x) => istFeldwort(x) || FIRMA_IN_ZEILE.test(x))) continue; // „Wendhaus“, „Brookmoor“ sind hier Nachnamen
+    aus.push(w.join(" ")); alle.add(w.join(" "));
   }
-  return new Set(aus).size >= 3 ? [...new Set(aus)] : [];
+  return alle.size >= 3 ? [...new Set(aus)] : [];
 }
 export function maskeFunde(text: string): Fund[] {
   const out: Fund[] = [];
