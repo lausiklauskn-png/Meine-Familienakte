@@ -1423,6 +1423,60 @@ const MAIL_GANZ = "[\\p{L}\\p{N}._%+-]{1,64}@[\\p{L}\\p{N}.-]{1,255}\\.\\p{L}{2,
 const ohneMail = (regel: (t: string) => string) => (t: string): string => (M14_AUS() ? regel(t) : t.split(new RegExp(`(${MAIL_GANZ})`, "gu")).map((x, i) => (i % 2 ? x : regel(x))).join(""));
 const naechsterToken = (map: Record<string, string>, art: string) => `⟦${art}-${Math.max(0, ...Object.keys(map).map((k) => (k.startsWith(`⟦${art}-`) ? Number(k.slice(art.length + 2, -1)) || 0 : 0))) + 1}⟧`;
 /** Mail-Adressen und Doppelnamen als Ganzes – vor allen Regeln, die nur ein Wort daraus nehmen („⟦NAME-1⟧@…“, „⟦NAME-1⟧-Probewald“). */
+// ── 2.28.138 (Funde Private Brain Pro und Datei-Organizer): zwei Personen nebeneinander, typisch zwei Unterschriften in einer Zeile („Herr Bernd Ahlrichs        Frau Okka Tiedemann“).
+//    Die Namensmuster nahmen „Frau“ bzw. den zweiten Vornamen zum ersten Namen, der Rest der zweiten Person blieb lesbar. Solche Zeilen werden darum zuerst in ihre Teile zerlegt – an
+//    Tabulator, mehreren Leerzeichen, Schrägstrich, „und“, einer neuen Anrede oder einem neuen Feldwort – und jeder Name für sich verdeckt. Schalter `__zweiNamenAlt` = alter Stand. ──
+const Z_WORT = `(?:${V_KETTE}|${G_KETTE})`, Z_ZUSATZ = `(?:(?:${G_ZUSATZ})[ ]+)?`;
+const Z_ROLLE = "Vermieter|Mieter|Verkäufer|Käufer|Auftraggeber|Auftragnehmer|Arbeitgeber|Arbeitnehmer|Pächter|Verpächter|Eigentümer|Bewohner|Kunde|Kundin|Zeuge|Zeugin|Bürge|Bürgin|Vater|Mutter|Ehemann|Ehefrau|Gläubiger|Schuldner|Darlehensgeber|Darlehensnehmer|Vollmachtgeber|Bevollmächtigter|Bevollmächtigte|Unterschrift|Name";
+const Z_TRENNER = new RegExp(`(?:(?<![ ])[ ]*\\t[ \\t]*|(?<![ ])[ ]{2,}|(?<![ ])[ ]*\\|[ ]*|[ ]+[/·•–-][ ]+|[ ]+(?:und|u\\.|&)[ ]+(?=\\p{Lu})|[ ]+(?=(?:Herrn?|Frau|Fräulein|gez\\.|(?:${Z_ROLLE})(?:in)?:)[ ])|(?<!(?:Herrn?|Frau|[.:/]))[ ]+(?=(?:Dr|Prof)\\.))`, "gu");
+const Z_TEIL = new RegExp(`^(?<feld>(?:${Z_ROLLE})(?:in)?(?<punkt>:)?[ ]*)?(?<gez>gez\\.[ ]*)?(?<anrede>(?:Herrn?|Frau|Fräulein|Eheleute|Ehepaar)[ ]+)?(?<titel>(?:(?:Dr|Prof|Dipl|med|Ing|jur|phil|rer|nat)\\.(?:-Ing\\.)?[ ]*)*)(?<name>${Z_WORT},[ ]${Z_WORT}(?=[ ]*$)|(?:\\p{Lu}\\.[ ]?){1,2}${Z_WORT}|${Z_WORT}(?:[ ]${Z_ZUSATZ}${Z_WORT}){0,3})(?=[ ]*(?:$|[,.;:()]|(?<=[ ])\\p{Ll}(?!GmbH)))`, "u");
+const Z_NUR_ZUSATZ = new RegExp(`^(?:${G_ZUSATZ})$`, "u");
+const Z_SACHE = /(?:dienst|park|ruf|büro|bezirk|sache|haus|heim|kanzlei|auftrag|leiter|leiterin|zeiten|zentrum|markt|handel|bau|service|team|hilfe|stelle|stift|verband|treff|club|gruppe|studio|center|shop|kita|garten|kinder|eltern|taufe|trauung|unterhalt|ablage|vertrag|platz|zeit|tag|jahr|raum|kosten|geld|karte|blatt|nummer|betrag|summe|buch|recht|arbeit|technik|elektro|sanitär|gas|öl|hain|dorf|stadt|burg|berg|tal|furt|kirchen|hafen)$/i;
+/** Vorspann vor dem Namen: „Kiel, 03.01.2027 “, „Für den Verein: “, „Unterschrieben haben “. */
+const Z_VOR = /^.{0,80}(?:[:\d]|(?<!\p{L})\p{Ll}{2,})[ ]+(?=\p{Lu})/u;
+export function namenNebeneinander(text: string): string[] {
+  if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __zweiNamenAlt?: boolean }).__zweiNamenAlt) return [];
+  const out = new Set<string>(), vorname = (w: string) => { const t = w.split("-"); return t.some((x) => VORNAMEN.has(x.toLocaleLowerCase("de"))) && !t.some(keinNachname); };
+  const kein = (w: string) => w.split("-").some((x) => { const n = /^\p{Lu}{2,}$/u.test(x) ? x[0] + x.slice(1).toLocaleLowerCase("de") : x; return keinNachname(n) || istFormwort(n) || GEBIET_WORT.test(n) || n === "Bad" || G_ABK.has(x) || G_WORTE.has(x) || GEWERBE_WORT.test(n); });
+  const zeilen = text.split("\n");
+  // unter dem Gruß oder an einer Unterschriftslinie sind auch zwei seltene Vornamen Namen („Okka Tiedemann        Jorin Mooskamp“)
+  const unterschrift = (i: number) => { let n = 0; for (let k = i - 1; k >= 0 && n < 2; k--) if (zeilen[k].trim()) { n++; if (/(?:grüßen?|gruß|hochachtungsvoll)[ ]*[,.]?$/iu.test(zeilen[k].trim()) || /_{5,}|\.{8,}/.test(zeilen[k])) return true; }
+    const danach = zeilen.slice(i + 1, i + 3).find((z) => z.trim()) || ""; return /_{5,}/.test(danach) || new RegExp(`^[ \\t]*\\(?(?:${Z_ROLLE})(?:in)?\\)?(?:[ \\t/]+\\(?(?:${Z_ROLLE})(?:in)?\\)?)*[ \\t]*$`, "u").test(danach); };
+  // Ein Name ohne bekannten Vornamen zählt nur neben einem sicheren und nur, wenn keines der Wörter hier als gewöhnliches Wort vorkommt („Pflegedienst Beispielhilfe        Mara Testfeld“)
+  const ohneAdel = text.replace(/(?<!\p{L})(?:von|van) (?:der|den|dem)(?!\p{L})/giu, "von"); // „van der Tiedemann“ ist kein Artikel
+  const fraglich = (w: string) => w.length < 3 || Z_SACHE.test(w) || alsHauptwort(ohneAdel, w) || new RegExp(`(?<!\\p{L})${esc(w.toLocaleLowerCase("de"))}(?!\\p{L})`, "u").test(text);
+  const paar = (a: string, b: string) => vorname(a) || (!vorname(b) && !fraglich(a) && !fraglich(b)); // nicht „Taufe Johann“
+  for (const [i, zeile] of zeilen.entries()) {
+    if (zeile.length > 4000 || !/\p{Lu}\p{L}*[.]?.*[ \t]\p{Lu}\p{L}/u.test(zeile)) continue;
+    const funde: Array<{ name: string; art: "sicher" | "hinten" | "offen" | "gross" | "komma" }> = [], einzeln: string[] = [];
+    for (const teil of zeile.trim().split(Z_TRENNER)) {
+      const roh = teil.trim(), ohneVor = roh.replace(Z_VOR, ""), mehrere = (x?: Record<string, string>) => !!x && /[ .]/.test(x.name);
+      let g = roh.match(Z_TEIL)?.groups; const vorn = !mehrere(g); if (vorn) g = ohneVor.match(Z_TEIL)?.groups;
+      if (g && !mehrere(g) && !g.anrede && vorname(g.name) && !fraglich(g.name)) { einzeln.push(g.name); continue; } // „Tim und Paul        Mara Testfeld“
+      if (!g || !mehrere(g) || (vorn && /(?<!\d)\d{5}[ ]+$/.test(roh.slice(0, roh.length - ohneVor.length)))) continue; // „24103 Kiel Mitte“ ist ein Ort
+      const nimm = (name: string, feld: boolean) => {
+        const w = name.split(/,?[ ]/), kurz = /^\p{Lu}\./u.test(name), gross = kurz ? [w[w.length - 1].replace(/^(?:\p{Lu}\.)+/u, "")] : w.filter((x) => /^\p{Lu}/u.test(x) && !Z_NUR_ZUSATZ.test(x));
+        if (!g?.anrede && !g?.titel && gross.some(kein)) return;
+        const n = gross.findIndex(vorname), letzter = gross[gross.length - 1];
+        if (name.includes(",")) { if (!gross.some(fraglich)) funde.push({ name, art: vorname(letzter) ? "sicher" : "komma" }); return; } // „Testfeld, Mara“
+        if (n > 0 && n < gross.length - 1 && !feld) { funde.push({ name: w.slice(w.indexOf(gross[n])).join(" "), art: "sicher" }); return; } // „Abteilungsleiter Mara Testfeld“
+        if (feld || (n === 0 && !kurz)) funde.push({ name, art: "sicher" });
+        else if (n > 0) funde.push({ name, art: "hinten" }); // „Testfeld Mara“ – oder „Unterhalt Mara“
+        else if (!gross.some(fraglich) && !(vorn && !/(?::|\d{4})[ ]+$/.test(roh.slice(0, roh.length - ohneVor.length)))) funde.push({ name, art: gross.some((x) => /^\p{Lu}{2,}$/u.test(x)) ? "gross" : "offen" });
+      };
+      const mit = !!(g.anrede || g.titel || g.gez || g.punkt), w = g.name.split(" ");
+      if (w.length === 4 && w.every((x) => /^\p{Lu}\p{L}/u.test(x)) && !w.some(kein) && paar(w[0], w[1]) && paar(w[2], w[3]) && (vorname(w[0]) || vorname(w[2]) || g.anrede || unterschrift(i))) { // vier Namenswörter am Stück sind zwei Personen
+        funde.push({ name: `${w[0]} ${w[1]}`, art: "sicher" }, { name: `${w[2]} ${w[3]}`, art: "sicher" }); continue; }
+      nimm(g.name, mit);
+    }
+    const hinten = funde.filter((f) => f.art === "hinten").length, fest = funde.some((f) => f.art === "sicher") || hinten > 1 || unterschrift(i);
+    const gleich = (art: string) => funde.some((f) => f.art === "sicher" && (art === "komma" ? f.name.includes(",") : !/\p{Ll}{2}/u.test(f.name))); // „BERND AHLRICHS        OKKA TIEDEMANN“, „Ahlrichs, Bernd        Tiedemann, Okka“
+    if (funde.length < 2 || !fest) continue;
+    for (const f of funde) if (f.art === "hinten" ? hinten > 1 || unterschrift(i) : f.art === "gross" || f.art === "komma" ? gleich(f.art) : true) out.add(f.name);
+    for (const n of einzeln) out.add(n);
+  }
+  return [...out];
+}
 function ganzesZuerst(text: string, map: Record<string, string>, namen: string[], teile: string[], eigene: Set<string>, bleibt: (w: string) => boolean): { text: string; map: Record<string, string> } {
   if (M14_AUS()) return { text, map };
   const nimm = (wert: string, art: string) => { const da = Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k].toLocaleLowerCase("de") === wert.toLocaleLowerCase("de")); if (da) return da; const tok = naechsterToken(map, art); map = { ...map, [tok]: wert }; return tok; };
@@ -1479,6 +1533,8 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
     if (bekannt.size) text = text.replace(/(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, (m, a, b) => bekannt.has(falten(a + b)) ? a + b : m)
       .replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}){3,}(?![\p{L}\p{N}])/gu, (m) => bekannt.has(falten(m.replace(/ /g, ""))) ? m.replace(/ /g, "") : m);
   }
+  for (const n of namenNebeneinander(text).filter((x) => !bleibtLesbar(x) && !x.split(/\s+/).some((y) => nie.has(y.toLowerCase()))).sort((a, b) => b.length - a.length)) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}@._/⟦-])${esc(n)}(?![\\p{L}\\p{N}@_⟧]|-\\p{L})`, "gu"), (x) => {
+    const da = Object.keys(map).find((k) => /^⟦(?:NAME|PERSON)-/.test(k) && map[k] === x); if (da) return da; const tok = naechsterToken(map, "NAME"); map = { ...map, [tok]: x }; return tok; });
   const ohneAnrede = [...new Set([...tabelleOhneTrenner(text).filter((x) => x.art === "NAME").map((x) => x.wert), ...namenAusFeldern(text), ...namenHinterAnrede(text), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
   const ganzes = ganzesZuerst(text, map, ohneAnrede, profil.personen.filter((x) => !/[@\d]/.test(x)).flatMap((x) => [...x.split(/[\s,-]+/), x.trim().split(/\s+/).pop()!]).filter((x) => x.length >= 3 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !nie.has(x.toLowerCase())),
     new Set((profil.feste || []).flatMap((f) => f.werte).map((w) => w.trim().toLowerCase())), bleibtLesbar);

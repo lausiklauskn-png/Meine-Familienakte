@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const GEGEN = process.argv.includes("--gegenprobe");
-if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__maske13Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
+if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__zweiNamenAlt = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__maske13Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
 const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
@@ -513,6 +513,19 @@ await fall("Trennstellen prüfen", async () => {
   await fall0("Doppelname: gewöhnliche Wörter, Orte und Firmen bleiben lesbar", () => {
     for (const [t2, wort] of [["Name: Rhein-Main-Verkehrsverbund\nMain bleibt.", "Main bleibt"], ["Empfänger: Kfz-Haftpflicht Versicherung\nHaftpflicht zahlt.", "Haftpflicht zahlt"], ["Kontakt: Haus-Service Team\nService hilft.", "Service hilft"], ["Fahrkarte vom Rhein-Main-Verkehrsverbund. Der Main ist schön.", "Der Main ist schön"]]) assert.ok(zu(t2).includes(wort), zu(t2));
     const v = zu("Frau Winter-Klein,\nim Winter ist der Abschlag klein.\nStadtwerke Bonn-Beuel GmbH, Rhein-Sieg-Kreis. Bonn und Beuel, Rhein und Sieg."); assert.ok(["im Winter ist der Abschlag klein", "Bonn und Beuel, Rhein und Sieg", "Rhein-Sieg-Kreis"].every((x) => v.includes(x)), v);
+  });
+  const paarText = (v, x, t, y, h) => `${v}${x}${t}${y}${h}`, PAAR = [["Bernd Ahlrichs", "Okka Tiedemann"], ["Okka Tiedemann", "Bernd Ahlrichs"], ["Mara Testfeld", "Jorin Mooskamp"], ["Bernd Ahlrichs-Moor", "Okka Tiedemann-Lühr"], ["Bernd von Ahlrichs", "Okka van der Tiedemann"], ["BERND AHLRICHS", "OKKA TIEDEMANN"]];
+  // je Fall eine frische Sammlung, gemessen direkt an der Maske
+  await fall("Zwei Personen nebeneinander (zwei Unterschriften in einer Zeile): beide ganz verdeckt, mit und ohne Anrede, bei jedem Abstand; der Rückweg stimmt genau", () => {
+    for (const [a, b] of PAAR) for (const t of [" ", "  ", "        ", "\t", " / ", " und ", " | "]) for (const [x, y] of [["", ""], ["Herr ", "Frau "], ["Herrn ", "Frau "], ["Dr. ", "Prof. Dr. "], ["gez. ", "gez. "], ["Vermieter: ", "Mieterin: "]]) for (const [v, h] of [["", ""], ["Mit freundlichen Grüßen\n\n", ""], ["Kiel, 03.01.2027\n", "\nVermieter        Mieterin"]]) {
+      if (t === " " && (/ (?:von|van) /.test(a) || /^[^a-z]+$/.test(a)) && !x) continue; // ohne Trenner nur bei gewöhnlicher Schreibweise zu unterscheiden
+      const s = paarText(v, x + a, t, y + b, h), r = tor5.verdecken(s, {}); assert.equal(r.leck, null, s); assert.ok(!/Ahlrichs|Tiedemann|Bernd|Okka|Mara|Testfeld|Jorin|Mooskamp|Moor|Lühr/i.test(r.text.replace(/⟦[^⟧]*⟧/g, "")), `${JSON.stringify(s)} → ${r.text}`);
+      assert.equal(tor5.zurueck(r.text, r.map).text, s, "Rückweg"); }
+    for (const s of ["Bernd Ahlrichs    Okka Tiedemann    Wiebke Harmsen", "Ahlrichs, Bernd        Tiedemann, Okka", "Bernd Ahlrichs (Vermieter)        Okka Tiedemann (Mieterin)", "Kiel, 03.01.2027 Bernd Ahlrichs        Kiel, 03.01.2027 Okka Tiedemann", "Für den Verein: Bernd Ahlrichs        Für die Stadt: Okka Tiedemann", "Herr B. Ahlrichs        Frau O. Tiedemann", "Eheleute Bernd Ahlrichs Okka Tiedemann"]) { const v = zu(s); assert.ok(!/Ahlrichs|Tiedemann|Bernd|Okka|Harmsen/.test(v), `${s} → ${v}`); }
+  });
+  await fall0("Neben einem Namen bleibt lesbar, was keiner ist: Betrieb, Zweck, Ort, Wochentag", () => {
+    for (const [s, wort] of [["Pflegedienst Beispielhilfe        Mara Testfeld", "Pflegedienst Beispielhilfe"], ["Unterhalt Mara        450,00", "Unterhalt"], ["Taufe Johann Karl Testfeld, 14.03.1902", "Taufe"], ["Stadtwerke Musterstadt        Mara Testfeld", "Stadtwerke Musterstadt"]]) assert.ok(zu(s).includes(wort), `${s} → ${zu(s)}`);
+    for (const z of [" ".repeat(50000), "\t ".repeat(20000), "Mara Testfeld  ".repeat(3000), "Ab Cd / ".repeat(8000)]) { const t0 = Date.now(); maske.namenNebeneinander(`Bernd${z}Okka\n`.repeat(2)); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`); }
   });
   await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {
     const N = ["Testfeld", "Klein", "Winter", "Müller", "Stein", "Weiß", "Ernst"], W = [(n) => `${n}-Auftrag`, (n) => `der ${n}-Hof`, (n) => `Scan ${n}2024.pdf`, (n) => `${n.toUpperCase()}-REIFEN`, (n) => `${n}s-Akte`, (n) => `${n}-Bau GmbH`, (n) => `Mail-${n}-Ordner`, (n) => `${n}|42`, (n) => `${n.toUpperCase()} zahlt`, (n) => `https://${n}-shop.example/x`];
