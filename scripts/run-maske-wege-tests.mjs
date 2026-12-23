@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const GEGEN = process.argv.includes("--gegenprobe");
-if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__dateiNamenAlt = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__maske13Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
+if (GEGEN) { globalThis.__leckTeileAus = true; globalThis.__zweiNamenAlt = true; globalThis.__dateiNamenAlt = true; globalThis.__maskeFremdAus = true; globalThis.__copilotDichtAus = true; globalThis.__ausfuellenMaskeAlt = true; globalThis.__maske12Aus = true; globalThis.__maske14Aus = true; globalThis.__maske13Aus = true; globalThis.__nachdeckenEinmal = true; globalThis.__ebnenAus = true; globalThis.__kuerzenAlt = true; }
 const fenster = {};
 new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(fenster, fenster, fenster);
 const p = fenster.SbkimPseudonym || globalThis.SbkimPseudonym;
@@ -429,7 +429,7 @@ await fall("Trennstellen prüfen", async () => {
     for (const f of ["STADTWERKE KIEL", "MUSTER BAU GMBH", "AOK NORDWEST", "FINANZAMT KIEL"]) assert.ok(zu(`${f}\nLINDENALLEE 12A\n25813 HUSUM`).includes(f), f);
   });
   await fall("Rufnummer direkt hinter einem Datum, einer Uhrzeit oder einer kurzen Zahl, mit Durchwahl „/12“, mit „€“ dahinter: verdeckt; IBAN und Kontonummern bleiben ganz", () => {
-    if (GEGEN) globalThis.__rufDavorAlt = true; try { for (const v2 of ["am 03.01.2027 ", "am 03.01.27, ", "um 14:30 ", "Nr. 5 ", "Kd-Nr. 4711, ", "Seite 12 ", "2027 "]) for (const nr of ["04321 / 98 76 54", "+49 (4321) 987654", "0049 (0) 171 5550123", "0171 / 987 65 43", "0049 (0) 171 9876543/12"]) { const v = zu(v2 + nr); assert.ok(!/98|555|4321|171|65 43/.test(v.replace(/⟦[^⟧]*⟧/g, "").replace(v2, "")), v); } for (const nr of ["+49 (0) 4321 987654", "0049 (0) 171 9876543", "+49 (4321) 987654", "04321 / 987654"]) for (const e of ["€", "EUR", "%", "Euro"]) { const v = zu(`Rückruf ${nr} ${e}`); assert.ok(!/987|4321|171/.test(v.replace(/⟦[^⟧]*⟧/g, "")), v); } } finally { delete globalThis.__rufDavorAlt; }
+    if (GEGEN) globalThis.__rufDavorAlt = true; try { for (const v2 of ["am 03.01.2027 ", "am 3. 1. 27 ", "am 03. 01. 2027 ", "am 3. 1. ", "am 03.01.27, ", "um 14:30 ", "Nr. 5 ", "Kd-Nr. 4711, ", "Seite 12 ", "2027 "]) for (const nr of ["04321 / 98 76 54", "+49 (4321) 987654", "0049 (0) 171 5550123", "0171 / 987 65 43", "0049 (0) 171 9876543/12"]) { const v = zu(v2 + nr); assert.ok(!/98|555|4321|171|65 43/.test(v.replace(/⟦[^⟧]*⟧/g, "").replace(v2, "")), v); } for (const nr of ["+49 (0) 4321 987654", "0049 (0) 171 9876543", "+49 (4321) 987654", "04321 / 987654"]) for (const e of ["€", "EUR", "%", "Euro"]) { const v = zu(`Rückruf ${nr} ${e}`); assert.ok(!/987|4321|171/.test(v.replace(/⟦[^⟧]*⟧/g, "")), v); } } finally { delete globalThis.__rufDavorAlt; }
     for (const s of ["IBAN DE89 3704 0044 0532 0130 00", "Konto 12 34 0049 1234 567 890", "Zähler 1234 0049 5678 9012", "Betrag 5 000 000 EUR", "Umsatz +12 000 000 000 €", "Umsatz +1 234 567 890 €", "Maße 12 0,5 / 3,25 x 0,75 / 12345", "Zeitraum 5 01.02.2026 / 03.04.2026", "Rechnung 5 0,5 % Skonto (03.12.2026) 1.203,00"]) assert.deepEqual(maske.telefonSuchen(s), [], s);
   });
   await fall0("50 000 Buchstaben am Stück halten die Suche nach Anschriften nicht auf (vorher 5 s); Straße und Ort dahinter sind verdeckt", () => {
@@ -552,6 +552,19 @@ await fall("Trennstellen prüfen", async () => {
     for (const w of ["Konto", "Kundennummer", "Versicherungsnummer", "Tel", "Vertrag", "Aktenzeichen"]) for (const d of ["_2026_12_23", "_2026-12-23", "_23.12.2026", "_23_12_2026", "_2026_12", "_12_2026", "_2025_2026", "-2026-12-23"]) assert.equal(zu(`${w}${d}.pdf`), `${w}${d}.pdf`);
     const viele = Array.from({ length: 300 }, (_, i) => `Mara_Testfeld${"abcdefghij"[i % 10]}${"abcdefghij"[(i / 10 | 0) % 10]}${"abc"[i / 100 | 0]}.pdf`).join("\n"), t0 = Date.now(), v = zu(viele);
     assert.ok(!/Mara|Testfeld/.test(v)); assert.ok(Date.now() - t0 < 12000, `${Date.now() - t0} ms`);
+  });
+  const paarText = (v, x, t, y, h) => `${v}${x}${t}${y}${h}`, PAAR = [["Bernd Ahlrichs", "Okka Tiedemann"], ["Okka Tiedemann", "Bernd Ahlrichs"], ["Mara Testfeld", "Jorin Mooskamp"], ["Bernd Ahlrichs-Moor", "Okka Tiedemann-Lühr"], ["Bernd von Ahlrichs", "Okka van der Tiedemann"], ["BERND AHLRICHS", "OKKA TIEDEMANN"]];
+  // je Fall eine frische Sammlung, gemessen direkt an der Maske
+  await fall("Zwei Personen nebeneinander (zwei Unterschriften in einer Zeile): beide ganz verdeckt, mit und ohne Anrede, bei jedem Abstand; der Rückweg stimmt genau", () => {
+    for (const [a, b] of PAAR) for (const t of [" ", "  ", "        ", "\t", " / ", " und ", " | "]) for (const [x, y] of [["", ""], ["Herr ", "Frau "], ["Herrn ", "Frau "], ["Dr. ", "Prof. Dr. "], ["gez. ", "gez. "], ["Vermieter: ", "Mieterin: "]]) for (const [v, h] of [["", ""], ["Mit freundlichen Grüßen\n\n", ""], ["Kiel, 03.01.2027\n", "\nVermieter        Mieterin"]]) {
+      if (t === " " && (/ (?:von|van) /.test(a) || /^[^a-z]+$/.test(a)) && !x) continue; // ohne Trenner nur bei gewöhnlicher Schreibweise zu unterscheiden
+      const s = paarText(v, x + a, t, y + b, h), r = tor5.verdecken(s, {}); assert.equal(r.leck, null, s); assert.ok(!/Ahlrichs|Tiedemann|Bernd|Okka|Mara|Testfeld|Jorin|Mooskamp|Moor|Lühr/i.test(r.text.replace(/⟦[^⟧]*⟧/g, "")), `${JSON.stringify(s)} → ${r.text}`);
+      assert.equal(tor5.zurueck(r.text, r.map).text, s, "Rückweg"); }
+    for (const s of ["Bernd Ahlrichs    Okka Tiedemann    Wiebke Harmsen", "Ahlrichs, Bernd        Tiedemann, Okka", "Bernd Ahlrichs (Vermieter)        Okka Tiedemann (Mieterin)", "Kiel, 03.01.2027 Bernd Ahlrichs        Kiel, 03.01.2027 Okka Tiedemann", "Für den Verein: Bernd Ahlrichs        Für die Stadt: Okka Tiedemann", "Herr B. Ahlrichs        Frau O. Tiedemann", "Eheleute Bernd Ahlrichs Okka Tiedemann"]) { const v = zu(s); assert.ok(!/Ahlrichs|Tiedemann|Bernd|Okka|Harmsen/.test(v), `${s} → ${v}`); }
+  });
+  await fall0("Neben einem Namen bleibt lesbar, was keiner ist: Betrieb, Zweck, Ort, Wochentag", () => {
+    for (const [s, wort] of [["Pflegedienst Beispielhilfe        Mara Testfeld", "Pflegedienst Beispielhilfe"], ["Unterhalt Mara        450,00", "Unterhalt"], ["Taufe Johann Karl Testfeld, 14.03.1902", "Taufe"], ["Stadtwerke Musterstadt        Mara Testfeld", "Stadtwerke Musterstadt"]]) assert.ok(zu(s).includes(wort), `${s} → ${zu(s)}`);
+    for (const z of [" ".repeat(50000), "\t ".repeat(20000), "Mara Testfeld  ".repeat(3000), "Ab Cd / ".repeat(8000)]) { const t0 = Date.now(); maske.namenNebeneinander(`Bernd${z}Okka\n`.repeat(2)); assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`); }
   });
   await fall0("Wächter bleibt still: fertig verdeckter Text und getrennte Alltagswörter lösen nichts aus", () => {
     const N = ["Testfeld", "Klein", "Winter", "Müller", "Stein", "Weiß", "Ernst"], W = [(n) => `${n}-Auftrag`, (n) => `der ${n}-Hof`, (n) => `Scan ${n}2024.pdf`, (n) => `${n.toUpperCase()}-REIFEN`, (n) => `${n}s-Akte`, (n) => `${n}-Bau GmbH`, (n) => `Mail-${n}-Ordner`, (n) => `${n}|42`, (n) => `${n.toUpperCase()} zahlt`, (n) => `https://${n}-shop.example/x`];
