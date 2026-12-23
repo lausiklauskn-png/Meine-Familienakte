@@ -84,7 +84,9 @@ const organizer = () => step("Organizer in der Akte: vor dem Kopieren und Senden
   await page.locator('[data-organizer-seite="bereit"]').waitFor({ timeout: 60000 }); await page.frameLocator("[data-organizer-rahmen]").locator("[data-ordner-wahl]").waitFor({ timeout: 60000 });
   const fr = page.frames().find((x) => /apps\/organizer\/index\.html/.test(x.url())), frage = (t) => fr.evaluate((t) => window.DO_RAHMEN.leckPruefen(t), t);
   const de = await frage(`=== D01 ===\n${DEUTSCH}`); const l1 = frage(`=== D01 ===\n${ENGLISCH}`); await pruefen(page, true); await page.screenshot({ path: `${bilder}organizer-1280.png` }); await nein(page); const a = await l1;
+  const l3 = frage(`=== D01 ===\n${DEUTSCH}\n=== D02 ===\n${ENGLISCH}\n=== D03 ===\n${DEUTSCH}`); await pruefen(page, true); await nein(page); const c = await l3, selbst = await fr.evaluate(() => window.DO_RAHMEN.fremdFragt); // nur der fremde Brief bleibt zurück, der Organizer fragt nicht noch einmal
   const l2 = frage(`=== D01 ===\n${ENGLISCH}`); await pruefen(page, true); await ja(page); const b = await l2; await ctx.close();
+  soll(selbst === true && c.leck === true && String(c.kennungen) === "D02", { c, selbst });
   return soll(de.leck === false && a.leck === true && /^Nicht weitergegeben/.test(a.grund) && b.leck === false, { de, a, b });
 });
 for (const w of [pseudo, stern, direkt, organizer]) await w().catch((e) => fail("Ablauf", String(e?.message || e)));

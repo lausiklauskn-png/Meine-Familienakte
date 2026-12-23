@@ -227,6 +227,7 @@
     if (!leckAlt && akte() && typeof akte().leckPruefen === "function") W.DO_RAHMEN.leckPruefen = function (text) {
       return akte().leckPruefen(String(text || "")).then(function (r) { return { leck: !!(r && r.leck), grund: String((r && r.grund) || ""), kennung: r && r.kennung ? String(r.kennung) : undefined, kennungen: r && Array.isArray(r.kennungen) ? r.kennungen.map(String) : [] }; });
     };
+    if (W.DO_RAHMEN.leckPruefen && akte().fremdFragt === true) W.DO_RAHMEN.fremdFragt = true; // 2.28.139: die Akte fragt bei anderer Sprache selbst, der Organizer nicht noch einmal
     // 2.28.123 (DO-Vorschlag): Wahl „Gesundheit verdeckt / frei“ der Akte; im Zweifel „verdeckt“ (wie ohne Haken).
     var gesAlt = false; try { gesAlt = !!W.parent.__gesundheitZurKiAlt; } catch { /* ohne Hülle */ }
     if (!gesAlt && akte() && typeof akte().gesundheitZurKi === "function") W.DO_RAHMEN.gesundheitZurKi = function () { try { return akte().gesundheitZurKi() === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } };
