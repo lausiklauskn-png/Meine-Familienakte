@@ -79,6 +79,17 @@ try {
     await karte.locator("[data-postfach-oeffnen]").click(); await page.locator("[data-postfach]").waitFor();
     return soll(bleibt === 1, { bleibt });
   });
+  // 23.12.2026 (HS5, Hinweis der Privaten Akte): in Private Brain gehen „KI zu Datei“, Texterkennung und Bildbeschreibung mit eigenem Schlüssel ohne Maske hinaus. Dieser Teil ist im
+  // Postfach der Akte nicht dabei. Bringt ihn ein Nachzug mit, wird dieser Schritt rot. GEGEN=1: die Wege sind da – ROT.
+  await step("Postfach der Akte: kein KI-Weg ohne Maske – auch mit hinterlegtem Schlüssel keine Funktion, keine Adresse, keine Anfrage", async () => {
+    const WEGE = ["mistralChat", "mistralOcr", "mistralOcrPdf", "googleVisionEU", "mistralDescribe"], raus = []; await context.route(/^https:\/\/(?:api\.mistral\.ai|eu-vision\.googleapis\.com|vision\.googleapis\.com|api\.anthropic\.com|api\.openai\.com)\//, (r) => { raus.push(r.request().url()); return r.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
+    const fr = page.frames().find((x) => /apps\/pb-mail\//.test(x.url())); await fr.evaluate(() => { localStorage.setItem("cb_ai_provider", "mistral"); localStorage.setItem("cb_ai_key", "erfunden"); });
+    if (process.env.GEGEN === "1") await fr.evaluate(() => { window.mistralDescribe = () => fetch("https://api.mistral.ai/v1/chat/completions", { method: "POST", body: "Bild" }); });
+    const da = await fr.evaluate(async (w) => { const l = w.filter((n) => typeof window[n] === "function"); for (const n of l) await Promise.resolve(window[n](new Blob(["x"]))).catch(() => {}); return l; }, WEGE);
+    const adressen = await fr.evaluate(async () => { const aus = []; for (const s of document.querySelectorAll("script")) { const t = s.src ? await (await fetch(s.src)).text() : s.textContent; if (/https:\/\/(?:api\.mistral\.ai|(?:eu-)?vision\.googleapis|api\.anthropic|api\.openai)/.test(t)) aus.push(s.src || "inline"); } return aus; });
+    await fr.evaluate(() => { localStorage.removeItem("cb_ai_provider"); localStorage.removeItem("cb_ai_key"); });
+    return soll(!da.length && !adressen.length && !raus.length, { da, adressen, raus });
+  });
   await step("Schließen führt zurück in die Akte", async () => { await page.locator("[data-postfach-schliessen]").click(); return soll(await page.locator("[data-postfach]").count() === 0, "offen"); });
   await step("Echtes pb-mail (Private Brain Pro 1.0.74), Handy 412 px: „‹“ im Postfach geht Ebene für Ebene zurück und schließt auf der Ordner-Ebene den Rahmen", async () => {
     await karte.locator("[data-postfach-oeffnen]").click(); await page.locator("[data-postfach]").waitFor();

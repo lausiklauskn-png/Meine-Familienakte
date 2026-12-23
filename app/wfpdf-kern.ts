@@ -107,7 +107,7 @@ export async function scannen(opt: { titel?: string; fertigText?: string; name?:
   for (const d of ["pdf-lib.min.js", "scan-bild.js", "blatt.js", "zip.js", "scanner.js"]) await skript(d);
   await reinBinden();
   const SC = w().WFP!.Scanner!;
-  w().WFP!.wegeAus = ["chrome", "kiErkennen", "chatgpt"]; // 2.28.139: ChatGPT bekäme das Seitenbild unverdeckt – gibt es in der Akte nicht (Kern ab 1.2.15; bis dahin wfpdf-fa/scanner.css)
+  w().WFP!.wegeAus = ["chrome", "kiErkennen", "chatgpt"]; // 2.28.139: ChatGPT bekäme das Seitenbild unverdeckt – gibt es in der Akte nicht (Kern ab 1.2.15)
   const b = basis();
   const vb = vendorBasis();
   SC.pfade({ vendor: b, scanic: `${vb}scanic/`, ocr: vb });

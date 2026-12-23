@@ -72,13 +72,10 @@
   })();
   // 0b. Wege, auf denen Text oder Seitenbilder unverdeckt hinausgingen (2.28.139, HS5 23.12.2026): in der Akte liegen Gesundheits- und Personendaten. „Mit
   //     Chrome übersetzen“ (Text an Google), „Mit KI erkennen“ und ChatGPT im Scanner (Seitenbild – ein Bild kann die Maske nicht verdecken) gibt es hier nicht.
-  //     `wegeAus` wirkt im Kern ab 1.2.15 (Knopf, Hilfe, Datenschutztext); bis dahin blendet fa-wfpdf-thema.css sie aus, und ein Tipp darauf tut nichts.
+  //     `wegeAus` nimmt sie im Kern (ab 1.2.15) ganz heraus: Knopf, Hilfe und die Funktion dahinter; auf der Datenschutzseite macht das tools/wfpdf-app-patch.mjs.
   //     Dazu ein Riegel am Netz: eine Anfrage mit Bild an eine KI verlässt den Rahmen nie, gleich woher sie kommt.
-  var UNVERDECKT = '[data-weg="chrome"], [data-tabreihe], .wahl[data-ki], [data-bildki], [data-bildnach], [data-bildholen]';
   if (!W.__wegeAlt) { // __wegeAlt: Gegenprobe
     W.WFP = W.WFP || {}; W.WFP.wegeAus = ["chrome", "kiErkennen", "chatgpt"];
-    document.documentElement.setAttribute("data-fa-verdeckt", "1");
-    W.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest(UNVERDECKT)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     var netz = W.fetch; if (netz) W.fetch = function (u, o) {
       var k = o && typeof o.body === "string" ? o.body : "";
       if (k && /"(?:image_url|media_type)"\s*:|"type"\s*:\s*"image"|data:image\//.test(k)) return Promise.reject(new Error("Seitenbilder gehen aus der Akte nicht an eine KI."));

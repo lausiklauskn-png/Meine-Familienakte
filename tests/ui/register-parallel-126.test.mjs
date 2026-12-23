@@ -49,6 +49,20 @@ try {
     const { ctx, page } = await seite(true); const r = await parallel(page); await ctx.close();
     return soll(r.fehler.length >= 1 && /zwischenzeitlich/.test(r.fehler.join(" ")), r) && `abgewiesen: ${r.fehler.length} („${r.fehler[0]?.slice(0, 50)}…“)`;
   });
+  // 2.28.139 (CI-Fund „fristen-sicher“): „Geprüft lokal speichern“ traf auf die im Hintergrund eingetragene Frist und wurde abgewiesen
+  const ablegen = (page) => page.evaluate(async () => {
+    const f = window.__vaultFixture, h = await f.browserVault(), datei = new File(["Erfundene Ladung zur Probe.".repeat(2000)], "Ladung Parallel.txt", { type: "text/plain", lastModified: 3 });
+    const vorgang = await f.createLocalFamilyRecord(h, { recordType: "case", data: { title: "Probe-Vorgang" }, status: "offen", source: "Probe", notes: null }), P = FileSystemDirectoryHandle.prototype, echt = P.getFileHandle; let gestoert = 0;
+    // während die Datei geschrieben wird, trägt ein anderer Vorgang eine Frist ein
+    P.getFileHandle = async function (name, o) { const r = await echt.call(this, name, o); if (/Ladung/.test(name) && o?.create && !gestoert++) await f.createLocalScheduleBundle(h, { recordType: "deadline", title: "Frist im Hintergrund", dueAt: "2030-10-21", references: [] }); return r; };
+    let fehler = "", id = ""; try { id = (await f.saveLocalDocument(h, datei, { category: "Finanzen & Bank", documentDate: "2026-12-01", notes: null, titel: "Ladung Parallel", assignmentLinks: [{ toType: "case", toId: vorgang.id, relationType: "gehört zu" }] })).id; } catch (e) { fehler = String(e?.message || e).slice(0, 90); } finally { P.getFileHandle = echt; }
+    const d = await f.readLocalVaultData(h), text = id ? await (await f.readLocalDocumentFile(h, id)).text().catch(() => "") : "";
+    return { gestoert, fehler, dok: d.documents.filter((x) => x.titel === "Ladung Parallel").length, frist: d.records.filter((x) => x.data?.title === "Frist im Hintergrund").length, bezug: d.relations.filter((x) => x.fromId === id && x.toId === vorgang.id).length, datei: text.length };
+  });
+  for (const alt of [false, true]) await step(alt ? "Gegenprobe alter Stand: das Ablegen wird abgewiesen, das Dokument fehlt" : "Ablegen, während ein anderer Vorgang eine Frist einträgt: Dokument (einmal), Verknüpfung, Datei und Frist sind da", async () => {
+    const { ctx, page } = await seite(alt); const r = await ablegen(page); await ctx.close();
+    return soll(alt ? /zwischenzeitlich/.test(r.fehler) && r.dok === 0 && r.frist === 1 : !r.fehler && r.gestoert >= 1 && r.dok === 1 && r.frist === 1 && r.bezug === 1 && r.datei === 54000, r) && JSON.stringify(r);
+  });
   // 2.28.136 (CI-Fund auf #467): beim Ersetzen fehlt die Registerdatei für Millisekunden – das darf nie wie eine leere Akte aussehen
   const luecke = (page) => page.evaluate(async () => {
     const f = window.__vaultFixture, h = await f.browserVault(), P = FileSystemDirectoryHandle.prototype, echt = P.getFileHandle;

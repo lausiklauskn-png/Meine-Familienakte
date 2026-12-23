@@ -195,5 +195,3 @@ body.scan-offen{overflow:hidden}
 .scan .knopf,.scan-dlg .knopf{min-height:var(--knopf-hoehe,36px);height:var(--knopf-hoehe,36px);padding:var(--knopf-pad,6px 12px);font-size:var(--knopf-schrift,14px);line-height:1.2;border-radius:8px;white-space:nowrap}
 .scan .scan-aktionen .knopf{min-height:var(--knopf-hoehe,36px);padding:var(--knopf-pad,6px 12px)}
 .scan .zeile,.scan-dlg .zeile,.scan-aktionen{gap:var(--knopf-luecke,6px)}
-/* ChatGPT im Scanner schickt das Seitenbild unverdeckt hinaus: in der Akte nicht vorhanden (2.28.139; im Kern ab 1.2.15 über WFP.wegeAus) */
-.scan .scan-knoepfe:has([data-bildki]),.scan .scan-knoepfe:has([data-bildki])+.hinweis{display:none!important}
