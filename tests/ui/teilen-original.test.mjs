@@ -27,9 +27,11 @@ try {
     await page.waitForFunction(() => (window.__capState.geteilt || []).length === 1, null, { timeout: 20000 });
     const g = await page.evaluate(() => window.__capState.geteilt[0]);
     // Geteilt wird unter dem Namen des Dokuments (nicht dem gespeicherten Dateinamen mit Datum und Prüfsumme davor).
-    const groesse = await page.evaluate(async (docId) => { const f = window.__vaultFixture; const h = await f.browserVault(); const file = await f.readLocalDocumentFile(h, docId); const d = (await f.readLocalVaultData(h)).documents.find((x) => x.id === docId); return { bytes: file.size, name: d.originalName }; }, id);
+    const groesse = await page.evaluate(async (docId) => { const f = window.__vaultFixture; const h = await f.browserVault(); const file = await f.readLocalDocumentFile(h, docId); const d = (await f.readLocalVaultData(h)).documents.find((x) => x.id === docId); return { bytes: file.size, name: d.originalName, titel: d.titel || "" }; }, id);
+    // 2.28.141 (Klaus/HS5): mit Titel heißt die geteilte Datei wie der Titel (Zeichenregeln: scripts/run-titel-schema-tests.mjs), sonst wie die Datei
+    const erwartet = groesse.titel ? `${groesse.titel.replace(/\s+·\s+/g, " - ").replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim()}.pdf` : groesse.name;
     const meldung = await page.locator(".notice, [aria-live]").allInnerTexts();
-    return soll(g.bytes === groesse.bytes && g.bytes > 0 && g.name === groesse.name && /gewählte App/.test(meldung.join(" ")), { g, groesse, meldung }) && `${g.name} · ${g.bytes} Bytes an die Hülle`;
+    return soll(g.bytes === groesse.bytes && g.bytes > 0 && g.name === erwartet && /gewählte App/.test(meldung.join(" ")), { g, groesse, meldung }) && `${g.name} · ${g.bytes} Bytes an die Hülle`;
   });
 
   await step("Bibliothek: „Öffnen“ einer PDF bleibt in der App (eigene Vorschau, nichts an „Öffnen mit“)", async () => {

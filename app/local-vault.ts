@@ -6,7 +6,8 @@ import { pdfStandMerken } from "./pdf-rein.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
 import { cockpitRecordLabel } from "../lib/family-cockpit.ts";
-import { FELD_WORT, HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, artAusNotiz, notizMitFeld, notizSetzen, notizWert, unterlagenAusRegister, type AkteFeld, type AkteUnterlage } from "../lib/akte-vorbild.ts";
+import { FELD_WORT, HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, artAusNotiz, notizMitFeld, notizSetzen, notizWert, unterlagenAusRegister, type AkteFeld, type AkteUnterlage, type EinordnenVorschlag } from "../lib/akte-vorbild.ts";
+import { schemaVorschlaege } from "../lib/titel-schema.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
@@ -3474,6 +3475,12 @@ export async function dokumenteMailHerkunftSetzen(handle: FileSystemDirectoryHan
 export async function vorbildUnterlagen(handle: FileSystemDirectoryHandle): Promise<AkteUnterlage[]> {
   const index = await readIndex(handle);
   return unterlagenAusRegister(index.documents, index.relations, index.auditLog, (d) => dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]));
+}
+
+/** 2.28.141: Vorschläge für „Titel an das Schema anpassen (n)“ aus dem Register (nur lesen; Regeln in lib/titel-schema.ts). */
+export async function titelSchemaVorschlaege(handle: FileSystemDirectoryHandle): Promise<EinordnenVorschlag[]> {
+  const index = await readIndex(handle);
+  return schemaVorschlaege(index.documents, index.auditLog);
 }
 
 export type FeldSetzen = { id: string; feld: AkteFeld; wert: string };
