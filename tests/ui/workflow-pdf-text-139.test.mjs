@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, soll, check, summary, collectErrors, ROOT } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { karteZuId } from "./_bibliothek.mjs";
+import { echteFehler } from "./_wfpdf.mjs";
 const GEGEN = process.env.GEGEN === "1", FOTO = process.env.FOTO === "1" && path.join(ROOT, "docs/vorschau/2.28.139"); if (FOTO) mkdirSync(FOTO, { recursive: true });
 const ordner = path.join(ROOT, "tests/testdateien/text-aendern"), sha = (b) => createHash("sha256").update(b).digest("hex");
 const app = await startApp(), browser = await launchBrowser();
@@ -70,7 +71,6 @@ try {
     const { feld } = await schreiben(r, wort, "Neuwort"); await foto("text-scan"); await r.locator("[data-ta-ok]").click(); await feld.waitFor({ state: "detached", timeout: 90000 }); const t = await seitentext(r);
     return soll(unveraendert[0] === vorher && !unveraendert[1] && t.includes("Neuwort"), { vorher, unveraendert, wort, t: t.slice(0, 200) });
   });
-  // Der Kern meldet ein abgebrochenes Zeichnen (Zoom an die Zeile heran) als Fehler in der Konsole; er zeichnet danach neu.
-  const echt = errors.filter((e) => !/RenderingCancelledException/.test(e)); check(!echt.length, "keine Seitenfehler", echt.join(" | "));
+  const echt = echteFehler(errors); check(!echt.length, "keine Seitenfehler", echt.join(" | "));
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Workflow PDF: Text ändern"));

@@ -10,3 +10,5 @@ export async function werkzeug(raum, gruppe, id) {
 export async function felderSetzen(raum) { if (!await raum.locator("#sc-ed.wpp-felder-an").count()) await werkzeug(raum, "ausfuellen", "felder"); await raum.locator('[data-t="text"]').waitFor(); }
 /** Modus „Ausfüllen“ des Kerns. */
 export async function ausfuellen(raum) { if (await raum.evaluate(() => window.__wfpdf.S.modus) !== "ausfuellen") await werkzeug(raum, "ausfuellen", "ausfuellen"); }
+/** Der Kern meldet ein abgebrochenes Zeichnen (Seite wird gerade neu gebaut oder herangezoomt) in der Konsole als Fehler und zeichnet danach neu: kein Seitenfehler. */
+export const echteFehler = (errors) => errors.filter((e) => !/^console: RenderingCancelledException\b/.test(e));

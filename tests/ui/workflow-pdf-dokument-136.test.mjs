@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, soll, check, summary, collectErrors, ROOT } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { karteZuId } from "./_bibliothek.mjs";
-import { felderSetzen, werkzeug } from "./_wfpdf.mjs";
+import { echteFehler, felderSetzen, werkzeug } from "./_wfpdf.mjs";
 const GEGEN = process.env.GEGEN === "1", FOTO = process.env.FOTO === "1" && path.join(ROOT, "docs/vorschau/2.28.136");
 if (FOTO) mkdirSync(FOTO, { recursive: true });
 // Erfundener Vertrag, drei Seiten mit Textebene
@@ -115,6 +115,6 @@ try {
     const n = await r.evaluate(async () => (await window.WFP.DB.all("docs")).map((d) => d.pages.length).sort().join());
     return soll(await blaetter(r) === "13" && n === "2,3" && teilen === "In die Akte", { n, teilen });
   });
-  check(!errors.length, "keine Seitenfehler", errors.join(" | "));
+  const echt = echteFehler(errors); check(!echt.length, "keine Seitenfehler", echt.join(" | "));
 } finally { await browser.close(); await app.stop(); }
 process.exit(summary("Workflow PDF: Dokumentansicht"));
