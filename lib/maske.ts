@@ -988,6 +988,8 @@ export function maskeFunde(text: string): Fund[] {
     for (const m of text.matchAll(STRASSE_GROSS_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
     for (const m of text.matchAll(STRASSE_ZUSATZ_RE)) out.push({ type: "ADRESSE", value: m[0].trim() });
     for (const m of text.matchAll(STRASSE_AM_RE)) if (M11_AUS() || !keineStrasse(m[1].replace(/^(?:Am|An der|An den|Im|In der|In den|Auf dem|Auf der|Zum|Zur|Hinter der|Hinter dem|Unter den|Vor dem)\s+|\s+\d.*$/gu, ""))) out.push({ type: "ADRESSE", value: m[1].trim() });
+    // 2.28.139: „AM MARKT 81, 25813 HUSUM“, „ZUR MÜHLE 7“ in GROSS in einer Zeile
+    if (!(globalThis as { __ortAlt?: boolean }).__ortAlt) for (const m of text.matchAll(/(?<![\p{L}\p{N}])(?:AM|AN DER|AN DEN|AN DEM|IM|IN DER|IN DEN|AUF DEM|AUF DER|ZUM|ZUR|HINTER DER|HINTER DEM|UNTER DEN|VOR DEM|BEI DER|BEIM|OP DE|BI DE)[ \t]+([A-ZÄÖÜ][A-ZÄÖÜß-]{2,}(?:[ \t]+[A-ZÄÖÜ][A-ZÄÖÜß-]{2,}){0,2})[ \t]+[1-9]\d{0,2}(?:[ \t]?[A-Za-z](?![\p{L}]))?(?=[ \t]*(?:,|\n|$|(?:D-)?\d{5}(?!\d)))/gu)) if (!keineStrasse(m[1])) out.push({ type: "ADRESSE", value: m[0].trim() });
     // Anschriftblock: Zeile mit Hausnummer direkt über der Zeile „PLZ Ort“ = Straße, auch ohne Straßenwort („Lerchenstieg 14⏎24999 Beispielhausen“).
     if (!H2_AUS()) { const zz = text.split("\n"); zz.forEach((z, i) => {
       const n = zz.slice(i + 1).find((x) => x.trim()) || "";
@@ -996,8 +998,9 @@ export function maskeFunde(text: string): Fund[] {
     // Runde 5 (N4): steht DAVOR eine Anschrift (Straße/⟦ADRESSE⟧ in derselben Zeile oder darüber, „wohnhaft (in)“), ist PLZ + Ort ein Ort –
     // egal, welches Wort folgt („…, Deichweg 3, 24999 Beispielhausen wegen Forderung“, „z. Hd.“, „geb.“)
     if (!H7_AUS()) {
+      const ORTW_ALT = "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ ](?:(?:am|an der|bei|im|ob der|a\\.[ ]?d\\.|v\\.[ ]?d\\.|i\\.|a\\.|b\\.)[ ])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}";
       const ORTW = H7B_AUS() ? "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ \\t](?:(?:am|an der|bei|im|ob der)[ \\t])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}"
-        : "[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ ](?:(?:am|an der|bei|im|ob der|a\\.[ ]?d\\.|v\\.[ ]?d\\.|i\\.|a\\.|b\\.)[ ])?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*){0,2}";
+        : (globalThis as { __ortAlt?: boolean }).__ortAlt ? ORTW_ALT : `(?:(?:St|Skt|Hl)\\.[ ]?)?${ORTW_ALT}(?:[ ]a\\.[ ]?[A-ZÄÖÜ]\\.|[ ]?\\((?:Saale|Oder|Main|Elbe|Donau|Neckar|Rhein|Mosel|Weser|Spree|Havel|Lahn|Ruhr|Lippe|Harz|Allgäu|Ostsee|Nordsee|Holst(?:ein|\\.)|Westf(?:alen|\\.)|Westfalen|Sachsen|Bayern|Hessen|Pfalz|Schwarzwald|Taunus|Eifel|Rügen|Usedom)\\)|/(?:Saale|Oder|Main|Elbe|Donau|Rhein|Ostsee|Nordsee|Holstein|Westfalen|Weser|Neckar)(?!\\p{L}))?`; // „66386 St. Ingbert“, „06108 Halle (Saale)“, „60311 Frankfurt a. M.“
       const STR = "(?:(?<!\\p{L})\\p{L}*(?:straße|strasse|str\\.|weg|allee|platz|gasse|ring|damm|ufer|chaussee|stieg|pfad|hof|markt|berg|feld|garten|park|redder|twiete|kamp)[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?|⟦ADRESSE-\\d+⟧|\\p{Lu}\\p{Ll}+[ \\t]+\\d{1,4}[ \\t]?[a-zA-Z]?(?=[ \\t]*(?:\\n|$)))";
       // Runde 6: auch nur Leerzeichen zwischen Straße und PLZ („Musterweg 1 24999 Beispielhausen info@…“, Fußzeile)
       for (const m of text.matchAll(new RegExp(`(?:${STR}[ \\t]*(?:[,;|•·–—*-][ \\t]*|\\n[ \\t]*${H7B_AUS() ? "" : "|(?<=\\d[a-zA-Z]?)[ \\t]+"})|wohnhaft(?:[ \\t]+in)?[ \\t]+${H7C_AUS() ? "" : "|(?<![\\\\p{L}])(?:aus|in|geboren\\\\s+in)[ \\\\t]+"})(?:D-)?(\\d{5}[ \\t]+${ORTW})`, "gmu"))) {
@@ -1007,8 +1010,10 @@ export function maskeFunde(text: string): Fund[] {
       { const ORT_DANACH = new RegExp(`^(?:[ \\t]*[,;|•·–—*./-]?[ \\t]*)(?:D-)?(\\d{5}[ \\t]+${ORTW})`, "u");
         for (const s of LECK_TEILE_AUS() ? [] : new Set([...strassenSuchen(text), ...Array.from(text.matchAll(STRASSE_RE), (m) => m[0])])) for (let i = /\d/.test(s) ? text.indexOf(s) : -1; i >= 0; i = text.indexOf(s, i + s.length)) { const v = ORT_DANACH.exec(text.slice(i + s.length, i + s.length + 120))?.[1]; if (v && !v.trim().split(/[ \t]+/).slice(1).some((x) => KEIN_ORT.test(x) || istFeldwort(x))) out.push({ type: "ORT", value: v.trim() }); } }
     }
+    // 2.28.139: eindeutige Ortsnamen mit Zusatz überall („66386 St. Ingbert“, „06108 Halle (Saale)“) – sonst bliebe die Hälfte stehen
+    if (!(globalThis as { __ortAlt?: boolean }).__ortAlt) for (const m of text.matchAll(/(?<![\d.,/])\d{5}[ \t]+(?:(?:St|Skt|Hl)\.[ ]?[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*(?:[ ](?:im|am|an der|in)[ ][A-ZÄÖÜ][a-zäöüß]+)?|[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)*[ ]?(?:a\.[ ]?[A-ZÄÖÜ]\.|\((?:Saale|Oder|Main|Elbe|Donau|Neckar|Rhein|Mosel|Weser|Spree|Havel|Lahn|Ruhr|Lippe|Harz|Allgäu|Ostsee|Nordsee|Holst(?:ein|\.)|Westf(?:alen|\.)|Sachsen|Bayern|Hessen|Pfalz|Schwarzwald|Taunus|Eifel|Rügen|Usedom)\)))/gu)) out.push({ type: "ORT", value: m[0].trim() });
     // 2.28.138: PLZ und Ort in GROSS unter oder hinter einer Hausnummer („FLIEDERWEG 3⏎25813 HUSUM“, „Fliederstr. 4, 25813 BAD OLDESLOE“)
-    if (!LECK_TEILE_AUS() && !(globalThis as { __maske16Aus?: boolean }).__maske16Aus) for (const m of text.matchAll(/(?:(?<=\p{L}[.]?[ \t]{1,3})\d{1,4}[ \t]?[a-zA-Z]?|⟧|Postfach[ \t]+[\d \t]{2,12})[ \t]*(?:[,;|•·–—*-][ \t]*|\n[ \t]*|[ \t]+)(?:D-)?(\d{5}[ \t]+[A-ZÄÖÜ]{3,}(?:(?:[ -]|[ ](?:AM|AN DER|BEI|IM|OB DER)[ ])[A-ZÄÖÜ]{3,}){0,2})(?![\p{L}\p{N}])/gu)) { const v = m[1].trim(); if (!v.split(/[ \t-]+/).slice(1).some((x) => KEIN_ORT.test(x) || istFeldwort(x) || istFormwort(x) || KZ_NICHT.has(x) || G_ABK.has(x))) out.push({ type: "ORT", value: v }); }
+    if (!LECK_TEILE_AUS() && !(globalThis as { __maske16Aus?: boolean }).__maske16Aus) for (const m of text.matchAll(/(?:(?<=\p{L}[.]?[ \t]{1,3})\d{1,4}[ \t]?[a-zA-Z]?|⟧|Postfach[ \t]+[\d \t]{2,12})[ \t]*(?:[,;|•·–—*-][ \t]*|\n[ \t]*|[ \t]+)(?:D-)?(\d{5}[ \t]+(?:ST\.[ ]?|BAD[ ])?[A-ZÄÖÜ]{3,}(?:(?:[ -]|[ ](?:AM|AN DER|BEI|IM|OB DER)[ ])[A-ZÄÖÜ]{3,}){0,2}(?:[ ]?\((?:SAALE|ODER|MAIN|ELBE|DONAU|NECKAR|RHEIN|OSTSEE|HARZ)\))?)(?![\p{L}\p{N}])/gu)) { const v = m[1].trim(); if (!v.split(/[ \t-]+/).slice(1).some((x) => KEIN_ORT.test(x) || istFeldwort(x) || istFormwort(x) || KZ_NICHT.has(x) || G_ABK.has(x))) out.push({ type: "ORT", value: v }); }
     // Runde 6 (H2-Rest): Straße allgemein – großes Wort + Hausnummer + Trennzeichen/zwei Leerzeichen und danach PLZ + Ort in derselben Zeile
     // („Krähenwinkel 3  24999 …“, „Lerchenkoppel 12 • 24999 …“), auch ohne Straßen-Endung
     if (!H7C_AUS()) for (const m of text.matchAll(/(?<![\p{L}\p{N}])(\p{Lu}[\p{L}ß.']+(?:-[\p{L}ß.']+){0,4}(?: \p{L}[\p{L}ß.']+(?:-[\p{L}ß.']+){0,4}){0,2}[ \t]+\d{1,4}[ \t]?[a-zA-Z]?)(?:[ \t]*[,;|•·–—*][ \t]*|[ \t]{2,})(?:D-)?\d{5}[ \t]+\p{Lu}/gu)) {
@@ -1166,15 +1171,16 @@ export type MaskeWahl = { eigenerDurchlauf?: boolean; firmen?: boolean;
 // einer Grußformel steht. Zwei großgeschriebene Wörter allein („Arzt Befund“, „Nebenkosten Reparatur“) sind kein Name mehr, und eine
 // Firma mit Rechtsform bleibt lesbar – außer es steckt ein so erkannter Name darin (dann wird nur der Name verdeckt).
 const N_WORT = "\\p{Lu}\\p{Ll}+(?:[-']\\p{Lu}?\\p{Ll}+)*";
+const N_ZU = "(?:(?:von der|von dem|van der|van den|von|van|vom|de|der|zu|zur|ten|ter|al|el)[ \\t]+)?"; // „Zora von Heydekamp“ unter dem Gruß oder über der Anschrift
 const TITEL_NAME_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:Dr|Prof)\\.(?:[ \\t]*(?:Dr|Prof|med|dent|jur|rer|nat|phil|h\\.\\s?c|Ing|habil)\\.)*[ \\t]+(${N_WORT}(?:[ \\t]+${N_WORT}){0,2})`, "gu");
 /** Name unter bzw. hinter der Grußformel – am Zeilenende oder vor Komma/Semikolon/Punkt („Mit freundlichen Grüßen Ole Brink,
  *  Hausverwaltung …“, Befund Datei-Organizer 10.12.2026: vorher nur am Zeilenende). */
-const GRUSS_NAME_RE = new RegExp(`(?:Gr(?:ü|ue)(?:ß|ss)en?|Gru(?:ß|ss)|Hochachtungsvoll|gez\\.|i\\.\\s?A\\.|i\\.\\s?V\\.)[,!.]?\\s+(${N_WORT}(?:[ \\t]+${N_WORT}){1,2})[ \\t]*(?=[,;]|\\.(?!\\p{L})|\\n|$)`, "gu");
+const GRUSS_NAME_RE = new RegExp(`(?:Gr(?:ü|ue)(?:ß|ss)en?|Gru(?:ß|ss)|Hochachtungsvoll|gez\\.|i\\.\\s?A\\.|i\\.\\s?V\\.)[,!.]?\\s+(${N_WORT}(?:[ \\t]+${N_ZU}${N_WORT}){1,2})[ \\t]*(?=[,;]|\\.(?!\\p{L})|\\n|$)`, "gu");
 /** Empfängerzeile eines Briefs: am Zeilenanfang „An“/„An:“, „z. Hd.“ oder „Empfänger:“ und danach zwei oder drei Namenswörter bis zum
  *  Komma oder Zeilenende („An Mara Testfeld, Lindenweg 12“). Firmen und Stellen fallen weg (FIRMA_IN_ZEILE). */
-const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An:?|z\\.\\s?Hd\\.?:?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
+const ADRESS_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An:?|z\\.\\s?Hd\\.?:?|Empf(?:ä|ae)nger(?:in)?:)[ \t]+(${N_WORT}(?:[ \t]+${N_ZU}${N_WORT}){1,2})[ \t]*(?=,|\n|$)`, "gu");
 /** Anschrift „Familie Erika Muster“ / „An Familie Muster“ (2.28.115, Probe „Mit KI einordnen“: der Name ging unverdeckt an die KI). */
-const FAMILIE_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An[ \t]+)?Familie[ \t]+(${N_WORT}(?:[ \t]+${N_WORT}){0,2})[ \t]*(?=,|\n|$)`, "gu");
+const FAMILIE_NAME_RE = new RegExp(`(?:^|\n)[ \t]*(?:An[ \t]+)?Familie[ \t]+(${N_ZU}${N_WORT}(?:[ \t]+${N_ZU}${N_WORT}){0,2})[ \t]*(?=,|\n|$)`, "gu");
 /** Vertragsparteien „zwischen Ole Brink und Mara Testfeld“ (auch mit „Herrn“/„Frau“ davor): je Seite Vorname und Nachname. Eine Seite,
  *  die eine Firma oder Stelle ist (FIRMA_IN_ZEILE, `stelleWort`) oder mit Rechtsform dasteht, bleibt lesbar. */
 // Anrede mit vollem Namen (B10, 10.12.2026: „Liebe Hiltrud Beispielfrau,“ ging ohne Akte-Profil lesbar an die KI).
@@ -1208,7 +1214,7 @@ export function namenNachStelle(text: string): string[] {
       // Firma mit Rechtsform bleibt lesbar („Ole Brink GmbH“).
       const ende = m.indices?.[i]?.[1] ?? ((m.index || 0) + m[0].length);
       if ((re === ZWISCHEN_NAME_RE || re === ZWISCHEN_RECHTS_RE) && RECHTSFORM_DANACH.test(text.slice(ende))) continue;
-      if (!w.split(/\s+/).some((x) => istStopp(x))) out.push(w);
+      const nurNamen = w.split(/\s+/).filter((x) => !N_PARTIKEL.test(x)); if (nurNamen.length && !nurNamen.some((x) => istStopp(x))) out.push(w); // „Zora von Heydekamp“: „von“ zählt nicht
     }
   }
   if (!N124_AUS()) out.push(...namenUeberAnschrift(text));
@@ -1221,9 +1227,9 @@ const GEWERBE = /(?:haus|häuser|werk|werkstatt|markt|zentrum|center|service|die
 function namenUeberAnschrift(text: string): string[] {
   const z = text.split("\n").map((x) => x.trim()), out: string[] = [];
   for (let i = 0; i + 2 < z.length; i++) {
-    if (!new RegExp(`^${N_WORT}(?:[ \\t]+${N_WORT}){1,2}$`, "u").test(z[i])) continue;
+    if (!new RegExp(`^${N_WORT}(?:[ \\t]+${N_ZU}${N_WORT}){1,2}$`, "u").test(z[i]) && ((globalThis as { __grossBlockAlt?: boolean }).__grossBlockAlt || !new RegExp(`^${G_KETTE}(?:[ \\t]+(?:${G_ZUSATZ}[ \\t]+)?${G_KETTE}){1,2}$`, "u").test(z[i]) || z[i].split(/[ \t]+/).some((x) => !N_PARTIKEL.test(x) && keinGross(x, true)))) continue; // „JORIN MOOSKAMP⏎LINDENALLEE 12A⏎25813 HUSUM“
     if (!/^\p{Lu}[^\n]{1,40}?\s\d{1,4}\s?[a-zA-Z]?$/u.test(z[i + 1]) || !/^(?:D-)?\d{5}\s+\p{Lu}/u.test(z[i + 2])) continue;
-    const w = z[i].split(/[ \t]+/);
+    const w = z[i].split(/[ \t]+/).filter((x) => !N_PARTIKEL.test(x));
     if (w.some((x) => GEWERBE.test(x) || stelleWort(x) || istFormwort(x) || istFeldwort(x) || istStopp(x)) || FIRMA_IN_ZEILE.test(z[i])) continue;
     out.push(z[i]);
   }
@@ -1402,18 +1408,18 @@ export function tabelleOhneTrenner(text: string): Array<{ art: string; wert: str
     if (kopf.slice(0, erste).some((x) => x !== "0" && x !== "G" && x !== "Z")) continue;
     let letzte = erste; while (kopf[letzte + 1] === "N" || kopf[letzte + 1] === "V") letzte++;
     const zahlDanach = letzte + 1 >= kopf.length || "0GTZ".includes(kopf[letzte + 1]);
-    for (let j = i + 1, leer = 0; j < zeilen.length; j++) {
-      const z = zeilen[j]; if (!z.trim()) { if (++leer > 1) break; continue; } if (/^[\s|:+=-]+$/.test(z)) continue; if (z.length > 400) break;
+    for (let j = i + 1, leer = 0, schon = false; j < zeilen.length; j++) {
+      const z = zeilen[j]; if (!z.trim()) { if (++leer > 1 || schon) break; continue; } if (/^[\s|:+=-]+$/.test(z)) continue; if (z.length > 400) break; // nach der ersten Zeile endet die Tabelle mit einer Leerzeile
       const m = new RegExp(`^[ \\t]*((?:[^\\s\\p{L}]*\\d[^\\s\\p{L}]*[ \\t]+){0,${erste ? 4 : 1}})(\\p{Lu}[\\p{L}.'’-]*(?:,?[ \\t]+(?:(?:von|van|de|der|den|zu)[ \\t]+){0,2}\\p{Lu}[\\p{L}.'’-]*){0,6})(?=[ \\t]|$)`, "u").exec(z); if (!m || /⟦/.test(z)) break;
       if (!/\d/.test(z) && !kopf.every((x) => "NVOx".includes(x))) break; // Fließtext unter der Tabelle
       let w = m[2].split(/[ \t]+/); const hoechstens = zahlDanach ? 6 : Math.max(2, letzte - erste + 1); let grosse = 0; w = w.filter((x) => (/^\p{Lu}/u.test(x) ? ++grosse <= hoechstens : grosse < hoechstens));
       const n = w.findIndex((x) => /^\p{Lu}/u.test(x) && (sachwort(x.replace(/[.,]$/, "")) || FELD_KEIN_NAME.test(x))); if (n >= 0) w = w.slice(0, n);
       if (w.length && !FIRMA_IN_ZEILE.test(m[2]) && !(nurName && w.length < 2)) { const rein = w.map((x) => x.replace(/,$/, "")); if (w.some((x) => /,$/.test(x)) || letzte > erste) rein.filter((x) => !N_PARTIKEL.test(x) && x.length > 1).forEach((x) => out.push({ art: "NAME", wert: x })); out.push({ art: "NAME", wert: rein.join(" ") }); if (rein.length > 1) out.push({ art: "NAME", wert: rein[rein.length - 1] }); }
-      if (n < 0 || w.length) { const rest = z.slice(m[0].length);
+      schon = true; if (n < 0 || w.length) { const rest = z.slice(m[0].length);
         if (kopf.includes("G")) { const d = [...z.matchAll(/(?<!\d)(?:\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2})(?!\d)/g)], nr = kopf.filter((x, k) => x === "G" || (x === "0" && /^(?:datum|beginn|ende|von|bis|fällig)$/i.test(zeilen[i].trim().split(/[ \t]+/)[k] || ""))).indexOf("G"); if (d[nr]) out.push({ art: "GEBURTSDATUM", wert: d[nr][0] }); else if (d.length === 1) out.push({ art: "GEBURTSDATUM", wert: d[0][0] }); }
         if (kopf.includes("T")) { const f = /(?<![\d.,])(?:\+\d{2}[ \t]?\d{2,5}|0\d{2,5})(?:[ \t/-]{1,2}\d{2,9}){1,4}(?![\d.,])|(?<![\d.,])0\d{6,14}(?![\d.,])/.exec(rest); if (f) out.push({ art: "TELEFON", wert: f[0] }); }
         if (kopf.includes("Z")) for (const f of z.matchAll(/(?<![\p{L}\d.,/-])[A-Z]{0,3}\d{4,14}[A-Z]?\d{0,4}(?![\p{L}\d.,/-])/gu)) out.push({ art: "NUMMER", wert: f[0] });
-        if (kopf[kopf.length - 1] === "O") { const f = /(?:^|[ \t])((?:\d{5}[ \t]+)?\p{Lu}[\p{L}-]{2,}(?:[ \t]+(?:(?:am|an der|bei|im)[ \t]+)?\p{Lu}[\p{L}-]{2,}){0,2})[ \t]*$/u.exec(rest); if (f && !f[1].split(/[ \t]+/).some((x) => /\p{L}/u.test(x) && (KEIN_ORT.test(x) || istFeldwort(x)))) out.push({ art: "ORT", wert: f[1] }); } }
+        if (kopf[kopf.length - 1] === "O") { const f = /(?:^|[ \t])((?:\d{5}[ \t]+)?\p{Lu}[\p{L}-]{2,}(?:[ \t]+(?:(?:am|an der|bei|im)[ \t]+)?\p{Lu}[\p{L}-]{2,}){0,2})[ \t]*$/u.exec(rest); if (f && !f[1].split(/[ \t]+/).some((x) => /\p{L}/u.test(x) && (KEIN_ORT.test(x) || istFeldwort(x) || KZ_NICHT.has(x)))) out.push({ art: "ORT", wert: f[1] }); } }
     }
   }
   return [...alle.values()];
@@ -1479,7 +1485,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
     if (bekannt.size) text = text.replace(/(?<!\p{L})(\p{L}+)-[ \t]*\n[ \t]*(\p{Ll}+)/gu, (m, a, b) => bekannt.has(falten(a + b)) ? a + b : m)
       .replace(/(?<![\p{L}\p{N}])\p{L}(?: \p{L}){3,}(?![\p{L}\p{N}])/gu, (m) => bekannt.has(falten(m.replace(/ /g, ""))) ? m.replace(/ /g, "") : m);
   }
-  const ohneAnrede = [...new Set([...tabelleOhneTrenner(text).filter((x) => x.art === "NAME").map((x) => x.wert), ...namenAusFeldern(text), ...namenHinterAnrede(text), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
+  const ohneAnrede = [...new Set([...tabelleOhneTrenner(text).filter((x) => x.art === "NAME").map((x) => x.wert), ...namenAusFeldern(text), ...namenHinterAnrede(text), ...((globalThis as { __ortAlt?: boolean }).__ortAlt ? [] : namenUeberAnschrift(text)), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
   const ganzes = ganzesZuerst(text, map, ohneAnrede, profil.personen.filter((x) => !/[@\d]/.test(x)).flatMap((x) => [...x.split(/[\s,-]+/), x.trim().split(/\s+/).pop()!]).filter((x) => x.length >= 3 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !nie.has(x.toLowerCase())),
     new Set((profil.feste || []).flatMap((f) => f.werte).map((w) => w.trim().toLowerCase())), bleibtLesbar);
   text = ganzes.text; map = ganzes.map;
