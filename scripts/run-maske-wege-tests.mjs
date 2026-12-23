@@ -420,6 +420,10 @@ await fall("Trennstellen prüfen", async () => {
       const v = zu(`${vor}${nr} ${d}`), rest = v.replace(/⟦[^⟧]*⟧/g, ""); assert.ok(!/4321|987654|171|5550123|\(0\)/.test(rest), v); assert.ok(d === "2026" || d === "2. Mahnung" || v.endsWith(d), v);
     } } finally { delete globalThis.__maske15Aus; }
   });
+  await fall("Adelsname ohne Anrede, Vorname nicht in der Liste: unter dem Gruß, über der Anschrift, hinter „An“ – ganz verdeckt", () => {
+    if (GEGEN) globalThis.__adelAlt = true; try { for (const name of ["Zora von Heydekamp", "Zora de Vries", "Zora van der Heydekamp", "Zora zu Heydekamp"]) for (const s of [`Vielen Dank.\n\nMit freundlichen Grüßen\n${name}`, `Mit freundlichen Grüßen ${name}, Kiel`, `Viele Grüße\n${name}\n`, `${name}\nFliederweg 3\n25813 Husum\n\nRechnung 12`, `An ${name}, Fliederweg 3`]) { const v = zu(s); assert.ok(!/Zora|Heydekamp|Vries/.test(v), v); } } finally { delete globalThis.__adelAlt; }
+    for (const s of ["Mit freundlichen Grüßen\nStadtwerke von Kiel", "Viele Grüße von der Ostsee", "Mit freundlichen Grüßen aus der Verwaltung"]) assert.ok(zu(s).includes(s.split("\n").pop()), zu(s));
+  });
   await fall("Name ganz in GROSS ohne Anrede über Straße und Ort, auch mit „12A“: verdeckt; Firmen darüber bleiben lesbar", () => {
     if (GEGEN) globalThis.__grossBlockAlt = true; try { for (const name of ["JORIN MOOSKAMP", "JORIN VAN MOOSKAMP", "JORIN KARL MOOSKAMP"]) for (const s of ["IM WINKEL 3A", "LINDENALLEE 12A", "AM MARKT 3 A", "KASTANIENWEG 5 B", "AM MARKT 3", "Fliederweg 3a"]) for (const o of ["25813 HUSUM", "25813 Husum"]) { const v = zu(`${name}\n${s}\n${o}\n\nRechnung 12`); assert.ok(!/JORIN|MOOSKAMP|HUSUM/i.test(v), v); } } finally { delete globalThis.__grossBlockAlt; }
     for (const f of ["STADTWERKE KIEL", "MUSTER BAU GMBH", "AOK NORDWEST", "FINANZAMT KIEL"]) assert.ok(zu(`${f}\nLINDENALLEE 12A\n25813 HUSUM`).includes(f), f);
