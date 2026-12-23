@@ -36,7 +36,7 @@ try {
  });
  await page.route(/\/__pro_probe\//,async route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop();
-   if(!['pro-verbund','pro-uebergabe','stapel-ablage','pro-tresor','pro-begleit'].includes(name))return route.abort();
+   if(!['pro-verbund','pro-uebergabe','stapel-ablage','pro-tresor','pro-begleit','pdf-rein'].includes(name))return route.abort();
    const {outputText}=ts.transpileModule(readFileSync(`${ROOT}/app/${name}.ts`,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});
    await route.fulfill({contentType:'text/javascript',body:outputText});
  });

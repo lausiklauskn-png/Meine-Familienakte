@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { chromium, DESKTOP, ROOT, startApp, footer, step, summary } from "./_harness.mjs";
+import { chromium, wartenBis, DESKTOP, ROOT, startApp, footer, step, summary } from "./_harness.mjs";
 import { eingangOffenSkript } from "./_harness.mjs";
 
 const app = await startApp();
@@ -67,7 +67,7 @@ try {
   await eingang();
   // B5 (10.12.2026): die Stapel-Seite gibt es nicht mehr – die alte Parkliste kommt beim Start einmal sichtbar in den Eingang.
   await probe("Alte Stapel-Ablage wird beim Start ohne Verlust in den Eingang übernommen (Meldung sichtbar)", async () => {
-    await page.waitForFunction(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction(["stapel", "eingang"]); const s = t.objectStore("stapel").count(), e = t.objectStore("eingang").count(); t.oncomplete = () => { r.result.close(); ok(s.result === 0 && e.result === 1); }; }; r.onerror = () => ok(false); }), null, { timeout: 60000, polling: 500 });
+    await wartenBis(page, () => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapel1"); r.onsuccess = () => { const t = r.result.transaction(["stapel", "eingang"]); const s = t.objectStore("stapel").count(), e = t.objectStore("eingang").count(); t.oncomplete = () => { r.result.close(); ok(s.result === 0 && e.result === 1); }; }; r.onerror = () => ok(false); }), null, { timeout: 60000, polling: 500 });
     const state = await lesen();
     assert.equal(state.eingang.length, 1); assert.equal(state.dateien.length, 1); assert.equal(state.stapel.length, 0);
     assert.equal(state.eingang[0].file.size, pdf.length);

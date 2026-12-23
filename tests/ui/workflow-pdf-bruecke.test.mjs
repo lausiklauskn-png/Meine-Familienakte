@@ -72,7 +72,7 @@ try {
     check(merk.wert === true && merk.marke === "1" && merk.eigen, "Scanner: „Durchsuchbar“ ab Werk an, im eigenen Speicher der Akte", JSON.stringify(merk));
     await klon.locator('#inDatei').setInputFiles({name:'Garantiebeleg.pdf',mimeType:'application/pdf',buffer:readFileSync(FORM)});
     await klon.locator('#sc-ed.on').waitFor({timeout:30000});
-    await klon.locator('#edZurueck').click();
+    await klon.locator('[data-dok-zurueck]').click();
     await klon.locator('.dok', {hasText:'Garantiebeleg'}).first().waitFor();
     return true;
   });

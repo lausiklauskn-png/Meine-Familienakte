@@ -21,3 +21,31 @@
 @keyframes hoert{50%{box-shadow:0 0 0 6px rgba(8,127,122,.25)}}
 .knopf.ki-knopf{background:linear-gradient(90deg,#0b3154,#087f7a,#164f7d,#087f7a,#0b3154);background-size:400% 100%;box-shadow:0 3px 16px rgba(8,127,122,.42),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.18)}
 .sortier-box .zeitraum-kurz{background:rgba(8,127,122,.12)}
+/* ---------- Dokumentansicht (2.28.136): Bausteine aus Workflow PDF Pro (public/apps/wfpdf-pro/) in den Farben der Familienakte.
+   Rot der Pro-App → Petrol, Hauptknopf → Navy, Linien und Flächen wie oben. Rot bleibt nur für „entfernen“. ---------- */
+.wpp-dok-kopf{border-bottom:1px solid var(--linie)}
+.wpp-rund,.wpp-pille28,.wpp-pille32,.wpp-uk,.wpp-dok-kopf .ed-such,.wpp-dok-seite input,.wpp-wzleiste,.wpp-unter,.wpp-leiste-mehr,.wpp-filter,.pm-blatt{border-color:var(--linie)}
+.wpp-pille32.wpp-haupt,.wpp-pille28.wpp-haupt{background:var(--rot-d);border-color:var(--rot-d)!important}
+.wpp-dok-minis button.jetzt{border-color:var(--rot)}
+.wpp-dok-zustand[data-zustand="laeuft"] .wpp-zp{border-top-color:var(--rot)}
+[data-zf-einfuegen="vor"]{box-shadow:inset 0 3px 0 var(--rot)!important}
+[data-zf-einfuegen="nach"]{box-shadow:inset 0 -3px 0 var(--rot)!important}
+.wpp-raster-gitter [data-zf-einfuegen="vor"]{box-shadow:inset 4px 0 0 var(--rot)!important}
+.wpp-raster-gitter [data-zf-einfuegen="nach"]{box-shadow:inset -4px 0 0 var(--rot)!important}
+.wpp-raster{background:var(--grund)}
+.wpp-zf-ablage{border-color:var(--rot)!important}
+/* Der Kopf der App ist flach, solange ein Dokument offen ist: die Höhe gehört dem Dokument, das Maskottchen bleibt. */
+body.wpp-dok-on>.kopf{height:37px;min-height:0;padding-top:2px;padding-bottom:2px;box-sizing:border-box;border-bottom-width:1px}
+body.wpp-dok-on>.kopf .floh-knopf,body.wpp-dok-on>.kopf .floh{width:32px;height:32px}
+body.wpp-dok-on>.kopf .marke-sub{display:none}
+body.wpp-dok-on #sc-ed.on{height: calc(100vh - 37px); height: calc(100dvh - 37px)}
+body.wpp-dok-on>.kopf .kopf-rechts .ikon{width:28px;height:28px;min-width:28px;min-height:28px}
+/* Kein Knopf ohne Wirkung: Texterkennung läuft hier von selbst (Kern), der Copilot der Akte ist ✦, „Weiterleiten“ täte dasselbe wie „In die Akte“. */
+.wpp-wzleiste [data-gruppe="ocr"],.wpp-wzleiste [data-gruppe="ki"],.wpp-copilot-platz,#wppUnter [data-werkzeug="weiterleiten"]{display:none!important}
+/* Arbeitsraum = genau eine Unterlage aus der Akte. Was hier ein zweites Dokument anlegte oder in die leere Bibliothek des Rahmens führte, käme nicht
+   in die Akte zurück; der Rückweg ist „In Akte zurückspeichern“, verlassen wird der Raum über die Akte. */
+html[data-fa-raum] :is([data-dok-zurueck],[data-dok-pfad-bib],[data-dok-pfad-bib]+.wpp-dok-sep,[data-dok-pfad-ordner],[data-dok-pfad-sep],[data-dok-teilen],#wppUnter [data-werkzeug="teilen"],[data-ausgabe-wahl],
+  [data-werkzeug="zusammen"],[data-werkzeug="uebersetzen"],[data-seiten-pdf],[data-seiten-neu]){display:none!important}
+html[data-fa-raum] .kopf .floh-knopf{pointer-events:none}
+/* Handy: zwei Seiten nebeneinander statt einer */
+@media (max-width:600px){.wpp-raster-gitter{grid-template-columns:repeat(auto-fill,minmax(6rem,1fr))}}

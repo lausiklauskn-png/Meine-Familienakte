@@ -18,63 +18,63 @@
     "public/sbkim/01_storage.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/01_storage.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
       "sha256": "5a5a4bf64dfcc107da7ed70fb755d7db5cce7d80e963b3e2fbc2004537747820",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/02_spore.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/02_spore.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
       "sha256": "0cbf0664e2a79f1301c03e52f7ac0030d4b2961f03b97b38e8634827a52353c5",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/03_embedding.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/03_embedding.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
       "sha256": "2e31baa09a2959c95efff8eecd224e8343e75695b4b293aa35209d8f96d1f3b5",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/04_match.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/04_match.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
-      "sha256": "721eecc3c0d6ea4c259259e6071215ec1cd16f1c43c87b42ce9e72e9a0b5e41c",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
+      "sha256": "dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/05b_nostr_relay.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/05b_nostr_relay.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
       "sha256": "37eee5b196b3efad57131edd1cc3c0ee23acb97b5ca40740d6a0771db4b4a421",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/noble-secp256k1.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/noble-secp256k1.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
       "sha256": "8f3879ca422c4fdfe7ca0361688636fa7cc550a59bd94d512ed6ec79aa3d55d1",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/23_rendezvous.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/23_rendezvous.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
       "sha256": "5aa8262638eeaf70f5e5563592a730f240a95ed80daf41a4df5d7d51824afb74",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/23_rendezvous_ui.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/23_rendezvous_ui.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
-      "sha256": "66b2c6b95d27e35cb3b9697a5edc3250dfb50eb960375f9a68ab696ab05b82d2",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
+      "sha256": "4220e1650e1c5e710c4a1c017c7271be66f53159119b84ef5cd5c14c4d08907c",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/05_anastomose.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/05_anastomose.js",
-      "commit": "c199dbdcabda38ed803d6076ce94395024cfd60d",
+      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
       "sha256": "255ac79aeb3b0203e92f0cebd0a905e47c488b43efe18f41332a7d35520bbf23",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
@@ -273,6 +273,20 @@
       "commit": "f1c7261b7435fdb53e2222e261a53a7423a64ba8",
       "sha256": "c576ae1b244583b015e190aeba733dbb50dd9edf352c310a29365c5de0492039",
       "zweck": "Zeichen des Pseudo-Fensters, aus PseudoDoc (Klaus 14.11.2026); nie hier ändern"
+    },
+    "android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java",
+      "commit": "69f31f32317cd6046664672cc60131d62bdf9f96",
+      "sha256": "64dca4481cfa50cc65c6c484a08bfc61fd1197e6ef81e9fcee22977ae511b2e7",
+      "zweck": "Abstand zu Leisten, Handy-Tasten, Fensterleiste, Aussparung und Tastatur am Inhalt statt am Fenster; gemeinsam für alle Pro-Apps"
+    },
+    "android/app/src/test/java/de/familyprojekt/fenster/FensterRaenderTest.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/test/java/de/familyprojekt/fenster/FensterRaenderTest.java",
+      "commit": "69f31f32317cd6046664672cc60131d62bdf9f96",
+      "sha256": "853bf8214e784cb55d95dfdf0bdeed8ca901df81a3fe70d499fee26e8ed9c2dc",
+      "zweck": "Rechenprobe zu FensterRaender"
     }
   }
 }

@@ -4,7 +4,7 @@
  * Plan-Prüfung aus dem Datei-Organizer (lib/sortierkern/ki-sortieren.ts, Pin), Rückweg-Prüfung aus PseudoDoc (lib/pseudokern/, Pin).
  * Ergebnis sind Vorschläge an den Eingängen („große KI“), die erst im Prüf-Fenster bestätigt werden. Kein Netzweg, kein DOM.
  */
-import { ebnen, leckSuchen, mitNamensTeilen, maskieren, zurueckfuehren, type MaskeProfil, werteEbnen } from "./maske.ts";
+import { ebnen, leckSuchen, mitNamensTeilen, maskieren, stellenOhnePersonen, zurueckfuehren, type MaskeProfil, werteEbnen } from "./maske.ts";
 import type { Betrag } from "./betraege";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, echteLecks, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
@@ -38,7 +38,7 @@ export function eingangAuftrag(p: Pseudonymisierer, stuecke: EingangStueck[], pr
   // Klaus 30.11. (Tablet stürzte ab 33 Dateien beim Pseudonymisieren ab): höchstens KI_TEIL je Auftrag, je Eingang der Anfang des Texts.
   const rest = Math.max(0, stuecke.length - KI_TEIL);
   stuecke = stuecke.slice(0, KI_TEIL).map((s) => ({ ...s, text: sicherKuerzen(s.text, KI_TEXT) }));
-  const alleFirmen = [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])];
+  const alleFirmen = stellenOhnePersonen(stuecke.map((s) => s.text).join("\n"), [...new Set([...profil.stellen, ...firmenBleiben(stuecke.map((s) => kernVorschlag(s.name, s.text)?.absender))])]);
   const bau = (verdecken: string[]) => {
     const firmen = alleFirmen.filter((f) => !verdecken.some((v) => f.includes(v)));
     const fs = firmenSchuetzen(firmen);
@@ -150,7 +150,7 @@ export function lehrfaelle(zeilen: Array<EingangPlanZeile & { wahl: string }>, a
  * auch, was nach beantworteten Fragen von Hand angehakt wurde). */
 export const direktAblegen = (z: Pick<PlanEintrag, "sicher">) => z.sicher !== "niedrig";
 
-export type KiAblage = { /** 2.28.132: getrennter Brief aus dem Organizer – Quelldatei + Seiten (erkennt eine erneute Übergabe) */ herkunft?: { datei: string; groesse?: number; seiten: number[] }; bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
+export type KiAblage = { /** 2.28.132: getrennter Brief aus dem Organizer – Quelldatei + Seiten (erkennt eine erneute Übergabe) */ herkunft?: { datei: string; groesse?: number; seiten: number[] }; /** 2.28.136: Prüfsumme des Briefs vor dem Bereinigen */ bereinigtVon?: string; bereich: string; art: string | null; absender: string | null; betrifft: string[]; vorgang: string | null;
   vorgangAnlegen: boolean; fristen: Array<{ title: string; dueAt: string; reminderAt?: string; /** Fundstelle (S4) */ zitat?: string; /** im Organizer vom Nutzer bestätigt (sicherheit.frist „von dir“) – nur dann fest (S4) */ vonDir?: boolean }>; notiz: string; quelle?: string;
   /** 121 B: Titel der Unterlage aus Organizer/KI (nie „Brief n von m“); leer = Titel des Kerns bleibt. */ titel?: string;
   /** 2.28.124: Briefdatum aus dem Organizer-Index (JJJJ-MM-TT), nie der Übergabetag; leer = kein Briefdatum bekannt. */ datum?: string;

@@ -33,9 +33,16 @@ export async function step(name, fn) {
   catch (e) { fail(name, String(e?.message || e).split("\n")[0].slice(0, 200)); return false; }
 }
 /** Zusicherung für step(): step() wertet einen zurückgegebenen Text als grün, darum scheitert soll() mit einer Ausnahme. */
+/** Wartet, bis eine ASYNCHRONE Bedingung in der Seite wahr ist. Nie `waitForFunction(async …)`: das zurückgegebene Versprechen gilt sofort als wahr, die Probe wartet dann nicht
+ *  (`scripts/check-proben-warten.mjs` verbietet es). Wirft nach `timeout`. */
+export async function wartenBis(page, bedingung, arg = null, { timeout = 30000 } = {}) {
+  const ende = Date.now() + timeout;
+  for (;;) { const wert = await page.evaluate(bedingung, arg); if (wert) return wert; if (Date.now() > ende) throw new Error(`wartenBis: nach ${timeout} ms nicht erfüllt`); await page.waitForTimeout(100); }
+}
 export const soll = (ok, info) => { if (!ok) throw new Error(typeof info === "string" ? info : JSON.stringify(info)); return true; };
 export function summary(title) {
   console.log(`${title}: ${gruen} grün · ${rot} rot${rot ? ` (${rote.join(" | ")})` : ""}`);
+  if (rot) process.exitCode = 1; // auch Proben ohne process.exit(summary(…)) melden Rot an die CI (acht taten das bis 2.28.135 nicht)
   return rot ? 1 : 0;
 }
 
@@ -79,6 +86,8 @@ export function eingangOffenSkript() {
     if (localStorage.getItem("familienakte-eingang-zeilen-v1") === null) localStorage.setItem("familienakte-eingang-zeilen-v1", "offen");
     // Sicherung einfach (04.12.2026): „Mehr Möglichkeiten“ ist ab Werk zu; die älteren Proben arbeiten mit den Knöpfen darin.
     if (localStorage.getItem("familienakte-mehr-moeglichkeiten-v1") === null) localStorage.setItem("familienakte-mehr-moeglichkeiten-v1", "offen");
+    // 2.28.136: Einstellungen sind eine Liste, ab Werk zugeklappt; die älteren Proben arbeiten mit den Karten darin.
+    if (localStorage.getItem("familienakte-einst-offen-v1") === null) localStorage.setItem("familienakte-einst-offen-v1", "alle");
     const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}") || {};
     if (!k.eingang) { k.eingang = { neu: false, email: false, cloud: false, lokal: false, online: false }; localStorage.setItem("familienakte.klapp.v1", JSON.stringify(k)); }
     // Plan HS 07.12.2026 (S2): „Frist oder Aufgabe anlegen“ ist ab Werk zu (angelegt wird über das eine Eingabefenster); ältere Proben füllen das Formular.

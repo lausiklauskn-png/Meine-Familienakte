@@ -3,6 +3,7 @@
  * und als EIN PDF zusammenführen. Rein (ohne DOM); pdf-lib wird hineingegeben. Die Oberfläche (zusammen-container.tsx) hält nur die
  * Liste `ZfEintrag[]`, der gemerkte Stand trägt sie mit (kern/stand.ts, Fassung 3).
  */
+import { nurEigeneSeiten } from "./eigene-seiten.ts";
 import type { PdfLib } from "./index.ts";
 
 /** Eine Seite im Container: aus welchem Stapel (`qKey`), welche Seite (0-basiert), Name des Stapels, Drehung wie angezeigt. */
@@ -61,5 +62,6 @@ export async function seitenZusammenfuegen(quellen: Record<string, Uint8Array>, 
     if (d && pdfLib.degrees) s.setRotation(pdfLib.degrees((s.getRotation().angle + d) % 360));
     ziel.addPage(s);
   }
+  await nurEigeneSeiten(ziel, pdfLib);
   return ziel.save();
 }

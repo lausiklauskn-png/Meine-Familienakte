@@ -3,13 +3,14 @@
 // Bilder und Text werden direkt gezeigt, PDFs Seite für Seite gezeichnet.
 
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, FileDown, LoaderCircle, Paperclip, Printer, X } from "lucide-react";
+import { ExternalLink, FileDown, Highlighter, LoaderCircle, Paperclip, Printer, X } from "lucide-react";
 import { dateiDrucken, druckbar } from "./drucken";
 import { htmlText, istHtml } from "../lib/sortierkern/htmltext.ts";
 import { deutschesDatum, emailAngaben, extractEmlAttachments } from "../lib/central-intake.ts";
 import { textAlsPdf } from "../lib/text-pdf.ts";
 import { herkunftSatz, rueckwegMoeglich, type MailHerkunft } from "../lib/akte-annahme.ts";
 import { mailOeffnen, postfachDa } from "./postfach";
+import { istAbgebrochen, ohneReste } from "./pdf-rein";
 
 type ViewRequest = { id: number; file: File; title: string; dokumentId?: string };
 const istEml = (file: File) => file.type === "message/rfc822" || /\.eml$/i.test(file.name);
@@ -18,6 +19,10 @@ const istEml = (file: File) => file.type === "message/rfc822" || /\.eml$/i.test(
 type PdfAblage = (mailId: string, pdf: File) => Promise<void>;
 let pdfAblage: PdfAblage | null = null;
 export function pdfAblageSetzen(fn: PdfAblage | null) { pdfAblage = fn; }
+/** 2.28.136: aus der Vorschau einer PDF der Akte direkt in die Dokumentansicht (markieren, Notizen, Seiten, ausfüllen). Das Original der
+ *  Unterlage bleibt; die Vorschau eines Originals und einer Datei außerhalb der Akte bietet den Knopf nicht an (keine Kennung). */
+let pdfBearbeiten: ((dokumentId: string) => void) | null = null;
+export function pdfBearbeitenSetzen(fn: typeof pdfBearbeiten) { pdfBearbeiten = fn; }
 /** S12: Herkunft aus einer Mail je Unterlage (die Akte stellt sie bereit) – für „Mail öffnen ›“ in der Vorschau. */
 let herkunftVon: ((dokumentId: string) => MailHerkunft | null) | null = null;
 export function vorschauHerkunftSetzen(fn: typeof herkunftVon) { herkunftVon = fn; }
@@ -208,12 +213,12 @@ export function FileViewerHost() {
   const close = () => { current = null; notify(); };
   const mail = view.dokumentId && herkunftVon ? herkunftVon(view.dokumentId) : null;
   const drucken = async () => { const r = await dateiDrucken(view.file); setDruckMeldung(r === "fehler" ? "Drucken ging nicht. „Drucker einrichten“ steht unter Einstellungen." : r === "nicht-druckbar" ? "Diesen Dateityp kann die Akte nicht direkt drucken." : ""); };
-  const openOutside = () => { const url = URL.createObjectURL(view.file); window.open(url, "_blank", "noopener,noreferrer"); window.setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  const openOutside = async () => { let raus: Blob; try { raus = await ohneReste(view.file); } catch (e) { if (istAbgebrochen(e)) return; throw e; } const url = URL.createObjectURL(raus); window.open(url, "_blank", "noopener,noreferrer"); window.setTimeout(() => URL.revokeObjectURL(url), 60000); };
   return <div className="modal-backdrop file-viewer-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
     <div className="modal file-viewer" role="dialog" aria-modal="true" aria-labelledby={`file-viewer-${view.id}`}>
       <div className="modal-head"><div><span className="badge neutral">Dokumentvorschau</span><h2 id={`file-viewer-${view.id}`}>{view.title}</h2><p>{view.file.name} · {(view.file.size / 1024).toLocaleString("de-DE", { maximumFractionDigits: 0 })} KB</p>{mail && <p className="queue-herkunft" data-vorschau-herkunft>{herkunftSatz(mail)}{rueckwegMoeglich(mail) && postfachDa() && <> · <button type="button" className="text-link" onClick={() => { close(); mailOeffnen(mail); }} data-vorschau-mail-oeffnen>Mail öffnen ›</button></>}</p>}</div><button className="icon-button" onClick={close} aria-label="Vorschau schließen" autoFocus><X/></button></div>
       <div className="file-viewer-body"><Body key={view.id} file={view.file} dokumentId={view.dokumentId}/></div>
-      <div className="modal-actions">{druckMeldung && <span className="fine-print" role="status" data-druck-meldung>{druckMeldung}</span>}{druckbar(view.file) && <button type="button" className="button secondary" onClick={() => void drucken()} data-datei-drucken><Printer size={16}/> Drucken</button>}<button type="button" className="button secondary" onClick={openOutside}><ExternalLink size={16}/> In neuem Fenster versuchen</button><button type="button" className="button primary" onClick={close}>Schließen</button></div>
+      <div className="modal-actions">{pdfBearbeiten && view.dokumentId && (view.file.type === "application/pdf" || /\.pdf$/i.test(view.file.name)) && <button type="button" className="button secondary" onClick={() => { const id = view.dokumentId!; close(); pdfBearbeiten?.(id); }} title="Markieren, Notizen, Seiten ordnen, ausfüllen – in Workflow PDF" data-vorschau-bearbeiten><Highlighter size={16}/> Bearbeiten</button>}{druckMeldung && <span className="fine-print" role="status" data-druck-meldung>{druckMeldung}</span>}{druckbar(view.file) && <button type="button" className="button secondary" onClick={() => void drucken()} data-datei-drucken><Printer size={16}/> Drucken</button>}<button type="button" className="button secondary" onClick={openOutside}><ExternalLink size={16}/> In neuem Fenster versuchen</button><button type="button" className="button primary" onClick={close}>Schließen</button></div>
     </div>
   </div>;
 }

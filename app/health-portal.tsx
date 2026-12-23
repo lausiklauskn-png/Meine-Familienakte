@@ -63,6 +63,7 @@ const QUELLE_GROSSE_KI = "große KI"; // = QUELLE_GROSSE_KI in lib/ki-sortieren-
 /** Sichtbar heißt die Herkunft „von KI“ (Klaus 29.11.2026), gespeichert bleibt QUELLE_GROSSE_KI. */
 const quelleSichtbar = (q: string) => (q === QUELLE_GROSSE_KI ? "von KI" : q);
 import { askChoice, askConfirm } from "./page-dialogs";
+import { EinstAbschnitt, useBedeutungZustand, useMaskeZustand, useProAppsZustand, useSpracheZustand, useTexterkennungZustand } from "./einstellungen-liste";
 import { entwuerfeAufraeumen, entwurfLesen, entwurfLoeschen } from "./wfpdf-entwurf";
 import type { WfpdfRaum } from "./workflow-pdf-seite";
 import { festerBackupOrdner, SPEICHER_HINWEIS, sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, zielAnzeige, type Sicherungsziel } from "./sicherungsziel";
@@ -100,7 +101,8 @@ import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
-import { offeneVorschau, openFile, pdfAblageSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
+import { OriginalZeile, type OriginalTat } from "./original-zeile";
+import { offeneVorschau, openFile, pdfAblageSetzen, pdfBearbeitenSetzen, vorschauBeobachten, vorschauHerkunftSetzen } from "./file-viewer";
 import { dateiTeilen, dateiOeffnenNativ, teilenText } from "./teilen";
 import { dateiDrucken, druckerEinrichten, druckerEinrichtenMoeglich, DRUCKER_HILFE } from "./drucken";
 import { lazy, Suspense } from "react";
@@ -116,7 +118,7 @@ import {
   Users, X, HardDrive, FolderInput, ChevronLeft, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
   Copy, ExternalLink, MousePointerClick, ListTree, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, 
   PenLine, CalendarDays, BellPlus, Check, Pencil, Share2, Trash2, Settings, EyeOff, Circle,
-} from "lucide-react";
+  ScanText, Layers, Info } from "lucide-react";
 import { eigeneWahl, eigeneWahlMerken, mitEigenen, EIGENE_WAHL_EREIGNIS } from "./eigene-wahl";
 import { DictationButton, InfoPopover, InfoZeile, SuchFeld, VoiceInput, VoiceTextarea } from "./ui-controls";
 import { FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -198,7 +200,7 @@ import healthData from "./health-data.json";
  *  (health-data.json) gibt es nur in der Demo – sonst ist der Bestand leer. */
 const GESUNDHEIT_LEER: typeof healthData = { ...healthData, meta: { ...healthData.meta, owner: "", title: "", privacy: "", note: "" }, keyFacts: [], currentDiagnoses: [], doctors: [], auTimeline: [], oldAuWithoutCodes: [], sickPay: [], blockCases: [], priorCases: [], employerPriorPeriods: [], workHistory: [], correspondence: [], openItems: [], sources: [] };
 import { assessmentGroups, categories, coreDocuments, portalAreas } from "./portal-data";
-import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, dokumentGenauSetzen, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, updateLocalScheduleStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
+import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalOriginal, originalWiederherstellen, dokumentGenauSetzen, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, updateLocalScheduleStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
 import { sicherungsOrdnerWaehlbar } from "./local-vault";
 import { createFamilyRecord, FamilyRecordUnion, FamilyRelation, type FamilyRecordType, formatFamilyRecordId, recordTypeDefinitions } from "@/lib/family-data-model";
 import { assignmentProposalHasNoAutomaticWrites, assignmentSequence, FAMILY_ASSIGNMENT_VERSION, proposeFamilyAssignment } from "@/lib/family-assignment";
@@ -268,6 +270,7 @@ import { ablageTitel } from "../lib/organizer-uebernahme";
 import { stammSetzen } from "./stammdaten";
 import { ichPersonenMerken } from "./ich-person";
 import { akteProfilMerken, profilWennGeladen } from "./akte-profil";
+import { ohneReste, pdfReinText, PDF_REIN_WARNUNG } from "./pdf-rein";
 import { titelUmbenennen, type TitelAenderung, type UmbenennenErgebnis } from "./umbenennen";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar";
 import { AKTE_NEU_OEFFNEN, AKTE_NEU_VERSUCHEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN, SPEICHER_VOLL, speicherFehler, speicherMeldungAus } from "../lib/speicher-fehler";
@@ -656,7 +659,7 @@ function cockpitDocuments(documents: UploadedDocument[], localDocuments: LocalDo
   return [
     // Titel aus dem Prüfdialog statt Dateiname (2.28.39); geschützte Gesundheitsunterlagen behalten den Dateinamen und ihren Schutz.
     // „Aus der Akte nehmen“ (2.28.39): aussortierte Dokumente stehen nur noch unter „Aussortiert (n)“ in der Bibliothek.
-    ...localDocuments.filter((item) => !item.aussortiert).map((item) => ({ id: item.id, originalName: dokumentTitel(item), dateiname: item.titel ? item.originalName : null, textAuszug: item.textAuszug || null, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.addedAt, updatedAt: item.updatedAt, mimeType: item.mimeType, notes: item.notes, storageType: item.storageType, storedPath: item.storedPath, relativePath: item.relativePath, oneDrivePath: item.oneDrivePath, ...(item.betraege?.length ? { betraege: item.betraege } : {}) })),
+    ...localDocuments.filter((item) => !item.aussortiert).map((item) => ({ id: item.id, originalName: dokumentTitel(item), dateiname: item.titel ? item.originalName : null, original: item.original ? { name: item.original.name, am: item.original.am } : null, textAuszug: item.textAuszug || null, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.addedAt, updatedAt: item.updatedAt, mimeType: item.mimeType, notes: item.notes, storageType: item.storageType, storedPath: item.storedPath, relativePath: item.relativePath, oneDrivePath: item.oneDrivePath, ...(item.betraege?.length ? { betraege: item.betraege } : {}) })),
     ...documents.map((item) => ({ id: item.id, originalName: item.originalName, category: item.category, documentDate: item.documentDate, status: item.status, createdAt: item.uploadedAt, updatedAt: null, mimeType: item.mimeType, previewUrl: item.mimeType.startsWith("image/") ? item.downloadUrl : null, notes: item.notes, storageType: "online-r2", downloadUrl: item.downloadUrl })),
   ];
 }
@@ -1368,7 +1371,7 @@ function HealthPortalContent() {
   const mailHerkunft = useMemo(() => new Map(localDocuments.filter((d) => d.mailHerkunft).map((d) => [d.id, d.mailHerkunft!] as const)), [localDocuments]);
   useEffect(() => { vorschauHerkunftSetzen((id) => mailHerkunft.get(id) || null); return () => vorschauHerkunftSetzen(null); }, [mailHerkunft]);
   // 12b/12c: Fingerabdruck-Liste dieses Geräts im Fach „familienakte“ des Pro-Tresors (nur, wenn er offen ist).
-  const fingerabdruckQuelle = useMemo(() => { const bsp = beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }); return localDocuments.filter((d) => !d.aussortiert && !bsp.has(d.id)).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes })); }, [localDocuments, familyRecords, familyRelations]);
+  const fingerabdruckQuelle = useMemo(() => { const bsp = beispielIdsVon({ documents: localDocuments, records: familyRecords, relations: familyRelations }); return localDocuments.filter((d) => !d.aussortiert && !bsp.has(d.id)).map((d) => ({ sha256: d.checksum, pdfKennung: d.pdfKennung, absender: absenderAusNotiz(d.notes), datum: d.documentDate, titel: dokumentTitel(d), groesse: d.sizeBytes, bereinigtVon: d.bereinigtVon })); }, [localDocuments, familyRecords, familyRelations]);
   useFingerabdruckListe(proDestination?.ready ? proDestination.id : null, fingerabdruckQuelle);
   const reviewCentralIntake = async (id: string, fristAngehakt = false) => {
     const item = centralIntakeQueue.find((candidate) => candidate.id === id);
@@ -1454,7 +1457,7 @@ function HealthPortalContent() {
           const pers = (kiA.betrifft || []).map((n) => familyRecords.find((r) => r.recordType === "person" && String((r.data as { displayName?: string }).displayName || "").trim().toLocaleLowerCase("de") === n.trim().toLocaleLowerCase("de"))).filter((r): r is FamilyRecordUnion => !!r);
           const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: kiA.betraege },
             { ids: pers.map((r) => r.id), quellen: [kiA.quelle || "Datei-Organizer", "Datei-Organizer", QUELLE_GROSSE_KI], namen: Object.fromEntries(familyRecords.filter((r) => r.recordType === "person").map((r) => [r.id, String((r.data as { displayName?: string }).displayName || r.id)])) },
-            { herkunft: kiA.herkunft, text, vergeben: zugeordnet }); // 2.28.132: derselbe Brief auch mit anderen Bytes (neu getrennt)
+            { bereinigtVon: kiA.bereinigtVon, herkunft: kiA.herkunft, text, vergeben: zugeordnet }); // 2.28.132: derselbe Brief auch mit anderen Bytes (neu getrennt)
           if (akt) {
             zugeordnet.add(akt.document.id);
             neu.push(akt.document); gespeichertAls.set(id, akt.document.id); aktualisiertIds.push(id);
@@ -1464,7 +1467,7 @@ function HealthPortalContent() {
           }
         }
         const scan = (file as DocumentScanPdfFile).documentScan;
-        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), ...(kiA?.herkunft ? { organizerHerkunft: kiA.herkunft } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
+        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), ...(kiA?.herkunft ? { organizerHerkunft: kiA.herkunft } : {}), ...(kiA?.bereinigtVon ? { bereinigtVon: kiA.bereinigtVon } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
@@ -1639,6 +1642,8 @@ function HealthPortalContent() {
   // 2.28.122: „Alle“ setzt den Haken fest – liest den Stand erst beim Schreiben, nicht aus der (evtl. veralteten) Darstellung.
   const alleCentralIntakeSetzen = (ids: string[], wert: boolean) => setCentralIntakeQueue((current) => current.map((item) => ids.includes(item.id) ? { ...item, selected: wert } : item));
   // PDF-Raum: Bestandsdokumente kehren zum selben Eintrag zurück; neue/ungebundene Dateien gehen in den Eingang.
+  const inWfpdfRef = useRef<(id: string) => void>(() => undefined);
+  useEffect(() => { pdfBearbeitenSetzen((id) => inWfpdfRef.current(id)); return () => pdfBearbeitenSetzen(null); }, []);
   const inWorkflowPdf = async (id: string, zurueckZiel?: string) => {
     if (!vaultHandle) { go("security"); return; }
     const anfrage = ++wfpdfAnfrage.current;
@@ -1660,6 +1665,7 @@ function HealthPortalContent() {
     }
     catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Unterlage konnte nicht geöffnet werden." }); }
   };
+  useEffect(() => { inWfpdfRef.current = (id) => void inWorkflowPdf(id); });
   const dateiInWorkflowPdf = (datei: File) => { wfpdfAnfrage.current++; setWfpdfSitzung(null); setWfpdfOeffnen([datei]); setWfpdfScan(false); setWfpdfStart((n) => n + 1); go("workflowpdf"); };
   const inProTresor = async (id: string) => {
     if (!vaultHandle) return;
@@ -1681,11 +1687,11 @@ function HealthPortalContent() {
       setNotice({ kind: "success", text: r.stand === "im-eingang" ? `${PRO_ZIELE[ziel]} hat diese Fassung bereits im Eingang bestätigt. Die Quelle bleibt erhalten.` : `An ${PRO_ZIELE[ziel]} weitergegeben. Die Zielbestätigung ist noch offen; die Quelle bleibt erhalten. Unter „Tresor & Backup“ kannst du die Bestätigung prüfen.` });
     } catch (e) { setNotice({ kind: "error", text: proVerbundFehler(e) }); }
   };
-  const ausWorkflowPdf = async ({ quelle, dateien, vertraege, bearbeitung }: WfpdfAblage) => {
+  const ausWorkflowPdf = async ({ quelle, dateien, vertraege, bearbeitung, rest }: WfpdfAblage) => {
     if (bearbeitung) {
       const sitzung = wfpdfSitzung;
       if (!vaultHandle || !sitzung || sitzung.quelle.sitzung !== bearbeitung || dateien.length !== 1) throw new Error("Die Rückgabe ist nicht an das geöffnete Dokument gebunden.");
-      const r = await saveLocalPdfEdit(vaultHandle, sitzung.quelle, dateien[0]);
+      const r = await saveLocalPdfEdit(vaultHandle, sitzung.quelle, dateien[0], undefined, rest);
       await refreshLocal(vaultHandle);
       setWfpdfSitzung(aktuell => aktuell?.quelle.sitzung === bearbeitung ? { ...aktuell, quelle: r.quelle } : aktuell);
       setNotice({ kind: "success", text: `Die PDF wurde im selben Dokument in der Akte gespeichert.${r.aufraeumenOffen ? " Eine alte Arbeitsdatei wird beim nächsten Öffnen erneut bereinigt." : ""}` });
@@ -2126,6 +2132,7 @@ function HealthPortalContent() {
   };
   // Namen, die vor dem KI-Auftrag unkenntlich werden: Personen, Firmen, Objekte, Vertragsnummern und Empfänger der Akte.
   const maskeProfil = useMemo(() => profilAusAkte(familyRecords as unknown as Array<{ type?: string; data?: Record<string, unknown> }>), [familyRecords]);
+  useEffect(() => { const h = (e: Event) => setNotice({ kind: "error", text: pdfReinText((e as CustomEvent<string>).detail) }); window.addEventListener(PDF_REIN_WARNUNG, h); return () => window.removeEventListener(PDF_REIN_WARNUNG, h); }, []);
   useEffect(() => { akteProfilMerken(profilWennGeladen(akteGeladen, maskeProfil)); }, [maskeProfil, akteGeladen]);
   const kiNamen = useMemo(() => familyRecords.flatMap((r) => { const d = (r as unknown as { data?: Record<string, unknown> }).data || {}; return ["displayName", "name", "contractNumber", "recipient", "recipientEmail"].map((k) => d[k]).filter((v): v is string => typeof v === "string" && v.trim().length >= 3); }), [familyRecords]);
   // ✦ an einer Stelle mit Zielfeld (Klaus 28.11.): das zuletzt benutzte Textfeld der Seite nimmt das Ergebnis wieder auf.
@@ -2368,6 +2375,21 @@ function HealthPortalContent() {
       const r = await dateiTeilen(await mitTextschicht(new File([file], local.originalName, { type: file.type || local.mimeType }), local.genau));
       const t = teilenText(r, local.originalName); if (t) setNotice({ kind: r === "geteilt" ? "success" : "info", text: t });
     } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Datei konnte nicht geteilt werden." }); }
+  };
+  // „Original bleibt“ (2.28.136): das unveränderte Original einer bearbeiteten Unterlage ansehen, teilen oder wieder zur gezeigten Fassung machen.
+  const originalTat = async (id: string, tat: OriginalTat) => {
+    const local = localDocuments.find((item) => item.id === id);
+    if (!local?.original || !vaultHandle) { setNotice({ kind: "error", text: "Bitte den zugehörigen Tresor verbinden." }); return; }
+    try {
+      if (tat === "zurueck") {
+        if (!await askConfirm(`Original von „${dokumentTitel(local)}“ wiederherstellen?\n\nGezeigt wird dann wieder die unveränderte Datei „${local.original.name}“. Die bearbeitete Fassung wird entfernt – das lässt sich nicht zurücknehmen.`)) return;
+        await originalWiederherstellen(vaultHandle, id); await refreshLocal(vaultHandle);
+        setNotice({ kind: "success", text: "Das Original ist wieder da." }); return;
+      }
+      const file = await readLocalOriginal(vaultHandle, id);
+      if (tat === "ansehen") { openFile(file, `Original – ${file.name}`); return; }
+      const r = await dateiTeilen(file); const t = teilenText(r, file.name); if (t) setNotice({ kind: r === "geteilt" ? "success" : "info", text: t });
+    } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Das Original konnte nicht geöffnet werden." }); }
   };
   // S3 (07.12.2026): „Drucken“ an der Unterlage – PDF/Bild gehen an den Druckdialog des Systems.
   const druckeDokument = async (id: string) => {
@@ -2620,7 +2642,7 @@ function HealthPortalContent() {
           steuerKnopf={vaultHandle ? (id) => { const d = localDocuments.find((x) => x.id === id); return d ? <SteuerKnopf dokument={d} personen={steuerPersonen} onSpeichern={async (m: SteuerMerkmal | null) => { await dokumentSteuerSetzen(vaultHandle, [{ id, steuer: m }]); await refreshLocal(vaultHandle); }}/> : null; } : undefined}
           documents={cockpitDocuments(documents, localDocuments)} records={familyRecords} relations={familyRelations}
           initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query} initialArt={documentLibraryRequest.art} initialPerson={documentLibraryRequest.person}
-          onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onTeilen={teileDokument} onDrucken={druckeDokument} onKiMehrere={(ids) => setKiMehrere({ wo: "Bibliothek", ids })} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
+          onUebergabe={proTresorVerfuegbar() ? anProApp : undefined} onPro={proTresorVerfuegbar() ? inProTresor : undefined} onOriginal={originalTat} onTeilen={teileDokument} onDrucken={druckeDokument} onKiMehrere={(ids) => setKiMehrere({ wo: "Bibliothek", ids })} onKi={(ids) => void anKiDokumente(ids)} proKandidaten={new Set(localDocuments.filter((d) => !istProOriginal(d.storedPath)).map((d) => d.id))}
           fillStates={fillStates} onFill={setFillDocId} onWfpdf={(id) => void inWorkflowPdf(id)} onOpenDocument={openDocument} onGo={go} onUpload={openLocalUpload} onUnlink={unlinkContext} onChange={changeContextLink}
           mails={mailHerkunft} lokaleIds={new Set(localDocuments.filter((d) => !d.aussortiert).map((d) => d.id))} aussortiert={localDocuments.filter((d) => d.aussortiert)}
           bereichsWahl={[...new Set([...categories, ...localDocuments.map((d) => d.category)])].sort((a, b) => a.localeCompare(b, "de"))}
@@ -2930,7 +2952,7 @@ function HealthPortalContent() {
         onProfil={() => go("einstellungen", undefined, { ziel: "[data-maske-profile]" })}
         eingang={centralIntakeQueue} postFach={async () => (await proEingangLesen()).items.length}
         mailEntwurf={async (e) => {
-          if (postfachDa()) { setPostfachEntwurf({ an: e.an, betreff: e.betreff, text: e.text, ...(e.anlage ? { anlage: { name: e.anlage.name, typ: e.anlage.type || "application/octet-stream", bytes: new Uint8Array(await e.anlage.arrayBuffer()) } } : {}) }); return "postfach"; }
+          if (postfachDa()) { setPostfachEntwurf({ an: e.an, betreff: e.betreff, text: e.text, ...(e.anlage ? { anlage: { name: e.anlage.name, typ: e.anlage.type || "application/octet-stream", bytes: new Uint8Array(await (await ohneReste(e.anlage)).arrayBuffer()) } } : {}) }); return "postfach"; }
           await inMailAppOeffnen({ an: e.an, betreff: e.betreff, text: e.text, anlagen: e.anlage ? [e.anlage] : [] });
           return "mailapp";
         }}
@@ -4902,8 +4924,9 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
 // 2.28.125: stehen Beträge mit Rolle in eigener Zeile, fallen „Betrag:“/„Beträge:“ aus der Beschreibung (nichts doppelt)
 const beschreibungOhneDoppel = (t: string, ohneBetrag = false) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim()) && !(ohneBetrag && /^(Betrag|Beträge):/.test(teil.trim()))).join(" · ");
 
-function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
+function DocumentLibraryCard({ item, onOriginal, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
+  onOriginal?: (id: string, tat: OriginalTat) => Promise<void>;
   /** S12: kam aus einer Mail (Private Brain Pro) – Satz und „Mail öffnen ›“. */
   mail?: MailHerkunft;
   /** Stufe H: Datei an eine andere App geben (Mail, Messenger, Dateien); nicht bei geschützten Gesundheitsunterlagen. */
@@ -4938,6 +4961,7 @@ function DocumentLibraryCard({ item, mail, fill, onFill, onWfpdf, onPro, onUeber
       {!!item.source.betraege?.length && <p className="library-betraege" data-dokument-betraege={item.id} title={item.source.betraege.map(betragText).join(" · ")}><strong data-dokument-hauptbetrag>{betragText(hauptBetrag(item.source.betraege)!)}</strong>{item.source.betraege.filter((b) => !b.haupt).map((b) => <span key={`${b.rolle}-${b.cent}`} data-dokument-nebenbetrag> · {betragText(b)}</span>)}</p>}
       {beschreibungOhneDoppel(item.description, !!item.source.betraege?.length) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description, !!item.source.betraege?.length)}</p>}
       {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
+      {item.source.original && onOriginal && <OriginalZeile id={item.id} name={item.source.original.name} am={item.source.original.am} onTat={onOriginal}/>}
       {item.source.storedPath && <DateiOrt storedPath={item.source.storedPath} ohneDateiname={item.protectedHealth}/>}
       {/* Knopfmaß-Zusatz „Handy“ (Klaus 10.12.2026, Vorbild Bibliothekszeile): EINE Aktionszeile – am Handy Teilen/Drucken als Symbol,
           In Pro-Tresor übernehmen / An Pro-App / In Workflow PDF / Ausfüllen im Menü „⋯ Mehr“; ab 601 px Symbol + Text. */}
@@ -5036,7 +5060,7 @@ const SUCHE_HILFE = {
 /** Zeilen je aufgeklapptem Bereich; mehr über „Alle n ansehen ›“. */
 const BEREICH_ZEILEN = 20;
 
-function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
+function DocumentLibrary({ documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onOriginal, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
   mails?: Map<string, MailHerkunft>;
   navigation: PortalNavigation;
   /** Plan HS 07.12.2026 (S1 Teil B): Filter aus Unterpunkt und Menü. */
@@ -5055,7 +5079,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   onWfpdf?: (id: string) => void;
   onPro?: (id: string) => Promise<void>;
   onUebergabe?: (id: string, ziel: ProZiel) => Promise<void>;
-  onTeilen?: (id: string) => Promise<void>;
+  onOriginal?: (id: string, tat: OriginalTat) => Promise<void>; onTeilen?: (id: string) => Promise<void>;
   onDrucken?: (id: string) => Promise<void>;
   /** „An KI“: Unterlagen ins Pseudo-Fenster (nur Dokumente im eigenen Tresor). */
   onKi?: (ids: string[]) => void;
@@ -5279,7 +5303,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} nameFrage={nameFrage(item)} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} imBereich={!!area && item.area === area} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} steuer={steuerKnopf && lokaleIds.has(item.id) ? steuerKnopf(item.id) : undefined} karte={card(item)}/>;
   // 2.28.97 (Klaus 03.12.): nur noch Zeilen wie in der Privaten Akte – die Kartenansicht ist weg; das Auge klappt die Angaben auf.
   const liste = (eintraege: DocumentLibraryItem[], mitWahl = false) => <section className="library-zeilen" data-bibliothek-ansicht="zeilen">{eintraege.map((item) => zeile(item, mitWahl))}</section>;
-  const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
+  const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} onOriginal={onOriginal} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Kalender und Vorgänge."/>
     <section className="library-toolbar card library-such-kasten" data-bibliothek-suche>
       <div className="library-such-oben"><div className="library-suche-block"><div className="library-such-titel"><label htmlFor="bibliothek-suche"><span><Search size={17}/> Dokumente durchsuchen</span></label><InfoPopover label="Dokumente durchsuchen erklären" text={SUCHE_HILFE.dokumente}/></div><SuchFeld inputProps={{ id: "bibliothek-suche" }} className="library-search" value={query} onChange={(value) => setQuery(value)} placeholder="Titel, Dateiname, Person, Vorgang, Aktenzeichen …" kurz={["Titel, Person, Aktenzeichen …", "Suchen …"]} ariaLabel="Dokumente durchsuchen" speechLabel="Dokumentensuche" clearLabel="Dokumentensuche löschen"/></div><div className="button-row"><button className="button secondary" onClick={() => showAll()} data-bibliothek-alle><Archive size={17}/> Alle ansehen</button><button className="button primary" onClick={onUpload}><Plus size={17}/> Neue Unterlage</button></div></div>
@@ -5422,28 +5446,34 @@ function DruckerKarte() {
 /** Sicherung einfach (Klaus 04.12.2026): was nicht zum Sichern gehört, steht hier – Bedeutungssuche, Spracherkennung, KI-Modelle/Ablage,
  *  Profile für die Maske und unter „Pro-Apps“ Zusammenarbeit, Pro-Eingang, Gemerkter Ausgang, Zielbestätigung, Gerätetransport. */
 function Einstellungen({ aktenHandle, onMeaningOpen, onEingang, maskeProfileKarte = null, onGo }: { aktenHandle: FileSystemDirectoryHandle | null; onMeaningOpen: (section: SectionId, targetId?: string) => void; onEingang?: () => void; maskeProfileKarte?: ReactNode; onGo: GehMitZiel }) {
-  return <><PageTitle icon={<Settings/>} title="Einstellungen" text="Spracherkennung, Texterkennung, Bedeutungssuche, Drucker, Maske und die Zusammenarbeit mit den Pro-Apps."/>
-    <SpracherkennungKarte/>
-    <TexterkennungKarte/>
-    <PrivateMeaningPanel handle={aktenHandle} onOpen={onMeaningOpen}/>
-    <DruckerKarte/>
-    {maskeProfileKarte}
-    <h2 className="einstellungen-gruppe" data-einstellungen-pro-apps>Pro-Apps</h2>
-    <ProTresorAnschluss aktenHandle={aktenHandle} teil="proapps"/>
-    <ProGeraetetransportPanel handle={aktenHandle} onEingang={onEingang}/>
-    <WegeKarte/>
-    {/* Plan HS 07.12.2026 (S1, Klaus): der Fuß entfällt – Fassung, Rechtstexte und Netz (Mycel) stehen hier. */}
-    <h2 className="einstellungen-gruppe" data-einstellungen-ueber>Über die App</h2>
-    <section className="card ueber-die-app" data-ueber-die-app>
-      <p><strong>FAMILIENAKTE {APP_VARIANTE}</strong> · Fassung <b data-ueber-fassung>{APP_FASSUNG}</b></p>
-      <div className="button-row">
-        <button type="button" className="button secondary" onClick={() => onGo("help", undefined, { ziel: () => zurStelle(NEU_IN_DER_APP_ZIEL, { sofort: true }) })} data-ueber-neu>Neu in der App</button>
-        <a className="button secondary" href="./datenschutz.html" data-ueber-datenschutz>Impressum &amp; Datenschutz</a>
-        <button type="button" className="button secondary" onClick={() => onGo("netz")} data-einstellungen-netz>Netz (Mycel)</button>
-        {/* Stapel-Labor (Bausitzung N, 09.12.2026): Prüfwerkzeug, löschbar – docs/STAPEL-LABOR-ENTFERNEN.md */}
-        <a className="button secondary" href="./apps/stapel-labor/index.html" data-stapel-labor-link>Stapel-Labor (Test)</a>
-      </div>
-    </section>
+  // 2.28.136 Stufe 3: eine Liste statt neun Karten untereinander – Zustand steht in der Zeile, ein Tipp klappt auf (app/einstellungen-liste.tsx)
+  const sprache = useSpracheZustand(), texterk = useTexterkennungZustand(), bedeutung = useBedeutungZustand(aktenHandle), maske = useMaskeZustand(APP_VARIANTE === "Basic"), proApps = useProAppsZustand();
+  return <><PageTitle icon={<Settings/>} title="Einstellungen" text="Spracherkennung, Texterkennung, Bedeutungssuche, Drucker, Maske und die Zusammenarbeit mit den Pro-Apps. Rechts steht der Stand; ein Tipp klappt den Abschnitt auf."/>
+    <div className="einst-liste" data-einst-liste>
+      <EinstAbschnitt id="sprache" titel="Spracherkennung" symbol={<Mic size={18}/>} zustand={sprache}><SpracherkennungKarte/></EinstAbschnitt>
+      <EinstAbschnitt id="texterkennung" titel="Texterkennung" symbol={<ScanText size={18}/>} zustand={texterk}><TexterkennungKarte/></EinstAbschnitt>
+      <EinstAbschnitt id="bedeutung" titel="Bedeutungssuche" symbol={<Search size={18}/>} zustand={bedeutung}><PrivateMeaningPanel handle={aktenHandle} onOpen={onMeaningOpen}/></EinstAbschnitt>
+      <EinstAbschnitt id="maske" titel="Profile für die Maske" symbol={<EyeOff size={18}/>} zustand={maske}>{maskeProfileKarte}</EinstAbschnitt>
+      <EinstAbschnitt id="drucker" titel="Drucker" symbol={<Printer size={18}/>} zustand={{ text: "über dein Gerät" }}><DruckerKarte/></EinstAbschnitt>
+      <EinstAbschnitt id="proapps" titel="Pro-Apps" symbol={<Layers size={18}/>} zustand={proApps} data-einstellungen-pro-apps="">
+        {!proTresorVerfuegbar() && <p className="einst-satz">Die Pro-Apps arbeiten über den gemeinsamen Pro-Tresor zusammen. Den gibt es in der Android- und der Windows-App.</p>}
+        <ProTresorAnschluss aktenHandle={aktenHandle} teil="proapps"/><ProGeraetetransportPanel handle={aktenHandle} onEingang={onEingang}/>
+      </EinstAbschnitt>
+      <EinstAbschnitt id="experte" titel="Für Fortgeschrittene" symbol={<Settings size={18}/>} zustand={{ text: istExpertenModus() ? "Expertenmodus an" : "aus" }}><WegeKarte/></EinstAbschnitt>
+      {/* Plan HS 07.12.2026 (S1, Klaus): der Fuß entfällt – Fassung, Rechtstexte und Netz (Mycel) stehen hier. */}
+      <EinstAbschnitt id="ueber" titel="Über die App" symbol={<Info size={18}/>} zustand={{ text: `Fassung ${APP_FASSUNG}` }}>
+        <section className="card ueber-die-app" data-ueber-die-app data-einstellungen-ueber>
+          <p><strong>FAMILIENAKTE {APP_VARIANTE}</strong> · Fassung <b data-ueber-fassung>{APP_FASSUNG}</b></p>
+          <div className="button-row">
+            <button type="button" className="button secondary" onClick={() => onGo("help", undefined, { ziel: () => zurStelle(NEU_IN_DER_APP_ZIEL, { sofort: true }) })} data-ueber-neu>Neu in der App</button>
+            <a className="button secondary" href="./datenschutz.html" data-ueber-datenschutz>Impressum &amp; Datenschutz</a>
+            <button type="button" className="button secondary" onClick={() => onGo("netz")} data-einstellungen-netz>Netz (Mycel)</button>
+            {/* Stapel-Labor (Bausitzung N, 09.12.2026): Prüfwerkzeug, löschbar – docs/STAPEL-LABOR-ENTFERNEN.md */}
+            <a className="button secondary" href="./apps/stapel-labor/index.html" data-stapel-labor-link>Stapel-Labor (Test)</a>
+          </div>
+        </section>
+      </EinstAbschnitt>
+    </div>
   </>;
 }
 

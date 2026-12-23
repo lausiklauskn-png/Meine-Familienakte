@@ -82,6 +82,15 @@
     const mo = new MutationObserver(() => { if (einhaengen()) mo.disconnect(); });
     mo.observe(document.body, { childList: true, subtree: true });
   }
+  /** 2.28.137 (HS5, Befund HS-WPP): der „KI-Richter“ des Kanon-Fensters schickt die eigene Frage und die Titel der Treffer im Klartext an einen KI-Anbieter.
+      In der Familienakte geht nichts unverdeckt an eine KI – hier gibt es ihn darum nicht: ohne hybridMatch fragt das Fenster nie nach (es bleibt bei der
+      Bedeutungs-Reihenfolge), und seine Zeile verschwindet. Die Kanon-Datei bleibt unverändert. */
+  function kiRichterAus() {
+    const m = window.SbkimMatch; if (m) window.SbkimMatch = Object.freeze({ ...m, hybridMatch: undefined, explainMatchLLM: undefined });
+    const zeile = () => { const p = document.getElementById('sbkim-rdv-panel'); const k = p && [...p.querySelectorAll('input[type="password"]')].find((x) => /KI-Schl|AI key/i.test(x.placeholder)); if (!k) return false; k.parentElement.remove(); return true; };
+    if (zeile()) return;
+    const mo = new MutationObserver(() => { if (zeile()) mo.disconnect(); }); mo.observe(document.body, { childList: true, subtree: true });
+  }
   function setzeGeraetename(v) {
     const wert = String(v || '').trim().slice(0, 40);
     try { localStorage.setItem(GERAET_KEY, wert); } catch { /* ohne Speicher bleibt es leer */ }
@@ -94,6 +103,7 @@
   function starten() {
     if (start) return start;
     start = (async () => {
+      window.SAGE_KI_RICHTER_AUS = !window.__mycelRichterAlt; // Schalter des Kanons (Sage, 22.12.2026): auch Stufe B und jeder andere Aufruf; dazu kiRichterAus unten
       window.SBKIM_DB_SUFFIX = SUFFIX;   // vor Modul 01 (Kanon-Regel: eigene Schublade unabhängig von der Init-Reihenfolge)
       for (const [datei, typ] of STAPEL) await laden(datei, typ);
       await warte(() => !!window.SbkimNostrRelay);
@@ -103,7 +113,7 @@
       await window.SbkimRendezvous.init({ nodeName: anzeigeName(), dbSuffix: SUFFIX, createIdentity: identitaetErzeugen });
       await window.SbkimRendezvousUI.init({ nodeName: anzeigeName(), dbSuffix: SUFFIX, corner: 'br', createIdentity: identitaetErzeugen, euOnly: true, lang: 'de' });
       try { window.SbkimRendezvousUI.hide(); } catch { /* fail-soft */ }
-      geraetenameInsFenster();
+      geraetenameInsFenster(); if (!window.__mycelRichterAlt) kiRichterAus();
       window.dispatchEvent(new CustomEvent('familienakte:mycel'));
       return true;
     })();

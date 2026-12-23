@@ -47,6 +47,15 @@
   } catch { /* still */ }
   // 3. Lesekern der Akte
   W.FA_LESEKERN = new URL("../../lesekern/", location.href).href;
+  /* 3b. PDFs ohne Reste (2.28.136, Datenschutz): der Organizer lädt pdf-lib erst beim Trennen/Zusammenführen. Sobald sie da ist, schreibt sie ohne
+     gelöschte Seiten und alte Feldinhalte (../wfpdf-pro/pro-pdf-rein.js, byte-gleich aus Workflow PDF Pro) – der Klon selbst bleibt unverändert. */
+  function ohneReste() {
+    var R = W.WFPPdfRein; if (!R || !W.PDFLib || W.__pdfReinAlt) return; // __pdfReinAlt: Gegenprobe
+    R.melden = function (grund) { console.error("PDF aufräumen", grund); try { W.parent.dispatchEvent(new W.parent.CustomEvent("familienakte:pdf-nicht-rein", { detail: grund })); } catch { /* ohne Hülle */ } };
+    R.speichernUmhuellen(W.PDFLib);
+  }
+  document.addEventListener("load", function (e) { if (e.target && /pdf-lib\.min\.js/.test(e.target.src || "")) ohneReste(); }, true);
+  document.addEventListener("DOMContentLoaded", function () { if (W.__pdfReinAlt) return; var s = document.createElement("script"); s.src = "../wfpdf-pro/pro-pdf-rein.js"; s.onload = ohneReste; document.head.appendChild(s); });
   try {
     var SE = W.HTMLScriptElement && W.HTMLScriptElement.prototype, d = Object.getOwnPropertyDescriptor(SE, "src");
     var lkUm = function (u) { var s = String(u), i = s.indexOf("/vendor/lesekern/"); return i >= 0 && s.indexOf(location.origin) === 0 ? W.FA_LESEKERN + s.slice(i + 17) : s; };

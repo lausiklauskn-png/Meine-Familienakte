@@ -3,7 +3,7 @@
 // Prüft: Seiten/Schnitte/Briefe, An-/Abwählen, „Stimmt nicht“ im Bericht, getrennte PDFs, Link in den Einstellungen, Offline, Rahmen (Tablet 2000×1125, Handy).
 // Gegenprobe: Labor = Kern-Anschluss der Akte (gleiche Schnitte wie die Wahrheit der Probe-Stapel); ein abgewählter Schnitt muss rot werden.
 // Aufruf: node tests/ui/stapel-labor.test.mjs   (LABOR_GEGENPROBE=1: rechnet den Vergleich absichtlich mit falscher Erwartung → muss rot sein)
-import { startApp, launchBrowser, DESKTOP, HANDY, ready, check, step, summary, collectErrors, footer } from "./_harness.mjs";
+import { startApp, launchBrowser, wartenBis, DESKTOP, HANDY, ready, check, step, summary, collectErrors, footer } from "./_harness.mjs";
 import { windowStub } from "./_stubs.mjs";
 import { STAPEL, stapel } from "./_stapel-briefe.mjs";
 import path from "node:path";
@@ -224,7 +224,7 @@ try {
 
   await step("Offline: eigener Service Worker, Seite lädt ohne Netz", async () => {
     await page.goto(labor, { waitUntil: "networkidle" });
-    await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration(location.href))?.active), null, { timeout: 30000 }).catch(() => undefined);
+    await wartenBis(page, async () => Boolean((await navigator.serviceWorker.getRegistration(location.href))?.active), null, { timeout: 30000 }).catch(() => undefined);
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration(location.href))?.scope || "");
     check(scope.endsWith("/apps/stapel-labor/"), "eigener Service Worker für apps/stapel-labor/", scope);
     const manifest = await page.evaluate(async () => (await (await fetch(document.querySelector("link[rel=manifest]").href)).json()).name);

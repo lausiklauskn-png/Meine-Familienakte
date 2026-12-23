@@ -5,6 +5,8 @@
 // Der Schlüssel steht in keiner Meldung dieser Datei.
 import Anthropic from "@anthropic-ai/sdk";
 import type { Bote } from "../lib/claudekern/lauf.ts";
+import { FREMD_NEIN } from "../lib/fremdsprache.ts";
+import { fremdFrage } from "./fremd-frage.ts";
 
 export type BotenFehlerArt = "schluessel" | "recht" | "tempo" | "netz" | "anfrage" | "dienst";
 export class BotenFehler extends Error {
@@ -14,7 +16,14 @@ export class BotenFehler extends Error {
 
 const netzAus = () => { const b = (window as unknown as { PBNetwork?: { offline: boolean; ready: boolean } }).PBNetwork; return Boolean(b && (!b.ready || b.offline)); };
 
-export function claudeBote(schluessel: string): Bote {
+/** Text der letzten Nachricht (Frage oder Werkzeug-Ergebnisse) – frühere sind schon hinausgegangen. */
+const letzterText = (bitte: { messages?: Array<{ content?: unknown }> }): string => {
+  const sammeln = (c: unknown): string => typeof c === "string" ? c : Array.isArray(c) ? c.map((b) => sammeln((b as { text?: unknown })?.text ?? (b as { content?: unknown })?.content)).join("\n") : "";
+  return sammeln(bitte.messages?.[bitte.messages.length - 1]?.content);
+};
+
+/** `offen`: die Person hat für diesen Lauf „offen“ gewählt (ohne Maske) – dann wird nach der Sprache nicht gefragt. */
+export function claudeBote(schluessel: string, o: { offen?: boolean } = {}): Bote {
   const client = new Anthropic({
     apiKey: schluessel,
     // Der Schlüssel gehört dem Nutzer und liegt auf seinem Gerät; die App ist der Client. Darum ist der direkte Aufruf gewollt.
@@ -25,6 +34,8 @@ export function claudeBote(schluessel: string): Bote {
   return {
     async sende(bitte, signal) {
       if (netzAus()) throw new BotenFehler("netz", "Das Internet für die App ist aus. Oben am Schalter „Internet“ einschalten, dann noch einmal senden.");
+      // 2.28.138: Text in einer anderen Sprache verdeckt die Maske nicht sicher – nur nach ausdrücklichem Ja
+      if (!o.offen && !await fremdFrage(letzterText(bitte as never))) throw new BotenFehler("anfrage", FREMD_NEIN);
       let nochmal = 0;
       for (;;) {
         try {

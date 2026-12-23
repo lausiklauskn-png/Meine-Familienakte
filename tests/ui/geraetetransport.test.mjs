@@ -16,12 +16,14 @@ async function start(i){
  });
  await c.route('**/__transport_probe/*',async route=>{
   const name=new URL(route.request().url()).pathname.split('/').pop();
-  if(!['pro-geraetetransport','pro-uebergabe','stapel-ablage','dateiausgabe'].includes(name))return route.abort();
+  if(!['pro-geraetetransport','pro-uebergabe','stapel-ablage','dateiausgabe','pdf-rein'].includes(name))return route.abort();
   const result=ts.transpileModule(readFileSync(path.join(ROOT,'app',name+'.ts'),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});
   await route.fulfill({contentType:'text/javascript',body:result.outputText});
  });
  page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(app.base))external.push(r.url());});
  await page.goto(app.base);await ready(page);await footer(page,'Einstellungen');
+ // 2.28.136: Einstellungen sind eine Liste – den Abschnitt „Pro-Apps“ öffnen (bleibt danach gemerkt offen)
+ const zeile=page.locator('[data-einst=proapps]:not([open]) > summary');if(await zeile.count())await zeile.click();
  // 2.28.61: ohne gespeicherte Übergaben ist die alte Karte weg (Gegenprobe); die Probe schaltet sie für den Rest ein.
  await page.locator('[data-einstellungen-pro-apps]').first().waitFor();await page.waitForTimeout(500); // 02.12.2026: Meine Geräte nur noch, wenn eingerichtet
  if(!await page.evaluate(()=>localStorage.getItem('familienakte-alte-einzeluebergabe'))){

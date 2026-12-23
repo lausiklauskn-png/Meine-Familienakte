@@ -16,6 +16,8 @@ import { passendster, restTage, type Auftrag } from "../lib/pseudo-auftraege";
 import { zipBauen } from "../lib/zip-schreiben";
 import { auftragErledigt, auftragMerken, usePseudoAuftraege } from "./pseudo-auftrag-speicher";
 import { PdfSeite } from "./pseudo-pdf-seite";
+import { FREMD_NEIN } from "../lib/fremdsprache";
+import { fremdFrage } from "./fremd-frage";
 import { ebnen, leckSuchen, maskieren, zurueckfuehren, MARKE, type MaskeErgebnis, type MaskeProfil } from "../lib/maske";
 import { rueckwegPruefen, type Punkt } from "../lib/pseudokern/rueckweg.ts";
 import { korrigieren, maskeAusProfilen, neueProfile, profilNummernImText, type MaskeProfile, type Regel } from "../lib/maske-profil";
@@ -447,6 +449,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
     if (!mit.length) { setMeldung("Keine Datei ist für die KI ausgewählt."); return; }
     if (leck) { setMeldung(`In ${leck.kennung} steht noch eine echte Angabe. Nichts wurde kopiert.`); return; }
     const text = auftragText(mit, aufgabe, stil, wunsch.text, rueckfragen);
+    if (!await fremdFrage(text)) { setMeldung(FREMD_NEIN); return; }
     if (!nurKopieren && ki === "mistral") { setMistralFrage(true); return; }
     if (!nurKopieren && ki === "claudecode") {
       const gemerkt = await auftragSichern();
@@ -503,6 +506,7 @@ export function PseudoFenster({ profil, basic, records = [], onProfile, onEntwur
   const alsDatei = async () => {
     if (!mit.length) return;
     if (leck) { setMeldung(`In ${leck.kennung} steht noch eine echte Angabe. Nichts wurde gespeichert.`); return; }
+    if (!await fremdFrage(auftragText(mit, aufgabe, stil, wunsch.text, rueckfragen))) { setMeldung(FREMD_NEIN); return; }
     try {
       const gemerkt = await auftragSichern();
       const nr = gemerkt ? `A${gemerkt.auftrag.nr}` : "Auftrag";

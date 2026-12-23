@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { startApp, launchBrowser, step, soll, check, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { ausfuellen, felderSetzen } from "./_wfpdf.mjs";
 const GEGEN = process.env.GEGEN === "1", PDF = readFileSync(path.join(ROOT, "tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf")).toString("base64");
 const app = await startApp(), browser = await launchBrowser();
 try {
@@ -34,24 +35,25 @@ try {
     return page.evaluate(async () => { const db = await new Promise((ok) => { const r = indexedDB.open("FamilienakteWfpdfEntwurf1", 1); r.onsuccess = () => ok(r.result); }); return new Promise((ok) => { const q = db.transaction("dateien").objectStore("dateien").get("v1|d1"); q.onsuccess = () => { db.close(); ok(!!q.result?.files?.length); }; }); });
   });
   await klon.waitForFunction(() => document.querySelector("#seiten canvas")?.width > 100);
-  await klon.locator("#mBearbeiten").click(); await klon.locator('[data-t="text"]').click(); await klon.locator("#seiten .lage").first().click({ position: { x: 180, y: 240 } });
-  await klon.waitForFunction(() => document.activeElement?.id === "eigLabel"); await klon.locator("#mAusfuellen").click();
+  await felderSetzen(klon); await klon.locator('[data-t="text"]').click(); await klon.locator("#seiten .lage").first().click({ position: { x: 180, y: 240 } });
+  await klon.waitForFunction(() => document.activeElement?.id === "eigLabel"); await ausfuellen(klon);
   const feld = klon.locator("#seiten .feld input, #seiten .feld textarea").first(), wert = () => klon.evaluate(() => window.__wfpdf.S.doc.fields[0].value);
-  for (const [name, breite, hoehe, erwartet] of [["hochkant gedreht", 700, 1000, "Mara Testfeld"], ["zurück ins Querformat", 1000, 700, "Mara Testfeld, Musterstadt"]])
+  // Seit Kern 1.2.8 bleiben beim Drehen die Seiten stehen und bekommen nur neue Maße; neu gebaut werden sie, wenn das Dokument aufgefrischt wird
+  // (Texterkennung, Seiten geändert). Beide Wege: mitten im Tippen, kein Zeichen fehlt.
+  const drehen = async (breite, hoehe) => { const v = await klon.evaluate(() => document.querySelector("#seiten .seite").offsetWidth); await page.setViewportSize({ width: breite, height: hoehe }); await klon.waitForFunction((v) => document.querySelector("#seiten .seite").offsetWidth !== v, v); };
+  const neuBauen = async () => { await klon.evaluate(() => { document.querySelector("#seiten .seite").__alt = true; void (window.WPPDocNeuOeffnen || ((id) => window.__wfpdf.oeffneDok(id, null, { auffrischen: true })))(window.__wfpdf.S.doc.id); }); };
+  const neuDa = () => klon.waitForFunction(() => { const s = document.querySelector("#seiten .seite"); return s && !s.__alt && document.querySelector("#seiten .feld input, #seiten .feld textarea"); });
+  for (const [name, tun, erwartet] of [["hochkant gedreht", () => drehen(700, 1000), "Mara Testfeld"], ["zurück ins Querformat", () => drehen(1000, 700), "Mara Testfeld, Musterstadt"], ["Dokument aufgefrischt, während getippt wird", neuBauen, "Mara Testfeld, Musterstadt, Haus 7"]])
     await step(`weitertippen, während die Seiten neu entstehen (${name}): kein Zeichen fehlt`, async () => {
       const schon = await wert() || "", rest = erwartet.slice(schon.length), halb = Math.ceil(rest.length / 2);
       if (!schon) await feld.click();
-      await page.keyboard.type(rest.slice(0, halb), { delay: 30 });
-      await klon.evaluate(() => { document.querySelector("#seiten .seite").__alt = true; });
-      await page.setViewportSize({ width: breite, height: hoehe });
-      await klon.waitForFunction(() => !document.querySelector("#seiten .seite").__alt); // die Seite ist neu
-      await page.keyboard.type(rest.slice(halb), { delay: 30 }); await page.waitForTimeout(300);
+      await page.keyboard.type(rest.slice(0, halb), { delay: 30 }); await tun();
+      await page.keyboard.type(rest.slice(halb), { delay: 30 }); if (tun === neuBauen) await neuDa(); await page.waitForTimeout(300);
       soll(await wert() === erwartet, `gespeichert „${await wert()}“`); return await feld.inputValue() === erwartet;
     });
-  await step("mitten im Wort: die Schreibstelle bleibt", async () => {
-    await feld.evaluate((e) => { e.focus(); e.setSelectionRange(4, 4); }); await klon.evaluate(() => { document.querySelector("#seiten .seite").__alt = true; });
-    await page.setViewportSize({ width: 720, height: 1000 }); await klon.waitForFunction(() => !document.querySelector("#seiten .seite").__alt);
-    await page.keyboard.type("-Lina"); await page.waitForTimeout(300); const w = await wert(); soll(w === "Mara-Lina Testfeld, Musterstadt", w); return w;
+  await step("mitten im Wort: die Schreibstelle bleibt, auch wenn die Seiten neu gebaut sind", async () => {
+    await feld.evaluate((e) => { e.focus(); e.setSelectionRange(4, 4); }); await neuBauen(); await neuDa(); await page.waitForTimeout(300);
+    await page.keyboard.type("-Lina"); await page.waitForTimeout(300); const w = await wert(); soll(w === "Mara-Lina Testfeld, Musterstadt, Haus 7", w); return w;
   });
   check(!errors.length, "keine Seitenfehler", errors.join(" | "));
 } finally { await browser.close(); await app.stop(); }

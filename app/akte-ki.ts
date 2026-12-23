@@ -7,6 +7,8 @@ import type { Pseudonymisierer } from "../lib/ki-auftrag";
 import { eurVon, kostenAusAntwort } from "../lib/claudekern/kosten.ts";
 import { direktAntwortText, direktMaxTokens, leckVorDemSenden, tagesgrenzeErreicht } from "./claude-direkt.ts";
 import { akteProfil } from "./akte-profil.ts";
+import { FREMD_NEIN } from "../lib/fremdsprache.ts";
+import { fremdFrage } from "./fremd-frage.ts";
 import { gesundheitAufteilen, gesundheitVerdecktLesen } from "../lib/gesundheit-ki.ts";
 import { stapelLernenLesen, stapelLernenSchreiben, stapelLernpaareLesen, stapelLernpaareSchreiben } from "./stapel-namen";
 
@@ -41,6 +43,7 @@ export function akteKi(profil: MaskeProfil): StapelKi {
     tor: () => { const p = (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym; return p ? claudeTor(p, profil) : null; },
     torFehlt: "Die Maske der Akte ist nicht geladen – bitte die App neu laden. Ohne Pseudonymisierung geht nichts an eine KI.",
     direkt: claudeDirekt,
+    darfHinaus: async (auftrag) => await fremdFrage(auftrag) ? null : FREMD_NEIN,
     arten: ["Rechnung", "Bescheid", "Vertrag", "Mahnung", "Kündigung", "Abrechnung", "Befund", "Versicherungsschein", "Kontoauszug", "Brief"],
     lernen: { lesen: stapelLernenLesen, schreiben: stapelLernenSchreiben },
     lernpaare: { lesen: stapelLernpaareLesen, schreiben: stapelLernpaareSchreiben },

@@ -27,13 +27,21 @@ try {
       const d2 = await andern("p1", (d) => { d.felder.a = "neu"; }); d2.felder.a = "von außen"; const kopie = (await DB.get("docs", "p1")).felder.a;
       // inzwischen gelöscht: die späte Änderung legt das Dokument nicht wieder an
       await DB.put("docs", doc("p2")); const weg = DB.del("docs", "p2"), spaet = andern("p2", (d) => { d.pruefung = "ok"; }); await weg; const s = await spaet;
-      return { eigen, zusammen, nichts, wurf, danach, kopie, s, da: !!(await DB.get("docs", "p2")) };
+      // Kern 1.2.6: WFP.dokSetzen – die Hintergrundarbeit schreibt nur ihre Angabe, während im Editor getippt und gespeichert wird;
+      // Liste, Editor und Ablage zeigen danach dasselbe. Ein inzwischen gelöschtes Dokument kommt nicht zurück.
+      await DB.put("docs", doc("p3")); const S = { docs: [await DB.get("docs", "p3")], doc: doc("p3") }; S.doc.felder.a = "getippt";
+      if (gegen) await DB.put("docs", { ...(await DB.get("docs", "p3")), pruefung: "ok" }).then(() => DB.put("docs", S.doc));
+      else await Promise.all([window.WFP.dokSetzen(S, DB, "p3", (d) => { d.pruefung = "ok"; }), andern("p3", (d) => { d.felder.a = S.doc.felder.a; })]);
+      const satz = { ablage: await DB.get("docs", "p3"), editor: S.doc, liste: S.docs[0] };
+      const fort = await window.WFP.dokSetzen({ docs: [], doc: null }, DB, "gibt-es-nicht", (d) => { d.x = 1; });
+      return { satz, fort, eigen, zusammen, nichts, wurf, danach, kopie, s, da: !!(await DB.get("docs", "p2")) };
     }, GEGEN);
     check(e.eigen, `${name}: die Ablage bietet DB.aendern an`);
     check(e.zusammen.name === "Neuer Name" && e.zusammen.pages.length === 2 && e.zusammen.pruefung === "ok", `${name}: drei gleichzeitige Änderungen bleiben alle erhalten`, JSON.stringify(e.zusammen));
     check(e.nichts === null && e.wurf === "Probe" && e.danach.name !== "darf nicht", `${name}: abgelehnte und abgebrochene Änderung schreiben nichts`, JSON.stringify([e.nichts, e.wurf, e.danach.name]));
     check(e.kopie === "neu", `${name}: das Ergebnis ist eine Kopie, der gespeicherte Stand bleibt`, e.kopie);
     check(e.s === null && !e.da, `${name}: ein inzwischen gelöschtes Dokument kommt nicht zurück`, JSON.stringify([e.s, e.da]));
+    check(e.satz.ablage.pruefung === "ok" && e.satz.ablage.felder.a === "getippt" && e.satz.editor.pruefung === "ok" && e.satz.editor.felder.a === "getippt" && e.satz.liste.pruefung === "ok" && e.fort === null, `${name}: dokSetzen (1.2.6) – Getipptes und Prüfergebnis bleiben beide`, JSON.stringify(e.satz));
     check(!errors.length, `${name}: keine Seitenfehler`, errors.join(" | "));
     await page.context().close();
   }

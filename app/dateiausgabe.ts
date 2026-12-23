@@ -1,5 +1,6 @@
 /** Native save dialogs use existing output tickets / the bundled Java engine.
  * A browser download only means its download was started, never destination receipt. */
+import { istAbgebrochen, ohneReste } from "./pdf-rein";
 /** Klaus 07.11. (Frage b): 100 MB. Android und Windows schreiben stückweise; der alte Windows-Weg in einem Stück bleibt bis 20 MB. */
 export const MAX_AUSGABE_BYTES = 100 * 1024 * 1024 + 8192 + 12;
 const EIN_STUECK_BYTES = 20 * 1024 * 1024 + 8192 + 12;
@@ -27,7 +28,8 @@ const base64 = (bytes: Uint8Array) => {
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(text);
 };
-export async function dateiAusgeben(file: File): Promise<"gespeichert" | "abgebrochen" | "download-gestartet"> {
+export async function dateiAusgeben(roh: File): Promise<"gespeichert" | "abgebrochen" | "download-gestartet"> {
+  let file: File; try { file = await ohneReste(roh); } catch (e) { if (istAbgebrochen(e)) return "abgebrochen"; throw e; }
   if (file.size > MAX_AUSGABE_BYTES || !file.name || file.name.length > 200 || /[\u0000-\u001f/\\:]/.test(file.name)) throw Error("Die Ausgabedatei ist zu groß oder hat einen unzulässigen Namen.");
   const cap = (window as OutputWindow).Capacitor;
   if (cap?.isNativePlatform?.()) {

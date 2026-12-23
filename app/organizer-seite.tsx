@@ -3,6 +3,8 @@
 // Übergabe stellt die Brücke public/apps/fa-organizer-bruecke.js. Was der Organizer übergibt, geht in den Eingang der Akte – mit
 // seiner Sortierung als Vorschlag; von dir Bestätigtes legt der Eingang danach selbst ab (alle Prüfungen wie sonst auch).
 import { SCHON_IN_AKTE, schonInAkteText } from "../lib/organizer-aktualisieren.ts";
+import { FREMD_NEIN } from "../lib/fremdsprache";
+import { fremdFrage } from "./fremd-frage";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
@@ -127,7 +129,11 @@ const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { ti
   personImText: personImTextRahmen,
   haushalt: haushaltRahmen,
   personenStand: personenStandRahmen,
-  leckPruefen: async (text) => (await import("./claude-direkt")).leckVorDemSenden(String(text || ""), akteProfil()),
+  // 2.28.138: der Organizer fragt vor jedem Kopieren und Senden hier nach – darum auch die Rückfrage bei Text in einer anderen Sprache
+  leckPruefen: async (text) => {
+    const l = (await import("./claude-direkt")).leckVorDemSenden(String(text || ""), akteProfil());
+    return l.leck || await fremdFrage(text) ? l : { leck: true, grund: FREMD_NEIN, kennungen: [] };
+  },
   // derselbe Schalter wie lib/claude-akte.ts gesundheitVerdecken() – hier ohne Import (das Modul lädt beim Start der Akte)
   gesundheitZurKi: () => { try { return localStorage.getItem("familienakte-ki-gesundheit-v1") === "frei" ? "frei" : "verdeckt"; } catch { return "verdeckt"; } },
   privateAkte: { bereit: async () => { const grund = await (await import("./organizer-private-akte")).privateAkteBereit(); return grund ? { ok: false, grund } : { ok: true }; } },

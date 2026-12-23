@@ -6,6 +6,7 @@ import { herzschlag } from "../stapel-werkzeug/herzschlag";
 import { seitenWoerter, unsicherMarkieren, zeichenBerichtigen } from "../stapel-werkzeug/kern/unsicher.ts";
 import { stammZeile, type Stamm } from "../stapel-werkzeug/kern/stammdaten.ts";
 import { stammGemerkt } from "./stammdaten";
+import { reinBinden } from "./pdf-rein";
 
 type PdfLibNs = { PDFDocument: { load: (b: Uint8Array, o?: unknown) => Promise<unknown> } };
 export type WfpExport = { exportieren: (doc: unknown, bytes: Uint8Array, modus: "fest" | "ausfuellbar" | "vorlage", opt?: { schrift?: Uint8Array; unicodeFelder?: boolean }) => Promise<{ bytes: Uint8Array; hinweise: string[] }> };
@@ -51,7 +52,7 @@ function stil(href: string) {
   });
 }
 
-export async function kernExport() { await skript("pdf-lib.min.js"); await skript("export.js"); return w().WFP!.Export!; }
+export async function kernExport() { await skript("pdf-lib.min.js"); await reinBinden(); await skript("export.js"); return w().WFP!.Export!; }
 export async function kernErkennung() { await skript("erkennung.js"); return w().WFP!.Erkennung!; }
 export async function kernReinigung() { await skript("reinigung.js"); return w().WFP!.Reinigung!; }
 export async function kernSchloss() { await skript("schluesseltresor.js"); return w().WERKSTATT_SCHLUESSEL!; }
@@ -104,6 +105,7 @@ function laden(name: string, bytes: Uint8Array, typ?: string) {
 export async function scannen(opt: { titel?: string; fertigText?: string; name?: string; fertig: (file: File) => void | Promise<void> }) {
   await stil("wfpdf-fa/scanner.css");
   for (const d of ["pdf-lib.min.js", "scan-bild.js", "blatt.js", "zip.js", "scanner.js"]) await skript(d);
+  await reinBinden();
   const SC = w().WFP!.Scanner!;
   const b = basis();
   const vb = vendorBasis();

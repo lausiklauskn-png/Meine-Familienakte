@@ -3,6 +3,7 @@
 // als gelesen markiert, verschoben oder gesendet. Gesucht wird im Posteingang jedes Kontos (Absender, Betreff); den Text holt
 // erst mail_lesen. Was Claude davon bekommt, geht im Kern durch Prüfliste und Maske.
 import type { MailOrdner, MailZeile } from "../lib/claude-akte.ts";
+import { ohneReste } from "./pdf-rein";
 
 type Konto = { id: string; email?: string };
 type Ordner = { path: string; name?: string; specialUse?: string; collection?: boolean; noSelect?: boolean };
@@ -126,6 +127,7 @@ export const MAIL_ANLAGE_MAX = 5 * 1024 * 1024;
  *  unklares Ergebnis kommt als „unklar“ zurück und wird nie von selbst wiederholt. */
 export async function mailSenden(g: Geraet, konto: string, e: { an: string; betreff: string; text: string; anlage?: File | null }): Promise<"gesendet" | "unklar"> {
   if (!g.send) throw new Error("Diese Fassung der App kann nicht senden. Der Entwurf lässt sich im Schreibfenster öffnen.");
+  if (e.anlage) e = { ...e, anlage: await ohneReste(e.anlage) };
   if (e.anlage && e.anlage.size > MAIL_ANLAGE_MAX) throw new Error("Die Anlage ist größer als 5 MB.");
   const attachments = e.anlage ? [{ name: e.anlage.name, type: e.anlage.type || "application/octet-stream", data: bytesB64(new Uint8Array(await e.anlage.arrayBuffer())) }] : [];
   let r: { status?: string };

@@ -2,6 +2,8 @@
 // der Fachregel an eine große KI (Klick: kopieren + Seite öffnet sich, kein eigener Netzweg). Zurück kommt ein Sortierplan; nach der
 // Prüfung stehen die Vorschläge als „große KI“ am Eingang und werden wie die Vorschläge anderer Apps im Prüf-Fenster bestätigt.
 import { Fragment, useMemo, useState } from "react";
+import { FREMD_NEIN } from "../lib/fremdsprache";
+import { fremdFrage } from "./fremd-frage";
 import { Copy, Download, Eye, X } from "lucide-react";
 import { openFile } from "./file-viewer";
 import type { Pseudonymisierer } from "../lib/ki-auftrag";
@@ -63,14 +65,15 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
   const name = (id: string) => stuecke.find((s) => s.id === id)?.name || id;
   const stueck = (id: string) => stuecke.find((s) => s.id === id);
 
+  const darfHinaus = async () => { const ja = await fremdFrage(auftrag?.text); if (!ja) setInfo(FREMD_NEIN); return ja; };
   const zurKi = async (url?: string) => {
-    if (!auftrag) return;
+    if (!auftrag || !await darfHinaus()) return;
     const ok = await kopieren(auftrag.text);
     setInfo(ok ? "Auftrag kopiert – bei der KI einfügen und senden, dann die Antwort hier einfügen." : "Kopieren ging nicht – „Als Datei“ nehmen.");
     if (url) window.open(url, "_blank", "noopener,noreferrer");
   };
-  const alsDatei = () => {
-    if (!auftrag) return;
+  const alsDatei = async () => {
+    if (!auftrag || !await darfHinaus()) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([auftrag.text], { type: "text/markdown;charset=utf-8" }));
     a.download = `Sortieren-${auftrag.id}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -138,7 +141,7 @@ export function KiSortierenEingang({ stuecke, profil, onVorschlaege, onAblegen, 
         <div className="button-row" data-ki-wege>
           {ZIELE.map((z) => <button key={z.name} type="button" className="button secondary" onClick={() => void zurKi(z.url)} data-ki-ziel={z.name}><Copy size={15}/> {z.name}</button>)}
           <button type="button" className="button secondary" onClick={() => void zurKi()} data-ki-kopieren><Copy size={15}/> Nur kopieren</button>
-          <button type="button" className="button secondary" onClick={alsDatei} data-ki-datei><Download size={15}/> Als Datei</button>
+          <button type="button" className="button secondary" onClick={() => void alsDatei()} data-ki-datei><Download size={15}/> Als Datei</button>
         </div>
         {/* Klaus 28.11.: sehen, was die KI bekommt (genau der kopierte Text), und wer hinter den Platzhaltern steht (nur auf dem Gerät). */}
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start", marginTop: 10 }}>

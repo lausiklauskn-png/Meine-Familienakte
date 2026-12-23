@@ -2,6 +2,7 @@
 // window opening is stubbed. No durable document write in the iframe is allowed.
 import path from 'node:path';
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, check, summary, collectErrors, ROOT } from './_harness.mjs';
+import { felderSetzen } from './_wfpdf.mjs';
 import { windowStub } from './_stubs.mjs';
 import { karteZuId } from './_bibliothek.mjs';
 const FORM = path.join(ROOT, 'tests/testdateien/Garantiebeleg_Waschautomat_Lavorix.pdf');
@@ -64,7 +65,7 @@ try {
     return abgewiesen && stand.documents.find(d => d.id === original.id).checksum === original.checksum;
   });
   await step('Eintrag ausfüllen und unter derselben Dokumentkennung zurückspeichern', async () => {
-    await raum.locator('#mBearbeiten').click();
+    await felderSetzen(raum);
     await raum.waitForFunction(()=>document.querySelector('#seiten canvas')?.width>100);
     await raum.locator('[data-t="text"]').click();
     await raum.locator('#seiten .lage').first().click({position:{x:180,y:240}});
@@ -94,8 +95,11 @@ try {
     if(nach.documents.length!==vorher.documents.length||d.checksum===original.checksum)throw new Error('Eintrag dupliziert oder Bytes nicht geändert');
     for(const k of ['id','originalName','category','documentDate','addedAt','notes'])if(d[k]!==original[k])throw new Error('Zuordnung geändert: '+k);
     if(JSON.stringify(nach.relations)!==JSON.stringify(vorher.relations))throw new Error('Beziehungen geändert');
-    if((await dateien()).filter(n=>/\.pdf$/i.test(n)).length!==pdfZahl)throw new Error('Zusätzliche dauerhafte PDF-Datei');
-    return 'gleicher Eintrag, gleiche Zuordnung, kein zusätzlicher Eingang und keine zweite PDF';
+    // 2.28.136 „Original bleibt“ (HS5): bis 2.28.135 wurde die bisherige PDF entfernt („keine zweite PDF“). Jetzt gibt es genau eine
+    // weitere Datei, und zwar das unveränderte Original am selben Eintrag – kein zweiter Eintrag.
+    if((await dateien()).filter(n=>/\.pdf$/i.test(n)).length!==pdfZahl+1)throw new Error('Nicht genau Original und bearbeitete Fassung');
+    if(d.original?.pfad!==original.storedPath||d.original.checksum!==original.checksum)throw new Error('Original nicht am Eintrag');
+    return 'gleicher Eintrag, gleiche Zuordnung, kein zusätzlicher Eingang; Original bleibt am Eintrag';
   });
   await step('Erneutes Öffnen liest den zurückgegebenen Inhalt; unveränderte Rückgabe bleibt ein Eintrag', async () => {
     const vor=await register(), d=vor.documents.find(d=>d.id===original.id);

@@ -1,6 +1,6 @@
 // Windows-Hülle (gestellte Tauri-Brücke): Internetschalter über localStorage, Diktat über SAPI, Startdateien
 // („Öffnen mit“) in den Eingang, Update-Prüfung über die Versionszeile (nur bei Internet an).
-import { startApp, launchBrowser, DESKTOP, ready, check, step, summary, collectErrors, soll } from "./_harness.mjs";
+import { startApp, launchBrowser, wartenBis, DESKTOP, ready, check, step, summary, collectErrors, soll } from "./_harness.mjs";
 import { tauriStub } from "./_tauri-stub.mjs";
 
 const app = await startApp();
@@ -23,7 +23,7 @@ try {
     }
     const web = await browser.newContext(DESKTOP); await web.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
     const w = await web.newPage(); await w.goto(app.base, { waitUntil: "load" });
-    await w.waitForFunction(async () => (await navigator.serviceWorker.getRegistrations()).length > 0, null, { timeout: 20000 }).catch(() => {});
+    await wartenBis(w, async () => (await navigator.serviceWorker.getRegistrations()).length > 0, null, { timeout: 20000 }).catch(() => {});
     const y = await stand(w); await web.close(); return soll(y.worker > 0 && !y.huelle, { gegenprobe: y });
   });
   await step("Kein Installieren-Knopf in der Windows-App (html.app-installiert)", async () => { await page.waitForSelector(".header-actions"); await page.waitForTimeout(600); return page.evaluate(() => document.documentElement.classList.contains("app-installiert") && !document.querySelector(".header-actions [data-install-knopf]")?.offsetParent); });

@@ -79,7 +79,9 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: python3 tools/native/webview-runtime.py install work/webview-runtime && cd android && ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest
+          script: |
+            ${{ matrix.api == 31 && 'sh tools/native/freie-fenster-an.sh' || 'true' }}
+            python3 tools/native/webview-runtime.py install work/webview-runtime && cd android && ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest; ende=$?; cd "$GITHUB_WORKSPACE"; adb logcat -d -s FA-Fenster:I || true; exit $ende
       - name: Tatsächlich ausgeführte Produktprobe verlangen
         run: |
           python3 - <<'PY'
@@ -94,6 +96,11 @@ jobs:
           navigation = [c for p in Path('android/app/build/outputs/androidTest-results').rglob('*.xml') for c in ET.parse(p).iter('testcase') if c.get('classname') == 'de.familyprojekt.familienakte.FamilyNavigationProductTest']
           assert len(navigation) == 1
           assert not any(c.find(tag) is not None for c in navigation for tag in ('failure', 'error', 'skipped'))
+          # 2.28.138: Kopf frei hochkant und quer (beide Geräte); im freien Fenster ist der Schritt mit Android 12 Pflicht
+          fenster = {c.get('name'): c for p in Path('android/app/build/outputs/androidTest-results').rglob('*.xml') for c in ET.parse(p).iter('testcase') if c.get('classname') == 'de.familyprojekt.familienakte.FensterRaenderProductTest'}
+          assert len(fenster) == 2, sorted(fenster)
+          pflicht = ['kopfBleibtFreiHochkantUndQuer'] + (['kopfBleibtFreiImFreienFenster'] if '${{ matrix.api }}' == '31' else [])
+          assert not any(fenster[n].find(tag) is not None for n in pflicht for tag in ('failure', 'error', 'skipped'))
           print('Actual model and native transport product tests executed and passed')
           PY
       - uses: actions/upload-artifact@v4
@@ -102,6 +109,7 @@ jobs:
           name: familienakte-modelle-android-${{ matrix.api }}-${{ github.run_attempt }}
           path: |
             android/app/build/outputs/androidTest-results/
+            android/app/build/outputs/connected_android_test_additional_output/
             android/app/build/reports/
           if-no-files-found: error
           retention-days: 14

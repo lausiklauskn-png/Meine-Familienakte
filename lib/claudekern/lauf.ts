@@ -220,6 +220,8 @@ export type AuftragEingang = {
   zuschnitt?: Zuschnitt;
 };
 
+/** Kürzen, ohne mitten in einem Platzhalter ⟦…⟧ zu enden. */
+const ganzePlatzhalter = (t: string, max: number) => { if (t.length <= max) return t; const s = t.slice(0, max), auf = s.lastIndexOf("⟦"); return auf > s.lastIndexOf("⟧") ? s.slice(0, auf).trimEnd() : s; };
 const OFFEN_WORT = "offen (Klartext)";
 /** Stand in diesem Verlauf schon einmal Klartext („offen“)? Der Kopf jeder Frage sagt es – gilt also auch für gespeicherte Gespräche. */
 export function verlaufHatKlartext(verlauf: readonly Nachricht[]): boolean {
@@ -414,7 +416,7 @@ export async function auftragFahren(o: AuftragEingang): Promise<Ergebnis> {
           // Was aus der Akte stammt, geht mit Maske nur verdeckt hinaus – und gar nicht, wenn danach noch etwas im Klartext steht.
           let mehr = urteil.daten || "";
           if (mehr && o.modus === "maske") { const g = o.tor.verdecken(mehr, map); if (g.leck) mehr = ""; else { mehr = g.text; map = g.map; } }
-          melde(`Nicht möglich: ${daten(satz(urteil.grund, "Die App nimmt diesen Vorschlag so nicht an.")).slice(0, 300)}${mehr ? ` ${daten(mehr).slice(0, 1200)}` : ""}`, vorschlagKurz(v)); continue;
+          melde(`Nicht möglich: ${daten(satz(urteil.grund, "Die App nimmt diesen Vorschlag so nicht an.")).slice(0, 300)}${mehr ? ` ${ganzePlatzhalter(daten(mehr), 1200)}` : ""}`, vorschlagKurz(v)); continue;
         }
         // Die App darf ergänzen (Empfänger einer Antwort), aber weder Nummer noch Art ändern – und aus einem Entwurf kein Senden machen.
         if (urteil.vorschlag && urteil.vorschlag.nr === v.nr && urteil.vorschlag.art === v.art && !(v.art === "mail" && urteil.vorschlag.art === "mail" && urteil.vorschlag.senden !== v.senden)

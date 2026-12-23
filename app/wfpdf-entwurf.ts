@@ -4,6 +4,8 @@ import type { PdfQuelle } from "../lib/pdf-bearbeitung";
 import { ausfuellEntwuerfeAufraeumen, ausfuellEntwurfLoeschen } from "./ausfuell-entwurf.ts";
 
 export const ENTWURF_DB = "FamilienakteWfpdfEntwurf1", ENTWURF_NOT = "fa_wfpdf_entwurf_notstand", ENTWURF_TAGE = 30;
+/** 2.28.138: Markierungen, die beim Ende der App noch nicht in der PDF standen (Notstand aus Workflow PDF Pro 1.0.32, Name von der Brücke). `ablage` = Unterlage, `sitzung` beginnt mit der Zeit zur Basis 36. */
+export const STRICHE_DB = "FamilienakteStricheRaum1";
 export type WfpdfEntwurf = { zeit: number; name: string; checksum: string };
 export const entwurfSchluessel = (q: Pick<PdfQuelle, "vaultId" | "dokumentId">) => `${q.vaultId}|${q.dokumentId}`;
 
@@ -18,6 +20,16 @@ async function mit<T>(modus: IDBTransactionMode, f: (t: IDBTransaction) => IDBRe
     return await new Promise((ok, nein) => { const t = db.transaction(["kopf", "dateien"], modus), q = f(t); t.oncomplete = () => ok(q ? q.result : undefined); t.onerror = t.onabort = () => nein(t.error); });
   } finally { db.close(); }
 }
+type Strich = { nr: number; ablage?: string; sitzung?: string };
+const stricheLoeschen = (weg: (s: Strich) => boolean) => new Promise<void>((ok, nein) => {
+  const r = indexedDB.open(STRICHE_DB, 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore("schritte", { keyPath: "nr", autoIncrement: true }); };
+  r.onerror = () => nein(r.error); r.onblocked = () => nein(new Error("Entwurfsspeicher belegt"));
+  r.onsuccess = () => {
+    const db = r.result, t = db.transaction("schritte", "readwrite"); t.objectStore("schritte").openCursor().onsuccess = (e) => { const c = (e.target as IDBRequest<IDBCursorWithValue | null>).result; if (!c) return; if (weg(c.value as Strich)) c.delete(); c.continue(); };
+    t.oncomplete = () => { db.close(); ok(); }; t.onerror = t.onabort = () => { db.close(); nein(t.error); };
+  };
+});
 type Not = WfpdfEntwurf & { id: string };
 const notLesen = (): Not | null => { try { const n = JSON.parse(localStorage.getItem(ENTWURF_NOT) || "null"); return n && typeof n.id === "string" ? n : null; } catch { return null; } };
 const abgelaufen = (zeit: number, jetzt: number) => !(zeit > jetzt - ENTWURF_TAGE * 86_400_000);
@@ -34,7 +46,7 @@ export async function entwurfLesen(q: PdfQuelle, jetzt = Date.now()): Promise<Wf
 export async function entwurfLoeschen(q: Pick<PdfQuelle, "vaultId" | "dokumentId">) {
   const id = entwurfSchluessel(q);
   if (notLesen()?.id === id) localStorage.removeItem(ENTWURF_NOT);
-  await mit("readwrite", (t) => { t.objectStore("kopf").delete(id); t.objectStore("dateien").delete(id); });
+  await mit("readwrite", (t) => { t.objectStore("kopf").delete(id); t.objectStore("dateien").delete(id); }); await stricheLoeschen((s) => s.ablage === id);
 }
 /** Unterlage endgültig gelöscht → ihre Entwürfe auch, hier und im Fenster „Ausfüllen“ (nach „Aussortieren“ noch nicht, das lässt sich zurückholen). */
 export async function entwuerfeMitloeschen(vaultId: string, dokumentIds: string[]) { for (const dokumentId of dokumentIds) { ausfuellEntwurfLoeschen({ vaultId, dokumentId }); await entwurfLoeschen({ vaultId, dokumentId }); } }
@@ -44,5 +56,6 @@ export async function entwuerfeAufraeumen(jetzt = Date.now()): Promise<number> {
   const alle = await mit<Array<WfpdfEntwurf & { id: string }>>("readonly", (t) => t.objectStore("kopf").getAll()) || [];
   const alt = alle.filter((e) => abgelaufen(e.zeit, jetzt)).map((e) => e.id);
   if (alt.length) await mit("readwrite", (t) => { for (const id of alt) { t.objectStore("kopf").delete(id); t.objectStore("dateien").delete(id); } });
+  await stricheLoeschen((s) => abgelaufen(parseInt(String(s.sitzung || "").slice(0, 8), 36), jetzt));
   return n + alt.length;
 }

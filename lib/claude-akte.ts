@@ -313,7 +313,7 @@ export function mailStueck(kennung: string, z: MailZeile, text: string, anhaenge
   const flach = text.replace(/\r/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const gekuerzt = flach.length > MAIL_ZEICHEN;
   const kopf = [`von: ${z.von}`, tagZeit(z.datum) ? `datum: ${tagZeit(z.datum)}` : "", `postfach: ${z.kontoName}`].filter(Boolean).join(" · ");
-  return { kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", text: [kopf, flach || "(kein lesbarer Text in dieser Mail)", anhaenge.length ? `anhänge: ${anhaenge.slice(0, 20).join(", ")}` : ""].filter(Boolean).join("\n\n"),
+  return { kennung, art: "mail", titel: z.betreff || "(ohne Betreff)", text: [kopf, (gekuerzt ? sicherKuerzen(flach, MAIL_ZEICHEN) : flach) || "(kein lesbarer Text in dieser Mail)", anhaenge.length ? `anhänge: ${anhaenge.slice(0, 20).join(", ")}` : ""].filter(Boolean).join("\n\n"),
     ...(gekuerzt ? { hinweis: `gekürzt auf ${MAIL_ZEICHEN.toLocaleString("de-DE")} Zeichen` } : {}) };
 }
 

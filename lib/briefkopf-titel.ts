@@ -1,6 +1,7 @@
 // Titel-Vorschlag aus dem Briefkopf (Klaus 2026-11-01, Antwort 4: „Brief von …, Datum“ im Eingang).
 // Gelesen wird mit briefkopf.js aus Workflow PDF (byte-1:1 im Klon, WFP.Briefkopf.lesen); hier steht nur, wie aus dem Ergebnis ein
 // Titel wird. Ohne erkannten Absender kein Vorschlag — nie geraten (der Baustein liefert dann null).
+import { istTabellenkopf } from "../stapel-werkzeug/kern/benennen.ts";
 export type BriefkopfFeld = { wert?: string | null } | null | undefined;
 export type BriefkopfErgebnis = { datum?: BriefkopfFeld; absender?: BriefkopfFeld } | null | undefined;
 
@@ -13,7 +14,7 @@ export function absenderSaeubern(roh: unknown): string {
   let s = String(roh ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   const bei = /\bbei(?:m| der| dem)\s+([A-ZÄÖÜ][A-Za-zÄÖÜäöüß&-]+(?: [A-ZÄÖÜ][A-Za-zÄÖÜäöüß&-]+){0,3})(?:\s+e\.\s?V\.)?\s*[,.;]?\s*$/.exec(s);
   if (bei && /(dienststelle|niederlassung|prüfstelle|station|außenstelle|stelle)\b/i.test(s.slice(0, bei.index))) s = bei[1].trim();
-  if (!s || KEIN_ABSENDER.test(s) || NUR_WORT.test(s) || /\d[\d ]{7,}/.test(s)) return "";
+  if (!s || KEIN_ABSENDER.test(s) || NUR_WORT.test(s) || istTabellenkopf(s) || /\d[\d ]{7,}/.test(s)) return "";
   return s;
 }
 
@@ -103,7 +104,7 @@ export function runBriefkopfTitelSelfTests() {
     t("nichts → kein Vorschlag", briefTitel(null) === null),
     // Klaus 10.12.2026: Telefon-/Bank-/Fuß-/Systemzeilen sind nie ein Absender; Gegenprobe: echte Absender bleiben
     t("Telefonzeile kein Absender (kein „Brief von Tel. …“)", briefTitel({ absender: { wert: "Tel. 0 35 04 61 23 45 Meister: Ostsächsische Sparkasse" } }) === null),
-    t("„F.-Nr. UB“, „Version Systemdatei“, „Bedienerführung DSS“, „Deutsche“, „Dienststelle“ → leer", ["F.-Nr. UB", "Version Systemdatei 4.2", "Bedienerführung DSS", "Deutsche", "Dienststelle", "IBAN DE00 1234 5678 9000 0000 00", "info@lindwurm.example", "Tel. 0 35 04 /64 74 23 Meister: Beispielsparkasse Musterstadt der Ware."].every((x) => absenderSaeubern(x) === "")),
+    t("„F.-Nr. UB“, „Version Systemdatei“, „Bedienerführung DSS“, „Deutsche“, „Dienststelle“ → leer", ["F.-Nr. UB", "Version Systemdatei 4.2", "Bedienerführung DSS", "Deutsche", "Dienststelle", "SV-Tage KV RV AV PV St-Tage SV-AG Anteil", "IBAN DE00 1234 5678 9000 0000 00", "info@lindwurm.example", "Tel. 0 35 04 /64 74 23 Meister: Beispielsparkasse Musterstadt der Ware."].every((x) => absenderSaeubern(x) === "")),
     t("„Dienststelle Musterstadt beim DEKRA e.V.“ → „DEKRA“", absenderSaeubern("Dienststelle Musterstadt beim DEKRA e.V.") === "DEKRA"),
     t("Gegenprobe: echte Absender bleiben", ["Ostsächsische Sparkasse Dresden", "Stadtwerke Lindwurm GmbH", "DEKRA e.V.", "Deutsche Rentenversicherung Bund", "Landratsamt Musterkreis"].every((x) => absenderSaeubern(x) === x)),
     ...runBriefAngabenSelfTests(t),

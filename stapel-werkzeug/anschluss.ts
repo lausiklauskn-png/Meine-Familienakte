@@ -74,6 +74,8 @@ export type StapelKi = {
   torFehlt?: string;
   /** Direkt-Weg (eigener Schlüssel): eine Frage, eine Antwort. `grund` = warum nicht (dann Kopier-Weg mit dieser Meldung). */
   direkt: () => Promise<{ fragen: (auftrag: string, signal?: AbortSignal) => Promise<string> } | { grund: string }>;
+  /** 2.28.138: Rückfrage der App vor dem Kopieren eines Auftrags (Text in einer anderen Sprache); null = darf hinaus, sonst der Grund */
+  darfHinaus?: (auftrag: string) => Promise<string | null>;
   /** Arten für den Titel (feste Liste der App) */
   arten?: readonly string[];
   /** Lern-Zählwerte (nur Zahlen, Speicher der App) */

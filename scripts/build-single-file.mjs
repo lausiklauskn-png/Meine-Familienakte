@@ -33,7 +33,9 @@ const huelleStyle = readFileSync(join(dist, "native/familienakte-app.css"), "utf
 // Kern von Workflow PDF fürs Ausfüllen (Klaus 2026-10-31, Frage 4 aus Sitzung F: „Ja, einbetten“): byte-1:1 aus public/wfpdf/,
 // ohne Scanner und Texterkennung (die bleiben dem Paket vorbehalten). app/wfpdf-kern.ts lädt diese Dateien dann nicht nach.
 const KERN_EINGEBETTET = ["pdf-lib.min.js", "export.js", "erkennung.js", "reinigung.js", "schluesseltresor.js"];
-const kern = `window.__FA_KERN_EINGEBETTET = ${JSON.stringify(KERN_EINGEBETTET)};\n` + KERN_EINGEBETTET.map((name) => readFileSync(join(dist, "wfpdf", name), "utf8").replaceAll("</script", "<\\/script")).join("\n");
+const kern = `window.__FA_KERN_EINGEBETTET = ${JSON.stringify(KERN_EINGEBETTET)};\n` + KERN_EINGEBETTET.map((name) => readFileSync(join(dist, "wfpdf", name), "utf8").replaceAll("</script", "<\\/script")).join("\n")
+  // PDFs ohne Reste (2.28.136): der Baustein gehört zu pdf-lib und steht darum auch in der Einzeldatei
+  + "\n" + readFileSync(join(dist, "apps/wfpdf-pro/pro-pdf-rein.js"), "utf8").replaceAll("</script", "<\\/script");
 const pdfjs = ["pdf.min.js", "pdf.worker.min.js"].map((name) => readFileSync(join(dist, "vendor/pdfjs", name), "utf8").replaceAll("</script", "<\\/script")).join("\n");
 
 // Seiteninhalt ohne eigenes <html>/<head>/<body>: Die Plattform ergänzt das Grundgerüst.

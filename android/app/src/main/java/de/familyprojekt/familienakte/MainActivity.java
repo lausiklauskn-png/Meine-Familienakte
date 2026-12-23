@@ -7,7 +7,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.view.View;
 import androidx.activity.OnBackPressedCallback;
-import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -61,10 +60,11 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         registerPlugin(ModellAblagePlugin.class);
         eigene = false;
         super.onCreate(state);
+        de.familyprojekt.fenster.FensterRaender.anInhalt(this); // Leisten, Fensterleiste, Tasten, Tastatur – am Inhalt, nie am Fenster; Capacitors Weg ist aus (insetsHandling)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) workerWeg();
         vollbild();
         if (bridge == null) return;
-        freiVonLeisten((View) bridge.getWebView().getParent());
+        leisteUeberDerSeite((View) bridge.getWebView().getParent());
         // Internetschalter (Standard aus): auch Bilder, Schriften und der Service Worker bleiben im Gerät.
         // Textzoom fest 100 %: die WebView vergrößert sonst nur den Text nach der System-Schriftgröße (Chrome zoomt die
         // ganze Seite). Folge war eine 1,5-fach große, zerschossene Darstellung gegenüber der PWA (Klaus 2026-10-28).
@@ -126,26 +126,17 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
     }
 
     /**
-     * Geteilter Bildschirm und Fenster (Klaus 08.11.2026, Galaxy Tab S6): dort blendet Android die Navigationsleiste ein und
-     * lässt sich nicht ausblenden; die randlose App lag dann darunter. Die Hülle hält so viel Rand, wie die gerade sichtbaren
-     * Systemleisten brauchen – im Vollbild sind sie ausgeblendet, der Rand ist 0 und nichts verschiebt sich.
+     * 2.28.133 Unten frei (Gerätefund Klaus: Tablet quer, Navigationsleiste eingeblendet – „APK wird geladen …“ lag darunter). Die Akte blendet die
+     * Systemleisten aus; eine eingewischte Leiste liegt dann ÜBER der Seite und bekommt keinen Rand (`getInsets` meldet 0). Ist die Navigationsleiste
+     * sichtbar, bekommt die Seite ihre Höhe abzüglich des schon gehaltenen Rands als CSS-Variable `--unten-frei` (in CSS-Pixeln); 0 = Variable entfernt.
+     * Hier wird nur gemessen: jeden Rand setzt FensterRaender (2.28.138). Der Wert wird nirgends gemerkt.
      */
-    private void freiVonLeisten(View huelle) {
+    private void leisteUeberDerSeite(View huelle) {
         if (huelle == null) return;
-        ViewCompat.setOnApplyWindowInsetsListener(huelle, (v, insets) -> {
-            Insets rand = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(rand.left, rand.top, rand.right, rand.bottom);
-            untenFreiMessen(insets, rand.bottom);
-            return WindowInsetsCompat.CONSUMED;
-        });
+        final View inhalt = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(huelle, (v, insets) -> { untenFreiMessen(insets, inhalt.getPaddingBottom()); return insets; });
         ViewCompat.requestApplyInsets(huelle);
     }
-
-    /**
-     * 2.28.133 Unten frei (Gerätefund Klaus: Tablet quer, Navigationsleiste eingeblendet – „APK wird geladen …“ lag darunter). Eine beim Wischen
-     * eingeblendete Leiste liegt ÜBER der Seite (sie bekommt keinen Rand, `getInsets` meldet 0). Ist die Navigationsleiste sichtbar, bekommt die Seite
-     * ihre Höhe abzüglich des schon gehaltenen Rands als CSS-Variable `--unten-frei` (in CSS-Pixeln); 0 = Variable entfernt (dann gilt env(…)).
-     */
     private int untenFreiPx = 0;
     private void untenFreiMessen(WindowInsetsCompat insets, int schonFrei) {
         int leiste = insets.isVisible(WindowInsetsCompat.Type.navigationBars())

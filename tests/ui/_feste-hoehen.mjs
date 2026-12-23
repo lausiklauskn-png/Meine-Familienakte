@@ -21,6 +21,7 @@ export const AUSNAHMEN = [
   { sel: ".dossier-zeile > button[data-dossier-ref]", hoechstens: 36, grund: "einzeilige Listenzeile („Dazu gehört“), als Ganzes antippbar" },
   // Einträge einer Menü- oder Ansichtenleiste (Seitenleiste, Ansichtenliste des Kalenders): so breit wie die Leiste, nie höher als 32 px.
   { sel: ".main-navigation button", hoechstens: 32, grund: "Menüeintrag – füllt die Breite der Leiste" },
+  { sel: ".seitenleiste-knoepfe > button:not(.seitenleiste-zu)", hoechstens: 32, grund: "Menüeintrag der offenen Seitenleiste rechts – füllt die Breite der Leiste" },
   { sel: ".mk-ansichten > button:not(.mk-neu-knopf)", frei: "breite", grund: "Eintrag der Ansichtenliste im Kalender (ab 900 px eine Spalte) – füllt die Spalte" },
   // Textlinks in einer Zeile oder Spalte (Dateiname, Bereich): die Spalte gibt die Breite vor, die Höhe gilt weiter.
   { sel: ".text-link, .text-button, .library-zeile-titel, .library-zeile-bereich, .library-document-meta button", frei: "breite", grund: "Textlink – die Tippfläche füllt die Spalte" },

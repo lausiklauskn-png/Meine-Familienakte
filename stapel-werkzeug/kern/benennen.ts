@@ -95,6 +95,21 @@ const STRASSE = /\b\w*(straße|str\.|weg|platz|allee|gasse|ring|damm|ufer|chauss
 const PLZ = /\b\d{5}\s+[A-ZÄÖÜ]/;
 const EIN_DATUM = new RegExp(DATUM_IM_TEXT.source, "i");
 
+const tabellenkopfAlt = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
+const KOPF_WORT = /^(brutto|netto|steuerklasse|stkl\.?|anteil|anteile|tage|summe|betrag|beträge|lohnart|bezeichnung|menge|faktor|satz|abzüge|abzug|bezüge|monat|jahr|kumuliert|gesamt|arbeitgeber|arbeitnehmer|ag|an|kv|rv|av|pv|uv|sv|lst|kist|soli|solz|st|kirchensteuer|lohnsteuer|einheit|stunden|std\.?|zuschlag|zulage|freibetrag|kinder|kinderfreibetrag|konfession|gruppe|schlüssel|pgr|bgr)$/i;
+/** (Klaus' Abrechnungen 2004: „SV-Tage KV RV AV PV St-Tage SV-AG Anteil“ war der Absender): eine Zeile aus Spaltenköpfen und Abkürzungen der
+ *  Abrechnungstabelle ist nie ein Absender – mindestens drei Wörter, davon mindestens drei Viertel Kürzel (bis 4 Großbuchstaben, „SV-Tage“, „St-Tage“)
+ *  oder Spaltenwörter, keine Rechtsform. */
+export function istTabellenkopf(s: string): boolean {
+  if (tabellenkopfAlt()) return false;
+  // 0.4.54 (HS5 22.12.2026, Klaus' Bildschirm): auch mit Leerzeichen um den Strich („SV - Tage“), „SV-Tg.“, „SV-AG-Anteil“ und als kurzer Rest („AV PV“, „SV-Tage KV“)
+  const w = s.replace(/[|·:;,/]+/g, " ").replace(/\s+[-–]\s+(?=\p{L})/gu, "-").trim().split(/\s+/).filter(Boolean);
+  const SPALTE = /^(?:[S5]V|St)-(?:Tage?|Tg|AG|AN)(?:-Anteile?)?\.?$/i, ZWEIG = /^(?:KV|RV|AV|PV|UV)$/;
+  if (w.length && w.every((x) => SPALTE.test(x) || ZWEIG.test(x) || /^(?:Anteile?|Tage|Tg\.?)$/i.test(x)) && (w.length > 1 || SPALTE.test(w[0]))) return true;
+  if (w.length < 3 || /(?<![-\p{L}])(?:GmbH|mbH|AG|KG|OHG|UG|SE|GbR|KGaA)(?![-\p{L}])|e\.\s?[VK]\./u.test(s)) return false; // „SV-AG“ ist keine Rechtsform
+  const kurz = (x: string) => /^[A-ZÄÖÜ]{1,4}(?:-[A-Za-zÄÖÜäöüß]{1,8}){0,2}\.?$/.test(x) || /^[A-ZÄÖÜ][a-zäöü]?-[A-ZÄÖÜ][a-zäöüß]{1,8}$/.test(x) || KOPF_WORT.test(x.replace(/\.$/, ""));
+  return w.filter(kurz).length >= Math.ceil(w.length * 0.75);
+}
 /** Schreibweise wiederherstellen: GROSS GESCHRIEBENES → Wörter groß am Anfang, Rechtsformen wie üblich (GmbH, mbH, AG, e.V. …). */
 export function schreibweise(t: string): string {
   const s = t.trim().replace(/\s+/g, " ");
@@ -137,7 +152,7 @@ function absenderKandidat(z: string): string {
 }
 function taugtAlsAbsender(z: string): boolean {
   if (!z || z.length < 3 || z.length > 70) return false;
-  if (NIE_ABSENDER.test(z) || STRASSE.test(z) || PLZ.test(z) || EIN_DATUM.test(z)) return false;
+  if (NIE_ABSENDER.test(z) || STRASSE.test(z) || PLZ.test(z) || EIN_DATUM.test(z) || istTabellenkopf(z)) return false;
   if ((z.match(/\d/g) || []).length > 3) return false;
   if (!/\p{L}{2,}/u.test(z)) return false;
   if (/^(sehr geehrte|guten tag|betreff|betr\.|ihr zeichen|unser zeichen|seite|anlage|datum|herrn?|frau)\b/i.test(z)) return false;
@@ -199,7 +214,7 @@ function artAus(wort: string): string {
 export function dokumentArt(text: string): string {
   const s = seitenVon(text)[0] || [];
   for (const z of s.slice(0, 25)) {
-    if (NIE_ABSENDER.test(z)) continue;
+    if (NIE_ABSENDER.test(z) || istTabellenkopf(z)) continue;
     const betreff = BETREFF_ZEILE.test(z);
     const zeile = z.replace(BETREFF_ZEILE, "");
     const ueberschrift = zeile.split(/\s+/).length <= 6 && zeile.length <= 60 && !/[.]$/.test(zeile);
@@ -223,7 +238,7 @@ function kernAngabe(text: string, art: string, heute: Date): string {
 export function gegenpartei(text: string, o: { eigene?: string[] } = {}): string {
   const eigene = [...(o.eigene || []), ...empfaengerNamen(text)];
   const kopf = (seitenVon(text)[0] || []).slice(0, 40).join("\n");
-  const parteien = zwischenParteien(kopf).filter((p) => !NIE_ABSENDER.test(p));
+  const parteien = zwischenParteien(kopf).filter((p) => !NIE_ABSENDER.test(p) && !istTabellenkopf(p));
   if (parteien.length) {
     const fremd = parteien.filter((p) => !istEigen(p, eigene));
     const mitForm = fremd.find((p) => RECHTSFORM_WORT.test(p)) || (fremd.length === 1 ? fremd[0] : "");

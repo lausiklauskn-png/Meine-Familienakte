@@ -27,14 +27,23 @@ check("ModellAblage: Lesen /_modellablage/ im WebViewClient UND im ServiceWorker
 check("Manifest: Kamera nur optional (Dokument fotografieren)", manifest.includes("android.permission.CAMERA") && manifest.includes('android:required="false"'));
 // 2.28.133 Unten frei: eine sichtbare Navigationsleiste, die über der Seite liegt, kommt als --unten-frei an die Seite (auch nach jedem Seitenladen)
 const untenFrei = (q) => /isVisible\(WindowInsetsCompat\.Type\.navigationBars\(\)\)/.test(q) && q.includes("getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())")
-  && q.includes("'--unten-frei'") && /onPageFinished[^\n]*untenFreiSenden\(\)/.test(q) && /untenFreiMessen\(insets, rand\.bottom\)/.test(q);
+  && q.includes("'--unten-frei'") && /onPageFinished[^\n]*untenFreiSenden\(\)/.test(q) && /untenFreiMessen\(insets, inhalt\.getPaddingBottom\(\)\)/.test(q);
 // 2.28.136 Datenverlust: jede Änderung, für die das Fenster nicht angemeldet ist, baut die Activity neu auf und lädt die Seite neu – offene Eingaben weg
 const WECHSEL = ["orientation", "screenSize", "smallestScreenSize", "screenLayout", "density", "keyboard", "keyboardHidden", "navigation", "touchscreen", "uiMode", "locale", "layoutDirection", "fontScale", "fontWeightAdjustment", "colorMode"];
 const wechselFehlt = (m) => { const da = (/android:configChanges="([^"]+)"/.exec(m)?.[1] || "").split("|"); return WECHSEL.filter((w) => !da.includes(w)); };
 check("Manifest: kein Neuaufbau bei Drehen, Falten, DeX, Tastatur, Schriftgröße, Farbmodus, Sprache; Textzoom bleibt fest 100 %", !wechselFehlt(manifest).length && main.includes("setTextZoom(100)"), wechselFehlt(manifest).join(", "));
 check("Manifest: Gegenprobe – Stand 2.28.135 (ohne fontScale …) erkannt", wechselFehlt(manifest.replace("|fontScale|fontWeightAdjustment|layoutDirection|colorMode|touchscreen", "")).length === 5);
 check("MainActivity: sichtbare Navigationsleiste → CSS --unten-frei (WindowInsets, nach jedem Seitenladen)", untenFrei(main));
-check("MainActivity: Gegenprobe – ohne Weitergabe an die Seite erkannt", !untenFrei(main.replace("untenFreiMessen(insets, rand.bottom);", "")));
+check("MainActivity: Gegenprobe – ohne Weitergabe an die Seite erkannt", !untenFrei(main.replace("untenFreiMessen(insets, inhalt.getPaddingBottom());", "")));
+// 2.28.138 Fensterränder: genau EINE Stelle hält Abstand (FensterRaender am Inhalt, byte-gleich mit Pin); Capacitors eigener Weg am ganzen Fenster ist aus, sonst
+// rutscht im freien Fenster (Android 12, DeX) die Fensterleiste über den Kopf der App. Ohne viewport-fit=cover, nichts wird gemerkt. Im Fenster: FensterRaenderProductTest.
+const sysBars = read("node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/plugin/SystemBars.java"), fensterR = read("android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java");
+const raender = (seite, q, config, r) => !/viewport-fit\s*=\s*cover/.test(seite) && /super\.onCreate\(state\);\s*de\.familyprojekt\.fenster\.FensterRaender\.anInhalt\(this\);/.test(q) && !/setPadding\(/.test(q)
+  && JSON.parse(config).plugins?.SystemBars?.insetsHandling === "disable" && /inhalt\.setPadding\(a\.left, a\.top, a\.right, a\.bottom\);/.test(r) && !/fenster\.setPadding/.test(r);
+const kapa = read("capacitor.config.json");
+check("Fensterränder: FensterRaender am Inhalt, Capacitors Weg aus, kein zweiter Abstand in MainActivity, kein viewport-fit=cover", raender(read("index.html"), main, kapa, fensterR) && /INSETS_HANDLING_DISABLE\.equals\(insetsHandling\)\) \{\s*return;/.test(sysBars));
+check("Fensterränder: Gegenprobe – cover, Capacitors Weg an, zweiter Abstand oder Stand 2.28.137 erkannt", !raender(read("index.html").replace("initial-scale=1", "initial-scale=1, viewport-fit=cover"), main, kapa, fensterR) && !raender(read("index.html"), main, kapa.replace("disable", "css"), fensterR)
+  && !raender(read("index.html"), `${main}\nv.setPadding(0, 48, 0, 0);`, kapa, fensterR) && !raender(read("index.html"), main.replace(/de\.familyprojekt\.fenster\.FensterRaender\.anInhalt\(this\);/, ""), kapa, fensterR));
 check("MainActivity registriert ProNetwork, ProSpeech, FamilienakteShare", ["FamilienakteNetworkPlugin", "FamilienakteSpeechPlugin", "FamilienakteSharePlugin"].every((p) => main.includes(`registerPlugin(${p}.class)`)));
 check("Internetschalter: Standard aus in AppNetwork", read("android/app/src/main/java/de/familyprojekt/familienakte/AppNetwork.java").includes('getBoolean("offline", true)'));
 check("Plugin-Namen passen zum Klebstoff (ProNetwork, ProSpeech, FamilienakteShare)", read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteNetworkPlugin.java").includes('name = "ProNetwork"') && read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteSpeechPlugin.java").includes('name = "ProSpeech"') && read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteSharePlugin.java").includes('name = "FamilienakteShare"'));

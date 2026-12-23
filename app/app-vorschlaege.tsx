@@ -1,4 +1,6 @@
 import { sperrKnopf } from "./gesperrt";
+import { FREMD_NEIN } from "../lib/fremdsprache";
+import { fremdFrage } from "./fremd-frage";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Download, Pencil, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -29,17 +31,18 @@ export function AppVorschlaege({ seite, wunsch, setWunsch, profil, onNotice }: {
   };
   const umschalten = (id: string) => setWahl((w) => { const n = new Set(w); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const alle = gewaehlt.length === liste.length && liste.length > 0;
-  const raus = (): string | null => {
+  const raus = async (): Promise<string | null> => {
     const r = zumTeilen(p, block || "", profil);
     if (!r) { onNotice({ kind: "error", text: "Der Baustein zum Verdecken ist nicht geladen. Ohne ihn geht nichts hinaus." }); return null; }
     if (r.leck) { onNotice({ kind: "error", text: `„${r.leck}“ steht noch im Klartext – bitte im Block ändern.` }); return null; }
+    if (!await fremdFrage(r.text)) { onNotice({ kind: "info", text: FREMD_NEIN }); return null; }
     return r.text;
   };
   const fertig = (text: string) => { setListe((l) => alsGeteilt(l, gewaehlt.map((v) => v.id))); setWahl(new Set()); setBlock(null); onNotice({ kind: "success", text }); };
   const datei = (text: string) => new File([text], `Verbesserungsvorschlaege-Familienakte-${new Date().toISOString().slice(0, 10)}.txt`, { type: "text/plain" });
-  const teilen = async () => { const t = raus(); if (t == null) return; const f = datei(t); const r = await dateiTeilen(f); if (r !== "abgebrochen") fertig(teilenText(r, f.name)); };
-  const kopieren = async () => { const t = raus(); if (t == null) return; try { await navigator.clipboard.writeText(t); fertig("Vorschläge kopiert."); } catch { onNotice({ kind: "error", text: "Kopieren ging nicht – bitte den Block markieren und von Hand kopieren." }); } };
-  const alsDatei = () => { const t = raus(); if (t == null) return; const f = datei(t); const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); fertig("Datei gespeichert."); };
+  const teilen = async () => { const t = await raus(); if (t == null) return; const f = datei(t); const r = await dateiTeilen(f); if (r !== "abgebrochen") fertig(teilenText(r, f.name)); };
+  const kopieren = async () => { const t = await raus(); if (t == null) return; try { await navigator.clipboard.writeText(t); fertig("Vorschläge kopiert."); } catch { onNotice({ kind: "error", text: "Kopieren ging nicht – bitte den Block markieren und von Hand kopieren." }); } };
+  const alsDatei = async () => { const t = await raus(); if (t == null) return; const f = datei(t); const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); fertig("Datei gespeichert."); };
   const anKi = () => { if (!block) return; setWunsch(block); fertig("Block steht im Feld – jetzt die KI wählen."); };
 
   return <div className="app-vorschlaege" data-app-vorschlaege>
@@ -61,7 +64,7 @@ export function AppVorschlaege({ seite, wunsch, setWunsch, profil, onNotice }: {
       <div className="modal-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
         <button type="button" className="button primary" onClick={() => void teilen()} data-vorschlag-teilen><Share2 size={15}/> Teilen …</button>
         <button type="button" className="button secondary" onClick={() => void kopieren()} data-vorschlag-kopieren><Copy size={15}/> Kopieren</button>
-        <button type="button" className="button secondary" onClick={alsDatei} data-vorschlag-datei><Download size={15}/> Als Datei</button>
+        <button type="button" className="button secondary" onClick={() => void alsDatei()} data-vorschlag-datei><Download size={15}/> Als Datei</button>
         <button type="button" className="button secondary" onClick={anKi} data-vorschlag-ki><Sparkles size={15}/> An KI</button>
       </div></>}
   </div>;

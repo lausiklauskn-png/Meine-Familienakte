@@ -3,6 +3,7 @@
 // (2.28.136, HS5/Klaus 22.12.2026; Übernahmeliste dort docs/UEBERNAHME-ANDERE-APPS.md). Ziel public/apps/wfpdf-pro/, geladen von der Brücke
 // (public/apps/fa-wfpdf-bruecke.js, Abschnitt 5) — der Klon selbst bleibt byte-1:1. NIE von Hand ändern, nur in Workflow PDF Pro.
 //   node tools/wfpdf-pro-nachziehen.mjs --quelle ../workflow-pdf-pro   # sauberer Klon auf dem gewünschten Stand
+//   node tools/wfpdf-pro-nachziehen.mjs --quelle ../workflow-pdf-pro --stand <commit> --nur pro-pdf-rein.js   # nur ein vorab freigegebener Baustein
 //   node tools/wfpdf-pro-nachziehen.mjs --pruefen                      # Pins vergleichen (läuft in check:herkunft)
 // `dateien` sind byte-gleich. `ausschnitte` sind wortgleiche Stücke zwischen zwei Marken einer Quelldatei: native-ocr.js trägt den Knopf „OCR“ mit
 // eigener Textschicht, den die Akte (noch) nicht übernimmt; gebraucht werden nur die Schreib-Helfer und die Tipp-Brücke. Fehlt eine Marke, bricht es ab.
@@ -13,7 +14,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), ZIEL = "public/apps/wfpdf-pro", ziel = path.join(root, ZIEL), PIN = path.join(ziel, "HERKUNFT.json");
-export const DATEIEN = [];
+export const DATEIEN = ["pro-pdf-rein.js", "native-pdf-rein.js", "pro-markieren.js", "pro-markieren.css", "pro-ziehen.js", "pro-zusammen.js", "pro-zusammen.css", "native-dokument.js", "native-dokument.css",
+  "schriften/NotoSansArabic-Regular.ttf", "schriften/OFL-NotoSansArabic.txt"];
 export const AUSSCHNITTE = {
   "schreiben.js": { aus: "native-ocr.js", von: "  /* Datei ersetzen und den Seitentext in derselben Folge neu setzen", bis: "  /* ---------- Fassung vor der Textschicht" },
 };
@@ -51,7 +53,20 @@ function nachziehen(klon) {
   console.log(`Workflow PDF Pro ${commit.slice(0, 7)}: ${neu.size} Dateien → ${ZIEL}/`);
 }
 
+/** Ein Baustein, der vor dem nächsten ganzen Nachzug freigegeben wurde: sein Stand steht einzeln im Pin (`einzeln`) und fällt mit dem ganzen Nachzug weg. */
+function einzeln(klon, stand, namen) {
+  const pin = JSON.parse(readFileSync(PIN, "utf8")), commit = execFileSync("git", ["rev-parse", `${stand}^{commit}`], { cwd: klon, encoding: "utf8" }).trim();
+  for (const d of namen) {
+    if (!DATEIEN.includes(d)) throw new Error(`${d} gehört nicht zu den übernommenen Bausteinen`);
+    const b = execFileSync("git", ["show", `${commit}:native/${d}`], { cwd: klon, maxBuffer: 64 * 1024 * 1024 });
+    writeFileSync(path.join(ziel, d), b); pin.dateien[d] = sha(b); pin.einzeln = { ...(pin.einzeln || {}), [d]: commit }; console.log(`${d} @ ${commit.slice(0, 7)} ${sha(b)}`);
+  }
+  writeFileSync(PIN, JSON.stringify(pin, null, 2) + "\n");
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--pruefen")) process.exit(pruefen());
+  const wert = (n) => { const k = process.argv.indexOf(n); return k > 0 ? process.argv[k + 1] : null; };
+  if (wert("--nur")) { einzeln(path.resolve(wert("--quelle") || path.join(root, "../workflow-pdf-pro")), wert("--stand") || "HEAD", wert("--nur").split(",")); process.exit(pruefen()); }
   const i = process.argv.indexOf("--quelle"); nachziehen(path.resolve(i > 0 ? process.argv[i + 1] : path.join(root, "../workflow-pdf-pro")));
 }

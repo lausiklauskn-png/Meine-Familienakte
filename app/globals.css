@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Fensterhöhe (2.28.138): „100dvh“ kennen erst neuere Android-WebViews (ab 108); ältere ließen die ganze Höhe fallen. Ein Ersatzwert davor hilft nicht, den nimmt der Bau heraus –
+   darum eine Variable. Im eigenen CSS nie „dvh“ direkt schreiben (Wächter scripts/check-alte-webview.mjs nach dem Bau). */
+:root { --fenster: 100vh; }
+@supports (height: 100dvh) { :root { --fenster: 100dvh; } }
+
 :root {
   --navy: #0b3154;
   --navy-2: #164f7d;
@@ -1614,7 +1619,7 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 .ui-heading-help > .start-info-popover { flex: 0 0 auto; }
 .app-shell .page-title > .ui-heading-help { flex: 1 1 auto; }
 .start-info-trigger { width: 40px; height: 40px; min-width: 40px; }
-.start-info-panel { display: grid; gap: 8px; font-size: .9rem; max-height: min(420px,70dvh); overflow-y: auto; overflow-wrap: anywhere; text-align: left; }
+.start-info-panel { display: grid; gap: 8px; font-size: .9rem; max-height: min(420px, calc(var(--fenster) * .7)); overflow-y: auto; overflow-wrap: anywhere; text-align: left; }
 .start-info-panel > strong { padding-right: 26px; color: #174f7b; }
 .start-info-panel .info-close { position: absolute; right: 5px; top: 5px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; color: #173f61; background: #edf5fc; border-radius: 8px; }
 .app-shell .voice-field,.app-shell .dictation-field,.app-shell .memory-text > div,.app-shell .memory-follow-up > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: start; min-width: 0; width: 100%; }
@@ -1652,7 +1657,7 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
   .app-shell :is(.assistant-mode-grid,.assistant-evidence-grid,.assistant-analysis-grid,.security-grid-three,.security-grid-two,.form-grid,.inventory-steps,.card-grid,.memory-capture-grid) { grid-template-columns: minmax(0,1fr); }
   .app-shell .card { padding: 12px; }
   .app-shell .dictation-control { max-width: 74px; }
-  .start-info-panel { position: fixed; top: auto; right: 12px; bottom: calc(12px + var(--unten-frei, 0px)); left: 12px; width: auto; max-height: 60dvh; }
+  .start-info-panel { position: fixed; top: auto; right: 12px; bottom: calc(12px + var(--unten-frei, 0px)); left: 12px; width: auto; max-height: calc(var(--fenster) * .6); }
   .app-shell .inventory-item-actions { align-items: flex-end; }
   .app-shell .button-row > .button { flex: 1 1 150px; }
   .app-shell .start-info-trigger { width: 44px; height: 44px; min-width: 44px; }
@@ -1713,6 +1718,10 @@ button.object-card:hover { transform: translateY(-2px); border-color: #8fb2c9; b
 
 /* Rückfragen innerhalb der Seite (Ersatz für Browser-Dialoge) */
 .page-dialog-backdrop { z-index: 120; }
+/* 2.28.138: die Rückfrage vor dem Weitergeben an eine KI kommt aus dem ✦-Fenster (1050) und muss darüber liegen; alle anderen Dialoge bleiben darunter (Klaus 01.12.) */
+.page-dialog-backdrop.ueber-ki, html.organizer-offen #root .page-dialog-backdrop.ueber-ki { z-index: 1400; }
+.page-dialog-text { margin: 0 0 .5rem; font-size: .8125rem; }
+.page-dialog-text pre { max-height: 40vh; overflow: auto; margin: .375rem 0 0; padding: .5rem; border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .page-dialog { width: min(540px, 100%); }
 .page-dialog .modal-head p { margin-top: 6px; }
 
@@ -1863,7 +1872,12 @@ input.af-feld, textarea.af-feld { width: auto; min-height: 0; resize: none; }
 .fa-mycel-geraet input { flex: 1; min-width: 120px; }
 /* Workflow PDF als Klon (2026-11-01, Weg B): der Rahmen füllt die Höhe unter Kopf und Seitentitel. */
 .fa-wfpdf-seite { display: flex; flex-direction: column; gap: 12px; }
-.fa-wfpdf-rahmen { width: 100%; height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 520px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); display: block; }
+/* 2.28.136: Arbeitsraum – Titel, ⓘ und der eine Hauptweg in einer Zeile */
+.fa-wfpdf-zeile { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fa-wfpdf-zeile h1 { margin: 0; font-size: 1rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; background: none; border: 0; padding: 0; }
+.fa-wfpdf-zeile > .button { margin-left: auto; flex: none; }
+.fa-wfpdf-seite:has(> .fa-wfpdf-zeile) { gap: 6px; }
+.fa-wfpdf-rahmen { width: 100%; height: calc(100vh - 170px); height: calc(100dvh - var(--fa-wfpdf-oben, 170px) - 10px - var(--unten-frei)); min-height: 420px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); display: block; }
 /* B3 (10.12.2026): Datei-Organizer in der Akte, gleicher Rahmen wie Workflow PDF. */
 /* Klaus 10.12.2026: Datei-Organizer als Vollbild-Werkzeug (wie in der Privaten Akte) – eine flache Zeile oben, darunter nur der Organizer. */
 .organizer-vollbild .organizer-rahmen { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: #fff; }
@@ -2419,13 +2433,15 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 
 /* Mitwandernde Seitenleiste rechts (Klaus 07.11.2026, Punkt 9) */
 .seitenleiste { position: fixed; top: 50%; right: 0; transform: translateY(-50%); z-index: 45; padding-right: env(safe-area-inset-right, 0px); }
+.seitenleiste-knoepfe svg { width: var(--knopf-symbol); height: var(--knopf-symbol); flex: none; }
 .seitenleiste-griff { display: grid; place-items: center; width: 18px; height: 76px; padding: 0; border: 1px solid var(--navy-2); border-right: 0; border-radius: 12px 0 0 12px; background: color-mix(in srgb, var(--navy) 72%, transparent); cursor: pointer; box-shadow: -2px 3px 10px rgba(11, 49, 84, .18); }
 .seitenleiste-griff span { width: 4px; height: 32px; border-radius: 4px; background: rgba(255, 255, 255, .85); }
 .seitenleiste-griff:hover, .seitenleiste-griff:focus-visible { background: var(--navy); }
 .seitenleiste-knoepfe { display: grid; gap: 4px; padding: 8px; background: var(--paper); border: 1px solid var(--line); border-right: 0; border-radius: 14px 0 0 14px; box-shadow: -6px 8px 26px rgba(11, 49, 84, .22); max-height: 86vh; overflow-y: auto; }
-.seitenleiste-knoepfe button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--navy); font-weight: 700; text-align: left; cursor: pointer; white-space: nowrap; }
+/* Menüeinträge der offenen Leiste: höchstens 32 px („Feste Höhen“), Breite = Leiste (Ausnahme „Menüeintrag“ in tests/ui/_feste-hoehen.mjs) */
+.seitenleiste-knoepfe button { display: flex; align-items: center; gap: .5rem; height: var(--knopf-hoehe-haupt); padding: var(--knopf-pad); font-size: var(--knopf-schrift); border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--navy); font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
 .seitenleiste-knoepfe button:hover, .seitenleiste-knoepfe button:focus-visible { background: var(--teal-soft); border-color: var(--line); }
-.seitenleiste-knoepfe .seitenleiste-zu { justify-self: end; min-height: 36px; padding: 4px 8px; color: var(--muted); }
+.seitenleiste-knoepfe .seitenleiste-zu { justify-self: end; justify-content: center; width: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: 0; color: var(--muted); }
 @media print { .seitenleiste { display: none; } }
 
 /* Hilfe geordnet (2.28.33): Frage oben, Gruppen, A–Z */
@@ -3751,10 +3767,8 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .ziel-ord-nach { box-shadow: 4px 0 0 0 var(--teal) !important; }
 .startbloecke > .ziel-ord-vor { box-shadow: 0 -4px 0 0 var(--teal) !important; }
 .startbloecke > .ziel-ord-nach { box-shadow: 0 4px 0 0 var(--teal) !important; }
-/* Seitenleiste enger (Plan 02.12.2026 Punkt 5, Vorbild Private Akte: 34 px je Zeile) */
+/* Seitenleiste enger (Plan 02.12.2026 Punkt 5); die Höhe der Einträge steht oben bei .seitenleiste-knoepfe */
 .seitenleiste-knoepfe { gap: 1px; padding: 6px; }
-.seitenleiste-knoepfe button { min-height: 34px; padding: 3px 10px; font-size: .88rem; }
-.seitenleiste-knoepfe .seitenleiste-zu { min-height: 28px; padding: 2px 6px; }
 /* Kopfleiste selbst einrichten (Plan Punkt 10, Klaus 02.12.2026): oben alle Knöpfe gleich wie bisher (nicht bunt, gleicher Hover),
    im Menü grau, bis man darauf zeigt; eingeschaltete Zustände (Netz an, Glocke an) behalten ihre Farbe. Das Menü öffnet ein Pfeil. */
 .kopfleiste { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -4095,8 +4109,8 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 /* Klaus 10.12.2026 (40 Seiten): Kopf (Schritte, Stapel-Zeile, Werkzeugleiste des Lesers) und Fuß (Haupthandlungen) stehen fest,
    nur Miniaturen und Seiten scrollen; in den anderen Schritten scrollt der Inhalt, die Knöpfe bleiben unten sichtbar. */
 .modal-backdrop:has(> .stapel-pruefen) { padding: 12px; }
-.stapel-pruefen { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); overflow: hidden; }
-.stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 24px); }
+.stapel-pruefen { display: flex; flex-direction: column; max-height: calc(var(--fenster) - 24px); overflow: hidden; }
+.stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(var(--fenster) - 24px); }
 .stapel-pruefen > .modal-head, .stapel-pruefen > .stapel-schritte { flex: none; }
 .stapel-pruefen > .stapel-teil { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .stapel-pruefen > .stapel-teil > * { flex: none; }
@@ -4106,8 +4120,8 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-unterzeile, .stapel-pruefen [data-stapel-schritt="trennen"] > .stapel-art { margin: 4px 0; }
 @media (max-width: 480px) {
   .modal-backdrop:has(> .stapel-pruefen) { padding: 4px; }
-  .stapel-pruefen { padding: 10px; max-height: calc(100dvh - 8px); }
-  .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(100dvh - 8px); }
+  .stapel-pruefen { padding: 10px; max-height: calc(var(--fenster) - 8px); }
+  .stapel-pruefen[data-stapel-pruefen="Trennen"] { height: calc(var(--fenster) - 8px); }
   .stapel-pruefen .stapel-schritte { margin: 6px 0 2px; }
   .stapel-pruefen > .stapel-teil > .modal-actions { margin-top: 6px; padding-top: 6px; gap: 6px; }
   .stapel-pruefen > .stapel-teil > .modal-actions .button { min-height: 34px; padding: 5px 9px; font-size: .84rem; }
@@ -4139,7 +4153,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-mini { flex: none; width: 44px; height: 58px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #fff; overflow: hidden; cursor: pointer; }
 .stapel-mini img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .modal-backdrop.stapel-ansicht-hinten { z-index: 95; padding: 12px; }
-.stapel-ansicht { width: min(1000px, 100%); height: calc(100dvh - 24px); max-height: none; display: flex; flex-direction: column; overflow: hidden; }
+.stapel-ansicht { width: min(1000px, 100%); height: calc(var(--fenster) - 24px); max-height: none; display: flex; flex-direction: column; overflow: hidden; }
 .stapel-ansicht > .pdf-leser { flex: 1 1 auto; height: auto; min-height: 200px; margin-top: 8px; }
 .stapel-ansicht h2 { margin: 0; font-size: 1.05rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stapel-felder { display: grid; gap: 6px; }
@@ -4396,6 +4410,10 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 /* 2.28.125: Beträge mit Rolle – eine Zeile mit „…“, Hauptbetrag fett, Schrift wie die Unterzeile (13 px in rem) */
 .library-document-copy p.library-betraege { margin: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
 .library-document-copy p.library-betraege strong { font-weight: 600; }
+/* „Original bleibt“ (2.28.136): eine Zeile an der bearbeiteten Unterlage */
+.original-zeile { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 2px 0; }
+.original-zeile .original-wort { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .8125rem; }
+.original-zeile .icon-button, .original-zeile .info-popover { flex: 0 0 auto; }
 .datei-ort { display: block; margin: 2px 0; }
 .datei-ort-zeile { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .datei-ort-wort { flex: 0 0 auto; color: var(--muted); font-size: .78rem; }
@@ -4501,7 +4519,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   /* Wird das Fenster schmaler (Drehen, geteilter Bildschirm), misst die Leiste erst nach 150 ms neu – bis dahin ragt die mittige Reihe
      rechts hinaus und die Seite ließe sich seitlich schieben. Der Kopf schneidet das ab (nur waagerecht; das Menü hängt darunter). */
   .masthead { overflow-x: clip; }
-  .site-header .kl-menue { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); width: auto; max-width: none; max-height: calc(100dvh - 70px); overflow-y: auto; }
+  .site-header .kl-menue { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); width: auto; max-width: none; max-height: calc(var(--fenster) - 70px); overflow-y: auto; }
   .kl-menue-kopf small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kl-menue-liste .kl-k .kopf-wort, .kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
@@ -4899,3 +4917,33 @@ html { scroll-padding-bottom: calc(4.5rem + var(--unten-frei)); }
 /* 133: das schwebende KI-Fenster hat am Rechner mit Maus eine eigene Höchsthöhe, voll füllt es den Bildschirm – beide enden über der Systemleiste. */
 @media (min-width: 900px) and (pointer: fine) { .ki-fliegend.ki-normal { max-height: calc(100vh - 16px - var(--unten-frei)); } }
 .ki-fliegend.ki-voll { bottom: var(--unten-frei); height: auto; }
+
+/* 2.28.136 Stufe 3: Einstellungen als eine Liste (app/einstellungen-liste.tsx). Zeile 36 px (--zeile-hoehe), innen kein Kasten im Kasten. Der ⓘ der Karte
+   rückt in die Zeile des offenen Abschnitts – ihre Überschrift stünde sonst doppelt da. */
+.einst-liste { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); overflow: clip; }
+.einst + .einst { border-top: 1px solid var(--line); }
+.einst-zeile { display: flex; align-items: center; gap: .5rem; height: var(--zeile-hoehe); padding: 0 .625rem; cursor: pointer; list-style: none; }
+.einst-zeile::-webkit-details-marker { display: none; }
+.einst-zeile:hover { background: var(--canvas); }
+.einst-zeile:focus-visible { outline: 2px solid var(--navy-2); outline-offset: -2px; }
+.einst-symbol { flex: none; display: grid; color: var(--teal); }
+.app-shell .einst-zeile > h2 { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font-size: .875rem; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.einst-zustand { flex: 0 1 auto; min-width: 0; margin-left: auto; font-size: .8125rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.einst-zustand.gut { color: #167249; font-weight: 600; }
+.einst-pfeil { flex: none; color: var(--muted); transition: transform .15s; }
+.einst-zeile:not(:has(.einst-zustand)) .einst-pfeil { margin-left: auto; }
+.einst[open] > .einst-zeile .einst-pfeil { transform: rotate(90deg); }
+.einst-rumpf { position: relative; padding: .25rem .625rem .75rem; }
+.einst-satz { margin: 0; font-size: .8125rem; color: var(--muted); }
+.app-shell .einst-rumpf .card { margin: 0; padding: 0 !important; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.app-shell .einst-rumpf > * + * { margin-top: .625rem; }
+.einst:is([data-einst=sprache], [data-einst=bedeutung], [data-einst=drucker], [data-einst=maske])[open] > .einst-zeile .einst-zustand { margin-right: 1.75rem; }
+.app-shell .einst:is([data-einst=sprache], [data-einst=bedeutung], [data-einst=drucker], [data-einst=maske]) > .einst-rumpf > .card > .ui-heading-help:first-child,
+.app-shell .einst:is([data-einst=sprache], [data-einst=maske]) > .einst-rumpf > .card > .card-heading:first-child > .ui-heading-help { position: absolute; right: 2.125rem; top: calc(var(--zeile-hoehe) / -2); transform: translateY(-50%); }
+.app-shell .einst:is([data-einst=sprache], [data-einst=bedeutung], [data-einst=drucker], [data-einst=maske]) > .einst-rumpf > .card .ui-heading-help > h2, .einst[data-einst=experte] > .einst-rumpf > .card > h2 { display: none; }
+.app-shell .einst[data-einst=sprache] .card-heading:first-child { display: contents; }
+@media (prefers-reduced-motion: reduce) { .einst-pfeil { transition: none; } }
+/* 2.28.136 (CI-Fund): die Seite „Workflow PDF“ endet mit dem Rahmen. Der Platz für ✦ am Seitenende (4,5rem) machte sie 112 px höher als
+   den Bildschirm – ein Sprung im Dokument schob dann die ganze Seite hoch, unten blieb eine Lücke und oben fehlte der Kopf. */
+main.site-main:has(.fa-wfpdf-rahmen) { padding-bottom: 0; min-height: 0; }
+main.site-main:has(.fa-wfpdf-rahmen)::after { display: none; }

@@ -46,12 +46,16 @@ jobs:
           node scripts/run-pdf-arbeitsraum-tests.mjs
       - name: Fachprüfungen und Systemprüfung
         run: npm run check
+      - name: Gegenprobe PDF ohne Reste (pdf-lib ohne den Baustein muss rot sein)
+        run: "! node scripts/run-pdf-rein-tests.mjs --gegenprobe"
       - name: Gegenprobe Werkstattrechnungen trennen (alter Stand ohne Rechnungsnummer muss rot sein)
         run: "! node scripts/run-stapel-rechnung-tests.mjs --gegenprobe"
       - name: Gegenprobe 2.28.130 Lesetempo – jede Seite „Genau“ (alter Lauf) muss ROT sein
         run: "! node scripts/run-stapel-tempo-tests.mjs --gegenprobe"
       - name: Gegenprobe 2.28.131 Briefe speichern – gemeinsame Seitenbilder in jedem Teil, Restzeit ohne Speichern (alter Stand) muss ROT sein
         run: "! node scripts/run-stapel-speichern-tests.mjs --gegenprobe"
+      - name: Gegenprobe 2.28.138 Brief nur mit eigenen Seiten (alter Stand trug verlinkte fremde Seiten mit) muss ROT sein
+        run: "! node scripts/run-stapel-seiten-tests.mjs --gegenprobe"
       - name: 2.28.136 Stapel trennen behält jedes gezeichnete Bild
         run: node scripts/run-stapel-bild-tests.mjs
       - name: Gegenprobe 2.28.136 Bild bleibt beim Trennen (alte Zählung der gezeichneten Bilder) muss ROT sein
@@ -62,6 +66,8 @@ jobs:
         run: "! node scripts/run-personen-131-tests.mjs --gegenprobe"
       - name: 2.28.136 Maske auf allen KI-Wegen (fremde Platzhalter, Copilot, Ausfüllen) – Gegenprobe muss ROT sein
         run: "! node scripts/run-maske-wege-tests.mjs --gegenprobe"
+      - name: 2.28.138 Text in einer anderen Sprache nur nach Rückfrage – Gegenprobe muss ROT sein
+        run: "! node scripts/run-fremdsprache-tests.mjs --gegenprobe"
       - name: Signierwerkzeug (Wegwerf-Schlüssel, kein echter)
         run: npm run check:signing
       - name: Build und Einzeldatei

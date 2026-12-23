@@ -88,7 +88,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
     setMessage(`${result.indexed} von ${result.total} aktuellen Einträgen im Index. Neue oder geänderte Texte benötigen einen erneuten Aufbau. ${corpus.metadataOnly} Dateien nur nach Namen/Angaben; ${corpus.partial + result.limited.length} Begrenzungen beim Lesen oder Indexieren.`);
   });
   const clear = () => action(async () => {
-    if (!handle) return; runtime.current.stop(); await clearMeaningIndex((await getVaultSummary(handle)).vaultId);
+    if (!handle) return; runtime.current.stop(); await clearMeaningIndex((await getVaultSummary(handle)).vaultId); window.dispatchEvent(new Event("familienakte:bedeutung-index"));
     setMessage("Suchindex dieser Akte gelöscht. Originaldateien und Modelle bleiben erhalten.");
   });
   const selected = state?.models[stage], downloading = state && MODEL_STAGES.some(s => state.models[s].running);

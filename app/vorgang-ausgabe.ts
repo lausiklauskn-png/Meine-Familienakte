@@ -12,6 +12,7 @@ import { dateiDrucken } from "./drucken";
 import { readLocalDocumentFile } from "./local-vault";
 import { bildAlsPdf, pdfsZusammenfuegen } from "./stapel";
 import { dateiTeilen, teilenText } from "./teilen";
+import { istAbgebrochen, ohneReste } from "./pdf-rein";
 
 export type BuendelFormat = "pdf" | "zip";
 export type BuendelWeg = "drucken" | "teilen" | "speichern";
@@ -27,7 +28,7 @@ export async function buendelBauen(handle: FileSystemDirectoryHandle, fall: Fami
   const deckblatt = textAlsPdf(deckblattText(fall, records, relations, dokumente, gewaehlt), `Vorgang ${titel}`);
   const fehlend: string[] = []; const nurImZip: string[] = [];
   const dateien: Array<{ e: BuendelEintrag; roh: Blob }> = [];
-  for (const e of gewaehlt) { try { dateien.push({ e, roh: await readLocalDocumentFile(handle, e.id) }); } catch { fehlend.push(e.titel); } }
+  for (const e of gewaehlt) { try { dateien.push({ e, roh: await ohneReste(await readLocalDocumentFile(handle, e.id)) }); } catch (x) { if (istAbgebrochen(x)) throw x; fehlend.push(e.titel); } }
   // Dateiname nach außen nur aus einfachen Zeichen (Browser ersetzen sonst den ganzen Namen durch „download“); innen bleiben die Namen lesbar.
   const basis = `Vorgang_${nameSauber(titel.replace(/[ÄÖÜäöüß]/g, (c) => ({ Ä: "Ae", Ö: "Oe", Ü: "Ue", ä: "ae", ö: "oe", ü: "ue", ß: "ss" })[c] || c).replace(/[^A-Za-z0-9 _.-]+/g, " "), 50)}`;
   if (format === "zip") {
@@ -57,7 +58,7 @@ export async function buendelBauen(handle: FileSystemDirectoryHandle, fall: Fami
 export async function vorgangWeitergeben(handle: FileSystemDirectoryHandle, fall: FamilyRecordUnion, records: FamilyRecordUnion[], relations: FamilyRelation[], dokumente: VorgangDok[], gewaehlt: BuendelEintrag[], format: BuendelFormat, weg: BuendelWeg): Promise<string> {
   const { file, fehlend, nurImZip } = await buendelBauen(handle, fall, records, relations, dokumente, gewaehlt, weg === "drucken" ? "pdf" : format);
   let satz = "";
-  if (weg === "drucken") { const r = await dateiDrucken(file); satz = r === "geoeffnet" ? `Druckfenster geöffnet: ${file.name}.` : "Drucken ging hier nicht – bitte „Speichern“ und die Datei selbst drucken."; }
+  if (weg === "drucken") { const r = await dateiDrucken(file); satz = r === "abgebrochen" ? "Abgebrochen – nichts gedruckt." : r === "geoeffnet" ? `Druckfenster geöffnet: ${file.name}.` : "Drucken ging hier nicht – bitte „Speichern“ und die Datei selbst drucken."; }
   else if (weg === "teilen") { const r = await dateiTeilen(file); satz = r === "abgebrochen" ? "Nicht geteilt." : teilenText(r, file.name); }
   else { const r = await dateiAusgeben(file); satz = r === "abgebrochen" ? "Nicht gespeichert." : `Gespeichert ✓ ${file.name}.`; }
   return [satz, nurImZip.length ? `Nicht im PDF (nur im ZIP): ${nurImZip.join(", ")}.` : "", fehlend.length ? `Nicht lesbar: ${fehlend.join(", ")}.` : ""].filter(Boolean).join(" ");
