@@ -1082,7 +1082,7 @@ const HAUPTWORT_ENDE = /(?:ung|ungen|heit|keit|schaft|tion|ität|nis|tum|ment|is
 /** Wörter, die nie Teil eines Personennamens sind, aber im Namensfeld eines Briefs stehen können. */
 const KEINE_PERSON = /^(?:Kfz|Pkw|Lkw)$|(?:verbund|versicherung(?:en)?|haftpflicht|service|team|vertriebs?|werke?|gesellschaft|verein|verband|kasse|zentrale?|abteilung|verwaltung|dienste?|gruppe|kreis|stelle|büro|schule|klinik(?:um)?)$/iu;
 /** Steht eines dieser Wörter VOR einem Doppelwort, ist es ein Ort oder eine Stelle, keine Person („Bezirk Tempelhof-Schöneberg“) – nur als ganzes erstes Wort, denn „Mara Neustadt-Kammer“ ist eine Person. */
-const GEBIET_WORT = /^(?:Bezirk|Region|Gebiet|Gemeinde|Stadt|Ortsteil|Stadtteil|Landkreis|Bahn|Flughafen|Kammer|Gericht|Amt)$/u;
+const GEBIET_WORT = /^(?:Bezirk|Kreis|Wahlkreis|Kreisverband|Standort|Filiale|Niederlassung|Geschäftsstelle|Dienststelle|Strecke|Linie|Rathaus|Raum|Region|Gebiet|Gemeinde|Stadt|Ortsteil|Stadtteil|Landkreis|Bahn|Flughafen|Kammer|Gericht|Amt)$/u;
 /** `text`: ein Wort, das im Text auch kleingeschrieben steht („alle“), ist kein Name – Modul 25 verdeckt ohne Rücksicht auf
  *  Groß-/Kleinschreibung, so würde aus „auf alle Sofas“ ein Platzhalter. */
 export function namensTeile(namen: string[], nie: Set<string> = new Set(), nieWoerter: Set<string> = new Set(), text = ""): string[] {

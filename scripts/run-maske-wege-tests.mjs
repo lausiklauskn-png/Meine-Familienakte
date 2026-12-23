@@ -387,7 +387,7 @@ await fall("Trennstellen prüfen", async () => {
     assert.ok(!mit("Treffpunkt Fliederweg 3 um 10 Uhr.", ["Fliederweg"]).includes("Fliederweg 3"), "ohne Hausnummer erlaubt gibt keine Hausnummer frei");
   });
   await fall0("Orte und Stellen sind keine Personen: „Bezirk Tempelhof-Schöneberg“, „Pausen-Hof 2“; ein Name mit solcher Endung bleibt verdeckt", () => {
-    for (const s of ["Bezirk Tempelhof-Schöneberg", "Region Rhein-Main", "Flughafen Köln-Bonn", "Gemeinde Neu-Wulmstorf"]) { const letzt = s.split("-").pop(), v = zu(`${s}\nNach ${letzt} fahren.`); assert.ok(v.includes(s) && v.includes(`Nach ${letzt} fahren.`), v); }
+    for (const s of ["Bezirk Tempelhof-Schöneberg", "Region Rhein-Main", "Flughafen Köln-Bonn", "Gemeinde Neu-Wulmstorf", "Kreis Rendsburg-Eckernförde", "Standort Tempelhof-Schöneberg", "Filiale Hamburg-Altona", "Strecke Hamburg-Harburg"]) { const letzt = s.split("-").pop(), v = zu(`${s}\nNach ${letzt} fahren.`); assert.ok(v.includes(s) && v.includes(`Nach ${letzt} fahren.`), v); }
     for (const s of ["Pausen-Hof 2 ist zu.", "Bau-Hof 2 öffnet", "Schul-Hof 3"]) assert.equal(zu(s).split("\n").pop(), s);
     assert.ok(!/Kammer|Neustadt/.test(zu("Mara Neustadt-Kammer zahlt.\nKammer zahlt.")));
   });
