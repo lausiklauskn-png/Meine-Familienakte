@@ -17,43 +17,54 @@ a{color:var(--akzent)}p,li{overflow-wrap:anywhere}small{color:var(--leise)}
 <main>
 <p><a href="./">← zum Datei-Organizer</a></p>
 <h1>Impressum, Datenschutz, Haftung, Lizenz</h1>
-<h2>Kurz gesagt</h2>
-<ul>
-<li>Deine Dateien bleiben bei dir: im Ordner, den du wählst. Family-Projekt bekommt keine Inhalte.</li>
-<li>Der Organizer liest die Dateien nur. Er schreibt höchstens die Datei <code>organizer-index.json</code> in denselben Ordner.</li>
-<li>Kein Konto, keine Werbung, keine Auswertung deines Verhaltens. Die App schickt nichts ins Internet.</li>
-</ul>
 <h2 id="impressum">Impressum</h2>
 <p>Angaben gemäß § 5 DDG</p>
 <p>Family-Projekt<br>Inhaber: Klaus Nitzsche<br>Märchenweg 14<br>21077 Hamburg<br>Deutschland</p>
 <p>E-Mail: <a href="mailto:info@family-projekt.de">info@family-projekt.de</a><br>Internet: <a href="https://family-projekt.de" rel="noopener">family-projekt.de</a></p>
 <p>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV: Klaus Nitzsche (Adresse wie oben)</p>
 <h2 id="datenschutz">Datenschutz</h2>
+<p><strong>Kurz gesagt:</strong> Deine Dateien bleiben auf deinem Gerät und in den Ordnern, die du wählst. Family-Projekt bekommt keine Inhalte. Kein Konto, keine Werbung, keine Auswertung deines Verhaltens. Ins Internet geht die App nur für die Fälle unter Punkt 4 bis 8.</p>
 <h3>1. Verantwortlicher</h3>
-<p>Family-Projekt, Inhaber Klaus Nitzsche, Anschrift wie oben, E-Mail <a href="mailto:info@family-projekt.de">info@family-projekt.de</a>.</p>
-<h3>2. Bereitstellung der App</h3>
-<p>Die Web-App wird über GitHub Pages ausgeliefert. Beim Aufruf werden technische Daten (z. B. IP-Adresse, Browserangaben) an GitHub übertragen, damit die Dateien der App ausgeliefert werden können.</p>
-<h3>3. Lokale Verarbeitung</h3>
-<p>Die Dateien im gewählten Ordner werden auf dem Gerät gelesen und ausgewertet (Dateiart, Text, Foto-Daten, Mail-Kopf). Das Ergebnis der Sortierung, Korrekturen und gelernte Regeln merkt sich der Browser (IndexedDB) auf diesem Gerät. Die Originale werden nicht verändert. Eine Speicherung auf Servern des Betreibers findet nicht statt.</p>
-<h3>4. Weitergabe an die Familienakte</h3>
-<p>Die Sortierung steht in <code>organizer-index.json</code> im gewählten Ordner. Die Familienakte liest diesen Ordner nur, wenn du das dort auslöst, und legt Kopien der Dateien in deiner Akte ab.</p>
-<h3>5. Künstliche Intelligenz</h3>
-<p>Diese Fassung nutzt keine KI-Dienste. Ein späterer Lehrer-Dienst (Prüfung unsicherer Fälle über einen Server des Betreibers) wird nur nach ausdrücklicher Freigabe je Lauf genutzt und hier vorher beschrieben.</p>
-<h3>6. Deine Rechte</h3>
-<p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie das Recht auf Beschwerde bei einer Aufsichtsbehörde. Da der Betreiber keine Inhalte erhält, löschst du deine Daten selbst: „Neu beginnen“ in der App oder die Websitedaten im Browser.</p>
+<p>Family-Projekt, Inhaber Klaus Nitzsche, Anschrift wie im Impressum, E-Mail <a href="mailto:info@family-projekt.de">info@family-projekt.de</a>.</p>
+<h3>2. Was auf dem Gerät bleibt</h3>
+<p>Die App liest die Dateien auf dem Gerät (Dateiart, Text, Foto-Daten, Mail-Kopf). Auch die Texterkennung läuft hier. Liste, erkannter Text, Korrekturen, gelernte Regeln und Kopien einzelner Dateien (bis 500 MB) liegen im Speicher der App bzw. des Browsers, unverschlüsselt. Dateien, die du an die App teilst, liegen dort bis zu 14 Tage. Zwischenkopien vom Speichern räumt die Android-App beim Start weg, sobald sie älter als ein Tag sind.</p>
+<h3>3. Was die App in deine Ordner schreibt</h3>
+<p>Die Originale bleiben unverändert. Neu dazu kommen, je nachdem was du nutzt: <code>organizer-index.json</code>, getrennte Briefe in <code>_Organizer-Arbeit</code> und <code>Stapel</code>, Scans in <code>Scans</code>, der Arbeitsplatz <code>Datei-Organizer-Arbeit</code> (unverschlüsselt) und verschlüsselte Backups in <code>Datei-Organizer-Backup</code>. An die Familienakte, die Private Akte oder Private Brain Pro gibt die App Dateien nur, wenn du es auslöst.</p>
+<h3>4. Web-App laden und aktualisieren</h3>
+<p>Die Web-App kommt von GitHub Pages (GitHub, USA). Beim Laden und beim Nachsehen nach einer neuen Fassung sieht GitHub technische Daten, zum Beispiel deine IP-Adresse und Angaben zum Browser.</p>
+<h3>5. Updates der Android- und Windows-App</h3>
+<p>Beim Start und danach ab und zu fragt die App den Server <code>family-projekt.de</code> nach einer neuen Fassung. Geladen wird sie erst, wenn du es antippst. Der Server sieht dabei technische Daten wie die IP-Adresse, keine Angaben aus deinen Dateien.</p>
+<h3>6. Große KI</h3>
+<ul>
+<li><strong>Kopieren:</strong> Die App bereitet einen Auftrag vor, du fügst ihn selbst bei Claude, ChatGPT oder Gemini ein. Auf deinen Tipp öffnet sie nur die Seite des Anbieters.</li>
+<li><strong>Direkt mit Claude:</strong> Gibt es nur, wenn der Organizer in der Familienakte oder Privaten Akte läuft. Diese schickt den Auftrag mit deinem eigenen Schlüssel an Anthropic (USA).</li>
+<li><strong>Verdecken:</strong> Namen, Anschriften, Nummern und Ähnliches werden vorher durch Platzhalter ersetzt. Das gelingt nicht immer vollständig, besonders bei schlecht gelesenen Scans und in anderen Sprachen. Sieh dir den Auftrag an, bevor du ihn weitergibst. Gesundheitsunterlagen gehen ab Werk nicht mit, soweit die App sie erkennt.</li>
+<li>Beim Anbieter gelten dessen Bedingungen. Bei Anbietern in den USA werden Daten in ein Drittland übermittelt.</li>
+</ul>
+<h3>7. Spracheingabe</h3>
+<p>Aufgenommen wird nur, wenn du auf das Mikrofon tippst. Bei „Google“ und „Android“ hört der Erkennungsdienst des Browsers oder des Geräts zu, meist von Google; der Ton kann dafür dorthin übertragen werden. Bei „Auf dem Gerät“ bleibt der Ton auf dem Gerät. Klappt das einmal nicht, hört der gewohnte Dienst zu, und die App sagt es dir.</p>
+<h3>8. Sprachmodelle laden</h3>
+<p>Für „Auf dem Gerät“ lädt die App auf deinen Tipp ein Modell von Hugging Face und den nötigen Programmteil von jsDelivr. Beide sehen dabei technische Daten wie die IP-Adresse, keinen Ton und keine Dateien. Der Programmteil kann bei späterer Nutzung erneut geladen werden.</p>
+<h3>9. Lernbericht</h3>
+<p>Er enthält nur Zahlen und feste Begriffe, keine Texte, Namen oder Dateinamen. Er entsteht erst auf deinen Tipp und geht nur hinaus, wenn du ihn selbst weitergibst.</p>
+<h3>10. Rechtsgrundlagen</h3>
+<p>Die Bereitstellung der App und der Updates beruht auf Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse, die App sicher bereitzustellen). Das Speichern auf dem Gerät ist für die Funktion nötig (§ 25 Abs. 2 Nr. 2 TDDDG).</p>
+<h3>11. Deine Rechte</h3>
+<p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie das Recht auf Beschwerde bei einer Aufsichtsbehörde. Inhalte aus deinen Dateien erhält der Betreiber nicht. Löschen kannst du sie selbst: „Leeren“ in der App, die App-Daten in den Einstellungen des Geräts oder die Websitedaten im Browser. Dateien in deinen Ordnern löschst du dort.</p>
 <h2 id="haftung">Haftungsausschluss</h2>
 <ul>
 <li><strong>Vorschläge ohne Gewähr:</strong> Bereich, Art, Absender, Datum, Frist und Betrag schlägt der Organizer vor. Maßgeblich bleibt die Originaldatei.</li>
+<li><strong>KI und Verdecken ohne Gewähr:</strong> Vorschläge einer KI können falsch sein, und beim Verdecken können Angaben lesbar bleiben. Prüfe beides selbst.</li>
 <li><strong>Keine Beratung:</strong> die Sortierung ersetzt keine Rechts-, Steuer- oder medizinische Beratung.</li>
 <li><strong>„Gesperrt“ ist ein Hinweis, keine Virenprüfung:</strong> der Organizer markiert auffällige Dateien, er ersetzt kein Schutzprogramm.</li>
-<li><strong>Originale:</strong> der Organizer verändert, verschiebt und löscht keine Originale. Für Sicherungen ist der Nutzer selbst verantwortlich.</li>
+<li><strong>Originale:</strong> der Organizer verändert, verschiebt und löscht keine Originale; Markieren, Trennen und Zusammenführen erzeugen neue Dateien. Für Sicherungen ist der Nutzer selbst verantwortlich.</li>
 <li><strong>Fremde Seiten:</strong> für Inhalte verlinkter Seiten sind deren Betreiber verantwortlich.</li>
 </ul>
 <h2 id="lizenz">Lizenz &amp; Copyright</h2>
 <p>© 2026 Family-Projekt, Klaus Nitzsche. Alle Rechte vorbehalten.</p>
 <p>Name, Logo, Texte, Bilder, Filme und Programmcode des Datei-Organizers sind urheberrechtlich geschützt. Die App darf kostenlos für eigene Zwecke genutzt werden. Kopieren, Verändern, Weitergeben oder Veröffentlichen der App oder ihrer Teile ist nur mit schriftlicher Erlaubnis gestattet.</p>
-<p>Fremde Bestandteile mit eigener Lizenz: pdf.js (Apache 2.0), Tesseract.js mit deutschem Sprachpaket (Apache 2.0), three.js r128 in der Discovery-Seite (MIT), PaddleOCR-Modelle für „Genau“ (Apache 2.0), ONNX Runtime Web (MIT), pdf-lib für „Stapel prüfen“ (MIT). Texte liegen in der App unter vendor/lesekern/ und vendor/tesseract/.</p>
-<p><small>Stand: 18.11.2026</small></p>
+<p>Fremde Bestandteile mit eigener Lizenz: pdf.js (Apache 2.0), Tesseract.js mit deutschem Sprachpaket (Apache 2.0), three.js r128 in der Discovery-Seite (MIT), PaddleOCR-Modelle für „Genau“ (Apache 2.0), ONNX Runtime Web (MIT), pdf-lib (MIT), React (MIT), Lucide-Symbole (ISC), Capacitor in der Android-App (MIT), Tauri in der Windows-App (MIT/Apache 2.0); nachgeladen auf Wunsch: Transformers.js (Apache 2.0) und Whisper-Modelle. Texte liegen in der App unter vendor/lesekern/ und vendor/tesseract/.</p>
+<p><small>Stand: 23.12.2026</small></p>
 </main>
 </body>
 </html>

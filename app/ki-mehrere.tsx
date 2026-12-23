@@ -49,7 +49,7 @@ export function KiMehrere({ wo, stuecke, ohneText, ki, bereiche, onUebernehmen, 
       absender: neuAbs && !s.absender, art: neuArt && !s.art, person: !!p && p.sicher && !s.person };
   });
   useEffect(() => {
-    const g = gesundheitAufteilen(stuecke, (x) => ({ bereich: x.bereich, titel: x.titel, text: x.text }), gesundheitVerdecktLesen() && !mitGesund);
+    const g = gesundheitAufteilen(stuecke, (x) => ({ bereich: x.bereich, titel: x.titel, text: x.text, dokumentart: x.art }), gesundheitVerdecktLesen() && !mitGesund);
     setGesperrt(g.zurueck.length);
     if (stuecke.length && !g.senden.length) { setHinweis(`${gesundheitHinweis(g.zurueck.length)} – nichts anderes gewählt.`); return; }
     if (!stuecke.length) { setHinweis(ohneText ? `Keine der ${ohneText} gewählten Unterlagen hat gelesenen Text – erst lesen lassen (Texterkennung), dann geht es.` : "Nichts gewählt."); return; }
