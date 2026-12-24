@@ -556,7 +556,10 @@ type ExistingVaultRoot = {
 type RegisterStand = { stempel: string; index: VaultIndex | null; grund: string };
 let GEMERKT: RegisterStand[] = [];
 const registerMerkerAus = () => (globalThis as { __registerMerkerAlt?: boolean }).__registerMerkerAlt === true;
+/** Kleine Register (bis rund 100 Unterlagen) sind schneller zerlegt als nachgesehen – für sie bleibt alles wie vorher (Android-Probe: die Demo mit ihren 240 Schreibvorgängen). */
+const MERKEN_AB_BYTES = 200_000;
 async function registerStempel(file: File): Promise<string | null> {
+  if (file.size < MERKEN_AB_BYTES) return null;
   const kopf = await file.slice(0, 600).text();
   return /"revision":\s*\d+/.test(kopf) && /"updatedAt":\s*"[^"]{20,}"/.test(kopf) && file.lastModified ? `${file.size}|${file.lastModified}|${kopf.split(/"documents"/)[0]}` : null;
 }
@@ -1022,7 +1025,7 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
   // Virenscanner oder Sync-Programme können die bereits geprüfte TEMP-Datei
   // kurzzeitig festhalten. Eine solche Sperre darf den gültigen Commit nicht
   // nachträglich als Speicherfehler ausgeben.
-  if (!registerMerkerAus()) try { const file = await (await (await resolveDirectory()).getFileHandle("Familienakte_Register.json")).getFile(), stempel = await registerStempel(file); if (stempel && index.records && file.size) standMerken({ stempel, index: normalizeIndex(tiefKopie(index)), grund: "" }); } catch { /* wird beim nächsten Lesen neu gelesen */ }
+  if (!registerMerkerAus() && contents.length >= MERKEN_AB_BYTES) try { const file = await (await (await resolveDirectory()).getFileHandle("Familienakte_Register.json")).getFile(), stempel = await registerStempel(file); if (stempel && index.records && file.size) standMerken({ stempel, index: normalizeIndex(tiefKopie(index)), grund: "" }); } catch { /* wird beim nächsten Lesen neu gelesen */ }
   try { await (await resolveDirectory()).removeEntry(temporaryName); }
   catch (error) {
     const diagnostic = `Temporäre Registerdatei „${temporaryName}“ konnte nach dem erfolgreich geprüften Speichern nicht sofort entfernt werden (${fileSystemErrorName(error)}). Sie wird beim nächsten Lauf erneut bereinigt.`;

@@ -4963,7 +4963,7 @@ main.site-main:has(.fa-wfpdf-rahmen)::after { display: none; }
    Seite rechnet. Maße in rem (wachsen mit A··A); nimmt keinen Tipp an. */
 .site-brand { position: relative; }
 .arbeitszeichen { position: absolute; inset: 0; pointer-events: none; opacity: 0; animation: arbeit-da .15s .3s linear forwards; }
-.arbeitszeichen i { position: absolute; left: 0; top: 50%; width: 2.125rem; height: 2.125rem; margin-top: -1.0625rem; box-sizing: border-box; border-radius: 50%; border: .25rem solid #cfe0ea; border-top-color: var(--navy); background: #fff; animation: arbeit-dreh .9s linear infinite; }
+.arbeitszeichen i { position: absolute; left: 0; top: 50%; width: 2.125rem; height: 2.125rem; margin-top: -1.0625rem; box-sizing: border-box; border-radius: 50%; border: .25rem solid #cfe0ea; border-top-color: var(--navy); background: #fff; animation: arbeit-dreh 1s steps(16) infinite; }
 .arbeitszeichen b { position: absolute; left: 2.625rem; right: 0; bottom: 0; overflow: hidden; text-align: left; background: #fff; color: var(--navy); font-size: .8125rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 @keyframes arbeit-da { to { opacity: 1; } }
 @keyframes arbeit-dreh { to { transform: rotate(360deg); } }

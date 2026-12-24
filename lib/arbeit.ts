@@ -7,13 +7,18 @@ const sagen = () => { for (const h of hoerer) { try { h(liste); } catch { /* ein
 export function arbeitBeginnt(text: string): () => void { const id = naechste++; liste = [...liste, { id, text }]; sagen(); return () => { if (!liste.some((a) => a.id === id)) return; liste = liste.filter((a) => a.id !== id); sagen(); }; }
 /** Zeigt die Arbeit, solange das Versprechen läuft. */
 export async function mitArbeit<T>(text: string, was: () => Promise<T>): Promise<T> { const ende = arbeitBeginnt(text); try { return await was(); } finally { ende(); } }
-export const arbeiten = () => liste;
+const LEER: Arbeit[] = []; let still = 0;
+export const arbeiten = () => (still ? LEER : liste);
+/** Was selbst sagt, dass es läuft (Hinweis „Beispieldaten werden vorbereitet …“), zeigt kein zweites Zeichen. */
+export async function ohneZeichen<T>(was: () => Promise<T>): Promise<T> { still++; sagen(); try { return await was(); } finally { still--; sagen(); } }
 export function arbeitAbonnieren(fn: (l: Arbeit[]) => void) { hoerer.add(fn); return () => { hoerer.delete(fn); }; }
 /** Gibt den Bildschirm frei: der Browser zeichnet und nimmt Tipps an, dann geht es weiter. */
 export const luft = () => new Promise<void>((r) => { const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler; if (s?.yield) void s.yield().then(r, r); else setTimeout(r, 0); });
 /** Letzter Tipp oder Tastendruck – was nebenbei läuft, macht dann Pause. */
 let letzteEingabe = 0;
 if (typeof document !== "undefined") for (const n of ["pointerdown", "keydown", "wheel", "touchmove"]) document.addEventListener?.(n, () => { letzteEingabe = performance.now(); }, { capture: true, passive: true });
+/** Hat der Nutzer gerade eben (letzte 5 s) etwas angetippt? */
+export const ebenGetippt = () => !!letzteEingabe && performance.now() - letzteEingabe < 5000;
 /** Arbeitet eine Liste nebenbei ab: höchstens 8 ms am Stück, und eine Sekunde nach jedem Tipp gar nicht. */
 export async function nebenbei<T>(liste: readonly T[], was: (x: T) => unknown, abgebrochen: () => boolean) {
   let seit = performance.now();
