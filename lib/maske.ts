@@ -1980,17 +1980,22 @@ export const stellenOhnePersonen = (text: string, stellen: readonly string[]): s
 /** Die Einträge der Akte nennen ihre Art `recordType`; ältere Aufrufer geben `type`. Beide gelten (01.12.2026: mit `type` allein
  *  fand das Profil keine einzige Person der Akte – die breite Maske hatte das überdeckt, die enge nicht mehr). */
 export function profilAusAkte(records: Array<{ type?: string; recordType?: string; data?: Record<string, unknown> }>): MaskeProfil {
-  const personen: string[] = [], stellen: string[] = [];
+  const personen: string[] = [], stellen: string[] = [], feste: Array<{ token: string; werte: string[] }> = [];
   for (const roh of records) {
     const r = { type: roh.type || roh.recordType, data: roh.data };
     const d = r.data || {};
     const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string).trim() : "");
-    if (r.type === "person") { for (const k of ["displayName", "street", "email", "phone"]) if (s(k).length >= 3) personen.push(s(k)); }
+    if (r.type === "person") {
+      for (const k of ["displayName", "street", "email", "phone"]) if (s(k).length >= 3) personen.push(s(k));
+      // 2.28.144: alle Schreibweisen einer Person verdeckt derselbe Platzhalter; zurück kommt immer der Anzeigename
+      const weitere = Array.isArray(d.auchAls) ? d.auchAls.filter((x): x is string => typeof x === "string" && x.trim().length >= 3).map((x) => x.trim()) : [];
+      if (weitere.length) { personen.push(...weitere); feste.push({ token: `⟦PERSON-${900 + feste.length + 1}⟧`, werte: [...new Set([s("displayName"), ...weitere].filter((x) => x.length >= 3))] }); }
+    }
     // Teil 3: eine Privatperson, die als Stelle angelegt ist („Peter Beispielmann“, Vermieter), wird verdeckt wie eine Person
     else if (r.type === "organisation") { if (s("name").length >= 3) (istPrivatperson(s("name")) ? personen : stellen).push(s("name")); }
     else if (s("contractNumber").length >= 3) personen.push(s("contractNumber"));
   }
-  return { personen: [...new Set(personen)], stellen: [...new Set(stellen)] };
+  return { personen: [...new Set(personen)], stellen: [...new Set(stellen)], ...(feste.length ? { feste } : {}) };
 }
 
 export function runMaskeSelfTests(p: Pseudonymisierer) {

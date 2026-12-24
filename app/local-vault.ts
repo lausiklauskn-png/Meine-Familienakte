@@ -1,4 +1,5 @@
 import { gleichePerson } from "../lib/ich-abgleich.ts";
+import { alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
 import { luft, mitArbeit } from "../lib/arbeit.ts";
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
 import { FASSUNG_VERKNUEPFT, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
@@ -3181,7 +3182,7 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
 
 /** Vorhandene Person zu einem Namen aus einem Brief – auch mit zweitem Vornamen oder als „Nachname, Vorname“ (`gleichePerson`); im Zweifel keine. */
 export function personZumNamen(records: readonly FamilyRecordUnion[], name: string): FamilyRecordUnion | undefined {
-  const leute = records.filter((r) => r.recordType === "person" && r.status !== "archiviert"), g = gleichePerson(name, leute.map((r) => { const d = r.data as { displayName?: string; birthDate?: string; geburtsdatum?: string }; return { id: r.id, name: String(d.displayName || ""), geburt: d.birthDate || d.geburtsdatum }; }));
+  const leute = records.filter((r) => r.recordType === "person" && r.status !== "archiviert"), g = gleichePerson(name, leute.flatMap((r) => { const d = r.data as { displayName?: string; birthDate?: string; geburtsdatum?: string }; return alleNamen(d).map((n) => ({ id: r.id, name: n, geburt: d.birthDate || d.geburtsdatum })); }));
   return g.art === "gleich" ? leute.find((r) => r.id === g.id) : undefined;
 }
 /** 2.28.143 (Gerätetest 2.28.142): was Organizer oder KI zu einer Unterlage nennen. Fehlt die Organisation oder ein offener Vorgang dieses Namens, entsteht der
@@ -6150,12 +6151,70 @@ export async function vorgaengeZusammenfuehren(handle: FileSystemDirectoryHandle
   });
 }
 
+/** 2.28.144: weitere Schreibweisen einer Person speichern (das Protokoll nennt nur die Anzahl). */
+export async function personSchreibweisenSetzen(handle: FileSystemDirectoryHandle, id: string, eingabe: string | readonly string[]): Promise<string[]> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), r = index.records.find((x) => x.id === id && x.recordType === "person"); if (!r) throw new Error("Die Person wurde im lokalen Register nicht gefunden.");
+    const d = { ...(r.data as Record<string, unknown>) }, namen = schreibweisenLesen(eingabe, String(d.displayName || "")), now = new Date().toISOString();
+    if (namen.length) d.auchAls = namen; else delete d.auchAls;
+    r.data = d as typeof r.data; r.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Schreibweisen geändert", recordId: id, details: `${id}: ${namen.length} weitere Schreibweise${namen.length === 1 ? "" : "n"}.` });
+    await writeIndex(handle, index); return namen;
+  });
+}
+/** Ersetzt eine Person dort, wo sie direkt am Eintrag steht: Termin (fuer, von, antworten) und „Für die Steuer“. Gibt die geänderten Kennungen zurück. */
+function personUmhaengen(index: VaultIndex, von: string, nach: string, now: string, nur?: Set<string>): string[] {
+  const ids: string[] = [];
+  for (const r of index.records) {
+    if (nur && !nur.has(r.id)) continue;
+    const d = r.data as { fuer?: unknown; von?: unknown; antworten?: Record<string, unknown> }; let neu = false;
+    if (Array.isArray(d.fuer) && d.fuer.includes(von)) { d.fuer = [...new Set(d.fuer.map((x) => (x === von ? nach : x)))]; neu = true; }
+    if (d.von === von) { d.von = nach; neu = true; }
+    if (d.antworten && von in d.antworten) { const { [von]: a, ...rest } = d.antworten; d.antworten = nach in rest ? rest : { ...rest, [nach]: a }; neu = true; }
+    if (neu) { r.updatedAt = now; ids.push(r.id); }
+  }
+  for (const x of index.documents) if ((!nur || nur.has(x.id)) && x.steuer?.person === von) { x.steuer = { ...x.steuer, person: nach }; x.updatedAt = now; ids.push(x.id); }
+  return ids;
+}
+/** 2.28.144: zwei Personen zusammenlegen – nur nach Tipp. Alle Verknüpfungen ziehen auf die bleibende, die andere wird archiviert; ihr Name bleibt als
+ *  Schreibweise. Ein Eintrag im Papierkorb holt den Stand davor zurück (`papierkorbWiederherstellen`). */
+export async function personenZusammenlegen(handle: FileSystemDirectoryHandle, bleibtId: string, gehtId: string): Promise<{ rueck: string; verknuepfungen: number; name: string }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), person = (id: string) => index.records.find((x) => x.id === id && x.recordType === "person" && x.status !== "archiviert"), a = person(bleibtId), b = person(gehtId);
+    if (!a || !b || a === b) throw new Error("Eine der beiden Personen gibt es nicht mehr – bitte neu ansehen.");
+    const now = new Date().toISOString(), id = crypto.randomUUID(), plan = zusammenfuehrenPlan(a.id, [b.id], index.relations), weg = new Set(plan.alt.map((r) => r.id));
+    const neu = plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: r.source })), vorher = structuredClone(a.data) as Record<string, unknown>;
+    index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...neu];
+    const statusVorher = { [b.id]: b.status }, notes = a.notes ?? null, umgehaengt = { ids: personUmhaengen(index, b.id, a.id, now), von: b.id, nach: a.id };
+    a.data = personenDatenZusammen(vorher, b.data as Record<string, unknown>) as typeof a.data; a.updatedAt = now;
+    if (!a.notes && b.notes) a.notes = b.notes;
+    b.status = "archiviert"; b.updatedAt = now; Object.assign(b.data as Record<string, unknown>, { geloeschtAm: now, zusammengefuehrtIn: a.id });
+    const name = (r: FamilyRecordUnion) => String((r.data as { displayName?: string }).displayName || r.id);
+    papierkorbAblegen(index, { id, art: "person", titel: `${name(b)} → ${name(a)}`, recordType: "person", geloeschtAm: now, recordIds: [b.id], statusVorher, records: [], relations: plan.alt, linkDecisions: [], vorher: { id: a.id, data: vorher, verknuepfungen: neu.map((r) => r.id), notes, umgehaengt } });
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Personen zusammengelegt", recordId: a.id, details: `${b.id} in ${a.id} zusammengelegt; ${neu.length} Verknüpfungen übernommen.` });
+    await writeIndex(handle, index); return { rueck: id, verknuepfungen: neu.length, name: name(a) };
+  });
+}
+/** „Nein, zwei Personen“ – an beiden gemerkt, kommt mit Abgleich und Backup mit. */
+export async function personenNichtGleich(handle: FileSystemDirectoryHandle, aId: string, bId: string) {
+  return kurzErneut(async () => {
+    const index = await readIndex(handle), now = new Date().toISOString();
+    for (const [x, y] of [[aId, bId], [bId, aId]]) { const r = index.records.find((q) => q.id === x && q.recordType === "person"); if (!r) continue; const d = r.data as Record<string, unknown>; d.nichtGleich = [...new Set([...(Array.isArray(d.nichtGleich) ? d.nichtGleich as string[] : []), y])]; r.updatedAt = now; }
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zwei verschiedene Personen bestätigt", recordId: aId, details: `${aId} und ${bId}` });
+    await writeIndex(handle, index);
+  });
+}
+
 // ---------- Papierkorb für Erinnerungen, Aufgaben, Fristen und Tagebuch-Notizen (Klaus 10.11.2026) ----------
 /** Ein gelöschter Eintrag mit allem, was zum Zurückholen nötig ist. Termine bleiben archiviert im Register (der Kalender-Abgleich
  *  braucht sie zum Entfernen); Notizen liegen als Schnappschuss hier. Höchstens PAPIERKORB_MAX Einträge, die ältesten fallen heraus. */
 export type PapierkorbEintrag = {
-  id: string; art: "termin" | "notiz" | "vorgang"; titel: string; recordType: string; geloeschtAm: string;
+  id: string; art: "termin" | "notiz" | "vorgang" | "person"; titel: string; recordType: string; geloeschtAm: string;
   recordIds: string[]; statusVorher: Record<string, string>; records: FamilyRecordUnion[]; relations: FamilyRelation[]; linkDecisions: ContextLinkDecision[]; medienId?: string;
+  /** 2.28.144: Angaben der bleibenden Person vor dem Zusammenlegen; Zurückholen setzt sie wieder ein und löst die übernommenen Verknüpfungen */
+  vorher?: { id: string; data: Record<string, unknown>; verknuepfungen: string[]; notes: string | null; /** Termine und Unterlagen, an denen die Person selbst steht (für wen, von wem, Steuer) */ umgehaengt?: { ids: string[]; von: string; nach: string } };
 };
 export const PAPIERKORB_MAX = 200;
 function papierkorbListe(index: VaultIndex): PapierkorbEintrag[] { return Array.isArray(index.papierkorb) ? index.papierkorb as PapierkorbEintrag[] : []; }
@@ -6181,7 +6240,13 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
     const r = index.records.find((x) => x.id === id);
     if (!r) continue;
     const data = r.data as Record<string, unknown>;
-    if (r.status === "archiviert" && data.geloeschtAm) { r.status = (e.statusVorher[id] || "offen") as typeof r.status; delete data.geloeschtAm; r.updatedAt = now; }
+    if (r.status === "archiviert" && data.geloeschtAm) { r.status = (e.statusVorher[id] || "offen") as typeof r.status; delete data.geloeschtAm; delete data.zusammengefuehrtIn; r.updatedAt = now; }
+  }
+  if (e.vorher) {
+    const r = index.records.find((x) => x.id === e.vorher!.id), weg = new Set(e.vorher.verknuepfungen);
+    if (r) { r.data = e.vorher.data as typeof r.data; r.notes = e.vorher.notes; r.updatedAt = now; }
+    if (e.vorher.umgehaengt) personUmhaengen(index, e.vorher.umgehaengt.nach, e.vorher.umgehaengt.von, now, new Set(e.vorher.umgehaengt.ids));
+    index.relations = index.relations.filter((v) => !weg.has(v.id));
   }
   // 2.28.143: auch Unterlagen zählen als Endpunkt – vorher kam ein Termin oder Vorgang ohne seine Verknüpfung zum Brief zurück
   const da = new Set([...index.records.map((r) => r.id), ...index.documents.map((d) => d.id)]);

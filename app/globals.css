@@ -4977,3 +4977,12 @@ html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
 .test-punkt > span { white-space: nowrap; }
 @media (max-width: 600px) { .test-punkt > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .test-start { margin: 4px 0 0; font-size: .8125rem; }
+
+/* 2.28.144 Schreibweisen je Person und „Sind das dieselbe Person?“ */
+.person-doppelt { grid-column: 1 / -1; display: grid; gap: var(--knopf-luecke); padding: var(--karte-pad); border: 1px solid var(--line); border-radius: 8px; background: #fff8e1; }
+.person-doppelt p { margin: 0; font-size: .875rem; overflow-wrap: anywhere; }
+.person-schreibweisen { display: grid; gap: var(--knopf-luecke); margin: 6px 0; font-size: .875rem; }
+.person-schreibweisen .bereich-chip { max-width: 100%; overflow-wrap: anywhere; }
+.schreibweise-weg { min-width: 0; margin-left: 4px; padding: 0 4px; border: 0; background: none; color: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
+.schreibweise-neu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); max-width: 32rem; }
+.schreibweise-neu > :first-child { flex: 1 1 12rem; min-width: 0; }

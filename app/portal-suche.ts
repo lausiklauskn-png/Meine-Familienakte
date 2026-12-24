@@ -1,4 +1,5 @@
 import healthData from "./health-data.json";
+import { alleNamen } from "../lib/person-namen";
 import type { SectionId, UploadedDocument } from "./portal-types";
 import type { LocalDocument } from "./local-vault";
 import { fmtDate } from "./portal-format";
@@ -201,7 +202,7 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
   // auch wenn der Name in der Unterlage selbst nicht vorkommt (Gesundheit eingeschlossen, keine Abdeckung).
   records.filter((r) => r.recordType === "person" && r.status !== "archiviert").forEach((person) => {
     const name = stammLesen(person).name; if (!name) return;
-    const punkte = scoreFamilySearchText(name, interpretation); if (!punkte) return;
+    const punkte = Math.max(...alleNamen(person.data as Record<string, unknown>).map((n) => scoreFamilySearchText(n, interpretation)), scoreFamilySearchText(name, interpretation)); if (!punkte) return;
     const alt = candidates.findIndex((c) => c.id === `record-${person.id}`); if (alt >= 0) candidates.splice(alt, 1);
     candidates.push({ id: `person-${person.id}`, section: "family", targetId: person.id, title: `Alles zu ${name}`, detail: "Steckbrief, Akten, Unterlagen, Termine und Tagebuch", kind: "Person", group: "Personen", reason: "Passende Person", score: punkte + 60, bereich: "Person" });
     const verknuepft = new Set(relations.flatMap((rel) => rel.fromId === person.id ? [rel.toId] : rel.toId === person.id ? [rel.fromId] : []));
