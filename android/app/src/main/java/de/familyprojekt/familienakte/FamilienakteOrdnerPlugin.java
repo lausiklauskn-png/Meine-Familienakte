@@ -39,6 +39,8 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
     private final Map<String, Ablage> ordner = new HashMap<>();
     /** Stufe C: Baum-Uri je Kennung, damit eine Freigabe dauerhaft gemerkt werden kann (gemeinsame Festplatte). */
     private final Map<String, Uri> baeume = new HashMap<>();
+    /** 2.28.142: Nachsehen und Lesen mit einer Abfrage je Ordner; fehlt der Eintrag (app-eigener Ordner), gilt der Weg über Ablage. */
+    private final Map<Ablage, SafOrdner> schnell = new java.util.IdentityHashMap<>();
     private final Map<String, Schreiben> offen = new HashMap<>();
     private final java.util.Set<String> selbstAngelegt = new java.util.HashSet<>();
     private static final class Schreiben { Ablage ablage; String token; String pfad; OutputStream out; long groesse; MessageDigest sha; }
@@ -62,6 +64,13 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         if (a == null) throw new IOException("FA_ORDNER_NICHT_ERREICHBAR");
         return a;
     }
+    private String merken(SafAblage a, Uri baum) {
+        String token = UUID.randomUUID().toString();
+        ordner.put(token, a); baeume.put(token, baum); schnell.put(a, new SafOrdner(getContext().getContentResolver(), baum));
+        return token;
+    }
+    /** Nach jedem Löschen: die gemerkte Kennung gilt nicht mehr. */
+    private void vergessen(Ablage a, String pfad) { SafOrdner s = schnell.get(a); if (s != null) s.vergessen(pfad); }
     private static String pfad(PluginCall call) { return call.getString("pfad", ""); }
 
     @PluginMethod public void ordnerWaehlen(PluginCall call) {
@@ -77,7 +86,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         arbeit(call, () -> {
             SafAblage a = new SafAblage(getContext().getContentResolver(), baum);
             a.liste(""); // Probe: lesbar
-            String token = UUID.randomUUID().toString(); ordner.put(token, a); baeume.put(token, baum);
+            String token = merken(a, baum);
             String name = baum.getLastPathSegment() == null ? "Ordner" : baum.getLastPathSegment();
             int i = name.lastIndexOf(':'); if (i >= 0) name = name.substring(i + 1);
             return new JSObject().put("token", token).put("name", name.isEmpty() ? "Speicher" : name);
@@ -110,7 +119,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             Freigaben.merken(getContext(), baum.toString()); // vor 03.12.2026 gemerkte Orte nachtragen
             try {
                 SafAblage a = new SafAblage(getContext().getContentResolver(), baum); a.liste("");
-                String token = UUID.randomUUID().toString(); ordner.put(token, a); baeume.put(token, baum);
+                String token = merken(a, baum);
                 return new JSObject().put("erreichbar", true).put("token", token).put("name", ortName(baum));
             } catch (Exception e) { return new JSObject().put("erreichbar", false).put("grund", "FA_ORDNER_NICHT_ERREICHBAR"); }
         });
@@ -146,9 +155,16 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
     }
     @PluginMethod public void ordnerListe(PluginCall call) {
         arbeit(call, () -> {
-            Ablage a = ablage(call); String p = pfad(call);
-            if (!a.istOrdner(p)) throw new IOException("FA_NICHT_GEFUNDEN");
+            Ablage a = ablage(call); String p = pfad(call); SafOrdner saf = schnell.get(a);
             JSArray liste = new JSArray();
+            if (saf != null) {
+                for (SafOrdner.Eintrag e : saf.liste(p)) {
+                    if (!e.ordner && e.name.endsWith(".teil")) continue;
+                    liste.put(new JSObject().put("name", e.name).put("art", e.ordner ? "ordner" : "datei").put("groesse", e.groesse).put("geaendert", e.geaendert));
+                }
+                return new JSObject().put("eintraege", liste);
+            }
+            if (!a.istOrdner(p)) throw new IOException("FA_NICHT_GEFUNDEN");
             for (String name : a.liste(p)) {
                 String voll = p.isEmpty() ? name : p + "/" + name;
                 boolean dir = a.istOrdner(voll);
@@ -164,7 +180,12 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
     }
     @PluginMethod public void dateiInfo(PluginCall call) {
         arbeit(call, () -> {
-            Ablage a = ablage(call); String p = pfad(call);
+            Ablage a = ablage(call); String p = pfad(call); SafOrdner saf = schnell.get(a);
+            if (saf != null) {
+                SafOrdner.Eintrag e = saf.info(p);
+                if (e == null) throw new IOException("FA_NICHT_GEFUNDEN");
+                return new JSObject().put("art", e.ordner ? "ordner" : "datei").put("groesse", e.groesse).put("geaendert", e.geaendert);
+            }
             if (!a.gibtEs(p)) throw new IOException("FA_NICHT_GEFUNDEN");
             boolean dir = a.istOrdner(p);
             return new JSObject().put("art", dir ? "ordner" : "datei").put("groesse", dir ? 0 : a.groesse(p));
@@ -174,6 +195,8 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         arbeit(call, () -> {
             Ablage a = ablage(call); String p = pfad(call);
             long von = Math.max(0, zahl(call, "offset", 0L)); int laenge = (int) Math.min(STUECK, Math.max(0, zahl(call, "laenge", 0L)));
+            SafOrdner saf = schnell.get(a);
+            if (saf != null) return new JSObject().put("data", Base64.encodeToString(saf.lesen(p, von, laenge), Base64.NO_WRAP));
             if (!a.gibtEs(p) || a.istOrdner(p)) throw new IOException("FA_NICHT_GEFUNDEN");
             Ablage.Kanal k = a.kanal(p);
             try {
@@ -190,7 +213,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             Ablage a = ablage(call); String p = pfad(call);
             String schluessel = call.getString("token", "") + "|" + p;
             if (!selbstAngelegt.contains(schluessel) || !a.gibtEs(p) || a.istOrdner(p)) throw new IOException("FA_NICHT_ERLAUBT");
-            a.loeschen(p); selbstAngelegt.remove(schluessel); return new JSObject().put("ok", true);
+            a.loeschen(p); vergessen(a, p); selbstAngelegt.remove(schluessel); return new JSObject().put("ok", true);
         });
     }
     /** 2.28.65 (Sicherung an einem zweiten Ort): eine eigene, ältere Sicherung entfernen. Nur ein Ordner direkt im gewählten
@@ -204,7 +227,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             if (!a.gibtEs(marke) || a.istOrdner(marke)) throw new IOException("FA_NICHT_ERLAUBT");
             String inhalt = new String(a.lesen(marke, 65536), java.nio.charset.StandardCharsets.UTF_8);
             if (!inhalt.contains("\"familienakte-zweiter-ort\"") || !inhalt.contains("\"" + kennung + "\"")) throw new IOException("FA_NICHT_ERLAUBT");
-            int n = baumLoeschen(a, p, 0);
+            int n = baumLoeschen(a, p, 0); vergessen(a, p);
             return new JSObject().put("ok", true).put("entfernt", n);
         });
     }
@@ -215,8 +238,14 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         arbeit(call, () -> {
             Ablage a = ablage(call); String p = call.getString("pfad", "");
             if (!ARBEIT_NAME.matcher(p).matches()) throw new IOException("FA_NICHT_ERLAUBT");
+            SafOrdner saf = schnell.get(a);
+            if (saf != null) {
+                SafOrdner.Eintrag e = saf.info(p);
+                if (e == null) return new JSObject().put("ok", true).put("entfernt", 0);
+                if (!e.ordner) { saf.dateiLoeschen(p, e); return new JSObject().put("ok", true).put("entfernt", 1); }
+            }
             if (!a.gibtEs(p)) return new JSObject().put("ok", true).put("entfernt", 0);
-            int n = baumLoeschen(a, p, 0);
+            int n = baumLoeschen(a, p, 0); vergessen(a, p);
             return new JSObject().put("ok", true).put("entfernt", n);
         });
     }
@@ -234,7 +263,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         arbeit(call, () -> {
             Ablage a = ablage(call); String p = pfad(call);
             if (p.isEmpty() || a.istOrdner(p)) throw new IOException("FA_ORDNER_UNGUELTIG");
-            if (a.gibtEs(p)) a.loeschen(p);
+            if (a.gibtEs(p)) { a.loeschen(p); vergessen(a, p); }
             Schreiben s = new Schreiben(); s.ablage = a; s.token = call.getString("token", ""); s.pfad = p; s.out = a.neu(p); s.sha = MessageDigest.getInstance("SHA-256");
             String id = UUID.randomUUID().toString(); offen.put(id, s);
             return new JSObject().put("id", id);
@@ -263,7 +292,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             // Gerätetest 11.11. (SD-Karte): die von Android gemeldete Größe (COLUMN_SIZE) kann direkt nach dem Schreiben veraltet sein.
             // Darum Größe und Prüfsumme beim Zurücklesen selbst bestimmen und bei Abweichung kurz warten und erneut lesen.
             String grund = pruefenMitGeduld(s.ablage, s.pfad, s.groesse, sha);
-            if (grund != null) { s.ablage.loeschen(s.pfad); throw new IOException("FA_AUSGABE_PRUEFSUMME [" + grund + " · " + s.pfad + "]"); }
+            if (grund != null) { s.ablage.loeschen(s.pfad); vergessen(s.ablage, s.pfad); throw new IOException("FA_AUSGABE_PRUEFSUMME [" + grund + " · " + s.pfad + "]"); }
             selbstAngelegt.add(s.token + "|" + s.pfad);
             return new JSObject().put("size", s.groesse).put("sha256", sha);
         });
@@ -271,7 +300,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
     @PluginMethod public void dateiVerwerfen(PluginCall call) {
         arbeit(call, () -> {
             Schreiben s = offen.remove(call.getString("id", ""));
-            if (s != null) { try { s.out.close(); } catch (IOException ignoriert) { } s.ablage.loeschen(s.pfad); }
+            if (s != null) { try { s.out.close(); } catch (IOException ignoriert) { } s.ablage.loeschen(s.pfad); vergessen(s.ablage, s.pfad); }
             return new JSObject().put("ok", true);
         });
     }
@@ -338,6 +367,6 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
     private static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x)); return s.toString(); }
     @Override protected void handleOnDestroy() {
         for (Schreiben s : offen.values()) { try { s.out.close(); s.ablage.loeschen(s.pfad); } catch (Exception ignoriert) { } }
-        offen.clear(); ordner.clear(); selbstAngelegt.clear(); worker.shutdownNow();
+        offen.clear(); ordner.clear(); schnell.clear(); selbstAngelegt.clear(); worker.shutdownNow();
     }
 }

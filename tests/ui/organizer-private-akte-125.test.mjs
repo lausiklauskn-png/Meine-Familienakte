@@ -15,7 +15,8 @@ async function seite(status) {
       zustand: async () => (${JSON.stringify(status)} === 'offen' ? { status: 'offen', id: 'erfundener-tresor-pa', uebergaben: true } : { status: 'gesperrt' }),
       entsperren: async () => ({ status: 'offen', id: 'erfundener-tresor-pa' }), sperren: async () => {},
       uebergabeSenden: async (a) => { const bytes = Uint8Array.from(atob(a.data), (c) => c.charCodeAt(0)); const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((x) => x.toString(16).padStart(2, '0')).join('');
-        window.__pa.sends.push({ ziel: a.ziel, name: a.name, mime: a.mime, bezug: a.bezug, documentId: a.documentId, text: /json/.test(a.mime) ? new TextDecoder().decode(bytes) : '' });
+        if (window.__pa.indexWeg && /json/.test(a.mime)) throw Object.assign(new Error('Erfundener Ausfall'), { code: 'FA_ORDNER_NICHT_ERREICHBAR' });
+        window.__pa.sends.push({ sha, size: bytes.length, transferId: a.transferId, ziel: a.ziel, name: a.name, mime: a.mime, bezug: a.bezug, documentId: a.documentId, text: /json/.test(a.mime) ? new TextDecoder().decode(bytes) : '' });
         return { vaultId: a.vaultId, entryId: 'e-' + sha.slice(0, 30), sha256: sha, size: bytes.length, stand: 'weitergegeben' }; },
       uebergabeStand: async () => ({ bestaetigt: false }), uebergabeEingang: async () => ({ items: [] }),
     }; })();`);
@@ -95,6 +96,45 @@ try {
     await uebergeben(fr, null); await page.waitForTimeout(1500);
     const sends = await page.evaluate(() => window.__pa.sends); await ctx.close();
     return soll(!sends.length, sends) && "0 Sendungen an die Private Akte";
+  });
+  // 2.28.142 (HS-WPP, Bitte von Private Brain Pro): im Index steht zu jeder Datei die Prüfsumme der wirklich gesendeten Bytes.
+  // Die PDFs entstehen in einem Fenster ohne den Baustein „ohne Reste“ (wie von einer älteren Fassung): eine gelöschte Seite steckt noch darin.
+  const { createHash } = await import("node:crypto"), alter = await (await browser.newContext()).newPage();
+  await alter.setContent("<p>x</p>"); await alter.addScriptTag({ path: "dist/wfpdf/pdf-lib.min.js" });
+  const pdf = async (wort) => {
+    const b64 = await alter.evaluate(async (wort) => { const d = await window.PDFLib.PDFDocument.create(), a = d.addPage([300, 300]), b = d.addPage([300, 300]); a.drawText(wort, { x: 20, y: 250 }); b.drawText("GELOESCHT", { x: 20, y: 250 }); d.setCreator("Datei-Organizer · Stapel getrennt"); await d.flush(); d.removePage(1);
+      const u = await d.save({ useObjectStreams: false }); return btoa(Array.from(u, (c) => String.fromCharCode(c)).join("")); }, wort);
+    return { b64, sha: createHash("sha256").update(Buffer.from(b64, "base64")).digest("hex") };
+  };
+  const pdfGeben = (fr, pfad, p, absender, ziel) => fr.evaluate(async ({ pfad, p, absender, ziel }) => {
+    const f = new File([Uint8Array.from(atob(p.b64), (c) => c.charCodeAt(0))], pfad.split("/").pop(), { type: "application/pdf", lastModified: 1 });
+    const index = JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-12-24T08:00:00.000Z", dateien: [{ pfad, name: f.name, groesse: f.size, sha256: p.sha, pruefstand: "frei", gruende: {}, kategorie: "Wohnen", schriftstueck: "Rechnung", absender, sicherheit: { kategorie: "von dir" } }] });
+    return window.DO_RAHMEN.uebergeben({ ordner: "A", index, dateien: [{ pfad, datei: f }], fehlen: [], ziel });
+  }, { pfad, p, absender, ziel });
+  await step("Zwei Dateien gleichen Namens, beim Senden bereinigt: im Index steht die Prüfsumme der gesendeten Bytes, die alte als bereinigtVon; erst scheitert der Index (Meldung sagt es), die nächste Übergabe reicht beide nach – neue Kennung, gleicher Bezug", async () => {
+    const { ctx, page, fr } = await seite("offen"); const eins = await pdf("STROM"), zwei = await pdf("GAS");
+    await page.evaluate(() => { window.__pa.indexWeg = true; });
+    await pdfGeben(fr, "Stapel 1/Rechnung.pdf", eins, "Muster Strom", "private-brain");
+    await warten(page, async () => /Sortierung/.test(await page.locator("[data-organizer-meldung]").innerText().catch(() => "")));
+    const leiste = await page.locator("[data-organizer-meldung]").innerText();
+    await page.evaluate(() => { window.__pa.indexWeg = false; });
+    await pdfGeben(fr, "Stapel 2/Rechnung.pdf", zwei, "Muster Gas", "private-brain");
+    await warten(page, async () => (await page.evaluate(() => window.__pa.sends.length)) >= 3);
+    await uebergeben(fr, "private-brain"); await warten(page, async () => (await page.evaluate(() => window.__pa.sends.length)) >= 5);
+    const s = await page.evaluate(() => window.__pa.sends), briefe = await fr.evaluate(() => window.__briefe); await ctx.close();
+    const idx = JSON.parse(s[2].text), von = (a) => idx.dateien.find((d) => d.absender === a), danach = JSON.parse(s[4].text);
+    const ok = /^1 von 1 an Private Brain Pro übergeben/.test(leiste) && /Die Sortierung ging nicht mit/.test(leiste) && s.length === 5
+      && s[0].sha !== eins.sha && s[1].sha !== zwei.sha && idx.dateien.length === 2 && von("Muster Strom")?.sha256 === s[0].sha && von("Muster Gas")?.sha256 === s[1].sha
+      && von("Muster Strom").groesse === s[0].size && von("Muster Strom").bereinigtVon === eins.sha && von("Muster Gas").bereinigtVon === zwei.sha
+      && s[0].bezug === s[1].bezug && s[1].bezug === s[2].bezug && new Set(s.map((x) => x.transferId)).size === 5 && s[2].documentId !== s[4].documentId
+      && danach.dateien.length === 1 && s[3].bezug !== s[0].bezug && briefe.length === 3 && briefe.every((b) => b.stand === "abgelegt");
+    return soll(ok, { leiste, s: s.map((x) => ({ ...x, text: x.text.slice(0, 700) })), eins: eins.sha, zwei: zwei.sha, briefe }) && `„${leiste.slice(0, 150)}“ · Index danach mit 2 Einträgen, der übernächste wieder nur mit 1`;
+  });
+  await step("Gegenprobe bis 2.28.141 (__indexSummeAlt): Datei aus einem Unterordner – ihr Eintrag fehlt im Index", async () => {
+    const { ctx, page, fr } = await seite("offen"); await page.evaluate(() => { window.__indexSummeAlt = true; });
+    await pdfGeben(fr, "Stapel 1/Rechnung.pdf", await pdf("STROM"), "Muster Strom", "private-akte"); await page.waitForTimeout(3000);
+    const s = await page.evaluate(() => window.__pa.sends); await ctx.close();
+    return soll(s.length === 1 && s[0].name === "Rechnung.pdf", s.map((x) => x.name)) && "nur die Datei, ohne Angaben";
   });
 } catch (e) { fail("Ablauf", String(e?.message || e)); }
 finally { await browser.close(); await app.stop(); }

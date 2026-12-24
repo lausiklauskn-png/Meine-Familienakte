@@ -51,6 +51,29 @@ try {
     const { e } = await lauf("bookledgerpro");
     return soll(e.length === 2 && e.some((x) => x.name === "organizer-index.json") && !e.find((x) => x.name === "Beitrag 2026.txt")?.vorschlag, e) && e.map((x) => x.name).join(", ");
   });
+  // 2.28.142 (HS-WPP): Verlustwege aus der Privaten Akte – hier am Eingang aus dem Pro-Tresor.
+  await step("Unlesbares und Beschädigtes wird nicht quittiert und bleibt im Tresor; zwei verschiedene Dateien gleichen Namens (und gleicher Größe) werden zwei Eingänge, jede einzeln quittiert", async () => {
+    const context = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" });
+    await context.addInitScript(capacitorStub);
+    await context.addInitScript(() => {
+      const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join(""), enc = (t) => new TextEncoder().encode(t);
+      const S = window.__tresor = { quittiert: [] }, L = [["gut-1", "Bescheid.txt", "Erfundener Bescheid A, 12 Euro."], ["gut-2", "Bescheid.txt", "Erfundener Bescheid B, 19 Euro."], ["unlesbar", "Kaputt.txt", "Erfundener Brief C."], ["beschaedigt", "Verfälscht.txt", "Erfundener Brief D."]];
+      const v = async ([id, name, t]) => { const b = enc(t); return { vertrag: "familienakte-uebergabe/1", id: "u-" + id, quelle: "private-akte", ziel: "familienakte", dokumentId: "dok-" + id, name, mime: "text/plain", groesse: b.length, sha256: await hex(b), bezug: "organizer-probe" }; };
+      window.Capacitor.Plugins.FamilienakteTresor = {
+        zustand: async () => ({ status: "offen", id: "tresor-probe-pa", uebergaben: true }),
+        uebergabeEingang: async () => ({ items: await Promise.all(L.filter(([id]) => !S.quittiert.includes(id)).map(async (e) => ({ entryId: e[0], vertrag: await v(e) }))) }),
+        uebergabeLesen: async ({ entryId }) => { const e = L.find((x) => x[0] === entryId); if (entryId === "unlesbar") throw Object.assign(new Error("x"), { code: "TRESOR_BESCHAEDIGT" });
+          return { vertrag: await v(e), data: btoa(String.fromCharCode(...enc(entryId === "beschaedigt" ? "Erfundener Brief X." : e[2]))) }; },
+        uebergabeQuittieren: async ({ entryId }) => { S.quittiert.push(entryId); return { stand: "im-eingang" }; }, uebergabeStand: async () => ({ bestaetigt: false }),
+      };
+      localStorage.setItem("familienakte-mail-wahl-v1", JSON.stringify({ empfang: "eigen", versand: "mailapp", brainAuto: true }));
+    });
+    const page = await context.newPage(); page.setDefaultTimeout(15000);
+    await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
+    await page.waitForFunction(() => window.__tresor.quittiert.length >= 2, null, { timeout: 45000 }); await page.waitForTimeout(2500);
+    const e = await eingangLesen(page), q = await page.evaluate(() => window.__tresor.quittiert); await context.close();
+    return soll(e.length === 2 && e.every((x) => x.name === "Bescheid.txt") && [...q].sort().join() === "gut-1,gut-2", { e, q }) && `quittiert: ${q.join(", ")}; offen geblieben: unlesbar, beschaedigt`;
+  });
 } catch (err) { fail("Ablauf", String(err?.message || err)); }
 finally { await browser.close(); await app.stop(); }
 process.exit(summary("Annahme aus der Privaten Akte (2.28.125)"));

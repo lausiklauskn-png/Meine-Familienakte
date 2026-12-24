@@ -261,14 +261,27 @@ try {
     const vorher = await ablageZahl(), nr = Date.now();
     await fr.evaluate((nr) => { const dt = new DataTransfer(); dt.items.add(new File([`Erfundener Einzelbrief A der Musterkasse ${nr}.`], `Einzel A ${nr}.txt`, { type: "text/plain" })); dt.items.add(new File([`Erfundener Einzelbrief B der Beispielbank ${nr}.`], `Einzel B ${nr}.txt`, { type: "text/plain" })); document.querySelector("[data-ablage]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt })); window.__marke = "bleibt"; }, nr);
     await page.waitForFunction((soll) => Number((/(\d+) Dateien/.exec(document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-ablage]")?.textContent || "") || [])[1] || 0) === soll, vorher + 2, { timeout: 30000 }).catch(async () => { throw new Error(`Ablage zeigt ${await ablageZahl()} statt ${vorher + 2}`); });
+    einzeln = [`Einzel A ${nr}.txt`, `Einzel B ${nr}.txt`];
     return vorher;
   };
+  let einzeln = [];
   const uebergebenImOrganizer = async () => {
     const fr = page.frames().find((x) => /apps\/organizer\//.test(x.url()));
     await fr.evaluate(() => { window.__antwort = null; addEventListener("message", (e) => { if (e.data?.typ === "fa-organizer-angenommen") window.__antwort = e.data; }); });
-    await fr.locator('[data-nav="akte"]').click();
-    await page.waitForFunction(() => document.querySelector("[data-organizer-rahmen]")?.contentDocument?.querySelector("[data-uebergeben]")?.disabled === false, null, { timeout: 60000 });
-    await fr.locator("[data-uebergeben]").click();
+    // Ab Organizer 0.4.60 gibt der Knopf auf der Seite „Familienakte“ nur noch Fertiges: erst sieben und bestätigen wie ein Mensch, dann das Ziel.
+    const ja = (d) => void d.accept(); page.on("dialog", ja);
+    await fr.locator('[data-nav="sortieren"]').click(); await page.waitForTimeout(400);
+    for (let i = 0; i < 12; i++) {
+      const sieben = fr.locator("[data-durchsieben]:not([disabled])").first(), nehmen = fr.locator("[data-alle-uebernehmen]").first();
+      if (await nehmen.count()) await nehmen.click({ timeout: 3000 }).catch(() => {}); else if (await sieben.count()) await sieben.click({ timeout: 3000 }).catch(() => {}); else break;
+      await page.waitForTimeout(400);
+    }
+    const alle = fr.locator("[data-bestaetigen-alle]"); if (await alle.count() && !(await alle.isChecked())) await alle.click();
+    await page.waitForTimeout(300); await fr.locator("[data-ziel-bestaetigen]").first().click({ timeout: 1500 }).catch(() => {});
+    await fr.locator('[data-nav="akte"]').click(); page.off("dialog", ja);
+    const knopf = fr.locator("[data-uebergeben]:not([data-gesperrt])"); await knopf.waitFor({ timeout: 20000 }).catch(() => {});
+    if (!(await knopf.count())) return { gesperrt: await fr.locator("[data-uebergeben]").getAttribute("data-gesperrt"), je: [], text: "" };
+    await knopf.click();
     let a = null; for (let i = 0; i < 120 && !a; i++) { a = await fr.evaluate(() => window.__antwort); if (!a) await page.waitForTimeout(250); }
     return a;
   };
@@ -283,11 +296,11 @@ try {
     const marke = await fr.evaluate(() => window.__marke || "");
     const text = (await fr.locator("[data-ablage]").innerText()).replace(/\s+/g, " ");
     const antwort = await uebergebenImOrganizer();
-    // unbestätigt → bleiben im Organizer; entscheidend hier: keine Datei „fehlt“ (alle ließen sich vollständig lesen)
+    // entscheidend: beide Dateien ließen sich vollständig lesen und sind angenommen
     const fehlt = (antwort?.je || []).filter((x) => x.stand === "fehlt").length;
     const je = antwort?.je || [];
     const zahlNachZurueck = Number((/(\d+) Dateien/.exec(text) || [])[1] || 0);
-    soll(versteckt && marke === "bleibt" && zahlNachZurueck === vorher + 2 && je.length === vorher + 2 && fehlt === 0 && !/Nicht lesbar|fehlte/.test(antwort.text), { versteckt, marke, vorher, zahlNachZurueck, je: je.map((x) => `${x.name}:${x.stand}`), text: antwort?.text });
+    soll(versteckt && marke === "bleibt" && zahlNachZurueck === vorher + 2 && einzeln.every((n) => je.some((x) => x.name === n && x.stand === "angenommen")) && fehlt === 0 && !/Nicht lesbar|fehlte/.test(antwort.text), { versteckt, marke, vorher, zahlNachZurueck, gesperrt: antwort?.gesperrt, je: je.map((x) => `${x.name}:${x.stand}`), text: antwort?.text });
     return `Rahmen derselbe, „${text.slice(0, 70)}“, Antwort: ${antwort.text}`;
   });
   await step("Gegenprobe alter Stand (Rahmen wird beim Zurückkommen neu geladen): die einzeln hineingelegten Dateien sind weg", async () => {
@@ -298,7 +311,7 @@ try {
     await fr.locator('[data-nav="ordner"]').click(); await page.waitForTimeout(2500);
     const nachher = await ablageZahl();
     const antwort = nachher ? await uebergebenImOrganizer() : null;
-    const lesbar = !!antwort && (antwort.je || []).length === vorher + 2 && !(antwort.je || []).some((x) => x.stand === "fehlt") && !/fehlte|Nicht lesbar/.test(antwort.text);
+    const lesbar = !!antwort && einzeln.every((n) => (antwort.je || []).some((x) => x.name === n && x.stand === "angenommen")) && !(antwort.je || []).some((x) => x.stand === "fehlt") && !/fehlte|Nicht lesbar/.test(antwort.text);
     // rot wie erwartet: nach dem Neuladen hält der Organizer die einzelnen Dateien nicht mehr lesbar im Speicher
     soll(!lesbar, { vorher, nachher, antwort });
     return `nach Neuladen: ${nachher} statt ${vorher + 2} Dateien${antwort ? ` · ${antwort.text.slice(0, 110)}` : ""} – rot wie erwartet`;

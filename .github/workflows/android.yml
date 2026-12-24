@@ -34,6 +34,8 @@ jobs:
       - run: npm ci
       - name: Pro-Tresor mit erfundener Kopie prüfen
         run: node tools/native/test-pro-tresor.mjs
+      - name: Gewählter Ordner – eine Abfrage je Ordner, mit Gegenprobe
+        run: node tools/native/test-ordner-saf.mjs && node tools/native/test-ordner-saf.mjs --gegenprobe
       - name: Gemeinsamen Modelladapter mit erfundenen Dateien prüfen
         run: node tools/native/test-models.mjs
       - name: Hülle ohne Android prüfen (Manifest, Plugins, Klebstoff, Version)

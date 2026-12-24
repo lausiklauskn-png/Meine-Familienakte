@@ -5,7 +5,7 @@
 //   node scripts/run-organizer-herkunft-tests.mjs              → grün
 //   node scripts/run-organizer-herkunft-tests.mjs --gegenprobe → alter Stand (Schalter): muss ROT werden (exit 1)
 const GEGEN = process.argv.includes("--gegenprobe");
-if (GEGEN) { globalThis.__organizerHerkunftAlt = true; globalThis.__titelNurDatumAlt = true; }
+if (GEGEN) { globalThis.__organizerHerkunftAlt = true; globalThis.__titelNurDatumAlt = true; globalThis.__nameGroesseAlt = true; }
 const { organizerGegenstueck, herkunftLesen, textAehnlich } = await import("../lib/organizer-aktualisieren.ts");
 const { organizerUebernahme, ablageTitel, organizerSchluessel } = await import("../lib/organizer-uebernahme.ts");
 let gruen = 0, rot = 0;
@@ -56,6 +56,13 @@ const idx = JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstel
 const u = organizerUebernahme(idx, [datei], ["Rente, Arbeit & Sozialversicherung", "Archiv"], "2026-12-20");
 const f = u.vorschlaege.get(organizerSchluessel(datei))?.fertig;
 soll(`Index-Feld herkunft reist zur Ablage mit (${JSON.stringify(f?.herkunft)})`, !!f && f.herkunft?.datei === "Scan_007.pdf" && f.herkunft.seiten[0] === 2);
+// 2.28.142: gleicher Name und gleiche Größe, aber anderer Inhalt = eine andere Datei (sonst ginge die neue verloren)
+const scan = { id: "DOC-S", checksum: "s1", originalName: "Scan.pdf", sizeBytes: 5000, textAuszug: lohn(1, "1983,42") };
+soll("Gleicher Name und gleiche Größe, anderer Inhalt → nicht dieselbe Unterlage", organizerGegenstueck([scan], { checksum: "s2", name: "Scan.pdf", size: 5000, text: "Muster Versicherung AG, Ihr neuer Versicherungsschein für die Hausratversicherung mit Beginn 01.01.2002, Beitrag 12,40 monatlich, zahlbar jeweils zum Ersten, mit freundlichen Grüßen" }) === null);
+soll("Ebenso Lohn Februar gegen Lohn März (fast gleicher Text)", organizerGegenstueck([scan], { checksum: "s3", name: "Scan.pdf", size: 5000, text: lohn(2, "1986,42") }) === null);
+soll("Ebenso ein Bild ohne gelesenen Text", organizerGegenstueck([{ ...scan, textAuszug: null }], { checksum: "s4", name: "Scan.pdf", size: 5000 }) === null);
+soll("Gleicher Text (nur neu gespeichert) → dieselbe Unterlage", organizerGegenstueck([scan], { checksum: "s5", name: "Scan.pdf", size: 5000, text: lohn(1, "1983,42") })?.doc.id === "DOC-S");
+soll("Alte Unterlage ohne Prüfsumme → weiter an Name und Größe erkannt", organizerGegenstueck([{ ...scan, checksum: null }], { checksum: "s6", name: "Scan.pdf", size: 5000 })?.wie === "name");
 // Titel nie nur ein Datum
 const t = ablageTitel({ art: null, absender: "unbekannt", datum: "2002-03-15" });
 soll(`Titel ohne Art und Absender ist nicht nur das Datum („${t}“)`, t !== "15.03.2002" && /15\.03\.2002$/.test(t));

@@ -24,7 +24,10 @@ export function einordnen(gefunden: Gefunden[], bekannt: Bekannt, inAkte: Set<st
   const out: Einordnung = { neu: [], geaendert: [], pakete: [], schonInAkte: 0 };
   for (const g of gefunden) {
     const alt = bekannt[g.pfad];
-    if (alt && alt.size === g.size && alt.lastModified === g.lastModified) continue;
+    // Zeit 0 = unbekannt (Android bis 2.28.141 lieferte keine Änderungszeit): dann zählt nur die Größe – sonst käme nach dem Update alles
+    // Bekannte noch einmal als „neue Fassung“. Schalter nur für die Gegenprobe.
+    const zeitGleich = alt?.lastModified === g.lastModified || (!(globalThis as { __zeitNullAlt?: boolean }).__zeitNullAlt && (!alt?.lastModified || !g.lastModified));
+    if (alt && alt.size === g.size && zeitGleich) continue;
     if (istPaket(g.name)) { out.pakete.push(g); continue; }
     if (alt) { out.geaendert.push(g); continue; }
     if (inAkte.has(`${g.name.toLocaleLowerCase("de")}|${g.size}`)) { out.schonInAkte++; continue; }

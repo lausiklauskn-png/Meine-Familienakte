@@ -165,12 +165,13 @@ async function anDiePrivateAkte(uid: string, fertig: Array<{ pfad: string; datei
   antwort(true, `${fertig.length} ${fertig.length === 1 ? "Datei geht" : "Dateien gehen"} ${an} …`, [...je, ...fertig.map((k) => ({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: "angenommen" as const, text: `Geht ${an} …` }))], fehlt.length > 0);
   vorgangMelden({ id: PA_ID, name: PA_NAME, n: 0, gesamt: fertig.length });
   const { anPrivateAkte } = await import("./organizer-private-akte");
-  const ergebnis = await anPrivateAkte(uid, fertig, index, (k) => vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }), ziel);
-  for (const r of ergebnis) window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ziel, ...r } }));
+  // 2.28.142: jede Datei meldet sich sofort (vorher alle erst nach der letzten)
+  const { ergebnis, ohneSortierung } = await anPrivateAkte(uid, fertig, index, (k) => vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }), ziel,
+    (r) => window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ziel, ...r } })));
   const gesendet = ergebnis.filter((r) => r.stand === "abgelegt").length;
-  const text = privateAkteAntwort({ gesendet, gesamt: fertig.length, fehler: fertig.length - gesendet, unbestaetigt }, ziel);
+  const text = privateAkteAntwort({ gesendet, gesamt: fertig.length, fehler: fertig.length - gesendet, unbestaetigt, ohneSortierung }, ziel);
   vorgangMelden({ id: PA_ID, name: PA_NAME, fertig: true, text });
-  window.dispatchEvent(new CustomEvent(ORGANIZER_MELDUNG_PA, { detail: { ok: gesendet === fertig.length, text } }));
+  window.dispatchEvent(new CustomEvent(ORGANIZER_MELDUNG_PA, { detail: { ok: gesendet === fertig.length && !ohneSortierung, text } }));
 }
 const ORGANIZER_BRIEF_PA = "familienakte:organizer-brief-private-akte", ORGANIZER_MELDUNG_PA = "familienakte:organizer-meldung-private-akte";
 
@@ -271,7 +272,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   useEffect(() => {
     const brief = (e: Event) => {
       const a = (e as CustomEvent<BriefAntwort>).detail; if (!a) return;
-      rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text }, location.origin);
+      rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: "familienakte" }, location.origin); // 2.28.142: der Organizer zählt je Ziel
       const l = lauf.current.get(a.uebergabe); if (!l) return;
       if (a.stand === "abgelegt") { l.abgelegt++; if (a.text === SCHON_IN_AKTE) l.aktualisiert = (l.aktualisiert || 0) + 1; } else l.zurueck.push(`„${a.name}“ – ${a.text}`);
       const fertig = l.abgelegt + l.zurueck.length >= l.gesamt;

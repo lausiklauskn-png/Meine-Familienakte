@@ -197,7 +197,8 @@ test("2.28.139 Eine Fassung ist nie ihr Original: gleicher Name und gleiche Grö
   const sha = "a".repeat(64), orig = { id: "O", checksum: sha, originalName: "Police.pdf", sizeBytes: 900 }, neu = { checksum: "c".repeat(64), fassungVon: sha, name: "Police.pdf", size: 900 };
   assert.equal(organizerGegenstueck([orig], neu), null); assert.equal(organizerGegenstueck([{ ...orig, checksum: "e".repeat(64), original: { checksum: sha } }], neu), null);
   assert.equal(organizerGegenstueck([orig, { id: "F", checksum: neu.checksum, originalName: "Police – bearbeitet.pdf", sizeBytes: 950 }], neu)?.doc.id, "F");
-  globalThis.__fassungVonAlt = true; const alt = organizerGegenstueck([orig], neu); delete globalThis.__fassungVonAlt; assert.equal(alt?.doc.id, "O");
+  globalThis.__fassungVonAlt = globalThis.__nameGroesseAlt = true; const alt = organizerGegenstueck([orig], neu); delete globalThis.__fassungVonAlt; delete globalThis.__nameGroesseAlt; // beide Regeln wie bis 2.28.138
+  assert.equal(alt?.doc.id, "O");
 });
 test("2.28.141 `titelVonHand`: von Hand bleibt genau, automatisch nach Schema, ohne Feld wie bisher; Gegenprobe alter Stand", () => {
   const titel = (name, extra) => { const D = { name: "RG-4711 final (2).pdf", size: 5 };

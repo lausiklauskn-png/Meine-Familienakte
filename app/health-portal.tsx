@@ -1253,9 +1253,13 @@ function HealthPortalContent() {
     if (haengen.length) { haengen.forEach((i) => organizerVersucht.current.add(i.id)); zurueck(haengen, (i) => grundFuerOrganizer(sammelLage(i, aktuelleGrenze().bytes).grund, i.error || "Die Familienakte konnte die Datei nicht lesen.")); }
     if (!bereit.length || !sammelAblegenRef.current) return;
     bereit.forEach((i) => organizerVersucht.current.add(i.id));
-    void sammelAblegenRef.current(bereit.map((i) => i.id), [], () => undefined, new Map(bereit.map((i) => [i.id, i.organizerFertig!]))).then((r) => {
+    // 2.28.142 (557 Dateien in einer Übergabe): jede Datei meldet sofort, wenn sie in der Akte liegt – vorher kam alles erst ganz am Ende, die Zeile
+    // stand minutenlang auf „0 von 557“. Schalter nur für die Gegenprobe.
+    const gemeldet = (id: string, aktualisiert: boolean) => { const i = bereit.find((x) => x.id === id), h = herkunftVon(id); if (!i || !h) return; herkunftVergessen(id); briefMelden({ uebergabe: h.uebergabe, pfad: h.pfad, name: i.file.name, stand: "abgelegt", text: aktualisiert ? SCHON_IN_AKTE : "Liegt in der Familienakte." }); };
+    const sofort = (globalThis as { __briefAmEndeAlt?: boolean }).__briefAmEndeAlt ? undefined : gemeldet;
+    void sammelAblegenRef.current(bereit.map((i) => i.id), [], () => undefined, new Map(bereit.map((i) => [i.id, i.organizerFertig!])), undefined, sofort).then((r) => {
       const ok = new Set(r.abgelegtIds);
-      for (const i of bereit) { const h = herkunftVon(i.id); if (h && ok.has(i.id)) herkunftVergessen(i.id); if (h && ok.has(i.id)) briefMelden({ uebergabe: h.uebergabe, pfad: h.pfad, name: i.file.name, stand: "abgelegt", text: r.aktualisiertIds?.includes(i.id) ? SCHON_IN_AKTE : "Liegt in der Familienakte." }); }
+      for (const id of ok) gemeldet(id, !!r.aktualisiertIds?.includes(id));
       zurueck(bereit.filter((i) => !ok.has(i.id)), (i) => grundFuerOrganizer(sammelLage(i, aktuelleGrenze().bytes).grund, i.error || (r.fehler.find((f) => f.includes(`„${i.file.name}“`) || f.includes(i.file.name.replace(/\.[^.]+$/, ""))) || "").replace(/^„[^“]*“:?\s*/, "").replace(/^bitte einzeln prüfen \(✎\)\.?$/, "") || null));
     });
   }, [centralIntakeQueue, vaultHandle, intakeBusy]);
@@ -1414,7 +1418,9 @@ function HealthPortalContent() {
   // Sammelbestätigung (2.28.39, Punkt 6): angehakte Eingänge nacheinander ablegen – dieselben Felder wie im Prüfdialog.
   const sammelAblegen = async (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void, ki?: Map<string, KiAblage>,
     /** Stapel prüfen: je Brief bestätigte Angaben (Bereich, Titel, Datum, Absender) – gehen vor den Vorschlag des Kerns. */
-    vorgaben?: Map<string, { bereich: string; titel: string; datum: string | null; absender: string }>) => {
+    vorgaben?: Map<string, { bereich: string; titel: string; datum: string | null; absender: string }>,
+    /** Je Datei, sobald sie in der Akte liegt und die Eingangsliste es weiß (Übergabe aus dem Organizer). */
+    jeAbgelegt?: (id: string, aktualisiert: boolean) => void) => {
     if (!vaultHandle) { go("security"); return { abgelegt: 0, fehler: ["Bitte zuerst einen Speicherort verbinden."], abgelegtIds: [] as string[], docIds: {} as Record<string, string> }; }
     const fehler: string[] = []; const neu: LocalDocument[] = []; const gespeichertAls = new Map<string, string>();
     const genauNeu: Array<{ id: string; name: string; mime?: string }> = [], einzeln: Array<{ id: string; name: string; mime?: string; file: File }> = [];
@@ -1465,11 +1471,12 @@ function HealthPortalContent() {
             neu.push(akt.document); gespeichertAls.set(id, akt.document.id); if (!kiA.begleitOriginal) aktualisiertIds.push(id);
             if (kiA.vorgangAnlegen && kiA.vorgang) { const fall = offenerVorgangNamens(familyRecords, kiA.vorgang); if (!fall || !familyRelations.some((r) => r.fromId === akt.document.id && r.toId === fall.id)) { const v = kiVorgaenge.get(kiA.vorgang) || { docs: [], quelle: kiA.quelle || QUELLE_GROSSE_KI }; v.docs.push(akt.document.id); kiVorgaenge.set(kiA.vorgang, v); } }
             if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: akt.document.id, error: null } : entry))) fehler.push(`„${dokumentTitel(akt.document)}“ ist aktualisiert, der Arbeitsstand des Eingangs nicht.`);
+            else jeAbgelegt?.(id, !kiA.begleitOriginal);
             abgelegt++; fortschritt(abgelegt); continue;
           }
         }
         const scan = (file as DocumentScanPdfFile).documentScan;
-        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), ...(kiA?.herkunft ? { organizerHerkunft: kiA.herkunft } : {}), ...(kiA?.bereinigtVon ? { bereinigtVon: kiA.bereinigtVon } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
+        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.quelle === "Datei-Organizer" ? { andereDatei: true } : {}), ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), ...(kiA?.herkunft ? { organizerHerkunft: kiA.herkunft } : {}), ...(kiA?.bereinigtVon ? { bereinigtVon: kiA.bereinigtVon } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
         neu.push(item); gespeichertAls.set(id, item.id);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
@@ -1489,6 +1496,7 @@ function HealthPortalContent() {
           if (kiA.vorgangAnlegen && kiA.vorgang) { const v = kiVorgaenge.get(kiA.vorgang) || { docs: [], quelle: kiA.quelle || QUELLE_GROSSE_KI }; v.docs.push(item.id); kiVorgaenge.set(kiA.vorgang, v); }
         }
         if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: item.id, error: null } : entry))) fehler.push(`„${dokumentTitel(item)}“ ist abgelegt, der Arbeitsstand konnte noch nicht bestätigt werden.`);
+        else jeAbgelegt?.(id, false);
         abgelegt++;
         // 2.28.122 (5c): gescannte Unterlagen aus dem Organizer oder aus „Stapel prüfen“ danach im Hintergrund genau lesen
         if (queued.organizerFertig || queued.stapelTeil) genauNeu.push({ id: item.id, name: dokumentTitel(item), mime: item.mimeType });

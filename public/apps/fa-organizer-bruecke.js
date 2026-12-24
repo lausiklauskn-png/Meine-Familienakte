@@ -72,6 +72,13 @@
     ["ordnerListe", "dateiLesen", "dateiBeginn", "dateiAnhaengen", "dateiFertig", "speicherFrei", "pruefsumme", "arbeitEntfernen"].forEach(function (m) {
       if (typeof p[m] === "function") a[m] = function (x) { return p[m](x); };
     });
+    // 2.28.142: Android liefert jetzt auch die Änderungszeit. Der Organizer erkennt einen angefangenen Lauf an Pfad + Zeit und kannte hier
+    // bisher 0 – mit echten Zeiten finge er nach dem Update von vorn an. Bis er eine gemerkte 0 gelten lässt, bleibt es in der App bei 0.
+    if (a.ordnerListe && oben && oben.Capacitor && oben.Capacitor.getPlatform && oben.Capacitor.getPlatform() === "android") a.ordnerListe = function (x) {
+      return p.ordnerListe(x).then(function (r) {
+        return Object.assign({}, r, { eintraege: ((r && r.eintraege) || []).map(function (e) { var k = Object.assign({}, e); delete k.geaendert; return k; }) });
+      });
+    };
     a.ordnerWaehlen = function (x) {
       return p.ordnerWaehlen(x).then(function (r) {
         if (!r || r.cancelled || !r.token || typeof p.ordnerMerken !== "function") return r;

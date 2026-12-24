@@ -29,6 +29,16 @@ assert.match(c.geraetSatz({ plattform: "android" }).satz, /OneDrive-App keinen O
 assert.equal(c.geraetSatz({ plattform: "windows" }).geht, true);
 gruen("Je Gerät ein Satz, was geht");
 
+// 2.28.142: Android liefert jetzt eine Änderungszeit; Gemerktes von vorher trägt 0.
+const ohneZeit = { "Auto/Police.pdf": { size: 10, lastModified: 0 }, "Auto/Neu.pdf": { size: 10, lastModified: 0 } };
+const nachUpdate = [g("Auto/Police.pdf", 10, 1700000000000), g("Auto/Neu.pdf", 12, 1700000000000)];
+assert.deepEqual(c.einordnen(nachUpdate, ohneZeit, new Set()).geaendert.map((x) => x.pfad), ["Auto/Neu.pdf"]);
+globalThis.__zeitNullAlt = true;
+assert.equal(c.einordnen(nachUpdate, ohneZeit, new Set()).geaendert.length, 2, "Gegenprobe: ohne die Regel käme alles noch einmal");
+delete globalThis.__zeitNullAlt;
+assert.equal(c.einordnen([g("Auto/Police.pdf", 10, 2)], bekannt, new Set()).geaendert.length, 1);
+gruen("Unbekannte Zeit (0) von früher: Bekanntes kommt nach dem Update nicht noch einmal; andere Größe oder echte neue Zeit weiter erkannt");
+
 const viele = Array.from({ length: c.MAX_DATEIEN + 3 }, (_, i) => g(`d${i}.pdf`));
 const m = c.bekanntMerken({}, viele);
 assert.equal(Object.keys(m).length, c.MAX_DATEIEN); assert.ok(m[`d${c.MAX_DATEIEN + 2}.pdf`]); assert.ok(!m["d0.pdf"]);

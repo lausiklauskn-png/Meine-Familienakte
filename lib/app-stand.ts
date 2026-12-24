@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.142: Übergabe vieler Dateien (Android SafOrdner: eine Abfrage je Ordner; Meldung sofort je Datei), gleicher Name + Größe ist kein Beweis mehr, Index mit Prüfsumme der gesendeten Bytes, Organizer 0.4.60
   // 2.28.141: Titel nach Schema (lib/titel-schema.ts: Übergabe mit „von Hand“, „Titel anpassen (n)“, Dateiname beim Teilen/Drucken), KI-Vorschläge im Stapel bleiben, Maske: Rollen nebeneinander, Organizer 0.4.59 mit gemeinsamem Namensbaustein (lib/sortierkern/namen.ts)
   // 2.28.140: Klauseln in Kredit- und Versicherungsverträgen sind keine Gesundheitsangabe (lib/gesundheit-ki.ts), Organizer 0.4.57 mit Sortier-Kern
   // 2.28.139: Text ändern und Workflow-PDF-Bausteine 1.0.33, „Text lesen (n)“, Maske für Listen, Tabellen, Dateinamen und Suchtreffer, Netz-Antwort nur bei offener Akte, Zwischenkopien räumen, Rechtstexte in den Einstellungen
