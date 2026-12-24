@@ -65,7 +65,7 @@ const beginn = new Date(2026, 11, 18, 9, 0).toISOString();
 const fremd = (eintragId, titel = "Zahnarzt Dr. Weiß", extra = {}) => ({ eintragId, kalenderId: "cal", titel, beginn, ganztags: false, ...extra });
 /** holt Termine wie die App: planen mit der Liste, übernehmen gegen den frischen Stand (mit Merkern) */
 async function holen(h, liste, anbieter, optionen = {}) {
-  const plan = E.einlesePlan((await V.readLocalVaultData(h)).records, liste, anbieter, optionen);
+  const plan = E.einlesePlan((await V.readLocalVaultData(h)).records, liste, anbieter, { heute: "2026-12-15", ...optionen }); // die Geschichte der Proben spielt vor dem Termin am 18.12.
   const z = await V.kalenderTermineEinlesen(h, plan, anbieter, "Probe");
   return { plan, z };
 }

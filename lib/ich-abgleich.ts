@@ -139,3 +139,34 @@ export function haushaltFuerRahmen(quelle: ReadonlyArray<HaushaltQuelle>, heute 
   const name = [...zahl.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
   return { name, personen };
 }
+
+// 2.28.143 (Klaus: eine Person steht mal als „Max Mustermann“, mal als „Max Peter Mustermann“ im Brief – es entstanden zwei): EIN Vergleich für alle Wege.
+export type PersonGleich = { art: "gleich"; id: string } | { art: "fragen"; ids: string[] } | { art: "neu" };
+const PERSON_WEG = new Set(["herr", "herrn", "frau", "fr", "hr", "familie", "fam", "dr", "prof", "dipl", "ing", "med", "jur", "phil", "mag", "von", "van", "de", "der", "den", "zu", "zum", "zur"]);
+const PERSON_ZUSATZ = new Set(["sen", "senior", "jun", "junior", "jr", "sr"]);
+/** Name in Vornamen, Nachname und Zusatz (sen./jun.); „Mustermann, Max“ wird gedreht, Umlaut und ae/oe/ue gelten gleich, Bindestrich = zusammen. */
+export function personNameTeile(name: string): { vor: string[]; nach: string; zusatz: string } {
+  let n = String(name || "").trim(); const komma = /^([^,]+),\s*([^,]+)$/.exec(n);
+  if (komma && !PERSON_ZUSATZ.has(ichNorm(komma[2]).trim())) n = `${komma[2]} ${komma[1]}`;
+  const teile = n.split(/[\s,]+/).map((t) => ichNorm(t).replace(/ /g, "").replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u")).filter((t) => t && !PERSON_WEG.has(t));
+  const zusatz = teile.filter((t) => PERSON_ZUSATZ.has(t)).map((t) => (t[0] === "s" ? "sen" : "jun"))[0] || "", rest = teile.filter((t) => !PERSON_ZUSATZ.has(t));
+  return { vor: rest.slice(0, -1), nach: rest[rest.length - 1] || "", zusatz };
+}
+/** Passt dieser Name aus einem Brief zu genau einer Person der Akte? Gleicher Nachname, und die Vornamen des einen stecken vollständig im anderen (auch „M.“).
+ *  Anderer zweiter Vorname, sen./jun., anderes Geburtsdatum oder zwei Treffer → „fragen“ (Vater und Sohn), nie zusammenlegen. */
+export function gleichePerson(name: string, personen: ReadonlyArray<{ id: string; name: string; geburt?: string | null }>, geburt?: string | null): PersonGleich {
+  const genau = personen.filter((p) => ichNorm(p.name) === ichNorm(name) && ichNorm(name).trim());
+  if ((globalThis as { __personGleichAlt?: boolean }).__personGleichAlt) return genau.length ? { art: "gleich", id: genau[0].id } : { art: "neu" };
+  const anders = (p: { geburt?: string | null }) => !!geburt && !!p.geburt && geburt.slice(0, 10) !== p.geburt.slice(0, 10);
+  if (genau.length === 1 && !anders(genau[0])) return { art: "gleich", id: genau[0].id };
+  const a = personNameTeile(name); if (!a.nach || !a.vor.length) return genau.length ? { art: "fragen", ids: genau.map((p) => p.id) } : { art: "neu" };
+  const gleich: string[] = [], fragen: string[] = [];
+  const passt = (x: string, y: string) => x === y || (x.length === 1 && y.startsWith(x)) || (y.length === 1 && x.startsWith(y));
+  for (const p of personen) {
+    const b = personNameTeile(p.name); if (b.nach !== a.nach || !b.vor.length || !passt(a.vor[0], b.vor[0])) continue;
+    const [kurz, lang] = a.vor.length <= b.vor.length ? [a.vor, b.vor] : [b.vor, a.vor]; let i = 0; for (const v of lang) if (i < kurz.length && passt(kurz[i], v)) i++;
+    (i === kurz.length && a.zusatz === b.zusatz && !anders(p) ? gleich : fragen).push(p.id);
+  }
+  if (gleich.length === 1 && !fragen.length) return { art: "gleich", id: gleich[0] };
+  return gleich.length || fragen.length ? { art: "fragen", ids: [...gleich, ...fragen] } : { art: "neu" };
+}

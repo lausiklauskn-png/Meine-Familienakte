@@ -22,6 +22,16 @@ function errorText(error: unknown) {
   return text;
 }
 
+const STUFE_NAME: Record<ModelStage, string> = { klein: "Klein", mittel: "Mittel", gross: "Groß" };
+const STUFE_KEY = "familienakte-bedeutung-stufe-v1";
+const stufeGemerkt = (): ModelStage | null => { try { const s = localStorage.getItem(STUFE_KEY) as ModelStage | null; return s && MODEL_STAGES.includes(s) ? s : null; } catch { return null; } };
+/** 2.28.143 (Klaus: „Modell musste nach Updates neu geladen werden“ – es war da, das Fenster zeigte nur immer „Klein“): Stufe des nutzbaren Suchindex, sonst die größte
+ *  geladene, sonst die zuletzt gewählte. */
+export function passendeStufe(state: NativeModelsState | null, aktiv: ModelStage | null, gemerkt: ModelStage | null): ModelStage {
+  const da = MODEL_STAGES.filter((s) => state?.models[s]?.installed);
+  return aktiv && (da.includes(aktiv) || !da.length) ? aktiv : da.length ? (gemerkt && da.includes(gemerkt) ? gemerkt : da[da.length - 1]) : gemerkt || "klein";
+}
+
 export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: FileSystemDirectoryHandle | null; query?: string; onOpen?: (section: SectionId, id?: string) => void }) {
   const [expanded, setExpanded] = useState(false), [state, setState] = useState<NativeModelsState | null>(null);
   const [measurement, setMeasurement] = useState<DeviceMeasurement | null>(null), [stage, setStage] = useState<ModelStage>("klein");
@@ -53,6 +63,18 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
     return () => { live = false; clearInterval(timer); window.removeEventListener("familienakte:modelle", read); };
   }, [expanded]);
   const indexStand = aufbau.laeuft ? aufbau : null;
+  const stufeGesetzt = useRef(false), stufeAlt = !!(globalThis as { __bedeutungStufeAlt?: boolean }).__bedeutungStufeAlt;
+  useEffect(() => {
+    if (!expanded || !state || stufeGesetzt.current || stufeAlt) return; let live = true;
+    void (async () => {
+      const aktiv = handle ? await getVaultSummary(handle).then((s) => activeMeaningModel(s.vaultId)).catch(() => null) : null;
+      if (!live || stufeGesetzt.current) return; stufeGesetzt.current = true;
+      setStage(passendeStufe(state, MODEL_STAGES.find((s) => MEANING_MODELS[s].id === aktiv?.id) || null, stufeGemerkt()));
+    })();
+    return () => { live = false; };
+  }, [expanded, state, handle, stufeAlt]);
+  const stufeWaehlen = (s: ModelStage) => { stufeGesetzt.current = true; setStage(s); try { localStorage.setItem(STUFE_KEY, s); } catch { /* nur diese Sitzung */ } };
+  const geladen = MODEL_STAGES.filter((s) => state?.models[s]?.installed);
 
   async function action(work: (signal: AbortSignal) => Promise<void>) {
     if (operation.current) return;
@@ -100,10 +122,11 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
       {measurement && <p role="status">{modelDevice()?.werteText(measurement)} · Rechenprobe {measurement.probeMs} ms · Quelle: {measurement.quelle}.</p>}
       {!modelPlugin() ? <p>Die Geräteprüfung funktioniert auch im Browser. Dieser Browser kann keine Modelle dauerhaft ablegen (kein eigener Dateispeicher); die Bedeutungssuche gibt es in Chrome, Edge oder der Android-/Windows-App.</p> : <>
         {modelImBrowser() && <p className="fine-print" data-modell-browser>Web-App: Modell und Suchindex liegen im Speicher dieses Browsers (Chrome/Edge) auf diesem Gerät. Der Download ist bewusst; er lässt sich anhalten und fortsetzen.</p>}
-        <label>Modellstufe <select value={stage} disabled={busy || Boolean(downloading)} onChange={e => setStage(e.target.value as ModelStage)}>
-          {MODEL_STAGES.map(s => <option key={s} value={s}>{({ klein: "Klein", mittel: "Mittel", gross: "Groß" })[s]} – {MEANING_MODELS[s].id.split("/")[1]}</option>)}
+        <label>Modellstufe <select value={stage} disabled={busy || Boolean(downloading)} onChange={e => stufeWaehlen(e.target.value as ModelStage)} data-bedeutung-stufe>
+          {MODEL_STAGES.map(s => <option key={s} value={s}>{geladen.includes(s) ? "✓ " : ""}{STUFE_NAME[s]} – {MEANING_MODELS[s].id.split("/")[1]}{geladen.includes(s) ? " (geladen)" : ""}</option>)}
         </select></label>
         {measurement && <p>Geräteempfehlung: {({ passt: "passt", knapp: "knapp", nein: "nicht empfohlen" })[modelDevice()?.urteil(measurement, deviceModelName(stage)).stand as "passt" | "knapp" | "nein"] || "nicht bestimmbar"}. Die Werte sind eine Orientierung; die Messung am eigenen Gerät bleibt entscheidend.</p>}
+        {geladen.length > 0 && !geladen.includes(stage) && <p data-bedeutung-geladen>Schon auf diesem Gerät: {geladen.map((s) => STUFE_NAME[s]).join(", ")}. „{STUFE_NAME[stage]}“ müsste erst geladen werden.</p>}
         {selected && <p>{selected.installed ? "Modell vollständig abgelegt" : selected.running ? "Modell wird geladen" : "Modell noch nicht vollständig"}: {mb(selected.present)} von etwa {mb(selected.total)}. {selected.error && (selected.error === "CANCELLED" ? "Download angehalten; später fortsetzbar." : selected.error === "APP_OFFLINE" ? "Internet ausgeschaltet; später fortsetzbar." : "Download nicht abgeschlossen. Verbindung und freien Speicher prüfen; später fortsetzen.")}</p>}
         {selected && (selected.running || (!selected.installed && selected.present > 0)) && selected.total > 0 && <div className="modell-fortschritt" data-modell-fortschritt={Math.round(Math.min(selected.running ? selected.done : selected.present, selected.total) / selected.total * 100)}><progress max={selected.total} value={Math.min(selected.running ? selected.done : selected.present, selected.total)} aria-label="Download des Modells"/><span>{Math.round(Math.min(selected.running ? selected.done : selected.present, selected.total) / selected.total * 100)} % · {mb(selected.running ? selected.done : selected.present)} von {mb(selected.total)}{selected.source ? ` · von ${selected.source}` : ""}</span></div>}
         {selected?.error === "MODEL_CHECKSUM" && <p className="form-error" data-modell-pruefsumme>Eine Modelldatei trug nicht den festen Fingerabdruck und wurde verworfen. Bitte erneut laden; passt es wieder nicht, stimmt die Quelle nicht.</p>}

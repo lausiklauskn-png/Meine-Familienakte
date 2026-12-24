@@ -28,7 +28,7 @@ try {
       const e = (pfad, groesse, mehr) => ({ pfad, name: pfad, groesse, pruefstand: "frei", gesiebt_bis: "Inhalt", dringlichkeit: "keine", nummern: [], sicherheit: {}, gruende: {}, kurzfassung: "", paperless: { tags: [] }, ...mehr });
       await schreib("organizer-index.json", JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-11-16T08:00:00.000Z", app: "Datei-Organizer Pro", hinweis: "", lernregeln: [], verlauf: [], dateien: [
         e("Unterlage A.txt", a, { kategorie: "Versicherungen", schriftstueck: "Bescheinigung", absender: "Musterversicherung Beispielstadt", frist: zuk, vorgang: "wasserschaden  Keller 2026", sicherheit: { kategorie: "von dir" } }),
-        e("Unterlage D.txt", dd, { kategorie: "Versicherungen", schriftstueck: "Police", frist: "2025-03-01", vorgang: "Garage Mietvertrag", sicherheit: { kategorie: "von dir" } }),
+        e("Unterlage D.txt", dd, { kategorie: "Versicherungen", schriftstueck: "Police", frist: "2025-03-01", vorgang: "Garage Mietvertrag", vorgangVon: "du", sicherheit: { kategorie: "von dir" } }), // 2.28.143: ein einzelner alter Brief – neu nur, weil im Organizer selbst vergeben
         e("Unterlage B.txt", b, { pruefstand: "auffällig", auffaellig: "Endung passt nicht zum Inhalt" }),
         e("Unterlage A Kopie.txt", c, { pruefstand: "doppelt", doppeltVon: "Unterlage A.txt" }) ] }));
       window.__naechsterOrdner = "Eingang-Probe";
@@ -63,7 +63,7 @@ try {
     const zuA = fristen.filter((x) => r.relations.some((rel) => rel.fromId === x.id && rel.toId === a.id)), zuD = fristen.filter((x) => r.relations.some((rel) => rel.fromId === x.id && rel.toId === d.id));
     return soll(zuA.length === 1 && zuA[0].data.dueAt === (await page.evaluate(() => window.__zuk)) && (zuA[0].data.erinnerungen || []).some((e) => String(e).startsWith("@")) && zuD.length === 0, { zuA: zuA.map((x) => x.data), zuD: zuD.length }) && "A und D abgelegt, Frist nur bei A";
   });
-  await step("2.28.122 Vorgang aus dem Organizer: A hängt am VORHANDENEN offenen Vorgang (kein zweiter gleichen Namens), für D entsteht genau EINER", async () => {
+  await step("2.28.122 Vorgang aus dem Organizer: A hängt am VORHANDENEN offenen Vorgang (kein zweiter gleichen Namens), für D entsteht genau EINER (im Organizer selbst vergeben; ohne das keiner, siehe altbestand-143)", async () => {
     let r; for (let i = 0; i < 20; i++) { r = await page.evaluate(async () => { const f = window.__vaultFixture; return f.readLocalVaultData(await f.browserVault()); }); if (r.records.some((x) => x.recordType === "case" && /Garage/.test(x.data.title || ""))) break; await page.waitForTimeout(500); }
     const doc = (n) => r.documents.find((d) => d.originalName === n);
     const faelle = (t) => r.records.filter((x) => x.recordType === "case" && String(x.data.title || "").toLowerCase().replace(/\s+/g, " ") === t.toLowerCase());

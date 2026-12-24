@@ -93,7 +93,7 @@ export function werktageZurueck(d: string, n: number) { let x = d; for (let k = 
 type Stelle = { datum: string; pos: number; ende: number; ohneJahr: boolean; roh: string };
 
 function jahrVoll(s: string | undefined, bezug: string | null, m: number, t: number): { j: number; ohneJahr: boolean } | null {
-  if (s) { const n = Number(s); return { j: s.length === 2 ? 2000 + n : n, ohneJahr: false }; }
+  if (s) { const n = Number(s); return { j: s.length === 2 ? (n >= 70 ? 1900 : 2000) + n : n, ohneJahr: false }; }
   if (!bezug) return null;
   const [bj] = teile(bezug);
   const kandidat = iso(bj, m, t);
@@ -138,6 +138,21 @@ export function briefdatumLesen(text: string): string | null {
   return null;
 }
 
+/** 2.28.143: steht dieser Tag im Text nur ohne Jahr („bis 15.03.“)? Dann ist das Jahr ergänzt. Kommt er gar nicht vor (gerechnete Frist), gilt er nicht als ergänzt. */
+export function jahrErgaenzt(roh: string, datum: string): boolean {
+  const gleich = datenImText(String(roh || "").normalize("NFC").replace(/[ \t\r]+/g, " "), datum).filter((s) => s.datum.slice(5) === datum.slice(5));
+  return gleich.length > 0 && !gleich.some((s) => !s.ohneJahr && s.datum === datum);
+}
+
+/** 2.28.143: allgemeine Klausel („kündbar zum 31.03. eines Jahres“, „jeweils zum 30.06.“) – sagt, wann etwas grundsätzlich geht, ist aber keine Frist für diesen Brief. */
+const KLAUSEL_NACH = /^[^.\n]{0,30}?\b(?:eines|jedes|jeden|des\s+jeweiligen|eines\s+jeden)\s+(?:kalender|versicherungs|vertrags|geschäfts|folge)?(?:jahr(?:es|e)?|monats?|quartals?)\b/i, KLAUSEL_VOR = /\b(?:jeweils|jährlich|alljährlich|regelmäßig|jedes\s+jahr)\s+(?:nur\s+)?(?:bis\s+)?(?:spätestens\s+)?(?:zum|am|bis|bis\s+zum|ab|vom)?\s*$/i;
+const istKlausel = (t: string, s: { pos: number; ende: number; ohneJahr: boolean }) => s.ohneJahr && !(globalThis as { __fristKlauselAlt?: boolean }).__fristKlauselAlt && (KLAUSEL_NACH.test(t.slice(s.ende, s.ende + 70)) || KLAUSEL_VOR.test(t.slice(Math.max(0, s.pos - 60), s.pos)));
+/** Steht dieser Tag im Text nur in allgemeinen Klauseln? (auch für die erste Lesung durch Kern, KI oder Organizer) */
+export function nurKlausel(roh: string, datum: string): boolean {
+  const t = String(roh || "").normalize("NFC").replace(/[ \t\r]+/g, " "), gleich = datenImText(t, datum).filter((s) => s.datum.slice(5) === datum.slice(5));
+  return gleich.length > 0 && gleich.every((s) => istKlausel(t, s));
+}
+
 // ---------- Hilfen ----------
 function satzUm(t: string, pos: number, ende: number) {
   const start = Math.max(0, pos - 220), vor = t.slice(start, pos);
@@ -172,12 +187,12 @@ const VERGANGEN_NACH = /^\s*(?:\S+\s+){0,3}(?:abgelaufen|verstrichen|überschrit
  * Zweite Lesung: alle Handlungsfristen im Text, früheste zuerst. Ein Datum vor dem Briefdatum zählt nicht
  * (Mahnung nennt die alte Fälligkeit), ein Zeitraum „vom … bis …“ auch nicht.
  */
-export function fristenGegenlesen(roh: string, optionen: { heute?: string; briefdatum?: string | null } = {}): GegenLesung {
+export function fristenGegenlesen(roh: string, optionen: { heute?: string; briefdatum?: string | null; /** 2.28.143: ohne Briefdatum kein Jahr ergänzen (Altbestand aus dem Datei-Organizer) */ jahrRaten?: boolean } = {}): GegenLesung {
   const text = String(roh || "");
   // Texterkennung: „u ̈“ / getrennte Umlaute zusammenführen; fehlende Umlaute (spatestens, fallig) fangen die Muster unten ab
   const t = text.normalize("NFC").replace(/([aouAOU])\s?\u0308/g, (_, v: string) => ({ a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" } as Record<string, string>)[v]).replace(/[ \t\r]+/g, " ");
   const briefdatum = optionen.briefdatum !== undefined ? optionen.briefdatum : briefdatumLesen(t);
-  const bezug = briefdatum || optionen.heute || null;
+  const bezug = briefdatum || (optionen.jahrRaten === false ? null : optionen.heute) || null;
   const funde: GegenFrist[] = [];
   const dazu = (f: Omit<GegenFrist, "seite" | "hinweis"> & { hinweis?: string }) => {
     if (briefdatum && f.datum < briefdatum) return;
@@ -188,7 +203,7 @@ export function fristenGegenlesen(roh: string, optionen: { heute?: string; brief
     const roh50 = f.zitat.slice(-30); const p = roh50 ? text.replace(/[ \t\r]+/g, " ").indexOf(roh50) : -1;
     funde.push({ ...f, hinweis, seite: p >= 0 ? seiteBei(text, p) : null });
   };
-  const stellen = datenImText(t, bezug);
+  const stellen = datenImText(t, bezug).filter((s) => !istKlausel(t, s));
   const zeitraumVorher = (pos: number) => /\d{1,2}\.(?:\d{1,2}\.)?(?:\d{2,4})?\s*(?:–|-|bis)\s*(?:zum\s+)?(?:[a-z]{2}\.?,?\s+)?$/i.test(t.slice(Math.max(0, pos - 30), pos));
 
   // 1. Ausdrückliches Datum nach „bis (spätestens) zum“, „spätestens am“, „zahlbar bis“, „fällig am“, „Frist:“, „Zahlungsziel:“ …
@@ -251,7 +266,7 @@ export function fristenGegenlesen(roh: string, optionen: { heute?: string; brief
     if (!/kündig|vertragsende|ablauf|verlänger/i.test(satz + t.slice(m.index!, m.index! + 160))) continue;
     if (/^(?:spätestens|bis)/i.test(m[0]) && !/\bvor\b/i.test(m[0])) continue; // „bis n Tage“ ohne „vor“ ist keine Kündigungsfrist
     const n = zahl(m[1]); if (!n || n > 36) continue;
-    const ende = enden.find((e) => Math.abs(e.pos - m.index!) < 900) || enden[0];
+    const ende = enden.find((e) => Math.abs(e.pos - m.index!) < 900) || (/\b(?:eines|jedes)\s+(?:kalender|versicherungs|vertrags)?(?:jahr|monat|quartal)/i.test(t.slice(m.index!, m.index! + m[0].length + 50)) ? undefined : enden[0]);
     if (!ende) continue;
     const e = m[2].toLowerCase();
     const datum = /monat/.test(e) ? plusMonate(ende.datum, -n) : /woche/.test(e) ? plusTage(ende.datum, -7 * n) : plusTage(ende.datum, -n);

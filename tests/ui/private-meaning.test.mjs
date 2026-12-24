@@ -52,6 +52,16 @@ try {
     await panel.getByText(/Modell vollständig abgelegt/).waitFor();
     return page.evaluate(()=>window.__meaningProbe.installs.join(',')==='mittel'&&window.__meaningProbe.workers===0);
   });
+  // 2.28.143 (Klaus: das Modell „musste nach Updates neu geladen werden“ – es lag da, das Fenster zeigte nach jedem Start nur „Klein“)
+  const neuGestartet=async(alt)=>{
+    const p2=await context.newPage();if(alt)await p2.addInitScript(()=>{window.__bedeutungStufeAlt=true;});
+    await p2.goto(app.base);await ready(p2);await footer(p2,'Einstellungen');const w=p2.locator('.private-meaning');await w.getByRole('button',{name:'Gerät, Modelle und Suchindex',exact:true}).click();
+    await w.getByText(/Modell vollständig abgelegt|Modell noch nicht vollständig/).waitFor();await p2.waitForTimeout(600);
+    const r={stufe:await w.locator('[data-bedeutung-stufe]').inputValue(),haken:(await w.locator('[data-bedeutung-stufe] option').allInnerTexts()).filter(t=>t.startsWith('✓')).length,da:await w.getByText(/Modell vollständig abgelegt/).count(),geladen:await p2.evaluate(()=>window.__meaningProbe.installs.length)};
+    await p2.close();return r;
+  };
+  await step('App neu gestartet: „Mittel“ steht da und gilt als geladen, nichts wird neu geholt',async()=>{const r=await neuGestartet(false);if(r.stufe!=='mittel'||r.haken!==1||r.da!==1||r.geladen!==0)throw Error(JSON.stringify(r));return true;});
+  await step('Gegenprobe alter Stand: nach dem Neustart steht „Klein“ da, als fehlte das Modell',async()=>{const r=await neuGestartet(true);if(r.stufe!=='klein'||r.da!==0)throw Error(JSON.stringify(r));return true;});
   await step('Sichtbarer Indexknopf liest vorhandene Unterlagen und aktiviert den privaten Index',async()=>{
     await panel.getByRole('button',{name:'Index aufbauen / fortsetzen',exact:true}).click();
     await panel.getByRole('status').filter({hasText:'Suchindex bereit:'}).waitFor({timeout:120000});

@@ -89,9 +89,23 @@ export function orteSuchen(topNavigation: SearchNavigation, query: string): Sear
     .map((k, i) => ({ ...k.r, score: 300 - i }));
 }
 
+// je Liste der Verknüpfungen einmal vorbereitet (600 Unterlagen × 3.000 Verknüpfungen je Suche)
+const FALL_JE = new WeakMap<FamilyRelation[], { n: number; m: Map<string, string> }>();
 function linkedCaseId(sourceId: string, relations: FamilyRelation[]) {
-  const link = relations.find((relation) => (relation.fromId === sourceId && relation.toType === "case") || (relation.toId === sourceId && relation.fromType === "case"));
-  return link ? (link.fromType === "case" ? link.fromId : link.toId) : undefined;
+  let da = FALL_JE.get(relations);
+  if (!da || da.n !== relations.length) {
+    const m = new Map<string, string>();
+    for (const r of relations) { const fall = r.fromType === "case" ? r.fromId : r.toType === "case" ? r.toId : ""; if (!fall) continue;
+      if (r.toType === "case" && !m.has(r.fromId)) m.set(r.fromId, fall);
+      if (r.fromType === "case" && !m.has(r.toId)) m.set(r.toId, fall); }
+    FALL_JE.set(relations, da = { n: relations.length, m });
+  }
+  return da.m.get(sourceId);
+}
+/** Durchsuchbarer Text einer Unterlage, mit dem Titel aus dem Prüf-Fenster. */
+export function dokumentSuchtext(item: LocalDocument | UploadedDocument) {
+  const titel = (item as Partial<LocalDocument>).titel || item.originalName;
+  return familyDocumentSearchText({ ...item, originalName: titel === item.originalName ? item.originalName : `${titel} ${item.originalName}` });
 }
 
 
@@ -157,7 +171,7 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
     const lokal = item as Partial<LocalDocument>;
     // Titel aus dem Prüfdialog (2.28.39) mitsuchen und zeigen.
     const titel = lokal.titel ? lokal.titel : item.originalName;
-    const searchable = familyDocumentSearchText({ ...item, originalName: titel === item.originalName ? item.originalName : `${titel} ${item.originalName}` });
+    const searchable = dokumentSuchtext(item);
     add(
       { id: `doc-${item.id}`, section: "documents", targetId: item.id, contextCaseId: linkedCaseId(item.id, relations), title: titel, detail: `${item.category} · ${fmtDate(item.documentDate)}`, kind: "Dokument", group: "Dokumente", reason: "Dateiname, Kategorie, Datum, Beschreibung oder Textauszug passen", date: item.documentDate, bereich: item.category || undefined },
       searchable, [item.documentDate],

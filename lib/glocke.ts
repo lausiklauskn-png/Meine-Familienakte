@@ -10,10 +10,10 @@ import { ERINNERUNG_VORGABE, type ErinnerungsWahl, gueltigeUhrzeit, istTermin, k
  */
 export type GlockenZeit = { schluessel: string; recordId: string; titel: string; beginn: string; um: string; vorherMinuten: number };
 
-export function glockenZeiten(records: FamilyRecordUnion[], relations: FamilyRelation[] = [], vorgabe: ErinnerungsWahl[] = ERINNERUNG_VORGABE): GlockenZeit[] {
+export function glockenZeiten(records: FamilyRecordUnion[], relations: FamilyRelation[] = [], vorgabe: ErinnerungsWahl[] = ERINNERUNG_VORGABE, /** erkannte Fristen aus alten Briefen, mit ergänztem Jahr, aus Kontoauszügen (stilleFristen) – sie warten unter „Stimmt?“ */ still: ReadonlySet<string> = new Set()): GlockenZeit[] {
   const aus: GlockenZeit[] = [];
   for (const r of records) {
-    if (!istTermin(r) || ["erledigt", "zurückgestellt", "archiviert"].includes(r.status)) continue;
+    if (!istTermin(r) || still.has(r.id) || ["erledigt", "zurückgestellt", "archiviert"].includes(r.status)) continue;
     const e = kalenderEintrag(r, { vorgabe, relations, records });
     if (!e) continue;
     const beginn = Date.parse(e.beginn);

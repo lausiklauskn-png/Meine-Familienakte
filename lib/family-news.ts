@@ -1,3 +1,4 @@
+import { verknuepfungenVon } from "./family-relations.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
 import { memoryData } from "./family-memory.ts";
 import { protectedFamilyLabel, protectedFamilySummary } from "./family-privacy.ts";
@@ -64,8 +65,10 @@ function validIso(value: string | null | undefined) {
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value));
+  return TAG_FORMAT.format(new Date(value));
 }
+/** einmal angelegt: ein neues DateTimeFormat je Eintrag kostete bei 600 Unterlagen den größten Teil der Neuigkeiten */
+const TAG_FORMAT = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 function classifyDocument(document: FamilyNewsDocument) {
   const text = `${document.category} ${document.originalName} ${document.notes || ""}`;
@@ -84,7 +87,7 @@ function recordTitle(record: FamilyRecordUnion) {
 }
 
 function linkedSection(record: FamilyRecordUnion, relations: FamilyRelation[]) {
-  const links = relations.filter((relation) => relation.fromId === record.id || relation.toId === record.id);
+  const links = verknuepfungenVon(record.id, relations);
   const linkedTypes = links.map((relation) => relation.fromId === record.id ? relation.toType : relation.fromType);
   if (linkedTypes.includes("case")) return "correspondence" as const;
   if (linkedTypes.includes("object")) return "directory" as const;

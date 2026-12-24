@@ -67,6 +67,10 @@ export type Datei = {
   /** 0.4.44 (FA 2.28.122): Vorgang, zu dem der Brief gehört (aus dem KI-Plan), ≤ 120 Zeichen – geht als Index-Feld `vorgang` an die Akte,
    *  die einen offenen Vorgang gleichen Namens nutzt oder EINEN anlegt. Der Kern sortiert nicht danach. */
   vorgang?: string;
+  /** 0.4.61: woher der Vorgang stammt. Nur mit Herkunft geht er an die Akte – ohne (Listen bis 0.4.60) kann er eine bloße Überschrift sein. */
+  vorgangVon?: "ki" | "du";
+  /** 0.4.61: große Überschrift der ersten Seite – nur für die Gruppe in „Fertig sortiert“, nie im Index. */
+  kopfzeile?: string;
   /** 2.28.121 (Klaus 15.12.): Haken „bestätigt“ in der Liste – alle Felder gelten als von dir bestätigt (true), ausdrücklich nicht (false),
    *  sonst entscheiden die Felder. Nur Oberfläche und Index, der Kern sortiert nicht danach. */
   haken?: boolean;

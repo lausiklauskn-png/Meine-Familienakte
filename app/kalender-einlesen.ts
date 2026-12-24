@@ -20,6 +20,8 @@ export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: K
   if (!a.lesen || !e?.an || !e.kalender.length) return { schritte: [], zaehlung: einleseZaehlung([]), staende: e?.staende || {}, fehler: [] };
   if (!a.verbunden()) await a.verbinden();
   const schritte: EinleseVorschau["schritte"] = []; const staende = { ...e.staende }; const fehler: string[] = [];
+  // derselbe Termin in zwei Kalendern wird nur einmal angelegt
+  const geplant = (globalThis as { __kalenderVergangenesAlt?: boolean }).__kalenderVergangenesAlt ? undefined : new Set<string>();
   for (const [i, k] of e.kalender.entries()) {
     fortschritt?.({ text: `Kalender „${k.name}“ wird gelesen:`, n: i, gesamt: e.kalender.length });
     try {
@@ -27,7 +29,7 @@ export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: K
       let termine: FremdTermin[] = r.termine;
       // Vollständiges Lesen (kein Merker): Einträge, die im Fenster nicht mehr vorkommen, gelten als im Kalender gelöscht.
       if (r.voll) termine = [...termine, ...fehlendeTermine(records, termine, einst.anbieter, k.id, r.fenster || leseFenster())];
-      for (const s of einlesePlan(records, termine, einst.anbieter, optionen)) schritte.push({ ...s, kalenderName: k.name });
+      for (const s of einlesePlan(records, termine, einst.anbieter, { ...optionen, geplant })) schritte.push({ ...s, kalenderName: k.name });
       staende[k.id] = r.stand;
     } catch (g) {
       fehler.push(`${k.name}: ${g instanceof Error ? g.message : String(g)}`);

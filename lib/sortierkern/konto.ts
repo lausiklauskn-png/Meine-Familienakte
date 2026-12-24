@@ -2,6 +2,7 @@
  *  Zeitraum. 2.28.131 (HS5/Klaus 20.12., Gerätefund): beim Kontoauszug ist die Bank der Absender – nie der Kontoinhaber; der Kontoinhaber ist die Person.
  *  Ohne Oberfläche, ohne Netz. */
 import { bankAusBlz, blzSchreibweise } from "./blz.ts";
+import { istGehaltsabrechnung } from "./gehalt.ts";
 import { anschriftfeldZeilen, empfaengerImText, istEigenerName } from "./ich.ts";
 
 type Kennung = { art: string; wert: string };
@@ -17,9 +18,23 @@ export function ibanGueltig(iban: string): boolean {
   for (const ch of r) { const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55); for (const z of v) rest = (rest * 10 + Number(z)) % 97; }
   return rest === 1;
 }
+/** 0.4.61 (Klaus 24.12.: „Kontoauszug · Bank · …6BIC“): hinter der IBAN steht oft gleich „BIC“ – jede IBAN hat je Land eine feste Länge, der Rest gehört nicht dazu.
+ *  Unbekanntes Land oder zu kurz: "" (lieber kein Konto als ein falsches). */
+const IBAN_LAENGE: Record<string, number> = { DE: 22, AT: 20, CH: 21, LI: 21, LU: 20, NL: 18, BE: 16, FR: 27, IT: 27, ES: 24, PT: 25, DK: 18, SE: 24, NO: 15, FI: 18, PL: 28, CZ: 24, SK: 24, HU: 28, GB: 22, IE: 22, GR: 27, HR: 21, SI: 19, RO: 24, BG: 22, EE: 20, LV: 21, LT: 20, MT: 31, CY: 28, IS: 26, MC: 27, SM: 27, TR: 26, RS: 22, UA: 29 };
+function ibanLang(s: string): string { const n = IBAN_LAENGE[s.slice(0, 2)]; return n && s.length >= n ? s.slice(0, n) : ""; }
+/** Kontoauszug, Girokonto, Rechnungsabschluss und Gehaltsabrechnung haben nie eine Frist (Klaus' Regel, 24.12.2026) – ein Datum darin ist ein Buchungs-, Abschluss-
+ *  oder Eintrittsdatum. Mahnung, Rechnung, Kündigung, Bescheid … sind nie gemeint, auch wenn sie ein Konto nennen. */
+export function nieFrist(art: string | undefined, text: string): boolean {
+  if ((globalThis as { __nieFristAlt?: boolean }).__nieFristAlt) return false;
+  const a = (art || "").trim();
+  if (/kontoauszug|(?:gehalts|lohn|entgelt|verdienst|bezüge)[- ]?abrechnung/i.test(a)) return true;
+  if (a && !/^(?:abrechnung|bescheinigung|brief|unklar|unbekannt)$/i.test(a)) return false;
+  if (/^(?:abrechnung|unklar|unbekannt)?$/i.test(a) && istGehaltsabrechnung(text)) return true;
+  return /^[ \t]*(?:(?:rechnungs|konto)abschluss|abschluss (?:ihres )?(?:giro)?kontos?|kontoauszug|girokonto(?=[ \t]*(?:$|nr|nummer|[:\d])))(?!\p{L})/imu.test(text.split(/\r?\n/).slice(0, 12).join("\n"));
+}
 /** IBAN mit höchstens EINEM Lesefehler (O/0, I/1, S/5, B/8 …) über die Prüfziffer berichtigen; eindeutig oder null. */
 export function ibanBerichtigen(roh: string): string | null {
-  const s = roh.replace(/\s/g, "").toUpperCase();
+  const s = ibanLang(roh.replace(/\s/g, "").toUpperCase()); if (!s) return null;
   if (ibanGueltig(s)) return s;
   const treffer = new Set<string>();
   for (let i = 2; i < s.length; i++) for (const e of VERWECHSEL[s[i]] || []) { const t = s.slice(0, i) + e + s.slice(i + 1); if (ibanGueltig(t)) treffer.add(t); }
@@ -33,7 +48,7 @@ export function kontoKennung(text: string): Kennung | null {
   const k = kopf.join("\n");
   for (const m of k.matchAll(/IBAN[ \t]*:?[ \t]*([A-Z]{2} ?\d{2}(?: ?[A-Z0-9]{2,4}){3,8})/gi)) {
     const iban = ibanBerichtigen(m[1]);
-    if (!iban) continue;
+    if (!iban || (iban.startsWith("DE") && !/^DE\d{20}$/.test(iban))) continue;
     if (iban.startsWith("DE") && iban.length === 22) return { art: "Konto", wert: `DE|${iban.slice(4, 12)}|${iban.slice(12).replace(/^0+/, "")}` };
     return { art: "Konto", wert: iban };
   }

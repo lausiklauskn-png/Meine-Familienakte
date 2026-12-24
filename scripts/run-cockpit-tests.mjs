@@ -20,6 +20,20 @@ const z = neueUnterlagenZaehlen({ eingang, ordnerDateien: 1, tresorUebergaben: 2
 assert.deepEqual(z, { eingang: 3, tresor: 2, fristen: 1, gesamt: 6 }, "Neue Unterlagen: nur Wartendes zählt (Eingang + Ordner + Pro-Tresor + unbestätigte Fristen).");
 assert.equal(neueUnterlagenZaehlen({ eingang: [], tresorUebergaben: null }).tresor, null, "Ohne offenen Tresor wird nichts geraten.");
 assert.equal(neueUnterlagenText(z), "3 im Eingang · 2 im Pro-Tresor · 1 Frist prüfen");
+{ const { neueUnterlagenKurz } = await import("../lib/neue-unterlagen.ts");
+  assert.equal(neueUnterlagenKurz(z), "5 ablegen · 1 Frist prüfen"); assert.equal(neueUnterlagenKurz({ eingang: 0, tresor: null, fristen: 25, gesamt: 25 }), "Fristen prüfen");
+  assert.equal(neueUnterlagenKurz({ eingang: 2, tresor: 1, fristen: 0, gesamt: 3 }), "noch nicht abgelegt"); assert.equal(neueUnterlagenKurz({ eingang: 0, tresor: 0, fristen: 0, gesamt: 0 }), "nichts wartet");
+  console.log("🟢 2.28.143: Kasten „Eingang“ nennt Fristen beim Namen (25 Fristen heißen nicht „noch nicht abgelegt“)"); }
+{ const { buildFamilyCockpit } = await import("../lib/family-cockpit.ts");
+  const doc = (id, documentDate, notes = "Im Datei-Organizer eingeordnet: Wohnen") => ({ id, originalName: `${id}.pdf`, category: "Wohnen", documentDate, status: "geprüft", createdAt: "2026-12-24T08:00:00Z", notes });
+  const frist = (id, stand, mehr = {}, dueAt = "2026-12-28") => ({ id, recordType: "deadline", createdAt: "2026-12-24", updatedAt: "2026-12-24", status: "offen", source: "x", notes: null, data: { title: id, dueAt, ...(stand ? { fristPruefung: { stand, weg: "organizer", art: "zahlung", zitat: "bis 28.12.2026", zweiteZitat: "", abgleich: "gleich", ...mehr } } : {}) } });
+  const rel = (f, d) => ({ id: `${f}-${d}`, fromType: "deadline", fromId: f, toType: "document", toId: d, relationType: "basiert auf", createdAt: "2026-12-24", source: "x", notes: null });
+  const c = buildFamilyCockpit({ records: [frist("fest-alt"), frist("bestaetigt-alt", "bestaetigt"), frist("erkannt-alt", "erkannt"), frist("erkannt-neu", "erkannt"), frist("erkannt-geraten", "erkannt", { zitat: "zahlbar bis 28.12." }), frist("erkannt-ohne-brief", "erkannt")],
+    documents: [doc("A", "2015-02-02"), doc("N", "2026-12-01"), doc("U", null)], relations: [rel("fest-alt", "A"), rel("bestaetigt-alt", "A"), rel("erkannt-alt", "A"), rel("erkannt-neu", "N"), rel("erkannt-geraten", "U")], versions: [], now: new Date("2026-12-24T10:00:00") });
+  const da = c.priorities.filter((x) => x.sourceType === "deadline"), ids = da.map((x) => x.sourceId).sort();
+  assert.deepEqual(ids, ["bestaetigt-alt", "erkannt-neu", "erkannt-ohne-brief", "fest-alt"]);
+  assert.match(da.find((x) => x.sourceId === "erkannt-neu").detail, /^28\.12\.2026 · in 4 Tagen · Frist · erkannt, stimmt das\?$/); assert.doesNotMatch(da.find((x) => x.sourceId === "fest-alt").detail, /stimmt das/);
+  console.log("🟢 2.28.143 „Handlungsbedarf“: feste und bestätigte immer, erkannte nur aus Briefen der letzten 12 Monate (mit „stimmt das?“) – ohne Brief bleibt sie stehen"); }
 assert.equal(neueUnterlagenText({ eingang: 0, tresor: null, fristen: 0, gesamt: 0 }), "nichts wartet");
 assert.equal(neueUnterlagenZaehlen({ eingang: [], records: [{ recordType: "person", status: "offen", data: { fristPruefung: { stand: "erkannt" } } }] }).fristen, 0, "Nur Fristen und Aufgaben zählen (Regel von S4: fristenZuBestaetigen).");
 // Gerätetest 2.28.106 Fund 9: EIN Kasten „Eingang“ – die Liste zeigt genau das Gezählte, je Zeile ein Herkunfts-Schildchen.
@@ -30,7 +44,7 @@ const voll = [{ id: "E1", status: "Prüfung erforderlich", file: { name: "Rechnu
 const fristRec = { id: "F1", recordType: "deadline", status: "offen", data: { title: "Widerspruch", dueAt: "2027-01-05", fristPruefung: { stand: "erkannt" } } };
 const zeilen = eingangZeilen({ eingang: voll, ordnerDateien: ["neu.pdf"], tresorUebergaben: 2, records: [fristRec] });
 assert.deepEqual(zeilen.map((x) => x.herkunft), ["Tresor", "Tresor", "Mail", "Ordner", "Datei", "Ordner", "Frist"], "Herkunfts-Schildchen je Zeile");
-assert.equal(zeilen[4].titel, "Kita-Anmeldung"); assert.equal(zeilen[6].titel, "Frist erkannt: Widerspruch bis 05.01.");
+assert.equal(zeilen[4].titel, "Kita-Anmeldung"); assert.equal(zeilen[6].titel, "Frist erkannt: Widerspruch bis 05.01.2027");
 assert.equal(zeilen.length - 1 + 2, neueUnterlagenZaehlen({ eingang: voll, ordnerDateien: 1, tresorUebergaben: 2, records: [fristRec] }).gesamt, "Liste und Zahl zählen dasselbe (Tresor als eine Zeile mit Anzahl).");
 assert.equal(eingangHerkunft({ uebergabeVorschlag: { mail: { art: "mail" } }, file: { name: "a.pdf" } }), "Mail", "Anhang aus einer Mail (Private Brain) trägt „Mail“.");
 assert.deepEqual(eingangZeilen({ eingang: [], tresorUebergaben: null }), [], "Nichts wartet: leere Liste.");

@@ -1,8 +1,10 @@
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
+import { geholterTermin, letzterTag, terminVorbei } from "./kalender.ts";
+import { verknuepfungenVon } from "./family-relations.ts";
 
 export const FAMILY_REMINDERS_VERSION = 1 as const;
 
-export type ScheduleDisplayStatus = "open" | "dueSoon" | "overdue" | "done" | "postponed";
+export type ScheduleDisplayStatus = "open" | "dueSoon" | "overdue" | "done" | "postponed" | "past";
 
 export const scheduleStatusLabels: Record<ScheduleDisplayStatus, string> = {
   open: "offen",
@@ -10,6 +12,7 @@ export const scheduleStatusLabels: Record<ScheduleDisplayStatus, string> = {
   overdue: "überfällig",
   done: "erledigt",
   postponed: "zurückgestellt",
+  past: "vorbei",
 };
 
 export type ScheduleItem = {
@@ -24,6 +27,8 @@ export type ScheduleItem = {
   links: FamilyRelation[];
   createdAt: string;
   updatedAt: string;
+  /** aus einem verbundenen Kalender geholt: heißt „Termin“, nicht „Frist“ */
+  termin?: true;
 };
 
 function dayStart(value: Date) {
@@ -55,11 +60,15 @@ function recordTitle(record: FamilyRecordUnion) {
 export function classifyScheduleRecord(record: FamilyRecordUnion, now = new Date(), soonDays = 7): ScheduleDisplayStatus {
   if (record.status === "erledigt") return "done";
   if (record.status === "zurückgestellt") return "postponed";
-  return classifyDateUrgency(recordDate(record), now, soonDays);
+  const heute = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`, tag = recordDate(record);
+  if (terminVorbei(record, heute)) return "past";
+  // mehrtägig und noch nicht zu Ende: läuft gerade, ist nicht überfällig
+  if (tag && record.recordType !== "reminder" && tag.slice(0, 10) < heute && letzterTag(record) >= heute) return "dueSoon";
+  return classifyDateUrgency(tag, now, soonDays);
 }
 
 export function buildScheduleItems(records: FamilyRecordUnion[], relations: FamilyRelation[], now = new Date()): ScheduleItem[] {
-  const weights: Record<ScheduleDisplayStatus, number> = { overdue: 0, dueSoon: 1, open: 2, postponed: 3, done: 4 };
+  const weights: Record<ScheduleDisplayStatus, number> = { overdue: 0, dueSoon: 1, open: 2, postponed: 3, past: 4, done: 5 };
   return records
     .filter((record): record is Extract<FamilyRecordUnion, { recordType: "deadline" | "task" | "reminder" }> => ["deadline", "task", "reminder"].includes(record.recordType) && record.status !== "archiviert") // gelöscht
     .map((record) => ({
@@ -71,15 +80,16 @@ export function buildScheduleItems(records: FamilyRecordUnion[], relations: Fami
       status: record.status,
       source: record.source,
       notes: record.notes,
-      links: relations.filter((relation) => relation.fromId === record.id || relation.toId === record.id),
+      links: [...verknuepfungenVon(record.id, relations)],
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
+      ...(geholterTermin(record) ? { termin: true as const } : {}),
     }))
     .sort((a, b) => weights[a.displayStatus] - weights[b.displayStatus] || (a.date || "9999-12-31").localeCompare(b.date || "9999-12-31") || b.createdAt.localeCompare(a.createdAt));
 }
 
 export function activeScheduleItems(records: FamilyRecordUnion[], relations: FamilyRelation[], now = new Date()) {
-  return buildScheduleItems(records, relations, now).filter((item) => !["done", "postponed"].includes(item.displayStatus));
+  return buildScheduleItems(records, relations, now).filter((item) => !["done", "postponed", "past"].includes(item.displayStatus));
 }
 
 export function runFamilyReminderSelfTest() {

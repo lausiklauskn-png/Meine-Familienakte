@@ -1,8 +1,10 @@
+import { datumFormat } from "./datum-format.ts";
+import { dokJeFrist, fristBrief, fristPruefungVon, heuteOrt, stilleFristen } from "./fristen-sicher.ts";
 import type { FamilyRecordType, FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import { buildScheduleItems, classifyDateUrgency, scheduleStatusLabels, type ScheduleDisplayStatus } from "./family-reminders.ts";
 import { buildFamilyNewsItems, filterFamilyNews, type FamilyNewsDocument, type FamilyNewsItem, type FamilyNewsVersion } from "./family-news.ts";
 import { isMemoryRecord, memoryData } from "./family-memory.ts";
-import { connectedFamilyIds } from "./family-relations.ts";
+import { connectedFamilyIds, jeId, nachbarIds } from "./family-relations.ts";
 
 export const FAMILY_COCKPIT_VERSION = 1 as const;
 
@@ -45,6 +47,10 @@ export type CockpitPriorityItem = {
   urgency: CockpitUrgency;
   section: CockpitSection;
   sensitive: boolean;
+  /** Tag (JJJJ-MM-TT), falls einer dazugehört – danach wird bei gleicher Dringlichkeit geordnet. */
+  date?: string | null;
+  /** Hauptuntersuchung: darf früher unter „Als Nächstes“ stehen (Werkstatt-Termin). */
+  frueher?: boolean;
 };
 
 export type CockpitTodoItem = {
@@ -142,11 +148,7 @@ function documentSensitive(document: FamilyCockpitDocument) {
 }
 
 function directIds(id: string, relations: FamilyRelation[]) {
-  return relations.flatMap((relation) => {
-    if (relation.fromId === id) return [relation.toId];
-    if (relation.toId === id) return [relation.fromId];
-    return [];
-  });
+  return nachbarIds(id, relations);
 }
 
 function contextIds(id: string, relations: FamilyRelation[], depth = 1) {
@@ -184,12 +186,12 @@ export function cockpitSectionForRecord(record: FamilyRecordUnion, sensitive = f
 }
 
 function referenceForId(id: string, input: FamilyCockpitInput, sensitiveIds: Set<string>): CockpitReference | null {
-  const record = input.records.find((item) => item.id === id);
+  const record = jeId(input.records).get(id);
   if (record) {
     const sensitive = sensitiveIds.has(id);
     return { id, type: record.recordType, label: sensitive ? "Gesundheitseintrag" : cockpitRecordLabel(record), section: cockpitSectionForRecord(record, sensitive), sensitive };
   }
-  const document = input.documents.find((item) => item.id === id);
+  const document = jeId(input.documents).get(id);
   if (document) {
     const sensitive = sensitiveIds.has(id);
     return { id, type: "document", label: sensitive ? "Geschütztes Dokument" : documentLabel(document), section: sensitive ? "health" : "documents", sensitive };
@@ -262,10 +264,14 @@ function scheduleReferences(id: string, input: FamilyCockpitInput, sensitiveIds:
   return directIds(id, input.relations).map((linkedId) => referenceForId(linkedId, input, sensitiveIds)).filter((item): item is CockpitReference => !!item);
 }
 
-function schedulePriorityDetail(recordType: "deadline" | "task" | "reminder", displayStatus: ScheduleDisplayStatus, date: string | null, sensitive: boolean) {
-  const kind = recordType === "deadline" ? "Frist" : recordType === "task" ? "Aufgabe" : "Erinnerung";
-  const dateText = date ? new Intl.DateTimeFormat("de-DE").format(new Date(`${date.slice(0, 10)}T12:00:00`)) : "ohne Datum";
-  return sensitive ? `${kind} · ${scheduleStatusLabels[displayStatus]} · ${dateText}` : `${kind} · ${scheduleStatusLabels[displayStatus]} · ${dateText}`;
+/** „heute“, „morgen“, „in 11 Tagen“, „seit 3 Tagen überfällig“. */
+export const restText = (tage: number) => (tage === 0 ? "heute" : tage === 1 ? "morgen" : tage > 0 ? `in ${tage} Tagen` : tage === -1 ? "seit gestern überfällig" : `seit ${-tage} Tagen überfällig`);
+
+function schedulePriorityDetail(recordType: "deadline" | "task" | "reminder", displayStatus: ScheduleDisplayStatus, date: string | null, sensitive: boolean, now: Date, termin = false) {
+  const kind = termin ? "Termin" : recordType === "deadline" ? "Frist" : recordType === "task" ? "Aufgabe" : "Erinnerung";
+  // 2.28.143 (Klaus): zuerst der Tag und was noch bleibt – „04.01.2027 · in 11 Tagen · Frist“
+  if (!date) return `${kind} · ${scheduleStatusLabels[displayStatus]} · ohne Datum`;
+  return `${datumFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(`${date.slice(0, 10)}T12:00:00`))} · ${restText(daysUntil(date.slice(0, 10), now))} · ${kind}`;
 }
 
 function buildTodo(item: ReturnType<typeof buildScheduleItems>[number], input: FamilyCockpitInput, sensitiveIds: Set<string>, now: Date): CockpitTodoItem {
@@ -290,6 +296,17 @@ function dueDateForRecord(record: FamilyRecordUnion) {
   if (record.recordType === "contract") return typeof data.endsOn === "string" ? data.endsOn : null;
   if (record.recordType === "event" && !isMemoryRecord(record)) return typeof data.eventAt === "string" ? data.eventAt : null;
   return null;
+}
+
+/** „Als Nächstes“ zeigt, was in den nächsten 30 Tagen ansteht (Hauptuntersuchung zwei Monate vorher). */
+export const NAECHSTES_TAGE = 30, NAECHSTES_HU_TAGE = 61;
+/** Die Liste „Als Nächstes“ der Startseite: ohne weit Entferntes, Gleiches (Titel und Tag) nur einmal. */
+export function alsNaechstes(liste: readonly CockpitPriorityItem[], now = new Date()): CockpitPriorityItem[] {
+  const da = new Set<string>();
+  return liste.filter((item) => {
+    if (item.date && daysUntil(item.date, now) > (item.frueher ? NAECHSTES_HU_TAGE : NAECHSTES_TAGE)) return false;
+    const k = item.date ? `${item.title.trim().toLocaleLowerCase("de")}|${item.date}` : item.id; if (da.has(k)) return false; da.add(k); return true;
+  });
 }
 
 function daysUntil(value: string, now: Date) {
@@ -332,23 +349,29 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
   const now = input.now || new Date();
   const sensitiveIds = buildSensitiveIds(input);
   const schedules = buildScheduleItems(input.records, input.relations, now);
-  const activeSchedules = schedules.filter((item) => !["done", "postponed"].includes(item.displayStatus));
+  // 2.28.143: „Handlungsbedarf“ und „Nächste Frist“ zeigen feste Fristen und erkannte aus Briefen der letzten 12 Monate; erkannte aus alten Briefen stehen nur unter „Stimmt?“.
+  const jeFrist = dokJeFrist(input.relations, input.documents), jeRecord = jeId(input.records), heuteTag = heuteOrt(now);
+  const still = stilleFristen(input.records, input.relations, input.documents, heuteTag);
+  const brief = new Map(schedules.map((item) => [item.id, fristBrief(jeRecord.get(item.id) || {}, jeFrist.get(item.id), heuteTag)]));
+  const activeSchedules = schedules.filter((item) => !["done", "postponed", "past"].includes(item.displayStatus) && !still.has(item.id));
   const todos = activeSchedules.filter((item) => item.recordType === "task").map((item) => buildTodo(item, input, sensitiveIds, now));
   const schedulePriorities: CockpitPriorityItem[] = activeSchedules.map((item) => {
     const sensitive = sensitiveIds.has(item.id);
-    const record = input.records.find((candidate) => candidate.id === item.id)!;
+    const record = jeRecord.get(item.id)!;
     const urgency = urgencyForSchedule(item.displayStatus, item.date, now, item.status);
     return {
       id: `schedule-${item.id}`,
       sourceId: item.id,
       sourceType: item.recordType,
       title: safeScheduleTitle(item.recordType, sensitive) || item.title,
-      detail: schedulePriorityDetail(item.recordType, item.displayStatus, item.date, sensitive),
-      urgency,
+      detail: `${schedulePriorityDetail(item.recordType, item.displayStatus, item.date, sensitive, now, item.termin)}${brief.get(item.id) ? " · erkannt, stimmt das?" : ""}`,
+      urgency, date: item.date ? item.date.slice(0, 10) : null, ...(fristPruefungVon(record.data)?.art === "hu" || /hauptuntersuchung|\bHU\b|TÜV/i.test(item.title) ? { frueher: true } : {}),
       section: sensitive ? "health" : cockpitSectionForRecord(record),
       sensitive,
     };
   });
+
+  const prioritaetJe = new Map(schedulePriorities.map((item) => [item.sourceId, item]));
 
   const modelDatePriorities: CockpitPriorityItem[] = input.records.flatMap((record) => {
     const date = dueDateForRecord(record);
@@ -358,7 +381,7 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
     const display = classifyDateUrgency(date, now);
     const sensitive = sensitiveIds.has(record.id);
     const kind = record.recordType === "warranty" ? "Garantie" : record.recordType === "contract" ? "Vertrag" : "Termin";
-    return [{ id: `dated-${record.id}`, sourceId: record.id, sourceType: record.recordType, title: sensitive ? "Geschützter Termin" : cockpitRecordLabel(record), detail: `${kind} · ${scheduleStatusLabels[display]} · ${new Intl.DateTimeFormat("de-DE").format(new Date(`${date.slice(0, 10)}T12:00:00`))}`, urgency: display === "overdue" ? "overdue" as const : isToday(date, now) ? "today" as const : display === "dueSoon" ? "dueSoon" as const : "open" as const, section: sensitive ? "health" as const : cockpitSectionForRecord(record), sensitive }];
+    return [{ id: `dated-${record.id}`, sourceId: record.id, sourceType: record.recordType, title: sensitive ? "Geschützter Termin" : cockpitRecordLabel(record), date: date.slice(0, 10), detail: `${datumFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(`${date.slice(0, 10)}T12:00:00`))} · ${restText(remaining)} · ${kind}`, urgency: display === "overdue" ? "overdue" as const : isToday(date, now) ? "today" as const : display === "dueSoon" ? "dueSoon" as const : "open" as const, section: sensitive ? "health" as const : cockpitSectionForRecord(record), sensitive }];
   });
 
   const memoryOpenPoints: CockpitPriorityItem[] = input.records.filter(isMemoryRecord).flatMap((record) => {
@@ -382,8 +405,10 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
     const sensitive = sensitiveIds.has(record.id);
     const connectedToCase = connectedFamilyIds(record.id, input.relations, 3);
     const caseSchedules = activeSchedules.filter((item) => connectedToCase.has(item.id));
-    const caseTasks = caseSchedules.filter((item) => item.recordType === "task").map((item) => buildTodo(item, input, sensitiveIds, now));
-    const caseDeadline = caseSchedules.find((item) => item.recordType === "deadline");
+    const caseTasks = caseSchedules.filter((item) => item.recordType === "task").sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999")).map((item) => buildTodo(item, input, sensitiveIds, now));
+    // die früheste bestätigte Frist – eine nur erkannte sagt noch nichts über den Vorgang
+    const frueheste = (l: typeof caseSchedules) => l.reduce<(typeof l)[number] | undefined>((a, b) => (!a || (b.date || "9999") < (a.date || "9999") ? b : a), undefined);
+    const caseDeadline = frueheste(caseSchedules.filter((item) => item.recordType === "deadline" && !brief.get(item.id)));
     return {
       id: record.id,
       title: sensitive ? "Geschützter Gesundheitsvorgang" : cockpitRecordLabel(record),
@@ -394,14 +419,14 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
       organisations: refsOfType(record.id, "organisation", input, sensitiveIds),
       documents: refsOfType(record.id, "document", input, sensitiveIds),
       nextTask: caseTasks[0] || null,
-      nextDeadline: caseDeadline ? schedulePriorities.find((item) => item.sourceId === caseDeadline.id) || null : null,
+      nextDeadline: caseDeadline ? prioritaetJe.get(caseDeadline.id) || null : null,
       sensitive,
     };
   }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   const objects: CockpitObjectItem[] = input.records.filter((record): record is Extract<FamilyRecordUnion, { recordType: "object" }> => record.recordType === "object").map((record) => {
     const related = contextIds(record.id, input.relations, 2);
-    const types = related.map((id) => input.records.find((candidate) => candidate.id === id)?.recordType || (input.documents.some((document) => document.id === id) ? "document" : null));
+    const types = related.map((id) => jeRecord.get(id)?.recordType || (jeId(input.documents).has(id) ? "document" : null));
     const sensitive = sensitiveIds.has(record.id);
     return {
       id: record.id,
@@ -425,11 +450,15 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
   const relevantNews = news.filter((item) => item.sourceType !== "version" && (item.sourceType === "document" ? ["hochgeladen", "abgleich_offen", "geprüft"].includes(documentStatus.get(item.sourceId) || "") : !["erledigt", "archiviert"].includes(recordStatus.get(item.sourceId) || ""))).slice(0, 5);
 
   const newsPriorities: CockpitPriorityItem[] = relevantNews.filter((item) => item.sourceType === "document").map((item) => ({ id: `news-${item.id}`, sourceId: item.sourceId, sourceType: "document", title: item.title, detail: item.summary, urgency: "new", section: item.section as CockpitSection, sensitive: item.sensitive }));
-  const casePriorities: CockpitPriorityItem[] = cases.filter((item) => item.nextTask || item.nextDeadline || statusLabel(item.status) === "wartet auf Antwort").map((item) => ({ id: `case-${item.id}`, sourceId: item.id, sourceType: "case", title: item.title, detail: item.nextTask ? `Nächste Aufgabe: ${item.nextTask.title}` : item.nextDeadline ? `Nächste Frist: ${item.nextDeadline.title}` : "Vorgang wartet auf Antwort", urgency: "attention", section: item.sensitive ? "health" : "cockpit", sensitive: item.sensitive }));
+  // 2.28.143 (Klaus): ein Vorgang mit nächster Frist oder Aufgabe steht nicht noch einmal neben ihr (die Frist führt zum richtigen Ort); „Handlungsbedarf“ hat nur, was auf Antwort wartet.
+  const baldImFall = (item: CockpitCaseItem) => [item.nextTask?.dueAt, item.nextDeadline?.date].some((d) => !!d && daysUntil(d.slice(0, 10), now) <= NAECHSTES_TAGE);
+  const casePriorities: CockpitPriorityItem[] = cases.filter((item) => statusLabel(item.status) === "wartet auf Antwort" && !baldImFall(item)).map((item) => ({ id: `case-${item.id}`, sourceId: item.id, sourceType: "case", title: item.title, detail: "Vorgang wartet auf Antwort", urgency: "attention", section: item.sensitive ? "health" : "cockpit", sensitive: item.sensitive }));
   const urgencyWeight: Record<CockpitUrgency, number> = { overdue: 0, today: 1, dueSoon: 2, attention: 3, new: 4, open: 5 };
+  const gewicht = (item: CockpitPriorityItem) => (item.urgency === "open" && item.date && daysUntil(item.date, now) <= NAECHSTES_TAGE ? 3.5 : urgencyWeight[item.urgency]);
+  const gesehen = new Set<string>();
   const priorities = [...schedulePriorities, ...modelDatePriorities, ...memoryOpenPoints, ...casePriorities, ...newsPriorities]
-    .filter((item, index, all) => all.findIndex((candidate) => candidate.sourceId === item.sourceId && candidate.sourceType === item.sourceType) === index)
-    .sort((a, b) => urgencyWeight[a.urgency] - urgencyWeight[b.urgency] || a.title.localeCompare(b.title, "de"));
+    .filter((item) => { const k = `${item.sourceType}|${item.sourceId}`; if (gesehen.has(k)) return false; gesehen.add(k); return true; })
+    .sort((a, b) => gewicht(a) - gewicht(b) || (a.date || "9999").localeCompare(b.date || "9999") || a.title.localeCompare(b.title, "de"));
   const healthNotices = priorities.filter((item) => item.sensitive).map((item) => ({ ...item, title: item.sourceType === "task" ? "Gesundheit – Aufgabe offen" : item.sourceType === "deadline" ? "Gesundheit – Frist prüfen" : "Gesundheit – Hinweis vorhanden", detail: item.detail.replace(/Quelle:.*/i, "").trim(), section: "health" as const }));
 
   return { priorities, todos, cases, objects, healthNotices, memoryOpenPoints, relevantNews, completedTaskCount: schedules.filter((item) => item.recordType === "task" && item.displayStatus === "done").length };

@@ -4,6 +4,7 @@
 // welchem Kalender) steht am Datensatz im Register und reist mit dem Backup. Hinaus gehen Titel, Zeit und Erinnerung;
 // Notizen nie. Gesundheitsfristen gehen mit ihrem echten Titel (Klaus 2026-11-05: „ich muss ja irgendwo eintragen“);
 // ein neutraler Titel („Frist“) bleibt als ausdrückliche Wahl (opt.geschuetzt) möglich, wird aber nicht mehr selbst gesetzt.
+import { datumText } from "./datum-format.ts";
 import { erkanntStand } from "./fristen-sicher.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
 import { isSensitiveHealthText } from "./family-privacy.ts";
@@ -74,7 +75,7 @@ export function istErinnerung(w: unknown): w is ErinnerungsWahl { return w === "
 export function erinnerungsName(w: ErinnerungsWahl) {
   if (w === "tag9") return "am Tag, 9 Uhr";
   const z = erinnerungsZeitpunkt(w);
-  if (z) { const [j, mo, t] = z.datum.split("-").map(Number); return `${new Date(j, mo - 1, t).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}, ${z.uhrzeit} Uhr`; }
+  if (z) { const [j, mo, t] = z.datum.split("-").map(Number); return `${datumText(new Date(j, mo - 1, t), { weekday: "short", day: "2-digit", month: "2-digit" })}, ${z.uhrzeit} Uhr`; }
   const min = erinnerungsMinutenVorher(w);
   if (min !== null) return min === 0 ? "zur Uhrzeit" : min % 60 === 0 ? `${min / 60} Std. vorher` : `${min} Min. vorher`;
   const n = erinnerungsTage(w) || 0;
@@ -236,6 +237,15 @@ export function erinnerungsZeiten(record: FamilyRecordUnion, vorgabe: Erinnerung
   return wahl.flatMap((w) => { const min = erinnerungsMinuten([w], uhrzeit, [], beginn)[0]; return min === undefined ? [] : [{ wahl: w, um: new Date(beginn.getTime() - min * 60000).toISOString(), vorgabe: !eigen }]; })
     .sort((a, b) => a.um.localeCompare(b.um));
 }
+
+const kalenderVorbeiAlt = () => !!(globalThis as { __kalenderVorbeiAlt?: boolean }).__kalenderVorbeiAlt;
+/** 2.28.143 (Fund der Privaten Akte): aus einem Kalender geholter Termin – kein Eintrag, den man „erledigen“ muss. Erkennbar an der Quelle „Kalender: …“ und der Herkunft
+ *  beim Anbieter (`kalenderQuelle`); eine eigene Frist, die im Kalender nur wiedererkannt wurde, bleibt eine Frist. */
+export const geholterTermin = (record: FamilyRecordUnion) => !kalenderVorbeiAlt() && record.recordType === "deadline" && /^Kalender: /.test(record.source || "") && !!kalenderFelder(record).kalenderQuelle;
+/** Letzter Tag eines Eintrags (mehrtägig: der „bis“-Tag). */
+export const letzterTag = (record: FamilyRecordUnion) => { const tag = String((record.data as { dueAt?: string }).dueAt || "").slice(0, 10), bis = String(kalenderFelder(record).bisTag || "").slice(0, 10); return bis > tag && !kalenderVorbeiAlt() ? bis : tag; };
+/** Geholter Termin, dessen letzter Tag vor heute liegt: „vorbei“, nie „überfällig“. */
+export const terminVorbei = (record: FamilyRecordUnion, heute: string) => geholterTermin(record) && !!letzterTag(record) && letzterTag(record) < heute;
 
 export function soll(record: FamilyRecordUnion) {
   // S4: eine aus einer Unterlage erkannte, noch nicht bestätigte Frist geht nicht in den verbundenen Kalender

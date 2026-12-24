@@ -23,7 +23,7 @@ export function hinweisFrist(hinweis: string | null | undefined): string | null 
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
 
-export function ankunftsFristen(teile: AnkunftTeil[], mitgebracht: Mitgebracht[], name: string, optionen: { heute: string; jetzt: string }): AnkunftErgebnis {
+export function ankunftsFristen(teile: AnkunftTeil[], mitgebracht: Mitgebracht[], name: string, optionen: { heute: string; jetzt: string; briefdatum?: string | null; jahrRaten?: boolean }): AnkunftErgebnis {
   const aus: AnkunftErgebnis = { fristen: [], nichtPruefbar: [] };
   const dazu = (liste: AutoFrist[], teil: string) => {
     for (const f of liste) {

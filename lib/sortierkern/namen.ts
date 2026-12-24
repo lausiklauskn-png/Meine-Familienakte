@@ -5,7 +5,7 @@
  *    alles andere      Art · Absender · TT.MM.JJJJ
  *  Ein unsicheres Datum steht nie im Namen. Was für die Art fehlt, nennt `namensFehlt` – die Datei gilt dann als „ungenau benannt“.
  *  Ohne Oberfläche, ohne Netz. */
-import { istTabellenkopf } from "./erkennen.ts";
+import { istRolle, istTabellenkopf, istWerbespruch } from "./erkennen.ts";
 import { gehaltLesen, istGehaltsabrechnung } from "./gehalt.ts";
 import { empfaengerImText, ichJetzt } from "./ich.ts";
 import { kontoKennung, zeitraumImKontoauszug } from "./konto.ts";
@@ -51,7 +51,7 @@ function absenderTeil(d: Datei, ich: string[]): string {
   const w = d.felder.absender?.wert, kurz = absenderKurz(w);
   if (d.richtung === "aus") { const an = empfaengerImText(d.volltext || d.kopfText || "")[0]; return [kurz, an ? `an ${an.replace(/\s+/g, " ").trim().slice(0, 40)}` : ""].filter(Boolean).join(" "); }
   if (istIch(w, ich)) return "";
-  return absenderUngenau(w) && !/^Arbeitgeber \d{8}$/.test(kurz) ? "" : kurz;
+  return (absenderUngenau(w) || (d.felder.absender?.quelle !== "du" && !!w && istWerbespruch(w))) && !/^Arbeitgeber \d{8}$/.test(kurz) ? "" : kurz;
 }
 
 // ---------- Datum, Monat, Zeitraum ----------
@@ -93,7 +93,7 @@ export function kontoErgaenzen(d: Datei): Datei {
 const kontoSchreibweise = (k: string) => { const t = k.split("|"); return t[0] === "DE" && t.length === 3 ? `${t[2]} (BLZ ${t[1]})` : t[0] === "NR" ? t[1] : k; };
 /** „…4711“ – im Namen stehen nie mehr als die letzten vier Stellen; weniger als vier Ziffern sind kein Konto */
 export function kontoEnde(wert?: string): string {
-  const z = (wert || "").replace(/\(?\s*BLZ.*$/i, "").replace(/[^0-9A-Za-z]/g, "");
+  const z = (wert || "").replace(/\(?\s*(?:BLZ|BIC|SWIFT|IBAN\s*$).*$/i, "").replace(/[^0-9A-Za-z]/g, "");
   return (z.match(/\d/g) || []).length >= 4 ? `…${z.slice(-4)}` : "";
 }
 
@@ -121,7 +121,7 @@ function abrechnungsMonat(d: Datei): string {
   const z = lohnText(d); return z && /^\d{4}-\d{2}/.test(z) ? monat(`${z.slice(0, 7)}-01`) : "";
 }
 /** Ohne Anrede, wenn Vor- und Nachname da sind („Herr Erik Beispiel“ → „Erik Beispiel“; „Frau Testfeld“ bleibt). */
-const personTeil = (d: Datei) => (fest(d.felder.betrifft) ? d.felder.betrifft!.wert.replace(/\s+/g, " ").trim().replace(/^(?:Herrn?|Frau)\s+(?=\S+\s+\S)/, "").slice(0, 40) : "");
+const personTeil = (d: Datei) => (fest(d.felder.betrifft) && (d.felder.betrifft!.quelle === "du" || !istRolle(d.felder.betrifft!.wert)) ? d.felder.betrifft!.wert.replace(/\s+/g, " ").trim().replace(/^(?:Herrn?|Frau)\s+(?=\S+\s+\S)/, "").slice(0, 40) : "");
 
 // ---------- Name ----------
 const ichNamen = (): string[] => { const n = ichJetzt()?.name; return n ? [n, ...n.split(/\s+/)] : []; };

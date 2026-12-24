@@ -69,12 +69,12 @@ export function GlockenSchalter({ records = [], relations = [], kurz = false }: 
  * Läutet, solange die App offen ist (auch im Hintergrund-Tab, soweit der Browser Zeitgeber laufen lässt): Ton, Vibration,
  * Hinweis oben; mit Erlaubnis auch eine Systemmeldung. Bei geschlossener App erinnert der verbundene Kalender.
  */
-export function AppGlocke({ records, relations, onOeffnen, onErledigt }: { records: FamilyRecordUnion[]; relations: FamilyRelation[]; onOeffnen: (z: GlockenZeit) => void; onErledigt?: (z: GlockenZeit) => Promise<void> | void }) {
+export function AppGlocke({ records, relations, still, onOeffnen, onErledigt }: { records: FamilyRecordUnion[]; relations: FamilyRelation[]; still?: ReadonlySet<string>; onOeffnen: (z: GlockenZeit) => void; onErledigt?: (z: GlockenZeit) => Promise<void> | void }) {
   const s = useGlocke();
   const kalender = useKalenderEinst();
   const [klingelt, setKlingelt] = useState<GlockenZeit[]>([]);
   const klingelnBis = useRef(0);
-  const zeiten = useMemo(() => glockenZeiten(records, relations, kalender?.erinnerungen || ERINNERUNG_VORGABE), [records, relations, kalender?.erinnerungen?.join()]);
+  const zeiten = useMemo(() => glockenZeiten(records, relations, kalender?.erinnerungen || ERINNERUNG_VORGABE, still), [records, relations, still, kalender?.erinnerungen?.join()]);
   // Ab Werk an (ohne Kalender): beim ersten Start festhalten. Die Erlaubnis für Meldungen fragt Android erst, wenn es
   // eine kommende Erinnerung gibt (siehe unten) – ein leerer erster Start zeigt kein Berechtigungsfenster.
   useEffect(() => { if (s.an && !glockeGespeichert()) glockeSchreiben(glockeLesen()); }, [s.an]);

@@ -2,6 +2,7 @@
 // Weitergeben (Liste mit Haken, sprechende Namen, Deckblatt), Auge in der Liste, Zusammen ansehen / Zusammenführen,
 // Vorschlag „Gehört zum Vorgang …?“ für alle Vorgänge (Versicherungsfall aus lib/versicherungsfall.ts zuerst), Suchbegriffe für Mails.
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
+import { aelterAls, briefTag, dokJeFrist, fristBrief } from "./fristen-sicher.ts";
 import { eintragName, versicherungsfallVorschlag } from "./versicherungsfall.ts";
 
 /** Was die Regeln von einer Unterlage brauchen (LocalDocument passt dazu). */
@@ -97,7 +98,8 @@ export function vorgangAuge(caseId: string, records: FamilyRecordUnion[], relati
   for (const d of docs) { const a = absenderVon(d); if (a) dazu(absender, a); }
   if (fall) { const z = daten(fall).aktenzeichen; if (typeof z === "string") dazu(aktenzeichen, z); for (const n of nummernIn(`${eintragName(fall)} ${fall.notes || ""}`)) dazu(aktenzeichen, n); }
   for (const d of docs) for (const n of nummernIn(`${d.notes || ""} ${d.mailHerkunft?.betreff || ""} ${(d.textAuszug || "").slice(0, 3000)}`)) dazu(aktenzeichen, n);
-  const frist = records.filter((r) => ids.has(r.id) && r.recordType === "deadline" && offen(r))
+  const jeFrist = dokJeFrist(relations, dokumente);
+  const frist = records.filter((r) => ids.has(r.id) && r.recordType === "deadline" && offen(r) && !fristBrief(r, jeFrist.get(r.id))?.alt)
     .map((r) => ({ titel: eintragName(r), datum: tag(String(daten(r).dueAt || "")) })).sort((a, b) => (a.datum || "9999").localeCompare(b.datum || "9999"))[0] || null;
   return { absender: absender.slice(0, 4), aktenzeichen: aktenzeichen.slice(0, 4), naechsteFrist: frist, unterlagen: docs.filter((d) => !istMail(d)).length, mails: docs.filter(istMail).length };
 }
@@ -188,6 +190,38 @@ export function gegenseiteMail(caseId: string, records: FamilyRecordUnion[], rel
   const rels = relations.filter((r) => r.fromId === caseId || r.toId === caseId).sort((a, b) => Number(b.relationType === "Gegenseite") - Number(a.relationType === "Gegenseite"));
   for (const rel of rels) { const id = rel.fromId === caseId ? rel.toId : rel.fromId; const r = records.find((x) => x.id === id && ["person", "organisation"].includes(x.recordType)); if (r && adr(r)) return { an: adr(r), name: eintragName(r) }; }
   return null;
+}
+
+export const vorgangSchluessel = (name: unknown) => String(name || "").toLocaleLowerCase("de").replace(/\s+/g, " ").trim();
+/** 2.28.143 (Gerätetest: 28 → 175 Vorgänge nach einer Übergabe alter Briefe): einen NEUEN Vorgang legt die Akte zu einem Namen aus dem Datei-Organizer nur an, wenn
+ *  mindestens zwei Briefe ihn tragen und der jüngste höchstens 12 Monate alt ist – oder der Nutzer ihn dort selbst vergeben hat
+ *  („du“). Ohne Angabe, wer ihn vergeben hat (Organizer bis 0.4.60), entsteht keiner. Vorhandene offene werden immer benutzt. */
+export function vorgangNeuErlaubt(eintraege: Array<{ vorgang?: string | null; datum?: string | null; von?: "ki" | "du" }>, heute: string): Set<string> {
+  const je = new Map<string, { zahl: number; neu: boolean; vonDir: boolean }>();
+  for (const e of eintraege) { const k = e.von ? vorgangSchluessel(e.vorgang) : ""; if (!k) continue; const x = je.get(k) || { zahl: 0, neu: false, vonDir: false }; x.zahl++; x.neu ||= !!tag(e.datum) && !aelterAls(tag(e.datum)!, heute); x.vonDir ||= e.von === "du"; je.set(k, x); }
+  return new Set([...je].filter(([, x]) => x.vonDir || (x.zahl >= 2 && x.neu)).map(([k]) => k));
+}
+
+export type AufraeumVorgang = { id: string; titel: string; zusatz: string; bearbeitet: boolean };
+/** Offene Vorgänge, die nur aus einer Übergabe stammen und nach der Regel oben heute nicht mehr entstünden. `bearbeitet`: der Nutzer hat selbst etwas daran
+ *  getan (Stand, Titel, Notiz, Aufgabe, eigene Verknüpfung) – dann ab Werk nicht angehakt. */
+export function uebergabeVorgaenge(akte: { records: FamilyRecordUnion[]; relations: FamilyRelation[]; documents: VorgangDok[]; auditLog: Array<{ action: string; recordId?: string | null; details?: string }> }, heute: string, quellen: readonly string[]): AufraeumVorgang[] {
+  const faelle = new Map(akte.records.filter((r) => r.recordType === "case" && !["erledigt", "archiviert"].includes(String(r.status)) && quellen.includes(String(r.source || ""))).map((r) => [r.id, r]));
+  if (!faelle.size) return [];
+  const docs = new Map(akte.documents.filter((d) => !d.aussortiert).map((d) => [d.id, d])), an = new Map<string, VorgangDok[]>(), selbst = new Set<string>();
+  for (const r of akte.relations) for (const [fall, typ, anderes] of [[r.toId, r.fromType, r.fromId], [r.fromId, r.toType, r.toId]] as const) {
+    if (!faelle.has(fall)) continue;
+    if (typ === "document" && docs.has(anderes)) an.set(fall, [...(an.get(fall) || []), docs.get(anderes)!]);
+    if (typ !== "document" || !quellen.includes(String(r.source || ""))) selbst.add(fall);
+  }
+  for (const p of akte.auditLog) if (!/^(Datensatz angelegt|Verknüpfung angelegt)$/.test(p.action)) for (const id of [p.recordId || "", ...((p.details || "").match(/\b[A-ZÄÖÜ]+-\d+\b/g) || [])]) if (faelle.has(id)) selbst.add(id);
+  const aus: AufraeumVorgang[] = [];
+  for (const [id, r] of faelle) {
+    const l = an.get(id) || [], tage = l.map((d) => briefTag(d, heute)).filter((x): x is string => !!x).sort(), neuester = tage[tage.length - 1];
+    if (l.length >= 2 && neuester && !aelterAls(neuester, heute)) continue;
+    aus.push({ id, titel: eintragName(r), zusatz: `${l.length} ${l.length === 1 ? "Brief" : "Briefe"}${neuester ? ` · ${neuester.slice(0, 4)}` : ""}`, bearbeitet: selbst.has(id) || !!r.notes || String(r.status) !== "aktiv" });
+  }
+  return aus.sort((a, b) => a.titel.localeCompare(b.titel, "de"));
 }
 
 /** 2.28.122: offener Vorgang mit diesem Namen (ohne Groß-/Kleinschreibung, Leerzeichen zusammengefasst) – der älteste, sonst null.

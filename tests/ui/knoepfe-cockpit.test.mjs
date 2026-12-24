@@ -56,6 +56,9 @@ try {
   await step("Cockpit: Zusammenhangs-Vorschlag „Verknüpfen“ / „Nicht verknüpfen“", async () => {
     const r = page.locator("#context-review");
     if (!(await r.count())) return "kein offener Vorschlag (Beispieldaten sind schon verknüpft)";
+    // 2.28.143: die Vorschläge stehen zugeklappt mit Zahl – erst „Ansehen“
+    if (await r.locator("button", { hasText: "Nicht verknüpfen" }).count()) throw new Error("Vorschläge stehen ungefragt offen");
+    await r.locator("[data-zusammenhaenge-ansehen]").click();
     const nein = r.locator("button", { hasText: "Nicht verknüpfen" }).first();
     await nein.click(); await page.waitForTimeout(500);
     return true;

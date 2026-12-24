@@ -38,6 +38,13 @@ export function neueUnterlagenText(z: NeueUnterlagenZahl): string {
   return teile.length ? teile.join(" · ") : "nichts wartet";
 }
 
+/** 2.28.143 (Gerätetest: „25 · noch nicht abgelegt“ waren 25 Fristen): die Zeile im Kasten nennt, was wirklich wartet – kurz, je Art getrennt. */
+export function neueUnterlagenKurz(z: NeueUnterlagenZahl): string {
+  const ablegen = z.eingang + (z.tresor || 0), f = z.fristen ? `${z.fristen === 1 ? "Frist" : "Fristen"} prüfen` : "";
+  if (!z.gesamt) return "nichts wartet";
+  return !ablegen ? f : !z.fristen ? "noch nicht abgelegt" : `${ablegen} ablegen · ${z.fristen} ${f}`;
+}
+
 /**
  * Kasten „Eingang“ der Startseite (Gerätetest 2.28.106 Fund 9, Klaus 08.12.2026): ersetzt „Neue Unterlagen“ und „Neu in der Akte“.
  * Klappt eine Liste auf: was wartet, je Zeile ein Herkunfts-Schildchen – Tresor (andere Pro-Apps), Mail, Ordner, Datei (selbst
@@ -65,8 +72,8 @@ export function eingangZeilen(input: { eingang: EingangVoll[]; ordnerDateien?: s
   input.eingang.filter(eingangWartet).forEach((e, i) => { const t = eingangTitel(e); zeilen.push({ art: "eingang", id: e.id || `e${i}`, herkunft: eingangHerkunft(e), titel: t.titel, ...(t.datei ? { datei: t.datei } : {}) }); });
   (input.ordnerDateien || []).forEach((name, i) => zeilen.push({ art: "eingang", id: `ordner-${i}`, herkunft: "Ordner", titel: name }));
   for (const r of fristenZuBestaetigenListe(input.records || [])) {
-    const d = (r.data || {}) as { title?: string; dueAt?: string }; const tag = /^\d{4}-\d{2}-\d{2}/.test(String(d.dueAt || "")) ? ` bis ${String(d.dueAt).slice(8, 10)}.${String(d.dueAt).slice(5, 7)}.` : "";
-    zeilen.push({ art: "frist", id: r.id, herkunft: "Frist", titel: `Frist erkannt: ${d.title || "ohne Titel"}${tag}` });
+    const d = (r.data || {}) as { title?: string; dueAt?: string }; const tag = /^\d{4}-\d{2}-\d{2}/.test(String(d.dueAt || "")) ? ` bis ${String(d.dueAt).slice(8, 10)}.${String(d.dueAt).slice(5, 7)}.${String(d.dueAt).slice(0, 4)}` : "";
+    zeilen.push({ art: "frist", id: r.id, herkunft: "Frist", titel: `Frist erkannt: ${(d.title || "ohne Titel").replace(/^Frist:\s*/i, "")}${tag}` });
   }
   return zeilen;
 }

@@ -150,7 +150,7 @@ try {
 
   let probeId = null;
   await step("Fund 8: ⟳ am Kalender holt einen neuen Termin aus Google sofort in die Akte", async () => {
-    google.antwort = { items: [{ id: "g-probe", summary: "Wasserzähler ablesen", start: { dateTime: "2026-12-18T09:00:00Z" }, end: { dateTime: "2026-12-18T09:30:00Z" }, updated: "2026-12-08T08:00:00Z" }], nextSyncToken: "tok2" };
+    google.antwort = { items: [{ id: "g-probe", summary: "Wasserzähler ablesen", start: { dateTime: "2036-12-18T09:00:00Z" }, end: { dateTime: "2036-12-18T09:30:00Z" }, updated: "2026-12-08T08:00:00Z" }], nextSyncToken: "tok2" };
     await page.evaluate(() => { window.__meldungen.length = 0; });
     await page.locator("[data-mein-kalender-knopf]").click();
     await page.locator("#mein-kalender [data-aktualisieren]").click();
@@ -163,7 +163,7 @@ try {
 
   await step("Fund 8: hier und im Kalender geändert → ⟳ im blauen Feld öffnet die Fragen direkt; Wahl wird übernommen", async () => {
     await page.evaluate(async (id) => { const f = window.__vaultFixture; await f.updateLocalScheduleTermin(await f.browserVault(), id, { title: "Wasserzähler ablesen (Keller)" }); }, probeId);
-    google.antwort = { items: [{ id: "g-probe", summary: "Wasserzähler ablesen 10 Uhr", start: { dateTime: "2026-12-18T09:00:00Z" }, end: { dateTime: "2026-12-18T09:30:00Z" }, updated: new Date(Date.now() + 60000).toISOString() }], nextSyncToken: "tok3" };
+    google.antwort = { items: [{ id: "g-probe", summary: "Wasserzähler ablesen 10 Uhr", start: { dateTime: "2036-12-18T09:00:00Z" }, end: { dateTime: "2036-12-18T09:30:00Z" }, updated: new Date(Date.now() + 60000).toISOString() }], nextSyncToken: "tok3" };
     await page.locator(".site-brand").click();
     await page.locator("[data-hero] [data-aktualisieren]").click();
     const frage = page.locator("[data-kalender-hol-konflikte]"); await frage.waitFor({ timeout: 30000 });
@@ -176,7 +176,7 @@ try {
 
   await step("2.28.137: „Fassung der Akte“ gewählt → sie geht in den Kalender; die Änderung dort wurde vor der Frage nicht überschrieben", async () => {
     await page.evaluate(async (id) => { const f = window.__vaultFixture; await f.updateLocalScheduleTermin(await f.browserVault(), id, { title: "Wasserzähler ablesen (Bad)" }); }, probeId);
-    google.puts = []; google.antwort = { items: [{ id: "g-probe", summary: "Wasserzähler ablesen 11 Uhr", start: { dateTime: "2026-12-18T10:00:00Z" }, end: { dateTime: "2026-12-18T10:30:00Z" }, updated: new Date(Date.now() + 60000).toISOString() }], nextSyncToken: "tok4" };
+    google.puts = []; google.antwort = { items: [{ id: "g-probe", summary: "Wasserzähler ablesen 11 Uhr", start: { dateTime: "2036-12-18T10:00:00Z" }, end: { dateTime: "2036-12-18T10:30:00Z" }, updated: new Date(Date.now() + 60000).toISOString() }], nextSyncToken: "tok4" };
     await page.locator("[data-hero] [data-aktualisieren]").click();
     const frage = page.locator("[data-kalender-hol-konflikte]"); await frage.waitFor({ timeout: 30000 }); const vorher = google.puts.length;
     await frage.locator("[data-kalender-hol-konflikt] input").first().check(); await frage.locator("[data-kalender-hol-los]").click(); await frage.waitFor({ state: "detached", timeout: 30000 });

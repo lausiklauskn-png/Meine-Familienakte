@@ -316,7 +316,7 @@ export function erkenneAbsender(kopf: string): Wert | undefined {
     if (ANREDE_ZEILE.test(z) || EMPFAENGER_ZEILE.test(z)) break;
     if (ORT_DATUM.test(z)) { i++; continue; }
     const n = nameAusZeile(z);
-    if (n && namensartig(n) && !istTitel(n) && !KEIN_NAME.test(n) && !KEIN_ABSENDER(n)) {
+    if (n && namensartig(n) && !istTitel(n) && !KEIN_NAME.test(n) && !KEIN_ABSENDER(n) && !istWerbespruch(n)) {
       const firma = FIRMA.test(n);
       const spur = ADRESS_SPUR.test(z.slice(Math.min(z.length, n.length))) || zeilen.slice(i + 1, i + 4).some((x) => ADRESS_SPUR.test(x) && !EMPFAENGER_ZEILE.test(x));
       if (firma) return w(n, i === 0 || spur, i === 0 ? "Briefkopf oben" : "Briefkopf oben (nach der Überschrift)");
@@ -335,7 +335,7 @@ export function erkenneAbsender(kopf: string): Wert | undefined {
   for (const roh of zeilen.slice(0, 6)) {
     if (ANREDE_ZEILE.test(roh)) break;
     const z = nameAusZeile(roh);
-    if (z && FIRMA.test(z) && z.length <= 70 && !EMPFAENGER_ZEILE.test(roh) && !istTitel(z) && namensartig(z) && !KEIN_ABSENDER(z)) return w(z, false, "Zeile mit Firmenmerkmal im Kopf");
+    if (z && FIRMA.test(z) && z.length <= 70 && !EMPFAENGER_ZEILE.test(roh) && !istTitel(z) && namensartig(z) && !KEIN_ABSENDER(z) && !istWerbespruch(z)) return w(z, false, "Zeile mit Firmenmerkmal im Kopf");
   }
   return undefined;
 }
@@ -484,12 +484,12 @@ const KEIN_NAMENSWORT = /^(zus|zzgl|inkl|ggf|bzw|und|oder|von|zu|im|am|an|der|di
 export const istNamensWort = (x: string) => /^[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+(?:-[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+)?$/.test(x) && !KEIN_NAMENSWORT.test(x);
 export function erkenneBetrifft(text: string): Wert | undefined {
   const anrede = text.match(/sehr geehrte[r]?\s+(frau|herr)\s+((?:dr\.\s+)?[A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
-  if (anrede && (nameKleinAlt() || istNamensWort(anrede[2].replace(/^dr\.\s+/i, "").split(/\s+/)[0]))) return w(`${anrede[1][0].toUpperCase()}${anrede[1].slice(1).toLowerCase()} ${anrede[2]}`, true, `Anrede „${anrede[0].trim()}“`);
+  if (anrede && !istRolle(anrede[2]) && (nameKleinAlt() || istNamensWort(anrede[2].replace(/^dr\.\s+/i, "").split(/\s+/)[0]))) return w(`${anrede[1][0].toUpperCase()}${anrede[1].slice(1).toLowerCase()} ${anrede[2]}`, true, `Anrede „${anrede[0].trim()}“`);
   const anredeFamilie = text.match(/(?:sehr geehrte|liebe)\s+familie\s+([A-ZÄÖÜ][\wäöüß-]+)/i);
   if (anredeFamilie) return w(`Familie ${anredeFamilie[1]}`, true, `Anrede „${anredeFamilie[0].trim()}“`);
   // ausdrücklich genannte Person (Schüler, Kind, Patient) – vor dem Anschriftfeld, das bei Schulbriefen nur die Eltern nennt
   const rolle = text.match(/(?:patient(?:in)?|schüler(?:in)?|kind|versicherte[r]?)\s*:\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)?)/i);
-  if (rolle) return w(rolle[1], true, `„${rolle[0].trim()}“`);
+  if (rolle && !istRolle(rolle[1])) return w(rolle[1], true, `„${rolle[0].trim()}“`);
   const feld = text.match(/^(herrn|frau)\s*\n?\s*([A-ZÄÖÜ][\wäöüß-]+(?:\s[A-ZÄÖÜ][\wäöüß-]+)+)/im);
   // 0.4.45: der Name endet an der Zeile (vorher „Herr Feldmark\nAhornweg“ – die Straße der nächsten Zeile hing mit dran)
   // Prüf-Sitzung 17.12. (Punkt 15): „Herrn Amtsrat⏎Tore Sandmoor“ – ein Titel allein auf der Zeile ist nicht der Name
@@ -498,7 +498,7 @@ export function erkenneBetrifft(text: string): Wert | undefined {
     const zeile = titel.test(zeilen[0] || "") && zeilen[1] ? zeilen[1] : zeilen[0] || "";
     // 0.4.48 (Klaus' Abrechnungen 2005: Person „Herr zus“): der Nachname beginnt groß und ist kein Kürzel – die Suche ohne Groß-/Kleinschreibung nahm sonst „zus.“
     const woerter = zeile.split(/\s+/), name = nameKleinAlt() ? woerter.slice(-1)[0] : [...woerter].reverse().find(istNamensWort);
-    if (name) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${name}`, true, "Anschriftfeld"); }
+    if (name && !istRolle(zeile)) return w(`${/herrn/i.test(feld[1]) ? "Herr" : "Frau"} ${name}`, true, "Anschriftfeld"); }
   const familie = text.match(/^familie\s+([A-ZÄÖÜ][\wäöüß-]+)/im);
   if (familie) return w(`Familie ${familie[1]}`, true, "Anschriftfeld „Familie …“");
   // 0.4.45 (HS4/Klaus 17.12.): ein Kennzeichen ist der Bezug „Fahrzeug“ (Datei.fahrzeug, Sieb 5), nicht die Person
@@ -759,6 +759,26 @@ export function absenderSchnitt(s: string): string {
   if (rf) { const ende = rf.index + rf[0].length, rest = t.slice(ende).trim(); if (rest && FORM_WORT.test(rest)) t = t.slice(0, ende); }
   return t.replace(/[\s,;:·|*–-]+$/, "").trim();
 }
+// 0.4.61 (Klaus 24.12.2026): der Werbespruch eines Telefonanbieters („… einfach gut verbunden“) wurde Absender, ein Satzstück landete so im Titel. Solche Zeilen nie
+// nehmen, lieber leer lassen. Mit Rechtsform und bei Behörden gilt die Regel nie („Mehr Leben e. V.“, „Amt für …“).
+const SPRUCH_NEBENSATZ = /,\s*(?:was|wo|wie|weil|damit|dass|wenn|denn)\s/i;
+const SPRUCH_FUERWORT = /(?<![\p{L}-])(?:uns|unser(?:e[mnrs]?)?|euch|wir|ich|ihnen|ihre[mnrs]|dich|dir|deine[mnrs]|sie)(?![\p{L}-])/iu;
+const SPRUCH_ANFANG = /^(?:einfach|immer|mehr|besser|ganz|gut|schnell(?:er)?|jetzt|näher|heute|morgen|so|hier|da|alles|zusammen|gemeinsam|willkommen|vielen|danke|herzlich(?:en)?|weil|damit|wenn|entdecken?|erleben?|genie(?:ß|ss)en?|mach(?:en|t)?)\s+(?:sie\s+)?/iu;
+const SPRUCH_MEHR = /^(?:mehr|alles)\s+\S+\s+(?:für|als|zum|zur|im|aus)(?!\p{L})/iu;
+const SPRUCH_ENDE = /\s(?:ver|be|ge|er|ent)\p{Ll}{3,}(?:t|en)$/u, KEIN_SPRUCH_ENDE = /(?:schaft|heit|keit|amt|markt|dienst|anstalt|rat|stift|gericht)$/;
+const SATZ_WORT = /(?<!\p{L})(?:informieren|möchten|können|finden|erhalten|haben|hat|ist|sind|wird|werden|wurden?|bitte|nicht|auch|noch|sowie|hiermit|anbei)(?!\p{L})/u;
+/** Werbespruch oder Satzstück statt eines Namens? */
+export function istWerbespruch(wert: string): boolean {
+  if ((globalThis as { __werbespruchAlt?: boolean }).__werbespruchAlt) return false;
+  const s = wert.replace(/\s+/g, " ").trim(); if (!/\s/.test(s) || RECHTSFORM_ENDE.test(s) || RECHTSFORM.test(s) || GEBIET.test(s)) return false;
+  return (/\p{L}[!?]$/u.test(s) && s.split(" ").length >= 4) || // „Praxis Dr. Muster?“ ist ein Lesefehler
+     SPRUCH_NEBENSATZ.test(s) || SPRUCH_FUERWORT.test(s) || /^\p{Ll}/u.test(s.slice(SPRUCH_ANFANG.exec(s)?.[0].length ?? s.length)) || SPRUCH_MEHR.test(s) || SATZ_WORT.test(s) || (SPRUCH_ENDE.test(s) && !KEIN_SPRUCH_ENDE.test(s));
+}
+/** Nie ein Absender: Tabellenkopf einer Abrechnung, Werbespruch, Satzstück. */
+export const nieAbsender = (s: string): boolean => istTabellenkopf(s) || istWerbespruch(s);
+/** Rolle statt Name („Sehr geehrter Festnetz-Kunde“, „Liebes Mitglied“) – nie eine Person. */
+const ROLLE_STATT_NAME = /(?<!\p{L})(?:\p{L}+-?)?(?:kund(?:e|en|in|innen))$|^(?:mitglied(?:er)?|nutzer(?:in)?|teilnehmer(?:in)?|abonnent(?:in)?|interessent(?:in)?|versicherte[nr]?|verbraucher(?:in)?|vertragspartner(?:in)?)$|-(?:mitglied|nutzer(?:in)?|leser(?:in)?|partner(?:in)?|mieter(?:in)?|teilnehmer(?:in)?|abonnent(?:in)?)$/iu;
+export const istRolle = (name: string): boolean => !(globalThis as { __werbespruchAlt?: boolean }).__werbespruchAlt && name.replace(/^(?:herrn?|frau|familie)\s+/i, "").trim().split(/\s+/).some((x) => ROLLE_STATT_NAME.test(x));
 const tabellenkopfAlt = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
 const KOPF_WORT = /^(brutto|netto|steuerklasse|stkl\.?|anteil|anteile|tage|summe|betrag|beträge|lohnart|bezeichnung|menge|faktor|satz|abzüge|abzug|bezüge|monat|jahr|kumuliert|gesamt|arbeitgeber|arbeitnehmer|ag|an|kv|rv|av|pv|uv|sv|lst|kist|soli|solz|st|kirchensteuer|lohnsteuer|einheit|stunden|std\.?|zuschlag|zulage|freibetrag|kinder|kinderfreibetrag|konfession|gruppe|schlüssel|pgr|bgr)$/i;
 /** 0.4.48 (Klaus' Abrechnungen 2004: „SV-Tage KV RV AV PV St-Tage SV-AG Anteil“ war der Absender): eine Zeile aus Spaltenköpfen und Abkürzungen der
@@ -780,7 +800,7 @@ export function istArbeitsagentur(kopf: string): boolean {
   return !/ärztlicher dienst/i.test(z.slice(0, 12).join(" ")) && z.slice(0, 3).some((x, i) => /^(?:[^\s]{1,3}\s+){0,2}(?:Bundesagentur für Arbeit|Agentur für Arbeit|Jobcenter)(?!\p{L})/iu.test(x) && !/^(?:an|zu)\s/i.test(x) && !/^an(?: (?:die|das))?:?$/i.test(z[i - 1] || ""));
 }
 export function absenderSauber(s: string): string {
-  if (istTabellenkopf(s)) return "unbekannt";
+  if (nieAbsender(s)) return "unbekannt";
   // Prüf-Sitzung 17.12. (Punkt 15): eine Überschrift ist kein Absender („Lohnsteuerkarte 1996“, „Lohnsteuerbescheinigung 2024“)
   if (/^(ausdruck der\s+)?(elektronischen?\s+)?lohn\s*steuer\s*-?\s*(karte|bescheinigung)\b/i.test(s.trim())) return "unbekannt";
   // 0.4.48 (HS5 20.12., Klaus' Bild – Lohnsteuerbescheinigungen): die ganze Anschriftzeile mit „*“-Trennern („Firma GmbH*Straße 6*PLZ Ort“) und

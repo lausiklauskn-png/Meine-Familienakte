@@ -9,6 +9,8 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.143: Tempo mit 600 Unterlagen (gemerkter Registerstand, Zusammenhänge in Stücken), Fristen-Sammler mit sofortiger Wirkung, Arbeitszeichen, keine Fristen aus Kontoauszügen, „Als Nächstes“ nach Tag, Vergleich „gleiche Person“
+  // 2.28.143: Verknüpfungen (Absender, Person, Vorgang) im selben Register-Schreiben wie die Unterlage, Zahl läuft mit, „Ansehen“ zur Bibliothek, Nachtrag fehlender Vorgänge, Register-Vorgänge stellen sich bei Zusammenstoß an
   // 2.28.142: Übergabe vieler Dateien (Android SafOrdner: eine Abfrage je Ordner; Meldung sofort je Datei), gleicher Name + Größe ist kein Beweis mehr, Index mit Prüfsumme der gesendeten Bytes, Organizer 0.4.60
   // 2.28.141: Titel nach Schema (lib/titel-schema.ts: Übergabe mit „von Hand“, „Titel anpassen (n)“, Dateiname beim Teilen/Drucken), KI-Vorschläge im Stapel bleiben, Maske: Rollen nebeneinander, Organizer 0.4.59 mit gemeinsamem Namensbaustein (lib/sortierkern/namen.ts)
   // 2.28.140: Klauseln in Kredit- und Versicherungsverträgen sind keine Gesundheitsangabe (lib/gesundheit-ki.ts), Organizer 0.4.57 mit Sortier-Kern

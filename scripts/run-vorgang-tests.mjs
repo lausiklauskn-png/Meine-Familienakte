@@ -101,4 +101,19 @@ test("2.28.122: offener Vorgang gleichen Namens wird genutzt (Groß/klein, Leerz
   assert.equal(offenerVorgangNamens([jung, alt], "Garage").id, "VORG-5", "bei zweien der älteste");
   assert.equal(offenerVorgangNamens(records, ""), null);
 });
+const { vorgangNeuErlaubt, uebergabeVorgaenge } = await import("../lib/vorgang.ts");
+test("2.28.143: neuer Vorgang nur bei zwei Briefen desselben Namens und einem aus den letzten 12 Monaten – oder selbst im Organizer vergeben", () => {
+  const e = (vorgang, datum, von = "ki") => ({ vorgang, datum, ...(von ? { von } : {}) });
+  const s = vorgangNeuErlaubt([e("Mieterhöhung", "2026-10-01"), e("mieterhöhung ", "2015-01-01"), e("Jährliche Mitteilung 2014", "2014-03-01"), e("Jährliche Mitteilung 2014", "2014-04-01"), e("Einzelbrief", "2026-12-01"), e("Selbst vergeben", "2012-01-01", "du"), e("Ohne Angabe", "2026-12-01", ""), e("Ohne Angabe", "2026-12-02", ""), e("Ohne Datum", undefined), e("Ohne Datum", null), e("", "2026-12-01")], "2026-12-24");
+  assert.deepEqual([...s].sort(), ["mieterhöhung", "selbst vergeben"]);
+});
+test("2.28.143 Aufräumen: nur Vorgänge aus der Übergabe mit einem oder nur alten Briefen; von dir Bearbeitetes nicht vorgewählt; eigene und passende nie", () => {
+  const Q = "Datei-Organizer", v = (id, title, mehr = {}) => ({ ...rec(id, "case", { title }, "aktiv"), source: Q, notes: null, ...mehr });
+  const d = (id, documentDate) => ({ id, originalName: `${id}.pdf`, documentDate }), r = (doc, fall, source = Q) => ({ id: `${doc}-${fall}`, fromType: "document", fromId: doc, toType: "case", toId: fall, relationType: "gehört zu", createdAt: "x", source, notes: null });
+  const l = uebergabeVorgaenge({ records: [v("VORG-000101", "Einzeln"), v("VORG-000102", "Alt"), v("VORG-000103", "Passt"), v("VORG-000104", "Eigener", { source: "Von Hand" }), v("VORG-000105", "Mit Notiz", { notes: "wichtig" }), v("VORG-000106", "Umbenannt"), v("VORG-000107", "Mit Aufgabe"), v("VORG-000108", "Erledigt", { status: "erledigt" })],
+    documents: [d("a", "2026-11-01"), d("b", "2014-01-01"), d("c", "2015-01-01"), d("e", "2026-11-02"), d("f", "2010-01-01")],
+    relations: [r("a", "VORG-000101"), r("b", "VORG-000102"), r("c", "VORG-000102"), r("a", "VORG-000103"), r("e", "VORG-000103"), r("b", "VORG-000104"), r("b", "VORG-000105"), r("b", "VORG-000106"), r("b", "VORG-000107"), { ...r("T", "VORG-000107"), fromType: "task" }],
+    auditLog: [{ action: "Datensatz angelegt", recordId: "VORG-000101" }, { action: "Verknüpfung angelegt", recordId: "x", details: "a → VORG-000101 wurde verknüpft" }, { action: "Vorgang geändert", recordId: "VORG-000106" }] }, "2026-12-24", [Q]);
+  assert.deepEqual(l.map((x) => [x.titel, x.zusatz, x.bearbeitet]), [["Alt", "2 Briefe · 2015", false], ["Einzeln", "1 Brief · 2026", false], ["Mit Aufgabe", "1 Brief · 2014", true], ["Mit Notiz", "1 Brief · 2014", true], ["Umbenannt", "1 Brief · 2014", true]]);
+});
 console.log(`Vorgang (Bausitzung G): ${count} Proben grün`);

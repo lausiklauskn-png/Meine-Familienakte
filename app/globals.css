@@ -3565,10 +3565,13 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .ki-dialog [data-ki-wege] { align-items: center; }
 
 /* Gerätetest 02.12.2026 (Entwurf Punkt 1 und 3): „Jetzt dran“ im blauen Feld, schnelle Wege darunter. */
-.hero-jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 7px; margin-top: 8px; }
+/* 2.28.143: höchstens zwei Karten – sie teilen sich die ganze Breite (vorher vier Spalten, Titel gekürzt trotz freiem Platz); kein grüner Balken mehr davor (Rest von .priority-recent) */
+.hero-jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 7px; margin: 8px 0 0; border-left: 0; }
 .hero-jetzt > button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: #41799f; color: white; font: inherit; text-align: left; cursor: pointer; }
+/* Marke nach dem Zurückspringen: nur der Rahmen, hell auf Blau – die allgemeine helle Fläche machte die weiße Schrift unlesbar */
+.hero-jetzt > button.zurueck-hier { outline: 2px solid #fff !important; outline-offset: 0; background-color: #41799f !important; }
 .hero-jetzt > button:hover, .hero-jetzt > button:focus-visible { border-color: rgba(255,255,255,.55); }
-.hero-jetzt > button > span:nth-child(2) { flex: 1; min-width: 0; }
+.hero-jetzt > button > span:first-child { flex: 1; min-width: 0; }
 .hero-jetzt strong, .hero-jetzt small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero-jetzt strong { font-size: .8rem; }
 .hero-jetzt small { color: #dcecf3; font-size: .68rem; }
@@ -4950,3 +4953,20 @@ main.site-main:has(.fa-wfpdf-rahmen) { padding-bottom: 0; min-height: 0; }
 main.site-main:has(.fa-wfpdf-rahmen)::after { display: none; }
 /* 2.28.141: „Titel anpassen (n)“ mit ⓘ dahinter im Filter der Bibliothek */
 .schema-titel-zeile { display: inline-flex; align-items: center; gap: var(--knopf-luecke); justify-self: start; }
+/* 2.28.143 Zeile „n Briefe sind noch keinem Vorgang zugeordnet“ (app/nachtrag-zeile.tsx): je Vorgang eine Zeile, die Briefe darunter eingerückt */
+.nachtrag-gruppe { display: flex; align-items: center; gap: var(--knopf-luecke, 6px); min-height: var(--zeile-hoehe, 2.25rem); min-width: 0; }
+.nachtrag-gruppe .vorbild-alle-haken { flex: 1 1 auto; min-width: 0; }
+.nachtrag-gruppe .text-link { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.nachtrag-briefe { list-style: none; margin: 0; padding: 0 0 0 1.5rem; }
+.vorbild-liste .nachtrag-briefe li label { width: 100%; }
+/* 2.28.143 Arbeitszeichen (app/arbeitszeichen.tsx): Ring ums Logo und kurzes Wort auf der Versionszeile, ab 0,3 s. Nur transform/opacity bewegt – das läuft weiter, während die
+   Seite rechnet. Maße in rem (wachsen mit A··A); nimmt keinen Tipp an. */
+.site-brand { position: relative; }
+.arbeitszeichen { position: absolute; inset: 0; pointer-events: none; opacity: 0; animation: arbeit-da .15s .3s linear forwards; }
+.arbeitszeichen i { position: absolute; left: 0; top: 50%; width: 2.125rem; height: 2.125rem; margin-top: -1.0625rem; box-sizing: border-box; border-radius: 50%; border: .25rem solid #cfe0ea; border-top-color: var(--navy); background: #fff; animation: arbeit-dreh 1s steps(16) infinite; }
+.arbeitszeichen b { position: absolute; left: 2.625rem; right: 0; bottom: 0; overflow: hidden; text-align: left; background: #fff; color: var(--navy); font-size: .8125rem; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+@keyframes arbeit-da { to { opacity: 1; } }
+@keyframes arbeit-dreh { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .arbeitszeichen i { animation-duration: 3s; } }
+html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
+.frist-mehrfach { color: var(--muted); font-weight: 600; }
