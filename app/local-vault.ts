@@ -22,7 +22,8 @@ import { kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { ergaenzung, lebenderTermin, merkerAus } from "../lib/kalender-doppelte.ts";
 import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
-import { zusammenfuehrenPlan } from "../lib/vorgang.ts";
+import { offenerVorgangNamens, zusammenfuehrenPlan } from "../lib/vorgang.ts";
+import { fehlendeVerknuepfungen, type NachtragEintrag } from "../lib/verknuepfung-nachtrag.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
 import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
@@ -982,14 +983,24 @@ async function writeIndexToRegisterDirectory(resolveDirectory: () => Promise<Fil
 /**
  * Lesen–Ändern–Schreiben am Register ist kein einzelner Schritt: läuft im Hintergrund ein zweiter Vorgang (Kalender-Abgleich,
  * Sicherung), kann das Schreiben mit REGISTER_CONFLICT abgewiesen werden – dabei wurde noch nichts gespeichert. Kurze Vorgänge,
- * die nur das Register ändern, lesen dann den neuen Stand und führen dieselbe Änderung noch einmal aus (höchstens viermal).
+ * die nur das Register ändern, lesen dann den neuen Stand und führen dieselbe Änderung noch einmal aus.
  */
 async function beiKonfliktErneut<T>(vorgang: () => Promise<T>): Promise<T> {
-  for (let versuch = 1; ; versuch++) {
-    try { return await vorgang(); }
-    catch (error) { if (!(error instanceof VaultRegisterError && error.code === "REGISTER_CONFLICT") || versuch >= 4) throw error; }
-  }
+  const zusammenstoss = (error: unknown) => error instanceof VaultRegisterError && error.code === "REGISTER_CONFLICT";
+  if ((globalThis as { __registerVierAlt?: boolean }).__registerVierAlt) for (let versuch = 1; ; versuch++) { try { return await vorgang(); } catch (error) { if (!zusammenstoss(error) || versuch >= 4) throw error; } }
+  // 2.28.143 (Gerätetest 2.28.142, 557 Dateien): vier Versuche reichten bei einem dauernden zweiten Schreiber nicht – 14 von 557 Verknüpfungen gingen verloren. Nach dem
+  // zweiten Zusammenstoß stellt sich der Vorgang an: Angestellte laufen nacheinander, wer neu beginnt, lässt sie vor. Ein zweites Fenster überbrückt die wachsende Pause.
+  // Regel: ein solcher Vorgang ruft in sich keinen zweiten auf (sonst wartet er auf sich selbst).
+  if (REIHE.wartend) await Promise.race([REIHE.ende, new Promise((r) => setTimeout(r, 5000))]);
+  for (let versuch = 1; versuch <= 2; versuch++) { try { return await vorgang(); } catch (error) { if (!zusammenstoss(error)) throw error; } }
+  REIHE.wartend++;
+  const dran = REIHE.ende.then(async () => {
+    for (let versuch = 1; ; versuch++) { try { return await vorgang(); } catch (error) { if (!zusammenstoss(error) || versuch >= 12) throw error; await new Promise((r) => setTimeout(r, Math.random() * Math.min(1000, 40 * versuch * versuch))); } }
+  });
+  REIHE.ende = dran.catch(() => undefined);
+  try { return await dran; } finally { REIHE.wartend--; }
 }
+const REIHE: { ende: Promise<unknown>; wartend: number } = { ende: Promise.resolve(), wartend: 0 };
 
 /** 2.28.126 (Hinweis der Privaten Akte über HS5): auch die übrigen kurzen Register-Änderungen (Titel, Bereich, Zuordnung, Verknüpfung,
  *  Termin, Notiz …) lesen bei REGISTER_CONFLICT neu und führen dieselbe Änderung noch einmal aus – vorher wurde eine gleichzeitige Änderung
@@ -3057,7 +3068,68 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
   });
 }
 
-export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; /** 2.28.142: gleicher Name und gleiche Größe erlaubt (Organizer: schon als anderer Inhalt erkannt); gleicher Inhalt bleibt eine Dublette */ andereDatei?: boolean; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; /** 2.28.136: Prüfsumme des ursprünglichen Briefs, wenn eine bereinigte Kopie kommt */ bereinigtVon?: string; organizerHerkunft?: OrganizerHerkunft | null }) {
+/** 2.28.143 (Gerätetest 2.28.142): was Organizer oder KI zu einer Unterlage nennen. Fehlt die Organisation oder ein offener Vorgang dieses Namens, entsteht der
+ *  Eintrag; Personen werden nie angelegt. */
+export type Verknuepfung = { absender?: string | null; betrifft?: string[]; vorgang?: string | null; quelle: string };
+/** Trägt die Verknüpfungen in ein gelesenes Register ein (ohne Schreiben) und gibt zurück, ob etwas dazukam. Vorhandenes bleibt, nichts doppelt. */
+function verknuepfungEintragen(index: VaultIndex, docId: string, v: Verknuepfung, am: string): boolean {
+  const gleich = (a: unknown, b: string) => String(a || "").trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
+  let dazu = 0;
+  const anlegen = <T extends FamilyRecordType>(recordType: T, data: FamilyRecordPayloadMap[T]) => {
+    const allocation = nextFamilyRecordId(recordType, index.sequences), record = createFamilyRecord({ id: allocation.id, recordType, data, source: v.quelle });
+    index.sequences = allocation.sequences; index.records.push(record as FamilyRecordUnion);
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Datensatz angelegt", recordId: record.id, details: `${recordTypeDefinitions[recordType].label} wurde nach Benutzerbestätigung angelegt.` });
+    return record as FamilyRecordUnion;
+  };
+  const verbinden = (toType: FamilyRecordType, toId: string, relationType: string) => {
+    if (index.relations.some((x) => x.fromType === "document" && x.fromId === docId && x.toType === toType && x.toId === toId && x.relationType === relationType)) return;
+    index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: docId, toType, toId, relationType, createdAt: am, source: v.quelle, notes: null }); dazu++;
+  };
+  if (v.absender?.trim()) { const name = v.absender.trim(); verbinden("organisation", (index.records.find((x) => x.recordType === "organisation" && gleich((x.data as { name?: string }).name, name)) || anlegen("organisation", { name })).id, "Absender"); }
+  for (const name of v.betrifft || []) { const person = name.trim() && index.records.find((x) => x.recordType === "person" && gleich((x.data as { displayName?: string }).displayName, name)); if (person) verbinden("person", person.id, "betrifft"); }
+  if (v.vorgang?.trim()) verbinden("case", (offenerVorgangNamens(index.records, v.vorgang) || anlegen("case", { title: v.vorgang.trim(), caseType: "Vorgang" })).id, "gehört zu");
+  if (dazu) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Verknüpfung angelegt", recordId: docId, details: `${dazu} ${dazu === 1 ? "Verknüpfung" : "Verknüpfungen"} (Absender, Person, Vorgang) nach Benutzerbestätigung angelegt.` });
+  return dazu > 0;
+}
+/** Verknüpfungen zu einer schon abgelegten Unterlage in EINEM Schreiben nachtragen. */
+export async function dokumentVerknuepfen(handle: FileSystemDirectoryHandle, docId: string, v: Verknuepfung) {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle);
+    if (!index.documents.some((d) => d.id === docId)) throw new Error("Die Verknüpfung verweist auf einen nicht vorhandenen Datensatz.");
+    if (verknuepfungEintragen(index, docId, v, new Date().toISOString())) await writeIndex(handle, index);
+  });
+}
+
+/** 2.28.143: Unterlagen, denen Vorgang oder Absender noch fehlt (lib/verknuepfung-nachtrag.ts) – nur lesen. */
+export async function fehlendeVerknuepfungenLesen(handle: FileSystemDirectoryHandle, ausEingang: Map<string, string>) { return fehlendeVerknuepfungen(await readIndex(handle), ausEingang); }
+export type NachtragRueck = { relationen: string[]; eintraege: string[] };
+/** „Zuordnen“: alles in EINEM Register-Schreiben, nur was jetzt noch fehlt. Gibt zurück, was dazukam (für „Rückgängig“). */
+export async function verknuepfungenNachtragen(handle: FileSystemDirectoryHandle, liste: NachtragEintrag[]): Promise<{ n: number; rueck: NachtragRueck }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), vorher = new Set([...index.relations, ...index.records].map((x) => x.id)); let n = 0;
+    const fehlt = new Map(fehlendeVerknuepfungen(index, new Map(liste.filter((e) => e.vorgang).map((e) => [e.id, e.vorgang!]))).map((e) => [e.id, e]));
+    for (const e of liste) { const f = fehlt.get(e.id); if (f && verknuepfungEintragen(index, e.id, { vorgang: e.vorgang && f.vorgang, absender: e.absender && f.absender, quelle: "Nachgetragen, vom Benutzer bestätigt" }, am)) n++; }
+    if (n) await writeIndex(handle, index);
+    return { n, rueck: { relationen: index.relations.filter((x) => !vorher.has(x.id)).map((x) => x.id), eintraege: index.records.filter((x) => !vorher.has(x.id)).map((x) => x.id) } };
+  });
+}
+/** „Rückgängig“: nimmt genau diese Verknüpfungen heraus und die dabei neu entstandenen Einträge, wenn nichts anderes an ihnen hängt. */
+export async function verknuepfungenNachtragZurueck(handle: FileSystemDirectoryHandle, rueck: NachtragRueck) {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), weg = new Set(rueck.relationen), betroffen = new Set(index.relations.filter((x) => weg.has(x.id)).map((x) => x.fromId));
+    if (!betroffen.size) return;
+    index.relations = index.relations.filter((x) => !weg.has(x.id));
+    const benutzt = new Set(index.relations.flatMap((x) => [x.fromId, x.toId])), leer = new Set(rueck.eintraege.filter((id) => !benutzt.has(id)));
+    index.records = index.records.filter((x) => !leer.has(x.id));
+    for (const id of betroffen) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Nachtrag zurückgenommen", recordId: id, details: `${id} ↔ Vorgang/Absender: Die nachgetragene Verknüpfung wurde wieder entfernt und wird nicht erneut angeboten.` });
+    await writeIndex(handle, index);
+  });
+}
+
+export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; /** 2.28.142: gleicher Name und gleiche Größe erlaubt (Organizer: schon als anderer Inhalt erkannt); gleicher Inhalt bleibt eine Dublette */ andereDatei?: boolean; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; /** 2.28.136: Prüfsumme des ursprünglichen Briefs, wenn eine bereinigte Kopie kommt */ bereinigtVon?: string; organizerHerkunft?: OrganizerHerkunft | null; /** 2.28.143: Absender, Personen, Vorgang – im selben Register-Schreiben wie das Dokument */ verknuepfung?: Verknuepfung }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   let index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
@@ -3133,6 +3205,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     if (index.relations.some((relation) => relation.fromType === "document" && relation.fromId === item.id && relation.toType === link.toType && relation.toId === link.toId)) continue;
     index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: item.id, toType: link.toType, toId: link.toId, relationType: link.relationType, createdAt: addedAt, source: "Bestätigter Dokumenteneingang", notes: null });
   }
+  if (data.verknuepfung) verknuepfungEintragen(index, item.id, data.verknuepfung, addedAt);
   index.auditLog.unshift({ id: crypto.randomUUID(), at: addedAt, action: "Dokument erfasst", recordId: item.id, details: `${item.originalName} wurde nach Benutzerbestätigung registriert; ${data.assignmentLinks?.length || 0} vorhandene Zuordnung${data.assignmentLinks?.length === 1 ? "" : "en"} verknüpft.${data.scanPageCount ? ` PDF aus ${data.scanPageCount} Scan-Seite${data.scanPageCount === 1 ? "" : "n"}; ${scanOriginals.length ? "Originalaufnahmen als Anlagen behalten" : "keine zusätzlichen Scan-Fotos gespeichert"}.` : ""}` }); };
   // A5: Schlägt das Registerschreiben fehl, bleibt keine Dateileiche zurück.
   const rueckgaengig = async () => {
@@ -3370,7 +3443,7 @@ export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle
  *  Rückgabe: null = kein vorhandenes Dokument (dann wird normal abgelegt). */
 export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirectoryHandle, file: File, neu: AktualisierungsNeu, personen?: { ids: string[]; quellen: string[]; namen?: Record<string, string> },
   // 2.28.132: Herkunft (Quelldatei + Seiten) und Text des Briefs – erkennen denselben Brief auch mit anderen Bytes; `vergeben` = in dieser Übergabe schon zugeordnet
-  wieder?: { bereinigtVon?: string; fassungVon?: string; /** nur finden, nichts ändern (Original einer Fassung) */ nurFinden?: boolean; herkunft?: OrganizerHerkunft; text?: string; vergeben?: ReadonlySet<string> }): Promise<{ document: LocalDocument; aenderungen: string[]; wie: string } | null> {
+  wieder?: { bereinigtVon?: string; fassungVon?: string; /** nur finden, nichts ändern (Original einer Fassung) */ nurFinden?: boolean; herkunft?: OrganizerHerkunft; text?: string; vergeben?: ReadonlySet<string>; /** 2.28.143: fehlende Verknüpfungen im selben Schreiben ergänzen */ verknuepfung?: Verknuepfung }): Promise<{ document: LocalDocument; aenderungen: string[]; wie: string } | null> {
   return kurzErneut(async () => {
     if (organizerAktualisierenAlt()) return null;
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
@@ -3397,6 +3470,10 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     const herkunftNeu = !!wieder?.herkunft && !document.organizerHerkunft && !organizerHerkunftAlt();
     if (herkunftNeu) document.organizerHerkunft = wieder!.herkunft!;
     if (treffer.wie === "text") aenderungen.push("derselbe Brief (neu getrennt, Text gleich) – Datei bleibt die vorhandene");
+    // 2.28.143: eine frühere Übergabe kann vor dem Verknüpfen beendet worden sein – der Vorgang (und ein ganz fehlender Absender) kommt dazu, Vorhandenes bleibt
+    const v = wieder?.verknuepfung, hatAbsender = index.relations.some((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "organisation" && r.relationType === "Absender");
+    const verknuepft = !!v && verknuepfungEintragen(index, document.id, { quelle: v.quelle, vorgang: v.vorgang, absender: hatAbsender ? null : v.absender }, new Date().toISOString());
+    if (verknuepft && !aenderungen.length && !herkunftNeu) await writeIndex(handle, index);
     if (aenderungen.length || herkunftNeu) {
       const am = new Date().toISOString();
       if (felder.titel !== undefined) document.titel = felder.titel;
@@ -4560,6 +4637,7 @@ export async function createLocalFamilyRecord<T extends FamilyRecordType>(
     notes?: string | null;
   },
 ) {
+  return kurzErneut(async () => { // 2.28.143: neu lesen und wiederholen, wenn ein anderer Vorgang dazwischen schrieb – vorher ging der Eintrag samt Verknüpfung verloren
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const allocation = nextFamilyRecordId(input.recordType, index.sequences);
@@ -4569,6 +4647,7 @@ export async function createLocalFamilyRecord<T extends FamilyRecordType>(
   index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Datensatz angelegt", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label} wurde nach Benutzerbestätigung angelegt.` });
   await writeIndex(handle, index);
   return record;
+  });
 }
 
 export async function createLocalFamilyRelation(
@@ -4693,6 +4772,7 @@ export async function rejectLocalContextLink(handle: FileSystemDirectoryHandle, 
 }
 
 export async function removeLocalContextLink(handle: FileSystemDirectoryHandle, relationId: string) {
+  return kurzErneut(async () => {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const relation = index.relations.find((item) => item.id === relationId);
@@ -4704,6 +4784,7 @@ export async function removeLocalContextLink(handle: FileSystemDirectoryHandle, 
   index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenhang gelöst", recordId: relation.id, details: `${relation.fromId} ↔ ${relation.toId}: Nur die Verbindung wurde entfernt; beide Datensätze blieben erhalten.` });
   await writeIndex(handle, index);
   return relation;
+  });
 }
 
 export async function changeLocalContextLink(handle: FileSystemDirectoryHandle, input: {
@@ -5205,6 +5286,10 @@ function memoryMediaKind(file: File): MemoryMediaReference["kind"] {
 }
 
 export async function createLocalMemoryBundle(handle: FileSystemDirectoryHandle, input: CreateLocalMemoryInput) {
+  // mit Fotos oder Videos ein Versuch wie bisher: die Dateien liegen schon im Ordner dieses Eintrags
+  return input.mediaFiles.length ? createLocalMemoryBundleEinmal(handle, input) : kurzErneut(() => createLocalMemoryBundleEinmal(handle, input));
+}
+async function createLocalMemoryBundleEinmal(handle: FileSystemDirectoryHandle, input: CreateLocalMemoryInput) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const originalText = input.originalText.trim();
   if (!originalText && !input.mediaFiles.length) throw new Error("Bitte einen Text diktieren, schreiben oder mindestens ein Foto beziehungsweise Video auswählen.");

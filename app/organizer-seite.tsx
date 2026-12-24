@@ -16,7 +16,7 @@ import { ORGANIZER_BRIEF, dateiKopieren, type BriefAntwort } from "./organizer-a
 import { istAbbruch, ordnerHolen, ordnerNativDa } from "./ordner-quelle";
 import { lernFremdZaehlen } from "./lern-zaehler";
 import { arbeitDienst } from "./arbeit-dienst";
-import { vorgangEnde, vorgangMelden, vorgangStumm } from "../lib/hintergrund";
+import { VORGANG_ZIEL, vorgangEnde, vorgangMelden, vorgangStumm } from "../lib/hintergrund";
 import { leserWaehlen, leserWahl } from "./lesekern";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
 import { stapelOrdnerGemerkt, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
@@ -99,12 +99,18 @@ const annahmeAlt = () => !!(window as unknown as { __annahmeZeileAlt?: boolean }
 const annahme = {
   start(gesamt: number) { if (annahmeAlt()) return; vorgangStumm("eingang-lesen", true); vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n: 0, gesamt, text: "liest die Dateien ein" }); },
   stand(n: number, gesamt: number, text: string) { if (!annahmeAlt()) vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n, gesamt, text }); },
-  ende(abgelegt?: number, zurueck = 0) {
+  ende(abgelegt?: number, zurueck = 0, wo = "") {
     if (annahmeAlt()) return; vorgangStumm("eingang-lesen", false);
     if (abgelegt === undefined) { vorgangEnde(ANNAHME_ID); return; }
-    vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, fertig: true, text: `✓ ${abgelegt} in der Familienakte abgelegt${zurueck ? ` · ${zurueck} zurück im Organizer` : ""}` });
+    vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, fertig: true, text: `✓ ${abgelegt} in der Familienakte abgelegt${zurueck ? ` · ${zurueck} zurück im Organizer` : ""}${wo ? ` · ${wo}` : ""}`, ...(abgelegt ? { link: { text: "Ansehen", ziel: "bibliothek-neu" } } : {}) });
   },
 };
+/** 2.28.143 (Klaus: „wo sind sie denn?“): wo das Abgelegte liegt – „in der Bibliothek: Wohnen & Energie 210, Verträge 96 und 3 weitere Bereiche“. */
+export function bereicheText(je: Record<string, number>, hoechstens = 2) {
+  const l = Object.entries(je).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "de")); if (!l.length) return "";
+  const rest = l.length - hoechstens;
+  return `in der Bibliothek: ${l.slice(0, hoechstens).map(([b, n]) => `${b} ${n}`).join(", ")}${rest > 0 ? ` und ${rest} ${rest === 1 ? "weiterer Bereich" : "weitere Bereiche"}` : ""}`;
+}
 /** Leistenmeldung: „Familienakte verarbeitet 4 von 97 · Datei 4 von 97 · Seite 12 von 40 · Name.pdf“ → Titel vor dem ersten „ · “, Rest als Text. */
 const leiste = (t: string) => { const i = t.indexOf(" · "); return i < 0 ? { titel: t, text: "" } : { titel: t.slice(0, i), text: t.slice(i + 3) }; };
 (window as unknown as { FamilienakteRahmen?: FamilienakteRahmen }).FamilienakteRahmen = {
@@ -198,8 +204,8 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   useEffect(() => { const h = () => window.setTimeout(() => rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-leeren" }, location.origin), 300);
     window.addEventListener(ORGANIZER_LEEREN, h); return () => window.removeEventListener(ORGANIZER_LEEREN, h); }, []);
   const [bereit, setBereit] = useState(false);
-  const [meldung, setMeldung] = useState<{ ok: boolean; text: string; neu?: boolean } | null>(null);
-  const lauf = useRef(new Map<string, { gesamt: number; abgelegt: number; aktualisiert?: number; zurueck: string[]; fehlt: string[] }>());
+  const [meldung, setMeldung] = useState<{ ok: boolean; text: string; neu?: boolean; /** ganzer Satz mit allen Bereichen */ ganz?: string; ansehen?: boolean } | null>(null);
+  const lauf = useRef(new Map<string, { gesamt: number; abgelegt: number; aktualisiert?: number; zurueck: string[]; fehlt: string[]; bereiche: Record<string, number> }>());
   const zurueck = useRef(onZurueck); zurueck.current = onZurueck;
   const knopf = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -250,7 +256,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       if (fertig.length) {
         try { ok = await uebergabe.current({ uebergabe: uid, dateien: fertig, index: new File([plan.index!], ORGANIZER_INDEX, { type: "application/json" }) }); } catch { ok = false; }
         for (const k of fertig) je.push({ uebergabe: uid, pfad: k.pfad, name: k.datei.name, stand: ok ? "angenommen" : "fehler", text: ok ? "Wird in die Familienakte abgelegt …" : "Die Familienakte konnte die Datei nicht annehmen. Ist der Tresor offen?" });
-        if (ok) { lauf.current.set(uid, { gesamt: fertig.length, abgelegt: 0, zurueck: [], fehlt: [...fehlt] }); annahme.stand(0, fertig.length, "legt in die Familienakte ab"); }
+        if (ok) { lauf.current.set(uid, { gesamt: fertig.length, abgelegt: 0, zurueck: [], fehlt: [...fehlt], bereiche: {} }); annahme.stand(0, fertig.length, "legt ab und verknüpft"); }
       }
       if (!ok || !fertig.length) annahme.ende(); // nichts zum Ablegen (oder abgewiesen): die Antwort im Organizer sagt es, keine Zeile bleibt stehen
       const mehrdeutig = offen.filter(doppelName).length;
@@ -274,12 +280,14 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       const a = (e as CustomEvent<BriefAntwort>).detail; if (!a) return;
       rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: "familienakte" }, location.origin); // 2.28.142: der Organizer zählt je Ziel
       const l = lauf.current.get(a.uebergabe); if (!l) return;
-      if (a.stand === "abgelegt") { l.abgelegt++; if (a.text === SCHON_IN_AKTE) l.aktualisiert = (l.aktualisiert || 0) + 1; } else l.zurueck.push(`„${a.name}“ – ${a.text}`);
+      if (a.stand === "abgelegt") { l.abgelegt++; if (a.bereich) l.bereiche[a.bereich] = (l.bereiche[a.bereich] || 0) + 1; if (a.text === SCHON_IN_AKTE) l.aktualisiert = (l.aktualisiert || 0) + 1; } else l.zurueck.push(`„${a.name}“ – ${a.text}`);
       const fertig = l.abgelegt + l.zurueck.length >= l.gesamt;
       // HS2 14.12.: „Neu hinzufügen“ nur, wenn in DIESER Übergabe wirklich eine Datei fehlte – und dann steht es auch im Satz
-      setMeldung({ neu: l.fehlt.length > 0, ok: !l.zurueck.length && !l.fehlt.length, text: `${fertig ? "✓ " : ""}${l.abgelegt} von ${l.gesamt} in der Familienakte abgelegt.${schonInAkteText(l.aktualisiert || 0)}${l.zurueck.length ? ` Zurück im Organizer: ${l.zurueck.join(" · ")}` : ""}${l.fehlt.length ? ` Nicht lesbar: ${l.fehlt.map((n) => `„${n}“`).join(", ")} – bitte neu hinzufügen.` : ""}` });
-      if (fertig) { lauf.current.delete(a.uebergabe); annahme.ende(l.abgelegt, l.zurueck.length); }
-      else annahme.stand(l.abgelegt + l.zurueck.length, l.gesamt, "legt in die Familienakte ab");
+      const satz = (wo: string) => `${fertig ? "✓ " : ""}${l.abgelegt} von ${l.gesamt} in der Familienakte abgelegt${wo ? ` – ${wo}` : ""}.${schonInAkteText(l.aktualisiert || 0)}${l.zurueck.length ? ` Zurück im Organizer: ${l.zurueck.join(" · ")}` : ""}${l.fehlt.length ? ` Nicht lesbar: ${l.fehlt.map((n) => `„${n}“`).join(", ")} – bitte neu hinzufügen.` : ""}`;
+      const wo = fertig ? bereicheText(l.bereiche) : "";
+      setMeldung({ neu: l.fehlt.length > 0, ok: !l.zurueck.length && !l.fehlt.length, text: satz(wo), ganz: satz(fertig ? bereicheText(l.bereiche, 40) : ""), ansehen: fertig && l.abgelegt > 0 });
+      if (fertig) { lauf.current.delete(a.uebergabe); annahme.ende(l.abgelegt, l.zurueck.length, wo); }
+      else annahme.stand(l.abgelegt + l.zurueck.length, l.gesamt, "legt ab und verknüpft");
     };
     window.addEventListener(ORGANIZER_BRIEF, brief);
     return () => window.removeEventListener(ORGANIZER_BRIEF, brief);
@@ -312,7 +320,8 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   return createPortal(<div className="pro-verbund-rahmen organizer-vollbild" hidden={!sichtbar} data-organizer-halter data-organizer-seite={sichtbar ? (bereit ? "bereit" : "laedt") : undefined} role="dialog" aria-modal="true" aria-label="Datei-Organizer">
     {sichtbar && <div className="pro-verbund-kopf organizer-kopf" data-organizer-kopf>
       <h2>Datei-Organizer<small>Dateien sortieren, dann an die Akte übergeben</small></h2>
-      {meldung && <span className={`organizer-meldung${meldung.ok ? "" : " schlecht"}`} role="status" aria-live="polite" title={meldung.text} data-organizer-meldung>{meldung.text}</span>}
+      {meldung && <span className={`organizer-meldung${meldung.ok ? "" : " schlecht"}`} role="status" aria-live="polite" title={meldung.ganz || meldung.text} data-organizer-meldung>{meldung.text}</span>}
+      {meldung?.ansehen && <button type="button" className="button secondary klein" onClick={() => window.dispatchEvent(new CustomEvent(VORGANG_ZIEL, { detail: { ziel: "bibliothek-neu" } }))} title="Die eben abgelegten Unterlagen in der Dokumentenbibliothek zeigen" data-organizer-ansehen>Ansehen</button>}
       {meldung?.neu && <button type="button" className="button secondary klein" onClick={() => rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-zeigen", ziel: "ordner" }, location.origin)} data-organizer-neu-hinzufuegen>Neu hinzufügen</button>}
       <span className="organizer-glocke"><NotizKnopf/></span>
       <button ref={knopf} type="button" className="button secondary klein organizer-zurueck" onClick={() => zurueck.current()} aria-label="Datei-Organizer schließen, zurück zur Familienakte" data-organizer-zurueck><ChevronLeft size={16}/> Akte</button>

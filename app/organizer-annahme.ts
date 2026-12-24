@@ -5,7 +5,7 @@
 // · Jede Datei bekommt ihre eigene Antwort (Nachricht `fa-organizer-brief` an den Rahmen): abgelegt · unbestaetigt · fehlt · fehler.
 //   Was sich nicht ablegen lässt, bleibt nicht im Eingang liegen, sondern geht mit dem Grund an die Zeile im Organizer zurück.
 export type BriefStand = "angenommen" | "abgelegt" | "unbestaetigt" | "fehlt" | "fehler";
-export type BriefAntwort = { uebergabe: string; pfad: string; name: string; stand: BriefStand; text: string };
+export type BriefAntwort = { uebergabe: string; pfad: string; name: string; stand: BriefStand; text: string; /** 2.28.143: Bereich, in dem die Unterlage liegt (für die Schlussmeldung) */ bereich?: string };
 export const ORGANIZER_BRIEF = "familienakte:organizer-brief";
 
 // Herkunft je Eingangskennung (das Datei-Objekt ersetzt der Eingang beim Speichern – darum nie am Objekt merken).
