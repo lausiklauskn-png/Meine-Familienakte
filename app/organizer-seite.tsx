@@ -272,7 +272,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   useEffect(() => {
     const brief = (e: Event) => {
       const a = (e as CustomEvent<BriefAntwort>).detail; if (!a) return;
-      rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text }, location.origin);
+      rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: "familienakte" }, location.origin); // 2.28.142: der Organizer zählt je Ziel
       const l = lauf.current.get(a.uebergabe); if (!l) return;
       if (a.stand === "abgelegt") { l.abgelegt++; if (a.text === SCHON_IN_AKTE) l.aktualisiert = (l.aktualisiert || 0) + 1; } else l.zurueck.push(`„${a.name}“ – ${a.text}`);
       const fertig = l.abgelegt + l.zurueck.length >= l.gesamt;

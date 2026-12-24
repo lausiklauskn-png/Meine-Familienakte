@@ -48,7 +48,7 @@ try {
     let b = [], still = 0;
     for (let vorher = -1; b.length < N && still < 120; ) { await page.waitForTimeout(1000); b = await fr.evaluate(() => window.__briefe); still = b.length === vorher ? still + 1 : 0; vorher = b.length; }
     const dauer = Math.round((Date.now() - t0) / 1000);
-    soll(b.length === N && b.every((x) => x.stand === "abgelegt") && new Set(b.map((x) => x.pfad)).size === N, { antworten: b.length, dauer, schlecht: b.filter((x) => x.stand !== "abgelegt").slice(0, 3) });
+    soll(b.length === N && b.every((x) => x.stand === "abgelegt" && x.ziel === "familienakte") && new Set(b.map((x) => x.pfad)).size === N, { antworten: b.length, dauer, schlecht: b.filter((x) => x.stand !== "abgelegt").slice(0, 3) });
     await page.waitForFunction((n) => (document.querySelector("[data-organizer-meldung]")?.textContent || "").includes(`${n} von ${n} in der Familienakte abgelegt`), N);
     const d = await page.evaluate(async () => { const f = window.__vaultFixture; const x = await f.readLocalVaultData(await f.browserVault()); return x.documents.filter((y) => !y.aussortiert && /^Stapel \d+ – Brief/.test(y.originalName)).map((y) => y.originalName); });
     soll(d.length === N && new Set(d).size === N, { unterlagen: d.length, verschieden: new Set(d).size });
