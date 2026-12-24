@@ -5,7 +5,9 @@ import { zipBauen } from "../lib/zip-schreiben";
 import { belegName, kategorieVon, postenId, steuerCsv, steuermappeJson, uebersichtText, type SteuerMappe, type SteuerPerson, type SteuerSituation } from "../lib/steuermappe";
 import { dateiAusgeben, MAX_AUSGABE_BYTES } from "./dateiausgabe";
 import { dokumentSteuerSetzen, readLocalDocumentFile } from "./local-vault";
-import { proDateiWeitergeben } from "./pro-verbund";
+import { proDateiWeitergeben, uebergabeTresor } from "./pro-verbund";
+import { uebergabeOrtKlaeren } from "./uebergabe-ort";
+import { wohinText } from "../lib/gemeinsamer-tresor";
 import { pdfsZusammenfuegen } from "./stapel";
 import { istAbgebrochen, ohneReste } from "./pdf-rein";
 
@@ -68,6 +70,7 @@ export async function mappeAlsZip(handle: FileSystemDirectoryHandle, mappe: Steu
 /** „An BookLedger geben“: je Beleg eine Übergabe (bezug steuermappe-<jahr>), dann Mappen-PDF, Tabelle und zuletzt steuermappe-<jahr>.json. */
 export async function mappeAnBookLedger(handle: FileSystemDirectoryHandle, mappe: SteuerMappe, situation: SteuerSituation, personen: SteuerPerson[], ich: string | null): Promise<string> {
   if (!mappe.belege.length) throw new Error(`In der Steuermappe ${mappe.jahr} liegt noch kein Beleg.`);
+  if (!await uebergabeOrtKlaeren("bookledgerpro")) return "Nicht übergeben.";
   const bezug = `steuermappe-${mappe.jahr}`;
   const dateien = await belegeLesen(handle, mappe);
   const ausgelassen: string[] = [...dateien.fehlend];
@@ -89,6 +92,6 @@ export async function mappeAnBookLedger(handle: FileSystemDirectoryHandle, mappe
   await proDateiWeitergeben(new File([JSON.stringify(json, null, 2)], `${bezug}.json`, { type: "application/json" }), bezug, "bookledgerpro", bezug);
   // Gemerkt: welcher Posten zuletzt hinausging – eine spätere Korrektur trägt dann „ersetzt“.
   await dokumentSteuerSetzen(handle, mappe.belege.map((b) => ({ id: b.dokument.id, steuer: { ...b.merkmal, uebergeben: postenId(b) } })));
-  return [`Steuermappe ${mappe.jahr} liegt im Tresor für BookLedger bereit: ${n} ${n === 1 ? "Beleg" : "Belege"}, Mappe als PDF, Tabelle und Daten.`,
+  return [`Steuermappe ${mappe.jahr} liegt im Tresor für BookLedger bereit: ${n} ${n === 1 ? "Beleg" : "Belege"}, Mappe als PDF, Tabelle und Daten. ${wohinText((await uebergabeTresor("bookledgerpro").catch(() => null))?.ort, "BookLedgerPro")}`,
     ausgelassen.length ? `Nicht weitergegeben: ${ausgelassen.join(", ")}.` : ""].filter(Boolean).join(" ");
 }

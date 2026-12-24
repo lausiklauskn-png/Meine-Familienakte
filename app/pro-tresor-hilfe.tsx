@@ -29,7 +29,7 @@ export function ProTresorWoLiegtWas({ open = false, onVerbinden, onDokumente, st
     <OrdnerBaum label="Aufbau des gemeinsamen Tresors" wurzel={{
       titel: "Speicher", unter: stand?.ort ? `Gewählt: ${stand.ort.replace(/^content:\/\/[^/]+\/(tree\/)?/, "")}` : "SD-Karte, Gerät, USB-Stick, Laufwerk – oder ein eigener Ordner im Gerät",
       kinder: [{
-        titel: lage ? `Tresor-Hauptordner · ${lage}` : "Tresor-Hauptordner", unter: "Name frei, z. B. „Family-Projekt“ · erkennbar an tresorordner.json · diesen Ordner wählen", art: hauptArt, ziel: verbinden,
+        titel: lage ? `Tresor-Hauptordner · ${lage}` : "Tresor-Hauptordner", unter: "heißt „Family_Projekt_de“ (ältere behalten ihren Namen) · erkennbar an tresorordner.json · diesen Ordner wählen", art: hauptArt, ziel: verbinden,
         kinder: [
           { titel: PRO_TRESOR_FACH, unter: zahlen ? `Diese App: Familienakte · ${unterlagen}` : unterlagen, art: "hervor", ...(onDokumente ? { ziel: onDokumente } : {}) },
           { titel: "Workflow PDF Pro · Private Brain · BookLedgerPro", unter: "Ordner der anderen Pro-Apps" },

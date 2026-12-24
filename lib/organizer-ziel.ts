@@ -57,8 +57,8 @@ export function indexFuer(indexText: string, eintraege: readonly unknown[]): str
 }
 
 /** Satz für die Leiste der Hülle und die Antwort an den Organizer. */
-export function privateAkteAntwort(o: { gesendet: number; gesamt: number; fehler: number; unbestaetigt: number; /** die Sortierung (Index) ließ sich nicht senden */ ohneSortierung?: boolean }, ziel: TresorOrganizerZiel = "private-akte"): string {
-  const teile = [`${o.gesendet === o.gesamt && o.gesamt && !o.ohneSortierung ? "✓ " : ""}${o.gesendet} von ${o.gesamt} ${zielAn(ziel)} übergeben (Pro-Tresor) – ${ziel === "private-brain" ? "es holt" : "sie holt"} die Dateien beim nächsten Öffnen ab.`];
+export function privateAkteAntwort(o: { gesendet: number; gesamt: number; fehler: number; unbestaetigt: number; /** die Sortierung (Index) ließ sich nicht senden */ ohneSortierung?: boolean; /** Ort des Tresors, in dem die Dateien jetzt liegen (2.28.144) */ ort?: string }, ziel: TresorOrganizerZiel = "private-akte"): string {
+  const teile = [`${o.gesendet === o.gesamt && o.gesamt && !o.ohneSortierung ? "✓ " : ""}${o.gesendet} von ${o.gesamt} ${zielAn(ziel)} übergeben (${o.ort ? `Tresor „${o.ort}“` : "Pro-Tresor"}) – ${ziel === "private-brain" ? "es holt" : "sie holt"} die Dateien beim nächsten Öffnen ab.`];
   if (o.fehler) teile.push(`${o.fehler} nicht übergeben – Grund an der Zeile.`);
   if (o.ohneSortierung) teile.push("Die Sortierung ging nicht mit; sie wird beim nächsten Übergeben nachgereicht.");
   if (o.unbestaetigt) teile.push(`${o.unbestaetigt} ${o.unbestaetigt === 1 ? "bleibt" : "bleiben"} im Organizer, bis du sie bestätigst.`);

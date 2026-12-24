@@ -52,7 +52,9 @@ import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
 import { dokumentSuchtext, buildPortalSearchResults, groupSearchResults, orteSuchen, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
-import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, PRO_ZIELE, type ProZiel } from "./pro-verbund";
+import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
+import { aktenUmzugAnbinden, akteUmziehenMitFrage, uebergabeOrtKlaeren } from "./uebergabe-ort";
+import { wohinText } from "../lib/gemeinsamer-tresor";
 import { inMailAppOeffnen, proEingangAbholen } from "./mail-wege";
 import { mailNeuJetzt } from "./mail-neu";
 import { MAIL_OEFFNEN, mailOeffnen, PostfachRahmen, annahmeBereicheSetzen, annahmeVorgaengeSetzen, postfachDa, type AnnahmeZusatz, type PostfachEntwurf } from "./postfach";
@@ -102,7 +104,7 @@ import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { akteInTresorUmziehen, personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { OriginalZeile, type OriginalTat } from "./original-zeile";
@@ -1706,15 +1708,33 @@ function HealthPortalContent() {
       setNotice({ kind: "success", issue: "pro-tresor-anschluss", text: "Das ausgewählte Original liegt geprüft im Pro-Tresor. Der bisherige Bestand wurde beibehalten." });
     } catch (e) { setNotice({ kind: "error", text: e instanceof Error ? e.message : "Das Original wurde nicht übernommen; die Quelle bleibt erhalten." }); }
   };
+  // 2.28.144: „Akte dorthin umziehen …“ aus der Frage vor einer Übergabe (app/uebergabe-ort.ts) – die Seite kennt die geöffnete Akte.
+  useEffect(() => {
+    if (!vaultHandle) return;
+    const handle = vaultHandle;
+    aktenUmzugAnbinden(async (vonId, nachId) => {
+      const r = await akteUmziehenMitFrage(vonId, nachId, async () => {
+        try { return await akteInTresorUmziehen(handle, vonId, nachId, (n, gesamt) => vorgangMelden({ id: "akte-umzug", name: "Akte in den gemeinsamen Tresor umziehen", n, gesamt })); }
+        finally { vorgangEnde("akte-umzug"); }
+      });
+      if (!r) return true; // ohne Umzug geht nur die Übergabe dorthin
+      await refreshLocal(handle);
+      setNotice(r.fehler.length ? { kind: "error", text: `${r.kopiert} Unterlagen sind umgezogen, ${r.fehler.length} liegen noch im bisherigen Tresor: ${r.fehler.slice(0, 2).join(" · ")}` }
+        : { kind: "success", text: `✓ Deine Akte liegt jetzt im gemeinsamen Tresor (${r.kopiert} Unterlagen, geprüft). Der alte Ordner blieb liegen; löschen kannst du ihn selbst.` });
+      return true;
+    });
+    return () => aktenUmzugAnbinden(null);
+  }, [vaultHandle]); // eslint-disable-line react-hooks/exhaustive-deps
   const anProApp = async (id: string, ziel: ProZiel) => {
     if (!vaultHandle) return;
     try {
+      if (!await uebergabeOrtKlaeren(ziel)) return;
       const document = localDocuments.find(d => d.id === id);
       if (!document) throw new Error("Die ausgewählte Unterlage ist nicht mehr im geöffneten Bestand.");
       const stored = await readLocalDocumentFile(vaultHandle, id);
       const file = new File([stored], document.originalName, { type: document.mimeType || stored.type, lastModified: stored.lastModified });
       const r = await proDateiWeitergeben(file, id, ziel, document.proUebergabe?.id || document.proBezug);
-      setNotice({ kind: "success", text: r.stand === "im-eingang" ? `${PRO_ZIELE[ziel]} hat diese Fassung bereits im Eingang bestätigt. Die Quelle bleibt erhalten.` : `An ${PRO_ZIELE[ziel]} weitergegeben. Die Zielbestätigung ist noch offen; die Quelle bleibt erhalten. Unter „Tresor & Backup“ kannst du die Bestätigung prüfen.` });
+      setNotice({ kind: "success", text: r.stand === "im-eingang" ? `${PRO_ZIELE[ziel]} hat diese Fassung bereits im Eingang bestätigt. Die Quelle bleibt erhalten.` : `An ${PRO_ZIELE[ziel]} weitergegeben. ${wohinText((await uebergabeTresor(ziel).catch(() => null))?.ort, PRO_ZIELE[ziel])}` });
     } catch (e) { setNotice({ kind: "error", text: proVerbundFehler(e) }); }
   };
   const ausWorkflowPdf = async ({ quelle, dateien, vertraege, bearbeitung, rest }: WfpdfAblage) => {
