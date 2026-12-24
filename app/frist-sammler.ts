@@ -3,7 +3,7 @@
 // Entscheidungen sammeln sich und gehen zusammen in EINEM Schreiben in die Akte. Jede steht im selben Augenblick im Speicher der App (localStorage, je
 // Akte) – wird die App gleich danach geschlossen, trägt sie der nächste Start nach. Gemerkt sind nur Kennung, Titel und Tag; nach dem Schreiben ist es weg.
 import { useSyncExternalStore } from "react";
-import { aktenKennung, fristenEntscheiden, type FristEntscheidung } from "./local-vault";
+import { aktenKennung, fristenEntscheiden, readLocalVaultData, updateLocalScheduleStatus, type FristEntscheidung } from "./local-vault";
 
 const KEY = "familienakte-frist-entscheidungen-v1:", RUHE_MS = 700;
 type Akte = { handle: FileSystemDirectoryHandle; kennung: string; fertig: (r: { weg: number; stimmt: number }, nachtrag: boolean) => Promise<void>; fehler: (e: unknown) => void };
@@ -24,6 +24,7 @@ export async function fristSammlerAnbinden(handle: FileSystemDirectoryHandle, fe
   akte = { handle, kennung, fertig, fehler };
   const frueh = vorher ? [] : wartend, gemerkt = lesen(kennung);
   wartend = [...gemerkt.filter((e) => !frueh.some((x) => x.id === e.id)), ...frueh]; merken(); sagen();
+  await standNachtragen(akte);
   if (wartend.length) await schreiben(!frueh.length);
 }
 export function fristEntscheiden(e: FristEntscheidung) {
@@ -49,6 +50,24 @@ async function schreiben(nachtrag: boolean): Promise<void> {
   })();
   await laeuft;
   if (wartend.length) { window.clearTimeout(uhr); uhr = window.setTimeout(() => void schreiben(false), RUHE_MS); }
+}
+// Abhaken eines Termins: der Tipp steht im App-Speicher, solange geschrieben wird – endet die App mittendrin, holt der nächste Start ihn nach (Fund der Privaten Akte).
+const STAND_KEY = "familienakte-termin-stand-v1:";
+type StandMerker = { id: string; status: Parameters<typeof updateLocalScheduleStatus>[2]; am: string };
+const standLesen = (k: string): StandMerker[] => { try { const l = JSON.parse(localStorage.getItem(STAND_KEY + k) || "[]"); return Array.isArray(l) ? l.filter((e) => e && typeof e.id === "string" && ["offen", "erledigt", "zurückgestellt"].includes(e.status)) : []; } catch { return []; } };
+const standSchreiben = (k: string, l: StandMerker[]) => { if (ohneMerken()) return; try { if (l.length) localStorage.setItem(STAND_KEY + k, JSON.stringify(l)); else localStorage.removeItem(STAND_KEY + k); } catch { /* Speicher voll: es zählt das Schreiben selbst */ } };
+export async function terminStandSetzen(handle: FileSystemDirectoryHandle, id: string, status: StandMerker["status"]) {
+  const k = akte?.handle === handle ? akte.kennung : await aktenKennung(handle), am = new Date().toISOString();
+  standSchreiben(k, [...standLesen(k).filter((e) => e.id !== id), { id, status, am }]);
+  try { return await updateLocalScheduleStatus(handle, id, status); }
+  finally { standSchreiben(k, standLesen(k).filter((e) => !(e.id === id && e.am === am))); }
+}
+async function standNachtragen(a: Akte) {
+  const l = standLesen(a.kennung); if (!l.length) return;
+  const records = new Map((await readLocalVaultData(a.handle)).records.map((r) => [r.id, r])); let n = 0;
+  // nur, was seither niemand geändert hat
+  for (const e of l) { const r = records.get(e.id); if (r && r.status !== e.status && r.status !== "archiviert" && (r.updatedAt || "") < e.am) { await updateLocalScheduleStatus(a.handle, e.id, e.status).catch(() => undefined); n++; } }
+  standSchreiben(a.kennung, []); if (n) await a.fertig({ weg: 0, stimmt: 0 }, true);
 }
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && !ohneMerken()) void fristenJetztSchreiben(); });

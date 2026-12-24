@@ -1,7 +1,7 @@
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
 import { personZuordnen, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
-import { istArbeitsagentur, absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istTabellenkopf, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
+import { istArbeitsagentur, absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istRolle, nieAbsender, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
 import { FOTOS, UNKLAR } from "./kategorien.ts";
 import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
@@ -10,7 +10,7 @@ import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as
 import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag, type BetragRolle } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
-import { BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber } from "./konto.ts";
+import { nieFrist, BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber } from "./konto.ts";
 import { kontoErgaenzen } from "./namen.ts";
 /** Prüfschalter für die Gegenprobe (nur Proben): Kontoauszug wie vor 2.28.131. */
 const kontoauszugAlt = () => !!(globalThis as { __kontoauszugAlt?: boolean }).__kontoauszugAlt;
@@ -105,11 +105,11 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 2.28.124 (Klaus' Abrechnung 2002: Absender war der Empfänger): bei Gehaltsabrechnungen ohne sicheren Briefkopf der Arbeitgeber – „Betriebsstätte …“ bzw.
       // die erste Zeile mit Rechtsform –, nie der Name im Empfängerfeld
       // 0.4.48: „Betriebsstätte“ am Zeilenende nahm nie die nächste Zeile (dort stand der Tabellenkopf „SV-Tage KV RV …“), ein Tabellenkopf ist nie der Arbeitgeber
-      const ohneKopf = (x?: string | null) => (x && !istTabellenkopf(x) ? x : null);
+      const ohneKopf = (x?: string | null) => (x && !nieAbsender(x) ? x : null);
       const betrieb = !regel?.sicher && istGehaltsabrechnung(voll) ? (ohneKopf((tabellenkopfAltS() ? /betriebsst(?:ä|ae)tte\s*:?\s*(.{3,70}?)(?=\s{2,}|\s*[,;·|]|$)/im : /betriebsst(?:ä|ae)tte[ \t]*:?[ \t]*(\S.{2,69}?)(?=\s{2,}|\s*[,;·|]|$)/im).exec(voll)?.[1]?.trim()) || ohneKopf(arbeitgeberZeile(voll))) : null;
       const ag = istLohnsteuerBeleg(voll) ? arbeitgeberZeile(voll) : istMeldebescheinigung(voll) ? meldeAbsender(voll) : betrieb;
       setze(d, "absender", ag ? { wert: ag, sicher: true, grund: istLohnsteuerBeleg(voll) ? "Arbeitgeber auf der Lohnsteuerbescheinigung" : istMeldebescheinigung(voll) ? "Arbeitgeber/Krankenkasse auf der Meldebescheinigung" : "Arbeitgeber auf der Gehaltsabrechnung (Betriebsstätte)", quelle: "regel" }
-        : (regel?.sicher ? regel : absenderWaehlen(voll, { kopf: kopfW, gruss })) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
+        : (regel?.sicher ? regel : ((x) => (x && x.wert !== "unbekannt" && nieAbsender(x.wert) ? undefined : x))(absenderWaehlen(voll, { kopf: kopfW, gruss }))) || regel || { wert: "unbekannt", sicher: false, grund: "kein Absender im Kopf gefunden", quelle: "regel" });
     }
     // Nur ein Bild ohne Text ist ein eigenes Foto; ein PDF ohne lesbaren Text (Scan, Texterkennung fehlgeschlagen) bleibt offen (Training 14.11.2026;
     // Fehlerbehebung, nicht eigens gemessen)
@@ -118,7 +118,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     // 0.4.45 (HS4/Klaus 17.12.): ohne „TAN 22198786“-Reste und lange Ziffernfolgen. („Steht im Briefkopf → sicher“ nicht gebaut: an den Prüfstapeln
     // waren 44 von 93 so sicher gewordenen Absendern falsch – ein offener Absender macht die Datei ohnehin nicht mehr „unsicher“.)
     { const a = d.felder.absender;
-      if (a && a.wert !== "unbekannt" && !d.email?.von) { const sauber = absenderSauber(a.wert); if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist eine Überschrift, kein Absender`, quelle: "regel" } : { ...a, wert: sauber }); } }
+      if (a && a.wert !== "unbekannt" && !d.email?.von) { const sauber = absenderSauber(a.wert); if (sauber !== a.wert) setze(d, "absender", sauber === "unbekannt" ? { wert: "unbekannt", sicher: false, grund: `„${a.wert}“ ist eine Überschrift oder ein Spruch, kein Absender`, quelle: "regel" } : { ...a, wert: sauber }); } }
     // 2.28.128 (HS5/Klaus 19.12.): ein unsicherer Absender wird sicher, wenn er an einer zweiten Stelle steht (Rücksendezeile, Fußzeile mit Impressum,
     // Grußformel); sonst nimmt die Rücksendezeile über dem Anschriftfeld (sicherste Quelle) seinen Platz ein, wenn sie bestätigt ist oder eine Firma nennt
     { const a = d.felder.absender;
@@ -192,7 +192,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
       // Feste Regel zuerst; ist sie nicht sicher, wählt die gelernte Frist-Wahl unter den Daten im Text oder „keine Frist“ (lib/fristwahl.ts)
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
-      setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum));
+      if (!nieFrist(d.felder.schriftstueck?.wert, voll)) setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum)); // 0.4.61: Kontoauszug, Rechnungsabschluss, Gehaltsabrechnung nie
       setze(d, "betrag", erkenneBetrag(voll));
       const g = gehaltLesen(voll);
       // 2.28.124 (Klaus' feste Regel): die Auszahlung UNTER den Nettoabzügen geht vor – gehaltLesen nimmt sonst die erste „Auszahlung“ (alte Formulare: Brutto-Spalte)
@@ -282,7 +282,7 @@ export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von 
  *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
 const lohnRollenAlt = () => !!(globalThis as { __lohnRollenAlt?: boolean }).__lohnRollenAlt;
 const tabellenkopfAltS = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
-export const KERN_STAND = "2.28.142"; // 0.4.59: Konto als Feld · 0.4.58: Agentur für Arbeit nie „Gesundheit“, Logo-Rest vor Behörden weg · 0.4.57: „Pers.-Nr.“ ist eine Personalnummer · 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
+export const KERN_STAND = "2.28.143"; // 0.4.61: Werbespruch und Satzstück nie Absender, „…-Kunde“ nie Person; Konto ohne „BIC“; Kontoauszug und Gehaltsabrechnung ohne Frist · 0.4.59: Konto als Feld · 0.4.58: Agentur für Arbeit nie „Gesundheit“, Logo-Rest vor Behörden weg · 0.4.57: „Pers.-Nr.“ ist eine Personalnummer · 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
 /** Eine schon gesiebte Datei mit den jetzigen Regeln neu einordnen: frisch bis zur bisherigen Stufe sieben.
  *  2.28.125 (HS5 08:04): von Hand Geändertes (Stift, an der Trennlinie gesetzt) bleibt immer; nur Bestätigtes (Haken, „Alles übernehmen“, „Stimmt“, KI)
  *  bleibt, außer der alte Wert ist nach den neuen Regeln falsch (eigener Name als Absender, Eintritt/Geburt/Übergabetag als Datum, bei Gehalt nicht der
@@ -296,11 +296,13 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
   const bestaetigt = (k: string, w?: Wert) => !!(d.bestaetigt?.[k as "kategorie"] || (w && (w.quelle === "du" || w.quelle === "ki")));
   const gehalt = istGehaltsabrechnung(text);
   const falsch = (k: string, a: Wert, n?: Wert): boolean => {
-    if (k === "absender" && !n && istTabellenkopf(a.wert)) return true;
+    if (k === "absender" && !n && nieAbsender(a.wert)) return true;
+    if (k === "frist" && nieFrist((alt.schriftstueck && (vonHand(alt.schriftstueck) || bestaetigt("schriftstueck", alt.schriftstueck)) ? alt : neu).schriftstueck?.wert, text)) return true;
+    if (k === "betrifft" && istRolle(a.wert)) return n?.wert !== a.wert; // 0.4.61: „Herr Festnetz-Kunde“ ist keine Person
     // 0.4.54 (HS5 22.12.2026: „Bewerbungsunterlagen · Name · 17.12.2026“ – der Scan-Tag): ein bestätigtes Datum, dessen Jahr nirgends im Text steht, kam nicht aus dem Dokument
     if (k === "datum" && /^\d{4}-/.test(a.wert) && text.trim() && !new RegExp(`(?<!\\d)${a.wert.slice(0, 4)}(?!\\d)|[./-]\\s?${a.wert.slice(2, 4)}(?!\\d)`).test(text)) return n?.wert !== a.wert;
     if (!n || n.wert === a.wert) return false;
-    if (k === "absender") return istTabellenkopf(a.wert) || istEigenerName(a.wert, text) || (/kontoauszug/i.test(frisch.felder.schriftstueck?.wert || "") && !kontoauszugAlt() && istKontoinhaber(a.wert, text));
+    if (k === "absender") return nieAbsender(a.wert) || istEigenerName(a.wert, text) || (/kontoauszug/i.test(frisch.felder.schriftstueck?.wert || "") && !kontoauszugAlt() && istKontoinhaber(a.wert, text));
     if (k === "datum") {
       const [j, m, t] = a.wert.split("-"), roh = `${t}\\.${m}\\.(?:${j}|${j.slice(2)})`;
       if (new RegExp(`(?:eintritt|austritt|geburt\\w*|geb\\.|geboren)[^\\n]{0,20}?${roh}`, "i").test(text)) return true;
@@ -318,8 +320,8 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
     let w = n;
     if (a && vonHand(a)) w = a;
     else if (a && bestaetigt(k, a)) {
-      if (k === "datum" && !n && falsch(k, a, n)) { w = undefined; geaendert.push({ feld: k, von: a.wert, zu: "–" }); }
-      else if (falsch(k, a, n) && (!n || n.wert === "unbekannt")) { w = { wert: "unbekannt", sicher: false, quelle: "regel", grund: `bisher „${a.wert}“ – das ist ein Tabellenkopf bzw. nicht der Absender, bitte prüfen` }; geaendert.push({ feld: k, von: a.wert, zu: "unbekannt" }); }
+      if ((k === "datum" || k === "frist") && (!n || k === "frist") && falsch(k, a, n)) { w = undefined; geaendert.push({ feld: k, von: a.wert, zu: "–" }); }
+      else if (falsch(k, a, n) && (!n || n.wert === "unbekannt")) { w = { wert: "unbekannt", sicher: false, quelle: "regel", grund: `bisher „${a.wert}“ – das ist ${k === "betrifft" ? "keine Person" : "nicht der Absender"}, bitte prüfen` }; geaendert.push({ feld: k, von: a.wert, zu: "unbekannt" }); }
       else if (falsch(k, a, n)) { w = { ...n!, sicher: true, grund: `${n!.grund} (neu eingeordnet, vorher „${a.wert}“)` }; geaendert.push({ feld: k, von: a.wert, zu: n!.wert }); }
       else w = a;
     }
@@ -339,5 +341,5 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
     } }
   const eigen: Betrag[] = (d.betraege || []).filter((b) => b.quelle !== "regel");
   const betraege = [...eigen, ...(frisch.betraege || []).filter((b) => !eigen.some((e) => e.rolle === b.rolle))];
-  return { ...d, felder, ...(bestaetigtNeu !== d.bestaetigt ? { bestaetigt: bestaetigtNeu } : {}), gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...(betraege.length ? { betraege } : {}), ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) };
+  return kontoErgaenzen({ ...d, felder, ...(bestaetigtNeu !== d.bestaetigt ? { bestaetigt: bestaetigtNeu } : {}), gehalt: frisch.gehalt ?? d.gehalt, fahrzeug: frisch.fahrzeug ?? d.fahrzeug, richtung: frisch.richtung ?? d.richtung, ...(betraege.length ? { betraege } : {}), ...(geaendert.length ? { neuEingeordnet: geaendert } : {}) }); // 0.4.61: auch Konto und Zeitraum nach den heutigen Regeln
 }

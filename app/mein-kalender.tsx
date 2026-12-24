@@ -1,3 +1,4 @@
+import { terminStandSetzen } from "./frist-sammler";
 import { datumText } from "../lib/datum-format";
 import { hierZumZiel } from "./sprung";
 import { AktualisierenKnopf, aktualisieren } from "./start-aktualisieren";
@@ -8,13 +9,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { GlockenEinstellung, GlockenSchalter, glockeEinschalten } from "./app-glocke";
 export { AppGlocke } from "./app-glocke";
-import { ERINNERUNG_VORGABE, KURZ_ERINNERUNGEN, erinnerungsName, istTermin, kalenderFelder, type ErinnerungsWahl } from "../lib/kalender";
+import { ERINNERUNG_VORGABE, KURZ_ERINNERUNGEN, erinnerungsName, geholterTermin, istTermin, kalenderFelder, terminVorbei, type ErinnerungsWahl } from "../lib/kalender";
 import { DatumFeld } from "./datum-feld";
 import { erkanntStand } from "../lib/fristen-sicher";
 import { ErkanntMarke } from "./fristen-bestaetigen";
 import { AugeKnopf, FlachText, KnopfLeiste, StiftKnopf } from "./flach-zeile";
 import { ErinnerungsChips, kalenderZiel, useKalenderEinst } from "./kalender-karte";
-import { createLocalScheduleBundle, updateLocalScheduleStatus } from "./local-vault";
+import { createLocalScheduleBundle } from "./local-vault";
 import { klappOeffnen } from "./klapp";
 import { ErinnerungLoeschen } from "./loesch-knopf";
 import { TerminBearbeiten } from "./termin-bearbeiten";
@@ -54,7 +55,7 @@ function eintraege(records: FamilyRecordUnion[], relations: FamilyRelation[] = [
   return records.filter((r) => istTermin(r) && sichtbar(r) && gehoertMir(r, relations, ich) && /^\d{4}-\d{2}-\d{2}/.test(String((r.data as { dueAt?: string }).dueAt || "")))
     .map((r) => {
       const k = kalenderFelder(r); const tag = String((r.data as { dueAt: string }).dueAt).slice(0, 10);
-      return { erkannt: erkanntStand(r.data) as Eintrag["erkannt"], fertig: !offen(r), record: r, tag, bis: bisTag(tag, k.bisTag), zeit: k.dueTime || "", endeZeit: k.endeZeit || "", titel: (r.data as { title: string }).title, farbe: farbWert(k.farbe, r.recordType === "deadline" ? "frist" : "aufgabe"), erinnerungen: Array.isArray(k.erinnerungen) ? k.erinnerungen : null, imKalender: k.kalenderEintragen === true, eingetragen: (k.kalender || []).length > 0 };
+      return { erkannt: erkanntStand(r.data) as Eintrag["erkannt"], fertig: !offen(r) || terminVorbei(r, tagSchluessel(new Date())), record: r, tag, bis: bisTag(tag, k.bisTag), zeit: k.dueTime || "", endeZeit: k.endeZeit || "", titel: (r.data as { title: string }).title, farbe: farbWert(k.farbe, r.recordType === "deadline" ? "frist" : "aufgabe"), erinnerungen: Array.isArray(k.erinnerungen) ? k.erinnerungen : null, imKalender: k.kalenderEintragen === true, eingetragen: (k.kalender || []).length > 0 };
     })
     // Freie Erinnerungen (ohne Aufgabe) stehen an ihrem Tag mit 🔔 – dieselbe Antwort wie in der Fristenliste (U4).
     .concat(records.filter((r) => r.recordType === "reminder" && sichtbar(r) && /^\d{4}-\d{2}-\d{2}/.test(String((r.data as { remindAt?: string }).remindAt || "")))
@@ -111,7 +112,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const status = async (id: string, titel: string, neu: "erledigt" | "offen") => {
     if (!vaultHandle) return;
     setBusy(true);
-    try { await updateLocalScheduleStatus(vaultHandle, id, neu); setOffen(null); await onRefresh(); setErledigt(neu === "erledigt" ? { id, titel } : null); }
+    try { await terminStandSetzen(vaultHandle, id, neu); setOffen(null); await onRefresh(); setErledigt(neu === "erledigt" ? { id, titel } : null); }
     catch (g) { onNotice({ kind: "error", text: g instanceof Error ? g.message : String(g) }); }
     finally { setBusy(false); }
   };
@@ -198,7 +199,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   // Punkt 7a: Tipp auf einen Tag = nur dieser Tag in der Liste (in jeder Ansicht); „Zeitraum“ zeigt wieder den ganzen Zeitraum, „Tag“ wieder den Tag.
   const tagWaehlen = (t: string) => { tagSetzen(t); setAlleZeigen(false); if (ansicht !== "tag") { setNurTag(t); setTagListe(true); } };
   // Zeile (Klaus 2026-11-08): Zeit, ganzer Text, Zusatzzeile; Stift, Mülleimer und Auge direkt (breit eine Reihe, schmal darunter).
-  const zeile = (e: Eintrag, schluessel = e.record.id) => { const auf = offen === e.record.id; const art = e.frei ? "Erinnerung" : e.record.recordType === "deadline" ? "Frist" : "Aufgabe";
+  const zeile = (e: Eintrag, schluessel = e.record.id) => { const auf = offen === e.record.id; const art = e.frei ? "Erinnerung" : geholterTermin(e.record) ? "Termin" : e.record.recordType === "deadline" ? "Frist" : "Aufgabe";
     const glocke = e.frei ? "🔔" : e.erinnerungen ? (e.erinnerungen.length ? `🔔 ${e.erinnerungen.map(erinnerungsName).join(", ")}` : "🔕 ohne Erinnerung") : `🔔 ${(kalenderEinst?.erinnerungen || ERINNERUNG_VORGABE).map(erinnerungsName).join(", ")}`;
     const kal = e.imKalender ? (e.eingetragen ? "im Kalender" : "geht in den Kalender") : "";
     const stand = e.frei ? "fest" : terminStand(e.record); const ff = e.frei ? null : familienFelder(e.record);

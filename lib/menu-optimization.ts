@@ -11,7 +11,7 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // 2.28.121 A4 (HS2 15.12.2026): „Unterlagen –“ bei nicht lesbarer Akte – Referenz neu gesetzt.
 // 2.28.124 (HS5, Klaus): Startkasten „Eingang“ – Vorschlagstitel mit Dateiname im Tooltip – Referenz neu gesetzt.
 // 2.28.143 (HS-WPP nach Klaus' Gerätetest): Kasten „Eingang“ nennt, was wartet („Fristen prüfen“ statt „noch nicht abgelegt“) – Referenz neu gesetzt.
-export const START_PAGE_REFERENCE_SHA256 = "4931770b9f7b1cc0e6e34f8bad5dc59aa0ac9ae979da212b93591f110f471a12";
+export const START_PAGE_REFERENCE_SHA256 = "7db8a11816621368d052f0c6185ab8e490afea9db473227338aaeca3cd83bbc5";
 // Plan HS 07.12.2026 (S2): Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Kasten „Neue Unterlagen“ und „Neu in der Akte“.
 
 export type MenuSection =

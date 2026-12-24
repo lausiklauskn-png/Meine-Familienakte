@@ -1,9 +1,10 @@
+import { terminStandSetzen } from "./frist-sammler";
 import { BookOpen, CalendarDays, Camera, Check, BellPlus, NotebookPen, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { buildMemoryAnalysis, erinnerungAusText, erinnerungsTitel, memoryData, STIMMUNGEN, tagebuchAusText, type Stimmung } from "../lib/family-memory";
 import { ErinnernTeil, KALENDER_OEFFNEN, type ErinnernWert } from "./erinnern-teil";
-import { addLocalMemoryErinnerung, createLocalMemoryBundle, readLocalVaultData, updateLocalScheduleStatus } from "./local-vault";
+import { addLocalMemoryErinnerung, createLocalMemoryBundle, readLocalVaultData } from "./local-vault";
 import { NotizLoeschen } from "./loesch-knopf";
 import { MemoryBearbeiten } from "./memory-bearbeiten";
 import { glockeEinschalten } from "./app-glocke";
@@ -80,7 +81,7 @@ function NotizFenster({ artStart, bezug = null, vaultHandle, records, relations,
   const erledigen = async (id: string, aufgabe: string) => {
     if (!vaultHandle) return;
     setBusy(true); setFehler("");
-    try { await updateLocalScheduleStatus(vaultHandle, aufgabe, "erledigt"); geaendert.current = true; setListe((l) => l.map((x) => x.id === id ? { ...x, erledigt: true, wann: `✓ erledigt · ${x.wann}` } : x)); }
+    try { await terminStandSetzen(vaultHandle, aufgabe, "erledigt"); geaendert.current = true; setListe((l) => l.map((x) => x.id === id ? { ...x, erledigt: true, wann: `✓ erledigt · ${x.wann}` } : x)); }
     catch (g) { const t = g instanceof Error ? g.message : String(g); setFehler(t); onFehler(t); }
     finally { setBusy(false); }
   };

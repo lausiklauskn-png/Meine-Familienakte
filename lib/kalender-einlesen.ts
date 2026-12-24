@@ -96,6 +96,8 @@ export const folgeBasis = (eintragId: string): string | null => /^(\d{1,18})#\d{
 const serieAlt = () => Boolean((globalThis as { __kalenderSerieAlt?: boolean }).__kalenderSerieAlt);
 /** Gegenprobe: Stand von #470 (die eigene, schon hinausgeschriebene Änderung galt als fremde). */
 const eigeneAlt = () => !!(globalThis as { __kalenderEigeneAlt?: boolean }).__kalenderEigeneAlt;
+/** Gegenprobe 2.28.142: ein einzelner vergangener Termin kam offen herein und stand als „überfällig“ da. */
+const vergangenesAlt = () => serieAlt() || !!(globalThis as { __kalenderVergangenesAlt?: boolean }).__kalenderVergangenesAlt;
 /** Vollständiges Lesen: was die Akte aus diesem Kalender kennt und im gelesenen Fenster nicht mehr vorkommt, ist dort gelöscht. Nur INNERHALB des Fensters –
  *  ein Termin davor oder danach wurde gar nicht gelesen und bleibt, wie er ist. */
 export function fehlendeTermine(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, kalenderId: string, fenster: { von: Date; bis: Date }): FremdTermin[] {
@@ -137,9 +139,9 @@ function umhaengen(records: FamilyRecordUnion[], termine: FremdTermin[], anbiete
  *  in der Akte gelöschter Termin (Papierkorb) nicht mehr als „schon da“; steht der Eintrag im Kalender noch, kommt er neu herein. Der automatische
  *  Lauf lässt das aus – sonst käme ein gerade gelöschter Termin zurück, bevor der Abgleich ihn im Kalender entfernt hat. Ein lebender Termin mit
  *  derselben Herkunft geht immer vor einem gelöschten. */
-export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean; erledigt?: ErledigtMerker[]; heute?: string } = {}): EinleseSchritt[] {
+export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean; erledigt?: ErledigtMerker[]; heute?: string; /** 2.28.143: ein Lauf über mehrere Kalender teilt sich, was er schon anlegt */ geplant?: Set<string> } = {}): EinleseSchritt[] {
   const plan: EinleseSchritt[] = [];
-  const geplant = new Set<string>();
+  const geplant = optionen.geplant || new Set<string>();
   const quelle = new Map<string, FamilyRecordUnion>();
   for (const r of records) {
     const q = kalenderFelder(r).kalenderQuelle; if (!q || q.anbieter !== anbieter) continue;
@@ -160,7 +162,8 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
       const fertig = erledigtTreffer(ohneVersetzte, optionen.erledigt?.filter((m) => !versetzt.has(m.id)), anbieter, t, felder, optionen);
       if (fertig) { plan.push({ art: "erledigt", recordId: fertig.recordId, termin: t, felder }); continue; }
       const vorhanden = schonDa(ohneVersetzte, felder.title, felder.dueAt, felder.dueTime);
-      if (!vorhanden && !serieAlt() && folgeBasis(t.eintragId) && felder.dueAt < heute) continue; // vergangene Folge einer Serie: nicht nachträglich als offen anlegen
+      // vergangene Folge einer Serie (2.28.137) und seit 2.28.143 jeder vergangene Termin (bis zum letzten Tag gerechnet): nicht nachträglich als offen anlegen
+      if (!vorhanden && (vergangenesAlt() ? !serieAlt() && folgeBasis(t.eintragId) && felder.dueAt < heute : (felder.bisTag || felder.dueAt) < heute)) continue;
       if (vorhanden) { plan.push({ art: "doppelt", recordId: vorhanden, termin: t, felder }); continue; }
       if (s && geplant.has(s)) { plan.push({ art: "doppelt", recordId: null, termin: t, felder }); continue; }
       if (s) geplant.add(s);

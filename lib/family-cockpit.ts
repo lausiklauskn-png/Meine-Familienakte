@@ -267,8 +267,8 @@ function scheduleReferences(id: string, input: FamilyCockpitInput, sensitiveIds:
 /** „heute“, „morgen“, „in 11 Tagen“, „seit 3 Tagen überfällig“. */
 export const restText = (tage: number) => (tage === 0 ? "heute" : tage === 1 ? "morgen" : tage > 0 ? `in ${tage} Tagen` : tage === -1 ? "seit gestern überfällig" : `seit ${-tage} Tagen überfällig`);
 
-function schedulePriorityDetail(recordType: "deadline" | "task" | "reminder", displayStatus: ScheduleDisplayStatus, date: string | null, sensitive: boolean, now: Date) {
-  const kind = recordType === "deadline" ? "Frist" : recordType === "task" ? "Aufgabe" : "Erinnerung";
+function schedulePriorityDetail(recordType: "deadline" | "task" | "reminder", displayStatus: ScheduleDisplayStatus, date: string | null, sensitive: boolean, now: Date, termin = false) {
+  const kind = termin ? "Termin" : recordType === "deadline" ? "Frist" : recordType === "task" ? "Aufgabe" : "Erinnerung";
   // 2.28.143 (Klaus): zuerst der Tag und was noch bleibt – „04.01.2027 · in 11 Tagen · Frist“
   if (!date) return `${kind} · ${scheduleStatusLabels[displayStatus]} · ohne Datum`;
   return `${datumFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(`${date.slice(0, 10)}T12:00:00`))} · ${restText(daysUntil(date.slice(0, 10), now))} · ${kind}`;
@@ -353,7 +353,7 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
   const jeFrist = dokJeFrist(input.relations, input.documents), jeRecord = jeId(input.records), heuteTag = heuteOrt(now);
   const still = stilleFristen(input.records, input.relations, input.documents, heuteTag);
   const brief = new Map(schedules.map((item) => [item.id, fristBrief(jeRecord.get(item.id) || {}, jeFrist.get(item.id), heuteTag)]));
-  const activeSchedules = schedules.filter((item) => !["done", "postponed"].includes(item.displayStatus) && !still.has(item.id));
+  const activeSchedules = schedules.filter((item) => !["done", "postponed", "past"].includes(item.displayStatus) && !still.has(item.id));
   const todos = activeSchedules.filter((item) => item.recordType === "task").map((item) => buildTodo(item, input, sensitiveIds, now));
   const schedulePriorities: CockpitPriorityItem[] = activeSchedules.map((item) => {
     const sensitive = sensitiveIds.has(item.id);
@@ -364,7 +364,7 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
       sourceId: item.id,
       sourceType: item.recordType,
       title: safeScheduleTitle(item.recordType, sensitive) || item.title,
-      detail: `${schedulePriorityDetail(item.recordType, item.displayStatus, item.date, sensitive, now)}${brief.get(item.id) ? " · erkannt, stimmt das?" : ""}`,
+      detail: `${schedulePriorityDetail(item.recordType, item.displayStatus, item.date, sensitive, now, item.termin)}${brief.get(item.id) ? " · erkannt, stimmt das?" : ""}`,
       urgency, date: item.date ? item.date.slice(0, 10) : null, ...(fristPruefungVon(record.data)?.art === "hu" || /hauptuntersuchung|\bHU\b|TÜV/i.test(item.title) ? { frueher: true } : {}),
       section: sensitive ? "health" : cockpitSectionForRecord(record),
       sensitive,

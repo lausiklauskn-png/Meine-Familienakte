@@ -20,9 +20,9 @@ import { DEMO_PRAEFIX, eigeneDatenDa, wasAendertSich, type DemoQuelle } from "..
 import { erinnerungenUmziehen } from "../lib/erinnerung-umzug.ts";
 import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf, type Tresor } from "../lib/sicherung-krypto.ts";
 import { endeFehlt, fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
-import { kalenderAnbieterNamen } from "../lib/kalender.ts";
+import { geholterTermin, kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
-import { ergaenzung, lebenderTermin, merkerAus } from "../lib/kalender-doppelte.ts";
+import { ergaenzung, lebenderTermin, merkerAus, recordSchluessel, schonDa } from "../lib/kalender-doppelte.ts";
 import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
 import { offenerVorgangNamens, uebergabeVorgaenge, vorgangSchluessel, zusammenfuehrenPlan, type AufraeumVorgang } from "../lib/vorgang.ts";
 import { fehlendeVerknuepfungen, type NachtragEintrag } from "../lib/verknuepfung-nachtrag.ts";
@@ -4572,6 +4572,8 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
     if (s.art === "erledigt" || (s.art === "anlegen" && erledigtTreffer(index.records, index.kalenderErledigt as ErledigtMerker[] | undefined, anbieter, s.termin, s.felder, { geloeschteNeu: s.geloeschteNeu }))) { z.erledigt++; continue; }
     // auch gegen den frischen Stand: denselben Eintrag beim Anbieter nie zweimal anlegen
     if (s.art === "anlegen" && index.records.some((r) => { const d = r.data as KalenderFelder & { geloeschtAm?: string }; return !d.geloeschtAm && d.kalenderQuelle?.anbieter === anbieter && d.kalenderQuelle.eintragId === s.termin.eintragId; })) continue;
+    // 2.28.143: auch gegen den frischen Stand – derselbe Termin (Titel, Tag, Uhrzeit) kam gerade aus einem anderen Kalender
+    if (s.art === "anlegen" && !(globalThis as { __kalenderVergangenesAlt?: boolean }).__kalenderVergangenesAlt && schonDa(index.records, s.felder.title, s.felder.dueAt, s.felder.dueTime)) { z.doppelt++; continue; }
     if (s.art === "anlegen") {
       const { id, sequences } = nextFamilyRecordId("deadline", index.sequences); index.sequences = sequences;
       const quelle = quelleAus(s.termin, anbieter, s.felder, kalenderName);
@@ -5083,6 +5085,9 @@ async function updateLocalScheduleStatusEinmal(handle: FileSystemDirectoryHandle
     const rem = index.records.find((r) => r.id === rel.fromId);
     if (rem && rem.status !== "archiviert") { rem.status = status; rem.updatedAt = now; }
   }
+  // 2.28.143: derselbe Termin liegt aus einem zweiten Kalender noch einmal offen da – sonst sah es aus, als käme das Abgehakte wieder
+  const schluessel = status === "erledigt" && geholterTermin(record) ? recordSchluessel(record) : null;
+  if (schluessel) for (const r of index.records) if (r !== record && r.status === previous && geholterTermin(r) && lebenderTermin(r) && recordSchluessel(r) === schluessel) { r.status = status; r.updatedAt = now; index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Status geändert", recordId: r.id, details: `${r.id}: gleicher Termin aus einem anderen Kalender, mit abgehakt.` }); }
   index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Status geändert", recordId: record.id, details: `${record.id}: ${previous} → ${status}; Änderung durch Benutzerbefehl.` });
   await writeIndex(handle, index);
   return record;

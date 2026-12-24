@@ -63,9 +63,9 @@ try {
   });
   await step("Jetzt holen: zwei fremde Termine werden Fristen (Zeit in Ortszeit, ganztägig ohne Uhrzeit), der eigene Eintrag nicht; Merker gespeichert", async () => {
     google.antwort = { items: [
-      { id: "g-eigen", summary: "Antwort Krankenkasse", description: "Aus der Familienakte (FRI-000001).", start: { dateTime: "2026-11-20T08:00:00Z" }, end: { dateTime: "2026-11-20T08:30:00Z" }, extendedProperties: { private: { familienakte: "fa-x@familienakte" } } },
-      { id: "g-eltern", summary: "Elternabend", colorId: "2", start: { dateTime: "2026-11-25T17:00:00Z" }, end: { dateTime: "2026-11-25T18:30:00Z" }, updated: "2026-11-08T10:00:00Z" },
-      { id: "g-urlaub", summary: "Urlaub", start: { date: "2026-12-24" }, end: { date: "2026-12-27" } },
+      { id: "g-eigen", summary: "Antwort Krankenkasse", description: "Aus der Familienakte (FRI-000001).", start: { dateTime: "2036-11-20T08:00:00Z" }, end: { dateTime: "2036-11-20T08:30:00Z" }, extendedProperties: { private: { familienakte: "fa-x@familienakte" } } },
+      { id: "g-eltern", summary: "Elternabend", colorId: "2", start: { dateTime: "2036-11-25T17:00:00Z" }, end: { dateTime: "2036-11-25T18:30:00Z" }, updated: "2026-11-08T10:00:00Z" },
+      { id: "g-urlaub", summary: "Urlaub", start: { date: "2036-12-24" }, end: { date: "2036-12-27" } },
     ], nextSyncToken: "tok1" };
     // Wettlauf (#149): nach dem ersten Lauf kann die App von selbst noch einmal mit dem Merker holen; geprüft wird der erste Lauf.
     const vorher = google.laeufe.length;
@@ -80,25 +80,25 @@ try {
     const regs = await register();
     const eltern = regs.find((r) => r.data.title === "Elternabend"), urlaub = regs.find((r) => r.data.title === "Urlaub");
     soll(eltern && urlaub && !regs.some((r) => r.data.title === "Antwort Krankenkasse"), regs.map((r) => r.data.title));
-    soll(eltern.data.dueAt === "2026-11-25" && eltern.data.dueTime === "18:00" && eltern.data.kalenderQuelle?.eintragId === "g-eltern" && eltern.data.kalenderEintragen === true && /Kalender: Familie/.test(eltern.source), eltern);
-    soll(urlaub.data.dueAt === "2026-12-24" && !urlaub.data.dueTime, urlaub.data);
+    soll(eltern.data.dueAt === "2036-11-25" && eltern.data.dueTime === "18:00" && eltern.data.kalenderQuelle?.eintragId === "g-eltern" && eltern.data.kalenderEintragen === true && /Kalender: Familie/.test(eltern.source), eltern);
+    soll(urlaub.data.dueAt === "2036-12-24" && !urlaub.data.dueTime, urlaub.data);
     soll(eltern.data.farbe === "mint" && !urlaub.data.farbe, { farbe: eltern.data.farbe, urlaub: urlaub.data.farbe });
     // Der erste Lauf ohne Merker war seit Fund 8 der von selbst (Schritt 1); hier holt „Jetzt holen“ aus „Familie“.
     const lauf = google.laeufe[vorher]; soll(lauf && lauf.kalender === "primary", google.laeufe.slice(vorher));
     return `${regs.length} Fristen · Elternabend 25.11. 18:00 (Farbe Mint aus Google) · Urlaub ganztägig · Laufanzeige mit Balken`;
   });
   await step("Zweiter Lauf nutzt den Merker; Änderung im Kalender wird übernommen", async () => {
-    google.antwort = { items: [{ id: "g-eltern", summary: "Elternabend Klasse 3", start: { dateTime: "2026-11-26T17:00:00Z" }, end: { dateTime: "2026-11-26T18:30:00Z" }, updated: "2026-11-08T11:00:00Z" }], nextSyncToken: "tok2" };
+    google.antwort = { items: [{ id: "g-eltern", summary: "Elternabend Klasse 3", start: { dateTime: "2036-11-26T17:00:00Z" }, end: { dateTime: "2036-11-26T18:30:00Z" }, updated: "2026-11-08T11:00:00Z" }], nextSyncToken: "tok2" };
     await karte.locator("[data-kalender-jetzt-holen]").click();
     await warteMeldung(page, /1 geändert/);
     const eltern = (await register()).find((r) => r.data.kalenderQuelle?.eintragId === "g-eltern");
     const lauf = google.laeufe.at(-1);
-    return soll(lauf.sync === "tok1" && eltern.data.title === "Elternabend Klasse 3" && eltern.data.dueAt === "2026-11-26", { lauf, eltern: eltern.data }) && "syncToken tok1 genutzt, Titel und Tag übernommen";
+    return soll(lauf.sync === "tok1" && eltern.data.title === "Elternabend Klasse 3" && eltern.data.dueAt === "2036-11-26", { lauf, eltern: eltern.data }) && "syncToken tok1 genutzt, Titel und Tag übernommen";
   });
   await step("Hier geändert und im Kalender geändert → Frage; „aus dem Kalender“ gewinnt nach Wahl", async () => {
     const eltern = (await register()).find((r) => r.data.kalenderQuelle?.eintragId === "g-eltern");
     await page.evaluate(async (id) => { const f = window.__vaultFixture; await f.updateLocalScheduleTermin(await f.browserVault(), id, { title: "Elternabend (Aula)" }); }, eltern.id);
-    google.antwort = { items: [{ id: "g-eltern", summary: "Elternabend Klasse 3b", start: { dateTime: "2026-11-26T17:00:00Z" }, end: { dateTime: "2026-11-26T18:30:00Z" }, updated: new Date(Date.now() + 60000).toISOString() /* jünger als die Änderung hier eben – fest „09.11. 11:00“ lief am 09.11. ab */ }], nextSyncToken: "tok3" };
+    google.antwort = { items: [{ id: "g-eltern", summary: "Elternabend Klasse 3b", start: { dateTime: "2036-11-26T17:00:00Z" }, end: { dateTime: "2036-11-26T18:30:00Z" }, updated: new Date(Date.now() + 60000).toISOString() /* jünger als die Änderung hier eben – fest „09.11. 11:00“ lief am 09.11. ab */ }], nextSyncToken: "tok3" };
     await karte.locator("[data-kalender-jetzt-holen]").click();
     const frage = page.locator("[data-kalender-hol-konflikte]"); await frage.waitFor({ timeout: 30000 });
     const text = (await frage.innerText()).replace(/\s+/g, " ");
@@ -118,7 +118,7 @@ try {
     return soll(put && put.body.summary === "Elternabend Klasse 3b – 19 Uhr" && !("description" in put.body) && !("reminders" in put.body) && !("extendedProperties" in put.body), google.puts) && `PATCH g-eltern: ${Object.keys(put.body).join(", ")}`;
   });
   await step("Die eigene Änderung kommt beim nächsten Holen zurück: keine Frage (2.28.137)", async () => {
-    google.antwort = { items: [{ id: "g-eltern", summary: "Elternabend Klasse 3b – 19 Uhr", start: { dateTime: "2026-11-26T19:00:00+01:00" }, end: { dateTime: "2026-11-26T19:30:00+01:00" }, updated: new Date(Date.now() + 120000).toISOString() }], nextSyncToken: "tok4" };
+    google.antwort = { items: [{ id: "g-eltern", summary: "Elternabend Klasse 3b – 19 Uhr", start: { dateTime: "2036-11-26T19:00:00+01:00" }, end: { dateTime: "2036-11-26T19:30:00+01:00" }, updated: new Date(Date.now() + 120000).toISOString() }], nextSyncToken: "tok4" };
     const vorher = google.laeufe.length; await karte.locator("[data-kalender-jetzt-holen]").click();
     for (let i = 0; i < 50 && google.laeufe.length === vorher; i++) await page.waitForTimeout(100); await page.waitForTimeout(1500);
     const eltern = (await register()).filter((r) => r.data.kalenderQuelle?.eintragId === "g-eltern");

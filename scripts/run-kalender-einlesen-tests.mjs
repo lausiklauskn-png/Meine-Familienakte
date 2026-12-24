@@ -28,7 +28,7 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
     termin("g4", "Aus der App", "2026-11-27T18:00:00Z", { beschreibung: "Aus der Familienakte (FRI-000009)." }),
     termin("g5", "Mit Vermerk", "2026-11-28T18:00:00Z", { familienakte: "fa-x@familienakte" }),
     termin("g6", "Schon weg", "2026-11-29T18:00:00Z", { geloescht: true }),
-  ], "google");
+  ], "google", { heute: "2026-11-15" });
   assert.deepEqual(plan.map((s) => s.art), ["eigener", "anlegen", "eigener", "eigener", "eigener"]);
   assert.equal(plan[1].felder.title, "Elternabend");
   gruen("Neuer fremder Termin wird angelegt; eigene Einträge (Zuordnung, UID, Beschreibung, Vermerk) und gelöschte Unbekannte übersprungen");
@@ -178,6 +178,29 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   assert.equal(e.fehlendeTermine([alsFrist("FRI-000040", { ...einzel, beginn: "2028-02-01T09:00:00.000Z" })], [], "geraet", "3", fenster).length, 1);
   delete globalThis.__kalenderSerieAlt;
   gruen("Gegenprobe alter Stand: ein Datensatz für die ganze Serie springt auf andere Folgen; ein nicht gelesener Termin galt als gelöscht");
+}
+
+// 2.28.143 (vier Funde der Privaten Akte, nachgestellt am 24.12.: „Frist · überfällig · 17.12.“): Vergangenes, falsche Art, laufende mehrtägige, doppelt aus zwei Kalendern
+{
+  const { buildScheduleItems } = await import("../lib/family-reminders.ts"), { buildFamilyCockpit } = await import("../lib/family-cockpit.ts"), K = await import("../lib/kalender.ts");
+  const heute = "2026-12-24", now = new Date(2026, 11, 24, 10), mit = (schalter, fn) => { globalThis[schalter] = true; try { return fn(); } finally { delete globalThis[schalter]; } };
+  const arten = (l, o = {}) => e.einlesePlan([], l, "geraet", { heute, ...o }).map((x) => x.art);
+  const vorbei = termin("v1", "Elternabend Probeschule", "2026-12-17T18:00:00Z"), lauf = termin("v2", "Urlaub Probe", "2026-12-17", { ganztags: true, ende: "2026-12-29" }), zuEnde = termin("v3", "Messe Probe", "2026-12-10", { ganztags: true, ende: "2026-12-13" }), heutiger = termin("v4", "Heute Probe", "2026-12-24", { ganztags: true });
+  assert.deepEqual(arten([vorbei]), []); assert.deepEqual(arten([zuEnde]), []); assert.deepEqual(arten([lauf, heutiger]), ["anlegen", "anlegen"], "noch laufend und heute kommen herein");
+  assert.deepEqual(mit("__kalenderVergangenesAlt", () => arten([vorbei])), ["anlegen"], "Gegenprobe 2.28.142: der Termin von vor einer Woche kam offen herein");
+  gruen("Vergangener Termin (letzter Tag vor heute) wird nie offen angelegt; laufende und heutige schon – Gegenprobe alter Stand");
+  // zwei Kalender, derselbe Termin: der Lauf teilt sich `geplant`
+  const a = termin("k1", "Chorprobe", "2027-01-10T18:00:00Z"), b = { ...termin("k2", "chorprobe ", "2027-01-10T18:00:00Z"), kalenderId: "zwei" }, geplant = new Set();
+  assert.deepEqual([...arten([a], { geplant }), ...arten([b], { geplant })], ["anlegen", "doppelt"]); assert.deepEqual([...arten([a]), ...arten([b])], ["anlegen", "anlegen"], "Gegenprobe: ohne gemeinsame Merkliste zweimal");
+  gruen("Derselbe Termin in zwei Kalendern eines Laufs wird einmal angelegt");
+  const satz = (id, data, mehr = {}) => ({ id, recordType: "deadline", createdAt: "2026-12-01T08:00:00Z", updatedAt: "2026-12-01T08:00:00Z", status: "offen", source: "Kalender: Privat", notes: null, data: { kalenderQuelle: { anbieter: "geraet", kalenderId: "1", eintragId: id, stand: "x", standLokal: "y", am: "z" }, ...data }, ...mehr });
+  const rs = [satz("F1", { title: "Vergangen", dueAt: "2026-12-17" }), satz("F2", { title: "Läuft", dueAt: "2026-12-17", bisTag: "2026-12-28" }), satz("F3", { title: "Eigene Frist", dueAt: "2026-12-17" }, { source: "Von Hand" }), satz("F4", { title: "Kommt", dueAt: "2026-12-26" })];
+  const st = (l) => Object.fromEntries(l.map((x) => [x.id, x.displayStatus]));
+  assert.deepEqual(st(buildScheduleItems(rs, [], now)), { F1: "past", F2: "dueSoon", F3: "overdue", F4: "dueSoon" }, "nur die eigene Frist ist überfällig");
+  assert.deepEqual(mit("__kalenderVorbeiAlt", () => st(buildScheduleItems(rs, [], now))), { F1: "overdue", F2: "overdue", F3: "overdue", F4: "dueSoon" }, "Gegenprobe 2.28.142");
+  const l = buildFamilyCockpit({ records: rs, relations: [], documents: [], versions: [], now }).priorities; assert.deepEqual(l.map((x) => x.sourceId).sort(), ["F2", "F3", "F4"]); assert.match(l.find((x) => x.sourceId === "F4").detail, /· Termin$/); assert.match(l.find((x) => x.sourceId === "F3").detail, /· Frist$/);
+  assert.equal(K.geholterTermin(rs[0]), true); assert.equal(K.geholterTermin(rs[2]), false);
+  gruen("Geholtes heißt „Termin“: vorbei statt überfällig, mehrtägig bis zum letzten Tag, nicht unter „Als Nächstes“; die eigene Frist bleibt eine – Gegenprobe alter Stand");
 }
 
 console.log(`\nKalender einlesen: ${n} Proben grün.`);

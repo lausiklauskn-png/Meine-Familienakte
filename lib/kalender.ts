@@ -238,6 +238,15 @@ export function erinnerungsZeiten(record: FamilyRecordUnion, vorgabe: Erinnerung
     .sort((a, b) => a.um.localeCompare(b.um));
 }
 
+const kalenderVorbeiAlt = () => !!(globalThis as { __kalenderVorbeiAlt?: boolean }).__kalenderVorbeiAlt;
+/** 2.28.143 (Fund der Privaten Akte): aus einem Kalender geholter Termin – kein Eintrag, den man „erledigen“ muss. Erkennbar an der Quelle „Kalender: …“ und der Herkunft
+ *  beim Anbieter (`kalenderQuelle`); eine eigene Frist, die im Kalender nur wiedererkannt wurde, bleibt eine Frist. */
+export const geholterTermin = (record: FamilyRecordUnion) => !kalenderVorbeiAlt() && record.recordType === "deadline" && /^Kalender: /.test(record.source || "") && !!kalenderFelder(record).kalenderQuelle;
+/** Letzter Tag eines Eintrags (mehrtägig: der „bis“-Tag). */
+export const letzterTag = (record: FamilyRecordUnion) => { const tag = String((record.data as { dueAt?: string }).dueAt || "").slice(0, 10), bis = String(kalenderFelder(record).bisTag || "").slice(0, 10); return bis > tag && !kalenderVorbeiAlt() ? bis : tag; };
+/** Geholter Termin, dessen letzter Tag vor heute liegt: „vorbei“, nie „überfällig“. */
+export const terminVorbei = (record: FamilyRecordUnion, heute: string) => geholterTermin(record) && !!letzterTag(record) && letzterTag(record) < heute;
+
 export function soll(record: FamilyRecordUnion) {
   // S4: eine aus einer Unterlage erkannte, noch nicht bestätigte Frist geht nicht in den verbundenen Kalender
   return istTermin(record) && !erkanntStand(record.data) && kalenderFelder(record).kalenderEintragen === true && !["erledigt", "zurückgestellt", "archiviert"].includes(record.status) && Boolean(record.data.dueAt);
