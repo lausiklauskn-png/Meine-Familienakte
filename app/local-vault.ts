@@ -560,6 +560,7 @@ const registerMerkerAus = () => (globalThis as { __registerMerkerAlt?: boolean }
 const MERKEN_AB_BYTES = 200_000;
 async function registerStempel(file: File): Promise<string | null> {
   if (file.size < MERKEN_AB_BYTES) return null;
+  if ((globalThis as { __registerMerkerBlind?: boolean }).__registerMerkerBlind) return "blind"; // Gegenprobe (register-frisch-143): Merker ohne Abgleich mit der Datei
   const kopf = await file.slice(0, 600).text();
   return /"revision":\s*\d+/.test(kopf) && /"updatedAt":\s*"[^"]{20,}"/.test(kopf) && file.lastModified ? `${file.size}|${file.lastModified}|${kopf.split(/"documents"/)[0]}` : null;
 }
