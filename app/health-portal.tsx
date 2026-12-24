@@ -259,14 +259,15 @@ const GespeicherteKorrespondenz = lazy(() => import("./gespeicherte-korresponden
 import { runFamilyAssistantSelfTests, type CorrespondenceKind } from "@/lib/family-assistant";
 import { createLocalCorrespondenceBundle } from "./local-vault";
 import { isBrowserVault, browserStorageKind, folderPickerSupported } from "./local-vault";
-import { dokumenteFelderSetzen, dokumenteFelderZurueck, vorbildUnterlagen, type FeldRueck, type FeldSetzen } from "./local-vault";
+import { dokumenteFelderSetzen, dokumenteFelderZurueck, titelSchemaVorschlaege, vorbildUnterlagen, type FeldRueck, type FeldSetzen } from "./local-vault";
 import { NEU_EINGEORDNET, VON_KI, artAusNotiz, titelFuerAuswahl, titelPlan, titelSatz, type AkteFeld, neuEinordnenPlan, type EinordnenVorschlag, notizWert, unterlagenAusRegister, vorbildPlan, vorbildZeilen, type AkteUnterlage, type VorbildPlan } from "../lib/akte-vorbild.ts";
 import { personImTextRahmen } from "./ich-person";
 import { VorbildZeile } from "./vorbild-zeile";
-import { NeuEinordnen } from "./neu-einordnen";
+import { NeuEinordnen, SCHEMA_FENSTER } from "./neu-einordnen";
 import { beispielIdsVon, removeSampleFamily, sampleDataPresent, seedSampleFamily } from "./sample-family";
 import { BspEcke, BspProvider } from "./bsp-ecke";
 import { ablageTitel } from "../lib/organizer-uebernahme";
+import { ausgabeName } from "../lib/titel-schema";
 import { stammSetzen } from "./stammdaten";
 import { ichPersonenMerken } from "./ich-person";
 import { akteProfilMerken, profilWennGeladen } from "./akte-profil";
@@ -2382,7 +2383,7 @@ function HealthPortalContent() {
       // eine HTML-Datei bot nur „Speichern“ an); PDF, Bilder und Text bleiben in der eigenen Vorschau.
       const typ = file.type || local.mimeType || "", selbst = /^(application\/pdf|image\/|text\/plain|message\/rfc822)/.test(typ) || /\.(pdf|png|jpe?g|webp|gif|txt|eml)$/i.test(local.originalName);
       if (!selbst && await dateiOeffnenNativ(new File([file], local.originalName, { type: typ }))) return;
-      openFile(/\.eml$/i.test(local.originalName) && !file.type ? new File([file], local.originalName, { type: "message/rfc822" }) : file, local.originalName, id);
+      openFile(/\.eml$/i.test(local.originalName) && !file.type ? new File([file], local.originalName, { type: "message/rfc822" }) : file, local.originalName, id, ausgabeName(local));
     } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Das Dokument konnte nicht geöffnet werden." }); }
   };
   // Stufe H: „Teilen“ an der Unterlage – die Datei geht an die App, die der Nutzer wählt; die Akte verschickt nichts von selbst.
@@ -2392,8 +2393,10 @@ function HealthPortalContent() {
     try {
       const file = await readLocalDocumentFile(vaultHandle, id);
       // 2.28.122 (5c): genau gelesen → die geteilte Kopie trägt die Textschicht aus dem Stand (das Original bleibt unverändert)
-      const r = await dateiTeilen(await mitTextschicht(new File([file], local.originalName, { type: file.type || local.mimeType }), local.genau));
-      const t = teilenText(r, local.originalName); if (t) setNotice({ kind: r === "geteilt" ? "success" : "info", text: t });
+      // 2.28.141: hinaus geht sie unter dem Titel; das Original in der Akte behält seinen Dateinamen
+      const name = ausgabeName(local);
+      const r = await dateiTeilen(await mitTextschicht(new File([file], name, { type: file.type || local.mimeType }), local.genau));
+      const t = teilenText(r, name); if (t) setNotice({ kind: r === "geteilt" ? "success" : "info", text: t });
     } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Datei konnte nicht geteilt werden." }); }
   };
   // „Original bleibt“ (2.28.136): das unveränderte Original einer bearbeiteten Unterlage ansehen, teilen oder wieder zur gezeigten Fassung machen.
@@ -2417,7 +2420,7 @@ function HealthPortalContent() {
     if (!local || !vaultHandle) { setNotice({ kind: "error", text: "Bitte den zugehörigen Tresor verbinden." }); return; }
     try {
       const file = await readLocalDocumentFile(vaultHandle, id);
-      const r = await dateiDrucken(new File([file], local.originalName, { type: file.type || local.mimeType }));
+      const r = await dateiDrucken(new File([file], ausgabeName(local), { type: file.type || local.mimeType }));
       if (r === "nicht-druckbar") setNotice({ kind: "info", text: "Diesen Dateityp kann die Akte nicht direkt drucken (PDF und Fotos gehen). Öffne ihn mit „Öffnen mit“ oder „Teilen“." });
       else if (r === "fehler") setNotice({ kind: "error", text: "Drucken ging nicht. Unter Einstellungen › Drucker lässt sich ein Drucker einrichten." });
     } catch (reason) { setNotice({ kind: "error", text: reason instanceof Error ? reason.message : "Die Datei konnte nicht gedruckt werden." }); }
@@ -2676,6 +2679,7 @@ function HealthPortalContent() {
             felder: async (liste, vorbild) => { const r = await dokumenteFelderSetzen(vaultHandle, liste, vorbild); await refreshLocal(vaultHandle); return r; },
             felderZurueck: async (rueck) => { const n = await dokumenteFelderZurueck(vaultHandle, rueck); await refreshLocal(vaultHandle); return n; },
             unterlagen: () => vorbildUnterlagen(vaultHandle),
+            schemaTitel: () => titelSchemaVorschlaege(vaultHandle),
             textLesen: demoActive() ? undefined : (ids) => {
               const docs = ids.map((id) => localDocuments.find((d) => d.id === id)).filter((d): d is LocalDocument => !!d).map((d) => ({ id: d.id, name: dokumentTitel(d), mime: d.mimeType || (textLesbar({ name: d.originalName }) ? "application/pdf" : "") })).filter(textLesbar);
               if (docs.length) { genauVormerken(docs, { fristen: true, weiter: true }); void genauStartenRef.current?.(); }
@@ -5063,6 +5067,8 @@ type BibliothekSammel = {
   felder?: (liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }) => Promise<{ n: number; rueck: FeldRueck[] }>;
   felderZurueck?: (rueck: FeldRueck[]) => Promise<number>;
   unterlagen?: () => Promise<AkteUnterlage[]>;
+  /** 2.28.141: Vorschläge „Titel an das Schema anpassen“ (schon Übergebenes) */
+  schemaTitel?: () => Promise<EinordnenVorschlag[]>;
   /** 2.28.139 „Text lesen“: gewählte Unterlagen im Hintergrund ganz lesen; Rückgabe = wie viele sich lesen lassen */
   textLesen?: (ids: string[]) => number;
   /** 2.28.131 Titel wandern mit: Titel mehrerer Unterlagen (Titelmuster), Rückgabe der alten Titel für „Rückgängig“ */
@@ -5180,7 +5186,19 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
   const [einzeln, setEinzeln] = useState<{ id: string; titelAlt: string; titel: string; bereichAlt: string; bereich: string; person: string; absenderAlt: string; absender: string; artAlt: string; art: string } | null>(null);
   // 2.28.131: Vorschläge „Auch n weitere … ändern?“ nach einer Korrektur – je geändertem Feld einer, gezeigt wird immer nur EINE Zeile
   const [vorbildPlaene, setVorbildPlaene] = useState<Array<{ plan: VorbildPlan; von: string }>>([]);
-  const [neuEinordnen, setNeuEinordnen] = useState<{ vorschlaege: EinordnenVorschlag[]; anzahl: number; titel?: string; vonHand?: boolean } | null>(null);
+  const [neuEinordnen, setNeuEinordnen] = useState<{ vorschlaege: EinordnenVorschlag[]; anzahl: number; titel?: string; vonHand?: boolean; quelle?: string } | null>(null);
+  // 2.28.141 (HS5/Klaus): „Titel an das Schema anpassen (n)“ für schon aus dem Organizer Übergebenes – Vorschau alt → neu, Haken, Rückgängig; nie von selbst
+  const [schemaListe, setSchemaListe] = useState<EinordnenVorschlag[]>([]);
+  const schemaLaden = sammel?.schemaTitel && sammel.titelSetzen ? sammel.schemaTitel : null;
+  useEffect(() => { let aus = false; if (filterAuf && schemaLaden) void schemaLaden().then((l) => { if (!aus) setSchemaListe(l); }).catch(() => undefined); return () => { aus = true; };
+    // `schemaLaden` entsteht bei jedem Zeichnen neu – neu gerechnet wird, wenn sich die Unterlagen ändern
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterAuf, documents]);
+  const schemaOeffnen = async (ids?: string[]) => {
+    if (!schemaLaden) return; setSammelMeldung(null);
+    try { const alle = await schemaLaden(), liste = ids ? alle.filter((v) => ids.includes(v.id)) : alle; setNeuEinordnen({ vorschlaege: liste, anzahl: ids ? ids.length : liste.length, titel: SCHEMA_FENSTER, quelle: "An das Schema angepasst" }); }
+    catch (e) { setSammelMeldung({ ok: false, text: e instanceof Error ? e.message : "Die Titel ließen sich nicht lesen.", wo: "liste" }); }
+  };
   const angabenVorschau = async (ids: string[]) => {
     if (!sammel?.unterlagen) return;
     const alle = await sammel.unterlagen(), liste: EinordnenVorschlag[] = [];
@@ -5228,6 +5246,7 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       ...(onKiMehrere ? [{ key: "kimehr", vorn: true, kurz: `✦ KI (${gewaehlt.length})`, label: `✦ Mit KI bearbeiten (${gewaehlt.length})`, title: "Pseudonymisiert an die KI: Bereich, Titel, Frist als Vorschlag – nichts ohne Haken und „Übernehmen“", onClick: () => onKiMehrere(gewaehlt) }] : []),
       ...(sammel.unterlagen && sammel.felder ? [{ key: "angaben", label: "Angaben ändern", title: "Absender, Person, Bereich oder Art für alle gewählten auf einmal – mit Vorschau alt → neu und Rückgängig", disabled: sammelLaeuft, onClick: () => { setSammelForm("angaben"); setAngaben({ absender: "", person: "", bereich: "", art: "", titel: "" }); setSammelMeldung(null); } }] : []),
       ...(sammel.unterlagen && sammel.felder ? [{ key: "neu", label: `Neu einordnen (${gewaehlt.length})`, title: "Sortier-Kern und Vorbilder aus der Akte schlagen Absender, Person, Bereich, Art vor – nichts ohne Haken und „Übernehmen“", disabled: sammelLaeuft, onClick: () => void neuEinordnenOeffnen(gewaehlt) }] : []),
+      ...(schemaLaden ? [{ key: "schema", label: "Titel an das Schema anpassen", title: "Unterlagen aus dem Datei-Organizer: Titel „Art · Absender · Datum“ – mit Vorschau alt → neu, Haken und Rückgängig", disabled: sammelLaeuft, onClick: () => void schemaOeffnen(gewaehlt) }] : []),
       ...(sammel.textLesen ? [{ key: "lesen", label: `Text lesen (${gewaehlt.length})`, title: "Liest alle Seiten auf diesem Gerät, damit die Suche sie findet – läuft im Hintergrund, oben mit „Anhalten“. Die Dateien bleiben unverändert.", disabled: sammelLaeuft, onClick: () => {
         const n = sammel.textLesen!(gewaehlt), rest = gewaehlt.length - n;
         setSammelMeldung(n ? { ok: true, text: `${n === 1 ? "1 Unterlage wird" : `${n} Unterlagen werden`} im Hintergrund gelesen – den Fortschritt siehst du oben.${rest ? ` ${rest} ${rest === 1 ? "ist" : "sind"} weder PDF noch Foto.` : ""}`, wo: "liste" } : { ok: false, text: "Lesen lassen sich nur PDF und Fotos.", wo: "liste" });
@@ -5305,10 +5324,10 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
       uebernehmen={async (liste) => {
         const felder = liste.filter((v) => v.feld !== "titel"), titel = liste.filter((v) => v.feld === "titel");
         const r = felder.length ? await sammel.felder!(felder.map((v) => ({ id: v.id, feld: v.feld as AkteFeld, wert: v.neu })), neuEinordnen.vonHand ? undefined : { von: "Neu einordnen", grund: "Sortier-Kern bzw. Vorbild, bestätigt", aktion: NEU_EINGEORDNET }) : { n: 0, rueck: [] as FeldRueck[] };
-        const t = titel.length && sammel.titelSetzen ? await sammel.titelSetzen(titel.map((v) => ({ id: v.id, titel: v.neu })), "Titelmuster (Sammel-Bearbeiten)") : 0;
+        const t = titel.length && sammel.titelSetzen ? await sammel.titelSetzen(titel.map((v) => ({ id: v.id, titel: v.neu })), neuEinordnen.quelle || "Titelmuster (Sammel-Bearbeiten)") : 0;
         return { n: new Set([...(r.n ? felder.map((v) => v.id) : []), ...(t ? titel.map((v) => v.id) : [])]).size, rueck: { felder: r.rueck, titel: titel.map((v) => ({ id: v.id, titel: v.alt || v.titel })) } };
       }}
-      zurueck={async (rueck) => { const a = rueck.felder.length ? await sammel.felderZurueck!(rueck.felder) : 0; const b = rueck.titel.length && sammel.titelSetzen ? await sammel.titelSetzen(rueck.titel, "Titelmuster rückgängig") : 0; return a + b; }} onClose={() => { setNeuEinordnen(null); setWahl(new Set()); setSammelForm(null); }}/>}</>;
+      zurueck={async (rueck) => { const a = rueck.felder.length ? await sammel.felderZurueck!(rueck.felder) : 0; const b = rueck.titel.length && sammel.titelSetzen ? await sammel.titelSetzen(rueck.titel, neuEinordnen.quelle ? "Anpassung rückgängig" : "Titelmuster rückgängig") : 0; return a + b; }} onClose={() => { setNeuEinordnen(null); setWahl(new Set()); setSammelForm(null); }}/>}</>;
   const personName = person ? (personen.find((p) => p.id === person) ? cockpitRecordLabel(personen.find((p) => p.id === person)!) : "Person") : "";
   const filterText = [area && `Bereich „${area}“`, person && `Person „${personName}“`, documentType && `Art „${documentType}“`, jahr && `Jahr ${jahr}`, query && `Suche „${query}“`, (startDate || endDate) && `Zeitraum ${startDate ? fmtDate(startDate) : "…"} bis ${endDate ? fmtDate(endDate) : "…"}`].filter(Boolean).join(" · ");
   const selected = initialFocusId ? items.find((item) => item.id === initialFocusId) || null : null;
@@ -5344,7 +5363,8 @@ function DocumentLibrary({ documents, records, relations, initialFocusId, initia
         <button type="button" className="library-filter-knopf" aria-expanded={filterAuf} onClick={() => setFilterAuf(!filterAuf)} data-bibliothek-filter-knopf>Filter {filterAuf ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</button>{filterAnzahl > 0 && <small className="library-filter-zahl">{filterAnzahl} Filter aktiv</small>}</div>
       {filterAuf && <div className="library-filter-grid" data-bibliothek-filter><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Jahr</span><select value={jahr} onChange={(event) => setJahr(event.target.value)} data-bibliothek-jahr><option value="">Alle Jahre</option>{jahr && !jahre.includes(jahr) && <option value={jahr}>{jahr}</option>}{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label>
         <label className="check-row" data-bibliothek-ohne-name><input type="checkbox" checked={ohneName} onChange={(event) => setOhneName(event.target.checked)}/> nur ohne guten Namen ({ohneNameIds.length})</label>
-        {onKiMehrere && ohneNameIds.length > 0 && <button type="button" className="button secondary" data-bibliothek-ki-benennen onClick={() => onKiMehrere(ohneNameIds.filter((id) => lokaleIds.has(id)))} title="Pseudonymisiert an die KI – Titel als Vorschlag, je Zeile ein Haken, „Alle“ hakt alle an; nichts ohne Bestätigen">✦ Mit KI benennen ({ohneNameIds.filter((id) => lokaleIds.has(id)).length})</button>}</div>}
+        {onKiMehrere && ohneNameIds.length > 0 && <button type="button" className="button secondary" data-bibliothek-ki-benennen onClick={() => onKiMehrere(ohneNameIds.filter((id) => lokaleIds.has(id)))} title="Pseudonymisiert an die KI – Titel als Vorschlag, je Zeile ein Haken, „Alle“ hakt alle an; nichts ohne Bestätigen">✦ Mit KI benennen ({ohneNameIds.filter((id) => lokaleIds.has(id)).length})</button>}
+        {schemaListe.length > 0 && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-schema-titel onClick={() => void schemaOeffnen()}>Titel anpassen ({schemaListe.length})</button><InfoPopover label="Titel anpassen erklären" text="Unterlagen aus dem Datei-Organizer, deren Titel noch nicht „Art · Absender · Datum“ heißt. Du siehst alt → neu und hakst an, was gelten soll. Die Datei selbst bleibt, wie sie ist; beim Teilen und Drucken heißt sie wie der Titel."/></span>}</div>}
     </section>
     {initialFocusId && !selected && <section className="card library-fehlt" data-bibliothek-fehlt>{fokusAussortiert ? <><strong>„{visibleDocumentTitle(fokusAussortiert)}“ ist aus der Akte genommen.</strong><p>Es steht unten unter „Aussortiert“ und lässt sich dort zurückholen.</p><button type="button" className="button secondary" onClick={() => document.getElementById("aussortiert")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Zu „Aussortiert“</button></> : <><strong>Dieses Dokument ist nicht in der Akte.</strong><p>{items.length ? "Der Eingang hatte es übernommen, in der Bibliothek steht es nicht (mehr) – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. Im Eingang lässt es sich neu ablegen oder die Zeile löschen." : "Die Akte zeigt gerade keine Dokumente – ist der Tresor verbunden und entsperrt?"}</p></>}</section>}
     {selected && <section className="library-selected" data-bibliothek-treffer={selected.id}><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}

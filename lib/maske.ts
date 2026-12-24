@@ -1553,6 +1553,44 @@ export function tabelleOhneTrenner(text: string): Array<{ art: string; wert: str
   }
   return [...alle.values()];
 }
+// ── 2.28.141 (HS5): zwei Rollen nebeneinander als Überschrift („Vermieterin Mieterin“, „Käufer / Verkäufer“) und darunter die Angaben beider Personen. Die Nummer mit falscher Prüfziffer
+//    und der Name ohne bekannten Vornamen blieben lesbar, und die zweite Rolle galt selbst als Name. Die Überschrift ist eine Zeile nur aus Rollen (dazu Feldwörter wie „Steuer-ID“).
+//    Schalter `__rollenAlt` = alter Stand. ──
+const ROLLEN_ALT = () => M14_AUS() || LECK_TEILE_AUS() || !!(globalThis as { __rollenAlt?: boolean }).__rollenAlt;
+const R_ROLLE = "(?:(?:Unter|Haupt|Ver|Mit)?mieter|(?:Ver)?käufer|(?:Ver)?pächter|(?:Mit|Mit-)?eigentümer|Auftrag(?:geber|nehmer)|Arbeit(?:geber|nehmer)|Darlehens(?:geber|nehmer)|Kredit(?:geber|nehmer)|Vollmacht(?:geber|nehmer)|(?:Ver|Ent)leiher|Schenker|Gläubiger|Schuldner|Bewohner|Vertragspartner|(?:Mit)?antragsteller|Halter|Erwerber|Veräußerer|Übergeber|Übernehmer|Ehe(?:mann|frau|gatte|gattin|partner)|Kunde|Kundin|Bürgen?|Bürgin|Zeugen?|Zeugin|Beschenkte[rn]?|Bevollmächtigte[rn]?)(?:[/:*]?\\(?-?in(?:nen)?\\)?)?(?:[ ]?\\(?\\d\\)?)?";
+const R_FELD = "(?:Steuer-?(?:ID|Id|Nr\\.?|nummer)|Steueridentifikationsnummer|Identifikations-?(?:nummer|nr\\.?)|IdNr\\.?|Ausweis-?(?:nr\\.?|nummer)|Personalausweis|Name|Vor-[ ]und[ ]Nachname|Angaben|Daten|zum|zur|der|des)";
+const R_TRENN = "[ \\t]*:?[ \\t]*(?:[/|,&]|und|–|-)?[ \\t]*", R_KOPF = new RegExp(`^[ \\t]*(?:${R_FELD}${R_TRENN})*(${R_ROLLE})(?:${R_TRENN}(?:${R_FELD}${R_TRENN})*(${R_ROLLE}))+(?:${R_TRENN}${R_FELD})*[ \\t:]*$`, "iu");
+const R_NUR_ROLLE = new RegExp(`^${R_ROLLE}$`, "iu"), R_FORM = /^(?:.*?\b(?:GmbH|gGmbH|mbH|AG|KG|OHG|UG|eG|SE|e\.\s?V\.)(?![\p{L}]))[ \t]*/u;
+export function rollenSpalten(text: string): { namen: string[]; nummern: string[] } {
+  const namen = new Set<string>(), nummern = new Set<string>(); if (ROLLEN_ALT()) return { namen: [], nummern: [] };
+  const zeilen = text.split("\n"), wort = /^\p{Lu}[\p{L}'’.-]*,?$/u;
+  const kein = (x: string) => { const r = x.replace(/[.,]+$/, ""); return r.length < 2 || sachwort(r) || alltagsFest(r) || HAUPTWORT_ENDE.test(r) || KZ_NICHT.has(r) || FELD_KEIN_NAME.test(r) || Z_SACHE.test(r) || R_NUR_ROLLE.test(r); };
+  for (let i = 0; i + 1 < zeilen.length; i++) {
+    if (zeilen[i].length > 160) continue;
+    let ab = i + 1; const nurRolle = (k: number) => k < zeilen.length && zeilen[k].length < 60 && R_NUR_ROLLE.test(zeilen[k].trim().replace(/[ ]?:$/, "")); // Rollen untereinander („Käufer⏎Verkäufer⏎…“)
+    if (!R_KOPF.test(zeilen[i])) { if (!nurRolle(i) || !nurRolle(i + 1)) continue; while (nurRolle(ab)) ab++; }
+    for (let j = ab, leer = 0, zeile = 0; j < zeilen.length && zeile < 8; j++) {
+      const z = zeilen[j]; if (!z.trim()) { if (++leer > 1) break; continue; } leer = 0; zeile++;
+      if (z.length > 300 || R_KOPF.test(z)) break;
+      if ((z.match(/(?<![\p{L}⟦-])\p{Ll}{2,}(?!\p{L})/gu) || []).filter((x) => !N_PARTIKEL.test(x) && !/^(?:und|geb)$/.test(x)).length > 1) break; // Fließtext: die Angaben sind zu Ende
+      // Nummern: elf Ziffern in der Schreibweise der Steuer-ID zuerst (zwei nebeneinander sind zwei), sonst sieben und mehr am Stück; kein Betrag, kein Kilometerstand
+      let rest = z; const nimm = (re: RegExp) => { rest = rest.replace(re, (m) => { nummern.add(m); return " "; }); };
+      nimm(/(?<![\p{L}\d.,/⟦-])[1-9]\d(?:[ ./]?\d{3}){3}(?![\p{L}\d]|[.,/-]\d|[ ]?(?:€|EUR|km))/gu); nimm(/(?<![\p{L}\d.,/⟦-])[A-Z]{0,3}\d{7,14}[A-Z]?(?![\p{L}\d]|[.,/-]\d|[ ]?(?:€|EUR|km))/gu);
+      if (/\d/.test(rest) || zeile > 4) continue;
+      for (const teil of z.trim().split(/\t+|[ ]{2,}|[ ]*[|/][ ]*|[ ]+(?:und|&|–|-)[ ]+/u)) {
+        let s = teil.trim().replace(/^(?:Name|Vor- und Nachname)[ ]?:[ ]*/i, ""), firma = false;
+        if (R_FORM.test(s)) { const vorn = s.split(/[ \t]+/); firma = true; if (VORNAMEN.has(vorn[0].toLocaleLowerCase("de")) && vorn.length > 3 && !kein(vorn[1])) namen.add(`${vorn[0]} ${vorn[1]}`); s = s.replace(R_FORM, "").trim(); }
+        const w = s.split(/[ \t]+/).filter(Boolean).filter((x) => !/^(?:Herrn?|Frau|Dr\.|Prof\.)$/.test(x)), gross = w.filter((x) => !N_PARTIKEL.test(x));
+        if (!gross.length || gross.length > 8 || gross.some((x) => !wort.test(x) || kein(x)) || FIRMA_IN_ZEILE.test(s) || (firma && gross.length < 2)) continue;
+        if (gross.length < 2) { // ein Nachname allein je Zeile: nur, wenn das Wort hier nirgends wie ein gewöhnliches steht
+          const x = gross[0].replace(/,$/, ""); if (x.length > 2 && !alsHauptwort(text, x) && !new RegExp(`(?<!\\p{L})${esc(x.toLocaleLowerCase("de"))}(?!\\p{L})`, "u").test(text)) namen.add(x); continue; }
+        if (gross.some((x) => x.endsWith(",")) || (gross.length === 2 && !VORNAMEN.has(gross[0].toLocaleLowerCase("de")))) { for (const x of gross) namen.add(x.replace(/,$/, "")); if (!/,/.test(s)) namen.add(w.join(" ")); continue; }
+        if (gross.length === w.length && w.length % 2 === 0 && w.length > 2) for (let k = 0; k < w.length; k += w.length / 2) namen.add(w.slice(k, k + w.length / 2).join(" ")); else namen.add(w.join(" "));
+      }
+    }
+  }
+  return { namen: [...namen], nummern: [...nummern] };
+}
 const MAIL_GANZ = "[\\p{L}\\p{N}._%+-]{1,64}@[\\p{L}\\p{N}.-]{1,255}\\.\\p{L}{2,}";
 /** Regel nur außerhalb von Mail-Adressen anwenden – ein lesbarer Firmenname in „mara@stadtwerke-….de“ risse die Adresse sonst auseinander. */
 const ohneMail = (regel: (t: string) => string) => (t: string): string => (M14_AUS() ? regel(t) : t.split(new RegExp(`(${MAIL_GANZ})`, "gu")).map((x, i) => (i % 2 ? x : regel(x))).join(""));
@@ -1744,7 +1782,8 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   }
   for (const n of namenNebeneinander(text).filter((x) => !bleibtLesbar(x) && !x.split(/\s+/).some((y) => nie.has(y.toLowerCase()))).sort((a, b) => b.length - a.length)) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}@._/⟦-])${esc(n)}(?![\\p{L}\\p{N}@_⟧]|-\\p{L})`, "gu"), (x) => {
     const da = Object.keys(map).find((k) => /^⟦(?:NAME|PERSON)-/.test(k) && map[k] === x); if (da) return da; const tok = naechsterToken(map, "NAME"); map = { ...map, [tok]: x }; return tok; });
-  const ohneAnrede = [...new Set([...tabelleOhneTrenner(text).filter((x) => x.art === "NAME").map((x) => x.wert), ...namenAusFeldern(text), ...namenInListen(text), ...namenHinterAnrede(text), ...((globalThis as { __ortAlt?: boolean }).__ortAlt ? [] : namenUeberAnschrift(text)), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
+  const rollen = rollenSpalten(text);
+  const ohneAnrede = [...new Set([...rollen.namen, ...tabelleOhneTrenner(text).filter((x) => x.art === "NAME").map((x) => x.wert), ...namenAusFeldern(text), ...namenInListen(text), ...namenHinterAnrede(text), ...((globalThis as { __ortAlt?: boolean }).__ortAlt ? [] : namenUeberAnschrift(text)), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
   const ganzes = ganzesZuerst(text, map, ohneAnrede, profil.personen.filter((x) => !/[@\d]/.test(x)).flatMap((x) => [...x.split(/[\s,-]+/), x.trim().split(/\s+/).pop()!]).filter((x) => x.length >= 3 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !nie.has(x.toLowerCase())),
     new Set((profil.feste || []).flatMap((f) => f.werte).map((w) => w.trim().toLowerCase())), bleibtLesbar);
   text = ganzes.text; map = ganzes.map;
@@ -1758,6 +1797,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   for (const t of muster) {
     let w = t.wert.trim();
     if (t.grund === "kontext" && !LECK_TEILE_AUS()) { const x = w.split(/\s+/); let n = x.length; while (n > 2 && sachwort(x[n - 1])) n--; if (n < x.length) w = x.slice(0, n).join(" "); } // „Ansprechpartner: Jorin Mooskamp Rechnung vom …“
+    if (!ROLLEN_ALT()) { let x = w; for (;;) { const letzt = x.split(/\s+/).pop()!; if (!letzt || (letzt !== "Steuer" && !R_NUR_ROLLE.test(letzt))) break; x = x.slice(0, x.length - letzt.length).trimEnd(); } if (!x) continue; w = x; } // „Vermieterin Mieterin“: die zweite Rolle ist kein Name
     if (w.length < 3 || /^⟦/.test(w) || nie.has(w.toLowerCase()) || w.split(/\s+/).some((x) => nie.has(x.toLowerCase())) || nieWoerter.has(w.toLowerCase())) continue;
     // Enge Maske: Firmen bleiben lesbar, zwei großgeschriebene Wörter allein sind kein Name (nur noch als „möglich“ gemeldet).
     if (t.grund === "firma") continue;
@@ -1888,6 +1928,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // F1 (Runde 7): Plural/Genitiv eines Namens („Bei den Brinkholms“, „Sandmoors Hund“) mit verdecken
   if (!H8_AUS()) for (const n of [...namen]) { const w = n.value.trim(); if (/^\p{Lu}\p{Ll}{3,}$/u.test(w) && new RegExp(`(?<![\\p{L}])${w}s(?![\\p{L}])`, "u").test(text)) namen.push({ value: `${w}s`, type: n.type }); }
   for (const f of inFeldern) if (!bleibtLesbar(f.value)) funde.push(f);
+  for (const v of rollen.nummern) if (!bleibtLesbar(v) && !funde.some((f) => f.value.includes(v))) funde.push({ type: "NUMMER", value: v });
   for (const v of nummerStellen(text, [...profil.personen, ...(profil.zusatz || []), ...Object.values(map)])) if (!bleibtLesbar(v)) funde.push({ type: "NUMMER", value: v });
   // jeden Wert nur einmal (der erste gilt, wie bisher): Modul 25 sucht jeden im ganzen Text – tausend gleiche Funde rechneten tausendmal (2.28.139)
   const einmal = new Set<string>(), werte = [...funde, ...namen].sort((a, b) => b.value.length - a.value.length).filter((x) => !einmal.has(x.value) && !!einmal.add(x.value));
@@ -2408,6 +2449,37 @@ export function runMaskeSelfTests(p: Pseudonymisierer) {
       const e11 = r11();
       const g11 = globalThis as { __maske11Aus?: boolean }; g11.__maske11Aus = true; const rot11 = r11(); delete g11.__maske11Aus;
       t("R1: Berufsname als Familienname nach Artikel verdeckt", e11.length === 0 && rot11.length === 2, e11.length ? `lesbar: ${e11.join(" · ")}` : `richtig; Gegenprobe alte Liste: ${rot11.length} lesbar`);
+    }
+    // 2.28.141: zwei Rollen nebeneinander (oder untereinander) als Überschrift, darunter Nummern und Namen beider Personen
+    {
+      const r12 = () => {
+        const fehler: string[] = [];
+        for (const [t12, weg, bleibt] of [
+          ["Vermieterin Mieterin\n12345678901 98765432109", ["12345678901", "98765432109"], ["Vermieterin Mieterin"]],
+          ["Mietvertrag\nVermieterin Mieterin\nSteuer-ID Steuer-ID\n12 345 678 901 98 765 432 109", ["345 678", "765 432"], ["Vermieterin Mieterin"]],
+          ["Vermieterin | Mieterin\n| 12345678901 | 98765432109 |", ["12345678901", "98765432109"], []],
+          ["Käufer Verkäufer\nKora Lindqvist", ["Kora", "Lindqvist"], ["Käufer Verkäufer"]],
+          ["Käufer Verkäufer\nLindqvist Sandmoor", ["Lindqvist", "Sandmoor"], ["Käufer Verkäufer"]],
+          ["Verkäufer Käufer\nSandmoor\nLindqvist\nDer Kaufpreis beträgt 4.500 EUR", ["Sandmoor", "Lindqvist"], ["Der Kaufpreis beträgt 4.500 EUR"]],
+          ["Käufer\nVerkäufer\nKora Lindqvist\nTore Sandmoor", ["Kora", "Lindqvist", "Tore", "Sandmoor"], []],
+          ["Käufer Verkäufer\nAutohaus Probe GmbH Kora Lindqvist", ["Kora", "Lindqvist"], ["Autohaus Probe GmbH"]],
+          ["Auftraggeber: Auftragnehmer:\nLindqvist Sandmoor", ["Lindqvist", "Sandmoor"], []],
+          ["Vermieterin Mieterin Bürge\nKora Lindqvist Tore Sandmoor Ylva Ostermoor", ["Kora", "Tore", "Ylva", "Ostermoor"], ["Vermieterin Mieterin Bürge"]],
+          // was keine Person ist, bleibt lesbar
+          ["Mieter Vermieter\nHamburg, 12.03.2024 Hamburg, 12.03.2024", [], ["Hamburg, 12.03.2024 Hamburg, 12.03.2024"]],
+          ["Käufer Verkäufer\nBarzahlung Überweisung\nKilometerstand 123456 km\nPreis 4500000 EUR", [], ["Barzahlung Überweisung", "123456 km", "4500000 EUR"]],
+          ["Mieter Vermieter\nStrom Wasser\nHeizung Müll", [], ["Strom Wasser", "Heizung Müll"]],
+          ["Käufer / Verkäufer\nProbewerk GmbH / Beispielhandel AG", [], ["Probewerk GmbH / Beispielhandel AG"]],
+          ["Käufer und Verkäufer vereinbaren\nDie Übergabe erfolgt am Montag.", [], ["Die Übergabe erfolgt am Montag."]],
+        ] as Array<[string, string[], string[]]>) {
+          const r = maskieren(p, t12, leer); for (const w of weg) if (r.text.includes(w)) fehler.push(`lesbar: ${w}`);
+          for (const w of bleibt) if (!r.text.includes(w)) fehler.push(`zu viel: ${w}`); if (r.leck) fehler.push(`Leck: ${r.leck}`);
+        }
+        return fehler;
+      };
+      const e12 = r12();
+      const g12 = globalThis as { __rollenAlt?: boolean }; g12.__rollenAlt = true; const rot12 = r12(); delete g12.__rollenAlt;
+      t("2.28.141: Nummern und Namen unter zwei Rollen („Vermieterin Mieterin“, „Käufer Verkäufer“)", e12.length === 0 && rot12.length >= 12, e12.length ? e12.join(" · ") : `richtig; Gegenprobe alter Stand: ${rot12.length} Fehler`);
     }
     // H3: 20 Allerweltsnamen im Profil, Alltagstext → kein Alltagswort verdeckt; typische Lesefehler der Namen schon
     const namen = ["Dieter Becker", "Renate Weber", "Klaus Bauer", "Rosa Klein", "Ernst Lange", "Uwe Ott", "Ole Brink", "Ina Fischer", "Jan Schmidt", "Eva Meyer", "Karl Wolf", "Lisa Kurz", "Tim Sommer", "Anna Winter", "Paul Fuchs", "Lena Hahn", "Max Koch", "Sara Richter", "Ben Schulz", "Mia Wagner"];

@@ -528,6 +528,14 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
     finally { setArbeit(""); }
   };
   const SpaeterKnopf = () => <button type="button" className="button secondary" disabled={!!arbeit} onClick={() => void spaeter()} title={arbeit ? `Gesperrt: ${arbeit}` : an.texte.spaeter} data-stapel-spaeter><span className="stapel-lang">Später weitermachen</span><span className="stapel-kurz">Später weiter</span></button>;
+  // 2.28.141 (Fund HS5): Vorschläge der KI (Titel, Absender, Bereich, Frist) waren weg, wenn man den Eingang verließ oder das Fenster schloss. Solange es welche gibt, wird der Stand
+  // nach dem Lauf und beim Verlassen von selbst gemerkt – er steht dann unter „Angefangene Stapel“. Gegenprobe-Schalter `__stapelKiMerkenAlt`.
+  const vonSelbstMerken = useRef<() => void>(() => undefined);
+  vonSelbstMerken.current = () => {
+    if (organizer || schritt !== 2 || ergebnis || uebergeben !== null || !ids.length || !Object.values(karten).some((c) => c.vonKi) || (globalThis as { __stapelKiMerkenAlt?: boolean }).__stapelKiMerkenAlt) return;
+    void Promise.resolve(an.stand.merken(standJetzt())).catch(() => undefined);
+  };
+  useEffect(() => () => vonSelbstMerken.current(), []);
   // fertig abgelegt: der angefangene Stapel ist erledigt
   useEffect(() => { if (ergebnis || uebergeben !== null) void an.stand.vergessen(standId); }, [ergebnis, uebergeben, standId, an.stand]);
 
@@ -702,8 +710,10 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
       if (kopien.length) { setKopierAuftrag({ titel: weg === "ocr" ? "Texterkennung prüfen" : weg === "sortieren" ? "Sortieren und benennen" : "Prüfen, einordnen und benennen", grund: `${grund} Darum über Kopieren.`, auftraege: kopien }); if (fehler.length) setHinweis(fehler.join(" ")); return; }
       melden(fehler, abgebrochen);
     } catch (e) { setHinweis(e instanceof Error ? e.message : "Die KI ließ sich nicht fragen."); }
-    finally { setArbeit(""); setKiLauf(null); kiAbbruch.current = null; }
+    finally { setArbeit(""); setKiLauf(null); kiAbbruch.current = null; setKiRunden((n) => n + 1); }
   };
+  const [kiRunden, setKiRunden] = useState(0);
+  useEffect(() => { if (kiRunden) vonSelbstMerken.current(); }, [kiRunden]);
   /** „Alle übernehmen“ an einer Karte: alle vorgeschlagenen Berichtigungen dieses Briefs außer geschützten (Kennzeichen, IBAN …). */
   const kiAlleUebernehmen = async (id: string) => {
     const liste = [...(kiBer[id] || [])].filter((x) => !x.schutz).sort((a, b2) => b2.seite - a.seite || b2.zeile - a.zeile || b2.s - a.s);

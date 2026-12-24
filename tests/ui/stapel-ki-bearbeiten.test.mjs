@@ -167,8 +167,23 @@ for (const [name, vp] of (process.env.NUR_1280 ? [["1280", { width: 1280, height
         for (const b of document.querySelectorAll(".stapel-pruefen .button, .stapel-ki-menue .button")) { const r = b.getBoundingClientRect(); if (!r.width) continue; if (r.right > innerWidth + 1) out.push(`„${b.innerText}“ über den Rand`); if (b.scrollWidth > b.clientWidth + 1) out.push(`„${b.innerText}“ abgeschnitten`); if (r.height > (innerWidth < 600 ? 34 : 38)) out.push(`„${b.innerText}“ ${Math.round(r.height)} px`); }
         return out; });
       await page.screenshot({ path: `docs/vorschau/stapel-ki-bearbeiten-${name}.png` });
-      await page.keyboard.press("Escape").catch(() => undefined);
+      await page.click("[data-stapel-ki-bearbeiten]"); // Menü wieder zu (Escape schlösse das ganze Fenster)
       return soll(!f.length, f) && "ok";
+    });
+    // 2.28.141: Vorschläge der KI bleiben, wenn man den Eingang verlässt (von selbst unter „Angefangene Stapel“)
+    await step(`${name}: Fenster schließen, Eingang verlassen, zurück – die Vorschläge der KI sind noch da (Titel, Absender, Marke „von KI“); Gegenprobe alter Stand: weg`, async () => {
+      const werte = async () => ({ ki: await page.locator("[data-stapel-von-ki]").count(), titel: await feld(page, 2, "titel").inputValue(), absender: await feld(page, 2, "absender").inputValue() });
+      const vorher = await werte(), angefangen = page.locator("[data-angefangene-stapel]");
+      await page.click("[data-stapel-schliessen]"); await page.locator("[data-stapel-pruefen]").waitFor({ state: "detached" }); await footer(page, "Dokumentenbibliothek");
+      await footer(page, "Eingang"); await angefangen.waitFor(); await page.click("[data-angefangen-weiter]");
+      await page.waitForSelector('[data-stapel-pruefen="Einordnen"]'); await page.waitForFunction(() => document.querySelectorAll("[data-stapel-karte] [data-feld=titel]").length === 3);
+      const nachher = await werte();
+      const leeren = () => page.evaluate(() => new Promise((ok, nein) => { const r = indexedDB.open("FamilienakteStapelStand1"); r.onerror = nein; r.onsuccess = () => { const t = r.result.transaction("stand", "readwrite"); t.objectStore("stand").clear(); t.oncomplete = () => { r.result.close(); ok(); }; }; }));
+      await page.evaluate(() => { globalThis.__stapelKiMerkenAlt = true; }); await leeren();
+      await page.click("[data-stapel-schliessen]"); await page.locator("[data-stapel-pruefen]").waitFor({ state: "detached" }); await footer(page, "Dokumentenbibliothek"); await page.waitForTimeout(500);
+      const alt = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open("FamilienakteStapelStand1"); r.onsuccess = () => { const g = r.result.transaction("stand").objectStore("stand").count(); g.onsuccess = () => { r.result.close(); ok(g.result); }; }; }));
+      await page.evaluate(() => { delete globalThis.__stapelKiMerkenAlt; });
+      return soll(vorher.ki > 0 && JSON.stringify(vorher) === JSON.stringify(nachher) && alt === 0, { vorher, nachher, alt }) && `${nachher.ki} Karten „von KI“, „${nachher.titel}“`;
     });
     await step(`${name}: keine Seitenfehler`, async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
   } catch (error) { fail(`${name}: Abbruch`, String(error?.message || error)); }

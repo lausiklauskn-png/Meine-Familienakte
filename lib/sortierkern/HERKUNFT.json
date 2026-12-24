@@ -1,19 +1,19 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "74e4aeb56d7c396ca53d812133c3f8f418a3498b",
+ "commit": "7c64dc49a6708442f5e114f898a54a63d6752853",
  "stand": "2026-12-23",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
-  "typen.ts": "40b4d8fd03d7dcace135e25e122b8eb1829ec19c986b38ab22666c9411eb7404",
+  "typen.ts": "c7c5ff817e4c33f71e73280b0f6d171643831a0d41fc394085ca316369493d86",
   "kategorien.ts": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
-  "erkennen.ts": "caaf49bf25b980e8de5ba5e8e666cbc661830d73c0b04f0d260623b752ca18b1",
+  "erkennen.ts": "69acf55546c4d3af5804b6c7abf47d532a8434e5118ac64783312063f7a51236",
   "gehalt.ts": "cd74da1cfe1dbb437623d4c3e4fb4eba0df208af8ab20126d9d984fdf68d1c5f",
   "eml.ts": "45ad4ad99f37644bf6532a7c0a8ed6e52f5d6055753cf25bf73ed04bd3f38d03",
   "lernen.ts": "7d58f8d3d82d1950e5f376bdd8f1a1b1b3a932afb3642cf1e1697c9537dc7d85",
   "wortmodell.ts": "2bead2913ccb979644d7294461f409e499651d91d9b325bd79f47bd9dfe0cf67",
   "wortmodell-daten.ts": "20a0b3842d00a4c13048d88ae63778310dd9e97cfdb8e41bb49cc686d5d85463",
-  "siebe.ts": "34fc4d7a86de4ac31918c9c1ea4ba4bcd5906c105f0f9ca191165e63b31c62fa",
+  "siebe.ts": "a66776a34a193ee1845dc05e8fc871e6d1e56c2b970c1ea593f98db901dc2457",
   "artmodell.ts": "c2c663ee4ee9185f325b297e374c0802c025022dfa392880ca94cecbda248c99",
   "artmodell-daten.ts": "f0e44c43ea3beb0942509d857e6b5957972eb62d0c3898547dfdc92a197f1f2c",
   "absenderwahl.ts": "656d873e47838e3086f404e78fb80044e9d250daf734aa0cddfdd5e6687e9846",
@@ -33,6 +33,7 @@
   "vorzeichen.ts": "9f6657cc3ccaca9c2b04da4fcc8a527f3620e8345fd3091334e3c7464b7e6bf1",
   "konto.ts": "964e40343f7ec909b0f453f486ba0411c1002e06c13563747ac769327a68cca5",
   "lohnreihe.ts": "5f2fcb49751f7a9a193b900b8ff79eb3e5fd2f0f54ec72746834261ed92e2d05",
-  "neu-auswerten.ts": "82303bdfeb7b6ada89b25de5ee2fee5f9fa92ff982875388bd6289d04636d0f3"
+  "neu-auswerten.ts": "82303bdfeb7b6ada89b25de5ee2fee5f9fa92ff982875388bd6289d04636d0f3",
+  "namen.ts": "03c1e0ad11e72dd48aba9c17979a65680169bc7f5a593935a94226af047bd9f7"
  }
 }

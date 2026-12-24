@@ -4948,3 +4948,5 @@ html { scroll-padding-bottom: calc(4.5rem + var(--unten-frei)); }
    den Bildschirm – ein Sprung im Dokument schob dann die ganze Seite hoch, unten blieb eine Lücke und oben fehlte der Kopf. */
 main.site-main:has(.fa-wfpdf-rahmen) { padding-bottom: 0; min-height: 0; }
 main.site-main:has(.fa-wfpdf-rahmen)::after { display: none; }
+/* 2.28.141: „Titel anpassen (n)“ mit ⓘ dahinter im Filter der Bibliothek */
+.schema-titel-zeile { display: inline-flex; align-items: center; gap: var(--knopf-luecke); justify-self: start; }

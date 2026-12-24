@@ -199,4 +199,17 @@ test("2.28.139 Eine Fassung ist nie ihr Original: gleicher Name und gleiche Grö
   assert.equal(organizerGegenstueck([orig, { id: "F", checksum: neu.checksum, originalName: "Police – bearbeitet.pdf", sizeBytes: 950 }], neu)?.doc.id, "F");
   globalThis.__fassungVonAlt = true; const alt = organizerGegenstueck([orig], neu); delete globalThis.__fassungVonAlt; assert.equal(alt?.doc.id, "O");
 });
+test("2.28.141 `titelVonHand`: von Hand bleibt genau, automatisch nach Schema, ohne Feld wie bisher; Gegenprobe alter Stand", () => {
+  const titel = (name, extra) => { const D = { name: "RG-4711 final (2).pdf", size: 5 };
+    return organizerUebernahme(index([eintrag(D.name, D.size, { name, kategorie: "Wohnen", schriftstueck: "Rechnung", absender: "Probewerk GmbH", datum: "2024-03-05", sicherheit: { kategorie: "von dir" }, ...extra })]), [D], BEREICHE, "2026-12-23").vorschlaege.get(organizerSchluessel(D)).fertig.titel; };
+  const schema = "Rechnung · Probewerk · 05.03.2024"; // gemeinsamer Namensbaustein: Absender kurz, ohne Rechtsform
+  assert.equal(titel("RG-4711 final (2).pdf", { titelVonHand: false }), schema);
+  assert.equal(titel("RG-4711 final (2).pdf", { titelVonHand: true }), "RG-4711 final (2)");
+  assert.equal(titel("Scan 12.pdf", { titelVonHand: true }), "Scan 12", "auch ein karger Name bleibt, wenn er von Hand ist");
+  assert.equal(titel("HU 2024 · Probewerk · 05.03.2024.pdf", { titelVonHand: false }), "HU 2024 · Probewerk · 05.03.2024", "ein Name aus Teilen bleibt");
+  assert.equal(titel("RG-4711 final (2).pdf", { titelVonHand: false, schriftstueck: null }), "RG-4711 final (2)", "ohne Art kein Schema");
+  assert.equal(titel("auszug_3.pdf", { titelVonHand: false, schriftstueck: "Kontoauszug", absender: "Muster Sparkasse", konto: "1234567 (BLZ 37050198)", zeitraum: { von: "2015-03-01", bis: "2015-03-31" }, betrifft: "Erika Probe" }), "Kontoauszug · Muster Sparkasse · …4567 · Erika Probe · 01.–31.03.2015");
+  assert.equal(titel("RG-4711 final (2).pdf", {}), "RG-4711 final (2)", "älterer Organizer"); assert.equal(titel("RG-4711 final (2).pdf", { titelVonHand: "ja" }), "RG-4711 final (2)", "kein Wahrheitswert zählt nicht");
+  globalThis.__titelVonHandAlt = true; const alt = titel("RG-4711 final (2).pdf", { titelVonHand: false }); delete globalThis.__titelVonHandAlt; assert.equal(alt, "RG-4711 final (2)");
+});
 console.log(`Organizer-Übernahme: ${count} grün`);

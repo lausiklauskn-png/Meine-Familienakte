@@ -7,6 +7,7 @@ const temp = mkdtempSync(resolve('work/pdf-rueckgabe-gegenprobe-'));
 try {
   cpSync('app', join(temp, 'app'), { recursive: true });
   cpSync('lib', join(temp, 'lib'), { recursive: true });
+  cpSync('stapel-werkzeug', join(temp, 'stapel-werkzeug'), { recursive: true }); // 2.28.141: local-vault nutzt lib/titel-schema.ts und damit den Stapel-Kern
   mkdirSync(join(temp, 'scripts'));
   cpSync('scripts/run-pdf-rueckgabe-tests.mjs', join(temp, 'scripts/run-pdf-rueckgabe-tests.mjs'));
   const p = join(temp, 'app/local-vault.ts'), s = readFileSync(p, 'utf8');

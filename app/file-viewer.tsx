@@ -12,7 +12,7 @@ import { herkunftSatz, rueckwegMoeglich, type MailHerkunft } from "../lib/akte-a
 import { mailOeffnen, postfachDa } from "./postfach";
 import { istAbgebrochen, ohneReste } from "./pdf-rein";
 
-type ViewRequest = { id: number; file: File; title: string; dokumentId?: string };
+type ViewRequest = { id: number; file: File; title: string; dokumentId?: string; druckName?: string };
 const istEml = (file: File) => file.type === "message/rfc822" || /\.eml$/i.test(file.name);
 
 /** „Als PDF ablegen“ an einer Mail (Klaus 30.11.2026): die Akte stellt den Speicherweg (PDF neben die Mail, verknüpft). */
@@ -38,7 +38,7 @@ export function vorschauBeobachten(fn: () => void): () => void { listeners.add(f
 const embedded = () => { try { return window.self !== window.top; } catch { return true; } };
 
 /** Öffnet eine Datei: normal in einem neuen Fenster, eingebettet in einer Vorschau innerhalb der Seite. */
-export function openFile(file: File, title = file.name, dokumentId?: string) {
+export function openFile(file: File, title = file.name, dokumentId?: string, /** Name beim Drucken (2.28.141: aus dem Titel) */ druckName?: string) {
   // Eine E-Mail zeigt die Akte selbst (Kopf, Text, Anhänge) – ein Browserfenster könnte eine .eml nicht lesen.
   if (!embedded() && !istEml(file)) {
     const url = URL.createObjectURL(file);
@@ -46,7 +46,7 @@ export function openFile(file: File, title = file.name, dokumentId?: string) {
     window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     if (opened !== null || !isPreviewable(file)) return;
   }
-  current = { id: nextId++, file, title, dokumentId };
+  current = { id: nextId++, file, title, dokumentId, druckName };
   notify();
 }
 
@@ -213,7 +213,7 @@ export function FileViewerHost() {
   const view = current;
   const close = () => { current = null; notify(); };
   const mail = view.dokumentId && herkunftVon ? herkunftVon(view.dokumentId) : null;
-  const drucken = async () => { const r = await dateiDrucken(view.file); setDruckMeldung(r === "fehler" ? "Drucken ging nicht. „Drucker einrichten“ steht unter Einstellungen." : r === "nicht-druckbar" ? "Diesen Dateityp kann die Akte nicht direkt drucken." : ""); };
+  const drucken = async () => { const r = await dateiDrucken(view.druckName ? new File([view.file], view.druckName, { type: view.file.type }) : view.file); setDruckMeldung(r === "fehler" ? "Drucken ging nicht. „Drucker einrichten“ steht unter Einstellungen." : r === "nicht-druckbar" ? "Diesen Dateityp kann die Akte nicht direkt drucken." : ""); };
   const openOutside = async () => { let raus: Blob; try { raus = await ohneReste(view.file); } catch (e) { if (istAbgebrochen(e)) return; throw e; } const url = URL.createObjectURL(raus); window.open(url, "_blank", "noopener,noreferrer"); window.setTimeout(() => URL.revokeObjectURL(url), 60000); };
   return <div className="modal-backdrop file-viewer-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
     <div className="modal file-viewer" role="dialog" aria-modal="true" aria-labelledby={`file-viewer-${view.id}`}>

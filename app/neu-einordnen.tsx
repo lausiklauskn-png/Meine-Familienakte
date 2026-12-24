@@ -7,6 +7,8 @@ import { useMemo, useState } from "react";
 import { sperrKnopf } from "./gesperrt";
 import { FELD_WORT, type AkteFeld, type EinordnenVorschlag } from "../lib/akte-vorbild";
 
+/** Fenstertitel für „Titel an das Schema anpassen“ (2.28.141) */
+export const SCHEMA_FENSTER = "Titel an das Schema anpassen";
 const schluessel = (v: EinordnenVorschlag) => `${v.id}|${v.feld}`;
 
 export function NeuEinordnen<R>({ vorschlaege, anzahl, titel = "Neu einordnen", wertText = (_f, w) => w, uebernehmen, zurueck, onClose }: {
@@ -43,15 +45,16 @@ export function NeuEinordnen<R>({ vorschlaege, anzahl, titel = "Neu einordnen", 
   return <div className="modal-backdrop" role="presentation">
     <section className="modal ki-mehrere neu-einordnen" role="dialog" aria-modal="true" aria-label={titel} data-neu-einordnen={titel}>
       <h2>{titel} <small>({anzahl} {anzahl === 1 ? "Unterlage" : "Unterlagen"})</small></h2>
-      {!vorschlaege.length && !ergebnis && <p data-neu-einordnen-leer>{titel === "Neu einordnen" ? "Nichts zu ändern – Sortier-Kern und Vorbilder sagen dasselbe wie die Akte (ohne gelesenen Text bleibt eine Unterlage, wie sie ist)." : "Nichts zu ändern – die gewählten Unterlagen haben diese Angaben schon."}</p>}
+      {!vorschlaege.length && !ergebnis && <p data-neu-einordnen-leer>{titel === "Neu einordnen" ? "Nichts zu ändern – Sortier-Kern und Vorbilder sagen dasselbe wie die Akte (ohne gelesenen Text bleibt eine Unterlage, wie sie ist)." : titel === SCHEMA_FENSTER ? "Nichts zu ändern – die Titel passen schon, oder Art, Absender und Datum fehlen noch." : "Nichts zu ändern – die gewählten Unterlagen haben diese Angaben schon."}</p>}
       {vorschlaege.length > 0 && !ergebnis && <>
         {/* Feste Regel „Alle-Haken“ */}
         <label className="vorbild-alle-haken"><input type="checkbox" checked={alle} aria-checked={teil ? "mixed" : alle ? "true" : "false"} ref={(el) => { if (el) el.indeterminate = teil; }}
           onChange={() => setWahl(alle ? new Set() : new Set(vorschlaege.map(schluessel)))} data-neu-einordnen-alle/>Alle ({wahl.size} gewählt)</label>
+        {titel === SCHEMA_FENSTER && vorschlaege.some((v) => !v.vorausgewaehlt) && <p className="fine-print" data-schema-hinweis>Nicht angehakt: Titel, die du vielleicht selbst vergeben hast.</p>}
         <ul className="ki-mehrere-liste" data-neu-einordnen-liste>{gruppen.map(([id, g]) => <li key={id} data-neu-einordnen-zeile={id}>
-          <strong title={g.titel}>{g.titel}</strong>
+          {titel !== SCHEMA_FENSTER && <strong title={g.titel}>{g.titel}</strong>}
           {g.liste.map((v) => <label key={v.feld} title={v.grund}><input type="checkbox" checked={wahl.has(schluessel(v))} onChange={() => setWahl((w) => { const n = new Set(w), k = schluessel(v); if (n.has(k)) n.delete(k); else n.add(k); return n; })} data-feld={v.feld}/>
-            <span>{FELD_WORT[v.feld]}: {v.alt && <><s>{wertText(v.feld, v.alt)}</s> → </>}{wertText(v.feld, v.neu)}{/^wie bestätigtes Dokument/.test(v.grund) && <span className="ki-marke" data-neu-einordnen-vorbild>Vorbild</span>}</span></label>)}
+            <span>{titel !== SCHEMA_FENSTER && `${FELD_WORT[v.feld]}: `}{v.alt && <><s>{wertText(v.feld, v.alt)}</s> → </>}{wertText(v.feld, v.neu)}{/^wie bestätigtes Dokument/.test(v.grund) && <span className="ki-marke" data-neu-einordnen-vorbild>Vorbild</span>}</span></label>)}
         </li>)}</ul>
       </>}
       {ergebnis && !zurueckGenommen && <p className="notiz-gespeichert" role="status" data-erledigt data-neu-einordnen-ergebnis>✓ {ergebnis.n} {ergebnis.n === 1 ? "Unterlage" : "Unterlagen"} geändert</p>}
