@@ -12,7 +12,7 @@ const uebergeben = (fr, n, wort0, lang = 0) => fr.evaluate(async ({ n, wort0, la
     const name = `${wort0} – Brief ${i + 1} von ${n}.txt`, text = `Muster ${wort(i)} GmbH\nErfundener Brief ${i + 1}\n${Array.from({ length: 30 + lang }, (_, k) => wort(i * 100 + k)).join(" ")}\nMit freundlichen Grüßen`;
     const f = new File([text], name, { type: "text/plain", lastModified: 1 }); dateien.push({ pfad: name, datei: f, text });
     eintraege.push({ pfad: name, name, groesse: f.size, pruefstand: "frei", sicherheit: { kategorie: "von dir" }, gruende: {}, kategorie: i % 3 ? "Wohnen & Energie" : "Versicherungen", schriftstueck: "Schreiben", absender: `Muster ${wort0} ${i % 5}`,
-      vorgang: `Probe-Vorgang ${wort0} ${i % 4}`, datum: `2015-03-${String(1 + (i % 28)).padStart(2, "0")}`, dringlichkeit: "keine", nummern: [], kurzfassung: "", paperless: { tags: [] }, herkunft: { datei: `${wort0}.pdf`, groesse: 1000, seiten: [i + 1] } });
+      vorgang: `Probe-Vorgang ${wort0} ${i % 4}`, datum: `${i < 4 ? new Date().getFullYear() : 2015}-01-${String(1 + (i % 28)).padStart(2, "0")}`, dringlichkeit: "keine", nummern: [], kurzfassung: "", paperless: { tags: [] }, herkunft: { datei: `${wort0}.pdf`, groesse: 1000, seiten: [i + 1] } });
   }
   window.__briefe = [];
   return window.DO_RAHMEN.uebergeben({ ordner: "Scans", index: JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-12-24T08:00:00.000Z", dateien: eintraege, lernregeln: [], verlauf: [] }), dateien, fehlen: [] });
@@ -77,24 +77,24 @@ try {
   await step("Zeile „n Briefe sind noch keinem Vorgang zugeordnet“ (Vorgänge und Bibliothek): Ansehen je Vorgang mit Haken, Zuordnen in EINEM Schreiben, Rückgängig nimmt genau das zurück", async () => {
     const p = alt.page; for (let i = 0; i < 80 && (await stand(p, "Gegenprobe")).docs < 24; i++) await p.waitForTimeout(500); await p.waitForTimeout(1500);
     const s0 = await stand(p, "Gegenprobe"), fehlt = s0.docs - s0.vorgang; soll(s0.docs === 24 && fehlt >= 8, { ...s0, ohne: s0.ohne.length });
-    await p.evaluate(() => { location.hash = "#documents"; }); await p.locator("[data-nachtrag-zeile]").waitFor(); const wort = await p.locator("[data-nachtrag-satz]").innerText();
-    await p.evaluate(() => { location.hash = "#cockpit"; }); await p.locator("[data-nachtrag-zeile]").waitFor();
+    await p.evaluate(() => { location.hash = "#documents"; }); await p.locator("[data-sammelzeile=nachtrag]").waitFor(); const wort = await p.locator("[data-sammelzeile=nachtrag] [data-sz-satz]").innerText();
+    await p.evaluate(() => { location.hash = "#cockpit"; }); await p.locator("[data-sammelzeile=nachtrag]").waitFor();
     soll(wort.includes(`${fehlt} Briefe sind noch keinem Vorgang zugeordnet`), { wort, fehlt });
-    await p.locator("[data-nachtrag-ansehen]").click(); const gruppe = p.locator("[data-nachtrag-gruppe]").first(); await gruppe.locator("[data-nachtrag-auf]").click();
-    const g = await p.locator("[data-nachtrag-gruppe]").count(), briefe = await gruppe.locator("[data-nachtrag-brief]").count(); if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/zuordnen-1280.png` });
+    await p.locator("[data-sammelzeile=nachtrag] [data-sz-ansehen]").click(); const gruppe = p.locator("[data-sammelzeile=nachtrag] [data-sz-gruppe]").first(); await gruppe.locator("[data-sz-auf]").click();
+    const g = await p.locator("[data-sammelzeile=nachtrag] [data-sz-gruppe]").count(), briefe = await gruppe.locator("[data-sz-eintrag]").count(); if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/zuordnen-1280.png` });
     await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(500); if (process.env.FOTOS) await p.screenshot({ path: `${process.env.FOTOS}/zuordnen-360.png` });
-    const eng = await p.evaluate(() => ({ ueber: document.documentElement.scrollWidth - innerWidth, raus: [...document.querySelectorAll("[data-nachtrag-zeile] button, [data-nachtrag-zeile] input")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth || r.left < 0 || r.height > 32); }).length })); soll(eng.ueber <= 0 && !eng.raus, eng); await p.setViewportSize({ width: 1440, height: 1000 });
-    await gruppe.locator('[data-nachtrag-haken="gruppe"]').click(); const vor = await register(p); await p.locator("[data-nachtrag-zuordnen]").click(); await p.locator("[data-nachtrag-fertig]").waitFor();
+    const eng = await p.evaluate(() => ({ ueber: document.documentElement.scrollWidth - innerWidth, raus: [...document.querySelectorAll("[data-sammelzeile=nachtrag] button, [data-sammelzeile=nachtrag] input")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth || r.left < 0 || r.height > 32); }).length })); soll(eng.ueber <= 0 && !eng.raus, eng); await p.setViewportSize({ width: 1440, height: 1000 });
+    await gruppe.locator('[data-sz-haken="gruppe"]').click(); const vor = await register(p); await p.locator("[data-sammelzeile=nachtrag] [data-sz-los]").click(); await p.locator("[data-sammelzeile=nachtrag] [data-sz-fertig]").waitFor();
     const s1 = await stand(p, "Gegenprobe"), nach = await register(p); soll(g === 4 && s1.vorgang === 24 - briefe && nach.rel - vor.rel >= fehlt - briefe, { g, briefe, vorgang: s1.vorgang, vor, nach });
     soll(nach.stand - vor.stand === 1, { vor, nach }); // genau EIN Schreiben
-    await p.locator("[data-nachtrag-zurueck]").click(); await p.locator("[data-nachtrag-zurueckgenommen]").waitFor(); const s2 = await stand(p, "Gegenprobe"), z = await register(p);
+    await p.locator("[data-sammelzeile=nachtrag] [data-sz-zurueck]").click(); await p.locator("[data-sammelzeile=nachtrag] [data-sz-zurueckgenommen]").waitFor(); const s2 = await stand(p, "Gegenprobe"), z = await register(p);
     soll(s2.vorgang === s0.vorgang && z.rel === vor.rel && z.faelle === vor.faelle, { s2: s2.vorgang, z, vor });
-    await p.locator("[data-nachtrag-schliessen]").click(); await p.waitForFunction((b) => (document.querySelector("[data-nachtrag-satz]")?.textContent || "").startsWith(`${b} Brief`), briefe);
+    await p.locator("[data-sammelzeile=nachtrag] [data-sz-schliessen]").click(); await p.waitForFunction((b) => (document.querySelector("[data-sammelzeile=nachtrag] [data-sz-satz]")?.textContent || "").startsWith(`${b} Brief`), briefe);
     return `${fehlt} angeboten in ${g} Vorgängen, ${fehlt - briefe} zugeordnet und zurückgenommen; Zurückgenommenes wird nicht wieder angeboten, die ${briefe} Abgewählten schon`;
   });
   await step("Zeile schließen: für diese Briefe kommt sie auch nach dem Neuladen nicht wieder", async () => {
-    const p = alt.page; await p.locator("[data-nachtrag-schliessen]").click(); await p.reload({ waitUntil: "networkidle" }); await ready(p); await vaultFixture(p); await p.evaluate(() => { location.hash = "#documents"; }); await p.locator("[data-bibliothek-suche]").waitFor(); await p.waitForTimeout(1500);
-    return soll(await p.locator("[data-nachtrag-zeile]").count() === 0, "Zeile wieder da") && "keine Zeile";
+    const p = alt.page; await p.locator("[data-sammelzeile=nachtrag] [data-sz-schliessen]").click(); await p.reload({ waitUntil: "networkidle" }); await ready(p); await vaultFixture(p); await p.evaluate(() => { location.hash = "#documents"; }); await p.locator("[data-bibliothek-suche]").waitFor(); await p.waitForTimeout(1500);
+    return soll(await p.locator("[data-sammelzeile=nachtrag]").count() === 0, "Zeile wieder da") && "keine Zeile";
   });
   // Allgemein (nicht nur Organizer): 14 Verknüpfungen gleichzeitig – jede muss ankommen
   const zugleich = (p, alt) => p.evaluate(async (alt) => { window.__registerVierAlt = alt; const f = window.__vaultFixture, h = await f.browserVault(), d = await f.readLocalVaultData(h), docs = d.documents.filter((x) => !x.aussortiert).slice(0, 14);

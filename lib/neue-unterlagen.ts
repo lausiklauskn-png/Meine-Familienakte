@@ -38,6 +38,13 @@ export function neueUnterlagenText(z: NeueUnterlagenZahl): string {
   return teile.length ? teile.join(" · ") : "nichts wartet";
 }
 
+/** 2.28.143 (Gerätetest: „25 · noch nicht abgelegt“ waren 25 Fristen): die Zeile im Kasten nennt, was wirklich wartet – kurz, je Art getrennt. */
+export function neueUnterlagenKurz(z: NeueUnterlagenZahl): string {
+  const ablegen = z.eingang + (z.tresor || 0), f = z.fristen ? `${z.fristen === 1 ? "Frist" : "Fristen"} prüfen` : "";
+  if (!z.gesamt) return "nichts wartet";
+  return !ablegen ? f : !z.fristen ? "noch nicht abgelegt" : `${ablegen} ablegen · ${z.fristen} ${f}`;
+}
+
 /**
  * Kasten „Eingang“ der Startseite (Gerätetest 2.28.106 Fund 9, Klaus 08.12.2026): ersetzt „Neue Unterlagen“ und „Neu in der Akte“.
  * Klappt eine Liste auf: was wartet, je Zeile ein Herkunfts-Schildchen – Tresor (andere Pro-Apps), Mail, Ordner, Datei (selbst

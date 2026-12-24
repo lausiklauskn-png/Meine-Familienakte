@@ -1,3 +1,4 @@
+import { dokJeFrist, fristBrief, heuteOrt } from "./fristen-sicher.ts";
 import type { FamilyRecordType, FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import { buildScheduleItems, classifyDateUrgency, scheduleStatusLabels, type ScheduleDisplayStatus } from "./family-reminders.ts";
 import { buildFamilyNewsItems, filterFamilyNews, type FamilyNewsDocument, type FamilyNewsItem, type FamilyNewsVersion } from "./family-news.ts";
@@ -332,7 +333,10 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
   const now = input.now || new Date();
   const sensitiveIds = buildSensitiveIds(input);
   const schedules = buildScheduleItems(input.records, input.relations, now);
-  const activeSchedules = schedules.filter((item) => !["done", "postponed"].includes(item.displayStatus));
+  // 2.28.143: „Handlungsbedarf“ und „Nächste Frist“ zeigen feste Fristen und erkannte aus Briefen der letzten 12 Monate; erkannte aus alten Briefen stehen nur unter „Stimmt?“.
+  const jeFrist = dokJeFrist(input.relations, input.documents), jeRecord = new Map(input.records.map((r) => [r.id, r])), heuteTag = heuteOrt(now);
+  const brief = new Map(schedules.map((item) => [item.id, fristBrief(jeRecord.get(item.id) || {}, jeFrist.get(item.id), heuteTag)]));
+  const activeSchedules = schedules.filter((item) => !["done", "postponed"].includes(item.displayStatus) && !brief.get(item.id)?.alt);
   const todos = activeSchedules.filter((item) => item.recordType === "task").map((item) => buildTodo(item, input, sensitiveIds, now));
   const schedulePriorities: CockpitPriorityItem[] = activeSchedules.map((item) => {
     const sensitive = sensitiveIds.has(item.id);
@@ -343,7 +347,7 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
       sourceId: item.id,
       sourceType: item.recordType,
       title: safeScheduleTitle(item.recordType, sensitive) || item.title,
-      detail: schedulePriorityDetail(item.recordType, item.displayStatus, item.date, sensitive),
+      detail: `${brief.get(item.id) ? "erkannt, stimmt das? · " : ""}${schedulePriorityDetail(item.recordType, item.displayStatus, item.date, sensitive)}`,
       urgency,
       section: sensitive ? "health" : cockpitSectionForRecord(record),
       sensitive,

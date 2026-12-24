@@ -138,6 +138,12 @@ export function briefdatumLesen(text: string): string | null {
   return null;
 }
 
+/** 2.28.143: steht dieser Tag im Text nur ohne Jahr („bis 15.03.“)? Dann ist das Jahr ergänzt. Kommt er gar nicht vor (gerechnete Frist), gilt er nicht als ergänzt. */
+export function jahrErgaenzt(roh: string, datum: string): boolean {
+  const gleich = datenImText(String(roh || "").normalize("NFC").replace(/[ \t\r]+/g, " "), datum).filter((s) => s.datum.slice(5) === datum.slice(5));
+  return gleich.length > 0 && !gleich.some((s) => !s.ohneJahr && s.datum === datum);
+}
+
 // ---------- Hilfen ----------
 function satzUm(t: string, pos: number, ende: number) {
   const start = Math.max(0, pos - 220), vor = t.slice(start, pos);
@@ -172,12 +178,12 @@ const VERGANGEN_NACH = /^\s*(?:\S+\s+){0,3}(?:abgelaufen|verstrichen|überschrit
  * Zweite Lesung: alle Handlungsfristen im Text, früheste zuerst. Ein Datum vor dem Briefdatum zählt nicht
  * (Mahnung nennt die alte Fälligkeit), ein Zeitraum „vom … bis …“ auch nicht.
  */
-export function fristenGegenlesen(roh: string, optionen: { heute?: string; briefdatum?: string | null } = {}): GegenLesung {
+export function fristenGegenlesen(roh: string, optionen: { heute?: string; briefdatum?: string | null; /** 2.28.143: ohne Briefdatum kein Jahr ergänzen (Altbestand aus dem Datei-Organizer) */ jahrRaten?: boolean } = {}): GegenLesung {
   const text = String(roh || "");
   // Texterkennung: „u ̈“ / getrennte Umlaute zusammenführen; fehlende Umlaute (spatestens, fallig) fangen die Muster unten ab
   const t = text.normalize("NFC").replace(/([aouAOU])\s?\u0308/g, (_, v: string) => ({ a: "ä", o: "ö", u: "ü", A: "Ä", O: "Ö", U: "Ü" } as Record<string, string>)[v]).replace(/[ \t\r]+/g, " ");
   const briefdatum = optionen.briefdatum !== undefined ? optionen.briefdatum : briefdatumLesen(t);
-  const bezug = briefdatum || optionen.heute || null;
+  const bezug = briefdatum || (optionen.jahrRaten === false ? null : optionen.heute) || null;
   const funde: GegenFrist[] = [];
   const dazu = (f: Omit<GegenFrist, "seite" | "hinweis"> & { hinweis?: string }) => {
     if (briefdatum && f.datum < briefdatum) return;

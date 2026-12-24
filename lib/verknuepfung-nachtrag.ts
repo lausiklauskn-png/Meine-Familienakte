@@ -3,17 +3,17 @@
 // der Notiz der Organizer-Unterlage. Nur Fehlendes, nie etwas von Hand Gelöstes; angelegt wird erst nach dem Tipp auf „Zuordnen“. Ohne Browser, ohne Speicher.
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import { notizWert } from "./akte-vorbild.ts";
-import { offenerVorgangNamens } from "./vorgang.ts";
+import { offenerVorgangNamens, vorgangSchluessel as n } from "./vorgang.ts";
 
 export type NachtragEintrag = { id: string; titel: string; vorgang: string | null; absender: string | null };
 type Dok = { id: string; originalName: string; titel?: string | null; notes?: string | null; aussortiert?: unknown };
 type Protokoll = { action: string; recordId?: string | null; details?: string };
 type Entscheid = { sourceId?: string };
 
-const n = (x: unknown) => String(x || "").toLocaleLowerCase("de").replace(/\s+/g, " ").trim();
 
-/** `ausEingang`: Kennung der Unterlage → Name des Vorgangs, wie ihn der Organizer mitgab. */
-export function fehlendeVerknuepfungen(akte: { documents: Dok[]; records: FamilyRecordUnion[]; relations: FamilyRelation[]; auditLog: Protokoll[]; linkDecisions?: Entscheid[] }, ausEingang: Map<string, string>): NachtragEintrag[] {
+/** `ausEingang`: Kennung der Unterlage → Name des Vorgangs, wie ihn der Organizer mitgab. `neuErlaubt`: Namen (vorgangSchluessel), zu denen ein NEUER Vorgang
+ *  entstehen darf (`vorgangNeuErlaubt`); alle anderen werden nur angeboten, wenn es schon einen offenen dieses Namens gibt. */
+export function fehlendeVerknuepfungen(akte: { documents: Dok[]; records: FamilyRecordUnion[]; relations: FamilyRelation[]; auditLog: Protokoll[]; linkDecisions?: Entscheid[] }, ausEingang: Map<string, string>, neuErlaubt: ReadonlySet<string>): NachtragEintrag[] {
   const mitVorgang = new Set<string>(), mitAbsender = new Set<string>();
   for (const r of akte.relations) {
     if (r.fromType === "document" && r.toType === "case") mitVorgang.add(r.fromId); else if (r.toType === "document" && r.fromType === "case") mitVorgang.add(r.toId);
@@ -24,7 +24,7 @@ export function fehlendeVerknuepfungen(akte: { documents: Dok[]; records: Family
   for (const p of akte.auditLog) if (/^(Zusammenhang gelöst|Zusammenhang abgelehnt|Nachtrag zurückgenommen)$/.test(p.action)) geloest.add((p.details || "").split(/ ↔ | soll /)[0].trim());
   const vorgangGeht = new Map<string, boolean>();
   /** Einen erledigten oder archivierten Vorgang dieses Namens legt der Nachtrag nicht neu an. */
-  const geht = (name: string) => { const k = n(name); if (!vorgangGeht.has(k)) vorgangGeht.set(k, !!offenerVorgangNamens(akte.records, name) || !akte.records.some((r) => r.recordType === "case" && n((r.data as { title?: string }).title) === k)); return vorgangGeht.get(k)!; };
+  const geht = (name: string) => { const k = n(name); if (!vorgangGeht.has(k)) vorgangGeht.set(k, !!offenerVorgangNamens(akte.records, name) || neuErlaubt.has(k) && !akte.records.some((r) => r.recordType === "case" && n((r.data as { title?: string }).title) === k)); return vorgangGeht.get(k)!; };
   const aus: NachtragEintrag[] = [];
   for (const d of akte.documents) {
     if (d.aussortiert || geloest.has(d.id)) continue;

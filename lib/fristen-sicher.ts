@@ -6,7 +6,7 @@
  * `data.fristPruefung.stand === "erkannt"` ist; `fristenZuBestaetigenListe(records)` liefert die Einträge selbst.
  * Rein, ohne Browser; nichts verlässt das Gerät.
  */
-import { fristenGegenlesen, plusTage, werktagDavor, werktageZurueck, type FristArt, type GegenFrist, type GegenLesung } from "./fristen-gegenlesen.ts";
+import { briefdatumLesen, fristenGegenlesen, jahrErgaenzt, plusTage, werktagDavor, werktageZurueck, type FristArt, type GegenFrist, type GegenLesung } from "./fristen-gegenlesen.ts";
 
 export type { FristArt, GegenFrist, GegenLesung };
 
@@ -38,6 +38,9 @@ export type FristPruefung = {
   bestaetigtAm?: string;
   /** Bei Ankunft gelesen (S4): Eingang, aus dem die Frist stammt, Teil (Anhang) und Rückweg zur Mail. */
   eingangId?: string;
+  /** 2.28.143: Datum des Briefs, aus dem die Frist stammt, und ob das Jahr der Frist nur ergänzt ist („bis 15.03.“). */
+  briefdatum?: string | null;
+  jahrErgaenzt?: boolean;
   teil?: string;
   mail?: { konto?: string; ordner?: string; validity?: string; uid?: string; messageId?: string; von?: string; betreff?: string; datum?: string };
 };
@@ -169,19 +172,27 @@ export type AutoFrist = { title: string; dueAt: string; reminderAt: string; fris
  * die der Weg nicht nennt, kommt auch sie dazu (nichts geht verloren). `bestaetigt` nur, wenn der Nutzer sie angehakt hat UND
  * beide Lesungen übereinstimmen.
  */
-export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: string; dueAt: string; reminderAt?: string; zitat?: string; vonDir?: boolean }>, weg: FristWeg, name: string, optionen: { heute: string; jetzt: string; angehakt?: boolean; briefdatum?: string | null }): AutoFrist[] {
-  const lesung = fristenGegenlesen(text, { heute: optionen.heute, briefdatum: optionen.briefdatum });
+export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: string; dueAt: string; reminderAt?: string; zitat?: string; vonDir?: boolean }>, weg: FristWeg, name: string, optionen: { heute: string; jetzt: string; angehakt?: boolean; briefdatum?: string | null; /** ohne Briefdatum kein Jahr ergänzen (Datei-Organizer: oft Altbestand) */ jahrRaten?: boolean }): AutoFrist[] {
+  // 2.28.143 (Gerätetest: „zahlbar bis 15.03.“ aus einem alten Brief wurde der 15.03.2027). Schalter = alter Stand, nur für die Gegenprobe.
+  const alt = !!(globalThis as { __fristJahrAlt?: boolean }).__fristJahrAlt;
+  const lesung = fristenGegenlesen(text, alt ? { heute: optionen.heute } : { heute: optionen.heute, briefdatum: optionen.briefdatum || undefined, jahrRaten: optionen.jahrRaten });
+  const briefdatum = optionen.briefdatum || lesung.briefdatum;
+  /** Ergänztes Jahr: fällt weg, wenn der Brief alt ist – oder sein Datum unbekannt und Raten nicht erlaubt. */
+  const erfunden = (tag: string) => !alt && !optionen.angehakt && jahrErgaenzt(text, tag) && (briefdatum ? aelterAls(briefdatum, optionen.heute) : optionen.jahrRaten === false);
+  const herkunft = (tag: string) => (alt ? {} : { ...(briefdatum ? { briefdatum } : {}), ...(jahrErgaenzt(text, tag) ? { jahrErgaenzt: true } : {}) });
   const aus: AutoFrist[] = [];
   const genutzt = new Set<string>();
   const machen = (b: FristBefund, title?: string) => {
     if (b.frueherer < optionen.heute && !optionen.angehakt) return;   // abgelaufen: ohne Haken keine offene Frist (Organizer-Regel vom 30.11.)
+    if (erfunden(b.frueherer)) return;
     if (aus.some((a) => a.dueAt === b.frueherer)) return;
     const stand = optionen.angehakt && !b.rot ? "bestaetigt" : "erkannt";
     const art = fristArtFuer(b, b.frueherer), vorlauf = fristVorlauf(art, b.frueherer, optionen.heute);
-    aus.push({ title: title || fristTitel(art, name), dueAt: b.frueherer, reminderAt: vorlauf.erinnerungAm, fristPruefung: fristPruefung(b, stand, optionen.jetzt, b.frueherer) });
+    aus.push({ title: title || fristTitel(art, name), dueAt: b.frueherer, reminderAt: vorlauf.erinnerungAm, fristPruefung: { ...fristPruefung(b, stand, optionen.jetzt, b.frueherer), ...herkunft(b.frueherer) } });
   };
   for (const f of wegFristen) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dueAt)) continue;
+    if (!f.vonDir && erfunden(f.dueAt)) continue; // auch die Lesung des Kerns oder der KI ergänzt das Jahr von heute aus
     const b = fristAbgleichen({ datum: f.dueAt, zitat: f.zitat }, lesung, weg, optionen.heute);
     if (!b) continue;
     if (f.vonDir) {
@@ -189,7 +200,7 @@ export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: strin
       // einen anderen Tag, kommt der unten als eigene „erkannte“ Frist dazu.
       if (f.dueAt < optionen.heute || aus.some((a) => a.dueAt === f.dueAt)) continue;
       const art = fristArtFuer(b, f.dueAt), vorlauf = fristVorlauf(art, f.dueAt, optionen.heute);
-      aus.push({ title: f.title || fristTitel(art, name), dueAt: f.dueAt, reminderAt: f.reminderAt || vorlauf.erinnerungAm, fristPruefung: fristPruefung(b, "bestaetigt", optionen.jetzt, f.dueAt) });
+      aus.push({ title: f.title || fristTitel(art, name), dueAt: f.dueAt, reminderAt: f.reminderAt || vorlauf.erinnerungAm, fristPruefung: { ...fristPruefung(b, "bestaetigt", optionen.jetzt, f.dueAt), ...herkunft(f.dueAt) } });
       if (b.zweite?.datum === f.dueAt) genutzt.add(`${b.zweite.datum}|${b.zweite.art}`);
       continue;
     }
@@ -207,6 +218,34 @@ export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: strin
   // Klaus 10.12.2026 (GTÜ-Bericht): „HU fällig 31.01.2051“ kam aus einer Gerätenummer – eine Frist mehr als 10 Jahre voraus ist keine.
   const grenze = `${Number(optionen.heute.slice(0, 4)) + 10}${optionen.heute.slice(4)}`;
   return aus.filter((a) => a.dueAt <= grenze);
+}
+
+/** Briefe, die älter sind, gelten als alt (HS-WPP 24.12.2026): ihre erkannten Fristen stehen nur unter „Stimmt?“, nicht unter „Handlungsbedarf“. */
+export const ALT_MONATE = 12;
+export function aelterAls(tag: string, heute: string, monate = ALT_MONATE): boolean {
+  const [j, m] = heute.split("-").map(Number), z = j * 12 + (m - 1) - monate;
+  return tag.slice(0, 10) < `${String(Math.floor(z / 12)).padStart(4, "0")}-${String(z % 12 + 1).padStart(2, "0")}-${heute.slice(8, 10)}`;
+}
+type FristDok = { documentDate?: string | null; notes?: string | null; textAuszug?: string | null; titel?: string | null; originalName?: string | null } | null | undefined;
+/** Datum des Briefs zu einer Unterlage. Ein Datum in der Zukunft ist nie das Briefdatum (bis 2.28.142 stand dort manchmal die Frist aus dem Text) – dann zählt das Datum
+ *  am Ende des Titels („Rechnung · Muster GmbH · 01.06.2015“), sonst das im Text gelesene. */
+export function briefTag(dok: FristDok, heute = heuteOrt()): string | null {
+  const gut = (d: string | null | undefined) => (d && /^\d{4}-\d{2}-\d{2}/.test(d) && d.slice(0, 10) <= heute ? d.slice(0, 10) : null), m = /(\d{2})\.(\d{2})\.(\d{4})$/.exec((dok?.titel || dok?.originalName || "").trim());
+  return gut(dok?.documentDate) || gut(m && `${m[3]}-${m[2]}-${m[1]}`) || gut(dok?.textAuszug ? briefdatumLesen(dok.textAuszug) : null);
+}
+/** Aus welchem Brief stammt eine erkannte Frist? null = feste Frist. `alt`: Brief älter als 12 Monate – oder, bei Unterlagen aus dem Datei-Organizer,
+ *  Briefdatum unbekannt und Jahr nur ergänzt. Unbekanntes sonst nie als alt (keine Frist übersehen). */
+export function fristBrief(r: { data?: unknown }, dok: FristDok, heute = heuteOrt()): { alt: boolean; ergaenzt: boolean; briefdatum: string | null } | null {
+  const p = fristPruefungVon(r.data); if (!p || p.stand !== "erkannt") return null;
+  const tag = String((r.data as { dueAt?: string }).dueAt || "").slice(0, 10), briefdatum = p.briefdatum || briefTag(dok, heute);
+  const ergaenzt = p.jahrErgaenzt ?? (!!tag && (jahrErgaenzt(dok?.textAuszug || "", tag) || jahrErgaenzt(`${p.zitat} ${p.zweiteZitat || ""}`, tag)));
+  return { alt: briefdatum ? aelterAls(briefdatum, heute) : ergaenzt && (p.weg === "organizer" || /(^| · )Im Datei-Organizer eingeordnet: /.test(dok?.notes || "")), ergaenzt, briefdatum };
+}
+/** Unterlage je Frist (Verknüpfung in beide Richtungen) – für `fristBrief`. */
+export function dokJeFrist<T extends { id: string }>(relations: ReadonlyArray<{ fromType: string; fromId: string; toType: string; toId: string }>, documents: readonly T[]): Map<string, T> {
+  const d = new Map(documents.map((x) => [x.id, x])), aus = new Map<string, T>();
+  for (const r of relations) { const [f, u] = r.toType === "document" ? [r.fromId, r.toId] : r.fromType === "document" ? [r.toId, r.fromId] : ["", ""]; const x = u && d.get(u); if (x && !aus.has(f)) aus.set(f, x); }
+  return aus;
 }
 
 type TerminLike = { recordType?: string; status?: string; data?: unknown };

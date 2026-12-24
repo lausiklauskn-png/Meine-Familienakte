@@ -5,7 +5,7 @@
 // das Stück noch im Eingang wartet. Beim Ablegen werden diese Fristen mit der Unterlage verknüpft statt doppelt angelegt.
 import type { CentralIntakeQueueItem } from "../lib/central-intake";
 import { ankunftsFristen, hinweisFrist, type AnkunftTeil, type Mitgebracht } from "../lib/fristen-ankunft";
-import { heuteOrt, type AutoFrist, type FristPruefung } from "../lib/fristen-sicher";
+import { briefTag, heuteOrt, type AutoFrist, type FristPruefung } from "../lib/fristen-sicher";
 import { createLocalFamilyRelation, createLocalScheduleBundle, fristBestaetigen, readLocalVaultData } from "./local-vault";
 
 /** Ob ein Eingang noch bei Ankunft gelesen werden soll. Organizer-„fertig“ liest die Sammelablage selbst (gleich danach). */
@@ -70,9 +70,10 @@ export async function ankunftVerbinden<T extends { dueAt: string; fristPruefung?
  */
 export async function unterlageAufFristenLesen(handle: FileSystemDirectoryHandle, docId: string, name: string, text: string): Promise<number> {
   const heute = heuteOrt(), jetzt = new Date().toISOString();
-  const kommend = ankunftsFristen([{ name, text }], [], name, { heute, jetzt }).fristen.filter((f) => f.dueAt.slice(0, 10) >= heute);
+  const { records, relations, documents } = await readLocalVaultData(handle), dok = documents.find((d) => d.id === docId);
+  // 2.28.143: Briefdatum der Unterlage zählt; aus dem Datei-Organizer ohne Datum wird kein Jahr ergänzt
+  const kommend = ankunftsFristen([{ name, text }], [], name, { heute, jetzt, briefdatum: briefTag(dok ? { ...dok, textAuszug: text } : null, heute), jahrRaten: !/(^| · )Im Datei-Organizer eingeordnet: /.test(dok?.notes || "") }).fristen.filter((f) => f.dueAt.slice(0, 10) >= heute);
   if (!kommend.length) return 0;
-  const { records, relations } = await readLocalVaultData(handle);
   const dran = new Set(relations.filter((r) => (r.toType === "document" && r.toId === docId) || (r.fromType === "document" && r.fromId === docId)).map((r) => r.toId === docId ? r.fromId : r.toId));
   const tage = new Set(records.filter((r) => dran.has(r.id)).map((r) => String((r.data as { dueAt?: string }).dueAt || "").slice(0, 10)));
   let n = 0;

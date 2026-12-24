@@ -22,7 +22,7 @@ import { kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { ergaenzung, lebenderTermin, merkerAus } from "../lib/kalender-doppelte.ts";
 import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
-import { offenerVorgangNamens, zusammenfuehrenPlan } from "../lib/vorgang.ts";
+import { offenerVorgangNamens, uebergabeVorgaenge, vorgangSchluessel, zusammenfuehrenPlan, type AufraeumVorgang } from "../lib/vorgang.ts";
 import { fehlendeVerknuepfungen, type NachtragEintrag } from "../lib/verknuepfung-nachtrag.ts";
 import { abgleichAnwenden, abgleichPlanen, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
 import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
@@ -3070,7 +3070,7 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
 
 /** 2.28.143 (Gerätetest 2.28.142): was Organizer oder KI zu einer Unterlage nennen. Fehlt die Organisation oder ein offener Vorgang dieses Namens, entsteht der
  *  Eintrag; Personen werden nie angelegt. */
-export type Verknuepfung = { absender?: string | null; betrifft?: string[]; vorgang?: string | null; quelle: string };
+export type Verknuepfung = { absender?: string | null; betrifft?: string[]; vorgang?: string | null; /** darf zu diesem Namen ein neuer Vorgang entstehen (`vorgangNeuErlaubt`)? Sonst steht der Name in der Notiz der Unterlage. */ vorgangNeu?: boolean; quelle: string };
 /** Trägt die Verknüpfungen in ein gelesenes Register ein (ohne Schreiben) und gibt zurück, ob etwas dazukam. Vorhandenes bleibt, nichts doppelt. */
 function verknuepfungEintragen(index: VaultIndex, docId: string, v: Verknuepfung, am: string): boolean {
   const gleich = (a: unknown, b: string) => String(a || "").trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
@@ -3087,9 +3087,12 @@ function verknuepfungEintragen(index: VaultIndex, docId: string, v: Verknuepfung
   };
   if (v.absender?.trim()) { const name = v.absender.trim(); verbinden("organisation", (index.records.find((x) => x.recordType === "organisation" && gleich((x.data as { name?: string }).name, name)) || anlegen("organisation", { name })).id, "Absender"); }
   for (const name of v.betrifft || []) { const person = name.trim() && index.records.find((x) => x.recordType === "person" && gleich((x.data as { displayName?: string }).displayName, name)); if (person) verbinden("person", person.id, "betrifft"); }
-  if (v.vorgang?.trim()) verbinden("case", (offenerVorgangNamens(index.records, v.vorgang) || anlegen("case", { title: v.vorgang.trim(), caseType: "Vorgang" })).id, "gehört zu");
+  const fall = v.vorgang?.trim() ? offenerVorgangNamens(index.records, v.vorgang) || (v.vorgangNeu ? anlegen("case", { title: v.vorgang.trim(), caseType: "Vorgang" }) : null) : null;
+  if (fall) verbinden("case", fall.id, "gehört zu");
+  let notiert = false;
+  if (v.vorgang?.trim() && !fall) { const d = index.documents.find((x) => x.id === docId), teil = `Vorgang: ${v.vorgang.replace(/\s+/g, " ").replace(/ · /g, " – ").trim()}`; if (d && !String(d.notes || "").split(" · ").includes(teil)) { d.notes = [d.notes, teil].filter(Boolean).join(" · "); notiert = true; } }
   if (dazu) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Verknüpfung angelegt", recordId: docId, details: `${dazu} ${dazu === 1 ? "Verknüpfung" : "Verknüpfungen"} (Absender, Person, Vorgang) nach Benutzerbestätigung angelegt.` });
-  return dazu > 0;
+  return dazu > 0 || notiert;
 }
 /** Verknüpfungen zu einer schon abgelegten Unterlage in EINEM Schreiben nachtragen. */
 export async function dokumentVerknuepfen(handle: FileSystemDirectoryHandle, docId: string, v: Verknuepfung) {
@@ -3102,15 +3105,15 @@ export async function dokumentVerknuepfen(handle: FileSystemDirectoryHandle, doc
 }
 
 /** 2.28.143: Unterlagen, denen Vorgang oder Absender noch fehlt (lib/verknuepfung-nachtrag.ts) – nur lesen. */
-export async function fehlendeVerknuepfungenLesen(handle: FileSystemDirectoryHandle, ausEingang: Map<string, string>) { return fehlendeVerknuepfungen(await readIndex(handle), ausEingang); }
+export async function fehlendeVerknuepfungenLesen(handle: FileSystemDirectoryHandle, ausEingang: Map<string, string>, neuErlaubt: ReadonlySet<string>) { return fehlendeVerknuepfungen(await readIndex(handle), ausEingang, neuErlaubt); }
 export type NachtragRueck = { relationen: string[]; eintraege: string[] };
 /** „Zuordnen“: alles in EINEM Register-Schreiben, nur was jetzt noch fehlt. Gibt zurück, was dazukam (für „Rückgängig“). */
 export async function verknuepfungenNachtragen(handle: FileSystemDirectoryHandle, liste: NachtragEintrag[]): Promise<{ n: number; rueck: NachtragRueck }> {
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle), am = new Date().toISOString(), vorher = new Set([...index.relations, ...index.records].map((x) => x.id)); let n = 0;
-    const fehlt = new Map(fehlendeVerknuepfungen(index, new Map(liste.filter((e) => e.vorgang).map((e) => [e.id, e.vorgang!]))).map((e) => [e.id, e]));
-    for (const e of liste) { const f = fehlt.get(e.id); if (f && verknuepfungEintragen(index, e.id, { vorgang: e.vorgang && f.vorgang, absender: e.absender && f.absender, quelle: "Nachgetragen, vom Benutzer bestätigt" }, am)) n++; }
+    const fehlt = new Map(fehlendeVerknuepfungen(index, new Map(liste.filter((e) => e.vorgang).map((e) => [e.id, e.vorgang!])), new Set(liste.map((e) => vorgangSchluessel(e.vorgang)))).map((e) => [e.id, e]));
+    for (const e of liste) { const f = fehlt.get(e.id); if (f && verknuepfungEintragen(index, e.id, { vorgang: e.vorgang && f.vorgang, vorgangNeu: true, absender: e.absender && f.absender, quelle: "Nachgetragen, vom Benutzer bestätigt" }, am)) n++; }
     if (n) await writeIndex(handle, index);
     return { n, rueck: { relationen: index.relations.filter((x) => !vorher.has(x.id)).map((x) => x.id), eintraege: index.records.filter((x) => !vorher.has(x.id)).map((x) => x.id) } };
   });
@@ -3126,6 +3129,26 @@ export async function verknuepfungenNachtragZurueck(handle: FileSystemDirectoryH
     index.records = index.records.filter((x) => !leer.has(x.id));
     for (const id of betroffen) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Nachtrag zurückgenommen", recordId: id, details: `${id} ↔ Vorgang/Absender: Die nachgetragene Verknüpfung wurde wieder entfernt und wird nicht erneut angeboten.` });
     await writeIndex(handle, index);
+  });
+}
+
+/** 2.28.143: offene Vorgänge, die nur aus einer Übergabe stammen und nach der heutigen Regel nicht mehr entstünden – nur lesen. */
+export async function uebergabeVorgaengeLesen(handle: FileSystemDirectoryHandle, heute: string, quellen: readonly string[]): Promise<AufraeumVorgang[]> { return uebergabeVorgaenge(await readIndex(handle), heute, quellen); }
+/** Mehrere Vorgänge oder erkannte Fristen in EINEM Schreiben in den Papierkorb (archiviert, Verknüpfungen gelöst, Unterlagen unverändert). Gibt die Kennung des
+ *  Papierkorb-Eintrags zurück – `papierkorbWiederherstellen` holt genau diesen Stand zurück. */
+export async function sammelInPapierkorb(handle: FileSystemDirectoryHandle, art: "vorgang" | "termin", ids: string[], titel: string): Promise<{ n: number; rueck: string }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), weg = new Set(ids), statusVorher: Record<string, string> = {}, recordType = art === "vorgang" ? "case" : "deadline";
+    const treffer = index.records.filter((r) => weg.has(r.id) && r.recordType === recordType && !["erledigt", "archiviert"].includes(String(r.status)));
+    if (!treffer.length) throw new Error("Davon ist nichts mehr offen – bitte neu ansehen.");
+    for (const r of treffer) { statusVorher[r.id] = r.status; r.status = "archiviert"; r.updatedAt = am; (r.data as Record<string, unknown>).geloeschtAm = am; }
+    const drin = new Set(treffer.map((r) => r.id)), relations = index.relations.filter((r) => drin.has(r.fromId) || drin.has(r.toId)), id = crypto.randomUUID();
+    index.relations = index.relations.filter((r) => !drin.has(r.fromId) && !drin.has(r.toId));
+    papierkorbAblegen(index, { id, art, titel, recordType, geloeschtAm: am, recordIds: [...drin], statusVorher, records: [], relations, linkDecisions: [] });
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: art === "vorgang" ? "Vorgänge archiviert" : "Erkannte Fristen verworfen", recordId: null, details: `${drin.size}: ${[...drin].join(", ")}`.slice(0, 900) });
+    await writeIndex(handle, index);
+    return { n: drin.size, rueck: id };
   });
 }
 
@@ -3470,16 +3493,16 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     const herkunftNeu = !!wieder?.herkunft && !document.organizerHerkunft && !organizerHerkunftAlt();
     if (herkunftNeu) document.organizerHerkunft = wieder!.herkunft!;
     if (treffer.wie === "text") aenderungen.push("derselbe Brief (neu getrennt, Text gleich) – Datei bleibt die vorhandene");
+    if (felder.notes !== undefined) document.notes = felder.notes;
     // 2.28.143: eine frühere Übergabe kann vor dem Verknüpfen beendet worden sein – der Vorgang (und ein ganz fehlender Absender) kommt dazu, Vorhandenes bleibt
     const v = wieder?.verknuepfung, hatAbsender = index.relations.some((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "organisation" && r.relationType === "Absender");
-    const verknuepft = !!v && verknuepfungEintragen(index, document.id, { quelle: v.quelle, vorgang: v.vorgang, absender: hatAbsender ? null : v.absender }, new Date().toISOString());
+    const verknuepft = !!v && verknuepfungEintragen(index, document.id, { quelle: v.quelle, vorgang: v.vorgang, vorgangNeu: v.vorgangNeu, absender: hatAbsender ? null : v.absender }, new Date().toISOString());
     if (verknuepft && !aenderungen.length && !herkunftNeu) await writeIndex(handle, index);
     if (aenderungen.length || herkunftNeu) {
       const am = new Date().toISOString();
       if (felder.titel !== undefined) document.titel = felder.titel;
       if (felder.category !== undefined) document.category = felder.category;
       if (felder.documentDate !== undefined) document.documentDate = felder.documentDate;
-      if (felder.notes !== undefined) document.notes = felder.notes;
       if (felder.betraege !== undefined) document.betraege = felder.betraege;
       document.updatedAt = am;
       index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: ORGANIZER_AKTUALISIERT, recordId: document.id, details: aenderungen.join(" · ").slice(0, 900) });
@@ -6008,7 +6031,8 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
     const data = r.data as Record<string, unknown>;
     if (r.status === "archiviert" && data.geloeschtAm) { r.status = (e.statusVorher[id] || "offen") as typeof r.status; delete data.geloeschtAm; r.updatedAt = now; }
   }
-  const da = new Set(index.records.map((r) => r.id));
+  // 2.28.143: auch Unterlagen zählen als Endpunkt – vorher kam ein Termin oder Vorgang ohne seine Verknüpfung zum Brief zurück
+  const da = new Set([...index.records.map((r) => r.id), ...index.documents.map((d) => d.id)]);
   const schluessel = (v: FamilyRelation) => `${v.fromId}|${v.toId}|${v.relationType}`;
   const vorhanden = new Set(index.relations.map(schluessel));
   for (const v of e.relations) if (da.has(v.fromId) && da.has(v.toId) && !vorhanden.has(schluessel(v))) { index.relations.push(v); vorhanden.add(schluessel(v)); }
