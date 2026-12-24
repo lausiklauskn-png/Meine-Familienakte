@@ -26,20 +26,41 @@ export const dokumentIdFuer = (sha256: string) => `organizer:${sha256.slice(0, 3
 export const INDEX_DOKUMENT = (uebergabe: string) => `organizer:index:${uebergabe.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 120) || "uebergabe"}`;
 export const INDEX_NAME = "organizer-index.json";
 
-/** Der Index nur mit den übergebenen Dateien (Pfad gleich, ohne Groß/klein); sonst unverändert. null, wenn er nicht lesbar ist. */
-export function indexFuer(indexText: string, pfade: readonly string[]): string | null {
+/** Was wirklich im Tresor-Fach angekommen ist: Name, Größe und Prüfsumme der gesendeten Bytes (aus dem Übergabevertrag). */
+export type Gesendet = { pfad: string; name: string; groesse: number; sha256: string };
+type IndexEintrag = Record<string, unknown> & { pfad: string };
+const istEintrag = (e: unknown): e is IndexEintrag => !!e && typeof e === "object" && typeof (e as { pfad?: unknown }).pfad === "string";
+const dateiname = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() || p;
+
+/** Der Eintrag des Organizers zu einer gesendeten Datei – mit Name, Größe und Prüfsumme der GESENDETEN Bytes. 2.28.142 (Bitte von Private Brain
+ *  Pro): eine PDF kann beim Senden noch bereinigt werden; stand im Index die alte Prüfsumme (oder keine), bekam die Datei drüben bei gleichem
+ *  Namen die Angaben einer anderen. Die Prüfsumme des Briefs vor dem Bereinigen bleibt als `bereinigtVon` stehen. */
+export function eintragFuer(indexText: string, g: Gesendet): IndexEintrag | null {
+  const o = indexLesen(indexText); if (!o) return null;
+  const k = (p: string) => p.toLocaleLowerCase("de"), alle = o.dateien.filter(istEintrag);
+  if ((globalThis as { __indexSummeAlt?: boolean }).__indexSummeAlt) return alle.find((x) => k(x.pfad) === k(g.pfad)) || null; // Gegenprobe: Stand bis 2.28.141
+  // Der Index der Hülle ist flach (nur Dateinamen, je Name höchstens einmal), der Pfad der Datei kann einen Ordner tragen.
+  const e = alle.find((x) => x.pfad === g.pfad) || alle.find((x) => k(x.pfad) === k(g.pfad)) || alle.find((x) => x.pfad === dateiname(g.pfad)) || alle.find((x) => k(x.pfad) === k(dateiname(g.pfad)));
+  if (!e) return null;
+  const vorher = typeof e.sha256 === "string" && /^[0-9a-f]{64}$/i.test(e.sha256) ? e.sha256.toLowerCase() : "";
+  return { ...e, name: g.name, groesse: g.groesse, sha256: g.sha256, ...(!e.bereinigtVon && vorher && vorher !== g.sha256 ? { bereinigtVon: vorher } : {}) };
+}
+function indexLesen(indexText: string): (Record<string, unknown> & { dateien: unknown[] }) | null {
   let o: { format?: unknown; dateien?: unknown };
   try { o = JSON.parse(indexText); } catch { return null; }
-  if (!o || typeof o !== "object" || o.format !== "datei-organizer-index" || !Array.isArray(o.dateien)) return null;
-  const k = (p: string) => p.toLocaleLowerCase("de");
-  const da = new Set(pfade.map(k));
-  return JSON.stringify({ ...o, dateien: o.dateien.filter((e) => !!e && typeof e === "object" && typeof (e as { pfad?: unknown }).pfad === "string" && da.has(k((e as { pfad: string }).pfad))) });
+  return o && typeof o === "object" && o.format === "datei-organizer-index" && Array.isArray(o.dateien) ? o as Record<string, unknown> & { dateien: unknown[] } : null;
+}
+/** Index für das Tresor-Fach: genau die Einträge der gesendeten Dateien, sonst unverändert. null, wenn er nicht lesbar ist. */
+export function indexFuer(indexText: string, eintraege: readonly unknown[]): string | null {
+  const o = indexLesen(indexText);
+  return o ? JSON.stringify({ ...o, dateien: eintraege }) : null;
 }
 
 /** Satz für die Leiste der Hülle und die Antwort an den Organizer. */
-export function privateAkteAntwort(o: { gesendet: number; gesamt: number; fehler: number; unbestaetigt: number }, ziel: TresorOrganizerZiel = "private-akte"): string {
-  const teile = [`${o.gesendet === o.gesamt && o.gesamt ? "✓ " : ""}${o.gesendet} von ${o.gesamt} ${zielAn(ziel)} übergeben (Pro-Tresor) – ${ziel === "private-brain" ? "es holt" : "sie holt"} die Dateien beim nächsten Öffnen ab.`];
+export function privateAkteAntwort(o: { gesendet: number; gesamt: number; fehler: number; unbestaetigt: number; /** die Sortierung (Index) ließ sich nicht senden */ ohneSortierung?: boolean }, ziel: TresorOrganizerZiel = "private-akte"): string {
+  const teile = [`${o.gesendet === o.gesamt && o.gesamt && !o.ohneSortierung ? "✓ " : ""}${o.gesendet} von ${o.gesamt} ${zielAn(ziel)} übergeben (Pro-Tresor) – ${ziel === "private-brain" ? "es holt" : "sie holt"} die Dateien beim nächsten Öffnen ab.`];
   if (o.fehler) teile.push(`${o.fehler} nicht übergeben – Grund an der Zeile.`);
+  if (o.ohneSortierung) teile.push("Die Sortierung ging nicht mit; sie wird beim nächsten Übergeben nachgereicht.");
   if (o.unbestaetigt) teile.push(`${o.unbestaetigt} ${o.unbestaetigt === 1 ? "bleibt" : "bleiben"} im Organizer, bis du sie bestätigst.`);
   return teile.join(" ");
 }

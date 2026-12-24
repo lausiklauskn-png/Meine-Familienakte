@@ -87,7 +87,7 @@ export function textAehnlich(a: string, b: string): number {
   return gemein / (A.size + B.size - gemein);
 }
 export type GegenstueckDok = { id: string; checksum?: string | null; bereinigtVon?: string | null; original?: { checksum: string } | null; originalName: string; sizeBytes: number; aussortiert?: unknown; organizerHerkunft?: OrganizerHerkunft | null; textAuszug?: string | null };
-/** Welche vorhandene Unterlage ist dieser Brief aus dem Organizer? 1 gleiche Prüfsumme (auch die des Briefs vor dem Bereinigen, `bereinigtVon`, oder des Originals), 2 gleicher Name + Größe, 3 gleiche Herkunft (Quelldatei + Seiten),
+/** Welche vorhandene Unterlage ist dieser Brief aus dem Organizer? 1 gleiche Prüfsumme (auch die des Briefs vor dem Bereinigen, `bereinigtVon`, oder des Originals), 2 gleicher Name + Größe (und fast gleicher Text), 3 gleiche Herkunft (Quelldatei + Seiten),
  *  4 (Unterlagen aus einer früheren Übergabe ohne Herkunft) Brief desselben Stapels („<Stapel> – Brief k von n“) mit sehr ähnlichem Text – gleicher Name
  *  ab 50 % gemeinsamer Wörter, sonst ab 80 % und deutlich vor dem nächsten (die Trennung kann sich seither geändert haben: „Brief 5 von 36“ ist dann
  *  ein anderer Brief). Eine Unterlage mit anderer Herkunft ist nie das Gegenstück. `vergeben`: in dieser Übergabe schon zugeordnete Unterlagen. */
@@ -96,7 +96,10 @@ export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[
   const alt = !!(globalThis as { __bereinigtVonAlt?: boolean }).__bereinigtVonAlt; // Gegenprobe: Stand bis 2.28.135
   const summen = alt ? [neu.checksum] : [neu.checksum, neu.bereinigtVon].filter(Boolean);
   const p = da.find((d) => (alt ? [d.checksum] : [d.checksum, d.bereinigtVon, d.original?.checksum]).some((s) => !!s && summen.includes(s))); if (p) return { doc: p, wie: "pruefsumme" };
-  const n = da.find((d) => d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") && d.sizeBytes === neu.size); if (n) return { doc: n, wie: "name" };
+  // 2.28.142 (HS-WPP, Verlustweg 3): gleicher Name und gleiche Größe allein ist KEIN Beweis – mit anderer Prüfsumme kann es ein anderer Brief sein.
+  // Er galt sonst als „lag schon in der Akte“, und der Organizer räumte die neue Datei weg. Darum nur ohne Prüfsumme oder mit fast gleichem Text.
+  const n = da.find((d) => d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") && d.sizeBytes === neu.size
+    && (!!(globalThis as { __nameGroesseAlt?: boolean }).__nameGroesseAlt || !d.checksum || textAehnlich(neu.text || "", d.textAuszug || "") >= 0.95)); if (n) return { doc: n, wie: "name" };
   if (organizerHerkunftAlt()) return null;
   if (neu.herkunft) { const h = da.find((d) => d.organizerHerkunft && gleicheHerkunft(d.organizerHerkunft, neu.herkunft!)); if (h) return { doc: h, wie: "herkunft" }; }
   const stapel = stapelVon(neu.name); if (!stapel || !neu.text?.trim()) return null;
