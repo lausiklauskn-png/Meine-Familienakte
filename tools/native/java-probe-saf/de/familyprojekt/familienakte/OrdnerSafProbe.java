@@ -69,6 +69,12 @@ public final class OrdnerSafProbe {
             if (!new String(b, StandardCharsets.UTF_8).equals(inhalt(i))) soll("Inhalt " + i, false, ""); }
         soll(N + " Briefe lesen: keine Auflistung je Brief, jeder Inhalt stimmt", r.auflistungen <= 2, r.auflistungen + " Auflistungen, " + r.zeilen + " Zeilen, " + r.geoeffnet + " Dateien geöffnet");
 
+        // Der Organizer (ab 0.4.60) liest ohne vorherige Liste, mit gemerkter Größe + 1 Byte über das Dateiende hinaus.
+        SafOrdner frisch = new SafOrdner(r, baum); SafAblage frischAlt = new SafAblage(r, baum); r.nullen();
+        for (int i = 1; i <= N; i++) { String p = "_Organizer-Arbeit/" + brief(i); int g = inhalt(i).length(); byte[] b = alt ? altLesen(frischAlt, p, 0, g + 1) : frisch.lesen(p, 0, g + 1);
+            if (b.length != g || !new String(b, StandardCharsets.UTF_8).equals(inhalt(i)) || (!alt && frisch.lesen(p, g, 1).length != 0)) soll("Ende " + i, false, ""); }
+        soll("ohne vorherige Liste, über das Dateiende hinaus: höchstens eine Auflistung je Ordner auf dem Weg", r.auflistungen <= 2, r.auflistungen + " Auflistungen für " + N + " Briefe");
+
         r.nullen();
         for (int off = 0; off < 40; off++) { byte[] b = alt ? altLesen(a, "_Organizer-Arbeit/" + brief(200), off, 5) : s.lesen("_Organizer-Arbeit/" + brief(200), off, 5);
             if (!new String(b, StandardCharsets.UTF_8).equals(inhalt(200).substring(off, off + 5))) soll("Stück ab " + off, false, ""); }
