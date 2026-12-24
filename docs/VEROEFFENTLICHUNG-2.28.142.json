@@ -1,0 +1,62 @@
+{
+  "version": "2.28.142",
+  "source": "f5ad0a6",
+  "recordedUtc": "2026-12-24T14:20:00Z",
+  "freigabe": "Klaus gegenüber HS-WPP am 24.12. („Ja, behebe den Fehler.“, von HS-WPP so weitergegeben); zusammengeführt und veröffentlicht von HS-WPP am 24.12.; Nachweis von der Bausitzung eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#480 Übergabe vieler Dateien aus dem Datei-Organizer: Android fragt je Ordner einmal statt je Datei, jede Datei meldet sich sofort; gleicher Name und gleiche Größe gilt nicht mehr als dieselbe Datei; Index an Private Akte und Private Brain Pro mit der Prüfsumme der gesendeten Bytes; Datei-Organizer 0.4.60 (Klon und Sortier-Kern).",
+  "releases": [
+    {
+      "tag": "android-v2.28.142",
+      "run": 51599047416,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release von main; SHA256SUMS 206 Bytes."
+    },
+    {
+      "tag": "windows-v2.28.142",
+      "run": 51599050626,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release von main; latest.json 568 Bytes."
+    },
+    {
+      "tag": "pwa",
+      "run": 51599044175,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages von main (Push-Lauf)."
+    },
+    {
+      "tag": "v2.28.142",
+      "run": 51603128906,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer mit gleicher Größe und gleichem GitHub-Digest, dazu SHA256SUMS-marktplatz (211 Bytes, sha256 b549838daf9f2b36bc9cb9d04dbfbbdae634645f204898b3a98026a64b425fc5)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.142.apk",
+      "bytes": 127823285,
+      "sha256": "72f7f11c150ddd733c5496a8103ad2e17c3ec4521f566902db895befa42f0d5d",
+      "quelle": "von HS-WPP ohne Anmeldung geladen und geprüft (24.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.142.html",
+      "bytes": 7124084,
+      "sha256": "8c7aa0b115233898fb8fe20e75cb007f0d5938354c515456e695ad18396c83e7",
+      "quelle": "GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.142-x64-setup.exe",
+      "bytes": 118246946,
+      "sha256": "3d0520dea3be348fcd61269b064dcd32f959791ff59c1477afa52d3e53ce058c",
+      "quelle": "von HS-WPP ohne Anmeldung geladen und geprüft (24.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 51599047416 (Android), 51599050626 (Windows), 51599044175 (PWA) und 51603128906 (Marktplatz) grün (je Versuch 1). Der PR-Lauf auf c1d6c9a (gleicher Inhalt) war ganz grün. Auf main ist „PDF-Funktionen abgleichen“ wie bei 2.28.141 rot (Workflow PDF Basic 1.2.17 ändert das Aussehen, der Designschutz hält an).",
+  "geraet": "am Gerät noch nicht geprüft",
+  "grenzen": "Die Zahlen zu Android stammen von einem nachgebauten Speicheranbieter, nicht vom Tablet. Der Weg über den Pro-Tresor wächst weiter mit dem Quadrat der Dateizahl. Offen für 2.28.143: Titel mit „ · “ und Wörtern aus dem Tabellenkopf werden nicht zur Anpassung angeboten; Workflow PDF Basic 1.2.17; abgehakte Termine aus dem Kalender bekommen dort noch kein „✓ “, Änderungen an selbst eingetragenen Terminen kommen nicht zurück; Berichtigungen der Texterkennung in „Stapel prüfen“ werden nicht gemerkt; die Trefferliste der Mails wird ohne den Text der Mail verdeckt."
+}
