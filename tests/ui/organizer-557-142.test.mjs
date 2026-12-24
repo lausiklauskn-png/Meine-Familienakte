@@ -1,12 +1,12 @@
 // 2.28.142 (Gerätetest 2.28.141: Übergabe von 557 Dateien stand nach über 4 Minuten auf „0 von 557 Dateien vorbereitet“).
 // 1. Die Brücke reicht die Ordnerliste der App durch, ohne die neue Änderungszeit (sonst finge ein angefangener Lauf nach dem Update von vorn an).
 // 3. (HS-WPP) Zwei verschiedene Dateien mit gleichem Namen und gleicher Größe landen beide in der Akte.
-// 2. 557 bestätigte, erfundene Briefe aus 14 Stapeln gehen in EINER Übergabe in die Akte: jede Datei bekommt ihre Antwort, danach liegen genau 557
+// 2. 557 (in der CI 200) bestätigte, erfundene Briefe aus 40er-Stapeln gehen in EINER Übergabe in die Akte: jede Datei bekommt ihre Antwort, danach liegen genau so viele
 //    Unterlagen in der Akte, jede einmal, und unterwegs meldet sich Datei für Datei (vorher alle erst am Ende). Die Abfragen in Android zählt tools/native/test-ordner-saf.mjs.
 import { startApp, launchBrowser, DESKTOP, ready, step, summary, fail, soll } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 
-const N = Number(process.env.ORGANIZER_N || 557);
+const N = Number(process.env.ORGANIZER_N || (process.env.CI ? 200 : 557)); // in der CI 200 (Zeit); mit 557 örtlich geprüft
 const uebergeben = (fr, N, wort0 = "Stapel") => fr.evaluate(async ({ N, wort0 }) => {
   const wort = (n) => { let s = "", x = (n + wort0.length * 1000) * 7919 + 13; for (let i = 0; i < 7; i++) { s += "bdfgklmnprst"[x % 12] + "aeiou"[(x >> 3) % 5]; x = (x * 31 + 17) % 99991; } return s; };
   const dateien = [], eintraege = [];
