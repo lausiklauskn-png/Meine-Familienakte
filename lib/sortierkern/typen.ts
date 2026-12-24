@@ -70,6 +70,8 @@ export type Datei = {
   /** 2.28.121 (Klaus 15.12.): Haken „bestätigt“ in der Liste – alle Felder gelten als von dir bestätigt (true), ausdrücklich nicht (false),
    *  sonst entscheiden die Felder. Nur Oberfläche und Index, der Kern sortiert nicht danach. */
   haken?: boolean;
+  /** 0.4.60: Übergabe an mehrere Ziele – wer sie hat, wer fehlt, warum (src/zustellung.ts). Nur Oberfläche, nie im Index. */
+  zustellung?: { stand: string; da: string[]; offen: string[]; fehler?: Record<string, string> };
   /** 0.4.44 (HS3/Klaus 16.12.): Stand der sieben Felder, als der Haken gesetzt wurde – ändert sich danach ein Feld (Siebe, KI, Stift), verfällt der Haken. */
   hakenFp?: string;
   /** Pfad im Ordner, z. B. „Eingang/scan_0412.pdf“. Eindeutig. */
