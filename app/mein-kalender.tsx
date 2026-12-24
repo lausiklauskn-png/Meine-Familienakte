@@ -1,3 +1,4 @@
+import { datumText } from "../lib/datum-format";
 import { hierZumZiel } from "./sprung";
 import { AktualisierenKnopf, aktualisieren } from "./start-aktualisieren";
 import { eingabeOeffnen } from "../lib/kalender-eingabe";
@@ -66,7 +67,7 @@ const minuten = (z: string) => { const [h, m] = z.split(":").map(Number); return
 const LISTE_SPEICHER = "familienakte-kalender-liste-hoehe-v1", LISTE_MIN = 360, LISTE_MIN_ZUG = 120;
 const listeHoeheLesen = (): number | null => { try { const n = Number(localStorage.getItem(LISTE_SPEICHER)); return Number.isFinite(n) && n >= LISTE_MIN_ZUG ? n : null; } catch { return null; } };
 const listeHoeheMerken = (n: number | null) => { try { if (n) localStorage.setItem(LISTE_SPEICHER, String(n)); else localStorage.removeItem(LISTE_SPEICHER); } catch { /* gilt nur jetzt */ } };
-const kurzTag = (t: string) => new Date(`${t}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+const kurzTag = (t: string) => datumText(new Date(`${t}T00:00`), { day: "2-digit", month: "2-digit" });
 
 /**
  * „Mein Kalender“ (Klaus 2026-11-05; Ansichten 02.12.2026): alle offenen Fristen und Aufgaben, wählbar als Tag, Woche, 2 oder 3 Wochen,
@@ -85,7 +86,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   // zweiten Woche weiter und der gewählte Tag fiel weg. Blättern, „Heute“ und Sprünge setzen beides.
   const [bezug, setBezug] = useState(tag);
   const setTag = (t: string) => { setTagRoh(t); setBezug(t); };
-  const letzterTagebuch = useMemo(() => { const t = records.filter((r) => isMemoryRecord(r) && r.status !== "archiviert").map((r) => memoryData(r)?.eventAt || "").filter(Boolean).sort().pop(); return t ? new Date(t).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : ""; }, [records]);
+  const letzterTagebuch = useMemo(() => { const t = records.filter((r) => isMemoryRecord(r) && r.status !== "archiviert").map((r) => memoryData(r)?.eventAt || "").filter(Boolean).sort().pop(); return t ? datumText(new Date(t), { day: "2-digit", month: "2-digit" }) : ""; }, [records]);
   const [ansicht, setAnsichtRoh] = useState<Ansicht>(ansichtLesen);
   const setAnsicht = (a: Ansicht) => { setAnsichtRoh(a); try { localStorage.setItem(ANSICHT_SPEICHER, a); } catch { /* gilt dann nur jetzt */ } };
   // Wechsel der Ansicht: der Zeitraum richtet sich nach dem gewählten Tag (sonst zeigte „Tag“ nach einem Tipp im Monat den alten Bezug im Kopf und
@@ -174,9 +175,9 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
     g.addEventListener("pointermove", zug); g.addEventListener("pointerup", los); g.addEventListener("pointercancel", los);
   };
   const ueberfaellig = alle.filter((e) => !e.fertig && e.bis < heute && !imRaum({ von: e.tag, bis: e.bis, id: "" }, von, bis)); // U15: Versäumtes nicht nur in der Fristenliste
-  const tagName = new Date(`${von}T00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" });
-  const titelText = ansicht === "monat" ? new Date(`${von}T00:00`).toLocaleDateString("de-DE", { month: "long", year: "numeric" })
-    : ansicht === "jahr" ? von.slice(0, 4) : ansicht === "tag" ? new Date(`${von}T00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+  const tagName = datumText(new Date(`${von}T00:00`), { weekday: "long", day: "2-digit", month: "long" });
+  const titelText = ansicht === "monat" ? datumText(new Date(`${von}T00:00`), { month: "long", year: "numeric" })
+    : ansicht === "jahr" ? von.slice(0, 4) : ansicht === "tag" ? datumText(new Date(`${von}T00:00`), { weekday: "long", day: "numeric", month: "long", year: "numeric" })
     : `${kurzTag(von)} – ${kurzTag(bis)} · KW ${kw(von)}${kw(von) !== kw(bis) ? `–${kw(bis)}` : ""}`;
   const bearbeitet = bearbeiten ? records.find((r) => r.id === bearbeiten) || null : null;
   // Tag wählen, ohne den Zeitraum zu verschieben (nur wenn der Tag außerhalb liegt).
@@ -206,7 +207,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
     return <li key={schluessel} data-mk-eintrag={e.record.id} data-mk-tag-von={e.tag} data-mk-stand={stand} style={{ "--mk-farbe": e.farbe } as React.CSSProperties} className={[auf ? "offen" : "", amGewaehlten && ansicht !== "tag" ? "mk-am-tag" : "", stand === "vorläufig" ? "mk-vorlaeufig" : "", stand === "abgelehnt" ? "mk-abgelehnt" : "", e.fertig ? "mk-fertig" : "", e.erkannt ? `mk-erkannt mk-erkannt-${e.erkannt}` : ""].filter(Boolean).join(" ") || undefined} data-mk-fertig={e.fertig ? e.record.status : undefined} data-mk-erkannt={e.erkannt || undefined}>
     <div className="fz-kopf fz-voll">
       <span className="mk-zeit">{kurzTag(e.tag)}{e.bis > e.tag ? <small>bis {kurzTag(e.bis)}</small> : e.zeit && <small>{e.zeit}{e.endeZeit ? `–${e.endeZeit}` : ""}</small>}</span>
-      <span className="mk-text"><strong>{e.erkannt && "? "}<FlachText text={e.titel} ganz={auf}/></strong><ErkanntMarke record={e.record}/><small>{auf ? `${new Date(`${e.tag}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" })}${e.zeit ? `, ${e.zeit} Uhr` : ""}${e.bis > e.tag ? ` bis ${new Date(`${e.bis}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}` : ""} · ` : ""}{[stand !== "fest" ? stand : "", ff?.privat ? "privat" : "", mit ? `mit ${mit}` : "", art, e.bis > e.tag ? `${tageZwischenEin(e.tag, e.bis) + 1} Tage` : "", glocke, kal].filter(Boolean).join(" · ")}</small></span>
+      <span className="mk-text"><strong>{e.erkannt && "? "}<FlachText text={e.titel} ganz={auf}/></strong><ErkanntMarke record={e.record}/><small>{auf ? `${datumText(new Date(`${e.tag}T00:00`), { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" })}${e.zeit ? `, ${e.zeit} Uhr` : ""}${e.bis > e.tag ? ` bis ${datumText(new Date(`${e.bis}T00:00`), { weekday: "short", day: "2-digit", month: "2-digit" })}` : ""} · ` : ""}{[stand !== "fest" ? stand : "", ff?.privat ? "privat" : "", mit ? `mit ${mit}` : "", art, e.bis > e.tag ? `${tageZwischenEin(e.tag, e.bis) + 1} Tage` : "", glocke, kal].filter(Boolean).join(" · ")}</small></span>
       <KnopfLeiste titel={e.titel}>
         {vaultHandle && (e.fertig
           ? <button type="button" className="icon-button" disabled={busy} onClick={() => void status(e.record.id, e.titel, "offen")} aria-label={`„${e.titel}“ wieder öffnen`} title="Wieder öffnen" data-mk-wieder={e.record.id}><RotateCcw size={18}/></button>
@@ -236,7 +237,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
             return <button type="button" key={e.id} className={`mk-block${e.fertig ? " mk-fertig" : ""}${e.erkannt ? " mk-erkannt" : ""}`} style={{ top: `${Math.min(oben, 96)}%`, height: `${hoch}%`, background: e.farbe }} onClick={() => zeigeEintrag(e, t)} title={`${e.zeit} ${e.titel}`} data-mk-balken={e.id}><span>{e.titel}</span><small>{e.zeit}{e.endeZeit ? `–${e.endeZeit}` : ""}</small></button>; })}</div>)}</div>
     </div>; };
   const jahrAnsicht = () => { const j = Number(von.slice(0, 4)); return <div className="mk-jahr">{Array.from({ length: 12 }, (_, m) => { const erster = tagSchluessel(new Date(j, m, 1)), leer = (new Date(j, m, 1).getDay() + 6) % 7, n = new Date(j, m + 1, 0).getDate();
-    return <button type="button" key={m} className="mk-jm" onClick={() => { setTag(erster); setAnsicht("monat"); }} data-mk-jahr-monat={erster}><b>{new Date(j, m, 1).toLocaleDateString("de-DE", { month: "short" })}</b><span className="mk-jraster">{Array.from({ length: leer }, (_, i) => <span key={`l${i}`}/>)}{Array.from({ length: n }, (_, i) => { const t = tagSchluessel(new Date(j, m, i + 1)); const e = spannen.find((x) => imRaum(x, t, t)); return <span key={t} className={`${t === heute ? "heute" : ""}${new Date(j, m, i + 1).getDay() === 0 ? " so" : ""}`}>{i + 1}{e && <i style={{ background: e.farbe }}/>}</span>; })}</span></button>; })}</div>; };
+    return <button type="button" key={m} className="mk-jm" onClick={() => { setTag(erster); setAnsicht("monat"); }} data-mk-jahr-monat={erster}><b>{datumText(new Date(j, m, 1), { month: "short" })}</b><span className="mk-jraster">{Array.from({ length: leer }, (_, i) => <span key={`l${i}`}/>)}{Array.from({ length: n }, (_, i) => { const t = tagSchluessel(new Date(j, m, i + 1)); const e = spannen.find((x) => imRaum(x, t, t)); return <span key={t} className={`${t === heute ? "heute" : ""}${new Date(j, m, i + 1).getDay() === 0 ? " so" : ""}`}>{i + 1}{e && <i style={{ background: e.farbe }}/>}</span>; })}</span></button>; })}</div>; };
   const kalenderFlaeche = ansicht === "tag" ? raster([tag]) : ansicht === "woche" ? raster(Array.from({ length: 7 }, (_, i) => plusTage(von, i)))
     : ansicht === "jahr" ? jahrAnsicht() : wochenZeilen(von, bis, ansicht === "monat" ? Number(von.slice(5, 7)) - 1 : null);
   const zurueck = ansicht === "monat" ? "Voriger Monat" : "Zurück", weiter = ansicht === "monat" ? "Nächster Monat" : "Weiter";
@@ -264,7 +265,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
       </div>
     </div>
     <div className="mk-tagesliste">
-      <div className="mk-tag-kopf"><strong data-mk-liste-titel>{alleZeigen ? "Alle offenen" : zeigtTag && nurTag ? new Date(`${nurTag}T00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" }) : ansicht === "tag" ? tagName : "In diesem Zeitraum"}</strong>
+      <div className="mk-tag-kopf"><strong data-mk-liste-titel>{alleZeigen ? "Alle offenen" : zeigtTag && nurTag ? datumText(new Date(`${nurTag}T00:00`), { weekday: "long", day: "2-digit", month: "long" }) : ansicht === "tag" ? tagName : "In diesem Zeitraum"}</strong>
         <span className="mk-umfang" role="group" aria-label="Welche Einträge">{nurTag && <button type="button" className={`chip-knopf${zeigtTag ? " aktiv" : ""}`} aria-pressed={zeigtTag} onClick={() => { setAlleZeigen(false); setTagListe(true); }} title={`Nur den ${kurzTag(nurTag)} zeigen`} data-mk-umfang="tag">Tag ({amTag.length})</button>}<button type="button" className={`chip-knopf${!alleZeigen && !zeigtTag ? " aktiv" : ""}`} aria-pressed={!alleZeigen && !zeigtTag} onClick={() => { setAlleZeigen(false); setTagListe(false); }} data-mk-umfang="zeitraum">{ansicht === "tag" ? "Tag" : "Zeitraum"} ({imZeitraum.length})</button><button type="button" className={`chip-knopf${alleZeigen ? " aktiv" : ""}`} aria-pressed={alleZeigen} onClick={() => setAlleZeigen(true)} data-mk-umfang="alle">Alle offenen ({spannen.length})</button></span><button type="button" className="button secondary" onClick={() => setNeu(true)} disabled={!vaultHandle} data-mk-neu><Plus size={16}/> Eintrag</button></div>
       {erledigt && <p className="erledigt-meldung" role="status" data-mk-erledigt-meldung><Check size={16}/><span><strong>Erledigt:</strong> <FlachText text={erledigt.titel}/></span><button type="button" className="button secondary" disabled={busy} onClick={() => void status(erledigt.id, erledigt.titel, "offen")} data-mk-rueckgaengig>Rückgängig</button></p>}
       {neu && vaultHandle && <NeuerEintrag tag={tag} vaultHandle={vaultHandle} records={records} relations={relations} ich={ichName ? ich : null} personen={personen} onZu={() => setNeu(false)} onGespeichert={async (t) => { await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
@@ -308,7 +309,7 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
       await createLocalScheduleBundle(vaultHandle, { recordType: "task", title: titel.trim(), dueAt: tag, dueTime: zeit || null, bisTag: bisT > tag ? bisT : null, endeZeit: ende || null, farbe, erinnerungen: wahl, kalenderEintragen: kalender && !privat ? true : undefined, source: "Mein Kalender", references: [],
         familie: { fuer: wer, von: ich || undefined, vorlaeufig, privat } });
       glockeEinschalten();
-      await onGespeichert(`Eingetragen: ${titel.trim()} – ${new Date(`${tag}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}${zeit ? `, ${zeit} Uhr` : ""}${kalender ? ` · ${kalenderZiel(kalender)}` : ""}.`);
+      await onGespeichert(`Eingetragen: ${titel.trim()} – ${datumText(new Date(`${tag}T00:00`), { weekday: "short", day: "2-digit", month: "2-digit" })}${zeit ? `, ${zeit} Uhr` : ""}${kalender ? ` · ${kalenderZiel(kalender)}` : ""}.`);
       onZu();
     } catch (g) { setFehler(g instanceof Error ? g.message : String(g)); } finally { setBusy(false); }
   };

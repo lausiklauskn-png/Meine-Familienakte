@@ -28,7 +28,7 @@ try {
       const e = (pfad, groesse, mehr) => ({ pfad, name: pfad, groesse, pruefstand: "frei", gesiebt_bis: "Inhalt", dringlichkeit: "keine", nummern: [], sicherheit: {}, gruende: {}, kurzfassung: "", paperless: { tags: [] }, ...mehr });
       await schreib("organizer-index.json", JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-11-16T08:00:00.000Z", app: "Datei-Organizer Pro", hinweis: "", lernregeln: [], verlauf: [], dateien: [
         e("Unterlage A.txt", a, { kategorie: "Versicherungen", schriftstueck: "Bescheinigung", absender: "Musterversicherung Beispielstadt", frist: zuk, vorgang: "wasserschaden  Keller 2026", sicherheit: { kategorie: "von dir" } }),
-        e("Unterlage D.txt", dd, { kategorie: "Versicherungen", schriftstueck: "Police", frist: "2025-03-01", vorgang: "Garage Mietvertrag", sicherheit: { kategorie: "von dir", vorgang: "von dir" } }), // 2.28.143: ein einzelner alter Brief – neu nur, weil im Organizer selbst vergeben
+        e("Unterlage D.txt", dd, { kategorie: "Versicherungen", schriftstueck: "Police", frist: "2025-03-01", vorgang: "Garage Mietvertrag", vorgangVon: "du", sicherheit: { kategorie: "von dir" } }), // 2.28.143: ein einzelner alter Brief – neu nur, weil im Organizer selbst vergeben
         e("Unterlage B.txt", b, { pruefstand: "auffällig", auffaellig: "Endung passt nicht zum Inhalt" }),
         e("Unterlage A Kopie.txt", c, { pruefstand: "doppelt", doppeltVon: "Unterlage A.txt" }) ] }));
       window.__naechsterOrdner = "Eingang-Probe";

@@ -1,3 +1,4 @@
+import { nachbarIds } from "./family-relations.ts";
 import type { FamilyRecordType, FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import type { FamilyCockpitDocument } from "./family-cockpit.ts";
 import { cockpitRecordLabel } from "./family-cockpit.ts";
@@ -106,7 +107,18 @@ export function documentAreaMatches(itemArea: string, filterArea: string) {
 
 /** Brief 2026-12-08 Punkt 16: derselbe Bereich wie in der Bibliothek, auch für den Eingang. */
 export const dokumentBereich = (document: FamilyCockpitDocument) => areaFor(document);
+
+// Bereich je Unterlage gemerkt (600 Unterlagen: Startseite, Bibliothek und Eingang fragen ihn bei jedem Zeichnen). Gilt nur, solange die drei
+// Angaben, aus denen er entsteht, dieselben sind.
+const BEREICH = new WeakMap<object, { c: unknown; n: unknown; o: unknown; area: string }>();
 function areaFor(document: FamilyCockpitDocument) {
+  const da = BEREICH.get(document);
+  if (da && da.c === document.category && da.n === document.notes && da.o === document.originalName) return da.area;
+  const area = bereichRechnen(document);
+  BEREICH.set(document, { c: document.category, n: document.notes, o: document.originalName, area });
+  return area;
+}
+function bereichRechnen(document: FamilyCockpitDocument): string {
   const selected = readIntakeMetadata(document.notes).lifeArea;
   if (selected) return canonicalDocumentArea(selected) || selected;
   const text = `${document.category} ${document.originalName} ${document.notes || ""}`;
@@ -156,27 +168,24 @@ function sectionForRecord(record: FamilyRecordUnion, sensitive: boolean): Docume
   return "documents";
 }
 
-function documentAliases(document: FamilyCockpitDocument, records: FamilyRecordUnion[]) {
-  const normalizedName = normalizeFamilySearch(document.originalName);
-  const aliases = new Set([document.id]);
-  for (const record of records) {
-    if (record.recordType !== "document") continue;
-    const data = record.data as Record<string, unknown>;
-    const recordName = String(data.originalName || data.fileName || "");
-    if (record.id === document.id || (recordName && normalizeFamilySearch(recordName) === normalizedName)) aliases.add(record.id);
-  }
-  return aliases;
+/** 2.28.143: einmal je Lauf vorbereitet – vorher lief jede Unterlage über alle Einträge und alle Verknüpfungen (600 × 3.000). */
+type Bezugslage = { platz: Map<string, number>; jeName: Map<string, string[]> };
+function bezugslage(records: FamilyRecordUnion[]): Bezugslage {
+  const platz = new Map<string, number>(), jeName = new Map<string, string[]>();
+  records.forEach((record, i) => {
+    if (!platz.has(record.id)) platz.set(record.id, i);
+    if (record.recordType !== "document") return;
+    const data = record.data as Record<string, unknown>, name = String(data.originalName || data.fileName || "");
+    if (name) { const k = normalizeFamilySearch(name); jeName.set(k, [...(jeName.get(k) || []), record.id]); }
+  });
+  return { platz, jeName };
 }
 
-function referencesFor(document: FamilyCockpitDocument, records: FamilyRecordUnion[], relations: FamilyRelation[]) {
-  const aliases = documentAliases(document, records);
-  const relatedIds = new Set<string>();
-  for (const relation of relations) {
-    if (aliases.has(relation.fromId)) relatedIds.add(relation.toId);
-    if (aliases.has(relation.toId)) relatedIds.add(relation.fromId);
-  }
-  return records
-    .filter((record) => relatedIds.has(record.id) && record.recordType !== "document")
+function referencesFor(document: FamilyCockpitDocument, records: FamilyRecordUnion[], relations: FamilyRelation[], lage: Bezugslage) {
+  const aliases = new Set([document.id, ...(lage.jeName.size ? lage.jeName.get(normalizeFamilySearch(document.originalName)) || [] : [])]);
+  const relatedIds = new Set<string>(); for (const id of aliases) for (const x of nachbarIds(id, relations)) relatedIds.add(x);
+  return [...relatedIds].map((id) => lage.platz.get(id)).filter((i): i is number => i !== undefined).sort((a, b) => a - b).map((i) => records[i])
+    .filter((record) => record.recordType !== "document")
     .map((record): DocumentLibraryReference => {
       const sensitive = false; // keine Abdeckung in der App (Klaus 30.11.2026)
       return {
@@ -206,11 +215,12 @@ function shorten(value: string, max = 150) {
 }
 
 export function buildDocumentLibraryItems(documents: FamilyCockpitDocument[], records: FamilyRecordUnion[], relations: FamilyRelation[]): DocumentLibraryItem[] {
+  const lage = bezugslage(records);
   return documents.map((document) => {
     // Keine Abdeckung in der App (Klaus 30.11.2026).
     const protectedHealth = false;
     const sensitive = false;
-    const references = referencesFor(document, records, relations);
+    const references = referencesFor(document, records, relations, lage);
     const area = areaFor(document);
     const documentType = typeFor(document);
     const date = document.documentDate || null;

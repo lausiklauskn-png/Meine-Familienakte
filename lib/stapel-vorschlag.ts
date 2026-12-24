@@ -18,7 +18,7 @@ export async function teilVorschlag(text: string, o: { name?: string; briefkopf?
   const plan = buildDocumentIntakePlan({ file: { name, size: text.length, type: "application/pdf", textHint: text, titleHint: kopf.titel || undefined, brief: kopf.brief }, source: "file-picker", documents: [], records: [] });
   const heute = o.heute || heuteOrt();
   const heuteD = new Date(`${heute}T12:00:00`);
-  const f = ankunftsFristen([{ name, text }], [], plan.title || name, { heute, jetzt: new Date().toISOString() });
+  const f = ankunftsFristen([{ name, text }], [], plan.title || name, { heute, jetzt: new Date().toISOString(), jahrRaten: false });
   // 2.28.120 (Klaus' Tablet-Test der 119): Name „Art · Gegenpartei“, Absender nie aus Bank-/Telefon-/Fußzeilen, Datum nie eine Frist
   const bn = briefName(text, { eigene: o.eigene, heute: heuteD });
   const kernAbs = absenderFinden(text, { eigene: o.eigene });

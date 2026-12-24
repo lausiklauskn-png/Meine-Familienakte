@@ -47,7 +47,7 @@ export function sammelFristBefund(item: CentralIntakeQueueItem): FristBefund | n
   const a = item.analysis; if (!a) return null;
   const text = `${a.title} ${a.contentHint}`;
   const erste = erkenneFristen(text).find((f) => f.art === "frist" && f.datum);
-  return fristenLesen(text, erste?.datum ? { datum: erste.datum, zitat: erste.ausschnitt } : null, "kern", heuteOrt());
+  return fristenLesen(text, erste?.datum ? { datum: erste.datum, zitat: erste.ausschnitt } : null, "kern", heuteOrt(), null, a.title);
 }
 /** Tag der erkannten Frist; ohne Datum wird nichts geraten. */
 export function sammelFrist(item: CentralIntakeQueueItem): string | null {

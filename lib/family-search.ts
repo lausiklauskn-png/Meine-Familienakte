@@ -208,13 +208,19 @@ export function hasFamilySearchContent(interpretation: FamilySearchInterpretatio
   return interpretation.groups.length > 0 || !!interpretation.date || interpretation.alternatives.length > 0;
 }
 
-function wordMatches(normalizedText: string, tokens: Set<string>, word: string) {
+/** Kurzes Wort als ganzes Wort im Text (Grenzen: Leerzeichen oder Punkt) – ohne für jeden Text eine Wortliste zu bauen. */
+function ganzesWort(text: string, wort: string) {
+  const grenze = (i: number) => i < 0 || i >= text.length || text[i] === "." || /\s/.test(text[i]);
+  for (let i = text.indexOf(wort); i >= 0; i = text.indexOf(wort, i + 1)) if (grenze(i - 1) && grenze(i + wort.length)) return true;
+  return false;
+}
+function wordMatches(normalizedText: string, word: string) {
   // Zwei Buchstaben („au“) nur als ganzes Wort, sonst trifft „au“ jedes „Kontoauszug“ und „Auto“.
-  return word.length <= 2 ? tokens.has(word) : normalizedText.includes(word);
+  return word.length <= 2 ? !!word && ganzesWort(normalizedText, word) : normalizedText.includes(word);
 }
 
-function alternativeMatches(normalizedText: string, tokens: Set<string>, alternative: string) {
-  return alternative.split(" ").every((part) => wordMatches(normalizedText, tokens, part));
+function alternativeMatches(normalizedText: string, alternative: string) {
+  return alternative.split(" ").every((part) => wordMatches(normalizedText, part));
 }
 
 type DatePart = { year?: number; month?: number; day?: number };
@@ -251,12 +257,16 @@ function dateMatches(wanted: FamilySearchDate, raw: string, dates: Array<string 
  *  dates: Datumsfelder des Eintrags (ISO), die nicht im Text stehen müssen. */
 /** 2.28.122 (voller Text): aufbereiteter Suchtext langer Texte bleibt gemerkt – die Suche bereitet ihn nicht bei jeder Eingabe neu auf
  *  (bis 400 Texte, älteste fallen heraus). Kurze Texte werden wie bisher jedes Mal aufbereitet. `__sucheAlt` = Gegenprobe alter Stand. */
-const AUFBEREITET = new Map<string, { normalizedText: string; tokens: Set<string> }>();
+/** 2.28.143 (Privatakte): die feste Grenze 400 warf ab 600 Unterlagen in jeder Runde alles hinaus – jeder Buchstabe bereitete den ganzen Bestand neu auf.
+ *  Die Grenze folgt jetzt der Zahl der Unterlagen (`suchtexteErwartet`). */
+let aufbereitetMin = 0;
+export const suchtexteErwartet = (zahl: number) => { aufbereitetMin = Math.max(aufbereitetMin, zahl); };
+const AUFBEREITET = new Map<string, { normalizedText: string }>();
 function aufbereitet(text: string) {
-  const neu = () => { const normalizedText = normalizeFamilySearch(text); return { normalizedText, tokens: new Set(normalizedText.split(/[\s.]+/).filter(Boolean)) }; };
+  const neu = () => { const normalizedText = normalizeFamilySearch(text); return { normalizedText }; };
   if (text.length < 2000 || (globalThis as { __sucheAlt?: boolean }).__sucheAlt) return neu();
   let a = AUFBEREITET.get(text);
-  if (!a) { a = neu(); AUFBEREITET.set(text, a); if (AUFBEREITET.size > 400) AUFBEREITET.delete(AUFBEREITET.keys().next().value!); }
+  if (!a) { a = neu(); AUFBEREITET.set(text, a); if (AUFBEREITET.size > ((globalThis as { __sucheMerkerAlt?: boolean }).__sucheMerkerAlt ? 400 : Math.max(2000, aufbereitetMin * 3))) AUFBEREITET.delete(AUFBEREITET.keys().next().value!); }
   return a;
 }
 
@@ -266,12 +276,12 @@ export const normalisierterSuchtext = (text: string) => aufbereitet(text).normal
 export function scoreFamilySearchText(text: string, interpretation: FamilySearchInterpretation, dates: Array<string | null | undefined> = []): number {
   if (interpretation.alternatives.length) return Math.max(0, ...interpretation.alternatives.map((part) => scoreFamilySearchText(text, part, dates)));
   if (!interpretation.groups.length && !interpretation.date) return 0;
-  const { normalizedText, tokens } = aufbereitet(text);
+  const { normalizedText } = aufbereitet(text);
   let score = 0;
   let required = 0;
   for (const group of interpretation.groups) {
-    const direct = wordMatches(normalizedText, tokens, group.word);
-    const matched = direct || group.alternatives.some((alternative) => alternativeMatches(normalizedText, tokens, alternative));
+    const direct = wordMatches(normalizedText, group.word);
+    const matched = direct || group.alternatives.some((alternative) => alternativeMatches(normalizedText, alternative));
     if (!matched) { if (group.optional) continue; return 0; }
     if (!group.optional) required += 1;
     score += direct ? 3 : 2;

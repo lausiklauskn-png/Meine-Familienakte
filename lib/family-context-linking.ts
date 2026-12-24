@@ -1,6 +1,6 @@
 import type { FamilyRecordType, FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import { buildMemoryOpenPoints, isMemoryRecord, memoryData } from "./family-memory.ts";
-import { connectedFamilyIds } from "./family-relations.ts";
+import { connectedFamilyIds, nachbarIds } from "./family-relations.ts";
 
 export const FAMILY_CONTEXT_LINKING_VERSION = 1 as const;
 
@@ -52,6 +52,8 @@ export type CaseTimelineItem = {
   type: "Memory" | "Dokument" | "Foto" | "Termin" | "Aufgabe" | "Frist";
   title: string;
   at: string;
+  /** 2.28.143: nur ein Tag bekannt – keine Uhrzeit zeigen (eine Frist ohne Uhrzeit stand als „14:00“ da). */
+  nurTag?: boolean;
   recordType: FamilyRecordType | "document";
   sensitive: boolean;
 };
@@ -119,6 +121,10 @@ function recordDate(record: FamilyRecordUnion) {
   return dateValue(typeof value === "string" ? value : record.updatedAt);
 }
 
+const terminRoh = (record: FamilyRecordUnion) => { const d = record.data as { eventAt?: unknown; dueAt?: unknown; remindAt?: unknown; dueTime?: unknown }; const v = d.eventAt || d.dueAt || d.remindAt; return { tag: typeof v === "string" ? v : "", zeit: !d.eventAt && typeof d.dueTime === "string" && /^\d{2}:\d{2}$/.test(d.dueTime) ? d.dueTime : "" }; };
+const ohneUhrzeit = (record: FamilyRecordUnion) => { const t = terminRoh(record); return t.tag.length === 10 && !t.zeit; };
+const zeitpunktVon = (record: FamilyRecordUnion) => { const t = terminRoh(record); return t.tag.length === 10 && t.zeit ? dateValue(`${t.tag}T${t.zeit}`) : recordDate(record); };
+
 function documentText(document: ContextDocument) {
   return [document.originalName, document.category || "", document.notes || ""].join(" ");
 }
@@ -131,27 +137,30 @@ function isSensitiveText(value: string) {
   return /(gesund|arzt|klinik|diagnos|krank|pflege|therap|physio|erkält|heuschnupfen|heuschnupfen|krankenkasse|leistung|rente)/i.test(value);
 }
 
-function relatedIds(id: string, relations: FamilyRelation[]) {
-  return relations.flatMap((relation) => {
-    if (relation.fromId === id) return [relation.toId];
-    if (relation.toId === id) return [relation.fromId];
-    return [];
+const relatedIds = (id: string, relations: FamilyRelation[]) => nachbarIds(id, relations);
+
+/** 2.28.143 (600 Unterlagen × 175 Vorgänge: Minuten je Tipp): alles, was nur vom Vorgang abhängt, wird einmal gerechnet statt für jede Unterlage neu. */
+type Fall = { record: FamilyRecordUnion; text: string; normal: string; name: string; label: string; telefone: Set<string>; kennungen: Set<string>; zeiten: number[]; arten: Map<FamilyRecordType, string[]>; nachbarn: Set<string> };
+type Lage = { faelle: Fall[]; wort: Map<string, Uint8Array>; offen: ReturnType<typeof buildMemoryOpenPoints>; platzR: Map<string, number>; platzD: Map<string, number> };
+const zeitVon = (iso: string) => (iso ? new Date(iso).getTime() : Number.NaN);
+
+function lageBauen(input: ContextInput): Lage {
+  const platzR = new Map<string, number>(), platzD = new Map<string, number>();
+  input.records.forEach((r, i) => { if (!platzR.has(r.id)) platzR.set(r.id, i); }); input.documents.forEach((d, i) => { if (!platzD.has(d.id)) platzD.set(d.id, i); });
+  const faelle = input.records.filter((record) => record.recordType === "case").map((caseRecord): Fall => {
+    // Reihenfolge wie in den Listen: der Prüfwert einer abgelehnten Verbindung hängt am Anfang dieses Texts
+    const nachbarn = new Set(relatedIds(caseRecord.id, input.relations)), plaetze = (m: Map<string, number>) => [...nachbarn].map((id) => m.get(id)).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
+    const records = plaetze(platzR).map((i) => input.records[i]), documents = plaetze(platzD).map((i) => input.documents[i]);
+    const text = [recordText(caseRecord), ...records.map(recordText), ...documents.map(documentText)].join(" "), label = recordLabel(caseRecord);
+    const arten = new Map<FamilyRecordType, string[]>(); for (const r of records) arten.set(r.recordType, [...(arten.get(r.recordType) || []), normalize(recordLabel(r))]);
+    return { record: caseRecord, text, normal: normalize(text), name: normalize(label), label, telefone: new Set(phoneTokens(text)), kennungen: new Set(identifierTokens(text)), arten, nachbarn,
+      zeiten: [recordDate(caseRecord), ...records.map(recordDate), ...documents.map(documentDate)].filter(Boolean).map(zeitVon) };
   });
+  return { faelle, wort: new Map(), offen: buildMemoryOpenPoints(input.records), platzR, platzD };
 }
-
-function isDirectlyLinkedToCase(sourceId: string, caseId: string, relations: FamilyRelation[]) {
-  return relations.some((relation) => (relation.fromId === sourceId && relation.toId === caseId) || (relation.toId === sourceId && relation.fromId === caseId));
-}
-
-function caseContext(caseRecord: FamilyRecordUnion, input: ContextInput) {
-  const direct = new Set(relatedIds(caseRecord.id, input.relations));
-  const records = input.records.filter((record) => direct.has(record.id));
-  const documents = input.documents.filter((document) => direct.has(document.id));
-  const text = [recordText(caseRecord), ...records.map(recordText), ...documents.map(documentText)].join(" ");
-  const dates = [recordDate(caseRecord), ...records.map(recordDate), ...documents.map(documentDate)].filter(Boolean);
-  const types = new Map<FamilyRecordType, string[]>();
-  for (const record of records) types.set(record.recordType, [...(types.get(record.recordType) || []), record.id]);
-  return { text, dates, records, documents, types };
+/** In welchen Vorgängen kommt das Wort vor? Je Wort einmal gesucht. */
+function wortIn(lage: Lage, wort: string): Uint8Array {
+  let a = lage.wort.get(wort); if (!a) { a = Uint8Array.from(lage.faelle, (f) => (f.normal.includes(wort) ? 1 : 0)); lage.wort.set(wort, a); } return a;
 }
 
 function contextHash(source: SourceDescriptor, caseId: string, caseText: string) {
@@ -164,55 +173,40 @@ function contextHash(source: SourceDescriptor, caseId: string, caseText: string)
   return `ctx-${(hash >>> 0).toString(16).padStart(8, "0")}`;
 }
 
-function scoreAgainstCase(source: SourceDescriptor, caseRecord: FamilyRecordUnion, input: ContextInput) {
-  const context = caseContext(caseRecord, input);
-  const sourceNormalized = normalize(source.text);
-  const caseNormalized = normalize(context.text);
+type Quelle = { source: SourceDescriptor; normal: string; telefone: string[]; kennungen: string[]; woerter: Uint8Array[]; zeit: number };
+const quelleBauen = (source: SourceDescriptor, lage: Lage): Quelle => ({ source, normal: normalize(source.text), telefone: phoneTokens(source.text), kennungen: identifierTokens(source.text), woerter: wordTokens(source.text).map((w) => wortIn(lage, w)), zeit: zeitVon(source.date) });
+
+function scoreAgainstCase(q: Quelle, fall: Fall, platz: number) {
   const reasons: string[] = [];
   let score = 0;
   let strongReasons = 0;
 
-  const caseName = normalize(recordLabel(caseRecord));
-  if (caseName.length >= 5 && sourceNormalized.includes(caseName)) {
+  if (fall.name.length >= 5 && q.normal.includes(fall.name)) {
     score += 70; strongReasons += 1; reasons.push("passende Vorgangsbezeichnung");
   }
-
-  const sourcePhones = phoneTokens(source.text);
-  if (sourcePhones.some((value) => phoneTokens(context.text).includes(value))) {
+  if (q.telefone.some((value) => fall.telefone.has(value))) {
     score += 55; strongReasons += 1; reasons.push("gleiche Telefonnummer");
   }
-
-  const sourceIdentifiers = identifierTokens(source.text);
-  if (sourceIdentifiers.some((value) => identifierTokens(context.text).includes(value))) {
+  if (q.kennungen.some((value) => fall.kennungen.has(value))) {
     score += 75; strongReasons += 1; reasons.push("gleiche Kennung oder Nummer");
   }
-
   for (const [type, label, points] of [["organisation", "gleiche Organisation", 48], ["object", "gleiches Objekt", 48], ["person", "gleiche Person", 28]] as const) {
-    const matching = context.records.filter((record) => record.recordType === type).some((record) => {
-      const candidate = normalize(recordLabel(record));
-      return candidate.length >= 4 && sourceNormalized.includes(candidate);
-    });
-    if (matching) { score += points; strongReasons += type === "person" ? 0 : 1; reasons.push(label); }
+    if ((fall.arten.get(type) || []).some((candidate) => candidate.length >= 4 && q.normal.includes(candidate))) { score += points; strongReasons += type === "person" ? 0 : 1; reasons.push(label); }
   }
 
-  const sourceWords = wordTokens(source.text);
-  const overlap = sourceWords.filter((word) => caseNormalized.includes(word));
-  if (overlap.length >= 3) { score += 42; reasons.push("mehrere passende Begriffe"); }
-  else if (overlap.length === 2) { score += 28; reasons.push("zwei passende Begriffe"); }
-  else if (overlap.length === 1) { score += 10; reasons.push("ein passender Begriff"); }
+  let overlap = 0; for (const w of q.woerter) overlap += w[platz];
+  if (overlap >= 3) { score += 42; reasons.push("mehrere passende Begriffe"); }
+  else if (overlap === 2) { score += 28; reasons.push("zwei passende Begriffe"); }
+  else if (overlap === 1) { score += 10; reasons.push("ein passender Begriff"); }
+  if (!reasons.length) return { score: 0, confidence: "unklar" as ContextLinkConfidence, reasons }; // Zeit allein zählt nie
 
-  const sourceTime = source.date ? new Date(source.date).getTime() : Number.NaN;
-  const minimumDays = context.dates.reduce((minimum, value) => {
-    const delta = Math.abs(new Date(value).getTime() - sourceTime) / 86400000;
-    return Number.isNaN(delta) ? minimum : Math.min(minimum, delta);
-  }, Number.POSITIVE_INFINITY);
+  let minimumDays = Number.POSITIVE_INFINITY;
+  for (const z of fall.zeiten) { const delta = Math.abs(z - q.zeit) / 86400000; if (!Number.isNaN(delta) && delta < minimumDays) minimumDays = delta; }
   if (minimumDays <= 7) { score += 12; reasons.push("zeitliche Nähe"); }
   else if (minimumDays <= 30) { score += 6; reasons.push("naher Zeitraum"); }
 
-  const nonTimeReasons = reasons.filter((reason) => !["zeitliche Nähe", "naher Zeitraum"].includes(reason));
-  if (!nonTimeReasons.length) score = 0;
   const confidence: ContextLinkConfidence = score >= 100 && strongReasons >= 2 ? "sicher" : score >= 55 ? "wahrscheinlich" : "unklar";
-  return { score, confidence, reasons, context };
+  return { score, confidence, reasons };
 }
 
 function sourceFromRecord(record: FamilyRecordUnion): SourceDescriptor | null {
@@ -233,32 +227,30 @@ function sourceFromDocument(document: ContextDocument): SourceDescriptor {
   return { sourceType: "document", sourceId: document.id, label: document.originalName, text, date: documentDate(document), sensitive: isSensitiveText(text) };
 }
 
-function proposalsForSource(source: SourceDescriptor, input: ContextInput) {
-  const cases = input.records.filter((record) => record.recordType === "case");
-  const openPoints = buildMemoryOpenPoints(input.records);
-  const scored = cases
-    .filter((record) => !isDirectlyLinkedToCase(source.sourceId, record.id, input.relations))
-    .map((record) => ({ record, ...scoreAgainstCase(source, record, input) }))
-    .filter((item) => item.score >= 24)
-    .sort((a, b) => b.score - a.score || recordLabel(a.record).localeCompare(recordLabel(b.record), "de"));
+function proposalsForSource(source: SourceDescriptor, input: ContextInput, lage: Lage = lageBauen(input)): ContextLinkSuggestion[] {
+  const q = quelleBauen(source, lage);
+  const scored = lage.faelle
+    .map((fall, platz) => (fall.nachbarn.has(source.sourceId) ? null : { fall, ...scoreAgainstCase(q, fall, platz) }))
+    .filter((item): item is NonNullable<typeof item> => !!item && item.score >= 24)
+    .sort((a, b) => b.score - a.score || a.fall.label.localeCompare(b.fall.label, "de"));
 
   return scored.slice(0, 4).flatMap((item, index) => {
-    const contextHashValue = contextHash(source, item.record.id, item.context.text);
-    const rejected = (input.decisions || []).some((decision) => decision.sourceType === source.sourceType && decision.sourceId === source.sourceId && decision.caseId === item.record.id && decision.contextHash === contextHashValue);
+    const contextHashValue = contextHash(source, item.fall.record.id, item.fall.text);
+    const rejected = (input.decisions || []).some((decision) => decision.sourceType === source.sourceType && decision.sourceId === source.sourceId && decision.caseId === item.fall.record.id && decision.contextHash === contextHashValue);
     if (rejected) return [];
     const closeCompetitor = index === 0 && scored[1] && Math.abs(item.score - scored[1].score) <= 10;
     const confidence: ContextLinkConfidence = closeCompetitor ? "unklar" : item.confidence;
-    const linkedIds = new Set(relatedIds(item.record.id, input.relations));
-    const relatedMemoryIds = input.records.filter((record) => linkedIds.has(record.id) && isMemoryRecord(record)).map((record) => record.id);
-    const relatedDocumentIds = input.documents.filter((document) => linkedIds.has(document.id)).map((document) => document.id);
-    const openPointEventIds = matchingOpenPointEventIds(source.text, openPoints, linkedIds);
+    const linkedIds = item.fall.nachbarn, plaetze = (m: Map<string, number>) => [...linkedIds].map((id) => m.get(id)).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
+    const relatedMemoryIds = plaetze(lage.platzR).map((i) => input.records[i]).filter(isMemoryRecord).map((record) => record.id);
+    const relatedDocumentIds = plaetze(lage.platzD).map((i) => input.documents[i].id);
+    const openPointEventIds = matchingOpenPointEventIds(source.text, lage.offen, linkedIds);
     return [{
-      id: `${source.sourceType}:${source.sourceId}:${item.record.id}`,
+      id: `${source.sourceType}:${source.sourceId}:${item.fall.record.id}`,
       sourceType: source.sourceType,
       sourceId: source.sourceId,
       sourceLabel: source.label,
-      caseId: item.record.id,
-      caseLabel: recordLabel(item.record),
+      caseId: item.fall.record.id,
+      caseLabel: item.fall.label,
       confidence,
       score: item.score,
       reasons: item.reasons,
@@ -266,18 +258,33 @@ function proposalsForSource(source: SourceDescriptor, input: ContextInput) {
       relatedMemoryIds,
       relatedDocumentIds,
       openPointEventIds,
-      sensitive: source.sensitive || isSensitiveText(item.context.text),
+      sensitive: source.sensitive || isSensitiveText(item.fall.text),
       requiresConfirmation: true as const,
     }];
   });
 }
 
+const alleQuellen = (input: ContextInput): SourceDescriptor[] => [
+  ...input.documents.map(sourceFromDocument),
+  ...input.records.map(sourceFromRecord).filter((source): source is SourceDescriptor => !!source),
+];
+const nachPunkten = (a: ContextLinkSuggestion, b: ContextLinkSuggestion) => b.score - a.score || a.sourceLabel.localeCompare(b.sourceLabel, "de");
+
 export function buildContextLinkSuggestions(input: ContextInput): ContextLinkSuggestion[] {
-  const sources: SourceDescriptor[] = [
-    ...input.documents.map(sourceFromDocument),
-    ...input.records.map(sourceFromRecord).filter((source): source is SourceDescriptor => !!source),
-  ];
-  return sources.flatMap((source) => proposalsForSource(source, input)).sort((a, b) => b.score - a.score || a.sourceLabel.localeCompare(b.sourceLabel, "de"));
+  const lage = lageBauen(input);
+  return alleQuellen(input).flatMap((source) => proposalsForSource(source, input, lage)).sort(nachPunkten);
+}
+
+/** Dasselbe Ergebnis in kleinen Stücken: nach `stueckMs` gibt die Rechnung den Bildschirm frei (`pause`). Abgebrochen → null. */
+export async function zusammenhaengeInStuecken(input: ContextInput, pause: () => Promise<void>, abgebrochen: () => boolean, stueckMs = 12): Promise<ContextLinkSuggestion[] | null> {
+  await pause(); if (abgebrochen()) return null;
+  const lage = lageBauen(input), aus: ContextLinkSuggestion[] = [];
+  let seit = performance.now();
+  for (const source of alleQuellen(input)) {
+    if (performance.now() - seit > stueckMs) { await pause(); if (abgebrochen()) return null; seit = performance.now(); }
+    aus.push(...proposalsForSource(source, input, lage));
+  }
+  await pause(); return abgebrochen() ? null : aus.sort(nachPunkten);
 }
 
 export function suggestIncomingDocumentContext(input: ContextInput & { fileName: string; notes?: string; date?: string }) {
@@ -298,7 +305,7 @@ export function buildCaseTimeline(caseId: string, input: ContextInput): CaseTime
     const memory = memoryData(record);
     const type: CaseTimelineItem["type"] = record.recordType === "task" ? "Aufgabe" : record.recordType === "deadline" ? "Frist" : memory?.eventType === "Termin" ? "Termin" : "Memory";
     const sensitive = memory?.sensitive || isSensitiveText(recordText(record));
-    const base: CaseTimelineItem = { id: record.id, sourceId: record.id, type, title: sensitive ? "Gesundheitseintrag" : recordLabel(record), at: recordDate(record), recordType: record.recordType, sensitive };
+    const base: CaseTimelineItem = { id: record.id, sourceId: record.id, type, title: sensitive ? "Gesundheitseintrag" : recordLabel(record), at: zeitpunktVon(record), ...(ohneUhrzeit(record) ? { nurTag: true } : {}), recordType: record.recordType, sensitive };
     const media = memory?.media.map((item) => ({ id: `${record.id}:${item.id}`, sourceId: record.id, type: "Foto" as const, title: sensitive ? "Geschütztes Medium" : item.name, at: dateValue(memory.eventAt), recordType: "event" as const, sensitive })) || [];
     return [base, ...media];
   });

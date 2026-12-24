@@ -6,7 +6,7 @@
  * `data.fristPruefung.stand === "erkannt"` ist; `fristenZuBestaetigenListe(records)` liefert die Einträge selbst.
  * Rein, ohne Browser; nichts verlässt das Gerät.
  */
-import { briefdatumLesen, fristenGegenlesen, jahrErgaenzt, plusTage, werktagDavor, werktageZurueck, type FristArt, type GegenFrist, type GegenLesung } from "./fristen-gegenlesen.ts";
+import { briefdatumLesen, fristenGegenlesen, jahrErgaenzt, nurKlausel, plusTage, werktagDavor, werktageZurueck, type FristArt, type GegenFrist, type GegenLesung } from "./fristen-gegenlesen.ts";
 
 export type { FristArt, GegenFrist, GegenLesung };
 
@@ -146,8 +146,23 @@ export function fristArtFuer(b: FristBefund, datum: string): FristArt {
   return b.art;
 }
 
+// Klaus 24.12.2026: „Die Kontoauszüge sind keine Fristen … es steht nie eine Frist drin.“ Ebenso Rechnungsabschluss, Depotauszug, Gehaltsabrechnung.
+const NIE_ART = /konto-?\s?ausz(?:ug|üge|uege)|depot-?\s?ausz(?:ug|üge)|rechnungsabschl(?:uss|uß|üsse)|(?:gehalts|lohn|entgelt|verdienst|bezüge|bezuege)-?\s?(?:abrechnung|mitteilung|nachweis)|abrechnung der brutto/i;
+const NIE_DOCH = /kündig|kuendig|mahn|widerspruch|einspruch|pfänd|anforder|nachforder|fehlend|bescheid|gebührenänder/i;
+/** Unterlage, in der nie eine Frist steht? Nach Art/Titel („Kontoauszug · Musterbank · …“, „Girokonto · …“) oder der Überschrift im Text. */
+export function nieFrist(name: string | null | undefined, text?: string | null, art?: string | null): boolean {
+  if ((globalThis as { __fristNieAlt?: boolean }).__fristNieAlt) return false;
+  const n = String(name || "").normalize("NFC").replace(/ \(aus .*$/, "").replace(/_/g, " "), a = String(art || "").normalize("NFC");
+  if (NIE_DOCH.test(n) || NIE_DOCH.test(a)) return false;
+  if (NIE_ART.test(a) || /^\s*girokonto\b/i.test(a) || NIE_ART.test(n) || /^\W*girokonto\b/i.test(n)) return true;
+  return String(text || "").normalize("NFC").slice(0, 900).split("\n").some((z) => { const s = z.trim(), m = s.length <= 70 && NIE_ART.exec(s); return !!m && m.index <= 12 && !NIE_DOCH.test(s) && !/[.!?]$/.test(s) && !/\b(?:ist|sind|wird|werden|finden|senden|erhalten|anbei|kostet)\b/i.test(s); });
+}
+const dokArt = (notes: string | null | undefined) => /(?:^| · |\n)(?:Dokumentart|Art): ([^·\n]+)/.exec(notes || "")?.[1] || "";
+
 /** Ganzer Weg: zweite Lesung des Texts und Abgleich mit der ersten. */
-export function fristenLesen(text: string, erste: { datum: string; zitat?: string } | null, weg: FristWeg, heute?: string, briefdatum?: string | null): FristBefund | null {
+export function fristenLesen(text: string, erste: { datum: string; zitat?: string } | null, weg: FristWeg, heute?: string, briefdatum?: string | null, name?: string): FristBefund | null {
+  if (nieFrist(name, text)) return null;
+  if (erste && nurKlausel(text, erste.datum)) erste = null;
   return fristAbgleichen(erste, fristenGegenlesen(text, { heute, briefdatum }), weg, heute);
 }
 
@@ -162,6 +177,12 @@ export function fristPruefung(b: FristBefund, stand: FristPruefung["stand"], jet
 /** Titel einer ohne Blick angelegten Frist, nach Art. */
 export function fristTitel(art: FristArt, name: string): string {
   return art === "kuendigung" ? `Kündigen bis: ${name}` : art === "widerspruch" ? `Widerspruch möglich bis: ${name}` : art === "hu" ? `HU fällig: ${name}` : art === "termin" ? `Termin: ${name}` : `Frist: ${name}`;
+}
+
+/** „Hauptuntersuchung fällig: XX YY 123“ – das Kennzeichen aus dem Text, sonst der Name der Unterlage. */
+export function huTitel(text: string, name: string): string {
+  const k = /(?:kennzeichen|kfz)[^\n]{0,25}?\b([A-ZÄÖÜ]{1,3})[ -]{1,3}([A-Z]{1,2})[ -]?(\d{1,4}[EH]?)\b/i.exec(text) || /\b([A-ZÄÖÜ]{1,3})-([A-Z]{1,2})[ -]?(\d{1,4}[EH]?)\b/.exec(text);
+  return `Hauptuntersuchung fällig: ${k ? `${k[1].toUpperCase()}-${k[2].toUpperCase()} ${k[3].toUpperCase()}` : name}`;
 }
 
 export type AutoFrist = { title: string; dueAt: string; reminderAt: string; fristPruefung: FristPruefung };
@@ -180,19 +201,22 @@ export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: strin
   /** Ergänztes Jahr: fällt weg, wenn der Brief alt ist – oder sein Datum unbekannt und Raten nicht erlaubt. */
   const erfunden = (tag: string) => !alt && !optionen.angehakt && jahrErgaenzt(text, tag) && (briefdatum ? aelterAls(briefdatum, optionen.heute) : optionen.jahrRaten === false);
   const herkunft = (tag: string) => (alt ? {} : { ...(briefdatum ? { briefdatum } : {}), ...(jahrErgaenzt(text, tag) ? { jahrErgaenzt: true } : {}) });
-  const aus: AutoFrist[] = [];
+  const nie = nieFrist(name, text), aus: AutoFrist[] = [];
+  if (nie) { wegFristen = wegFristen.filter((f) => f.vonDir); if (!wegFristen.length) return []; }
   const genutzt = new Set<string>();
+  /** „Frist: Bescheinigung“ sagt nicht, worum es geht: bei erkannter Art (HU, Kündigung …) der Titel der Art, die HU mit Kennzeichen. */
+  const titelFuer = (title: string | undefined, art: FristArt) => title && (art === "allgemein" || !/^Frist:/i.test(title)) ? title : art === "hu" ? huTitel(text, title?.replace(/^Frist:\s*/i, "") || name) : fristTitel(art, title?.replace(/^Frist:\s*/i, "") || name);
   const machen = (b: FristBefund, title?: string) => {
     if (b.frueherer < optionen.heute && !optionen.angehakt) return;   // abgelaufen: ohne Haken keine offene Frist (Organizer-Regel vom 30.11.)
     if (erfunden(b.frueherer)) return;
     if (aus.some((a) => a.dueAt === b.frueherer)) return;
     const stand = optionen.angehakt && !b.rot ? "bestaetigt" : "erkannt";
     const art = fristArtFuer(b, b.frueherer), vorlauf = fristVorlauf(art, b.frueherer, optionen.heute);
-    aus.push({ title: title || fristTitel(art, name), dueAt: b.frueherer, reminderAt: vorlauf.erinnerungAm, fristPruefung: { ...fristPruefung(b, stand, optionen.jetzt, b.frueherer), ...herkunft(b.frueherer) } });
+    aus.push({ title: titelFuer(title, art), dueAt: b.frueherer, reminderAt: vorlauf.erinnerungAm, fristPruefung: { ...fristPruefung(b, stand, optionen.jetzt, b.frueherer), ...herkunft(b.frueherer) } });
   };
   for (const f of wegFristen) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dueAt)) continue;
-    if (!f.vonDir && erfunden(f.dueAt)) continue; // auch die Lesung des Kerns oder der KI ergänzt das Jahr von heute aus
+    if (!f.vonDir && (erfunden(f.dueAt) || (!alt && nurKlausel(text, f.dueAt)))) continue; // auch die Lesung des Kerns oder der KI ergänzt das Jahr von heute aus
     const b = fristAbgleichen({ datum: f.dueAt, zitat: f.zitat }, lesung, weg, optionen.heute);
     if (!b) continue;
     if (f.vonDir) {
@@ -200,7 +224,7 @@ export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: strin
       // einen anderen Tag, kommt der unten als eigene „erkannte“ Frist dazu.
       if (f.dueAt < optionen.heute || aus.some((a) => a.dueAt === f.dueAt)) continue;
       const art = fristArtFuer(b, f.dueAt), vorlauf = fristVorlauf(art, f.dueAt, optionen.heute);
-      aus.push({ title: f.title || fristTitel(art, name), dueAt: f.dueAt, reminderAt: f.reminderAt || vorlauf.erinnerungAm, fristPruefung: { ...fristPruefung(b, "bestaetigt", optionen.jetzt, f.dueAt), ...herkunft(f.dueAt) } });
+      aus.push({ title: titelFuer(f.title, art), dueAt: f.dueAt, reminderAt: f.reminderAt || vorlauf.erinnerungAm, fristPruefung: { ...fristPruefung(b, "bestaetigt", optionen.jetzt, f.dueAt), ...herkunft(f.dueAt) } });
       if (b.zweite?.datum === f.dueAt) genutzt.add(`${b.zweite.datum}|${b.zweite.art}`);
       continue;
     }
@@ -209,7 +233,7 @@ export function fristenOhneBlick(text: string, wegFristen: Array<{ title?: strin
   }
   // was die zweite Lesung zusätzlich sieht (z. B. die Widerspruchsfrist eines Bescheids) – nur die früheste je Art, als „erkannt“
   const jeArt = new Map<string, GegenFrist>();
-  for (const f of lesung.fristen) if (!jeArt.has(f.art)) jeArt.set(f.art, f);
+  if (!nie) for (const f of lesung.fristen) if (!jeArt.has(f.art)) jeArt.set(f.art, f);
   for (const f of jeArt.values()) {
     if (genutzt.has(`${f.datum}|${f.art}`) || aus.some((a) => a.dueAt === f.datum)) continue;
     const b = fristAbgleichen(null, { briefdatum: lesung.briefdatum, fristen: [f] }, weg, optionen.heute);
@@ -235,11 +259,19 @@ export function briefTag(dok: FristDok, heute = heuteOrt()): string | null {
 }
 /** Aus welchem Brief stammt eine erkannte Frist? null = feste Frist. `alt`: Brief älter als 12 Monate – oder, bei Unterlagen aus dem Datei-Organizer,
  *  Briefdatum unbekannt und Jahr nur ergänzt. Unbekanntes sonst nie als alt (keine Frist übersehen). */
-export function fristBrief(r: { data?: unknown }, dok: FristDok, heute = heuteOrt()): { alt: boolean; ergaenzt: boolean; briefdatum: string | null } | null {
+export function fristBrief(r: { data?: unknown }, dok: FristDok, heute = heuteOrt()): { alt: boolean; ergaenzt: boolean; nie: boolean; klausel: boolean; briefdatum: string | null } | null {
   const p = fristPruefungVon(r.data); if (!p || p.stand !== "erkannt") return null;
   const tag = String((r.data as { dueAt?: string }).dueAt || "").slice(0, 10), briefdatum = p.briefdatum || briefTag(dok, heute);
   const ergaenzt = p.jahrErgaenzt ?? (!!tag && (jahrErgaenzt(dok?.textAuszug || "", tag) || jahrErgaenzt(`${p.zitat} ${p.zweiteZitat || ""}`, tag)));
-  return { alt: briefdatum ? aelterAls(briefdatum, heute) : ergaenzt && (p.weg === "organizer" || /(^| · )Im Datei-Organizer eingeordnet: /.test(dok?.notes || "")), ergaenzt, briefdatum };
+  return { alt: briefdatum ? aelterAls(briefdatum, heute) : ergaenzt && (p.weg === "organizer" || /(^| · )Im Datei-Organizer eingeordnet: /.test(dok?.notes || "")), ergaenzt, briefdatum,
+    nie: nieFrist(dok?.titel || dok?.originalName, dok?.textAuszug, dokArt(dok?.notes)), klausel: !!tag && nurKlausel(`${dok?.textAuszug || ""}\n${p.zitat}`, tag) };
+}
+/** Erkannte Fristen, die weder läuten noch unter „Als Nächstes“ stehen: aus alten Briefen, mit ergänztem Jahr, aus Kontoauszügen, aus allgemeinen Klauseln. Sie warten unter „Stimmt?“. */
+export function stilleFristen(records: ReadonlyArray<{ id: string; recordType?: string; status?: string; data?: unknown }>, relations: Parameters<typeof dokJeFrist>[0], documents: ReadonlyArray<{ id: string } & NonNullable<FristDok>>, heute = heuteOrt()): Set<string> {
+  const liste = fristenZuBestaetigenListe(records), aus = new Set<string>(); if (!liste.length) return aus;
+  const dok = dokJeFrist(relations, documents);
+  for (const r of liste) { const b = fristBrief(r, dok.get(r.id), heute); if (b && (b.alt || b.ergaenzt || b.nie || b.klausel)) aus.add(r.id); }
+  return aus;
 }
 /** Unterlage je Frist (Verknüpfung in beide Richtungen) – für `fristBrief`. */
 export function dokJeFrist<T extends { id: string }>(relations: ReadonlyArray<{ fromType: string; fromId: string; toType: string; toId: string }>, documents: readonly T[]): Map<string, T> {

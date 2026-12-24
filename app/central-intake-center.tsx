@@ -1,3 +1,4 @@
+import { datumFormat } from "@/lib/datum-format";
 import { UI_HELP } from "../lib/ui-help";
 import { eingangTitel } from "../lib/eingang-titel";
 import { InfoPopover, InfoZeile } from "./ui-controls";
@@ -185,7 +186,7 @@ export function CentralIntakeCenter({
     ready: activeQueue.filter((item) => item.status === "Bereit zur Übernahme").length,
     deferred: activeQueue.filter((item) => item.status === "Zurückgestellt").length,
   }), [queue, activeQueue]);
-  const lastChecked = checkedAt ? new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short" }).format(new Date(checkedAt)) : "noch nicht geprüft";
+  const lastChecked = checkedAt ? datumFormat("de-DE", { dateStyle: "short", timeStyle: "short" }).format(new Date(checkedAt)) : "noch nicht geprüft";
   const add = (files: FileList | null, source: DocumentIntakeSource) => {
     if (files?.length) onFiles(Array.from(files), source);
   };

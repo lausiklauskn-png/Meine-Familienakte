@@ -92,6 +92,8 @@ try {
     await eintrag.locator('[data-frist-wahl="2030-09-30"]').click();
     await eintrag.locator("[data-frist-stimmt]").click();
     await eintrag.waitFor({ state: "detached", timeout: 20000 });
+    // 2.28.143: die Karte geht beim Tipp weg, geschrieben wird kurz danach gesammelt
+    await page.waitForFunction(() => !Object.keys(localStorage).some((k) => k.startsWith("familienakte-frist-entscheidungen")), null, { timeout: 20000 });
     const r = (await register()).records.find((x) => /Stromvertrag/.test(x.data.title || ""));
     // dazu kommt die bei Ankunft gelesene, noch offene Frist der Ladung (Gerichtstermin) – nichts geht verloren
     return soll(Number(zahl) >= 1 && /Bitte gegenlesen/.test(text) && /Kündigungsfrist beträgt/.test(text) && r.data.fristPruefung.stand === "bestaetigt" && r.data.dueAt === "2030-09-30", { zahl, text: text.slice(0, 200), stand: r?.data.fristPruefung, due: r?.data.dueAt });

@@ -12,7 +12,7 @@ const uebergeben = (fr, n, wort0, lang = 0) => fr.evaluate(async ({ n, wort0, la
     const name = `${wort0} – Brief ${i + 1} von ${n}.txt`, text = `Muster ${wort(i)} GmbH\nErfundener Brief ${i + 1}\n${Array.from({ length: 30 + lang }, (_, k) => wort(i * 100 + k)).join(" ")}\nMit freundlichen Grüßen`;
     const f = new File([text], name, { type: "text/plain", lastModified: 1 }); dateien.push({ pfad: name, datei: f, text });
     eintraege.push({ pfad: name, name, groesse: f.size, pruefstand: "frei", sicherheit: { kategorie: "von dir" }, gruende: {}, kategorie: i % 3 ? "Wohnen & Energie" : "Versicherungen", schriftstueck: "Schreiben", absender: `Muster ${wort0} ${i % 5}`,
-      vorgang: `Probe-Vorgang ${wort0} ${i % 4}`, datum: `${i < 4 ? new Date().getFullYear() : 2015}-01-${String(1 + (i % 28)).padStart(2, "0")}`, dringlichkeit: "keine", nummern: [], kurzfassung: "", paperless: { tags: [] }, herkunft: { datei: `${wort0}.pdf`, groesse: 1000, seiten: [i + 1] } });
+      vorgang: `Probe-Vorgang ${wort0} ${i % 4}`, vorgangVon: "ki", datum: `${i < 4 ? new Date().getFullYear() : 2015}-01-${String(1 + (i % 28)).padStart(2, "0")}`, dringlichkeit: "keine", nummern: [], kurzfassung: "", paperless: { tags: [] }, herkunft: { datei: `${wort0}.pdf`, groesse: 1000, seiten: [i + 1] } });
   }
   window.__briefe = [];
   return window.DO_RAHMEN.uebergeben({ ordner: "Scans", index: JSON.stringify({ format: "datei-organizer-index", fassung: 1, erstellt: "2026-12-24T08:00:00.000Z", dateien: eintraege, lernregeln: [], verlauf: [] }), dateien, fehlen: [] });

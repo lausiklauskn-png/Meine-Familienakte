@@ -1,4 +1,5 @@
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
+import { verknuepfungenVon } from "./family-relations.ts";
 
 export const FAMILY_REMINDERS_VERSION = 1 as const;
 
@@ -71,7 +72,7 @@ export function buildScheduleItems(records: FamilyRecordUnion[], relations: Fami
       status: record.status,
       source: record.source,
       notes: record.notes,
-      links: relations.filter((relation) => relation.fromId === record.id || relation.toId === record.id),
+      links: [...verknuepfungenVon(record.id, relations)],
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     }))

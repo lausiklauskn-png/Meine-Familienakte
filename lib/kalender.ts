@@ -4,6 +4,7 @@
 // welchem Kalender) steht am Datensatz im Register und reist mit dem Backup. Hinaus gehen Titel, Zeit und Erinnerung;
 // Notizen nie. Gesundheitsfristen gehen mit ihrem echten Titel (Klaus 2026-11-05: „ich muss ja irgendwo eintragen“);
 // ein neutraler Titel („Frist“) bleibt als ausdrückliche Wahl (opt.geschuetzt) möglich, wird aber nicht mehr selbst gesetzt.
+import { datumText } from "./datum-format.ts";
 import { erkanntStand } from "./fristen-sicher.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
 import { isSensitiveHealthText } from "./family-privacy.ts";
@@ -74,7 +75,7 @@ export function istErinnerung(w: unknown): w is ErinnerungsWahl { return w === "
 export function erinnerungsName(w: ErinnerungsWahl) {
   if (w === "tag9") return "am Tag, 9 Uhr";
   const z = erinnerungsZeitpunkt(w);
-  if (z) { const [j, mo, t] = z.datum.split("-").map(Number); return `${new Date(j, mo - 1, t).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}, ${z.uhrzeit} Uhr`; }
+  if (z) { const [j, mo, t] = z.datum.split("-").map(Number); return `${datumText(new Date(j, mo - 1, t), { weekday: "short", day: "2-digit", month: "2-digit" })}, ${z.uhrzeit} Uhr`; }
   const min = erinnerungsMinutenVorher(w);
   if (min !== null) return min === 0 ? "zur Uhrzeit" : min % 60 === 0 ? `${min / 60} Std. vorher` : `${min} Min. vorher`;
   const n = erinnerungsTage(w) || 0;

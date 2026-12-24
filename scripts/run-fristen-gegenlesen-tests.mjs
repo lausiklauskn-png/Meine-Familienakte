@@ -327,7 +327,7 @@ test("2.28.143: „bis 15.03.“ aus einem alten Brief wird nie der 15.03.2027 �
 });
 test("2.28.143: nichts geht verloren – ausgeschriebenes Jahr aus altem Brief bleibt erkannt, neuer Brief ohne Jahr bleibt, andere Wege ohne Briefdatum bleiben", () => {
   const vertrag = "Ort, den 02.02.2015\nDie Kündigung muss spätestens bis zum 30.09.2030 eingehen.", neu = "Muster GmbH\nOrt, den 10.12.2026\nZahlbar bis 15.01.\n";
-  const [f] = fristenOhneBlick(vertrag, [], "organizer", "Vertrag", { ...ORG, briefdatum: "2015-02-02" });
+  const [f] = fristenOhneBlick(vertrag, [], "organizer", "Vertrag", { ...ORG, briefdatum: "2015-02-02", nie: false, klausel: false });
   assert.equal(f.dueAt, "2030-09-30"); assert.equal(f.fristPruefung.stand, "erkannt"); assert.equal(f.fristPruefung.briefdatum, "2015-02-02"); assert.ok(!f.fristPruefung.jahrErgaenzt);
   assert.deepEqual(tage(neu, ORG), ["2027-01-15"]); assert.deepEqual(tage("Muster GmbH\nZahlbar bis 15.03.\n", heute24), ["2027-03-15"], "Eingang per Foto oder Mail: Datum unlesbar, Frist bleibt");
   assert.deepEqual(tage("Muster GmbH\nZahlbar bis 15.03.\n", ORG, [{ dueAt: "2027-03-15", vonDir: true }]), ["2027-03-15"], "im Organizer selbst bestätigt");
@@ -335,8 +335,8 @@ test("2.28.143: nichts geht verloren – ausgeschriebenes Jahr aus altem Brief b
 });
 test("2.28.143: Herkunft einer schon gespeicherten Frist – Briefdatum aus der Unterlage, ergänztes Jahr aus der Textstelle", () => {
   const r = (zitat) => ({ data: { dueAt: "2027-03-15", fristPruefung: { stand: "erkannt", weg: "gegenlesen", zitat, zweiteZitat: "" } } }), notes = "Im Datei-Organizer eingeordnet: Wohnen · Art: Rechnung";
-  assert.deepEqual(fristBrief(r("zahlbar bis 15.03."), { documentDate: "2015-02-02", notes }, "2026-12-24"), { alt: true, ergaenzt: true, briefdatum: "2015-02-02" });
-  assert.deepEqual(fristBrief(r("zahlbar bis 15.03.2027"), { documentDate: "2015-02-02", notes }, "2026-12-24"), { alt: true, ergaenzt: false, briefdatum: "2015-02-02" });
+  assert.deepEqual(fristBrief(r("zahlbar bis 15.03."), { documentDate: "2015-02-02", notes }, "2026-12-24"), { alt: true, ergaenzt: true, briefdatum: "2015-02-02", nie: false, klausel: false });
+  assert.deepEqual(fristBrief(r("zahlbar bis 15.03.2027"), { documentDate: "2015-02-02", notes }, "2026-12-24"), { alt: true, ergaenzt: false, briefdatum: "2015-02-02", nie: false, klausel: false });
   assert.equal(fristBrief(r("zahlbar bis 15.03."), { documentDate: null, notes }, "2026-12-24").alt, true, "Organizer, Datum unbekannt, Jahr geraten");
   assert.equal(fristBrief(r("zahlbar bis 15.03."), { documentDate: null, notes: "FaWoGa: Wohnen" }, "2026-12-24").alt, false, "anderer Weg: nie als alt geraten");
   assert.equal(fristBrief({ data: { dueAt: "2027-03-15" } }, { documentDate: "2015-02-02" }, "2026-12-24"), null, "feste Frist");

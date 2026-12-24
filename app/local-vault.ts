@@ -1,3 +1,5 @@
+import { gleichePerson } from "../lib/ich-abgleich.ts";
+import { luft, mitArbeit } from "../lib/arbeit.ts";
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
 import { FASSUNG_VERKNUEPFT, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
@@ -54,7 +56,7 @@ import {
 } from "../lib/family-data-model.ts";
 import { inspectFamilyIntegrity } from "../lib/family-integrity.ts";
 import { createFamilyBackupManifest, verifyFamilyBackupRestore, type FamilyBackupFile, type FamilyBackupManifest } from "../lib/family-backup.ts";
-import { classifyRegisterText, safeRegisterWritePlan } from "../lib/family-register.ts";
+import { classifyRegisterText } from "../lib/family-register.ts";
 import { idbRootDirectory, idbStorageSupported } from "./idb-directory.ts";
 import { FAMILY_CATEGORIES } from "../lib/family-categories.ts";
 import {
@@ -546,14 +548,42 @@ type ExistingVaultRoot = {
   corrupted: boolean;
 };
 
+/**
+ * 2.28.143 (Privatakte, gemessen mit 600 Unterlagen): das ganze Register (5 MB) wurde je Lesen dreimal und je Schreiben rund zehnmal zerlegt. Jetzt bleibt der
+ * zuletzt gelesene Stand gemerkt – gültig nur, wenn Größe, Änderungszeit UND der Kopf der Datei (Stand-Nummer und Zeit) gleich sind. Fehlt eines davon oder weicht es
+ * ab, wird neu gelesen. Der gemerkte Stand verlässt diese Datei nur als Kopie (`tiefKopie`), niemand kann ihn verändern.
+ */
+type RegisterStand = { stempel: string; index: VaultIndex | null; grund: string };
+let GEMERKT: RegisterStand[] = [];
+const registerMerkerAus = () => (globalThis as { __registerMerkerAlt?: boolean }).__registerMerkerAlt === true;
+async function registerStempel(file: File): Promise<string | null> {
+  const kopf = await file.slice(0, 600).text();
+  return /"revision":\s*\d+/.test(kopf) && /"updatedAt":\s*"[^"]{20,}"/.test(kopf) && file.lastModified ? `${file.size}|${file.lastModified}|${kopf.split(/"documents"/)[0]}` : null;
+}
+const standMerken = (s: RegisterStand) => { GEMERKT = [s, ...GEMERKT.filter((x) => x.stempel !== s.stempel)].slice(0, 2); };
+/** Gelesener Stand dieser Datei (index null = beschädigt). Nicht verändern. `text`: schon gelesener Inhalt derselben Datei. */
+async function registerStand(file: File, text?: string): Promise<RegisterStand> {
+  const stempel = registerMerkerAus() ? null : await registerStempel(file), da = stempel && GEMERKT.find((x) => x.stempel === stempel); if (da) return da;
+  const state = classifyRegisterText(text ?? await file.text());
+  const stand: RegisterStand = { stempel: stempel || "", index: state.state === "valid" ? kennungenEindeutig(normalizeIndex(state.value)) : null, grund: state.state === "corrupted" ? state.reason : "" };
+  if (stempel && stand.index) standMerken(stand);
+  return stand;
+}
+/** Kopie reiner Daten: Texte werden geteilt, Listen und Einträge neu angelegt (schneller als structuredClone, weil die langen Texte nicht kopiert werden). */
+export function tiefKopie<T>(x: T): T {
+  if (Array.isArray(x)) { const a = new Array(x.length); for (let i = 0; i < x.length; i++) a[i] = tiefKopie(x[i]); return a as T; }
+  if (x && typeof x === "object") { const o: Record<string, unknown> = {}; for (const k in x as Record<string, unknown>) o[k] = tiefKopie((x as Record<string, unknown>)[k]); return o as T; }
+  return x;
+}
+const REGISTER_BESCHAEDIGT = "Die vorhandene Registerdatei ist beschädigt oder nicht lesbar. Sie wurde nicht überschrieben. Bitte eine Sicherung wiederherstellen oder die Datei prüfen lassen.";
+
 async function inspectExistingVaultRoot(handle: FileSystemDirectoryHandle, depth: number): Promise<ExistingVaultRoot | null> {
   try {
     const directory = await handle.getDirectoryHandle("00_Register");
     const file = await directory.getFileHandle("Familienakte_Register.json");
-    const text = await (await file.getFile()).text();
-    const state = classifyRegisterText(text);
-    if (state.state !== "valid") return { handle, depth, score: -1, updatedAt: 0, corrupted: true };
-    const value = state.value as Record<string, unknown>;
+    const stand = await registerStand(await file.getFile());
+    if (!stand.index) return { handle, depth, score: -1, updatedAt: 0, corrupted: true };
+    const value = stand.index as unknown as Record<string, unknown>;
     const count = (key: string) => Array.isArray(value[key]) ? value[key].length : 0;
     const score = ["documents", "records", "relations", "memoryDrafts", "linkDecisions", "inventoryItems", "auditLog"]
       .reduce((total, key) => total + count(key), 0);
@@ -817,7 +847,8 @@ async function writeAndVerifyRegisterFile(resolveDirectory: () => Promise<FileSy
       const directory = await resolveDirectory();
       diagnostic?.trace?.({ step: verifyStep, operation: "Frisch aufgelöste Datei wieder einlesen", relativePath: `${diagnostic.relativeDirectoryPath}/${name}`, result: "start", permission: await queriedDirectoryPermission(directory), parentExists: true, targetExists: await fileExistsInDirectory(directory, name) });
       const file = await directory.getFileHandle(name);
-      parseIndex(await (await file.getFile()).text());
+      // Zeichen für Zeichen dasselbe wie geschrieben – strenger als „lässt sich lesen“ und ohne den ganzen Bestand noch einmal zu zerlegen
+      if (await (await file.getFile()).text() !== contents) throw new Error(`„${name}“ kam nicht unverändert an.`);
       diagnostic?.trace?.({ step: verifyStep, operation: "Frisch aufgelöste Datei wieder einlesen", relativePath: `${diagnostic.relativeDirectoryPath}/${name}`, result: "success", permission: await queriedDirectoryPermission(directory), parentExists: true, targetExists: true });
     } catch (error) {
       diagnostic?.trace?.({ step: verifyStep, operation: "Frisch aufgelöste Datei wieder einlesen", relativePath: `${diagnostic.relativeDirectoryPath}/${name}`, result: "failure", error });
@@ -847,7 +878,7 @@ function isNotFoundError(error: unknown) {
 function parseIndex(contents: string): VaultIndex {
   const state = classifyRegisterText(contents);
   if (state.state === "valid") return normalizeIndex(state.value);
-  throw new VaultRegisterError("REGISTER_CORRUPTED", "Die vorhandene Registerdatei ist beschädigt oder nicht lesbar. Sie wurde nicht überschrieben. Bitte eine Sicherung wiederherstellen oder die Datei prüfen lassen.");
+  throw new VaultRegisterError("REGISTER_CORRUPTED", REGISTER_BESCHAEDIGT);
 }
 
 async function readExistingRegisterText(handle: FileSystemDirectoryHandle): Promise<string | null> {
@@ -860,11 +891,14 @@ async function readExistingRegisterText(handle: FileSystemDirectoryHandle): Prom
  *  Registerdatei oder Registersicherungen liegen, wird darum kurz gewartet und neu gelesen (zusammen höchstens gut eine Sekunde); ein neuer, leerer Ordner
  *  bleibt sofort leer. Gegenprobe-Schalter `__registerFehltAlt`. */
 async function readExistingRegisterTextFromDirectory(directory: FileSystemDirectoryHandle): Promise<string | null> {
+  return registerDateiLesen(directory, (file) => file.text(), (text) => !!text);
+}
+async function registerDateiLesen<T>(directory: FileSystemDirectoryHandle, lesen: (file: File) => Promise<T>, gut: (x: T) => boolean): Promise<T | null> {
   for (let versuch = 0; ; versuch++) {
     try {
-      const file = await directory.getFileHandle("Familienakte_Register.json"), text = await (await file.getFile()).text();
+      const file = await directory.getFileHandle("Familienakte_Register.json"), text = await lesen(await file.getFile());
       // allererstes Schreiben: die Datei ist angelegt, ihr Inhalt kommt erst beim Schließen – kurz warten statt „nicht lesbar“
-      if (text || versuch >= 7 || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt) return text;
+      if (gut(text) || versuch >= 7 || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt) return text;
       await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** versuch));
     } catch (error) {
       const fehlt = isNotFoundError(error), letzter = versuch >= 7 || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt;
@@ -881,8 +915,15 @@ async function registerGabEsSchon(directory: FileSystemDirectoryHandle): Promise
 }
 
 async function readIndex(handle: FileSystemDirectoryHandle): Promise<VaultIndex> {
-  const contents = await readExistingRegisterText(handle);
-  return contents === null ? emptyIndex() : kennungenEindeutig(parseIndex(contents));
+  const stand = await indexNurLesen(handle);
+  return stand ? tiefKopie(stand) : emptyIndex();
+}
+/** Der gemerkte Stand selbst – nur für Stellen, die nichts daran ändern und ihn nicht herausgeben. null = noch kein Register. */
+async function indexNurLesen(handle: FileSystemDirectoryHandle): Promise<VaultIndex | null> {
+  const stand = await registerDateiLesen(await registerDir(handle), async (file) => (file.size ? registerStand(file) : null), (x) => !!x);
+  if (stand && !stand.index) throw new VaultRegisterError("REGISTER_CORRUPTED", REGISTER_BESCHAEDIGT);
+  if (!stand) { const text = await readExistingRegisterText(handle); return text === null ? null : kennungenEindeutig(parseIndex(text)); }
+  return stand.index;
 }
 
 /** Kalender-Fehler 04.12.2026 (Stift/Erledigt trafen den falschen Termin): zwei Einträge mit derselben Kennung werden beim Lesen getrennt,
@@ -933,9 +974,23 @@ function registerFileDiagnostic(options: RegisterWriteOptions | undefined, relat
   return options?.trace || options?.windowsBasePath ? { trace: options.trace, relativeDirectoryPath, windowsBasePath: options.windowsBasePath } : undefined;
 }
 
+/** Der Registerinhalt als Text, in Stücken gebaut: bei 5 MB stünde der Bildschirm sonst beim Speichern. Ergebnis wie JSON.stringify(index). */
+async function registerText(index: VaultIndex): Promise<string> {
+  const teile: string[] = []; let seit = performance.now();
+  const pause = async () => { if (performance.now() - seit > 12) { await luft(); seit = performance.now(); } };
+  for (const [k, wert] of Object.entries(index)) {
+    if (wert === undefined) continue;
+    if (!Array.isArray(wert) || wert.length < 50) { teile.push(`${JSON.stringify(k)}:${JSON.stringify(wert)}`); await pause(); continue; }
+    const stuecke: string[] = []; for (let i = 0; i < wert.length; i += 25) { const s = JSON.stringify(wert.slice(i, i + 25)); stuecke.push(s.slice(1, -1)); await pause(); }
+    teile.push(`${JSON.stringify(k)}:[${stuecke.join(",")}]`);
+  }
+  return `{${teile.join(",")}}`;
+}
+
 async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Promise<FileSystemDirectoryHandle>, index: VaultIndex, options?: RegisterWriteOptions) {
-  const existingText = await readExistingRegisterTextFromDirectory(await resolveDirectory());
-  const existing = existingText === null ? null : parseIndex(existingText);
+  const vorhanden = await registerDateiLesen(await resolveDirectory(), async (file) => { const text = await file.text(); return { text, stand: text ? await registerStand(file, text) : null }; }, (x) => !!x.text);
+  const existingText = vorhanden?.text ?? null, existing = vorhanden ? vorhanden.stand?.index || null : null;
+  if (vorhanden && !existing) throw new VaultRegisterError("REGISTER_CORRUPTED", REGISTER_BESCHAEDIGT);
   // A3: Konflikt erkennen. Wer ein Register schreibt, das nicht vom aktuellen Stand abstammt (zweiter Tab, langer
   // Bestandslauf, während bedient wurde), überschreibt nichts; die Aktion meldet sich und kann wiederholt werden.
   const existingRevision = existing?.revision ?? 0;
@@ -949,10 +1004,8 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
   index.version = 5;
   index.modelVersion = FAMILY_DATA_MODEL_VERSION;
   if (!options?.preserveTimestamp) index.updatedAt = new Date().toISOString();
-  const contents = JSON.stringify(index, null, 2);
-  const plan = safeRegisterWritePlan(existingText, contents);
-  if (!plan.allowed) throw new VaultRegisterError("REGISTER_CORRUPTED", plan.reason);
-  parseIndex(contents);
+  // Wiederherstellung schreibt genau die Form des Backups (eingerückt) – ihre Prüfsumme wird mit der des Backups verglichen
+  const contents = options?.preserveTimestamp ? JSON.stringify(index, null, 2) : await registerText(index);
   await cleanupStaleRegisterTemporaryFiles(await resolveDirectory(), options?.diagnostics);
   const stamp = index.updatedAt.replace(/[:.]/g, "-");
   if (existingText !== null) {
@@ -969,6 +1022,7 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
   // Virenscanner oder Sync-Programme können die bereits geprüfte TEMP-Datei
   // kurzzeitig festhalten. Eine solche Sperre darf den gültigen Commit nicht
   // nachträglich als Speicherfehler ausgeben.
+  if (!registerMerkerAus()) try { const file = await (await (await resolveDirectory()).getFileHandle("Familienakte_Register.json")).getFile(), stempel = await registerStempel(file); if (stempel && index.records && file.size) standMerken({ stempel, index: normalizeIndex(tiefKopie(index)), grund: "" }); } catch { /* wird beim nächsten Lesen neu gelesen */ }
   try { await (await resolveDirectory()).removeEntry(temporaryName); }
   catch (error) {
     const diagnostic = `Temporäre Registerdatei „${temporaryName}“ konnte nach dem erfolgreich geprüften Speichern nicht sofort entfernt werden (${fileSystemErrorName(error)}). Sie wird beim nächsten Lauf erneut bereinigt.`;
@@ -977,7 +1031,7 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
 }
 
 async function writeIndexToRegisterDirectory(resolveDirectory: () => Promise<FileSystemDirectoryHandle>, index: VaultIndex, options?: RegisterWriteOptions) {
-  return withRegisterWriteLock(() => writeIndexToRegisterDirectoryUnlocked(resolveDirectory, index, options));
+  return mitArbeit("Speichert …", () => withRegisterWriteLock(() => writeIndexToRegisterDirectoryUnlocked(resolveDirectory, index, options)));
 }
 
 /**
@@ -2607,6 +2661,7 @@ export async function confirmInventoryAssignment(input: {
     let record = choice.existingId ? index.records.find((candidate) => candidate.id === choice.existingId && candidate.recordType === choice.recordType) : undefined;
     const label = choice.newLabel?.trim() || "";
     if (!record && label) record = index.records.find((candidate) => candidate.recordType === choice.recordType && normalizedRecordLabel(existingRecordLabel(candidate)) === normalizedRecordLabel(label));
+    if (!record && label && choice.recordType === "person") record = personZumNamen(index.records, label);
     if (!record && label) {
       const next = nextFamilyRecordId(choice.recordType, index.sequences); index.sequences = next.sequences;
       if (choice.recordType === "person") record = createFamilyRecord({ id: next.id, recordType: "person", source: "Bestätigte FaWoGa-Zuordnung", data: { displayName: label }, now: confirmedAt });
@@ -3009,7 +3064,7 @@ export async function readLocalSystemSnapshot(handle: FileSystemDirectoryHandle)
 }
 
 export async function getVaultSummary(handle: FileSystemDirectoryHandle): Promise<VaultSummary> {
-  const identity = await vaultIdentity(handle); const index = await readIndex(handle);
+  const identity = await vaultIdentity(handle); const index = await indexNurLesen(handle) || emptyIndex();
   return { vaultId: identity.vaultId, vaultName: identity.vaultName, updatedAt: index.updatedAt, documentCount: index.documents.length };
 }
 
@@ -3068,6 +3123,11 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
   });
 }
 
+/** Vorhandene Person zu einem Namen aus einem Brief – auch mit zweitem Vornamen oder als „Nachname, Vorname“ (`gleichePerson`); im Zweifel keine. */
+export function personZumNamen(records: readonly FamilyRecordUnion[], name: string): FamilyRecordUnion | undefined {
+  const leute = records.filter((r) => r.recordType === "person" && r.status !== "archiviert"), g = gleichePerson(name, leute.map((r) => { const d = r.data as { displayName?: string; birthDate?: string; geburtsdatum?: string }; return { id: r.id, name: String(d.displayName || ""), geburt: d.birthDate || d.geburtsdatum }; }));
+  return g.art === "gleich" ? leute.find((r) => r.id === g.id) : undefined;
+}
 /** 2.28.143 (Gerätetest 2.28.142): was Organizer oder KI zu einer Unterlage nennen. Fehlt die Organisation oder ein offener Vorgang dieses Namens, entsteht der
  *  Eintrag; Personen werden nie angelegt. */
 export type Verknuepfung = { absender?: string | null; betrifft?: string[]; vorgang?: string | null; /** darf zu diesem Namen ein neuer Vorgang entstehen (`vorgangNeuErlaubt`)? Sonst steht der Name in der Notiz der Unterlage. */ vorgangNeu?: boolean; quelle: string };
@@ -3086,7 +3146,7 @@ function verknuepfungEintragen(index: VaultIndex, docId: string, v: Verknuepfung
     index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: docId, toType, toId, relationType, createdAt: am, source: v.quelle, notes: null }); dazu++;
   };
   if (v.absender?.trim()) { const name = v.absender.trim(); verbinden("organisation", (index.records.find((x) => x.recordType === "organisation" && gleich((x.data as { name?: string }).name, name)) || anlegen("organisation", { name })).id, "Absender"); }
-  for (const name of v.betrifft || []) { const person = name.trim() && index.records.find((x) => x.recordType === "person" && gleich((x.data as { displayName?: string }).displayName, name)); if (person) verbinden("person", person.id, "betrifft"); }
+  for (const name of v.betrifft || []) { const person = personZumNamen(index.records, name); if (person) verbinden("person", person.id, "betrifft"); }
   const fall = v.vorgang?.trim() ? offenerVorgangNamens(index.records, v.vorgang) || (v.vorgangNeu ? anlegen("case", { title: v.vorgang.trim(), caseType: "Vorgang" }) : null) : null;
   if (fall) verbinden("case", fall.id, "gehört zu");
   let notiert = false;
@@ -3129,6 +3189,37 @@ export async function verknuepfungenNachtragZurueck(handle: FileSystemDirectoryH
     index.records = index.records.filter((x) => !leer.has(x.id));
     for (const id of betroffen) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Nachtrag zurückgenommen", recordId: id, details: `${id} ↔ Vorgang/Absender: Die nachgetragene Verknüpfung wurde wieder entfernt und wird nicht erneut angeboten.` });
     await writeIndex(handle, index);
+  });
+}
+
+/** Kennung des Aktenordners (für Merker je Akte auf diesem Gerät). */
+export const aktenKennung = async (handle: FileSystemDirectoryHandle) => (await vaultIdentity(handle)).vaultId;
+export type FristEntscheidung = { id: string; was: "weg" | "stimmt"; tag?: string | null; kalender?: boolean; /** Titel und Tag beim Tipp – passt der Eintrag nicht mehr dazu, bleibt er unberührt */ titel?: string; faellig?: string };
+/** 2.28.143 (Gerätetest: nach jedem „Ist keine Frist“ stand die App Sekunden): mehrere Entscheidungen über erkannte Fristen in EINEM Schreiben. Jede verworfene bekommt
+ *  ihren eigenen Platz im Papierkorb; mit `sammeltitel` liegen alle in einem (für „Rückgängig“). Schon Entschiedenes wird übergangen. */
+export async function fristenEntscheiden(handle: FileSystemDirectoryHandle, liste: FristEntscheidung[], sammeltitel?: string): Promise<{ weg: number; stimmt: number; rueck: string | null }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), nach = new Map(index.records.map((r) => [r.id, r]));
+    const offen = liste.flatMap((e) => { const r = nach.get(e.id), d = r?.data as { title?: string; dueAt?: string } | undefined;
+      return r && ["deadline", "task"].includes(r.recordType) && r.status === "offen" && fristPruefungVon(r.data)?.stand === "erkannt" && (e.titel === undefined || e.titel === (d?.title || "")) && (e.faellig === undefined || e.faellig === (d?.dueAt || "")) ? [{ e, r }] : []; });
+    if (!offen.length) return { weg: 0, stimmt: 0, rueck: null };
+    const weg = offen.filter((x) => x.e.was === "weg").map((x) => x.r), stimmt = offen.filter((x) => x.e.was === "stimmt");
+    const ablegen = (records: typeof weg, titel: string) => {
+      const drin = new Set([...records.map((r) => r.id), ...index.relations.filter((x) => x.fromType === "reminder" && records.some((r) => r.id === x.toId)).map((x) => x.fromId)]), statusVorher: Record<string, string> = {}, id = crypto.randomUUID();
+      for (const x of drin) { const r = nach.get(x); if (!r) continue; statusVorher[x] = r.status; r.status = "archiviert"; r.updatedAt = am; (r.data as Record<string, unknown>).geloeschtAm = am; }
+      const relations = index.relations.filter((r) => drin.has(r.fromId) || drin.has(r.toId));
+      if (relations.length) index.relations = index.relations.filter((r) => !drin.has(r.fromId) && !drin.has(r.toId));
+      papierkorbAblegen(index, { id, art: "termin", titel, recordType: records[0].recordType, geloeschtAm: am, recordIds: [...drin], statusVorher, records: [], relations, linkDecisions: [] });
+      return id;
+    };
+    let rueck: string | null = null;
+    if (weg.length && sammeltitel) rueck = ablegen(weg, sammeltitel);
+    else for (const r of weg) rueck = ablegen([r], String((r.data as { title?: string }).title || r.id));
+    if (weg.length) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Erkannte Fristen verworfen", recordId: weg.length === 1 ? weg[0].id : null, details: `${weg.length}: ${weg.map((r) => r.id).join(", ")}`.slice(0, 900) });
+    for (const { e, r } of stimmt) fristFest(index, r, e.tag, e.kalender, am);
+    await writeIndex(handle, index);
+    return { weg: weg.length, stimmt: stimmt.length, rueck };
   });
 }
 
@@ -3710,15 +3801,15 @@ export async function listLocalFamilyRelations(handle: FileSystemDirectoryHandle
 }
 
 export async function readLocalVaultData(handle: FileSystemDirectoryHandle): Promise<LocalVaultData> {
-  const index = await readIndex(handle);
+  const index = await readIndex(handle); // schon eine eigene Kopie, kein zweites Mal kopieren
   return {
-    documents: structuredClone(index.documents),
-    records: structuredClone(index.records),
-    relations: structuredClone(index.relations),
-    memoryDrafts: structuredClone(sortMemoryDraftQueue(index.memoryDrafts)),
-    linkDecisions: structuredClone(index.linkDecisions),
-    inventoryItems: structuredClone(index.inventoryItems),
-    auditLog: structuredClone(index.auditLog),
+    documents: index.documents,
+    records: index.records,
+    relations: index.relations,
+    memoryDrafts: sortMemoryDraftQueue(index.memoryDrafts),
+    linkDecisions: index.linkDecisions,
+    inventoryItems: index.inventoryItems,
+    auditLog: index.auditLog,
     letzteVollsicherung: typeof index.letzteVollsicherung === "string" ? index.letzteVollsicherung : null,
     aktenBereiche: aktenBereicheLesen(index.aktenBereiche),
   };
@@ -4906,23 +4997,23 @@ export async function fristBestaetigen(handle: FileSystemDirectoryHandle, id: st
     const index = await readIndex(handle);
     const record = index.records.find((item) => item.id === id && (item.recordType === "deadline" || item.recordType === "task"));
     if (!record) throw new Error("Die Frist wurde im lokalen Register nicht gefunden.");
-    const d = record.data as KalenderFelder & { dueAt?: string; fristPruefung?: FristPruefung };
-    const p = fristPruefungVon(d);
-    if (!p) throw new Error("Diese Frist stammt nicht aus einer Unterlage.");
-    const now = new Date().toISOString();
-    const alt = d.dueAt || "";
-    if (datum && datum !== alt) {
-      d.dueAt = datum;
-      if (alt && Array.isArray(d.erinnerungen)) d.erinnerungen = erinnerungenVerschieben(d.erinnerungen, tageZwischen(alt, datum));
-    }
-    d.fristPruefung = { ...p, stand: "bestaetigt", bestaetigtAm: now };
-    // nach „Stimmt“ sofort feste Frist: ist ein Kalender verbunden, geht sie hinaus (vorher nie, siehe soll() in lib/kalender.ts)
-    if (kalenderEintragen && d.kalenderEintragen === undefined) d.kalenderEintragen = true;
-    record.updatedAt = now;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist bestätigt", recordId: record.id, details: `${record.id} wurde vom Nutzer bestätigt${datum && datum !== alt ? ` (Tag geändert von ${alt} auf ${datum})` : ""}.` });
+    if (!fristPruefungVon(record.data)) throw new Error("Diese Frist stammt nicht aus einer Unterlage.");
+    fristFest(index, record, datum, kalenderEintragen, new Date().toISOString());
     await writeIndex(handle, index);
     return record;
   });
+}
+function fristFest(index: VaultIndex, record: FamilyRecordUnion, datum: string | null | undefined, kalenderEintragen: boolean | undefined, now: string) {
+  const d = record.data as KalenderFelder & { dueAt?: string; fristPruefung?: FristPruefung }, p = fristPruefungVon(d)!, alt = d.dueAt || "";
+  if (datum && datum !== alt) {
+    d.dueAt = datum;
+    if (alt && Array.isArray(d.erinnerungen)) d.erinnerungen = erinnerungenVerschieben(d.erinnerungen, tageZwischen(alt, datum));
+  }
+  d.fristPruefung = { ...p, stand: "bestaetigt", bestaetigtAm: now };
+  // nach „Stimmt“ sofort feste Frist: ist ein Kalender verbunden, geht sie hinaus (vorher nie, siehe soll() in lib/kalender.ts)
+  if (kalenderEintragen && d.kalenderEintragen === undefined) d.kalenderEintragen = true;
+  record.updatedAt = now;
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Frist bestätigt", recordId: record.id, details: `${record.id} wurde vom Nutzer bestätigt${datum && datum !== alt ? ` (Tag geändert von ${alt} auf ${datum})` : ""}.` });
 }
 
 function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerungen" | "kalenderEintragen" | "kalenderWahl"> & Partial<Pick<CreateScheduleInput, "bisTag" | "endeZeit" | "farbe">> & { dueAt?: string }): KalenderFelder {

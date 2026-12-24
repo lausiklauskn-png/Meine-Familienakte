@@ -194,10 +194,11 @@ export function gegenseiteMail(caseId: string, records: FamilyRecordUnion[], rel
 
 export const vorgangSchluessel = (name: unknown) => String(name || "").toLocaleLowerCase("de").replace(/\s+/g, " ").trim();
 /** 2.28.143 (Gerätetest: 28 → 175 Vorgänge nach einer Übergabe alter Briefe): einen NEUEN Vorgang legt die Akte zu einem Namen aus dem Datei-Organizer nur an, wenn
- *  mindestens zwei Briefe ihn tragen und der jüngste höchstens 12 Monate alt ist – oder der Nutzer ihn dort selbst vergeben hat. Vorhandene offene werden immer benutzt. */
-export function vorgangNeuErlaubt(eintraege: Array<{ vorgang?: string | null; datum?: string | null; vonDir?: boolean }>, heute: string): Set<string> {
+ *  mindestens zwei Briefe ihn tragen und der jüngste höchstens 12 Monate alt ist – oder der Nutzer ihn dort selbst vergeben hat
+ *  („du“). Ohne Angabe, wer ihn vergeben hat (Organizer bis 0.4.60), entsteht keiner. Vorhandene offene werden immer benutzt. */
+export function vorgangNeuErlaubt(eintraege: Array<{ vorgang?: string | null; datum?: string | null; von?: "ki" | "du" }>, heute: string): Set<string> {
   const je = new Map<string, { zahl: number; neu: boolean; vonDir: boolean }>();
-  for (const e of eintraege) { const k = vorgangSchluessel(e.vorgang); if (!k) continue; const x = je.get(k) || { zahl: 0, neu: false, vonDir: false }; x.zahl++; x.neu ||= !!tag(e.datum) && !aelterAls(tag(e.datum)!, heute); x.vonDir ||= !!e.vonDir; je.set(k, x); }
+  for (const e of eintraege) { const k = e.von ? vorgangSchluessel(e.vorgang) : ""; if (!k) continue; const x = je.get(k) || { zahl: 0, neu: false, vonDir: false }; x.zahl++; x.neu ||= !!tag(e.datum) && !aelterAls(tag(e.datum)!, heute); x.vonDir ||= e.von === "du"; je.set(k, x); }
   return new Set([...je].filter(([, x]) => x.vonDir || (x.zahl >= 2 && x.neu)).map(([k]) => k));
 }
 

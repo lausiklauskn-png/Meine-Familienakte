@@ -34,7 +34,9 @@ export async function eingangAufFristenLesen(handle: FileSystemDirectoryHandle, 
     for (const a of await deps.anhaenge(file).catch(() => [] as File[])) teile.push({ name: `Anhang ${a.name}`, text: await deps.lesen(a).catch(() => "") });
   }
   const jetzt = new Date().toISOString();
-  const erg = ankunftsFristen(teile, mitgebrachteFristen(i), name, { heute: heuteOrt(), jetzt });
+  const erg = ankunftsFristen(teile, mitgebrachteFristen(i), name, { heute: heuteOrt(), jetzt,
+    // „Stapel prüfen“ und Datei-Organizer (oft Altbestand) ergänzen nie ein Jahr; bei Foto und Mail ja – dann steht „Jahr ergänzt, stimmt das?“ dabei
+    ...(i.stapelTeil || i.uebergabeVorschlag?.quelle === "Datei-Organizer" ? { jahrRaten: false } : {}) });
   const ids: string[] = [], tage: string[] = [];
   for (const f of erg.fristen) {
     const p: FristPruefung = { ...f.fristPruefung, eingangId: i.id, teil: f.teil, ...(i.uebergabeVorschlag?.mail ? { mail: i.uebergabeVorschlag.mail } : {}) };

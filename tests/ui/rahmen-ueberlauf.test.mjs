@@ -137,7 +137,9 @@ try {
   // Bausitzung D (08.12.2026), Klaus' Korrektur (a) zur Vorschau: in der Steuermappe erzeugt kein Text eine zusätzliche Zeile.
   await seite("Steuermappe (Kategorie und Situation offen)", page, async () => { await menuEintrag(page, "Steuermappe"); await page.locator("[data-steuer-kachel]").first().click(); await page.locator("[data-steuer-situation-aendern]").click(); await page.waitForTimeout(300); });
   await seite("Kalender & Fristen", page, async () => { await menuEintrag(page, "Kalender & Fristen"); });
-  await seite("Vorgänge", page, async () => { await menuEintrag(page, "Vorgänge"); });
+  // 2.28.143: „Mögliche Zusammenhänge“ ist zugeklappt – zum Messen aufklappen (die Zahl kommt nebenbei)
+  const zusammenhaengeAuf = async () => { const k = page.locator('[data-zusammenhaenge-ansehen][aria-expanded="false"]'); await k.waitFor({ timeout: 15000 }).catch(() => undefined); if (await k.count()) await k.click(); };
+  await seite("Vorgänge", page, async () => { await menuEintrag(page, "Vorgänge"); await zusammenhaengeAuf(); });
   // Bausitzung G (08.12.2026): Liste mit Auge und Auswahl, Arbeitsplatz eines Vorgangs, Fenster „Vorgang weitergeben“, Zusammen ansehen.
   const vgListe = async () => { await menuEintrag(page, "Vorgänge"); await page.locator("[data-vorgang-zeile]").first().waitFor(); };
   await seite("Vorgänge mit Auge und Auswahl", page, async () => { await vgListe(); await page.locator("[data-vorgang-auge]").first().click(); await page.locator("[data-vorgang-haken]").nth(0).check(); await page.locator("[data-vorgang-haken]").nth(1).check(); await page.locator("[data-vorgang-zusammenfuehren]").click(); await page.waitForTimeout(200); });
@@ -157,7 +159,7 @@ try {
   };
   for (const [ort, css] of Object.entries(ALT)) {
     await step(`Gegenprobe ${ort}: mit altem CSS bei 320px rot, ohne wieder grün`, async () => {
-      await page.setViewportSize({ width: 1000, height: 900 }); await menuEintrag(page, ort);
+      await page.setViewportSize({ width: 1000, height: 900 }); await menuEintrag(page, ort); if (ort === "Vorgänge") await zusammenhaengeAuf();
       await page.setViewportSize({ width: 320, height: 900 }); await page.waitForTimeout(250);
       await page.evaluate((css) => { const st = document.createElement("style"); st.id = "rahmen-alt"; st.textContent = css; document.head.appendChild(st); }, css);
       await page.waitForTimeout(250); const alt = await messen(page);

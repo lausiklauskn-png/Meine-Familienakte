@@ -32,7 +32,7 @@ assert.equal(neueUnterlagenText(z), "3 im Eingang · 2 im Pro-Tresor · 1 Frist 
     documents: [doc("A", "2015-02-02"), doc("N", "2026-12-01"), doc("U", null)], relations: [rel("fest-alt", "A"), rel("bestaetigt-alt", "A"), rel("erkannt-alt", "A"), rel("erkannt-neu", "N"), rel("erkannt-geraten", "U")], versions: [], now: new Date("2026-12-24T10:00:00") });
   const da = c.priorities.filter((x) => x.sourceType === "deadline"), ids = da.map((x) => x.sourceId).sort();
   assert.deepEqual(ids, ["bestaetigt-alt", "erkannt-neu", "erkannt-ohne-brief", "fest-alt"]);
-  assert.match(da.find((x) => x.sourceId === "erkannt-neu").detail, /^erkannt, stimmt das\?/); assert.doesNotMatch(da.find((x) => x.sourceId === "fest-alt").detail, /stimmt das/);
+  assert.match(da.find((x) => x.sourceId === "erkannt-neu").detail, /^28\.12\.2026 · in 4 Tagen · Frist · erkannt, stimmt das\?$/); assert.doesNotMatch(da.find((x) => x.sourceId === "fest-alt").detail, /stimmt das/);
   console.log("🟢 2.28.143 „Handlungsbedarf“: feste und bestätigte immer, erkannte nur aus Briefen der letzten 12 Monate (mit „stimmt das?“) – ohne Brief bleibt sie stehen"); }
 assert.equal(neueUnterlagenText({ eingang: 0, tresor: null, fristen: 0, gesamt: 0 }), "nichts wartet");
 assert.equal(neueUnterlagenZaehlen({ eingang: [], records: [{ recordType: "person", status: "offen", data: { fristPruefung: { stand: "erkannt" } } }] }).fristen, 0, "Nur Fristen und Aufgaben zählen (Regel von S4: fristenZuBestaetigen).");
@@ -44,7 +44,7 @@ const voll = [{ id: "E1", status: "Prüfung erforderlich", file: { name: "Rechnu
 const fristRec = { id: "F1", recordType: "deadline", status: "offen", data: { title: "Widerspruch", dueAt: "2027-01-05", fristPruefung: { stand: "erkannt" } } };
 const zeilen = eingangZeilen({ eingang: voll, ordnerDateien: ["neu.pdf"], tresorUebergaben: 2, records: [fristRec] });
 assert.deepEqual(zeilen.map((x) => x.herkunft), ["Tresor", "Tresor", "Mail", "Ordner", "Datei", "Ordner", "Frist"], "Herkunfts-Schildchen je Zeile");
-assert.equal(zeilen[4].titel, "Kita-Anmeldung"); assert.equal(zeilen[6].titel, "Frist erkannt: Widerspruch bis 05.01.");
+assert.equal(zeilen[4].titel, "Kita-Anmeldung"); assert.equal(zeilen[6].titel, "Frist erkannt: Widerspruch bis 05.01.2027");
 assert.equal(zeilen.length - 1 + 2, neueUnterlagenZaehlen({ eingang: voll, ordnerDateien: 1, tresorUebergaben: 2, records: [fristRec] }).gesamt, "Liste und Zahl zählen dasselbe (Tresor als eine Zeile mit Anzahl).");
 assert.equal(eingangHerkunft({ uebergabeVorschlag: { mail: { art: "mail" } }, file: { name: "a.pdf" } }), "Mail", "Anhang aus einer Mail (Private Brain) trägt „Mail“.");
 assert.deepEqual(eingangZeilen({ eingang: [], tresorUebergaben: null }), [], "Nichts wartet: leere Liste.");

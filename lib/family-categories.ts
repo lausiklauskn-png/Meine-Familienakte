@@ -45,6 +45,14 @@ export const FAMILY_CATEGORY_DEFINITIONS: ReadonlyArray<{
 
 const normalize = (value: string) => value.toLocaleLowerCase("de").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
 
+// Einmal vorbereitet statt bei jeder Unterlage alle Namen neu zu vereinfachen (600 Unterlagen, 24.12.2026). Wie vorher gewinnt der erste Eintrag.
+const NACH_NAME = new Map<string, { label: FamilyCategory; matchedBy: "canonical" | "alias" }>();
+for (const definition of FAMILY_CATEGORY_DEFINITIONS) {
+  for (const [name, matchedBy] of [[definition.label, "canonical"], ...definition.aliases.map((alias) => [alias, "alias"])] as Array<[string, "canonical" | "alias"]>) {
+    if (!NACH_NAME.has(normalize(name))) NACH_NAME.set(normalize(name), { label: definition.label, matchedBy });
+  }
+}
+
 const ambiguousAliases = new Set([normalize("Gesundheit & Arbeit"), normalize("Fahrzeuge")]);
 
 export function canonicalFamilyCategory(value: string): {
@@ -54,11 +62,8 @@ export function canonicalFamilyCategory(value: string): {
 } {
   const input = normalize(value);
   if (!input || ambiguousAliases.has(input)) return { category: null, matchedBy: "none", needsReview: true };
-  for (const definition of FAMILY_CATEGORY_DEFINITIONS) {
-    if (normalize(definition.label) === input) return { category: definition.label, matchedBy: "canonical", needsReview: false };
-    if (definition.aliases.some((alias) => normalize(alias) === input)) return { category: definition.label, matchedBy: "alias", needsReview: false };
-  }
-  return { category: null, matchedBy: "none", needsReview: true };
+  const treffer = NACH_NAME.get(input);
+  return treffer ? { category: treffer.label, matchedBy: treffer.matchedBy, needsReview: false } : { category: null, matchedBy: "none", needsReview: true };
 }
 
 export function isCanonicalFamilyCategory(value: string): value is FamilyCategory {

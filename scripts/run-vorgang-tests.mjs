@@ -103,8 +103,8 @@ test("2.28.122: offener Vorgang gleichen Namens wird genutzt (Groß/klein, Leerz
 });
 const { vorgangNeuErlaubt, uebergabeVorgaenge } = await import("../lib/vorgang.ts");
 test("2.28.143: neuer Vorgang nur bei zwei Briefen desselben Namens und einem aus den letzten 12 Monaten – oder selbst im Organizer vergeben", () => {
-  const e = (vorgang, datum, vonDir) => ({ vorgang, datum, ...(vonDir ? { vonDir } : {}) });
-  const s = vorgangNeuErlaubt([e("Mieterhöhung", "2026-10-01"), e("mieterhöhung ", "2015-01-01"), e("Jährliche Mitteilung 2014", "2014-03-01"), e("Jährliche Mitteilung 2014", "2014-04-01"), e("Einzelbrief", "2026-12-01"), e("Selbst vergeben", "2012-01-01", true), e("Ohne Datum", undefined), e("Ohne Datum", null), e("", "2026-12-01")], "2026-12-24");
+  const e = (vorgang, datum, von = "ki") => ({ vorgang, datum, ...(von ? { von } : {}) });
+  const s = vorgangNeuErlaubt([e("Mieterhöhung", "2026-10-01"), e("mieterhöhung ", "2015-01-01"), e("Jährliche Mitteilung 2014", "2014-03-01"), e("Jährliche Mitteilung 2014", "2014-04-01"), e("Einzelbrief", "2026-12-01"), e("Selbst vergeben", "2012-01-01", "du"), e("Ohne Angabe", "2026-12-01", ""), e("Ohne Angabe", "2026-12-02", ""), e("Ohne Datum", undefined), e("Ohne Datum", null), e("", "2026-12-01")], "2026-12-24");
   assert.deepEqual([...s].sort(), ["mieterhöhung", "selbst vergeben"]);
 });
 test("2.28.143 Aufräumen: nur Vorgänge aus der Übergabe mit einem oder nur alten Briefen; von dir Bearbeitetes nicht vorgewählt; eigene und passende nie", () => {

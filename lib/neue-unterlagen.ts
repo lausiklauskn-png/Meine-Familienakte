@@ -72,8 +72,8 @@ export function eingangZeilen(input: { eingang: EingangVoll[]; ordnerDateien?: s
   input.eingang.filter(eingangWartet).forEach((e, i) => { const t = eingangTitel(e); zeilen.push({ art: "eingang", id: e.id || `e${i}`, herkunft: eingangHerkunft(e), titel: t.titel, ...(t.datei ? { datei: t.datei } : {}) }); });
   (input.ordnerDateien || []).forEach((name, i) => zeilen.push({ art: "eingang", id: `ordner-${i}`, herkunft: "Ordner", titel: name }));
   for (const r of fristenZuBestaetigenListe(input.records || [])) {
-    const d = (r.data || {}) as { title?: string; dueAt?: string }; const tag = /^\d{4}-\d{2}-\d{2}/.test(String(d.dueAt || "")) ? ` bis ${String(d.dueAt).slice(8, 10)}.${String(d.dueAt).slice(5, 7)}.` : "";
-    zeilen.push({ art: "frist", id: r.id, herkunft: "Frist", titel: `Frist erkannt: ${d.title || "ohne Titel"}${tag}` });
+    const d = (r.data || {}) as { title?: string; dueAt?: string }; const tag = /^\d{4}-\d{2}-\d{2}/.test(String(d.dueAt || "")) ? ` bis ${String(d.dueAt).slice(8, 10)}.${String(d.dueAt).slice(5, 7)}.${String(d.dueAt).slice(0, 4)}` : "";
+    zeilen.push({ art: "frist", id: r.id, herkunft: "Frist", titel: `Frist erkannt: ${(d.title || "ohne Titel").replace(/^Frist:\s*/i, "")}${tag}` });
   }
   return zeilen;
 }
