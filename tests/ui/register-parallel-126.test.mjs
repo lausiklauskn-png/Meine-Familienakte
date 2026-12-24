@@ -68,11 +68,12 @@ try {
     const f = window.__vaultFixture, h = await f.browserVault(), P = FileSystemDirectoryHandle.prototype, echt = P.getFileHandle;
     const voll = (await f.listLocalDocuments(h)).length, erg = {};
     for (const art of ["NotFoundError", "NotReadableError"]) {
-      let offen = 3; P.getFileHandle = function (name, o) { if (name === "Familienakte_Register.json" && !o?.create && offen-- > 0) return Promise.reject(new DOMException("gerade ersetzt", art)); return echt.call(this, name, o); };
+      // alter Stand: er wartet nicht – die Lücke besteht für das ganze Lesen (wie oft dabei gelesen wird, hat sich mit 2.28.143 geändert)
+      let offen = window.__registerFehltAlt ? 1e9 : 3; P.getFileHandle = function (name, o) { if (name === "Familienakte_Register.json" && !o?.create && offen-- > 0) return Promise.reject(new DOMException("gerade ersetzt", art)); return echt.call(this, name, o); };
       try { erg[art] = (await f.listLocalDocuments(h)).length; } catch (e) { erg[art] = String(e?.name || e); } finally { P.getFileHandle = echt; }
     }
     // allererstes Schreiben: Datei schon da, aber noch leer
-    { const G = FileSystemFileHandle.prototype, alt = G.getFile; let leer = 3; G.getFile = function () { return this.name === "Familienakte_Register.json" && leer-- > 0 ? Promise.resolve(new File([""], this.name)) : alt.call(this); }; try { erg.leer = (await f.listLocalDocuments(h)).length; } catch (e) { erg.leer = String(e?.name || e); } finally { G.getFile = alt; } }
+    { const G = FileSystemFileHandle.prototype, alt = G.getFile; let leer = window.__registerFehltAlt ? 1e9 : 3; G.getFile = function () { return this.name === "Familienakte_Register.json" && leer-- > 0 ? Promise.resolve(new File([""], this.name)) : alt.call(this); }; try { erg.leer = (await f.listLocalDocuments(h)).length; } catch (e) { erg.leer = String(e?.name || e); } finally { G.getFile = alt; } }
     const neu = await (await navigator.storage.getDirectory()).getDirectoryHandle(`leer-${Date.now()}`, { create: true }), ab = performance.now(); erg.neu = (await f.listLocalDocuments(neu)).length; erg.neuMs = Math.round(performance.now() - ab);
     return { voll, ...erg };
   });

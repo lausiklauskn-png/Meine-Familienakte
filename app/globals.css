@@ -3565,8 +3565,11 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .ki-dialog [data-ki-wege] { align-items: center; }
 
 /* Gerätetest 02.12.2026 (Entwurf Punkt 1 und 3): „Jetzt dran“ im blauen Feld, schnelle Wege darunter. */
-.hero-jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 7px; margin-top: 8px; }
+/* 2.28.143: höchstens zwei Karten – sie teilen sich die ganze Breite (vorher vier Spalten, Titel gekürzt trotz freiem Platz); kein grüner Balken mehr davor (Rest von .priority-recent) */
+.hero-jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 7px; margin: 8px 0 0; border-left: 0; }
 .hero-jetzt > button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: #41799f; color: white; font: inherit; text-align: left; cursor: pointer; }
+/* Marke nach dem Zurückspringen: nur der Rahmen, hell auf Blau – die allgemeine helle Fläche machte die weiße Schrift unlesbar */
+.hero-jetzt > button.zurueck-hier { outline: 2px solid #fff !important; outline-offset: 0; background-color: #41799f !important; }
 .hero-jetzt > button:hover, .hero-jetzt > button:focus-visible { border-color: rgba(255,255,255,.55); }
 .hero-jetzt > button > span:first-child { flex: 1; min-width: 0; }
 .hero-jetzt strong, .hero-jetzt small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
