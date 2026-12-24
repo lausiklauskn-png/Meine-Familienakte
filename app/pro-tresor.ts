@@ -1,4 +1,5 @@
 import { demoActive } from "../lib/demo-workspace.ts";
+import { androidFenster } from "../lib/android-schritt.ts";
 import { tresorOrdnerGueltig } from "../lib/tresor-ordner.ts";
 import type { ProApp, ProUebergabe } from "./pro-uebergabe";
 export type ProTresorZustand = { status: "getrennt" | "offen" | "gesperrt" | "nicht_erreichbar"; id?: string; ort?: string; code?: string; uebergaben?: boolean; angelegt?: boolean; /** 2.28.144: gemeinsamer Tresor nur für Übergaben, wenn die Akte woanders liegt (Android). */ uebergabeOrt?: { id: string; ort?: string; status: "offen" | "gesperrt" | "nicht_erreichbar"; code?: string } };
@@ -86,8 +87,8 @@ export function proTresorMeldung(code: string): string {
 }
 
 export const proTresor = {
-  zustand: () => aufrufen("zustand"), verbinden: () => aufrufen("verbinden"), einrichten: () => aufrufen("einrichten"),
-  entsperren: () => aufrufen("entsperren"), sperren: () => aufrufen("sperren"),
+  zustand: () => aufrufen("zustand"), verbinden: () => androidFenster("Pro-Tresor verbinden", () => aufrufen("verbinden")), einrichten: () => androidFenster("Tresor einrichten", () => aufrufen("einrichten")),
+  entsperren: () => androidFenster("Pro-Tresor entsperren", () => aufrufen("entsperren")), sperren: () => aufrufen("sperren"),
 };
 
 /** Offen für Ablegen/Übergeben: der Arbeitsplatz der Akte oder der gemeinsame Tresor für Übergaben. */
@@ -101,8 +102,8 @@ export const proUebergabeOrt = {
     if (typeof p?.zielBenutzt !== "function") return null;
     try { return (await p.zielBenutzt({ vaultId, ziel })).benutzt === true; } catch { return null; }
   },
-  waehlen: () => plugin().uebergabeOrtWaehlen!(),
-  entsperren: () => plugin().uebergabeOrtEntsperren!(),
+  waehlen: () => androidFenster("Gemeinsamen Tresor wählen", () => plugin().uebergabeOrtWaehlen!()),
+  entsperren: () => androidFenster("Gemeinsamen Tresor öffnen", () => plugin().uebergabeOrtEntsperren!()),
   vergessen: () => plugin().uebergabeOrtVergessen!(),
   wirdArbeitsplatz: (vaultId: string) => plugin().uebergabeOrtWirdArbeitsplatz!({ vaultId }),
 };

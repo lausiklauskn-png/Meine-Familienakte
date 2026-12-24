@@ -10,6 +10,8 @@ import { anmeldeRueckkehr } from "../app/kalender-anbieter";
 import { initVollbildTaste } from "../app/vollbild";
 import { installierteWebAppErkennen } from "../app/installiert";
 import { knopfAntwortAnbinden } from "../app/knopf-antwort";
+import { testAnbinden } from "../app/testaufzeichnung";
+import { TestaufzeichnungPunkt } from "../app/testaufzeichnung-karte";
 
 // Fehlergrenze (A11): Ein Darstellungsfehler ergibt keine weiße Seite mehr. In der App auf dem Handy oder unter
 // Windows gibt es keine Adressleiste zum Neuladen, deshalb steht der Knopf hier. Daten liegen im Datentresor
@@ -40,12 +42,13 @@ if (demoAction === "reset" || demoAction === "delete") {
 } else if (anmeldeRueckkehr()) {
   // Anmeldefenster für Google/Microsoft: Ergebnis ging an das Hauptfenster, hier wird nichts weiter geladen.
 } else { initKurzhinweise(); initVollbildTaste();
-knopfAntwortAnbinden(); void installierteWebAppErkennen(); createRoot(document.getElementById("root")!).render(
+knopfAntwortAnbinden(); void testAnbinden().catch(() => undefined); void installierteWebAppErkennen(); createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Fehlergrenze>
       <HealthPortal />
       <FileViewerHost />
       <PageDialogHost />
+      <TestaufzeichnungPunkt />
     </Fehlergrenze>
   </StrictMode>,
 );

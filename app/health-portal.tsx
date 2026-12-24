@@ -98,6 +98,8 @@ import { ProVerbundHilfe } from "./pro-verbund-hilfe";
 import { DiscoveryHilfe, DiscoveryKnopf } from "./discovery-hilfe";
 import { AktionsLeiste, MehrMenue } from "./aktions-leiste";
 import { LernberichtKarte } from "./lernbericht-karte";
+import { TestaufzeichnungKarte, TestStartKnopf } from "./testaufzeichnung-karte";
+import { TESTAUFZEICHNUNG_DA } from "../lib/testaufzeichnung";
 import { lernZaehlen } from "./lern-zaehler";
 import { WasKannHilfe } from "./was-kann-hilfe";
 import type { Vorschau } from "./hilfe-vorschau";
@@ -3233,6 +3235,8 @@ function Overview({ akteNichtLesbar = false, laedt = false, documents, localDocu
       </div>
     </section>)}</div>
     {ersteOffen > 0 && <KlappKarte id="erste-schritte" titel="So fängst du an" zahl={`${3 - ersteOffen}/3`} unter={`${ersteOffen} Schritt${ersteOffen === 1 ? "" : "e"} offen`}><ErsteSchritte erledigt={ersteSchritte} onSchritt={onErsterSchritt} onAus={() => ersteNeu((n) => n + 1)}/></KlappKarte>}
+    {/* 2.28.144: nur solange die Akte leer ist – zum Testen des Neuanfangs (lib/testaufzeichnung.ts) */}
+    {storageReady && !laedt && !akteNichtLesbar && !localDocuments.length && !familyRecords.length && <TestStartKnopf fassung={APP_FASSUNG}/>}
     {/* Plan HS 07.12.2026 (S2, Punkt 7): „Neue Dokumente erfassen“ und „Was ist heute passiert?“ stehen nicht mehr hier – Ablegen und
         Tagebuch liegen in der Kopfleiste (ein Eingabefenster), Ziehen auf die Seite legt weiter ab. Entwürfe ergänzen: Seite Tagebuch. */}
   </>;
@@ -4031,6 +4035,7 @@ function HelpCenter({ onGo, onSearch, demo, datentresor, herkunft, letzteSicheru
     { id: "pro-verbund", titel: "Pro-App-Verbund (Vorschau)", el: <ProVerbundHilfe/> },
     { id: "discovery", titel: "Discovery", el: <DiscoveryHilfe/> },
     { id: "app-verbessern", titel: "App verbessern", el: <LernberichtKarte fassung={APP_FASSUNG}/> },
+    ...(TESTAUFZEICHNUNG_DA ? [{ id: "testaufzeichnung", titel: "Testaufzeichnung", el: <details className="wo-liegt-was" data-testaufzeichnung-hilfe><summary><Eye/> Testaufzeichnung</summary><TestaufzeichnungKarte fassung={APP_FASSUNG}/></details> }] : []),
     ...NEUE_HILFE_THEMEN.map((t) => ({ id: t.id, titel: t.titel, el: <HilfeThemaEintrag thema={t} vorschau={VORSCHAU_NEU[t.id] ? vs(...VORSCHAU_NEU[t.id]!) : undefined}/> })),
     { id: "benutzerabnahme", titel: "Praktische Benutzerabnahme (für Prüfer)", el: <BenutzerabnahmeHilfe ergebnisse={abnahmeErgebnisse()} zurAbnahme={(id) => { const t0 = performance.now(); onGo("systemcheck", undefined, { ziel: () => (id ? zurStelle(`[data-user-test="${id}"]`, { sofort: true }) : false) || ((!id || performance.now() - t0 > 1500) && zurStelle("#benutzerabnahme", { sofort: true })) }); }}/> },
     { id: "kartenhilfe", titel: "Hilfe zu Karten und Funktionen", el: <details data-kartenhilfe><summary><CircleHelp/> Hilfe zu Karten und Funktionen</summary><div>{Object.entries(UI_HELP).map(([title, text]) => { const ziel = UI_HELP_ZIEL[title]; return <details key={title} data-kartenhilfe-eintrag={title}><summary>{title}</summary><p>{text}</p>{ziel && <button type="button" className="hilfe-sprung" data-kartenhilfe-ziel={ziel} onClick={() => onGo(ziel, undefined, { ziel: () => zurKarte(title, { sofort: true }) })}>{sectionLabels[ziel]} › {title} <span aria-hidden="true">›</span></button>}</details>; })}</div></details> },
@@ -5580,6 +5585,7 @@ function Einstellungen({ aktenHandle, onMeaningOpen, onEingang, maskeProfileKart
         <ProTresorAnschluss aktenHandle={aktenHandle} teil="proapps"/><ProGeraetetransportPanel handle={aktenHandle} onEingang={onEingang}/>
       </EinstAbschnitt>
       <EinstAbschnitt id="experte" titel="Für Fortgeschrittene" symbol={<Settings size={18}/>} zustand={{ text: istExpertenModus() ? "Expertenmodus an" : "aus" }}><WegeKarte/></EinstAbschnitt>
+      {TESTAUFZEICHNUNG_DA && <EinstAbschnitt id="testaufzeichnung" titel="Testaufzeichnung" symbol={<Eye size={18}/>} zustand={{ text: "aus" }}><TestaufzeichnungKarte fassung={APP_FASSUNG}/></EinstAbschnitt>}
       {/* Plan HS 07.12.2026 (S1, Klaus): der Fuß entfällt – Fassung, Rechtstexte und Netz (Mycel) stehen hier. */}
       <EinstAbschnitt id="ueber" titel="Über die App" symbol={<Info size={18}/>} zustand={{ text: `Fassung ${APP_FASSUNG}` }}>
         <section className="card ueber-die-app" data-ueber-die-app data-einstellungen-ueber>

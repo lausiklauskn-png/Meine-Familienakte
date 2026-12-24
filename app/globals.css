@@ -4970,3 +4970,10 @@ main.site-main:has(.fa-wfpdf-rahmen)::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .arbeitszeichen i { animation-duration: 3s; } }
 html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
 .frist-mehrfach { color: var(--muted); font-weight: 600; }
+
+/* 2.28.144 „Testaufzeichnung“: roter Punkt mit „Hier hänge ich“ und „Anhalten“, links unten über der Systemleiste (der ✦ sitzt rechts). */
+.test-punkt { position: fixed; left: 8px; bottom: calc(8px + var(--unten-frei)); z-index: 1060; display: flex; align-items: center; gap: var(--knopf-luecke); max-width: calc(100vw - 80px); padding: 4px 6px 4px 10px; border: 1px solid #b3261e; border-radius: 999px; background: #fff; color: #7a1a14; font-size: .8125rem; font-weight: 600; box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
+.test-punkt > i { flex: none; width: .625rem; height: .625rem; border-radius: 50%; background: #d40000; }
+.test-punkt > span { white-space: nowrap; }
+@media (max-width: 600px) { .test-punkt > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.test-start { margin: 4px 0 0; font-size: .8125rem; }

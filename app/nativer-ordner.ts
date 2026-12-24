@@ -1,3 +1,4 @@
+import { androidFenster } from "../lib/android-schritt.ts";
 /** P5 (Plan 07.11., Punkt 2a): frei gewählter Ordner in der Android- und der Windows-App (Gerät, SD-Karte, USB, Netzordner),
  *  getrennt vom Pro-Tresor. Der native Teil (Android `FamilienakteOrdnerPlugin`, Windows `FamilyFolders.java`) gibt nur eine
  *  Kennung je Ordner heraus; hier wird daraus ein kleiner Ordner-Handle mit genau den Teilen der Dateisystem-Schnittstelle,
@@ -137,7 +138,7 @@ export class NativerOrdner {
 
 export async function nativenOrdnerWaehlen(titel: string): Promise<FileSystemDirectoryHandle> {
   const p = ordnerPlugin(); if (!p) throw new Error("Die Ordnerwahl braucht die aktuelle Android- oder Windows-App.");
-  const r = await p.ordnerWaehlen({ titel });
+  const r = await androidFenster("Ordner wählen", () => p.ordnerWaehlen({ titel }));
   if (r.cancelled || !r.token) throw new DOMException("Ordnerwahl abgebrochen.", "AbortError");
   return new NativerOrdner(p, r.token, "", r.name || "Ordner") as unknown as FileSystemDirectoryHandle;
 }
