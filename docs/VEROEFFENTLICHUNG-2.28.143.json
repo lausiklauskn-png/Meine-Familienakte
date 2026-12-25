@@ -1,0 +1,62 @@
+{
+  "version": "2.28.143",
+  "source": "53deae67",
+  "recordedUtc": "2026-12-24T23:40:00Z",
+  "freigabe": "Klaus gegenüber HS-WPP am 24.12. (von HS-WPP so weitergegeben); zusammengeführt und veröffentlicht von HS-WPP am 24.12.; Nachweis von der Bausitzung eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#482 schnell mit vielen Unterlagen (Start, Tippen, Vorgänge, Suche), Entscheidungen zu Fristen gesammelt gespeichert und sofort sichtbar, Arbeitszeichen, keine erfundenen Fristen, „Als Nächstes“ geordnet, geholte Kalendertermine ohne Doppelte, gewählte Bedeutungsstufe bleibt, dieselbe Person nicht doppelt; Datei-Organizer 0.4.61 (Klon und Sortier-Kern).",
+  "releases": [
+    {
+      "tag": "android-v2.28.143",
+      "run": 51682766819,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release von main; SHA256SUMS 206 Bytes."
+    },
+    {
+      "tag": "windows-v2.28.143",
+      "run": 51682769651,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release von main; latest.json 568 Bytes."
+    },
+    {
+      "tag": "pwa",
+      "run": 51682763155,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages von main (Push-Lauf)."
+    },
+    {
+      "tag": "v2.28.143",
+      "run": 51685687708,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer mit gleicher Größe und gleichem GitHub-Digest, dazu SHA256SUMS-marktplatz (211 Bytes, sha256 942b5f09bdcc226613317b35585962c58c4e27d0ae6557fb54be2b4352cc0e71)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.143.apk",
+      "bytes": 127847861,
+      "sha256": "4ce618c5b1d2485ea3c11b62f1158972b237f7dd511464f92d8ce1eb3b2ca064",
+      "quelle": "von HS-WPP ohne Anmeldung geladen und geprüft (24.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.143.html",
+      "bytes": 7172779,
+      "sha256": "95953c7dc592ae34d16db2c336b202dbc29106f0b33aa1a2bec77a1652667867",
+      "quelle": "GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.143-x64-setup.exe",
+      "bytes": 118249141,
+      "sha256": "1a78d0913ab061fcb76b414bce03d54a9dba8bf78cede286fb04ffa19cea3223",
+      "quelle": "von HS-WPP ohne Anmeldung geladen und geprüft (24.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 51682766819 (Android), 51682769651 (Windows), 51682763155 (PWA) und 51685687708 (Marktplatz) grün (je Versuch 1). Der PR-Lauf auf f28efe39 (gleicher Inhalt) war ganz grün, samt Android-Produktproben API 31 und 35. Der Prüflauf auf main lief beim Eintragen noch.",
+  "geraet": "am Gerät noch nicht geprüft",
+  "grenzen": "Die Zeiten stammen von einem sechsfach gebremsten Prüfrechner mit 605 erfundenen Unterlagen, nicht vom Tablet. Bibliothek und Kalender blockieren dort noch 0,4 bis 0,7 s, das Schreiben des Registers braucht 2 bis 3 s im Hintergrund. Offen für 2.28.144: gemeinsamer Tresor der Pro-Apps, Testaufzeichnung, mehrere Schreibweisen je Person, ein Bedeutungsmodell für alle Apps."
+}
