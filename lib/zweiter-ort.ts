@@ -5,6 +5,7 @@
  *  Sicherung und dürfen beim Aufräumen entfernt werden – nie fremde Ordner oder Dateien, nie die gerade geschriebene.
  *  Aufbewahrung (Klaus): am zweiten Ort und (seit 2.28.144) auf dem Gerät genau eine, die neueste; erst schreiben und prüfen, dann löschen. */
 
+import { BACKUP_NAMEN, eigenesBackup } from "./backup-ordner.ts";
 import { ortTeile } from "./datentraeger.ts";
 export const MARKE_DATEI = "Zweiter_Ort.json";
 export const MARKE_FORMAT = "familienakte-zweiter-ort";
@@ -20,7 +21,7 @@ export type Ziel = keyof typeof BEHALTEN;
 export const AUTO_ABSTAND_MS = 24 * 60 * 60 * 1000;
 
 /** Gleiches Muster wie im nativen Teil (Android `FamilienakteOrdnerPlugin.SICHERUNG_NAME`, Windows `FamilyFolders`). */
-export const SICHERUNG_NAME = /^Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
+export const SICHERUNG_NAME = /^(Familienakte|Privatakte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
 export const istSicherungsName = (name: string) => SICHERUNG_NAME.test(name);
 
 export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean };
@@ -28,7 +29,7 @@ export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; 
 export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean }): Marke {
   if (!/^[A-Za-z0-9-]{8,80}$/.test(a.kennung)) throw new Error("Ungültige Kennung des zweiten Orts.");
   return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt,
-    hinweis: "Selbsttätige Sicherung der Familienakte. Die App räumt hier nur ihre eigenen älteren Sicherungen auf (gleiche Kennung)." };
+    hinweis: `Selbsttätige Sicherung ${BACKUP_NAMEN.derApp}. Die App räumt hier nur ihre eigenen älteren Sicherungen auf (gleiche Kennung).` };
 }
 
 /** Liest eine Kennungsdatei; null, wenn sie nicht von dieser App stammt. */
@@ -46,7 +47,7 @@ export type Vorhanden = { name: string; marke: Marke | null };
  *  mit verschiedenen Kennungen im Backup-Ordner): die jüngste vorhandene Sicherung „zweiter Ort“ am gewählten Speicher, um sie wieder zu
  *  verbinden statt eine zweite anzulegen. Nur eigene (Name + Kennungsdatei), nur Ziel „zweit“. */
 export function juengsteEinrichtung(vorhanden: Vorhanden[]): { name: string; marke: Marke } | null {
-  const eigene = vorhanden.filter((v): v is { name: string; marke: Marke } => istSicherungsName(v.name) && !!v.marke && v.marke.ziel === "zweit" && v.marke.fertig !== false)
+  const eigene = vorhanden.filter((v): v is { name: string; marke: Marke } => istSicherungsName(v.name) && eigenesBackup(v.name) && !!v.marke && v.marke.ziel === "zweit" && v.marke.fertig !== false)
     .sort((a, b) => String(b.marke.erstellt).localeCompare(String(a.marke.erstellt)));
   return eigene[0] || null;
 }
@@ -128,7 +129,7 @@ export function letzteLesen(l: Letzte): Letzte {
 /** Ein Ordner, der selbst ein Backup ist (Vorbild Private Akte 0.9.39 `istBackupOrdner`, Klaus 07.12.2026: alter Backup-Ordner als
  *  Speicher gewählt → Backup im Backup): eine Vollsicherung der Familienakte, ein Backup der Privaten Akte, oder ein Ordner mit der
  *  Kennungsdatei einer Sicherung. Der feste Ordner „Familienakte_Backup“ selbst ist kein Backup, sondern der Speicherplatz (wird weiterbenutzt). */
-export const BACKUP_NAME = /^(familienakte_vollsicherung_.+|privatakte_backup_.+)$/i;
+export const BACKUP_NAME = /^((familienakte|privatakte)_vollsicherung_.+|privatakte_backup_.+)$/i;
 export const istBackupName = (name: string) => BACKUP_NAME.test(name);
 export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein Backup. Bitte den Speicher wählen, auf dem es liegt (z. B. den USB-Stick oder die Festplatte selbst) – kein Backup im Backup.`;
 /** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */

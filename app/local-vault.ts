@@ -37,7 +37,7 @@ import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../l
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
-import { BACKUP_ORDNER } from "../lib/backup-ordner.ts";
+import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
 import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
 import { pruefePdfQuelle, type PdfQuelle, type PdfRueckgabe } from "../lib/pdf-bearbeitung.ts";
@@ -4155,7 +4155,7 @@ export async function writeFullFamilyBackup(input: {
   if (input.passwort && !input.tresorFest) melde({ phase: "schluessel", n: 0, gesamt: 0, bytes: 0, bytesGesamt: 0 });
   const tresor: Tresor | null = input.tresorFest ? { kopf: input.tresorFest.kopf, daten: input.tresorFest.daten, notfall: "" }
     : input.passwort ? await tresorAnlegen(input.passwort, { appVersion: input.appVersion, createdAt }) : null;
-  const backup = await uniqueDirectory(input.destination, `Familienakte_Vollsicherung_${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
+  const backup = await uniqueDirectory(input.destination, `${BACKUP_NAMEN.sicherung}${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
   if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.anfang);
   const dataDirectory = await backup.handle.getDirectoryHandle("Dateien", { create: true });
   const sourceRoot = await root(input.source);
@@ -4224,12 +4224,12 @@ export async function writeFullFamilyBackup(input: {
   const manifest = createFamilyBackupManifest({ appVersion: input.appVersion, createdAt, registerChecksum, register: index, files });
   if (tresor) {
     manifest.safeguards.push("Verschlüsselt (AES-GCM-256, PBKDF2-SHA256), Passwort oder Notfallschlüssel nötig");
-    await writeBlobFile(backup.handle, "Familienakte_Register.fav", await textVerschluesseln(tresor.daten, registerText));
+    await writeBlobFile(backup.handle, `${BACKUP_NAMEN.register}.fav`, await textVerschluesseln(tresor.daten, registerText));
     await writeBlobFile(backup.handle, "Vollsicherung_Manifest.fav", await textVerschluesseln(tresor.daten, JSON.stringify(manifest, null, 2)));
     const kopf: SicherungsKopf = { ...tresor.kopf, dateien: files.length };
     await writeTextFile(backup.handle, KOPF_DATEI, JSON.stringify(kopf, null, 2));
   } else {
-    await writeTextFile(backup.handle, "Familienakte_Register.json", registerText);
+    await writeTextFile(backup.handle, `${BACKUP_NAMEN.register}.json`, registerText);
     await writeTextFile(backup.handle, "Vollsicherung_Manifest.json", JSON.stringify(manifest, null, 2));
   }
   if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.fertig);
@@ -4284,7 +4284,7 @@ export async function restoreFullFamilyBackup(input: {
   input.trace?.({ step: "Wiederherstellung vorbereiten", operation: "Schreiben ohne vorherige Wiederherstellung prüfen", relativePath: targetPath, result: "success", permission: await queriedDirectoryPermission(await resolveTarget()), parentExists: true, targetExists: true });
   const manifest = await fileLifecycleOperation("Sicherungsmanifest lesen", async () => readJsonFile<FamilyBackupManifest>(await resolveBackup(), "Vollsicherung_Manifest.json"));
   const registerText = await fileLifecycleOperation("Sicherungsregister lesen", async () => {
-    const registerHandle = await (await resolveBackup()).getFileHandle("Familienakte_Register.json");
+    const registerHandle = await backupRegister(await resolveBackup(), "json");
     return (await registerHandle.getFile()).text();
   });
   const registerChecksum = await fileChecksum(new Blob([registerText], { type: "application/json" }));
@@ -4339,7 +4339,11 @@ export type EinleseProbe = {
   /** Stufe A (Plan 08.11.): ist die Akte nicht leer, wird zusammengeführt. Plan ohne Schreiben. */
   zusammen?: { liste: AbgleichZeile[]; konflikte: AbgleichKonflikt[]; zaehlung: { neu: number; uebernommen: number; konflikte: number; gleich: number; nurHier: number; hierGeaendert: number }; revision: number };
 };
-const SICHERUNGS_PRAEFIX = "Familienakte_Vollsicherung_";
+/** Verzeichnis eines Backups – unter dem Namen dieser App oder einem der anderen bekannten (2.28.144). */
+async function backupRegister(ordner: FileSystemDirectoryHandle, endung: "json" | "fav") {
+  let fehler: unknown; for (const name of registerNamen(endung)) { try { return await ordner.getFileHandle(name); } catch (e) { if (!isNotFoundError(e)) throw e; fehler ??= e; } }
+  throw fehler;
+}
 async function dateiVorhanden(ordner: FileSystemDirectoryHandle, name: string) {
   try { await ordner.getFileHandle(name); return true; }
   catch (error) { if (!isNotFoundError(error) && (error as DOMException)?.name !== "TypeMismatchError") throw error; return false; }
@@ -4351,7 +4355,7 @@ async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ h
   // genommen wird das jüngste Backup (der Name trägt die Zeit). Backups anderer Apps tragen einen anderen Namen und bleiben unberührt.
   const kandidaten: { name: string; eltern: FileSystemDirectoryHandle }[] = [];
   const sammeln = async (ordner: FileSystemDirectoryHandle) => {
-    for await (const entry of (ordner as DirectoryWithEntries).values()) if (entry.kind === "directory" && entry.name.startsWith(SICHERUNGS_PRAEFIX)) kandidaten.push({ name: entry.name, eltern: ordner });
+    for await (const entry of (ordner as DirectoryWithEntries).values()) if (entry.kind === "directory" && eigenesBackup(entry.name)) kandidaten.push({ name: entry.name, eltern: ordner });
   };
   await sammeln(gewaehlt);
   if (gewaehlt.name !== BACKUP_ORDNER) {
@@ -4359,8 +4363,10 @@ async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ h
     try { fest = await gewaehlt.getDirectoryHandle(BACKUP_ORDNER); } catch { /* kein fester Backup-Ordner auf diesem Speicher */ }
     if (fest) await sammeln(fest);
   }
-  if (!kandidaten.length) throw new Error("Auf diesem Speicher liegt kein Backup der Familienakte (weder hier noch im Ordner „Familienakte_Backup“). Bitte den Speicher mit dem Backup wählen.");
-  kandidaten.sort((a, b) => b.name.localeCompare(a.name));
+  if (!kandidaten.length) throw new Error(`Auf diesem Speicher liegt kein Backup ${BACKUP_NAMEN.derApp} (weder hier noch im Ordner „${BACKUP_ORDNER}“). Bitte den Speicher mit dem Backup wählen.`);
+  // Unter dem früheren gemeinsamen Namen lose auf dem Speicher kann auch das Backup der anderen App liegen: solche nur, wenn es sonst keins gibt.
+  const fremdMoeglich = (k: { name: string; eltern: FileSystemDirectoryHandle }) => Number(!k.name.startsWith(BACKUP_NAMEN.sicherung) && k.eltern.name !== BACKUP_ORDNER);
+  kandidaten.sort((a, b) => fremdMoeglich(a) - fremdMoeglich(b) || backupZeit(b.name).localeCompare(backupZeit(a.name)));
   // 2.28.144: eine mittendrin abgebrochene Sicherung (kein Manifest, keine Kopfdatei) zählt nie – die jüngste VOLLSTÄNDIGE wird genommen.
   for (const [i, { name, eltern }] of kandidaten.entries()) {
     const handle = await eltern.getDirectoryHandle(name), lesbar = await dateiVorhanden(handle, "Vollsicherung_Manifest.json"); if (!lesbar && !await dateiVorhanden(handle, KOPF_DATEI)) continue;
@@ -4379,10 +4385,10 @@ export async function sicherungNachpruefen(ziel: FileSystemDirectoryHandle, ordn
     const kopf = await readJsonFile<SicherungsKopf>(ordner, KOPF_DATEI);
     if (kopf.format !== "familienakte-vollsicherung-verschluesselt") throw new Error("Kopfdatei der Sicherung unlesbar.");
     manifest = JSON.parse(await textEntschluesseln(daten, await (await ordner.getFileHandle("Vollsicherung_Manifest.fav")).getFile()));
-    registerText = await textEntschluesseln(daten, await (await ordner.getFileHandle("Familienakte_Register.fav")).getFile());
+    registerText = await textEntschluesseln(daten, await (await backupRegister(ordner, "fav")).getFile());
   } else {
     manifest = await readJsonFile<FamilyBackupManifest>(ordner, "Vollsicherung_Manifest.json");
-    registerText = await (await (await ordner.getFileHandle("Familienakte_Register.json")).getFile()).text();
+    registerText = await (await (await backupRegister(ordner, "json")).getFile()).text();
   }
   if (await fileChecksum(new Blob([registerText], { type: "application/json" })) !== manifest.registerChecksum) throw new Error("Das Register der neuen Sicherung stimmt nicht mit seiner Prüfsumme überein.");
   const dateien = await ordner.getDirectoryHandle("Dateien");
@@ -4413,7 +4419,7 @@ async function sicherungOeffnen(gewaehlt: FileSystemDirectoryHandle, zugang: Sic
   try { dateienOrdner = await fund.handle.getDirectoryHandle("Dateien"); } catch (error) { if (!isNotFoundError(error)) throw error; }
   if (!fund.verschluesselt) {
     const manifest = await readJsonFile<FamilyBackupManifest>(fund.handle, "Vollsicherung_Manifest.json");
-    const registerText = await (await (await fund.handle.getFileHandle("Familienakte_Register.json")).getFile()).text();
+    const registerText = await (await (await backupRegister(fund.handle, "json")).getFile()).text();
     if (!dateienOrdner && manifest.files.length) fehler.push("Der Ordner „Dateien“ fehlt.");
     return { ...fund, manifest, registerText, dateienOrdner, datei: async (eintrag) => {
       const teile = eintrag.path.split("/"); const name = teile.pop()!; let ordner = dateienOrdner!;
@@ -4425,7 +4431,7 @@ async function sicherungOeffnen(gewaehlt: FileSystemDirectoryHandle, zugang: Sic
   const daten = await tresorOeffnen(kopf, zugang || {});
   const lesen = async (name: string) => textEntschluesseln(daten, await (await fund.handle.getFileHandle(name)).getFile());
   const manifest = JSON.parse(await lesen("Vollsicherung_Manifest.fav")) as FamilyBackupManifest;
-  const registerText = await lesen("Familienakte_Register.fav");
+  const registerText = await textEntschluesseln(daten, await (await backupRegister(fund.handle, "fav")).getFile());
   if (!dateienOrdner && manifest.files.length) fehler.push("Der Ordner „Dateien“ fehlt.");
   return { ...fund, manifest, registerText, dateienOrdner, datei: async (eintrag) => {
     if (!eintrag.datei) throw new Error(`Für „${eintrag.path}“ fehlt der Name der Geheimdatei im Manifest.`);
