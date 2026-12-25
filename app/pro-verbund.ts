@@ -68,6 +68,19 @@ export async function proAusgaengeLesen(vaultId: string): Promise<ProAusgang[]> 
   try {return await new Promise((resolve,reject)=>{const t=db.transaction("uebergaben"),r=t.objectStore("uebergaben").getAll();t.oncomplete=()=>resolve(r.result.filter((x): x is ProAusgang=>x.typ==="ausgang"&&x.vaultId===vaultId));t.onabort=()=>reject(t.error);});}
   finally {db.close();}
 }
+/** 2.28.144: die Übergabe an eine andere Pro-App, in der diese Datei steckt (Name, dann Größe). Mehrere gleichnamige mit verschiedenem Inhalt = keine – nichts raten. */
+export function ausgangZurDatei(ausgaenge: readonly ProAusgang[], datei: { name: string; size: number }): ProAusgang | null {
+  const name=datei.name.toLocaleLowerCase("de"), da=ausgaenge.filter(a=>!!a.entryId&&a.vertrag.name.toLocaleLowerCase("de")===name);
+  const genau=da.filter(a=>a.vertrag.groesse===datei.size), wahl=genau.length?genau:da;
+  return wahl.length&&new Set(wahl.map(a=>a.vertrag.sha256)).size===1?wahl[0]:null;
+}
+/** Alle offenen Tresore dieser Akte (Arbeitsplatz und Übergabe-Ort) mit ihren Ausgängen. */
+export async function gesendeteUebergaben(): Promise<ProAusgang[]> {
+  if(!proTresorUebergaben.gesendetLesbar())return [];
+  const s=await proTresor.zustand().catch(()=>null); if(!s)return [];
+  const ids=[s.status==="offen"?s.id:"",s.uebergabeOrt?.status==="offen"?s.uebergabeOrt.id:""].filter((x): x is string=>!!x);
+  return (await Promise.all(ids.map(id=>proAusgaengeLesen(id)))).flat();
+}
 export async function proAusgangPruefen(auftrag: ProAusgang): Promise<ProAusgang> {
   if(!tresorOffen(await proTresor.zustand(),auftrag.vaultId) || !auftrag.entryId) throw new Error("Bitte den zu dieser Übergabe gehörenden Tresor öffnen und die Datei erneut weitergeben.");
   const {bestaetigt}=await proTresorUebergaben.stand(auftrag.vaultId,auftrag.vertrag.ziel,auftrag.entryId);

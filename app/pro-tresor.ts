@@ -17,6 +17,8 @@ interface ProTresorPlugin {
   uebergabeLesen(args: { vaultId: string; entryId: string }): Promise<{ vertrag: ProUebergabe; data: string }>;
   uebergabeQuittieren(args: { vaultId: string; entryId: string; sha256: string }): Promise<{ stand: string }>;
   uebergabeStand(args: { vaultId: string; ziel: ProApp; entryId: string }): Promise<{ bestaetigt: boolean }>;
+  /** 2.28.144: selbst Gesendetes noch einmal lesen (ältere Hüllen kennen es nicht). */
+  uebergabeGesendetLesen?(args: { vaultId: string; ziel: ProApp; entryId: string }): Promise<{ data: string }>;
   /** Stufe C (Plan Pseudonymisieren): Profile für die Maske im gemeinsamen Fach „profile“ (je App die neueste Datei). */
   profilLesen?(args: { vaultId: string }): Promise<{ items: Array<{ schreiber: string; datum: number; sha256: string; text?: string; fehler?: string }> }>;
   profilSchreiben?(args: { vaultId: string; text: string }): Promise<{ vaultId: string; entryId: string; sha256: string; size: number }>;
@@ -179,6 +181,15 @@ export const proTresorUebergaben = {
     if (typeof r.data !== "string" || r.data.length > Math.ceil(MAX_BYTES / 3) * 4) throw new Error("Die Übergabe überschreitet 20 MiB.");
     const bytes = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
     return { vertrag: r.vertrag, file: new File([bytes], r.vertrag.name, { type: r.vertrag.mime, lastModified: 0 }) };
+  },
+  /** 2.28.144: ein Brief, der weitergegeben, hier aber nicht abgelegt wurde – Bytes geprüft gegen den gemerkten Ausgang. */
+  gesendetLesbar: () => proTresorVerfuegbar() && typeof cap()?.Plugins?.FamilienakteTresor?.uebergabeGesendetLesen === "function",
+  async gesendetLesen(vaultId: string, vertrag: ProUebergabe, entryId: string) {
+    const r = await plugin().uebergabeGesendetLesen!({ vaultId, ziel: vertrag.ziel, entryId });
+    if (typeof r.data !== "string" || r.data.length > Math.ceil(MAX_BYTES / 3) * 4) throw new Error("Die Übergabe überschreitet 20 MiB.");
+    const bytes = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+    if (bytes.length !== vertrag.groesse || hex(await crypto.subtle.digest("SHA-256", bytes)) !== vertrag.sha256) throw new Error("Die Datei im Pro-Tresor stimmt nicht mit der Übergabe überein.");
+    return new File([bytes], vertrag.name, { type: vertrag.mime, lastModified: 0 });
   },
   async quittieren(vaultId: string, entryId: string, sha256: string) {
     const r = await plugin().uebergabeQuittieren({ vaultId, entryId, sha256 });

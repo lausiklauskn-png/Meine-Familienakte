@@ -1,5 +1,5 @@
 import { datumFormat } from "@/lib/datum-format";
-import { FASSUNG_VERKNUEPFT, istOriginalVon, SCHON_IN_AKTE } from "../lib/organizer-aktualisieren.ts";
+import { aehnlicherBrief, FASSUNG_VERKNUEPFT, istOriginalVon, SCHON_IN_AKTE } from "../lib/organizer-aktualisieren.ts";
 import { bedeutungAnbinden } from "./bedeutung-aufbau";
 import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
 import { betragText, hauptBetrag } from "../lib/betraege";
@@ -52,7 +52,7 @@ import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
 import { dokumentSuchtext, buildPortalSearchResults, groupSearchResults, orteSuchen, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
-import { proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
+import { ausgangZurDatei, gesendeteUebergaben, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { aktenUmzugAnbinden, akteUmziehenMitFrage, uebergabeOrtKlaeren } from "./uebergabe-ort";
 import { wohinText } from "../lib/gemeinsamer-tresor";
 import { inMailAppOeffnen, proEingangAbholen } from "./mail-wege";
@@ -105,8 +105,10 @@ import { WasKannHilfe } from "./was-kann-hilfe";
 import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
-import { istProOriginal, proTresor, proTresorVerfuegbar } from "./pro-tresor";
-import { akteInTresorUmziehen, personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { istProOriginal, proTresor, proTresorUebergaben, proTresorVerfuegbar } from "./pro-tresor";
+import { akteInTresorUmziehen, personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, verwechslungZuruecknehmen, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { luft } from "../lib/arbeit";
+import { befundOffen, eingangBefunde, wiedererkannt, zeilenText, type EingangBefund } from "../lib/eingang-befund";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
 import { OriginalZeile, type OriginalTat } from "./original-zeile";
@@ -687,6 +689,8 @@ function contextDocuments(documents: UploadedDocument[], localDocuments: LocalDo
 }
 
 
+const BEFUND_LEER: { je: Map<string, EingangBefund>; wieder: number } = { je: new Map(), wieder: 0 };
+const EINGANG_BEFUND_ZEIGEN = "familienakte:eingang-befund";
 export default function HealthPortal() {
   return <ActivityProvider><HealthPortalContent/></ActivityProvider>;
 }
@@ -1349,11 +1353,31 @@ function HealthPortalContent() {
   // Punkt 12 (03.12.2026): die Unterlagen der Akte in der Form, die „ähnlich wie … in der Akte“ und die Fingerabdruck-Liste lesen.
   const aktenEintraege = useMemo<AktenEintrag[]>(() => localDocuments.filter((d) => !d.aussortiert).map((d) => ({ id: d.id, titel: dokumentTitel(d), sha256: d.checksum || null, pdfKennung: d.pdfKennung || null, absender: absenderAusNotiz(d.notes), datum: d.documentDate || null })), [localDocuments]);
   // Brief 2026-12-08: der Bestand der Akte für den Eingang – nur bei verbundener Akte (sonst sähe alles „fehlt“ aus).
-  const eingangBestand = useMemo<Map<string, BestandsDokument> | null>(() => !vaultHandle ? null : new Map([
+  const eingangBestand = useMemo<Map<string, BestandsDokument> | null>(() => !vaultHandle || !akteGeladen ? null : new Map([
     // Bereich nach derselben Regel wie die Bibliothek (gewählter Lebensbereich vor Kategorie), sonst zeigten Eingang und Bibliothek wieder Verschiedenes.
     ...localDocuments.map((d): [string, BestandsDokument] => [d.id, { id: d.id, titel: dokumentTitel(d), bereich: dokumentBereich({ id: d.id, originalName: dokumentTitel(d), category: d.category, documentDate: d.documentDate, status: d.status, createdAt: d.addedAt, updatedAt: d.updatedAt, mimeType: d.mimeType, notes: d.notes }), aussortiert: !!d.aussortiert, eigenerTitel: !!d.titel }]),
     ...documents.map((d): [string, BestandsDokument] => [d.id, { id: d.id, titel: d.originalName, bereich: dokumentBereich({ id: d.id, originalName: d.originalName, category: d.category, documentDate: d.documentDate, status: d.status, createdAt: d.uploadedAt, updatedAt: null, mimeType: d.mimeType, notes: d.notes }), aussortiert: false, eigenerTitel: true }]),
-  ]), [vaultHandle, localDocuments, documents]);
+  ]), [vaultHandle, akteGeladen, localDocuments, documents]);
+  // 2.28.144: was hinter „Übernommen“ wirklich steht – mit einem ähnlichen Brief verwechselt (nicht abgelegt), derselbe Brief als neue Unterlage da, gelöscht,
+  // aus einer anderen Akte oder wirklich verschwunden (lib/eingang-befund.ts). Kurz gewartet, damit eine laufende Übergabe nicht jedes Mal neu rechnet.
+  const [eingangBefund, setEingangBefund] = useState<{ je: Map<string, EingangBefund>; wieder: number }>(BEFUND_LEER);
+  useEffect(() => {
+    if (!vaultHandle || !akteGeladen || !centralIntakeQueue.length) { setEingangBefund(BEFUND_LEER); return; }
+    let aus = false; const protokoll = vaultAuditLog as Parameters<typeof eingangBefunde>[2];
+    const t = window.setTimeout(() => { void eingangBefunde(centralIntakeQueue, localDocuments.map((d) => ({ ...d, titel: dokumentTitel(d) })), protokoll, luft)
+      .then((je) => { if (!aus) setEingangBefund(je.size ? { je, wieder: wiedererkannt(centralIntakeQueue, protokoll) } : BEFUND_LEER); }, (e) => console.error("Eingang nicht geprüft", e)); }, 700);
+    return () => { aus = true; window.clearTimeout(t); };
+  }, [vaultHandle, akteGeladen, centralIntakeQueue, localDocuments, vaultAuditLog]);
+  // Einmal je Sitzung sagt es auch die Meldung oben: im Eingang mit hunderten Zeilen fände es sonst niemand.
+  const befundGesagt = useRef(false);
+  useEffect(() => {
+    if (befundGesagt.current || demoActive()) return;
+    const n = [...eingangBefund.je.values()].filter(befundOffen).length; if (!n) return;
+    befundGesagt.current = true;
+    setNotice({ kind: "error", issue: "eingang-befund", text: `${n} ${n === 1 ? "Brief" : "Briefe"} im Eingang bitte ansehen: ${n === 1 ? "Er wurde" : "Sie wurden"} vermutlich nicht abgelegt.`, knopf: { text: "Ansehen", ereignis: EINGANG_BEFUND_ZEIGEN } });
+  }, [eingangBefund, setNotice]);
+  const [befundZeigen, setBefundZeigen] = useState(0);
+  useEffect(() => { const auf = () => { goRef.current("inbox"); setBefundZeigen((n) => n + 1); }; window.addEventListener(EINGANG_BEFUND_ZEIGEN, auf); return () => window.removeEventListener(EINGANG_BEFUND_ZEIGEN, auf); }, []);
   // Erledigte Zeilen nach 30 Tagen und doppelte „Übernommen“ auf dasselbe Dokument gehen einmal je Sitzung aus der Liste (nie Dokumente).
   const eingangGeraeumt = useRef(false);
   useEffect(() => {
@@ -1508,6 +1532,8 @@ function HealthPortalContent() {
         }
         const scan = (file as DocumentScanPdfFile).documentScan;
         const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.quelle === "Datei-Organizer" ? { andereDatei: true } : {}), ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), ...(kiA?.herkunft ? { organizerHerkunft: kiA.herkunft } : {}), ...(kiA?.bereinigtVon ? { bereinigtVon: kiA.bereinigtVon } : {}), ...(kiA && !spaet ? { verknuepfung: verknuepfungVon(kiA) } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
+        // 2.28.144: ähnlicher Text allein ist nie „schon da“ – der Brief liegt jetzt als eigene Unterlage; seine Zeile zeigt, welchem älteren er ähnelt
+        const aehnl = kiA?.quelle === ORGANIZER_ABLAGE_QUELLE && !kiA.fassungVon ? aehnlicherBrief(localDocuments, { name: file.name, text }) : null;
         neu.push(item); gespeichertAls.set(id, item.id); bereiche[id] = bereichVon(item);
         const elternId = queued.parentQueueId ? gespeichertAls.get(queued.parentQueueId) || centralIntakeQueue.find((entry) => entry.id === queued.parentQueueId)?.savedDocumentId : null;
         if (elternId) await linkLocalDocuments(vaultHandle, elternId, item.id, "enthält Anlage").catch(() => undefined);
@@ -1525,7 +1551,7 @@ function HealthPortalContent() {
           spaet?.push({ docId: item.id, v: verknuepfungVon(kiA) });
           for (const n of kiA.betrifft) if (!personZumNamen(familyRecords, n)) fehler.push(`„${dokumentTitel(item)}“: Person „${n}“ ist nicht eindeutig oder gibt es noch nicht – nur in der Notiz.`);
         }
-        if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: item.id, error: null } : entry))) fehler.push(`„${dokumentTitel(item)}“ ist abgelegt, der Arbeitsstand konnte noch nicht bestätigt werden.`);
+        if (!await setCentralIntakeQueue((current) => current.map((entry) => entry.id === id ? { ...entry, status: "Übernommen", selected: false, savedDocumentId: item.id, error: null, ...(aehnl ? { aehnlichWie: { id: aehnl.doc.id, titel: dokumentTitel(aehnl.doc), widerspruch: aehnl.widerspruch } } : {}) } : entry))) fehler.push(`„${dokumentTitel(item)}“ ist abgelegt, der Arbeitsstand konnte noch nicht bestätigt werden.`);
         else melden(id, false);
         abgelegt++;
         // 2.28.122 (5c): gescannte Unterlagen aus dem Organizer oder aus „Stapel prüfen“ danach im Hintergrund genau lesen
@@ -1665,6 +1691,25 @@ function HealthPortalContent() {
     if (!await setCentralIntakeQueue((current) => current.filter((item) => !wegIds.has(item.id)))) return false;
     reportActivity({ kind: "success", text: `Gelöscht ✓ ${weg.length} ${weg.length === 1 ? "Eingang" : "Eingänge"} aus der Warteschlange entfernt.` });
     return true;
+  };
+  /** 2.28.144: ein nicht abgelegter Brief – aus der eigenen Übergabe an eine andere Pro-App (Pro-Tresor) holen und mit denselben Angaben ablegen. */
+  const briefNachholen = async (id: string) => {
+    const item = centralIntakeQueue.find((x) => x.id === id); if (!item) return;
+    try {
+      const a = ausgangZurDatei(await gesendeteUebergaben(), item.file);
+      if (!a?.entryId) { setNotice({ kind: "error", issue: "eingang-befund", text: `„${item.file.name}“ liegt nicht in einem geöffneten Pro-Tresor. Pro-Tresor entsperren, oder den Brief im Datei-Organizer noch einmal übergeben – er wird dann als eigene Unterlage abgelegt.` }); return; }
+      const datei = await proTresorUebergaben.gesendetLesen(a.vaultId, a.vertrag, a.entryId);
+      const befund = eingangBefund.je.get(id); if (vaultHandle && befund?.art === "verwechselt") await verwechslungZuruecknehmen(vaultHandle, befund.docId); // die andere Unterlage bekommt Titel, Bereich und Datum zurück
+      const zusatz = new Map([[datei, { vorschlag: item.uebergabeVorschlag!, hinweis: item.uebergabeHinweis || "", ...(item.organizerFertig ? { fertig: item.organizerFertig } : {}), ...(zeilenText(item) ? { text: zeilenText(item) } : {}) }]]);
+      let neu = new Map<File, string>();
+      if (!await queueCentralIntakeFiles([datei], "file-picker", null, [], item.uebergabeVorschlag ? zusatz : undefined, { extra: new Map([[datei, {}]]), ids: (m) => { neu = m; } }) || !neu.size) return;
+      await setCentralIntakeQueue((current) => current.filter((x) => x.id !== id)); // die neue Zeile steht oben und trägt alles, was diese trug
+    } catch (e) { setNotice({ kind: "error", issue: "eingang-befund", text: `„${item.file.name}“ ließ sich nicht aus dem Pro-Tresor holen: ${proVerbundFehler(e)}` }); }
+  };
+  const angabenZurueck = async (docId: string) => {
+    if (!vaultHandle) return;
+    try { const z = await verwechslungZuruecknehmen(vaultHandle, docId); await refreshLocal(vaultHandle); setNotice({ kind: z.length ? "success" : "info", issue: "eingang-befund", text: z.length ? `Zurückgesetzt ✓ ${z.join(" · ")}` : "Es gab nichts zurückzusetzen – die Angaben wurden seitdem geändert." }); }
+    catch (e) { setNotice({ kind: "error", issue: "eingang-befund", text: e instanceof Error ? e.message : "Nicht zurückgesetzt." }); }
   };
   const neuAblegen = (id: string) => void setCentralIntakeQueue((current) => current.map((item) => item.id === id ? { ...item, status: item.analysis?.plan.requiresReview === false ? "Bereit zur Übernahme" : "Prüfung erforderlich", savedDocumentId: null, dasselbe: false, selected: false } : item)).then((ok) => { if (ok) reportActivity({ kind: "info", text: "Der Eingang wartet wieder – „Zuordnung prüfen“ oder „✓ ablegen“ legt ihn neu ab." }); });
   const erledigteWeg = async (ids: string[]) => {
@@ -2790,7 +2835,7 @@ function HealthPortalContent() {
           queue={centralIntakeQueue} storageReady={!!vaultHandle} oneDriveConnected={!!oneDriveHandle} inboxFolderName={inboxFolderName} busy={intakeBusy} checkedAt={intakeCheckedAt}
           onFiles={(files, source) => void queueCentralIntakeFiles(files, source)} onStartDocumentScan={openDocumentScan} onScanForm={() => void scanFormular()} onOrganizer={() => go("organizer")}
           onSelectInbox={selectInboxFolder} onScanInbox={() => void scanSelectedInbox()} onScanOneDrive={checkOneDriveInbox}
-          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onAlleSetzen={alleCentralIntakeSetzen} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiMehrere={(ids) => setKiMehrere({ wo: "Eingang", ids })} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
+          onReview={reviewCentralIntake} onExtractAttachments={(id) => void extractCentralEmailAttachments(id)} onToggle={toggleCentralIntake} onAlleSetzen={alleCentralIntakeSetzen} onSetStatus={setCentralIntakeStatus} onSammelAblegen={sammelAblegen} onLoeschen={eingaengeLoeschen} akte={aktenEintraege} onAnsehen={(id) => void openDocument(id)} onBeideBehalten={(itemId, docId) => void setCentralIntakeQueue((current) => current.map((item) => item.id === itemId ? { ...item, aehnlichBehalten: [...(item.aehnlichBehalten || []), docId] } : item))} onKi={(ids) => void anKiEingaenge(ids)} onKiMehrere={(ids) => setKiMehrere({ wo: "Eingang", ids })} onKiSortieren={(ids) => setKiSortIds(ids)} onBesserBenennen={(ids) => setBenennenIds(ids)} grenzeBytes={aktuelleGrenze().bytes} bestand={eingangBestand} befunde={eingangBefund} befundZeigen={befundZeigen} onNachholen={proTresorUebergaben.gesendetLesbar() ? briefNachholen : undefined} onDerselbe={(id) => void setCentralIntakeQueue((current) => current.map((item) => item.id === id ? { ...item, dasselbe: true } : item))} onAngabenZurueck={(docId) => void angabenZurueck(docId)} onNeuAblegen={neuAblegen} onUebernommeneWeg={(ids) => void erledigteWeg(ids)}
           onStapelZurueck={(id) => void stapelZurueckholen(id)}
           angefangen={angefangen.map((a) => ({ id: a.id, ...standZeile(a) }))} onWeitermachen={(id) => void stapelWeiter(id)} onVerwerfen={(id) => void standVergessen(id)}
           onGo={(id, targetId) => go(id, targetId)}

@@ -4987,3 +4987,7 @@ html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
 .schreibweise-neu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); max-width: 32rem; }
 .schreibweise-neu > :first-child { flex: 1 1 12rem; min-width: 0; }
 .person-schreibweisen > .ui-heading-help { display: inline-flex; align-items: center; gap: 4px; }
+/* 2.28.144: „n von m wiedererkannten Briefen bitte ansehen?“ ganz oben im Eingang */
+.eingang-befund { display: flex; align-items: center; gap: var(--knopf-luecke); margin: 0 0 var(--karte-luecke); min-width: 0; }
+.eingang-befund .button { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.intake-queue-item.ansehen { border-left-color: var(--amber); opacity: 1; }

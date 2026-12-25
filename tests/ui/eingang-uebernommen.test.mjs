@@ -53,14 +53,14 @@ try {
     await footer(page, "Eingang"); await zeile().waitFor();
     return soll(eingang === bibliothek && bibliothek === "Probe-Bereich Zett", { eingang, bibliothek });
   });
-  await step("15: Dokument fehlt in der Akte → Zeile sagt es, kein „Zum Dokument“, Weg: neu hineinziehen", async () => {
+  await step("15: Dokument fehlt in der Akte → Zeile sagt es mit Grund und Tag (2.28.144: endgültig gelöscht), kein „Zum Dokument“, Weg: noch einmal hineingeben", async () => {
     await page.evaluate(async (id) => { const f = window.__vaultFixture; const h = await f.browserVault(); await f.dokumenteAussortieren(h, [id]); await f.dokumenteEndgueltigLoeschen(h, [id]); }, doc.id);
     await neuLaden();
+    const text = await zeile().locator("[data-befund-text=geloescht]").innerText();
     const stand = await zeile().locator("[data-eingang-stand]").innerText();
-    const text = await zeile().locator("[data-dokument-fehlt]").innerText();
     const zum = await zeile().locator("[data-zum-dokument]").count();
     const loeschen = await zeile().locator("[data-eingang-loeschen]").count();
-    return soll(/nicht mehr in der Akte/.test(stand) && /neu in den Eingang ziehen/.test(text) && zum === 0 && loeschen === 1, { stand, text, zum, loeschen });
+    return soll(/endgültig gelöscht/.test(stand) && /Am \d\d\.\d\d\.\d{4} endgültig gelöscht/.test(text) && /noch einmal in den Eingang/.test(text) && zum === 0 && loeschen === 1, { stand, text, zum, loeschen });
   });
   await step("15/3: dieselbe Datei geht neu in den Eingang (ein fehlendes Dokument blockiert nicht)", async () => {
     await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([EINS]);

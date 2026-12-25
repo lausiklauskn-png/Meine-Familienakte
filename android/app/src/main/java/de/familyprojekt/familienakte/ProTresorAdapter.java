@@ -280,6 +280,19 @@ public final class ProTresorAdapter implements Closeable {
     public synchronized byte[] uebergabeLesen(String eintragId) throws IOException {
         bereit(); return new Uebergaben(tresor).lesen(eintragId);
     }
+    /** 2.28.144: eine selbst gesendete Übergabe noch einmal lesen (ein Brief wurde weitergegeben, hier aber nicht abgelegt). Nur Einträge, die diese App
+     * geschrieben hat, im Fach der Ziel-App; geprüft gegen Länge und Prüfsumme. Marken bleiben unberührt. */
+    public synchronized byte[] uebergabeGesendetLesen(String ziel,String eintragId) throws IOException {
+        bereit(); String fach = Uebergaben.eingang(ziel).slug;
+        for (Eintrag e : tresor.eigenesVerzeichnis(fach)) if (e.id.equals(eintragId)) {
+            if (!"fpt1".equals(e.verschluesselung)) throw new IOException("FA_DOKUMENT_FREMDES_FORMAT");
+            if (e.groesse > MAX_BYTES) throw new IOException("FA_DOKUMENT_ZU_GROSS");
+            byte[] bytes; try (InputStream in = tresor.oeffnen(fach, e)) { bytes = begrenztLesen(in); }
+            if (bytes.length != e.groesse || !sha256(bytes).equals(e.sha256)) throw new IOException("FA_DOKUMENT_PRUEFSUMME");
+            return bytes;
+        }
+        throw new IOException("FA_DOKUMENT_FEHLT");
+    }
     public synchronized void uebergabeQuittieren(String eintragId,String sha256) throws IOException {
         bereit(); new Uebergaben(tresor).quittieren(eintragId,sha256);
     }

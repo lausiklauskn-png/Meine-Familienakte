@@ -3,9 +3,10 @@
  *
  * Ein Eingang „Übernommen“ zeigt auf ein Dokument der Akte (`savedDocumentId`). Dieses Dokument kann inzwischen fehlen
  * (anderer Arbeitsplatz, Backup eingelesen, endgültig gelöscht) oder aus der Akte genommen sein. Hier steht, wie der
- * Eingang das erkennt und was er dann anbietet. Ohne Importe außer Typen.
+ * Eingang das erkennt und was er dann anbietet.
  */
 import type { CentralIntakeQueueItem } from "./central-intake";
+import { merkmaleWidersprechen, textMerkmale } from "./organizer-aktualisieren.ts";
 
 /** Was der Eingang über ein Dokument der Akte wissen muss. */
 export type BestandsDokument = { id: string; titel: string; bereich: string; aussortiert: boolean; eigenerTitel: boolean };
@@ -15,7 +16,7 @@ export type EingangDokument =
   | { stand: "aussortiert"; titel: string }
   | { stand: "fehlt" };
 
-type Eingang = Pick<CentralIntakeQueueItem, "id" | "status" | "savedDocumentId" | "addedAt" | "file" | "analysis">;
+type Eingang = Pick<CentralIntakeQueueItem, "id" | "status" | "savedDocumentId" | "addedAt" | "file" | "analysis"> & Pick<Partial<CentralIntakeQueueItem>, "organizerText">;
 
 /** Stand des Dokuments hinter einem übernommenen Eingang; null, wenn der Eingang nicht übernommen ist oder der Bestand nicht geladen. */
 export function eingangDokument(item: Eingang, bestand: Map<string, BestandsDokument> | null): EingangDokument | null {
@@ -55,6 +56,9 @@ export function eingangAufraeumen(queue: Eingang[], jetzt: Date, tage = ERLEDIGT
     if (item.status !== "Übernommen" || !item.savedDocumentId || weg.has(item.id)) continue;
     const alt = neuester.get(item.savedDocumentId);
     if (!alt) { neuester.set(item.savedDocumentId, item); continue; }
+    // 2.28.144: zwei VERSCHIEDENE Briefe auf derselben Unterlage – einer wurde nicht abgelegt; seine Zeile ist der einzige Hinweis darauf und bleibt.
+    const text = (e: Eingang) => e.organizerText || e.analysis?.contentHint || "";
+    if (text(item) && text(alt) && merkmaleWidersprechen(textMerkmale(text(item)), textMerkmale(text(alt)))) continue;
     const neuer = Date.parse(item.addedAt) > Date.parse(alt.addedAt) ? item : alt;
     weg.add(neuer === item ? alt.id : item.id);
     neuester.set(item.savedDocumentId, neuer);

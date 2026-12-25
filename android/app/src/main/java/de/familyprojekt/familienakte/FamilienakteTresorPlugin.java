@@ -463,6 +463,9 @@ public class FamilienakteTresorPlugin extends Plugin {
     @PluginMethod public void uebergabeQuittieren(PluginCall call) {
         uebergabe(call,(p,c) -> { p.uebergabeQuittieren(c.getString("entryId",""),c.getString("sha256","")); return new JSObject().put("stand","im-eingang"); });
     }
+    @PluginMethod public void uebergabeGesendetLesen(PluginCall call) {
+        uebergabe(call,(p,c) -> new JSObject().put("data",Base64.encodeToString(p.uebergabeGesendetLesen(c.getString("ziel",""),c.getString("entryId","")),Base64.NO_WRAP)));
+    }
     @PluginMethod public void uebergabeStand(PluginCall call) {
         uebergabe(call,(p,c) -> new JSObject().put("bestaetigt",p.uebergabeStand(c.getString("ziel",""),c.getString("entryId",""))));
     }

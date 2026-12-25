@@ -2,6 +2,9 @@
 // Nummern). Eine erneute Übergabe erkennt denselben Brief (Stapel + Text, danach Herkunft) und aktualisiert ihn – keine Dublette; die Schlusszeile sagt
 // „n schon in der Akte – Angaben aktualisiert“. Zwei verschiedene Briefe mit ähnlichem Text fallen NICHT zusammen. Fotos 360/1280 der Meldung.
 // Gegenprobe: alter Stand (__organizerHerkunftAlt) – zweite Übergabe legt eine Dublette an. Alle Daten erfunden.
+// GEÄNDERT mit 2.28.144 (Entscheidung HS-WPP 25.12.2026 nach dem Gerätefund mit 557 Dateien): verlangt war hier bis 2.28.143, dass ein neu getrennter Brief ohne Herkunft
+// am Text (ab 80 % gleicher Wörter) bzw. an Name + Größe wiedererkannt wird. Verschiedene Formularbriefe erreichen das auch (86 %); der neue Brief wurde dann nicht
+// abgelegt und ging verloren. Darum gilt jetzt: sicher sind nur Prüfsumme und Herkunft; Ähnliches wird neu abgelegt und nur als „ähnlich wie …“ gezeigt.
 import { mkdirSync } from "node:fs";
 import { startApp, launchBrowser, DESKTOP, ready, step, summary, fail, soll } from "./_harness.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
@@ -48,7 +51,7 @@ try {
   const { ctx, page, fr } = await seite();
   // frühere Übergabe (alte Fassung, ohne Herkunft): Januar und Februar
   await geben(fr, [B("Scan_007 – Brief 1 von 2.txt", 0), B("Scan_007 – Brief 2 von 2.txt", 1)], "alt"); await briefe(fr, 2);
-  await step("Neu getrennt (andere Bytes, andere Nummern, mit Herkunft): Januar und Februar lagen schon da → aktualisiert, März neu; Meldung „2 schon in der Akte – Angaben aktualisiert“", async () => {
+  await step("Neu getrennt, die alten Briefe ohne Herkunft: alle drei werden abgelegt, nichts wird überschrieben; im Eingang steht an Januar und Februar „ähnlich wie …“", async () => {
     await geben(fr, [B("Scan_007 – Brief 1 von 3.txt", 2, { herkunft: { datei: "Scan_007.pdf", groesse: 900000, seiten: [1] } }),
       B("Scan_007 – Brief 2 von 3.txt", 0, { lese: true, herkunft: { datei: "Scan_007.pdf", groesse: 900000, seiten: [2] } }),
       B("Scan_007 – Brief 3 von 3.txt", 1, { lese: true, herkunft: { datei: "Scan_007.pdf", groesse: 900000, seiten: [3] } })], "neu");
@@ -57,25 +60,28 @@ try {
     const schon = b.slice(2).filter((x) => /Lag schon in der Familienakte/.test(x.text || "")).length;
     for (const [w, hh] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(300); await page.locator("[data-organizer-meldung]").scrollIntoViewIfNeeded().catch(() => {}); await page.screenshot({ path: `${FOTO}/schon-in-der-akte-${w}.png` }); }
     await page.setViewportSize({ width: DESKTOP.viewport.width, height: DESKTOP.viewport.height });
-    return soll(d.length === 3 && schon === 2 && /2 schon in der Akte – Angaben aktualisiert/.test(m) && d.filter((x) => x.herkunft).length === 3, { d, m, b }) && `${d.length} Unterlagen · „${m}“`;
+    const p2 = await ctx.newPage(); await p2.goto(app.base, { waitUntil: "networkidle" }); await ready(p2); await p2.evaluate(() => { location.hash = "#inbox"; }); await p2.locator("[data-aehnlich-wie]").first().waitFor();
+    const wie = await p2.locator("[data-aehnlich-wie]").allInnerTexts(); await p2.locator(".intake-queue-item", { has: p2.locator("[data-aehnlich-wie]") }).first().locator("[data-eingang-zeile]").click(); const satz = await p2.locator("[data-aehnlich-wie-text]").first().innerText();
+    if (process.env.FOTOS) for (const [w, hh] of [[1280, 800], [360, 740]]) { await p2.setViewportSize({ width: w, height: hh }); await p2.locator("[data-aehnlich-wie-text]").first().scrollIntoViewIfNeeded(); await p2.waitForTimeout(300); await p2.screenshot({ path: `${process.env.FOTOS}/aehnlich-wie-${w}.png` }); } await p2.close();
+    return soll(d.length === 5 && schon === 0 && !/schon in der Akte/.test(m) && d.filter((x) => x.herkunft).length === 3 && wie.length === 2 && /Beide liegen in der Akte/.test(satz), { d, m, b, wie, satz }) && `${d.length} Unterlagen · ${wie.join(" | ")}`;
   });
   await step("Nächste Übergabe: über die gespeicherte Herkunft direkt erkannt (andere Bytes, anderer Name) – keine Dublette", async () => {
     await geben(fr, [B("Scan_007 – Brief 3 von 4.txt", 1, { herkunft: { datei: "Scan_007.pdf", groesse: 900000, seiten: [3] } })], "dritter");
     await briefe(fr, 6); await page.waitForTimeout(500);
     const d = await dokumente(page), m = await meldung(page);
-    return soll(d.length === 3 && /1 schon in der Akte/.test(m), { d, m }) && `${d.length} Unterlagen · „${m}“`;
+    return soll(d.length === 5 && /1 schon in der Akte/.test(m), { d, m }) && `${d.length} Unterlagen · „${m}“`;
   });
   await step("Zwei verschiedene Briefe mit ähnlichem Text (Lohn April gegen März) fallen NICHT zusammen – April wird neu angelegt", async () => {
     MONAT.push("April");
     await geben(fr, [B("Scan_007 – Brief 4 von 4.txt", 3, { lese: true })], "april");
     await briefe(fr, 7); await page.waitForTimeout(500);
     const d = await dokumente(page), m = await meldung(page);
-    return soll(d.length === 4 && !/schon in der Akte/.test(m), { d, m }) && `${d.length} Unterlagen · „${m}“`;
+    return soll(d.length === 6 && !/schon in der Akte/.test(m), { d, m }) && `${d.length} Unterlagen · „${m}“`;
   });
   await ctx.close();
-  await step("Gegenprobe alter Stand (__organizerHerkunftAlt): neu getrennte Briefe werden Dubletten", async () => {
+  await step("Gegenprobe ohne Herkunft-Regel (__organizerHerkunftAlt): derselbe Brief mit derselben Herkunft wird eine Dublette", async () => {
     const g = await seite(() => { window.__organizerHerkunftAlt = true; });
-    await geben(g.fr, [B("Scan_007 – Brief 1 von 2.txt", 0)], "alt"); await briefe(g.fr, 1);
+    await geben(g.fr, [B("Scan_007 – Brief 1 von 2.txt", 0, { herkunft: { datei: "Scan_007.pdf", groesse: 900000, seiten: [1] } })], "alt"); await briefe(g.fr, 1);
     await geben(g.fr, [B("Scan_007 – Brief 1 von 3.txt", 0, { lese: true, herkunft: { datei: "Scan_007.pdf", groesse: 900000, seiten: [1] } })], "neu"); await briefe(g.fr, 2);
     await g.page.waitForTimeout(500); const d = await dokumente(g.page); await g.ctx.close();
     return soll(d.length === 2, d) && `${d.length} Unterlagen (Dublette wie bis 2.28.131)`;

@@ -2,7 +2,7 @@ import { gleichePerson } from "../lib/ich-abgleich.ts";
 import { alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
 import { luft, mitArbeit } from "../lib/arbeit.ts";
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
-import { FASSUNG_VERKNUEPFT, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
+import { FASSUNG_VERKNUEPFT, NUR_TEXT, nurUeberText, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, ueberschrieben, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { pdfStandMerken } from "./pdf-rein.ts";
@@ -3310,7 +3310,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   const checksum = await fileChecksum(file);
   const bereinigtVon = data.bereinigtVon || null, summen = [checksum, ...(data.bereinigtVon ? [data.bereinigtVon] : [])];
   if (data.proUebergabe && (data.proUebergabe.sha256 !== checksum || data.proUebergabe.groesse !== file.size)) throw new Error("Die Übergabe-Herkunft passt nicht zur Originaldatei.");
-  const doppelt = (stand: VaultIndex) => { const possibleDuplicate = stand.documents.find((document) => [document.checksum, document.original?.checksum, document.bereinigtVon].some((s) => !!s && summen.includes(s)) || (!(data.andereDatei && document.checksum) && document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
+  const doppelt = (stand: VaultIndex) => { const possibleDuplicate = stand.documents.find((document) => [document.checksum, document.original?.checksum, document.bereinigtVon].some((s) => !!s && summen.includes(s)) || (!data.andereDatei && document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
   if (possibleDuplicate && !data.allowDuplicate) throw new Error(`Mögliche Dublette: „${possibleDuplicate.titel || possibleDuplicate.originalName}“ ist schon abgelegt. Bitte das vorhandene Dokument zuerst ansehen oder die bewusste Übernahme bestätigen.`); };
   doppelt(index);
   const id = crypto.randomUUID();
@@ -3619,7 +3619,7 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     if (organizerAktualisierenAlt()) return null;
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle); const checksum = await fileChecksum(file);
-    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, bereinigtVon: wieder?.bereinigtVon, fassungVon: wieder?.fassungVon, herkunft: wieder?.herkunft, text: wieder?.text }, wieder?.vergeben);
+    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, bereinigtVon: wieder?.bereinigtVon, fassungVon: wieder?.fassungVon, herkunft: wieder?.herkunft, text: wieder?.text, ueberText: nurUeberText(index.auditLog) }, wieder?.vergeben);
     if (!treffer) return null;
     if (wieder?.nurFinden) return { document: treffer.doc, aenderungen: [], wie: treffer.wie };
     const document = treffer.doc;
@@ -3640,7 +3640,7 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     // 2.28.132: die Herkunft merken (eine spätere Übergabe erkennt den Brief dann direkt daran); bei einem Treffer über den Text steht es im Protokoll
     const herkunftNeu = !!wieder?.herkunft && !document.organizerHerkunft && !organizerHerkunftAlt();
     if (herkunftNeu) document.organizerHerkunft = wieder!.herkunft!;
-    if (treffer.wie === "text") aenderungen.push("derselbe Brief (neu getrennt, Text gleich) – Datei bleibt die vorhandene");
+    if (treffer.wie === "text") aenderungen.unshift(`${NUR_TEXT} – Datei bleibt die vorhandene`);
     if (felder.notes !== undefined) document.notes = felder.notes;
     // 2.28.143: eine frühere Übergabe kann vor dem Verknüpfen beendet worden sein – der Vorgang (und ein ganz fehlender Absender) kommt dazu, Vorhandenes bleibt
     const v = wieder?.verknuepfung, hatAbsender = index.relations.some((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "organisation" && r.relationType === "Absender");
@@ -3659,6 +3659,23 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     return { document, aenderungen, wie: treffer.wie };
   });
 }
+
+/** 2.28.144: ein anderer Brief war für diese Unterlage gehalten worden und hatte ihr Titel, Bereich und Datum überschrieben. Zurück auf vorher – nur, was seitdem
+ *  niemand geändert hat; die Herkunft (Quelldatei + Seiten) gehört dem anderen Brief und geht weg. Protokoll „Verwechslung zurückgenommen“. */
+export async function verwechslungZuruecknehmen(handle: FileSystemDirectoryHandle, documentId: string): Promise<string[]> {
+  return kurzErneut(async () => {
+    const index = await readIndex(handle), document = index.documents.find((d) => d.id === documentId), eintrag = index.auditLog.find((e) => e.recordId === documentId && e.action === ORGANIZER_AKTUALISIERT && e.details?.includes(NUR_TEXT));
+    if (!document || !eintrag || index.auditLog.some((e) => e.recordId === documentId && e.action === VERWECHSLUNG_ZURUECK && e.at >= eintrag.at)) return [];
+    const u = ueberschrieben(eintrag.details), zeilen: string[] = [], am = new Date().toISOString();
+    if (u.titel?.alt && document.titel === u.titel.neu) { zeilen.push(`Titel: „${u.titel.neu}“ → „${u.titel.alt}“`); document.titel = u.titel.alt; }
+    if (u.category?.alt && document.category === u.category.neu) { zeilen.push(`Bereich: „${u.category.neu}“ → „${u.category.alt}“`); document.category = u.category.alt; }
+    if (u.documentDate && document.documentDate === u.documentDate.neu) { zeilen.push(`Datum: „${u.documentDate.neu}“ → „${u.documentDate.alt || "–"}“`); document.documentDate = u.documentDate.alt; }
+    delete document.organizerHerkunft; document.updatedAt = am;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VERWECHSLUNG_ZURUECK, recordId: documentId, details: zeilen.join(" · ").slice(0, 900) || "Herkunft des anderen Briefs entfernt" });
+    await writeIndex(handle, index); return zeilen;
+  });
+}
+const VERWECHSLUNG_ZURUECK = "Verwechslung zurückgenommen";
 
 /** 2.28.115 C2 „Mit KI besser benennen“: Titel ersetzen (nur nach Bestätigung je Unterlage); alter und neuer Titel stehen im Protokoll. */
 export async function dokumenteTitelSetzen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>, quelle = "Vorschlag von KI, bestätigt") {
